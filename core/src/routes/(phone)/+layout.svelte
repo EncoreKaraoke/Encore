@@ -89,6 +89,10 @@
 	let lastCurrentId: string | null = null;
 	// Plain, for the same reason: my On deck entry as of the last `sync`, and whether its Not yet was spent (`deckStep`).
 	let deckMemo: DeckMemo = NO_DECK;
+	/* I am On deck (`deckMemo`). Sing says so on the now-line, which links to the card (redesign T5, #1431); Queue's
+	   card already says it. It clears when my song starts or I tap Not yet, as the card does. */
+	let onDeck = $state(false);
+	const onDeckHere = $derived(onDeck && page.url.pathname === '/');
 	function dismissYoureUp() {
 		clearTimeout(youreUpTimer);
 		youreUp = null;
@@ -241,6 +245,7 @@
 				pendingIds: new Set(room.pendingKind.keys())
 			});
 			deckMemo = memo;
+			onDeck = memo.id !== null;
 			if (rearm) rearmBuzz(rearm);
 			if (bump)
 				transportNotice(
@@ -544,6 +549,7 @@
 			queueCount={queueCount}
 			waitingLine={waitingLine}
 			entryId={entryId}
+			onDeck={onDeckHere}
 			connected={!offline}
 			onplay={() => transport({ cmd: 'play' })}
 			onreact={(kind) => room.react(kind)}

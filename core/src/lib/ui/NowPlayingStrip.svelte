@@ -45,6 +45,7 @@
 		waitingLine = processStageLabel('queued'),
 		entryId = null,
 		connected = true,
+		onDeck = false,
 		onreact,
 		reactResting = false,
 		onplay,
@@ -67,6 +68,8 @@
 		entryId?: string | null;
 		/** False while the link is down: "Reconnecting…" takes the title slot. */
 		connected?: boolean;
+		/** You are On deck: "You're next" leads the line, before who sings what; the line links to your card. */
+		onDeck?: boolean;
 		onreact?: (kind: ReactionKind) => void;
 		/** Your song, or the room switched reactions off: the Cheer key keeps its slot but is hidden and inert. */
 		reactResting?: boolean;
@@ -187,10 +190,14 @@
 				<!-- The singer dot is the one place the phone repeats the TV's colour coding, so whose turn it is
 					survives a glance at a strip two lines tall. -->
 				<!-- Not in front of the note, which is about you, not the singer. -->
-				<span class="dot" hidden={savedNote} style:background={singerColor ?? 'var(--accent)'}></span>
+				<span class="dot" hidden={savedNote || onDeck} style:background={singerColor ?? 'var(--accent)'}></span>
+				<!-- ON DECK (#1431) leads the line, and who sings what stays: `.song` is the playing title to every reader of
+					it. Mounted empty, a live region whose words arrive, so a screen reader says it once. -->
+				<span class="next" role="status">{onDeck ? "You're next" : ''}</span>
 				<!-- KEYED ON THE ENTRY: a new song is new nodes, not the old title spans sliding sideways because the new
-					singer's name is a different width (a layout shift on every phone at every song change). -->
-				{#key entryId}
+					singer's name is a different width (a layout shift on every phone at every song change). On deck is
+					keyed too, for the same reason. -->
+				{#key `${entryId}:${onDeck}`}
 					{#if savedNote}
 						<span class="song saved-note"><strong>{title ?? 'This song'}</strong> is in your songs</span>
 					{:else}
@@ -314,6 +321,14 @@
 		text-overflow: ellipsis;
 	}
 
+	.next {
+		font-weight: 800;
+		white-space: nowrap;
+		flex-shrink: 0;
+	}
+	.next:empty {
+		display: none;
+	}
 	.sep,
 	.idle {
 		color: var(--ink-dim);
