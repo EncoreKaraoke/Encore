@@ -71,12 +71,12 @@ pairs, both retirements, the `@theme` bridge being 1:1, no dead and no undeclare
 
 ## 3. The type ladder
 
-`--ph-text-*` is eight rungs, at a 16px root:
+`--ph-text-*` is seven rungs, at a 16px root:
 
 ```
-xs    sm    md   base lg   xl    2xl   ·····   3xl
-0.75  0.82  0.9  1    1.1  1.25  1.5   ·····   2.6 rem
-12    13.12 14.4 16   17.6 20    24            41.6 px
+xs    sm    md   base lg   xl    2xl
+0.75  0.82  0.9  1    1.1  1.25  1.5 rem
+12    13.12 14.4 16   17.6 20    24 px
 ```
 
 - **12px is the floor.** Nothing on the ladder goes under it; `--ph-text-2xs` is retired, with no declaration,
@@ -85,14 +85,13 @@ xs    sm    md   base lg   xl    2xl   ·····   3xl
   sit inside 2.4px.
 - `base` (16px, the form-control floor) and `2xl` (24px, the join wordmark, which `scale(0.667)` brings down
   to `base` in the brand bar) are fixed points.
-- **The hole above `2xl` is open by ruling.** 24 → 41.6px is a single 1.7333 step, 1.44× the widest other step
-  (1.2, `xl` → `2xl`). `--ph-text-3xl` has exactly one font-size site, `/stats`' `.primary .n`, sitting over that
-  page's secondary tiles at `2xl`: it is a display size, not the ladder's next reading step. An intermediate rung
-  would be declared and read by nothing, so **the next rung is minted WITH its first caller**, at which point the
-  1.7333 ratio becomes a measurement worth taking.
+- **The ladder ends at `2xl`.** `--ph-text-3xl` (41.6px) is retired: it was a display size with one caller,
+  `/stats`' hero number, which now takes the Spotlight's display rung (`--type-display`, 34px; #1436). Display
+  sizes are the Spotlight's 34 and 56, never a rung on this reading ladder, and **a new rung is
+  minted WITH its first caller**.
 
-Held by `core/tests/unit/lib/type-ladder.test.ts`, which reds if a rung is minted in the hole or `3xl` gets a
-second caller — the point at which this section has to be revisited.
+Held by `core/tests/unit/lib/type-ladder.test.ts`, which reds if a rung is added or dropped, if a retired rung
+comes back, or if a rung loses its last caller — the point at which this section has to be revisited.
 
 ## 4. One action, one look
 

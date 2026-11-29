@@ -3,7 +3,6 @@
 	import Bars from '$lib/charts/Bars.svelte';
 	import Trend from '$lib/charts/Trend.svelte';
 	import PageHeader from '$lib/ui/PageHeader.svelte';
-	import * as Card from '$lib/components/ui/card';
 	import * as Alert from '$lib/components/ui/alert';
 	import { count } from '$lib/metrics-format';
 
@@ -48,93 +47,60 @@
 					 ships already written and there is no change for an AT to announce. -->
 				<p class="note">Party stats for the last {count(stats.window.days, 'day')}.</p>
 
-				<div class="tiles">
-					<div class="tile-slot primary">
-						<Card.Root>
-							<Card.Content>
-								<div class="tile">
-									<span class="n">{stats.sings.total}</span>
-									<span class="k">songs sung</span>
-									<span class="sub">{stats.sings.window} in the last {count(stats.window.days, 'day')}</span>
-								</div>
-							</Card.Content>
-						</Card.Root>
-					</div>
-					<div class="tile-slot">
-						<Card.Root>
-							<Card.Content>
-								<div class="tile">
-									<span class="n">{stats.library.ready}</span>
-									<span class="k">ready to sing</span>
-									<!-- Catalog counts every search result ever seen, so it stays a footnote, never the headline. -->
-									<span class="sub">of {stats.library.catalog} found</span>
-								</div>
-							</Card.Content>
-						</Card.Root>
-					</div>
-					<div class="tile-slot">
-						<Card.Root>
-							<Card.Content>
-								<div class="tile">
-									<span class="n">{stats.sings.distinctSongs}</span>
-									<span class="k">different songs</span>
-								</div>
-							</Card.Content>
-						</Card.Root>
-					</div>
+				<!-- FLAT ON THE GROUND (#1436): no card per number. The one number that is this screen's point takes the
+					 display rung; the other two are rows split by the rule. -->
+				<div class="hero tile">
+					<span class="n">{stats.sings.total}</span>
+					<span class="k">Songs sung</span>
+					<span class="sub">{stats.sings.window} in the last {count(stats.window.days, 'day')}</span>
 				</div>
+				<dl class="rows">
+					<div class="tile">
+						<dt class="k">Ready to sing</dt>
+						<!-- Catalog counts every search result ever seen, so it stays a footnote, never the headline. -->
+						<dd>
+							<span class="n">{stats.library.ready}</span> <span class="sub">of {stats.library.catalog} found</span>
+						</dd>
+					</div>
+					<div class="tile">
+						<dt class="k">Different songs</dt>
+						<dd><span class="n">{stats.sings.distinctSongs}</span></dd>
+					</div>
+				</dl>
 
-				<Card.Root>
-					<Card.Header>
-						<Card.Title role="heading" aria-level={2}>Most sung</Card.Title>
-					</Card.Header>
-					<Card.Content>
-						<Bars
-							rows={stats.topSongs.map((s) => ({ label: s.title, value: s.plays }))}
-							unit="sings"
-							empty="Nobody has sung yet"
-						/>
-					</Card.Content>
-				</Card.Root>
+				<section aria-labelledby="most-sung">
+					<h2 class="grouphead" id="most-sung">Most sung</h2>
+					<Bars
+						rows={stats.topSongs.map((s) => ({ label: s.title, value: s.plays }))}
+						unit="sings"
+						empty="Nobody has sung yet"
+					/>
+				</section>
 
 				{#if recentDiffers}
-					<Card.Root>
-						<Card.Header>
-							<Card.Title role="heading" aria-level={2}>Hot lately</Card.Title>
-						</Card.Header>
-						<Card.Content>
-							<Bars rows={stats.topRecent.map((s) => ({ label: s.title, value: s.plays }))} unit="sings" />
-						</Card.Content>
-						<Card.Footer><p class="note">Last {count(stats.window.days, 'day')}.</p></Card.Footer>
-					</Card.Root>
+					<section aria-labelledby="hot-lately">
+						<h2 class="grouphead" id="hot-lately">Hot lately</h2>
+						<Bars rows={stats.topRecent.map((s) => ({ label: s.title, value: s.plays }))} unit="sings" />
+						<p class="note">Last {count(stats.window.days, 'day')}.</p>
+					</section>
 				{/if}
 
-				<Card.Root>
-					<Card.Header>
-						<Card.Title role="heading" aria-level={2}>Top artists</Card.Title>
-					</Card.Header>
-					<Card.Content>
-						<Bars
-							rows={stats.topArtists.map((a) => ({ label: a.artist, value: a.plays }))}
-							unit="sings"
-							empty="No artists identified yet"
-						/>
-						<!-- The normalizer stores null rather than guess, so some sings have no artist to attribute. -->
-					</Card.Content>
-					<Card.Footer><p class="note">Songs we couldn't match to an artist aren't counted.</p></Card.Footer>
-				</Card.Root>
+				<section aria-labelledby="top-artists">
+					<h2 class="grouphead" id="top-artists">Top artists</h2>
+					<Bars
+						rows={stats.topArtists.map((a) => ({ label: a.artist, value: a.plays }))}
+						unit="sings"
+						empty="No artists identified yet"
+					/>
+					<!-- The normalizer stores null rather than guess, so some sings have no artist to attribute. -->
+					<p class="note">Songs we couldn't match to an artist aren't counted.</p>
+				</section>
 
-				<Card.Root>
-					<Card.Header>
-						<Card.Title role="heading" aria-level={2}>Sings per day</Card.Title>
-					</Card.Header>
-					<Card.Content>
-						<Trend points={stats.perDay} since={stats.window.since} until={now} />
-					</Card.Content>
-					<Card.Footer>
-						<p class="note">No bar means nothing was sung — or the server was off. We can't tell those apart.</p>
-					</Card.Footer>
-				</Card.Root>
+				<section aria-labelledby="per-day">
+					<h2 class="grouphead" id="per-day">Sings per day</h2>
+					<Trend points={stats.perDay} since={stats.window.since} until={now} />
+					<p class="note">No bar means nothing was sung — or the server was off. We can't tell those apart.</p>
+				</section>
 			{/if}
 		{/if}
 	</main>
@@ -156,56 +122,66 @@
 		width: 100%;
 		margin-inline: auto;
 	}
+	/* The row gap is the section boundary, in rem for the reason above, so the grouphead drops its own top rung. */
+	/* `minmax(0, 1fr)` on both grids: the trend's 30 bars have a wide min-content, and an `auto` track grows to it,
+	   which scrolled the page sideways once there was no card to hold it in. */
+	.stats,
+	main {
+		grid-template-columns: minmax(0, 1fr);
+	}
 	main {
 		display: grid;
-		gap: 1rem;
+		gap: 1.5rem;
+		padding-inline: var(--space-2xs);
 	}
-	/* Card.Root is `flex flex-col` with no `h-full`, so it sizes to its content; the grid here makes it fill the row, which
-	   is what stops the three tiles' bottom edges stair-stepping. */
-	.tile-slot {
-		display: grid;
+	main .grouphead {
+		margin: 0 0 var(--space-sm);
 	}
 
-	.tiles {
-		display: grid;
-		/* Track floor is `em`, not px: it has to hold one unwrappable word, which grows with the guest's text size.
-			   `min(100%, …)` stops the floor itself overflowing the row. */
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));
-		gap: 0.75rem;
-	}
-	/* `max(9em, 40%)` is a two-up written as a floor: the 40% term caps the row at two tracks, the 9em term lets it fall
-	   to one when the type outgrows half the width (SC 1.4.10 Reflow). */
-	@media (max-width: 520px) {
-		.tiles {
-			grid-template-columns: repeat(auto-fit, minmax(min(100%, max(9em, 40%)), 1fr));
-		}
-		.primary {
-			grid-column: 1 / -1;
-		}
-	}
-	/* This grid must stay on the element that CONTAINS the spans: Card.Content sits between it and .tile-slot, so the same
-	   rule on the wrapper lays the number, label and footnote out inline. */
-	.tile {
+	/* The screen's point: its one number at the Spotlight's display rung, tracked in as the spec draws it. */
+	.hero {
 		display: grid;
 		gap: 0.2rem;
-		align-content: start;
 	}
-	.n {
-		font-size: var(--ph-text-2xl);
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
+	.hero .n {
+		font-size: var(--type-display);
+		font-weight: 800;
+		letter-spacing: -0.02em;
 		line-height: var(--lh-tight);
+		font-variant-numeric: tabular-nums;
 	}
-	.primary .n {
-		font-size: var(--ph-text-3xl);
+	.hero .k {
+		font-size: var(--type-title);
 	}
-	.k {
-		font-size: var(--ph-text-md);
+
+	/* The other numbers: a row each, the name at the start and the value at the end, split by the decorative rule. */
+	.rows {
+		margin: 0;
+		font-size: var(--type-body);
 	}
+	.rows > * {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0 1rem;
+		padding-block: 0.75rem;
+	}
+	.rows > * + * {
+		border-top: 1px solid var(--role-rule);
+	}
+	.rows dd {
+		margin: 0;
+	}
+	.rows .n {
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+
 	.sub,
 	.note {
-		font-size: var(--ph-text-xs);
-		color: var(--ink-dim);
+		font-size: var(--type-meta);
+		color: var(--role-ink-dim);
 	}
 	.note {
 		margin: 0.8rem 0 0;

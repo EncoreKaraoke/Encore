@@ -256,10 +256,11 @@ test('the On deck card reflows at 320px with the text doubled', async ({ world }
 test('/stats reflows at 320px with the text doubled', async ({ world, page }) => {
 	void world;
 	await page.goto('/stats');
-	await page.addStyleTag({ content: '.card:first-of-type { min-width: 600px !important; }' });
 	assertReflows(
 		'/stats',
-		await measure(page, '/stats', '/stats', () => page.locator(SEL.dashCard).first().waitFor({ state: 'attached' }))
+		await measure(page, '/stats', '/stats', () =>
+			page.locator(SEL.dashTileNumber).first().waitFor({ state: 'attached' })
+		)
 	);
 });
 
