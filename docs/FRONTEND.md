@@ -1544,7 +1544,8 @@ costs each phone at most two Library reads, not one per song (`#rereadLibrary` i
 for PR 3's Make it again. The sizes,
 plays and Keep come from `GET /api/library/sizes`, fetched only when Manage opens. The server side is
 `docs/SERVER.md#managing-the-library`. This is PR 1 of proposal 33. The proposal's own screens wait for the
-Spotlight Library step (#1159), so this UI stays minimal.
+Spotlight Library step (#1434), so this UI stays minimal. Until then Library keeps the old card rows, with
+thumbnails, a "+" fill per row and uppercase eyebrows.
 
 ### The join screen
 
@@ -1707,9 +1708,10 @@ Alert a refused write raises, the grid, and the row rules every scope draws with
 its own: its two control dresses (the stage-colour swatch and input) sit in the shell too, because one sheet gzips
 about 150 B smaller than two on `/settings`.
 
-**Every scope is flat (#1159, redesign row 8; the party in #1402, You and the machine in #1403).** No card and no box
-inside a box: each section is a `.grouphead` heading over `.rows` split by `--role-rule` hairlines, as on Sing and
-Library, and each `<section>` is a region named by its heading. The row shapes are the shell's:
+**Every scope is flat (the party in #1402, You and the machine in #1403).** No card and no box inside a box: each
+section is a `.grouphead` heading over `.rows` split by `--role-rule` hairlines, as on Sing, and each `<section>` is a
+region named by its heading. The rest of redesign step 9 is still open: the headings are uppercase eyebrows
+(#1432) under the old `PageHeader` pill (#1428). The row shapes are the shell's:
 
 | Row      | Shape                                                                                                           |
 | -------- | --------------------------------------------------------------------------------------------------------------- |
