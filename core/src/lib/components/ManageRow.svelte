@@ -127,7 +127,7 @@
 	}
 </script>
 
-<div class="card list-row manage-row" data-testid="manage-row">
+<div class="manage-row" data-testid="manage-row">
 	<label class="pick">
 		<Checkbox checked={picked} onCheckedChange={onpick} aria-label={`Pick ${shown.title}`} />
 	</label>
@@ -204,19 +204,23 @@
 {/if}
 
 <style>
+	/* Flat, as `SongRow flat` beside it (#1434): ink on the ground with a hairline between rows, no card. */
 	.manage-row {
 		display: flex;
 		align-items: center;
 		gap: var(--space-md);
+		padding: var(--step-8) 0;
+		min-height: 64px;
+		border-bottom: 1px solid var(--role-rule);
 	}
-	/* The label, not the 18px box, is the tap target. */
+	/* The label, not the 18px box, is the tap target; pulled out by its own inset so the box lines up with the titles. */
 	.pick {
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		min-width: var(--tap);
 		min-height: var(--tap);
-		margin-inline-start: calc(-1 * var(--space-sm));
+		margin-inline-start: calc((18px - var(--tap)) / 2);
 		cursor: pointer;
 	}
 	.open {
