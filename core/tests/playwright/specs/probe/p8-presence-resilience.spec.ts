@@ -496,7 +496,7 @@ test('a severed phone shows as AWAY, keeps its queued song, and returns as here'
 
 // A READY song, so the tap is the plain add (`song-add`), the one op that still rides the socket alone. Sing on an
 // unmade song sends `/api/process` first and adds the turn only if it started (src/lib/process-and-queue.ts), so
-// an offline Sing gives "Couldn't start that." and no row by design — fresh-pick-every-phone covers that path.
+// an offline Sing says it couldn't reach the server and books no row by design — offline-sing.spec.ts covers that path.
 // The witness puts another ready song ON STAGE first: in an idle room the resent add would start playing at once
 // and leave the queue rows, reading as a lost add.
 test('a queue-add taken while the socket is severed reconciles on reconnect', async ({ browser, world }) => {

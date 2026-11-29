@@ -86,12 +86,18 @@ test('a refusal rolls back NOTHING ELSE — the turn is not the mark', async () 
 	expect(link.queue).toBe(before.queue); // undefined either way: no socket, so no store was built
 });
 
-test('a dropped request is a refusal too, with the generic sentence', async () => {
+test('a dropped request is a refusal too, and says it was the connection', async () => {
 	// A thrown fetch (phone off the LAN mid-tap) reaches the same rollback: the status map must not keep a mark
 	// for a request that never arrived, or the row cooks forever with nothing behind it.
 	const { link, said, started } = await ask(() => Promise.reject(new TypeError('Failed to fetch')));
 	expect(link.mediaStatus.has('m1')).toBe(false);
-	expect(said).toEqual(["Couldn't start that."]);
+	expect(said).toEqual(["Couldn't reach the server — that song didn't start."]);
+	expect(started).toBe(false);
+});
+
+test('a server error with no reason of its own says the song did not start, in plain words', async () => {
+	const { said, started } = await ask(() => Promise.resolve(new Response('Internal Error', { status: 500 })));
+	expect(said).toEqual(["Couldn't start that song."]);
 	expect(started).toBe(false);
 });
 
