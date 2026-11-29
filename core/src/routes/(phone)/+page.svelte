@@ -639,8 +639,8 @@
 							size="tap"
 							data-chip
 							href={resolve('/settings/you')}
-							aria-label="On this phone only. Keep {me.displayName} to have them on any phone"
-							><Icon name="phone" /> Keep</Button
+							aria-label="Keep songs: on this phone only. Keep {me.displayName} to have them on any phone"
+							><Icon name="phone" /> Keep songs</Button
 						>
 					{/if}
 				</div>
