@@ -581,7 +581,6 @@
 		/>
 	{:else if floodHere && youreUp && Flood}
 		<Flood
-			name={room.me?.displayName ?? ''}
 			title={youreUp.title}
 			singerColor={youreUp.color}
 			entryId={youreUp.id}
@@ -598,6 +597,15 @@
 {/if}
 
 <style>
+	/* THE CHIP (#1468): a secondary tap Button with `data-chip` is a pill that does one small thing, in place of a
+	   sentence that said it; pressed, a toggle chip fills with the accent. Here, so it ships on the phone and not /tv. */
+	:global([data-chip]) {
+		border-radius: var(--radius-pill);
+	}
+	:global([data-chip][aria-pressed='true']) {
+		background: var(--accent);
+		color: var(--on-accent);
+	}
 	/* FIXED, and the app's only bottom chrome. `.app-shell` is centred and width-capped, so the dock is NOT inside
 	   it: on a tablet the shell is 760px wide and a dock inside it would float in the middle of the screen with page
 	   either side. The inner rows carry their own max-width instead, which is why this is a grid rather than a block.

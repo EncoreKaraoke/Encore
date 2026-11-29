@@ -1,5 +1,5 @@
-// The now-line heart (proposal 36, PR 2): while someone else sings, one tap saves the song to your songs, the mark
-// fills on that frame and the line says so for 2 s in place; on your own song the heart rests; a second tap unsaves.
+// The now-line heart (proposal 36, PR 2): while someone else sings, one tap saves the song to your songs and the mark
+// fills on that frame, which is the whole answer (#1468); on your own song the heart rests; a second tap unsaves.
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { queueReady, readySong } from '../../world/actors';
@@ -34,7 +34,7 @@ async function stage(world: World) {
 	return { ana, theo, title, song };
 }
 
-test("the heart saves someone else's song in one tap, says so in place, and rests on your own", async ({ world }) => {
+test("the heart saves someone else's song in one tap, fills in place, and rests on your own", async ({ world }) => {
 	test.setTimeout(240_000);
 	const worker = await startFakeWorker(world);
 	try {
@@ -75,39 +75,33 @@ test("the heart saves someone else's song in one tap, says so in place, and rest
 		expect((await answered).ok()).toBe(true);
 		await theo.unroute('**/api/me/songs/*');
 		expect(sameFrame, 'the heart filled on the frame after the tap, with the save still in the air').toBe('true');
-		await expect(theo.locator(`${SEL.npStrip} .saved-note`)).toHaveText(`${title} is in your songs`);
+		// The line keeps saying who sings what.
+		await expect(theo.locator(SEL.npStripTitle)).toHaveText(title);
+		await expect(theo.locator(SEL.npStripWho)).toHaveText('Ana');
 		expect(await theo.locator(SEL.npStrip).boundingBox(), 'the dock keeps its height and place').toEqual(stripBefore);
 		await expect.poll(() => savedIds(theo)).toContain(song.id);
-		// The words go back to who is singing what after 2 s.
-		await expect(theo.locator(`${SEL.npStrip} .saved-note`)).toHaveCount(0, { timeout: 4_000 });
-		await expect(theo.locator(SEL.npStripWho)).toHaveText('Ana');
 
 		// A reload reads the same state from the server.
 		await theo.reload();
 		await expect(heartOf(theo)).toHaveAttribute('aria-pressed', 'true');
 
-		// A second tap takes it out again, with no note.
+		// A second tap takes it out again.
 		await heartOf(theo).click();
 		await expect(heartOf(theo)).toHaveAttribute('aria-pressed', 'false');
-		await expect(theo.locator(`${SEL.npStrip} .saved-note`)).toHaveCount(0);
 		await expect.poll(() => savedIds(theo)).not.toContain(song.id);
 	} finally {
 		await worker.stop();
 	}
 });
 
-test('a refused save rolls the mark back, says why, and takes the note with it', async ({ world }) => {
+test('a refused save rolls the mark back and says why', async ({ world }) => {
 	test.setTimeout(240_000);
 	const worker = await startFakeWorker(world);
 	try {
 		const { theo, song } = await stage(world);
 		await theo.route('**/api/me/songs/*', (r) => r.fulfill({ status: 500, body: '{}' }));
-		const tapped = Date.now();
 		await heartOf(theo).click();
 		await expect(heartOf(theo)).toHaveAttribute('aria-pressed', 'false');
-		// Read once, not retried: a retry would outwait the note's own 2 s and pass with the note still raised.
-		expect(await theo.locator(`${SEL.npStrip} .saved-note`).count(), 'the note outlived the rollback').toBe(0);
-		expect(Date.now() - tapped, 'read inside the note window').toBeLessThan(2_000);
 		await expect(theo.getByText("Couldn't save it to your songs.")).toBeVisible();
 		await expect(theo.locator(SEL.npStripWho)).toHaveText('Ana');
 		expect(await savedIds(theo)).not.toContain(song.id);

@@ -30,8 +30,6 @@
 		keyAvailable?: boolean;
 		/** Up only: the song whose details and lyrics page opens from the slot "Not yet" holds on deck. */
 		detailsId?: string | null;
-		/** Who sings before you, for "After Maya". */
-		afterName?: string | null;
 		/** "~2 min"; absent when the current song's length is unknown. */
 		timeLeft?: string | null;
 		/** The last stretch of the song before: the card says so. */
@@ -55,7 +53,6 @@
 		guideAvailable,
 		keyAvailable = true,
 		detailsId = null,
-		afterName,
 		timeLeft,
 		headsUp,
 		singerColor,
@@ -72,7 +69,8 @@
 			.filter(Boolean)
 			.join(' · ')
 	);
-	const meta = $derived(up ? 'Your song' : headsUp ? 'Grab the mic' : afterName ? `After ${afterName}` : 'On deck');
+	// No "After Maya" (#1468): the Now row right under the card names her with her dot.
+	const meta = $derived(up ? 'Your song' : 'On deck');
 	/* The height it had on deck holds once it is up: a wrapped "Not yet" at 320 would otherwise make the up card
 	   shorter and pull everything under it up at the handoff. */
 	let box = $state<HTMLElement>();
@@ -107,7 +105,7 @@
 		metaEnd={timeLeft && !headsUp && !up ? timeLeft : ''}
 	>
 		<!-- Spoken once per switch; the headline above is not a live region. -->
-		<span class="vh" role="status">{up ? YOURE_UP : headsUp ? 'You’re next — grab the mic' : ''}</span>
+		<span class="vh" role="status">{up ? YOURE_UP : headsUp ? 'You’re next' : ''}</span>
 		<p class="song">
 			{title}{#if artist}<span class="artist">&nbsp;— {artist}</span>{/if}
 		</p>
@@ -145,12 +143,16 @@
 		<div class="foot">
 			{#if up}
 				{#if detailsId}
-					<a class="more" href={resolve('/(phone)/song/[mediaId]', { mediaId: detailsId })}
-						>Song details and lyrics <Icon name="chevron-right" /></a
+					<a
+						class="more"
+						aria-label="Song details and lyrics"
+						href={resolve('/(phone)/song/[mediaId]', { mediaId: detailsId })}><Icon name="info" size="1.5em" /></a
 					>
 				{/if}
 			{:else if notYetName}
-				<button type="button" class="notyet" onclick={onnotyet}>Not yet — let {notYetName} go first</button>
+				<button type="button" class="notyet" aria-label="Not yet — let {notYetName} go first" onclick={onnotyet}
+					>Let {notYetName} go first</button
+				>
 			{/if}
 		</div>
 	</Spotlight>
@@ -207,27 +209,24 @@
 		min-height: var(--tap);
 		margin-top: var(--step-8);
 	}
+	/* A chip in the card's ink (#1468): an outlined pill, not a line of underlined words. */
 	.notyet {
 		min-height: var(--tap);
-		padding: 0 var(--step-8);
-		border: 0;
+		padding: 0 var(--step-16);
+		border: 1px solid currentColor;
+		border-radius: var(--radius-pill);
 		background: none;
 		color: inherit;
 		font: inherit;
 		font-weight: 700;
-		text-decoration: underline;
-		text-underline-offset: 3px;
 		cursor: pointer;
 	}
 	.more {
-		display: flex;
-		align-items: center;
-		gap: var(--step-4);
+		display: grid;
+		place-items: center;
+		min-width: var(--tap);
 		min-height: var(--tap);
-		font-weight: 700;
 		color: inherit;
-		text-decoration: underline;
-		text-underline-offset: 3px;
 	}
 	.notyet:focus-visible,
 	.more:focus-visible {

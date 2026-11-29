@@ -26,18 +26,31 @@ export interface YourSongs {
 /** How many rows sit under the box. The rest wait for the You tab's full list (proposal 36, PR 3). */
 export const YOUR_SONGS_SHOWN = 12;
 
-/** "2 keys down · guide low · sung 3 times", or "saved". Only what is not zero, in guest words. */
-export function yourSongLine(s: Pick<YourSong, 'keyShift' | 'guideLevel' | 'sung' | 'saved'>): string {
+/** One of a Your songs row's chips: what it shows, and its words for a screen reader. */
+export interface YourSongBadge {
+	text: string;
+	label: string;
+	icon?: 'mic' | 'heart';
+}
+
+/** The row's chips (#1468): "−2", a mic with "Low", "×3", or a heart for saved. Only what is not zero. */
+export function yourSongBadges(s: Pick<YourSong, 'keyShift' | 'guideLevel' | 'sung' | 'saved'>): YourSongBadge[] {
+	const out: YourSongBadge[] = [];
 	const shift = s.keyShift ?? 0;
 	const n = Math.abs(shift);
-	const key = shift ? `${n} ${n === 1 ? 'key' : 'keys'} ${shift < 0 ? 'down' : 'up'}` : '';
+	if (shift)
+		out.push({
+			text: `${shift < 0 ? '−' : '+'}${n}`,
+			label: `${n} ${n === 1 ? 'key' : 'keys'} ${shift < 0 ? 'down' : 'up'}`
+		});
 	const preset = guidePresetOf(s.guideLevel);
-	const guide =
-		s.guideLevel && preset !== 'off'
-			? `guide ${GUIDE_PRESETS.find((p) => p.id === preset)?.label.toLowerCase() ?? 'on'}`
-			: '';
-	const sung = s.sung > 1 ? `sung ${s.sung} times` : s.sung === 1 ? 'sung once' : 'saved';
-	return [key, guide, sung].filter(Boolean).join(' · ');
+	if (s.guideLevel && preset !== 'off') {
+		const word = GUIDE_PRESETS.find((p) => p.id === preset)?.label ?? 'On';
+		out.push({ text: word, label: `guide ${word.toLowerCase()}`, icon: 'mic' });
+	}
+	if (s.sung > 1) out.push({ text: `×${s.sung}`, label: `sung ${s.sung} times` });
+	else if (!s.sung) out.push({ text: '', label: 'saved', icon: 'heart' });
+	return out;
 }
 
 // Keyed by singer, like sing-search-keep: a shared phone never shows one guest's songs to the next.

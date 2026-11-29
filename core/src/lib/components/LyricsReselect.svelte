@@ -6,6 +6,7 @@
 	// another says "Auto captions".
 	import { lyricsSourceLabel } from '$lib/contract';
 	import Icon from '$lib/ui/Icon.svelte';
+	import InfoTip from '$lib/ui/InfoTip.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import { Badge } from '$lib/components/ui/badge';
@@ -74,8 +75,9 @@
 	const uid = $props.id();
 	const bodyId = `reselect-body-${uid}`;
 
+	// A timing badge (#1468): "Word" or "Line", and "timing" for a screen reader.
 	function timingLabel(c: LyricsCandidate): string {
-		return c.timing === 'word' ? 'word-by-word' : c.timing === 'line' ? 'line-by-line' : 'no timing';
+		return c.timing === 'word' ? 'Word' : c.timing === 'line' ? 'Line' : 'No';
 	}
 
 	// A single candidate still counts as a choice, because the paste path is always available: the auto text may be wrong.
@@ -85,15 +87,8 @@
 	   label on the control they actually touched. The wording avoids "your pick" on purpose — the caller feeds
 	   `pending` from the live `aligning` status too, which a song's FIRST processing run also produces, so only a
 	   statement about the WORDS is true in both cases. */
-	const peek = $derived(
-		pending
-			? 'Re-timing the words…'
-			: newerExists
-				? 'A better match is available'
-				: overrideRef
-					? 'Your pick'
-					: 'Auto-selected'
-	);
+	// A badge (#1468): Auto or Pinned, with a dot when a better match than the pinned one is there.
+	const peek = $derived(pending ? 'Re-timing…' : overrideRef ? 'Pinned' : 'Auto');
 
 	/* A REFUSAL MUST NOT LOOK LIKE ACCEPTANCE. This used to collapse the disclosure and drop the draft whatever the
 	   server said, so a 409 read as faint success AND threw away the verse the guest had just pasted. `open` is now
@@ -113,7 +108,10 @@
 		<button class="reselect-toggle" aria-expanded={open} aria-controls={bodyId} onclick={() => (open = !open)}>
 			<Icon name={open ? 'chevron-down' : 'chevron-right'} />
 			<span class="reselect-label">Lyrics</span>
-			<span class="reselect-peek">{peek}</span>
+			<Badge variant={pending ? 'warn' : 'neutral'} class="reselect-peek"
+				>{#if newerExists && !pending}<span class="dot"></span><span class="vh">A better match is available.</span
+					>{/if}{peek}</Badge
+			>
 		</button>
 		{#if open}
 			<div id={bodyId}>
@@ -140,7 +138,7 @@
 												min-content and a nowrap child grows the title past the row instead of ellipsising inside it. As a direct child
 												of the content COLUMN this span stretches to the column's width, which is what engages the ellipsis. -->
 										<span class="opt-src">{lyricsSourceLabel(c)}</span>
-										<Item.Description>{timingLabel(c)}</Item.Description>
+										<Item.Description><Badge>{timingLabel(c)}<span class="vh"> timing</span></Badge></Item.Description>
 									</Item.Content>
 									{#if c.ref === chosenRef}
 										<Item.Actions><Badge variant="accent">Showing</Badge></Item.Actions>
@@ -170,7 +168,7 @@
 {:else if emptyNote}
 	<!-- No candidates at all: say why, and keep the one way to lyrics a host still has (#1221). -->
 	<div class="reselect">
-		<p class="reselect-empty">{emptyNote}</p>
+		<p class="reselect-empty"><Badge>No lyrics</Badge> <InfoTip text={emptyNote} /></p>
 		{@render pasteFlow()}
 	</div>
 {/if}
@@ -218,22 +216,18 @@
 		padding: var(--space-2xs) 0;
 		cursor: pointer;
 	}
-	/* Fixed, so the peek beside it is the part that gives way when the row runs out of room. */
 	.reselect-label {
 		flex: 0 0 auto;
 	}
-	.reselect-peek {
+	/* The peek is a badge at the row's end; the dot says a better match is waiting. */
+	.reselect-toggle :global(.reselect-peek) {
 		margin-left: auto;
-		/* A flex item's floor is its min-content width, so without this the peek's own text sets the row's minimum. */
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		color: var(--ink-dim);
-		font-size: var(--ph-text-sm);
 	}
-	.reselect.newer .reselect-peek {
-		color: var(--accent-ink);
+	.dot {
+		width: 0.5em;
+		height: 0.5em;
+		border-radius: 50%;
+		background: var(--accent);
 	}
 	/* Item.Root supplies this row's BOX, so what is left is what a native button still needs with Preflight off: the
 	   surface, the ink, a solid border-style in place of the UA's `outset`, and the tap floor. */

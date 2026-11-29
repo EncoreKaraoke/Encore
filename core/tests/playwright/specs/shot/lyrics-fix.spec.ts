@@ -70,8 +70,8 @@ test('lyrics fix: the host song page and the TV', async ({ world }, testInfo) =>
 			await ana.goto(`/song/${id}`);
 			const earlier = ana.getByRole('button', { name: 'Earlier' });
 			if (width === 390) for (let i = 0; i < 4; i++) await earlier.click();
-			await expect(ana.getByRole('status').filter({ hasText: 'Words 0.2 s early' })).toBeVisible();
-			await ana.getByText('Every line moves together').scrollIntoViewIfNeeded();
+			await expect(ana.getByRole('status').filter({ hasText: '−200 ms early' })).toBeVisible();
+			await ana.getByRole('heading', { name: 'Timing' }).scrollIntoViewIfNeeded();
 			await shoot(ana, `song-timing-${width}`);
 		}
 		await shoot(tv, 'tv-nudged-1920');

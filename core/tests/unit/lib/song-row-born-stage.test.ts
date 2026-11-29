@@ -35,7 +35,7 @@ test('the live region is gated on a CHANGE of stage, not on having one', () => {
 
 test('bornStage is captured once, untracked, and below the value it remembers', () => {
 	expect(songRow).toContain('const bornStage = untrack(() => announcedStage);');
-	expect(songRow).toMatch(/^\timport \{ untrack \} from 'svelte';$/m);
+	expect(songRow).toMatch(/^\timport \{ untrack(, type Snippet)? \} from 'svelte';$/m);
 	// NOT `$derived`/`$state` — a reactive capture would follow the stage and the two could never differ.
 	expect(songRow).not.toMatch(/bornStage = \$(derived|state)/);
 	// Declared AFTER `announcedStage`: $derived is lazy at runtime, but svelte-check reports a block-scoped use

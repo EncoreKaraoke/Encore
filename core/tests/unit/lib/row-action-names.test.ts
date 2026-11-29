@@ -25,10 +25,9 @@ test('two rows never share a name', () => {
 	expect(keyStepName(1, 'Sweet Caroline')).toBe('Raise Sweet Caroline by one semitone');
 });
 
-test('the everyone’s toggle says what a tap does next, its visible words first', () => {
-	expect(forRoomName('Mr. Brightside', false)).toBe("Make it everyone's: Mr. Brightside");
-	expect(forRoomName('Mr. Brightside', true)).toBe('Make it mine again: Mr. Brightside');
-	expect(forRoomName('Mr. Brightside', true)).not.toBe(forRoomName('Hey Jude', true));
+test('the everyone toggle chip is named by its word first, then the song', () => {
+	expect(forRoomName('Mr. Brightside')).toBe('Everyone: Mr. Brightside');
+	expect(forRoomName('Mr. Brightside')).not.toBe(forRoomName('Hey Jude'));
 });
 
 // The phone's room-gold dot is written in QueueRow rather than as an app.css token (which `/` would pay for), so it is
@@ -78,10 +77,11 @@ test('every repeated row and card button takes its name from the helpers, with t
 			expect(src, `${file}: ${call}`).toContain(`aria-label={${call}}`);
 		}
 	}
-	// Proposal 41's toggle: its name and its words from ONE helper, so the name cannot stop starting with what it shows.
+	// Proposal 41's toggle chip: its name starts with the word it shows, and its state is aria-pressed.
 	const row = code('src/lib/components/QueueRow.svelte');
-	expect(row).toContain('aria-label={forRoomName(title, forRoom)}');
-	expect(row).toContain('{forRoomWords(forRoom)}</Button');
+	expect(row).toContain('aria-label={forRoomName(title)}');
+	expect(row).toContain('aria-pressed={forRoom}');
+	expect(row).toContain('{FOR_ROOM_WORD}</Button');
 	const deck = code('src/lib/components/OnDeckCard.svelte');
 	expect(deck).toContain('aria-label={keyStepName(-1, title)}');
 	expect(deck).toContain('aria-label={keyStepName(1, title)}');

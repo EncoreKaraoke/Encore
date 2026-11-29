@@ -88,7 +88,7 @@ test('a REFUSED pick says why, releases the control, and keeps the pasted words'
 	await phone.locator('.reselect-toggle').click();
 	const opt = phone.locator('.reselect-opt');
 	await expect(opt).toHaveCount(1);
-	await expect(phone.locator('.reselect-peek')).toHaveText('Auto-selected');
+	await expect(phone.locator('.reselect-peek')).toHaveText('Auto');
 
 	await opt.click();
 
@@ -102,7 +102,7 @@ test('a REFUSED pick says why, releases the control, and keeps the pasted words'
 	   releasing it by hand this row stayed disabled and aria-busy until the guest reloaded. */
 	await expect(opt).toBeEnabled();
 	expect(await opt.getAttribute('aria-busy')).toBeNull();
-	await expect(phone.locator('.reselect-peek')).toHaveText('Auto-selected');
+	await expect(phone.locator('.reselect-peek')).toHaveText('Auto');
 
 	// THE PASTE HALF. `submitPaste` used to collapse the disclosure and drop the draft unconditionally, so a
 	// refusal read as faint acceptance AND threw away the verse.
@@ -157,7 +157,7 @@ test('an ACCEPTED pick is re-read, without collapsing the disclosure', async ({ 
 
 	// The pending peek is the confirmation on the control the guest actually touched. It outlives a toast on
 	// purpose: the re-time itself takes a worker, and this label is true for the whole wait.
-	await expect(phone.locator('.reselect-peek')).toHaveText('Re-timing the words…');
+	await expect(phone.locator('.reselect-peek')).toHaveText('Re-timing…');
 	await expect(phone.locator('[data-sonner-toast]')).toHaveCount(0);
 });
 

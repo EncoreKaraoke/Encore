@@ -507,14 +507,14 @@ function fanDock(
 	};
 }
 
-/** The now-line heart (proposal 36): a CUT. Theo, a fan while Maya sings, taps it; the mark fills and the words become
- *  "<song> is in your songs", in place. Each run starts unsaved, since the harness opens the row more than once. */
+/** The now-line heart (proposal 36): a CUT. Theo, a fan while Maya sings, taps it, and the mark fills: that is the whole
+ *  answer (#1468). Each run starts unsaved, since the harness opens the row more than once. */
 function heartSave(): Make {
 	return (browser, world, cleanup) => {
 		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
 		return {
 			name: 'phone-heart-save',
-			what: 'Phone 390x844: Theo taps the heart while Maya sings — the mark fills and the line reads "<song> is in your songs" in place, a cut; the dock does not move',
+			what: 'Phone 390x844: Theo taps the heart while Maya sings — the mark fills, a cut; the line and the dock do not move',
 			stepMs: 33,
 			scale: 1,
 			columns: 5,
@@ -532,12 +532,10 @@ function heartSave(): Make {
 			},
 			trigger: async (page) => {
 				await page.locator(`${SEL.npStrip} .heart`).click();
-				await page.locator(`${SEL.npStrip} .saved-note`).waitFor({ state: 'attached', timeout: 5_000 });
+				await expect(page.locator(`${SEL.npStrip} .heart`)).toHaveAttribute('aria-pressed', 'true');
 			},
 			only: STRIP_CONTENT,
 			subject: SEL.npStrip,
-			// The note's 2 s return is a wall-clock timeout: it would end the note between seeked frames.
-			holdTimers: true,
 			stripClip: async () => ({ x: 0, y: 664, width: 390, height: 180 }),
 			observe: readDock
 		};
@@ -1086,7 +1084,7 @@ function songDidntPlay(width: number): Make {
 	};
 }
 
-/** The Sing tab's one way wider (proposal 21): `Not it? Search everything` under a default answer re-runs the query
+/** The Sing tab's one way wider (proposal 21): the `All` chip under a default answer re-runs the query
  *  with `source=all`. A CUT: the rows give way to `Searching…` and come back, and the find row above them, the
  *  field alone now, does not move. The page's searches are answered from the local index (`source=local`), because
  *  five runs of two live YouTube lookups each overran the row's budget; the page still sends its own default and
@@ -1096,7 +1094,7 @@ function singWiden(width: number): Make {
 		let maya: Page | undefined;
 		return {
 			name: `phone-sing-widen-${width}`,
-			what: `Phone ${width}x844: "Not it? Search everything" under a default answer — the rows are replaced by the wider search's, a cut; the field alone above them does not move (rows from the local index)`,
+			what: `Phone ${width}x844: the All chip under a default answer — the rows are replaced by the wider search's, a cut; the field alone above them does not move (rows from the local index)`,
 			stepMs: 16,
 			scale: 1,
 			columns: 6,
@@ -1112,12 +1110,12 @@ function singWiden(width: number): Make {
 				await page.goto('/');
 				await openBrowseFromHome(page);
 				await page.locator(SEL.search).fill(track.title);
-				await page.getByRole('button', { name: /Not it\? Search everything/ }).waitFor({ timeout: 30_000 });
+				await page.getByRole('button', { name: 'All: search everything' }).waitFor({ timeout: 30_000 });
 				await page.evaluate(() => document.fonts.ready.then(() => true));
 				return page;
 			},
 			trigger: async (page) => {
-				await page.getByRole('button', { name: /Not it\? Search everything/ }).click();
+				await page.getByRole('button', { name: 'All: search everything' }).click();
 			},
 			only: '.find-row, .find-row *',
 			subject: '.find-row',
@@ -1126,9 +1124,7 @@ function singWiden(width: number): Make {
 					(row) => ({
 						findRow: document.querySelector('.find-row')?.getBoundingClientRect().toJSON() ?? null,
 						rows: document.querySelectorAll(row).length,
-						widenOffered: [...document.querySelectorAll('button')].some((b) =>
-							/Search everything/.test(b.textContent ?? '')
-						)
+						widenOffered: !!document.querySelector('button[aria-label="All: search everything"]')
 					}),
 					SEL.songRow
 				)
@@ -1560,10 +1556,10 @@ const SCENARIOS: Record<string, Make> = {
 	'phone-host-reset-dialog-390': hostResetDialog(390),
 	'phone-host-reset-dialog-320': hostResetDialog(320),
 
-	/** On deck crossing into the heads-up, for real: Theo sings a 36 s track on a real TV, so Maya's card starts as
-	 *  "After Theo" with its time-left and, 30 s from the end, says "Grab the mic": the class, the meta words and the
-	 *  time-left all change in one update, a cut on a card already filled in her colour. Each run restarts Theo's song
-	 *  so it opens before the crossing. Needs the long track in this file's library (`LIBRARY`). */
+	/** On deck crossing into the heads-up, for real: Theo sings a 36 s track on a real TV, so Maya's card starts with
+	 *  its time-left and, 30 s from the end, takes the heads-up class and drops it: one update, a cut on a card already
+	 *  filled in her colour. Each run restarts Theo's song so it opens before the crossing. Needs the long track in this
+	 *  file's library (`LIBRARY`). */
 	'phone-tab-left-390': otherTab('left', 390),
 	'phone-tab-left-320': otherTab('left', 320),
 	'phone-tab-adopted-390': otherTab('adopted', 390),
@@ -1574,7 +1570,7 @@ const SCENARIOS: Record<string, Make> = {
 		let maya: Page | undefined;
 		return {
 			name: 'phone-on-deck-heads-up',
-			what: 'Phone 390x844: the on-deck card crossing 30 s left on a real 36 s song — "After Theo" + time-left → "Grab the mic", the card already filled in the singer colour, a cut in place',
+			what: 'Phone 390x844: the on-deck card crossing 30 s left on a real 36 s song — "On deck" + time-left → "On deck", the card already filled in the singer colour, a cut in place',
 			stepMs: 33,
 			scale: 1,
 			columns: 5,

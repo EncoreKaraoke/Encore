@@ -2,13 +2,14 @@
 	// ONE row shape for all readiness states: the state decides the badge line and which actions appear, and the
 	// layout never changes, so a row that finishes processing morphs in place instead of jumping between lists.
 	// Every guest-facing string below is PARTY ENGLISH: a guest waits for a karaoke track, not an "instrumental".
-	import { untrack } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import type { Readiness } from '$lib/readiness';
 	import { processStageLabel, STALLED_TURN_LABEL } from '$lib/phrasing/process-phrasing';
 	import { songRef } from '$lib/phrasing/row-action-names';
 	import { type MediaStatus } from '$lib/contract';
 	import { overallProcessPct } from '$lib/process-progress';
 	import Icon from '$lib/ui/Icon.svelte';
+	import { toast } from '$lib/ui/toast';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { Progress } from '$lib/components/ui/progress';
@@ -59,8 +60,8 @@
 		cantMake?: boolean;
 		/** The Spotlight row (Sing): no card, no thumbnail, text that wraps, an outlined action. */
 		flat?: boolean;
-		/** One more byline fact, after the rest: Your songs' "2 keys down · sung 3 times". */
-		detail?: string;
+		/** More chips, after the rest: Your songs' key, guide and ×n. */
+		extra?: Snippet;
 		onadd?: () => void;
 		/** Request stem separation. Absent when it makes no sense (already ready / already processing). */
 		onmake?: () => void;
@@ -82,7 +83,7 @@
 		processable = true,
 		cantMake = false,
 		flat = false,
-		detail,
+		extra,
 		onadd,
 		onmake
 	}: Props = $props();
@@ -128,9 +129,7 @@
 	 * sees a direct reference and reports a block-scoped use before declaration.
 	 */
 	const metaFacts = $derived(
-		[byline, views ? `${views} views` : '', showKey ? keyName : '', flat ? duration : '', detail ?? '']
-			.filter(Boolean)
-			.join(' · ')
+		[byline, views ? `${views} views` : '', showKey ? keyName : '', flat ? duration : ''].filter(Boolean).join(' · ')
 	);
 	/* `durationNote` IS NOT IN THAT JOIN, and the measurement is why. It was demoted to byline text with the other two
 	   and it does not fit: the byline is 144px on a 390px phone and "Longer than a song" alone measures 116 of them.
@@ -163,6 +162,7 @@
 	   `announcedStage` for the same reason `metaFacts` does — $derived is lazy at runtime, but the checker reports a
 	   block-scoped use before declaration. */
 	const bornStage = untrack(() => announcedStage);
+	const NAME_MATCH_ONLY = 'Name match only — search to sing it';
 
 	const stateChip = $derived.by(() => {
 		if (readiness === 'ready') return processStageLabel('ready');
@@ -173,9 +173,6 @@
 		// print a guess as fact. Only the READOUT is rounded — the bar keeps the unrounded value so its transition
 		// stays smooth, and an unrounded readout prints "31.200000000000003%".
 		if (readiness === 'processing') return processStageLabel('queued', { pct: Math.round(barPct) });
-		// Metadata-only, LAST so it can never mask a real process state. The row MUST say why its actions are gone:
-		// on a phone a `title` on a disabled button is unreachable, and a dead control reads as a broken app.
-		if (!processable) return 'Name match only — search to sing it';
 		return null;
 	});
 
@@ -245,7 +242,7 @@
 				<!-- `display: contents` except on a flat row, where the byline and chips share one line. -->
 				<div class="meta">
 					{#if metaFacts}<div class="byline">{metaFacts}</div>{/if}
-					{#if kindLabel || stateChip || durationNote || showTags}
+					{#if kindLabel || stateChip || durationNote || showTags || extra}
 						<div class="chips">
 							{#if stateChip}
 								<!-- The tone IS the meaning, so it is passed as a variant; `wrap` because this chip carries a phrase. -->
@@ -282,6 +279,7 @@
 							<!-- TAGS ARE THE OTHER SURVIVING PILL, and they earn it: a tag is a describing WORD, which is what a pill is
 							for. The key and the view count used to sit here and have moved to the byline — see `metaFacts`. -->
 							{#if showTags}{#each tags! as tag (tag)}<Badge variant="tag">{tag}</Badge>{/each}{/if}
+							{@render extra?.()}
 						</div>
 					{/if}
 				</div>
@@ -305,9 +303,6 @@
 					data-testid="song-sing"
 					data-retry={retryProcess ? '' : undefined}
 					aria-label={actionLabel}
-					title={retryProcess
-						? 'Try the karaoke again — you keep the turn you already have'
-						: 'Take a turn — strips the vocals first, about a minute. You keep your place in line.'}
 					onclick={() => onmake?.()}
 				>
 					<Icon name="sparkle" />
@@ -327,16 +322,18 @@
 					data-testid="song-add"
 					data-row-state={inQueue ? 'queued' : !processable ? 'unavailable' : undefined}
 					aria-label={actionLabel}
-					title={processable ? actionLabel : `${actionLabel}. Search for the song to make karaoke.`}
+					title={actionLabel}
 					aria-disabled={inQueue || !processable || undefined}
 					onclick={() => {
 						// The GUARD is what `disabled` used to do: an aria-disabled button still dispatches clicks, so without this
 						// the queued row would add a second turn for one song and the unavailable row would queue an unsingable one.
+						// A name match's (i) says why on a tap (#1468): the row MUST say it, or a dead control reads as broken.
+						if (!processable && !inQueue) toast(NAME_MATCH_ONLY);
 						if (inQueue || !processable) return;
 						onadd?.();
 					}}
 				>
-					{#if inQueue}<Icon name="check" />{:else}<Icon name="plus" />{/if}
+					{#if inQueue}<Icon name="check" />{:else if !processable}<Icon name="info" />{:else}<Icon name="plus" />{/if}
 				</Button>
 			{/if}
 		</div>

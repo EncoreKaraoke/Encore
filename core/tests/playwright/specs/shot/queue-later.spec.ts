@@ -67,7 +67,7 @@ test('the queue with a song on: waiting, on deck and singing', async ({ world },
 		await openQueue(ana);
 		const mine = ana.locator(SEL.queueRow, { hasText: 'mr-brightside' });
 		await mine.getByTestId('row-for-room').click();
-		await expect(mine.getByTestId('row-for-room')).toHaveText('Make it mine again');
+		await expect(mine.getByTestId('row-for-room')).toHaveAttribute('aria-pressed', 'true');
 
 		for (const [page, name] of [
 			[ana, 'queue-waiting'],

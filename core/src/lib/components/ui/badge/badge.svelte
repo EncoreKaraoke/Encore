@@ -64,6 +64,7 @@
 	.encore-chip {
 		display: inline-flex;
 		align-items: center;
+		gap: 3px;
 		width: fit-content;
 		font-size: var(--ph-text-xs);
 		font-weight: 600;

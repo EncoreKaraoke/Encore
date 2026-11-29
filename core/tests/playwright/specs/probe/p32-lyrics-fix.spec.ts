@@ -231,7 +231,7 @@ test("P32 · the host's Earlier taps move every line on the TV live, with no re-
 	const earlier = phone.getByRole('button', { name: 'Earlier' });
 	const tapped = Date.now();
 	for (let i = 0; i < 4; i++) await earlier.click();
-	await expect(phone.getByRole('status').filter({ hasText: 'Words 0.2 s early' })).toBeVisible();
+	await expect(phone.getByRole('status').filter({ hasText: '−200 ms early' })).toBeVisible();
 	await expect.poll(async () => (await audit()).lyricsOffsetMs, { timeout: 10_000 }).toBe(-200);
 	// Each window holds one lead only (#1334): the "before" one ends at the first tap, since the TV can have the nudge
 	// before the server's answer reaches here, and the "after" one starts when the TV page has the last nudge.
@@ -266,7 +266,7 @@ test("P32 · the host's Earlier taps move every line on the TV live, with no re-
 	const later = phone.getByRole('button', { name: 'Later' });
 	await later.focus();
 	for (let i = 0; i < 66; i++) await phone.keyboard.press('Enter');
-	await expect(phone.getByRole('status').filter({ hasText: 'Words 3 s late' })).toBeVisible();
+	await expect(phone.getByRole('status').filter({ hasText: '+3000 ms late' })).toBeVisible();
 	await expect(later).toHaveAttribute('aria-disabled', 'true');
 	await expect(later).toBeFocused();
 	await expect.poll(async () => (await audit()).lyricsOffsetMs, { timeout: 10_000 }).toBe(3000);

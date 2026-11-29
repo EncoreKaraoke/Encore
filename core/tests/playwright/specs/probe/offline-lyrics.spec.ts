@@ -27,7 +27,7 @@ const CASES: { note: LyricsNote; title: string; says: string; shot: string }[] =
 	{
 		note: 'asr-offline',
 		title: 'offline without a speech model',
-		says: 'the karaoke maker is offline',
+		says: 'The karaoke maker is offline',
 		shot: 'no-lyrics-offline'
 	},
 	{
@@ -68,8 +68,10 @@ for (const { note: lyricsNote, title, says, shot } of CASES) {
 			await world.becomeHost(host);
 			await host.goto(`/song/${id}`);
 			const note = host.locator('.reselect-empty');
-			await expect(note).toContainText(says);
-			await expect(note).toContainText('Paste them');
+			// A "No lyrics" badge, and why behind its (i), which a screen reader hears as its name (#1468).
+			await expect(note).toContainText('No lyrics');
+			await expect(note.locator('summary')).toHaveAccessibleName(new RegExp(says));
+			await expect(note.locator('summary')).toHaveAccessibleName(/Pasted lyrics are timed to the song/);
 			await frame(host, testInfo, shot);
 
 			// Focus follows the disclosure: into the box on open, back to the opener on Cancel.

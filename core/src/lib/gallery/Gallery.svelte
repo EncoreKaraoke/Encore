@@ -615,7 +615,6 @@
 			keyShift={-2}
 			guideLevel={0.3}
 			guideAvailable={true}
-			afterName="Maya"
 			timeLeft="~2 min"
 			headsUp={false}
 			singerColor={PINK}

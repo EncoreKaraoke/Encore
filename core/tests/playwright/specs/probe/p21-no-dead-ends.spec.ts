@@ -255,9 +255,9 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 						expect((await untruths({ theo }))['theo']).toBeUndefined();
 						// Nor the Sing tab before a search: it no longer offers to make karaoke for any song.
 						await theo.goto(new URL('/', world.baseURL).href);
-						// Visible, not just present: both wordings share one reserved box and only the verdict's is shown.
-						await expect(theo.getByText('Only ready songs can play right now.')).toBeVisible({ timeout: AGREE_MS });
-						await expect(theo.getByText("we'll make the karaoke track")).toBeHidden();
+						await expect(theo.locator('.find-row [data-slot="badge"]')).toContainText('Ready only', {
+							timeout: AGREE_MS
+						});
 					}
 				} finally {
 					await shoot(label, { tv, 'maya-queue': maya, 'theo-home': theo });

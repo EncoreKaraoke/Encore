@@ -3,6 +3,8 @@
 	// re-time. Each tap sends the whole value, one request at a time, so a fast run of taps lands on the last one.
 	import { LYRICS_OFFSET_STEP_MS, MAX_LYRICS_OFFSET_MS } from '$lib/contract';
 	import { Button } from '$lib/components/ui/button';
+	import Icon from '$lib/ui/Icon.svelte';
+	import InfoTip from '$lib/ui/InfoTip.svelte';
 
 	interface Props {
 		/** The nudge as stored, in ms; negative shows the words earlier. */
@@ -43,64 +45,54 @@
 		busy = false;
 	}
 
-	const seconds = (ms: number) => String(Number((Math.abs(ms) / 1000).toFixed(2)));
-	const label = $derived(shown === 0 ? 'Words as timed' : `Words ${seconds(shown)} s ${shown < 0 ? 'early' : 'late'}`);
+	// −/+ steppers around an ms readout (#1468); the words "early" and "late" are for a screen reader.
+	const readout = $derived(`${shown > 0 ? '+' : shown < 0 ? '−' : ''}${Math.abs(shown)} ms`);
+	const said = $derived(shown === 0 ? ', words as timed' : shown < 0 ? ' early' : ' late');
 </script>
 
 <!-- A div: the page's own "Timing" section names this region. -->
 <div class="nudge">
-	<p class="value" role="status" aria-live="polite">{label}</p>
-	<p class="hint">Watch the TV and move the words until they land.</p>
 	<!-- aria-disabled, not disabled, at the limit: a disabled button drops the focus it holds (move() no-ops there). -->
-	<div class="steps">
-		<Button
-			variant="keycap"
-			aria-disabled={shown <= -MAX_LYRICS_OFFSET_MS}
-			onclick={() => void move(-LYRICS_OFFSET_STEP_MS)}>Earlier</Button
-		>
-		<Button
-			variant="keycap"
-			aria-disabled={shown >= MAX_LYRICS_OFFSET_MS}
-			onclick={() => void move(LYRICS_OFFSET_STEP_MS)}>Later</Button
-		>
-	</div>
+	<Button
+		variant="keycap"
+		size="tap"
+		aria-label="Earlier"
+		aria-disabled={shown <= -MAX_LYRICS_OFFSET_MS}
+		onclick={() => void move(-LYRICS_OFFSET_STEP_MS)}><Icon name="minus" /></Button
+	>
+	<p class="value" role="status" aria-live="polite">{readout}<span class="vh">{said}</span></p>
+	<Button
+		variant="keycap"
+		size="tap"
+		aria-label="Later"
+		aria-disabled={shown >= MAX_LYRICS_OFFSET_MS}
+		onclick={() => void move(LYRICS_OFFSET_STEP_MS)}><Icon name="plus" /></Button
+	>
+	<InfoTip text="Every line moves together. To fix one line, fix its words above; Encore times them again." />
 </div>
-<p class="note">Every line moves together. To fix one line, fix its words above; Encore times them again.</p>
 
 <style>
-	/* Flat on the song page's ground: no card inside the page (#1433). */
+	/* Flat on the song page's ground: no card inside the page (#1433). One row: −, the readout, +, and the (i). */
 	.nudge {
 		display: flex;
-		flex-direction: column;
-		gap: var(--space-sm);
-		text-align: center;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-md);
 	}
 	.value {
+		min-width: 6ch;
 		margin: 0;
+		text-align: center;
 		font-size: var(--ph-text-2xl);
 		font-weight: 700;
 		color: var(--ink);
 		font-variant-numeric: tabular-nums;
 	}
-	.hint,
-	.note {
-		margin: 0;
-		font-size: var(--ph-text-xs);
-		line-height: var(--lh-normal);
-		color: var(--ink-dim);
-	}
-	.steps {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: var(--space-md);
-	}
 	/* The keycap's own inert look (dashed, dim), which it keys on `:enabled` and so would not show here. */
-	.steps :global([aria-disabled='true']) {
+	.nudge :global([aria-disabled='true']) {
 		border-style: dashed;
 		border-color: var(--line-strong);
 		color: var(--ink-dim);
-	}
-	.note {
-		margin: var(--space-sm) var(--space-2xs) 0;
 	}
 </style>

@@ -10,15 +10,11 @@
 
 <div class="pending" data-room-pending>
 	<!-- MOUNTED EMPTY, and only its text arrives: a screen reader often stays silent for a live region inserted with its
-		words already in it. Its two lines' height is RESERVED, so the rows below do not step down when they fill in. -->
-	<div class="unreachable" role="status">
-		<p class="title">
-			{#if unreachable}<Icon name="warning" /> Can't reach the party. Trying again…{/if}
-		</p>
-		<p class="hint">
-			{#if unreachable}Check you're on the party Wi-Fi.{/if}
-		</p>
-	</div>
+		words already in it. Its two lines' height is RESERVED, so the rows below do not step down when they fill in.
+		The Wi-Fi mark says what to check (#1468), and its name carries the words. -->
+	<p class="title" role="status">
+		{#if unreachable}<Icon name="wifi" label="Check you're on the party Wi-Fi." /> Can't reach the party. Trying again…{/if}
+	</p>
 	<SkeletonRows count={4} label="Checking you're in the room…" />
 </div>
 
@@ -29,12 +25,7 @@
 		gap: var(--space-md);
 		/* No padding of its own: each tab renders it inside its own `main`, so the rows sit where the tab's rows will. */
 	}
-	.unreachable {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2xs);
-	}
-	/* Two lines for the title, because it wraps on a phone, and one for the hint: the most the message ever takes. */
+	/* Two lines, because it wraps on a phone: the most the message ever takes. */
 	.title {
 		display: flex;
 		align-items: center;
@@ -44,11 +35,5 @@
 		color: var(--warn);
 		font-size: var(--ph-text-base);
 		font-weight: 600;
-	}
-	.hint {
-		margin: 0;
-		min-height: 1lh;
-		color: var(--muted-foreground);
-		font-size: var(--ph-text-sm);
 	}
 </style>

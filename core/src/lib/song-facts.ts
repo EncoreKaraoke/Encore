@@ -19,7 +19,7 @@ import {
 	rangeLabel,
 	rangeOctaves,
 	soundingKeyLabel,
-	voiceBandSentence,
+	voiceBandFor,
 	type SongProfile
 } from '$lib/contract';
 
@@ -34,7 +34,8 @@ export interface SongFacts {
 	keyLabel: string;
 	rangeText: string | null;
 	octaves: number | null;
-	bandSentence: string | null;
+	/** The voice band the song sits in ("Alto"), the label on the song page's range bar. */
+	band: string | null;
 }
 
 /** Every fact the phone's key/range block shows, from the one profile and the one shift. */
@@ -50,7 +51,7 @@ export function songFacts(profile: SongProfile | null | undefined, keyShift: num
 		keyLabel: keyShift === 0 ? 'Key' : `Key · ${keyShift > 0 ? '+' : '−'}${Math.abs(keyShift)}`,
 		rangeText: rangeLabel(profile, keyShift),
 		octaves: rangeOctaves(profile),
-		bandSentence: voiceBandSentence(profile, keyShift)
+		band: voiceBandFor(profile, keyShift)?.label ?? null
 	};
 }
 

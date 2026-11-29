@@ -34,13 +34,14 @@
 	import Spotlight from '$lib/ui/Spotlight.svelte';
 	import { LIBRARY_PAGE, libraryWindow } from '$lib/library-browse';
 	import * as Empty from '$lib/components/ui/empty';
+	import { Badge } from '$lib/components/ui/badge';
 	import { rememberedKey } from '$lib/stores/remembered-key';
 	import { keepSearch, keptSearch } from '$lib/sing-search-keep';
 	import {
 		cachedYourSongs,
 		forgetYourSongs,
 		loadYourSongs,
-		yourSongLine,
+		yourSongBadges,
 		YOUR_SONGS_SHOWN,
 		type YourSong,
 		type YourSongs
@@ -181,7 +182,7 @@
 		).noMaker
 	);
 
-	// "Find any song and we'll make it" promises SEARCH results, so it needs a fetcher as well as a maker.
+	// "Ready only" unless search results can be made too, which needs a fetcher as well as a maker.
 	const onlyReady = $derived(noMaker || !verdicts.canFetch);
 
 	function liveOf(id: string) {
@@ -198,7 +199,7 @@
 	/* WHERE to search. NO MENU (proposal 21): the default sends no `source` param at all, which the route reads as
 	   its default set: the YouTube Music catalog, local files, and Spotify metadata — everything except
 	   plain all-of-YouTube ytsearch, whose hits are lyric reuploads and hour loops credited to a channel
-	   rather than a performer. `Not it? Search everything` (`widened`) adds ytsearch back for an upload no
+	   rather than a performer. the `All` chip (`widened`) adds ytsearch back for an upload no
 	   catalog lists, for the query it was tapped on; the next keystroke goes back to the default.
 	   `?source=` on this page's own URL passes straight through as the narrowing filter, off-screen, so a test
 	   or a host trying one source (`/?source=local`) can still narrow without a control a guest has to read.
@@ -257,7 +258,7 @@
 	   between runs, and that drift is the defect talking: /api/search persists what it resolves, so this copy's
 	   catalog gained rows while it was being measured — it is past 3,700 now. Figures are one session's pair.
 	   `q=a`: 3,412 rows / 56,260 DOM nodes / 320,120px of scroll / 1,235ms for the first `+` to read `queued`, with
-	   `Not it? Search everything` at y=319,949 — 379 viewports down — became 120 rows / ~2,030 nodes / ~12,500px /
+	   the `All` chip at y=319,949 — 379 viewports down — became 120 rows / ~2,030 nodes / ~12,500px /
 	   53ms, with the widen at y≈12,350. `queen` went 294 rows / 5,054 nodes / 94ms to 61 / 1,164 / 43ms.
 	   `wonderwall` is 68 rows and UNCHANGED at 1,230 nodes and 7,280px — under one page per group, so no door paints
 	   and nothing moves. That 68-row query confirming its tap in 47ms against the 3,412-row query's 1,235ms on the
@@ -589,10 +590,16 @@
 					surface, so a second route to the same page from the same screen was one count of the library too
 					many. -->
 			{#if replacing}
-				<!-- Says what the next tap does, because Sing does something different here: it swaps, it does not add. -->
+				<!-- Sing swaps here rather than adds, so the chip says so; its ✕ goes back with the turn as it was. -->
 				<div class="replacing">
-					<p>{noMaker ? 'Pick a ready song' : 'Pick another song'} — you keep your spot.</p>
-					<Button variant="ghost" size="tap" href={resolve('/queue')}>Cancel</Button>
+					<Button
+						variant="secondary"
+						size="tap"
+						data-chip
+						href={resolve('/queue')}
+						aria-label="Replacing {room.titleOf(replacing.mediaId)}, you keep your spot. Cancel"
+						>Replacing <Icon name="close" /></Button
+					>
 				</div>
 			{/if}
 			<!-- THE SPOTLIGHT is the field alone, as in the chosen prototype; its title names the region but is not
@@ -612,13 +619,9 @@
 						/>
 					</Spotlight>
 				</div>
-				{#if !searchActive}
-					<!-- NEITHER LINE UNTIL THE VERDICT IS KNOWN, and both in one grid cell so the box is always the taller
-							one's height: a cold load printed the promise, then took it back 120 ms later (CLS 0.0039). -->
-					<p class="promise">
-						<span class:shown={verdictKnown && !onlyReady}>Find any song and we'll make the karaoke track for it.</span>
-						<span class:shown={verdictKnown && onlyReady}>Only ready songs can play right now.</span>
-					</p>
+				{#if !searchActive && verdictKnown && onlyReady}
+					<!-- Beside the field, which shrinks to make room, so nothing below moves when the verdict lands. -->
+					<Badge variant="warn">Ready only<span class="vh">: only ready songs can play right now</span></Badge>
 				{/if}
 			</div>
 
@@ -627,7 +630,20 @@
 			{#if !searchActive && yourRows.length}
 				<!-- YOUR SONGS: what you sang and saved, in your last key, so a return to the party is one tap. Nothing at all
 						for a guest with none yet, so a first visit is the bare box. -->
-				<h2 class="grouphead">Your songs</h2>
+				<div class="yours-head">
+					<h2 class="grouphead">Your songs</h2>
+					{#if yours?.canKeep}
+						<!-- The list is on this phone only until they keep themselves: a phone chip that goes there. -->
+						<Button
+							variant="secondary"
+							size="tap"
+							data-chip
+							href={resolve('/settings/you')}
+							aria-label="On this phone only. Keep {me.displayName} to have them on any phone"
+							><Icon name="phone" /> Keep</Button
+						>
+					{/if}
+				</div>
 				{#each yourRows as { song, media } (media.id)}
 					{@const r = readinessFor(media)}
 					<SongRow
@@ -635,7 +651,6 @@
 						durationSec={undefined}
 						viewCount={undefined}
 						keyName={undefined}
-						detail={yourSongLine(song)}
 						flat
 						readiness={r}
 						pct={liveOf(media.id)?.pct ?? 0}
@@ -646,13 +661,18 @@
 						cantMake={cantMakeRow(media)}
 						onadd={() => addSong(media.id, song)}
 						onmake={canProcess(media, r) ? () => singThis(media.id, song) : undefined}
-					/>
+					>
+						{#snippet extra()}
+							{#each yourSongBadges(song) as b (b.label)}
+								<Badge
+									>{#if b.icon}<Icon name={b.icon} />{/if}<span aria-hidden="true">{b.text}</span><span class="vh"
+										>{b.label}</span
+									></Badge
+								>
+							{/each}
+						{/snippet}
+					</SongRow>
 				{/each}
-				{#if yours?.canKeep}
-					<p class="keep-line">
-						On this phone only. <a href={resolve('/settings/you')}>Keep {me.displayName}</a> to have them on any phone.
-					</p>
-				{/if}
 			{:else if searchActive && showSkeleton}
 				<SkeletonRows flat label="Searching…" />
 			{:else if searchActive}
@@ -794,9 +814,9 @@
 						 in the column, because most searches do not need it. -->
 				{#if !searching && searchSource !== 'all' && (rawRows.length || readyResults.length)}
 					<div class="showall-row">
-						<Button variant="secondary" size="tap" onclick={widenSearch}>
-							<Icon name="search" /> Not it? Search everything
-						</Button>
+						<Button variant="secondary" size="tap" data-chip aria-label="All: search everything" onclick={widenSearch}
+							><Icon name="search" /> All</Button
+						>
 					</div>
 				{/if}
 				<!-- Last, below the rows and the widen: arriving mid-search it must push nothing from under a thumb. -->
@@ -890,7 +910,7 @@
 	}
 
 	/* THE FIELD'S ROW, and the field is all of it: the scope picker that shared it is gone (proposal 21), so
-	   `Not it? Search everything` under the results is the one way wider. The bottom margin lives HERE rather than
+	   the `All` chip under the results is the one way wider. The bottom margin lives HERE rather than
 	   on `.findbox`.
 	   That margin takes the SECTION rung, because this is the controls -> content boundary and so the largest
 	   structural break on the surface. At --space-lg it was 12px, which made it SMALLER than the 16px then
@@ -904,11 +924,6 @@
 		flex-wrap: wrap;
 		gap: var(--space-md);
 		margin-bottom: var(--space-5xl);
-	}
-	/* Both wordings stacked in one cell: the box is the taller one's height whichever shows, or while neither does. */
-	.promise {
-		display: grid;
-		flex-basis: 100%;
 	}
 	/* THE SPOTLIGHT IS THE FIELD: its ring is the field's boundary and, on focus, the one focus ring. The title
 	   stays as the region's name and is not drawn. */
@@ -940,14 +955,7 @@
 	.field-slot :global(.findbox:has(input:focus-visible)) {
 		outline: none;
 	}
-	.promise > span {
-		grid-area: 1 / 1;
-		visibility: hidden;
-	}
-	.promise > .shown {
-		visibility: visible;
-	}
-	/* The same stacking for a group heading: the box is the taller wording's. */
+	/* Stacked wordings for a group heading: the box is the taller one's. */
 	.swap {
 		display: grid;
 	}
@@ -958,12 +966,7 @@
 		visibility: hidden;
 	}
 	.replacing {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-md);
 		margin-bottom: var(--space-md);
-		color: var(--ink-dim);
 	}
 	/* The field takes the rest of the row and is the half that SHRINKS, which `min-width: 0` is what allows. */
 	.field-slot {
@@ -984,7 +987,7 @@
 	}
 
 	/* THE REVEAL DOOR'S BOX, mirroring /library's rule of the same name rather than reusing `.showall-row`: the two
-	   controls are adjacent in the column (a reveal can sit directly above `Not it? Search everything`) and they
+	   controls are adjacent in the column (a reveal can sit directly above the `All` chip) and they
 	   want opposite spacing — the widen carries padding BELOW it because it ends a group, this carries margin ABOVE
 	   it because it follows one. Scoped, not a utility: Tailwind emits nothing authored outside components/ui. */
 	.reveal {
@@ -1021,47 +1024,25 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* THE 320px REFLOW CLAUSE for this control, and it needs `:global()` for the documented reason: a class handed to
-	   a component is stripped at the caller, so the only way to reach the vendored button is its own `data-slot`,
-	   ANCHORED under `.showall-row` so it cannot match every button in the app.
-	   The Button base carries `whitespace-nowrap`, which is right for a one-word control and wrong for a sentence:
-	   measured at 320px with the root at 32px (the browser's 200% text-only zoom), "Not it? Search everything" laid
-	   out 384.69px wide with its right edge at 352.34 inside a 320px viewport — an element past the right edge AND
-	   documentElement `scrollWidth` at 352 against `clientWidth` 320, so p15 reds on both of its arms rather than
-	   only the offender sweep (this sentence used to claim a clean `scrollWidth`; neutralising this clause and the
-	   `.reveal` one above it measures 352). An SC 1.4.10 failure either way. Wrapping is the fix rather
-	   than shortening the copy, because the copy is doing real work: it names what the widen actually does. */
+	/* The 320px reflow clause (SC 1.4.10), as on `.reveal`: "See all ready songs" must wrap at 200% text rather than
+	   overflow. `:global()` on the button's own `data-slot`, anchored here so it matches nothing else. */
 	.showall-row :global([data-slot='button']) {
 		white-space: normal;
-		/* The label has spaces to break at, so `anywhere` is belt-and-braces for a future translation that does not. */
 		overflow-wrap: anywhere;
-		/* AND THE FLEX HALF, which is the actual cause and the one `white-space` alone did not fix: the Button base
-		   carries `shrink-0`, so as a flex item it refuses to shrink below its content width and stayed 384.69px wide
-		   in a 320px viewport even once the text was allowed to wrap. `min-width: 0` is the documented companion —
-		   an item's automatic minimum is its min-content width, which an unbreakable run would otherwise re-impose. */
 		flex-shrink: 1;
 		min-width: 0;
 		max-width: 100%;
 	}
 
-	/* Under the Spotlight with an empty box, dim: the field is the thing to read. */
-	.promise {
-		margin: 0;
-		padding-inline: var(--step-4);
-		font-size: var(--type-meta);
-		color: var(--role-ink-dim);
+	/* The heading and its Keep chip on one line. */
+	.yours-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: var(--step-16);
 	}
-	/* Dim and below the rows: a fact about where the list lives, with the one way to change it. */
-	.keep-line {
-		margin: var(--step-16) 0 0;
-		padding-inline: var(--step-4);
-		font-size: var(--type-meta);
-		color: var(--role-ink-dim);
-	}
-	.keep-line a {
-		color: var(--role-ink);
-		font-weight: 600;
-		text-decoration: underline;
+	.yours-head .grouphead {
+		margin-top: 0;
 	}
 	/* NO EYEBROWS on a Spotlight screen: the group headings are dim sentence case, not uppercase letterspaced. */
 	.grouphead {
