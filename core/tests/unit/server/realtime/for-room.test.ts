@@ -251,7 +251,7 @@ test('an older phone ignores the field: an entry carrying it passes through a st
 	const store = new QueueStore({ sendCommand: () => {}, singerId: 'maya' });
 	store.onServerEvent({ type: 'queue:sync', rev: 1, entries: [entry('a', 'theo', { forRoom: true })], media: [] });
 	// Every other op applies over it unchanged, which is all an older build ever does with an unknown field.
-	store.moveEntry('a', 0);
+	store.moveToIndex('a', 0);
 	expect(store.entries[0]).toMatchObject({ id: 'a', singerId: 'theo', forRoom: true });
 });
 

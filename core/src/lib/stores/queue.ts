@@ -127,10 +127,7 @@ export class QueueStore {
 	removeEntry(id: string): void {
 		this.#optimistic({ op: 'remove', id });
 	}
-	moveEntry(id: string, toSeq: number): void {
-		this.#optimistic({ op: 'move', id, toSeq });
-	}
-	/** Cross-singer reorder: a GLOBAL queued index, which can jump other singers — unlike `moveEntry`, whose `toSeq`
+	/** Cross-singer reorder: a GLOBAL queued index, which can jump other singers — unlike the `move` op, whose `toSeq`
 	 * indexes the caller's OWN picks. The same optimistic reducer, so the server commits the identical order. */
 	moveToIndex(id: string, toIdx: number): void {
 		this.#optimistic({ op: 'move-to-index', id, toIdx });

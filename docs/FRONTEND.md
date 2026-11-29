@@ -1161,7 +1161,7 @@ Sing (`/`).
   words (`forRoomWords`), then the song. It is one element in both states, so focus stays on it. The words live in
   their own module, not `row-action-names`, because that one is a chunk `/` loads and every export in it ships there.
 - **What reaches `/` anyway:** the reducer's `for-room` case (`applyOp`, the same code on both ends) and the store's
-  `setForRoom`, which sit in chunks every phone page shares: +38 B gz on `/` at #1418.
+  `setForRoom`, which sit in chunks every phone page shares: +36 B gz on `/` at #1418.
 - **The gold is the TV's `--reel-room`** (#ffdf7a), written in QueueRow's own style rather than as an `app.css` token,
   which `/` would load and pay for. `row-action-names.test.ts` holds the two hexes equal. It overrides `background`,
   because the row's inline `--singer` outranks any class that sets the variable.
