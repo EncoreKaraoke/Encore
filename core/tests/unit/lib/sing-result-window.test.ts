@@ -14,7 +14,7 @@ import { libraryWindow, LIBRARY_PAGE } from '$lib/library-browse';
  * resolvers are bounded, at PER_SOURCE_LIMIT = 12), and /api/search MATERIALISES AND PERSISTS every hit, so the
  * column is sized by the install's lifetime catalog rather than by the query. Measured at 390x844 on the shared
  * copy, `q=a`: 3,412 rows / 56,260 DOM nodes / 320,120px of scroll, 1,235ms for the first `+` to read `queued`,
- * and `Not it? Search everything` at y=319,949 — 379 viewports down. `wonderwall` (68 rows) confirms the same tap
+ * and the wider search's control at y=319,949 — 379 viewports down. `wonderwall` (68 rows) confirms the same tap
  * in 47ms on the same server, so the second is the column.
  *
  * THOSE ARE ONE SESSION'S FIGURES, quoted from the note on `revealedProcessing` in `+page.svelte` rather than

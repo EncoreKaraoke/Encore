@@ -639,8 +639,8 @@
 							size="tap"
 							data-chip
 							href={resolve('/settings/you')}
-							aria-label="On this phone only. Keep {me.displayName} to have them on any phone"
-							><Icon name="phone" /> Keep</Button
+							aria-label="Keep songs: on this phone only. Keep {me.displayName} to have them on any phone"
+							><Icon name="phone" /> Keep songs</Button
 						>
 					{/if}
 				</div>
@@ -968,10 +968,11 @@
 	.replacing {
 		margin-bottom: var(--space-md);
 	}
-	/* The field takes the rest of the row and is the half that SHRINKS, which `min-width: 0` is what allows. */
+	/* The field takes the rest of the row and is the half that SHRINKS, but never past 11rem: at 200% text the Ready
+	   only chip wraps below it rather than squeezing the placeholder to "Sea…" (#1481). */
 	.field-slot {
 		flex: 1;
-		min-width: 0;
+		min-width: min(100%, 11rem);
 		/* THE PROSE MEASURE, and UNCONDITIONALLY — no @media, because a `max-width` can only ever take space BACK.
 		   --measure-prose is the token for the ROLE ("protects line length") and a one-line text field is that role.
 		   At 1440x900 --max-w 1080, less the shell's 2x--space-2xl and main's 2x--space-2xl, is a 1016px row, which

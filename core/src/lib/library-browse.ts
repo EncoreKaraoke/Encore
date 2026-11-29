@@ -63,7 +63,7 @@ export const FACET_CHIP_LIMIT = 12;
  * rows: 120 / 2,033 / 12,493px to 180 / 3,007 / 17,716 reads 16.23 nodes and 87.05px, and 180 to 240 / 3,969 / 22,726
  * reads 16.03 and 83.50. So sixty rows is ~5,000-5,700px there depending on which you ask for, and the worst query
  * that copy has — two groups at the cap, 120 rows — measures ~12,500px against 320,120 un-windowed (12,493 on the
- * last re-measurement), which is what keeps the `Not it? Search everything` control's own
+ * last re-measurement), which is what keeps the `All` chip's own
  * "low in the column" reasoning true. It is REUSED rather than re-chosen because two surfaces windowing the same way
  * is one rule a guest learns once; a Sing-tab-specific page size is a real option if that column's widen hatch
  * proves too deep, and nothing here assumes it never will.

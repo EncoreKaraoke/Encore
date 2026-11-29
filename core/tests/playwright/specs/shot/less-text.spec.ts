@@ -37,6 +37,35 @@ async function watchShifts(page: Page): Promise<void> {
 }
 const shifts = (page: Page) => page.evaluate(() => (window as unknown as { __shifts: number[] }).__shifts);
 
+// 320 with 200% text (#1481): the offline words hold their box, and Ready only wraps under the field.
+test('less text at 320 with 200% text: offline, and Ready only with no maker', async ({ world }, testInfo) => {
+	const phone = await world.openPhone('Big');
+	await phone.setViewportSize({ width: 320, height: 568 });
+	const big = () => phone.evaluate(() => document.documentElement.style.setProperty('font-size', '32px'));
+	await watchShifts(phone);
+	await phone.route('**/api/me', (r) => r.abort('internetdisconnected'));
+	await phone.goto('/');
+	const live = phone.locator(`${SEL.roomPending} .msg > [role="status"]`);
+	// Scaled once the grey rows are up (the app's mount rewrites the root's style); the scale's own reflow is zeroed.
+	await expect(live).toHaveText('');
+	await big();
+	await phone.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+	await phone.evaluate(() => Object.assign(window, { __shifts: [] }));
+	await expect(live.getByText("Check you're on the party Wi-Fi.")).toBeVisible({ timeout: 10_000 });
+	await phone.waitForTimeout(500);
+	expect(await phone.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
+	expect(await shifts(phone), 'the offline words moved the rows').toEqual([]);
+	await shot(phone, testInfo, 'offline-320-200');
+	await phone.unroute('**/api/me');
+	await phone.goto('/');
+	await expect(phone.locator('.find-row [data-slot="badge"]')).toContainText('Ready only', { timeout: 20_000 });
+	await big();
+	await expect.poll(() => phone.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
+	await expect(phone.locator(SEL.search)).toHaveAttribute('placeholder', /Search a song/);
+	expect((await phone.locator('.field-slot').boundingBox())!.width).toBeGreaterThan(250);
+	await shot(phone, testInfo, 'ready-only-320-200');
+});
+
 for (const size of SIZES) {
 	test(`less text, the room's night at ${size.width}`, async ({ world, browser }, testInfo) => {
 		test.setTimeout(300_000);
