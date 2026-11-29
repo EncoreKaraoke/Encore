@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 // Thumb cache-key logic + extension/content-type mapping + safety, and the cache's cap.
 import { test, expect } from 'bun:test';
@@ -11,8 +11,11 @@ import {
 	serveThumb,
 	thumbCacheCapBytes,
 	planThumbEviction,
-	sweepThumbCache
+	sweepThumbCache,
+	lastThumbSweep,
+	thumbFileOf
 } from '$lib/server/media/thumbs';
+import { derivedDir } from '$lib/server/media/paths';
 
 test('thumbKey is stable + filesystem-safe (no slashes) for a URL', () => {
 	const k = thumbKey('https://i.ytimg.com/vi/abc123/hqdefault.jpg');
@@ -95,22 +98,98 @@ test('planThumbEviction drops the least recently served until the rest fit', () 
 	expect(planThumbEviction(files, 40)).toEqual(['old.jpg', 'mid.jpg']);
 });
 
-test('sweepThumbCache, past a cap set by hand, deletes the oldest files on disk and keeps the newest', () => {
+const key = (c: string, ext = 'jpg') => `${c.repeat(32)}.${ext}`;
+function plant(dir: string, name: string, at: number, bytes = 1_000) {
+	writeFileSync(join(dir, name), Buffer.alloc(bytes, 1));
+	utimesSync(join(dir, name), new Date(at), new Date(at));
+}
+
+test('sweepThumbCache, past a cap set by hand, deletes the oldest cache files and nothing else', async () => {
 	const dir = mkdtempSync(join(tmpdir(), 'encore-thumbs-'));
 	try {
-		for (const [i, name] of ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'].entries()) {
-			writeFileSync(join(dir, name), Buffer.alloc(1_000, 1));
-			utimesSync(join(dir, name), new Date(1_000 * (i + 1)), new Date(1_000 * (i + 1)));
-		}
+		for (const [i, c] of ['a', 'b', 'c', 'd'].entries()) plant(dir, key(c), 1_000 * (i + 1));
+		plant(dir, 'notes.txt', 1, 5_000);
 		const cap = thumbCacheCapBytes({ ENCORE_THUMB_CACHE_MB: '0.0025' }); // 2,500 bytes: two files fit
-		expect(sweepThumbCache(cap, dir)).toEqual(['a.jpg', 'b.jpg']);
-		expect(readdirSync(dir).sort()).toEqual(['c.jpg', 'd.jpg']);
-		expect(sweepThumbCache(cap, dir)).toEqual([]);
+		expect(await sweepThumbCache(cap, dir)).toEqual([key('a'), key('b')]);
+		expect(readdirSync(dir).sort()).toEqual([key('c'), key('d'), 'notes.txt']);
+		expect(await sweepThumbCache(cap, dir)).toEqual([]);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
 });
 
-test('a missing cache folder sweeps nothing', () => {
-	expect(sweepThumbCache(1, join(tmpdir(), 'encore-no-such-thumbs'))).toEqual([]);
+test('a missing cache folder sweeps nothing', async () => {
+	expect(await sweepThumbCache(1, join(tmpdir(), 'encore-no-such-thumbs'))).toEqual([]);
+});
+
+test('thumbFileOf resolves only a cache key under the folder and refuses traversal', () => {
+	expect(thumbFileOf(`derived/thumbs/${key('a')}`)).toBe(join(derivedDir(), 'thumbs', key('a')));
+	for (const ref of [
+		'derived/thumbs/../x',
+		`derived/thumbs/../${key('a')}`,
+		`derived/thumbs/${key('a')}/../../x`,
+		`derived/thumbs/${key('A')}`,
+		'/etc/passwd',
+		`audio/${key('a')}`
+	])
+		expect(thumbFileOf(ref)).toBeNull();
+});
+
+// serveThumb against a temp cache folder, with the upstream stubbed.
+async function withCache(run: (dir: string) => Promise<void>) {
+	const root = mkdtempSync(join(tmpdir(), 'encore-derived-'));
+	const env = { d: process.env.ENCORE_DERIVED_DIR, mb: process.env.ENCORE_THUMB_CACHE_MB };
+	const realFetch = globalThis.fetch;
+	process.env.ENCORE_DERIVED_DIR = root;
+	process.env.ENCORE_THUMB_CACHE_MB = '0.0025';
+	globalThis.fetch = (async () => new Response(Buffer.alloc(1_000, 2))) as unknown as typeof fetch;
+	try {
+		mkdirSync(join(root, 'thumbs'));
+		await run(join(root, 'thumbs'));
+	} finally {
+		globalThis.fetch = realFetch;
+		for (const [k, v] of [
+			['ENCORE_DERIVED_DIR', env.d],
+			['ENCORE_THUMB_CACHE_MB', env.mb]
+		] as const)
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		rmSync(root, { recursive: true, force: true });
+	}
+}
+
+test('two misses in a row run one sweep', async () => {
+	await withCache(async (dir) => {
+		plant(dir, key('a'), 1_000);
+		plant(dir, key('b'), 2_000);
+		const first = await serveThumb('https://i.ytimg.com/vi/one/hqdefault.jpg');
+		expect(first.headers.get('x-cache')).toBe('MISS');
+		const sweep = lastThumbSweep();
+		expect(await sweep).toEqual([key('a')]);
+		plant(dir, key('c'), 3_000);
+		const second = await serveThumb('https://i.ytimg.com/vi/two/hqdefault.jpg');
+		expect(second.headers.get('x-cache')).toBe('MISS');
+		expect(lastThumbSweep()).toBe(sweep);
+		expect(readdirSync(dir)).toContain(key('b'));
+	});
+});
+
+test('a hit refreshes a file last served over a day ago, and leaves a recent one alone', async () => {
+	await withCache(async () => {
+		const stale = 'https://i.ytimg.com/vi/stale/hqdefault.jpg';
+		const fresh = 'https://i.ytimg.com/vi/fresh/hqdefault.jpg';
+		const dayAgo = Date.now() - 2 * 86_400_000;
+		const hourAgo = Date.now() - 3_600_000;
+		for (const [url, at] of [
+			[stale, dayAgo],
+			[fresh, hourAgo]
+		] as const) {
+			writeFileSync(thumbPath(url), Buffer.alloc(10, 1));
+			utimesSync(thumbPath(url), new Date(at), new Date(at));
+		}
+		expect((await serveThumb(stale)).headers.get('x-cache')).toBe('HIT');
+		expect((await serveThumb(fresh)).headers.get('x-cache')).toBe('HIT');
+		expect(statSync(thumbPath(stale)).mtimeMs).toBeGreaterThan(Date.now() - 60_000);
+		expect(Math.round(statSync(thumbPath(fresh)).mtimeMs / 1000)).toBe(Math.round(hourAgo / 1000));
+	});
 });

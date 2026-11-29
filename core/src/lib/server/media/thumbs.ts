@@ -4,7 +4,7 @@
 
 import { derivedDir } from './paths';
 import { createHash } from 'node:crypto';
-import { readdirSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { readdir, rm, stat, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 
 // The thumb cache is DERIVED — regenerable, and therefore the first thing safe to evict.
@@ -36,26 +36,48 @@ export function planThumbEviction(files: readonly CachedThumb[], capBytes: numbe
 	return out;
 }
 
-/** Bring the cache under its cap. One listing; a file that vanishes mid-sweep is skipped. Returns what it deleted. */
-export function sweepThumbCache(capBytes = thumbCacheCapBytes(), dir = THUMB_DIR()): string[] {
+const THUMB_NAME = /^[0-9a-f]{32}\.(?:jpg|jpeg|png|webp)$/;
+
+/** Bring the cache under its cap. One listing of `thumbKey`-shaped names; a file that vanishes mid-sweep is
+ *  skipped. Returns what it deleted. */
+export async function sweepThumbCache(capBytes = thumbCacheCapBytes(), dir = THUMB_DIR()): Promise<string[]> {
 	let names: string[];
 	try {
-		names = readdirSync(dir);
+		names = (await readdir(dir)).filter((n) => THUMB_NAME.test(n));
 	} catch {
 		return [];
 	}
 	const files: CachedThumb[] = [];
 	for (const name of names) {
 		try {
-			const s = statSync(join(dir, name));
+			const s = await stat(join(dir, name));
 			if (s.isFile()) files.push({ name, bytes: s.size, usedAt: s.mtimeMs });
 		} catch {
 			// Gone between the listing and the stat.
 		}
 	}
 	const doomed = planThumbEviction(files, capBytes);
-	for (const name of doomed) rmSync(join(dir, name), { force: true });
+	for (const name of doomed) await rm(join(dir, name), { force: true });
 	return doomed;
+}
+
+// A full cache of 10k files takes ~75 ms to list and stat, so a burst of misses shares one sweep a minute (#1484).
+const SWEEP_EVERY_MS = 60_000;
+let lastSweepAt = -Infinity;
+let lastSweep: Promise<string[]> | null = null;
+
+function sweepThumbCacheSoon(): void {
+	if (Date.now() - lastSweepAt < SWEEP_EVERY_MS) return;
+	lastSweepAt = Date.now();
+	lastSweep = sweepThumbCache().catch((err) => {
+		console.warn('[thumbs] cache sweep failed:', err);
+		return [];
+	});
+}
+
+/** The most recent sweep a miss started, for tests. */
+export function lastThumbSweep(): Promise<string[]> | null {
+	return lastSweep;
 }
 
 // A hit refreshes the file's time at most once a day, so serving stays a read on a hot cache.
@@ -126,7 +148,7 @@ export async function serveThumb(url: string): Promise<Response> {
 	const cached = Bun.file(path);
 	if (await cached.exists()) {
 		try {
-			if (Date.now() - cached.lastModified > TOUCH_AFTER_MS) utimesSync(path, new Date(), new Date());
+			if (Date.now() - cached.lastModified > TOUCH_AFTER_MS) await utimes(path, new Date(), new Date());
 		} catch {
 			// A file that cannot be touched still serves; it is only evicted sooner.
 		}
@@ -144,8 +166,8 @@ export async function serveThumb(url: string): Promise<Response> {
 		}
 		const bytes = await res.arrayBuffer();
 		await Bun.write(path, bytes);
-		// Each new image may take the cache past its cap (#1469).
-		sweepThumbCache();
+		// Each new image may take the cache past its cap (#1469); the sweep runs off the response.
+		sweepThumbCacheSoon();
 		return new Response(bytes, {
 			headers: {
 				'content-type': res.headers.get('content-type') ?? contentTypeFor(path),
