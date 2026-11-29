@@ -77,8 +77,10 @@
 	// The line under the headline, in `screen.ts` so a unit test can read every wording of it.
 	const sub = $derived(lobbyLine(count, processing, overdue, stuck?.next));
 	// The last songs shown stay in the row while it fades out, so it never empties before it is gone.
-	const kept = { songs: [] as UpForGrabsSong[] };
-	const shown = $derived(grabs.length ? (kept.songs = grabs) : kept.songs);
+	let shown = $state<UpForGrabsSong[]>([]);
+	$effect.pre(() => {
+		if (grabs.length) shown = grabs;
+	});
 </script>
 
 <!--

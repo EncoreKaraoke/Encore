@@ -66,7 +66,7 @@ import { PlayLog } from './media/play-log';
 import { NightLog } from './nights/repository';
 import { SavedSongs } from './songs/repository';
 import { dailyNightSweep, recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
-import { grabsSource, queueIdle } from './media/up-for-grabs';
+import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
 import type { ScreensControl } from './rooms/tv-screens';
 import { JobReaper } from './jobs/reaper';
 import { WorkerRegistry } from './jobs/registry';
@@ -79,14 +79,7 @@ import { ObjectMediaStore, bunS3Client } from './media/object-store';
 import { PendingDeletes, finishDelete } from './media/library-manage';
 import { deleteMediaEntirely, type DeleteMediaResult } from './media/delete';
 import { slicer } from './slice';
-import {
-	isPlayable,
-	type ServerEvent,
-	type Media,
-	type WorkerCommand,
-	type QueueEntry,
-	type UpForGrabsSong
-} from '../contract';
+import { type ServerEvent, type Media, type WorkerCommand, type QueueEntry, type UpForGrabsSong } from '../contract';
 
 export interface EncoreApp {
 	db: DB;
@@ -694,7 +687,7 @@ export function getApp(): EncoreApp {
 			pick: () => upForGrabsFor(app),
 			stillOffered: (id) => {
 				const m = mediaById.get(id);
-				return !!m && isPlayable(m) && !app.pendingDeletes.has(id);
+				return !!m && offerable(m) && !app.pendingDeletes.has(id);
 			},
 			now: () => app.now()
 		}),
@@ -748,15 +741,20 @@ export function deleteSongNow(app: EncoreApp, mediaId: string, actorSingerId?: s
 	});
 }
 
+/** The statuses that can change whether a song is offerable: progress ticks between them cannot. */
+const READINESS = new Set<string>(['queued', 'ready', 'failed', 'canceled']);
+
 /** server.ts calls this at boot to route broadcasts through Bun.serve's native pub/sub. */
 export function setPublish(fn: (e: ServerEvent) => void, tv?: (e: ServerEvent) => void): void {
 	const app = getApp();
 	// Up for grabs rides `queue:sync`, and a queue change sends only a patch, so the queue going empty sends one sync.
+	// So does a song's readiness changing while it is empty: a shown song that stops being offerable is replaced then.
 	let idle = queueIdle(app.state);
 	app.publish = (e) => {
 		fn(e);
 		const now = queueIdle(app.state);
 		if (now && !idle) fn(roomSyncOf(app, true));
+		else if (now && e.type === 'media:status' && READINESS.has(e.status)) fn(roomSyncOf(app));
 		idle = now;
 	};
 	if (tv) app.publishTv = tv;

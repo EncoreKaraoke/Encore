@@ -22,7 +22,7 @@ export interface UpForGrabsInputs {
 }
 
 /** Ready, with words. A song with no lyrics is still singable, but not one to offer the room. */
-const offerable = (m: Media) => isPlayable(m) && readyToSing(m) && !!m.lyricsRef;
+export const offerable = (m: Media) => isPlayable(m) && readyToSing(m) && !!m.lyricsRef;
 
 /** At most three songs, most played first, never two by one artist. Empty on a small or unplayed box. */
 export function upForGrabs({ catalog, plays, taken }: UpForGrabsInputs): UpForGrabsSong[] {
@@ -62,7 +62,7 @@ export interface GrabsSourceDeps {
 	enabled: () => boolean;
 	idle: () => boolean;
 	pick: () => UpForGrabsSong[];
-	/** Still playable and not being deleted: a song that stops being ready leaves at once, not at the next pick. */
+	/** Still offerable and not being deleted. A pick with a song that is not gets taken again at once. */
 	stillOffered: (mediaId: string) => boolean;
 	now: () => number;
 }
@@ -74,7 +74,7 @@ export function grabsSource(deps: GrabsSourceDeps): (emptied?: boolean) => UpFor
 	let songs: UpForGrabsSong[] = [];
 	return (emptied = false) => {
 		if (!deps.enabled() || !deps.idle()) return undefined;
-		if (emptied || deps.now() - at >= GRABS_REFRESH_MS) {
+		if (emptied || deps.now() - at >= GRABS_REFRESH_MS || !songs.every((s) => deps.stillOffered(s.mediaId))) {
 			songs = deps.pick();
 			at = deps.now();
 		}

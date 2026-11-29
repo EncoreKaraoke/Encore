@@ -11,6 +11,7 @@ import {
 import { syncEvent } from '$lib/server/realtime/hub';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { EMPTY_SONG_PROFILE, type Media, type UpForGrabsSong } from '$lib/contract';
+import { read } from '$test';
 
 /** A ready song with words. Ids sort by age, as ULIDs do: a later letter is a newer song. */
 const song = (id: string, artist: string | undefined, over: Partial<Media> = {}): Media => ({
@@ -119,12 +120,30 @@ test('switched off, or with anything on or queued, the field is absent', () => {
 	expect(source({ pick: () => [] }).get(true)).toBeUndefined();
 });
 
-test('a song that stops being ready leaves at once, not at the next pick', () => {
-	const { clock, get } = source();
-	expect(get()).toHaveLength(1);
+test('a song that stops being offerable is replaced at once by a fresh pick, not a minute later', () => {
+	const pool = ['a', 'b'];
+	const { clock, get } = source({
+		pick: () => {
+			clock.picks++;
+			return pool.filter((id) => !clock.gone.has(id)).map((mediaId) => ({ mediaId, title: mediaId, artist: '' }));
+		}
+	});
+	expect(ids(get()!)).toEqual(['a', 'b']);
 	clock.gone.add('a');
+	expect(ids(get()!)).toEqual(['b']);
+	expect(clock.picks).toBe(2);
+	// Nothing left to offer: the field goes, and a song that stays gone is not picked again on every sync.
+	clock.gone.add('b');
 	expect(get()).toBeUndefined();
-	expect(clock.picks).toBe(1);
+	get();
+	expect(clock.picks).toBe(3);
+});
+
+test('the server sends a sync on a readiness change while the queue is empty, and not on a progress tick', () => {
+	const app = read('src/lib/server/app.ts');
+	expect(app).toContain("const READINESS = new Set<string>(['queued', 'ready', 'failed', 'canceled']);");
+	expect(app).toContain("else if (now && e.type === 'media:status' && READINESS.has(e.status)) fn(roomSyncOf(app));");
+	expect(app).toMatch(/stillOffered: \(id\) => \{[^}]*offerable\(m\)/);
 });
 
 test('idle means nothing playing and every entry done', () => {
