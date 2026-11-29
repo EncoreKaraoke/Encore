@@ -102,6 +102,8 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, the ho
 		await expect(toggle).toHaveAccessibleName(/^Make it everyone's: .*believin/i);
 		// The tap floor, at the narrowest phone too, and the row's height does not change with the label.
 		const rowH = async () => (await theoRow.boundingBox())!.height;
+		// After the row's `pop-in`: `boundingBox()` includes transforms, so a box read mid-entry is scaled.
+		await theoRow.evaluate((r) => Promise.all(r.getAnimations({ subtree: true }).map((a) => a.finished)));
 		expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 		const offH = await rowH();
 		if (OUT) await shoot(theo, 'theo-off');
