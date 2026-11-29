@@ -9,6 +9,7 @@ import { cancelJobsForMedia, type CancelJobsDeps } from '../jobs/cancel';
 import { reconcileOnReady, emitNowPlaying, publishQueue } from '../realtime/player';
 import type { MediaRepository } from './repository';
 import { derivedRefsOf, editRefsOnDisk } from './retention';
+import { thumbRef } from './thumbs';
 import { queueSidecarTask } from './sidecar';
 import {
 	metaKey,
@@ -151,7 +152,12 @@ export function deleteMediaEntirely(mediaId: string, deps: DeleteMediaDeps): Del
 	// The raw audio's real extension is recorded NOWHERE, so every candidate is unlinked rather than one
 	// guessed key. This is the one unrecoverable class if missed.
 	for (const ref of candidateAudioRefs(mediaId)) unlink(ref);
-	for (const ref of derivedRefsFor(mediaId, m)) unlink(ref);
+	// A cover image another song still shows (the same upload's URL) stays for it.
+	const sharedThumb =
+		m.thumbnail && [...hub.mediaById.values()].some((o) => o.id !== mediaId && o.thumbnail === m.thumbnail)
+			? thumbRef(m.thumbnail)
+			: null;
+	for (const ref of derivedRefsFor(mediaId, m)) if (ref !== sharedThumb) unlink(ref);
 
 	// Index row, tags and the runtime catalog, so no surface resolves the song after this returns.
 	media.remove(mediaId);

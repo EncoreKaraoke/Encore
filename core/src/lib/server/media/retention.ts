@@ -19,6 +19,7 @@ import {
 	stemTagOf
 } from './paths';
 import { candidateVocalsRefs } from './vocals-backfill';
+import { thumbFileOf, thumbRef } from './thumbs';
 import { runCapturing } from './spawn-capture';
 import { clearArtifacts, readSidecarInOrder } from './sidecar';
 import { forgetProcess } from '../jobs/process';
@@ -170,6 +171,9 @@ export function planEviction(
 	return evict;
 }
 
+/** A ref's file: the media route's guard, or the thumb cache, which that guard refuses to serve. */
+const fileOf = (ref: string) => safeMediaPath(ref) ?? thumbFileOf(ref);
+
 /**
  * The ONE list `evictDerived`, `derivedBytesOf` and `media/delete.ts` all read. Omitting a category
  * undercounts the bytes AND orphans that file on disk forever, since eviction only frees what it can
@@ -194,7 +198,9 @@ export function derivedRefsOf(m: Media): string[] {
 		// from the id instead.
 		...CAPTION_KINDS.flatMap((kind) => KNOWN_CAPTION_EXTS.map((ext) => rawCaptionKey(m.id, kind, ext))),
 		// A fetched song's kept original goes with its captions: both come back from the watch URL.
-		m.source === 'local' ? undefined : m.originalRef
+		m.source === 'local' ? undefined : m.originalRef,
+		// The proxied cover image (XR-MED-03): named from the stored URL, never by globbing the cache.
+		m.thumbnail ? thumbRef(m.thumbnail) : undefined
 	].filter((r): r is string => !!r);
 }
 
@@ -279,7 +285,7 @@ export function evictDerived(m: Media, edits?: EditRefs): { removed: string[]; b
 	const removed: string[] = [];
 	let bytes = 0;
 	for (const ref of evictableRefsOf(m, edits)) {
-		const abs = safeMediaPath(ref);
+		const abs = fileOf(ref);
 		if (!abs || !existsSync(abs)) continue;
 		try {
 			const size = statSync(abs).size;
@@ -334,7 +340,7 @@ export async function evictUnlessKept(
 export function derivedBytesOf(m: Media, edits?: EditRefs): number {
 	let n = 0;
 	for (const ref of evictableRefsOf(m, edits)) {
-		const abs = safeMediaPath(ref);
+		const abs = fileOf(ref);
 		if (!abs || !existsSync(abs)) continue;
 		try {
 			n += statSync(abs).size;

@@ -4,10 +4,62 @@
 
 import { derivedDir } from './paths';
 import { createHash } from 'node:crypto';
+import { readdirSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 
 // The thumb cache is DERIVED — regenerable, and therefore the first thing safe to evict.
 const THUMB_DIR = () => join(derivedDir(), 'thumbs');
+
+/** The cache's cap, in bytes: `ENCORE_THUMB_CACHE_MB` (default 200). Images of songs nobody picked fill it, so it
+ *  is always bounded; a value that is not a positive number falls back to the default. */
+export function thumbCacheCapBytes(env: Record<string, string | undefined> = process.env): number {
+	const mb = Number(env.ENCORE_THUMB_CACHE_MB?.trim() || 200);
+	return Math.round((Number.isFinite(mb) && mb > 0 ? mb : 200) * 1e6);
+}
+
+export interface CachedThumb {
+	name: string;
+	bytes: number;
+	/** Last served: a hit touches the file (`serveThumb`), since many volumes never update atime. */
+	usedAt: number;
+}
+
+/** PURE. The files to delete so the rest fit under `capBytes`: least recently served first. */
+export function planThumbEviction(files: readonly CachedThumb[], capBytes: number): string[] {
+	let total = files.reduce((n, f) => n + f.bytes, 0);
+	const out: string[] = [];
+	for (const f of [...files].sort((a, b) => a.usedAt - b.usedAt)) {
+		if (total <= capBytes) break;
+		out.push(f.name);
+		total -= f.bytes;
+	}
+	return out;
+}
+
+/** Bring the cache under its cap. One listing; a file that vanishes mid-sweep is skipped. Returns what it deleted. */
+export function sweepThumbCache(capBytes = thumbCacheCapBytes(), dir = THUMB_DIR()): string[] {
+	let names: string[];
+	try {
+		names = readdirSync(dir);
+	} catch {
+		return [];
+	}
+	const files: CachedThumb[] = [];
+	for (const name of names) {
+		try {
+			const s = statSync(join(dir, name));
+			if (s.isFile()) files.push({ name, bytes: s.size, usedAt: s.mtimeMs });
+		} catch {
+			// Gone between the listing and the stat.
+		}
+	}
+	const doomed = planThumbEviction(files, capBytes);
+	for (const name of doomed) rmSync(join(dir, name), { force: true });
+	return doomed;
+}
+
+// A hit refreshes the file's time at most once a day, so serving stays a read on a hot cache.
+const TOUCH_AFTER_MS = 86_400_000;
 
 // SSRF guard: only fetch hosts yt-dlp actually returns for thumbnails — without an allowlist,
 // ?u=http://169.254.169.254/... turns this into a probe of the internal network / cloud metadata
@@ -45,6 +97,19 @@ export function thumbPath(url: string): string {
 	return join(THUMB_DIR(), thumbKey(url));
 }
 
+/** The cached image as a media ref, so retention can count and evict it and a delete removes it (XR-MED-03). */
+export function thumbRef(url: string): string {
+	return `derived/thumbs/${thumbKey(url)}`;
+}
+
+const THUMB_REF = /^derived\/thumbs\/([0-9a-f]{32}\.(?:jpg|jpeg|png|webp))$/;
+/** A `thumbRef`'s file on disk, else null. The public media route refuses this folder (`safeMediaPath`), so
+ *  retention resolves its own refs here, by the key's exact shape. */
+export function thumbFileOf(ref: string): string | null {
+	const name = THUMB_REF.exec(ref)?.[1];
+	return name ? join(THUMB_DIR(), name) : null;
+}
+
 const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 export function contentTypeFor(key: string): string {
 	const ext = key.split('.').pop() ?? 'jpg';
@@ -60,6 +125,11 @@ export async function serveThumb(url: string): Promise<Response> {
 	const path = thumbPath(url);
 	const cached = Bun.file(path);
 	if (await cached.exists()) {
+		try {
+			if (Date.now() - cached.lastModified > TOUCH_AFTER_MS) utimesSync(path, new Date(), new Date());
+		} catch {
+			// A file that cannot be touched still serves; it is only evicted sooner.
+		}
 		return new Response(cached, {
 			headers: { 'content-type': contentTypeFor(path), 'cache-control': IMMUTABLE, 'x-cache': 'HIT' }
 		});
@@ -74,6 +144,8 @@ export async function serveThumb(url: string): Promise<Response> {
 		}
 		const bytes = await res.arrayBuffer();
 		await Bun.write(path, bytes);
+		// Each new image may take the cache past its cap (#1469).
+		sweepThumbCache();
 		return new Response(bytes, {
 			headers: {
 				'content-type': res.headers.get('content-type') ?? contentTypeFor(path),
