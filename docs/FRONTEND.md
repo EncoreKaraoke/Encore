@@ -735,9 +735,10 @@ dress (`--ph-text-md`, weight 500, sentence case, `--ink-dim`). The CLASS is for
 `<span>`, so it carries the dress the primitive would have rendered: either nothing a real `<label>` can point at
 exists (`ColourRing`'s `role="slider"` disc and `CodeEntry`'s `role="group"` of boxes are named by their own ARIA),
 or the label already sits inside a wrapping `<label>` and a `[data-slot='field-label']` would nest one label in
-another (the join screen's name field wraps its `Input`, so the association is implicit). A SECTION label is the
-uppercase letterspaced one: `.grouphead` above a list of rows, and the `eyebrow` button variant above a
-disclosure. They must not be swapped: `.control-label` WAS `.eyebrow`, dressed in the section register, and
+another (the join screen's name field wraps its `Input`, so the association is implicit). A SECTION label is
+`.grouphead` above a list of rows, and the `eyebrow` button variant above a disclosure; `app.css` dresses it
+uppercase and letterspaced, and Sing, the Queue and settings re-dress it in dim sentence case (the redesign's no
+eyebrows). They must not be swapped: `.control-label` WAS `.eyebrow`, dressed in the section register, and
 settings' You card ended up holding both — a sentence-case `Name` (it reads `Your name` now, see the wording rule
 below) over an uppercase `YOUR COLOR`, meeting across
 one 8px card gap. The rule is stated as ITSELF, not only as a list of the register's own rows: the register may
@@ -1700,9 +1701,14 @@ in its own heading on arrival. It is also the parent `/settings/server`'s back a
 guards resolve by name.
 
 The scope list has ONE home, `src/lib/settings-scopes.ts` — `{ label, blastRadius, href }` per scope, KEYED rather
-than ordered, because nothing renders the three in a row any more. `blastRadius` carries no terminal stop: the same
-string is a sentence under the page heading ("Everyone in this room.") and an uppercase eyebrow on the You
-scope's cards ("ONLY YOU SEE THIS"), and a stop reads as a typo in the second register. `?tab=`, `settingsTabFromParam`,
+than ordered, because nothing renders the three in a row any more. `blastRadius` is said ONCE, as the sentence
+under the page heading ("Everyone in this room."; the shell adds the stop), and nowhere else on the scope.
+
+Section headings are dim sentence case, Sing's register (#1432): `SettingsScope` re-dresses each
+`.settings-section > .grouphead` at `--type-meta`, weight 600, no tracking, no uppercase. No settings scope shows an
+eyebrow, and no heading repeats the page title: the You scope's first section is "Name and color", not "You". The
+`settings-sections` shot spec writes every scope, host and guest, at 390 and 320, and fails on any uppercase or
+letterspaced text in a scope's column. `?tab=`, `settingsTabFromParam`,
 `DEFAULT_SETTINGS_TAB` and `replaceState` all retired with the tablist. Back walks scopes now, which is what Back
 is for once a scope is a page.
 

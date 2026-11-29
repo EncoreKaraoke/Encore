@@ -366,7 +366,7 @@
 	{/if}
 	{#if keepRefusal}<p class="err" role="alert">{keepRefusal}</p>{/if}
 	<section class="settings-section" id="you" aria-labelledby="you-h">
-		<h2 class="grouphead" id="you-h">You</h2>
+		<h2 class="grouphead" id="you-h">Name and color</h2>
 		<div class="rows">
 			<div class="stack">
 				<Field.Label for="profile-name">Your name</Field.Label>

@@ -152,6 +152,11 @@
 	   section boundary, so the grouphead drops the top rung it carries on a block page. */
 	.panel :global(.settings-section > .grouphead) {
 		margin-top: 0;
+		/* No eyebrows (#1432): dim sentence case, Sing's section heading. */
+		font-size: var(--type-meta);
+		font-weight: 600;
+		letter-spacing: normal;
+		text-transform: none;
 	}
 	/* Rows on the ground, split by the decorative rule (never a control's boundary). */
 	.panel :global(.rows) {

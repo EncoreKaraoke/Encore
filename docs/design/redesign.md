@@ -12,7 +12,8 @@ Contents: 0. Where it stands · 1. Screen inventory · 2. Design directions · 3
 ## 0. Where it stands (audit of main `7b07e332`, Nov 29)
 
 Done: the tokens and the Spotlight primitive, Sing, the dock, the On deck card, You're up and Didn't play, join, the
-TV's Now singing band and singer pill, Tonight, and the host page. Still open, in the order the room sees them:
+TV's Now singing band and singer pill, Tonight, the host page, and the settings section headings (#1432). Still open,
+in the order the room sees them:
 
 | Screen | What's missing | Issue |
 |---|---|---|
@@ -21,7 +22,6 @@ TV's Now singing band and singer pill, Tonight, and the host page. Still open, i
 | Queue, Later rows and empty state | Bordered cards per turn, and the old empty state | #1429 |
 | TV notice: wouldn't play | The alarm look: red bar, triangle and wash | #1430 |
 | Sing while on deck | Nothing on Sing says you're next (T5) | #1431 |
-| Settings, every scope | Uppercase `.grouphead` eyebrows | #1432 |
 | Song page | A bordered card, eyebrows, and a card inside it | #1433 |
 | Library | Card rows with thumbnails, a "+" fill per row, and eyebrows | #1434 |
 | Stats | A card per number | #1436 |
