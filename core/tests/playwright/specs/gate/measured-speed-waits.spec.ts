@@ -20,13 +20,15 @@ test('CLAIM 12 a lost party is called lost after 3 s of asking, and by 4 s (#109
 			if (String(input instanceof Request ? input.url : input).includes('/api/me')) w.__askAt ??= performance.now();
 			return f(input, init);
 		}) as typeof fetch;
+		// The live region's words, not the page's: a hidden copy holds their box from the first frame (#1481).
+		const said = () => [...document.querySelectorAll('[role="status"]')].some((e) => e.textContent?.includes(words));
 		new MutationObserver(() => {
-			if (w.__wordsAt === undefined && document.body?.textContent?.includes(words)) w.__wordsAt = performance.now();
+			if (w.__wordsAt === undefined && said()) w.__wordsAt = performance.now();
 		}).observe(document, { subtree: true, childList: true, characterData: true });
 	}, SEL.unreachable);
 	await phone.route('**/api/me', () => {});
 	await phone.reload({ waitUntil: 'commit' });
-	await expect(phone.getByText(SEL.unreachable)).toBeVisible({ timeout: 10_000 });
+	await expect(phone.getByText(SEL.unreachable).filter({ visible: true })).toBeVisible({ timeout: 10_000 });
 	const { askAt, wordsAt } = await phone.evaluate(() => {
 		const w = window as unknown as { __askAt: number; __wordsAt: number };
 		return { askAt: w.__askAt, wordsAt: w.__wordsAt };
@@ -57,6 +59,7 @@ test('CLAIM 12 a short wait shows nothing: no indicator, no words', async ({ wor
 		await phone.waitForTimeout(400);
 		const s = await readState(phone);
 		expect.soft(flashes(s.indicators), 'CLAIM 12 an indicator flashed during a 100 ms wait').toEqual([]);
-		expect.soft(await phone.getByText(SEL.unreachable).count(), 'CLAIM 12 words during a 100 ms wait').toBe(0);
+		const words = phone.getByText(SEL.unreachable).filter({ visible: true });
+		expect.soft(await words.count(), 'CLAIM 12 words during a 100 ms wait').toBe(0);
 	}
 });

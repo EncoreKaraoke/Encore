@@ -107,8 +107,10 @@ for (const [what, answer] of Object.entries(UNREACHABLE)) {
 		for (const path of paths) {
 			await phone.route('**/api/me', answer);
 			await phone.goto(path);
-			await expect(phone.getByText(SEL.unreachable)).toBeVisible({ timeout: 6_000 });
-			await expect(phone.getByText("Check you're on the party Wi-Fi.")).toBeVisible();
+			// The live region's words; a hidden copy beside them holds their box (#1481).
+			const live = phone.locator(`${SEL.roomPending} .msg > [role="status"]`);
+			await expect(live.getByText(SEL.unreachable)).toBeVisible({ timeout: 6_000 });
+			await expect(live.getByText("Check you're on the party Wi-Fi.")).toBeVisible();
 			// One cue for one state: the page carries the message, so the dock's bar does not say it a second time.
 			await expect(phone.getByText('Reconnecting…')).toHaveCount(0);
 			await phone.waitForTimeout(5_000 - 3_500);
@@ -170,6 +172,30 @@ for (const width of [390, 320]) {
 		}
 	});
 }
+
+/* AT 320 WITH 200% TEXT the offline words wrap to five lines, and their box must already be that tall: a reserve of
+   line counts held at 100% and let the rows step down 79 px here (#1481 review). */
+test('the offline words at 320 with 200% text move nothing when they arrive', async ({ world }) => {
+	const phone = await world.openPhone('P22Big');
+	await phone.setViewportSize({ width: 320, height: 568 });
+	const cls = await watchCls(phone);
+	await phone.route('**/api/me', (r) => r.abort('internetdisconnected'));
+	await phone.goto('/');
+	const live = phone.locator(`${SEL.roomPending} .msg > [role="status"]`);
+	// Scaled once the grey rows are up, as p15 does (the app's mount rewrites the root's style), and well before the
+	// words, which wait out UNREACHABLE_AFTER_MS; the scale's own reflow is not what this measures, so it is zeroed.
+	await expect(phone.locator(SEL.roomPending)).toBeVisible();
+	await expect(live).toHaveText('');
+	await phone.evaluate(() => document.documentElement.style.setProperty('font-size', '32px'));
+	await expect.poll(() => phone.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
+	await phone.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+	await phone.evaluate(() => Object.assign(window, { __cls: 0, __moved: [] }));
+	await expect(live.getByText("Check you're on the party Wi-Fi.")).toBeVisible({ timeout: 10_000 });
+	await phone.waitForTimeout(1_000);
+	expect(await phone.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
+	const s = await cls();
+	expect(s.cls, `the offline words shifted the page: ${s.moved.join(', ')}`).toBe(0);
+});
 
 test('a cold load of /queue never says "Nothing queued yet" over a queue with songs in it', async ({ world }) => {
 	const phone = await world.openPhone('P22Cold');
