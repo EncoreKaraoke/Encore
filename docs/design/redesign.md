@@ -9,11 +9,11 @@ Contents: 0. Where it stands · 1. Screen inventory · 2. Design directions · 3
 
 ---
 
-## 0. Where it stands (audit of main `7b07e332`, Nov 29)
+## 0. Where it stands (main `261f367b`, Nov 29)
 
-Done: the tokens and the Spotlight primitive, Sing, the dock, the On deck card, You're up and Didn't play, join, the
-TV's Now singing band and singer pill, Tonight, the host page, and the settings section headings (#1432). Still open,
-in the order the room sees them:
+Done before this table: the tokens and the Spotlight primitive, Sing, the dock, the On deck card, You're up and Didn't
+play, join, the TV's Now singing band and singer pill, and Tonight. The table lists the rest: the three still open
+first, in the order the room sees them, then the seven that have merged.
 
 | Screen | What's missing | Issue | PR |
 |---|---|---|---|
