@@ -61,7 +61,7 @@ async function shoot(label: string, pages: Record<string, Page>): Promise<void> 
 	for (const [name, page] of Object.entries(pages)) await page.screenshot({ path: join(dir, `${label}-${name}.png`) });
 }
 
-/** The first dead card's TONE as drawn: its border and its line's ink, each matched against the colour the token
+/** The first dead card's TONE as drawn: its hairline (the flat row's only border) and its line's ink, each matched against the colour the token
  *  pair resolves to on this page. `danger` with a maker ("Couldn't make karaoke"), `warn` with none (ruling 38).
  *  Anything else comes back as the raw colours, so a failure says what was painted. */
 async function cardTone(p: Page): Promise<string> {
@@ -69,7 +69,7 @@ async function cardTone(p: Page): Promise<string> {
 		.locator(SEL.processing)
 		.first()
 		.evaluate((card) => {
-			const resolve = (prop: 'borderTopColor' | 'color', token: string) => {
+			const resolve = (prop: 'borderBottomColor' | 'color', token: string) => {
 				const probe = document.createElement('div');
 				probe.style.cssText = `border:1px solid var(${token});color:var(${token})`;
 				document.body.append(probe);
@@ -77,11 +77,11 @@ async function cardTone(p: Page): Promise<string> {
 				probe.remove();
 				return c;
 			};
-			const border = getComputedStyle(card).borderTopColor;
+			const border = getComputedStyle(card).borderBottomColor;
 			const ink = getComputedStyle(card.querySelector('.stage') as HTMLElement).color;
-			if (border === resolve('borderTopColor', '--danger-line') && ink === resolve('color', '--danger-ink'))
+			if (border === resolve('borderBottomColor', '--danger-line') && ink === resolve('color', '--danger-ink'))
 				return 'danger';
-			if (border === resolve('borderTopColor', '--warn-line') && ink === resolve('color', '--warn')) return 'warn';
+			if (border === resolve('borderBottomColor', '--warn-line') && ink === resolve('color', '--warn')) return 'warn';
 			return `border ${border}, ink ${ink}`;
 		});
 }

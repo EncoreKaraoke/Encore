@@ -117,7 +117,6 @@
 			{...props}
 			class={[
 				'qrow',
-				'card',
 				'list-row',
 				'pop-in',
 				{ mine, up, pending, moving, shifted: shift !== 0, 'with-next': withNext || withRoom }
@@ -243,16 +242,14 @@
 	/* Geometry comes from `.list-row` in app.css, shared with the search row and the processing card. The entry
 	   animation is app.css's `.pop-in`, already inside a no-preference query — do NOT re-declare a local
 	   `@keyframes pop` here, which is how an unguarded copy gets shipped. */
-	.mine {
-		border-color: var(--line-tint);
-		background: linear-gradient(var(--card), var(--card-tint));
-	}
-	/* The unconfirmed state is signalled on the SURFACE, never with opacity: a subtree alpha here composites the
-	   explanatory text and the singer dot under their floors, and the value that clears AA is indistinguishable from 1.0.
-	   MUST STAY AFTER `.mine`: both are single-class, so source order is what lets pending override its own gradient. */
-	.pending {
-		background: var(--warn-bg);
-		border-color: var(--warn-line);
+	/* THE FLAT ROW (redesign §2, #1429): ink on the ground and a hairline between rows, SongRow's `.row.flat` box, so
+	   the flat skeleton it replaces has the same height. Yours reads "You"; an unconfirmed one says "adding…" in --warn,
+	   never with opacity, which would composite the text and the dot under their floors. */
+	.qrow {
+		margin: 0;
+		padding: var(--step-8) 0;
+		min-height: 64px;
+		border-bottom: 1px solid var(--role-rule);
 	}
 	/* `.seq` must STAY here: it sets both a colour and a background, and a contrast question about this row has to be
 	   answerable from this file. The primitive carries the BOX; the colours stay attributable here. */
@@ -342,14 +339,23 @@
 	   why no drag library is used — a library animates the settle in JS, where no CSS-level check could see it. */
 	.moving {
 		transform: translateY(var(--drag-y, 0px));
-		/* Above its siblings while it travels, so it is not clipped by the next row's surface. */
+		/* Above its siblings while it travels, so the rows it passes do not show through its surface (below). */
 		position: relative;
 		z-index: var(--z-row-lifted);
-		/* A BORDER, so the 3:1 non-text floor applies and --accent clears it on both dark surfaces. */
-		border-color: var(--accent);
 		/* Transparent to hit-testing, and not cosmetic: translated under the finger it is the topmost element at
 		   the pointer, so it is what `elementFromPoint` returns instead of the drop slot beneath. */
 		pointer-events: none;
+	}
+	/* The lifted row's surface, wider than the flat row so its edge clears the grip and the remove key, and drawn
+	   behind the content so lifting moves nothing. The edge is --accent, which clears the 3:1 non-text floor. */
+	.moving::before {
+		content: '';
+		position: absolute;
+		inset: 0 calc(-1 * var(--space-sm));
+		z-index: -1;
+		background: var(--card);
+		border: 1px solid var(--accent);
+		border-radius: var(--radius-sm);
 	}
 	/* THE ROWS THE DRAGGED ONE PASSES SLIDE OUT OF ITS WAY, which is what makes this a LIVE SORT. `--row-shift` is a
 	   COUNT of rows and `--row-h` the one height measured at press time, so pixels stay out of the markup. THE

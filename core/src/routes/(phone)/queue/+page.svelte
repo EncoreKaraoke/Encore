@@ -108,6 +108,9 @@
 	   without this the first real sync read as N additions. See `QueueStore.synced`. */
 	let queueSynced = $state(false);
 	let playbackSynced = $state(false);
+	/* The list waits for the first playback state too, like `queueSynced` never going back: drawn on the queue frame
+	   alone, the rows landed first and your card and the Now row then pushed them down (CLS 0.02 at 390, #1429). */
+	let playbackKnown = $state(false);
 	let skelsGraced = $state(false);
 	const LOADING = 'Loading the queue…';
 	/* Removal goes through the QueueStore, NOT `room.command`: the player commands are the transport, and the queue
@@ -154,6 +157,7 @@
 			queueSynced = room.queue?.synced ?? false;
 			if (queueSynced && liveMsg === LOADING) liveMsg = '';
 			playbackSynced = room.playbackSynced;
+			if (playbackSynced) playbackKnown = true;
 		};
 		sync();
 		/* Tenet 2 (#1090, #1328): the skeleton is seen only past the grace, and its words go into the page's polite
@@ -824,7 +828,7 @@
 				</div>
 			{/if}
 
-			{#if queued.length}
+			{#if queued.length && playbackKnown}
 				<h2
 					class="grouphead"
 					data-hold={holds.grouphead?.turn}
@@ -951,11 +955,11 @@
 						/>
 					{/if}
 				{/each}
-			{:else if !queueSynced}
+			{:else if !queueSynced || !playbackKnown}
 				<!-- NOT EMPTY, NOT YET SYNCED: `me` lands before the socket's first `queue:sync`, and the empty state below
 			said "Nothing queued yet" over a full queue for that whole window on every cold load. Its box is there from
 			the first frame, so nothing shifts; it is only seen past the grace, and the list replacing it is never held (#1171). -->
-				<div style:visibility={skelsGraced ? undefined : 'hidden'}><SkeletonRows count={4} label={LOADING} /></div>
+				<div style:visibility={skelsGraced ? undefined : 'hidden'}><SkeletonRows flat count={4} label={LOADING} /></div>
 			{:else}
 				<!-- TWO EMPTY STATES, not one, because the two situations need different words and the first draft of this
 			page gated this on `{:else if !nowEntry}` — which rendered NOTHING in the commonest case of the party
@@ -969,20 +973,11 @@
 				>
 					<Empty.Root>
 						<Empty.Content>
-							<Empty.Media variant="icon"><Icon name="mic" /></Empty.Media>
-							{#if nowEntry}
-								<Empty.Title>Nobody's up next</Empty.Title>
-								<Empty.Description>
-									{nowSinger?.displayName ?? 'Someone'} is finishing up. Add a song and you are next.
-								</Empty.Description>
-							{:else}
-								<Empty.Title>Nothing queued yet</Empty.Title>
-								<Empty.Description>Find a song on the Sing tab and it lands here.</Empty.Description>
-							{/if}
+							<Empty.Title>{nowEntry ? "Nobody's up next" : 'Nothing queued yet'}</Empty.Title>
 							<Button href="/" size="block">Find a song</Button>
 							{#if host && !nowEntry}
 								<Button
-									variant="secondary"
+									variant="ghost"
 									size="block"
 									data-testid="show-night"
 									disabled={showingNight}
@@ -1073,6 +1068,12 @@
 		margin-top: var(--space-2xl);
 		letter-spacing: normal;
 		text-transform: none;
+	}
+	/* The flat empty state (#1429): no icon tile and no sub-line, the title in full ink, one primary and a quiet
+	   "Show the night". */
+	.empty-slot :global([data-slot='empty-title']) {
+		font-weight: 600;
+		color: var(--ink);
 	}
 
 	.now-title {

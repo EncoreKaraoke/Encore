@@ -288,9 +288,8 @@ carries the row grammar's layout and none of its colour for exactly this reason.
 - **One rule, two selectors, stays one rule.** Inserting anything between two selectors that share one
   declaration list silently drops the first out of the list and hands it whatever follows. The instance this was
   written against was in the now-deleted now-playing sheet; the trap is a CSS one and survives the file.
-- **Source order settles equal specificity.** The single-class row states (`.mine`, then `.pending`, then
-  `.dimmed`) are ordered deliberately in `src/lib/components/QueueRow.svelte` and
-  `src/lib/components/ProcessingCard.svelte`.
+- **Source order settles equal specificity.** The single-class row states in `src/lib/components/QueueRow.svelte`
+  and `src/lib/components/ProcessingCard.svelte` are ordered deliberately.
 - **A Button variant's border wins by EVICTION, not by rank.** Tailwind emits `.border-transparent` — which
   `button.svelte`'s base carries so a fill-only variant has no edge — _after_ the arbitrary
   `.border-[var(--control-line)]`, and both are one class. The variant paints only because `cn()`'s
@@ -608,7 +607,7 @@ rung where the same module's press-time `getBoundingClientRect` reads are not.
 
 ### The list rows
 
-`SongRow`, `QueueRow` and `ProcessingCard` share `.card` and `.list-row` from `src/app.css`, and the row grammar
+`SongRow`, `QueueRow` and `ProcessingCard` share `.list-row` from `src/app.css`, and the row grammar
 in `src/lib/components/ui/item/item.svelte` through Item's `child` snippet — the row ELEMENT stays in each file,
 because a `class:` directive is not valid on a component. Their common contracts:
 
@@ -1122,6 +1121,22 @@ card, because the card already says it (an owner ruling).
   card's own status line is the announcement.
 - **Motion:** opacity in over `--motion-slow`, the headline popping from `scale(0.92)`; under reduced motion it simply
   appears.
+
+### The Later list is flat
+
+The Later rows (`QueueRow`, and `ProcessingCard` for a cooking song) are flat, as Sing's flat `SongRow` is: ink on
+the ground, one `--role-rule` hairline under each row, and SongRow's flat box (8px block padding, 64px min height),
+so the flat loading skeleton they replace has the same height. Your rows read "You"; an unconfirmed one says
+"adding…" in `--warn`; a dead cooking card takes the danger (or, with no maker, the warn) ink on its hairline and its
+stage line. A row being dragged gets a surface for as long as it is lifted: a `::before` in `--card` with an
+`--accent` edge, drawn wider than the row and behind it, so lifting moves nothing. The grip is unchanged, by touch,
+mouse and Arrow Up/Down. The empty state has no icon tile and no sub-line, since the button says what to do: its
+title in full ink ("Nothing queued yet", or "Nobody's up next" while a song is on), one filled **Find a song**, and
+the host's **Show the night** as a ghost button (#1429).
+
+On a cold load the list waits for the first playback state as well as the first queue sync (`playbackKnown`, which,
+like `queueSynced`, never goes back), so your card, the Now row and the rows arrive in one patch. Drawn on the queue
+frame alone, the rows landed first and the cards then pushed them down, a shift of 0.02 at 390.
 
 ### The Queued list holds still
 
