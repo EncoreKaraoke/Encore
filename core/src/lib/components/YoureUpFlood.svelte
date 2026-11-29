@@ -49,8 +49,18 @@
 	const rule = $derived(`1px solid color-mix(in srgb, ${colors.ink} 14%, transparent)`);
 
 	// A tap anywhere but a control dismisses it, so the first touch after the moment never lands on the page under it.
+	// The guide's More panel counts as a control: a tap beside its slider must not drop the flood.
 	function onpointerdown(e: PointerEvent) {
-		if (!(e.target as Element).closest('button, a, input, [role="slider"], [role="radiogroup"]')) props.ondismiss();
+		const keep = 'button, a, input, [role="slider"], [role="radiogroup"], [data-guide-more]';
+		if (!(e.target as Element).closest(keep)) props.ondismiss();
+	}
+	// The guide's More panel (#1464), loaded on first open, as on the card.
+	let guideMore = $state(false);
+	const moreId = $props.id();
+	let GuideMore = $state<typeof import('$lib/ui/GuideMore.svelte').default | null>(null);
+	function toggleMore() {
+		guideMore = !guideMore;
+		if (guideMore) void import('$lib/ui/GuideMore.svelte').then((m) => (GuideMore = m.default));
 	}
 
 	// Opacity in, the headline popping from 0.92; only transform and opacity, on --motion-slow. Under reduced motion it
@@ -169,8 +179,20 @@
 			scope={props.entryId}
 			disabled={!props.guideAvailable}
 			onpick={tune.guidePick}
+			moreId={moreId}
+			moreOpen={guideMore}
+			onmore={toggleMore}
 		/>
 	</div>
+	{#if guideMore && props.guideAvailable && GuideMore}
+		<GuideMore
+			id={moreId}
+			level={props.guideLevel}
+			scope={props.entryId}
+			onset={tune.guidePick}
+			onclose={() => (guideMore = false)}
+		/>
+	{/if}
 
 	<!-- Queue's restart mark (#1468), in the flood's ink. -->
 	<button

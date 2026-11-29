@@ -135,12 +135,13 @@ test('the flood is in the singer’s colour, said once, drives Key and Guide liv
 		await expect(guide.getByRole('radio')).toHaveCount(3);
 		await expect(guide.getByRole('radio', { name: 'Off' })).toBeEnabled();
 		expect((await keyRow.boundingBox())!.y).toBeLessThan((await guideRow.boundingBox())!.y);
-		// As on the card, the keycaps and the segments end on the same right edge.
+		// As on the card, the keycaps and the guide row end on the same right edge: its More key (#1464) closes it.
 		const right = async (l: typeof keyRow) => {
 			const b = (await l.boundingBox())!;
 			return Math.round(b.x + b.width);
 		};
-		expect(await right(keyRow.getByRole('button').last())).toBe(await right(guide));
+		const more = guideRow.getByRole('button', { name: 'More guide options' });
+		expect(await right(keyRow.getByRole('button').last())).toBe(await right(more));
 		await expect(flood.getByRole('button', { name: 'Restart' })).toBeVisible();
 		// The whole phone, in a colour that is not the dark ground.
 		const box = (await flood.boundingBox())!;
