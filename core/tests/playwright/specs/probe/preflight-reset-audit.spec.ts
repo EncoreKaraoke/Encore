@@ -152,6 +152,8 @@ interface Surface {
 	vp: Viewport;
 	/** A joined session, for the surfaces that redirect an anonymous visitor to the join gate. */
 	join?: boolean;
+	/** The room's TV (its `encore_tv` cookie), not a copy, whose dot stays dark while the room's TV is offline. */
+	tv?: boolean;
 	/** The condition that says this surface has PAINTED — never a duration. */
 	ready(page: Page): Locator;
 }
@@ -189,7 +191,7 @@ const SURFACES: Surface[] = [
 	// The whole page body is keyed on the fetched payload (`{#if !metrics} Loading… {:else}`), so the absence
 	// of that word is precisely "the fetch landed".
 	{ name: 'metrics', url: '/metrics', vp: PHONE, ready: (page) => page.getByText('Loading…') },
-	{ name: 'tv', url: '/tv', vp: TV, ready: (page) => page.locator(SEL.tvConnected) }
+	{ name: 'tv', url: '/tv', vp: TV, tv: true, ready: (page) => page.locator(SEL.tvConnected) }
 ];
 
 /** `metrics` waits for a word to LEAVE; every other surface waits for its anchor to arrive. */
@@ -198,6 +200,7 @@ const WAITS_FOR_ABSENCE = new Set(['metrics']);
 async function openSurface(surface: Surface, browser: Browser, world: World): Promise<Page> {
 	if (!surface.join) {
 		const context = await browser.newContext({ baseURL: world.baseURL, viewport: surface.vp });
+		if (surface.tv) await context.addCookies([world.tvCookie]);
 		const page = await context.newPage();
 		// /metrics is the host's, and every settings control is live only for the host.
 		await world.becomeHost(page);
