@@ -9,17 +9,16 @@ Contents: 0. Where it stands · 1. Screen inventory · 2. Design directions · 3
 
 ---
 
-## 0. Where it stands (main `261f367b`, Nov 29)
+## 0. Where it stands (main `98484cb9`, Nov 29)
 
 Done before this table: the tokens and the Spotlight primitive, Sing, the dock, the On deck card, You're up and Didn't
-play, join, the TV's Now singing band and singer pill, and Tonight. The table lists the rest: the three still open
-first, in the order the room sees them, then the seven that have merged.
+play, join, the TV's Now singing band and singer pill, and Tonight. The table lists the rest; all ten have merged.
 
 | Screen | What's missing | Issue | PR |
 |---|---|---|---|
-| TV lobby and attract | The gradient, the said-twice copy, the two-pane split, and the operator warning on the stage | #1427 | #1461, open |
-| TV notice: wouldn't play | The alarm look: red bar, triangle and wash | #1430 | #1458, open |
-| Library | Card rows with thumbnails, a "+" fill per row, and eyebrows | #1434 | #1457, open |
+| TV lobby and attract | Done | #1427 | #1461, merged |
+| TV notice: wouldn't play | Done | #1430 | #1458, merged |
+| Library | Done | #1434 | #1457, merged |
 | Phone header (every tab but Sing) | Done | #1428 | #1454, merged |
 | Queue, Later rows and empty state | Done | #1429 | #1462, merged |
 | Sing while on deck | Done | #1431 | #1456, merged |
