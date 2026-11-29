@@ -73,6 +73,11 @@ export async function openBrowseFromHome(page: Page, { timeout = DEFAULT_TIMEOUT
  */
 export async function openQueue(page: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
 	await page.locator(SEL.dock).first().waitFor({ state: 'attached', timeout });
+	// The Queue sheet (#1475) left open by `transportTap` covers the page: close it, so the page is what is reached.
+	if ((await page.locator(SEL.queueSheet).count()) > 0) {
+		await page.keyboard.press('Escape');
+		await page.locator(SEL.queueSheet).waitFor({ state: 'detached', timeout });
+	}
 	if (new URL(page.url()).pathname !== '/queue') {
 		const link = page.locator(SEL.npStripLink);
 		if (await presentWithin(link)) {
@@ -90,10 +95,18 @@ export async function openQueue(page: Page, { timeout = DEFAULT_TIMEOUT }: StepO
 	await page.locator(SEL.pageHeading).first().waitFor({ state: 'attached', timeout });
 }
 
-/** Skip, restart or play/pause. The transport is on /queue's Now card (redesign step 4), so this opens /queue
- *  first: a spec that needs the phone back on another tab after the tap navigates there itself. */
+/** Open the Queue sheet from the dock's grab handle, on whatever tab the phone is on (#1475). */
+export async function openSheet(page: Page): Promise<void> {
+	const key = page.locator(SEL.sheetKey);
+	if ((await key.getAttribute('aria-expanded')) !== 'true') await key.click();
+	await page.locator(SEL.queueSheet).waitFor({ state: 'visible' });
+}
+
+/** Skip, restart or play/pause. The transport is in the Queue sheet's head (#1475); this opens /queue and the sheet
+ *  over it, so a spec that needs the phone back on another tab after the tap navigates there itself. */
 export async function transportTap(page: Page, key: 'skip' | 'restart' | 'playPause'): Promise<void> {
 	await openQueue(page);
+	if (key !== 'playPause' || (await page.locator(SEL.npStripPlay).count()) === 0) await openSheet(page);
 	const button =
 		key === 'playPause'
 			? page.locator(SEL.npPlayPause)

@@ -170,8 +170,8 @@ for (const [width, height] of [
 			const maya = await world.openPhone('Maya');
 			const theo = await world.openPhone('Theo');
 			const ana = await world.openPhone('Ana');
-			// Short enough that the page scrolls: with Theo's one-line Now card the whole queue fits at 390x844.
-			await theo.setViewportSize({ width, height: 520 });
+			// Short enough that the page scrolls: the whole queue fits at 390x844, and with no Now card (#1475) at 520.
+			await theo.setViewportSize({ width, height: 400 });
 			if (reduce) await theo.emulateMedia({ reducedMotion: 'reduce' });
 			let bad: Awaited<ReturnType<typeof startFakeWorker>> | undefined;
 			let slow: Awaited<ReturnType<typeof startFakeWorker>> | undefined;

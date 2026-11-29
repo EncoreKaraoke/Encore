@@ -114,8 +114,8 @@ test('a sung song comes back in its key, one + queues it there, and a saved song
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
 		await openQueue(theo);
 		await expect.poll(() => keyLabel(theo), { timeout: 30_000 }).toMatch(/[−-]2/);
-		await ana.goto('/queue');
-		await expect(ana.locator(SEL.queueNowTune)).toHaveText(/Key [−-]2 · Guide 30%/);
+		// The room took the preset; no phone but the singer's shows it since #1475.
+		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift).toBe(-2);
 
 		// The list arrives under everything on the idle screen, so it moves nothing at either width.
 		for (const size of [

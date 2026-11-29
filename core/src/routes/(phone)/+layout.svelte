@@ -1,7 +1,7 @@
 <script lang="ts">
 	import '../../app.css';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onMount, setContext, untrack } from 'svelte';
 	import { NowLineSaves } from '$lib/now-line-saves';
@@ -23,7 +23,6 @@
 	import type { RoomStatus } from '$lib/stores/room';
 	import { drawPosition, secondTicker } from '$lib/playhead';
 	import { NO_TARGET, observeShown, transportTarget, type TransportTarget } from '$lib/transport-target';
-	import type { TransportControls } from '$lib/transport-controls';
 	import { buzzOnce, deckStep, NO_DECK, rearmBuzz, type DeckMemo } from '$lib/on-deck';
 	import { youreUpTurn, youreUpMs } from '$lib/youre-up';
 	import { didntPlayKey, didntPlayTurn } from '$lib/song-didnt-play';
@@ -35,6 +34,8 @@
 	   lazy `import()` would only add a fetch before the dock can paint. */
 	import NowPlayingStrip from '$lib/ui/NowPlayingStrip.svelte';
 	import TabBar from '$lib/ui/TabBar.svelte';
+	import { watchKeyboard } from '$lib/keyboard';
+	import { isHostPhone } from '$lib/stores/host';
 	import type { Toaster as ToasterComponent } from '$lib/components/ui/sonner';
 	import toasterUrl from 'virtual:toaster-url';
 
@@ -93,6 +94,36 @@
 	   card already says it. It clears when my song starts or I tap Not yet, as the card does. */
 	let onDeck = $state(false);
 	const onDeckHere = $derived(onDeck && page.url.pathname === '/');
+	// The host's sheet has a seek bar (#1475); a guest's is read-only.
+	let host = $state(false);
+	/* THE KEYBOARD (#1475): while it is up, the dock is a hairline, so search results keep the screen. */
+	let keyboard = $state(false);
+	onMount(() => watchKeyboard((up) => (keyboard = up)));
+
+	/* THE QUEUE SHEET (#1475): a history entry over this page, so Back and a swipe down both close it. It holds the
+	   Queue page itself, so its turns, your card and reorder are the Queue's own; on /queue it is the head alone.
+	   Both chunks load on the first open, so no tab's first load pays for them. */
+	type SheetParts = {
+		Sheet: typeof import('$lib/ui/QueueSheet.svelte').default;
+		Queue: typeof import('./queue/+page.svelte').default;
+	};
+	let sheetParts = $state<SheetParts | null>(null);
+	const sheetOpen = $derived(!!page.state.queueSheet && !!sheetParts);
+	async function openSheet(): Promise<void> {
+		sheetParts ??= await Promise.all([import('$lib/ui/QueueSheet.svelte'), import('./queue/+page.svelte')]).then(
+			([s, q]) => ({ Sheet: s.default, Queue: q.default }),
+			() => null
+		);
+		if (!sheetParts) return void goto(resolve('/queue'));
+		// Asked at the open, not at mount: the answer is cached for the page's life, and /host forgets it on an unlock.
+		host = await isHostPhone();
+		pushState('', { queueSheet: true });
+	}
+	const closeSheet = () => page.state.queueSheet && history.back();
+	// The keyboard folds the dock, and the sheet with it.
+	$effect(() => {
+		if (keyboard && page.state.queueSheet) closeSheet();
+	});
 	function dismissYoureUp() {
 		clearTimeout(youreUpTimer);
 		youreUp = null;
@@ -374,14 +405,13 @@
 		const entryId = tapTarget();
 		if (entryId) transport({ cmd, entryId });
 	}
+	// The host's seek from the Queue sheet (#1475), named like skip so a seek on a song that went is dropped.
+	function seek(positionSec: number): void {
+		const entryId = tapTarget();
+		if (entryId) transport({ cmd: 'seek', positionSec, entryId });
+	}
 	// The turn "Your song didn't play" is up for, so /queue's row for it stays quiet beside the sheet's filled step.
 	setContext('didntPlayFor', () => didntPlay?.id ?? null);
-	// Drawn on the Queue tab's Now card (redesign step 4); sent from here, where the notice and tap target live.
-	setContext<TransportControls>('transport', {
-		restart: () => targeted('restart'),
-		togglePlay: () => transport({ cmd: isPlaying ? 'pause' : 'play' }),
-		skip: () => targeted('skip')
-	});
 
 	/* A guest on the landing page has no room to be a remote for. A joined phone gets the dock WHOLE: once the room's
 	   first sync has said what is in the rotation, so the strip is in it from the first frame instead of growing the
@@ -530,36 +560,68 @@
 		inset and the strip composes none, which only works if the strip is stacked ON the tab bar in normal flow
 		inside a single positioned parent — two fixed siblings would each need their own inset arithmetic and would
 		disagree the moment one of them changed height. -->
-	<div class="dock" bind:clientHeight={dockH}>
-		<!-- THE OFFLINE CUE IS THE STRIP'S, in its title slot, and it belongs in the dock rather than on a route: the
+	<div class="dock" class:kb={keyboard} bind:clientHeight={dockH}>
+		<!-- KEYBOARD UP (#1475): the line is the dock. Inline, and the strip and tabs unmounted rather than hidden by a
+			rule, so it costs no stylesheet bytes on every phone tab; the sheet closes with it, and the cheer tray would. -->
+		{#if keyboard}
+			<div
+				class="kb-line"
+				aria-hidden="true"
+				style:height="var(--space-3xs)"
+				style:background="var(--grad) 0 / {durationSec ? Math.min(100, (livePos / durationSec) * 100) : 0}% 100%
+				no-repeat var(--track-bg)"
+			></div>
+		{:else}
+			<!-- THE OFFLINE CUE IS THE STRIP'S, in its title slot, and it belongs in the dock rather than on a route: the
 			dock is `position: fixed` on every joined phone surface, so the cue is visible at every scroll position,
 			and there is exactly one of it. It used to be its own `.offline-bar` row here, which grew the dock on
 			every wifi blip. It says only "Reconnecting…": the queue store resends a pending add or move on resync,
 			while a player command is one `send()` with no ledger behind it, so "your taps are saved" was half false.
 			`transport()` above says the other half: not "the link is down" but "the command you just issued was lost". -->
-		<!-- `room.offline`, as the old bar read it (#996): the link is plainly down, not a backoff blip. -->
-		<NowPlayingStrip
-			title={title}
+			<!-- `room.offline`, as the old bar read it (#996): the link is plainly down, not a backoff blip. -->
+			<NowPlayingStrip
+				title={title}
+				singerName={singerName}
+				singerColor={singerColor}
+				elapsedSec={livePos}
+				durationSec={durationSec}
+				hasSong={hasSong}
+				canStart={canStart}
+				queueCount={queueCount}
+				waitingLine={waitingLine}
+				entryId={entryId}
+				onDeck={onDeckHere}
+				connected={!offline}
+				onplay={() => transport({ cmd: 'play' })}
+				onreact={(kind) => room.react(kind)}
+				reactResting={!canReact}
+				saved={!!nowMediaId && saves.ids.has(nowMediaId)}
+				saveResting={!canSave || offline}
+				onsave={() => nowMediaId && void saves.toggle(nowMediaId)}
+				sheetOpen={sheetOpen}
+				onsheet={() => (sheetOpen ? closeSheet() : void openSheet())}
+			/>
+			<TabBar pathname={page.url.pathname} />
+		{/if}
+	</div>
+	{#if sheetOpen && sheetParts}
+		{@const { Sheet, Queue } = sheetParts}
+		<Sheet
+			title={hasSong ? title : null}
 			singerName={singerName}
 			singerColor={singerColor}
 			elapsedSec={livePos}
 			durationSec={durationSec}
-			hasSong={hasSong}
-			canStart={canStart}
-			queueCount={queueCount}
-			waitingLine={waitingLine}
-			entryId={entryId}
-			onDeck={onDeckHere}
-			connected={!offline}
-			onplay={() => transport({ cmd: 'play' })}
-			onreact={(kind) => room.react(kind)}
-			reactResting={!canReact}
-			saved={!!nowMediaId && saves.ids.has(nowMediaId)}
-			saveResting={!canSave || offline}
-			onsave={() => nowMediaId && void saves.toggle(nowMediaId)}
-		/>
-		<TabBar pathname={page.url.pathname} />
-	</div>
+			isPlaying={isPlaying}
+			onseek={host ? seek : undefined}
+			onrestart={() => targeted('restart')}
+			ontoggle={() => transport({ cmd: isPlaying ? 'pause' : 'play' })}
+			onskip={() => targeted('skip')}
+			onclose={closeSheet}
+		>
+			{#if page.url.pathname !== '/queue'}<Queue />{/if}
+		</Sheet>
+	{/if}
 	<!-- THE LIVE REGION IS MOUNTED EMPTY, with the chrome, and only its TEXT changes: a screen reader often stays silent
 		for a region inserted with its text already in it. It holds the words alone, so the announcement is "You're up,
 		<song>" and not "…, OK": the sheet's button sits outside it, and the sheet's own copy of the words is hidden from

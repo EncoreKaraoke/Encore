@@ -121,7 +121,7 @@ export const SEL = {
 	npStripWho: '.dock .strip .who',
 	/** With a queue but nothing playing: "Ready when you are", "Making karaoke…", or why no karaoke is coming. */
 	npStripStatus: '.dock .strip .status',
-	/** THE TRANSPORT IS ON /queue's Now card since redesign step 4 (`transportTap` in actors.ts gets there).
+	/** THE TRANSPORT IS IN THE QUEUE SHEET'S HEAD since #1475 (`transportTap` in actors.ts opens it).
 	 *  Play/pause is its one filled key; with nothing playing, the only Play is the strip's (`npStripPlay`). */
 	npPlayPause: '.now-tp .tp-btn.primary, .dock .strip .btn.play',
 	/** THREE buttons, in source order: restart, play/pause, skip. */
@@ -134,19 +134,22 @@ export const SEL = {
 	npStripLive: '.dock .strip .who, .dock .strip .status',
 	/** The whole metadata block is the link to /queue, so the target is the width the transport leaves. */
 	npStripLink: '.dock .strip a[href="/queue"]',
+	/** The dock's grab handle: a tap or an upward swipe opens the Queue sheet (#1475). */
+	sheetKey: '.dock .strip .grab',
+	/** The Queue sheet: its head (what is playing, clock, transport), then the Queue. */
+	queueSheet: '#queue-sheet',
 	/* ── /queue ───────────────────────────────────────────────────────────────
-	   A compact Now row for the room, then YOUR card, then the list (redesign step 5). */
-	/** The now-playing row: song, singer, clock and transport. Rendered only with a current entry. */
-	queueNowCard: '.now',
-	/** The playing song's key and guide as one line, on every phone. */
-	queueNowTune: '.now [data-now-tune]',
+	   YOUR card, then the list. No Now row since #1475: the dock and its sheet say what is playing. */
+	/** The now-playing head in the Queue sheet: song, singer, clock and transport. Rendered only with a current entry. */
+	queueNowCard: '#queue-sheet .head',
 	/** YOUR card: "You're next" while the song before yours plays, then "You're up" (`.deck.up`) while yours does,
 	 *  one element. The singer's key and guide live here, never on the Now row. */
 	queueMyCard: '.deck',
 	/** Guide as Off / Low / Full (GuideSegments). */
 	guideSegments: '[role="radiogroup"]',
-	queueElapsed: '.clock .elapsed',
-	queueRemain: '.clock .remain',
+	/** The clock, in the Queue sheet's head: `openSheet` (actors.ts) first. */
+	queueElapsed: '#queue-sheet .clock .elapsed',
+	queueRemain: '#queue-sheet .clock .remain',
 	/** The remove button on a QueueRow or ProcessingCard, by test id: its accessible name carries the song title
 	 *  (`removeTurnName`), so it is no longer one string. The only way to drive the dock from the
 	 *  strip-PRESENT state back to ABSENT, which is half of the measured gate's cross-state claim: measured exactly

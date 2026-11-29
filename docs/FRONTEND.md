@@ -507,16 +507,21 @@ are authored. The rules below are the ones an innocent edit breaks.
 
 ### The now-playing strip, and the sheet it replaced
 
-`src/lib/ui/NowPlayingStrip.svelte` is a fixed-height strip with **no open state at all**: no snap array, no
-drag, no geometry read. **Since redesign step 4 it is a now-line, not a remote** (an owner ruling): it says who is
-singing what, or what the queue waits on, and keeps the Cheer key, while pause, restart and skip are on the Queue
-tab's Now card. Its one transport key is Play, in the Cheer key's slot, only with nothing playing and a song that
+`src/lib/ui/NowPlayingStrip.svelte` is a fixed-height strip with **no open state of its own**: no snap array, no
+geometry read. **Since redesign step 4 it is a now-line, not a remote** (an owner ruling): it says who is
+singing what, or what the queue waits on, and keeps the Cheer key, while pause, restart and skip are in the Queue
+sheet's head ([The Queue sheet](#the-queue-sheet)), which its last key, the grab handle, opens. Its one transport key is Play, in the Cheer key's slot, only with nothing playing and a song that
 can start: the server starts the next song itself on any queue change or finished karaoke, but a room left idle
 with a ready queue (a restart) waits for that tap. When the song starts, focus on Play moves to the Cheer key (or to
 the link, on your own song) rather than falling to `<body>`. It is Spotlight chrome: ink on `--role-ground` under
-one `--role-rule`, with the tab bar on the same ground and no fill of its own. Everything the old sheet's expanded
-body held (the guiding track, the vocal range, key shift, the clock) is the now-playing card at the top of `/queue`,
-because that is the screen you are already on to see whose turn is next.
+one `--role-rule`, with the tab bar on the same ground and no fill of its own. The guiding track, the vocal range and
+key shift are on the singer's own card on `/queue`; the clock is in the Queue sheet's head.
+
+**With the keyboard up the dock is a 3 px progress line (#1475).** `src/lib/keyboard.ts` reads it as a text field
+in focus AND `visualViewport` shrunk, never either alone: the visible height has lost a fifth of its tallest at this
+width, or 150 px on a short screen (a URL bar folding away is ~60). A focused field with a hardware keyboard, and a
+window made shorter by hand or a split screen, leave the dock alone. The strip and the tabs hide in place, so they keep their state, `--dock-h`
+follows the line's height, and the search box above does not move (`probe/dock-sheet.spec.ts`).
 
 **The heart (proposal 36)** sits at the end of the line, before the Cheer key, while someone else sings: one tap
 saves the song to Your songs (`PUT /api/me/songs/:mediaId`), a second takes it out (`DELETE`). `$lib/now-line-saves.ts`
@@ -1082,32 +1087,38 @@ it again. The cost is shared by all three: `me` is mirrored from the link, so th
 one frame on a cold load even for a joined guest, which is what the two older tabs have always done.
 Beating that wants a settled-state read on the link, applied to all three at once.
 
-### The Now card
+### The Queue sheet
 
-`/queue`'s row for the playing song, under your card when you have one (redesign step 5b). It is a **compact Now
-row**, ink on the ground with no surface of its own, under a quiet sentence-case "Now": the song (its title,
-underlined, is the door to `/song/[mediaId]` for everyone who is not singing), the singer, the clock and the transport.
-The row arriving with the room's first song fades in (`.arrive`) once the blocks under it have glided past its box:
-held at 0 for `--motion-base`, then a `--motion-fast` fade, 370 ms in all (#1092). On a cold load the list's skeleton
-holds its place from the first frame but is seen only past `PENDING_GRACE_MS` (300 ms), so a quick sync never shows
-it, and the list that replaces it later is never held back for it (#1090, #1171). Past the grace, "Loading the
-queue…" is written into the page's polite `.sr-live` region as text, and cleared when the sync lands, so a screen
-reader hears it (#1328). An unjoined visitor's join screen is loaded on demand, as on `/`, so a joined phone never
-downloads it; if its chunk fails, both tabs show the same `.join-lost` line (app.css) with Try again.
-**It holds the transport** (redesign step 4, an owner ruling, moved off the dock): restart, play/pause and skip,
-three 44 px keys under the clock in one `Playback` group, for every phone, as the strip had them. Play/pause is the
-row's one accent fill. They go through the phone layout's `transport()` and tap
-target (the context in `src/lib/transport-controls.ts`), so the dropped-command notice and the settle window are
-unchanged. When the last Skip takes the card away, focus that fell to `<body>` goes to the dock's now-line link.
-With nothing playing but a song ready, the only Play is the strip's, beside `Ready when you are`: a row here instead
-flashed for the frames between the queue patch and `playback:state` as every first song started, and shifted the
-list under it.
+**The dock is the one place that says what is playing (#1475, an owner ruling).** `/queue` has no Now row: your card,
+then the list. A tap on the dock's grab handle (its last key, a 44 px chevron), or an upward swipe on it, opens the
+Queue sheet, `src/lib/ui/QueueSheet.svelte`, over the page and above the dock: its head is the song, the singer, a
+progress bar and the clock, and the transport; under it is the Queue page itself (your card, the list, reorder),
+rendered whole, so the sheet never re-implements a turn. On `/queue` the sheet is the head alone. It is a history
+entry (`pushState`, `page.state.queueSheet`), so Back closes it, as do a swipe down on its own handle, Escape, a tap
+on the scrim, the handle again, and the keyboard coming up. Both chunks load on the first open, so no tab's first
+load pays for them; if they cannot load, the handle goes to `/queue`.
 
-The playing song's key and guide belong to its singer (ARCHITECTURE.md §10), so the keycaps and the Guide segments
-are on the singer's own card, never on the Now row. The row reads the same facts as one line from
-`tuneLine` in `src/lib/song-facts.ts`: `Key +2 · Guide 40%`, the TV's wording in the phone's dress. The key part
-shows only while shifted, and a song with no guiding track names no guide. The line's slot is kept, blank, whenever
-the song can be tuned, so the singer's first tap fills it without moving anything on the other phones.
+**Only the handles read a swipe** (`src/lib/ui/swipe.ts`: 32 px, mostly vertical). The old drawer opened by itself
+under a drag and covered the page, so a drag anywhere else on the dock or the page opens nothing:
+`probe/dock-sheet.spec.ts` drags the now-line and the page and asserts the sheet stays shut, and CLAIM 3 drags the
+strip and asserts nothing is open.
+
+**The transport** is restart, play/pause and skip, three 44 px keys in one `Playback` group, for every phone, as the
+Now row had them; play/pause is the one accent fill. They go through the phone layout's `transport()` and tap target,
+so the dropped-command notice and the settle window are unchanged. **The host's bar seeks** (a range input, one `seek`
+command naming the song on release); a guest's is a read-only bar. When the last Skip takes the head away, focus that
+fell to `<body>` goes to the dock's now-line link. With nothing playing but a song ready, the only Play is the strip's,
+beside `Ready when you are`.
+
+The playing song's key and guide belong to its singer (ARCHITECTURE.md §10), so the keycaps and the Guide segments are
+on the singer's own card. No other phone shows them: the Now row's `Key +2 · Guide 40%` line went with the row.
+
+On a cold load the list's skeleton holds its place from the first frame but is seen only past `PENDING_GRACE_MS`
+(300 ms), so a quick sync never shows it, and the list that replaces it later is never held back for it (#1090,
+#1171). Past the grace, "Loading the queue…" is written into the page's polite `.sr-live` region as text, and cleared
+when the sync lands, so a screen reader hears it (#1328). An unjoined visitor's join screen is loaded on demand, as on
+`/`, so a joined phone never downloads it; if its chunk fails, both tabs show the same `.join-lost` line (app.css)
+with Try again.
 
 A tap that the server refuses because the song is someone else's (an old tab still showing the keycaps) gets the stale
 notice "Only Maya can change their key." The phone knows names, not pronouns, so it says "their".

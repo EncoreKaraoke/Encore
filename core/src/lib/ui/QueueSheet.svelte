@@ -1,0 +1,255 @@
+<script lang="ts">
+	/* THE QUEUE SHEET (#1475): what is playing and its transport, then the Queue, over the page and above the dock.
+	   It opens on a tap or an upward swipe from the dock's grab handle and closes on a swipe down from its own handle,
+	   Back, Escape, or a tap on the scrim. A lazy chunk: no phone tab pays for it until it opens. */
+	import type { Snippet } from 'svelte';
+	import Icon from '$lib/ui/Icon.svelte';
+	import { formatClock, formatRemaining, progressFraction } from '$lib/clock';
+	import { swipe } from '$lib/ui/swipe';
+
+	let {
+		title,
+		singerName,
+		singerColor,
+		elapsedSec,
+		durationSec,
+		isPlaying,
+		onseek,
+		onrestart,
+		ontoggle,
+		onskip,
+		onclose,
+		children
+	}: {
+		title: string | null;
+		singerName: string | null;
+		singerColor: string | null;
+		elapsedSec: number;
+		durationSec: number;
+		isPlaying: boolean;
+		/** The host's seek, in seconds. Absent for a guest, whose bar is read-only. */
+		onseek?: (sec: number) => void;
+		onrestart: () => void;
+		ontoggle: () => void;
+		onskip: () => void;
+		onclose: () => void;
+		/** The Queue itself, or nothing on /queue, where the page already is the Queue. */
+		children?: Snippet;
+	} = $props();
+
+	// While the thumb is down the bar is the host's, not the ticker's: the next second's write would snap it back.
+	let dragSec = $state<number | null>(null);
+	const shownSec = $derived(dragSec ?? Math.min(elapsedSec, durationSec));
+	const fraction = $derived(progressFraction(shownSec, durationSec));
+
+	// The last Skip takes the head and its keys away, and focus with them: it goes to the dock's now-line, not <body>.
+	$effect(() => {
+		if (!title && document.activeElement === document.body) document.querySelector<HTMLElement>('.dock .meta')?.focus();
+	});
+	$effect(() => {
+		const esc = (e: KeyboardEvent) => e.key === 'Escape' && onclose();
+		document.addEventListener('keydown', esc);
+		return () => document.removeEventListener('keydown', esc);
+	});
+</script>
+
+<button class="scrim" aria-label="Close the queue" tabindex="-1" onclick={onclose}></button>
+<div class="qsheet" id="queue-sheet" role="dialog" aria-modal="true" aria-label="Queue">
+	<button class="grab" aria-label="Close the queue" use:swipe={{ down: onclose }} onclick={onclose}></button>
+	{#if title}
+		<div class="head">
+			<p class="h-title">{title}</p>
+			<p class="h-who"><span class="dot" style:background={singerColor ?? 'var(--accent)'}></span>{singerName}</p>
+			{#if onseek && durationSec > 0}
+				<input
+					class="seek"
+					type="range"
+					min="0"
+					max={Math.floor(durationSec)}
+					step="1"
+					value={Math.floor(shownSec)}
+					aria-label="Seek"
+					style:--at="{(fraction ?? 0) * 100}%"
+					oninput={(e) => (dragSec = +e.currentTarget.value)}
+					onchange={(e) => {
+						onseek(+e.currentTarget.value);
+						dragSec = null;
+					}}
+				/>
+			{:else}
+				<div class="bar" aria-hidden="true"><i style:transform="scaleX({fraction ?? 0})"></i></div>
+			{/if}
+			{#if durationSec > 0}
+				<p class="clock">
+					<span class="elapsed">{formatClock(shownSec)}</span>
+					<span class="remain">{formatRemaining(shownSec, durationSec)}</span>
+				</p>
+			{/if}
+			<div class="now-tp" role="group" aria-label="Playback">
+				<button class="tp-btn" onclick={onrestart} aria-label="Restart"><Icon name="restart" /></button>
+				<button class="tp-btn primary" onclick={ontoggle} aria-label={isPlaying ? 'Pause' : 'Play'}>
+					<Icon name={isPlaying ? 'pause' : 'play'} />
+				</button>
+				<button class="tp-btn" onclick={onskip} aria-label="Skip"><Icon name="next" /></button>
+			</div>
+		</div>
+	{/if}
+	<div class="body">{@render children?.()}</div>
+</div>
+
+<style>
+	.scrim {
+		position: fixed;
+		inset: 0;
+		z-index: calc(var(--z-dock) - 1);
+		border: 0;
+		padding: 0;
+		background: var(--scrim-strong);
+	}
+	/* From near the top down to the dock, which stays: its arrow closes the sheet again. */
+	.qsheet {
+		position: fixed;
+		inset-inline: 0;
+		top: calc(var(--space-5xl) * 3);
+		bottom: var(--dock-h, 0px);
+		z-index: var(--z-dock);
+		display: flex;
+		flex-direction: column;
+		max-width: var(--max-w);
+		margin-inline: auto;
+		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+		background: var(--card2);
+		color: var(--ink);
+	}
+	.grab {
+		flex: none;
+		align-self: center;
+		width: calc(var(--tap) * 2);
+		height: var(--tap);
+		border: 0;
+		padding: 0;
+		background: none;
+		touch-action: none;
+	}
+	.grab::before {
+		content: '';
+		display: block;
+		width: var(--tap);
+		height: var(--space-2xs);
+		margin: 0 auto;
+		border-radius: var(--radius-pill);
+		background: var(--role-rule);
+	}
+	.head {
+		display: grid;
+		gap: var(--space-sm);
+		padding: var(--space-sm) var(--space-lg) var(--space-md);
+	}
+	.head p {
+		margin: 0;
+	}
+	.h-title {
+		font-weight: 700;
+		font-size: var(--ph-text-lg);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.h-who {
+		display: flex;
+		align-items: center;
+		gap: var(--space-xs);
+		font-size: var(--ph-text-sm);
+		color: var(--ink-dim);
+	}
+	.dot {
+		width: var(--space-sm);
+		height: var(--space-sm);
+		border-radius: var(--radius-pill);
+	}
+	.bar {
+		height: var(--space-2xs);
+		border-radius: var(--radius-pill);
+		background: var(--track-bg);
+		overflow: hidden;
+	}
+	.bar i {
+		display: block;
+		height: 100%;
+		transform-origin: left center;
+		background: var(--grad);
+	}
+	.clock {
+		display: flex;
+		justify-content: space-between;
+		font-size: var(--ph-text-xs);
+		color: var(--ink-dim);
+		font-variant-numeric: tabular-nums;
+	}
+	.now-tp {
+		display: flex;
+		justify-content: center;
+		gap: var(--space-4xl);
+	}
+	.tp-btn {
+		width: var(--tap);
+		height: var(--tap);
+		display: grid;
+		place-items: center;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-pill);
+		background: var(--bg);
+		color: var(--ink);
+	}
+	.tp-btn.primary {
+		background: var(--role-accent);
+		color: var(--role-on-accent);
+	}
+	/* The Queue page, in a column of its own: its header is the app's, and the dock it reserves for is below. */
+	.body {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		/* `.app-shell`'s gutter, which the Queue page draws inside on its own tab. */
+		padding-inline: var(--space-2xl);
+		border-top: 1px solid var(--role-rule);
+	}
+	.body :global(.page-header) {
+		display: none;
+	}
+	/* The read-only bar with a thumb: the same track, filled to the thumb by `--at`, a 44 px row to grab. */
+	.seek {
+		appearance: none;
+		width: 100%;
+		min-height: var(--tap);
+		margin: 0;
+		background: none;
+	}
+	.seek::-webkit-slider-runnable-track {
+		height: var(--space-2xs);
+		border-radius: var(--radius-pill);
+		background: linear-gradient(var(--role-accent), var(--role-accent)) 0 / var(--at) 100% no-repeat var(--track-bg);
+	}
+	.seek::-moz-range-track {
+		height: var(--space-2xs);
+		border-radius: var(--radius-pill);
+		background: linear-gradient(var(--role-accent), var(--role-accent)) 0 / var(--at) 100% no-repeat var(--track-bg);
+	}
+	.seek::-webkit-slider-thumb {
+		appearance: none;
+		width: var(--space-lg);
+		height: var(--space-lg);
+		margin-top: calc((var(--space-2xs) - var(--space-lg)) / 2);
+		border-radius: var(--radius-pill);
+		background: var(--ink);
+	}
+	.seek::-moz-range-thumb {
+		width: var(--space-lg);
+		height: var(--space-lg);
+		border: 0;
+		border-radius: var(--radius-pill);
+		background: var(--ink);
+	}
+</style>

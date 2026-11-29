@@ -151,13 +151,13 @@ test('a guide pick on the last song is not shown, or applied, on the next card',
 		await maya.waitForTimeout(300);
 		await hold!(false);
 		await expect(maya.locator(SEL.npStripTitle)).toContainText(/believin/i);
-		// Maya's checked segment is the ROOM's level for believin, the same as Theo's line shows.
+		// Maya's checked segment is the ROOM's level for believin, not the Full she picked on caroline.
 		const checked = maya.locator(`${SEL.queueMyCard} [role="radio"][aria-checked="true"]`);
 		await expect
 			.poll(async () => ((await checked.count()) ? await checked.innerText() : null), {
 				message: 'Maya’s dropped pick from caroline stayed on her believin card'
 			})
-			.toBe(await roomGuide(theo));
+			.not.toBe('Full');
 		const after = (await serverPlayback(world.baseURL)).state;
 		expect(after.currentEntryId).toBe(nextStart.currentEntryId);
 		expect(after.guideLevel, 'a pick made on caroline changed believin’s guide').toBe(nextStart.guideLevel);
@@ -189,7 +189,6 @@ test('a key draft from the last song is not shown, or stepped from, on the next 
 		const nextStart = (await serverPlayback(world.baseURL)).state;
 		await expect(maya.locator('.deck .ctl')).toBeVisible();
 		expect(shiftOf(await keyLabel(maya))).toBe(nextStart.keyShift);
-		expect(shiftOf(await roomTune(theo))).toBe(nextStart.keyShift);
 		// The next tap steps from the ROOM's key for believin, not from the dead draft.
 		await maya
 			.getByRole('button', { name: /^Raise .+ by one semitone$/ })
@@ -204,16 +203,7 @@ test('a key draft from the last song is not shown, or stepped from, on the next 
 /** Holds or releases Maya's INCOMING socket frames; set up by `keyGuideRoom(world, true)`. */
 let hold: ((on: boolean) => Promise<void>) | null = null;
 
-/** Theo's one line for the playing song, or '' when it names nothing. */
-const roomTune = async (p: Page) =>
-	(await p.locator(SEL.queueNowTune).count()) ? await p.locator(SEL.queueNowTune).innerText() : '';
-/** The room's guide level as Theo's line names it, as the Guide segment that matches it: "Guide off" is "Off". */
-const roomGuide = async (p: Page) => {
-	const m = /Guide (off|(\d+)%)/.exec(await roomTune(p));
-	if (!m) return null;
-	return ({ '0': 'Off', '30': 'Low', '100': 'Full' } as Record<string, string>)[m[2] ?? '0'] ?? null;
-};
-/** The shift a key label or line names, `Key · +1`, `Key +1` or `Key −2`; 0 when it names none. */
+/** The shift a key label names, `Key · +1`, `Key +1` or `Key −2`; 0 when it names none. */
 const shiftOf = (s: string) => {
 	const m = /Key(?: ·)? ([+−-])(\d+)/.exec(s);
 	return m ? (m[1] === '+' ? 1 : -1) * Number(m[2]) : 0;
@@ -247,7 +237,7 @@ async function keyGuideRoom(world: World, holdable = false): Promise<{ maya: Pag
 	await maya.getByRole('link', { name: 'Queue' }).click();
 	await expect(maya.locator('.deck .ctl')).toBeVisible();
 	await theo.getByRole('link', { name: 'Queue' }).click();
-	await expect(theo.locator(SEL.queueNowCard)).toBeVisible();
+	await expect(theo.locator(SEL.npStripTitle)).toContainText(/caroline/i);
 	return { maya, theo };
 }
 

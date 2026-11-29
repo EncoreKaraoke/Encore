@@ -65,8 +65,7 @@ for (const [width, height] of [
 		const card = theo.locator(SEL.queueMyCard);
 		await expect(card.getByRole('region', { name: 'On deck' })).toContainText('You’re next', { timeout: 20_000 });
 		await theo.evaluate(() => document.fonts.ready.then(() => true));
-		const nowRow = (await theo.locator(SEL.queueNowCard).boundingBox())!;
-		expect((await card.boundingBox())!.y, 'your card sits above the Now row').toBeLessThan(nowRow.y);
+		await expect(theo.locator('main .now'), 'no Now row under your card (#1475)').toHaveCount(0);
 
 		// G1: the card's keys between the header's bottom and the dock's top, with no scroll.
 		const header = (await theo.locator('.page-header').boundingBox())!;
@@ -89,7 +88,7 @@ for (const [width, height] of [
 		await watchShifts(theo);
 		await transportTap(maya, 'skip');
 		await expect(card).toHaveClass(/\bup\b/, { timeout: 10_000 });
-		await expect(theo.locator(SEL.queueNowCard)).toContainText(/believin/i);
+		await expect(theo.locator(SEL.npStripTitle)).toContainText(/believin/i);
 		await theo.waitForTimeout(1_000);
 		expect(await card.getAttribute('data-probe'), 'the card was remounted at the handoff').toBe('same');
 		const after = (await card.boundingBox())!;

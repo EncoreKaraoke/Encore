@@ -82,7 +82,7 @@ test('on deck: no card, and no "grab the mic", while you are the one singing', a
 		await expect(maya.locator(SEL.npStripTitle)).toContainText(/caroline/i);
 		await queueReady(maya, 'prayer');
 		await openQueue(maya);
-		await expect(maya.locator(SEL.queueNowCard).first()).toBeVisible();
+		await expect(maya.locator(SEL.npStripTitle)).toContainText(/caroline/i);
 		await expect(maya.locator(SEL.queueTitle)).toHaveText(['livin-on-a-prayer']);
 		await expect(maya.locator('.deck:not(.up)')).toHaveCount(0);
 	} finally {
