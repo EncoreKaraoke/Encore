@@ -20,6 +20,8 @@ async function sing(phone: Page, title: string): Promise<void> {
 	await phone.locator(SEL.search).fill(title);
 	const row = phone.locator(SEL.songRow).filter({ hasText: title });
 	await row.locator(SEL.singAction).first().click();
+	// The turn is added after the process POST answers; leaving first would drop it. Wait as `queueReady` does.
+	await expect(row.locator(SEL.addAction).first()).toBeDisabled({ timeout: 15_000 });
 	await phone.goto('/queue');
 }
 
