@@ -13,8 +13,6 @@
 		// Printed on the CORNER card, which has no typed-path block of its own. The HERO treatment deliberately IGNORES
 		// it, because attract and the lobby print it themselves across the type ladder.
 		roomCode?: string | null;
-		/** The CORNER card's element, bound by /tv to measure the band the reaction lane must stand above. */
-		cornerEl?: HTMLElement;
 	}
 
 	let {
@@ -22,8 +20,7 @@
 		joinUrl,
 		placement = 'hero',
 		size = placement === 'corner' ? 88 : 238,
-		roomCode = null,
-		cornerEl = $bindable()
+		roomCode = null
 	}: Props = $props();
 
 	const qrLength = $derived(typeof size === 'number' ? `${size}px` : size);
@@ -41,7 +38,7 @@
 -->
 
 {#if placement === 'corner'}
-	<div class="corner" aria-label="Scan to join Encore" bind:this={cornerEl}>
+	<div class="corner" aria-label="Scan to join Encore">
 		<div class="qr" style="--qr: {qrLength}">
 			<img src={qrDataUrl} alt="QR code to join Encore" width={intrinsicPx} height={intrinsicPx} />
 		</div>

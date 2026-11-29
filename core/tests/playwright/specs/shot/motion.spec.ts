@@ -1941,16 +1941,16 @@ const SCENARIOS: Record<string, Make> = {
 	'tv-lyrics-arrive': tvHandoff('arrive'),
 	'tv-song-singer-change': tvHandoff('change'),
 
-	/** The TV's reaction lane while two fans burst at the largest lyric scale: a stream of discs released 650 ms
-	 *  apart up the right edge. A row about TIMING, so it also records in real time: once at 6× CPU, and once with
-	 *  the first disc's first frame held 400 ms, which is #1000's bug and which the seek run cannot show (its timers
-	 *  are held, so it seeks one disc). Each run opens its own TV on the same paused song. */
+	/** The TV's cheers while two fans burst at the largest lyric scale: discs released 800 ms apart, each rising from
+	 *  the bottom at a random x and swaying, behind the lyrics (#1467). A row about TIMING, so it also records in real
+	 *  time: once at 6× CPU, and once with the first disc's first frame held 400 ms, which the seek run cannot show
+	 *  (its timers are held, so it seeks one disc). Each run opens its own TV on the same paused song. */
 	'tv-reaction-lane': (browser, world, cleanup) => {
 		let fans: Page[] | undefined;
 		let lastBurst = 0;
 		return {
 			name: 'tv-reaction-lane',
-			what: 'TV 1920x1080 @300% lyrics: two fans’ cheers rising up the lane as a stream, 650 ms apart from each disc’s first frame, clear of each other, the lyrics and the corner (rise, --rise-ms)',
+			what: 'TV 1920x1080 @300% lyrics: two fans’ cheers floating up from the bottom at random x, swaying, 800 ms apart from each disc’s first frame, under the lyrics and the corner (rise, --rise-ms; sway, --sway-ms)',
 			stepMs: 80,
 			scale: 0.5,
 			columns: 12,
@@ -1988,16 +1988,16 @@ const SCENARIOS: Record<string, Make> = {
 			subject: SEL.tvReactionLane,
 			// The release timer would put more discs into a paused seek; held, it seeks one disc's rise.
 			holdTimers: true,
-			// The lane's right quarter of the screen.
-			gifClip: async () => ({ x: 1440, y: 0, width: 480, height: 1080 }),
-			// A suffix: the keyframe name before it carries Svelte's per-file hash.
+			// The whole stage: the discs rise anywhere across it.
+			gifClip: async () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+			// A suffix, so it covers the rise and the sway, both timed per disc in script and nothing else.
 			literalsAllowed: {
-				match: 'var(--rise-ms) ease-out forwards is not a var(--motion-*) token',
-				reason: 'the rise is RISE_MS in script, the number the release spacing is built on (tv/Reactions.svelte)'
+				match: 'is not a var(--motion-*) token',
+				reason: 'the rise and the sway are randomised per disc in script (tv/Reactions.svelte)'
 			},
+			// No `avoid`: discs cross the lyrics and the corner by design, on a tier below them.
 			realtime: {
 				each: SEL.tvReaction,
-				avoid: `.corner, ${SEL.lyricsRow}`,
 				lateFirstFrameMs: 400,
 				windowMs: 7_000
 			}

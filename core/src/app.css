@@ -364,17 +364,11 @@
 	);
 	/* Published by /tv. The 0px fallback stands before the first measure and whenever no next song is queued. */
 	--tv-upnext-h: 0px;
-	/* Published by /tv: the corner join card's MEASURED height, the floor the reaction lane stands above beside
-	   --tv-chrome-h. The 0px fallback stands before the first measure, where the lane keeps the chrome band alone. */
-	--tv-corner-h: 0px;
 	/* What the lyrics give up at the TOP. Only a phone-shaped copy sets it, below its chip (#1205). */
 	--tv-top-reserve: 0px;
-	/* THE REACTION LANE's width: one disc, INSIDE the safe area, against its right edge. vw for the same reason as
-	   --tv-safe-x (geometry, not type); the floor keeps a disc readable at 720p. */
-	--tv-reaction-w: clamp(48px, 3.6vw, 140px);
-	/* What the lyrics reel gives up on EACH side so a centred row never reaches the lane. Published by /tv only
-	   while the room has reactions on; the 0px fallback leaves the reel exactly as wide as before. */
-	--tv-reaction-reserve: 0px;
+	/* A REACTION DISC's width (#1467). vw for the same reason as --tv-safe-x (geometry, not type); the floor keeps a
+	   disc readable at 720p. */
+	--tv-reaction-w: clamp(72px, 6.4vw, 240px);
 
 	/* Aliases, not new colours. Defining these names is what makes a vendored component work UNEDITED. */
 	--primary: var(--accent);

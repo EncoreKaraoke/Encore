@@ -128,7 +128,7 @@ phone.
 It never costs a frame, a word or a wait.
 
 - **Phone:** one tap to cheer, and a buzz and "You're up" when it is your turn. Otherwise the phone stays quiet.
-- **TV:** the "Now singing" moment, and cheers rising in the singer's lane.
+- **TV:** the "Now singing" moment, and cheers floating up behind the lyrics.
 - **We choose** delight in motion that carries meaning **over** decoration, and a switch the host can turn off
   ("Reactions on TV") **over** something always on.
 - **Checks:**

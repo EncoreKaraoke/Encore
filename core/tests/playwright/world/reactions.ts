@@ -112,14 +112,17 @@ export const mounted = (tv: Page) => tv.evaluate(() => (window as unknown as { _
 /** Every phone at once, every kind in turn, in one synchronous loop each: a tap per Playwright round trip would
  *  spread the burst across refills and blur what the bucket bound is measuring. */
 export async function burst(fans: Page[]): Promise<void> {
-	// The Cheer key opens the tray first, a real pointer tap, outside the timed loop.
-	for (const fan of fans)
-		if ((await fan.locator(SEL.npCheers).count()) === 0) await fan.locator(SEL.npCheerKey).click({ timeout: 5_000 });
+	// Each phone, all at once: the Cheer key opens the tray first, a real pointer tap, outside the timed loop, and a
+	// tray left open by the last burst is closed and reopened, so its 6 s idle timer cannot run out before the taps.
+	// Per phone rather than all trays first: opening five in turn on a loaded box outlasted the first tray's timer.
 	await Promise.all(
-		fans.map((fan) =>
-			fan.locator(SEL.npCheer).evaluateAll((els, n) => {
+		fans.map(async (fan) => {
+			if ((await fan.locator(SEL.npCheers).count()) > 0) await fan.locator(SEL.npCheersClose).click({ timeout: 5_000 });
+			await fan.locator(SEL.npCheerKey).click({ timeout: 5_000 });
+			await expect(fan.locator(SEL.npCheer).first()).toBeVisible();
+			await fan.locator(SEL.npCheer).evaluateAll((els, n) => {
 				for (let i = 0; i < n; i++) (els[i % els.length] as HTMLButtonElement).click();
-			}, TAPS_PER_PHONE)
-		)
+			}, TAPS_PER_PHONE);
+		})
 	);
 }

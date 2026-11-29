@@ -467,9 +467,9 @@
 		align-items: center;
 		justify-content: center;
 		gap: 0.7em;
-		/* Safe-area token, not a percentage: every edge-anchored element on the TV shares one inset. Plus the reaction
-		   lane's reserve, on BOTH sides so a row stays centred; /tv publishes it only while reactions are on. */
-		padding: 0 calc(var(--tv-safe-x) + var(--tv-reaction-reserve));
+		/* Safe-area token, not a percentage: every edge-anchored element on the TV shares one inset. Reactions rise
+		   under the rows (a lower tier), so the reel keeps its whole width. */
+		padding: 0 var(--tv-safe-x);
 		text-align: center;
 		pointer-events: none;
 		/* Darkens BEHIND the glyphs, so it is not a contrast risk for the pure-white ink. */
