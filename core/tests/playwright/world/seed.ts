@@ -53,8 +53,13 @@ export const MADE_SONG_FILES = [
 ];
 
 /** `count` songs that are already made: a sidecar in `mediaDir/meta` each, which the boot restore indexes, and its
- *  stems and lyrics files. Must run BEFORE core boots, like the library. */
-export function seedMadeLibrary(mediaDir: string, count: number): void {
+ *  stems and lyrics files. Must run BEFORE core boots, like the library. `artist` names song `i`'s artist (all
+ *  "Made" by default); a song in `unready` has no instrumental, so it is in the catalog but not ready. */
+export function seedMadeLibrary(
+	mediaDir: string,
+	count: number,
+	{ artist = () => 'Made', unready = [] }: { artist?: (i: number) => string; unready?: number[] } = {}
+): void {
 	for (const d of ['meta', 'derived/stems', 'derived/lyrics']) mkdirSync(join(mediaDir, d), { recursive: true });
 	for (let i = 0; i < count; i++) {
 		const id = `01MADE${String(i).padStart(8, '0')}`;
@@ -66,7 +71,7 @@ export function seedMadeLibrary(mediaDir: string, count: number): void {
 			origin: { source: 'youtube', sourceRef: `made${i}`, fetchedAt: 1_700_000_000_000 },
 			canonical: {
 				mbid: null,
-				artist: 'Made',
+				artist: artist(i),
 				artistCredit: null,
 				title: `Song ${i}`,
 				album: null,
@@ -78,14 +83,14 @@ export function seedMadeLibrary(mediaDir: string, count: number): void {
 			provenance: {},
 			artifacts: {
 				audio: null,
-				instrumental: ref('instrumental.flac'),
+				instrumental: unready.includes(i) ? null : ref('instrumental.flac'),
 				vocals: ref('vocals.flac'),
 				guideMix: ref('guidemix.flac'),
 				lyrics: ref('c0.json'),
 				lyricsCandidates: ['c0', 'c1', 'c2'].map((c) => ({ ref: ref(`${c}.json`), textSource: 'lrclib' }))
 			},
 			library: { tags: [], addedAt: 1_700_000_000_000 + i, playCount: 0, lastPlayedAt: null },
-			raw: { uploader: 'Made', rawTitle: `Made - Song ${i}`, thumbnail: null }
+			raw: { uploader: artist(i), rawTitle: `${artist(i)} - Song ${i}`, thumbnail: null }
 		};
 		writeFileSync(join(mediaDir, 'meta', `${id}.json`), JSON.stringify(sidecar));
 	}

@@ -2,8 +2,9 @@
 
 import type { Cookies } from '@sveltejs/kit';
 import type { EncoreApp } from '../app';
-import { songDisplay, type QueueEntry, type Tonight } from '../../contract';
+import { songDisplay, type QueueEntry, type Tonight, type UpForGrabsSong } from '../../contract';
 import { buildTonight, tonightPlays } from './tonight';
+import { upForGrabs, GRABS_WINDOW_MS } from '../media/up-for-grabs';
 import { keptCaller } from '../people/keep';
 import { SESSION_COOKIE, type StoredSinger } from '../singers/repository';
 import { NIGHT_SWEEP_EVERY_MS, type HistoryOwner, type TurnEnd } from './repository';
@@ -94,6 +95,20 @@ export function tonightFor(app: EncoreApp): Tonight | null {
 		},
 		title: (mediaId) => songDisplay(app.mediaById.get(mediaId)).title || 'A song',
 		now
+	});
+}
+
+/** Up for grabs from the box's own log: tonight's songs and the queue's are left out, and so is a song being deleted. */
+export function upForGrabsFor(app: EncoreApp): UpForGrabsSong[] {
+	const now = app.now();
+	const taken = new Set([
+		...tonightPlays(app.playLog.since(now - TONIGHT_LOOKBACK_MS), now).map((p) => p.mediaId),
+		...app.state.entries.map((e) => e.mediaId)
+	]);
+	return upForGrabs({
+		catalog: [...app.mediaById.values()].filter((m) => !app.pendingDeletes.has(m.id)),
+		plays: app.playLog.topSongs(Number.MAX_SAFE_INTEGER, now - GRABS_WINDOW_MS),
+		taken
 	});
 }
 

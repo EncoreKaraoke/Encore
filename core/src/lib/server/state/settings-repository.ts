@@ -72,7 +72,8 @@ export class SettingsRepository {
 			loudnessNormalization: row.loudnessNormalization,
 			presenceGraceMinutes: row.presenceGraceMinutes,
 			tvReactions: row.tvReactions,
-			tvChorus: row.tvChorus
+			tvChorus: row.tvChorus,
+			upForGrabs: row.upForGrabs
 		});
 	}
 

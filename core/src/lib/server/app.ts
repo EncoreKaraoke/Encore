@@ -65,7 +65,8 @@ import { ATTEMPT_PRUNE_EVERY_MS, ATTEMPT_RETENTION_MS, AttemptLedger } from './j
 import { PlayLog } from './media/play-log';
 import { NightLog } from './nights/repository';
 import { SavedSongs } from './songs/repository';
-import { dailyNightSweep, recordTurn, sweepGuestNights } from './nights/service';
+import { dailyNightSweep, recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
+import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
 import type { ScreensControl } from './rooms/tv-screens';
 import { JobReaper } from './jobs/reaper';
 import { WorkerRegistry } from './jobs/registry';
@@ -78,7 +79,7 @@ import { ObjectMediaStore, bunS3Client } from './media/object-store';
 import { PendingDeletes, finishDelete } from './media/library-manage';
 import { deleteMediaEntirely, type DeleteMediaResult } from './media/delete';
 import { slicer } from './slice';
-import type { ServerEvent, Media, WorkerCommand, QueueEntry } from '../contract';
+import { type ServerEvent, type Media, type WorkerCommand, type QueueEntry, type UpForGrabsSong } from '../contract';
 
 export interface EncoreApp {
 	db: DB;
@@ -137,6 +138,8 @@ export interface EncoreApp {
 	releaseSinger?: (singerId: string) => void;
 	/** A room-wide `queue:sync`, so every screen re-reads a song row a route just changed. OPTIONAL as above. */
 	syncRoom?: () => void;
+	/** Up for grabs for the TV lobby (`media/up-for-grabs.ts`); `emptied` picks afresh. OPTIONAL as above. */
+	upForGrabs?: (emptied?: boolean) => UpForGrabsSong[] | undefined;
 	/** The served room's screens, for the host's Screens page. Assigned by server.ts, which owns the TV sockets;
 	 *  OPTIONAL for the same reason as {@link refreshMembership}. */
 	screens?: ScreensControl;
@@ -678,6 +681,16 @@ export function getApp(): EncoreApp {
 		publishTv: () => {},
 		toWorker: () => {},
 		syncRoom: () => app.publish(roomSync()),
+		upForGrabs: grabsSource({
+			enabled: () => app.settings.getRoom(app.activeRoomId).upForGrabs,
+			idle: () => queueIdle(state),
+			pick: () => upForGrabsFor(app),
+			stillOffered: (id) => {
+				const m = mediaById.get(id);
+				return !!m && offerable(m) && !app.pendingDeletes.has(id);
+			},
+			now: () => app.now()
+		}),
 		now: () => Date.now()
 	};
 
@@ -698,14 +711,15 @@ export function getApp(): EncoreApp {
 }
 
 /** A room-wide `queue:sync`, for the hub's own re-sends (a song turned ready, the maker verdict moved, a rename). */
-export function roomSyncOf(app: EncoreApp): Extract<ServerEvent, { type: 'queue:sync' }> {
+export function roomSyncOf(app: EncoreApp, emptied = false): Extract<ServerEvent, { type: 'queue:sync' }> {
 	return syncEvent(app.state, {
 		mediaById: app.mediaById,
 		listSingers: () => app.singers.listPublic(app.activeRoomId),
 		listOnline: () => app.presence.online(),
 		getSettings: () => app.settings.getEffective(app.activeRoomId),
 		canMake: () => app.workerHub.canMake(),
-		canFetch: () => app.workerHub.canFetch()
+		canFetch: () => app.workerHub.canFetch(),
+		upForGrabs: () => app.upForGrabs?.(emptied)
 	});
 }
 
@@ -727,10 +741,23 @@ export function deleteSongNow(app: EncoreApp, mediaId: string, actorSingerId?: s
 	});
 }
 
+/** The statuses that can change whether a song is offerable: progress ticks between them cannot. */
+const READINESS = new Set<string>(['queued', 'ready', 'failed', 'canceled']);
+
 /** server.ts calls this at boot to route broadcasts through Bun.serve's native pub/sub. */
 export function setPublish(fn: (e: ServerEvent) => void, tv?: (e: ServerEvent) => void): void {
-	getApp().publish = fn;
-	if (tv) getApp().publishTv = tv;
+	const app = getApp();
+	// Up for grabs rides `queue:sync`, and a queue change sends only a patch, so the queue going empty sends one sync.
+	// So does a song's readiness changing while it is empty: a shown song that stops being offerable is replaced then.
+	let idle = queueIdle(app.state);
+	app.publish = (e) => {
+		fn(e);
+		const now = queueIdle(app.state);
+		if (now && !idle) fn(roomSyncOf(app, true));
+		else if (now && e.type === 'media:status' && READINESS.has(e.status)) fn(roomSyncOf(app));
+		idle = now;
+	};
+	if (tv) app.publishTv = tv;
 }
 
 /** The genuinely per-socket inputs to a HubDeps bag. Everything else is read off `app` by {@link buildHubDeps}. */
@@ -768,6 +795,7 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		getSettings: () => app.settings.getEffective(app.activeRoomId),
 		canMake: () => app.workerHub.canMake(),
 		canFetch: () => app.workerHub.canFetch(),
+		upForGrabs: () => app.upForGrabs?.(),
 		onNowPlaying: (e) => app.plays.onNowPlaying(e),
 		onSang: (singerId) => app.singers.markSang(singerId, app.now()),
 		recordAdd: (mediaId) => app.popularity.recordAdd(mediaId, app.now()),

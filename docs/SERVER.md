@@ -953,6 +953,25 @@ Proposal 29, PR 4. The host's "Show the night" plays the room's night on the TV 
 - **No rankings.** The recap has room totals, the first and last song, and who sang in the order they first
   sang. There is no per-singer or per-song count, and no "most" of anything.
 
+### Up for grabs
+
+Proposal 42, PR 1. When nobody's queued, the TV lobby offers three songs the box has already made, so a pick
+starts with no wait. The host's "Suggest songs when nobody's queued" (`upForGrabs`, a room setting, on by default)
+turns it off.
+
+- **The pick** (`upForGrabs` in `src/lib/server/media/up-for-grabs.ts`, pure). Songs ready now with words
+  (`isPlayable`, `readyToSing` and a `lyricsRef`), minus anything played tonight (`tonightPlays`), queued, or
+  waiting out a delete. Ranked by plays in the last 180 days; ties go to the newer song. Only songs the room has
+  sung are offered, with no filler. At most one per artist (an unknown artist blocks nobody), three in all. A box
+  with fewer than 5 ready songs, or with no plays, offers nothing.
+- **Privacy.** The pick reads `plays`, which has no singer column, so nothing about who sang reaches a screen.
+  Each record is `{ mediaId, title, artist }` and nothing else, which a unit test holds.
+- **On the wire.** `queue:sync` carries `upForGrabs` only while nothing is current or waiting (`queueIdle`) and
+  the switch is on; otherwise the field is absent. A queue change sends only a `queue:patch`, so the publisher
+  (`setPublish` in `app.ts`) sends one room `queue:sync` when the queue goes empty, and the switch sends one when
+  it flips. The pick is taken afresh when the queue empties and reused for at most a minute otherwise
+  (`grabsSource`), but a song that stops being playable leaves the very next sync.
+
 ### Ready for tonight
 
 Proposal 39. The host's one check before guests arrive: six rows from live state, computed on each read, with no new

@@ -92,6 +92,9 @@ export type ServerEvent =
 			// Whether any connected worker can FETCH a search result (`WorkerHub.canFetch`, same grace). A library upload
 			// needs no fetch, so a box with no yt-dlp can make while this is false. A boolean only, like `canMake`.
 			canFetch?: boolean;
+			// Up for grabs (proposal 42): at most three ready songs for the lobby, present only while nothing is queued and
+			// the host's switch is on. Songs only: no singer id, name or colour ever rides here.
+			upForGrabs?: UpForGrabsSong[];
 	  }
 	| { type: 'playback:state'; state: PlaybackState; rev: number }
 	| { type: 'nowplaying:changed'; current: QueueEntry | null; upNext: QueueEntry | null }
@@ -152,6 +155,13 @@ export interface TonightSinger {
 export interface TonightSong {
 	title: string;
 	singer: TonightSinger;
+}
+
+/** One Up for grabs song. `artist` is `''` when it isn't known. */
+export interface UpForGrabsSong {
+	mediaId: string;
+	title: string;
+	artist: string;
 }
 
 /** The room's night on the TV. Never a ranking, and never anyone who said "Don't keep my nights": with any such turn in

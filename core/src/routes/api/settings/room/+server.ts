@@ -1,7 +1,7 @@
 // PUT /api/settings/room — update THIS room's own policy (house rule, pacing, quality ceiling). Split from the global endpoint so a room write can never accidentally change deployment-wide separator policy: global answers "what can this deployment do", room "how does this party run".
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
-import { getApp } from '$lib/server/app';
+import { getApp, roomSyncOf } from '$lib/server/app';
 import { can } from '$lib/server/capabilities';
 import { isHost } from '$lib/server/host-gate';
 import { requireJsonType } from '$lib/server/http/json-body';
@@ -28,6 +28,8 @@ export const PUT: RequestHandler = async ({ request, cookies, url }) => {
 	app.settings.setRoom(body, roomId);
 	const settings = app.settings.getEffective(roomId);
 	app.publish({ type: 'settings:changed', settings });
+	// Up for grabs rides the sync, so the switch re-sends one: the lobby gains or loses its songs at once.
+	if ('upForGrabs' in body) app.publish(roomSyncOf(app, true));
 
 	// `queueOrder` is the one room setting that isn't purely a render-time choice: `rotationSeq` is STORED on each entry and re-derived only on a mutation, so persisting a new algorithm would leave the TV and every phone on the old order until someone happened to add or remove a song. Re-derive and broadcast the queue too. `reorder()` returns null when the order is unchanged, so an unchanged pick publishes nothing rather than making every client re-adopt state for no reason. This never interrupts the song playing — ordering ranks `queued` entries, not the `playing` one; it changes who is NEXT.
 	const reordered = app.state.reorder();

@@ -2673,6 +2673,22 @@ corner card on the stage and over the takeovers never shows it: the room is watc
 address from the sofa. `/settings/server`'s Joining card says the same first line, from the same constant in
 `src/lib/tv/join-address.ts`, when the address in effect fails `isUnreachableJoinOrigin`.
 
+### Up for grabs
+
+Proposal 42, PR 1. When nobody's queued, the lobby shows one row under its line: **Up for grabs**, then three
+songs the box has already made, each its title and artist on ONE line in the room gold (the chorus's `#ffdf7a`,
+written out because `/tv` ships no shared token for it; `chorus.test.ts` holds the two equal). One line because
+the 720p lobby has no second line to spare: the probe checks the stack stays on screen at 1280 with the row
+filled. Which songs, and when the sync carries them, is docs/SERVER.md#up-for-grabs.
+
+- **Its height is held.** While the host's switch is on, the row is in the lobby with a fixed height whether it
+  has songs or not, and the songs fade in and out by opacity alone (`--motion-slow`, a cut under reduced motion).
+  The last songs stay in the row while it fades out. So the row itself never moves anything: the probe holds its
+  height and its gaps to the line above and the QR below through a turn being made and the queue emptying. The
+  lobby still re-centres when its headline changes, as it did before this row.
+- **Switched off, it is not there at all,** so the lobby is exactly what it was.
+- **Lobby only.** Nothing on the stage while a song plays (the stage is for the room), and nothing on attract.
+
 ### The full-screen takeovers
 
 Each takeover carries its own colour family AND its own words AND (for error/processing) its own mark, so

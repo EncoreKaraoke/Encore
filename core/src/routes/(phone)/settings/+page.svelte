@@ -308,6 +308,15 @@
 				<Switch id="tv-chorus" checked={settings.room.tvChorus} onCheckedChange={(v) => onroom({ tvChorus: v })} />
 			</label>
 
+			<label class="check" for="up-for-grabs">
+				Suggest songs when nobody's queued
+				<Switch
+					id="up-for-grabs"
+					checked={settings.room.upForGrabs}
+					onCheckedChange={(v) => onroom({ upForGrabs: v })}
+				/>
+			</label>
+
 			<label class="check" for="song-intro-on">
 				Song intro before each turn
 				<Switch
