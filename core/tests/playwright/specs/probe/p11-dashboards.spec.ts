@@ -418,7 +418,8 @@ async function shoot(
 	await page.setViewportSize({ width: size.width, height: size.height });
 	await page.goto(url);
 	await expect(page.locator(SEL.pageHeading).first()).toBeVisible();
-	await expect(page.locator(SEL.dashCard).first()).toBeVisible();
+	// /stats draws no card since #1436, so it waits on its first number instead.
+	await expect(page.locator(url === '/stats' ? SEL.dashTileNumber : SEL.dashCard).first()).toBeVisible();
 	await page.evaluate(() => document.fonts.ready.then(() => true));
 	const file = `${name}-${size.label}.png`;
 	const path = testInfo.outputPath(file);
@@ -1057,11 +1058,12 @@ test('/stats restores its scroll offset on Back, because it ships with the docum
 	// already in the navigation result at commit, so the page has its height before the restore runs.
 	const html = await (await fetch(`${world.baseURL}/stats`)).text();
 	expect(html, '/stats must ship its tiles in the HTML — with the fetch in onMount it shipped an empty page').toContain(
-		'songs sung'
+		'Songs sung'
 	);
 
 	// THE DOCUMENTED DOOR: `/settings` is the one scope that links here, and the restore needs real history.
-	await page.setViewportSize({ width: 390, height: 844 });
+	// A short phone: flat since #1436, an empty core's /stats fits one 390x844 screen and has nothing to restore.
+	await page.setViewportSize({ width: 390, height: 480 });
 	await world.joinAs(page, 'P11-Scroll');
 	await page.goto('/settings');
 	await page.locator('a[href="/stats"]').click();

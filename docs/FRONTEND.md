@@ -148,20 +148,12 @@ was lifted onto the floor, and the `≤380px` arm keeps its padding claw-back an
 `--ph-text-base` and `--ph-text-2xl` are FIXED POINTS: base because of the 16px control floor above, and 2xl
 because the join wordmark's flight scales by base ÷ 2xl written as the literal `scale(0.667)` (CSS cannot
 divide one length by another), so moving either lands the mark between rungs with nothing to catch it.
-**Above 2xl the ladder ends 24 → 41.6px, and that gap is deliberately left open.** `--ph-text-3xl` is the
-`2.6rem` DISPLAY size and its one caller is `/stats`' primary tile; the step from that page's secondary tiles
-at 2xl to its single hero number is the hierarchy, not a hole. An intermediate `2rem` rung was tried and
-removed because nothing spelled it, and a rung declared and read by nothing is the defect the deleted
-`--shadow-md` and the refused 32px `--space` rung already name. The next rung here is minted WITH its first caller, and the 1.733
-ratio is a measurement to take at that point, not before.
-**Left open is not the same as done, and the review's type-scale finding is therefore HALF addressed.** That
-finding named two defects — the crowded bottom and this hole — and only the bottom one landed: the 10.88px rung is
-deleted, its nine rule sites moved up onto the 12px floor (one of them, `GuidingTrack`'s `.lab`, has since gone
-altogether) and `sm` renumbered, while 24 → 41.6px is untouched. The
-ratio is 1.7333, which is 1.44× the ladder's widest other step (1.2, at `xl` → `2xl`), and 17.6px in absolute
-terms — wider than the whole 12px that the seven rungs from `xs` to `2xl` share. So this is a ruling with a reason,
-not a closed item, and `docs/UI-DESIGN-REVIEW.md` finding 3 carries it as PARTIAL. The rung values, the ratios and
-the retirement quoted here are re-derived from `app.css` by `core/tests/unit/lib/type-ladder.test.ts`.
+**The ladder ends at 2xl.** `--ph-text-3xl` (2.6rem) is retired: its one caller, `/stats`' hero number, moved to
+the Spotlight's display rung `--type-display` when Stats went flat (#1436), and a rung declared and read by nothing
+is the defect the deleted `--shadow-md` and the refused 32px `--space` rung already name. Display sizes are the
+Spotlight's 34 and 56 (`--type-display`, `--type-hero`); a new rung on this ladder is minted WITH its first caller.
+The rung values, the ratios and both retirements are re-derived from `app.css` by
+`core/tests/unit/lib/type-ladder.test.ts`.
 
 The `--space-*` ladder is flat px and therefore does NOT track that rem type, which is why the three data
 pages — `/stats`, `/metrics`, `/metrics/[mediaId]` — keep their gaps in rem. At the default root the two
@@ -1937,8 +1929,9 @@ limit is `aria-disabled` and drawn inert, not `disabled`, so it keeps the keyboa
 ### Stats
 
 `/stats` is the guest-facing party page and the one dashboard safe to reach from any phone's surface. It
-promises aggregates only — no singer names anywhere, because the play log has no singer column. It leads
-with three glanceable figures and puts the trend below them. Honesty rules it must keep: the catalog count
+promises aggregates only — no singer names anywhere, because the play log has no singer column. It is flat on
+the Spotlight ground, with no card per number (#1436): songs sung leads at the display rung, the two other figures
+are hairline rows below it, and the charts are `.grouphead` sections under them, trend last. Honesty rules it must keep: the catalog count
 is a footnote, never the headline (it counts every search result ever seen); songs the normalizer could not
 attribute are excluded from artists and said to be; and a gap in the per-day trend means "nothing sung OR
 the server was off", which the page states rather than resolving.
