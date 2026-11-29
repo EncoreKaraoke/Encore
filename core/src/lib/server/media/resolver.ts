@@ -33,6 +33,22 @@ export function resultToMedia(id: string, r: SearchResult): Media {
 	// Narrow on the VALUE: `low` must be excluded from the type too, so a future caller can't read a
 	// low-confidence guess as trustworthy provenance.
 	const confidence = parsed.confidence === 'low' ? undefined : parsed.confidence;
+	// A LIBRARY file names itself: its tags, else its `Artist - Title` file name (`scanLibrary`). Its artist is the
+	// song's, not an uploader's, so both are the lyric lookup's keys (#1423). `medium`, so a citation still outranks it.
+	if (r.source === 'local' && r.artist) {
+		return {
+			id,
+			source: r.source,
+			sourceRef: r.sourceRef,
+			title: r.title,
+			artist: r.artist,
+			artistCanonical: r.artist,
+			titleCanonical: r.title,
+			annotation: { source: 'file', confidence: 'medium' },
+			durationSec: r.durationSec,
+			stemStatus: 'none'
+		};
+	}
 	return {
 		id,
 		source: r.source,

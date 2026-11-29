@@ -93,6 +93,36 @@ test('resultToMedia leaves a local file UNPROCESSED, so it is not playable yet',
 	expect(m.sourceRef).toBe('c.mp4');
 });
 
+// #1423: a library file names itself, so its name is the lyric lookup's key; a YouTube uploader never is.
+test('a local result with an artist carries its name as the canonical, a medium `file` annotation', async () => {
+	const m = resultToMedia('id1', (await lib().search('take', 1))[0]!);
+	expect(m).toMatchObject({
+		artistCanonical: 'a-ha',
+		titleCanonical: 'Take On Me',
+		annotation: { source: 'file', confidence: 'medium' }
+	});
+	// No artist (a bare `track07.mp3`): no keys, so the worker transcribes as before.
+	const bare = resultToMedia('id2', {
+		source: 'local',
+		sourceRef: 'library/track07.mp3',
+		title: 'track07',
+		durationSec: 9
+	});
+	expect(bare.artistCanonical).toBeUndefined();
+	expect(bare.titleCanonical).toBeUndefined();
+	expect(bare.annotation).toBeUndefined();
+	// The same strings from YouTube are an uploader and a raw title: the low-confidence parse keeps no keys.
+	const yt = resultToMedia('id3', {
+		source: 'youtube',
+		sourceRef: 'v',
+		title: 'Chosen',
+		artist: 'TheFatRat',
+		durationSec: 230
+	});
+	expect(yt.artistCanonical).toBeUndefined();
+	expect(yt.annotation).toBeUndefined();
+});
+
 // ── never advertise a track whose file is missing ─────────────────────────────
 // The dev seed listed four library demos with no files behind them. They were searchable and
 // processable, and a process failed 3x on `ffmpeg exited 254: No such file or directory`, then left the

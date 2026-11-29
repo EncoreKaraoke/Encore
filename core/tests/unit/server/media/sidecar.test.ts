@@ -70,6 +70,40 @@ describe('sidecarFromMedia', () => {
 		expect(s.schema).toBe(SIDECAR_SCHEMA);
 	});
 
+	// #1423: the DB's canonicals are re-read from the sidecar on every write (`canonicalsOf`), so a library file's
+	// own name must survive the round trip, or it reaches the in-memory row but never the job after a restart.
+	it("keeps a library file's own name as a medium `file` provenance, through the round trip", () => {
+		const local = media({
+			source: 'local',
+			sourceRef: 'library/TheFatRat - Chosen.flac',
+			title: 'Chosen',
+			artist: 'TheFatRat',
+			thumbnail: undefined,
+			artistCanonical: 'TheFatRat',
+			titleCanonical: 'Chosen',
+			annotation: { source: 'file', confidence: 'medium' }
+		});
+		const s = sidecarFromMedia(local, NOW);
+		expect(s.canonical).toMatchObject({ artist: 'TheFatRat', title: 'Chosen' });
+		expect(s.provenance.artist).toEqual({ by: 'file', confidence: 'medium' });
+		const back = mediaFromSidecar(s);
+		expect(back).toMatchObject({
+			artistCanonical: 'TheFatRat',
+			titleCanonical: 'Chosen',
+			annotation: { source: 'file', confidence: 'medium' }
+		});
+		// The same strings with no `file` annotation are an uploader's: the low parse still keeps no keys.
+		const guessed = mediaFromSidecar(sidecarFromMedia({ ...local, annotation: undefined }, NOW));
+		expect(guessed.artistCanonical).toBeUndefined();
+		// The host's rename still wins over the file's name.
+		const renamed = sidecarFromMedia(local, NOW, {
+			...s,
+			canonical: { ...s.canonical, artist: 'Someone Else' },
+			provenance: { ...s.provenance, artist: { by: 'manual', confidence: 'high' } }
+		});
+		expect(renamed.canonical.artist).toBe('Someone Else');
+	});
+
 	it('NEVER discards the raw uploader/title, so a better normalizer can re-derive later', () => {
 		const s = sidecarFromMedia(media(), NOW);
 		expect(s.raw.uploader).toBe('7clouds');

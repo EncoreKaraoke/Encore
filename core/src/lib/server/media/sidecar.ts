@@ -19,7 +19,8 @@ export const SIDECAR_SCHEMA = 7;
 
 /** How a derived field was obtained. */
 export interface FieldProvenance {
-	by: TrackParseRule | 'manual' | 'musicbrainz' | 'lrclib' | 'youtube';
+	/** `file`: a library file's own tags or `Artist - Title` name (#1423). */
+	by: TrackParseRule | 'manual' | 'musicbrainz' | 'lrclib' | 'youtube' | 'file';
 	confidence: 'high' | 'medium' | 'low';
 }
 
@@ -90,6 +91,8 @@ export interface MediaSidecar {
 	};
 }
 
+const FILE_NAMED: FieldProvenance = { by: 'file', confidence: 'medium' };
+
 /** PURE. `previous` is merged so hand-edited fields and play counts SURVIVE a rewrite: the DB has no idea
  *  a human set a genre, so a naive rebuild erases curation. */
 export function sidecarFromMedia(m: Media, now: number, previous?: MediaSidecar | null): MediaSidecar {
@@ -104,6 +107,13 @@ export function sidecarFromMedia(m: Media, now: number, previous?: MediaSidecar 
 	const cited =
 		!named && (m.annotation?.source === 'musicbrainz' || m.annotation?.source === 'youtube') ? m.annotation : undefined;
 	const citedBy = cited?.source === 'youtube' ? ('youtube' as const) : ('musicbrainz' as const);
+	// A library file's own name (#1423) is not an uploader's, so the re-parse must not demote it to `low`. Below a
+	// citation and the host's rename, which both keep their field.
+	const fromFile = !named && !cited && m.annotation?.source === 'file' ? m : undefined;
+	const fileOr = (field: 'artist' | 'title', parsedValue: string | null) =>
+		fromFile && !keepCited(field)
+			? ((field === 'artist' ? fromFile.artistCanonical : fromFile.titleCanonical) ?? parsedValue)
+			: parsedValue;
 
 	return {
 		id: m.id,
@@ -119,12 +129,16 @@ export function sidecarFromMedia(m: Media, now: number, previous?: MediaSidecar 
 				? (m.artistCanonical ?? parsed.artist)
 				: keepCited('artist')
 					? prev!.canonical.artist
-					: parsed.artist,
+					: fileOr('artist', parsed.artist),
 			// Outside `cited`/`keepCited`: a recording-level citation cannot better the UPLOAD's own billing.
 			artistCredit: named
 				? (prev!.canonical.artistCredit ?? null)
 				: (parsed.artistFull ?? prev?.canonical.artistCredit ?? null),
-			title: cited ? (m.titleCanonical ?? parsed.title) : keepCited('title') ? prev!.canonical.title : parsed.title,
+			title: cited
+				? (m.titleCanonical ?? parsed.title)
+				: keepCited('title')
+					? prev!.canonical.title
+					: (fileOr('title', parsed.title) ?? parsed.title),
 			album: prev?.canonical.album ?? null,
 			year: prev?.canonical.year ?? null,
 			genre: prev?.canonical.genre ?? [],
@@ -139,8 +153,12 @@ export function sidecarFromMedia(m: Media, now: number, previous?: MediaSidecar 
 						title: { by: citedBy, confidence: cited.confidence }
 					}
 				: {
-						...(keepCited('artist') ? {} : { artist: { by: parsed.by, confidence: parsed.confidence } }),
-						...(keepCited('title') ? {} : { title: { by: parsed.by, confidence: parsed.confidence } })
+						...(keepCited('artist')
+							? {}
+							: { artist: fromFile ? FILE_NAMED : { by: parsed.by, confidence: parsed.confidence } }),
+						...(keepCited('title')
+							? {}
+							: { title: fromFile ? FILE_NAMED : { by: parsed.by, confidence: parsed.confidence } })
 					})
 		},
 		// Runtime wins, else the prior write: an index-only hydrate carries none of these refs, so without
@@ -219,7 +237,9 @@ export function mediaFromSidecar(s: MediaSidecar): Media {
 						source:
 							s.provenance.artist.by === 'musicbrainz'
 								? 'musicbrainz'
-								: s.provenance.artist.by === 'youtube' || s.provenance.artist.by === 'manual'
+								: s.provenance.artist.by === 'youtube' ||
+									  s.provenance.artist.by === 'manual' ||
+									  s.provenance.artist.by === 'file'
 									? s.provenance.artist.by
 									: 'normalizer',
 						confidence: s.provenance.artist.confidence === 'low' ? 'medium' : s.provenance.artist.confidence

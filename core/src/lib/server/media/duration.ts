@@ -2,6 +2,7 @@
 // `LocalTrack.durationSec` feeds the queue's wait estimate. So it is MEASURED, never defaulted: this repo
 // omits an unknown estimate rather than zeroing it (see `waitWords`), and a 0 here would read as a
 // zero-length song rather than as an unknown one. A file whose length cannot be read is not indexed at all.
+// The same ffmpeg run also prints the file's own tags, which name the song for its lyrics lookup (#1423).
 
 import { runCapturing } from './spawn-capture';
 
@@ -17,23 +18,47 @@ export function parseFfmpegDuration(stderr: string): number | null {
 	return Math.round(seconds);
 }
 
-export type DurationProbe = (absPath: string) => Promise<number | null>;
+/** A library file's own name for itself: the container's `artist` and `title` tags. */
+export interface FileTags {
+	artist?: string;
+	title?: string;
+}
+
+/** PURE. The FILE's tags, from the `Metadata:` block ffmpeg prints under `Input #0`, before `Duration:`. A stream's
+ *  own block comes after `Duration:`, so it is never read. Keys match whole and case-blind (FLAC writes `ARTIST`,
+ *  MP3 `artist`), so `album_artist` is never taken for the artist. */
+export function parseFfmpegTags(stderr: string): FileTags {
+	const end = stderr.search(/^\s*Duration:/m);
+	const head = end < 0 ? stderr : stderr.slice(0, end);
+	const at = head.lastIndexOf('Metadata:');
+	const tags: FileTags = {};
+	if (at < 0) return tags;
+	for (const m of head.slice(at).matchAll(/^\s+(artist|title)\s*:\s*(.*?)\s*$/gim)) {
+		const key = m[1]!.toLowerCase() as keyof FileTags;
+		if (m[2] && !tags[key]) tags[key] = m[2];
+	}
+	return tags;
+}
+
+/** The duration and the tags, from the one ffmpeg run the duration already costs. */
+export type MediaProbe = (absPath: string) => Promise<{ durationSec: number; tags: FileTags } | null>;
 
 // Opens the container and decodes nothing, so the cost is one file open rather than a full decode.
 const PROBE_TIMEOUT_MS = 15_000;
 
 /** Returns null rather than throwing when ffmpeg is absent, so a missing binary indexes nothing instead of
  *  indexing every song as zero-length. */
-export function ffmpegDurationProbe(ffmpegBin = process.env.FFMPEG_BIN ?? 'ffmpeg'): DurationProbe {
+export function ffmpegMediaProbe(ffmpegBin = process.env.FFMPEG_BIN ?? 'ffmpeg'): MediaProbe {
 	return async (absPath) => {
 		try {
-			// `-t 0` writes no output; the header line we want is on stderr either way.
+			// `-t 0` writes no output; the header lines we want are on stderr either way.
 			const r = await runCapturing(
 				[ffmpegBin, '-hide_banner', '-i', absPath, '-t', '0', '-f', 'null', '-'],
 				PROBE_TIMEOUT_MS
 			);
 			if (r.timedOut) return null;
-			return parseFfmpegDuration(r.stderr);
+			const durationSec = parseFfmpegDuration(r.stderr);
+			return durationSec === null ? null : { durationSec, tags: parseFfmpegTags(r.stderr) };
 		} catch {
 			return null;
 		}

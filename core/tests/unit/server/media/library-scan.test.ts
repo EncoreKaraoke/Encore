@@ -3,7 +3,7 @@
 // one with teeth — a library file indexed at durationSec 0 is a song the wait estimate reports as instant.
 import { test, expect } from 'bun:test';
 import { scanLibrary, trackNameFromFile } from '$lib/server/media/local';
-import { parseFfmpegDuration } from '$lib/server/media/duration';
+import { parseFfmpegDuration, parseFfmpegTags, type FileTags } from '$lib/server/media/duration';
 
 test('a filename splits on the hyphen convention, and stays all-title without one', () => {
 	expect(trackNameFromFile('Neil Diamond - Sweet Caroline.wav')).toEqual({
@@ -19,7 +19,9 @@ test('a filename splits on the hyphen convention, and stays all-title without on
 
 test('a file whose duration cannot be read is skipped, never indexed at zero', async () => {
 	const files = ['good.wav', 'unreadable.mp4'];
-	const { tracks, skipped } = await scanLibrary(files, async (ref) => (ref.endsWith('good.wav') ? 201 : null));
+	const { tracks, skipped } = await scanLibrary(files, async (ref) =>
+		ref.endsWith('good.wav') ? { durationSec: 201 } : null
+	);
 
 	expect(tracks).toEqual([{ sourceRef: 'library/good.wav', durationSec: 201, title: 'good' }]);
 	expect(skipped).toEqual(['unreadable.mp4']);
@@ -28,7 +30,9 @@ test('a file whose duration cannot be read is skipped, never indexed at zero', a
 });
 
 test('only extensions the media route can serve are considered', async () => {
-	const { tracks, skipped } = await scanLibrary(['song.wav', 'notes.txt', 'cover.jpg', 'x.opus'], async () => 10);
+	const { tracks, skipped } = await scanLibrary(['song.wav', 'notes.txt', 'cover.jpg', 'x.opus'], async () => ({
+		durationSec: 10
+	}));
 
 	expect(tracks.map((t) => t.sourceRef)).toEqual(['library/song.wav', 'library/x.opus']);
 	// A non-media file is not a SKIPPED track — it was never a candidate, so it must not be reported as one.
@@ -36,8 +40,42 @@ test('only extensions the media route can serve are considered', async () => {
 });
 
 test('refs are rooted under library/, which is what resolves on disk', async () => {
-	const { tracks } = await scanLibrary(['a.wav'], async () => 5);
+	const { tracks } = await scanLibrary(['a.wav'], async () => ({ durationSec: 5 }));
 	expect(tracks[0]!.sourceRef).toBe('library/a.wav');
+});
+
+// #1423: a library file's own name is its lyric lookup key, so which name wins matters.
+test('a file is named by its tags first, by its file name when the tags do not name both', async () => {
+	const named = (tags: FileTags) =>
+		scanLibrary(['TheFatRat - Fly Away.flac'], async () => ({ durationSec: 194, tags })).then((r) => r.tracks[0]);
+	expect(await named({ artist: 'TheFatRat', title: 'Chosen' })).toMatchObject({ artist: 'TheFatRat', title: 'Chosen' });
+	// One tag alone does not name the song: the file name does, whole.
+	expect(await named({ title: 'Chosen' })).toMatchObject({ artist: 'TheFatRat', title: 'Fly Away' });
+	expect(await named({})).toMatchObject({ artist: 'TheFatRat', title: 'Fly Away' });
+	const bare = await scanLibrary(['track07.mp3'], async () => ({ durationSec: 200, tags: {} }));
+	expect(bare.tracks[0]).toEqual({ sourceRef: 'library/track07.mp3', durationSec: 200, title: 'track07' });
+});
+
+test("ffmpeg tags are the FILE's artist and title, not a stream's, and never album_artist", () => {
+	const flac = [
+		"Input #0, flac, from 'x.flac':",
+		'  Metadata:',
+		'    ALBUM_ARTIST    : Various',
+		'    ARTIST          : TheFatRat',
+		'    TITLE           : Chosen',
+		'  Duration: 00:03:50.00, start: 0.000000, bitrate: 900 kb/s',
+		'  Stream #0:0: Audio: flac, 44100 Hz, stereo, s16',
+		'    Metadata:',
+		'      title           : a stream title'
+	].join('\n');
+	expect(parseFfmpegTags(flac)).toEqual({ artist: 'TheFatRat', title: 'Chosen' });
+	const mp3 = "Input #0, mp3, from 'y.mp3':\n  Metadata:\n    title           : MAYDAY\n  Duration: 00:04:07.00,";
+	expect(parseFfmpegTags(mp3)).toEqual({ title: 'MAYDAY' });
+	// No file-level block: a stream's tags after Duration are not the file's.
+	const untagged =
+		"Input #0, wav, from 'z.wav':\n  Duration: 00:01:00.00,\n  Stream #0:0\n    Metadata:\n      title : x";
+	expect(parseFfmpegTags(untagged)).toEqual({});
+	expect(parseFfmpegTags('')).toEqual({});
 });
 
 test('ffmpeg duration parsing rounds, and declines what it cannot measure', () => {

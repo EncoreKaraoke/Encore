@@ -174,6 +174,19 @@ builder. See `XR-MED-10`.
 > cheaper protection is to keep the **raw** title on screen (already the rule — `mediaFromSidecar`
 > projects `s.raw.rawTitle`) so a wrong parse never becomes what the room reads.
 
+**A library file is not an upload, so it names itself (#1423).** The rule above is about an UPLOADER's
+strings. A file in `MEDIA_DIR/library` has no uploader: its own tags (`artist` and `title`, both, read by
+`parseFfmpegTags` from the same ffmpeg run that measures its duration), else its `Artist - Title` file name
+(`trackNameFromFile`), are the song's name. `resultToMedia` makes that name the canonical for
+`source === 'local'` only, annotated `{ source: 'file', confidence: 'medium' }` so a MusicBrainz citation or
+the host's rename still outranks it, and the sidecar records it as a `file` provenance at `medium`, so the
+DB's canonicals (re-read from the sidecar on every write) and a catalogue rebuilt from `meta/` keep it. A
+file with neither (`track07.mp3`) gets no canonical, as before. The canonicals are the lyric lookup's keys,
+so a named library song gets its published sheet instead of a transcript; a wrong name is caught downstream,
+where the worker refuses a sheet the stem does not sing and transcribes instead (`04-alignment.md`).
+`shortcut:` a library song materialised before this change keeps no canonical, because search never rewrites
+one (`refreshDisplayFields`); upgrade if hosts report old library songs still transcribing.
+
 ---
 
 ## Group C — Claims about files nobody measured
