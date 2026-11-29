@@ -123,7 +123,7 @@
 		try {
 			const res = await fetch('/api/host/tonight', { method: 'POST' });
 			// Sent, not shown: the TV doesn't answer, and it may still be loading the night (a retry is the next tap).
-			if (res.ok) toast.success('Sent to the TV. Not showing? Tap again.');
+			if (res.ok) toast.success('Sent to the TV.');
 			else
 				toast.error(
 					((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't show the night"

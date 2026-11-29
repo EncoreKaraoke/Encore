@@ -2554,7 +2554,7 @@ its own, which cost `/tv` more CSS than the inline block did. So its few rules a
 by the Web Animations API with CSS's `ease`, skipped under reduced motion. Tap to first slide stays inside 300 ms
 with the fetch. If the chunk will not load, the TV stays as it was and the host's next tap fetches it again under
 `?retry=N`, as the toaster does; the URL comes from `config/chunk-url-plugin.ts`. The TV sends no answer, so the
-host's phone says "Sent to the TV. Not showing? Tap again." rather than that the night is on
+host's phone says "Sent to the TV." rather than that the night is on
 (`probe/tv-tonight.spec.ts`).
 
 ### The attract and lobby idles

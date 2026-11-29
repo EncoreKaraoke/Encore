@@ -186,7 +186,7 @@ test('the host shows the night: totals, the first song, who sang and the last so
 		testInfo.annotations.push({ type: 'tap to first slide', description: `${tapToSlideMs} ms` });
 		console.log(`tap to first slide: ${tapToSlideMs} ms (budget 300)`);
 		expect(tapToSlideMs, 'tap to first slide').toBeLessThanOrEqual(300);
-		await expect(host.getByText('Sent to the TV. Not showing? Tap again.')).toBeVisible();
+		await expect(host.getByText('Sent to the TV.', { exact: true })).toBeVisible();
 
 		const slide = tv.getByTestId('tv-tonight');
 		const texts: string[] = [];
