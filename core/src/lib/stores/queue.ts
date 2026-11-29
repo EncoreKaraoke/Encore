@@ -109,7 +109,7 @@ export class QueueStore {
 	/** Add a song to MY turn. Mints the id locally so the server echo reconciles with zero flicker. `keyShift` is the
 	 * key this phone last sang the song in, so a repeat song arrives already set. `guideLevel` rides on the add too:
 	 * on an empty queue the turn starts at once, too late for a `set-entry-prefs`. */
-	addSong(mediaId: string, keyShift?: number, guideLevel?: number | null): string {
+	addSong(mediaId: string, keyShift?: number, guideLevel?: number | null, surprise = false): string {
 		const id = (this.#deps.mintId ?? ulid)();
 		const entry: QueueEntry = {
 			id,
@@ -119,7 +119,9 @@ export class QueueStore {
 			rotationSeq: Number.MAX_SAFE_INTEGER, // placeholder; applyAndReseq assigns the real seq
 			addedAt: this.#nextAddedAt(), // monotonic — never collides under fast taps (Finding #4)
 			...(keyShift ? { keyShift } : {}),
-			...(guideLevel != null ? { guideLevel } : {})
+			...(guideLevel != null ? { guideLevel } : {}),
+			// On the add itself, so not even the add's frame names the song to anyone else (#1463).
+			...(surprise ? { surprise } : {})
 		};
 		this.#optimistic({ op: 'add', entry });
 		return id;
@@ -148,6 +150,10 @@ export class QueueStore {
 	/** "Make it everyone's" / "Make it mine again" on one of MY waiting songs (proposal 41). Absolute; moves nothing. */
 	setForRoom(id: string, on: boolean): void {
 		this.#optimistic({ op: 'for-room', id, on });
+	}
+	/** "Surprise song" on one of MY waiting songs (#1463). Absolute; moves nothing. */
+	setSurprise(id: string, on: boolean): void {
+		this.#optimistic({ op: 'surprise', id, on });
 	}
 	/** "Not yet": move MY entry back to `toIdx` (a whole-queued-list index), spending its one deferral. */
 	notYet(id: string, toIdx: number): void {

@@ -67,6 +67,7 @@ import { NightLog } from './nights/repository';
 import { SavedSongs } from './songs/repository';
 import { dailyNightSweep, recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
 import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
+import { SurpriseHolds } from './realtime/surprise';
 import type { ScreensControl } from './rooms/tv-screens';
 import { JobReaper } from './jobs/reaper';
 import { WorkerRegistry } from './jobs/registry';
@@ -119,6 +120,8 @@ export interface EncoreApp {
 	mediaStoreConfig: MediaStoreConfig; // the resolved config sent to remote workers in worker:welcome
 	/** Library deletes waiting out their Undo window. */
 	pendingDeletes: PendingDeletes;
+	/** Surprise songs being made before their turn lands (#1463, `realtime/surprise.ts`). */
+	surpriseHolds: SurpriseHolds;
 	publish: (e: ServerEvent) => void; // room broadcast; replaced by server.ts at boot
 	/** The room's TVs only (`roomTvTopic`); replaced by server.ts at boot. */
 	publishTv: (e: ServerEvent) => void;
@@ -676,6 +679,7 @@ export function getApp(): EncoreApp {
 				}
 			})
 		),
+		surpriseHolds: new SurpriseHolds(),
 		// No-op sinks until server.ts wires Bun.serve; routes and state still work without them.
 		publish: () => {},
 		publishTv: () => {},

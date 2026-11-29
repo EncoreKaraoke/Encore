@@ -64,7 +64,8 @@ test('the documented announcement on `/` still has a changed stage to report', (
 	   `processMedia` on `/` is now a haptic plus `room.requestProcess(mediaId)`, and the set lives inside that
 	   method — still BEFORE the await, which is the property this reasoning rests on. Pinned in both places, since
 	   either half going missing silences the transition this test is about. */
-	expect(home).toContain('return room.requestProcess(mediaId);');
+	// `surprise` rides the same request (#1463), so its progress is held back from the room from the first frame.
+	expect(home).toContain('return room.requestProcess(mediaId, surprise);');
 	expect(roomStore).toContain("this.setMediaStatus(mediaId, { status: 'queued', pct: 0 });");
 	expect(home).toContain('const ids = processingGroupIds(processingResults);');
 	expect(home).toMatch(/processingResults = j\.processing \?\? \[\];/);

@@ -18,6 +18,9 @@ export type QueueOp =
 	// "Everyone's up" (proposal 41): label MY queued song as the room's, or take it back. OWNER OR HOST. ABSOLUTE, like
 	// `set-entry-prefs`, so a resend is a no-op rather than a toggle. Moves nothing: rotation never reads the flag.
 	| { op: 'for-room'; id: string; on: boolean }
+	// "Surprise song" (#1463): hide MY queued song from everyone else until it starts, or show it again. OWNER ONLY,
+	// not the host. ABSOLUTE, like `for-room`.
+	| { op: 'surprise'; id: string; on: boolean }
 	// SAME TURN, ANOTHER SONG: "Pick another, keep your spot" for a song that could not be made. id, singer,
 	// addedAt, rotationSeq and `deferred` stay, so the turn holds the place the held-slot rule kept for it. The
 	// PREFS do not: `keyShift` is the NEW song's remembered key (absolute, as in `set-entry-prefs`) and the guide is
@@ -113,6 +116,10 @@ export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 		case 'for-room':
 			// A QUEUED turn only, as the hub rules: once the song starts, who it is for is what the TV already showed.
 			next = entries.map((e) => (e.id === op.id && e.status === 'queued' ? { ...e, forRoom: op.on } : e));
+			break;
+		case 'surprise':
+			// A QUEUED turn only: a song that has started is no surprise any more.
+			next = entries.map((e) => (e.id === op.id && e.status === 'queued' ? { ...e, surprise: op.on } : e));
 			break;
 		case 'not-yet':
 			// Same raw-seq fallback as `move-to-index`; the real path is `applyAndReseq`.

@@ -18,6 +18,7 @@ import { can, type Capability } from '../capabilities';
 import { queueEntries } from '../db/schema';
 import { entryPrefsRefusal, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
 import { forRoomOpRefusal, type ForRoomOp } from './for-room-op';
+import { surpriseOpRefusal, type SurpriseOp } from './surprise-op';
 import { heldOnDeck, stealsHeld } from '../rotation';
 import type { TurnEnd } from '../nights/repository';
 
@@ -100,7 +101,7 @@ export interface HubDeps {
  */
 type EntryMutatingOp = Exclude<
 	Extract<QueueOp, { id: string }>['op'],
-	'status' | 'play-failed' | OnDeckOp['op'] | ForRoomOp['op']
+	'status' | 'play-failed' | OnDeckOp['op'] | ForRoomOp['op'] | SurpriseOp['op']
 >;
 
 /**
@@ -220,6 +221,8 @@ export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | nul
 			return onDeckOpRefusal(op, deps);
 		case 'for-room':
 			return forRoomOpRefusal(op, deps);
+		case 'surprise':
+			return surpriseOpRefusal(op, deps);
 		case 'status':
 			// SERVER-OWNED: only player.ts calls applyQueueOp directly for a status change. From a client it
 			// could forge a second 'playing' entry, or retire a song whose process keeps running.
@@ -303,6 +306,8 @@ export function handleQueueCommand(
 				playFailures: existing?.playFailures,
 				// Only `for-room` sets the label: an add can neither mint it nor, re-sent, clear it.
 				forRoom: existing?.forRoom,
+				// The singer may add a song as a surprise, so not even the add's frame shows it; a re-add keeps the server's.
+				surprise: existing ? existing.surprise : entry.surprise === true || undefined,
 				addedAt: deps.state.nextAddedAt()
 			}
 		};

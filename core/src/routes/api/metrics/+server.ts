@@ -6,6 +6,8 @@ import { getApp } from '$lib/server/app';
 import { can } from '$lib/server/capabilities';
 import { isHost } from '$lib/server/host-gate';
 import { clampDays, songDisplay } from '$lib/contract';
+import { SESSION_COOKIE } from '$lib/server/singers/repository';
+import { hiddenFrom, secretMediaFor } from '$lib/server/realtime/surprise';
 import {
 	attemptsCsv,
 	e2e,
@@ -60,6 +62,11 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	const processes = perProcess(attempts, windowStart);
 	const models = perModel(attempts);
 	const titleOf = new Map(app.media.all().map((mm) => [mm.id, songDisplay(mm).title]));
+	const holds = app.surpriseHolds?.live(app.now());
+	const entries = app.state?.entries ?? [];
+	const anyHidden = hiddenFrom(entries, undefined).length > 0 || !!holds?.size;
+	const viewer = anyHidden ? app.singers.bySessionToken(cookies.get(SESSION_COOKIE))?.id : undefined;
+	const secret = secretMediaFor(entries, viewer, holds);
 
 	// Truncation is VISIBLE rather than silent: `clipped` is true when the row backstop actually bit, or any process straddled the window's older edge — either way the operator is told the sample is partial instead of reading a confident number off an incomplete set.
 	const clipped = attempts.length >= limit || processes.some((c) => c.clipped);
@@ -90,8 +97,9 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 		stages: perStage(attempts), // sub-step split, from what the worker reported; empty for attempts predating that
 		// Slowest complete processes, for finding the outlier rather than reasoning about the mean.
 		// Titles are joined here since a media id is not a song — /api/stats does the same join.
+		// Not a waiting surprise (#1463): the host may not see it either, unless it is the host's own.
 		slowestProcesses: processes
-			.filter((c) => c.complete)
+			.filter((c) => c.complete && !secret.has(c.mediaId))
 			.slice(0, 10)
 			.map((c) => ({ ...c, title: titleOf.get(c.mediaId) ?? null })),
 		workers: app.workers.list().map((w) => ({

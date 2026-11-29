@@ -12,8 +12,11 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	const singer = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
 	if (!singer) return json({ error: 'not joined' }, { status: 401 });
 
-	const mediaId = requiredString(await readJsonBody(request), 'mediaId');
+	const body = await readJsonBody(request);
+	const mediaId = requiredString(body, 'mediaId');
 	if (!mediaId) return json({ error: 'mediaId required' }, { status: 400 });
+	// A surprise being made before its turn lands (#1463): from this first frame, its progress is the singer's alone.
+	if (body.surprise === true) app.surpriseHolds.hold(mediaId, singer.id, app.now());
 
 	// With a durable catalog, "already processed" is the common happy path (a song separated on a previous night), not an error — answer 200 so the phone shows "ready" instead of a red toast. getSettings is passed to BOTH processState (the over-limit check, against the configured cap) and requestProcess (to choose the fetcher via needsFetch) — one dependency, so neither path can drift from the deployment's actual settings. getGlobal(), not getEffective(): this is typed `() => GlobalSettings`, and effective settings are `{ global, room }`, which type-checks nowhere useful.
 	const getSettings = () => app.settings.getGlobal();

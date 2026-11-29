@@ -170,6 +170,8 @@ export const queueEntries = sqliteTable(
 		playFailures: integer('play_failures').notNull().default(0),
 		// QueueEntry.forRoom ("Everyone's up", proposal 41): a label on a singer's own turn, kept across a restart.
 		forRoom: integer('for_room', { mode: 'boolean' }).notNull().default(false),
+		// QueueEntry.surprise (#1463): the song stays hidden from the room across a restart too.
+		surprise: integer('surprise', { mode: 'boolean' }).notNull().default(false),
 		// Scopes the queue and its rotation to a room, so the write-behind sink and boot-hydrate both touch only THIS room's rows and two rooms hold independent queues.
 		roomId: text('room_id').notNull()
 	},

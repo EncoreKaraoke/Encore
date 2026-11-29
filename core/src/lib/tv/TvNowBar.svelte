@@ -18,7 +18,15 @@
 </script>
 
 <script lang="ts">
-	import { SINGER_COLORS, nearestPaletteStop, songDisplay, type Media, type TvProgressStyle } from '$lib/contract';
+	import {
+		SINGER_COLORS,
+		isSurpriseStub,
+		nearestPaletteStop,
+		songDisplay,
+		type Media,
+		type TvProgressStyle
+	} from '$lib/contract';
+	import Icon from '$lib/ui/Icon.svelte';
 	import { keyShiftLabel } from '$lib/song-facts';
 	import { IS_NEXT } from '$lib/phrasing/turn-phrasing';
 	import TvProgress from '$lib/tv/TvProgress.svelte';
@@ -124,7 +132,9 @@
 			<span class="un-dot" style="--singer: {next.color ?? 'var(--ink-dim)'}"></span>{next.name}
 			<span class="un-is">{IS_NEXT}</span>
 		</span>
-		<span class="un-song">{songDisplay(next.media).title}</span>
+		<span class="un-song"
+			>{#if isSurpriseStub(next.media)}<Icon name="gift" />{/if}{songDisplay(next.media).title}</span
+		>
 	</div>
 {/if}
 
@@ -230,5 +240,11 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		max-width: 32vw;
+	}
+	/* A surprise's mark sits in the line, before "Surprise song" (#1463). */
+	.un-song :global(.icon) {
+		display: inline;
+		vertical-align: -0.125em;
+		margin-right: 0.3em;
 	}
 </style>

@@ -14,6 +14,7 @@
 	import {
 		SINGER_COLORS,
 		canRetryPlay,
+		isSurpriseStub,
 		songDisplay,
 		isPlayable,
 		hasGuidingTrack,
@@ -904,7 +905,7 @@
 							etaSec={live?.etaSec}
 							noMaker={noMaker}
 							pending={pendingKind.get(e.id) ?? null}
-							onretry={card !== 'processing' ? () => retryKaraoke(e.mediaId) : undefined}
+							onretry={card !== 'processing' && !isSurpriseStub(media) ? () => retryKaraoke(e.mediaId) : undefined}
 							pickAnotherHref={card !== 'processing' && e.singerId === me?.id
 								? pickAnotherHref(resolve('/'), e.id)
 								: undefined}
@@ -953,6 +954,9 @@
 							onremove={() => store?.removeEntry(e.id)}
 							forRoom={!!e.forRoom}
 							onforroom={e.singerId === me?.id ? (on) => store?.setForRoom(e.id, on) : undefined}
+							surprise={!!e.surprise}
+							onsurprise={e.singerId === me?.id ? (on) => store?.setSurprise(e.id, on) : undefined}
+							stub={isSurpriseStub(media)}
 						/>
 					{/if}
 				{/each}

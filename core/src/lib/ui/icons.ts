@@ -58,7 +58,9 @@ export const ICON_PATHS = {
 	// The less-text marks (#1468): an info disclosure, this-phone-only, and the party Wi-Fi.
 	info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/>',
 	phone: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
-	wifi: '<path d="M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0m-10.5 3.57a5 5 0 0 1 7 0"/>'
+	wifi: '<path d="M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0m-10.5 3.57a5 5 0 0 1 7 0"/>',
+	// A surprise song (#1463): the Sing key, the Queue chip and the stand-in's mark.
+	gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>'
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

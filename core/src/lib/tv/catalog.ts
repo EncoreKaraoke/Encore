@@ -3,7 +3,7 @@
 // docs/FRONTEND.md#the-tv-socket.
 
 import type { Media } from '$lib/contract';
-import { mediaStagePosition, type MediaStatus, type ServerEvent } from '$lib/contract';
+import { isSurpriseStub, mediaStagePosition, type MediaStatus, type ServerEvent } from '$lib/contract';
 
 /**
  * The ONLY writer, and it takes a FULL server list, so it cannot express a partial local edit. PRESERVES object
@@ -41,10 +41,11 @@ export type PlaybackSnapshot = Readonly<Media> & { readonly [SNAPSHOT_BRAND]: tr
 
 /**
  * Call ONLY from an explicit playback transition, never from a catalog observation — that coupling is what this exists
- * to break. Frozen SHALLOW copy, which is safe because catalog writers replace records rather than mutating them.
+ * to break. Frozen SHALLOW copy, which is safe because catalog writers replace records rather than mutating them. A
+ * surprise's stand-in (#1463) has no files, so it is nothing to play or warm: the song loads when it starts.
  */
 export function snapshot(m: Media | null | undefined): PlaybackSnapshot | null {
-	return m ? (Object.freeze({ ...m }) as PlaybackSnapshot) : null;
+	return m && !isSurpriseStub(m) ? (Object.freeze({ ...m }) as PlaybackSnapshot) : null;
 }
 
 /**
