@@ -58,7 +58,7 @@
 	import { cardScrollTarget, firstTimeFor, guestIsDriving } from '$lib/card-to-you';
 	import { rememberKey } from '$lib/stores/remembered-key';
 	import { liveTune } from '$lib/live-tune.svelte';
-	import PageHeader from '$lib/ui/PageHeader.svelte';
+	import PhoneHeader from '$lib/ui/PhoneHeader.svelte';
 	import { DIDNT_PLAY, onDeckHeldNote } from '$lib/phrasing/turn-phrasing';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -525,7 +525,8 @@
 		const top = cardScrollTarget({
 			cardTop: card.getBoundingClientRect().top,
 			controlBottom: control.getBoundingClientRect().bottom,
-			headerBottom: document.querySelector('.page-header')?.getBoundingClientRect().bottom ?? 0,
+			// The tab header scrolls away (it isn't sticky), so above the viewport it covers nothing.
+			headerBottom: Math.max(0, document.querySelector('.page-header')?.getBoundingClientRect().bottom ?? 0),
 			dockTop: document.querySelector('.dock')?.getBoundingClientRect().top ?? window.innerHeight,
 			scrollY: window.scrollY,
 			gap: parseFloat(root.getPropertyValue('--space-sm')) || 0
@@ -742,7 +743,7 @@
 	`me`, it flashed on every cold load and stayed for good when /api/me failed for any reason; until the link has an
 	answer the tab shows its own grey rows (`RoomPending`). -->
 {#if me}
-	<PageHeader title="Queue" icon="clock" />
+	<PhoneHeader title="Queue" me={me} />
 
 	<!-- `--row-h` is the dragged row's measured height, published for the neighbours' transform to read: a
 	shifted row slides by exactly one row rather than by a guess. Measured once at press time and 0 otherwise. -->
@@ -994,7 +995,7 @@
 	<!-- ONE polite region for both the queue's own announcements and the reorder results, `aria-atomic` so a fast
 	sequence of moves replaces rather than queues. Visually hidden; `reorder-note` above is the sighted half. Inside
 	the gate with the list it describes: an unjoined visitor has no queue to announce. -->
-	<div class="sr-live" role="status" aria-live="polite" aria-atomic="true">{liveMsg}</div>
+	<div class="vh sr-live" role="status" aria-live="polite" aria-atomic="true">{liveMsg}</div>
 {:else if status === 'not-joined'}
 	<!-- Loaded on demand, as `/` does: a joined phone never needs the join screen's ~4.6 KB gz of JS. -->
 	{#await import('$lib/components/JoinLanding.svelte') then { default: JoinLanding }}
@@ -1009,7 +1010,7 @@
 		</main>
 	{/await}
 {:else}
-	<PageHeader title="Queue" icon="clock" />
+	<PhoneHeader title="Queue" me={me} />
 	<main><RoomPending unreachable={status === 'unreachable'} /></main>
 {/if}
 
@@ -1172,19 +1173,5 @@
 	/* The hold's sentence is nobody's mistake, so it is not dressed as a warning. */
 	.reorder-note.held {
 		color: var(--ink-dim);
-	}
-
-	/* Visually hidden but still in the a11y tree: `display: none` and `visibility: hidden` both remove it from the
-	   tree entirely, so the announcement would never be made. */
-	.sr-live {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		margin: -1px;
-		padding: 0;
-		border: 0;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-		white-space: nowrap;
 	}
 </style>

@@ -38,8 +38,9 @@ Three files, and none of them wraps a shadcn primitive:
   button and a ten-foot TV with no second asset.
 - `icons.ts` — the mark registry. It exists because iOS renders `⏮ ▶ ⏸ ⏭` as colour emoji, so the
   transport controls could not be codepoints.
-- `PageHeader.svelte` — one heading line for the non-`/tv` pages, so each announces where you are
-  and offers the same way back, instead of hand-rolling its own chrome.
+- `PhoneHeader.svelte` — the header on Sing and the tabs: "Encore", your name and dot, the gear.
+- `PageHeader.svelte` — a page's header (the settings scopes, `/host`, `/stats`, `/song`, and the operator pages):
+  the back arrow and the title, ink on the ground.
 
 ## The wrapper layer this was meant to hold
 

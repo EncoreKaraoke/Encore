@@ -25,16 +25,18 @@
 		 * One short line under the title, in the description register. Its one caller is `/settings`' three scope
 		 * routes, which state who a change there reaches ("Everyone in this room") — and they state it HERE, in the
 		 * sticky header, because that is the only place on a 2.5-screen column that cannot scroll away from a control.
-		 * Keep it to a phrase: it shares the pill with the title and a 44px back box.
+		 * Keep it to a phrase: it shares the row with the title and a 44px back box.
 		 */
 		note?: string;
 	} = $props();
+
+	// Set from the window's scroll, never read during layout: the ground is cut in once rows can pass under the title.
+	let scrolled = $state(false);
 </script>
 
-<!-- A FLOATING PILL, NOT A SLAB, and being detached is what removes the edge: a surface capped at the page measure
-	while painting to its own boundary ends in a hard vertical edge with page either side of it.
-	See docs/FRONTEND.md#charts-fields-and-the-rest. -->
-<header class="page-header">
+<!-- A page's header: the back arrow and the title, ink on the ground. See docs/FRONTEND.md#the-phone-header. -->
+<svelte:window onscroll={() => (scrolled = window.scrollY > 0)} />
+<header class="page-header" class:scrolled={scrolled}>
 	<div class="inner">
 		{#if back}
 			<!-- `Button` renders a real anchor whenever `href` is set, and `size="icon"` IS the 44px box. The WRAPPER carries the
@@ -70,35 +72,42 @@
 		   sticky offset is measured from the scrollport, so `top: 0` rides up into the inset once scrolled and
 		   sits under the status bar on a notched install. */
 		top: env(safe-area-inset-top, 0px);
-		/* Two units here are load-bearing. The inline gutter is measured against `100dvw`, NEVER `100%`: against `100%` the
-			   term is relative to the SHELL, so it binds on every desktop page and the pill comes out narrower than the column it
-			   labels. And `width: 100%`, NEVER `auto`: `.app-shell` is a flex column that does not stretch its children, so
-			   `auto` shrink-wraps the pill into a centred title CHIP and strands the back arrow mid-screen. */
-		margin-block: var(--space-2xl);
+		/* The inline gutter is measured against `100dvw`, never `100%` (against the shell it binds on every desktop page),
+		   and `width: 100%`, never `auto` (the shell does not stretch its children, so `auto` shrink-wraps the title). */
 		margin-inline: auto;
 		width: 100%;
 		max-width: min(var(--page-measure, var(--max-w)), calc(100dvw - 2 * var(--space-2xl)));
-		border-radius: var(--radius-pill);
-		/* Opaque, so scrolled rows never read through the title. */
-		background: var(--card);
 		z-index: var(--z-header);
+		isolation: isolate;
 	}
-	/* The cap lives on the SURFACE, because that is what has to align with the column, so this is layout only. The
-	   vertical padding must stay symmetric — inside a stadium an uneven inset reads as the contents sitting low. */
+	/* No surface (#1428). At rest the header is ink on the page's own glow; once scrolled, a full-bleed ground is cut
+	   in so rows never read through the title. Full-bleed by a clipped spread, which adds no scroll width. A cut, not
+	   a fade: nothing here is motion. */
+	.page-header::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: var(--role-ground);
+		box-shadow: 0 0 0 100vmax var(--role-ground);
+		clip-path: inset(0 -100vmax);
+		opacity: 0;
+	}
+	.page-header.scrolled::before {
+		opacity: 1;
+	}
+	/* The cap lives on the header, because that is what has to align with the column, so this is layout only. */
 	.inner {
 		display: flex;
 		align-items: center;
 		gap: var(--space-md);
-		/* The INLINE half is the gutter rung, the same one `.app-shell` spends and the same one the `max-width` above
-		   subtracts twice — so the title's inset inside the pill is the app's one gutter rather than a second number
-		   2px away from it. It was `xl` (14) until that rung was retired; see app.css's ladder. */
+		/* The inline half is the gutter rung, the one `.app-shell` spends and the `max-width` above subtracts twice. */
 		padding: var(--space-md) var(--space-2xl);
 		box-sizing: border-box;
 		/* A long title must not set a floor this row cannot go under. */
 		min-width: 0;
 	}
-	/* Layout and inherited ink only — the box, the radius and the focus ring come from the Button variant. NO optical pull
-	   here: a negative margin drives the box into the curve of a pill's left end, so the row's padding is the alignment. */
+	/* Layout and inherited ink only — the box, the radius and the focus ring come from the Button variant. */
 	.back-slot {
 		color: var(--ink-dim);
 		display: flex;

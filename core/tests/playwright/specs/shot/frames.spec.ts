@@ -8,8 +8,8 @@
 // EVIDENCE, NOT ASSERTIONS. Deliberately in no gate list, because a screenshot cannot fail a build, which is
 // also why the `shot` project carries `retries: 0` — a retry would silently
 // overwrite a frame somebody is looking at. So every frame is written into `testInfo.outputDir` and attached
-// to the report for a human or an agent to read. Exactly ONE frame also holds a pixel baseline; see
-// `baseline` below for the one case where that is a real regression assertion rather than decoration.
+// to the report for a human or an agent to read. Three frames also hold a pixel baseline: `metrics-top`, and the
+// phone header's two forms, each made only of fixture pixels; see `baseline` below.
 //
 // DPR 1, EVERYWHERE, DELIBERATELY. These frames get read back by a human or an agent, and anything over
 // 2000px on an axis is unreadable in that pipeline. The `shot` project sets `deviceScaleFactor: 1`, and the
@@ -60,6 +60,8 @@ interface Frame {
 	/** Hold a pixel baseline as well as evidence. Earned only by a frame whose every pixel comes from a
 	 *  fixture — see `metrics-top`. */
 	baseline?: boolean;
+	/** Hold the baseline on this element alone, when only it is made of fixture pixels. */
+	clip?: string;
 	setup(page: Page, world: World): Promise<void>;
 }
 
@@ -252,6 +254,41 @@ const FRAMES: Frame[] = [
 			// The rotation is its own tab, /queue. The processing card there is what proves the slot is held.
 			await openQueue(page);
 			await expect(page.locator(SEL.processing).first()).toBeVisible();
+		}
+	},
+	{
+		name: 'phone-header-tab',
+		what: 'the tab header: the Encore wordmark, your name and dot, and the gear, ink on the ground (#1428)',
+		surface: 'anon',
+		viewport: PHONE,
+		// A baseline on the header alone: a fixed name, the ring's first stop, and no room code or time in it.
+		baseline: true,
+		clip: '.page-header',
+		setup: async (page, world) => {
+			await world.joinAs(page, 'Maya', { stop: 'Home' });
+			await page.goto('/queue');
+			await expect(page.locator('.page-header .me-name')).toHaveText('Maya');
+		}
+	},
+	{
+		name: 'phone-header-page',
+		what: 'the page header at 320: back, the scope and its reach, ink on the ground with no pill',
+		surface: 'anon',
+		viewport: { width: 320, height: 568 },
+		baseline: true,
+		clip: '.page-header',
+		setup: async (page, world) => {
+			await world.joinAs(page, 'Maya', { stop: 'Home' });
+			await scope(page, SCOPE.you.path, SCOPE.you.ready);
+			// The pixel baseline can't see the old pill: its dark fill sits inside the colour threshold. These can.
+			const header = page.locator('.page-header');
+			await expect(header).toHaveCSS('border-radius', '0px');
+			await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+			await expect
+				.poll(() => header.evaluate((el) => getComputedStyle(el, '::before').opacity), {
+					message: 'the ground under the header is cut in only once scrolled'
+				})
+				.toBe('0');
 		}
 	},
 	{
@@ -512,7 +549,9 @@ for (const frame of FRAMES) {
 				`${frame.name} came out blank or near-blank: ${png.byteLength} bytes for a ${size.width}x${size.height} frame`
 			).toBeGreaterThan(floor);
 
-			if (frame.baseline) await expect(page).toHaveScreenshot(`${frame.name}.png`, options);
+			if (frame.baseline && frame.clip)
+				await expect(page.locator(frame.clip)).toHaveScreenshot(`${frame.name}.png`, options);
+			else if (frame.baseline) await expect(page).toHaveScreenshot(`${frame.name}.png`, options);
 		} finally {
 			await context?.close();
 		}

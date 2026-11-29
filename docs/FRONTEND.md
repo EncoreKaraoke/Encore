@@ -244,7 +244,7 @@ The in-band SHARE did not thin and was never going to — "the band" in this par
 deleted transport: this is a 480px-max phone column of
 8px-spaced `.list-row`s, so most gaps in it are SUPPOSED to be small. **And one crowded pair is left OPEN, not
 sanctioned:** `md` → `lg` (10 → 12) is still 1.20, and `md` is the ladder's second-busiest rung — mostly
-the cluster gap inside a control row (`/`'s `.topbar` and `.find-row`, `PageHeader`'s `.inner`, the strip's own).
+the cluster gap inside a control row (`PhoneHeader`'s row, `/`'s `.find-row`, the strip's own).
 Collapsing it into `lg` would put every one of those rows on the same 12px `.list-row` already hard-codes, which may
 well be right, but it is a visual ruling over most of the control rows in the app and it wants a live before/after
 that a static pass cannot take. It is an open item, not a register. The guard behind the clause is a RANK — `md`
@@ -791,8 +791,30 @@ one path serves a phone button and the stage, and an icon-only control's name li
 target belongs to the button too — shrinking the hit area to the glyph is how a control ends up present and
 unhittable.
 
-`src/lib/ui/PageHeader.svelte` is a detached pill: a surface capped at the page measure while painting to its
-own boundary ends in a hard vertical edge with page either side of it. Its inline gutter is measured against
+### The phone header
+
+Every phone route wears one header, ink on the ground with no surface, as in the Spotlight prototypes
+([design/redesign.md](design/redesign.md), redesign step 9, #1428):
+
+| Route                                                  | Component     | What it shows                                         | The h1                 |
+| ------------------------------------------------------ | ------------- | ----------------------------------------------------- | ---------------------- |
+| Sing (`/`)                                             | `PhoneHeader` | the "Encore" wordmark, your name and dot, the gear    | "Encore"               |
+| a tab (`/queue`, `/library`)                           | `PhoneHeader` | the same                                              | the tab's name, hidden |
+| a page (settings scopes, `/host`, `/stats`, `/song/…`) | `PageHeader`  | the back arrow, the title and its note                | the title              |
+
+- **The wordmark is drawn once and named by a visually hidden h1** (`.vh`): "Encore" on Sing, the tab's name on a
+  tab, because the tab bar already shows where you are and the prototype draws no second title. The route announcer
+  and a heading jump still find it.
+- **Sing and the tabs scroll the header away**, so `/queue`'s card-to-you scroll treats a header above the
+  viewport as covering nothing. **A page's header is sticky**, so a settings scope's note stays beside the control
+  a change is made with. At rest it is ink on the page's glow; once the window has scrolled, a full-bleed ground is
+  cut in under it (opacity, no transition) so rows never read through the title. A flat fill at rest showed as a slab
+  against the glow.
+- **The right-hand cluster is reserved from the first frame**, empty until the room says who you are, so your name
+  arriving moves nothing. The route passes `me`; the header holds no subscription of its own.
+- **Your name and dot are the way to `/settings/you`**, and the gear to `/settings`.
+
+`PageHeader` is also the operator pages' heading (`/admin`, `/metrics`). Its inline gutter is measured against
 `100dvw` and not `100%` (against the shell the term binds on every desktop page), its `width` is a definite
 100% and not `auto` (the shell does not stretch its children, so `auto` shrink-wraps it into a centred title
 chip), and its sticky offset carries `env(safe-area-inset-top)` because a sticky offset is measured from the
@@ -1309,15 +1331,12 @@ takes space back. At 1440×900 the uncapped slot would be ~884px of caret to cha
 with the placeholder adrift from the mark that labels it. `/library`'s twin is capped the same way at 768 (696 → 560)
 but from `--bp-lg` up it is bounded by the ROW GRID instead — see the library page's wide head.
 
-**And from `--bp-md` the topbar carries a `--line` bottom rule** with `padding-bottom: var(--space-lg)`: the
-bounded-band form of the header surface every `PageHeader` route already wears, without the pill's fill,
-which are earned by being sticky. The rule deliberately spans the shell's content box rather than the rows' column,
+**And from `--bp-md` the header carries a `--line` bottom rule** with `padding-bottom: var(--space-lg)`, on every
+phone route ([the phone header](#the-phone-header)). The rule deliberately spans the shell's content box rather than the rows' column,
 so it reads as page structure and not as a row boundary. The wide gap between the wordmark and the identity cluster
 is NOT closed: leading brand / trailing account is a desktop header form, the cluster on the far edge leaves the way
 into `/settings` in the same corner every other route puts it, and the hairline is what makes that split read as the
-two ends of one surface rather than as two things floating in page. `PageHeader` is not the precedent for it — that
-component left-packs `.back-slot` then `h1` with `gap: var(--space-md)` and has no trailing slot. Nor is the gap a
-constant: `.me-cluster` packs to the far edge, so its size is a function of the singer's display name — measured
+two ends of one surface rather than as two things floating in page. Nor is the gap a constant: `.me-cluster` packs to the far edge, so its size is a function of the singer's display name — measured
 80px at 390×844 and 770px at 1440×900 with the eight-character name `Theodora`. The name is part of the reading: a
 narrower eight characters opens the gap further, so a figure quoted without its name cannot be reproduced.
 
@@ -1370,10 +1389,8 @@ identically at 768×900. Two counter-numbers are recorded rather than buried: 23
 102.4px, a 94.4px row plus the 8px gap), and on a 2-song catalog nothing scrolls, so the void between the last
 row and the dock GROWS 306.1 → 329.1px. What the removal buys is the deletion of a false affordance, plus the
 title's leading edge, which moves x=86 → x=32 where `.field-slot` and every `.row` already start — with the
-arrow, the h1 was the only thing on the page beginning anywhere else. THE HEADER ITSELF STAYS: measured, it costs
-73px of 844 without the arrow against 96 with it and 0 with no header at all, and it holds the route's only h1 on
-a sticky surface, so deleting it would leave the page named only by a 0.75rem tab label 46px tall at the far end
-of the screen.
+arrow, the h1 was the only thing on the page beginning anywhere else. Since #1428 the pill is gone too: the tab
+wears [the phone header](#the-phone-header), with its h1 visually hidden.
 
 **What "your library" is.** The READY catalog — `MediaRepository.listReady()`, served by `/api/library` and
 mirrored whole in `room.library`. It is NOT the `local` resolver, which searches audio FILES in the media
@@ -1756,7 +1773,7 @@ about 150 B smaller than two on `/settings`.
 **Every scope is flat (the party in #1402, You and the machine in #1403).** No card and no box inside a box: each
 section is a `.grouphead` heading over `.rows` split by `--role-rule` hairlines, as on Sing, and each `<section>` is a
 region named by its heading. The rest of redesign step 9 is still open: the headings are uppercase eyebrows
-(#1432) under the old `PageHeader` pill (#1428). The row shapes are the shell's:
+(#1432). The row shapes are the shell's:
 
 | Row      | Shape                                                                                                           |
 | -------- | --------------------------------------------------------------------------------------------------------------- |
