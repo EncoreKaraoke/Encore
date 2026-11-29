@@ -814,15 +814,17 @@ export class RoomLink {
 						(e) => e.mediaId === mediaId && this.queue?.pendingKindById.get(e.id) === 'add'
 					);
 					this.#songGone(mediaId, !this.#toldWhileProcessing.has(mediaId) && !tappedAdd);
-				} else this.#fail(body.error ?? 'Could not start process');
+				} else this.#fail(body.error ?? "Couldn't start that song.");
 				return false;
 			}
 			// The stems were already on disk (processed on an earlier night) — nothing to wait for.
 			if (body.alreadyReady) void this.refreshLibrary();
 			return true;
 		} catch {
+			// The request never got an answer: say so in the words the search and library failures use, so an
+			// offline guest knows it was the connection, not the song.
 			this.clearMediaStatus(mediaId);
-			this.#fail("Couldn't start that.");
+			this.#fail("Couldn't reach the server — that song didn't start.");
 			return false;
 		} finally {
 			this.#processInFlight.delete(mediaId);
