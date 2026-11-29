@@ -63,6 +63,11 @@ test('the queue with a song on: waiting, on deck and singing', async ({ world },
 		await queueReady(ana, 'prayer');
 		await queueReady(maya, 'bohemian');
 		await queueReady(ana, 'brightside');
+		// One row marked Everyone's up (#1447), so the frames show that state on the flat row too.
+		await openQueue(ana);
+		const mine = ana.locator(SEL.queueRow, { hasText: 'mr-brightside' });
+		await mine.getByTestId('row-for-room').click();
+		await expect(mine.getByTestId('row-for-room')).toHaveText('Make it mine again');
 
 		for (const [page, name] of [
 			[ana, 'queue-waiting'],
