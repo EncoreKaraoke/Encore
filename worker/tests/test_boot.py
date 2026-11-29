@@ -7,6 +7,7 @@ non-Latin routes line moved off the path to the first dial.
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import subprocess
 import sys
@@ -127,8 +128,16 @@ def compose_run(
         (fake / tool).chmod(0o755)
     return subprocess.run(
         ["bash", str(REPO / "dev.sh"), "compose", *args, "--stems", "up"],
-        cwd=REPO,  # dev.sh resolves docker/ from its cwd; the faked docker only echoes, so nothing is written
-        env={"PATH": f"{fake}:/usr/bin:/bin", **({"ENCORE_TORCH_EXTRA": env} if env else {})},
+        cwd=REPO,  # dev.sh resolves docker/ from its cwd; the faked docker only echoes
+        env={
+            "PATH": f"{fake}:/usr/bin:/bin",
+            # `up` prepares both bind folders (#1438): put them under tmp_path, never the checkout, and let
+            # this test's own uid stand in for core's 1000 so the prep's check runs in full on a CI runner.
+            "ENCORE_DATA_VOLUME": str(tmp_path / "data"),
+            "ENCORE_MEDIA_VOLUME": str(tmp_path / "media"),
+            "ENCORE_TEST_CORE_UID": str(os.getuid()),
+            **({"ENCORE_TORCH_EXTRA": env} if env else {}),
+        },
         capture_output=True,
         text=True,
         check=True,

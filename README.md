@@ -43,6 +43,20 @@ each service the settings from it that the service uses. In-container paths (dat
 `compose` is handed to `docker compose` verbatim. The wrapper exists because the compose file lives in
 [`docker/`](docker/) alongside both Dockerfiles and `.env`, so the equivalent by hand is
 `docker compose -f docker/compose.yaml …` — and a forgotten `-f` acts on nothing rather than failing.
+
+**Core runs as uid 1000 and must be able to write `data/` and `media/`** (or the `ENCORE_DATA_VOLUME` and
+`ENCORE_MEDIA_VOLUME` folders). On Linux, `./dev.sh compose up` makes both before anything starts, and
+fixes their ownership itself when you are root, uid 1000 or in group 1000. Otherwise it stops and prints
+the one line to run, once:
+
+```bash
+sudo mkdir -p data media && sudo chown -R 1000:1000 data media
+```
+
+Without that, Docker would create a missing folder as root, and a clone made by another uid gives the
+folders that uid. If core still cannot write a folder, it stops at boot and names the folder, its uid and
+the same fix. Docker Desktop on a Mac needs none of this.
+
 The worker image builds for linux/amd64 and linux/arm64 (Apple Silicon, ARM Linux); CI builds both on every
 PR that touches it. On arm64 it leaves out torchcodec, which has no aarch64 wheel and which nothing in the
 worker decodes through.
