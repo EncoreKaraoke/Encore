@@ -79,12 +79,12 @@ test('a REFUSED pick says why, releases the control, and keeps the pasted words'
 
 	// A guest is never offered the re-pick: only the host may change a song's lyrics.
 	await phone.goto(`${world.baseURL}/song/${row.id}`);
-	await expect(phone.locator('.facts.card')).toBeVisible();
+	await expect(phone.locator('.facts')).toBeVisible();
 	await expect(phone.locator('.reselect-toggle')).toHaveCount(0);
 
 	await world.becomeHost(phone);
 	await phone.goto(`${world.baseURL}/song/${row.id}`);
-	await expect(phone.locator('.facts.card')).toBeVisible();
+	await expect(phone.locator('.facts')).toBeVisible();
 	await phone.locator('.reselect-toggle').click();
 	const opt = phone.locator('.reselect-opt');
 	await expect(opt).toHaveCount(1);
@@ -137,7 +137,7 @@ test('an ACCEPTED pick is re-read, without collapsing the disclosure', async ({ 
 	);
 
 	await phone.goto(`${world.baseURL}/song/${row.id}`);
-	await expect(phone.locator('.facts.card')).toBeVisible();
+	await expect(phone.locator('.facts')).toBeVisible();
 	await phone.locator('.reselect-toggle').click();
 	await expect(phone.locator('.reselect-opt')).toHaveCount(1);
 	expect(audits).toBe(1);
@@ -152,7 +152,7 @@ test('an ACCEPTED pick is re-read, without collapsing the disclosure', async ({ 
 	/* THE REGRESSION THE QUIET RE-READ GUARDS AGAINST, and the reason `load()` takes a `quiet` flag at all: a
 	   plain re-load flips `loading`, which swaps the body for the skeleton, unmounts this component and loses
 	   `open`/`pasting`/`draft` — a confirmation that destroys what it is confirming. */
-	await expect(phone.locator('.facts.card')).toBeVisible();
+	await expect(phone.locator('.facts')).toBeVisible();
 	await expect(phone.locator('[data-slot="skeleton"]')).toHaveCount(0);
 
 	// The pending peek is the confirmation on the control the guest actually touched. It outlives a toast on
@@ -202,6 +202,6 @@ test('a FAILED load offers a retry, and the retry recovers the page', async ({ w
 
 	block = false;
 	await phone.getByRole('button', { name: 'Try again' }).click();
-	await expect(phone.locator('.facts.card')).toBeVisible();
+	await expect(phone.locator('.facts')).toBeVisible();
 	await expect(phone.locator('.load-error')).toHaveCount(0);
 });

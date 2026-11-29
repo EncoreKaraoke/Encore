@@ -29,7 +29,9 @@
 	let loading = $state(true);
 	/** A load that failed, as distinct from a song that is genuinely unknown — the two read differently. */
 	let loadError = $state<string | null>(null);
-	let connected = $state(false);
+	/* `room.offline`, not `!room.connected`: the latter is also true before the first handshake, so the note flashed
+	   on every load and pushed the page down (#1433). */
+	let offline = $state(false);
 	/** The room's live transpose, so the range readout agrees with what the TV is sounding right now. */
 	let keyShift = $state(0);
 
@@ -46,7 +48,7 @@
 
 	onMount(() => {
 		const sync = () => {
-			connected = room.connected;
+			offline = room.offline;
 			keyShift = room.playback.keyShift;
 			/* `aligning` is the only status a re-time produces — the full set is queued/downloading/separating/
 			   aligning/ready/failed/canceled, and the other non-terminal ones belong to a stems job, which this
@@ -174,7 +176,7 @@
 
 	<main>
 		<!-- Offline, the range readout may describe a transpose the TV has moved off, so say so. -->
-		{#if !connected}
+		{#if offline}
 			<p class="offline-note" role="status" aria-live="polite">
 				<Icon name="warning" /> Reconnecting…
 			</p>
@@ -209,7 +211,7 @@
 				</Empty.Header>
 			</Empty.Root>
 		{:else}
-			<section class="facts card" aria-label="Song details">
+			<section class="facts" aria-label="Song details">
 				{#if display.artist ?? media.artist}
 					<p class="artist">{display.artist ?? media.artist}</p>
 				{/if}
@@ -249,7 +251,7 @@
 				{@const songId = media.id}
 				<!-- No `class="lyrics"`: that selector is the TV overlay's e2e contract (tests/playwright/world/selectors.ts). -->
 				<section aria-label="Lyrics">
-					<h2 class="grouphead">Lyrics</h2>
+					<h2 class="head">Lyrics</h2>
 					<LyricsReselect
 						candidates={candidates}
 						chosenRef={chosenCandidate(media)?.ref}
@@ -288,7 +290,7 @@
 			{#if media.lyricsRef && data.host}
 				{@const songId = media.id}
 				<section aria-label="Timing">
-					<h2 class="grouphead">Timing</h2>
+					<h2 class="head">Timing</h2>
 					<LyricsNudge offsetMs={media.lyricsOffsetMs ?? 0} send={(offsetMs) => room.nudgeLyrics(songId, offsetMs)} />
 				</section>
 			{/if}
@@ -331,9 +333,8 @@
 	.load-error :global([data-slot='empty-description']) {
 		color: var(--danger-ink);
 	}
-	/* Surface, radius and border come from .card in app.css. Padding was `xl 2xl lg` (14/16/12) — a top 2px off its own bottom, on a rung app.css retired; `lg 2xl` is symmetric vertically and keeps the inline 16. */
+	/* Flat on the ground (redesign §2, #1433): no surface, so no inset either, and the facts align with the headings. */
 	.facts {
-		padding: var(--space-lg) var(--space-2xl);
 		margin: 0 0 var(--space-md);
 		display: flex;
 		flex-direction: column;
@@ -355,9 +356,7 @@
 		flex-wrap: wrap;
 	}
 	.lab {
-		font-size: var(--ph-text-xs);
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
+		font-size: var(--ph-text-sm);
 		color: var(--ink-dim);
 		min-width: 0;
 	}
@@ -391,33 +390,18 @@
 		line-height: var(--lh-normal);
 		color: var(--ink-dim);
 	}
-	/* THE LYRICS EYEBROW TAKES THE SECTION RUNG ON PURPOSE, and this page is the one host where that has to be written
-	   down, because the arithmetic is not the arithmetic on `/`. `<section aria-label="Lyrics">` is a true SIBLING
-	   SECTION of the `.facts` card above it, so app.css's shared `.grouphead` base — 24px top — is the right register
-	   here and this file deliberately does NOT pin it back the way `/library`'s nested groupheads do.
-	   What differs is whether the boundary COLLAPSES or SUMS. Below 768px `main` is a block box, the h2's top margin
-	   collapses through the borderless, paddingless `<section>` and then against `.facts`' 10px bottom margin, so the
-	   guest sees max(24, 10) = 24px. At and above 768px the arm below makes `main` a grid with no row-gap, margins do
-	   not collapse across grid items, and the same boundary SUMS to 10 + 24 = 34px — the largest single boundary the
-	   section rung produces anywhere in the app. That is accepted at width (a 560px prose measure has the room) and
-	   clawed back on HEIGHT by the arm after it, because a 844x390 phone matches the grid arm and would otherwise
-	   spend 34px of 390 on one gap. */
+	/* A quiet section heading in sentence case, as on /queue: the redesign drops the uppercase eyebrows. */
+	.head {
+		margin: var(--space-2xl) 0 var(--space-2xs);
+		font-size: var(--ph-text-xs);
+		font-weight: 600;
+		color: var(--ink-dim);
+	}
 	@media (min-width: 768px) {
 		main {
 			display: grid;
 			grid-template-columns: minmax(0, 1fr);
 			align-content: start;
-		}
-	}
-	/* The claw-back `/` and `/library` carry, on the same 480px threshold and with the same values, so a sideways phone
-	   reads the same geometry on all three grouphead hosts: the section rung goes back to the group rung and the
-	   boundary lands at 10 + 8 = 18px, since a 844x390 phone matches the grid arm above too and margins still do not
-	   collapse. Order against that arm is NOT load-bearing — it sets `display` on `main`, this sets `margin` on the
-	   eyebrow, so neither can out-cascade the other. What beats app.css's 0,1,0 `.grouphead` is the scoping hash: this
-	   compiles to `.grouphead.svelte-13cl2pg`, 0,2,0, so it wins on specificity and not on bundle order. */
-	@media (max-height: 480px) {
-		.grouphead {
-			margin: var(--space-sm) var(--space-2xs) var(--space-2xs);
 		}
 	}
 </style>

@@ -41,7 +41,7 @@ test('no comment under src/ points at another file by line number', () => {
 	expect(found).toEqual([]);
 });
 
-test('the four hosts of the landscape claw-back are named by RULE, and all four still carry it', () => {
+test('the three hosts of the landscape claw-back are named by RULE, and all three still carry it', () => {
 	// The claim both reworded comments now make, re-derived: every one of these files declares the arm. If a route
 	// drops it, this reds — which is the check the line numbers were never able to perform.
 	const hosts = [
@@ -49,13 +49,13 @@ test('the four hosts of the landscape claw-back are named by RULE, and all four 
 		'routes/(phone)/library/+page.svelte',
 		// The settings host is the SHELL, not a route: `/settings` is three scope routes now and the grid the arm acts
 		// on is declared once, in the component all three wear.
-		'lib/ui/SettingsScope.svelte',
-		'routes/(phone)/song/[mediaId]/+page.svelte'
+		'lib/ui/SettingsScope.svelte'
+		// The song page left with #1433: its headings are sentence case on a 16px top, so it spends no section rung.
 	];
 	for (const h of hosts) {
 		expect(readFileSync(at(`src/${h}`), 'utf8')).toContain('@media (max-height: 480px)');
 	}
-	// Three of them spend it on `.grouphead` with IDENTICAL values — that identity is the substance of app.css's
+	// Two of them spend it on `.grouphead` with IDENTICAL values — that identity is the substance of app.css's
 	// "a sideways phone reads one geometry", and it is what a reader previously had to chase four line numbers to
 	// confirm. `/library` needs `.refine .grouphead` beside it on specificity grounds; that is asserted too,
 	// because dropping it silently restores the portrait margin inside the disclosure.

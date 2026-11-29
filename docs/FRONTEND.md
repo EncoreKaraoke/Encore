@@ -211,7 +211,7 @@ above, group rung below, so a 12px dim label is 3× closer to the list it owns t
 A phone held sideways has ~390px of height and spends most of it on chrome, so the rung is pure cost there. Three
 rules spend the rung — `.grouphead`'s top margin in `app.css`, `/`'s `.find-row` bottom margin, and the settings
 shell's `.panel` row gap — and each renders on a surface that now carries the arm at the same 480px threshold: `/`
-(both of its two), the song page's Lyrics eyebrow, and all three settings scopes, whose arm is declared once in
+(both of its two) and all three settings scopes, whose arm is declared once in
 `src/lib/ui/SettingsScope.svelte` because the grid is. `/library` is the exception that proves the register rule
 rather than a fourth spend site: every one of its groupheads sits inside the `.refine` disclosure and is pinned back
 to the inter-group rung, so it never renders the section rung at all — it carries the arm anyway, naming
@@ -222,10 +222,8 @@ ships to.
 
 The rendered figure also depends on the HOST'S DISPLAY, which is the trap a shared `.grouphead` sets: on a block
 parent the eyebrow's top margin collapses against the preceding sibling's bottom margin, on a grid parent it sums.
-`/` collapses to 24px below `--bp-md` and sums to 28px at and above it; the song page collapses to 24px and sums to
-**34px**, the largest boundary this rung produces anywhere, because its `main` becomes a grid at 768px and `.facts`
-carries a 10px bottom margin. That is accepted at width and clawed back on height, and it is written down in that
-file — a new host owes the sum a measurement before it inherits the base rule.
+`/` collapses to 24px below `--bp-md` and sums to 28px at and above it. A new host owes the sum a measurement before
+it inherits the base rule.
 
 There is no 32px or 48px rung on purpose — the widest phone column is `--max-w` 480px, and an unread rung is the
 defect this ladder already had at its top end (`--space-3xl` was spelled as a `gap:` nowhere and is now retired
@@ -753,10 +751,9 @@ dress a heading over a list or an eyebrow over a block as often as it likes, but
 field label. The row list is kept as well, as a second and narrower guard — it is the only thing that notices the
 register SPREADING, and it reddens when a surface legitimately grows a section heading, which for a tripwire is the
 point rather than the flaw. Keep it in the test, not in prose: the copy this paragraph used to carry went false twice
-over — it named a `.fact` row where the dressed class is `.lab`, and a now-playing sheet that no longer exists. One
-`--ph-text-xs`/0.1em row is neither register, and it is
-neither because it labels no control: the song page's `.lab`, the Key and Range labels in its `.facts` card.
-`GuidingTrack` was a second until its eyebrow was retired — it
+over — it named a `.fact` row where the dressed class is `.lab`, and a now-playing sheet that no longer exists. The
+phone has no `--ph-text-xs`/0.1em row left: the song page's Key and Range `.lab` was the last, and it went sentence
+case in #1433. `GuidingTrack` was another until its eyebrow was retired — it
 labels a slider AND it rendered that eyebrow inside a real `[data-slot='field-label']`, which was the whole evidence at
 the time: the row's hosts were then the now-playing sheet and `/components`, and no screen put the two dresses side by
 side the way the You card did. `/queue` replaced the sheet and DOES, so the comparison exists now — its now-playing card
@@ -1975,6 +1972,9 @@ than drawing an empty strip. Lyrics here are quick-select among the ranker's can
 **Back to automatic lyrics**, and only for the host: a re-pick changes the song for every room, so a guest is not
 offered it ([the host key](SERVER.md#the-host-key), [lyrics fixes](SERVER.md#lyrics-fixes)). Only the fix on screen
 is listed; Undo walks back through the rest.
+
+The page is Spotlight-flat (#1433): the facts, Lyrics and Timing sit on the ground with no card, and the headings
+and the Key and Range labels are dim sentence case. It lights no surface, because it offers no next step to light.
 
 Under it, for the host and a song with timed words, **Timing** (`LyricsNudge.svelte`) moves every line at once:
 "Words 0.2 s early" with **Earlier** and **Later**, 50 ms a tap, meant to be tapped while the song plays on the TV.

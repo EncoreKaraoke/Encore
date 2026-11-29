@@ -61,7 +61,7 @@ for (const { note: lyricsNote, title, says, shot } of CASES) {
 
 			// A guest can't change lyrics, so the guest page offers nothing.
 			await guest.goto(`/song/${id}`);
-			await expect(guest.locator('.facts.card')).toBeVisible();
+			await expect(guest.locator('.facts')).toBeVisible();
 			await expect(guest.locator('.reselect-empty')).toHaveCount(0);
 
 			const host = await world.openPhone('Host');

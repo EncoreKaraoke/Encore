@@ -186,7 +186,8 @@ test('the 0.1em register is an exact set on each ladder, and no row of it labels
 	   correct and the old "exactly two, a third means the eyebrow came back" reading of this list no longer holds.
 	   What still holds is the clause below it: not one of these three sits on a field label. */
 	// -3 with redesign step 5b: /queue's three eyebrows (your card's, the Now row's, the list's) went sentence case.
-	expect(onPhLadder.sort()).toEqual(['routes/(phone)/song/[mediaId]/+page.svelte .lab']);
+	// -1 with #1433: the song page's Key and Range labels went sentence case, so the phone has none left.
+	expect(onPhLadder.sort()).toEqual([]);
 	// The television has none since redesign step 8 retired its eyebrows (`.phrase-kick`, the corner pill's `.lab`).
 	expect(onTvLadder.sort()).toEqual([]);
 

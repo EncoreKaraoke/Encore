@@ -48,7 +48,7 @@
 </script>
 
 <!-- A div: the page's own "Timing" section names this region. -->
-<div class="nudge card">
+<div class="nudge">
 	<p class="value" role="status" aria-live="polite">{label}</p>
 	<p class="hint">Watch the TV and move the words until they land.</p>
 	<!-- aria-disabled, not disabled, at the limit: a disabled button drops the focus it holds (move() no-ops there). -->
@@ -68,9 +68,8 @@
 <p class="note">Every line moves together. To fix one line, fix its words above; Encore times them again.</p>
 
 <style>
-	/* Surface, radius and border come from .card in app.css. */
+	/* Flat on the song page's ground: no card inside the page (#1433). */
 	.nudge {
-		padding: var(--space-lg) var(--space-2xl);
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-sm);
