@@ -1397,6 +1397,15 @@ mirrored whole in `room.library`. It is NOT the `local` resolver, which searches
 directory: a processed YouTube song is in the library and absent from that list, so `/api/search?source=local`
 answers a different question and must not back this page.
 
+**It wears Sing's look (#1434).** Every row is `SongRow flat`: no card, no thumbnail, readiness as a toned word and
+the queue action an outlined circle. Manage's rows are flat the same way, a hairline between them. The filter is
+the screen's one lit surface, a `Spotlight` dressed as Sing's field (the region is named "Look through your songs",
+not the field's own label, so the two never answer to one name). Manage, Select all and Sort & filter (the `eyebrow`
+button variant) and the Sort, Artists and Tags headings are dim sentence case. The `library-flat` shot spec writes a
+few songs, a long list, the filter typed, Sort & filter open, an empty library and Manage at 390 and 320, each with
+its tab order, and fails on a card row, a thumbnail, an eyebrow, an ellipsis at 320, a filter that is not Sing's
+Spotlight, or a shift that no input asked for.
+
 **The filter is a filter, not a search.** `browseLibrary` in `src/lib/library-browse.ts` narrows rows already in
 memory, with no request — `room.library` mirrors the whole ready list to every surface. That is
 also the one thing keeping the two fields distinguishable, so the page STATES it: the `N of M songs` count line

@@ -40,6 +40,7 @@
 	import { Progress } from '$lib/components/ui/progress';
 	import PhoneHeader from '$lib/ui/PhoneHeader.svelte';
 	import FindField from '$lib/ui/FindField.svelte';
+	import Spotlight from '$lib/ui/Spotlight.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import SkeletonRows from '$lib/ui/SkeletonRows.svelte';
@@ -465,16 +466,20 @@
 					grid-column 1, and library-wide-head.test.ts asserts that placement. -->
 			{#if !libraryLoaded || library.length > 0}
 				<div class="field-slot">
-					<FindField
-						bind:value={query}
-						bind:element={queryEl}
-						ariaLabel="Filter your library"
-						placeholder="Filter your library…"
-						clearable={boxHasText}
-						clearLabel="Clear the filter"
-						onclear={clearQuery}
-						oninput={onQueryInput}
-					/>
+					<!-- The screen's one lit surface, as on Sing: the Spotlight is the field, its title the region's name. Not
+						the field's own name, or the region and the input would answer to one label. -->
+					<Spotlight title="Look through your songs">
+						<FindField
+							bind:value={query}
+							bind:element={queryEl}
+							ariaLabel="Filter your library"
+							placeholder="Filter your library…"
+							clearable={boxHasText}
+							clearLabel="Clear the filter"
+							onclear={clearQuery}
+							oninput={onQueryInput}
+						/>
+					</Spotlight>
 				</div>
 			{/if}
 
@@ -680,6 +685,7 @@
 						{:else}
 							<SongRow
 								{...rowMeta(m)}
+								flat
 								readiness="ready"
 								inQueue={inMyQueue(m.id)}
 								onadd={store ? () => addSong(m) : undefined}
@@ -884,6 +890,41 @@
 	   unchanged by the new rung. */
 	.refine .grouphead {
 		margin-top: var(--space-2xl);
+		/* No eyebrows (#1434): dim sentence case, Sing's section heading. */
+		font-size: var(--type-meta);
+		font-weight: 600;
+		letter-spacing: normal;
+		text-transform: none;
+	}
+	/* THE SPOTLIGHT IS THE FIELD, dressed exactly as Sing's (`/`'s `.field-slot` rules; the library-flat shot spec
+	   holds the two equal): its ring is the field's boundary, and the title names the region without being drawn. */
+	.field-slot :global(.spotlight) {
+		padding: var(--step-8) var(--step-4);
+	}
+	.field-slot :global(.spotlight > .title) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.field-slot :global(.spotlight .body) {
+		margin-top: 0;
+	}
+	.field-slot :global(.spotlight:has(input:focus-visible)) {
+		box-shadow: none;
+		outline: 2px solid var(--role-focus);
+		outline-offset: 0;
+	}
+	.field-slot :global(.findbox) {
+		min-height: var(--tap);
+		padding-block: 0;
+		border-color: transparent;
+		background: none;
+	}
+	.field-slot :global(.findbox:has(input:focus-visible)) {
+		outline: none;
 	}
 	/* WRAPS rather than scrolls horizontally: a scroller hides its own overflow, and these are the page's only
 	   navigation. Wrapping is also WHY the panel is collapsed by default — nine songs across seven artists and six

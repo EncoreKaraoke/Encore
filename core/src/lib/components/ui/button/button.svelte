@@ -49,14 +49,15 @@
 				   border rather than above it. */
 				keycap:
 					'border-dashed border-[var(--line-strong)] bg-transparent text-[var(--ink-dim)] whitespace-normal [overflow-wrap:anywhere] enabled:border-solid enabled:border-[var(--control-line)] enabled:text-[var(--ink)]',
-				/* A disclosure trigger styled as a section eyebrow — a LABEL treatment, so no stock variant
+				/* A disclosure trigger in the section-heading register, dim and in sentence case since #1434 (the
+				   redesign's no eyebrows; the name stays for its callers) — a LABEL treatment, so no stock variant
 				   is close. `whitespace-normal` for the same 200%-text reason as `keycap`. `bg-transparent` for the
 				   same reason `ghost` carries it, and it was MISSING until this variant got its first caller
 				   (/library's `Sort & filter`): it declares only a hover background, so with Preflight off the UA's
 				   mid-grey `buttonface` painted the rest of the time and an eyebrow LABEL rendered as a grey slab
 				   that reads as disabled. */
 				eyebrow:
-					'min-h-tap justify-start gap-[7px] px-[var(--space-3xs)] text-[length:var(--ph-text-xs)] font-bold tracking-[0.14em] uppercase whitespace-normal bg-transparent text-[var(--ink-dim)] hover:text-[var(--ink)] hover:bg-transparent',
+					'min-h-tap justify-start gap-[7px] px-[var(--space-3xs)] text-[length:var(--ph-text-xs)] font-bold whitespace-normal bg-transparent text-[var(--ink-dim)] hover:text-[var(--ink)] hover:bg-transparent',
 				/* DISABLED IS A SURFACE SWAP, NEVER A SUBTREE OPACITY: compositing a fill and its ink together against the page
 				   quietly drops a label under 4.5:1 while every contrast guard keeps passing (SC 1.4.3). So this swaps to the
 				   inert pair --card2 under --ink-dim and cancels the base's inherited `disabled:opacity-50`. */
