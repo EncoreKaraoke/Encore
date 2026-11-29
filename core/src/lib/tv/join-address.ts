@@ -1,13 +1,8 @@
 // THE JOIN ADDRESS AS A PERSON READS IT OFF A WALL — the one speller for every surface that prints it.
-import { SETTINGS_SCOPES } from '$lib/settings-scopes';
 
-/** The host's notice for an address no phone can open (`isUnreachableJoinOrigin`). The TV's empty-room screens and
- *  /settings/server say this same line, so the two cannot drift. */
+/** The host's notice for an address no phone can open (`isUnreachableJoinOrigin`), on /settings/server under the
+ *  field that fixes it. Never on the TV: it is for the host, not the room (redesign T6). */
 export const UNREACHABLE_JOIN = "Phones can't open this address";
-/** The TV's remedy line. Settings omits it: the field that fixes it is right there. An ASCII `->`, never a
- *  typographic arrow: a smart-TV browser may have no glyph for it (see `song-facts.ts`). The page name is the
- *  scope's own label, so renaming the page cannot leave the TV pointing at a name that no longer exists. */
-export const UNREACHABLE_JOIN_FIX = `Fix it in Settings -> ${SETTINGS_SCOPES.server.label}`;
 
 /**
  * `http://192.168.1.20:3500/?room=9DJECR` -> `192.168.1.20:3500`. A REAL path is PRESERVED, because a deployment under a

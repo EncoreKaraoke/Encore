@@ -42,7 +42,7 @@ test('the TV lobby calls a song "being made" from the tap until it is ready, ali
 		await sing.first().waitFor();
 		// The TV opens LAST, so its next heartbeat is a whole beat away from the tap below.
 		const tv = await world.openTv();
-		await expect(tv.locator(SEL.lobby)).toContainText('Waiting for someone to pick a song');
+		await expect(tv.locator(SEL.lobby)).toContainText('Pick a song on your phone');
 
 		const t0 = Date.now();
 		await sing.first().click();
@@ -100,7 +100,7 @@ test('the TV lobby calls a song "being made" from the tap until it is ready, ali
 			samples.some((s) => s.aligning && s.phoneMaking),
 			`never sampled the aligning window:\n${timeline}`
 		).toBe(true);
-		const lies = samples.filter((s) => s.t >= firstSign!.t && s.phoneMaking && s.lobby?.includes('pick a song'));
+		const lies = samples.filter((s) => s.t >= firstSign!.t && s.phoneMaking && /pick a song/i.test(s.lobby ?? ''));
 		expect(lies, `the TV said "pick a song" while the phone said "Making karaoke…":\n${timeline}`).toEqual([]);
 	} finally {
 		await worker.stop();

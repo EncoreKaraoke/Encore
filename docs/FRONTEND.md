@@ -2634,13 +2634,24 @@ host's phone says "Sent to the TV." rather than that the night is on
 
 ### The attract and lobby idles
 
-Both idles are the same screen at two scales, so a change to one belongs in the other. Attract is TWO
-COLUMNS rather than a centred stack: the phrase can be a large left-aligned statement while the join block
-stays a self-contained panel a guest scans or transcribes from. The fixed `Karaoke` label never rotates,
-because it is the only thing telling a stranger what they are looking at, and `.phrase-box` is a FIXED
-height computed as `--tv-phrase * 1.03 * --tv-phrase-lines` — the `1.03` is `.phrase-line`'s own
-`line-height`, and the two must agree or the box no longer holds whole lines. A one-line and a two-line
-phrase must not move the label above them.
+Both idles are on the Spotlight ground (#1427, docs/design/redesign.md §1): ONE centred column each, every
+fact said once, no gradient, no eyebrows, and "Encore" as quiet ink in the top-left corner. The QR's white quiet
+zone is the screen's one lit surface: a code needs it to scan, and it carries no shadow and no pulse.
+
+| Screen | Its one job | The column, top to bottom |
+| --- | --- | --- |
+| Attract (nobody here) | the first phone in | the QR, then the address and `Room code` on one line, then `Karaoke` and the rotating phrase |
+| Lobby (people, nothing playing) | someone picks | the headline, the wait only when a song is being made, Up for grabs, then the QR, the address, `Room code`, and the roster at the foot |
+
+The lobby's headline is "Pick a song on your phone" (`LOBBY_HEADLINE`), "Making karaoke..." while a turn is
+made, or a stuck turn's own words. The line under it (`lobbyLine`) is there only when it adds a fact: the wait
+("This takes a minute", or "Taking longer than usual" once it is overdue) or a stuck turn's way out. Who is in the
+room is the roster's to say, so the count is never spelled out; a roster too long to show ends in "+N more".
+
+The fixed `Karaoke` label never rotates, because it is the only thing telling a stranger what they are looking
+at, and `.phrase-box` is a FIXED height computed as `--tv-phrase * 1.03 * --tv-phrase-lines` — the `1.03` is
+`.phrase-line`'s own `line-height`, and the two must agree or the box no longer holds whole lines. A one-line and a
+two-line phrase must not move anything around them.
 
 The phrase set is a shuffled bag (`src/lib/tv/phrases.ts`) seeded from the room code, so a room's rotation
 is deterministic and no phrase repeats until the set has shown; the only place a repeat could appear is the
@@ -2649,13 +2660,12 @@ SEAM between two passes, which `refill` re-draws against. `MAX_PHRASE_CHARS` is 
 rotation TWO independent ways, either sufficient: the JS clock never starts, and the crossfade is a CSS
 animation gated on `no-preference` replayed by a `{#key}` remount.
 
-A typed address is ONE unbreakable token, so SHRINKING beats breaking: neither `.jt-url` nor the lobby's
-`.url` carries `overflow-wrap`, and what makes them FIT is `--tv-attract-right`, sized from a measured
-23-character address plus the overscan padding. `.asplit-r` charges `--tv-safe-x` on its right edge only,
-because its left edge is the interior 2px border and not a screen edge. Wherever a value is tracked out
-(`.jt-code`, the lobby's `.code-l`/`.code-v`) the `padding-left` must EQUAL that element's own
-`letter-spacing`: tracking adds its space after the last glyph too, and a centred shrink-to-fit box includes
-it, so the glyphs otherwise sit left of true centre by half the tracking.
+A typed address is ONE unbreakable token, so neither `.jt-url` nor the lobby's `.url` carries `overflow-wrap`; the
+full-width column is what makes it fit. Wherever a value is tracked out (`.jt-code`, the lobby's `.code-v`) the
+`padding-left` must EQUAL that element's own `letter-spacing`: tracking adds its space after the last glyph too,
+and a centred shrink-to-fit box includes it, so the glyphs otherwise sit left of true centre by half the tracking.
+`shot/tv-lobby.spec.ts` pins both screens at 1920 and 1280: the column's parts in order, on the centre line and on
+screen, each fact once, and no host notice.
 
 The lobby is a flex COLUMN whose roster strip is IN FLOW, not `position: absolute`: centred across the full
 `inset: 0` box with the strip pinned to the bottom, the two intersected on short panels and DOM order
@@ -2666,26 +2676,21 @@ last chip landed under the fullscreen button. There is no `overflow: hidden`: a 
 roster members, so the `.dense` step-down shrinks the chips instead. Density keys on total CHARACTERS, not a
 count: `displayName` admits 32, so nine long names already overflow the two rows `max-height: 26vh` allows
 while a count rule sits quiet until 13. `CHAR_BUDGET` is `CHIP_STEPDOWN` times a typical name, and both are
-read off the DATA rather than a measurement of the rendered strip. The lobby copy
-pins the two situations the lobby's wording must keep apart.
+read off the DATA rather than a measurement of the rendered strip. The strip has no "In the room" label (an
+eyebrow) and no backdrop: the names and their dots are the label.
 
-`src/lib/tv/JoinBadge.svelte` renders its QR in EVERY state, reachable or not, and appends a one-line notice
-rather than replacing the panel — replacing it took the typed path with it, leaving the one screen that
-could still be joined by hand offering neither address nor code. The STATED TRADE is that a guest can scan a
-code that will not resolve; that is accepted, because the address is only unroutable when nobody has set a
-party address, which in practice means a laptop showing this to itself. The `.badqr` family names are kept
-deliberately even though nothing about it is a card any more: they are how the e2e contract, the party flow
-and the scaling probe recognise the state. The notice is HERO-ONLY — attract and the lobby, the empty room where
-the host is setting up — and reads "Phones can't open this address" / "Fix it in Settings -> This machine" (ASCII `->` and `'`: the TV draws
-nothing outside plain ASCII, see `song-facts.ts` and `stage-words.test.ts`). The
-corner card on the stage and over the takeovers never shows it: the room is watching, and nobody fixes an
-address from the sofa. `/settings/server`'s Joining card says the same first line, from the same constant in
-`src/lib/tv/join-address.ts`, when the address in effect fails `isUnreachableJoinOrigin`.
+**An unroutable join address is the host's to fix, so no TV screen says so** (redesign T6, P09). The QR renders in
+every state, reachable or not, and `/settings/server`'s Joining card says "Phones can't open this address"
+(`UNREACHABLE_JOIN` in `src/lib/tv/join-address.ts`) when the address in effect fails `isUnreachableJoinOrigin`,
+under the field that fixes it. The STATED TRADE is that a guest can scan a code that will not resolve: the
+address is only unroutable when nobody has set a party address, which in practice means a laptop showing this to
+itself, and the host who opened it is the one person who reads the settings page. `tv-stage-words` holds both
+halves: the host is told, and attract, the lobby and the stage never are.
 
 ### Up for grabs
 
-Proposal 42, PR 1. When nobody's queued, the lobby shows one row under its line: **Up for grabs**, then three
-songs the box has already made, each its title and artist on ONE line in the room gold (the chorus's `#ffdf7a`,
+Proposal 42, PR 1. When nobody's queued, the lobby shows one row under its headline, above the QR: **Up for
+grabs**, then three songs the box has already made, each its title and artist on ONE line in the room gold (the chorus's `#ffdf7a`,
 written out because `/tv` ships no shared token for it; `chorus.test.ts` holds the two equal). One line because
 the 720p lobby has no second line to spare: the probe checks the stack stays on screen at 1280 with the row
 filled. Which songs, and when the sync carries them, is docs/SERVER.md#up-for-grabs.

@@ -5,6 +5,7 @@ import {
 	tvScreen,
 	lobbyRoster,
 	lobbyLine,
+	LOBBY_HEADLINE,
 	lobbyOverdue,
 	statusOverdue,
 	lyricsAdvancing,
@@ -284,29 +285,24 @@ describe('waitingProgress', () => {
 // "Taking longer than usual", and the lobby may no longer promise "this takes a minute" (proposal 05).
 describe('the lobby line, and an overdue song', () => {
 	it('promises a minute while the song is on time', () => {
-		expect(lobbyLine(3, true, false)).toBe('3 in the room - making the karaoke, this takes a minute');
-		expect(lobbyLine(0, true, false)).toBe('Making the karaoke - this takes a minute');
+		expect(lobbyLine(true, false)).toBe('This takes a minute');
 	});
 
 	it('says it is taking longer than usual once the song is overdue, and no longer promises a minute', () => {
-		expect(lobbyLine(3, true, true)).toBe('3 in the room - making the karaoke, taking longer than usual');
-		expect(lobbyLine(0, true, true)).toBe('Making the karaoke - taking longer than usual');
-		expect(lobbyLine(3, true, true)).not.toContain('a minute');
+		expect(lobbyLine(true, true)).toBe('Taking longer than usual');
 	});
 
-	it('asks for a song when nothing is being made, overdue or not', () => {
-		for (const overdue of [false, true]) {
-			expect(lobbyLine(2, false, overdue)).toBe('2 in the room - search on your phone and pick a song');
-			expect(lobbyLine(0, false, overdue)).toBe('Scan to join, then search on your phone and pick a song');
-		}
+	it('says nothing under "Pick a song on your phone": the headline says it once (redesign T6)', () => {
+		for (const overdue of [false, true]) expect(lobbyLine(false, overdue)).toBeNull();
+		expect(LOBBY_HEADLINE).toBe('Pick a song on your phone');
 	});
 
-	it('names a stuck turn\'s way out in place of "pick a song", but never over a song being made', () => {
+	it("names a stuck turn's way out, but never over a song being made", () => {
 		const next = 'Theo, try again or pick another on your phone';
-		expect(lobbyLine(2, false, false, next)).toBe(next);
-		expect(lobbyLine(0, false, true, next)).toBe(next);
-		expect(lobbyLine(2, true, false, next)).toBe('2 in the room - making the karaoke, this takes a minute');
-		expect(lobbyLine(2, false, false, null)).toBe('2 in the room - search on your phone and pick a song');
+		expect(lobbyLine(false, false, next)).toBe(next);
+		expect(lobbyLine(false, true, next)).toBe(next);
+		expect(lobbyLine(true, false, next)).toBe('This takes a minute');
+		expect(lobbyLine(false, false, null)).toBeNull();
 	});
 
 	it('calls the lobby overdue only while a song still being made is one of the overdue ones', () => {
@@ -338,6 +334,6 @@ describe('the lobby line, and an overdue song', () => {
 		expect(route).toMatch(/pendingCount=\{waiting\.making\}/);
 		expect(route).toMatch(/const overdue = \$derived\(lobbyOverdue\(pending, overdueMedia\)\);/);
 		expect(route).toMatch(/<TvLobby[^>]*\boverdue=\{overdue\}/);
-		expect(lobby).toMatch(/lobbyLine\(count, processing, overdue, stuck\?\.next\)/);
+		expect(lobby).toMatch(/lobbyLine\(processing, overdue, stuck\?\.next\)/);
 	});
 });

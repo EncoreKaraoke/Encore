@@ -383,12 +383,12 @@ test('on a phone the chip stays inside the screen, clear of the reactions lane, 
 			}
 		};
 		// Nobody has joined: attract. On a phone the chip floats in attract's empty bottom band, clear of the wordmark and
-		// the QR at both widths, and at 390 of the typed join path too. Attract's two-column TV layout already overflows a
-		// 320 screen on main, so there is no free band left there for the code line (a known edge, in the PR body).
-		await check('attract', ['.attract .brand', '.attract .qr', '.jt-url', '.jt-code', '.jt-or'], 390);
+		// the QR at both widths, and at 390 of the typed join path too. At 320 there is no free band left for the code
+		// line (a known edge).
+		await check('attract', ['.attract .brand', '.attract .qr', '.jt-url', '.jt-code'], 390);
 		await check('attract', ['.attract .brand', '.attract .qr'], 320);
 		// A wide copy in attract: the chip bottom-right, and the attract screen itself still painted under it.
-		await check('attract', ['.attract .brand', '.attract .qr', '.jt-url', '.jt-code', '.jt-or'], 1920);
+		await check('attract', ['.attract .brand', '.attract .qr', '.jt-url', '.jt-code'], 1920);
 		const wide = phones[2]!.page;
 		const [slot] = await boxes(wide, '.copy-slot');
 		expect(slot!.x, 'attract 1920: the chip slot spans the screen').toBeGreaterThan(960);
@@ -396,8 +396,8 @@ test('on a phone the chip stays inside the screen, clear of the reactions lane, 
 		const ana = await world.openPhone('Ana');
 		await world.openPhone('Bo');
 		await readySong(world, ana, 'caroline');
-		// In the lobby the chip stands in the QR's place: clear of the instruction lines, the address, the code, the roster.
-		await check('lobby', ['.lobby h1', '.lobby .sub', '.lobby .url', '.lobby .code', '.lobby .strip']);
+		// In the lobby the chip stands in the QR's place: clear of the headline, the address, the code, the roster.
+		await check('lobby', ['.lobby h1', '.lobby .url', '.lobby .code', '.lobby .strip']);
 		for (const s of [tv, ...phones]) await tap(s);
 		await queueReady(ana, 'caroline');
 		await expect(phones[0]!.page.locator('.lower-third')).toContainText(/Ana/, { timeout: 30_000 });

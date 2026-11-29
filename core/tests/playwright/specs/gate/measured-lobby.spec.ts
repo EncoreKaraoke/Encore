@@ -42,10 +42,10 @@ const CHIP_COLOR = 'rebeccapurple';
 
 async function readLobby(page: Page) {
 	return page.evaluate(
-		({ lobbyStripPerson, lobbyUrl, fsBtn, badQr }) => {
+		({ lobbyStripPerson, lobbyUrl, fsBtn }) => {
 			const chips = [...document.querySelectorAll(lobbyStripPerson)];
 			const url = document.querySelector(lobbyUrl);
-			const isControl = (el: Element | null) => el && (el.closest(fsBtn) || el.closest(badQr));
+			const isControl = (el: Element | null) => el && el.closest(fsBtn);
 			let occluded = 0;
 			const hits: string[] = [];
 			for (const chip of chips) {
@@ -62,9 +62,7 @@ async function readLobby(page: Page) {
 				}
 			}
 			let intersects = 0;
-			const controls = [...document.querySelectorAll(fsBtn), ...document.querySelectorAll(badQr)].map((c) =>
-				c.getBoundingClientRect()
-			);
+			const controls = [...document.querySelectorAll(fsBtn)].map((c) => c.getBoundingClientRect());
 			for (const chip of chips) {
 				const r = chip.getBoundingClientRect();
 				for (const c of controls) {
@@ -86,7 +84,7 @@ async function readLobby(page: Page) {
 				urlText: url ? url.textContent : null
 			};
 		},
-		{ lobbyStripPerson: SEL.lobbyStripPerson, lobbyUrl: SEL.lobbyUrl, fsBtn: SEL.fsBtn, badQr: SEL.badQr }
+		{ lobbyStripPerson: SEL.lobbyStripPerson, lobbyUrl: SEL.lobbyUrl, fsBtn: SEL.fsBtn }
 	);
 }
 

@@ -149,11 +149,10 @@ test('the attract screen is legible at ten feet', async ({ world }) => {
 	// an auto-waiting query cannot prove an absence.
 	await tv.waitForTimeout(SYNC_SETTLE_MS);
 	await tv.locator(SEL.attract).waitFor({ timeout: 20_000 });
-	expect(
-		await tv.locator(SEL.badQr).count(),
-		'the TV is advertising a join address phones cannot reach, so it is showing the "Phones can’t open this address" notice ' +
-			'— correct behaviour, but it means this test never applied the routable origin it declared'
-	).toBe(0);
+	await expect(
+		tv.locator(SEL.joinAddress),
+		'the TV is not advertising the routable origin this test declared, so the measurements below are of the wrong screen'
+	).toHaveText('10.42.0.7:7777');
 
 	// MEASURE ALL THREE, re-check the screen ONCE, then assert — and in one round trip, so nothing can move
 	// between the readings. Each value fails DIFFERENTLY on the lobby, which is the trap: an unmounted element

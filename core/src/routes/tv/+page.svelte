@@ -40,14 +40,7 @@
 	import JoinBadge from '$lib/tv/JoinBadge.svelte';
 	import TvCopyChip, { copyLine } from '$lib/tv/TvCopyChip.svelte';
 	import type TvBoardComponent from '$lib/tv/TvBoard.svelte';
-	import {
-		tvScreen,
-		lobbyRoster,
-		lobbyOverdue,
-		statusOverdue,
-		isUnreachableJoinOrigin,
-		lyricsAdvancing
-	} from '$lib/tv/screen';
+	import { tvScreen, lobbyRoster, lobbyOverdue, statusOverdue, lyricsAdvancing } from '$lib/tv/screen';
 	import { joinAddressLabel } from '$lib/tv/join-address';
 	import { keepScreenAwake } from '$lib/tv/wake-lock';
 	import { stuckTurnsLines } from '$lib/phrasing/process-phrasing';
@@ -917,9 +910,6 @@
 	const lyricsStyle = $derived(resolveLyricsPresentation(settings, lyricsProvenance?.timing));
 	const lyricsLeadSec = $derived(nudgedLeadSec(lyricsStyle.leadSec, mediaOf(current)?.lyricsOffsetMs));
 	const attractJoinUrl = $derived(joinAddressLabel(data.joinUrl));
-	// `data.joinOrigin` comes from the request host, so opening /tv ON the serving machine puts a loopback
-	// address on the wall and every scan fails silently. Attract and the lobby say so to the host; the stage never does.
-	const joinUnreachable = $derived(isUnreachableJoinOrigin(data.joinOrigin));
 
 	// The entry the stage is loading, which the loading card names. After a natural end with a missed preload it is
 	// `upNext`, while `current` is still the singer who just finished until the server confirms (IN-03).
@@ -1127,7 +1117,6 @@
 			joinUrl={data.joinUrl}
 			joinLabel={attractJoinUrl}
 			roomCode={data.roomCode}
-			unreachable={joinUnreachable}
 			phrase={attractPhrase}
 		/>
 	{:else if screen === 'lobby'}
@@ -1140,7 +1129,6 @@
 			pendingCount={waiting.making}
 			overdue={overdue}
 			stuck={stuck}
-			unreachable={joinUnreachable}
 			roomCode={data.roomCode}
 			join={isCopy ? copyChip : undefined}
 			grabs={grabs}

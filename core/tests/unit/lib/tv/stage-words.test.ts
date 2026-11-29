@@ -11,9 +11,8 @@ import {
 } from '$lib/phrasing/process-phrasing';
 import { NOW_SINGING, UP_NEXT } from '$lib/phrasing/turn-phrasing';
 import { keyShiftLabel } from '$lib/song-facts';
-import { UNREACHABLE_JOIN, UNREACHABLE_JOIN_FIX } from '$lib/tv/join-address';
 import { ATTRACT_PHRASES } from '$lib/tv/phrases';
-import { lobbyLine, PROCESS_STEPS } from '$lib/tv/screen';
+import { lobbyLine, LOBBY_HEADLINE, PROCESS_STEPS } from '$lib/tv/screen';
 
 /*
  * guard: THE STAGE IS FOR THE ROOM (proposal 09). The TV shows the singer, the song, who's next and how to join.
@@ -132,7 +131,7 @@ const STATUSES = Object.keys({
 } satisfies Record<MediaStatus, 1>) as MediaStatus[];
 
 test('every TV string built outside the TV sources is ASCII for signs too', () => {
-	const rendered: string[] = [UNREACHABLE_JOIN, UNREACHABLE_JOIN_FIX, NOW_SINGING, UP_NEXT];
+	const rendered: string[] = [LOBBY_HEADLINE, NOW_SINGING, UP_NEXT];
 	rendered.push(...PROCESS_STEPS, ...ATTRACT_PHRASES);
 	for (const status of STATUSES)
 		rendered.push(processStageLabelAscii(status), processStageLabelAscii(status, { pct: 40 }));
@@ -152,10 +151,10 @@ test('every TV string built outside the TV sources is ASCII for signs too', () =
 				[true, true],
 				[false, false]
 			])
-				for (const count of [0, 2]) rendered.push(lobbyLine(count, processing!, overdue!, lines!.next));
+				rendered.push(lobbyLine(processing!, overdue!, lines!.next) ?? '');
 		}
 	}
-	rendered.push(OVERDUE_LABEL, lobbyLine(0, false, false, null));
+	rendered.push(OVERDUE_LABEL, lobbyLine(true, false) ?? '');
 	for (let s = -12; s <= 12; s++) rendered.push(keyShiftLabel(s) ?? '');
 	// The progress clocks: elapsed, and time left from a fresh song to the last second, past an hour too.
 	for (const [at, of] of [
@@ -168,7 +167,6 @@ test('every TV string built outside the TV sources is ASCII for signs too', () =
 	expect(rendered.filter((s) => NOT_TV_SAFE.test(s))).toEqual([]);
 	expect(keyShiftLabel(-2)).toBe('Key -2');
 	expect(formatRemainingAscii(6, 8)).toBe('-0:02');
-	expect(UNREACHABLE_JOIN_FIX).toBe('Fix it in Settings -> This machine');
 	// The phone keeps its typographic minus; only the TV's form is ASCII.
 	expect(formatRemaining(6, 8)).toBe('−0:02');
 	// The TV reaches the phone's form nowhere: TvProgress draws time left through the ASCII form only.
@@ -207,11 +205,9 @@ test('the room and machine settings speak guest words, and state the scope once,
 	expect(strip(read('src/lib/components/GuidingTrack.svelte'))).not.toContain('Guiding track');
 });
 
-test("the join notice renders only in JoinBadge's HERO branch, never on the corner card", () => {
-	const badge = tv.find((t) => t.f === 'src/lib/tv/JoinBadge.svelte')!.text;
-	const markup = badge.slice(badge.indexOf('</script>'), badge.indexOf('<style>'));
-	const [corner, hero] = markup.split('{:else}');
-	expect(corner).toContain("placement === 'corner'");
-	expect(corner).not.toMatch(/badqr|unreachable/);
-	expect(hero).toContain('class="badqr"');
+test("the unreachable-address notice is the host's: /settings/server says it, and no TV screen does (redesign T6)", () => {
+	// join-address.ts is where the words live, for settings to import.
+	for (const { f, text } of tv.filter((t) => !t.f.endsWith('join-address.ts')))
+		expect(text, `${f} draws the host notice`).not.toMatch(/badqr|UNREACHABLE_JOIN/);
+	expect(read('src/routes/(phone)/settings/server/+page.svelte')).toContain('{UNREACHABLE_JOIN}');
 });

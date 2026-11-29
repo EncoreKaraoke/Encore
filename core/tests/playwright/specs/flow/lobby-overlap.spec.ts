@@ -36,7 +36,7 @@ interface OverlapReading {
 /** Reads the geometry the property is ABOUT, in one round trip so nothing can shift between measurements. */
 async function readOverlap(page: import('@playwright/test').Page): Promise<OverlapReading> {
 	return page.evaluate(
-		({ lobbyUrl, lobbyStrip, lobbyStripPerson, strip, fsBtn, badQr }) => {
+		({ lobbyUrl, lobbyStrip, lobbyStripPerson, strip, fsBtn }) => {
 			const url = document.querySelector(lobbyUrl);
 			if (!url) throw new Error('no lobby address element');
 			const stripEl = document.querySelector(lobbyStrip);
@@ -72,7 +72,7 @@ async function readOverlap(page: import('@playwright/test').Page): Promise<Overl
 					];
 					return points.some(([x, y]) => {
 						const h = document.elementFromPoint(x, y);
-						return !!h && (!!h.closest(fsBtn) || !!h.closest(badQr));
+						return !!h && !!h.closest(fsBtn);
 					});
 				}).length
 			};
@@ -82,8 +82,7 @@ async function readOverlap(page: import('@playwright/test').Page): Promise<Overl
 			lobbyStrip: SEL.lobbyStrip,
 			lobbyStripPerson: SEL.lobbyStripPerson,
 			strip: SEL.strip,
-			fsBtn: SEL.fsBtn,
-			badQr: SEL.badQr
+			fsBtn: SEL.fsBtn
 		}
 	);
 }

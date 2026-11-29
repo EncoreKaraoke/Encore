@@ -14,7 +14,7 @@ import { openBrowseFromHome, openQueue } from '../../world/actors';
 
 const NO_MAKER = "Can't make new karaoke right now";
 const NO_MAKER_NEXT = 'Pick a ready song on your phone';
-const WAITING = 'Waiting for someone to pick a song';
+const WAITING = 'Pick a song on your phone';
 /** The hub's MAKER_GRACE_MS, plus one broadcast and a loaded host. */
 const AFTER_GRACE_MS = 20_000;
 /** One broadcast: a worker's hello turns it straight back on. */
