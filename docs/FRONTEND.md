@@ -543,6 +543,14 @@ reader. The heart's few rules are in the root stylesheet, so `/tv` carries them 
 is still listed on the importing node, and as its own file it cost more than it saved (measured, +239 B gz a route). On your own song, or offline, the heart rests hidden and inert in its slot, as the Cheer key does, so
 nothing moves at the handoff (`now-line-heart` probe; `phone-heart-save` in `ui:review`, a cut, CLS 0).
 
+**Sing knows when you're On deck (redesign T5, #1431).** While your song plays next (the layout's `deckMemo`, the
+same rule as the Queue tab's card), the now-line on Sing reads `You're next <singer> · <song>`, with the singer's
+dot hidden: the cue leads, and who sings what stays, since `.song` is the playing title to every reader of the line.
+The line's link already goes to `/queue`, where the card is. It is words in the line's one row, with the title spans
+re-keyed when it comes or goes, so it adds no lit surface and moves nothing. The cue's span is itself the live region,
+mounted empty with the row, so a screen reader says "You're next" once. It goes when your song starts or you tap Not yet.
+Queue has the card itself, so the line says it on Sing only (`shot/sing-on-deck`).
+
 **What was deleted, and why the account is kept.** `NowPlayingDrawer.svelte` (618 lines), `NowPlayingBand.svelte`
 (398) and `sheet-snap.ts` (57) are gone, with `src/lib/components/ui/drawer/` (263 lines across 13 files) and the
 `vaul-svelte` dependency. The thesis is a product fact rather than a simplification: Encore's now-playing surface
