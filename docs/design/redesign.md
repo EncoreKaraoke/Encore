@@ -23,6 +23,7 @@ in the order the room sees them:
 | TV notice: wouldn't play | The alarm look: red bar, triangle and wash | #1430 |
 | Sing while on deck | Nothing on Sing says you're next (T5) | #1431 |
 | Song page | A bordered card, eyebrows, and a card inside it | #1433 |
+| Library | Card rows with thumbnails, a "+" fill per row, and eyebrows | #1434 |
 | Stats | A card per number | #1436 |
 
 ---

@@ -1166,6 +1166,48 @@ function singSpotlight(width: number): Make {
 	};
 }
 
+/** The Library tab's filter Spotlight (#1434) as a guest taps Library from Queue: Sing's own `spot-in`, the tab's only
+ *  motion. Its library is served from a fixture, so three ready rows need no worker. */
+function librarySpotlight(width: number): Make {
+	return (browser, world) => {
+		let maya: Page | undefined;
+		return {
+			name: `phone-library-spotlight-${width}`,
+			what: `Phone ${width}: tapping the Library tab from Queue, the filter Spotlight fades in from scale(.98) over --motion-base`,
+			stepMs: 12,
+			scale: 1,
+			columns: 6,
+			open: async (opts) => {
+				maya ??= await world.openPhone(`Lib${++joins}`);
+				const page = await asSinger(browser, world, opts, maya, width);
+				if (width === 320) await page.setViewportSize({ width, height: 568 });
+				const library = ['Neon Rain', 'Paper Moons', 'Velvet'].map((title, i) => ({
+					id: `fx${i}`,
+					source: 'youtube',
+					sourceRef: `fx-${i}`,
+					title,
+					artist: 'Harbor Lights',
+					durationSec: 200,
+					stemStatus: 'ready',
+					lyricsStatus: 'ready',
+					instrumentalRef: `derived/stems/fx${i}-instrumental.flac`
+				}));
+				await page.route('**/api/library', (r) => r.fulfill({ json: { library, tags: {}, processing: [] } }));
+				await page.goto('/queue');
+				await openQueue(page);
+				await page.evaluate(() => document.fonts.ready.then(() => true));
+				return page;
+			},
+			trigger: async (page) => {
+				await page.locator(SEL.tab).filter({ hasText: 'Library' }).first().click();
+				await page.locator('.library-page .field-slot .spotlight').waitFor({ state: 'attached' });
+			},
+			only: '.library-page .field-slot .spotlight',
+			subject: '.library-page .field-slot .spotlight'
+		};
+	};
+}
+
 /** The one `vite dev` every story row shares; the rows run serially in one worker (see their describe below). */
 let storyGallery: Promise<Gallery> | undefined;
 
@@ -1326,6 +1368,8 @@ const SCENARIOS: Record<string, Make> = {
 	'phone-sing-widen-320': singWiden(320),
 	'phone-sing-spotlight-390': singSpotlight(390),
 	'phone-sing-spotlight-320': singSpotlight(320),
+	'phone-library-spotlight-390': librarySpotlight(390),
+	'phone-library-spotlight-320': librarySpotlight(320),
 	'phone-song-didnt-play-390': songDidntPlay(390),
 	'phone-song-didnt-play-320': songDidntPlay(320),
 	'tv-copy-chip-wake': tvCopyChip('wake'),
