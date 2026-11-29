@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { invalidateAll } from '$app/navigation';
-	import type { ServerEvent, QueueEntry, Media, PublicSinger, TvShow } from '$lib/contract';
+	import type { ServerEvent, QueueEntry, Media, PublicSinger, TvShow, UpForGrabsSong } from '$lib/contract';
 	import {
 		chosenCandidate,
 		isPlayable,
@@ -73,6 +73,8 @@
 	let liveStatus = $state<Map<string, Extract<ServerEvent, { type: 'media:status' }>>>(new Map());
 	// Whether anything connected can make karaoke (`queue:sync`'s `canMake`), so the lobby says so before anyone picks.
 	let canMake = $state(true);
+	// Up for grabs (`queue:sync`'s `upForGrabs`): absent means none, so every sync replaces it.
+	let grabs = $state<UpForGrabsSong[]>([]);
 	let connected = $state(false);
 	// ONE TV PER ROOM: whether this screen holds the room's seat (`tv:seat`); null until the server says, which it does
 	// on connect. A COPY (`false`) shows the same stage, muted and sending no telemetry, so it can neither end the song
@@ -496,6 +498,7 @@
 			if (e.online) online = e.online;
 			if (e.away) away = e.away;
 			if (e.canMake !== undefined) canMake = e.canMake;
+			grabs = e.upForGrabs ?? [];
 		}
 		if (e.type === 'singer:presence') {
 			online = e.online;
@@ -1140,6 +1143,8 @@
 			unreachable={joinUnreachable}
 			roomCode={data.roomCode}
 			join={isCopy ? copyChip : undefined}
+			grabs={grabs}
+			grabsOn={settings.room.upForGrabs}
 		/>
 	{:else if board && TvBoard}
 		<TvBoard

@@ -266,6 +266,8 @@ export interface RoomSettings {
 	/** Whether the TV cues the room in on the chorus and draws its lines in the room's colour (proposal 38). ON by
 	 *  default. */
 	tvChorus: boolean;
+	/** "Suggest songs when nobody's queued": Up for grabs in the TV lobby (proposal 42). ON by default. */
+	upForGrabs: boolean;
 }
 
 export const MIN_SONG_INTRO_MS = 500;
@@ -294,7 +296,8 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
 	loudnessNormalization: false,
 	presenceGraceMinutes: DEFAULT_PRESENCE_GRACE_MINUTES,
 	tvReactions: true,
-	tvChorus: true
+	tvChorus: true,
+	upForGrabs: true
 };
 
 /** The hold the TV applies: 0 when the intro is off, which the controller's hard-cut branch handles. */
@@ -336,7 +339,8 @@ const ROOM_FIELD_RULES: FieldRules<RoomSettings> = {
 	// 0 IS a real choice (no grace at all), so it is a bound, not a rejected value.
 	presenceGraceMinutes: clampedInt(MIN_PRESENCE_GRACE_MINUTES, MAX_PRESENCE_GRACE_MINUTES),
 	tvReactions: keptBoolean,
-	tvChorus: keptBoolean
+	tvChorus: keptBoolean,
+	upForGrabs: keptBoolean
 };
 
 /** Coerce a partial/untrusted object to valid RoomSettings, falling back per-field. */

@@ -262,7 +262,9 @@ export const roomSettings = sqliteTable('room_settings', {
 	// NOT NULL default true: reactions ship ON, so an existing room upgrades to having them.
 	tvReactions: integer('tv_reactions', { mode: 'boolean' }).notNull().default(true),
 	// NOT NULL default true: the chorus cue ships ON, so an existing room upgrades to having it.
-	tvChorus: integer('tv_chorus', { mode: 'boolean' }).notNull().default(true)
+	tvChorus: integer('tv_chorus', { mode: 'boolean' }).notNull().default(true),
+	// NOT NULL default true: Up for grabs ships ON, so an existing room upgrades to having it.
+	upForGrabs: integer('up_for_grabs', { mode: 'boolean' }).notNull().default(true)
 });
 
 export const jobs = sqliteTable(

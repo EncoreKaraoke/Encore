@@ -26,6 +26,9 @@ test('the room gold holds the TV text bar on every stage, at rest and at the ree
 	for (const level of [1, 0.66, 0.62])
 		for (const bg of stages)
 			expect(contrastRatio(over(level, bg), bg), `${gold} at ${level} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+	// Up for grabs in the lobby is the same gold, written out because /tv ships no shared token for it (proposal 42).
+	const lobby = readFileSync(join(import.meta.dir, '../../../../src/lib/tv/TvLobby.svelte'), 'utf8');
+	expect(lobby.match(/\.grabs \{[^}]*color: (#[0-9a-f]{6});/)?.[1]).toBe(gold);
 });
 
 const lines = (...texts: string[]) => texts.map((text) => ({ text }));

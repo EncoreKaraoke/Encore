@@ -5,8 +5,13 @@
 	import { lobbyLine, type RosterMember } from './screen';
 	import { processStageLabelAscii } from '$lib/phrasing/process-phrasing';
 	import { joinAddressLabel } from './join-address';
+	import type { UpForGrabsSong } from '$lib/contract';
 
 	interface Props {
+		/** Up for grabs (proposal 42): ready songs the room can take, under the line. */
+		grabs?: UpForGrabsSong[];
+		/** The host's switch: while on, the row's height is held even when empty, so the songs come and go with CLS 0. */
+		grabsOn?: boolean;
 		qrDataUrl: string;
 		joinUrl: string;
 		/** Present singers, already capped + ordered by `lobbyRoster`. */
@@ -30,6 +35,8 @@
 	}
 
 	let {
+		grabs = [],
+		grabsOn = false,
 		qrDataUrl,
 		joinUrl,
 		roster,
@@ -69,6 +76,9 @@
 
 	// The line under the headline, in `screen.ts` so a unit test can read every wording of it.
 	const sub = $derived(lobbyLine(count, processing, overdue, stuck?.next));
+	// The last songs shown stay in the row while it fades out, so it never empties before it is gone.
+	const kept = { songs: [] as UpForGrabsSong[] };
+	const shown = $derived(grabs.length ? (kept.songs = grabs) : kept.songs);
 </script>
 
 <!--
@@ -87,6 +97,12 @@
 				<h1>{headline}</h1>
 				<p class="sub">{sub}</p>
 			</div>
+			{#if grabsOn}
+				<div class={['grabs', { on: grabs.length }]} data-testid="up-for-grabs">
+					<span class="code-l">Up for grabs</span>
+					{#each shown as s (s.mediaId)}<span class="grab"><b>{s.title}</b>{s.artist}</span>{/each}
+				</div>
+			{/if}
 			{#if join}
 				{@render join()}
 			{:else}
@@ -179,6 +195,38 @@
 	}
 	.stack :global(.hero) {
 		margin-top: 2.8vh;
+	}
+	/* Up for grabs: a fixed height, so the songs fading in or out move nothing. The room gold is the chorus's
+	   (`--reel-room` in LyricsOverlay; chorus.test.ts holds the two equal). */
+	/* ONE line, title then artist: the 720p lobby has no second line to spare. */
+	.grabs {
+		display: flex;
+		align-items: baseline;
+		gap: calc(var(--tv-label) * 1.2);
+		height: calc(var(--tv-label) * 1.4);
+		margin-top: 1.2vh;
+		color: #ffdf7a;
+		white-space: nowrap;
+		opacity: 0;
+	}
+	.grabs.on {
+		opacity: 1;
+	}
+	.grab {
+		font-size: calc(var(--tv-label) * 0.8);
+		max-width: 24ch;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.grab b {
+		font-size: 1.25em;
+		font-weight: 800;
+		margin-right: 0.3em;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.grabs {
+			transition: opacity var(--motion-slow);
+		}
 	}
 	/* Same rule as attract's `.jt-url`: an address is ONE unbreakable token, sized to fit rather than wrapped. */
 	.url {

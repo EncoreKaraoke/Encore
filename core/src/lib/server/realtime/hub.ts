@@ -9,7 +9,8 @@ import type {
 	PublicSinger,
 	EffectiveSettings,
 	Ordering,
-	QueueOp
+	QueueOp,
+	UpForGrabsSong
 } from '../../contract';
 import { canRetryPlay, singHistoryFrom } from '../../contract';
 import type { AuthoritativeState } from '../state/store';
@@ -51,6 +52,8 @@ export interface HubDeps {
 	canMake?: () => boolean;
 	/** Optional: whether anything connected can fetch a search result (`WorkerHub.canFetch`), for the sync. */
 	canFetch?: () => boolean;
+	/** Optional: Up for grabs for the lobby (`media/up-for-grabs.ts`); undefined leaves the field off the sync. */
+	upForGrabs?: () => UpForGrabsSong[] | undefined;
 	/** Optional: notified when the current entry CHANGES, for play tracking (retention's LRU signal). */
 	onNowPlaying?: (entry: { id: string; mediaId: string } | null) => void;
 	/** Stamp that a singer STARTED a song. MUST land BEFORE the reseq/broadcast that follow. Separate
@@ -356,7 +359,10 @@ export function orderingOf(deps: Pick<HubDeps, 'getSettings' | 'listSingers'>): 
  *  the library is `/api/library`'s job, and only its loudness levels ride along. */
 export function syncEvent(
 	state: AuthoritativeState,
-	deps?: Pick<HubDeps, 'mediaById' | 'listSingers' | 'listOnline' | 'listAway' | 'getSettings' | 'canMake' | 'canFetch'>
+	deps?: Pick<
+		HubDeps,
+		'mediaById' | 'listSingers' | 'listOnline' | 'listAway' | 'getSettings' | 'canMake' | 'canFetch' | 'upForGrabs'
+	>
 ): Extract<ServerEvent, { type: 'queue:sync' }> {
 	return {
 		type: 'queue:sync',
@@ -369,6 +375,7 @@ export function syncEvent(
 		away: deps?.listAway?.(),
 		settings: deps?.getSettings?.(),
 		canMake: deps?.canMake?.(),
-		canFetch: deps?.canFetch?.()
+		canFetch: deps?.canFetch?.(),
+		upForGrabs: deps?.upForGrabs?.()
 	};
 }

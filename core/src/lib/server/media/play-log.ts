@@ -86,9 +86,9 @@ export class PlayLog {
 	}
 
 	/** Every play at or after `since`, oldest first. */
-	since(since: number): { entryId: string; at: number }[] {
+	since(since: number): { entryId: string; mediaId: string; at: number }[] {
 		return this.#db
-			.select({ entryId: plays.entryId, at: plays.at })
+			.select({ entryId: plays.entryId, mediaId: plays.mediaId, at: plays.at })
 			.from(plays)
 			.where(gte(plays.at, since))
 			.orderBy(plays.at)
