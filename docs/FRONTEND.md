@@ -145,9 +145,7 @@ not a shipped surface, and the type ladder does not reach it. Restyling it to 12
 that would imply the rest of the file is governed too.
 A third former breach — the badge chip, at 10.4px and 9.92px on the narrowest phone, carrying whole sentences —
 was lifted onto the floor, and the `≤380px` arm keeps its padding claw-back and no longer shrinks type.
-`--ph-text-base` and `--ph-text-2xl` are FIXED POINTS: base because of the 16px control floor above, and 2xl
-because the join wordmark's flight scales by base ÷ 2xl written as the literal `scale(0.667)` (CSS cannot
-divide one length by another), so moving either lands the mark between rungs with nothing to catch it.
+`--ph-text-base` is a FIXED POINT because of the 16px control floor above.
 **The ladder ends at 2xl.** `--ph-text-3xl` (2.6rem) is retired: its one caller, `/stats`' hero number, moved to
 the Spotlight's display rung `--type-display` when Stats went flat (#1436), and a rung declared and read by nothing
 is the defect the deleted `--shadow-md` and the refused 32px `--space` rung already name. Display sizes are the
@@ -800,6 +798,8 @@ Every phone route wears one header, ink on the ground with no surface, as in the
 | Sing (`/`)                                             | `PhoneHeader` | the "Encore" wordmark, your name and dot, the gear    | "Encore"               |
 | a tab (`/queue`, `/library`)                           | `PhoneHeader` | the same                                              | the tab's name, hidden |
 | a page (settings scopes, `/host`, `/stats`, `/song/…`) | `PageHeader`  | the back arrow, the title and its note                | the title              |
+| the join landing (both steps)                          | `PhoneHeader` | the wordmark, the name end empty                      | "Encore"               |
+| the error page                                         | its own copy  | `PageHeader`'s back arrow and title, in static markup | "Not found", or "Something went wrong" |
 
 - **The wordmark is drawn once and named by a visually hidden h1** (`.vh`): "Encore" on Sing, the tab's name on a
   tab, because the tab bar already shows where you are and the prototype draws no second title. The route announcer
@@ -840,10 +840,13 @@ and the dock ship as one sheet; every other surface's own `+layout.svelte` impor
 `tests/unit/routes/route-styles.test.ts` checks every page has one or the other.
 
 The root `+error.svelte` can import no stylesheet: the client loads that page on every route, so its CSS would load
-everywhere. Instead `hooks.server.ts` inlines `screens.css` as a `<style>` into any page that carries
-`data-error-page`, so a server-rendered error is styled on first paint and with JavaScript off (#1361); the page's
-own lazy import covers an error rendered on the client. `error-page-first-paint.spec.ts` checks it with JavaScript
-off. An error page has no dock, so it links back to the room itself: `/tv` from the TV, `/` from anywhere else.
+everywhere. Instead `hooks.server.ts` inlines `error-page.css` (which imports `screens.css`) as a `<style>` into any
+page that carries `data-error-page`, so a server-rendered error is styled on first paint and with JavaScript off
+(#1361); the page's own lazy import covers an error rendered on the client. `error-page-first-paint.spec.ts` checks it
+with JavaScript off. An error page has no dock, so it links back to the room itself: `/tv` from the TV, `/` from
+anywhere else. Its top bar (#1466) is `PageHeader`'s back arrow and title drawn in the page's own markup, styled from
+`error-page.css`: `PageHeader` and its Button put ~17 KB gz of JS on `/tv`. The title says what happened ("Not
+found", "Something went wrong"), so the status code and the server's default message are not repeated.
 
 The router resolves routes on the server (`router.resolution: 'server'` in `vite.config.ts`, #1364). With the
 default, every route's entry JS carried a manifest of every page, about 47 B gzip per page, so each new page grew `/`,
@@ -1208,8 +1211,8 @@ Sing (`/`).
 
 ### The Sing tab
 
-`/` is one scrolling column, and unjoined it is the join screen instead (`JoinLanding`, which paints its
-own wordmark — the topbar is for joined singers only). `JoinLanding` is imported on demand there, so a joined phone
+`/` is one scrolling column, and unjoined it is the join screen instead (`JoinLanding`, which draws the same
+`PhoneHeader` with no name, #1466). `JoinLanding` is imported on demand there, so a joined phone
 never downloads the join screen's CSS (about 1.8 KB gz, CLAIM 13). Joined, it is the Spotlight, with Your songs under it
 while the box is empty and the result groups once it is not. The rotation and the library rows it used to carry are the other two tabs now.
 
@@ -1675,15 +1678,10 @@ What the two panes put on state and markup:
   as a direct child of `.app-shell` with NO `main` at all, so the gate has two hosts and neither of them may
   state its placement — see the placement rule below.
 
-The wordmark's flight is `transform` ALONE, because the repo animates transform and opacity and nothing else: the
-shrink cannot be a `font-size` and the move cannot be a margin. Both states write the same two functions in the
-same order, or the browser interpolates matrices instead of per-function, and `transform-origin: left top` pulls
-the shrink toward the corner the mark is heading for — a centre origin drifts the top-left corner off the gutter.
-The header is a grid with two NAMED ROWS whose brand band is RESERVED, so its height does not depend on which
-pane is open and nothing below it moves as the mark flies; a per-pane padding would move the mark by changing
-LAYOUT instead. `container-type: inline-size` is there for the centring, which needs the CONTAINER's width,
-because a percentage inside a `transform` resolves against the transformed element itself. Step 2's scale factor
-is `--ph-text-base` over `--ph-text-2xl` written as a RATIO, because CSS cannot divide one length by another.
+The top bar is Sing's own `PhoneHeader` with the name end empty (#1466), on both panes, so the wordmark sits where
+Sing's does and joining moves nothing in it (`shot/top-bar` compares the boxes at 390, 320 and 320 with 200% text).
+The centred hero wordmark that flew to the bar on the identity pane is gone with its own header. Under the bar, the
+code pane's lede sits on the column's gutter.
 
 THE GATE'S PLACEMENT IS ONE DECISION IN ONE PLACE, and that place is this component's stylesheet: below
 `--bp-md` the gate fills its host; from 768 up `.app-shell:has(.join-main)` centres a 420px column. Because the gate has two hosts, the host is NEUTRALISED rather than trusted —

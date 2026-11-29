@@ -566,7 +566,7 @@
 <!-- TWO WHOLE BLOCKS, the join screen and the tab, never one `<main>` the join screen moves into: when a slow 401
 	replaces the placeholder (or a session is lost) the topbar goes, and a `<main>` that stayed would jump up under the
 	guest (CLS 0.074 at 390). A new block is an insertion, not a shift — the swap `/queue` and `/library` make. Unjoined,
-	there is no topbar: JoinLanding paints its own brand, so both would say "Encore" twice. -->
+	JoinLanding draws this same PhoneHeader itself, with no name (#1466), so the bar is where it is after the join. -->
 {#if status === 'not-joined'}
 	<main>
 		<!-- Loaded on demand: a joined phone opens Sing all night and never needs the join screen's ~1.8 KB gz of CSS. -->

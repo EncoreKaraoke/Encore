@@ -3,7 +3,7 @@ import { json, type Handle } from '@sveltejs/kit';
 import { fromOurOrigin, isJsonBody } from '$lib/server/http/same-origin';
 import { isHost } from '$lib/server/host-gate';
 // Server-only, so the string never reaches a client bundle.
-import screensCss from './screens.css?inline';
+import errorPageCss from './error-page.css?inline';
 
 /** Keyed on the MATCHED route, never the raw path, which a client can percent-encode past a prefix test. The route
  *  checks the host too; this is the second layer. */
@@ -30,5 +30,5 @@ function withErrorPageStyles({ html }: { html: string }): string {
 	// The whole rendered tag, not the bare word: text such as a guest's name can spell the word, never a raw `<div`.
 	if (!html.includes('<div class="app-shell" data-error-page=""')) return html;
 	// A function, so a `$` in the CSS is never read as a replacement pattern.
-	return html.replace('</head>', () => `<style>${screensCss}</style></head>`);
+	return html.replace('</head>', () => `<style>${errorPageCss}</style></head>`);
 }
