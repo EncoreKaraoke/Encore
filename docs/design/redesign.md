@@ -9,22 +9,24 @@ Contents: 0. Where it stands · 1. Screen inventory · 2. Design directions · 3
 
 ---
 
-## 0. Where it stands (audit of main `7b07e332`, Nov 29)
+## 0. Where it stands (main `261f367b`, Nov 29)
 
-Done: the tokens and the Spotlight primitive, Sing, the dock, the On deck card, You're up and Didn't play, join, the
-TV's Now singing band and singer pill, Tonight, the host page, and the settings section headings (#1432). Still open,
-in the order the room sees them:
+Done before this table: the tokens and the Spotlight primitive, Sing, the dock, the On deck card, You're up and Didn't
+play, join, the TV's Now singing band and singer pill, and Tonight. The table lists the rest: the three still open
+first, in the order the room sees them, then the seven that have merged.
 
-| Screen | What's missing | Issue |
-|---|---|---|
-| TV lobby and attract | The gradient, the said-twice copy, the two-pane split, and the operator warning on the stage | #1427 |
-| Phone header (every tab but Sing) | The old rounded `PageHeader` pill, where the spec has "Encore" and your name dot | #1428 |
-| Queue, Later rows and empty state | Bordered cards per turn, and the old empty state | #1429 |
-| TV notice: wouldn't play | The alarm look: red bar, triangle and wash | #1430 |
-| Sing while on deck | Nothing on Sing says you're next (T5) | #1431 |
-| Song page | A bordered card, eyebrows, and a card inside it | #1433 |
-| Library | Card rows with thumbnails, a "+" fill per row, and eyebrows | #1434 |
-| Stats | A card per number | #1436 |
+| Screen | What's missing | Issue | PR |
+|---|---|---|---|
+| TV lobby and attract | The gradient, the said-twice copy, the two-pane split, and the operator warning on the stage | #1427 | #1461, open |
+| TV notice: wouldn't play | The alarm look: red bar, triangle and wash | #1430 | #1458, open |
+| Library | Card rows with thumbnails, a "+" fill per row, and eyebrows | #1434 | #1457, open |
+| Phone header (every tab but Sing) | Done | #1428 | #1454, merged |
+| Queue, Later rows and empty state | Done | #1429 | #1462, merged |
+| Sing while on deck | Done | #1431 | #1456, merged |
+| Settings section headings | Done | #1432 | #1452, merged |
+| Song page | Done | #1433 | #1450, merged |
+| Host page | Done | #1435 | #1451, merged |
+| Stats | Done | #1436 | #1449, merged |
 
 ---
 
