@@ -162,7 +162,8 @@ test('a skip onto a warmed file that is already dead fails it at once: the notic
 		const t0 = Date.now();
 		await expect(r.tv.locator(SEL.stateError)).toContainText("Theo's song wouldn't play", { timeout: 5_000 });
 		expect(Date.now() - t0, 'the notice waited on something').toBeLessThan(2_000);
-		await expect(r.tv.locator(SEL.stateError)).toContainText('Up next - Ana');
+		await expect(r.tv.locator(SEL.stateError)).toContainText('Up next');
+		await expect(r.tv.locator(`${SEL.stateError} .up-name`)).toHaveText('Ana');
 		expect((await seen(r.tv)).cardTheo ?? 0, 'frames of "Now singing · Theo" for a file already known dead').toBe(0);
 		expect(fetches, 'the TV fetched Theo’s dead file again').toEqual([]);
 		// The room still moves on: Ana's card follows the notice.

@@ -937,7 +937,7 @@ function tvCopyOffline(width: number, height: number): Make {
 	};
 }
 
-/** A song that won't play (proposal 11): Maya skips, Theo's file is dead on this TV, and the "Skipped" takeover names
+/** A song that won't play (proposal 11): Maya skips, Theo's file is dead on this TV, and the "wouldn't play" takeover names
  *  whose song it was and who replaces it, then hands to Ana's "Now singing" card. It moves as #1018's handoff layer
  *  does: the layer fades in with the notice, and at the hand-off the scrim stays up while only the lines rise. Each run
  *  drains the room, and Theo takes his held turn off with the queue's ✕ so he can queue the song again. */
@@ -952,8 +952,8 @@ function songFailed(toCard: boolean): Make {
 		return {
 			name: toCard ? 'tv-song-failed-to-card' : 'tv-song-failed',
 			what: toCard
-				? 'TV 1920x1080: the hand-off as the Skipped notice clears to Ana’s "Now singing" card: the scrim stays up and only the new lines rise (--motion-slow)'
-				: 'TV 1920x1080: "Skipped · Theo’s song wouldn’t play · Up next - Ana" the moment a dead file comes up: the layer fades in and the lines rise (--motion-slow)',
+				? 'TV 1920x1080: the hand-off as the notice clears to Ana’s "Now singing" card: one band in her colour throughout, and only the new lines rise (--motion-slow)'
+				: 'TV 1920x1080: "Theo’s song wouldn’t play - Up next" over Ana in her band, the moment a dead file comes up: the layer fades in and the lines rise (--motion-slow)',
 			stepMs: 33,
 			scale: 0.5,
 			columns: 5,

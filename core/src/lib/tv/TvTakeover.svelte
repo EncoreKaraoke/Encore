@@ -72,24 +72,29 @@
 			{@const d = songDisplay(mediaOf(handoff.entry))}
 			{@const stop = nearestPaletteStop(singerColor(handoff.entry.singerId) ?? SINGER_COLORS[0])}
 			<!-- ONE BAND in the singer's colour across the stage (redesign step 8), inked in the stop's certified on_fill. -->
-			<div class="interstitial takeover state-next" style="--band:{stop.fill};--on-band:{stop.on_fill}">
+			<div class="interstitial takeover band state-next" style="--band:{stop.fill};--on-band:{stop.on_fill}">
 				<div class="up-label">{handoff.label}</div>
 				<div class="up-name hero-name">{singerName(handoff.entry.singerId)}</div>
 				<div class="up-song">
 					{d.title}{#if d.artist}<span class="up-artist-inline">{'\u00a0- '}{d.artist}</span>{/if}
 				</div>
 			</div>
+		{:else if cardKind === 'error' && skipNext}
+			<!-- A TURN CHANGE, not an alarm (#1430): what went, then whose turn it is, in the next singer's band. -->
+			{@const stop = nearestPaletteStop(singerColor(skipNext.singerId) ?? SINGER_COLORS[0])}
+			<div
+				class="interstitial takeover band state-error"
+				role="alert"
+				style="--band:{stop.fill};--on-band:{stop.on_fill}"
+			>
+				<div class="up-label">{notice} - {UP_NEXT}</div>
+				<div class="up-name hero-name">{singerName(skipNext.singerId)}</div>
+				<div class="up-song">{songDisplay(mediaOf(skipNext)).title}</div>
+			</div>
 		{:else if cardKind === 'error'}
-			<!-- Names what is GOING and what REPLACES it in one breath, so the room never wonders whose turn it is. -->
+			<!-- Nobody is next: the words alone, on the scrim. -->
 			<div class="interstitial takeover state-error" role="alert">
-				<div class="state-mark"><Icon name="warning" /></div>
-				<div class="up-label">Skipped</div>
 				<div class="up-song">{notice}</div>
-				{#if skipNext}
-					<div class="up-replaces">
-						{UP_NEXT} - {singerName(skipNext.singerId)} - {songDisplay(mediaOf(skipNext)).title}
-					</div>
-				{/if}
 			</div>
 		{:else if cardKind === 'waiting'}
 			<!-- A WAIT, not a failure: a bounded 3-step progress makes it read as finite, in words from
@@ -201,7 +206,7 @@
 		margin-bottom: var(--tv-space-2xs);
 	}
 
-	/* Colour is NEVER the only carrier: each takeover also keeps its own eyebrow, and error/processing a mark. */
+	/* Colour is NEVER the only carrier: each takeover says what it is in words, and processing keeps its mark. */
 	.takeover {
 		align-items: flex-start;
 		justify-content: center;
@@ -210,7 +215,7 @@
 		border-left: var(--tv-takeover-border) solid transparent;
 	}
 	/* A band across the middle of the stage, its colour and ink set inline from the singer's palette stop. */
-	.state-next.takeover {
+	.band.takeover {
 		inset: 30vh 0 auto;
 		min-height: 40vh;
 		padding-block: var(--tv-space-4xl);
@@ -218,8 +223,8 @@
 		background: var(--band);
 		color: var(--on-band);
 	}
-	.state-next .up-label,
-	.state-next .up-artist-inline {
+	.band .up-label,
+	.band .up-artist-inline {
 		color: inherit;
 	}
 	.hero-name {
@@ -227,26 +232,7 @@
 		font-weight: 900;
 		line-height: 1.02;
 	}
-	.state-next .up-song {
-		margin-top: 1.4vh;
-	}
-
-	.state-error.takeover {
-		border-left-color: var(--danger);
-		background: linear-gradient(90deg, color-mix(in srgb, var(--danger) 14%, transparent), transparent 55%);
-	}
-	.state-error .state-mark {
-		color: var(--danger);
-	}
-	.state-error .up-label {
-		color: var(--danger-ink);
-	}
-	.state-error .up-song {
-		color: var(--danger-ink);
-	}
-	.up-replaces {
-		font-size: var(--tv-name);
-		color: var(--ink-dim);
+	.band .up-song {
 		margin-top: 1.4vh;
 	}
 

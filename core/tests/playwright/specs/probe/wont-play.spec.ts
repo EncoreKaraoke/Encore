@@ -209,6 +209,11 @@ async function expectMovedOn(
 ) {
 	const notice = r.tv.locator(SEL.stateError);
 	await expect(notice).toContainText("Theo's song wouldn't play", { timeout: 12_000 });
+	// Read while the 4 s notice is surely up, before the shots: a turn change (#1430), "... - Up next" over the
+	// next singer's name in her band, and the room's words, never the browser's.
+	await expect(notice).toContainText("Theo's song wouldn't play - Up next");
+	await expect(notice.locator('.up-name')).toHaveText('Ana');
+	await expect(notice).not.toContainText(/Error|NotSupported|track would not play/);
 	if (shoot) {
 		await r.theo.getByTestId('song-didnt-play').waitFor();
 		await r.tv.waitForTimeout(800); // past the takeover's fade-in (--motion-slow), well inside the 4 s notice
@@ -223,9 +228,6 @@ async function expectMovedOn(
 		.toBeDefined();
 	const noticeAt = (await seen(r.tv)).notice!.at;
 	const failedAfterMs = noticeAt - t0;
-	await expect(notice).toContainText('Up next - Ana');
-	// The room's words, never the browser's.
-	await expect(notice).not.toContainText(/Error|NotSupported|track would not play/);
 	await expect.poll(async () => (await serverQueue(world.baseURL)).find((e) => e.id === theoId)?.status).toBe('queued');
 	const q = await serverQueue(world.baseURL);
 	const theoEntry = q.find((e) => e.id === theoId)!;
