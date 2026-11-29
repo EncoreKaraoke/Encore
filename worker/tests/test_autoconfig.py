@@ -458,7 +458,7 @@ def test_the_asr_compute_reaches_whisper(monkeypatch: pytest.MonkeyPatch) -> Non
 
     loaded: list[tuple[str, str, str]] = []
 
-    def load_model(ckpt: str, dev: str, compute_type: str) -> None:
+    def load_model(ckpt: str, dev: str, compute_type: str, threads: int) -> None:
         loaded.append((ckpt, dev, compute_type))
 
     monkeypatch.setitem(sys.modules, "whisperx", SimpleNamespace(load_model=load_model))

@@ -445,6 +445,7 @@ const CSV_COLUMNS = [
 	'backend',
 	'device',
 	'threads',
+	'vadThreads',
 	'concurrency',
 	'demucsJobs',
 	'asrCompute',

@@ -103,6 +103,8 @@ class Hello:
     #: stamps all three on every attempt this worker is assigned. Names and a count, never a host or path.
     device: str | None = None
     threads: int | None = None
+    #: torch threads for the pyannote models (whisperx's VAD, the diarizer), stamped beside `threads`.
+    vad_threads: int | None = None
     #: How many tracks torch demucs separates at once (its `-j`). Core accepts it in `WorkerProfile`.
     demucs_jobs: int | None = None
     #: whisper's compute type and whether the boot warm-up runs, the rest of the boot profile.
@@ -127,6 +129,7 @@ class Hello:
             backend=self.backend,
             device=self.device,
             threads=self.threads,
+            vadThreads=self.vad_threads,
             demucsJobs=self.demucs_jobs,
             asrCompute=self.asr_compute,
             warmup=self.warmup,

@@ -1050,6 +1050,30 @@ behind it no longer waits for that slot either. Pick-to-ready end to end moved w
 on 32 cores during the second pair, from other work), by far more than 4 s, so it is not the measure. All
 twelve songs reached ready with non-silent stems and lyrics.
 
+**Each in-process model gets its own torch thread count (#1416, proposal 40).** One count for every model
+was all the cores, which suits the alignment bundles: HuBERT-L's pass on Chosen took 46.7 s at 32 threads
+against 55.1 s at 16. It did not suit the pyannote models. whisperx runs pyannote's voice detection (VAD) over
+the whole vocal stem inside every transcription, and that pass was 5–12x slower at 32 threads than at 16. So
+`threads` stays the process value, and `vad_threads` is what the pyannote models run at: whisperx's VAD and
+the diarizer. Each such call goes through `mlrt.threads_for(k)`, which sets `torch.set_num_threads(k)` inside
+`ML_LOCK` and puts the process value back afterwards, on an exception too: the setting is process-wide, and
+the lock is what keeps it from changing under another model. Whisper itself runs on CTranslate2 with its own
+threads, passed explicitly (`ml.CT2_THREADS`, 4) so a library upgrade cannot move it unseen.
+
+The pick (`hardware.resolve_vad_threads`), first that applies:
+
+| setting | voice detection threads |
+| --- | --- |
+| `ENCORE_VAD_THREADS` | that count, for the pyannote models alone |
+| `ENCORE_THREADS` | that count: it sets every model, as before |
+| a GPU or MPS device | torch's own: the work is on the accelerator |
+| CPU, auto | half the cores, at most 16 (`VAD_THREADS_CAP`) |
+
+The auto rule comes from one 32-core aarch64 box; proposal 40's second PR measures the pick at boot instead.
+Both variables are refused at boot unless they are positive integers. `Hello` sends `vadThreads`, `handSet`
+names it when it was set by hand, core stamps it on every attempt (`job_attempts.vad_threads`), and the speed
+page's settings list shows it beside the torch threads.
+
 **Auto demucs `-j` is capped by RAM**: about 1 GB per pool worker on top of about 4 GB for the worker
 (`_demucs_ram_cap`, #1284's 7.6 GB at `-j 4` against 4.0 GB at `-j 1`), split between the jobs at once.
 

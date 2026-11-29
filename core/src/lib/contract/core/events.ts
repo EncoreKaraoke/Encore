@@ -274,6 +274,7 @@ export type WorkerMessage =
 			backend?: unknown;
 			device?: unknown;
 			threads?: unknown;
+			vadThreads?: unknown;
 			demucsJobs?: unknown;
 			asrCompute?: unknown;
 			warmup?: unknown;
@@ -398,6 +399,9 @@ export interface WorkerProfile {
 	 *  profile, diarization). NOT stems, which torch demucs runs in its own subprocess, nor whisperx, which
 	 *  sets its own. */
 	threads?: number;
+	/** torch threads for the pyannote models alone (whisperx's voice detection inside every transcription, and
+	 *  the diarizer), which are slower at every core than at half (proposal 40). */
+	vadThreads?: number;
 	/** How many chunks torch demucs separates at once (its `-j`), the knob that does move stems speed. */
 	demucsJobs?: number;
 	/** Jobs the worker runs at once (hello's `concurrency`). */
@@ -416,6 +420,7 @@ export const PROFILE_SETTINGS = [
 	'device',
 	'backend',
 	'threads',
+	'vadThreads',
 	'demucsJobs',
 	'concurrency',
 	'asrCompute',
@@ -425,11 +430,12 @@ export type ProfileSetting = (typeof PROFILE_SETTINGS)[number];
 
 /** The ones the worker picks from its hardware when not set by hand; any other keeps a fixed default. A
  *  worker change that makes a setting pick itself adds it here (demucsJobs: one per 8 cores, #1284;
- *  concurrency from cores and RAM, warmup from free RAM and disk). */
+ *  concurrency from cores and RAM, warmup from free RAM and disk, vadThreads from cores, proposal 40). */
 export const PICKED_AT_BOOT: readonly ProfileSetting[] = [
 	'device',
 	'backend',
 	'threads',
+	'vadThreads',
 	'demucsJobs',
 	'concurrency',
 	'asrCompute',

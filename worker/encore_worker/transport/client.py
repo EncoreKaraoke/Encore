@@ -75,6 +75,8 @@ class Client:
     device: str | None = None
     #: torch's intra-op threads (`hardware.Report.threads`), stamped on every attempt beside the device.
     threads: int | None = None
+    #: The pyannote models' torch threads (`hardware.resolve_vad_threads`), stamped beside `threads`.
+    vad_threads: int | None = None
     #: torch demucs `-j` from the boot profile (`hardware.resolve_profile`), stamped beside the threads.
     demucs_jobs: int | None = None
     #: The settings set by hand (`Config.hand_set`), read before boot filled in the picked ones.
@@ -258,6 +260,7 @@ class Client:
             backend=self.backend,
             device=self.device,
             threads=self.threads,
+            vad_threads=self.vad_threads,
             demucs_jobs=self.demucs_jobs,
             asr_compute=self.config.asr_compute,
             warmup=self.config.warmup,

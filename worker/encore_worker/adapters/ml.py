@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 from encore_worker.adapters.cli import OutOfMemory, looks_like_oom
 from encore_worker.adapters.ports import InfraFault, Transcribed
 from encore_worker.domain.document import Segment
-from encore_worker.host.mlrt import ML_LOCK
+from encore_worker.host.mlrt import ML_LOCK, threads_for
 
 #: (device, checkpoint) -> loaded handle. MODEL WEIGHTS ONLY, and it must never evict
 #: (docs/arch/04-alignment.md §3.1).
@@ -45,6 +45,10 @@ DEFAULT_ALIGN_MODEL = "HUBERT_ASR_LARGE"
 #: The ONE bundle that times a NON-LATIN language off a romanised target sequence, under the `mms-roman`
 #: arm. ITS WEIGHTS ARE CC-BY-NC, so it may not become anybody's default: docs/arch/04-alignment.md §9.1.
 MMS_ALIGN_MODEL = "MMS_FA"
+
+#: CTranslate2's threads for whisper itself, stated rather than left to whisperx's default (4 today), so an
+#: upgrade cannot move it unseen. 4 measured best on a 32-core box (docs/arch/05-worker.md §9.2).
+CT2_THREADS = 4
 
 
 def default_align_model(device: str) -> str:
@@ -516,10 +520,21 @@ class WhisperTranscriber:
     """`Transcriber` over whisperX's batched whisper — the ASR tier, and so the mandatory fallback: its
     output cannot be the wrong song and cannot be misplaced in time (docs/arch/04-alignment.md §3)."""
 
-    def __init__(self, *, device: str = "cpu", checkpoint: str = "base", compute: str | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        device: str = "cpu",
+        checkpoint: str = "base",
+        compute: str | None = None,
+        vad_threads: int = 0,
+    ) -> None:
         self._device = device
         self._checkpoint = checkpoint
         self._compute = compute
+        #: torch threads while transcribing: whisperx's pyannote VAD is the torch model in that call, and
+        #: whisper itself runs on CTranslate2's own `CT2_THREADS` (docs/arch/05-worker.md §9.2). 0 keeps the
+        #: process value.
+        self._vad_threads = vad_threads
 
     def _model(self) -> Any:
         def build() -> Any:
@@ -536,14 +551,14 @@ class WhisperTranscriber:
             # float32 everywhere but CUDA, where float16 is an optimisation; elsewhere it reads as a bad
             # transcription rather than as a wrong dtype.
             compute = self._compute or ("float16" if device == "cuda" else "float32")
-            return whisperx.load_model(self._checkpoint, device, compute_type=compute)
+            return whisperx.load_model(self._checkpoint, device, compute_type=compute, threads=CT2_THREADS)
 
         # Cached under the RESOLVED device, so asking for mps and getting cpu shares one handle.
         return _cached(transcriber_device(self._device), f"whisper:{self._checkpoint}", build)
 
     def warm(self) -> None:
         """Load (and fetch) the checkpoint and run it once on silence, ahead of the first song."""
-        with ML_LOCK:
+        with threads_for(self._vad_threads):
             import numpy as np  # noqa: PLC0415
 
             self._model().transcribe(np.zeros(_EMISSION_SAMPLE_RATE, dtype=np.float32), language=ENGLISH)
@@ -552,8 +567,8 @@ class WhisperTranscriber:
         """What was heard, AND IN WHICH LANGUAGE — whisper's own detection, the one language signal MEASURED
         from the recording (docs/arch/04-alignment.md §9). NOT defaulted to `"en"`: a backend that says
         nothing must stay distinguishable from one that heard English."""
-        # ML_LOCK covers LOADING AND RUNNING (docs/arch/05-worker.md §9.1).
-        with ML_LOCK:
+        # ML_LOCK covers LOADING AND RUNNING (docs/arch/05-worker.md §9.1); `threads_for` holds it.
+        with threads_for(self._vad_threads):
             import whisperx  # noqa: PLC0415
 
             audio = whisperx.load_audio(audio_path)
@@ -831,9 +846,13 @@ class PyannoteDiarizer:
     makes the `diarize` capability honest (docs/arch/05-worker.md §5).
     """
 
-    def __init__(self, *, device: str = "cpu", checkpoint: str = DIARIZE_CHECKPOINT) -> None:
+    def __init__(
+        self, *, device: str = "cpu", checkpoint: str = DIARIZE_CHECKPOINT, vad_threads: int = 0
+    ) -> None:
         self._device = device
         self._checkpoint = checkpoint
+        #: A pyannote model, so the VAD's threads (docs/arch/05-worker.md §9.2); 0 keeps the process value.
+        self._vad_threads = vad_threads
 
     @staticmethod
     def _preloaded(audio_path: str) -> dict[str, Any]:
@@ -851,8 +870,8 @@ class PyannoteDiarizer:
         return {"waveform": waveform, "sample_rate": int(rate)}
 
     def diarize(self, audio_path: str) -> Sequence[Segment]:
-        # ML_LOCK covers LOADING AND RUNNING (docs/arch/05-worker.md §9.1).
-        with ML_LOCK:
+        # ML_LOCK covers LOADING AND RUNNING (docs/arch/05-worker.md §9.1); `threads_for` holds it.
+        with threads_for(self._vad_threads):
 
             def build() -> Any:
                 try:
@@ -886,7 +905,7 @@ def asr_offline_gap(checkpoint: str) -> str | None:
 
 
 def build_transcriber(
-    *, device: str, checkpoint: str, compute: str | None = None
+    *, device: str, checkpoint: str, compute: str | None = None, vad_threads: int = 0
 ) -> WhisperTranscriber | None:
     """A transcriber, or None when this box has no whisperx. Never raises at build time: a box without it
     should not advertise `align` at all (docs/arch/05-worker.md §9.1)."""
@@ -894,7 +913,7 @@ def build_transcriber(
 
     if not module_available("whisperx"):
         return None
-    return WhisperTranscriber(device=device, checkpoint=checkpoint, compute=compute)
+    return WhisperTranscriber(device=device, checkpoint=checkpoint, compute=compute, vad_threads=vad_threads)
 
 
 def build_aligner(
@@ -920,9 +939,9 @@ def build_aligner(
     )
 
 
-def build_diarizer(*, device: str) -> PyannoteDiarizer | None:
+def build_diarizer(*, device: str, vad_threads: int = 0) -> PyannoteDiarizer | None:
     from encore_worker.host.hardware import module_available
 
     if not module_available("pyannote.audio"):
         return None
-    return PyannoteDiarizer(device=device)
+    return PyannoteDiarizer(device=device, vad_threads=vad_threads)

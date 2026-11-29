@@ -233,6 +233,23 @@ test('every attempt records the jobs at once, the demucs jobs, the speech comput
 	expect(facts).toContainEqual(['demucs jobs', '4 (auto)']);
 });
 
+test('the voice detection threads reach every attempt, the audit and /metrics, set by hand or picked (#1416)', () => {
+	const { hub, jobs, attempts } = harness();
+	jobs.enqueue('m1', 'stems', 0, T0);
+	hub.handle(hello({ ...PROFILE, threads: 32, vadThreads: 16, handSet: ['vadThreads'] }));
+	const [a] = attempts.byMedia('m1');
+	expect([a.threads, a.vadThreads, a.handSet]).toEqual([32, 16, 'vadThreads']);
+	const audit = toAudit(a);
+	expect(modelFacts(audit.models, audit.handSet)).toContainEqual(['voice detection threads', '16 (set by hand)']);
+	expect(workerFacts({ device: 'cpu', threads: 32, vadThreads: 16, handSet: [] }, null)).toContainEqual([
+		'voice detection threads',
+		'16 (auto)'
+	]);
+	// Bounded like `threads`: a junk value is dropped and the worker still joins.
+	expect(workerProfile({ vadThreads: -1 })).toEqual({});
+	expect(workerProfile({ vadThreads: 'lots' })).toEqual({});
+});
+
 test('a worker too old to say what it set by hand records null, not "all auto"', () => {
 	const { hub, jobs, attempts } = harness();
 	jobs.enqueue('m1', 'stems', 0, T0);
