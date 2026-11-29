@@ -35,11 +35,13 @@
 	let lastSent = 0;
 	let trailing: ReturnType<typeof setTimeout> | undefined;
 	let hold: ReturnType<typeof setTimeout> | undefined;
+	// While a drag is on, the room's echo of an earlier step must not pull the thumb back under the finger.
+	let dragging = false;
 
 	$effect(() => {
 		void level;
 		void scope;
-		draft = null;
+		if (!dragging) draft = null;
 	});
 
 	const pct = $derived(Math.round((draft ?? level ?? 0) * 100));
@@ -61,6 +63,7 @@
 		}
 	}
 	function onchange() {
+		dragging = false;
 		send(Number(range!.value));
 		hold = setTimeout(() => (draft = null), DRAFT_HOLD_MS);
 	}
@@ -115,6 +118,8 @@
 			aria-valuetext="Guide {pct}%"
 			oninput={oninput}
 			onchange={onchange}
+			onpointerdown={() => (dragging = true)}
+			onpointerup={() => (dragging = false)}
 			style:flex="1"
 			style:min-width="0"
 			style:height="var(--tap)"

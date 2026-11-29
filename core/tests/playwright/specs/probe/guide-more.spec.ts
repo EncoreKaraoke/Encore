@@ -113,8 +113,8 @@ test('More sets a fine guide level on the card and in the flood, and Room defaul
 		const flood = maya.getByTestId('youre-up-flood');
 		await expect(flood).toBeVisible({ timeout: 15_000 });
 		await flood.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-		await sendPlayerCommand(theo, { cmd: 'pause' });
-		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
+		// While the song PLAYS, so a rewind would show: the position only ever moves on.
+		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.positionSec).toBeGreaterThan(0);
 		const before = (await serverPlayback(world.baseURL)).state;
 		// The preset rode into the song.
 		expect(before.guideLevel).toBe(0.45);
@@ -127,8 +127,11 @@ test('More sets a fine guide level on the card and in the flood, and Room defaul
 		await expect(flood.getByRole('radio', { name: 'Full' })).toHaveAttribute('aria-checked', 'true');
 		// The TV keeps its place: a level change never rewinds the song.
 		const after = (await serverPlayback(world.baseURL)).state;
+		expect(after.isPlaying).toBe(true);
 		expect(after.positionSec).toBeGreaterThanOrEqual(before.positionSec);
 		expect(after.currentEntryId).toBe(before.currentEntryId);
+		// Paused from here on, so the 60 s song can't end mid-check.
+		await sendPlayerCommand(theo, { cmd: 'pause' });
 		// A tap beside the slider keeps the flood up.
 		const panel = flood.locator('[data-guide-more]');
 		const pb = (await panel.boundingBox())!;

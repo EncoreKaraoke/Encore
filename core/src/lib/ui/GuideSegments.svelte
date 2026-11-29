@@ -73,7 +73,15 @@
 <!-- INLINE, with no <style> block: the You're up flood renders these too, and SvelteKit would link a stylesheet of theirs
 	into every route (CLAIM 13). The global ring draws in `--focus`, which the group sets to the card's own ring colour:
 	on a lit card the default is under 3:1. The pill radius is inline, so it wins over the ring rule's. -->
-<div style:display="inline-flex" style:align-items="center">
+<!-- Wraps, so at 320 with the text doubled the More key drops under the three choices instead of off the screen (p15). -->
+<div
+	style:display="inline-flex"
+	style:flex-wrap="wrap"
+	style:justify-content="flex-end"
+	style:align-items="center"
+	style:row-gap="var(--step-8)"
+	style:min-width="0"
+>
 	<div
 		class="segments"
 		role="radiogroup"
