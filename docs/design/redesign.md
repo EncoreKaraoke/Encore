@@ -18,7 +18,6 @@ TV's Now singing band and singer pill, Tonight, and the host page. Still open, i
 |---|---|---|
 | TV lobby and attract | The gradient, the said-twice copy, the two-pane split, and the operator warning on the stage | #1427 |
 | Phone header (every tab but Sing) | The old rounded `PageHeader` pill, where the spec has "Encore" and your name dot | #1428 |
-| Queue, Later rows and empty state | Bordered cards per turn, and the old empty state | #1429 |
 | TV notice: wouldn't play | The alarm look: red bar, triangle and wash | #1430 |
 | Sing while on deck | Nothing on Sing says you're next (T5) | #1431 |
 | Settings, every scope | Uppercase `.grouphead` eyebrows | #1432 |
@@ -258,7 +257,7 @@ The step numbers are the ones `FRONTEND.md` and the PRs use.
 | 2 | **Tokens and the Spotlight primitive:** `--spot`/`--on-spot` role tokens from the singer stop; display rungs 34/56 and space 32/48 minted with `<Spotlight>` and its /components caller; `--chrome-blur` retired | S–M (~250) | `css-budget` (must shrink); the type and space ladder tests updated in the same PR; `gate:measured` CLAIM 1–5 unchanged | done, #1106 |
 | 3 | **Sing:** the search box is the Spotlight, with flat rows, one accent fill, no thumbnails or eyebrows, and a ✓ outline when queued | M, 2 PRs (rows; header) | keystroke → first result ≤ 300 ms; + → queued ≤ 100 ms at 1× and 4×; S3 on "Searching…"; G2 no ellipsis at 320 | done, #1107; "you're next" on Sing is #1431 |
 | 4 | **Dock:** one height, a now-line plus tabs; transport moves to the Queue Now row | S–M (~200) | `dock-cls`, `measured-dock`; skip → next strip ≤ 100 ms | done, #1155 |
-| 5 | **Queue and On deck:** the On deck card is the Spotlight at the top, with a compact Now row and a Later list | M (~350) | **G1 at 320** (the primary action between the header and the dock); `queue-list-still`; `on-deck-hold`; live screen = reloaded | the card is done (#1154); Later rows and the empty state are #1429 |
+| 5 | **Queue and On deck:** the On deck card is the Spotlight at the top, with a compact Now row and a Later list | M (~350) | **G1 at 320** (the primary action between the header and the dock); `queue-list-still`; `on-deck-hold`; live screen = reloaded | done: the card (#1154), Later rows and the empty state (#1429) |
 | 6 | **Your turn and Didn't play:** the flood, with the same controls in the same places; Didn't play gets one filled primary (Try again) | S–M (~250) | skip → "You're up" ≤ 300 ms and within 1.5 s of the TV (`handoff`); motion ≤ 400 ms; `p21-no-dead-ends` | done, #1156 |
 | 7 | **Join:** code and name in one Spotlight card, with the colour behind "change" | S (~150) | QR → name field ≤ 1000 ms at 4×; CLAIM 7 placement updated | done, #1157 |
 | 8 | **TV:** the card band and the singer pill with progress; no eyebrows | S–M (~250) | CLAIM 5 type floor, safe area, `tv-ascii-guard`; skip → card ≤ 300 ms; checklist 9 frame drops vs main | the stage is done (#1158); the lobby and attract are #1427, the wouldn't-play notice #1430 |

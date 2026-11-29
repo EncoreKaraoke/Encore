@@ -215,7 +215,7 @@
 	{#snippet child({ props })}
 		<div
 			{...props}
-			class={['qrow', 'proc', 'card', 'list-row', { pending, failed, stalled, moving, shifted: shift !== 0 }]}
+			class={['qrow', 'proc', 'list-row', { pending, failed, stalled, moving, shifted: shift !== 0 }]}
 			data-hold={hold?.turn}
 			style="--drag-y:{dragY}px; --row-shift:{shift}; --hold-top:{hold?.top ?? 0}px; --hold-from:{hold?.from ?? 0}px"
 		>
@@ -385,14 +385,16 @@
 		flex-wrap: wrap;
 		gap: var(--space-xs);
 	}
+	/* Flat, as QueueRow's `.qrow` (#1429): the two kinds share one list. */
 	.proc {
-		background: linear-gradient(var(--card), var(--card-tint));
-		border-color: var(--line-tint);
+		margin: 0;
+		padding: var(--step-8) 0;
+		min-height: 64px;
+		border-bottom: 1px solid var(--role-rule);
 	}
-	/* A dead process: the border reads as broken before the text does, matching the failure chip the search row
-	   shows for the same media, and the stage line takes the danger ink instead of the in-flight --warn. */
+	/* A dead process: the hairline and the stage line take the danger ink, matching the search row's failure chip. */
 	.proc.failed {
-		border-color: var(--danger-line);
+		border-bottom-color: var(--danger-line);
 	}
 	.stage.bad {
 		color: var(--danger-ink);
@@ -403,20 +405,12 @@
 	   itself still needs a Try again, and when a maker joins the card turns to "Couldn't make karaoke" and waits for
 	   that tap. With a maker, nothing will clear on its own, so every dead card takes `.proc.failed`, and a phone that
 	   missed the failure wears the same tone as one that heard it. The ink needs no rule at all: `.stage` is already --warn,
-	   so only the border is stated.
-	   SAME SPECIFICITY GAME AS `.proc.failed`: two classes, so it wins over `.pending`'s one-class border
-	   deliberately, and an unconfirmed stalled card keeps the pending SURFACE under a warn edge. */
+	   so only the hairline is stated. */
 	.proc.stalled {
-		border-color: var(--warn-line);
+		border-bottom-color: var(--warn-line);
 	}
-	/* The unconfirmed state is a warn tint on the CARD SURFACE, never a subtree opacity: an alpha here composites the
-	   stage line to 3.76:1 against a 4.5:1 floor and the singer dot to 2.57:1, and the value that clears AA is
-	   indistinguishable from 1.0. MUST STAY AFTER `.proc` so a pending card overrides its processing gradient;
-	   `.proc.failed`'s border wins on specificity, deliberately. Do not restore the opacity. */
-	.pending {
-		background: var(--warn-bg);
-		border-color: var(--warn-line);
-	}
+	/* An unconfirmed card says "adding…" in --warn, never a subtree opacity: an alpha composites the stage line to
+	   3.76:1 against a 4.5:1 floor and the singer dot to 2.57:1. Do not restore the opacity. */
 	.adding {
 		color: var(--warn);
 	}
@@ -511,8 +505,16 @@
 		transform: translateY(var(--drag-y, 0px));
 		position: relative;
 		z-index: var(--z-row-lifted);
-		border-color: var(--accent);
 		pointer-events: none;
+	}
+	.moving::before {
+		content: '';
+		position: absolute;
+		inset: 0 calc(-1 * var(--space-sm));
+		z-index: -1;
+		background: var(--card);
+		border: 1px solid var(--accent);
+		border-radius: var(--radius-sm);
 	}
 	/* The live sort, in the same terms QueueRow uses: `--row-shift` is a COUNT of rows and `--row-h` the one
 	   height the page measured at press time, so pixels stay out of the markup. The transition is GATED,
