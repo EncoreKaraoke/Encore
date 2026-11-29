@@ -256,14 +256,14 @@ onLinux('a second compose up starts over the 0644 database the first boot left, 
 		copyFileSync(join(CORE, '../docker/compose.yaml'), join(tmp, 'docker/compose.yaml'));
 		mkdirSync(join(tmp, 'bin'));
 		writeFileSync(join(tmp, 'bin/docker'), '#!/usr/bin/env bash\necho "RAN docker $*"\n', { mode: 0o755 });
-		const up = () => {
+		const up = (coreUid = process.getuid!()) => {
 			const r = Bun.spawnSync(['bash', join(tmp, 'dev.sh'), 'compose', 'up', '-d'], {
 				cwd: tmp,
 				env: {
 					PATH: `${join(tmp, 'bin')}:${process.env.PATH}`,
 					HOME: process.env.HOME,
 					ENCORE_TORCH_EXTRA: 'cpu',
-					ENCORE_TEST_CORE_UID: String(process.getuid!())
+					ENCORE_TEST_CORE_UID: String(coreUid)
 				}
 			});
 			return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
@@ -275,9 +275,11 @@ onLinux('a second compose up starts over the 0644 database the first boot left, 
 			writeFileSync(join(tmp, 'data', f), '', { mode: 0o644 });
 		expect(up()).toMatchObject({ code: 0, out: expect.stringContaining('RAN docker compose') }); // second boot
 
-		// A database core could not write is still refused, and nothing starts.
+		// A database core cannot write, and dev.sh cannot fix, is still refused, and nothing starts. Core is a uid this
+		// test neither is nor shares a group with: a member of core's group would legitimately chgrp and fix it (a CI
+		// runner whose gid equals its uid does), and root only chowns, which leaves a 0444 file unwritable.
 		chmodSync(join(tmp, 'data', 'encore.sqlite'), 0o444);
-		const refused = up();
+		const refused = up(2_147_483_000);
 		expect(refused.code).toBe(1);
 		expect(refused.out).not.toContain('RAN docker');
 		expect(refused.err).toContain(`cannot write ${join(tmp, 'data')}`);
