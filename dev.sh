@@ -95,7 +95,9 @@ if [ "${1:-}" = "compose" ]; then
 	starts=0
 	for arg in "$@"; do case "$arg" in up | run | create | start | restart) starts=1 ;; esac; done
 	if [ "$starts" = 1 ] && [ "$(uname -s)" = Linux ]; then
-		core_id=1000 # pinned to core.Dockerfile by core/tests/unit/server/container-layout.test.ts
+		# Pinned to core.Dockerfile by core/tests/unit/server/container-layout.test.ts. ENCORE_TEST_CORE_UID is for tests
+		# only: it names the test's own uid, so the full check runs on folders a CI runner (not uid 1000) can make.
+		core_id="${ENCORE_TEST_CORE_UID:-1000}"
 		# The host path compose will mount: the shell's value, else docker/.env's, else the default; a relative
 		# one resolves against docker/, the compose project directory.
 		bind_path() {
@@ -105,15 +107,17 @@ if [ "${1:-}" = "compose" ]; then
 			case "$v" in /*) ;; *) v="$ROOT/docker/$v" ;; esac
 			realpath -m -- "$v"
 		}
-		# Writable by uid 1000 through its owner, its group or other bits, for the folder and each file named.
+		# Usable by uid 1000 through its owner or its group bits: a folder needs write and search (wx), a file read and
+		# write (rw) — never x, or the 0644 database the first boot leaves would refuse every later start.
 		core_can_write() {
-			local p owner group mode
+			local p owner group mode need
 			for p in "$@"; do
 				[ -e "$p" ] || continue
 				read -r owner group mode < <(stat -c '%u %g %a' "$p")
 				mode=$((8#$mode))
-				if [ "$owner" = "$core_id" ] && [ $((mode & 8#300)) = $((8#300)) ]; then continue; fi
-				if [ "$group" = "$core_id" ] && [ $((mode & 8#030)) = $((8#030)) ]; then continue; fi
+				if [ -d "$p" ]; then need=3; else need=6; fi
+				if [ "$owner" = "$core_id" ] && [ $(((mode >> 6) & need)) = "$need" ]; then continue; fi
+				if [ "$group" = "$core_id" ] && [ $(((mode >> 3) & need)) = "$need" ]; then continue; fi
 				return 1
 			done
 		}

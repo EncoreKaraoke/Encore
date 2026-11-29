@@ -3,6 +3,7 @@
 // quick start (BE-01, BE-02) are pinned here, because no other test boots the container's layout.
 import { test, expect } from 'bun:test';
 import {
+	chmodSync,
 	copyFileSync,
 	existsSync,
 	mkdirSync,
@@ -198,7 +199,8 @@ test('dev.sh prepares the same two bind folders compose mounts, for the uid core
 	expect(compose.services.core!.volumes).toContain('${ENCORE_MEDIA_VOLUME:-../media}:/app/media');
 	expect(devSh).toContain('"$(bind_path ENCORE_DATA_VOLUME ../data)" "$(bind_path ENCORE_MEDIA_VOLUME ../media)"');
 	// The uid the Dockerfile's build check pins (the test above), so the two cannot drift apart.
-	expect(devSh).toMatch(/^\t\tcore_id=1000 /m);
+	// The test hook only ever replaces it in a test's own environment; unset, it is the Dockerfile's 1000.
+	expect(devSh).toContain('core_id="${ENCORE_TEST_CORE_UID:-1000}"');
 });
 
 // dev.sh prepares the folders on Linux only: Docker Desktop's file sharing on a Mac ignores host ownership.
@@ -240,6 +242,45 @@ onLinux('dev.sh compose up makes both folders, and starts only when uid 1000 can
 			expect(up.out).not.toContain('RAN docker');
 			expect(up.err).toContain(`sudo mkdir -p ${join(tmp, 'data')} ${join(tmp, 'media')} && sudo chown -R 1000:1000`);
 		}
+	} finally {
+		rmSync(tmp, { recursive: true, force: true });
+	}
+});
+
+onLinux('a second compose up starts over the 0644 database the first boot left, and a read-only one is refused', () => {
+	// ENCORE_TEST_CORE_UID makes this test's own uid stand in for core's 1000, so each case runs the full check.
+	const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'encore-devsh-')));
+	try {
+		mkdirSync(join(tmp, 'docker'));
+		copyFileSync(join(CORE, '../dev.sh'), join(tmp, 'dev.sh'));
+		copyFileSync(join(CORE, '../docker/compose.yaml'), join(tmp, 'docker/compose.yaml'));
+		mkdirSync(join(tmp, 'bin'));
+		writeFileSync(join(tmp, 'bin/docker'), '#!/usr/bin/env bash\necho "RAN docker $*"\n', { mode: 0o755 });
+		const up = () => {
+			const r = Bun.spawnSync(['bash', join(tmp, 'dev.sh'), 'compose', 'up', '-d'], {
+				cwd: tmp,
+				env: {
+					PATH: `${join(tmp, 'bin')}:${process.env.PATH}`,
+					HOME: process.env.HOME,
+					ENCORE_TORCH_EXTRA: 'cpu',
+					ENCORE_TEST_CORE_UID: String(process.getuid!())
+				}
+			});
+			return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
+		};
+
+		expect(up()).toMatchObject({ code: 0, out: expect.stringContaining('RAN docker compose') }); // first boot
+		// What the first boot leaves: the database and its WAL files, 0644, in 0755 folders.
+		for (const f of ['encore.sqlite', 'encore.sqlite-wal', 'encore.sqlite-shm'])
+			writeFileSync(join(tmp, 'data', f), '', { mode: 0o644 });
+		expect(up()).toMatchObject({ code: 0, out: expect.stringContaining('RAN docker compose') }); // second boot
+
+		// A database core could not write is still refused, and nothing starts.
+		chmodSync(join(tmp, 'data', 'encore.sqlite'), 0o444);
+		const refused = up();
+		expect(refused.code).toBe(1);
+		expect(refused.out).not.toContain('RAN docker');
+		expect(refused.err).toContain(`cannot write ${join(tmp, 'data')}`);
 	} finally {
 		rmSync(tmp, { recursive: true, force: true });
 	}
