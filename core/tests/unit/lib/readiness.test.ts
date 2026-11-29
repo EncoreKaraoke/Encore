@@ -70,6 +70,21 @@ test('a live media:status wins over the catalog copy (the row responds to the ta
 	expect(displayReadiness(fresh, { status: 'ready' })).toBe('ready');
 });
 
+test('a phone that missed the ready frame shows the song ready once the catalog says so (#1071)', () => {
+	// The live map still holds the last in-flight frame; the next queue sync brings the singable catalog copy.
+	const singable = m({
+		stemStatus: 'ready',
+		lyricsStatus: 'ready',
+		instrumentalRef: 'derived/stems/m1-instrumental.flac',
+		songProfile: EMPTY_SONG_PROFILE
+	});
+	for (const status of ['queued', 'separating', 'aligning'] as const) {
+		expect(displayReadiness(singable, { status })).toBe('ready');
+		expect(queueCardKind(singable, { status })).toBe('plain');
+		expect(entryPlayable(singable, { status })).toBe(true);
+	}
+});
+
 test('a failed process READS as failed, so the singer learns the process died', () => {
 	// Falling through to the catalog reports 'unacquired', or 'processing' while stemStatus is mid-flight, which is what
 	// makes a dead process read "Making karaoke… 0%" forever with a four-second toast as the only failure signal.

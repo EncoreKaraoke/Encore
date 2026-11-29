@@ -998,7 +998,10 @@ which is the bug surviving its own fix while every `.proc` assertion keeps passi
 whether the rotation can ever play the entry**, the same question `nextPlayableEntryId` and the server's
 `nextPlayable` act on, so there are four:
 
-- `plain` — the turn will play (or the live status says it is about to). `QueueRow`.
+- `plain` — the turn will play (or the live status says it is about to). `QueueRow`. A catalog copy that is
+  singable wins over an in-flight live status, so a screen that missed the song's `ready` frame is corrected by
+  the next `queue:sync`, which the server sends when the song turns ready, without a reconnect (#1071,
+  `probe/missed-ready-frame`).
 - `processing` — something is making its karaoke. The only kind that draws a bar, and the only one that reads
   `status`/`pct`; an ABSENT live status is a real case there (the catalog says cooking, this phone holds no
   broadcast, reachable whenever `refreshLibrary()` throws) and `queued` is the least-committal honest stage for it.
