@@ -12,7 +12,7 @@ Contents: 0. Where it stands · 1. Screen inventory · 2. Design directions · 3
 ## 0. Where it stands (audit of main `7b07e332`, Nov 29)
 
 Done: the tokens and the Spotlight primitive, Sing, the dock, the On deck card, You're up and Didn't play, join, the
-TV's Now singing band and singer pill, and Tonight. Still open, in the order the room sees them:
+TV's Now singing band and singer pill, Tonight, and the host page. Still open, in the order the room sees them:
 
 | Screen | What's missing | Issue |
 |---|---|---|
@@ -24,7 +24,6 @@ TV's Now singing band and singer pill, and Tonight. Still open, in the order the
 | Settings, every scope | Uppercase `.grouphead` eyebrows | #1432 |
 | Song page | A bordered card, eyebrows, and a card inside it | #1433 |
 | Library | Card rows with thumbnails, a "+" fill per row, and eyebrows | #1434 |
-| Host page | A bordered card with two equal buttons | #1435 |
 | Stats | A card per number | #1436 |
 
 ---
@@ -263,7 +262,7 @@ The step numbers are the ones `FRONTEND.md` and the PRs use.
 | 6 | **Your turn and Didn't play:** the flood, with the same controls in the same places; Didn't play gets one filled primary (Try again) | S–M (~250) | skip → "You're up" ≤ 300 ms and within 1.5 s of the TV (`handoff`); motion ≤ 400 ms; `p21-no-dead-ends` | done, #1156 |
 | 7 | **Join:** code and name in one Spotlight card, with the colour behind "change" | S (~150) | QR → name field ≤ 1000 ms at 4×; CLAIM 7 placement updated | done, #1157 |
 | 8 | **TV:** the card band and the singer pill with progress; no eyebrows | S–M (~250) | CLAIM 5 type floor, safe area, `tv-ascii-guard`; skip → card ≤ 300 ms; checklist 9 frame drops vs main | the stage is done (#1158); the lobby and attract are #1427, the wouldn't-play notice #1430 |
-| 9 | **Settings and the rest:** the same primitives, no cards in cards | S each | `css-budget`; CLS 0 | open: the header #1428, settings #1432, the song page #1433, Library #1434, Host #1435, Stats #1436 |
+| 9 | **Settings and the rest:** the same primitives, no cards in cards | S each | `css-budget`; CLS 0 | open: the header #1428, settings #1432, the song page #1433, Library #1434, Stats #1436; Host is done (#1435) |
 
 Each step is its own PR, with phone and TV screenshots, GIFs for any motion, and the UI checklist. Owner rulings 3–5
 above were needed before steps 3, 4 and 5 respectively.

@@ -8,7 +8,6 @@
 	import PageHeader from '$lib/ui/PageHeader.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
-	import * as Card from '$lib/components/ui/card';
 	import * as Field from '$lib/components/ui/field';
 	import { safeNextPath } from '$lib/next-path';
 	import { forgetHost } from '$lib/stores/host';
@@ -85,45 +84,37 @@
 
 <main>
 	{#if data.host}
-		<Card.Root id="host-on">
-			<Card.Header>
-				<Card.Title role="heading" aria-level={2}>This phone is the host</Card.Title>
-				<Card.Description>It can change settings, see the metrics and delete songs for 30 days.</Card.Description>
-			</Card.Header>
-			<Card.Content>
-				<Button size="block" href={next}>Open settings</Button>
-				<Button variant="outline" size="block" disabled={busy} onclick={signOutAll}>Sign out every host phone</Button>
-			</Card.Content>
-		</Card.Root>
+		<!-- The screen's one lit surface, in the idle Spotlight look; Open settings is its one fill. -->
+		<div id="host-on" class="spot">
+			<h2>This phone is the host</h2>
+			<p>It can change settings, see the metrics and delete songs for 30 days.</p>
+			<Button size="block" href={next}>Open settings</Button>
+			<Button variant="ghost" size="block" disabled={busy} onclick={signOutAll}>Sign out every host phone</Button>
+		</div>
 
 		{#if people.length || resetError}
-			<Card.Root id="kept-people">
-				<Card.Header>
-					<Card.Title role="heading" aria-level={2}>Kept phones</Card.Title>
-					<Card.Description>
-						If someone lost their phone, or can't get back in as themselves, reset their phones. Every phone kept as
-						them is signed out and Encore forgets them, past nights included. They can tap Keep me again after their
-						next song.
-					</Card.Description>
-				</Card.Header>
-				<Card.Content>
-					<ul>
-						{#each people as person (person.id)}
-							<li>
-								<span class="who">
-									<span class="dot" style:background={person.color} aria-hidden="true"></span>
-									<span class="name">{person.displayName}</span>
-									<span class="phones">{person.phones === 1 ? '1 phone' : `${person.phones} phones`}</span>
-								</span>
-								<Button variant="outline" size="tap" onclick={() => (resetting = person)}>
-									Reset<span class="sr-only"> {person.displayName}'s</span> phones
-								</Button>
-							</li>
-						{/each}
-					</ul>
-					{#if resetError}<p class="err" role="alert">{resetError}</p>{/if}
-				</Card.Content>
-			</Card.Root>
+			<div id="kept-people" class="kept">
+				<h2>Kept phones</h2>
+				<p>
+					If someone lost their phone, or can't get back in as themselves, reset their phones. Every phone kept as them
+					is signed out and Encore forgets them, past nights included. They can tap Keep me again after their next song.
+				</p>
+				<ul>
+					{#each people as person (person.id)}
+						<li>
+							<span class="who">
+								<span class="dot" style:background={person.color} aria-hidden="true"></span>
+								<span class="name">{person.displayName}</span>
+								<span class="phones">{person.phones === 1 ? '1 phone' : `${person.phones} phones`}</span>
+							</span>
+							<Button variant="outline" size="tap" onclick={() => (resetting = person)}>
+								Reset<span class="sr-only"> {person.displayName}'s</span> phones
+							</Button>
+						</li>
+					{/each}
+				</ul>
+				{#if resetError}<p class="err" role="alert">{resetError}</p>{/if}
+			</div>
 		{/if}
 
 		<AlertDialog.Root open={resetting !== null} onOpenChange={(open) => !open && (resetting = null)}>
@@ -144,35 +135,31 @@
 			</AlertDialog.Content>
 		</AlertDialog.Root>
 	{:else}
-		<Card.Root id="host-off" class="host-off">
-			<Card.Header>
-				<Card.Title role="heading" aria-level={2}>Only the host can open this</Card.Title>
-				<Card.Description>
-					Host: open the link Encore showed when it started, on this phone. With Docker, it is in
-					<code>docker compose logs core</code>.
-				</Card.Description>
-			</Card.Header>
-			<Card.Content>
-				<form
-					onsubmit={(e) => {
-						e.preventDefault();
-						void unlock(key);
-					}}
-				>
-					<Field.Label for="host-key">Or paste the host key</Field.Label>
-					<Input id="host-key" type="password" autocomplete="off" bind:value={key} />
-					{#if error}<p class="err" role="alert">{error}</p>{/if}
-					<Button type="submit" size="block" disabled={busy || !key.trim()}>
-						{#if busy}Unlocking…{:else}Unlock{/if}
-					</Button>
-				</form>
-			</Card.Content>
-		</Card.Root>
+		<div id="host-off" class="spot">
+			<h2>Only the host can open this</h2>
+			<p>
+				Host: open the link Encore showed when it started, on this phone. With Docker, it is in
+				<code>docker compose logs core</code>.
+			</p>
+			<form
+				onsubmit={(e) => {
+					e.preventDefault();
+					void unlock(key);
+				}}
+			>
+				<Field.Label for="host-key">Or paste the host key</Field.Label>
+				<Input id="host-key" type="password" autocomplete="off" bind:value={key} />
+				{#if error}<p class="err" role="alert">{error}</p>{/if}
+				<Button type="submit" size="block" disabled={busy || !key.trim()}>
+					{#if busy}Unlocking…{:else}Unlock{/if}
+				</Button>
+			</form>
+		</div>
 	{/if}
 </main>
 
 <style>
-	/* `width`, so the column and not the copy sets the card's width and the two states line up. */
+	/* `width`, so the column and not the copy sets the width and the two states line up. */
 	main {
 		box-sizing: border-box;
 		width: 100%;
@@ -181,31 +168,51 @@
 		padding: var(--space-md) var(--space-2xl) calc(var(--dock-h, 0px) + 28px);
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-lg);
+		gap: var(--space-5xl);
 	}
-	main :global([data-slot='card-content']),
+	/* The idle Spotlight look, as settings draws the guest's host box: one lit surface, no card. */
+	.spot {
+		display: grid;
+		gap: var(--space-sm);
+		padding: var(--step-12) var(--step-16);
+		border-radius: var(--round-spot);
+		background: var(--role-raise);
+		box-shadow: inset 0 0 0 2px var(--spot);
+	}
+	.kept {
+		display: grid;
+		gap: var(--space-sm);
+	}
+	h2 {
+		margin: 0;
+		font-size: var(--type-title);
+	}
+	:is(.spot, .kept) > p:not(.err) {
+		margin: 0;
+		font-size: var(--type-meta);
+		color: var(--role-ink-dim);
+	}
 	form {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-sm);
-	}
-	main :global(.host-off) {
-		box-shadow: inset 0 0 0 2px var(--accent);
 	}
 	code {
 		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 		overflow-wrap: anywhere;
 	}
 	ul {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-sm);
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
+	/* Rows on the ground, split by the decorative rule. */
+	li + li {
+		border-top: 1px solid var(--role-rule);
+	}
 	/* Wraps the button under the name at 320 rather than breaking the name. */
 	li {
+		padding-block: var(--space-sm);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
