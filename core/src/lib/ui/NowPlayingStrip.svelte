@@ -102,9 +102,25 @@
 	const refocus = () => (cheerKey && !cheerKey.inert ? cheerKey : metaLink)?.focus();
 	function closeCheers() {
 		clearTimeout(cheerTimer);
+		moreOpen = false;
 		const had = cheering && !!strip?.contains(document.activeElement);
 		cheering = false;
 		if (had) void tick().then(refocus);
+	}
+	/* THE MORE SHEET (#1467): every reaction, a lazy chunk opened from the tray's More key. It takes the tray's place:
+	   the tray (and its timer) closes as the sheet opens, and closing the sheet gives the strip back with focus on
+	   the Cheer key. It closes with the tray's own conditions too (a song change, the link down). */
+	let Sheet = $state<typeof import('$lib/ui/ReactionSheet.svelte').default | undefined>();
+	let moreOpen = $state(false);
+	async function openMore() {
+		clearTimeout(cheerTimer);
+		Sheet ??= (await import('$lib/ui/ReactionSheet.svelte')).default;
+		cheering = false;
+		moreOpen = true;
+	}
+	function closeMore() {
+		moreOpen = false;
+		void tick().then(refocus);
 	}
 	function holdCheers() {
 		clearTimeout(cheerTimer);
@@ -148,6 +164,7 @@
 				holdCheers();
 				onreact(kind);
 			}}
+			onmore={() => void openMore()}
 			onclose={closeCheers}
 		/>
 	{:else}
@@ -220,6 +237,9 @@
 				>
 			</div>
 		{/if}
+	{/if}
+	{#if moreOpen && Sheet && canCheer && onreact}
+		<Sheet singerName={singerName} onreact={onreact} onclose={closeMore} />
 	{/if}
 </section>
 

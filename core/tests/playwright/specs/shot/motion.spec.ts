@@ -1386,7 +1386,7 @@ const SCENARIOS: Record<string, Make> = {
 	/** The Cheer key swaps the strip for the tray, in place and at the same height (`.rise-in`). */
 	'phone-cheers-open': fanDock(
 		'phone-cheers-open',
-		'Phone 390x844: tapping the Cheer key — the four reactions and ✕ rise into the strip in place (rise-in, --motion-base); the dock does not move',
+		'Phone 390x844: tapping the Cheer key — the four reactions, More and ✕ rise into the strip in place (rise-in, --motion-base); the dock does not move',
 		{
 			trigger: async (page) => {
 				await page.locator(SEL.npCheerKey).click();
@@ -1408,6 +1408,20 @@ const SCENARIOS: Record<string, Make> = {
 			},
 			only: STRIP_CONTENT,
 			subject: SEL.npStrip
+		}
+	),
+	/** More on the tray opens the sheet with every reaction (#1467): it rises from the bottom over a dim backdrop. */
+	'phone-cheers-more': fanDock(
+		'phone-cheers-more',
+		'Phone 390x844: More on the tray — the sheet with all 16 reactions rises from the bottom (sheet-up, --motion-base) over a dim backdrop; the dock does not move',
+		{
+			cheering: true,
+			trigger: async (page) => {
+				await page.locator('.cheers .more').click();
+				await page.locator('dialog.sheet').waitFor({ state: 'visible', timeout: 5_000 });
+			},
+			only: 'dialog.sheet',
+			subject: 'dialog.sheet'
 		}
 	),
 	/** The last song ends: the strip stays and reads "Nothing playing" with no transport. A cut. */
