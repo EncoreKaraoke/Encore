@@ -32,7 +32,7 @@ test('on deck: the card, the preset, and the key on the TV', async ({ world }, t
 		await openQueue(maya);
 		const deck = maya.locator('.deck:not(.up)');
 		await expect(deck).toBeVisible();
-		await expect(deck).toContainText('Not yet — let Ana go first');
+		await expect(deck.getByRole('button', { name: 'Not yet — let Ana go first' })).toHaveText('Let Ana go first');
 		await deck.getByRole('button', { name: /^Lower .+ by one semitone$/ }).click();
 		await deck.getByRole('button', { name: /^Lower .+ by one semitone$/ }).click();
 		await expect(deck).toContainText('Key · −2');

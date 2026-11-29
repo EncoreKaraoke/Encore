@@ -108,7 +108,7 @@ for (const [what, answer] of Object.entries(UNREACHABLE)) {
 			await phone.route('**/api/me', answer);
 			await phone.goto(path);
 			await expect(phone.getByText(SEL.unreachable)).toBeVisible({ timeout: 6_000 });
-			await expect(phone.getByText("Check you're on the party Wi-Fi.")).toBeVisible();
+			await expect(phone.getByRole('img', { name: "Check you're on the party Wi-Fi." })).toBeVisible();
 			// One cue for one state: the page carries the message, so the dock's bar does not say it a second time.
 			await expect(phone.getByText('Reconnecting…')).toHaveCount(0);
 			await phone.waitForTimeout(5_000 - 3_500);

@@ -1,6 +1,6 @@
 // "Everyone's up" (proposal 41, PR 1), in a real room: a TV and two phones. Maya is singing; Theo's song waits.
-// Theo taps **Make it everyone's** on his own row: his row reads "Everyone" with the room's gold dot, Maya's reads
-// "Everyone · from Theo" with no toggle (it is not hers), and the server holds the label. **Make it mine again** takes it
+// Theo presses the **Everyone** chip on his own row: his row reads "Everyone" with the room's gold dot, Maya's reads
+// "Everyone · from Theo" with no toggle (it is not hers), and the server holds the label. Pressing it again takes it
 // back. Then what host-only means, by hand on Maya's own socket: as a guest she is refused on Theo's song; signed in
 // as the host she may set it; and nobody, the host included, may flip the song on stage. The turn never moves.
 // See docs/FRONTEND.md § Everyone's up and docs/SERVER.md § The for-room op.
@@ -98,8 +98,10 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, the ho
 		// Only the owner's row offers it, and never on Sing.
 		await expect(mayaRow.locator(TOGGLE)).toHaveCount(0);
 		const toggle = theoRow.locator(TOGGLE);
-		await expect(toggle).toHaveText("Make it everyone's");
-		await expect(toggle).toHaveAccessibleName(/^Make it everyone's: .*believin/i);
+		// A toggle chip (#1468): one word, its state in aria-pressed.
+		await expect(toggle).toHaveText('Everyone');
+		await expect(toggle).toHaveAccessibleName(/^Everyone: .*believin/i);
+		await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 		// The tap floor, at the narrowest phone too, and the row's height does not change with the label.
 		const rowH = async () => (await theoRow.boundingBox())!.height;
 		// After the row's `pop-in`: `boundingBox()` includes transforms, so a box read mid-entry is scaled.
@@ -111,7 +113,7 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, the ho
 		// Theo marks it: his row and Maya's both say so, the server holds it, and nothing moved.
 		await toggle.click();
 		await expect(toggle).toBeFocused();
-		await expect(toggle).toHaveText('Make it mine again');
+		await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 		await expect(theoRow.locator('.who')).toHaveText(/^\s*Everyone/);
 		await expect(theoRow.locator('.who')).not.toContainText('from');
 		await expect(theoRow.locator('.who i.room')).toHaveCount(1);
@@ -129,7 +131,7 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, the ho
 
 		// ...and takes it back, by keyboard this time, from where focus already is.
 		await theo.keyboard.press('Enter');
-		await expect(toggle).toHaveText("Make it everyone's");
+		await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 		await expect.poll(flag).toBe(false);
 		await expect(theoRow.locator('.who')).toHaveText(/^\s*You/);
 		await expect(mayaRow.locator('.who')).toHaveText(/^\s*Theo/);

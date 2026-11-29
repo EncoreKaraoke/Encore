@@ -142,19 +142,18 @@
 	const keyShifted = $derived(facts.keyShifted);
 	const rangeText = $derived(facts.rangeText);
 	const octaves = $derived(facts.octaves);
-	const bandSentence = $derived(facts.bandSentence);
 	// Every fix is kept as a document; only the one showing is listed, and Undo walks the rest.
 	const candidates = $derived(
 		(media?.lyricsCandidates ?? []).filter((c) => c.textSource !== 'manual' || c.ref === media?.lyricsRef)
 	);
-	// The lyrics step finished and found none: the host is told why, and can still paste them (#1221).
+	// The lyrics step finished and found none: a "No lyrics" badge with why behind its (i), and Paste (#1221, #1468).
 	const noLyricsNote = $derived(
 		media?.lyricsStatus === 'ready' && !media.lyricsRef && !candidates.length
 			? lyricsNote === 'asr-offline'
-				? "No lyrics: the karaoke maker is offline and hasn't downloaded its speech model, so it couldn't listen for the words. Paste them and they'll be timed to the song."
+				? "The karaoke maker is offline and hasn't downloaded its speech model, so it couldn't listen for the words. Pasted lyrics are timed to the song."
 				: lyricsNote === 'asr-babble'
-					? "No lyrics: the karaoke maker listened but couldn't make out the words, so it showed none rather than wrong ones. Paste them and they'll be timed to the song."
-					: "No lyrics were found for this song. Paste them and they'll be timed to the song."
+					? "The karaoke maker listened but couldn't make out the words, so it showed none rather than wrong ones. Pasted lyrics are timed to the song."
+					: 'None were found for this song. Pasted lyrics are timed to the song.'
 			: undefined
 	);
 
@@ -235,12 +234,14 @@
 							>{rangeText}{#if octaves !== null}<span class="oct">{octaves} oct</span>{/if}</span
 						>
 					</div>
-					{#if bandSentence}<p class="band-sentence">{bandSentence}</p>{/if}
-					<RangeBar profile={profile} keyShift={keyShift} />
+					<RangeBar profile={profile} keyShift={keyShift} band={facts.band} />
 				{:else}
-					<!-- A singable song can have no measured range: the analysis needs a vocals stem. Say so, rather than drawing an
-							empty strip that reads as "range = zero". -->
-					<p class="band-sentence">No vocal range yet — that needs karaoke.</p>
+					<!-- A singable song can have no measured range: the analysis needs a vocals stem. Karaoke's sparkle says what
+							is missing, never an empty strip, which reads as "range = zero". -->
+					<div class="fact">
+						<span class="lab">Range</span>
+						<span class="val no-range"><Icon name="sparkle" label="No vocal range yet — that needs karaoke." /></span>
+					</div>
 				{/if}
 			</section>
 
@@ -384,10 +385,7 @@
 		font-weight: 500;
 		color: var(--ink-dim);
 	}
-	.band-sentence {
-		margin: 0;
-		font-size: var(--ph-text-xs);
-		line-height: var(--lh-normal);
+	.no-range {
 		color: var(--ink-dim);
 	}
 	/* A quiet section heading in sentence case, as on /queue: the redesign drops the uppercase eyebrows. */

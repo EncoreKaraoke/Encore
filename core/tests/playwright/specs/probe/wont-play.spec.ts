@@ -271,7 +271,7 @@ async function expectMovedOn(
 	expect((await seen(r.theo)).didntPlay!.at - t0, 'Theo’s sheet within 8 s of his song coming up').toBeLessThan(10_000);
 	await expect(sheet).toContainText('Your song didn’t play');
 	await expect(sheet).toContainText(/believin/i);
-	await expect(sheet).toContainText('You keep your spot.');
+	await expect(sheet).toHaveAccessibleName('Your song didn’t play. You keep your spot.');
 	await expect(sheet.getByTestId('didnt-play-retry')).toBeVisible();
 	await expect(sheet.getByTestId('didnt-play-pick')).toBeVisible();
 	expect(await filledNextSteps(r.theo), 'one filled next step, and it is Try again').toEqual(['didnt-play-retry']);
@@ -994,7 +994,7 @@ test('only Theo can lift his hold: Try again and Pick another from Ana, the TV o
 	}
 });
 
-test('Try again goes ahead of whoever is On deck, and Bo is told "Theo’s going first"', async ({ world }) => {
+test('Try again goes ahead of whoever is On deck, and Bo is told "Theo goes first"', async ({ world }) => {
 	// Proposal 11: the turn plays straight after the current song. Proposal 14: a singer who loses On deck through
 	// nobody's fault of theirs is told who goes first, on any tab.
 	const worker = await startFakeWorker(world);
@@ -1023,9 +1023,9 @@ test('Try again goes ahead of whoever is On deck, and Bo is told "Theo’s going
 		await theo.getByTestId('didnt-play-retry').click();
 		const theoId = (await theoEntry(world.baseURL))!.id;
 		await expect.poll(() => serverUpNext(world.baseURL)).toBe(theoId);
-		await expect(bo.getByText(/Theo’s going first/)).toBeVisible({ timeout: 8_000 });
+		await expect(bo.getByText(/Theo goes first/)).toBeVisible({ timeout: 8_000 });
 		// Only Bo lost On deck, so only Bo is told.
-		for (const p of [maya, ana, theo]) await expect(p.getByText(/going first/)).toHaveCount(0);
+		for (const p of [maya, ana, theo]) await expect(p.getByText(/goes first/)).toHaveCount(0);
 	} finally {
 		await worker.stop();
 	}

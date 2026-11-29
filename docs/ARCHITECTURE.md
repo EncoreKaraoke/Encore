@@ -432,7 +432,7 @@ with the original vocals", which is why it was renamed rather than reworded.
 ### Search sources
 
 A query with no `?source=` asks the **default set** — `ytmusic` + `local` + `spotify` — and `?source=`
-narrows. The phone has no picker for it: `Not it? Search everything` sends `?source=all`, and the Sing tab passes
+narrows. The phone has no picker for it: the `All` chip sends `?source=all`, and the Sing tab passes
 its own `/?source=` through for testing one source:
 
 | Source    | What it searches                                    | In the default set?                                                        |

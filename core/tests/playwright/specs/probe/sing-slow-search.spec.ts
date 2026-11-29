@@ -9,7 +9,7 @@ import { openBrowseFromHome } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
 const DELAY_MS = 400;
-const WIDEN = { name: /Not it\? Search everything/ };
+const WIDEN = { name: 'All: search everything' };
 
 /** Holds every /api/search answer DELAY_MS, and stamps when each one reaches the page and when rows first show. */
 async function slowSearch(page: Page, delayMs = DELAY_MS) {

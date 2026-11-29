@@ -60,7 +60,7 @@ test('a refusal releases the pending flag, since nothing is broadcast for one', 
 
 test('the control confirms the tap it received, and keeps a refused paste', () => {
 	// The pending rung comes FIRST, so it outranks the provenance labels while the re-time runs.
-	expect(reselect).toMatch(/\$derived\(\s*pending\s*\? 'Re-timing the words…'/);
+	expect(reselect).toMatch(/\$derived\(\s*pending\s*\? 'Re-timing…'/);
 	/* `open = false` is gone entirely: collapsing the disclosure on a refusal read as faint acceptance AND
 	   discarded the pasted verse. The guest opened it; the guest closes it. */
 	expect(reselect).not.toContain('open = false');

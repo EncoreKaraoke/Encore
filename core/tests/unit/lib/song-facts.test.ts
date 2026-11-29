@@ -66,7 +66,7 @@ test('an absent profile yields every fact null rather than throwing', () => {
 		expect(f.keyOriginal).toBe(null);
 		expect(f.rangeText).toBe(null);
 		expect(f.octaves).toBe(null);
-		expect(f.bandSentence).toBe(null);
+		expect(f.band).toBe(null);
 		expect(f.keyShifted).toBe(false);
 	}
 });

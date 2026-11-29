@@ -1,6 +1,6 @@
 // The Your songs row's sub-line, only what is not zero, in guest words; and the tab's cache, one singer's alone.
 import { test, expect, afterEach } from 'bun:test';
-import { cachedYourSongs, forgetYourSongs, loadYourSongs, yourSongLine, type YourSongs } from '$lib/your-songs';
+import { cachedYourSongs, forgetYourSongs, loadYourSongs, yourSongBadges, type YourSongs } from '$lib/your-songs';
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -67,22 +67,26 @@ test('an answer that lands after a Leave, or after a later load for someone else
 	expect(cachedYourSongs('bob')).toEqual({ songs: [], canKeep: true });
 });
 
-const row = (o: Partial<Parameters<typeof yourSongLine>[0]> = {}) =>
-	yourSongLine({ keyShift: null, guideLevel: null, sung: 0, saved: null, ...o });
+// The chips as a screen reader hears them, and as they show.
+const row = (o: Partial<Parameters<typeof yourSongBadges>[0]> = {}) =>
+	yourSongBadges({ keyShift: null, guideLevel: null, sung: 0, saved: null, ...o });
+const said = (o: Parameters<typeof row>[0]) => row(o).map((b) => b.label);
+const shown = (o: Parameters<typeof row>[0]) => row(o).map((b) => b.text);
 
-test('a saved song you never sang says so and nothing else', () => {
-	expect(row({ saved: { id: 's', savedAt: 1 } })).toBe('saved');
+test('a saved song you never sang is a heart and nothing else', () => {
+	expect(row({ saved: { id: 's', savedAt: 1 } })).toEqual([{ text: '', label: 'saved', icon: 'heart' }]);
 });
 
-test('the key reads in keys up or down, one key singular', () => {
-	expect(row({ keyShift: -2, sung: 3 })).toBe('2 keys down · sung 3 times');
-	expect(row({ keyShift: 1, sung: 1 })).toBe('1 key up · sung once');
+test('the key shows as −2 or +1 and says keys up or down, one key singular', () => {
+	expect(shown({ keyShift: -2, sung: 3 })).toEqual(['−2', '×3']);
+	expect(said({ keyShift: -2, sung: 3 })).toEqual(['2 keys down', 'sung 3 times']);
+	expect(said({ keyShift: 1, sung: 1 })).toEqual(['1 key up']);
 });
 
 test('the guide shows only when it is on, by its preset name', () => {
-	expect(row({ guideLevel: 0.3, sung: 1 })).toBe('guide low · sung once');
-	expect(row({ guideLevel: 1, sung: 1 })).toBe('guide full · sung once');
-	expect(row({ guideLevel: 0, sung: 1 })).toBe('sung once');
+	expect(said({ guideLevel: 0.3, sung: 1 })).toEqual(['guide low']);
+	expect(shown({ guideLevel: 1, sung: 1 })).toEqual(['Full']);
+	expect(said({ guideLevel: 0, sung: 1 })).toEqual([]);
 	// A level the song page's slider set between presets still says the guide is on.
-	expect(row({ guideLevel: 0.6, sung: 1 })).toBe('guide on · sung once');
+	expect(said({ guideLevel: 0.6, sung: 1 })).toEqual(['guide on']);
 });

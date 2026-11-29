@@ -162,8 +162,8 @@ test('silent when my OTHER song is On deck now: I still go next', () => {
 });
 
 test('the bumped notice names who goes first, never who moved it', () => {
-	expect(deckBumpNotice('Ana', true)).toBe('Ana’s going first. You’re next.');
-	expect(deckBumpNotice('Ana', false)).toBe('Ana’s going first. Your key is saved.');
+	expect(deckBumpNotice('Ana', true)).toBe('Ana goes first, then you');
+	expect(deckBumpNotice('Ana', false)).toBe('Ana goes first');
 });
 
 // ---- deckStep: one room update, as the layout applies it ---------------------------------------------------------

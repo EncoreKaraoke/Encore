@@ -2,7 +2,7 @@
 // gone: its choices returned the same rows and "Library" meant everything anyone had searched for. Six claims:
 //   1. At 390x844 and 320x568 the Spotlight holds the field alone: no `<select>` in the column, the field spans
 //      the card, and the card's only control with an empty box is the field.
-//   2. `Not it? Search everything` is the one way wider, and it lasts for ONE query: its tap re-runs the query
+//   2. The `All` chip is the one way wider, and it lasts for ONE query: its tap re-runs the query
 //      with `source=all`, and the next keystroke, or a clear, goes back to the route's default (no `source`).
 //   3. The narrowing filter is still reachable off-screen: `/?source=local` sends `source=local`, and the widen is
 //      still offered there, so a shared narrowed link is never a search with no way wider.
@@ -28,7 +28,7 @@ const shoot = async (page: Page, name: string) => {
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) });
 };
 
-const WIDEN = { name: /Not it\? Search everything/ };
+const WIDEN = { name: 'All: search everything' };
 
 /** The next /api/search the page sends for `q`, and the `source` it carries ('' for none). */
 function nextSearch(page: Page, q: string): Promise<string> {

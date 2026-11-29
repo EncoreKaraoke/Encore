@@ -27,7 +27,7 @@
 	class="didnt-play your-turn rise-in"
 	style="--singer:{singerColor}"
 	role="group"
-	aria-label={YOUR_SONG_DIDNT_PLAY}
+	aria-label="{YOUR_SONG_DIDNT_PLAY}. {KEEP_YOUR_SPOT}"
 	data-testid="song-didnt-play"
 	bind:clientHeight={height}
 >
@@ -49,7 +49,6 @@
 			onclick={onpick}>Pick another</Button
 		>
 	</div>
-	<p class="keep">{KEEP_YOUR_SPOT}</p>
 </div>
 
 <style>
@@ -109,10 +108,5 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-xs);
-	}
-	.keep {
-		margin: 0;
-		font-size: var(--ph-text-sm);
-		color: var(--ink-dim);
 	}
 </style>

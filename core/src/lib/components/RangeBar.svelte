@@ -9,8 +9,10 @@
 		profile?: SongProfile | null;
 		/** Current key shift in semitones — slides the whole range so the bar tracks the ± buttons. */
 		keyShift?: number;
+		/** The voice band the song sits in, labelled between the axis ends. */
+		band?: string | null;
 	}
-	let { profile = null, keyShift = 0 }: Props = $props();
+	let { profile = null, keyShift = 0, band = null }: Props = $props();
 
 	/* The band zones are a FIXED backdrop and never move with the shift: the axis is absolute pitch, and only
 	   the SONG moves across it. Precomputed as left/width percentages so the template does no arithmetic. */
@@ -79,7 +81,9 @@
 	</div>
 
 	<!-- Axis end labels, so the shading is not a mystery gradient. C2 and C6 are the fixed ends. -->
-	<div class="axis-ends"><span>C2</span><span>C6</span></div>
+	<div class="axis-ends">
+		<span>C2</span>{#if band}<span class="band">{band}</span>{/if}<span>C6</span>
+	</div>
 {/if}
 
 <style>
@@ -177,8 +181,15 @@
 		opacity: 0.28;
 	}
 
+	/* The band, in place of "Sits in alto range" (#1468): one word between the ends, at the row's reading size. */
+	.band {
+		font-size: var(--type-meta);
+		font-weight: 600;
+		color: var(--ink);
+	}
 	.axis-ends {
 		display: flex;
+		align-items: center;
 		justify-content: space-between;
 		/* 9.6px, BELOW the ladder's floor, and — unlike the radii above — NOT covered by the aria-hidden argument:
 			   this row is a SIBLING of `.rangebar` (which opens and closes in the markup above it), so "C2"/"C6" are

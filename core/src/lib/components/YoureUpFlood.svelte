@@ -17,7 +17,6 @@
 	import { Button } from '$lib/components/ui/button';
 
 	interface Props {
-		name: string;
 		title: string;
 		singerColor: string;
 		/** The playing entry (this phone's own), and what the room says about it. */
@@ -107,7 +106,6 @@
 		style:gap="var(--step-8)"
 		style:min-height="0"
 	>
-		<p style:margin="0" style:font-size="var(--type-title)" style:font-weight="700">{props.name}, grab the mic</p>
 		<p
 			bind:this={big}
 			style:margin="0"
@@ -174,19 +172,19 @@
 		/>
 	</div>
 
+	<!-- Queue's restart mark (#1468), in the flood's ink. -->
 	<button
 		type="button"
+		aria-label="Restart"
 		onclick={props.onrestart}
 		style:align-self="center"
+		style:display="grid"
+		style:place-items="center"
+		style:min-width="var(--tap)"
 		style:min-height="var(--tap)"
 		style:margin-top="var(--step-8)"
-		style:padding-inline="var(--step-16)"
 		style:border="0"
 		style:background="transparent"
-		style:color="inherit"
-		style:font="inherit"
-		style:font-weight="700"
-		style:text-decoration="underline"
-		style:text-underline-offset="3px">Restart</button
+		style:color="inherit"><Icon name="restart" size="1.5em" /></button
 	>
 </div>

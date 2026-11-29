@@ -52,10 +52,10 @@ test('with no maker, the idle Sing tab drops the promise to make karaoke for any
 	expect(home).toContain(
 		"{status === 'not-joined' ? 'Encore' : replacing ? 'Pick another · Encore' : 'Sing · Encore'}"
 	);
-	// Neither line until the verdict is known (library read + first queue sync), both in one reserved cell.
-	// `onlyReady` is no maker OR no fetcher (proposal 24): the promise is about search results.
-	expect(home).toMatch(/<span class:shown=\{verdictKnown && !onlyReady\}\s*>Find any song and we'll make/);
-	expect(home).toMatch(/<span class:shown=\{verdictKnown && onlyReady\}\s*>Only ready songs can play right now\./);
+	// The "Ready only" chip waits for the verdict (library read + first queue sync), beside the field (#1468).
+	// `onlyReady` is no maker OR no fetcher (proposal 24): search results can't be made.
+	expect(home).toContain('{#if !searchActive && verdictKnown && onlyReady}');
+	expect(home).toMatch(/<Badge variant="warn">Ready only<span class="vh">: only ready songs can play right now/);
 	expect(home).toContain('verdictKnown = room.libraryLoaded && (room.queue?.synced ?? false);');
 });
 

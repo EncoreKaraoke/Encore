@@ -77,12 +77,11 @@ test('a sung song comes back in its key, one + queues it there, and a saved song
 		// The search that queued it comes back with its results (#1259), and Your songs waits for an empty box.
 		await expect(theo.getByRole('heading', { name: YOURS })).toHaveCount(0);
 		await theo.getByRole('button', { name: 'Clear the search' }).click();
-		await expect(theo.locator(SEL.songRow, { hasText: caroline })).toContainText(
-			'2 keys down · guide low · sung once',
-			{
-				timeout: 60_000
-			}
-		);
+		// Chips (#1468): "−2" said as "2 keys down", a mic with "Low" said as "guide low"; once sung needs no chip.
+		await expect(theo.locator(SEL.songRow, { hasText: caroline })).toContainText('−22 keys down', {
+			timeout: 60_000
+		});
+		await expect(theo.locator(SEL.songRow, { hasText: caroline })).toContainText('Lowguide low');
 		expect((await mySongs(theo)).find((s) => s.sung > 0)?.keyShift).toBe(-2);
 
 		const prayer = await world.awaitDemoTrack('prayer');
@@ -94,7 +93,8 @@ test('a sung song comes back in its key, one + queues it there, and a saved song
 		await theo.goto('/');
 		await expect(theo.getByRole('heading', { name: YOURS })).toBeVisible();
 		const sung = theo.locator(SEL.songRow, { hasText: caroline });
-		await expect(sung).toContainText('2 keys down · guide low · sung once');
+		await expect(sung).toContainText('−22 keys down');
+		await expect(sung).toContainText('Lowguide low');
 		await expect(theo.locator(SEL.songRow, { hasText: prayer.title })).toContainText('saved');
 		// A guest who has sung can keep themselves, and the list says where it lives.
 		await expect(theo.getByRole('link', { name: 'Keep Theo' })).toHaveAttribute('href', '/settings/you');

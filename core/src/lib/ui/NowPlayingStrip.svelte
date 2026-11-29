@@ -30,9 +30,6 @@
 	import { processStageLabel } from '$lib/phrasing/process-phrasing';
 	import { tick } from 'svelte';
 
-	/** How long "<song> is in your songs" holds the line after a save. */
-	const SAVED_NOTE_MS = 2000;
-
 	let {
 		title,
 		singerName,
@@ -82,31 +79,6 @@
 		/** Save or unsave the song on stage. The layout flips `saved` at once and undoes it if the server refuses. */
 		onsave?: () => void;
 	} = $props();
-
-	/* "VALERIE IS IN YOUR SONGS" takes the line's words for 2 s after a save, in place and at the same height, so the
-	   tap is answered where the eye already is. A song change ends it, since it named the song before. */
-	let savedNote = $state(false);
-	let noteTimer: ReturnType<typeof setTimeout> | undefined;
-	function tapHeart() {
-		clearTimeout(noteTimer);
-		savedNote = !saved;
-		if (savedNote) noteTimer = setTimeout(() => (savedNote = false), SAVED_NOTE_MS);
-		onsave?.();
-	}
-	// A refused save is rolled back by the layout, and the note must not outlive it.
-	$effect(() => {
-		if (!saved) {
-			clearTimeout(noteTimer);
-			savedNote = false;
-		}
-	});
-	$effect(() => {
-		void entryId;
-		return () => {
-			clearTimeout(noteTimer);
-			savedNote = false;
-		};
-	});
 
 	const fraction = $derived(progressFraction(elapsedSec, durationSec));
 	/* Anything in the rotation gives the line something to say; "Ready when you are" and its Play only when a song can
@@ -189,8 +161,7 @@
 			{:else if hasSong}
 				<!-- The singer dot is the one place the phone repeats the TV's colour coding, so whose turn it is
 					survives a glance at a strip two lines tall. -->
-				<!-- Not in front of the note, which is about you, not the singer. -->
-				<span class="dot" hidden={savedNote || onDeck} style:background={singerColor ?? 'var(--accent)'}></span>
+				<span class="dot" hidden={onDeck} style:background={singerColor ?? 'var(--accent)'}></span>
 				<!-- ON DECK (#1431) leads the line, and who sings what stays: `.song` is the playing title to every reader of
 					it. Mounted empty, a live region whose words arrive, so a screen reader says it once. -->
 				<span class="next" role="status">{onDeck ? "You're next" : ''}</span>
@@ -198,13 +169,9 @@
 					singer's name is a different width (a layout shift on every phone at every song change). On deck is
 					keyed too, for the same reason. -->
 				{#key `${entryId}:${onDeck}`}
-					{#if savedNote}
-						<span class="song saved-note"><strong>{title ?? 'This song'}</strong> is in your songs</span>
-					{:else}
-						<span class="who">{singerName ?? 'Someone'}</span>
-						<span class="sep" aria-hidden="true">·</span>
-						<span class="song">{title ?? 'Untitled'}</span>
-					{/if}
+					<span class="who">{singerName ?? 'Someone'}</span>
+					<span class="sep" aria-hidden="true">·</span>
+					<span class="song">{title ?? 'Untitled'}</span>
 				{/key}
 			{:else if live}
 				<!-- `.status`, which WRAPS to two lines inside its box, never `.who`, which does not shrink: the waiting line
@@ -226,7 +193,7 @@
 					class="btn heart"
 					class:resting={saveResting}
 					class:saved={saved}
-					onclick={tapHeart}
+					onclick={() => onsave?.()}
 					inert={saveResting}
 					aria-pressed={saved}
 					aria-label="Save {title ?? 'this song'} to your songs"
@@ -402,10 +369,6 @@
 		color: var(--role-accent);
 		fill: currentColor;
 	}
-	.saved-note {
-		color: var(--role-ink);
-	}
-
 	/* The cheers' own surface, so the key reads as the way into them. */
 	.cheer-key {
 		background: var(--card2);

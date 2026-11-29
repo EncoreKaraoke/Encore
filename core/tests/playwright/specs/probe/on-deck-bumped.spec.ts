@@ -75,7 +75,7 @@ test('a song ahead finishing being made takes On deck, and Theo is told once, on
 			let last = '';
 			new MutationObserver(() => {
 				const t = [...document.querySelectorAll('[data-sonner-toast]')].map((e) => e.textContent ?? '').join('|');
-				if (t.includes('going first') && t !== last) w.__bumps.push(t);
+				if (t.includes('goes first') && t !== last) w.__bumps.push(t);
 				last = t;
 			}).observe(document.body, { subtree: true, childList: true, characterData: true });
 		});
@@ -83,13 +83,15 @@ test('a song ahead finishing being made takes On deck, and Theo is told once, on
 		worker = await startFakeWorker(world, { seconds: SECS });
 		// Ana's song is made, and it was ahead: the room moves On deck to her (fair), on main and here alike.
 		await expect(tv.locator('.upnext')).toContainText('Ana', { timeout: 90_000 });
-		const toast = theo.locator(TOAST, { hasText: 'going first' });
-		await expect(toast).toHaveText(/Ana’s going first\. You’re next\./);
+		const toast = theo.locator(TOAST, { hasText: 'goes first' });
+		await expect(toast).toHaveText(/Ana goes first, then you/);
 		await shoot('bumped', { tv, maya, theo, ana });
 		// The overlap meter: the toast's box against the dock's and the On deck card's, in px of shared area.
 		const overlap = await theo.evaluate(() => {
 			const box = (s: string) => document.querySelector(s)?.getBoundingClientRect() ?? null;
-			const t = [...document.querySelectorAll('[data-sonner-toast]')].find((e) => e.textContent?.includes('going'));
+			const t = [...document.querySelectorAll('[data-sonner-toast]')].find((e) =>
+				e.textContent?.includes('goes first')
+			);
 			const toastBox = t?.getBoundingClientRect() ?? null;
 			const area = (b: DOMRect | null) =>
 				!toastBox || !b
@@ -106,7 +108,7 @@ test('a song ahead finishing being made takes On deck, and Theo is told once, on
 		expect(overlap.toast, 'the toast is on screen').toBeTruthy();
 		expect(overlap).toMatchObject({ dock: 0, onDeck: 0 });
 		// Nobody else is told anything, and the line names who goes first, never who moved anything.
-		for (const p of [maya, ana]) await expect(p.locator(TOAST, { hasText: 'going first' })).toHaveCount(0);
+		for (const p of [maya, ana]) await expect(p.locator(TOAST, { hasText: 'goes first' })).toHaveCount(0);
 		// Once: the next room updates do not say it again.
 		await theo.waitForTimeout(5_000);
 		expect(await theo.evaluate(() => (window as unknown as { __bumps: string[] }).__bumps.length)).toBe(1);
@@ -117,7 +119,7 @@ test('a song ahead finishing being made takes On deck, and Theo is told once, on
 		await openQueue(theo);
 		await expect(theo.locator(ON_DECK)).toBeVisible({ timeout: 20_000 });
 		await expect(theo.locator(ON_DECK)).toContainText('−1');
-		await expect(theo.locator(TOAST, { hasText: 'going first' })).toHaveCount(0, { timeout: 10_000 });
+		await expect(theo.locator(TOAST, { hasText: 'goes first' })).toHaveCount(0, { timeout: 10_000 });
 		await shoot('after', { tv, maya, theo, ana });
 		// The heads-up buzz was RE-ARMED when he lost On deck: Ana's last 30 s buzz his phone again.
 		await expect(theo.locator(`.deck.heads-up ${ON_DECK}`)).toBeVisible({ timeout: SECS * 1000 });

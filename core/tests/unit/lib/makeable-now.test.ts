@@ -78,7 +78,7 @@ test('the room verdicts reach the tab, and the promise line needs both', () => {
 	// "See all ready songs" only when nothing ready matched, and LAST, after the rows and the widen, so it pushes nothing.
 	expect(home).toContain('{#if rawRows.some((m) => cantMakeRow(m)) && !readyResults.length && library.length}');
 	expect(home.indexOf('{#each cantView.shown')).toBeLessThan(home.indexOf('See all ready songs'));
-	expect(home.indexOf('Not it? Search everything')).toBeLessThan(home.indexOf('See all ready songs'));
+	expect(home.indexOf('All: search everything')).toBeLessThan(home.indexOf('See all ready songs'));
 	// A can't-make row keeps the button's box, so the row's height holds when a maker drops.
 	expect(songRow).toMatch(/\{#if cantMake\}[\s\S]*?<span class="action-slot" aria-hidden="true"><\/span>/);
 });

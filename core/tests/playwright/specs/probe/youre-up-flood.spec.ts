@@ -120,7 +120,7 @@ test('the flood is in the singer’s colour, said once, drives Key and Guide liv
 		await transportTap(maya, 'skip');
 		const flood = theo.locator(FLOOD);
 		await expect(flood).toBeVisible({ timeout: 2_000 });
-		await expect(flood).toContainText('Theo, grab the mic');
+		await expect(flood).not.toContainText('grab the mic');
 		await expect(flood).toContainText('You’re up');
 		await expect(flood).toContainText(/believin/i);
 		// Announced once, from the node that was mounted empty; the flood's own words are hidden from assistive tech.

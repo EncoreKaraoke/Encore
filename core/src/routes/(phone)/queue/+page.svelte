@@ -764,7 +764,6 @@
 					guideAvailable={spotLive ? guideEnabled : !!spotMedia && hasGuidingTrack(spotMedia)}
 					keyAvailable={!spotLive || keyShiftEnabled}
 					detailsId={spotMedia?.id ?? null}
-					afterName={nowSinger?.displayName}
 					timeLeft={minutesLeft(deckRemain)}
 					headsUp={deckHeadsUp}
 					singerColor={me.color}

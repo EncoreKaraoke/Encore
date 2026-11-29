@@ -4,7 +4,7 @@
 	import Icon from '$lib/ui/Icon.svelte';
 	import * as Item from '$lib/components/ui/item';
 	import { pickAnotherName, removeTurnName, reorderName, tryAgainName } from '$lib/phrasing/row-action-names';
-	import { forRoomName, forRoomWords } from '$lib/phrasing/for-room';
+	import { forRoomName, FOR_ROOM_WORD } from '$lib/phrasing/for-room';
 	interface Props {
 		seq: number; // 1-based display position
 		title: string;
@@ -222,15 +222,17 @@
 				</div>
 			{/if}
 			{#if withRoom}
-				<!-- Its own line, so the title keeps its width at 320px; words, not aria-pressed, which would read "Make it mine
-					again, pressed". See docs/FRONTEND.md § Everyone's up. -->
+				<!-- A toggle chip on its own line, so the title keeps its width at 320px: pressed, the song is the room's.
+					See docs/FRONTEND.md § Everyone's up. -->
 				<div class="next">
 					<Button
+						variant="secondary"
 						size="tap"
-						variant="ghost"
+						data-chip
 						data-testid="row-for-room"
-						aria-label={forRoomName(title, forRoom)}
-						onclick={() => onforroom?.(!forRoom)}>{forRoomWords(forRoom)}</Button
+						aria-pressed={forRoom}
+						aria-label={forRoomName(title)}
+						onclick={() => onforroom?.(!forRoom)}>{FOR_ROOM_WORD}</Button
 					>
 				</div>
 			{/if}

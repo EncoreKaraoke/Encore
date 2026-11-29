@@ -26,13 +26,16 @@ for (const width of [390, 320]) {
 		);
 		expect(dress).toEqual(['Key none normal', 'Range none normal', 'Lyrics none normal', 'Timing none normal']);
 
-		// The names and their order are main's, so a keyboard or screen-reader user meets the same page.
+		// The names and their order, so a keyboard or screen-reader user meets the same page. The steppers are −/+
+		// marks named Earlier and Later, and the peek is a badge (#1468).
 		await expect(phone.locator('main [tabindex]:not([tabindex="-1"]):not([tabindex="0"])')).toHaveCount(0);
 		const order = await phone
 			.locator('main')
 			.getByRole('button')
-			.evaluateAll((els) => els.map((el) => el.textContent?.replace(/\s+/g, ' ').trim()));
-		expect(order).toEqual(['Lyrics Auto-selected', 'Earlier', 'Later']);
+			.evaluateAll((els) =>
+				els.map((el) => el.getAttribute('aria-label') ?? el.textContent?.replace(/\s+/g, ' ').trim())
+			);
+		expect(order).toEqual(['Lyrics Auto', 'Earlier', 'Later']);
 		await expect(phone.getByRole('region', { name: 'Song details' })).toBeVisible();
 	});
 
@@ -57,5 +60,7 @@ test('with no lyrics the host is told why, on the same flat ground', async ({ wo
 	await expect(phone.getByRole('heading', { name: 'Lyrics' })).toBeVisible();
 	await expect(phone.getByRole('heading', { name: 'Timing' })).toHaveCount(0);
 	await expect(phone.locator('main .card')).toHaveCount(0);
-	await expect(phone.locator('.reselect-empty')).toContainText('No lyrics were found');
+	// A "No lyrics" badge, and why behind its (i), whose name is the reason (#1468).
+	await expect(phone.locator('.reselect-empty')).toContainText('No lyrics');
+	await expect(phone.locator('.reselect-empty summary')).toHaveAccessibleName(/^None were found for this song/);
 });

@@ -525,10 +525,9 @@ saves the song to Your songs (`PUT /api/me/songs/:mediaId`), a second takes it o
 holds the saved set: read once per singer from `GET /api/me/songs`, emptied first on any change of singer so a Leave
 never hands one guest's saves to the next, and flipped on the tap, so the mark fills in the same frame. Each song's
 requests go out one at a time in tap order, so a double tap during a slow save ends where the guest left it. Only the
-last tap rolls back and toasts if the server refuses, and a `DELETE` answered 404 counts as already out. A save swaps
-the line's words (and hides the singer's dot) for `<song> is in your songs` for 2 s, in place, keyed on the entry like
-the title; a rollback ends it at once. An unsave says nothing, and `aria-pressed` carries the state for a screen
-reader. The heart's few rules are in the root stylesheet, so `/tv` carries them too: a lazily imported component's CSS
+last tap rolls back and toasts if the server refuses, and a `DELETE` answered 404 counts as already out. The filled
+heart is the whole answer (#1468): the line keeps saying who sings what, and `aria-pressed` carries the state for a
+screen reader. The heart's few rules are in the root stylesheet, so `/tv` carries them too: a lazily imported component's CSS
 is still listed on the importing node, and as its own file it cost more than it saved (measured, +239 B gz a route). On your own song, or offline, the heart rests hidden and inert in its slot, as the Cheer key does, so
 nothing moves at the handoff (`now-line-heart` probe; `phone-heart-save` in `ui:review`, a cut, CLS 0).
 
@@ -1095,13 +1094,15 @@ notice "Only Maya can change their key." The phone knows names, not pronouns, so
 `OnDeckCard` is the Spotlight on `/queue` (redesign steps 5 and 5b, #1154): the screen's one lit surface and the
 first thing on it, above the Now row. It is `ui/Spotlight` filled in your colour, its ink the stop's certified
 `on_fill` (the dim lines and the keycaps' boundary are that ink at 80%, which clears 4.5:1 on all 48 stops), so it
-reads on all eight singer colours. **On deck** while the song before yours plays: "After Maya" with the time left at
-the line's trailing edge, the `--type-display` headline "You're next", your song, then the Key row (its words are
-the key and range, always a line, so a key tap changes words and adds no row) and Guide as Off / Low / Full
-(`GuideSegments`). They set the key and guide your song will start in (the entry's preset), and "Not yet" is offered
-once. In the last 30 s the meta line says "Grab the mic", a cut. **You're up** once your song plays: the same rows
-drive the live song (`stepKey`, and a Guide pick is one `guide` command naming the song), and the details link takes
-the slot "Not yet" held. If "Not yet" had focus as it leaves, focus goes to the card's first enabled key.
+reads on all eight singer colours. **On deck** while the song before yours plays: "On deck" with the time left at
+the line's trailing edge (no "After Maya": the Now row under the card names her with her dot, #1468), the
+`--type-display` headline "You're next", your song, then the Key row (its words are the key and range, always a line,
+so a key tap changes words and adds no row) and Guide as Off / Low / Full (`GuideSegments`). They set the key and guide
+your song will start in (the entry's preset), and a "Let Maya go first" chip, named "Not yet — let Maya go first", is
+offered once. In the last 30 s the card takes its heads-up class, a cut. **You're up** once your song plays: the same
+rows drive the live song (`stepKey`, and a Guide pick is one `guide` command naming the song), and an (i) icon link
+named "Song details and lyrics" takes the slot "Not yet" held. If "Not yet" had focus as it leaves, focus goes to the
+card's first enabled key.
 
 It is **one box for both moments**. The route renders it in one `{#if}`, so the handoff gives the same instance new
 props rather than a remount. Both moments draw the same rows at the same headline size, and the card keeps the height
@@ -1116,9 +1117,9 @@ the same height, no layout shift inside `main`, and the same card after a reload
 ### You're up on every other tab: the flood
 
 On any tab but Queue, your turn starting floods the whole phone in your colour (redesign step 6, #1156,
-`YoureUpFlood.svelte`). It says "Theo, grab the mic", **You're up** at `--type-hero` and the song. Below that are the
-card's two rows in the card's order, Key (its words and the ± keycaps) then Guide (Off / Low / Full), both driving the
-live song through `$lib/live-tune.svelte.ts` as /queue's card does, and then Restart. On Queue nothing pops over the
+`YoureUpFlood.svelte`). It says **You're up** at `--type-hero` and the song. Below that are the card's two rows in the
+card's order, Key (its words and the ± keycaps) then Guide (Off / Low / Full), both driving the live song through
+`$lib/live-tune.svelte.ts` as /queue's card does, and then Queue's restart mark, named Restart. On Queue nothing pops over the
 card, because the card already says it (an owner ruling).
 - **The colour** is your stop at 85% of its lightness (`floodColors`, `$lib/youre-up`): one step darker than the fill,
   so a lit phone in a dark room glares less. The ink is whichever of the dark ground and white reads better on it, and
@@ -1184,20 +1185,20 @@ the first sync or a reconnect, or under reduced motion. Those cases are cuts, an
 ### Everyone's up: the Queue row
 
 Proposal 41, PR 1 (#1418). On the guest's own waiting row (`QueueRow`, a ready song, not a held turn) a line under the
-title holds one ghost button, **Make it everyone's**. A tap sends the absolute `for-room` op through the queue store
+title holds one toggle chip, **Everyone** (#1468). A tap sends the absolute `for-room` op through the queue store
 (`setForRoom`), so the row changes this frame and rolls back on a refusal. The name line then reads **Everyone** with
-the room's gold dot, and the button reads **Make it mine again** until the song starts. Every other phone's row reads
+the room's gold dot, and the chip shows pressed, filled with the accent, until the song starts. Every other phone's row reads
 **Everyone · from Theo**, because it is still Theo's turn, and offers no toggle. A host's phone does not offer one
 either: the host's reach is the server's (docs/SERVER.md, the for-room op), not a button, in this PR. Nothing reaches
 Sing (`/`).
 
-- **Its own line, not a third control beside the ✕.** At 320 px the title keeps its width, and the words stay findable,
-  which an icon would not be. The line is there in both states, so marking a song never changes the row's height, and
-  it is not withdrawn while an add is unconfirmed, for the same reason.
-- **Words, not a pressed state.** The button's words say what a tap does next; `aria-pressed` would make "Make it mine
-  again, pressed" read as the opposite of the truth. Its name is `forRoomName` (`$lib/phrasing/for-room`): the same
-  words (`forRoomWords`), then the song. It is one element in both states, so focus stays on it. The words live in
-  their own module, not `row-action-names`, because that one is a chunk `/` loads and every export in it ships there.
+- **Its own line, not a third control beside the ✕.** At 320 px the title keeps its width. The line is there in both
+  states, so marking a song never changes the row's height, and it is not withdrawn while an add is unconfirmed, for
+  the same reason.
+- **A pressed state, one word.** The chip always says "Everyone", and `aria-pressed` says whether the song is the room's;
+  its name is `forRoomName` (`$lib/phrasing/for-room`): the word, then the song. It is one element in both states, so
+  focus stays on it. The word lives in its own module, not `row-action-names`, because that one is a chunk `/` loads
+  and every export in it ships there.
 - **What reaches `/` anyway:** the reducer's `for-room` case (`applyOp`, the same code on both ends) and the store's
   `setForRoom`, which sit in chunks every phone page shares: +36 B gz on `/` at #1418.
 - **The gold is the TV's `--reel-room`** (#ffdf7a), written in QueueRow's own style rather than as an `app.css` token,
@@ -1240,10 +1241,12 @@ has no spinner of its own (#1126). The zero-state speaks only for the text a sea
 text still waiting on the 150 ms debounce never reads "Nothing matches" (#1192).
 
 **Your songs (proposal 36) sit under the empty box**: up to `YOUR_SONGS_SHOWN` (12) `SongRow flat` rows under one
-`Your songs` heading, from `GET /api/me/songs` (`$lib/your-songs.ts`). Each row's byline says what is not zero:
-`2 keys down · guide low · sung 3 times`, or `saved`. Its `+` queues the song in the key and guide of your last
+`Your songs` heading, from `GET /api/me/songs` (`$lib/your-songs.ts`). Each row's chips say what is not zero
+(`yourSongBadges`, #1468): `−2`, a mic with `Low`, `×3`, or a heart for saved, each with its words ("2 keys down",
+"guide low", "sung 3 times", "saved") for a screen reader. Its `+` queues the song in the key and guide of your last
 finished turn of it, ahead of this phone's remembered key; a song not made yet carries the usual ✦. A guest Keep me is
-offered to gets one dim line under the list: `On this phone only. Keep <name> to have them on any phone.` Someone with
+offered to gets a phone chip, `Keep`, beside the heading, named `On this phone only. Keep <name> to have them on any
+phone`. Someone with
 nothing yet sees the box exactly as before, with no heading and no explainer. The list is fetched once you have joined
 and cached for the tab under that singer's id (like the kept search), so a return paints it at once and a Leave
 followed by someone else's join never shows them the last singer's list; it is the last thing on the idle screen, so arriving after first
@@ -1270,11 +1273,11 @@ own rows: the can't-make words once none of them has a button, `Needs karaoke` w
 repeat the first, the first speaks for all the rows and the second keeps only its height; the next search regroups
 the rows. With no ready
 match, `See all ready songs` (a link to `/library`) comes LAST, after the `Can't make…` rows and the widen: arriving
-mid-search it must push nothing from under a thumb on its way to Sing. The idle line `Find any song and we'll make
-the karaoke track for it.` needs both verdicts, because it promises search results; an uploads-only box reads `Only
-ready songs can play right now.` although its unready uploads still offer Sing, which is rare and intended. That line
-sits in the Spotlight under the field, so it stays true while you search. The
-escape hatch (`Not it? Search everything`) is deliberately NOT gated on an empty result: YouTube Music's `songs`
+mid-search it must push nothing from under a thumb on its way to Sing. With no maker or no fetcher the idle box shows
+a `Ready only` chip beside the field (#1468), its screen-reader words "only ready songs can play right now", although
+an uploads-only box's unready uploads still offer Sing, which is rare and intended; with both there is no line at all,
+since the placeholder already says what to do. The field shrinks to make room, so the chip moves nothing below it. The
+escape hatch (the `All` chip, named `All: search everything`) is deliberately NOT gated on an empty result: YouTube Music's `songs`
 filter never returns nothing, so a widen offered only inside the zero-state would be unreachable exactly when it is
 needed. The zero-state's way out is a LINK to `/library` printing the library count, not a `clearSearch()` — clearing
 would land on the Spotlight alone, which shows no songs, so the old label promised what the tap no longer delivers. **Any
@@ -1340,9 +1343,10 @@ two ends of one surface rather than as two things floating in page. Nor is the g
 80px at 390×844 and 770px at 1440×900 with the eight-character name `Theodora`. The name is part of the reading: a
 narrower eight characters opens the gap further, so a figure quoted without its name cannot be reproduced.
 
-**The find row is the field alone.** It used to share the row with a scope picker (Music / Everything / YouTube /
-Library), which proposal 21 removed: its choices returned the same rows, "Library" meant everything anyone had
-searched for, and it had no label on screen. `Not it? Search everything` under the results is the one way wider, and
+**The find row is the field alone**, with a `Ready only` chip only when nothing can be made (#1468). It used to share the
+row with a scope picker (Music / Everything / YouTube / Library), which proposal 21 removed: its choices returned the
+same rows, "Library" meant everything anyone had searched for, and it had no label on screen. The `All` chip under the
+results is the one way wider, and
 it lasts for the query it was tapped on — the next keystroke or a clear goes back to the default. The narrowing
 filter is still reachable off-screen as `/?source=<source>`, which the page passes through to `/api/search`; the gate
 specs load `/?source=local` so their first row is the seeded fixture. The field's leading edge sits on 212 at
@@ -1993,17 +1997,22 @@ Proposal 29, PR 3. The phone's half of [Your night](SERVER.md#your-night), and o
 longer in the room's catalog, so it fetches the row from `/api/audit/<mediaId>` — the same endpoint the
 audit screen reads — rather than reading the room. It still subscribes to the link for the live key shift,
 which is the one fact the stored row cannot know, so the range readout agrees with what the television is
-sounding. A singable song may have no measured range (that needs a vocals stem); the page says so rather
-than drawing an empty strip. Lyrics here are quick-select among the ranker's candidates, a paste, **Undo** and
+sounding. The voice band ("Tenor") labels the range bar between its ends. A singable song may have no measured range
+(that needs a vocals stem); its Range row is karaoke's sparkle, named "No vocal range yet — that needs karaoke.",
+rather than an empty strip. Lyrics here are quick-select among the ranker's candidates, a paste, **Undo** and
 **Back to automatic lyrics**, and only for the host: a re-pick changes the song for every room, so a guest is not
 offered it ([the host key](SERVER.md#the-host-key), [lyrics fixes](SERVER.md#lyrics-fixes)). Only the fix on screen
-is listed; Undo walks back through the rest.
+is listed; Undo walks back through the rest. The Lyrics toggle ends in a badge, **Auto** or **Pinned** (with a dot when
+a better match is waiting), or **Re-timing…** while a pick re-times; each candidate's timing is a **Word** or **Line**
+badge. With none, a **No lyrics** badge and an (i) whose name is why (#1468). The (i) is `ui/InfoTip`, a native
+disclosure that opens its sentence in place, the one info mark this slice uses where a row has room to open.
 
 The page is Spotlight-flat (#1433): the facts, Lyrics and Timing sit on the ground with no card, and the headings
 and the Key and Range labels are dim sentence case. It lights no surface, because it offers no next step to light.
 
 Under it, for the host and a song with timed words, **Timing** (`LyricsNudge.svelte`) moves every line at once:
-"Words 0.2 s early" with **Earlier** and **Later**, 50 ms a tap, meant to be tapped while the song plays on the TV.
+− and + steppers named **Earlier** and **Later** around a readout, "−200 ms" (said as "−200 ms early"), 50 ms a tap,
+meant to be tapped while the song plays on the TV; an (i) holds "Every line moves together…".
 Each tap shows at once and sends the whole value, one request at a time, so a fast run of taps lands on the last
 one; a refusal puts back the value last stored. There is no save button and no re-time. At ±3 s the button at the
 limit is `aria-disabled` and drawn inert, not `disabled`, so it keeps the keyboard focus a press just gave it.
@@ -2561,7 +2570,7 @@ cannot start the song spends the latch: the song is then the problem, and the wa
 overlay: a failure the room can do nothing about is moved past, not displayed.
 
 **The failed singer's phone, and only theirs, says so.** The phone layout shows `SongDidntPlay` ("Your song didn't play",
-the title, Try again and Pick another, "You keep your spot.") in the "You're up" slot, on any tab, and it replaces
+the title, Try again and Pick another; "You keep your spot." is in its name, #1468) in the "You're up" slot, on any tab, and it replaces
 "You're up" when both would show. `didntPlayTurn` (`$lib/song-didnt-play`) picks MY earliest held turn whose failure
 this page has not closed; it is not edge-triggered, so a phone that slept through the failure, or reloads, still
 hears about a turn that is waiting on it. A second failure of the same song is a new key and brings the sheet back,
