@@ -973,15 +973,7 @@
 				>
 					<Empty.Root>
 						<Empty.Content>
-							{#if nowEntry}
-								<Empty.Title>Nobody's up next</Empty.Title>
-								<Empty.Description>
-									{nowSinger?.displayName ?? 'Someone'} is finishing up. Add a song and you are next.
-								</Empty.Description>
-							{:else}
-								<Empty.Title>Nothing queued yet</Empty.Title>
-								<Empty.Description>Find a song on the Sing tab and it lands here.</Empty.Description>
-							{/if}
+							<Empty.Title>{nowEntry ? "Nobody's up next" : 'Nothing queued yet'}</Empty.Title>
 							<Button href="/" size="block">Find a song</Button>
 							{#if host && !nowEntry}
 								<Button
@@ -1077,14 +1069,11 @@
 		letter-spacing: normal;
 		text-transform: none;
 	}
-	/* The flat empty state (#1429): no icon tile, the title in full ink, one primary and a quiet "Show the night". */
+	/* The flat empty state (#1429): no icon tile and no sub-line, the title in full ink, one primary and a quiet
+	   "Show the night". */
 	.empty-slot :global([data-slot='empty-title']) {
 		font-weight: 600;
 		color: var(--ink);
-	}
-	/* Centred like the title: balanced onto two lines at 320, it otherwise sits left of the column's middle. */
-	.empty-slot :global([data-slot='empty-description']) {
-		text-align: center;
 	}
 
 	.now-title {

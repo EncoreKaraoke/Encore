@@ -1121,8 +1121,9 @@ so the flat loading skeleton they replace has the same height. Your rows read "Y
 "adding…" in `--warn`; a dead cooking card takes the danger (or, with no maker, the warn) ink on its hairline and its
 stage line. A row being dragged gets a surface for as long as it is lifted: a `::before` in `--card` with an
 `--accent` edge, drawn wider than the row and behind it, so lifting moves nothing. The grip is unchanged, by touch,
-mouse and Arrow Up/Down. The empty state has no icon tile: its title in full ink, one filled **Find a song**, and the
-host's **Show the night** as a ghost button (#1429).
+mouse and Arrow Up/Down. The empty state has no icon tile and no sub-line, since the button says what to do: its
+title in full ink ("Nothing queued yet", or "Nobody's up next" while a song is on), one filled **Find a song**, and
+the host's **Show the night** as a ghost button (#1429).
 
 On a cold load the list waits for the first playback state as well as the first queue sync (`playbackKnown`, which,
 like `queueSynced`, never goes back), so your card, the Now row and the rows arrive in one patch. Drawn on the queue

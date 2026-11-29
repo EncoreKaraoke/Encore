@@ -99,13 +99,15 @@ test('Later rows are flat, shift nothing as they load, and reorder by touch and 
 	}
 });
 
-test('the empty queue: one filled primary, "Show the night" quiet, no icon tile', async ({ world }) => {
+test('the empty queue: one filled primary, "Show the night" quiet, no icon tile or sub-line', async ({ world }) => {
 	const host = await world.openPhone('Host');
 	await world.becomeHost(host);
 	await openQueue(host);
 	const night = host.getByTestId('show-night');
 	await expect(night).toBeVisible();
 	await expect(host.locator('.empty-slot [data-slot="empty-icon"]')).toHaveCount(0);
+	// No sub-line: "Find a song" already says what to do.
+	await expect(host.locator('.empty-slot [data-slot="empty-description"]')).toHaveCount(0);
 	const fills = await host
 		.locator('.empty-slot')
 		.getByRole('link')
