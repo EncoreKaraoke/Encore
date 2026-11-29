@@ -2546,7 +2546,7 @@ element's `error` event asks the watchdog at once rather than at the next tick, 
 one frame.
 
 TvPlayer has ONE way out, `onfailed`, once per entry. The page sends `tv:telemetry` `failed` (never `ended`, which
-would mark the turn sung), stamped with the entry the failing SLOT holds, and raises the Skipped takeover naming whose
+would mark the turn sung), stamped with the entry the failing SLOT holds, and raises the "wouldn't play" takeover naming whose
 song it was — "Theo's song wouldn't play", never the browser's reason — and who replaces it, captured at the failure
 because the advance moves `upNext` on. In the missed preload window the failing slot holds `upNext`, so the notice
 names that entry's singer and leaves "Up next" off until its replacement is known. A stale pair that re-sends a lost
@@ -2705,11 +2705,13 @@ filled. Which songs, and when the sync carries them, is docs/SERVER.md#up-for-gr
 
 ### The full-screen takeovers
 
-Each takeover carries its own colour family AND its own words AND (for error/processing) its own mark, so
-colour is never the only carrier; the words are sentence case, never an uppercase eyebrow (redesign step 8). **The
-Now singing card is one BAND in the singer's colour** across the middle of the stage (30vh down, 40vh tall), from the
-singer's palette stop with its certified `on_fill` as the ink, so the card is in the singer's colour on every one of
-the 48 stops. The error and processing takeovers keep `--danger` / `--warn` as a non-text border and wash. Behind them
+Each takeover says what it is in words, so colour is never the only carrier; the words are sentence case, never an
+uppercase eyebrow (redesign step 8). **The Now singing card is one BAND in the singer's colour** across the middle of
+the stage (30vh down, 40vh tall), from the singer's palette stop with its certified `on_fill` as the ink, so the card
+is in the singer's colour on every one of the 48 stops. **The "wouldn't play" notice is a turn change, not an alarm**
+(#1430, the redesign's T7): with a next singer it is the same band in THEIR colour, "Theo's song wouldn't play - Up
+next" over their name and song, so the room sees whose turn it is; with nobody next it is the words alone on the
+scrim. No warning mark, no red. The processing takeover keeps `--warn` as a non-text border and wash. Behind them
 the backdrop is a radial SCRIM, not an opaque wash:
 a wash blanks the room's chosen backdrop for every song change, which is the exact black flash the
 background layer's visibility band exists to avoid, undone one layer up — and it would hide the join block
