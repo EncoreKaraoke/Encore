@@ -83,7 +83,8 @@ type SocketData = {
 	roomId?: string;
 	tvId?: string;
 	tvKey?: number;
-	/** A `/tv`'s `encore_host` cookie, checked against the live host sessions at each `tv:claim` and nowhere else. */
+	/** The socket's `encore_host` cookie, checked against the live host sessions at a `/tv`'s `tv:claim` and at a phone's
+	 *  `for-room` op (HubDeps.actorIsHost), and nowhere else. */
 	hostToken?: string;
 	/** A `/tv`'s `?show=`, which seeds what a screen with no layout yet shows. */
 	show?: TvShow | null;
@@ -277,8 +278,9 @@ const server = Bun.serve<SocketData>({
 					? tvRoomId(url.searchParams.get('room'), (code) => app.rooms.byCode(code), app.activeRoomId)
 					: me?.roomId;
 			const tvId = role === 'tv' ? tvIdOf(req.headers.get('cookie')) : undefined;
-			// Kept only so a `tv:claim` can ask, at that moment, whether the host is tapping (#1249). Unlocks nothing else.
-			const hostToken = role === 'tv' ? readHostToken(req.headers.get('cookie')) : undefined;
+			// Stored unverified, for `tv:claim` (#1249) and `for-room` (proposal 41) to check against the live host sessions
+			// at that frame, so a lapsed or forged one unlocks nothing.
+			const hostToken = readHostToken(req.headers.get('cookie'));
 			const show = role === 'tv' ? parseTvShow(url.searchParams.get('show')) : null;
 			if (server.upgrade(req, { data: { role, singerId: me?.id, sessionToken, roomId, tvId, hostToken, show } }))
 				return undefined as unknown as Response;
@@ -373,6 +375,7 @@ const server = Bun.serve<SocketData>({
 			const deps: HubDeps = buildHubDeps(app, {
 				broadcast,
 				actorSingerId: ws.data.singerId,
+				actorHostToken: ws.data.hostToken,
 				listOnline: () => membership.here,
 				listAway: () => membership.away,
 				seenOp: (id) => {

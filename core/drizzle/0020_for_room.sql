@@ -1,0 +1,1 @@
+ALTER TABLE `queue_entries` ADD `for_room` integer DEFAULT false NOT NULL;

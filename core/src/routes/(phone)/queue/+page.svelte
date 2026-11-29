@@ -946,6 +946,8 @@
 							ongripdown={(ev) => onGripPointerDown(e, ev)}
 							onnudge={(delta) => nudge(e.id, delta)}
 							onremove={() => store?.removeEntry(e.id)}
+							forRoom={!!e.forRoom}
+							onforroom={e.singerId === me?.id ? (on) => store?.setForRoom(e.id, on) : undefined}
 						/>
 					{/if}
 				{/each}

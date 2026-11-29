@@ -16,6 +16,7 @@ import type { AuthoritativeState } from '../state/store';
 import { can, type Capability } from '../capabilities';
 import { queueEntries } from '../db/schema';
 import { entryPrefsRefusal, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
+import { forRoomOpRefusal, type ForRoomOp } from './for-room-op';
 import { heldOnDeck, stealsHeld } from '../rotation';
 import type { TurnEnd } from '../nights/repository';
 
@@ -81,6 +82,9 @@ export interface HubDeps {
 	/** Resolved from the session cookie at WS upgrade; `undefined` for a socket that never joined. `add`
 	 *  MUST carry THIS id, never one the client picks, or any socket could queue songs as anybody. */
 	actorSingerId?: string;
+	/** Is the sender the host, verified now against the live host sessions? Only `for-room` asks. Absent is no: a
+	 *  caller that cannot verify must not grant it. */
+	actorIsHost?: () => boolean;
 	/** Is a TV connected to this room? The hold's fallback starts a song only where one can play it. Absent reads as
 	 *  yes, the only safe default for a caller that cannot know: it never leaves a room paused for good. */
 	tvConnected?: () => boolean;
@@ -91,7 +95,10 @@ export interface HubDeps {
  * so a new `{ id }`-bearing op joins this type automatically. `status` and `play-failed` are excluded because they
  * are server-owned and refused outright; the on-deck ops because they are owner-only, with no `-any` capability (on-deck-ops.ts).
  */
-type EntryMutatingOp = Exclude<Extract<QueueOp, { id: string }>['op'], 'status' | 'play-failed' | OnDeckOp['op']>;
+type EntryMutatingOp = Exclude<
+	Extract<QueueOp, { id: string }>['op'],
+	'status' | 'play-failed' | OnDeckOp['op'] | ForRoomOp['op']
+>;
 
 /**
  * The capability each entry op asks for, and what it says when refused.
@@ -208,6 +215,8 @@ export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | nul
 		case 'not-yet':
 		case 'retry-play':
 			return onDeckOpRefusal(op, deps);
+		case 'for-room':
+			return forRoomOpRefusal(op, deps);
 		case 'status':
 			// SERVER-OWNED: only player.ts calls applyQueueOp directly for a status change. From a client it
 			// could forge a second 'playing' entry, or retire a song whose process keeps running.
@@ -289,6 +298,8 @@ export function handleQueueCommand(
 				deferred: existing?.deferred,
 				playFailed: existing?.playFailed,
 				playFailures: existing?.playFailures,
+				// Only `for-room` sets the label: an add can neither mint it nor, re-sent, clear it.
+				forRoom: existing?.forRoom,
 				addedAt: deps.state.nextAddedAt()
 			}
 		};

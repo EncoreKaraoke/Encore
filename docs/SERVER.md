@@ -185,6 +185,21 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   `remove-any` gate applies only to a turn that is not held. Its optional `guideLevel` (the new song's, from Your
   songs; absent is the room default) is a preset, so it is checked like one and only the singer may send it. Those two ops are the only client ops that clear
   `playFailed`. Both fields are server-owned: a re-sent `add` keeps the server's values.
+- **The for-room op: "Everyone's up" is a label, not a second singer (proposal 41).** `{ op: 'for-room'; id; on }`
+  sets `QueueEntry.forRoom` (column `queue_entries.for_room`, default false, migration 0020). It is ABSOLUTE, like
+  `set-entry-prefs`, so a resend is a no-op rather than a toggle, and the reducer touches a `queued` entry only.
+  `for-room-op.ts` gates it, in this order: an unknown entry; then the OWNER or the HOST, with ownership checked
+  first so a host's own song never depends on the host session; then `queued` only, so nobody, the host included,
+  flips the song on stage; then `on` must be a boolean, rejected rather than coerced. **Host-only means verified now:**
+  the hub asks `HubDeps.actorIsHost()`, which `buildHubDeps` wires to `HostKey.isHost` on the socket's `encore_host`
+  token at THAT frame, so a host who signed out, or whose session lapsed while the socket stayed open, is a guest for
+  the next frame; an absent hook (a caller that cannot verify) is never the host. There is no `-any` capability:
+  another guest can neither make your song the room's nor take it back. Nothing else changes: `singerId` stays the
+  guest who added it, so rotation (nothing in it reads the flag), the per-singer cap, cancel, Not yet, and key and
+  guide ownership work as before, and `for-room.test.ts` plays one night under every queue order with and without the
+  label and asserts the same order. The field is server-owned through every other door: the hub strips it from a
+  client `add`, and a re-sent add keeps the server's value. It rides `queue:sync` and `queue:patch` as an optional
+  field, so an older phone, which never reads it, just shows the singer's name.
 - **`DEFAULT_QUEUE_ORDER` is what an unconfigured room does**, so changing it re-orders every existing room
   that never chose. An unknown or de-whitelisted id degrades to it rather than throwing.
 
@@ -754,7 +769,7 @@ exposure to the internet. What each attack gets:
 | --- | --- |
 | A guest elevates to host | Refused. The host capabilities read only `encore_host`, and a singer cookie presented as one resolves to no session. |
 | A guest retargets the QR (`joinOrigin`) to a phishing page | Refused (403); this was the most direct path to stealing a session. |
-| The TV, or a cookieless socket or request | Holds no capability: no singer, no host. A socket never carries a host capability, so nothing on `/ws` is host-only. A `/tv` socket's host cookie only decides whether its `tv:claim` names the room's TV, checked against the live host sessions at the claim, so a forged, copied-after-sign-out or expired one counts as a guest's tap. |
+| The TV, or a cookieless socket or request | Holds no capability: no singer, no host. A socket never carries a host capability. Its host cookie is kept UNVERIFIED and asked about at exactly two frames: a `/tv` socket's `tv:claim` (does it name the room's TV) and a phone's `for-room` on someone else's song ([The for-room op](#queue-ordering-and-rotation)). Both check it against the live host sessions at that frame (`HostKey.isHost`), so a forged, copied-after-sign-out or expired one counts as a guest's. |
 | A guest's script claiming the TV seat | It moves the sound (the no-lockout rule), but only stands in: the host removes it from the Screens page and the room's TV plays again. Only the host's choice, or the first screen into an empty room, names the room's TV (#1249). A Remove never leaves a free seat while another screen is open. |
 | Brute-forcing the key | Infeasible, because of key length alone: a minted key is 256 bits, and core refuses to start with an `ENCORE_ADMIN_TOKEN` under 24 characters. Characters are code points, counted after control and invisible format characters (U+200B, a BOM) are dropped and the ends trimmed; `ENCORE_WORKER_TOKEN` is read the same way, by core and the worker alike (#1197). There is no wrong-key lockout (#1173): a per-address one cannot slow guessing while the right key is still accepted, and a lock the right key obeys would let a guest behind the host's NAT, or anyone flooding, lock the host out. At a rate the LAN allows, say 10,000 guesses a second, a 256-bit key outlasts the universe, and so does a 24-character `ENCORE_ADMIN_TOKEN` if it is random; one built from a word or a pattern is the operator's risk, so use a password manager's random string. The comparison hashes both sides to 32 bytes and uses `timingSafeEqual`, so neither length nor content leaks. |
 | A guest behind the host's address (NAT, a proxy, Docker Desktop) locking the host out with wrong keys | Can't. Wrong keys are not counted, so the correct key always unlocks, which is safe because a random key of at least 24 characters cannot be guessed. |

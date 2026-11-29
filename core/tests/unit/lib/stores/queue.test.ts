@@ -77,7 +77,7 @@ test('reject rolls back an optimistic MOVE to the exact pre-move state', () => {
 
 	// move mints one id (the clientOpId) — id6 after 6 prior mints.
 	const m3 = before.find((e) => e.mediaId === 'm3')!;
-	store.moveEntry(m3.id, 0); // mints id6 as the move's clientOpId
+	store.moveToIndex(m3.id, 0); // mints id6 as the move's clientOpId
 	expect(store.entries.map((e) => e.mediaId)).toEqual(['m3', 'm1', 'm2']); // optimistic reorder
 	expect(store.pendingCount).toBe(1); // just the move
 
@@ -120,7 +120,7 @@ test('reject rolls back to CURRENT truth, preserving a server patch that arrived
 	store.onServerEvent({ type: 'queue:patch', patch: { rev: 3, ops: [], causedBy: 'id5' } });
 	const m3 = store.entries.find((e) => e.mediaId === 'm3')!;
 
-	store.moveEntry(m3.id, 0);
+	store.moveToIndex(m3.id, 0);
 	expect(store.entries.map((e) => e.mediaId)).toEqual(['m3', 'm1', 'm2']);
 	expect(store.pendingCount).toBe(1);
 

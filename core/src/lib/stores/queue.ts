@@ -127,10 +127,7 @@ export class QueueStore {
 	removeEntry(id: string): void {
 		this.#optimistic({ op: 'remove', id });
 	}
-	moveEntry(id: string, toSeq: number): void {
-		this.#optimistic({ op: 'move', id, toSeq });
-	}
-	/** Cross-singer reorder: a GLOBAL queued index, which can jump other singers — unlike `moveEntry`, whose `toSeq`
+	/** Cross-singer reorder: a GLOBAL queued index, which can jump other singers — unlike the `move` op, whose `toSeq`
 	 * indexes the caller's OWN picks. The same optimistic reducer, so the server commits the identical order. */
 	moveToIndex(id: string, toIdx: number): void {
 		this.#optimistic({ op: 'move-to-index', id, toIdx });
@@ -147,6 +144,10 @@ export class QueueStore {
 	/** The on-deck card's key and guide for one of MY entries. Absolute, like the `key` command. */
 	setEntryPrefs(id: string, keyShift: number, guideLevel: number | null): void {
 		this.#optimistic({ op: 'set-entry-prefs', id, keyShift, guideLevel });
+	}
+	/** "Make it everyone's" / "Make it mine again" on one of MY waiting songs (proposal 41). Absolute; moves nothing. */
+	setForRoom(id: string, on: boolean): void {
+		this.#optimistic({ op: 'for-room', id, on });
 	}
 	/** "Not yet": move MY entry back to `toIdx` (a whole-queued-list index), spending its one deferral. */
 	notYet(id: string, toIdx: number): void {

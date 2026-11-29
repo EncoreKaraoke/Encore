@@ -136,6 +136,9 @@ export interface QueueEntry {
 	/** How many times the TV has failed THIS song in this turn. At two, Try again is refused and only Pick another is
 	 *  offered: a dead file tried a third time helps nobody. A new song (`replace-media`) starts again at 0. Server-owned. */
 	playFailures?: number;
+	/** "Everyone's up" (proposal 41): a label only, the turn is still `singerId`'s. Server-owned, set by `for-room`;
+	 *  absent is false, so an older phone just shows the singer. */
+	forRoom?: boolean;
 }
 
 export interface PlaybackState {
