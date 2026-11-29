@@ -186,7 +186,7 @@ test('the host shows the night: totals, the first song, who sang and the last so
 		testInfo.annotations.push({ type: 'tap to first slide', description: `${tapToSlideMs} ms` });
 		console.log(`tap to first slide: ${tapToSlideMs} ms (budget 300)`);
 		expect(tapToSlideMs, 'tap to first slide').toBeLessThanOrEqual(300);
-		await expect(host.getByText('The night is on the TV')).toBeVisible();
+		await expect(host.getByText('Sent to the TV.', { exact: true })).toBeVisible();
 
 		const slide = tv.getByTestId('tv-tonight');
 		const texts: string[] = [];
@@ -306,6 +306,55 @@ test('with a singer who said "Don\'t keep my nights", the TV counts songs only a
 		expect(frames_[0], 'the frame names Ana').not.toContain('Ana');
 		expect(frames_[0], "the frame names Ana's song").not.toContain('Livin on a Prayer');
 		expect(frames_[0]!.toLowerCase(), "the frame carries Ana's colour").not.toContain(anaColor.toLowerCase());
+	} finally {
+		await worker.stop();
+	}
+});
+
+test('the night loads on demand, a chunk that will not load leaves the lobby up, and the next tap shows it (#1424)', async ({
+	world
+}) => {
+	const worker = await startFakeWorker(world);
+	try {
+		const theo = await world.openPhone('Theo');
+		const host = await world.openPhone('Host');
+		await world.becomeHost(host);
+		await ready(world, theo, 'caroline');
+		const tv = await world.openTv();
+		await turn(world, theo, 'caroline');
+		await expect(tv.locator('.lobby')).toBeVisible();
+
+		// The service worker precaches every chunk, so it goes first: then the page's own fetch of a chunk is the network.
+		await tv.evaluate(async () => {
+			for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+			for (const name of await caches.keys()) await caches.delete(name);
+		});
+		await tv.reload();
+		await expect(tv.locator('.lobby')).toBeVisible();
+		// The page is loaded, so the only chunk it asks for now is the night's: it never arrives.
+		const asked: string[] = [];
+		const chunk = (u: URL) => u.pathname.startsWith('/_app/immutable/') && u.pathname.endsWith('.js');
+		await tv.route(chunk, (r) => {
+			asked.push(r.request().url());
+			return r.abort();
+		});
+		expect((await host.request.post('/api/host/tonight')).status()).toBe(200);
+		await expect.poll(() => asked.length, { message: 'the TV never asked for the night' }).toBeGreaterThan(0);
+		await tv.waitForTimeout(1_000);
+		await expect(tv.getByTestId('tv-tonight')).toHaveCount(0);
+		await expect(tv.locator('.lobby')).toBeVisible();
+
+		// The network is back: the host's next tap loads the night under a new URL and shows it.
+		await tv.unroute(chunk);
+		const retried = tv.waitForRequest((r) => /[?&]retry=\d+/.test(r.url()));
+		expect((await host.request.post('/api/host/tonight')).status()).toBe(200);
+		expect(new URL((await retried).url()).pathname).toBe(new URL(asked[0]!).pathname);
+		await expect(tv.getByTestId('tv-tonight')).toHaveCount(1, { timeout: 5_000 });
+
+		// Still the room's TV: the next song plays on it.
+		await queueReady(theo, 'caroline');
+		await expect.poll(() => current(world), { timeout: 30_000 }).not.toBeNull();
+		await expect(tv.locator('.lobby')).toHaveCount(0, { timeout: 15_000 });
 	} finally {
 		await worker.stop();
 	}
