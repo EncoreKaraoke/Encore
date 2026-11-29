@@ -402,7 +402,7 @@ class Roformer:
 
     NEVER RUN END TO END in this environment — a real pass needs a ~700 MB download and tens of minutes of
     CPU — so the argv builder and the stem discovery are unit-tested and the process is not. `build_separator`
-    returns this only when the CLI is on PATH (docs/arch/05-worker.md §9.1).
+    returns this only when the CLI is beside the worker's Python or on PATH (docs/arch/05-worker.md §9.1).
     """
 
     name = "roformer"
@@ -485,7 +485,7 @@ def build_separator(
     `model` MAY BE None, meaning "this job named none": the resolvers RAISE on an explicit unknown name and
     fall back only on None (docs/arch/05-worker.md §2.4).
     """
-    from encore_worker.host.hardware import binary_available, module_available
+    from encore_worker.host.hardware import beside_python, binary_available, module_available
 
     # An explicit engine wins over the box's default backend (docs/arch/05-worker.md §2.4).
     if engine == "audiosep":
@@ -502,11 +502,11 @@ def build_separator(
             return None
         return ZooSeparator(token=token, model_file_dir=zoo_model_dir, device=device)
     if engine == "roformer":
-        return (
-            Roformer(model=model if model in ROFORMER_MODELS else None, device=device, threads=threads)
-            if binary_available("bs-roformer-infer")
-            else None
-        )
+        roformer_bin = beside_python("bs-roformer-infer")
+        if not binary_available(roformer_bin):
+            return None
+        model = model if model in ROFORMER_MODELS else None
+        return Roformer(model=model, device=device, bin=roformer_bin, threads=threads)
     if backend == "mlx":
         if not binary_available(mlx_bin):
             return None

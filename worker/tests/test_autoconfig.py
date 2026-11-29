@@ -515,6 +515,31 @@ def test_the_default_mlx_bin_is_the_one_beside_the_interpreter(
     assert Config.from_env({}).mlx_bin == "demucs-mlx", "nothing installed there: PATH, as before"
 
 
+def test_bs_roformer_infer_beside_the_interpreter_is_found_with_no_venv_on_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1084: a native worker started as `.venv/bin/python` has no venv on PATH; the roformer extra's CLI sits
+    beside that interpreter, so it is advertised and run from there, as `demucs-mlx` already was."""
+    venv, empty = tmp_path / "venv", tmp_path / "empty"
+    venv.mkdir()
+    empty.mkdir()
+    for name in ("bs-roformer-infer", "ffmpeg"):
+        (venv / name).write_text("#!/bin/sh\n")
+        (venv / name).chmod(0o755)
+    monkeypatch.setattr(sys, "executable", str(venv / "python"))
+    monkeypatch.setenv("PATH", str(empty))
+    ffmpeg = str(venv / "ffmpeg")
+
+    assert "stems:roformer" in hardware.capabilities(backend="torch", ffmpeg=ffmpeg)
+    built = sep.build_separator("torch", mlx_bin="x", ffmpeg_bin=ffmpeg, engine="roformer")
+    assert isinstance(built, sep.Roformer) and built._bin == str(venv / "bs-roformer-infer")
+
+    os.remove(venv / "bs-roformer-infer")
+    gone = hardware.capabilities(backend="torch", ffmpeg=ffmpeg)
+    assert "stems:roformer" not in gone, "nothing installed there: PATH, as before"
+    assert sep.build_separator("torch", mlx_bin="x", ffmpeg_bin=ffmpeg, engine="roformer") is None
+
+
 # ── AC-17: publish encodes at once ───────────────────────────────────────────────────────────────
 
 

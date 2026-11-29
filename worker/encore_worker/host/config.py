@@ -13,7 +13,6 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-import sys
 import unicodedata
 import uuid
 from collections.abc import Mapping
@@ -21,6 +20,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from encore_worker.host import ffmpeg
+from encore_worker.host.hardware import beside_python
 
 _TOKEN_PARAM = re.compile(r"(token=)[^&#\s'\"]*")
 
@@ -264,7 +264,7 @@ class Config:
             # empty string reads as unset rather than as a request to exec "".
             ffmpeg_bin=ffmpeg.resolve(optional("ENCORE_FFMPEG_BIN")),
             ytdlp_bin=text("ENCORE_YTDLP_BIN", "yt-dlp"),
-            mlx_bin=text("ENCORE_MLX_BIN", _beside_python("demucs-mlx")),
+            mlx_bin=text("ENCORE_MLX_BIN", beside_python("demucs-mlx")),
             zoo_model_dir=text("ENCORE_ZOO_MODEL_DIR", _default_zoo_dir(src)),
             ytdlp_config_paths=_ytdlp_config_paths(src),
             keepalive_sec=_positive_float(src, "ENCORE_KEEPALIVE_SEC", KEEPALIVE_SEC),
@@ -293,16 +293,6 @@ def _default_worker_id(dbos_db: str) -> str:
     """
     seed = f"{uuid.getnode():012x}:{os.path.abspath(dbos_db)}"
     return f"worker-{hashlib.sha256(seed.encode()).hexdigest()[:6]}"
-
-
-def _beside_python(name: str) -> str:
-    """`name` from this interpreter's own `bin/` when it is installed there, else the bare name for PATH.
-
-    A worker started as `.venv/bin/python -m encore_worker` (systemd, launchd) has no venv on PATH, so the
-    bare name would miss the console script the same install put next to the interpreter.
-    """
-    beside = os.path.join(os.path.dirname(sys.executable), name)
-    return beside if os.access(beside, os.X_OK) else name
 
 
 def _warmup(raw: str) -> bool | None:
