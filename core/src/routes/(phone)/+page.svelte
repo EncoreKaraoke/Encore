@@ -8,6 +8,7 @@
 	import RoomPending from '$lib/components/RoomPending.svelte';
 	import SongRow from '$lib/components/SongRow.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
+	import PhoneHeader from '$lib/ui/PhoneHeader.svelte';
 	import {
 		displayReadiness,
 		canProcess,
@@ -579,29 +580,7 @@
 		{/await}
 	</main>
 {:else}
-	<header class="topbar">
-		<h1 class="brand"><Icon name="mic" /> <span class="grad-text">Encore</span></h1>
-		<!-- THE OFFLINE PILL MOVED TO THE DOCK. It lived here, in a deliberately non-sticky topbar, where it measured
-			`top: -2420px, inViewport: false` on a 59-row list — in the DOM and 2.4k pixels above the fold. The dock is
-			fixed and on every surface, so the cue is now visible at every scroll position on every route, and `/queue`
-			and `/library` gain one they never had. See the offline cue in NowPlayingStrip.svelte. -->
-		{#if me}
-			<div class="me-cluster">
-				<div class="me-slot">
-					<Button variant="identity" href="/settings/you" aria-label="Your profile">
-						<span class="me-name">{me.displayName}</span>
-						<span class="me-dot" style="--singer:{me.color};"></span>
-					</Button>
-				</div>
-				<!-- `size="icon"` IS the 44px target; do not shrink it back to a bare glyph. -->
-				<div class="gear-slot">
-					<Button variant="ghost" size="icon" href="/settings" aria-label="Settings" title="Settings">
-						<Icon name="gear" />
-					</Button>
-				</div>
-			</div>
-		{/if}
-	</header>
+	<PhoneHeader me={me} />
 	<main>
 		{#if me}
 			<!-- The field is the FIRST thing on the screen, and not sticky — see the `.findbox` rule for why. ONE
@@ -877,7 +856,7 @@
 
 <!-- `richColors` stays off: the error tone comes from Encore's own --destructive. -->
 
-<div class="sr-live" role="status" aria-live="polite" aria-atomic="true">{liveMsg}</div>
+<div class="vh sr-live" role="status" aria-live="polite" aria-atomic="true">{liveMsg}</div>
 {#if widenCount}<p id="widen-count" hidden>{widenCount}</p>{/if}
 
 <style>
@@ -888,76 +867,7 @@
 		flex: 1;
 		padding: var(--space-xs) var(--space-2xl) calc(var(--dock-h, 0px) + 28px);
 	}
-	/* These wrappers hold what a component must not: flex-item layout and inherited ink. Neither can be a class
-	   passed to <Button> — Tailwind scans only components/ui, and a class handed to a component is stripped here. */
-	.me-slot {
-		/* Frees the flex minimum the name's ellipsis depends on; without it and the `identity` variant's restored
-		   `shrink`, a long name pushes the gear off the row. */
-		min-width: 0;
-		display: flex;
-	}
-	/* Button's `size` classes (rem) win over the variant's padding and gap, so at a 32px root the button outgrew
-	   `.me-cluster`'s floor and the dot slid under the gear. These are the values that floor sums. */
-	.me-slot :global([data-slot='button']) {
-		padding-inline: var(--space-xs);
-		gap: var(--space-sm);
-	}
-	.gear-slot {
-		/* `ghost` sets no base text colour, only a hover one, so the dim ink is supplied here. */
-		margin-right: -10px;
-		color: var(--ink-dim);
-		display: flex;
-	}
-	/* The clip-rect idiom, never display:none — most screen readers do not announce a display:none region. */
-	.sr-live {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		margin: -1px;
-		padding: 0;
-		border: 0;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-		clip-path: inset(50%);
-		white-space: nowrap;
-	}
 
-	/* The gradient stays on the TEXT via background-clip, where it is glyph fill and labels nothing. */
-	.brand {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-sm);
-		font-weight: 800;
-		font-size: var(--ph-text-xl);
-		margin: 0;
-		line-height: inherit;
-		/* The row's height is the identity cluster's 44px gear, which only a joined phone has: reserved here, so the
-		   placeholder's topbar is the joined one's height and the column under it does not drop 9px on arrival. */
-		min-height: var(--tap);
-	}
-
-	/* The colour must arrive as `--singer`, not interpolated into `background:`, so color-mix can derive the halo:
-	   concatenating alpha digits onto the value only works for 6-digit hex and fails silently otherwise. */
-	.me-dot {
-		width: 22px;
-		height: 22px;
-		border-radius: 50%;
-		flex: 0 0 auto;
-		background: var(--singer);
-		box-shadow: 0 0 0 3px color-mix(in srgb, var(--singer) 19%, transparent);
-	}
-	/* The header's one user-supplied width. An unbroken token's min-content width is its full width, so shrink cannot
-	   help: truncate, which needs a block box AND min-width:0 all the way up. The dot and gear stay unshrinkable. */
-	.me-name {
-		display: block;
-		/* `text-overflow: ellipsis` needs a non-zero box to draw into. At 320px with the reconnecting pill up
-		   this computed to 0px and the singer's own name vanished, leaving the identity control reading as a
-		   bare colour dot. A 4ch floor keeps a first initial and the ellipsis. */
-		min-width: 4ch;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
 	/* Wide viewports spend the room on MORE SONGS, not longer rows, and only song rows flow into columns. The opt-in
 	   is INVERTED on purpose: everything spans by default, so a new block added here cannot land beside a song. */
 	@media (min-width: 768px) {
@@ -1164,85 +1074,11 @@
 		margin-bottom: 0;
 	}
 
-	/* Declared here, never inline: an inline style outranks the short-viewport rule below and defeats it. */
-	.topbar {
-		display: flex;
-		/* WRAPS, for the same reason `.find-row` does: at 320px with the root at 32px the wordmark alone takes most of
-		   the line, and the far-edge cluster was pushed to right=341.3 in a 320px viewport — off-screen, clipped
-		   rather than reflowed. Wrapping lets the cluster take its own line instead, and ONLY then: see `.me-cluster`.
-		   `align-items: center` stays correct once wrapped: each line centres its own items. */
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-md);
-		/* An 8 px top, not 16: the 44 px gear already sets the row, and the results need the height at 320. */
-		padding: var(--step-8) var(--space-2xl) var(--space-sm);
-	}
-	/* A ZERO BASIS AND AN EXPLICIT FLOOR, so the wrap above is decided by the smallest the cluster can be, not by
-	   the full name. With `auto` the line broke on the name's max-content width, so at 320 any name of 6+
-	   characters dropped the whole cluster under the wordmark and the name's ellipsis never got to act. The floor
-	   is written out because `min-width: auto` would be the name's min-content, which for one unbroken word is the
-	   whole word again. It sums the cluster's fixed parts: the name's 4ch floor, the identity button's inline
-	   padding and border, its gap, the 22px dot, this gap, and the 44px gear less its -10px margin. In `ch` and rem
-	   tokens, so it grows with text zoom and the 200% case at 320 still wraps.
-	   shortcut: the sum restates the parts below; `sing-one-search-box`'s topbar probe catches it drifting (at 390
-	   with the root at 32px, a floor short by 4ch slides the dot under the gear, which its no-overlap check fails).
-	   `justify-content: flex-end` does what `margin-left: auto` did, keeping the cluster on the far edge. */
-	.me-cluster {
-		flex: 1 1 0;
-		min-width: calc(4ch + 2 * var(--space-xs) + 2px + 2 * var(--space-sm) + 22px + var(--tap) - 10px);
-		justify-content: flex-end;
-		display: flex;
-		align-items: center;
-		gap: var(--space-sm);
-		font-size: var(--ph-text-sm);
-		color: var(--ink-dim);
-	}
-
-	/* THE HEADER BECOMES A BAND AT --bp-md, and only there. On a phone the wordmark and the identity cluster sit about
-	   a --space rung apart and need no boundary; on a desktop column they are most of the viewport apart, and with
-	   nothing painted under them they read as two things adrift rather than as one header. THE GAP IS NAME-DEPENDENT,
-	   so no constant here is a property of the layout: `.me-cluster` packs to the far edge, so the distance is the
-	   content box less the wordmark less the cluster, and the cluster's width is the singer's display name. Read
-	   with the eight-character name `Theodora` it is 80px at 390x844 and 770px at 1440x900 — the same order as the
-	   ~777px of docs/UI-DESIGN-REVIEW.md#5. THE NAME IS PART OF THE READING, not noise around it: a narrower eight
-	   characters opens the gap further, so a figure quoted here without its name cannot be reproduced.
-	   The gap is UNCHANGED by this rule, deliberately, and on its OWN merits rather than by precedent: leading brand /
-	   trailing account is a real desktop header form, and the cluster is the one thing on this column that earns the
-	   far edge, because it leaves the way into /settings in the same corner it occupies on every other route. What the
-	   hairline does for that split is this rule's whole job — it gives the two clusters a shared lower boundary, so
-	   they read as the two ends of ONE surface instead of as two things floating in page. PageHeader is NOT the
-	   precedent and must not be cited as one: its `.inner` left-packs `.back-slot` then `h1` with `gap:
-	   var(--space-md)`, with no trailing slot and no auto margin anywhere in the file. What `/` alone lacks is that
-	   every other header is a capped SURFACE, and this is the cheapest honest form of one.
-	   Deliberately NOT the PageHeader pill: that fill is earned by being STICKY, and this header is not
-	   (docs/FRONTEND.md#the-sing-tab). --line and not --control-line: this is a decorative hairline, not the
-	   boundary of anything operable.
-	   The rule spans the shell's content box, 16px past the rows' column on each side, which is deliberate — a divider
-	   stopping exactly at a row's edge reads as a row boundary rather than as page structure.
-	   Its OWN media block rather than the row grid's `@media (min-width: 768px)` above, because a paint rule filed
-	   inside the grid arm is a paint rule nobody looking at the header will find. 768 is --bp-md; a media condition is
-	   evaluated before the cascade and cannot read the token.
-	   ORDER IS LOAD-BEARING: this sits BEFORE the max-height arm below, so a phone held sideways — which can match
-	   both — keeps that arm's tighter `padding` shorthand and this only adds the hairline. Measured at 844x390 the
-	   computed padding-bottom is 4px and the border is still 1px, which is that arm winning. Moving this block after
-	   it would hand 12px of padding back to the one arm whose whole purpose is reclaiming height. */
-	@media (min-width: 768px) {
-		.topbar {
-			border-bottom: 1px solid var(--line);
-			/* --space-sm left the rule 8px under the wordmark, which reads as a line stuck to the text. One rung up,
-			   not a new number. */
-			padding-bottom: var(--space-lg);
-		}
-	}
-
 	/* Nothing in this file animates, so there is no reduce arm: motion is opt-in inside the components. */
 
 	/* Short viewports (a phone held sideways) spend almost the whole height on chrome, so the chrome shrinks.
 	   --dock-h is NOT overridden here: an inline custom property on :root outranks this rule. */
 	@media (max-height: 480px) {
-		.topbar {
-			padding: var(--space-xs) var(--space-2xl) var(--space-2xs);
-		}
 		main {
 			padding-top: var(--space-3xs);
 		}

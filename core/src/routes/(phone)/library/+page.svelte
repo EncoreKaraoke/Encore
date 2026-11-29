@@ -38,7 +38,7 @@
 	import SongRow from '$lib/components/SongRow.svelte';
 	import ManageRow from '$lib/components/ManageRow.svelte';
 	import { Progress } from '$lib/components/ui/progress';
-	import PageHeader from '$lib/ui/PageHeader.svelte';
+	import PhoneHeader from '$lib/ui/PhoneHeader.svelte';
 	import FindField from '$lib/ui/FindField.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -449,18 +449,8 @@
 
 {#if me}
 	<div class="library-page">
-		<!-- NO BACK ARROW, because this is the Library TAB and not a push. The arrow it used to carry was a lie twice
-			over: its accessible name sent you back to the QUEUE while its href pointed at `/`, the SING tab — the queue is its own
-			route now. And a back arrow on a tab root is wrong in kind: tabs are siblings, so the dock is the way between
-			them, and `PageHeader`'s own case for `back` (a home-screen install with no back gesture still has an in-app
-			exit) is met three times over by the tab bar. `/queue` ships the same headerless-of-back header.
-			MEASURED at 390x844 on this tree's 2-ready catalog: the pill goes 64px to 41px — the 44px icon box was
-			setting its height — and every head element and every song row rises exactly 23px. The h1's leading edge
-			goes x=86 to x=32, which is where `.field-slot` and every `.row` already start; with the arrow, the title
-			was the only thing on the page beginning anywhere else.
-			THE HEADER ITSELF STAYS, also measured: it costs 73px of 844 without the arrow against 96 with it, and 0
-			buys nothing but a nameless page, since it holds the route's only h1 on a sticky surface. -->
-		<PageHeader title="Your library" icon="library" />
+		<!-- No back arrow: this is a tab, and the tab bar is the way between tabs. -->
+		<PhoneHeader title="Your library" me={me} />
 
 		<main>
 			<!-- A FILTER, not a search: same shape as the home field for consistency, but its own placeholder, and the
@@ -770,7 +760,7 @@
 {:else}
 	<!-- Not yet known to be in the room: the tab's own grey rows, never the join form. See `/queue`'s gate. -->
 	<div class="library-page">
-		<PageHeader title="Your library" icon="library" />
+		<PhoneHeader title="Your library" me={me} />
 		<main><RoomPending unreachable={status === 'unreachable'} /></main>
 	</div>
 {/if}

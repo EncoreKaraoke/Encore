@@ -263,7 +263,7 @@ for (const width of [320, 390]) {
 			await openBrowseFromHome(page);
 			await page.evaluate((size) => document.documentElement.style.setProperty('font-size', size), root);
 			await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(root);
-			const box = async (sel: string) => (await page.locator(`.topbar ${sel}`).boundingBox())!;
+			const box = async (sel: string) => (await page.locator(`.page-header ${sel}`).boundingBox())!;
 			const brand = await box('.brand');
 			const cluster = await box('.me-cluster');
 			const gear = (await page.getByRole('link', { name: 'Settings' }).boundingBox())!;
@@ -279,12 +279,12 @@ for (const width of [320, 390]) {
 			parts.forEach(([an, a], i) =>
 				parts.slice(i + 1).forEach(([bn, b]) => expect(overlap(a, b), `the ${an} and ${bn} overlap`).toBe(false))
 			);
-			const name = await page.locator('.topbar .me-name').evaluate((el) => ({
+			const name = await page.locator('.page-header .me-name').evaluate((el) => ({
 				clipped: el.scrollWidth > el.clientWidth,
 				ellipsis: getComputedStyle(el).textOverflow === 'ellipsis'
 			}));
 			if (name.clipped) expect(name.ellipsis, 'a clipped name ends in an ellipsis').toBe(true);
-			const wordmark = await page.locator('.topbar .brand').evaluate((el) => el.scrollWidth <= el.clientWidth);
+			const wordmark = await page.locator('.page-header .brand').evaluate((el) => el.scrollWidth <= el.clientWidth);
 			expect(wordmark, 'the wordmark is never cut').toBe(true);
 			await shoot(page, `topbar-${width}-${root}`);
 		});
