@@ -11,11 +11,13 @@ export type Readiness = CatalogReadiness | 'failed';
 
 /** Readiness for display, letting a LIVE status override the catalog: the event arrives before the catalog copy is
  * refreshed, so a song the singer just tapped must read as processing immediately. A `failed` status is SURFACED,
- * never swallowed — but only when the song is not actually singable, so a failed lyrics upgrade does not surface. */
+ * never swallowed — but only when the song is not actually singable, so a failed lyrics upgrade does not surface.
+ * A catalog that says singable wins over an in-flight status: a screen that missed the `ready` frame holds a stale
+ * one, and the next queue sync's catalog is what corrects it (#1071). */
 export function displayReadiness(m: Media, live?: { status: MediaStatus }): Readiness {
 	if (live) {
-		if (live.status === 'ready') return 'ready';
-		if (live.status === 'failed') return readyToSing(m) ? 'ready' : 'failed';
+		if (live.status === 'ready' || readyToSing(m)) return 'ready';
+		if (live.status === 'failed') return 'failed';
 		// A cancel is terminal but NOT a failure, so the catalog answers: the media is already back to
 		// un-processed, and reporting 'failed' would tell a guest who removed a song that the process broke.
 		if (live.status === 'canceled') return readinessOf(m);
@@ -237,9 +239,10 @@ export function noRowsState(opts: { searchActive: boolean; libraryCount: number;
 /** Client mirror of the server's own playability check, and the two MUST agree or the phone narrates a different
  * rotation than the TV performs. */
 export function entryPlayable(media: Media | undefined, live?: { status: MediaStatus }): boolean {
-	// A live status decides in BOTH directions: `ready` means the process landed before the catalog caught up.
-	// `failed` and `canceled` are terminal and say nothing about playability, so the catalog answers for both.
+	// A live `ready` means the process landed before the catalog caught up; a singable catalog beats a stale in-flight
+	// status, as in `displayReadiness` (#1071). `failed` and `canceled` say nothing about playability.
 	if (live && live.status === 'ready') return true;
+	if (media && readyToSing(media)) return true;
 	if (live && live.status !== 'failed' && live.status !== 'canceled') return false; // still processing
 	if (!media) return false;
 	return readyToSing(media);

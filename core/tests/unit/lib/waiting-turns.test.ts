@@ -74,6 +74,16 @@ test('waitingTurns: a ready turn is neither making nor stuck', () => {
 	expect(summarise([{ singerId: 'a', outcome: 'ready' }])).toEqual({ making: 0, stuckSingerIds: [], noMaker: false });
 });
 
+test('waitingTurns: a TV lobby that missed the ready frame stops saying "Making karaoke" on the next sync (#1071)', () => {
+	// The lobby's live map still holds `separating`; the sync's catalog copy of the song is singable.
+	const w = waitingTurns(
+		[{ singerId: 'maya', mediaId: 'late' }],
+		() => singable('late'),
+		() => ({ status: 'separating' })
+	);
+	expect(w).toEqual({ making: 0, stuckSingerIds: [], noMaker: false });
+});
+
 test('waitingTurns: a failure the TTL called because no worker could run it is still no maker', () => {
 	// The 120s terminal frame carries its cause; without it the room was sent to "pick another" — a second dead end.
 	const w = waitingTurns(
