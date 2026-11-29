@@ -2,80 +2,19 @@
 // Never a song that isn't ready, never one sung tonight, one per artist; the row holds its height, so it comes and goes
 // with CLS 0; and the host's switch takes it away whole. `GRABS_SHOTS=<dir>` also writes the frames and a filmstrip.
 // See docs/FRONTEND.md#up-for-grabs and docs/SERVER.md#up-for-grabs.
-import { test, expect, type World } from '../../world/fixtures';
+import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
-import { seedMadeLibrary } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome } from '../../world/actors';
+import { GRABS, clearQueue, helloSync, seedGrabs as seed } from '../../world/grabs';
 import type { Page } from '@playwright/test';
-import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 // A file-backed DB, so the plays written while core is down are there when it boots again.
 test.use({ coreEnv: { ENCORE_EPHEMERAL: '0' } });
 
-const DAY = 86_400_000;
-const ARTISTS = ['Queen', 'ABBA', 'Toto', 'Journey', 'Heart', 'Blondie', 'Prince'];
-const id = (i: number) => `01MADE${String(i).padStart(8, '0')}`;
-const GRABS = '[data-testid="up-for-grabs"]';
 const shots = process.env.GRABS_SHOTS;
-
-/** Seven made songs (Song 6 is not ready) and the plays a past party left: Song 6 the most played, Song 0 next but
- *  sung tonight too, then Songs 1, 2, 3 and 4. So the row must read Song 1, Song 2, Song 3. */
-async function seed(world: World): Promise<void> {
-	await world.core.restart(() => {
-		seedMadeLibrary(world.mediaDir, 7, { artist: (i) => ARTISTS[i]!, unready: [6] });
-		const db = new DatabaseSync(join(world.core.dataDir, 'encore.sqlite'));
-		const add = db.prepare('INSERT INTO plays (id, media_id, entry_id, at) VALUES (?, ?, ?, ?)');
-		let n = 0;
-		const played = (song: number, times: number, ago: number) => {
-			for (let k = 0; k < times; k++, n++) add.run(`seedplay${n}`, id(song), `seedentry${n}`, Date.now() - ago - k);
-		};
-		played(6, 9, 3 * DAY);
-		played(0, 5, 3 * DAY);
-		played(0, 1, 3_600_000);
-		played(1, 4, 3 * DAY);
-		played(2, 3, 3 * DAY);
-		played(3, 2, 3 * DAY);
-		played(4, 1, 3 * DAY);
-		db.close();
-	});
-}
-
-/** The `queue:sync` a fresh socket from this page is sent, as the TV's hello reply is built. */
-function helloSync(page: Page) {
-	return page.evaluate(
-		() =>
-			new Promise<{ entries: { id: string; status: string }[]; upForGrabs?: unknown[] }>((resolve, reject) => {
-				const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
-				ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', lastRev: -1 }));
-				ws.onerror = () => reject(new Error('the probe socket would not open'));
-				ws.onmessage = (e: MessageEvent<string>) => {
-					const m = JSON.parse(e.data) as { type: string };
-					if (m.type !== 'queue:sync') return;
-					ws.close();
-					resolve(m as never);
-				};
-			})
-	);
-}
-
-/** Remove every turn still queued, as the Queue tab's remove does. */
-async function clearQueue(page: Page): Promise<void> {
-	const { entries } = await helloSync(page);
-	await page.evaluate(
-		async (ids) => {
-			const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
-			await new Promise((r) => (ws.onopen = r));
-			for (const id of ids)
-				ws.send(
-					JSON.stringify({ type: 'queue:command', command: { clientOpId: `grabs-${id}`, op: { op: 'remove', id } } })
-				);
-		},
-		entries.filter((e) => e.status !== 'done').map((e) => e.id)
-	);
-}
 
 /** At 1920 and 1280: the lobby stays on screen and the row clears the QR. Frames too, with GRABS_SHOTS. */
 async function frames(tv: Page, name: string): Promise<void> {
@@ -87,7 +26,7 @@ async function frames(tv: Page, name: string): Promise<void> {
 		await tv.setViewportSize({ width: w, height: h });
 		await tv.waitForTimeout(500);
 		const fit = await tv.evaluate((sel) => {
-			const top = document.querySelector('.lobby .brand')!.getBoundingClientRect().top;
+			const top = document.querySelector('.lobby h1')!.getBoundingClientRect().top;
 			const row = document.querySelector(sel)?.getBoundingClientRect();
 			const qr = document.querySelector('.lobby .hero')!.getBoundingClientRect();
 			return { top, clear: row ? qr.top - row.bottom : 0 };
@@ -134,17 +73,18 @@ test('a turn being made takes the songs away and an empty queue brings fresh one
 		const tv = await world.openTv();
 		const ana = await world.openPhone('Ana');
 		await expect.poll(() => titles(tv), { timeout: 15_000 }).toHaveLength(3);
-		// The row's own geometry: its height, and its gaps to the line above and the QR below. The lobby re-centres when
-		// its headline changes (a pick, as on main), so the row's page position is not the measure; these are.
+		// The row's own geometry: its height, and its gaps to the line just above it and the QR below. The lobby
+		// re-centres when its words change (a pick adds the wait line), so the row's page position is not the measure.
 		const box = () =>
 			tv.evaluate((sel) => {
-				const r = document.querySelector(sel)!.getBoundingClientRect();
-				const above = document.querySelector('.lobby .copy')!.getBoundingClientRect().bottom;
+				const row = document.querySelector(sel)!;
+				const r = row.getBoundingClientRect();
+				const above = row.previousElementSibling!.getBoundingClientRect().bottom;
 				const below = document.querySelector('.lobby .hero')!.getBoundingClientRect().top;
 				return { height: r.height, width: r.width, gapAbove: r.top - above, gapBelow: below - r.bottom };
 			}, GRABS);
 		const rest = await box();
-		const sub = await tv.locator('.lobby .sub').boundingBox();
+		const sub = await tv.locator('.lobby h1').boundingBox();
 
 		// Ana picks a song nobody has made: the lobby says so, and the songs fade out where they stood.
 		await openBrowseFromHome(ana);

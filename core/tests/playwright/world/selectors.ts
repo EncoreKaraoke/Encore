@@ -255,12 +255,6 @@ export const SEL = {
 	attractCode: '.jt-code',
 	stageHeadline: '.phrase-line',
 	stageBrand: '.brand',
-	/** Replaces the QR block when the advertised address is unroutable, so it is also how a flow tells "the
-	 *  origin is not routable" apart from "someone already joined". */
-	badQr: '.badqr',
-	/** The notice's two text lines, state then remedy — p10 reads them, never clicks them. */
-	badQrTitle: '.badqr-t',
-	badQrFix: '.badqr-fix',
 	/** An <audio> carries the instrumental, so a bare `video` selector silently skips every playing frame. */
 	mediaEl: 'video, audio',
 	/** A page's landmark heading — capture waits on it to know a route has painted. */

@@ -80,11 +80,11 @@ interface ScrimReading {
  */
 async function readScrim(tv: Page): Promise<ScrimReading> {
 	return tv.evaluate(
-		({ autoplayHint, lobbyUrl, badQr, lobby, mediaEl, attract, stateWaiting, lowerThird }) => {
+		({ autoplayHint, lobbyUrl, lobby, mediaEl, attract, stateWaiting, lowerThird }) => {
 			const q = (s: string) => document.querySelector(s);
 			const hintEl = q(autoplayHint);
-			// The affordance is the QR + address, or the operator notice that replaces it on an unroutable origin.
-			const card = q(lobbyUrl) ?? q(badQr);
+			// The affordance is the QR and the address under it.
+			const card = q(lobbyUrl);
 			let top: string | null = null;
 			let topIsCard: boolean | null = null;
 			let rect: { x: number; y: number; w: number; h: number } | null = null;
@@ -130,7 +130,6 @@ async function readScrim(tv: Page): Promise<ScrimReading> {
 		{
 			autoplayHint: SEL.autoplayHint,
 			lobbyUrl: SEL.lobbyUrl,
-			badQr: SEL.badQr,
 			lobby: SEL.lobby,
 			mediaEl: SEL.mediaEl,
 			attract: SEL.attract,

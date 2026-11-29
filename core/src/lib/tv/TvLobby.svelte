@@ -1,8 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import JoinBadge from './JoinBadge.svelte';
-	import Icon from '$lib/ui/Icon.svelte';
-	import { lobbyLine, type RosterMember } from './screen';
+	import { lobbyLine, LOBBY_HEADLINE, type RosterMember } from './screen';
 	import { processStageLabelAscii } from '$lib/phrasing/process-phrasing';
 	import { joinAddressLabel } from './join-address';
 	import type { UpForGrabsSong } from '$lib/contract';
@@ -24,8 +23,6 @@
 		/** What the room is waiting on when turns are queued and NONE is being made (`stuckTurnsLines`). Without it
 		 * a dead turn read "Making karaoke… this takes a minute" for as long as it sat there. */
 		stuck?: { headline: string; next: string } | null;
-		/** The advertised join address is unroutable — render the operator notice, not a dead QR. */
-		unreachable?: boolean;
 		/** Without it, the state a latecomer walks in on is the one state with no typed way in. */
 		roomCode?: string | null;
 		/** A song being made is past its estimate (`etaSec < 0`): the phone's card says so, and so must this. */
@@ -43,13 +40,10 @@
 		overflow = 0,
 		pendingCount = 0,
 		stuck = null,
-		unreachable = false,
 		roomCode = null,
 		overdue = false,
 		join
 	}: Props = $props();
-
-	const count = $derived(roster.length + overflow);
 
 	// A COUNT IS NOT THE CONSTRAINT — TOTAL WIDTH IS: `displayName` admits 32 characters, so nine long names already
 	// overflow the two rows `max-height: 26vh` allows while a count rule sits quiet until 13. CHAR_BUDGET is
@@ -71,11 +65,11 @@
 			? pendingCount === 1
 				? processStageLabelAscii('queued')
 				: `${processStageLabelAscii('queued')} - ${pendingCount} in line`
-			: (stuck?.headline ?? 'Waiting for someone to pick a song...')
+			: (stuck?.headline ?? LOBBY_HEADLINE)
 	);
 
-	// The line under the headline, in `screen.ts` so a unit test can read every wording of it.
-	const sub = $derived(lobbyLine(count, processing, overdue, stuck?.next));
+	// The line under the headline, only when it says something the headline does not (`screen.ts`, unit-tested).
+	const sub = $derived(lobbyLine(processing, overdue, stuck?.next));
 	// The last songs shown stay in the row while it fades out, so it never empties before it is gone.
 	let shown = $state<UpForGrabsSong[]>([]);
 	$effect.pre(() => {
@@ -88,46 +82,34 @@
 	accumulate everyone who ever joined across nights.
 -->
 <div class="lobby">
+	<div class="brand">Encore</div>
 	<div class="stack-region">
+		<!-- ONE COLUMN, each fact once: what to do, the songs to take, then the way in (QR, address, code). -->
 		<div class="stack">
-			<!--
-				ORDER: instruction, then the QR, then the typed address — the same object, at a smaller scale, that sits in
-				the corner during a song, so a guest recognises it across states.
-			-->
-			<div class="brand"><Icon name="mic" /> <span class="grad-text">Encore</span></div>
-			<div class="copy">
-				<h1>{headline}</h1>
-				<p class="sub">{sub}</p>
-			</div>
+			<h1>{headline}</h1>
+			{#if sub}<p class="sub">{sub}</p>{/if}
 			{#if grabsOn}
 				<div class={['grabs', { on: grabs.length }]} data-testid="up-for-grabs">
-					<span class="code-l">Up for grabs</span>
+					<span class="dim">Up for grabs</span>
 					{#each shown as s (s.mediaId)}<span class="grab"><b>{s.title}</b>{s.artist}</span>{/each}
 				</div>
 			{/if}
 			{#if join}
 				{@render join()}
 			{:else}
-				<JoinBadge
-					qrDataUrl={qrDataUrl}
-					joinUrl={joinUrl}
-					placement="hero"
-					size="var(--tv-attract-qr)"
-					unreachable={unreachable}
-				/>
+				<JoinBadge qrDataUrl={qrDataUrl} joinUrl={joinUrl} placement="hero" size="var(--tv-attract-qr)" />
 			{/if}
 			<!-- The address in TEXT as well as in the QR, so the lobby can still be joined when a camera will not scan. -->
 			<p class="url">{joinShort}</p>
-			<!-- Same ladder as attract, but the VALUE one tier down: this screen also carries a headline and a roster. -->
 			{#if roomCode}
-				<p class="code"><span class="code-l">Or enter room code</span><b class="code-v">{roomCode}</b></p>
+				<p class="code"><span class="dim">Room code</span> <b class="code-v">{roomCode}</b></p>
 			{/if}
 		</div>
 	</div>
 
+	<!-- Who is here, once: the names are the count. -->
 	{#if roster.length > 0}
 		<div class={['strip', { dense }]}>
-			<span class="label">In the room</span>
 			{#each roster as member (member.id)}
 				<!--
 					An away singer is GREYED, not removed: a locked phone must not erase its owner from the one place a guest
@@ -138,6 +120,7 @@
 					{#if member.state === 'away'}<span class="tag">away</span>{/if}
 				</span>
 			{/each}
+			{#if overflow}<span class="person dim">+{overflow} more</span>{/if}
 		</div>
 	{/if}
 </div>
@@ -152,7 +135,8 @@
 		   strip's real height reserves its own band at every resolution. Centred across the full `inset: 0` box the two
 		   intersected on short panels and the strip's chips painted over the typed join address. */
 		flex-direction: column;
-		background: radial-gradient(80% 60% at 50% 30%, var(--stage-glow) 0%, var(--bg) 70%);
+		/* The Spotlight ground: no gradient. The QR's quiet zone is the one lit surface on the screen. */
+		background: var(--bg);
 	}
 	/* The stack owns all the space the strip does not, so on a short panel it slides UP out of the way. */
 	.stack-region {
@@ -166,37 +150,39 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		text-align: center;
 		/* No flex `gap`: the rhythm is deliberately UNEVEN, and one gap would force all three intervals equal.
 		   Per-child margins in vh instead, so the proportions hold at 720p and 4K. */
 	}
+	/* Quiet ink in the corner, attract's too: the screen's one job is the headline, not the name of the app. */
 	.brand {
+		position: absolute;
+		top: var(--tv-safe-y);
+		left: var(--tv-safe-x);
 		font-weight: 800;
-		font-size: var(--tv-name);
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-lg);
-		margin-bottom: 2.4vh;
-	}
-	.copy {
-		text-align: center;
+		font-size: var(--tv-body);
+		color: var(--ink-dim);
 	}
 	h1 {
-		/* --tv-name, not --tv-hero: the whole roster shows below, so the headline yields height to it. */
-		font-size: var(--tv-name);
-		font-weight: 900;
+		font-size: var(--tv-phrase);
+		font-weight: 800;
+		letter-spacing: -0.02em;
 		line-height: 1.04;
 		margin: 0;
-		max-width: 26ch;
+		max-width: 22ch;
 		/* Two even lines, never one word left alone: "Can't make new karaoke right / now" at 1920. */
 		text-wrap: balance;
 	}
 	.sub {
-		font-size: var(--tv-label);
+		font-size: var(--tv-body);
 		color: var(--ink-dim);
 		margin: 1.2vh 0 0;
 	}
+	.dim {
+		color: var(--ink-dim);
+	}
 	.stack :global(.hero) {
-		margin-top: 2.8vh;
+		margin-top: 3.6vh;
 	}
 	/* Up for grabs: a fixed height, so the songs fading in or out move nothing. The room gold is the chorus's
 	   (`--reel-room` in LyricsOverlay; chorus.test.ts holds the two equal). */
@@ -206,7 +192,7 @@
 		align-items: baseline;
 		gap: calc(var(--tv-label) * 1.2);
 		height: calc(var(--tv-label) * 1.4);
-		margin-top: 1.2vh;
+		margin-top: 2.4vh;
 		color: #ffdf7a;
 		white-space: nowrap;
 		opacity: 0;
@@ -237,28 +223,17 @@
 		color: var(--ink);
 		margin: 1.6vh 0 0;
 	}
-	/* `text-align: center` IS LOAD-BEARING, not a default restated: `.stack` is a flex COLUMN with
-	   `align-items: center`, so this <p> is a shrink-to-fit item sized by its wider child and its two block children
-	   would otherwise inherit the stage's left alignment. */
+	/* One line: "Room code" in dim, then the code. Its `padding-left` matches its `letter-spacing`: tracking adds space
+	   after the last glyph too, and a centred line box includes it. */
 	.code {
-		margin: 1.2vh 0 0;
-		text-align: center;
+		margin: 1vh 0 0;
+		font-size: var(--tv-body);
 	}
-	.code-l {
-		display: block;
-		font-size: var(--tv-label);
-		color: var(--ink-dim);
-	}
-	/* The code's `padding-left` matches its `letter-spacing`: tracking adds space after the last glyph too, and a
-	   centred line box includes it. */
 	.code-v {
-		display: block;
-		margin-top: 0.4vh;
 		font-size: var(--tv-name);
 		font-weight: 800;
 		letter-spacing: 0.18em;
 		padding-left: 0.18em;
-		color: var(--ink);
 	}
 
 	.strip {
@@ -269,7 +244,6 @@
 		   bottom-right and ABOVE this strip in paint order — a wrapped roster's last chip landed under the fullscreen
 		   button. Applied to BOTH sides, so the centred roster stays centred. */
 		padding: 22px var(--tv-strip-corner-clear) calc(var(--tv-safe-y) * 0.6);
-		background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 90%, transparent) 40%);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -293,11 +267,6 @@
 	.strip.dense .swatch {
 		width: 0.5em;
 		height: 0.5em;
-	}
-	.label {
-		font-size: var(--tv-body);
-		color: var(--ink-dim);
-		font-weight: 700;
 	}
 	/* A NAME AND A DOT, not a pill: filled bordered chips made the bottom of the screen read as a row of buttons on a
 	   surface with no input at all. */

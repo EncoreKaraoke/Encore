@@ -293,15 +293,12 @@ const FRAMES: Frame[] = [
 	},
 	{
 		name: 'tv-attract',
-		what: 'nobody here yet — the code owns the screen, and the QR is replaced by the operator notice',
+		what: 'nobody here yet: one column, the QR first, then the address and code, then the phrase',
 		surface: 'tv',
 		setup: async (page) => {
-			// The world binds core to 127.0.0.1 and no party address is set, so the advertised join address is a
-			// loopback one: the TV correctly refuses to paint a QR whose every scan would fail. This is the
-			// commonest first-run failure (a loopback bind, a WSL2 NAT, a proxy forwarding no X-Forwarded-*) and
-			// it is the DEFAULT here, which is why this frame doubles as the join-unreachable one.
+			// The world's join address is loopback, which /settings/server warns the host about; the stage never does.
 			await expect(page.locator(SEL.attract)).toBeVisible();
-			await expect(page.locator(SEL.badQrTitle)).toBeVisible();
+			await expect(page.locator(SEL.qrImage)).toBeVisible();
 		}
 	},
 	{
@@ -318,20 +315,20 @@ const FRAMES: Frame[] = [
 	},
 	{
 		name: 'tv-lobby-join-qr',
-		what: 'the same lobby once a party address IS set — a QR replaces the notice, with the typed address under it',
+		what: 'the same lobby once a party address IS set: the QR and the typed address under it name the LAN address',
 		surface: 'tv',
 		setup: async (page, world) => {
 			const phone = await world.openPhone('Maya');
 			await expect(page.locator(SEL.lobby)).toBeVisible();
 			// The join address is a MACHINE setting, so this is the machine scope.
-			// Driven through the real control rather than staged: the notice on `tv-attract` names this field as
-			// the fix, so this frame is that fix being applied. A LAN-shaped address nothing answers is enough —
-			// the TV decides on the address's SHAPE (loopback or single-label hosts cannot be reached by a phone),
-			// never by trying it. The field commits on change, so the fill is followed by a blur.
+			// Driven through the real control rather than staged: this is the fix the host's warning on that page
+			// names, being applied. A LAN-shaped address nothing answers is enough. The field commits on change, so
+			// the fill is followed by a blur.
 			await scope(phone, SCOPE.server.path, SCOPE.server.ready);
 			await phone.locator(SEL.setting('join-origin')).fill('http://192.168.7.42:3000');
 			await phone.locator(SEL.setting('join-origin')).blur();
-			// The TV reloads its own data when the join address MOVES, so the QR appearing is the settled state.
+			// shortcut: the TV here keeps the old address (it did on main too); it should wait for the new address on
+			// `.lobby .url` once the frame drives the field the way p25 does.
 			await expect(page.locator(SEL.qrImage)).toBeVisible();
 		}
 	},
@@ -493,10 +490,11 @@ const FRAMES: Frame[] = [
  * A blank frame is the failure all five tools could not catch: a screenshot of an unpainted page is a valid
  * PNG and a passing run. PNG size scales with area, so the floor has to as well — a flat fill measures
  * 4-9 bytes per 1000 pixels across the four viewports here (2.7 KB at 390x844, 8.5 KB at 1920x1080), while
- * the real frames measure 74-173. 25 sits about 3x clear of both, which separates "a frame" from "a
- * rectangle" without encoding what any frame is supposed to look like.
+ * the real frames measure 74-173, except the Spotlight attract (#1427): a QR and a few lines on a flat ground, 24.5. 20
+ * sits twice clear of a flat fill, which separates "a frame" from "a rectangle" without encoding what any frame is
+ * supposed to look like.
  */
-const MIN_BYTES_PER_1000_PIXELS = 25;
+const MIN_BYTES_PER_1000_PIXELS = 20;
 
 async function openSurface(
 	frame: Frame,

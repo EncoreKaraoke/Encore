@@ -305,14 +305,11 @@
 	/* An idle join-URL tier, declared but unread — a well-formed rung of the ladder rather than a live value. */
 	--tv-joinurl: 3.02rem;
 	--tv-hero: 3.567rem;
-	/* THE RATIFIED TV STATES: the no-layout-shift phrase box is --tv-phrase × --tv-phrase-lines, and "the room
-	   code is the largest element on the attract screen" is a claim about the ORDERING of these four tokens. */
+	/* THE RATIFIED TV STATES: the no-layout-shift phrase box is --tv-phrase × --tv-phrase-lines. */
 	/* The rotating attract phrase, the size the ≤24-char admission rule was measured at. */
 	--tv-phrase: 2.881rem;
 	/* Lines the phrase box always reserves. Unitless, so it is not a length the viewport-term scan sees. */
 	--tv-phrase-lines: 2;
-	/* The room code is the thing being TRANSCRIBED, so it must out-size everything on that screen. */
-	--tv-code: 3.29rem;
 	/* "Next up" names WHO to look at, so the singer out-sizes the ordinary takeover hero. */
 	--tv-takeover-name: 4.527rem;
 	/* GEOMETRY (boxes, not type) — the named exemption to the "no viewport term" rule, may carry vw/vmin. */
@@ -328,11 +325,7 @@
 	--tv-space-2xs: 0.14rem;
 	--tv-space-lg: 0.41rem;
 	--tv-space-4xl: 0.69rem;
-	/* `clamp(floor, Nvw, ceiling)` rather than `min(px, vw)`, so the panel grows on a 4K stage instead of freezing
-	   while the vh-scaled type doubles. The right panel's floor clears the longest LAN address at --tv-name. */
-	--tv-attract-left: clamp(560px, 44vw, 1400px);
-	--tv-attract-right: clamp(482px, 37.5vw, 1440px);
-	/* THE join QR, on the attract panel and the lobby hero alike. vmin so it grows with the panel and stays
+	/* THE join QR on the lobby (attract scales it up, as its QR leads). vmin so it grows with the stage and stays
 	   square on any aspect ratio; the floor keeps it scannable at 720p. */
 	--tv-attract-qr: clamp(190px, 16vmin, 300px);
 	/* One token so Next-up / Still-processing / Skipping share the exact stripe width. The COLOUR is per-state. */

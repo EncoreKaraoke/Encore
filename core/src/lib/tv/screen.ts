@@ -70,23 +70,19 @@ export function lobbyOverdue(making: readonly QueueEntry[], overdueIds: Readonly
 	return making.some((e) => overdueIds.has(e.mediaId));
 }
 
+/** The lobby's headline when nobody has picked. "Pick a song", NOT "tap Turn": SongRow's actions are ICON-ONLY, so
+ *  naming a control sends a whole room looking for a label no phone displays. */
+export const LOBBY_HEADLINE = 'Pick a song on your phone';
+
 /**
- * The lobby's line under its headline. With a rehydrated queue but nobody reconnected the roster is empty, so it says
- * something true rather than "0 in the room". It says "pick a song", NOT "tap Turn": SongRow's actions are ICON-ONLY,
- * so naming a control sends a whole room looking for a label no phone displays. While something is processing it says
- * the wait is the karaoke being made, and once that song is `overdue` (`etaSec < 0`) it says what the singer's phone
- * says ("Taking longer than usual") instead of still promising a minute. With nothing being made and a turn stuck,
- * it is that turn's way out (`stuckTurnsLines`' `next`), never "pick a song" under a song that died.
+ * The lobby's line under its headline, or null: each fact once (redesign T6), so it says only what the headline does
+ * not. While something is made it is the wait, and once that song is `overdue` (`etaSec < 0`) what the singer's phone
+ * says ("Taking longer than usual") instead of still promising a minute. With nothing being made and a turn stuck, it
+ * is that turn's way out (`stuckTurnsLines`' `next`). Who is in the room is the roster's to say.
  */
-export function lobbyLine(count: number, processing: boolean, overdue: boolean, stuckNext?: string | null): string {
-	if (processing) {
-		const wait = overdue ? OVERDUE_LABEL.toLowerCase() : 'this takes a minute';
-		return count > 0 ? `${count} in the room - making the karaoke, ${wait}` : `Making the karaoke - ${wait}`;
-	}
-	if (stuckNext) return stuckNext;
-	return count > 0
-		? `${count} in the room - search on your phone and pick a song`
-		: 'Scan to join, then search on your phone and pick a song';
+export function lobbyLine(processing: boolean, overdue: boolean, stuckNext?: string | null): string | null {
+	if (processing) return overdue ? OVERDUE_LABEL : 'This takes a minute';
+	return stuckNext || null;
 }
 
 /**

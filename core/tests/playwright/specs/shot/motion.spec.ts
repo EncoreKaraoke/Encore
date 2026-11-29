@@ -1509,8 +1509,8 @@ const SCENARIOS: Record<string, Make> = {
 				lineNodes: document.querySelectorAll('.phrase-line').length
 			})),
 		stripClip: async (page) => {
-			const box = await page.locator('.asplit-l').boundingBox();
-			return box ? { x: box.x, y: box.y + box.height * 0.2, width: box.width, height: box.height * 0.6 } : undefined;
+			const box = await page.locator('.attract .phrase-box').boundingBox();
+			return box ? { x: box.x, y: box.y, width: box.width, height: box.height } : undefined;
 		}
 	}),
 

@@ -57,9 +57,9 @@ test('the TV adopts the first queue patch after a boot', () => {
 });
 
 test('the lobby prints the stuck line in place of "this takes a minute"', () => {
-	expect(lobby).toContain("stuck?.headline ?? 'Waiting for someone to pick a song...'");
+	expect(lobby).toContain('stuck?.headline ?? LOBBY_HEADLINE');
 	// Worded by `lobbyLine` (screen.test.ts reads every wording); the lobby hands it the stuck turn's way out.
-	expect(lobby).toContain('lobbyLine(count, processing, overdue, stuck?.next)');
+	expect(lobby).toContain('lobbyLine(processing, overdue, stuck?.next)');
 });
 
 test('the strip is worded by the same fold, and prints it where it wraps', () => {

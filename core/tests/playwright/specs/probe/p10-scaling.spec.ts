@@ -193,16 +193,12 @@ interface TvReading {
 			clippedLeft: boolean;
 		} | null
 	>;
-	/** `.badqr`'s children, which is where a long unbreakable address escapes its parent. */
-	badqrChildren: { tag: string; cls: string; text: string; overflowsSelf: boolean; escapesParent: boolean | null }[];
 	qr: (Rect & { computedWidth: string }) | null;
 	lyricsWordPx: number | null;
 	colours: Record<string, ColourReading>;
 }
 
 const TV_COLOUR_TARGETS: [string, string][] = [
-	[SEL.badQrTitle, SEL.badQrTitle],
-	[SEL.badQrFix, SEL.badQrFix],
 	[SEL.nowNameScoped, SEL.nowNameScoped],
 	[SEL.nowSongScoped, SEL.nowSongScoped],
 	['.lower-third .ls-artist', '.lower-third .ls-artist'],
@@ -274,26 +270,12 @@ async function readTv(tv: Page, label: string): Promise<TvReading> {
 								? 'playing'
 								: 'unknown',
 				overlays: {
-					[S.badQr]: overlay(S.badQr),
 					[S.stateNext]: overlay(S.stateNext),
 					[S.stateError]: overlay(S.stateError),
 					[S.stateWaiting]: overlay(S.stateWaiting),
 					[S.lowerThird]: overlay(S.lowerThird),
 					[S.interstitial]: overlay(S.interstitial)
 				},
-				// The universal-child read stays a LITERAL: a bare universal token has no source anchor to put in
-				// the selector contract.
-				badqrChildren: [...document.querySelectorAll(`${S.badQr} *`)].map((el) => {
-					const r = el.getBoundingClientRect();
-					const pr = el.closest(S.badQr)?.getBoundingClientRect();
-					return {
-						tag: el.tagName.toLowerCase(),
-						cls: String(el.className || ''),
-						text: el.textContent?.trim().slice(0, 60) ?? '',
-						overflowsSelf: el.scrollWidth > el.clientWidth,
-						escapesParent: pr ? r.right > pr.right + 0.5 : null
-					};
-				}),
 				qr: qrEl ? { ...(rect(qrEl) as Rect), computedWidth: getComputedStyle(qrEl).width } : null,
 				lyricsWordPx: wordEl ? parseFloat(getComputedStyle(wordEl).fontSize) : null
 			};
@@ -309,8 +291,7 @@ async function readTv(tv: Page, label: string): Promise<TvReading> {
 				stateNext: SEL.stateNext,
 				stateError: SEL.stateError,
 				lowerThird: SEL.lowerThird,
-				interstitial: SEL.interstitial,
-				badQr: SEL.badQr
+				interstitial: SEL.interstitial
 			},
 			tokenNames: TV_TOKENS
 		}
@@ -485,7 +466,6 @@ test('no TV surface is clipped past the right edge, at any panel size', async ({
 				screen: r.screen,
 				viewport: r.viewport,
 				overlays: r.overlays,
-				badqrChildren: r.badqrChildren,
 				qr: r.qr
 			}))
 		);
@@ -500,12 +480,6 @@ test('no TV surface is clipped past the right edge, at any panel size', async ({
 				expect(o.clippedRight, `${sel} is clipped past the right edge at ${r.label}: ${JSON.stringify(o)}`).toBe(false);
 				expect(o.clippedLeft, `${sel} is clipped past the left edge at ${r.label}: ${JSON.stringify(o)}`).toBe(false);
 				expect(o.overflowsSelf, `${sel} overflows its own box at ${r.label}: ${JSON.stringify(o)}`).toBe(false);
-			}
-			for (const child of r.badqrChildren) {
-				expect(
-					child.escapesParent,
-					`a .badqr child escapes the notice at ${r.label}: ${JSON.stringify(child)}`
-				).not.toBe(true);
 			}
 		}
 	} finally {
