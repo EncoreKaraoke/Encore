@@ -4,6 +4,7 @@
 	import Icon from '$lib/ui/Icon.svelte';
 	import * as Item from '$lib/components/ui/item';
 	import { pickAnotherName, removeTurnName, reorderName, tryAgainName } from '$lib/phrasing/row-action-names';
+	import { forRoomName, forRoomWords } from '$lib/phrasing/for-room';
 	interface Props {
 		seq: number; // 1-based display position
 		title: string;
@@ -45,6 +46,11 @@
 		/** A keyboard step from the grip: -1 for Arrow Up, +1 for Arrow Down. */
 		onnudge?: (delta: number) => void;
 		onremove?: () => void;
+		/** "Everyone's up" (proposal 41): the name line reads Everyone with the room's gold dot, plus "from Theo" on other
+		 *  phones, since it is still Theo's turn. */
+		forRoom?: boolean;
+		/** The owner's toggle for `forRoom`, on their own waiting song only. Absent, the row offers no toggle. */
+		onforroom?: (on: boolean) => void;
 		/** The list's hold (app.css `[data-hold]`): `top` px held at its old layout slot, drawn `from` px off it. */
 		hold?: { top: number; from: number; turn: 'a' | 'b' | 'done' };
 	}
@@ -73,10 +79,15 @@
 		gripId,
 		onremove,
 		onnudge,
+		forRoom = false,
+		onforroom,
 		hold
 	}: Props = $props();
 
 	const withNext = $derived(held && !pending && (!!onretry || !!pickAnotherHref));
+	/** Not on a held turn, which is not coming up. Not gated on `pending`, or the line would come and go as an add
+	 *  confirms and move every row below. */
+	const withRoom = $derived(!!onforroom && !held);
 	/** One expression for both unconfirmed states, so a pending MOVE cannot drift back into the add path's word. */
 	const pendingLabel = $derived(pending === 'move' ? 'moving…' : 'adding…');
 
@@ -109,7 +120,7 @@
 				'card',
 				'list-row',
 				'pop-in',
-				{ mine, up, pending, moving, shifted: shift !== 0, 'with-next': withNext }
+				{ mine, up, pending, moving, shifted: shift !== 0, 'with-next': withNext || withRoom }
 			]}
 			data-hold={hold?.turn}
 			style="--drag-y:{dragY}px; --row-shift:{shift}; --hold-top:{hold?.top ?? 0}px; --hold-from:{hold?.from ?? 0}px"
@@ -167,8 +178,8 @@
 						bare mustache run. -->
 				<!-- prettier-ignore -->
 				<div class="who">
-					<i class={['singer-dot', { dim: singerAway }]} style="--singer:{singerColor}"></i>
-					{singerName}{#if singerAway}<span class="away">· away</span
+					<i class={['singer-dot', { dim: singerAway, room: forRoom }]} style="--singer:{singerColor}"></i>
+					{#if forRoom}Everyone{#if !mine}{' · from '}{singerName}{/if}{:else}{singerName}{/if}{#if singerAway}<span class="away">· away</span
 						>{/if}{#if subtitle}{' · '}{subtitle}{/if}{#if pending}{' · '}<span class="adding">{pendingLabel}</span>{/if}
 				</div>
 			</Item.Content>
@@ -209,6 +220,19 @@
 							href={pickAnotherHref}>Pick another</Button
 						>
 					{/if}
+				</div>
+			{/if}
+			{#if withRoom}
+				<!-- Its own line, so the title keeps its width at 320px; words, not aria-pressed, which would read "Make it mine
+					again, pressed". See docs/FRONTEND.md § Everyone's up. -->
+				<div class="next">
+					<Button
+						size="tap"
+						variant="ghost"
+						data-testid="row-for-room"
+						aria-label={forRoomName(title, forRoom)}
+						onclick={() => onforroom?.(!forRoom)}>{forRoomWords(forRoom)}</Button
+					>
 				</div>
 			{/if}
 		</div>
@@ -300,6 +324,11 @@
 	/* Hue kept — it is the singer's identity — and only presence dimmed. */
 	.who i.dim {
 		opacity: 0.5;
+	}
+	/* The TV's `--reel-room`, here rather than in app.css so `/` does not pay for it (a guard holds the hexes equal).
+	   `background`, because the inline `--singer` outranks a class setting the variable. */
+	.who i.room {
+		background: #ffdf7a;
 	}
 	.away {
 		color: var(--warn);

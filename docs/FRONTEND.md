@@ -1143,6 +1143,30 @@ at 390x844 and 390x1200 (#1081).
 There is no hold during a drag (the live sort owns those rows), for a reorder (the rows would cross each other), at
 the first sync or a reconnect, or under reduced motion. Those cases are cuts, and any hold still running turns `done`.
 
+### Everyone's up: the Queue row
+
+Proposal 41, PR 1 (#1418). On the guest's own waiting row (`QueueRow`, a ready song, not a held turn) a line under the
+title holds one ghost button, **Make it everyone's**. A tap sends the absolute `for-room` op through the queue store
+(`setForRoom`), so the row changes this frame and rolls back on a refusal. The name line then reads **Everyone** with
+the room's gold dot, and the button reads **Make it mine again** until the song starts. Every other phone's row reads
+**Everyone · from Theo**, because it is still Theo's turn, and offers no toggle. A host's phone does not offer one
+either: the host's reach is the server's (docs/SERVER.md, the for-room op), not a button, in this PR. Nothing reaches
+Sing (`/`).
+
+- **Its own line, not a third control beside the ✕.** At 320 px the title keeps its width, and the words stay findable,
+  which an icon would not be. The line is there in both states, so marking a song never changes the row's height, and
+  it is not withdrawn while an add is unconfirmed, for the same reason.
+- **Words, not a pressed state.** The button's words say what a tap does next; `aria-pressed` would make "Make it mine
+  again, pressed" read as the opposite of the truth. Its name is `forRoomName` (`$lib/phrasing/for-room`): the same
+  words (`forRoomWords`), then the song. It is one element in both states, so focus stays on it. The words live in
+  their own module, not `row-action-names`, because that one is a chunk `/` loads and every export in it ships there.
+- **What reaches `/` anyway:** the reducer's `for-room` case (`applyOp`, the same code on both ends) and the store's
+  `setForRoom`, which sit in chunks every phone page shares: +38 B gz on `/` at #1418.
+- **The gold is the TV's `--reel-room`** (#ffdf7a), written in QueueRow's own style rather than as an `app.css` token,
+  which `/` would load and pay for. `row-action-names.test.ts` holds the two hexes equal. It overrides `background`,
+  because the row's inline `--singer` outranks any class that sets the variable.
+- **Probe:** `everyones-up-row.spec.ts` (`P41_OUT` writes the 390 and 320 frames).
+
 ### The Sing tab
 
 `/` is one scrolling column, and unjoined it is the join screen instead (`JoinLanding`, which paints its

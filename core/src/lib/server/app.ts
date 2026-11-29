@@ -738,6 +738,8 @@ export interface HubDepsPerFrame {
 	/** Broadcast to the whole room (Bun pub/sub); the one sink hoisted at boot in server.ts. */
 	broadcast: Publish;
 	actorSingerId: string | undefined;
+	/** The socket's `encore_host` cookie, UNVERIFIED: only `actorIsHost` reads it, checking the live sessions each call. */
+	actorHostToken?: string;
 	listOnline: () => string[];
 	/** Singer ids in the room but unreachable (locked phone, pocket). */
 	listAway: () => string[];
@@ -793,6 +795,8 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		onTurnEnded: (entry, end, endedWith) => recordTurn(app, entry, end, endedWith),
 		isDeleting: (mediaId) => app.pendingDeletes.has(mediaId),
 		actorSingerId: perFrame.actorSingerId,
+		// Verified per call, so a host who signed out or lapsed after the socket opened is a guest from the next frame.
+		actorIsHost: () => app.hostKey.isHost(perFrame.actorHostToken, app.now()),
 		seenOp: perFrame.seenOp,
 		hasOp: perFrame.hasOp
 	};

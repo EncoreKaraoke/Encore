@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { at } from '$test';
+import { forRoomName } from '$lib/phrasing/for-room';
 import {
 	keyStepName,
 	pickAnotherName,
@@ -22,6 +23,23 @@ test('two rows never share a name', () => {
 	}
 	expect(keyStepName(-1, 'Sweet Caroline')).toBe('Lower Sweet Caroline by one semitone');
 	expect(keyStepName(1, 'Sweet Caroline')).toBe('Raise Sweet Caroline by one semitone');
+});
+
+test('the everyone’s toggle says what a tap does next, its visible words first', () => {
+	expect(forRoomName('Mr. Brightside', false)).toBe("Make it everyone's: Mr. Brightside");
+	expect(forRoomName('Mr. Brightside', true)).toBe('Make it mine again: Mr. Brightside');
+	expect(forRoomName('Mr. Brightside', true)).not.toBe(forRoomName('Hey Jude', true));
+});
+
+// The phone's room-gold dot is written in QueueRow rather than as an app.css token (which `/` would pay for), so it is
+// held to the TV's `--reel-room` here: one room, one gold.
+test('the queue row’s room gold is the TV’s', () => {
+	const gold = /--reel-room:\s*(#[0-9a-f]{6})/i;
+	const dot = /\.who i\.room\s*\{\s*background:\s*(#[0-9a-f]{6})/i;
+	const tv = readFileSync(at('src/lib/tv/LyricsOverlay.svelte'), 'utf8').match(gold)?.[1];
+	const row = code('src/lib/components/QueueRow.svelte').match(dot)?.[1];
+	expect(tv).toBeTruthy();
+	expect(row?.toLowerCase()).toBe(tv!.toLowerCase());
 });
 
 test('two singers on one song get two grip names', () => {
@@ -60,6 +78,10 @@ test('every repeated row and card button takes its name from the helpers, with t
 			expect(src, `${file}: ${call}`).toContain(`aria-label={${call}}`);
 		}
 	}
+	// Proposal 41's toggle: its name and its words from ONE helper, so the name cannot stop starting with what it shows.
+	const row = code('src/lib/components/QueueRow.svelte');
+	expect(row).toContain('aria-label={forRoomName(title, forRoom)}');
+	expect(row).toContain('{forRoomWords(forRoom)}</Button');
 	const deck = code('src/lib/components/OnDeckCard.svelte');
 	expect(deck).toContain('aria-label={keyStepName(-1, title)}');
 	expect(deck).toContain('aria-label={keyStepName(1, title)}');

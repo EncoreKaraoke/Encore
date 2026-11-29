@@ -148,6 +148,10 @@ export class QueueStore {
 	setEntryPrefs(id: string, keyShift: number, guideLevel: number | null): void {
 		this.#optimistic({ op: 'set-entry-prefs', id, keyShift, guideLevel });
 	}
+	/** "Make it everyone's" / "Make it mine again" on one of MY waiting songs (proposal 41). Absolute; moves nothing. */
+	setForRoom(id: string, on: boolean): void {
+		this.#optimistic({ op: 'for-room', id, on });
+	}
 	/** "Not yet": move MY entry back to `toIdx` (a whole-queued-list index), spending its one deferral. */
 	notYet(id: string, toIdx: number): void {
 		this.#optimistic({ op: 'not-yet', id, toIdx });
