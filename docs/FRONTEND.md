@@ -2548,6 +2548,11 @@ the type floor holds (the probe checks every text box is 20 px or more and insid
 1280). The pager sits beside the title, because the connection dot owns the top-right corner. The slides enter
 with `--motion-slow`, transform and opacity only, and not at all under reduced motion.
 
+`TvTonight` is a lazy chunk, loaded when `tv:tonight` arrives, so `/tv`'s first load ships none of it (CLAIM 13).
+It has NO `<style>` block: SvelteKit still links a lazy chunk's stylesheet into the page's first load, as a file of
+its own, which cost `/tv` more CSS than the inline block did. So its few rules are inline, and each slide rises in
+by the Web Animations API, skipped under reduced motion. Tap to first slide stays inside 300 ms with the fetch.
+
 ### The attract and lobby idles
 
 Both idles are the same screen at two scales, so a change to one belongs in the other. Attract is TWO

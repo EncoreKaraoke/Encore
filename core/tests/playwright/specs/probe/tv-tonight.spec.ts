@@ -310,3 +310,46 @@ test('with a singer who said "Don\'t keep my nights", the TV counts songs only a
 		await worker.stop();
 	}
 });
+
+test('the night loads on demand, and a chunk that will not load leaves the lobby up and the TV working (#1424)', async ({
+	world
+}) => {
+	const worker = await startFakeWorker(world);
+	try {
+		const theo = await world.openPhone('Theo');
+		const host = await world.openPhone('Host');
+		await world.becomeHost(host);
+		await ready(world, theo, 'caroline');
+		const tv = await world.openTv();
+		await turn(world, theo, 'caroline');
+		await expect(tv.locator('.lobby')).toBeVisible();
+
+		// The service worker precaches every chunk, so it goes first: then the page's own fetch of a chunk is the network.
+		await tv.evaluate(async () => {
+			for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+			for (const name of await caches.keys()) await caches.delete(name);
+		});
+		await tv.reload();
+		await expect(tv.locator('.lobby')).toBeVisible();
+		// The page is loaded, so the only chunk it asks for now is the night's: it never arrives.
+		const asked: string[] = [];
+		const chunk = (u: URL) => u.pathname.startsWith('/_app/immutable/') && u.pathname.endsWith('.js');
+		await tv.route(chunk, (r) => {
+			asked.push(r.request().url());
+			return r.abort();
+		});
+		expect((await host.request.post('/api/host/tonight')).status()).toBe(200);
+		await expect.poll(() => asked.length, { message: 'the TV never asked for the night' }).toBeGreaterThan(0);
+		await tv.waitForTimeout(1_000);
+		await expect(tv.getByTestId('tv-tonight')).toHaveCount(0);
+		await expect(tv.locator('.lobby')).toBeVisible();
+
+		// Still the room's TV: the next song plays on it.
+		await tv.unroute(chunk);
+		await queueReady(theo, 'caroline');
+		await expect.poll(() => current(world), { timeout: 30_000 }).not.toBeNull();
+		await expect(tv.locator('.lobby')).toHaveCount(0, { timeout: 15_000 });
+	} finally {
+		await worker.stop();
+	}
+});

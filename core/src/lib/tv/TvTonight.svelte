@@ -63,6 +63,27 @@
 	});
 
 	const stop = (colour: string) => nearestPaletteStop(colour);
+
+	// NO <style> BLOCK: this is a lazy chunk, and SvelteKit still links a lazy chunk's stylesheet into /tv's first load,
+	// as a file of its own (CLAIM 13). So the look is inline, and each slide rises in by the Web Animations API.
+	function rise(node: HTMLElement) {
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const ms = parseFloat(getComputedStyle(node).getPropertyValue('--motion-slow')) * 1000 || 400;
+		node.animate(
+			[
+				{ opacity: 0, transform: 'translateY(6px) scale(0.97)' },
+				{ opacity: 1, transform: 'none' }
+			],
+			{
+				duration: ms,
+				fill: 'both'
+			}
+		);
+	}
+	// /tv has no preflight, so each heading, paragraph and list drops the browser's own size, margins and markers.
+	const BARE = 'margin:0;padding:0;font-size:inherit;list-style:none';
+	const BIG = `${BARE};font-size:var(--tv-takeover-name);font-weight:900;overflow-wrap:anywhere`;
+	const DIM = `${BARE};color:var(--ink-dim)`;
 </script>
 
 <section
@@ -74,7 +95,7 @@
 >
 	<!-- The pager sits beside the title: the connection dot owns the top-right corner. -->
 	<header class="flex items-center gap-6">
-		<h1>Tonight</h1>
+		<h1 style={BARE}>Tonight</h1>
 		{#each slides as s, i (i)}<i
 				class="block rounded-full"
 				style="width:2.4rem;height:.25rem;background:var(--ink)"
@@ -85,11 +106,14 @@
 
 	{#key index}
 		<!-- One fact, in the space between the header and the footer line. -->
-		<div class="stage flex flex-1 flex-col justify-center gap-4">
+		<div class="flex flex-1 flex-col justify-center gap-4" {@attach rise}>
 			{#if slide.kind === 'totals'}
-				<ul class="flex flex-wrap gap-4" style="column-gap:3rem" data-testid="tonight-totals">
+				<ul class="flex flex-wrap gap-4" style="{BARE};column-gap:3rem" data-testid="tonight-totals">
 					{#each totals as [n, word] (word)}
-						<li class="dim"><b class="big block leading-none" style:color="var(--ink)">{n}</b> {plural(n, word)}</li>
+						<li style={DIM}>
+							<b class="block leading-none" style={BIG} style:color="var(--ink)">{n}</b>
+							{plural(n, word)}
+						</li>
 					{/each}
 				</ul>
 			{:else if slide.kind === 'song'}
@@ -101,15 +125,15 @@
 					style:color={s.on_fill}
 					data-testid="tonight-song"
 				>
-					<p>{slide.eyebrow}</p>
-					<p class="big leading-none">{slide.song.title}</p>
-					<p>{slide.song.singer.name}</p>
+					<p style={BARE}>{slide.eyebrow}</p>
+					<p class="leading-none" style={BIG}>{slide.song.title}</p>
+					<p style={BARE}>{slide.song.singer.name}</p>
 				</div>
 			{:else}
-				<p class="dim">Who sang tonight</p>
+				<p style={DIM}>Who sang tonight</p>
 				<ul
 					class="flex flex-wrap gap-4"
-					style="column-gap:3rem;font-size:var(--tv-hero)"
+					style="{BARE};column-gap:3rem;font-size:var(--tv-hero)"
 					data-testid="tonight-everyone"
 				>
 					{#each slide.names as person, i (i)}
@@ -119,34 +143,10 @@
 						</li>
 					{/each}
 				</ul>
-				{#if slide.more}<p class="dim">{slide.more} more {plural(slide.more, 'singer')}</p>{/if}
+				{#if slide.more}<p style={DIM}>{slide.more} more {plural(slide.more, 'singer')}</p>{/if}
 			{/if}
 		</div>
 	{/key}
 
-	<p class="dim font-normal" style="align-self:flex-end;font-size:var(--tv-body)">Your own night is on your phone</p>
+	<p class="font-normal" style="{DIM};align-self:flex-end;font-size:var(--tv-body)">Your own night is on your phone</p>
 </section>
-
-<style>
-	/* Layout is the utilities /tv already ships, and one-off boxes are inline: CLAIM 13 caps /tv's CSS bytes. */
-	/* /tv has no preflight: the browser's heading size and paragraph margins would come back. */
-	:where(h1, p, ul) {
-		margin: 0;
-		padding: 0;
-		font-size: inherit;
-		list-style: none;
-	}
-	.big {
-		font-size: var(--tv-takeover-name);
-		font-weight: 900;
-		overflow-wrap: anywhere;
-	}
-	.dim {
-		color: var(--ink-dim);
-	}
-	@media (prefers-reduced-motion: no-preference) {
-		.stage {
-			animation: rise var(--motion-slow) both;
-		}
-	}
-</style>
