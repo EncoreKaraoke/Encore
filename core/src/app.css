@@ -621,26 +621,22 @@ body {
 	background: var(--singer);
 }
 
-/* THE SECTION EYEBROW above a list of rows. Three routes declared this identically (`/`, `/library`, the song
-   page), which is one drift away from three slightly different eyebrows sitting on adjacent screens. Only the BASE
-   is shared: `/`'s `:first-of-type` and the `max-height: 480px` claw-back stay local, because the claw-back is a
-   per-route height budget rather than a universal ruling — but all THREE hosts now carry it with the same values, so
-   a sideways phone reads one geometry. NAMED BY RULE AND NOT BY LINE, because two of the four line pointers that
-   stood here had drifted off their targets: each of `/`, `/library` and `song/[mediaId]` re-declares `.grouphead`
-   inside its own `@media (max-height: 480px)` block with the identical
-   `var(--space-sm) var(--space-2xs) var(--space-2xs)` (`/library`'s has to list `.refine .grouphead` beside it, for
-   the specificity reason that file states), and `/settings` carries the same threshold over `.panel`'s `row-gap`
-   instead — it is the one surface that spends the rung as a grid gap rather than as
-   this margin. Grepping `@media (max-height: 480px)` across `src/routes` finds all four arms, plus one comment in
-   /components that names the threshold without declaring it; that grep cannot go stale the way a line can.
+/* THE SECTION EYEBROW above a list of rows, shared by `/` and `/library` (the song page dropped its eyebrows in
+   #1433). Only the BASE is shared: `/`'s `:first-of-type` and the `max-height: 480px` claw-back stay local, because
+   the claw-back is a per-route height budget rather than a universal ruling — but both hosts carry it with the same
+   values, so a sideways phone reads one geometry. NAMED BY RULE AND NOT BY LINE, because line pointers here drifted
+   off their targets: each of `/` and `/library` re-declares `.grouphead` inside its own `@media (max-height: 480px)`
+   block with the identical `var(--space-sm) var(--space-2xs) var(--space-2xs)` (`/library`'s has to list
+   `.refine .grouphead` beside it, for the specificity reason that file states), and `/settings` carries the same
+   threshold over `.panel`'s `row-gap` instead — it is the one surface that spends the rung as a grid gap rather than
+   as this margin. Grepping `@media (max-height: 480px)` finds every arm; that grep cannot go stale the way a line can.
    The margin is TWO REGISTERS, and the asymmetry is the point: the top is the SECTION rung and the bottom stays the
    group rung, so the eyebrow sits 3x closer to the list it labels than to the section above it. At --space-2xl the
    ratio was 2:1, and the label is 12px dim ink — proximity cannot carry the grouping at 2:1. `/library`'s
    groupheads are nested inside a disclosure and pin the top back locally; see that file.
    WHAT THE GUEST SEES IS NOT ALWAYS 24px, and the difference is the host's display: on a BLOCK parent this margin
    collapses against the preceding sibling's bottom margin, on a GRID one it sums. `/` collapses to 24 below 768 and
-   sums to 28 at and above; the song page collapses to 24 below 768 and sums to 34 above, which is the largest
-   boundary this rung produces anywhere. A new host owes that sum a look before it inherits this rule. */
+   sums to 28 at and above. A new host owes that sum a look before it inherits this rule. */
 .grouphead {
 	font-size: var(--ph-text-xs);
 	letter-spacing: 0.14em;
