@@ -373,6 +373,9 @@ class Profile:
     demucs_cap: int = 0
     #: `count` 1 when torch demucs stays loaded between songs (`resolve_warm_separator`).
     warm_separator: Jobs = Jobs(0, "off")
+    #: torch threads for the pyannote models (whisperx's VAD, the diarizer) under `mlrt.threads_for`; 0 runs
+    #: them at `threads` (`resolve_vad_threads`).
+    vad_threads: Jobs = Jobs(0, "the process value")
 
     def separator_share(self, running: int) -> int:
         """A separator's OMP threads, given how many jobs are running as it starts (itself included). A song
@@ -398,13 +401,34 @@ class Profile:
         solo = f"; {alone} for a song alone" if alone != demucs.count else ""
         warm = self.warmup
         jobs = f"demucs -j {demucs.count} ({demucs.why}{solo})"
+        vad = self.vad_threads
+        voice = f"; voice detection {vad.count} ({vad.why})" if vad.count else ""
         return (
             f"concurrency {self.concurrency.count} ({self.concurrency.why})",
-            f"threads {threads} ({self.threads.why}){children}; {jobs}",
+            f"threads {threads} ({self.threads.why}){voice}{children}; {jobs}",
             f"asr compute {self.asr_compute} ({self.asr_compute_why})",
             f"warm-up {'on' if warm.count else 'off'} ({warm.why})",
             f"warm separator {'on' if self.warm_separator.count else 'off'} ({self.warm_separator.why})",
         )
+
+
+#: The fallback pick's ceiling for the pyannote models' threads (`resolve_vad_threads`).
+VAD_THREADS_CAP = 16
+
+
+def resolve_vad_threads(vad_threads: int | None, *, threads: int | None, device: str, cores: int) -> Jobs:
+    """torch threads for the pyannote models. On CPU their VAD pass is 5-12x slower at all 32 cores than at
+    16, while alignment is fastest at all of them, so they get their own count (docs/arch/05-worker.md
+    §9.2). `ENCORE_VAD_THREADS` wins, then `ENCORE_THREADS`, which sets every model."""
+    if vad_threads:
+        return Jobs(vad_threads, f"explicitly configured {vad_threads} (ENCORE_VAD_THREADS)")
+    if threads:
+        return Jobs(threads, f"explicitly configured {threads} (ENCORE_THREADS)")
+    if device != "cpu":
+        return Jobs(0, f"auto ({device}: the work is on the accelerator)")
+    # shortcut: tuned on one 32-core aarch64 box; proposal 40's PR 2 measures it at boot instead.
+    picked = max(1, min(VAD_THREADS_CAP, cores // 2))
+    return Jobs(picked, f"auto {picked} (half the {cores} cores, at most {VAD_THREADS_CAP})")
 
 
 def resolve_profile(
@@ -420,6 +444,7 @@ def resolve_profile(
     free_ram_gb: float | None = None,
     disk_gb: float | None = None,
     warm_separator: bool | None = None,
+    vad_threads: int | None = None,
 ) -> Profile:
     """The boot profile: each setting's explicit value when one was set, else the auto pick for this box. The
     RAM and disk figures come from `memory_gb` and `free_disk_gb`; None means the OS would not say."""
@@ -465,7 +490,8 @@ def resolve_profile(
     kept = resolve_warm_separator(
         warm_separator, device=device, free_ram_gb=free_ram_gb, workers=profile.demucs_share(1)
     )
-    return replace(profile, warm_separator=kept)
+    vad = resolve_vad_threads(vad_threads, threads=threads, device=device, cores=n)
+    return replace(profile, warm_separator=kept, vad_threads=vad)
 
 
 def apply_threads(threads: int) -> int | None:

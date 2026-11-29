@@ -51,7 +51,9 @@ def asr_off(config: Config, checkpoint: str) -> str | None:
 def _transcriber(config: Config, device: str, checkpoint: str) -> ml.WhisperTranscriber | None:
     if asr_off(config, checkpoint):
         return None
-    return ml.build_transcriber(device=device, checkpoint=checkpoint, compute=config.asr_compute)
+    return ml.build_transcriber(
+        device=device, checkpoint=checkpoint, compute=config.asr_compute, vad_threads=config.vad_threads or 0
+    )
 
 
 def build_adapters(config: Config, *, device: str) -> Adapters:
@@ -76,7 +78,7 @@ def build_adapters(config: Config, *, device: str) -> Adapters:
             model=align_model_for(config, device),
             nonlatin_routes=nonlatin_routes_for(config),
         ),
-        diarizer=ml.build_diarizer(device=device),
+        diarizer=ml.build_diarizer(device=device, vad_threads=config.vad_threads or 0),
         # Built ONCE per process: lingua holds n-gram models per language. None without the `text` extra,
         # which costs accuracy on non-English LATIN songs and nothing else, the script half of the decision
         # being stdlib `unicodedata`. See docs/arch/04-alignment.md §9.
@@ -189,6 +191,7 @@ async def main() -> None:
         # The checkpoints share the zoo's cache volume (XDG_CACHE_HOME in the image).
         disk_gb=hardware.free_disk_gb(config.zoo_model_dir) if config.zoo_model_dir else None,
         warm_separator=config.warm_separator,
+        vad_threads=config.vad_threads,
     )
     warm = bool(profile.warm_separator.count)
     # BEFORE any model loads, so torch and every demucs child run the picked thread count.
@@ -201,6 +204,7 @@ async def main() -> None:
         config,
         concurrency=profile.concurrency.count,
         threads=threads,
+        vad_threads=profile.vad_threads.count or None,
         demucs_jobs=profile.demucs_jobs.count,
         asr_compute=profile.asr_compute,
         warmup=bool(profile.warmup.count),
@@ -282,6 +286,7 @@ async def main() -> None:
         device=device,
         # What `apply_threads` pinned, not the probe's count from before it.
         threads=threads,
+        vad_threads=profile.vad_threads.count or None,
         demucs_jobs=profile.demucs_jobs.count,
         hand_set=hand_set,
         host=report.to_wire(),

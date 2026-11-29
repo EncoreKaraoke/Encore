@@ -98,7 +98,7 @@ def test_online_or_cached_still_builds_the_transcriber(monkeypatch: pytest.Monke
 def record_builds(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     built: list[str] = []
 
-    def build(*, device: str, checkpoint: str, compute: str | None = None) -> object:
+    def build(*, device: str, checkpoint: str, compute: str | None = None, vad_threads: int = 0) -> object:
         built.append(checkpoint)
         return object()
 

@@ -359,7 +359,8 @@ export const jobAttempts = sqliteTable(
 		concurrency: integer('concurrency'),
 		demucsJobs: integer('demucs_jobs'),
 		asrCompute: text('asr_compute'),
-		handSet: text('hand_set')
+		handSet: text('hand_set'),
+		vadThreads: integer('vad_threads')
 	},
 	(t) => ({
 		byMedia: index('job_attempts_media_idx').on(t.mediaId, t.enqueuedAt),

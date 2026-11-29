@@ -28,6 +28,7 @@ export interface AuditAttempt {
 		backend: string | null;
 		device: string | null;
 		threads: string | null;
+		vadThreads: string | null;
 		concurrency: string | null;
 		demucsJobs: string | null;
 		asrModel: string | null;
@@ -104,6 +105,7 @@ export function toAudit(a: JobAttempt): AuditAttempt {
 			device: a.device,
 			// A string like its siblings, because the page prints this bag as label/value text.
 			threads: a.threads == null ? null : String(a.threads),
+			vadThreads: a.vadThreads == null ? null : String(a.vadThreads),
 			concurrency: a.concurrency == null ? null : String(a.concurrency),
 			demucsJobs: a.demucsJobs == null ? null : String(a.demucsJobs),
 			asrModel: a.asrModel,

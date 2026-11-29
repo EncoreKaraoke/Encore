@@ -127,6 +127,9 @@ class Config:
     #: torch's intra-op threads, and OMP_NUM_THREADS for the demucs children (`ENCORE_THREADS`); unset means
     #: `hardware.resolve_profile` picks from the cores and the concurrency.
     threads: int | None = None
+    #: torch threads for the pyannote models alone, whisperx's VAD and the diarizer (`ENCORE_VAD_THREADS`);
+    #: unset means `ENCORE_THREADS` when that is set, else `hardware.resolve_vad_threads`' pick.
+    vad_threads: int | None = None
     media_dir: str = "/media"
     #: Where DBOS keeps its durable state. Per-box machine state: it holds in-flight checkpoints, so it must
     #: not be shared or committed.
@@ -191,6 +194,7 @@ class Config:
             "device": self.device is not None,
             "backend": self.backend is not None,
             "threads": self.threads is not None,
+            "vadThreads": self.vad_threads is not None,
             "demucsJobs": self.demucs_jobs is not None,
             "concurrency": not self.auto_concurrency,
             "asrCompute": self.asr_compute is not None,
@@ -250,6 +254,7 @@ class Config:
             concurrency=concurrency or 1,
             auto_concurrency=not concurrency,
             threads=_positive_int(src, "ENCORE_THREADS", 0) or None,
+            vad_threads=_positive_int(src, "ENCORE_VAD_THREADS", 0) or None,
             asr_compute=compute,
             # Unset is None (auto), not `_flag`'s False: the box decides from its free RAM and disk.
             warmup=_warmup(src.get("ENCORE_WARMUP", "")),

@@ -280,6 +280,8 @@ export interface JobAttempt {
 	 *  like `threads`. The warm-up is boot-only, so no attempt records it. */
 	concurrency: number | null;
 	demucsJobs: number | null;
+	/** The pyannote models' torch threads (`WorkerProfile.vadThreads`); null from a worker that did not say. */
+	vadThreads: number | null;
 	asrCompute: string | null;
 	/** The profile settings set by hand, comma-joined `PROFILE_SETTINGS` names; '' means all were picked and
 	 *  null that the worker did not say. Parse with `attemptHandSet()`. */

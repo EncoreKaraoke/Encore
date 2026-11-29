@@ -225,7 +225,15 @@ const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isI
 export function workerProfile(
 	msg: Partial<
 		Record<
-			'backend' | 'device' | 'threads' | 'demucsJobs' | 'concurrency' | 'asrCompute' | 'warmup' | 'handSet',
+			| 'backend'
+			| 'device'
+			| 'threads'
+			| 'vadThreads'
+			| 'demucsJobs'
+			| 'concurrency'
+			| 'asrCompute'
+			| 'warmup'
+			| 'handSet',
 			unknown
 		>
 	>
@@ -234,6 +242,7 @@ export function workerProfile(
 	if (isProfileName(msg.backend)) out.backend = msg.backend;
 	if (isProfileName(msg.device)) out.device = msg.device;
 	if (isCount(msg.threads)) out.threads = msg.threads;
+	if (isCount(msg.vadThreads)) out.vadThreads = msg.vadThreads;
 	if (isCount(msg.demucsJobs)) out.demucsJobs = msg.demucsJobs;
 	if (isCount(msg.concurrency)) out.concurrency = msg.concurrency;
 	if ((ASR_COMPUTE_TYPES as readonly unknown[]).includes(msg.asrCompute)) out.asrCompute = msg.asrCompute as string;
@@ -1220,6 +1229,7 @@ export class WorkerHub {
 				backend: compute.backend ?? null,
 				device: compute.device ?? null,
 				threads: compute.threads ?? null,
+				vadThreads: compute.vadThreads ?? null,
 				concurrency: profile.concurrency ?? null,
 				demucsJobs: compute.demucsJobs ?? null,
 				asrCompute: compute.asrCompute ?? null,

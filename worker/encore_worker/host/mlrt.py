@@ -8,10 +8,30 @@ from __future__ import annotations
 
 import contextlib
 import threading
+from collections.abc import Iterator
 from typing import Any
 
 #: Held while an ML model is LOADED or RUN, process-wide (docs/arch/05-worker.md §9.1).
 ML_LOCK = threading.RLock()
+
+
+@contextlib.contextmanager
+def threads_for(count: int) -> Iterator[None]:
+    """Run one model at `count` torch threads, inside `ML_LOCK`, and put the process value back after, even
+    on an exception. `torch.set_num_threads` is process-wide, hence the lock. 0 changes nothing
+    (docs/arch/05-worker.md §9.2)."""
+    with ML_LOCK:
+        if count <= 0:
+            yield
+            return
+        import torch  # noqa: PLC0415 - lazy, like every model import
+
+        before = torch.get_num_threads()
+        torch.set_num_threads(count)
+        try:
+            yield
+        finally:
+            torch.set_num_threads(before)
 
 
 def accelerator_lock(device: str) -> contextlib.AbstractContextManager[Any]:
