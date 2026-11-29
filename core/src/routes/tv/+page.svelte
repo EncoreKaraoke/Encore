@@ -35,6 +35,7 @@
 	import { ClockOffset, clientNow, type TvClock } from '$lib/tv/copy-clock';
 	import TvLobby from '$lib/tv/TvLobby.svelte';
 	import type TvTonightComponent from '$lib/tv/TvTonight.svelte';
+	import tvTonightUrl from 'virtual:tv-tonight-url';
 	import type { Tonight } from '$lib/contract';
 	import JoinBadge from '$lib/tv/JoinBadge.svelte';
 	import TvCopyChip, { copyLine } from '$lib/tv/TvCopyChip.svelte';
@@ -438,19 +439,25 @@
 	/** The host's "Show the night", while it plays. Only between songs: a song starting ends it. */
 	let tonight = $state<Tonight | null>(null);
 	// A lazy chunk, like the board: it shows only after the host's tap, so /tv's first load ships none of it (CLAIM 13).
-	// If it cannot load (bad wifi, an update renamed the chunk), the screen stays as it was.
+	// If it cannot load (bad wifi, an update renamed the chunk), the screen stays as it was, and the host's next tap tries
+	// again under a new URL: a browser keeps a failed import() failed for the page's life, as with the toaster.
 	let TvTonight = $state<typeof TvTonightComponent>();
+	let tonightTries = 0;
+	function showTonight(next: Tonight) {
+		if (TvTonight) return void (tonight = next);
+		const url = tonightTries++ ? `${tvTonightUrl}?retry=${tonightTries}` : tvTonightUrl;
+		import(/* @vite-ignore */ url).then(
+			(m: { default: typeof TvTonightComponent }) => {
+				TvTonight = m.default;
+				tonight = next;
+			},
+			() => {}
+		);
+	}
 
 	function handleEvent(e: ServerEvent) {
 		if (e.type === 'room:reacted') reactions?.add(e);
-		if (e.type === 'tv:tonight')
-			import('$lib/tv/TvTonight.svelte').then(
-				(m) => {
-					TvTonight = m.default;
-					tonight = e.tonight;
-				},
-				() => {}
-			);
+		if (e.type === 'tv:tonight') showTonight(e.tonight);
 		// Ready for tonight's test sound, loaded only when asked ($lib/tv/chime.ts).
 		if (e.type === 'tv:chime') void import('$lib/tv/chime').then((m) => m.chime(ws));
 		if (e.type === 'tv:clock') tvClock = { entryId: e.entryId, positionSec: e.positionSec, serverAt: e.serverAt };

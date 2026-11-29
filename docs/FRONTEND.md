@@ -814,7 +814,7 @@ toaster itself loads only when a toast is wanted: import `toast` from `$lib/ui/t
 every toast pushed before the toaster mounts. If the chunk fails to load (a first visit, before the service
 worker has precached it), the next toast or the phone coming back online fetches it again under
 `?retry=N`, because a browser keeps a failed `import()` of one URL failed for the page's life. The chunk's URL
-comes from `config/toaster-url-plugin.ts` (`probe/toast-lazy.spec.ts`).
+comes from `config/chunk-url-plugin.ts` (`probe/toast-lazy.spec.ts`).
 
 The root layout holds only the head and imports no stylesheet. The phone layout imports `app.css`, so `app.css`
 and the dock ship as one sheet; every other surface's own `+layout.svelte` imports `screens.css`, which is
@@ -2551,7 +2551,11 @@ with `--motion-slow`, transform and opacity only, and not at all under reduced m
 `TvTonight` is a lazy chunk, loaded when `tv:tonight` arrives, so `/tv`'s first load ships none of it (CLAIM 13).
 It has NO `<style>` block: SvelteKit still links a lazy chunk's stylesheet into the page's first load, as a file of
 its own, which cost `/tv` more CSS than the inline block did. So its few rules are inline, and each slide rises in
-by the Web Animations API, skipped under reduced motion. Tap to first slide stays inside 300 ms with the fetch.
+by the Web Animations API with CSS's `ease`, skipped under reduced motion. Tap to first slide stays inside 300 ms
+with the fetch. If the chunk will not load, the TV stays as it was and the host's next tap fetches it again under
+`?retry=N`, as the toaster does; the URL comes from `config/chunk-url-plugin.ts`. The TV sends no answer, so the
+host's phone says "Sent to the TV. Not showing? Tap again." rather than that the night is on
+(`probe/tv-tonight.spec.ts`).
 
 ### The attract and lobby idles
 

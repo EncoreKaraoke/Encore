@@ -186,7 +186,7 @@ test('the host shows the night: totals, the first song, who sang and the last so
 		testInfo.annotations.push({ type: 'tap to first slide', description: `${tapToSlideMs} ms` });
 		console.log(`tap to first slide: ${tapToSlideMs} ms (budget 300)`);
 		expect(tapToSlideMs, 'tap to first slide').toBeLessThanOrEqual(300);
-		await expect(host.getByText('The night is on the TV')).toBeVisible();
+		await expect(host.getByText('Sent to the TV. Not showing? Tap again.')).toBeVisible();
 
 		const slide = tv.getByTestId('tv-tonight');
 		const texts: string[] = [];
@@ -311,7 +311,7 @@ test('with a singer who said "Don\'t keep my nights", the TV counts songs only a
 	}
 });
 
-test('the night loads on demand, and a chunk that will not load leaves the lobby up and the TV working (#1424)', async ({
+test('the night loads on demand, a chunk that will not load leaves the lobby up, and the next tap shows it (#1424)', async ({
 	world
 }) => {
 	const worker = await startFakeWorker(world);
@@ -344,8 +344,14 @@ test('the night loads on demand, and a chunk that will not load leaves the lobby
 		await expect(tv.getByTestId('tv-tonight')).toHaveCount(0);
 		await expect(tv.locator('.lobby')).toBeVisible();
 
-		// Still the room's TV: the next song plays on it.
+		// The network is back: the host's next tap loads the night under a new URL and shows it.
 		await tv.unroute(chunk);
+		const retried = tv.waitForRequest((r) => /[?&]retry=\d+/.test(r.url()));
+		expect((await host.request.post('/api/host/tonight')).status()).toBe(200);
+		expect(new URL((await retried).url()).pathname).toBe(new URL(asked[0]!).pathname);
+		await expect(tv.getByTestId('tv-tonight')).toHaveCount(1, { timeout: 5_000 });
+
+		// Still the room's TV: the next song plays on it.
 		await queueReady(theo, 'caroline');
 		await expect.poll(() => current(world), { timeout: 30_000 }).not.toBeNull();
 		await expect(tv.locator('.lobby')).toHaveCount(0, { timeout: 15_000 });

@@ -76,6 +76,8 @@
 			],
 			{
 				duration: ms,
+				// CSS's default timing function, as the old `animation: rise` had; the Web Animations default is linear.
+				easing: 'ease',
 				fill: 'both'
 			}
 		);
