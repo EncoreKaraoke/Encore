@@ -88,6 +88,57 @@ if [ "${1:-}" = "compose" ]; then
 		set -- --profile stems "$@"
 	fi
 	command -v docker >/dev/null 2>&1 || { echo "dev.sh compose: no docker on PATH" >&2; exit 127; }
+	# THE TWO BIND FOLDERS, made here before anything starts (#1438). A bind source that does not exist is created
+	# by the Docker daemon, as root, and core runs as uid 1000 (core.Dockerfile's `bun`), so it cannot open its
+	# database there; a folder owned by another uid fails the same way. Only for commands that start a container,
+	# and only on Linux: Docker Desktop's file sharing on macOS ignores host ownership.
+	starts=0
+	for arg in "$@"; do case "$arg" in up | run | create | start | restart) starts=1 ;; esac; done
+	if [ "$starts" = 1 ] && [ "$(uname -s)" = Linux ]; then
+		core_id=1000 # pinned to core.Dockerfile by core/tests/unit/server/container-layout.test.ts
+		# The host path compose will mount: the shell's value, else docker/.env's, else the default; a relative
+		# one resolves against docker/, the compose project directory.
+		bind_path() {
+			local v="${!1:-}"
+			if [ -z "$v" ]; then v="$(sed -n "s/^$1=//p" "$ROOT/docker/.env" 2>/dev/null | tail -n 1 || true)"; fi
+			v="${v%\"}" && v="${v#\"}" && v="${v:-$2}"
+			case "$v" in /*) ;; *) v="$ROOT/docker/$v" ;; esac
+			realpath -m -- "$v"
+		}
+		# Writable by uid 1000 through its owner, its group or other bits, for the folder and each file named.
+		core_can_write() {
+			local p owner group mode
+			for p in "$@"; do
+				[ -e "$p" ] || continue
+				read -r owner group mode < <(stat -c '%u %g %a' "$p")
+				mode=$((8#$mode))
+				if [ "$owner" = "$core_id" ] && [ $((mode & 8#300)) = $((8#300)) ]; then continue; fi
+				if [ "$group" = "$core_id" ] && [ $((mode & 8#030)) = $((8#030)) ]; then continue; fi
+				return 1
+			done
+		}
+		unfixed=()
+		for dir in "$(bind_path ENCORE_DATA_VOLUME ../data)" "$(bind_path ENCORE_MEDIA_VOLUME ../media)"; do
+			mkdir -p "$dir" 2>/dev/null || true
+			db="$dir/encore.sqlite"
+			if [ -d "$dir" ] && core_can_write "$dir" "$db" "$db-wal" "$db-shm"; then continue; fi
+			# Fixed without sudo when this user may: as root, give it to uid 1000; as a member of group 1000, give
+			# it to that group (core's files stay group-writable, as the worker's group_add relies on). Never 777.
+			if [ ! -d "$dir" ]; then
+				:
+			elif [ "$(id -u)" = 0 ]; then
+				chown -R "$core_id:$core_id" "$dir"
+			elif [[ " $(id -G) " == *" $core_id "* ]] && chgrp -R "$core_id" "$dir" 2>/dev/null; then
+				chmod -R g+rwX "$dir" 2>/dev/null || true # a file another uid owns stays as it was; checked below
+			fi
+			if [ ! -d "$dir" ] || ! core_can_write "$dir" "$db" "$db-wal" "$db-shm"; then unfixed+=("$(printf '%q' "$dir")"); fi
+		done
+		if [ "${#unfixed[@]}" -gt 0 ]; then
+			echo "dev.sh compose: core runs as uid $core_id and cannot write ${unfixed[*]}. Fix it once with:" >&2
+			echo "  sudo mkdir -p ${unfixed[*]} && sudo chown -R $core_id:$core_id ${unfixed[*]}" >&2
+			exit 1
+		fi
+	fi
 	# NO --project-directory: it would override the default and send Compose looking for `.env` in the
 	# repo root, where it no longer lives. Letting it default to docker/ is what makes `docker/.env` and
 	# the `../data` defaults line up.

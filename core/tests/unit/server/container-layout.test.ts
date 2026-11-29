@@ -2,7 +2,17 @@
 // .svelte-kit, and installs deps with only the files it COPYs. Two ways that silently broke the README
 // quick start (BE-01, BE-02) are pinned here, because no other test boots the container's layout.
 import { test, expect } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
+import {
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 const CORE = resolve(import.meta.dir, '../../..');
@@ -177,6 +187,62 @@ test('VOLUME is declared after the chown, so the volumes start owned by the app 
 	// Docker discards changes a later RUN makes to a path already declared a VOLUME.
 	const dockerfile = readFileSync(join(CORE, '../docker/core.Dockerfile'), 'utf8');
 	expect(dockerfile.indexOf('VOLUME [')).toBeGreaterThan(dockerfile.indexOf('chown -R bun:bun /app'));
+});
+
+test('dev.sh prepares the same two bind folders compose mounts, for the uid core runs as (#1438)', () => {
+	const compose = Bun.YAML.parse(readFileSync(join(CORE, '../docker/compose.yaml'), 'utf8')) as {
+		services: Record<string, { volumes: string[] }>;
+	};
+	const devSh = readFileSync(join(CORE, '../dev.sh'), 'utf8');
+	expect(compose.services.core!.volumes).toContain('${ENCORE_DATA_VOLUME:-../data}:/app/data');
+	expect(compose.services.core!.volumes).toContain('${ENCORE_MEDIA_VOLUME:-../media}:/app/media');
+	expect(devSh).toContain('"$(bind_path ENCORE_DATA_VOLUME ../data)" "$(bind_path ENCORE_MEDIA_VOLUME ../media)"');
+	// The uid the Dockerfile's build check pins (the test above), so the two cannot drift apart.
+	expect(devSh).toMatch(/^\t\tcore_id=1000 /m);
+});
+
+// dev.sh prepares the folders on Linux only: Docker Desktop's file sharing on a Mac ignores host ownership.
+const onLinux = test.skipIf(process.platform !== 'linux');
+
+onLinux('dev.sh compose up makes both folders, and starts only when uid 1000 can write them', () => {
+	// Real path: dev.sh prints the folders with symlinks resolved.
+	const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'encore-devsh-')));
+	try {
+		mkdirSync(join(tmp, 'docker'));
+		copyFileSync(join(CORE, '../dev.sh'), join(tmp, 'dev.sh'));
+		copyFileSync(join(CORE, '../docker/compose.yaml'), join(tmp, 'docker/compose.yaml'));
+		// A stand-in docker: prints what dev.sh would run and starts nothing.
+		mkdirSync(join(tmp, 'bin'));
+		writeFileSync(join(tmp, 'bin/docker'), '#!/usr/bin/env bash\necho "RAN docker $*"\n', { mode: 0o755 });
+		const run = (...args: string[]) => {
+			const r = Bun.spawnSync(['bash', join(tmp, 'dev.sh'), 'compose', ...args], {
+				cwd: tmp,
+				env: { PATH: `${join(tmp, 'bin')}:${process.env.PATH}`, HOME: process.env.HOME, ENCORE_TORCH_EXTRA: 'cpu' }
+			});
+			return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
+		};
+
+		const down = run('down');
+		expect(down.code).toBe(0);
+		expect(existsSync(join(tmp, 'data'))).toBe(false); // only a command that starts a container prepares
+
+		const up = run('up', '-d');
+		expect(existsSync(join(tmp, 'data'))).toBe(true);
+		expect(existsSync(join(tmp, 'media'))).toBe(true);
+		// Root and uid 1000 fix the folders themselves, and so does a member of group 1000; anyone else is told how.
+		const groups = Bun.spawnSync(['id', '-G']).stdout.toString().trim().split(/\s+/);
+		const canFix = process.getuid!() === 0 || process.getuid!() === 1000 || groups.includes('1000');
+		if (canFix) {
+			expect(up.code).toBe(0);
+			expect(up.out).toContain('RAN docker compose');
+		} else {
+			expect(up.code).toBe(1);
+			expect(up.out).not.toContain('RAN docker');
+			expect(up.err).toContain(`sudo mkdir -p ${join(tmp, 'data')} ${join(tmp, 'media')} && sudo chown -R 1000:1000`);
+		}
+	} finally {
+		rmSync(tmp, { recursive: true, force: true });
+	}
 });
 
 test('the image copies every patch file bun install needs, in both stages', () => {

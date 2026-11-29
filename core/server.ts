@@ -31,6 +31,7 @@ import {
 	workerTokenProblem
 } from './src/lib/server/jobs/worker-token';
 import { IN_CONTAINER } from './src/lib/server/in-container';
+import { stateDirProblems } from './src/lib/server/state-dirs';
 import { getApp, setPublish, buildHubDeps } from './src/lib/server/app';
 import { readSessionToken } from './src/lib/server/singers/repository';
 import { can } from './src/lib/server/capabilities';
@@ -62,7 +63,13 @@ const WORKER_TOKEN = workerToken.token;
 // Refused before anything boots: a short fixed key or worker token is one a LAN device could guess.
 const refusals = [
 	adminTokenProblem(process.env.ENCORE_ADMIN_TOKEN),
-	workerTokenProblem(process.env.ENCORE_WORKER_TOKEN)
+	workerTokenProblem(process.env.ENCORE_WORKER_TOKEN),
+	// A data or media folder this uid cannot write, named with the fix, rather than a bare SQLITE_CANTOPEN (#1438).
+	...stateDirProblems(process.env, {
+		uid: process.getuid?.() ?? -1,
+		gid: process.getgid?.() ?? -1,
+		inContainer: IN_CONTAINER
+	})
 ].filter(Boolean);
 for (const refusal of refusals) console.error(`[core] ${refusal}`);
 if (refusals.length) process.exit(1);
