@@ -29,11 +29,8 @@ async function setUp(world: World): Promise<{ theo: Page; maya: Page; sing: Loca
 	await theo.goto('/queue');
 	await openQueue(theo);
 	const maya = await world.openPhone('Maya');
-	/* A PHONE THAT HAS THE APP: the service worker installed, then a second load it controls. The toaster is a lazy
-	   chunk (#1394), so on a first visit before the precache lands an offline phone cannot fetch it and the failure
-	   toast waits until it is back online. That is #1394's own case (toast-lazy.spec.ts); this file asks what a guest
-	   who has opened Encore before sees. The reload is what makes it deterministic: `clients.claim()` alone missed
-	   the first page in about one run in six, leaving it uncontrolled with the worker active. */
+	// A phone that has the app: an uncontrolled first visit can't load the lazy toaster offline (#1394, toast-lazy),
+	// and `clients.claim()` alone left the page uncontrolled in about one run in six, so reload under the worker.
 	await maya.goto('/');
 	await maya.evaluate(() => navigator.serviceWorker.ready.then(() => true));
 	await maya.reload();
