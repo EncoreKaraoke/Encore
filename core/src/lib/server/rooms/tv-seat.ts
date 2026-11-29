@@ -39,7 +39,7 @@ export function tvIdOf(cookieHeader: string | null): string | undefined {
 	return v ? createHash('sha256').update(v).digest('base64url') : undefined;
 }
 
-/** A socket's new answer to "am I the TV?, and is the TV here?", for `tv:seat`. `tvOnline`: the seat's screen has a
+/** A socket's new answer to "am I the TV, and is the TV here?", for `tv:seat`. `tvOnline`: the seat's screen has a
  *  live socket, so a copy can say "The TV is reconnecting..." instead of pointing at a screen that is gone. `next`:
  *  this is the room's TV, back mid-song, and it takes the seat at the next song. */
 export type SeatNotice = { key: number; mine: boolean; tvOnline: boolean; next: boolean };

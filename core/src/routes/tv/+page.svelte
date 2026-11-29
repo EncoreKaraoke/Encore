@@ -1261,7 +1261,7 @@
 		</div>
 	{/if}
 
-	<div class={['status', { on: connected }]}></div>
+	<div class={['status', { on: connected && (!isCopy || tvOnline) }]}></div>
 </div>
 
 <style>

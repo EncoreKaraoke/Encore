@@ -225,11 +225,14 @@ test('the TV drops mid-song: every copy says "The TV is reconnecting..." and goe
 		// Past the "Now singing" card, so the drop lands over the lyrics.
 		for (const c of copies) await expect(c.page.locator(SEL.stateNext)).toHaveCount(0, { timeout: 15_000 });
 		for (const c of copies) await expect(c.page.locator(CHIP)).toContainText('This screen is quiet');
+		for (const c of copies) await expect(c.page.locator('.status')).toHaveClass(/\bon\b/);
 
 		await tv.page.context().close();
 		for (const c of copies) {
 			await expect(c.page.locator(CHIP)).toContainText('The TV is reconnecting...', { timeout: 1_000 });
 			await expect(c.page.locator('p.vh[role="status"]')).toHaveText('The TV is reconnecting...');
+			// The connection dot agrees with the chip (#1075): the copy's own link is up, but the TV is not.
+			await expect(c.page.locator('.status')).not.toHaveClass(/\bon\b/);
 			// Same chip, same button: "Make this the TV" stays the remedy.
 			await expect(c.page.getByRole('button', CLAIM)).toBeVisible();
 			await shot(c.page, `tv-offline-copy${c.page.viewportSize()!.width}`);
@@ -241,6 +244,7 @@ test('the TV drops mid-song: every copy says "The TV is reconnecting..." and goe
 		for (const c of copies) {
 			await expect(c.page.locator(CHIP)).toContainText('This screen is quiet', { timeout: 5_000 });
 			await expect(c.page.locator('p.vh[role="status"]')).toHaveText('This screen is quiet');
+			await expect(c.page.locator('.status')).toHaveClass(/\bon\b/);
 		}
 	} finally {
 		await worker.stop();
