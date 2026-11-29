@@ -3,6 +3,7 @@
 
 import { Database } from 'bun:sqlite';
 import type { MediaResolver, SearchResult } from './resolver';
+import type { FileTags } from './duration';
 
 export interface LocalTrack {
 	sourceRef: string; // relative file path / key under MEDIA_DIR
@@ -47,7 +48,7 @@ export function trackNameFromFile(fileName: string): { title: string; artist?: s
  */
 export async function scanLibrary(
 	files: string[],
-	probe: (sourceRef: string) => Promise<number | null>
+	probe: (sourceRef: string) => Promise<{ durationSec: number; tags?: FileTags } | null>
 ): Promise<{ tracks: LocalTrack[]; skipped: string[] }> {
 	const tracks: LocalTrack[] = [];
 	const skipped: string[] = [];
@@ -55,12 +56,15 @@ export async function scanLibrary(
 		const ext = file.split('.').pop()?.toLowerCase();
 		if (!ext || !LIBRARY_EXTS.has(ext)) continue;
 		const sourceRef = `library/${file}`;
-		const durationSec = await probe(sourceRef);
-		if (durationSec === null) {
+		const probed = await probe(sourceRef);
+		if (probed === null) {
 			skipped.push(file);
 			continue;
 		}
-		tracks.push({ sourceRef, durationSec, ...trackNameFromFile(file) });
+		// The file's own tags name it first, when they name both artist and title; else its `Artist - Title` name.
+		const { artist, title } = probed.tags ?? {};
+		const name = artist && title ? { artist, title } : trackNameFromFile(file);
+		tracks.push({ sourceRef, durationSec: probed.durationSec, ...name });
 	}
 	return { tracks, skipped };
 }

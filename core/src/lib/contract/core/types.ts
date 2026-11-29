@@ -32,9 +32,13 @@ export interface Media {
 	titleCanonical?: string;
 	/** MusicBrainz recording id, set only when annotation agreed on artist AND title. Absent is normal. */
 	mbid?: string;
-	/** `musicbrainz` and `youtube` are CITATIONS, `normalizer` is a parse, `manual` is the host's rename, which
-	 *  nothing overwrites. The difference decides overwrite rights. See docs/SERVER.md#media-storage-and-paths. */
-	annotation?: { source: 'musicbrainz' | 'youtube' | 'normalizer' | 'manual'; confidence: 'high' | 'medium' };
+	/** `musicbrainz` and `youtube` are CITATIONS, `normalizer` is a parse, `file` is a library file's own tags or
+	 *  `Artist - Title` name, `manual` is the host's rename, which nothing overwrites. The difference decides
+	 *  overwrite rights. See docs/SERVER.md#media-storage-and-paths. */
+	annotation?: {
+		source: 'musicbrainz' | 'youtube' | 'normalizer' | 'file' | 'manual';
+		confidence: 'high' | 'medium';
+	};
 	durationSec: number;
 	thumbnail?: string;
 	/** Display and tie-breaking ONLY — never ranking, dedupe or any gate: a popularity number must not

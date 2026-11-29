@@ -13,7 +13,7 @@ import { runMigrations, hydrate } from './db/migrate';
 import { sqlitePersistence } from './state/persistence';
 import { SettingsRepository } from './state/settings-repository';
 import { LocalLibrary, scanLibrary } from './media/local';
-import { ffmpegDurationProbe } from './media/duration';
+import { ffmpegMediaProbe } from './media/duration';
 import { YouTubeResolver } from './media/youtube';
 import { innerTubeMusicSearch } from './media/ytmusic';
 import { SpotifyResolver } from './media/spotify-resolver';
@@ -472,10 +472,10 @@ export function getApp(): EncoreApp {
 			run: async () => {
 				const dir = join(mediaRoot(), 'library');
 				if (!existsSync(dir)) return;
-				const probeDuration = ffmpegDurationProbe();
+				const probeMedia = ffmpegMediaProbe();
 				const { tracks, skipped } = await scanLibrary(readdirSync(dir), async (ref) => {
 					const abs = safeMediaPath(ref);
-					return abs ? await probeDuration(abs) : null;
+					return abs ? await probeMedia(abs) : null;
 				});
 				localLibrary.index(tracks);
 				if (tracks.length > 0) console.log(`[core] library: indexed ${tracks.length} track(s) from ${dir}`);
