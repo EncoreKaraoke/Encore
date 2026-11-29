@@ -2746,7 +2746,7 @@ While the layer is up, the card is the whole stage. The scrim is transparent pas
 chrome in the corners shows through it: the lower third and the progress line are hidden (`underCard`, from
 `layerShown`), or "Now singing Maya" is on screen twice, and the stage's own corner QR is hidden while `transient`
 holds the dimmed `.takeover-join` copy, or the two stack at full brightness in one box. Both hide by `visibility`,
-so `--tv-chrome-h` and the reaction lane's measured corner do not move. "Up next" stays: it is a different fact. Both
+so `--tv-chrome-h` does not move. "Up next" stays: it is a different fact. Both
 cut out as the card comes up. The `corner` progress style fades back in on `--motion-base` from the layer's exit START
 (a cut under reduce); the default `edge` line and `card` row are the singer pill's own and come back with it. The lower
 third CUTS back in only once the card's exit fade has ENDED (`cardPainted`), or for the fade's first frames it repeats
@@ -2768,6 +2768,19 @@ with the song under it, and the join corner drops its "Scan to join" eyebrow: th
 overflow beside it to take effect at all, and `.ls-artist` must NOT carry `white-space`/`overflow` of its
 own: the overflow pair is inert on an inline element while `nowrap` DOES apply and hard-clips a long credit
 mid-word.
+
+### TV cheers
+
+A fan's cheer (`room:reacted`) floats up the TV behind the lyrics (#1467, `src/lib/tv/Reactions.svelte`). One
+layer covers the safe area on `--z-tv-screen`, below the reel's `--z-tv-reel`, so a line always paints over a disc;
+its stroke and shadow keep it readable there. The layer shares its tier with the lobby, attract and Tonight, which
+never show during a song. Each disc (`--tv-reaction-w`, 6.4vw, 72-240px) starts at the bottom at a random x, at
+least a quarter of the width from the last one, and rises the layer's height in 3.2-4 s while a nested wrapper sways
+it sideways on its own random period. Both animate transform and opacity only, over an opaque fill. Discs are
+released 800 ms apart from each one's animation start, so at most 5 are on screen, and the waiting line keeps the
+newest 6. Under reduced motion each disc fades in place on one of four rows, with no sway. The lyrics keep their
+whole width: nothing reserves a lane for the cheers. `reactions-lane` holds the safe area, the tier, the cap, the
+rate limit and the reduced-motion path.
 
 ### The visualizer stage
 

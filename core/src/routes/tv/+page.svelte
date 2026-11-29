@@ -663,11 +663,6 @@
 	const chromeBandStyle = $derived(
 		measuredCardPx === null ? undefined : `--tv-chrome-h: calc(var(--tv-safe-y) + ${Math.ceil(measuredCardPx)}px)`
 	);
-	// And the corner join card, which the reaction lane stands directly above: it is NOT part of the chrome band (the
-	// lower-third is), and the two heights drift apart independently, so the lane clears whichever is taller.
-	let cornerEl = $state<HTMLElement | undefined>();
-	let measuredCornerPx = $state<number | null>(null);
-	$effect(() => observeBlockSize(cornerEl, (px) => (measuredCornerPx = px)));
 	let copySlotEl = $state<HTMLElement | undefined>();
 	let measuredChipPx = $state<number | null>(null);
 	$effect(() => observeBlockSize(copySlotEl, (px) => (measuredChipPx = px)));
@@ -778,12 +773,7 @@
 			wordsOnly ? '--tv-chrome-h: var(--tv-safe-y)' : chromeBandStyle,
 			// The full-screen button clears whichever is taller of "Up next" and the copy chip standing in its place.
 			upnextPx === null ? undefined : `--tv-upnext-h: ${Math.ceil(upnextPx)}px`,
-			measuredCornerPx === null ? undefined : `--tv-corner-h: ${Math.ceil(measuredCornerPx)}px`,
-			isCopy && measuredChipPx !== null ? `--tv-copy-chip-h: ${Math.ceil(measuredChipPx)}px` : undefined,
-			// The lyrics give the reaction lane its width (plus a gap) on each side, only while the lane can show.
-			settings.room.tvReactions && !wordsOnly
-				? '--tv-reaction-reserve: calc(var(--tv-reaction-w) + var(--tv-space-lg))'
-				: undefined
+			isCopy && measuredChipPx !== null ? `--tv-copy-chip-h: ${Math.ceil(measuredChipPx)}px` : undefined
 		]
 			.filter(Boolean)
 			.join('; ') || undefined
@@ -1172,13 +1162,7 @@
 		     screen in the room is a place to scan from. Hidden while `.takeover-join` shows the dimmed copy;
 		     `visibility` keeps the lane's box. -->
 		<div class={['stage-join', { 'under-card': !!transient, 'on-copy': isCopy }]}>
-			<JoinBadge
-				qrDataUrl={data.qrDataUrl}
-				joinUrl={data.joinUrl}
-				placement="corner"
-				roomCode={data.roomCode}
-				bind:cornerEl={cornerEl}
-			/>
+			<JoinBadge qrDataUrl={data.qrDataUrl} joinUrl={data.joinUrl} placement="corner" roomCode={data.roomCode} />
 		</div>
 	{/if}
 
@@ -1341,16 +1325,15 @@
 				visibility var(--motion-base);
 		}
 	}
-	/* A phone reading along: the bottom band is the lower third (mid-song) or the roster and the room code (lobby), and
-	   the right edge is the reactions lane, so the chip goes TOP-LEFT, kept clear of the lane's column at every width.
-	   p10-tv-copy.spec.ts measures it against all three at 390 and 320. */
+	/* A phone reading along: the bottom band is the lower third (mid-song) or the roster and the room code (lobby), so
+	   the chip goes TOP-LEFT. Reactions rise under it (a lower tier). p10-tv-copy.spec.ts measures it at 390 and 320. */
 	@media (max-aspect-ratio: 1/1) {
 		.copy-slot {
 			top: var(--tv-safe-y);
 			left: var(--tv-safe-x);
 			right: auto;
 			bottom: auto;
-			max-width: calc(100vw - 2 * var(--tv-safe-x) - var(--tv-reaction-w) - var(--tv-space-lg));
+			max-width: calc(100vw - 2 * var(--tv-safe-x));
 		}
 		/* The lyrics start below the chip's band all song, asleep or not, so no line sits under it and the reel never
 		   jumps when it wakes (#1205). */
