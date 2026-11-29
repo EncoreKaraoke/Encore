@@ -95,9 +95,10 @@ export interface MotionScenario {
 	filmMs?: number;
 	/** Scenario-specific facts read after each run (e.g. "did the phrase change"), kept in metrics.json. */
 	observe?(page: Page): Promise<unknown>;
-	/** ONE literal that is a deliberate exception: `match` is the exact `tokens.problems` line it waives (e.g.
-	 *  `phrase-fade on div.phrase-line: literal timing 0.6s`), `reason` says why. Any other literal still fails. */
-	literalsAllowed?: { match: string; reason: string };
+	/** Literals that are deliberate exceptions: each `match` is the exact end of one `tokens.problems` line it waives
+	 *  (e.g. `phrase-fade on div.phrase-line: literal timing 0.6s`), `reason` says why. Any other literal still
+	 *  fails. A list names several lines, one entry each, never a shared suffix. */
+	literalsAllowed?: { match: string | string[]; reason: string };
 	/** Opt in to the REAL-TIME pass (`realtimeRun`): the page unpaused, its CPU throttled, recorded as painted. For a
 	 *  row about timing (a stream, a sequence, anything released on a clock), which the seek run cannot see by
 	 *  construction: its clock starts when the animation does, so a late first frame never shows. */
@@ -844,14 +845,15 @@ function tokenReport(animations: AnimationRecord[], allowed: MotionScenario['lit
 		for (const c of new Set(a.source.literalColours)) found.push(`${what}: literal colour ${c}`);
 	}
 	// The waiver covers the one line it names, exactly; a second literal on the same row is still a problem.
-	const waived = allowed ? found.filter((p) => p.endsWith(allowed.match)) : [];
+	const matches = allowed ? [allowed.match].flat() : [];
+	const waived = found.filter((p) => matches.some((m) => p.endsWith(m)));
 	const problems = found.filter((p) => !waived.includes(p));
 	const summary = !animations.length
 		? 'tokens: nothing caught to check'
 		: problems.length
 			? `TOKENS: ${problems.length} literal(s)`
 			: waived.length
-				? `tokens: var() tokens, plus 1 waived literal (${allowed!.reason})`
+				? `tokens: var() tokens, plus ${waived.length} waived literal(s) (${allowed!.reason})`
 				: 'tokens: durations and colours are var() tokens';
 	return { problems, waived, waiver: allowed ?? null, unchecked, summary };
 }

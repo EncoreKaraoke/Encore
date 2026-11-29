@@ -1952,7 +1952,8 @@ const SCENARIOS: Record<string, Make> = {
 			name: 'tv-reaction-lane',
 			what: 'TV 1920x1080 @300% lyrics: two fans’ cheers floating up from the bottom at random x, swaying, 800 ms apart from each disc’s first frame, under the lyrics and the corner (rise, --rise-ms; sway, --sway-ms)',
 			stepMs: 80,
-			scale: 0.5,
+			// 0.4, not 0.5: the GIF is the whole stage now, and at 0.5 its real-time recording ran past the 1.5 MB cap.
+			scale: 0.4,
 			columns: 12,
 			open: async (opts) => {
 				if (!fans) {
@@ -1990,9 +1991,12 @@ const SCENARIOS: Record<string, Make> = {
 			holdTimers: true,
 			// The whole stage: the discs rise anywhere across it.
 			gifClip: async () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
-			// A suffix, so it covers the rise and the sway, both timed per disc in script and nothing else.
+			// The rise and the sway, one exact line each (the keyframe names before them carry Svelte's per-file hash).
 			literalsAllowed: {
-				match: 'is not a var(--motion-*) token',
+				match: [
+					'-rise var(--rise-ms) linear forwards is not a var(--motion-*) token',
+					'-sway var(--sway-ms) ease-in-out var(--phase-ms) infinite alternate is not a var(--motion-*) token'
+				],
 				reason: 'the rise and the sway are randomised per disc in script (tv/Reactions.svelte)'
 			},
 			// No `avoid`: discs cross the lyrics and the corner by design, on a tier below them.

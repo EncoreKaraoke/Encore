@@ -117,7 +117,8 @@ export async function burst(fans: Page[]): Promise<void> {
 	// Per phone rather than all trays first: opening five in turn on a loaded box outlasted the first tray's timer.
 	await Promise.all(
 		fans.map(async (fan) => {
-			if ((await fan.locator(SEL.npCheers).count()) > 0) await fan.locator(SEL.npCheersClose).click({ timeout: 5_000 });
+			// A dispatched click: a motion row holds the tray's rise-in mid-way, and a held animation is never "stable".
+			if ((await fan.locator(SEL.npCheers).count()) > 0) await fan.locator(SEL.npCheersClose).dispatchEvent('click');
 			await fan.locator(SEL.npCheerKey).click({ timeout: 5_000 });
 			await expect(fan.locator(SEL.npCheer).first()).toBeVisible();
 			await fan.locator(SEL.npCheer).evaluateAll((els, n) => {
