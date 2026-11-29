@@ -12,6 +12,7 @@ import importlib.util
 import os
 import platform
 import shutil
+import sys
 from dataclasses import dataclass, replace
 
 
@@ -59,6 +60,16 @@ def module_available(name: str) -> bool:
 
 def binary_available(name: str) -> bool:
     return shutil.which(name) is not None
+
+
+def beside_python(name: str) -> str:
+    """`name` from this interpreter's own `bin/` when it is installed there, else the bare name for PATH.
+
+    A worker started as `.venv/bin/python -m encore_worker` (systemd, launchd) has no venv on PATH, so the
+    bare name would miss the console script the same install put next to the interpreter.
+    """
+    beside = os.path.join(os.path.dirname(sys.executable), name)
+    return beside if os.access(beside, os.X_OK) else name
 
 
 def is_apple_silicon() -> bool:
@@ -507,7 +518,7 @@ def capabilities(
     if has_engine:
         caps.add("stems")
     # Gated on the CLI and not the module, which was a real bug (docs/arch/05-worker.md §9.1).
-    if binary_available("bs-roformer-infer"):
+    if binary_available(beside_python("bs-roformer-infer")):
         caps.add("stems:roformer")
     # The runtime being INSTALLED, never the accelerator being Apple Silicon
     # (docs/arch/05-worker.md §9.1).
