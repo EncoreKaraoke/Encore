@@ -10,7 +10,7 @@
  * it. While phones burst, every sample reads what the layout engine resolved: each disc as drawn (its sway
  * included) lies inside the safe area on all four sides, and the layer's tier is below the lyrics and every piece
  * of TV chrome — at 720p, 1080p and 4K, and at the largest lyric scale. The on-screen bound is the release
- * spacing's, ceil(4000 / 800) = 5.
+ * spacing's, ceil(4000 / 800) = 5. A frozen disc over a row's words then checks the PAINTED result (#1485).
  */
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
@@ -288,6 +288,109 @@ test('bursts rise inside the safe area, under the lyrics and the TV chrome, at 7
 		expect(outside, 'a reaction disc left the safe area').toEqual([]);
 		expect(over, 'a reaction disc would paint over the lyrics or the TV chrome').toEqual([]);
 		expect([...frames.fans.flat(), ...frames.star], 'a phone received room:reacted').toEqual([]);
+	} finally {
+		await worker.stop();
+	}
+});
+
+/** Pixels of `a` that differ from `b`, per pixel, decoded in the page: true where any channel moved past `tol`. */
+async function pixelDiff(tv: Page, a: Buffer, b: Buffer, tol = 24): Promise<boolean[]> {
+	return tv.evaluate(
+		async ({ a, b, tol }) => {
+			const read = async (b64: string) => {
+				const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+				const c = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d')!;
+				c.drawImage(bmp, 0, 0);
+				return c.getImageData(0, 0, bmp.width, bmp.height).data;
+			};
+			const [pa, pb] = await Promise.all([read(a), read(b)]);
+			const out: boolean[] = [];
+			for (let i = 0; i < pa.length; i += 4)
+				out.push(Math.max(...[0, 1, 2].map((k) => Math.abs(pa[i + k] - pb[i + k]))) > tol);
+			return out;
+		},
+		{ a: a.toString('base64'), b: b.toString('base64'), tol }
+	);
+}
+
+// The tier check above reads z-index numbers; this one reads what PAINTS (#1485). A wrapper that forms its own
+// stacking context with no z-index would pass the numbers and still put the discs over the words.
+test('where a disc crosses a lyric row, the row’s pixels win', async ({ world }) => {
+	const { worker, fans, tv } = await stage(world, 1);
+	try {
+		await burst(fans);
+		// The first frame a disc is fully faded in, every animation freezes; that disc, in its own layer, is then moved
+		// over a lyric row's words (a rising disc rarely crosses the narrow centred text by itself).
+		const hit = await tv.evaluate(
+			({ disc, row }) =>
+				new Promise<{ disc: number; row: number; x: number; y: number; w: number; h: number } | null>((resolve) => {
+					const until = performance.now() + 9_000;
+					const tick = () => {
+						const discs = [...document.querySelectorAll<HTMLElement>(disc)];
+						const di = discs.findIndex((d) => getComputedStyle(d).opacity === '1');
+						if (di >= 0) {
+							for (const an of document.getAnimations()) an.pause();
+							const rows = [...document.querySelectorAll(row)].filter((r) => r.textContent?.trim());
+							const ri = 0;
+							const range = document.createRange();
+							range.selectNodeContents(rows[ri]);
+							const t = range.getBoundingClientRect();
+							const a = discs[di].firstElementChild!.getBoundingClientRect();
+							discs[di].style.translate =
+								`${t.left + t.width / 2 - (a.left + a.width / 2)}px ${t.top + t.height / 2 - (a.top + a.height / 2)}px`;
+							const m = discs[di].firstElementChild!.getBoundingClientRect();
+							const x = Math.max(m.left, t.left);
+							const y = Math.max(m.top, t.top);
+							const w = Math.min(m.right, t.right) - x;
+							const h = Math.min(m.bottom, t.bottom) - y;
+							return resolve({
+								disc: di,
+								row: ri,
+								x: Math.ceil(x),
+								y: Math.ceil(y),
+								w: Math.floor(w),
+								h: Math.floor(h)
+							});
+						}
+						if (performance.now() > until) return resolve(null);
+						requestAnimationFrame(tick);
+					};
+					requestAnimationFrame(tick);
+				}),
+			{ disc: SEL.tvReaction, row: SEL.lyricsRow }
+		);
+		expect(hit, 'no disc faded in').not.toBeNull();
+		expect(hit!.w * hit!.h, 'the disc did not land on the words').toBeGreaterThan(400);
+		const clip = { x: hit!.x, y: hit!.y, width: hit!.w, height: hit!.h };
+		const hide = (discHidden: boolean, rowHidden: boolean) =>
+			tv.evaluate(
+				({ disc, row, h, d, r }) => {
+					(document.querySelectorAll(disc)[h.disc] as HTMLElement).style.visibility = d ? 'hidden' : '';
+					const rows = [...document.querySelectorAll(row)].filter((e) => e.textContent?.trim());
+					(rows[h.row] as HTMLElement).style.visibility = r ? 'hidden' : '';
+				},
+				{ disc: SEL.tvReaction, row: SEL.lyricsRow, h: hit!, d: discHidden, r: rowHidden }
+			);
+		const shot = async (discHidden: boolean, rowHidden: boolean) => {
+			await hide(discHidden, rowHidden);
+			return tv.screenshot({ clip });
+		};
+		const both = await shot(false, false);
+		const rowOnly = await shot(true, false);
+		const discOnly = await shot(false, true);
+		const neither = await shot(true, true);
+		await hide(false, false);
+		// The row's own pixels in this patch: where it paints over the bare stage.
+		const glyph = await pixelDiff(tv, rowOnly, neither);
+		const glyphs = glyph.filter(Boolean).length;
+		expect(glyphs, 'the crossed row paints nothing in the overlap, so this proves nothing').toBeGreaterThan(20);
+		// On those pixels, both visible must look like the row, not like the disc.
+		const likeDisc = await pixelDiff(tv, both, discOnly);
+		const likeRow = await pixelDiff(tv, both, rowOnly);
+		const won = glyph.filter((g, i) => g && likeDisc[i] && !likeRow[i]).length;
+		// About 0.73 when the words are on top (antialiased edges and the stroke blend with what is under them); about
+		// 0.04 with the reel in a z-index-less stacking context, which the tier check above lets through.
+		expect(won / glyphs, `the row won ${won} of its ${glyphs} pixels under the disc`).toBeGreaterThan(0.5);
 	} finally {
 		await worker.stop();
 	}
