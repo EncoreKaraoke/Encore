@@ -70,7 +70,8 @@ import {
 	makeRate,
 	overrunAfterSec,
 	sameEngine,
-	workPerAudioSec
+	workPerAudioSec,
+	type FinishedRun
 } from './eta';
 import { waitPhrase } from '../../phrasing/process-phrasing';
 
@@ -571,23 +572,31 @@ export class WorkerHub {
 
 	/** Work per second of audio a fresh pick of `source` would take (proposal 45): the fetch for YouTube, then the
 	 *  separation on the engine and model the room would ask for now, then the align. Null without history for every
-	 *  step. A rate is cached for a minute; "no history" is not, or the first song made would say nothing for a minute.
-	 *  It is the make time alone, not the wait behind other songs. */
+	 *  step. A rate is cached for a minute per source and separator; "no history" is not, or the first song made would
+	 *  say nothing for a minute. It is the make time alone, not the wait behind other songs. */
 	makeSecPerAudioSec(source: 'youtube' | 'local'): number | null {
 		const now = this.#d.now();
-		const hit = this.#makeRates.get(source);
+		const sep = separatorFor('stems', this.#processSettings());
+		const key = `${source} ${sep?.engine} ${sep?.model}`;
+		const hit = this.#makeRates.get(key);
 		if (hit && now - hit.at < 60_000) return hit.rate;
 		const ledger = this.#d.attempts;
-		const sep = separatorFor('stems', this.#processSettings());
 		const rate = ledger
 			? makeRate([
 					...(source === 'youtube' ? [ledger.recentReady('fetch', ETA_SAMPLE)] : []),
-					sameEngine(ledger.recentReady('stems', ETA_WINDOW), sep?.engine ?? null, sep?.model ?? null),
+					this.#roomStemsRuns(),
 					ledger.recentReady('align', ETA_SAMPLE)
 				])
 			: null;
-		if (rate != null) this.#makeRates.set(source, { at: now, rate });
+		if (rate != null) this.#makeRates.set(key, { at: now, rate });
 		return rate;
+	}
+
+	/** Finished stems runs on the engine and model the room would ask for now, read wide then matched. */
+	#roomStemsRuns(): FinishedRun[] {
+		const sep = separatorFor('stems', this.#processSettings());
+		const runs = this.#d.attempts?.recentReady('stems', ETA_WINDOW) ?? [];
+		return sameEngine(runs, sep?.engine ?? null, sep?.model ?? null);
 	}
 
 	/** `noMakerMedia` against this hub's workers and settings: what /api/library reports to a client that loads now. */
@@ -862,7 +871,8 @@ export class WorkerHub {
 	}
 
 	/** Seconds until the SONG is ready (`eta.ts`): the running step from runs on its own engine family and
-	 *  model, the later steps from any. Null without a ledger, a length, or history for every step left. */
+	 *  model, a later stems step from the room's engine (as the search row's make time), the rest from any. Null
+	 *  without a ledger, a length, or history for every step left. */
 	#etaFor(job: Job): number | null {
 		const ledger = this.#d.attempts;
 		const open = ledger?.openFor(job.id);
@@ -873,7 +883,11 @@ export class WorkerHub {
 			audioSec: open.audioSec ?? this.#d.mediaById.get(job.mediaId)?.durationSec,
 			elapsedSec: (this.#d.now() - open.startedAt) / 1000,
 			current: workPerAudioSec(current.slice(0, ETA_SAMPLE)),
-			later: laterSteps(job.jobType).map((type) => workPerAudioSec(ledger.recentReady(type, ETA_SAMPLE)))
+			later: laterSteps(job.jobType).map((type) =>
+				workPerAudioSec(
+					type === 'stems' ? this.#roomStemsRuns().slice(0, ETA_SAMPLE) : ledger.recentReady(type, ETA_SAMPLE)
+				)
+			)
 		});
 	}
 
