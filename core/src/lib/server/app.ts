@@ -8,7 +8,7 @@ import { HostKey } from './host-key';
 import { RoomRepository } from './rooms/repository';
 import { PresenceTracker } from './realtime/presence';
 import { PlayTracker, bumpPlay } from './media/plays';
-import { openDb, defaultDbPath, type DB } from './db/index';
+import { openDb, defaultDbPath, dataDir, type DB } from './db/index';
 import { runMigrations, hydrate } from './db/migrate';
 import { sqlitePersistence } from './state/persistence';
 import { SettingsRepository } from './state/settings-repository';
@@ -156,6 +156,15 @@ function buildMediaStore(): { store: MediaStore; config: MediaStoreConfig } {
 		return { store: new ObjectMediaStore(bunS3Client(config), config), config };
 	}
 	return { store: new LocalMediaStore(), config };
+}
+
+/** Test-only (#1490): with ENCORE_TEST_BROWSE_SYNC_HOLD set, the browse sync waits after its read until that file
+ * appears in DATA_DIR, so a probe can land renames mid-pass on any runner. */
+async function browseSyncTestHold(): Promise<void> {
+	const name = process.env.ENCORE_TEST_BROWSE_SYNC_HOLD;
+	if (!name) return;
+	console.log('[core] browse index sync held for a test');
+	while (!existsSync(join(dataDir(), name))) await new Promise((r) => setTimeout(r, 20));
 }
 
 // SvelteKit's prod bundle is a SEPARATE module graph from server.ts's, so a module-level `let _app` gives each its own instance (split-brain state). globalThis is what guarantees ONE across both.
@@ -312,7 +321,9 @@ export function getApp(): EncoreApp {
 				let indexed = 0;
 				// One SQLite write per song, so a large library is synced in slices (#1297): 3,000 held the loop 12 s.
 				const letIn = slicer();
-				for (const snapshot of await readAllSidecars()) {
+				const snapshots = await readAllSidecars();
+				await browseSyncTestHold();
+				for (const snapshot of snapshots) {
 					await letIn();
 					// Read again in the song's write-queue turn, and apply before any other await: a rename made while
 					// the pass yielded is then either read here or written after this (#1305 review).

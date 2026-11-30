@@ -7,6 +7,8 @@
  * they overflow, asks /health every 50 ms from boot until the eviction pass logs what it evicted, and requires every
  * answer to come back quickly.
  */
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test, expect } from '../../world/fixtures';
 
 // One at a time: two 3,000-song boots side by side starve each other and the 500 ms bar fails on load, not on code.
@@ -36,16 +38,19 @@ test('a request is answered within 500 ms all through the boot eviction pass on 
 });
 
 test.describe('while the browse index sync yields', () => {
-	// No cap: this is about the browse sync, which runs on every boot.
-	test.use({ coreEnv: {} });
+	// No cap: this is about the browse sync, which runs on every boot. The sync holds after its read until the test
+	// drops the release file, so the renames land mid-pass however fast the runner is (#1490).
+	const RELEASE = 'release-browse-sync';
+	const RELEASE_AFTER = 120;
+	test.use({ coreEnv: { ENCORE_TEST_BROWSE_SYNC_HOLD: RELEASE } });
 
 	test("a host's rename made mid-pass is not written back to the old name (#1305 review)", async ({ world }) => {
 		test.setTimeout(240_000);
-		const restored = /restored \d+ media from sidecars/;
+		const held = /browse index sync held for a test/;
 		const synced = /browse index synced from \d+ sidecars/;
 		const deadline = Date.now() + 150_000;
-		while (!restored.test(world.core.log()) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
-		expect(restored.test(world.core.log()), 'the restore never logged').toBe(true);
+		while (!held.test(world.core.log()) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
+		expect(held.test(world.core.log()), 'the browse sync never reached its hold').toBe(true);
 		const phone = await world.openPhone('MidPassHost');
 		await world.becomeHost(phone);
 		// Rename songs across the library, as fast as the host can, until the sync says it is done: the renames that
@@ -60,6 +65,7 @@ test.describe('while the browse index sync yields', () => {
 			});
 			expect(res.ok(), `rename ${id}`).toBe(true);
 			last.set(id, title);
+			if (sent === RELEASE_AFTER) writeFileSync(join(world.core.dataDir, RELEASE), '');
 		}
 		expect(synced.test(world.core.log()), 'the browse sync never logged').toBe(true);
 		expect(sent, 'too few renames landed while the sync ran to prove anything').toBeGreaterThan(50);
