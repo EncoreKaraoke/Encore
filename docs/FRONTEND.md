@@ -1294,6 +1294,8 @@ button) said the same thing three ways. The rows under it are `SongRow flat`:
   comes through `/api/thumb` and its capped cache (#1469), never from Google. Probe: `sing-cover-art.spec.ts`;
 - one title line and one meta line (64 px): the chips are toned words on the byline's own line, not pills;
 - a hairline between rows, and title and byline wrap instead of ellipsising, so nothing is cut at 320 (G2);
+- a row that can be made ends its byline with how long making it takes ("~2 min to make"), worded by `/api/search`
+  from this box's past runs; no history, no estimate (proposal 45). Probe: `make-time.spec.ts`;
 - the action is an outlined circle, so the Spotlight's accent ring is the screen's one accent; queued is the accent
   outline with a check.
 

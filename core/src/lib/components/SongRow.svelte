@@ -136,8 +136,8 @@
 	 * /library's count line. MUST STAY BELOW `showKey`, which it reads: `$derived` is lazy at runtime, but the checker
 	 * sees a direct reference and reports a block-scoped use before declaration.
 	 */
-	// The make time last, so a narrow phone ellipsises it first, and only on a row that offers a make (`onmake`): not a
-	// ready, processing, stalled or can't-make row (proposal 45).
+	// The make time goes last, and only on a row that offers a make (`onmake`): not a ready, processing, stalled or
+	// can't-make row (proposal 45).
 	const metaFacts = $derived(
 		[byline, views ? `${views} views` : '', showKey ? keyName : '', flat ? duration : '', onmake && make]
 			.filter(Boolean)
