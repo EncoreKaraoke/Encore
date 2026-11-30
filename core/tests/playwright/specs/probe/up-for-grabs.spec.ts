@@ -127,6 +127,60 @@ test('a turn being made takes the songs away and an empty queue brings fresh one
 	}
 });
 
+const PHONE_GRABS = '[data-testid="phone-up-for-grabs"]';
+
+test("the queue's empty state offers the same songs, and Sing it starts one with no wait (PR 2)", async ({ world }) => {
+	test.setTimeout(180_000);
+	await seed(world);
+	const tv = await world.openTv();
+	const ana = await world.openPhone('Ana');
+	await ana.goto('/queue');
+	const list = ana.locator(PHONE_GRABS);
+	await expect.poll(() => list.locator('.g-title').allTextContents(), { timeout: 15_000 }).toEqual(await titles(tv));
+	for (const [w, h] of [
+		[390, 844],
+		[320, 568]
+	] as const) {
+		await ana.setViewportSize({ width: w, height: h });
+		const sing = list.getByRole('button', { name: 'Sing it' }).first();
+		expect((await sing.boundingBox())!.height, `Sing it is a 44 px target at ${w}`).toBeGreaterThanOrEqual(44);
+		const fits = await ana.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+		expect(fits, `the queue scrolls sideways at ${w}`).toBe(true);
+		if (shots) {
+			mkdirSync(shots, { recursive: true });
+			await ana.screenshot({ path: join(shots, `phone-queue-up-for-grabs-${w}.png`) });
+		}
+	}
+	await ana.setViewportSize({ width: 390, height: 844 });
+
+	// A ready song is a plain add: it is Ana's turn at once, nothing says it is being made, and the TV's row clears.
+	// The seeded songs are stub files, so this probe stops short of the audio itself.
+	const first = (await list.locator('.g-title').first().textContent())!;
+	// A key this phone last sang the song in rides the add, as on Songs (`rememberedKey`).
+	const firstId = ((await helloSync(tv)).upForGrabs as { mediaId: string }[])[0]!.mediaId;
+	await ana.evaluate((id) => localStorage.setItem(`encore:key:${id}`, '2'), firstId);
+	// With GRABS_SHOTS, the tap frame by frame for the GIF: a few frames before it, then the list leaving.
+	let filming = !!shots;
+	const film = (async () => {
+		for (let i = 0; filming && i < 60; i++)
+			await ana.screenshot({ path: join(shots!, `tap-${String(i).padStart(3, '0')}.png`) });
+	})();
+	if (shots) await ana.waitForTimeout(400);
+	await list.getByRole('button', { name: 'Sing it' }).first().click();
+	await expect(list).toHaveCount(0, { timeout: 10_000 });
+	if (shots) await ana.waitForTimeout(1_200);
+	filming = false;
+	await film;
+	await expect(ana.getByText(first, { exact: true }).first()).toBeVisible();
+	await expect(ana.getByText(/Making karaoke/)).toHaveCount(0);
+	await expect(tv.locator(GRABS)).not.toHaveClass(/\bon\b/, { timeout: 15_000 });
+	const entry = async () =>
+		((await helloSync(tv)).entries as unknown as { mediaId: string; keyShift?: number }[]).find(
+			(e) => e.mediaId === firstId
+		);
+	await expect.poll(async () => (await entry())?.keyShift, { timeout: 10_000 }).toBe(2);
+});
+
 test("the host's switch takes the songs off the wire and the lobby, and puts them back", async ({ world, browser }) => {
 	test.setTimeout(180_000);
 	await seed(world);
@@ -164,6 +218,11 @@ test("the host's switch takes the songs off the wire and the lobby, and puts the
 	await expect(tv.locator(GRABS)).toHaveCount(0, { timeout: 10_000 });
 	expect(await helloSync(tv)).not.toHaveProperty('upForGrabs');
 	await frames(tv, 'tv-lobby-up-for-grabs-off');
+	// And the queue's empty state is today's: no songs, Find a song as the one primary.
+	await host.goto('/queue');
+	await expect(host.getByRole('link', { name: 'Find a song' })).toBeVisible();
+	await expect(host.locator(PHONE_GRABS)).toHaveCount(0);
+	await host.goto('/settings');
 
 	await toggle.click();
 	await expect(toggle).toBeChecked();
