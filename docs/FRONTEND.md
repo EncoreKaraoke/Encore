@@ -1084,7 +1084,7 @@ Beating that wants a settled-state read on the link, applied to all three at onc
 ### The Queue sheet
 
 **The dock is the one place that says what is playing (#1475, an owner ruling).** `/queue` has no Now row: your card,
-then the list. A tap on the dock's grab handle (its last key, a 44 px chevron), or an upward swipe on it, opens the
+then the list. A tap on the dock's grab handle (its last key, a 44 px key with the Queue's list mark, a chevron down while the sheet is open), or an upward swipe on it, opens the
 Queue sheet, `src/lib/ui/QueueSheet.svelte`, over the page and above the dock: its head is the song, the singer, a
 progress bar and the clock, and the transport; under it is the Queue page itself (your card, the list, reorder),
 rendered whole, so the sheet never re-implements a turn. On `/queue` the sheet is the head alone. It is a history
@@ -1325,7 +1325,7 @@ box, and making the song from the results binds the save to it again by its orig
 still no browse mode on this column, no `?browse=1` and no history entry for a search, so Back always means leave the
 room — and clearing the field lands on the empty box rather than restoring a second view.
 
-With a query, in order: `Making karaoke…`, `Ready to sing`, `Needs karaoke`, `Can't make this one right now` /
+With a query, in order: `Making karaoke…`, `Ready` (the chip's and the row pill's word, #1503), `Needs karaoke`, `Can't make this one right now` /
 `Can't make these right now`, the widen escape hatch, then at most one zero-state. Every heading is gated on having
 rows, because a group heading is a claim about what follows it.
 

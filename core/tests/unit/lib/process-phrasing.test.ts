@@ -45,7 +45,7 @@ describe('processReadout', () => {
 
 describe('processStageLabel', () => {
 	it('says the guest word for a finished process', () => {
-		expect(processStageLabel('ready')).toBe('Karaoke ready');
+		expect(processStageLabel('ready')).toBe('Ready');
 	});
 
 	it('collapses every in-flight worker state to one "making karaoke" line', () => {

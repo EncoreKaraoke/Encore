@@ -9,7 +9,8 @@ import type { WaitingTurns } from '$lib/readiness';
 /** The guest-facing stage line — the sentence under the title while a song processes. `pct` is appended when present;
  * a caller that shows it separately can omit it. */
 export function processStageLabel(status: MediaStatus, opts: { pct?: number } = {}): string {
-	if (status === 'ready') return 'Karaoke ready';
+	// One word for it everywhere on the phone (#1503): the Ready chip, this pill and search's Ready heading.
+	if (status === 'ready') return 'Ready';
 	if (status === 'failed') return "Couldn't make karaoke";
 	// A cancel is not a failure and gets no line: the song went back to un-processed and the row shows the
 	// Sing button again, so saying anything here would narrate the guest's own removal back at them.

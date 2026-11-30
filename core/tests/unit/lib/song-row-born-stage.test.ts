@@ -49,7 +49,7 @@ test('the Ready shelf is the surface this was for: every row is born ready and c
 	expect(library).toContain('readiness="ready"');
 	expect(library).not.toContain('readiness={');
 	// The duplicate the fix removes is the PILL's own text, which is the same string by construction.
-	expect(processStageLabel('ready')).toBe('Karaoke ready');
+	expect(processStageLabel('ready')).toBe('Ready');
 });
 
 test('the documented announcement on `/` still has a changed stage to report', () => {
