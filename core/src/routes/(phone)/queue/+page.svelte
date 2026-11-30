@@ -56,7 +56,7 @@
 	import OnDeckCard from '$lib/components/OnDeckCard.svelte';
 	import { deckEntryOf, notYetTarget, minutesLeft, buzzOnce, HEADS_UP_SEC } from '$lib/on-deck';
 	import { cardScrollTarget, firstTimeFor, guestIsDriving } from '$lib/card-to-you';
-	import { rememberKey } from '$lib/stores/remembered-key';
+	import { rememberKey, rememberedKey } from '$lib/stores/remembered-key';
 	import { liveTune } from '$lib/live-tune.svelte';
 	import PhoneHeader from '$lib/ui/PhoneHeader.svelte';
 	import { DIDNT_PLAY, onDeckHeldNote } from '$lib/phrasing/turn-phrasing';
@@ -902,7 +902,9 @@
 										<li>
 											<span class="g-title">{g.title}</span>
 											{#if g.artist}<span class="g-artist">{g.artist}</span>{/if}
-											<Button size="tap" onclick={() => store?.addSong(g.mediaId)}>Sing it</Button>
+											<Button size="tap" onclick={() => store?.addSong(g.mediaId, rememberedKey(g.mediaId))}
+												>Sing it</Button
+											>
 										</li>
 									{/each}
 								</ul>
@@ -997,7 +999,7 @@
 		align-items: center;
 		column-gap: var(--space-sm);
 		padding-block: var(--space-xs);
-		border-top: 1px solid var(--line);
+		border-top: 1px solid var(--role-rule);
 	}
 	.g-title,
 	.g-artist {

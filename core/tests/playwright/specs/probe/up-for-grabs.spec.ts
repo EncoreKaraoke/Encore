@@ -156,6 +156,9 @@ test("the queue's empty state offers the same songs, and Sing it starts one with
 	// A ready song is a plain add: it is Ana's turn at once, nothing says it is being made, and the TV's row clears.
 	// The seeded songs are stub files, so this probe stops short of the audio itself.
 	const first = (await list.locator('.g-title').first().textContent())!;
+	// A key this phone last sang the song in rides the add, as on Songs (`rememberedKey`).
+	const firstId = ((await helloSync(tv)).upForGrabs as { mediaId: string }[])[0]!.mediaId;
+	await ana.evaluate((id) => localStorage.setItem(`encore:key:${id}`, '2'), firstId);
 	// With GRABS_SHOTS, the tap frame by frame for the GIF: a few frames before it, then the list leaving.
 	let filming = !!shots;
 	const film = (async () => {
@@ -171,6 +174,11 @@ test("the queue's empty state offers the same songs, and Sing it starts one with
 	await expect(ana.getByText(first, { exact: true }).first()).toBeVisible();
 	await expect(ana.getByText(/Making karaoke/)).toHaveCount(0);
 	await expect(tv.locator(GRABS)).not.toHaveClass(/\bon\b/, { timeout: 15_000 });
+	const entry = async () =>
+		((await helloSync(tv)).entries as unknown as { mediaId: string; keyShift?: number }[]).find(
+			(e) => e.mediaId === firstId
+		);
+	await expect.poll(async () => (await entry())?.keyShift, { timeout: 10_000 }).toBe(2);
 });
 
 test("the host's switch takes the songs off the wire and the lobby, and puts them back", async ({ world, browser }) => {
