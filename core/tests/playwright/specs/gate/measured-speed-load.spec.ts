@@ -217,9 +217,10 @@ const BYTES_BUDGET: Record<string, { css: number; js: number }> = {
 	// about 200. / css LOWERED: the join screen's styles ride in its own chunk, which a joined phone never loads; then to
 	// 17,000 once #1506 moved the More sheet's styles into its chunk (measured 16,784 on c8c9ad6e, plus about 200).
 	// /tv js RAISED by 100 by the owner's approval of proposal 47 (#1515): the word fill highlight on the TV.
+	// /tv js RAISED by 100 more by the owner's approval (Nov 30) for #1425 with proposals 46, 47 and 48 (the lobby wait).
 	'/': { css: 17_000, js: 125_700 },
 	'/queue': { css: 17_800, js: 125_600 },
-	'/tv': { css: 16_100, js: 91_100 }
+	'/tv': { css: 16_100, js: 91_200 }
 };
 
 test('CLAIM 13 the CSS and JS each route ships stay under budget', async ({ world, browser }) => {
