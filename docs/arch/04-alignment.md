@@ -1381,8 +1381,10 @@ and the choice between them was a licence question before it was an accuracy one
 `zh`, **cutlet** (MIT, over fugashi and unidic-lite) for `ja` — never pykakasi, which is GPL-3.0 — and
 **uroman** (Apache-2.0) for every other non-Latin language `language.SCRIPT_LANGUAGES` can route, so a
 script this project never measured still prints something readable. A test pins the two tables equal, so a
-new routable language cannot be added without a backend. Nothing measures how GOOD a transliteration is;
-this is a reading aid, not a claim.
+new routable language cannot be added without a backend. `ko` is the exception: its display line is
+Revised Romanization from this repo's stdlib `korean.py` (proposal 46), measured in `test_korean_rr.py`,
+while its alignment target keeps uroman so XA-20 and the recorded bench rows do not move. For the other
+languages this is a reading aid, not a claim.
 
 **Core joins CJK without spaces.** The reel put one space between every word, which spelled a Japanese line
 out character by character — a published CJK word document is timed per character or per token. `wordGap`
