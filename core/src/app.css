@@ -230,9 +230,7 @@
 	   hero number; that number moved to the Spotlight's display rung `--type-display` (tokens.css, #1436), so the
 	   rung went with it rather than stay declared and read by nothing. Display sizes are the Spotlight's 34 and 56
 	   now; docs/UI-DESIGN.md §3 records it and tests/unit/lib/type-ladder.test.ts keeps both retirements retired.
-	   `base` and `2xl` are FIXED POINTS. base is the form-control floor above; 2xl is the join wordmark's flight,
-	   which scales by base ÷ 2xl = 16 ÷ 24 written as the literal `scale(0.667)` in src/lib/components/JoinLanding.svelte
-	   because CSS cannot divide one length by another — move either and the mark lands between rungs, silently. */
+	   `base` and `2xl` are FIXED POINTS. base is the form-control floor above; 2xl is the top of the ladder. */
 	--ph-text-xs: 0.75rem;
 	--ph-text-sm: 0.82rem;
 	--ph-text-md: 0.9rem;
