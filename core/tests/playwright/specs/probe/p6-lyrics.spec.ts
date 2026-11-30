@@ -526,7 +526,7 @@ test('lyrics-case applies via text-transform live', async ({ world }) => {
 	}
 });
 
-test('the Romanization switch takes the second script, and its row extra, off the reel live (proposal 46)', async ({
+test('the reading sits under the sung and next rows only, and the switch takes it off the reel live (proposal 46)', async ({
 	world
 }) => {
 	const stage = await lyricsStage(world);
@@ -546,18 +546,37 @@ test('the Romanization switch takes the second script, and its row extra, off th
 		await stage.tv.mouse.click(960, 540);
 
 		const reading = () =>
-			stage.tv.evaluate(() => ({
-				shown: document.querySelectorAll('.lyrics .romanization').length,
-				extra: document.querySelector('.lyrics.romanized') !== null
-			}));
+			stage.tv.evaluate(() => {
+				const rows = [...document.querySelectorAll<HTMLElement>('.lyrics .row')];
+				const cur = rows.findIndex((r) => r.classList.contains('current'));
+				const seen = (r: HTMLElement) => {
+					const el = r.querySelector('.romanization');
+					return !!el && getComputedStyle(el).visibility === 'visible';
+				};
+				const painted = rows.map((r, i) => (seen(r) ? i - cur : null)).filter((d) => d !== null);
+				return {
+					shown: document.querySelectorAll('.lyrics .romanization').length,
+					extra: document.querySelector('.lyrics.romanized') !== null,
+					// Where the painted readings sit, relative to the sung row, and how many row heights the reel holds.
+					painted,
+					heights: new Set(rows.map((r) => r.offsetHeight)).size,
+					last: cur === rows.length - 1
+				};
+			});
 		await expect
 			.poll(reading, { timeout: 25_000, message: 'a romanized doc showed no reading with the switch on (the default)' })
 			.toMatchObject({ extra: true });
-		expect((await reading()).shown).toBeGreaterThan(0);
+		// Under the sung line and the next one only (proposal 46), and every row keeps one height, so nothing moves.
+		await expect
+			.poll(async () => {
+				const r = await reading();
+				return { painted: r.painted, heights: r.heights };
+			})
+			.toEqual({ painted: (await reading()).last ? [0] : [0, 1], heights: 1 });
 		await putRoom(stage.phone, { lyricsRomanization: false });
 		await expect
 			.poll(reading, { message: 'Romanization off left a reading, or its row extra, on the reel' })
-			.toEqual({ shown: 0, extra: false });
+			.toMatchObject({ shown: 0, extra: false });
 		await putRoom(stage.phone, { lyricsRomanization: true });
 		await expect
 			.poll(reading, { message: 'Romanization on did not bring the reading back' })
