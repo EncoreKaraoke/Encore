@@ -1069,24 +1069,27 @@
 		max-width: 100%;
 	}
 
-	/* The three chips under the box, one row at every width. */
+	/* The three chips under the box; at 320 with large text they wrap rather than scroll the page (#1520). */
 	.shelves {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-sm);
 		margin-bottom: var(--space-lg);
 	}
 	/* All, while nothing can make karaoke (#1509): a warn alert mark on its corner, drawn by CSS, so it takes no room
-	   and costs no markup. */
+	   and costs no markup. Circle and glyph are sized together in em, so the mark scales with the text. */
 	.shelves :global([data-cant]) {
 		position: relative;
 	}
 	.shelves :global([data-cant])::after {
 		content: '!';
 		position: absolute;
-		top: -4px;
-		right: -4px;
-		width: 16px;
-		line-height: 16px;
+		top: -0.7em;
+		right: -0.7em;
+		font-size: 0.7em;
+		width: 1.4em;
+		line-height: 1.4em;
+		text-align: center;
 		border-radius: 50%;
 		background: var(--warn);
 		color: var(--role-ground);
