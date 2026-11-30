@@ -62,7 +62,16 @@ import {
 import { cleanJobWork } from '../media/migrate-layout';
 import { ackDeadline, progressDeadline, attemptsExhausted, DEFAULT_LEASE_CONFIG, type LeaseConfig } from './leases';
 import { completedStatusFor, mediaStatusFor, shouldBroadcastProcess } from './media-status';
-import { ETA_SAMPLE, ETA_WINDOW, etaSec, laterSteps, overrunAfterSec, sameEngine, workPerAudioSec } from './eta';
+import {
+	ETA_SAMPLE,
+	ETA_WINDOW,
+	etaSec,
+	laterSteps,
+	makeRate,
+	overrunAfterSec,
+	sameEngine,
+	workPerAudioSec
+} from './eta';
 import { waitPhrase } from '../../phrasing/process-phrasing';
 
 /** The stem files a song names now. */
@@ -391,6 +400,8 @@ export class WorkerHub {
 	 *  UNSERVABLE_TTL_MS measures. Pruned on every terminal path or an id for a job that died while
 	 *  queued leaks. */
 	#unservableSince = new Map<string, number>();
+	/** `makeSecPerAudioSec` per source, at most a minute old: a search runs on every debounced keystroke. */
+	#makeRates = new Map<string, { at: number; rate: number | null }>();
 	/** Per-job decision trails from `job:state`, bounded. Flushed to the attempt ledger on completion. */
 	#trails = new Map<string, Array<Record<string, unknown>>>();
 	/** What the room was last told by `canMake()` and `canFetch()`. TRUE at boot, inside the grace: after a core restart
@@ -556,6 +567,26 @@ export class WorkerHub {
 	/** Every capability some connected worker advertises — the set dispatch routes against. */
 	#offered(): Set<string> {
 		return new Set(this.#d.registry.list().flatMap((w) => w.capabilities));
+	}
+
+	/** Work per second of audio a fresh pick of `source` would take (proposal 45): the fetch for YouTube, then the
+	 *  separation on the engine and model the room would ask for now, then the align. Null without history for every
+	 *  step. Cached for a minute. It is the make time alone, not the wait behind other songs. */
+	makeSecPerAudioSec(source: 'youtube' | 'local'): number | null {
+		const now = this.#d.now();
+		const hit = this.#makeRates.get(source);
+		if (hit && now - hit.at < 60_000) return hit.rate;
+		const ledger = this.#d.attempts;
+		const sep = separatorFor('stems', this.#processSettings());
+		const rate = ledger
+			? makeRate([
+					...(source === 'youtube' ? [ledger.recentReady('fetch', ETA_SAMPLE)] : []),
+					sameEngine(ledger.recentReady('stems', ETA_WINDOW), sep?.engine ?? null, sep?.model ?? null),
+					ledger.recentReady('align', ETA_SAMPLE)
+				])
+			: null;
+		this.#makeRates.set(source, { at: now, rate });
+		return rate;
 	}
 
 	/** `noMakerMedia` against this hub's workers and settings: what /api/library reports to a client that loads now. */

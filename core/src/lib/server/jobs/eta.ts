@@ -47,6 +47,18 @@ export function workPerAudioSec(runs: readonly FinishedRun[]): number | null {
 	return rates.length % 2 ? rates[mid]! : (rates[mid - 1]! + rates[mid]!) / 2;
 }
 
+/** Seconds of work per second of audio for a FRESH pick (proposal 45): the median of each step it runs, summed. Null
+ *  when any step has no usable run, so a box with no history says nothing rather than a guess. */
+export function makeRate(steps: readonly (readonly FinishedRun[])[]): number | null {
+	let sum = 0;
+	for (const runs of steps) {
+		const rate = workPerAudioSec(runs.slice(0, ETA_SAMPLE));
+		if (rate == null) return null;
+		sum += rate;
+	}
+	return sum;
+}
+
 /** `etaSec` once the running step is past its estimate: the card says "Taking longer than usual" rather than
  *  "under a minute" for as long as it runs. The one negative value, so the wire needs no new field. */
 export const ETA_OVERDUE = -1;

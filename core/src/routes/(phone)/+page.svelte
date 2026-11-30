@@ -414,6 +414,7 @@
 		thumbnail: m.thumbnail,
 		durationSec: m.durationSec,
 		viewCount: m.viewCount,
+		make: m.make,
 		keyName: originalKeyLabel(m.songProfile) ?? undefined,
 		tags: libraryTags[m.id]
 	});

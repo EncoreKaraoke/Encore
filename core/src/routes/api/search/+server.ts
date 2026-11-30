@@ -6,6 +6,7 @@ import { resultToMedia, type MediaResolver, type SearchResult } from '$lib/serve
 import { partitionSearch } from '$lib/server/media/readiness';
 import { ulid, type Media } from '$lib/contract';
 import { secretMediaFor } from '$lib/server/realtime/surprise';
+import { minutesLeft } from '$lib/on-deck';
 
 const PER_SOURCE_LIMIT = 12;
 
@@ -129,5 +130,11 @@ export const GET: RequestHandler = async ({ url }) => {
 	   `clipped` is REPORTED rather than acted on here: the phone already reveals in pages and can say "there
 	   are more" honestly, and a route that silently truncated would be the same class of lie as the zero-state
 	   that used to claim a failed search found nothing. */
-	return json({ ready, processing, results: unacquired, clipped });
+	// Proposal 45: how long each unmade song takes to make, from this box's history, in the processing card's words.
+	// A COPY, never the live catalog object, which every other reader holds.
+	const withMake = (m: Media): Media => {
+		const rate = app.workerHub.makeSecPerAudioSec(m.source === 'local' ? 'local' : 'youtube');
+		return rate == null || !m.durationSec ? m : { ...m, make: `${minutesLeft(rate * m.durationSec)} to make` };
+	};
+	return json({ ready, processing, results: unacquired.map(withMake), clipped });
 };
