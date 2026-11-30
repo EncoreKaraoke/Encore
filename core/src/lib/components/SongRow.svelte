@@ -343,7 +343,9 @@
 					aria-label={actionLabel}
 					onclick={() => onmake?.()}
 				>
-					<Icon name="sparkle" />
+					<!-- The same `+` as a free add, so it still reads "add me"; the sparkle badge on its corner says this one gets
+						made first (#1503). -->
+					<Icon name="plus" /><span class="make-mark" aria-hidden="true"><Icon name="sparkle" /></span>
 				</Button>
 			{:else}
 				<!-- ARIA-DISABLED, NEVER `disabled`, and the keyboard is the reason: the optimistic add flips `inQueue` in the
@@ -583,6 +585,29 @@
 		border-color: var(--line);
 		color: var(--ink-dim);
 		opacity: 0.65;
+	}
+
+	/* The make key is the add key's `+` with a sparkle badge on its corner (#1503): one shape for "add me", and the
+	   badge alone says this one gets made first. Sized in em, so it scales with the text; its ground cuts it out of the
+	   key's ring. */
+	.row :global([data-testid='song-sing']) {
+		position: relative;
+		overflow: visible;
+	}
+	.make-mark {
+		position: absolute;
+		top: -0.35em;
+		right: -0.35em;
+		display: grid;
+		place-items: center;
+		font-size: 0.7em;
+		width: 1.6em;
+		height: 1.6em;
+		border-radius: 50%;
+		background: var(--card);
+	}
+	.flat .make-mark {
+		background: var(--role-ground);
 	}
 
 	/* The flat row's cover: one tap target square, the same box the flat skeleton's `cover` variant reserves. */
