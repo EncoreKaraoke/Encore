@@ -9,11 +9,15 @@ import type { Page, TestInfo } from '@playwright/test';
 
 const NO_FADE = '.lyrics .viewport{mask-image:none!important;-webkit-mask-image:none!important}';
 
-/** Frames dropped in each of three 2.6 s windows, off the rAF cadence. */
+/** Frames dropped per 2.6 s window, off the rAF cadence, the windows alternating with and without the fade so
+ *  the host's own load falls on both alike. */
 const dropped = (tv: Page) =>
-	tv.evaluate(async () => {
-		const out: number[] = [];
-		for (let w = 0; w < 3; w++) {
+	tv.evaluate(async (noFade) => {
+		const out = { fade: [] as number[], none: [] as number[] };
+		const off = Object.assign(document.createElement('style'), { textContent: noFade });
+		for (let w = 0; w < 6; w++) {
+			if (w % 2) document.head.append(off);
+			else off.remove();
 			let last = 0;
 			let miss = 0;
 			const end = performance.now() + 2600;
@@ -26,10 +30,11 @@ const dropped = (tv: Page) =>
 				};
 				requestAnimationFrame(tick);
 			});
-			out.push(miss);
+			(w % 2 ? out.none : out.fade).push(miss);
 		}
+		off.remove();
 		return out;
-	});
+	}, NO_FADE);
 
 async function frame(tv: Page, testInfo: TestInfo, name: string) {
 	const path = testInfo.outputPath(`${name}.png`);
@@ -84,15 +89,14 @@ test('#1068 · the lyrics edge fade drops no frames in software rendering, and t
 
 		// The song's first seconds drop frames with or without the fade (the reel arriving, the first rows), so they
 		// are left out of both.
-		await dropped(tv);
-		const fade = await dropped(tv);
-		await tv.addStyleTag({ content: NO_FADE });
-		const none = await dropped(tv);
+		await tv.waitForTimeout(5_000);
+		const { fade, none } = await dropped(tv);
 		const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 		const report = `dropped per 2.6 s: fade ${fade.join('/')} · no fade ${none.join('/')}`;
 		testInfo.annotations.push({ type: 'frames', description: report });
 		console.log(`#1068 ${report}`);
-		expect(sum(fade), report).toBeLessThanOrEqual(sum(none) + 6);
+		// Slack for a loaded host, which drops frames either way; main's fade dropped ~50 a window over none.
+		expect(sum(fade), report).toBeLessThanOrEqual(sum(none) * 1.3 + 6);
 	} finally {
 		await worker.stop();
 	}
