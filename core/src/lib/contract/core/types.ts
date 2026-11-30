@@ -159,9 +159,9 @@ export interface PlaybackState {
 	/** 0..1. `null` is NOT zero — it means inherit the room, and is what this resets to per song. Resolve
 	 *  with `effectiveGuideLevel`, never raw. */
 	guideLevel: number | null;
-	/** The last entry the TV was seen playing, or that core stopped waiting for: phones say "You're up" only for it.
-	 *  Never persisted. See docs/SERVER.md#the-tv-confirms-a-start. */
-	startedId?: string;
+	/** The current entry once the TV was seen playing it, or once core stopped waiting: phones say "You're up" only
+	 *  for it. Null again at every song change. Never persisted. See docs/SERVER.md#the-tv-confirms-a-start. */
+	startedId?: string | null;
 }
 
 // A perfect fifth either way, which covers most voices.

@@ -39,10 +39,11 @@ test('You’re up paints the flood inside 300 ms of the TV starting the song, co
 		const theo = await world.openPhone('Theo');
 		for (const q of ['caroline', 'believin', 'prayer', 'bohemian']) await readySong(world, maya, q);
 		const tv = await world.openTv();
-		// Timed from the TV's start, the moment the phone may say it (#1078): a song's media `playing` event.
+		// Timed from the TV's start, the moment the phone may say it (#1078): the FIRST media `playing` event after the
+		// skip, so a stutter's later `playing` cannot shrink the number.
 		await tv.evaluate(() => {
 			const w = window as unknown as { tvStartAt: number | null };
-			document.addEventListener('playing', () => (w.tvStartAt = Date.now()), true);
+			document.addEventListener('playing', () => (w.tvStartAt ??= Date.now()), true);
 		});
 		// Rotation: Maya, Theo, Maya, Theo.
 		await queueReady(maya, 'caroline');
@@ -76,7 +77,10 @@ test('You’re up paints the flood inside 300 ms of the TV starting the song, co
 			await expect(theo.locator(FLOOD)).toBeVisible({ timeout: 2_000 });
 			const t0 = await tv.evaluate(() => (window as unknown as { tvStartAt: number | null }).tvStartAt);
 			expect(t0, `${label}: the TV never started the song`).not.toBeNull();
+			// The DOM can show the flood a frame before the watch paints it: a null read made the number negative.
+			await expect.poll(() => floodAt(theo), { message: `${label}: no frame painted the flood` }).not.toBeNull();
 			const ms = (await floodAt(theo))! - t0!;
+			expect(ms, `${label}: flood painted before the TV started`).toBeGreaterThanOrEqual(0);
 			console.log(`youre-up flood ${label}: TV start -> first painted frame ${ms} ms`);
 			expect(ms, `${label}: TV start -> flood`).toBeLessThanOrEqual(HANDOFF_MS);
 			return ms;

@@ -582,6 +582,38 @@ test('a failure on the last song gives way to the lobby, with the turn still hel
 	}
 });
 
+test('Try again on the last song, after it failed mid-song: no "You\'re up" until the TV starts it again', async ({
+	world
+}) => {
+	const worker = await startFakeWorker(world);
+	try {
+		const theo = await world.openPhone('Theo');
+		const id = await readyId(world, theo, 'believin');
+		const tv = await world.openTv();
+		await stallFor(tv, id, 1, true);
+		await openBrowseFromHome(theo);
+		await theo.locator(SEL.search).fill('believin');
+		await theo.locator(SEL.addTurn).first().click();
+		// It really started, so this "You're up" is true.
+		await expect(theo.getByTestId('youre-up-flood')).toBeVisible({ timeout: 15_000 });
+		await expect(tv.locator(SEL.stateError)).toContainText("Theo's song wouldn't play", { timeout: 25_000 });
+		await expect.poll(() => current(world), { timeout: 10_000 }).toBeNull();
+		const sheet = theo.getByTestId('song-didnt-play');
+		await expect(sheet).toBeVisible();
+		await expect(theo.getByTestId('youre-up-flood')).toHaveCount(0);
+		await expect(tv.locator(SEL.stateError)).toBeHidden({ timeout: 10_000 });
+		// The TV cannot start it this time, so any "You're up" from here on is the stale start (#1078 review).
+		await rejectPlayFor(tv, id);
+		await sampleFrames(theo, { youreUp: ['[data-testid="youre-up-flood"]', ''] });
+		await sheet.getByTestId('didnt-play-retry').click();
+		await expect.poll(() => current(world), { timeout: 10_000 }).not.toBeNull();
+		await expect(tv.locator(SEL.stateError)).toContainText("Theo's song wouldn't play", { timeout: 15_000 });
+		expect((await seen(theo)).youreUp?.frames ?? 0, 'frames of "You\'re up" before the TV restarted it').toBe(0);
+	} finally {
+		await worker.stop();
+	}
+});
+
 test('a dead file behind "Tap anywhere": the tap is spent, so the room moves on within 8 s', async ({ world }) => {
 	// UI review of #994, D2: the tap retried play(), the dead file refused it, and the latch waited for a second tap
 	// for good — the TV sat on "Now singing · Theo" over frozen lyrics.
