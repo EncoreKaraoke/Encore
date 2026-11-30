@@ -19,7 +19,7 @@
 		count = 3,
 		/** What is being waited for, in words — this is the announcement, so it names the ACT ("Searching…"). */
 		label,
-		/** Stands in for SongRow's flat rows: no card, no thumbnail. */
+		/** Stands in for SongRow's flat rows: no card, and the cover's square. */
 		flat = false
 	}: { count?: number; label: string; flat?: boolean } = $props();
 </script>
@@ -31,7 +31,7 @@
 		<!-- THE ROW'S GEOMETRY IS COMPOSED, NEVER RE-DECLARED: a local copy of `.card` + `.list-row` once drifted 2px off
 			the rows it stood in for. `flat` mirrors SongRow's `.row.flat` box. -->
 		<div class={['list-row', { card: !flat, flat }]}>
-			{#if !flat}<Skeleton variant="thumb" />{/if}
+			<Skeleton variant={flat ? 'cover' : 'thumb'} />
 			<div class="skel-text">
 				<Skeleton />
 				<Skeleton variant="line-short" />

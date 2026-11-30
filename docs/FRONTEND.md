@@ -1270,7 +1270,14 @@ accent ring is the field's boundary, and on focus that ring becomes the focus ri
 sits under it only with an empty box. The old idle block (a mark, a title, a promise and a second `Search for a song`
 button) said the same thing three ways. The rows under it are `SongRow flat`:
 
-- no card and no thumbnail (an owner ruling: fewer bytes and decodes per keystroke); the duration joins the byline;
+- no card; the song's cover in a 44 px square (#1465), the duration on the byline. The square and its ▶ mark are
+  there from the first frame (the flat skeleton's `cover` variant reserves the same box), so a cover arriving late or
+  failing moves nothing. A cover `/api/thumb` cannot serve comes back as a transparent, never-cached pixel with its
+  error status, so the mark shows through and no broken-image glyph draws, with no client code (an `onerror` would
+  put a runtime helper in every route's bundle, /tv included). A YouTube Music hit's cover is its own album art
+  (`coverOf` in `ytmusic.ts`, the smallest at least 88 px wide), on `yt3.googleusercontent.com`, which the proxy's
+  allowlist already holds; a ytsearch or old catalog row keeps its video frame, cropped square. Like every image, it
+  comes through `/api/thumb` and its capped cache (#1469), never from Google. Probe: `sing-cover-art.spec.ts`;
 - one title line and one meta line (64 px): the chips are toned words on the byline's own line, not pills;
 - a hairline between rows, and title and byline wrap instead of ellipsising, so nothing is cut at 320 (G2);
 - the action is an outlined circle, so the Spotlight's accent ring is the screen's one accent; queued is the accent
@@ -1443,13 +1450,13 @@ mirrored whole in `room.library`. It is NOT the `local` resolver, which searches
 directory: a processed YouTube song is in the library and absent from that list, so `/api/search?source=local`
 answers a different question and must not back this page.
 
-**It wears Sing's look (#1434).** Every row is `SongRow flat`: no card, no thumbnail, readiness as a toned word and
+**It wears Sing's look (#1434).** Every row is `SongRow flat`: no card, Sing's cover square, readiness as a toned word and
 the queue action an outlined circle. Manage's rows are flat the same way, a hairline between them. The filter is
 the screen's one lit surface, a `Spotlight` dressed as Sing's field (the region is named "Look through your songs",
 not the field's own label, so the two never answer to one name). Manage, Select all and Sort & filter (the `eyebrow`
 button variant) and the Sort, Artists and Tags headings are dim sentence case. The `library-flat` shot spec writes a
 few songs, a long list, the filter typed, Sort & filter open, an empty library and Manage at 390 and 320, each with
-its tab order, and fails on a card row, a thumbnail, an eyebrow, an ellipsis at 320, a filter that is not Sing's
+its tab order, and fails on a card row, a 16:9 frame, an eyebrow, an ellipsis at 320, a filter that is not Sing's
 Spotlight, or a shift that no input asked for.
 
 **The filter is a filter, not a search.** `browseLibrary` in `src/lib/library-browse.ts` narrows rows already in

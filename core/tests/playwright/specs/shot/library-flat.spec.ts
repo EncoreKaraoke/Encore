@@ -4,7 +4,7 @@
 // state the tab order with each stop's accessible name (`<state>-<width>.tabs.json`) and the layout shift seen.
 //
 // PINS THE LOOK, unless `LIBRARY_SHOTS_BEFORE=1` (a tree without the fix, which only records): every row is
-// `SongRow flat` with no thumbnail, no text in `main` is uppercase or letterspaced, the filter sits in the screen's
+// `SongRow flat` with Sing's 44 px cover square and no 16:9 frame (#1465), no text in `main` is uppercase or letterspaced, the filter sits in the screen's
 // one Spotlight dressed as Sing's, nothing is ellipsised at 320, and no state shifts the layout.
 import { test, expect } from '../../world/fixtures';
 import type { Page } from '@playwright/test';
@@ -160,7 +160,10 @@ test('library: every state, before and after the flat rows', async ({ world }, t
 		const rows = ana.locator('.library-page main .row');
 		if ((await rows.count()) > 0 && !name.startsWith('manage')) {
 			expect(await ana.locator('.library-page main .row:not(.flat)').count(), `${base}: every row flat`).toBe(0);
-			expect(await ana.locator('.library-page main .row img').count(), `${base}: no thumbnail`).toBe(0);
+			// Sing's cover square, never the card's 16:9 frame (#1465).
+			expect(await ana.locator('.library-page main .row .thumb').count(), `${base}: no 16:9 frame`).toBe(0);
+			const box = await rows.first().locator('.cover').boundingBox();
+			expect(box && [box.width, box.height], `${base}: the 44 px cover square`).toEqual([44, 44]);
 		}
 		const spot = ana.locator('.library-page .field-slot .spotlight');
 		if ((await spot.count()) > 0) {

@@ -118,6 +118,27 @@ test('multi-run artists join into one name, and a missing plays column is simply
 	expect(second.viewCount).toBeUndefined();
 });
 
+test('a row with a cover list gets its own square cover, the smallest sharp in a 44 px box (#1465)', () => {
+	const cover = (w: number) => ({ url: `https://yt3.googleusercontent.com/c=w${w}-h${w}-l90-rj`, width: w, height: w });
+	const withThumbs = (thumbnails: unknown[]) => {
+		const doc = structuredClone(RESPONSE) as unknown as Record<string, unknown>;
+		const rows: Record<string, unknown>[] = [];
+		(function walk(n: unknown) {
+			if (!n || typeof n !== 'object') return;
+			const o = n as Record<string, unknown>;
+			if (o.musicResponsiveListItemRenderer) rows.push(o.musicResponsiveListItemRenderer as Record<string, unknown>);
+			for (const v of Object.values(o)) walk(v);
+		})(doc);
+		rows[0]!.thumbnail = { musicThumbnailRenderer: { thumbnail: { thumbnails } } };
+		return parseMusicSearch(doc, 12)[0]!.thumbnail;
+	};
+	expect(withThumbs([cover(60), cover(120), cover(226)])).toBe(cover(120).url);
+	expect(withThumbs([cover(60)])).toBe(cover(60).url);
+	// Nothing usable: the video's frame, as before.
+	expect(withThumbs([{ url: 'http://x/plain.jpg', width: 120 }])).toContain('mE2O5LsrPuA');
+	expect(withThumbs([])).toContain('mE2O5LsrPuA');
+});
+
 test('the limit is honoured', () => {
 	expect(parseMusicSearch(RESPONSE, 1)).toHaveLength(1);
 });

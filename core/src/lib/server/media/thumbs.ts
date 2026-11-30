@@ -141,9 +141,21 @@ export function contentTypeFor(key: string): string {
 const IMMUTABLE = 'public, max-age=2592000, immutable'; // 30 days
 const FETCH_TIMEOUT_MS = 5000; // a hung upstream must not hold the request open
 
+/** A 1×1 transparent GIF. */
+const BLANK = Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), (c) => c.charCodeAt(0));
+
+/**
+ * A cover we cannot serve, with its status kept: a transparent pixel and never cached. A browser draws an image body
+ * whatever the status, so the row's own ▶ mark shows through instead of a broken-image glyph (#1465), with no client
+ * code (an `onerror` would ship a runtime helper to every route). The next ask tries again.
+ */
+function blank(status: number): Response {
+	return new Response(BLANK, { status, headers: { 'content-type': 'image/gif', 'cache-control': 'no-store' } });
+}
+
 /** Serve a thumbnail: from disk if cached, else fetch (allowlisted host) → cache → serve. */
 export async function serveThumb(url: string): Promise<Response> {
-	if (!isAllowedThumbUrl(url)) return new Response('forbidden thumbnail host', { status: 400 });
+	if (!isAllowedThumbUrl(url)) return blank(400);
 	const path = thumbPath(url);
 	const cached = Bun.file(path);
 	if (await cached.exists()) {
@@ -159,10 +171,10 @@ export async function serveThumb(url: string): Promise<Response> {
 	try {
 		const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
 		if (!res.ok) {
-			// The upstream status (404, 429) is dropped by the bare 'upstream error' body, which <img>
-			// throws away too — name it in the log so "why are thumbnails blank?" has an answer.
+			// The upstream status (404, 429) is dropped by the blank answer, which <img> cannot report — name it in
+			// the log so "why are thumbnails blank?" has an answer.
 			console.warn(`[thumbs] upstream fetch for ${url} returned ${res.status}; serving 502`);
-			return new Response('upstream error', { status: 502 });
+			return blank(502);
 		}
 		const bytes = await res.arrayBuffer();
 		await Bun.write(path, bytes);
@@ -179,6 +191,6 @@ export async function serveThumb(url: string): Promise<Response> {
 		// AbortSignal.timeout firing is indistinguishable from a DNS/TLS failure once collapsed to
 		// 'fetch failed' — bind and name it; still a 502.
 		console.warn(`[thumbs] fetch for ${url} failed (timeout/network); serving 502:`, err);
-		return new Response('fetch failed', { status: 502 });
+		return blank(502);
 	}
 }
