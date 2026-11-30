@@ -680,12 +680,21 @@ The `spotlight` probe holds these on the same story:
   `aria-hidden`: the region's busy state is what a screen reader hears. The ring is its own, not `ui/spinner`. Importing that one from
   here moved `cn()` into a chunk of its own and cost every shipped route about 6 KB of gzipped JS (CLAIM 13).
 
-`src/lib/ui/GuideSegments.svelte` is Guide as Off / Low / Full (an owner ruling; the song page keeps the slider for
-fine control).
+`src/lib/ui/GuideSegments.svelte` is Guide as Off / Low / Full (an owner ruling). Fine control is behind its More key
+(#1464), on the On deck card and in the You're up flood.
+
+- **More** is a ⋯ key after the three choices, outside the radio group, so it's its own tab stop, with `aria-expanded`
+  and `aria-controls`. It opens `src/lib/ui/GuideMore.svelte` in the host's own flow, below the Guide row: never a
+  sheet or a popover over the page (the vaul lesson below). The panel holds a native range slider, named "Guide" with
+  value text "Guide 45%", and a Room default chip that sends `null`. A drag sends at most every 150 ms, and the release
+  always sends. The card sends it as the turn's preset (`set-entry-prefs`), the flood as the live `guide` command.
+  Escape closes it and hands focus back to More; a tap outside closes it too. The flood counts the panel as a
+  control, so a tap beside the slider doesn't drop it. The panel loads on first open, and like the segments it has no
+  `<style>` block. The `guide-more` probe drives both hosts.
 
 - **Levels** are in `src/lib/guide-preset.ts`. Low is 0.3, the owner's accepted default, and it is tunable there:
   change `GUIDE_PRESETS` and `guide-preset.test.ts` together. A level between presets (a room default of 0.2, or one
-  the song page's slider set) shows the NEAREST segment checked (`nearestGuidePreset`, a tie to the quieter one), so
+  the More panel's slider set) shows the NEAREST segment checked (`nearestGuidePreset`, a tie to the quieter one), so
   the control never reads as unset (#1295 review). `guidePresetOf`, which says whether a level IS a preset, keeps
   returning null there for the song list.
 - **No `<style>` block:** its look is inline, because the You're up flood renders it too and SvelteKit would link a

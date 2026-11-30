@@ -38,8 +38,8 @@
 		/** Who "Not yet" lets go first; absent hides the button (spent, or nobody ready behind). */
 		notYetName?: string | null;
 		onkey: (next: number) => void;
-		/** Returns false when the pick never reached the wire. */
-		onguide: (level: number) => boolean | void;
+		/** A level, or null for the room's (the More panel). Returns false when the pick never reached the wire. */
+		onguide: (level: number | null) => boolean | void;
 		onnotyet: () => void;
 	}
 	let {
@@ -76,8 +76,17 @@
 	let box = $state<HTMLElement>();
 	let height = $state(0);
 	let deckHeight = $state(0);
+	// The guide's More panel (#1464); its open height is not the card's, so the hold below never takes it.
+	let guideMore = $state(false);
+	const moreId = $props.id();
+	// Loaded on first open; a plain import rather than {#await}, whose runtime /queue would otherwise ship.
+	let GuideMore = $state<typeof import('$lib/ui/GuideMore.svelte').default | null>(null);
+	function toggleMore() {
+		guideMore = !guideMore;
+		if (guideMore) void import('$lib/ui/GuideMore.svelte').then((m) => (GuideMore = m.default));
+	}
 	$effect(() => {
-		if (!up) deckHeight = height;
+		if (!up && !guideMore) deckHeight = height;
 	});
 	// "Not yet" leaves at the handoff; focus on it would drop to <body>, so it goes to the card's first live key.
 	let refocus = false;
@@ -136,8 +145,19 @@
 
 		<div class="row">
 			<span class="control-label">Guide</span>
-			<GuideSegments level={guideLevel} scope={entryId} disabled={!guideAvailable} onpick={onguide} />
+			<GuideSegments
+				level={guideLevel}
+				scope={entryId}
+				disabled={!guideAvailable}
+				onpick={onguide}
+				moreId={moreId}
+				moreOpen={guideMore}
+				onmore={toggleMore}
+			/>
 		</div>
+		{#if guideMore && guideAvailable && GuideMore}
+			<GuideMore id={moreId} level={guideLevel} scope={entryId} onset={onguide} onclose={() => (guideMore = false)} />
+		{/if}
 
 		<!-- One reserved slot, so neither moment is a row taller: "Not yet" on deck, the song's details once it plays. -->
 		<div class="foot">

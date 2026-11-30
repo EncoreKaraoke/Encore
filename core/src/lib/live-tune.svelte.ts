@@ -54,7 +54,7 @@ export function liveTune(read: () => LiveTuneSource) {
 		},
 		/* One pick, one command naming the song, so a pick after a skip is dropped as stale. Hands back whether it
 		   left, so GuideSegments drops a pick that never reached the wire. */
-		guidePick(level: number): boolean {
+		guidePick(level: number | null): boolean {
 			const { entryId } = read();
 			if (!entryId) return false;
 			return room.command({ cmd: 'guide', level, entryId });

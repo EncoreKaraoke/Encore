@@ -4,6 +4,8 @@
 -->
 <script lang="ts">
 	import { GUIDE_PRESETS, nearestGuidePreset, type GuidePresetId } from '$lib/guide-preset';
+	import Icon from '$lib/ui/Icon.svelte';
+	import { Button } from '$lib/components/ui/button';
 
 	type Preset = (typeof GUIDE_PRESETS)[number];
 
@@ -12,8 +14,15 @@
 		onpick,
 		disabled = false,
 		label = 'Guide',
-		scope
+		scope,
+		moreId,
+		moreOpen = false,
+		onmore
 	}: {
+		/** The More panel's id (GuideMore). With `onmore`, a More key follows the three choices (#1464). */
+		moreId?: string;
+		moreOpen?: boolean;
+		onmore?: () => void;
 		/** The room's effective level, 0..1. */
 		level: number | null;
 		/** What the level belongs to (a song): a pick never outlives it, even when the next one's level is equal. */
@@ -64,38 +73,63 @@
 <!-- INLINE, with no <style> block: the You're up flood renders these too, and SvelteKit would link a stylesheet of theirs
 	into every route (CLAIM 13). The global ring draws in `--focus`, which the group sets to the card's own ring colour:
 	on a lit card the default is under 3:1. The pill radius is inline, so it wins over the ring rule's. -->
+<!-- Wraps, so at 320 with the text doubled the More key drops under the three choices instead of off the screen (p15). -->
 <div
-	class="segments"
-	role="radiogroup"
-	aria-label={label}
-	aria-disabled={disabled}
 	style:display="inline-flex"
-	style:border="2px solid currentColor"
-	style:border-radius="var(--round-pill)"
-	style:--focus="var(--seg-focus, var(--role-focus))"
+	style:flex-wrap="wrap"
+	style:justify-content="flex-end"
+	style:align-items="center"
+	style:row-gap="var(--step-8)"
+	style:min-width="0"
 >
-	{#each GUIDE_PRESETS as p, i (p.id)}
-		<button
-			type="button"
-			role="radio"
-			aria-checked={checked === p.id}
-			tabindex={i === (tabStop < 0 ? 0 : tabStop) ? 0 : -1}
+	<div
+		class="segments"
+		role="radiogroup"
+		aria-label={label}
+		aria-disabled={disabled}
+		style:display="inline-flex"
+		style:border="2px solid currentColor"
+		style:border-radius="var(--round-pill)"
+		style:--focus="var(--seg-focus, var(--role-focus))"
+	>
+		{#each GUIDE_PRESETS as p, i (p.id)}
+			<button
+				type="button"
+				role="radio"
+				aria-checked={checked === p.id}
+				tabindex={i === (tabStop < 0 ? 0 : tabStop) ? 0 : -1}
+				disabled={disabled}
+				bind:this={buttons[i]}
+				onclick={() => pick(p)}
+				onkeydown={(e) => onkeydown(e, i)}
+				style:min-width="var(--tap)"
+				style:min-height="var(--tap)"
+				style:padding="0 var(--step-12)"
+				style:border="0"
+				style:border-radius="var(--round-pill)"
+				style:background={checked === p.id ? 'currentColor' : 'none'}
+				style:color="inherit"
+				style:font-size="var(--type-meta)"
+				style:font-weight="700"
+				style:cursor={disabled ? 'default' : 'pointer'}
+				style:opacity={disabled ? '0.5' : undefined}
+				><span style:color={checked === p.id ? 'var(--seg-ink, var(--role-ground))' : undefined}>{p.label}</span
+				></button
+			>
+		{/each}
+	</div>
+	{#if onmore}
+		<!-- Outside the radio group, so it is its own tab stop and never one of the three. The card's own keycap, as on
+		its − and + keys beside it. -->
+		<Button
+			size="tap"
+			variant="keycap"
+			aria-label="More guide options"
+			aria-expanded={moreOpen}
+			aria-controls={moreId}
 			disabled={disabled}
-			bind:this={buttons[i]}
-			onclick={() => pick(p)}
-			onkeydown={(e) => onkeydown(e, i)}
-			style:min-width="var(--tap)"
-			style:min-height="var(--tap)"
-			style:padding="0 var(--step-12)"
-			style:border="0"
-			style:border-radius="var(--round-pill)"
-			style:background={checked === p.id ? 'currentColor' : 'none'}
-			style:color="inherit"
-			style:font-size="var(--type-meta)"
-			style:font-weight="700"
-			style:cursor={disabled ? 'default' : 'pointer'}
-			style:opacity={disabled ? '0.5' : undefined}
-			><span style:color={checked === p.id ? 'var(--seg-ink, var(--role-ground))' : undefined}>{p.label}</span></button
+			onclick={onmore}
+			style="margin-inline-start: var(--step-8)"><Icon name="dots" /></Button
 		>
-	{/each}
+	{/if}
 </div>

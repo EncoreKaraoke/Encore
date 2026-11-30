@@ -573,7 +573,7 @@
 		store?.setEntryPrefs(spotEntry.id, next, spotEntry.guideLevel ?? null);
 		rememberKey(spotEntry.mediaId, next);
 	}
-	function spotGuide(level: number): boolean {
+	function spotGuide(level: number | null): boolean {
 		if (spotLive) return guidePick(level);
 		if (!spotEntry || !store) return false;
 		store.setEntryPrefs(spotEntry.id, spotKey, level);
