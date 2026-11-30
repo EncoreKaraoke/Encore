@@ -1,4 +1,4 @@
-<script lang="ts">
+<script lang="ts" module>
 	/* The reaction pictures, shared by the phone and the TV so both draw the same thing. Bundled Noto Emoji artwork
 	   (src/lib/assets/reactions/README.md), not emoji text: a TV with no emoji font drew empty boxes. The tray's four
 	   ship with the page; the More sheet's (assets/reactions/more/) load on first use, so /tv and the phone entry
@@ -10,8 +10,10 @@
 	import laugh from '$lib/assets/reactions/laugh.svg?no-inline';
 	import heart from '$lib/assets/reactions/heart.svg?no-inline';
 
-	const SRC: Partial<Record<ReactionKind, string>> = { clap, fire, laugh, heart };
+	export const SRC: Partial<Record<ReactionKind, string>> = { clap, fire, laugh, heart };
+</script>
 
+<script lang="ts">
 	let { kind }: { kind: ReactionKind } = $props();
 
 	let lazy = $state<string | undefined>();
