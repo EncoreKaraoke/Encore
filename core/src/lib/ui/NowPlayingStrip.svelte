@@ -186,7 +186,6 @@
 			{:else if hasSong}
 				<!-- A mic in the singer's colour leads the line (#1503): the mic says "Theo · song" is who is singing, and the
 					colour is the one place the phone repeats the TV's colour coding, so whose turn it is survives a glance. -->
-				<span class="dot" hidden={onDeck} style:color={singerColor ?? 'var(--accent)'}><Icon name="mic" /></span>
 				<!-- ON DECK (#1431) leads the line, and who sings what stays: `.song` is the playing title to every reader of
 					it. Mounted empty, a live region whose words arrive, so a screen reader says it once. -->
 				<span class="next" role="status">{onDeck ? "You're next" : ''}</span>
@@ -194,6 +193,9 @@
 					singer's name is a different width (a layout shift on every phone at every song change). On deck is
 					keyed too, for the same reason. -->
 				{#key `${entryId}:${onDeck}`}
+					<!-- The mic stays on deck too, after "You're next": without it "You're next Theo · song" read as Theo
+						being next (#1503's guest review). Inside the key, so the cue remounts it rather than sliding it. -->
+					<span class="dot" style:color={singerColor ?? 'var(--accent)'}><Icon name="mic" /></span>
 					<span class="who">{singerName ?? 'Someone'}</span>
 					<span class="sep" aria-hidden="true">·</span>
 					<span class="song">{title ?? 'Untitled'}</span>
@@ -316,7 +318,6 @@
 		font-size: var(--ph-text-sm);
 	}
 
-	/* No `display` here: it would beat the `hidden` attribute, and On deck hides the mic. */
 	.dot {
 		flex: 0 0 auto;
 		line-height: 0;

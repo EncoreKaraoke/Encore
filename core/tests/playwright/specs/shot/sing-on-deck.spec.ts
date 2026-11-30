@@ -78,13 +78,14 @@ for (const width of [390, 320]) {
 		const worker = await startFakeWorker(world, { seconds: 120 });
 		try {
 			const { maya, line, before } = await mayaGoesOnDeck(world, width, out);
-			// THE CUE: in front of who sings what on the now-line, which links to the On deck card, with Theo's dot
-			// hidden. The playing title stays where every reader of the line looks for it.
+			// THE CUE: in front of who sings what on the now-line, which links to the On deck card, with Theo's mic
+			// after it so the line reads "you're next; Theo is singing" (#1503). The playing title stays where every
+			// reader of the line looks for it.
 			await expect(line.locator('.next')).toHaveText("You're next");
 			await expect(line.locator('.who')).toHaveText('Theo');
 			await expect(maya.locator(SEL.npStripTitle)).toContainText(/believin/i);
 			await expect(line.locator('a.meta')).toHaveAttribute('href', '/queue');
-			await expect(line.locator('.dot')).toBeHidden();
+			await expect(line.locator('.dot')).toBeVisible();
 			const w = await read(maya);
 			expect(w.shifts.slice(before), 'the cue moved the layout').toEqual([]);
 			expect(w.said, 'a screen reader should hear the cue once').toEqual(["You're next"]);
