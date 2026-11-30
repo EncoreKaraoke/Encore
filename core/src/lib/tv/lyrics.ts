@@ -15,6 +15,8 @@ export interface LyricWord {
 	 *  stretches with the singing, so a syllable's duration is its SUNG duration — the unit a bouncing ball
 	 *  wants. Optional: v1 documents and single-syllable words carry none, and no renderer reads it yet. */
 	syllables?: LyricSyllable[];
+	/** A backing vocal the sheet bracketed (proposal 48, docs/arch/04-alignment.md §11.3). Display-only. */
+	aside?: true;
 }
 export interface LyricLine {
 	start: number | null;
@@ -23,6 +25,8 @@ export interface LyricLine {
 	words: LyricWord[];
 	/** A second script the source shipped alongside the original (pinyin under a Chinese line). Display-only. */
 	romanization?: string;
+	/** A line that is nothing but bracketed backing vocals (proposal 48, §11.3). Display-only. */
+	echo?: true;
 	// Which abstract duet PART sings this line, written only when the worker's diarization is CONFIDENT: a solo or a
 	// low-confidence result leaves it undefined, which reads as one colour for the whole song. Never an identity.
 	// `part` ONLY: the v2 worker wrote the diarizer's raw `speaker` on every line it could attribute, with none of the
@@ -136,6 +140,7 @@ export function parseLyricsDoc(raw: unknown): LyricsDoc | null {
 			const end = num(w.end);
 			if (typeof w.word !== 'string' || !w.word.trim() || start === null || end === null) continue;
 			const word: LyricWord = { word: w.word, start, end };
+			if (w.aside === true) word.aside = true;
 			// Syllables are OPTIONAL and untrusted like everything else here: malformed entries drop, and a
 			// word whose syllables all drop is simply a word without them.
 			if (Array.isArray(w.syllables)) {
@@ -158,6 +163,7 @@ export function parseLyricsDoc(raw: unknown): LyricsDoc | null {
 		const line: LyricLine = { start: num(l.start), end: num(l.end), text, words };
 		if (typeof l.romanization === 'string' && l.romanization.trim()) line.romanization = l.romanization;
 		if (typeof l.part === 'string' && l.part.trim()) line.part = l.part;
+		if (l.echo === true) line.echo = true;
 		if (l.confidence === 'high' || l.confidence === 'medium' || l.confidence === 'low') line.confidence = l.confidence;
 		lines.push(line);
 	}

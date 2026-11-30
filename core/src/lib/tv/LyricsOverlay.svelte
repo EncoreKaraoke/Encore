@@ -405,6 +405,8 @@
 								past: i < lineIdx,
 								fresh: freshRows.has(i),
 								chorus: chorusRows.has(i),
+								// Word mode only: line mode and `off` keep plain text, where the brackets mark it.
+								echo: l.echo && wordLevel,
 								// Fit mode budgets for these lines alone, so a wrapped one past them never peeks in at an edge.
 								beyond: fit && (i < lineIdx - linesBefore || i > lineIdx + linesAfter)
 							}
@@ -419,7 +421,7 @@
 								<!-- `--p`: how far through its own start and end the sung word is, from the same clock, so the fill
 									stops on pause and jumps on seek. The 1 ms floor keeps a zero or reversed span a number. -->
 								<span
-									class={['word', { done: cuePos >= w.end, active: wi === ballWord }]}
+									class={['word', { done: cuePos >= w.end, active: wi === ballWord, aside: w.aside }]}
 									style:--p={wi === ballWord ? (cuePos - w.start) / Math.max(w.end - w.start, 0.001) : null}
 								>
 									{#if wi === ballWord && ball !== 'off'}<span class="ball {ball}" aria-hidden="true"
@@ -695,6 +697,13 @@
 	   end (proposal 47): linear between the two edges the aligner gives, and nothing claimed past them. */
 	.word.active {
 		color: var(--reel-now);
+	}
+	/* Backing vocals (proposal 48): smaller and quieter in place, still lit when sung. Only the size and the alpha
+	   change, so the row's colours and its fill stay the reel's own. */
+	.word.aside,
+	.row.echo {
+		font-size: 0.78em;
+		opacity: 0.72;
 	}
 	/* Absolutely positioned in every variant, so switching style cannot change the word's box and reflow the reel. */
 	.ball {

@@ -475,6 +475,29 @@ test('parseLyricsDoc surfaces per-line romanization when the doc carries it', ()
 	expect(doc!.lines[1]!.romanization).toBeUndefined();
 });
 
+// Backing vocals (proposal 48): the worker's `aside` and `echo` labels pass through only when exactly `true`.
+test('parseLyricsDoc keeps the backing-vocal labels, and only a literal true', () => {
+	const w = (word: string, start: number, extra: object = {}) => ({ word, start, end: start + 0.3, ...extra });
+	const doc = parseLyricsDoc({
+		language: 'en',
+		lines: [
+			{
+				start: 0,
+				end: 1,
+				text: 'Somebody (somebody)',
+				words: [w('Somebody', 0), w('(somebody)', 0.4, { aside: true })]
+			},
+			{ start: 1, end: 2, text: '(Dance)', words: [w('(Dance)', 1)], echo: true },
+			{ start: 2, end: 3, text: 'Hold on', words: [w('Hold', 2, { aside: 'yes' }), w('on', 2.4)], echo: 1 }
+		],
+		words: []
+	});
+	expect(doc!.lines[0]!.words.map((x) => x.aside)).toEqual([undefined, true]);
+	expect(doc!.lines[1]!.echo).toBe(true);
+	expect(doc!.lines[2]!.echo).toBeUndefined();
+	expect(doc!.lines[2]!.words[0]!.aside).toBeUndefined();
+});
+
 test('parseLyricsDoc ignores a blank/non-string romanization (if-available, never fabricated)', () => {
 	const doc = parseLyricsDoc({
 		language: 'zh',
