@@ -13,7 +13,7 @@
 		class: className,
 		...restProps
 	}: WithoutChildren<WithElementRef<HTMLAttributes<HTMLDivElement>>> & {
-		variant?: 'line' | 'line-short' | 'thumb';
+		variant?: 'line' | 'line-short' | 'thumb' | 'cover';
 	} = $props();
 </script>
 
@@ -53,6 +53,13 @@
 	.encore-skel[data-variant='thumb'] {
 		width: var(--row-thumb-w);
 		height: var(--row-thumb-h);
+		flex: none;
+		border-radius: var(--radius-btn);
+	}
+	/* The flat row's cover (SongRow `.cover`, #1465): the same one-tap square, so a result's text never moves on arrival. */
+	.encore-skel[data-variant='cover'] {
+		width: var(--tap);
+		height: var(--tap);
 		flex: none;
 		border-radius: var(--radius-btn);
 	}

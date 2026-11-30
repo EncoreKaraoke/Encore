@@ -52,6 +52,13 @@ test('allows known YouTube thumbnail hosts over https', () => {
 	expect(isAllowedThumbUrl('https://img.youtube.com/vi/abc/0.jpg')).toBe(true);
 });
 
+test('a YouTube Music album cover is on an allowed host already, and a look-alike is not (#1465)', () => {
+	expect(isAllowedThumbUrl('https://yt3.googleusercontent.com/D8R_2FgBlNb6T4aDT=w120-h120-l90-rj')).toBe(true);
+	expect(isAllowedThumbUrl('https://lh3.googleusercontent.com/x=w120-h120')).toBe(false);
+	expect(isAllowedThumbUrl('https://yt3.googleusercontent.com.evil.example/x')).toBe(false);
+	expect(isAllowedThumbUrl('http://yt3.googleusercontent.com/x')).toBe(false);
+});
+
 test('BLOCKS SSRF vectors: metadata IP, internal hosts, non-allowlisted domains', () => {
 	expect(isAllowedThumbUrl('http://169.254.169.254/latest/meta-data/')).toBe(false); // cloud metadata
 	expect(isAllowedThumbUrl('http://localhost:3000/health')).toBe(false);
@@ -73,6 +80,15 @@ test('BLOCKS junk + non-http schemes', () => {
 test('serveThumb returns 400 for a forbidden host WITHOUT fetching', async () => {
 	const res = await serveThumb('http://169.254.169.254/latest/meta-data/');
 	expect(res.status).toBe(400);
+});
+
+test('a cover it cannot serve keeps its status, as a blank never-cached pixel the row draws its mark through (#1465)', async () => {
+	const res = await serveThumb('https://evil.example.com/x.jpg');
+	expect(res.status).toBe(400);
+	expect(res.headers.get('content-type')).toBe('image/gif');
+	expect(res.headers.get('cache-control')).toBe('no-store');
+	const bytes = new Uint8Array(await res.arrayBuffer());
+	expect(String.fromCharCode(...bytes.slice(0, 6))).toBe('GIF89a');
 });
 
 test('thumbKey is collision-resistant sha256 hex (32 hex chars + ext)', () => {

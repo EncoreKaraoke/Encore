@@ -101,7 +101,8 @@ prototypes are not committed. Spotlight's overview frames are, under [`redesign/
 - The CSS paints first: no JS is needed to lay out any screen.
 - No `backdrop-filter`. Main's `--chrome-blur` goes, since it is a compositing cost on every docked frame.
 - No box-shadow elevation ladder: surfaces are flat fills.
-- No thumbnails on Sing rows: fewer bytes and fewer decodes per keystroke.
+- Sing rows show the song's own cover, a 44 px square reserved from the first frame (#1465, superseding "no
+  thumbnails"): lazy, decoded off the main thread, through the app's proxy.
 - Only transform and opacity animate, on the 120/250/400 ms tokens, guarded by `prefers-reduced-motion:
   no-preference`.
 - The TV keeps its vh-rooted ladder (CLAIM 5), the safe area and ASCII.
@@ -224,7 +225,7 @@ it ships screen by screen behind the speed gates instead of as a rewrite.
 3. **Guide becomes Off / Low / Full** instead of a 0–100% slider. *Owner ruling.* The slider stays on the song page for
    fine control.
 4. **Sing drops video thumbnails.** *Owner ruling.* It's a speed and density win, but YouTube results lose a
-   recognition cue.
+   recognition cue. *Superseded (owner, Nov 29, #1465):* rows show the song's YouTube Music cover, a 44 px square.
 5. **Transport (pause, restart, skip) leaves the dock** for Queue's Now row. *Owner ruling*: one tab further away for
    the host.
 6. **The colour wheel hides behind "change"** on join. That follows principle 5, but colour choice becomes less

@@ -74,6 +74,22 @@ function segments(runs: string[]): string[][] {
 	return out.filter((s) => s.length > 0);
 }
 
+/** A cover this many px wide or more is sharp in the 44 px Sing box on a 2x phone. */
+const COVER_MIN_PX = 88;
+
+/**
+ * The row's own square album cover (#1465), not the video's 16:9 frame: the smallest one sharp enough at
+ * `COVER_MIN_PX`, else the largest. Undefined when the row lists none, so the caller falls back to the frame.
+ */
+function coverOf(row: any): string | undefined {
+	const list: any[] = row?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails ?? [];
+	const sized = list
+		.filter((t) => typeof t?.url === 'string' && t.url.startsWith('https://'))
+		.map((t) => ({ url: t.url as string, width: typeof t.width === 'number' ? t.width : 0 }))
+		.sort((a, b) => a.width - b.width);
+	return (sized.find((t) => t.width >= COVER_MIN_PX) ?? sized.at(-1))?.url;
+}
+
 /** The parse half, pure and hermetically testable: an InnerTube search response -> SearchResults. */
 export function parseMusicSearch(doc: unknown, limit: number): SearchResult[] {
 	const out: SearchResult[] = [];
@@ -101,7 +117,7 @@ export function parseMusicSearch(doc: unknown, limit: number): SearchResult[] {
 			artist,
 			// A row with no parseable duration still lists — duration is display + probe-verified later.
 			durationSec: durationSec ?? 0,
-			thumbnail: ytThumbnailUrl(videoId),
+			thumbnail: coverOf(row) ?? ytThumbnailUrl(videoId),
 			viewCount: plays
 		});
 	}

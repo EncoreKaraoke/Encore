@@ -58,7 +58,7 @@
 		processable?: boolean;
 		/** Nothing connected can make it now: no action, since a Sing that cannot work is a dead tap (docs/FRONTEND.md). */
 		cantMake?: boolean;
-		/** The Spotlight row (Sing): no card, no thumbnail, text that wraps, an outlined action. */
+		/** The Spotlight row (Sing): no card, a 44 px cover square, text that wraps, an outlined action. */
 		flat?: boolean;
 		/** More chips, after the rest: Your songs' key, guide and ×n. */
 		extra?: Snippet;
@@ -98,7 +98,6 @@
 	/* ALWAYS through the app's own proxy, never straight to the upstream host: the phone may be on a LAN with no
 	   route to the internet, and a direct img would leak every guest's IP and User-Agent upstream per keystroke. */
 	const thumbSrc = $derived(thumbnail ? `/api/thumb?u=${encodeURIComponent(thumbnail)}` : null);
-
 	const duration = $derived(formatDuration(durationSec));
 	// Carried by BOTH the badge colour and a worded chip: colour alone reads as "a red badge you don't understand".
 	const oddDuration = $derived(isUnusualSongDuration(durationSec));
@@ -212,8 +211,20 @@
 				{ card: !flat, flat, ready: readiness === 'ready', processing: readiness === 'processing' }
 			]}
 		>
-			<!-- No thumbnail on a flat row (owner ruling): fewer bytes and decodes per keystroke. -->
-			{#if !flat}
+			{#if flat}
+				<!-- The song's cover, 44 px square (#1465). The box and its ▶ mark are there from the first frame, so an image
+					arriving late, or never, moves nothing; a failed image hides and the mark shows (`hideIfBroken`). -->
+				<Item.Media
+					><span class="cover"
+						><span class="ph"><Icon name="play" /></span>{#if thumbSrc}<img
+								src={thumbSrc}
+								alt=""
+								loading="lazy"
+								decoding="async"
+							/>{/if}</span
+					></Item.Media
+				>
+			{:else}
 				<Item.Media
 					><div class="thumb">
 						{#if thumbSrc}
@@ -540,6 +551,26 @@
 		border-color: var(--line);
 		color: var(--ink-dim);
 		opacity: 0.65;
+	}
+
+	/* The flat row's cover: one tap target square, the same box the flat skeleton's `cover` variant reserves. */
+	.cover {
+		position: relative;
+		width: var(--tap);
+		height: var(--tap);
+		border-radius: var(--radius-btn);
+		flex: 0 0 auto;
+		overflow: hidden;
+		background: linear-gradient(135deg, var(--track-bg), var(--card));
+		display: grid;
+		place-items: center;
+	}
+	.cover img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
 	}
 
 	/* THE FLAT ROW: ink on the ground, a hairline between rows, and nothing ellipsised at 320 (G2). */
