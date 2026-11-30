@@ -85,13 +85,14 @@ const TOUCH_AFTER_MS = 86_400_000;
 
 // SSRF guard: only fetch hosts yt-dlp actually returns for thumbnails — without an allowlist,
 // ?u=http://169.254.169.254/... turns this into a probe of the internal network / cloud metadata
-// endpoint. See docs/ARCHITECTURE.md §10.
+// endpoint. See docs/ARCHITECTURE.md §10. `i.scdn.co` is the album-art host the Spotify Web API returns (#1470).
 const ALLOWED_THUMB_HOSTS = new Set([
 	'i.ytimg.com',
 	'i9.ytimg.com',
 	'img.youtube.com',
 	'yt3.ggpht.com',
-	'yt3.googleusercontent.com'
+	'yt3.googleusercontent.com',
+	'i.scdn.co'
 ]);
 
 /** Is this URL one we're willing to proxy? https-only + host allowlist. */
