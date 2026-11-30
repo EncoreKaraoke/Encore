@@ -173,6 +173,9 @@ export const SEL = {
 	   Typing searches everything, whichever is pressed. See docs/FRONTEND.md#songs-and-the-queue. */
 	/** The three chips, in source order: Ready, All, Your songs. `aria-pressed` says which is showing. */
 	shelfChip: '[role="group"][aria-label="Songs"] [data-chip]',
+	/** All, in its can't-make state (#1509): nothing can make karaoke, so only ready songs play. Named
+	 *  "All: only ready songs can play right now"; absent when any song can be made. */
+	readyOnly: '[role="group"][aria-label="Songs"] [data-chip][data-cant]',
 	/** "The shelf has finished deciding what it is": its count line, or one of its empty states. */
 	libraryReady: '.shelf .count, .shelf .lib-empty',
 	/** "N songs" ("N of M" under a facet), the shelf's count line. */

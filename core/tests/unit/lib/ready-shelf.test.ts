@@ -25,7 +25,7 @@ function fn(name: string): string {
 
 test('Songs shows the shelf under Ready with an empty box, loaded on its first show', () => {
 	expect(home).toContain("{#if idle && shelf === 'ready'}");
-	// The chips wait for the room's verdict, so the Ready only badge never moves them (p22-phone-connection at 320).
+	// The chips wait for the room's first verdict; a later one restyles All in place (#1509).
 	expect(home).toContain('const idle = $derived(!searchActive && verdictKnown);');
 	// No pending block: a placeholder on every open was a flash (CLAIM 12), and the shelf holds its own past the grace.
 	expect(home).toContain("import('$lib/components/LibraryShelf.svelte'), isHostPhone()]");

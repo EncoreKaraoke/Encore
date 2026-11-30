@@ -1325,10 +1325,11 @@ own rows: the can't-make words once none of them has a button, `Needs karaoke` w
 repeat the first, the first speaks for all the rows and the second keeps only its height; the next search regroups
 the rows. With no ready
 match, `See all ready songs` (a link to `/library`) comes LAST, after the `Can't make…` rows and the widen: arriving
-mid-search it must push nothing from under a thumb on its way to Sing. With no maker or no fetcher the idle box shows
-a `Ready only` chip beside the field (#1468), its screen-reader words "only ready songs can play right now", although
-an uploads-only box's unready uploads still offer Sing, which is rare and intended; with both there is no line at all,
-since the placeholder already says what to do. The field shrinks to make room, so the chip moves nothing below it. The
+mid-search it must push nothing from under a thumb on its way to Sing. With no maker or no fetcher the `All` chip
+under the idle box carries a warn alert mark on its corner, drawn by CSS (#1509; it was a `Ready only` badge beside the field, #1468), named
+"All: only ready songs can play right now", although an uploads-only box's unready uploads still offer Sing, which is
+rare and intended; with both there is no line at all, since the placeholder already says what to do. The verdict can
+land late (the room's grace with no worker), and restyling a chip already on screen moves nothing. The
 escape hatch (the `All` chip, named `All: search everything`) is deliberately NOT gated on an empty result: YouTube Music's `songs`
 filter never returns nothing, so a widen offered only inside the zero-state would be unreachable exactly when it is
 needed. The zero-state's way out is a LINK to `/library` printing the library count, not a `clearSearch()` — clearing
@@ -1395,7 +1396,7 @@ two ends of one surface rather than as two things floating in page. Nor is the g
 80px at 390×844 and 770px at 1440×900 with the eight-character name `Theodora`. The name is part of the reading: a
 narrower eight characters opens the gap further, so a figure quoted without its name cannot be reproduced.
 
-**The find row is the field alone**, with a `Ready only` chip only when nothing can be made (#1468). It used to share the
+**The find row is the Surprise key and the field** (the can't-make state lives on the `All` chip, #1509). It used to share the
 row with a scope picker (Music / Everything / YouTube / Library), which proposal 21 removed: its choices returned the
 same rows, "Library" meant everything anyone had searched for, and it had no label on screen. The `All` chip under the
 results is the one way wider, and
