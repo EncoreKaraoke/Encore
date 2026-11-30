@@ -633,7 +633,7 @@ function reorderHeld(width: number): Make {
 
 /** Theo's /queue at one phone width as his own song starts (proposal 18, redesign step 5): his On deck card turns
  *  "Your song" in place at the same height, and his row leaves the list, so the rows under it ease up from where they
- *  were drawn (`data-hold`, transform, --motion-base). Under reduced motion it is a cut. Each run first drains the
+ *  were drawn (`data-hold`, transform, --motion-base). Under reduced motion no animation runs: they wait one step, then cut. Each run first drains the
  *  room and queues Maya, Theo, Ana, Maya again. */
 function queueYourSong(width: number): Make {
 	return (browser, world, cleanup) => {

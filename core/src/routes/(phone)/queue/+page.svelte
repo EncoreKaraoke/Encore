@@ -35,6 +35,7 @@
 	import { pickAnotherHref } from '$lib/process-and-queue';
 	import type { QueueStore } from '$lib/stores/queue';
 	import { getContext, tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import {
 		gripVisible,
 		liveSortTarget,
@@ -500,7 +501,7 @@
 		if (!card || !control) return;
 		/* GEOMETRY AFTER ANY SETTLE. A card that needs you can turn up in the frame the Now card changes, while the list
 		   under it is still held by a transform easing home; a rect read then is off by the hold's distance. So wait for
-		   every animation on the card or anything holding it, then read. Under reduced motion the hold is a step. */
+		   every animation on the card or anything holding it, then read. Under reduced motion there is none to wait for. */
 		const holding = document
 			.getAnimations()
 			.filter((a) => a.effect instanceof KeyframeEffect && !!a.effect.target?.contains(card))
@@ -650,10 +651,14 @@
 				// Its slot now, with no hold: the read still carries the old `top`, which is not rendered away yet.
 				const slot = topIn(box, el) - liftOf(el) - (holds[k]?.top ?? 0);
 				const hold: Hold = { top: old.l - slot, from: old.t - old.l, turn: holds[k]?.turn === 'a' ? 'b' : 'a' };
-				if (Math.abs(hold.top) >= 0.5 || Math.abs(hold.from) >= 0.5) next[k] = hold;
+				// Reduce Motion: no glide, so only a block pulled up is held, still, until the timer below (#1070).
+				if (reducedMotion.current ? hold.top >= 0.5 : Math.abs(hold.top) >= 0.5 || Math.abs(hold.from) >= 0.5)
+					next[k] = hold;
 				else if (holds[k]) next[k] = HOLD_DONE;
 			}
 			holds = next;
+			clearTimeout(holdTimer);
+			if (reducedMotion.current) holdTimer = setTimeout(releaseHolds, HOLD_STEP_MS);
 		});
 		holdArmed = ready;
 	});
@@ -661,6 +666,14 @@
 	// The glide is over: the old slot and the hold's animation go in one frame, which counts no shift. `done`, not
 	// deleted: dropping `data-hold` hands the row's `animation` back to `.pop-in`, which would replay its entrance.
 	const HOLD_DONE: Hold = { top: 0, from: 0, turn: 'done' };
+	// One motion step (--motion-base): a card that shrinks and regrows inside it moves nothing.
+	const HOLD_STEP_MS = 250;
+	const reducedMotion = new MediaQuery('prefers-reduced-motion: reduce', false);
+	let holdTimer: ReturnType<typeof setTimeout> | undefined;
+	function releaseHolds(): void {
+		for (const k in holds) if (holds[k]!.turn !== 'done') holds[k] = HOLD_DONE;
+	}
+	$effect(() => () => clearTimeout(holdTimer));
 	function endHold(ev: AnimationEvent): void {
 		if (!below || !ev.animationName.startsWith('hold-')) return;
 		for (const [k, el] of blocksOf(below)) if (el === ev.target && holds[k]) holds[k] = HOLD_DONE;

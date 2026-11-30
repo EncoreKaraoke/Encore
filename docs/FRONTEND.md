@@ -1211,9 +1211,10 @@ at 390x844 and 390x1200 (#1081).
 There is no hold during a drag (the live sort owns those rows), for a reorder (the rows would cross each other), or at
 the first sync or a reconnect. Those cases are cuts, and any hold still running turns `done`.
 
-Under reduced motion the hold steps instead of gliding (`steps(1)` on `--motion-base`, #1070). A block pushed down
-moves to its new slot at once, so nothing overlaps it. A block pulled up waits out `--motion-base` in its old slot and
-then moves, so a card that shrinks and regrows within it moves nothing. A failing job does exactly that: the dead
+Under reduced motion no animation runs (UI-CHECKLIST), so the hold is a timer instead of a glide (#1070). A block
+pushed down moves to its new slot at once, so nothing overlaps it. A block pulled up keeps its old slot (`top`) for one
+step, `HOLD_STEP_MS` (250 ms, `--motion-base`), then the timer turns it `done` and it cuts to its new slot, so a card
+that shrinks and regrows within that step moves nothing. A lasting move is still a cut, as before. A failing job does exactly that: the dead
 card turns "Making karaoke…", a row shorter, for about a frame, then fails again, and the row under it used to jump
 28 px up and back. `proc-card-cls` holds it still.
 
