@@ -23,7 +23,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openBrowseFromHome, openQueue, openSheet } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
 /** Two distinct local fixtures, matched by the substring their FILENAMES carry — search matches on title, so
@@ -221,6 +221,7 @@ test('with no player reporting, the clock never goes backwards and never passes 
 		await phone.locator(SEL.addTurn).first().click();
 		await expect(phone.locator(SEL.npStripTitle)).toContainText(track.title);
 		await openQueue(phone);
+		await openSheet(phone);
 		await expect(phone.locator(SEL.queueNowCard).first()).toBeAttached();
 
 		// Past the 15s heartbeat by a clear margin, sampled every second because the readout is a whole number of

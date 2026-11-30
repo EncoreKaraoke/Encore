@@ -35,7 +35,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { TEST_HOST_KEY } from '../../world/core';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openBrowseFromHome, openQueue, openSheet } from '../../world/actors';
 import type { World } from '../../world/fixtures';
 import type { Page } from '@playwright/test';
 import { SETTLE_MS } from '$lib/transport-target';
@@ -356,12 +356,13 @@ async function driveFourPlays(world: World, phoneA: Page): Promise<number> {
 	).toHaveCount(3);
 
 	// `SEL.skip` is a ROLE + accessible name, not a CSS selector: the transport is addressed the way a screen
-	// reader sees it, on the Queue tab's Now card, where phoneA already is.
+	// reader sees it, in the Queue sheet's head (#1475), opened over the Queue tab where phoneA already is.
 	//
 	// WAITING ON A NEW currentEntryId, not on the rotation shrinking: a SKIPPED turn is recycled to the back of
 	// the rotation rather than dropped, so the waiting count is 3 before and after every skip. The play row is
 	// written off `nowplaying:changed`, and that frame's entry id is both the settled signal and the thing being
 	// counted. The old probe slept 400ms per step and hoped.
+	await openSheet(phoneA);
 	const skip = phoneA.getByRole(SEL.skip.role, { name: SEL.skip.name }).first();
 	for (const nth of [2, 3, 4]) {
 		/* PAST THE STRIP'S SETTLE WINDOW (`$lib/transport-target`): for SETTLE_MS after the song on the strip

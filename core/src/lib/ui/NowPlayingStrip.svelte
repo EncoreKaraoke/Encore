@@ -9,10 +9,11 @@
 	   fire a click, `data-vaul-no-drag` exclusion, and a hand-rolled debounced resize re-seat. The owner reported
 	   the sheet expanding on its own and covering the page; that class of defect is structural to the arrangement.
 
-	   SO THIS HAS NO OPEN STATE AT ALL. Its height is a function of nothing but whether it renders, there is no
-	   snap array, no drag, and no geometry read — which is also why it mounts on the test rung the sheet could not.
-	   Everything the sheet's expanded body held (the guiding track, the vocal range, key shift) lives on /queue,
-	   above the queue list, because that is the screen you are already on to see whose turn is next.
+	   SO THE STRIP ITSELF HAS NO OPEN STATE. Its height is a function of nothing but whether it renders, there is no
+	   snap array and no geometry read — which is also why it mounts on the test rung the sheet could not. Everything
+	   the sheet's expanded body held (the guiding track, the vocal range, key shift) lives on /queue.
+	   What it opens (#1475) is the Queue sheet, ABOVE the dock and over the page: from the arrow key, or a tap or an
+	   upward swipe on the grab handle. Only the handle reads a swipe, so a drag anywhere else opens nothing.
 
 	   ONE HEIGHT, ALWAYS (proposal 13). It renders on every joined phone surface, and nothing inside it changes its
 	   height: every state is one var(--tap) row. The dock used to have three heights (tabs alone, strip + tabs, and
@@ -20,12 +21,13 @@
 	   room (CLS up to 0.24 at 320). So the reactions live behind the Cheer key, the "Reconnecting…" cue takes the
 	   title slot, and an idle room reads "Nothing playing".
 
-	   A NOW-LINE, NOT A REMOTE (redesign step 4, an owner ruling): pause, restart and skip live on the Queue tab's
-	   Now card. The strip says who is singing what, keeps the one tap to cheer, and with nothing playing the one Play. */
+	   A NOW-LINE, NOT A REMOTE (redesign step 4, an owner ruling): pause, restart and skip live in the Queue sheet's
+	   head. The strip says who is singing what, keeps the one tap to cheer, and with nothing playing the one Play. */
 	import Icon from '$lib/ui/Icon.svelte';
 	import ReactionGlyph from '$lib/ui/ReactionGlyph.svelte';
 	import ReactionRow, { CHEER_TRAY_MS } from '$lib/ui/ReactionRow.svelte';
 	import { progressFraction } from '$lib/clock';
+	import { swipe } from '$lib/ui/swipe';
 	import type { ReactionKind } from '$lib/contract';
 	import { processStageLabel } from '$lib/phrasing/process-phrasing';
 	import { tick } from 'svelte';
@@ -48,7 +50,9 @@
 		onplay,
 		saved = false,
 		saveResting = true,
-		onsave
+		onsave,
+		sheetOpen = false,
+		onsheet
 	}: {
 		title: string | null;
 		singerName: string | null;
@@ -78,6 +82,10 @@
 		saveResting?: boolean;
 		/** Save or unsave the song on stage. The layout flips `saved` at once and undoes it if the server refuses. */
 		onsave?: () => void;
+		/** The Queue sheet is open. */
+		sheetOpen?: boolean;
+		/** Open or close the Queue sheet. */
+		onsheet?: () => void;
 	} = $props();
 
 	const fraction = $derived(progressFraction(elapsedSec, durationSec));
@@ -240,6 +248,23 @@
 	{/if}
 	{#if moreOpen && Sheet && canCheer && onreact}
 		<Sheet singerName={singerName} onreact={onreact} onclose={closeMore} />
+	{/if}
+
+	{#if onsheet && !(cheering && canCheer && onreact)}
+		<!-- THE GRAB HANDLE: a tap, or a swipe up, opens the Queue sheet; the same key closes it. Inline `touch-action`,
+			so the swipe is the handle's and the page does not pan under it, at no CSS cost to every tab. The open Cheer
+			tray takes its slot, so the tray's six keys keep the 44 px floor at 320. -->
+		<button
+			class="btn grab"
+			style="touch-action: none"
+			use:swipe={{ up: () => !sheetOpen && onsheet() }}
+			onclick={onsheet}
+			aria-expanded={sheetOpen}
+			aria-controls="queue-sheet"
+			aria-label="Queue"
+		>
+			<Icon name={sheetOpen ? 'chevron-down' : 'chevron-up'} />
+		</button>
 	{/if}
 </section>
 

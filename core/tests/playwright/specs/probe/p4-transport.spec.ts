@@ -21,7 +21,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openBrowseFromHome, openQueue, openSheet } from '../../world/actors';
 import {
 	awaitMaster,
 	readMaster,
@@ -48,13 +48,12 @@ function parseClock(text: string | null): number | null {
 }
 
 /**
- * The elapsed clock on /queue's now-playing card. The strip's progress is an `aria-hidden` hairline with no
- * readout, so only the clock is read.
- *
- * THE CALLER MUST BE ON /queue: the phone spells its clock in exactly one place. It stays a bare read rather
- * than navigating itself because its caller polls it.
+ * The elapsed clock in the Queue sheet's head. The strip's progress is an `aria-hidden` hairline with no readout,
+ * so only the clock is read. It opens the sheet when it is closed, and otherwise stays a bare read, because its
+ * caller polls it.
  */
 async function phoneElapsed(phone: Page): Promise<{ text: string | null; seconds: number | null }> {
+	if ((await phone.locator(SEL.queueSheet).count()) === 0) await openSheet(phone);
 	const text = await phone.locator(SEL.queueElapsed).first().textContent();
 	return { text, seconds: parseClock(text) };
 }
@@ -73,7 +72,7 @@ async function awaitPlayhead(tv: Page, seconds: number): Promise<void> {
 		.toBeGreaterThan(seconds);
 }
 
-/** On /queue's Now card (redesign step 4); `stage` leaves every phone there. */
+/** In the Queue sheet's head (#1475); `stage` leaves every phone with it open. */
 const transport = {
 	playPause: (page: Page) => page.locator(SEL.npPlayPause),
 	restart: (page: Page) => page.getByRole(SEL.restart.role, { name: SEL.restart.name }),
@@ -126,7 +125,11 @@ async function stage(
 			{ timeout: 20_000, message: 'the TV never started playing, so there is no transport to drive' }
 		)
 		.toBe(true);
-	for (const phone of phones) await openQueue(phone);
+	// The transport is in the Queue sheet's head (#1475): every phone is left with it open over /queue.
+	for (const phone of phones) {
+		await openQueue(phone);
+		await openSheet(phone);
+	}
 	return { worker, phones, tv, media, master };
 }
 

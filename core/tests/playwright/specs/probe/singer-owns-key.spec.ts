@@ -1,5 +1,5 @@
-// While Maya sings, only her phone tunes her song, on her own card (redesign step 5): Theo's Now row reads it as one
-// line, and the server refuses his, the TV's and a cookieless socket's key and guide. See docs/FRONTEND.md § The Now card.
+// While Maya sings, only her phone tunes her song, on her own card (redesign step 5), and the server refuses Theo's,
+// the TV's and a cookieless socket's key and guide. Theo's phone shows no key line since #1475: his own card does.
 import { mkdirSync } from 'node:fs';
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
@@ -49,7 +49,7 @@ test('only the singer changes the playing song key and guide', async ({ world })
 		});
 		await maya.goto('/queue');
 		await theo.goto('/queue');
-		await expect(theo.locator(SEL.queueNowCard)).toBeVisible({ timeout: 30_000 });
+		await expect(theo.locator(SEL.npStripTitle)).toContainText(/caroline/i, { timeout: 30_000 });
 		const entryId = (await serverPlayback(world.baseURL)).state.currentEntryId as string;
 		expect(entryId).toBeTruthy();
 		const fromTheo = (command: Record<string, unknown>) =>
@@ -66,12 +66,11 @@ test('only the singer changes the playing song key and guide', async ({ world })
 		await expect(maya.locator(`${SEL.queueMyCard} ${SEL.guideSegments}`)).toBeVisible();
 		await expect(maya.locator(`${SEL.queueMyCard} ${SEL.guideSegments} button:disabled`)).toHaveCount(0);
 
-		// Maya raises twice from her own phone: it lands, and Theo reads it as one line.
+		// Maya raises twice from her own phone: it lands.
 		const raise = maya.locator(`${SEL.queueMyCard} ${RAISE}`);
 		await raise.click();
 		await raise.click();
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift).toBe(2);
-		await expect(theo.locator(SEL.queueNowTune)).toHaveText('Key +2 · Guide off');
 
 		// Theo's app socket, by hand (an old tab that still shows the keycaps): refused, and only Theo is told whose it is.
 		fromTheo({ cmd: 'key', semitones: 5, entryId });
@@ -114,137 +113,7 @@ test('only the singer changes the playing song key and guide', async ({ world })
 	}
 });
 
-/** The names of the card's running animations, its children's included. */
-const cardAnims = (p: import('@playwright/test').Page) =>
-	p.evaluate(() =>
-		(document.querySelector('.now')?.getAnimations({ subtree: true }) ?? []).map(
-			(a) => (a as CSSAnimation).animationName ?? ''
-		)
-	);
-
-// `quick`: the room empties right after your song starts (two skips back to back), so only the clear on a fresh
-// arrival saves the next Now row; the slow case lets your song settle first.
-for (const quick of [false, true])
-	test(`after your song, the next song in an emptied room fades in${quick ? ' (emptied at once)' : ''}`, async ({
-		world
-	}) => {
-		test.setTimeout(240_000);
-		const worker = await startFakeWorker(world, { seconds: 60 });
-		try {
-			await world.openTv();
-			const maya = await world.openPhone('Maya');
-			const theo = await world.openPhone('Theo');
-			for (const q of ['caroline', 'believin', 'prayer']) await readySong(world, maya, q);
-			await queueReady(maya, 'caroline');
-			await queueReady(theo, 'believin');
-			await theo.goto('/queue');
-			await expect(theo.locator(SEL.queueNowCard)).toContainText(/caroline/i, { timeout: 30_000 });
-			// Theo's own song starts: his card turns You're up.
-			await sendPlayerCommand(maya, { cmd: 'skip' });
-			await expect(theo.locator(SEL.queueNowCard)).toContainText(/believin/i, { timeout: 15_000 });
-			if (!quick) {
-				await expect(theo.locator(`${SEL.queueMyCard} ${RAISE}`)).toBeEnabled({ timeout: 15_000 });
-				await theo.waitForTimeout(1_000);
-			}
-			// The room empties, so the card goes.
-			await sendPlayerCommand(maya, { cmd: 'skip' });
-			await expect(theo.locator(SEL.queueNowCard)).toHaveCount(0, { timeout: 15_000 });
-			await theo.waitForTimeout(1_000);
-			// A new song arrives: the card fades in (`.arrive`), with no grow left on it.
-			await queueReady(maya, 'prayer');
-			await expect(theo.locator(SEL.queueNowCard)).toBeVisible({ timeout: 30_000 });
-			await expect
-				.poll(() => cardAnims(theo), { timeout: 2_000, intervals: [20] })
-				.toContainEqual(expect.stringContaining('arrive'));
-			expect(
-				(await cardAnims(theo)).some((n) => n.includes('grow-')),
-				'a stale grow ran on the arriving card'
-			).toBe(false);
-			await expect(theo.locator(`${SEL.queueNowCard}[data-grow]`)).toHaveCount(0);
-		} finally {
-			await worker.stop();
-		}
-	});
-
-test('your song starts while the card is still arriving: the fade is not replayed', async ({ world }) => {
-	// The card arrives from an empty room (the song before failed at once, say) and your own turn starts inside its fade.
-	test.setTimeout(240_000);
-	const worker = await startFakeWorker(world, { seconds: 60 });
-	try {
-		await world.openTv();
-		const maya = await world.openPhone('Maya');
-		const theo = await world.openPhone('Theo');
-		for (const q of ['caroline', 'believin']) await readySong(world, maya, q);
-		await queueReady(maya, 'caroline');
-		await queueReady(theo, 'believin');
-		// Theo's app socket, passed through, so the room can be shown to him as empty for a moment.
-		let toTheo: ((m: string) => void) | null = null;
-		let lastPlayback: Record<string, unknown> | null = null;
-		await theo.routeWebSocket(/\/ws/, (ws) => {
-			const server = ws.connectToServer();
-			toTheo ??= (m) => ws.send(m);
-			server.onMessage((m) => {
-				const e = JSON.parse(String(m)) as { type: string };
-				if (e.type === 'playback:state') lastPlayback = e;
-				ws.send(m);
-			});
-			ws.onMessage((m) => server.send(m));
-		});
-		await theo.goto('/queue');
-		await expect(theo.locator(SEL.queueNowCard)).toContainText(/caroline/i, { timeout: 30_000 });
-		await sendPlayerCommand(maya, { cmd: 'pause' });
-		// Wait for the pause's own frame to reach Theo, or it lands after the injected idle and puts the card back.
-		const paused = () => (lastPlayback as { state?: { isPlaying?: boolean } } | null)?.state?.isPlaying === false;
-		await expect.poll(paused).toBe(true);
-		const s = lastPlayback as unknown as { state: Record<string, unknown> };
-		toTheo!(JSON.stringify({ ...s, state: { ...s.state, currentEntryId: null } }));
-		await expect(theo.locator(SEL.queueNowCard)).toHaveCount(0);
-		await theo.waitForTimeout(800);
-		// The card arrives again, and 120 ms into its fade Theo's own song starts.
-		await theo.evaluate(() => {
-			const w = window as unknown as { __arrives: number; __grows: number };
-			w.__arrives = 0;
-			w.__grows = 0;
-			document.addEventListener('animationstart', (e) => {
-				const n = (e as AnimationEvent).animationName;
-				if (n.includes('arrive')) w.__arrives++;
-				if (n.includes('grow-')) w.__grows++;
-			});
-		});
-		toTheo!(JSON.stringify(s));
-		await expect(theo.locator(SEL.queueNowCard)).toBeVisible();
-		await theo.waitForTimeout(120);
-		await sendPlayerCommand(maya, { cmd: 'skip' });
-		await expect(theo.locator(`${SEL.queueMyCard} ${RAISE}`)).toBeEnabled({ timeout: 15_000 });
-		// Once the card is drawn, it stays drawn: sample its opacity for 1.5 s.
-		const dips = await theo.evaluate(
-			() =>
-				new Promise<number[]>((done) => {
-					const seen: number[] = [];
-					let shown = false;
-					const t0 = performance.now();
-					const tick = () => {
-						const el = document.querySelector('.now');
-						const o = el ? Number(getComputedStyle(el).opacity) : 0;
-						if (o > 0.95) shown = true;
-						else if (shown) seen.push(o);
-						if (performance.now() - t0 < 1_500) requestAnimationFrame(tick);
-						else done(seen);
-					};
-					requestAnimationFrame(tick);
-				})
-		);
-		expect(dips, 'the card faded out again after it was drawn').toEqual([]);
-		expect(await theo.evaluate(() => (window as unknown as { __arrives: number }).__arrives), 'arrives').toBe(1);
-		// The fade already shows the card at its new size, so no grow runs on top of it.
-		expect(await theo.evaluate(() => (window as unknown as { __grows: number }).__grows), 'grows').toBe(0);
-	} finally {
-		await worker.stop();
-	}
-});
-
 test('the singer’s first key tap moves nothing on a fan’s phone', async ({ world }) => {
-	// A song with no guide: the fan's line is blank until the key moves, and its slot must already be there.
 	test.setTimeout(240_000);
 	const worker = await startFakeWorker(world, { seconds: 60 });
 	try {
@@ -255,9 +124,8 @@ test('the singer’s first key tap moves nothing on a fan’s phone', async ({ w
 		const theo = await world.openPhone('Theo');
 		await maya.goto('/queue');
 		await theo.goto('/queue');
-		await expect(theo.locator(SEL.queueNowCard)).toBeVisible({ timeout: 30_000 });
+		await expect(theo.locator(SEL.npStripTitle)).toContainText(/caroline/i, { timeout: 30_000 });
 		await sendPlayerCommand(maya, { cmd: 'pause' });
-		await expect(theo.locator(SEL.queueNowTune)).toHaveCount(1);
 		await theo.evaluate(() => {
 			const w = window as unknown as { __cls: number };
 			w.__cls = 0;
@@ -267,7 +135,7 @@ test('the singer’s first key tap moves nothing on a fan’s phone', async ({ w
 			}).observe({ type: 'layout-shift', buffered: false });
 		});
 		await maya.locator(`${SEL.queueMyCard} ${RAISE}`).click();
-		await expect(theo.locator(SEL.queueNowTune)).toHaveText('Key +1');
+		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift).toBe(1);
 		await theo.waitForTimeout(800);
 		expect(await theo.evaluate(() => (window as unknown as { __cls: number }).__cls), 'CLS on the fan’s phone').toBe(0);
 	} finally {

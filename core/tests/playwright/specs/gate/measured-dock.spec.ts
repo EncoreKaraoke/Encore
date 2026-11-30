@@ -60,11 +60,11 @@ const SHEET_MACHINERY = [
 /**
  * What an EXPANDABLE thing looks like from the outside, whoever built it. `aria-expanded` and `data-state` are
  * how both vaul and bits-ui published a sheet's open/closed state, `role="dialog"` is what an expanded sheet
- * became, and `draggable="true"` is the native handle. The strip's contract is that none of the four exists
- * inside the dock at all — not that they are all currently "closed".
+ * became, and `draggable="true"` is the native handle. The strip's contract is that none of these exists inside
+ * the dock OPEN or as a sheet. The one disclosure it has (#1475), the More key, opens a panel ABOVE the dock on a
+ * tap: at rest it reads `aria-expanded="false"` and is not counted, and the drag below must leave it that way.
  */
-const EXPAND_AFFORDANCES = '[aria-expanded], [data-state], [role="dialog"], [draggable="true"]';
-
+const EXPAND_AFFORDANCES = '[aria-expanded="true"], [data-state], [role="dialog"], [draggable="true"], #np-panel';
 interface DockReading {
 	/** Named so a firing non-vacuity floor can list the states the drive did reach. */
 	state: string;
@@ -259,7 +259,7 @@ async function toEnd(page: Page): Promise<void> {
 	await page.waitForTimeout(400);
 }
 
-test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset once, is reserved on every surface, and has no open state', async ({
+test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset once, is reserved on every surface, and opens only on a tap', async ({
 	world
 }) => {
 	const readings: DockReading[] = [];
@@ -539,7 +539,7 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 		expect
 			.soft(
 				beforeDrag.expandAffordances,
-				'CLAIM 3 the strip exposes NO expand affordance — there is no open state to reach: ' +
+				'CLAIM 3 nothing in the dock is open at rest — only the More key, closed: ' +
 					`${beforeDrag.expandAffordances} element(s) inside .dock matching ${EXPAND_AFFORDANCES}`
 			)
 			.toBe(0);
@@ -627,6 +627,9 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 			)
 			.toBe(true);
 	}
+
+	/* THE ONE DISCLOSURE (#1475) needs a song on, which this state has not: probe/dock-panel.spec.ts taps it open and
+	   pins --dock-h unchanged. Here the drag arms above are what keep it from opening by any other road. */
 
 	/* ── STATE E — EVERY SCROLLING COLUMN ────────────────────────────────────────────────────────────────────
 	   The strip's ONE action is exercised FIRST, and the /queue visit is reached THROUGH it: "the strip cannot be

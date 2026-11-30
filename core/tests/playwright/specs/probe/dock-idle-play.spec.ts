@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openQueue, queueReady, readySong } from '../../world/actors';
+import { openQueue, openSheet, queueReady, readySong } from '../../world/actors';
 import { SETTLE_MS } from '../../../../src/lib/transport-target';
 
 // A file-backed DB, so the queue survives the reboot.
@@ -65,8 +65,9 @@ test('idle with a ready song: the dock offers Play alone in the Cheer key slot, 
 		1
 	);
 
-	// The last song's Skip takes the Now card and its keys away: focus goes to the now-line, not to <body>.
+	// The last song's Skip takes the sheet's head and its keys away: focus goes to the now-line, not to <body>.
 	await openQueue(maya);
+	await openSheet(maya);
 	await maya.waitForTimeout(SETTLE_MS + 200);
 	await maya.getByRole('button', { name: 'Skip', exact: true }).focus();
 	await maya.keyboard.press('Enter');
@@ -74,7 +75,7 @@ test('idle with a ready song: the dock offers Play alone in the Cheer key slot, 
 	await expect(maya.locator(`${SEL.npStripLink}:focus`), 'focus after the last Skip').toHaveCount(1);
 });
 
-test('the Now card names its keys as one group', async ({ world }) => {
+test("the Queue sheet's head names its keys as one group", async ({ world }) => {
 	const worker = await startFakeWorker(world);
 	const maya = await world.openPhone('Maya');
 	try {
@@ -84,6 +85,7 @@ test('the Now card names its keys as one group', async ({ world }) => {
 	}
 	await queueReady(maya, 'caroline');
 	await openQueue(maya);
+	await openSheet(maya);
 	const group = maya.getByRole('group', { name: 'Playback' });
 	await expect(group.getByRole('button')).toHaveCount(3);
 });

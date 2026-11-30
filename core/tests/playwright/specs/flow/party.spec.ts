@@ -21,7 +21,7 @@
 import { test, expect } from '../../world/fixtures';
 import type { Page } from '@playwright/test';
 import { SEL } from '../../world/selectors';
-import { openBrowseFromHome, openQueue, isJoined, transportTap } from '../../world/actors';
+import { openBrowseFromHome, openQueue, openSheet, isJoined, transportTap } from '../../world/actors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { TEST_HOST_KEY } from '../../world/core';
@@ -331,7 +331,8 @@ test('a queued song reaches both phones in one rotation, and skip advances it', 
 		// is still processing and assert nothing. Pressing it also FREEZES the playhead, which is what keeps the
 		// skip claim below honest: the fixture is 8 seconds long, so a running playhead can empty the stage by
 		// ENDING, with no skip involved. Proved: with `skip` gutted in the player, a generous window passed this
-		// test in 19s on the song's own ending.
+		// test in 19s on the song's own ending. The transport is in the Queue sheet's head (#1475).
+		await openSheet(maya);
 		await maya.getByRole('button', { name: /^Pause$/ }).click();
 		await expect(
 			tv.locator(SEL.lowerThird),

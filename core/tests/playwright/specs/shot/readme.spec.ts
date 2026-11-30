@@ -85,7 +85,7 @@ test('readme: phone and TV frames', async ({ browser, world }, testInfo) => {
 		await openQueue(maya);
 		const deck = maya.locator('section[aria-label="On deck"]');
 		await expect(deck).toBeVisible();
-		await shootPhone(maya, 'phone-queue', SEL.queueNowCard);
+		await shootPhone(maya, 'phone-queue', 'section[aria-label="On deck"]');
 
 		// Theo's turn ends; the TV hands the stage to Maya. Shot once her card has gone: the card's scrim is clear at
 		// the edges, so over it the lower third names her a second time.

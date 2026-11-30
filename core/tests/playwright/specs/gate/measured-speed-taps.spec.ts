@@ -244,22 +244,3 @@ test('CLAIM 12 a Sing search flashes no other indicator', async ({ world }) => {
 	const other = (await searchFlashes(world)).filter((i) => !SEARCH_FLASHES.some((s) => s.match.test(i.what)));
 	expect(other, 'CLAIM 12 an unexpected indicator flashed for under 300 ms while searching').toEqual([]);
 });
-
-test('CLAIM 14 the /queue Now card arrives within 400 ms (#1092)', async ({ world }) => {
-	const worker = await startFakeWorker(world);
-	try {
-		const maya = await world.openPhone('Maya');
-		const theo = await world.openPhone('Theo');
-		await readySong(world, maya, 'caroline');
-		await openQueue(theo);
-		await instrument(theo);
-		await queueReady(maya, 'caroline');
-		await expect(theo.locator(SEL.queueNowCard)).toContainText(/caroline/i, { timeout: 10_000 });
-		await theo.waitForTimeout(800);
-		const arrive = (await readState(theo)).anims.filter((a) => /arrive/.test(a.name));
-		expect(arrive.length, 'the Now card ran no `arrive` animation to measure').toBeGreaterThan(0);
-		expect(tooLong(arrive), `CLAIM 14 the Now card's arrival past ${MOTION_MAX_MS} ms`).toEqual([]);
-	} finally {
-		await worker.stop();
-	}
-});

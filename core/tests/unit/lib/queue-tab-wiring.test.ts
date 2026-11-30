@@ -43,11 +43,14 @@ test('the anchor effect reads the SCALAR mirrors, never the mirrored playback ob
 test('the drawn clock is capped at the song length, and BOTH halves of the readout take the capped value', () => {
 	// One readout cannot disagree with itself: the elapsed figure used to run past the end while the remainder
 	// clamped at zero. The cap is at the call site because `drawPosition` also feeds the TV reel and the strip.
+	// The clock is the Queue sheet's since #1475; /queue keeps the capped position for On deck's time left.
 	expect(queuePage).toContain(
 		'const drawnPos = $derived(nowDurationSec > 0 ? Math.min(displayPos, nowDurationSec) : displayPos);'
 	);
-	expect(queuePage).toContain('{formatClock(drawnPos)}');
-	expect(queuePage).toContain('{formatRemaining(drawnPos, nowDurationSec)}');
+	const sheet = readFileSync(at('src/lib/ui/QueueSheet.svelte'), 'utf8');
+	expect(sheet).toContain('const shownSec = $derived(dragSec ?? Math.min(elapsedSec, durationSec));');
+	expect(sheet).toContain('{formatClock(shownSec)}');
+	expect(sheet).toContain('{formatRemaining(shownSec, durationSec)}');
 });
 
 test('the route leaves the link error channel to the layout', () => {

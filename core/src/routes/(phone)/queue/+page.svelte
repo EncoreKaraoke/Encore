@@ -47,9 +47,7 @@
 	} from '$lib/reorder-mode';
 	import { focusGrip, measureCarriedRowHeight, measureRowBoxes, trackDragPointer } from '$lib/queue-drag';
 	import { queueAnnouncement } from '$lib/phrasing/queue-announcement';
-	import { tuneLine } from '$lib/song-facts';
 	import { drawPosition, secondTicker } from '$lib/playhead';
-	import { formatClock, formatRemaining } from '$lib/clock';
 	import RoomPending from '$lib/components/RoomPending.svelte';
 	import SkeletonRows from '$lib/ui/SkeletonRows.svelte';
 	import QueueRow from '$lib/components/QueueRow.svelte';
@@ -61,12 +59,10 @@
 	import { liveTune } from '$lib/live-tune.svelte';
 	import PhoneHeader from '$lib/ui/PhoneHeader.svelte';
 	import { DIDNT_PLAY, onDeckHeldNote } from '$lib/phrasing/turn-phrasing';
-	import Icon from '$lib/ui/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Empty from '$lib/components/ui/empty';
 	import { toast } from '$lib/ui/toast';
 	import { isHostPhone } from '$lib/stores/host';
-	import type { TransportControls } from '$lib/transport-controls';
 
 	/* Mirrored from the link, and ONLY the fields this page renders — the documented rule, because a component that
 	   mirrors more than it renders re-runs on changes that cannot affect it. The phone layout mirrors a strictly
@@ -196,15 +192,10 @@
 	);
 
 	const nowEntry = $derived(entries.find((e) => e.id === playback.currentEntryId));
-	// Pause, restart and skip live on the Now card, not the dock (redesign step 4, an owner ruling).
-	const tp = getContext<TransportControls>('transport');
 	// One filled next step per screen: while the sheet is up for a held turn, that row's own pair goes quiet.
 	const didntPlayFor = getContext<(() => string | null) | undefined>('didntPlayFor');
 	const nowMedia = $derived(nowEntry ? mediaCatalog.get(nowEntry.mediaId) : undefined);
-	const nowDisplay = $derived(songDisplay(nowMedia));
-	const nowTitle = $derived(nowDisplay.title || nowMedia?.title || 'Untitled');
 	const nowDurationSec = $derived(nowMedia?.durationSec ?? 0);
-	const nowSinger = $derived(nowEntry ? singers.get(nowEntry.singerId) : undefined);
 
 	/* The live key and guide on the playing song, shared with the You're up flood ($lib/live-tune): an optimistic key
 	   draft that only moves when the command left, cleared when the room agrees or the song changes. */
@@ -219,13 +210,8 @@
 	// Two different stem requirements, so a song can offer ±key without offering a guiding track.
 	const keyShiftEnabled = $derived(!!nowMedia && isPlayable(nowMedia));
 	const guideEnabled = $derived(!!nowMedia && hasGuidingTrack(nowMedia));
-	const guideServerPct = $derived(
-		Math.round(effectiveGuideLevel({ guideLevel: playback.guideLevel }, roomGuideDefault) * 100)
-	);
-
-	// Only the singer's phone tunes the playing song; every other phone reads it as one line.
+	// Only the singer's phone tunes the playing song.
 	const nowMine = $derived(!!nowEntry && nowEntry.singerId === me?.id);
-	const nowTune = $derived(tuneLine(playback.keyShift, guideServerPct, guideEnabled));
 
 	/* Once a second, not a frame. BOTH READS STAY INSIDE THE EFFECT: a resume re-delivers an equal `positionSec`,
 	   and writing an equal primitive notifies nothing, so a separate anchor effect would never re-run — the
@@ -244,12 +230,8 @@
 			displayPos = drawPosition({ positionSec: anchor, playing, anchoredAtMs, nowMs: performance.now() });
 		});
 	});
-	/* NEITHER HALF OF THE CLOCK MAY PASS THE END OF THE SONG. `drawPosition` extrapolates from the last anchor with no
-	   duration term, so once nothing re-anchors (the display stopped reporting, or the socket died) the elapsed figure
-	   ran on past the song's length while `formatRemaining` pinned at −0:00, and the two halves of one readout
-	   disagreed. Clamped HERE rather than inside `drawPosition`: that function also feeds the TV lyrics reel and the
-	   layout's transport ring, which have the same unbounded term but are other surfaces' business. An unknown length
-	   is 0, and clamping to 0 would freeze the clock, so the cap only applies when there is a length to cap to. */
+	/* Capped at the song's length: `drawPosition` extrapolates with no duration term, and On deck's time left reads this.
+	   An unknown length is 0, and clamping to 0 would freeze it, so the cap only applies when there is a length. */
 	const drawnPos = $derived(nowDurationSec > 0 ? Math.min(displayPos, nowDurationSec) : displayPos);
 
 	// THE GUIDE is Off / Low / Full (GuideSegments): one pick, one command naming the song (`tune.guidePick`).
@@ -580,29 +562,12 @@
 		return true;
 	}
 
-	/* THE PAGE HOLDS STILL WHEN A SONG STARTS OR ENDS. Your card, the Now row and the list are all blocks of `.below`,
-	   so the holds below keep each where it was drawn and ease it home. The Now row ARRIVING fades in once the rows
-	   under it have passed through its box (`.arrive`): fading while they pass drew two legible layers of text. Never
-	   set under reduced motion, where no `animationend` would clear it. NOT ARMED UNTIL THE PAGE HAS BEEN TOLD: a row
-	   that turns up with the first `playback:state` of a hard load came with the page, not with a song starting. */
+	/* THE PAGE HOLDS STILL WHEN A SONG STARTS OR ENDS. Your card and the list are blocks of `.below`, so the holds
+	   below keep each where it was drawn and ease it home. */
 	let below = $state<HTMLElement | undefined>(undefined);
 	// A primitive, so an emit that re-mints the same entry re-runs neither effect (and forces no layout read).
 	const nowId = $derived(nowEntry?.id ?? null);
-	let nowArrived = $state(false);
 	const reducedMotion = new MediaQuery('prefers-reduced-motion: reduce', false);
-	let arriveFor: string | null | undefined;
-	$effect(() => {
-		const id = nowId;
-		if (!queueSynced || !playbackSynced || arriveFor === undefined) {
-			arriveFor = queueSynced && playbackSynced ? id : undefined;
-			return;
-		}
-		if (id === arriveFor) return;
-		// The last Skip takes the row and its keys away, and focus with them: it goes to the dock's now-line, not <body>.
-		if (!id && document.activeElement === document.body) document.querySelector<HTMLElement>('.dock .meta')?.focus();
-		if (arriveFor === null) nowArrived = !untrack(() => reducedMotion.current);
-		arriveFor = id;
-	});
 
 	/* AND THE BLOCKS INSIDE `.below` HOLD STILL TOO (docs/FRONTEND.md § The Queued list holds still). `$effect.pre`,
 	   never a ResizeObserver: one fired a frame after the jump had painted. */
@@ -629,7 +594,7 @@
 	// Plain pairs, read and dropped within one patch: nothing here is reactive.
 	function blocksOf(box: HTMLElement): [string, Element][] {
 		const els: [string, Element][] = [];
-		for (const k of ['now', 'grouphead', 'reorder-note', 'empty-slot']) {
+		for (const k of ['grouphead', 'reorder-note', 'empty-slot']) {
 			const el = box.querySelector(`:scope > .${k}`);
 			if (el) els.push([k, el]);
 		}
@@ -775,60 +740,8 @@
 				/>
 			{/if}
 
-			{#if nowEntry}
-				<!-- THE NOW ROW. Not a `<section aria-label>` duplicating the strip's: the strip above is the persistent
-				one, this is the detailed one, and two landmarks with the same name is worse than one. -->
-				<div
-					class="now"
-					class:arrive={nowArrived}
-					data-hold={holds.now?.turn}
-					style:--hold-top={holds.now ? `${holds.now.top}px` : undefined}
-					style:--hold-from={holds.now ? `${holds.now.from}px` : undefined}
-					onanimationend={(ev) => {
-						if (ev.target === ev.currentTarget && ev.animationName.includes('arrive')) nowArrived = false;
-					}}
-				>
-					<p class="sect">Now</p>
-					<!-- THE DOOR TO /song/[mediaId]: the title, underlined as a link, so the row stays one row. -->
-					<h2 class="now-title">
-						{#if nowMedia?.id}<a href={resolve('/(phone)/song/[mediaId]', { mediaId: nowMedia.id })}>{nowTitle}</a
-							>{:else}{nowTitle}{/if}
-					</h2>
-					<p class="now-by">
-						<span class="dot" style:background={nowSinger?.color ?? SINGER_COLORS[0]}></span>
-						{nowSinger?.displayName ?? 'Someone'}
-						{#if nowDisplay.artist}<span class="artist"> · {nowDisplay.artist}</span>{/if}
-					</p>
-
-					<!-- THE ONE PLACE THE PHONE SPELLS THE CLOCK. The strip above carries only a hairline, because a
-				once-a-second percentage announced over a title is noise; here there is room for the real numbers, and
-				`drawnPos` is the extrapolated position rather than the last broadcast one so it does not sit still
-				between websocket frames, capped at the song's length so it cannot print a time past the end.
-				`formatRemaining` omits the estimate rather than zeroing it when the length is unknown. -->
-					{#if nowDurationSec > 0}
-						<p class="clock">
-							<span class="elapsed">{formatClock(drawnPos)}</span>
-							<span class="remain">{formatRemaining(drawnPos, nowDurationSec)}</span>
-						</p>
-					{/if}
-
-					<div class="now-tp" role="group" aria-label="Playback">
-						<button class="tp-btn" onclick={tp.restart} aria-label="Restart"><Icon name="restart" /></button>
-						<button class="tp-btn primary" onclick={tp.togglePlay} aria-label={isPlaying ? 'Pause' : 'Play'}>
-							<Icon name={isPlaying ? 'pause' : 'play'} />
-						</button>
-						<button class="tp-btn" onclick={tp.skip} aria-label="Skip"><Icon name="next" /></button>
-					</div>
-
-					<!-- The song's key and guide as one line, the same for every phone: the singer tunes it on their own card
-					above (docs/FRONTEND.md § The Now card). Kept while the song can be tuned, so a tap moves nothing. -->
-					{#if keyShiftEnabled || guideEnabled}
-						<p class="facts" data-now-tune>
-							{#if nowTune}{nowTune}{:else}&nbsp;{/if}
-						</p>
-					{/if}
-				</div>
-			{/if}
+			<!-- NO NOW ROW (#1475): the dock is the one place that says what is playing, and its Queue sheet holds the
+				clock and the transport. -->
 
 			{#if queued.length && playbackKnown}
 				<h2
@@ -1029,39 +942,14 @@
 		padding-block-end: calc(var(--dock-h, 0px) + var(--space-4xl));
 	}
 
-	/* A COMPACT NOW ROW, ink on the ground, under your card: the card is the screen's one lit surface. */
-	.now {
-		display: flex;
-		flex-direction: column;
-		gap: var(--step-4);
-		padding-block: var(--step-8);
-	}
-
-	/* Your card, the Now row and the list, one box whose blocks the holds keep still. Same column rhythm as `main`. */
+	/* Your card and the list, one box whose blocks the holds keep still. Same column rhythm as `main`. */
 	.below {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-sm);
 	}
 
-	/* Held at 0 for one --motion-base (the holds'), so the row is invisible while the rows under it pass through its
-	   box, then a --motion-fast fade: 370 ms in all, inside CLAIM 14's 400 (#1092). One animation, not a delay: a
-	   delayed one fires `animationstart` late, after the holds, so ui:review never sees it. 67.6% = 250 / 370. */
-	@media (prefers-reduced-motion: no-preference) {
-		.now.arrive {
-			animation: arrive calc(var(--motion-base) + var(--motion-fast)) linear;
-		}
-	}
-	@keyframes arrive {
-		from,
-		67.6% {
-			opacity: 0;
-			animation-timing-function: ease-out;
-		}
-	}
-
-	/* A quiet section label in sentence case (the redesign drops the uppercase eyebrows); `.grouphead` matches it. */
-	.sect,
+	/* A quiet section label in sentence case (the redesign drops the uppercase eyebrows). */
 	.grouphead {
 		margin: 0;
 		font-size: var(--ph-text-xs);
@@ -1078,94 +966,6 @@
 	   "Show the night". */
 	.empty-slot :global([data-slot='empty-title']) {
 		font-weight: 600;
-		color: var(--ink);
-	}
-
-	.now-title {
-		margin: 0;
-		font-size: var(--ph-text-lg);
-		font-weight: 700;
-		line-height: var(--lh-tight);
-		color: var(--ink);
-	}
-	/* Underlined: for anyone not singing, the only door to the song's page and its lyrics. */
-	.now-title a {
-		color: inherit;
-		text-decoration: underline;
-		text-decoration-thickness: 1px;
-		text-underline-offset: 3px;
-	}
-
-	.now-by {
-		display: flex;
-		align-items: center;
-		gap: var(--space-xs);
-		margin: 0;
-		min-width: 0;
-		font-size: var(--ph-text-md);
-		color: var(--ink);
-	}
-
-	.artist {
-		min-width: 0;
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		color: var(--ink-dim);
-	}
-
-	.dot {
-		flex: 0 0 var(--space-md);
-		width: var(--space-md);
-		height: var(--space-md);
-		border-radius: var(--radius-pill);
-	}
-
-	.facts {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2xs);
-		margin: 0;
-		font-size: var(--ph-text-sm);
-		color: var(--ink-dim);
-	}
-
-	/* THE TRANSPORT: three 44 px keys, and play/pause is the only fill because it is the only one with a state. */
-	.now-tp {
-		display: flex;
-		justify-content: center;
-		gap: var(--step-16);
-	}
-	.tp-btn {
-		width: var(--tap);
-		height: var(--tap);
-		display: grid;
-		place-items: center;
-		padding: 0;
-		border: 0;
-		border-radius: var(--round-pill);
-		background: none;
-		color: var(--role-ink);
-	}
-	/* --on-accent: the one ink certified on --accent (5.09:1). */
-	.tp-btn.primary {
-		background: var(--role-accent);
-		color: var(--role-on-accent);
-	}
-	.clock {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: var(--space-md);
-		margin: 0;
-		font-size: var(--ph-text-sm);
-		/* Tabular figures, or the elapsed readout reflows every second as digit widths change. */
-		font-variant-numeric: tabular-nums;
-		color: var(--ink-dim);
-	}
-
-	.elapsed {
-		font-weight: 700;
 		color: var(--ink);
 	}
 

@@ -62,8 +62,10 @@ test('320x400: your On deck card is the first thing on the page, so its key clea
 	}
 });
 
-test('320x400: your song that cannot be made comes up so its × clears the dock', async ({ world }) => {
-	// Theo has ONLY the failing song, so no heads-up competes for the scroll. Maya's Now card and the short screen put it under the dock.
+test('320x400: your song that cannot be made has its × clear of the dock', async ({ world }) => {
+	// Theo has ONLY the failing song, so no heads-up competes for the scroll. Maya's Now card used to put it under the
+	// dock here, and the page scrolled it up; since #1475 there is no card, so it is in reach from the start. The scroll
+	// itself is `cardScrollTarget`'s (card-to-you.test.ts).
 	const worker = await startFakeWorker(world, { seconds: SECS });
 	const maya = await world.openPhone('Maya');
 	const theo = await world.openPhone('Theo');
@@ -85,7 +87,6 @@ test('320x400: your song that cannot be made comes up so its × clears the dock'
 	try {
 		await expect(theo.locator(SEL.failedTurn)).toBeAttached({ timeout: 60_000 });
 		await expect.poll(async () => reachable(await reach(theo, SEL.failedTurn)), { timeout: 5_000 }).toBe(true);
-		expect((await reach(theo, SEL.failedTurn)).scrollY, 'the page scrolled').toBeGreaterThan(0);
 	} finally {
 		await bad.stop();
 		await worker.stop().catch(() => {});

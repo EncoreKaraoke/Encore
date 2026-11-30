@@ -25,7 +25,7 @@
 import { test, expect } from '../../world/fixtures';
 import type { Page } from '@playwright/test';
 import { SEL } from '../../world/selectors';
-import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { openBrowseFromHome, openQueue, openSheet } from '../../world/actors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
 import type { World } from '../../world/fixtures';
@@ -321,8 +321,8 @@ test('pause holds the playhead and resume continues from it', async ({ world }) 
 			})
 			.toBeGreaterThan(0.5);
 
-		// PAUSE. Pressed by accessible name in the phone's docked strip — there is no open state to reach, so the
-		// transport needs no gesture, and the name IS the state.
+		// PAUSE. Pressed by accessible name in the Queue sheet's head (#1475), and the name IS the state.
+		await openSheet(phone);
 		const before = pick(await readMedia(tv));
 		// STILL ANCHORED, though the collision it was written against is gone: `getByRole`'s name option matches a
 		// case-insensitive SUBSTRING, and the old band carried an expand button labelled "<title> — now playing", so a
