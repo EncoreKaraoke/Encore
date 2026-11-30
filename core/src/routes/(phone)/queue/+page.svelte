@@ -34,7 +34,6 @@
 	import { pickAnotherHref } from '$lib/process-and-queue';
 	import type { QueueStore } from '$lib/stores/queue';
 	import { getContext, tick, untrack } from 'svelte';
-	import { MediaQuery } from 'svelte/reactivity';
 	import {
 		gripVisible,
 		liveSortTarget,
@@ -497,7 +496,7 @@
 		if (!card || !control) return;
 		/* GEOMETRY AFTER ANY SETTLE. A card that needs you can turn up in the frame the Now card changes, while the list
 		   under it is still held by a transform easing home; a rect read then is off by the hold's distance. So wait for
-		   every animation on the card or anything holding it, then read. Under reduced motion there is none to wait for. */
+		   every animation on the card or anything holding it, then read. Under reduced motion the hold is a step. */
 		const holding = document
 			.getAnimations()
 			.filter((a) => a.effect instanceof KeyframeEffect && !!a.effect.target?.contains(card))
@@ -567,7 +566,6 @@
 	let below = $state<HTMLElement | undefined>(undefined);
 	// A primitive, so an emit that re-mints the same entry re-runs neither effect (and forces no layout read).
 	const nowId = $derived(nowEntry?.id ?? null);
-	const reducedMotion = new MediaQuery('prefers-reduced-motion: reduce', false);
 
 	/* AND THE BLOCKS INSIDE `.below` HOLD STILL TOO (docs/FRONTEND.md § The Queued list holds still). `$effect.pre`,
 	   never a ResizeObserver: one fired a frame after the jump had painted. */
@@ -634,7 +632,7 @@
 			keepPage(scrollWas);
 			const box = below;
 			if (!box) return;
-			if (!holdArmed || !ready || dragging || reducedMotion.current || !orderKept(idsOf(prev), idsOf(rowKeys))) {
+			if (!holdArmed || !ready || dragging || !orderKept(idsOf(prev), idsOf(rowKeys))) {
 				for (const k in holds) if (holds[k]!.turn !== 'done') holds[k] = HOLD_DONE;
 				return;
 			}
