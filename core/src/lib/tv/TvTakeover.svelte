@@ -14,7 +14,7 @@
 		type ServerEvent
 	} from '$lib/contract';
 	import { processStageLabelAscii } from '$lib/phrasing/process-phrasing';
-	import { EVERYONES_UP_ASCII, UP_NEXT } from '$lib/phrasing/turn-phrasing';
+	import { EVERYONES_UP, UP_NEXT } from '$lib/phrasing/turn-phrasing';
 	import { waitingProgress, PROCESS_STEPS } from '$lib/tv/screen';
 	import Icon from '$lib/ui/Icon.svelte';
 
@@ -75,7 +75,7 @@
 			<div class="interstitial takeover band state-next" style="--band:{stop.fill};--on-band:{stop.on_fill}">
 				{#if handoff.entry.forRoom}
 					<!-- The room's song (proposal 41): the song is the hero, and whose turn it is the small line. -->
-					<div class="up-label">{EVERYONES_UP_ASCII}</div>
+					<div class="up-label">{EVERYONES_UP}</div>
 					<div class="up-name hero-name">{d.title}</div>
 					<div class="up-song">from {singerName(handoff.entry.singerId)}</div>
 				{:else}

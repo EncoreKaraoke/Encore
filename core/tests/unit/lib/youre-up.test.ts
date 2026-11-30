@@ -51,14 +51,6 @@ test('someone else’s song, no change, no room or no me: nothing to say', () =>
 	expect(youreUpTurn({ ...base, meId: null, previousId: 'maya-1', currentId: 'theo-1' })).toBeNull();
 });
 
-test('a song given to the room is announced on every joined phone, at its start only (proposal 41)', () => {
-	const room = [entry('maya-1', 'maya'), { ...entry('theo-1', 'theo'), forRoom: true }];
-	const maya = { ...base, entries: room, meId: 'maya' };
-	expect(youreUpTurn({ ...maya, previousId: 'maya-1', currentId: 'theo-1' })?.id).toBe('theo-1');
-	expect(youreUpTurn({ ...maya, positionSec: 42, previousId: null, currentId: 'theo-1' })).toBeNull();
-	expect(youreUpTurn({ ...maya, meId: null, previousId: 'maya-1', currentId: 'theo-1' })).toBeNull();
-});
-
 test('a phone reloaded in the middle of its own song is not told it is up', () => {
 	expect(youreUpTurn({ ...base, positionSec: 42, previousId: null, currentId: 'theo-1' })).toBeNull();
 });

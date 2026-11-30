@@ -9,7 +9,7 @@ import {
 	processStageLabelAscii,
 	stuckTurnsLines
 } from '$lib/phrasing/process-phrasing';
-import { EVERYONES_UP_ASCII, NOW_SINGING, UP_NEXT } from '$lib/phrasing/turn-phrasing';
+import { EVERYONES_UP, NOW_SINGING, UP_NEXT } from '$lib/phrasing/turn-phrasing';
 import { keyShiftLabel } from '$lib/song-facts';
 import { ATTRACT_PHRASES } from '$lib/tv/phrases';
 import { lobbyLine, LOBBY_HEADLINE, PROCESS_STEPS } from '$lib/tv/screen';
@@ -131,7 +131,7 @@ const STATUSES = Object.keys({
 } satisfies Record<MediaStatus, 1>) as MediaStatus[];
 
 test('every TV string built outside the TV sources is ASCII for signs too', () => {
-	const rendered: string[] = [LOBBY_HEADLINE, NOW_SINGING, UP_NEXT, EVERYONES_UP_ASCII];
+	const rendered: string[] = [LOBBY_HEADLINE, NOW_SINGING, UP_NEXT, EVERYONES_UP];
 	rendered.push(...PROCESS_STEPS, ...ATTRACT_PHRASES);
 	for (const status of STATUSES)
 		rendered.push(processStageLabelAscii(status), processStageLabelAscii(status, { pct: 40 }));
