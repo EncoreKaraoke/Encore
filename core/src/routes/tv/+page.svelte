@@ -1098,6 +1098,7 @@
 		fit={wordsOnly ? wordsChunk?.wordsFit : null}
 		singerColor={currentSingerColor}
 		chorus={settings.room.tvChorus}
+		romanize={settings.room.lyricsRomanization}
 	/>
 
 	{#if tonight && TvTonight && (screen === 'attract' || screen === 'lobby')}

@@ -253,6 +253,8 @@ export const roomSettings = sqliteTable('room_settings', {
 	lyricsCase: text('lyrics_case', { enum: ['natural', 'upper', 'lower'] })
 		.notNull()
 		.default('natural'),
+	// ON by default (proposal 46): the line only ever shows under a lyric with non-Latin letters.
+	lyricsRomanization: integer('lyrics_romanization', { mode: 'boolean' }).notNull().default(true),
 	lyricsLinesBefore: integer('lyrics_lines_before').notNull().default(2),
 	lyricsLinesAfter: integer('lyrics_lines_after').notNull().default(2),
 	// REAL for the same reason as playback_state's. NOT NULL default 0, so an existing room upgrades to pure karaoke.

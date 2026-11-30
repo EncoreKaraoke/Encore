@@ -176,6 +176,13 @@
       "when": 1796052932398,
       "tag": "0025_chorus_off",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796056701536,
+      "tag": "0026_lyrics_romanization",
+      "breakpoints": true
     }
   ]
 }

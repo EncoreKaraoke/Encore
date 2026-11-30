@@ -288,6 +288,14 @@ describe('room scope', () => {
 		expect(normalizeRoomSettings({ loudnessNormalization: 'on' as never }, on).loudnessNormalization).toBe(true);
 	});
 
+	it('lyricsRomanization ships ON and keeps the room value on junk (proposal 46)', () => {
+		expect(DEFAULT_ROOM_SETTINGS.lyricsRomanization).toBe(true);
+		const off = normalizeRoomSettings({ lyricsRomanization: false });
+		expect(off.lyricsRomanization).toBe(false);
+		expect(normalizeRoomSettings({ lyricsRomanization: 'off' as never }, off).lyricsRomanization).toBe(false);
+		expect(normalizeRoomSettings({}, off).lyricsRomanization).toBe(false);
+	});
+
 	it('clamps the presence grace window, where 0 IS meaningful', () => {
 		expect(normalizeRoomSettings({ presenceGraceMinutes: 0 }).presenceGraceMinutes).toBe(0);
 		expect(normalizeRoomSettings({ presenceGraceMinutes: -10 }).presenceGraceMinutes).toBe(0);

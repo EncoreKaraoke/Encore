@@ -71,6 +71,8 @@
 		singerColor?: string | null;
 		/** The room's "Show the chorus to the room" (proposal 38). */
 		chorus?: boolean;
+		/** The room's Romanization switch (proposal 46): off renders no second script and no row extra for it. */
+		romanize?: boolean;
 		/** Rows each lyric line may wrap to inside the reel's budget (Words only gives two). */
 		wrapRows?: number;
 		/** Cap the type so every line, at `wrapRows` rows, fits the band at any room size (Words only, whose lazy chunk
@@ -95,6 +97,7 @@
 		linesAfter = DEFAULT_LYRICS_LINES_AFTER,
 		singerColor = null,
 		chorus = true,
+		romanize = true,
 		wrapRows = 1,
 		fit = null
 	}: Props = $props();
@@ -348,7 +351,7 @@
 	// every row taller than `--lyrics-row-h` — and the viewport height is rows x that. The flag adds the second
 	// script's own height to the row BUDGET, so `linesBefore`/`linesAfter` still fit. See
 	// docs/FRONTEND.md#the-lyrics-reel.
-	const romanized = $derived(!!doc?.lines.some((l) => l.romanization));
+	const romanized = $derived(romanize && !!doc?.lines.some((l) => l.romanization));
 	/** Only the `word` treatment needs spans; plain text keeps the row one text node for the ResizeObserver. */
 	const wordLevel = $derived(highlight === 'word');
 	// The type as custom properties, so the stylesheet keeps owning the geometry. `--lyrics-rows` is the
@@ -436,7 +439,7 @@
 							     renderer. `.row.current` carries the line-level treatment. -->
 							{l.text}
 						{/if}
-						{#if l.romanization}
+						{#if romanized && l.romanization}
 							<!-- SECOND SCRIPT, only when the source provided one. Display-only: the characters are the words. -->
 							<div class="romanization">{l.romanization}</div>
 						{/if}
