@@ -8,6 +8,7 @@
 	import ColourRing from '$lib/components/ColourRing.svelte';
 	import CodeEntry from '$lib/components/CodeEntry.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
+	import PhoneHeader from '$lib/ui/PhoneHeader.svelte';
 	import Spotlight from '$lib/ui/Spotlight.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -190,17 +191,15 @@
 	const confirmSentence = $derived(preview ? roomPresenceSentence(preview) : '');
 </script>
 
-<!-- ONE h1 THAT CHANGES SHAPE, and it MUST stay hoisted out of the branch: inside an `{#if}` it unmounts on every
-	flip, which forces a JS crossfade. See docs/FRONTEND.md#the-join-screen. -->
-<header class={['join-head', { 'head-bar': !onCodeStep }]}>
-	<h1 class={['brand', { 'brand-bar': !onCodeStep }]}>
-		<Icon name="mic" /> <span class="grad-text">Encore</span>
-	</h1>
+<!-- SING'S OWN TOP BAR (#1466), with the name end empty until there is a name, so joining moves nothing in it. Hoisted
+	out of the pane branch, so the bar is one element across both panes. See docs/FRONTEND.md#the-join-screen. -->
+<div class="join-head">
+	<PhoneHeader me={null} />
 	<!-- THE LEDE BELONGS TO THE CODE PANE ONLY: on the identity pane the room sentence is the opening line. -->
 	{#if onCodeStep}
 		<p class="lede">Join the room on the TV to start singing.</p>
 	{/if}
-</header>
+</div>
 
 <!-- A div, NEVER a second `<main>`: on `/` this renders inside the home route's main (on `/library` there is no main
 	at all, which is why the CSS neutralises the host rather than trusting it). The `.join-main` class is what every
@@ -373,57 +372,11 @@
 </div>
 
 <style>
-	/* TWO NAMED ROWS, for the FLIGHT rather than the layout: the brand row is a RESERVED band whose height does not
-	   depend on which pane is open, so nothing below the header moves when the mark flies. `container-type:
-	   inline-size` is for the centring in `.brand`, which needs the CONTAINER's width. */
-	.join-head {
-		display: grid;
-		grid-template-areas: 'brand' 'lede';
-		justify-items: center;
-		container-type: inline-size;
-		padding: calc(var(--tap) + var(--space-2xl)) var(--space-4xl) var(--space-sm);
-		text-align: center;
-	}
-	/* THE WORDMARK'S FLIGHT, in `transform` ALONE — the repo animates transform and opacity and nothing else, so the
-	   shrink cannot be a font-size and the move cannot be a margin. The same two functions in the same order in both
-	   states, or the browser interpolates matrices instead of per-function. See docs/FRONTEND.md#the-join-screen. */
-	.brand {
-		grid-area: brand;
-		justify-self: start;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: var(--space-md);
-		font-weight: 800;
-		font-size: var(--ph-text-2xl);
-		letter-spacing: 0.5px;
-		margin: 0;
-		line-height: inherit;
-		transform-origin: left top;
-		transform: translate(calc(50cqw - 50%), 0) scale(1);
-	}
-	/* Flush on the gutter, up into the reserved band by exactly `--tap`, its own height. The scale factor is a
-	   RATIO, because CSS cannot divide one length by another — the effective type is still a ladder step. */
-	.brand-bar {
-		transform: translate(0, calc(-1 * var(--tap))) scale(0.667);
-	}
-	/* THE FLIGHT ITSELF, opt-in rather than declared-then-reset: under Reduce Motion the mark is already in its end
-	   position, which is what an authored declaration buys — and with nothing declared there is no reset for a later
-	   rule to out-cascade and fly the wordmark at someone who asked for no motion. */
-	@media (prefers-reduced-motion: no-preference) {
-		.brand {
-			transition: transform var(--motion-base);
-		}
-	}
-	/* Left-aligns the LEDE under the wordmark; the mark itself is already on the gutter in both states. */
-	.head-bar {
-		justify-items: start;
-		text-align: left;
-	}
+	/* The lede sits under the bar on the column's gutter, where the card below it starts. */
 	.lede {
-		grid-area: lede;
 		color: var(--ink-dim);
-		margin: var(--space-xs) 0 0;
+		margin: 0;
+		padding: 0 var(--space-4xl);
 		font-size: var(--ph-text-md);
 	}
 	/* `.confirm`, `.err` and `.cta-reason` must stay ordinary elements rather than Field primitives: the e2e selector

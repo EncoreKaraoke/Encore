@@ -1,0 +1,33 @@
+/* The error page's styles: screens.css, and its top bar (#1466), PageHeader's look drawn without it. The error
+   component loads on every route, so this is inlined by the server (hooks.server.ts) and loaded on the client only
+   when the page shows. */
+@import './screens.css';
+
+.err-head {
+	display: flex;
+	align-items: center;
+	gap: var(--space-md);
+	padding: var(--space-md) var(--space-2xl);
+}
+.err-head h1 {
+	margin: 0;
+	font-size: var(--ph-text-lg);
+}
+.err-back {
+	display: grid;
+	place-items: center;
+	width: var(--tap);
+	height: var(--tap);
+	color: var(--ink-dim);
+}
+.err-back svg {
+	width: 1em;
+	height: 1em;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+}
+.err-body {
+	padding: var(--space-xs) var(--space-2xl);
+}
