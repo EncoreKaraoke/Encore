@@ -1,0 +1,144 @@
+/*
+ * THE WORD FILLS AS IT IS SUNG (proposal 47, #1515, docs/FRONTEND.md#the-lyrics-reel).
+ *
+ * On the TV, the word being sung fills left to right between its own start and end, read from the playback clock:
+ * half-way through a word the fill is half, a pause holds it, a seek moves it at once, and Reduce Motion keeps
+ * today's flat word. The word times come from the lyrics document the TV itself loads. `WORD_FILL_OUT=<dir>` writes
+ * frames of a held word at 1920 (motion and reduced motion), which the GIFs are made from.
+ */
+import { mkdirSync } from 'node:fs';
+import { test, expect, type World } from '../../world/fixtures';
+import { SEL } from '../../world/selectors';
+import { DEMO_LIBRARY } from '../../world/seed';
+import { startFakeWorker } from '../../world/workers';
+import { queueReady } from '../../world/actors';
+import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
+import type { Page } from '@playwright/test';
+
+const OUT = process.env.WORD_FILL_OUT;
+if (OUT) mkdirSync(OUT, { recursive: true });
+
+test.use({
+	demoLibrary: [[...DEMO_LIBRARY, { file: 'lyric-fix-song.wav', seconds: 40, hz: [220, 330] }], { scope: 'test' }]
+});
+
+/** One-word rows among short ones, so some words last long enough for a fill to show. */
+const LINES = Array.from({ length: 45 }, (_, i) => ({
+	text: ['Niiiiight', 'Hold the night', 'Sing it out loud tonight'][i % 3]!
+}));
+type Word = { word: string; start: number; end: number };
+
+async function audit(page: Page, mediaId: string) {
+	return (await (await page.request.get(`/api/audit/${mediaId}`)).json()).media;
+}
+
+/** The host pastes the words, the room goes word-level with no lead, and the song plays on a TV. */
+async function stage(world: World, reducedMotion: 'reduce' | 'no-preference') {
+	await startFakeWorker(world, { seconds: 40 });
+	const phone = await world.openPhone('P47Host');
+	await world.becomeHost(phone);
+	const track = await world.awaitDemoTrack('lyric-fix');
+	expect((await phone.request.post('/api/process', { data: { mediaId: track.id } })).ok()).toBe(true);
+	await expect.poll(async () => (await audit(phone, track.id))?.lyricsRef ?? null, { timeout: 60_000 }).not.toBeNull();
+	const auto = (await audit(phone, track.id)).lyricsRef;
+	const rev = (await audit(phone, track.id)).lyricsEditRev ?? 0;
+	const pasted = await phone.request.post('/api/lyrics-edit', { data: { mediaId: track.id, rev, lines: LINES } });
+	expect(pasted.status(), await pasted.text()).toBe(200);
+	await expect.poll(async () => (await audit(phone, track.id)).lyricsRef, { timeout: 30_000 }).not.toBe(auto);
+	await phone.request.put('/api/settings/room', { data: { lyricsHighlight: 'word', lyricsLeadMs: 0 } });
+	await queueReady(phone, track.title);
+	const tv = await world.openTv();
+	await tv.emulateMedia({ reducedMotion });
+	await tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });
+	await tv.mouse.click(960, 540);
+	await tv.locator('.lyrics .row.current .word.active').first().waitFor({ timeout: 30_000 });
+	const doc = await (await phone.request.get(`/media/${(await audit(phone, track.id)).lyricsRef}`)).json();
+	// The longest word well inside the song: the held note a fill is for.
+	const words = (doc.lines as { words?: Word[] }[]).flatMap((l) => l.words ?? []).filter((w) => w.start > 3);
+	const held = words.reduce((a, b) => (b.end - b.start > a.end - a.start ? b : a));
+	expect(held.end - held.start, 'a word long enough to read a fill in').toBeGreaterThanOrEqual(0.4);
+	return { phone, tv, held };
+}
+
+const activeWord = (tv: Page) => tv.locator('.lyrics .row.current .word.active');
+const fillOf = (tv: Page) => activeWord(tv).evaluate((el) => Number((el as HTMLElement).style.getPropertyValue('--p')));
+
+test('P47 · half-way through a word the fill is half, a pause holds it, a seek moves it, and only that word fills', async ({
+	world
+}) => {
+	test.setTimeout(150_000);
+	const { phone, tv, held } = await stage(world, 'no-preference');
+	await sendPlayerCommand(phone, { cmd: 'pause' });
+	await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
+	const seekTo = (fraction: number) =>
+		sendPlayerCommand(phone, { cmd: 'seek', positionSec: held.start + fraction * (held.end - held.start) });
+
+	await seekTo(0.5);
+	await expect(activeWord(tv)).toContainText(held.word);
+	await expect.poll(() => fillOf(tv)).toBeCloseTo(0.5, 1);
+	// Paused: the TV clock does not move, so neither does the fill.
+	const still = await fillOf(tv);
+	await tv.waitForTimeout(1_000);
+	expect(await fillOf(tv), 'the fill holds while paused').toBe(still);
+	// A seek moves the fill at once, with nothing animating towards it. Away and back: the TV skips a seek of under
+	// 1.5 s from where it stands (p4-transport), so a step inside the word would not reach it.
+	await sendPlayerCommand(phone, { cmd: 'seek', positionSec: Math.max(0, held.start - 3) });
+	await expect(activeWord(tv)).not.toContainText(held.word);
+	await seekTo(0.75);
+	await expect(activeWord(tv)).toContainText(held.word);
+	await expect.poll(() => fillOf(tv)).toBeCloseTo(0.75, 1);
+
+	const paint = await activeWord(tv).evaluate((el) => {
+		const cs = getComputedStyle(el);
+		return { image: cs.backgroundImage, color: cs.color, stroke: cs.getPropertyValue('-webkit-text-stroke-width') };
+	});
+	expect(paint.image, 'the active word paints the fill').toContain('linear-gradient');
+	expect(paint.color, 'the glyphs show the fill, not a flat colour').toBe('rgba(0, 0, 0, 0)');
+	expect(paint.stroke, 'the stroke gives way to the halo on the filling word').toBe('0px');
+	// Only the active word carries the fill: every other word keeps its flat colour and its stroke.
+	const others = await tv.evaluate(() =>
+		[...document.querySelectorAll('.lyrics .word:not(.active)')].map((el) => {
+			const cs = getComputedStyle(el);
+			return { p: (el as HTMLElement).style.getPropertyValue('--p'), image: cs.backgroundImage };
+		})
+	);
+	expect(others.filter((o) => o.p !== '' || o.image !== 'none')).toEqual([]);
+});
+
+test('P47 · Reduce Motion keeps the flat word: no fill, the stroke and the colour as today', async ({ world }) => {
+	test.setTimeout(150_000);
+	const { phone, tv, held } = await stage(world, 'reduce');
+	await sendPlayerCommand(phone, { cmd: 'pause' });
+	await sendPlayerCommand(phone, { cmd: 'seek', positionSec: (held.start + held.end) / 2 });
+	await expect(activeWord(tv)).toContainText(held.word);
+	const paint = await activeWord(tv).evaluate((el) => {
+		const cs = getComputedStyle(el);
+		return { image: cs.backgroundImage, color: cs.color, stroke: cs.getPropertyValue('-webkit-text-stroke-width') };
+	});
+	expect(paint.image).toBe('none');
+	expect(paint.color).not.toBe('rgba(0, 0, 0, 0)');
+	expect(paint.stroke).not.toBe('0px');
+});
+
+/** GIF frames of the held word playing through at 1920 and 1280 (720p): as fast as screenshots come, in order. */
+for (const motion of ['no-preference', 'reduce'] as const) {
+	test(`P47 frames · the held word at 1920 and 1280 (${motion})`, async ({ world }) => {
+		test.skip(!OUT, 'WORD_FILL_OUT unset');
+		test.setTimeout(150_000);
+		const { phone, tv, held } = await stage(world, motion);
+		for (const [width, height] of [
+			[1920, 1080],
+			[1280, 720]
+		] as const) {
+			await tv.setViewportSize({ width, height });
+			await sendPlayerCommand(phone, { cmd: 'pause' });
+			await sendPlayerCommand(phone, { cmd: 'seek', positionSec: Math.max(0, held.start - 1.2) });
+			await tv.waitForTimeout(500);
+			await sendPlayerCommand(phone, { cmd: 'play' });
+			const end = Date.now() + 3_200;
+			for (let n = 0; Date.now() < end; n++) {
+				await tv.screenshot({ path: `${OUT}/${width}-${motion}-${String(n).padStart(3, '0')}.png` });
+			}
+		}
+	});
+}

@@ -2118,6 +2118,14 @@ default paints the stroke on top of the fill and eats the thin parts of each gly
 because a px stroke reads heavy at 720p and hairline at 4K. There is exactly one stroke declaration, and it is why no visualizer or stage colour needs a
 brightness bound of its own.
 
+**The sung word fills left to right (proposal 47).** The active word carries one custom property, `--p`,
+how far `cuePos` is through that word's own start and end, so the fill reads the same clock as the step: it
+stops on pause and jumps with a seek. It is linear between the two edges the aligner gives and claims nothing
+past them. A clipped fill is muddied by the stroke and the blurred shadow painting over it, so the filling
+word alone swaps both for a two-layer `drop-shadow` halo of the same scrim. The fill sits inside the
+reduced-motion gate: with Reduce Motion the word keeps the three flat states (ahead, active, sung). Line mode,
+`off` and `low`-graded lines have no word spans, so they look as before. `word-fill.spec.ts` pins it.
+
 Highlight colour is a CHAIN of custom properties, not competing selectors: provenance and highlight are
 independent axes, and rules of equal specificity broke both ways at once. `--reel-part` falls back to
 `--reel-singer`, which falls back to `--accent2`; both treatments read `--reel-part`, so `word` and `line`
