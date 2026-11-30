@@ -2620,8 +2620,10 @@ zone is the screen's one lit surface: a code needs it to scan, and it carries no
 | Lobby (people, nothing playing) | someone picks | the headline, the wait only when a song is being made, Up for grabs, then the QR, the address, `Room code`, and the roster at the foot |
 
 The lobby's headline is "Pick a song on your phone" (`LOBBY_HEADLINE`), "Making karaoke..." while a turn is
-made, or a stuck turn's own words. The line under it (`lobbyLine`) is there only when it adds a fact: the wait
-("This takes a minute", or "Taking longer than usual" once it is overdue) or a stuck turn's way out. Who is in the
+made, or a stuck turn's own words. The line under it (`lobbyLine`) is there only when it adds a fact: the wait or a
+stuck turn's way out. The wait names the soonest song being made, in rotation, in the singer's phone's words:
+"Ana's song - ~2 min", "Ana's song - Taking longer than usual" once it is overdue, and "This takes a minute" while
+the room has no history to time it against (proposal 44). Who is in the
 room is the roster's to say, so the count is never spelled out; a roster too long to show ends in "+N more".
 
 The fixed `Karaoke` label never rotates, because it is the only thing telling a stranger what they are looking

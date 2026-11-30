@@ -2,7 +2,8 @@
 // second vocabulary to drift into. The figures come from the caller; this owns only the words, in the guest's
 // terms — what a guest waits for is a karaoke track, not "separating vocals".
 import type { MediaStatus } from '$lib/contract';
-import { minutesLeft } from '$lib/on-deck';
+// Relative, not `$lib`: core's server imports `waitPhrase`, and `bun run server.ts` has no `$lib` alias in the image.
+import { minutesLeft } from '../on-deck';
 import type { WaitingTurns } from '$lib/readiness';
 
 /** The guest-facing stage line — the sentence under the title while a song processes. `pct` is appended when present;
@@ -31,8 +32,13 @@ export const OVERDUE_LABEL = 'Taking longer than usual';
  * there is no history to base one on, and `OVERDUE_LABEL` alone when the estimate has been overrun (etaSec < 0). */
 export function processReadout(overallPct: number, stepPct: number, etaSec?: number | null): string {
 	if (etaSec != null && etaSec < 0) return OVERDUE_LABEL;
-	const time = etaSec == null ? null : minutesLeft(etaSec);
-	return [stepPct > 0 ? `${Math.round(overallPct)}%` : null, time].filter(Boolean).join(' · ');
+	return [stepPct > 0 ? `${Math.round(overallPct)}%` : null, waitPhrase(etaSec)].filter(Boolean).join(' · ');
+}
+
+/** The wait alone, in these words: "~2 min", "under a minute", `OVERDUE_LABEL`, or null with no estimate. Core sends
+ *  it on `media:status` (`wait`), so the TV lobby prints the phone's words without shipping this table. */
+export function waitPhrase(etaSec?: number | null): string | null {
+	return etaSec == null ? null : etaSec < 0 ? OVERDUE_LABEL : minutesLeft(etaSec);
 }
 
 /** A TURN NOBODY IS MAKING KARAOKE FOR — the stalled queue card's line.

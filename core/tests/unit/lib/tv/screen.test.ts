@@ -14,6 +14,7 @@ import {
 	PROCESS_STEPS
 } from '$lib/tv/screen';
 import { overallProcessPct } from '$lib/process-progress';
+import { waitPhrase } from '$lib/phrasing/process-phrasing';
 import type { MediaStatus, QueueEntry } from '$lib/contract';
 import { at } from '$test';
 
@@ -305,6 +306,27 @@ describe('the lobby line, and an overdue song', () => {
 		expect(lobbyLine(false, false, null)).toBeNull();
 	});
 
+	// Proposal 44: the song being made is named, with the wait core words the phone's way (`waitPhrase`), for the
+	// three cases: known, overdue, no history.
+	it("names the soonest song's singer and its wait, as the singer's phone words it", () => {
+		expect(lobbyLine(true, false, null, { name: 'Ana', wait: waitPhrase(130)! })).toBe("Ana's song - ~2 min");
+		expect(lobbyLine(true, false, null, { name: 'Ana', wait: waitPhrase(40)! })).toBe("Ana's song - under a minute");
+	});
+
+	it('says the named song is taking longer than usual once it is overdue', () => {
+		expect(lobbyLine(true, true, null, { name: 'Ana', wait: waitPhrase(-1)! })).toBe(
+			"Ana's song - Taking longer than usual"
+		);
+	});
+
+	it("keeps today's words when there is no history to base a wait on", () => {
+		expect(waitPhrase(undefined)).toBeNull();
+		expect(lobbyLine(true, false, null, { name: 'Ana' })).toBe('This takes a minute');
+		expect(lobbyLine(true, true, null, { name: 'Ana' })).toBe('Taking longer than usual');
+		// Nothing being made: a named song changes nothing (the headline says it once).
+		expect(lobbyLine(false, false, null, { name: 'Ana', wait: '~2 min' })).toBeNull();
+	});
+
 	it('calls the lobby overdue only while a song still being made is one of the overdue ones', () => {
 		const making = [entry('a'), entry('b')];
 		expect(lobbyOverdue(making, new Set(['m-b']))).toBe(true);
@@ -334,6 +356,14 @@ describe('the lobby line, and an overdue song', () => {
 		expect(route).toMatch(/pendingCount=\{waiting\.making\}/);
 		expect(route).toMatch(/const overdue = \$derived\(lobbyOverdue\(pending, overdueMedia\)\);/);
 		expect(route).toMatch(/<TvLobby[^>]*\boverdue=\{overdue\}/);
-		expect(lobby).toMatch(/lobbyLine\(processing, overdue, stuck\?\.next\)/);
+		expect(lobby).toMatch(/lobbyLine\(processing, overdue, stuck\?\.next, making\)/);
+		// The named song is the soonest the phone calls "processing", and its wait is its own media:status etaSec.
+		// The soonest unplayable turn in rotation; only one still being made carries a `wait`.
+		expect(route).toMatch(/const makingNext = \$derived\(pending\[0\]\);/);
+		expect(route).toMatch(/wait: liveStatus\.get\(makingNext\.mediaId\)\?\.wait/);
+		// And core sends that wait worded, so the TV bundle carries no wording table of its own.
+		const hub = stripComments(readFileSync(join(at('src/lib/server/jobs'), 'worker-hub.ts'), 'utf8'));
+		expect(hub).toMatch(/wait: waitPhrase\(job\.etaSec\) \?\? undefined/);
+		expect(stripComments(readFileSync(join(at('src/lib/tv'), 'screen.ts'), 'utf8'))).not.toMatch(/minutesLeft/);
 	});
 });
