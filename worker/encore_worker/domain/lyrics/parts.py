@@ -216,6 +216,34 @@ def unmeasured_lines(generated: Generated) -> frozenset[int]:
     )
 
 
+#: A line that is one bracketed group with a letter in it, decorations such as `♪` allowed around it.
+_ECHO_LINE = re.compile(r"[^\w(]*\([^()]*[^\W\d_][^()]*\)[^\w)]*", re.UNICODE)
+
+
+def labelled(doc: Mapping[str, Any]) -> dict[str, Any]:
+    """`doc` with its backing vocals labelled FOR DISPLAY: `aside` on every word R1 owns, `echo` on a line
+    that is one bracketed group. Text, words and times are untouched (docs/arch/04-alignment.md §11.3)."""
+    lines = doc.get("lines")
+    if not isinstance(lines, list):
+        return dict(doc)
+    letters = _alignable_with(None)
+    out: list[Any] = []
+    for line in lines:
+        if not isinstance(line, Mapping):
+            out.append(line)
+            continue
+        shown = dict(line)
+        if _ECHO_LINE.fullmatch(str(shown.get("text") or "").strip()):
+            shown["echo"] = True
+        words = shown.get("words")
+        if isinstance(words, list) and words and all(isinstance(w, Mapping) for w in words):
+            flags = _aside_flags([str(w.get("word") or "") for w in words], letters)
+            if any(flags):
+                shown["words"] = [{**w, "aside": True} if f else w for w, f in zip(words, flags, strict=True)]
+        out.append(shown)
+    return {**doc, "lines": out}
+
+
 def _alignable_with(emissions: Any | None, units: Rules | None = None) -> Callable[[str], bool]:
     """ "Can the lead decode align anything in this text?" — read off the MATRIX when there is one, through
     the attempt's own unit rule, so the question R1 asks is exactly the question `generate` will answer; else

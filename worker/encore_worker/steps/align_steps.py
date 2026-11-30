@@ -42,6 +42,7 @@ from encore_worker.domain.lyrics import (
     lexical,
     margin,
     measure,
+    parts,
     place,
     presplit,
     romanize,
@@ -878,7 +879,6 @@ class AlignStepsImpl:
         )
         from encore_worker.domain.audio import activity  # noqa: PLC0415
         from encore_worker.domain.lyrics import (  # noqa: PLC0415
-            parts,  # noqa: PLC0415
             prior,
             viterbi,
         )
@@ -2512,7 +2512,7 @@ class AlignStepsImpl:
         absolute = os.path.join(req.job.media_dir, ref)
         os.makedirs(os.path.dirname(absolute), exist_ok=True)
         with open(absolute, "w", encoding="utf-8") as handle:
-            json.dump(_written(doc, req.text.segments), handle, ensure_ascii=False)
+            json.dump(parts.labelled(_written(doc, req.text.segments)), handle, ensure_ascii=False)
         return TimedDoc(
             ref=ref,
             timing=timing,
