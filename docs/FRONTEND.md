@@ -1243,6 +1243,23 @@ Sing (`/`).
   because the row's inline `--singer` outranks any class that sets the variable.
 - **Probe:** `everyones-up-row.spec.ts` (`P41_OUT` writes the 390 and 320 frames).
 
+### Everyone's up: the moment
+
+Proposal 41, PR 2 (#1419). When the room's song comes up, the TV's handoff card (`TvTakeover`) reads **Everyone's
+up**, the song as the hero line, and **from Theo** under it, in Theo's band. The TV's word is the ASCII
+`EVERYONES_UP` in `$lib/tv/screen`; the phone's is `turn-phrasing`'s, with its curly apostrophe. Then `LyricsOverlay`'s `room` prop makes every row a chorus row, so the whole song
+takes 38's room gold, and the one cue that opens it stands over the first line and says **Everyone**, not "Chorus".
+`--reel-now` and the ball are untouched, so the singer's colour still leads the word. The Up next board names the turn
+**Everyone**.
+
+- **Every joined phone (option C1).** `youreUpTurn` also returns a `forRoom` entry for a phone that is not its
+  singer's, so every phone shows the You're up flood with **Everyone's up**, for the same hold, on any tab. Only the
+  singer's phone buzzes, keeps the Key and Guide rows and Restart (`mine`), and skips the flood on `/queue`, where its
+  card already says it. The flood chunk loads once the room has a room song queued.
+- **Probe:** `p41-everyones-up.spec.ts`: the card's words at 1920 and 1280, the sheet on three phones (two without the
+  controls, at 390 and 320), every row the room's, one cue at row 0, the active word not gold, and CLS 0 inside the
+  card and the reel. `P41_OUT` writes the frames and a recording.
+
 ### Surprise song
 
 #1463. The server does the hiding (docs/SERVER.md, Surprise song). The phone's parts are three controls and one look.

@@ -19,6 +19,8 @@ export function deckBumpNotice(onDeck: string, youreNext: boolean): string {
 }
 /** The phone's own word for the moment the room's current song becomes yours. */
 export const YOURE_UP = 'You’re up';
+/** The same moment on every phone for a song its singer gave the room (proposal 41). The TV says `tv/screen`'s ASCII form. */
+export const EVERYONES_UP = 'Everyone’s up';
 /** A turn the TV could not play, held in its slot until the singer acts (proposal 11). */
 export const DIDNT_PLAY = 'Didn’t play';
 /** The singer's own sheet for that turn, on any tab (proposal 11). */

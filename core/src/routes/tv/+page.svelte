@@ -749,7 +749,7 @@
 	const BOARD_TURNS = 3;
 	const boardTurn = (e: QueueEntry) => ({
 		id: e.id,
-		name: singerName(e.singerId),
+		name: e.forRoom ? 'Everyone' : singerName(e.singerId),
 		color: singers.get(e.singerId)?.color,
 		title: songDisplay(mediaOf(e)).title,
 		// The phone's own card kind, so the board says "making" exactly when the singer's phone does.
@@ -1101,6 +1101,7 @@
 		fit={wordsOnly ? wordsChunk?.wordsFit : null}
 		singerColor={currentSingerColor}
 		chorus={settings.room.tvChorus}
+		room={current?.forRoom}
 		romanize={settings.room.lyricsRomanization}
 	/>
 

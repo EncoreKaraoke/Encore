@@ -71,6 +71,8 @@
 		singerColor?: string | null;
 		/** The room's "Show the chorus to the room" (proposal 38). */
 		chorus?: boolean;
+		/** A song its singer gave the room (proposal 41): every row is the chorus, with one "Everyone" cue at the top. */
+		room?: boolean;
 		/** The room's Romanization switch (proposal 46): off renders no second script and no row extra for it. */
 		romanize?: boolean;
 		/** Rows each lyric line may wrap to inside the reel's budget (Words only gives two). */
@@ -97,6 +99,7 @@
 		linesAfter = DEFAULT_LYRICS_LINES_AFTER,
 		singerColor = null,
 		chorus = true,
+		room = false,
 		romanize = true,
 		wrapRows = 1,
 		fit = null
@@ -253,7 +256,9 @@
 	const ballWord = $derived(curLine ? activeWordIndex(curLine, cuePos) : -1);
 	// The chorus (proposal 38): its rows take the room's colour, and "Chorus" stands over the row that opens each
 	// time it comes round, from the line before until that row starts. See docs/FRONTEND.md#the-chorus.
-	const chorusRows = $derived(chorus && doc ? chorusLines(doc.lines) : new Set<number>());
+	const chorusRows = $derived(
+		!doc ? new Set<number>() : room ? new Set(doc.lines.keys()) : chorus ? chorusLines(doc.lines) : new Set<number>()
+	);
 	const opensChorus = (i: number) => chorusRows.has(i) && !chorusRows.has(i - 1);
 	const cueRow = $derived.by(() => {
 		if (opensChorus(lineIdx + 1)) return lineIdx + 1;
@@ -414,7 +419,7 @@
 					>
 						{#if opensChorus(i)}
 							<!-- Out of flow, in the leading above the row, so showing it moves nothing. -->
-							<span class={['chorus-cue', { on: i === cueRow }]}>Chorus</span>
+							<span class={['chorus-cue', { on: i === cueRow }]}>{room ? 'Everyone' : 'Chorus'}</span>
 						{/if}
 						{#if i === lineIdx && l.words.length && wordLevel && wipesWords(l)}
 							{#each l.words as w, wi (wi)}

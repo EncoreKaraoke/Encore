@@ -18,15 +18,16 @@ export interface YoureUpInput {
 }
 
 /**
- * The entry to announce, or null. Only a CHANGE of current that lands on one of MY entries AT ITS START: a phone
- * reloaded in the middle of its own song is already singing, and must not be told so again. A song START is the
- * only frame whose playhead is 0 (`songStart` resets it), so the playhead is what tells the two apart.
+ * The entry to announce, or null. Only a CHANGE of current that lands on one of MY entries, or on a song given to the
+ * room (proposal 41, every joined phone), AT ITS START: a phone reloaded in the middle of its own song is already
+ * singing, and must not be told so again. A song START is the only frame whose playhead is 0 (`songStart` resets
+ * it), so the playhead is what tells the two apart.
  */
 export function youreUpTurn(input: YoureUpInput): QueueEntry | null {
 	const { previousId, currentId, positionSec, started, entries, meId } = input;
 	if (!meId || !currentId || currentId === previousId || positionSec >= 1 || !started) return null;
 	const entry = entries.find((e) => e.id === currentId);
-	return entry && entry.singerId === meId ? entry : null;
+	return entry && (entry.singerId === meId || entry.forRoom) ? entry : null;
 }
 
 /** The flood's lightness as a share of the singer stop's: a step darker than the fill, so a whole lit phone in a dark
