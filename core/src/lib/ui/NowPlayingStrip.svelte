@@ -283,6 +283,19 @@
 		/* Spotlight chrome: ink on the ground, one rule on top, no surface of its own. */
 		background: var(--role-ground);
 		border-top: 1px solid var(--role-rule);
+		container-type: inline-size;
+	}
+	/* LARGE TEXT WRAPS THE LINE (#1538). "You're next", the name and the title's floor never shrink, so at 320 with
+	   200% text they ran under the heart. Under 15em (320 at 16px is 20em, at 32px 10em) the line may wrap instead;
+	   the dock grows and --dock-h follows it. An em container query, because a media query's em ignores the root. */
+	@container (max-width: 15em) {
+		.meta {
+			flex-wrap: wrap;
+		}
+		/* The cue takes its own line, so the mic always starts the line with the singer's name. */
+		.next {
+			flex-basis: 100%;
+		}
 	}
 
 	.rail {

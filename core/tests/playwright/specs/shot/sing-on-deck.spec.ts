@@ -90,6 +90,13 @@ for (const width of [390, 320]) {
 			expect(w.shifts.slice(before), 'the cue moved the layout').toEqual([]);
 			expect(w.said, 'a screen reader should hear the cue once').toEqual(["You're next"]);
 
+			// LARGE TEXT (#1538): at 200% the cue, the name and the title wrap inside the line rather than running under
+			// the heart and Cheer keys. Doubling the root is how p15 models the guest's text-size setting.
+			const big = await maya.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+			const over = await line.locator('a.meta').evaluate((m) => m.scrollWidth - m.clientWidth);
+			expect(over, "at 200% text the now-line runs past its own box, under the dock's keys").toBeLessThanOrEqual(0);
+			await big.evaluate((s) => s.remove());
+
 			// Maya's own Not yet: Ana is On deck again, and Sing stops saying Maya is next.
 			await openQueue(maya);
 			await maya
