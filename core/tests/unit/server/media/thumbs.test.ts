@@ -13,7 +13,8 @@ import {
 	planThumbEviction,
 	sweepThumbCache,
 	lastThumbSweep,
-	thumbFileOf
+	thumbFileOf,
+	MAX_THUMB_BYTES
 } from '$lib/server/media/thumbs';
 import { derivedDir } from '$lib/server/media/paths';
 
@@ -187,6 +188,85 @@ test('two misses in a row run one sweep', async () => {
 		expect(second.headers.get('x-cache')).toBe('MISS');
 		expect(lastThumbSweep()).toBe(sweep);
 		expect(readdirSync(dir)).toContain(key('b'));
+	});
+});
+
+// THE FETCH (#1494): every redirect hop must pass the allowlist, and the body is capped.
+const COVER = 'https://i.ytimg.com/vi/cover/hqdefault.jpg';
+function stubFetch(answer: (url: string, init?: RequestInit) => Response) {
+	const calls: { url: string; init?: RequestInit }[] = [];
+	// Like real fetch, it follows a redirect itself unless told `manual`.
+	const stub = async (url: string, init?: RequestInit): Promise<Response> => {
+		calls.push({ url, init });
+		const res = answer(url, init);
+		const to = res.headers.get('location');
+		if (init?.redirect === 'manual' || !to || calls.length > 20) return res;
+		return stub(new URL(to, url).href, init);
+	};
+	globalThis.fetch = stub as unknown as typeof fetch;
+	return calls;
+}
+const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } });
+async function expectBlank(res: Response) {
+	expect(res.status).toBe(502);
+	expect(res.headers.get('content-type')).toBe('image/gif');
+	expect(res.headers.get('cache-control')).toBe('no-store');
+}
+
+test('a normal cover is fetched without following redirects, served and cached', async () => {
+	await withCache(async () => {
+		const calls = stubFetch(() => new Response(Buffer.alloc(3_000, 7), { headers: { 'content-type': 'image/jpeg' } }));
+		const res = await serveThumb(COVER);
+		expect(res.status).toBe(200);
+		expect(res.headers.get('x-cache')).toBe('MISS');
+		expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array(3_000).fill(7));
+		expect(calls[0]!.init?.redirect).toBe('manual');
+		expect(statSync(thumbPath(COVER)).size).toBe(3_000);
+	});
+});
+
+test('a redirect to a host off the allowlist is refused, never fetched, and nothing is cached', async () => {
+	await withCache(async () => {
+		for (const to of ['https://evil.example.com/x.jpg', 'http://i.ytimg.com/x.jpg', 'http://169.254.169.254/']) {
+			const calls = stubFetch(() => redirect(to));
+			await expectBlank(await serveThumb(COVER));
+			expect(calls.map((c) => c.url)).toEqual([COVER]);
+		}
+		expect(await Bun.file(thumbPath(COVER)).exists()).toBe(false);
+	});
+});
+
+test('a redirect to another allowlisted https host is followed, and an endless chain is cut off', async () => {
+	await withCache(async () => {
+		const to = 'https://i9.ytimg.com/vi/cover/hqdefault.jpg';
+		stubFetch((url) => (url === COVER ? redirect(to) : new Response(Buffer.alloc(10, 1))));
+		expect((await serveThumb(COVER)).status).toBe(200);
+		const other = 'https://i.ytimg.com/vi/loop/hqdefault.jpg';
+		const calls = stubFetch((url) => redirect(url));
+		await expectBlank(await serveThumb(other));
+		expect(calls.length).toBe(4);
+	});
+});
+
+test('an oversize body is aborted part-way, whether or not it declares its length', async () => {
+	await withCache(async () => {
+		stubFetch(() => new Response('x', { headers: { 'content-length': String(MAX_THUMB_BYTES + 1) } }));
+		await expectBlank(await serveThumb(COVER));
+		let pulled = 0;
+		stubFetch(
+			() =>
+				new Response(
+					new ReadableStream({
+						pull(c) {
+							pulled += 65_536;
+							c.enqueue(new Uint8Array(65_536));
+						}
+					})
+				)
+		);
+		await expectBlank(await serveThumb(COVER));
+		expect(pulled).toBeLessThan(MAX_THUMB_BYTES + 4 * 65_536);
+		expect(await Bun.file(thumbPath(COVER)).exists()).toBe(false);
 	});
 });
 
