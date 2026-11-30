@@ -2162,7 +2162,10 @@ brightness bound of its own.
 how far `cuePos` is through that word's own start and end, so the fill reads the same clock as the step: it
 stops on pause and jumps with a seek. It is linear between the two edges the aligner gives and claims nothing
 past them. A clipped fill is muddied by the stroke and the blurred shadow painting over it, so the filling
-word alone swaps both for a two-layer `drop-shadow` halo of the same scrim. The fill sits inside the
+word alone swaps both for a two-layer `drop-shadow` halo of the same scrim. The swap is one-way smooth (#1572):
+a word starting drops the outline at once, so nothing muddies its fill, and a word finishing cross-fades the
+outline, shadow and halo back in over `--motion-fast`. Only the fill colour goes transparent, never `color`, so a
+finished word's ink is lit from its first frame; fading it in from transparent blinked it dark. The fill sits inside the
 reduced-motion gate: with Reduce Motion the word keeps the three flat states (ahead, active, sung). Line mode,
 `off` and `low`-graded lines have no word spans, so they look as before. `word-fill.spec.ts` pins it.
 

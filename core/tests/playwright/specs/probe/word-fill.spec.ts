@@ -90,11 +90,15 @@ test('P47 · half-way through a word the fill is half, a pause holds it, a seek 
 
 	const paint = await activeWord(tv).evaluate((el) => {
 		const cs = getComputedStyle(el);
-		return { image: cs.backgroundImage, color: cs.color, stroke: cs.getPropertyValue('-webkit-text-stroke-width') };
+		return {
+			image: cs.backgroundImage,
+			fill: cs.getPropertyValue('-webkit-text-fill-color'),
+			stroke: cs.getPropertyValue('-webkit-text-stroke-color')
+		};
 	});
 	expect(paint.image, 'the active word paints the fill').toContain('linear-gradient');
-	expect(paint.color, 'the glyphs show the fill, not a flat colour').toBe('rgba(0, 0, 0, 0)');
-	expect(paint.stroke, 'the stroke gives way to the halo on the filling word').toBe('0px');
+	expect(paint.fill, 'the glyphs show the fill, not a flat colour').toBe('rgba(0, 0, 0, 0)');
+	expect(paint.stroke, 'the stroke gives way to the halo on the filling word').toBe('rgba(0, 0, 0, 0)');
 	// Only the active word carries the fill: every other word keeps its flat colour and its stroke.
 	const others = await tv.evaluate(() =>
 		[...document.querySelectorAll('.lyrics .word:not(.active)')].map((el) => {
@@ -118,6 +122,111 @@ test('P47 · Reduce Motion keeps the flat word: no fill, the stroke and the colo
 	expect(paint.image).toBe('none');
 	expect(paint.color).not.toBe('rgba(0, 0, 0, 0)');
 	expect(paint.stroke).not.toBe('0px');
+});
+
+/** Paused a third of the way into the held word. Away and back, as above: the TV skips a seek of under 1.5 s. */
+async function pausedInHeld(tv: Page, phone: Page, held: Word) {
+	await sendPlayerCommand(phone, { cmd: 'pause' });
+	await sendPlayerCommand(phone, { cmd: 'seek', positionSec: Math.max(0, held.start - 3) });
+	await expect(activeWord(tv)).not.toContainText(held.word);
+	await sendPlayerCommand(phone, { cmd: 'seek', positionSec: held.start + 0.3 * (held.end - held.start) });
+	await expect(activeWord(tv)).toContainText(held.word);
+}
+
+/** Every frame's paint of the held word in the sung row, from inside it until it leaves the row (the next line) or
+ *  has been sung for 30 frames. */
+async function sampleFinish(tv: Page, phone: Page, held: Word) {
+	await pausedInHeld(tv, phone, held);
+	await tv.evaluate((text) => {
+		const w = window as unknown as {
+			__frames: { done: boolean; ink: number; stroke: string }[];
+			__over: boolean;
+			__muddy?: number;
+		};
+		w.__frames = [];
+		w.__over = false;
+		const alpha = (c: string) => (c === 'transparent' ? 0 : Number(/rgba\([^)]*,\s*([\d.]+)\)/.exec(c)?.[1] ?? 1));
+		const tick = () => {
+			const el = [...document.querySelectorAll('.lyrics .row.current .word')].find(
+				(e) => e.textContent?.trim() === text
+			);
+			if (el) {
+				const cs = getComputedStyle(el);
+				const fill = cs.getPropertyValue('-webkit-text-fill-color');
+				const clipped = cs.backgroundImage.includes('gradient') && alpha(fill) === 0;
+				w.__frames.push({
+					done: el.classList.contains('done'),
+					// What the glyphs show: the clipped fill while it paints, else their own ink.
+					ink: clipped ? 1 : alpha(fill),
+					stroke: cs.getPropertyValue('-webkit-text-stroke-width')
+				});
+			}
+			// Any word filling must have no outline left over its fill, from its first frame: a fading one muddies it.
+			const muddy = [...document.querySelectorAll('.lyrics .row.current .word.active')].some(
+				(e) => alpha(getComputedStyle(e).getPropertyValue('-webkit-text-stroke-color')) > 0
+			);
+			if (muddy) w.__muddy = (w.__muddy ?? 0) + 1;
+			const sung = w.__frames.filter((f) => f.done).length;
+			if ((!el && sung > 0) || sung >= 30) w.__over = true;
+			else requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+	}, held.word);
+	await sendPlayerCommand(phone, { cmd: 'play' });
+	await expect
+		.poll(() => tv.evaluate(() => (window as unknown as { __over: boolean }).__over), { timeout: 15_000 })
+		.toBe(true);
+	return tv.evaluate(() => {
+		const w = window as unknown as { __frames: { done: boolean; ink: number; stroke: string }[]; __muddy?: number };
+		return { frames: w.__frames, muddy: w.__muddy ?? 0 };
+	});
+}
+
+// #1572: a finished word turned blank for a moment. Its fill went at once and its ink faded back in from transparent,
+// with the outline popping back in the same frame. The hand-off has to keep the glyphs lit and the outline steady,
+// and the next word must still start clean.
+for (const motion of ['no-preference', 'reduce'] as const) {
+	test(`P47 · a finished word hands off to the sung white with no flash: lit ink, the same outline (${motion})`, async ({
+		world
+	}) => {
+		test.setTimeout(150_000);
+		const { phone, tv, held } = await stage(world, motion);
+		const { frames, muddy } = await sampleFinish(tv, phone, held);
+		// The flat word Reduce Motion keeps has its outline by design; a filling word has none from its first frame.
+		if (motion === 'no-preference') expect(muddy, 'frames where a filling word still showed an outline').toBe(0);
+		expect(
+			frames.some((f) => !f.done),
+			'frames before the finish'
+		).toBe(true);
+		expect(
+			frames.some((f) => f.done),
+			'frames after it'
+		).toBe(true);
+		const dim = frames.filter((f) => f.ink < 0.95);
+		expect(dim, `frames where the word's ink dimmed (of ${frames.length})`).toEqual([]);
+		expect([...new Set(frames.map((f) => f.stroke))], 'the outline keeps its width through the finish').toHaveLength(1);
+	});
+}
+
+/** Frames of a word's finish at 1920 with the page's transitions slowed 10x, so each one shows. */
+test('P47 frames · a word finishing at 1920, slowed 10x', async ({ world }) => {
+	test.skip(!OUT, 'WORD_FILL_OUT unset');
+	test.setTimeout(150_000);
+	const { phone, tv, held } = await stage(world, 'no-preference');
+	await tv.setViewportSize({ width: 1920, height: 1080 });
+	await pausedInHeld(tv, phone, held);
+	await tv.waitForTimeout(1_000); // the reel's glide to the seek settles before the clip is measured
+	const cdp = await tv.context().newCDPSession(tv);
+	await cdp.send('Animation.enable');
+	await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.1 });
+	await sendPlayerCommand(phone, { cmd: 'play' });
+	// One fixed band around the word, so every frame has the same frame of reference.
+	const box = (await activeWord(tv).boundingBox())!;
+	const clip = { x: 0, y: Math.max(0, box.y - 60), width: 1920, height: box.height + 120 };
+	const end = Date.now() + 4_000;
+	for (let n = 0; Date.now() < end; n++) {
+		await tv.screenshot({ clip, path: `${OUT}/finish-${String(n).padStart(3, '0')}.png` });
+	}
 });
 
 /** GIF frames of the held word playing through at 1920 and 1280 (720p): as fast as screenshots come, in order. */
