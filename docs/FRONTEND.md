@@ -2645,7 +2645,8 @@ zone is the screen's one lit surface: a code needs it to scan, and it carries no
 The lobby's headline is "Pick a song on your phone" (`LOBBY_HEADLINE`), "Making karaoke..." while a turn is
 made, or a stuck turn's own words. The line under it (`lobbyLine`) is there only when it adds a fact: the wait or a
 stuck turn's way out. The wait names the soonest song being made, in rotation, in the singer's phone's words:
-"Ana's song - ~2 min", "Ana's song - Taking longer than usual" once it is overdue, and "This takes a minute" while
+"Ana's song - ~2 min", "Ana's song - taking longer than usual" once it is overdue (lower case mid-line; the phone's
+label and the TV's unnamed line keep "Taking"), and "This takes a minute" while
 the room has no history to time it against (proposal 44). Who is in the
 room is the roster's to say, so the count is never spelled out; a roster too long to show ends in "+N more".
 

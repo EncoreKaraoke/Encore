@@ -91,7 +91,8 @@ export function lobbyLine(
 ): string | null {
 	if (!processing) return stuckNext || null;
 	if (!making?.wait) return overdue ? OVERDUE_LABEL : 'This takes a minute';
-	return `${making.name}'s song - ${making.wait}`;
+	// Mid-line, so "taking longer than usual" reads lower case; the other waits already are.
+	return `${making.name}'s song - ${making.wait.toLowerCase()}`;
 }
 
 /**
