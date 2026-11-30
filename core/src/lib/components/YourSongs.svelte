@@ -74,9 +74,9 @@
 	/** Remove a save: gone from the list at once, and only that song back if the server refuses. */
 	async function unsave(song: YourSong) {
 		if (!yours || !song.saved) return;
-		const at = yours.songs.indexOf(song);
-		yours = withoutSave(yours, song);
-		if (!(await removeYourSong(song.saved.id))) yours = yours && withSaveBack(yours, song, at);
+		const before = yours;
+		yours = withoutSave(before, song);
+		if (!(await removeYourSong(song.saved.id))) yours = yours && withSaveBack(yours, song, before);
 		else refresh();
 	}
 </script>

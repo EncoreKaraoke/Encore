@@ -122,9 +122,25 @@ test('a refused removal puts back only its own song, not another removal still i
 	const afterA = withoutSave(start, a);
 	const afterB = withoutSave(afterA, b);
 	expect(afterB.songs.map((s) => s.title)).toEqual(['C']);
-	const reverted = withSaveBack(afterB, a, start.songs.indexOf(a));
+	const reverted = withSaveBack(afterB, a, start);
 	expect(reverted.songs.map((s) => s.title)).toEqual(['A', 'C']);
 	expect(reverted.songs.find((s) => s.title === 'B')).toBeUndefined();
+});
+
+test('two refused removals come back in the list order, whichever answer lands first (#1570)', () => {
+	const a = song('A', 0);
+	const b = song('B', 0);
+	const c = song('C', 0);
+	const start: YourSongs = { songs: [a, b, c], canKeep: false };
+	// Tap A, then B (each against the list it was tapped on), and both are refused.
+	const afterA = withoutSave(start, a);
+	const afterB = withoutSave(afterA, b);
+	const titles = (l: YourSongs) => l.songs.map((s) => s.title);
+	expect(titles(withSaveBack(withSaveBack(afterB, a, start), b, afterA))).toEqual(['A', 'B', 'C']);
+	expect(titles(withSaveBack(withSaveBack(afterB, b, afterA), a, start))).toEqual(['A', 'B', 'C']);
+	// The last song of the list goes back at the end.
+	const afterC = withoutSave(start, c);
+	expect(titles(withSaveBack(afterC, c, start))).toEqual(['A', 'B', 'C']);
 });
 
 test('a refused removal of a sung song gives back its heart in place, and never twice', () => {
@@ -137,11 +153,11 @@ test('a refused removal of a sung song gives back its heart in place, and never 
 		['A', null],
 		['B', null]
 	]);
-	const reverted = withSaveBack(afterBoth, a, 0);
+	const reverted = withSaveBack(afterBoth, a, start);
 	expect(reverted.songs.map((s) => [s.title, s.saved?.id ?? null])).toEqual([
 		['A', 's-A'],
 		['B', null]
 	]);
 	// A refresh that already brought A's save back is left alone.
-	expect(withSaveBack(reverted, a, 0)).toBe(reverted);
+	expect(withSaveBack(reverted, a, start)).toBe(reverted);
 });
