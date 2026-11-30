@@ -9,6 +9,7 @@ The frame clock, the chunking and both caches are docs/arch/04-alignment.md §3.
 from __future__ import annotations
 
 import os
+import time
 import zipfile
 from collections import OrderedDict
 from collections.abc import Callable, Mapping, Sequence
@@ -49,6 +50,10 @@ MMS_ALIGN_MODEL = "MMS_FA"
 #: CTranslate2's threads for whisper itself, stated rather than left to whisperx's default (4 today), so an
 #: upgrade cannot move it unseen. 4 measured best on a 32-core box (docs/arch/05-worker.md §9.2).
 CT2_THREADS = 4
+
+#: The boot measurement's clip length (`WhisperTranscriber.time_vad`, proposal 40). 10 s, not the proposal's
+#: 20: on a loaded 32-core box the all-cores pass alone took ~35 s on 20 s of audio (#1417).
+VAD_CLIP_SECONDS = 10.0
 
 
 def default_align_model(device: str) -> str:
@@ -563,6 +568,51 @@ class WhisperTranscriber:
 
             self._model().transcribe(np.zeros(_EMISSION_SAMPLE_RATE, dtype=np.float32), language=ENGLISH)
 
+    @property
+    def vad_threads(self) -> int:
+        """The torch threads the VAD runs at now; 0 is the process value."""
+        return self._vad_threads
+
+    def use_vad_threads(self, count: int) -> None:
+        """The count the boot measurement picked, for every later call (each reads it in `threads_for`)."""
+        self._vad_threads = count
+
+    def time_vad(
+        self,
+        counts: Sequence[int],
+        *,
+        seconds: float = VAD_CLIP_SECONDS,
+        stop: Callable[[Mapping[int, float]], bool] | None = None,
+    ) -> dict[int, float]:
+        """whisperx's pyannote VAD ALONE, on a generated noise clip, timed at each torch thread count in
+        order, each pass inside `threads_for` and so under `ML_LOCK`, until `stop` says the rest cannot win.
+        One untimed pass first, so the first timed count does not pay the model's first-call cost. The clip is
+        seeded noise, so there is no recording to licence and every boot times the same input (proposal
+        40)."""
+        import numpy as np  # noqa: PLC0415
+
+        vad = self._model().vad_model
+        samples = int(seconds * _EMISSION_SAMPLE_RATE)
+        clip = np.random.default_rng(0).standard_normal(samples).astype(np.float32)
+        if hasattr(vad, "preprocess_audio"):
+            waveform = vad.preprocess_audio(clip)
+        else:  # a pyannote pipeline assigned by hand, as whisperx's own `transcribe` allows
+            from whisperx.vads import Pyannote  # noqa: PLC0415
+
+            waveform = Pyannote.preprocess_audio(clip)
+        sample = {"waveform": waveform, "sample_rate": _EMISSION_SAMPLE_RATE}
+        timings: dict[int, float] = {}
+        with threads_for(counts[0]):
+            vad(sample)
+        for count in counts:
+            with threads_for(count):
+                began = time.perf_counter()
+                vad(sample)
+                timings[count] = time.perf_counter() - began
+            if stop is not None and stop(timings):
+                break
+        return timings
+
     def transcribe(self, audio_path: str, *, language: str | None = None) -> Transcribed:
         """What was heard, AND IN WHICH LANGUAGE — whisper's own detection, the one language signal MEASURED
         from the recording (docs/arch/04-alignment.md §9). NOT defaulted to `"en"`: a backend that says
@@ -853,6 +903,10 @@ class PyannoteDiarizer:
         self._checkpoint = checkpoint
         #: A pyannote model, so the VAD's threads (docs/arch/05-worker.md §9.2); 0 keeps the process value.
         self._vad_threads = vad_threads
+
+    def use_vad_threads(self, count: int) -> None:
+        """The count the boot measurement picked, for every later call (each reads it in `threads_for`)."""
+        self._vad_threads = count
 
     @staticmethod
     def _preloaded(audio_path: str) -> dict[str, Any]:

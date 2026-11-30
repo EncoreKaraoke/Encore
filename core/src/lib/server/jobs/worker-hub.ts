@@ -260,7 +260,7 @@ export function workerProfile(
  *  `backend` and `device` from align or stems, whose model may run off the process's device (a Mac's `mps`
  *  worker transcribes on `cpu`; a separator that will not load falls back to CPU), never from a fetch, which
  *  runs none; both held to hello's `PROFILE_NAME`. `threads` and `demucsJobs` from a stems job only: its
- *  separator's share. */
+ *  separator's share. `vadThreads` from an align job only: the count its voice detection ran at. */
 export function resolvedFacts(facts: unknown, jobType: JobType): AttemptFacts {
 	if (!facts || typeof facts !== 'object' || Array.isArray(facts)) return {};
 	const f = facts as Record<string, unknown>;
@@ -283,6 +283,8 @@ export function resolvedFacts(facts: unknown, jobType: JobType): AttemptFacts {
 			if (isCount(v)) out[k] = v;
 		}
 	}
+	// The voice detection's threads an align job ran at: the boot measurement's pick once it has run (#1417).
+	if ((jobType === 'align' || jobType === 'align-remake') && isCount(f.vadThreads)) out.vadThreads = f.vadThreads;
 	// A known reason only: it reaches the song page, so free text from a worker never does.
 	if ((LYRICS_NOTES as readonly unknown[]).includes(f.lyricsNote)) out.lyricsNote = f.lyricsNote as string;
 	return out;
