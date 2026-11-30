@@ -255,7 +255,7 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 						expect((await untruths({ theo }))['theo']).toBeUndefined();
 						// Nor the Sing tab before a search: it no longer offers to make karaoke for any song.
 						await theo.goto(new URL('/', world.baseURL).href);
-						await expect(theo.locator('.find-row [data-slot="badge"]')).toContainText('Ready only', {
+						await expect(theo.locator(SEL.readyOnly)).toHaveAccessibleName('All: only ready songs can play right now', {
 							timeout: AGREE_MS
 						});
 					}

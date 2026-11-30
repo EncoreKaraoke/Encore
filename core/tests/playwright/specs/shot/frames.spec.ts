@@ -222,9 +222,9 @@ const FRAMES: Frame[] = [
 		fullPage: true,
 		setup: async (page) => {
 			// The idle Sing tab has no empty state since the Spotlight redesign (#1171): its title names the region
-			// but is not drawn. The Ready only chip is the state to wait for: it shows once the room's verdict has arrived.
+			// but is not drawn. All's can't-make state is what to wait for: it shows once the room's verdict has arrived.
 			await expect(page.getByRole('textbox', { name: 'Search a song or artist' })).toBeVisible();
-			await expect(page.locator('.find-row [data-slot="badge"]')).toContainText('Ready only');
+			await expect(page.locator(SEL.readyOnly)).toBeVisible();
 		}
 	},
 	{

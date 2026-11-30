@@ -621,9 +621,7 @@
 			<div class="find-row">
 				{#if !replacing}
 					<!-- "Surprise song" (#1463): the next song you add is hidden from everyone else until it starts. On the add
-						itself, so no frame ever names it; it turns off once that song is in. FIRST in the row: the Ready only
-						badge lands after the first frame, and with the key ahead of the field nothing it does (shrink the
-						field, or wrap at 320) moves the key or the field's edge (CLS 0). -->
+						itself, so no frame ever names it; it turns off once that song is in. -->
 					<Button
 						variant={surpriseNext ? 'default' : 'outline'}
 						size="icon"
@@ -647,22 +645,22 @@
 						/>
 					</Spotlight>
 				</div>
-				{#if !searchActive && verdictKnown && onlyReady}
-					<!-- Beside the field, which shrinks to make room, so nothing below moves when the verdict lands. -->
-					<Badge variant="warn">Ready only<span class="vh">: only ready songs can play right now</span></Badge>
-				{/if}
 			</div>
 			<!-- An empty box shows one chip's songs; typing searches everything, and a cleared box comes back here. While
-				the skeleton is up it is the only answer. `idle` waits for the room's verdict, so the "Ready only" badge
-				lands (and at 320 wraps the row) before the chips exist under it: they are inserted, never moved. -->
+				the skeleton is up it is the only answer. `idle` waits for the room's first verdict. -->
 			{#if idle}
 				<div class="shelves" role="group" aria-label="Songs">
 					{#each [['ready', 'Ready'], ['all', 'All'], ['yours', 'Your songs']] as const as [value, label] (value)}
+						{@const cant = value === 'all' && onlyReady}
+						<!-- CAN'T MAKE (#1509) is All's own state: a warn mark on its corner that takes no room, so a verdict
+							landing late (the room's grace with no worker) moves nothing. -->
 						<Button
 							variant="secondary"
 							size="tap"
 							data-chip
+							data-cant={cant || undefined}
 							aria-pressed={shelf === value}
+							aria-label={cant ? 'All: only ready songs can play right now' : undefined}
 							onclick={() => pickShelf(value)}>{label}</Button
 						>
 					{/each}
@@ -1076,6 +1074,23 @@
 		display: flex;
 		gap: var(--space-sm);
 		margin-bottom: var(--space-lg);
+	}
+	/* All, while nothing can make karaoke (#1509): a warn alert mark on its corner, drawn by CSS, so it takes no room
+	   and costs no markup. */
+	.shelves :global([data-cant]) {
+		position: relative;
+	}
+	.shelves :global([data-cant])::after {
+		content: '!';
+		position: absolute;
+		top: -4px;
+		right: -4px;
+		width: 16px;
+		line-height: 16px;
+		border-radius: 50%;
+		background: var(--warn);
+		color: var(--role-ground);
+		font-weight: 800;
 	}
 	/* The Keep chip, at the end of the line the chips leave. */
 	.yours-head {

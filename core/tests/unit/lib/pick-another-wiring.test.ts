@@ -52,10 +52,12 @@ test('with no maker, the idle Sing tab drops the promise to make karaoke for any
 	expect(home).toContain(
 		"{status === 'not-joined' ? 'Encore' : replacing ? 'Pick another · Encore' : 'Songs · Encore'}"
 	);
-	// The "Ready only" chip waits for the verdict (library read + first queue sync), beside the field (#1468).
-	// `onlyReady` is no maker OR no fetcher (proposal 24): search results can't be made.
-	expect(home).toContain('{#if !searchActive && verdictKnown && onlyReady}');
-	expect(home).toMatch(/<Badge variant="warn">Ready only<span class="vh">: only ready songs can play right now/);
+	// The can't-make state is the All chip's (#1509, once a "Ready only" badge beside the field, #1468): the chips wait
+	// for the verdict (library read + first queue sync). `onlyReady` is no maker OR no fetcher (proposal 24).
+	expect(home).toContain("{@const cant = value === 'all' && onlyReady}");
+	expect(home).toContain("aria-label={cant ? 'All: only ready songs can play right now' : undefined}");
+	// No separate badge, which wrapped the find row at 320 when the verdict landed late.
+	expect(home).not.toContain('<Badge variant="warn">Ready only');
 	expect(home).toContain('verdictKnown = room.libraryLoaded && (room.queue?.synced ?? false);');
 });
 

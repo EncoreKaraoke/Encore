@@ -37,7 +37,7 @@ async function watchShifts(page: Page): Promise<void> {
 }
 const shifts = (page: Page) => page.evaluate(() => (window as unknown as { __shifts: number[] }).__shifts);
 
-// 320 with 200% text (#1481): the offline words hold their box, and Ready only wraps under the field.
+// 320 with 200% text (#1481): the offline words hold their box, and All carries the can't-make state (#1509).
 test('less text at 320 with 200% text: offline, and Ready only with no maker', async ({ world }, testInfo) => {
 	const phone = await world.openPhone('Big');
 	await phone.setViewportSize({ width: 320, height: 568 });
@@ -58,7 +58,7 @@ test('less text at 320 with 200% text: offline, and Ready only with no maker', a
 	await shot(phone, testInfo, 'offline-320-200');
 	await phone.unroute('**/api/me');
 	await phone.goto('/');
-	await expect(phone.locator('.find-row [data-slot="badge"]')).toContainText('Ready only', { timeout: 20_000 });
+	await expect(phone.locator(SEL.readyOnly)).toBeVisible({ timeout: 20_000 });
 	await big();
 	await expect.poll(() => phone.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
 	await expect(phone.locator(SEL.search)).toHaveAttribute('placeholder', /Search a song/);

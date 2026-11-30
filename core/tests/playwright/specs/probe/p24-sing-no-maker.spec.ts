@@ -14,8 +14,9 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { readySong } from '../../world/actors';
 
-/** The "Ready only" chip beside the field (#1468), its words for a screen reader included; absent, any song can be made. */
-const ONLY_READY = 'Ready only: only ready songs can play right now';
+/** Songs' All chip in its can't-make state (#1509, once the "Ready only" badge, #1468), by its accessible name;
+ *  absent, any song can be made. */
+const ONLY_READY = 'All: only ready songs can play right now';
 /** `cantMakeHeading`: singular over one row, plural over more. */
 const CANT = /Can't make (these|this one) right now/;
 /** The hub's 10 s grace, plus one broadcast and a loaded host. */
@@ -43,7 +44,7 @@ async function shoot(phone: Page, name: string): Promise<void> {
 	await phone.setViewportSize({ width: 390, height: 844 });
 }
 
-const promise = (p: Page) => p.locator('.find-row [data-slot="badge"]');
+const promise = (p: Page) => p.locator(SEL.readyOnly);
 const sings = (p: Page) => p.locator(SEL.songRow).locator(SEL.singAction);
 // The words a heading SHOWS: the `Needs karaoke` heading carries the can't-make words as a hidden ghost to hold its
 // height, and shows them itself once every row under it has lost its button (#1138).
@@ -95,7 +96,7 @@ test('no worker from the start: the tab says only ready songs play, and unmade r
 	test.setTimeout(120_000);
 	const maya = await world.openPhone('Maya');
 	await maya.goto('/?source=local');
-	await expect(promise(maya), 'the idle line, before anyone has picked').toHaveText(ONLY_READY, {
+	await expect(promise(maya), 'the idle line, before anyone has picked').toHaveAccessibleName(ONLY_READY, {
 		timeout: AFTER_GRACE_MS
 	});
 	await shoot(maya, 'sing-idle-no-maker');
@@ -161,7 +162,7 @@ test('an uploads-only worker: a library file keeps Sing, a YouTube result does n
 	const worker = await startFakeWorker(world, { capabilities: MAKER });
 	await full.stop();
 	try {
-		await expect(promise(maya), 'a search result cannot be fetched, so the promise is not made').toHaveText(
+		await expect(promise(maya), 'a search result cannot be fetched, so the promise is not made').toHaveAccessibleName(
 			ONLY_READY,
 			{ timeout: AFTER_GRACE_MS }
 		);
@@ -252,7 +253,7 @@ test('an uploads-only room gains a fetcher: Sing comes back in place, then one h
 			await r.fulfill({ response: res, json: { ...body, results: [...(body.results ?? []), YOUTUBE_HIT] } });
 		});
 		await maya.goto('/');
-		await expect(promise(maya)).toHaveText(ONLY_READY, { timeout: AFTER_GRACE_MS });
+		await expect(promise(maya)).toHaveAccessibleName(ONLY_READY, { timeout: AFTER_GRACE_MS });
 		await search(maya, 'bohemian', '/');
 		const youtubeRow = maya.locator(SEL.songRow, { hasText: YOUTUBE_HIT.title });
 		await expect(youtubeRow).toBeVisible();
