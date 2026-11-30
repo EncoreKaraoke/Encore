@@ -66,12 +66,17 @@ jobs:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
           cache-dependency-glob: worker/uv.lock
-      # Base + dev, no torch. `ffmpeg` (a bundled binary) is the one extra, so the codec checks run too.
-      - run: uv sync --frozen --extra ffmpeg
+      # Base + dev, no torch. `ffmpeg` (a bundled binary) so the codec checks run, and `romanize` (about 49 MB,
+      # no compile on x86_64) so the alignment-target pin and the real romanizers run here too, not only in the image.
+      - run: uv sync --frozen --extra ffmpeg --extra romanize
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync mypy
-      - run: uv run --no-sync pytest -q -m "not ml"
+      - run: uv run --no-sync pytest -q -rs -m "not ml"
+      # The pin skips when a backend is missing, so a missing one fails here, and the log names each row passed (#1526).
+      - run: |
+          uv run --no-sync python -c "import cutlet, pypinyin, uroman"
+          uv run --no-sync pytest -v tests/test_korean_rr.py::test_the_alignment_target_is_unchanged_from_main
 
   worker-gate:
     name: worker-gate
