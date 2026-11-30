@@ -276,6 +276,25 @@ test('THE BUG: one whisper segment of four lyric lines splits at its pauses', ()
 	expect(out[2]!.text).toBe("But I'm a creep");
 });
 
+test('a split word-timed line keeps its whole reading on the first row, and the rest carry none (#1555)', () => {
+	const words = wordsWithGaps([
+		['走', 0],
+		['在', 0.05],
+		['路', 0.05],
+		['上', 0.05],
+		['看', 1.0],
+		['着', 0.05],
+		['月', 0.05],
+		['亮', 0.05]
+	]);
+	const romanization = 'zou zai lu shang kan zhe yue liang';
+	const line = { start: 0, end: 99, text: '走在路上看着月亮', words, romanization };
+	const out = resegmentAnyLength(line);
+	expect(out.map((l) => l.text)).toEqual(['走在路上', '看着月亮']);
+	expect(out.map((l) => l.romanization)).toEqual([romanization, undefined]);
+	expect(resegmentAnyLength({ ...line, romanization: undefined }).every((l) => !l.romanization)).toBe(true);
+});
+
 test('each split line gets bounds from its OWN words', () => {
 	const words = wordsWithGaps([
 		['a', 0],

@@ -278,9 +278,10 @@ export function resegmentLine(
 	}
 	if (cur.length) out.push(lineFromWords(cur));
 	// A duet PART belongs to the whole source line, so every row it splits into keeps it or a long duet line loses its
-	// colour. `romanization` needs no carry: it appears only on line-synced docs, which are never resegmented.
+	// colour. The whole line's `romanization` stays on its first row (#1555): a per-row reading needs per-word ones.
 	const split = out.length ? coalesceOrphans(out) : [line];
 	if (line.part !== undefined) for (const l of split) l.part = line.part;
+	if (line.romanization) split[0]!.romanization = line.romanization;
 	// Same carry for the v2 per-line verdict: the grading judged the SOURCE line, and each row it split
 	// into inherits that judgement — syllables need no carry, they ride on the words.
 	if (line.confidence !== undefined) for (const l of split) l.confidence = line.confidence;

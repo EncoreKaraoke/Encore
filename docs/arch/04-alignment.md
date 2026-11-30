@@ -1396,10 +1396,13 @@ The bench's TV port carries the same rule, enumerated from the TypeScript's Unic
 ranges and pinned by two cases of the parity fixture
 (`docs/benchmarks/forced-alignment/scripts/e2e_lib.py` `tv_word_gap`).
 
-Stage 0 writes `romanization` on **line** documents only: this lane publishes lines by rule (§5.4), and the
-TV drops a romanisation when it re-segments a row, which is exactly what a word document of this script
-would be subject to. Measurements: `docs/benchmarks/forced-alignment/LOG.md`, "W8 stage 0: romanisation
-and the CJK line".
+Stage 0 writes `romanization` on **every** published document, line or word (#1555): `AlignStepsImpl._write`,
+the one funnel every engine publishes through, adds it to each line that has a non-Latin letter and none
+yet (`align_lines._with_readings`). Word documents are the usual case for CJK now that lrcmux runs before
+LRCLIB, and the speech-recognition fallback publishes words too. When the TV re-segments a long word line
+(`resegmentLine`), the whole line's reading stays on its first row; a per-row reading would need per-word
+ones. Measurements: `docs/benchmarks/forced-alignment/LOG.md`, "W8 stage 0: romanisation and the CJK
+line".
 
 ### 11.3 Backing vocals, labelled for display
 

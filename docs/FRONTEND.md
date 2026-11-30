@@ -2832,8 +2832,8 @@ because `normalize_lyrics` drops un-timed words and rebuilding from `words` woul
 from the screen — one badly-wrapped line beats a line with words missing. An orphan merges into whichever
 neighbour it is closer to IN TIME, because both directions occur in real lyrics and always appending
 backwards produces "I want to have control. I". A duet `part` is carried onto every row a source line splits
-into, or a long duet line loses its colour; `romanization` needs no carry, since it appears only on
-line-synced docs, which are never resegmented.
+into, or a long duet line loses its colour. A word-timed line can carry `romanization` too (#1555); a split
+keeps the whole line's reading on its first row only, because a reading per row would need one per word.
 
 **TWO LEADS, TWO JOBS, AND BOTH ARE APPLIED AT DISPLAY TIME** so the artifact stays a faithful record of
 where the words are.

@@ -83,6 +83,7 @@ from encore_worker.steps.align_lines import (
     _sheet_passes,
     _sheet_spans,
     _timed_spans,
+    _with_readings,
     _word_doc,
 )
 from encore_worker.steps.align_notes import (
@@ -650,7 +651,7 @@ class AlignStepsImpl:
             await self._out.state(
                 req.job.job_id, "align-windowed", 0, "out-of-order", _backwards_why(doc), None
             )
-        return self._write(
+        return await self._write(
             req,
             doc,
             TIMING_WORD,
@@ -678,13 +679,9 @@ class AlignStepsImpl:
             # A TRANSCRIPT is not a sheet: its spans were measured on THIS recording, so neither thing this
             # gate detects can be true of it — and read as a sheet it FAILS (README, the rung's four
             # candidate rules).
-            doc = _line_doc(
-                self._placed_by(req, None),
-                req.language,
-                await self._romanizer(req.language, _nonlatin_script(req.text)),
-            )
+            doc = _line_doc(self._placed_by(req, None), req.language)
             report = measure.measure(doc, duration_sec=req.audio.duration_sec, engine=Engine.LINE_SYNC)
-            timed = self._write(req, doc, TIMING_LINE, "low", report=report)
+            timed = await self._write(req, doc, TIMING_LINE, "low", report=report)
             why = f"a transcript of this recording, on its own spans (no sheet gate); {report.summary()}"
             await self._out.state(req.job.job_id, "align-line-sync", 0, "line-sync", why, None)
             return timed
@@ -801,12 +798,12 @@ class AlignStepsImpl:
             )
         else:
             gate_note = f"{verdict}{clock_note}; {lexical_note}; no decode check: {unchecked}"
-        doc = _line_doc(placed, req.language, await self._romanizer(req.language, _nonlatin_script(req.text)))
+        doc = _line_doc(placed, req.language)
         report = measure.measure(doc, duration_sec=req.audio.duration_sec, engine=Engine.LINE_SYNC)
         # VOUCHED ONLY WHERE THE WORDS WERE READ. `heard is None` is not a pass: several reasons reach here
         # having checked the TIMINGS alone, and this rung's own hazard is a text whose timings are perfect and
         # whose words are someone else's. Invariant XA-14.
-        timed = self._write(
+        timed = await self._write(
             req,
             doc,
             TIMING_LINE,
@@ -2310,7 +2307,7 @@ class AlignStepsImpl:
         )
         # `vouched` is the WORDS' axis and `confidence` the TIMINGS' (XA-14), so core can rank a doubt-band
         # document under a text a wrong-text gate passed — which `confidence` alone cannot say.
-        timed = self._write(
+        timed = await self._write(
             req,
             doc,
             TIMING_WORD,
@@ -2486,7 +2483,7 @@ class AlignStepsImpl:
             return place.spread_over(spans, req.audio.duration_sec)
         return spans
 
-    def _write(
+    async def _write(
         self,
         req: TimeRequest,
         doc: dict[str, object],
@@ -2500,8 +2497,10 @@ class AlignStepsImpl:
         THE KNOBS ARE IN THE REF, so a retry never overwrites the attempt it retried, and every attempt is
         staged in JOB SCRATCH for `publish` to place after its ownership check (XA-13). A document that lost
         lines carries the whole text, so a re-pick re-times them. `vouched=False` is a wrong-text gate's doubt
-        about the WORDS (XA-14; docs/arch/04-alignment.md §11).
+        about the WORDS (XA-14; docs/arch/04-alignment.md §11). Every non-Latin line gets its display-only
+        reading HERE, whatever engine timed it, so a word document is read like a line one (#1555).
         """
+        _with_readings(doc, await self._romanizer(req.language, _nonlatin_script(req.text)))
         measured = (
             report
             if isinstance(report, TimingReport)
