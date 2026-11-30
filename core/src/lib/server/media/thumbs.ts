@@ -202,8 +202,9 @@ async function readCapped(res: Response, cap: number): Promise<Uint8Array<ArrayB
 	return out;
 }
 
-/** Serve a thumbnail: from disk if cached, else fetch (allowlisted host) → cache → serve. */
-export async function serveThumb(url: string): Promise<Response> {
+/** Serve a thumbnail: from disk if cached, else fetch (allowlisted host) → cache → serve. The timeout covers the
+ *  whole fetch, body included: fetch errors the body stream when its signal fires. `timeoutMs` is for tests. */
+export async function serveThumb(url: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<Response> {
 	if (!isAllowedThumbUrl(url)) return blank(400);
 	const path = thumbPath(url);
 	const cached = Bun.file(path);
@@ -218,7 +219,7 @@ export async function serveThumb(url: string): Promise<Response> {
 		});
 	}
 	try {
-		const res = await fetchAllowed(url, AbortSignal.timeout(FETCH_TIMEOUT_MS));
+		const res = await fetchAllowed(url, AbortSignal.timeout(timeoutMs));
 		if (!res?.ok) {
 			// The upstream status (404, 429) is dropped by the blank answer, which <img> cannot report — name it in
 			// the log so "why are thumbnails blank?" has an answer.
