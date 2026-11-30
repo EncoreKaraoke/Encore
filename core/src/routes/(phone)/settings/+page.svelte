@@ -378,6 +378,14 @@
 					</p>
 				{/if}
 			</div>
+			<label class="check" for="lyrics-romanization">
+				Romanization
+				<Switch
+					id="lyrics-romanization"
+					checked={settings.room.lyricsRomanization}
+					onCheckedChange={(v) => onroom({ lyricsRomanization: v })}
+				/>
+			</label>
 			<div class="pick">
 				<SelectField
 					id="lyrics-font"

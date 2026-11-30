@@ -15,7 +15,8 @@ import { SettingsRepository } from '$lib/server/state/settings-repository';
 const DRIZZLE = join(import.meta.dir, '..', '..', '..', '..', 'drizzle');
 const TAG = '0025_chorus_off';
 
-/** The shipped migrations folder as it stood before 0025: every file and journal entry but that one. */
+/** The shipped migrations folder as it stood before 0025: every entry ahead of it, none after (a later one applied
+ *  first would make the migrator skip 0025). */
 function before0025(): string {
 	const dir = mkdtempSync(join(tmpdir(), 'encore-drizzle-'));
 	mkdirSync(join(dir, 'meta'), { recursive: true });
@@ -26,7 +27,10 @@ function before0025(): string {
 		journal.entries.some((e) => e.tag === TAG),
 		`${TAG} must be in the journal`
 	).toBe(true);
-	journal.entries = journal.entries.filter((e) => e.tag !== TAG);
+	journal.entries = journal.entries.slice(
+		0,
+		journal.entries.findIndex((e) => e.tag === TAG)
+	);
 	for (const e of journal.entries) copyFileSync(join(DRIZZLE, `${e.tag}.sql`), join(dir, `${e.tag}.sql`));
 	writeFileSync(join(dir, 'meta', '_journal.json'), JSON.stringify(journal));
 	return dir;

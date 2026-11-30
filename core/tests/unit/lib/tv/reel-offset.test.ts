@@ -412,7 +412,9 @@ it('the romanisation renders at the tokens the budget is computed from (one sour
 	expect(block![1]).toContain('margin-top: calc(var(--romanization-gap) * 1em)');
 });
 
-it('the budget is turned on by the DOC carrying a romanisation, not by the language or a prop', () => {
-	expect(/romanized\s*=\s*\$derived\(!!doc\?\.lines\.some\(\(l\)\s*=>\s*l\.romanization\)\)/.test(CODE)).toBe(true);
+it('the budget is turned on by the DOC carrying a romanisation (with the room switch on), not by the language', () => {
+	expect(
+		/romanized\s*=\s*\$derived\(romanize && !!doc\?\.lines\.some\(\(l\)\s*=>\s*l\.romanization\)\)/.test(CODE)
+	).toBe(true);
 	expect(/class=\{\['lyrics',[\s\S]{0,160}?romanized/.test(CODE)).toBe(true);
 });

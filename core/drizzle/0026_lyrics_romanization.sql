@@ -1,0 +1,1 @@
+ALTER TABLE `room_settings` ADD `lyrics_romanization` integer DEFAULT true NOT NULL;

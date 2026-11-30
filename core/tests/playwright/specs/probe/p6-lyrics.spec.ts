@@ -526,6 +526,47 @@ test('lyrics-case applies via text-transform live', async ({ world }) => {
 	}
 });
 
+test('the Romanization switch takes the second script, and its row extra, off the reel live (proposal 46)', async ({
+	world
+}) => {
+	const stage = await lyricsStage(world);
+	try {
+		await expect(stage.tv.locator(SEL.lyrics)).toBeAttached({ timeout: 25_000 });
+		// The demo songs are English, so the artifact is given a reading per line, the way the worker writes one for
+		// a CJK line. `/media` answers `max-age=86400`, so the reload below must not read yesterday's copy.
+		await stage.tv.route('**/media/**', async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, headers: { ...response.headers(), 'cache-control': 'no-store' } });
+		});
+		const raw = JSON.parse(readFileSync(stage.lyricsPath, 'utf8')) as { lines: Record<string, unknown>[] };
+		raw.lines.forEach((l, i) => (l.romanization = `reading ${i}`));
+		writeFileSync(stage.lyricsPath, JSON.stringify(raw));
+		await stage.tv.reload();
+		await stage.tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });
+		await stage.tv.mouse.click(960, 540);
+
+		const reading = () =>
+			stage.tv.evaluate(() => ({
+				shown: document.querySelectorAll('.lyrics .romanization').length,
+				extra: document.querySelector('.lyrics.romanized') !== null
+			}));
+		await expect
+			.poll(reading, { timeout: 25_000, message: 'a romanized doc showed no reading with the switch on (the default)' })
+			.toMatchObject({ extra: true });
+		expect((await reading()).shown).toBeGreaterThan(0);
+		await putRoom(stage.phone, { lyricsRomanization: false });
+		await expect
+			.poll(reading, { message: 'Romanization off left a reading, or its row extra, on the reel' })
+			.toEqual({ shown: 0, extra: false });
+		await putRoom(stage.phone, { lyricsRomanization: true });
+		await expect
+			.poll(reading, { message: 'Romanization on did not bring the reading back' })
+			.toMatchObject({ extra: true });
+	} finally {
+		await stage.worker.stop();
+	}
+});
+
 test('a sync-mode flip live-clamps the overlay without breaking it', async ({ world }) => {
 	// sync-mode `lines` CLAMPS hl-word to hl-line and `forced` restores it, so the resolved values differ from
 	// what was asked and the overlay must not break under the clamp.

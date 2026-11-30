@@ -66,6 +66,7 @@ export class SettingsRepository {
 			lyricsScalePct: row.lyricsScalePct,
 			lyricsFont: row.lyricsFont,
 			lyricsCase: row.lyricsCase,
+			lyricsRomanization: row.lyricsRomanization,
 			lyricsLinesBefore: row.lyricsLinesBefore,
 			lyricsLinesAfter: row.lyricsLinesAfter,
 			guideLevelDefault: row.guideLevelDefault,

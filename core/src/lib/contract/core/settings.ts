@@ -251,6 +251,9 @@ export interface RoomSettings {
 	lyricsScalePct: number;
 	lyricsFont: LyricsFontId;
 	lyricsCase: LyricsCaseId;
+	/** Whether the TV prints a lyric's romanized reading under it (proposal 46). ON by default; it only ever shows
+	 *  under a line with non-Latin letters, and a romanization-only sheet is the lyric itself, so it stays. */
+	lyricsRomanization: boolean;
 	/** Lines of already-sung context above the current one, and of upcoming lyric below it. */
 	lyricsLinesBefore: number;
 	lyricsLinesAfter: number;
@@ -290,6 +293,7 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
 	lyricsScalePct: DEFAULT_LYRICS_SCALE_PCT,
 	lyricsFont: DEFAULT_LYRICS_FONT,
 	lyricsCase: DEFAULT_LYRICS_CASE,
+	lyricsRomanization: true,
 	lyricsLinesBefore: DEFAULT_LYRICS_LINES_BEFORE,
 	lyricsLinesAfter: DEFAULT_LYRICS_LINES_AFTER,
 	guideLevelDefault: 0,
@@ -328,6 +332,7 @@ const ROOM_FIELD_RULES: FieldRules<RoomSettings> = {
 	lyricsScalePct: clampedInt(MIN_LYRICS_SCALE_PCT, MAX_LYRICS_SCALE_PCT),
 	lyricsFont: admitted(isValidLyricsFont),
 	lyricsCase: admitted(isValidLyricsCase),
+	lyricsRomanization: keptBoolean,
 	// 0 is a real choice for both: a room may want no history, or nothing revealed ahead.
 	lyricsLinesBefore: clampedInt(0, MAX_LYRICS_LINES_BEFORE),
 	lyricsLinesAfter: clampedInt(0, MAX_LYRICS_LINES_AFTER),
