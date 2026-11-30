@@ -139,8 +139,41 @@ export interface EvictionCandidate {
 	mediaId: string;
 	/** Total bytes this song's DERIVED artifacts occupy. */
 	derivedBytes: number;
-	/** Recency signal — lastPlayedAt when known, else addedAt. Lower is evicted first. */
+	/** Recency signal: the later of lastPlayedAt (else addedAt) and the song's latest save. Lower is evicted first. */
 	lastUsedAt: number;
+}
+
+/** What the eviction pass reads of one song's sidecar. */
+type SidecarLibrary = { library: { lastPlayedAt: number | null; addedAt?: number | null; keep?: boolean } } | null;
+
+/**
+ * The eviction pass's candidates, with each song's recency and its Keep. `savedAt` is the latest save per origin
+ * (`source \0 sourceRef`), so a saved song counts as used when it was saved (proposal 36).
+ */
+export async function evictionCandidates(
+	ready: Pick<Media, 'id' | 'source' | 'sourceRef'>[],
+	sizes: number[],
+	savedAt: ReadonlyMap<string, number>,
+	readSide: (mediaId: string) => Promise<SidecarLibrary>
+): Promise<{ candidates: EvictionCandidate[]; kept: Set<string>; keptBytes: number }> {
+	const candidates: EvictionCandidate[] = [];
+	const kept = new Set<string>();
+	let keptBytes = 0;
+	for (const [i, m] of ready.entries()) {
+		const side = await readSide(m.id);
+		const used = side?.library.lastPlayedAt ?? side?.library.addedAt ?? 0;
+		const c = {
+			mediaId: m.id,
+			derivedBytes: sizes[i] ?? 0,
+			lastUsedAt: Math.max(used, savedAt.get(`${m.source}\u0000${m.sourceRef}`) ?? 0)
+		};
+		candidates.push(c);
+		if (side?.library.keep) {
+			kept.add(m.id);
+			keptBytes += c.derivedBytes;
+		}
+	}
+	return { candidates, kept, keptBytes };
 }
 
 /**

@@ -18,6 +18,7 @@ import { savedSongs } from '$lib/server/db/schema';
 import { handle } from '$routes/../hooks.server';
 import { GET as listSongs, DELETE as forgetSongs } from '$routes/api/me/songs/+server';
 import { PUT as saveSong, DELETE as unsaveSong } from '$routes/api/me/songs/[mediaId]/+server';
+import { DELETE as unsaveById } from '$routes/api/me/songs/saved/[id]/+server';
 import { GET as exportMine } from '$routes/api/me/export/+server';
 import { POST as keepPost, DELETE as deleteMe } from '$routes/api/me/person/+server';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry, type ServerEvent } from '$lib/contract';
@@ -292,6 +293,36 @@ test('a save outlives a library delete, and finds its song again when it is made
 	expect(await list(p)).toEqual([expect.objectContaining({ mediaId: null, title: 'Song m1', artist: 'Artist m1' })]);
 	app.mediaById.set('m9', { ...song('m1'), id: 'm9' });
 	expect(await list(p)).toEqual([expect.objectContaining({ mediaId: 'm9' })]);
+});
+
+test('a save is removed by its id, even after its song left the library, and only by its owner', async () => {
+	const { app } = installApp();
+	const theo = guest(app, 'Theo');
+	const ana = guest(app, 'Ana');
+	await save(theo.p, 'm1');
+	app.mediaById.delete('m1');
+	const [gone] = await list(theo.p);
+	const remove = (p: Phone, id: string) => unsaveById(event(`/api/me/songs/saved/${id}`, 'DELETE', p, { id }));
+	expect((await remove(phone(), gone.saved.id)).status).toBe(401);
+	expect((await remove(ana.p, gone.saved.id)).status).toBe(404);
+	expect(await list(theo.p)).toHaveLength(1);
+	expect((await remove(theo.p, gone.saved.id)).status).toBe(200);
+	expect(await list(theo.p)).toEqual([]);
+	expect((await remove(theo.p, gone.saved.id)).status).toBe(404);
+});
+
+test("a song's latest save by anyone is its save time for eviction", async () => {
+	const { app } = installApp();
+	const theo = guest(app, 'Theo');
+	const ana = guest(app, 'Ana');
+	await save(theo.p, 'm1');
+	app.clock += 5000;
+	await save(ana.p, 'm1');
+	await save(ana.p, 'm2');
+	const at = app.savedSongs.lastSavedByOrigin();
+	expect(at.get('youtube\u0000ref-m1')).toBe(T0 + 5000);
+	expect(at.get('youtube\u0000ref-m2')).toBe(T0 + 5000);
+	expect(at.has('youtube\u0000ref-m3')).toBe(false);
 });
 
 test("the daily sweep deletes a guest's saves after 90 days unused and keeps a kept person's", async () => {

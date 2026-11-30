@@ -73,8 +73,8 @@ const row = (o: Partial<Parameters<typeof yourSongBadges>[0]> = {}) =>
 const said = (o: Parameters<typeof row>[0]) => row(o).map((b) => b.label);
 const shown = (o: Parameters<typeof row>[0]) => row(o).map((b) => b.text);
 
-test('a saved song you never sang is a heart and nothing else', () => {
-	expect(row({ saved: { id: 's', savedAt: 1 } })).toEqual([{ text: '', label: 'saved', icon: 'heart' }]);
+test('a saved song you never sang has no chip: its heart key says it is saved', () => {
+	expect(row({ saved: { id: 's', savedAt: 1 } })).toEqual([]);
 });
 
 test('the key shows as −2 or +1 and says keys up or down, one key singular', () => {

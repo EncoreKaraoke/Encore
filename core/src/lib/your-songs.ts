@@ -23,9 +23,6 @@ export interface YourSongs {
 	canKeep: boolean;
 }
 
-/** How many rows sit under the box. The rest wait for the You tab's full list (proposal 36, PR 3). */
-export const YOUR_SONGS_SHOWN = 12;
-
 /** One of a Your songs row's chips: what it shows, and its words for a screen reader. */
 export interface YourSongBadge {
 	text: string;
@@ -33,7 +30,7 @@ export interface YourSongBadge {
 	icon?: 'mic' | 'heart';
 }
 
-/** The row's chips (#1468): "−2", a mic with "Low", "×3", or a heart for saved. Only what is not zero. */
+/** The row's chips (#1468): "−2", a mic with "Low", "×3". Only what is not zero. */
 export function yourSongBadges(s: Pick<YourSong, 'keyShift' | 'guideLevel' | 'sung' | 'saved'>): YourSongBadge[] {
 	const out: YourSongBadge[] = [];
 	const shift = s.keyShift ?? 0;
@@ -48,8 +45,8 @@ export function yourSongBadges(s: Pick<YourSong, 'keyShift' | 'guideLevel' | 'su
 		const word = GUIDE_PRESETS.find((p) => p.id === preset)?.label ?? 'On';
 		out.push({ text: word, label: `guide ${word.toLowerCase()}`, icon: 'mic' });
 	}
+	// Saved is the row's own heart key (proposal 36, PR 3), so no chip says it again.
 	if (s.sung > 1) out.push({ text: `×${s.sung}`, label: `sung ${s.sung} times` });
-	else if (!s.sung) out.push({ text: '', label: 'saved', icon: 'heart' });
 	return out;
 }
 
@@ -80,5 +77,14 @@ export async function loadYourSongs(singer: string | undefined): Promise<YourSon
 		return songs;
 	} catch {
 		return null;
+	}
+}
+
+/** Remove one save by its id. True when the server took it. */
+export async function removeYourSong(savedId: string): Promise<boolean> {
+	try {
+		return (await fetch(`/api/me/songs/saved/${encodeURIComponent(savedId)}`, { method: 'DELETE' })).ok;
+	} catch {
+		return false;
 	}
 }

@@ -62,9 +62,13 @@
 		flat?: boolean;
 		/** More chips, after the rest: Your songs' key, guide and ×n. */
 		extra?: Snippet;
+		/** A saved song (Your songs): the filled heart before the action, and a tap removes the save. */
+		onunsave?: () => void;
 		onadd?: () => void;
 		/** Request stem separation. Absent when it makes no sense (already ready / already processing). */
 		onmake?: () => void;
+		/** A save whose song left the library: the row says "Needs making", and its action searches for the song. */
+		onfind?: () => void;
 	}
 	let {
 		title,
@@ -84,8 +88,10 @@
 		cantMake = false,
 		flat = false,
 		extra,
+		onunsave,
 		onadd,
-		onmake
+		onmake,
+		onfind
 	}: Props = $props();
 
 	/* The byline answers a different question on each side of `ready`: a raw or processing row is a CANDIDATE
@@ -164,6 +170,7 @@
 	const NAME_MATCH_ONLY = 'Name match only — search to sing it';
 
 	const stateChip = $derived.by(() => {
+		if (onfind) return 'Needs making';
 		if (readiness === 'ready') return processStageLabel('ready');
 		// A dead process must say so, or it keeps rendering the in-flight line forever on a stopped job.
 		if (readiness === 'failed') return processStageLabel('failed');
@@ -300,9 +307,29 @@
 				{/if}
 			</Item.Content>
 
+			{#if onunsave}
+				<Button
+					variant="ghost"
+					size="icon"
+					class="saved-heart"
+					aria-pressed="true"
+					aria-label="Saved: remove {title} from your songs"
+					onclick={onunsave}><Icon name="heart" /></Button
+				>
+			{/if}
 			{#if cantMake}
 				<!-- The button's box, empty: the row keeps its height when a maker drops, so nothing moves under a thumb. -->
 				<span class="action-slot" aria-hidden="true"></span>
+			{:else if onfind}
+				<Button
+					variant="iconPrimary"
+					size="icon"
+					data-testid="song-find"
+					aria-label="Find {song}"
+					onclick={() => onfind?.()}
+				>
+					<Icon name="search" />
+				</Button>
 			{:else if onmake}
 				<!-- ONE action, never two: queueing without processing holds a rotation slot that can never become ready, and
 					processing without queueing gives the singer no turn. Icon-only, and the MARK is load-bearing: the two actions
@@ -400,6 +427,11 @@
 		width: var(--tap);
 		height: var(--tap);
 		flex: 0 0 auto;
+	}
+	/* The now-line's saved mark: the filled heart in the accent. */
+	.row :global(.saved-heart svg) {
+		color: var(--role-accent);
+		fill: currentColor;
 	}
 
 	/* 84×47 is 16:9, matching the source frame, so nothing is letterboxed or cropped. It arrives as a TOKEN pair

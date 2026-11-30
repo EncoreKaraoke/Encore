@@ -66,6 +66,31 @@ export class SavedSongs {
 		);
 	}
 
+	/** Remove one save by its id, including one whose song has left the library. False when it is not the owner's. */
+	removeById(owner: HistoryOwner, id: string): boolean {
+		return (
+			this.#db
+				.delete(savedSongs)
+				.where(and(this.#owns(owner), eq(savedSongs.id, id)))
+				.returning({ id: savedSongs.id })
+				.all().length > 0
+		);
+	}
+
+	/** The latest save of each song by anyone, keyed `source \0 sourceRef`: a save counts as use for eviction. */
+	lastSavedByOrigin(): Map<string, number> {
+		const rows = this.#db
+			.select({
+				source: savedSongs.source,
+				sourceRef: savedSongs.sourceRef,
+				at: sql<number>`max(${savedSongs.savedAt})`
+			})
+			.from(savedSongs)
+			.groupBy(savedSongs.source, savedSongs.sourceRef)
+			.all();
+		return new Map(rows.map((r) => [`${r.source}\u0000${r.sourceRef}`, r.at]));
+	}
+
 	/** Forget my songs: every save the owner can read. Returns how many went. */
 	removeAll(owner: HistoryOwner): number {
 		return this.#db.delete(savedSongs).where(this.#owns(owner)).returning({ id: savedSongs.id }).all().length;

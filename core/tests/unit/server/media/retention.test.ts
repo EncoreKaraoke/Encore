@@ -11,6 +11,7 @@ import {
 	planRecompress,
 	recompressLegacyStems,
 	planEviction,
+	evictionCandidates,
 	evictDerived,
 	forgetEvicted,
 	derivedBytesOf,
@@ -179,6 +180,38 @@ describe('planEviction', () => {
 	it('does not evict a protected id even when nothing else can be freed', () => {
 		// Only 'live' has bytes and it is protected — the plan reclaims nothing rather than touching it.
 		expect(planEviction([c('live', 1000, 1)], 100, new Set(['live']))).toEqual([]);
+	});
+});
+
+describe('the eviction pass: a save counts as use (proposal 36)', () => {
+	const song = (id: string) => ({ id, source: 'youtube' as const, sourceRef: `ref-${id}` });
+	const sides: Record<string, { library: { lastPlayedAt: number | null; addedAt?: number; keep?: boolean } }> = {
+		saved: { library: { lastPlayedAt: 100 } },
+		played: { library: { lastPlayedAt: 500 } },
+		kept: { library: { lastPlayedAt: 50, keep: true } },
+		fresh: { library: { lastPlayedAt: null, addedAt: 300 } }
+	};
+	const ready = ['saved', 'played', 'kept', 'fresh'].map(song);
+	const read = async (id: string) => sides[id] ?? null;
+
+	it('takes the later of the last play and the latest save, so a saved song outlives a newer unsaved one', async () => {
+		const savedAt = new Map([['youtube\u0000ref-saved', 900]]);
+		const { candidates, kept, keptBytes } = await evictionCandidates(ready, [10, 10, 10, 10], savedAt, read);
+		expect(candidates.map((c) => [c.mediaId, c.lastUsedAt])).toEqual([
+			['saved', 900],
+			['played', 500],
+			['kept', 50],
+			['fresh', 300]
+		]);
+		expect([...kept]).toEqual(['kept']);
+		expect(keptBytes).toBe(10);
+		// Room for one: the kept song stays and the least recently used of the rest go, the saved one last.
+		expect(planEviction(candidates, 20, kept)).toEqual(['fresh', 'played']);
+	});
+
+	it('without the save, the same song is the first to go', async () => {
+		const { candidates, kept } = await evictionCandidates(ready, [10, 10, 10, 10], new Map(), read);
+		expect(planEviction(candidates, 20, kept)).toEqual(['saved', 'fresh']);
 	});
 });
 
@@ -491,8 +524,9 @@ describe('forgetEvicted (what the boot eviction pass clears on the row)', () => 
 		// The pass's planning read; the read at the act itself is behaviour-tested on evictUnlessKept in sidecar.test.ts.
 		const app = stripComments(read('src/lib/server/app.ts'));
 		const pass = app.slice(app.indexOf("name: 'derived eviction'"), app.indexOf("name: 'local library scan'"));
-		expect(pass).toContain('await readSidecarInOrder(c.mediaId)');
-		expect(pass).not.toMatch(/\breadSidecar\(/);
+		// The pass hands the in-order read to `evictionCandidates`, which reads each song's sidecar through it.
+		expect(pass).toMatch(/evictionCandidates\([\s\S]*?,\s*readSidecarInOrder\s*\)/);
+		expect(pass).not.toMatch(/\breadSidecar\b/);
 	});
 });
 
