@@ -320,15 +320,15 @@ const FRAMES: Frame[] = [
 		setup: async (page, world) => {
 			const phone = await world.openPhone('Maya');
 			await expect(page.locator(SEL.lobby)).toBeVisible();
-			// The join address is a MACHINE setting, so this is the machine scope.
-			// Driven through the real control rather than staged: this is the fix the host's warning on that page
-			// names, being applied. A LAN-shaped address nothing answers is enough. The field commits on change, so
-			// the fill is followed by a blur.
+			// The join address is a MACHINE setting, and only the host may change it: a guest's scope is inert (#1460).
+			// Driven through the real control, which commits on change, so the fill is followed by a blur.
+			await world.becomeHost(phone);
 			await scope(phone, SCOPE.server.path, SCOPE.server.ready);
 			await phone.locator(SEL.setting('join-origin')).fill('http://192.168.7.42:3000');
 			await phone.locator(SEL.setting('join-origin')).blur();
-			// shortcut: the TV here keeps the old address (it did on main too); it should wait for the new address on
-			// `.lobby .url` once the frame drives the field the way p25 does.
+			await expect(page.locator(`${SEL.lobby} ${SEL.lobbyAddress}`).first()).toContainText('192.168.7.42:3000', {
+				timeout: 15_000
+			});
 			await expect(page.locator(SEL.qrImage)).toBeVisible();
 		}
 	},
