@@ -80,6 +80,13 @@ test('BLOCKS http even on an allowlisted host (no plaintext SSRF)', () => {
 	expect(isAllowedThumbUrl('http://i.ytimg.com/vi/abc/hqdefault.jpg')).toBe(false);
 });
 
+test('an allowlisted host passes on the default port, written or not, and any other port is refused (#1500)', () => {
+	expect(isAllowedThumbUrl('https://i.ytimg.com/vi/abc/hqdefault.jpg')).toBe(true);
+	expect(isAllowedThumbUrl('https://i.ytimg.com:443/vi/abc/hqdefault.jpg')).toBe(true);
+	for (const port of [80, 8443, 22, 6379, 1])
+		expect(isAllowedThumbUrl(`https://i.ytimg.com:${port}/vi/abc/hqdefault.jpg`)).toBe(false);
+});
+
 test('BLOCKS junk + non-http schemes', () => {
 	expect(isAllowedThumbUrl('file:///etc/passwd')).toBe(false);
 	expect(isAllowedThumbUrl('not a url')).toBe(false);
@@ -241,6 +248,21 @@ test('a redirect to a host off the allowlist is refused, never fetched, and noth
 			expect(calls.map((c) => c.url)).toEqual([COVER]);
 		}
 		expect(await Bun.file(thumbPath(COVER)).exists()).toBe(false);
+	});
+});
+
+test('a non-default port is refused as the first URL and as a redirect hop, and :443 still passes (#1500)', async () => {
+	await withCache(async () => {
+		const calls = stubFetch(() => new Response(Buffer.alloc(10, 1)));
+		expect((await serveThumb('https://i.ytimg.com:8443/vi/x/hqdefault.jpg')).status).toBe(400);
+		expect(calls).toEqual([]);
+		const hop = stubFetch(() => redirect('https://i9.ytimg.com:8443/vi/cover/hqdefault.jpg'));
+		await expectBlank(await serveThumb(COVER));
+		expect(hop.map((c) => c.url)).toEqual([COVER]);
+		const to443 = 'https://i9.ytimg.com:443/vi/cover/hqdefault.jpg';
+		const ok = stubFetch((url) => (url === COVER ? redirect(to443) : new Response(Buffer.alloc(10, 1))));
+		expect((await serveThumb(COVER)).status).toBe(200);
+		expect(ok.map((c) => c.url)).toEqual([COVER, 'https://i9.ytimg.com/vi/cover/hqdefault.jpg']);
 	});
 });
 
