@@ -12,6 +12,7 @@
 // See docs/E2E.md#proving-audio.
 import { expect, type Page } from '@playwright/test';
 import { SEL } from '../../world/selectors';
+import { TEST_HOST_KEY } from '../../world/core';
 
 /** One media element as the page sees it. Read as a SET so a compare across a dwell is coherent. */
 export interface MediaRow {
@@ -400,6 +401,13 @@ export async function serverPlayback(
  * subject of a DIFFERENT probe. A control that exists is clicked.
  */
 export async function sendPlayerCommand(phone: Page, command: Record<string, unknown>): Promise<void> {
+	// A seek is the host's alone (#1495), so the phone takes the host session first. The server reads that cookie at
+	// the socket's upgrade, so a probe socket opened before it is closed here and reopened below.
+	if (command.cmd === 'seek' && !(await phone.context().cookies()).some((c) => c.name === 'encore_host')) {
+		const res = await phone.request.post('/api/host', { data: { key: TEST_HOST_KEY } });
+		expect(res.status(), 'POST /api/host with the test key').toBe(200);
+		await phone.evaluate(() => (window as unknown as { probeWs?: WebSocket }).probeWs?.close());
+	}
 	await phone.evaluate(async () => {
 		const w = window as unknown as { probeWs?: WebSocket; probeCurrent?: string | null };
 		if (w.probeWs && w.probeWs.readyState === WebSocket.OPEN) return;

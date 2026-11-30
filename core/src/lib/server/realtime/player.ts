@@ -204,6 +204,9 @@ export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOri
 			return;
 		}
 	}
+	// A seek jumps everyone's song, so it is the host's alone (#1495), verified at this frame as for-room does; absent
+	// `actorIsHost` is no. Pause, play, restart and skip stay everyone's. Ignored, not answered: no app UI sends it.
+	if (cmd.cmd === 'seek' && !deps.actorIsHost?.()) return;
 	// A person took the transport, so the notice's hold is no longer the server's to lift. Key, guide and background
 	// leave it: they change the song, not whether it plays.
 	if (cmd.cmd === 'play' || cmd.cmd === 'pause' || cmd.cmd === 'skip' || cmd.cmd === 'restart')

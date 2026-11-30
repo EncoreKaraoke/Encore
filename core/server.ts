@@ -92,7 +92,7 @@ type SocketData = {
 	tvId?: string;
 	tvKey?: number;
 	/** The socket's `encore_host` cookie, checked against the live host sessions at a `/tv`'s `tv:claim` and at a phone's
-	 *  `for-room` op (HubDeps.actorIsHost), and nowhere else. */
+	 *  `for-room` op and `seek` (HubDeps.actorIsHost), and nowhere else. */
 	hostToken?: string;
 	/** A `/tv`'s `?show=`, which seeds what a screen with no layout yet shows. */
 	show?: TvShow | null;

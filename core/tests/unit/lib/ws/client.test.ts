@@ -143,6 +143,38 @@ test('explicit close() does not reconnect', () => {
 	expect(h.sockets).toHaveLength(1); // no new dial
 });
 
+test('redial() swaps in a fresh socket with no drop reported, and the old one is silenced (#1495)', () => {
+	const changes: boolean[] = [];
+	const h = makeClient();
+	const client = new WsClient({
+		url: 'ws://x/ws',
+		connect: () => {
+			const s = new FakeSocket();
+			h.sockets.push(s);
+			return s;
+		},
+		onEvent: () => {},
+		getLastRev: () => 0,
+		onConnectionChange: (c) => changes.push(c),
+		setTimeoutFn: (() => 0) as unknown as typeof setTimeout,
+		clearTimeoutFn: (() => {}) as typeof clearTimeout
+	});
+	client.open();
+	h.sockets[0]!.fireOpen();
+	client.redial();
+	expect(h.sockets).toHaveLength(2);
+	expect(h.sockets[0]!.closed).toBe(true);
+	h.sockets[1]!.fireOpen();
+	// The new socket says hello; the old one's close told nobody, so the app never showed "Reconnecting…".
+	expect(h.sockets[1]!.sent[0]).toEqual({ type: 'hello', lastRev: 0 });
+	expect(changes).toEqual([true]);
+	expect(client.connected).toBe(true);
+	// After close(), a redial does nothing.
+	client.close();
+	client.redial();
+	expect(h.sockets).toHaveLength(2);
+});
+
 // THE RESYNC STORM. The server has ONE rev counter, bumped by queue ops AND by every playback change, so a client that
 // follows rev only on queue:patch/sync falls behind on a playback:state — and the NEXT contiguous queue:patch then looks
 // gapped, tripping a full snapshot to every phone. Wired over the REAL QueueStore as the rev source.

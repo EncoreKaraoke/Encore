@@ -11,6 +11,7 @@
 	import * as Field from '$lib/components/ui/field';
 	import { safeNextPath } from '$lib/next-path';
 	import { forgetHost } from '$lib/stores/host';
+	import { room } from '$lib/stores/room';
 
 	interface KeptPerson {
 		id: string;
@@ -55,7 +56,11 @@
 		}).catch(() => null);
 		busy = false;
 		forgetHost();
-		if (res?.ok) return goto(next, { replaceState: true, invalidateAll: true });
+		if (res?.ok) {
+			// The room socket read the host cookie at its upgrade: a new one lets this phone's seek count at once.
+			room.hostChanged();
+			return goto(next, { replaceState: true, invalidateAll: true });
+		}
 		error = res
 			? 'That key did not work. Encore makes a new link each time it starts, so use the newest one.'
 			: 'Could not reach Encore. Check the Wi-Fi and try again.';
