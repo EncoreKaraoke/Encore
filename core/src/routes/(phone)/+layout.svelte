@@ -28,7 +28,7 @@
 	import { didntPlayKey, didntPlayTurn } from '$lib/song-didnt-play';
 	import SongDidntPlay from '$lib/components/SongDidntPlay.svelte';
 	import { pickAnotherHref } from '$lib/process-and-queue';
-	import { YOURE_UP, YOUR_SONG_DIDNT_PLAY, deckBumpNotice } from '$lib/phrasing/turn-phrasing';
+	import { EVERYONES_UP, YOURE_UP, YOUR_SONG_DIDNT_PLAY, deckBumpNotice } from '$lib/phrasing/turn-phrasing';
 	import { staleNotice } from '$lib/phrasing/stale-phrasing';
 	/* Static imports: this layout is phone-only, so its CSS and JS never reach /tv, /admin or /metrics, and a
 	   lazy `import()` would only add a fetch before the dock can paint. */
@@ -83,7 +83,8 @@
 
 	/* "YOU'RE UP" LIVES HERE, not on /queue, because it is the one turn signal that must reach the guest on ANY tab:
 	   On deck's heads-up stays on /queue, and a skip can make it your turn before that heads-up ever fired. */
-	let youreUp = $state<{ id: string; title: string; color: string } | null>(null);
+	// `room`: a song given to the room (proposal 41), which every phone announces; only the singer's has the controls.
+	let youreUp = $state<{ id: string; title: string; color: string; mine: boolean; room?: boolean } | null>(null);
 	let youreUpTimer: ReturnType<typeof setTimeout> | undefined;
 	// Plain, not $state: only `sync` reads it, to see the current entry CHANGE.
 	let lastCurrentId: string | null = null;
@@ -139,7 +140,7 @@
 		);
 	}
 	// On Queue the card already says it (an owner ruling), so the flood and its announcement are for every other tab.
-	const floodHere = $derived(!!youreUp && page.url.pathname !== '/queue');
+	const floodHere = $derived(!!youreUp && (!youreUp.mine || page.url.pathname !== '/queue'));
 
 	/* "YOUR SONG DIDN'T PLAY" (proposal 11) takes the same slot, on any tab, and only on the failed singer's phone. It
 	   stays until they act or close it; it goes by itself once the turn is no longer held (a Try again or a Pick another
@@ -185,16 +186,22 @@
 				entries: room.entries,
 				meId: me
 			});
-			if (me && room.entries.some((e) => e.singerId === me && (e.status === 'queued' || e.status === 'playing')))
+			if (
+				me &&
+				room.entries.some(
+					(e) => (e.singerId === me || e.forRoom) && (e.status === 'queued' || e.status === 'playing')
+				)
+			)
 				loadFlood();
 			// The song moved on (a skip during the sheet): what it said is no longer true.
 			if (youreUp && youreUp.id !== room.playback.currentEntryId) dismissYoureUp();
 			// Not while a new turn waits to start: the frame that says it started is the one that announces it.
 			if (started || !room.playback.currentEntryId) lastCurrentId = room.playback.currentEntryId;
 			if (mine) {
-				youreUp = { id: mine.id, title: title ?? '', color: singerColor ?? SINGER_COLORS[0] };
+				const own = mine.singerId === me;
+				youreUp = { id: mine.id, title: title ?? '', color: singerColor ?? SINGER_COLORS[0], mine: own, room: mine.forRoom };
 				// The SAME once-per-entry buzz as On deck's heads-up: a phone that buzzed with 30 s left stays still now.
-				buzzOnce(mine.id, navigator.vibrate?.bind(navigator));
+				if (own) buzzOnce(mine.id, navigator.vibrate?.bind(navigator));
 				clearTimeout(youreUpTimer);
 				youreUpTimer = setTimeout(dismissYoureUp, youreUpMs(room.settings.room));
 			}
@@ -626,7 +633,7 @@
 		for a region inserted with its text already in it. It holds the words alone, so the announcement is "You're up,
 		<song>" and not "…, OK": the sheet's button sits outside it, and the sheet's own copy of the words is hidden from
 		assistive tech so they are not read twice. -->
-	<p class="vh" role="status" data-youre-up-live>{floodHere ? `${YOURE_UP}, ${youreUp?.title}` : ''}</p>
+	<p class="vh" role="status" data-youre-up-live>{floodHere ? `${youreUp?.room ? EVERYONES_UP : YOURE_UP}, ${youreUp?.title}` : ''}</p>
 	<p class="vh" role="status" data-didnt-play-live>
 		{didntPlay ? `${YOUR_SONG_DIDNT_PLAY}, ${didntPlay.title}` : ''}
 	</p>
@@ -645,6 +652,8 @@
 		<Flood
 			title={youreUp.title}
 			singerColor={youreUp.color}
+			mine={youreUp.mine}
+			room={youreUp.room}
 			entryId={youreUp.id}
 			mediaId={flood?.media?.id ?? null}
 			profile={flood?.media?.songProfile ?? null}

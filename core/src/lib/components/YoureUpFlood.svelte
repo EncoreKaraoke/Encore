@@ -7,7 +7,7 @@
 	   motion is the Web Animations API. */
 	import { MediaQuery } from 'svelte/reactivity';
 	import { MAX_KEY_SHIFT, type SongProfile } from '$lib/contract';
-	import { YOURE_UP } from '$lib/phrasing/turn-phrasing';
+	import { EVERYONES_UP, YOURE_UP } from '$lib/phrasing/turn-phrasing';
 	import { keyStepName } from '$lib/phrasing/row-action-names';
 	import { floodColors } from '$lib/youre-up';
 	import { liveTune } from '$lib/live-tune.svelte';
@@ -19,7 +19,11 @@
 	interface Props {
 		title: string;
 		singerColor: string;
-		/** The playing entry (this phone's own), and what the room says about it. */
+		/** This phone is the singer's, so it holds the controls. */
+		mine: boolean;
+		/** A song given to the room (proposal 41). */
+		room?: boolean;
+		/** The playing entry, and what the room says about it. */
 		entryId: string;
 		mediaId: string | null;
 		profile: SongProfile | null;
@@ -36,7 +40,7 @@
 	const tune = liveTune(() => ({
 		entryId: props.entryId,
 		mediaId: props.mediaId,
-		mine: true,
+		mine: props.mine,
 		serverKey: props.serverKey
 	}));
 	const facts = $derived(songFacts(props.profile, tune.keyShift));
@@ -124,15 +128,16 @@
 			style:line-height="1"
 			style:letter-spacing="-0.03em"
 		>
-			{YOURE_UP}
+			{props.room ? EVERYONES_UP : YOURE_UP}
 		</p>
 		<p style:margin="0" style:font-size="var(--type-lead)" style:font-weight="700" style:overflow-wrap="anywhere">
 			{props.title}
 		</p>
 	</div>
 
-	<!-- The card's two rows, in its order: Key with its words, then Guide. -->
-	<div
+	<!-- The card's two rows, in its order: Key with its words, then Guide. The singer's phone only: on a room song every
+		other phone gets the words alone. -->
+	{#if props.mine}<div
 		data-testid="flood-key"
 		style:display="flex"
 		style:align-items="center"
@@ -208,5 +213,5 @@
 		style:border="0"
 		style:background="transparent"
 		style:color="inherit"><Icon name="restart" size="1.5em" /></button
-	>
+	>{/if}
 </div>

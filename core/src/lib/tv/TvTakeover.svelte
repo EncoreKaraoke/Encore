@@ -14,7 +14,7 @@
 		type ServerEvent
 	} from '$lib/contract';
 	import { processStageLabelAscii } from '$lib/phrasing/process-phrasing';
-	import { UP_NEXT } from '$lib/phrasing/turn-phrasing';
+	import { EVERYONES_UP_ASCII, UP_NEXT } from '$lib/phrasing/turn-phrasing';
 	import { waitingProgress, PROCESS_STEPS } from '$lib/tv/screen';
 	import Icon from '$lib/ui/Icon.svelte';
 
@@ -73,11 +73,18 @@
 			{@const stop = nearestPaletteStop(singerColor(handoff.entry.singerId) ?? SINGER_COLORS[0])}
 			<!-- ONE BAND in the singer's colour across the stage (redesign step 8), inked in the stop's certified on_fill. -->
 			<div class="interstitial takeover band state-next" style="--band:{stop.fill};--on-band:{stop.on_fill}">
-				<div class="up-label">{handoff.label}</div>
-				<div class="up-name hero-name">{singerName(handoff.entry.singerId)}</div>
-				<div class="up-song">
-					{d.title}{#if d.artist}<span class="up-artist-inline">{'\u00a0- '}{d.artist}</span>{/if}
-				</div>
+				{#if handoff.entry.forRoom}
+					<!-- The room's song (proposal 41): the song is the hero, and whose turn it is the small line. -->
+					<div class="up-label">{EVERYONES_UP_ASCII}</div>
+					<div class="up-name hero-name">{d.title}</div>
+					<div class="up-song">from {singerName(handoff.entry.singerId)}</div>
+				{:else}
+					<div class="up-label">{handoff.label}</div>
+					<div class="up-name hero-name">{singerName(handoff.entry.singerId)}</div>
+					<div class="up-song">
+						{d.title}{#if d.artist}<span class="up-artist-inline">{'\u00a0- '}{d.artist}</span>{/if}
+					</div>
+				{/if}
 			</div>
 		{:else if cardKind === 'error' && skipNext}
 			<!-- A TURN CHANGE, not an alarm (#1430): what went, then whose turn it is, in the next singer's band. -->
