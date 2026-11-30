@@ -1853,8 +1853,9 @@ const SCENARIOS: Record<string, Make> = {
 			name: 'tv-reaction-lane',
 			what: 'TV 1920x1080 @300% lyrics: two fans’ cheers floating up from the bottom at random x, swaying, 800 ms apart from each disc’s first frame, under the lyrics and the corner (rise, --rise-ms; sway, --sway-ms)',
 			stepMs: 80,
-			// 0.4, not 0.5: the GIF is the whole stage now, and at 0.5 its real-time recording ran past the 1.5 MB cap.
-			scale: 0.4,
+			// The whole stage at 0.28: with no frames lost to the lyrics fade (#1068), the real-time GIF holds ~45% more
+			// frames, and at 0.4 it ran past the 1.5 MB cap.
+			scale: 0.28,
 			columns: 12,
 			open: async (opts) => {
 				if (!fans) {
