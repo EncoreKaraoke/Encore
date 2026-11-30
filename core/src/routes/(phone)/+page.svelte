@@ -680,7 +680,7 @@
 			{:else if searchActive && showSkeleton}
 				<SkeletonRows flat label="Searching…" />
 			{:else if searchActive}
-				<!-- Search-scoped, and ABOVE `Ready to sing` where it has always been: a song already being made is the
+				<!-- Search-scoped, and ABOVE `Ready` where it has always been: a song already being made is the
 						answer to the query the guest just typed, so it belongs with the answers. See `processingRows`. -->
 				{#if processingRows.length}
 					<!-- A heading is a claim about what follows: "Making karaoke…" only while some row really is being made. -->
@@ -721,7 +721,7 @@
 
 				<!-- Every heading here is gated on having rows: a group heading is a claim about what follows it. -->
 				{#if readyResults.length}
-					<h2 class="grouphead" tabindex="-1">Ready to sing</h2>
+					<h2 class="grouphead" tabindex="-1">Ready</h2>
 					{#each readyView.shown as m (m.id)}
 						<SongRow {...rowMeta(m)} flat readiness="ready" inQueue={inMyQueue(m.id)} onadd={() => addSong(m.id)} />
 					{/each}

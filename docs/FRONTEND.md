@@ -1324,7 +1324,7 @@ box, and making the song from the results binds the save to it again by its orig
 still no browse mode on this column, no `?browse=1` and no history entry for a search, so Back always means leave the
 room — and clearing the field lands on the empty box rather than restoring a second view.
 
-With a query, in order: `Making karaoke…`, `Ready to sing`, `Needs karaoke`, `Can't make this one right now` /
+With a query, in order: `Making karaoke…`, `Ready` (the chip's and the row pill's word, #1503), `Needs karaoke`, `Can't make this one right now` /
 `Can't make these right now`, the widen escape hatch, then at most one zero-state. Every heading is gated on having
 rows, because a group heading is a claim about what follows it.
 

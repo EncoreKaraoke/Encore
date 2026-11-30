@@ -63,14 +63,14 @@ test('Songs opens on its Ready shelf; typing searches instead, and clearing brin
 		await expect(phone.locator(SEL.libraryCount)).toHaveText(/1 song/);
 
 		// A ROW BORN READY MOUNTS NO LIVE REGION: the pill is there, and no polite region beside it says it again.
-		await expect(phone.getByText('Karaoke ready')).toHaveCount(1);
-		expect(await phone.locator('[role="status"]').allTextContents()).not.toContain('Karaoke ready');
+		await expect(phone.locator(`.shelf ${SEL.songRow}`).getByText('Ready', { exact: true })).toHaveCount(1);
+		expect(await phone.locator('[role="status"]').allTextContents()).not.toContain('Ready');
 
 		// Typing searches everything: the chips and the shelf step aside for the result groups.
 		await phone.locator(SEL.search).fill(row.title.split(/\s+/)[0]!);
 		await expect(phone.locator(SEL.shelfChip)).toHaveCount(0);
 		await expect(phone.locator('.shelf')).toHaveCount(0);
-		await expect(phone.getByRole('heading', { name: 'Ready to sing' })).toBeVisible();
+		await expect(phone.getByRole('heading', { name: 'Ready', exact: true })).toBeVisible();
 
 		// The field's own X lands back on the shelf, Ready still pressed.
 		await phone.locator(SEL.clearSearch).click();
