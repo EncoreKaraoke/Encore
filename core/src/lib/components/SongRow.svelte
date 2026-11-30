@@ -212,11 +212,11 @@
 			]}
 		>
 			{#if flat}
-				<!-- The song's cover, 44 px square (#1465). The box and its ▶ mark are there from the first frame, so an image
-					arriving late, or never, moves nothing; a failed image hides and the mark shows (`hideIfBroken`). -->
+				<!-- The song's cover, 44 px square (#1465). The box and its note are there from the first frame, so an image
+					arriving late, or never, moves nothing; /api/thumb answers a failed cover with a blank pixel, so the note shows. -->
 				<Item.Media
 					><span class="cover"
-						><span class="ph"><Icon name="play" /></span>{#if thumbSrc}<img
+						><span class="ph"><Icon name="note" /></span>{#if thumbSrc}<img
 								src={thumbSrc}
 								alt=""
 								loading="lazy"
@@ -564,6 +564,11 @@
 		background: linear-gradient(135deg, var(--track-bg), var(--card));
 		display: grid;
 		place-items: center;
+	}
+	/* Muted theme ink, not the frame's photo-overlay white: an empty square is a placeholder, not a control. */
+	.cover .ph {
+		color: var(--ink-dim);
+		opacity: 0.5;
 	}
 	.cover img {
 		position: absolute;

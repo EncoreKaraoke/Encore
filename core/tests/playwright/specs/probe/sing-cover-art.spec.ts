@@ -1,5 +1,5 @@
 // Cover art on Sing rows (#1465). A flat row reserves a 44 px square from its first frame, so the cover arriving late
-// moves nothing (CLS 0); a cover core cannot serve shows the ▶ mark, not a broken glyph; the search skeleton reserves the same
+// moves nothing (CLS 0); a cover core cannot serve shows the note, not a broken glyph; the search skeleton reserves the same
 // square. Hermetic: core searches the seeded YouTube songs, and the browser's copy of /api/search gives two of them a
 // cover URL on the proxy's allowed host. This page answers the good one late; the broken one goes to core, which
 // cannot fetch it with no route out and answers with its blank pixel. See
@@ -94,7 +94,7 @@ test('a cover lands in its reserved square with no layout shift, and a broken on
 	);
 	expect(shifts, 'the cover arriving shifted the layout').toEqual([]);
 
-	// A cover core cannot fetch comes back as its blank pixel, so the square shows the ▶ mark, never a broken glyph.
+	// A cover core cannot fetch comes back as its blank pixel, so the square shows the note, never a broken glyph.
 	await expect
 		.poll(
 			() =>
