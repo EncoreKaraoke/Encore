@@ -7,7 +7,7 @@
 	   motion is the Web Animations API. */
 	import { MediaQuery } from 'svelte/reactivity';
 	import { MAX_KEY_SHIFT, type SongProfile } from '$lib/contract';
-	import { YOURE_UP } from '$lib/phrasing/turn-phrasing';
+	import { EVERYONES_UP, YOURE_UP } from '$lib/phrasing/turn-phrasing';
 	import { keyStepName } from '$lib/phrasing/row-action-names';
 	import { floodColors } from '$lib/youre-up';
 	import { liveTune } from '$lib/live-tune.svelte';
@@ -19,7 +19,11 @@
 	interface Props {
 		title: string;
 		singerColor: string;
-		/** The playing entry (this phone's own), and what the room says about it. */
+		/** This phone is the singer's, so it holds the controls. */
+		mine: boolean;
+		/** A song given to the room (proposal 41). */
+		room?: boolean;
+		/** The playing entry, and what the room says about it. */
 		entryId: string;
 		mediaId: string | null;
 		profile: SongProfile | null;
@@ -36,7 +40,7 @@
 	const tune = liveTune(() => ({
 		entryId: props.entryId,
 		mediaId: props.mediaId,
-		mine: true,
+		mine: props.mine,
 		serverKey: props.serverKey
 	}));
 	const facts = $derived(songFacts(props.profile, tune.keyShift));
@@ -124,89 +128,90 @@
 			style:line-height="1"
 			style:letter-spacing="-0.03em"
 		>
-			{YOURE_UP}
+			{props.room ? EVERYONES_UP : YOURE_UP}
 		</p>
 		<p style:margin="0" style:font-size="var(--type-lead)" style:font-weight="700" style:overflow-wrap="anywhere">
 			{props.title}
 		</p>
 	</div>
 
-	<!-- The card's two rows, in its order: Key with its words, then Guide. -->
-	<div
-		data-testid="flood-key"
-		style:display="flex"
-		style:align-items="center"
-		style:justify-content="space-between"
-		style:gap="var(--step-12)"
-		style:min-height="56px"
-		style:border-top={rule}
-	>
-		<span>
-			<span class="control-label">{facts.keyLabel}</span>
-			<small style:display="block" style:font-size="var(--type-meta)" style:font-weight="600"
-				>{keyWords || 'Original'}</small
-			>
-		</span>
-		<div style:display="flex" style:gap="var(--step-8)">
-			<Button
-				size="tap"
-				variant="keycap"
-				disabled={!props.keyAvailable || tune.keyShift <= -MAX_KEY_SHIFT}
-				aria-label={keyStepName(-1, props.title)}
-				onclick={() => tune.stepKey(-1)}><Icon name="minus" /></Button
-			>
-			<Button
-				size="tap"
-				variant="keycap"
-				disabled={!props.keyAvailable || tune.keyShift >= MAX_KEY_SHIFT}
-				aria-label={keyStepName(1, props.title)}
-				onclick={() => tune.stepKey(1)}><Icon name="plus" /></Button
-			>
+	<!-- The card's two rows, in its order: Key with its words, then Guide. The singer's phone only: on a room song every
+		other phone gets the words alone. -->
+	{#if props.mine}<div
+			data-testid="flood-key"
+			style:display="flex"
+			style:align-items="center"
+			style:justify-content="space-between"
+			style:gap="var(--step-12)"
+			style:min-height="56px"
+			style:border-top={rule}
+		>
+			<span>
+				<span class="control-label">{facts.keyLabel}</span>
+				<small style:display="block" style:font-size="var(--type-meta)" style:font-weight="600"
+					>{keyWords || 'Original'}</small
+				>
+			</span>
+			<div style:display="flex" style:gap="var(--step-8)">
+				<Button
+					size="tap"
+					variant="keycap"
+					disabled={!props.keyAvailable || tune.keyShift <= -MAX_KEY_SHIFT}
+					aria-label={keyStepName(-1, props.title)}
+					onclick={() => tune.stepKey(-1)}><Icon name="minus" /></Button
+				>
+				<Button
+					size="tap"
+					variant="keycap"
+					disabled={!props.keyAvailable || tune.keyShift >= MAX_KEY_SHIFT}
+					aria-label={keyStepName(1, props.title)}
+					onclick={() => tune.stepKey(1)}><Icon name="plus" /></Button
+				>
+			</div>
 		</div>
-	</div>
-	<div
-		data-testid="flood-guide"
-		style:display="flex"
-		style:align-items="center"
-		style:justify-content="space-between"
-		style:gap="var(--step-12)"
-		style:min-height="56px"
-		style:border-top={rule}
-	>
-		<span class="control-label">Guide</span>
-		<GuideSegments
-			level={props.guideLevel}
-			scope={props.entryId}
-			disabled={!props.guideAvailable}
-			onpick={tune.guidePick}
-			moreId={moreId}
-			moreOpen={guideMore}
-			onmore={toggleMore}
-		/>
-	</div>
-	{#if guideMore && props.guideAvailable && GuideMore}
-		<GuideMore
-			id={moreId}
-			level={props.guideLevel}
-			scope={props.entryId}
-			onset={tune.guidePick}
-			onclose={() => (guideMore = false)}
-		/>
-	{/if}
+		<div
+			data-testid="flood-guide"
+			style:display="flex"
+			style:align-items="center"
+			style:justify-content="space-between"
+			style:gap="var(--step-12)"
+			style:min-height="56px"
+			style:border-top={rule}
+		>
+			<span class="control-label">Guide</span>
+			<GuideSegments
+				level={props.guideLevel}
+				scope={props.entryId}
+				disabled={!props.guideAvailable}
+				onpick={tune.guidePick}
+				moreId={moreId}
+				moreOpen={guideMore}
+				onmore={toggleMore}
+			/>
+		</div>
+		{#if guideMore && props.guideAvailable && GuideMore}
+			<GuideMore
+				id={moreId}
+				level={props.guideLevel}
+				scope={props.entryId}
+				onset={tune.guidePick}
+				onclose={() => (guideMore = false)}
+			/>
+		{/if}
 
-	<!-- Queue's restart mark (#1468), in the flood's ink. -->
-	<button
-		type="button"
-		aria-label="Restart"
-		onclick={props.onrestart}
-		style:align-self="center"
-		style:display="grid"
-		style:place-items="center"
-		style:min-width="var(--tap)"
-		style:min-height="var(--tap)"
-		style:margin-top="var(--step-8)"
-		style:border="0"
-		style:background="transparent"
-		style:color="inherit"><Icon name="restart" size="1.5em" /></button
-	>
+		<!-- Queue's restart mark (#1468), in the flood's ink. -->
+		<button
+			type="button"
+			aria-label="Restart"
+			onclick={props.onrestart}
+			style:align-self="center"
+			style:display="grid"
+			style:place-items="center"
+			style:min-width="var(--tap)"
+			style:min-height="var(--tap)"
+			style:margin-top="var(--step-8)"
+			style:border="0"
+			style:background="transparent"
+			style:color="inherit"><Icon name="restart" size="1.5em" /></button
+		>{/if}
 </div>

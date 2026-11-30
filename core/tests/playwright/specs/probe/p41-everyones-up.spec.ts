@@ -70,12 +70,14 @@ test('the TV says Everyone’s up, from Theo, lights every row and keeps Theo’
 		await toggle.click();
 		await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
-		// Maya's song ends: Theo's turn comes up as the room's.
+		// Every phone on Sing: Ana sang nothing tonight, Maya is at 320, Theo is the singer.
+		const ana = await world.openPhone('Ana');
+		await maya.setViewportSize({ width: 320, height: 640 });
+		for (const p of [ana, maya, theo]) await p.goto('/');
+
+		// Maya's song ends: Theo's turn comes up as the room's, on the TV and every phone at once.
 		await sendPlayerCommand(maya, { cmd: 'skip' });
-		for (const [page, name] of [
-			[tv, 'tv-1920-card'],
-			[copy, 'tv-1280-card']
-		] as const) {
+		const tvCard = async (page: Page, name: string) => {
 			const card = page.locator(`${SEL.takeoverShown} ${SEL.stateNext}`);
 			await expect(card).toBeVisible({ timeout: 20_000 });
 			await expect(card.locator(SEL.upLabel)).toHaveText("Everyone's up");
@@ -83,7 +85,25 @@ test('the TV says Everyone’s up, from Theo, lights every row and keeps Theo’
 			await expect(card.locator('.up-song')).toHaveText('from Theo');
 			await card.evaluate((el) => Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished)));
 			await shoot(page, name);
-		}
+		};
+		// The same words on every phone; only the singer's holds the Key and Guide rows.
+		const sheet = async (page: Page, name: string, controls: boolean) => {
+			const flood = page.getByTestId('youre-up-flood');
+			await expect(flood).toBeVisible({ timeout: 20_000 });
+			await expect(flood).toContainText('Everyone’s up');
+			await expect(flood).toContainText(/believin/i);
+			await expect(flood.getByTestId('flood-key')).toHaveCount(controls ? 1 : 0);
+			await expect(page.locator('[data-youre-up-live]')).toHaveText(/^Everyone’s up, /);
+			await flood.evaluate((el) => Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+			await shoot(page, name);
+		};
+		await Promise.all([
+			tvCard(tv, 'tv-1920-card'),
+			tvCard(copy, 'tv-1280-card'),
+			sheet(ana, 'phone-390-everyone', false),
+			sheet(maya, 'phone-320-everyone', false),
+			sheet(theo, 'phone-390-singer', true)
+		]);
 
 		// The song: every row the room's, one cue over the first line, and the word in Theo's colour, not the gold.
 		await expect(tv.locator(SEL.lyricsRowCurrent)).toBeVisible({ timeout: 30_000 });
