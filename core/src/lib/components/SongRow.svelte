@@ -588,23 +588,27 @@
 	}
 
 	/* The make key is the add key's `+` with a sparkle badge on its corner (#1503): one shape for "add me", and the
-	   badge alone says this one gets made first. Sized in em, so it scales with the text; its ground cuts it out of the
-	   key's ring. */
+	   badge alone says this one gets made first. Sized in px, as the key is: in em it grew with large text and covered
+	   the `+` inside a key that does not grow. Its ground cuts it out of the key's ring. */
 	.row :global([data-testid='song-sing']) {
 		position: relative;
 		overflow: visible;
 	}
 	.make-mark {
 		position: absolute;
-		top: -0.35em;
-		right: -0.35em;
+		top: -6px;
+		right: -6px;
 		display: grid;
 		place-items: center;
-		font-size: 0.7em;
-		width: 1.6em;
-		height: 1.6em;
+		width: 20px;
+		height: 20px;
 		border-radius: 50%;
 		background: var(--card);
+	}
+	/* The Button sizes every svg inside it in rem; the badge's glyph keeps the badge's size. */
+	.make-mark :global(svg) {
+		width: 14px;
+		height: 14px;
 	}
 	.flat .make-mark {
 		background: var(--role-ground);
