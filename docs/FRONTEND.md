@@ -916,7 +916,8 @@ modal `<dialog>` at the bottom with all 16 reactions in a 4×4 grid and ✕, no 
 tray's place: the tray and its 6 s timer close as it opens, a tap sends and keeps it open for another, and ✕, Esc or
 a tap on the backdrop closes it with focus back on the Cheer key. It closes with the tray's own conditions too (a
 song change, the link down, your own song). The list is `REACTIONS` in the contract, which is also the server's
-allowlist; the rate limit is unchanged. The tray's four pictures ship with the page; the other twelve
+allowlist; the rate limit is unchanged. The tray's four pictures ship with the page as hashed files (`?no-inline`),
+not data URLs in its JS, and the service worker precaches them, so they draw on first use and offline (#1551); the other twelve
 (`assets/reactions/more/`) and the sheet itself load on first use, so `/tv` carries only the one lazy import (#1467). The sheet's CSS rides in that chunk (`css="injected"`): as a
 stylesheet, SvelteKit would link it on every phone route up front (#1505).
 `cheer-picker` holds the sheet, the focus return, the tap floor and a sheet-only cheer reaching the TV.
