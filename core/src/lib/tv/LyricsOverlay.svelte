@@ -248,7 +248,7 @@
 	const lineIdx = $derived(doc ? activeLineIndex(doc.lines, cuePos) : -1);
 	const curLine = $derived(doc && lineIdx >= 0 ? doc.lines[lineIdx] : null);
 	const ballWord = $derived(curLine ? activeWordIndex(curLine, cuePos) : -1);
-	// The chorus (proposal 38): its rows take the room's colour, and "Everyone" stands over the row that opens each
+	// The chorus (proposal 38): its rows take the room's colour, and "Chorus" stands over the row that opens each
 	// time it comes round, from the line before until that row starts. See docs/FRONTEND.md#the-chorus.
 	const chorusRows = $derived(chorus && doc ? chorusLines(doc.lines) : new Set<number>());
 	const opensChorus = (i: number) => chorusRows.has(i) && !chorusRows.has(i - 1);
@@ -409,7 +409,7 @@
 					>
 						{#if opensChorus(i)}
 							<!-- Out of flow, in the leading above the row, so showing it moves nothing. -->
-							<span class={['everyone', { on: i === cueRow }]}>Everyone</span>
+							<span class={['chorus-cue', { on: i === cueRow }]}>Chorus</span>
 						{/if}
 						{#if i === lineIdx && l.words.length && wordLevel && wipesWords(l)}
 							{#each l.words as w, wi (wi)}
@@ -651,7 +651,7 @@
 		color: var(--reel-current);
 	}
 	/* Centred in the leading between this row and the one above, at the second script's size. */
-	.everyone {
+	.chorus-cue {
 		position: absolute;
 		top: 0;
 		left: 50%;
@@ -663,7 +663,7 @@
 		opacity: 0;
 		pointer-events: none;
 	}
-	.everyone.on {
+	.chorus-cue.on {
 		opacity: 1;
 	}
 	/* `line` says nothing about position within the lyric, the honest reading when word timings are patchy (measured
@@ -725,7 +725,7 @@
 		.word {
 			transition: color var(--motion-fast) linear;
 		}
-		.everyone {
+		.chorus-cue {
 			transition: opacity var(--motion-base) ease;
 		}
 		/* The line-to-line transform slides the WHOLE full-width column — the most vestibular-triggering motion on
