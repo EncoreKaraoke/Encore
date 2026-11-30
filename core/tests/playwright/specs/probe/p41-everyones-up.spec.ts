@@ -1,8 +1,9 @@
 // "Everyone's up" (proposal 41, PR 2), on the TV. Theo makes his waiting song everyone's; Maya's song ends. The TV's
 // card reads "Everyone's up", the song, then "from Theo", and moves nothing. Then every lyric row takes the room's
 // gold, one "Everyone" cue stands over the first line, and the active word keeps Theo's colour. The Up next board
-// says "Everyone" for that turn. `P41_OUT=<dir>` writes the frames (TV 1920 and 1280).
-import { mkdirSync } from 'node:fs';
+// says "Everyone" for that turn. `P41_OUT=<dir>` writes the frames (TV 1920 and 1280), the TV's recording and
+// `gif-start.txt`, the second in it where the skip lands, so the GIF can start there.
+import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Browser, Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
@@ -17,10 +18,12 @@ if (OUT) mkdirSync(OUT, { recursive: true });
 const SECS = 60;
 test.use({ demoLibrary: [DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })), { scope: 'test' }] });
 
+let recordedAt = 0;
 async function screen(browser: Browser, world: World, width: number, height: number, real: boolean): Promise<Page> {
 	// With P41_OUT the real TV is recorded too, for the card-and-first-line GIF.
 	const recordVideo = OUT && real ? { dir: OUT, size: { width: 960, height: 540 } } : undefined;
 	const ctx = await browser.newContext({ viewport: { width, height }, baseURL: world.baseURL, recordVideo });
+	if (recordVideo) recordedAt = Date.now();
 	if (real) await ctx.addCookies([world.tvCookie]);
 	const page = await ctx.newPage();
 	await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
@@ -71,10 +74,15 @@ test('the TV says Everyone’s up, from Theo, lights every row and keeps Theo’
 
 		// Every phone on Sing: Ana sang nothing tonight, Maya is at 320, Theo is the singer.
 		const ana = await world.openPhone('Ana');
+		const lee = await world.openPhone('Lee');
 		await maya.setViewportSize({ width: 320, height: 640 });
-		for (const p of [ana, maya, theo]) await p.goto('/');
+		await lee.setViewportSize({ width: 320, height: 640 });
+		for (const p of [ana, maya, theo, lee]) await p.goto('/');
+		// Lee reads at 200% text, the browser's text-only zoom, as less-text.spec.ts does it.
+		await lee.evaluate(() => document.documentElement.style.setProperty('font-size', '32px'));
 
 		// Maya's song ends: Theo's turn comes up as the room's, on the TV and every phone at once.
+		if (OUT) writeFileSync(`${OUT}/gif-start.txt`, String(Math.max(0, (Date.now() - recordedAt) / 1000 - 0.3)));
 		await sendPlayerCommand(maya, { cmd: 'skip' });
 		const tvCard = async (page: Page, name: string) => {
 			const card = page.locator(`${SEL.takeoverShown} ${SEL.stateNext}`);
@@ -101,6 +109,7 @@ test('the TV says Everyone’s up, from Theo, lights every row and keeps Theo’
 			tvCard(copy, 'tv-1280-card'),
 			sheet(ana, 'phone-390-everyone', false),
 			sheet(maya, 'phone-320-everyone', false),
+			sheet(lee, 'phone-320-200-everyone', false),
 			sheet(theo, 'phone-390-singer', true)
 		]);
 
