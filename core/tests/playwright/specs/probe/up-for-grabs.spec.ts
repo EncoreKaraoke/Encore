@@ -5,7 +5,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome } from '../../world/actors';
+import { openBrowseFromHome, queueReady, readySong } from '../../world/actors';
 import { GRABS, clearQueue, helloSync, seedGrabs as seed } from '../../world/grabs';
 import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -186,35 +186,46 @@ test('a song on and nothing queued: "Nobody\'s up next" offers the other songs, 
 }) => {
 	test.setTimeout(180_000);
 	await seed(world);
-	const tv = await world.openTv();
-	const ana = await world.openPhone('Ana');
-	await ana.goto('/queue');
-	const list = ana.locator(PHONE_GRABS);
-	await expect(list.locator('.g-title')).toHaveCount(3, { timeout: 15_000 });
-	const first = (await list.locator('.g-title').first().textContent())!;
-	await list.getByRole('button', { name: 'Sing it' }).first().click();
+	// The seeded songs are stub files the TV cannot play, so the song on stage is a demo track the fake worker makes.
+	const worker = await startFakeWorker(world, { seconds: 60 });
+	try {
+		const tv = await world.openTv();
+		const ana = await world.openPhone('Ana');
+		await readySong(world, ana, 'caroline');
+		await queueReady(ana, 'caroline');
+		await expect(tv.locator(SEL.lyricsRowCurrent)).toBeVisible({ timeout: 30_000 });
 
-	// Ana's song is on and nobody is after it: the Queue still offers songs, never the one playing.
-	await expect(ana.getByText("Nobody's up next")).toBeVisible({ timeout: 15_000 });
-	await expect(list.locator('.g-title').first()).toBeVisible({ timeout: 15_000 });
-	expect(await list.locator('.g-title').allTextContents()).not.toContain(first);
-	// The TV is on stage: the lobby, and its row, are not drawn.
-	await expect(tv.locator('.lobby')).toHaveCount(0);
-	await expect(tv.locator(GRABS)).toHaveCount(0);
-	if (shots) {
-		mkdirSync(shots, { recursive: true });
+		// Ana's song is on and nobody is after it: every Queue still offers the room's songs, never the one playing.
+		// Theo is not singing, so his Queue is the empty state alone.
+		const theo = await world.openPhone('Theo');
+		for (const p of [ana, theo]) {
+			await p.goto('/queue');
+			await expect(p.getByText("Nobody's up next")).toBeVisible({ timeout: 15_000 });
+			const titles = p.locator(PHONE_GRABS).locator('.g-title');
+			await expect(titles).toHaveText(['Song 1', 'Song 2', 'Song 3'], { timeout: 15_000 });
+		}
+		// The TV is on stage: the lobby, and its row, are not drawn.
+		await expect(tv.locator('.lobby')).toHaveCount(0);
+		await expect(tv.locator(GRABS)).toHaveCount(0);
+		if (shots) mkdirSync(shots, { recursive: true });
 		for (const [w, h, big] of [
 			[390, 844, false],
 			[320, 568, false],
 			[320, 568, true]
 		] as const) {
-			await ana.setViewportSize({ width: w, height: h });
+			await theo.setViewportSize({ width: w, height: h });
 			// 200% text, the browser's text-only zoom, as less-text.spec.ts does it.
-			await ana.evaluate((on) => document.documentElement.style.setProperty('font-size', on ? '32px' : ''), big);
-			const fits = await ana.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+			await theo.evaluate((on) => document.documentElement.style.setProperty('font-size', on ? '32px' : ''), big);
+			const fits = await theo.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 			expect(fits, `the queue scrolls sideways at ${w}${big ? ' at 200%' : ''}`).toBe(true);
-			await ana.screenshot({ path: join(shots, `phone-nobody-up-next-${w}${big ? '-200' : ''}.png`) });
+			const sing = theo.locator(PHONE_GRABS).getByRole('button', { name: 'Sing it' }).first();
+			expect((await sing.boundingBox())!.height, `Sing it is a 44 px target at ${w}`).toBeGreaterThanOrEqual(44);
+			await sing.scrollIntoViewIfNeeded();
+			if (shots) await theo.screenshot({ path: join(shots, `phone-nobody-up-next-${w}${big ? '-200' : ''}.png`) });
 		}
+		if (shots) await tv.screenshot({ path: join(shots, 'tv-stage-no-row-1920.png') });
+	} finally {
+		await worker.stop();
 	}
 });
 
