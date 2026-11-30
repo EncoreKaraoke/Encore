@@ -589,29 +589,22 @@
 
 	/* The make key is the add key's `+` with a sparkle badge on its corner (#1503): one shape for "add me", and the
 	   badge alone says this one gets made first. Sized in px, as the key is: in em it grew with large text and covered
-	   the `+` inside a key that does not grow. Its ground cuts it out of the key's ring. */
+	   the `+` inside a key that does not grow. Its ground cuts it out of the key's ring: the flat row's, as every phone
+	   caller draws the flat row. The svg size beats the Button's rem size for every svg inside it. */
 	.row :global([data-testid='song-sing']) {
 		position: relative;
-		overflow: visible;
 	}
 	.make-mark {
 		position: absolute;
 		top: -6px;
 		right: -6px;
-		display: grid;
-		place-items: center;
-		width: 20px;
-		height: 20px;
+		padding: 3px;
 		border-radius: 50%;
-		background: var(--card);
+		background: var(--role-ground);
 	}
-	/* The Button sizes every svg inside it in rem; the badge's glyph keeps the badge's size. */
 	.make-mark :global(svg) {
 		width: 14px;
 		height: 14px;
-	}
-	.flat .make-mark {
-		background: var(--role-ground);
 	}
 
 	/* The flat row's cover: one tap target square, the same box the flat skeleton's `cover` variant reserves. */

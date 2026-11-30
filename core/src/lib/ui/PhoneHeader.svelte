@@ -73,7 +73,7 @@
 		margin-right: -10px;
 	}
 	/* Your colour, your initial, and a ring of your colour round it, as the TV rings a guest (#1503), so it reads as
-	   "me". The colour arrives as `--singer`; the ground-coloured gap is what makes the ring a ring. */
+	   "me". The colour arrives as `--singer`; the outline's offset is the gap that makes the ring a ring. */
 	.avatar {
 		display: grid;
 		place-items: center;
@@ -81,9 +81,8 @@
 		height: 32px;
 		border-radius: 50%;
 		background: var(--singer);
-		box-shadow:
-			0 0 0 2px var(--role-ground),
-			0 0 0 4px var(--singer);
+		outline: 2px solid var(--singer);
+		outline-offset: 2px;
 		color: var(--role-ground);
 		font-weight: 800;
 		font-size: var(--ph-text-sm);
