@@ -13,6 +13,7 @@ import os
 import platform
 import shutil
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 
@@ -376,6 +377,9 @@ class Profile:
     #: torch threads for the pyannote models (whisperx's VAD, the diarizer) under `mlrt.threads_for`; 0 runs
     #: them at `threads` (`resolve_vad_threads`).
     vad_threads: Jobs = Jobs(0, "the process value")
+    #: True when the warm-up times the VAD at `vad_thread_candidates` and replaces `vad_threads`' fallback
+    #: pick with the fastest (proposal 40): auto on CPU, warm-up on, and neither thread count set by hand.
+    measure_vad: bool = False
 
     def separator_share(self, running: int) -> int:
         """A separator's OMP threads, given how many jobs are running as it starts (itself included). A song
@@ -426,9 +430,34 @@ def resolve_vad_threads(vad_threads: int | None, *, threads: int | None, device:
         return Jobs(threads, f"explicitly configured {threads} (ENCORE_THREADS)")
     if device != "cpu":
         return Jobs(0, f"auto ({device}: the work is on the accelerator)")
-    # shortcut: tuned on one 32-core aarch64 box; proposal 40's PR 2 measures it at boot instead.
+    # The fallback when the warm-up is off; with it on, `measured_vad_threads` replaces this at boot.
     picked = max(1, min(VAD_THREADS_CAP, cores // 2))
     return Jobs(picked, f"auto {picked} (half the {cores} cores, at most {VAD_THREADS_CAP})")
+
+
+#: Timings within this fraction of the fastest are a tie, and a tie goes to fewer threads: a lighter VAD
+#: leaves cores to a separator child running beside it.
+VAD_TIE = 0.05
+
+
+def vad_thread_candidates(cores: int) -> tuple[int, ...]:
+    """The thread counts the boot measurement times the VAD at: a quarter, half and all of the cores."""
+    return tuple(sorted({max(1, cores // 4), max(1, cores // 2), max(1, cores)}))
+
+
+def vad_timing_turned(timings: Mapping[int, float]) -> bool:
+    """True once the count just timed (counts go up) is slower than the best so far by more than a tie: past
+    the knee the VAD only gets slower, and on a busy box the all-cores pass is the one that costs ~30 s."""
+    *_, last = timings.values()
+    return last > min(timings.values()) * (1 + VAD_TIE)
+
+
+def measured_vad_threads(timings: Mapping[int, float]) -> Jobs:
+    """The fastest of the timed counts, a tie going to fewer threads, with every timing in the `why`."""
+    best = min(timings.values())
+    picked = min(count for count, took in timings.items() if took <= best * (1 + VAD_TIE))
+    said = ", ".join(f"{count}: {took:.1f} s" for count, took in sorted(timings.items()))
+    return Jobs(picked, f"measured at boot ({said})")
 
 
 def resolve_profile(
@@ -491,7 +520,8 @@ def resolve_profile(
         warm_separator, device=device, free_ram_gb=free_ram_gb, workers=profile.demucs_share(1)
     )
     vad = resolve_vad_threads(vad_threads, threads=threads, device=device, cores=n)
-    return replace(profile, warm_separator=kept, vad_threads=vad)
+    measure = not vad_threads and not threads and device == "cpu" and bool(profile.warmup.count)
+    return replace(profile, warm_separator=kept, vad_threads=vad, measure_vad=measure)
 
 
 def apply_threads(threads: int) -> int | None:

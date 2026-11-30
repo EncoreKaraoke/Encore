@@ -1067,12 +1067,24 @@ The pick (`hardware.resolve_vad_threads`), first that applies:
 | `ENCORE_VAD_THREADS` | that count, for the pyannote models alone |
 | `ENCORE_THREADS` | that count: it sets every model, as before |
 | a GPU or MPS device | torch's own: the work is on the accelerator |
-| CPU, auto | half the cores, at most 16 (`VAD_THREADS_CAP`) |
+| CPU, auto, warm-up on | **measured at boot** (below), half the cores at most 16 until then |
+| CPU, auto, warm-up off | half the cores, at most 16 (`VAD_THREADS_CAP`) |
 
-The auto rule comes from one 32-core aarch64 box; proposal 40's second PR measures the pick at boot instead.
-Both variables are refused at boot unless they are positive integers. `Hello` sends `vadThreads`, `handSet`
-names it when it was set by hand, core stamps it on every attempt (`job_attempts.vad_threads`), and the speed
-page's settings list shows it beside the torch threads.
+**The boot measurement** (#1417) is the warm-up's last step, after whisper loads the VAD. It times the VAD
+alone on 10 s of seeded noise (`ml.WhisperTranscriber.time_vad`; generated, so no recording to licence) at a
+quarter, half and all of the cores, in that order, after one untimed pass. It stops as soon as a count is
+slower than the best so far (`hardware.vad_timing_turned`), because past the knee the VAD only gets slower and
+the all-cores pass is the expensive one on a busy box. The fastest count wins, and a count within 5% of it
+(`VAD_TIE`) is a tie that goes to fewer threads (`hardware.measured_vad_threads`). Every pyannote model runs at
+the pick from then on, and the boot prints `threads 32 (alignment), 8 (voice detection): measured at boot
+(8: 0.4 s, 16: 1.2 s)`. A job that starts before the warm-up finishes keeps the fallback. Either variable
+above skips the measurement.
+
+Both variables are refused at boot unless they are positive integers. `Hello` sends `vadThreads` (the pick at
+connect, so the fallback when the boot measures), `handSet` names it when it was set by hand, and core stamps
+it on every attempt (`job_attempts.vad_threads`). An align job's completion overwrites it with the count its
+voice detection actually ran at (`facts.vadThreads`, the way a stems job reports its own threads and `-j`), so
+the attempt row carries the measured pick. The speed page's settings list shows it beside the torch threads.
 
 **Auto demucs `-j` is capped by RAM**: about 1 GB per pool worker on top of about 4 GB for the worker
 (`_demucs_ram_cap`, #1284's 7.6 GB at `-j 4` against 4.0 GB at `-j 1`), split between the jobs at once.

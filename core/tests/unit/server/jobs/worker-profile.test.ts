@@ -115,6 +115,14 @@ test("a stems job's own -j and threads are kept, within hello's bounds (#1330)",
 	expect(resolvedFacts({ threads: '32', demucsJobs: 5000 }, 'stems')).toEqual({});
 });
 
+test("an align job's own voice-detection threads are kept, within hello's bounds; no other job's (#1417)", () => {
+	expect(resolvedFacts({ vadThreads: 16 }, 'align')).toEqual({ vadThreads: 16 });
+	expect(resolvedFacts({ vadThreads: 8 }, 'align-remake')).toEqual({ vadThreads: 8 });
+	for (const vadThreads of [0, 1.5, '16', 5000]) expect(resolvedFacts({ vadThreads }, 'align')).toEqual({});
+	expect(resolvedFacts({ vadThreads: 16 }, 'stems')).toEqual({});
+	expect(resolvedFacts({ vadThreads: 16 }, 'fetch')).toEqual({});
+});
+
 test('a lyrics note is kept only when it is a known reason: it reaches the song page (#1221, #1288)', () => {
 	expect(resolvedFacts({ lyricsNote: 'asr-offline' }, 'align')).toEqual({ lyricsNote: 'asr-offline' });
 	expect(resolvedFacts({ lyricsNote: 'asr-babble' }, 'align')).toEqual({ lyricsNote: 'asr-babble' });

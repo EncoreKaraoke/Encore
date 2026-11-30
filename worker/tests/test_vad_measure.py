@@ -1,0 +1,144 @@
+"""#1417 (proposal 40, PR 2): the warm-up times the VAD at a quarter, half and all of the cores and keeps the
+fastest, a tie going to fewer threads. The warm-up off keeps PR 1's fallback rule, and either thread variable
+set by hand skips the measurement."""
+
+from __future__ import annotations
+
+import sys
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from encore_worker import __main__ as entry
+from encore_worker.adapters import ml
+from encore_worker.host import hardware, mlrt
+from encore_worker.host.config import Config
+from tests.test_vad_threads import FakeTorch
+
+
+@pytest.fixture
+def torch(monkeypatch: pytest.MonkeyPatch) -> FakeTorch:
+    fake = FakeTorch(32)
+    monkeypatch.setitem(sys.modules, "torch", fake)
+    return fake
+
+
+def profile_for(**overrides: Any) -> hardware.Profile:
+    settings: dict[str, Any] = {
+        "concurrency": None,
+        "threads": None,
+        "demucs_jobs": None,
+        "asr_compute": None,
+        "warmup": None,
+        "device": "cpu",
+        "cores": 32,
+    }
+    return hardware.resolve_profile(**{**settings, **overrides})
+
+
+# ── the pick ──────────────────────────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(("cores", "counts"), [(32, (8, 16, 32)), (8, (2, 4, 8)), (2, (1, 2)), (1, (1,))])
+def test_the_candidates_are_a_quarter_half_and_all_of_the_cores(cores: int, counts: tuple[int, ...]) -> None:
+    assert hardware.vad_thread_candidates(cores) == counts
+
+
+def test_the_fastest_count_is_picked_and_the_why_names_every_timing() -> None:
+    picked = hardware.measured_vad_threads({8: 1.9, 16: 0.9, 32: 6.4})
+    assert picked.count == 16
+    assert picked.why == "measured at boot (8: 1.9 s, 16: 0.9 s, 32: 6.4 s)"
+    assert hardware.measured_vad_threads({8: 3.0, 16: 2.0, 32: 1.0}).count == 32, "a quiet box keeps them all"
+
+
+def test_a_tie_goes_to_fewer_threads() -> None:
+    assert hardware.measured_vad_threads({8: 1.0, 16: 1.0, 32: 1.0}).count == 8
+    # Within VAD_TIE of the fastest is a tie: 8 is 4% slower than 16 here, so 8 wins.
+    assert hardware.measured_vad_threads({8: 1.04, 16: 1.0, 32: 2.0}).count == 8
+    assert hardware.measured_vad_threads({8: 1.2, 16: 1.0, 32: 2.0}).count == 16, "20% slower is not a tie"
+
+
+# ── when the boot measures ────────────────────────────────────────────────────────────────────────────
+
+
+def test_an_auto_cpu_box_with_the_warm_up_on_measures_and_keeps_the_fallback_until_then() -> None:
+    profile = profile_for()
+    assert profile.measure_vad and profile.vad_threads.count == 16
+
+
+def test_the_warm_up_off_keeps_the_fallback_rule() -> None:
+    profile = profile_for(warmup=False)
+    assert not profile.measure_vad
+    assert profile.vad_threads.count == 16 and "half the 32 cores" in profile.vad_threads.why
+
+
+@pytest.mark.parametrize("overrides", [{"vad_threads": 6}, {"threads": 12}, {"device": "cuda"}])
+def test_a_count_set_by_hand_or_an_accelerator_skips_the_measurement(overrides: dict[str, Any]) -> None:
+    assert not profile_for(**overrides).measure_vad
+    if "vad_threads" in overrides:
+        assert profile_for(**overrides).vad_threads.count == 6
+
+
+# ── the measurement itself ────────────────────────────────────────────────────────────────────────────
+
+
+def test_time_vad_runs_the_vad_alone_once_per_count_at_that_count_inside_the_lock(
+    monkeypatch: pytest.MonkeyPatch, torch: FakeTorch
+) -> None:
+    ran: list[tuple[int, bool, int]] = []
+
+    class Vad:
+        def preprocess_audio(self, audio: Any) -> Any:
+            return audio
+
+        def __call__(self, inputs: dict[str, Any]) -> list[object]:
+            ran.append((torch.threads, mlrt.ML_LOCK._is_owned(), len(inputs["waveform"])))  # type: ignore[attr-defined]
+            return []
+
+    pipeline = SimpleNamespace(vad_model=Vad())
+    monkeypatch.setitem(sys.modules, "whisperx", SimpleNamespace(load_model=lambda *a, **k: pipeline))
+    monkeypatch.setattr(ml, "_allow_pyannote_checkpoints", lambda: None)
+    monkeypatch.setattr(ml, "_MODELS", {})
+    timings = ml.WhisperTranscriber(device="cpu", vad_threads=16).time_vad((8, 16, 32))
+    assert sorted(timings) == [8, 16, 32] and all(took >= 0 for took in timings.values())
+    clip = int(ml.VAD_CLIP_SECONDS * 16_000)
+    untimed_first = [(8, True, clip), (8, True, clip), (16, True, clip), (32, True, clip)]
+    assert ran == untimed_first
+    assert torch.threads == 32, "the process value is back after the measurement"
+    ran.clear()
+    stopped = ml.WhisperTranscriber(device="cpu").time_vad((8, 16, 32), stop=lambda t: len(t) == 2)
+    assert sorted(stopped) == [8, 16] and [threads for threads, _, _ in ran] == [8, 8, 16]
+
+
+def test_the_measurement_stops_once_a_count_is_slower_than_the_best_so_far() -> None:
+    assert not hardware.vad_timing_turned({8: 1.0})
+    assert not hardware.vad_timing_turned({8: 1.0, 16: 0.5}), "still getting faster"
+    assert not hardware.vad_timing_turned({8: 1.0, 16: 1.04}), "a tie: the next count may still win"
+    assert hardware.vad_timing_turned({8: 1.0, 16: 1.5}), "past the knee: 32 is not timed"
+
+
+def test_the_measured_pick_reaches_every_pyannote_model_and_the_boot_line(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    class Timed(ml.WhisperTranscriber):
+        def time_vad(self, counts: Any, *, seconds: float = 10.0, stop: Any = None) -> dict[int, float]:
+            assert tuple(counts) == (8, 16, 32) and stop is hardware.vad_timing_turned
+            return {8: 1.9, 16: 0.9, 32: 6.4}
+
+    transcriber = Timed(device="cpu", vad_threads=16)
+    diarizer = ml.PyannoteDiarizer(device="cpu", vad_threads=16)
+    adapters = SimpleNamespace(transcriber=transcriber, diarizer=diarizer)
+    entry._measure_vad(adapters, profile_for())  # type: ignore[arg-type]
+    assert transcriber.vad_threads == 16 and diarizer._vad_threads == 16
+    line = capsys.readouterr().out
+    assert "threads 32 (alignment), 16 (voice detection): measured at boot (8: 1.9 s" in line
+
+
+def test_an_align_job_reports_the_count_its_voice_detection_ran_at() -> None:
+    outcome = SimpleNamespace(no_lyrics=False, sync_mode="words", published=None)
+    job = SimpleNamespace(param_str=lambda k: None, params={})
+    config = Config.from_env({})
+    facts = entry._align_facts(job, config, outcome, vad_threads=8)  # type: ignore[arg-type]
+    assert facts["vadThreads"] == 8
+    assert "vadThreads" not in entry._align_facts(job, config, outcome)  # type: ignore[arg-type]

@@ -364,6 +364,9 @@ async def main() -> None:
     background = [sweeper, routes]
     if profile.warmup.count:
         steps = warm_steps(config, adapters, separator, device=device)
+        if profile.measure_vad and isinstance(adapters.transcriber, ml.WhisperTranscriber):
+            # After the whisper step, which loads the VAD this times.
+            steps.append(("voice detection threads", lambda: _measure_vad(adapters, profile)))
         background.append(asyncio.create_task(asyncio.to_thread(_warm_up, steps)))
     try:
         await client.serve_forever()
@@ -387,6 +390,21 @@ def warm_steps(
     if (warm := getattr(adapters.transcriber, "warm", None)) is not None:
         steps.append((f"whisper {config.asr_model} {config.asr_compute or ''}".strip(), warm))
     return steps
+
+
+def _measure_vad(adapters: Adapters, profile: hardware.Profile) -> None:
+    """Time whisperx's VAD at a quarter, half and all of the cores, and run every pyannote model at the
+    fastest from here on (proposal 40). A job that starts before this finishes keeps the fallback pick."""
+    transcriber = adapters.transcriber
+    assert isinstance(transcriber, ml.WhisperTranscriber)  # `main` adds this step only for one
+    counts = hardware.vad_thread_candidates(profile.threads.count)
+    timings = transcriber.time_vad(counts, stop=hardware.vad_timing_turned)
+    picked = hardware.measured_vad_threads(timings)
+    transcriber.use_vad_threads(picked.count)
+    if isinstance(adapters.diarizer, ml.PyannoteDiarizer):
+        adapters.diarizer.use_vad_threads(picked.count)
+    line = f"threads {profile.threads.count} (alignment), {picked.count} (voice detection): {picked.why}"
+    print(f"[worker] {line}", flush=True)
 
 
 def _warm_up(steps: Sequence[tuple[str, Callable[[], None]]]) -> None:
@@ -554,7 +572,7 @@ def _lyrics_artifacts(
 
 
 def _align_facts(
-    job: JobRef, config: Config, outcome: AlignOutcome, *, device: str | None = None
+    job: JobRef, config: Config, outcome: AlignOutcome, *, device: str | None = None, vad_threads: int = 0
 ) -> dict[str, Any]:
     """What an align job RAN, for core's attempt row (`ResolvedFacts`, `reportFacts`).
 
@@ -565,6 +583,8 @@ def _align_facts(
     """
     return {
         **({"device": ml.transcriber_device(device)} if device else {}),
+        # The VAD's threads THIS job ran at: the boot measurement's pick once it has run, overwriting hello's.
+        **({"vadThreads": vad_threads} if vad_threads else {}),
         "noLyrics": outcome.no_lyrics,
         "asrModel": asr_model_of(job, config.asr_model),
         # What RAN: `lines` on a stemless song is aligned (`workflows.align._sync_mode_note`). A record
@@ -667,6 +687,7 @@ def _align_completion(
     *,
     now_ms: int | None = None,
     device: str | None = None,
+    vad_threads: int = 0,
 ) -> f.Complete:
     """The `job:complete` an align job sends — the frame core's `setMediaLyrics` reads.
 
@@ -686,7 +707,7 @@ def _align_completion(
             ),
             pinned=pin_of(job) is not None,
         ),
-        facts=_align_facts(job, config, outcome, device=device),
+        facts=_align_facts(job, config, outcome, device=device, vad_threads=vad_threads),
         trail=tuple(dict(entry) for entry in outcome.trail),
     )
 
@@ -829,7 +850,9 @@ async def _dispatch(
             # As for stems: a refusal is not a completion. Sent as one, core settled the lyrics gate as
             # "align ran and found no lyrics" for a job nobody finished.
             return f.Failed(config.worker_id, job.job_id, aligned.why, retryable=True)
-        return _align_completion(job, config, aligned, device=client.device)
+        listener = getattr(adapters, "transcriber", None)
+        vad = listener.vad_threads if isinstance(listener, ml.WhisperTranscriber) else 0
+        return _align_completion(job, config, aligned, device=client.device, vad_threads=vad)
 
     if assign.action in ("stems", "stems-upgrade", "stems-remake"):
         return _stems_completion(job, config, await durable.stems(job), separator)
