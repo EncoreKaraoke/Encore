@@ -359,22 +359,19 @@ def _sheet_spans(segments: Sequence[Segment]) -> list[tuple[float, float]]:
     return out
 
 
-def _line_doc(
-    segments: Sequence[Segment], language: str, romanizer: romanize.Romanizer | None = None
-) -> dict[str, object]:
+def _line_doc(segments: Sequence[Segment], language: str) -> dict[str, object]:
     """A line-synced document: each segment becomes a line with no per-word spans.
 
     One implementation for both the `LINE_SYNC` knob and any other line fallback, the ORDER of the starts
     included, so no caller can publish a stray backwards claim by forgetting to normalise. Idempotent, and a
-    sheet `_in_claim_order` REFUSES to normalise keeps its inversions on purpose. `romanization` is an
-    OPTIONAL extra field, written only where there is a second script to show (XA-19,
-    docs/arch/04-alignment.md §11.2).
+    sheet `_in_claim_order` REFUSES to normalise keeps its inversions on purpose. Its readings are added at
+    `AlignStepsImpl._write`, as every document's are (docs/arch/04-alignment.md §11.2).
     """
     ordered, _held, _unheld = _in_claim_order(segments)
     lines = [
         {"text": str(s.get("text") or ""), "start": s.get("start"), "end": s.get("end")} for s in ordered
     ]
-    return _with_readings({"language": language, "lines": lines}, romanizer)
+    return {"language": language, "lines": lines}
 
 
 def _with_readings(doc: dict[str, object], romanizer: romanize.Romanizer | None) -> dict[str, object]:
