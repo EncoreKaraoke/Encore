@@ -21,8 +21,6 @@ export const ICON_PATHS = {
 	heart:
 		'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
 
-	'arrow-up': '<path d="m5 12 7-7 7 7M12 19V5"/>',
-	'arrow-down': '<path d="M12 5v14m7-7-7 7-7-7"/>',
 	close: '<path d="M18 6 6 18M6 6l12 12"/>',
 	grip: '<circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/>',
 
@@ -36,15 +34,13 @@ export const ICON_PATHS = {
 	plus: '<path d="M5 12h14M12 5v14"/>',
 	minus: '<path d="M5 12h14"/>',
 	// Lucide `list`: the Queue, on the dock's handle.
-	list: '<path d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"/>',
+	list: '<path d="M3 5h.01m0 7h.01m0 7h.01M8 5h13m-13 7h13m-13 7h13"/>',
 
 	/* Dots rather than an info or cog mark, for a positional reason: every surface here puts a round icon-only control in
 	   the header's right column. Each circle sets `fill` ITSELF, because Icon.svelte's root declares `fill="none"`. */
 	dots: '<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
 	gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
 	warning: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4m0 4h.01"/>',
-	// Lucide `volume-x`: the TV copy's "this screen is muted".
-	'volume-off': '<path d="M11 5 6 9H2v6h4l5 4zm11 4-6 6m0-6 6 6"/>',
 
 	/* An emoji is the one mark whose appearance is NEVER yours: a different drawing on every platform, and a tofu box on
 	   a browser with no emoji font — which is what a smart-TV browser can be. */
