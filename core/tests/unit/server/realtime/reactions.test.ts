@@ -5,6 +5,7 @@
 // the right topic, or passes the right singer and setting: that is
 // tests/playwright/specs/probe/reactions-lane.spec.ts, which drives the real core and reads the phones' sockets.
 import { test, expect, afterEach } from 'bun:test';
+import { existsSync } from 'node:fs';
 import {
 	DEFAULT_ROOM_SETTINGS,
 	normalizeRoomSettings,
@@ -42,6 +43,16 @@ test('every listed reaction is accepted and goes out with the sender and their c
 		expect(handleReaction(r.id, deps({}, sent))).toBe(true);
 		expect(sent).toEqual([{ type: 'room:reacted', singerId: 'fan', kind: r.id, color: '#ff5cae' }]);
 	}
+});
+
+test('the allowed list is the tray four then the More sheet, each with a bundled picture (#1467)', () => {
+	expect(REACTIONS.map((r): string => r.id)).toEqual([
+		...['clap', 'fire', 'laugh', 'heart'],
+		...['party', 'wow', 'love', 'cool', 'dance', 'mic', 'notes', 'rock', 'hundred', 'crown', 'sparkles', 'raise']
+	]);
+	const dir = new URL('../../../../src/lib/assets/reactions/', import.meta.url);
+	for (const r of REACTIONS.slice(0, 4)) expect(existsSync(new URL(`${r.id}.svg`, dir)), r.id).toBe(true);
+	for (const r of REACTIONS.slice(4)) expect(existsSync(new URL(`more/${r.id}.svg`, dir)), r.id).toBe(true);
 });
 
 test('a kind off the allowed list is refused and sends nothing', () => {

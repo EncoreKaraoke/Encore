@@ -1,19 +1,30 @@
 <script lang="ts">
-	/* The four reaction pictures, shared by the phone row and the TV lane so both draw the same thing. Bundled Noto
-	   Emoji artwork (src/lib/assets/reactions/README.md), not emoji text: a TV with no emoji font drew empty boxes. */
+	/* The reaction pictures, shared by the phone and the TV so both draw the same thing. Bundled Noto Emoji artwork
+	   (src/lib/assets/reactions/README.md), not emoji text: a TV with no emoji font drew empty boxes. The tray's four
+	   ship with the page; the More sheet's (assets/reactions/more/) load on first use, so /tv and the phone entry
+	   pay nothing for them until someone sends one (#1467). */
 	import type { ReactionKind } from '$lib/contract';
 	import clap from '$lib/assets/reactions/clap.svg';
 	import fire from '$lib/assets/reactions/fire.svg';
 	import laugh from '$lib/assets/reactions/laugh.svg';
 	import heart from '$lib/assets/reactions/heart.svg';
 
-	const SRC: Record<ReactionKind, string> = { clap, fire, laugh, heart };
+	const SRC: Partial<Record<ReactionKind, string>> = { clap, fire, laugh, heart };
 
 	let { kind }: { kind: ReactionKind } = $props();
+
+	let lazy = $state<string | undefined>();
+	$effect(() => {
+		if (SRC[kind]) return;
+		let live = true;
+		void import('$lib/assets/reactions/more').then((m) => live && (lazy = m.MORE[kind]));
+		return () => (live = false);
+	});
+	const src = $derived(SRC[kind] ?? lazy);
 </script>
 
 <!-- Decorative: the button or the lane around it carries the name. -->
-<img class="glyph" src={SRC[kind]} alt="" draggable="false" />
+{#if src}<img class="glyph" src={src} alt="" draggable="false" />{/if}
 
 <style>
 	.glyph {

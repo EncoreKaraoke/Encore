@@ -18,13 +18,26 @@ export function roomTvTopic(roomId: string): string {
 	return `${roomTopic(roomId)}:tv`;
 }
 
-/** The whole allowed list for `room:react`, in the order the phone lays the buttons out. The pictures are bundled
- *  artwork (`ui/ReactionGlyph.svelte`), not emoji text, so a TV with no emoji font still draws them. */
+/** The whole allowed list for `room:react`, in the order the phone lays the buttons out: the first four are the
+ *  Cheer tray, all of them the More sheet (#1467). The pictures are bundled artwork (`ui/ReactionGlyph.svelte`),
+ *  not emoji text, so a TV with no emoji font still draws them. */
 export const REACTIONS = [
 	{ id: 'clap', label: 'Clap' },
 	{ id: 'fire', label: 'Fire' },
 	{ id: 'laugh', label: 'Laugh' },
-	{ id: 'heart', label: 'Love it' }
+	{ id: 'heart', label: 'Love it' },
+	{ id: 'party', label: 'Party' },
+	{ id: 'wow', label: 'Wow' },
+	{ id: 'love', label: 'Adore' },
+	{ id: 'cool', label: 'Cool' },
+	{ id: 'dance', label: 'Dance' },
+	{ id: 'mic', label: 'Mic drop' },
+	{ id: 'notes', label: 'Music' },
+	{ id: 'rock', label: 'Rock on' },
+	{ id: 'hundred', label: '100' },
+	{ id: 'crown', label: 'Crown' },
+	{ id: 'sparkles', label: 'Sparkle' },
+	{ id: 'raise', label: 'Hands up' }
 ] as const;
 
 export type ReactionKind = (typeof REACTIONS)[number]['id'];

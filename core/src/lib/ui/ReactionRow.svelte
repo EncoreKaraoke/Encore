@@ -7,7 +7,8 @@
 	/* THE ONE THING THE AUDIENCE'S PHONE CAN DO WHILE SOMEONE ELSE SINGS THAT CANNOT INTERFERE WITH THE SONG. Every
 	   other control on the dock moves the playhead; these only reach the TV, as a disc rising up its right edge.
 	   The strip shows this tray IN ITS OWN ROW, in place of the title and transport, when the guest taps the Cheer
-	   key: four reactions and ✕, one var(--tap) tall like the row it replaces, so the dock never changes height. */
+	   key: four reactions, More (the sheet with all of them) and ✕, one var(--tap) tall like the row it replaces, so
+	   the dock never changes height. */
 	import { REACTIONS, type ReactionKind } from '$lib/contract';
 	import Icon from '$lib/ui/Icon.svelte';
 	import ReactionGlyph from '$lib/ui/ReactionGlyph.svelte';
@@ -15,8 +16,17 @@
 	let {
 		singerName,
 		onreact,
+		onmore,
 		onclose
-	}: { singerName: string | null; onreact: (kind: ReactionKind) => void; onclose: () => void } = $props();
+	}: {
+		singerName: string | null;
+		onreact: (kind: ReactionKind) => void;
+		/** Opens the sheet with every reaction (#1467). */
+		onmore: () => void;
+		onclose: () => void;
+	} = $props();
+
+	const TRAY = REACTIONS.slice(0, 4);
 
 	function send(kind: ReactionKind) {
 		// The same 8 ms tick /queue and /library give a tap that changes nothing on this screen.
@@ -31,28 +41,32 @@
 </script>
 
 <div class="cheers rise-in" role="group" aria-label="Cheer for {singerName ?? 'the singer'}" bind:this={tray}>
-	{#each REACTIONS as r (r.id)}
+	{#each TRAY as r (r.id)}
 		<button class="cheer" onclick={() => send(r.id)} aria-label={r.label}>
 			<span class="pic"><ReactionGlyph kind={r.id} /></span>
 		</button>
 	{/each}
+	<button class="more" onclick={onmore} aria-label="More cheers" aria-haspopup="dialog">
+		<Icon name="dots" />
+	</button>
 	<button class="close" onclick={onclose} aria-label="Close">
 		<Icon name="close" />
 	</button>
 </div>
 
 <style>
-	/* Fills the strip's row; ✕ is one tap square, the four reactions share the rest. */
+	/* Fills the strip's row; ✕ is one tap square, the four reactions and More share the rest. */
 	.cheers {
 		flex: 1 1 auto;
 		min-width: 0;
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr)) var(--tap);
+		grid-template-columns: repeat(5, minmax(0, 1fr)) var(--tap);
 		gap: var(--space-xs);
 		align-items: center;
 	}
 
 	.cheer,
+	.more,
 	.close {
 		height: var(--tap);
 		display: grid;

@@ -893,6 +893,17 @@ published on `documentElement` so every scrolling column can reserve it in norma
   `$state` scalar notifies nothing, so a separate anchor effect never re-runs and the interval keeps
   extrapolating from the pause-time wall clock.
 
+### The cheer picker
+
+The Cheer tray holds four reactions, **More** and ✕ (`ReactionRow`). More opens the sheet (`ReactionSheet`): a native
+modal `<dialog>` at the bottom with all 16 reactions in a 4×4 grid and ✕, no title or helper text. It takes the
+tray's place: the tray and its 6 s timer close as it opens, a tap sends and keeps it open for another, and ✕, Esc or
+a tap on the backdrop closes it with focus back on the Cheer key. It closes with the tray's own conditions too (a
+song change, the link down, your own song). The list is `REACTIONS` in the contract, which is also the server's
+allowlist; the rate limit is unchanged. The tray's four pictures ship with the page; the other twelve
+(`assets/reactions/more/`) and the sheet itself load on first use, so `/tv` carries only the one lazy import (#1467).
+`cheer-picker` holds the sheet, the focus return, the tap floor and a sheet-only cheer reaching the TV.
+
 ### Offline, and which taps survive it
 
 **THE REMOTE MAKES TWO DIFFERENT PROMISES AND NO SURFACE MAY BLUR THEM.** A QUEUE op — add, move, remove — rides
