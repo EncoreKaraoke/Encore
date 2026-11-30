@@ -1408,11 +1408,14 @@ document is passed through `parts.labelled` (`AlignSteps._write`) on its way to 
 - **`aside: true`** goes on each word R1 owns: the mid-line and trailing groups of §8, judged by the
   letter test, since there is no matrix at write time. A group that opens the line stays unlabelled, as R1
   rules.
-- **`echo: true`** goes on a line that is one bracketed group with a letter in it, decorations allowed.
+- **`echo: true`** goes on a line that is nothing but bracketed groups with a letter in them (`(Dance)`,
+  `(Ooh) (ooh)`), decorations allowed. Its words get no `aside`: the whole row is the quieter one.
 
 Both are absent unless true, and they are the only change. Text, words, times and scores are what the
-decode wrote, labels are added after `measure`, and nothing upstream reads them, so alignment, grading and
-every bench row are unchanged. The `adlibs` arm (§8) is a separate, default-off question about the decode.
+decode wrote, labels are added after `measure`, and nothing upstream reads them, so alignment and grading
+are unchanged. The bench's `doc_sha256` digests a labelled document as the same bytes without the labels
+(`e2e_lib.LABEL_KEYS`, as it already does for `sourceLines`), so every recorded row and `doc_changed` gate
+reads the same. The `adlibs` arm (§8) is a separate, default-off question about the decode.
 
 ## 12. Invariants later waves must not break
 

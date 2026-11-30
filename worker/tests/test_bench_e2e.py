@@ -2512,6 +2512,34 @@ def test_a_documents_source_lines_do_not_read_as_a_changed_document() -> None:
     assert lib.doc_digest(b"not json") == hashlib.sha256(b"not json").hexdigest()[:16]
 
 
+def test_a_labelled_document_hashes_as_its_unlabelled_twin() -> None:
+    """`parts.labelled`'s `aside` and `echo` are display labels, so a bracketed song keeps its digest and the
+    gates keep reading "what the TV times changed"; a moved word still changes it."""
+    from encore_worker.domain.lyrics import parts
+    from encore_worker.steps.align_text import _with_source_lines
+
+    words = [
+        {"word": w, "start": 0.1 * i + 0.2, "end": 0.1 * i + 0.3, "score": -0.1}
+        for i, w in enumerate(["Somebody", "(somebody)"])
+    ]
+    doc: dict[str, object] = {
+        "language": "en",
+        "lines": [
+            {"text": "Somebody (somebody)", "start": 0.2, "end": 0.4, "words": words},
+            {"text": "(Dance)", "start": 1.0, "end": 1.5},
+        ],
+    }
+    before = json.dumps(doc, ensure_ascii=False).encode("utf-8")
+    labelled = parts.labelled(
+        _with_source_lines(doc, ({"text": "Somebody (somebody)"}, {"text": "(Dance)"}, {"text": "x"}))
+    )
+    after = json.dumps(labelled, ensure_ascii=False).encode("utf-8")
+    assert labelled["lines"][1]["echo"] is True and labelled["lines"][0]["words"][1]["aside"] is True
+    assert lib.doc_digest(after) == lib.doc_digest(before) == hashlib.sha256(before).hexdigest()[:16]
+    labelled["lines"][0]["words"][0]["start"] = 0.25
+    assert lib.doc_digest(json.dumps(labelled, ensure_ascii=False).encode("utf-8")) != lib.doc_digest(before)
+
+
 def test_documents_are_digested_per_song_for_the_doc_changed_gates() -> None:
     """The reject-if — 'a published doc changes on a song whose stem coverage is
     >= 0.80' — had nothing to read: no document digest and no attempt-1 coverage per song."""

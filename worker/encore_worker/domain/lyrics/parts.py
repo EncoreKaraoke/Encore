@@ -216,8 +216,8 @@ def unmeasured_lines(generated: Generated) -> frozenset[int]:
     )
 
 
-#: A line that is one bracketed group with a letter in it, decorations such as `♪` allowed around it.
-_ECHO_LINE = re.compile(r"[^\w(]*\([^()]*[^\W\d_][^()]*\)[^\w)]*", re.UNICODE)
+#: A line that is nothing but bracketed groups (`(Dance)`, `(Ooh) (ooh)`), decorations such as `♪` allowed.
+_ECHO_LINE = re.compile(r"(?:[^\w(]*\([^()]*\))+[^\w()]*", re.UNICODE)
 
 
 def labelled(doc: Mapping[str, Any]) -> dict[str, Any]:
@@ -233,8 +233,11 @@ def labelled(doc: Mapping[str, Any]) -> dict[str, Any]:
             out.append(line)
             continue
         shown = dict(line)
-        if _ECHO_LINE.fullmatch(str(shown.get("text") or "").strip()):
-            shown["echo"] = True
+        text = str(shown.get("text") or "").strip()
+        if _ECHO_LINE.fullmatch(text) and _LETTER.search(text):
+            shown["echo"] = True  # the whole row is quieter, so its words need no label of their own
+            out.append(shown)
+            continue
         words = shown.get("words")
         if isinstance(words, list) and words and all(isinstance(w, Mapping) for w in words):
             flags = _aside_flags([str(w.get("word") or "") for w in words], letters)

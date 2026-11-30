@@ -48,11 +48,16 @@ def test_a_bracket_that_opens_the_line_is_left_unlabelled_as_r1_rules() -> None:
 
 
 def test_a_whole_bracketed_line_is_an_echo_and_carries_no_asides() -> None:
-    doc = parts.labelled(_word_doc("(Dance)", "♪ (Oh-oh, oh-oh) ♪", "Hold me (hold me) tight"))
+    doc = parts.labelled(
+        _word_doc("(Dance)", "♪ (Oh-oh, oh-oh) ♪", "Hold me (hold me) tight", "(Ooh) (ooh)", "(!)")
+    )
     assert doc["lines"][0].get("echo") is True
     assert doc["lines"][1].get("echo") is True
     assert "echo" not in doc["lines"][2]
-    assert _asides(doc, 0) == [] and _asides(doc, 1) == []
+    # Two groups and nothing else: the whole row is the echo, not only its second half.
+    assert doc["lines"][3].get("echo") is True
+    assert "echo" not in doc["lines"][4]  # no letter
+    assert all(_asides(doc, n) == [] for n in (0, 1, 3, 4))
 
 
 def test_a_line_with_no_brackets_or_only_punctuation_in_them_gets_nothing() -> None:
