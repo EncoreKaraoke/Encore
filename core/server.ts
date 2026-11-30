@@ -450,6 +450,8 @@ const server = Bun.serve<SocketData>({
 							ended: evt.status === 'ended',
 							failed: evt.status === 'failed',
 							resume: evt.status === 'resume',
+							playing: evt.status === 'playing',
+							started: evt.status === 'started',
 							entryId: evt.entryId
 						},
 						deps

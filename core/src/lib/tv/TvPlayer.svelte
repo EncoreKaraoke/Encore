@@ -62,6 +62,8 @@
 		 *  ONCE per entry, active+visible only. The caller moves the room on. */
 		onfailed?: () => void;
 		onposition?: (sec: number, dur: number) => void;
+		/** The master really began playing (the media `playing` event), which a file that never loads never fires. */
+		onstarted?: () => void;
 		/** Autoplay was REFUSED; the room is silent until a gesture. Active+visible only. */
 		onautoplayblocked?: () => void;
 		/** Something got the instrumental playing after a block — the page can retract the hint. */
@@ -95,6 +97,7 @@
 		onended,
 		onfailed,
 		onposition,
+		onstarted,
 		onautoplayblocked,
 		onautoplayrecovered,
 		onplayingchange,
@@ -736,6 +739,7 @@
 			oncanplaythrough={() => (masterReady = true)}
 			oncanplay={() => applyResume()}
 			onplay={() => active && visible && onplayingchange?.(true)}
+			onplaying={() => active && visible && onstarted?.()}
 			onpause={() => active && visible && onplayingchange?.(false)}
 			onended={() => {
 				if (active && visible) onplayingchange?.(false);

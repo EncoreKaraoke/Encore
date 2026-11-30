@@ -182,7 +182,10 @@ async function skipMaya(
 		cardTheo: [SEL.stateNext, 'Theo']
 	});
 	await sampleFrames(ana, { youreUp: ['[data-testid="youre-up-flood"]', ''] });
-	await sampleFrames(theo, { didntPlay: ['[data-testid="song-didnt-play"]', ''] });
+	await sampleFrames(theo, {
+		didntPlay: ['[data-testid="song-didnt-play"]', ''],
+		youreUp: ['[data-testid="youre-up-flood"]', '']
+	});
 	await recordStarts(tv);
 	await transportTap(maya, 'skip');
 	const t0 = Date.now();
@@ -330,6 +333,8 @@ test('a dead file: the TV says whose song it was at once, and Theo keeps his spo
 		expect(ms, 'a file error fails at once, without waiting out the watchdog').toBeLessThan(3_000);
 		// His pre-warm already found the file dead, so the skip fails it at once: not one frame of his card (#1258).
 		expect((await seen(r.tv)).cardTheo?.frames ?? 0, 'frames of "Now singing · Theo" for a dead file').toBe(0);
+		// Nor of "You're up" on his phone: the TV never started it (#1078).
+		expect((await seen(r.theo)).youreUp?.frames ?? 0, 'frames of "You\'re up" for a dead file').toBe(0);
 		// Try again plays it next; the file is still dead, so it fails a second time, and now only Pick another is left.
 		await tryAgain(world, r, theoId);
 		await expect(r.tv.locator(SEL.stateError)).toContainText("Theo's song wouldn't play", { timeout: 12_000 });
@@ -417,6 +422,7 @@ test('a dead file the warm never finished: the card shows only for its 404 round
 			};
 		}, r.theoMedia);
 		await sampleFrames(r.tv, { cardTheo: [SEL.stateNext, 'Theo'] });
+		await sampleFrames(r.theo, { youreUp: ['[data-testid="youre-up-flood"]', ''] });
 		const theoId = (await theoEntry(world.baseURL))!.id;
 		await transportTap(r.maya, 'skip');
 		// Answered only once his turn has started: before that, a 404 lands on the hidden slot, the warmed case above.
@@ -447,6 +453,9 @@ test('a dead file the warm never finished: the card shows only for its 404 round
 			expect(card.perfLast <= dead!, '"Now singing · Theo" painted after his file had failed').toBe(true);
 		}
 		await expect(r.tv.locator(SEL.stateError)).toContainText("Theo's song wouldn't play", { timeout: 12_000 });
+		// His turn was current and "playing" for seconds, but the TV never got past 0: no "You're up" (#1078).
+		await r.theo.getByTestId('song-didnt-play').waitFor();
+		expect((await seen(r.theo)).youreUp?.frames ?? 0, 'frames of "You\'re up" for a song that never started').toBe(0);
 	} finally {
 		open();
 		await worker.stop();

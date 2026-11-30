@@ -697,6 +697,16 @@ and a steady ~340 ms behind at 4x (proposal 34). Core relays the seat's clock so
 `tv:clock`: the relay sits behind `seated(ws)`, so a copy's telemetry is still dropped before it gets there. The
 clock says no more than `playback:state` already tells every socket in the room (which song, and where).
 
+### The TV confirms a start
+
+A song the room sends to the TV is not yet a song the TV plays: a dead file fails a moment later. So phones say
+"You're up" only for `playback.startedId`, the last entry the TV was seen playing (#1078; `player.ts`). The seat sets
+it with a `started` frame on its media element's `playing` event, which a file that never loads does not fire, or
+with any `playing` frame past 0 s. Each sets it once per entry and publishes `playback:state`; neither moves the
+playhead. Core stops waiting after `START_CONFIRM_MS` (20 s, past the intro card and the TV's own stall verdict),
+and at once with no TV connected, so a silent TV cannot keep the singer from being told. A song that fails or is
+skipped first is never confirmed, and its fallback cannot confirm the next one. `startedId` is never persisted.
+
 ### Screens
 
 The host's Screens page (`docs/FRONTEND.md#the-screens-page`) lists every `/tv` open in the served room. It reads

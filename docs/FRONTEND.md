@@ -1145,7 +1145,8 @@ the same height, no layout shift inside `main`, and the same card after a reload
 ### You're up on every other tab: the flood
 
 On any tab but Queue, your turn starting floods the whole phone in your colour (redesign step 6, #1156,
-`YoureUpFlood.svelte`). It says **You're up** at `--type-hero` and the song. Below that are the card's two rows in the
+`YoureUpFlood.svelte`). Starting means the TV has started it (`playback.startedId`,
+[SERVER.md](SERVER.md#the-tv-confirms-a-start)), so a song that will not play never floods the phone (#1078). It says **You're up** at `--type-hero` and the song. Below that are the card's two rows in the
 card's order, Key (its words and the ± keycaps) then Guide (Off / Low / Full), both driving the live song through
 `$lib/live-tune.svelte.ts` as /queue's card does, and then Queue's restart mark, named Restart. On Queue nothing pops over the
 card, because the card already says it (an owner ruling).
@@ -1157,7 +1158,7 @@ card, because the card already says it (an owner ruling).
   importing route, so the flood's look is inline and its motion is the Web Animations API; GuideSegments is inline for
   the same reason. The layout imports it with `import()`, once this phone has a queued or playing turn. By the time a skip makes it yours it is already parsed. A failed fetch
   is tried again on the next room update; meanwhile the live region still says it and the TV shows the card.
-  `youre-up-flood.spec.ts` times skip to the first painted frame against the 300 ms handoff budget, on a page that
+  `youre-up-flood.spec.ts` times the TV's start to the first painted frame against the 300 ms handoff budget, on a page that
   has never shown it and on one that has, and checks the chunk was fetched before the turn.
 - **It goes** on the `youreUpMs` timer, or on a tap anywhere but a control, so the first touch after the moment never
   lands on the page under it. There is no OK button. A key or guide tap leaves it up.
@@ -2534,7 +2535,7 @@ because #988's swap would otherwise start the warmed song a round trip before th
 the notice clears the TV sends `tv:telemetry` `resume`, stamped with the held song, and the card and the song start
 together, so "Up next" stays true and no opening is lost
 under a takeover. It is a real pause, so phones show it and the watchdog does not count it; the phone's "You're up"
-fires on the turn's first PLAYING frame, which puts it beside the TV's card. A tap on "Tap anywhere" that still
+fires once the TV has started the turn, which puts it beside the TV's card. A tap on "Tap anywhere" that still
 cannot start the song spends the latch: the song is then the problem, and the watchdog fails it. There is no "won't play"
 overlay: a failure the room can do nothing about is moved past, not displayed.
 
