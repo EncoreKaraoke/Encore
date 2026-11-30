@@ -44,6 +44,9 @@ export interface Media {
 	/** Display and tie-breaking ONLY — never ranking, dedupe or any gate: a popularity number must not
 	 *  decide what plays. Optional, not 0, so a row omits the chip. */
 	viewCount?: number;
+	/** How long making it would take, worded the processing card's way ("~2 min to make"): set by /api/search on an
+	 *  unmade row from this box's history, never stored, and absent without history (proposal 45). */
+	make?: string;
 	stemStatus: StemStatus;
 	/** The download a fetch job kept (`audio/<id>.<ext>`), which stems and align read instead of the watch URL.
 	 *  Absent on a library file and on a song fetched before downloads were kept. */

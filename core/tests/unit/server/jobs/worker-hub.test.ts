@@ -1346,7 +1346,7 @@ test('persists the variant-pick provenance from job:complete so a mis-pick is di
 function seedRun(
 	h: ReturnType<typeof harness>,
 	id: string,
-	jobType: 'stems' | 'align',
+	jobType: 'fetch' | 'stems' | 'align',
 	sec: number,
 	{
 		engine = null as string | null,
@@ -1407,6 +1407,59 @@ test('well past its estimate the job is OVERDUE, not "under a minute" for as lon
 	h.setClock(T0 + 170_000); // past 100 + 60 s
 	h.hub.handle({ type: 'job:progress', workerId: 'w1', jobId, stage: 'separating', pct: 30 });
 	expect(etaOf(h)).toBe(-1);
+});
+
+test("during the fetch, the card's later stems step reads the room's engine, as the search row's make time does", () => {
+	const h = harness();
+	const job = h.jobs.enqueue('m1', 'fetch', 0, T0);
+	h.hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['fetch:ytdlp'], concurrency: 1, version: '1' });
+	h.hub.handle({ type: 'job:accept', workerId: 'w1', jobId: job.id });
+	expect(h.jobs.byId(job.id)!.status).toBe('running');
+	h.attempts.assigned(job.id, 'w1', { audioSec: 200 }, T0);
+	seedRun(h, 'f', 'fetch', 10); // 0.1 s/s
+	seedRun(h, 'd', 'stems', 50, { engine: 'demucs-mlx', model: 'htdemucs' }); // the room's default: 0.5 s/s
+	seedRun(h, 'r', 'stems', 10, { engine: 'roformer', model: 'bs-1' }); // another engine: not this room's
+	seedRun(h, 'a', 'align', 10); // 0.1 s/s
+	h.setClock(T0 + 10_000);
+	h.hub.handle({ type: 'job:progress', workerId: 'w1', jobId: job.id, stage: 'downloading', pct: 30 });
+	// 20 s of fetch less 10 spent, then 200 × 0.5 = 100 s of stems (not the mixed 0.3), then 20 s of align.
+	expect(etaOf(h)).toBe(130);
+});
+
+test("the make time reads the room's separator now, not a minute-old one", () => {
+	let effective: EffectiveSettings = {
+		...DEFAULT_EFFECTIVE_SETTINGS,
+		global: { ...DEFAULT_EFFECTIVE_SETTINGS.global, defaultEngine: 'demucs', defaultModel: 'htdemucs' }
+	};
+	const db = migratedDb();
+	const attempts = new AttemptLedger(db);
+	const hub = new WorkerHub({
+		queueEntries: () => [],
+		jobs: new JobRepository(db, attempts),
+		attempts,
+		registry: new WorkerRegistry(),
+		mediaById: new Map(),
+		toWorker: () => {},
+		broadcast: () => {},
+		getSettings: () => effective,
+		now: () => T0
+	});
+	const seed = (id: string, jobType: 'stems' | 'align', sec: number, engine: string | null, model: string | null) => {
+		attempts.open({ id, mediaId: 'm2', processingId: 'p-old', jobType }, T0 - 500_000);
+		attempts.assigned(id, 'w1', { audioSec: 100, engine, model }, T0 - 500_000);
+		attempts.started(id, T0 - 400_000);
+		attempts.closed(id, 'ready', T0 - 400_000 + sec * 1000);
+	};
+	seed('d', 'stems', 50, 'demucs-mlx', 'htdemucs'); // 0.5 s/s
+	seed('r', 'stems', 10, 'roformer', 'bs-roformer-1297'); // 0.1 s/s
+	seed('a', 'align', 10, null, null); // 0.1 s/s
+	expect(hub.makeSecPerAudioSec('local')).toBeCloseTo(0.6, 6);
+	// The host switches separator: the next search reads the new engine's runs at once, not the cached rate.
+	effective = {
+		...effective,
+		global: { ...effective.global, defaultEngine: 'roformer', defaultModel: 'bs-roformer-1297' }
+	};
+	expect(hub.makeSecPerAudioSec('local')).toBeCloseTo(0.2, 6);
 });
 
 /** A stems job on m1 that core has called overdue (`etaSec: -1`), with the history that made it so. */

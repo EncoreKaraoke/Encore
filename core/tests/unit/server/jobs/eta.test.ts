@@ -5,6 +5,7 @@ import {
 	engineFamily,
 	etaSec,
 	laterSteps,
+	makeRate,
 	overdueAfterSec,
 	sameEngine,
 	workPerAudioSec,
@@ -16,6 +17,22 @@ const run = (sec: number, audioSec: number | null = 100): FinishedRun => ({
 	startedAt: 1_000,
 	finishedAt: 1_000 + sec * 1000,
 	audioSec
+});
+
+// Proposal 45: the make time a fresh pick would take, before the pick.
+test("the make rate: absent without history for every step, else each step's median, summed", () => {
+	expect(makeRate([[run(50)], []]), 'a step with no history').toBeNull();
+	expect(makeRate([[run(50, null)]]), 'no usable length').toBeNull();
+	// The median of each step: stems 0.5 (40/50/60 s on 100 s), align 0.2, so 0.7 s of work per second of audio.
+	expect(makeRate([[run(40), run(60), run(50)], [run(20)]])).toBeCloseTo(0.7, 6);
+});
+
+test("the make rate reads one engine's runs only, as the hub matches them", () => {
+	const demucs = [{ ...run(50), engine: 'demucs-mlx', model: 'htdemucs' }];
+	const roformer = [{ ...run(10), engine: 'roformer', model: 'bs' }];
+	const mixed = [...roformer, ...demucs];
+	expect(makeRate([sameEngine(mixed, 'demucs', 'htdemucs')])).toBeCloseTo(0.5, 6);
+	expect(makeRate([sameEngine(mixed, 'audiosep', null)]), 'an engine with no runs says nothing').toBeNull();
 });
 
 test('no history: no rate, and so no ETA — the first song on a new box says nothing', () => {

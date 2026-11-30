@@ -62,7 +62,17 @@ import {
 import { cleanJobWork } from '../media/migrate-layout';
 import { ackDeadline, progressDeadline, attemptsExhausted, DEFAULT_LEASE_CONFIG, type LeaseConfig } from './leases';
 import { completedStatusFor, mediaStatusFor, shouldBroadcastProcess } from './media-status';
-import { ETA_SAMPLE, ETA_WINDOW, etaSec, laterSteps, overrunAfterSec, sameEngine, workPerAudioSec } from './eta';
+import {
+	ETA_SAMPLE,
+	ETA_WINDOW,
+	etaSec,
+	laterSteps,
+	makeRate,
+	overrunAfterSec,
+	sameEngine,
+	workPerAudioSec,
+	type FinishedRun
+} from './eta';
 import { waitPhrase } from '../../phrasing/process-phrasing';
 
 /** The stem files a song names now. */
@@ -391,6 +401,8 @@ export class WorkerHub {
 	 *  UNSERVABLE_TTL_MS measures. Pruned on every terminal path or an id for a job that died while
 	 *  queued leaks. */
 	#unservableSince = new Map<string, number>();
+	/** `makeSecPerAudioSec` per source, at most a minute old: a search runs on every debounced keystroke. */
+	#makeRates = new Map<string, { at: number; rate: number }>();
 	/** Per-job decision trails from `job:state`, bounded. Flushed to the attempt ledger on completion. */
 	#trails = new Map<string, Array<Record<string, unknown>>>();
 	/** What the room was last told by `canMake()` and `canFetch()`. TRUE at boot, inside the grace: after a core restart
@@ -556,6 +568,35 @@ export class WorkerHub {
 	/** Every capability some connected worker advertises — the set dispatch routes against. */
 	#offered(): Set<string> {
 		return new Set(this.#d.registry.list().flatMap((w) => w.capabilities));
+	}
+
+	/** Work per second of audio a fresh pick of `source` would take (proposal 45): the fetch for YouTube, then the
+	 *  separation on the engine and model the room would ask for now, then the align. Null without history for every
+	 *  step. A rate is cached for a minute per source and separator; "no history" is not, or the first song made would
+	 *  say nothing for a minute. It is the make time alone, not the wait behind other songs. */
+	makeSecPerAudioSec(source: 'youtube' | 'local'): number | null {
+		const now = this.#d.now();
+		const sep = separatorFor('stems', this.#processSettings());
+		const key = `${source} ${sep?.engine} ${sep?.model}`;
+		const hit = this.#makeRates.get(key);
+		if (hit && now - hit.at < 60_000) return hit.rate;
+		const ledger = this.#d.attempts;
+		const rate = ledger
+			? makeRate([
+					...(source === 'youtube' ? [ledger.recentReady('fetch', ETA_SAMPLE)] : []),
+					this.#roomStemsRuns(),
+					ledger.recentReady('align', ETA_SAMPLE)
+				])
+			: null;
+		if (rate != null) this.#makeRates.set(key, { at: now, rate });
+		return rate;
+	}
+
+	/** Finished stems runs on the engine and model the room would ask for now, read wide then matched. */
+	#roomStemsRuns(): FinishedRun[] {
+		const sep = separatorFor('stems', this.#processSettings());
+		const runs = this.#d.attempts?.recentReady('stems', ETA_WINDOW) ?? [];
+		return sameEngine(runs, sep?.engine ?? null, sep?.model ?? null);
 	}
 
 	/** `noMakerMedia` against this hub's workers and settings: what /api/library reports to a client that loads now. */
@@ -830,7 +871,8 @@ export class WorkerHub {
 	}
 
 	/** Seconds until the SONG is ready (`eta.ts`): the running step from runs on its own engine family and
-	 *  model, the later steps from any. Null without a ledger, a length, or history for every step left. */
+	 *  model, a later stems step from the room's engine (as the search row's make time), the rest from any. Null
+	 *  without a ledger, a length, or history for every step left. */
 	#etaFor(job: Job): number | null {
 		const ledger = this.#d.attempts;
 		const open = ledger?.openFor(job.id);
@@ -841,7 +883,11 @@ export class WorkerHub {
 			audioSec: open.audioSec ?? this.#d.mediaById.get(job.mediaId)?.durationSec,
 			elapsedSec: (this.#d.now() - open.startedAt) / 1000,
 			current: workPerAudioSec(current.slice(0, ETA_SAMPLE)),
-			later: laterSteps(job.jobType).map((type) => workPerAudioSec(ledger.recentReady(type, ETA_SAMPLE)))
+			later: laterSteps(job.jobType).map((type) =>
+				workPerAudioSec(
+					type === 'stems' ? this.#roomStemsRuns().slice(0, ETA_SAMPLE) : ledger.recentReady(type, ETA_SAMPLE)
+				)
+			)
 		});
 	}
 

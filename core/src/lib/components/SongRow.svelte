@@ -38,6 +38,8 @@
 		durationSec?: number;
 		/** Views as the source reported them. Absent → no chip; see Media.viewCount. */
 		viewCount?: number;
+		/** How long making it would take (Media.make): the byline's last fact, on a row that can be made. */
+		make?: string;
 		/** A FLAT prop rather than the whole profile, because the row shows only this string. MUST stay ASCII
 		 * ('G#'/'Ab'): a typographic sharp or flat is a codepoint whose glyph the platform picks, and a TV browser may
 		 * have none for it. */
@@ -78,6 +80,7 @@
 		thumbnail,
 		durationSec,
 		viewCount,
+		make,
 		keyName,
 		tags,
 		pct = 0,
@@ -133,8 +136,12 @@
 	 * /library's count line. MUST STAY BELOW `showKey`, which it reads: `$derived` is lazy at runtime, but the checker
 	 * sees a direct reference and reports a block-scoped use before declaration.
 	 */
+	// The make time goes last, and only on a row that offers a make (`onmake`): not a ready, processing, stalled or
+	// can't-make row (proposal 45).
 	const metaFacts = $derived(
-		[byline, views ? `${views} views` : '', showKey ? keyName : '', flat ? duration : ''].filter(Boolean).join(' · ')
+		[byline, views ? `${views} views` : '', showKey ? keyName : '', flat ? duration : '', onmake && make]
+			.filter(Boolean)
+			.join(' · ')
 	);
 	/* `durationNote` IS NOT IN THAT JOIN, and the measurement is why. It was demoted to byline text with the other two
 	   and it does not fit: the byline is 144px on a 390px phone and "Longer than a song" alone measures 116 of them.
