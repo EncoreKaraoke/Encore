@@ -821,7 +821,7 @@ Every phone route wears one header, ink on the ground with no surface, as in the
 - **Sing and the tabs scroll the header away**, so `/queue`'s card-to-you scroll treats a header above the
   viewport as covering nothing. **A page's header is sticky**, so a settings scope's note stays beside the control
   a change is made with. At rest it is ink on the page's glow; once the window has scrolled, a full-bleed ground is
-  cut in under it (opacity, no transition) so rows never read through the title. A flat fill at rest showed as a slab
+  cut in under it (drawn only while scrolled, no transition) so rows never read through the title. A flat fill at rest showed as a slab
   against the glow.
 - **The right-hand cluster is reserved from the first frame**, empty until the room says who you are, so your name
   arriving moves nothing. The route passes `me`; the header holds no subscription of its own.
@@ -918,7 +918,8 @@ tray's place: the tray and its 6 s timer close as it opens, a tap sends and keep
 a tap on the backdrop closes it with focus back on the Cheer key. It closes with the tray's own conditions too (a
 song change, the link down, your own song). The list is `REACTIONS` in the contract, which is also the server's
 allowlist; the rate limit is unchanged. The tray's four pictures ship with the page; the other twelve
-(`assets/reactions/more/`) and the sheet itself load on first use, so `/tv` carries only the one lazy import (#1467).
+(`assets/reactions/more/`) and the sheet itself load on first use, so `/tv` carries only the one lazy import (#1467). The sheet's CSS rides in that chunk (`css="injected"`): as a
+stylesheet, SvelteKit would link it on every phone route up front (#1505).
 `cheer-picker` holds the sheet, the focus return, the tap floor and a sheet-only cheer reaching the TV.
 
 ### Offline, and which taps survive it
