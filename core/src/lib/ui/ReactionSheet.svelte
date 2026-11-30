@@ -1,3 +1,7 @@
+<!-- Its CSS rides in its lazy chunk: SvelteKit links a lazy component's stylesheet on every route of the layout
+	that imports it, so a separate file cost each phone route ~0.55 KB up front (#1505). -->
+<svelte:options css="injected" />
+
 <script lang="ts">
 	/* THE MORE SHEET (#1467): every reaction in one grid, opened from the Cheer tray's More key. A native modal
 	   <dialog>, so focus is held inside it, Esc closes it and focus goes back to More. A tap sends and the sheet stays,

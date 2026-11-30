@@ -77,13 +77,13 @@
 		margin-inline: auto;
 		width: 100%;
 		max-width: min(var(--page-measure, var(--max-w)), calc(100dvw - 2 * var(--space-2xl)));
+		/* Sticky already makes this a stacking context, so the cut-in ground's `z-index: -1` stays behind the title. */
 		z-index: var(--z-header);
-		isolation: isolate;
 	}
 	/* No surface (#1428). At rest the header is ink on the page's own glow; once scrolled, a full-bleed ground is cut
 	   in so rows never read through the title. Full-bleed by a clipped spread, which adds no scroll width. A cut, not
 	   a fade: nothing here is motion. */
-	.page-header::before {
+	.page-header.scrolled::before {
 		content: '';
 		position: absolute;
 		inset: 0;
@@ -91,10 +91,6 @@
 		background: var(--role-ground);
 		box-shadow: 0 0 0 100vmax var(--role-ground);
 		clip-path: inset(0 -100vmax);
-		opacity: 0;
-	}
-	.page-header.scrolled::before {
-		opacity: 1;
 	}
 	/* The cap lives on the header, because that is what has to align with the column, so this is layout only. */
 	.inner {
@@ -103,7 +99,6 @@
 		gap: var(--space-md);
 		/* The inline half is the gutter rung, the one `.app-shell` spends and the `max-width` above subtracts twice. */
 		padding: var(--space-md) var(--space-2xl);
-		box-sizing: border-box;
 		/* A long title must not set a floor this row cannot go under. */
 		min-width: 0;
 	}

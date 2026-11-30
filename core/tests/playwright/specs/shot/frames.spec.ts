@@ -285,10 +285,10 @@ const FRAMES: Frame[] = [
 			await expect(header).toHaveCSS('border-radius', '0px');
 			await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 			await expect
-				.poll(() => header.evaluate((el) => getComputedStyle(el, '::before').opacity), {
+				.poll(() => header.evaluate((el) => getComputedStyle(el, '::before').content), {
 					message: 'the ground under the header is cut in only once scrolled'
 				})
-				.toBe('0');
+				.toBe('none');
 		}
 	},
 	{
