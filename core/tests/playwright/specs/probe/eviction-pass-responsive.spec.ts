@@ -6,6 +6,9 @@
  * index sync before it write one SQLite row per song the same way. This boots core on 3,000 made songs under a cap
  * they overflow, asks /health every 50 ms from boot until the eviction pass logs what it evicted, and requires every
  * answer to come back quickly.
+ *
+ * Repeat it with `--workers=1`: `--repeat-each` gives each copy its own worker, so with more than one worker two
+ * boots run side by side and break the one-at-a-time rule below.
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
