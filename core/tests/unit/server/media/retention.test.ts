@@ -21,6 +21,7 @@ import {
 	transcodeDiagnostics
 } from '$lib/server/media/retention';
 import { assignParams } from '$lib/server/jobs/dispatch';
+import { thumbRef } from '$lib/server/media/thumbs';
 import { read } from '$test';
 
 const media = (id: string, over: Partial<Media> = {}): Media => ({
@@ -428,6 +429,19 @@ describe('evictDerived', () => {
 				'derived/captions/auto-captions/a.captions.srt'
 			])
 		);
+	});
+
+	it('counts AND evicts the proxied cover image the cap claims to bound (XR-MED-03, #1469)', () => {
+		const url = 'https://i.ytimg.com/vi/abc/hqdefault.jpg';
+		mkdirSync(join(root, 'derived', 'thumbs'), { recursive: true });
+		put('derived/stems/a-instrumental.flac', 500);
+		put(thumbRef(url), 40);
+		const m = media('a', { instrumentalRef: 'derived/stems/a-instrumental.flac', thumbnail: url });
+
+		expect(derivedRefsOf(m)).toContain(thumbRef(url));
+		expect(derivedBytesOf(m)).toBe(540);
+		expect(evictDerived(m).bytes).toBe(540);
+		expect(existsSync(join(root, thumbRef(url)))).toBe(false);
 	});
 });
 

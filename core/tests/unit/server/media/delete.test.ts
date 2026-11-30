@@ -13,6 +13,7 @@ import type { HubDeps } from '$lib/server/realtime/hub';
 import { type Media, type QueueEntry, type ServerEvent, type LyricsCandidate } from '$lib/contract';
 import { EMPTY_SONG_PROFILE } from '$lib/contract';
 import { metaKey, audioKey } from '$lib/server/media/paths';
+import { thumbRef } from '$lib/server/media/thumbs';
 import { read } from '$test';
 
 const media = (id: string): Media => ({
@@ -76,6 +77,20 @@ test('unlinks the sidecar FIRST, before audio and derived artifacts', () => {
 	expect(metaIdx).toBeGreaterThanOrEqual(0);
 	expect(audioIdx).toBeGreaterThan(metaIdx);
 	expect(unlinked.some((r) => r.startsWith('derived/stems/m1-instrumental'))).toBe(true);
+});
+
+// XR-MED-03 (#1469): the cached cover image goes with the only song that showed it, and stays for another.
+test("takes the song's cached cover image, unless another song still shows the same one", () => {
+	const url = 'https://i.ytimg.com/vi/abc/hqdefault.jpg';
+	const alone = harness(['m1']);
+	alone.hub.mediaById.get('m1')!.thumbnail = url;
+	deleteMediaEntirely('m1', alone.deps);
+	expect(alone.unlinked).toContain(thumbRef(url));
+
+	const shared = harness(['m1', 'm2']);
+	for (const id of ['m1', 'm2']) shared.hub.mediaById.get(id)!.thumbnail = url;
+	deleteMediaEntirely('m1', shared.deps);
+	expect(shared.unlinked).not.toContain(thumbRef(url));
 });
 
 test('unlinks every fix document of the song by id, named or not, and no other song’s (#1238)', () => {
