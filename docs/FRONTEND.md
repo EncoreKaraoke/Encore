@@ -2144,6 +2144,12 @@ word alone swaps both for a two-layer `drop-shadow` halo of the same scrim. The 
 reduced-motion gate: with Reduce Motion the word keeps the three flat states (ahead, active, sung). Line mode,
 `off` and `low`-graded lines have no word spans, so they look as before. `word-fill.spec.ts` pins it.
 
+**Backing vocals are smaller and dimmer, in place (proposal 48).** The worker labels a bracketed aside's words
+`aside` and a line of only bracketed groups `echo` (docs/arch/04-alignment.md §11.3); `parseLyricsDoc` keeps
+each only when it is exactly `true`. Both render at `0.78em` and 72% alpha, and nothing else changes: an aside is
+still lit when sung, and an echo row that is current is never the big line. Line mode shows plain text, so there
+only the sheet's brackets mark them. `backing-vocals.spec.ts` pins it against the gallery's backing cards.
+
 Highlight colour is a CHAIN of custom properties, not competing selectors: provenance and highlight are
 independent axes, and rules of equal specificity broke both ways at once. `--reel-part` falls back to
 `--reel-singer`, which falls back to `--accent2`; both treatments read `--reel-part`, so `word` and `line`

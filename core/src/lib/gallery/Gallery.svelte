@@ -45,6 +45,7 @@
 		demoChorus,
 		demoChorusDuet,
 		demoChorusLow,
+		demoBacking,
 		demoDuet,
 		demoLineOnly,
 		demoLyrics,
@@ -667,6 +668,17 @@
 			style="position:relative;height:280px;border-radius:16px;overflow:hidden;background:{stageBg};"
 		>
 			<LyricsOverlay doc={c.doc} positionSec={c.at} playing={false} visible chorus={!c.off} singerColor={PINK} />
+		</div>
+	{/each}
+
+	<!-- Proposal 48: the backing words a sheet bracketed, and a whole bracketed line, smaller and dimmer in place. -->
+	{#each [{ id: 'lead', label: 'the lead sings, the aside ahead', at: 3.1 }, { id: 'aside', label: 'the aside is sung, still lit', at: 2.6 }, { id: 'echo', label: 'the echo line is the current one', at: 4.5 }] as c (c.id)}
+		<h2 class="section">LyricsOverlay · backing vocals · {c.label}</h2>
+		<div
+			data-testid="backing-{c.id}"
+			style="position:relative;height:280px;border-radius:16px;overflow:hidden;background:{stageBg};"
+		>
+			<LyricsOverlay doc={demoBacking} positionSec={c.at} playing={false} visible singerColor={PINK} />
 		</div>
 	{/each}
 

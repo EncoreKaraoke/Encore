@@ -307,6 +307,35 @@ export const demoChorus = chorusDoc();
 export const demoChorusDuet = chorusDoc((i) => ({ part: i % 2 === 0 ? 'A' : 'B' }));
 /** The chorus graded `low`, as an unanchored repeat often is: whole-line highlight, no wipe. */
 export const demoChorusLow = chorusDoc((i) => ((i >= 2 && i <= 4) || (i >= 7 && i <= 9) ? { confidence: 'low' } : {}));
+/** Backing vocals as the worker labels them (proposal 48): a bracketed aside inside the lead's line, then an echo
+ *  line. Placeholder words. */
+export const demoBacking: LyricsDoc = {
+	language: 'en',
+	lines: [
+		['We were running out of time'],
+		['Hold', 'me', '(hold', 'me)', 'through', 'the', 'night'],
+		['(Through the night)'],
+		["Don't let the morning come"]
+	].map((tokens, i) => {
+		const start = i * 2;
+		const words = tokens.length > 1 ? tokens : tokens[0]!.split(' ');
+		const step = 1.8 / words.length;
+		const aside = (k: number) => i === 1 && (k === 2 || k === 3);
+		return {
+			start,
+			end: start + 1.8,
+			text: words.join(' '),
+			...(i === 2 ? { echo: true as const } : {}),
+			words: words.map((word, k) => ({
+				word,
+				start: start + k * step,
+				end: start + (k + 0.8) * step,
+				...(aside(k) ? { aside: true as const } : {})
+			}))
+		};
+	}),
+	words: []
+};
 /* The other half of a line-only song: the resolver never sees a doc, only a candidate's `timing`, so a card that
    renders `demoLineOnly` while passing `highlight` by hand cannot exercise the clamp at all. Doc and candidate must
    agree, and both must match what the worker publishes — an empty `words: []` (not an absent key) and `"timing": "line"`. */
