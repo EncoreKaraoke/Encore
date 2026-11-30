@@ -73,6 +73,8 @@ export function lobbyOverdue(making: readonly QueueEntry[], overdueIds: Readonly
 /** The lobby's headline when nobody has picked. "Pick a song", NOT "tap Turn": SongRow's actions are ICON-ONLY, so
  *  naming a control sends a whole room looking for a label no phone displays. */
 export const LOBBY_HEADLINE = 'Pick a song on your phone';
+/** The handoff card's word for a song its singer gave the room (proposal 41). TV-only, so `/` ships none of it. */
+export const EVERYONES_UP = "Everyone's up";
 
 /**
  * The lobby's line under its headline, or null: each fact once (redesign T6), so it says only what the headline does

@@ -14,8 +14,8 @@
 		type ServerEvent
 	} from '$lib/contract';
 	import { processStageLabelAscii } from '$lib/phrasing/process-phrasing';
-	import { EVERYONES_UP, UP_NEXT } from '$lib/phrasing/turn-phrasing';
-	import { waitingProgress, PROCESS_STEPS } from '$lib/tv/screen';
+	import { UP_NEXT } from '$lib/phrasing/turn-phrasing';
+	import { EVERYONES_UP, waitingProgress, PROCESS_STEPS } from '$lib/tv/screen';
 	import Icon from '$lib/ui/Icon.svelte';
 
 	/** The full-screen takeovers. /tv decides which card is up and when it fades; this draws it. */

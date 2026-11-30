@@ -9,10 +9,10 @@ import {
 	processStageLabelAscii,
 	stuckTurnsLines
 } from '$lib/phrasing/process-phrasing';
-import { EVERYONES_UP, NOW_SINGING, UP_NEXT } from '$lib/phrasing/turn-phrasing';
+import { NOW_SINGING, UP_NEXT } from '$lib/phrasing/turn-phrasing';
 import { keyShiftLabel } from '$lib/song-facts';
 import { ATTRACT_PHRASES } from '$lib/tv/phrases';
-import { lobbyLine, LOBBY_HEADLINE, PROCESS_STEPS } from '$lib/tv/screen';
+import { EVERYONES_UP, lobbyLine, LOBBY_HEADLINE, PROCESS_STEPS } from '$lib/tv/screen';
 
 /*
  * guard: THE STAGE IS FOR THE ROOM (proposal 09). The TV shows the singer, the song, who's next and how to join.
