@@ -1,6 +1,7 @@
 import type { ClientEvent, ServerEvent } from '$lib/contract';
 import { QueueStore } from '$lib/stores/queue';
 import { WsClient, type MinimalSocket } from '$lib/ws/client';
+import { redial } from '$lib/ws/redial';
 import { WS_OPEN } from '$lib/ws/send';
 import { expect, test } from 'bun:test';
 // done-when: kill+restore socket -> client re-syncs to authoritative rev.
@@ -143,36 +144,104 @@ test('explicit close() does not reconnect', () => {
 	expect(h.sockets).toHaveLength(1); // no new dial
 });
 
-test('redial() swaps in a fresh socket with no drop reported, and the old one is silenced (#1495)', () => {
+/** A client whose timers are held, so a test can fire the pending-socket deadline itself. */
+function redialClient() {
 	const changes: boolean[] = [];
-	const h = makeClient();
+	const events: ServerEvent[] = [];
+	const sockets: FakeSocket[] = [];
+	const timers: Array<() => void> = [];
 	const client = new WsClient({
 		url: 'ws://x/ws',
 		connect: () => {
 			const s = new FakeSocket();
-			h.sockets.push(s);
+			sockets.push(s);
 			return s;
 		},
-		onEvent: () => {},
+		onEvent: (e) => events.push(e),
 		getLastRev: () => 0,
 		onConnectionChange: (c) => changes.push(c),
-		setTimeoutFn: (() => 0) as unknown as typeof setTimeout,
+		setTimeoutFn: ((fn: () => void) => timers.push(fn)) as unknown as typeof setTimeout,
 		clearTimeoutFn: (() => {}) as typeof clearTimeout
 	});
 	client.open();
-	h.sockets[0]!.fireOpen();
-	client.redial();
-	expect(h.sockets).toHaveLength(2);
-	expect(h.sockets[0]!.closed).toBe(true);
-	h.sockets[1]!.fireOpen();
-	// The new socket says hello; the old one's close told nobody, so the app never showed "Reconnecting…".
-	expect(h.sockets[1]!.sent[0]).toEqual({ type: 'hello', lastRev: 0 });
+	sockets[0]!.fireOpen();
+	// The redial's own deadline and retry, held apart from the client's heartbeat timers.
+	const later: Array<() => void> = [];
+	const again = () =>
+		redial(client, {
+			url: 'ws://x/ws',
+			connect: () => {
+				const s = new FakeSocket();
+				sockets.push(s);
+				return s;
+			},
+			setTimeoutFn: (fn) => later.push(fn)
+		});
+	return { client, changes, events, sockets, timers, later, again };
+}
+
+test('redial opens the new socket BEFORE retiring the old one, and only on its answer (#1495)', () => {
+	const { client, changes, events, sockets, again } = redialClient();
+	again();
+	expect(sockets).toHaveLength(2);
+	// Make before break: until the new socket answers, the old one stays open and still delivers and sends.
+	expect(sockets[0]!.closed).toBe(false);
+	sockets[1]!.fireOpen();
+	expect(sockets[1]!.sent[0]).toEqual({ type: 'hello', lastRev: 0 });
+	expect(sockets[0]!.closed).toBe(false);
+	sockets[0]!.deliver({ type: 'queue:sync', rev: 1, entries: [] });
+	expect(client.send({ type: 'hello', lastRev: 1 })).toBe(true);
+	expect(sockets[0]!.sent.at(-1)).toEqual({ type: 'hello', lastRev: 1 });
+	// The answer to the hello: the swap. The old socket closes quietly, and the answer itself is applied.
+	sockets[1]!.deliver({ type: 'queue:sync', rev: 2, entries: [] });
+	expect(sockets[0]!.closed).toBe(true);
+	expect(events.map((e) => e.type === 'queue:sync' && e.rev)).toEqual([1, 2]);
+	// No drop was reported, so the app never showed "Reconnecting…"; sends go to the new socket.
 	expect(changes).toEqual([true]);
 	expect(client.connected).toBe(true);
+	client.send({ type: 'hello', lastRev: 2 });
+	expect(sockets[1]!.sent.at(-1)).toEqual({ type: 'hello', lastRev: 2 });
+	// Silenced: a late frame or close on the retired socket does nothing.
+	sockets[0]!.deliver({ type: 'queue:sync', rev: 9, entries: [] });
+	expect(events).toHaveLength(2);
 	// After close(), a redial does nothing.
 	client.close();
-	client.redial();
-	expect(h.sockets).toHaveLength(2);
+	again();
+	expect(sockets).toHaveLength(2);
+});
+
+test('a redial answered after the client closed is not taken over', () => {
+	const { client, events, sockets, again } = redialClient();
+	again();
+	sockets[1]!.fireOpen();
+	client.close();
+	sockets[1]!.deliver({ type: 'queue:sync', rev: 5, entries: [] });
+	expect(sockets[1]!.closed).toBe(true);
+	expect(events).toEqual([]);
+	expect(client.connected).toBe(false);
+});
+
+test('a redial whose new socket fails leaves the old one carrying on, and tries once more on the backoff', () => {
+	const { client, changes, sockets, later, again } = redialClient();
+	again();
+	// The new socket closes: dropped, and ONE retry is scheduled (its deadline is the other timer).
+	sockets[1]!.close();
+	expect(later).toHaveLength(2);
+	later[1]!();
+	expect(sockets).toHaveLength(3);
+	sockets[2]!.fireOpen();
+	// The retry stays silent past its deadline: dropped, and no third try.
+	later.at(-1)!();
+	expect(later).toHaveLength(3);
+	expect(sockets[2]!.closed).toBe(true);
+	expect(sockets[0]!.closed).toBe(false);
+	expect(changes).toEqual([true]);
+	expect(client.connected).toBe(true);
+	expect(client.send({ type: 'hello', lastRev: 0 })).toBe(true);
+	expect(sockets[0]!.sent.at(-1)).toEqual({ type: 'hello', lastRev: 0 });
+	// A late answer from the dropped socket swaps nothing.
+	sockets[2]!.deliver({ type: 'queue:sync', rev: 3, entries: [] });
+	expect(sockets[0]!.closed).toBe(false);
 });
 
 // THE RESYNC STORM. The server has ONE rev counter, bumped by queue ops AND by every playback change, so a client that

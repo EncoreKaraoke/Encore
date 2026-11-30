@@ -483,10 +483,9 @@ export class RoomLink {
 		this.#emit();
 	}
 
-	/** This phone just took (or gave up) the host session. The socket's host cookie was read at its upgrade, so it redials
-	 *  for the server to see the change: without it a new host's seek is ignored until the next reconnect (#1495). */
-	hostChanged(): void {
-		this.#ws?.redial();
+	/** The room socket, for /host's redial (`ws/redial.ts`), which stays out of this tab's first load (#1495). */
+	get socket(): WsClient | undefined {
+		return this.#ws;
 	}
 
 	#dropSocket(): void {

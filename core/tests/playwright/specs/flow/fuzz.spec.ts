@@ -676,23 +676,27 @@ async function openWire(page: Page): Promise<void> {
 						if (e.type === 'queue:sync') w.__fzRev = e.rev;
 						else if (e.type === 'queue:patch') w.__fzRev = e.patch.rev;
 						else if (e.type === 'op:reject') w.__fzRejects?.push(e.reason);
-						else if (e.type === 'playback:state') w.__fzCurrent = e.state.currentEntryId;
+						else if (e.type === 'playback:state') {
+							w.__fzCurrent = e.state.currentEntryId;
+							// Ready once the hello is answered, so the first command names the playing entry.
+							w.__fz = s;
+							res('open');
+						}
 					} catch {
 						/* a frame this socket does not model */
 					}
 				};
-				s.onopen = () => {
-					w.__fz = s;
-					s.send(JSON.stringify({ type: 'hello', lastRev: 0 }));
-					res('open');
-				};
+				s.onopen = () => s.send(JSON.stringify({ type: 'hello', lastRev: 0 }));
 				s.onerror = () => rej(new Error('the fuzz socket would not open'));
 				setTimeout(() => rej(new Error('the fuzz socket timed out')), 5_000);
 			})
 	);
 }
 
+/* The wire is window state, so a page load between inputs (restOnQueue goes to /queue) drops it; every wire send
+   reopens it first, or each one reported `closed` and never reached the server. */
 async function wirePlayer(page: Page, command: Record<string, unknown>): Promise<string> {
+	await openWire(page);
 	return page.evaluate((cmd) => {
 		const w = window as unknown as FuzzWindow;
 		if (!w.__fz || w.__fz.readyState !== 1) return 'closed';
@@ -703,6 +707,7 @@ async function wirePlayer(page: Page, command: Record<string, unknown>): Promise
 }
 
 async function wireQueueOp(page: Page, op: Record<string, unknown>, opId: string): Promise<string> {
+	await openWire(page);
 	return page.evaluate(
 		({ op, opId }) => {
 			const w = window as unknown as FuzzWindow;
@@ -1446,8 +1451,11 @@ async function fuzzRun(world: World, testInfo: TestInfo, seed: number, inputs: n
 		// Two phones, each its own context and session: one client cannot disagree with itself. Each starts on the
 		// QUEUE TAB — that is where its `.qrow` counts apply, and its transport taps apply from any phone surface
 		// because the transport is in the dock.
+		// FzA holds the host session, so its seeks (past-the-end ones included) reach the room, and FzB's meet the
+		// host-only guard (#1495). Taken before the wire opens: the server reads the host cookie at the upgrade.
 		for (const name of ['FzA', 'FzB']) {
 			const page = await world.openPhone(name);
+			if (name === 'FzA') await world.becomeHost(page);
 			await openBrowseFromHome(page);
 			await openWire(page);
 			await restOnQueue(page);

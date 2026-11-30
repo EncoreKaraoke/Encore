@@ -12,6 +12,7 @@
 	import { safeNextPath } from '$lib/next-path';
 	import { forgetHost } from '$lib/stores/host';
 	import { room } from '$lib/stores/room';
+	import { redial } from '$lib/ws/redial';
 
 	interface KeptPerson {
 		id: string;
@@ -57,8 +58,9 @@
 		busy = false;
 		forgetHost();
 		if (res?.ok) {
-			// The room socket read the host cookie at its upgrade: a new one lets this phone's seek count at once.
-			room.hostChanged();
+			// The room socket read the host cookie at its upgrade: a new one lets this phone's seek count at once. Imported
+			// here, statically, so the redial ships in /host's chunk and never in `/` or `/tv`.
+			if (room.socket) redial(room.socket);
 			return goto(next, { replaceState: true, invalidateAll: true });
 		}
 		error = res
