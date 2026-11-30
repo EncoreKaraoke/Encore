@@ -181,6 +181,43 @@ test("the queue's empty state offers the same songs, and Sing it starts one with
 	await expect.poll(async () => (await entry())?.keyShift, { timeout: 10_000 }).toBe(2);
 });
 
+test('a song on and nothing queued: "Nobody\'s up next" offers the other songs, and the stage shows no row (#1535)', async ({
+	world
+}) => {
+	test.setTimeout(180_000);
+	await seed(world);
+	const tv = await world.openTv();
+	const ana = await world.openPhone('Ana');
+	await ana.goto('/queue');
+	const list = ana.locator(PHONE_GRABS);
+	await expect(list.locator('.g-title')).toHaveCount(3, { timeout: 15_000 });
+	const first = (await list.locator('.g-title').first().textContent())!;
+	await list.getByRole('button', { name: 'Sing it' }).first().click();
+
+	// Ana's song is on and nobody is after it: the Queue still offers songs, never the one playing.
+	await expect(ana.getByText("Nobody's up next")).toBeVisible({ timeout: 15_000 });
+	await expect(list.locator('.g-title').first()).toBeVisible({ timeout: 15_000 });
+	expect(await list.locator('.g-title').allTextContents()).not.toContain(first);
+	// The TV is on stage: the lobby, and its row, are not drawn.
+	await expect(tv.locator('.lobby')).toHaveCount(0);
+	await expect(tv.locator(GRABS)).toHaveCount(0);
+	if (shots) {
+		mkdirSync(shots, { recursive: true });
+		for (const [w, h, big] of [
+			[390, 844, false],
+			[320, 568, false],
+			[320, 568, true]
+		] as const) {
+			await ana.setViewportSize({ width: w, height: h });
+			// 200% text, the browser's text-only zoom, as less-text.spec.ts does it.
+			await ana.evaluate((on) => document.documentElement.style.setProperty('font-size', on ? '32px' : ''), big);
+			const fits = await ana.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+			expect(fits, `the queue scrolls sideways at ${w}${big ? ' at 200%' : ''}`).toBe(true);
+			await ana.screenshot({ path: join(shots, `phone-nobody-up-next-${w}${big ? '-200' : ''}.png`) });
+		}
+	}
+});
+
 test("the host's switch takes the songs off the wire and the lobby, and puts them back", async ({ world, browser }) => {
 	test.setTimeout(180_000);
 	await seed(world);

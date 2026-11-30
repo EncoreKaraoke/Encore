@@ -50,12 +50,10 @@ export function upForGrabs({ catalog, plays, taken }: UpForGrabsInputs): UpForGr
 /** A pick is reused this long while the queue stays empty. */
 export const GRABS_REFRESH_MS = 60_000;
 
-/** Nothing on and nothing waiting: the only time the lobby offers songs. */
-export function queueIdle(state: {
-	playback: { currentEntryId?: string | null };
-	entries: readonly { status: string }[];
-}): boolean {
-	return !state.playback.currentEntryId && state.entries.every((e) => e.status === 'done');
+/** Nothing waiting, a song on or not: the lobby and the phone's empty Queue offer songs (#1535). The playing song is
+ *  an entry, so `upForGrabsFor` never offers it. */
+export function queueIdle(state: { entries: readonly { status: string }[] }): boolean {
+	return !state.entries.some((e) => e.status === 'queued');
 }
 
 export interface GrabsSourceDeps {

@@ -146,11 +146,12 @@ test('the server sends a sync on a readiness change while the queue is empty, an
 	expect(app).toMatch(/stillOffered: \(id\) => \{[^}]*offerable\(m\)/);
 });
 
-test('idle means nothing playing and every entry done', () => {
-	expect(queueIdle({ playback: {}, entries: [] })).toBe(true);
-	expect(queueIdle({ playback: { currentEntryId: null }, entries: [{ status: 'done' }] })).toBe(true);
-	expect(queueIdle({ playback: { currentEntryId: 'e' }, entries: [] })).toBe(false);
-	expect(queueIdle({ playback: {}, entries: [{ status: 'queued' }] })).toBe(false);
+test('idle means nothing queued, a song playing or not (#1535)', () => {
+	expect(queueIdle({ entries: [] })).toBe(true);
+	expect(queueIdle({ entries: [{ status: 'done' }] })).toBe(true);
+	expect(queueIdle({ entries: [{ status: 'done' }, { status: 'playing' }] })).toBe(true);
+	expect(queueIdle({ entries: [{ status: 'playing' }, { status: 'queued' }] })).toBe(false);
+	expect(queueIdle({ entries: [{ status: 'queued' }] })).toBe(false);
 });
 
 test('the sync carries the songs only when the source has them, and omits the field otherwise', () => {
