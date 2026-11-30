@@ -2205,23 +2205,41 @@ NO_DOCUMENT = "-"
 #: (`align_text._with_source_lines`, review W1 r1: a re-pick re-times it). Not rendered and not timed.
 SOURCE_LINES_KEY = "sourceLines"
 
+#: The display labels `parts.labelled` adds last (docs/arch/04-alignment.md §11.3): `echo` on a line and
+#: `aside` on a word. Read off the text, never timed.
+LABEL_KEYS = {"line": "echo", "word": "aside"}
+
+
+def _drop_labels(loaded: dict[str, Any]) -> bool:
+    """Remove the display labels in place; True if any was there."""
+    found = False
+    for line in loaded.get("lines") or []:
+        if not isinstance(line, dict):
+            continue
+        found |= line.pop(LABEL_KEYS["line"], None) is not None
+        for word in line.get("words") or []:
+            if isinstance(word, dict):
+                found |= word.pop(LABEL_KEYS["word"], None) is not None
+    return found
+
 
 def doc_digest(body: bytes) -> str:
     """The published document's identity: sha256 of the exact bytes the TV fetches, 16 hex.
 
-    EXCEPT `sourceLines` (`SOURCE_LINES_KEY`), which the TV's parser never reads: a document carrying it is
-    digested as the bytes the worker writes without it (the same `json.dump`, and JSON floats round-trip
-    exactly), so the key it gained in W1 does not read as a changed document against a baseline written
-    before it — every `doc_changed` gate keeps meaning "what the TV renders or times changed". A document
-    without the key is its bytes, as ever.
+    EXCEPT `sourceLines` (`SOURCE_LINES_KEY`) and the display labels (`LABEL_KEYS`): a document carrying them
+    is digested as the bytes the worker writes without them (the same `json.dump`, the labels being the last
+    key of their object, and JSON floats round-trip exactly). So neither the text record W1 added nor a label
+    reads as a changed document against a baseline written before it, and every `doc_changed` gate keeps
+    meaning "what the TV times changed". A document without them is its bytes, as ever.
     """
     try:
         loaded = json.loads(body)
     except ValueError:
         loaded = None
-    if isinstance(loaded, dict) and SOURCE_LINES_KEY in loaded:
-        del loaded[SOURCE_LINES_KEY]
-        body = json.dumps(loaded, ensure_ascii=False).encode("utf-8")
+    if isinstance(loaded, dict):
+        dropped = loaded.pop(SOURCE_LINES_KEY, None) is not None
+        if _drop_labels(loaded) or dropped:
+            body = json.dumps(loaded, ensure_ascii=False).encode("utf-8")
     return hashlib.sha256(body).hexdigest()[:16]
 
 

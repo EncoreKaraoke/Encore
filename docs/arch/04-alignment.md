@@ -1401,6 +1401,24 @@ TV drops a romanisation when it re-segments a row, which is exactly what a word 
 would be subject to. Measurements: `docs/benchmarks/forced-alignment/LOG.md`, "W8 stage 0: romanisation
 and the CJK line".
 
+### 11.3 Backing vocals, labelled for display
+
+Sheets write backing vocals in brackets: `Somebody (somebody)`, or a whole `(Dance)` line. 14 of 20 songs
+sampled for proposal 48 do this, and none of their 60 LRCLIB sheets times an overlap. So every written
+document is passed through `parts.labelled` (`AlignSteps._write`) on its way to disk:
+
+- **`aside: true`** goes on each word R1 owns: the mid-line and trailing groups of §8, judged by the
+  letter test, since there is no matrix at write time. A group that opens the line stays unlabelled, as R1
+  rules.
+- **`echo: true`** goes on a line that is nothing but bracketed groups with a letter in them (`(Dance)`,
+  `(Ooh) (ooh)`), decorations allowed. Its words get no `aside`: the whole row is the quieter one.
+
+Both are absent unless true, and they are the only change. Text, words, times and scores are what the
+decode wrote, labels are added after `measure`, and nothing upstream reads them, so alignment and grading
+are unchanged. The bench's `doc_sha256` digests a labelled document as the same bytes without the labels
+(`e2e_lib.LABEL_KEYS`, as it already does for `sourceLines`), so every recorded row and `doc_changed` gate
+reads the same. The `adlibs` arm (§8) is a separate, default-off question about the decode.
+
 ## 12. Invariants later waves must not break
 
 Written as requirement rows, in this tree's house style ([`README.md`](README.md)): each is a rule a
