@@ -36,7 +36,10 @@
 
 <!-- A page's header: the back arrow and the title, ink on the ground. See docs/FRONTEND.md#the-phone-header. -->
 <svelte:window onscroll={() => (scrolled = window.scrollY > 0)} />
-<header class="page-header" class:scrolled={scrolled}>
+<!-- The first paint waits until the whole header is parsed: a slow cold load could paint it mid-parse, the icon without
+	its title, and then grow (#1533). -->
+<svelte:head><link rel="expect" href="#page-header" blocking="render" /></svelte:head>
+<header id="page-header" class="page-header" class:scrolled={scrolled}>
 	<div class="inner">
 		{#if back}
 			<!-- `Button` renders a real anchor whenever `href` is set, and `size="icon"` IS the 44px box. The WRAPPER carries the
