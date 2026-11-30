@@ -263,8 +263,8 @@ export interface RoomSettings {
 	presenceGraceMinutes: number;
 	/** Whether guests' reactions float up the side of the TV. ON by default; off also hides the phones' row. */
 	tvReactions: boolean;
-	/** Whether the TV cues the room in on the chorus and draws its lines in the room's colour (proposal 38). ON by
-	 *  default. */
+	/** Whether the TV cues the room in on the chorus and draws its lines in the room's colour (proposal 38). OFF by
+	 *  default (#1513). */
 	tvChorus: boolean;
 	/** "Suggest songs when nobody's queued": Up for grabs in the TV lobby (proposal 42). ON by default. */
 	upForGrabs: boolean;
@@ -296,7 +296,7 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
 	loudnessNormalization: false,
 	presenceGraceMinutes: DEFAULT_PRESENCE_GRACE_MINUTES,
 	tvReactions: true,
-	tvChorus: true,
+	tvChorus: false,
 	upForGrabs: true
 };
 

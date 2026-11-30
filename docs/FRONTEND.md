@@ -2164,11 +2164,15 @@ worker change.
   words) where the reel draws white, at the same levels: upcoming, past and current. `--reel-now` and the ball are
   untouched, so the singer, or their duet part (35), still leads the wipe, and `hl-line` keeps the singer's line
   colour. A `low` line keeps its whole-line highlight, in gold.
-- **The cue.** "Everyone", at the second script's size, sits in the leading above the row that opens each chorus
-  block. It is always rendered there and only its opacity changes, from the line before until that row starts, so
-  nothing reflows (CLS 0). It fades on `--motion-base`, and appears with no fade under Reduce Motion.
-- **The switch.** The room setting `tvChorus` ("Show the chorus to the room", party settings, on by default) turns
-  the treatment and the cue off live. The phones show nothing of it.
+- **The cue.** "Chorus" (`.chorus-cue`), at the second script's size, sits in the leading above the row that opens
+  each chorus block. It is always rendered there and only its opacity changes, from the line before until that row
+  starts, so nothing reflows (CLS 0). It fades on `--motion-base`, and appears with no fade under Reduce Motion.
+- **The switch, off by default (#1513).** The room setting `tvChorus` ("Show the chorus to the room", party
+  settings) turns the treatment and the cue on and off live; the phones show nothing of it. It is off by default
+  because the chorus is found in the words of every song, a solo included, so a third to a half of a solo's lines
+  went gold (Chosen 38%, Fly Away 53%, Mayday 35%). The column defaults to off, and migration `0025_chorus_off`
+  turned it off in every room saved before it: a stored `true` could not tell a host's choice from the old default,
+  since every save writes the whole row. A host who wants it turns it back on.
 
 `probe/p38-chorus.spec.ts` drives a real TV through it; `bun run ui:review`'s `tv-chorus-cue` row films the cue.
 

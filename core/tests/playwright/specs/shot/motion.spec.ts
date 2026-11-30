@@ -1781,7 +1781,7 @@ const SCENARIOS: Record<string, Make> = {
 		const chorus = ['Sing it out loud', 'Everybody now', 'This one is ours'];
 		return {
 			name: 'tv-chorus-cue',
-			what: 'TV 1920x1080 mid-song (proposal 38): on the line before the chorus, "Everyone" fades in over the row that opens it (opacity, --motion-base: 0.25 s), and the chorus rows are the room gold while the singer leads the wipe',
+			what: 'TV 1920x1080 mid-song (proposal 38): the chorus switch on, on the line before the chorus "Chorus" fades in over the row that opens it (opacity, --motion-base: 0.25 s), and the chorus rows are the room gold while the singer leads the wipe',
 			stepMs: 33,
 			scale: 0.5,
 			columns: 5,
@@ -1802,6 +1802,8 @@ const SCENARIOS: Record<string, Make> = {
 					const rev = (audit.media?.lyricsEditRev ?? 0) as number;
 					const res = await phone.request.post('/api/lyrics-edit', { data: { mediaId, rev, lines } });
 					expect(res.status(), await res.text()).toBe(200);
+					// Off by default (#1513): the host turns it on.
+					expect((await phone.request.put('/api/settings/room', { data: { tvChorus: true } })).ok()).toBe(true);
 				}
 				if (!(await phone.locator(SEL.npStripTitle).count())) await queueReady(phone, 'room-screen');
 				await tv?.close();
@@ -1829,12 +1831,12 @@ const SCENARIOS: Record<string, Make> = {
 			trigger: async (page) => {
 				// The cue turns on as the line before a chorus starts; that edge is the trigger. The song pauses there, so
 				// the line, and its cue, are still up while the frames are taken.
-				await expect(page.locator('.lyrics .everyone.on')).toHaveCount(0, { timeout: 12_000 });
-				await expect(page.locator('.lyrics .everyone.on')).toBeAttached({ timeout: 12_000 });
+				await expect(page.locator('.lyrics .chorus-cue.on')).toHaveCount(0, { timeout: 12_000 });
+				await expect(page.locator('.lyrics .chorus-cue.on')).toBeAttached({ timeout: 12_000 });
 				await sendPlayerCommand(phone!, { cmd: 'pause' });
 			},
-			subject: '.lyrics .everyone.on',
-			only: '.lyrics .everyone'
+			subject: '.lyrics .chorus-cue.on',
+			only: '.lyrics .chorus-cue'
 		};
 	},
 	'tv-song-intro': tvHandoff('in'),

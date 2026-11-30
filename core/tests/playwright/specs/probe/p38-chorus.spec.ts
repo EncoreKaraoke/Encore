@@ -1,10 +1,10 @@
 /*
  * P38: THE CHORUS IS EVERYONE'S (proposal 38, docs/FRONTEND.md#the-chorus).
  *
- * The host pastes words whose chorus comes round seven times. On the TV, "Everyone" stands over the row that opens
- * each chorus from the line before it, the chorus rows are drawn in the room's gold while the singer's colour keeps
- * the active word, and nothing on the page moves. Reduce Motion gets the cue with no fade, and the host's switch
- * turns the whole treatment off live.
+ * The host pastes words whose chorus comes round seven times. The treatment is off by default (#1513): a solo song
+ * shows no gold and no cue until the host's switch turns it on, live. With it on, "Chorus" stands over the row that
+ * opens each chorus from the line before it, the chorus rows are drawn in the room's gold while the singer's colour
+ * keeps the active word, and nothing on the page moves. Reduce Motion gets the cue with no fade.
  */
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
@@ -36,7 +36,8 @@ async function audit(page: Page, mediaId: string) {
 	return (await (await page.request.get(`/api/audit/${mediaId}`)).json()).media;
 }
 
-async function stage(world: World) {
+/** `chorus` switches the treatment on for the test; the room's own default is off. */
+async function stage(world: World, chorus = true) {
 	await startFakeWorker(world, { seconds: 40 });
 	const phone = await world.openPhone('P38Host');
 	await world.becomeHost(phone);
@@ -48,7 +49,8 @@ async function stage(world: World) {
 	const pasted = await phone.request.post('/api/lyrics-edit', { data: { mediaId: track.id, rev, lines: LINES } });
 	expect(pasted.status(), await pasted.text()).toBe(200);
 	await expect.poll(async () => (await audit(phone, track.id)).lyricsRef, { timeout: 30_000 }).not.toBe(auto);
-	await phone.request.put('/api/settings/room', { data: { lyricsHighlight: 'word', lyricsLeadMs: 0 } });
+	const room = { lyricsHighlight: 'word', lyricsLeadMs: 0, ...(chorus ? { tvChorus: true } : {}) };
+	expect((await phone.request.put('/api/settings/room', { data: room })).ok()).toBe(true);
 	await queueReady(phone, track.title);
 	return { phone, track };
 }
@@ -86,7 +88,7 @@ async function frame(tv: Page, testInfo: TestInfo, name: string): Promise<void> 
 	await testInfo.attach(name, { path, contentType: 'image/png' });
 }
 
-test('P38 · "Everyone" before each chorus, its rows in the room gold, the singer still leading, and nothing moves', async ({
+test('P38 · "Chorus" before each chorus, its rows in the room gold, the singer still leading, and nothing moves', async ({
 	world
 }, testInfo) => {
 	test.setTimeout(150_000);
@@ -97,19 +99,20 @@ test('P38 · "Everyone" before each chorus, its rows in the room gold, the singe
 	// A verse: no cue yet, the chorus rows ahead already gold at the upcoming level.
 	await expect(tv.locator(SEL.lyricsRowCurrent)).toContainText(/Verse \d line 1/, { timeout: 15_000 });
 	await expect(tv.locator('.lyrics .row.chorus')).toHaveCount(21);
-	await expect(tv.locator('.lyrics .everyone')).toHaveCount(7);
-	await expect(tv.locator('.lyrics .everyone.on')).toHaveCount(0);
+	await expect(tv.locator('.lyrics .chorus-cue')).toHaveCount(7);
+	await expect(tv.locator('.lyrics .chorus-cue').first()).toHaveText('Chorus');
+	await expect(tv.locator('.lyrics .chorus-cue.on')).toHaveCount(0);
 	await frame(tv, testInfo, 'tv-1920-verse');
 
 	// The line before the chorus: the cue stands over the next row, which opens a chorus.
 	await expect(tv.locator(SEL.lyricsRowCurrent)).toContainText(/Verse \d line 3/, { timeout: 15_000 });
-	await expect(tv.locator('.lyrics .everyone.on')).toHaveCount(1);
-	expect(await rowIndex(tv, ':has(> .everyone.on)')).toBe((await rowIndex(tv, '.current')) + 1);
+	await expect(tv.locator('.lyrics .chorus-cue.on')).toHaveCount(1);
+	expect(await rowIndex(tv, ':has(> .chorus-cue.on)')).toBe((await rowIndex(tv, '.current')) + 1);
 	// Settled, not all: under load the next line can cancel the fade, and that frame is still the cue.
 	await tv.evaluate(() =>
 		Promise.allSettled(
 			document
-				.querySelector('.lyrics .everyone.on')
+				.querySelector('.lyrics .chorus-cue.on')
 				?.getAnimations()
 				.map((a) => a.finished) ?? []
 		)
@@ -118,7 +121,7 @@ test('P38 · "Everyone" before each chorus, its rows in the room gold, the singe
 
 	// The chorus: the row's unsung words gold, the active word the singer's own colour, the cue gone.
 	await expect(tv.locator(SEL.lyricsRowCurrent)).toContainText('Sing it out loud', { timeout: 15_000 });
-	await expect(tv.locator('.lyrics .everyone.on')).toHaveCount(0);
+	await expect(tv.locator('.lyrics .chorus-cue.on')).toHaveCount(0);
 	const colours = await tv.evaluate(() => {
 		const row = document.querySelector('.lyrics .row.current')!;
 		const active = row.querySelector('.word.active');
@@ -146,12 +149,12 @@ test('P38 · "Everyone" before each chorus, its rows in the room gold, the singe
 	// The same moments on a 1280 screen.
 	await tv.setViewportSize({ width: 1280, height: 720 });
 	await expect(tv.locator(SEL.lyricsRowCurrent)).toContainText(/Verse \d line 3/, { timeout: 15_000 });
-	await expect(tv.locator('.lyrics .everyone.on')).toHaveCount(1);
+	await expect(tv.locator('.lyrics .chorus-cue.on')).toHaveCount(1);
 	// Settled, not all: under load the next line can cancel the fade, and that frame is still the cue.
 	await tv.evaluate(() =>
 		Promise.allSettled(
 			document
-				.querySelector('.lyrics .everyone.on')
+				.querySelector('.lyrics .chorus-cue.on')
 				?.getAnimations()
 				.map((a) => a.finished) ?? []
 		)
@@ -167,33 +170,46 @@ test('P38 · under Reduce Motion the cue appears with no fade', async ({ world }
 	test.setTimeout(150_000);
 	await stage(world);
 	const tv = await openTv(world, 'reduce');
-	await expect(tv.locator('.lyrics .everyone.on')).toHaveCount(1, { timeout: 20_000 });
-	const cue = tv.locator('.lyrics .everyone.on');
+	await expect(tv.locator('.lyrics .chorus-cue.on')).toHaveCount(1, { timeout: 20_000 });
+	const cue = tv.locator('.lyrics .chorus-cue.on');
 	expect(await cue.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
 	expect(await cue.evaluate((el) => el.getAnimations().length)).toBe(0);
 	expect(await cue.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
 });
 
-test("P38 · the host's switch takes the chorus off the TV live, and puts it back", async ({ world }, testInfo) => {
+test("P38 · off by default: a solo song shows no gold and no cue until the host's switch turns it on, live (#1513)", async ({
+	world
+}, testInfo) => {
 	test.setTimeout(150_000);
-	const { phone } = await stage(world);
+	// A room that never touched the switch: the one singer's song, its chorus seven times, and nothing marked.
+	const { phone } = await stage(world, false);
 	const tv = await openTv(world);
-	await expect(tv.locator('.lyrics .row.chorus')).toHaveCount(21);
+	await expect(tv.locator(SEL.lyricsRowCurrent)).toContainText(/Verse \d line 3/, { timeout: 15_000 });
+	await expect(tv.locator('.lyrics .row.chorus')).toHaveCount(0);
+	await expect(tv.locator('.lyrics .chorus-cue')).toHaveCount(0);
+	await frame(tv, testInfo, 'tv-1920-off');
 
 	await phone.goto('/settings');
 	const toggle = phone.getByRole('switch', { name: 'Show the chorus to the room' });
-	await expect(toggle).toBeChecked();
-	await toggle.scrollIntoViewIfNeeded();
+	await expect(toggle).not.toBeChecked();
 	for (const width of [390, 320]) {
 		await phone.setViewportSize({ width, height: 844 });
+		// Centred, so the dock along the bottom never covers it in the frame.
+		await toggle.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 		const path = testInfo.outputPath(`phone-${width}-switch.png`);
 		await phone.screenshot({ path });
 		await testInfo.attach(`phone-${width}-switch`, { path, contentType: 'image/png' });
 	}
-	await toggle.click();
-	await expect(tv.locator('.lyrics .row.chorus')).toHaveCount(0, { timeout: 5_000 });
-	await expect(tv.locator('.lyrics .everyone')).toHaveCount(0);
-	await frame(tv, testInfo, 'tv-1920-off');
+	// On: the gold and the "Chorus" cue come back, without a reload.
 	await toggle.click();
 	await expect(tv.locator('.lyrics .row.chorus')).toHaveCount(21, { timeout: 5_000 });
+	await expect(tv.locator('.lyrics .chorus-cue')).toHaveCount(7);
+	await expect(tv.locator('.lyrics .chorus-cue').first()).toHaveText('Chorus');
+	await expect(tv.locator(SEL.lyricsRowCurrent)).toContainText(/Verse \d line 3/, { timeout: 15_000 });
+	await expect(tv.locator('.lyrics .chorus-cue.on')).toHaveCount(1);
+	await frame(tv, testInfo, 'tv-1920-on');
+	// And off again.
+	await toggle.click();
+	await expect(tv.locator('.lyrics .row.chorus')).toHaveCount(0, { timeout: 5_000 });
+	await expect(tv.locator('.lyrics .chorus-cue')).toHaveCount(0);
 });
