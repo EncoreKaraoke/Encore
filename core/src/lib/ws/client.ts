@@ -118,21 +118,22 @@ export class WsClient {
 		this.#beat();
 	}
 
-	/** A fresh handshake on purpose, reported as no drop: the server reads this browser's cookies only at the upgrade, so a
-	 *  session that changed under an open socket (the host key unlocked, #1495) needs a new one to count. */
-	redial(): void {
-		if (this.#closedByUs) return;
-		this.#attempt = 0;
-		this.#clearTimers();
-		this.#dial();
+	/** Take over a socket a phone's redial (`ws/redial.ts`, /host's alone) opened and heard `first` on, and
+	 *  retire the old one quietly: no drop is reported. Frames heard on both sockets around the swap reach `onEvent`
+	 *  twice, so every store update must stay idempotent. A client that closed or dropped meanwhile takes nothing over (its
+	 *  own reconnect dials afresh), and the current socket is never re-adopted; `onopen`'s beat re-arms the timers. */
+	adopt(sock: MinimalSocket, first: string): void {
+		if (!this.connected || sock == this.#sock) return;
+		this.#dial(sock);
+		sock.onopen!();
+		this.#onMessage(first);
 	}
 
-	#dial(): void {
+	#dial(sock = this.#opt.connect(this.#opt.url)): void {
 		// DISCARD BEFORE OVERWRITING `#sock`. A redial can happen while a previous socket is still live or connecting, and
 		// without this the old one is orphaned with its handlers attached: its eventual `onclose` runs the teardown against
 		// the CURRENT socket, killing the live heartbeat and multiplying connections.
 		this.#discard(this.#sock);
-		const sock = this.#opt.connect(this.#opt.url);
 		this.#sock = sock;
 		sock.onopen = () => {
 			this.#setConnected(true);
