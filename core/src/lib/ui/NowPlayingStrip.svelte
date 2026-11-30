@@ -155,16 +155,22 @@
 
 <!-- A `section`, not a `nav`: the tab bar below is the navigation landmark, and two sibling navs make the
 	landmark list ambiguous to a screen reader. The label names the thing rather than the control group. -->
-<!-- THE CARD IS THE SHEET'S HANDLE (#1558): a swipe up anywhere on it opens the Queue sheet, as a mini-player does.
-	Inline `touch-action`, so the swipe is the card's and costs no stylesheet bytes on every tab. While the Cheer tray
-	is open the card is the tray, and a swipe opens nothing. -->
+<!-- THE CARD IS THE SHEET'S HANDLE (#1558): a mini-player floating over the page, inset by the dock's padding, and a
+	swipe up anywhere on it opens the Queue sheet. While the Cheer tray is open the card is the tray, and a swipe opens
+	nothing. INLINE, not in the stylesheet: `touch-action` (the swipe is the card's), the card's surface, and the
+	grabber, cost `/` no CSS bytes on every tab. `overflow: hidden` rounds the progress rail into the card's corners. -->
 <section
 	class="strip"
 	aria-label="Now playing"
 	bind:this={strip}
-	style="touch-action: none"
+	style="touch-action: none; margin-bottom: var(--space-sm); border-radius: var(--radius-lg); overflow: hidden; background: var(--card)"
 	use:swipe={{ up: () => onsheet && !sheetOpen && !cheering && onsheet() }}
 >
+	<!-- The grabber: decoration, and not hit-tested, or it takes the top of the now-line's 44 px target. -->
+	<i
+		aria-hidden="true"
+		style="position: absolute; inset: 4px 0 auto; margin: auto; width: 32px; height: 4px; border-radius: 2px; background: var(--ink-dim); opacity: 0.5; pointer-events: none"
+	></i>
 	<!-- THE PROGRESS HAIRLINE IS `aria-hidden` AND NOT A `progressbar`: it duplicates no information a guest
 		cannot get — /tv carries the real elapsed readout at a size readable across a room — and announcing a
 		once-a-second percentage over the title is noise on the surface you hold. Scaled on a transform so the
@@ -284,29 +290,8 @@
 		/* NO padding-block: the controls are var(--tap) tall and they set the height, so the strip is exactly one
 		   tap floor and the number lives in one place. */
 		padding-inline: var(--space-lg);
-		/* A MINI-PLAYER CARD (#1558), inset from the screen's edges and floating over the page: the Queue sheet's handle,
-		   with a grabber on its top edge. `overflow: hidden` rounds the progress rail into the card's corners. */
-		margin-bottom: var(--space-sm);
-		border-radius: var(--radius-lg);
-		overflow: hidden;
-		background: var(--card);
-		box-shadow: 0 4px 16px #0008;
+		/* The card's surface and its grabber are inline in the markup (#1558): `/` has no CSS bytes to spare for them. */
 		container-type: inline-size;
-	}
-	/* A width, not side margins: the dock gives every child `width: 100%` and centres it in its grid, and this has to
-	   outrank that rule, which is as specific as `.strip` alone and comes later. */
-	:global(.dock) > .strip {
-		width: calc(100% - var(--space-sm) * 2);
-	}
-	.strip::before {
-		content: '';
-		position: absolute;
-		top: var(--space-2xs);
-		left: calc(50% - var(--space-lg));
-		width: calc(var(--space-lg) * 2);
-		height: var(--space-3xs);
-		border-radius: var(--radius-pill);
-		background: var(--role-rule);
 	}
 	/* LARGE TEXT (#1538, #1558): under 15em (a 320 card is 19em at 16px, 9.5em at 32px) the line is two rows, the
 	   singer then the song, and "You're next" takes the song's row rather than adding one, so the cue moves nothing.
