@@ -26,7 +26,9 @@ const EPHEMERAL_RESET = {
 	positionSec: 0,
 	keyShift: 0,
 	background: null,
-	guideLevel: null
+	guideLevel: null,
+	// Null, not absent: setPlayback drops undefined. A Try again of the same entry must wait for the TV again.
+	startedId: null
 } as const satisfies Partial<PlaybackState>;
 
 /** What a song START writes: the reset, with the singer's on-deck preset IN PLACE of its key and guide. Every

@@ -1,8 +1,8 @@
 // #1078: phones say "You're up" for a song only once the TV has started it (`startedId`), with a fallback for a TV
 // that never says so, and none for a song the TV fails.
 import { test, expect, jest } from 'bun:test';
-import { START_CONFIRM_MS, handlePlayerCommand, handleTelemetry } from '$lib/server/realtime/player';
-import type { HubDeps } from '$lib/server/realtime/hub';
+import { START_CONFIRM_MS, handlePlayerCommand, handleTelemetry, reconcileOnReady } from '$lib/server/realtime/player';
+import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry, type ServerEvent } from '$lib/contract';
 
@@ -26,10 +26,13 @@ const entry = (id: string, n: number): QueueEntry => ({
 	addedAt: n
 });
 
-function room(tvConnected = true) {
+function room(tvConnected = true, ids = ['maya', 'theo']) {
 	const published: ServerEvent[] = [];
 	const state = new AuthoritativeState();
-	state.hydrate([entry('maya', 1), entry('theo', 2)], null);
+	state.hydrate(
+		ids.map((id, i) => entry(id, i + 1)),
+		null
+	);
 	const deps: HubDeps = {
 		state,
 		publish: (e) => published.push(e),
@@ -44,12 +47,12 @@ function room(tvConnected = true) {
 test("the TV's first frame past 0 confirms the start, and only for the current song", () => {
 	const { state, deps, published } = room();
 	expect(state.playback.currentEntryId).toBe('maya');
-	expect(state.playback.startedId).toBeUndefined();
+	expect(state.playback.startedId).toBeNull();
 	// A dead file's element can report 0 without playing.
 	handleTelemetry({ entryId: 'maya', positionSec: 0, playing: true }, deps);
-	expect(state.playback.startedId).toBeUndefined();
+	expect(state.playback.startedId).toBeNull();
 	handleTelemetry({ entryId: 'theo', positionSec: 0.3, playing: true }, deps);
-	expect(state.playback.startedId).toBeUndefined();
+	expect(state.playback.startedId).toBeNull();
 	const before = published.length;
 	handleTelemetry({ entryId: 'maya', positionSec: 0.3, playing: true }, deps);
 	expect(state.playback.startedId).toBe('maya');
@@ -63,7 +66,7 @@ test("the TV's `started` confirms at once and leaves the playhead alone", () => 
 	const { state, deps } = room();
 	handleTelemetry({ entryId: 'maya', positionSec: 42 }, deps);
 	handleTelemetry({ entryId: 'theo', positionSec: 0, started: true }, deps);
-	expect(state.playback.startedId).toBeUndefined();
+	expect(state.playback.startedId).toBeNull();
 	handleTelemetry({ entryId: 'maya', positionSec: 0, started: true }, deps);
 	expect(state.playback.startedId).toBe('maya');
 	// A `playing` event after a mid-song stall must not rewind the room.
@@ -79,12 +82,12 @@ test('a song the TV fails is never confirmed, and its fallback cannot confirm th
 		expect(state.playback.currentEntryId).toBe('theo');
 		// Maya's fallback comes due: it names a start that is over.
 		jest.advanceTimersByTime(1);
-		expect(state.playback.startedId).toBeUndefined();
+		expect(state.playback.startedId).toBeNull();
 		// Theo's song waits behind the Skipped notice, then gets its own full window.
 		handleTelemetry({ entryId: 'theo', positionSec: 0, resume: true }, deps);
 		expect(state.playback.isPlaying).toBe(true);
 		jest.advanceTimersByTime(START_CONFIRM_MS - 1);
-		expect(state.playback.startedId).toBeUndefined();
+		expect(state.playback.startedId).toBeNull();
 		jest.advanceTimersByTime(1);
 		expect(state.playback.startedId).toBe('theo');
 	} finally {
@@ -97,7 +100,7 @@ test('a TV that never reports: the fallback confirms the start, not before', () 
 	try {
 		const { state } = room();
 		jest.advanceTimersByTime(START_CONFIRM_MS - 1);
-		expect(state.playback.startedId).toBeUndefined();
+		expect(state.playback.startedId).toBeNull();
 		jest.advanceTimersByTime(1);
 		expect(state.playback.startedId).toBe('maya');
 	} finally {
@@ -107,5 +110,19 @@ test('a TV that never reports: the fallback confirms the start, not before', () 
 
 test('with no TV connected there is nothing to wait for', () => {
 	const { state } = room(false);
+	expect(state.playback.startedId).toBe('maya');
+});
+
+test('a song that fails mid-song and comes back by Try again, with nothing between, waits for the TV again', () => {
+	const { state, deps } = room(true, ['maya']);
+	handleTelemetry({ entryId: 'maya', positionSec: 0, started: true }, deps);
+	expect(state.playback.startedId).toBe('maya');
+	handleTelemetry({ entryId: 'maya', positionSec: 40, failed: true }, deps);
+	expect(state.playback.currentEntryId).toBeNull();
+	expect(state.playback.startedId).toBeNull();
+	handleQueueCommand({ clientOpId: 'c1', op: { op: 'retry-play', id: 'maya' } }, deps);
+	reconcileOnReady(deps);
+	expect(state.playback).toMatchObject({ currentEntryId: 'maya', isPlaying: true, startedId: null });
+	handleTelemetry({ entryId: 'maya', positionSec: 0, started: true }, deps);
 	expect(state.playback.startedId).toBe('maya');
 });

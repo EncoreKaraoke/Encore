@@ -705,7 +705,9 @@ it with a `started` frame on its media element's `playing` event, which a file t
 with any `playing` frame past 0 s. Each sets it once per entry and publishes `playback:state`; neither moves the
 playhead. Core stops waiting after `START_CONFIRM_MS` (20 s, past the intro card and the TV's own stall verdict),
 and at once with no TV connected, so a silent TV cannot keep the singer from being told. A song that fails or is
-skipped first is never confirmed, and its fallback cannot confirm the next one. `startedId` is never persisted.
+skipped first is never confirmed, and its fallback cannot confirm the next one. Every song change resets
+`startedId` to null (`EPHEMERAL_RESET`), so a Try again of a song that failed mid-song waits for the TV again.
+`startedId` is never persisted.
 
 ### Screens
 
