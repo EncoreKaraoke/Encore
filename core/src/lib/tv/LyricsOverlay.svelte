@@ -413,7 +413,12 @@
 						{/if}
 						{#if i === lineIdx && l.words.length && wordLevel && wipesWords(l)}
 							{#each l.words as w, wi (wi)}
-								<span class={['word', { done: cuePos >= w.end, active: wi === ballWord }]}>
+								<!-- `--p`: how far through its own start and end the sung word is, from the same clock, so the fill
+									stops on pause and jumps on seek. The 1 ms floor keeps a zero or reversed span a number. -->
+								<span
+									class={['word', { done: cuePos >= w.end, active: wi === ballWord }]}
+									style:--p={wi === ballWord ? (cuePos - w.start) / Math.max(w.end - w.start, 0.001) : null}
+								>
 									{#if wi === ballWord && ball !== 'off'}<span class="ball {ball}" aria-hidden="true"
 										></span>{/if}{w.word}
 									<!--
@@ -679,8 +684,8 @@
 	.word.done {
 		color: var(--reel-done); /* sung */
 	}
-	/* WHOLE-WORD, not a left-to-right fill: a fill would claim to know where inside the word the singer is, when the
-	   aligner gives only a start and an end. Three flat states say exactly what is known. */
+	/* The flat state, which reduced motion keeps. With motion, the word fills left to right between its OWN start and
+	   end (proposal 47): linear between the two edges the aligner gives, and nothing claimed past them. */
 	.word.active {
 		color: var(--reel-now);
 	}
@@ -724,6 +729,17 @@
 		}
 		.word {
 			transition: color var(--motion-fast) linear;
+		}
+		/* The fill. Clipped to the glyphs, so the stroke and the blurred shadow, which paint over a clipped fill and
+		   muddy it, give way on this one word to a two-layer halo of the same scrim. */
+		.word.active {
+			color: transparent;
+			background: linear-gradient(90deg, var(--reel-now) calc(var(--p) * 100%), var(--reel-ahead) 0);
+			-webkit-background-clip: text;
+			background-clip: text;
+			-webkit-text-stroke: 0;
+			text-shadow: none;
+			filter: drop-shadow(0 0 0.04em var(--scrim-strong)) drop-shadow(0 0 0.04em var(--scrim-strong));
 		}
 		.chorus-cue {
 			transition: opacity var(--motion-base) ease;
