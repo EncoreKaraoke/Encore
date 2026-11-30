@@ -334,6 +334,8 @@
 			);
 		};
 		whenToastNeeded(load);
+		// Fetched, not mounted, once the page settles, so a phone offline before its service worker still toasts (#1446).
+		setTimeout(() => import(/* @vite-ignore */ toasterUrl).catch(() => {}), 1e3);
 	});
 
 	/* `positionSec` arrives on a broadcast, not a frame, so the ring extrapolates between them. BOTH READS STAY INSIDE

@@ -141,6 +141,25 @@ test('offline, with the service worker in control, a toast still shows', async (
 	}
 });
 
+test('offline on a first visit, before any service worker, a failure toast shows at once (#1446)', async ({
+	world,
+	browser
+}) => {
+	const worker = await startFakeWorker(world);
+	try {
+		const { host, state } = await firstVisitHost(world, browser, 0);
+		await openManage(host);
+		await expect.poll(() => state.seen, { message: 'the toaster chunk was not fetched at idle' }).toBe(1);
+		expect(await host.locator('[data-sonner-toaster]').count(), 'the prefetch mounted the toaster').toBe(0);
+		await goOffline(host);
+		await deleteFirst(host);
+		await expect(host.getByText("Couldn't reach the server")).toBeVisible({ timeout: 3000 });
+		expect(await host.evaluate(() => navigator.onLine)).toBe(false);
+	} finally {
+		await worker.stop();
+	}
+});
+
 test('the chunk fails once while online: the next toast refetches it, and the held toast shows too', async ({
 	world,
 	browser

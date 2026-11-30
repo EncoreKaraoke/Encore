@@ -843,7 +843,9 @@ place that opens a `role=phone` socket and renders the dock, toaster and turn sh
 television: a `role=phone` socket on `/tv` would register the television as a singer present in the room. The
 toaster itself loads only when a toast is wanted: import `toast` from `$lib/ui/toast`, never from
 `svelte-sonner`, or that toast waits for another one to load the toaster (`toast-lazy.test.ts`). Sonner holds
-every toast pushed before the toaster mounts. If the chunk fails to load (a first visit, before the service
+every toast pushed before the toaster mounts. A second after the layout mounts it fetches the chunk without
+mounting it, so a phone that goes offline on its first visit, before the service worker has precached the
+chunk, still shows its failure toast at once (#1446). If the chunk fails to load (a first visit, before the service
 worker has precached it), the next toast or the phone coming back online fetches it again under
 `?retry=N`, because a browser keeps a failed `import()` of one URL failed for the page's life. The chunk's URL
 comes from `config/chunk-url-plugin.ts` (`probe/toast-lazy.spec.ts`).
