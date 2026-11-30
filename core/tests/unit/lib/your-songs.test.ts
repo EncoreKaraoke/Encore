@@ -127,20 +127,35 @@ test('a refused removal puts back only its own song, not another removal still i
 	expect(reverted.songs.find((s) => s.title === 'B')).toBeUndefined();
 });
 
-test('two refused removals come back in the list order, whichever answer lands first (#1570)', () => {
-	const a = song('A', 0);
-	const b = song('B', 0);
-	const c = song('C', 0);
-	const start: YourSongs = { songs: [a, b, c], canKeep: false };
-	// Tap A, then B (each against the list it was tapped on), and both are refused.
-	const afterA = withoutSave(start, a);
-	const afterB = withoutSave(afterA, b);
-	const titles = (l: YourSongs) => l.songs.map((s) => s.title);
-	expect(titles(withSaveBack(withSaveBack(afterB, a, start), b, afterA))).toEqual(['A', 'B', 'C']);
-	expect(titles(withSaveBack(withSaveBack(afterB, b, afterA), a, start))).toEqual(['A', 'B', 'C']);
+const titles = (l: YourSongs) => l.songs.map((s) => s.title);
+
+test('tap B, then A, both refused, B answered first: the list reads A, B, C (#1570)', () => {
+	const [a, b, c] = [song('A', 0), song('B', 0), song('C', 0)];
+	const loaded: YourSongs = { songs: [a, b, c], canKeep: false };
+	const afterBoth = withoutSave(withoutSave(loaded, b), a);
+	expect(titles(withSaveBack(withSaveBack(afterBoth, b, loaded), a, loaded))).toEqual(['A', 'B', 'C']);
+});
+
+test('two refused removals come back in the list order, for every tap order and answer order (#1570)', () => {
+	const [a, b, c] = [song('A', 0), song('B', 0), song('C', 0)];
+	const loaded: YourSongs = { songs: [a, b, c], canKeep: false };
+	const pairs = [a, b, c].flatMap((x) => [a, b, c].filter((y) => y !== x).map((y) => [x, y] as const));
+	for (const [first, second] of pairs)
+		for (const answers of [
+			[first, second],
+			[second, first]
+		]) {
+			const tapped = withoutSave(withoutSave(loaded, first), second);
+			const back = answers.reduce((l, s) => withSaveBack(l, s, loaded), tapped);
+			expect([first.title, second.title, answers[0]!.title, titles(back)]).toEqual([
+				first.title,
+				second.title,
+				answers[0]!.title,
+				['A', 'B', 'C']
+			]);
+		}
 	// The last song of the list goes back at the end.
-	const afterC = withoutSave(start, c);
-	expect(titles(withSaveBack(afterC, c, start))).toEqual(['A', 'B', 'C']);
+	expect(titles(withSaveBack(withoutSave(loaded, c), c, loaded))).toEqual(['A', 'B', 'C']);
 });
 
 test('a refused removal of a sung song gives back its heart in place, and never twice', () => {

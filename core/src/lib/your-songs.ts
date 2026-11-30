@@ -31,9 +31,10 @@ export function withoutSave(list: YourSongs, song: YourSong): YourSongs {
 const songKey = (s: YourSong) => s.mediaId ?? s.saved?.id;
 
 /** `list` with one refused removal undone, and only that one (#1541): `song` gets its save back. If it left the list
- *  it goes back before the first song that followed it in `before` (the list at its tap) and is still here, so two
- *  refused removals come back in the list's own order (#1570). Another removal still in flight stays removed. */
-export function withSaveBack(list: YourSongs, song: YourSong, before: YourSongs): YourSongs {
+ *  it goes back before the first song that followed it in `loaded` (the last list from the server, so no removal in
+ *  flight is missing from it) and is still here, so refused removals come back in the list's own order (#1570).
+ *  Another removal still in flight stays removed. */
+export function withSaveBack(list: YourSongs, song: YourSong, loaded: YourSongs): YourSongs {
 	if (!song.saved || list.songs.some((s) => s.saved?.id === song.saved!.id)) return list;
 	const songs = [...list.songs];
 	const i = song.mediaId === null ? -1 : songs.findIndex((s) => s.mediaId === song.mediaId);
@@ -41,7 +42,8 @@ export function withSaveBack(list: YourSongs, song: YourSong, before: YourSongs)
 		songs[i] = { ...songs[i]!, saved: song.saved };
 		return { ...list, songs };
 	}
-	const after = before.songs.slice(before.songs.indexOf(song) + 1).map(songKey);
+	const key = songKey(song);
+	const after = loaded.songs.slice(loaded.songs.findIndex((s) => songKey(s) === key) + 1).map(songKey);
 	const next = songs.findIndex((s) => after.includes(songKey(s)));
 	songs.splice(next < 0 ? songs.length : next, 0, song);
 	return { ...list, songs };
