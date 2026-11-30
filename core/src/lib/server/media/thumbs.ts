@@ -95,7 +95,7 @@ const ALLOWED_THUMB_HOSTS = new Set([
 	'i.scdn.co'
 ]);
 
-/** Is this URL one we're willing to proxy? https-only + host allowlist. */
+/** Is this URL one we're willing to proxy? https-only on the default port + host allowlist. */
 export function isAllowedThumbUrl(u: string): boolean {
 	let parsed: URL;
 	try {
@@ -104,6 +104,8 @@ export function isAllowedThumbUrl(u: string): boolean {
 		return false;
 	}
 	if (parsed.protocol !== 'https:') return false; // no http (SSRF to plaintext internal svcs)
+	// URL drops an explicit :443, so any port left is a non-default one on an allowlisted host (#1500).
+	if (parsed.port !== '') return false;
 	return ALLOWED_THUMB_HOSTS.has(parsed.hostname);
 }
 
