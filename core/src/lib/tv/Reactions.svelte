@@ -9,7 +9,13 @@
 	   tests/playwright/specs/probe/reactions-lane.spec.ts holds the safe area, the tier, the cap and reduced motion. */
 	import { onDestroy } from 'svelte';
 	import type { ServerEvent } from '$lib/contract';
-	import ReactionGlyph from '$lib/ui/ReactionGlyph.svelte';
+	import ReactionGlyph, { SRC } from '$lib/ui/ReactionGlyph.svelte';
+
+	// Fetch the four once the lane mounts, so a TV's first visit (no service worker cache yet) has them before the
+	// first cheer does (#1557).
+	$effect(() => {
+		for (const u of Object.values(SRC)) new Image().src = u!;
+	});
 
 	type Reacted = Extract<ServerEvent, { type: 'room:reacted' }>;
 	type Item = {
