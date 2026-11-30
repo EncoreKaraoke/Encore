@@ -1270,10 +1270,10 @@ accent ring is the field's boundary, and on focus that ring becomes the focus ri
 sits under it only with an empty box. The old idle block (a mark, a title, a promise and a second `Search for a song`
 button) said the same thing three ways. The rows under it are `SongRow flat`:
 
-- no card; the song's cover in a 44 px square (#1465), the duration on the byline. The square and its ▶ mark are
+- no card; the song's cover in a 44 px square (#1465), the duration on the byline. The square and its muted note are
   there from the first frame (the flat skeleton's `cover` variant reserves the same box), so a cover arriving late or
   failing moves nothing. A cover `/api/thumb` cannot serve comes back as a transparent, never-cached pixel with its
-  error status, so the mark shows through and no broken-image glyph draws, with no client code (an `onerror` would
+  error status, so the note shows through and no broken-image glyph draws, with no client code (an `onerror` would
   put a runtime helper in every route's bundle, /tv included). A YouTube Music hit's cover is its own album art
   (`coverOf` in `ytmusic.ts`, the smallest at least 88 px wide), on `yt3.googleusercontent.com`, which the proxy's
   allowlist already holds; a ytsearch or old catalog row keeps its video frame, cropped square. Like every image, it

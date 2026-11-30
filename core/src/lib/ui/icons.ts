@@ -10,6 +10,8 @@
 export const ICON_PATHS = {
 	prev: '<polygon points="19 20 9 12 19 4 19 20"/><path d="M5 19V5"/>',
 	play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+	// Lucide `music-2`: a song row with no cover (#1465), so the empty square never reads as a play button.
+	note: '<circle cx="8" cy="18" r="4"/><path d="M12 18V2l7 4"/>',
 	pause: '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
 	next: '<polygon points="5 4 15 12 5 20 5 4"/><path d="M19 5v14"/>',
 	/* RESTART, and it must NOT be drawn with `prev`: there is no previous-track concept in a rotation, so the skip-back
