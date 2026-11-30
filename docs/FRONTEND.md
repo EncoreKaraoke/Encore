@@ -1205,8 +1205,14 @@ from where the block is drawn, still in its old layout slot. The older design he
 over a layout move. Chromium counted that move once a running transform was restarted in the same frame: about 0.0117
 at 390x844 and 390x1200 (#1081).
 
-There is no hold during a drag (the live sort owns those rows), for a reorder (the rows would cross each other), at
-the first sync or a reconnect, or under reduced motion. Those cases are cuts, and any hold still running turns `done`.
+There is no hold during a drag (the live sort owns those rows), for a reorder (the rows would cross each other), or at
+the first sync or a reconnect. Those cases are cuts, and any hold still running turns `done`.
+
+Under reduced motion the hold steps instead of gliding (`steps(1)` on `--motion-base`, #1070). A block pushed down
+moves to its new slot at once, so nothing overlaps it. A block pulled up waits out `--motion-base` in its old slot and
+then moves, so a card that shrinks and regrows within it moves nothing. A failing job does exactly that: the dead
+card turns "Making karaoke…", a row shorter, for about a frame, then fails again, and the row under it used to jump
+28 px up and back. `proc-card-cls` holds it still.
 
 ### Everyone's up: the Queue row
 

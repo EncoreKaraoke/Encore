@@ -739,6 +739,36 @@ body {
 		animation: none;
 	}
 }
+/* Under Reduce Motion the hold steps rather than glides: a block pushed down moves at once, one pulled up waits out
+   --motion-base, so a card that shrinks and regrows inside it moves nothing (#1070). */
+@media (prefers-reduced-motion: reduce) {
+	[data-hold] {
+		position: relative;
+		top: var(--hold-top);
+	}
+	[data-hold='a'] {
+		animation: hold-step-a var(--motion-base) steps(1) forwards;
+	}
+	[data-hold='b'] {
+		animation: hold-step-b var(--motion-base) steps(1) forwards;
+	}
+}
+@keyframes hold-step-a {
+	from {
+		transform: translateY(max(0px, -1 * var(--hold-top)));
+	}
+	to {
+		transform: translateY(calc(-1 * var(--hold-top)));
+	}
+}
+@keyframes hold-step-b {
+	from {
+		transform: translateY(max(0px, -1 * var(--hold-top)));
+	}
+	to {
+		transform: translateY(calc(-1 * var(--hold-top)));
+	}
+}
 @keyframes hold-a {
 	from {
 		transform: translateY(var(--hold-from));

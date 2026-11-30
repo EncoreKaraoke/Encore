@@ -4,7 +4,7 @@
 // (a) YOUR SONG STARTS. Theo is On deck with two songs queued behind him and Maya taps skip. His On deck card used to
 // leave (348 px) and the "Queued" heading and rows under it jumped up by its height in one frame (CLS 0.1379 at 390).
 // Since redesign step 5 the same card turns "Your song" at the same height, so the heading holds still outright; his
-// row leaving the list is the one move, and the rows under it glide (#1002's hold), or cut under reduced motion.
+// row leaving the list is the one move, and the rows under it glide (#1002's hold), or step under reduced motion.
 //
 // (b) A COOKING CARD CHANGES, scrolled to the bottom. Theo's song failed and is the last row; Maya taps Try again.
 // The card goes 137 → 109 px (making) → 69 px (ready), and the browser clamped the scroll to the shorter page, so the
