@@ -159,12 +159,21 @@ function buildMediaStore(): { store: MediaStore; config: MediaStoreConfig } {
 }
 
 /** Test-only (#1490): with ENCORE_TEST_BROWSE_SYNC_HOLD set, the browse sync waits after its read until that file
- * appears in DATA_DIR, so a probe can land renames mid-pass on any runner. */
+ * appears in DATA_DIR, so a probe can land renames mid-pass on any runner. It lets go on its own after
+ * BROWSE_SYNC_HOLD_MS, so a core that never gets the file still runs its later boot tasks. */
+const BROWSE_SYNC_HOLD_MS = 60_000;
 async function browseSyncTestHold(): Promise<void> {
 	const name = process.env.ENCORE_TEST_BROWSE_SYNC_HOLD;
 	if (!name) return;
 	console.log('[core] browse index sync held for a test');
-	while (!existsSync(join(dataDir(), name))) await new Promise((r) => setTimeout(r, 20));
+	const until = Date.now() + BROWSE_SYNC_HOLD_MS;
+	while (!existsSync(join(dataDir(), name))) {
+		if (Date.now() >= until) {
+			console.warn(`[core] browse index sync hold timed out after ${BROWSE_SYNC_HOLD_MS / 1000} s, going on`);
+			return;
+		}
+		await new Promise((r) => setTimeout(r, 20));
+	}
 }
 
 // SvelteKit's prod bundle is a SEPARATE module graph from server.ts's, so a module-level `let _app` gives each its own instance (split-brain state). globalThis is what guarantees ONE across both.
