@@ -41,7 +41,8 @@ def test_every_non_latin_language_the_router_can_name_has_a_backend() -> None:
     routed = sorted({code for codes in language.SCRIPT_LANGUAGES.values() for code in codes})
     assert sorted(romanize.BACKENDS) == routed
     assert romanize.BACKENDS["zh"] == "pypinyin" and romanize.BACKENDS["ja"] == "cutlet"
-    assert all(romanize.BACKENDS[code] == "uroman" for code in romanize.UROMAN_CODES)
+    assert romanize.BACKENDS["ko"] == "rr", "Revised Romanization for display; the target keeps uroman"
+    assert all(romanize.BACKENDS[code] == "uroman" for code in romanize.UROMAN_CODES if code != "ko")
     assert "pykakasi" not in set(romanize.BACKENDS.values()), "GPL-3.0; the licences are in pyproject.toml"
 
 
@@ -153,7 +154,7 @@ def test_the_factory_builds_each_language_once() -> None:
     [
         ("zh", "pypinyin", "shān shuǐ fēng yún yǔ xuě"),
         ("ja", "cutlet", "Yama no ue ni kumo ga nagareru"),
-        ("ko", "uroman", "bada haneul gureumdeul"),
+        ("ko", "encore_worker", "bada haneul gureumdeul"),
     ],
 )
 def test_the_shipped_backend_reads_its_own_script(code: str, package: str, expected: str) -> None:

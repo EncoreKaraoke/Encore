@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from functools import cache
 from typing import Protocol
 
-from encore_worker.domain.lyrics import language
+from encore_worker.domain.lyrics import korean, language
 
 #: ISO-639-1 -> uroman's own ISO-639-3 code, which selects that language's rules. Every non-Latin language
 #: `language.SCRIPT_LANGUAGES` can name except zh and ja, each of which has a better backend below; a test
@@ -42,6 +42,7 @@ BACKENDS: Mapping[str, str] = {
     "zh": "pypinyin",
     "ja": "cutlet",
     **{code: "uroman" for code in UROMAN_CODES},
+    "ko": "rr",  # Revised Romanization, stdlib (`korean.py`); the alignment target keeps uroman (XA-20)
 }
 
 _WHITESPACE = re.compile(r"\s+")
@@ -96,6 +97,8 @@ def build_romanizer(language_code: str, script: str = "") -> Romanizer | None:
             return _pypinyin()
         case "cutlet":
             return _cutlet()
+        case "rr":
+            return korean.revised_romanization
         case "uroman":
             return _uroman(UROMAN_CODES[language_code])
         case _:
@@ -111,6 +114,8 @@ def build_transliterator(language_code: str) -> Romanizer | None:
     """
     if BACKENDS.get(language_code) == "pypinyin":
         return _pypinyin(toned=False)
+    if BACKENDS.get(language_code) == "rr":  # the target and every recorded bench row read uroman's Korean
+        return _uroman(UROMAN_CODES[language_code])
     return build_romanizer(language_code)
 
 
