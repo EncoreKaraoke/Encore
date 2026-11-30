@@ -175,11 +175,13 @@
 			hasSong = !!entry;
 			entryId = entry?.id ?? null;
 			target = observeShown(target, entry?.id ?? null, performance.now());
+			// Started on the TV, not merely sent to it: a song that will not play is never "You're up" (#1078).
+			const started = room.playback.startedId === room.playback.currentEntryId;
 			const mine = youreUpTurn({
 				previousId: lastCurrentId,
 				currentId: room.playback.currentEntryId,
 				positionSec: room.playback.positionSec,
-				isPlaying: room.playback.isPlaying,
+				started,
 				entries: room.entries,
 				meId: me
 			});
@@ -187,8 +189,8 @@
 				loadFlood();
 			// The song moved on (a skip during the sheet): what it said is no longer true.
 			if (youreUp && youreUp.id !== room.playback.currentEntryId) dismissYoureUp();
-			// Not while a new turn waits paused: its first PLAYING frame is the one that announces it.
-			if (room.playback.isPlaying || !room.playback.currentEntryId) lastCurrentId = room.playback.currentEntryId;
+			// Not while a new turn waits to start: the frame that says it started is the one that announces it.
+			if (started || !room.playback.currentEntryId) lastCurrentId = room.playback.currentEntryId;
 			if (mine) {
 				youreUp = { id: mine.id, title: title ?? '', color: singerColor ?? SINGER_COLORS[0] };
 				// The SAME once-per-entry buzz as On deck's heads-up: a phone that buzzed with 30 s left stays still now.

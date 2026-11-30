@@ -1,7 +1,7 @@
 // REDESIGN STEP 6 (#1156): "You're up" floods the singer's phone in their colour on every tab but Queue, where the card
-// already says it. The flood is its own chunk, fetched once the phone has a turn, so a skip to You're up still paints
-// within the 300 ms handoff budget: on a page that has never shown it (cold) and on one that has (warm). It is announced
-// once, from the layout's pre-mounted region; it goes on its own timer or on a tap outside its controls.
+// already says it. The flood is its own chunk, fetched once the phone has a turn, so it paints within the 300 ms
+// handoff budget of the TV starting the song (#1078): on a page that has never shown it (cold) and on one that has
+// (warm). It is announced once, from the layout's pre-mounted region; it goes on its own timer or on a tap outside it.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
@@ -10,7 +10,7 @@ import { serverPlayback } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
 const FLOOD = '[data-testid="youre-up-flood"]';
-/** The handoff budget for skip → You're up (docs/UI-TENETS.md speed budget). */
+/** The handoff budget for TV start → You're up (docs/UI-TENETS.md speed budget). */
 const HANDOFF_MS = 300;
 
 /** Arms a per-frame watch: the wall-clock time of the first frame that draws the flood. */
@@ -29,7 +29,7 @@ const shot = async (page: Page, name: string) => {
 };
 const floodAt = (page: Page) => page.evaluate(() => (window as unknown as { floodAt: number | null }).floodAt);
 
-test('skip → You’re up paints the flood inside 300 ms, cold and warm, from a chunk fetched before the turn', async ({
+test('You’re up paints the flood inside 300 ms of the TV starting the song, cold and warm, from a chunk fetched before the turn', async ({
 	world
 }) => {
 	test.setTimeout(240_000);
@@ -38,7 +38,12 @@ test('skip → You’re up paints the flood inside 300 ms, cold and warm, from a
 		const maya = await world.openPhone('Maya');
 		const theo = await world.openPhone('Theo');
 		for (const q of ['caroline', 'believin', 'prayer', 'bohemian']) await readySong(world, maya, q);
-		await world.openTv();
+		const tv = await world.openTv();
+		// Timed from the TV's start, the moment the phone may say it (#1078): a song's media `playing` event.
+		await tv.evaluate(() => {
+			const w = window as unknown as { tvStartAt: number | null };
+			document.addEventListener('playing', () => (w.tvStartAt = Date.now()), true);
+		});
 		// Rotation: Maya, Theo, Maya, Theo.
 		await queueReady(maya, 'caroline');
 		await queueReady(theo, 'believin');
@@ -62,22 +67,18 @@ test('skip → You’re up paints the flood inside 300 ms, cold and warm, from a
 		await expect(theo.locator(FLOOD)).toHaveCount(0);
 
 		const measure = async (label: string, from: Page) => {
-			// Timed from the tap itself, read in the tapping page: the navigation to its Queue tab comes first, and the
-			// song has settled, since a tap just after a song change names the one before it.
+			// The song has settled first, since a tap just after a song change names the one before it.
 			await openQueue(from);
 			await from.waitForTimeout(1_500);
-			await from.evaluate(() => {
-				const w = window as unknown as { tapAt: number | null };
-				w.tapAt = null;
-				document.addEventListener('click', () => (w.tapAt ??= Date.now()), { capture: true, once: true });
-			});
+			await tv.evaluate(() => ((window as unknown as { tvStartAt: number | null }).tvStartAt = null));
 			await watchFlood(theo);
 			await transportTap(from, 'skip');
 			await expect(theo.locator(FLOOD)).toBeVisible({ timeout: 2_000 });
-			const t0 = await from.evaluate(() => (window as unknown as { tapAt: number }).tapAt);
-			const ms = (await floodAt(theo))! - t0;
-			console.log(`youre-up flood ${label}: skip -> first painted frame ${ms} ms`);
-			expect(ms, `${label}: skip -> flood`).toBeLessThanOrEqual(HANDOFF_MS);
+			const t0 = await tv.evaluate(() => (window as unknown as { tvStartAt: number | null }).tvStartAt);
+			expect(t0, `${label}: the TV never started the song`).not.toBeNull();
+			const ms = (await floodAt(theo))! - t0!;
+			console.log(`youre-up flood ${label}: TV start -> first painted frame ${ms} ms`);
+			expect(ms, `${label}: TV start -> flood`).toBeLessThanOrEqual(HANDOFF_MS);
 			return ms;
 		};
 		const preloadedAt = chunks[0]!.at;

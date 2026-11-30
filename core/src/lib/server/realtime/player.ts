@@ -60,6 +60,35 @@ export function emitNowPlaying(deps: HubDeps): void {
 	// tracker dedupes, since a finishing process also re-emits without a change.
 	deps.onNowPlaying?.(evt.current ? { id: evt.current.id, mediaId: evt.current.mediaId } : null);
 	deps.publish(evt);
+	awaitStart(deps);
+}
+
+/** How long a playing song waits for the TV's first frame before phones are told anyway: past the intro card and the
+ *  TV's own stall verdict on a dead file, so only a TV that went silent reaches it. */
+export const START_CONFIRM_MS = 20_000;
+const awaiting = new WeakMap<object, { id: string; n: number }>();
+let awaitCount = 0;
+
+/** Arms the fallback for the song now playing, once per start; with no TV connected there is nothing to wait for. */
+function awaitStart(deps: HubDeps): void {
+	const { state } = deps;
+	const { currentEntryId: id, isPlaying, startedId } = state.playback;
+	if (!id || startedId === id) return void awaiting.delete(state);
+	if (!isPlaying || awaiting.get(state)?.id === id) return;
+	if (deps.tvConnected?.() === false) return confirmStart(deps, id);
+	const n = ++awaitCount;
+	awaiting.set(state, { id, n });
+	setTimeout(() => awaiting.get(state)?.n === n && confirmStart(deps, id), START_CONFIRM_MS);
+}
+
+/** The song `id` really started (the TV played it, or the fallback ran out): phones may now say "You're up". */
+function confirmStart(deps: HubDeps, id: string): void {
+	const { state } = deps;
+	awaiting.delete(state);
+	const p = state.playback;
+	if (p.currentEntryId !== id || !p.isPlaying || p.startedId === id) return;
+	state.setPlayback({ startedId: id });
+	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 }
 
 /** Flip to `playing`, stamp the singer sang, THEN re-derive ordering: least-recently-sung reads the
@@ -128,6 +157,7 @@ function startHeld(deps: HubDeps, id: string): void {
 	fallbackDue.delete(state);
 	state.setPlayback({ isPlaying: true });
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
+	awaitStart(deps);
 }
 
 /** The fallback's own rule: start the held song only where a TV can play it. Absent `tvConnected` reads as one. */
@@ -286,6 +316,10 @@ export interface TvTelemetry {
 	failed?: boolean;
 	/** The TV's Skipped notice has cleared: start the song a failure held. Names that song, or does nothing. */
 	resume?: boolean;
+	/** A `playing` frame. Past 0 s it is the TV's proof the song started. */
+	playing?: boolean;
+	/** The TV's media element began playing: the quickest proof, and it carries no position. */
+	started?: boolean;
 	/** Optional for a position frame. REQUIRED for `ended`, which is ignored without it. When present, a frame
 	 *  naming an entry that is no longer currentEntryId is stale and ignored, so one bad track cannot consume
 	 *  the next singer's turn. */
@@ -307,6 +341,10 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 		if (t.entryId !== undefined) startHeld(deps, t.entryId);
 		return;
 	}
+	if (t.started) {
+		if (t.entryId !== undefined) confirmStart(deps, t.entryId);
+		return;
+	}
 	if (t.ended || t.failed) {
 		// Both must name the entry they are about: an id-less one would skip whoever is current.
 		if (t.entryId === undefined) {
@@ -323,4 +361,6 @@ export function handleTelemetry(t: TvTelemetry, deps: HubDeps): void {
 	}
 	// setPosition does NOT bump rev, so the ~4Hz ontimeupdate stream cannot desync localRev into a resync storm.
 	state.setPosition(t.positionSec);
+	// Past 0, not at it: a dead file's element can report 0 without ever playing.
+	if (t.playing && t.entryId && t.positionSec > 0) confirmStart(deps, t.entryId);
 }

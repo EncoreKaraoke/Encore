@@ -1070,6 +1070,7 @@
 				durationSec = d;
 				sendTelemetry('playing', slotEntryId[slot], s);
 			}}
+			onstarted={() => sendTelemetry('started', slotEntryId[slot])}
 			onautoplayblocked={() => (autoplayBlocked = true)}
 			onpitchblocked={() => (pitchBlocked = true)}
 			onpitchrouted={() => (pitchBlocked = false)}
