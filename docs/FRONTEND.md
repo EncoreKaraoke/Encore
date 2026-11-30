@@ -809,23 +809,23 @@ Every phone route wears one header, ink on the ground with no surface, as in the
 
 | Route                                                  | Component     | What it shows                                         | The h1                 |
 | ------------------------------------------------------ | ------------- | ----------------------------------------------------- | ---------------------- |
-| Sing (`/`)                                             | `PhoneHeader` | the "Encore" wordmark, your name and dot, the gear    | "Encore"               |
-| a tab (`/queue`, `/library`)                           | `PhoneHeader` | the same                                              | the tab's name, hidden |
+| Songs (`/`)                                            | `PhoneHeader` | the "Encore" wordmark and your avatar                 | "Encore"               |
+| `/queue`                                               | `PhoneHeader` | a back arrow to Songs, then the same                  | "Queue", hidden        |
 | a page (settings scopes, `/host`, `/stats`, `/song/…`) | `PageHeader`  | the back arrow, the title and its note                | the title              |
 | the join landing (both steps)                          | `PhoneHeader` | the wordmark, the name end empty                      | "Encore"               |
 | the error page                                         | its own copy  | `PageHeader`'s back arrow and title, in static markup | "Not found", or "Something went wrong" |
 
-- **The wordmark is drawn once and named by a visually hidden h1** (`.vh`): "Encore" on Sing, the tab's name on a
-  tab, because the tab bar already shows where you are and the prototype draws no second title. The route announcer
-  and a heading jump still find it.
-- **Sing and the tabs scroll the header away**, so `/queue`'s card-to-you scroll treats a header above the
+- **The wordmark is drawn once and named by a visually hidden h1** (`.vh`): "Encore" on Songs, "Queue" on /queue,
+  because the prototype draws no second title. The route announcer and a heading jump still find it.
+- **Songs and /queue scroll the header away**, so `/queue`'s card-to-you scroll treats a header above the
   viewport as covering nothing. **A page's header is sticky**, so a settings scope's note stays beside the control
   a change is made with. At rest it is ink on the page's glow; once the window has scrolled, a full-bleed ground is
   cut in under it (drawn only while scrolled, no transition) so rows never read through the title. A flat fill at rest showed as a slab
   against the glow.
-- **The right-hand cluster is reserved from the first frame**, empty until the room says who you are, so your name
+- **The right-hand cluster is reserved from the first frame**, empty until the room says who you are, so your avatar
   arriving moves nothing. The route passes `me`; the header holds no subscription of its own.
-- **Your name and dot are the way to `/settings/you`**, and the gear to `/settings`.
+- **Your avatar (your colour, your initial) is the way to `/settings/you`** (#1475), named "You: <name>"; You has
+  the door to `/settings`, so the header carries no gear.
 
 `PageHeader` is also the operator pages' heading (`/admin`, `/metrics`). Its inline gutter is measured against
 `100dvw` and not `100%` (against the shell the term binds on every desktop page), its `width` is a definite
@@ -870,14 +870,12 @@ CLAIM 10, the first dock tap of a run took 80–105 ms against 59–81 ms on `ma
 
 ### The dock and `--dock-h`
 
-**ONE FIXED CONTAINER HOLDS BOTH ROWS.** `.dock` in `src/routes/(phone)/+layout.svelte` stacks `NowPlayingStrip` on
-`TabBar` in normal flow; they are not two separately-fixed elements, because the tab bar composes the
-home-indicator inset and the strip composes none — two fixed siblings would each need their own inset arithmetic
-and would disagree the moment one of them changed height. The dock is NOT inside `.app-shell`: the shell is
-centred and width-capped, so on a tablet a dock inside it would float in the middle of the screen.
+**ONE FIXED CONTAINER, ONE ROW.** `.dock` in `src/routes/(phone)/+layout.svelte` holds `NowPlayingStrip`, or the
+keyboard's line. The tab bar under it went with #1475 (see [Songs and the Queue](#songs-and-the-queue)). The dock is
+NOT inside `.app-shell`: the shell is centred and width-capped, so on a tablet a dock inside it would float in the
+middle of the screen.
 
-**THE DOCK HAS ONE HEIGHT (proposal 13).** It is always the strip on the tab bar, **92px** at 390x844 and 320 (the
-ui:review dock rows), whether the room is idle, queued, playing, cheering or offline. Every strip state is one
+**THE DOCK HAS ONE HEIGHT (proposal 13).** It is always the strip, whether the room is idle, queued, playing, cheering or offline. Every strip state is one
 `var(--tap)` row — the four reactions sit behind a Cheer key and swap in for the now-line, "Reconnecting…" takes the
 title slot, and an idle room reads "Nothing playing". The dock carries no pause, restart or skip in any state
 (redesign step 4), only the idle Play in the Cheer key's slot; `measured-dock` and `dock-cls` assert that too, and
@@ -890,17 +888,16 @@ Readings below that quote a 46px dock or a top edge of 854 (1440x900) / 798 (390
 `src/routes/(phone)/+layout.svelte` is the only writer of `--dock-h`, the dock's measured (never guessed) height,
 published on `documentElement` so every scrolling column can reserve it in normal flow. Rules:
 
-- Exactly one element adds `env(safe-area-inset-bottom)` — the TAB BAR, because it is the app's bottom-most
-  element. That inset reaches everything stacked above it through `--dock-h`, so a second `env()` term anywhere
-  else doubles the gap. Measured: `padding-bottom` is 0px on `.dock` and on the strip at inset 0, which is why
-  `tests/playwright/specs/gate/measured-dock.spec.ts` reads the tab bar for that arm and nothing else.
+- Exactly one element adds `env(safe-area-inset-bottom)` — `.dock` itself, under the strip, since the tab bar
+  went. That inset reaches every column through `--dock-h`, so a second `env()` term anywhere else doubles the
+  gap; `measured-dock.spec.ts` reads the dock's own padding for that arm, and the strip's as 0.
 - The effect's teardown is contractual. An inline custom property on `:root` outlives its writer and
   outranks any stylesheet rule, so a stale `--dock-h` would pad the television's stage by a dock it has not
   got, and no media query could override it.
 - No media query may set `--dock-h`; the measurement outranks it, so such a rule is silently dead.
-- **The height is MEASURED, and a token-arithmetic version was tried and failed.** A tab renders 45px against a
-  declared 44, because its icon, gap and label outgrow the 32px that `min-height: var(--tap)` leaves inside
-  `padding-block` under border-box — the declared total came to 102px against a rendered 91. The content-driven
+- **The height is MEASURED, and a token-arithmetic version was tried and failed.** A tab (when there was a tab bar)
+  rendered 45px against a declared 44, because its icon, gap and label outgrew the 32px that `min-height: var(--tap)`
+  leaves inside `padding-block` under border-box — the declared total came to 102px against a rendered 91. The content-driven
   height is also the CORRECT one: the chrome holds text, and a frozen height would clip the label at the
   browser's 200% text-only zoom. Do not re-attempt it; `src/app.css` records the same finding.
 - `dockH` seeds at a plausible height, not 0, so a column reserves roughly the right space on the frame before
@@ -982,20 +979,24 @@ returns `true` and the command is lost with no signal anywhere. Nothing at a cal
 it is `WsClient`'s liveness watchdog and its `offline` listener — without them, detection waits out
 `heartbeatMs` + `livenessTimeoutMs`, 15s + 10s, and client.ts holds the measured readings from a real cut.
 
-### The three tabs
+### Songs and the Queue
 
-The phone has one navigation and it is a tab bar: **Sing** (`/`), **Queue** (`/queue`), **Library** (`/library`),
-rendered by `src/lib/ui/TabBar.svelte`. Before it, every trip between surfaces went through the home page: the library
-behind an unlabelled icon door beside the search field, settings behind a gear, and every way back a `goto('/')`.
-The three settings scopes, `/stats`, `/metrics` and `/admin` are deliberately NOT tabs: they are not party-time
-surfaces, and a tab a guest never presses during the thing the app is for costs the same thumb-width as one they do.
-(`/stats` still has exactly one link into it, from the ROOM scope — `/settings` — and `/metrics` exactly one, from
-the machine scope; that is a property of those two pages, not a gap in this bar. Settings' own three scopes are
-three routes precisely so that this bar is the phone's only tablist.)
+**No tab bar (#1475, the owner's option B).** The phone has one bar, the dock, and two places:
 
-Three tabs because the home column already WAS three pages. It rendered six sections and branched all of them on
-`searchActive` — not searching gave `Queued` / `Making karaoke…` / `Your library`, searching gave `Ready to sing` /
-`Needs karaoke`. That branch was this split, wearing one URL.
+- **Songs** (`/`) is the search box and, with an empty box, three chips: **Ready** (the [Ready shelf](#the-ready-shelf),
+  the default, and once the Library tab), **All** (a search: the chip moves focus to the box) and **Your songs**
+  (what you sang and saved, in your last key). Typing searches everything whichever chip is pressed, and the chips
+  step aside for the result groups, as in the mockup's search frame; clearing the box comes back to the chip. The
+  chip resets to Ready on each visit. `/library` answers 307 to `/` for old links.
+- **The Queue** is [the sheet](#the-queue-sheet) the dock opens on a tap or an upward swipe of its grab handle, from
+  any page. `/queue` is still a page (the now-line links to it, and Pick another lands there), and its header
+  carries a back arrow to Songs, because no bar under it does.
+- **You** is behind the avatar in [the phone header](#the-phone-header); the room's settings are a door from You.
+
+The Ready shelf loads with its first show (`LibraryShelf.svelte`, CSS injected, see `vite.config.ts`), and the
+host's Manage rows load on the first Manage. Its bytes moved from /library into `/`, so CLAIM 13 raised `/` js by the
+owner's ruling: `/` alone measured 125,558 B js and 17,281 B css, against 139,254 and 20,787 for `/` and `/library`
+together before. The join screen's styles ride in its own chunk too, so a joined phone never downloads them.
 
 **The thesis the split rests on: Encore's now-playing surface is the TELEVISION.** The phone is a remote and a queue,
 so it never needed a multi-snap now-playing sheet. `src/lib/ui/NowPlayingStrip.svelte` is a fixed-height strip with no
@@ -1008,18 +1009,8 @@ wrapper were deleted with it. Measured on the build afterwards — `vaul` appear
 deleting the wrapper took 5,152 bytes out of the root stylesheet every surface downloads, /tv included (55,927 →
 50,775), 3,211 of them being 24 rules whose selector spelled `data-[vaul-drawer-direction=…]`.
 
-The strip and the tab bar sit inside ONE fixed `.dock` in `src/routes/(phone)/+layout.svelte`, which is also the single writer
-of `--dock-h` (the section above holds that contract). The height is MEASURED, by `bind:clientHeight` on `.dock`. A
-token-arithmetic `--dock-h` was tried and failed, and app.css's `NO BOTTOM-DOCK TOKEN HERE` note is the record of why:
-a tab renders 45px against a declared 44, the declared total came to 102px against a rendered 91, and a frozen height
-would clip the labels at the browser's 200% text-only zoom — so the content-driven height is also the CORRECT one.
-Measured at 390×844: `--dock-h` is 91px, the rendered dock is 91px, each of the three tabs is 45px, and `/`'s `main`
-reserves 119px (91 + 28).
-
-The current tab is an INK change plus a second, non-colour channel, because colour alone may not be the only means of
-conveying it (SC 1.4.1). `/song/[mediaId]` lights NONE of the three: it is reached from the Queue tab's now-playing card — the only door
-to it in the tree, and the one the deleted sheet used to hold — and has its own back
-affordance, and lighting a tab the guest did not press is a lie about where they are.
+The strip sits inside ONE fixed `.dock` in `src/routes/(phone)/+layout.svelte`, which is also the single writer of
+`--dock-h` (the section above holds that contract), measured by `bind:clientHeight` on `.dock`.
 
 Reordering the queue lives with the rows it moves, on the Queue tab. It is a live sort with no mode, split in two:
 `liveSortTarget` in `src/lib/reorder-mode.ts` is the arithmetic — it both places the rows and decides what a release
@@ -1079,7 +1070,7 @@ an empty queue, so `QueueStore.synced` (set only by the `queue:sync` handler) is
 announcement effect on. The first SYNCED list is the baseline even when it is empty: seeding from the first
 non-empty list instead would swallow the first add in a room that really was empty.
 
-**Every phone TAB has a join gate, including the Queue tab.** `/`, `/queue` and `/library` all render
+**Every phone page has a join gate, including the Queue.** `/` and `/queue` (and `/library` while it was a tab) render
 `JoinLanding` when `me` is null, which is what stops an unjoined visitor — a shared or bookmarked link, a second
 device, a guest who tapped Leave — being shown a route's own empty store as a fact about the room. /queue was the
 holdout, and its empty-queue copy ("Find a song on the Sing tab") pointed at a dock that only a joined singer
@@ -1437,65 +1428,33 @@ Left alone, on arithmetic rather than taste: the dock's title-to-transport gap, 
 ~1000px. The strip's `.meta` measures 906px at 1440×900 and it is the `nowrap`/`ellipsis` title's OWN box, so a long
 title uses it — the same refutation that file applies to tablet rows.
 
-### The library page
+### The Ready shelf
 
-`/library` is browsing, and it exists because the home column could not be it: the shelf above sat under an
-unbounded queue, and the home field cannot stand in for a library because it FETCHES from three resolvers and
-needs a name you already know. Browsing is for when you do not.
-
-**It is the LIBRARY TAB, and it carries NO back arrow.** The arrow it used to carry named the queue in its
-accessible label while its href pointed at `/`, which is the Sing tab — and a back arrow on a tab ROOT is wrong
-in kind regardless of destination, because tabs are siblings and the dock is the way between them. `PageHeader`'s
-own case for `back` is that a home-screen install with no back gesture still has an in-app exit; the tab bar
-supplies three. Measured at 390×844 on the 2-ready catalog: the `PageHeader` pill goes 64px to 41px — the 44px
-icon box was setting its height — and the whole head rises a uniform 23px, field 102→172 becoming 79→149, the
-count 180→196 becoming 157→173, the disclosure 206→250 becoming 183→227 and the first song row 250 becoming 227,
-identically at 768×900. Two counter-numbers are recorded rather than buried: 23px is not a row (the pitch is
-102.4px, a 94.4px row plus the 8px gap), and on a 2-song catalog nothing scrolls, so the void between the last
-row and the dock GROWS 306.1 → 329.1px. What the removal buys is the deletion of a false affordance, plus the
-title's leading edge, which moves x=86 → x=32 where `.field-slot` and every `.row` already start — with the
-arrow, the h1 was the only thing on the page beginning anywhere else. Since #1428 the pill is gone too: the tab
-wears [the phone header](#the-phone-header), with its h1 visually hidden.
+Browsing, for when you do not know a name to search: Songs under its Ready chip with an empty box
+(`src/lib/components/LibraryShelf.svelte`, #1475). It was the `/library` tab, and its own filter field went with it:
+Songs' one box searches instead, so a second box that only filtered was a second field doing the opposite thing.
+The count line, Sort & filter (artists, tags, sort) and the host's Manage are unchanged. A failed fetch says so with
+a Try again, never "No karaoke tracks yet"; the empty library's button is `All`. Nothing shows for a load under
+`PENDING_GRACE_MS`, so a cold Songs paints no placeholder (CLAIM 12).
 
 **What "your library" is.** The READY catalog — `MediaRepository.listReady()`, served by `/api/library` and
 mirrored whole in `room.library`. It is NOT the `local` resolver, which searches audio FILES in the media
 directory: a processed YouTube song is in the library and absent from that list, so `/api/search?source=local`
 answers a different question and must not back this page.
 
-**It wears Sing's look (#1434).** Every row is `SongRow flat`: no card, Sing's cover square, readiness as a toned word and
-the queue action an outlined circle. Manage's rows are flat the same way, a hairline between them. The filter is
-the screen's one lit surface, a `Spotlight` dressed as Sing's field (the region is named "Look through your songs",
-not the field's own label, so the two never answer to one name). Manage, Select all and Sort & filter (the `eyebrow`
-button variant) and the Sort, Artists and Tags headings are dim sentence case. The `library-flat` shot spec writes a
-few songs, a long list, the filter typed, Sort & filter open, an empty library and Manage at 390 and 320, each with
-its tab order, and fails on a card row, a 16:9 frame, an eyebrow, an ellipsis at 320, a filter that is not Sing's
-Spotlight, or a shift that no input asked for.
+**It wears Sing's look (#1434).** Every row is `SongRow flat`: no card, Sing's cover square, readiness as a toned
+word and the queue action an outlined circle. Manage's rows are flat the same way, a hairline between them. Manage,
+Select all and Sort & filter (the `eyebrow` button variant) and the Sort, Artists and Tags headings are dim sentence
+case. The `library-flat` shot spec writes a few songs, a long list, Sort & filter open, an empty library and Manage
+at 390 and 320, each with its tab order, and fails on a card row, a 16:9 frame, an eyebrow, an ellipsis at 320, or
+a shift that no input asked for.
 
-**The filter is a filter, not a search.** `browseLibrary` in `src/lib/library-browse.ts` narrows rows already in
-memory, with no request — `room.library` mirrors the whole ready list to every surface. That is
-also the one thing keeping the two fields distinguishable, so the page STATES it: the `N of M songs` count line
-is the only element that says this box hides rows rather than fetching them. Two fields that looked alike and did
-opposite things would be a worse problem than the reachability one this page fixes.
-
-**Costing nothing is not the same as costing nothing to render.** The filter is debounced 150ms — the home field's
-number exactly — and the list renders `LIBRARY_PAGE` (60) rows at a time behind a `Show N more` control. Measured at
-390×844 under a 4× CPU throttle with 2000 ready songs: the full list was 40,125 DOM nodes and 4.6s before the first
-row was usable, the first two letters of a query blocked the main thread for 634ms and 427ms, and the backspace that
-widened the list again blocked it for 3.4s; one page is 1,328 nodes and 0.9s, with keystrokes at 85ms then ~31ms. The
-debounce holds `appliedQuery`, never `query`, so the box still echoes instantly and only the rows wait, and
-both clear handlers cancel the pending timer first or a cleared filter re-applies itself 150ms later. There are TWO
-of them, on two scopes, and that is the fix for an X that reached outside its own field: `clearQuery` is the field's,
-and it clears the TEXT only, while `clearFilters` is the filtered-to-nothing state's and clears the text and the
-facet chips (not `sort`, which is why that control is not labelled "Clear filters"). The field's X is gated on
-`boxHasText` — the live `query` alone, so it still appears on keystroke 1 rather than 150ms after the last one, and
-no longer appears over a visibly EMPTY box whenever a chip is picked. Wired to `clearFilters` with the facets in its
-gate, one tap to undo a typo took the picked artist with it — the count going from "1 of 135 songs" back to the whole
-"135 songs" — and the only cue was the eyebrow falling back from "Sort & filter · <artist>" to "Sort & filter", which
-is a line of chrome under the field and may be scrolled past. `/`'s twin field has always passed its
-query alone (`clearable={searchActive}`), so this is the two callers agreeing again rather than a new idiom. The window is a DOOR
-and never a cap — this page is the only place every ready song is reachable now that the home shelf is gone, so a row
-it would not show is a song you own with nowhere left to reach it — and it resets to one page WITH THE ROWS rather than with the keystroke, so a
-revealed list is not truncated under a filter that has not landed yet.
+**Costing nothing is not the same as costing nothing to render.** `browseLibrary` in `src/lib/library-browse.ts`
+sorts and narrows rows already in memory, and the list renders `LIBRARY_PAGE` (60) rows at a time behind a
+`Show N more` control: at 390×844 under a 4× CPU throttle with 2000 ready songs the full list was 40,125 DOM nodes
+and 4.6s before the first row was usable, one page 1,328 nodes and 0.9s. The window is a DOOR and never a cap, and
+it resets to one page whenever a facet or sort changes the list. The filtered-to-nothing state's `Clear the filter`
+clears the facets (not `sort`).
 
 Matching folds through `foldForMatch` — NFD, marks stripped, punctuation collapsed to a space, so "beyonce"
 reaches "Beyoncé" and "dc" still reaches "AC/DC" (deleting punctuation instead would weld that to "acdc").
@@ -1508,66 +1467,9 @@ there. Artist facets count `artistCanonical` only, as on the server: `artist` is
 so a channel name would otherwise pose as an artist. Artist and tag are mutually exclusive, artist winning, so
 the two can never intersect into an unexplained empty page.
 
-**From `--bp-lg` the head adopts the row grid.** `main` is two 500px tracks at and above 1200px (`--max-w` 1080,
-less the shell's two 16px gutters and this page's own two, is a 1016px column, and 1016 = 500 + `--space-2xl` +
-500), and the head used to ignore them: measured at 1440×900 on this tree's 2-ready catalog, the filter field
-painted 560px at x=212 inside a column ending at 1228 — 456px of trailing void — with the count and the
-`Sort & filter` disclosure stacked beneath it in their own full-width rows and the first song row at y=250. The
-field now takes track one and a `.lib-meta` wrapper takes track two, carrying the count, the disclosure and the
-panel, so both halves of the head land on the songs they describe: field 212→712 over the first row's 212→712,
-the disclosure at 728 on the second row's leading edge (the count 4px inboard at 732, keeping the `--space-2xs`
-inline margin every eyebrow on the page uses), and the first song row at y=180. Expanded, the panel fills that
-track (728→1228, 500px wide) instead of a full-width row of its own, so the first song row sits at 354 where it
-used to sit at 432. The TAP is not what got cheaper — opening still pushes the rows 174px against the old 182px —
-the head did: 70 of that 78px is the collapsed lift and 8 is the panel's placement. Below 1200px `.lib-meta` is
-`display: contents` and generates no box, and the
-collapsed head reads out identically at 390×844 and 768×900 — field 79→149, count 157→173, disclosure 183→227,
-first row 227.
-
-EVERY 1440×900 y IN THE PARAGRAPH ABOVE IS AN ARROW-ERA READING, kept because the pre-arm layout is no longer
-reproducible and that before/after pair is the only statement of what the arm did. Dropping the header's back
-arrow then lifted the whole column 23px, so today the same drive reads `main` 73, field 79→149 at 212→712, the
-count at x=732 and y 79→95, the disclosure at x=728 and y 105→149, the two rows 157→251.4 side by side at 212→712
-and 728→1228, the panel 149→323, and the first expanded row 331. Nothing the arm is ABOUT moved: the field is
-still 500 wide over the first row's own 212→712, the disclosure still on the second row's leading edge at 728,
-the count still 4px inboard at 732, the panel still 500 wide at 728→1228 and still 174px tall.
-
-Two consequences are stated rather than hidden. The field's `--measure-prose` cap goes INERT at these widths,
-because track one is 500px against a 560px cap — the grid bounds the field, and 500 is the song row's own width,
-so the field's two edges land on the first row's two edges (212→712) instead of overhanging its trailing edge by
-60px on one side and stopping 456px short of the column on the other. And lifting the head pushes the trailing
-space DOWN rather than away: re-measured in a browser on the 2-ready catalog at 1440×900 with the strip up, the
-last `.row` ended at 274.4 and `.dock` starts at 809, so the gap was **534.6px** while the first row sat at y=180
-— against y=309 for the same two songs on `/`. That is the improvement and the residue in one reading: the songs
-moved 129px closer to the top, and the space they vacated reappeared underneath them. After the back arrow went,
-both numbers moved by the same 23px and the gap is **557.6px** (809 − 251.4) with the strip up, **602.6px**
-(854 − 251.4) in an idle room, which is the same residue read one lift higher.
-
-That gap figure has now been wrong three times, in three different ways, and all three are recorded because the
-lesson is the point. An early revision put it at 560.6px, derived as a 70px lift on a 490.6px base rather than
-measured; the tree read 538.6, so the two could not both be right. Then the chrome changed under the corrected
-number: 813 was `.band-slot`'s top and the dock's with the strip up is 809, so the same 274.4 row bottom gives
-534.6 and not 538.6. Then the chrome acquired a SECOND height and the number was published without its room
-state, which is the ambiguity the dock section now names: the band rendered for anyone who had joined, the strip
-renders only for a room with something to act on, so the one figure the band needed became two. Arithmetic
-standing in for a measurement, a measurement outliving the thing it was taken against, and a measurement that
-never said which state it was taken in. A number in prose is only as good as its last re-measurement, which is
-why this page's numbers are pinned in tests wherever a test can hold them.
-
-NOT FIXABLE BY LAYOUT, and stated so nobody tries again: two rows cannot fill the 736px between this page's
-`main` at y=73 and a dock whose strip is up at 809 — 781px when the room is idle and the dock is 46px — however
-they are placed. The residual desktop void at low content is a CONTENT bound, not a composition one, and no
-`max-width`, `margin` or grid change touches it.
-
-Do NOT read the catalog's size as reassurance that the void closes on its own. What stands against those 2 `ready`
-rows is a far larger body of STEM-LESS ones, and their total is deliberately not quoted here — the same choice the
-route comment makes, for the same reason it gives: the total accumulates every search result ever materialised and
-drifts whenever a benchmark runs. An earlier draft of this paragraph did quote a flat figure, and it was stale
-before the ink dried: it disagreed with the dated reading in this page's own home-page section above, which is why
-that section states a catalog and a date rather than a bare number. The owner confirmed (2026-10-03) that the
-stem-less rows are **benchmarking junk, not a processing backlog** — so they will never become library members and
-the gap they appear to promise does not exist. A SMALL READY LIBRARY IS THE REAL STEADY STATE for this page, not a
-transitional one, which makes the low-content composition the case to design for rather than the case to wait out.
+A SMALL READY LIBRARY IS THE REAL STEADY STATE (the owner, 2026-10-03: the stem-less rows are benchmarking junk,
+not a backlog), so the low-content composition is the case to design for. Wide screens spend the room on more
+songs, two rows a line from 768px, as Songs' result groups do.
 
 **Sort & filter is collapsed by default, and that is the page's main design decision.** Expanded, the chip rows
 are ~420px of chrome on a nine-song library and put the first song row near y=650 on a 390×844 phone — the exact
@@ -1588,26 +1490,12 @@ ten characters are a base32 millisecond clock; it is the time the row was MATERI
 its stems finished. Ordering is applied explicitly rather than trusting `listReady()`'s own
 `orderBy(desc(media.id))`, so this page's order is not an undocumented side effect of a server query.
 
-**The empty library hides the filter field.** A filter over zero rows is dead chrome: measured on a 0-ready
-catalog at 390×844, `.field-slot` painted 102→172 directly above "No karaoke tracks yet", offering to narrow a
-list with nothing in it. The field is kept mounted while `libraryLoaded` is false, so in the common case it is
-there from the first frame rather than appearing late. The description names the SING tab — it used to say
-"Search from the queue screen", which named a surface that no longer exists under that name, since `/` is the Sing
-tab and the queue is its own route. The `Find a song` button STAYS, because `/queue`'s twin empty state carries one
-too and two sibling tabs disagreeing about whether an empty state offers an action is exactly the incoherence the
-tab rebuild is removing; it is also free either way, `min-height: 40vh` measuring `.lib-empty` at 337.6px on an
-844px viewport with the button and 337.6px with it taken out of the live DOM. This is the state where the dock is
-THINNEST: with no ready song nothing can be playing, so the strip's `hasSong || canStart` gate keeps it off the
-page and `--dock-h` measures 46px — the tab bar alone. That is why the description has to name the tab in words.
+**The empty library** says "No karaoke tracks yet" and offers `All`, the chip that searches for a song to make;
+with no maker it says "Can't make new karaoke right now" instead, both lines in one reserved cell so the verdict
+landing moves nothing.
 
-Adding a song does NOT navigate: you came here to pick, and picking two is normal. The toast no longer offers
-`View queue` either. That action was labelled for the queue and landed on `/`, the Sing tab, and it was the app's
-one direct `window.location` write — every other programmatic navigation under `src/` goes through `goto`, and the
-rest are real anchors. Driven in a browser, clicking it recorded two main-frame navigations and
-wiped a sentinel set on `window`, so it was a full document replacement: the socket closed, `/api/library`
-re-fetched and the shell re-parsed to cross one tab. The dock carries a Queue tab on every surface now, so the
-toast names the destination in its text instead. Unjoined, the route renders `JoinLanding`
-exactly as `/` does — `refreshLibrary` never runs for a guest, so there would be nothing to browse.
+Adding a song does NOT navigate: you came here to pick, and picking two is normal. The toast says where the song
+went and offers no action; the dock opens the Queue from anywhere.
 
 **It takes TWO flags on the room link to keep a full library from being called empty, not one.** `libraryLoaded`
 separates "not fetched yet" from "the fetch returned", which is what stops the empty copy painting for one frame
@@ -1618,9 +1506,9 @@ a 135-song library with `**/api/library*` aborted once, that rendered "No karaok
 filter field and no disclosure — while the dock was simultaneously playing "Gucci Flip Flops", a track from the
 library the page called empty — with no error word anywhere and no toast. And it was permanent for the session:
 the only fetch is `connect()`'s, which is guarded idempotent, so a tab tap re-attempted nothing and only a reload
-cleared it. /library now carries a third arm ABOVE the empty one, gated on `libraryFailed && library.length === 0`
+cleared it. The shelf now carries a third arm ABOVE the empty one, gated on `libraryFailed && library.length === 0`
 — description plus a `Try again`, the register `/`'s own search-failure arm uses — and its `onMount` re-attempts
-when it arrives with the flag already set, so a later tab tap repairs a blip that happened at join. The
+when it arrives with the flag already set, so a later return to Songs repairs a blip that happened at join. The
 `library.length === 0` term is load-bearing: `refreshLibrary` also runs on every `media:status` ready event, and
 one of those failing must never replace a shelf of working rows with an apology.
 

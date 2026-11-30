@@ -212,7 +212,10 @@ const BYTES_BUDGET: Record<string, { css: number; js: number }> = {
 	// / css and both of /queue lowered by half of what the toaster freed, rounded down to 100, the same way.
 	// /tv js lowered by 500, half of the 1,072 the on-demand recap freed (#1424), rounded down to 100.
 	// /queue js lowered by 100, half of the 284 the less-text slice freed (#1468), rounded down to 100.
-	'/': { css: 18_300, js: 118_100 },
+	// / js RAISED by the owner's ruling for #1475: the Library tab became Songs' Ready chip, so /library's bytes moved
+	// into / (measured 125,558 js and 17,281 css, against 139,254 and 20,787 for / and /library together before), plus
+	// about 200. / css LOWERED: the join screen's styles ride in its own chunk, which a joined phone never loads.
+	'/': { css: 17_400, js: 125_700 },
 	'/queue': { css: 17_800, js: 125_600 },
 	'/tv': { css: 16_100, js: 91_000 }
 };

@@ -4,10 +4,11 @@
  * width (redesign step 7, #1157; it was docked to the screen's bottom edge, far from the boxes it acts on).
  *
  * IT HAS TWO HOSTS, which is what made them disagree: `/` renders `<JoinLanding />` inside the home route's
- * `main` (src/routes/(phone)/+page.svelte), `/library` renders it as a direct child of `.app-shell` with no `main` at
- * all (src/routes/(phone)/library/+page.svelte). The host's own `main { flex: 1 }` absorbed the free space that
+ * `main` (src/routes/(phone)/+page.svelte), `/queue` renders it as a direct child of `.app-shell` with no `main` at
+ * all (src/routes/(phone)/queue/+page.svelte; it was /library until the Library tab became Songs' Ready chip,
+ * #1475). The host's own `main { flex: 1 }` absorbed the free space that
  * `.app-shell:has(.join-main) { justify-content: center }` wanted to distribute, so the >=768 centring worked
- * on `/library` and silently did nothing on `/`. The fix is a cascade/`:has()`/specificity stack in
+ * on `/queue` and silently did nothing on `/`. The fix is a cascade/`:has()`/specificity stack in
  * JoinLanding's own stylesheet — the route may not state the gate's placement — and that is the most fragile
  * kind of fix in this codebase: it depends on `:global(.app-shell > main:has(.join-main))` scoring 0,2,1 so it
  * beats the route's scoped `main` rule at 0,1,1, whose chunk loads LATER and would otherwise win the tie.
@@ -36,11 +37,11 @@ import { FLOORS } from './measured-design-register';
 import type { BrowserContext } from '@playwright/test';
 
 /** The two hosts, by route. The gate is the UNJOINED state, so neither needs a session. */
-const HOSTS = ['/', '/library'] as const;
+const HOSTS = ['/', '/queue'] as const;
 
 interface Placement {
 	route: string;
-	/** `null` on `/library`, which has no `main` — the difference that makes the equality worth measuring. */
+	/** `null` on `/queue`, which has no `main` — the difference that makes the equality worth measuring. */
 	host: { display: string; padding: string; flexGrow: string } | null;
 	/** The shell's CONTENT box, so a device reporting real safe-area insets is measured against the right edges. */
 	contentTop: number;
@@ -132,7 +133,7 @@ const ARMS: { width: number; height: number; centred: boolean }[] = [
 	{ width: 1920, height: 1080, centred: true }
 ];
 
-test('CLAIM 7 the join gate lands identically on / and /library, centred from --bp-md up, the CTA in its card', async ({
+test('CLAIM 7 the join gate lands identically on / and /queue, centred from --bp-md up, the CTA in its card', async ({
 	browser,
 	world
 }) => {
@@ -156,32 +157,32 @@ test('CLAIM 7 the join gate lands identically on / and /library, centred from --
 			.soft(
 				Math.abs(home.headTop - lib.headTop),
 				`CLAIM 7 at ${at} the gate's brand band starts at the same height on both hosts: ` +
-					`head top ${home.headTop.toFixed(2)} on / against ${lib.headTop.toFixed(2)} on /library`
+					`head top ${home.headTop.toFixed(2)} on / against ${lib.headTop.toFixed(2)} on /queue`
 			)
 			.toBeLessThanOrEqual(1);
 		expect
 			.soft(
 				Math.abs(home.headLeft - lib.headLeft),
 				`CLAIM 7 at ${at} the gate sits on the app's ONE gutter on both hosts — no second inline inset from a ` +
-					`route: head left ${home.headLeft.toFixed(2)} on / against ${lib.headLeft.toFixed(2)} on /library`
+					`route: head left ${home.headLeft.toFixed(2)} on / against ${lib.headLeft.toFixed(2)} on /queue`
 			)
 			.toBeLessThanOrEqual(1);
 		expect
 			.soft(
 				Math.abs(home.ctaBottom - lib.ctaBottom),
 				`CLAIM 7 at ${at} the CTA's bottom edge lands identically on both hosts: ` +
-					`${home.ctaBottom.toFixed(2)} on / against ${lib.ctaBottom.toFixed(2)} on /library`
+					`${home.ctaBottom.toFixed(2)} on / against ${lib.ctaBottom.toFixed(2)} on /queue`
 			)
 			.toBeLessThanOrEqual(1);
 
 		// THE PREMISE OF ALL THREE: two hosts that had become the same host would satisfy every equality above
-		// while measuring nothing. `/` must still wrap the gate in a `main`; `/library` must still not have one.
+		// while measuring nothing. `/` must still wrap the gate in a `main`; `/queue` must still not have one.
 		expect
 			.soft(
 				`${home.host ? 'main' : 'none'} / ${lib.host ? 'main' : 'none'}`,
 				`CLAIM 7 at ${at} the two hosts are still DIFFERENT, which is what makes the equalities above mean ` +
 					`something: the gate must be inside ${SEL.appShell} > ${SEL.mainColumn} on / and a direct child of ` +
-					`${SEL.appShell} on /library`
+					`${SEL.appShell} on /queue`
 			)
 			.toBe('main / none');
 

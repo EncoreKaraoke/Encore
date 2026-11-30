@@ -172,6 +172,9 @@ export const test = base.extend<{
 			becomeHost: async (page) => {
 				const res = await page.request.post('/api/host', { data: { key: TEST_HOST_KEY } });
 				expect(res.status(), `POST /api/host with the test key\n\n${core.log()}`).toBe(200);
+				// A phone page asks "am I host?" once per load (Songs' Ready shelf does on mount), and only /host's own
+				// sign-in forgets that answer: a reload is what the API sign-in owes it, as a real host lands fresh.
+				if (page.url().startsWith('http')) await page.reload();
 			},
 			hostGet: async (path) => {
 				if (!hostCookie) {

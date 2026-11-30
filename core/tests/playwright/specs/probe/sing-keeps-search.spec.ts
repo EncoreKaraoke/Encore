@@ -24,10 +24,14 @@ function countSearches(page: Page): () => number {
 
 const rowTitles = (page: Page) => page.locator(SEL.songRow).allInnerTexts();
 
+/** Songs -> /queue by the dock's now-line, and back by /queue's arrow (no tab bar since #1475). */
+const toQueue = (page: Page) => page.locator(SEL.npStripLink).first().click();
+const toSongs = (page: Page) => page.locator(SEL.backToSongs).first().click();
+
 async function roundTrip(page: Page) {
-	await page.getByRole('link', { name: 'Queue', exact: true }).click();
+	await toQueue(page);
 	await page.waitForURL(/\/queue$/);
-	await page.getByRole('link', { name: 'Sing', exact: true }).click();
+	await toSongs(page);
 	await page.waitForURL((u) => u.pathname === '/');
 	await openBrowseFromHome(page);
 }
@@ -72,10 +76,10 @@ test('a search left before its answer is asked again on the way back, once', asy
 	const searches = countSearches(page);
 	await page.locator(SEL.search).fill(track.title);
 	await expect.poll(searches).toBe(1);
-	await page.getByRole('link', { name: 'Queue', exact: true }).click();
+	await toQueue(page);
 	await page.waitForURL(/\/queue$/);
 	release();
-	await page.getByRole('link', { name: 'Sing', exact: true }).click();
+	await toSongs(page);
 	await page.waitForURL((u) => u.pathname === '/');
 	await openBrowseFromHome(page);
 	await expect(page.locator(SEL.search)).toHaveValue(track.title);

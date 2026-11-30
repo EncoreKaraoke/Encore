@@ -32,10 +32,9 @@
  *     is still a spec that waits forever on a page that is fine; the successor is a navigation to `/settings`,
  *     `/settings/you` or `/settings/server` followed by a wait on `SEL.setting(<a control on it>)`.
  *   key `librarySeeAll`, value `.showall-row a[href="/library"]` — it named the labelled door under the home
- *     SHELF, and the Sing tab has no shelf. THE VALUE IS THE HAZARD, which is why it is banned by value: both
- *     `.showall-row` and an `a[href="/library"]` inside one still exist on `/`, as the widen button's row and as
- *     the search-found-nothing state's way to the library — so a revived key resolves, against a control that
- *     appears only under a failed query. The phone's standing route to /library is the TabBar's Library tab.
+ *     SHELF. /library is a redirect to Songs now (#1475): nothing links there.
+ *   `tabBar`, `tab`, `tabCurrent` (`.tabs …`), `libraryLink`, `libraryFilter`, `clearLibraryFilter` — the tab bar and
+ *     the Library tab's own filter are gone (#1475). Songs' chips are `shelfChip`; /queue's way back is `backToSongs`.
  */
 
 export const SEL = {
@@ -62,43 +61,28 @@ export const SEL = {
 	joinCta: '.submit-slot button',
 
 	// phone remote
-	/* ── the bottom chrome (+layout.svelte → NowPlayingStrip.svelte · TabBar.svelte) ───────────────────────
+	/* ── the bottom chrome (+layout.svelte → NowPlayingStrip.svelte) ───────────────────────
 	   ONE key for the readiness anchor AND the row `--dock-h` is bound from, where there used to be two
 	   (`homeReady: '.band'`, `dockRow: '.band-slot'`): after the rebuild they are the same element, and two
 	   names for one thing in a contract whose purpose is one-name-per-thing is a lie waiting to rot.
 	   THE `np*` KEYS ARE ALL SCOPED UNDER `.dock`, and that is correctness rather than tidiness: the strip reuses
 	   the old band's inner class names, and `.strip` / `.strip .person` are ALREADY taken further down by the
-	   TV lobby's roster. An unscoped `npStrip: '.strip'` would resolve against the wrong element on /tv.
-	   THE THREE TAB KEYS ARE DELIBERATELY NOT, which is the one asymmetry here and it is load-bearing both ways.
-	   `.tabs` is declared in exactly one file (TabBar.svelte), so it needs no scope to be unambiguous — but the
-	   reason it must not HAVE one is that `/components` renders four `<TabBar>` frames and is outside `(phone)`, so
-	   it has no `.dock` at all: `.dock .tabs` would resolve ZERO on the one surface that shows every tab state.
-	   The cost is that on `/components` these three match four elements, so a driver there must pick a frame
-	   first; on a phone surface each matches exactly one. */
+	   TV lobby's roster. An unscoped `npStrip: '.strip'` would resolve against the wrong element on /tv. */
 	/** The post-join readiness signal — but chrome on EVERY phone surface, so a caller that also needs "and
 	 *  on home" must pair it with `location.pathname === '/'`. Absent on the join screen (the layout gates the
 	 *  dock on a joined singer), which is what makes it a join signal, and SOUNDER than the `.band` it replaced
 	 *  because it does not depend on a song existing.
 	 *  IT CARRIES NO BORDER AND NO PADDING, so its `clientHeight` and its `getBoundingClientRect().height` agree
-	 *  and either may be compared to `--dock-h`. ONE HEIGHT since proposal 13, strip + tab bar, measured 93 at
-	 *  390x844 and 320 in every room state (idle, queued, playing, cheering, offline).
+	 *  and either may be compared to `--dock-h` (its one padding is the home-indicator inset, 0 headless). ONE
+	 *  HEIGHT since proposal 13, the strip's since the tab bar went (#1475), in every room state.
 	 *  It mounts after the room's first sync, whole, so it is a sounder join signal than before, not a weaker one. */
 	dock: '.dock',
 	/** The tab's grey rows while the link has no answer from /api/me yet (`RoomPending.svelte`). */
 	roomPending: '[data-room-pending]',
 	/** The one line a phone shows when /api/me has gone unanswered past UNREACHABLE_AFTER_MS. */
 	unreachable: "Can't reach the party",
-	/** THE SAFE-AREA ELEMENT, and it needs its own key: the tab bar is the app's bottom-most element and the
-	 *  sole declarer of `padding-block-end: env(safe-area-inset-bottom)`. Measured padding-bottom 0px on both
-	 *  `.dock` and `.dock .strip` at inset 0, so a probe pointed at either of those reports a composed term as
-	 *  missing at every inset. */
-	tabBar: '.tabs',
-	/** The three tabs — Sing, Queue, Library — in source order. `/settings`, `/stats`, `/metrics` and `/admin`
-	 *  are deliberately not among them. */
-	tab: '.tabs .tab',
-	/** The lit tab, by the accessible half of the pair: `aria-current="page"` and a `.current` class are both
-	 *  set, and exactly one tab carries them — none on `/song/[mediaId]`, which is a push from any tab. */
-	tabCurrent: '.tabs [aria-current="page"]',
+	/** NO TAB BAR since #1475: Songs is `/`, the Queue is the dock's sheet, and /queue's header goes back to Songs. */
+	backToSongs: 'a[aria-label="Back to Songs"]',
 	/** THE STRIP RENDERS ON EVERY JOINED PHONE SURFACE (proposal 13). An idle room reads `npStripIdle` and has NO
 	 *  transport: the old band put a disabled Play, the brightest thing on screen, beside that copy. */
 	npStrip: '.dock .strip',
@@ -184,27 +168,15 @@ export const SEL = {
 	/** Empties the query, which lands the Sing tab on its idle state. It no longer restores a queue-and-library
 	 *  view — those are tabs — so a spec asserting rows after a clear is asserting the old architecture. */
 	clearSearch: '[aria-label="Clear the search"]',
-	/* ── /library ─────────────────────────────────────────────────────────────
-	   The browse page. Its field FILTERS rows already in memory where `search` above FETCHES, so the two carry
-	   separate aria-labels and separate keys on purpose — a test that mixed them would pass against the wrong
-	   surface. See docs/FRONTEND.md#the-library-page. */
-	/** The phone's route to /library, which is the TabBar and nothing else now. It used to be an icon door beside
-	 *  the home search field (`a[aria-label="Your library"]`), deleted with the shelf it labelled — that value
-	 *  resolves nowhere today, so a spec still spelling it would only ever report "absent". Scoped by the nav's
-	 *  accessible name, because `a[href="/library"]` alone also matches the one inside `/`'s no-results state. */
-	libraryLink: 'nav[aria-label="Sections"] a[href="/library"]',
-	libraryFilter: 'input[aria-label="Filter your library"]',
-	/** WHAT TO ARRIVE ON, because `libraryFilter` is no longer on every arm of this route: the field is hidden once
-	 *  the library is PROVEN empty (a filter over zero rows is dead chrome), so a core with nothing processed settles
-	 *  on the empty box. Waiting on the field alone there is a RACE rather than a clean failure, which is the worse
-	 *  outcome of the two — it attaches only if the poll lands inside the brief `!libraryLoaded` window where the
-	 *  field is still mounted beside the skeleton. Driven against a 0-ready core, five arrivals each: the field alone
-	 *  attached 2/5 and timed out 3/5; this union attached 5/5. Either branch satisfies it, so it says "/library has
-	 *  finished deciding what it is" without asserting which arm answered. */
-	libraryReady: 'input[aria-label="Filter your library"], .lib-empty',
-	clearLibraryFilter: '[aria-label="Clear the filter"]',
-	/** "N of M songs", the line that tells a guest this box hides rows rather than fetching them. */
-	libraryCount: '.count',
+	/* ── Songs' chips and its Ready shelf (once /library, #1475) ─────────────────
+	   With an empty box Songs shows one chip's songs: Ready (the shelf, `LibraryShelf.svelte`), All, Your songs.
+	   Typing searches everything, whichever is pressed. See docs/FRONTEND.md#songs-and-the-queue. */
+	/** The three chips, in source order: Ready, All, Your songs. `aria-pressed` says which is showing. */
+	shelfChip: '[role="group"][aria-label="Songs"] [data-chip]',
+	/** "The shelf has finished deciding what it is": its count line, or one of its empty states. */
+	libraryReady: '.shelf .count, .shelf .lib-empty',
+	/** "N songs" ("N of M" under a facet), the shelf's count line. */
+	libraryCount: '.shelf .count',
 	songRow: '.row',
 	songTitle: '.row .t',
 	addTurn: '.row [data-testid="song-add"]',

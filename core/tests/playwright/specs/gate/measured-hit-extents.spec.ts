@@ -130,22 +130,12 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 			await page.locator(SEL.dock).first().waitFor({ state: 'attached', timeout: 15_000 });
 			await page.locator(SEL.pageHeading).first().waitFor({ state: 'attached', timeout: 15_000 });
 		});
-		// The browse page. Its controls are its own and none of them is reachable from the two surfaces above, so
-		// without this entry they were measured nowhere. On a core with nothing processed this sweeps the EMPTY arm,
-		// which is the empty state's `Find a song` button. WHAT THIS ENTRY DOES NOT REACH, recorded so nobody reads
-		// its green as wider than it is: the filter field and its clear control need a non-empty library, and their
-		// hit extent and computed font-size ride `/`'s instance of the SAME `$lib/ui/FindField.svelte` — the route's
-		// `.field-slot` wrapper adds a margin and a max-width and nothing else, so neither a font-size nor a control's
-		// height can differ here. The facet and sort chips are measured NOWHERE: p17 drives this route in a browser
-		// but asserts behaviour only, never an extent, and its fixture carries no artist and no tags, so p17 asserts
-		// the facet chip rows ABSENT and their logic lives in the unit suite. The route HIDES its filter field
-		// once the library is proven empty — a filter over zero rows is dead chrome — which is why this arrives on
-		// `libraryReady` (the field OR the empty box) rather than on the field: the field alone never attaches here.
-		// `surface()` skips a label that yields no readings, so this cannot go vacuously green.
-		// This surface no longer contributes the header's back arrow either: `/library` is a tab root now, and a tab
-		// root carries no back affordance.
-		await surface('/library', async () => {
-			await page.goto('/library');
+		// Songs' Ready shelf (once /library, #1475), with the three chips over it. On a core with nothing processed
+		// this sweeps the shelf's EMPTY arm, its `All` button. The facet and sort chips are measured NOWHERE: p17
+		// drives the shelf but its fixture carries no artist and no tags. `surface()` skips a label that yields no
+		// readings, so this cannot go vacuously green.
+		await surface('/ (Ready shelf)', async () => {
+			await page.goto('/');
 			await page.locator(SEL.libraryReady).first().waitFor({ state: 'attached', timeout: 15_000 });
 		});
 		/* THREE SETTINGS SURFACES, one per scope ROUTE, where this used to be one `goto` plus two clicks on an in-page

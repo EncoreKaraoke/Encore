@@ -1,5 +1,5 @@
 /*
- * THE LIBRARY PAGE'S LOGIC, out of the route so it is testable without a DOM. See docs/FRONTEND.md#the-library-page.
+ * THE READY SHELF'S LOGIC, out of the component so it is testable without a DOM. See docs/FRONTEND.md#the-ready-shelf.
  *
  * ONE EXPORT IS SHARED WITH THE SING TAB, and the file's name no longer covers it: `LIBRARY_PAGE` and
  * `libraryWindow` are imported by `/` as well, which windows its three search-result groups the same way. Nothing

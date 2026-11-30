@@ -1,11 +1,11 @@
-// /library, every state the redesign touches (#1434): a few songs, a long list, the filter typed, Sort & filter open,
-// an empty library and Manage, at 390x844 and 320x568. The library is a FIXTURE (`/api/library` is answered here), so
+// Songs' Ready shelf (once /library; #1434, #1475), every state: a few songs, a long list, Sort & filter open, an
+// empty library and Manage, at 390x844 and 320x568. The library is a FIXTURE (`/api/library` is answered here), so
 // a long list and its artist and tag chips need no separations. `LIBRARY_SHOTS_OUT=<dir>` writes the PNGs, and per
 // state the tab order with each stop's accessible name (`<state>-<width>.tabs.json`) and the layout shift seen.
 //
 // PINS THE LOOK, unless `LIBRARY_SHOTS_BEFORE=1` (a tree without the fix, which only records): every row is
-// `SongRow flat` with Sing's 44 px cover square and no 16:9 frame (#1465), no text in `main` is uppercase or letterspaced, the filter sits in the screen's
-// one Spotlight dressed as Sing's, nothing is ellipsised at 320, and no state shifts the layout.
+// `SongRow flat` with Sing's 44 px cover square and no 16:9 frame (#1465), no text on the shelf is uppercase or
+// letterspaced, nothing is ellipsised at 320, and no state shifts the layout.
 import { test, expect } from '../../world/fixtures';
 import type { Page } from '@playwright/test';
 import type { Media } from '$lib/contract';
@@ -86,7 +86,7 @@ const tabs = (page: Page) =>
 /** Text in `main` dressed as an eyebrow, by computed style. */
 const eyebrows = (page: Page) =>
 	page.evaluate(() =>
-		[...document.querySelectorAll('.library-page main *')]
+		[...document.querySelectorAll('.shelf *')]
 			.filter((el) => (el.textContent ?? '').trim() !== '')
 			.filter((el) => {
 				const s = getComputedStyle(el);
@@ -98,7 +98,7 @@ const eyebrows = (page: Page) =>
 /** Any row text cut by an ellipsis. */
 const ellipsised = (page: Page) =>
 	page.evaluate(() =>
-		[...document.querySelectorAll<HTMLElement>('.library-page main .row *')]
+		[...document.querySelectorAll<HTMLElement>('.shelf .row *')]
 			.filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1)
 			.map((el) => el.textContent!.trim().slice(0, 40))
 	);
@@ -120,16 +120,6 @@ test('library: every state, before and after the flat rows', async ({ world }, t
 			}
 		}).observe({ type: 'layout-shift', buffered: true });
 	});
-
-	// Sing's field Spotlight, for the filter's to be held to.
-	await ana.goto('/');
-	const singSpot = await ana
-		.locator('.field-slot .spotlight')
-		.first()
-		.evaluate((el) => {
-			const s = getComputedStyle(el);
-			return { shadow: s.boxShadow, radius: s.borderRadius, background: s.backgroundColor };
-		});
 
 	async function shoot(name: string, vp: { width: number }, ready: () => Promise<void>): Promise<void> {
 		await ready();
@@ -157,23 +147,13 @@ test('library: every state, before and after the flat rows', async ({ world }, t
 		expect(shift.unasked, `${base}: a shift nobody asked for`).toBe(0);
 		expect(await eyebrows(ana), `${base}: no eyebrow`).toEqual([]);
 		expect(await ellipsised(ana), `${base}: nothing ellipsised`).toEqual([]);
-		const rows = ana.locator('.library-page main .row');
+		const rows = ana.locator('.shelf .row');
 		if ((await rows.count()) > 0 && !name.startsWith('manage')) {
-			expect(await ana.locator('.library-page main .row:not(.flat)').count(), `${base}: every row flat`).toBe(0);
+			expect(await ana.locator('.shelf .row:not(.flat)').count(), `${base}: every row flat`).toBe(0);
 			// Sing's cover square, never the card's 16:9 frame (#1465).
-			expect(await ana.locator('.library-page main .row .thumb').count(), `${base}: no 16:9 frame`).toBe(0);
+			expect(await ana.locator('.shelf .row .thumb').count(), `${base}: no 16:9 frame`).toBe(0);
 			const box = await rows.first().locator('.cover').boundingBox();
 			expect(box && [box.width, box.height], `${base}: the 44 px cover square`).toEqual([44, 44]);
-		}
-		const spot = ana.locator('.library-page .field-slot .spotlight');
-		if ((await spot.count()) > 0) {
-			// At rest, as Sing's was read: a focused field trades the ring for the focus outline, on both screens.
-			const mine = await spot.evaluate((el) => {
-				(document.activeElement as HTMLElement | null)?.blur();
-				const s = getComputedStyle(el);
-				return { shadow: s.boxShadow, radius: s.borderRadius, background: s.backgroundColor };
-			});
-			expect(mine, `${base}: the filter is Sing's Spotlight`).toEqual(singSpot);
 		}
 	}
 
@@ -183,14 +163,14 @@ test('library: every state, before and after the flat rows', async ({ world }, t
 	let sinceUnasked = 0;
 	const open = async (n: number) => {
 		await serve(ana, library(n));
-		await ana.goto('/library');
+		await ana.goto('/');
 		await (n ? rowsShown() : expect(ana.getByRole('heading', { name: 'No karaoke tracks yet' })).toBeVisible());
 		await ana.evaluate(() => document.fonts.ready.then(() => true));
 		await ana.waitForTimeout(300);
 		loaded = since = await cls(ana);
 		sinceUnasked = await unasked(ana);
 	};
-	const rowsShown = () => expect(ana.locator('.library-page main .row').first()).toBeVisible();
+	const rowsShown = () => expect(ana.locator('.shelf .row').first()).toBeVisible();
 
 	for (const vp of SIZES) {
 		await ana.setViewportSize({ ...vp });
@@ -198,13 +178,6 @@ test('library: every state, before and after the flat rows', async ({ world }, t
 		await shoot('few', vp, rowsShown);
 		await open(40);
 		await shoot('long', vp, rowsShown);
-		// Typed as keys, never `fill()`: a guest types, and only real input makes the shift that follows an asked one.
-		const field = ana.locator('.library-page input[aria-label="Filter your library"]');
-		await field.pressSequentially('moon');
-		await shoot('filter', vp, () => expect(ana.locator('.library-page main .row')).toHaveCount(4));
-		await field.press('ControlOrMeta+a');
-		await field.press('Backspace');
-		await expect(ana.locator('.library-page main .row')).not.toHaveCount(4);
 		await ana.getByRole('button', { name: /^Sort & filter/ }).click();
 		await shoot('sort', vp, () => expect(ana.locator('#library-refine')).toBeVisible());
 		await open(0);

@@ -56,7 +56,8 @@ test('keyboard up: a hairline; the grab handle opens the Queue sheet, a drag els
 		await expect(theo.locator(SEL.npStrip)).toBeVisible();
 		await expect(theo.locator(SEL.sheetKey)).toHaveAttribute('aria-expanded', 'false');
 		const full = await dockH(theo);
-		expect(full).toBeGreaterThan(80);
+		// The strip's one row (no tab bar under it since #1475), far taller than the keyboard's line.
+		expect(full).toBeGreaterThan(40);
 		await theo.locator(SEL.search).fill('ca');
 		const top = async () => (await theo.locator(SEL.search).boundingBox())!.y;
 		const before = await top();

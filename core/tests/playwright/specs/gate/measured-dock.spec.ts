@@ -1,14 +1,14 @@
 /*
- * CLAIM 3: THE DOCK — one fixed container holding two stacked rows, the now-playing strip and the tab bar —
+ * CLAIM 3: THE DOCK — one fixed container holding one row, the now-playing strip (the tab bar went with #1475) —
  * publishes its REAL measured height as --dock-h, composes the home-indicator inset exactly once, is reserved
- * by every scrolling column, and has NO OPEN STATE. THE DOCK IS STRIP + TABS ON EVERY JOINED
+ * by every scrolling column, and has NO OPEN STATE. THE DOCK IS THE STRIP ON EVERY JOINED
  * SURFACE: one height whether the room is idle, queued or emptied again. Measured across both now-line states
  * ("Nothing playing", and a line naming the queue), both insets, and five surfaces. The dock carries no pause,
  * restart or skip (redesign step 4: they are on /queue), and an arm says so in every state that matters.
  *
  * ONE TEST, because four of its arms are CROSS-STATE and no single-state reading can see any of them:
  *   · the published height must NOT MOVE as the now-line fills and then empties again;
- *   · idle, queued and emptied must all publish the same height, strip + tabs;
+ *   · idle, queued and emptied must all publish the same height, the strip's;
  *   · the token must be the same on every surface, which is a comparison between surfaces;
  *   · at least one driven column must really have scrolled and at least one must not, which is the old spec's
  *     "short case" asserted on real screens instead of synthesised from a non-matching query.
@@ -90,8 +90,6 @@ interface DockReading {
 	dockKeys: number;
 	/** The dock's idle Play, if shown: never over a song that cannot start. */
 	playEnabled: boolean | null;
-	tabsHeight: number;
-	tabsPadBottom: number;
 	/** Max computed padding-bottom on the chain `main` → `.app-shell`, inclusive. See the note on the walk. */
 	reserve: number;
 	/** The chain itself, element by element, so a failing reserve names which box was supposed to carry it. */
@@ -113,12 +111,11 @@ interface DockReading {
  */
 async function readDock(page: Page, state: string, insetBottom: number): Promise<DockReading | null> {
 	return page.evaluate(
-		({ arg, dockSel, stripSel, tabsSel, shellSel, sheetSel, expandSel, bareStrip, transportSel, dockKeySel }) => {
+		({ arg, dockSel, stripSel, shellSel, sheetSel, expandSel, bareStrip, transportSel, dockKeySel }) => {
 			const dock = document.querySelector(dockSel);
 			if (!dock) return null;
 			const dr = dock.getBoundingClientRect();
 			const strip = document.querySelector(stripSel);
-			const tabs = document.querySelector(tabsSel);
 			const shell = document.querySelector(shellSel);
 			const padBottom = (el: Element) => parseFloat(getComputedStyle(el).paddingBottom) || 0;
 
@@ -220,8 +217,6 @@ async function readDock(page: Page, state: string, insetBottom: number): Promise
 				// transport moved to /queue (redesign step 4), so this is the state the dock now changes between.
 				transportButtons: document.querySelectorAll(transportSel).length,
 				dockKeys: document.querySelectorAll(dockKeySel).length,
-				tabsHeight: tabs ? tabs.getBoundingClientRect().height : Number.NaN,
-				tabsPadBottom: tabs ? padBottom(tabs) : Number.NaN,
 				reserve,
 				reserveChain,
 				leaves,
@@ -238,7 +233,6 @@ async function readDock(page: Page, state: string, insetBottom: number): Promise
 			arg: { state, insetBottom },
 			dockSel: SEL.dock,
 			stripSel: SEL.npStrip,
-			tabsSel: SEL.tabBar,
 			shellSel: SEL.appShell,
 			sheetSel: SHEET_MACHINERY,
 			expandSel: EXPAND_AFFORDANCES,
@@ -322,10 +316,9 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 			.toBe(true);
 		expect
 			.soft(
-				Math.abs((atRest.stripHeight ?? Number.NaN) + atRest.tabsHeight - atRest.dockRectHeight) <= 1,
-				'CLAIM 3 at rest the dock is strip + tabs, the same two rows as with a queue: ' +
-					`strip ${(atRest.stripHeight ?? Number.NaN).toFixed(2)}px + tab bar ${atRest.tabsHeight.toFixed(2)}px ` +
-					`against a dock of ${atRest.dockRectHeight.toFixed(2)}px`
+				Math.abs((atRest.stripHeight ?? Number.NaN) - atRest.dockRectHeight) <= 1,
+				'CLAIM 3 at rest the dock is the strip, its one row (no tab bar since #1475): ' +
+					`strip ${(atRest.stripHeight ?? Number.NaN).toFixed(2)}px against a dock of ${atRest.dockRectHeight.toFixed(2)}px`
 			)
 			.toBe(true);
 	}
@@ -335,12 +328,9 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 	   measure identically and an arm comparing them proves nothing. `setSafeAreaInsets` makes the wire call; the
 	   note on it in measured-design-support covers why it is CDP and not a Playwright API.
 
-	   THIS ARM IS TWO-SIDED, which is the point of the one-fixed-container arrangement. The tab bar is the DOCK's
-	   bottom-most row and the dock's SOLE declarer — not the app's: `.app-shell` spends the same inset on the
-	   scrolling column (measured padding-bottom 0→34px there too) and the dock is NOT inside it, so the two terms
-	   cannot compound. A MISSING term reads as a dock delta of 0 and a DOUBLED one as 68. Measured at
-	   390x844 on the earlier dock (before the strip was always present), idle: tab bar padding-bottom 0→34px and the dock's own padding-bottom 0px at both
-	   insets; the dock grows by the inset alone. */
+	   THIS ARM IS TWO-SIDED. Since the tab bar went (#1475) the dock CONTAINER is the sole declarer, under the strip
+	   — not the app's: `.app-shell` spends the same inset on the scrolling column and the dock is NOT inside it, so
+	   the two terms cannot compound. A MISSING term reads as a dock delta of 0 and a DOUBLED one as 68. */
 	await setSafeAreaInsets(page, { bottom: SIMULATED_BOTTOM_INSET });
 	// A DWELL: the override is a compositor-side change, so the cascade re-resolves and repaints before the
 	// padding can be read back.
@@ -349,9 +339,9 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 	if (atRest && inset) {
 		expect
 			.soft(
-				Math.abs(inset.tabsPadBottom - (atRest.tabsPadBottom + SIMULATED_BOTTOM_INSET)) < 1,
-				`CLAIM 3 the TAB BAR composes env(safe-area-inset-bottom) — the home indicator never sits on a tab: ` +
-					`tab bar padding-bottom ${atRest.tabsPadBottom}px at inset 0 against ${inset.tabsPadBottom}px at a simulated ` +
+				Math.abs(inset.dockPadBottom - (atRest.dockPadBottom + SIMULATED_BOTTOM_INSET)) < 1,
+				`CLAIM 3 the DOCK composes env(safe-area-inset-bottom) — the home indicator never sits on the strip: ` +
+					`dock padding-bottom ${atRest.dockPadBottom}px at inset 0 against ${inset.dockPadBottom}px at a simulated ` +
 					`${SIMULATED_BOTTOM_INSET}px inset`
 			)
 			.toBe(true);
@@ -365,13 +355,6 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 					`${SIMULATED_BOTTOM_INSET}px inset`
 			)
 			.toBe(true);
-		expect
-			.soft(
-				inset.dockPadBottom,
-				'CLAIM 3 the CONTAINER composes no inset of its own — it is declared on the tab bar inside it and nowhere ' +
-					`else: the dock's own padding-bottom is ${inset.dockPadBottom}px under a simulated ${SIMULATED_BOTTOM_INSET}px inset`
-			)
-			.toBe(0);
 	}
 	await setSafeAreaInsets(page, { top: 0, right: 0, bottom: 0, left: 0 });
 	await page.waitForTimeout(500);
@@ -465,15 +448,12 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 					`--dock-h "${live.dockVar}" (inline "${live.dockInline}") against a dock of ${live.dockRectHeight.toFixed(2)}px`
 			)
 			.toBe(true);
-		// THE SUM, which no single element's reading can see: the container is the strip STACKED ON the tab bar in
-		// normal flow, and that is the whole reason they are siblings inside one fixed parent rather than two fixed
-		// elements. A gap or an overlap between them is a defect only this arm is positioned to catch.
+		// The container is exactly its one row, the strip: a gap or a second row is a defect only this arm sees.
 		expect
 			.soft(
-				Math.abs((live.stripHeight ?? Number.NaN) + live.tabsHeight - live.dockRectHeight) <= 1,
-				'CLAIM 3 the dock is exactly its two rows — no gap and no overlap: ' +
-					`strip ${(live.stripHeight ?? Number.NaN).toFixed(2)}px + tab bar ${live.tabsHeight.toFixed(2)}px against a dock ` +
-					`of ${live.dockRectHeight.toFixed(2)}px`
+				Math.abs((live.stripHeight ?? Number.NaN) - live.dockRectHeight) <= 1,
+				'CLAIM 3 the dock is exactly the strip — no gap and no second row: ' +
+					`strip ${(live.stripHeight ?? Number.NaN).toFixed(2)}px against a dock of ${live.dockRectHeight.toFixed(2)}px`
 			)
 			.toBe(true);
 	}
@@ -511,7 +491,7 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 			.soft(
 				liveInset.stripPadBottom === 0 &&
 					Math.abs((liveInset.stripHeight ?? Number.NaN) - (live.stripHeight ?? Number.NaN)) < 1,
-				'CLAIM 3 the STRIP composes no inset — it is not the bottom-most element, the tab bar below it is: ' +
+				'CLAIM 3 the STRIP composes no inset — the dock around it does: ' +
 					`strip padding-bottom ${liveInset.stripPadBottom}px and height ${(live.stripHeight ?? Number.NaN).toFixed(2)}px → ` +
 					`${(liveInset.stripHeight ?? Number.NaN).toFixed(2)}px under a simulated ${SIMULATED_BOTTOM_INSET}px inset`
 			)
@@ -676,11 +656,11 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 	await toEnd(page);
 	await take(page, 'E /queue at max scroll');
 
-	/* /settings and /stats are driven as well as the three tabs, and that was forced by measurement rather than
-	   thoroughness: both render the dock, both really scroll, and /stats is the one surface whose reservation is
-	   NOT on `main` — see the note on the reserve walk. `/song/[mediaId]` is the known gap: it needs a mediaId and
-	   adds no surface class this claim depends on. */
-	for (const path of ['/library', '/settings', '/stats']) {
+	/* /settings and /stats are driven as well as Songs (its Ready shelf, once /library) and the Queue, and that was
+	   forced by measurement rather than thoroughness: both render the dock, both really scroll, and /stats is the one
+	   surface whose reservation is NOT on `main` — see the note on the reserve walk. `/song/[mediaId]` is the known
+	   gap: it needs a mediaId and adds no surface class this claim depends on. */
+	for (const path of ['/', '/settings', '/stats']) {
 		await page.goto(path);
 		await page.locator(SEL.dock).first().waitFor({ state: 'attached', timeout: 15_000 });
 		await page.waitForTimeout(900);

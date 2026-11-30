@@ -21,7 +21,7 @@ import { processStageLabel } from '$lib/phrasing/process-phrasing';
  */
 
 const songRow = readFileSync(at('src/lib/components/SongRow.svelte'), 'utf8');
-const library = readFileSync(at('src/routes/(phone)/library/+page.svelte'), 'utf8');
+const library = readFileSync(at('src/lib/components/LibraryShelf.svelte'), 'utf8');
 const home = readFileSync(at('src/routes/(phone)/+page.svelte'), 'utf8');
 const roomStore = readFileSync(at('src/lib/stores/room.ts'), 'utf8');
 
@@ -43,8 +43,8 @@ test('bornStage is captured once, untracked, and below the value it remembers', 
 	expect(songRow.indexOf('const announcedStage')).toBeLessThan(songRow.indexOf('const bornStage'));
 });
 
-test('/library is the surface this was for: every row is born ready and can never transition', () => {
-	// The premise. If /library ever stops hardcoding readiness, the region there becomes meaningful again and
+test('the Ready shelf is the surface this was for: every row is born ready and can never transition', () => {
+	// The premise. If the shelf ever stops hardcoding readiness, the region there becomes meaningful again and
 	// this guard's reasoning — not its assertions — needs re-reading.
 	expect(library).toContain('readiness="ready"');
 	expect(library).not.toContain('readiness={');

@@ -92,8 +92,8 @@ const UNREACHABLE: Record<string, (r: Route) => Promise<void>> = {
 	'a 200 with no singer': (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"singer":null}' })
 };
 for (const [what, answer] of Object.entries(UNREACHABLE)) {
-	// Every tab for the plain network error; the two 200s on /queue, where the song proves the phone got back in.
-	const paths = what === 'a network error' ? ['/queue', '/', '/library'] : ['/queue'];
+	// Both pages for the plain network error; the two 200s on /queue, where the song proves the phone got back in.
+	const paths = what === 'a network error' ? ['/queue', '/'] : ['/queue'];
 	test(`a joined phone that reloads into ${what} never sees the join screen, and comes back by itself`, async ({
 		world
 	}) => {
@@ -143,7 +143,7 @@ for (const width of [390, 320]) {
 		await singUnprocessed(phone, 'caroline');
 		const phoneCls = await watchCls(phone);
 		try {
-			for (const path of ['/', `/?room=${world.code}`, '/queue', '/library']) {
+			for (const path of ['/', `/?room=${world.code}`, '/queue']) {
 				await guest.goto(path);
 				await expect(guest.locator(SEL.joinColumn).first()).toBeVisible({ timeout: 10_000 });
 				await guest.waitForTimeout(1_000);
@@ -152,7 +152,7 @@ for (const width of [390, 320]) {
 			}
 			// A slow 401: past the grace, so the placeholder paints first and the join screen then replaces it.
 			await guest.route('**/api/me', (r) => setTimeout(() => void r.continue().catch(() => {}), 600));
-			for (const path of ['/', '/queue', '/library']) {
+			for (const path of ['/', '/queue']) {
 				await guest.goto(path);
 				await expect(guest.locator(SEL.joinColumn).first()).toBeVisible({ timeout: 10_000 });
 				await guest.waitForTimeout(1_000);
@@ -160,7 +160,7 @@ for (const width of [390, 320]) {
 				expect(s.cls, `never joined, /api/me 600 ms, ${path}: ${s.moved.join(', ')}`).toBe(0);
 			}
 			await guest.unroute('**/api/me');
-			for (const path of ['/', '/queue', '/library']) {
+			for (const path of ['/', '/queue']) {
 				await phone.goto(path);
 				await expect(phone.locator(SEL.dock).first()).toBeAttached({ timeout: 10_000 });
 				await phone.waitForTimeout(1_500);

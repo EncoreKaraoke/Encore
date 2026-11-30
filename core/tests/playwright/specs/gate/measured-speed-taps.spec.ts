@@ -61,7 +61,7 @@ async function still(page: Page, phase: string, { shifts = true } = {}) {
 	expect.soft(long, `CLAIM 14 animations past ${MOTION_MAX_MS} ms on the phone ${phase}`).toEqual([]);
 }
 
-test('CLAIM 10 / 11 / 14 Sing (+), the tabs and On deck answer in the next frame, shift nothing, move briefly', async ({
+test('CLAIM 10 / 11 / 14 Sing (+), the Songs chips and On deck answer in the next frame, shift nothing, move briefly', async ({
 	world
 }) => {
 	test.setTimeout(300_000);
@@ -103,22 +103,24 @@ test('CLAIM 10 / 11 / 14 Sing (+), the tabs and On deck answer in the next frame
 		);
 		await benQ.close();
 
-		const order = ['Library', 'Queue', 'Sing'];
+		// Songs' chips, which took the tab bar's place (#1475): they show with an empty box.
+		await ben.locator(SEL.search).fill('');
+		const order = ['Your songs', 'All', 'Ready'];
 		await measure(
 			ben,
 			lines,
-			'a dock tab',
-			'.tabs',
+			'a Songs chip',
+			'[role="group"][aria-label="Songs"]',
 			(i) =>
 				ben
-					.locator(SEL.tab)
+					.locator(SEL.shelfChip)
 					.filter({ hasText: order[i % 3] })
 					.first()
 					.click(),
-			(i) => expect(ben.locator('.tabs [aria-current="page"]')).toContainText(order[i % 3]!)
+			(i) => expect(ben.locator(`${SEL.shelfChip}[aria-pressed="true"]`)).toContainText(order[i % 3]!)
 		);
 		// Before the goto below: a new document starts a new record.
-		await still(ben, 'while adding and switching tabs');
+		await still(ben, 'while adding and switching chips');
 
 		await ben.goto('/');
 		await queueReady(ben, 'prayer');

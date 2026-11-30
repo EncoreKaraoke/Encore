@@ -129,7 +129,7 @@ for (const size of SIZES) {
 			await maya.locator(SEL.search).fill('a');
 			await expect(maya.locator(SEL.songRow).first()).toBeVisible({ timeout: 30_000 });
 			await maya.waitForTimeout(800);
-			await expect(maya.getByRole('button', { name: 'All: search everything' })).toHaveText('All');
+			await expect(maya.getByRole('button', { name: 'Everywhere: search all of YouTube' })).toHaveText('Everywhere');
 			await shot(maya, testInfo, `sing-results-${w}`);
 			await maya.unroute('**/api/search?*');
 

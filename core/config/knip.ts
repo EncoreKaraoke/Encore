@@ -47,10 +47,14 @@ const config: KnipConfig = {
 	ignoreExportsUsedInFile: true,
 	tags: ['-knipignore'],
 	compilers: {
-		// Concatenate every `<script>` block: imports and the module script both live there, and
-		// everything outside them is markup that carries no module graph.
+		// Concatenate every `<script>` block: imports and the module script both live there. The markup's
+		// one piece of module graph is a lazy `{#await import('…')}` (the join screen's only importers since
+		// #1475), so those specifiers are appended too.
 		svelte: (text: string) =>
-			[...text.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n')
+			[
+				...[...text.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]),
+				...[...text.matchAll(/\{#await\s+import\(\s*('[^']+'|"[^"]+")\s*\)/g)].map((m) => `import(${m[1]});`)
+			].join('\n')
 	}
 };
 

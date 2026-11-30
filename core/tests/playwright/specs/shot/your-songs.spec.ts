@@ -2,7 +2,7 @@
 // and a kept person's list. `YOURS_SHOTS_OUT=<dir>` writes the PNGs there.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
-import { openQueue, readySong, singOnce } from '../../world/actors';
+import { openQueue, pickShelf, readySong, singOnce } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -49,7 +49,11 @@ test('your songs: the empty box, a guest, and a kept person', async ({ world }, 
 			const track = await world.awaitDemoTrack(q);
 			expect((await theo.request.put(`/api/me/songs/${track.id}`)).ok()).toBe(true);
 		}
-		const list = () => expect(theo.getByRole('heading', { name: 'Your songs' })).toBeVisible();
+		// Your songs is Songs' third chip (#1475).
+		const list = async () => {
+			await pickShelf(theo, 'Your songs');
+			await expect(theo.locator(SEL.songRow).first()).toBeVisible();
+		};
 		await both(
 			theo,
 			async () => {

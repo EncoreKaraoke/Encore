@@ -1,5 +1,5 @@
-// Proposal 33 PR 1: the host's Manage on the Library tab, and a guest's Library with none of it.
-// See docs/FRONTEND.md#the-library-page and docs/SERVER.md#managing-the-library.
+// Proposal 33 PR 1: the host's Manage on the Ready shelf (once the Library tab), and a guest's with none of it.
+// See docs/FRONTEND.md#the-ready-shelf and docs/SERVER.md#managing-the-library.
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from '../../world/fixtures';
@@ -138,15 +138,10 @@ test('bulk: pick songs, Keep them, Select all and Delete with one Undo; a kept s
 		await bar.getByRole('button', { name: 'Keep off' }).click();
 		await expect(rows.filter({ hasText: 'Kept' })).toHaveCount(0);
 
-		// A filter change drops the picks, so Delete never reaches a song out of view.
+		// Down to one pick. (A facet change drops the picks too; the demo songs carry no artist or tag to pick by.)
 		await expect(bar).toContainText('2 picked');
-		const filter = host.getByLabel('Filter your library');
-		await filter.fill('bohemian');
-		await expect(rows).toHaveCount(1);
-		await expect(bar).toHaveCount(0);
-		await filter.fill('');
-		await expect(rows).toHaveCount(4);
-		await rows.nth(0).getByRole('checkbox').click();
+		await rows.nth(1).getByRole('checkbox').click();
+		await expect(bar).toContainText('1 picked');
 
 		// Keep just one, then Select all and Delete: the kept one stays and the toast says so.
 		await bar.getByRole('button', { name: 'Keep', exact: true }).click();
@@ -181,22 +176,8 @@ test('bulk: pick songs, Keep them, Select all and Delete with one Undo; a kept s
 		await expect(host.getByTestId('pick-all')).toBeFocused();
 		expect((await libraryIds(guest)).length).toBe(4);
 
-		// Delete every row on screen: Select all is no longer drawn, so focus goes to Done. After Undo it goes back
-		// to Select all, but only once the row has returned.
-		await filter.fill('caroline');
-		await expect(rows).toHaveCount(1);
-		await host.getByTestId('pick-all').click();
-		await bar.getByRole('button', { name: 'Delete' }).click();
-		await expect(rows).toHaveCount(0);
-		await expect(host.getByTestId('pick-all')).toHaveCount(0);
-		await expect(host.getByTestId('manage-toggle')).toBeFocused();
-		await host.getByRole('button', { name: 'Undo' }).click();
-		await expect(rows).toHaveCount(1);
-		await expect(host.getByTestId('pick-all')).toBeFocused();
-
-		// Delete the whole library: neither Select all nor Done is drawn, so focus goes to the empty screen's Find a song.
-		await filter.fill('');
-		await expect(rows).toHaveCount(4);
+		// Delete the whole library: neither Select all nor Done is drawn, so focus goes to the empty shelf's All.
+		// (Deleting every row of a facet, where focus goes to Done, needs songs with an artist or tag: not these.)
 		await rows.filter({ hasText: 'Kept' }).getByRole('checkbox').click();
 		await bar.getByRole('button', { name: 'Keep off' }).click();
 		await expect(rows.filter({ hasText: 'Kept' })).toHaveCount(0);

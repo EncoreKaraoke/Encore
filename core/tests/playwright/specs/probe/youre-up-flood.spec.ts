@@ -169,7 +169,7 @@ test('the flood is in the singer’s colour, said once, drives Key and Guide liv
 		await expect(flood).toHaveCount(0);
 		await expect(live).toHaveText('');
 		// The same song on Queue: the filled card, Guide at Full (the #1295 review's frame), and no flood over it.
-		await theo.locator(SEL.tab).filter({ hasText: 'Queue' }).first().click();
+		await openQueue(theo);
 		const card = theo.locator('section[aria-label="Your song"]');
 		await expect(card.getByRole('radio', { name: 'Full' })).toHaveAttribute('aria-checked', 'true');
 		await expect(theo.locator(FLOOD)).toHaveCount(0);

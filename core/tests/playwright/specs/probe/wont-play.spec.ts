@@ -7,7 +7,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue, queueReady, transportTap } from '../../world/actors';
+import { backToSongs, openBrowseFromHome, openQueue, queueReady, transportTap } from '../../world/actors';
 import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/autoplay';
 import { serverPlayback } from './audio-probe-support';
 import type { Page, TestInfo } from '@playwright/test';
@@ -186,8 +186,8 @@ async function skipMaya(
 	await recordStarts(tv);
 	await transportTap(maya, 'skip');
 	const t0 = Date.now();
-	// Back to Sing, where she was before the transport moved to Queue: Queue's list shows Theo's held turn by design.
-	await maya.locator(SEL.tab).filter({ hasText: 'Sing' }).first().click();
+	// Back to Songs, where she was before the transport moved to Queue: Queue's list shows Theo's held turn by design.
+	await backToSongs(maya);
 	await expect.poll(() => current(world), { timeout: 10_000 }).not.toBe(mayaId);
 	return { t0, theoId };
 }

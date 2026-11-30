@@ -28,7 +28,7 @@ const shoot = async (page: Page, name: string) => {
 	if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) });
 };
 
-const WIDEN = { name: 'All: search everything' };
+const WIDEN = { name: 'Everywhere: search all of YouTube' };
 
 /** The next /api/search the page sends for `q`, and the `source` it carries ('' for none). */
 function nextSearch(page: Page, q: string): Promise<string> {
@@ -222,14 +222,14 @@ test('a widen in the air when the guest leaves moves no focus on the next page',
 		() => new Promise<void>(() => {})
 	);
 	/* The widen's two targets, a group heading or the departed field, are logged whenever focus() is called on one.
-	   /library's own group headings sit in its collapsed refine panel, so one focusable heading is planted in its
-	   `main` as it mounts: the page "another route makes its headings focusable" that a stray focus() would hit. */
+	   One focusable heading is planted in /queue's `main` as it mounts: the page "another route makes its headings
+	   focusable" that a stray focus() would hit. */
 	await page.evaluate(() => {
 		const w = window as unknown as { focusLog: string[] };
 		w.focusLog = [];
 		new MutationObserver(() => {
 			const main = document.querySelector('main');
-			if (location.pathname !== '/library' || !main || main.querySelector('[data-planted]')) return;
+			if (location.pathname !== '/queue' || !main || main.querySelector('[data-planted]')) return;
 			main.insertAdjacentHTML('afterbegin', '<h2 class="grouphead" tabindex="-1" data-planted>Planted</h2>');
 		}).observe(document.body, { childList: true, subtree: true });
 		const focus = HTMLElement.prototype.focus;
@@ -239,8 +239,8 @@ test('a widen in the air when the guest leaves moves no focus on the next page',
 		};
 	});
 	await widen.click();
-	await page.locator(SEL.libraryLink).click();
-	await page.waitForURL('**/library');
+	await page.locator(SEL.npStripLink).click();
+	await page.waitForURL('**/queue');
 	await page.waitForTimeout(500);
 	const log = await page.evaluate(() => (window as unknown as { focusLog: string[] }).focusLog);
 	expect(log, 'nothing is focused for the widen after the guest left').toEqual([]);
@@ -250,10 +250,8 @@ type Box = { x: number; y: number; width: number; height: number };
 const overlap = (a: Box, b: Box) =>
 	a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-/* At 200% text the wordmark takes most of the line and the cluster wraps under it (p15-phone-reflow), so the one-row
-   claim is 100% only. The no-overlap claim holds at both, and it is what catches `.me-cluster`'s hand-written
-   `min-width` drifting below its parts: `justify-content: flex-end` overflows toward the start edge, where
-   `scrollWidth` never sees it, and the dot slides under the gear instead. */
+/* The header is the wordmark and your avatar, which opens You (#1475). At 100% and 200% text the two share the
+   row, the avatar stays on screen, and neither covers the other. */
 for (const width of [320, 390]) {
 	for (const root of ['16px', '32px']) {
 		test(`the topbar at ${width} with root ${root} and a long name`, async ({ world }) => {
@@ -263,27 +261,14 @@ for (const width of [320, 390]) {
 			await openBrowseFromHome(page);
 			await page.evaluate((size) => document.documentElement.style.setProperty('font-size', size), root);
 			await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(root);
-			const box = async (sel: string) => (await page.locator(`.page-header ${sel}`).boundingBox())!;
-			const brand = await box('.brand');
-			const cluster = await box('.me-cluster');
-			const gear = (await page.getByRole('link', { name: 'Settings' }).boundingBox())!;
-			const parts: [string, Box][] = [
-				['wordmark', brand],
-				['name', await box('.me-name')],
-				['avatar', await box('.me-dot')],
-				['gear', gear]
-			];
-			if (root === '16px')
-				expect(cluster.y, 'the name, avatar and gear stay on the wordmark row').toBeLessThan(brand.y + brand.height);
-			expect(gear.x + gear.width, 'the gear stays on screen').toBeLessThanOrEqual(width);
-			parts.forEach(([an, a], i) =>
-				parts.slice(i + 1).forEach(([bn, b]) => expect(overlap(a, b), `the ${an} and ${bn} overlap`).toBe(false))
-			);
-			const name = await page.locator('.page-header .me-name').evaluate((el) => ({
-				clipped: el.scrollWidth > el.clientWidth,
-				ellipsis: getComputedStyle(el).textOverflow === 'ellipsis'
-			}));
-			if (name.clipped) expect(name.ellipsis, 'a clipped name ends in an ellipsis').toBe(true);
+			const brand = (await page.locator('.page-header .brand').boundingBox())!;
+			const you = page.getByRole('link', { name: 'You: Alexandria' });
+			await expect(you).toHaveAttribute('href', '/settings/you');
+			await expect(you.locator('.avatar')).toHaveText('A');
+			const avatar = (await you.boundingBox())!;
+			expect(avatar.y, 'the avatar stays on the wordmark row').toBeLessThan(brand.y + brand.height);
+			expect(avatar.x + avatar.width, 'the avatar stays on screen').toBeLessThanOrEqual(width);
+			expect(overlap(brand, avatar), 'the wordmark and the avatar overlap').toBe(false);
 			const wordmark = await page.locator('.page-header .brand').evaluate((el) => el.scrollWidth <= el.clientWidth);
 			expect(wordmark, 'the wordmark is never cut').toBe(true);
 			await shoot(page, `topbar-${width}-${root}`);
