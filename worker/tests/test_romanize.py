@@ -210,6 +210,33 @@ def test_a_digit_outside_the_table_reads_as_it_did_on_main(line: str, as_on_main
     assert romanize.romanization_of(line, romanize.build_romanizer("ja")) == as_on_main
 
 
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("1月東京は雪", "Ichigatsu Tokyo wa yuki"),  # a proper noun keeps its capital
+        ("3人目の夢", "Sanninme no yume"),  # a suffix stays on its word
+        ("2つが絡まる 2人が滅びる", "Futatsu ga karamaru futari ga horobiru"),  # two forms, one line
+        ("ZQXA 2つ", "ZQXA 2tsu"),  # a lyric already holding the placeholder reads as main did
+        # Neighbours stay apart: another counted digit, a plain digit, a particle cutlet would glue on.
+        ("3月9日", "Sangatsu 9ka"),
+        ("10月10日", "Juugatsu 10ka"),
+        ("1つ2つ3つ", "Hitotsu futatsu mittsu"),
+        ("1人1人", "Hitori hitori"),
+        ("2人とも", "Futari tomo"),
+        ("2つ、3つ", "Futatsu, mittsu"),
+    ],
+)
+def test_a_line_with_a_table_form_is_read_whole(line: str, expected: str) -> None:
+    if find_spec("cutlet") is None:
+        pytest.skip("cutlet is not installed: the `romanize` extra is optional by design")
+    assert romanize.romanization_of(line, romanize.build_romanizer("ja")) == expected
+
+
+def test_a_marker_the_romanizer_loses_falls_back_to_the_plain_reading() -> None:
+    plain = romanize._with_counted_readings(lambda text: text.replace("ZQXA", "lost"))
+    assert plain is not None and plain("2つの夢") == "2つの夢"
+
+
 def test_uroman_covers_the_scripts_no_dedicated_backend_does() -> None:
     """Cyrillic and Arabic reach the TV through the same routing CJK does, and uroman is why they are
     readable at all — no measurement claims the transliteration is the one a speaker would write."""

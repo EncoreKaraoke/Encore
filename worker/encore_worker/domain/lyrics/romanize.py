@@ -155,8 +155,9 @@ COUNTED_READINGS: Mapping[str, list[str]] = {
         "ichigatsu nigatsu sangatsu shigatsu gogatsu rokugatsu shichigatsu hachigatsu kugatsu juugatsu"
     ).split(),
 }
-_COUNTED = re.compile(r"(?<![0-9０-９])(10|１０|[1-9１-９])(?![0-9０-９])([つ人月])")
+_COUNTED = re.compile(r"(?<![0-9０-９])(10|１０|[1-9１-９])(?![0-9０-９])([つ人月])(目)?")
 _ASCII_DIGITS = str.maketrans("０１２３４５６７８９", "0123456789")
+_HOLD = "ZQX"  # + A..Z: a placeholder cutlet carries through as written; a lyric holding it reads as before
 
 
 def _with_counted_readings(romanizer: Romanizer | None) -> Romanizer | None:
@@ -166,16 +167,26 @@ def _with_counted_readings(romanizer: Romanizer | None) -> Romanizer | None:
     inner = romanizer
 
     def romanize(text: str) -> str:
-        if not _COUNTED.search(text):
-            return inner(text)
-        parts, at = [], 0
-        for m in _COUNTED.finditer(text):
+        # The whole line goes to cutlet ONCE, each table form held by a spaced ASCII placeholder cutlet
+        # passes through, so proper nouns keep their capital and neighbours stay apart (#1559).
+        readings: list[str] = []
+
+        def hold(m: re.Match[str]) -> str:
             reading = COUNTED_READINGS[m[2]][int(m[1].translate(_ASCII_DIGITS)) - 1]
-            parts += [inner(text[at : m.start()]), reading]
-            at = m.end()
-        parts.append(inner(text[at:]))
-        said = " ".join(p.strip()[:1].lower() + p.strip()[1:] for p in parts if p.strip())
-        return re.sub(r" ([,.!?])", r"\1", said[:1].upper() + said[1:])
+            readings.append(reading + ("me" if m[3] else ""))
+            return f" {_HOLD}{chr(ord('A') + len(readings) - 1)} "
+
+        held = _COUNTED.sub(hold, text, count=26)
+        if not readings or _HOLD in text:
+            return inner(text)
+        said = inner(held)
+        for i, reading in enumerate(readings):
+            marker = f"{_HOLD}{chr(ord('A') + i)}"
+            if marker not in said:
+                return inner(text)  # cutlet changed a marker: the plain reading, never a half-filled one
+            said = said.replace(marker, f" {reading} ", 1)  # cutlet can glue a particle on: 2人とも
+        said = re.sub(r" +([,.!?])", r"\1", re.sub(r"\s+", " ", said).strip())
+        return said[:1].upper() + said[1:]
 
     return romanize
 
