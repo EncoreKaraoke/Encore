@@ -120,6 +120,8 @@
 			onchange={onchange}
 			onpointerdown={() => (dragging = true)}
 			onpointerup={() => (dragging = false)}
+			onpointercancel={() => (dragging = false)}
+			ontouchcancel={() => (dragging = false)}
 			style:flex="1"
 			style:min-width="0"
 			style:height="var(--tap)"

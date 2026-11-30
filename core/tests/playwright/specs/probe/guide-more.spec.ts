@@ -95,6 +95,23 @@ test('More sets a fine guide level on the card and in the flood, and Room defaul
 		await expect.poll(async () => (await mine())?.guideLevel).toBe(0.45);
 		await expect(card.getByRole('radio', { name: 'Low' })).toHaveAttribute('aria-checked', 'true');
 		await shoot(maya, 'card-open');
+		// A drag the browser cancels (pointercancel, touchcancel) ends the drag, so the room's next level shows again.
+		// The pick is by keyboard: a tap on the segments is outside the panel and would close it.
+		for (const cancel of ['pointercancel', 'touchcancel']) {
+			await slider.evaluate((el: HTMLInputElement, type) => {
+				el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+				el.value = '60';
+				el.dispatchEvent(new Event('input', { bubbles: true }));
+				el.dispatchEvent(new Event(type, { bubbles: true }));
+			}, cancel);
+			await expect.poll(async () => (await mine())?.guideLevel).toBe(0.6);
+			await card.getByRole('radio', { name: 'Full' }).focus();
+			await maya.keyboard.press('ArrowLeft');
+			await expect.poll(async () => (await mine())?.guideLevel).toBe(0.3);
+			await expect(slider).toHaveAttribute('aria-valuetext', 'Guide 30%');
+		}
+		await slider.fill('45');
+		await expect.poll(async () => (await mine())?.guideLevel).toBe(0.45);
 		// Escape closes it and hands focus back to the More key; the three choices are as they were.
 		await maya.keyboard.press('Escape');
 		await expect(slider).toHaveCount(0);
