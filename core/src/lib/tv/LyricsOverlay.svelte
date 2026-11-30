@@ -591,12 +591,8 @@
 			transparent 100%
 		);
 	}
-	.reel {
-		/* The whole animation is one transform, GPU-composited, never touching layout; the transition that
-		   interpolates it is declared in the opt-in block below. `will-change` is unconditional because the
-		   transform still changes every line under Reduce Motion — it jumps instead of gliding. */
-		will-change: transform;
-	}
+	/* No layer of its own, and nothing inside the viewport holds one at rest: a composited layer under the mask makes
+	   a software-rendered TV redraw the whole masked box every frame (#1068). Only a line change's glide promotes. */
 	/* The ROW BUDGET the viewport reserves per row, grown by the second script's own line — every row of a
 	   romanised doc renders one, so without this the fixed-height viewport clipped a context row per edge. */
 	.lyrics.romanized .viewport {
@@ -733,7 +729,14 @@
 		.reel {
 			transition: transform 0.42s cubic-bezier(0.22, 0.9, 0.24, 1);
 		}
+		/* The dot bounces inside a box spanning its travel, as a background, so the bounce repaints the box and holds no
+		   layer under the mask (#1068). Same dot, same 0.35em, same timing as a transform. */
 		.ball.bounce {
+			top: 0.2em;
+			height: 1.29em;
+			border-radius: 0;
+			background: radial-gradient(closest-side, var(--accent2) calc(100% - 1px), transparent) no-repeat 50% 100% /
+				0.94em 0.94em;
 			animation: bounce 0.5s ease-in-out infinite alternate;
 		}
 		/* The reel ARRIVES rather than cuts in, whenever it mounts: on /tv that is a song coming on, and after a handoff
@@ -753,11 +756,8 @@
 		}
 	}
 	@keyframes bounce {
-		from {
-			transform: translate(-50%, 0);
-		}
 		to {
-			transform: translate(-50%, -0.35em);
+			background-position: 50% 0;
 		}
 	}
 </style>
