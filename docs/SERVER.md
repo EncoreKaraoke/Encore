@@ -625,7 +625,8 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   KEPT-ONLY: `DELETE /api/me/person` and `DELETE /api/me/person/others` need the singer cookie AND this
   phone's device cookie, naming the same person ([Kept people](#kept-people)). `/api/me/nights`, `/api/me/songs`
   and `/api/me/export` are the caller's own and session-gated ([Your night](#your-night), [Your songs](#your-songs)). `/api/thumb` is bounded by an https-only host allowlist rather than by a
-  session, which is the SSRF boundary and not a convenience. A cover it cannot serve (a refused host, an upstream
+  session, which is the SSRF boundary and not a convenience. Every redirect hop is checked against the same list,
+  at most three hops, and a body over 2 MB is cut off. A cover it cannot serve (a refused host or redirect, an oversize body, an upstream
   error, no route out) keeps its 400 or 502 but answers with a transparent, `no-store` pixel, so a row draws its own
   mark rather than a broken-image glyph (#1465).
 - **`plays` carries no singer column, structurally.** That is what makes the public stats endpoints

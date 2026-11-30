@@ -884,7 +884,7 @@ ladders. One room and one core are the intended default.
 
 Keep these intact:
 
-- Thumbnail proxy: HTTPS-only + host allowlist (SSRF boundary).
+- Thumbnail proxy: HTTPS-only + host allowlist on every redirect hop (SSRF boundary), and a 2 MB body cap.
 - `/media`: per-root path-containment checks through `safeMediaPath`.
 - Session tokens: stored as SHA-256 under a unique index; singer identity comes from the cookie, not client
   claims.

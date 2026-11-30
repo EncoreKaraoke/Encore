@@ -153,6 +153,55 @@ function blank(status: number): Response {
 	return new Response(BLANK, { status, headers: { 'content-type': 'image/gif', 'cache-control': 'no-store' } });
 }
 
+/** A cover is tens of KB; past this the upstream is not sending a cover, and the read stops. */
+export const MAX_THUMB_BYTES = 2_000_000;
+const MAX_REDIRECTS = 3;
+
+/** fetch, following a redirect only to another allowlisted https URL; null when a hop is refused. Without this an
+ *  allowlisted host's redirect would carry the request anywhere (#1494). */
+async function fetchAllowed(url: string, signal: AbortSignal): Promise<Response | null> {
+	let next = url;
+	for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+		const res = await fetch(next, { signal, redirect: 'manual' });
+		if (res.status < 300 || res.status >= 400) return res;
+		const location = res.headers.get('location');
+		await res.body?.cancel();
+		if (!location) return res;
+		next = new URL(location, next).href;
+		if (!isAllowedThumbUrl(next)) return null;
+	}
+	return null;
+}
+
+/** The body, or null as soon as it passes `cap` bytes (the stream is cancelled there). */
+async function readCapped(res: Response, cap: number): Promise<Uint8Array<ArrayBuffer> | null> {
+	if (Number(res.headers.get('content-length') ?? 0) > cap) {
+		await res.body?.cancel();
+		return null;
+	}
+	if (!res.body) return new Uint8Array(await res.arrayBuffer());
+	const reader = res.body.getReader();
+	const parts: Uint8Array[] = [];
+	let total = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		total += value.byteLength;
+		if (total > cap) {
+			await reader.cancel();
+			return null;
+		}
+		parts.push(value);
+	}
+	const out = new Uint8Array(total);
+	let at = 0;
+	for (const p of parts) {
+		out.set(p, at);
+		at += p.byteLength;
+	}
+	return out;
+}
+
 /** Serve a thumbnail: from disk if cached, else fetch (allowlisted host) → cache → serve. */
 export async function serveThumb(url: string): Promise<Response> {
 	if (!isAllowedThumbUrl(url)) return blank(400);
@@ -169,14 +218,18 @@ export async function serveThumb(url: string): Promise<Response> {
 		});
 	}
 	try {
-		const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-		if (!res.ok) {
+		const res = await fetchAllowed(url, AbortSignal.timeout(FETCH_TIMEOUT_MS));
+		if (!res?.ok) {
 			// The upstream status (404, 429) is dropped by the blank answer, which <img> cannot report — name it in
 			// the log so "why are thumbnails blank?" has an answer.
-			console.warn(`[thumbs] upstream fetch for ${url} returned ${res.status}; serving 502`);
+			console.warn(`[thumbs] upstream fetch for ${url} returned ${res?.status ?? 'a refused redirect'}; serving 502`);
 			return blank(502);
 		}
-		const bytes = await res.arrayBuffer();
+		const bytes = await readCapped(res, MAX_THUMB_BYTES);
+		if (!bytes) {
+			console.warn(`[thumbs] upstream image for ${url} is over ${MAX_THUMB_BYTES} bytes; serving 502`);
+			return blank(502);
+		}
 		await Bun.write(path, bytes);
 		// Each new image may take the cache past its cap (#1469); the sweep runs off the response.
 		sweepThumbCacheSoon();
