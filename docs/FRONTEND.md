@@ -1309,7 +1309,8 @@ text still waiting on the 150 ms debounce never reads "Nothing matches" (#1192).
 (`$lib/your-songs.ts`). Each row's chips say what is not zero (`yourSongBadges`, #1468): `−2`, a mic with `Low`, `×3`,
 each with its words ("2 keys down", "guide low", "sung 3 times") for a screen reader. A saved row carries the
 now-line's filled heart before its action, named `Saved: remove <title> from your songs`: a tap removes the save at
-once (`DELETE /api/me/songs/saved/:id`) and puts it back if the server refuses; a row you also sang stays, unsaved.
+once (`DELETE /api/me/songs/saved/:id`) and puts that one song back if the server refuses (`withSaveBack`), so
+another removal still in flight stays removed (#1541); a row you also sang stays, unsaved.
 Its `+` queues the song in the key and guide of your last
 finished turn of it, ahead of this phone's remembered key; a song not made yet carries the usual ✦. A guest Keep me is
 offered to gets a phone chip, `Keep songs`, beside the heading, named `Keep songs: on this phone only. Keep <name> to

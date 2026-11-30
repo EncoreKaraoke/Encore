@@ -1,6 +1,15 @@
 // The Your songs row's sub-line, only what is not zero, in guest words; and the tab's cache, one singer's alone.
 import { test, expect, afterEach } from 'bun:test';
-import { cachedYourSongs, forgetYourSongs, loadYourSongs, yourSongBadges, type YourSongs } from '$lib/your-songs';
+import {
+	cachedYourSongs,
+	forgetYourSongs,
+	loadYourSongs,
+	withSaveBack,
+	withoutSave,
+	yourSongBadges,
+	type YourSong,
+	type YourSongs
+} from '$lib/your-songs';
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -89,4 +98,50 @@ test('the guide shows only when it is on, by its preset name', () => {
 	expect(said({ guideLevel: 0, sung: 1 })).toEqual([]);
 	// A level the song page's slider set between presets still says the guide is on.
 	expect(said({ guideLevel: 0.6, sung: 1 })).toEqual(['guide on']);
+});
+
+// #1541: two removals in flight, the first refused. Only the refused one comes back.
+const song = (id: string, sung: number): YourSong => ({
+	mediaId: `m-${id}`,
+	title: id,
+	artist: null,
+	sung,
+	lastSungAt: null,
+	keyShift: null,
+	guideLevel: null,
+	saved: { id: `s-${id}`, savedAt: 1 },
+	media: null
+});
+
+test('a refused removal puts back only its own song, not another removal still in flight', () => {
+	const a = song('A', 0);
+	const b = song('B', 0);
+	const c = song('C', 0);
+	const start: YourSongs = { songs: [a, b, c], canKeep: false };
+	// Tap A, then B, before A's answer lands; then A's DELETE is refused and B's succeeds.
+	const afterA = withoutSave(start, a);
+	const afterB = withoutSave(afterA, b);
+	expect(afterB.songs.map((s) => s.title)).toEqual(['C']);
+	const reverted = withSaveBack(afterB, a, start.songs.indexOf(a));
+	expect(reverted.songs.map((s) => s.title)).toEqual(['A', 'C']);
+	expect(reverted.songs.find((s) => s.title === 'B')).toBeUndefined();
+});
+
+test('a refused removal of a sung song gives back its heart in place, and never twice', () => {
+	const a = song('A', 2);
+	const b = song('B', 1);
+	const start: YourSongs = { songs: [a, b], canKeep: false };
+	const afterBoth = withoutSave(withoutSave(start, a), b);
+	// Sung songs stay in the list, unsaved.
+	expect(afterBoth.songs.map((s) => [s.title, s.saved])).toEqual([
+		['A', null],
+		['B', null]
+	]);
+	const reverted = withSaveBack(afterBoth, a, 0);
+	expect(reverted.songs.map((s) => [s.title, s.saved?.id ?? null])).toEqual([
+		['A', 's-A'],
+		['B', null]
+	]);
+	// A refresh that already brought A's save back is left alone.
+	expect(withSaveBack(reverted, a, 0)).toBe(reverted);
 });
