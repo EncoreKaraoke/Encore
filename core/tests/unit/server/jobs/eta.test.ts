@@ -20,7 +20,7 @@ const run = (sec: number, audioSec: number | null = 100): FinishedRun => ({
 });
 
 // Proposal 45: the make time a fresh pick would take, before the pick.
-test('the make rate: absent without history for every step, else each step\'s median, summed', () => {
+test("the make rate: absent without history for every step, else each step's median, summed", () => {
 	expect(makeRate([[run(50)], []]), 'a step with no history').toBeNull();
 	expect(makeRate([[run(50, null)]]), 'no usable length').toBeNull();
 	// The median of each step: stems 0.5 (40/50/60 s on 100 s), align 0.2, so 0.7 s of work per second of audio.

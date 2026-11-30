@@ -65,7 +65,9 @@ async function frames(phone: Page, name: string): Promise<void> {
 	await phone.setViewportSize({ width: 390, height: 844 });
 }
 
-test('with history, an unmade row says how long it takes to make, and the processing card agrees', async ({ world }) => {
+test('with history, an unmade row says how long it takes to make, and the processing card agrees', async ({
+	world
+}) => {
 	test.setTimeout(180_000);
 	await makeHistory(world);
 	const slow = await startFakeWorker(world, { workerId: 'box', slowMs: 3_000, keepaliveMs: 250, ranAsAsked: true });
@@ -90,7 +92,9 @@ test('with history, an unmade row says how long it takes to make, and the proces
 		await frames(maya, 'make-history');
 
 		// The tap: the row is being made and drops the estimate; the card shows the same time.
-		await row(maya, /caroline/i).locator(SEL.singAction).click();
+		await row(maya, /caroline/i)
+			.locator(SEL.singAction)
+			.click();
 		await expect(byline(maya, /caroline/i)).not.toContainText('to make', { timeout: 15_000 });
 		await openQueue(maya);
 		await expect(maya.locator(SEL.processing).first()).toContainText(promised, { timeout: 30_000 });
