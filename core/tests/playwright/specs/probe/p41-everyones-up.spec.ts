@@ -63,7 +63,6 @@ test('the TV says Everyone’s up, from Theo, lights every row and keeps Theo’
 		await readySong(world, maya, 'caroline');
 		await readySong(world, theo, 'believin');
 		await queueReady(maya, 'caroline');
-		await sendPlayerCommand(maya, { cmd: 'pause' });
 		await queueReady(theo, 'believin');
 		await openQueue(theo);
 		const toggle = theo.locator(SEL.queueRow, { hasText: 'believin' }).locator('[data-testid="row-for-room"]');
