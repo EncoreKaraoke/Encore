@@ -100,6 +100,13 @@ test('the TV says Everyone’s up, from Theo, lights every row and keeps Theo’
 			await expect(flood).toContainText('Everyone’s up');
 			await expect(flood).toContainText(/believin/i);
 			await expect(flood.getByTestId('flood-key')).toHaveCount(controls ? 1 : 0);
+			// Every word on screen, 320 at 200% text included.
+			const overflow = await flood.evaluate((el) =>
+				[...el.querySelectorAll('p')].some(
+					(p) => p.scrollWidth > p.clientWidth + 1 || p.getBoundingClientRect().right > innerWidth
+				)
+			);
+			expect(overflow, `${name}: a line runs off the screen`).toBe(false);
 			await expect(page.locator('[data-youre-up-live]')).toHaveText(/^Everyone’s up, /);
 			await flood.evaluate((el) => Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished)));
 			await shoot(page, name);

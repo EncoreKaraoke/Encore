@@ -120,10 +120,11 @@
 		style:gap="var(--step-8)"
 		style:min-height="0"
 	>
+		<!-- Capped by width: "Everyone's" at 200% text would run off a 320 screen; at 100% the cap is never reached. -->
 		<p
 			bind:this={big}
 			style:margin="0"
-			style:font-size="var(--type-hero)"
+			style:font-size="min(var(--type-hero), 20vw)"
 			style:font-weight="800"
 			style:line-height="1"
 			style:letter-spacing="-0.03em"
