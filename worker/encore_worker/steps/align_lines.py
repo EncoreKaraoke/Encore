@@ -371,12 +371,22 @@ def _line_doc(
     docs/arch/04-alignment.md §11.2).
     """
     ordered, _held, _unheld = _in_claim_order(segments)
-    lines: list[dict[str, object]] = []
-    for s in ordered:
-        text = str(s.get("text") or "")
-        line: dict[str, object] = {"text": text, "start": s.get("start"), "end": s.get("end")}
-        said = romanize.romanization_of(text, romanizer)
-        if said is not None:
-            line["romanization"] = said
-        lines.append(line)
-    return {"language": language, "lines": lines}
+    lines = [
+        {"text": str(s.get("text") or ""), "start": s.get("start"), "end": s.get("end")} for s in ordered
+    ]
+    return _with_readings({"language": language, "lines": lines}, romanizer)
+
+
+def _with_readings(doc: dict[str, object], romanizer: romanize.Romanizer | None) -> dict[str, object]:
+    """`doc` with a display-only `romanization` on each line that has a non-Latin letter and none yet, word
+    documents included (#1555). In place, and returned. It never touches a word, a time or the alignment
+    target (XA-19, XA-20; docs/arch/04-alignment.md §11.2)."""
+    lines = doc.get("lines")
+    if romanizer is None or not isinstance(lines, list):
+        return doc
+    for line in lines:
+        if isinstance(line, dict) and "romanization" not in line:
+            said = romanize.romanization_of(str(line.get("text") or ""), romanizer)
+            if said is not None:
+                line["romanization"] = said
+    return doc

@@ -25,7 +25,7 @@ from encore_worker.domain.lyrics import language, lexical, romanize, units
 from encore_worker.domain.lyrics.policy import Knob, Tier
 from encore_worker.host.config import Config
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
-from encore_worker.steps.records import TIMING_LINE, AudioRef, TextRef, TimedDoc, TimeRequest
+from encore_worker.steps.records import TIMING_LINE, TIMING_WORD, AudioRef, TextRef, TimedDoc, TimeRequest
 from tests.ctc_fixture import FRAME_SEC, ctc_viterbi, sung_matrix
 from tests.test_align_provenance import DIC, PathAligner
 from tests.test_align_steps import SUNG, SUNG_WORDS, Reporter, job, sung_stem
@@ -727,6 +727,38 @@ async def test_the_romaniser_factory_is_asked_with_the_texts_own_script(
     assert asked == [("en", "Thai")], "the language the fallback picked AND the script the text is in"
     published = json.loads((tmp_path / lines.ref).read_text(encoding="utf-8"))
     assert all(line["romanization"].startswith("r:") for line in published["lines"])
+
+
+async def test_a_word_timed_cjk_document_carries_its_reading_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1555: a WORD document gets the same display-only reading on each non-Latin line as a line document,
+    and its words and times are what they were. Driven through `_write`, the one funnel every engine
+    publishes through (the global and windowed engines, lrcmux's and the transcript's usual paths)."""
+    stem = sung_stem(tmp_path)
+    words = [{"word": ch, "start": 0.2 * i, "end": 0.2 * i + 0.15} for i, ch in enumerate(HAN_SHEET[0])]
+    lines = [{"text": HAN_SHEET[0], "start": 0.0, "end": words[-1]["end"], "words": words}]
+    lines.append(
+        {"text": "oh oh", "start": 9.0, "end": 9.5, "words": [{"word": "oh", "start": 9.0, "end": 9.2}]}
+    )
+
+    async def published(romanizer: object) -> list[dict[str, object]]:
+        steps = impl(
+            tmp_path,
+            reporter=Reporter(),
+            aligner=NamingAligner(singing(stem), ZH_BUNDLE),
+            romanizer=romanizer,
+        )
+        req = request(tmp_path, sheet(HAN_SHEET), stem, language="zh")
+        doc: dict[str, object] = {"language": "zh", "lines": [dict(line) for line in lines]}
+        timed = await steps._write(req, doc, TIMING_WORD, "high")
+        return list(json.loads((tmp_path / timed.ref).read_text(encoding="utf-8"))["lines"])
+
+    plain = await published(None)
+    read = await published(lambda _language, _script: lambda text: f"r:{text}")
+    assert read[0]["romanization"] == f"r:{HAN_SHEET[0]}" and read[0]["words"] == words
+    assert "romanization" not in read[1], "a Latin line gets no second script"
+    assert [{k: v for k, v in line.items() if k != "romanization"} for line in read] == plain
 
 
 def test_the_mms_bundle_is_refused_where_no_transliterator_can_be_built(
