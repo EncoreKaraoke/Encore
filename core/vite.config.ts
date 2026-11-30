@@ -36,11 +36,11 @@ export default defineConfig(({ command }) => ({
 				runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
 			},
 			// The toaster loads on the first toast (#1309), the Queue sheet with the Queue page inside it on the first open,
-			// Songs' Ready shelf on its first show, and the join screen only for a phone that has not joined (#1475), but
+			// Songs' Ready shelf and Your songs on their first show, and the join screen only for a phone that has not joined (#1475), but
 			// SvelteKit links a lazy component's CSS file up front on every route that imports it, so their styles ride in
 			// their JS chunks instead and arrive with them. A cold /queue still gets them in the head.
 			dynamicCompileOptions: ({ filename }) =>
-				/[/\\](svelte-sonner|ui[/\\]sonner)[/\\]|[/\\](ui[/\\]QueueSheet|components[/\\](LibraryShelf|ManageRow|JoinLanding|ColourRing))\.svelte$|[/\\]\(phone\)[/\\]queue[/\\]\+page\.svelte$/.test(
+				/[/\\](svelte-sonner|ui[/\\]sonner)[/\\]|[/\\](ui[/\\]QueueSheet|components[/\\](LibraryShelf|ManageRow|JoinLanding|ColourRing|YourSongs))\.svelte$|[/\\]\(phone\)[/\\]queue[/\\]\+page\.svelte$/.test(
 					filename
 				)
 					? { css: 'injected' }

@@ -27,6 +27,7 @@ import {
 	recompressLegacyStems,
 	ffmpegTranscoder,
 	planEviction,
+	evictionCandidates,
 	evictUnlessKept,
 	derivedBytesOfAll,
 	editRefsByMedia,
@@ -234,6 +235,7 @@ export function getApp(): EncoreApp {
 	// Jobs' historical half: `jobs` overwrites one row in place, so every past duration would otherwise be lost.
 	const attempts = new AttemptLedger(db);
 	const playLog = new PlayLog(db);
+	const savedSongs = new SavedSongs(db);
 	const jobs = new JobRepository(db, attempts);
 	// First boot ONLY: writing it every boot would stomp whatever the room later chose on the phone.
 	const introEnv = process.env.ENCORE_SONG_INTRO_MS ?? process.env.INTERSTITIAL_MS;
@@ -451,18 +453,13 @@ export function getApp(): EncoreApp {
 				const edits = editRefsByMedia();
 				// Counted in slices, so phones and the TV are answered while a large library is counted (#1297).
 				const sizes = await derivedBytesOfAll(ready, edits);
-				const candidates = ready.map((m, i) => ({ mediaId: m.id, derivedBytes: sizes[i] ?? 0, lastUsedAt: 0 }));
-				// Recency from the sidecar: lastPlayedAt, else addedAt for a never-played song.
-				const kept = new Set<string>();
-				let keptBytes = 0;
-				for (const c of candidates) {
-					const side = await readSidecarInOrder(c.mediaId); // behind a Keep still in the queue
-					c.lastUsedAt = side?.library.lastPlayedAt ?? side?.library.addedAt ?? 0;
-					if (side?.library.keep) {
-						kept.add(c.mediaId);
-						keptBytes += c.derivedBytes;
-					}
-				}
+				// The sidecar read waits behind a Keep still in the queue.
+				const { candidates, kept, keptBytes } = await evictionCandidates(
+					ready,
+					sizes,
+					savedSongs.lastSavedByOrigin(),
+					readSidecarInOrder
+				);
 				// Never strip a process out from under a live or queued entry: hydrate() restored the queue BEFORE this pass, so a restart mid-party with the cap set would otherwise evict the playing song. Kept songs are never evicted either.
 				const protectedIds = new Set<string>([...entries.map((e) => e.mediaId), ...kept]);
 				const currentMediaId = playback ? entries.find((e) => e.id === playback.currentEntryId)?.mediaId : undefined;
@@ -675,7 +672,7 @@ export function getApp(): EncoreApp {
 		attempts,
 		playLog,
 		nights: new NightLog(db),
-		savedSongs: new SavedSongs(db),
+		savedSongs,
 		settings,
 		reaper,
 		workers,

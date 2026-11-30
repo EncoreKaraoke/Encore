@@ -1292,20 +1292,24 @@ is no minimum hold, because holding content behind an indicator is a new wait (#
 has no spinner of its own (#1126). The zero-state speaks only for the text a search has answered (`answeredFor`), so
 text still waiting on the 150 ms debounce never reads "Nothing matches" (#1192).
 
-**Your songs (proposal 36) sit under the empty box**: up to `YOUR_SONGS_SHOWN` (12) `SongRow flat` rows under one
-`Your songs` heading, from `GET /api/me/songs` (`$lib/your-songs.ts`). Each row's chips say what is not zero
-(`yourSongBadges`, #1468): `−2`, a mic with `Low`, `×3`, or a heart for saved, each with its words ("2 keys down",
-"guide low", "sung 3 times", "saved") for a screen reader. Its `+` queues the song in the key and guide of your last
+**Your songs (proposal 36) are the `Your songs` chip's list**: every `SongRow flat` row from `GET /api/me/songs`
+(`$lib/your-songs.ts`). Each row's chips say what is not zero (`yourSongBadges`, #1468): `−2`, a mic with `Low`, `×3`,
+each with its words ("2 keys down", "guide low", "sung 3 times") for a screen reader. A saved row carries the
+now-line's filled heart before its action, named `Saved: remove <title> from your songs`: a tap removes the save at
+once (`DELETE /api/me/songs/saved/:id`) and puts it back if the server refuses; a row you also sang stays, unsaved.
+Its `+` queues the song in the key and guide of your last
 finished turn of it, ahead of this phone's remembered key; a song not made yet carries the usual ✦. A guest Keep me is
 offered to gets a phone chip, `Keep songs`, beside the heading, named `Keep songs: on this phone only. Keep <name> to
 have them on any phone`. Someone with
-nothing yet sees the box exactly as before, with no heading and no explainer. The list is fetched once you have joined
-and cached for the tab under that singer's id (like the kept search), so a return paints it at once and a Leave
-followed by someone else's join never shows them the last singer's list; it is the last thing on the idle screen, so arriving after first
-paint moves nothing (`your-songs` probe, CLS 0 at 390 and 320). A search kept across a trip to Queue (#1259) comes back
+nothing yet sees the box exactly as before, with no heading and no explainer. The list is its own chunk,
+`YourSongs.svelte`, loaded with the chip's first show like the Ready shelf, so a phone that never opens it pays no bytes
+for it. It is fetched then and cached for the tab under that singer's id (like the kept search), so a return paints it
+at once, and a Leave forgets the cache so the next join never shows the last singer's list. Nothing shows until the
+first answer, and it is the last thing on the idle screen, so arriving moves nothing (`your-songs` probe, CLS 0 at 390 and 320). A search kept across a trip to Queue (#1259) comes back
 with its results, so Your songs waits until the box is cleared. Rows are drawn from the room's catalog only, so a song
-the room refuses as deleted (`#songGone`) leaves the list with its one notice. A save whose song left the library is not
-listed yet ("needs making" is PR 3).
+the room refuses as deleted (`#songGone`) leaves the list with its one notice. A save whose song left the library stays
+as `Needs making` with its heart, and its action is a search key (`Find <title>`): it puts the title and artist in the
+box, and making the song from the results binds the save to it again by its origin.
 
 `searchActive` (a non-empty query) is still the SOLE switch, between the empty box (with Your songs) and the results. There is
 still no browse mode on this column, no `?browse=1` and no history entry for a search, so Back always means leave the

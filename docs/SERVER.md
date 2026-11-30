@@ -1065,7 +1065,12 @@ screen is PR 2). `src/lib/server/songs/` owns it.
   open, the same rule as `/api/search` and `/api/library`),
   and `canKeep`: whether this caller is a guest Keep me is offered to, for the Sing tab's line. **`PUT` and `DELETE /api/me/songs/:mediaId`** save and unsave a song in
   the library; the song's origin and title come from the catalog, never the body, and an unknown id or a song
-  you never saved is 404. **`DELETE /api/me/songs`** is "Forget my songs": every save you can read.
+  you never saved is 404. **`DELETE /api/me/songs/saved/:id`** removes one of your saves by its id, which also
+  reaches a save whose song has left the library; another owner's id is 404. **`DELETE /api/me/songs`** is
+  "Forget my songs": every save you can read.
+- **A save counts as use.** The derived-eviction pass takes a song's recency as the later of its last play (else
+  when it was added) and its latest save by anyone, so a saved song is evicted after unsaved ones of the same age.
+  It is a soft signal: the cap still wins, and only Keep protects a song outright.
 - **`GET /api/me/export`** is "Download my data", one JSON file with `content-disposition: attachment` and
   `no-store`: your name and colour, your phones' kept and last-seen times (kept people only), your saves, and
   your nights with their turns. Every field is listed by name: it carries no token, hash or salt, and no

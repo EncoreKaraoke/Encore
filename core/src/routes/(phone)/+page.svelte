@@ -35,18 +35,9 @@
 	import Spotlight from '$lib/ui/Spotlight.svelte';
 	import { LIBRARY_PAGE, libraryWindow } from '$lib/library-browse';
 	import * as Empty from '$lib/components/ui/empty';
-	import { Badge } from '$lib/components/ui/badge';
 	import { rememberedKey } from '$lib/stores/remembered-key';
 	import { keepSearch, keptSearch } from '$lib/sing-search-keep';
-	import {
-		cachedYourSongs,
-		forgetYourSongs,
-		loadYourSongs,
-		yourSongBadges,
-		YOUR_SONGS_SHOWN,
-		type YourSong,
-		type YourSongs
-	} from '$lib/your-songs';
+	import { forgetYourSongs, type YourSong } from '$lib/your-songs';
 
 	let me = $state<PublicSinger | null>(null);
 	let status = $state<RoomStatus>('checking');
@@ -121,46 +112,37 @@
 		};
 	});
 
-	let yours = $state<YourSongs | null>(cachedYourSongs(room.me?.id));
-	// Once joined, not before (the route answers 401 to a visitor). Below everything on the idle screen, so
-	// arriving after first paint moves nothing; a return paints the cache.
-	const meId = $derived(me?.id);
-	// A new singer on this phone (a Leave, then a join) starts from their own cache or nothing, never the last one's.
+	// Your songs load with the chip (`YourSongs`); a Leave forgets this phone's cache of them, so the next guest
+	// never sees the last one's.
 	$effect(() => {
-		const id = meId;
-		untrack(() => {
-			yours = cachedYourSongs(id);
-			if (id) refreshYours();
-			else forgetYourSongs();
-		});
+		if (!me) forgetYourSongs();
 	});
-	// One of my turns just left the queue (sung, skipped or failed), so the list a reload would show has changed.
-	let mineBefore = new Set<string>();
-	$effect(() => {
-		const mine = new Set(entries.filter((e) => e.singerId === me?.id).map((e) => e.id));
-		const gone = [...mineBefore].some((id) => !mine.has(id));
-		mineBefore = mine;
-		if (gone) refreshYours();
-	});
-	function refreshYours() {
-		const id = meId;
-		void loadYourSongs(id).then((r) => {
-			// Dropped if the singer changed while it was in the air.
-			if (!r || meId !== id) return;
-			room.mergeMedia(r.songs.flatMap((s) => (s.media ? [s.media] : [])));
-			yours = r;
-		});
+	/** A Your songs row acts exactly like a search row. */
+	const yourRow = (media: Media, song: YourSong) => {
+		const r = readinessFor(media);
+		const live = liveOf(media.id);
+		return {
+			...rowMeta(media),
+			durationSec: undefined,
+			viewCount: undefined,
+			keyName: undefined,
+			readiness: r,
+			pct: live?.pct ?? 0,
+			status: live?.status,
+			unservable: live?.unservable,
+			inQueue: inMyQueue(media.id),
+			processable: isProcessableSource(media.source),
+			cantMake: cantMakeRow(media),
+			onadd: () => addSong(media.id, song),
+			onmake: canProcess(media, r) ? () => singThis(media.id, song) : undefined
+		};
+	};
+	/** A song that left the library: search for it, so making it again puts it back here. */
+	function findSong(song: YourSong) {
+		query = [song.title, song.artist].filter(Boolean).join(' ');
+		onQueryInput();
+		queryEl?.focus();
 	}
-	/** A save whose song left the library has no row here yet: "needs making" is proposal 36, PR 3. */
-	const yourRows = $derived(
-		(yours?.songs ?? [])
-			.flatMap((s) => {
-				// The catalog alone, so a song the room refused as deleted (`#songGone`) leaves the list too.
-				const media = s.mediaId ? mediaCatalog.get(s.mediaId) : undefined;
-				return media ? [{ song: s, media }] : [];
-			})
-			.slice(0, YOUR_SONGS_SHOWN)
-	);
 
 	const queued = $derived(entries.filter((e) => e.status === 'queued').sort((a, b) => a.rotationSeq - b.rotationSeq));
 	/** The turn "Pick another" was tapped on, while it is still mine and still waiting. Anything else drops the mode,
@@ -679,55 +661,22 @@
 			{:else if idle && shelf === 'all'}
 				<!-- Every source is one search away: the box is the control, and its placeholder says so. -->
 			{:else if idle}
-				<!-- YOUR SONGS: what you sang and saved, in your last key, so a return to the party is one tap. -->
-				<div class="yours-head">
-					{#if yours?.canKeep}
-						<!-- The list is on this phone only until they keep themselves: a phone chip that goes there. -->
-						<Button
-							variant="secondary"
-							size="tap"
-							data-chip
-							href={resolve('/settings/you')}
-							aria-label="Keep songs: on this phone only. Keep {me.displayName} to have them on any phone"
-							><Icon name="phone" /> Keep songs</Button
-						>
-					{/if}
-				</div>
-				{#each yourRows as { song, media } (media.id)}
-					{@const r = readinessFor(media)}
-					<SongRow
-						{...rowMeta(media)}
-						durationSec={undefined}
-						viewCount={undefined}
-						keyName={undefined}
-						flat
-						readiness={r}
-						pct={liveOf(media.id)?.pct ?? 0}
-						status={liveOf(media.id)?.status}
-						unservable={liveOf(media.id)?.unservable}
-						inQueue={inMyQueue(media.id)}
-						processable={isProcessableSource(media.source)}
-						cantMake={cantMakeRow(media)}
-						onadd={() => addSong(media.id, song)}
-						onmake={canProcess(media, r) ? () => singThis(media.id, song) : undefined}
-					>
-						{#snippet extra()}
-							{#each yourSongBadges(song) as b (b.label)}
-								<Badge
-									>{#if b.icon}<Icon name={b.icon} />{/if}<span aria-hidden="true">{b.text}</span><span class="vh"
-										>{b.label}</span
-									></Badge
-								>
-							{/each}
-						{/snippet}
-					</SongRow>
-				{:else}
-					<Empty.Root>
-						<Empty.Header>
-							<Empty.Description>Songs you sing land here.</Empty.Description>
-						</Empty.Header>
-					</Empty.Root>
-				{/each}
+				<!-- YOUR SONGS: what you sang and saved, in your last key, so a return to the party is one tap. Loaded with
+					its first show, like the Ready shelf. -->
+				{#await import('$lib/components/YourSongs.svelte') then { default: Yours }}
+					<Yours
+						meId={me.id}
+						name={me.displayName}
+						entries={entries}
+						catalog={mediaCatalog}
+						row={yourRow}
+						onfind={findSong}
+					/>
+				{:catch}
+					<div class="join-lost">
+						<Button variant="secondary" size="tap" onclick={() => location.reload()}>Try again</Button>
+					</div>
+				{/await}
 			{:else if searchActive && showSkeleton}
 				<SkeletonRows flat label="Searching…" />
 			{:else if searchActive}
@@ -1094,11 +1043,6 @@
 		background: var(--warn);
 		color: var(--role-ground);
 		font-weight: 800;
-	}
-	/* The Keep chip, at the end of the line the chips leave. */
-	.yours-head {
-		display: flex;
-		justify-content: flex-end;
 	}
 	/* NO EYEBROWS on a Spotlight screen: the group headings are dim sentence case, not uppercase letterspaced. */
 	.grouphead {
