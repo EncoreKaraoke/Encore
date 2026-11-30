@@ -51,6 +51,11 @@
 		forRoom?: boolean;
 		/** The owner's toggle for `forRoom`, on their own waiting song only. Absent, the row offers no toggle. */
 		onforroom?: (on: boolean) => void;
+		/** "Surprise song" (#1463): the owner's chip on their own waiting song, lit while it is hidden. */
+		surprise?: boolean;
+		onsurprise?: (on: boolean) => void;
+		/** Someone else's surprise: the row has the stand-in, so it carries the gift mark and no song. */
+		stub?: boolean;
 		/** The list's hold (app.css `[data-hold]`): `top` px held at its old layout slot, drawn `from` px off it. */
 		hold?: { top: number; from: number; turn: 'a' | 'b' | 'done' };
 	}
@@ -81,13 +86,16 @@
 		onnudge,
 		forRoom = false,
 		onforroom,
+		surprise = false,
+		onsurprise,
+		stub = false,
 		hold
 	}: Props = $props();
 
 	const withNext = $derived(held && !pending && (!!onretry || !!pickAnotherHref));
 	/** Not on a held turn, which is not coming up. Not gated on `pending`, or the line would come and go as an add
 	 *  confirms and move every row below. */
-	const withRoom = $derived(!!onforroom && !held);
+	const withRoom = $derived((!!onforroom || !!onsurprise) && !held);
 	/** One expression for both unconfirmed states, so a pending MOVE cannot drift back into the add path's word. */
 	const pendingLabel = $derived(pending === 'move' ? 'moving…' : 'adding…');
 
@@ -170,7 +178,9 @@
 				</div>
 			</Item.Media>
 			<Item.Content>
-				<div class="t">{title}</div>
+				<div class={['t', { stub }]}>
+					{#if stub}<Icon name="gift" />{/if}{title}
+				</div>
 				<!-- The singer line is fenced from the formatter because it is BOTH whitespace-load-bearing and pinned by a guard:
 						the separators must stay EXPRESSIONS rather than literal text, since Svelte trims the leading whitespace of a text
 						node that opens a block and welds the dot to the name. The fence sits on the ELEMENT — prettier-ignore skips a
@@ -225,15 +235,28 @@
 				<!-- A toggle chip on its own line, so the title keeps its width at 320px: pressed, the song is the room's.
 					See docs/FRONTEND.md § Everyone's up. -->
 				<div class="next">
-					<Button
-						variant="secondary"
-						size="tap"
-						data-chip
-						data-testid="row-for-room"
-						aria-pressed={forRoom}
-						aria-label={forRoomName(title)}
-						onclick={() => onforroom?.(!forRoom)}>{FOR_ROOM_WORD}</Button
-					>
+					{#if onforroom}
+						<Button
+							variant="secondary"
+							size="tap"
+							data-chip
+							data-testid="row-for-room"
+							aria-pressed={forRoom}
+							aria-label={forRoomName(title)}
+							onclick={() => onforroom?.(!forRoom)}>{FOR_ROOM_WORD}</Button
+						>
+					{/if}
+					{#if onsurprise}
+						<!-- A toggle, so its state is aria-pressed and the word stays the same either way; lit in the accent (#1463). -->
+						<Button
+							size="tap"
+							variant={surprise ? 'default' : 'outline'}
+							data-testid="row-surprise"
+							aria-pressed={surprise}
+							aria-label="Surprise: {title}"
+							onclick={() => onsurprise?.(!surprise)}><Icon name="gift" />Surprise</Button
+						>
+					{/if}
 				</div>
 			{/if}
 		</div>
@@ -305,6 +328,16 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	/* Someone else's surprise: the stand-in's title in the accent ink, after its mark. */
+	.t.stub {
+		color: var(--accent-ink);
+		font-style: italic;
+	}
+	.t.stub :global(.icon) {
+		display: inline;
+		margin-right: 6px;
+		vertical-align: -0.125em;
 	}
 	/* Same truncation as `.t`: a long name plus an appended away or adding badge would otherwise wrap and
 	   change the row's height between states. `min-width: 0` is what lets the flex item shrink at all. */

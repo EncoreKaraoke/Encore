@@ -1,0 +1,1 @@
+ALTER TABLE `queue_entries` ADD `surprise` integer DEFAULT false NOT NULL;

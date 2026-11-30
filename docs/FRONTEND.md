@@ -1206,6 +1206,25 @@ Sing (`/`).
   because the row's inline `--singer` outranks any class that sets the variable.
 - **Probe:** `everyones-up-row.spec.ts` (`P41_OUT` writes the 390 and 320 frames).
 
+### Surprise song
+
+#1463. The server does the hiding (docs/SERVER.md, Surprise song). The phone's parts are three controls and one look.
+
+- **The gift key on Sing**, after the field (not in Pick another). A toggle (`aria-pressed`, lit in the accent) whose
+  name says what it does: "Surprise: hide my next song until it starts". The next add carries `surprise` on the add
+  itself (`addSong`), so not even its first frame names the song. The tap takes it (`takeSurprise`), so the key turns
+  off once that song is in.
+- **The Surprise chip on your own waiting row**, beside the Everyone chip on the row's second line. The same
+  toggle, the absolute `surprise` op through the store (`setSurprise`). It is one word with a pressed state, not a
+  sentence. Not on a processing card: hide a song that is still being made with the gift key.
+- **Someone else's surprise** is their stub: the row's title is "Surprise song" after a gift mark, in the accent ink,
+  with the singer's name and no song link or retry. Every other surface that names a song (the TV's Up next, the Up
+  next board, the handoff card, the announcer) reads the stub's title with no code of its own.
+- **The TV** draws the gift mark before "Surprise song" in Up next, and its hidden slot warms nothing for a stub
+  (`isSurpriseStub`), since the stub has no files.
+- **Probe:** `surprise-song.spec.ts` (`SURPRISE_OUT` writes the 390 and 320 phone frames, the 1920 and 1280 TV frames,
+  and the reveal's frames).
+
 ### The Sing tab
 
 `/` is one scrolling column, and unjoined it is the join screen instead (`JoinLanding`, which paints its

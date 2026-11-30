@@ -500,7 +500,18 @@
 	const cantView = $derived(libraryWindow(cantRows, revealedCant));
 
 	/** `last` is a Your songs row's key and guide from your last finished turn of it, which beat this phone's memory. */
-	function addSong(mediaId: string, last?: Pick<YourSong, 'keyShift' | 'guideLevel'>) {
+	/** The Sing tab's gift key (#1463): the next add is a surprise. Taken by the tap, so a slow process cannot hand it on. */
+	let surpriseNext = $state(false);
+	function takeSurprise(): boolean {
+		const on = surpriseNext;
+		surpriseNext = false;
+		return on;
+	}
+	function addSong(
+		mediaId: string,
+		last?: Pick<YourSong, 'keyShift' | 'guideLevel'>,
+		surprise = replacing ? false : takeSurprise()
+	) {
 		const key = last?.keyShift ?? rememberedKey(mediaId);
 		/* PICK ANOTHER: the same turn, another song, so the spot the dead song held is kept — carrying THIS song's
 		   remembered key, never the dead one's. Back to /queue, where the turn now reads as the new song's card, and
@@ -515,7 +526,7 @@
 			void goto(resolve('/queue'));
 			return;
 		}
-		store?.addSong(mediaId, key, last?.guideLevel);
+		store?.addSong(mediaId, key, last?.guideLevel, surprise);
 		/* SAID HERE, because the row that confirms an add is on ANOTHER TAB now. The queue's announcer
 		   ($lib/phrasing/queue-announcement, which /queue drives) is deliberately silent about my own adds — "the row
 		   appearing is its own confirmation" — and no row appears on this screen at all, so a screen-reader guest
@@ -527,11 +538,12 @@
 	// Plain, not reactive: nothing renders from it, it only drops a second tap while the first one's POST is out.
 	const singing = new Set<string>();
 	function singThis(mediaId: string, last?: Pick<YourSong, 'keyShift' | 'guideLevel'>) {
+		const surprise = replacing ? false : takeSurprise();
 		void processAndQueue({
 			mediaId,
 			inFlight: singing,
-			process: () => processMedia(mediaId),
-			queue: () => addSong(mediaId, last),
+			process: () => processMedia(mediaId, surprise),
+			queue: () => addSong(mediaId, last, surprise),
 			hasQueuedTurn: inMyQueue(mediaId)
 		});
 	}
@@ -541,9 +553,9 @@
 	 * optimistic set, the rollback-the-mark-not-the-turn rule and the refusal notice are the correctness of that
 	 * call, and a second copy of the three is how they drift. What stays here is the haptic, which is a DOM read
 	 * the link may not make, and the refusal lands on the phone layout's `room.onError` toast. */
-	async function processMedia(mediaId: string): Promise<boolean> {
+	async function processMedia(mediaId: string, surprise = false): Promise<boolean> {
 		if (navigator.vibrate) navigator.vibrate(12);
-		return room.requestProcess(mediaId);
+		return room.requestProcess(mediaId, surprise);
 	}
 
 	function showError(msg: string) {
@@ -605,6 +617,20 @@
 			<!-- THE SPOTLIGHT is the field alone, as in the chosen prototype; its title names the region but is not
 					drawn, so the results start right under it. -->
 			<div class="find-row">
+				{#if !replacing}
+					<!-- "Surprise song" (#1463): the next song you add is hidden from everyone else until it starts. On the add
+						itself, so no frame ever names it; it turns off once that song is in. FIRST in the row: the Ready only
+						badge lands after the first frame, and with the key ahead of the field nothing it does (shrink the
+						field, or wrap at 320) moves the key or the field's edge (CLS 0). -->
+					<Button
+						variant={surpriseNext ? 'default' : 'outline'}
+						size="icon"
+						data-testid="sing-surprise"
+						aria-pressed={surpriseNext}
+						aria-label="Surprise: hide my next song until it starts"
+						onclick={() => (surpriseNext = !surpriseNext)}><Icon name="gift" /></Button
+					>
+				{/if}
 				<div class="field-slot">
 					<Spotlight title="What do you want to sing?">
 						<FindField

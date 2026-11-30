@@ -42,6 +42,7 @@ import { tvRoomId } from './src/lib/server/rooms/tv-room';
 import { TvSeats, tvIdOf, type SeatNotice } from './src/lib/server/rooms/tv-seat';
 import { TvScreens, parseTvShow } from './src/lib/server/rooms/tv-screens';
 import { SingerSockets } from './src/lib/server/realtime/singer-sockets';
+import { fanOut, hiddenFrom, redactFor } from './src/lib/server/realtime/surprise';
 import { harnessHtml, phoneHtml } from './src/lib/server/dev-harness';
 import { refreshDefaultRoute, startupAddress } from './src/lib/server/public-origin';
 import { fromOurOrigin } from './src/lib/server/http/same-origin';
@@ -199,6 +200,14 @@ app.screens = {
 const singerSockets = new SingerSockets<import('bun').ServerWebSocket<SocketData>>();
 app.releaseSinger = (singerId) => singerSockets.release(singerId);
 
+// Every phone and TV socket, so a frame naming a surprise song (#1463) can go to each as its viewer may see it.
+const roomSockets = new Set<import('bun').ServerWebSocket<SocketData>>();
+/** To one socket, as its viewer may see it: the only way a queue or song frame reaches a single client. */
+function sendTo(ws: import('bun').ServerWebSocket<SocketData>, e: ServerEvent): void {
+	const holds = app.surpriseHolds.live(app.now());
+	for (const f of redactFor(e, state.entries, ws.data.singerId, app.mediaById, holds)) ws.send(JSON.stringify(f));
+}
+
 /** Is this socket THE room's TV (it holds the seat)? A copy is not, and nothing it sends moves the room. */
 function seated(ws: import('bun').ServerWebSocket<SocketData>): boolean {
 	return ws.data.tvKey !== undefined && tvSeats.holds(ws.data.roomId!, ws.data.tvKey);
@@ -330,6 +339,7 @@ const server = Bun.serve<SocketData>({
 			}
 			// A Leave that landed after the upgrade ended this token, so the socket opens as a spectator.
 			singerSockets.bindAtOpen(ws, (token) => app.singers.bySessionToken(token));
+			roomSockets.add(ws);
 			// Own room topic only: isolation is between rooms, not against a viewer of the room this box
 			// serves. An unscoped spectator defaults to the served room.
 			ws.subscribe(subscribeTopicFor(ws.data.roomId, app.activeRoomId));
@@ -397,7 +407,7 @@ const server = Bun.serve<SocketData>({
 				// THE TV, not any copy: a copy's frames are dropped, so it could neither fail a song nor release a hold.
 				tvConnected: () => tvSeats.hasLiveHolder(app.activeRoomId)
 			});
-			const sendToOrigin = (e: ServerEvent) => ws.send(JSON.stringify(e));
+			const sendToOrigin = (e: ServerEvent) => sendTo(ws, e);
 
 			// Every frame mutates app.activeRoomId, so a socket scoped to a different room is dropped
 			// outright. An unscoped spectator passes this gate but stays refused below.
@@ -406,10 +416,10 @@ const server = Bun.serve<SocketData>({
 			switch (evt.type) {
 				case 'hello': {
 					// Full authoritative state, to THIS client only.
-					ws.send(JSON.stringify(syncEvent(state, deps)));
+					sendTo(ws, syncEvent(state, deps));
 					ws.send(JSON.stringify({ type: 'playback:state', state: state.playback, rev: state.rev }));
 					// The same builder the broadcast path uses, so a resync and the live room cannot differ.
-					ws.send(JSON.stringify(nowPlayingEvent(deps)));
+					sendTo(ws, nowPlayingEvent(deps));
 					// A hold whose fallback came with no TV to play it starts with this TV, from 0 (see player.ts). The seat
 					// only: a copy's hello must not start a song it cannot report on.
 					if (seated(ws)) onTvHello(deps);
@@ -509,6 +519,7 @@ const server = Bun.serve<SocketData>({
 				tvScreens.disconnect(ws.data.roomId!, ws.data.tvKey);
 			}
 			singerSockets.remove(ws);
+			roomSockets.delete(ws);
 			// The last socket closing marks AWAY, not gone: chip, place and songs are kept. Expiry to
 			// `gone` is the sweep's job. A socket released by a Leave has no singer by now, so it marks nothing.
 			if (ws.data.singerId && app.presence.disconnect(ws.data.singerId, app.now())) refreshMembership();
@@ -520,7 +531,20 @@ const server = Bun.serve<SocketData>({
 // Every song boundary passes through here: a room's TV that came back mid-song takes its seat at the next one.
 let seatEntryId: string | null = null;
 const broadcast = (e: ServerEvent) => {
-	server.publish(broadcastTopicFor(app.activeRoomId), JSON.stringify(e));
+	const topic = broadcastTopicFor(app.activeRoomId);
+	// One frame for the room while nothing is hidden; with a surprise waiting, each socket gets its own view of it.
+	const holds = app.surpriseHolds.live(app.now());
+	if (!hiddenFrom(state.entries, undefined).length && !holds.size) server.publish(topic, JSON.stringify(e));
+	else
+		fanOut(
+			e,
+			state.entries,
+			app.mediaById,
+			[...roomSockets]
+				.filter((ws) => ws.isSubscribed(topic))
+				.map((ws) => ({ viewer: ws.data.singerId, send: (f: string) => ws.send(f) })),
+			holds
+		);
 	if (state.playback.currentEntryId === seatEntryId && seatEntryId !== null) return;
 	seatEntryId = state.playback.currentEntryId;
 	announceSeat(tvSeats.boundary(app.activeRoomId));

@@ -143,6 +143,9 @@ export interface QueueEntry {
 	/** "Everyone's up" (proposal 41): a label only, the turn is still `singerId`'s. Server-owned, set by `for-room`;
 	 *  absent is false, so an older phone just shows the singer. */
 	forRoom?: boolean;
+	/** "Surprise song" (#1463): until it starts, every viewer but its singer is sent a stand-in for the song
+	 *  (`server/realtime/surprise.ts`). Set by the singer only, at the add or by `surprise`; absent is false. */
+	surprise?: boolean;
 }
 
 export interface PlaybackState {

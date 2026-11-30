@@ -972,6 +972,40 @@ turns it off.
   it flips. The pick is taken afresh when the queue empties and reused for at most a minute otherwise
   (`grabsSource`), but a song that stops being playable leaves the very next sync.
 
+### Surprise song
+
+#1463. A singer can hide their waiting song from everyone else until it starts. The flag is `QueueEntry.surprise`
+(`queue_entries.surprise`, migration 0023), set on the add itself or by the absolute `{ op: 'surprise'; id; on }`.
+`surprise-op.ts` refuses anyone but the singer (the host too: the host cannot see it either) and anything but a
+waiting song. Rotation never reads it.
+
+- **One rule, at the seams that send songs.** `realtime/surprise.ts` projects every frame that names a song for its
+  viewer (`redactFor`). For everyone but the singer (other phones, the host and every TV), a hidden turn's `mediaId`
+  becomes its own stub id (`surprise:<entryId>`), and the stub `Media` beside it is titled "Surprise song". It carries the
+  song's readiness (the stems and lyrics gates, so rotation, On deck and "making" read right) and no title, artist,
+  art, source, length or file ref. `queue:patch` (entries, media and its `add` and `replace-media` ops), `queue:sync`,
+  `nowplaying:changed` and `media:status` all pass through it. A song's live status goes out under each hidden turn's stub,
+  and not under the song's own id when only hidden turns name it.
+- **Where it is applied.** `server.ts`'s `broadcast` sends one frame to the room while nothing is hidden. With a
+  surprise waiting, it sends each socket its own view (`fanOut`, one serialisation per distinct view). A hello's
+  sync and now-playing, and every reply to one socket, go through `sendTo`.
+- **Over HTTP.** `/api/library` (`maskLibrary`) leaves the song out of the ready catalog and lists it in flight only
+  under its stubs, except to its singer's cookie. The empty search's recent and popular picks leave it out
+  (`secretMediaFor`). The host's `/api/metrics` leaves it out of the slowest processes. Up for grabs needs an idle
+  queue, so it is never offered while a surprise waits.
+- **Before the turn exists.** Sing on an unmade song asks for it to be made before the add (`processAndQueue`), so
+  for that round trip no entry says it is a surprise. `/api/process` with `surprise: true` says so instead: it holds
+  the song (`SurpriseHolds`, for at most `SURPRISE_HOLD_MS`), and every seam above treats a held song as hidden from
+  everyone but its singer. Its first progress frame and every one after go to the singer alone until the add lands.
+- **The TV.** It gets the stub too, so it preloads nothing of the song: the song loads when it starts. The reveal is
+  the start itself. `beginSinging` flips the entry to `playing`, the next `queue:patch` names it to everyone, and the
+  TV's "Now singing" card shows it.
+- **Known limits.** `shortcut:` the library's artist facets still count a hidden song; drop it there if a host reports
+  guessing from them. A guest who searches the exact song can see it is being made, but not who picked it.
+- **Tests:** `surprise.test.ts` (who may set it, a reboot, and each leak path, each checking the whole frame for any
+  trace of the song), `surprise-library.test.ts` (the real `/api/library` and `/api/search`), and the
+  `surprise-song.spec.ts` probe.
+
 ### Ready for tonight
 
 Proposal 39. The host's one check before guests arrive: six rows from live state, computed on each read, with no new

@@ -29,6 +29,7 @@ export function sqlitePersistence(db: DB, roomId: string): StatePersistence {
 								playFailed: e.playFailed ?? false,
 								playFailures: e.playFailures ?? 0,
 								forRoom: e.forRoom ?? false,
+								surprise: e.surprise ?? false,
 								roomId // stamped from the sink's bound room — in-memory entries carry no room field
 							}))
 						)

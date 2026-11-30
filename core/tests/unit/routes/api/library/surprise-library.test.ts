@@ -1,0 +1,101 @@
+// "Surprise song" (#1463), through the real `/api/library` and `/api/search` handlers: a guest's cookie gets no trace
+// of a hidden song (not in the catalog, in flight only under its stub, not among the just-added songs), and its
+// singer's cookie gets their own song as it is.
+import { test, expect, afterEach } from 'bun:test';
+import { GET as library } from '$routes/api/library/+server';
+import { GET as search } from '$routes/api/search/+server';
+import { JobRepository } from '$lib/server/jobs/repository';
+import { MediaRepository } from '$lib/server/media/repository';
+import { migratedDb } from '$lib/server/db/test-db';
+import { AuthoritativeState } from '$lib/server/state/store';
+import { SESSION_COOKIE } from '$lib/server/singers/repository';
+import { surpriseStubId, type Media, type QueueEntry } from '$lib/contract';
+
+const APP_KEY = Symbol.for('encore.app');
+afterEach(() => {
+	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+});
+
+const song = (id: string, title: string, stemStatus: Media['stemStatus']): Media => ({
+	id,
+	source: 'youtube',
+	sourceRef: 'vid-' + id,
+	title,
+	durationSec: 200,
+	stemStatus,
+	instrumentalRef: stemStatus === 'ready' ? `derived/stems/${id}.flac` : undefined,
+	lyricsStatus: 'ready'
+});
+const turn = (id: string, singerId: string, mediaId: string, surprise = false): QueueEntry => ({
+	id,
+	mediaId,
+	singerId,
+	status: 'queued',
+	rotationSeq: 0,
+	addedAt: 1,
+	surprise
+});
+
+function seed(secret: Media) {
+	const db = migratedDb();
+	const media = new MediaRepository(db);
+	const open = song('m-open', 'Open Song', 'ready');
+	media.upsert(open);
+	media.upsert(secret);
+	const jobs = new JobRepository(db);
+	if (secret.stemStatus !== 'ready') jobs.enqueue(secret.id, 'stems', 0, 1_700_000_000_000);
+	const state = new AuthoritativeState();
+	state.hydrate([turn('t1', 'theo', secret.id, true), turn('m1', 'maya', 'm-open')], null);
+	const recent = [secret.id, 'm-open'];
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
+		mediaById: new Map([
+			['m-open', open],
+			[secret.id, secret]
+		]),
+		media,
+		jobs,
+		state,
+		singers: { bySessionToken: (t?: string) => (t ? { id: t } : undefined) },
+		workerHub: { isUnservable: () => false, noMakerMedia: () => [] },
+		pendingDeletes: { has: () => false },
+		popularity: { recent: () => recent, popular: () => recent }
+	};
+}
+
+async function get(handler: typeof library, path: string, who: string | undefined) {
+	const url = new URL('http://x' + path);
+	const res = await handler({
+		url,
+		request: new Request(url),
+		cookies: { get: (name: string) => (name === SESSION_COOKIE ? who : undefined) }
+	} as never);
+	return (await res.json()) as Record<string, unknown>;
+}
+
+test('a guest: a ready surprise is not in the catalog, and nothing in the reply names it', async () => {
+	seed(song('m-secret', 'Bohemian Rhapsody', 'ready'));
+	const body = await get(library, '/api/library', 'maya');
+	expect((body.library as Media[]).map((m) => m.id)).toEqual(['m-open']);
+	expect(JSON.stringify(body)).not.toContain('Bohemian');
+	expect(JSON.stringify(body)).not.toContain('m-secret');
+});
+
+test('a guest: a surprise being made is listed under its turn’s stub, so the row still says "making"', async () => {
+	seed(song('m-secret', 'Bohemian Rhapsody', 'queued'));
+	const body = await get(library, '/api/library', 'maya');
+	expect((body.processing as { media: Media }[]).map((p) => p.media.id)).toEqual([surpriseStubId('t1')]);
+	expect(JSON.stringify(body)).not.toContain('Bohemian');
+});
+
+test('its singer gets their own song as it is', async () => {
+	seed(song('m-secret', 'Bohemian Rhapsody', 'ready'));
+	const body = await get(library, '/api/library', 'theo');
+	expect((body.library as Media[]).map((m) => m.id).sort()).toEqual(['m-open', 'm-secret']);
+});
+
+test('/api/search with no words: a surprise is not among the just-added or popular songs', async () => {
+	seed(song('m-secret', 'Bohemian Rhapsody', 'ready'));
+	const body = await get(search, '/api/search', 'maya');
+	expect(JSON.stringify(body)).not.toContain('Bohemian');
+	expect((body.recent as Media[]).map((m) => m.id)).toEqual(['m-open']);
+});

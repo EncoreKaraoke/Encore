@@ -70,8 +70,11 @@ test('the polite region speaks on a CHANGE of stage, never on mount', () => {
 });
 
 test('the retry is wired to every kind nothing is making karaoke for, and keeps the turn', () => {
-	// Stalled AND failed: a failed card with no retry left the "try again" notice pointing at nothing.
-	expect(queuePage).toContain("onretry={card !== 'processing' ? () => retryKaraoke(e.mediaId) : undefined}");
+	// Stalled AND failed: a failed card with no retry left the "try again" notice pointing at nothing. Not on someone
+	// else's surprise (#1463): its stand-in's id names no song to make.
+	expect(queuePage).toContain(
+		"onretry={card !== 'processing' && !isSurpriseStub(media) ? () => retryKaraoke(e.mediaId) : undefined}"
+	);
 	// The process ALONE — the turn already exists, so nothing here may add a second one.
 	expect(queuePage).toContain('void room.requestProcess(mediaId);');
 	expect(queuePage).not.toMatch(/retryKaraoke[\s\S]{0,400}store\?\.addSong/);

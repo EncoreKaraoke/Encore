@@ -35,6 +35,7 @@ import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { PlayLog } from '$lib/server/media/play-log';
 import { NightLog } from '$lib/server/nights/repository';
 import { SavedSongs } from '$lib/server/songs/repository';
+import { SurpriseHolds } from '$lib/server/realtime/surprise';
 
 function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRepository; activeRoomId: string } {
 	const db = migratedDb();
@@ -86,6 +87,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRe
 		mediaStore: new LocalMediaStore(),
 		mediaStoreConfig: { kind: 'local' },
 		pendingDeletes: new PendingDeletes(() => {}),
+		surpriseHolds: new SurpriseHolds(),
 		publish: (e) => published.push(e),
 		publishTv: () => {},
 		toWorker: () => {},

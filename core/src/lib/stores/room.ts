@@ -791,14 +791,15 @@ export class RoomLink {
 	 *
 	 * RESOLVES TRUE ONLY WHEN THE PROCESS STARTED (or the stems were already on disk): Sing adds its turn on true
 	 * alone, so a refused tap books no turn nothing is working on. */
-	async requestProcess(mediaId: string): Promise<boolean> {
+	async requestProcess(mediaId: string, surprise = false): Promise<boolean> {
 		this.setMediaStatus(mediaId, { status: 'queued', pct: 0 });
 		this.#processInFlight.add(mediaId);
 		try {
 			const res = await fetch('/api/process', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ mediaId })
+				// A surprise's progress is held back from the room until its turn lands (#1463).
+				body: JSON.stringify(surprise ? { mediaId, surprise } : { mediaId })
 			});
 			const body = await res.json().catch(() => ({}));
 			if (!res.ok) {

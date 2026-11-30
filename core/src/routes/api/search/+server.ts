@@ -5,6 +5,7 @@ import { getApp } from '$lib/server/app';
 import { resultToMedia, type MediaResolver, type SearchResult } from '$lib/server/media/resolver';
 import { partitionSearch } from '$lib/server/media/readiness';
 import { ulid, type Media } from '$lib/contract';
+import { secretMediaFor } from '$lib/server/realtime/surprise';
 
 const PER_SOURCE_LIMIT = 12;
 
@@ -75,8 +76,9 @@ export const GET: RequestHandler = async ({ url }) => {
 
 	// Empty query returns recent + popular from this session; the readiness groups still come back empty, so the client renders one shape in both states.
 	if (!q) {
-		// A song waiting out its delete Undo window is not offered here either.
-		const byId = (id: string) => (app.pendingDeletes.has(id) ? undefined : app.mediaById.get(id));
+		// A song waiting out its delete Undo window is not offered here either, nor a surprise (#1463): "just added" names it.
+		const secret = secretMediaFor(app.state.entries, undefined, app.surpriseHolds?.live(app.now()));
+		const byId = (id: string) => (app.pendingDeletes.has(id) || secret.has(id) ? undefined : app.mediaById.get(id));
 		const recent = app.popularity.recent(6).map(byId).filter(Boolean);
 		const popular = app.popularity.popular(6).map(byId).filter(Boolean);
 		return json({ ready: [], processing: [], results: [], recent, popular });
