@@ -316,9 +316,10 @@
 		font-size: var(--ph-text-sm);
 	}
 
+	/* No `display` here: it would beat the `hidden` attribute, and On deck hides the mic. */
 	.dot {
 		flex: 0 0 auto;
-		display: inline-flex;
+		line-height: 0;
 	}
 
 	/* NEVER SHRINKS, so a short name always shows whole; a long one stops at the cap and ellipsises there, leaving the
