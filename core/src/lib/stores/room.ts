@@ -22,7 +22,8 @@ import {
 	type ReactionKind,
 	type PublicSinger,
 	type QueueEntry,
-	type TargetedCommand
+	type TargetedCommand,
+	type UpForGrabsSong
 } from '$lib/contract';
 import { QueueStore } from '$lib/stores/queue';
 import { onDeckHeldNote } from '$lib/phrasing/turn-phrasing';
@@ -121,6 +122,8 @@ export class RoomLink {
 	/** Whether anything connected can make karaoke, and fetch a search result (`queue:sync`). True until the server
 	 *  says otherwise, which it does only after its 10 s grace. */
 	verdicts: MakerVerdicts = { canMake: true, canFetch: true };
+	/** Up for grabs (proposal 42, `queue:sync`): absent means none, so every sync replaces it. */
+	upForGrabs: UpForGrabsSong[] = [];
 
 	/** No worker can make anything: the verdict the TV and the strip say as "Can't make new karaoke right now", for a
 	 *  surface that must then not promise to make one. True from the room's `canMake`, before any turn has died. */
@@ -611,6 +614,7 @@ export class RoomLink {
 					canMake: e.canMake ?? this.verdicts.canMake,
 					canFetch: e.canFetch ?? this.verdicts.canFetch
 				};
+			this.upForGrabs = e.upForGrabs ?? [];
 			queueMicrotask(() => this.queue?.resendPending());
 		}
 		if (e.type === 'singer:presence') this.awaySingers = new Set(e.away);

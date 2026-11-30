@@ -24,7 +24,8 @@
 		type Media,
 		type PublicSinger,
 		type PlaybackState,
-		type MediaStatus
+		type MediaStatus,
+		type UpForGrabsSong
 	} from '$lib/contract';
 	import { room } from '$lib/stores/room';
 	import { PENDING_GRACE_MS } from '$lib/stores/room';
@@ -77,6 +78,8 @@
 	let heldId = $state<string | null>(null);
 	/** The room's maker verdicts (`queue:sync`): with no maker, no card says "Making karaoke…" (#1255 review). */
 	let verdicts = $state<MakerVerdicts>({ canMake: true, canFetch: true });
+	/** Up for grabs (proposal 42): ready songs the room can take, sent only while nothing is on or queued. */
+	let grabs = $state<UpForGrabsSong[]>([]);
 	let mediaStatus = $state<Map<string, { status: MediaStatus; pct: number; etaSec?: number; unservable?: boolean }>>(
 		new Map()
 	);
@@ -146,6 +149,7 @@
 			heldId = room.heldId;
 			mediaStatus = room.mediaStatus;
 			verdicts = room.verdicts;
+			grabs = room.upForGrabs;
 			playback = room.playback;
 			positionSec = room.playback.positionSec;
 			isPlaying = room.playback.isPlaying;
@@ -892,7 +896,18 @@
 					<Empty.Root>
 						<Empty.Content>
 							<Empty.Title>{nowEntry ? "Nobody's up next" : 'Nothing queued yet'}</Empty.Title>
-							<Button href="/" size="block">Find a song</Button>
+							{#if grabs.length && me}
+								<ul class="grabs" aria-label="Up for grabs" data-testid="phone-up-for-grabs">
+									{#each grabs as g (g.mediaId)}
+										<li>
+											<span class="g-title">{g.title}</span>
+											{#if g.artist}<span class="g-artist">{g.artist}</span>{/if}
+											<Button size="tap" onclick={() => store?.addSong(g.mediaId)}>Sing it</Button>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+							<Button href="/" size="block" variant={grabs.length && me ? 'ghost' : undefined}>Find a song</Button>
 							{#if host && !nowEntry}
 								<Button
 									variant="ghost"
@@ -967,6 +982,42 @@
 	.empty-slot :global([data-slot='empty-title']) {
 		font-weight: 600;
 		color: var(--ink);
+	}
+	/* Up for grabs: one row per song, the title and artist on the left and its Sing it on the right. */
+	.grabs {
+		width: 100%;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		text-align: start;
+	}
+	.grabs li {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		align-items: center;
+		column-gap: var(--space-sm);
+		padding-block: var(--space-xs);
+		border-top: 1px solid var(--line);
+	}
+	.g-title,
+	.g-artist {
+		grid-column: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.g-title {
+		font-weight: 600;
+		color: var(--ink);
+	}
+	.g-artist {
+		font-size: var(--ph-text-sm);
+		color: var(--ink-dim);
+	}
+	.grabs :global([data-slot='button']) {
+		grid-column: 2;
+		grid-row: 1 / span 2;
 	}
 
 	.reorder-note {
