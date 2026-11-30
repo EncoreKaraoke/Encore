@@ -1,7 +1,7 @@
 <script lang="ts">
-	/* THE QUEUE SHEET (#1475): what is playing and its transport, then the Queue, over the page and above the dock.
-	   It opens on a tap or an upward swipe from the dock's grab handle and closes on a swipe down from its own handle,
-	   Back, Escape, or a tap on the scrim. A lazy chunk: no phone tab pays for it until it opens. */
+	/* THE QUEUE SHEET (#1475, #1558): what is playing and its transport, then the Queue, over the page and the dock's
+	   card. It opens on a tap on the card's now-line or a swipe up on the card, and closes on a swipe down from its own
+	   grabber, Back, Escape, or a tap on the scrim. A lazy chunk: no phone tab pays for it until it opens. */
 	import type { Snippet } from 'svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { formatClock, formatRemaining, progressFraction } from '$lib/clock';
@@ -98,6 +98,25 @@
 </div>
 
 <style>
+	/* IT RISES FROM THE CARD (#1558), and only with motion allowed: under Reduce Motion it is simply there. */
+	@media (prefers-reduced-motion: no-preference) {
+		.qsheet {
+			animation: rise var(--motion-base) var(--ease-out);
+		}
+		.scrim {
+			animation: fade var(--motion-base) linear;
+		}
+	}
+	@keyframes rise {
+		from {
+			transform: translateY(100%);
+		}
+	}
+	@keyframes fade {
+		from {
+			opacity: 0;
+		}
+	}
 	.scrim {
 		position: fixed;
 		inset: 0;
@@ -106,13 +125,15 @@
 		padding: 0;
 		background: var(--scrim-strong);
 	}
-	/* From near the top down to the dock, which stays: its arrow closes the sheet again. */
+	/* From near the top to the screen's bottom edge, over the dock's card it opened from (#1558): what the card said
+	   is the sheet's head, so the card has nothing left to add. Its grabber, Back or the scrim closes it. */
 	.qsheet {
 		position: fixed;
 		inset-inline: 0;
 		top: calc(var(--space-5xl) * 3);
-		bottom: var(--dock-h, 0px);
-		z-index: var(--z-dock);
+		bottom: 0;
+		padding-bottom: env(safe-area-inset-bottom);
+		z-index: calc(var(--z-dock) + 1);
 		display: flex;
 		flex-direction: column;
 		max-width: var(--max-w);

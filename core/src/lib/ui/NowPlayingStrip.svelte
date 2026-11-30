@@ -12,8 +12,8 @@
 	   SO THE STRIP ITSELF HAS NO OPEN STATE. Its height is a function of nothing but whether it renders, there is no
 	   snap array and no geometry read — which is also why it mounts on the test rung the sheet could not. Everything
 	   the sheet's expanded body held (the guiding track, the vocal range, key shift) lives on /queue.
-	   What it opens (#1475) is the Queue sheet, ABOVE the dock and over the page: from the arrow key, or a tap or an
-	   upward swipe on the grab handle. Only the handle reads a swipe, so a drag anywhere else opens nothing.
+	   What it opens (#1475) is the Queue sheet, over the page: the strip is a mini-player card (#1558), and a tap on
+	   its now-line or a swipe up anywhere on it opens the sheet. Only the card reads a swipe; the page opens nothing.
 
 	   ONE HEIGHT, ALWAYS (proposal 13). It renders on every joined phone surface, and nothing inside it changes its
 	   height: every state is one var(--tap) row. The dock used to have three heights (tabs alone, strip + tabs, and
@@ -155,7 +155,16 @@
 
 <!-- A `section`, not a `nav`: the tab bar below is the navigation landmark, and two sibling navs make the
 	landmark list ambiguous to a screen reader. The label names the thing rather than the control group. -->
-<section class="strip" aria-label="Now playing" bind:this={strip}>
+<!-- THE CARD IS THE SHEET'S HANDLE (#1558): a swipe up anywhere on it opens the Queue sheet, as a mini-player does.
+	Inline `touch-action`, so the swipe is the card's and costs no stylesheet bytes on every tab. While the Cheer tray
+	is open the card is the tray, and a swipe opens nothing. -->
+<section
+	class="strip"
+	aria-label="Now playing"
+	bind:this={strip}
+	style="touch-action: none"
+	use:swipe={{ up: () => onsheet && !sheetOpen && !cheering && onsheet() }}
+>
 	<!-- THE PROGRESS HAIRLINE IS `aria-hidden` AND NOT A `progressbar`: it duplicates no information a guest
 		cannot get — /tv carries the real elapsed readout at a size readable across a room — and announcing a
 		once-a-second percentage over the title is noise on the surface you hold. Scaled on a transform so the
@@ -176,7 +185,20 @@
 			onclose={closeCheers}
 		/>
 	{:else}
-		<a class="meta" href="/queue" bind:this={metaLink}>
+		<!-- THE LINE OPENS THE QUEUE SHEET (#1558): a tap here, or a swipe up anywhere on the card. `href` stays for a
+			phone without the sheet's chunk yet, and for a long-press "open in new tab". -->
+		<a
+			class="meta"
+			href="/queue"
+			bind:this={metaLink}
+			aria-expanded={onsheet ? sheetOpen : undefined}
+			aria-controls={onsheet ? 'queue-sheet' : undefined}
+			onclick={(e) => {
+				if (!onsheet) return;
+				e.preventDefault();
+				onsheet();
+			}}
+		>
 			{#if !connected}
 				<!-- THE OFFLINE CUE TAKES THE TITLE SLOT rather than a row of its own, so a wifi blip no longer grows the
 					dock. --warn, NOT --danger: a dropped socket self-heals on the next backoff tick. It says only
@@ -251,24 +273,6 @@
 	{#if moreOpen && Sheet && canCheer && onreact}
 		<Sheet singerName={singerName} onreact={onreact} onclose={closeMore} />
 	{/if}
-
-	{#if onsheet && !(cheering && canCheer && onreact)}
-		<!-- THE GRAB HANDLE: a tap, or a swipe up, opens the Queue sheet; the same key closes it. Inline `touch-action`,
-			so the swipe is the handle's and the page does not pan under it, at no CSS cost to every tab. The open Cheer
-			tray takes its slot, so the tray's six keys keep the 44 px floor at 320. -->
-		<button
-			class="btn grab"
-			style="touch-action: none"
-			use:swipe={{ up: () => !sheetOpen && onsheet() }}
-			onclick={onsheet}
-			aria-expanded={sheetOpen}
-			aria-controls="queue-sheet"
-			aria-label="Queue"
-		>
-			<!-- The Queue's own list mark while it is shut, so the handle reads as the Queue (#1503); a chevron down to shut it. -->
-			<Icon name={sheetOpen ? 'chevron-down' : 'list'} />
-		</button>
-	{/if}
 </section>
 
 <style>
@@ -280,9 +284,48 @@
 		/* NO padding-block: the controls are var(--tap) tall and they set the height, so the strip is exactly one
 		   tap floor and the number lives in one place. */
 		padding-inline: var(--space-lg);
-		/* Spotlight chrome: ink on the ground, one rule on top, no surface of its own. */
-		background: var(--role-ground);
-		border-top: 1px solid var(--role-rule);
+		/* A MINI-PLAYER CARD (#1558), inset from the screen's edges and floating over the page: the Queue sheet's handle,
+		   with a grabber on its top edge. `overflow: hidden` rounds the progress rail into the card's corners. */
+		margin-bottom: var(--space-sm);
+		border-radius: var(--radius-lg);
+		overflow: hidden;
+		background: var(--card);
+		box-shadow: 0 4px 16px #0008;
+		container-type: inline-size;
+	}
+	/* A width, not side margins: the dock gives every child `width: 100%` and centres it in its grid, and this has to
+	   outrank that rule, which is as specific as `.strip` alone and comes later. */
+	:global(.dock) > .strip {
+		width: calc(100% - var(--space-sm) * 2);
+	}
+	.strip::before {
+		content: '';
+		position: absolute;
+		top: var(--space-2xs);
+		left: calc(50% - var(--space-lg));
+		width: calc(var(--space-lg) * 2);
+		height: var(--space-3xs);
+		border-radius: var(--radius-pill);
+		background: var(--role-rule);
+	}
+	/* LARGE TEXT (#1538, #1558): under 15em (a 320 card is 19em at 16px, 9.5em at 32px) the line is two rows, the
+	   singer then the song, and "You're next" takes the song's row rather than adding one, so the cue moves nothing.
+	   An em container query, because a media query's em ignores the root font-size a text-size setting doubles. */
+	@container (max-width: 15em) {
+		.meta {
+			flex-wrap: wrap;
+		}
+		.next,
+		.song {
+			flex-basis: 100%;
+		}
+		.next {
+			order: 1;
+		}
+		.next:not(:empty) ~ .song,
+		.sep {
+			display: none;
+		}
 	}
 
 	.rail {

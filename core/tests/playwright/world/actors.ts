@@ -79,13 +79,8 @@ export async function openQueue(page: Page, { timeout = DEFAULT_TIMEOUT }: StepO
 		await page.locator(SEL.queueSheet).waitFor({ state: 'detached', timeout });
 	}
 	if (new URL(page.url()).pathname !== '/queue') {
-		// The now-line is the dock's link to /queue; with nothing to name it is the idle line, so go by URL then.
-		const link = page.locator(SEL.npStripLink);
-		if (await presentWithin(link)) {
-			await link.first().click({ timeout });
-		} else {
-			await page.goto('/queue');
-		}
+		// By URL: a tap on the now-line opens the Queue sheet now (#1558), not the /queue page it still links to.
+		await page.goto('/queue');
 		await page.waitForURL((url) => url.pathname === '/queue', { timeout });
 	}
 	leftForQueue.add(page);

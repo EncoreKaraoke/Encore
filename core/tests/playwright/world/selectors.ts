@@ -118,8 +118,9 @@ export const SEL = {
 	npStripLive: '.dock .strip .who, .dock .strip .status',
 	/** The whole metadata block is the link to /queue, so the target is the width the transport leaves. */
 	npStripLink: '.dock .strip a[href="/queue"]',
-	/** The dock's grab handle: a tap or an upward swipe opens the Queue sheet (#1475). */
-	sheetKey: '.dock .strip .grab',
+	/** The Queue sheet's handle is the dock's card (#1558): a tap on its now-line, which carries `aria-expanded`, or a
+	 *  swipe up anywhere on the card opens the sheet. */
+	sheetKey: '.dock .strip a.meta',
 	/** The Queue sheet: its head (what is playing, clock, transport), then the Queue. */
 	queueSheet: '#queue-sheet',
 	/* ── /queue ───────────────────────────────────────────────────────────────

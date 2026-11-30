@@ -90,6 +90,26 @@ for (const width of [390, 320]) {
 			expect(w.shifts.slice(before), 'the cue moved the layout').toEqual([]);
 			expect(w.said, 'a screen reader should hear the cue once').toEqual(["You're next"]);
 
+			// THE LINE FITS ITS CARD (#1538, #1558), at this width and at 200% text, where it is two rows and the cue
+			// takes the song's row: so "You're next" adds no height. Doubling the root is how p15 models text size.
+			const fit = () =>
+				line.evaluate((strip) => {
+					const meta = strip.querySelector<HTMLElement>('a.meta')!;
+					const next = strip.querySelector<HTMLElement>('.next')!;
+					const h = strip.getBoundingClientRect().height;
+					const cue = next.textContent!;
+					next.textContent = '';
+					const without = strip.getBoundingClientRect().height;
+					next.textContent = cue;
+					return { over: meta.scrollWidth - meta.clientWidth, cueAdds: h - without };
+				});
+			expect((await fit()).over, 'the now-line runs past its card, under the keys').toBeLessThanOrEqual(0);
+			const big = await maya.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+			const large = await fit();
+			expect(large.over, 'at 200% text the now-line runs past its card').toBeLessThanOrEqual(0);
+			expect(large.cueAdds, 'at 200% text "You\'re next" grows the card').toBe(0);
+			await big.evaluate((s) => s.remove());
+
 			// Maya's own Not yet: Ana is On deck again, and Sing stops saying Maya is next.
 			await openQueue(maya);
 			await maya

@@ -721,7 +721,7 @@
 		justify-items: center;
 		/* The home-indicator inset, under the strip: the app's bottom-most element since the tab bar went (#1475). */
 		padding-block-end: env(safe-area-inset-bottom);
-		background: var(--role-ground);
+		/* No ground of its own (#1558): the now-line is a card floating over the page, which --dock-h still clears. */
 	}
 
 	.dock > :global(*) {

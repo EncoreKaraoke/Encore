@@ -1,6 +1,7 @@
-// THE DOCK AND ITS QUEUE SHEET (#1475): with the keyboard up the dock is a hairline; a tap or an upward swipe on its
-// grab handle opens the Queue sheet (what is playing, the clock and the transport, then the Queue), and a swipe down
-// or Back closes it. A drag anywhere else opens nothing. The host's sheet can seek; a guest's bar is read-only.
+// THE DOCK AND ITS QUEUE SHEET (#1475, #1558): with the keyboard up the dock is a hairline; the dock is a mini-player
+// card, and a tap on its now-line or a swipe up on it opens the Queue sheet (what is playing, the clock and the
+// transport, then the Queue); a swipe down or Back closes it. A drag on the page opens nothing. The host's sheet can
+// seek; a guest's bar is read-only.
 import { test, expect } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { SEL } from '../../world/selectors';
@@ -33,7 +34,7 @@ const centre = async (p: Page, sel: string) => {
 	return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
 
-test('keyboard up: a hairline; the grab handle opens the Queue sheet, a drag elsewhere opens nothing; host seeks', async ({
+test('keyboard up: a hairline; the card opens the Queue sheet, a drag on the page opens nothing; host seeks', async ({
 	world
 }, testInfo) => {
 	const worker = await startFakeWorker(world, { seconds: SECS });
@@ -76,15 +77,13 @@ test('keyboard up: a hairline; the grab handle opens the Queue sheet, a drag els
 		expect(await dockH(theo)).toBe(full);
 		await theo.locator(SEL.search).fill('');
 
-		// A drag up from anywhere but the handle (the now-line, the page) opens nothing.
-		const line = await centre(theo, SEL.npStripLink);
-		await touchDrag(theo, line.x, line.y, -320);
+		// A drag up on the page opens nothing: only the dock's card is the sheet's handle (#1558).
 		await touchDrag(theo, 195, 400, -200);
 		await theo.waitForTimeout(400);
-		await expect(theo.locator(SEL.queueSheet), 'a drag off the handle opens nothing').toHaveCount(0);
+		await expect(theo.locator(SEL.queueSheet), 'a drag on the page opens nothing').toHaveCount(0);
 		await expect(theo.locator(SEL.sheetKey)).toHaveAttribute('aria-expanded', 'false');
 
-		// A swipe up on the handle opens it, filmed for the PR's GIF.
+		// A swipe up on the card's now-line opens it, filmed for the PR's GIF.
 		const key = await centre(theo, SEL.sheetKey);
 		await touchDrag(theo, key.x, key.y, -120, async (i) => {
 			await theo.screenshot({ path: testInfo.outputPath(`sheet-open-${String(i).padStart(2, '0')}.png`) });

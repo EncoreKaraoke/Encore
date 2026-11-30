@@ -1,5 +1,5 @@
-/** A vertical swipe on ONE handle (#1475): the dock's grab handle opens the Queue sheet, the sheet's closes it. Only
- *  the handle listens, so a drag anywhere else on the dock or the page opens nothing (CLAIM 3). */
+/** A vertical swipe on ONE handle: the dock's card opens the Queue sheet (#1558), the sheet's grabber closes it.
+ *  Only those listen, so a drag on the page opens nothing (CLAIM 3). */
 
 /** A swipe travels at least this far; anything shorter is a tap, which the handle's own click answers. */
 export const SWIPE_PX = 32;
@@ -18,7 +18,8 @@ export function swipe(node: HTMLElement, handlers: { up?: () => void; down?: () 
 		// A touch swipe fires no click after it, so the flag from the last one ends at the next press.
 		swallow = false;
 		start = { x: e.clientX, y: e.clientY, id: e.pointerId };
-		node.setPointerCapture?.(e.pointerId);
+		// NO setPointerCapture (#1558): on the dock's card it would retarget the click of a tap on the heart or the
+		// Cheer key to the card. A touch is captured to the element it went down on anyway, and its pointerup bubbles here.
 	};
 	const up = (e: PointerEvent) => {
 		if (!start || e.pointerId !== start.id) return;
