@@ -113,4 +113,19 @@ test('P48 · on /tv the sung aside is lit, smaller and dimmer, and a current ech
 		expect(ratio).toBeCloseTo(0.78, 2);
 		if (SHOTS) await tv.screenshot({ path: join(SHOTS, `tv-backing-echo-${width}.png`) });
 	}
+
+	// Line mode keeps plain text as today: the echo row is the current line at full size and full opacity.
+	await phone.request.put('/api/settings/room', { data: { lyricsHighlight: 'line' } });
+	await expect(tv.locator('.lyrics.hl-line')).toBeVisible({ timeout: 10_000 });
+	await seek(phone, (echo.start + echo.end) / 2);
+	const row = tv.locator('.lyrics .row.current');
+	await expect(row).toContainText('(Through the night)', { timeout: 10_000 });
+	await expect(row).not.toHaveClass(/\becho\b/);
+	const plain = await tv.evaluate(() => {
+		const now = document.querySelector('.lyrics .row.current')!;
+		const other = document.querySelector('.lyrics .row:not(.current)')!;
+		const s = getComputedStyle(now);
+		return { ratio: parseFloat(s.fontSize) / parseFloat(getComputedStyle(other).fontSize), opacity: s.opacity };
+	});
+	expect(plain).toEqual({ ratio: 1, opacity: '1' });
 });

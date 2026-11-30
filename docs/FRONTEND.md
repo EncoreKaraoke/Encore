@@ -2147,8 +2147,9 @@ reduced-motion gate: with Reduce Motion the word keeps the three flat states (ah
 **Backing vocals are smaller and dimmer, in place (proposal 48).** The worker labels a bracketed aside's words
 `aside` and a line of only bracketed groups `echo` (docs/arch/04-alignment.md §11.3); `parseLyricsDoc` keeps
 each only when it is exactly `true`. Both render at `0.78em` and 72% alpha, and nothing else changes: an aside is
-still lit when sung, and an echo row that is current is never the big line. Line mode shows plain text, so there
-only the sheet's brackets mark them. `backing-vocals.spec.ts` pins it against the gallery's backing cards.
+still lit when sung, and an echo row that is current is never the big line. Word mode only: line mode and `off`
+keep every row plain text at full size, as before, so there only the sheet's brackets mark them.
+`backing-vocals.spec.ts` pins it against the gallery's backing cards and `backing-vocals-tv.spec.ts` on `/tv`.
 
 Highlight colour is a CHAIN of custom properties, not competing selectors: provenance and highlight are
 independent axes, and rules of equal specificity broke both ways at once. `--reel-part` falls back to

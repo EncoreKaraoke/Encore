@@ -405,7 +405,8 @@
 								past: i < lineIdx,
 								fresh: freshRows.has(i),
 								chorus: chorusRows.has(i),
-								echo: l.echo,
+								// Word mode only: line mode and `off` keep plain text, where the brackets mark it.
+								echo: l.echo && wordLevel,
 								// Fit mode budgets for these lines alone, so a wrapped one past them never peeks in at an edge.
 								beyond: fit && (i < lineIdx - linesBefore || i > lineIdx + linesAfter)
 							}
