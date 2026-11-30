@@ -100,8 +100,8 @@ test('a song well past its time says so, instead of "under a minute" for as long
 		const card = maya.locator(SEL.processing).first();
 		const lobby = tv.locator(SEL.lobby);
 		await expect(card).toContainText('under a minute', { timeout: 30_000 });
-		// The lobby says each as its own sentence since #1461, capitalised.
-		await expect(lobby).toContainText('This takes a minute');
+		// The lobby names the song and says the phone's wait (proposal 44, #1425).
+		await expect(lobby).toContainText("Maya's song - under a minute");
 		await expect(card).toContainText('Taking longer than usual', { timeout: 120_000 });
 		// The TV says the same thing, not "this takes a minute" while the phone says otherwise.
 		await expect(lobby).toContainText('Taking longer than usual', { timeout: 15_000 });

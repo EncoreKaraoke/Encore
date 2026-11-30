@@ -124,6 +124,8 @@ export type ServerEvent =
 			pct: number;
 			/** Seconds until ready; absent when unknown, and -1 when the job is well past it (`jobs/eta.ts`). */
 			etaSec?: number;
+			/** That wait in the phone's words (`waitPhrase`), so the TV lobby prints it as is; absent with no estimate. */
+			wait?: string;
 			unservable?: boolean;
 			requestedBy?: string;
 			// On `failed` only: the song's row, so a phone that never fetched it can name it in the notice.

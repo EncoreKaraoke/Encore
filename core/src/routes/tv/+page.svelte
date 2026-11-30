@@ -817,6 +817,9 @@
 		)
 	);
 	const stuck = $derived(stuckTurnsLines(waiting, singerName));
+	// The soonest unplayable turn, in rotation (the stored order): the lobby names its singer and the wait core sent
+	// for it, which only a song still being made carries, so a stuck turn first keeps the plain line.
+	const makingNext = $derived(pending[0]);
 	const isAttract = $derived(screen === 'attract' || screen === 'lobby');
 	// The WHOLE roster, no "+N more": Infinity caps nothing, and TvLobby steps the chip size down instead.
 	const roster = $derived(lobbyRoster(online, away, singers, Infinity));
@@ -1120,6 +1123,10 @@
 			overflow={roster.overflow}
 			pendingCount={waiting.making}
 			overdue={overdue}
+			making={makingNext && {
+				name: singerName(makingNext.singerId),
+				wait: liveStatus.get(makingNext.mediaId)?.wait
+			}}
 			stuck={stuck}
 			roomCode={data.roomCode}
 			join={isCopy ? copyChip : undefined}

@@ -77,12 +77,21 @@ export const LOBBY_HEADLINE = 'Pick a song on your phone';
 /**
  * The lobby's line under its headline, or null: each fact once (redesign T6), so it says only what the headline does
  * not. While something is made it is the wait, and once that song is `overdue` (`etaSec < 0`) what the singer's phone
- * says ("Taking longer than usual") instead of still promising a minute. With nothing being made and a turn stuck, it
- * is that turn's way out (`stuckTurnsLines`' `next`). Who is in the room is the roster's to say.
+ * says ("Taking longer than usual") instead of still promising a minute. `making` is the soonest song being made, in
+ * rotation: with a wait the line names its singer and that wait, which core words the phone's way and sends on
+ * `media:status` (`wait`, from `waitPhrase`), so the TV ships no wording table ("Ana's song - ~2 min"). With nothing
+ * being made and a turn stuck, it is that turn's way out (`stuckTurnsLines`' `next`). Who is in the room is the
+ * roster's to say.
  */
-export function lobbyLine(processing: boolean, overdue: boolean, stuckNext?: string | null): string | null {
-	if (processing) return overdue ? OVERDUE_LABEL : 'This takes a minute';
-	return stuckNext || null;
+export function lobbyLine(
+	processing: boolean,
+	overdue: boolean,
+	stuckNext?: string | null,
+	making?: { name: string; wait?: string }
+): string | null {
+	if (!processing) return stuckNext || null;
+	if (!making?.wait) return overdue ? OVERDUE_LABEL : 'This takes a minute';
+	return `${making.name}'s song - ${making.wait}`;
 }
 
 /**

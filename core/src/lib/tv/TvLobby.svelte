@@ -27,6 +27,8 @@
 		roomCode?: string | null;
 		/** A song being made is past its estimate (`etaSec < 0`): the phone's card says so, and so must this. */
 		overdue?: boolean;
+		/** The soonest song being made, in rotation: its singer and the wait core worded for the singer's phone. */
+		making?: { name: string; wait?: string };
 		/** ONE TV PER ROOM: on a copy, what stands where the QR does ("Make this the TV"); guests join from the TV's. */
 		join?: Snippet;
 	}
@@ -42,6 +44,7 @@
 		stuck = null,
 		roomCode = null,
 		overdue = false,
+		making,
 		join
 	}: Props = $props();
 
@@ -69,7 +72,7 @@
 	);
 
 	// The line under the headline, only when it says something the headline does not (`screen.ts`, unit-tested).
-	const sub = $derived(lobbyLine(processing, overdue, stuck?.next));
+	const sub = $derived(lobbyLine(processing, overdue, stuck?.next, making));
 	// The last songs shown stay in the row while it fades out, so it never empties before it is gone.
 	let shown = $state<UpForGrabsSong[]>([]);
 	$effect.pre(() => {
@@ -87,7 +90,9 @@
 		<!-- ONE COLUMN, each fact once: what to do, the songs to take, then the way in (QR, address, code). -->
 		<div class="stack">
 			<h1>{headline}</h1>
-			{#if sub}<p class="sub">{sub}</p>{/if}
+			<!-- Keyed on its words: centred text of a new length moved in place, a layout shift; a new line of the same
+				height is not one. -->
+			{#if sub}{#key sub}<p class="sub">{sub}</p>{/key}{/if}
 			{#if grabsOn}
 				<div class={['grabs', { on: grabs.length }]} data-testid="up-for-grabs">
 					<span class="dim">Up for grabs</span>

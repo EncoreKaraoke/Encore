@@ -63,6 +63,7 @@ import { cleanJobWork } from '../media/migrate-layout';
 import { ackDeadline, progressDeadline, attemptsExhausted, DEFAULT_LEASE_CONFIG, type LeaseConfig } from './leases';
 import { completedStatusFor, mediaStatusFor, shouldBroadcastProcess } from './media-status';
 import { ETA_SAMPLE, ETA_WINDOW, etaSec, laterSteps, overrunAfterSec, sameEngine, workPerAudioSec } from './eta';
+import { waitPhrase } from '../../phrasing/process-phrasing';
 
 /** The stem files a song names now. */
 function stemRefsOf(m: Media | undefined): string[] {
@@ -1269,6 +1270,8 @@ export class WorkerHub {
 			// back when the next job's first figure arrived.
 			pct: job.status === 'ready' && status !== 'ready' ? 0 : job.progressPct,
 			etaSec: job.etaSec ?? undefined,
+			// The wait already worded the phone's way, so the TV lobby prints it without the wording table (#1425).
+			wait: waitPhrase(job.etaSec) ?? undefined,
 			// Carried on every stage, not only on `failed`: this is the ONE emitter for a worker-reported
 			// outcome, and a field set on some stages and not others is a field the next reader has to go
 			// read this function to trust. Only the client's failure NOTICE gates on it today.
