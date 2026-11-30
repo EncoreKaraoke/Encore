@@ -35,7 +35,8 @@ function harness() {
 		mediaById: new Map([
 			['m1', media('m1')],
 			['m2', media('m2')]
-		])
+		]),
+		actorIsHost: () => true
 	};
 	return { published, state, deps };
 }
@@ -67,6 +68,28 @@ test('seek sets clamped position', () => {
 	expect(state.playback.positionSec).toBe(42);
 	handlePlayerCommand({ cmd: 'seek', positionSec: -5, entryId: 'q1' }, deps);
 	expect(state.playback.positionSec).toBe(0);
+});
+
+test("seek is the host's alone: a guest's is ignored and never broadcast (#1495)", () => {
+	const { state, deps, published } = harness();
+	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	handlePlayerCommand({ cmd: 'seek', positionSec: 20, entryId: 'q1' }, deps);
+	expect(state.playback.positionSec).toBe(20);
+	for (const guest of [
+		{ ...deps, actorIsHost: () => false },
+		{ ...deps, actorIsHost: undefined }
+	]) {
+		const before = published.length;
+		const toOrigin: ServerEvent[] = [];
+		handlePlayerCommand({ cmd: 'seek', positionSec: 80, entryId: 'q1' }, guest, (e) => toOrigin.push(e));
+		expect(state.playback.positionSec).toBe(20);
+		expect(published.length).toBe(before);
+		expect(toOrigin).toEqual([]);
+	}
+	// The rest of the transport stays everyone's.
+	handlePlayerCommand({ cmd: 'pause' }, { ...deps, actorIsHost: () => false });
+	expect(state.playback.isPlaying).toBe(false);
 });
 
 // ── a non-finite seek off the wire must NOT reach the NOT NULL position_sec column ──

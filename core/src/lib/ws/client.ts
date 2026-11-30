@@ -118,6 +118,15 @@ export class WsClient {
 		this.#beat();
 	}
 
+	/** A fresh handshake on purpose, reported as no drop: the server reads this browser's cookies only at the upgrade, so a
+	 *  session that changed under an open socket (the host key unlocked, #1495) needs a new one to count. */
+	redial(): void {
+		if (this.#closedByUs) return;
+		this.#attempt = 0;
+		this.#clearTimers();
+		this.#dial();
+	}
+
 	#dial(): void {
 		// DISCARD BEFORE OVERWRITING `#sock`. A redial can happen while a previous socket is still live or connecting, and
 		// without this the old one is orphaned with its handlers attached: its eventual `onclose` runs the teardown against

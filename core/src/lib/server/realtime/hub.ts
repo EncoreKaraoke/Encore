@@ -86,7 +86,7 @@ export interface HubDeps {
 	/** Resolved from the session cookie at WS upgrade; `undefined` for a socket that never joined. `add`
 	 *  MUST carry THIS id, never one the client picks, or any socket could queue songs as anybody. */
 	actorSingerId?: string;
-	/** Is the sender the host, verified now against the live host sessions? Only `for-room` asks. Absent is no: a
+	/** Is the sender the host, verified now against the live host sessions? `for-room` and `seek` ask. Absent is no: a
 	 *  caller that cannot verify must not grant it. */
 	actorIsHost?: () => boolean;
 	/** Is a TV connected to this room? The hold's fallback starts a song only where one can play it. Absent reads as

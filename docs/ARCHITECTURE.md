@@ -906,7 +906,8 @@ Known and accepted, not an oversight:
   reorder, remove) and the machine's are the host's.
 - **Among singers, ownership is the one narrowing.** A singer's own entry is theirs: On deck moves and prefs, and the playing
   song's `key` and `guide` (`realtime/player.ts`) are refused from any other socket, the sender alone
-  told why (`player:stale` with `singerOnly`). The transport (play, pause, skip, restart, seek) stays with everyone.
+  told why (`player:stale` with `singerOnly`). The transport (play, pause, skip, restart) stays with everyone; a
+  `seek` is the host's alone, verified at the frame (`actorIsHost`), and anyone else's is ignored.
 - **Plain HTTP.** Anyone sniffing an open Wi-Fi can copy any cookie, the host's included. The fix is an HTTPS
   reverse proxy, documented in the README rather than shipped.
 - **A `role=worker` socket needs core's token**, which core makes on first boot when `ENCORE_WORKER_TOKEN` is
