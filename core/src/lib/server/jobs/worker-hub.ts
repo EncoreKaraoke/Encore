@@ -401,7 +401,7 @@ export class WorkerHub {
 	 *  queued leaks. */
 	#unservableSince = new Map<string, number>();
 	/** `makeSecPerAudioSec` per source, at most a minute old: a search runs on every debounced keystroke. */
-	#makeRates = new Map<string, { at: number; rate: number | null }>();
+	#makeRates = new Map<string, { at: number; rate: number }>();
 	/** Per-job decision trails from `job:state`, bounded. Flushed to the attempt ledger on completion. */
 	#trails = new Map<string, Array<Record<string, unknown>>>();
 	/** What the room was last told by `canMake()` and `canFetch()`. TRUE at boot, inside the grace: after a core restart
@@ -571,7 +571,8 @@ export class WorkerHub {
 
 	/** Work per second of audio a fresh pick of `source` would take (proposal 45): the fetch for YouTube, then the
 	 *  separation on the engine and model the room would ask for now, then the align. Null without history for every
-	 *  step. Cached for a minute. It is the make time alone, not the wait behind other songs. */
+	 *  step. A rate is cached for a minute; "no history" is not, or the first song made would say nothing for a minute.
+	 *  It is the make time alone, not the wait behind other songs. */
 	makeSecPerAudioSec(source: 'youtube' | 'local'): number | null {
 		const now = this.#d.now();
 		const hit = this.#makeRates.get(source);
@@ -585,7 +586,7 @@ export class WorkerHub {
 					ledger.recentReady('align', ETA_SAMPLE)
 				])
 			: null;
-		this.#makeRates.set(source, { at: now, rate });
+		if (rate != null) this.#makeRates.set(source, { at: now, rate });
 		return rate;
 	}
 
