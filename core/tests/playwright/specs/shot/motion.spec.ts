@@ -12,6 +12,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import {
+	backToSongs,
 	goOffline,
 	openBrowseFromHome,
 	openQueue,
@@ -158,10 +159,10 @@ function otherTab(kind: 'left' | 'adopted', width: number): Make {
 				const loaded = page.waitForEvent('load');
 				await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 				await loaded;
-				await page.locator('.me-name').first().waitFor();
+				await page.locator('.me-name').first().waitFor({ state: 'attached' });
 			}
 		},
-		subject: kind === 'left' ? '.join-main' : '.me-name',
+		subject: kind === 'left' ? '.join-main' : '.me-cluster',
 		filmMs: 1_500,
 		observe: (page) =>
 			page.evaluate(() => ({
@@ -1000,7 +1001,6 @@ function songDidntPlay(width: number): Make {
 				await mayaThenTheo(ph);
 				const page = await asSinger(browser, world, opts, ph.theo, width);
 				await page.goto('/');
-				await page.getByRole('link', { name: 'Library' }).click();
 				await expect(page.locator(SEL.npStripTitle)).toContainText(/caroline/i);
 				await page.evaluate(() => document.fonts.ready.then(() => true));
 				return page;
@@ -1049,12 +1049,12 @@ function singWiden(width: number): Make {
 				await page.goto('/');
 				await openBrowseFromHome(page);
 				await page.locator(SEL.search).fill(track.title);
-				await page.getByRole('button', { name: 'All: search everything' }).waitFor({ timeout: 30_000 });
+				await page.getByRole('button', { name: 'Everywhere: search all of YouTube' }).waitFor({ timeout: 30_000 });
 				await page.evaluate(() => document.fonts.ready.then(() => true));
 				return page;
 			},
 			trigger: async (page) => {
-				await page.getByRole('button', { name: 'All: search everything' }).click();
+				await page.getByRole('button', { name: 'Everywhere: search all of YouTube' }).click();
 			},
 			only: '.find-row, .find-row *',
 			subject: '.find-row',
@@ -1063,7 +1063,7 @@ function singWiden(width: number): Make {
 					(row) => ({
 						findRow: document.querySelector('.find-row')?.getBoundingClientRect().toJSON() ?? null,
 						rows: document.querySelectorAll(row).length,
-						widenOffered: !!document.querySelector('button[aria-label="All: search everything"]')
+						widenOffered: !!document.querySelector('button[aria-label="Everywhere: search all of YouTube"]')
 					}),
 					SEL.songRow
 				)
@@ -1078,7 +1078,7 @@ function singSpotlight(width: number): Make {
 		let maya: Page | undefined;
 		return {
 			name: `phone-sing-spotlight-${width}`,
-			what: `Phone ${width}: tapping the Sing tab from Queue, the search Spotlight fades in from scale(.98) over --motion-base`,
+			what: `Phone ${width}: back to Songs from Queue, the search Spotlight fades in from scale(.98) over --motion-base`,
 			stepMs: 12,
 			scale: 1,
 			columns: 6,
@@ -1092,53 +1092,11 @@ function singSpotlight(width: number): Make {
 				return page;
 			},
 			trigger: async (page) => {
-				await page.locator(SEL.tab).filter({ hasText: 'Sing' }).first().click();
+				await backToSongs(page);
 				await page.locator('.find-row .spotlight').waitFor({ state: 'attached' });
 			},
 			only: '.find-row .spotlight',
 			subject: '.find-row .spotlight'
-		};
-	};
-}
-
-/** The Library tab's filter Spotlight (#1434) as a guest taps Library from Queue: Sing's own `spot-in`, the tab's only
- *  motion. Its library is served from a fixture, so three ready rows need no worker. */
-function librarySpotlight(width: number): Make {
-	return (browser, world) => {
-		let maya: Page | undefined;
-		return {
-			name: `phone-library-spotlight-${width}`,
-			what: `Phone ${width}: tapping the Library tab from Queue, the filter Spotlight fades in from scale(.98) over --motion-base`,
-			stepMs: 12,
-			scale: 1,
-			columns: 6,
-			open: async (opts) => {
-				maya ??= await world.openPhone(`Lib${++joins}`);
-				const page = await asSinger(browser, world, opts, maya, width);
-				if (width === 320) await page.setViewportSize({ width, height: 568 });
-				const library = ['Neon Rain', 'Paper Moons', 'Velvet'].map((title, i) => ({
-					id: `fx${i}`,
-					source: 'youtube',
-					sourceRef: `fx-${i}`,
-					title,
-					artist: 'Harbor Lights',
-					durationSec: 200,
-					stemStatus: 'ready',
-					lyricsStatus: 'ready',
-					instrumentalRef: `derived/stems/fx${i}-instrumental.flac`
-				}));
-				await page.route('**/api/library', (r) => r.fulfill({ json: { library, tags: {}, processing: [] } }));
-				await page.goto('/queue');
-				await openQueue(page);
-				await page.evaluate(() => document.fonts.ready.then(() => true));
-				return page;
-			},
-			trigger: async (page) => {
-				await page.locator(SEL.tab).filter({ hasText: 'Library' }).first().click();
-				await page.locator('.library-page .field-slot .spotlight').waitFor({ state: 'attached' });
-			},
-			only: '.library-page .field-slot .spotlight',
-			subject: '.library-page .field-slot .spotlight'
 		};
 	};
 }
@@ -1303,8 +1261,6 @@ const SCENARIOS: Record<string, Make> = {
 	'phone-sing-widen-320': singWiden(320),
 	'phone-sing-spotlight-390': singSpotlight(390),
 	'phone-sing-spotlight-320': singSpotlight(320),
-	'phone-library-spotlight-390': librarySpotlight(390),
-	'phone-library-spotlight-320': librarySpotlight(320),
 	'phone-song-didnt-play-390': songDidntPlay(390),
 	'phone-song-didnt-play-320': songDidntPlay(320),
 	'tv-copy-chip-wake': tvCopyChip('wake'),
@@ -1418,7 +1374,6 @@ const SCENARIOS: Record<string, Make> = {
 				await mayaThenTheo(ph);
 				const page = await asSinger(browser, world, opts, ph.theo);
 				await page.goto('/');
-				await page.getByRole('link', { name: 'Library' }).click();
 				await expect(page.locator(SEL.npStripTitle)).toContainText(/caroline/i);
 				await page.evaluate(() => document.fonts.ready.then(() => true));
 				return page;

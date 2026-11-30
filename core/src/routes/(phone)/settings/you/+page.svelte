@@ -524,6 +524,12 @@
 			</AlertDialog.Root>
 		</div>
 	</section>
+	<!-- The avatar opens You (#1475), so the room's settings are a door from here. -->
+	<div class="rows doors">
+		<a class="door" href={resolve(SETTINGS_SCOPES.room.href)}>
+			<Icon name="gear" /><span>{SETTINGS_SCOPES.room.label}</span><Icon name="chevron-right" />
+		</a>
+	</div>
 </SettingsScope>
 
 <style>

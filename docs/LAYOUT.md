@@ -29,7 +29,7 @@ state it before anything else:
 - `src/lib/components/ui/` — **vendored.** The `shadcn-svelte` copy-in target. Reorganising this directory is
   forbidden (§3). Its own [README](../core/src/lib/components/ui/README.md) carries the rules for editing it.
 - `src/lib/ui/` — **authored.** Encore's own primitives, including the phone chrome (`NowPlayingStrip.svelte`,
-  `TabBar.svelte`).
+  `QueueSheet.svelte`, `PhoneHeader.svelte`).
 
 Read it as _vendored_ vs _ours_, never as _the ui library_ vs _our ui_. Neither name predicts its contents,
 which is why the rule has to be written here rather than inferred.

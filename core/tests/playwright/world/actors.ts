@@ -45,14 +45,14 @@ export async function openBrowseFromHome(page: Page, { timeout = DEFAULT_TIMEOUT
 	// nothing to CLICK — the field is the first element in the home column, so the rest of this WAITS. Three
 	// distinct waits, so a failure says which half is missing.
 	await page.locator(SEL.dock).first().waitFor({ state: 'attached', timeout });
-	// A phone left on another tab (`transportTap` leaves it on Queue) takes the Sing tab back, as a guest would.
+	// A phone left on /queue (`transportTap` leaves it there) goes back to Songs, as a guest would: the sheet is
+	// closed first, then the header's back arrow.
 	const path = new URL(page.url()).pathname;
 	if (path !== '/') {
-		// Only a phone a helper took to /queue: anywhere else, a product step that should land on Sing did not.
-		if (!(leftForQueue.has(page) && path === '/queue')) throw new Error(`openBrowseFromHome: not on Sing but ${path}`);
+		// Only a phone a helper took to /queue: anywhere else, a product step that should land on Songs did not.
+		if (!(leftForQueue.has(page) && path === '/queue')) throw new Error(`openBrowseFromHome: not on Songs but ${path}`);
 		leftForQueue.delete(page);
-		await page.locator(SEL.tab).filter({ hasText: 'Sing' }).first().click({ timeout });
-		await page.waitForURL((url) => url.pathname === '/', { timeout });
+		await backToSongs(page, { timeout });
 	}
 	await page.locator(SEL.findBox).first().waitFor({ state: 'attached', timeout });
 	await page.locator(SEL.search).first().waitFor({ state: 'attached', timeout });
@@ -79,11 +79,12 @@ export async function openQueue(page: Page, { timeout = DEFAULT_TIMEOUT }: StepO
 		await page.locator(SEL.queueSheet).waitFor({ state: 'detached', timeout });
 	}
 	if (new URL(page.url()).pathname !== '/queue') {
+		// The now-line is the dock's link to /queue; with nothing to name it is the idle line, so go by URL then.
 		const link = page.locator(SEL.npStripLink);
 		if (await presentWithin(link)) {
 			await link.first().click({ timeout });
 		} else {
-			await page.locator(SEL.tab).filter({ hasText: 'Queue' }).first().click({ timeout });
+			await page.goto('/queue');
 		}
 		await page.waitForURL((url) => url.pathname === '/queue', { timeout });
 	}
@@ -95,7 +96,22 @@ export async function openQueue(page: Page, { timeout = DEFAULT_TIMEOUT }: StepO
 	await page.locator(SEL.pageHeading).first().waitFor({ state: 'attached', timeout });
 }
 
-/** Open the Queue sheet from the dock's grab handle, on whatever tab the phone is on (#1475). */
+/** From /queue back to Songs by the header's arrow (no tab bar since #1475), closing the sheet first. */
+export async function backToSongs(page: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
+	if ((await page.locator(SEL.queueSheet).count()) > 0) {
+		await page.keyboard.press('Escape');
+		await page.locator(SEL.queueSheet).waitFor({ state: 'detached', timeout });
+	}
+	await page.locator(SEL.backToSongs).first().click({ timeout });
+	await page.waitForURL((url) => url.pathname === '/', { timeout });
+}
+
+/** Pick one of Songs' chips with an empty box: Ready (the shelf), All or Your songs. */
+export async function pickShelf(page: Page, name: 'Ready' | 'All' | 'Your songs'): Promise<void> {
+	await page.locator(SEL.shelfChip).filter({ hasText: name }).first().click();
+}
+
+/** Open the Queue sheet from the dock's grab handle, on whatever page the phone is on (#1475). */
 export async function openSheet(page: Page): Promise<void> {
 	const key = page.locator(SEL.sheetKey);
 	if ((await key.getAttribute('aria-expanded')) !== 'true') await key.click();

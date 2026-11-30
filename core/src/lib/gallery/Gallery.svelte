@@ -8,7 +8,6 @@
 	import GuidingTrack from '$lib/components/GuidingTrack.svelte';
 	import RangeBar from '$lib/components/RangeBar.svelte';
 	import NowPlayingStrip from '$lib/ui/NowPlayingStrip.svelte';
-	import TabBar from '$lib/ui/TabBar.svelte';
 	import { Button } from '$lib/components/ui/button';
 	/* THE PRIMITIVES, imported so the gallery can show them. See the `Primitives` section below for why
 	   their ABSENCE was the defect: `ui/README.md` closes with "Look at it. The four worst defects of the
@@ -577,30 +576,6 @@
 				queueCount={1}
 				connected={false}
 			/>
-		</div>
-	</div>
-
-	<h2 class="section">TabBar · each tab current</h2>
-	<!-- FOUR FRAMES FOR THREE TABS. The fourth is the one a source read gets wrong: `isCurrent` is an EXACT match for
-			`/` and a prefix match for the rest, because `startsWith('/')` is true of every path and would light Sing
-			everywhere. `/settings` is not a tab at all, so NO tab lights — and `/song/[mediaId]`, reached only from /queue's now-playing card,
-			is deliberately the same. Held to 390px for the same reason as the strip: the tracks are `1fr` each. -->
-	<div style="display:grid;grid-template-columns:minmax(0,390px);gap:20px;">
-		<div>
-			<p class="caption">On the Sing tab</p>
-			<TabBar pathname="/" />
-		</div>
-		<div>
-			<p class="caption">On the Queue tab</p>
-			<TabBar pathname="/queue" />
-		</div>
-		<div>
-			<p class="caption">On the Library tab</p>
-			<TabBar pathname="/library" />
-		</div>
-		<div>
-			<p class="caption">On /settings — a non-tab surface, so no tab lights at all</p>
-			<TabBar pathname="/settings" />
 		</div>
 	</div>
 

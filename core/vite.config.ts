@@ -35,11 +35,12 @@ export default defineConfig(({ command }) => ({
 				// Force Svelte 5 runes mode project-wide (except node_modules libs).
 				runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
 			},
-			// The toaster loads on the first toast (#1309), and the Queue sheet with the Queue page inside it on the first
-			// open (#1475), but SvelteKit links a lazy component's CSS file up front on every route that imports it, so
-			// their styles ride in their JS chunks instead and arrive with them. A cold /queue still gets them in the head.
+			// The toaster loads on the first toast (#1309), the Queue sheet with the Queue page inside it on the first open,
+			// Songs' Ready shelf on its first show, and the join screen only for a phone that has not joined (#1475), but
+			// SvelteKit links a lazy component's CSS file up front on every route that imports it, so their styles ride in
+			// their JS chunks instead and arrive with them. A cold /queue still gets them in the head.
 			dynamicCompileOptions: ({ filename }) =>
-				/[/\\](svelte-sonner|ui[/\\]sonner)[/\\]|[/\\]ui[/\\]QueueSheet\.svelte$|[/\\]\(phone\)[/\\]queue[/\\]\+page\.svelte$/.test(
+				/[/\\](svelte-sonner|ui[/\\]sonner)[/\\]|[/\\](ui[/\\]QueueSheet|components[/\\](LibraryShelf|ManageRow|JoinLanding|ColourRing))\.svelte$|[/\\]\(phone\)[/\\]queue[/\\]\+page\.svelte$/.test(
 					filename
 				)
 					? { css: 'injected' }

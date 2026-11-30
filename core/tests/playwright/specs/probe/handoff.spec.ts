@@ -9,7 +9,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openQueue, queueReady, readySong, transportTap } from '../../world/actors';
+import { backToSongs, openQueue, queueReady, readySong, transportTap } from '../../world/actors';
 import { serverPlayback } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
@@ -234,9 +234,9 @@ async function keyGuideRoom(world: World, holdable = false): Promise<{ maya: Pag
 			if (!on) for (const m of queue.splice(0)) toMaya!(m);
 		};
 	}
-	await maya.getByRole('link', { name: 'Queue' }).click();
+	await openQueue(maya);
 	await expect(maya.locator('.deck .ctl')).toBeVisible();
-	await theo.getByRole('link', { name: 'Queue' }).click();
+	await openQueue(theo);
 	await expect(theo.locator(SEL.npStripTitle)).toContainText(/caroline/i);
 	return { maya, theo };
 }
@@ -309,8 +309,8 @@ test('a stale restart on your own new turn: its notice shows on top of the "Youâ
 		const toast = theo
 			.locator('[data-sonner-toast]')
 			.filter({ hasText: 'A new song just started. Tap again to restart it.' });
-		// The tap was on Queue, where the card says it; on Sing the same turn is a flood, and the notice must show on it.
-		await theo.locator(SEL.tab).filter({ hasText: 'Sing' }).first().click();
+		// The tap was on Queue, where the card says it; on Songs the same turn is a flood, and the notice must show on it.
+		await backToSongs(theo);
 		await expect(sheet).toBeVisible({ timeout: 2_000 });
 		await expect(toast).toBeVisible({ timeout: 2_000 });
 		// Let the toast's own entrance settle before measuring.

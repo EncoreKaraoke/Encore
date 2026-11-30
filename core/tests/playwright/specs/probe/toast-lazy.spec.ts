@@ -2,6 +2,7 @@
 // offline under the service worker, and on a first visit whose toaster chunk fails once (from the #1394 review).
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong, goOffline } from '../../world/actors';
+import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import type { Browser, Page } from '@playwright/test';
 
@@ -110,13 +111,14 @@ test('cold load: the first toast shows at once, lasts, and Undo works', async ({
 	}
 });
 
-test('a toast fired just before a tab change still shows on the next tab', async ({ world }) => {
+test('a toast fired just before a page change still shows on the next page', async ({ world }) => {
 	const worker = await startFakeWorker(world);
 	try {
 		const host = await hostOnManage(world);
 		await openManage(host);
 		await deleteFirst(host);
-		await host.locator('.tabs .tab').filter({ hasText: 'Queue' }).first().click();
+		// The dock's now-line, the one in-app link from Songs to /queue now there is no tab bar (#1475).
+		await host.locator(SEL.npStripLink).first().click();
 		await expect(host).toHaveURL(/\/queue$/);
 		await expect(host.getByText(/deleted/).first()).toBeVisible({ timeout: 3000 });
 	} finally {

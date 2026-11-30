@@ -7,7 +7,7 @@ import { test, expect } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue, queueReady, readySong, transportTap } from '../../world/actors';
+import { backToSongs, openBrowseFromHome, openQueue, queueReady, readySong, transportTap } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
 const SECS = 60;
@@ -63,9 +63,9 @@ test('a song ahead finishing being made takes On deck, and Theo is told once, on
 		// Maya's song reaches its last 30 s: Theo's heads-up buzzes, once.
 		await expect(theo.locator(`.deck.heads-up ${ON_DECK}`)).toBeVisible({ timeout: 60_000 });
 		await expect.poll(buzzes).toBe(1);
-		// Theo goes to another tab on the smallest phone: the line must reach him there, clear of the dock (IN-04).
+		// Theo goes back to Songs on the smallest phone: the line must reach him there, clear of the dock (IN-04).
 		await theo.setViewportSize({ width: 320, height: 568 });
-		await theo.locator(SEL.tab).filter({ hasText: 'Library' }).first().click();
+		await backToSongs(theo);
 		await expect(theo.locator(TOAST)).toHaveCount(0);
 		await shoot('before', { tv, maya, theo, ana });
 		// Count every time the line is SAID: sonner updates a toast in place by id, so a count of nodes cannot.

@@ -41,9 +41,9 @@ test('UI-11: a message about a song names it as the TV does, not by its raw uplo
 	expect(link.titleOf('m2')).toBe('raw upload');
 });
 
-test('UI-11: the Sing tab and Library toast take their titles from the same place', () => {
+test('UI-11: Songs and its Ready shelf toast take their titles from the same place', () => {
 	expect(read('src/routes/(phone)/+page.svelte')).toContain('room.titleOf(mediaId)');
-	expect(read('src/routes/(phone)/library/+page.svelte')).toContain('songDisplay(m).title');
+	expect(read('src/lib/components/LibraryShelf.svelte')).toContain('songDisplay(m).title');
 });
 
 test('UI-13: one error sink, in the phone layout, and no route registers its own', () => {
@@ -55,7 +55,7 @@ test('UI-13: one error sink, in the phone layout, and no route registers its own
 	for (const route of [
 		'src/routes/(phone)/+page.svelte',
 		'src/routes/(phone)/queue/+page.svelte',
-		'src/routes/(phone)/library/+page.svelte',
+		'src/lib/components/LibraryShelf.svelte',
 		'src/routes/(phone)/song/[mediaId]/+page.svelte'
 	]) {
 		expect(read(route)).not.toContain('room.onError(');

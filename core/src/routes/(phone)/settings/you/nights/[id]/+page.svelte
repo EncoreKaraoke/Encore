@@ -139,10 +139,10 @@
 		display: flex;
 		flex-direction: column;
 		/* The dock's height is reserved INSIDE the story, under the footer: without it the page ended behind the dock, so
-		   at full scroll the sticky footer sat over the last setlist row (#1281 review). 91px is the layout's own seed
+		   at full scroll the sticky footer sat over the last setlist row (#1281 review). 45px is the layout's own seed
 		   for --dock-h, which lands after hydration: a 0 fallback made the centred slide jump on a cold load. */
 		min-height: 100dvh;
-		padding-bottom: var(--dock-h, 91px);
+		padding-bottom: var(--dock-h, 45px);
 		color: var(--on-spot);
 	}
 	/* The flood is a layer, so lighting the phone is an opacity change (the Spotlight rule: transform and opacity only).
@@ -293,7 +293,7 @@
 	/* Sticky above the dock, so on a long night Save stays on screen while the setlist scrolls under it (tenet 4). */
 	.foot {
 		position: sticky;
-		bottom: var(--dock-h, 91px);
+		bottom: var(--dock-h, 45px);
 		z-index: 2;
 		padding: var(--step-16);
 		background: var(--spot);

@@ -33,7 +33,6 @@
 	/* Static imports: this layout is phone-only, so its CSS and JS never reach /tv, /admin or /metrics, and a
 	   lazy `import()` would only add a fetch before the dock can paint. */
 	import NowPlayingStrip from '$lib/ui/NowPlayingStrip.svelte';
-	import TabBar from '$lib/ui/TabBar.svelte';
 	import { watchKeyboard } from '$lib/keyboard';
 	import { isHostPhone } from '$lib/stores/host';
 	import type { Toaster as ToasterComponent } from '$lib/components/ui/sonner';
@@ -419,10 +418,10 @@
 	   so "Reconnecting…" still shows on a network that never lets the socket up. */
 	const showChrome = $derived(status === 'joined' && (synced || offline));
 	/* NOTHING ON A JOIN SCREEN until the link has an answer or PENDING_GRACE_MS has passed: a blank first frame is not a
-	   layout shift, and a joined shell that is then pulled away for the join screen was (CLS 0.055). ONLY the three
-	   tabs that branch on the link's status: every other page (`/stats`, `/settings`, `/song/…`) renders the same for
-	   either answer and ships its content in the server's HTML, which a blanket gate emptied. */
-	const JOIN_SCREENS = ['/', '/queue', '/library'];
+	   layout shift, and a joined shell that is then pulled away for the join screen was (CLS 0.055). ONLY Songs and
+	   the Queue, which branch on the link's status: every other page (`/stats`, `/settings`, `/song/…`) renders the
+	   same for either answer and ships its content in the server's HTML, which a blanket gate emptied. */
+	const JOIN_SCREENS = ['/', '/queue'];
 	const showPage = $derived(
 		!JOIN_SCREENS.includes(page.url.pathname) || status === 'joined' || status === 'not-joined' || placeholder
 	);
@@ -447,7 +446,8 @@
 	   harness hardens to a throw rather than letting a fabricated zero pass. No unit test mounts this layout today.
 	   One that does will need a layout engine, and that is the constraint to honour rather than work around — the
 	   strip's own presence is reactive, so the binding re-runs, which is exactly the shape the harness objects to. */
-	let dockH = $state(91);
+	// The strip's measured row at 390x844 since the tab bar went (#1475); was 91 with it.
+	let dockH = $state(45);
 	$effect(() => {
 		if (!showChrome) return;
 		document.documentElement.style.setProperty('--dock-h', `${dockH}px`);
@@ -556,10 +556,7 @@
 </div>
 
 {#if showChrome}
-	<!-- ONE FIXED CONTAINER HOLDING BOTH, not two separately-fixed elements. The tab bar composes the home-indicator
-		inset and the strip composes none, which only works if the strip is stacked ON the tab bar in normal flow
-		inside a single positioned parent — two fixed siblings would each need their own inset arithmetic and would
-		disagree the moment one of them changed height. -->
+	<!-- The one bar: the strip, or the keyboard's line. No tab bar (#1475): Songs is `/`, the Queue is the sheet. -->
 	<div class="dock" class:kb={keyboard} bind:clientHeight={dockH}>
 		<!-- KEYBOARD UP (#1475): the line is the dock. Inline, and the strip and tabs unmounted rather than hidden by a
 			rule, so it costs no stylesheet bytes on every phone tab; the sheet closes with it, and the cheer tray would. -->
@@ -601,7 +598,6 @@
 				sheetOpen={sheetOpen}
 				onsheet={() => (sheetOpen ? closeSheet() : void openSheet())}
 			/>
-			<TabBar pathname={page.url.pathname} />
 		{/if}
 	</div>
 	{#if sheetOpen && sheetParts}
@@ -692,6 +688,9 @@
 		/* The chrome spans the viewport but its CONTENT aligns with the column above it, or the transport sits under
 		   the page's trailing margin on a wide screen while the rows it controls sit inboard. */
 		justify-items: center;
+		/* The home-indicator inset, under the strip: the app's bottom-most element since the tab bar went (#1475). */
+		padding-block-end: env(safe-area-inset-bottom);
+		background: var(--role-ground);
 	}
 
 	.dock > :global(*) {

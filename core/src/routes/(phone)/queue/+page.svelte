@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* THE QUEUE TAB, and the home for everything the now-playing sheet held before it was deleted.
-	   See docs/FRONTEND.md#the-three-tabs for the architecture. The short version: Encore's now-playing surface is
+	   See docs/FRONTEND.md#songs-and-the-queue for the architecture. The short version: Encore's now-playing surface is
 	   the TELEVISION, so the phone never needed a multi-snap sheet — it needed a queue with the live controls on top
 	   of it. This is the screen you are already on to see whose turn is next, which is where a guest reaching for
 	   "turn the guide vocal down" actually is.
@@ -274,7 +274,7 @@
 	}
 	/* Reordering is a LIVE SORT with no mode: `liveSortTarget` both places the rows and decides the commit, so a
 	   release cannot land somewhere the guest did not see. The single-pointer alternative (SC 2.5.7 / 2.1.1) is
-	   Arrow Up/Down on the grip. See $lib/reorder-mode and docs/FRONTEND.md#the-three-tabs. */
+	   Arrow Up/Down on the grip. See $lib/reorder-mode and docs/FRONTEND.md#songs-and-the-queue. */
 	let movingId = $state<string | null>(null);
 	let dragging = $state(false);
 	let dragY = $state(0);
@@ -710,7 +710,7 @@
 	`me`, it flashed on every cold load and stayed for good when /api/me failed for any reason; until the link has an
 	answer the tab shows its own grey rows (`RoomPending`). -->
 {#if me}
-	<PhoneHeader title="Queue" me={me} />
+	<PhoneHeader title="Queue" me={me} back />
 
 	<!-- `--row-h` is the dragged row's measured height, published for the neighbours' transform to read: a
 	shifted row slides by exactly one row rather than by a guess. Measured once at press time and 0 otherwise. -->
@@ -927,7 +927,7 @@
 		</main>
 	{/await}
 {:else}
-	<PhoneHeader title="Queue" me={me} />
+	<PhoneHeader title="Queue" me={me} back />
 	<main><RoomPending unreachable={status === 'unreachable'} /></main>
 {/if}
 

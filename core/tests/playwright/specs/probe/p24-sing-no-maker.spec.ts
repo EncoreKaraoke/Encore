@@ -78,14 +78,9 @@ async function dropHoldsStill(p: Page, stop: () => Promise<void>): Promise<void>
 	await expect(sings(p), 'gone once the grace has passed, with no new search').toHaveCount(0, {
 		timeout: AFTER_GRACE_MS
 	});
-	const seeAll = p.getByRole('link', { name: 'See all ready songs' });
-	await expect(seeAll).toBeVisible();
 	await p.waitForTimeout(500); // past any trailing frame
 	expect(await shifted(p), 'nothing moved under the guest when the maker dropped').toBe(0);
 	expect(await rowTops(p), 'every row where it was').toEqual(before);
-	const lastRow = await p.locator(SEL.songRow).last().boundingBox();
-	const link = await seeAll.boundingBox();
-	expect(link!.y, 'the link sits below the rows').toBeGreaterThanOrEqual(lastRow!.y + lastRow!.height);
 }
 
 async function search(p: Page, q: string, path = '/?source=local'): Promise<void> {
@@ -111,7 +106,7 @@ test('no worker from the start: the tab says only ready songs play, and unmade r
 	await shoot(maya, 'sing-search-no-maker');
 });
 
-test('a worker dropping mid-night: Sing buttons go after the grace, "See all ready songs" opens them, and back', async ({
+test('a worker dropping mid-night: Sing buttons go after the grace, the Ready shelf has them, and back', async ({
 	world
 }) => {
 	test.setTimeout(240_000);
@@ -137,10 +132,9 @@ test('a worker dropping mid-night: Sing buttons go after the grace, "See all rea
 		await maya.setViewportSize({ width: 320, height: 568 });
 		await maya.waitForTimeout(500);
 		await dropHoldsStill(maya, () => worker.stop());
-		const seeAll = maya.getByRole('link', { name: 'See all ready songs' });
-		await seeAll.click();
-		await expect(maya).toHaveURL(/\/library/);
-		for (const title of ready) await expect(maya.getByText(title).first()).toBeVisible();
+		// The ready songs are the Ready chip's, one clear of the box away (the "See all ready songs" link went, #1475).
+		await maya.locator(SEL.clearSearch).click();
+		for (const title of ready) await expect(maya.locator('.shelf').getByText(title).first()).toBeVisible();
 	} finally {
 		await worker.stop();
 	}

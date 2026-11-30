@@ -245,8 +245,8 @@ for (const scenario of ['failing stems', 'no worker'] as const) {
 						await expect
 							.poll(() => screens(tv, maya, theo), { timeout: AGREE_MS, message: 'a reload lost the verdict' })
 							.toEqual(expected);
-						// The Library tab, with nothing made yet, must not promise to make one either.
-						await theo.goto(new URL('/library', world.baseURL).href);
+						// Songs' Ready shelf, with nothing made yet, must not promise to make one either.
+						await theo.goto(new URL('/', world.baseURL).href);
 						// Visible, not just present: both wordings share one reserved box and only the verdict's is shown.
 						await expect(theo.getByText("Can't make new karaoke right now.", { exact: true })).toBeVisible({
 							timeout: AGREE_MS

@@ -462,12 +462,9 @@ test('T5 · there is NO transport at all when there is nothing to play', async (
 		).toBe(0);
 		expect(
 			await phone.locator(SEL.dock).count(),
-			'T5c: the dock must survive the strip standing down — it is the fixed container the tab bar lives in'
+			'T5c: the dock must survive the strip standing down — it holds the bottom of the screen on a drained room'
 		).toBe(1);
-		expect(
-			await phone.locator(SEL.tabBar).count(),
-			'T5d: the tab bar must still hold the bottom of the screen on a drained room'
-		).toBe(1);
+		expect(await phone.locator(SEL.sheetKey).count(), 'T5d: the Queue is still one tap away on a drained room').toBe(1);
 		// The stage agrees: with nothing current there is no media element left to command.
 		const stageNow = await readStage(tv);
 		expect(

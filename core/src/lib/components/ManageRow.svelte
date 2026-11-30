@@ -1,5 +1,5 @@
 <script lang="ts">
-	/* A Library row in the host's Manage mode, with its song sheet. Host only; see docs/FRONTEND.md#the-library-page. */
+	/* A Ready shelf row in the host's Manage mode, with its song sheet. Host only; see docs/FRONTEND.md#the-ready-shelf. */
 	import { DELETE_UNDO_MS, songDisplay, type LibrarySizes, type Media } from '$lib/contract';
 	import { formatBytes } from '$lib/library-browse';
 	import { Button } from '$lib/components/ui/button';

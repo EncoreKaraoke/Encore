@@ -46,7 +46,7 @@ test('the three hosts of the landscape claw-back are named by RULE, and all thre
 	// drops it, this reds — which is the check the line numbers were never able to perform.
 	const hosts = [
 		'routes/(phone)/+page.svelte',
-		'routes/(phone)/library/+page.svelte',
+		'lib/components/LibraryShelf.svelte',
 		// The settings host is the SHELL, not a route: `/settings` is three scope routes now and the grid the arm acts
 		// on is declared once, in the component all three wear.
 		'lib/ui/SettingsScope.svelte'
@@ -64,7 +64,7 @@ test('the three hosts of the landscape claw-back are named by RULE, and all thre
 	for (const h of hosts.filter((f) => f !== SETTINGS_SHELL)) {
 		expect(readFileSync(at(`src/${h}`), 'utf8')).toContain(CLAWBACK);
 	}
-	const library = readFileSync(at('src/routes/(phone)/library/+page.svelte'), 'utf8');
+	const library = readFileSync(at('src/lib/components/LibraryShelf.svelte'), 'utf8');
 	expect(library).toContain('.refine .grouphead');
 	// Settings is the exception the notes call out: it spends the rung as a grid gap, so its arm moves `.panel`'s
 	// row-gap instead of a `.grouphead` margin.
@@ -94,13 +94,12 @@ test('the Sing tab renders no library shelf, so it reads no viewport width in JS
 	// because app.css's own `--bp-*` note names them.
 	expect(readFileSync(at('src/app.css'), 'utf8')).toMatch(/--bp-lg:\s*1200px;/);
 	expect(readFileSync(at('src/app.css'), 'utf8')).toContain('@media (min-width: 1200px)');
-	expect(readFileSync(at('src/routes/(phone)/library/+page.svelte'), 'utf8')).toContain('@media (min-width: 1200px)');
 	// And the doc's own section says the same. The negative is kept from the retired test: that exact sentence is the
 	// one that was wrong, and reviving it would be wrong twice over now.
 	const frontend = readFileSync(at('../docs/FRONTEND.md'), 'utf8');
 	expect(frontend).not.toContain('a SHELF of `LIBRARY_SHELF` rows (eight');
 	const start = frontend.indexOf('### The Sing tab');
-	const end = frontend.indexOf('### The library page');
+	const end = frontend.indexOf('### The Ready shelf');
 	expect(start).toBeGreaterThan(-1);
 	expect(end).toBeGreaterThan(start);
 	// A past-tense mention of where the rows went is fine; a live claim that `/` caps a shelf is not.

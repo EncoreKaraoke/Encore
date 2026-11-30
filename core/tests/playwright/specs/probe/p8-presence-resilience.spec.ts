@@ -42,7 +42,7 @@
 // cannot, so the condition is checked earlier and louder than a probe step could.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
-import { goOffline, openBrowseFromHome, openQueue, queueReady, readySong } from '../../world/actors';
+import { backToSongs, goOffline, openBrowseFromHome, openQueue, queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
@@ -188,12 +188,9 @@ async function toQueueTab(page: Page): Promise<void> {
 	await openQueue(page);
 }
 
-/** To the SING tab, which is where the search field is, by clicking its tab when the phone is elsewhere. */
+/** To Songs, which is where the search field is, by /queue's back arrow when the phone is elsewhere. */
 async function toSingTab(page: Page): Promise<void> {
-	if (new URL(page.url()).pathname !== '/') {
-		await page.locator(SEL.tab).filter({ hasText: 'Sing' }).first().click();
-		await page.waitForURL((url) => url.pathname === '/', { timeout: 15_000 });
-	}
+	if (new URL(page.url()).pathname !== '/') await backToSongs(page, { timeout: 15_000 });
 	await openBrowseFromHome(page);
 }
 

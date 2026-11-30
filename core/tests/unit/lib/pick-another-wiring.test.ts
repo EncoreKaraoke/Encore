@@ -48,9 +48,9 @@ test("the swap dismisses the dead song's notice by its id, and no other notice",
 });
 
 test('with no maker, the idle Sing tab drops the promise to make karaoke for any song', () => {
-	// The join screen on `/` keeps the plain title; the Sing tab and Pick another get their own.
+	// The join screen on `/` keeps the plain title; Songs and Pick another get their own.
 	expect(home).toContain(
-		"{status === 'not-joined' ? 'Encore' : replacing ? 'Pick another · Encore' : 'Sing · Encore'}"
+		"{status === 'not-joined' ? 'Encore' : replacing ? 'Pick another · Encore' : 'Songs · Encore'}"
 	);
 	// The "Ready only" chip waits for the verdict (library read + first queue sync), beside the field (#1468).
 	// `onlyReady` is no maker OR no fetcher (proposal 24): search results can't be made.
@@ -59,14 +59,12 @@ test('with no maker, the idle Sing tab drops the promise to make karaoke for any
 	expect(home).toContain('verdictKnown = room.libraryLoaded && (room.queue?.synced ?? false);');
 });
 
-const library = readFileSync(at('src/routes/(phone)/library/+page.svelte'), 'utf8');
+const library = readFileSync(at('src/lib/components/LibraryShelf.svelte'), 'utf8');
 const card = readFileSync(at('src/lib/components/ProcessingCard.svelte'), 'utf8');
 
-test('with no maker, the Library tab drops the promise to make karaoke too', () => {
+test('with no maker, the Ready shelf drops the promise to make karaoke too', () => {
 	// Neither line until the first queue sync (the fold `noMaker` reads), both in one reserved cell.
-	expect(library).toMatch(
-		/<span class:shown=\{queueSynced && !noMaker\}\s*>Find a song on the Sing tab and we'll make/
-	);
+	expect(library).toMatch(/<span class:shown=\{queueSynced && !noMaker\}\s*>Pick any song and we'll make/);
 	expect(library).toMatch(/<span class:shown=\{queueSynced && noMaker\}\s*>Can't make new karaoke right now\./);
 	// The link's own verdict, verbatim — the derivation is tested in room-no-maker.test.ts.
 	expect(library).toContain('noMaker = room.noMaker;');

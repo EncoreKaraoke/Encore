@@ -3,6 +3,7 @@
 	import type { QueueEntry, Media, PublicSinger } from '$lib/contract';
 	import type { QueueStore } from '$lib/stores/queue';
 	import { room } from '$lib/stores/room';
+	import { isHostPhone } from '$lib/stores/host';
 	import type { RoomStatus } from '$lib/stores/room';
 	import { failureNoticeId, PENDING_GRACE_MS } from '$lib/stores/room';
 	import RoomPending from '$lib/components/RoomPending.svelte';
@@ -61,12 +62,9 @@
 		new Map()
 	);
 
-	/* THE SING TAB. One job — find a song and put it in the rotation — and exactly two states, with `searchActive`
-	   (a non-empty query) as the sole switch between them: a query shows its result groups, no query shows the idle
-	   state that points back at the field. The queue and the library used to be branches of this same page; they are
-	   TABS now (see docs/FRONTEND.md#the-three-tabs), which is what that branch had always been.
-	   The standing route to /library is the TabBar, not this page: the one link to it left here is inside the
-	   search-found-nothing state, where the library count is news. */
+	/* SONGS (#1475): find a song and put it in the rotation. One box and three chips under it: Ready filters the ready
+	   shelf (once the Library tab), All searches everywhere, Your songs is what you sang and saved. See
+	   docs/FRONTEND.md#songs-and-the-queue. */
 
 	// Mirrored from the room link, not owned here. Optional because an unjoined guest has no queue at all, which
 	// is what every `store?.` call site below reads.
@@ -189,10 +187,8 @@
 		return mediaStatus.get(id);
 	}
 
-	/* An empty box IS the library, so typing filters the world rather than revealing it. NOT a shelf any more and not
-	   a row on this tab: `library` survives for two readers only — `library.length` is what `noRowsState` needs to
-	   decide whether there is anything to go back TO, and `libraryTags` labels a result row that is already yours.
-	   The shelf itself is /library. */
+	/* `library` has two readers here: `library.length` for `noRowsState`, and `libraryTags` to label a result row
+	   that is already yours. The shelf itself is LibraryShelf, under Ready. */
 	let library = $state<Media[]>([]);
 	let libraryTags = $state<Record<string, string[]>>({});
 	let queryEl = $state<HTMLInputElement | null>(null);
@@ -245,6 +241,16 @@
 	let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 	let inflight: AbortController | undefined;
 	const searchActive = $derived(query.trim().length > 0);
+	/* WHICH CHIP, for an empty box: typing searches everything whichever is pressed, and clearing comes back to it. */
+	let shelf = $state<'ready' | 'all' | 'yours'>('ready');
+	const idle = $derived(!searchActive && verdictKnown);
+	// The shelf and whether this phone hosts, together, so the host's Manage arriving moves no row.
+	const shelfParts = () => Promise.all([import('$lib/components/LibraryShelf.svelte'), isHostPhone()]);
+	// All is a search, so pressing it goes to the box.
+	function pickShelf(next: typeof shelf) {
+		shelf = next;
+		if (next === 'all') queryEl?.focus();
+	}
 
 	/* HOW MUCH OF EACH GROUP IS IN THE DOM. One counter per group, because the three answer different questions and
 	   a shared counter would let a long `Needs karaoke` tail decide how many READY songs you can see.
@@ -571,7 +577,7 @@
 	Encore", and Pick another, which opens here from /queue, said so too. -->
 <!-- The join screen is not the Sing tab: a guest who has not joined keeps the layout's plain "Encore". -->
 <svelte:head
-	><title>{status === 'not-joined' ? 'Encore' : replacing ? 'Pick another · Encore' : 'Sing · Encore'}</title
+	><title>{status === 'not-joined' ? 'Encore' : replacing ? 'Pick another · Encore' : 'Songs · Encore'}</title
 	></svelte:head
 >
 
@@ -596,11 +602,7 @@
 	<PhoneHeader me={me} />
 	<main>
 		{#if me}
-			<!-- The field is the FIRST thing on the screen, and not sticky — see the `.findbox` rule for why. ONE
-					CONTROL: the scope menu that sat under it is gone (proposal 21). The library door that used to sit on the field's leading edge is
-					gone with the shelf it labelled — the TabBar's Library tab sits in the fixed dock at the foot of every phone
-					surface, so a second route to the same page from the same screen was one count of the library too
-					many. -->
+			<!-- The field is the FIRST thing on the screen, and not sticky — see the `.findbox` rule for why. -->
 			{#if replacing}
 				<!-- Sing swaps here rather than adds, so the chip says so; its ✕ goes back with the turn as it was. -->
 				<div class="replacing">
@@ -650,14 +652,37 @@
 					<Badge variant="warn">Ready only<span class="vh">: only ready songs can play right now</span></Badge>
 				{/if}
 			</div>
-
-			<!-- TWO STATES, AND THE STRUCTURE SAYS SO: a query, or no query. With no query there is the Spotlight and, if you
-					have any, your songs. While the skeleton is up it is the only answer, so it never sits above rows it is about to leave. -->
-			{#if !searchActive && yourRows.length}
-				<!-- YOUR SONGS: what you sang and saved, in your last key, so a return to the party is one tap. Nothing at all
-						for a guest with none yet, so a first visit is the bare box. -->
+			<!-- An empty box shows one chip's songs; typing searches everything, and a cleared box comes back here. While
+				the skeleton is up it is the only answer. `idle` waits for the room's verdict, so the "Ready only" badge
+				lands (and at 320 wraps the row) before the chips exist under it: they are inserted, never moved. -->
+			{#if idle}
+				<div class="shelves" role="group" aria-label="Songs">
+					{#each [['ready', 'Ready'], ['all', 'All'], ['yours', 'Your songs']] as const as [value, label] (value)}
+						<Button
+							variant="secondary"
+							size="tap"
+							data-chip
+							aria-pressed={shelf === value}
+							onclick={() => pickShelf(value)}>{label}</Button
+						>
+					{/each}
+				</div>
+			{/if}
+			{#if idle && shelf === 'ready'}
+				<!-- Loaded with its first show, so Songs' first paint carries none of the shelf's Manage and facets. -->
+				<!-- Nothing while the chunk loads: a placeholder on every open was a flash (tenet 2). -->
+				{#await shelfParts() then [{ default: Shelf }, host]}
+					<Shelf host={host} onall={() => pickShelf('all')} />
+				{:catch}
+					<div class="join-lost">
+						<Button variant="secondary" size="tap" onclick={() => location.reload()}>Try again</Button>
+					</div>
+				{/await}
+			{:else if idle && shelf === 'all'}
+				<!-- Every source is one search away: the box is the control, and its placeholder says so. -->
+			{:else if idle}
+				<!-- YOUR SONGS: what you sang and saved, in your last key, so a return to the party is one tap. -->
 				<div class="yours-head">
-					<h2 class="grouphead">Your songs</h2>
 					{#if yours?.canKeep}
 						<!-- The list is on this phone only until they keep themselves: a phone chip that goes there. -->
 						<Button
@@ -698,6 +723,12 @@
 							{/each}
 						{/snippet}
 					</SongRow>
+				{:else}
+					<Empty.Root>
+						<Empty.Header>
+							<Empty.Description>Songs you sing land here.</Empty.Description>
+						</Empty.Header>
+					</Empty.Root>
 				{/each}
 			{:else if searchActive && showSkeleton}
 				<SkeletonRows flat label="Searching…" />
@@ -840,22 +871,18 @@
 						 in the column, because most searches do not need it. -->
 				{#if !searching && searchSource !== 'all' && (rawRows.length || readyResults.length)}
 					<div class="showall-row">
-						<Button variant="secondary" size="tap" data-chip aria-label="All: search everything" onclick={widenSearch}
-							><Icon name="search" /> All</Button
+						<Button
+							variant="secondary"
+							size="tap"
+							data-chip
+							aria-label="Everywhere: search all of YouTube"
+							onclick={widenSearch}><Icon name="search" /> Everywhere</Button
 						>
 					</div>
 				{/if}
-				<!-- Last, below the rows and the widen: arriving mid-search it must push nothing from under a thumb. -->
-				{#if rawRows.some((m) => cantMakeRow(m)) && !readyResults.length && library.length}
-					<div class="showall-row">
-						<Button variant="secondary" size="tap" href="/library">
-							<Icon name="library" /> See all ready songs
-						</Button>
-					</div>
-				{/if}
 
-				<!-- THE FAILURE STATE, checked BEFORE the no-rows state so the "nothing matched" copy and its /library
-						link are unreachable on this path. A retry rather than a bare apology: the query is still in the box,
+				<!-- THE FAILURE STATE, checked BEFORE the no-rows state so the "nothing matched" copy is unreachable on this
+						path. A retry rather than a bare apology: the query is still in the box,
 						so re-running it is one tap and needs no retyping. -->
 				{#if searchFailed}
 					<Empty.Root>
@@ -875,23 +902,6 @@
 							<Empty.Description>{empty.message}</Empty.Description>
 						</Empty.Header>
 					</Empty.Root>
-					<!-- A LINK TO /library, not a `clearSearch()`. It used to clear the query, which restored a visible
-							library in place; clearing now lands on the idle state, which shows no library — so the label would
-							have promised what the tap does not deliver. `showAllCount` is non-null only when the library has
-							rows ("only promise the way back when there is something to go back TO"), and it is PRINTED here:
-							the count is the only thing that makes this an offer rather than a direction, and it is the one
-							moment on this tab where "you already own N songs" is both news and actionable.
-							THE NOUN AGREES, and one-ready is not an edge case: it is the ordinary state the first time a song
-							finishes processing, and it printed "Show my 1 songs" until this agreement was added — contradicting
-							/library's own count line, which already reads "1 song", two taps away from this control. -->
-					{#if empty.showAllCount !== null}
-						<div class="showall-row">
-							<Button variant="secondary" size="tap" href="/library">
-								<Icon name="library" /> Show my {empty.showAllCount}
-								{empty.showAllCount === 1 ? 'song' : 'songs'}
-							</Button>
-						</div>
-					{/if}
 				{/if}
 			{/if}
 		{:else}
@@ -949,7 +959,7 @@
 		align-items: center;
 		flex-wrap: wrap;
 		gap: var(--space-md);
-		margin-bottom: var(--space-5xl);
+		margin-bottom: var(--space-md);
 	}
 	/* THE SPOTLIGHT IS THE FIELD: its ring is the field's boundary and, on focus, the one focus ring. The title
 	   stays as the region's name and is not drawn. */
@@ -1051,7 +1061,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* The 320px reflow clause (SC 1.4.10), as on `.reveal`: "See all ready songs" must wrap at 200% text rather than
+	/* The 320px reflow clause (SC 1.4.10), as on `.reveal`: a row's button must wrap at 200% text rather than
 	   overflow. `:global()` on the button's own `data-slot`, anchored here so it matches nothing else. */
 	.showall-row :global([data-slot='button']) {
 		white-space: normal;
@@ -1061,15 +1071,16 @@
 		max-width: 100%;
 	}
 
-	/* The heading and its Keep chip on one line. */
+	/* The three chips under the box, one row at every width. */
+	.shelves {
+		display: flex;
+		gap: var(--space-sm);
+		margin-bottom: var(--space-lg);
+	}
+	/* The Keep chip, at the end of the line the chips leave. */
 	.yours-head {
 		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		margin-top: var(--step-16);
-	}
-	.yours-head .grouphead {
-		margin-top: 0;
+		justify-content: flex-end;
 	}
 	/* NO EYEBROWS on a Spotlight screen: the group headings are dim sentence case, not uppercase letterspaced. */
 	.grouphead {

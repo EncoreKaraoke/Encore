@@ -11,7 +11,6 @@ import {
 	showsNoRows
 } from '$lib/readiness';
 import { isEntryReady } from '$lib/server/rotation';
-import { read } from '$test';
 import { expect, test } from 'bun:test';
 // The client's readiness view must agree with the server's classification and let a live media:status win
 // over a stale catalog copy, or tapping Karaoke leaves the row untouched until the next full sync.
@@ -148,16 +147,6 @@ test('singular wording for a one-song library', () => {
 	const s = noRowsState({ searchActive: false, libraryCount: 1 });
 	expect(s.message).toContain('1 karaoke song ');
 	expect(s.message).not.toContain('songs');
-});
-
-test('the control that PRINTS showAllCount agrees in number too', () => {
-	/* THE DEFECT THIS CATCHES SHIPPED: the Sing tab's link to /library read `Show my {n} songs` flat, so a library
-	 * holding one ready song — the ordinary state the first time a song finishes processing — said "Show my 1 songs"
-	 * while /library's own count line two taps away said "1 song". It is asserted HERE, beside the function that
-	 * hands the number over, because the agreement is a property of the pair and the label itself lives in markup no
-	 * unit test instantiates. Comments are stripped first: the one above the control quotes the broken string. */
-	const home = read('src/routes/(phone)/+page.svelte').replace(/<!--[\s\S]*?-->/g, '');
-	expect(home).toMatch(/Show my \{empty\.showAllCount\}[\s\S]{0,90}=== 1 \? 'song' : 'songs'/);
 });
 
 test('a blank query while searchActive still reads sensibly (no empty quotes)', () => {

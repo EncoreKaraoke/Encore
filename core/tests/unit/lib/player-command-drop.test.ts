@@ -159,7 +159,7 @@ test('the scan this file rests on reaches every file that can host a call site',
 	expect(importers).toContain('routes/(phone)/+page.svelte');
 	expect(importers).toContain('routes/(phone)/+layout.svelte');
 	expect(importers).toContain('routes/(phone)/queue/+page.svelte');
-	expect(importers).toContain('routes/(phone)/library/+page.svelte');
+	expect(importers).toContain('lib/components/LibraryShelf.svelte');
 	expect(importers).toContain('routes/(phone)/song/[mediaId]/+page.svelte');
 	// A floor, not the total: a sixth importer is fine, a scan that found four is a broken scan.
 	expect(importers.length).toBeGreaterThanOrEqual(5);

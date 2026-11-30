@@ -157,10 +157,10 @@ replaces the catalog and wipes the very row the scar exists to survive a reload.
 
 Chrome first, because it is what the ownership above bought.
 
-`core/src/lib/ui/NowPlayingStrip.svelte` and `core/src/lib/ui/TabBar.svelte` are mounted together by the layout, inside
-one fixed `.dock` wrapper, as the bottom-most chrome of every joined phone surface. The strip carries who is
-singing, the song, and the transport; the tab bar carries the three tabs. `position: fixed` lives on the
-wrapper rather than on either component, because `/components` renders them standalone to show every state and
+`core/src/lib/ui/NowPlayingStrip.svelte` is mounted by the layout inside one fixed `.dock` wrapper, as the
+bottom-most chrome of every joined phone surface; there is no tab bar since #1475. The strip carries who is
+singing and the song, and its grab handle opens the Queue sheet. `position: fixed` lives on the
+wrapper rather than on the component, because `/components` renders them standalone to show every state and
 a fixed one would collapse those onto the real chrome.
 
 **THE STRIP HAS NO OPEN STATE, and that is the whole point of its shape.** Its height is a function of nothing

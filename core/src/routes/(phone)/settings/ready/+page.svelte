@@ -81,7 +81,7 @@
 							<Button variant="outline" size="tap" onclick={() => (showTvLink = true)}>Show the TV link</Button>
 						{/if}
 					{:else if row.action === 'library'}
-						<Button variant="outline" size="tap" href="/library">Open Library</Button>
+						<Button variant="outline" size="tap" href="/">Open Songs</Button>
 					{/if}
 					{#if row.detail && row.state === 'red'}
 						<details class="detail">

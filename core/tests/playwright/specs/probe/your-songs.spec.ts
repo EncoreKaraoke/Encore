@@ -1,14 +1,20 @@
-// Your songs under the empty Sing box (proposal 36, PR 2): a song you sang comes back in the key you finished it in,
-// one + queues it in that key, a saved song is there too, a guest sees the Keep me line, someone new sees the bare box,
-// and the list moves nothing on a cold load.
+// Your songs, Songs' third chip (proposal 36, PR 2; a chip since #1475): a song you sang comes back in the key you
+// finished it in, one + queues it in that key, a saved song is there too, a guest sees the Keep me line, someone new
+// sees the empty line, and Songs moves nothing on a cold load.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
-import { openQueue, readySong, singOnce } from '../../world/actors';
+import { backToSongs, openQueue, pickShelf, readySong, singOnce } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
-const YOURS = 'Your songs';
+const NONE = 'Songs you sing land here.';
+
+/** Songs, on its Your songs chip. */
+async function yours(phone: Page): Promise<void> {
+	await phone.goto('/');
+	await pickShelf(phone, 'Your songs');
+}
 
 /** The /queue Key label as the server broadcast it: "Key", or "Key · −2". */
 async function keyLabel(phone: Page): Promise<string> {
@@ -40,7 +46,7 @@ async function coldLoadShift(phone: Page): Promise<number> {
 		}).observe({ type: 'layout-shift', buffered: true });
 	});
 	await phone.goto('/');
-	await expect(phone.getByRole('heading', { name: YOURS })).toBeVisible();
+	await phone.locator(SEL.libraryReady).first().waitFor();
 	await phone.waitForTimeout(500);
 	return phone.evaluate(() => (window as unknown as { __cls: number }).__cls);
 }
@@ -62,21 +68,21 @@ test('a sung song comes back in its key, one + queues it there, and a saved song
 		await world.openTv();
 		const theo = await world.openPhone('Theo');
 		const caroline = await readySong(world, theo, 'caroline');
-		await theo.goto('/');
-		// Nothing yet: the bare box, with no heading and no explainer.
-		await expect(theo.locator(SEL.findBox)).toBeVisible();
-		await expect(theo.getByRole('heading', { name: YOURS })).toHaveCount(0);
+		// Nothing yet: one short line.
+		await yours(theo);
+		await expect(theo.getByText(NONE)).toBeVisible();
 
 		await singOnce(theo, 'caroline');
 		await twoKeysDown(theo);
 		// Theo's own socket, so the guide is the singer's: low (0.3) for the rest of the turn.
 		await sendPlayerCommand(theo, { cmd: 'guide', level: 0.3, entryId: await playingEntry(world.baseURL) });
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.guideLevel).toBe(0.3);
-		// Back on Sing while the 8 s fixture plays out: the list arrives when the turn ends, with no reload (T1).
-		await theo.locator(SEL.tab).filter({ hasText: 'Sing' }).first().click();
-		// The search that queued it comes back with its results (#1259), and Your songs waits for an empty box.
-		await expect(theo.getByRole('heading', { name: YOURS })).toHaveCount(0);
+		// Back on Songs while the 8 s fixture plays out: the list arrives when the turn ends, with no reload (T1).
+		await backToSongs(theo);
+		// The search that queued it comes back with its results (#1259), and the chips wait for an empty box.
+		await expect(theo.locator(SEL.shelfChip)).toHaveCount(0);
 		await theo.getByRole('button', { name: 'Clear the search' }).click();
+		await pickShelf(theo, 'Your songs');
 		// Chips (#1468): "−2" said as "2 keys down", a mic with "Low" said as "guide low"; once sung needs no chip.
 		await expect(theo.locator(SEL.songRow, { hasText: caroline })).toContainText('−22 keys down', {
 			timeout: 60_000
@@ -90,8 +96,7 @@ test('a sung song comes back in its key, one + queues it there, and a saved song
 		// /queue also remembered −2 on this phone; forget it, as a kept person's other phone would never have had it, so
 		// the key below can only come from the server's record of the finished turn.
 		await theo.evaluate(() => localStorage.clear());
-		await theo.goto('/');
-		await expect(theo.getByRole('heading', { name: YOURS })).toBeVisible();
+		await yours(theo);
 		const sung = theo.locator(SEL.songRow, { hasText: caroline });
 		await expect(sung).toContainText('−22 keys down');
 		await expect(sung).toContainText('Lowguide low');
@@ -101,9 +106,8 @@ test('a sung song comes back in its key, one + queues it there, and a saved song
 
 		// Someone else's phone shows none of it.
 		const ana = await world.openPhone('Ana');
-		await ana.goto('/');
-		await expect(ana.locator(SEL.findBox)).toBeVisible();
-		await expect(ana.getByRole('heading', { name: YOURS })).toHaveCount(0);
+		await yours(ana);
+		await expect(ana.getByText(NONE)).toBeVisible();
 		await expect(ana.getByText(caroline)).toHaveCount(0);
 
 		// One + and the turn starts in the key and guide Theo finished it in, as the server broadcasts them back.
@@ -117,7 +121,7 @@ test('a sung song comes back in its key, one + queues it there, and a saved song
 		// The room took the preset; no phone but the singer's shows it since #1475.
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift).toBe(-2);
 
-		// The list arrives under everything on the idle screen, so it moves nothing at either width.
+		// Songs' cold load (the Ready shelf, lazily loaded) moves nothing at either width.
 		for (const size of [
 			{ width: 390, height: 844 },
 			{ width: 320, height: 568 }
@@ -137,7 +141,7 @@ test('a sung song comes back in its key, one + queues it there, and a saved song
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
 		await readySong(world, host, 'prayer');
-		await theo.goto('/');
+		await yours(theo);
 		const saved = theo.locator(SEL.songRow, { hasText: prayer.title });
 		await expect(saved.locator(SEL.addAction)).toBeVisible();
 		const deleted = await host.request.post('/api/library/manage/delete', { data: { mediaId: prayer.id } });
@@ -147,9 +151,9 @@ test('a sung song comes back in its key, one + queues it there, and a saved song
 			theo.locator('[data-sonner-toast]', { hasText: "That song isn't in the library any more." })
 		).toBeVisible();
 		await expect(saved).toHaveCount(0);
-		// Inside the Undo window the server already leaves it out, so a return to Sing does not bring it back.
+		// Inside the Undo window the server already leaves it out, so a return to Songs does not bring it back.
 		expect((await mySongs(theo)).find((s) => s.mediaId === prayer.id)).toMatchObject({ media: null });
-		await theo.goto('/');
+		await yours(theo);
 		await expect(theo.locator(SEL.songRow, { hasText: caroline })).toBeVisible();
 		await expect(saved).toHaveCount(0);
 	} finally {
