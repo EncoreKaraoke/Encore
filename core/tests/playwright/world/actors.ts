@@ -79,8 +79,14 @@ export async function openQueue(page: Page, { timeout = DEFAULT_TIMEOUT }: StepO
 		await page.locator(SEL.queueSheet).waitFor({ state: 'detached', timeout });
 	}
 	if (new URL(page.url()).pathname !== '/queue') {
-		// By URL: a tap on the now-line opens the Queue sheet now (#1558), not the /queue page it still links to.
-		await page.goto('/queue');
+		// A tap on the now-line opens the Queue sheet now (#1558), not the /queue page it still links to. So a link of
+		// our own, which the app's router takes as a client-side navigation: no reload, so a spec's in-page state lives.
+		await page.evaluate(() => {
+			const a = Object.assign(document.createElement('a'), { href: '/queue' });
+			document.body.append(a);
+			a.click();
+			a.remove();
+		});
 		await page.waitForURL((url) => url.pathname === '/queue', { timeout });
 	}
 	leftForQueue.add(page);

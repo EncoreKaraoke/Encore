@@ -158,12 +158,14 @@
 <!-- THE CARD IS THE SHEET'S HANDLE (#1558): a mini-player floating over the page, inset by the dock's padding, and a
 	swipe up anywhere on it opens the Queue sheet. While the Cheer tray is open the card is the tray, and a swipe opens
 	nothing. INLINE, not in the stylesheet: `touch-action` (the swipe is the card's), the card's surface, and the
-	grabber, cost `/` no CSS bytes on every tab. `overflow: hidden` rounds the progress rail into the card's corners. -->
+	grabber, cost `/` no CSS bytes on every tab. `overflow: hidden` rounds the progress rail into the card's corners.
+	The open Cheer tray narrows the card's padding: at 320 its six keys need 294 px, and the inset card has 304. -->
 <section
 	class="strip"
 	aria-label="Now playing"
 	bind:this={strip}
 	style="touch-action: none; margin-bottom: var(--space-sm); border-radius: var(--radius-lg); overflow: hidden; background: var(--card)"
+	style:padding-inline={cheering ? 'var(--space-2xs)' : null}
 	use:swipe={{ up: () => onsheet && !sheetOpen && !cheering && onsheet() }}
 >
 	<!-- The grabber: decoration, and not hit-tested, or it takes the top of the now-line's 44 px target. -->

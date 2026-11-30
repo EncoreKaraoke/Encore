@@ -510,7 +510,7 @@ are authored. The rules below are the ones an innocent edit breaks.
 `src/lib/ui/NowPlayingStrip.svelte` is a fixed-height strip with **no open state of its own**: no snap array, no
 geometry read. **Since redesign step 4 it is a now-line, not a remote** (an owner ruling): it says who is
 singing what, or what the queue waits on, and keeps the Cheer key, while pause, restart and skip are in the Queue
-sheet's head ([The Queue sheet](#the-queue-sheet)), which its last key, the grab handle, opens. Its one transport key is Play, in the Cheer key's slot, only with nothing playing and a song that
+sheet's head ([The Queue sheet](#the-queue-sheet)), which a tap on the now-line or a swipe up on the card opens. Its one transport key is Play, in the Cheer key's slot, only with nothing playing and a song that
 can start: the server starts the next song itself on any queue change or finished karaoke, but a room left idle
 with a ready queue (a restart) waits for that tap. When the song starts, focus on Play moves to the Cheer key (or to
 the link, on your own song) rather than falling to `<body>`. It is Spotlight chrome: ink on `--role-ground` under
@@ -993,8 +993,9 @@ it is `WsClient`'s liveness watchdog and its `offline` listener — without them
   (what you sang and saved, in your last key). Typing searches everything whichever chip is pressed, and the chips
   step aside for the result groups, as in the mockup's search frame; clearing the box comes back to the chip. The
   chip resets to Ready on each visit. `/library` answers 307 to `/` for old links.
-- **The Queue** is [the sheet](#the-queue-sheet) the dock opens on a tap or an upward swipe of its grab handle, from
-  any page. `/queue` is still a page (the now-line links to it, and Pick another lands there), and its header
+- **The Queue** is [the sheet](#the-queue-sheet) the dock's card opens on a tap or an upward swipe, from any page.
+  `/queue` is still a page (the now-line's `href`, for a phone without the sheet's chunk, and Pick another lands
+  there), and its header
   carries a back arrow to Songs, because no bar under it does.
 - **You** is behind the avatar in [the phone header](#the-phone-header); the room's settings are a door from You.
 
@@ -1087,8 +1088,10 @@ Beating that wants a settled-state read on the link, applied to all three at onc
 ### The Queue sheet
 
 **The dock is the one place that says what is playing (#1475, an owner ruling).** `/queue` has no Now row: your card,
-then the list. A tap on the dock's grab handle (its last key, a 44 px key with the Queue's list mark, a chevron down while the sheet is open), or an upward swipe on it, opens the
-Queue sheet, `src/lib/ui/QueueSheet.svelte`, over the page and above the dock: its head is the song, the singer, a
+then the list. The dock is a mini-player card (#1558): inset from the screen's edges, floating over the page, with a
+grabber on its top edge and no key of its own for the sheet. A tap on its now-line, or a swipe up anywhere on the
+card, opens the Queue sheet, `src/lib/ui/QueueSheet.svelte`, from the bottom edge over the page and the card (it
+rises, unless Reduce Motion is on): its head is the song, the singer, a
 progress bar and the clock, and the transport; under it is the Queue page itself (your card, the list, reorder),
 rendered whole, so the sheet never re-implements a turn. On `/queue` the sheet is the head alone. It is a history
 entry (`pushState`, `page.state.queueSheet`), so Back closes it, as do a swipe down on its own handle, Escape, a tap
