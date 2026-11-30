@@ -270,6 +270,32 @@ test('an oversize body is aborted part-way, whether or not it declares its lengt
 	});
 });
 
+test('the timeout also stops a body that trickles in after the headers', async () => {
+	await withCache(async () => {
+		// Like real fetch, the body stream errors when the request's signal fires; until then it never ends.
+		let chunks = 0;
+		const calls = stubFetch(
+			(_url, init) =>
+				new Response(
+					new ReadableStream({
+						start(c) {
+							init!.signal!.addEventListener('abort', () => c.error(init!.signal!.reason));
+						},
+						async pull(c) {
+							await Bun.sleep(10);
+							chunks++;
+							c.enqueue(new Uint8Array(1));
+						}
+					})
+				)
+		);
+		await expectBlank(await serveThumb(COVER, 100));
+		expect(calls[0]!.init!.signal!.aborted).toBe(true);
+		expect(chunks).toBeGreaterThan(0);
+		expect(await Bun.file(thumbPath(COVER)).exists()).toBe(false);
+	});
+});
+
 test('a hit refreshes a file last served over a day ago, and leaves a recent one alone', async () => {
 	await withCache(async () => {
 		const stale = 'https://i.ytimg.com/vi/stale/hqdefault.jpg';
