@@ -14,6 +14,8 @@
 		cachedYourSongs,
 		loadYourSongs,
 		removeYourSong,
+		withSaveBack,
+		withoutSave,
 		yourSongBadges,
 		type YourSong,
 		type YourSongs
@@ -69,15 +71,12 @@
 		})
 	);
 
-	/** Remove a save: gone from the list at once, back if the server refuses. */
+	/** Remove a save: gone from the list at once, and only that song back if the server refuses. */
 	async function unsave(song: YourSong) {
 		if (!yours || !song.saved) return;
-		const before = yours;
-		yours = {
-			...before,
-			songs: before.songs.flatMap((s) => (s !== song ? [s] : s.sung ? [{ ...s, saved: null }] : []))
-		};
-		if (!(await removeYourSong(song.saved.id))) yours = before;
+		const at = yours.songs.indexOf(song);
+		yours = withoutSave(yours, song);
+		if (!(await removeYourSong(song.saved.id))) yours = yours && withSaveBack(yours, song, at);
 		else refresh();
 	}
 </script>

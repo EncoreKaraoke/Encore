@@ -23,6 +23,22 @@ export interface YourSongs {
 	canKeep: boolean;
 }
 
+/** `list` with `song`'s save removed: a song you have sung stays, unsaved; one you only saved goes. */
+export function withoutSave(list: YourSongs, song: YourSong): YourSongs {
+	return { ...list, songs: list.songs.flatMap((s) => (s !== song ? [s] : s.sung ? [{ ...s, saved: null }] : [])) };
+}
+
+/** `list` with one refused removal undone, and only that one (#1541): `song` gets its save back, at its old place
+ *  `at` if it left the list. Another removal still in flight stays removed. */
+export function withSaveBack(list: YourSongs, song: YourSong, at: number): YourSongs {
+	if (!song.saved || list.songs.some((s) => s.saved?.id === song.saved!.id)) return list;
+	const songs = [...list.songs];
+	const i = song.mediaId === null ? -1 : songs.findIndex((s) => s.mediaId === song.mediaId);
+	if (i >= 0) songs[i] = { ...songs[i]!, saved: song.saved };
+	else songs.splice(Math.min(at, songs.length), 0, song);
+	return { ...list, songs };
+}
+
 /** One of a Your songs row's chips: what it shows, and its words for a screen reader. */
 export interface YourSongBadge {
 	text: string;
