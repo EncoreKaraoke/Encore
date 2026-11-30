@@ -60,6 +60,14 @@ test('a YouTube Music album cover is on an allowed host already, and a look-alik
 	expect(isAllowedThumbUrl('http://yt3.googleusercontent.com/x')).toBe(false);
 });
 
+test('Spotify album art is allowed on its one exact host, and a look-alike is not (#1470)', () => {
+	expect(isAllowedThumbUrl('https://i.scdn.co/image/ab67616d0000b2737359994525d219f64872d3b1')).toBe(true);
+	expect(isAllowedThumbUrl('https://i.scdn.co.evil.example/image/x')).toBe(false);
+	expect(isAllowedThumbUrl('https://x.i.scdn.co/image/x')).toBe(false);
+	expect(isAllowedThumbUrl('https://image-cdn-fa.spotifycdn.com/image/x')).toBe(false);
+	expect(isAllowedThumbUrl('http://i.scdn.co/image/x')).toBe(false);
+});
+
 test('BLOCKS SSRF vectors: metadata IP, internal hosts, non-allowlisted domains', () => {
 	expect(isAllowedThumbUrl('http://169.254.169.254/latest/meta-data/')).toBe(false); // cloud metadata
 	expect(isAllowedThumbUrl('http://localhost:3000/health')).toBe(false);
