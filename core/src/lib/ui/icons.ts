@@ -35,6 +35,8 @@ export const ICON_PATHS = {
 	check: '<path d="M20 6 9 17l-5-5"/>',
 	plus: '<path d="M5 12h14M12 5v14"/>',
 	minus: '<path d="M5 12h14"/>',
+	// Lucide `list`: the Queue, on the dock's handle.
+	list: '<path d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"/>',
 
 	/* Dots rather than an info or cog mark, for a positional reason: every surface here puts a round icon-only control in
 	   the header's right column. Each circle sets `fill` ITSELF, because Icon.svelte's root declares `fill="none"`. */

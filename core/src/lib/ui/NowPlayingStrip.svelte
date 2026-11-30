@@ -184,9 +184,9 @@
 					`transport()` says the second). -->
 				<span class="offline" role="status" aria-live="polite"><Icon name="warning" /> Reconnecting…</span>
 			{:else if hasSong}
-				<!-- The singer dot is the one place the phone repeats the TV's colour coding, so whose turn it is
-					survives a glance at a strip two lines tall. -->
-				<span class="dot" hidden={onDeck} style:background={singerColor ?? 'var(--accent)'}></span>
+				<!-- A mic in the singer's colour leads the line (#1503): the mic says "Theo · song" is who is singing, and the
+					colour is the one place the phone repeats the TV's colour coding, so whose turn it is survives a glance. -->
+				<span class="dot" hidden={onDeck} style:color={singerColor ?? 'var(--accent)'}><Icon name="mic" /></span>
 				<!-- ON DECK (#1431) leads the line, and who sings what stays: `.song` is the playing title to every reader of
 					it. Mounted empty, a live region whose words arrive, so a screen reader says it once. -->
 				<span class="next" role="status">{onDeck ? "You're next" : ''}</span>
@@ -263,7 +263,8 @@
 			aria-controls="queue-sheet"
 			aria-label="Queue"
 		>
-			<Icon name={sheetOpen ? 'chevron-down' : 'chevron-up'} />
+			<!-- The Queue's own list mark while it is shut, so the handle reads as the Queue (#1503); a chevron down to shut it. -->
+			<Icon name={sheetOpen ? 'chevron-down' : 'list'} />
 		</button>
 	{/if}
 </section>
@@ -316,10 +317,8 @@
 	}
 
 	.dot {
-		flex: 0 0 var(--space-sm);
-		width: var(--space-sm);
-		height: var(--space-sm);
-		border-radius: var(--radius-pill);
+		flex: 0 0 auto;
+		display: inline-flex;
 	}
 
 	/* NEVER SHRINKS, so a short name always shows whole; a long one stops at the cap and ellipsises there, leaving the

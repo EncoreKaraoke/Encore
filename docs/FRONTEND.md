@@ -1084,7 +1084,7 @@ Beating that wants a settled-state read on the link, applied to all three at onc
 ### The Queue sheet
 
 **The dock is the one place that says what is playing (#1475, an owner ruling).** `/queue` has no Now row: your card,
-then the list. A tap on the dock's grab handle (its last key, a 44 px chevron), or an upward swipe on it, opens the
+then the list. A tap on the dock's grab handle (its last key, a 44 px key with the Queue's list mark, a chevron down while the sheet is open), or an upward swipe on it, opens the
 Queue sheet, `src/lib/ui/QueueSheet.svelte`, over the page and above the dock: its head is the song, the singer, a
 progress bar and the clock, and the transport; under it is the Queue page itself (your card, the list, reorder),
 rendered whole, so the sheet never re-implements a turn. On `/queue` the sheet is the head alone. It is a history
