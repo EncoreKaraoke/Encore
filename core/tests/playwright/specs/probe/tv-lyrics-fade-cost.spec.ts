@@ -75,7 +75,12 @@ test('#1068 · the lyrics edge fade drops no frames in software rendering, and t
 			await expect.poll(() => seek(at), { message: `the dot at ${at} ms` }).toBe(y);
 			await frame(tv, testInfo, name);
 		}
-		await tv.evaluate(() => document.querySelector('.lyrics .ball')?.getAnimations().forEach((a) => a.play()));
+		await tv.evaluate(() =>
+			document
+				.querySelector('.lyrics .ball')
+				?.getAnimations()
+				.forEach((a) => a.play())
+		);
 
 		// The song's first seconds drop frames with or without the fade (the reel arriving, the first rows), so they
 		// are left out of both.
