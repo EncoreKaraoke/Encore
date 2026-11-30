@@ -341,8 +341,8 @@ it('LyricsOverlay is wired to the clamp (the fix must stay on the render path): 
 // ── the ROW BUDGET: a romanised row is taller than its leading ────────────────────────────────────────
 //
 // The viewport is a FIXED height — `--lyrics-rows` x the per-row budget, with `overflow: hidden` — so the
-// budget has to be what a row actually renders. Every row of the reel draws its own `romanization` (not just
-// the current one), which adds a second, smaller line plus a gap; with the budget at the text leading alone,
+// budget has to be what a row actually renders. Every row of the reel keeps its own `romanization` box (painted
+// only under the sung and next rows), which adds a second, smaller line plus a gap; with the budget at the text leading alone,
 // a zh/ja/ko doc fitted 3 rows where the room asked for 5 and lost a context row per edge. The arithmetic
 // here is computed from the component's OWN declarations, so it fails if either side moves alone.
 const SNUG = parseFloat(readFileSync(at('src/app.css'), 'utf8').match(/--lh-snug:\s*([\d.]+)/)![1]);
@@ -417,4 +417,13 @@ it('the budget is turned on by the DOC carrying a romanisation (with the room sw
 		/romanized\s*=\s*\$derived\(romanize && !!doc\?\.lines\.some\(\(l\)\s*=>\s*l\.romanization\)\)/.test(CODE)
 	).toBe(true);
 	expect(/class=\{\['lyrics',[\s\S]{0,160}?romanized/.test(CODE)).toBe(true);
+});
+
+it('a row off the sung and next lines HIDES its reading rather than dropping it, so the budget still holds', () => {
+	// `display: none` or an `{#if}` would take the second line's height away from every other row, and the reel
+	// would jump each time the reading moved down it (proposal 46).
+	const rule = (sel: string) =>
+		OVERLAY.match(new RegExp(`${sel.replace(/[.()+>]/g, '\\$&')}\\s*\\{([\\s\\S]*?)\\n\\t\\}`))?.[1].trim();
+	expect(rule('.row:not(.current) > .romanization')).toBe('visibility: hidden;');
+	expect(rule('.row.current + .row > .romanization')).toBe('visibility: visible;');
 });

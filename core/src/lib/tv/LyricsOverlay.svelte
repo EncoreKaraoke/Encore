@@ -347,8 +347,8 @@
 		};
 	});
 	const unverified = $derived(isAutoTranscribed(provenance));
-	// EVERY row of the reel renders its own `romanization`, not just the current one, so a romanised doc makes
-	// every row taller than `--lyrics-row-h` — and the viewport height is rows x that. The flag adds the second
+	// EVERY row of the reel keeps its own `romanization` box (only the sung and next rows paint it), so a romanised
+	// doc makes every row taller than `--lyrics-row-h` — and the viewport height is rows x that. The flag adds the second
 	// script's own height to the row BUDGET, so `linesBefore`/`linesAfter` still fit. See
 	// docs/FRONTEND.md#the-lyrics-reel.
 	const romanized = $derived(romanize && !!doc?.lines.some((l) => l.romanization));
@@ -634,6 +634,14 @@
 		   under the words, not a competing line. */
 		color: color-mix(in srgb, currentColor 78%, transparent);
 		letter-spacing: 0.01em;
+	}
+	/* Painted under the sung row and the next one only (proposal 46). Hidden, not removed: every row keeps the box,
+	   so the budget holds and nothing moves as the reading steps down. CSS alone, because /tv's JS has no room. */
+	.row:not(.current) > .romanization {
+		visibility: hidden;
+	}
+	.row.current + .row > .romanization {
+		visibility: visible;
 	}
 	/* Covers the current line as ONE text node: under `line`/`off`, and under `word` when a poorly aligned line
 	   reaches the reel with an empty `words[]` or with a `low` grade (`wipesWords`). Without this rule those cases
