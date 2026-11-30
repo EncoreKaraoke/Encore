@@ -111,12 +111,31 @@ def test_what_is_not_hangul_is_left_as_it_is() -> None:
     assert korean.revised_romanization("") == ""
 
 
-def test_the_published_korean_line_is_rr_and_the_alignment_target_stays_uroman() -> None:
-    """XA-19/XA-20: only the display line changes; the MMS_FA target and recorded bench rows keep uroman."""
+def test_the_published_korean_line_is_rr() -> None:
     assert romanize.BACKENDS["ko"] == "rr"
     rr = romanize.build_romanizer("ko")
     assert rr is not None and romanize.romanization_of("오빤 강남스타일", rr) == "oppan gangnamseutail"
-    if find_spec("uroman") is None:
-        pytest.skip("uroman is not installed: the `romanize` extra is optional by design")
-    target = romanize.build_transliterator("ko")
-    assert target is not None and target("오빠") == "obba", "uroman's letter-by-letter Korean, not RR"
+
+
+#: `build_transliterator`'s output on main before RR, recorded by running main and this branch on the same
+#: lines in the worker image. XA-20: the MMS_FA target and every recorded bench row read exactly these.
+MAIN_TARGETS: tuple[tuple[str, str, str], ...] = (
+    ("ko", "오빤 강남스타일", "obban gangnamseutail"),
+    ("ko", "같이 빛나는 밤", "gati bicnaneun bam"),
+    ("ko", "꿈을 꾸는 오빠", "ggumeul gguneun obba"),
+    ("ko", "합니다 신라 종로", "habnida sinra jongro"),
+    ("ko", "좋아 많이 싫어", "joha manhi silheo"),
+    ("ja", "山の上に雲が流れる", "Yama no ue ni kumo ga nagareru"),
+    ("ja", "君の名前を呼ぶ", "Kimi no namae wo yobu"),
+    ("zh", "月亮代表我的心", "yue liang dai biao wo de xin"),
+)
+
+
+@pytest.mark.parametrize(("code", "line", "target"), MAIN_TARGETS)
+def test_the_alignment_target_is_unchanged_from_main(code: str, line: str, target: str) -> None:
+    """RR is display-only: Korean alignment keeps uroman, Japanese plain cutlet, Chinese untoned pinyin."""
+    package = {"ko": "uroman", "ja": "cutlet", "zh": "pypinyin"}[code]
+    if find_spec(package) is None:
+        pytest.skip(f"{package} is not installed: the `romanize` extra is optional by design")
+    transliterate = romanize.build_transliterator(code)
+    assert transliterate is not None and transliterate(line) == target
