@@ -4,10 +4,11 @@
 	   ship with the page; the More sheet's (assets/reactions/more/) load on first use, so /tv and the phone entry
 	   pay nothing for them until someone sends one (#1467). */
 	import type { ReactionKind } from '$lib/contract';
-	import clap from '$lib/assets/reactions/clap.svg';
-	import fire from '$lib/assets/reactions/fire.svg';
-	import laugh from '$lib/assets/reactions/laugh.svg';
-	import heart from '$lib/assets/reactions/heart.svg';
+	// `?no-inline`: hashed files the service worker precaches, not 4.6 KB of data URLs in every page's JS (#1551).
+	import clap from '$lib/assets/reactions/clap.svg?no-inline';
+	import fire from '$lib/assets/reactions/fire.svg?no-inline';
+	import laugh from '$lib/assets/reactions/laugh.svg?no-inline';
+	import heart from '$lib/assets/reactions/heart.svg?no-inline';
 
 	const SRC: Partial<Record<ReactionKind, string>> = { clap, fire, laugh, heart };
 
