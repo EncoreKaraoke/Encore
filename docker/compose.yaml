@@ -39,7 +39,8 @@ services:
       context: .. # the repo root: core.Dockerfile copies from core/
       dockerfile: docker/core.Dockerfile
     ports:
-      - "3000:3000"
+      # Every interface by default, so phones on the Wi-Fi can join; ENCORE_BIND=127.0.0.1 is loopback only (#1072).
+      - "${ENCORE_BIND:-0.0.0.0}:3000:3000"
     environment:
       - PORT=3000
       - MEDIA_STORE=${MEDIA_STORE:-local}

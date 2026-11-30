@@ -185,6 +185,17 @@ test('compose forwards every setting each service reads from docker/.env', () =>
 	expect(compose.services.core!.environment).toContain('MEDIA_STORE=${MEDIA_STORE:-local}');
 });
 
+test('ENCORE_BIND picks the published address, every interface by default, and docker/.env documents it (#1072)', () => {
+	const compose = Bun.YAML.parse(readFileSync(join(CORE, '../docker/compose.yaml'), 'utf8')) as {
+		services: Record<string, { ports?: string[] }>;
+	};
+	expect(compose.services.core!.ports).toEqual(['${ENCORE_BIND:-0.0.0.0}:3000:3000']);
+	// No other service publishes anything: the worker and MinIO stay on the compose network.
+	const published = Object.entries(compose.services).filter(([name, s]) => name !== 'core' && s.ports?.length);
+	expect(published).toEqual([]);
+	expect(readFileSync(join(CORE, '../docker/.env.example'), 'utf8')).toContain('# ENCORE_BIND=127.0.0.1');
+});
+
 test('VOLUME is declared after the chown, so the volumes start owned by the app user', () => {
 	// Docker discards changes a later RUN makes to a path already declared a VOLUME.
 	const dockerfile = readFileSync(join(CORE, '../docker/core.Dockerfile'), 'utf8');

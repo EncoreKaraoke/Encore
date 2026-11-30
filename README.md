@@ -38,7 +38,7 @@ modes read it: a native `bash dev.sh` run loads all of it, and under Docker `doc
 each service the settings from it that the service uses. In-container paths (data, media, binaries),
 `PORT` and `HOST` are fixed by the image and compose, so under Docker you move the data with
 `ENCORE_DATA_VOLUME` and `ENCORE_MEDIA_VOLUME` (the host directories mounted there) rather than
-`DATA_DIR` and `MEDIA_DIR`, and change where core listens in compose's `ports:` line (see Security). `--stems` and `--cuda` are
+`DATA_DIR` and `MEDIA_DIR`, and change where core listens with `ENCORE_BIND` (see Security). `--stems` and `--cuda` are
 `dev.sh` shorthand for `--profile stems` and the `docker/compose.cuda.yaml` override; everything else after
 `compose` is handed to `docker compose` verbatim. The wrapper exists because the compose file lives in
 [`docker/`](docker/) alongside both Dockerfiles and `.env`, so the equivalent by hand is
@@ -230,17 +230,9 @@ of failed processes on specific videos is not a broken install.
 >
 > Bind to a trusted interface or put it behind a gateway. Run natively, `HOST=127.0.0.1` keeps it off the
 > network entirely. **Under Docker, `HOST` and `PORT` do nothing**: compose sets `PORT=3000`, passes no
-> `HOST`, and publishes `"3000:3000"` on every host interface. To keep a Docker install off the network,
-> publish on loopback with a local override file, for example `docker/compose.local.yaml`:
->
-> ```yaml
-> services:
->   core:
->     ports: !override ["127.0.0.1:3000:3000"]
-> ```
->
-> and pass it as a second file: `./dev.sh compose -f docker/compose.local.yaml up` (`!override` needs
-> Docker Compose 2.24 or later). Do not expose the port to a network you don't trust. The boundaries are written down in
+> `HOST`, and publishes port 3000 on the address `ENCORE_BIND` names, every host interface by default so
+> phones on the Wi-Fi can join. To keep a Docker install off the network, set `ENCORE_BIND=127.0.0.1` in
+> `docker/.env`. Do not expose the port to a network you don't trust. The boundaries are written down in
 > [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §10.
 
 ## Stack
@@ -305,6 +297,7 @@ one of them.
 | -------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PORT`                                       | `3000`                                | HTTP + WS port                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `HOST`                                       | `0.0.0.0`                             | bind address (use `127.0.0.1` to keep it off the network)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `ENCORE_BIND`                                | `0.0.0.0`                             | Docker only: the host address core's port 3000 is published on. Unset = every interface, so phones on the Wi-Fi can join; `127.0.0.1` keeps a Docker install off the network                                                                                                                                                                                                                                                                                                                              |
 | `ENCORE_ADMIN_TOKEN`                         | unset                                 | a fixed host key, at least 24 characters (core refuses to start with a shorter one). Make it random, e.g. `openssl rand -base64 24`: its length is the only guard against guessing. The host link is then `/host#k=<value>`. Unset means core makes a new key at every start and prints the host link — see Security                                                                                                                                                                                      |
 | `ENCORE_WORKER_TOKEN`                        | unset                                 | shared secret required on `role=worker` WS upgrades; a worker without a matching `token` gets `401`. At least 24 characters (core refuses to start with a shorter one); make it random, e.g. `openssl rand -base64 24`. Unset means core makes one on first boot in `ENCORE_WORKER_TOKEN_FILE` — see Security                                                                                                                                                                                             |
 | `ENCORE_WORKER_TOKEN_FILE`                   | `auth/worker-token` beside `DATA_DIR` | where core keeps the token it makes when `ENCORE_WORKER_TOKEN` is unset (0600; 0640 in a container, for the worker in core's group), and where the worker reads it. Compose pins `/app/auth/worker-token` on the `worker-auth` volume. Inside `MEDIA_DIR` (as with `MEDIA_DIR=X`, `DATA_DIR=X/data`) core logs a warning and boots: `/media` never serves the token or `DATA_DIR`. Core sets the file's mode at every boot, and its directory's only when that is the default `auth/` or one core created |
