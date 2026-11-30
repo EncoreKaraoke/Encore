@@ -2101,6 +2101,13 @@ the ball in the lowest-alpha slice. `band` must be the CLIPPED `clientHeight`. T
 must agree. An edge with NO context rows is not faded at all — with `linesBefore: 0` the current line IS
 the top row.
 
+**Nothing under the fade holds a compositor layer at rest (#1068).** The fade is a `mask-image` on the
+viewport, and a composited layer beneath a mask makes a TV that renders in software redraw the whole masked
+box every frame: about 50 dropped frames per 2.6 s on main. So the reel has no `will-change` (only a line
+change's glide promotes it), and the bouncing ball moves its dot as a `background-position` inside a box
+spanning its travel rather than as a transform. `tv-lyrics-fade-cost` holds it at no more dropped frames than
+the same page without the fade.
+
 **The viewport's height is `--lyrics-rows` x a ROW BUDGET, and a romanised row is taller than its
 leading.** The budget is `--lyrics-row-h` (the text line's leading, which `.row` reads too) plus
 `--lyrics-row-extra`, which is `0em` until `.lyrics` carries the `romanized` class — set when any line of
