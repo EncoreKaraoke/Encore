@@ -2,8 +2,8 @@
 // for the soonest song in rotation. One song is made first so the room has history; then Maya's song hangs on its
 // stems step, so the phone card and the TV lobby read the same wait at the same moment ("under a minute": the
 // fixture tracks are 8 s and the fake worker is quick), and later the same overdue line. Without history, the lobby
-// keeps today's words; with two songs pending it names the soonest. `LOBBY_WAIT_OUT=<dir>` writes TV frames of each
-// at 1920 and 1280.
+// keeps today's words; with two songs pending it names the soonest, and with a failed turn first it names no wait.
+// `LOBBY_WAIT_OUT=<dir>` writes TV frames of each at 1920 and 1280.
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
@@ -86,7 +86,7 @@ test("the lobby names the singer's song and shows the wait their phone shows, th
 		// The same wait on both, sampled together.
 		for (let i = 0; i < 8; i++) {
 			const [phone, lobby] = await Promise.all([phoneWait(maya), line(tv).textContent()]);
-			expect(lobby, `sample ${i}`).toBe(`Maya's song - ${phone}`);
+			expect(lobby, `sample ${i}`).toBe(`Maya's song - ${phone.toLowerCase()}`);
 			await tv.waitForTimeout(250);
 		}
 		await frames(tv, 'lobby-known');
@@ -101,7 +101,7 @@ test("the lobby names the singer's song and shows the wait their phone shows, th
 			}).observe({ type: 'layout-shift', buffered: false });
 		});
 		await expect(card).toContainText('Taking longer than usual', { timeout: 120_000 });
-		await expect(line(tv)).toHaveText("Maya's song - Taking longer than usual", { timeout: 15_000 });
+		await expect(line(tv)).toHaveText("Maya's song - taking longer than usual", { timeout: 15_000 });
 		expect(
 			await tv.evaluate(() => (window as unknown as { shifts: string[] }).shifts),
 			'layout shift in the lobby'
@@ -146,6 +146,35 @@ test('with two songs being made, the lobby names the soonest in rotation', async
 		await expect(tv.locator(SEL.lobby)).toContainText('2 in line', { timeout: 30_000 });
 		await expect(line(tv)).toHaveText(/^Maya's song - /, { timeout: 15_000 });
 		await frames(tv, 'lobby-two-pending');
+	} finally {
+		await slow.stop();
+	}
+});
+
+test('a failed turn at the front shows no wait, while the next song is still being made', async ({ world }) => {
+	test.setTimeout(180_000);
+	await makeHistory(world);
+	const maya = await world.openPhone('Maya');
+	const ana = await world.openPhone('Ana');
+	const tv = await world.openTv();
+	const failing = await startFakeWorker(world, { workerId: 'bad', fail: 'stems', slowMs: 150, ranAsAsked: true });
+	try {
+		await sing(maya, world, 'caroline');
+		// Nothing else being made: the line is the stuck turn's way out.
+		await expect(line(tv)).toContainText('try again', { timeout: 60_000 });
+	} finally {
+		await failing.stop();
+	}
+	const slow = await startFakeWorker(world, { workerId: 'box', hang: 'stems', keepaliveMs: 2_000, ranAsAsked: true });
+	try {
+		await sing(ana, world, 'bohemian');
+		await expect(ana.locator(SEL.processing).filter({ hasText: /bohemian/i })).toContainText('under a minute', {
+			timeout: 30_000
+		});
+		// Maya's failed turn is still the soonest: no wait is named for it, and Ana's is not promoted over it.
+		await expect(line(tv)).toHaveText('This takes a minute', { timeout: 15_000 });
+		await expect(line(tv)).not.toContainText("'s song - ");
+		await frames(tv, 'lobby-failed-front');
 	} finally {
 		await slow.stop();
 	}

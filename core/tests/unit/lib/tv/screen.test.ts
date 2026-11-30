@@ -14,7 +14,7 @@ import {
 	PROCESS_STEPS
 } from '$lib/tv/screen';
 import { overallProcessPct } from '$lib/process-progress';
-import { waitPhrase } from '$lib/phrasing/process-phrasing';
+import { OVERDUE_LABEL, waitPhrase } from '$lib/phrasing/process-phrasing';
 import type { MediaStatus, QueueEntry } from '$lib/contract';
 import { at } from '$test';
 
@@ -313,10 +313,13 @@ describe('the lobby line, and an overdue song', () => {
 		expect(lobbyLine(true, false, null, { name: 'Ana', wait: waitPhrase(40)! })).toBe("Ana's song - under a minute");
 	});
 
-	it('says the named song is taking longer than usual once it is overdue', () => {
+	it('says the named song is taking longer than usual once it is overdue, lower case mid-line', () => {
 		expect(lobbyLine(true, true, null, { name: 'Ana', wait: waitPhrase(-1)! })).toBe(
-			"Ana's song - Taking longer than usual"
+			"Ana's song - taking longer than usual"
 		);
+		// The phone's label and the TV's unnamed overdue line keep their capital.
+		expect(OVERDUE_LABEL).toBe('Taking longer than usual');
+		expect(lobbyLine(true, true, null, { name: 'Ana' })).toBe('Taking longer than usual');
 	});
 
 	it("keeps today's words when there is no history to base a wait on", () => {
