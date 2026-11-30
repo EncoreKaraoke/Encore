@@ -614,7 +614,10 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 			.toBe(true);
 		if (sheets) {
 			await page.keyboard.press('Escape');
-			await page.locator(SEL.queueSheet).waitFor({ state: 'detached', timeout: 15_000 }).catch(() => {});
+			await page
+				.locator(SEL.queueSheet)
+				.waitFor({ state: 'detached', timeout: 15_000 })
+				.catch(() => {});
 		}
 	}
 

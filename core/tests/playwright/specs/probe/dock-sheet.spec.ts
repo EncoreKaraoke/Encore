@@ -119,7 +119,13 @@ test('keyboard up: a hairline; the card opens the Queue sheet, a drag on the pag
 		await openBrowseFromHome(theo);
 		await theo.waitForTimeout(300);
 		await theo.screenshot({ path: testInfo.outputPath('dock-closed-320.png') });
+		// Under Reduce Motion the sheet does not rise and the scrim does not fade: it is simply there (UI-CHECKLIST).
+		await theo.emulateMedia({ reducedMotion: 'reduce' });
 		await openSheet(theo);
+		const anim = await theo.evaluate(() =>
+			['#queue-sheet', '.scrim'].map((s) => getComputedStyle(document.querySelector(s)!).animationName)
+		);
+		expect(anim, 'Reduce Motion: the sheet and its scrim run no animation').toEqual(['none', 'none']);
 		await theo.waitForTimeout(300);
 		await theo.screenshot({ path: testInfo.outputPath('dock-sheet-320.png') });
 		await theo.goBack();
