@@ -77,7 +77,7 @@ test('the ladder is seven rungs, opens on the 12px floor, and no adjacent pair i
 
 	// THE FLOOR IS A RULE, not an observation: the ladder opens at 12px and nothing on it goes under.
 	expect(Math.min(...rungs.map((r) => r.px))).toBe(12);
-	// `base` and `2xl` are fixed points — the 16px form-control floor, and the join wordmark's `scale(0.667)`.
+	// `base` and `2xl` are fixed points — the 16px form-control floor, and the 24px top of the ladder.
 	expect(rungs.find((r) => r.name === 'base')!.px).toBe(16);
 	expect(rungs.find((r) => r.name === '2xl')!.px).toBe(24);
 

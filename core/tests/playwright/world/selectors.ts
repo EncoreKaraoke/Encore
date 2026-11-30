@@ -52,7 +52,7 @@ export const SEL = {
 	joinError: '.err[role=alert]',
 	/* The join gate's three LAYOUT boxes, addressed by class because a layout box owes a user no aria contract
 	   and because these are the exact classes JoinLanding's own placement rules (and its two `:has()` selectors)
-	   key on — see docs/FRONTEND.md#the-join-screen. `joinHead` is the reserved brand band, `joinColumn` the
+	   key on — see docs/FRONTEND.md#the-join-screen. `joinHead` holds Sing's own top bar, `joinColumn` the
 	   column the card sits in, both present on either pane. */
 	joinHead: '.join-head',
 	joinColumn: '.join-main',
