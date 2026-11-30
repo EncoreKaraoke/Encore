@@ -590,14 +590,15 @@
 	/* The make key is the add key's `+` with a sparkle badge on its corner (#1503): one shape for "add me", and the
 	   badge alone says this one gets made first. Sized in px, as the key is: in em it grew with large text and covered
 	   the `+` inside a key that does not grow. Its ground cuts it out of the key's ring: the flat row's, as every phone
-	   caller draws the flat row. The svg size beats the Button's rem size for every svg inside it. */
+	   caller draws the flat row. Inside the key's box, on the corner the round key leaves empty: past it, the badge
+	   overflows the row at 320 with 200% text (p15-phone-reflow). The svg size beats the Button's rem size for every svg inside it. */
 	.row :global([data-testid='song-sing']) {
 		position: relative;
 	}
 	.make-mark {
 		position: absolute;
-		top: -6px;
-		right: -6px;
+		top: 0;
+		right: 0;
 		padding: 3px;
 		border-radius: 50%;
 		background: var(--role-ground);
