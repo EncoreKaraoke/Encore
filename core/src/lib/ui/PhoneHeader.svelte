@@ -72,7 +72,8 @@
 		/* The icon button's own inset, so the avatar's edge lines up with the column's. */
 		margin-right: -10px;
 	}
-	/* Your colour, your initial: the colour arrives as `--singer`, so color-mix can derive the halo. */
+	/* Your colour, your initial, and a ring of your colour round it, as the TV rings a guest (#1503), so it reads as
+	   "me". The colour arrives as `--singer`; the ground-coloured gap is what makes the ring a ring. */
 	.avatar {
 		display: grid;
 		place-items: center;
@@ -80,7 +81,9 @@
 		height: 32px;
 		border-radius: 50%;
 		background: var(--singer);
-		box-shadow: 0 0 0 3px color-mix(in srgb, var(--singer) 19%, transparent);
+		box-shadow:
+			0 0 0 2px var(--role-ground),
+			0 0 0 4px var(--singer);
 		color: var(--role-ground);
 		font-weight: 800;
 		font-size: var(--ph-text-sm);
