@@ -127,6 +127,10 @@ MAIN_TARGETS: tuple[tuple[str, str, str], ...] = (
     ("ko", "좋아 많이 싫어", "joha manhi silheo"),
     ("ja", "山の上に雲が流れる", "Yama no ue ni kumo ga nagareru"),
     ("ja", "君の名前を呼ぶ", "Kimi no namae wo yobu"),
+    # The display reads these digits as words (proposal 46); the target must not.
+    ("ja", "2つの星が光る", "2tsu no hoshi ga hikaru"),
+    ("ja", "2人で歩いた道", "2nin de aruita michi"),
+    ("zh", "你好不好", "ni hao bu hao"),
     ("zh", "月亮代表我的心", "yue liang dai biao wo de xin"),
 )
 

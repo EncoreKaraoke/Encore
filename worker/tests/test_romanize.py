@@ -163,6 +163,53 @@ def test_the_shipped_backend_reads_its_own_script(code: str, package: str, expec
     assert romanize.romanization_of(LINES[code], romanize.build_romanizer(code)) == expected
 
 
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("2つの星が光る", "Futatsu no hoshi ga hikaru"),
+        ("2人で歩いた道", "Futari de aruita michi"),
+        ("1人きりの夜", "Hitori kiri no yoru"),
+        ("２人の夢", "Futari no yume"),  # full-width digits too
+    ],
+)
+def test_japanese_counted_digits_are_read_as_words(line: str, expected: str) -> None:
+    if find_spec("cutlet") is None:
+        pytest.skip("cutlet is not installed: the `romanize` extra is optional by design")
+    assert romanize.romanization_of(line, romanize.build_romanizer("ja")) == expected
+
+
+#: The spoken reading of each table counter at 1-10, written here independently of the module's table.
+SPOKEN = {
+    "つ": "hitotsu futatsu mittsu yottsu itsutsu muttsu nanatsu yattsu kokonotsu too",
+    "人": "hitori futari sannin yonin gonin rokunin shichinin hachinin kyuunin juunin",
+    "月": "ichigatsu nigatsu sangatsu shigatsu gogatsu rokugatsu shichigatsu hachigatsu kugatsu juugatsu",
+}
+
+
+@pytest.mark.parametrize(("counter", "n"), [(c, n) for c in SPOKEN for n in range(1, 11)])
+def test_every_table_counter_reads_right_from_one_to_ten(counter: str, n: int) -> None:
+    if find_spec("cutlet") is None:
+        pytest.skip("cutlet is not installed: the `romanize` extra is optional by design")
+    said = romanize.romanization_of(f"{n}{counter}の夢", romanize.build_romanizer("ja"))
+    assert said == SPOKEN[counter].split()[n - 1].capitalize() + " no yume"
+
+
+@pytest.mark.parametrize(
+    ("line", "as_on_main"),
+    [
+        # Irregular counters outside the table, numbers past 10: the plain digit main read, never a guess.
+        ("4日の朝", "4ka no asa"),
+        ("3本の花", "3pon no hana"),
+        ("12月の雪", "12 gatsu no yuki"),
+        ("2の夢", "2 no yume"),
+    ],
+)
+def test_a_digit_outside_the_table_reads_as_it_did_on_main(line: str, as_on_main: str) -> None:
+    if find_spec("cutlet") is None:
+        pytest.skip("cutlet is not installed: the `romanize` extra is optional by design")
+    assert romanize.romanization_of(line, romanize.build_romanizer("ja")) == as_on_main
+
+
 def test_uroman_covers_the_scripts_no_dedicated_backend_does() -> None:
     """Cyrillic and Arabic reach the TV through the same routing CJK does, and uroman is why they are
     readable at all — no measurement claims the transliteration is the one a speaker would write."""
