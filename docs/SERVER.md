@@ -1260,6 +1260,10 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
   is the SINGLE PRE-RELEASE BASELINE: one file, pure `CREATE TABLE`, no `ALTER`, and one journal entry. A
   schema change is a NEW numbered migration plus its journal entry, and one that only ever `ALTER`s; never
   edit a committed migration's statements or reorder them.
+  **`db:generate` numbers by journal entries, not by file names**, and there is no `0024`, so it names the next
+  migration one below the last file and overwrites that file's snapshot. Restore the snapshot, then rename the new
+  `.sql`, its snapshot and its journal tag to the next number (`0027` was the first to need it). Its journal `when`
+  must stay above the last one's, or the migrator skips it.
   **The one exception, and it expires:** while there is no deployment to upgrade, the baseline may be RE-CUT
   rather than grown — delete `drizzle/` and regenerate with `--name baseline`, which absorbs every `ALTER`
   into the `CREATE TABLE`s. That has been done once, collapsing four migrations (`0001` a schema revision,
