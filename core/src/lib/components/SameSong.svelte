@@ -40,7 +40,7 @@
 			SOURCE[m.source],
 			formatDuration(m.durationSec),
 			info ? formatBytes(info.bytes) : null,
-			info ? `sung ${info.plays}×` : null
+			info?.plays ? `sung ${info.plays}×` : null
 		]
 			.filter(Boolean)
 			.join(' · ');

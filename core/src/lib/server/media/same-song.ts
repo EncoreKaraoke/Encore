@@ -99,6 +99,8 @@ export function moveHistory(db: DB, keep: Media, drop: Media): void {
 	db.transaction((tx) => {
 		tx.update(plays).set({ mediaId: keep.id }).where(eq(plays.mediaId, drop.id)).run();
 		tx.update(performances).set({ mediaId: keep.id }).where(eq(performances.mediaId, drop.id)).run();
+		// One origin: the saves are already the kept song's, and the delete below would take them.
+		if (keep.source === drop.source && keep.sourceRef === drop.sourceRef) return;
 		tx.run(
 			sql`UPDATE OR IGNORE ${savedSongs} SET source = ${keep.source}, source_ref = ${keep.sourceRef},
 				title = ${keep.title}, artist = ${keep.artist ?? null}
