@@ -4,7 +4,7 @@ import { forGuest } from '$lib/server/jobs/metrics';
 
 const reading = () => ({
 	sample: { attempts: 3 },
-	failures: [{ cause: 'other', songs: 1, lastError: 'ENOENT /home/someone/encore/data/x.wav' }],
+	failures: [{ cause: 'other', songs: 1, lastError: 'ENOENT /home/someone/encore/data/x.wav' as string | null }],
 	devices: [
 		{ workerId: 'studio-mac', device: 'mps' },
 		{ workerId: null, device: 'cpu' }
@@ -12,7 +12,7 @@ const reading = () => ({
 	workers: [
 		{ workerId: 'studio-mac', slotsFree: 1, host: { deviceName: 'Apple M2' }, profile: { device: 'mps' } },
 		{ workerId: 'garage-pc', slotsFree: 0, host: { platform: 'linux' }, profile: null }
-	],
+	] as { workerId: string; slotsFree: number; host: object | null; profile: object | null }[],
 	slowestProcesses: [{ processingId: 'p-9', mediaId: 'm-1', title: 'Sweet Caroline', totalMs: 9 }]
 });
 

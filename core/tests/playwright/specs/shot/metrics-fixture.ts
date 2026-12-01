@@ -21,6 +21,7 @@ interface SpeedFixture {
 }
 
 export interface MetricsFixture {
+	host: boolean;
 	speed: SpeedFixture & { noLength: number; badClock: number };
 	devices: (SpeedFixture & {
 		workerId: string;
@@ -89,6 +90,8 @@ export const METRICS_READY_TEXT = '47 attempts in the last 7 days, across 19 fin
 export const METRICS_FIXTURE_NOW = Date.UTC(2026, 10, 21, 20, 0);
 
 export const METRICS_FIXTURE: MetricsFixture = {
+	// The host's reading: every column and the per-song links (#1586).
+	host: true,
 	// One fast machine and one provisional slow one, an `other` failure so its message line renders, and an
 	// untimed song so the "Not counted" line does.
 	speed: { n: 19, p50Multiple: 0.62, p90Multiple: 1.1, p50AudioSec: 232, noLength: 1, badClock: 0, provisional: false },
