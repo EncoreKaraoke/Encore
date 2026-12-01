@@ -1681,7 +1681,8 @@ What the two panes put on state and markup:
 The top bar is Sing's own `PhoneHeader` with the name end empty (#1466), on both panes, so the wordmark sits where
 Sing's does and joining moves nothing in it (`shot/top-bar` compares the boxes at 390, 320 and 320 with 200% text).
 The centred hero wordmark that flew to the bar on the identity pane is gone with its own header. The code pane has
-no lede: the TV's QR stands as a mark at the end of the code boxes, named "Or scan the QR on the TV", and the
+no lede: the TV's QR stands as a mark at the end of the "Room code" line, named "Or scan the QR on the TV" (on
+the label's line, so the boxes keep the card's full width at 320 with 200% text), and the
 identity pane says who is here as a row of their dots, with the room sentence kept for a screen reader (#1468).
 
 THE GATE'S PLACEMENT IS ONE DECISION IN ONE PLACE, and that place is this component's stylesheet: below

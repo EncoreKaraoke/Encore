@@ -368,12 +368,11 @@
 						<div class="err" role="alert">{previewError}</div>
 					{/if}
 					<!-- The TV's QR, as a mark and not a button: a camera cannot open on this plain-http origin (#1468). -->
-					<div style:display="flex" style:align-items="flex-end" style:gap="var(--step-12)">
-						<div style:flex="1" style:min-width="0">
-							<CodeEntry bind:value={typedCode} label="Room code" oncomplete={continueToIdentity} />
-						</div>
-						<span style:color="var(--ink-dim)" style:padding-bottom="var(--space-sm)">
-							<Icon name="qr" size="2.25em" label="Or scan the QR on the TV" />
+					<!-- On the label's line, so the boxes keep the card's full width at 320 with 200% text. -->
+					<div style:position="relative">
+						<CodeEntry bind:value={typedCode} label="Room code" oncomplete={continueToIdentity} />
+						<span style:position="absolute" style:top="0" style:right="0" style:color="var(--ink-dim)">
+							<Icon name="qr" size="1.25em" label="Or scan the QR on the TV" />
 						</span>
 					</div>
 				{/if}
