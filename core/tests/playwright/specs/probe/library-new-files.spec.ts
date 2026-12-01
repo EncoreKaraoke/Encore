@@ -42,9 +42,18 @@ test('a file copied in mid-party is found by Look for new files, and by the fold
 	const look = host.getByRole('button', { name: 'Look for new files' });
 	await expect(look).toBeVisible();
 	await frame(host, testInfo, 'manage');
+	// At 320 no Manage control splits from its label: each is one line, inside the screen (#1657).
+	await host.setViewportSize({ width: 320, height: 844 });
+	for (const b of [host.getByRole('button', { name: 'Done' }), look, host.getByTestId('pick-all')]) {
+		const box = (await b.boundingBox())!;
+		expect(box.height, `${await b.textContent()} on one line`).toBeLessThanOrEqual(48);
+		expect(box.x + box.width).toBeLessThanOrEqual(320);
+	}
+	await host.setViewportSize({ width: 390, height: 844 });
 	copyIn(world, 'zephyr-tune.wav', 300);
 	await look.click();
-	await expect(host.getByText(/^(1 new file|No new files)$/)).toBeVisible();
+	// Exactly one, whichever scan indexed it first (#1657).
+	await expect(host.getByText(/^1 new file$/)).toBeVisible();
 	expect(await found(host, 'zephyr-tune')).toBe(1);
 	await look.click();
 	await expect(host.getByText('No new files')).toBeVisible();
@@ -57,4 +66,9 @@ test('a file copied in mid-party is found by Look for new files, and by the fold
 	copyIn(world, 'quokka-song.wav', 350);
 	await expect.poll(() => found(host, 'quokka-song'), { timeout: 20_000 }).toBe(1);
 	expect(await found(host, 'zephyr-tune')).toBe(1);
+	// The watch got there first, and the button still counts it, once (#1657).
+	await look.click();
+	await expect(host.getByText(/^1 new file$/).last()).toBeVisible();
+	await look.click();
+	await expect(host.getByText('No new files').last()).toBeVisible();
 });

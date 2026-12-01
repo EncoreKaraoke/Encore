@@ -2,7 +2,13 @@
 // filename says about a track, and what to do with a file whose length cannot be read. The second one is the
 // one with teeth — a library file indexed at durationSec 0 is a song the wait estimate reports as instant.
 import { test, expect } from 'bun:test';
-import { scanLibrary, trackNameFromFile } from '$lib/server/media/local';
+import {
+	LocalLibrary,
+	SCAN_PROBES_AT_ONCE,
+	rememberedProbe,
+	scanLibrary,
+	trackNameFromFile
+} from '$lib/server/media/local';
 import { parseFfmpegDuration, parseFfmpegTags, type FileTags } from '$lib/server/media/duration';
 
 test('a filename splits on the hyphen convention, and stays all-title without one', () => {
@@ -87,4 +93,50 @@ test('ffmpeg duration parsing rounds, and declines what it cannot measure', () =
 	// What ffmpeg prints for the 16-byte stub this fixture used to write.
 	expect(parseFfmpegDuration('Error opening input file /tmp/stub.mp4.')).toBeNull();
 	expect(parseFfmpegDuration('')).toBeNull();
+});
+
+test('a scan probes a few files at a time and keeps the folder order (#1657)', async () => {
+	const files = Array.from({ length: 10 }, (_, i) => `song-${i}.wav`);
+	let open = 0;
+	let most = 0;
+	const { tracks } = await scanLibrary(files, async (ref) => {
+		most = Math.max(most, ++open);
+		await new Promise((r) => setTimeout(r, ref.endsWith('-0.wav') ? 20 : 2));
+		open--;
+		return { durationSec: 10 };
+	});
+	expect(most).toBe(SCAN_PROBES_AT_ONCE);
+	expect(tracks.map((t) => t.title)).toEqual(files.map((f) => f.replace('.wav', '')));
+});
+
+test('an unchanged file is not probed again; a changed or unreadable one is (#1657)', async () => {
+	const stats: Record<string, { size: number; mtimeMs: number }> = {
+		'library/a.wav': { size: 1, mtimeMs: 1 },
+		'library/b.wav': { size: 2, mtimeMs: 2 }
+	};
+	const probes: string[] = [];
+	const probe = rememberedProbe(
+		(ref) => stats[ref] ?? null,
+		async (ref) => {
+			probes.push(ref);
+			return ref.endsWith('b.wav') && probes.length < 4 ? null : { durationSec: 5 };
+		}
+	);
+	await scanLibrary(['a.wav', 'b.wav'], probe);
+	await scanLibrary(['a.wav', 'b.wav'], probe);
+	// a was read once and remembered; b could not be read, so it is asked again.
+	expect(probes).toEqual(['library/a.wav', 'library/b.wav', 'library/b.wav']);
+	stats['library/a.wav'] = { size: 1, mtimeMs: 9 };
+	await scanLibrary(['a.wav'], probe);
+	expect(probes.at(-1)).toBe('library/a.wav');
+});
+
+test('the button counts files new since its last press, even when the watch indexed them first (#1657)', () => {
+	const lib = new LocalLibrary();
+	const track = (n: string) => ({ sourceRef: `library/${n}.wav`, title: n, durationSec: 1 });
+	lib.index([track('a')]); // boot
+	lib.index([track('a'), track('b')]); // the folder watch got there first
+	lib.index([track('a'), track('b')]); // the button's own scan finds nothing new
+	expect(lib.addedSinceLastLook()).toBe(1);
+	expect(lib.addedSinceLastLook()).toBe(0);
 });

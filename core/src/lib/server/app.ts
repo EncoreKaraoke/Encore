@@ -13,7 +13,7 @@ import { openDb, defaultDbPath, dataDir, type DB } from './db/index';
 import { runMigrations, hydrate } from './db/migrate';
 import { sqlitePersistence } from './state/persistence';
 import { SettingsRepository } from './state/settings-repository';
-import { LocalLibrary, scanLibrary } from './media/local';
+import { LocalLibrary, rememberedProbe, scanLibrary } from './media/local';
 import { ffmpegMediaProbe } from './media/duration';
 import { YouTubeResolver } from './media/youtube';
 import { innerTubeMusicSearch } from './media/ytmusic';
@@ -40,7 +40,7 @@ import { backfillVocalsRefs } from './media/vocals-backfill';
 import { ffmpegLoudnessProbe, isDigitalSilence } from './media/loudness';
 import { safeMediaPath } from './media/local-files';
 import { guideMixKey, mediaRoot } from './media/paths';
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { markLyricsQueued, reportTerminalFailure } from './jobs/process';
@@ -309,15 +309,27 @@ export function getApp(): EncoreApp {
 	// Declared ABOVE the boot passes for the same reason `loudness` is: the library-scan pass closes over it,
 	// and reaching it through the app literal below would only work by microtask-ordering accident.
 	const localLibrary = new LocalLibrary();
+	const probeMedia = ffmpegMediaProbe();
+	// An unchanged file is not probed again (#1657).
+	const probeLibraryFile = rememberedProbe(
+		(ref) => {
+			const abs = safeMediaPath(ref);
+			try {
+				return abs ? statSync(abs) : null;
+			} catch {
+				return null;
+			}
+		},
+		async (ref) => {
+			const abs = safeMediaPath(ref);
+			return abs ? await probeMedia(abs) : null;
+		}
+	);
 	// Boot, the folder watch and the host's "Look for new files" all run this, one scan at a time.
 	const scanLocalLibrary = serialScan(async () => {
 		const dir = join(mediaRoot(), 'library');
 		if (!existsSync(dir)) return;
-		const probeMedia = ffmpegMediaProbe();
-		const { tracks, skipped } = await scanLibrary(readdirSync(dir), async (ref) => {
-			const abs = safeMediaPath(ref);
-			return abs ? await probeMedia(abs) : null;
-		});
+		const { tracks, skipped } = await scanLibrary(readdirSync(dir), probeLibraryFile);
 		localLibrary.index(tracks);
 		if (tracks.length > 0) console.log(`[core] library: indexed ${tracks.length} track(s) from ${dir}`);
 		if (skipped.length > 0) {
