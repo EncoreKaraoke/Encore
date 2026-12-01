@@ -2175,6 +2175,17 @@ lost a context row per edge (worker review r2-correctness-1). The edge-fade cap 
 `--lyrics-row-h` alone — it is the ramp the fade was tuned to, and `measureReel` mirrors that exact number
 in px. `tests/unit/lib/tv/reel-offset.test.ts` recomputes the budget from the component's own declarations.
 
+**Translation, and the reading that fills (proposal 49).** The room's **Translation** switch (on the host's phone,
+Settings › Lyrics on the TV; off by default, `lyricsTranslation`) shows a line's English (`translation`, written by
+the worker) in one of two places. With Romanization on, the sung line's English is a bar (`.subtitle`) just above the
+chrome band, so it clears the singer pill, and 40vw wide at most, so it clears the join corner, whose QR stands
+taller than the pill; it fades in as each line starts, and the reel is unchanged. With Romanization off, the English
+takes the reading's slot, `.romanization` and its row budget, so it sits under the same rows the reading would. On
+the sung row in `word` mode, a reading with `readings` (one in-order `[start, end)` slice per word, checked by
+`parseLyricsDoc`) is drawn as its head (whatever comes before the first slice, a `「` say), then one `.word` span per
+slice with the word's own `done` / `active` / `--p`, so it fills in step with the characters above. A split long
+line, line mode and a `low` line keep the plain reading, and the English stays on a split line's first row.
+
 The reel's `max-height` is EXACTLY `calc(100vh - var(--tv-chrome-h))` and must not subtract a further
 `--tv-safe-y`: the box is centred, so charging one against its height buys half of it as top inset while
 removing a full one of reel, and `--tv-chrome-h` already contains one. It does bite at the default five

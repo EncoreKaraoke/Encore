@@ -588,6 +588,138 @@ test('the reading sits under sung rows, the current and the next, and the switch
 	}
 });
 
+test('Translation puts the English in a bar with the reading on and in its slot with it off, and the reading fills with the words (proposal 49)', async ({
+	world
+}) => {
+	const stage = await lyricsStage(world);
+	try {
+		await expect(stage.tv.locator(SEL.lyrics)).toBeAttached({ timeout: 25_000 });
+		await stage.tv.route('**/media/**', async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, headers: { ...response.headers(), 'cache-control': 'no-store' } });
+		});
+		// The demo songs are English, so each line is given what the worker writes for a CJK one: a reading with one
+		// slice per word, and its English.
+		const raw = JSON.parse(readFileSync(stage.lyricsPath, 'utf8')) as {
+			lines: { words: { word: string }[]; [k: string]: unknown }[];
+		};
+		raw.lines.forEach((l, i) => {
+			let at = 0;
+			l.readings = l.words.map((w) => {
+				const slice = [at, at + w.word.length];
+				at += w.word.length + 1;
+				return slice;
+			});
+			l.romanization = l.words.map((w) => w.word.toUpperCase()).join(' ');
+			l.translation = `english ${i}`;
+		});
+		writeFileSync(stage.lyricsPath, JSON.stringify(raw));
+		await stage.tv.reload();
+		await stage.tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });
+		await stage.tv.mouse.click(960, 540);
+
+		const seen = () =>
+			stage.tv.evaluate(() => {
+				const cur = document.querySelector<HTMLElement>('.lyrics .row.current');
+				const index = [...document.querySelectorAll('.lyrics .row')].indexOf(cur!);
+				const slot = cur?.querySelector<HTMLElement>('.romanization');
+				return {
+					index,
+					bar: document.querySelector('.lyrics .subtitle')?.textContent?.trim() ?? null,
+					slot: slot?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
+					filled: slot?.querySelectorAll('.word').length ?? 0,
+					words: cur ? cur.querySelectorAll(':scope > .word').length : 0
+				};
+			});
+		const off = async () => {
+			const s = await seen();
+			return { bar: s.bar, english: !!s.slot?.startsWith('english'), fills: s.filled > 0 && s.filled === s.words };
+		};
+		const inBar = async () => {
+			const s = await seen();
+			return s.bar === `english ${s.index}`;
+		};
+		const inSlot = async () => {
+			const s = await seen();
+			return { bar: s.bar, slot: s.slot === `english ${s.index}` };
+		};
+		// Translation is off by default: the reading, filling one slice per word, and no English anywhere.
+		await expect
+			.poll(off, { timeout: 25_000, message: 'the reading did not fill with its words, or English showed' })
+			.toEqual({ bar: null, english: false, fills: true });
+		await putRoom(stage.phone, { lyricsTranslation: true });
+		await expect.poll(inBar, { message: 'with the reading on, the sung English is not in the bar' }).toBe(true);
+		await putRoom(stage.phone, { lyricsRomanization: false });
+		await expect
+			.poll(inSlot, { message: 'with the reading off, the English is not in its slot, or the bar stayed' })
+			.toEqual({ bar: null, slot: true });
+	} finally {
+		await stage.worker.stop();
+	}
+});
+
+test('the English bar clears the singer pill and the join corner, and a filling reading keeps its head (#1613)', async ({
+	world
+}) => {
+	const stage = await lyricsStage(world);
+	try {
+		await expect(stage.tv.locator(SEL.lyrics)).toBeAttached({ timeout: 25_000 });
+		await stage.tv.route('**/media/**', async (route) => {
+			const response = await route.fetch();
+			await route.fulfill({ response, headers: { ...response.headers(), 'cache-control': 'no-store' } });
+		});
+		// A long English line, and a reading that opens with a bracket no word owns (「 in a Japanese line).
+		const raw = JSON.parse(readFileSync(stage.lyricsPath, 'utf8')) as {
+			lines: { words: { word: string }[]; [k: string]: unknown }[];
+		};
+		raw.lines.forEach((l) => {
+			let at = 2;
+			l.readings = l.words.map((w) => {
+				const slice = [at, at + w.word.length];
+				at += w.word.length + 1;
+				return slice;
+			});
+			l.romanization = '「 ' + l.words.map((w) => w.word.toUpperCase()).join(' ');
+			l.translation = 'and the longest English line a sung lyric would ever need, wrapping in the bar if it must';
+		});
+		writeFileSync(stage.lyricsPath, JSON.stringify(raw));
+		await putRoom(stage.phone, { lyricsTranslation: true });
+		await stage.tv.reload();
+		await stage.tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });
+		await stage.tv.mouse.click(960, 540);
+
+		const head = () =>
+			stage.tv.evaluate(() => {
+				const slot = document.querySelector('.lyrics .row.current .romanization');
+				const filling = (slot?.querySelectorAll('.word').length ?? 0) > 0;
+				return filling && (slot?.textContent ?? '').replace(/\s+/g, ' ').trim().startsWith('「 ');
+			});
+		await expect
+			.poll(head, { timeout: 25_000, message: 'the filling reading dropped the text before its first slice' })
+			.toBe(true);
+
+		const clash = () =>
+			stage.tv.evaluate(() => {
+				const box = (s: string) => document.querySelector(s)?.getBoundingClientRect() ?? null;
+				const bar = box('.lyrics .subtitle');
+				const meet = (o: DOMRect | null) =>
+					!!bar && !!o && bar.left < o.right && o.left < bar.right && bar.top < o.bottom && o.top < bar.bottom;
+				return { bar: !!bar, pill: meet(box('.lower-third')), corner: meet(box('.corner')) };
+			});
+		for (const [width, height] of [
+			[1920, 1080],
+			[1280, 720]
+		] as const) {
+			await stage.tv.setViewportSize({ width, height });
+			await expect
+				.poll(clash, { message: `the English bar meets the TV chrome at ${width}x${height}` })
+				.toEqual({ bar: true, pill: false, corner: false });
+		}
+	} finally {
+		await stage.worker.stop();
+	}
+});
+
 test('a sync-mode flip live-clamps the overlay without breaking it', async ({ world }) => {
 	// sync-mode `lines` CLAMPS hl-word to hl-line and `forced` restores it, so the resolved values differ from
 	// what was asked and the overlay must not break under the clamp.

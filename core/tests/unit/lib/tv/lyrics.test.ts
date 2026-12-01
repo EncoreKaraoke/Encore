@@ -517,6 +517,81 @@ test('parseLyricsDoc keeps the backing-vocal labels, and only a literal true', (
 	expect(doc!.lines[2]!.words[0]!.aside).toBeUndefined();
 });
 
+// Proposal 49: the English, and each word's slice of the reading, pass through; a slice set that does not fill in
+// step with the words is dropped whole, and the line's reading stays unfilled.
+test('parseLyricsDoc keeps the translation, and readings only when they are one in-order slice per word', () => {
+	const w = (word: string, start: number) => ({ word, start, end: start + 0.3 });
+	const line = (readings: unknown, extra: object = {}) => ({
+		start: 0,
+		end: 1,
+		text: '月亮',
+		words: [w('月', 0), w('亮', 0.4)],
+		romanization: 'yuè liàng',
+		readings,
+		...extra
+	});
+	const doc = parseLyricsDoc({
+		language: 'zh',
+		lines: [
+			line(
+				[
+					[0, 3],
+					[4, 9]
+				],
+				{ translation: 'The moon' }
+			),
+			line([[0, 3]]), // one slice short
+			line([
+				[4, 9],
+				[0, 3]
+			]), // out of order
+			line([
+				[0, 3],
+				[4, 10]
+			]), // past the reading's end
+			line('0-3', { translation: '  ' })
+		],
+		words: []
+	});
+	expect(doc!.lines.map((l) => l.readings)).toEqual([
+		[
+			[0, 3],
+			[4, 9]
+		],
+		undefined,
+		undefined,
+		undefined,
+		undefined
+	]);
+	expect(doc!.lines.map((l) => l.translation)).toEqual(['The moon', undefined, undefined, undefined, undefined]);
+});
+
+test('a long line that splits keeps its English on its first row, and its rows read unfilled', () => {
+	const words = wordsWithGaps([
+		['走', 0],
+		['在', 0.05],
+		['看', 1.0],
+		['月', 0.05]
+	]);
+	const line = {
+		start: 0,
+		end: 99,
+		text: '走在看月',
+		words,
+		romanization: 'zou zai kan yue',
+		translation: 'Walking, looking at the moon',
+		readings: [
+			[0, 3],
+			[4, 7],
+			[8, 11],
+			[12, 15]
+		] as [number, number][]
+	};
+	const out = resegmentAnyLength(line);
+	expect(out.map((l) => l.translation)).toEqual(['Walking, looking at the moon', undefined]);
+	expect(out.every((l) => l.readings === undefined)).toBe(true);
+});
+
 test('parseLyricsDoc ignores a blank/non-string romanization (if-available, never fabricated)', () => {
 	const doc = parseLyricsDoc({
 		language: 'zh',

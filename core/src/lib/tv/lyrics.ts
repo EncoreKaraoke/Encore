@@ -25,6 +25,11 @@ export interface LyricLine {
 	words: LyricWord[];
 	/** A second script the source shipped alongside the original (pinyin under a Chinese line). Display-only. */
 	romanization?: string;
+	/** Each word's `[start, end)` slice of `romanization`, so the reading fills with the words (proposal 49). Kept only
+	 *  when it has one in-order slice per word. Display-only. */
+	readings?: [number, number][];
+	/** The line's English (proposal 49), shown when the room turns Translation on. Display-only. */
+	translation?: string;
 	/** A line that is nothing but bracketed backing vocals (proposal 48, §11.3). Display-only. */
 	echo?: true;
 	// Which abstract duet PART sings this line, written only when the worker's diarization is CONFIDENT: a solo or a
@@ -122,6 +127,19 @@ export interface LyricsDoc {
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+/** `raw` as one in-order `[start, end)` slice of a `length`-letter reading per word, or undefined: a reading that
+ *  fills out of step with its words is worse than one that doesn't fill. */
+function readingSlices(raw: unknown, words: number, length: number): [number, number][] | undefined {
+	if (!Array.isArray(raw) || !words || raw.length !== words) return undefined;
+	let at = 0;
+	for (const s of raw) {
+		const [a, b] = Array.isArray(s) ? s : [];
+		if (!Number.isInteger(a) || !Number.isInteger(b) || a < at || b < a || b > length) return undefined;
+		at = b;
+	}
+	return raw as [number, number][];
+}
+
 /** Parse an untrusted payload, dropping malformed lines/words. null when there is nothing to show. */
 export function parseLyricsDoc(raw: unknown): LyricsDoc | null {
 	if (!raw || typeof raw !== 'object') return null;
@@ -162,6 +180,9 @@ export function parseLyricsDoc(raw: unknown): LyricsDoc | null {
 		if (!text.trim() && words.length === 0) continue;
 		const line: LyricLine = { start: num(l.start), end: num(l.end), text, words };
 		if (typeof l.romanization === 'string' && l.romanization.trim()) line.romanization = l.romanization;
+		const readings = readingSlices(l.readings, words.length, line.romanization?.length ?? 0);
+		if (readings) line.readings = readings;
+		if (typeof l.translation === 'string' && l.translation.trim()) line.translation = l.translation;
 		if (typeof l.part === 'string' && l.part.trim()) line.part = l.part;
 		if (l.echo === true) line.echo = true;
 		if (l.confidence === 'high' || l.confidence === 'medium' || l.confidence === 'low') line.confidence = l.confidence;
@@ -282,6 +303,8 @@ export function resegmentLine(
 	const split = out.length ? coalesceOrphans(out) : [line];
 	if (line.part !== undefined) for (const l of split) l.part = line.part;
 	if (line.romanization) split[0]!.romanization = line.romanization;
+	// The English too; `readings` index the whole line's words, so a split row reads unfilled.
+	if (line.translation) split[0]!.translation = line.translation;
 	// Same carry for the v2 per-line verdict: the grading judged the SOURCE line, and each row it split
 	// into inherits that judgement — syllables need no carry, they ride on the words.
 	if (line.confidence !== undefined) for (const l of split) l.confidence = line.confidence;
