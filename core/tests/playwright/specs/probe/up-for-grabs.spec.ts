@@ -218,8 +218,17 @@ test('a song on and nothing queued: "Nobody\'s up next" offers the other songs, 
 			await theo.evaluate((on) => document.documentElement.style.setProperty('font-size', on ? '32px' : ''), big);
 			const fits = await theo.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 			expect(fits, `the queue scrolls sideways at ${w}${big ? ' at 200%' : ''}`).toBe(true);
+			const tag = `${w}${big ? ' at 200%' : ''}`;
+			// The bottom row too (#1587): at 200% text the list is taller than the screen, so it is the one the dock
+			// could cover.
+			const last = theo.locator(PHONE_GRABS).getByRole('button', { name: 'Sing it' }).last();
+			await last.scrollIntoViewIfNeeded();
+			const lastBox = (await last.boundingBox())!;
+			expect(lastBox.height, `the last Sing it is a 44 px target at ${tag}`).toBeGreaterThanOrEqual(44);
+			const dockTop = await theo.locator('.dock').evaluate((d) => d.getBoundingClientRect().top);
+			expect(lastBox.y + lastBox.height, `the dock covers the last Sing it at ${tag}`).toBeLessThanOrEqual(dockTop);
 			const sing = theo.locator(PHONE_GRABS).getByRole('button', { name: 'Sing it' }).first();
-			expect((await sing.boundingBox())!.height, `Sing it is a 44 px target at ${w}`).toBeGreaterThanOrEqual(44);
+			expect((await sing.boundingBox())!.height, `Sing it is a 44 px target at ${tag}`).toBeGreaterThanOrEqual(44);
 			await sing.scrollIntoViewIfNeeded();
 			if (shots) await theo.screenshot({ path: join(shots, `phone-nobody-up-next-${w}${big ? '-200' : ''}.png`) });
 		}
