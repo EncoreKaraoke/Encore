@@ -1580,7 +1580,9 @@ visible chip still says so.
 control beside the count. Manage swaps each `SongRow` for a `ManageRow`
 (`src/lib/components/ManageRow.svelte`): title, artist (and `Kept`) and the song's size, with no `+`. The count
 line becomes the storage line, "214 songs · 12.4 GB of 20 GB" ("…, over the 20 GB cap" past it), with a thin bar
-when a cap is set and "Kept songs use X of Y GB" past 90% of it. Sort gains `Biggest` and `Least sung`, which
+when a cap is set and "Kept songs use X of Y GB" past 90% of it. **Look for new files** (a search icon, PR 5) scans
+the library folder again and toasts "2 new files" or "No new files"; the folder watch finds them anyway, so this is
+for not waiting. Sort gains `Biggest` and `Least sung`, which
 leave with Manage. Tapping a row opens its sheet in place: Name and artist (Change), Lyrics (`Lyrics again`, and
 Fix, the song page), Sound (`Sound again`), Keep on this machine, and Delete. The remake buttons read as the bulk
 bar's do. Each says "Making the lyrics again" or "Making the sound again" ("… after its turn" for a sound remake of

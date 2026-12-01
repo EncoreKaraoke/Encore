@@ -79,6 +79,7 @@ import { orderingOf, syncEvent, type HubDeps, type Publish } from './realtime/hu
 import { resolveMediaStoreConfig, LocalMediaStore, type MediaStore, type MediaStoreConfig } from './media/store';
 import { ObjectMediaStore, bunS3Client } from './media/object-store';
 import { PendingDeletes, finishDelete } from './media/library-manage';
+import { serialScan, watchLibrary } from './media/library-watch';
 import { deleteMediaEntirely, type DeleteMediaResult } from './media/delete';
 import { mergeSongs, moveHistory } from './media/same-song';
 import { slicer } from './slice';
@@ -112,6 +113,8 @@ export interface EncoreApp {
 	/** Durable media catalog: write-behind store behind `mediaById` + the saved-karaoke library. */
 	media: MediaRepository;
 	localLibrary: LocalLibrary;
+	/** Scan the library folder again (`media/library-watch.ts`); resolves once the index is fresh. */
+	rescanLibrary: () => Promise<void>;
 	youtube: YouTubeResolver;
 	/** YouTube MUSIC search (InnerTube `songs` filter): real artist/album rows, same video identity. */
 	ytmusic: YouTubeResolver;
@@ -305,6 +308,24 @@ export function getApp(): EncoreApp {
 	// Declared ABOVE the boot passes for the same reason `loudness` is: the library-scan pass closes over it,
 	// and reaching it through the app literal below would only work by microtask-ordering accident.
 	const localLibrary = new LocalLibrary();
+	// Boot, the folder watch and the host's "Look for new files" all run this, one scan at a time.
+	const scanLocalLibrary = serialScan(async () => {
+		const dir = join(mediaRoot(), 'library');
+		if (!existsSync(dir)) return;
+		const probeMedia = ffmpegMediaProbe();
+		const { tracks, skipped } = await scanLibrary(readdirSync(dir), async (ref) => {
+			const abs = safeMediaPath(ref);
+			return abs ? await probeMedia(abs) : null;
+		});
+		localLibrary.index(tracks);
+		if (tracks.length > 0) console.log(`[core] library: indexed ${tracks.length} track(s) from ${dir}`);
+		if (skipped.length > 0) {
+			// Named, because "my song is not in search" is otherwise indistinguishable from a broken scan.
+			console.warn(
+				`[core] library: skipped ${skipped.length} file(s) with no readable duration (${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? ', …' : ''}) — a link that leads outside media, not decodable, or ffmpeg is missing`
+			);
+		}
+	});
 
 	// Each pass is ISOLATED: one throwing must not skip the rest, and its failure must be NAMED rather than folded into one catch that cannot say which pass died.
 	const bootTasks: BootTask[] = [
@@ -491,30 +512,14 @@ export function getApp(): EncoreApp {
 				}
 			}
 		},
-		{
-			name: 'local library scan',
-			run: async () => {
-				const dir = join(mediaRoot(), 'library');
-				if (!existsSync(dir)) return;
-				const probeMedia = ffmpegMediaProbe();
-				const { tracks, skipped } = await scanLibrary(readdirSync(dir), async (ref) => {
-					const abs = safeMediaPath(ref);
-					return abs ? await probeMedia(abs) : null;
-				});
-				localLibrary.index(tracks);
-				if (tracks.length > 0) console.log(`[core] library: indexed ${tracks.length} track(s) from ${dir}`);
-				if (skipped.length > 0) {
-					// Named, because "my song is not in search" is otherwise indistinguishable from a broken scan.
-					console.warn(
-						`[core] library: skipped ${skipped.length} file(s) with no readable duration (${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? ', …' : ''}) — a link that leads outside media, not decodable, or ffmpeg is missing`
-					);
-				}
-			}
-		}
+		{ name: 'local library scan', run: scanLocalLibrary }
 	];
 
 	// Detached — boot must not wait on it. Per-pass isolation lives in runBootMaintenance.
 	void runBootMaintenance(bootTasks, (msg) => console.warn(`[core] ${msg}`));
+	watchLibrary(join(mediaRoot(), 'library'), () =>
+		scanLocalLibrary().catch((err) => console.warn('[core] library: rescan failed:', err))
+	);
 
 	// The sinks are read THROUGH app, so server.ts can replace the socket map at boot without rebuilding the hub. plays/workerHub/reaper are CIRCULAR with app, so they capture it by reference and are only placed into the literal below — hence `let`, not `const`.
 	// eslint-disable-next-line prefer-const
@@ -681,6 +686,7 @@ export function getApp(): EncoreApp {
 		mediaById,
 		media: mediaRepo,
 		localLibrary,
+		rescanLibrary: scanLocalLibrary,
 		youtube: new YouTubeResolver(ytDlpSearch),
 		ytmusic: new YouTubeResolver(innerTubeMusicSearch()),
 		spotify: new SpotifyResolver((q, n) => spotifySearch(q, n)),
