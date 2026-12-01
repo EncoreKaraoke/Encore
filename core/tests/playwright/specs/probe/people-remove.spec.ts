@@ -137,6 +137,30 @@ test('the server refuses a guest removing someone here; the host may, and their 
 		.not.toBe(200);
 });
 
+test('someone back during a guest’s Remove is listed again within a poll, and the Undo toast goes (#1614)', async ({
+	world
+}, testInfo) => {
+	test.setTimeout(90_000);
+	const maya = await world.openPhone('Maya');
+	const theo = await world.openPhone('Theo');
+	await maya.goto('/settings/people');
+	await theo.context().setOffline(true);
+	await expect(away(maya).getByText('Theo')).toBeVisible({ timeout: 30_000 });
+	await askRemove(maya, 'Theo');
+	await maya.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
+	await expect(maya.getByText('Theo removed')).toBeVisible();
+	await theo.context().setOffline(false);
+	await theo.reload();
+	// One poll, not the 12-second hold.
+	await expect(here(maya).getByText('Theo')).toBeVisible({ timeout: 5_000 });
+	await expect(maya.getByText('Theo removed')).toHaveCount(0);
+	await frame(maya, testInfo, 'phone-390-back');
+	// Past the hold he is still here and still joined.
+	await maya.waitForTimeout(HOLD_MS);
+	await expect(here(maya).getByText('Theo')).toBeVisible();
+	expect((await theo.request.get('/api/me')).status()).toBe(200);
+});
+
 test('the People routes answer no one who has not joined', async ({ world, browser }) => {
 	const ctx = await browser.newContext({ baseURL: world.baseURL });
 	expect((await ctx.request.get('/api/people')).status()).toBe(401);

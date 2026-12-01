@@ -18,9 +18,16 @@
 
 	// Polled, as the Screens page is: the host may be here without a socket.
 	const POLL_MS = 2_000;
+	// Each removal's Undo toast, by person, so one who comes back mid-hold takes it with them (#1614).
+	const undoToasts: Record<string, string | number> = {};
 	async function refresh() {
 		const r = await fetch('/api/people').catch(() => null);
-		if (r?.ok) people = (await r.json()) as People;
+		if (!r?.ok) return;
+		people = (await r.json()) as People;
+		for (const p of [...people.here, ...people.away]) {
+			if (p.id in undoToasts) toast.dismiss(undoToasts[p.id]);
+			delete undoToasts[p.id];
+		}
 	}
 	onMount(() => {
 		const timer = setInterval(() => document.visibilityState === 'visible' && void refresh(), POLL_MS);
@@ -50,17 +57,20 @@
 			return;
 		}
 		people = { here: people.here.filter((x) => x.id !== p.id), away: people.away.filter((x) => x.id !== p.id) };
-		toast.success(`${p.displayName} removed`, {
+		const shown = toast.success(`${p.displayName} removed`, {
 			duration: REMOVE_UNDO_MS,
+			onAutoClose: () => delete undoToasts[p.id],
 			action: {
 				label: 'Undo',
 				onClick: async () => {
+					delete undoToasts[p.id];
 					const u = await fetch(path(p), { method: 'DELETE' }).catch(() => null);
 					if (!u?.ok) toast.error('Too late to undo', { duration: 4000 });
 					await refresh();
 				}
 			}
 		});
+		undoToasts[p.id] = shown;
 	}
 </script>
 

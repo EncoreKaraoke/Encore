@@ -131,6 +131,29 @@ test('someone who comes back during the window stays, unless the host removed th
 	expect(released).toEqual([]);
 });
 
+test('someone back during a guest’s removal is listed again at once, and the hold is over (#1614)', () => {
+	const { app, join, room } = harness();
+	const maya = join('Maya', true);
+	const theo = join('Theo', false);
+	const asMaya = { singerId: maya.id };
+	requestRemove(app, room, asMaya, theo.id, 60_000);
+	expect(listPeople(app, room, asMaya).away.map((p) => p.id)).not.toContain(theo.id);
+	app.presence.connect(theo.id);
+	// The next poll lists him, here, without waiting out the hold.
+	expect(listPeople(app, room, asMaya).here.map((p) => p.id)).toContain(theo.id);
+	expect(undoRemove(app, asMaya, theo.id)).toBe('gone');
+});
+
+test('a host’s removal of someone who comes back keeps its hold (#1614)', () => {
+	const { app, join, room } = harness();
+	const maya = join('Maya', true);
+	const theo = join('Theo', false);
+	requestRemove(app, room, { host: true }, theo.id, 60_000);
+	app.presence.connect(theo.id);
+	expect(listPeople(app, room, { singerId: maya.id }).here.map((p) => p.id)).not.toContain(theo.id);
+	expect(undoRemove(app, { host: true }, theo.id)).toBe('undone');
+});
+
 test('someone in another room is unknown here', () => {
 	const { app, join, room } = harness();
 	const maya = join('Maya', true);
