@@ -683,6 +683,14 @@
 		background: var(--accent);
 		color: var(--on-accent);
 	}
+	/* A trackpad's rubber-band pulled the page below a dark band of canvas, as /tv's app.css note says (#1607).
+	   Fine pointers only, so a phone keeps pull-to-refresh and its own bounce. */
+	@media (pointer: fine) {
+		:global(html),
+		:global(body) {
+			overscroll-behavior-y: none;
+		}
+	}
 	/* FIXED, and the app's only bottom chrome. `.app-shell` is centred and width-capped, so the dock is NOT inside
 	   it: on a tablet the shell is 760px wide and a dock inside it would float in the middle of the screen with page
 	   either side. The inner rows carry their own max-width instead, which is why this is a grid rather than a block.
