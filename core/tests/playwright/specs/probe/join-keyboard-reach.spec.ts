@@ -53,9 +53,10 @@ test('320x568 at 200% text, at rest: Start singing fits its button and covers no
 		expect(fits, 'the label stays inside its button').toBe(true);
 		const b = (await cta.boundingBox())!;
 		const c = (await page.locator(SEL.colourChange).boundingBox())!;
-		expect(b.y >= c.y + c.height || b.y + b.height <= c.y, `button ${b.y}-${b.y + b.height}, swatch ${c.y}-${c.y + c.height}`).toBe(
-			true
-		);
+		expect(
+			b.y >= c.y + c.height || b.y + b.height <= c.y,
+			`button ${b.y}-${b.y + b.height}, swatch ${c.y}-${c.y + c.height}`
+		).toBe(true);
 	} finally {
 		await ctx.close();
 	}
