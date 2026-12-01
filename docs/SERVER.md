@@ -1136,7 +1136,8 @@ storage (`$lib/ready.ts` for the rows, `src/lib/server/ready.ts` for the facts).
 - **Each row says only what it checked.** `green` is a check that passed, `amber` works but slowly (a typical song
   over 5 min), `red` comes with one fix line, and `wait` is asked but not answered. A lyrics check with no answer 2 s
   after Check again reads red "Didn't answer", never green. Room for songs is free space on the media volume (under
-  `ENCORE_MEDIA_MAX_GB` when set) ÷ the library's median song, and red if it cannot be read in 2 s.
+  `ENCORE_MEDIA_MAX_GB` when set) ÷ the library's median song, shown to two digits ("about 180,000"), and red if it
+  cannot be read in 2 s. The karaoke maker row names the device only when a worker reports one, never a guess.
 - **Where each row comes from.**
   - TV: the seat's screen (`app.screens.list()`).
   - Sound: the seat's last `tv:audio`, which only the seated socket may send.

@@ -148,9 +148,14 @@ test('a slow karaoke maker is amber: it works, but songs take a while', () => {
 	});
 });
 
-test('a worker that reports no device reads unknown, never cpu (#1368)', () => {
+test('a worker that reports no device names none, never cpu or "unknown" (#1368, #1650)', () => {
 	const noDevice = facts({ workers: [{ capabilities: ['stems', 'align', 'fetch:ytdlp'], notes: [], lyricsAt: T0 }] });
-	expect(byId(noDevice).get('maker')?.status).toBe('Ready · unknown · about 3 min a song');
+	expect(byId(noDevice).get('maker')?.status).toBe('Ready · about 3 min a song');
+});
+
+test('a roomy disk reads as about two digits, grouped, never the raw count (#1650)', () => {
+	expect(byId(facts({ roomForSongs: 180_714 })).get('room')?.status).toBe('Room for about 180,000 more songs');
+	expect(byId(facts({ roomForSongs: 1_234 })).get('room')?.status).toBe('Room for about 1,200 more songs');
 });
 
 test('the YouTube row passes on the worker’s missing setting and names no path (#1368)', () => {

@@ -73,6 +73,8 @@ const row = (id: ReadyRowId, state: ReadyState, status: string, more: Partial<Re
 });
 
 const NO_MAKER = { fix: 'Start the karaoke maker.' };
+/** "About" two digits' worth, grouped: 180714 reads "180,000". */
+const ABOUT = new Intl.NumberFormat('en', { maximumSignificantDigits: 2 });
 
 export function readyRows(f: ReadyFacts): ReadyRow[] {
 	const notes = f.workers.flatMap((w) => w.notes);
@@ -95,8 +97,9 @@ export function readyRows(f: ReadyFacts): ReadyRow[] {
 					})
 				: row('sound', 'wait', 'Not checked yet', { fix: 'Play a test sound on the TV.', action: 'test-sound' });
 
-	// A worker that reports no device may well have a GPU, so it is never shown as cpu.
-	const device = f.workers.find((w) => w.device)?.device ?? 'unknown';
+	// A worker that reports no device may well have a GPU, so it is never shown as cpu: the row just leaves it out.
+	const reported = f.workers.find((w) => w.device)?.device;
+	const device = reported ? ` · ${reported}` : '';
 	const pace = f.typicalMinutes === null ? '' : ` · about ${Math.max(1, Math.round(f.typicalMinutes))} min a song`;
 	const empty = note('no-capabilities');
 	const maker = noWorker
@@ -107,8 +110,8 @@ export function readyRows(f: ReadyFacts): ReadyRow[] {
 					...(empty ? { detail: empty.text } : {})
 				})
 			: f.typicalMinutes !== null && f.typicalMinutes > SLOW_MINUTES
-				? row('maker', 'amber', `Ready · ${device}${pace}`, { fix: 'Songs take a while: pick early.' })
-				: row('maker', 'green', `Ready · ${device}${pace}`);
+				? row('maker', 'amber', `Ready${device}${pace}`, { fix: 'Songs take a while: pick early.' })
+				: row('maker', 'green', `Ready${device}${pace}`);
 
 	const gap = note('youtube-gap');
 	const youtube = noWorker
@@ -152,7 +155,7 @@ export function readyRows(f: ReadyFacts): ReadyRow[] {
 						fix: 'Clear space in Library.',
 						action: 'library'
 					})
-				: row('room', 'green', `Room for about ${f.roomForSongs} more songs`);
+				: row('room', 'green', `Room for about ${ABOUT.format(f.roomForSongs)} more songs`);
 
 	return [tv, sound, maker, youtube, lyrics, room];
 }
