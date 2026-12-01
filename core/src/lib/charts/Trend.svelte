@@ -36,6 +36,8 @@
 
 	const max = $derived(Math.max(1, ...calendar.map((c) => c.plays ?? 0)));
 	const total = $derived(points.reduce((s, p) => s + p.plays, 0));
+	// Opens on today, the right end: on a phone the window overflows, and the oldest day is the least interesting.
+	const toToday = (el: HTMLElement) => void (el.scrollLeft = el.scrollWidth);
 </script>
 
 {#if total === 0}
@@ -48,7 +50,7 @@
 	<!-- role=group, NEVER img: img makes the per-day buttons presentational and hides every count. The group
 	     carries the summary; each column exposes its own day. -->
 	<Chart.Container config={{ sings: { label: 'Sings', color: 'var(--accent)' } }}>
-		<div class="chart" role="group" aria-label="{total} sings over {calendar.length} days">
+		<div class="chart" role="group" aria-label="{total} sings over {calendar.length} days" {@attach toToday}>
 			{#each calendar as slot (slot.day)}
 				<button
 					type="button"

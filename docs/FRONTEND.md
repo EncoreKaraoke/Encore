@@ -2005,7 +2005,9 @@ limit is `aria-disabled` and drawn inert, not `disabled`, so it keeps the keyboa
 `/stats` is the guest-facing party page and the one dashboard safe to reach from any phone's surface. It
 promises aggregates only — no singer names anywhere, because the play log has no singer column. It is flat on
 the Spotlight ground, with no card per number (#1436): songs sung leads at the display rung, the two other figures
-are hairline rows below it, and the charts are `.grouphead` sections under them, trend last. Honesty rules it must keep: the catalog count
+are hairline rows below it, and the charts are `.grouphead` sections under them, trend last. The section heads are dim
+sentence case, not eyebrows, and an empty chart's line starts under its head (#1455). A count of 1 reads "1 sing"
+(`Bars`' `one`), and the per-day trend opens scrolled to today. Honesty rules it must keep: the catalog count
 is a footnote, never the headline (it counts every search result ever seen); songs the normalizer could not
 attribute are excluded from artists and said to be; and a gap in the per-day trend means "nothing sung OR
 the server was off", which the page states rather than resolving.
