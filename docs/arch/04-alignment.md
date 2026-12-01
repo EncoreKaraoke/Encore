@@ -1443,7 +1443,14 @@ whatever the room's Translation switch says, so turning it on works at once. The
 - **The model** is opus-mt (Helsinki-NLP), one Marian model per language at a pinned revision, through
   CTranslate2 int8 and SentencePiece (`adapters/translate.py`, the `translate` extra). Like MMS_FA's
   weights (§14.2) it is fetched at runtime, converted once per box into the user cache, and never
-  redistributed by this tree. zh-en is CC-BY-4.0; ja-en and ko-en are Apache-2.0.
+  redistributed by this tree. zh-en is CC-BY-4.0; ja-en and ko-en are Apache-2.0. The BY term asks for
+  attribution: _OPUS-MT — Building open translation services for the World_, Jörg Tiedemann and Santhosh
+  Thottingal, EAMT 2020; the models are Helsinki-NLP's `opus-mt-zh-en`, `opus-mt-ja-en` and `opus-mt-ko-en`.
+- **The cache holds the conversion alone,** ~80 MB a language (82.6 MB measured for ko-en: the CTranslate2
+  model and the two `.spm` files), and nothing in the Hugging Face cache. The
+  raw download goes to a temporary directory and is deleted once converted, under a file lock so two jobs
+  never convert one model at once. That download is a pickle (`pytorch_model.bin`), loaded by the
+  converter, which is why each revision is a pinned commit: the bytes converted are the ones measured.
 - **One language resident at a time**, four threads, beam 4, and no repeated 3-gram (a long ASR line made
   it loop). A line is translated once per loaded model: a song's later attempts are free.
 - **Absent, never empty:** no line gains the field without a model (an offline box, no extra), on a

@@ -94,6 +94,40 @@ def test_the_model_is_asked_once_per_line_across_a_songs_attempts(
     assert batches == [[["<一>", "</s>"], ["<二>", "</s>"]]], "one batch, each line once, with the source EOS"
 
 
+def test_the_cache_keeps_the_conversion_alone_and_converts_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The raw download (a ~300 MB pickle) is deleted once converted; a second use reads the cache."""
+    downloads: list[str] = []
+
+    def snapshot_download(repo: str, *, revision: str, allow_patterns: list[str], local_dir: str) -> str:
+        downloads.append(revision)
+        for name in allow_patterns:
+            (Path(local_dir) / name).write_bytes(b"x" * 10)
+        return local_dir
+
+    class Converter:
+        def __init__(self, model_dir: str) -> None:
+            assert (Path(model_dir) / "pytorch_model.bin").is_file()
+
+        def convert(self, output_dir: str, **_kw: object) -> None:
+            (Path(output_dir) / "model.bin").write_bytes(b"int8")
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    hub = types.SimpleNamespace(snapshot_download=snapshot_download)
+    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
+    monkeypatch.setitem(sys.modules, "ctranslate2", types.SimpleNamespace())
+    monkeypatch.setitem(
+        sys.modules, "ctranslate2.converters", types.SimpleNamespace(TransformersConverter=Converter)
+    )
+    repo, revision = translate.MODELS["ko"]
+    out = Path(translate._converted(repo, revision))
+    assert sorted(p.name for p in out.iterdir()) == ["model.bin", "source.spm", "target.spm"]
+    assert sorted(p.name for p in out.parent.iterdir()) == [out.name, out.name + ".lock"], "no download left"
+    assert translate._converted(repo, revision) == str(out)
+    assert downloads == [revision], "converted once"
+
+
 def test_one_language_is_resident_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
     loaded: list[str] = []
 
