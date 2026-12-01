@@ -24,6 +24,7 @@ from encore_worker.domain.lyrics import (
     language,
     lexical,
     measure,
+    readings,
     romanize,
     units,
 )
@@ -374,18 +375,31 @@ def _line_doc(segments: Sequence[Segment], language: str) -> dict[str, object]:
     return {"language": language, "lines": lines}
 
 
-def _with_readings(doc: dict[str, object], romanizer: romanize.Romanizer | None) -> dict[str, object]:
+def _with_readings(
+    doc: dict[str, object], romanizer: romanize.Romanizer | None, language_code: str = ""
+) -> dict[str, object]:
     """`doc` with a display-only `romanization` on each line that has a non-Latin letter and none yet, word
-    documents included (#1555). In place, and returned. It never touches a word, a time or the alignment
-    target (XA-19, XA-20; docs/arch/04-alignment.md §11.2)."""
+    documents included (#1555), and on a word line each word's slice of it (`readings`, proposal 49) where
+    `language_code`'s backend maps its pieces to characters. In place, and returned. It never touches a word,
+    a time or the alignment target (XA-19, XA-20; docs/arch/04-alignment.md §11.2, §11.4)."""
     lines = doc.get("lines")
     if romanizer is None or not isinstance(lines, list):
         return doc
     for line in lines:
         if isinstance(line, dict) and "romanization" not in line:
-            said = romanize.romanization_of(str(line.get("text") or ""), romanizer)
-            if said is not None:
-                line["romanization"] = said
+            text = str(line.get("text") or "")
+            said = romanize.romanization_of(text, romanizer)
+            if said is None:
+                continue
+            line["romanization"] = said
+            words = line.get("words")
+            if not isinstance(words, list) or not words:
+                continue
+            pieces = romanize.reading_units(text, language_code)
+            said_words = [str(w.get("word") or "") if isinstance(w, dict) else "" for w in words]
+            spans = readings.slices(text, said_words, said, pieces) if pieces is not None else None
+            if spans is not None:
+                line["readings"] = spans
     return doc
 
 
@@ -403,7 +417,9 @@ async def _add_extras(
     build costs seconds (LOG.md, "W8 stage 0"), a translation fetches its model once and decodes for seconds,
     and either would stall every other job on this worker."""
     if romanizers is not None:
-        _with_readings(doc, await asyncio.to_thread(romanizers, language_code, script))
+        romanizer = await asyncio.to_thread(romanizers, language_code, script)
+        # Off the loop too: cutlet reads a line in 7-41 ms, and a song is dozens of lines.
+        await asyncio.to_thread(_with_readings, doc, romanizer, language_code)
     if translators is not None:
         factory = translators
 

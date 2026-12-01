@@ -1434,6 +1434,15 @@ are unchanged. The bench's `doc_sha256` digests a labelled document as the same 
 (`e2e_lib.LABEL_KEYS`, as it already does for `sourceLines`), so every recorded row and `doc_changed` gate
 reads the same. The `adlibs` arm (§8) is a separate, default-off question about the decode.
 
+**Each word's slice of the reading** (`readings`, proposal 49) goes on a word line beside its `romanization`,
+so the TV fills the reading with the words: one in-order `[start, end)` range into `romanization` per word
+(`domain/lyrics/readings.py`, from `romanize.reading_units`). The pieces are the backend's own: one toned
+pinyin syllable per hanzi from pypinyin's items for the whole line (so 着 reads `zhe` as it does in the line),
+one cutlet token per MeCab token, one RR word per eojeol. A word that owns whole pieces gets them exactly; a
+piece several words share (a three-character token timed per character) splits its letters by characters,
+exact at each piece's edge. Absent whenever the pieces do not rebuild the published reading or a word is not
+in the line, and on line documents. 80 of 80 word lines in four real songs (zh, ja, ko) got slices.
+
 ### 11.4 English, for a mixed room
 
 Each line with a non-Latin letter in a `zh`, `ja` or `ko` document gets a display-only `translation`

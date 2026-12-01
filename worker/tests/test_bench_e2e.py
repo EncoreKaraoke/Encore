@@ -2540,6 +2540,18 @@ def test_a_labelled_document_hashes_as_its_unlabelled_twin() -> None:
     assert lib.doc_digest(json.dumps(labelled, ensure_ascii=False).encode("utf-8")) != lib.doc_digest(before)
 
 
+def test_a_document_with_word_slices_of_its_reading_hashes_as_its_twin_without() -> None:
+    """`readings` (proposal 49) is display-only, written right after `romanization`, so a romanised bench row
+    keeps its digest; a changed reading still changes it."""
+    line: dict[str, object] = {"text": "月亮", "start": 0.0, "end": 1.0, "romanization": "yuè liàng"}
+    before = json.dumps({"language": "zh", "lines": [line]}, ensure_ascii=False).encode("utf-8")
+    with_slices: dict[str, object] = {**line, "readings": [[0, 3], [4, 9]]}
+    sliced = {"language": "zh", "lines": [with_slices]}
+    assert lib.doc_digest(json.dumps(sliced, ensure_ascii=False).encode("utf-8")) == lib.doc_digest(before)
+    with_slices["romanization"] = "yue liang"
+    assert lib.doc_digest(json.dumps(sliced, ensure_ascii=False).encode("utf-8")) != lib.doc_digest(before)
+
+
 def test_documents_are_digested_per_song_for_the_doc_changed_gates() -> None:
     """The reject-if — 'a published doc changes on a song whose stem coverage is
     >= 0.80' — had nothing to read: no document digest and no attempt-1 coverage per song."""

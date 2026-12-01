@@ -2209,14 +2209,19 @@ SOURCE_LINES_KEY = "sourceLines"
 #: `aside` on a word. Read off the text, never timed.
 LABEL_KEYS = {"line": "echo", "word": "aside"}
 
+#: Each word's slice of the reading, added right after `romanization` (proposal 49; docs/arch/04-alignment.md
+#: §11.2). Display-only.
+READINGS_KEY = "readings"
+
 
 def _drop_labels(loaded: dict[str, Any]) -> bool:
-    """Remove the display labels in place; True if any was there."""
+    """Remove the display labels and the word slices of the reading in place; True if any was there."""
     found = False
     for line in loaded.get("lines") or []:
         if not isinstance(line, dict):
             continue
         found |= line.pop(LABEL_KEYS["line"], None) is not None
+        found |= line.pop(READINGS_KEY, None) is not None
         for word in line.get("words") or []:
             if isinstance(word, dict):
                 found |= word.pop(LABEL_KEYS["word"], None) is not None
