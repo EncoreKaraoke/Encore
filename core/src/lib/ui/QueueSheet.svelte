@@ -82,6 +82,21 @@
 		document.addEventListener('keydown', esc);
 		return () => document.removeEventListener('keydown', esc);
 	});
+	// A modal: Tab and Shift+Tab wrap at the sheet's ends rather than reach the page under the scrim.
+	function trapTab(e: KeyboardEvent) {
+		if (e.key !== 'Tab' || !sheet) return;
+		const keys = [
+			...sheet.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]')
+		].filter(
+			(el) => el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[inert]') && el.getClientRects().length > 0
+		);
+		const at = document.activeElement;
+		const edge = e.shiftKey ? keys[0] : keys.at(-1);
+		if (!keys.length || at === edge || at === sheet || !keys.includes(at as HTMLElement)) {
+			e.preventDefault();
+			(e.shiftKey ? keys.at(-1) : keys[0])?.focus();
+		}
+	}
 	// Focus goes into the sheet as it opens, and back to the now-line that opened it as it closes (#1558).
 	let sheet = $state<HTMLElement>();
 	$effect(() => {
@@ -95,7 +110,16 @@
 </script>
 
 <button class="scrim" aria-label="Close the queue" tabindex="-1" onclick={onclose}></button>
-<div class="qsheet" id="queue-sheet" role="dialog" aria-modal="true" aria-label="Queue" tabindex="-1" bind:this={sheet}>
+<div
+	class="qsheet"
+	id="queue-sheet"
+	role="dialog"
+	aria-modal="true"
+	aria-label="Queue"
+	tabindex="-1"
+	bind:this={sheet}
+	onkeydown={trapTab}
+>
 	<button class="grab" aria-label="Close the queue" use:swipe={{ down: onclose }} onclick={onclose}></button>
 	{#if showHead && !under}
 		<div class="head" bind:offsetHeight={headH}>{@render head()}</div>

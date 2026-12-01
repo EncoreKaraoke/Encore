@@ -115,6 +115,11 @@ test('keyboard up: a hairline; the card opens the Queue sheet, a drag on the pag
 		const inSheet = () =>
 			theo.evaluate(() => !!document.querySelector('#queue-sheet')?.contains(document.activeElement));
 		await expect.poll(inSheet, { message: 'focus moved into the sheet' }).toBe(true);
+		// Tab and Shift+Tab cycle inside the modal sheet, never onto the page under the scrim.
+		for (const key of [...Array(24).fill('Tab'), ...Array(24).fill('Shift+Tab')]) {
+			await theo.keyboard.press(key);
+			expect(await inSheet(), `${key} took focus out of the sheet`).toBe(true);
+		}
 		await theo.keyboard.press('Escape');
 		await expect(sheet).toHaveCount(0);
 		await expect(theo.locator(`${SEL.sheetKey}:focus`), 'focus is back on the now-line').toHaveCount(1);
