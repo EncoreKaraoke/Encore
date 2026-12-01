@@ -12,7 +12,15 @@ import { SavedSongs } from '$lib/server/songs/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
-import { people, performances, personDevices, personLogins, savedSongs, singers } from '$lib/server/db/schema';
+import {
+	nightOptOuts,
+	people,
+	performances,
+	personDevices,
+	personLogins,
+	savedSongs,
+	singers
+} from '$lib/server/db/schema';
 import { DELETE as deleteAccount } from '$routes/api/admin/accounts/[personId]/+server';
 import { POST as undoDelete } from '$routes/api/admin/accounts/[personId]/undo/+server';
 import { POST as mergePost } from '$routes/api/admin/accounts/merge/+server';
@@ -191,6 +199,23 @@ test("a merge into a person with no login takes the other's login", async () => 
 	await mergePost(event('/x', host, {}, { from: other.id, into: keep.id }));
 	const logins = app.db.select().from(personLogins).all();
 	expect(logins.map((l) => [l.personId, l.username])).toEqual([[keep.id, 'theo']]);
+});
+
+test("a merge keeps the stricter night choice: either one's opt-out ends up on the person kept", async () => {
+	for (const optedOut of ['from', 'into', 'both', 'neither'] as const) {
+		const { app, host } = installApp();
+		const keep = person(app, 'Theo', 'a');
+		const other = person(app, 'Theo 2', 'b');
+		const ids = { from: [other.id], into: [keep.id], both: [other.id, keep.id], neither: [] }[optedOut];
+		for (const subjectId of ids) app.db.insert(nightOptOuts).values({ subjectId, createdAt: T0 }).run();
+		expect((await mergePost(event('/x', host, {}, { from: other.id, into: keep.id }))).status).toBe(200);
+		const rows = app.db
+			.select()
+			.from(nightOptOuts)
+			.all()
+			.map((r) => r.subjectId);
+		expect(rows).toEqual(optedOut === 'neither' ? [] : [keep.id]);
+	}
 });
 
 test('a merge is refused for one person, or for one waiting to be deleted', async () => {

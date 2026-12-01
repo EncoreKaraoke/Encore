@@ -30,7 +30,14 @@
 	let shown = $state(false);
 	let error = $state('');
 	let busy = $state(false);
-	let wrongTries = 0;
+	// The server caps a password at 128 code points; `maxlength` counts UTF-16 units, so an emoji would cut it short.
+	const PASSWORD_MAX = 128;
+	function capped(e: Event): string {
+		const field = e.currentTarget as HTMLInputElement;
+		const v = Array.from(field.value).slice(0, PASSWORD_MAX).join('');
+		if (v !== field.value) field.value = v;
+		return v;
+	}
 	$effect(() => {
 		dialog?.showModal();
 		return () => dialog?.close();
@@ -64,8 +71,11 @@
 			const answer = await res.json().catch(() => ({}));
 			if (!res.ok) {
 				error = answer.error ?? 'Something went wrong — try again.';
-				// The server says one sentence for a wrong password and a lock alike, so the hint to wait comes from here.
-				if (res.status === 401 && ++wrongTries >= 3) error += ' Five wrong tries lock this login for a minute.';
+				// The server says one sentence for a wrong password and a lock alike, so the hint to wait comes from here,
+				// from the first one: the owner may be on a phone that made none of the wrong tries. A 401 in save mode
+				// means something else.
+				if (res.status === 401 && !withCode && mode !== 'save')
+					error += ' Five wrong tries lock this login for a minute.';
 				return;
 			}
 			password = current = code = '';
@@ -102,7 +112,12 @@
 		{#if mode === 'change'}
 			<label class="field">
 				<span>Current password</span>
-				<Input type="password" bind:value={current} autocomplete="current-password" maxlength={128} />
+				<Input
+					type="password"
+					value={current}
+					oninput={(e: Event) => (current = capped(e))}
+					autocomplete="current-password"
+				/>
 			</label>
 		{/if}
 		{#if withCode}
@@ -122,9 +137,9 @@
 			<span class="pw">
 				<Input
 					type={shown ? 'text' : 'password'}
-					bind:value={password}
+					value={password}
+					oninput={(e: Event) => (password = capped(e))}
 					autocomplete={mode === 'login' && !withCode ? 'current-password' : 'new-password'}
-					maxlength={128}
 					enterkeyhint="go"
 				/>
 				<button
@@ -157,7 +172,6 @@
 				onclick={() => {
 					withCode = !withCode;
 					error = '';
-					wrongTries = 0;
 				}}>{withCode ? 'Log in with a password' : 'Use a reset code'}</Button
 			>
 		{/if}

@@ -294,7 +294,8 @@ export class PeopleRepository {
 
 	/**
 	 * Merge `fromId` into `intoId` in ONE transaction (the admin Accounts page): phones, nights, history and saved
-	 * songs move; a song both saved keeps `intoId`'s; `intoId`'s login and opt-out win and `fromId`'s go with it.
+	 * songs move; a song both saved keeps `intoId`'s; `intoId`'s login wins and `fromId`'s goes with it. The stricter
+	 * night choice wins: if either opted out, `intoId` ends up opted out (#1676).
 	 */
 	merge(fromId: string, intoId: string): void {
 		this.#db.transaction((tx) => {
@@ -307,6 +308,7 @@ export class PeopleRepository {
 			tx.delete(savedSongs)
 				.where(and(eq(savedSongs.ownerKind, 'person'), eq(savedSongs.ownerId, fromId)))
 				.run();
+			tx.run(sql`UPDATE OR IGNORE ${nightOptOuts} SET subject_id = ${intoId} WHERE subject_id = ${fromId}`);
 			tx.delete(nightOptOuts).where(eq(nightOptOuts.subjectId, fromId)).run();
 			const intoHasLogin = tx.select().from(personLogins).where(eq(personLogins.personId, intoId)).all().length > 0;
 			if (intoHasLogin) tx.delete(personLogins).where(eq(personLogins.personId, fromId)).run();

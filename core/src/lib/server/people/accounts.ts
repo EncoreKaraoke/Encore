@@ -78,6 +78,8 @@ async function verifyPassword(password: string, hash: string): Promise<boolean> 
 // Verified against when no login matches, so an unknown username costs the same time as a wrong password.
 let dummy: Promise<string> | null = null;
 const dummyHash = () => (dummy ??= hashPassword(randomBytes(24).toString('base64url')));
+/** Made at boot, so the first unknown-username login doesn't pay an extra hash (#1620). */
+export const warmDummyHash = (): Promise<unknown> => dummyHash().catch(() => (dummy = null));
 
 export interface Strikes {
 	failed: number;

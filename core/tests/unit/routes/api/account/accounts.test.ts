@@ -12,6 +12,7 @@ import {
 	LOCK_FIRST_MS,
 	LOCK_MAX_MS,
 	logIn,
+	warmDummyHash,
 	WRONG
 } from '$lib/server/people/accounts';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -108,6 +109,22 @@ async function withLogin(app: App, username = 'theo') {
 
 const login = (body: unknown, p = phone(), address?: string) =>
 	loginPost(event('/api/account/login', 'POST', p, body, address));
+
+// First in the file, so no earlier login has made the dummy hash: this is the fresh start core boots into.
+test('the dummy hash is made at boot: the first unknown-username login runs one verify and no hash', async () => {
+	installApp();
+	await warmDummyHash();
+	const hash = spyOn(Bun.password, 'hash');
+	const verify = spyOn(Bun.password, 'verify');
+	try {
+		expect((await login({ username: 'nobody', password: PASSWORD })).status).toBe(401);
+		expect(hash).not.toHaveBeenCalled();
+		expect(verify).toHaveBeenCalledTimes(1);
+	} finally {
+		hash.mockRestore();
+		verify.mockRestore();
+	}
+});
 
 test('the password is stored as argon2id at m=19 MiB, t=2, p=1, never as itself', async () => {
 	const { app } = installApp();

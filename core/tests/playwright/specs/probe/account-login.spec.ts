@@ -53,20 +53,34 @@ test('Theo adds a login, logs in on another phone, and logs that phone out', asy
 		await login.getByLabel('Username').fill('theo');
 		await login.getByLabel('Password', { exact: true }).fill('not it');
 		await login.getByRole('button', { name: 'Log in' }).click();
-		await expect(login.getByRole('alert')).toHaveText('Wrong username or password.');
-		// From the third wrong try in a row, the sheet says a lock is coming (the server can't say which it is).
-		for (let i = 0; i < 2; i++) {
-			await login.getByLabel('Password', { exact: true }).fill(`not it ${i}`);
-			await login.getByRole('button', { name: 'Log in' }).click();
-			await expect(login.getByRole('button', { name: 'Log in' })).toBeEnabled();
-		}
+		// From the first wrong try the sheet says a lock may be why (the server can't say which it is), so an owner
+		// locked out by another phone's tries knows to wait (#1621).
 		await expect(login.getByRole('alert')).toHaveText(
 			'Wrong username or password. Five wrong tries lock this login for a minute.'
 		);
 		await frames(other, 'login-wrong', shot);
-		await login.getByLabel('Password', { exact: true }).fill(PASSWORD);
+		// The cap is 128 code points, as the server counts: 130 emoji are cut to 128, not to 64 (#1631).
+		const field = login.getByLabel('Password', { exact: true });
+		await field.fill('🎤'.repeat(130));
+		expect(Array.from(await field.inputValue())).toHaveLength(128);
+		await field.fill(PASSWORD);
 		await frames(other, 'login-sheet', shot);
+		// A preview that doesn't bring Theo back after the login says so, instead of doing nothing (#1631).
+		await other.route(
+			'**/api/room-preview**',
+			async (route) => {
+				const res = await route.fetch();
+				const body = (await res.json()) as Record<string, unknown>;
+				delete body.returning;
+				await route.fulfill({ response: res, json: body });
+			},
+			{ times: 1 }
+		);
 		await login.getByRole('button', { name: 'Log in' }).click();
+		await expect(other.getByRole('alert')).toHaveText("You're logged in, but joining didn't start. Reload the page.");
+		await frames(other, 'login-join-failed', shot);
+		await other.reload();
+		await other.getByRole('button', { name: 'Start singing' }).click();
 		await other.locator(SEL.search).waitFor();
 		const me = (await other.request.get('/api/me').then((r) => r.json())) as { singer: { displayName: string } };
 		expect(me.singer.displayName).toBe('Theo');
