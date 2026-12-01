@@ -1,28 +1,6 @@
 <script lang="ts">
-	/* THE REPLACEMENT FOR THE NOW-PLAYING DRAWER, and the reason it is a strip rather than a sheet is a product
-	   fact rather than a simplification: Encore's now-playing surface is the TELEVISION. The phone is a remote and
-	   a queue. A multi-snap sheet existed to give the phone a now-playing view it never needed, and cost 1073 lines
-	   across NowPlayingDrawer/NowPlayingBand/sheet-snap plus `vaul-svelte` and the 13-file `ui/drawer/` wrapper it
-	   needed — 1336 lines and 57,165 bytes of source, counted off the four paths at the moment they were deleted —
-	   to make a third-party sheet behave: a constant snap 0 because the array cannot be replaced under a live
-	   pointer, a lazy watch written through `null` on every re-seat, pointer-capture workarounds so a drag does not
-	   fire a click, `data-vaul-no-drag` exclusion, and a hand-rolled debounced resize re-seat. The owner reported
-	   the sheet expanding on its own and covering the page; that class of defect is structural to the arrangement.
-
-	   SO THE STRIP ITSELF HAS NO OPEN STATE. Its height is a function of nothing but whether it renders, there is no
-	   snap array and no geometry read — which is also why it mounts on the test rung the sheet could not. Everything
-	   the sheet's expanded body held (the guiding track, the vocal range, key shift) lives on /queue.
-	   What it opens (#1475) is the Queue sheet, over the page: the strip is a mini-player card (#1558), and a tap on
-	   its now-line or a swipe up anywhere on it opens the sheet. Only the card reads a swipe; the page opens nothing.
-
-	   ONE HEIGHT, ALWAYS (proposal 13). It renders on every joined phone surface, and nothing inside it changes its
-	   height: every state is one var(--tap) row. The dock used to have three heights (tabs alone, strip + tabs, and
-	   the reaction row on top), and each step moved the fixed dock's top edge 45 to 116 px on every phone in the
-	   room (CLS up to 0.24 at 320). So the reactions live behind the Cheer key, the "Reconnecting…" cue takes the
-	   title slot, and an idle room reads "Nothing playing".
-
-	   A NOW-LINE, NOT A REMOTE (redesign step 4, an owner ruling): pause, restart and skip live in the Queue sheet's
-	   head. The strip says who is singing what, keeps the one tap to cheer, and with nothing playing the one Play. */
+	/* The dock's mini-player card: one tap-high row in every state, so the dock never changes height. Why it is not a
+	   sheet, and what each state says: docs/FRONTEND.md, "The now-playing strip, and the sheet it replaced". */
 	import Icon from '$lib/ui/Icon.svelte';
 	import ReactionGlyph from '$lib/ui/ReactionGlyph.svelte';
 	import ReactionRow, { CHEER_TRAY_MS } from '$lib/ui/ReactionRow.svelte';
@@ -89,24 +67,17 @@
 	} = $props();
 
 	const fraction = $derived(progressFraction(elapsedSec, durationSec));
-	/* Anything in the rotation gives the line something to say; "Ready when you are" and its Play only when a song can
-	   really start (`canStart` is the server's own `nextPlayable`), or they would promise a song that is still cooking. */
 	const live = $derived(hasSong || queueCount > 0);
-	/* `connected` too: offline the link is what the strip must say, so the key rests and an open tray closes rather
-	   than covering "Reconnecting…" with four buttons whose taps would be dropped. */
+	// Offline the strip must show "Reconnecting…", so the Cheer key rests and an open tray closes.
 	const canCheer = $derived(hasSong && !!onreact && !reactResting && connected);
 
-	/* THE CHEER TRAY swaps the strip's contents in place, at the same height. It closes after CHEER_TRAY_MS with no
-	   tap, on ✕, or when the song changes or stops being cheerable (your song, reactions off, the link down). The
-	   tray focuses its own first key when it opens (ReactionRow). */
+	// The cheer tray swaps the strip's contents in place; it closes on a timeout, ✕, or the song stopping being cheerable.
 	let cheering = $state(false);
 	let cheerTimer: ReturnType<typeof setTimeout> | undefined;
 	let strip = $state<HTMLElement | undefined>();
 	let cheerKey = $state<HTMLButtonElement | undefined>();
 	let metaLink = $state<HTMLAnchorElement | undefined>();
-	/* EVERY CLOSE HANDS FOCUS BACK, not only ✕: the tray's buttons leave the page, so focus held inside them would
-	   fall to <body> on the timeout, a song change or the link dropping. Back to the key when it is live, else to the
-	   /queue link that takes the tray's place. */
+	// Every close hands focus back, or it falls to <body> with the tray's keys: to the Cheer key if live, else the line.
 	const refocus = () => (cheerKey && !cheerKey.inert ? cheerKey : metaLink)?.focus();
 	function closeCheers() {
 		clearTimeout(cheerTimer);
@@ -115,9 +86,7 @@
 		cheering = false;
 		if (had) void tick().then(refocus);
 	}
-	/* THE MORE SHEET (#1467): every reaction, a lazy chunk opened from the tray's More key. It takes the tray's place:
-	   the tray (and its timer) closes as the sheet opens, and closing the sheet gives the strip back with focus on
-	   the Cheer key. It closes with the tray's own conditions too (a song change, the link down). */
+	// The More sheet (#1467), a lazy chunk: it takes the tray's place and closes on the tray's own conditions.
 	let Sheet = $state<typeof import('$lib/ui/ReactionSheet.svelte').default | undefined>();
 	let moreOpen = $state(false);
 	async function openMore() {
@@ -143,8 +112,7 @@
 		if (!canCheer) return;
 		return closeCheers;
 	});
-	/* Play gives its slot to the Cheer key once the song starts: focus follows it there (or to the link when the key
-	   rests, on your own song), never to <body>. */
+	// Play gives its slot to the Cheer key when the song starts; focus follows, never to <body>.
 	let playTapped = false;
 	$effect(() => {
 		if (!hasSong || !playTapped) return;
@@ -153,11 +121,7 @@
 	});
 </script>
 
-<!-- A `section`, not a `nav`: the tab bar below is the navigation landmark, and two sibling navs make the
-	landmark list ambiguous to a screen reader. The label names the thing rather than the control group. -->
-<!-- The mini-player card (#1558): a swipe up on it opens the Queue sheet. Its box is inline, to cost `/` no CSS; no
-	padding-block, so the 44 px controls set its one height, and the open Cheer tray narrows its padding so the tray's
-	six keys keep 44 px at 320. -->
+<!-- Inline box, to cost `/` no CSS; the open tray narrows the padding so its six keys keep 44 px at 320. -->
 <section
 	class="strip"
 	aria-label="Now playing"
@@ -166,17 +130,12 @@
 	style:padding-inline={cheering ? 'var(--space-2xs)' : 'var(--space-lg)'}
 	use:swipe={{ up: () => onsheet && !sheetOpen && !cheering && onsheet() }}
 >
-	<!-- The grabber: decoration, and not hit-tested, or it takes the top of the now-line's 44 px target. -->
+	<!-- Not hit-tested, or it takes the top of the now-line's 44 px target. -->
 	<i
 		aria-hidden="true"
 		style="position: absolute; inset: 4px 0 auto; margin: auto; width: 32px; height: 4px; border-radius: 2px; background: var(--ink-dim); opacity: 0.5; pointer-events: none"
 	></i>
-	<!-- THE PROGRESS HAIRLINE IS `aria-hidden` AND NOT A `progressbar`: it duplicates no information a guest
-		cannot get — /tv carries the real elapsed readout at a size readable across a room — and announcing a
-		once-a-second percentage over the title is noise on the surface you hold. Scaled on a transform so the
-		once-a-second write touches no layout. `?? 0`: with no song `progressFraction` is null, and `scaleX(null)` is
-		an invalid transform, which drew the fill FULL under "Nothing playing". -->
-	<!-- Inline, as the card's box is; not hit-tested, or it takes the top 2 px of the now-line's target. -->
+	<!-- Decoration, not a progressbar (the TV shows the clock); `?? 0`, since `scaleX(null)` drew it full with no song. -->
 	<div
 		class="rail"
 		aria-hidden="true"
@@ -210,44 +169,30 @@
 			}}
 		>
 			{#if !connected}
-				<!-- THE OFFLINE CUE TAKES THE TITLE SLOT rather than a row of its own, so a wifi blip no longer grows the
-					dock. --warn, NOT --danger: a dropped socket self-heals on the next backoff tick. It says only
-					Reconnecting… because queue taps are held and resent while transport taps are lost (+layout.svelte's
-					`transport()` says the second). -->
+				<!-- In the title slot, so a wifi blip never grows the dock; --warn, as the socket heals by itself. -->
 				<span class="offline" role="status" aria-live="polite"><Icon name="warning" /> Reconnecting…</span>
 			{:else if hasSong}
-				<!-- A mic in the singer's colour leads the line (#1503): the mic says "Theo · song" is who is singing, and the
-					colour is the one place the phone repeats the TV's colour coding, so whose turn it is survives a glance. -->
-				<!-- ON DECK (#1431) leads the line, and who sings what stays: `.song` is the playing title to every reader of
-					it. Mounted empty, a live region whose words arrive, so a screen reader says it once. -->
+				<!-- Mounted empty, a live region whose words arrive, so a screen reader says it once. -->
 				<span class="next" role="status">{onDeck ? "You're next" : ''}</span>
-				<!-- KEYED ON THE ENTRY: a new song is new nodes, not the old title spans sliding sideways because the new
-					singer's name is a different width (a layout shift on every phone at every song change). On deck is
-					keyed too, for the same reason. -->
+				<!-- Keyed, so a new song is new nodes rather than spans sliding sideways (a layout shift every song). -->
 				{#key `${entryId}:${onDeck}`}
-					<!-- The mic stays on deck too, after "You're next": without it "You're next Theo · song" read as Theo
-						being next (#1503's guest review). Inside the key, so the cue remounts it rather than sliding it. -->
+					<!-- The mic stays after "You're next", or it read as Theo being next (#1503). -->
 					<span class="dot" style:color={singerColor ?? 'var(--accent)'}><Icon name="mic" /></span>
 					<span class="who">{singerName ?? 'Someone'}</span>
 					<span class="sep" aria-hidden="true">·</span>
 					<span class="song">{title ?? 'Untitled'}</span>
 				{/key}
 			{:else if live}
-				<!-- `.status`, which WRAPS to two lines inside its box, never `.who`, which does not shrink: the waiting line
-					can be a whole sentence, and at 320px it ran under the restart button. Not `.song` either, which means
-					"a song is playing" to every spec reading the strip. -->
+				<!-- `.status` wraps to two lines: the waiting line can be a sentence; `.song` means a song is playing. -->
 				<span class="status">{canStart ? 'Ready when you are' : waitingLine}</span>
 			{:else}
 				<span class="idle">Nothing playing</span>
 			{/if}
 		</a>
 
-		<!-- THE CHEER KEY'S SLOT IS HERE for the whole song, as #986 did for the row: on your song or with reactions
-			off it is hidden and inert in place, so nothing in the line moves at the handoff or when the host flips it. -->
+		<!-- The heart and Cheer keys keep their slots all song, hidden and inert when resting, so the line never moves. -->
 		{#if hasSong}
 			<div class="tp">
-				<!-- At the end of the line, before the Cheer key, and only while someone else sings: a save is "I want to do
-					that one". Its slot stays on your own song too, hidden, so the line never moves at the handoff. -->
 				<button
 					class="btn heart"
 					class:resting={saveResting}
@@ -271,8 +216,7 @@
 				</button>
 			</div>
 		{:else if canStart && onplay}
-			<!-- "Ready when you are" keeps its Play here, in the Cheer key's slot: a room idle with a ready queue (after a
-				server restart) waits for a tap, and /queue's Now card only exists once a song plays. -->
+			<!-- A room idle with a ready queue (after a server restart) waits for this tap. -->
 			<div class="tp">
 				<button class="btn primary play" onclick={() => ((playTapped = true), onplay())} aria-label="Play"
 					><Icon name="play" /></button
@@ -286,8 +230,8 @@
 </section>
 
 <style>
-	/* Large text (#1558): two rows, the singer then the song, and "You're next" takes the song's row, so the cue moves
-	   nothing. An em container query: a media query's em ignores the root font-size. */
+	/* Large text (#1558): the singer, then the song, whose row "You're next" takes. An em container query, because a
+	   media query's em ignores the root font-size. */
 	@container (max-width: 15em) {
 		.meta {
 			flex-wrap: wrap;
@@ -307,17 +251,14 @@
 
 	.fill {
 		height: 100%;
-		/* Scaled from the leading edge so `scaleX` grows rightwards rather than from the centre. */
 		transform-origin: left center;
 		background: var(--grad);
 	}
 
-	/* THE WHOLE METADATA BLOCK IS THE LINK to /queue, so the target is the full width the transport leaves rather
-	   than the text's own box — the old band made this a button that a drag could fire by accident. */
+	/* The whole line is the link, so the target is the full width the keys leave. */
 	.meta {
 		flex: 1 1 auto;
-		/* Load-bearing: without it the nowrap title sizes the flex item instead of ellipsising inside it, and the
-		   transport is pushed off a 320px screen. */
+		/* Load-bearing: without it the nowrap title sizes the item and pushes the keys off a 320 screen. */
 		min-width: 0;
 		display: flex;
 		align-items: center;
@@ -333,8 +274,7 @@
 		line-height: 0;
 	}
 
-	/* NEVER SHRINKS, so a short name always shows whole; a long one stops at the cap and ellipsises there, leaving the
-	   title its room. `min-width: 0` here let a two-letter name shrink with the title to one clipped glyph. */
+	/* Never shrinks, so a short name shows whole; a long one ellipsises at the cap, leaving the title room. */
 	.who {
 		font-weight: 600;
 		white-space: nowrap;
@@ -357,7 +297,7 @@
 		color: var(--ink-dim);
 	}
 
-	/* nowrap: one line, so the strip keeps its one height. "Reconnecting…" fits beside the transport at 320. */
+	/* One line, so the strip keeps its one height. */
 	.offline {
 		display: flex;
 		align-items: center;
@@ -367,10 +307,7 @@
 		font-weight: 600;
 	}
 
-	/* The title is what gives up width: the singer's name is the fact you are checking at a glance, and a truncated
-	   name reads as the wrong person where a truncated song title still reads as the right song. The name's 60% cap
-	   on `.who` is what keeps a long name from taking the title away; `min-width` only stops the title collapsing
-	   below a few letters when the row itself is that narrow. */
+	/* The title gives up width, not the name: a cut title still reads as the right song, a cut name as the wrong person. */
 	.song {
 		min-width: 4ch;
 		overflow: hidden;
@@ -379,9 +316,7 @@
 		color: var(--ink-dim);
 	}
 
-	/* The waiting line, in the name's weight. It WRAPS, to two lines at most: it can be a whole sentence with two ways
-	   out in it ("Your song didn't work. Try again or pick another."), and on Sing and Library it is the singer's only
-	   notice. With no song the line has the strip's whole width, and two lines fit inside its one tap floor. */
+	/* The waiting line wraps to two lines at most: it can be a sentence, and two lines fit in the one tap floor. */
 	.status {
 		min-width: 4ch;
 		overflow: hidden;
@@ -413,8 +348,7 @@
 		color: var(--ink);
 	}
 
-	/* The idle Play, the strip's one fill. --on-accent: the one ink certified on --accent (5.09:1), and the glyph is
-	   the borderless key's identification. */
+	/* The idle Play, the strip's one fill; --on-accent is the ink certified on --accent (5.09:1). */
 	.btn.primary {
 		background: var(--role-accent);
 		color: var(--role-on-accent);
@@ -430,8 +364,7 @@
 		background: var(--card2);
 	}
 
-	/* `visibility` too, so the hidden key is not hit-tested or found by a locator; it switches at the END of the fade
-	   out and at the start of the fade in, which is how a `visibility` transition interpolates. */
+	/* `visibility` too, so a resting key is neither hit-tested nor found by a locator. */
 	.btn.resting {
 		opacity: 0;
 		visibility: hidden;
@@ -443,8 +376,7 @@
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
-		/* The PERIOD is --motion-tick, once a second, so the fill is interpolated across the whole gap between
-		   writes rather than stepping. Only `transform` is animated, which the compositor can do off-thread. */
+		/* One --motion-tick per once-a-second write, so the fill glides rather than steps. */
 		.fill {
 			transition: transform var(--motion-tick) linear;
 		}
