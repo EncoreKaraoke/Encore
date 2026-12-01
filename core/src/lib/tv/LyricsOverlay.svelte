@@ -352,7 +352,7 @@
 		};
 	});
 	const unverified = $derived(isAutoTranscribed(provenance));
-	// EVERY row of the reel keeps its own `romanization` box (only the sung and next rows paint it), so a romanised
+	// EVERY row of the reel keeps its own `romanization` box (rows ahead of the next one hide it), so a romanised
 	// doc makes every row taller than `--lyrics-row-h` — and the viewport height is rows x that. The flag adds the second
 	// script's own height to the row BUDGET, so `linesBefore`/`linesAfter` still fit. See
 	// docs/FRONTEND.md#the-lyrics-reel.
@@ -638,9 +638,9 @@
 		color: color-mix(in srgb, currentColor 78%, transparent);
 		letter-spacing: 0.01em;
 	}
-	/* Painted under the sung row and the next one only (proposal 46). Hidden, not removed: every row keeps the box,
-	   so the budget holds and nothing moves as the reading steps down. CSS alone, because /tv's JS has no room. */
-	.row:not(.current) > .romanization {
+	/* Painted under sung rows, the current one and the next (proposal 46, #1583); past rows dim it with their ink.
+	   Hidden, not removed: every row keeps the box, so nothing moves. CSS alone, because /tv's JS has no room. */
+	.row:not(.past, .current) > .romanization {
 		visibility: hidden;
 	}
 	.row.current + .row > .romanization {
