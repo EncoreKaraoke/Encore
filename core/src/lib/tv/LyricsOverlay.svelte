@@ -748,17 +748,28 @@
 		.row {
 			transition: color 0.3s ease;
 		}
+		/* The outline, the shadow and the halo cross-fade with the colour, so a word finishing hands off to the sung style
+		   with nothing popping (#1572). One way only: a word STARTING drops them at once (`.word.active` below), or the
+		   fading outline muddies its fill. */
 		.word {
-			transition: color var(--motion-fast) linear;
+			transition: var(--motion-fast) linear;
+			transition-property:
+				color,
+				-webkit-text-stroke-color,
+				text-shadow,
+				filter;
 		}
 		/* The fill. Clipped to the glyphs, so the stroke and the blurred shadow, which paint over a clipped fill and
-		   muddy it, give way on this one word to a two-layer halo of the same scrim. */
+		   muddy it, give way on this one word to a two-layer halo of the same scrim. Only the FILL goes transparent, not
+		   `color`, and the stroke keeps its width: a finished word's ink is then lit from its first frame, where fading
+		   it in from transparent blinked it dark. */
 		.word.active {
-			color: transparent;
+			transition: none;
+			-webkit-text-fill-color: transparent;
 			background: linear-gradient(90deg, var(--reel-now) calc(var(--p) * 100%), var(--reel-ahead) 0);
 			-webkit-background-clip: text;
 			background-clip: text;
-			-webkit-text-stroke: 0;
+			-webkit-text-stroke-color: transparent;
 			text-shadow: none;
 			filter: drop-shadow(0 0 0.04em var(--scrim-strong)) drop-shadow(0 0 0.04em var(--scrim-strong));
 		}
