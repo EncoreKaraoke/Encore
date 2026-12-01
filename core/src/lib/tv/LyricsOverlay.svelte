@@ -531,6 +531,9 @@
 		--reel-current: #fff;
 		--reel-ahead: rgba(255, 255, 255, 0.66);
 		--reel-done: #fff;
+		/* A row's ink, literal for the same reason: upcoming must be READ, sung is there for continuity. */
+		--row-ahead: rgba(255, 255, 255, 0.62);
+		--row-sung: rgba(255, 255, 255, 0.2);
 		/* The single place the accent fallback is named. Both highlight colours read the CHAIN rather than naming
 		   `--accent2`, which is what keeps `word` and `line` agreeing about whose colour is showing. */
 		--reel-singer: var(--accent2);
@@ -657,10 +660,10 @@
 		   romanisation's own height when the doc carries one, so leading and row count cannot disagree. */
 		line-height: var(--lyrics-row-h, 1.9em);
 		max-width: 100%;
-		color: rgba(255, 255, 255, 0.62); /* upcoming — must be READ, not merely sensed */
+		color: var(--row-ahead);
 	}
 	.row.past {
-		color: rgba(255, 255, 255, 0.2); /* already sung — present for continuity, not for reading */
+		color: var(--row-sung);
 	}
 	/* Inherits the row's colour transition, so it fades in step with its line rather than at one fixed brightness. */
 	.romanization {
@@ -801,7 +804,7 @@
 	   stepping instead of gliding, and `bounce` is the `steady` dot — the mark stays, only the movement goes. */
 	@media (prefers-reduced-motion: no-preference) {
 		.row {
-			transition: color 0.3s ease;
+			transition: color var(--motion-base) ease;
 		}
 		/* The outline, the shadow and the halo cross-fade with the colour, so a word finishing hands off to the sung style
 		   with nothing popping (#1572). One way only: a word STARTING drops them at once (`.word.active` below), or the
