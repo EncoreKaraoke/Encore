@@ -53,7 +53,7 @@ timings, for four points of the best case.
    §8.
 3. **Detect the language** and resolve which model bundle will produce the frames. `language.py`, §9.
 4. **One emission pass** over the whole recording — `adapters/ml.py`, cached per
-   (path, size, mtime, model, language, device) — then one Viterbi decode per candidate text over that
+   (path, inode, size, mtime, model, language, device) — then one Viterbi decode per candidate text over that
    same matrix. The model pass is the cost (≈4–9 s a song); a decode is 0.1–0.8 s.
 5. **Put the sheet's claims on our clock, once**, before anything reads them. `claimmap.py`, §7.
 6. **Decode blind** and group the character spans into syllables, words and lines. `generate.py`.
@@ -166,8 +166,10 @@ given, so a frame at a chunk edge used to see context on one side only; computin
 which keeps the trim arithmetic integral.
 
 **The cache is content-keyed and its size is derived from the configured concurrency.** Keyed by (resolved
-path, size, mtime, model, language, device) rather than by path, because a stems re-run **puts a new vocals
-stem over the same path** and a path-keyed matrix outlived the audio it was computed from. One align job can
+path, inode, size, mtime, model, language, device) rather than by path, because a stems re-run **puts a new vocals
+stem over the same path** and a path-keyed matrix outlived the audio it was computed from. The inode is what
+tells that new stem apart when it has the old one's size and its write lands in the same filesystem clock tick
+(#1625): the store publishes it by `os.replace`, which always brings a new inode. One align job can
 be reading **two** matrices at once — the target it aligns on and the mix witness R4 decodes — and the bound
 is the live set plus one job's worth of history, so it is `2 × (jobs + 1)`: flat, a multi-job box's live
 matrices evicted each other and every attempt after the first re-paid the forward pass. What stops it being
@@ -1664,7 +1666,7 @@ the transliteration MMS_FA has to be paired with, and `torchaudio` itself is BSD
 * **`workflows/` is deterministic.** DBOS replays a workflow body on recovery, so no wall clock, no
   random, no filesystem and no sockets live there. Ties break on names, not on dict order: a language
   that moved between two replays of one attempt would load two bundles.
-* **One model pass per song**, cached per (resolved path, size, mtime, model, language, device) in a
+* **One model pass per song**, cached per (resolved path, inode, size, mtime, model, language, device) in a
   bounded LRU, because DBOS may re-enter a workflow and a retry that recomputed the matrix would pay for
   durability twice. A file that cannot be stat'ed is computed uncached, so its failure still comes from
   the audio read.

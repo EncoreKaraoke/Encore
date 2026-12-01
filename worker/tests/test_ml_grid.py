@@ -336,9 +336,14 @@ def test_a_replaced_stem_is_a_cache_miss_not_a_stale_matrix(
     assert aligner.emissions(str(first), "en") is before, "the same file is served from memory"
     assert len(model.fed) == 1
 
+    old = os.stat(first)
     better = tmp_path / "upgraded.wav"
     sf.write(better, np.random.default_rng(9).uniform(-0.9, 0.9, RATE).astype(np.float32), RATE)
     os.replace(better, first)  # the stems upgrade, exactly as the store publishes one
+    # The same size, and pinned to the same mtime: two writes inside one filesystem clock tick share a stamp,
+    # which is what made this flake (#1625). The key must still see a different file.
+    os.utime(first, ns=(old.st_atime_ns, old.st_mtime_ns))
+    assert (os.stat(first).st_size, os.stat(first).st_mtime_ns) == (old.st_size, old.st_mtime_ns)
     after = aligner.emissions(str(first), "en")
     assert after is not before, "the replaced stem was served the old stem's emissions"
     assert not torch.equal(after.log_probs, before.log_probs)
