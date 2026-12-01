@@ -73,6 +73,7 @@
 					<Bars
 						rows={stats.topSongs.map((s) => ({ label: s.title, value: s.plays }))}
 						unit="sings"
+						one="sing"
 						empty="Nobody has sung yet"
 					/>
 				</section>
@@ -80,7 +81,7 @@
 				{#if recentDiffers}
 					<section aria-labelledby="hot-lately">
 						<h2 class="grouphead" id="hot-lately">Hot lately</h2>
-						<Bars rows={stats.topRecent.map((s) => ({ label: s.title, value: s.plays }))} unit="sings" />
+						<Bars rows={stats.topRecent.map((s) => ({ label: s.title, value: s.plays }))} unit="sings" one="sing" />
 						<p class="note">Last {count(stats.window.days, 'day')}.</p>
 					</section>
 				{/if}
@@ -90,6 +91,7 @@
 					<Bars
 						rows={stats.topArtists.map((a) => ({ label: a.artist, value: a.plays }))}
 						unit="sings"
+						one="sing"
 						empty="No artists identified yet"
 					/>
 					<!-- The normalizer stores null rather than guess, so some sings have no artist to attribute. -->
@@ -136,6 +138,15 @@
 	}
 	main .grouphead {
 		margin: 0 0 var(--space-sm);
+		/* No eyebrows (#1455): dim sentence case, as the settings scopes draw their section heads. */
+		font-size: var(--type-meta);
+		font-weight: 600;
+		letter-spacing: normal;
+		text-transform: none;
+	}
+	/* The empty line starts under its heading, which has no inline margin here. */
+	main :global(.encore-empty) {
+		padding-inline: 0;
 	}
 
 	/* The screen's point: its one number at the Spotlight's display rung, tracked in as the spec draws it. */

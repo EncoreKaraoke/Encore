@@ -18,8 +18,10 @@
 		rows = [],
 		/** What one unit is, for the value suffix. Kept short — it repeats on every row. */
 		unit = '',
+		/** `unit` for a value of exactly 1, so a row never reads "1 sings". */
+		one = unit,
 		empty = 'Nothing yet'
-	}: { rows?: Row[]; unit?: string; empty?: string } = $props();
+	}: { rows?: Row[]; unit?: string; one?: string; empty?: string } = $props();
 
 	const max = $derived(Math.max(1, ...rows.map((r) => r.value)));
 </script>
@@ -39,7 +41,7 @@
 				<li>
 					<div class="line">
 						<span class="label" title={row.label}>{row.label}</span>
-						<span class="value">{row.value}{unit ? ` ${unit}` : ''}</span>
+						<span class="value">{row.value}{unit ? ` ${row.value === 1 ? one : unit}` : ''}</span>
 					</div>
 					<!-- A gradient fill is legitimate here precisely because nothing is written on top of it: no text
 				     means no contrast obligation. -->
