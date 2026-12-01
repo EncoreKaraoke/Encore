@@ -40,7 +40,7 @@ async function audit(page: Page, mediaId: string) {
 }
 
 /** `chorus` switches the treatment on for the test; the room's own default is off. */
-async function stage(world: World, chorus = true) {
+async function stage(world: World, chorus = true, lines = LINES) {
 	await startFakeWorker(world, { seconds: 40 });
 	const phone = await world.openPhone('P38Host');
 	await world.becomeHost(phone);
@@ -49,7 +49,7 @@ async function stage(world: World, chorus = true) {
 	await expect.poll(async () => (await audit(phone, track.id))?.lyricsRef ?? null, { timeout: 60_000 }).not.toBeNull();
 	const auto = (await audit(phone, track.id)).lyricsRef;
 	const rev = (await audit(phone, track.id)).lyricsEditRev ?? 0;
-	const pasted = await phone.request.post('/api/lyrics-edit', { data: { mediaId: track.id, rev, lines: LINES } });
+	const pasted = await phone.request.post('/api/lyrics-edit', { data: { mediaId: track.id, rev, lines } });
 	expect(pasted.status(), await pasted.text()).toBe(200);
 	await expect.poll(async () => (await audit(phone, track.id)).lyricsRef, { timeout: 30_000 }).not.toBe(auto);
 	const room = { lyricsHighlight: 'word', lyricsLeadMs: 0, ...(chorus ? { tvChorus: true } : {}) };
@@ -182,11 +182,21 @@ test('P38 · under Reduce Motion the cue appears with no fade', async ({ world }
 	expect(await cue.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
 });
 
-test('P38 · on a romanised song the cue covers neither the reading above nor its own row (#1581)', async ({
-	world
-}, testInfo) => {
+// The chorus opens on the demo words, on kanji, and on accented capitals: the tallest glyphs a romanised song brings.
+for (const [name, opener] of [
+	['demo', CHORUS[0]],
+	['ja', '東響の夜を歌う'],
+	['accented', 'ǺÉ Élan Ôde']
+] as const) {
+	test(`P38 · on a romanised song the cue covers neither the reading above nor its own ${name} row (#1581)`, async ({
+		world
+	}, testInfo) => cueClears(world, testInfo, name, opener));
+}
+
+async function cueClears(world: World, testInfo: TestInfo, name: string, opener: string) {
 	test.setTimeout(150_000);
-	const { phone, track } = await stage(world);
+	const lines = LINES.map((l) => (l.text === CHORUS[0] ? { text: opener } : l));
+	const { phone, track } = await stage(world, true, lines);
 	// The pasted words carry no reading, so the artifact is given one per line, the way the worker writes one for CJK.
 	const path = join(world.mediaDir, (await audit(phone, track.id)).lyricsRef);
 	const raw = JSON.parse(readFileSync(path, 'utf8')) as { lines: Record<string, unknown>[] };
@@ -203,7 +213,7 @@ test('P38 · on a romanised song the cue covers neither the reading above nor it
 		{ width: 1280, height: 720 }
 	]) {
 		await tv.setViewportSize(size);
-		await frame(tv, testInfo, `tv-${size.width}-cue-romanized`);
+		await frame(tv, testInfo, `tv-${size.width}-cue-romanized-${name}`);
 		// INK, not font boxes: glyph extents from canvas metrics on each text's own baseline. The boxes overlap by
 		// design (the leading is shared); what must not overlap is what is drawn.
 		const clear = await tv.evaluate(() => {
@@ -230,9 +240,9 @@ test('P38 · on a romanised song the cue covers neither the reading above nor it
 			};
 		});
 		expect(clear.above, `${size.width}: the cue's ink clears the reading above`).toBeGreaterThanOrEqual(1);
-		expect(clear.own, `${size.width}: the cue's ink clears its own row's words`).toBeGreaterThanOrEqual(1);
+		expect(clear.own, `${size.width}: the cue's ink clears its own ${name} row's words`).toBeGreaterThanOrEqual(1);
 	}
-});
+}
 
 test("P38 · off by default: a solo song shows no gold and no cue until the host's switch turns it on, live (#1513)", async ({
 	world
