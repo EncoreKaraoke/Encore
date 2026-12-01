@@ -65,9 +65,9 @@ const library = readFileSync(at('src/lib/components/LibraryShelf.svelte'), 'utf8
 const card = readFileSync(at('src/lib/components/ProcessingCard.svelte'), 'utf8');
 
 test('with no maker, the Ready shelf drops the promise to make karaoke too', () => {
-	// Neither line until the first queue sync (the fold `noMaker` reads), both in one reserved cell.
-	expect(library).toMatch(/<span class:shown=\{queueSynced && !noMaker\}\s*>Pick any song and we'll make/);
-	expect(library).toMatch(/<span class:shown=\{queueSynced && noMaker\}\s*>Can't make new karaoke right now\./);
+	// No line until the first queue sync (the fold `noMaker` reads), in a reserved cell; with a maker, Find a song says it.
+	expect(library).not.toContain("we'll make");
+	expect(library).toMatch(/class:shown=\{queueSynced && noMaker\}\s*>Can't make new karaoke right now\./);
 	// The link's own verdict, verbatim — the derivation is tested in room-no-maker.test.ts.
 	expect(library).toContain('noMaker = room.noMaker;');
 });

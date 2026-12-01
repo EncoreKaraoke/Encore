@@ -214,7 +214,12 @@ test('a remake that fails says so on the song sheet, and the old sound stays', a
 				{ timeout: 30_000, message: 'the sheet never said the remake failed' }
 			)
 			.toBe(true);
-		await expect(host.getByTestId('remake-failed')).toContainText("didn't work");
+		const failed = host.getByTestId('remake-failed');
+		await expect(failed).toContainText('Failed');
+		// The reason is in the badge's name, and one tap opens it.
+		await expect(failed.locator('summary')).toHaveAccessibleName(/^Sound again failed: \S/);
+		await failed.locator('summary').click();
+		await expect(failed.locator('p')).toBeVisible();
 		for (const width of [390, 320]) {
 			await host.setViewportSize({ width, height: 844 });
 			const path = testInfo.outputPath(`remake-failed-${width}.png`);

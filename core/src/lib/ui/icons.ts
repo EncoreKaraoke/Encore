@@ -57,6 +57,10 @@ export const ICON_PATHS = {
 	info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/>',
 	phone: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
 	wifi: '<path d="M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0m-10.5 3.57a5 5 0 0 1 7 0"/>',
+	// Songs' Manage marks (#1468): Sort & filter, a Delete that can't run yet, and edit.
+	filter: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>',
+	lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+	pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
 	// A surprise song (#1463): the Sing key, the Queue chip and the stand-in's mark.
 	gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
 	// The People page (proposal 50).
