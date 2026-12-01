@@ -219,7 +219,7 @@
 		<FindField
 			bind:value={galFind}
 			ariaLabel="Gallery search"
-			placeholder="Search a song or artist…"
+			placeholder="Search"
 			clearable={galFind.length > 0}
 			clearLabel="Clear"
 			onclear={() => (galFind = '')}
