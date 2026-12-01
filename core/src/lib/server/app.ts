@@ -74,12 +74,13 @@ import { JobReaper } from './jobs/reaper';
 import { WorkerRegistry } from './jobs/registry';
 import { WorkerHub } from './jobs/worker-hub';
 import { runBootMaintenance, type BootTask } from './boot-maintenance';
-import { reconcileOnReady } from './realtime/player';
+import { publishQueue, reconcileOnReady } from './realtime/player';
 import { orderingOf, syncEvent, type HubDeps, type Publish } from './realtime/hub';
 import { resolveMediaStoreConfig, LocalMediaStore, type MediaStore, type MediaStoreConfig } from './media/store';
 import { ObjectMediaStore, bunS3Client } from './media/object-store';
 import { PendingDeletes, finishDelete } from './media/library-manage';
 import { deleteMediaEntirely, type DeleteMediaResult } from './media/delete';
+import { mergeSongs, moveHistory } from './media/same-song';
 import { slicer } from './slice';
 import { type ServerEvent, type Media, type WorkerCommand, type QueueEntry, type UpForGrabsSong } from '../contract';
 
@@ -745,9 +746,10 @@ export function roomSyncOf(app: EncoreApp, emptied = false): Extract<ServerEvent
 }
 
 /** The hard delete behind /api/delete-media and the library's Undo window. */
-export function deleteSongNow(app: EncoreApp, mediaId: string, actorSingerId?: string): DeleteMediaResult {
-	// The delete drives applyQueueOp + reconcileOnReady directly, not handleQueueCommand, so a no-op idempotency ledger is correct.
-	const hub = buildHubDeps(app, {
+/** For a server-side change that drives applyQueueOp directly, not handleQueueCommand, so a no-op idempotency
+ *  ledger is correct. */
+function serverHub(app: EncoreApp, actorSingerId?: string): HubDeps {
+	return buildHubDeps(app, {
 		broadcast: (e) => app.publish(e),
 		actorSingerId,
 		listOnline: () => app.presence.online(),
@@ -755,11 +757,30 @@ export function deleteSongNow(app: EncoreApp, mediaId: string, actorSingerId?: s
 		seenOp: () => false,
 		hasOp: () => false
 	});
+}
+
+export function deleteSongNow(app: EncoreApp, mediaId: string, actorSingerId?: string): DeleteMediaResult {
 	return deleteMediaEntirely(mediaId, {
-		hub,
+		hub: serverHub(app, actorSingerId),
 		media: app.media,
 		cancel: { jobs: app.jobs, toWorker: app.toWorker, now: app.now }
 	});
+}
+
+/** The host's "Same song?" merge: `dropId` becomes `keepId` everywhere, then is deleted. */
+export function mergeSongsNow(app: EncoreApp, keepId: string, dropId: string) {
+	return mergeSongs(
+		{
+			mediaById: app.mediaById,
+			pendingDeletes: app.pendingDeletes,
+			state: app.state,
+			moveHistory: (keep, drop) => moveHistory(app.db, keep, drop),
+			publishQueue: () => publishQueue(serverHub(app)),
+			remove: (id) => deleteSongNow(app, id)
+		},
+		keepId,
+		dropId
+	);
 }
 
 /** The statuses that can change whether a song is offerable: progress ticks between them cannot. */

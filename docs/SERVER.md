@@ -1511,7 +1511,33 @@ Rename, Keep, delete and remake act only on a ready song outside an Undo window 
   already being remade keeps its job. Bulk Lyrics again is the same for the lyrics: one `align-remake` per song,
   behind every pick, and, as for one song, not held for a queued or playing song's turn, because the TV swaps the
   new lyrics in between lines.
-- Not yet: same-song pairs (PR 4) and the folder watch (PR 5).
+- Not yet: the folder watch (PR 5).
+
+#### Same song
+
+PR 4 (`src/lib/server/media/same-song.ts`). All three routes need the host. Merge needs `media:delete` and the other
+two need `media:edit`. `GET /api/library/same-song` is also in the hook's host-only list, and p9 sends the two writes
+from a guest and from another site.
+
+| Route | Body | Does |
+| --- | --- | --- |
+| `GET /api/library/same-song` | | `{ pairs: [[a, b], ...] }`, the ready songs that look like one song twice. |
+| `POST /api/library/manage/merge` | `{ keepId, dropId }` | `dropId` becomes `keepId` everywhere, then is deleted. Answers `{ moved }`, its queued turns moved. 409 `playing` while `dropId` is the song on now; 404 for one song, an unknown one or one in its Undo window. |
+| `POST /api/library/manage/different` | `{ mediaIds: [a, b] }` | "They're different": `library.notSame` in both songs' `meta/<id>.json`, so the pair is never offered again. |
+
+- **A pair** (`likelyPairs`) has the same title after `songKey` (no case, accents, brackets, "feat." or video
+  words such as Official and Karaoke), the same artist when both have one, and lengths within 5 s
+  (`SAME_SONG_SECONDS`). The title is the parsed one, or the raw one after an uploader's `Artist - ` prefix. Every
+  script is kept, so 東京 and Tokyo never pair.
+- **The merge keeps the history.** `drop`'s queued turns become `keep`'s through `replace-media`, in their places and
+  with their key and guide. Its plays and recaps (`plays`, `performances`) move to `keep` in one transaction, and so
+  do its saves (`saved_songs`, by origin); a singer who saved both keeps one. `keep`'s sidecar takes the play counts
+  summed, the earlier added date, the later last play, Keep if either had it, and both songs' "They're different".
+  Then `drop` goes through the same `deleteSongNow` as a delete, with no Undo window: picking the version to keep is
+  the choice. A library-folder file stays in `library/`, as for a delete.
+- **No one is cut off.** The checks and the moves run with no await between them, so a turn added meanwhile is
+  moved too. `drop` playing now is refused, as a delete of a queued song is.
+- No migration: "They're different" lives in the sidecar, like Keep.
 
 ## Jobs and the worker
 

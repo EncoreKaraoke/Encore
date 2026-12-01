@@ -82,6 +82,8 @@ export interface MediaSidecar {
 		lastPlayedAt: number | null;
 		/** The host's Keep: retention never evicts this song. */
 		keep?: boolean;
+		/** The host's "They're different": songs never offered as this one's duplicate again. */
+		notSame?: string[];
 	};
 	/** UNTOUCHED source metadata, so a better normalizer can re-derive canonical fields later. */
 	raw: {
@@ -194,7 +196,8 @@ export function sidecarFromMedia(m: Media, now: number, previous?: MediaSidecar 
 			addedAt: prev?.library.addedAt ?? now,
 			playCount: prev?.library.playCount ?? 0,
 			lastPlayedAt: prev?.library.lastPlayedAt ?? null,
-			...(prev?.library.keep ? { keep: true } : {})
+			...(prev?.library.keep ? { keep: true } : {}),
+			...(prev?.library.notSame?.length ? { notSame: prev.library.notSame } : {})
 		},
 		raw: {
 			uploader: prev?.raw.uploader ?? m.artist ?? null,

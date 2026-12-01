@@ -22,6 +22,7 @@
 	} from '$lib/library-browse';
 	import SongRow from '$lib/components/SongRow.svelte';
 	import type ManageRowT from '$lib/components/ManageRow.svelte';
+	import type SameSongT from '$lib/components/SameSong.svelte';
 	import { Progress } from '$lib/components/ui/progress';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -96,20 +97,32 @@
 		const res = await fetch('/api/library/sizes').catch(() => null);
 		if (res?.ok) sizes = (await res.json()) as LibrarySizes;
 	}
+	/** "Same song?": the likely pairs, and whether their panel is open. */
+	let pairs = $state.raw<[string, string][]>([]);
+	let sameOpen = $state(false);
+	async function loadPairs() {
+		const res = await fetch('/api/library/same-song').catch(() => null);
+		if (res?.ok) pairs = ((await res.json()) as { pairs: [string, string][] }).pairs;
+		if (!pairs.length) sameOpen = false;
+	}
 	/** The host's Manage row, loaded on the first Manage: a guest's Songs never carries it. */
 	let ManageRow = $state<typeof ManageRowT | null>(null);
+	let SameSong = $state<typeof SameSongT | null>(null);
 	function toggleManage() {
 		managing = !managing;
 		openId = null;
+		sameOpen = false;
 		picked.clear();
 		if (managing) {
 			void loadSizes();
+			void loadPairs();
 			void import('$lib/components/ManageRow.svelte').then((m) => (ManageRow = m.default));
+			void import('$lib/components/SameSong.svelte').then((m) => (SameSong = m.default));
 		} else if (sort === 'biggest' || sort === 'least-sung') sort = 'title';
 	}
 	/** Resolves once the rows and sizes are re-read, so a caller can act on the redrawn list. */
 	async function onManaged() {
-		await Promise.all([room.refreshLibrary(), loadSizes()]);
+		await Promise.all([room.refreshLibrary(), loadSizes(), loadPairs()]);
 	}
 
 	/** The bulk selection. "Select all" takes the whole filtered match list, not only the rows rendered so far. */
@@ -428,6 +441,16 @@
 						{allPicked ? 'Clear picks' : filtering ? `Select all ${rows.length}` : 'Select all'}
 					</Button>
 				{/if}
+				{#if managing && pairs.length}
+					<Button
+						variant="eyebrow"
+						data-testid="same-song-toggle"
+						aria-expanded={sameOpen}
+						onclick={() => (sameOpen = !sameOpen)}
+					>
+						Same song? <span class="chip-n">{pairs.length}</span>
+					</Button>
+				{/if}
 
 				<!-- COLLAPSED BY DEFAULT: expanded, the chip rows are ~200-420px of chrome that push the first song row to
 					the dock on a phone. Scrolling songs is the default; the refinements are one tap away. -->
@@ -496,6 +519,9 @@
 				{/if}
 			</div>
 
+			{#if managing && sameOpen && SameSong}
+				<SameSong pairs={pairs} library={library} sizes={sizes} onchanged={onManaged} />
+			{/if}
 			{#if rows.length}
 				{#each view.shown as m (m.id)}
 					{#if managing && ManageRow}

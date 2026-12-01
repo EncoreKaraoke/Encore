@@ -25,6 +25,9 @@ import { POST as libraryDelete } from '$routes/api/library/manage/delete/+server
 import { POST as undoDelete } from '$routes/api/library/manage/undo/+server';
 import { POST as bulk } from '$routes/api/library/manage/bulk/+server';
 import { GET as getSizes } from '$routes/api/library/sizes/+server';
+import { GET as getSameSong } from '$routes/api/library/same-song/+server';
+import { POST as merge } from '$routes/api/library/manage/merge/+server';
+import { POST as different } from '$routes/api/library/manage/different/+server';
 import { POST as showNight } from '$routes/api/host/tonight/+server';
 import { GET as getReady } from '$routes/api/host/ready/+server';
 import { POST as recheckReady } from '$routes/api/host/ready/recheck/+server';
@@ -141,6 +144,9 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 				)
 			)),
 			await getSizes(event('/api/library/sizes', 'GET', cookies)),
+			await getSameSong(event('/api/library/same-song', 'GET', cookies)),
+			await merge(event('/api/library/manage/merge', 'POST', cookies, { keepId: 'm1', dropId: 'm2' })),
+			await different(event('/api/library/manage/different', 'POST', cookies, { mediaIds: ['m1', 'm2'] })),
 			await showNight(event('/api/host/tonight', 'POST', cookies)),
 			await getReady(event('/api/host/ready', 'GET', cookies)),
 			await recheckReady(event('/api/host/ready/recheck', 'POST', cookies)),
