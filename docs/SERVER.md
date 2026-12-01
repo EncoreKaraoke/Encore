@@ -925,8 +925,10 @@ rules and `PeopleRepository` the rows.
   hashes run at once, so a burst of logins can't take the CPU from playback or the worker.
 - **Lockout.** Five failures lock a username for 1 minute, doubling to 15 at most; a success clears it. Tries
   during a lock don't count, so guessing can't stretch it. It is stored on the row, so a restart keeps it, and
-  usernames with no login get the same lock in memory. A kept phone never needs the password, so a lock delays
-  only the owner's NEW phones.
+  usernames with no login get the same lock in memory. Attempts on one username (logins and password changes) run
+  one at a time (`LoginGuard.serial`), so each reads the strikes of the one before: a parallel burst of ten wrong
+  guesses is ten strikes, and the right password inside it is still locked out. A kept phone never needs the
+  password, so a lock delays only the owner's NEW phones.
 - **Per address.** 10 tries, one back every 6 s, across all usernames, in memory and keyed on SvelteKit's
   `getClientAddress()` (one shared bucket when the adapter can't say, so the limit never drops).
 - **No enumeration.** Every failed login is 401 "Wrong username or password.": an unknown username, a wrong

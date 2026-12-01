@@ -10,6 +10,7 @@ import {
 	BUCKET_SIZE,
 	LOCK_FIRST_MS,
 	LOCK_MAX_MS,
+	logIn,
 	WRONG
 } from '$lib/server/people/accounts';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -252,6 +253,41 @@ test('the lock doubles from 1 minute up to 15, and tries during a lock never str
 	});
 });
 
+test('a parallel burst of wrong guesses strikes once per guess, so the right password inside it is still locked out', async () => {
+	const { app } = installApp();
+	await withLogin(app);
+	// Ten wrong guesses and the right password, all in flight at once, each from its own address.
+	const burst = [...Array(10).keys()].map((i) =>
+		logIn(app as never, { username: 'theo', password: `wrong ${i}` }, `10.4.0.${i}`)
+	);
+	const right = logIn(app as never, { username: 'theo', password: PASSWORD }, '10.4.1.1');
+	const results = await Promise.all([...burst, right]);
+	expect(results.at(-1)).toEqual({ ok: false, status: 401, error: WRONG });
+	// Five strikes lock it; the five during the lock don't stretch it.
+	expect(app.db.select().from(personLogins).all()[0]).toMatchObject({
+		failedCount: 5,
+		lockedUntil: T0 + LOCK_FIRST_MS
+	});
+});
+
+test('a parallel burst of wrong current passwords locks a password change the same way', async () => {
+	const { app } = installApp();
+	const p = await withLogin(app);
+	const tries = [...Array(6).keys()].map((i) =>
+		accountPost(
+			event(
+				'/api/account',
+				'POST',
+				p,
+				{ username: 'theo', password: 'new song 2026', currentPassword: `wrong ${i}` },
+				`10.5.0.${i}`
+			)
+		)
+	);
+	await Promise.all(tries);
+	expect(app.db.select().from(personLogins).all()[0]).toMatchObject({ failedCount: 5 });
+});
+
 test('an unknown username locks like a real one, so the lock says nothing either', async () => {
 	installApp();
 	for (let i = 0; i < 5; i++) await login({ username: 'ghost', password: 'nope' }, phone(), `10.0.0.${i}`);
@@ -289,7 +325,8 @@ test('at most two hashes run at once', async () => {
 	});
 	try {
 		await Promise.all(
-			[1, 2, 3, 4, 5].map((i) => login({ username: 'theo', password: `x${i}` }, phone(), `10.1.0.${i}`))
+			// Five usernames, since attempts on one username run in turn.
+			[1, 2, 3, 4, 5].map((i) => login({ username: `ghost${i}`, password: `x${i}` }, phone(), `10.1.0.${i}`))
 		);
 	} finally {
 		verify.mockRestore();

@@ -103,6 +103,22 @@ const lockedNow = (s: Strikes, now: number) => s.until !== null && now < s.until
 export class LoginGuard {
 	#buckets = new Map<string, { tokens: number; at: number }>();
 	#unknown = new Map<string, Strikes>();
+	#queues = new Map<string, Promise<unknown>>();
+
+	/**
+	 * Run `fn` after every earlier attempt on the same username has finished. The strike count is read, the password
+	 * verified and the count written as one step per username, so a parallel burst can't read the same count and
+	 * overwrite each other's strikes (the #1612 review). Entries go once their queue drains.
+	 */
+	serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
+		const run = (this.#queues.get(key) ?? Promise.resolve()).then(fn, fn);
+		const tail = run.catch(() => undefined);
+		this.#queues.set(key, tail);
+		void tail.then(() => {
+			if (this.#queues.get(key) === tail) this.#queues.delete(key);
+		});
+		return run;
+	}
 
 	take(address: string, now: number): boolean {
 		const b = this.#buckets.get(address);
@@ -154,23 +170,26 @@ export async function logIn(
 	// Bounded before it reaches the hasher; anything longer can't be a saved password.
 	const password =
 		typeof input.password === 'string' && input.password && input.password.length <= 1024 ? input.password : null;
-	const login = username ? app.people.loginByUsername(username) : null;
 	const raw = String(input.username ?? '');
 	const key = username ?? raw.slice(0, 64).toLowerCase();
-	const strikes: Strikes = login ? { failed: login.failedCount, until: login.lockedUntil } : guard.unknown(key);
-	const verified = await verifyPassword(password ?? 'x', login?.passwordHash ?? (await dummyHash()));
-	const now = app.now();
-	const locked = lockedNow(strikes, now);
-	if (login && password && verified && !locked) {
-		if (login.failedCount || login.lockedUntil !== null) app.people.setLoginFailures(login.personId, 0, null);
-		const person = app.people.byId(login.personId);
-		if (person) return { ok: true, person };
-	}
-	// A locked account is not struck again, so guessing can't stretch the lock past its cap.
-	const next = locked ? strikes : afterFailure(strikes, now);
-	if (login) app.people.setLoginFailures(login.personId, next.failed, next.until);
-	else guard.setUnknown(key, next);
-	return { ok: false, status: 401, error: WRONG };
+	return guard.serial(key, async () => {
+		// Read inside the queue, so each attempt sees the strikes of every attempt before it.
+		const login = username ? app.people.loginByUsername(username) : null;
+		const strikes: Strikes = login ? { failed: login.failedCount, until: login.lockedUntil } : guard.unknown(key);
+		const verified = await verifyPassword(password ?? 'x', login?.passwordHash ?? (await dummyHash()));
+		const now = app.now();
+		const locked = lockedNow(strikes, now);
+		if (login && password && verified && !locked) {
+			if (login.failedCount || login.lockedUntil !== null) app.people.setLoginFailures(login.personId, 0, null);
+			const person = app.people.byId(login.personId);
+			if (person) return { ok: true as const, person };
+		}
+		// A locked account is not struck again, so guessing can't stretch the lock past its cap.
+		const next = locked ? strikes : afterFailure(strikes, now);
+		if (login) app.people.setLoginFailures(login.personId, next.failed, next.until);
+		else guard.setUnknown(key, next);
+		return { ok: false as const, status: 401 as const, error: WRONG };
+	});
 }
 
 /**
@@ -190,16 +209,20 @@ export async function saveLogin(
 	if (problem) return { ok: false, status: 400, error: problem };
 	const existing = app.people.loginOf(personId);
 	if (existing) {
-		const strikes = { failed: existing.failedCount, until: existing.lockedUntil };
 		const given = input.currentPassword;
 		const current = typeof given === 'string' && given && given.length <= 1024 ? given : 'x';
-		const verified = await verifyPassword(current, existing.passwordHash);
-		const now = app.now();
-		if (lockedNow(strikes, now) || !verified) {
+		// The same queue as a login on this username, so change attempts and logins strike one count in turn.
+		const proved = await loginGuard(app).serial(existing.username, async () => {
+			const row = app.people.loginOf(personId) ?? existing;
+			const strikes = { failed: row.failedCount, until: row.lockedUntil };
+			const verified = await verifyPassword(current, row.passwordHash);
+			const now = app.now();
+			if (!lockedNow(strikes, now) && verified) return true;
 			const next = lockedNow(strikes, now) ? strikes : afterFailure(strikes, now);
 			app.people.setLoginFailures(personId, next.failed, next.until);
-			return { ok: false, status: 401, error: "That isn't your current password." };
-		}
+			return false;
+		});
+		if (!proved) return { ok: false, status: 401, error: "That isn't your current password." };
 	}
 	const taken = () => {
 		const holder = app.people.loginByUsername(username);
