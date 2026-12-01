@@ -635,7 +635,7 @@
 			isPlaying={isPlaying}
 			onseek={host ? seek : undefined}
 			own={ownSong && page.url.pathname !== '/queue'}
-			onDeck={onDeck}
+			onDeck={onDeck && page.url.pathname !== '/queue'}
 			ontoggle={() => transport({ cmd: isPlaying ? 'pause' : 'play' })}
 			onskip={() => targeted('skip')}
 			onclose={closeSheet}
