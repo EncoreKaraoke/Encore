@@ -80,7 +80,8 @@
 					</p>
 				</div>
 				<div class="now-tp" role="group" aria-label="Playback">
-					<button class="tp-btn" onclick={ontoggle} aria-label={isPlaying ? 'Pause' : 'Play'}>
+					<!-- `primary` names the play key for its readers (SEL.npPlayPause); the compact head draws both keys alike. -->
+				<button class="tp-btn primary" onclick={ontoggle} aria-label={isPlaying ? 'Pause' : 'Play'}>
 						<Icon name={isPlaying ? 'pause' : 'play'} />
 					</button>
 					<button class="tp-btn" onclick={onskip} aria-label="Skip"><Icon name="next" /></button>

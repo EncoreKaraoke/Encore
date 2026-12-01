@@ -105,9 +105,9 @@ export const SEL = {
 	npStripWho: '.dock .strip .who',
 	/** With a queue but nothing playing: "Ready when you are", "Making karaoke…", or why no karaoke is coming. */
 	npStripStatus: '.dock .strip .status',
-	/** THE TRANSPORT IS IN THE QUEUE SHEET'S HEAD since #1475 (`transportTap` in actors.ts opens it).
-	 *  Play/pause is its one filled key; with nothing playing, the only Play is the strip's (`npStripPlay`). */
-	npPlayPause: '.now-tp .tp-btn.primary, .dock .strip .btn.play',
+	/** THE TRANSPORT IS IN THE QUEUE SHEET'S HEAD since #1475 (`transportTap` in actors.ts opens it), and on your own
+	 *  song in your card on /queue (#1558), its middle key. With nothing playing, the only Play is the strip's. */
+	npPlayPause: '.now-tp .tp-btn.primary, .dock .strip .btn.play, .deck.up [aria-label="Playback"] > :nth-child(2)',
 	/** THREE buttons, in source order: restart, play/pause, skip. */
 	npTransport: '.now-tp .tp-btn',
 	/** "Ready when you are" with nothing playing: the strip's one transport key, in the Cheer key's slot. */

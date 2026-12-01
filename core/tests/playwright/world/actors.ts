@@ -119,15 +119,26 @@ export async function openSheet(page: Page): Promise<void> {
 	await page.locator(SEL.queueSheet).waitFor({ state: 'visible' });
 }
 
-/** Skip, restart or play/pause. The transport is in the Queue sheet's head (#1475); this opens /queue and the sheet
- *  over it, so a spec that needs the phone back on another tab after the tap navigates there itself. */
+/** Skip, restart or play/pause, from /queue, so a spec that needs the phone back on another tab navigates there
+ *  itself. ON YOUR OWN SONG the keys are in your card there (#1558), Restart with them, and the sheet stays shut.
+ *  Otherwise they are the Queue sheet's head (Pause and Skip; Restart is the singer's), so the sheet opens over it. */
 export async function transportTap(page: Page, key: 'skip' | 'restart' | 'playPause'): Promise<void> {
 	await openQueue(page);
-	if (key !== 'playPause' || (await page.locator(SEL.npStripPlay).count()) === 0) await openSheet(page);
+	const card = page.locator(`main ${SEL.queueMyCard}.up [aria-label="Playback"]`);
+	const inCard = (await card.count()) > 0;
+	// A sheet left open over /queue covers your card: shut it (its head has no Restart, and the card has every key).
+	if (inCard && (await page.locator(SEL.queueSheet).count()) > 0) {
+		await page.keyboard.press('Escape');
+		await page.locator(SEL.queueSheet).waitFor({ state: 'detached' });
+	}
+	if (!inCard &&(key !== 'playPause' || (await page.locator(SEL.npStripPlay).count()) === 0)) await openSheet(page);
+	const scope = inCard ? card : page.locator(SEL.queueSheet);
 	const button =
 		key === 'playPause'
-			? page.locator(SEL.npPlayPause)
-			: page.getByRole(SEL[key].role, { name: SEL[key].name, exact: false });
+			? inCard
+				? card.getByRole('button', { name: /^(Pause|Play)$/ })
+				: page.locator(SEL.npPlayPause)
+			: scope.getByRole(SEL[key].role, { name: SEL[key].name, exact: false });
 	await button.first().click();
 }
 
