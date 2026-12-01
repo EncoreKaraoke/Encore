@@ -116,7 +116,7 @@
 <!-- Back to the Sing tab, which holds this scope's one door: the gear in its topbar. -->
 <SettingsScope
 	scope={SETTINGS_SCOPES.room}
-	back={{ href: '/', label: 'Back to the remote' }}
+	back={{ href: '/', label: 'Back' }}
 	failed={writes.failed}
 	locked={data.locked}
 >

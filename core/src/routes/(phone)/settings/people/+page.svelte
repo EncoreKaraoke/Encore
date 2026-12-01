@@ -78,7 +78,7 @@
 {/snippet}
 
 <div class="people-page">
-	<PageHeader title="People" icon="users" back={{ href: '/settings', label: 'Back to the party settings' }} />
+	<PageHeader title="People" icon="users" back={{ href: '/settings', label: 'Back' }} />
 	<main>
 		<h2 class="group">Here</h2>
 		<ul aria-label="Here">
@@ -117,8 +117,9 @@
 </dialog>
 
 <style>
+	/* The settings scopes' page shell (`SettingsScope`), so moving between them shifts nothing (#1654). */
 	main {
-		padding: 0 var(--space-2xl) var(--space-2xl);
+		padding: var(--space-md) var(--space-2xl) calc(var(--dock-h, 0px) + 28px);
 		max-width: var(--measure-prose);
 	}
 	.group {

@@ -142,7 +142,7 @@
 	{/if}
 {/snippet}
 
-<SettingsScope scope={scope} back={{ href: SETTINGS_SCOPES.room.href, label: 'Back to the party settings' }}>
+<SettingsScope scope={scope} back={{ href: SETTINGS_SCOPES.room.href, label: 'Back' }}>
 	{#each screens as s (s.id)}
 		{#if s.isNew}
 			<Spotlight title={s.name} meta="Just opened">{@render actions(s)}</Spotlight>
@@ -205,7 +205,7 @@
 		color: var(--role-ink-dim);
 	}
 	.row {
-		padding: var(--step-12) 0;
+		padding: var(--space-lg) 0;
 		border-top: 1px solid var(--role-rule);
 	}
 	.top {

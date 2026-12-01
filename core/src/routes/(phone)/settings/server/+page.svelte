@@ -184,7 +184,7 @@
 <!-- Back to the room scope, which holds this page's one door. -->
 <SettingsScope
 	scope={SETTINGS_SCOPES.server}
-	back={{ href: SETTINGS_SCOPES.room.href, label: 'Back to the party settings' }}
+	back={{ href: SETTINGS_SCOPES.room.href, label: 'Back' }}
 	failed={writes.failed}
 	locked={data.locked}
 >

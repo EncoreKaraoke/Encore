@@ -105,7 +105,7 @@
 
 <svelte:head><title>Host · Encore</title></svelte:head>
 
-<PageHeader title="Host" icon="gear" back={{ href: '/', label: 'Back to the remote' }} />
+<PageHeader title="Host" icon="gear" back={{ href: '/', label: 'Back' }} />
 
 <main>
 	{#if data.host}
