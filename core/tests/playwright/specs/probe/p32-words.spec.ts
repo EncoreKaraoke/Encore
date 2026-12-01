@@ -1,0 +1,90 @@
+/*
+ * P32 PR 2 (#1163): the host fixes the words on the phone. Edit words opens on the lines showing now, Save sends
+ * them to be re-timed and the TV document changes; a refusal keeps the box and the edits; a guest gets no editor.
+ * `SHOT_DIR=<dir>` writes the open editor at 390 and 320.
+ */
+import { test, expect } from '../../world/fixtures';
+import { DEMO_LIBRARY } from '../../world/seed';
+import { startFakeWorker } from '../../world/workers';
+import type { Page } from '@playwright/test';
+
+test.use({
+	demoLibrary: [[...DEMO_LIBRARY, { file: 'lyric-fix-song.wav', seconds: 40, hz: [220, 330] }], { scope: 'test' }]
+});
+
+const audit = async (page: Page, id: string) => (await (await page.request.get(`/api/audit/${id}`)).json()).media;
+
+async function documentLines(page: Page, ref: string): Promise<string[]> {
+	const doc = await (await page.request.get(`/media/${ref}`)).json();
+	return (doc.lines as { text: string }[]).map((l) => l.text.trim()).filter(Boolean);
+}
+
+test('P32 · the host edits a line in place, Save re-times it, and a refusal keeps the edits', async ({ world }) => {
+	test.setTimeout(120_000);
+	await startFakeWorker(world, { seconds: 40 });
+	const host = await world.openPhone('P32Words');
+	await world.becomeHost(host);
+	const track = await world.awaitDemoTrack('lyric-fix');
+	expect((await host.request.post('/api/process', { data: { mediaId: track.id } })).ok()).toBe(true);
+	await expect.poll(async () => (await audit(host, track.id))?.lyricsRef ?? null, { timeout: 60_000 }).not.toBeNull();
+	const before = await audit(host, track.id);
+	const auto = await documentLines(host, before.lyricsRef);
+	expect(auto.length).toBeGreaterThan(1);
+
+	const shoot = async (name: string) => {
+		for (const width of [390, 320]) {
+			await host.setViewportSize({ width, height: 844 });
+			if (process.env.SHOT_DIR) await host.screenshot({ path: `${process.env.SHOT_DIR}/song-${name}-${width}.png` });
+		}
+	};
+	await host.goto(`/song/${track.id}`);
+	await expect(host.getByRole('button', { name: 'Lyrics' })).toBeVisible();
+	await shoot('page');
+	await host.getByRole('button', { name: 'Edit words' }).click();
+	const box = host.getByRole('textbox', { name: 'Words, one line per row' });
+	await expect(box).toHaveValue(auto.join('\n'));
+	await expect(box).toBeFocused();
+	await shoot('words-open');
+
+	// A refusal keeps the box open with the edits in it.
+	const fixed = ['fixed first line', ...auto.slice(1)];
+	await box.fill(fixed.join('\n'));
+	await host.route('**/api/lyrics-edit', (r) => r.fulfill({ status: 409, json: { error: 'stale', reason: 'stale' } }));
+	await host.getByRole('button', { name: 'Save' }).click();
+	await expect(box).toHaveValue(fixed.join('\n'));
+	await host.unroute('**/api/lyrics-edit');
+
+	// Saved: the box closes, the rev moves, and the re-timed document carries the fixed line.
+	await host.getByRole('button', { name: 'Save' }).click();
+	await expect(box).toHaveCount(0);
+	await expect(host.getByRole('button', { name: 'Edit words' })).toBeFocused();
+	await expect
+		.poll(
+			async () => {
+				const m = await audit(host, track.id);
+				return m.lyricsEditRev > (before.lyricsEditRev ?? 0) && m.lyricsRef !== before.lyricsRef
+					? (await documentLines(host, m.lyricsRef))[0]
+					: null;
+			},
+			{ timeout: 30_000 }
+		)
+		.toBe('fixed first line');
+
+	// Opening again starts from the fixed words.
+	await host.getByRole('button', { name: 'Edit words' }).click();
+	await expect(box).toHaveValue(fixed.join('\n'));
+});
+
+test('P32 · a guest gets no words editor', async ({ world }) => {
+	test.setTimeout(90_000);
+	await startFakeWorker(world, { seconds: 40 });
+	const host = await world.openPhone('P32Host');
+	await world.becomeHost(host);
+	const track = await world.awaitDemoTrack('lyric-fix');
+	expect((await host.request.post('/api/process', { data: { mediaId: track.id } })).ok()).toBe(true);
+	await expect.poll(async () => (await audit(host, track.id))?.lyricsRef ?? null, { timeout: 60_000 }).not.toBeNull();
+	const guest = await world.openPhone('P32Guest');
+	await guest.goto(`/song/${track.id}`);
+	await expect(guest.getByRole('heading', { level: 1 })).not.toHaveText('Song');
+	await expect(guest.getByRole('button', { name: 'Edit words' })).toHaveCount(0);
+});

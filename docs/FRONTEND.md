@@ -1991,8 +1991,17 @@ a better match is waiting), or **Re-timing…** while a pick re-times; each cand
 badge. With none, a **No lyrics** badge and an (i) whose name is why (#1468). The (i) is `ui/InfoTip`, a native
 disclosure that opens its sentence in place, the one info mark this slice uses where a row has room to open.
 
-The page is Spotlight-flat (#1433): the facts, Lyrics and Timing sit on the ground with no card, and the headings
+The page is Spotlight-flat (#1433): the facts, Lyrics, Words and Timing sit on the ground with no card, and the headings
 and the Key and Range labels are dim sentence case. It lights no surface, because it offers no next step to light.
+
+For the host and a song with timed words, **Words** (`LyricsWords.svelte`, proposal 32 PR 2) fixes them in place.
+**Edit words** opens a box with one line per row: the host's saved words (`lyricsOverrideText`), since `lyricsRef`
+names the old document until a re-time lands, else the document showing now, read fresh from `/media/<lyricsRef>`.
+Its raw lines are used, not the TV's re-split rows (`editableLines`), so an untouched line keeps its old slot.
+Changing a row fixes a line; a new row adds one, and an emptied row deletes it. **Save** sends the rows
+(`POST /api/lyrics-edit`), and the worker re-times them from the old line timings. While that runs, Save is
+disabled and the Lyrics badge reads **Re-timing…**. A refusal keeps the box and its edits. Undo is the Lyrics
+section's.
 
 Under it, for the host and a song with timed words, **Timing** (`LyricsNudge.svelte`) moves every line at once:
 − and + steppers named **Earlier** and **Later** around a readout, "−200 ms" (said as "−200 ms early"), 50 ms a tap,
