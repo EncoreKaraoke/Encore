@@ -179,4 +179,14 @@ describe('moveHistory', () => {
 		]);
 		expect(db.select().from(savedSongs).where(eq(savedSongs.id, 'v1')).get()?.title).toBe('Mr. Brightside');
 	});
+	it("keeps the kept song's saves when both versions share one origin", () => {
+		const db = migratedDb();
+		const row = { ownerKind: 'singer', ownerId: 's1', source: 'youtube', sourceRef: 'yt-1', title: 't' } as const;
+		db.insert(savedSongs)
+			.values({ ...row, id: 'v1', savedAt: NOW })
+			.run();
+		moveHistory(db, song('keep', { sourceRef: 'yt-1' }), song('drop', { sourceRef: 'yt-1' }));
+		const saves = db.select().from(savedSongs).all();
+		expect(saves.map((s) => s.id)).toEqual(['v1']);
+	});
 });
