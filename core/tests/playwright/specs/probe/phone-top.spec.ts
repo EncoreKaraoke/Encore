@@ -53,7 +53,9 @@ test('#1607 · a mouse or trackpad cannot pull any phone page above its header, 
 		await phone.goto('/settings');
 		await phone.locator('header').first().waitFor();
 		await phone.mouse.wheel(0, 600);
-		await expect.poll(() => phone.evaluate(() => scrollY), `/settings at ${size.width} still scrolls`).toBeGreaterThan(0);
+		await expect
+			.poll(() => phone.evaluate(() => scrollY), `/settings at ${size.width} still scrolls`)
+			.toBeGreaterThan(0);
 	}
 });
 
