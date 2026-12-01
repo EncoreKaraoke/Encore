@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Translation and the romanization highlight on the TV · Encore (proposal 49 mock)</title>
+<style>
+/* /tv's own tokens: root max(2.7vh,20px), --tv-lyric 3.121rem at the 0.8 scale base, 1.9em rows, the second
+   script at 0.62em and 78% of the row's ink, the 0.62/0.66/0.2 ladder, chorus gold #ffdf7a, fill in --accent2.
+   Invented songs and placeholder lyrics; the readings are Encore's own (pypinyin toned, RR, cutlet).
+   Drive with window.frame(variant, t). */
+html{font-size:max(2.7vh,20px)}
+:root{--accent2:#ff5cae;--scrim-strong:rgba(0,0,0,.85);--room:#ffdf7a;--safe-x:max(48px,5vw);--safe-y:max(40px,6vh)}
+*{box-sizing:border-box;margin:0}
+body{width:100vw;height:100vh;overflow:hidden;color:#fff;
+  background:radial-gradient(120% 90% at 50% 35%,#1d1838 0%,#120f24 55%,#07060d 100%);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,"WenQuanYi Zen Hei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased}
+.lyrics{position:absolute;top:0;left:0;right:0;bottom:var(--chrome-h);display:flex;align-items:center;justify-content:center;
+  padding:0 var(--safe-x);text-align:center;text-shadow:0 2px 18px var(--scrim-strong);
+  -webkit-text-stroke:.06em var(--scrim-strong);paint-order:stroke fill}
+.viewport{position:relative;width:100%;font-size:calc(3.121rem * .8);font-weight:800;overflow:hidden}
+.reel{position:absolute;left:0;right:0;top:0}
+.row{position:absolute;left:0;right:0;line-height:1.9em;white-space:nowrap}
+.word{display:inline-block}
+.helper{font-size:.62em;line-height:1.25;margin-top:.15em;letter-spacing:.01em;height:1.25em}
+.helper .en{font-weight:700}
+.syl{display:inline}
+.fill{color:transparent;-webkit-background-clip:text;background-clip:text;-webkit-text-stroke:0;text-shadow:none;
+  filter:drop-shadow(0 0 .04em var(--scrim-strong)) drop-shadow(0 0 .04em var(--scrim-strong))}
+.cue{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);font-size:.62em;line-height:1;letter-spacing:.04em;color:var(--room)}
+.who{position:absolute;left:var(--safe-x);bottom:var(--safe-y);height:2.5rem;display:flex;align-items:center;gap:.6rem;
+  padding:0 1.1rem;border-radius:999px;background:var(--accent2);color:#0b0b12}
+.who b{font-size:1.509rem;font-weight:800}.who span{font-size:1.05rem;font-weight:600}
+.join{position:absolute;right:var(--safe-x);bottom:var(--safe-y);display:flex;align-items:center;gap:.55rem}
+.qr{width:3.5rem;height:3.5rem;background:#fff;border-radius:.3rem;padding:.25rem;display:grid;grid-template-columns:repeat(21,1fr)}
+.qr i{background:#000}.qr i.o{background:#fff}
+.join div{font-size:1.132rem;line-height:1.45}.join small{font-size:1.132rem;color:rgba(255,255,255,.66)}
+.next{position:absolute;right:var(--safe-x);top:var(--safe-y);text-align:right;line-height:1.5}
+.next b{font-size:1.132rem;font-weight:700}.next b::before{content:"";display:inline-block;width:.55rem;height:.55rem;border-radius:50%;background:#33d6a6;margin-right:.45rem;vertical-align:.1em}
+.next div{font-size:.93rem;color:rgba(255,255,255,.62)}
+.sub{position:absolute;left:50%;bottom:var(--safe-y);transform:translateX(-50%);height:2.5rem;max-width:50vw;padding:0 1.2rem;
+  display:flex;align-items:center;justify-content:center;border-radius:.6rem;background:rgba(0,0,0,.6);font-size:1.3rem;font-weight:650;white-space:nowrap;color:rgba(255,255,255,.94)}
+.sub[hidden]{display:none}
+.sub span{position:absolute;left:0;right:0;text-align:center}
+.tag{position:absolute;left:var(--safe-x);top:var(--safe-y);font:600 .8rem/1.3 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#9a9ab5}
+</style>
+</head>
+<body>
+<div class="tag" id="tag"></div>
+<div class="next"><b>Theo is next</b><div>Hold the Line</div></div>
+<div class="lyrics"><div class="viewport" id="vp"><div class="reel" id="reel"></div></div></div>
+<div class="sub" id="sub" hidden></div>
+<div class="who"><b>Mei</b><span id="song"></span></div>
+<div class="join"><div class="qr" id="qr"></div><div>encore.local<br><small>code</small> MOON42</div></div>
+<script>
+// Each line: its words (a lyric word, or one character for zh and ja, timed as the worker publishes them), each
+// word's piece of the reading, and the English. Five lines on one clock; rows 2 and 3 are the chorus.
+const STARTS = [-6.6, 0, 3.6, 8, 12.6], ENDS = [-3.6, 3.2, 7.4, 12, 15.6];
+const ZH = [
+  ['你说过会等我回来', 'nǐ shuō guò huì děng wǒ huí lái', "You said you'd wait for me to come home"],
+  ['路灯一盏一盏地亮', 'lù dēng yì zhǎn yì zhǎn de liàng', 'The streetlights come on one by one'],
+  ['月亮照着我们的窗', 'yuè liàng zhào zhe wǒ men de chuāng', 'The moon shines on our window'],
+  ['我把思念唱成一首歌', 'wǒ bǎ sī niàn chàng chéng yì shǒu gē', 'I turn missing you into a song'],
+  ['唱给远方的你听', 'chàng gěi yuǎn fāng de nǐ tīng', 'And sing it to you, far away']
+];
+const KO = [
+  ['밤하늘의 별을 따서', 'bamhaneurui byeoreul ttaseo', "I'd pick a star from the night sky"],
+  ['너에게 줄래', 'neoege jullae', 'and give it to you'],
+  ['끝까지 같이 가볼까', 'kkeutkkaji gachi gabolkka', 'Shall we go all the way together'],
+  ['사랑해 너를 사랑해', 'saranghae neoreul saranghae', 'I love you, I love you'],
+  ['봄날의 벚꽃처럼', 'bomnarui beotkkotcheoreom', 'Like cherry blossoms in spring']
+];
+// cutlet's own tokens: [surface, romaji, space after].
+const JA = [
+  [[['夜明け', 'Yoake', 1], ['の', 'no', 1], ['空', 'sora', 1], ['に', 'ni', 1], ['君', 'kimi', 1], ['の', 'no', 1], ['名前', 'namae', 1], ['を', 'wo', 1], ['呼ん', 'yon', 0], ['だ', 'da', 1]], 'I called your name to the dawn sky'],
+  [[['忘れ', 'Wasure', 0], ['ない', 'nai', 0], ['で', 'de', 1], ['あの', 'ano', 1], ['日', 'hi', 1], ['の', 'no', 1], ['約束', 'yakusoku', 1], ['を', 'wo', 1]], "Don't forget the promise of that day"],
+  [[['星屑', 'Hoshikuzu', 1], ['の', 'no', 1], ['街', 'machi', 1], ['で', 'de', 1], ['僕', 'boku', 0], ['ら', 'ra', 1], ['は', 'wa', 1], ['出会っ', 'deat', 0], ['た', 'ta', 1]], 'We met in a city of stardust'],
+  [[['もう', 'Mou', 1], ['一', 'ichi', 1], ['度', 'do', 1], ['だけ', 'dake', 1], ['抱きしめ', 'dakishime', 0], ['て', 'te', 1]], 'Hold me just one more time'],
+  [[['涙', 'Namida', 1], ['の', 'no', 1], ['数', 'kazu', 1], ['だけ', 'dake', 1], ['強く', 'tsuyoku', 1], ['なれる', 'nareru', 1], ['よ', 'yo', 1]], 'Tears make you stronger']
+];
+// words: [{w, s, e, r (its reading piece), sp (space after the piece)}], spread evenly over the line.
+function timed(i, units) {
+  const s0 = STARTS[i], d = (ENDS[i] - s0) / units.length;
+  return units.map((u, k) => ({ ...u, s: s0 + k * d, e: s0 + (k + 1) * d }));
+}
+const SONGS = {
+  zh: { title: '月光小巷', gap: '', lines: ZH.map(([t, r, en], i) => {
+    const syl = r.split(' ');
+    return { en, words: timed(i, [...t].map((c, k) => ({ w: c, r: syl[k], sp: 1 }))) };
+  }) },
+  ko: { title: '별을 따서', gap: ' ', lines: KO.map(([t, r, en], i) => {
+    const rr = r.split(' ');
+    return { en, words: timed(i, t.split(' ').map((w, k) => ({ w, r: rr[k], sp: 1 }))) };
+  }) },
+  // ja: one word per character; inside a token the romaji splits by letters, so the fill is exact at token edges.
+  ja: { title: '星屑の街', gap: '', lines: JA.map(([toks, en], i) => {
+    const units = [];
+    toks.forEach(([surf, rom, sp]) => {
+      const n = [...surf].length;
+      [...surf].forEach((c, k) => units.push({ w: c, r: rom.slice(Math.round(k * rom.length / n), Math.round((k + 1) * rom.length / n)), sp: k === n - 1 ? sp : 0 }));
+    });
+    return { en, words: timed(i, units) };
+  }) }
+};
+const CHORUS = new Set([2, 3]);
+// variant -> [song, romanization on, translation on, highlight on, label]
+const V = {
+  bar: ['zh', 1, 1, 1, 'Translation on, Romanization on: the English in a bar for the sung line'],
+  helper: ['zh', 0, 1, 0, 'Translation on, Romanization off: the English under the sung line and the next'],
+  today: ['zh', 1, 0, 0, 'Today: the reading under the sung line and the next, not highlighted'],
+  'hl-zh': ['zh', 1, 0, 1, 'Highlight: Chinese, one pinyin syllable per character'],
+  'hl-ko': ['ko', 1, 0, 1, 'Highlight: Korean, one romanized word per eojeol'],
+  'hl-ja': ['ja', 1, 0, 1, 'Highlight: Japanese, romaji filled in proportion, exact at each word edge']
+};
+const WHITE = [255, 255, 255], GOLD = [255, 223, 122];
+const mix = (a, b, p) => a.map((v, k) => v + (b[k] - v) * p);
+const css = ([r, g, b, a]) => `rgba(${r | 0},${g | 0},${b | 0},${a.toFixed(3)})`;
+const clamp = (v) => Math.max(0, Math.min(1, v));
+function bez(x) {
+  const [x1, y1, x2, y2] = [0.22, 0.9, 0.24, 1];
+  const f = (s, a, b) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  let lo = 0, hi = 1;
+  for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (f(m, x1, x2) < x) lo = m; else hi = m; }
+  return f((lo + hi) / 2, y1, y2);
+}
+const curAt = (t) => { let c = 0; STARTS.forEach((s, i) => { if (s <= t) c = i; }); return c; };
+const ink = (i, cur) => [...(CHORUS.has(i) ? GOLD : WHITE), i === cur ? 1 : i < cur ? 0.2 : 0.62];
+const fillStyle = (p, ahead) => `background:linear-gradient(90deg,var(--accent2) ${p * 100}%,${ahead} 0);-webkit-background-clip:text;background-clip:text`;
+let qrDone = false;
+function qr() {
+  if (qrDone) return; qrDone = true;
+  let s = 7, h = '';
+  for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) {
+    const fin = (a, b) => a < 7 && b < 7 && (a === 0 || a === 6 || b === 0 || b === 6 || (a > 1 && a < 5 && b > 1 && b < 5));
+    const inF = (x < 7 && y < 7) || (x > 13 && y < 7) || (x < 7 && y > 13);
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    h += `<i class="${(inF ? fin(x % 14, y % 14) : s % 3 === 0) ? '' : 'o'}"></i>`;
+  }
+  document.getElementById('qr').innerHTML = h;
+}
+window.frame = function (v, t) {
+  qr();
+  const [songId, roman, trans, hl, label] = V[v];
+  const song = SONGS[songId];
+  document.getElementById('tag').textContent = label;
+  document.getElementById('song').textContent = song.title;
+  const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const em = root * 3.121 * 0.8;
+  const helperRows = roman || trans;
+  const budget = em * (1.9 + (helperRows ? 0.62 * (1.25 + 0.15) : 0));
+  const chrome = Math.max(40, innerHeight * 0.06) + root * 2.5 + root * 0.41;
+  document.documentElement.style.setProperty('--chrome-h', chrome + 'px');
+  const vpH = Math.min(5 * budget, innerHeight - chrome);
+  const vp = document.getElementById('vp');
+  vp.style.height = vpH + 'px';
+  const fade = Math.min(1.9 * em, (vpH - 1.9 * em) / 2);
+  vp.style.maskImage = vp.style.webkitMaskImage = `linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) ${fade * 0.45}px,#000 ${fade}px,#000 ${vpH - fade}px,rgba(0,0,0,.35) ${vpH - fade * 0.45}px,transparent 100%)`;
+  const cur = curAt(t), prev = Math.max(0, cur - 1), since = t - STARTS[cur];
+  const pInk = clamp(since / 0.3), pGlide = since >= 0.42 ? 1 : bez(clamp(since / 0.42));
+  const pSwap = clamp(since / 0.5), out = 1 - clamp(pSwap * 2), inn = clamp(pSwap * 2 - 1);
+  const at = (c) => vpH / 2 - (c * budget + budget / 2);
+  const off = at(prev) + (at(cur) - at(prev)) * pGlide;
+  let html = '';
+  song.lines.forEach((l, i) => {
+    const c = mix(ink(i, prev), ink(i, cur), pInk);
+    const base = CHORUS.has(i) ? GOLD : WHITE;
+    const ahead = css([...base, 0.66]);
+    let line;
+    if (i === cur) {
+      line = l.words.map(({ w, s, e }) => {
+        if (t >= e) return `<span class="word" style="color:#fff">${w}</span>`;
+        if (t >= s) return `<span class="word fill" style="${fillStyle((t - s) / (e - s), ahead)}">${w}</span>`;
+        return `<span class="word" style="color:${ahead}">${w}</span>`;
+      }).join(song.gap);
+    } else line = l.words.map((x) => x.w).join(song.gap);
+    // The helper slot: the reading (filled in step with the words on the sung row) or, with Romanization off, the English.
+    let helper = '';
+    const shown = i === cur || i === cur + 1;
+    const hInk = css([c[0], c[1], c[2], c[3] * 0.78]);
+    if (shown && roman) {
+      const sylAhead = css([...base, 0.66 * 0.78]);
+      helper = l.words.map(({ r, sp, s, e }) => {
+        let piece;
+        if (!hl || i !== cur) piece = `<span class="syl">${r}</span>`;
+        else if (t >= e) piece = `<span class="syl" style="color:#fff">${r}</span>`;
+        else if (t >= s) piece = `<span class="syl fill" style="${fillStyle((t - s) / (e - s), sylAhead)}">${r}</span>`;
+        else piece = `<span class="syl" style="color:${sylAhead}">${r}</span>`;
+        return piece + (sp ? ' ' : '');
+      }).join('');
+      helper = `<span style="color:${hInk}">${helper}</span>`;
+    } else if (shown && trans) helper = `<span class="en" style="color:${hInk}">${l.en}</span>`;
+    const opens = CHORUS.has(i) && !CHORUS.has(i - 1);
+    const cueOn = opens && cur === i - 1;
+    const cue = opens ? `<span class="cue" style="opacity:${cueOn ? 1 : cur === i ? 1 - clamp(since / 0.25) : 0}">Chorus</span>` : '';
+    html += `<div class="row" style="top:${i * budget}px;height:${budget}px;color:${css(c)}">${cue}<div>${line}</div>${helperRows ? `<div class="helper">${helper}</div>` : ''}</div>`;
+  });
+  const reel = document.getElementById('reel');
+  reel.innerHTML = html;
+  reel.style.transform = `translateY(${off}px)`;
+  const sub = document.getElementById('sub');
+  sub.hidden = !(roman && trans);
+  if (!sub.hidden) {
+    const longest = Math.max(song.lines[cur].en.length, song.lines[prev].en.length);
+    sub.style.width = `calc(${longest * 0.53}em + 2.4rem)`;
+    sub.innerHTML = cur === prev || pSwap >= 1 ? `<span>${song.lines[cur].en}</span>`
+      : `<span style="opacity:${inn}">${song.lines[cur].en}</span><span style="opacity:${out}">${song.lines[prev].en}</span>`;
+  }
+};
+const h = (location.hash.slice(1) || 'bar').split('@');
+frame(h[0], h[1] ? parseFloat(h[1]) : 5.0);
+</script>
+</body>
+</html>
