@@ -108,7 +108,7 @@ for (const width of [390, 320]) {
 			const large = await fit();
 			expect(large.over, 'at 200% text the now-line runs past its card').toBeLessThanOrEqual(0);
 			expect(large.cueAdds, 'at 200% text "You\'re next" grows the card').toBe(0);
-			await big.evaluate((s) => s.remove());
+			await big.evaluate((s) => (s as Element).remove());
 
 			// Maya's own Not yet: Ana is On deck again, and Sing stops saying Maya is next.
 			await openQueue(maya);
