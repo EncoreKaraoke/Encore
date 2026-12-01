@@ -137,6 +137,16 @@ def raw_caption_key(media_id: str, kind: str, ext: str = "vtt") -> str:
     return f"derived/captions/{kind}/{media_id}.captions.{ext.lstrip('.')}"
 
 
+def video_key(media_id: str) -> str:
+    """The muted music video behind the lyrics (proposal 31): derived, so retention evicts it."""
+    return f"derived/video/{media_id}.mp4"
+
+
+def video_luma_key(media_id: str) -> str:
+    """The video's measured brightness, which the TV's dim is set from."""
+    return f"derived/video/{media_id}.json"
+
+
 def meta_key(media_id: str) -> str:
     """The sidecar record. AUTHORITATIVE — the library rebuilds from these, not from the database."""
     return f"meta/{media_id}.json"

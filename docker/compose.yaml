@@ -140,6 +140,7 @@ services:
       - ENCORE_ASR_MODEL=${ENCORE_ASR_MODEL:-base}
       - ENCORE_FLAC_LEVEL=${ENCORE_FLAC_LEVEL:-}
       - ENCORE_OFFLINE=${ENCORE_OFFLINE:-}
+      - ENCORE_SAVE_MUSIC_VIDEOS=${ENCORE_SAVE_MUSIC_VIDEOS:-}
       - ENCORE_LRCMUX_URL=${ENCORE_LRCMUX_URL:-}
       - ENCORE_HTTPS_PROXY=${ENCORE_HTTPS_PROXY:-}
       # Passed through when set, and left unset otherwise; a value exported in the shell wins over

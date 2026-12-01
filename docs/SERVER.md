@@ -1868,6 +1868,20 @@ executes it.** The full axis list is in `docs/ARCHITECTURE.md` §7.
   size. Align reads the kept caption tracks and never calls yt-dlp when the original is usable. Under
   `ENCORE_MEDIA_MAX_GB` the kept original is evicted with the song's derived files, and later jobs use the
   watch URL again.
+- **A music video is kept only when asked for, and never on the way to ready** (proposal 31). A first
+  `stems` job whose params carry `video: true`, or any first `stems` job on a worker started with
+  `ENCORE_SAVE_MUSIC_VIDEOS=1`, downloads the video ALONGSIDE separation, from the watch URL (`remoteUri`
+  for a kept original), with a video-only yt-dlp call: `bestvideo[height<=480][vcodec^=avc1]`, muted, no
+  captions. The fetch is untouched, so it completes and starts `stems` as before. A video still downloading
+  when separation ends is stopped and not kept, so ready never waits on it. It is a call of its own because
+  in the audio's call a song with no audio-only format would have its muxed fallback named as the video. It
+  keeps the file at `derived/video/<id>.mp4` and its brightness at `derived/video/<id>.json` (`lumaMean`,
+  `lumaPeak`: the mean and the brightest second, 0-1, from ffmpeg `signalstats`), and the stems
+  `job:complete` declares it as `artifacts.video`. A library file never gets a video. It is best effort:
+  every failure (no H.264 video at 480p or less, a failed call, a store error, an out-of-memory kill, a lost
+  lease) is recorded as the job's `video` state and keeps nothing, and the song is ready as before.
+  Retention evicts both files with the song's derived files. Nothing in core sends `video` or reads the files
+  yet; the host's switch and the TV's player are proposal 31's later PRs.
 - **Capabilities are proven by a probe and matched on the action PREFIX.** Both axes namespace their tokens
   (`stems:roformer`, `fetch:ytdlp`), so a literal comparison rejects work the worker can genuinely run — and
   that refusal is invisible, because the core keeps the job `assigned` and the song sits at 0%. A token with

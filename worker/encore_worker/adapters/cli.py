@@ -21,7 +21,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
-from encore_worker.adapters.ports import InfraFault, ProgressSink
+from encore_worker.adapters.ports import InfraFault, Luma, ProgressSink
 from encore_worker.domain.document import Segment
 from encore_worker.domain.lyrics.clean import clean_segments
 
@@ -37,6 +37,9 @@ _DURATION = re.compile(r"Duration:\s*(\d+):(\d\d):(\d\d(?:\.\d+)?)")
 
 #: `-af volumedetect` summary. The number that decides whether an instrumental is digital silence.
 _MAX_VOLUME = re.compile(r"max_volume:\s*(-?\d+(?:\.\d+)?)\s*dB")
+
+#: `signalstats` + `metadata=print`: one frame's mean luma, 0-255 for 8-bit video.
+_YAVG = re.compile(r"lavfi\.signalstats\.YAVG=(\d+(?:\.\d+)?)")
 
 
 class ToolFailed(RuntimeError):
@@ -442,6 +445,45 @@ def fetch_argv(source_uri: str, out_dir: str, ytdlp_bin: str = "yt-dlp") -> list
     ]
 
 
+#: The music video behind the lyrics (proposal 31): video only, H.264 because every TV decodes it in hardware,
+#: 480p because it plays under a 40% dim. No match is no file, never a fallback to another codec.
+VIDEO_FORMAT = "bestvideo[height<=480][vcodec^=avc1]"
+
+
+def video_argv(source_uri: str, out_dir: str, ytdlp_bin: str = "yt-dlp") -> list[str]:
+    """Download the muted music video as `original.video.<ext>`, beside the audio but never taken for it.
+
+    A call of its own: in the audio's call, a song with no audio-only format would have its `best` fallback
+    named as the video. No captions and no info JSON, so the caption files `fetch_argv` wrote stay its own.
+    """
+    return [
+        ytdlp_bin,
+        "--no-playlist",
+        "--socket-timeout",
+        str(YTDLP_SOCKET_TIMEOUT_SEC),
+        "--newline",
+        "-f",
+        VIDEO_FORMAT,
+        "-o",
+        os.path.join(out_dir, "original.video.%(ext)s"),
+        source_uri,
+    ]
+
+
+def luma_argv(path: str, ffmpeg_bin: str = "ffmpeg") -> list[str]:
+    """Each second's mean luma, printed by `signalstats`: what the TV's dim has to hold the words against."""
+    stats = "fps=1,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-"
+    return [ffmpeg_bin, "-hide_banner", "-nostats", "-i", path, "-an", "-vf", stats, "-f", "null", "-"]
+
+
+def parse_luma(output: str) -> Luma | None:
+    """The video's `Luma`, or None when no frame was measured: an unmeasured video is never called dark."""
+    seconds = [float(found) / 255 for found in _YAVG.findall(output)]
+    if not seconds:
+        return None
+    return Luma(mean=round(sum(seconds) / len(seconds), 3), peak=round(max(seconds), 3))
+
+
 def duration_argv(path: str, ffmpeg_bin: str = "ffmpeg") -> list[str]:
     """Ask ffmpeg to describe the file. Exits non-zero by design — there is no output to produce."""
     return [ffmpeg_bin, "-hide_banner", "-i", path]
@@ -521,6 +563,36 @@ def original_audio(out_dir: str) -> str | None:
         if name.count(".") == 1 and not name.endswith((".vtt", ".srt", ".json", ".part", ".ytdl")):
             return path
     return None
+
+
+class YtDlpVideo:
+    """`VideoFetcher` over yt-dlp, measured with ffmpeg. Best effort: the song never depends on its video."""
+
+    def __init__(
+        self, ytdlp_bin: str = "yt-dlp", ffmpeg_bin: str = "ffmpeg", *, cancel: CancelToken | None = None
+    ) -> None:
+        self._bin = ytdlp_bin
+        self._ffmpeg = ffmpeg_bin
+        #: Its own token, so the video can be stopped when separation ends first without stopping the job.
+        self._cancel = cancel
+
+    def fetch(self, source_uri: str, out_dir: str) -> tuple[str, Luma | None] | None:
+        """The video's path and brightness, or None when there is no H.264 video at 480p or less to keep."""
+        try:
+            run(video_argv(source_uri, out_dir, self._bin), idle_sec=YTDLP_IDLE_SEC, cancel=self._cancel)
+        except ToolFailed as exc:
+            print(f"[fetch] no music video: yt-dlp exited {exc.code}", flush=True)
+            return None
+        path = os.path.join(out_dir, "original.video.mp4")  # an avc1 video-only stream is always mp4
+        if not os.path.isfile(path):
+            return None
+        try:
+            measured = run(luma_argv(path, self._ffmpeg), timeout_sec=600.0, cancel=self._cancel)
+        except ToolFailed as failed:
+            measured = failed.output
+        if self._cancel is not None and self._cancel.cancelled:
+            return None  # stopped part way: a video kept now would be unmeasured for no reason
+        return path, parse_luma(measured)
 
 
 def fetched_captions(out_dir: str) -> dict[str, str]:

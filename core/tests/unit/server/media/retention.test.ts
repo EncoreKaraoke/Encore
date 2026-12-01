@@ -464,6 +464,19 @@ describe('evictDerived', () => {
 		);
 	});
 
+	it('counts AND evicts the kept music video and its brightness (proposal 31)', () => {
+		mkdirSync(join(root, 'derived', 'video'), { recursive: true });
+		put('derived/stems/a-instrumental.flac', 500);
+		put('derived/video/a.mp4', 300);
+		put('derived/video/a.json', 20);
+		const m = media('a', { instrumentalRef: 'derived/stems/a-instrumental.flac' });
+
+		expect(derivedBytesOf(m)).toBe(820);
+		expect(evictDerived(m).bytes).toBe(820);
+		expect(existsSync(join(root, 'derived/video/a.mp4'))).toBe(false);
+		expect(existsSync(join(root, 'derived/video/a.json'))).toBe(false);
+	});
+
 	it('counts AND evicts the proxied cover image the cap claims to bound (XR-MED-03, #1469)', () => {
 		const url = 'https://i.ytimg.com/vi/abc/hqdefault.jpg';
 		mkdirSync(join(root, 'derived', 'thumbs'), { recursive: true });

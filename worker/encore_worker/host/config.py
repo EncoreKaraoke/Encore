@@ -169,6 +169,9 @@ class Config:
     #: No outbound internet. Skips the lyrics provider rather than paying its timeout per song; captions and
     #: ASR still work, so an offline room still gets lyrics from what it can hear.
     offline: bool = False
+    #: Every first separation also keeps the song's muted music video (proposal 31), as one whose job asks
+    #: does. Off by default: it is a second, larger copy of a copyrighted work, so check you're allowed to.
+    save_music_videos: bool = False
     #: The lyrics multiplexer, tried first. Configurable because it is self-hostable, and a restricted network
     #: may reach one host and not another.
     lrcmux_url: str = "https://api.lrcmux.dev"
@@ -279,6 +282,7 @@ class Config:
             publish_stem_format=text("ENCORE_PUBLISH_STEM_FORMAT", "flac").lstrip(".").lower(),
             flac_level=_positive_int(src, "ENCORE_FLAC_LEVEL", 8),
             offline=_flag(src, "ENCORE_OFFLINE"),
+            save_music_videos=_flag(src, "ENCORE_SAVE_MUSIC_VIDEOS"),
             lrcmux_url=text("ENCORE_LRCMUX_URL", "https://api.lrcmux.dev"),
             lrclib_url=text("ENCORE_LRCLIB_URL", "https://lrclib.net/api/get"),
             https_proxy=optional("ENCORE_HTTPS_PROXY"),

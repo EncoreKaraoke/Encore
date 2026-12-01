@@ -525,6 +525,8 @@ derived/stems/<id>-vocals.flac
 derived/stems/<id>-guidemix.flac
 derived/pitch/<id>-pitch.json
 derived/lyrics/<id>.json
+derived/video/<id>.mp4      (only when asked for: docs/SERVER.md, "A music video is kept only when asked for")
+derived/video/<id>.json
 meta/<id>.json
 work/<jobId>/
 ```
