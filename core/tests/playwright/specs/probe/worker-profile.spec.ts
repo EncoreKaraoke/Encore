@@ -51,7 +51,7 @@ test('the profile a worker sends in hello is on /api/metrics and the /metrics pa
 		await page.goto(`${world.baseURL}/metrics`);
 		const worker = page.locator('.worker', { hasText: 'gpu-1' });
 		await worker.scrollIntoViewIfNeeded();
-		await expect(worker).toContainText('cuda (auto)');
+		await expect(worker).toContainText('NVIDIA GPU (auto)');
 		await expect(worker).toContainText('16 (set by hand)');
 		// Picked by the box: demucs jobs from the cores (#1284), jobs at once from cores and RAM.
 		await expect(worker).toContainText('4 (auto)');
