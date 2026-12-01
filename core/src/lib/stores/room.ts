@@ -256,6 +256,7 @@ export class RoomLink {
 			// Unjoined: `/` is the landing page, so the route renders its JoinLanding state — no store and no socket.
 			this.#state = 'guest';
 			this.status = 'not-joined';
+			this.offline = false;
 			this.#emit();
 			return;
 		}
@@ -352,6 +353,8 @@ export class RoomLink {
 			if (this.status !== 'checking') return;
 			this.status = 'unreachable';
 			this.placeholder = true;
+			// The link is plainly down, so the dock says so (#1637); the first socket connect clears it.
+			this.offline = true;
 			this.#emit();
 		};
 		// At the 3 s mark an ask still in flight gets to finish first, for up to IN_FLIGHT_GRACE_MS: a blip that ended

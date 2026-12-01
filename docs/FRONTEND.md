@@ -935,6 +935,11 @@ goes through `RoomLink.command`, which is one `WsClient.send` with no pending le
 lost.** The strip's offline cue says only "Reconnecting…" because that is the one sentence true of both, and
 `--warn` rather than `--danger` because a dropped socket self-heals on the next backoff tick.
 
+**A tab LOADED offline gets the same dock** (#1637). It never learns who it is, so it stays on `RoomPending`'s
+"Can't reach the party", and once that shows (`status === 'unreachable'`, after `UNREACHABLE_AFTER_MS`) the dock
+shows too, saying "Reconnecting…". Back online, `/api/me` answers and the tab fills in by itself.
+`probe/offline-load.spec.ts` covers Songs and the Queue.
+
 `RoomLink.command` returns the boolean `WsClient.send` has always returned. `false` means the socket was absent
 or its `readyState` was not OPEN, so the server never heard it. **Every call site reads it** — three today, all on
 /queue and the layout — and `tests/unit/lib/player-command-drop.test.ts` is the guard. It allow-lists the consuming

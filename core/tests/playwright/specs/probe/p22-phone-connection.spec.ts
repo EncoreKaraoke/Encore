@@ -111,8 +111,8 @@ for (const [what, answer] of Object.entries(UNREACHABLE)) {
 			const live = phone.locator(`${SEL.roomPending} .msg > [role="status"]`);
 			await expect(live.getByText(SEL.unreachable)).toBeVisible({ timeout: 6_000 });
 			await expect(live.getByText("Check you're on the party Wi-Fi.")).toBeVisible();
-			// One cue for one state: the page carries the message, so the dock's bar does not say it a second time.
-			await expect(phone.getByText('Reconnecting…')).toHaveCount(0);
+			// The dock is there too, saying Reconnecting, so the phone is never left with nothing to tap (#1637).
+			await expect(phone.locator(SEL.npStripOffline)).toBeVisible();
 			await phone.waitForTimeout(5_000 - 3_500);
 
 			await phone.unroute('**/api/me');
