@@ -2,8 +2,8 @@
   bits-ui emits `data-state`, so the shorthand matches nothing, Tailwind emits no rule at all, and the switch is silently
   inert in both states. `p-0` is load-bearing, not tidiness — the root is a button and Preflight is off, so the UA's own
   `padding: 1px 6px` eats the track's content box and leaves a 16px thumb 2px of travel. No tap box here on purpose:
-  these sit inside a label whose min-height is var(--tap). Sizes stay arbitrary values, which
-  vendored-dimension-keys.test.ts requires — a named scale key collapses the control. -->
+  these sit inside a label whose min-height is var(--tap). Sizes stay arbitrary px values, the thumb's too: a rem one
+  doubles with the text and leaves the px track behind (#1664). -->
 <script lang="ts">
 	import { Switch as SwitchPrimitive } from 'bits-ui';
 	import { cn, type WithoutChildrenOrChild } from '$lib/utils.js';
@@ -33,7 +33,7 @@
 	<SwitchPrimitive.Thumb
 		data-slot="switch-thumb"
 		class={cn(
-			'bg-background dark:data-[state=unchecked]:bg-foreground dark:data-[state=checked]:bg-primary-foreground rounded-full group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 group-data-[size=default]/switch:data-[state=checked]:translate-x-[calc(100%_-_2px)] group-data-[size=sm]/switch:data-[state=checked]:translate-x-[calc(100%_-_2px)] group-data-[size=default]/switch:data-[state=unchecked]:translate-x-0 group-data-[size=sm]/switch:data-[state=unchecked]:translate-x-0 pointer-events-none block ring-0',
+			'bg-background dark:data-[state=unchecked]:bg-foreground dark:data-[state=checked]:bg-primary-foreground rounded-full group-data-[size=default]/switch:size-[16px] group-data-[size=sm]/switch:size-[12px] group-data-[size=default]/switch:data-[state=checked]:translate-x-[calc(100%_-_2px)] group-data-[size=sm]/switch:data-[state=checked]:translate-x-[calc(100%_-_2px)] group-data-[size=default]/switch:data-[state=unchecked]:translate-x-0 group-data-[size=sm]/switch:data-[state=unchecked]:translate-x-0 pointer-events-none block ring-0',
 			'rtl:data-[state=checked]:translate-x-[calc(-100%)]'
 		)}
 	/>
