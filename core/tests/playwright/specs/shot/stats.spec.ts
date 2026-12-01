@@ -72,6 +72,22 @@ test('stats: flat on the ground, empty and after a night, at 390 and 320', async
 							.map((n) => parseFloat(getComputedStyle(n).fontSize)),
 						rules: rows.slice(1).map((r) => getComputedStyle(r).borderTopWidth),
 						labels: [...main.querySelectorAll('.k')].map((k) => k.textContent?.trim()),
+						// The section labels as drawn, so an uppercase eyebrow shows in the text (#1455).
+						heads: [...main.querySelectorAll('.grouphead')].map((h) =>
+							getComputedStyle(h).textTransform === 'uppercase' ? h.textContent?.toUpperCase() : h.textContent
+						),
+						// Each empty line's left edge against its section label's, in px.
+						emptyInset: [...main.querySelectorAll('section [data-slot="empty"]')].map((e) => {
+							const head = e.closest('section')!.querySelector('.grouphead')!;
+							const text = e.querySelector('[data-slot="empty-description"]') ?? e;
+							return Math.round(text.getBoundingClientRect().left - head.getBoundingClientRect().left);
+						}),
+						values: [...main.querySelectorAll('.bars .value')].map((v) => v.textContent?.trim()),
+						// The per-day chart opens on today, its right end.
+						trendAtToday: (() => {
+							const c = main.querySelector('.chart');
+							return c ? c.scrollLeft + c.clientWidth >= c.scrollWidth - 1 : null;
+						})(),
 						overflowX: document.documentElement.scrollWidth > window.innerWidth,
 						cls: (window as unknown as { __cls: number }).__cls
 					};
@@ -113,6 +129,21 @@ test('stats: flat on the ground, empty and after a night, at 390 and 320', async
 		).toBe(true);
 		expect(f.rules, `${frame}: rows split by a 1px rule`).toEqual(['1px']);
 		expect(f.labels, `${frame}: sentence-case labels`).toEqual(['Songs sung', 'Ready to sing', 'Different songs']);
+		expect(f.heads, `${frame}: sentence-case section labels`).toEqual(['Most sung', 'Top artists', 'Sings per day']);
+		const insets = f.emptyInset as number[];
+		if (frame.startsWith('empty')) expect(insets, `${frame}: the empty lines`).toHaveLength(3);
+		expect(
+			insets.every((px) => px === 0),
+			`${frame}: an empty line off its label's edge: ${insets}`
+		).toBe(true);
+		expect(
+			(f.values as string[]).every((v) => !/^1 sings$/.test(v)),
+			`${frame}: "1 sings"`
+		).toBe(true);
+		if (frame.startsWith('night')) {
+			expect(f.values, `${frame}: one sing`).toContain('1 sing');
+			expect(f.trendAtToday, `${frame}: the per-day chart opens on today`).toBe(true);
+		}
 		expect(f.overflowX, `${frame}: sideways scroll`).toBe(false);
 		expect(f.cls, `${frame}: layout shift`).toBe(0);
 		// The gzipped CSS a cold /stats load shipped on main 9dfe3d7b, with a card per number. Ratchet down only.

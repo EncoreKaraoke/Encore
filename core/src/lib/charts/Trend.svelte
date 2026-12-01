@@ -48,7 +48,13 @@
 	<!-- role=group, NEVER img: img makes the per-day buttons presentational and hides every count. The group
 	     carries the summary; each column exposes its own day. -->
 	<Chart.Container config={{ sings: { label: 'Sings', color: 'var(--accent)' } }}>
-		<div class="chart" role="group" aria-label="{total} sings over {calendar.length} days">
+		<!-- Opens on today, the right end: a phone shows only the last few days, and today is the one people look for. -->
+		<div
+			class="chart"
+			role="group"
+			aria-label="{total} sings over {calendar.length} days"
+			{@attach (el) => void (el.scrollLeft = el.scrollWidth)}
+		>
 			{#each calendar as slot (slot.day)}
 				<button
 					type="button"
