@@ -106,6 +106,21 @@ export class AuthoritativeState {
 		return { rev: this.#rev, canonicalOps: [op], entries: this.entries };
 	}
 
+	/** Give every QUEUED turn of `from` singers to `to`, in place: slots, prefs and holds stay. Returns how many moved. */
+	handOverQueued(from: ReadonlySet<string>, to: string): number {
+		let moved = 0;
+		this.#entries = this.#entries.map((e) => {
+			if (e.status !== 'queued' || !from.has(e.singerId)) return e;
+			moved++;
+			return { ...e, singerId: to };
+		});
+		if (moved) {
+			this.#rev++;
+			this.#scheduleFlush();
+		}
+		return moved;
+	}
+
 	/** Mint the next server-owned `addedAt` for an add op. MONOTONIC: `Math.max(Date.now(), last + 1)` so two adds in the same millisecond still get distinct, strictly increasing stamps — the ordering ranks singers by this value, and the client store's move-as-addedAt-permute needs it total. Per-room state (not a module global), seeded from persisted state on hydrate. */
 	nextAddedAt(): number {
 		this.#lastAddedAt = Math.max(Date.now(), this.#lastAddedAt + 1);

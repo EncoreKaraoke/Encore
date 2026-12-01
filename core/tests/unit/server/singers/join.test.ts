@@ -13,6 +13,7 @@ import {
 	hueDistance,
 	hueToHex,
 	nearestPaletteStop,
+	type QueueEntry,
 	type ServerEvent
 } from '$lib/contract';
 import { LocalLibrary } from '$lib/server/media/local';
@@ -327,4 +328,60 @@ test('a bad code fails BEFORE a singer is created, leaving no orphaned row or cl
 	const { singer } = doJoin(app, { displayName: 'Kai', color: SINGER_COLORS[0] });
 	expect(singer.displayName).toBe('Kai');
 	expect(app.singers.listPublic(app.activeRoomId)).toHaveLength(1);
+});
+
+/** Theo is kept, and his first night holds turns in the queue: the setup for a proven return. */
+function keptTheoWithTurns(statuses: QueueEntry['status'][]) {
+	const h = appHarness();
+	const { person } = h.app.people.create('Theo', SINGER_COLORS[0], 1);
+	const first = doJoin(h.app, { displayName: 'Theo', color: SINGER_COLORS[0], personId: person.id }).singer;
+	statuses.forEach((status, i) =>
+		h.app.state.applyQueueOp({
+			op: 'add',
+			entry: { id: `e${i}`, mediaId: `m${i}`, singerId: first.id, status, rotationSeq: -1, addedAt: i + 1 }
+		})
+	);
+	let synced = 0;
+	h.app.syncRoom = () => synced++;
+	return { ...h, person, first, synced: () => synced };
+}
+
+test("a proven return takes over its own night's queued turns instead of 'That name is taken'", () => {
+	const { app, person, first, synced } = keptTheoWithTurns(['queued', 'queued']);
+	const { singer } = doJoin(app, { displayName: 'Theo', personId: person.id, rotating: true });
+	expect(singer.id).not.toBe(first.id);
+	expect(app.state.entries.map((e) => [e.id, e.singerId])).toEqual([
+		['e0', singer.id],
+		['e1', singer.id]
+	]);
+	expect(synced()).toBe(1);
+});
+
+test("a return that isn't the current token (the grace retry) moves nothing, so a copy can't take the turns", () => {
+	const { app, person, first } = keptTheoWithTurns(['queued']);
+	expect(() => doJoin(app, { displayName: 'Theo', personId: person.id, rotating: false })).toThrow(NameTakenError);
+	expect(app.state.entries[0]!.singerId).toBe(first.id);
+});
+
+test('while that night is singing, the return waits as before and nothing moves', () => {
+	const { app, person, first } = keptTheoWithTurns(['playing', 'queued']);
+	expect(() => doJoin(app, { displayName: 'Theo', personId: person.id, rotating: true })).toThrow(NameTakenError);
+	expect(app.state.entries.every((e) => e.singerId === first.id)).toBe(true);
+});
+
+test("a guest typing a kept person's name never takes their turns", () => {
+	const { app, first } = keptTheoWithTurns(['queued']);
+	expect(() => doJoin(app, { displayName: 'Theo' })).toThrow(NameTakenError);
+	expect(app.state.entries[0]!.singerId).toBe(first.id);
+});
+
+test("someone else holding the name still refuses a proven return, and nobody's turns move", () => {
+	const { app, person } = keptTheoWithTurns([]);
+	const other = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[1] }).singer;
+	app.state.applyQueueOp({
+		op: 'add',
+		entry: { id: 'd0', mediaId: 'md', singerId: other.id, status: 'queued', rotationSeq: -1, addedAt: 9 }
+	});
+	expect(() => doJoin(app, { displayName: 'Dana', personId: person.id, rotating: true })).toThrow(NameTakenError);
+	expect(app.state.entries[0]!.singerId).toBe(other.id);
 });
