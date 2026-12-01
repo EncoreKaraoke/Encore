@@ -135,6 +135,50 @@ def test_the_search_asks_for_five_hits_without_opening_them() -> None:
     assert "--flat-playlist" in argv and argv[-1] == "ytsearch5:a-ha Take on Me official music video"
 
 
+@pytest.mark.parametrize(
+    "upload",
+    ["Piano Version", "Acoustic", "Reaction", "Parody", "Sped Up", "Nightcore", "8D Audio", "Fan-made video"],
+)
+def test_a_take_that_is_not_the_video_is_skipped(upload: str) -> None:
+    """#1632: the skip words cover these takes too, so the next hit, the video, is picked."""
+    hits = f"take|230|a-ha - Take On Me ({upload})\nmv|244|a-ha - Take On Me (Official Video)\n"
+    assert cli.pick_music_video(hits, TAKE_ON_ME) == "mv"
+
+
+def test_a_skip_word_in_the_artist_name_does_not_reject_the_artist() -> None:
+    """#1632: the band Live's own video names "Live"; a word the artist's name has is not a take."""
+    band = cli.VideoSeen(480, 480, 270.0, "Live", "Lightning Crashes", "Lightning Crashes")
+    hits = "mv|325|Live - Lightning Crashes (Official Music Video)\n"
+    assert cli.pick_music_video(hits, band) == "mv"
+
+
+def test_an_edited_video_shorter_than_the_record_is_still_the_video() -> None:
+    """#1632, seen on real search hits: Toto's official "Africa" video is 24 s shorter than the record, and
+    rejecting it picked a fan upload further down. A one-minute teaser of the song is still too short."""
+    africa = cli.VideoSeen(480, 480, 296.0, "Toto", "Africa", "Africa")
+    hits = (
+        "FTQbiNvZqaY|272|Toto - Africa (Official HD Video)\n"
+        "Iy-9YFqNS_w|304|TOTO - Africa Official Music Video\n"
+    )
+    assert cli.pick_music_video(hits, africa) == "FTQbiNvZqaY"
+    assert cli.pick_music_video("teaser|60|Toto - Africa (Official Video)\n", africa) is None
+
+
+def test_a_portrait_video_is_no_backdrop_either() -> None:
+    """#1632: not widescreen is the rule, so a portrait upload is dropped like a square still."""
+    assert cli.VideoSeen(270, 480, 200.0, "a", "b", "b").still
+    assert cli.VideoSeen(480, 480, 200.0, "a", "b", "b").still
+    assert not cli.VideoSeen(854, 480, 200.0, "a", "b", "b").still
+    assert not cli.VideoSeen(0, 0, None, "", "", "").still  # an unknown size is never called a still
+
+
+def test_the_query_names_the_artist_once() -> None:
+    """#1632: a song read off a title ("a-ha - Take On Me") has the artist; the query doesn't repeat it."""
+    assert cli.search_query(TAKE_ON_ME) == "a-ha Take on Me official music video"
+    titled = cli.VideoSeen(640, 480, 244.0, "a-ha", "a-ha - Take On Me", "a-ha - Take On Me")
+    assert cli.search_query(titled) == "a-ha - Take On Me official music video"
+
+
 def test_the_music_video_is_the_hit_naming_the_song_at_its_length() -> None:
     """Not its lyric video, a live take, a ten-hour loop or another song: the first hit that is the video."""
     assert cli.pick_music_video(HITS, TAKE_ON_ME) == "mv"

@@ -489,8 +489,9 @@ class VideoSeen:
 
     @property
     def still(self) -> bool:
-        """A YouTube Music "song" upload's video is its album cover, a square still (#1629)."""
-        return self.width > 0 and self.width == self.height
+        """Not widescreen, so no backdrop: a YouTube Music "song" upload's video is its album cover, a square
+        still (#1629), and a portrait upload fills a third of a TV (#1632). Unknown size is not called one."""
+        return self.width > 0 and self.width <= self.height
 
 
 def _known(value: str) -> str:
@@ -526,8 +527,12 @@ def search_argv(query: str, ytdlp_bin: str = "yt-dlp", count: int = 5) -> list[s
     ]
 
 
-#: Uploads that are the song but not its music video. Skipped unless the song's own title says it.
-_NOT_THE_VIDEO = ("lyric", "lyrics", "live", "cover", "karaoke", "remix", "instrumental", "audio", "slowed")
+#: Uploads that are the song but not its music video, as `_words` spells them ("fan-made" is "fan made").
+#: Skipped unless the song's own title or the artist's name has the word (the band Live).
+_NOT_THE_VIDEO = (
+    *("lyric", "lyrics", "live", "cover", "karaoke", "remix", "instrumental", "audio", "slowed", "acoustic"),
+    *("piano", "reaction", "parody", "sped up", "nightcore", "8d", "fan made"),
+)
 
 
 def _words(text: str) -> str:
@@ -535,11 +540,19 @@ def _words(text: str) -> str:
     return " ".join("".join(ch if ch.isalnum() else " " for ch in text.casefold()).split())
 
 
+def search_query(song: VideoSeen) -> str:
+    """`<artist> <song> official music video`, the artist once: a song read off a title may name it."""
+    named = f" {_words(song.track)} "
+    lead = "" if f" {_words(song.artist)} " in named else f"{song.artist} "
+    return f"{lead}{song.track} official music video"
+
+
 def pick_music_video(hits: str, song: VideoSeen) -> str | None:
     """The id of the first search hit that is this song's music video, or None.
 
-    Its title names the artist and the song, it is none of `_NOT_THE_VIDEO`, and it runs from 20 s shorter to
-    90 s longer than the song: a music video often opens or closes with a scene the record doesn't have.
+    Its title names the artist and the song, it is none of `_NOT_THE_VIDEO`, and it runs from 60 s shorter to
+    90 s longer than the song: a music video is often an edit of the record (Toto's "Africa" video is 24 s
+    shorter), or opens or closes with a scene the record doesn't have.
     """
     artist, track = _words(song.artist), _words(song.track)
     if not artist or not track:
@@ -552,13 +565,14 @@ def pick_music_video(hits: str, song: VideoSeen) -> str | None:
         named = f" {_words(title)} "
         if f" {artist} " not in named or f" {track} " not in named:
             continue
-        if any(f" {word} " in named and f" {word} " not in f" {track} " for word in _NOT_THE_VIDEO):
+        own = f" {track} {artist} "
+        if any(f" {word} " in named and f" {word} " not in own for word in _NOT_THE_VIDEO):
             continue
         try:
             longer = float(duration) - song.duration if song.duration else 0.0
         except ValueError:
             longer = 0.0
-        if -20 <= longer <= 90:
+        if -60 <= longer <= 90:
             return vid
     return None
 
@@ -684,8 +698,7 @@ class YtDlpVideo:
         if got is not None and got[1] is not None and got[1].still:
             os.remove(got[0])
             song = got[1]
-            query = f"{song.artist} {song.track} official music video"
-            hits = self._run_quietly(search_argv(query, self._bin))
+            hits = self._run_quietly(search_argv(search_query(song), self._bin))
             found = pick_music_video(hits or "", song)
             got = self._download(f"https://www.youtube.com/watch?v={found}", out_dir) if found else None
             if got is not None and (got[1] is None or got[1].still):
