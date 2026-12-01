@@ -2007,6 +2007,10 @@ is a footnote, never the headline (it counts every search result ever seen); son
 attribute are excluded from artists and said to be; and a gap in the per-day trend means "nothing sung OR
 the server was off", which the page states rather than resolving.
 
+The section labels are sentence case in dim ink, as the Queue's "Later", not app.css's uppercase eyebrow; an empty
+line starts on its label's edge; a count of one reads "1 sing" (`Bars`' `one`); and the per-day chart, wider than a
+phone, opens scrolled to today (#1455). `stats.spec.ts` holds all four.
+
 ### Metrics
 
 `/metrics` is the internal processing dashboard, and the host's: anyone else is sent to `/host`
