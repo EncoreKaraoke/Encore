@@ -1,11 +1,86 @@
-<!-- Delete is irreversible and reclaims bytes: two-step, and on this operator surface. docs/FRONTEND.md#admin -->
+<!-- Server admin: songs and accounts, host only. Every delete waits out an Undo window. docs/FRONTEND.md#admin -->
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import PageHeader from '$lib/ui/PageHeader.svelte';
 	import * as Item from '$lib/components/ui/item';
 	import * as Alert from '$lib/components/ui/alert';
+	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import * as Empty from '$lib/components/ui/empty';
 	import { Button } from '$lib/components/ui/button';
+	import { NativeSelect } from '$lib/components/ui/native-select';
+	import { DELETE_UNDO_MS } from '$lib/contract';
+
+	interface Account {
+		id: string;
+		displayName: string;
+		color: string;
+		phones: number;
+		username: string | null;
+	}
+	let { data }: { data: { accounts: Account[] } } = $props();
+	let accounts = $state<Account[]>(untrack(() => data.accounts));
+
+	/* UNDO: the last delete, for as long as the server holds it. One at a time; a new delete replaces the offer. */
+	let undoable = $state<{ label: string; undo: () => Promise<boolean> } | null>(null);
+	let undoTimer: ReturnType<typeof setTimeout> | undefined;
+	function offerUndo(label: string, undo: () => Promise<boolean>) {
+		clearTimeout(undoTimer);
+		undoable = { label, undo };
+		undoTimer = setTimeout(() => (undoable = null), DELETE_UNDO_MS);
+	}
+	async function runUndo() {
+		const offer = undoable;
+		undoable = null;
+		clearTimeout(undoTimer);
+		if (offer && !(await offer.undo())) notice = 'Too late to undo.';
+	}
+
+	let deletingAccount = $state<Account | null>(null);
+	async function deleteAccount(person: Account) {
+		deletingAccount = null;
+		notice = null;
+		const index = accounts.findIndex((a) => a.id === person.id);
+		const res = await fetch(`/api/admin/accounts/${encodeURIComponent(person.id)}`, { method: 'DELETE' }).catch(
+			() => null
+		);
+		if (!res?.ok) {
+			notice = `Could not delete ${person.displayName}.`;
+			return;
+		}
+		accounts = accounts.filter((a) => a.id !== person.id);
+		offerUndo(`Deleted ${person.displayName}.`, async () => {
+			const back = await fetch(`/api/admin/accounts/${encodeURIComponent(person.id)}/undo`, { method: 'POST' }).catch(
+				() => null
+			);
+			if (back?.ok) accounts = [...accounts.slice(0, index), person, ...accounts.slice(index)];
+			return !!back?.ok;
+		});
+	}
+
+	let merging = $state<Account | null>(null);
+	let mergeInto = $state('');
+	async function merge(from: Account) {
+		const into = accounts.find((a) => a.id === mergeInto);
+		merging = null;
+		notice = null;
+		if (!into) return;
+		const res = await fetch('/api/admin/accounts/merge', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ from: from.id, into: into.id })
+		}).catch(() => null);
+		const body = res ? await res.json().catch(() => ({})) : {};
+		if (!res?.ok) {
+			notice = body.error ? `Could not merge: ${body.error}` : 'Could not merge.';
+			return;
+		}
+		accounts = accounts
+			.filter((a) => a.id !== from.id)
+			.map((a) =>
+				a.id === into.id ? { ...a, phones: a.phones + from.phones, username: a.username ?? from.username } : a
+			);
+		notice = `Merged ${from.displayName} into ${into.displayName}.`;
+	}
 
 	interface LibrarySong {
 		id: string;
@@ -83,19 +158,25 @@
 		// NO early `return` and no `finally`: a `return` inside the try skips everything after the block, which is where
 		// focus gets placed — measured, as focus falling to `<body>` on the failure path only.
 		try {
-			const res = await fetch('/api/delete-media', {
+			// The library's own delete: it waits out the Undo window, and refuses a queued or kept song.
+			const res = await fetch('/api/library/manage/delete', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ mediaId: song.id })
 			});
 			if (res.ok) {
-				const result = await res.json();
 				// Drop it locally at once; the broadcast reconciles every other surface.
 				songs = songs.filter((s) => s.id !== song.id);
 				deleted = true;
-				notice = result.wasPlaying
-					? `Deleted "${song.title}" and skipped to the next song.`
-					: `Deleted "${song.title}".`;
+				offerUndo(`Deleted "${song.title}".`, async () => {
+					const back = await fetch('/api/library/manage/undo', {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ mediaId: song.id })
+					}).catch(() => null);
+					if (back?.ok) songs = [...songs.slice(0, index), song, ...songs.slice(index)];
+					return !!back?.ok;
+				});
 			} else {
 				const body = await res.json().catch(() => ({}));
 				notice = body.error ? `Could not delete: ${body.error}` : 'Could not delete that song.';
@@ -134,13 +215,11 @@
 
 <svelte:head><title>Admin · Encore</title></svelte:head>
 
-<!-- No inbound link anywhere in the app, so back goes to the remote at `/`, not to a referrer. -->
+<!-- Its door is This machine's Server admin row, so back goes there. -->
 <div class="admin-page">
-	<PageHeader title="Server admin" back={{ href: '/', label: 'Back to the remote' }} />
+	<PageHeader title="Server admin" back={{ href: '/settings/server', label: 'Back to This machine' }} />
 
 	<main class="admin">
-		<p class="lede">Hard-delete a song from the library. This removes its files and cannot be undone.</p>
-
 		<!-- THE REGION OUTLIVES THE MESSAGE. Mounted with its text already in place, a live region reports nothing — AT
 			 announces a CHANGE inside one it was already observing. So the wrapper is unconditional and only the contents
 			 swap; `/metrics`, `/metrics/[mediaId]` and `/stats` all state this same rule, and this page was the one that
@@ -148,11 +227,91 @@
 		<!-- `tabindex="-1"` so deleting the LAST song has somewhere to put focus: there is no next row to return to, and
 			 this wrapper is unconditional, so it outlives the message it holds. -->
 		<div bind:this={noticeEl} role="status" aria-live="polite" tabindex="-1">
-			{#if notice}
+			{#if undoable}
+				<Alert.Root variant="accent">
+					<Alert.Title class="undo-row">
+						{undoable.label}
+						<Button variant="ghost" size="tap" onclick={runUndo}>Undo</Button>
+					</Alert.Title>
+				</Alert.Root>
+			{:else if notice}
 				<Alert.Root variant="accent"><Alert.Title>{notice}</Alert.Title></Alert.Root>
 			{/if}
 		</div>
 
+		<h2 class="section">Accounts</h2>
+		{#if accounts.length === 0}
+			<p class="muted">No kept people yet.</p>
+		{:else}
+			<Item.Group>
+				{#each accounts as person (person.id)}
+					<Item.Root variant="outline">
+						<Item.Content>
+							<Item.Title>
+								<span class="dot" style:background={person.color} aria-hidden="true"></span>
+								{person.displayName}
+							</Item.Title>
+							<Item.Description>
+								{person.username ?? 'No login'} · {person.phones === 1 ? '1 phone' : `${person.phones} phones`}
+							</Item.Description>
+						</Item.Content>
+						<Item.Actions>
+							{#if accounts.length > 1}
+								<Button
+									variant="outline"
+									aria-label={`Merge ${person.displayName} into someone`}
+									onclick={() => {
+										merging = person;
+										mergeInto = accounts.find((a) => a.id !== person.id)?.id ?? '';
+									}}>Merge</Button
+								>
+							{/if}
+							<Button
+								variant="outline"
+								aria-label={`Delete ${person.displayName}`}
+								onclick={() => (deletingAccount = person)}>Delete</Button
+							>
+						</Item.Actions>
+					</Item.Root>
+				{/each}
+			</Item.Group>
+		{/if}
+
+		<AlertDialog.Root open={deletingAccount !== null} onOpenChange={(open) => !open && (deletingAccount = null)}>
+			<AlertDialog.Content>
+				<AlertDialog.Header>
+					<AlertDialog.Title>Delete {deletingAccount?.displayName}?</AlertDialog.Title>
+					<AlertDialog.Description>
+						Their login, phones, nights and saved songs go after a few seconds, with Undo.
+					</AlertDialog.Description>
+				</AlertDialog.Header>
+				<AlertDialog.Footer>
+					<AlertDialog.Cancel variant="ghost">Don't delete</AlertDialog.Cancel>
+					<AlertDialog.Action variant="destructive" onclick={() => deletingAccount && deleteAccount(deletingAccount)}>
+						Delete
+					</AlertDialog.Action>
+				</AlertDialog.Footer>
+			</AlertDialog.Content>
+		</AlertDialog.Root>
+
+		<AlertDialog.Root open={merging !== null} onOpenChange={(open) => !open && (merging = null)}>
+			<AlertDialog.Content>
+				<AlertDialog.Header>
+					<AlertDialog.Title>Merge {merging?.displayName} into</AlertDialog.Title>
+				</AlertDialog.Header>
+				<NativeSelect aria-label="Merge into" bind:value={mergeInto}>
+					{#each accounts.filter((a) => a.id !== merging?.id) as other (other.id)}
+						<option value={other.id}>{other.displayName}{other.username ? ` (${other.username})` : ''}</option>
+					{/each}
+				</NativeSelect>
+				<AlertDialog.Footer>
+					<AlertDialog.Cancel variant="ghost">Cancel</AlertDialog.Cancel>
+					<AlertDialog.Action onclick={() => merging && merge(merging)}>Merge</AlertDialog.Action>
+				</AlertDialog.Footer>
+			</AlertDialog.Content>
+		</AlertDialog.Root>
+
+		<h2 class="section">Songs</h2>
 		{#if loading}
 			<p class="muted" role="status">Loading library…</p>
 		{:else if failed}
@@ -182,7 +341,7 @@
 						<Item.Actions>
 							<!-- Arming replaces the focused button, so the prompt is role="alert" and each control names its song. -->
 							{#if confirmingId === song.id}
-								<span class="confirm-q" role="alert">Delete for good?</span>
+								<span class="confirm-q" role="alert">Delete?</span>
 								<Button
 									bind:ref={confirmEl}
 									data-act="confirm-delete"
@@ -226,9 +385,23 @@
 	.admin {
 		padding: var(--space-4xl) var(--space-4xl) 4rem;
 	}
-	.lede {
-		color: var(--ink-dim);
-		margin: 0 0 var(--space-2xl);
+	.section {
+		margin: var(--space-2xl) 0 var(--space-md);
+		font-size: var(--ph-text-lg);
+		font-weight: 600;
+	}
+	.dot {
+		display: inline-block;
+		width: 10px;
+		height: 10px;
+		margin-inline-end: var(--space-xs);
+		border-radius: var(--radius-pill);
+	}
+	:global(.undo-row) {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-sm);
 	}
 	.muted {
 		/* Dimmed INK is --ink-dim (7.16:1 on --bg). `--muted` is the shadcn SURFACE alias (--card2) and measures 1.24:1 as

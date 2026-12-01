@@ -966,6 +966,16 @@ rules and `PeopleRepository` the rows.
     "Wrong username or code.". A failure strikes the login's own lockout; the per-address bucket applies.
   - A good code works once: in one transaction the password is set, the code spent, the lock cleared and every
     phone of the person signed out (their nights end too); this phone is then kept as a login keeps it.
+- **Deleting and merging accounts** (proposal 30 v2, PR 5b), on `/admin`, host only (`people:reset`; 403 otherwise):
+  - `DELETE /api/admin/accounts/:personId` holds the delete for the library's Undo window (`PendingDeletes`, kept
+    per app in `people/admin.ts`), then runs `forgetPerson`, as Reset phones does; `POST .../undo` cancels it inside
+    the window (409 after). An unknown id is 404. A delete still waiting when core stops is dropped, so nothing is
+    deleted.
+  - `POST /api/admin/accounts/merge { from, into }` moves `from`'s phones, nights (`singers.person_id`), history
+    (`performances.person_id`) and saved songs onto `into`, in ONE transaction (`PeopleRepository.merge`), then
+    deletes `from`. A song both saved keeps `into`'s row; `into`'s login wins, or takes `from`'s when it has none;
+    `from`'s night opt-out goes. Refused for one person (400), an unknown id (404), or one waiting to be deleted (409).
+  - The ids come from the host's own list and are checked to exist; the routes read and change nothing else.
 - **Plain HTTP.** On `http://` the password, and a reset code, cross the Wi-Fi in clear when used, as every cookie
   does; see the README's Security section. A reset code is short-lived and single use. Nothing about the listener
   changes.

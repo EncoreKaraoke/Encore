@@ -1,4 +1,12 @@
 import type { PageServerLoad } from './$types';
+import { getApp } from '$lib/server/app';
 import { requireHost } from '$lib/server/host-gate';
 
-export const load: PageServerLoad = (event) => requireHost(event);
+// Host only: the kept people, with a saved account's username, for Accounts. Never a hash, a code or a device.
+export const load: PageServerLoad = (event) => {
+	requireHost(event);
+	const app = getApp();
+	return {
+		accounts: app.people.list().map((p) => ({ ...p, username: app.people.loginOf(p.id)?.username ?? null }))
+	};
+};

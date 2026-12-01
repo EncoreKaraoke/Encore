@@ -400,6 +400,12 @@
 			<a class="door" href={resolve('/metrics')}>
 				<Icon name="clock" /><span>Processing stats</span><Icon name="chevron-right" />
 			</a>
+			<!-- Host only, as /admin is: songs and accounts (#1653). -->
+			{#if !data.locked}
+				<a class="door" href={resolve('/admin')}>
+					<Icon name="gear" /><span>Server admin</span><Icon name="chevron-right" />
+				</a>
+			{/if}
 		</div>
 	{/snippet}
 </SettingsScope>
