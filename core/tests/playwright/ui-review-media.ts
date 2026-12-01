@@ -24,7 +24,7 @@ import { join, resolve } from 'node:path';
 import { MAX_FILE_BYTES, overCap } from './world/motion-realtime';
 
 const BRANCH = 'ui-review-media';
-const REPO_URL = 'https://github.com/OnlyOneByte/Encore';
+const REPO_URL = 'https://github.com/EncoreKaraoke/Encore';
 /** Re-root when the branch's reachable objects pass this, or once a quarter, whichever comes first. */
 const PRUNE_AT_BYTES = 200 * 1024 * 1024;
 /** A folder or row name: one path segment, never `.` or `..`, so it cannot climb out of the clone. */
