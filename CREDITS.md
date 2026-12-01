@@ -22,6 +22,13 @@ Installed dependencies (npm and PyPI packages) are not copied into this repo and
 Project, Project Gutenberg ebook 3204), compressed. The repo records it as public domain
 ([`docs/arch/04-alignment.md`](docs/arch/04-alignment.md) §8).
 
+## Data: common passwords
+
+`core/src/lib/server/people/common-passwords.ts` holds the 1,000 most common passwords of 8 or more characters,
+taken in order from `Passwords/Common-Credentials/Pwdb_top-10000.txt` in
+[SecLists](https://github.com/danielmiessler/SecLists) by Daniel Miessler, Jason Haddix and g0tmi1k, MIT licence.
+It refuses those passwords for a saved account ([`docs/SERVER.md`](docs/SERVER.md#saved-accounts)).
+
 ## Model weights
 
 These weights are not in this repo; the worker or a benchmark script downloads them at runtime. Their
