@@ -18,6 +18,8 @@
 	import * as Alert from '$lib/components/ui/alert';
 	import { Button } from '$lib/components/ui/button';
 	import { Badge } from '$lib/components/ui/badge';
+	import InfoTip from '$lib/ui/InfoTip.svelte';
+	import SettingsMark from '$lib/ui/SettingsMark.svelte';
 	import type { SettingsScope } from '$lib/settings-scopes';
 
 	let {
@@ -53,32 +55,11 @@
 		1157px above the top of the screen. -->
 	<PageHeader title={scope.label} icon="gear" back={back}>
 		{#snippet note()}
-			<!-- The scope chip (#1468): a mark and a word or two; the sentence is its name. The marks are drawn here, not
-				in the shared icon map, so /tv ships none of them. -->
+			<!-- The scope chip (#1468): a mark and a word or two; the sentence is its name. -->
 			<Badge
-				><svg
-					viewBox="0 0 24 24"
-					width="1em"
-					height="1em"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-					focusable="false"
-					>{#if scope.chip.icon === 'server'}<rect width="20" height="8" x="2" y="2" rx="2" /><rect
-							width="20"
-							height="8"
-							x="2"
-							y="14"
-							rx="2"
-						/><path d="M6 6h.01M6 18h.01" />{:else if scope.chip.icon === 'users'}<path
-							d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
-						/><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />{:else}<path
-							d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"
-						/><circle cx="12" cy="7" r="4" />{/if}</svg
-				><span aria-hidden="true">{scope.chip.text}</span><span class="vh">{scope.blastRadius}.</span></Badge
+				><SettingsMark name={scope.chip.icon} /><span aria-hidden="true">{scope.chip.text}</span><span class="vh"
+					>{scope.blastRadius}.</span
+				></Badge
 			>
 		{/snippet}
 	</PageHeader>
@@ -92,10 +73,16 @@
 
 		<!-- A guest's one lit surface, in the idle Spotlight look the party's "Ready for tonight" wears. -->
 		{#if locked}
+			<!-- A lock badge and the one way in (#1468); how to find the key is behind the (i). -->
 			<div id="host-only" class="spot host-only">
-				<h2>Only the host can change these</h2>
-				<p>Host: open the link Encore showed when it started, on this phone.</p>
-				<code>{locked.hostLink}</code>
+				<div>
+					<Badge
+						><SettingsMark name="lock" /><span aria-hidden="true">Host only</span><span class="vh"
+							>Only the host can change these.</span
+						></Badge
+					>
+					<InfoTip text="Open the link Encore showed when it started, on this phone: {locked.hostLink}" />
+				</div>
 				<Button variant="outline" size="block" href="/host">I have the host key</Button>
 			</div>
 		{/if}
@@ -133,18 +120,11 @@
 		background: var(--role-raise);
 		box-shadow: inset 0 0 0 2px var(--spot);
 	}
-	/* Its title and its line, as the Spotlight draws them. */
-	main :global(.spot :is(strong, h2)) {
-		display: block;
-		margin: 0;
+	/* Its title, as the Spotlight draws it. */
+	main :global(.spot strong) {
 		font-size: var(--type-title);
 	}
-	main :global(.spot :is(small, p)) {
-		display: block;
-		margin: 0;
-		font-size: var(--type-meta);
-	}
-	main :global(:is(.spot :is(small, p), .spot > svg, .door > svg:last-child)) {
+	main :global(:is(.spot > svg, .door > svg:last-child)) {
 		color: var(--role-ink-dim);
 	}
 	.host-only {
@@ -152,16 +132,16 @@
 		gap: var(--space-sm);
 		margin-bottom: var(--space-5xl);
 	}
-	/* A grid item, so it is already a block. `ui-monospace` is SF Mono where it exists; Menlo is Chrome on a Mac. */
-	.host-only code {
-		padding: var(--space-sm);
-		border-radius: var(--radius-sm);
-		background: var(--bg);
-		font:
-			600 var(--ph-text-xs) / var(--lh-snug) ui-monospace,
-			Menlo,
-			monospace;
-		overflow-wrap: anywhere;
+	/* The badge and its (i) on one line; the (i)'s sentence, opened, takes a line of its own. */
+	.host-only > div,
+	main :global(.ready > span) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
+	}
+	.host-only > div {
+		justify-content: space-between;
 	}
 
 	.panel {
@@ -273,14 +253,10 @@
 		font-size: var(--ph-text-xs);
 		color: var(--warn);
 	}
-	/* A value breaks as ONE piece: at 320 `1 hr 30 min` split inside itself. A phrase wider than a 320 screen at 200%
-	   text (the lyric size's) may break. */
+	/* A value breaks as ONE piece: at 320 `1 hr 30 min` split inside itself. */
 	.panel :global(.value) {
 		white-space: nowrap;
 		color: var(--role-ink-dim);
-	}
-	.panel :global(.value[data-wrap]) {
-		white-space: normal;
 	}
 
 	/* THE PARTY SCOPE'S TWO OWN CONTROL DRESSES, here rather than in its route because one sheet gzips ~150 B smaller

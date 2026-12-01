@@ -13,13 +13,15 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import FieldSlider from '$lib/ui/FieldSlider.svelte';
 	import * as Field from '$lib/components/ui/field';
+	import * as Collapsible from '$lib/components/ui/collapsible';
+	import { Badge } from '$lib/components/ui/badge';
+	import { Button } from '$lib/components/ui/button';
+	import SettingsMark from '$lib/ui/SettingsMark.svelte';
 	import {
 		SEPARATOR_ENGINES,
 		TV_PROGRESS_STYLES,
 		TV_BACKGROUND_STYLES,
 		TV_VISUALIZERS,
-		// Every id-to-record lookup goes through these accessors, never a hand-rolled `.find`, so the registry owns the shape.
-		getLyricsHighlight,
 		LYRICS_BALL_STYLES,
 		LYRICS_HIGHLIGHTS,
 		LYRICS_FONTS,
@@ -53,6 +55,8 @@
 			settings: EffectiveSettings;
 			/** Null for the host; anyone else reads this scope without moving it. */
 			locked: { hostLink: string } | null;
+			/** The host's Ready for tonight count: green rows, red rows, all rows. Null for anyone else. */
+			ready: { green: number; red: number; total: number } | null;
 		};
 	}
 	let { data }: Props = $props();
@@ -97,12 +101,16 @@
 		settings.room.maxQualityRank !== null && settings.room.maxQualityRank >= defaultRank
 	);
 
-	// Ask the SAME resolver the TV asks, never re-test syncMode here: a second opinion would make this page confidently
-	// wrong about what is on screen.
-	const resolved = $derived(resolveLyricsPresentation(settings));
-	const lyricsClamped = $derived(resolved.clamped);
-	const resolvedHighlight = $derived(getLyricsHighlight(resolved.highlight)?.label.toLowerCase() ?? resolved.highlight);
-	const resolvedBall = $derived(resolved.ball !== 'off');
+	/* Line-only timing (#1468): the word choices are greyed out under a "Line timing only" badge. Read off the SAME
+	   resolver the TV asks, with a probe value that needs words, so this page cannot disagree with the screen. */
+	const lineOnly = $derived(
+		resolveLyricsPresentation({ ...settings, room: { ...settings.room, lyricsHighlight: 'word' } }).clamped
+	);
+	const highlights = $derived(LYRICS_HIGHLIGHTS.map((h) => ({ ...h, disabled: lineOnly && h.granularity === 'word' })));
+	const balls = $derived(LYRICS_BALL_STYLES.map((b) => ({ ...b, disabled: lineOnly && b.needsWords })));
+	// Each picker shows what the TV draws, never a greyed-out choice it cannot honour.
+	const shown = $derived(resolveLyricsPresentation(settings));
+	let fineTuneOpen = $state(false);
 </script>
 
 <!-- Back to the Sing tab, which holds this scope's one door: the gear in its topbar. -->
@@ -116,10 +124,19 @@
 		the single h1. -->
 	<!-- FIRST, for the host only (proposal 39): the one check before guests arrive, so it is this screen's one lit
 		surface, drawn in the idle Spotlight look. A link, so it cannot be a <Spotlight> section. -->
-	{#if !data.locked}
+	{#if data.ready}
+		{@const { green, total, red } = data.ready}
+		<!-- A checklist mark and a count badge (#1468): green rows of all, red if any row is, amber until all are green. -->
 		<a class="ready spot" href={resolve('/settings/ready')}>
-			<span><strong>Ready for tonight</strong><small>The one check before guests arrive</small></span>
-			<Icon name="chevron-right" />
+			<span><SettingsMark name="checks" /><strong>Ready for tonight</strong></span>
+			<span>
+				<Badge variant={red > 0 ? 'bad' : green < total ? 'warn' : 'ok'}
+					>{#if green === total}<Icon name="check" />{/if}<span aria-hidden="true">{green}/{total}</span><span
+						class="vh">, {green} of {total} ready</span
+					></Badge
+				>
+				<Icon name="chevron-right" />
+			</span>
 		</a>
 	{/if}
 
@@ -194,6 +211,13 @@
 				`capAboveDefault`'s line below carries the cross-scope relation to the machine scope. -->
 			<div class="pick">
 				<Field.Label for="quality-ceiling">Quality</Field.Label>
+				{#if capAboveDefault}
+					<Badge variant="warn"
+						><span aria-hidden="true">No effect</span><span class="vh"
+							>At or above the server default, so it changes nothing.</span
+						></Badge
+					>
+				{/if}
 				<!-- The option VALUE is a `qualityRank`, and the empty option is null = no cap. -->
 				<NativeSelect
 					id="quality-ceiling"
@@ -208,10 +232,6 @@
 						<option value={c.rank}>Up to {c.label}</option>
 					{/each}
 				</NativeSelect>
-
-				{#if capAboveDefault}
-					<p class="warn">At or above the server default, so it changes nothing.</p>
-				{/if}
 			</div>
 		</div>
 	</section>
@@ -354,28 +374,20 @@
 				<SelectField
 					id="lyrics-highlight"
 					label="Highlight"
-					value={settings.room.lyricsHighlight}
-					options={LYRICS_HIGHLIGHTS}
+					value={shown.highlight}
+					options={highlights}
 					pick={(v) => onroom({ lyricsHighlight: v as LyricsHighlightId })}
-				/>
-			</div>
-			<div class="pick">
-				<SelectField
-					id="lyrics-ball"
-					label="Marker"
-					value={settings.room.lyricsBall}
-					options={LYRICS_BALL_STYLES}
-					pick={(v) => onroom({ lyricsBall: v as LyricsBallStyleId })}
-				/>
-				<!-- Say when a choice is not honoured: under line-only timing a word treatment has nothing to light, and a
-					picker that silently does nothing is worse than one that explains itself. -->
-				{#if lyricsClamped}
-					<p class="warn">
-						No word timings on this server, so it shows <strong>{resolvedHighlight}</strong>{resolvedBall
-							? ''
-							: ' with no marker'}.
-					</p>
-				{/if}
+				>
+					{#snippet badge()}
+						{#if lineOnly}
+							<Badge variant="warn"
+								><span aria-hidden="true">Line timing only</span><span class="vh"
+									>No word timings on this server, so the word choices are off.</span
+								></Badge
+							>
+						{/if}
+					{/snippet}
+				</SelectField>
 			</div>
 			<label class="check" for="lyrics-romanization">
 				Romanization
@@ -393,93 +405,123 @@
 					onCheckedChange={(v) => onroom({ lyricsTranslation: v })}
 				/>
 			</label>
-			<div class="pick">
-				<SelectField
-					id="lyrics-font"
-					label="Font"
-					value={settings.room.lyricsFont}
-					options={LYRICS_FONTS}
-					pick={(v) => onroom({ lyricsFont: v as LyricsFontId })}
-				/>
-			</div>
-			<div class="pick">
-				<SelectField
-					id="lyrics-case"
-					label="Letter case"
-					value={settings.room.lyricsCase}
-					options={LYRICS_CASES}
-					pick={(v) => onroom({ lyricsCase: v as LyricsCaseId })}
-				/>
-			</div>
-
-			<div class="stack">
-				<Field.Label for="lyrics-scale">
-					<span>Lyric size</span><span class="value" data-wrap>{settings.room.lyricsScalePct}% of the TV's default</span
-					>
-				</Field.Label>
-				<FieldSlider
-					id="lyrics-scale"
-					label="Lyric size on the TV"
-					type="single"
-					min={MIN_LYRICS_SCALE_PCT}
-					max={MAX_LYRICS_SCALE_PCT}
-					step={5}
-					value={settings.room.lyricsScalePct}
-					onValueChange={(v) => liveRoom('lyricsScalePct', v)}
-					onValueCommit={(v) => onroom({ lyricsScalePct: v })}
-				/>
-			</div>
-
-			<div class="stack">
-				<Field.Label for="lyrics-lead">
-					<span>Highlight runs ahead</span><span class="value">{(settings.room.lyricsLeadMs / 1000).toFixed(2)}s</span>
-				</Field.Label>
-				<FieldSlider
-					id="lyrics-lead"
-					label="How far ahead of the audio the lyric highlight runs"
-					type="single"
-					min={0}
-					max={MAX_LYRICS_LEAD_MS}
-					step={50}
-					value={settings.room.lyricsLeadMs}
-					onValueChange={(v) => liveRoom('lyricsLeadMs', v)}
-					onValueCommit={(v) => onroom({ lyricsLeadMs: v })}
-				/>
-			</div>
-
-			<div class="stack">
-				<Field.Label for="lyrics-before">
-					<span>Lines behind</span><span class="value">{settings.room.lyricsLinesBefore}</span>
-				</Field.Label>
-				<FieldSlider
-					id="lyrics-before"
-					label="Lyric lines kept behind the current one"
-					type="single"
-					min={0}
-					max={MAX_LYRICS_LINES_BEFORE}
-					step={1}
-					value={settings.room.lyricsLinesBefore}
-					onValueChange={(v) => liveRoom('lyricsLinesBefore', v)}
-					onValueCommit={(v) => onroom({ lyricsLinesBefore: v })}
-				/>
-			</div>
-			<div class="stack">
-				<Field.Label for="lyrics-after">
-					<span>Lines ahead</span><span class="value">{settings.room.lyricsLinesAfter}</span>
-				</Field.Label>
-				<FieldSlider
-					id="lyrics-after"
-					label="Lyric lines shown ahead of the current one"
-					type="single"
-					min={0}
-					max={MAX_LYRICS_LINES_AFTER}
-					step={1}
-					value={settings.room.lyricsLinesAfter}
-					onValueChange={(v) => liveRoom('lyricsLinesAfter', v)}
-					onValueCommit={(v) => onroom({ lyricsLinesAfter: v })}
-				/>
-			</div>
 		</div>
+		<!-- THE FINE-TUNING (#1649): simple choices above, the rest behind one door, the machine scope's Advanced shape.
+			Its content is a plain <div>, so the UA's `[hidden] { display: none }` closes it. -->
+		<Collapsible.Root class="rows" bind:open={fineTuneOpen}>
+			<Collapsible.Trigger>
+				{#snippet child({ props })}
+					<div>
+						<Button variant="ghost" size="block" {...props}>
+							<Icon name={fineTuneOpen ? 'chevron-down' : 'chevron-right'} />
+							Fine-tune
+						</Button>
+					</div>
+				{/snippet}
+			</Collapsible.Trigger>
+			<Collapsible.Content>
+				{#snippet child({ props })}
+					<div class="rows" {...props}>
+						<div class="pick">
+							<SelectField
+								id="lyrics-ball"
+								label="Marker"
+								value={shown.ball}
+								options={balls}
+								pick={(v) => onroom({ lyricsBall: v as LyricsBallStyleId })}
+							/>
+						</div>
+						<div class="pick">
+							<SelectField
+								id="lyrics-font"
+								label="Font"
+								value={settings.room.lyricsFont}
+								options={LYRICS_FONTS}
+								pick={(v) => onroom({ lyricsFont: v as LyricsFontId })}
+							/>
+						</div>
+						<div class="pick">
+							<SelectField
+								id="lyrics-case"
+								label="Letter case"
+								value={settings.room.lyricsCase}
+								options={LYRICS_CASES}
+								pick={(v) => onroom({ lyricsCase: v as LyricsCaseId })}
+							/>
+						</div>
+
+						<div class="stack">
+							<Field.Label for="lyrics-scale">
+								<span>Lyric size</span><span class="value">{settings.room.lyricsScalePct}%</span>
+							</Field.Label>
+							<FieldSlider
+								id="lyrics-scale"
+								label="Lyric size on the TV"
+								type="single"
+								min={MIN_LYRICS_SCALE_PCT}
+								max={MAX_LYRICS_SCALE_PCT}
+								step={5}
+								value={settings.room.lyricsScalePct}
+								onValueChange={(v) => liveRoom('lyricsScalePct', v)}
+								onValueCommit={(v) => onroom({ lyricsScalePct: v })}
+							/>
+						</div>
+
+						<div class="stack">
+							<Field.Label for="lyrics-lead">
+								<span>Highlight runs ahead</span><span class="value"
+									>{(settings.room.lyricsLeadMs / 1000).toFixed(2)}s</span
+								>
+							</Field.Label>
+							<FieldSlider
+								id="lyrics-lead"
+								label="How far ahead of the audio the lyric highlight runs"
+								type="single"
+								min={0}
+								max={MAX_LYRICS_LEAD_MS}
+								step={50}
+								value={settings.room.lyricsLeadMs}
+								onValueChange={(v) => liveRoom('lyricsLeadMs', v)}
+								onValueCommit={(v) => onroom({ lyricsLeadMs: v })}
+							/>
+						</div>
+
+						<div class="stack">
+							<Field.Label for="lyrics-before">
+								<span>Lines behind</span><span class="value">{settings.room.lyricsLinesBefore}</span>
+							</Field.Label>
+							<FieldSlider
+								id="lyrics-before"
+								label="Lyric lines kept behind the current one"
+								type="single"
+								min={0}
+								max={MAX_LYRICS_LINES_BEFORE}
+								step={1}
+								value={settings.room.lyricsLinesBefore}
+								onValueChange={(v) => liveRoom('lyricsLinesBefore', v)}
+								onValueCommit={(v) => onroom({ lyricsLinesBefore: v })}
+							/>
+						</div>
+						<div class="stack">
+							<Field.Label for="lyrics-after">
+								<span>Lines ahead</span><span class="value">{settings.room.lyricsLinesAfter}</span>
+							</Field.Label>
+							<FieldSlider
+								id="lyrics-after"
+								label="Lyric lines shown ahead of the current one"
+								type="single"
+								min={0}
+								max={MAX_LYRICS_LINES_AFTER}
+								step={1}
+								value={settings.room.lyricsLinesAfter}
+								onValueChange={(v) => liveRoom('lyricsLinesAfter', v)}
+								onValueCommit={(v) => onroom({ lyricsLinesAfter: v })}
+							/>
+						</div>
+					</div>
+				{/snippet}
+			</Collapsible.Content>
+		</Collapsible.Root>
 	</section>
 
 	<!-- THE DOORS, one hairline list, outside the inert panel so a guest can open every one (#1586). Every settings

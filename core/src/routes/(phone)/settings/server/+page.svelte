@@ -408,8 +408,8 @@
 	/* The row shapes, `.warn` and `.value` are the shell's (`SettingsScope.svelte`).
 	   --danger-ink, because --warn is the transient self-healing tone the four advisories above already wear
 	   ("~45 minutes per song on CPU"): a rejected join address was painted that same amber, so a host could not tell a
-	   hint from the one thing they had to act on. Four is this FILE's count — the surface holds six, the room scope
-	   carrying the other two, which is the figure docs/FRONTEND.md#settings quotes. This is the ink the rest of the
+	   hint from the one thing they had to act on. Four is this FILE's count, and the surface's: the room scope's two
+	   are amber badges now (#1468). This is the ink the rest of the
 	   app spends on a failure —
 	   `.err[role=alert]` on the join screen, the destructive Alert at the top of this scope — and the box is `.warn`'s
 	   to the pixel, so swapping the class moves nothing. */
