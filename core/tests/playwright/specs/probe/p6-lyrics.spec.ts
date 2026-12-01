@@ -567,10 +567,13 @@ test('the reading sits under sung rows, the current and the next, and the switch
 			.toMatchObject({ extra: true });
 		// Sung lines keep theirs (#1583), with a sung line on the reel so that half is tested, and nothing moves.
 		await expect
-			.poll(async () => {
-				const r = await reading();
-				return { painted: r.painted, heights: r.heights, past: r.past };
-			}, { timeout: 25_000 })
+			.poll(
+				async () => {
+					const r = await reading();
+					return { painted: r.painted, heights: r.heights, past: r.past };
+				},
+				{ timeout: 25_000 }
+			)
 			.toEqual({ painted: true, heights: 1, past: true });
 		await putRoom(stage.phone, { lyricsRomanization: false });
 		await expect
