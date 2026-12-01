@@ -214,7 +214,8 @@ test('P38 · on a romanised song the cue covers neither the reading above nor it
 				r.setEndAfter(nodes.at(-1)!);
 				const top = Math.min(...[...r.getClientRects()].filter((b) => b.height > 0).map((b) => b.top));
 				ctx.font = getComputedStyle(el).font;
-				const m = ctx.measureText(nodes.map((n) => n.textContent).join('').trim());
+				const text = nodes.map((n) => n.textContent).join('');
+				const m = ctx.measureText(text.trim());
 				const base = top + m.fontBoundingBoxAscent;
 				return { top: base - m.actualBoundingBoxAscent, bottom: base + m.actualBoundingBoxDescent };
 			};
