@@ -81,7 +81,23 @@ test('P32 · the host edits a line in place, Save re-times it, and a refusal kee
 	const [l, b, p] = [await lyrics.boundingBox(), await box.boundingBox(), await preview.boundingBox()];
 	expect(b!.x, 'the box sits right of the Lyrics column').toBeGreaterThan(l!.x + l!.width);
 	expect(p!.x, 'the timed lines sit right of the box').toBeGreaterThanOrEqual(b!.x + b!.width);
-	expect(Math.abs(p!.y - b!.y), 'the box and the timed lines start level').toBeLessThan(2);
+	expect(Math.abs(p!.y - b!.y), 'the box and the timed lines start level').toBeLessThan(1);
+	// Each timed line sits level with its row in the box: the first at the box's text top, one box line apart.
+	const rows = await box.evaluate(
+		(el, list) => {
+			const s = getComputedStyle(el);
+			const items = [...list!.querySelectorAll('li')].map((li) => li.getBoundingClientRect());
+			return {
+				textTop: el.getBoundingClientRect().top + parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop),
+				line: parseFloat(s.lineHeight),
+				tops: items.slice(0, 3).map((r) => r.top),
+				heights: items.slice(0, 3).map((r) => r.height)
+			};
+		},
+		await preview.elementHandle()
+	);
+	expect(Math.abs(rows.tops[0]! - rows.textTop), 'the first timed line is level with the box text').toBeLessThan(1);
+	expect(rows.heights, 'one box line per timed line').toEqual([rows.line, rows.line, rows.line]);
 	await host.setViewportSize({ width: 390, height: 844 });
 
 	// A refusal keeps the box open with the edits in it.
@@ -125,4 +141,14 @@ test('P32 · a guest gets no words editor', async ({ world }) => {
 	await guest.goto(`/song/${track.id}`);
 	await expect(guest.getByRole('heading', { level: 1 })).not.toHaveText('Song');
 	await expect(guest.getByRole('button', { name: 'Edit words' })).toHaveCount(0);
+
+	// With no Words, a laptop keeps the one centred prose column: no 20rem column and an empty right side.
+	await guest.setViewportSize({ width: 1280, height: 800 });
+	const facts = await guest.getByRole('region', { name: 'Song details' }).boundingBox();
+	const prose = await guest.evaluate(() =>
+		parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--measure-prose'))
+	);
+	expect(facts!.width, 'the facts keep the prose measure, less the page padding').toBeGreaterThan(prose - 40);
+	expect(Math.abs(facts!.x + facts!.width / 2 - 640), 'the column is centred').toBeLessThan(2);
+	if (process.env.SHOT_DIR) await guest.screenshot({ path: `${process.env.SHOT_DIR}/song-guest-1280.png` });
 });

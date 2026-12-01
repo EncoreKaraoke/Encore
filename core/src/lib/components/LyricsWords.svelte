@@ -74,7 +74,7 @@
 			<!-- Laptop only (--bp-lg): the timed lines on screen now, beside the box. The phone has no room for it. -->
 			<ol class="words-preview" aria-label="Timed lines">
 				{#each shown as line, i (i)}
-					<li><span class="at">{lineTime(line.start)}</span><span>{line.text}</span></li>
+					<li><span class="at">{lineTime(line.start)}</span><span class="said">{line.text}</span></li>
 				{/each}
 			</ol>
 		{/if}
@@ -121,25 +121,37 @@
 			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 			column-gap: var(--space-lg);
 		}
+		/* One line height for both, and the preview inset by the box's border and padding, so each timed line sits
+		   level with its row in the box. */
 		.words-edit > :global([data-slot='textarea']) {
 			height: 28rem;
+			line-height: 1.5rem;
 		}
 		.words-preview {
 			display: block;
+			box-sizing: border-box;
 			grid-row: 1;
 			grid-column: 2;
+			align-self: start;
 			height: 28rem;
 			margin: var(--space-xs) 0 0;
-			padding: 0;
+			padding: calc(var(--space-xs) + 1px) 0;
 			list-style: none;
 			overflow-y: auto;
 			font-size: var(--ph-text-sm);
+			line-height: 1.5rem;
 			color: var(--ink-dim);
 		}
 		.words-preview li {
 			display: flex;
 			gap: var(--space-md);
-			padding: var(--space-2xs) 0;
+		}
+		/* One row per line, never two, or the rows below would drift off the box's. */
+		.said {
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 		}
 		.at {
 			flex: none;
