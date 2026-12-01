@@ -199,15 +199,17 @@ def parse_lrc(text: str) -> tuple[Segment, ...]:
 
     events.sort(key=lambda event: event[0])
     # ONE LYRIC PER STAMP: a sheet pairing each line with a translation on the same stamp keeps the first, the
-    # original in file order (the sort is stable), or the translation takes every line's span (#1582). Only a
-    # line the cleaner keeps claims its stamp, or a `♪` first on a stamp would take the lyric down with it.
+    # original in file order (the sort is stable), or the translation takes every line's span (#1582). A later
+    # line on a claimed stamp goes, and only a line the cleaner keeps may claim one, so a `♪` on the stamp,
+    # before or after the lyric, never takes the lyric's span.
     lyric_stamps: set[float] = set()
     kept: list[tuple[float, str | None, tuple[_Run, ...]]] = []
     for event in events:
-        if event[1] is not None and clean_line(event[1]):
+        if event[1] is not None:
             if event[0] in lyric_stamps:
                 continue
-            lyric_stamps.add(event[0])
+            if clean_line(event[1]):
+                lyric_stamps.add(event[0])
         kept.append(event)
     events = kept
     out: list[Segment] = []

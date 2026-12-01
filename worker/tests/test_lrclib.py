@@ -172,6 +172,22 @@ def test_a_decoration_line_does_not_claim_its_stamp() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    "sheet",
+    [
+        "[00:01.00] real lyric\n[00:01.00]♪\n[00:05.00] next\n",
+        "[00:01.00] real lyric\n[00:01.00]♪\n[00:01.00] translated\n[00:05.00] next\n",
+    ],
+)
+def test_a_decoration_after_the_lyric_on_its_stamp_does_not_end_it(sheet: str) -> None:
+    """A later line on a claimed stamp goes, decoration or not; kept, a `♪` ended the lyric where it began."""
+    cues = parse_lrc(sheet)
+    assert [(c["start"], c.get("end"), c["text"]) for c in cues] == [
+        (1.0, 5.0, "real lyric"),
+        (5.0, None, "next"),
+    ]
+
+
 def test_one_line_on_several_stamps_still_repeats() -> None:
     """`[a][b]chorus` is one line sung twice, not a pair: each of its stamps keeps it."""
     cues = parse_lrc("[00:01.00][00:09.00] chorus\n[00:05.00] verse\n")
