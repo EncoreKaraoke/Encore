@@ -15,6 +15,7 @@ import {
 	rawCaptionKey,
 	videoKey,
 	videoLumaKey,
+	visualKey,
 	CAPTION_KINDS,
 	KNOWN_CAPTION_EXTS,
 	resolveBase,
@@ -234,6 +235,7 @@ export function derivedRefsOf(m: Media): string[] {
 		...CAPTION_KINDS.flatMap((kind) => KNOWN_CAPTION_EXTS.map((ext) => rawCaptionKey(m.id, kind, ext))),
 		videoKey(m.id),
 		videoLumaKey(m.id),
+		visualKey(m.id),
 		// A fetched song's kept original goes with its captions: both come back from the watch URL.
 		m.source === 'local' ? undefined : m.originalRef,
 		// The proxied cover image (XR-MED-03): named from the stored URL, never by globbing the cache.

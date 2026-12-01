@@ -147,6 +147,11 @@ def video_luma_key(media_id: str) -> str:
     return f"derived/video/{media_id}.json"
 
 
+def visual_key(media_id: str) -> str:
+    """Song colours (proposal 31): the energy envelope, onsets and palette the TV's backdrop reads."""
+    return f"derived/visual/{media_id}.json"
+
+
 def meta_key(media_id: str) -> str:
     """The sidecar record. AUTHORITATIVE — the library rebuilds from these, not from the database."""
     return f"meta/{media_id}.json"
