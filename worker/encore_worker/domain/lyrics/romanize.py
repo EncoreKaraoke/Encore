@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from functools import cache
-from typing import Protocol
+from typing import Any, Protocol
 
 from encore_worker.domain.lyrics import korean, language
 
@@ -131,19 +131,99 @@ def _pypinyin(*, toned: bool = True) -> Romanizer | None:
 
 def _cutlet() -> Romanizer | None:
     """Japanese, as Hepburn romaji: `雲が流れる` -> `Kumo ga nagareru`. MIT, over fugashi + unidic-lite."""
-    try:
-        import cutlet  # noqa: PLC0415
-    except ImportError:
+    katsu = _katsu()
+    if katsu is None:
         return None
-    try:
-        katsu = cutlet.Cutlet()
-    except Exception:
-        return None  # cutlet without a MeCab dictionary installed
 
     def romanize(text: str) -> str:
         return str(katsu.romaji(text))
 
     return romanize
+
+
+@cache
+def _katsu() -> Any:
+    """One cutlet per process (it loads a MeCab dictionary), shared by the reading and its word slices."""
+    try:
+        import cutlet  # noqa: PLC0415
+    except ImportError:
+        return None
+    try:
+        return cutlet.Cutlet()
+    except Exception:
+        return None  # cutlet without a MeCab dictionary installed
+
+
+#: One piece of a reading: the `[start, end)` characters of the line it reads, the piece, and whether a space
+#: follows it in the reading.
+Unit = tuple[int, int, str, bool]
+
+
+def reading_units(text: str, language_code: str) -> list[Unit] | None:
+    """`text`'s reading as pieces tied to the characters they read, or None where the backend gives no such
+    map (proposal 49; `readings.slices` lines them up with the words):
+
+    * zh: one toned pinyin syllable per hanzi, from pypinyin's own items for the whole line, so a heteronym
+      reads as it does in the line (着 -> zhe), and a run of anything else is one piece;
+    * ja: one piece per MeCab token, from cutlet's own tokens, which carry its spacing;
+    * ko: one Revised Romanization word per eojeol.
+    NEVER RAISES, for `romanization_of`'s reason."""
+    try:
+        match BACKENDS.get(language_code):
+            case "pypinyin":
+                return _pinyin_units(text)
+            case "cutlet":
+                return _cutlet_units(text)
+            case "rr":
+                eojeols = [(m.start(), m.end()) for m in re.finditer(r"\S+", text)]
+                return [(a, b, korean.revised_romanization(text[a:b]), True) for a, b in eojeols]
+            case _:
+                return None
+    except Exception:
+        return None
+
+
+def _pinyin_units(text: str) -> list[Unit] | None:
+    from pypinyin import Style, lazy_pinyin  # noqa: PLC0415
+
+    items = lazy_pinyin(text, style=Style.TONE)
+    units: list[Unit] = []
+    at = 0
+    while at < len(text):
+        end = at + 1
+        start, stop = at, end
+        if language.script_of(text[at]) != language.HAN:
+            while end < len(text) and language.script_of(text[end]) != language.HAN:
+                end += 1
+            # The run's own characters, without the spaces around it: `我爱你 baby 不要走` reads " baby " as
+            # one item, and its letters belong to `baby` alone (#1628).
+            run = text[at:end]
+            start = at + len(run) - len(run.lstrip())
+            stop = max(start, end - (len(run) - len(run.rstrip())))
+        units.append((start, stop, "", True))
+        at = end
+    if len(units) != len(items):
+        return None
+    return [(a, b, item, True) for (a, b, _p, _s), item in zip(units, items, strict=True)]
+
+
+def _cutlet_units(text: str) -> list[Unit] | None:
+    katsu = _katsu()
+    if katsu is None:
+        return None
+    nodes = list(katsu.tagger(text))
+    tokens = katsu.romaji_tokens(nodes)
+    if len(tokens) != len(nodes):
+        return None
+    units: list[Unit] = []
+    at = 0
+    for node, token in zip(nodes, tokens, strict=True):
+        start = text.find(node.surface, at)
+        if start < 0:
+            return None
+        at = start + len(node.surface)
+        units.append((start, at, str(token.surface), bool(token.space)))
+    return units
 
 
 #: A counted 1-10's reading, for these counters only: counter readings are irregular (`4月` is shigatsu,
