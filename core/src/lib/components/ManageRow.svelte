@@ -6,6 +6,8 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Switch } from '$lib/components/ui/switch';
 	import { Checkbox } from '$lib/components/ui/checkbox';
+	import { Badge } from '$lib/components/ui/badge';
+	import Icon from '$lib/ui/Icon.svelte';
 	import { toast } from '$lib/ui/toast';
 
 	let {
@@ -127,6 +129,16 @@
 	}
 </script>
 
+<!-- A remake that failed: the badge in its line, the reason one tap away; its name carries both. -->
+{#snippet failed(why: string | null | undefined, what: string, testid: string)}
+	{#if why}
+		<details class="failed" data-testid={testid}>
+			<summary aria-label={`${what} failed: ${why}`}><Badge variant="bad">Failed</Badge></summary>
+			<p>{why}</p>
+		</details>
+	{/if}
+{/snippet}
+
 <div class="manage-row" data-testid="manage-row">
 	<label class="pick">
 		<Checkbox checked={picked} onCheckedChange={onpick} aria-label={`Pick ${shown.title}`} />
@@ -161,44 +173,45 @@
 		{:else}
 			<div class="line">
 				<span>Name and artist</span>
-				<Button variant="ghost" size="tap" onclick={startNaming}>Change</Button>
+				<Button variant="ghost" size="icon" aria-label="Change name and artist" onclick={startNaming}>
+					<Icon name="pencil" />
+				</Button>
 			</div>
 		{/if}
 		<div class="line">
 			<span>Lyrics</span>
+			{@render failed(info?.lyricsRemakeFailed, 'Lyrics again', 'lyrics-remake-failed')}
 			<span class="acts">
 				<Button variant="ghost" size="tap" disabled={busy || !media.vocalsRef} onclick={() => remake('lyrics')}
 					>Lyrics again</Button
 				>
-				<Button variant="ghost" size="tap" href={`/song/${encodeURIComponent(media.id)}`}>Fix</Button>
+				<Button variant="ghost" size="icon" aria-label="Fix lyrics" href={`/song/${encodeURIComponent(media.id)}`}>
+					<Icon name="pencil" />
+				</Button>
 			</span>
 		</div>
-		{#if info?.lyricsRemakeFailed}
-			<p class="remake-failed" role="status" data-testid="lyrics-remake-failed">
-				Lyrics again didn't work last time, so the old lyrics stay. Why: {info.lyricsRemakeFailed}
-			</p>
-		{/if}
 		<div class="line">
 			<span>Sound</span>
+			{@render failed(info?.remakeFailed, 'Sound again', 'remake-failed')}
 			<Button variant="ghost" size="tap" disabled={busy} onclick={() => remake('sound')}>Sound again</Button>
 		</div>
-		{#if info?.remakeFailed}
-			<p class="remake-failed" role="status" data-testid="remake-failed">
-				Sound again didn't work last time, so the old sound stays. Why: {info.remakeFailed}
-			</p>
-		{/if}
 		<label class="line">
 			<span>Keep on this machine</span>
 			<Switch checked={kept} disabled={busy} onCheckedChange={(v) => void setKeep(v)} />
 		</label>
 		<div class="line">
-			{#if queued}
-				<span class="dim">In tonight's queue. Delete it after its turn.</span>
-			{:else if kept}
-				<span class="dim">Turn Keep off to delete this song.</span>
-			{:else}
-				<Button variant="ghost" size="tap" class="delete" disabled={busy} onclick={remove}>Delete</Button>
-			{/if}
+			<!-- Locked, not hidden: the server refuses a queued or kept song's delete, and the name says which. -->
+			<Button
+				variant="ghost"
+				size="tap"
+				class="delete"
+				disabled={busy || queued || kept}
+				aria-label={queued ? "Delete, after tonight's turn" : kept ? 'Delete, once Keep is off' : undefined}
+				onclick={remove}
+			>
+				{#if queued || kept}<Icon name="lock" />{/if}
+				Delete
+			</Button>
 		</div>
 	</section>
 {/if}
@@ -246,14 +259,31 @@
 	.by,
 	.size,
 	.sheet-facts,
-	.dim {
+	.failed p {
 		color: var(--ink-dim);
 		font-size: var(--ph-text-sm);
 	}
-	.remake-failed {
+	/* Closed, the badge sits after the line's name; open, it and the reason take a row of their own under it. */
+	.failed {
+		margin-inline-end: auto;
+	}
+	.failed[open] {
+		order: 1;
+		flex-basis: 100%;
+	}
+	.failed summary {
+		display: flex;
+		align-items: center;
+		min-height: var(--tap);
+		cursor: pointer;
+		list-style: none;
+	}
+	.failed summary::-webkit-details-marker {
+		display: none;
+	}
+	.failed p {
 		margin: 0 0 var(--space-xs);
-		color: var(--warn);
-		font-size: var(--ph-text-sm);
+		overflow-wrap: anywhere;
 	}
 	.size {
 		font-variant-numeric: tabular-nums;
@@ -278,8 +308,9 @@
 	.line {
 		display: flex;
 		align-items: center;
+		flex-wrap: wrap;
 		justify-content: space-between;
-		gap: var(--space-md);
+		gap: 0 var(--space-md);
 		min-height: var(--tap);
 		border-top: 1px solid var(--role-rule);
 	}

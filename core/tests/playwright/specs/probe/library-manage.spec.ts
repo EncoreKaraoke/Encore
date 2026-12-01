@@ -55,7 +55,7 @@ test('a guest sees no Manage; the host renames, keeps, deletes and undoes', asyn
 		await frame(host, testInfo, 'song-sheet');
 
 		// Rename: the guest's Library follows.
-		await sheet.getByRole('button', { name: 'Change' }).click();
+		await sheet.getByRole('button', { name: 'Change name and artist' }).click();
 		await sheet.getByLabel('Title').fill('Renamed By Host');
 		await sheet.getByLabel('Artist').fill('Neil Diamond');
 		await sheet.getByRole('button', { name: 'Save' }).click();
@@ -63,11 +63,10 @@ test('a guest sees no Manage; the host renames, keeps, deletes and undoes', asyn
 		await expect(row).toContainText('Neil Diamond');
 		await expect(guest.getByText('Renamed By Host').first()).toBeVisible();
 
-		// Keep: a kept song offers no Delete, and the server refuses one.
+		// Keep: a kept song's Delete is locked, and the server refuses one.
 		await sheet.getByRole('switch').click();
 		await expect(row).toContainText('Kept');
-		await expect(sheet.getByRole('button', { name: 'Delete' })).toHaveCount(0);
-		await expect(sheet).toContainText('Turn Keep off to delete');
+		await expect(sheet.getByRole('button', { name: 'Delete, once Keep is off' })).toBeDisabled();
 		expect((await host.request.post('/api/library/manage/delete', { data: { mediaId: id } })).status()).toBe(409);
 		await sheet.getByRole('switch').click();
 		await expect(row).not.toContainText('Kept');
@@ -267,7 +266,7 @@ test("a song in tonight's queue cannot be deleted, and a rename reaches the TV a
 		const row = host.locator('[data-testid="manage-row"]', { hasText: 'prayer' });
 		await row.locator('button.open').click();
 		const sheet = host.locator('[data-testid="song-sheet"]');
-		const message = sheet.getByText("In tonight's queue. Delete it after its turn.");
+		const message = sheet.getByRole('button', { name: "Delete, after tonight's turn" });
 		await expect(message).toBeVisible();
 		const dockTop = await host
 			.locator(SEL.dock)
@@ -280,7 +279,7 @@ test("a song in tonight's queue cannot be deleted, and a rename reaches the TV a
 			})
 			.toBeLessThanOrEqual(dockTop);
 		await host.setViewportSize({ width: 390, height: 844 });
-		await expect(sheet.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+		await expect(message).toBeDisabled();
 		await frame(host, testInfo, 'queued-sheet');
 
 		const renamed = await host.request.post('/api/library/manage/rename', {

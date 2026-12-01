@@ -24,6 +24,7 @@
 	import type ManageRowT from '$lib/components/ManageRow.svelte';
 	import type SameSongT from '$lib/components/SameSong.svelte';
 	import { Progress } from '$lib/components/ui/progress';
+	import { Badge } from '$lib/components/ui/badge';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import SkeletonRows from '$lib/ui/SkeletonRows.svelte';
@@ -319,10 +320,10 @@
 	let panelOpen = $state(false);
 	/** Nothing to refine with one song and no facets, and an empty disclosure is worse than no disclosure. */
 	const hasRefinements = $derived(library.length > 1 || artistFacets.length > 1 || tagFacets.length > 1);
-	/** NAMES THE ACTIVE FACET, because the panel that shows the pressed chip may be shut: without this, a guest
-	 *  sees "2 of 9 songs" with no visible cause and reads it as the page having lost their songs. */
+	/** NAMES THE ACTIVE FACET, because the panel that shows the pressed chip may be shut: the icon's count badge shows
+	 *  that a filter narrows "2 of 9 songs", and this name says which. */
 	const panelLabel = $derived(
-		pickedArtist ? `Sort & filter · ${pickedArtist}` : pickedTag ? `Sort & filter · ${pickedTag}` : 'Sort & filter'
+		pickedArtist ? `Sort & filter, ${pickedArtist}` : pickedTag ? `Sort & filter, ${pickedTag}` : 'Sort & filter'
 	);
 
 	const countLabel = $derived(
@@ -330,13 +331,14 @@
 			? `${rows.length} of ${library.length} songs`
 			: `${library.length} ${library.length === 1 ? 'song' : 'songs'}`
 	);
-	/** "214 songs · 12.4 GB of 20 GB", from the media store's own sizes. */
+	/** "214 songs · 12.4 GB of 20 GB", from the media store's own sizes; past the cap, an Over badge says so. */
 	const storageLabel = $derived(
 		sizes
-			? `${countLabel} · ${formatBytes(sizes.totalBytes)}${!sizes.capBytes ? '' : sizes.totalBytes > sizes.capBytes ? `, over the ${formatBytes(sizes.capBytes)} cap` : ` of ${formatBytes(sizes.capBytes)}`}`
+			? `${countLabel} · ${formatBytes(sizes.totalBytes)}${sizes.capBytes ? ` of ${formatBytes(sizes.capBytes)}` : ''}`
 			: countLabel
 	);
-	const keptOverCap = $derived(!!sizes?.capBytes && sizes.keptBytes > 0.9 * sizes.capBytes);
+	const overCap = $derived(!!sizes?.capBytes && sizes.totalBytes > sizes.capBytes);
+	const ofCap = (bytes: number) => Math.min(100, (bytes / (sizes?.capBytes || 1)) * 100);
 
 	const queued = $derived(entries.filter((e) => e.status === 'queued'));
 	function inMyQueue(mediaId: string): boolean {
@@ -403,22 +405,19 @@
 				</div>
 			</Empty.Root>
 		{:else if library.length === 0}
-			<!-- The genuinely empty library: All is the chip that finds a song to make. -->
+			<!-- The genuinely empty library: Find a song opens All, where any song can be made. -->
 			<Empty.Root>
 				<div class="lib-empty">
+					<Icon name="library" size="3rem" />
 					<Empty.Header>
 						<Empty.Title role="heading" aria-level={2}>No karaoke tracks yet</Empty.Title>
-						<!-- NEITHER LINE UNTIL THE VERDICT IS KNOWN, and both in one grid cell so the box is always the taller
-							one's height and nothing moves when the verdict lands (p22-phone-connection). -->
+						<!-- Held hidden until the verdict, so nothing moves when it lands (p22-phone-connection). -->
 						<Empty.Description>
-							<span class="promise">
-								<span class:shown={queueSynced && !noMaker}>Pick any song and we'll make the karaoke track.</span>
-								<span class:shown={queueSynced && noMaker}>Can't make new karaoke right now.</span>
-							</span>
+							<span class="promise" class:shown={queueSynced && noMaker}>Can't make new karaoke right now.</span>
 						</Empty.Description>
 					</Empty.Header>
 					<Button variant="secondary" size="tap" onclick={onall} data-testid="library-find">
-						<Icon name="search" /> All
+						<Icon name="search" /> Find a song
 					</Button>
 				</div>
 			</Empty.Root>
@@ -426,20 +425,23 @@
 			<!-- One box for the head, so a song row never slides up into a cell the disclosure left free. -->
 			<div class="lib-meta">
 				<!-- "12 of 47": the box hides rows here, it does not fetch them. -->
-				<p class="count" role="status" aria-live="polite">{managing ? storageLabel : countLabel}</p>
+				<p class="count" role="status" aria-live="polite">
+					{managing ? storageLabel : countLabel}
+					{#if managing && overCap}<Badge variant="warn">Over</Badge>{/if}
+				</p>
 				{#if managing && sizes?.capBytes}
-					<div class="storage-bar">
-						<Progress
-							value={Math.min(100, (sizes.totalBytes / sizes.capBytes) * 100)}
-							size="sm"
-							aria-label="Disk used"
-						/>
+					<!-- Kept songs are the bar's start, drawn over the used fill: what eviction can never free. -->
+					<div class="storage-bar" data-testid="storage-bar">
+						<Progress value={ofCap(sizes.totalBytes)} size="sm" aria-label="Disk used" />
+						{#if sizes.keptBytes}
+							<span
+								class="kept"
+								role="img"
+								aria-label={`Kept ${formatBytes(sizes.keptBytes)}`}
+								style:width={`${ofCap(sizes.keptBytes)}%`}
+							></span>
+						{/if}
 					</div>
-				{/if}
-				{#if managing && keptOverCap && sizes?.capBytes}
-					<p class="count">
-						Kept songs use {formatBytes(sizes.keptBytes)} of {formatBytes(sizes.capBytes)}
-					</p>
 				{/if}
 				{#if host}
 					<Button variant="eyebrow" data-testid="manage-toggle" aria-pressed={managing} onclick={toggleManage}>
@@ -471,13 +473,16 @@
 					the dock on a phone. Scrolling songs is the default; the refinements are one tap away. -->
 				{#if hasRefinements}
 					<Button
-						variant="eyebrow"
+						variant="ghost"
+						size="tap"
 						aria-expanded={panelOpen}
 						aria-controls="library-refine"
+						aria-label={panelLabel}
+						data-testid="refine-toggle"
 						onclick={() => (panelOpen = !panelOpen)}
 					>
-						<Icon name={panelOpen ? 'chevron-up' : 'chevron-down'} />
-						{panelLabel}
+						<Icon name="filter" />
+						{#if filtering}<span class="chip-n">1</span>{/if}
 					</Button>
 					{#if panelOpen}
 						<div id="library-refine" class="refine">
@@ -669,7 +674,14 @@
 	}
 
 	.storage-bar {
+		position: relative;
 		margin: calc(-1 * var(--space-sm)) var(--space-2xs) var(--space-md);
+	}
+	.kept {
+		position: absolute;
+		inset: 0 auto 0 0;
+		border-radius: 9px;
+		background: var(--ink);
 	}
 
 	/* The disclosure's body. A bottom margin only, because each group inside carries its own heading spacing. */
@@ -727,16 +739,8 @@
 		padding: var(--space-2xl) var(--space-md);
 		text-align: center;
 	}
-	/* Both wordings stacked in one cell: the box is the taller one's height whichever shows, or while neither does. */
-	.promise {
-		display: grid;
-	}
-	.promise > span {
-		grid-area: 1 / 1;
+	.promise:not(.shown) {
 		visibility: hidden;
-	}
-	.promise > .shown {
-		visibility: visible;
 	}
 	/* The void is only right when nothing follows the state; a filtered-to-nothing list still has chips above it. */
 	.lib-empty.tight {
@@ -768,6 +772,23 @@
 		}
 		.shelf > :global(.row) {
 			grid-column: auto;
+		}
+		/* One header row over both columns (#1643): `contents` let the count and Sort & filter take a cell each. */
+		.lib-meta {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			margin-bottom: var(--space-md);
+		}
+		.count {
+			margin: 0 auto 0 var(--space-2xs);
+		}
+		.storage-bar,
+		.refine {
+			flex-basis: 100%;
+		}
+		.storage-bar {
+			margin-top: 0;
 		}
 	}
 

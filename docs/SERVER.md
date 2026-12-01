@@ -1542,8 +1542,8 @@ Rename, Keep, delete and remake act only on a ready song outside an Undo window 
   the state flush. A library-folder song keeps its file in `library/`; the response says so and the toast
   repeats it. `/admin`'s two-step confirm is unchanged. A hard kill (SIGKILL, OOM) inside the window skips the
   flush, so the song stays, which is the safe way to fail.
-- **No one is cut off.** A song in tonight's queue is never deleted from here (`inTonightsQueue`); the sheet
-  says "In tonight's queue. Delete it after its turn." `requestDelete` reads Keep first, then checks the
+- **No one is cut off.** A song in tonight's queue is never deleted from here (`inTonightsQueue`); the sheet's
+  Delete is locked, named "Delete, after tonight's turn". `requestDelete` reads Keep first, then checks the
   queue and starts the window with no await between them, so a turn added meanwhile is always seen.
 - **During the Undo window the song is offered nowhere.** `/api/library`, `/api/library/sizes` and
   `/api/search` (Sing's recent and popular lists included) leave it out, and the hub refuses an add of it as `unknown media` (`HubDeps.isDeleting`), so a

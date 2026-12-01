@@ -1480,7 +1480,8 @@ Browsing, for when you do not know a name to search: Songs under its Ready chip 
 (`src/lib/components/LibraryShelf.svelte`, #1475). It was the `/library` tab, and its own filter field went with it:
 Songs' one box searches instead, so a second box that only filtered was a second field doing the opposite thing.
 The count line, Sort & filter (artists, tags, sort) and the host's Manage are unchanged. A failed fetch says so with
-a Try again, never "No karaoke tracks yet"; the empty library's button is `All`. Nothing shows for a load under
+a Try again, never "No karaoke tracks yet"; the empty library is the shelf mark, that title and **Find a song**
+(which opens All), with "Can't make new karaoke right now." only while nothing can make one. Nothing shows for a load under
 `PENDING_GRACE_MS`, so a cold Songs paints no placeholder (CLAIM 12).
 
 **What "your library" is.** The READY catalog — `MediaRepository.listReady()`, served by `/api/library` and
@@ -1490,8 +1491,10 @@ answers a different question and must not back this page.
 
 **It wears Sing's look (#1434).** Every row is `SongRow flat`: no card, Sing's cover square, readiness as a toned
 word and the queue action an outlined circle. Manage's rows are flat the same way, a hairline between them. Manage,
-Select all and Sort & filter (the `eyebrow` button variant) and the Sort, Artists and Tags headings are dim sentence
-case. The `library-flat` shot spec writes a few songs, a long list, Sort & filter open, an empty library and Manage
+Select all (the `eyebrow` button variant) and the Sort, Artists and Tags headings are dim sentence case; Sort &
+filter is a filter mark (#1468). Above 768px the count and those controls are one header row over both columns
+(#1643). The `library-less-text` shot spec writes the empty state, a filter on, Manage and two song sheets at 390,
+320, 320 with 200% text and 1280, and fails on a page that scrolls sideways. The `library-flat` shot spec writes a few songs, a long list, Sort & filter open, an empty library and Manage
 at 390 and 320, each with its tab order, and fails on a card row, a 16:9 frame, an eyebrow, an ellipsis at 320, or
 a shift that no input asked for.
 
@@ -1526,10 +1529,10 @@ twelve artist chips and twelve tag chips in one 500px track, so a full library's
 page has with the strip up — the tighter of the dock's two budgets, which is the one a worst case has to clear —
 and would put the first row back under the dock, the same fault at a different width. 174px is the WIDE
 reading only: the SAME panel at 390×844 measures 202px (243→445) and puts the first song row at y=453, because the
-phone's narrower track wraps the chips further, and the phone is the case the collapse is for. The trigger names the active
-facet (`Sort & filter · Queen`) because the panel showing the pressed chip may be shut, and without it a guest
-reads `2 of 9 songs` as the page having lost their songs. It is the first caller of the `eyebrow` button variant,
-which was missing `bg-transparent` and so rendered as a grey `buttonface` slab — see the note on that variant.
+phone's narrower track wraps the chips further, and the phone is the case the collapse is for. The trigger is a
+filter mark with a count badge while a facet is on, and its name names the facet (`Sort & filter, Queen`), because
+the panel showing the pressed chip may be shut, and without it a guest reads `2 of 9 songs` as the page having lost
+their songs.
 
 `newest` sorts on `id` descending, which is genuinely time descending because a media id is a ULID whose first
 ten characters are a base32 millisecond clock; it is the time the row was MATERIALISED by a search, not the time
@@ -1579,17 +1582,17 @@ visible chip still says so.
 (`src/lib/stores/host.ts`, which `/host` clears on unlock and sign-out); only a host gets the quiet `Manage`
 control beside the count. Manage swaps each `SongRow` for a `ManageRow`
 (`src/lib/components/ManageRow.svelte`): title, artist (and `Kept`) and the song's size, with no `+`. The count
-line becomes the storage line, "214 songs · 12.4 GB of 20 GB" ("…, over the 20 GB cap" past it), with a thin bar
-when a cap is set and "Kept songs use X of Y GB" past 90% of it. **Look for new files** (a search icon, PR 5) scans
+line becomes the storage line, "214 songs · 12.4 GB of 20 GB", with an **Over** badge past the cap and, when a cap
+is set, a thin bar whose start is the kept songs' segment (named "Kept X"). **Look for new files** (a search icon, PR 5) scans
 the library folder again and toasts "2 new files" or "No new files"; the folder watch finds them anyway, so this is
 for not waiting. Sort gains `Biggest` and `Least sung`, which
-leave with Manage. Tapping a row opens its sheet in place: Name and artist (Change), Lyrics (`Lyrics again`, and
-Fix, the song page), Sound (`Sound again`), Keep on this machine, and Delete. The remake buttons read as the bulk
+leave with Manage. Tapping a row opens its sheet in place: Name and artist (a pencil, "Change name and artist"), Lyrics
+(`Lyrics again`, and a pencil, "Fix lyrics", to the song page), Sound (`Sound again`), Keep on this machine, and Delete. The remake buttons read as the bulk
 bar's do. Each says "Making the lyrics again" or "Making the sound again" ("… after its turn" for a sound remake of
 a song in tonight's queue), and that the old version shows until the new one is in. `Lyrics again` is off for a song
-with no vocals stem. While a row's last remake has failed, a warn line under it
-says so, with the reason. A song in tonight's queue says "In tonight's queue. Delete it after its turn."
-instead, and a kept one says to turn Keep off. Delete has no dialog: the row goes, and a 10 s toast offers Undo.
+with no vocals stem. While a row's last remake has failed, a **Failed** badge sits in its line, a disclosure whose
+name is "Sound again failed: <reason>" and which opens to the reason. A song in tonight's queue, or a kept one, has
+a locked Delete (disabled, with a lock), named "Delete, after tonight's turn" or "Delete, once Keep is off". Delete has no dialog: the row goes, and a 10 s toast offers Undo.
 Deleting the last song shows the empty Library; the toast's Undo still brings it back.
 **Bulk (PR 2):** each row has a checkbox, and `Select all` beside `Done` picks the whole filtered match list, not
 only the rows rendered so far. While songs are picked, an action bar above the dock is the screen's one fill:
