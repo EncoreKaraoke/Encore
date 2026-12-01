@@ -300,7 +300,7 @@
 			{/if}
 			{#if media.lyricsRef && data.host}
 				{@const songId = media.id}
-				<section aria-label="Words">
+				<section class="words" aria-label="Words">
 					<h2 class="head">Words</h2>
 					<LyricsWords
 						lyricsRef={media.lyricsRef}
@@ -419,6 +419,28 @@
 			display: grid;
 			grid-template-columns: minmax(0, 1fr);
 			align-content: start;
+		}
+	}
+	/* The laptop layout (--bp-lg, proposal 32): the facts, Lyrics and Timing keep a phone-wide column on the left, and
+	   the Words take the rest of the page on the right, from the top, for the box and its timed lines side by side.
+	   Only with Words: a guest, or a song with no lyrics, keeps the one centred column. */
+	@media (min-width: 1200px) {
+		.song-page:has(.words) {
+			--page-measure: var(--measure-grid);
+		}
+		main:has(> .words) {
+			grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+			column-gap: calc(2 * var(--space-4xl));
+		}
+		main:has(> .words) > :global(*) {
+			grid-column: 1;
+		}
+		main > .words {
+			grid-column: 2;
+			grid-row: 1 / span 6;
+		}
+		.words > .head {
+			margin-top: 0;
 		}
 	}
 </style>
