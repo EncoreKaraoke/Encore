@@ -106,8 +106,10 @@
 				   below keeps `2xl` because it is a full-width SURFACE, not a chip. */
 				tap: 'min-h-tap gap-[var(--space-xs)] px-[var(--space-lg)]',
 				/* The same shape one step up, for a page whose primary action IS the page's purpose. The
-				   radius is --radius, the card/sheet one, because at full width it reads as a surface. */
-				blockLg: 'w-full p-[var(--space-2xl)] text-[length:var(--ph-text-lg)] rounded-[var(--radius)]',
+				   radius is --radius, the card/sheet one, because at full width it reads as a surface. It wraps: at 320
+				   with 200% text "Start singing" is wider than the button (#1635). */
+				blockLg:
+					'w-full p-[var(--space-2xl)] text-[length:var(--ph-text-lg)] rounded-[var(--radius)] whitespace-normal',
 				default:
 					'h-9 gap-1.5 px-2.5 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
 				xs: "h-6 gap-1 rounded-[min(var(--radius-md),8px)] px-2 text-[length:var(--ph-text-xs)] in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",

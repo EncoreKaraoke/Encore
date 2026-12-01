@@ -31,3 +31,30 @@ test('320x308 (keyboard up): Start singing is fully on screen while the guest ty
 		await ctx.close();
 	}
 });
+
+// #1635: at 320 with 200% text the label stays inside its button, and the colour row comes out from under the
+// sticky button once it is scrolled to.
+test('320x568 at 200% text: Start singing fits its button and the colour picker can be tapped', async ({
+	world,
+	browser
+}) => {
+	await world.openPhone('Theo');
+	const ctx = await browser.newContext({ viewport: { width: 320, height: 568 }, baseURL: world.baseURL });
+	const page = await ctx.newPage();
+	try {
+		await page.goto(`/?room=${encodeURIComponent(world.code)}`);
+		await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+		const cta = page.locator(SEL.joinCta);
+		const over = await cta.evaluate((b) => b.scrollWidth - b.clientWidth);
+		expect(over, 'px the label runs past its button').toBeLessThanOrEqual(0);
+		const colour = page.locator('.join-main button.colour');
+		await colour.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+		const hit = await colour.evaluate((el) => {
+			const r = el.getBoundingClientRect();
+			return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+		});
+		expect(hit, 'the colour picker is under the button').toBe(true);
+	} finally {
+		await ctx.close();
+	}
+});
