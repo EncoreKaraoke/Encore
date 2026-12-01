@@ -240,6 +240,9 @@ test('P47 · a sung line passes in its sung colour, never white', async ({ world
 	const inks = await tv.evaluate(() => (window as unknown as { __inks: string[] }).__inks);
 	const white = inks.filter((c) => rgbOf(c).every((v) => v >= 230));
 	expect(white, `frames where the passing line was white (of ${inks.length})`).toEqual([]);
+	// Owner ruling: a sung line stays fully lit as it passes, in the one colour it was sung in, never dimmed.
+	expect([...new Set(inks)], 'the passing line keeps one ink').toHaveLength(1);
+	expect(alphaOf(inks[0]!), `the passed line's ink, ${inks[0]}`).toBe(1);
 });
 
 /** A computed colour's r, g, b on 0-255, from `rgb()`/`rgba()` or the `color(srgb …)` a `color-mix()` computes to. */
@@ -247,6 +250,8 @@ const rgbOf = (c: string) => {
 	const n = (c.match(/[\d.]+/g) ?? []).map(Number).slice(0, 3);
 	return c.startsWith('color(') ? n.map((v) => v * 255) : n;
 };
+/** A computed colour's alpha: the fourth number of `rgba()` or after the `/` of `color(srgb …)`, else 1. */
+const alphaOf = (c: string) => Number((c.match(/[\d.]+/g) ?? [])[3] ?? 1);
 
 // #1681 review: in a duet each past line keeps its own part's colour across a handoff, never the current line's.
 test('P47 · in a duet, past lines keep their own part colour across a handoff', async ({ world }) => {
@@ -310,10 +315,11 @@ test('P47 · in a duet, past lines keep their own part colour across a handoff',
 		expect(b!.inks[i], `past line ${i} (part ${i % 2 ? 'B' : 'A'}) changed colour at the handoff`).toBe(a!.inks[i]);
 		expect(
 			rgbOf(a!.inks[i]!).every((v) => v >= 230),
-			`past line ${i} dims white, not in its part`
+			`past line ${i} is white, not in its part`
 		).toBe(false);
+		expect(alphaOf(a!.inks[i]!), `past line ${i} stays fully lit, ${a!.inks[i]}`).toBe(1);
 	}
-	expect(a!.inks[a!.at - 1], 'the two parts dim in different colours').not.toBe(a!.inks[a!.at - 2]);
+	expect(a!.inks[a!.at - 1], 'the two parts stay in different colours').not.toBe(a!.inks[a!.at - 2]);
 });
 
 /** Frames of a word's finish at 1920 with the page's transitions slowed 10x, so each one shows. */

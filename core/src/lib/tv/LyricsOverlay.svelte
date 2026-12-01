@@ -751,19 +751,20 @@
 	.lyrics.hl-line .row.current {
 		color: var(--reel-line);
 	}
-	/* A sung line passes and dims in its own sung colour (#1681): its duet part's, else the singer's, or in line mode
-	   the line's (cream when unverified). The chorus keeps the room's tint; `off` and plain-text lines stay white. */
+	/* A sung line stays FULLY lit in its own sung colour, undimmed (owner, #1681): its duet part's, else the singer's,
+	   or in line mode the line's (cream when unverified). The last lit word is the current one; `off` and plain-text
+	   lines were never lit, so they dim as before. */
 	.lyrics.hl-word .row.current.wiped:not(.chorus) {
 		color: var(--reel-done);
 	}
-	.lyrics.hl-word .row.past.wiped:not(.chorus) {
-		color: color-mix(in srgb, var(--line-part, var(--reel-singer)) 20%, transparent);
+	.lyrics.hl-word .row.past.wiped {
+		color: var(--line-part, var(--reel-singer));
 	}
-	.lyrics.hl-line .row.past:not(.chorus) {
-		color: color-mix(in srgb, var(--line-part, var(--reel-line)) 20%, transparent);
+	.lyrics.hl-line .row.past {
+		color: var(--line-part, var(--reel-line));
 	}
-	.lyrics.hl-line.unverified .row.past:not(.chorus) {
-		color: color-mix(in srgb, var(--reel-line) 20%, transparent);
+	.lyrics.hl-line.unverified .row.past {
+		color: var(--reel-line);
 	}
 	.word {
 		position: relative;

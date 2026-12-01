@@ -157,12 +157,18 @@ test('P38 · "Chorus" before each chorus, its rows in the room gold, the singer 
 	if (colours.active) expect(rgba(colours.active), 'the active word keeps the singer').not.toBe(rgba(GOLD));
 	await frame(tv, testInfo, 'tv-1920-chorus');
 
-	// The verse after: colour eases back, and the chorus behind it is past, in dim gold.
+	// The verse after: colour eases back, and the chorus behind it is past, fully lit in the colour its words were sung
+	// in, the singer's, like the verse before it (owner, #1681).
 	await expect(tv.locator(SEL.lyricsRowCurrent)).toContainText(/Verse \d line 1/, { timeout: 15_000 });
-	const past = tv.locator('.lyrics .row.chorus.past').last();
-	await expect
-		.poll(async () => rgba(await past.evaluate((el) => getComputedStyle(el).color)))
-		.toBe('255, 223, 122, 0.2');
+	const inkOf = async (sel: string) =>
+		rgba(
+			await tv
+				.locator(sel)
+				.last()
+				.evaluate((el) => getComputedStyle(el).color)
+		);
+	await expect.poll(() => inkOf('.lyrics .row.chorus.past')).toBe(await inkOf('.lyrics .row.past:not(.chorus)'));
+	expect(await inkOf('.lyrics .row.chorus.past'), 'a sung chorus stays lit').toMatch(/, 1$/);
 	await expect(tv.locator('.lyrics .row.current')).not.toHaveClass(/chorus/);
 	await frame(tv, testInfo, 'tv-1920-after');
 
