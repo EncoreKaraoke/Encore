@@ -223,28 +223,29 @@ async function sungPhone(
 async function keptPhone(browser: Browser, world: World, cleanup: (fn: () => Promise<unknown>) => void, width: number) {
 	const page = await sungPhone(browser, world, cleanup, width);
 	await page.goto('/settings/you');
-	await page.getByRole('button', { name: 'Keep me', exact: true }).click();
-	await expect(page.getByRole('heading', { name: /is kept on this phone/ })).toBeVisible();
+	await page.getByRole('switch', { name: 'Keep on this phone' }).click();
+	await expect(page.getByRole('switch', { name: 'Keep on this phone' })).toBeChecked();
 	return page;
 }
 
 function keepMe(width: number): Make {
 	return (browser, world, cleanup) => ({
 		name: `phone-keep-me-${width}`,
-		what: `Phone ${width}: Keep me tapped after a first song; the offer gives way to "<name> is kept on this phone" (a cut)`,
+		what: `Phone ${width}: Keep turned on after a first song; the switch flips and the check and account keys appear (a cut)`,
 		stepMs: 33,
 		scale: 1,
 		columns: 5,
 		open: async (opts) => {
 			const page = await sungPhone(browser, world, cleanup, width, opts);
 			await page.goto('/settings/you');
-			await expect(page.getByRole('button', { name: 'Keep me', exact: true })).toBeVisible();
+			await expect(page.getByRole('switch', { name: 'Keep on this phone' })).not.toBeChecked();
 			await page.evaluate(() => document.fonts.ready.then(() => true));
 			return page;
 		},
-		trigger: (page) => page.getByRole('button', { name: 'Keep me', exact: true }).click(),
+		trigger: (page) => page.getByRole('switch', { name: 'Keep on this phone' }).click(),
 		subject: '#kept',
-		observe: (page) => page.evaluate(() => ({ kept: !!document.querySelector('#kept') }))
+		observe: (page) =>
+			page.evaluate(() => ({ kept: document.getElementById('keep-me')?.getAttribute('aria-checked') === 'true' }))
 	});
 }
 
@@ -340,12 +341,12 @@ function deleteMeDialog(width: number): Make {
 			const page = await asSinger(browser, world, opts, kept, width);
 			await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
 			await page.goto('/settings/you');
-			await expect(page.getByRole('button', { name: 'Delete me' })).toBeVisible();
+			await expect(page.getByRole('switch', { name: 'Keep on this phone' })).toBeChecked();
 			await page.evaluate(() => document.fonts.ready.then(() => true));
 			return page;
 		},
 		trigger: async (page) => {
-			await page.getByRole('button', { name: 'Delete me' }).click();
+			await page.getByRole('switch', { name: 'Keep on this phone' }).click();
 			await page.locator('[role="alertdialog"]').waitFor({ state: 'attached' });
 		},
 		subject: '[role="alertdialog"]',

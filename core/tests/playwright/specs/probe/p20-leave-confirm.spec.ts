@@ -119,15 +119,13 @@ test('the confirm names no cost until the cost has answered', async ({ world }) 
 
 	// THE WINDOW. Number-free while unknown — and never the confident zero, which is the sentence the `?? 0`
 	// produced over this exact queue.
-	await expect(description).toHaveText(
-		"Any songs you have queued will be removed, and you'll need to rejoin to sing again."
-	);
+	await expect(description).toHaveText("Your queued songs are removed, and you'll need to rejoin to sing.");
 	// Enabled THROUGHOUT: disabling the only way out of the room while a GET is slow would be a worse defect
 	// than the one being fixed, and the pane's own "a failure cannot block" rule forbids it.
 	await expect(phone.getByRole('button', { name: 'Yes, leave' })).toBeEnabled();
 
 	// And the count still lands behind it, so the neutral copy is a window and not a replacement.
-	await expect(description).toHaveText("Your 1 queued song will be removed, and you'll need to rejoin to sing again.");
+	await expect(description).toHaveText("1 song removed. You'll need to rejoin to sing.");
 });
 
 // THE OPENING IS CENTRED ON EVERY FRAME, not only at rest. `encore-alert-in` once carried the centring

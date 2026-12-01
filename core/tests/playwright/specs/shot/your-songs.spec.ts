@@ -64,8 +64,8 @@ test('your songs: the empty box, a guest, and a kept person', async ({ world }, 
 		);
 
 		await theo.goto('/settings/you');
-		await theo.getByRole('button', { name: 'Keep me', exact: true }).click();
-		await expect(theo.getByRole('heading', { name: 'Theo is kept on this phone' })).toBeVisible();
+		await theo.getByRole('switch', { name: 'Keep on this phone' }).click();
+		await expect(theo.getByRole('switch', { name: 'Keep on this phone' })).toBeChecked();
 		await both(
 			theo,
 			async () => {

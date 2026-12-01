@@ -82,7 +82,7 @@ test('a kept phone cold-loads the join screen with no layout shift (#1399)', asy
 	}
 	await theo.goto('/settings/you');
 	const kept = theo.waitForResponse((r) => r.url().endsWith('/api/me/person') && r.request().method() === 'POST');
-	await theo.getByRole('button', { name: 'Keep me', exact: true }).click();
+	await theo.getByRole('switch', { name: 'Keep on this phone' }).click();
 	expect((await kept).status()).toBe(200);
 	await theo.getByRole('button', { name: 'Leave the room' }).click();
 	await theo.getByRole('button', { name: 'Yes, leave' }).click();

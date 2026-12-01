@@ -28,8 +28,8 @@ test('Theo adds a login, logs in on another phone, and logs that phone out', asy
 		await theo.goto('/');
 		await singOnce(theo, 'caroline');
 		await theo.goto('/settings/you');
-		await theo.getByRole('button', { name: 'Keep me', exact: true }).click();
-		await expect(theo.getByRole('heading', { name: 'Theo is kept on this phone' })).toBeVisible();
+		await theo.getByRole('switch', { name: 'Keep on this phone' }).click();
+		await expect(theo.getByRole('switch', { name: 'Keep on this phone' })).toBeChecked();
 
 		// Keep this account: the sheet suggests the name, and Save turns the button into the username.
 		await theo.getByRole('button', { name: 'Log in on other phones' }).click();

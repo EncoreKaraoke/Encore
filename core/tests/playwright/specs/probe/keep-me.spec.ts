@@ -6,14 +6,15 @@ import { queueReady, readySong, singOnce } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 import type { Page } from '@playwright/test';
 
-const KEEP = (name: string) => `Keep ${name} for next time`;
+/** The one Keep toggle on You (#1468): offered unchecked after a first song, checked once kept. */
+const keepSwitch = (phone: Page) => phone.getByRole('switch', { name: 'Keep on this phone' });
 
-/** Tap Keep me and wait for the server's answer: the heading paints first, before the device cookie is set (#1310). */
+/** Turn Keep on and wait for the server's answer: the switch flips first, before the device cookie is set (#1310). */
 async function keepMe(phone: Page): Promise<void> {
 	const kept = phone.waitForResponse((r) => r.url().endsWith('/api/me/person') && r.request().method() === 'POST');
-	await phone.getByRole('button', { name: 'Keep me', exact: true }).click();
+	await keepSwitch(phone).click();
 	expect((await kept).status()).toBe(200);
-	await expect(phone.getByRole('heading', { name: /is kept on this phone/ })).toBeVisible();
+	await expect(keepSwitch(phone)).toBeChecked();
 }
 
 /** Open the host's Reset confirm for `name`: a click on the server-rendered button before hydration opens nothing. */
@@ -46,17 +47,16 @@ test('Keep me after the first song, back in one tap, and gone after Delete me', 
 		const theo = await world.openPhone('Theo');
 		await theo.goto('/settings/you');
 		await expect(theo.getByRole('button', { name: 'Leave the room' })).toBeVisible();
-		await expect(theo.getByText(KEEP('Theo'))).toHaveCount(0);
+		await expect(keepSwitch(theo)).toHaveCount(0);
 
 		await readySong(world, theo, 'caroline');
 		await theo.goto('/');
 		await singOnce(theo, 'caroline');
 
 		await theo.goto('/settings/you');
-		await expect(theo.getByRole('heading', { name: KEEP('Theo') })).toBeVisible();
+		await expect(keepSwitch(theo)).not.toBeChecked();
 		expect(await theo.locator('[role="dialog"], [role="alertdialog"]').count()).toBe(0);
 		await keepMe(theo);
-		await expect(theo.getByRole('heading', { name: 'Theo is kept on this phone' })).toBeVisible();
 		const cookies = await theo.context().cookies();
 		const device = cookies.find((c) => c.name === 'encore_device');
 		expect(device?.httpOnly).toBe(true);
@@ -127,13 +127,15 @@ test('Keep me after the first song, back in one tap, and gone after Delete me', 
 		await expect(stranger.locator(SEL.nameInput)).toBeVisible();
 		await stranger.context().close();
 
-		// Delete me: confirmed in a dialog, then this phone forgets Theo and is not welcomed back.
+		// Keep off: confirmed in a dialog, and Don't delete leaves the switch on; then Yes, and this phone forgets Theo.
 		await theo.goto('/settings/you');
-		await theo.getByRole('button', { name: 'Delete me' }).click();
+		await keepSwitch(theo).click();
 		await expect(theo.locator('[role="alertdialog"]')).toContainText('You stay in the room tonight');
+		await theo.getByRole('button', { name: "Don't delete" }).click();
+		await expect(keepSwitch(theo)).toBeChecked();
+		await keepSwitch(theo).click();
 		await theo.getByRole('button', { name: 'Yes, delete me' }).click();
-		await expect(theo.getByRole('heading', { name: 'Theo is kept on this phone' })).toHaveCount(0);
-		await expect(theo.getByText(KEEP('Theo'))).toHaveCount(0);
+		await expect(keepSwitch(theo)).toHaveCount(0);
 		expect((await theo.context().cookies()).some((c) => c.name === 'encore_device')).toBe(false);
 		await leaveAndRescan(theo, world.code);
 		await expect(theo.locator(SEL.nameInput)).toBeVisible();
@@ -237,7 +239,7 @@ test("the host's Reset phones signs out every phone of a kept person, and they c
 		await world.joinAs(theo, 'Theo');
 		await singOnce(theo, 'caroline');
 		await theo.goto('/settings/you');
-		await expect(theo.getByRole('heading', { name: KEEP('Theo') })).toBeVisible();
+		await expect(keepSwitch(theo)).not.toBeChecked();
 		await copy.context().close();
 		await host.context().close();
 	} finally {
@@ -314,8 +316,7 @@ test('"I\'m someone else" on a kept phone joins as a new guest and leaves the ph
 		expect((await ana.request.get('/api/me').then((r) => r.json())).singer.displayName).toBe('Borrower');
 		// A borrowed kept phone offers nothing about Keep me, and Ana is still kept on it.
 		await ana.goto('/settings/you');
-		await expect(ana.getByText(KEEP('Borrower'))).toHaveCount(0);
-		await expect(ana.getByRole('heading', { name: /is kept on this phone/ })).toHaveCount(0);
+		await expect(keepSwitch(ana)).toHaveCount(0);
 		const preview = await ana.request.get(`/api/room-preview?code=${world.code}`).then((r) => r.json());
 		expect(preview.returning?.displayName).toBe('Ana');
 	} finally {

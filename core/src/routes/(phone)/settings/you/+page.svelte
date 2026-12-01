@@ -13,12 +13,13 @@
 	import { Input } from '$lib/components/ui/input';
 	import * as Field from '$lib/components/ui/field';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
-	import { leaveCostSentence, type LeaveCost } from '$lib/phrasing/leave-cost-sentence';
+	import { leaveCostBadge, leaveCostSentence, type LeaveCost } from '$lib/phrasing/leave-cost-sentence';
 	import { room } from '$lib/stores/room';
 	import type { PublicSinger } from '$lib/contract';
-	import Spotlight from '$lib/ui/Spotlight.svelte';
+	import { Badge } from '$lib/components/ui/badge';
 	import { Switch } from '$lib/components/ui/switch';
 	import Icon from '$lib/ui/Icon.svelte';
+	import SettingsMark from '$lib/ui/SettingsMark.svelte';
 	import { resolve } from '$app/paths';
 
 	interface KeepState {
@@ -351,85 +352,86 @@
 	   $lib/phrasing so that unknown arm can be asserted without mounting anything; leave-cost-sentence.ts carries the
 	   reasoning for why the `?? 0` that used to be here was the defect. */
 	const leaveWarning = $derived(leaveCostSentence(leaveCost));
+	const leaveBadge = $derived(leaveCostBadge(leaveCost));
 </script>
 
 <SettingsScope scope={SETTINGS_SCOPES.you} back={{ href: closeTo, label: 'Back to the remote' }}>
-	<!-- First, so the offer sits above the fold at 320x568 and its answer lands where the tap was. Offered only after a
-			first song, never as a modal. -->
-	{#if keep.canKeep}
-		<Spotlight title="Keep {savedName} for next time" colour={savedColour}>
-			<p class="keep-copy">Your name and colour come back on this phone. No email, no password.</p>
-			<Button size="block" onclick={keepMe}>Keep me</Button>
-		</Spotlight>
-	{:else if keep.kept}
-		<!-- FLAT SECTIONS (#1159), drawn by the shell's row rules, as on the party scope. The scope is stated once, in the
-			header's scope line. -->
+	<!-- ONE KEEP TOGGLE (#1468), first so it sits above the fold at 320x568, offered only after a first song: on keeps
+			you and a check says so; off asks first, as it deletes you everywhere. -->
+	{#if keep.canKeep || keep.kept}
 		<section class="settings-section" id="kept" aria-labelledby="kept-h">
-			<h2 class="grouphead" id="kept-h">{savedName} is kept on this phone</h2>
+			<h2 class="grouphead" id="kept-h">{savedName}</h2>
 			<div class="rows">
-				<p class="keep-copy">Next time, one tap and you're in.</p>
-				<!-- A row holds each button, so the row's padding never reaches the button's own. -->
-				<div>
-					<Button variant="secondary" size="block" onclick={openAccount}>
-						<svg
-							viewBox="0 0 24 24"
-							aria-hidden="true"
-							style="width:1.15em;height:1.15em;margin-inline-end:.4em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"
-						>
-							<path
-								d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"
-							/>
-							<circle cx="16.5" cy="7.5" r=".5" />
-						</svg>
-						{username ? `${username} · Change password` : 'Log in on other phones'}
-					</Button>
-				</div>
-				{#if keep.otherPhones > 0}
+				<label class="check" for="keep-me">
+					<span class="kept-label">
+						{#if keep.kept}<span class="kept-mark"><Icon name="check" /></span>{/if}Keep on this phone
+					</span>
+					<Switch
+						id="keep-me"
+						checked={keep.kept && !confirmingDelete}
+						onCheckedChange={(on) => (on ? keepMe() : (confirmingDelete = true))}
+					/>
+				</label>
+				{#if keep.kept}
+					<!-- A row holds each button, so the row's padding never reaches the button's own. -->
 					<div>
-						<Button variant="secondary" size="block" onclick={signOutOthers}>
-							Sign out {keep.otherPhones === 1 ? 'the other phone' : `${keep.otherPhones} other phones`}
+						<Button variant="secondary" size="block" onclick={openAccount}>
+							<svg
+								viewBox="0 0 24 24"
+								aria-hidden="true"
+								style="width:1.15em;height:1.15em;margin-inline-end:.4em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"
+							>
+								<path
+									d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"
+								/>
+								<circle cx="16.5" cy="7.5" r=".5" />
+							</svg>
+							{username ? `${username} · Change password` : 'Log in on other phones'}
 						</Button>
 					</div>
-				{/if}
-				<!-- Log out first: the everyday way off a borrowed phone, above the one that can't be undone. -->
-				{#if username}
-					<AlertDialog.Root bind:open={confirmingLogout}>
-						<AlertDialog.Trigger>
-							{#snippet child({ props })}
-								<div><Button {...props} variant="ghost" size="block">Log out</Button></div>
-							{/snippet}
-						</AlertDialog.Trigger>
+					{#if keep.otherPhones > 0}
+						<div>
+							<Button variant="secondary" size="block" onclick={signOutOthers}>
+								Sign out {keep.otherPhones === 1 ? 'the other phone' : `${keep.otherPhones} other phones`}
+							</Button>
+						</div>
+					{/if}
+					<!-- Log out first: the everyday way off a borrowed phone, above the one that can't be undone. -->
+					{#if username}
+						<AlertDialog.Root bind:open={confirmingLogout}>
+							<AlertDialog.Trigger>
+								{#snippet child({ props })}
+									<div><Button {...props} variant="ghost" size="block">Log out</Button></div>
+								{/snippet}
+							</AlertDialog.Trigger>
+							<AlertDialog.Content>
+								<AlertDialog.Header>
+									<AlertDialog.Title>Log out?</AlertDialog.Title>
+									<AlertDialog.Description>This phone forgets {savedName} and leaves the room.</AlertDialog.Description>
+								</AlertDialog.Header>
+								<AlertDialog.Footer>
+									<AlertDialog.Cancel variant="ghost">Stay</AlertDialog.Cancel>
+									<AlertDialog.Action variant="destructive" onclick={logOut}>Log out</AlertDialog.Action>
+								</AlertDialog.Footer>
+							</AlertDialog.Content>
+						</AlertDialog.Root>
+					{/if}
+					<AlertDialog.Root bind:open={confirmingDelete}>
 						<AlertDialog.Content>
 							<AlertDialog.Header>
-								<AlertDialog.Title>Log out?</AlertDialog.Title>
-								<AlertDialog.Description>This phone forgets {savedName} and leaves the room.</AlertDialog.Description>
+								<AlertDialog.Title>Delete {savedName}?</AlertDialog.Title>
+								<AlertDialog.Description>
+									Your name, color and past nights are removed from every phone. You stay in the room tonight as a
+									guest.
+								</AlertDialog.Description>
 							</AlertDialog.Header>
 							<AlertDialog.Footer>
-								<AlertDialog.Cancel variant="ghost">Stay</AlertDialog.Cancel>
-								<AlertDialog.Action variant="destructive" onclick={logOut}>Log out</AlertDialog.Action>
+								<AlertDialog.Cancel variant="ghost">Don't delete</AlertDialog.Cancel>
+								<AlertDialog.Action variant="destructive" onclick={deleteMe}>Yes, delete me</AlertDialog.Action>
 							</AlertDialog.Footer>
 						</AlertDialog.Content>
 					</AlertDialog.Root>
 				{/if}
-				<AlertDialog.Root bind:open={confirmingDelete}>
-					<AlertDialog.Trigger>
-						{#snippet child({ props })}
-							<div><Button {...props} variant="ghost" size="block">Delete me</Button></div>
-						{/snippet}
-					</AlertDialog.Trigger>
-					<AlertDialog.Content>
-						<AlertDialog.Header>
-							<AlertDialog.Title>Delete {savedName}?</AlertDialog.Title>
-							<AlertDialog.Description>
-								Your name, colour and past nights are removed from every phone. You stay in the room tonight as a guest.
-							</AlertDialog.Description>
-						</AlertDialog.Header>
-						<AlertDialog.Footer>
-							<AlertDialog.Cancel variant="ghost">Don't delete</AlertDialog.Cancel>
-							<AlertDialog.Action variant="destructive" onclick={deleteMe}>Yes, delete me</AlertDialog.Action>
-						</AlertDialog.Footer>
-					</AlertDialog.Content>
-				</AlertDialog.Root>
 			</div>
 		</section>
 	{/if}
@@ -452,12 +454,7 @@
 
 			<!-- `taken` is DELIBERATELY empty: the pips mean "somebody in the room holds this", and this page's load carries
 					no occupancy, so an invented list would draw pips at nobody. -->
-			<ColourRing
-				bind:value={colour}
-				label="Your color"
-				hint="How you'll spot yourself in the queue and on the TV."
-				taken={[]}
-			/>
+			<ColourRing bind:value={colour} label="Your color" taken={[]} />
 
 			<!-- ONE COMMIT CONTROL FOR THIS SCOPE, and its label says which of its two jobs it is doing. There used to
 					be a second: this `Save` plus a panel-level `Done`, both the `default` variant, so from the first
@@ -501,7 +498,15 @@
 						{nights.year.nights === 1 ? 'night' : 'nights'} · {songs(nights.year.songs)}
 					</p>
 					{#if nights.year.mostSung?.title}
-						<p class="hint">Most sung: {nights.year.mostSung.title}, {nights.year.mostSung.times} times</p>
+						<!-- Most sung (#1468): the title and a ×n badge, as Your songs draws it. -->
+						<p class="most">
+							<span class="vh">Most sung:</span><span class="most-title">{nights.year.mostSung.title}</span>
+							<Badge
+								><span aria-hidden="true">×{nights.year.mostSung.times}</span><span class="vh"
+									>, {nights.year.mostSung.times} times</span
+								></Badge
+							>
+						</p>
 					{/if}
 				</div>
 			{/if}
@@ -521,11 +526,15 @@
 				</p>
 			{/if}
 			<div>
+				<!-- The lock (#1468): only you see them. -->
 				<label class="check" for="keep-nights">
-					Keep my nights
+					<span class="kept-label"
+						>Keep my nights<span class="lock"><SettingsMark name="lock" /></span><span class="vh"
+							>, only you see them</span
+						></span
+					>
 					<Switch id="keep-nights" checked={nights.recording} onCheckedChange={setRecording} />
 				</label>
-				<p class="hint">Only you can see them. Off, and no new songs are kept.</p>
 			</div>
 			{#if nights.list.length}
 				<AlertDialog.Root bind:open={confirmingForget}>
@@ -571,7 +580,10 @@
 						<AlertDialog.Title>Leave the room?</AlertDialog.Title>
 						<!-- The DESCRIPTION, never a second role="alert" COPY OF ITSELF: alertdialog already announces this on
 								open, so mirroring it into a live region would say it twice. -->
-						<AlertDialog.Description>{leaveWarning}</AlertDialog.Description>
+						<AlertDialog.Description>
+							{#if leaveBadge}<Badge variant="warn">{leaveBadge}</Badge>{/if}
+							{leaveWarning}
+						</AlertDialog.Description>
 						<!-- A DIFFERENT STATEMENT, and the one case that does need announcing: a refusal can only arrive
 								AFTER the open announcement, so it duplicates nothing, and without it a failed destructive action
 								would be silent on the non-visual channel while the button quietly went back to reading "Yes, leave".
@@ -676,9 +688,30 @@
 		color: var(--role-ink-dim);
 		font-weight: 400;
 	}
-	.hint {
-		margin: 0;
-		font-size: var(--ph-text-xs);
+	/* The Keep and Keep my nights labels: the words, then a mark that says what the switch is. */
+	.kept-label {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2xs);
+	}
+	.kept-mark {
+		display: inline-flex;
+		color: var(--ok);
+	}
+	.lock {
+		display: inline-flex;
 		color: var(--role-ink-dim);
+	}
+	.most {
+		display: flex;
+		align-items: center;
+		gap: var(--space-xs);
+		margin: 0;
+		min-width: 0;
+	}
+	.most-title {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 </style>

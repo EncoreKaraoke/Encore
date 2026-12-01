@@ -1818,7 +1818,7 @@ When a picker's name and value do not fit (a long value at 320) the select wraps
 ellipsising (`field-sizing: content` sizes it to its value where supported). One value is still wider than a 320
 row on its own line: the machine's "Forced alignment (word timings)" ends in an ellipsis there, as it did, more cut,
 inside the old card. Each scope has at most one lit surface, in the idle Spotlight look (`.spot`): the party's
-`Ready for tonight`, the guest's host-only box, and the You scope's Keep me `Spotlight`.
+`Ready for tonight` and the guest's host-only box. The You scope has none since Keep became a switch (#1468).
 
 **Badges, not sentences (#1468).** Ready for tonight is a checklist mark and a `green/total` count badge (red when a
 row is red, amber until every row is green), read from the same `readyRows` that page shows; the room load adds that
@@ -1882,13 +1882,12 @@ the Processing stats door. The You scope runs Keep me (the offer, or the kept se
 then its doors: The party, Party stats, Processing stats. **Every scope's doors sit outside its inert panel**
 (`SettingsScope`'s `doors` snippet), so a guest on a locked scope can still open each one (#1586).
 
-**KEEP ME IS OFFERED, NEVER ASKED.** After a guest's first song (and never before), the You scope opens on one
-ringed Spotlight in their colour, "Keep Ana for next time", with one Keep me button. It comes first so it sits above
-the fold at 320x568, and it is never a modal and never interrupts. Once kept, the same slot holds a plain section, so
-the tap's answer lands where the tap was: "Ana is kept on this phone", with "Sign out the other phone(s)"
-when there are any and "Delete me" behind an `alertdialog`, which says what goes (name, colour, past nights, on
-every phone) and that the guest stays in the room tonight. Each tap shows its outcome at once and rolls back with
-one line on a refusal. A phone kept for someone else (borrowed) offers nothing. The now-line nudge the proposal
+**KEEP ME IS OFFERED, NEVER ASKED.** After a guest's first song (and never before), the You scope opens on a section
+headed with their name and one **Keep on this phone** switch (#1468). It comes first so it sits above the fold at
+320x568, and it is never a modal and never interrupts. On, a check shows by the label and the account keys appear
+under it ("Sign out the other phone(s)" when there are any). Off asks first, in an `alertdialog` that says what goes
+(name, color, past nights, on every phone) and that the guest stays in the room tonight; Don't delete leaves it on.
+Each tap shows its outcome at once and rolls back with one line on a refusal. A phone kept for someone else (borrowed) offers nothing. The now-line nudge the proposal
 also names waits for the Spotlight now-line (#1171). Server rules: docs/SERVER.md#kept-people.
 
 **THE ADVANCED DOOR IS REAL.** The machine scope's Re-processing section holds the upgrade chain behind one
@@ -1945,8 +1944,8 @@ Copying the keying here would key a statement to nothing.
 
 **THE CONFIRM STATES A PRICE, so it may not state one it has not been told.** `Leave the room` is the one guest
 action with no undo, and its dialog carries two separate statements. The first is the cost, built by
-`leaveCostSentence` in `$lib/phrasing` from `GET /api/leave`: a KNOWN count is named ("Your 3 queued songs will be
-removed"), and a count that has not arrived — in flight, or dead — gets the number-free sentence instead, because
+`leaveCostBadge` and `leaveCostSentence` in `$lib/phrasing` from `GET /api/leave`: a KNOWN count is a badge
+("3 songs" removed, #1468), and a count that has not arrived — in flight, or dead — gets no badge and the number-free line, because
 `null` is unknown and not zero. A `?? 0` there asserted the cheapest possible price for the irreversible action,
 permanently when the GET failed; and since `role="alertdialog"` announces its description AT MOUNT and that
 description is not a live region, the screen-reader path heard the zero on every open at any latency and never
@@ -2001,7 +2000,7 @@ so no phone route pays for it up front.
   password; on success the phone reads the room preview again and joins as the kept person, as Welcome back does.
 - **You, kept:** **Log in on other phones** opens the sheet with the name as a suggested username; Save turns the
   button into **{username} · Change password**, which asks for the current password too and signs out the other
-  phones. **Log out** (with a login only) sits above Delete me, confirms, forgets this phone and leaves the room.
+  phones. **Log out** (with a login only) confirms, forgets this phone and leaves the room.
 - **Copy:** labels only, no helper line. The server's sentence shows as it comes ("Wrong username or password.").
   The server says that one sentence for a wrong password and a locked account alike (no enumeration), so from the
   third wrong try in a row the sheet adds "Five wrong tries lock this login for a minute.", counted on the phone: an owner
@@ -2018,18 +2017,18 @@ so no phone route pays for it up front.
 Proposal 29, PR 3. The phone's half of [Your night](SERVER.md#your-night), and only ever the caller's own.
 
 - **Where.** The You scope has a "Your nights" card: each night, newest first, as "Wednesday, Nov 25 · 2 songs",
-  the **Keep my nights** switch (`PATCH /api/me/nights`), and **Delete my history** behind one confirm
+  the **Keep my nights** switch with a lock (only you see them) (`PATCH /api/me/nights`), and **Delete my history** behind one confirm
   (`DELETE /api/me/nights`). Each tap shows its outcome at once and rolls back with one line on a refusal, as Keep
   me does. A night opens `/settings/you/nights/:id`. The switch sends one PATCH at a time; a second tap while one
   is out is sent once it answers, so the last tap wins. After Delete my history, focus moves to the switch.
-- **Your year.** Above the list, once a night is in it: "Your 2026", "12 nights · 30 songs", and "Most sung: Mayday,
-  4 times" from two times up (`year` from [GET /api/me/nights](SERVER.md#your-night)). "This year" is the phone's:
+- **Your year.** Above the list, once a night is in it: "Your 2026", "12 nights · 30 songs", and the most-sung title
+  with a ×4 badge from two times up (`year` from [GET /api/me/nights](SERVER.md#your-night)). "This year" is the phone's:
   the load counts it in the zone this phone last sent (`encore_tz`), else the core's, and the page asks again with
   `?tz=` only when the phone's zone differs, which after the first visit it no longer does. So around New Year
   the block does not appear or vanish after the first paint. Delete my history zeroes it with the list, and a
   refused one puts back the phone's numbers. Your own counts only, never beside anyone else's.
 - **The story.** A few slides in your colour, one fact each (`$lib/night-story.ts` decides which are true): the
-  cover ("2 songs", when, and "3rd night in a row" from two nights in a row up, from `streak`), your loudest song when anyone cheered, and the setlist with each song's cheers and
+  cover (your dot and name, "2 songs", a time chip, and "3rd night in a row" from two nights in a row up, from `streak`), your loudest song when anyone cheered, and the setlist with each song's cheers and
   key, plus "You like it 2 keys down" when more than half the songs were shifted. A turn that would not play is not
   a song sung, here or in the list's count. Nothing compares you with another singer.
 - **Moving through it.** The right half of the slide is Next, the left half Back: two real buttons, so a keyboard

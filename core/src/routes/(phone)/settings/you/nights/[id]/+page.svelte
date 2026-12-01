@@ -98,9 +98,10 @@
 	{#key at}
 		<div class="slide" data-slide={slide.kind}>
 			{#if slide.kind === 'cover'}
-				<p class="kick">{data.name}, here's your night</p>
+				<!-- A singer dot and a time chip (#1468): who and when, with no sentence. -->
+				<p class="kick who"><span class="dot" style:background={data.colour}></span>{data.name}</p>
 				<h1 class="hero">{plural(slide.songs, 'song', 'songs')}</h1>
-				<p class="sub">{data.from} to {data.to}</p>
+				<p class="when"><span class="chip">{data.from} – {data.to}</span></p>
 				{#if data.streak}<p class="sub">{data.streak}</p>{/if}
 			{:else if slide.kind === 'loudest'}
 				<p class="kick">The room loved</p>
@@ -244,6 +245,31 @@
 		margin-top: var(--step-8);
 		font-size: var(--type-title);
 		font-weight: 600;
+	}
+	.who {
+		display: flex;
+		align-items: center;
+		gap: var(--step-8);
+	}
+	/* The singer's own colour on their own flood, so a ring in the ink keeps it visible. */
+	.dot {
+		flex: none;
+		width: 0.6em;
+		height: 0.6em;
+		border-radius: var(--radius-pill);
+		box-shadow: 0 0 0 2px var(--on-spot);
+	}
+	.when {
+		margin-top: var(--step-12);
+	}
+	.chip {
+		display: inline-block;
+		padding: var(--step-4) var(--step-12);
+		border: 2px solid color-mix(in srgb, var(--on-spot) 40%, transparent);
+		border-radius: var(--radius-pill);
+		font-size: var(--type-meta);
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
 	}
 	.list {
 		margin: var(--step-24) 0 0;

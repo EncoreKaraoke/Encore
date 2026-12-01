@@ -91,7 +91,11 @@ test('opening the confirm clears BOTH statements before the dialog mounts', () =
 
 test('the description is the phrasing module, with no `?? 0` left anywhere in the route', () => {
 	expect(youPage).toContain('const leaveWarning = $derived(leaveCostSentence(leaveCost));');
-	expect(youPage).toContain('<AlertDialog.Description>{leaveWarning}</AlertDialog.Description>');
+	expect(youPage).toContain('const leaveBadge = $derived(leaveCostBadge(leaveCost));');
+	// The badge (#1468) and the line, both in the description the alertdialog announces at mount.
+	expect(youPage).toMatch(
+		/<AlertDialog\.Description>\s*\{#if leaveBadge\}<Badge variant="warn">\{leaveBadge\}<\/Badge>\{\/if\}\s*\{leaveWarning\}\s*<\/AlertDialog\.Description>/
+	);
 	// The exact expression that turned "not known yet" into a confident zero, and the sentence it produced.
 	expect(youPage).not.toContain('queuedCount ?? 0');
 	expect(youPage).not.toContain('no songs queued');
