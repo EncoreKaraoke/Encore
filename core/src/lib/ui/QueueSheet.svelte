@@ -5,7 +5,7 @@
 	   THE HEAD IS COMPACT, someone else's song: its title a step up and the singer's mic in their colour, Pause and
 	   Skip for everyone. RESTART IS THE SINGER'S, in your card on the Queue below. On your own song the head gives way
 	   to that card, which holds the song, the clock and the transport (`own`); the host keeps it for the seek bar. */
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { formatClock, formatRemaining, progressFraction } from '$lib/clock';
 	import { swipe } from '$lib/ui/swipe';
@@ -51,7 +51,7 @@
 	const showHead = $derived(!!title && !(own && children && !onseek));
 	let headH = $state(0);
 	let settleFrom = $state(0);
-	let hadHead = showHead;
+	let hadHead = untrack(() => showHead);
 	$effect.pre(() => {
 		if (hadHead && !showHead) settleFrom = headH;
 		hadHead = showHead;

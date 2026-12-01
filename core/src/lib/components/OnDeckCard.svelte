@@ -131,7 +131,9 @@
 		</p>
 		<!-- YOUR SONG'S CLOCK (#1558): the card is the now-playing block on your turn, so the sheet has none above it. -->
 		{#if up && durationSec > 0}
-			<div class="bar" aria-hidden="true"><i style:transform="scaleX({progressFraction(shownSec, durationSec) ?? 0})"></i></div>
+			<div class="bar" aria-hidden="true">
+				<i style:transform="scaleX({progressFraction(shownSec, durationSec) ?? 0})"></i>
+			</div>
 			<p class="clock">
 				<span class="elapsed">{formatClock(shownSec)}</span>
 				<span class="remain">{formatRemaining(shownSec, durationSec)}</span>
