@@ -198,7 +198,6 @@ def test_every_table_counter_reads_right_from_one_to_ten(counter: str, n: int) -
     ("line", "as_on_main"),
     [
         # Irregular counters outside the table, numbers past 10: the plain digit main read, never a guess.
-        ("4日の朝", "4ka no asa"),
         ("3本の花", "3pon no hana"),
         ("12月の雪", "12 gatsu no yuki"),
         ("2の夢", "2 no yume"),
@@ -218,8 +217,8 @@ def test_a_digit_outside_the_table_reads_as_it_did_on_main(line: str, as_on_main
         ("2つが絡まる 2人が滅びる", "Futatsu ga karamaru futari ga horobiru"),  # two forms, one line
         ("ZQXA 2つ", "ZQXA 2tsu"),  # a lyric already holding the placeholder reads as main did
         # Neighbours stay apart: another counted digit, a plain digit, a particle cutlet would glue on.
-        ("3月9日", "Sangatsu 9ka"),
-        ("10月10日", "Juugatsu 10ka"),
+        ("3月9日", "Sangatsu kokonoka"),
+        ("10月10日", "Juugatsu tooka"),
         ("1つ2つ3つ", "Hitotsu futatsu mittsu"),
         ("1人1人", "Hitori hitori"),
         ("2人とも", "Futari tomo"),
@@ -230,6 +229,58 @@ def test_a_line_with_a_table_form_is_read_whole(line: str, expected: str) -> Non
     if find_spec("cutlet") is None:
         pytest.skip("cutlet is not installed: the `romanize` extra is optional by design")
     assert romanize.romanization_of(line, romanize.build_romanizer("ja")) == expected
+
+
+#: Each day the table reads, as a speaker says it, written here independently of the module's table (#1592).
+SPOKEN_DAYS = {
+    2: "futsuka",
+    3: "mikka",
+    4: "yokka",
+    5: "itsuka",
+    6: "muika",
+    7: "nanoka",
+    8: "youka",
+    9: "kokonoka",
+    10: "tooka",
+    14: "juuyokka",
+    20: "hatsuka",
+    24: "nijuuyokka",
+}
+
+
+@pytest.mark.parametrize("n", sorted(SPOKEN_DAYS))
+def test_a_day_count_reads_as_its_day(n: int) -> None:
+    if find_spec("cutlet") is None:
+        pytest.skip("cutlet is not installed: the `romanize` extra is optional by design")
+    said = romanize.romanization_of(f"{n}日の朝", romanize.build_romanizer("ja"))
+    assert said == SPOKEN_DAYS[n].capitalize() + " no asa"
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("3月9日", "Sangatsu kokonoka"),  # the song title the issue names
+        ("１０月２０日", "Juugatsu hatsuka"),  # full-width digits
+        ("1月1日の朝", "Ichigatsu tsuitachi no asa"),  # the 1st as a date, after a month
+        ("3日目の夜", "Mikkame no yoru"),  # a suffix stays on its word
+    ],
+)
+def test_a_date_reads_whole(line: str, expected: str) -> None:
+    if find_spec("cutlet") is None:
+        pytest.skip("cutlet is not installed: the `romanize` extra is optional by design")
+    assert romanize.romanization_of(line, romanize.build_romanizer("ja")) == expected
+
+
+@pytest.mark.parametrize("line", ["1日だけ", "11日の朝", "31日の夜", "100日"])
+def test_a_day_the_table_cannot_read_safely_is_left_to_cutlet(line: str) -> None:
+    """`1日` alone may be "one day" (ichinichi) or "the 1st" (tsuitachi), and 11-31 bar three are regular
+    readings the table does not carry: each reads exactly as the plain romanizer reads it."""
+    if find_spec("cutlet") is None:
+        pytest.skip("cutlet is not installed: the `romanize` extra is optional by design")
+    import cutlet  # noqa: PLC0415
+
+    plain = romanize.romanization_of(line, lambda text: str(cutlet.Cutlet().romaji(text)))
+    assert romanize.romanization_of(line, romanize.build_romanizer("ja")) == plain
 
 
 def test_a_marker_the_romanizer_loses_falls_back_to_the_plain_reading() -> None:

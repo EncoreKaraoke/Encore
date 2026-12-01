@@ -156,6 +156,25 @@ COUNTED_READINGS: Mapping[str, list[str]] = {
     ).split(),
 }
 _COUNTED = re.compile(r"(?<![0-9０-９])(10|１０|[1-9１-９])(?![0-9０-９])([つ人月])(目)?")
+#: A day of the month's reading (#1592): 2-10 and the three irregular days past them; every other day stays as
+#: before. `1日` is "tsuitachi" only as a date, right after a month (`1月1日`); alone it may be "ichinichi"
+#: (one day, `1日だけ`), which the table cannot tell apart, so it reads as before.
+DAY_READINGS: Mapping[int, str] = {
+    1: "tsuitachi",
+    2: "futsuka",
+    3: "mikka",
+    4: "yokka",
+    5: "itsuka",
+    6: "muika",
+    7: "nanoka",
+    8: "youka",
+    9: "kokonoka",
+    10: "tooka",
+    14: "juuyokka",
+    20: "hatsuka",
+    24: "nijuuyokka",
+}
+_DAY = re.compile(r"(?<![0-9０-９])([0-9０-９]{1,2})(?![0-9０-９])日(目)?")
 _ASCII_DIGITS = str.maketrans("０１２３４５６７８９", "0123456789")
 _HOLD = "ZQX"  # + A..Z: a placeholder cutlet carries through as written; a lyric holding it reads as before
 
@@ -171,13 +190,23 @@ def _with_counted_readings(romanizer: Romanizer | None) -> Romanizer | None:
         # passes through, so proper nouns keep their capital and neighbours stay apart (#1559).
         readings: list[str] = []
 
-        def hold(m: re.Match[str]) -> str:
-            reading = COUNTED_READINGS[m[2]][int(m[1].translate(_ASCII_DIGITS)) - 1]
-            readings.append(reading + ("me" if m[3] else ""))
+        def held_as(reading: str) -> str:
+            readings.append(reading)
             return f" {_HOLD}{chr(ord('A') + len(readings) - 1)} "
 
-        held = _COUNTED.sub(hold, text, count=26)
-        if not readings or _HOLD in text:
+        def hold(m: re.Match[str]) -> str:
+            reading = COUNTED_READINGS[m[2]][int(m[1].translate(_ASCII_DIGITS)) - 1]
+            return held_as(reading + ("me" if m[3] else ""))
+
+        def hold_day(m: re.Match[str]) -> str:
+            n = int(m[1].translate(_ASCII_DIGITS))
+            # The day pass runs first, on the raw line, so a month before it is still the character 月.
+            if n not in DAY_READINGS or (n == 1 and text[m.start() - 1 : m.start()] != "月"):
+                return m[0]
+            return held_as(DAY_READINGS[n] + ("me" if m[2] else ""))
+
+        held = _COUNTED.sub(hold, _DAY.sub(hold_day, text, count=26), count=26)
+        if not readings or len(readings) > 26 or _HOLD in text:
             return inner(text)
         said = inner(held)
         for i, reading in enumerate(readings):
