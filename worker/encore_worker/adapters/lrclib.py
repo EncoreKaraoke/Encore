@@ -17,7 +17,7 @@ from collections.abc import Sequence
 
 from encore_worker.adapters.ratelimit import RateLimiter
 from encore_worker.domain.document import Segment
-from encore_worker.domain.lyrics.clean import clean_segments
+from encore_worker.domain.lyrics.clean import clean_line, clean_segments
 
 BASE_URL = "https://lrclib.net/api/get"
 
@@ -199,11 +199,12 @@ def parse_lrc(text: str) -> tuple[Segment, ...]:
 
     events.sort(key=lambda event: event[0])
     # ONE LYRIC PER STAMP: a sheet pairing each line with a translation on the same stamp keeps the first, the
-    # original in file order (the sort is stable), or the translation takes every line's span (#1582).
+    # original in file order (the sort is stable), or the translation takes every line's span (#1582). Only a
+    # line the cleaner keeps claims its stamp, or a `♪` first on a stamp would take the lyric down with it.
     lyric_stamps: set[float] = set()
     kept: list[tuple[float, str | None, tuple[_Run, ...]]] = []
     for event in events:
-        if event[1] is not None:
+        if event[1] is not None and clean_line(event[1]):
             if event[0] in lyric_stamps:
                 continue
             lyric_stamps.add(event[0])

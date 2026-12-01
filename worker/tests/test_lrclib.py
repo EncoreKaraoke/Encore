@@ -163,6 +163,15 @@ def test_the_first_line_on_a_stamp_wins_wherever_it_sits_in_the_file() -> None:
     assert [c["text"] for c in cues] == ["first", "second"]
 
 
+def test_a_decoration_line_does_not_claim_its_stamp() -> None:
+    """A `♪` first on a stamp is cleaned away later; claiming the stamp, it took the sung line with it."""
+    cues = parse_lrc("[00:01.00]♪\n[00:01.00] real lyric\n[00:05.00] next\n")
+    assert [(c["start"], c.get("end"), c["text"]) for c in cues] == [
+        (1.0, 5.0, "real lyric"),
+        (5.0, None, "next"),
+    ]
+
+
 def test_one_line_on_several_stamps_still_repeats() -> None:
     """`[a][b]chorus` is one line sung twice, not a pair: each of its stamps keeps it."""
     cues = parse_lrc("[00:01.00][00:09.00] chorus\n[00:05.00] verse\n")

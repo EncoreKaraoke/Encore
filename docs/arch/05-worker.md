@@ -719,8 +719,10 @@ word timing ([`04-alignment.md`](04-alignment.md) §5.3).
 and the translation the whole line, so the TV sang the translation. After the sort, which is stable, the
 **first** lyric on a stamp is kept and the rest dropped. File order, not script detection: the parser does not
 know the song's language, a script test misreads songs that mix scripts (Korean with English, Japanese with
-romaji), and these sheets put the original first. A boundary on the same stamp is kept, and one line on
-several stamps (`[a][b]chorus`) still repeats.
+romaji), and these sheets put the original first. Only a line that survives `clean_line` claims its stamp:
+a `♪` or other decoration first on a stamp is cleaned away later, and claiming would take the sung line behind
+it down too. A boundary on the same stamp is kept, and one line on several stamps (`[a][b]chorus`) still
+repeats.
 
 Four consequences of fix 3 that each closed a defect of their own:
 
