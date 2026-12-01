@@ -61,7 +61,7 @@ test('less text at 320 with 200% text: offline, and Ready only with no maker', a
 	await expect(phone.locator(SEL.readyOnly)).toBeVisible({ timeout: 20_000 });
 	await big();
 	await expect.poll(() => phone.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
-	await expect(phone.locator(SEL.search)).toHaveAttribute('placeholder', /Search a song/);
+	await expect(phone.locator(SEL.search)).toHaveAttribute('placeholder', 'Search');
 	expect((await phone.locator('.field-slot').boundingBox())!.width).toBeGreaterThan(250);
 	await shot(phone, testInfo, 'ready-only-320-200');
 });
