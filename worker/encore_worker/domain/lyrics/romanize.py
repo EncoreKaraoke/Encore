@@ -84,19 +84,16 @@ def romanization_of(text: str, romanizer: Romanizer | None) -> str | None:
 
 @cache
 def build_romanizer(language_code: str, script: str = "") -> Romanizer | None:
-    """The backend for `language_code`, built ONCE per process, or None when its package is absent.
+    """The display backend for `language_code`, built ONCE per process (uroman loads for ~2 s), or None.
 
-    `script` is the TEXT's own dominant non-Latin script, and it decides for every script
-    `language.SCRIPT_LANGUAGES` cannot name a language for: `detect` answers `ENGLISH` for those, which has
-    no backend, so uroman's UNIVERSAL tables read them with no language code (docs/arch/04-alignment.md
-    §11.2). Built once because uroman spends ~2 s loading its tables and cutlet loads a MeCab dictionary,
-    against microseconds a line afterwards. Pure: the same code answers the same backend on a replay.
+    `script` is the text's dominant non-Latin script, read by uroman's universal tables where no language
+    can be named for it (docs/arch/04-alignment.md §11.2).
     """
     match BACKENDS.get(language_code):
         case "pypinyin":
             return _pypinyin()
         case "cutlet":
-            return _cutlet()
+            return _with_counted_readings(_cutlet())
         case "rr":
             return korean.revised_romanization
         case "uroman":
@@ -107,13 +104,12 @@ def build_romanizer(language_code: str, script: str = "") -> Romanizer | None:
 
 @cache
 def build_transliterator(language_code: str) -> Romanizer | None:
-    """`build_romanizer`'s TARGET-side twin: the same backends, but plain ASCII with no tone marks.
-
-    For the romanised target sequence MMS_FA reads (XA-20, `units._transliterated`), whose vocabulary is 26
-    letters and an apostrophe. The published `romanization` field never comes from here (XA-19).
-    """
+    """`build_romanizer`'s TARGET-side twin, for the sequence MMS_FA reads (XA-20): untouched by any
+    display-only reading. The published `romanization` field never comes from here (XA-19)."""
     if BACKENDS.get(language_code) == "pypinyin":
         return _pypinyin(toned=False)
+    if BACKENDS.get(language_code) == "cutlet":  # plain cutlet: the kanji-numeral reading is display-only
+        return _cutlet()
     if BACKENDS.get(language_code) == "rr":  # the target and every recorded bench row read uroman's Korean
         return _uroman(UROMAN_CODES[language_code])
     return build_romanizer(language_code)
@@ -150,12 +146,42 @@ def _cutlet() -> Romanizer | None:
     return romanize
 
 
-def _uroman(code: str | None) -> Romanizer | None:
-    """Every other non-Latin script, through uroman's universal tables. Apache-2.0.
+#: A counted 1-10's reading, for these counters only: counter readings are irregular (`4月` is shigatsu,
+#: `6つ` muttsu), no spelling cutlet reads gets all of them, and a wrong one is worse than a digit.
+COUNTED_READINGS: Mapping[str, list[str]] = {
+    "つ": "hitotsu futatsu mittsu yottsu itsutsu muttsu nanatsu yattsu kokonotsu too".split(),
+    "人": "hitori futari sannin yonin gonin rokunin shichinin hachinin kyuunin juunin".split(),
+    "月": (
+        "ichigatsu nigatsu sangatsu shigatsu gogatsu rokugatsu shichigatsu hachigatsu kugatsu juugatsu"
+    ).split(),
+}
+_COUNTED = re.compile(r"(?<![0-9０-９])(10|１０|[1-9１-９])(?![0-9０-９])([つ人月])")
+_ASCII_DIGITS = str.maketrans("０１２３４５６７８９", "0123456789")
 
-    `code` selects one language's rules; None asks for the universal tables alone, which is the honest
-    answer for a script this module can name no language for.
-    """
+
+def _with_counted_readings(romanizer: Romanizer | None) -> Romanizer | None:
+    """`romanizer`, reading each `COUNTED_READINGS` form from the table and the rest of the line as before."""
+    if romanizer is None:
+        return None
+    inner = romanizer
+
+    def romanize(text: str) -> str:
+        if not _COUNTED.search(text):
+            return inner(text)
+        parts, at = [], 0
+        for m in _COUNTED.finditer(text):
+            reading = COUNTED_READINGS[m[2]][int(m[1].translate(_ASCII_DIGITS)) - 1]
+            parts += [inner(text[at : m.start()]), reading]
+            at = m.end()
+        parts.append(inner(text[at:]))
+        said = " ".join(p.strip()[:1].lower() + p.strip()[1:] for p in parts if p.strip())
+        return re.sub(r" ([,.!?])", r"\1", said[:1].upper() + said[1:])
+
+    return romanize
+
+
+def _uroman(code: str | None) -> Romanizer | None:
+    """Every other non-Latin script, through uroman (Apache-2.0); `code` None reads the universal tables."""
     try:
         import uroman  # noqa: PLC0415
     except ImportError:

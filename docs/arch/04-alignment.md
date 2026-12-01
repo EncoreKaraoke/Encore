@@ -1383,8 +1383,15 @@ and the choice between them was a licence question before it was an accuracy one
 script this project never measured still prints something readable. A test pins the two tables equal, so a
 new routable language cannot be added without a backend. `ko` is the exception: its display line is
 Revised Romanization from this repo's stdlib `korean.py` (proposal 46), measured in `test_korean_rr.py`,
-while its alignment target keeps uroman so XA-20 and the recorded bench rows do not move. For the other
-languages this is a reading aid, not a claim.
+while its alignment target keeps uroman so XA-20 and the recorded bench rows do not move. `zh` pinyin
+**keeps its tone marks** on the display line (`yuè liàng`) for readability, by the owner's ruling on
+proposal 46; only the target is untoned. One more display-only reading (proposal 46): `ja` reads a
+**counted 1-10 as words** for the counters つ, 人 and 月 only, so `2つ` and `4月` read
+`futatsu` and `shigatsu` rather than `2tsu` and `4 gatsu`. The readings come from an explicit table
+(`COUNTED_READINGS`), because counter readings are irregular and no spelling cutlet reads gets them all right;
+every other digit reads as before, since a wrong word is worse than a plain digit. The lyric is untouched. The `ja`
+target stays plain cutlet, digits and all, and `test_the_alignment_target_is_unchanged_from_main` pins both
+targets to main's. For the other languages this is a reading aid, not a claim.
 
 **Core joins CJK without spaces.** The reel put one space between every word, which spelled a Japanese line
 out character by character — a published CJK word document is timed per character or per token. `wordGap`
