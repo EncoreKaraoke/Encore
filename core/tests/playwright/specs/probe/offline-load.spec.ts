@@ -54,3 +54,21 @@ for (const path of ['/', '/queue']) {
 		if (path === '/') await frame(maya, testInfo, 'back-online');
 	});
 }
+
+test('#1637 · a guest who never joined, loaded with /api/me unreachable, lands on the join screen when it answers', async ({
+	browser,
+	world
+}) => {
+	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: world.baseURL });
+	const guest = await ctx.newPage();
+	try {
+		await guest.route('**/api/me', (r) => r.abort('internetdisconnected'));
+		await guest.goto('/');
+		await expect(guest.locator(SEL.npStripOffline)).toBeVisible({ timeout: 6_000 });
+		await guest.unroute('**/api/me');
+		await expect(guest.locator(SEL.joinCard), 'the guest never got the join screen').toBeVisible({ timeout: 10_000 });
+		await expect(guest.locator(SEL.dock), 'a dock stayed on the join screen').toHaveCount(0);
+	} finally {
+		await ctx.close();
+	}
+});

@@ -935,10 +935,12 @@ goes through `RoomLink.command`, which is one `WsClient.send` with no pending le
 lost.** The strip's offline cue says only "Reconnecting…" because that is the one sentence true of both, and
 `--warn` rather than `--danger` because a dropped socket self-heals on the next backoff tick.
 
-**A tab LOADED offline gets the same dock** (#1637). It never learns who it is, so it stays on `RoomPending`'s
-"Can't reach the party", and once that shows (`status === 'unreachable'`, after `UNREACHABLE_AFTER_MS`) the dock
-shows too, saying "Reconnecting…". Back online, `/api/me` answers and the tab fills in by itself.
-`probe/offline-load.spec.ts` covers Songs and the Queue.
+**A tab LOADED offline gets the same dock and the same one cue** (#1637). It never learns who it is, so it stays
+on `RoomPending`'s grey rows. Once `/api/me` has gone unanswered for `UNREACHABLE_AFTER_MS` (`status ===
+'unreachable'`, which sets `offline`), the dock shows, saying "Reconnecting…", and `RoomPending` adds only its
+hint, "Check you're on the party Wi-Fi.", the one thing a guest can do. It doesn't repeat the cue. Back online,
+`/api/me` answers and the tab fills in by itself; a guest who never joined gets the join screen with no dock.
+`probe/offline-load.spec.ts` covers Songs, the Queue and the never-joined guest.
 
 `RoomLink.command` returns the boolean `WsClient.send` has always returned. `false` means the socket was absent
 or its `readyState` was not OPEN, so the server never heard it. **Every call site reads it** — three today, all on

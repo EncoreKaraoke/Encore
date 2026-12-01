@@ -34,8 +34,8 @@ are the ones that carry the room, and each of those is ruled: a deliberate, name
 
 - **Phone:** opening the app, joining, searching and adding a song all fit their budgets on a mid-range phone. A
   wait that usually ends in under 300 ms shows **nothing**: no spinner, no skeleton. A longer one shows a
-  placeholder shaped like what is coming. A wait past 3 s says in words what is happening (3 s before "Can't reach
-  the party").
+  placeholder shaped like what is coming. A wait past 3 s says in words what is happening (3 s before the dock's
+  "Reconnecting…").
 - **TV:** audio starts under the "Now singing" card within 300 ms, so there is no dead air. The lyrics reel holds
   60 fps during a song on the TV the room actually uses.
 - **We choose** fewer bytes and fewer round trips **over** richer payloads (`queue:sync` went from 810 KB to 28 KB
@@ -184,7 +184,7 @@ route (#1246). The toaster's code and styles load with the first toast, through 
 | Skip → new song's audio running                     | ≤ 300 ms                                  | 43 (26–83)       | –             | `<audio>` element state only; WebAudio audibility is not proven            |
 | Skip → lyrics back                                  | the ruled 2.5 s hold                      | 2608 (2551–2681) | –             | ceremony, not lag                                                          |
 | Natural song end → next card                        | ≤ 300 ms after the last line              | **unmeasured**   |               | only skips were measured                                                   |
-| Link lost → "Can't reach the party"                 | 3 s (ruled)                               | **unmeasured**   |               | the timer is in `core/src/lib/stores/room.ts`                              |
+| Link lost → the dock's "Reconnecting…"              | 3 s (ruled)                               | **unmeasured**   |               | the timer is in `core/src/lib/stores/room.ts`                              |
 | Lyrics reel frame rate on a real TV                 | 60 fps, 0 dropped in a 10 s window        | **unmeasured**   |               | headless with no GPU drops 0–81 frames per 2.6 s, so it cannot answer this |
 | Any row, on a real phone on Wi-Fi                   | the same targets                          | **unmeasured**   |               |                                                                            |
 
@@ -199,6 +199,6 @@ here. Paths are under `core/src/`.
 | "Now singing" card fade-in              | 400 ms (`--motion-slow`) | `lib/tv/TvTakeover.svelte`                               | ruled                                                    |
 | TV attract phrase fade                  | 600 ms                   | `lib/tv/TvAttract.svelte`                                | ruled: a screen nobody is acting on                      |
 | Try again acknowledgement               | 1.5 s hold               | `RETRY_ACK_MS` in `lib/components/ProcessingCard.svelte` | ruled: Try again answers at once with "Trying again…"    |
-| Link lost → "Can't reach the party"     | 3 s                      | `lib/stores/room.ts`                                     | ruled                                                    |
+| Link lost → the dock's "Reconnecting…"  | 3 s                      | `lib/stores/room.ts`                                     | ruled                                                    |
 | Pending indicator grace                 | 300 ms                   | `PENDING_GRACE_MS` in `lib/stores/room.ts`               | the pattern tenet 2 asks every indicator to follow       |
 | Sing-tab and `/library` search debounce | 150 ms                   | `routes/(phone)/+page.svelte`, `routes/(phone)/library/+page.svelte`     | **not yet ruled**: about 75% of keystroke → result today |

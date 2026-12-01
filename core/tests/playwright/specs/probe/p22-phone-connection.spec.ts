@@ -4,7 +4,7 @@
 //   1. A blip at page load is not "not joined". `connect()` read ANY failure of /api/me as a guest, so a phone that
 //      reloaded while it was still finding the Wi-Fi landed on "Room code" with no dock and stayed there until a
 //      manual reload, and a second join minted "Maya 2". Only a 401 means not joined now: the tab shows its own grey
-//      rows, says "Can't reach the party" after 3 s, and lands back where it was when /api/me answers. A captive
+//      rows, the dock says "Reconnecting…" after 3 s, and it lands back where it was when /api/me answers. A captive
 //      portal's 200 page counts as unreachable too, not as an answer.
 //   2. A cold load of /queue never says "Nothing queued yet" over a queue that has songs in it. `me` arrives before
 //      the socket's first `queue:sync`, and the empty state was not gated on the sync.
@@ -109,8 +109,7 @@ for (const [what, answer] of Object.entries(UNREACHABLE)) {
 			await phone.goto(path);
 			// The live region's words; a hidden copy beside them holds their box (#1481).
 			const live = phone.locator(`${SEL.roomPending} .msg > [role="status"]`);
-			await expect(live.getByText(SEL.unreachable)).toBeVisible({ timeout: 6_000 });
-			await expect(live.getByText("Check you're on the party Wi-Fi.")).toBeVisible();
+			await expect(live.getByText("Check you're on the party Wi-Fi.")).toBeVisible({ timeout: 6_000 });
 			// The dock is there too, saying Reconnecting, so the phone is never left with nothing to tap (#1637).
 			await expect(phone.locator(SEL.npStripOffline)).toBeVisible();
 			await phone.waitForTimeout(5_000 - 3_500);

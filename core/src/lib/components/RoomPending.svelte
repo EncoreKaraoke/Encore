@@ -1,6 +1,6 @@
 <!-- THE TAB BEFORE THE PHONE KNOWS IT IS IN THE ROOM: grey rows where the tab's list will be, and no join form,
-	because only a 401 from /api/me proves a guest is out (`RoomLink.status`). After UNREACHABLE_AFTER_MS of asking it
-	says so above the rows — still asking, and the tab fills in by itself when the party answers. -->
+	because only a 401 from /api/me proves a guest is out (`RoomLink.status`). After UNREACHABLE_AFTER_MS of asking the
+	dock says "Reconnecting…" (#1637) and this says the one thing to do; the tab fills in by itself when the party answers. -->
 <script lang="ts">
 	import SkeletonRows from '$lib/ui/SkeletonRows.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
@@ -9,9 +9,6 @@
 </script>
 
 {#snippet words(shown: boolean)}
-	<p class="title">
-		{#if shown}Can't reach the party. Trying again…{/if}
-	</p>
 	<p class="hint">
 		{#if shown}<Icon name="wifi" /> Check you're on the party Wi-Fi.{/if}
 	</p>
@@ -45,19 +42,11 @@
 	.ghost {
 		visibility: hidden;
 	}
-	.title,
 	.hint {
 		display: flex;
 		align-items: center;
 		gap: var(--space-xs);
 		margin: 0;
-	}
-	.title {
-		color: var(--warn);
-		font-size: var(--ph-text-base);
-		font-weight: 600;
-	}
-	.hint {
 		color: var(--ink-dim);
 		font-size: var(--ph-text-sm);
 	}
