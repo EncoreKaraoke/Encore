@@ -13,14 +13,15 @@ test('the join ring is absent until "change", then opens, picks and reopens', as
 		await expect(page.locator(SEL.colourRing), 'no ring before "change"').toHaveCount(0);
 
 		const change = page.locator(SEL.colourChange);
-		const before = await change.innerText();
+		// The swatch names its colour in its accessible name (#1468), not in visible text.
+		const before = (await change.getAttribute('aria-label')) ?? '';
 		await change.click();
 		const dialog = page.getByRole('dialog');
 		await expect(dialog).toBeVisible();
 		await page.locator(SEL.colourRing).press('End');
 		await dialog.getByRole('button', { name: 'Done' }).click();
 		await expect(dialog).toBeHidden();
-		await expect(change, 'the pick reached the row').not.toHaveText(before);
+		await expect(change, 'the pick reached the row').not.toHaveAttribute('aria-label', before);
 
 		await change.click();
 		await expect(dialog, 'a second "change" opens it again').toBeVisible();

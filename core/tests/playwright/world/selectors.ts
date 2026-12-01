@@ -42,7 +42,7 @@ export const SEL = {
 	nameInput: 'input[placeholder^="e.g."]',
 	/** One `role="slider"` over 48 stops: a driver picks with `Home`/`End`/arrows, there is nothing to click. */
 	colourRing: '.colour-ring',
-	/** "Your color <name> · change": opens the ring's dialog on the join screen. */
+	/** The colour swatch ("Your color, <name>: change"): opens the ring's dialog on the join screen. */
 	colourChange: '.join-card button.colour',
 	/** The join screen's one Spotlight card, holding the code and then the name. */
 	joinCard: '.join-card',

@@ -1648,12 +1648,14 @@ never held back for it (#1171).
 accent, then in the colour you will sing in), drawn inline, because these panes have no headline for `<Spotlight>`
 and ring in the accent before a colour is chosen. A kept phone's card is the component itself (below). The code,
 then the name, fill the same card, and the CTA is the card's last row, right under
-the field it acts on. It is `position: sticky; bottom: 0` on the card's own fill, so with the keyboard up (which
-`app.html`'s `interactive-widget=resizes-content` turns into a shorter layout viewport) it rides just above the
-keyboard: at 320x568 the keyboard leaves 308 px, and without the rule the button sat 60-118 px below it.
-`join-keyboard-reach` holds it fully on screen at 320x308. Start singing is filled in your colour, inked in
-that stop's certified `on_fill`. **The colour waits behind "change"**: a row reads "Your color Aqua · change" and
-opens the ring in a modal `<dialog>` with a Done button, on its own surface (`--card2`, one step above the card) over
+the field it acts on. While an input has focus it is `position: sticky; bottom: 0` on the card's own fill, so
+with the keyboard up (which `app.html`'s `interactive-widget=resizes-content` turns into a shorter layout
+viewport) it rides just above the keyboard: at 320x568 the keyboard leaves 308 px, and without the rule the button
+sat 60-118 px below it. `join-keyboard-reach` holds it fully on screen at 320x308. At rest it stays in flow, and its
+label may wrap, because at 320 with 200% text a sticky, unwrapped button covered the colour row (#1635). Start
+singing is filled in your colour, inked in that stop's certified `on_fill`. **The colour waits behind its swatch**
+(#1468): a swatch with an edit mark, named "Your color, Aqua: change", opens the ring in a modal `<dialog>` with a
+Done button, on its own surface (`--card2`, one step above the card) over
 a `--scrim-strong` backdrop, so picking moves nothing on the page and the ring no longer
 outsizes the name field. The dialog and its ring mount on the first "change", not with the card, so the QR's first
 render to the name field pays nothing for them (#1320; `join-ring-lazy` holds it). The colour is a suggestion until the ring is touched, and an untouched one is never sent.
@@ -1662,8 +1664,8 @@ render to the name field pays nothing for them (#1320; `join-ring-lazy` holds it
 under SC 3.3.8, and the scan path is what makes this screen conformant. There is nonetheless NO scan affordance
 on the code pane, deliberately: that pane is unreachable for anyone who scanned, since a scanned QR resolves and
 opens the identity pane directly, and a camera row would be inoperable anyway — the app is served from a
-plain-http LAN origin and `navigator.mediaDevices` is secure-context gated. What that costs is the NARRATION: the
-SC 3.3.8 argument still rests on the QR existing on the television, but it is no longer stated on this screen. A
+plain-http LAN origin and `navigator.mediaDevices` is secure-context gated. The SC 3.3.8 argument rests on the QR
+existing on the television, and the code pane's QR mark (an image, never a button) is what states it there. A
 deliberate ruling; revisit it here if the conformance claim needs re-making.
 
 What the two panes put on state and markup:
@@ -1690,8 +1692,10 @@ What the two panes put on state and markup:
 
 The top bar is Sing's own `PhoneHeader` with the name end empty (#1466), on both panes, so the wordmark sits where
 Sing's does and joining moves nothing in it (`shot/top-bar` compares the boxes at 390, 320 and 320 with 200% text).
-The centred hero wordmark that flew to the bar on the identity pane is gone with its own header. Under the bar, the
-code pane's lede sits on the column's gutter.
+The centred hero wordmark that flew to the bar on the identity pane is gone with its own header. The code pane has
+no lede: the TV's QR stands as a mark at the end of the "Room code" line, named "Or scan the QR on the TV" (on
+the label's line, so the boxes keep the card's full width at 320 with 200% text), and the
+identity pane says who is here as a row of their dots, with the room sentence kept for a screen reader (#1468).
 
 THE GATE'S PLACEMENT IS ONE DECISION IN ONE PLACE, and that place is this component's stylesheet: below
 `--bp-md` the gate fills its host; from 768 up `.app-shell:has(.join-main)` centres a 420px column. Because the gate has two hosts, the host is NEUTRALISED rather than trusted —
@@ -1708,7 +1712,7 @@ resolved, then grew around the identity pane: half the growth moved the whole ga
 the spinner to 420px, so a scan from 768 up shifted its layout (CLS 0.04-0.05, in about 4 loads in 5 on a kept
 phone). With a code in the URL, `.join-main.scanned` takes its full 420px, and its card slot (`.pane-slot`) the
 tallest identity pane's height (a new guest's card, 354px with its Log in button), from the first frame. The card grows downward inside a
-slot that never moves. The lost-session line ("You're not in the room any more") sits above the slot rather than
+slot that never moves. The lost-session line (a warn "Signed out" badge, #1468) sits above the slot rather than
 inside the reserve, so a tab still on the scan link when its session goes holds still too (#1408). A kept phone's
 shorter Spotlight sits at the top of the slot. The typed path keeps the shrink-wrapped column CLAIM 7 centres.
 `probe/kept-phone-cold-cls` holds CLS at 0 at 1280, with the CPU slowed, for a kept phone (40 loads), a scanned new

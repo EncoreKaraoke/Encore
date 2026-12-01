@@ -17,7 +17,7 @@ import { DEMO_LIBRARY } from '../../world/seed';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
 
-const LOST = "You're not in the room any more. Join again to sing.";
+const LOST = 'Signed out';
 // Media for the PR, only when asked for: `P20_SHOTS=/dir`.
 const SHOTS = process.env.P20_SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -52,7 +52,7 @@ async function leaveFrom(tab: Page): Promise<void> {
 	await tab.waitForURL((u) => u.pathname === '/');
 }
 
-/** The tab that tapped Leave: the join screen with no "not in the room any more" line, as on main. Read twice, the
+/** The tab that tapped Leave: the join screen with no "Signed out" badge, as on main. Read twice, the
  *  second time well past the server's close and a re-check, so a late line cannot slip in after the first look. */
 async function leaverSeesPlainJoin(tab: Page): Promise<void> {
 	await expect(tab.locator(SEL.joinColumn).first()).toBeVisible();

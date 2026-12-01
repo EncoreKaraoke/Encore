@@ -8,7 +8,7 @@
 // THE RESERVE ITSELF (#1408). The column's card slot reserves a scanned NEW guest's card, the tallest pane; a kept
 // phone's is shorter, so the test above cannot see that card outgrow it. The second test loads a scanned new guest and
 // fails when its card is taller than the slot. The third forces the one path that put a line above the card: a tab
-// still on the scan link when the session goes, which shows "You're not in the room any more" over the pane.
+// still on the scan link when the session goes, which shows the "Signed out" badge over the pane.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { readySong, singOnce } from '../../world/actors';
@@ -182,7 +182,7 @@ test('a scanned tab that loses its session shows the lost line with no layout sh
 		await other.getByRole('button', { name: 'Yes, leave' }).click();
 		await other.waitForURL((u) => u.pathname === '/');
 		await other.close();
-		await expect(maya.getByText("You're not in the room any more", { exact: false })).toBeVisible({
+		await expect(maya.getByText('Signed out', { exact: true })).toBeVisible({
 			timeout: 30_000
 		});
 		runs.push({ round: i + 1, ...(await shiftsUntil(maya, maya.getByLabel('Your name'), since)) });
