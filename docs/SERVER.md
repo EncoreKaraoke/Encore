@@ -877,8 +877,14 @@ as the same person. There is no email, no password and no signup screen.
 - **An ended night's name** (a rotating returning join, Reset phones, Sign out other phones, Delete me): the night's sockets stop counting
   (`PresenceTracker.endSession`), and its name stays held while it has a queued or playing turn, so a new guest
   cannot join under the name that turn waits under. Once the turn has played or been removed, the name is free
-  at once, with no grace window, since nobody can come back as that night. The owner rejoining meanwhile gets the
-  usual "That name is taken" and picks another.
+  at once, with no grace window, since nobody can come back as that night. Someone else rejoining meanwhile gets
+  the usual "That name is taken".
+- **Turns follow a proven return** (proposal 30 v2, PR 1). A returning join on the current device token (one that
+  rotates) frees the name from the person's own ended nights in that room and hands their queued turns to tonight's
+  night, in place, with their key, guide and holds (`AuthoritativeState.handOverQueued`), then re-syncs the room. While
+  one of those nights is singing, nothing moves and the join gets "That name is taken" as before. A grace retry, a
+  typed name and anyone else's turns never move: the device token is the only proof, the same one that already ends
+  the person's other nights.
 - **Nothing reaches the room.** `publicSinger` strips `sessionToken`, `roomId` and `personId` from every wire
   projection: rosters, `singer:joined`, `/api/me` and the settings loads. The TV learns nothing about accounts.
 

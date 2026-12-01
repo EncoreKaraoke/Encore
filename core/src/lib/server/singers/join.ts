@@ -78,14 +78,38 @@ export function roomMembership(app: EncoreApp, roomId: string): { here: Member[]
 /**
  * Scoped to MEMBERSHIP, not the table: `singers` is append-only and file-backed, so an unqualified unique
  * check claims a name FOREVER. Membership returns the name to the pool once its owner is gone and holds it
- * through the grace window otherwise. `exceptId` is for a RENAME, so a re-capitalisation does not self-collide.
+ * through the grace window otherwise. `except` is a RENAME's own id, or a returning person's own nights.
  */
-export function assertNameFree(app: EncoreApp, roomId: string, name: string, exceptId?: string): void {
+export function assertNameFree(
+	app: EncoreApp,
+	roomId: string,
+	name: string,
+	except?: string | ReadonlySet<string>
+): void {
 	const key = nameKey(name);
+	const skip = (id: string) => (typeof except === 'string' ? id === except : !!except?.has(id));
 	// Through `roomMembership`, so the set this refuses from IS the set /api/room-preview describes.
 	const { here, away } = roomMembership(app, roomId);
-	const clash = [...here, ...away].some((s) => s.id !== exceptId && nameKey(s.displayName) === key);
+	const clash = [...here, ...away].some((s) => !skip(s.id) && nameKey(s.displayName) === key);
 	if (clash) throw new NameTakenError(name);
+}
+
+/**
+ * The person's earlier nights in this room whose queued turns a proven return takes over (docs/SERVER.md#kept-people).
+ * Empty while one of them is singing: the room is watching that turn, so the join waits for it as before. Only the
+ * active room's queue lives in `app.state`.
+ */
+function ownQueuedNights(app: EncoreApp, roomId: string, personId: string): Set<string> {
+	if (roomId !== app.activeRoomId) return new Set();
+	const mine = new Set(
+		app.singers
+			.byPerson(personId)
+			.filter((s) => s.roomId === roomId)
+			.map((s) => s.id)
+	);
+	const entries = app.state.entries.filter((e) => mine.has(e.singerId));
+	if (entries.some((e) => e.status === 'playing')) return new Set();
+	return new Set(entries.filter((e) => e.status === 'queued').map((e) => e.singerId));
 }
 
 /** Whether this singer still holds a turn — the thing that keeps their grace clock unstarted. */
@@ -139,13 +163,15 @@ export function doJoin(app: EncoreApp, input: JoinInput): JoinResult {
 			app.releaseSinger?.(s.id);
 		}
 	}
-	// In-room uniqueness: a name is free if no one still in THIS room holds it.
-	assertNameFree(app, room.id, name);
+	const takeover = input.personId && input.rotating ? ownQueuedNights(app, room.id, input.personId) : new Set<string>();
+	// In-room uniqueness: a name is free if no one still in THIS room holds it, the returning person's own nights aside.
+	assertNameFree(app, room.id, name, takeover);
 	// Resolved HERE, inside one synchronous handler, so phones that read the same room preview still get distinct
 	// colours: each join sees every join before it.
 	const color = resolveSingerColor(app, room.id, input.color);
 
 	const singer = app.singers.create(name, color, app.now(), room.id, input.personId ?? null);
+	if (takeover.size && app.state.handOverQueued(takeover, singer.id)) app.syncRoom?.();
 
 	// Registered RIGHT NOW (connect then disconnect, an away-ish state), so the name is held across the gap
 	// between this HTTP response and the WebSocket opening, without claiming a live socket. The real WS

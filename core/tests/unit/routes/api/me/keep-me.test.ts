@@ -406,7 +406,7 @@ test("a grace use by itself ends only its own idle night, not the owner's live o
 	expect(app.singers.bySessionToken(owner.values.get(SESSION_COOKIE))?.id).toBe(tonight.id);
 });
 
-test("an owner's return refused because a turn holds the name still rotates, so a copied device cookie can't come back", async () => {
+test("an owner's return takes back the turn a copied cookie's night holds, and rotates so the copy can't come back", async () => {
 	const { app, room } = installApp();
 	const owner = await keptPhone(app);
 	app.presence = new PresenceTracker();
@@ -420,16 +420,17 @@ test("an owner's return refused because a turn holds the name still rotates, so 
 	);
 	const before = owner.values.get(DEVICE_COOKIE)!;
 
-	const refused = await joinPost(event('/api/join', 'POST', owner, { returning: true, code: room.code }));
-	expect(refused.status).toBe(409);
+	const back = await joinPost(event('/api/join', 'POST', owner, { returning: true, code: room.code }));
+	expect(back.status).toBe(200);
 	expect(owner.values.get(DEVICE_COOKIE)).not.toBe(before);
 	expect(app.singers.bySessionToken(stolen.sessionToken)).toBeNull();
+	const { singer } = (await back.json()) as { singer: { id: string } };
+	expect(app.state.entries.map((e) => e.singerId)).toEqual([singer.id]);
 
-	// Past the grace the copy proves no one, even under another name; the owner still returns under one.
+	// Past the grace the copy proves no one, even under another name.
 	app.clock = T0 + ROTATION_GRACE_MS;
-	const back = { returning: true, code: room.code, displayName: 'Theo 2' };
-	expect((await joinPost(event('/api/join', 'POST', thief, back))).status).toBe(401);
-	expect((await joinPost(event('/api/join', 'POST', owner, back))).status).toBe(200);
+	const copy = { returning: true, code: room.code, displayName: 'Theo 2' };
+	expect((await joinPost(event('/api/join', 'POST', thief, copy))).status).toBe(401);
 });
 
 test("sign out other phones also kills an unused copy of this phone's own cookie", async () => {
