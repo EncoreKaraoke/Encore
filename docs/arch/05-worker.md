@@ -714,6 +714,14 @@ order — and stacked stamps guarantee it: `[00:12.00][01:05.00]` emits a 65 s c
 follows it in the file. An out-of-order series would be measured as `out_of_order` and refused as incoherent
 word timing ([`04-alignment.md`](04-alignment.md) §5.3).
 
+**One lyric per stamp (#1582).** Some sheets pair every line with a translation on the same stamp (LRCLIB
+1878757 for "Lemon" puts Vietnamese under each Japanese line). Kept both, each original got a zero-length span
+and the translation the whole line, so the TV sang the translation. After the sort, which is stable, the
+**first** lyric on a stamp is kept and the rest dropped. File order, not script detection: the parser does not
+know the song's language, a script test misreads songs that mix scripts (Korean with English, Japanese with
+romaji), and these sheets put the original first. A boundary on the same stamp is kept, and one line on
+several stamps (`[a][b]chorus`) still repeats.
+
 Four consequences of fix 3 that each closed a defect of their own:
 
 * **The A2 tags belong to the first stamp only.** `<mm:ss.xx>` is an **absolute** time, written beside the

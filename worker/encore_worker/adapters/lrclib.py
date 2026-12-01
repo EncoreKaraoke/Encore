@@ -163,7 +163,8 @@ def parse_lrc(text: str) -> tuple[Segment, ...]:
     """Timed lines from LRC-format lyrics, SORTED, with four parser defects fixed.
 
     An LRC carries STARTS only, so an end is interpolated from the next event and the last line gets none;
-    a line with no timestamp is dropped as metadata. The four fixes and the sort: docs/arch/05-worker.md §6.2.
+    a line with no timestamp is dropped as metadata, and a second lyric on a stamp (a translation) is dropped.
+    The four fixes, the sort and the one-lyric rule: docs/arch/05-worker.md §6.2.
     """
     offset_sec = 0.0
     #: `(time, body or None, its A2 runs)` — None is a boundary (fix 1), and the runs stay unresolved until
@@ -197,6 +198,17 @@ def parse_lrc(text: str) -> tuple[Segment, ...]:
             events.append((start, line_text, line_runs if position == 0 else ()))
 
     events.sort(key=lambda event: event[0])
+    # ONE LYRIC PER STAMP: a sheet pairing each line with a translation on the same stamp keeps the first, the
+    # original in file order (the sort is stable), or the translation takes every line's span (#1582).
+    lyric_stamps: set[float] = set()
+    kept: list[tuple[float, str | None, tuple[_Run, ...]]] = []
+    for event in events:
+        if event[1] is not None:
+            if event[0] in lyric_stamps:
+                continue
+            lyric_stamps.add(event[0])
+        kept.append(event)
+    events = kept
     out: list[Segment] = []
     for index, (start, spelled, runs) in enumerate(events):
         if spelled is None:
