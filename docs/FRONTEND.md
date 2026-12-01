@@ -1604,6 +1604,12 @@ plays and Keep come from `GET /api/library/sizes`, fetched only when Manage open
 `docs/SERVER.md#managing-the-library`. This is PR 1 of proposal 33. The proposal's own screens wait for the
 Spotlight Library step (#1434), so this UI stays minimal. Until then Library keeps the old card rows, with
 thumbnails, a "+" fill per row and uppercase eyebrows.
+**Same song? (PR 4):** with any likely pair (`GET /api/library/same-song`, read when Manage opens and after every
+change), `Same song? N` sits beside `Select all`. It opens `SameSong.svelte`, loaded on first Manage like `ManageRow`,
+above the rows. Each pair is a card with its two songs as choices, each with its source, length, size and plays.
+`Merge` is off until one is picked, so a merge is three taps: `Same song?`, the version to keep, `Merge`.
+`They're different` removes the pair and it never comes back. A merge toasts "Merged". There is no heading and no helper line,
+because the button and the choices say it. The server side is `docs/SERVER.md#same-song`.
 
 ### The join screen
 

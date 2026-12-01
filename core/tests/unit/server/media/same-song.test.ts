@@ -1,0 +1,182 @@
+// "Same song?" (proposal 33 PR 4): which songs pair, the merge that keeps their history, and "They're different".
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { eq } from 'drizzle-orm';
+import type { Media, QueueEntry, QueueOp } from '$lib/contract';
+import { readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
+import { likelyPairs, markDifferent, mergeSongs, moveHistory, songKey } from '$lib/server/media/same-song';
+import { migratedDb } from '$lib/server/db/test-db';
+import { performances, plays, savedSongs } from '$lib/server/db/schema';
+
+const NOW = 1_788_400_000_000;
+const song = (id: string, over: Partial<Media> = {}): Media => ({
+	id,
+	source: 'youtube',
+	sourceRef: `yt-${id}`,
+	title: 'Mr. Brightside',
+	artistCanonical: 'The Killers',
+	durationSec: 222,
+	stemStatus: 'ready',
+	instrumentalRef: `derived/stems/${id}-instrumental.flac`,
+	lyricsStatus: 'ready',
+	...over
+});
+
+let root: string;
+let savedRoot: string | undefined;
+beforeEach(() => {
+	savedRoot = process.env.MEDIA_DIR;
+	root = mkdtempSync(join(tmpdir(), 'encore-same-'));
+	process.env.MEDIA_DIR = root;
+});
+afterEach(() => {
+	if (savedRoot === undefined) delete process.env.MEDIA_DIR;
+	else process.env.MEDIA_DIR = savedRoot;
+	rmSync(root, { recursive: true, force: true });
+});
+
+describe('songKey', () => {
+	it('drops case, accents, brackets, feat. and video words, and keeps every script', () => {
+		expect(songKey('Mr. Brightside (Official Music Video) [HD]')).toBe('mr brightside');
+		expect(songKey('Beyoncé – Halo feat. Someone')).toBe('beyonce halo');
+		expect(songKey('夜に駆ける「Official」')).toBe('夜に駆ける');
+		expect(songKey('東京')).not.toBe(songKey('Tokyo'));
+	});
+});
+
+describe('likelyPairs', () => {
+	const none = () => [];
+	it('pairs an upload and a library file of one song, by title, artist and length', () => {
+		const a = song('a', { title: 'The Killers - Mr. Brightside (Official Video)', titleCanonical: undefined });
+		const b = song('b', { source: 'local', durationSec: 225, artistCanonical: undefined, title: 'Mr Brightside' });
+		expect(likelyPairs([a, b], none)).toEqual([['a', 'b']]);
+	});
+	it('keeps apart another artist, a longer take, and a pair the host called different', () => {
+		expect(likelyPairs([song('a'), song('b', { artistCanonical: 'Someone Else' })], none)).toEqual([]);
+		expect(likelyPairs([song('a'), song('b', { durationSec: 300 })], none)).toEqual([]);
+		expect(likelyPairs([song('a'), song('b')], (id) => (id === 'b' ? ['a'] : []))).toEqual([]);
+	});
+});
+
+describe('markDifferent', () => {
+	it('records the pair on both songs, and a rewrite of the record keeps it', async () => {
+		await writeSidecar(sidecarFromMedia(song('a'), NOW));
+		await writeSidecar(sidecarFromMedia(song('b'), NOW));
+		expect(await markDifferent('a', 'b')).toBe(true);
+		expect((await readSidecar('a'))!.library.notSame).toEqual(['b']);
+		expect((await readSidecar('b'))!.library.notSame).toEqual(['a']);
+		// What MediaRepository.upsert's sidecar sink does on any later change.
+		await writeSidecar(sidecarFromMedia(song('a'), NOW, await readSidecar('a')));
+		expect((await readSidecar('a'))!.library.notSame).toEqual(['b']);
+	});
+	it('is false for a song with no record', async () => {
+		await writeSidecar(sidecarFromMedia(song('a'), NOW));
+		expect(await markDifferent('a', 'gone')).toBe(false);
+	});
+});
+
+const entry = (id: string, mediaId: string, status: QueueEntry['status'] = 'queued'): QueueEntry =>
+	({ id, mediaId, singerId: 's1', status, rotationSeq: 1, addedAt: 1, keyShift: 2, guideLevel: 0.5 }) as QueueEntry;
+
+function harness(entries: QueueEntry[]) {
+	const keep = song('keep');
+	const drop = song('drop', { sourceRef: 'yt-drop' });
+	const calls: string[] = [];
+	const ops: QueueOp[] = [];
+	const state = {
+		entries,
+		applyQueueOp: (op: QueueOp) => {
+			ops.push(op);
+			if (op.op === 'replace-media')
+				state.entries = state.entries.map((e) => (e.id === op.id ? { ...e, mediaId: op.mediaId } : e));
+		}
+	};
+	const deps = {
+		mediaById: new Map([
+			['keep', keep],
+			['drop', drop]
+		]),
+		pendingDeletes: { has: () => false },
+		state,
+		moveHistory: () => calls.push('history'),
+		publishQueue: () => calls.push('publish'),
+		remove: (id: string) => calls.push(`remove ${id}`)
+	};
+	return { deps, calls, ops, state };
+}
+
+describe('mergeSongs', () => {
+	it('moves the queued turns in place with their key, then the history, then deletes, and sums the plays', async () => {
+		const a = sidecarFromMedia(song('keep'), NOW);
+		a.library.playCount = 3;
+		const b = sidecarFromMedia(song('drop'), NOW - 1000);
+		b.library.playCount = 4;
+		b.library.keep = true;
+		await writeSidecar(a);
+		await writeSidecar(b);
+		const { deps, calls, ops, state } = harness([entry('e1', 'drop'), entry('e2', 'drop', 'done'), entry('e3', 'x')]);
+		expect(await mergeSongs(deps, 'keep', 'drop')).toEqual({ moved: 1 });
+		expect(ops).toEqual([{ op: 'replace-media', id: 'e1', mediaId: 'keep', keyShift: 2, guideLevel: 0.5 }]);
+		expect(state.entries.map((e) => e.mediaId)).toEqual(['keep', 'drop', 'x']);
+		expect(calls).toEqual(['publish', 'history', 'remove drop']);
+		const side = (await readSidecar('keep'))!;
+		expect(side.library.playCount).toBe(7);
+		expect(side.library.keep).toBe(true);
+		expect(side.library.addedAt).toBe(NOW - 1000);
+	});
+	it('waits while the other version is playing, and refuses one song or an unknown one', async () => {
+		const { deps, calls } = harness([entry('e1', 'drop', 'playing')]);
+		expect(await mergeSongs(deps, 'keep', 'drop')).toEqual({ refused: 'playing' });
+		expect(await mergeSongs(deps, 'keep', 'keep')).toEqual({ refused: 'unknown' });
+		expect(await mergeSongs(deps, 'keep', 'nope')).toEqual({ refused: 'unknown' });
+		expect(calls).toEqual([]);
+	});
+	it('refuses a song waiting out its delete', async () => {
+		const { deps } = harness([]);
+		expect(await mergeSongs({ ...deps, pendingDeletes: { has: (id) => id === 'drop' } }, 'keep', 'drop')).toEqual({
+			refused: 'unknown'
+		});
+	});
+});
+
+describe('moveHistory', () => {
+	it('moves plays, recaps and saves, and a singer who saved both keeps one', () => {
+		const db = migratedDb();
+		const keep = song('keep', { title: 'Mr. Brightside' });
+		const drop = song('drop', { sourceRef: 'yt-drop' });
+		db.insert(plays).values({ id: 'p1', mediaId: 'drop', entryId: 'e1', at: NOW }).run();
+		db.insert(performances)
+			.values({
+				id: 'r1',
+				roomId: 'r',
+				nightId: 'n',
+				singerId: 's1',
+				mediaId: 'drop',
+				entryId: 'e1',
+				startedAt: NOW,
+				endedAt: NOW,
+				end: 'finished'
+			})
+			.run();
+		const save = (id: string, ownerId: string, sourceRef: string) =>
+			db
+				.insert(savedSongs)
+				.values({ id, ownerKind: 'singer', ownerId, source: 'youtube', sourceRef, title: 't', savedAt: NOW })
+				.run();
+		save('v1', 's1', 'yt-drop');
+		save('v2', 's2', 'yt-drop');
+		save('v3', 's2', 'yt-keep');
+		moveHistory(db, keep, drop);
+		const ids = (rows: { mediaId: string }[]) => rows.map((r) => r.mediaId);
+		expect(ids(db.select().from(plays).all())).toEqual(['keep']);
+		expect(ids(db.select().from(performances).all())).toEqual(['keep']);
+		const saves = db.select().from(savedSongs).all();
+		expect(saves.map((s) => [s.ownerId, s.sourceRef]).sort()).toEqual([
+			['s1', 'yt-keep'],
+			['s2', 'yt-keep']
+		]);
+		expect(db.select().from(savedSongs).where(eq(savedSongs.id, 'v1')).get()?.title).toBe('Mr. Brightside');
+	});
+});

@@ -8,7 +8,7 @@ import errorPageCss from './error-page.css?inline';
 /** Keyed on the MATCHED route, never the raw path, which a client can percent-encode past a prefix test. The route
  *  checks the host too; this is the second layer. `/api/metrics` is not here: any phone reads it, and the route
  *  itself withholds the host's details and the CSV (#1586). */
-const HOST_ONLY_ROUTES = new Set(['/api/library/sizes']);
+const HOST_ONLY_ROUTES = new Set(['/api/library/sizes', '/api/library/same-song']);
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
