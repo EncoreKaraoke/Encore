@@ -1,0 +1,84 @@
+// NOTHING ABOVE THE HEADER (#1607). A Mac trackpad's rubber-band pulled a phone page down under a dark band of canvas.
+// A probe cannot make a trackpad bounce (headless Chromium draws none), so the claims are the root's computed
+// `overscroll-behavior-y` and background, beside the scroll position a wheel leaves. A touch phone keeps its own
+// bounce and pull-to-refresh, on the page's colour.
+import { test, expect } from '../../world/fixtures';
+import type { Page } from '@playwright/test';
+
+const PAGES = ['/', '/queue', '/library', '/settings', '/stats', '/host'];
+const SIZES = [
+	{ width: 390, height: 844 },
+	{ width: 320, height: 568 },
+	{ width: 1280, height: 800 }
+];
+
+const top = (page: Page) =>
+	page.evaluate(() => ({
+		y: scrollY,
+		header: Math.round(document.querySelector('header')!.getBoundingClientRect().top),
+		root: getComputedStyle(document.documentElement).overscrollBehaviorY,
+		body: getComputedStyle(document.body).overscrollBehaviorY
+	}));
+/** The root's own colour against the page's base, so a bounce that still happens shows the page, not a band. */
+const ground = (page: Page) =>
+	page.evaluate(() => [
+		getComputedStyle(document.documentElement).backgroundColor,
+		getComputedStyle(document.body).backgroundColor
+	]);
+
+test('#1607 · a mouse or trackpad cannot pull any phone page above its header, at 390, 320 and 1280', async ({
+	world
+}) => {
+	test.setTimeout(120_000);
+	const phone = await world.openPhone('Ana');
+	await world.becomeHost(phone);
+	for (const size of SIZES) {
+		await phone.setViewportSize(size);
+		for (const path of PAGES) {
+			await phone.goto(path);
+			await phone.locator('header').first().waitFor();
+			const rest = await top(phone);
+			await phone.mouse.move(size.width / 2, size.height / 2);
+			await phone.mouse.wheel(0, -600);
+			await phone.waitForTimeout(200);
+			const at = `${path} at ${size.width}`;
+			expect(await top(phone), `${at}: a wheel up moves nothing`).toEqual(rest);
+			expect(rest.y, `${at}: the page starts at its top`).toBe(0);
+			expect([rest.root, rest.body], `${at}: the root does not rubber-band`).toEqual(['none', 'none']);
+			const [root, body] = await ground(phone);
+			expect(root, `${at}: the root is the page's colour`).toBe(body);
+			expect(root).not.toBe('rgba(0, 0, 0, 0)');
+		}
+		// The root still scrolls DOWN: only the bounce past its edge is gone.
+		await phone.goto('/settings');
+		await phone.locator('header').first().waitFor();
+		await phone.mouse.wheel(0, 600);
+		await expect
+			.poll(() => phone.evaluate(() => scrollY), `/settings at ${size.width} still scrolls`)
+			.toBeGreaterThan(0);
+	}
+});
+
+test('#1607 · a touch phone keeps its own bounce and pull-to-refresh', async ({ browser, world }) => {
+	const ctx = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+		hasTouch: true,
+		isMobile: true,
+		baseURL: world.baseURL
+	});
+	try {
+		const page = await ctx.newPage();
+		await page.goto('/');
+		await page.locator('.app-shell').waitFor();
+		const touch = await page.evaluate(() => ({
+			fine: matchMedia('(pointer: fine)').matches,
+			root: getComputedStyle(document.documentElement).overscrollBehaviorY
+		}));
+		expect(touch).toEqual({ fine: false, root: 'auto' });
+		// Its bounce shows the page's colour too.
+		const [root, body] = await ground(page);
+		expect(root).toBe(body);
+	} finally {
+		await ctx.close();
+	}
+});

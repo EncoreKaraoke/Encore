@@ -683,6 +683,18 @@
 		background: var(--accent);
 		color: var(--on-accent);
 	}
+	/* A Mac trackpad's rubber-band pulled the page below a band of canvas (#1607). The root is the page's own
+	   colour, so a bounce that still happens shows no band; the glow stays on body. */
+	:global(html) {
+		background: var(--bg);
+	}
+	/* Fine pointers only, so a phone keeps pull-to-refresh and its own bounce. */
+	@media (pointer: fine) {
+		:global(html),
+		:global(body) {
+			overscroll-behavior-y: none;
+		}
+	}
 	/* FIXED, and the app's only bottom chrome. `.app-shell` is centred and width-capped, so the dock is NOT inside
 	   it: on a tablet the shell is 760px wide and a dock inside it would float in the middle of the screen with page
 	   either side. The inner rows carry their own max-width instead, which is why this is a grid rather than a block.
