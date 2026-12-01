@@ -19,6 +19,7 @@
 		displayName: string;
 		color: string;
 		phones: number;
+		hasLogin: boolean;
 	}
 	let { data }: { data: { host: boolean; people: KeptPerson[] } } = $props();
 
@@ -40,6 +41,20 @@
 		if (res?.ok) return;
 		people = before;
 		resetError = `Could not reset ${person.displayName}'s phones — try again.`;
+	}
+
+	/* Reset password (proposal 30 v2, PR 5): a one-time code the host reads out; it lives only in this dialog. */
+	let resetCode = $state<{ name: string; code: string } | null>(null);
+	async function issueCode(person: KeptPerson): Promise<void> {
+		resetError = '';
+		const res = await fetch('/api/host/people/reset-code', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ personId: person.id })
+		}).catch(() => null);
+		const body = res?.ok ? await res.json().catch(() => null) : null;
+		if (body?.code) resetCode = { name: person.displayName, code: body.code };
+		else resetError = `Could not make a reset code for ${person.displayName} — try again.`;
 	}
 
 	const next = $derived(safeNextPath(page.url.searchParams.get('next'), '/settings'));
@@ -114,6 +129,11 @@
 								<span class="name">{person.displayName}</span>
 								<span class="phones">{person.phones === 1 ? '1 phone' : `${person.phones} phones`}</span>
 							</span>
+							{#if person.hasLogin}
+								<Button variant="outline" size="tap" onclick={() => issueCode(person)}>
+									Reset<span class="sr-only"> {person.displayName}'s</span> password
+								</Button>
+							{/if}
 							<Button variant="outline" size="tap" onclick={() => (resetting = person)}>
 								Reset<span class="sr-only"> {person.displayName}'s</span> phones
 							</Button>
@@ -123,6 +143,21 @@
 				{#if resetError}<p class="err" role="alert">{resetError}</p>{/if}
 			</div>
 		{/if}
+
+		<AlertDialog.Root open={resetCode !== null} onOpenChange={(open) => !open && (resetCode = null)}>
+			<AlertDialog.Content>
+				<AlertDialog.Header>
+					<AlertDialog.Title>{resetCode?.name}'s reset code</AlertDialog.Title>
+					<AlertDialog.Description>
+						<span class="code">{resetCode?.code}</span>
+						Works once, for 15 minutes, on Log in → Use a reset code.
+					</AlertDialog.Description>
+				</AlertDialog.Header>
+				<AlertDialog.Footer>
+					<AlertDialog.Action onclick={() => (resetCode = null)}>Done</AlertDialog.Action>
+				</AlertDialog.Footer>
+			</AlertDialog.Content>
+		</AlertDialog.Root>
 
 		<AlertDialog.Root open={resetting !== null} onOpenChange={(open) => !open && (resetting = null)}>
 			<AlertDialog.Content>
@@ -247,6 +282,15 @@
 	.phones {
 		color: var(--ink-dim);
 		font-size: var(--ph-text-xs);
+	}
+	/* Read out across a room, so big and spaced. */
+	.code {
+		display: block;
+		margin-block: var(--space-sm);
+		font-family: ui-monospace, monospace;
+		font-size: var(--ph-text-xl);
+		letter-spacing: 0.2em;
+		color: var(--ink);
 	}
 	.sr-only {
 		position: absolute;

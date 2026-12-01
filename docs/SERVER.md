@@ -911,7 +911,7 @@ rules and `PeopleRepository` the rows.
 
 - **Table.** `person_logins` (migration `0028`): `person_id` (one login per person), `username` (lower-cased,
   unique), `password_hash`, `failed_count`, `locked_until`, and `reset_code_hash` / `reset_expires_at` for the
-  admin reset code that PR 5 adds. `PeopleRepository.delete` removes it with the person.
+  admin reset code (below). `PeopleRepository.delete` removes it with the person.
 - **Routes.**
   - `GET /api/account` returns the kept caller's username or null.
   - `POST /api/account { username, password, currentPassword? }` adds a login, or changes it; both need the kept caller
@@ -953,8 +953,22 @@ rules and `PeopleRepository` the rows.
 - **The idle prune** drops idle devices but keeps a person who has a login.
 - **Nothing secret in logs.** The account code logs nothing, so no password, code or failed username (a password
   typed into the username field is the usual leak) reaches the log.
-- **Plain HTTP.** On `http://` the password crosses the Wi-Fi in clear on each login, as every cookie does; see the
-  README's Security section. Nothing about the listener changes.
+- **The reset code** (proposal 30 v2, PR 5) is the recovery with no email. The host, on `/host` → Kept phones →
+  **Reset password**, gets a one-time code for a person with a login (`POST /api/host/people/reset-code
+  { personId }`, `people:reset`, host only; 404 unknown, 409 no login; `cache-control: no-store`).
+  - 8 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no 0/O, 1/I/L; about 39 bits), from `crypto.randomInt`,
+    valid 15 minutes (`RESET_CODE_MS`). Only its SHA-256 is stored; the plain code is in that one response and the
+    host's dialog, never logged. A new code replaces the old one and lifts the lock, since the host vouches.
+  - The owner redeems it with `POST /api/account/reset { username, code, password }`, from the login sheet's
+    **Use a reset code**. The new password follows the password rules first, which say nothing about the code.
+    Then, in the username's queue, the code's hash is compared with `timingSafeEqual`, always once (against a random
+    hash when no live code exists), so a missing, expired or wrong code costs the same and answers the same 401
+    "Wrong username or code.". A failure strikes the login's own lockout; the per-address bucket applies.
+  - A good code works once: in one transaction the password is set, the code spent, the lock cleared and every
+    phone of the person signed out (their nights end too); this phone is then kept as a login keeps it.
+- **Plain HTTP.** On `http://` the password, and a reset code, cross the Wi-Fi in clear when used, as every cookie
+  does; see the README's Security section. A reset code is short-lived and single use. Nothing about the listener
+  changes.
 
 ### Removing people
 

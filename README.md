@@ -213,8 +213,9 @@ of failed processes on specific videos is not a broken install.
 >   link is made at every start, so a lost one is a restart away.
 > - It is plain HTTP: anyone watching an open Wi-Fi can copy a cookie, the host's included. Put it behind an
 >   HTTPS reverse proxy when guests aren't trusted.
-> - **A saved account's password crosses the Wi-Fi in clear** on plain HTTP each time it logs in. Use one you use
->   nowhere else, and never port-forward Encore to the internet.
+> - **A saved account's password crosses the Wi-Fi in clear** on plain HTTP each time it logs in, and so does a
+>   host's reset code when it is used. Use a password you use nowhere else, never port-forward Encore to the
+>   internet, or put it behind HTTPS.
 > - **A worker needs core's token.** Without one, anything that can reach the port could register as a
 >   worker and receive job assignments. With `ENCORE_WORKER_TOKEN` unset, core makes a random token on
 >   first boot and keeps it in a file only core and the worker can read: the `worker-auth` volume under

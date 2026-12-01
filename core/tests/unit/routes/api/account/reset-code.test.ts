@@ -1,0 +1,229 @@
+// The admin's one-time reset code (proposal 30 v2, PR 5): host only to issue, 8 characters, 15 minutes, single use,
+// SHA-256 at rest, compared in constant time, under the login's lockout and the per-address bucket, never logged.
+import { test, expect, afterEach, spyOn } from 'bun:test';
+import { createHash } from 'node:crypto';
+import { migratedDb } from '$lib/server/db/test-db';
+import { SingerRepository } from '$lib/server/singers/repository';
+import { DEVICE_COOKIE, PeopleRepository } from '$lib/server/people/repository';
+import { ARGON2, BUCKET_SIZE, RESET_CODE_MS, WRONG_CODE } from '$lib/server/people/accounts';
+import { HostKey, HOST_COOKIE } from '$lib/server/host-key';
+import { RoomRepository } from '$lib/server/rooms/repository';
+import { NightLog } from '$lib/server/nights/repository';
+import { SavedSongs } from '$lib/server/songs/repository';
+import { SettingsRepository } from '$lib/server/state/settings-repository';
+import { AuthoritativeState } from '$lib/server/state/store';
+import { PresenceTracker } from '$lib/server/realtime/presence';
+import { personDevices, personLogins } from '$lib/server/db/schema';
+import { POST as issuePost } from '$routes/api/host/people/reset-code/+server';
+import { POST as redeemPost } from '$routes/api/account/reset/+server';
+import { POST as loginPost } from '$routes/api/account/login/+server';
+
+const APP_KEY = Symbol.for('encore.app');
+const KEY = 'correct-horse-battery-staple-reset';
+const ORIGIN = 'http://192.168.1.20:3000';
+const T0 = 1_700_000_000_000;
+const OLD = 'moon river 77';
+const NEW = 'new song 2026';
+
+async function installApp() {
+	const db = migratedDb();
+	const rooms = new RoomRepository(db);
+	const room = rooms.ensureActive(T0);
+	const app = {
+		db,
+		rooms,
+		activeRoomId: room.id,
+		singers: new SingerRepository(db),
+		people: new PeopleRepository(db),
+		nights: new NightLog(db),
+		savedSongs: new SavedSongs(db),
+		hostKey: new HostKey(db, KEY),
+		settings: new SettingsRepository(db),
+		state: new AuthoritativeState(),
+		presence: new PresenceTracker(),
+		publish: () => {},
+		releaseSinger: () => {},
+		clock: T0,
+		now: () => app.clock
+	};
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
+	const { person } = app.people.create('Theo', '#a796ff', T0);
+	app.people.setLogin(person.id, 'theo', await Bun.password.hash(OLD, ARGON2), T0);
+	const host = jar({ [HOST_COOKIE]: app.hostKey.open(T0) });
+	return { app, person, host };
+}
+type App = Awaited<ReturnType<typeof installApp>>['app'];
+
+afterEach(() => {
+	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+});
+
+function jar(initial: Record<string, string> = {}) {
+	const values = new Map(Object.entries(initial));
+	return {
+		values,
+		get: (n: string) => values.get(n),
+		set: (n: string, v: string) => void values.set(n, v),
+		delete: (n: string) => void values.delete(n)
+	};
+}
+
+function event(path: string, cookies: ReturnType<typeof jar>, body: unknown, address = '192.168.1.50') {
+	const url = new URL(path, ORIGIN);
+	const request = new Request(url, {
+		method: 'POST',
+		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
+		body: JSON.stringify(body)
+	});
+	return { request, url, cookies, route: { id: path }, getClientAddress: () => address } as never;
+}
+
+async function issue(host: ReturnType<typeof jar>, personId: string): Promise<string> {
+	const res = await issuePost(event('/api/host/people/reset-code', host, { personId }));
+	expect(res.status).toBe(200);
+	return ((await res.json()) as { code: string }).code;
+}
+
+const redeem = (body: unknown, phone = jar(), address?: string) =>
+	redeemPost(event('/api/account/reset', phone, body, address));
+const row = (app: App) => app.db.select().from(personLogins).all()[0]!;
+
+test('only the host can issue a code, and only for a person with a saved account', async () => {
+	const { app, person, host } = await installApp();
+	const guest = jar();
+	const wrong = jar({ [HOST_COOKIE]: 'not-a-host-session-token-at-all-0000000000' });
+	for (const cookies of [guest, wrong]) {
+		const res = await issuePost(event('/api/host/people/reset-code', cookies, { personId: person.id }));
+		expect(res.status).toBe(403);
+	}
+	expect(row(app).resetCodeHash).toBeNull();
+	expect((await issuePost(event('/api/host/people/reset-code', host, { personId: 'nobody' }))).status).toBe(404);
+	const noLogin = app.people.create('Maya', '#ff5cae', T0).person;
+	expect((await issuePost(event('/api/host/people/reset-code', host, { personId: noLogin.id }))).status).toBe(409);
+});
+
+test('the code is 8 unambiguous characters, kept only as SHA-256, valid 15 minutes, and not cached', async () => {
+	const { app, person, host } = await installApp();
+	const res = await issuePost(event('/api/host/people/reset-code', host, { personId: person.id }));
+	expect(res.headers.get('cache-control')).toBe('no-store');
+	const { code, expiresAt } = (await res.json()) as { code: string; expiresAt: number };
+	expect(code).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$/);
+	expect(expiresAt).toBe(T0 + RESET_CODE_MS);
+	expect(row(app).resetCodeHash).toBe(createHash('sha256').update(code).digest('hex'));
+	expect(JSON.stringify(row(app))).not.toContain(code);
+});
+
+test('a good code sets the password, signs out every phone, keeps this one, and works once', async () => {
+	const { app, person, host } = await installApp();
+	app.people.addDevice(person.id, T0);
+	app.people.addDevice(person.id, T0);
+	const code = await issue(host, person.id);
+	const phone = jar();
+	const res = await redeem({ username: 'Theo', code: code.toLowerCase(), password: NEW }, phone);
+	expect(res.status).toBe(200);
+	expect(await res.json()).toEqual({ person: { displayName: 'Theo', color: '#a796ff' } });
+	const devices = app.db.select().from(personDevices).all();
+	expect(devices).toHaveLength(1);
+	expect(phone.values.get(DEVICE_COOKIE)).toBeTruthy();
+	expect(row(app)).toMatchObject({ resetCodeHash: null, resetExpiresAt: null, failedCount: 0 });
+	// The new password logs in, the old one doesn't, and the same code is spent.
+	const login = (password: string, address: string) =>
+		loginPost(event('/api/account/login', jar(), { username: 'theo', password }, address));
+	expect((await login(NEW, '10.0.0.1')).status).toBe(200);
+	expect((await login(OLD, '10.0.0.2')).status).toBe(401);
+	expect((await redeem({ username: 'theo', code, password: 'another one 99' }, jar(), '10.0.0.3')).status).toBe(401);
+});
+
+test('a code expires after 15 minutes', async () => {
+	const { app, person, host } = await installApp();
+	const code = await issue(host, person.id);
+	app.clock = T0 + RESET_CODE_MS;
+	const res = await redeem({ username: 'theo', code, password: NEW });
+	expect(res.status).toBe(401);
+	expect(await res.json()).toEqual({ error: WRONG_CODE });
+});
+
+test('a new code replaces the old one', async () => {
+	const { app, person, host } = await installApp();
+	const first = await issue(host, person.id);
+	const second = await issue(host, person.id);
+	expect((await redeem({ username: 'theo', code: first, password: NEW }, jar(), '10.1.0.1')).status).toBe(401);
+	expect((await redeem({ username: 'theo', code: second, password: NEW }, jar(), '10.1.0.2')).status).toBe(200);
+	expect(row(app).resetCodeHash).toBeNull();
+});
+
+test('no enumeration: an unknown username, no code, and a wrong code read the same', async () => {
+	const { person, host } = await installApp();
+	const none = await redeem({ username: 'theo', code: 'ABCDEFGH', password: NEW }, jar(), '10.2.0.1');
+	await issue(host, person.id);
+	const wrong = await redeem({ username: 'theo', code: 'ABCDEFGH', password: NEW }, jar(), '10.2.0.2');
+	const unknown = await redeem({ username: 'ghost', code: 'ABCDEFGH', password: NEW }, jar(), '10.2.0.3');
+	for (const res of [none, wrong, unknown]) {
+		expect(res.status).toBe(401);
+		expect(await res.json()).toEqual({ error: WRONG_CODE });
+	}
+});
+
+test('wrong codes strike the same lock as a login, and a new code lifts it', async () => {
+	const { app, person, host } = await installApp();
+	const code = await issue(host, person.id);
+	for (let i = 0; i < 5; i++) {
+		await redeem({ username: 'theo', code: `WRONG${i}XX`, password: NEW }, jar(), `10.3.0.${i}`);
+	}
+	expect(row(app).lockedUntil).not.toBeNull();
+	// Locked: even the right code is refused.
+	expect((await redeem({ username: 'theo', code, password: NEW }, jar(), '10.3.1.1')).status).toBe(401);
+	const fresh = await issue(host, person.id);
+	expect(row(app)).toMatchObject({ failedCount: 0, lockedUntil: null });
+	expect((await redeem({ username: 'theo', code: fresh, password: NEW }, jar(), '10.3.1.2')).status).toBe(200);
+});
+
+test('rate limit: the same per-address bucket as logins', async () => {
+	await installApp();
+	for (let i = 0; i < BUCKET_SIZE; i++) {
+		expect((await redeem({ username: `u${i}xx`, code: 'ABCDEFGH', password: NEW })).status).toBe(401);
+	}
+	expect((await redeem({ username: 'theo', code: 'ABCDEFGH', password: NEW })).status).toBe(429);
+});
+
+test('the new password follows the password rules, before any code is checked', async () => {
+	const { app, person, host } = await installApp();
+	const code = await issue(host, person.id);
+	const res = await redeem({ username: 'theo', code, password: 'password123' });
+	expect(res.status).toBe(400);
+	expect(row(app).resetCodeHash).not.toBeNull();
+	expect(row(app).failedCount).toBe(0);
+});
+
+test('the code is compared in constant time', async () => {
+	const { person, host } = await installApp();
+	const crypto = await import('node:crypto');
+	const compare = spyOn(crypto, 'timingSafeEqual');
+	try {
+		await issue(host, person.id);
+		await redeem({ username: 'theo', code: 'ABCDEFGH', password: NEW }, jar(), '10.4.0.1');
+		await redeem({ username: 'ghost', code: 'ABCDEFGH', password: NEW }, jar(), '10.4.0.2');
+		expect(compare).toHaveBeenCalledTimes(2);
+	} finally {
+		compare.mockRestore();
+	}
+});
+
+test('no code or password reaches the logs', async () => {
+	const lines: string[] = [];
+	const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((k) =>
+		spyOn(console, k).mockImplementation((...args: unknown[]) => void lines.push(args.map(String).join(' ')))
+	);
+	let code: string | undefined;
+	try {
+		const { person, host } = await installApp();
+		code = await issue(host, person.id);
+		await redeem({ username: 'theo', code: 'WRONGONE', password: NEW }, jar(), '10.5.0.1');
+		await redeem({ username: 'theo', code, password: NEW }, jar(), '10.5.0.2');
+	} finally {
+		for (const s of spies) s.mockRestore();
+	}
+	const all = lines.join('\n');
+	expect(code).toBeTruthy();
+	for (const secret of [code!, 'WRONGONE', NEW]) expect(all).not.toContain(secret);
+});

@@ -36,17 +36,27 @@
 		return () => dialog?.close();
 	});
 
-	const title = $derived(mode === 'login' ? 'Log in' : 'Log in on other phones');
-	const ready = $derived(!!username.trim() && !!password && (mode !== 'change' || !!current));
+	// Log in with the host's one-time reset code instead, setting a new password (proposal 30 v2, PR 5).
+	let withCode = $state(false);
+	let code = $state('');
+	const title = $derived(withCode ? 'Reset password' : mode === 'login' ? 'Log in' : 'Log in on other phones');
+	const ready = $derived(
+		!!username.trim() && !!password && (mode !== 'change' || !!current) && (!withCode || !!code.trim())
+	);
+	const endpoint = $derived(withCode ? '/api/account/reset' : mode === 'login' ? '/api/account/login' : '/api/account');
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		if (busy || !ready) return;
 		busy = true;
 		error = '';
-		const body = mode === 'change' ? { username, password, currentPassword: current } : { username, password };
+		const body = withCode
+			? { username, code, password }
+			: mode === 'change'
+				? { username, password, currentPassword: current }
+				: { username, password };
 		try {
-			const res = await fetch(mode === 'login' ? '/api/account/login' : '/api/account', {
+			const res = await fetch(endpoint, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify(body)
@@ -58,7 +68,7 @@
 				if (res.status === 401 && ++wrongTries >= 3) error += ' Five wrong tries lock this login for a minute.';
 				return;
 			}
-			password = current = '';
+			password = current = code = '';
 			ondone(answer);
 		} catch {
 			error = 'Network error — try again.';
@@ -95,13 +105,25 @@
 				<Input type="password" bind:value={current} autocomplete="current-password" maxlength={128} />
 			</label>
 		{/if}
+		{#if withCode}
+			<label class="field">
+				<span>Reset code</span>
+				<Input
+					bind:value={code}
+					autocomplete="one-time-code"
+					autocapitalize="characters"
+					spellcheck={false}
+					maxlength={12}
+				/>
+			</label>
+		{/if}
 		<label class="field">
-			<span>{mode === 'change' ? 'New password' : 'Password'}</span>
+			<span>{mode === 'change' || withCode ? 'New password' : 'Password'}</span>
 			<span class="pw">
 				<Input
 					type={shown ? 'text' : 'password'}
 					bind:value={password}
-					autocomplete={mode === 'login' ? 'current-password' : 'new-password'}
+					autocomplete={mode === 'login' && !withCode ? 'current-password' : 'new-password'}
 					maxlength={128}
 					enterkeyhint="go"
 				/>
@@ -124,8 +146,21 @@
 		</label>
 		{#if error}<p class="err" role="alert">{error}</p>{/if}
 		<Button type="submit" size="block" disabled={busy || !ready}>
-			{#if busy}{mode === 'login' ? 'Logging in…' : 'Saving…'}{:else}{mode === 'login' ? 'Log in' : 'Save'}{/if}
+			{#if busy}{mode === 'login' && !withCode ? 'Logging in…' : 'Saving…'}{:else}{mode === 'login' && !withCode
+					? 'Log in'
+					: 'Save'}{/if}
 		</Button>
+		{#if mode === 'login'}
+			<Button
+				variant="ghost"
+				size="tap"
+				onclick={() => {
+					withCode = !withCode;
+					error = '';
+					wrongTries = 0;
+				}}>{withCode ? 'Log in with a password' : 'Use a reset code'}</Button
+			>
+		{/if}
 	</form>
 </dialog>
 

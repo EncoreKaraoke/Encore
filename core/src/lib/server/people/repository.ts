@@ -190,13 +190,14 @@ export class PeopleRepository {
 	}
 
 	/** Every kept person, with how many phones they are kept on, for the host page. */
-	list(): (Person & { phones: number })[] {
+	list(): (Person & { phones: number; hasLogin: boolean })[] {
 		return this.#db
 			.select({
 				id: people.id,
 				displayName: people.displayName,
 				color: people.color,
-				phones: sql<number>`count(${personDevices.id})`
+				phones: sql<number>`count(${personDevices.id})`,
+				hasLogin: sql<boolean>`exists(select 1 from ${personLogins} where ${personLogins.personId} = ${people.id})`
 			})
 			.from(people)
 			.leftJoin(personDevices, eq(personDevices.personId, people.id))
@@ -262,6 +263,33 @@ export class PeopleRepository {
 			.values({ personId, createdAt: now, ...fresh })
 			.onConflictDoUpdate({ target: personLogins.personId, set: fresh })
 			.run();
+	}
+
+	/** A new reset code replaces any earlier one and clears the lock, since the admin is vouching for the owner. */
+	setResetCode(personId: string, codeHash: string, expiresAt: number): void {
+		this.#db
+			.update(personLogins)
+			.set({ resetCodeHash: codeHash, resetExpiresAt: expiresAt, failedCount: 0, lockedUntil: null })
+			.where(eq(personLogins.personId, personId))
+			.run();
+	}
+
+	/** Redeem: the new password, the code spent, the lock cleared, and every phone of the person signed out, at once. */
+	redeemReset(personId: string, passwordHash: string, now: number): void {
+		this.#db.transaction((tx) => {
+			tx.update(personLogins)
+				.set({
+					passwordHash,
+					resetCodeHash: null,
+					resetExpiresAt: null,
+					failedCount: 0,
+					lockedUntil: null,
+					updatedAt: now
+				})
+				.where(eq(personLogins.personId, personId))
+				.run();
+			tx.delete(personDevices).where(eq(personDevices.personId, personId)).run();
+		});
 	}
 
 	setLoginFailures(personId: string, failedCount: number, lockedUntil: number | null): void {
