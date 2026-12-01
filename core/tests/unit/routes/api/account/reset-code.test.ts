@@ -1,5 +1,5 @@
 // The admin's one-time reset code (proposal 30 v2, PR 5): host only to issue, 8 characters, 15 minutes, single use,
-// SHA-256 at rest, compared in constant time, under the login's lockout and the per-address bucket, never logged.
+// an in-memory-keyed HMAC at rest, compared in constant time, under the per-address bucket, never logged.
 import { test, expect, afterEach, spyOn } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { migratedDb } from '$lib/server/db/test-db';
@@ -102,15 +102,24 @@ test('only the host can issue a code, and only for a person with a saved account
 	expect((await issuePost(event('/api/host/people/reset-code', host, { personId: noLogin.id }))).status).toBe(409);
 });
 
-test('the code is 8 unambiguous characters, kept only as SHA-256, valid 15 minutes, and not cached', async () => {
+test('the code is 8 unambiguous characters, kept only as a keyed HMAC, valid 15 minutes, and not cached', async () => {
 	const { app, person, host } = await installApp();
 	const res = await issuePost(event('/api/host/people/reset-code', host, { personId: person.id }));
 	expect(res.headers.get('cache-control')).toBe('no-store');
 	const { code, expiresAt } = (await res.json()) as { code: string; expiresAt: number };
 	expect(code).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$/);
 	expect(expiresAt).toBe(T0 + RESET_CODE_MS);
-	expect(row(app).resetCodeHash).toBe(createHash('sha256').update(code).digest('hex'));
+	// Not a plain SHA-256, which a copy of the database could brute-force over 31^8 in minutes.
+	expect(row(app).resetCodeHash).toMatch(/^[0-9a-f]{64}$/);
+	expect(row(app).resetCodeHash).not.toBe(createHash('sha256').update(code).digest('hex'));
 	expect(JSON.stringify(row(app))).not.toContain(code);
+});
+
+test('the HMAC key lives only in this process: after a restart a live code no longer works', async () => {
+	const { app, person, host } = await installApp();
+	const code = await issue(host, person.id);
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = { ...app, now: () => app.clock };
+	expect((await redeem({ username: 'theo', code, password: NEW })).status).toBe(401);
 });
 
 test('a good code sets the password, signs out every phone, keeps this one, and works once', async () => {
@@ -166,16 +175,52 @@ test('no enumeration: an unknown username, no code, and a wrong code read the sa
 
 test('wrong codes strike the same lock as a login, and a new code lifts it', async () => {
 	const { app, person, host } = await installApp();
-	const code = await issue(host, person.id);
+	await issue(host, person.id);
 	for (let i = 0; i < 5; i++) {
 		await redeem({ username: 'theo', code: `WRONG${i}XX`, password: NEW }, jar(), `10.3.0.${i}`);
 	}
 	expect(row(app).lockedUntil).not.toBeNull();
-	// Locked: even the right code is refused.
-	expect((await redeem({ username: 'theo', code, password: NEW }, jar(), '10.3.1.1')).status).toBe(401);
 	const fresh = await issue(host, person.id);
 	expect(row(app)).toMatchObject({ failedCount: 0, lockedUntil: null });
 	expect((await redeem({ username: 'theo', code: fresh, password: NEW }, jar(), '10.3.1.2')).status).toBe(200);
+});
+
+test('failed logins after the code is issued cannot block recovery: the right code passes the lock', async () => {
+	const { app, person, host } = await installApp();
+	const code = await issue(host, person.id);
+	for (let i = 0; i < 5; i++) {
+		await loginPost(
+			event('/api/account/login', jar(), { username: 'theo', password: `nope ${i} nope` }, `10.5.0.${i}`)
+		);
+	}
+	expect(row(app).lockedUntil).not.toBeNull();
+	// A wrong code while locked is still refused and doesn't stretch the lock.
+	const until = row(app).lockedUntil;
+	expect((await redeem({ username: 'theo', code: 'ABCDEFGH', password: NEW }, jar(), '10.5.1.1')).status).toBe(401);
+	expect(row(app).lockedUntil).toBe(until);
+	expect((await redeem({ username: 'theo', code, password: NEW }, jar(), '10.5.1.2')).status).toBe(200);
+	expect(row(app)).toMatchObject({ resetCodeHash: null, failedCount: 0, lockedUntil: null });
+});
+
+test('raced: of 2, or of 10 (5 right, 5 wrong), parallel redeems of one code exactly one wins', async () => {
+	for (const [right, wrong] of [
+		[2, 0],
+		[5, 5]
+	] as const) {
+		const { app, person, host } = await installApp();
+		const code = await issue(host, person.id);
+		const tries = [
+			...Array.from({ length: right }, (_, i) => ({ code, password: `winner ${i} song` })),
+			...Array.from({ length: wrong }, (_, i) => ({ code: `WRONG${i}XX`, password: `loser ${i} song` }))
+		];
+		const results = await Promise.all(
+			tries.map((t, i) => redeem({ username: 'theo', ...t }, jar(), `10.6.${right}.${i}`))
+		);
+		const won = results.flatMap((r, i) => (r.status === 200 ? [tries[i]!] : []));
+		expect(won).toHaveLength(1);
+		expect(results.filter((r) => r.status !== 200).every((r) => r.status === 401)).toBe(true);
+		expect(await Bun.password.verify(won[0]!.password, row(app).passwordHash)).toBe(true);
+	}
 });
 
 test('rate limit: the same per-address bucket as logins', async () => {

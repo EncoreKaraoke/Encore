@@ -1,9 +1,8 @@
 // Saved accounts: an optional username and password on a kept person (proposal 30 v2). See
 // docs/SERVER.md#saved-accounts. Nothing here logs: a password typed into the username field is the usual leak.
 
-import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { EncoreApp } from '../app';
-import { hashToken } from '../singers/repository';
 import { endOtherSessions } from './keep';
 import type { Person } from './repository';
 import { COMMON_PASSWORDS } from './common-passwords';
@@ -239,25 +238,33 @@ export const RESET_CODE_MS = 15 * 60_000;
 export const WRONG_CODE = 'Wrong username or code.';
 
 const sameHash = (a: string, b: string) => timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+/** The HMAC key lives only in this process, so a copy of the DB can't brute-force a live code. A restart voids codes. */
+const codeKeys = new WeakMap<EncoreApp, Buffer>();
+function codeHash(app: EncoreApp, code: string): string {
+	let key = codeKeys.get(app);
+	if (!key) codeKeys.set(app, (key = randomBytes(32)));
+	return createHmac('sha256', key).update(code).digest('hex');
+}
 const normalizeCode = (raw: unknown) =>
 	typeof raw === 'string' && raw.length <= 64 ? raw.replace(/[\s-]/g, '').toUpperCase() : '';
 
 /**
- * The admin's one-time reset code for a person with a login, or null when they have none. Only its SHA-256 is kept;
+ * The admin's one-time reset code for a person with a login, or null when they have none. Only its HMAC is kept;
  * a new code replaces the old one and lifts the lock. The caller checks the host capability and logs nothing.
  */
 export function issueResetCode(app: EncoreApp, personId: string): { code: string; expiresAt: number } | null {
 	if (!app.people.loginOf(personId)) return null;
 	const code = Array.from({ length: RESET_CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
 	const expiresAt = app.now() + RESET_CODE_MS;
-	app.people.setResetCode(personId, hashToken(code), expiresAt);
+	app.people.setResetCode(personId, codeHash(app, code), expiresAt);
 	return { code, expiresAt };
 }
 
 /**
  * Redeem a reset code with a new password. Every failure is 401 WRONG_CODE, counts a strike on the same lock as a
- * login, and runs in the username's queue; the code is compared as a SHA-256 in constant time. A good code is spent,
- * the password set, and every phone of the person signed out; the route then keeps this one.
+ * login, and runs in the username's queue; the code is compared as an HMAC in constant time. The right live code
+ * passes the lock, so failed logins can't block recovery; the per-address bucket still bounds guessing. A good code
+ * is spent, the password set, and every phone of the person signed out; the route then keeps this one.
  */
 export async function redeemResetCode(
 	app: EncoreApp,
@@ -279,9 +286,9 @@ export async function redeemResetCode(
 		const code = normalizeCode(input.code);
 		const live = !!login?.resetCodeHash && (login.resetExpiresAt ?? 0) > now;
 		// Always one compare of two 32-byte hashes, so a missing or expired code costs the same as a wrong one.
-		const stored = live ? login!.resetCodeHash! : hashToken(randomBytes(16).toString('hex'));
-		const matched = sameHash(hashToken(code), stored);
-		if (login && live && code.length === RESET_CODE_LENGTH && matched && !lockedNow(strikes, now)) {
+		const stored = live ? login!.resetCodeHash! : randomBytes(32).toString('hex');
+		const matched = sameHash(codeHash(app, code), stored);
+		if (login && live && code.length === RESET_CODE_LENGTH && matched) {
 			const hash = await hashPassword(input.password as string);
 			app.people.redeemReset(login.personId, hash, app.now());
 			endOtherSessions(app, login.personId, '');
