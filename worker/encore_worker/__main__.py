@@ -706,6 +706,7 @@ def _video_alongside(
         fetcher=cli.YtDlpVideo(config.ytdlp_bin, config.ffmpeg_bin, cancel=token),
         reporter=_ReporterFor(client),
         store=LocalArtifactStore(Roots.under(job.media_dir)),
+        cancel=token,
     )
     return asyncio.create_task(keep), token
 

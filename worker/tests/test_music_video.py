@@ -238,9 +238,22 @@ async def test_a_requeued_job_reuses_the_video_its_earlier_attempt_kept(tmp_path
 
 
 async def test_a_song_with_no_video_keeps_nothing(tmp_path: Path) -> None:
-    media = tmp_path / "media"
-    assert await _keep(media, FakeVideo(has_one=False), cfg=ON) == ""
+    media, reporter = tmp_path / "media", Reporter()
+    assert await _keep(media, FakeVideo(has_one=False), cfg=ON, reporter=reporter) == ""
     assert not (media / "derived").exists()
+    assert reporter.states == [("video", "none", "no H.264 video at 480p or less")]
+
+
+async def test_a_video_stopped_by_separation_reads_as_stopped_not_missing(tmp_path: Path) -> None:
+    """#1622: the stopped download returns None like a missing one; the trail must say which it was."""
+    media, reporter, token = tmp_path / "media", Reporter(), cli.CancelToken()
+    token.cancel()
+    store = LocalArtifactStore(Roots.under(str(media)))
+    got = await video.keep_video(
+        _job(media), config=ON, fetcher=FakeVideo(has_one=False), reporter=reporter, store=store, cancel=token
+    )
+    assert got == "" and not (media / "derived").exists()
+    assert reporter.states == [("video", "stopped", "separation finished first")]
 
 
 async def test_an_unmeasured_video_is_kept_without_a_luma_file(tmp_path: Path) -> None:
