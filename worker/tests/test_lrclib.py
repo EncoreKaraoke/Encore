@@ -132,6 +132,75 @@ def test_out_of_order_lines_are_sorted() -> None:
     assert starts == sorted(starts)  # type: ignore[type-var]
 
 
+#: The shape of LRCLIB sheet 1878757 for 米津玄師 "Lemon" (#1582): every Japanese line is followed by a
+#: Vietnamese translation on the SAME stamp. Lines as the sheet has them, leading space on the translations.
+LEMON_PAIRED = (
+    "[00:00.85]夢ならばどれほどよかったでしょう\n"
+    "[00:00.85] Giá như tất cả chỉ là một giấc mơ thì tốt biết bao\n"
+    "[00:06.65]未だにあなたのことを夢にみる\n"
+    "[00:06.65] Đến giờ anh vẫn mơ thấy em\n"
+    "[00:25.82]戻らない幸せがあることを\n"
+    "[00:25.82] Rằng có những hạnh phúc sẽ không bao giờ quay lại\n"
+)
+
+
+def test_a_same_stamp_translation_does_not_replace_the_lyric() -> None:
+    """The first line on a stamp is the original; a second is a translation. Keeping both gave each original a
+    zero-length span and the translation the whole line, so the TV showed Vietnamese for a Japanese song."""
+    cues = parse_lrc(LEMON_PAIRED)
+    assert [c["text"] for c in cues] == [
+        "夢ならばどれほどよかったでしょう",
+        "未だにあなたのことを夢にみる",
+        "戻らない幸せがあることを",
+    ]
+    assert cues[0] == {"start": 0.85, "end": 6.65, "text": "夢ならばどれほどよかったでしょう"}
+    assert cues[1]["end"] == 25.82
+
+
+def test_the_first_line_on_a_stamp_wins_wherever_it_sits_in_the_file() -> None:
+    """File order decides, not script or length: the sort is stable, so an unsorted sheet keeps its pairs."""
+    cues = parse_lrc("[00:05.00] second\n[00:01.00] first\n[00:01.00] first, translated\n")
+    assert [c["text"] for c in cues] == ["first", "second"]
+
+
+def test_a_decoration_line_does_not_claim_its_stamp() -> None:
+    """A `♪` first on a stamp is cleaned away later; claiming the stamp, it took the sung line with it."""
+    cues = parse_lrc("[00:01.00]♪\n[00:01.00] real lyric\n[00:05.00] next\n")
+    assert [(c["start"], c.get("end"), c["text"]) for c in cues] == [
+        (1.0, 5.0, "real lyric"),
+        (5.0, None, "next"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "sheet",
+    [
+        "[00:01.00] real lyric\n[00:01.00]♪\n[00:05.00] next\n",
+        "[00:01.00] real lyric\n[00:01.00]♪\n[00:01.00] translated\n[00:05.00] next\n",
+    ],
+)
+def test_a_decoration_after_the_lyric_on_its_stamp_does_not_end_it(sheet: str) -> None:
+    """A later line on a claimed stamp goes, decoration or not; kept, a `♪` ended the lyric where it began."""
+    cues = parse_lrc(sheet)
+    assert [(c["start"], c.get("end"), c["text"]) for c in cues] == [
+        (1.0, 5.0, "real lyric"),
+        (5.0, None, "next"),
+    ]
+
+
+def test_one_line_on_several_stamps_still_repeats() -> None:
+    """`[a][b]chorus` is one line sung twice, not a pair: each of its stamps keeps it."""
+    cues = parse_lrc("[00:01.00][00:09.00] chorus\n[00:05.00] verse\n")
+    assert [(c["start"], c["text"]) for c in cues] == [(1.0, "chorus"), (5.0, "verse"), (9.0, "chorus")]
+
+
+def test_a_boundary_on_a_lyric_stamp_is_kept() -> None:
+    """An empty `[mm:ss]` is a boundary, not a second lyric, so it still ends the line before it."""
+    cues = parse_lrc("[00:01.00] one\n[00:04.00]\n[00:04.00] two\n[00:08.00] three\n")
+    assert [c["text"] for c in cues] == ["one", "two", "three"]
+    assert cues[0]["end"] == 4.0
+
+
 def test_long_timestamps_past_an_hour_parse() -> None:
     """A DJ mix or a live set is longer than 99 minutes."""
     assert parse_lrc("[100:30.00] x")[0]["start"] == 6030.0
