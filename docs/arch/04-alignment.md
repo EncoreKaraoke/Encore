@@ -1389,7 +1389,12 @@ proposal 46; only the target is untoned. One more display-only reading (proposal
 **counted 1-10 as words** for the counters つ, 人 and 月 only, so `2つ` and `4月` read
 `futatsu` and `shigatsu` rather than `2tsu` and `4 gatsu`. The readings come from an explicit table
 (`COUNTED_READINGS`), because counter readings are irregular and no spelling cutlet reads gets them all right;
-every other digit reads as before, since a wrong word is worse than a plain digit. The lyric is untouched. The `ja`
+every other digit reads as before, since a wrong word is worse than a plain digit. **Days of the month** read
+the same way from `DAY_READINGS` (#1592): 2-10 and the irregular 14, 20 and 24, so `3月9日` reads `Sangatsu
+kokonoka` and `20日` `hatsuka`. `1日` is the one ambiguous day: right after a month (`1月1日`) it is the date,
+`tsuitachi`; alone it may be "one day" (`1日だけ`, `ichinichi`), so it reads as cutlet reads it, the safe default
+because it never says the wrong sense. The other days (11, 12, ...) are the regular `-nichi` readings, which the
+table does not carry, and read exactly as before. The lyric is untouched. The `ja`
 target stays plain cutlet, digits and all, and `test_the_alignment_target_is_unchanged_from_main` pins both
 targets to main's. For the other languages this is a reading aid, not a claim.
 
