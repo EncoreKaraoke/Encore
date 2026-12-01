@@ -174,6 +174,8 @@ async function readDock(page: Page, state: string, insetBottom: number): Promise
 					if (el.childElementCount !== 0) continue;
 					const cs = getComputedStyle(el);
 					if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+					// A closed <details> (an InfoTip, #1468) lays out its hidden text for find-in-page but never paints it.
+					if (el.closest('details:not([open]) > :not(summary)')) continue;
 					const r = el.getBoundingClientRect();
 					if (r.width <= 0.5 || r.height <= 0.5) continue;
 					if (detached(el)) continue;
