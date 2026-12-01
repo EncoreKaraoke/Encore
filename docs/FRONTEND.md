@@ -2235,6 +2235,8 @@ worker change.
 - **The cue.** "Chorus" (`.chorus-cue`), at the second script's size, sits in the leading above the row that opens
   each chorus block. It is always rendered there and only its opacity changes, from the line before until that row
   starts, so nothing reflows (CLS 0). It fades on `--motion-base`, and appears with no fade under Reduce Motion.
+  On a romanised doc the row above ends in its reading, so the cue drops into the row's own top leading, between
+  the reading's descenders and the row's ascenders, and covers neither (#1581).
 - **The switch, off by default (#1513).** The room setting `tvChorus` ("Show the chorus to the room", party
   settings) turns the treatment and the cue on and off live; the phones show nothing of it. It is off by default
   because the chorus is found in the words of every song, a solo included, so a third to a half of a solo's lines

@@ -685,6 +685,12 @@
 	.chorus-cue.on {
 		opacity: 1;
 	}
+	/* A romanised row above ends in its reading, so the boundary is not empty leading: the cue drops into this row's
+	   own top leading, between the reading's descenders and this row's ascenders (#1581). */
+	.lyrics.romanized .chorus-cue {
+		top: -0.06em;
+		transform: translateX(-50%);
+	}
 	/* `line` says nothing about position within the lyric, the honest reading when word timings are patchy (measured
 	   coverage 87-93% with real holes). `off` deliberately gets NO accent: the contrast ladder shows position. */
 	.lyrics.hl-line .row.current {
