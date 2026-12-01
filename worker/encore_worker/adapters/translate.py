@@ -12,10 +12,11 @@ fetched at runtime. zh-en is CC-BY-4.0, ja-en and ko-en Apache-2.0. See docs/arc
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from functools import lru_cache
 
 from encore_worker.adapters import ports
@@ -106,23 +107,52 @@ def cleaned(line: str, said: str) -> str | None:
 
 
 def _converted(repo: str, revision: str) -> str:
-    """The CTranslate2 int8 conversion of `repo` at `revision`, made once into the user cache. Converted into
-    a temporary sibling and renamed, so a box killed mid-conversion never loads half a model."""
+    """The CTranslate2 int8 conversion of `repo` at `revision`, made once into the user cache: ~80 MB a
+    language, the CTranslate2 model and its two `.spm` files and nothing else.
+
+    UNDER A LOCK, so two jobs (or two workers on one cache) never convert the same model at once; the second
+    finds the first's result. The raw download (`pytorch_model.bin` and its siblings, ~300 MB) goes to a
+    temporary sibling and is DELETED after the conversion, and the conversion is renamed into place whole, so
+    a box killed part-way never loads half a model. The download is a PICKLE (`pytorch_model.bin`), which is
+    why the revision is a pinned commit: the bytes converted are the ones measured for proposal 49."""
     cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
     out = os.path.join(cache, "encore", "mt", f"{repo.split('/')[-1]}-{revision[:12]}-int8")
     if os.path.isfile(os.path.join(out, "model.bin")):
         return out
-    from ctranslate2.converters import TransformersConverter  # noqa: PLC0415
-    from huggingface_hub import snapshot_download  # noqa: PLC0415
-
-    snapshot = str(snapshot_download(repo, revision=revision, allow_patterns=FILES))
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    staging = tempfile.mkdtemp(prefix=".converting-", dir=os.path.dirname(out))
-    try:
-        TransformersConverter(snapshot).convert(staging, quantization="int8", force=True)
-        for name in ("source.spm", "target.spm"):
-            shutil.copyfile(os.path.join(snapshot, name), os.path.join(staging, name))
-        os.replace(staging, out)
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
+    with _locked(out + ".lock"):
+        if os.path.isfile(os.path.join(out, "model.bin")):
+            return out  # converted while this one waited
+        from ctranslate2.converters import TransformersConverter  # noqa: PLC0415
+        from huggingface_hub import snapshot_download  # noqa: PLC0415
+
+        raw = tempfile.mkdtemp(prefix=".download-", dir=os.path.dirname(out))
+        staging = tempfile.mkdtemp(prefix=".converting-", dir=os.path.dirname(out))
+        try:
+            snapshot_download(repo, revision=revision, allow_patterns=FILES, local_dir=raw)
+            TransformersConverter(raw).convert(staging, quantization="int8", force=True)
+            for name in ("source.spm", "target.spm"):
+                shutil.copyfile(os.path.join(raw, name), os.path.join(staging, name))
+            os.replace(staging, out)
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+            shutil.rmtree(raw, ignore_errors=True)
     return out
+
+
+@contextlib.contextmanager
+def _locked(path: str) -> Iterator[None]:
+    """An exclusive advisory lock on `path`, across threads and processes. shortcut: no lock where `fcntl`
+    is absent (Windows), where two first uses of a language at once each convert; add `msvcrt` if that
+    box ships."""
+    try:
+        import fcntl  # noqa: PLC0415
+    except ImportError:
+        yield
+        return
+    with open(path, "a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)

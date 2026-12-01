@@ -395,7 +395,10 @@ extraction and language identification, and `romanize` + `nonlatin` the non-Lati
 None, so no CJK line gains its second script, and the per-language stage-2 table cannot route zh or ko to
 MMS_FA (04-alignment.md §9.2). They stay extras so the CI install (`uv sync --extra ffmpeg`) has neither,
 which is the configuration the hermetic tests assert the absent behaviour on. MMS_FA's CC-BY-NC attribution is
-04-alignment.md §14.2.
+04-alignment.md §14.2. `translate` is `sentencepiece` alone, for the English line under a CJK lyric (proposal 49,
+04-alignment.md §11.4); `dev.sh` and the image install it too. Without it `build_translator` answers None and no
+line gains a `translation`. Its opus-mt models are fetched on first use and converted into the user cache, about
+80 MB per language.
 
 `cpu` and `cu128` are declared mutually exclusive in `[tool.uv]`, which lets one lockfile hold both
 resolutions. The pins are identical between them; only the wheel index differs, so switching backends
