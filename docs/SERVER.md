@@ -953,7 +953,8 @@ rules and `PeopleRepository` the rows.
   core's `environment:` list in `docker/compose.yaml`, which passes only the names it lists.
 - **No enumeration.** Every failed login is 401 "Wrong username or password.": an unknown username, a wrong
   password, a locked account and a malformed body read the same, and each runs exactly one verify (against a
-  random dummy hash when no login matches), so neither the body nor the time tells them apart. Adding a login
+  random dummy hash when no login matches, made once at boot so the first one costs no extra hash), so neither the
+  body nor the time tells them apart. Adding a login
   has to say "That username is taken." (409), which needs a kept phone and spends the same bucket.
 - **The idle prune** drops idle devices but keeps a person who has a login.
 - **Nothing secret in logs.** The account code logs nothing, so no password, code or failed username (a password
@@ -979,7 +980,8 @@ rules and `PeopleRepository` the rows.
   - `POST /api/admin/accounts/merge { from, into }` moves `from`'s phones, nights (`singers.person_id`), history
     (`performances.person_id`) and saved songs onto `into`, in ONE transaction (`PeopleRepository.merge`), then
     deletes `from`. A song both saved keeps `into`'s row; `into`'s login wins, or takes `from`'s when it has none;
-    `from`'s night opt-out goes. Refused for one person (400), an unknown id (404), or one waiting to be deleted (409).
+    the stricter night choice wins, so if either had opted out of kept nights, `into` ends up opted out. Refused
+    for one person (400), an unknown id (404), or one waiting to be deleted (409).
   - The ids come from the host's own list and are checked to exist; the routes read and change nothing else.
 - **Plain HTTP.** On `http://` the password, and a reset code, cross the Wi-Fi in clear when used, as every cookie
   does; see the README's Security section. A reset code is short-lived and single use. Nothing about the listener

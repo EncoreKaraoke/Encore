@@ -1998,13 +1998,18 @@ so no phone route pays for it up front.
 
 - **Join screen:** a ghost **Log in** under Start singing, on the identity pane. The sheet takes a username and
   password; on success the phone reads the room preview again and joins as the kept person, as Welcome back does.
+  If that preview doesn't bring the person back, the identity pane says "You're logged in, but joining didn't start.
+  Reload the page." rather than nothing; a reload finds the login and offers Welcome back.
 - **You, kept:** **Log in on other phones** opens the sheet with the name as a suggested username; Save turns the
   button into **{username} · Change password**, which asks for the current password too and signs out the other
   phones. **Log out** (with a login only) confirms, forgets this phone and leaves the room.
 - **Copy:** labels only, no helper line. The server's sentence shows as it comes ("Wrong username or password.").
-  The server says that one sentence for a wrong password and a locked account alike (no enumeration), so from the
-  third wrong try in a row the sheet adds "Five wrong tries lock this login for a minute.", counted on the phone: an owner
-  whose right password is refused knows to wait.
+  The server says that one sentence for a wrong password and a locked account alike (no enumeration), so on every
+  401 from a login or a password change the sheet adds "Five wrong tries lock this login for a minute.": an owner
+  whose right password is refused, even on a phone that made none of the wrong tries, knows to wait. A 401 on Save
+  means the phone isn't kept, so it gets no hint.
+- **Password cap:** 128 code points, as the server counts, cut as you type; `maxlength` would count UTF-16 units and
+  stop an emoji password at 64.
 - **The key icon** is inline SVG in each button, so the shared icon set (on every route) doesn't grow; the eye that
   shows the password is inline in the sheet.
 - **Reset code** (PR 5): on `/host`, a kept person with a login gets **Reset password** beside Reset phones; it shows

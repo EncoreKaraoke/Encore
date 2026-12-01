@@ -209,6 +209,8 @@
 		error = '';
 		await loadPreview(joinCode);
 		if (returning) await join();
+		// A failed preview says so on the code pane; a preview that didn't bring the person back says so here.
+		else if (!previewError) error = "You're logged in, but joining didn't start. Reload the page.";
 	}
 </script>
 

@@ -4,6 +4,7 @@ import { AuthoritativeState } from './state/store';
 import { SingerRepository } from './singers/repository';
 import { PeopleRepository } from './people/repository';
 import { dailyPersonPrune, pruneIdlePeople } from './people/keep';
+import { warmDummyHash } from './people/accounts';
 import { HostKey } from './host-key';
 import { RoomRepository } from './rooms/repository';
 import { PresenceTracker } from './realtime/presence';
@@ -733,6 +734,7 @@ export function getApp(): EncoreApp {
 	// A person whose every phone went idle can never come back, so their nights go too.
 	pruneIdlePeople(app);
 	sweepGuestNights(app);
+	void warmDummyHash();
 
 	g[APP_KEY] = app;
 	return g[APP_KEY]!;
