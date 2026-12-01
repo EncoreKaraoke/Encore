@@ -1695,7 +1695,7 @@ A SCANNED GATE RESERVES ITS COLUMN (#1399). The centred column used to shrink-wr
 resolved, then grew around the identity pane: half the growth moved the whole gate up and the column widened from
 the spinner to 420px, so a scan from 768 up shifted its layout (CLS 0.04-0.05, in about 4 loads in 5 on a kept
 phone). With a code in the URL, `.join-main.scanned` takes its full 420px, and its card slot (`.pane-slot`) the
-tallest identity pane's height (a new guest's card, 298px), from the first frame. The card grows downward inside a
+tallest identity pane's height (a new guest's card, 354px with its Log in button), from the first frame. The card grows downward inside a
 slot that never moves. The lost-session line ("You're not in the room any more") sits above the slot rather than
 inside the reserve, so a tab still on the scan link when its session goes holds still too (#1408). A kept phone's
 shorter Spotlight sits at the top of the slot. The typed path keeps the shrink-wrapped column CLAIM 7 centres.
@@ -1953,6 +1953,25 @@ control on every scope rises from y=300.8 to y=246.2 — 35.6% of the viewport s
 for the last), You 3 of 4 unchanged. Taps from the Sing tab are unchanged for all three: the room scope 1, You 1,
 the machine scope 2. The scope line in the sticky header costs ZERO height, measured: the header's box is 64px with
 and without it, because the 44px back button already sets that row's height.
+
+### Account sheet
+
+Proposal 30 v2, PR 3 (#1109): `src/lib/ui/AccountSheet.svelte`, one bottom sheet for a saved account, on the
+server routes in [SERVER.md#saved-accounts](SERVER.md#saved-accounts). A native modal `<dialog>`, as the reaction
+sheet: focus stays inside, Esc or the backdrop closes it. It loads on first open and its CSS rides in that chunk,
+so no phone route pays for it up front.
+
+- **Join screen:** a ghost **Log in** under Start singing, on the identity pane. The sheet takes a username and
+  password; on success the phone reads the room preview again and joins as the kept person, as Welcome back does.
+- **You, kept:** **Log in on other phones** opens the sheet with the name as a suggested username; Save turns the
+  button into **{username} · Change password**, which asks for the current password too and signs out the other
+  phones. **Log out** (with a login only) sits above Delete me, confirms, forgets this phone and leaves the room.
+- **Copy:** labels only, no helper line. The server's sentence shows as it comes ("Wrong username or password.").
+  The server says that one sentence for a wrong password and a locked account alike (no enumeration), so from the
+  third wrong try in a row the sheet adds "Five wrong tries lock this login for a minute.", counted on the phone: an owner
+  whose right password is refused knows to wait.
+- **The key icon** is inline SVG in each button, so the shared icon set (on every route) doesn't grow; the eye that
+  shows the password is inline in the sheet.
 
 ### Your night
 

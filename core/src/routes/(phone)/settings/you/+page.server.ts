@@ -23,9 +23,12 @@ export const load: PageServerLoad = (event) => {
 	// Your nights only: the owner is this phone's cookies, as GET /api/me/nights reads them.
 	const caller = historyOwner(app, event.cookies, event)!;
 	const zoneCookie = knownZone(event.cookies.get(ZONE_COOKIE));
+	const keep = keepState(stored, device, app);
 	return {
 		me,
-		keep: keepState(stored, device, app),
+		keep,
+		// The saved account's username, only to its own kept phone; never the hash or the lock.
+		username: keep.kept && device ? (app.people.loginOf(device.person.id)?.username ?? null) : null,
 		nights: {
 			recording: app.nights.isRecording([caller.me.id, caller.me.personId]),
 			// The same list GET /api/me/nights serves: sung songs only, newest first.

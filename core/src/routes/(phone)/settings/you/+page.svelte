@@ -44,6 +44,8 @@
 			/** You, without the session token — the load strips it before the page is serialised. */
 			me: PublicSinger;
 			keep: KeepState;
+			/** The saved account's username, or null with no login. */
+			username: string | null;
 			nights: NightsState;
 		};
 	}
@@ -227,6 +229,38 @@
 		);
 	const signOutOthers = () =>
 		keepWrite('DELETE', '/api/me/person/others', { ...keep, otherPhones: 0 }, 'Could not sign them out — try again.');
+	/* SAVED ACCOUNT (proposal 30 v2): Log in on other phones adds a username and password, or changes the password;
+	   Log out forgets this phone and leaves the room. docs/FRONTEND.md#account-sheet */
+	let username = $state(untrack(() => data.username));
+	let AccountSheet = $state<typeof import('$lib/ui/AccountSheet.svelte').default | undefined>();
+	let accountOpen = $state(false);
+	let confirmingLogout = $state(false);
+	async function openAccount() {
+		AccountSheet ??= (await import('$lib/ui/AccountSheet.svelte')).default;
+		accountOpen = true;
+	}
+	function savedAccount(body: { username?: string }) {
+		accountOpen = false;
+		// A new password signs out every other phone.
+		if (username) keep = { ...keep, otherPhones: 0 };
+		username = body.username ?? username;
+	}
+	async function logOut() {
+		confirmingLogout = false;
+		const res = await fetch('/api/account/session', { method: 'DELETE' }).catch(() => null);
+		if (!res?.ok) {
+			keepRefusal = 'Could not log out — try again.';
+			return;
+		}
+		await leaveRoom();
+	}
+	const suggestedUsername = $derived(
+		savedName
+			.toLowerCase()
+			.replace(/[^a-z0-9._-]+/g, '')
+			.slice(0, 24)
+	);
+
 	function deleteMe() {
 		confirmingDelete = false;
 		void keepWrite(
@@ -335,12 +369,47 @@
 			<div class="rows">
 				<p class="keep-copy">Next time, one tap and you're in.</p>
 				<!-- A row holds each button, so the row's padding never reaches the button's own. -->
+				<div>
+					<Button variant="secondary" size="block" onclick={openAccount}>
+						<svg
+							viewBox="0 0 24 24"
+							aria-hidden="true"
+							style="width:1.15em;height:1.15em;margin-inline-end:.4em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"
+						>
+							<path
+								d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"
+							/>
+							<circle cx="16.5" cy="7.5" r=".5" />
+						</svg>
+						{username ? `${username} · Change password` : 'Log in on other phones'}
+					</Button>
+				</div>
 				{#if keep.otherPhones > 0}
 					<div>
 						<Button variant="secondary" size="block" onclick={signOutOthers}>
 							Sign out {keep.otherPhones === 1 ? 'the other phone' : `${keep.otherPhones} other phones`}
 						</Button>
 					</div>
+				{/if}
+				<!-- Log out first: the everyday way off a borrowed phone, above the one that can't be undone. -->
+				{#if username}
+					<AlertDialog.Root bind:open={confirmingLogout}>
+						<AlertDialog.Trigger>
+							{#snippet child({ props })}
+								<div><Button {...props} variant="ghost" size="block">Log out</Button></div>
+							{/snippet}
+						</AlertDialog.Trigger>
+						<AlertDialog.Content>
+							<AlertDialog.Header>
+								<AlertDialog.Title>Log out?</AlertDialog.Title>
+								<AlertDialog.Description>This phone forgets {savedName} and leaves the room.</AlertDialog.Description>
+							</AlertDialog.Header>
+							<AlertDialog.Footer>
+								<AlertDialog.Cancel variant="ghost">Stay</AlertDialog.Cancel>
+								<AlertDialog.Action variant="destructive" onclick={logOut}>Log out</AlertDialog.Action>
+							</AlertDialog.Footer>
+						</AlertDialog.Content>
+					</AlertDialog.Root>
 				{/if}
 				<AlertDialog.Root bind:open={confirmingDelete}>
 					<AlertDialog.Trigger>
@@ -538,6 +607,14 @@
 			</a>
 		</div>
 	{/snippet}
+	{#if accountOpen && AccountSheet}
+		<AccountSheet
+			mode={username ? 'change' : 'save'}
+			username={username ?? suggestedUsername}
+			onclose={() => (accountOpen = false)}
+			ondone={savedAccount}
+		/>
+	{/if}
 </SettingsScope>
 
 <style>
