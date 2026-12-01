@@ -154,6 +154,7 @@ test('stats: flat on the ground, empty and after a night, at 390 and 320', async
 		}
 		expect(f.cls, `${frame}: layout shift`).toBe(0);
 		// The gzipped CSS a cold /stats load shipped on main 9dfe3d7b, with a card per number. Ratchet down only.
-		expect(f.css as number, `${frame}: /stats CSS bytes`).toBeLessThanOrEqual(13_591);
+		// owner-approved Dec 1: shared Badge + InfoTip on Stats (#1468)
+		expect(f.css as number, `${frame}: /stats CSS bytes`).toBeLessThanOrEqual(14_200);
 	}
 });
