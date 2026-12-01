@@ -2724,11 +2724,13 @@ filled. Which songs, and when the sync carries them, is docs/SERVER.md#up-for-gr
   lobby still re-centres when its headline changes, as it did before this row.
 - **Switched off, it is not there at all,** so the lobby is exactly what it was.
 - **Lobby only.** Nothing on the stage while a song plays (the stage is for the room), and nothing on attract.
-- **On the phone (PR 2), the Queue's "Nothing queued yet" lists the same songs,** one row each: the title, the
+- **On the phone (PR 2), the Queue's empty state lists the same songs,** under "Nothing queued yet" and, with a
+  song playing (#1535), under "Nobody's up next". One row each: the title, the
   artist under it, and **Sing it**, a 44 px button. A tap is the queue's ordinary `addSong`, so rotation, the
   per-singer cap and On deck apply as for any add. **Find a song** stays under the list, quiet (ghost) while songs
   are offered. The room store keeps `upForGrabs` from each `queue:sync`, so the Queue sheet, which renders the same
-  page, shows it too. The sync carries the songs only while nothing is on, so "Nobody's up next" stays as it was.
+  page, shows it too. The sync carries the songs whenever nothing is queued; the playing song is an entry, so it is
+  never offered, and the stage still draws no row.
 
 ### The full-screen takeovers
 
