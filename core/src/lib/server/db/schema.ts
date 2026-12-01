@@ -70,6 +70,25 @@ export const personDevices = sqliteTable(
 	})
 );
 
+// An optional username and password on a kept person (proposal 30 v2). See docs/SERVER.md#saved-accounts.
+export const personLogins = sqliteTable(
+	'person_logins',
+	{
+		personId: text('person_id').primaryKey(),
+		// Lower-cased on the way in, so the unique index is case-insensitive.
+		username: text('username').notNull(),
+		// The argon2id PHC string, parameters included.
+		passwordHash: text('password_hash').notNull(),
+		failedCount: integer('failed_count').notNull().default(0),
+		lockedUntil: integer('locked_until'),
+		resetCodeHash: text('reset_code_hash'),
+		resetExpiresAt: integer('reset_expires_at'),
+		createdAt: integer('created_at').notNull(),
+		updatedAt: integer('updated_at').notNull()
+	},
+	(t) => ({ usernameIdx: uniqueIndex('person_logins_username_idx').on(t.username) })
+);
+
 // A phone the host unlocked, keyed by the SHA-256 hex of its `encore_host` cookie. See docs/SERVER.md#the-host-key.
 export const hostSessions = sqliteTable('host_sessions', {
 	tokenHash: text('token_hash').primaryKey(),

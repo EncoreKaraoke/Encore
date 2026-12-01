@@ -895,7 +895,49 @@ as the same person. There is no email, no password and no signup screen.
 | Deleting or signing out someone else | 401 unless the singer cookie and the device cookie name the same person. Every `/api/me/*` route reads the person from the cookies, never the URL or body. |
 | CSRF from another site | The Origin check refuses every write ([Requests from other sites](#requests-from-other-sites)). |
 | The DB file or a backup | Device tokens are stored as SHA-256 only. |
-| Sniffing the Wi-Fi | As for every cookie over plain HTTP. A kept person holds a name and a colour, never a password, email or payment detail. |
+| Sniffing the Wi-Fi | As for every cookie over plain HTTP. A kept person holds a name and a colour, never an email or payment detail; a [saved account](#saved-accounts)'s password crosses plain HTTP once per login. |
+
+### Saved accounts
+
+Proposal 30 v2, PR 2 (#1109): an optional username and password on a kept person, so the person can log in on
+another phone. Keep me stays the one-tap way in; there is no email. `src/lib/server/people/accounts.ts` owns the
+rules and `PeopleRepository` the rows.
+
+- **Table.** `person_logins` (migration `0028`): `person_id` (one login per person), `username` (lower-cased,
+  unique), `password_hash`, `failed_count`, `locked_until`, and `reset_code_hash` / `reset_expires_at` for the
+  admin reset code that PR 5 adds. `PeopleRepository.delete` removes it with the person.
+- **Routes.**
+  - `GET /api/account` returns the kept caller's username or null.
+  - `POST /api/account { username, password, currentPassword? }` adds a login, or changes it; both need the kept caller
+    (tonight's singer and the device cookie naming one person, as every `/api/me/*` route). A change proves
+    `currentPassword` under the same lockout, then signs out every other phone and rotates this one's token.
+  - `POST /api/account/login { username, password }` keeps THIS phone for that person: a new `person_devices` row
+    and the usual `encore_device` cookie (HttpOnly, `SameSite=Lax`, a year, `__Host-` and `Secure` over HTTPS, stored
+    as SHA-256, rotated on each returning join). A phone already kept for that person rotates instead; one kept
+    for someone else loses that keeping. The phone then joins with `returning: true`.
+  - `DELETE /api/account/session` logs out: this phone's device row and cookie go; the account and its other phones
+    stay. Leaving tonight's room is `/api/leave`.
+- **Usernames** are 3-24 of `a-z 0-9 . _ -`, case-insensitive, unique across the server, and separate from the
+  display name. Only the person and the admin see one.
+- **Passwords** are 8-128 characters (NIST SP 800-63B: no composition rules), never the username or a common
+  password. They are hashed with **argon2id through `Bun.password`**, at m = 19 MiB, t = 2, p = 1 (OWASP's
+  minimum; about 30 ms a verify on the reference host), and the PHC string keeps its parameters. At most two
+  hashes run at once, so a burst of logins can't take the CPU from playback or the worker.
+- **Lockout.** Five failures lock a username for 1 minute, doubling to 15 at most; a success clears it. Tries
+  during a lock don't count, so guessing can't stretch it. It is stored on the row, so a restart keeps it, and
+  usernames with no login get the same lock in memory. A kept phone never needs the password, so a lock delays
+  only the owner's NEW phones.
+- **Per address.** 10 tries, one back every 6 s, across all usernames, in memory and keyed on SvelteKit's
+  `getClientAddress()` (one shared bucket when the adapter can't say, so the limit never drops).
+- **No enumeration.** Every failed login is 401 "Wrong username or password.": an unknown username, a wrong
+  password, a locked account and a malformed body read the same, and each runs exactly one verify (against a
+  random dummy hash when no login matches), so neither the body nor the time tells them apart. Adding a login
+  has to say "That username is taken." (409), which needs a kept phone and spends the same bucket.
+- **The idle prune** drops idle devices but keeps a person who has a login.
+- **Nothing secret in logs.** The account code logs nothing, so no password, code or failed username (a password
+  typed into the username field is the usual leak) reaches the log.
+- **Plain HTTP.** On `http://` the password crosses the Wi-Fi in clear on each login, as every cookie does; see the
+  README's Security section. Nothing about the listener changes.
 
 ### Your night
 

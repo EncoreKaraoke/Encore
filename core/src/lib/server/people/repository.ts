@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { people, personDevices } from '../db/schema';
+import { people, personDevices, personLogins } from '../db/schema';
 import { hashToken } from '../singers/repository';
 import { ulid } from '../../contract';
 
@@ -21,6 +21,8 @@ export interface Person {
 	displayName: string;
 	color: string;
 }
+
+export type Login = typeof personLogins.$inferSelect;
 
 /** How long the token before a rotation still works, at most; its first use of the new one ends it sooner. */
 export const ROTATION_GRACE_MS = 2 * 60_000;
@@ -203,26 +205,66 @@ export class PeopleRepository {
 			.all();
 	}
 
-	/** The person and every device of theirs. Their nights are the caller's: see `forgetPerson`. */
+	/** The person, every device and their login. Their nights are the caller's: see `forgetPerson`. */
 	delete(personId: string): void {
 		this.#db.transaction((tx) => {
 			tx.delete(personDevices).where(eq(personDevices.personId, personId)).run();
+			tx.delete(personLogins).where(eq(personLogins.personId, personId)).run();
 			tx.delete(people).where(eq(people.id, personId)).run();
 		});
 	}
 
-	/** Drops idle devices and returns the people left with none, who can no longer come back. */
+	/** Drops idle devices and returns the people left with none and no login, who can no longer come back. */
 	pruneIdle(now: number): string[] {
 		this.#db
 			.delete(personDevices)
 			.where(lte(personDevices.lastSeenAt, now - DEVICE_IDLE_MS))
 			.run();
 		const withDevice = this.#db.selectDistinct({ id: personDevices.personId }).from(personDevices);
+		const withLogin = this.#db.select({ id: personLogins.personId }).from(personLogins);
 		return this.#db
 			.select({ id: people.id })
 			.from(people)
-			.where(notInArray(people.id, withDevice))
+			.where(and(notInArray(people.id, withDevice), notInArray(people.id, withLogin)))
 			.all()
 			.map((r) => r.id);
+	}
+
+	/** One more phone for a person, after a login. The returned token is the cookie value; only its hash is stored. */
+	addDevice(personId: string, now: number): string {
+		const token = mintDeviceToken();
+		this.#db
+			.insert(personDevices)
+			.values({ id: ulid(now), personId, tokenHash: hashToken(token), createdAt: now, lastSeenAt: now })
+			.run();
+		return token;
+	}
+
+	/** Log out: this phone only. */
+	deleteDevice(deviceId: string): void {
+		this.#db.delete(personDevices).where(eq(personDevices.id, deviceId)).run();
+	}
+
+	loginOf(personId: string): Login | null {
+		return this.#db.select().from(personLogins).where(eq(personLogins.personId, personId)).all()[0] ?? null;
+	}
+
+	/** `username` must already be normalised (see accounts.ts). */
+	loginByUsername(username: string): Login | null {
+		return this.#db.select().from(personLogins).where(eq(personLogins.username, username)).all()[0] ?? null;
+	}
+
+	/** Add or replace the login. A new password clears the failure count and any lock. */
+	setLogin(personId: string, username: string, passwordHash: string, now: number): void {
+		const fresh = { username, passwordHash, failedCount: 0, lockedUntil: null, updatedAt: now };
+		this.#db
+			.insert(personLogins)
+			.values({ personId, createdAt: now, ...fresh })
+			.onConflictDoUpdate({ target: personLogins.personId, set: fresh })
+			.run();
+	}
+
+	setLoginFailures(personId: string, failedCount: number, lockedUntil: number | null): void {
+		this.#db.update(personLogins).set({ failedCount, lockedUntil }).where(eq(personLogins.personId, personId)).run();
 	}
 }
