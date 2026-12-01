@@ -11,6 +11,9 @@ import { SEL } from '../../world/selectors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady } from '../../world/actors';
+import { sendPlayerCommand } from './audio-probe-support';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 
 test.use({
@@ -37,7 +40,7 @@ async function audit(page: Page, mediaId: string) {
 }
 
 /** `chorus` switches the treatment on for the test; the room's own default is off. */
-async function stage(world: World, chorus = true) {
+async function stage(world: World, chorus = true, lines = LINES) {
 	await startFakeWorker(world, { seconds: 40 });
 	const phone = await world.openPhone('P38Host');
 	await world.becomeHost(phone);
@@ -46,7 +49,7 @@ async function stage(world: World, chorus = true) {
 	await expect.poll(async () => (await audit(phone, track.id))?.lyricsRef ?? null, { timeout: 60_000 }).not.toBeNull();
 	const auto = (await audit(phone, track.id)).lyricsRef;
 	const rev = (await audit(phone, track.id)).lyricsEditRev ?? 0;
-	const pasted = await phone.request.post('/api/lyrics-edit', { data: { mediaId: track.id, rev, lines: LINES } });
+	const pasted = await phone.request.post('/api/lyrics-edit', { data: { mediaId: track.id, rev, lines } });
 	expect(pasted.status(), await pasted.text()).toBe(200);
 	await expect.poll(async () => (await audit(phone, track.id)).lyricsRef, { timeout: 30_000 }).not.toBe(auto);
 	const room = { lyricsHighlight: 'word', lyricsLeadMs: 0, ...(chorus ? { tvChorus: true } : {}) };
@@ -178,6 +181,68 @@ test('P38 · under Reduce Motion the cue appears with no fade', async ({ world }
 	expect(await cue.evaluate((el) => el.getAnimations().length)).toBe(0);
 	expect(await cue.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
 });
+
+// The chorus opens on the demo words, on kanji, and on accented capitals: the tallest glyphs a romanised song brings.
+for (const [name, opener] of [
+	['demo', CHORUS[0]],
+	['ja', '東響の夜を歌う'],
+	['accented', 'ǺÉ Élan Ôde']
+] as const) {
+	test(`P38 · on a romanised song the cue covers neither the reading above nor its own ${name} row (#1581)`, async ({
+		world
+	}, testInfo) => cueClears(world, testInfo, name, opener));
+}
+
+async function cueClears(world: World, testInfo: TestInfo, name: string, opener: string) {
+	test.setTimeout(150_000);
+	const lines = LINES.map((l) => (l.text === CHORUS[0] ? { text: opener } : l));
+	const { phone, track } = await stage(world, true, lines);
+	// The pasted words carry no reading, so the artifact is given one per line, the way the worker writes one for CJK.
+	const path = join(world.mediaDir, (await audit(phone, track.id)).lyricsRef);
+	const raw = JSON.parse(readFileSync(path, 'utf8')) as { lines: Record<string, unknown>[] };
+	raw.lines.forEach((l) => (l.romanization = 'lù dēng yì zhǎn gē shēng'));
+	writeFileSync(path, JSON.stringify(raw));
+	const tv = await openTv(world);
+	await expect(tv.locator('.lyrics.romanized')).toBeAttached();
+	await expect(tv.locator('.lyrics .chorus-cue.on')).toHaveCount(1, { timeout: 20_000 });
+	// Held on the cue, so both screens measure the same moment.
+	await sendPlayerCommand(phone, { cmd: 'pause' });
+	await expect(tv.locator('.lyrics .chorus-cue.on')).toHaveCount(1);
+	for (const size of [
+		{ width: 1920, height: 1080 },
+		{ width: 1280, height: 720 }
+	]) {
+		await tv.setViewportSize(size);
+		await frame(tv, testInfo, `tv-${size.width}-cue-romanized-${name}`);
+		// INK, not font boxes: glyph extents from canvas metrics on each text's own baseline. The boxes overlap by
+		// design (the leading is shared); what must not overlap is what is drawn.
+		const clear = await tv.evaluate(() => {
+			const ctx = document.createElement('canvas').getContext('2d')!;
+			const ink = (el: Element, nodes: Node[]) => {
+				const r = document.createRange();
+				r.setStartBefore(nodes[0]!);
+				r.setEndAfter(nodes.at(-1)!);
+				const top = Math.min(...[...r.getClientRects()].filter((b) => b.height > 0).map((b) => b.top));
+				ctx.font = getComputedStyle(el).font;
+				const text = nodes.map((n) => n.textContent).join('');
+				const m = ctx.measureText(text.trim());
+				const base = top + m.fontBoundingBoxAscent;
+				return { top: base - m.actualBoundingBoxAscent, bottom: base + m.actualBoundingBoxDescent };
+			};
+			const cue = document.querySelector('.lyrics .chorus-cue.on')!;
+			const row = cue.parentElement!;
+			const reading = row.previousElementSibling!.querySelector('.romanization')!;
+			const own = [...row.childNodes].filter((n) => n !== cue && !(n as Element).classList?.contains('romanization'));
+			const c = ink(cue, [...cue.childNodes]);
+			return {
+				above: Math.round(c.top - ink(reading, [...reading.childNodes]).bottom),
+				own: Math.round(ink(row, own).top - c.bottom)
+			};
+		});
+		expect(clear.above, `${size.width}: the cue's ink clears the reading above`).toBeGreaterThanOrEqual(1);
+		expect(clear.own, `${size.width}: the cue's ink clears its own ${name} row's words`).toBeGreaterThanOrEqual(1);
+	}
+}
 
 test("P38 · off by default: a solo song shows no gold and no cue until the host's switch turns it on, live (#1513)", async ({
 	world

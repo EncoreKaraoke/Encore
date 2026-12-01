@@ -412,6 +412,14 @@ it('the romanisation renders at the tokens the budget is computed from (one sour
 	expect(block![1]).toContain('margin-top: calc(var(--romanization-gap) * 1em)');
 });
 
+it('the chorus cue room is ONE token, padded on every row and reserved in the budget (#1581)', () => {
+	// Padded but not budgeted would clip a context row per edge; budgeted but not padded would leave the cue no room.
+	expect(romanizedBlock()).toContain('var(--cue-room, 0em)');
+	expect(/\.lyrics\.romanized\s+\.row\s*\{\s*padding-top:\s*var\(--cue-room, 0\);/.test(OVERLAY)).toBe(true);
+	const room = /\.lyrics\.romanized:has\(\.chorus-cue\)\s+\.viewport\s*\{\s*--cue-room:\s*[\d.]+em;/;
+	expect(room.test(OVERLAY)).toBe(true);
+});
+
 it('the budget is turned on by the DOC carrying a romanisation (with the room switch on), not by the language', () => {
 	expect(
 		/romanized\s*=\s*\$derived\(romanize && !!doc\?\.lines\.some\(\(l\)\s*=>\s*l\.romanization\)\)/.test(CODE)

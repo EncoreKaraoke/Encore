@@ -611,7 +611,16 @@
 	/* The ROW BUDGET the viewport reserves per row, grown by the second script's own line — every row of a
 	   romanised doc renders one, so without this the fixed-height viewport clipped a context row per edge. */
 	.lyrics.romanized .viewport {
-		--lyrics-row-extra: calc(var(--romanization-size) * (var(--romanization-leading) + var(--romanization-gap)));
+		--lyrics-row-extra: calc(
+			var(--romanization-size) * (var(--romanization-leading) + var(--romanization-gap)) + var(--cue-room, 0em)
+		);
+	}
+	/* Room for the cue on every row alike, so it clears the reading above and kanji or accented capitals below (#1581). */
+	.lyrics.romanized:has(.chorus-cue) .viewport {
+		--cue-room: 0.35em;
+	}
+	.lyrics.romanized .row {
+		padding-top: var(--cue-room, 0);
 	}
 	.row {
 		/* LOOSE LEADING IS LOAD-BEARING: the ball is absolutely positioned above its word, so at tight leading it
@@ -684,6 +693,11 @@
 	}
 	.chorus-cue.on {
 		opacity: 1;
+	}
+	/* A romanised row above ends in its reading, so the cue sits below the boundary, in the row's `--cue-room`. */
+	.lyrics.romanized .chorus-cue {
+		top: -0.06em;
+		transform: translateX(-50%);
 	}
 	/* `line` says nothing about position within the lyric, the honest reading when word timings are patchy (measured
 	   coverage 87-93% with real holes). `off` deliberately gets NO accent: the contrast ladder shows position. */

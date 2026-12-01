@@ -2145,7 +2145,8 @@ default, `lyricsRomanization`, proposal 46; off renders no second script and no 
 the reel keeps its second script's box. Rows already sung, the sung row and the next one paint it (a past
 row's reading dims with its line, #1583); rows further ahead hold it `visibility: hidden`, so a row's height never changes as the reading moves down the reel. The extra is computed from the three tokens `.romanization` itself renders at
 (`--romanization-size` x (`--romanization-leading` + `--romanization-gap`), 0.62em x (1.25 + 0.15) =
-0.868em), so the rendered height and the height the viewport reserves cannot drift. Without it a zh/ja/ko
+0.868em), plus the chorus cue's `--cue-room` when the doc has a cue (see [the chorus](#the-chorus)), so the
+rendered height and the height the viewport reserves cannot drift. Without it a zh/ja/ko
 song on a worker with the `romanize` extra fitted 3.4 rows into a 5-row box with `overflow: hidden` and
 lost a context row per edge (worker review r2-correctness-1). The edge-fade cap stays off
 `--lyrics-row-h` alone — it is the ramp the fade was tuned to, and `measureReel` mirrors that exact number
@@ -2237,6 +2238,9 @@ worker change.
 - **The cue.** "Chorus" (`.chorus-cue`), at the second script's size, sits in the leading above the row that opens
   each chorus block. It is always rendered there and only its opacity changes, from the line before until that row
   starts, so nothing reflows (CLS 0). It fades on `--motion-base`, and appears with no fade under Reduce Motion.
+  On a romanised doc the row above ends in its reading, so a doc that has a cue gives EVERY row the same
+  `--cue-room` (0.35em) above its words, padded on the row and counted in the row budget. The cue sits in it, clear
+  of the reading above and of kanji or accented capitals below; row heights stay uniform, so nothing moves (#1581).
 - **The switch, off by default (#1513).** The room setting `tvChorus` ("Show the chorus to the room", party
   settings) turns the treatment and the cue on and off live; the phones show nothing of it. It is off by default
   because the chorus is found in the words of every song, a solo included, so a third to a half of a solo's lines
