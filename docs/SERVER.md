@@ -1876,10 +1876,12 @@ executes it.** The full axis list is in `docs/ARCHITECTURE.md` §7.
   when separation ends is stopped and not kept, so ready never waits on it. It is a call of its own because
   in the audio's call a song with no audio-only format would have its muxed fallback named as the video.
   **An album-cover still is not a music video** (#1629): a YouTube Music "song" upload, which the default
-  search picks, has a square still as its video. Seen square, it is dropped, and the worker searches YouTube
-  for `<artist> <song> official music video` (`ytsearch5`, the names as yt-dlp reports them) and keeps the
-  first hit that names the artist and the song, is no lyric, live, cover or audio upload, runs from 20 s
-  shorter to 90 s longer than the song, and downloads widescreen; with none, nothing is kept. It
+  search picks, has a square still as its video. A video that isn't widescreen (square, or portrait) is
+  dropped, and the worker searches YouTube for `<artist> <song> official music video` (`ytsearch5`, the
+  names as yt-dlp reports them, the artist once) and keeps the first hit that names the artist and the
+  song, is no lyric, live, cover, audio, acoustic, piano, reaction, parody, sped-up, nightcore, 8D or
+  fan-made upload (unless the song or the artist's name has that word), runs from 60 s shorter to 90 s
+  longer than the song, and downloads widescreen; with none, nothing is kept (#1632). It
   keeps the file at `derived/video/<id>.mp4` and its brightness at `derived/video/<id>.json` (`lumaMean`,
   `lumaPeak`: the mean and the brightest second, 0-1, from ffmpeg `signalstats` on one decoding thread, so
   it doesn't compete with separation for cores), and the stems
