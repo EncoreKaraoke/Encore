@@ -29,8 +29,8 @@ REPO = Path(__file__).resolve().parents[2]
 # ── dev.sh: the torch wheel ──────────────────────────────────────────────────────────────────────
 
 
-def torch_extra(tmp_path: Path, *, system: str, machine: str, gpu: bool, env: str = "") -> str:
-    """Run dev.sh's own `torch_extra` with a faked `uname` and `nvidia-smi` first on PATH."""
+def torch_extra(tmp_path: Path, *, system: str, machine: str, gpu: bool, env: str = "") -> tuple[str, str]:
+    """Run dev.sh's own `torch_extra` with a faked `uname` and `nvidia-smi` first on PATH: pick and why."""
     body = re.search(r"^torch_extra\(\) \{\n.*?^\}\n", (REPO / "dev.sh").read_text(), re.M | re.S)
     assert body, "dev.sh has no torch_extra()"
     fake = tmp_path / "bin"
@@ -46,27 +46,43 @@ def torch_extra(tmp_path: Path, *, system: str, machine: str, gpu: bool, env: st
         text=True,
         check=True,
     )
-    return run.stdout.strip()
+    extra, _, why = run.stdout.strip().partition(" ")
+    return extra, why
+
+
+NO_GPU = "no NVIDIA GPU seen (ENCORE_TORCH_EXTRA=cu128 forces CUDA)"
+NO_AARCH64_CUDA = "NVIDIA GPU seen, but worker/uv.lock has CUDA torch for Linux x86_64 only"
 
 
 @pytest.mark.parametrize(
-    ("system", "machine", "gpu", "expected"),
+    ("system", "machine", "gpu", "expected", "why"),
     [
-        ("Linux", "x86_64", True, "cu128"),
-        ("Linux", "x86_64", False, "cpu"),
-        ("Linux", "aarch64", True, "cpu"),  # no cu128 wheels for linux-aarch64 in the lock
-        ("Darwin", "arm64", False, "cpu"),
+        ("Linux", "x86_64", True, "cu128", "nvidia-smi sees a GPU (ENCORE_TORCH_EXTRA=cpu opts out)"),
+        ("Linux", "x86_64", False, "cpu", NO_GPU),
+        ("Linux", "aarch64", True, "cpu", NO_AARCH64_CUDA),
+        ("Linux", "aarch64", False, "cpu", NO_GPU),
+        ("Darwin", "arm64", False, "cpu", "Apple Silicon, so Metal separation comes from the mlx extra"),
+        # An answering nvidia-smi off Linux is never asked: there are no CUDA wheels there to install.
+        ("Darwin", "x86_64", True, "cpu", NO_GPU),
     ],
 )
-def test_dev_sh_picks_cuda_wheels_only_where_a_gpu_answers(
-    tmp_path: Path, system: str, machine: str, gpu: bool, expected: str
+def test_dev_sh_picks_cuda_wheels_only_where_a_gpu_answers_and_says_why(
+    tmp_path: Path, system: str, machine: str, gpu: bool, expected: str, why: str
 ) -> None:
-    assert torch_extra(tmp_path, system=system, machine=machine, gpu=gpu) == expected
+    assert torch_extra(tmp_path, system=system, machine=machine, gpu=gpu) == (expected, why)
 
 
 @pytest.mark.parametrize("pinned", ["cpu", "cu128"])
 def test_encore_torch_extra_wins_over_the_pick(tmp_path: Path, pinned: str) -> None:
-    assert torch_extra(tmp_path, system="Linux", machine="x86_64", gpu=True, env=pinned) == pinned
+    for system, machine in (("Linux", "x86_64"), ("Darwin", "arm64")):
+        got = torch_extra(tmp_path, system=system, machine=machine, gpu=pinned == "cpu", env=pinned)
+        assert got == (pinned, "set by ENCORE_TORCH_EXTRA")
+
+
+def test_the_install_line_says_the_pick_and_why() -> None:
+    text = (REPO / "dev.sh").read_text()
+    assert 'TORCH_EXTRA="${TORCH_PICK%% *}"' in text
+    assert 'say "torch $TORCH_EXTRA: ${TORCH_PICK#* }"' in text
 
 
 def test_an_unknown_torch_extra_is_refused_by_name(tmp_path: Path) -> None:
@@ -91,8 +107,8 @@ def test_dev_sh_installs_the_picked_wheel_not_a_hardcoded_cpu() -> None:
 def test_core_only_probes_no_gpu() -> None:
     """--core-only and --ui run no worker, so the wheel pick (and its nvidia-smi) sits inside their gate."""
     text = (REPO / "dev.sh").read_text()
-    gate = text.index('if [ "$CORE_ONLY" != 1 ] && [ "$UI_MODE" != 1 ]; then\n\tTORCH_EXTRA="$(torch_extra)"')
-    assert text.count('TORCH_EXTRA="$(torch_extra)"') == 1 and gate > text.index("torch_extra() {")
+    gate = text.index('if [ "$CORE_ONLY" != 1 ] && [ "$UI_MODE" != 1 ]; then\n\tTORCH_PICK="$(torch_extra)"')
+    assert text.count('TORCH_PICK="$(torch_extra)"') == 1 and gate > text.index("torch_extra() {")
 
 
 #: What `docker info --format '{{json .Runtimes}}'` prints, with and without the NVIDIA Container Toolkit.
