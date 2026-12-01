@@ -144,7 +144,7 @@ test('every colour a renderer emits is a stage-tier colour — never a raw brigh
 
 test('white lyrics stay readable against every colour a renderer can emit', () => {
 	// The consequence the bound exists for, asserted directly rather than trusted. 4.5:1 is the text bar;
-	// `.word.done` is #fff and is the brightest thing in the reel.
+	// the reel's white ink (`.row.current`) is the brightest thing in it.
 	for (const draw of ALL) {
 		for (const hue of [0, 75, 165, 240, 345]) {
 			const f = fake();

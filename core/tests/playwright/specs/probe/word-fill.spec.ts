@@ -139,7 +139,7 @@ async function sampleFinish(tv: Page, phone: Page, held: Word) {
 	await pausedInHeld(tv, phone, held);
 	await tv.evaluate((text) => {
 		const w = window as unknown as {
-			__frames: { done: boolean; ink: number; stroke: string }[];
+			__frames: { done: boolean; ink: number; stroke: string; hue: string }[];
 			__over: boolean;
 			__muddy?: number;
 		};
@@ -158,7 +158,9 @@ async function sampleFinish(tv: Page, phone: Page, held: Word) {
 					done: el.classList.contains('done'),
 					// What the glyphs show: the clipped fill while it paints, else their own ink.
 					ink: clipped ? 1 : alpha(fill),
-					stroke: cs.getPropertyValue('-webkit-text-stroke-width')
+					stroke: cs.getPropertyValue('-webkit-text-stroke-width'),
+					// The colour they show: the fill's sung stop while it paints, else their own (#1681).
+					hue: clipped ? (/rgba?\([^)]*\)/.exec(cs.backgroundImage)?.[0] ?? '') : cs.color
 				});
 			}
 			// Any word filling must have no outline left over its fill, from its first frame: a fading one muddies it.
@@ -177,7 +179,10 @@ async function sampleFinish(tv: Page, phone: Page, held: Word) {
 		.poll(() => tv.evaluate(() => (window as unknown as { __over: boolean }).__over), { timeout: 15_000 })
 		.toBe(true);
 	return tv.evaluate(() => {
-		const w = window as unknown as { __frames: { done: boolean; ink: number; stroke: string }[]; __muddy?: number };
+		const w = window as unknown as {
+			__frames: { done: boolean; ink: number; stroke: string; hue: string }[];
+			__muddy?: number;
+		};
 		return { frames: w.__frames, muddy: w.__muddy ?? 0 };
 	});
 }
@@ -186,7 +191,7 @@ async function sampleFinish(tv: Page, phone: Page, held: Word) {
 // with the outline popping back in the same frame. The hand-off has to keep the glyphs lit and the outline steady,
 // and the next word must still start clean.
 for (const motion of ['no-preference', 'reduce'] as const) {
-	test(`P47 · a finished word hands off to the sung white with no flash: lit ink, the same outline (${motion})`, async ({
+	test(`P47 · a finished word keeps its fill colour with no flash: lit ink, the same outline (${motion})`, async ({
 		world
 	}) => {
 		test.setTimeout(150_000);
@@ -205,8 +210,37 @@ for (const motion of ['no-preference', 'reduce'] as const) {
 		const dim = frames.filter((f) => f.ink < 0.95);
 		expect(dim, `frames where the word's ink dimmed (of ${frames.length})`).toEqual([]);
 		expect([...new Set(frames.map((f) => f.stroke))], 'the outline keeps its width through the finish').toHaveLength(1);
+		// #1681: once sung it stays the colour it was filled in, rather than turning white.
+		const filled = frames.find((f) => !f.done)?.hue;
+		expect(frames.at(-1)?.hue, 'the sung word keeps its fill colour').toBe(filled);
 	});
 }
+
+// #1681: a sung line keeps its sung colour as it passes; it never flashes white on its way to the dim past ink.
+test('P47 · a sung line passes in its sung colour, never white', async ({ world }) => {
+	test.setTimeout(150_000);
+	const { phone, tv, held } = await stage(world, 'no-preference');
+	await pausedInHeld(tv, phone, held);
+	await tv.evaluate(() => {
+		const w = window as unknown as { __inks: string[]; __done: boolean };
+		w.__inks = [];
+		w.__done = false;
+		const row = document.querySelector('.lyrics .row.current')!;
+		const tick = () => {
+			if (row.classList.contains('past')) w.__inks.push(getComputedStyle(row).color);
+			if (w.__inks.length >= 30) w.__done = true;
+			else requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+	});
+	await sendPlayerCommand(phone, { cmd: 'play' });
+	await expect
+		.poll(() => tv.evaluate(() => (window as unknown as { __done: boolean }).__done), { timeout: 15_000 })
+		.toBe(true);
+	const inks = await tv.evaluate(() => (window as unknown as { __inks: string[] }).__inks);
+	const white = inks.filter((c) => (c.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).every((v) => Number(v) >= 230));
+	expect(white, `frames where the passing line was white (of ${inks.length})`).toEqual([]);
+});
 
 /** Frames of a word's finish at 1920 with the page's transitions slowed 10x, so each one shows. */
 test('P47 frames · a word finishing at 1920, slowed 10x', async ({ world }) => {

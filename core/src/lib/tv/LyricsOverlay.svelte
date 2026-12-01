@@ -530,7 +530,6 @@
 		   REDUCE contrast at three metres, and the alpha IS the "not yet" cue. */
 		--reel-current: #fff;
 		--reel-ahead: rgba(255, 255, 255, 0.66);
-		--reel-done: #fff;
 		/* A row's ink, literal for the same reason: upcoming must be READ, sung is there for continuity. */
 		--row-ahead: rgba(255, 255, 255, 0.62);
 		--row-sung: rgba(255, 255, 255, 0.2);
@@ -542,6 +541,8 @@
 		--reel-part: var(--reel-singer);
 		--reel-line: var(--reel-part);
 		--reel-now: var(--reel-part);
+		/* A sung word keeps the colour its fill swept it in, never turning white after (owner, #1681). */
+		--reel-done: var(--reel-now);
 		/* The room's colour on chorus rows: a warm gold that is no singer's (SINGER_COLORS) and not the cream of
 		   unverified words. */
 		--reel-room: #ffdf7a;
@@ -558,7 +559,6 @@
 	.lyrics.unverified {
 		--reel-current: #ffe6b8;
 		--reel-ahead: rgba(255, 230, 184, 0.66);
-		--reel-done: #ffe6b8;
 		--reel-line: #ffe6b8;
 	}
 	/* Much smaller than a lyric line — a status, not something to sing — but off the same `--tv-lyric` tier, because
@@ -747,6 +747,14 @@
 	   coverage 87-93% with real holes). `off` deliberately gets NO accent: the contrast ladder shows position. */
 	.lyrics.hl-line .row.current {
 		color: var(--reel-line);
+	}
+	/* A sung line stays in its sung colour as it passes, rather than flashing white into its dim (#1681): the row
+	   drawing words takes that ink, and a past row dims it. The chorus keeps the room's tint; `off` has no accent. */
+	.lyrics.hl-word .row.current:has(> .word) {
+		color: var(--reel-done);
+	}
+	.lyrics:is(.hl-word, .hl-line) .row.past:not(.chorus) {
+		color: color-mix(in srgb, var(--reel-done) 20%, transparent);
 	}
 	.word {
 		position: relative;
