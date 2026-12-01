@@ -20,6 +20,7 @@ __all__ = [
     "CaptionSource",
     "Diarizer",
     "InfraFault",
+    "Luma",
     "LyricsProvider",
     "ProgressSink",
     "Segment",
@@ -27,6 +28,7 @@ __all__ = [
     "Separator",
     "Transcribed",
     "Transcriber",
+    "VideoFetcher",
 ]
 
 
@@ -164,6 +166,24 @@ class AudioFetcher(Protocol):
         """The path of the downloaded audio. Raises when the source is unreachable or refused.
 
         `with_captions` (the fetch job's) writes the caption tracks beside the audio in the same call."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class Luma:
+    """A video's brightness, 0 (black) to 1 (white): the mean over the video, and its brightest second."""
+
+    mean: float
+    peak: float
+
+
+@runtime_checkable
+class VideoFetcher(Protocol):
+    """The music video behind the lyrics (proposal 31), muted. It may raise (an `InfraFault`, say); its one
+    caller, `steps.video.keep_video`, catches everything, because a song never needs its video."""
+
+    def fetch(self, source_uri: str, out_dir: str) -> tuple[str, Luma | None] | None:
+        """The video's path and brightness (None when unmeasured), or None when there is none to keep."""
         ...
 
 

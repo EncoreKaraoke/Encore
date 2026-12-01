@@ -28,6 +28,7 @@ from encore_worker.host.config import Config, ConfigError
 from encore_worker.protocol import frames as f
 from encore_worker.protocol.vocabulary import Stage
 from encore_worker.steps import readiness
+from encore_worker.steps import video as video_step
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
 from encore_worker.steps.align_text import Superseded, superseded_candidates
 from encore_worker.steps.api import asr_model_of, pin_of, sync_mode_of
@@ -640,9 +641,10 @@ def _fetch_completion(job: JobRef, config: Config, fetched: FetchOutcome) -> f.C
 
 
 def _stems_completion(
-    job: JobRef, config: Config, separated: StemsOutcome, separator: Any
+    job: JobRef, config: Config, separated: StemsOutcome, separator: Any, *, video: str = ""
 ) -> f.Complete | f.Failed:
-    """The terminal frame a stems job sends. `separator` is the startup one, the engine fact's fallback."""
+    """The terminal frame a stems job sends. `separator` is the startup one, the engine fact's fallback.
+    `video` is the music video kept alongside (`steps.video`), declared like every other written key."""
     stems = separated.published
     if stems is None:
         # NOTHING was published, so this is not a completion: a `job:complete` here once made core mark
@@ -668,6 +670,7 @@ def _stems_completion(
                 )
                 if v
             },
+            **({"video": {"uri": video, "bytes": _size(job, video)}} if video else {}),
         },
         # What RAN: a `stems-upgrade` builds its own separator per job, so the startup one is only the
         # fallback. An unknown model is OMITTED, so it cannot overwrite the requested one with null.
@@ -681,6 +684,40 @@ def _stems_completion(
             "refused": False,
         },
     )
+
+
+def _size(job: JobRef, ref: str) -> int:
+    try:
+        return os.path.getsize(os.path.join(job.media_dir, ref))
+    except OSError:
+        return 0
+
+
+def _video_alongside(
+    job: JobRef, config: Config, adapters: Adapters, client: Client
+) -> tuple[asyncio.Task[str], cli.CancelToken] | None:
+    """The music video's download, started beside separation, with the token that stops it (`_settled`)."""
+    if adapters.fetcher is None or not video_step.wanted(job, config):
+        return None
+    token = cli.CancelToken()
+    keep = video_step.keep_video(
+        job,
+        config=config,
+        fetcher=cli.YtDlpVideo(config.ytdlp_bin, config.ffmpeg_bin, cancel=token),
+        reporter=_ReporterFor(client),
+        store=LocalArtifactStore(Roots.under(job.media_dir)),
+    )
+    return asyncio.create_task(keep), token
+
+
+async def _settled(video: tuple[asyncio.Task[str], cli.CancelToken] | None) -> str:
+    """The kept video's ref. Still downloading when separation ends, it is stopped: ready never waits."""
+    if video is None:
+        return ""
+    task, token = video
+    if not task.done():
+        token.cancel()
+    return await task
 
 
 def _align_completion(
@@ -858,7 +895,13 @@ async def _dispatch(
         return _align_completion(job, config, aligned, device=client.device, vad_threads=vad)
 
     if assign.action in ("stems", "stems-upgrade", "stems-remake"):
-        return _stems_completion(job, config, await durable.stems(job), separator)
+        # A first separation also keeps the music video when asked, ALONGSIDE it, so it never delays ready.
+        video = _video_alongside(job, config, adapters, client) if assign.action == "stems" else None
+        try:
+            separated = await durable.stems(job)
+        finally:
+            kept = await _settled(video)
+        return _stems_completion(job, config, separated, separator, video=kept)
 
     if assign.action == "fetch":
         # Fetch is deliberately NOT durable: one download, whose retry is cheaper than its bookkeeping.

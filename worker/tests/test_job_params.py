@@ -864,6 +864,7 @@ def test_the_params_the_worker_reads_are_the_ones_core_declares() -> None:
     assert body, "JobParams not found in events.ts"
     for name in ("pinnedRef", "pinnedText", "asrModel", "syncMode"):
         assert re.search(rf"\b{name}\?\s*:\s*string;", body.group(1)), f"JobParams.{name} is gone or renamed"
+    assert re.search(r"\bvideo\?\s*:\s*boolean;", body.group(1)), "JobParams.video is gone or renamed"
 
 
 def test_the_modes_and_models_core_offers_are_ones_the_worker_knows() -> None:

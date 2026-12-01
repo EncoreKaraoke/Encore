@@ -116,6 +116,8 @@ MIRRORED = [
         lambda: keys.raw_caption_key("m1", "auto-captions", "vtt"),
         {"mediaId": "m1", "kind": "auto-captions", "ext": "vtt"},
     ),
+    ("videoKey", lambda: keys.video_key("m1"), {"mediaId": "m1"}),
+    ("videoLumaKey", lambda: keys.video_luma_key("m1"), {"mediaId": "m1"}),
 ]
 
 

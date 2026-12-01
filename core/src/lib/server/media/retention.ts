@@ -13,6 +13,8 @@ import {
 	guideMixKey,
 	siblingVocalsRef,
 	rawCaptionKey,
+	videoKey,
+	videoLumaKey,
 	CAPTION_KINDS,
 	KNOWN_CAPTION_EXTS,
 	resolveBase,
@@ -230,6 +232,8 @@ export function derivedRefsOf(m: Media): string[] {
 		// Not stored as a ref: the worker writes a deterministic per-(kind,ext) path, so these are named
 		// from the id instead.
 		...CAPTION_KINDS.flatMap((kind) => KNOWN_CAPTION_EXTS.map((ext) => rawCaptionKey(m.id, kind, ext))),
+		videoKey(m.id),
+		videoLumaKey(m.id),
 		// A fetched song's kept original goes with its captions: both come back from the watch URL.
 		m.source === 'local' ? undefined : m.originalRef,
 		// The proxied cover image (XR-MED-03): named from the stored URL, never by globbing the cache.

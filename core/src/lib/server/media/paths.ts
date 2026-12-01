@@ -203,6 +203,14 @@ export const KNOWN_CAPTION_EXTS = ['vtt', 'srt'] as const;
 export function rawCaptionKey(mediaId: string, kind: string, ext = 'vtt'): string {
 	return `derived/captions/${kind}/${mediaId}.captions.${ext.replace(/^\./, '')}`;
 }
+/** The muted music video behind the lyrics (proposal 31). Not stored on Media: named from the id, like captions. */
+export function videoKey(mediaId: string): string {
+	return `derived/video/${mediaId}.mp4`;
+}
+/** The video's measured brightness (`{ lumaMean, lumaPeak }`, 0-1), which the TV's dim is set from. */
+export function videoLumaKey(mediaId: string): string {
+	return `derived/video/${mediaId}.json`;
+}
 /** The sidecar record — authoritative; see sidecar.ts. */
 export function metaKey(mediaId: string): string {
 	return `meta/${mediaId}.json`;

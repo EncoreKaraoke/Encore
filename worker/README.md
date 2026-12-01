@@ -362,6 +362,7 @@ worker peaked at 8.7 GB at 2 against 7.5 GB at 1.
 | `ENCORE_PUBLISH_STEM_FORMAT` | `flac` | a fallback only: core announces the live value in `welcome` |
 | `ENCORE_FLAC_LEVEL` | `8` | FLAC compression level |
 | `ENCORE_OFFLINE` | off | no outbound internet: skip the lyrics providers; captions and ASR still run. When the `ENCORE_ASR_MODEL` checkpoint isn't cached, the worker logs `auto lyrics off: ...` at start and skips ASR, so a song with no other words completes with no lyrics and the host can paste them |
+| `ENCORE_SAVE_MUSIC_VIDEOS` | off | each song's first separation also keeps its music video from the watch URL, alongside separation so ready never waits: muted, 480p H.264 (`derived/video/<id>.mp4`, about 13 MB a song), with its brightness beside it, for the TV's backdrop (proposal 31). It saves each video: check you're allowed to |
 | `ENCORE_LRCMUX_URL` | `https://api.lrcmux.dev` | the lyrics multiplexer, tried first |
 | `ENCORE_LRCLIB_URL` | `https://lrclib.net/api/get` | the direct provider |
 | `ENCORE_HTTPS_PROXY` | unset | an explicit proxy for provider lookups; unset falls back to the standard variables |

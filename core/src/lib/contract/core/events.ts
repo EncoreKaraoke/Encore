@@ -550,6 +550,9 @@ export interface JobParams {
 	/** A re-separation's own name segment (`derived/stems/<id>-<tag>-instrumental.flac`): the files it replaces
 	 *  are cached a day by name, so new stems need a new name. Absent on a first separation. */
 	outputTag?: string;
+	/** A first `stems` job also keeps the song's muted music video, alongside separation (proposal 31).
+	 *  Nothing in core sends it yet; a worker set by hand (`ENCORE_SAVE_MUSIC_VIDEOS`) keeps one without it. */
+	video?: boolean;
 }
 
 /** One thing a worker knows is broken or off (`worker/encore_worker/steps/readiness.py`), for Ready for tonight. */
@@ -656,4 +659,6 @@ export interface JobArtifacts {
 	source?: { audio: string };
 	/** A fetch's kept download (`mediaUri`): its size, which later stages check before trusting the file. */
 	original?: { bytes: number };
+	/** A first separation's muted music video (`videoKey`, its brightness at `videoLumaKey`). Nothing reads it yet. */
+	video?: { uri: string; bytes: number };
 }

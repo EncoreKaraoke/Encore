@@ -1,0 +1,332 @@
+"""The muted music video a first separation can keep for the TV's backdrop (proposal 31, PR 3).
+
+Off unless the job or the box asks, from a watch URL only, ALONGSIDE separation so ready never waits on it,
+and best effort: every failure is recorded and keeps nothing. The brightness is measured once, so the TV can
+dim a bright video harder.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+
+from encore_worker.adapters import cli
+from encore_worker.adapters.ports import Luma
+from encore_worker.artifacts import keys
+from encore_worker.artifacts.local import LocalArtifactStore, Roots
+from encore_worker.artifacts.ports import ArtifactStoreError
+from encore_worker.host.config import Config
+from encore_worker.steps import video
+from encore_worker.steps.records import JobRef, PublishedStems
+from encore_worker.workflows.stems import StemsOutcome
+
+WATCH = "https://www.youtube.com/watch?v=abc"
+CFG = Config(worker_id="w1")
+ON = Config(worker_id="w1", save_music_videos=True)
+
+
+# ── the call and the measure ─────────────────────────────────────────────────────────────────────
+
+
+def test_the_video_call_asks_for_480p_h264_video_only_and_nothing_else() -> None:
+    argv = cli.video_argv(WATCH, "/out")
+    assert argv[argv.index("-f") + 1] == "bestvideo[height<=480][vcodec^=avc1]"
+    assert argv[argv.index("-o") + 1] == "/out/original.video.%(ext)s"
+    assert "--no-playlist" in argv and argv[-1] == WATCH
+    assert not {"--write-subs", "--write-auto-subs", "--write-info-json"} & set(argv)
+
+
+def test_the_video_is_never_taken_for_the_audio_or_a_caption(tmp_path: Path) -> None:
+    (tmp_path / "original.webm").write_bytes(b"audio")
+    (tmp_path / "original.video.mp4").write_bytes(b"video")
+    (tmp_path / "original.info.json").write_text(json.dumps({"subtitles": {"en": []}}))
+    assert cli.original_audio(str(tmp_path)) == str(tmp_path / "original.webm")
+    assert cli.fetched_captions(str(tmp_path)) == {}
+
+
+def test_luma_is_the_mean_and_the_brightest_second() -> None:
+    printed = "frame:0\nlavfi.signalstats.YAVG=51.0\nframe:1\nlavfi.signalstats.YAVG=204.0\n"
+    assert cli.parse_luma(printed) == Luma(mean=0.5, peak=0.8)
+
+
+def test_an_unmeasured_video_has_no_luma_rather_than_a_dark_one() -> None:
+    """0 would read as "black, no dim needed": the one wrong answer for a video nobody measured."""
+    assert cli.parse_luma("Invalid data found when processing input") is None
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not on PATH")
+@pytest.mark.parametrize(("colour", "expected"), [("black", 16 / 255), ("white", 235 / 255)])
+def test_luma_measures_a_real_video(tmp_path: Path, colour: str, expected: float) -> None:
+    """Limited-range H.264, as YouTube serves it: black is 16 and white 235 of 255."""
+    clip = tmp_path / f"{colour}.mp4"
+    make = ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"color={colour}:s=64x36:d=3"]
+    subprocess.run([*make, "-c:v", "libx264", "-pix_fmt", "yuv420p", str(clip)], check=True)  # noqa: S603
+    printed = subprocess.run(cli.luma_argv(str(clip)), capture_output=True, text=True).stdout  # noqa: S603
+    luma = cli.parse_luma(printed)
+    assert luma is not None and luma.mean == pytest.approx(expected, abs=0.01)
+    assert luma.peak == pytest.approx(expected, abs=0.01)
+
+
+def _fake_ytdlp(tmp: Path, *, writes: bool, code: int = 0, says: str = "", sleeps: float = 0) -> str:
+    script = tmp / "yt-dlp"
+    write = 'printf video > "$(dirname "$out")/original.video.mp4"' if writes else ":"
+    script.write_text(
+        "#!/bin/sh\n"
+        'while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done\n'
+        f"sleep {sleeps}\n{write}\necho '{says}'\nexit {code}\n"
+    )
+    script.chmod(0o755)
+    return str(script)
+
+
+def _fake_ffmpeg(tmp: Path) -> str:
+    script = tmp / "ffmpeg"
+    script.write_text("#!/bin/sh\necho lavfi.signalstats.YAVG=102.0\n")
+    script.chmod(0o755)
+    return str(script)
+
+
+def test_the_adapter_returns_the_video_and_its_luma(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    got = cli.YtDlpVideo(_fake_ytdlp(tmp_path, writes=True), _fake_ffmpeg(tmp_path)).fetch(WATCH, str(out))
+    assert got == (str(out / "original.video.mp4"), Luma(mean=0.4, peak=0.4))
+
+
+@pytest.mark.parametrize(("writes", "code"), [(False, 1), (False, 0)], ids=["no-format", "wrote-nothing"])
+def test_no_video_to_keep_is_none_never_an_error(tmp_path: Path, writes: bool, code: int) -> None:
+    """`Requested format is not available` exits 1: that song simply has no video to keep."""
+    out = tmp_path / "out"
+    out.mkdir()
+    ytdlp = _fake_ytdlp(tmp_path, writes=writes, code=code)
+    assert cli.YtDlpVideo(ytdlp, _fake_ffmpeg(tmp_path)).fetch(WATCH, str(out)) is None
+
+
+def test_a_cancelled_download_keeps_nothing(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    token = cli.CancelToken()
+    token.cancel()
+    adapter = cli.YtDlpVideo(_fake_ytdlp(tmp_path, writes=True), _fake_ffmpeg(tmp_path), cancel=token)
+    assert adapter.fetch(WATCH, str(out)) is None
+
+
+# ── keeping it ───────────────────────────────────────────────────────────────────────────────────
+
+
+class Reporter:
+    def __init__(self, *, ours: bool = True) -> None:
+        self.ours = ours
+        self.states: list[tuple[str, str, str]] = []
+
+    async def progress(self, job_id: str, stage: object, pct: int) -> None:
+        pass
+
+    async def state(
+        self, job_id: str, state: str, attempt: int, verdict: str, why: str, knob: str | None
+    ) -> None:
+        self.states.append((state, verdict, why))
+
+    async def confirm_ownership(self, job_id: str, *, timeout_sec: float = 10.0) -> bool:
+        return self.ours
+
+    def explain_ownership(self, job_id: str) -> str:
+        return "ours" if self.ours else "reassigned"
+
+
+MEASURED = Luma(mean=0.3, peak=0.7)
+
+
+class FakeVideo:
+    def __init__(
+        self, luma: Luma | None = MEASURED, *, has_one: bool = True, raises: Exception | None = None
+    ):
+        self.luma = luma
+        self.has_one = has_one
+        self.raises = raises
+        self.asked: list[str] = []
+
+    def fetch(self, source_uri: str, out_dir: str) -> tuple[str, Luma | None] | None:
+        self.asked.append(source_uri)
+        if self.raises is not None:
+            raise self.raises
+        if not self.has_one:
+            return None
+        path = Path(out_dir) / "original.video.mp4"
+        path.write_bytes(b"video")
+        return str(path), self.luma
+
+
+class BrokenStore:
+    """An S3 upload that fails, as `ArtifactStoreError` (a RuntimeError, not an OSError)."""
+
+    async def put(self, ref: str, local_path: str) -> str:
+        raise ArtifactStoreError(f"s3 upload of {ref} failed: 503")
+
+
+def _job(media: Path, **params: object) -> JobRef:
+    return JobRef(job_id="j1", media_id="m1", media_dir=str(media), source_uri=WATCH, params=params)
+
+
+async def _keep(
+    media: Path,
+    fetcher: object,
+    *,
+    cfg: Config = CFG,
+    reporter: Reporter | None = None,
+    store: object | None = None,
+    **params: object,
+) -> str:
+    return await video.keep_video(
+        _job(media, **params),
+        config=cfg,
+        fetcher=fetcher,  # type: ignore[arg-type]
+        reporter=reporter or Reporter(),
+        store=store or LocalArtifactStore(Roots.under(str(media))),  # type: ignore[arg-type]
+    )
+
+
+async def test_a_job_asking_for_a_video_keeps_it_and_its_luma(tmp_path: Path) -> None:
+    media = tmp_path / "media"
+    ref = await _keep(media, FakeVideo(), video=True)
+    assert ref == keys.video_key("m1") == "derived/video/m1.mp4"
+    assert (media / ref).read_bytes() == b"video"
+    assert json.loads((media / keys.video_luma_key("m1")).read_text()) == {"lumaMean": 0.3, "lumaPeak": 0.7}
+
+
+async def test_a_box_set_by_hand_keeps_one_without_being_asked(tmp_path: Path) -> None:
+    assert await _keep(tmp_path / "media", FakeVideo(), cfg=ON) == "derived/video/m1.mp4"
+
+
+async def test_a_kept_original_takes_its_video_from_the_watch_url(tmp_path: Path) -> None:
+    """A `stems` job's source is the kept file (`fetcher=local`); the video comes from `remoteUri`."""
+    media, fetcher = tmp_path / "media", FakeVideo()
+    job = JobRef("j1", "m1", str(media), "audio/m1.webm", {"fetcher": "local", "remoteUri": WATCH})
+    store = LocalArtifactStore(Roots.under(str(media)))
+    assert await video.keep_video(job, config=ON, fetcher=fetcher, reporter=Reporter(), store=store)
+    assert fetcher.asked == [WATCH]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{}, {"video": "true"}, {"video": True, "fetcher": "local"}],
+    ids=["not-asked", "not-a-boolean", "library-file"],
+)
+async def test_no_video_is_fetched_unless_asked_for_from_a_watch_url(
+    tmp_path: Path, params: dict[str, object]
+) -> None:
+    media, adapter = tmp_path / "media", FakeVideo()
+    store = LocalArtifactStore(Roots.under(str(media)))
+    got = await video.keep_video(
+        _job(media, **params), config=CFG, fetcher=adapter, reporter=Reporter(), store=store
+    )
+    assert got == "" and adapter.asked == [] and not (media / "derived").exists()
+
+
+async def test_a_requeued_job_reuses_the_video_its_earlier_attempt_kept(tmp_path: Path) -> None:
+    media, fetcher = tmp_path / "media", FakeVideo()
+    (media / "derived" / "video").mkdir(parents=True)
+    (media / "derived" / "video" / "m1.mp4").write_bytes(b"kept")
+    assert await _keep(media, fetcher, cfg=ON) == "derived/video/m1.mp4"
+    assert fetcher.asked == []
+
+
+async def test_a_song_with_no_video_keeps_nothing(tmp_path: Path) -> None:
+    media = tmp_path / "media"
+    assert await _keep(media, FakeVideo(has_one=False), cfg=ON) == ""
+    assert not (media / "derived").exists()
+
+
+async def test_an_unmeasured_video_is_kept_without_a_luma_file(tmp_path: Path) -> None:
+    """The TV then holds it under the fixed dim, the safe side for a video nobody measured."""
+    media = tmp_path / "media"
+    ref = await _keep(media, FakeVideo(luma=None), cfg=ON)
+    assert (media / ref).is_file() and not (media / keys.video_luma_key("m1")).exists()
+
+
+async def test_a_lost_lease_keeps_no_video(tmp_path: Path) -> None:
+    media = tmp_path / "media"
+    assert await _keep(media, FakeVideo(), cfg=ON, reporter=Reporter(ours=False)) == ""
+    assert not (media / "derived").exists()
+
+
+@pytest.mark.parametrize(
+    "error",
+    [cli.OutOfMemory("Cannot allocate memory"), cli.ToolFailed(["yt-dlp"], 1, "boom"), ValueError("bad")],
+    ids=["out-of-memory", "tool-failed", "anything-else"],
+)
+async def test_a_fetcher_that_raises_is_recorded_and_keeps_nothing(tmp_path: Path, error: Exception) -> None:
+    media, reporter = tmp_path / "media", Reporter()
+    assert await _keep(media, FakeVideo(raises=error), cfg=ON, reporter=reporter) == ""
+    assert reporter.states[-1][:2] == ("video", "failed") and type(error).__name__ in reporter.states[-1][2]
+
+
+async def test_a_store_that_raises_is_recorded_and_keeps_nothing(tmp_path: Path) -> None:
+    """`ArtifactStoreError` is a RuntimeError, so an `except OSError` let an S3 failure fail the job."""
+    reporter = Reporter()
+    assert await _keep(tmp_path / "media", FakeVideo(), cfg=ON, reporter=reporter, store=BrokenStore()) == ""
+    assert reporter.states[-1][:2] == ("video", "failed") and "503" in reporter.states[-1][2]
+
+
+async def test_a_real_out_of_memory_from_yt_dlp_is_caught(tmp_path: Path) -> None:
+    """`cli.run` raises `OutOfMemory`, not `ToolFailed`, when the output carries an OOM marker."""
+    ytdlp = _fake_ytdlp(tmp_path, writes=False, code=1, says="ERROR: Cannot allocate memory")
+    reporter = Reporter()
+    got = await _keep(
+        tmp_path / "media", cli.YtDlpVideo(ytdlp, _fake_ffmpeg(tmp_path)), cfg=ON, reporter=reporter
+    )
+    assert got == "" and reporter.states[-1][:2] == ("video", "failed")
+    assert "OutOfMemory" in reporter.states[-1][2]
+
+
+# ── alongside separation ─────────────────────────────────────────────────────────────────────────
+
+
+async def test_separation_never_waits_on_a_slow_video(tmp_path: Path) -> None:
+    """Still downloading when separation ends, the video is stopped and not kept: ready is not delayed."""
+    from encore_worker.__main__ import _settled  # noqa: PLC0415
+
+    token = cli.CancelToken()
+    slow = cli.YtDlpVideo(_fake_ytdlp(tmp_path, writes=True, sleeps=30), _fake_ffmpeg(tmp_path), cancel=token)
+    task = asyncio.create_task(_keep(tmp_path / "media", slow, cfg=ON))
+    await asyncio.sleep(0.3)  # separation "ends" while yt-dlp still sleeps
+    started = time.monotonic()
+    assert await _settled((task, token)) == ""
+    assert time.monotonic() - started < 5, "the stop must not wait for the download"
+    assert not (tmp_path / "media" / "derived").exists()
+
+
+async def test_a_video_that_finished_first_is_kept(tmp_path: Path) -> None:
+    from encore_worker.__main__ import _settled  # noqa: PLC0415
+
+    token = cli.CancelToken()
+    task = asyncio.create_task(_keep(tmp_path / "media", FakeVideo(), cfg=ON))
+    await asyncio.sleep(0.2)
+    assert await _settled((task, token)) == "derived/video/m1.mp4"
+    assert await _settled(None) == ""
+
+
+def test_the_stems_completion_declares_the_kept_video(tmp_path: Path) -> None:
+    from encore_worker.__main__ import _stems_completion  # noqa: PLC0415
+    from encore_worker.protocol import frames as f  # noqa: PLC0415
+
+    (tmp_path / "derived" / "video").mkdir(parents=True)
+    (tmp_path / "derived" / "video" / "m1.mp4").write_bytes(b"v" * 7)
+    stems = PublishedStems(instrumental="derived/stems/m1-instrumental.flac")
+    done = StemsOutcome(published=stems, why="ok", profile={})
+    frame = _stems_completion(_job(tmp_path), CFG, done, None, video="derived/video/m1.mp4")
+    assert isinstance(frame, f.Complete) and frame.artifacts is not None
+    assert frame.artifacts["video"] == {"uri": "derived/video/m1.mp4", "bytes": 7}
+    plain = _stems_completion(_job(tmp_path), CFG, done, None)
+    assert isinstance(plain, f.Complete) and "video" not in (plain.artifacts or {})
+
+
+def test_saving_videos_is_off_unless_set_by_hand() -> None:
+    assert Config.from_env({}).save_music_videos is False
+    assert Config.from_env({"ENCORE_SAVE_MUSIC_VIDEOS": "1"}).save_music_videos is True
