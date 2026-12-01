@@ -10,9 +10,14 @@ import { makeRegistry } from '../core/registry';
  * For a processed song this is the ENTIRE visual field: a separated instrumental has no video track, so it
  * sits directly behind the lyric reel. ONE axis, not two — these do not compose, since "one colour" and
  * "the singer's colour" answer the same question and a second axis would manufacture invalid combinations.
+ * The phone offers the first four (proposal 31); the last three are Song colours' "Or one colour".
  */
 export const TV_BACKGROUND_STYLES = [
 	{ id: 'off', label: 'Black', note: 'Plain black behind the song. What the TV has always done.' },
+	{ id: 'song', label: 'Song colours', note: "Colours from the song's picture, swelling with its beat." },
+	// shortcut: video and pictures draw Song colours until proposal 31's PRs 2 and 4 build them; the phone hides both.
+	{ id: 'video', label: 'Music video', note: "The song's video, dimmed and silent." },
+	{ id: 'pictures', label: 'Your pictures', note: 'Photos or clips the host adds.' },
 	{
 		id: 'gradient',
 		label: 'Room glow',
@@ -23,12 +28,7 @@ export const TV_BACKGROUND_STYLES = [
 		label: "Singer's colour",
 		note: 'The stage takes the colour of whoever is up, and changes with each turn.'
 	},
-	{ id: 'solid', label: 'One colour', note: 'A single colour you pick below. Stays put all night.' },
-	{
-		id: 'visualizer',
-		label: 'Audio visualizer',
-		note: 'Moving light behind the words, like an old media player. Pick which one below.'
-	}
+	{ id: 'solid', label: 'One colour', note: 'A single colour you pick below. Stays put all night.' }
 ] as const;
 
 export type TvBackgroundStyle = (typeof TV_BACKGROUND_STYLES)[number]['id'];

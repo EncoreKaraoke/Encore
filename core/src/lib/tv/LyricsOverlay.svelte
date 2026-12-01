@@ -82,6 +82,9 @@
 		/** Cap the type so every line, at `wrapRows` rows, fits the band at any room size (Words only, whose lazy chunk
 		 *  carries the helpers, so the stage ships none of them). */
 		fit?: WordsFit | null;
+		/** A moving backdrop (proposal 31): the mask, which a software-rendered TV redraws whenever anything under it
+		 *  moves, gives way to an opacity fade on the two edge rows. */
+		moving?: boolean;
 	}
 	let {
 		lyricsRef,
@@ -105,7 +108,8 @@
 		romanize = true,
 		translate = false,
 		wrapRows = 1,
-		fit = null
+		fit = null,
+		moving = false
 	}: Props = $props();
 
 	const FIX_WAIT_MAX_MS = 10_000;
@@ -403,7 +407,13 @@
 			A SCROLLING REEL, not a two-slot swap: every line is a persistent keyed node in one column and only the
 			column transform changes, so the singer keeps the line they just sang in view.
 		-->
-		<div class="viewport" bind:this={viewportEl}>
+		<!-- A moving backdrop drops the mask, inline so /tv's stylesheet pays nothing for it (proposal 31). -->
+		<div
+			class="viewport"
+			bind:this={viewportEl}
+			style:mask={moving ? 'none' : null}
+			style:-webkit-mask={moving ? 'none' : null}
+		>
 			<div
 				class="reel"
 				bind:this={reelEl}
@@ -429,6 +439,11 @@
 							}
 						]}
 						style:--line-part={typeof l.part === 'string' ? (partColors.get(l.part) ?? null) : null}
+						style:opacity={moving &&
+						!fit &&
+						((linesBefore > 0 && i === lineIdx - linesBefore) || (linesAfter > 0 && i === lineIdx + linesAfter))
+							? 0.4
+							: null}
 					>
 						{#if opensChorus(i)}
 							<!-- Out of flow, in the leading above the row, so showing it moves nothing. -->
@@ -822,7 +837,9 @@
 	   stepping instead of gliding, and `bounce` is the `steady` dot — the mark stays, only the movement goes. */
 	@media (prefers-reduced-motion: no-preference) {
 		.row {
-			transition: color var(--motion-base) ease;
+			transition:
+				color var(--motion-base),
+				opacity var(--motion-base);
 		}
 		/* The outline, the shadow and the halo cross-fade with the colour, so a word finishing hands off to the sung style
 		   with nothing popping (#1572). One way only: a word STARTING drops them at once (`.word.active` below), or the

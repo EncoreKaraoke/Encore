@@ -37,9 +37,11 @@ export function stageBackgroundCss(
 		}
 		case 'solid':
 			return dimTowardBlack(stageColor, dim);
-		case 'visualizer':
-			// The opaque FLOOR under the canvas, not the visualizer itself. Black rather than `transparent`, so an
-			// unpainted first frame shows the stage floor rather than whatever is beneath.
+		case 'song':
+		case 'video':
+		case 'pictures':
+			// The opaque FLOOR under Song colours' canvas, which video and pictures draw until they are built. Black
+			// rather than `transparent`, so an unpainted first frame shows the stage floor rather than whatever is beneath.
 			return '#000';
 	}
 }

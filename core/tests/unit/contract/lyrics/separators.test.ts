@@ -843,12 +843,21 @@ describe('tv background styles', () => {
 });
 
 describe('tv visualizers', () => {
-	it('the visualizer style is offered last, after the plain colour choices', () => {
-		expect(TV_BACKGROUND_STYLES.map((s) => s.id)).toEqual(['off', 'gradient', 'singer', 'solid', 'visualizer']);
+	it("the four choices come first, then Song colours' fixed colours, and the audio visualizer is gone", () => {
+		expect(TV_BACKGROUND_STYLES.map((s) => s.id)).toEqual([
+			'off',
+			'song',
+			'video',
+			'pictures',
+			'gradient',
+			'singer',
+			'solid'
+		]);
+		expect(TV_BACKGROUND_STYLES.some((s) => /visuali[sz]er/i.test(s.label))).toBe(false);
 	});
 
-	it('defaults to plasma — the one every old media player had', () => {
-		expect(DEFAULT_ROOM_SETTINGS.tvVisualizer).toBe('plasma');
+	it("defaults to Glow, Song colours' own shape", () => {
+		expect(DEFAULT_ROOM_SETTINGS.tvVisualizer).toBe('glow');
 		// The default background stays off, so adding this changes nothing on an existing box.
 		expect(DEFAULT_ROOM_SETTINGS.tvBackgroundStyle).toBe('off');
 	});
@@ -872,12 +881,13 @@ describe('tv visualizers', () => {
 		// Switching away and back must not forget the choice, like tvBackgroundColor off `solid`.
 		const room = {
 			...DEFAULT_ROOM_SETTINGS,
-			tvBackgroundStyle: 'visualizer' as const,
+			tvBackgroundStyle: 'song' as const,
 			tvVisualizer: 'lissajous' as const
 		};
 		const away = normalizeRoomSettings({ tvBackgroundStyle: 'off' }, room);
 		expect(away.tvVisualizer).toBe('lissajous');
-		expect(normalizeRoomSettings({ tvBackgroundStyle: 'visualizer' }, away).tvVisualizer).toBe('lissajous');
+		expect(normalizeRoomSettings({ tvBackgroundStyle: 'song' }, away).tvVisualizer).toBe('lissajous');
+		expect(normalizeRoomSettings({ tvBackgroundStyle: 'visualizer' as never }, away).tvBackgroundStyle).toBe('off');
 	});
 
 	it('a bad visualizer write never discards an unrelated choice', () => {

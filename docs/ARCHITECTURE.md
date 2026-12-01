@@ -332,22 +332,22 @@ Two consequences worth stating, because both were live defects:
 ### The stage layer can host a renderer, not just a colour
 
 `stageBackgroundCss` resolves a style to a CSS `background` string, which is enough for every colour
-option. The `visualizer` style is the exception: a drawing loop is not expressible as a CSS value, so
+option. Song colours (`song`) is the exception: a drawing loop is not expressible as a CSS value, so
 that case returns `#000` — the **floor** — and a `<canvas>` mounts **inside the same `.stage-bg`
 layer**, not beside it. One layer, one visibility gate, one crossfade; a sibling element would have to
 be kept in agreement with this one about when to show.
 
-The renderers themselves are **pure functions of time** in `lib/tv/visualizers.ts`; the component owns
+The renderers themselves are **pure functions of the frame** in `lib/tv/visualizers.ts`; the component owns
 only the loop. A canvas inside a `.svelte` file cannot be unit-tested here, and the colour bound below
 is enforced by driving those functions against a fake context — so the split is what makes the bound
 real rather than aspirational.
 
-Nothing on the TV reads the audio: there is no `AudioContext` on that surface, and no user gesture
-anywhere on `/tv` to start one. The visualizers are therefore time-driven, and the registry
-**deliberately excludes spectrum bars and an oscilloscope** — those assert they are drawing the signal,
-and drawing them from a timer is the defect the lyrics overlay refuses by name ("a lie dressed as
-precision"). Adding real analysis means adding a `MediaElementAudioSourceNode` per `<audio>`, which
-must reach `ctx.destination` or the song goes silent.
+Nothing on the TV analyses the audio live: a live `AnalyserNode` would need a `MediaElementAudioSourceNode`
+per `<audio>`, which must reach `ctx.destination` or the song goes silent. Instead the worker precomputes the
+song's energy envelope and onsets with its palette (`derived/visual/{id}.json`), and the TV reads them at the
+lyrics' own position, so the beat is as exact as the words. The registry **deliberately excludes spectrum
+bars and an oscilloscope**: an envelope is not a spectrum, and drawing one we don't have is the defect the
+lyrics overlay refuses by name ("a lie dressed as precision").
 
 **Motion budget.** This is the second `requestAnimationFrame` loop on the TV — `LyricsOverlay` already
 interpolates position telemetry to 60fps, and the lyric ball has the stronger claim. So the visualizer
@@ -379,7 +379,7 @@ paints its own `-webkit-text-stroke` outline, which holds on any field _and_ ove
 which a bound on the stage colour could never reach. So `RoomSettings.tvBackgroundColor` is a real hex
 rendered verbatim — a room may pick white — while the tier still governs every colour nobody chose by
 hand, because an unasked-for bright field has no explanation. `hueOfColor` recovers an angle from the
-stored hex for the visualizers, which build their palettes by hue arithmetic.
+stored hex for Song colours on a song with no palette, built by hue arithmetic.
 
 ## 5. Gapless playback
 

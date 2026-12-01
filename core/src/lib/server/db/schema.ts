@@ -207,7 +207,7 @@ export const playbackState = sqliteTable('playback_state', {
 	isPlaying: integer('is_playing', { mode: 'boolean' }).notNull().default(false),
 	keyShift: integer('key_shift').notNull().default(0), // semitones
 	// Per-song TV background override; NULLABLE means "use the room default" — a real resting value, not a missing one.
-	background: text('background', { enum: ['off', 'gradient', 'singer', 'solid', 'visualizer'] }),
+	background: text('background', { enum: ['off', 'song', 'video', 'pictures', 'gradient', 'singer', 'solid'] }),
 	// REAL, not integer, which would round every level to 0 or 1. NULL means "inherit the room default", distinct from 0, "explicitly off".
 	guideLevel: real('guide_level')
 });
@@ -228,7 +228,9 @@ export const globalSettings = sqliteTable('global_settings', {
 	// '' = not declared, falling back to ENCORE_PUBLIC_ORIGIN then the request. Stored rather than env-only, because the TV's own URL is often unreachable from a phone.
 	joinOrigin: text('join_origin').notNull().default(''),
 	// 0 = uncapped. Global, because the right number is a function of the worker fleet.
-	maxProcessesPerSinger: integer('max_processes_per_singer').notNull().default(3)
+	maxProcessesPerSinger: integer('max_processes_per_singer').notNull().default(3),
+	// Proposal 31's "Save music videos": off, so nobody stores video they didn't ask for. Its switch and the worker's read land in PR 4.
+	saveMusicVideos: integer('save_music_videos', { mode: 'boolean' }).notNull().default(false)
 });
 
 // Keyed by room, so multi-room is a row rather than a migration. `max_quality_rank` is a downward-only ceiling; NULL defers to the global default.
@@ -241,17 +243,20 @@ export const roomSettings = sqliteTable('room_settings', {
 	tvProgressStyle: text('tv_progress_style', { enum: ['card', 'corner', 'edge', 'off'] })
 		.notNull()
 		.default('edge'),
-	tvBackgroundStyle: text('tv_background_style', { enum: ['off', 'gradient', 'singer', 'solid', 'visualizer'] })
+	tvBackgroundStyle: text('tv_background_style', {
+		enum: ['off', 'song', 'video', 'pictures', 'gradient', 'singer', 'solid']
+	})
 		.notNull()
 		.default('off'),
-	// Canonical 6-digit lowercase hex, read verbatim when the style is `solid` and as the palette's hue when it is `visualizer`. The default below is `stageHueToHex(240)`, which a migration depends on.
+	// Canonical 6-digit lowercase hex, read verbatim when the style is `solid` and as Song colours' hue when a song has no palette. The default below is `stageHueToHex(240)`, which a migration depends on.
 	tvBackgroundColor: text('tv_background_color').notNull().default('#001d31'),
 	// REAL for the same reason as guide_level_default. NOT NULL default 0, so an existing room upgrades to no dim. A LIGHTNESS control, not opacity.
 	tvBackgroundDim: real('tv_background_dim').notNull().default(0),
 	// Kept across a switch away, so a room that tries another background does not lose the choice.
-	tvVisualizer: text('tv_visualizer', { enum: ['plasma', 'starfield', 'moire', 'lissajous'] })
+	// Song colours' shape.
+	tvVisualizer: text('tv_visualizer', { enum: ['glow', 'plasma', 'starfield', 'moire', 'lissajous'] })
 		.notNull()
-		.default('plasma'),
+		.default('glow'),
 	songIntroEnabled: integer('song_intro_enabled', { mode: 'boolean' }).notNull().default(true),
 	songIntroMs: integer('song_intro_ms').notNull().default(2500),
 	maxQualityRank: integer('max_quality_rank'),

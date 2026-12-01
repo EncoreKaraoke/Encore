@@ -190,9 +190,11 @@ export {
 	type TvBackgroundStyle
 } from '../presentation/tv-background';
 
-/** ADMISSION RULE: an entry must be a pure function of TIME and must not assert it draws the audio signal,
- *  since nothing on the TV reads it — which is why bars and a scope are absent. */
+/** Song colours' shapes. ADMISSION RULE: an entry must be a pure function of the song's position and its
+ *  precomputed energy envelope, and must not assert it draws a spectrum, which nothing measures — which is why
+ *  bars and a scope are absent. */
 export const TV_VISUALIZERS = [
+	{ id: 'glow', label: 'Glow', note: "Three soft glows in the song's colours, swelling on the beat." },
 	{
 		id: 'plasma',
 		label: 'Plasma',
@@ -227,13 +229,12 @@ export interface RoomSettings {
 	tvProgressStyle: TvProgressStyle;
 	/** What the TV paints behind the song. */
 	tvBackgroundStyle: TvBackgroundStyle;
-	/** Canonical 6-digit lowercase hex, read by BOTH the `solid` and `visualizer` backgrounds. Unbounded for
-	 *  brightness, and the canonical shape is load-bearing. See docs/SERVER.md#colour-tiers. */
+	/** Canonical 6-digit lowercase hex, read by `solid` and as Song colours' hue for a song with no palette.
+	 *  Unbounded for brightness, and the canonical shape is load-bearing. See docs/SERVER.md#colour-tiers. */
 	tvBackgroundColor: string;
 	/** 0..1. A LIGHTNESS control on the resolved colour, never an opacity layer over the video. */
 	tvBackgroundDim: number;
-	/** Ignored unless `tvBackgroundStyle === 'visualizer'`, but held across a switch away, so toggling the
-	 *  visualizer off and on does not forget the choice. */
+	/** Song colours' shape. Held across a switch away, so trying another background does not forget it. */
 	tvVisualizer: TvVisualizerId;
 	/** A separate boolean and NOT a `songIntroMs === 0` sentinel, which would destroy the dialled-in
 	 *  duration on toggle off. */
@@ -290,7 +291,7 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
 	tvBackgroundStyle: 'off',
 	tvBackgroundColor: DEFAULT_STAGE_COLOR,
 	tvBackgroundDim: DEFAULT_STAGE_DIM,
-	tvVisualizer: 'plasma',
+	tvVisualizer: 'glow',
 	songIntroEnabled: true,
 	songIntroMs: 2500,
 	maxQualityRank: null,

@@ -1,4 +1,4 @@
-// The four visualizer renderers, driven against a recording fake context.
+// Song colours' five shapes, driven against a recording fake context.
 //
 // This is the whole reason they are pure functions rather than code inside the component: a canvas has
 // no DOM in this suite, so without this split the renderers would be entirely untested and the
@@ -6,6 +6,7 @@
 import { test, expect } from 'bun:test';
 import {
 	VISUALIZER_RENDERERS,
+	drawGlow,
 	drawPlasma,
 	drawStarfield,
 	drawMoire,
@@ -35,9 +36,10 @@ function fake() {
 		get fillStyle() {
 			return this._fill;
 		},
+		// A gradient's colours are recorded by its stops, below, so only a plain colour is recorded here.
 		set fillStyle(v: string) {
 			this._fill = v;
-			colors.push(v);
+			if (typeof v === 'string') colors.push(v);
 		},
 		get strokeStyle() {
 			return this._stroke;
@@ -73,13 +75,48 @@ function fake() {
 		fill() {
 			calls.push('fill');
 			alphas.push(this.globalAlpha);
+		},
+		// A stop fading to `transparent` adds no colour of its own, so it is not one the bound has to hold.
+		createRadialGradient(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number) {
+			calls.push('createRadialGradient');
+			geom.push(x0, y0, r0, x1, y1, r1);
+			return {
+				addColorStop(_offset: number, c: string) {
+					if (c !== 'transparent') colors.push(c);
+				}
+			};
 		}
 	};
 	return { ctx: ctx as unknown as VizContext, colors, calls, alphas, geom };
 }
 
 const frame = (over: Partial<VizFrame> = {}): VizFrame => ({ t: 1.5, hue: 240, w: 640, h: 360, ...over });
-const ALL = [drawPlasma, drawStarfield, drawMoire, drawLissajous];
+const ALL = [drawGlow, drawPlasma, drawStarfield, drawMoire, drawLissajous];
+// Stage-tier colours as the worker writes them (L 0.22, C <= 0.07), none of them a `stageHueToHex` output.
+const PALETTE = ['#3b2a52', '#173a3a', '#3a2a1c'];
+
+test("with a song's palette, every shape draws only the stage floor and the song's three colours", () => {
+	for (const draw of ALL) {
+		const f = fake();
+		draw(f.ctx, frame({ palette: PALETTE, swell: 0.8 }));
+		for (const c of f.colors) expect(['#000', ...PALETTE], `${draw.name} emitted ${c}`).toContain(c);
+		expect(
+			f.colors.some((c) => PALETTE.includes(c)),
+			`${draw.name} used none of the song's colours`
+		).toBe(true);
+	}
+});
+
+test('a bigger swell draws a brighter frame, at the same t', () => {
+	for (const draw of ALL) {
+		const quiet = fake();
+		const loud = fake();
+		draw(quiet.ctx, frame({ swell: 0 }));
+		draw(loud.ctx, frame({ swell: 1 }));
+		const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+		expect(sum(loud.alphas), `${draw.name} ignores the swell`).toBeGreaterThan(sum(quiet.alphas));
+	}
+});
 
 test('every registry id has a renderer, and every renderer is in the registry', () => {
 	// The Record is keyed by TvVisualizerId so a missing renderer is a compile error, but the reverse —
@@ -97,9 +134,9 @@ test('every entry carries a label and a note — the picker renders from them', 
 });
 
 test('the registry offers NO display that claims to show the audio signal', () => {
-	// The rule, not a style nit: nothing on the TV reads the audio, so a bars/scope display would be
-	// asserting an input it does not have — the defect the lyrics overlay refuses by name. If real
-	// analysis ever lands, this test is the thing to delete, deliberately, in that commit.
+	// The rule, not a style nit: the envelope is loudness and onsets, not a spectrum, so a bars/scope display
+	// would be asserting an input the TV does not have. If real spectral analysis ever lands, this test is the
+	// thing to delete, deliberately, in that commit.
 	const forbidden = ['bars', 'spectrum', 'scope', 'oscilloscope', 'waveform', 'eq', 'equalizer'];
 	for (const v of TV_VISUALIZERS) {
 		expect(forbidden, `"${v.id}" claims to draw the signal`).not.toContain(v.id);
