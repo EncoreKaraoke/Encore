@@ -40,8 +40,30 @@ test('P32 · the host edits a line in place, Save re-times it, and a refusal kee
 	await host.goto(`/song/${track.id}`);
 	await expect(host.getByRole('button', { name: 'Lyrics' })).toBeVisible();
 	await shoot('page');
-	await host.getByRole('button', { name: 'Edit words' }).click();
 	const box = host.getByRole('textbox', { name: 'Words, one line per row' });
+	// A failed read of the words opens no box: an empty one saved would replace every line.
+	// Stubbed in the page: the service worker fetches `/media/*` itself, where `page.route` never sees it.
+	const failRead = (on: boolean) =>
+		host.evaluate(
+			([ref, on]) => {
+				const w = window as unknown as { realFetch?: typeof fetch };
+				w.realFetch ??= window.fetch;
+				const real = w.realFetch;
+				window.fetch = on
+					? (((input: RequestInfo | URL, init?: RequestInit) =>
+							String(input).endsWith(`/media/${ref}`)
+								? Promise.resolve(new Response('', { status: 500 }))
+								: real(input, init)) as typeof fetch)
+					: real;
+			},
+			[before.lyricsRef, on] as const
+		);
+	await failRead(true);
+	await host.getByRole('button', { name: 'Edit words' }).click();
+	await expect(host.getByText("Couldn't load the words")).toBeVisible();
+	await expect(box).toHaveCount(0);
+	await failRead(false);
+	await host.getByRole('button', { name: 'Edit words' }).click();
 	await expect(box).toHaveValue(auto.join('\n'));
 	await expect(box).toBeFocused();
 	await shoot('words-open');

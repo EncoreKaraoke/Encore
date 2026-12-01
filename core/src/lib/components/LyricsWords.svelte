@@ -1,7 +1,8 @@
 <script lang="ts">
-	// The host fixes the words in place (proposal 32, PR 2). PRESENTATIONAL like LyricsReselect: the save and its
-	// refusal toast are the caller's. See docs/FRONTEND.md#the-song-page.
+	// The host fixes the words in place (proposal 32, PR 2). The save and its refusal toast are the caller's, as with
+	// LyricsReselect; the read of the words is this control's. See docs/FRONTEND.md#the-song-page.
 	import Icon from '$lib/ui/Icon.svelte';
+	import { toast } from '$lib/ui/toast';
 	import { Button } from '$lib/components/ui/button';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import { draftLines, editableLines } from '$lib/lyrics-words';
@@ -37,15 +38,21 @@
 		}
 	});
 
-	/** Open on the host's words, else the document on screen, read fresh. */
+	/** Open on the host's words, else the document on screen, read fresh. A failed read stays closed: an empty box
+	 *  saved would replace every line. */
 	async function open() {
 		loading = true;
 		const lines = words
 			? words.split('\n')
 			: await fetch(`/media/${lyricsRef}`)
-					.then((r) => (r.ok ? r.json() : null))
-					.then(editableLines, () => []);
+					.then((r) => (r.ok ? r.json() : Promise.reject()))
+					.then(editableLines)
+					.catch(() => null);
 		loading = false;
+		if (!lines?.length) {
+			toast.error("Couldn't load the words", { duration: 4000 });
+			return;
+		}
 		draft = lines.join('\n');
 		editing = true;
 	}

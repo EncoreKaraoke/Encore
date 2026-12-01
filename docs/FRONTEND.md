@@ -2001,7 +2001,8 @@ Its raw lines are used, not the TV's re-split rows (`editableLines`), so an unto
 Changing a row fixes a line; a new row adds one, and an emptied row deletes it. **Save** sends the rows
 (`POST /api/lyrics-edit`), and the worker re-times them from the old line timings. While that runs, Save is
 disabled and the Lyrics badge reads **Re-timing…**. A refusal keeps the box and its edits. Undo is the Lyrics
-section's.
+section's. If the words can't be read, the box stays closed and a toast says so, because an empty box, once saved,
+would replace every line.
 
 Under it, for the host and a song with timed words, **Timing** (`LyricsNudge.svelte`) moves every line at once:
 − and + steppers named **Earlier** and **Later** around a readout, "−200 ms" (said as "−200 ms early"), 50 ms a tap,
