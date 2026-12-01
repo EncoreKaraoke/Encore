@@ -20,6 +20,8 @@ from encore_worker.steps.align_steps import Reporter
 from encore_worker.steps.records import JobRef
 
 STATE = "video"
+#: Why nothing was kept when the song has no music video: an album-cover still doesn't count (#1629).
+NO_VIDEO = "no H.264 music video at 480p or less"
 
 
 def wanted(job: JobRef, config: Config) -> bool:
@@ -61,7 +63,7 @@ async def keep_video(
             if cancel is not None and cancel.cancelled:
                 await reporter.state(job.job_id, STATE, 0, "stopped", "separation finished first", None)
             else:
-                await reporter.state(job.job_id, STATE, 0, "none", "no H.264 video at 480p or less", None)
+                await reporter.state(job.job_id, STATE, 0, "none", NO_VIDEO, None)
             return ""
         path, luma = found
         if not await reporter.confirm_ownership(job.job_id):

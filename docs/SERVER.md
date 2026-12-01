@@ -1874,11 +1874,17 @@ executes it.** The full axis list is in `docs/ARCHITECTURE.md` §7.
   for a kept original), with a video-only yt-dlp call: `bestvideo[height<=480][vcodec^=avc1]`, muted, no
   captions. The fetch is untouched, so it completes and starts `stems` as before. A video still downloading
   when separation ends is stopped and not kept, so ready never waits on it. It is a call of its own because
-  in the audio's call a song with no audio-only format would have its muxed fallback named as the video. It
+  in the audio's call a song with no audio-only format would have its muxed fallback named as the video.
+  **An album-cover still is not a music video** (#1629): a YouTube Music "song" upload, which the default
+  search picks, has a square still as its video. Seen square, it is dropped, and the worker searches YouTube
+  for `<artist> <song> official music video` (`ytsearch5`, the names as yt-dlp reports them) and keeps the
+  first hit that names the artist and the song, is no lyric, live, cover or audio upload, runs from 20 s
+  shorter to 90 s longer than the song, and downloads widescreen; with none, nothing is kept. It
   keeps the file at `derived/video/<id>.mp4` and its brightness at `derived/video/<id>.json` (`lumaMean`,
-  `lumaPeak`: the mean and the brightest second, 0-1, from ffmpeg `signalstats`), and the stems
+  `lumaPeak`: the mean and the brightest second, 0-1, from ffmpeg `signalstats` on one decoding thread, so
+  it doesn't compete with separation for cores), and the stems
   `job:complete` declares it as `artifacts.video`. A library file never gets a video. It is best effort:
-  every failure (no H.264 video at 480p or less, a failed call, a store error, an out-of-memory kill, a lost
+  every failure (no H.264 music video at 480p or less, a failed call, a store error, an out-of-memory kill, a lost
   lease) is recorded as the job's `video` state and keeps nothing, and the song is ready as before. A video
   stopped because separation finished first is recorded as `stopped`, not as missing (#1622).
   Retention evicts both files with the song's derived files. Nothing in core sends `video` or reads the files

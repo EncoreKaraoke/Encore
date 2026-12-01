@@ -449,6 +449,9 @@ def fetch_argv(source_uri: str, out_dir: str, ytdlp_bin: str = "yt-dlp") -> list
 #: 480p because it plays under a 40% dim. No match is no file, never a fallback to another codec.
 VIDEO_FORMAT = "bestvideo[height<=480][vcodec^=avc1]"
 
+#: Printed by the download as one line, title last since it may hold a `|`: what `VideoSeen` reads.
+VIDEO_FIELDS = "%(width)s|%(height)s|%(duration)s|%(artist)s|%(track)s|%(channel)s|%(title)s"
+
 
 def video_argv(source_uri: str, out_dir: str, ytdlp_bin: str = "yt-dlp") -> list[str]:
     """Download the muted music video as `original.video.<ext>`, beside the audio but never taken for it.
@@ -462,6 +465,9 @@ def video_argv(source_uri: str, out_dir: str, ytdlp_bin: str = "yt-dlp") -> list
         "--socket-timeout",
         str(YTDLP_SOCKET_TIMEOUT_SEC),
         "--newline",
+        "--no-simulate",
+        "--print",
+        VIDEO_FIELDS,
         "-f",
         VIDEO_FORMAT,
         "-o",
@@ -470,10 +476,102 @@ def video_argv(source_uri: str, out_dir: str, ytdlp_bin: str = "yt-dlp") -> list
     ]
 
 
+@dataclass(frozen=True, slots=True)
+class VideoSeen:
+    """What the download printed: the format's size, and the song as YouTube names it ("" when unknown)."""
+
+    width: int
+    height: int
+    duration: float | None
+    artist: str
+    track: str
+    title: str
+
+    @property
+    def still(self) -> bool:
+        """A YouTube Music "song" upload's video is its album cover, a square still (#1629)."""
+        return self.width > 0 and self.width == self.height
+
+
+def _known(value: str) -> str:
+    return "" if value in ("", "NA", "None") else value.strip()
+
+
+def parse_video_seen(output: str) -> VideoSeen | None:
+    """The `VIDEO_FIELDS` line among a download's progress lines, or None when it printed none."""
+    for line in output.splitlines():
+        parts = line.split("|", 6)
+        if len(parts) == 7 and parts[0].isdigit() and parts[1].isdigit():
+            width, height, duration, artist, track, channel, title = parts
+            try:
+                seconds: float | None = float(duration)
+            except ValueError:
+                seconds = None
+            name = _known(artist) or _known(channel).removesuffix(" - Topic")
+            song = _known(track) or _known(title)
+            return VideoSeen(int(width), int(height), seconds, name, song, _known(title))
+    return None
+
+
+def search_argv(query: str, ytdlp_bin: str = "yt-dlp", count: int = 5) -> list[str]:
+    """YouTube's first `count` hits for `query`, one `id|duration|title` line each, without opening any."""
+    return [
+        ytdlp_bin,
+        "--flat-playlist",
+        "--socket-timeout",
+        str(YTDLP_SOCKET_TIMEOUT_SEC),
+        "--print",
+        "%(id)s|%(duration)s|%(title)s",
+        f"ytsearch{count}:{query}",
+    ]
+
+
+#: Uploads that are the song but not its music video. Skipped unless the song's own title says it.
+_NOT_THE_VIDEO = ("lyric", "lyrics", "live", "cover", "karaoke", "remix", "instrumental", "audio", "slowed")
+
+
+def _words(text: str) -> str:
+    """Casefolded words, punctuation gone, to match a title: "A-ha - Take On Me!" -> "a ha take on me"."""
+    return " ".join("".join(ch if ch.isalnum() else " " for ch in text.casefold()).split())
+
+
+def pick_music_video(hits: str, song: VideoSeen) -> str | None:
+    """The id of the first search hit that is this song's music video, or None.
+
+    Its title names the artist and the song, it is none of `_NOT_THE_VIDEO`, and it runs from 20 s shorter to
+    90 s longer than the song: a music video often opens or closes with a scene the record doesn't have.
+    """
+    artist, track = _words(song.artist), _words(song.track)
+    if not artist or not track:
+        return None
+    for line in hits.splitlines():
+        parts = line.split("|", 2)
+        if len(parts) != 3 or not parts[0] or parts[0] == "NA":
+            continue
+        vid, duration, title = parts
+        named = f" {_words(title)} "
+        if f" {artist} " not in named or f" {track} " not in named:
+            continue
+        if any(f" {word} " in named and f" {word} " not in f" {track} " for word in _NOT_THE_VIDEO):
+            continue
+        try:
+            longer = float(duration) - song.duration if song.duration else 0.0
+        except ValueError:
+            longer = 0.0
+        if -20 <= longer <= 90:
+            return vid
+    return None
+
+
 def luma_argv(path: str, ffmpeg_bin: str = "ffmpeg") -> list[str]:
-    """Each second's mean luma, printed by `signalstats`: what the TV's dim has to hold the words against."""
+    """Each second's mean luma, printed by `signalstats`: what the TV's dim has to hold the words against.
+
+    One decoding thread: it runs beside separation, which wants every core (#1629: 11 s on one core, not
+    a 2 s burst across all 32).
+    """
     stats = "fps=1,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-"
-    return [ffmpeg_bin, "-hide_banner", "-nostats", "-i", path, "-an", "-vf", stats, "-f", "null", "-"]
+    one = ["-threads", "1"]
+    return [ffmpeg_bin, "-hide_banner", "-nostats", *one, "-i", path, "-an", "-vf", stats, "-f", "null", "-"]
 
 
 def parse_luma(output: str) -> Luma | None:
@@ -577,15 +675,25 @@ class YtDlpVideo:
         self._cancel = cancel
 
     def fetch(self, source_uri: str, out_dir: str) -> tuple[str, Luma | None] | None:
-        """The video's path and brightness, or None when there is no H.264 video at 480p or less to keep."""
-        try:
-            run(video_argv(source_uri, out_dir, self._bin), idle_sec=YTDLP_IDLE_SEC, cancel=self._cancel)
-        except ToolFailed as exc:
-            print(f"[fetch] no music video: yt-dlp exited {exc.code}", flush=True)
+        """The video's path and brightness, or None with no H.264 music video at 480p or less to keep.
+
+        The song's own upload first. When that is an album-cover still, the music video YouTube search finds
+        for it instead (`pick_music_video`), and nothing at all when it finds none: a still is no backdrop.
+        """
+        got = self._download(source_uri, out_dir)
+        if got is not None and got[1] is not None and got[1].still:
+            os.remove(got[0])
+            song = got[1]
+            query = f"{song.artist} {song.track} official music video"
+            hits = self._run_quietly(search_argv(query, self._bin))
+            found = pick_music_video(hits or "", song)
+            got = self._download(f"https://www.youtube.com/watch?v={found}", out_dir) if found else None
+            if got is not None and (got[1] is None or got[1].still):
+                os.remove(got[0])
+                got = None
+        if got is None:
             return None
-        path = os.path.join(out_dir, "original.video.mp4")  # an avc1 video-only stream is always mp4
-        if not os.path.isfile(path):
-            return None
+        path = got[0]
         try:
             measured = run(luma_argv(path, self._ffmpeg), timeout_sec=600.0, cancel=self._cancel)
         except ToolFailed as failed:
@@ -593,6 +701,22 @@ class YtDlpVideo:
         if self._cancel is not None and self._cancel.cancelled:
             return None  # stopped part way: a video kept now would be unmeasured for no reason
         return path, parse_luma(measured)
+
+    def _download(self, uri: str, out_dir: str) -> tuple[str, VideoSeen | None] | None:
+        """`original.video.mp4` for `uri` and what its download printed, or None when nothing was written."""
+        printed = self._run_quietly(video_argv(uri, out_dir, self._bin))
+        path = os.path.join(out_dir, "original.video.mp4")  # an avc1 video-only stream is always mp4
+        if printed is None or not os.path.isfile(path):
+            return None
+        return path, parse_video_seen(printed)
+
+    def _run_quietly(self, argv: list[str]) -> str | None:
+        """A yt-dlp call's output, or None when it failed: no video is never the song's error."""
+        try:
+            return run(argv, idle_sec=YTDLP_IDLE_SEC, cancel=self._cancel)
+        except ToolFailed as exc:
+            print(f"[fetch] no music video: yt-dlp exited {exc.code}", flush=True)
+            return None
 
 
 def fetched_captions(out_dir: str) -> dict[str, str]:

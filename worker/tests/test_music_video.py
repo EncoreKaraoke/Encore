@@ -108,6 +108,81 @@ def test_no_video_to_keep_is_none_never_an_error(tmp_path: Path, writes: bool, c
     assert cli.YtDlpVideo(ytdlp, _fake_ffmpeg(tmp_path)).fetch(WATCH, str(out)) is None
 
 
+TAKE_ON_ME = cli.VideoSeen(480, 480, 225.0, "a-ha", "Take on Me", "Take on Me")
+HITS = (
+    "lyr1|226|a-ha - Take On Me (Lyrics)\n"
+    "live1|300|a-ha - Take On Me (Live at Wembley)\n"
+    "long1|600|a-ha - Take On Me (10 hour version)\n"
+    "other|244|Toto - Africa (Official Video)\n"
+    "mv|244|a-ha - Take On Me (Official Video) [4K]\n"
+)
+
+
+def test_the_download_prints_what_it_is_so_a_still_is_told_from_a_video() -> None:
+    argv = cli.video_argv(WATCH, "/out")
+    assert "--no-simulate" in argv and argv[argv.index("--print") + 1] == cli.VIDEO_FIELDS
+    still = cli.parse_video_seen("[download] 10%\n480|480|213|A1|Take on Me|a1 Official|Take on Me\n")
+    assert still == cli.VideoSeen(480, 480, 213.0, "A1", "Take on Me", "Take on Me") and still.still
+    title = "a-ha - Take On Me (Official Video) | 4K"
+    video = cli.parse_video_seen(f"640|480|244|NA|NA|a-ha|{title}\n")
+    assert video is not None and not video.still
+    assert video == cli.VideoSeen(640, 480, 244.0, "a-ha", title, title)
+    assert cli.parse_video_seen("[download] 100%\n") is None
+
+
+def test_the_search_asks_for_five_hits_without_opening_them() -> None:
+    argv = cli.search_argv("a-ha Take on Me official music video")
+    assert "--flat-playlist" in argv and argv[-1] == "ytsearch5:a-ha Take on Me official music video"
+
+
+def test_the_music_video_is_the_hit_naming_the_song_at_its_length() -> None:
+    """Not its lyric video, a live take, a ten-hour loop or another song: the first hit that is the video."""
+    assert cli.pick_music_video(HITS, TAKE_ON_ME) == "mv"
+    assert cli.pick_music_video(HITS.replace("mv|", "NA|"), TAKE_ON_ME) is None
+    assert cli.pick_music_video(HITS, cli.VideoSeen(480, 480, 225.0, "", "Take on Me", "")) is None
+    # A song whose own title has the word keeps hits that do too.
+    live = cli.VideoSeen(480, 480, 300.0, "a-ha", "Take On Me Live at Wembley", "")
+    assert cli.pick_music_video(HITS, live) == "live1"
+
+
+def _fake_ytdlp_pair(tmp: Path, *, video_dims: str) -> str:
+    """The song's own upload is a still; the search prints `$HITS`; the hit `mv` downloads at `video_dims`."""
+    still = "480|480|225|a-ha|Take on Me|a-ha|Take on Me"
+    script = tmp / "yt-dlp"
+    script.write_text(
+        "#!/bin/sh\n"
+        'for a in "$@"; do case "$a" in ytsearch*) printf "%s\\n" "$HITS"; exit 0;; esac; done\n'
+        'while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; last="$1"; shift; done\n'
+        'printf video > "$(dirname "$out")/original.video.mp4"\n'
+        'case "$last" in *watch?v=mv) echo "' + video_dims + '|244|NA|NA|a-ha|a-ha - Take On Me";;\n'
+        f'  *) echo "{still}"; echo "$last" >> "$(dirname "$out")/asked";; esac\n'
+    )
+    script.chmod(0o755)
+    return str(script)
+
+
+@pytest.mark.parametrize(
+    ("video_dims", "finds", "kept"),
+    [
+        ("640|480", HITS, True),
+        ("480|480", HITS, False),
+        ("640|480", "lyr1|226|a-ha - Take On Me (Lyrics)", False),
+    ],
+    ids=["finds-the-video", "found-only-another-still", "finds-nothing"],
+)
+def test_an_album_cover_still_is_swapped_for_the_music_video_or_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, video_dims: str, finds: str, kept: bool
+) -> None:
+    monkeypatch.setenv("HITS", finds)
+    out = tmp_path / "out"
+    out.mkdir()
+    ytdlp = _fake_ytdlp_pair(tmp_path, video_dims=video_dims)
+    got = cli.YtDlpVideo(ytdlp, _fake_ffmpeg(tmp_path)).fetch(WATCH, str(out))
+    assert (got is not None) == kept
+    assert (out / "original.video.mp4").exists() == kept  # a still is never left behind as the video
+    assert (out / "asked").read_text().split() == [WATCH]  # the song's own upload, asked once
+
+
 def test_a_cancelled_download_keeps_nothing(tmp_path: Path) -> None:
     out = tmp_path / "out"
     out.mkdir()
@@ -241,7 +316,7 @@ async def test_a_song_with_no_video_keeps_nothing(tmp_path: Path) -> None:
     media, reporter = tmp_path / "media", Reporter()
     assert await _keep(media, FakeVideo(has_one=False), cfg=ON, reporter=reporter) == ""
     assert not (media / "derived").exists()
-    assert reporter.states == [("video", "none", "no H.264 video at 480p or less")]
+    assert reporter.states == [("video", "none", video.NO_VIDEO)]
 
 
 async def test_a_video_stopped_by_separation_reads_as_stopped_not_missing(tmp_path: Path) -> None:
