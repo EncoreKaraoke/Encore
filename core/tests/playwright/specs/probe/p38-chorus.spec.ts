@@ -11,7 +11,8 @@ import { SEL } from '../../world/selectors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady } from '../../world/actors';
-import { sendPlayerCommand } from './audio-probe-support';
+import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
+import { parseLyricsDoc } from '$lib/tv/lyrics';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
@@ -72,6 +73,22 @@ async function openTv(world: World, reducedMotion: 'reduce' | 'no-preference' = 
 	await tv.mouse.click(960, 540);
 	await tv.locator(SEL.lyricsRowCurrent).waitFor({ timeout: 30_000 });
 	return tv;
+}
+
+/**
+ * Pauses, then seeks into a line that precedes a chorus, so the cue is on and STAYS on. Pausing after seeing the cue
+ * raced its 0.7 s line under load. The TV ignores a seek under 1.5 s from where it stands, so the line is 2 s off.
+ */
+async function holdOnCue(world: World, phone: Page, mediaId: string, tv: Page) {
+	await sendPlayerCommand(phone, { cmd: 'pause' });
+	await expect.poll(async () => (await serverPlayback(world.baseURL)).state.isPlaying).toBe(false);
+	const path = join(world.mediaDir, (await audit(phone, mediaId)).lyricsRef);
+	const doc = parseLyricsDoc(JSON.parse(readFileSync(path, 'utf8')));
+	const now = (await serverPlayback(world.baseURL)).state.positionSec;
+	const before = doc!.lines.filter((l, i) => i % 6 === 2 && i < 42 && l.start !== null && l.end !== null);
+	const line = before.find((l) => Math.abs((l.start! + l.end!) / 2 - now) >= 2)!;
+	await sendPlayerCommand(phone, { cmd: 'seek', positionSec: (line.start! + line.end!) / 2 });
+	await expect(tv.locator('.lyrics .chorus-cue.on')).toHaveCount(1, { timeout: 10_000 });
 }
 
 /** Index of each row matching `selector` among the reel's rows. */
@@ -173,9 +190,9 @@ test('P38 · "Chorus" before each chorus, its rows in the room gold, the singer 
 
 test('P38 · under Reduce Motion the cue appears with no fade', async ({ world }) => {
 	test.setTimeout(150_000);
-	await stage(world);
+	const { phone, track } = await stage(world);
 	const tv = await openTv(world, 'reduce');
-	await expect(tv.locator('.lyrics .chorus-cue.on')).toHaveCount(1, { timeout: 20_000 });
+	await holdOnCue(world, phone, track.id, tv);
 	const cue = tv.locator('.lyrics .chorus-cue.on');
 	expect(await cue.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s');
 	expect(await cue.evaluate((el) => el.getAnimations().length)).toBe(0);
@@ -204,10 +221,8 @@ async function cueClears(world: World, testInfo: TestInfo, name: string, opener:
 	writeFileSync(path, JSON.stringify(raw));
 	const tv = await openTv(world);
 	await expect(tv.locator('.lyrics.romanized')).toBeAttached();
-	await expect(tv.locator('.lyrics .chorus-cue.on')).toHaveCount(1, { timeout: 20_000 });
 	// Held on the cue, so both screens measure the same moment.
-	await sendPlayerCommand(phone, { cmd: 'pause' });
-	await expect(tv.locator('.lyrics .chorus-cue.on')).toHaveCount(1);
+	await holdOnCue(world, phone, track.id, tv);
 	for (const size of [
 		{ width: 1920, height: 1080 },
 		{ width: 1280, height: 720 }
