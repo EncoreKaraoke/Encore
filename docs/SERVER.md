@@ -919,8 +919,10 @@ rules and `PeopleRepository` the rows.
     stay. Leaving tonight's room is `/api/leave`.
 - **Usernames** are 3-24 of `a-z 0-9 . _ -`, case-insensitive, unique across the server, and separate from the
   display name. Only the person and the admin see one.
-- **Passwords** are 8-128 characters (NIST SP 800-63B: no composition rules), never the username or a common
-  password. They are hashed with **argon2id through `Bun.password`**, at m = 19 MiB, t = 2, p = 1 (OWASP's
+- **Passwords** are 8-128 characters (NIST SP 800-63B: no composition rules), never the username, and never one of
+  the 1,000 most common passwords of 8 or more characters (`common-passwords.ts`, from SecLists' `Pwdb_top-10000`,
+  MIT; about 10 KB, server only; shorter common ones already fail the length rule) or a few party words
+  (`karaoke1`, `encore123`). Compared lower-cased. They are hashed with **argon2id through `Bun.password`**, at m = 19 MiB, t = 2, p = 1 (OWASP's
   minimum; about 30 ms a verify on the reference host), and the PHC string keeps its parameters. At most two
   hashes run at once, so a burst of logins can't take the CPU from playback or the worker.
 - **Lockout.** Five failures lock a username for 1 minute, doubling to 15 at most; a success clears it. Tries
@@ -930,7 +932,14 @@ rules and `PeopleRepository` the rows.
   guesses is ten strikes, and the right password inside it is still locked out. A kept phone never needs the
   password, so a lock delays only the owner's NEW phones.
 - **Per address.** 10 tries, one back every 6 s, across all usernames, in memory and keyed on SvelteKit's
-  `getClientAddress()` (one shared bucket when the adapter can't say, so the limit never drops).
+  `getClientAddress()` (one shared bucket when the adapter can't say, so the limit never drops). Served directly,
+  that is each phone's own address (`server.ts` hands the Bun server to the handler, which reads `requestIP`).
+  **Behind an HTTPS reverse proxy** (README, Security) it is the proxy's address, so every phone shares ONE bucket
+  and one guest's ten wrong tries refuse everyone's logins for a minute. Set svelte-adapter-bun's `ADDRESS_HEADER`
+  on core to the header the proxy writes (`X-Forwarded-For`, with `XFF_DEPTH` the number of proxies from the right,
+  `1` for one; or `X-Real-IP`). Set it ONLY behind a proxy that writes that header on every request: without one,
+  any client can send it and pick its own bucket, and a request missing it fails. Under Docker, add both names to
+  core's `environment:` list in `docker/compose.yaml`, which passes only the names it lists.
 - **No enumeration.** Every failed login is 401 "Wrong username or password.": an unknown username, a wrong
   password, a locked account and a malformed body read the same, and each runs exactly one verify (against a
   random dummy hash when no login matches), so neither the body nor the time tells them apart. Adding a login

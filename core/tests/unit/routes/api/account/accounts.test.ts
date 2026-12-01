@@ -4,6 +4,7 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, DEVICE_IDLE_MS, PeopleRepository } from '$lib/server/people/repository';
 import { pruneIdlePeople } from '$lib/server/people/keep';
+import { COMMON_PASSWORDS } from '$lib/server/people/common-passwords';
 import {
 	afterFailure,
 	BUCKET_REFILL_MS,
@@ -144,7 +145,11 @@ test('usernames are 3-24 of a-z 0-9 . _ -, case-insensitive and unique', async (
 test('passwords: 8 to 128 characters, not the username, not a common one', async () => {
 	const { app } = installApp();
 	const p = await keptTheo(app);
-	for (const password of ['short', 'x'.repeat(129), 'theo1234', 'password123', 'Qwertyuiop', 12345678]) {
+	// The bundled list's last entry, its one non-ASCII entry, and a party word, in any case.
+	const listed = ['rolltide', 'Contraseña', 'KARAOKE1'];
+	// 1,000 entries; 16 differ from another only by case (`Password`, `PASSWORD`), so 984 lower-cased.
+	expect(COMMON_PASSWORDS.size).toBe(984);
+	for (const password of ['short', 'x'.repeat(129), 'theo1234', 'password123', 'Qwertyuiop', 12345678, ...listed]) {
 		const res = await accountPost(event('/api/account', 'POST', p, { username: 'theo1234', password }));
 		expect(res.status).toBe(400);
 	}

@@ -4,6 +4,7 @@
 import { randomBytes } from 'node:crypto';
 import type { EncoreApp } from '../app';
 import type { Person } from './repository';
+import { COMMON_PASSWORDS } from './common-passwords';
 
 /** OWASP's minimum argon2id setting; about 30 ms a verify on the reference host. The PHC string keeps them. */
 export const ARGON2 = { algorithm: 'argon2id', memoryCost: 19_456, timeCost: 2 } as const;
@@ -21,18 +22,9 @@ const MAX_TRACKED = 4096;
 export const WRONG = 'Wrong username or password.';
 export const TOO_MANY = 'Too many tries. Wait a minute.';
 
-/** Common passwords of 8 or more characters; shorter ones already fail the length rule. */
-const COMMON = new Set(
-	`password password1 password12 password123 password1234 passw0rd p@ssw0rd p@ssword
-	12345678 123456789 1234567890 0987654321 87654321 11111111 00000000 88888888
-	12341234 11223344 123123123 1q2w3e4r 1q2w3e4r5t q1w2e3r4 qwertyui qwertyuiop
-	qwerty123 qwerty12 1qaz2wsx zaq12wsx asdfghjk asdfghjkl zxcvbnm1 iloveyou
-	iloveyou1 sunshine princess football baseball superman starwars whatever
-	trustno1 letmein1 welcome1 welcome123 computer internet michelle jennifer
-	liverpool chelsea1 charlie1 mustang1 shadow12 master12 dragon12 monkey12
-	abcd1234 abc12345 aa123456 a1234567 admin123 changeme karaoke1 karaoke123
-	encore123 letmein123 qazwsxedc football1 blink182 freedom1`.split(/\s+/)
-);
+/** The bundled 1,000, and the words a guest at an Encore party tries first. */
+const OURS = ['karaoke1', 'karaoke123', 'karaoke!', 'encore123', 'encore2026', 'singalong', 'letmein123'];
+const isCommon = (lower: string) => COMMON_PASSWORDS.has(lower) || OURS.includes(lower);
 
 /** Lower-cased and checked, or null. Stored this way, so the unique index is case-insensitive. */
 export function normalizeUsername(raw: unknown): string | null {
@@ -48,7 +40,7 @@ export function passwordProblem(password: unknown, username: string): string | n
 	if (n < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`;
 	if (n > PASSWORD_MAX) return `Use at most ${PASSWORD_MAX} characters.`;
 	const lower = password.toLowerCase();
-	if (lower === username || COMMON.has(lower)) return 'That password is too easy to guess.';
+	if (lower === username || isCommon(lower)) return 'That password is too easy to guess.';
 	return null;
 }
 
