@@ -2,6 +2,7 @@
 	See docs/FRONTEND.md#the-join-screen. -->
 <script lang="ts">
 	import { flushSync, onMount } from 'svelte';
+	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { SINGER_COLORS, freeSingerColor, nearestPaletteStop } from '$lib/contract';
 	import { normalizeRoomCodeInput, CODE_LENGTH } from '$lib/contract';
@@ -222,7 +223,8 @@
 	rule below — and the `:has()` selectors — key on. -->
 <div class={['join-main', { scanned: arrivedWithCode }]}>
 	{#if lostName !== null}
-		<p class="lost" role="status">{settled ? "You're not in the room any more. Join again to sing." : ''}</p>
+		<!-- A status badge, not a sentence: the form under it says the rest (#1468). -->
+		<p class="lost" role="status">{#if settled}<Badge variant="warn">Signed out</Badge>{/if}</p>
 	{/if}
 	<!-- ONE CTA for both cards, in the card under the field it acts on; sticky, so with the keyboard up it rides just
 		above it (see `.submit-slot`). -->

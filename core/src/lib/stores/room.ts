@@ -472,7 +472,7 @@ export class RoomLink {
 		return () => void (this.#leaving = false);
 	}
 
-	/** The Leave landed. This tab goes to the plain join screen: no "You're not in the room any more", which is for a tab
+	/** The Leave landed. This tab goes to the plain join screen: no "Signed out" badge, which is for a tab
 	 *  that did not choose it. The socket goes now, so the server's close finds nothing to answer, and the other tabs are told. */
 	left(): void {
 		this.#leaving = false;

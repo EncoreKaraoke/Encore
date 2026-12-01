@@ -1700,7 +1700,7 @@ resolved, then grew around the identity pane: half the growth moved the whole ga
 the spinner to 420px, so a scan from 768 up shifted its layout (CLS 0.04-0.05, in about 4 loads in 5 on a kept
 phone). With a code in the URL, `.join-main.scanned` takes its full 420px, and its card slot (`.pane-slot`) the
 tallest identity pane's height (a new guest's card, 354px with its Log in button), from the first frame. The card grows downward inside a
-slot that never moves. The lost-session line ("You're not in the room any more") sits above the slot rather than
+slot that never moves. The lost-session line (a warn "Signed out" badge, #1468) sits above the slot rather than
 inside the reserve, so a tab still on the scan link when its session goes holds still too (#1408). A kept phone's
 shorter Spotlight sits at the top of the slot. The typed path keeps the shrink-wrapped column CLAIM 7 centres.
 `probe/kept-phone-cold-cls` holds CLS at 0 at 1280, with the CPU slowed, for a kept phone (40 loads), a scanned new

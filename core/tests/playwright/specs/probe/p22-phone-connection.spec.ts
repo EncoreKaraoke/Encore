@@ -12,7 +12,7 @@
 //   4. A phone whose session is gone is told so. Its socket reconnected as an anonymous spectator: the dot went
 //      green, the dock stayed, and every tap was refused with nothing saying why. A reconnect asks /api/me again now,
 //      and so does the close the server sends when the session ends from another tab (proposal 20). A 401 is the
-//      join screen with "You're not in the room any more" and the old name filled in.
+//      join screen with its "Signed out" badge and the old name filled in.
 //
 // WHY WATCHERS AND NOT POLLS: every defect here is a FLASH or a state the phone moves through, and a poll can step
 // over one. An init script's MutationObserver and layout-shift observer see every frame the page ever had.
@@ -281,7 +281,7 @@ for (const start of ['/', '/settings']) {
 		// server then closes this page's socket too (proposal 20), and the phone asks /api/me at once. Before #996 the
 		// socket came back as a spectator instead: green, dock up, every tap refused.
 		expect((await phone.context().request.post('/api/leave')).status()).toBe(200);
-		await expect(phone.getByText("You're not in the room any more. Join again to sing.")).toBeVisible({
+		await expect(phone.getByText('Signed out', { exact: true })).toBeVisible({
 			timeout: 15_000
 		});
 		await expect(phone.locator(SEL.joinColumn).first()).toBeVisible();

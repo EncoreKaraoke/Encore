@@ -131,7 +131,7 @@ function otherTab(kind: 'left' | 'adopted', width: number): Make {
 		name: `phone-tab-${kind}-${width}`,
 		what:
 			kind === 'left'
-				? `Phone ${width}: another tab of this phone left the room, so this one shows the join screen with "You're not in the room any more"`
+				? `Phone ${width}: another tab of this phone left the room, so this one shows the join screen with its "Signed out" badge`
 				: `Phone ${width}: another tab joined as someone new, so this one comes back as them (header name changes)`,
 		scale: 1,
 		columns: 4,
@@ -145,7 +145,7 @@ function otherTab(kind: 'left' | 'adopted', width: number): Make {
 			await world.joinAs(page, `Maya${++joins}`);
 			if (kind === 'adopted') {
 				await ctx.request.post('/api/leave');
-				await expect(page.getByText("You're not in the room any more. Join again to sing.")).toBeVisible();
+				await expect(page.getByText('Signed out', { exact: true })).toBeVisible();
 			}
 			await page.evaluate(() => document.fonts.ready.then(() => true));
 			return page;
