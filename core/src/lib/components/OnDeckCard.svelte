@@ -180,8 +180,7 @@
 			<GuideMore id={moreId} level={guideLevel} scope={entryId} onset={onguide} onclose={() => (guideMore = false)} />
 		{/if}
 
-		<!-- One reserved slot, so neither moment is a row taller: "Not yet" on deck; once it plays, your transport
-			(#1558: Restart is the singer's) and the song's details. -->
+		<!-- One reserved slot: "Not yet" on deck; once it plays, your transport (#1558) and the song's details. -->
 		<div class="foot">
 			{#if up}
 				{#if transport}

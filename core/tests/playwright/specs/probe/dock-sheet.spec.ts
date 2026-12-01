@@ -108,6 +108,17 @@ test('keyboard up: a hairline; the card opens the Queue sheet, a drag on the pag
 		await expect(sheet).toHaveCount(0);
 		await expect(theo, 'Back closed the sheet, not the page').toHaveURL(/\/$/);
 
+		// From the keyboard: Enter on the now-line puts focus in the sheet, and Esc gives it back to the now-line.
+		await theo.locator(SEL.sheetKey).focus();
+		await theo.keyboard.press('Enter');
+		await expect(sheet).toBeVisible();
+		const inSheet = () =>
+			theo.evaluate(() => !!document.querySelector('#queue-sheet')?.contains(document.activeElement));
+		await expect.poll(inSheet, { message: 'focus moved into the sheet' }).toBe(true);
+		await theo.keyboard.press('Escape');
+		await expect(sheet).toHaveCount(0);
+		await expect(theo.locator(`${SEL.sheetKey}:focus`), 'focus is back on the now-line').toHaveCount(1);
+
 		// The Queue tab has no Now block: the dock is the one place that says what is playing.
 		await openQueue(theo);
 		await expect(theo.locator('main .now')).toHaveCount(0);

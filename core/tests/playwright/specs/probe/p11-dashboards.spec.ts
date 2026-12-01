@@ -1100,8 +1100,8 @@ test('/stats restores its scroll offset on Back, because it ships with the docum
 	await page.evaluate((y) => window.scrollTo(0, y), target);
 	await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(target);
 
-	// The dock's now-line, the one in-app link off /stats (no tab bar since #1475).
-	await page.locator(SEL.npStripLink).first().click();
+	// A client-side route off /stats: the now-line opens the sheet since #1558.
+	await openQueue(page);
 	await expect(page).toHaveURL(/\/queue$/);
 	await page.goBack();
 	await expect

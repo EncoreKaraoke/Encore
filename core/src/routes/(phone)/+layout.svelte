@@ -429,8 +429,7 @@
 	}
 	// The turn "Your song didn't play" is up for, so /queue's row for it stays quiet beside the sheet's filled step.
 	setContext('didntPlayFor', () => didntPlay?.id ?? null);
-	/* YOUR CARD'S TRANSPORT (#1558): once your song plays, /queue's card holds Restart, Pause and Skip, the same
-	   commands as the sheet's head, so they go through the same notice when the link is down. */
+	// Your card's transport on your song (#1558): the same commands, and notice, as the sheet's head.
 	setContext('transport', {
 		restart: () => targeted('restart'),
 		toggle: () => transport({ cmd: isPlaying ? 'pause' : 'play' }),
@@ -471,8 +470,8 @@
 	   harness hardens to a throw rather than letting a fabricated zero pass. No unit test mounts this layout today.
 	   One that does will need a layout engine, and that is the constraint to honour rather than work around — the
 	   strip's own presence is reactive, so the binding re-runs, which is exactly the shape the harness objects to. */
-	// The strip's measured row at 390x844 since the tab bar went (#1475); was 91 with it.
-	let dockH = $state(45);
+	// The dock's measured height at 390x844: the card's 44 px row and its 8 px inset (#1558); 45 with the old strip.
+	let dockH = $state(52);
 	$effect(() => {
 		if (!showChrome) return;
 		document.documentElement.style.setProperty('--dock-h', `${dockH}px`);
@@ -731,8 +730,7 @@
 		justify-items: center;
 		/* The home-indicator inset, under the strip: the app's bottom-most element since the tab bar went (#1475). */
 		padding-block-end: env(safe-area-inset-bottom);
-		/* No ground of its own (#1558): the now-line is a card floating over the page, inset from its edges by this
-		   padding, and --dock-h still clears it. */
+		/* No ground of its own (#1558): the card floats, inset by this padding; --dock-h still clears it. */
 		padding-inline: var(--space-sm);
 	}
 

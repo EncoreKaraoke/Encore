@@ -509,13 +509,15 @@ are authored. The rules below are the ones an innocent edit breaks.
 
 `src/lib/ui/NowPlayingStrip.svelte` is a fixed-height strip with **no open state of its own**: no snap array, no
 geometry read. **Since redesign step 4 it is a now-line, not a remote** (an owner ruling): it says who is
-singing what, or what the queue waits on, and keeps the Cheer key, while pause, restart and skip are in the Queue
-sheet's head ([The Queue sheet](#the-queue-sheet)), which a tap on the now-line or a swipe up on the card opens. Its one transport key is Play, in the Cheer key's slot, only with nothing playing and a song that
+singing what, or what the queue waits on, and keeps the Cheer key, while the transport is in the Queue sheet
+([The Queue sheet](#the-queue-sheet)), which a tap on the now-line or a swipe up on the card opens: Pause and Skip in
+its compact head for everyone, and on your own song your card holds the clock, Restart, Pause and Skip (#1558). Its
+one transport key is Play, in the Cheer key's slot, only with nothing playing and a song that
 can start: the server starts the next song itself on any queue change or finished karaoke, but a room left idle
 with a ready queue (a restart) waits for that tap. When the song starts, focus on Play moves to the Cheer key (or to
-the link, on your own song) rather than falling to `<body>`. It is Spotlight chrome: ink on `--role-ground` under
-one `--role-rule`, with the tab bar on the same ground and no fill of its own. The guiding track, the vocal range and
-key shift are on the singer's own card on `/queue`; the clock is in the Queue sheet's head.
+the link, on your own song) rather than falling to `<body>`. It is a mini-player card (#1558): `--card`, inset from
+the screen's edges by the dock's padding, with a grabber on its top edge. The guiding track, the vocal range and key
+shift are on the singer's own card on `/queue`.
 
 **With the keyboard up the dock is a 3 px progress line (#1475).** `src/lib/keyboard.ts` reads it as a text field
 in focus AND `visualViewport` shrunk, never either alone: the visible height has lost a fifth of its tallest at this

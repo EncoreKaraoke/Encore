@@ -155,11 +155,8 @@
 
 <!-- A `section`, not a `nav`: the tab bar below is the navigation landmark, and two sibling navs make the
 	landmark list ambiguous to a screen reader. The label names the thing rather than the control group. -->
-<!-- THE CARD IS THE SHEET'S HANDLE (#1558): a mini-player floating over the page, inset by the dock's padding, and a
-	swipe up anywhere on it opens the Queue sheet. While the Cheer tray is open the card is the tray, and a swipe opens
-	nothing. INLINE, not in the stylesheet: `touch-action` (the swipe is the card's), the card's surface, and the
-	grabber, cost `/` no CSS bytes on every tab. `overflow: hidden` rounds the progress rail into the card's corners.
-	The open Cheer tray narrows the card's padding: at 320 its six keys need 294 px, and the inset card has 304. -->
+<!-- The mini-player card (#1558): a swipe up on it opens the Queue sheet. Its look is inline, to cost `/` no CSS;
+	the open Cheer tray narrows its padding, so the tray's six keys keep 44 px at 320. -->
 <section
 	class="strip"
 	aria-label="Now playing"
@@ -193,8 +190,7 @@
 			onclose={closeCheers}
 		/>
 	{:else}
-		<!-- THE LINE OPENS THE QUEUE SHEET (#1558): a tap here, or a swipe up anywhere on the card. `href` stays for a
-			phone without the sheet's chunk yet, and for a long-press "open in new tab". -->
+		<!-- A tap opens the Queue sheet (#1558); `href` stays for a phone without the sheet's chunk. -->
 		<a
 			class="meta"
 			href="/queue"
@@ -295,9 +291,8 @@
 		/* The card's surface and its grabber are inline in the markup (#1558): `/` has no CSS bytes to spare for them. */
 		container-type: inline-size;
 	}
-	/* LARGE TEXT (#1538, #1558): under 15em (a 320 card is 19em at 16px, 9.5em at 32px) the line is two rows, the
-	   singer then the song, and "You're next" takes the song's row rather than adding one, so the cue moves nothing.
-	   An em container query, because a media query's em ignores the root font-size a text-size setting doubles. */
+	/* Large text (#1558): two rows, the singer then the song, and "You're next" takes the song's row, so the cue moves
+	   nothing. An em container query: a media query's em ignores the root font-size. */
 	@container (max-width: 15em) {
 		.meta {
 			flex-wrap: wrap;

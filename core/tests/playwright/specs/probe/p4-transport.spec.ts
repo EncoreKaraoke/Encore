@@ -73,7 +73,6 @@ async function awaitPlayhead(tv: Page, seconds: number): Promise<void> {
 		.toBeGreaterThan(seconds);
 }
 
-
 interface Stage {
 	worker: Awaited<ReturnType<typeof startFakeWorker>>;
 	phones: Page[];

@@ -131,7 +131,7 @@ export async function transportTap(page: Page, key: 'skip' | 'restart' | 'playPa
 		await page.keyboard.press('Escape');
 		await page.locator(SEL.queueSheet).waitFor({ state: 'detached' });
 	}
-	if (!inCard &&(key !== 'playPause' || (await page.locator(SEL.npStripPlay).count()) === 0)) await openSheet(page);
+	if (!inCard && (key !== 'playPause' || (await page.locator(SEL.npStripPlay).count()) === 0)) await openSheet(page);
 	const scope = inCard ? card : page.locator(SEL.queueSheet);
 	const button =
 		key === 'playPause'

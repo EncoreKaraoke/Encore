@@ -18,8 +18,8 @@ export function swipe(node: HTMLElement, handlers: { up?: () => void; down?: () 
 		// A touch swipe fires no click after it, so the flag from the last one ends at the next press.
 		swallow = false;
 		start = { x: e.clientX, y: e.clientY, id: e.pointerId };
-		// NO setPointerCapture (#1558): on the dock's card it would retarget the click of a tap on the heart or the
-		// Cheer key to the card. A touch is captured to the element it went down on anyway, and its pointerup bubbles here.
+		// No pointer capture (#1558): it would send a tap on the card's heart to the card. The release is read on the
+		// window instead, so a mouse let go outside the handle still settles.
 	};
 	const up = (e: PointerEvent) => {
 		if (!start || e.pointerId !== start.id) return;
@@ -35,15 +35,17 @@ export function swipe(node: HTMLElement, handlers: { up?: () => void; down?: () 
 		e.stopImmediatePropagation();
 		e.preventDefault();
 	};
+	const cancel = () => (start = null);
 	node.addEventListener('pointerdown', down);
-	node.addEventListener('pointerup', up);
-	node.addEventListener('pointercancel', () => (start = null));
+	window.addEventListener('pointerup', up);
+	window.addEventListener('pointercancel', cancel);
 	node.addEventListener('click', click, true);
 	return {
 		update: (next: typeof handlers) => void (handlers = next),
 		destroy: () => {
 			node.removeEventListener('pointerdown', down);
-			node.removeEventListener('pointerup', up);
+			window.removeEventListener('pointerup', up);
+			window.removeEventListener('pointercancel', cancel);
 			node.removeEventListener('click', click, true);
 		}
 	};

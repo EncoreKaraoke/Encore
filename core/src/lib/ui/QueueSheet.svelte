@@ -2,9 +2,7 @@
 	/* THE QUEUE SHEET (#1475, #1558): what is playing, then the Queue, over the page and the dock's card. It opens on a
 	   tap on the card's now-line or a swipe up on the card, and closes on a swipe down from its own grabber, Back,
 	   Escape, or a tap on the scrim. A lazy chunk: no phone tab pays for it until it opens.
-	   THE HEAD IS COMPACT, someone else's song: its title a step up and the singer's mic in their colour, Pause and
-	   Skip for everyone. RESTART IS THE SINGER'S, in your card on the Queue below. On your own song the head gives way
-	   to that card, which holds the song, the clock and the transport (`own`); the host keeps it for the seek bar. */
+	   The head is compact, Pause and Skip for everyone; on your own song it gives way to your card (`own`). */
 	import { untrack, type Snippet } from 'svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { formatClock, formatRemaining, progressFraction } from '$lib/clock';
@@ -46,8 +44,7 @@
 	const shownSec = $derived(dragSec ?? Math.min(elapsedSec, durationSec));
 	const fraction = $derived(progressFraction(shownSec, durationSec));
 
-	/* THE HANDOFF (#1558): when your song starts the head gives way to your card. The Queue below starts where it
-	   was, the head's height lower, and eases up into its place (CSS, and only with motion allowed). */
+	// The handoff (#1558): the head gives way to your card, and the Queue eases up from the head's height (CSS).
 	const showHead = $derived(!!title && !(own && children && !onseek));
 	let headH = $state(0);
 	let settleFrom = $state(0);
@@ -65,10 +62,20 @@
 		document.addEventListener('keydown', esc);
 		return () => document.removeEventListener('keydown', esc);
 	});
+	// Focus goes into the sheet as it opens, and back to the now-line that opened it as it closes (#1558).
+	let sheet = $state<HTMLElement>();
+	$effect(() => {
+		sheet?.focus();
+		return () => {
+			const at = document.activeElement;
+			if (!at || at === document.body || sheet?.contains(at))
+				document.querySelector<HTMLElement>('.dock .meta')?.focus();
+		};
+	});
 </script>
 
 <button class="scrim" aria-label="Close the queue" tabindex="-1" onclick={onclose}></button>
-<div class="qsheet" id="queue-sheet" role="dialog" aria-modal="true" aria-label="Queue">
+<div class="qsheet" id="queue-sheet" role="dialog" aria-modal="true" aria-label="Queue" tabindex="-1" bind:this={sheet}>
 	<button class="grab" aria-label="Close the queue" use:swipe={{ down: onclose }} onclick={onclose}></button>
 	{#if showHead}
 		<div class="head" bind:offsetHeight={headH}>
@@ -81,7 +88,7 @@
 				</div>
 				<div class="now-tp" role="group" aria-label="Playback">
 					<!-- `primary` names the play key for its readers (SEL.npPlayPause); the compact head draws both keys alike. -->
-				<button class="tp-btn primary" onclick={ontoggle} aria-label={isPlaying ? 'Pause' : 'Play'}>
+					<button class="tp-btn primary" onclick={ontoggle} aria-label={isPlaying ? 'Pause' : 'Play'}>
 						<Icon name={isPlaying ? 'pause' : 'play'} />
 					</button>
 					<button class="tp-btn" onclick={onskip} aria-label="Skip"><Icon name="next" /></button>
@@ -161,8 +168,7 @@
 		padding: 0;
 		background: var(--scrim-strong);
 	}
-	/* From near the top to the screen's bottom edge, over the dock's card it opened from (#1558): what the card said
-	   is the sheet's head, so the card has nothing left to add. Its grabber, Back or the scrim closes it. */
+	/* From near the top to the screen's bottom edge, over the dock's card it opened from (#1558). */
 	.qsheet {
 		position: fixed;
 		inset-inline: 0;
@@ -177,6 +183,10 @@
 		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 		background: var(--card2);
 		color: var(--ink);
+	}
+	/* It takes focus as it opens; the panel itself wears no ring, its keys do. */
+	.qsheet:focus {
+		outline: none;
 	}
 	.grab {
 		flex: none;
