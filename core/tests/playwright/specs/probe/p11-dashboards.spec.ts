@@ -363,7 +363,8 @@ async function driveFourPlays(world: World, phoneA: Page): Promise<number> {
 	// written off `nowplaying:changed`, and that frame's entry id is both the settled signal and the thing being
 	// counted. The old probe slept 400ms per step and hoped.
 	await openSheet(phoneA);
-	const skip = phoneA.getByRole(SEL.skip.role, { name: SEL.skip.name }).first();
+	// The sheet's own: on the singer's song their card under it has a Skip too (#1558).
+	const skip = phoneA.locator(SEL.queueSheet).getByRole(SEL.skip.role, { name: SEL.skip.name }).first();
 	for (const nth of [2, 3, 4]) {
 		/* PAST THE STRIP'S SETTLE WINDOW (`$lib/transport-target`): for SETTLE_MS after the song on the strip
 		   changes, its skip still names the song before, so the server drops a back-to-back skip as stale — by

@@ -123,7 +123,8 @@ test('a surprise stays hidden from the room and the TV until it starts, then eve
 		const started = Date.now();
 		await expect(tv.locator('.lower-third .ls-song')).toContainText(/believin/i, { timeout: 15_000 });
 		const tvAt = Date.now() - started;
-		await expect(maya.locator(SEL.queueNowCard)).toContainText(/believin/i, { timeout: 15_000 });
+		// Her skip was her own card's, so the sheet is shut (#1558): the dock's now-line is the phone naming it.
+		await expect(maya.locator(SEL.npStripTitle)).toContainText(/believin/i, { timeout: 15_000 });
 		const phoneAt = Date.now() - started;
 		expect(Math.abs(phoneAt - tvAt)).toBeLessThan(1000);
 		await expect(
