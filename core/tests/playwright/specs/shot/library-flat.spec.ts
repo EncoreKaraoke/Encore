@@ -193,3 +193,28 @@ test('library: every state, before and after the flat rows', async ({ world }, t
 		await shoot('manage', vp, () => expect(ana.getByTestId('pick-all')).toBeVisible());
 	}
 });
+
+// #1639: at 200% text the art and the Add key sit at the title's top, beside the song they belong to.
+test('library: at 200% text a row keeps its art and Add key beside the title', async ({ world }) => {
+	const ana = await world.openPhone('Ana');
+	await serve(ana, library(4));
+	for (const width of [390, 320]) {
+		await ana.setViewportSize({ width, height: 844 });
+		await ana.goto('/');
+		await ana.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+		await expect(ana.locator('.shelf .row').first()).toBeVisible();
+		const gaps = await ana
+			.locator('.shelf .row')
+			.first()
+			.evaluate((row) => {
+				const top = (sel: string) => row.querySelector(sel)!.getBoundingClientRect().top;
+				const title = top('.t');
+				return {
+					art: Math.round(top('[data-slot=item-media]') - title),
+					add: Math.round(top('[data-slot=button]') - title)
+				};
+			});
+		expect(gaps.art, `px the art sits below the title at ${width}`).toBeLessThanOrEqual(8);
+		expect(gaps.add, `px the Add key sits below the title at ${width}`).toBeLessThanOrEqual(8);
+	}
+});
