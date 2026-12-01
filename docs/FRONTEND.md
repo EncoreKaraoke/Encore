@@ -640,6 +640,11 @@ because a `class:` directive is not valid on a component. Their common contracts
   then the add, and the add only if the process started. The POST marks the song `queued` before it answers, so
   every other phone reads the new turn as "Making karaoke…" from its first frame. The job's priority comes from
   the hub's `onEntryAdded` reprioritise when the add lands.
+- **A pill is for a classification, not a measurement.** The process state, the video kind and a library tag are
+  pills; views, the key, the duration and the make time are dim byline text on a `·`, as the strip and the queue
+  write theirs. Five pills in four colours made the row read as a debug dump. The one measurement that keeps a pill
+  is the duration warning ("Longer than a song"), in `warn`: sharing the ellipsising byline either cut the warning
+  away or crushed the artist to a few letters.
 
 ### The Spotlight and the Guide segments
 

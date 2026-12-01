@@ -1,7 +1,6 @@
 <script lang="ts">
-	// ONE row shape for all readiness states: the state decides the badge line and which actions appear, and the
-	// layout never changes, so a row that finishes processing morphs in place instead of jumping between lists.
-	// Every guest-facing string below is PARTY ENGLISH: a guest waits for a karaoke track, not an "instrumental".
+	// One row shape for every readiness state, so a row that finishes processing changes in place. Rules for what the
+	// row shows: docs/FRONTEND.md, "The list rows".
 	import { untrack, type Snippet } from 'svelte';
 	import type { Readiness } from '$lib/readiness';
 	import { processStageLabel, STALLED_TURN_LABEL } from '$lib/phrasing/process-phrasing';
@@ -97,15 +96,12 @@
 		onfind
 	}: Props = $props();
 
-	/* The byline answers a different question on each side of `ready`: a raw or processing row is a CANDIDATE
-	   UPLOAD, where the channel distinguishes two uploads of one song and is raw data so cannot be wrong; a ready
-	   row is a song in YOUR LIBRARY, where the channel is meaningless and the artist is the useful fact. */
+	// A candidate upload is told apart by its channel; a song in the library by its artist.
 	const byline = $derived(
 		readiness === 'ready' ? (artistCanonical ?? artist ?? '') : (artist ?? artistCanonical ?? '')
 	);
 
-	/* ALWAYS through the app's own proxy, never straight to the upstream host: the phone may be on a LAN with no
-	   route to the internet, and a direct img would leak every guest's IP and User-Agent upstream per keystroke. */
+	// Always the app's own proxy: a LAN phone may have no internet, and a direct img leaks each guest's IP upstream.
 	const thumbSrc = $derived(thumbnail ? `/api/thumb?u=${encodeURIComponent(thumbnail)}` : null);
 	const duration = $derived(formatDuration(durationSec));
 	// Carried by BOTH the badge colour and a worded chip: colour alone reads as "a red badge you don't understand".
@@ -118,49 +114,24 @@
 
 	const views = $derived(formatViewCount(viewCount));
 
-	/* READY-row facts only: a raw or processing row has no analysed key yet, so one here would be a phantom, and a
-	   tag on a candidate upload is noise. A falsy guard removes the chip and, when last, the whole wrapper. */
+	// Ready rows only: an unprocessed row has no analysed key, and a tag on a candidate upload is noise.
 	const showKey = $derived(readiness === 'ready' && !!keyName);
 	const showTags = $derived(readiness === 'ready' && !!tags && tags.length > 0);
 
-	/*
-	 * WHAT EARNS A PILL, and this is the row's one typographic rule: a pill is for a CLASSIFICATION the eye should
-	 * catch — the process state, the video kind, a library tag. A row was spending up to FIVE of them in four colours,
-	 * and three of those were carrying MEASUREMENTS: a view count, a key, a duration verdict. Numbers in pills is what
-	 * made the row read as a debug dump rather than a list, and the wrapping second pill row cost a whole line.
-	 *
-	 * So the measurements join the byline as dim text on a `·`, which is the same grammar NowPlayingStrip's own byline
-	 * (`.who` · `.song`), /queue's `.now-by` and the queue subtitle already use. Built HERE and not inline: an `{#if}`
-	 * between two lines of markup puts a NEWLINE in
-	 * the element's text, which reaches a screen reader and any assertion — the defect already fixed once on
-	 * /library's count line. MUST STAY BELOW `showKey`, which it reads: `$derived` is lazy at runtime, but the checker
-	 * sees a direct reference and reports a block-scoped use before declaration.
-	 */
-	// The make time goes last, and only on a row that offers a make (`onmake`): not a ready, processing, stalled or
-	// can't-make row (proposal 45).
+	// Measurements are byline text, not pills. Built here, not inline, so no `{#if}` puts a newline in the text; it
+	// must stay below `showKey`, or the checker reports a use before declaration.
 	const metaFacts = $derived(
 		[byline, views ? `${views} views` : '', showKey ? keyName : '', flat ? duration : '', onmake && make]
 			.filter(Boolean)
 			.join(' · ')
 	);
-	/* `durationNote` IS NOT IN THAT JOIN, and the measurement is why. It was demoted to byline text with the other two
-	   and it does not fit: the byline is 144px on a 390px phone and "Longer than a song" alone measures 116 of them.
-	   Sharing one ellipsising box truncated the WARNING away ("StopMotion Movies · 36…"); making it unshrinkable instead
-	   crushed the ARTIST to 28px of a 183px string. Both readings are worse than the pill. So it keeps a pill — the only
-	   measurement that does — and the fix for the original complaint is the TONE: `warn`, not `bad`. Amber is the right
-	   register for "this is probably not a song", it stops a mild metadata note wearing the failure colour, and it
-	   matches the `Live` chip that sits beside it on most of these same rows. */
+	// `durationNote` keeps its `warn` pill: in the byline it was cut away or crushed the artist.
 
 	const barPct = $derived(status ? overallProcessPct(status, pct) : pct);
-	/* "PROCESSING" THAT NOBODY IS RUNNING: the server has said no connected worker can make it, so the row says what the
-	   TV, the strip and the queue card say, with no bar, no sparkle and no percentage — any figure would be invented. */
+	// No connected worker can make it: no bar, sparkle or percentage, since any figure would be invented.
 	const stalled = $derived(readiness === 'processing' && unservable);
 
-	/* WHAT IS ANNOUNCED, and deliberately NOT `stateChip`, which carries the percentage. The chip's text changes on every
-	   whole-percent step, so as a live region it announced hundreds of times per song and drowned out the queue
-	   announcer. This is the STAGE only; the progress bar still exposes its value for AT to read on demand. Empty for a
-	   row with no process state, which renders no region at all. Only a CHANGE out of `bornStage` reaches the region —
-	   see the markup at the foot of this file. */
+	// The stage alone is announced, not `stateChip`: its percentage would speak at every step.
 	const announcedStage = $derived(
 		stalled
 			? STALLED_TURN_LABEL
@@ -168,11 +139,7 @@
 				? processStageLabel(readiness === 'processing' ? 'queued' : readiness === 'failed' ? 'failed' : 'ready')
 				: ''
 	);
-	/* THE STAGE THIS ROW WAS BORN IN, captured once at init and never again. `untrack` rather than a bare read, which
-	   is this tree's idiom for exactly this position (TvPlayer.svelte, settings/you's drafts): a bare read of a rune
-	   outside an effect raises `state_referenced_locally`, which `bun run check` surfaces. MUST STAY BELOW
-	   `announcedStage` for the same reason `metaFacts` does — $derived is lazy at runtime, but the checker reports a
-	   block-scoped use before declaration. */
+	// Captured once, so only a change of stage is announced; below `announcedStage` for the checker.
 	const bornStage = untrack(() => announcedStage);
 	const NAME_MATCH_ONLY = 'Name match only — search to sing it';
 
@@ -182,19 +149,13 @@
 		// A dead process must say so, or it keeps rendering the in-flight line forever on a stopped job.
 		if (readiness === 'failed') return processStageLabel('failed');
 		if (stalled) return STALLED_TURN_LABEL;
-		// 'queued' is the LEAST-COMMITTAL in-flight value: the row has no worker sub-status and naming a step would
-		// print a guess as fact. Only the READOUT is rounded — the bar keeps the unrounded value so its transition
-		// stays smooth, and an unrounded readout prints "31.200000000000003%".
+		// 'queued' names no step the row cannot know; only the readout is rounded, so the bar glides.
 		if (readiness === 'processing') return processStageLabel('queued', { pct: Math.round(barPct) });
 		return null;
 	});
 
-	// The buttons are bare marks, so these labels are the whole name. They stay short, because a results list reads one
-	// per row: the process COST and the name-match instruction live in each button's `title`, which a screen reader
-	// reads as the description, so saying them in the name too would say them twice.
-	// `onmake` WITH `inQueue` is the retry state — the singer already holds a turn and its process died — so it needs
-	// its own words: "Sing" would promise a turn the action does not take. Every label names the song as the row
-	// shows it, because a results list is the same button once per row — see $lib/phrasing/row-action-names.
+	// The marks' whole names, short and naming the song ($lib/phrasing/row-action-names). `onmake` with `inQueue` is a
+	// retry of a turn already held, so it says so rather than "Sing".
 	const retryProcess = $derived(!!onmake && inQueue);
 	const song = $derived(songRef(title, byline));
 	const actionLabel = $derived(
@@ -202,8 +163,7 @@
 			? `Make ${song} again — you keep your turn`
 			: onmake
 				? `Sing ${song}`
-				: // Announced BEFORE the inQueue branch because it is the stronger fact: this song can never be
-					// sung here, so "Already in the queue" would be both wrong and beside the point.
+				: // Before `inQueue`: the stronger fact.
 					!processable
 					? `Can't sing ${song} — it's a name match only`
 					: inQueue
@@ -212,9 +172,7 @@
 	);
 </script>
 
-<!-- THE ROW IS A CONTAINER, NEVER A BUTTON: as a role="button" wrapper it announces one control while offering
-	three, and lets a keyboard user add the same song twice. Item.Root supplies the row grammar through its `child`
-	snippet, and this file keeps the row ELEMENT so its state classes stay attributable here. -->
+<!-- A container, never a button: a button row announces one control while offering three. -->
 <Item.Root variant="bare" size="bare">
 	{#snippet child({ props })}
 		<div
@@ -226,8 +184,7 @@
 			]}
 		>
 			{#if flat}
-				<!-- The song's cover, 44 px square (#1465). The box and its note are there from the first frame, so an image
-					arriving late, or never, moves nothing; /api/thumb answers a failed cover with a blank pixel, so the note shows. -->
+				<!-- The box and its note from the first frame, so a late or missing cover moves nothing (#1465). -->
 				<Item.Media
 					><span class="cover"
 						><span class="ph"><Icon name="note" /></span>{#if thumbSrc}<img
@@ -242,10 +199,9 @@
 				<Item.Media
 					><div class="thumb">
 						{#if thumbSrc}
-							<!-- alt="" on purpose: the title sits immediately beside it, so a described thumbnail says the song twice. -->
+							<!-- alt="": the title beside it already says the song. -->
 							<img src={thumbSrc} alt="" loading="lazy" decoding="async" width="84" height="47" />
 						{:else}
-							<!-- No thumbnail (a local library file, or a resolver that reports none) — keep the mark. -->
 							<span class="ph"><Icon name="play" /></span>
 						{/if}
 						{#if duration}
@@ -256,21 +212,17 @@
 			{/if}
 
 			<Item.Content>
-				<!-- THE MARK MUST STAY A SIBLING of `.t`, never a child: `.t` is a two-line clamp with overflow hidden, so a
-					mark inside it is laid out on the discarded third line and never paints on a phone. -->
+				<!-- The mark is a sibling of `.t`, never a child: the clamp would clip it (FRONTEND.md, "The list rows"). -->
 				<div class="title-line">
 					<span class="t">{title}</span>
 					{#if readiness === 'processing' && !stalled}<span class="sparkle"><Icon name="sparkle" /></span>{/if}
 				</div>
-				<!-- THE BYLINE NOW CARRIES THE MEASUREMENTS — see `metaFacts`. One expression and no inline `{#if}`, so it
-					cannot contribute a stray newline to the element's text. -->
 				<!-- `display: contents` except on a flat row, where the byline and chips share one line. -->
 				<div class="meta">
 					{#if metaFacts}<div class="byline">{metaFacts}</div>{/if}
 					{#if kindLabel || stateChip || durationNote || showTags || extra}
 						<div class="chips">
 							{#if stateChip}
-								<!-- The tone IS the meaning, so it is passed as a variant; `wrap` because this chip carries a phrase. -->
 								<Badge
 									variant={readiness === 'ready'
 										? 'ok'
@@ -282,11 +234,7 @@
 									wrap>{stateChip}</Badge
 								>
 							{/if}
-							<!-- `official` IS THE NEUTRAL CASE, not an --ok chip. It used to be green, which put a second --ok pill
-							immediately beside "Karaoke ready" in this same chips row, meaning something completely different — and with
-							the card's --ok border gone the ready pill is now the row's ONE statement of readiness, so a green
-							neighbour defeats it. Only the EXCEPTIONAL kinds are toned: red for "Not music", amber for "Live", accent
-							for "Lyric video". "Official video" is the common, expected kind and should not shout. -->
+							<!-- Only the exceptional kinds are toned; green stays the ready pill's alone. -->
 							{#if kindLabel}<Badge
 									variant={kind === 'lyric'
 										? 'accent'
@@ -296,20 +244,14 @@
 												? 'bad'
 												: 'neutral'}>{kindLabel}</Badge
 								>{/if}
-							<!-- `warn`, NOT `bad`, and ordered after the kind so "Live · Longer than a song" reads as one thought about
-							one recording. The tone change is the whole fix here: red is the failure colour and this is a mild metadata
-							note. It is the one measurement that keeps a pill, because it is the one that does not fit the byline —
-							`durationNote`'s note has the numbers. -->
+							<!-- After the kind, so "Live · Longer than a song" reads as one thought. -->
 							{#if durationNote}<Badge variant="warn" wrap>{durationNote}</Badge>{/if}
-							<!-- TAGS ARE THE OTHER SURVIVING PILL, and they earn it: a tag is a describing WORD, which is what a pill is
-							for. The key and the view count used to sit here and have moved to the byline — see `metaFacts`. -->
 							{#if showTags}{#each tags! as tag (tag)}<Badge variant="tag">{tag}</Badge>{/each}{/if}
 							{@render extra?.()}
 						</div>
 					{/if}
 				</div>
 				{#if readiness === 'processing' && !stalled}
-					<!-- GPU-composited fill: scaleX from the left edge, never animates layout width -->
 					<div class="bar-slot"><Progress value={barPct} size="sm" aria-label="Process progress" /></div>
 				{/if}
 			</Item.Content>
@@ -338,10 +280,7 @@
 					<Icon name="search" />
 				</Button>
 			{:else if onmake}
-				<!-- ONE action, never two: queueing without processing holds a rotation slot that can never become ready, and
-					processing without queueing gives the singer no turn. Icon-only, and the MARK is load-bearing: the two actions
-					differ on three axes, so a bare plus for both dresses an expensive action as a free one. See
-					src/lib/process-and-queue.ts. -->
+				<!-- One action that makes and queues (FRONTEND.md, "The list rows"); the sparkle says this add gets made first. -->
 				<Button
 					variant="iconPrimary"
 					size="icon"
@@ -350,19 +289,11 @@
 					aria-label={actionLabel}
 					onclick={() => onmake?.()}
 				>
-					<!-- The same `+` as a free add, so it still reads "add me"; the sparkle badge on its corner says this one gets
-						made first (#1503). -->
 					<Icon name="plus" /><span class="make-mark" aria-hidden="true"><Icon name="sparkle" /></span>
 				</Button>
 			{:else}
-				<!-- ARIA-DISABLED, NEVER `disabled`, and the keyboard is the reason: the optimistic add flips `inQueue` in the
-					SAME frame as the press, and every browser blurs a focused element the instant it becomes disabled. So Enter on
-					`+` dropped focus to `<body>` and every add after the first needed a pointer to get back — three adds off one
-					search cost three focus resets. It also gives `actionLabel` somewhere to land: that string is the only place the
-					row says "Already in the queue", or why a name-match row can never be sung, and a `disabled` button is out of
-					the tab order, so on a phone the sentence was unreachable. Nothing is lost visually — `data-row-state` below
-					paints both dead states — and Playwright counts `aria-disabled` as disabled, so the probes that poll
-					`isDisabled()` for "the add landed" still read it. -->
+				<!-- aria-disabled, never `disabled`: a disabled button drops focus the moment the add lands, and leaves the
+					tab order, where its label is the row's only "Already in the queue". -->
 				<Button
 					variant="iconPrimary"
 					size="icon"
@@ -372,9 +303,7 @@
 					title={actionLabel}
 					aria-disabled={inQueue || !processable || undefined}
 					onclick={() => {
-						// The GUARD is what `disabled` used to do: an aria-disabled button still dispatches clicks, so without this
-						// the queued row would add a second turn for one song and the unavailable row would queue an unsingable one.
-						// A name match's (i) says why on a tap (#1468): the row MUST say it, or a dead control reads as broken.
+						// aria-disabled still clicks, so the guard stops a second turn; a name match's (i) says why (#1468).
 						if (!processable && !inQueue) toast(NAME_MATCH_ONLY);
 						if (inQueue || !processable) return;
 						onadd?.();
@@ -387,46 +316,20 @@
 	{/snippet}
 </Item.Root>
 
-<!-- THE STAGE TRANSITION IS THE ANNOUNCEMENT, NEVER THE PERCENTAGE — see `announcedStage`. A row announces the stage it
-	CHANGED INTO, never the stage it was BORN in, which extends the same "no region rather than an empty one" rule from a
-	row with no process state to a row whose stage was settled before it existed. /library is the case that forced it:
-	every row there is handed `readiness="ready"` and can never transition, so it mounted one polite region per rendered
-	row, all reading "Karaoke ready". MEASURED on a 135-song library at 390x844, 60 rows on arrival: a MutationObserver
-	armed before the tab tap counted 63 `role=status` INSERTIONS against 3 removals, so every one of them is a dynamic
-	insertion, which is the condition under which AT may speak. The same drive with this gate in place counts 3 and 3.
-	`.vh` is clip-based, not display:none, so each region also sat in the accessibility tree beside the visible pill:
-	with all 135 rows revealed, Chrome's full AX tree now names "Karaoke ready" 270 times — two nodes per row, the
-	pill's container and its text — where the duplicate region doubled that, and `innerText` now holds the string 135
-	times where it held it twice per row.
-	THE DOCUMENTED ANNOUNCEMENT SURVIVES, which is the whole point: on `/` an optimistically-processed row keeps its
-	component instance (`processingRows` is fed only by the search response, so the optimistic `setMediaStatus` leaves
-	the row in the same keyed group), so `bornStage` is '' there. DRIVEN on `/`: a "Needs karaoke" row carries no region
-	at all, and one tap on its sing action inserts a `role=status` reading "Making karaoke…" — `processStageLabel`'s own
-	words for an in-flight process, with no worker needed to prove the transition speaks.
-	ONE BEHAVIOUR GIVEN UP deliberately: a row that mounts ALREADY failed announces nothing. Its visible chip still
-	says so, and a failure the guest did not watch happen is not news a live region should interrupt them with. -->
+<!-- Only a stage the row changed into is announced, never the one it was born in (FRONTEND.md, "The list rows"). -->
 {#if announcedStage && announcedStage !== bornStage}
 	<div class="vh" role="status">{announcedStage}</div>
 {/if}
 
 <style>
-	/* Geometry comes from `.list-row` in app.css, shared with the two queue rows. Every rule that declares a COLOUR has
-	   to stay in this file, so a contrast question about this row is answerable from it. */
-	/* The surface fade is opt-in; reduced, the row's background changes at once. */
+	/* Geometry is `.list-row` (app.css); every colour rule stays here, so this file answers a contrast question. */
 	@media (prefers-reduced-motion: no-preference) {
 		.row {
 			transition: background var(--motion-fast) ease;
 		}
 	}
-	/* THE READY ROW HAS NO BORDER OF ITS OWN, and the deletion is the finding. Ready was stated three times per card —
-	   an --ok border here, the "Karaoke ready" pill, and the add button's --ok ring — and /library renders every row
-	   with readiness="ready", so all three were on in all of them and none discriminated anything. The button's ring is
-	   gone (one fill for the action, see button.svelte's iconPrimary) and the WORDED pill is what stays: it is bounded,
-	   it is readable by a guest who cannot separate --ok #33d6a6 from --warn #ffb84d, and it keeps --ok to one small
-	   region instead of tracing the whole card, which was the largest --ok area on the screen. The `ready` class STAYS
-	   on the row element as a state hook even with no rule reading it — do not tidy it out of the class array.
-	   `.row.processing` keeps its border because processing is TRANSIENT, and its tint is the only pre-attentive mark of
-	   a row that is changing under the guest. */
+	/* Ready says so once, in its worded pill, with no border; the `ready` class stays as a state hook. Processing keeps
+	   its tint: it is the only mark of a row changing under the guest. */
 	.row.processing {
 		background: linear-gradient(var(--card), var(--card-tint));
 		border-color: var(--line-tint);
@@ -443,9 +346,7 @@
 		fill: currentColor;
 	}
 
-	/* 84×47 is 16:9, matching the source frame, so nothing is letterboxed or cropped. It arrives as a TOKEN pair
-	   because the search skeleton has to stand in for this exact box and a second copy of the numbers is how the two
-	   drifted 40px apart — see --row-thumb-w in app.css, which also carries the narrow step-down below. */
+	/* 16:9, as the source frame; tokens, so the search skeleton reserves this exact box. */
 	.thumb {
 		position: relative;
 		width: var(--row-thumb-w);
@@ -463,8 +364,7 @@
 		height: 100%;
 		object-fit: cover;
 	}
-	/* A real element, never a `content:` codepoint — a glyph in CSS is the one place an attribute-level scan for
-	   stray marks cannot find it. Its translucent white is a PHOTO-OVERLAY exception, not a theme colour. */
+	/* A real element, never a `content:` glyph; its white is a photo-overlay exception, not a theme colour. */
 	.ph {
 		color: rgba(255, 255, 255, 0.55);
 		font-size: var(--ph-text-md);
@@ -477,8 +377,7 @@
 		position: absolute;
 		right: 3px;
 		bottom: 3px;
-		/* Both the literal `#fff` and the sub-ladder font-size are PHOTO-OVERLAY exceptions: this sits on an arbitrary
-		   video frame, and a ladder step would push the badge past the 84×47 frame it labels. */
+		/* Photo-overlay exceptions, `#fff` and the small size: it sits on any video frame and must fit it. */
 		background: var(--scrim-strong);
 		color: #fff;
 		font-size: 0.62rem;
@@ -488,16 +387,13 @@
 		font-variant-numeric: tabular-nums;
 		letter-spacing: 0.01em;
 	}
-	/* DARK ink on the danger fill, never white: white on --danger is 2.78:1, under AA at this size, while
-	   --danger-bg measures 5.92:1. The pair is the danger family's own fill and surface. */
+	/* Dark ink on --danger: white is 2.78:1 there, --danger-bg 5.92:1. */
 	.dur.odd {
 		background: var(--danger);
 		color: var(--danger-bg);
 	}
 
-	/* TWO lines, not one: a single ellipsised line is what hides the version marker at the end of a title.
-	   `flex-grow` MUST STAY 0 — with grow:1 the clamp box fills the whole line and pushes the mark to the column's
-	   right edge, far from the short title it marks — while `flex-shrink: 1` still clamps a long one. */
+	/* Two lines, so the version marker at a title's end shows; `flex-grow` stays 0, or the mark drifts to the far edge. */
 	.title-line {
 		display: flex;
 		align-items: flex-start;
@@ -514,8 +410,7 @@
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}
-	/* The margin is load-bearing: a space in the markup is collapsed away by the flex layout, so the gap to
-	   the clamped title box has to be a margin. `margin-top` drops the mark onto the first title line. */
+	/* A margin, since flex collapses the markup's space; `margin-top` sits it on the first title line. */
 	.sparkle {
 		flex: 0 0 auto;
 		color: var(--warn);
@@ -525,10 +420,7 @@
 		margin-top: var(--space-3xs);
 	}
 
-	/* The uploader / canonical artist, now followed by the view count and the key on a `·` — see `metaFacts`. ONE
-	   ellipsising box, which only works because the demoted facts are SHORT: the artist comes first, so what a narrow
-	   phone drops is the tail of a view count rather than the identity, and both numbers are restated on
-	   /song/[mediaId]. Letting it wrap instead would give the row a variable height. */
+	/* One ellipsising line, artist first, so a narrow phone drops a number, not the identity. */
 	.byline {
 		font-size: var(--ph-text-xs);
 		color: var(--ink-dim);
@@ -543,50 +435,27 @@
 		gap: 5px;
 		margin-top: var(--space-xs);
 	}
-	/* Spacing above the bar stays here, because that is this row's layout rather than the bar's own metric. */
 	.bar-slot {
 		margin-top: 7px;
 	}
 
-	/* THREE ROW STATES the Button's own axes cannot carry, each arriving as a data attribute the component forwards:
-	   a class PASSED to the component is scoped to this file, where Svelte strips it as unused. Every one is ANCHORED
-	   under `.row` — unanchored they would match every button in the app carrying these attributes. */
+	/* Row states as data attributes (a passed class is stripped as unused), anchored under `.row`. */
 	.row :global([data-slot='button'][data-retry]) {
-		/* A retry keeps the primary fill — it is still the action to press — and the ring is what says it failed once. */
+		/* A retry keeps the fill; the ring says it failed once. */
 		box-shadow: inset 0 0 0 2px var(--danger-line);
 	}
 	.row :global([data-slot='button'][data-row-state='queued']) {
-		/* THE CONFIRMATION IS AN OUTLINE, NEVER A DIMMED FILL, and the ratio is the reason. The action is one accent fill
-		   now, so the old `opacity: 0.7` would composite #7254e6 at 70% over the --card row to #5843ad — 2.31:1 against
-		   that row, under SC 1.4.11's 3:1 for a control's boundary, where the fill at full strength measures 3.38:1. So
-		   the dim is a SURFACE AND INK SWAP in the accent family's own certified pair, which is also the right grammar:
-		   filled means press me, outlined means done. The BORDER carries the visibility (3.38:1 on --card, 3.10:1 on its
-		   own --card2 fill) and the check mark carries the meaning. NOT --ok: that token states the ready STATE, once per
-		   row, in the pill. Unlayered under a scoped class, so it beats the layered `bg-`/`border-` utilities on the
-		   variant — the same mechanism the `aria-disabled` rule below relies on. */
+		/* Done is outlined, not a dimmed fill: a 70% fill measures 2.31:1 on the row, under 3:1; the border is 3.38:1. */
 		background: var(--card2);
 		border-color: var(--accent);
 		color: var(--accent-ink);
 	}
-	/* THE PRESS FEEDBACK HAS TO GO WITH `disabled`, AND IT LIVES ON TWO PROPERTIES. Button answers a press with
-	   `transform: scale(0.96)` (its own `[data-press='none']:active:not(:disabled)`) AND with `translate: 0 1px` (the
-	   base's `active:not-aria-[haspopup]:translate-y-px`, which Tailwind 4 emits on `translate`, never on `transform`).
-	   Both were gated on the NATIVE attribute this control no longer sets, so both dead states would answer a press with
-	   the same squeeze-and-drop the live `+` gives — tactile "it worked" for a handler that deliberately returns.
-	   Measured on /components at 390x844, pointerdown held: native-disabled moved 0px, the queued add moved 1.88px, and
-	   cancelling `transform` alone still left 1.0px, which is the whole reason `translate` is named here too. Anchored
-	   under `.row` like the three above; it beats Button's scale rule on specificity and the translate utility by being
-	   unlayered against a layered one. */
+	/* A dead key gives no press feedback: Button presses with both `transform` and `translate`, so both go. */
 	.row :global([data-slot='button'][aria-disabled='true']:active) {
 		transform: none;
 		translate: none;
 	}
-	/* NOT-PROCESSABLE MUST NOT WEAR "GO" CLOTHES, AND THE FILL IS NOW PART OF THAT. The shared variant is an accent
-	   FILL, so neutralising only the border and the ink — which was enough while this branch used the --card2-based
-	   iconReady — would leave a full-strength purple circle reading as the live action. The background swap is what
-	   keeps this rule doing its job. Separated from `queued` above by the border (--line is 1.23:1 on --card, i.e.
-	   effectively no boundary, against --accent's 3.38:1), by the ink, by the glyph (plus, not check), and by the extra
-	   dim — `opacity` is legal here because this leaf carries no text, only an Icon path. */
+	/* An unsingable row must not look live: no accent fill, a faint border, and a dim (no text here, so opacity is fine). */
 	.row :global([data-slot='button'][data-row-state='unavailable']) {
 		background: var(--card2);
 		border-color: var(--line);
@@ -594,11 +463,8 @@
 		opacity: 0.65;
 	}
 
-	/* The make key is the add key's `+` with a sparkle badge on its corner (#1503): one shape for "add me", and the
-	   badge alone says this one gets made first. Sized in px, as the key is: in em it grew with large text and covered
-	   the `+` inside a key that does not grow. Its ground cuts it out of the key's ring: the flat row's, as every phone
-	   caller draws the flat row. Inside the key's box, on the corner the round key leaves empty: past it, the badge
-	   overflows the row at 320 with 200% text (p15-phone-reflow). The svg size beats the Button's rem size for every svg inside it. */
+	/* The make key's sparkle badge (#1503): in px, as the key is, and inside its box, or it overflows at 320 with
+	   200% text (p15-phone-reflow). */
 	.row :global([data-testid='song-sing']) {
 		position: relative;
 	}
@@ -666,8 +532,7 @@
 		overflow-wrap: anywhere;
 		font-size: var(--type-title);
 	}
-	/* The chips read as toned words on the byline's own line, as in the prototype, so a row is one title and one
-	   meta line (64 px) and about five fit above the dock at 320. */
+	/* On a flat row the chips are toned words on the byline's line, so a row is a title and one meta line. */
 	.meta {
 		display: contents;
 	}
@@ -709,9 +574,7 @@
 		color: var(--role-ink-dim);
 	}
 
-	/* Below the narrow breakpoint the title gains a third line, because the version marker this row exists to show is
-	   what a two-line clamp eats here. The frame's own 20px step-down moved to the --row-thumb-* tokens, so the search
-	   skeleton takes it at the same width instead of staying 84px while the row goes to 64px. */
+	/* Narrow phones: a third title line keeps the version marker; tighter gaps, never a smaller 44 px target. */
 	@media (max-width: 380px) {
 		.t {
 			-webkit-line-clamp: 3;
@@ -720,7 +583,6 @@
 		.row {
 			gap: 9px;
 		}
-		/* Tighter gaps claw back about a fifth of a row on the narrowest phone, without shrinking the 44px target. */
 		.chips {
 			gap: var(--space-2xs);
 			margin-top: 5px;

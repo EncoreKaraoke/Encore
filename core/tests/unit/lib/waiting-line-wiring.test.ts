@@ -25,9 +25,9 @@ test('a Sing-tab row nobody can make says so, with no bar and no percentage', ()
 		songRow.indexOf("if (readiness === 'processing') return processStageLabel('queued'")
 	);
 	// Each guard on its OWN element, so neither can stand in for the other: the sparkle in the title line, and the
-	// progress bar (the GPU-composited fill) below the chips.
+	// progress bar below the chips.
 	expect(songRow).toMatch(/\{#if readiness === 'processing' && !stalled\}<span class="sparkle">/);
-	expect(songRow).toMatch(/\{#if readiness === 'processing' && !stalled\}\s*<!-- GPU-composited fill/);
+	expect(songRow).toMatch(/\{#if readiness === 'processing' && !stalled\}\s*<div class="bar-slot">/);
 	// Both rows on the Sing tab that carry a live status hand the verdict over, and the group heading says "Making
 	// karaoke…" only for a row really being made.
 	expect(home).toContain('unservable={c.unservable}');
