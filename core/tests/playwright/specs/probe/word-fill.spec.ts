@@ -238,8 +238,82 @@ test('P47 · a sung line passes in its sung colour, never white', async ({ world
 		.poll(() => tv.evaluate(() => (window as unknown as { __done: boolean }).__done), { timeout: 15_000 })
 		.toBe(true);
 	const inks = await tv.evaluate(() => (window as unknown as { __inks: string[] }).__inks);
-	const white = inks.filter((c) => (c.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).every((v) => Number(v) >= 230));
+	const white = inks.filter((c) => rgbOf(c).every((v) => v >= 230));
 	expect(white, `frames where the passing line was white (of ${inks.length})`).toEqual([]);
+});
+
+/** A computed colour's r, g, b on 0-255, from `rgb()`/`rgba()` or the `color(srgb …)` a `color-mix()` computes to. */
+const rgbOf = (c: string) => {
+	const n = (c.match(/[\d.]+/g) ?? []).map(Number).slice(0, 3);
+	return c.startsWith('color(') ? n.map((v) => v * 255) : n;
+};
+
+// #1681 review: in a duet each past line keeps its own part's colour across a handoff, never the current line's.
+test('P47 · in a duet, past lines keep their own part colour across a handoff', async ({ world }) => {
+	test.setTimeout(150_000);
+	const { phone, tv } = await stage(world, 'no-preference');
+	// The pasted words carry no parts, so the TV's copy of the lyrics gets them: odd lines B, even lines A. On the
+	// context, which also sees what the TV's service worker fetches.
+	let doc: { lines: { part?: string; words?: Word[] }[] } | undefined;
+	await tv.context().route(
+		(url) => url.pathname.startsWith('/media/') && url.pathname.endsWith('.json'),
+		async (route) => {
+			const res = await route.fetch();
+			const body = await res.json();
+			if (Array.isArray(body?.lines))
+				body.lines.forEach((l: { part?: string }, i: number) => (l.part = i % 2 ? 'B' : 'A'));
+			doc ??= body;
+			await route.fulfill({ response: res, json: body });
+		}
+	);
+	// The TV keeps its lyrics offline, so the reload has to miss its caches to reach the route.
+	await tv.evaluate(async () => {
+		for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+		for (const k of await caches.keys()) await caches.delete(k);
+	});
+	await tv.reload();
+	await tv.mouse.click(960, 540);
+	await tv.locator('.lyrics .row.current .word.active').first().waitFor({ timeout: 30_000 });
+	expect(
+		doc?.lines.some((l) => l.part),
+		'the TV loaded the lyrics with duet parts'
+	).toBe(true);
+	// Well into the song, then playing: every row's ink, settled 600 ms after each of the next two line changes.
+	const start = doc!.lines[12]?.words?.[0]?.start ?? 10;
+	await sendPlayerCommand(phone, { cmd: 'pause' });
+	await sendPlayerCommand(phone, { cmd: 'seek', positionSec: start });
+	await tv.waitForTimeout(800);
+	await tv.evaluate(() => {
+		const w = window as unknown as { __snaps: { at: number; inks: string[] }[] };
+		w.__snaps = [];
+		const rows = () => [...document.querySelectorAll('.lyrics .row')];
+		let at = rows().findIndex((r) => r.classList.contains('current'));
+		let since = 0;
+		const tick = (t: number) => {
+			const now = rows().findIndex((r) => r.classList.contains('current'));
+			if (now !== at) [at, since] = [now, t];
+			else if (since && t - since > 600) {
+				w.__snaps.push({ at, inks: rows().map((r) => getComputedStyle(r).color) });
+				since = 0;
+			}
+			if (w.__snaps.length < 2) requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+	});
+	await sendPlayerCommand(phone, { cmd: 'play' });
+	await expect
+		.poll(() => tv.evaluate(() => (window as unknown as { __snaps: unknown[] }).__snaps.length), { timeout: 15_000 })
+		.toBe(2);
+	const [a, b] = await tv.evaluate(() => (window as unknown as { __snaps: { at: number; inks: string[] }[] }).__snaps);
+	expect(b!.at, 'the two samples are consecutive lines, one part each').toBe(a!.at + 1);
+	for (let i = a!.at - 4; i < a!.at; i++) {
+		expect(b!.inks[i], `past line ${i} (part ${i % 2 ? 'B' : 'A'}) changed colour at the handoff`).toBe(a!.inks[i]);
+		expect(
+			rgbOf(a!.inks[i]!).every((v) => v >= 230),
+			`past line ${i} dims white, not in its part`
+		).toBe(false);
+	}
+	expect(a!.inks[a!.at - 1], 'the two parts dim in different colours').not.toBe(a!.inks[a!.at - 2]);
 });
 
 /** Frames of a word's finish at 1920 with the page's transitions slowed 10x, so each one shows. */

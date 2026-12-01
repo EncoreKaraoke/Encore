@@ -423,9 +423,12 @@
 								// Word mode only: line mode and `off` keep plain text, where the brackets mark it.
 								echo: l.echo && wordLevel,
 								// Fit mode budgets for these lines alone, so a wrapped one past them never peeks in at an edge.
-								beyond: fit && (i < lineIdx - linesBefore || i > lineIdx + linesAfter)
+								beyond: fit && (i < lineIdx - linesBefore || i > lineIdx + linesAfter),
+								// Sung word by word, so it passes in its sung colour (#1681).
+								wiped: wordLevel && l.words.length > 0 && wipesWords(l)
 							}
 						]}
+						style:--line-part={typeof l.part === 'string' ? (partColors.get(l.part) ?? null) : null}
 					>
 						{#if opensChorus(i)}
 							<!-- Out of flow, in the leading above the row, so showing it moves nothing. -->
@@ -748,13 +751,19 @@
 	.lyrics.hl-line .row.current {
 		color: var(--reel-line);
 	}
-	/* A sung line stays in its sung colour as it passes, rather than flashing white into its dim (#1681): the row
-	   drawing words takes that ink, and a past row dims it. The chorus keeps the room's tint; `off` has no accent. */
-	.lyrics.hl-word .row.current:has(> .word) {
+	/* A sung line passes and dims in its own sung colour (#1681): its duet part's, else the singer's, or in line mode
+	   the line's (cream when unverified). The chorus keeps the room's tint; `off` and plain-text lines stay white. */
+	.lyrics.hl-word .row.current.wiped:not(.chorus) {
 		color: var(--reel-done);
 	}
-	.lyrics:is(.hl-word, .hl-line) .row.past:not(.chorus) {
-		color: color-mix(in srgb, var(--reel-done) 20%, transparent);
+	.lyrics.hl-word .row.past.wiped:not(.chorus) {
+		color: color-mix(in srgb, var(--line-part, var(--reel-singer)) 20%, transparent);
+	}
+	.lyrics.hl-line .row.past:not(.chorus) {
+		color: color-mix(in srgb, var(--line-part, var(--reel-line)) 20%, transparent);
+	}
+	.lyrics.hl-line.unverified .row.past:not(.chorus) {
+		color: color-mix(in srgb, var(--reel-line) 20%, transparent);
 	}
 	.word {
 		position: relative;
