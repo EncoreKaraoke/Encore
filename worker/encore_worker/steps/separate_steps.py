@@ -30,6 +30,12 @@ from encore_worker.steps.align_steps import AlignStepsImpl, Reporter, progress_s
 from encore_worker.steps.api import NotOurJob
 from encore_worker.steps.records import AudioRef, JobRef, PublishedStems
 
+#: The most ready waits on song colours once the stems are placed (#1683). Measured, the work takes 0.5-2 s
+#: and starts with the profile, so this is only ever reached by a stalled thumbnail fetch.
+VISUAL_WAIT_SEC = 2.0
+#: The thumbnail fetch's own bound, so a stalled host also frees its thread soon after.
+THUMBNAIL_TIMEOUT_SEC = 3.0
+
 
 class SeparateStepsImpl:
     """`SeparateSteps`, for real."""
@@ -232,7 +238,10 @@ class SeparateStepsImpl:
         """
         samples, rate = wav.read_wav_mono(instrumental)
         url = None if self._cfg.offline else cli.thumbnail_url(video_step.watch_url(job) or "")
-        thumb = cli.thumbnail_rgb(url, self._cfg.ffmpeg_bin, proxy=self._cfg.https_proxy) if url else None
+        thumb = None
+        if url:
+            proxy, bound = self._cfg.https_proxy, THUMBNAIL_TIMEOUT_SEC
+            thumb = cli.thumbnail_rgb(url, self._cfg.ffmpeg_bin, proxy=proxy, timeout_sec=bound)
         record = visual.build(samples, rate, thumb, cli.THUMB_W, cli.THUMB_H)
         path = os.path.join(work, "visual.json")
         with open(path, "w", encoding="utf-8") as handle:
@@ -240,11 +249,18 @@ class SeparateStepsImpl:
         return path
 
     async def _keep_visual(self, job: JobRef, measuring: asyncio.Task[str]) -> None:
-        """Place song colours at `visual_key`. NEVER RAISES: a song is ready without its backdrop's data."""
+        """Place song colours at `visual_key`. NEVER RAISES: a song is ready without its backdrop's data.
+
+        Waits at most `VISUAL_WAIT_SEC` past the stems (#1683): a stalled thumbnail host costs the song its
+        colours, never its turn. The measurement thread finishes on its own and is discarded.
+        """
         try:
-            await self._store.put(keys.visual_key(job.media_id), await measuring)
+            measured = await asyncio.wait_for(asyncio.shield(measuring), timeout=VISUAL_WAIT_SEC)
+            await self._store.put(keys.visual_key(job.media_id), measured)
         except Exception as exc:  # noqa: BLE001 - an unreadable stem, a full disk, a store error: never the song's
             why = f"{type(exc).__name__}: {exc}"[:300]
+            if isinstance(exc, TimeoutError):
+                why = "not measured in time"
             with contextlib.suppress(Exception):
                 await self._out.state(job.job_id, "visual", 0, "failed", why, None)
 
