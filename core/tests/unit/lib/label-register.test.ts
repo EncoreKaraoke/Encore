@@ -60,9 +60,8 @@ function fieldLabelTexts(source: string): string[] {
 /** The `label` of every `<SelectField>` — `$lib/ui/SelectField.svelte` is the one registry-backed select shape, and
  *  it renders a real `<Field.Label>` whose text its caller supplies. */
 function selectFieldLabels(source: string): string[] {
-	return [...source.matchAll(/<SelectField\b[\s\S]{0,400}?\/>/g)]
-		.map((m) => m[0].match(/label="([^"]*)"/)?.[1])
-		.filter((label): label is string => label !== undefined);
+	// The opening tag up to its `label`, so a call with a `badge` snippet (Highlight, #1468) counts too.
+	return [...source.matchAll(/<SelectField\b[^>]*?label="([^"]*)"/g)].map((m) => m[1]!);
 }
 
 test("GuidingTrack's rail label wears the field primitive's own dress, with no eyebrow inside it", () => {

@@ -11,7 +11,7 @@
  *
  * `blastRadius` carries NO terminal stop: it is the scope chip's accessible name, and the chip supplies the stop.
  */
-/** The scope chip's marks, drawn by `SettingsScope` itself so `/tv` never ships them. */
+/** The scope chip's marks, drawn by `SettingsMark` so `/tv` never ships them. */
 export type ScopeMark = 'user' | 'users' | 'server';
 
 export interface SettingsScope {

@@ -1807,7 +1807,21 @@ When a picker's name and value do not fit (a long value at 320) the select wraps
 ellipsising (`field-sizing: content` sizes it to its value where supported). One value is still wider than a 320
 row on its own line: the machine's "Forced alignment (word timings)" ends in an ellipsis there, as it did, more cut,
 inside the old card. Each scope has at most one lit surface, in the idle Spotlight look (`.spot`): the party's
-`Ready for tonight`, the guest's "Only the host can change these" box, and the You scope's Keep me `Spotlight`.
+`Ready for tonight`, the guest's host-only box, and the You scope's Keep me `Spotlight`.
+
+**Badges, not sentences (#1468).** Ready for tonight is a checklist mark and a `green/total` count badge (red when a
+row is red, amber until every row is green), read from the same `readyRows` that page shows; the room load adds that
+count for the host only. A guest's host-only box is a lock badge ("Host only"), an (i) that holds how to find the
+key, and **I have the host key**. Quality shows a **No effect** badge when the cap is at or above the machine's
+default. Under line-only timing, Highlight carries a **Line timing only** badge and the word choices of Highlight and
+Marker are disabled options (`SelectField` takes `disabled` per option and a `badge` snippet); both pickers show
+what `resolveLyricsPresentation` says the TV draws, so neither ever shows a greyed-out choice as current. Each badge's sentence
+is its visually hidden text. Lyric size reads `n%`. The settings-only marks (person, group, server, lock, checklist)
+live in `SettingsMark`, so `/tv` ships none of them.
+
+**Lyrics on the TV keeps its simple choices inline** (#1649): Highlight, Romanization and Translation. Marker, Font,
+Letter case, Lyric size, Highlight runs ahead, Lines behind and Lines ahead sit behind one **Fine-tune** disclosure,
+the machine scope's Advanced shape.
 `.warn` (an advisory, `--warn`) is the shell's; each scope that can refuse a draft keeps its own `.err`
 (`--danger-ink`), because the You scope's refusal also renders in a portalled dialog outside the shell.
 
@@ -1852,7 +1866,7 @@ top of 1734.8 to 575.2, and from 1025.8px of scrolling to **zero**, at the same 
 is Sound's last row**, not a section of its own: it was a separate "Sound quality" card above the door into the
 machine scope, and two sections on one page cannot both be headed "Sound". That gives up the adjacency to what it caps
 (`capAboveDefault` compares the room's `maxQualityRank` against the machine's `defaultEngine`/`defaultModel`), so the
-`At or above the server default` line under the field is now the one place that relation is read. The machine scope runs Making karaoke, Lyrics engine, Joining, Re-processing, then
+**No effect** badge beside the field is now the one place that relation is read. The machine scope runs Making karaoke, Lyrics engine, Joining, Re-processing, then
 the Processing stats door. The You scope runs Keep me (the offer, or the kept section), You, Your nights, Leaving,
 then its doors: The party, Party stats, Processing stats. **Every scope's doors sit outside its inert panel**
 (`SettingsScope`'s `doors` snippet), so a guest on a locked scope can still open each one (#1586).
@@ -1945,8 +1959,8 @@ and `#profile-name` at 16.8px. The
 identity ring gets `taken={[]}` because these loads carry no room occupancy, and inventing one would draw pips at
 colours nobody holds. `PROCESSES_UNCAPPED` is `0` and means uncapped, so it must be tested before any count
 comparison and is rendered in words. `--control-line` and not `--line` identifies the colour input and the field
-boxes; `.err` on `--danger-ink` is a refusal and `.warn` on `--warn` is an advisory, and the six advisories here
-are the reason a refusal may not wear amber.
+boxes; `.err` on `--danger-ink` is a refusal and `.warn` on `--warn` is an advisory, and the machine scope's four
+advisories (the room's two are amber badges now) are the reason a refusal may not wear amber.
 
 WHY SETTINGS IS NOT TREATED AS A PARTY-TIME SURFACE, from this install's own database rather than from taste:
 `room_settings` has ZERO rows — a room write upserts, so no room-scope setting has ever been written here — and

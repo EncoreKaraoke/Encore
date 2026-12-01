@@ -6,8 +6,8 @@
 	 * A COMPONENT RATHER THAN A SNIPPET, since the two scope routes became two files: a snippet cannot be shared
 	 * between them, and the alternative was two copies of the shape that nothing would notice drifting apart.
 	 *
-	 * IT RENDERS TWO SIBLINGS AND NO WRAPPER, which is load-bearing: the settings shell's `.pick` row is a flex line
-	 * of exactly those two, the name at the start and the select at the end, so a wrapper here would stack them.
+	 * IT RENDERS SIBLINGS AND NO WRAPPER, which is load-bearing: the settings shell's `.pick` row is a flex line of
+	 * them, the name (and any badge) at the start and the select at the end, so a wrapper here would stack them.
 	 *
 	 * `id` is passed EXPLICITLY and never derived from the label: `p9-settings.spec.ts` and the shot frames drive
 	 * these controls by id, so the spelling is a contract rather than an implementation detail.
@@ -18,25 +18,31 @@
 	 */
 	import { NativeSelect } from '$lib/components/ui/native-select';
 	import * as Field from '$lib/components/ui/field';
+	import type { Snippet } from 'svelte';
 
 	let {
 		id,
 		label,
 		value,
 		options,
-		pick
+		pick,
+		badge
 	}: {
 		id: string;
 		label: string;
 		value: string;
-		options: readonly { id: string; label: string }[];
+		/** `disabled` greys out a choice the server cannot honour right now (#1468), rather than explaining it. */
+		options: readonly { id: string; label: string; disabled?: boolean }[];
 		pick: (v: string) => void;
+		/** Sits between the name and the select, e.g. a status badge. */
+		badge?: Snippet;
 	} = $props();
 </script>
 
 <Field.Label for={id}>{label}</Field.Label>
+{@render badge?.()}
 <NativeSelect id={id} value={value} onchange={(e) => pick(e.currentTarget.value)}>
 	{#each options as o (o.id)}
-		<option value={o.id}>{o.label}</option>
+		<option value={o.id} disabled={o.disabled}>{o.label}</option>
 	{/each}
 </NativeSelect>

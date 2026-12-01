@@ -394,22 +394,19 @@ const FRAMES: Frame[] = [
 	},
 	{
 		name: 'settings-lyrics-clamped',
-		what: 'a room asking for word timings a line-sync deployment cannot give, and the page saying so',
+		what: 'a line-sync deployment: the word choices greyed out under a "Line timing only" badge',
 		surface: 'phone',
 		viewport: SETTINGS,
 		setup: async (page) => {
 			// TWO SCOPES, in order, because the cause and the effect live on different ones: machine timing decides
-			// whether per-word timings EXIST, the room only decides how they are drawn. Each hop is a real
-			// navigation now, and the room scope re-reads the settings object on arrival, which is why the warning
-			// below is on screen rather than one frame behind. Nothing
-			// puts the deployment back afterwards: a core per test means no later frame shares it.
+			// whether per-word timings EXIST, the room only decides how they are drawn. Nothing puts the deployment
+			// back afterwards: a core per test means no later frame shares it.
 			await scope(page, SCOPE.server.path, SCOPE.server.ready);
 			await choose(page, 'sync-mode', 'lines');
 			await scope(page, SCOPE.room.path, SCOPE.room.ready);
-			await choose(page, 'lyrics-highlight', 'word');
-			await choose(page, 'lyrics-ball', 'bounce');
-			await expect(page.getByText(/No word timings on this server/)).toBeVisible();
-			await reveal(page, SEL.setting('lyrics-ball'));
+			await expect(page.getByText('Line timing only')).toBeVisible();
+			await expect(page.locator(`${SEL.setting('lyrics-highlight')} option[value="word"]`)).toBeDisabled();
+			await reveal(page, SEL.setting('lyrics-highlight'));
 		}
 	},
 	{
