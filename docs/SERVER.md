@@ -1513,9 +1513,17 @@ each one, in every spelling, from a guest, a cookieless caller and another site.
 | `POST /api/library/manage/delete` | `{ mediaId }` | 409 `queued` while the song is playing or still to come tonight, 409 `kept` for a kept song. Otherwise the song leaves every screen at once and is deleted when the Undo window closes. |
 | `POST /api/library/manage/undo` | `{ mediaId }` | Cancels a pending delete; 409 once the window has closed. |
 | `POST /api/library/manage/bulk` | `{ action, mediaIds }` | PR 2. `keep`, `unkeep`, `delete`, `undo`, `remake` or `remake-lyrics` over 1 to 5,000 ids of at most 128 characters, song by song through the single-song paths, so a kept or queued song is refused exactly as above. `remake` is Make it again for the sound, one `stems-remake` per song (`requestRemake`), and answers `afterTurn`, how many wait for tonight's turn. `remake-lyrics` is one `align-remake` per song with a vocals stem (one without is skipped as `no-vocals`), and answers `swapLive`, how many are in tonight's queue and get their new lyrics swapped in between lines. Answers `{ done, skipped: [{ mediaId, reason }], libraryFile }`; a guest gets 403 before the body is read. |
+| `POST /api/library/manage/rescan` | | PR 5. Look for new files: the boot scan of `library/` again, rebuilding the search index, so a file copied in mid-party appears with no restart. Answers `{ files, added }` once the index is fresh. Needs `media:edit`. |
 | `POST /api/library/manage/remake` | `{ mediaId, what? }` | Make it again (PR 3): `what: 'sound'` (the default) queues a `stems-remake`, `'lyrics'` an `align-remake`; 409 for lyrics on a song with no vocals stem. `afterTurn` is true while a sound remake waits for the song's turn. |
 
 Rename, Keep, delete and remake act only on a ready song outside an Undo window (`librarySong`); anything else is 404.
+
+- **New files in `library/` are found without a restart** (PR 5, `media/library-watch.ts`). Boot, the host's Look
+  for new files and a folder watch all run one scan, one at a time: a scan asked for during one runs once more
+  after it. The scan replaces the whole search index, so a file is never listed twice. The watch fires 2 s after
+  a burst of changes goes quiet, so a file still being copied is scanned again once it is whole. A missing or
+  removed folder is looked for every 30 s, and its arrival counts as a change. The watch is not persistent and its
+  timers are unref'd, so it never holds the process open or polls a folder that exists.
 
 - **A rename is never overwritten.** The route writes the sidecar first with `by: 'manual'` on title and
   artist, then sets `title`, the canonical fields and `annotation: manual` on the row. `applyAnnotation`

@@ -695,6 +695,7 @@ test('no spelling of a mutating path lets another site, or a no-cors post, act w
 		['POST', '/api/library/manage/undo', '{"mediaId":"nope"}'],
 		['POST', '/api/library/manage/bulk', '{"action":"delete","mediaIds":["nope"]}'],
 		['POST', '/api/library/manage/remake', '{"mediaId":"nope"}'],
+		['POST', '/api/library/manage/rescan', '{}'],
 		['POST', '/api/library/manage/merge', '{"keepId":"nope","dropId":"nope2"}'],
 		['POST', '/api/library/manage/different', '{"mediaIds":["nope","nope2"]}'],
 		['POST', '/api/join', '{"displayName":"Evil","color":"#ff0000"}'],

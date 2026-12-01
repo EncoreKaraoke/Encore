@@ -120,6 +120,16 @@
 			void import('$lib/components/SameSong.svelte').then((m) => (SameSong = m.default));
 		} else if (sort === 'biggest' || sort === 'least-sung') sort = 'title';
 	}
+	/** Files copied into the library folder: the folder watch finds them too, this is for not waiting. */
+	let looking = $state(false);
+	async function lookForFiles() {
+		looking = true;
+		const res = await fetch('/api/library/manage/rescan', { method: 'POST' }).catch(() => null);
+		looking = false;
+		if (!res?.ok) return void toast.error("Couldn't look for new files", { duration: 4000 });
+		const { added } = (await res.json()) as { added: number };
+		toast(added ? `${added} new ${added === 1 ? 'file' : 'files'}` : 'No new files', { duration: 4000 });
+	}
 	/** Resolves once the rows and sizes are re-read, so a caller can act on the redrawn list. */
 	async function onManaged() {
 		await Promise.all([room.refreshLibrary(), loadSizes(), loadPairs()]);
@@ -434,6 +444,11 @@
 				{#if host}
 					<Button variant="eyebrow" data-testid="manage-toggle" aria-pressed={managing} onclick={toggleManage}>
 						{managing ? 'Done' : 'Manage'}
+					</Button>
+				{/if}
+				{#if managing}
+					<Button variant="eyebrow" disabled={looking} onclick={lookForFiles}>
+						<Icon name="search" /> Look for new files
 					</Button>
 				{/if}
 				{#if managing && rows.length}

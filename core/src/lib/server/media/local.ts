@@ -115,6 +115,11 @@ export class LocalLibrary implements MediaResolver {
 		tx(tracks);
 	}
 
+	/** How many files the index holds. */
+	count(): number {
+		return (this.#fts.query('SELECT count(*) AS n FROM tracks').get() as { n: number }).n;
+	}
+
 	async search(query: string, limit: number): Promise<SearchResult[]> {
 		const match = ftsPrefixQuery(query);
 		if (!match) return [];
