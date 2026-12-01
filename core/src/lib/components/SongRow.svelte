@@ -649,6 +649,14 @@
 		border-bottom: 1px solid var(--role-rule);
 		border-radius: 0;
 		background: none;
+		container-type: inline-size;
+	}
+	/* Large text (#1639): the title and meta stack tall, so the art and the Add key sit at the title, not centred on the
+	   meta. An em query, so 100% text is untouched. */
+	@container (max-width: 14em) {
+		.flat > :global(*) {
+			align-self: start;
+		}
 	}
 	.flat .t {
 		display: block;
