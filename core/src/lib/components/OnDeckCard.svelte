@@ -122,23 +122,20 @@
 		colour={singerColor}
 		title={up ? YOURE_UP : 'You’re next'}
 		meta={meta}
-		metaEnd={timeLeft && !headsUp && !up ? timeLeft : ''}
+		metaEnd={timeLeft && !headsUp && !up ? timeLeft : undefined}
 	>
+		<!-- Your song's progress (#1558): a rail on the card's top edge, and the clock in its top row: no row is added. -->
+		{#if up && durationSec > 0}
+			<div class="bar" aria-hidden="true">
+				<i style:transform="scaleX({progressFraction(shownSec, durationSec) ?? 0})"></i>
+			</div>
+			<span class="clock">{formatClock(shownSec)} · {formatRemaining(shownSec, durationSec)}</span>
+		{/if}
 		<!-- Spoken once per switch; the headline above is not a live region. -->
 		<span class="vh" role="status">{up ? YOURE_UP : headsUp ? 'You’re next' : ''}</span>
 		<p class="song">
 			{title}{#if artist}<span class="artist">&nbsp;— {artist}</span>{/if}
 		</p>
-		<!-- YOUR SONG'S CLOCK (#1558): the card is the now-playing block on your turn, so the sheet has none above it. -->
-		{#if up && durationSec > 0}
-			<div class="bar" aria-hidden="true">
-				<i style:transform="scaleX({progressFraction(shownSec, durationSec) ?? 0})"></i>
-			</div>
-			<p class="clock">
-				<span class="elapsed">{formatClock(shownSec)}</span>
-				<span class="remain">{formatRemaining(shownSec, durationSec)}</span>
-			</p>
-		{/if}
 
 		<div class="row ctl">
 			<!-- The key words are always a line, so a key tap changes words rather than adding a row. -->
@@ -262,10 +259,12 @@
 		min-height: var(--tap);
 		margin-top: var(--step-8);
 	}
-	/* Your song's clock and transport, in the card's own ink (#1558). */
+	/* Your song's progress and transport, in the card's own ink (#1558); the rail takes no layout. */
 	.bar {
+		position: absolute;
+		top: var(--step-4);
+		inset-inline: var(--step-16);
 		height: var(--space-2xs);
-		margin-top: var(--step-8);
 		border-radius: var(--radius-pill);
 		background: color-mix(in srgb, var(--on-spot) 25%, transparent);
 		overflow: hidden;
@@ -276,18 +275,22 @@
 		transform-origin: left center;
 		background: var(--on-spot);
 	}
-	.clock {
-		display: flex;
-		justify-content: space-between;
-		margin: var(--space-2xs) 0 0;
-		font-size: var(--type-meta);
-		font-variant-numeric: tabular-nums;
-	}
 	.tp {
 		display: flex;
 		gap: var(--step-16);
 	}
-	/* The handoff (#1558): your song's clock and keys come in as the card becomes You're up, unless motion is reduced. */
+	/* The clock sits at the top row's end, out of flow: a new node at the handoff, never a moved one. */
+	.clock {
+		position: absolute;
+		top: var(--step-16);
+		inset-inline-end: var(--step-16);
+		font-size: var(--type-meta);
+		font-weight: 600;
+		line-height: var(--lh-snug);
+		font-variant-numeric: tabular-nums;
+		opacity: 0.8;
+	}
+	/* The handoff (#1558): your song's rail and keys come in as the card becomes You're up, unless motion is reduced. */
 	@media (prefers-reduced-motion: no-preference) {
 		.bar,
 		.clock,

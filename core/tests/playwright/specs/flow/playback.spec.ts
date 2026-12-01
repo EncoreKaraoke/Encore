@@ -329,7 +329,11 @@ test('pause holds the playhead and resume continues from it', async ({ world }) 
 		// bare `Play` matched that too and the click died of strict mode. The strip's link to /queue has no accessible
 		// name of its own, so only the transport can match today — the anchor is kept as the cheaper habit, not as a
 		// live fix.
-		await phone.getByRole('button', { name: /^Pause$/ }).click();
+		// The sheet's own: on /queue the singer's card has a Pause too (#1558).
+		await phone
+			.locator(SEL.queueSheet)
+			.getByRole('button', { name: /^Pause$/ })
+			.click();
 		let paused: MediaReading | undefined;
 		await expect
 			.poll(
@@ -360,8 +364,11 @@ test('pause holds the playhead and resume continues from it', async ({ world }) 
 				`${pausedAt.currentTime.toFixed(2)}s`
 		).toBeLessThan(2.5);
 
-		// RESUME.
-		await phone.getByRole('button', { name: /^Play$/ }).click();
+		// RESUME, by the sheet's own key (#1558).
+		await phone
+			.locator(SEL.queueSheet)
+			.getByRole('button', { name: /^Play$/ })
+			.click();
 		let resumed: MediaReading | undefined;
 		await expect
 			.poll(

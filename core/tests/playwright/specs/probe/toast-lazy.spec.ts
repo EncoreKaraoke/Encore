@@ -2,7 +2,6 @@
 // offline under the service worker, and on a first visit whose toaster chunk fails once (from the #1394 review).
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong, goOffline, openQueue } from '../../world/actors';
-import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import type { Browser, Page } from '@playwright/test';
 

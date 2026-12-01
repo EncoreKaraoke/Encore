@@ -34,7 +34,7 @@
 	import { resolve } from '$app/paths';
 	import { pickAnotherHref } from '$lib/process-and-queue';
 	import type { QueueStore } from '$lib/stores/queue';
-	import { getContext, tick, untrack } from 'svelte';
+	import { getContext, tick, untrack, type Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import {
 		gripVisible,
@@ -200,6 +200,7 @@
 	const didntPlayFor = getContext<(() => string | null) | undefined>('didntPlayFor');
 	// The layout's transport (#1558): your card holds it once your song plays, with Restart, which is the singer's.
 	const transport = getContext<{ restart: () => void; toggle: () => void; skip: () => void } | undefined>('transport');
+	const sheetNow = getContext<(() => Snippet | null) | undefined>('sheet-now');
 	const nowMedia = $derived(nowEntry ? mediaCatalog.get(nowEntry.mediaId) : undefined);
 	const nowDurationSec = $derived(nowMedia?.durationSec ?? 0);
 
@@ -760,6 +761,8 @@
 					transport={spotLive ? transport : undefined}
 				/>
 			{/if}
+			<!-- In the Queue sheet while you are next (#1558): what is playing, under your card. -->
+			{@render sheetNow?.()?.()}
 
 			<!-- NO NOW ROW (#1475): the dock is the one place that says what is playing, and its Queue sheet holds the
 				clock and the transport. -->

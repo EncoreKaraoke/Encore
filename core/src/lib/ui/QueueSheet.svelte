@@ -2,8 +2,8 @@
 	/* THE QUEUE SHEET (#1475, #1558): what is playing, then the Queue, over the page and the dock's card. It opens on a
 	   tap on the card's now-line or a swipe up on the card, and closes on a swipe down from its own grabber, Back,
 	   Escape, or a tap on the scrim. A lazy chunk: no phone tab pays for it until it opens.
-	   The head is compact, Pause and Skip for everyone; on your own song it gives way to your card (`own`). */
-	import { untrack, type Snippet } from 'svelte';
+	   The head is compact, Pause and Skip for everyone; on deck it sits under your card, and on your song it is gone. */
+	import { setContext, untrack, type Snippet } from 'svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { formatClock, formatRemaining, progressFraction } from '$lib/clock';
 	import { swipe } from '$lib/ui/swipe';
@@ -17,6 +17,7 @@
 		isPlaying,
 		onseek,
 		own = false,
+		onDeck = false,
 		ontoggle,
 		onskip,
 		onclose,
@@ -32,6 +33,8 @@
 		onseek?: (sec: number) => void;
 		/** The song is this phone's, and the Queue below shows your card with its transport: no head. */
 		own?: boolean;
+		/** You are next: the Queue draws your card first and this head under it. */
+		onDeck?: boolean;
 		ontoggle: () => void;
 		onskip: () => void;
 		onclose: () => void;
@@ -46,13 +49,30 @@
 
 	// The handoff (#1558): the head gives way to your card, and the Queue eases up from the head's height (CSS).
 	const showHead = $derived(!!title && !(own && children && !onseek));
+	const under = $derived(showHead && onDeck && !!children);
 	let headH = $state(0);
 	let settleFrom = $state(0);
-	let hadHead = untrack(() => showHead);
+	let hadTop = untrack(() => showHead && !under);
 	$effect.pre(() => {
-		if (hadHead && !showHead) settleFrom = headH;
-		hadHead = showHead;
+		if (hadTop && !showHead) settleFrom = headH;
+		hadTop = showHead && !under;
 	});
+	// On deck → up, the head under your card folds away while the card grows its keys; Reduce Motion drops it at once.
+	let folding = $state(false);
+	let foldH = $state(0);
+	// What folds away is the song that ended, not yours that just started.
+	let was = $state(untrack(() => ({ title, singerName, singerColor })));
+	const np = $derived(folding ? was : { title, singerName, singerColor });
+	let wasUnder = untrack(() => under);
+	$effect.pre(() => {
+		if (under) was = { title, singerName, singerColor };
+		if (wasUnder && !under && !showHead) {
+			foldH = headH;
+			folding = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+		}
+		wasUnder = under;
+	});
+	setContext('sheet-now', () => (under || folding ? nowUnder : null));
 	// The last Skip takes the head and its keys away, and focus with them: it goes to the dock's now-line, not <body>.
 	$effect(() => {
 		if (!title && document.activeElement === document.body) document.querySelector<HTMLElement>('.dock .meta')?.focus();
@@ -77,49 +97,8 @@
 <button class="scrim" aria-label="Close the queue" tabindex="-1" onclick={onclose}></button>
 <div class="qsheet" id="queue-sheet" role="dialog" aria-modal="true" aria-label="Queue" tabindex="-1" bind:this={sheet}>
 	<button class="grab" aria-label="Close the queue" use:swipe={{ down: onclose }} onclick={onclose}></button>
-	{#if showHead}
-		<div class="head" bind:offsetHeight={headH}>
-			<div class="np">
-				<div class="np-text">
-					<p class="h-title">{title}</p>
-					<p class="h-who">
-						<span class="mic" style:color={singerColor ?? 'var(--accent)'}><Icon name="mic" /></span>{singerName}
-					</p>
-				</div>
-				<div class="now-tp" role="group" aria-label="Playback">
-					<!-- `primary` names the play key for its readers (SEL.npPlayPause); the compact head draws both keys alike. -->
-					<button class="tp-btn primary" onclick={ontoggle} aria-label={isPlaying ? 'Pause' : 'Play'}>
-						<Icon name={isPlaying ? 'pause' : 'play'} />
-					</button>
-					<button class="tp-btn" onclick={onskip} aria-label="Skip"><Icon name="next" /></button>
-				</div>
-			</div>
-			{#if onseek && durationSec > 0}
-				<input
-					class="seek"
-					type="range"
-					min="0"
-					max={Math.floor(durationSec)}
-					step="1"
-					value={Math.floor(shownSec)}
-					aria-label="Seek"
-					style:--at="{(fraction ?? 0) * 100}%"
-					oninput={(e) => (dragSec = +e.currentTarget.value)}
-					onchange={(e) => {
-						onseek(+e.currentTarget.value);
-						dragSec = null;
-					}}
-				/>
-			{:else}
-				<div class="bar" aria-hidden="true"><i style:transform="scaleX({fraction ?? 0})"></i></div>
-			{/if}
-			{#if durationSec > 0}
-				<p class="clock">
-					<span class="elapsed">{formatClock(shownSec)}</span>
-					<span class="remain">{formatRemaining(shownSec, durationSec)}</span>
-				</p>
-			{/if}
-		</div>
+	{#if showHead && !under}
+		<div class="head" bind:offsetHeight={headH}>{@render head()}</div>
 	{/if}
 	<!-- Its own animationend only: the Queue's holds below run animations of their own, which bubble here. -->
 	<div
@@ -132,6 +111,62 @@
 	</div>
 </div>
 
+{#snippet nowUnder()}
+	<div
+		class="head under"
+		class:fold={folding}
+		style:--fold-h={folding ? `${foldH}px` : undefined}
+		inert={folding}
+		bind:offsetHeight={headH}
+		onanimationend={(e) => e.target === e.currentTarget && (folding = false)}
+	>
+		{#if np.title}{@render head()}{/if}
+	</div>
+{/snippet}
+
+{#snippet head()}
+	<div class="np">
+		<div class="np-text">
+			<p class="h-title">{np.title}</p>
+			<p class="h-who">
+				<span class="mic" style:color={np.singerColor ?? 'var(--accent)'}><Icon name="mic" /></span>{np.singerName}
+			</p>
+		</div>
+		<div class="now-tp" role="group" aria-label="Playback">
+			<!-- `primary` names the play key for its readers (SEL.npPlayPause); the compact head draws both keys alike. -->
+			<button class="tp-btn primary" onclick={ontoggle} aria-label={isPlaying ? 'Pause' : 'Play'}>
+				<Icon name={isPlaying ? 'pause' : 'play'} />
+			</button>
+			<button class="tp-btn" onclick={onskip} aria-label="Skip"><Icon name="next" /></button>
+		</div>
+	</div>
+	{#if onseek && durationSec > 0}
+		<input
+			class="seek"
+			type="range"
+			min="0"
+			max={Math.floor(durationSec)}
+			step="1"
+			value={Math.floor(shownSec)}
+			aria-label="Seek"
+			style:--at="{(fraction ?? 0) * 100}%"
+			oninput={(e) => (dragSec = +e.currentTarget.value)}
+			onchange={(e) => {
+				onseek(+e.currentTarget.value);
+				dragSec = null;
+			}}
+		/>
+	{:else}
+		<div class="bar" aria-hidden="true"><i style:transform="scaleX({fraction ?? 0})"></i></div>
+	{/if}
+	{#if durationSec > 0}
+		<p class="clock">
+			<span class="elapsed">{formatClock(shownSec)}</span>
+			<span class="remain">{formatRemaining(shownSec, durationSec)}</span>
+		</p>
+	{/if}
+{/snippet}
+
 <style>
 	/* IT RISES FROM THE CARD (#1558), and only with motion allowed: under Reduce Motion it is simply there. */
 	@media (prefers-reduced-motion: no-preference) {
@@ -143,6 +178,20 @@
 		}
 		.body.settle {
 			animation: settle var(--motion-slow) var(--ease-out);
+		}
+		.under.fold {
+			overflow: hidden;
+			animation: fold var(--motion-slow) var(--ease-out) forwards;
+		}
+	}
+	@keyframes fold {
+		from {
+			height: var(--fold-h);
+		}
+		to {
+			height: 0;
+			padding-block: 0;
+			opacity: 0;
 		}
 	}
 	@keyframes settle {
@@ -211,6 +260,10 @@
 		display: grid;
 		gap: var(--space-sm);
 		padding: var(--space-sm) var(--space-lg) var(--space-md);
+	}
+	/* Under your card (B2), inside the Queue's own gutter. */
+	.under {
+		padding-inline: 0;
 	}
 	.head p {
 		margin: 0;
