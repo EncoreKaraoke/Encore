@@ -1723,7 +1723,7 @@ const SCENARIOS: Record<string, Make> = {
 		};
 		return {
 			name: 'tv-lyrics-fix',
-			what: 'TV 1920x1080 mid-song: the host fixes two upcoming lines on their phone; at the next gap between lines those two rows fade in with the new words (lyrics-arrive, --motion-base, opacity only) and nothing else moves',
+			what: 'TV 1920x1080, song paused mid-way: the host fixes two upcoming lines on their phone; those two rows fade in with the new words (lyrics-arrive, --motion-base, opacity only) and nothing else moves',
 			stepMs: 33,
 			scale: 0.5,
 			columns: 5,
@@ -1757,18 +1757,29 @@ const SCENARIOS: Record<string, Make> = {
 				await expect(page.locator('.copy-chip')).toHaveCount(0);
 				await page.mouse.click(960, 540);
 				await expect(page.locator(SEL.stateNext)).toHaveCount(0, { timeout: 30_000 });
+				// The last run paused on its fix.
+				await sendPlayerCommand(phone, { cmd: 'play' });
 				await save(base);
 				await expect(page.locator(SEL.lyricsRowCurrent)).toContainText('of the song', { timeout: 20_000 });
+				// The last take's rows go back to `base` as a fix of their own: landed here, it cannot pass for this run's.
+				await expect(page.locator(SEL.lyricsRow, { hasText: 'fixed words' })).toHaveCount(0, { timeout: 20_000 });
 				return page;
 			},
 			trigger: async (page) => {
 				run++;
+				// Paused first (#1545): the fix takes a re-time and, while playing, a gap between lines to land, seconds
+				// on a busy host, and a playing song had by then scrolled the two rows it fixed off the top. Paused, the
+				// fix lands as it arrives (no gap to wait for) on rows that are still where they were picked.
+				await sendPlayerCommand(phone!, { cmd: 'pause' });
 				const rows = page.locator(SEL.lyricsRow);
 				const now = await rows.evaluateAll((els) => els.findIndex((el) => el.classList.contains('current')));
 				// The two lines after next, so neither becomes the sung row inside the fade.
 				await save((i) => (i === now + 2 || i === now + 3 ? `fixed words, take ${run}` : base(i)));
-				// Delivered means on screen: the re-time and the wait for a gap come first, which Reduce Motion cannot see.
-				await expect(page.locator('.lyrics .row.fresh').first()).toBeAttached({ timeout: 12_000 });
+				// THIS take on screen, not any fresh row. Delivered means on screen: the re-time comes first, which Reduce
+				// Motion cannot see.
+				await expect(page.locator('.lyrics .row.fresh', { hasText: `take ${run}` }).first()).toBeInViewport({
+					timeout: 12_000
+				});
 			},
 			subject: '.lyrics .row.fresh',
 			only: '.lyrics .row.fresh'
