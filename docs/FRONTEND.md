@@ -2010,6 +2010,11 @@ disabled and the Lyrics badge reads **Re-timing…**. A refusal keeps the box an
 section's. If the words can't be read, the box stays closed and a toast says so, because an empty box, once saved,
 would replace every line.
 
+From `--bp-lg` (1200px) the page has a laptop layout (proposal 32). The measure widens to `--measure-grid`. The facts,
+Lyrics and Timing keep a 20rem column on the left, and Words takes the rest from the top. An open box sits beside the
+document's timed lines (`Timed lines`, each line's start as `1:05`), so the host sees where each line falls while
+fixing it. Below 1200px the page is the phone's single column, and the timed lines are not shown.
+
 Under it, for the host and a song with timed words, **Timing** (`LyricsNudge.svelte`) moves every line at once:
 − and + steppers named **Earlier** and **Later** around a readout, "−200 ms" (said as "−200 ms early"), 50 ms a tap,
 meant to be tapped while the song plays on the TV; an (i) holds "Every line moves together…".

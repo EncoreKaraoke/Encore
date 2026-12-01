@@ -1,7 +1,8 @@
 /*
  * P32 PR 2 (#1163): the host fixes the words on the phone. Edit words opens on the lines showing now, Save sends
  * them to be re-timed and the TV document changes; a refusal keeps the box and the edits; a guest gets no editor.
- * `SHOT_DIR=<dir>` writes the open editor at 390 and 320.
+ * A laptop (--bp-lg) puts the Words beside the rest, with the timed lines beside the box.
+ * `SHOT_DIR=<dir>` writes the page and the open editor at 390, 320 and 1280.
  */
 import { test, expect } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
@@ -32,13 +33,15 @@ test('P32 · the host edits a line in place, Save re-times it, and a refusal kee
 	expect(auto.length).toBeGreaterThan(1);
 
 	const shoot = async (name: string) => {
-		for (const width of [390, 320]) {
-			await host.setViewportSize({ width, height: 844 });
+		for (const width of [390, 320, 1280]) {
+			await host.setViewportSize({ width, height: width > 400 ? 800 : 844 });
 			if (process.env.SHOT_DIR) await host.screenshot({ path: `${process.env.SHOT_DIR}/song-${name}-${width}.png` });
 		}
+		await host.setViewportSize({ width: 390, height: 844 });
 	};
 	await host.goto(`/song/${track.id}`);
-	await expect(host.getByRole('button', { name: 'Lyrics' })).toBeVisible();
+	const lyrics = host.getByRole('button', { name: 'Lyrics' });
+	await expect(lyrics).toBeVisible();
 	await shoot('page');
 	const box = host.getByRole('textbox', { name: 'Words, one line per row' });
 	// A failed read of the words opens no box: an empty one saved would replace every line.
@@ -66,7 +69,20 @@ test('P32 · the host edits a line in place, Save re-times it, and a refusal kee
 	await host.getByRole('button', { name: 'Edit words' }).click();
 	await expect(box).toHaveValue(auto.join('\n'));
 	await expect(box).toBeFocused();
+	await expect(host.getByText("Couldn't load the words")).toBeHidden({ timeout: 8_000 });
 	await shoot('words-open');
+
+	// The phone keeps one column and no preview; a laptop puts the Words beside the rest, the timed lines beside the box.
+	const preview = host.getByRole('list', { name: 'Timed lines' });
+	await expect(preview).toBeHidden();
+	await host.setViewportSize({ width: 1280, height: 800 });
+	await expect(preview.getByRole('listitem')).toHaveCount(auto.length);
+	await expect(preview.getByRole('listitem').first()).toContainText(/^\d+:\d\d/);
+	const [l, b, p] = [await lyrics.boundingBox(), await box.boundingBox(), await preview.boundingBox()];
+	expect(b!.x, 'the box sits right of the Lyrics column').toBeGreaterThan(l!.x + l!.width);
+	expect(p!.x, 'the timed lines sit right of the box').toBeGreaterThanOrEqual(b!.x + b!.width);
+	expect(Math.abs(p!.y - b!.y), 'the box and the timed lines start level').toBeLessThan(2);
+	await host.setViewportSize({ width: 390, height: 844 });
 
 	// A refusal keeps the box open with the edits in it.
 	const fixed = ['fixed first line', ...auto.slice(1)];
