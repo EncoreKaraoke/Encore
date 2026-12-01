@@ -1208,6 +1208,9 @@ text = [
     { name = "pyperclip" },
     { name = "striprtf" },
 ]
+translate = [
+    { name = "sentencepiece" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -1247,6 +1250,7 @@ requires-dist = [
     { name = "pypinyin", marker = "extra == 'romanize'", specifier = "==0.55.0" },
     { name = "scipy", marker = "extra == 'ml'", specifier = "==1.16.2" },
     { name = "sentencepiece", marker = "platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'mlx'" },
+    { name = "sentencepiece", marker = "extra == 'translate'", specifier = "==0.2.2" },
     { name = "soundfile", marker = "extra == 'ml'", specifier = ">=0.13" },
     { name = "striprtf", marker = "extra == 'text'", specifier = "==0.0.33" },
     { name = "torch", marker = "extra == 'cpu'", specifier = "==2.8.0", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "encore-worker", extra = "cpu" } },
@@ -1261,7 +1265,7 @@ requires-dist = [
     { name = "whisperx", marker = "extra == 'ml'", specifier = "==3.8.7rc1" },
     { name = "yt-dlp", specifier = "==2026.8.19" },
 ]
-provides-extras = ["cpu", "cu128", "ml", "mlx", "audiosep", "ffmpeg", "text", "romanize", "nonlatin"]
+provides-extras = ["cpu", "cu128", "ml", "mlx", "audiosep", "ffmpeg", "text", "romanize", "nonlatin", "translate"]
 
 [package.metadata.requires-dev]
 dev = [

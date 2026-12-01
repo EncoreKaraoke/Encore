@@ -68,6 +68,7 @@ from encore_worker.steps.align_geometry import (
     _with_lines,
 )
 from encore_worker.steps.align_lines import (
+    _add_extras,
     _agreement_of,
     _claimed_starts,
     _envelope_passes,
@@ -83,7 +84,6 @@ from encore_worker.steps.align_lines import (
     _sheet_passes,
     _sheet_spans,
     _timed_spans,
-    _with_readings,
     _word_doc,
 )
 from encore_worker.steps.align_notes import (
@@ -161,6 +161,8 @@ class Adapters:
     #: backend for it. None here romanises nothing, which is every document published before romanisation
     #: existed (XA-19).
     romanizer: Callable[[str, str], romanize.Romanizer | None] | None = None
+    #: A language -> its DISPLAY-ONLY English translator (proposal 49); None translates nothing.
+    translator: Callable[[str], ports.Translator | None] | None = None
 
 
 class Reporter(Protocol):
@@ -226,22 +228,10 @@ class AlignStepsImpl:
 
         One object per attempt, read by the decode, the repair, the lift and the margin alike, so no two of
         them can group one text differently (docs/arch/04-alignment.md §9.1, §14). OFF THE EVENT LOOP for
-        `_romanizer`'s reason: under `mms-roman` this builds uroman or cutlet, which costs seconds on first
+        `_add_extras`'s reason: under `mms-roman` this builds uroman or cutlet, which costs seconds on first
         use (LOG.md, "W8 stages 1-2").
         """
         return await asyncio.to_thread(units.rules_for, language_code, self._cfg.align_experiments)
-
-    async def _romanizer(self, language_code: str, script: str) -> romanize.Romanizer | None:
-        """This box's DISPLAY-ONLY romaniser for `language_code`, where it has a backend for it.
-
-        Asked per published document rather than held, the factory caching the built backend; a box with no
-        backend answers None and the document is the one it always was (XA-19). `script` routes the scripts
-        no language can be named for (docs/arch/04-alignment.md §11.2). OFF THE EVENT LOOP because the first
-        build costs seconds (LOG.md, "W8 stage 0"), which would stall every other job on this worker.
-        """
-        if self._a.romanizer is None:
-            return None
-        return await asyncio.to_thread(self._a.romanizer, language_code, script)
 
     async def _bundle_language(self, req: TimeRequest, *, on_mix: bool) -> str:
         """The language whose BUNDLE must produce these frames, noted when it is not the text's own.
@@ -2500,7 +2490,9 @@ class AlignStepsImpl:
         about the WORDS (XA-14; docs/arch/04-alignment.md §11). Every non-Latin line gets its display-only
         reading HERE, whatever engine timed it, so a word document is read like a line one (#1555).
         """
-        _with_readings(doc, await self._romanizer(req.language, _nonlatin_script(req.text)))
+        await _add_extras(
+            doc, self._a.romanizer, self._a.translator, req.language, _nonlatin_script(req.text)
+        )
         measured = (
             report
             if isinstance(report, TimingReport)

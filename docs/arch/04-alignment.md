@@ -1434,6 +1434,23 @@ are unchanged. The bench's `doc_sha256` digests a labelled document as the same 
 (`e2e_lib.LABEL_KEYS`, as it already does for `sourceLines`), so every recorded row and `doc_changed` gate
 reads the same. The `adlibs` arm (§8) is a separate, default-off question about the decode.
 
+### 11.4 English, for a mixed room
+
+Each line with a non-Latin letter in a `zh`, `ja` or `ko` document gets a display-only `translation`
+(proposal 49), in `AlignSteps._write` after its reading, so every engine's document carries it. It is made
+whatever the room's Translation switch says, so turning it on works at once. The TV decides where it shows.
+
+- **The model** is opus-mt (Helsinki-NLP), one Marian model per language at a pinned revision, through
+  CTranslate2 int8 and SentencePiece (`adapters/translate.py`, the `translate` extra). Like MMS_FA's
+  weights (§14.2) it is fetched at runtime, converted once per box into the user cache, and never
+  redistributed by this tree. zh-en is CC-BY-4.0; ja-en and ko-en are Apache-2.0.
+- **One language resident at a time**, four threads, beam 4, and no repeated 3-gram (a long ASR line made
+  it loop). A line is translated once per loaded model: a song's later attempts are free.
+- **Absent, never empty:** no line gains the field without a model (an offline box, no extra), on a
+  Latin line, or where the English is empty, repeats the line or is still not Latin. A failure costs the
+  document its translations, never the publish. Text, words, times and the alignment target are what they
+  were (XA-19, XA-20), and no bench harness wires a translator, so every recorded row reproduces.
+
 ## 12. Invariants later waves must not break
 
 Written as requirement rows, in this tree's house style ([`README.md`](README.md)): each is a rule a

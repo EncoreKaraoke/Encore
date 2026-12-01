@@ -383,8 +383,8 @@ uv run pytest -m "not ml"     # the fast suite
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 
-uv sync --extra cpu --extra ml --extra text --extra romanize --extra nonlatin    # real jobs, CPU
-uv sync --extra cu128 --extra ml --extra text --extra romanize --extra nonlatin  # on an NVIDIA box
+uv sync --extra cpu --extra ml --extra text --extra romanize --extra nonlatin --extra translate    # real jobs, CPU
+uv sync --extra cu128 --extra ml --extra text --extra romanize --extra nonlatin --extra translate  # on an NVIDIA box
 ```
 
 The extras (`pyproject.toml`): `cpu` / `cu128` pick the torch wheel index, `ml` is the model stack, `mlx`
@@ -424,7 +424,7 @@ the docs it cites. `.github/workflows/ml.yml` runs the whole suite, `ml` include
 ## Running it
 
 ```bash
-uv sync --extra cpu --extra ml --extra text --extra romanize --extra nonlatin  # or cu128 / mlx
+uv sync --extra cpu --extra ml --extra text --extra romanize --extra nonlatin --extra translate  # or cu128 / mlx
 ENCORE_CORE_URL=ws://localhost:3000/ws?role=worker uv run python -m encore_worker
 ```
 

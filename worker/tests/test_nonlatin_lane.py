@@ -397,6 +397,99 @@ async def test_the_romaniser_is_built_off_the_event_loop(
     assert threading.get_ident() not in built, "built on the loop's own thread"
 
 
+# ── the room can read it: display-only English (proposal 49) ──────────────────────────────────────────
+
+
+def translator_of(said: dict[str, str | None], asked: list[str] | None = None) -> object:
+    """An `Adapters.translator` factory over a lookup table: this test is about the PUBLISHED FIELD, not about
+    any model's English (`tests/test_translate.py` reads the adapter). `asked` records each language asked."""
+
+    def factory(language_code: str) -> object:
+        if asked is not None:
+            asked.append(language_code)
+        return lambda lines: [said.get(line) for line in lines]
+
+    return factory
+
+
+async def test_a_published_cjk_line_carries_its_english_as_an_extra_field(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every CJK line publishes its English beside its reading, whatever the room's switch says, so turning
+    Translation on mid-song works at once. DISPLAY-ONLY: the text and the timings are the ones without it."""
+    monkeypatch.setattr(ml, "forced_align_decoder", ctc_viterbi)
+    stem = sung_stem(tmp_path)
+    said: dict[str, str | None] = {line: f"en:{index}" for index, line in enumerate(HAN_SHEET)}
+    asked: list[str] = []
+    request_ = request(tmp_path, sheet(HAN_SHEET), stem, language="zh", knobs=frozenset({Knob.LINE_SYNC}))
+    plain = impl(tmp_path, reporter=Reporter(), aligner=NamingAligner(singing(stem), ZH_BUNDLE))
+    bare = await plain.time_text(request_)
+    assert isinstance(bare, TimedDoc), bare
+    # Read now: the second run writes under the same ref.
+    without = json.loads((tmp_path / bare.ref).read_text(encoding="utf-8"))
+    lines = await impl(
+        tmp_path,
+        reporter=Reporter(),
+        aligner=NamingAligner(singing(stem), ZH_BUNDLE),
+        translator=translator_of(said, asked),
+    ).time_text(request_)
+    assert isinstance(lines, TimedDoc), lines
+    published = json.loads((tmp_path / lines.ref).read_text(encoding="utf-8"))
+    assert [line["translation"] for line in published["lines"]] == list(said.values())
+    assert asked == ["zh"], "asked once, for the document's language"
+    for line in published["lines"]:
+        del line["translation"]
+    assert published == without, "nothing else moved"
+
+
+async def test_no_translator_or_no_english_publishes_the_document_it_always_did(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The field is ABSENT, not null or empty: no translator wired (an offline box, no `translate` extra), a
+    factory with no model for the language, or a model that had nothing to say for a line."""
+    monkeypatch.setattr(ml, "forced_align_decoder", ctc_viterbi)
+    stem = sung_stem(tmp_path)
+
+    def failing(_lines: Sequence[str]) -> list[str | None]:
+        raise RuntimeError("a decode that blows up costs the translations, never the publish")
+
+    request_ = request(tmp_path, sheet(HAN_SHEET), stem, language="zh", knobs=frozenset({Knob.LINE_SYNC}))
+    for translator in (None, lambda _language: None, translator_of({}), lambda _language: failing):
+        lines = await impl(
+            tmp_path,
+            reporter=Reporter(),
+            aligner=NamingAligner(singing(stem), ZH_BUNDLE),
+            translator=translator,
+        ).time_text(request_)
+        assert isinstance(lines, TimedDoc), lines
+        published = json.loads((tmp_path / lines.ref).read_text(encoding="utf-8"))
+        assert all("translation" not in line for line in published["lines"])
+
+
+async def test_an_english_line_is_never_sent_to_the_translator(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only a line with a non-Latin letter is asked about, so an English song costs no decode at all."""
+    monkeypatch.setattr(ml, "forced_align_decoder", ctc_viterbi)
+    stem = sung_stem(tmp_path)
+    sent: list[str] = []
+
+    def model(lines: Sequence[str]) -> list[str | None]:
+        sent.extend(lines)
+        return ["EN"] * len(lines)
+
+    request_ = request(tmp_path, sheet(SUNG_WORDS), stem, language="en", knobs=frozenset({Knob.LINE_SYNC}))
+    lines = await impl(
+        tmp_path,
+        reporter=Reporter(),
+        aligner=NamingAligner(singing(stem), ml.align_model_name("en")),
+        translator=lambda _language: model,
+    ).time_text(request_)
+    assert isinstance(lines, TimedDoc), lines
+    published = json.loads((tmp_path / lines.ref).read_text(encoding="utf-8"))
+    assert sent == [] and all("translation" not in line for line in published["lines"])
+
+
 def test_the_shipped_worker_wires_the_factory_and_not_one_romaniser() -> None:
     """The language is a per-document fact, so the composition root hands over the FACTORY — and each
     backend is built on first use, uroman's tables costing ~2 s."""

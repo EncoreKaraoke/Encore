@@ -18,7 +18,7 @@ from collections.abc import Callable, Coroutine, Sequence
 from dataclasses import replace
 from typing import Any, TypeVar
 
-from encore_worker.adapters import cli, lrclib, lrcmux, ml, musicbrainz, ports, separate, zoo
+from encore_worker.adapters import cli, lrclib, lrcmux, ml, musicbrainz, ports, separate, translate, zoo
 from encore_worker.artifacts import keys, scratch
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
 from encore_worker.domain.identity import Identified
@@ -88,6 +88,9 @@ def build_adapters(config: Config, *, device: str) -> Adapters:
         # for every language without the `romanize` extra, which publishes what this worker always did
         # (XA-19).
         romanizer=romanize.build_romanizer,
+        # DISPLAY-ONLY English (proposal 49). None offline: the first use of a language fetches its model.
+        # shortcut: an offline box with the model already cached translates nothing; read the cache if asked.
+        translator=None if config.offline else translate.build_translator,
     )
 
 
