@@ -1093,9 +1093,11 @@ Beating that wants a settled-state read on the link, applied to all three at onc
 then the list. The dock is a mini-player card (#1558): inset from the screen's edges, floating over the page, with a
 grabber on its top edge and no key of its own for the sheet. A tap on its now-line, or a swipe up anywhere on the
 card, opens the Queue sheet, `src/lib/ui/QueueSheet.svelte`, from the bottom edge over the page and the card (it
-rises, unless Reduce Motion is on): its head is the song, the singer, a
-progress bar and the clock, and the transport; under it is the Queue page itself (your card, the list, reorder),
-rendered whole, so the sheet never re-implements a turn. On `/queue` the sheet is the head alone. It is a history
+rises, unless Reduce Motion is on): its compact head is the song, the singer, Pause and Skip, a progress bar and the
+clock; under it is the Queue page itself (your card, the list, reorder), rendered whole, so the sheet never
+re-implements a turn. While you are on deck your card comes first and the head sits under it; when your song starts
+the head folds away (at once under Reduce Motion) and your card grows its rail, clock, Restart, Pause and Skip in
+place. On `/queue` the sheet is the head alone. It is a history
 entry (`pushState`, `page.state.queueSheet`), so Back closes it, as do a swipe down on its own handle, Escape, a tap
 on the scrim, the handle again, and the keyboard coming up. Both chunks load on the first open, so no tab's first
 load pays for them; if they cannot load, the handle goes to `/queue`.
@@ -1105,8 +1107,8 @@ under a drag and covered the page, so a drag anywhere else on the dock or the pa
 `probe/dock-sheet.spec.ts` drags the now-line and the page and asserts the sheet stays shut, and CLAIM 3 drags the
 strip and asserts nothing is open.
 
-**The transport** is restart, play/pause and skip, three 44 px keys in one `Playback` group, for every phone, as the
-Now row had them; play/pause is the one accent fill. They go through the phone layout's `transport()` and tap target,
+**The transport** is Pause and Skip in the head for every phone, and Restart, Pause and Skip on the singer's own
+card (#1558), each a 44 px key in a `Playback` group. They go through the phone layout's `transport()` and tap target,
 so the dropped-command notice and the settle window are unchanged. **The host's bar seeks** (a range input, one `seek`
 command naming the song on release); a guest's is a read-only bar. When the last Skip takes the head away, focus that
 fell to `<body>` goes to the dock's now-line link. With nothing playing but a song ready, the only Play is the strip's,
