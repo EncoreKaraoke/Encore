@@ -100,6 +100,19 @@ export interface LibrarySizes {
 /** How long a library delete waits for Undo. */
 export const DELETE_UNDO_MS = 10_000;
 
+/** How long a Remove on the People page waits for Undo (proposal 50). */
+export const REMOVE_UNDO_MS = 10_000;
+
+/** A row of the People page: someone in the room, and whether the asker may remove them. */
+export interface RoomPerson {
+	id: string;
+	displayName: string;
+	color: string;
+	/** Their turns not yet sung. */
+	songs: number;
+	canRemove: boolean;
+}
+
 /** `''` when nothing is playable. One pure helper here is what lets `sourceRef` stay immutable. */
 export function playbackRef(m: Pick<Media, 'stemStatus' | 'instrumentalRef'>): string {
 	return m.stemStatus === 'ready' && m.instrumentalRef ? m.instrumentalRef : '';

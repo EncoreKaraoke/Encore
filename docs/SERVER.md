@@ -759,8 +759,8 @@ nothing else here (a `?show=` only seeds its own layout, as above); the one host
 Proposal 30, PR 1 (#1080, #1119). The host changes settings, reads the operator pages, deletes songs and
 re-picks a song's lyrics; a singer runs the party (skip, reorder, remove, pick a song, as before); the TV
 only displays. `can()` (`src/lib/server/capabilities.ts`) is the one place that says so:
-`settings:write-room`, `settings:write-global`, `operator:read`, `media:delete`, `media:edit` and `people:reset`
-need `actor.host`, and nothing else does.
+`settings:write-room`, `settings:write-global`, `operator:read`, `media:delete`, `media:edit`, `people:reset`
+and `people:remove-any` need `actor.host`, and nothing else does.
 
 - **Where the key comes from.** With `ENCORE_ADMIN_TOKEN` set, that is the key. Unset, core mints a 256-bit
   key at every start (`HostKey`, `src/lib/server/host-key.ts`) and prints it once, as
@@ -896,6 +896,41 @@ as the same person. There is no email, no password and no signup screen.
 | CSRF from another site | The Origin check refuses every write ([Requests from other sites](#requests-from-other-sites)). |
 | The DB file or a backup | Device tokens are stored as SHA-256 only. |
 | Sniffing the Wi-Fi | As for every cookie over plain HTTP. A kept person holds a name and a colour, never a password, email or payment detail. |
+
+### Removing people
+
+Proposal 50, PR 4 (#1109). A guest whose phone is gone, or who rejoined under another name, can be removed from the
+room on Settings → People, so their name is free and their turns stop waiting. `src/lib/server/singers/remove.ts`.
+
+- **Who.** Anyone joined may remove someone **away** (`people:remove-away`): a member with no live socket, in the
+  grace window or holding a turn (`roomMembership`). The host may remove anyone, someone here
+  included (`people:remove-any`). Nobody removes themselves; that is Leave. Who asks is read from the cookies alone
+  (`peopleActor`): the singer cookie and its room, or the host session in the active room. Whether the target is
+  here or away is read on the server when the request lands, never taken from the phone.
+- **`GET /api/people`** answers `{ here, away }`, each row `{ id, displayName, color, songs, canRemove }`, for the
+  asker's room only. `songs` counts the turns a removal would take off the queue. 401 for anyone not joined and
+  not the host.
+- **`POST /api/people/:singerId/remove`** starts a hold of 10 seconds (`REMOVE_UNDO_MS`, the toast's length) plus
+  2 seconds of grace, and answers `{ pending, undoMs }`. The person leaves the list at once and keeps everything
+  until the hold ends. Refused: 404 when the id is not a member of the asker's room, 409 for yourself, 403 for a
+  guest asking about someone here. A second request for someone already held is a no-op.
+- **`DELETE /api/people/:singerId/remove`** cancels a hold: by whoever asked for it, or the host (403 otherwise),
+  and 409 once the hold has ended.
+- **When the hold ends**, the night ends as a Leave does: `doLeave` takes their queued turns off the queue (a
+  playing one is left to finish) and forgets their presence, `endSession` replaces the token, their sockets are
+  released and `singer:left` is broadcast. The name is free at once. A kept person's devices and history are
+  untouched, so they can come back with Welcome back. A guest removed by another guest who reconnected during the
+  hold is here again, so the removal is dropped; the host's removal goes ahead.
+- **In memory.** A hold does not survive a restart; a restart cancels it.
+
+| Attack | Outcome |
+| --- | --- |
+| A guest removing someone holding their phone | 403. Here or away is the server's own reading. |
+| A guest removing someone in another room, or an id that isn't a member | 404. The asker's room comes from their own cookie. |
+| A guest cancelling someone else's removal | 403, unless they are the host. |
+| A cookieless request, or the TV | 401: it names no singer and no host session. |
+| A prank removal of someone away | They leave the list, but their night ends only after the 10-second Undo. Anyone can rejoin afterwards, a kept person with Welcome back. |
+| CSRF from another site | The Origin check refuses every write ([Requests from other sites](#requests-from-other-sites)). |
 
 ### Your night
 
