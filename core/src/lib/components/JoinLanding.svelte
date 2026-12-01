@@ -189,6 +189,22 @@
 	}
 
 	const confirmSentence = $derived(preview ? roomPresenceSentence(preview) : '');
+
+	// Log in (proposal 30 v2): the sheet keeps this phone for the account, then the phone joins as a kept phone does.
+	let AccountSheet = $state<typeof import('$lib/ui/AccountSheet.svelte').default | undefined>();
+	let loginOpen = $state(false);
+	async function openLogin() {
+		AccountSheet ??= (await import('$lib/ui/AccountSheet.svelte')).default;
+		loginOpen = true;
+	}
+	async function loggedIn() {
+		loginOpen = false;
+		someoneElse = false;
+		renaming = false;
+		error = '';
+		await loadPreview(joinCode);
+		if (returning) await join();
+	}
 </script>
 
 <!-- SING'S OWN TOP BAR (#1466), with the name end empty until there is a name, so joining moves nothing in it. Hoisted
@@ -334,11 +350,30 @@
 
 				<!-- None while the room resolves: the card grows when it does, and a button already there would be pushed down. -->
 				{#if pane !== 'resolving'}{@render cta()}{/if}
+				{#if pane === 'identity'}
+					<Button variant="ghost" size="tap" onclick={openLogin}>
+						<svg
+							viewBox="0 0 24 24"
+							aria-hidden="true"
+							style="width:1.15em;height:1.15em;margin-inline-end:.4em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"
+						>
+							<path
+								d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"
+							/>
+							<circle cx="16.5" cy="7.5" r=".5" />
+						</svg>
+						Log in
+					</Button>
+				{/if}
 			</section>
 		{/if}
 	</div>
 	<!-- The disabled reason is ANNOUNCED for assistive tech (SC 3.3.2), never painted; filled only once `settled`. -->
 	<p class="cta-reason" role="status" aria-live="polite">{settled && !submitting ? ctaReason : ''}</p>
+
+	{#if loginOpen && AccountSheet}
+		<AccountSheet mode="login" onclose={() => (loginOpen = false)} ondone={loggedIn} />
+	{/if}
 
 	{#if ringMounted && pane === 'identity' && !returning}
 		<!-- `taken` is REAL OCCUPANCY, from the same room-preview response the sentence is built from. -->
@@ -484,13 +519,13 @@
 		}
 		/* A scan resolves into a bigger card, and the centred column grew around it: up by half the height, sideways from
 		   the spinner's width to 420px (#1399). So it takes its full width, and the card's slot the tallest identity
-		   pane's height (a new guest's, 298px), from the first frame; the lost line sits above the slot (#1408).
-		   shortcut: a measured height; `kept-phone-cold-cls` fails when that pane outgrows it. */
+		   pane's height (a new guest's, 354px since its Log in button), from the first frame; the lost line sits above
+		   the slot (#1408). shortcut: a measured height; `kept-phone-cold-cls` fails when that pane outgrows it. */
 		.join-main.scanned {
 			width: 100%;
 		}
 		.join-main.scanned .pane-slot {
-			min-height: 18.625rem;
+			min-height: 22.125rem;
 		}
 	}
 </style>
