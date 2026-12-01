@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from encore_worker.domain.lyrics.generate import Generated
     from encore_worker.domain.lyrics.reconcile import AsClaimed
 
-from encore_worker.adapters.ports import InfraFault
+from encore_worker.adapters.ports import InfraFault, Translator
 from encore_worker.domain.document import Segment
 from encore_worker.domain.lyrics import (
     claimmap,
@@ -386,4 +386,54 @@ def _with_readings(doc: dict[str, object], romanizer: romanize.Romanizer | None)
             said = romanize.romanization_of(str(line.get("text") or ""), romanizer)
             if said is not None:
                 line["romanization"] = said
+    return doc
+
+
+async def _add_extras(
+    doc: dict[str, object],
+    romanizers: Callable[[str, str], romanize.Romanizer | None] | None,
+    translators: Callable[[str], Translator | None] | None,
+    language_code: str,
+    script: str,
+) -> None:
+    """The display-only extras every published document carries: each non-Latin line's reading (#1555) and
+    its English (proposal 49). Both factories are asked per document, each caching what it builds; a box
+    without one leaves its field absent, and the document is the one it always was (XA-19). `script` routes
+    the scripts no language can be named for (docs/arch/04-alignment.md §11.2). OFF THE EVENT LOOP: a first
+    build costs seconds (LOG.md, "W8 stage 0"), a translation fetches its model once and decodes for seconds,
+    and either would stall every other job on this worker."""
+    if romanizers is not None:
+        _with_readings(doc, await asyncio.to_thread(romanizers, language_code, script))
+    if translators is not None:
+        factory = translators
+
+        def translate() -> None:
+            _with_translations(doc, factory(language_code))
+
+        await asyncio.to_thread(translate)
+
+
+def _with_translations(doc: dict[str, object], translator: Translator | None) -> dict[str, object]:
+    """`doc` with a display-only English `translation` on each line that has a non-Latin letter and none yet
+    (proposal 49). In place, and returned. Like `_with_readings` it never touches a word, a time or the text
+    (XA-19, XA-20), and a translator that fails costs the document its translations and nothing else."""
+    lines = doc.get("lines")
+    if translator is None or not isinstance(lines, list):
+        return doc
+    wanted = [
+        (line, text)
+        for line in lines
+        if isinstance(line, dict) and "translation" not in line
+        for text in [str(line.get("text") or "").strip()]
+        if text and romanize.needs_romanization(text)
+    ]
+    if not wanted:
+        return doc
+    try:
+        said = translator([text for _line, text in wanted])
+    except Exception:
+        return doc  # a display extra may not fail a publish
+    for (line, _text), english in zip(wanted, said, strict=False):
+        if english:
+            line["translation"] = english
     return doc

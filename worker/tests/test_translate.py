@@ -1,0 +1,107 @@
+"""The opus-mt adapter (proposal 49): what it publishes, that it never raises, and that a song's later
+attempts are free. Hermetic: CTranslate2, SentencePiece and the model fetch are faked; the real model's
+English is measured in docs/proposals/49.md, not here."""
+
+from __future__ import annotations
+
+import sys
+import types
+from collections.abc import Iterator, Sequence
+from pathlib import Path
+
+import pytest
+
+from encore_worker.adapters import translate
+
+
+@pytest.fixture(autouse=True)
+def fresh() -> Iterator[None]:
+    translate.build_translator.cache_clear()
+    yield
+    translate.build_translator.cache_clear()
+
+
+def test_a_language_with_no_model_gets_no_translator() -> None:
+    assert translate.build_translator("en") is None
+    assert translate.build_translator("vi") is None
+    assert set(translate.MODELS) == {"zh", "ja", "ko"}
+
+
+def test_a_failed_fetch_or_load_answers_none_and_is_not_retried_per_document(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+
+    def broken(repo: str, _revision: str) -> object:
+        calls.append(repo)
+        raise OSError("no network")
+
+    monkeypatch.setattr(translate, "_load", broken)
+    assert translate.build_translator("zh") is None
+    assert translate.build_translator("zh") is None
+    assert calls == ["Helsinki-NLP/opus-mt-zh-en"], "a failure is cached for the language run"
+
+
+@pytest.mark.parametrize(
+    ("said", "shown"),
+    [
+        ("  The moon is   my heart. ", "The moon is my heart."),
+        ("", None),
+        ("月亮代表我的心", None),  # the line again
+        ("The 月亮", None),  # still not Latin
+    ],
+)
+def test_only_latin_english_worth_showing_is_kept(said: str, shown: str | None) -> None:
+    assert translate.cleaned("月亮代表我的心", said) == shown
+
+
+def test_the_model_is_asked_once_per_line_across_a_songs_attempts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    batches: list[list[list[str]]] = []
+
+    class Result:
+        def __init__(self, tokens: list[str]) -> None:
+            self.hypotheses = [["▁EN", *tokens[:-1]]]
+
+    class Engine:
+        def __init__(self, directory: str, **_kw: object) -> None:
+            assert directory == str(tmp_path)
+
+        def translate_batch(self, pieces: list[list[str]], **kw: object) -> list[Result]:
+            assert kw["no_repeat_ngram_size"] == 3, "the guard that stops a long line looping"
+            batches.append(pieces)
+            return [Result(p) for p in pieces]
+
+    class Pieces:
+        def __init__(self, model_file: str) -> None:
+            self.model_file = model_file
+
+        def encode(self, line: str, out_type: type) -> list[str]:
+            assert out_type is str
+            return [f"<{line}>"]
+
+        def decode(self, tokens: Sequence[str]) -> str:
+            return " ".join(t.lstrip("▁").replace("<", "").replace(">", "") for t in tokens if t)
+
+    monkeypatch.setitem(sys.modules, "ctranslate2", types.SimpleNamespace(Translator=Engine))
+    monkeypatch.setitem(sys.modules, "sentencepiece", types.SimpleNamespace(SentencePieceProcessor=Pieces))
+    monkeypatch.setattr(translate, "_converted", lambda _repo, _revision: str(tmp_path))
+
+    model = translate.build_translator("ja")
+    assert model is not None
+    assert model(["一", "二", "一"]) == [None, None, None], "decoded back to CJK: nothing worth showing"
+    assert batches == [[["<一>", "</s>"], ["<二>", "</s>"]]], "one batch, each line once, with the source EOS"
+
+
+def test_one_language_is_resident_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    loaded: list[str] = []
+
+    def load(repo: str, _revision: str) -> object:
+        loaded.append(repo)
+        return lambda lines: [None for _ in lines]
+
+    monkeypatch.setattr(translate, "_load", load)
+    for lang in ("zh", "zh", "ja", "zh"):
+        assert translate.build_translator(lang) is not None
+    assert [r.split("-")[-2] for r in loaded] == ["zh", "ja", "zh"], "a swap reloads; a repeat does not"

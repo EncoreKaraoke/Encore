@@ -45,12 +45,14 @@ ENV UV_LINK_MODE=copy \
 # its second script, and the per-language stage-2 table cannot route zh or ko to MMS_FA at all
 # (docs/arch/04-alignment.md §9.2).
 #
+# `translate` is sentencepiece alone (1.4 MB), for proposal 49's English line; its models are fetched at runtime.
+#
 # torchcodec 0.7.0 has no aarch64 wheel, so arm64 skips it. Nothing here decodes through it: pyannote only
 # warns without it, because the aligner hands it a preloaded waveform (tests/test_ffmpeg.py).
 ARG TARGETARCH
 RUN --mount=type=cache,target=/root/.cache/uv \
 	case "${TARGETARCH:-$(uname -m)}" in arm64 | aarch64) skip="--no-install-package torchcodec" ;; *) skip="" ;; esac \
-	&& uv sync --frozen --no-install-project ${skip} --extra "${TORCH_EXTRA}" --extra ml --extra text --extra ffmpeg --extra audiosep --extra romanize --extra nonlatin
+	&& uv sync --frozen --no-install-project ${skip} --extra "${TORCH_EXTRA}" --extra ml --extra text --extra ffmpeg --extra audiosep --extra romanize --extra nonlatin --extra translate
 
 # ── the runtime ──────────────────────────────────────────────────────────────────────────────────
 FROM ${PYTHON_IMAGE} AS runtime

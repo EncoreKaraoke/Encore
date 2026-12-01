@@ -243,6 +243,20 @@ nonlatin = [
     "opencc-python-reimplemented==0.1.7",
 ]
 
+# DISPLAY-ONLY ENGLISH for CJK lyric lines (proposal 49; `adapters/translate.py`). opus-mt through CTranslate2,
+# whose models ship only SentencePiece `.spm` tokenizers, which `tokenizers` cannot read:
+#   * sentencepiece 0.2.2 — Apache-2.0, a 1.3-1.4 MB platform wheel (cp312/cp313, manylinux x86_64/aarch64,
+#     macOS), the version `mlx` already locks. CTranslate2's documented tokenizer for Marian models, and the only
+#     package this needs: CTranslate2,
+#     transformers (the one-time conversion) and huggingface_hub (the fetch) already come with `ml`.
+# The weights are NOT here: like MMS_FA's, they are fetched at runtime at a pinned revision into the user cache
+# (80 MB per language once converted to int8). zh-en is CC-BY-4.0 — attribution: _OPUS-MT — Building open
+# translation services for the World_, Tiedemann and Thottingal, EAMT 2020 — and ja-en, ko-en Apache-2.0.
+# Without this extra `build_translator` answers None and no line gains a `translation` field.
+translate = [
+    "sentencepiece==0.2.2",
+]
+
 [project.urls]
 Homepage = "https://github.com/OnlyOneByte/Encore"
 Repository = "https://github.com/OnlyOneByte/Encore"
@@ -365,6 +379,8 @@ module = [
     "audio_separator.*",
     "bs_roformer_infer.*",
     "cmudict",
+    "ctranslate2",
+    "ctranslate2.*",
     "cutlet",
     "demucs.*",
     "docx2txt",
@@ -381,6 +397,7 @@ module = [
     "pyperclip",
     "pypinyin",
     "scipy.*",
+    "sentencepiece",
     "soundfile",
     "striprtf.*",
     "torch.*",

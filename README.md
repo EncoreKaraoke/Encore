@@ -109,7 +109,7 @@ project, so install uv first (`brew install uv`, `pipx install uv`, or the insta
 cd worker
 # torch + demucs + whisperx and the separator zoo (multi-GB). Swap `cpu` for `cu128` on NVIDIA; dev.sh also
 # adds `mlx`, which installs only on Apple Silicon.
-uv sync --frozen --extra cpu --extra ml --extra text --extra ffmpeg --extra audiosep --extra romanize --extra nonlatin
+uv sync --frozen --extra cpu --extra ml --extra text --extra ffmpeg --extra audiosep --extra romanize --extra nonlatin --extra translate
 
 # The token file is the one core made on first boot (it logs the path); ENCORE_WORKER_TOKEN, if core has one, wins.
 ENCORE_CORE_URL='ws://localhost:3000/ws?role=worker' \

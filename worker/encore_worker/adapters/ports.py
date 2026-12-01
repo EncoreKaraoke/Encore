@@ -115,6 +115,14 @@ class Diarizer(Protocol):
         ...
 
 
+class Translator(Protocol):
+    """DISPLAY-ONLY English for lyric lines (proposal 49). opus-mt, in practice (`adapters/translate.py`)."""
+
+    def __call__(self, lines: Sequence[str]) -> list[str | None]:
+        """English for each line, in order; None where there is none worth showing."""
+        ...
+
+
 @runtime_checkable
 class LyricsProvider(Protocol):
     """A lookup for a song's words by metadata. LRCLIB, in practice."""

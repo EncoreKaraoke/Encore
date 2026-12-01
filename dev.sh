@@ -654,7 +654,7 @@ if [ "$CORE_ONLY" != 1 ] && [ "$UI_MODE" != 1 ]; then
 	TORCH_PICK="$(torch_extra)"
 	TORCH_EXTRA="${TORCH_PICK%% *}"
 	WORKER_EXTRAS="--extra ml --extra text --extra ffmpeg --extra audiosep --extra mlx --extra $TORCH_EXTRA"
-	WORKER_EXTRAS="$WORKER_EXTRAS --extra romanize --extra nonlatin"
+	WORKER_EXTRAS="$WORKER_EXTRAS --extra romanize --extra nonlatin --extra translate"
 	if ! command -v uv >/dev/null 2>&1; then
 		echo "dev.sh: uv is required to run the worker (it reads worker/uv.lock)." >&2
 		echo "  brew install uv        # or: curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
