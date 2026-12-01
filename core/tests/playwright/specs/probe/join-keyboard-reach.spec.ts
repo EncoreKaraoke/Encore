@@ -31,3 +31,32 @@ test('320x308 (keyboard up): Start singing is fully on screen while the guest ty
 		await ctx.close();
 	}
 });
+
+test('320x568 at 200% text, at rest: Start singing fits its button and covers nothing (#1635)', async ({
+	world,
+	browser
+}) => {
+	await world.openPhone('Theo');
+	const ctx = await browser.newContext({ viewport: { width: 320, height: 568 }, baseURL: world.baseURL });
+	const page = await ctx.newPage();
+	try {
+		await page.goto(`/?room=${encodeURIComponent(world.code)}`);
+		await page.evaluate(() => document.documentElement.style.setProperty('font-size', '32px'));
+		await page.locator(SEL.nameInput).fill('Maya');
+		await page.locator(SEL.nameInput).blur();
+		const cta = page.getByRole('button', { name: SEL.submit });
+		await expect(cta).toBeEnabled();
+		// At the top, where a sticky button below the fold was lifted over the colour row above it.
+		await page.evaluate(() => scrollTo(0, 0));
+		await page.waitForTimeout(300);
+		const fits = await cta.evaluate((el) => el.scrollWidth <= el.clientWidth);
+		expect(fits, 'the label stays inside its button').toBe(true);
+		const b = (await cta.boundingBox())!;
+		const c = (await page.locator(SEL.colourChange).boundingBox())!;
+		expect(b.y >= c.y + c.height || b.y + b.height <= c.y, `button ${b.y}-${b.y + b.height}, swatch ${c.y}-${c.y + c.height}`).toBe(
+			true
+		);
+	} finally {
+		await ctx.close();
+	}
+});

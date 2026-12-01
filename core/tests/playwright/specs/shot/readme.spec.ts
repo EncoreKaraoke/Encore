@@ -59,7 +59,8 @@ test('readme: phone and TV frames', async ({ browser, world }, testInfo) => {
 		const joinPage = await anon.newPage();
 		await joinPage.emulateMedia({ reducedMotion: 'reduce' });
 		await joinPage.goto(`/?room=${encodeURIComponent(world.code)}`);
-		await expect(joinPage.getByText('Theo and Ana are here.')).toBeVisible();
+		// Read out, not shown: the pane draws who is here as their dots (#1468).
+		await expect(joinPage.getByText('Theo and Ana are here.')).toBeAttached();
 		await joinPage.locator(SEL.nameInput).fill('Maya');
 		await pickColour(joinPage, 'End');
 		await expect(joinPage.getByRole('button', { name: SEL.submit })).toBeEnabled();

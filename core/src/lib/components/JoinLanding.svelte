@@ -189,6 +189,10 @@
 	}
 
 	const confirmSentence = $derived(preview ? roomPresenceSentence(preview) : '');
+	// One dot per singer here: the count is authoritative, and a singer with no colour on the preview is a plain dot.
+	const dots = $derived(
+		Array.from({ length: Math.max(0, preview?.presentCount ?? 0) }, (_, i) => preview?.colors?.[i] ?? 'var(--ink-dim)')
+	);
 
 	// Log in (proposal 30 v2): the sheet keeps this phone for the account, then the phone joins as a kept phone does.
 	let AccountSheet = $state<typeof import('$lib/ui/AccountSheet.svelte').default | undefined>();
@@ -211,10 +215,6 @@
 	out of the pane branch, so the bar is one element across both panes. See docs/FRONTEND.md#the-join-screen. -->
 <div class="join-head">
 	<PhoneHeader me={null} />
-	<!-- THE LEDE BELONGS TO THE CODE PANE ONLY: on the identity pane the room sentence is the opening line. -->
-	{#if onCodeStep}
-		<p class="lede">Join the room on the TV to start singing.</p>
-	{/if}
 </div>
 
 <!-- A div, NEVER a second `<main>`: on `/` this renders inside the home route's main (on `/library` there is no main
@@ -229,8 +229,10 @@
 	{#snippet cta()}
 		<div class="submit-slot">
 			<!-- Start singing is filled in the colour you will sing in, inked in that stop's certified on_fill. -->
+			<!-- The label wraps rather than overflow its button at 320 with 200% text (#1635). -->
 			<Button
 				size="blockLg"
+				class="whitespace-normal"
 				disabled={!ctaEnabled}
 				style={ctaEnabled && cardStop ? `background:${cardStop.fill};color:${cardStop.on_fill}` : undefined}
 				onclick={onCodeStep ? () => continueToIdentity() : join}
@@ -310,14 +312,34 @@
 					</p>
 				{:else if pane === 'identity'}
 					<!-- IDENTITY. No code input here: both paths have already taken the code. -->
-					<p class="confirm" role="status">{confirmSentence}</p>
+					<!-- Who is here, as their dots (#1468); the sentence stays for a screen reader. -->
+					<p
+						class="confirm"
+						role="status"
+						style:display="flex"
+						style:flex-wrap="wrap"
+						style:gap="var(--step-8)"
+						style:min-height="20px"
+					>
+						<span class="vh">{confirmSentence}</span>
+						{#each dots as c, i (i)}
+							<span
+								aria-hidden="true"
+								style:width="20px"
+								style:height="20px"
+								style:border-radius="50%"
+								style:background={c}
+							></span>
+						{/each}
+					</p>
 					{@render nameField()}
 
-					<!-- The colour is a suggestion until touched, so it waits behind "change". -->
+					<!-- The colour is a suggestion until touched, so it waits behind its swatch (#1468). -->
 					<button
 						type="button"
 						class="colour"
 						aria-haspopup="dialog"
+						aria-label="Your color, {stopName}: change"
 						onclick={() => {
 							ringMounted = true;
 							flushSync();
@@ -332,7 +354,7 @@
 							style:background={color}
 							aria-hidden="true"
 						></span>
-						<span>Your color <b>{stopName}</b> · change</span>
+						<Icon name="pencil" />
 					</button>
 
 					{#if error}
@@ -345,7 +367,15 @@
 						<!-- A rejected code must NOT leave a blank form: the reason goes directly above the boxes to correct. -->
 						<div class="err" role="alert">{previewError}</div>
 					{/if}
-					<CodeEntry bind:value={typedCode} label="Room code" oncomplete={continueToIdentity} />
+					<!-- The TV's QR, as a mark and not a button: a camera cannot open on this plain-http origin (#1468). -->
+					<div style:display="flex" style:align-items="flex-end" style:gap="var(--step-12)">
+						<div style:flex="1" style:min-width="0">
+							<CodeEntry bind:value={typedCode} label="Room code" oncomplete={continueToIdentity} />
+						</div>
+						<span style:color="var(--ink-dim)" style:padding-bottom="var(--space-sm)">
+							<Icon name="qr" size="2.25em" label="Or scan the QR on the TV" />
+						</span>
+					</div>
 				{/if}
 
 				<!-- None while the room resolves: the card grows when it does, and a button already there would be pushed down. -->
@@ -391,7 +421,6 @@
 		>
 			<ColourRing
 				label="Your color"
-				hint="How you'll spot yourself in the queue and on the TV."
 				taken={preview?.colors ?? []}
 				bind:value={
 					() => color,
@@ -407,13 +436,6 @@
 </div>
 
 <style>
-	/* The lede sits under the bar on the column's gutter, where the card below it starts. */
-	.lede {
-		color: var(--ink-dim);
-		margin: 0;
-		padding: 0 var(--space-4xl);
-		font-size: var(--ph-text-md);
-	}
 	/* `.confirm`, `.err` and `.cta-reason` must stay ordinary elements rather than Field primitives: the e2e selector
 	   contract addresses `.err` as a class on the alerting element and a class handed to a component carries no
 	   scoped rule, and the primitive would dim and shrink the other two. */
@@ -435,16 +457,17 @@
 		font-size: var(--ph-text-md);
 	}
 	/* The card, its heading, the swatch and the ring's dialog are styled inline: CLAIM 13 has little CSS room on /queue. */
-	/* STICKY: with the keyboard up, `interactive-widget=resizes-content` shrinks the layout viewport and the CTA rides
-	   just above the keyboard (at 320x568 it sat 60-118 px under it). The card's fill, and a band of it above, keep the
-	   rows it passes over from showing through. Inert at rest, where the CTA is already on screen. */
+	/* STICKY WHILE TYPING: with the keyboard up, `interactive-widget=resizes-content` shrinks the layout viewport and the
+	   CTA rides just above the keyboard (at 320x568 it sat 60-118 px under it). The card's fill, and a band of it above,
+	   keep the rows it passes over from showing through. At rest it stays in flow, or at 320 with 200% text it covered
+	   the colour row (#1635). */
 	/* The inline card's own gap, so the Spotlight's rows sit as the card's did. */
 	.welcome-body {
 		display: flex;
 		flex-direction: column;
 		gap: var(--step-12);
 	}
-	.submit-slot {
+	.join-main:has(:global(input:focus)) .submit-slot {
 		position: sticky;
 		bottom: 0;
 		background: var(--role-raise);
@@ -466,9 +489,6 @@
 		font-size: var(--type-meta);
 		text-align: start;
 		cursor: pointer;
-	}
-	.colour b {
-		color: var(--ink);
 	}
 	.name-field {
 		display: flex;
