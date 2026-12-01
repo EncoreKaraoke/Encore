@@ -24,8 +24,11 @@
 		back,
 		failed = false,
 		locked = null,
-		children
+		children,
+		doors
 	}: {
+		/** The door rows under the sections, outside the inert panel. */
+		doors?: Snippet;
 		/** Set for anyone but the host: the controls read but do not move, and this names what the host link looks like. */
 		locked?: { hostLink: string } | null;
 		/** Which of the three scopes this route is, read from `$lib/settings-scopes` — the list's one home. */
@@ -70,6 +73,8 @@
 		<div class="panel" inert={locked !== null}>
 			{@render children()}
 		</div>
+		<!-- Navigation, not controls, so never inert: a guest on a locked scope still reaches the others and the stats. -->
+		{#if doors}<div class="panel">{@render doors()}</div>{/if}
 	</main>
 </div>
 

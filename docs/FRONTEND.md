@@ -1826,7 +1826,9 @@ is Sound's last row**, not a section of its own: it was a separate "Sound qualit
 machine scope, and two sections on one page cannot both be headed "Sound". That gives up the adjacency to what it caps
 (`capAboveDefault` compares the room's `maxQualityRank` against the machine's `defaultEngine`/`defaultModel`), so the
 `At or above the server default` line under the field is now the one place that relation is read. The machine scope runs Making karaoke, Lyrics engine, Joining, Re-processing, then
-the `/metrics` door. The You scope runs Keep me (the offer, or the kept section), You, Your nights, then Leaving.
+the Processing stats door. The You scope runs Keep me (the offer, or the kept section), You, Your nights, Leaving,
+then its doors: The party, Party stats, Processing stats. **Every scope's doors sit outside its inert panel**
+(`SettingsScope`'s `doors` snippet), so a guest on a locked scope can still open each one (#1586).
 
 **KEEP ME IS OFFERED, NEVER ASKED.** After a guest's first song (and never before), the You scope opens on one
 ringed Spotlight in their colour, "Keep Ana for next time", with one Keep me button. It comes first so it sits above
@@ -1874,9 +1876,8 @@ THE GAP THIS CREATES, named rather than hidden: the dock is gated on `showChrome
 with `me` arriving from the socket), so on a COLD load of a settings route there is a frame with no dock. PageHeader's
 back anchor covers it — a real `<a>`, so it works before any JS state lands, and it is also the keyboard-reachable
 exit — and every back target names a single real door: You → `/` (or its `?next=`), the room scope → `/`, the
-machine scope → `/settings`. `/metrics` and `/stats` name doors too: `/metrics` goes back to `/settings/server` and
-`/stats` to `/settings`, where both used to go to a bare `/settings` that resolved through the default tab — so
-leaving from the machine scope and tapping back landed on the room scope.
+machine scope → `/settings`. `/metrics` and `/stats` name doors too: `/metrics` goes back to `/settings/you`, where
+every phone has its door, and `/stats` to `/settings`.
 
 That in-section commit has a consequence that is KEPT ON PURPOSE: the You scope's last control is `Leave the room`
 in the Leaving section at its foot. The destructive action is last because last is the end of the scope, after everything a
@@ -2009,9 +2010,10 @@ the server was off", which the page states rather than resolving.
 
 ### Metrics
 
-`/metrics` is the internal processing dashboard, and the host's: anyone else is sent to `/host`
-([the host key](SERVER.md#the-host-key)). It is linked ONLY from the Server tab of settings, so the remote
-and the television never advertise a door most of the room cannot open. What it promises: durations reported as rates wherever a rate is
+`/metrics`, titled Processing stats, is the processing dashboard. Any phone can open it from a Processing stats row
+on You, The party and This machine (#1586), but a guest's reading withholds the host's details
+([SERVER.md](SERVER.md#the-host-key)): no error text, no machine facts, no CSV link, worker ids as "Machine N",
+and the slowest songs without links to their host-only history. The TV never links to it. What it promises: durations reported as rates wherever a rate is
 meaningful (raw seconds do not compare across songs of different lengths), a sample size beside every
 average with small ones labelled, worker state first (with none connected, every timing below is history
 rather than live state), and failed runs excluded from the averages.

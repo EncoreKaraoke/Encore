@@ -789,11 +789,11 @@ test('/api/stats is aggregate-only — no singer identity in the payload', async
 	}
 });
 
-test('/api/metrics and the /api/audit history are the host only, and a guest phone is refused too', async ({
+test('a guest reads /api/metrics without the host details, and the /api/audit history stays the host’s', async ({
 	world
 }) => {
-	// What they expose (worker ids, model and backend names, host details, per-attempt terminal error strings) is
-	// the host's. A guest still gets the song's catalog row from /api/audit, because the song page reads it.
+	// Worker ids, machine facts, per-attempt error strings and the CSV are the host's (#1586); a guest's reading
+	// carries the rest. A guest still gets the song's catalog row from /api/audit, because the song page reads it.
 	const worker = await startFakeWorker(world, { slowMs: 100 });
 	try {
 		const phone = await world.openPhone('P11-posture-b');
@@ -818,7 +818,28 @@ test('/api/metrics and the /api/audit history are the host only, and a guest pho
 			]
 		] as const) {
 			const metricsRes = await get('/api/metrics');
-			expect(metricsRes.status, `${who}: /api/metrics — src/hooks.server.ts`).toBe(403);
+			expect(metricsRes.status, `${who}: /api/metrics`).toBe(200);
+			const view = (await metricsRes.json()) as {
+				host: boolean;
+				workers: { workerId: string; host: unknown; profile: unknown }[];
+				failures: { lastError: string | null }[];
+				slowestProcesses: { mediaId: string }[];
+			};
+			expect(view.host, `${who}: the guest view`).toBe(false);
+			expect(view.workers.length, `${who}: the worker is counted`).toBeGreaterThan(0);
+			for (const w of view.workers) {
+				expect(w.workerId, `${who}: a worker named past its alias`).toMatch(/^Machine \d+$/);
+				expect([w.host, w.profile], `${who}: machine facts`).toEqual([null, null]);
+			}
+			expect(
+				view.failures.every((f) => f.lastError === null),
+				`${who}: error text`
+			).toBe(true);
+			expect(
+				view.slowestProcesses.every((p) => p.mediaId === ''),
+				`${who}: song ids`
+			).toBe(true);
+			expect((await get('/api/metrics?format=csv')).status, `${who}: the CSV`).toBe(403);
 			const audit = (await (await get(`/api/audit/${caroline.id}`)).json()) as Record<string, unknown>;
 			expect(Object.keys(audit), `${who}: /api/audit — src/routes/api/audit/[mediaId]/+server.ts`).toEqual(['media']);
 		}
@@ -1002,7 +1023,7 @@ test('/metrics names the window it counted and declares a partial sample', async
 	);
 	await page.goto('/metrics');
 
-	const main = page.locator('main[aria-label="Processing metrics"]');
+	const main = page.locator('main[aria-label="Processing stats"]');
 	await expect(main.locator('p.note[role="status"]')).toHaveText(
 		'2000 attempts in the last 14 days, across 134 finished songs.'
 	);

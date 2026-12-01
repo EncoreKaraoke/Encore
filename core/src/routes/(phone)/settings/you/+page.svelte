@@ -524,12 +524,20 @@
 			</AlertDialog.Root>
 		</div>
 	</section>
-	<!-- The avatar opens You (#1475), so the room's settings are a door from here. -->
-	<div class="rows doors">
-		<a class="door" href={resolve(SETTINGS_SCOPES.room.href)}>
-			<Icon name="gear" /><span>{SETTINGS_SCOPES.room.label}</span><Icon name="chevron-right" />
-		</a>
-	</div>
+	<!-- The avatar opens You (#1475), so the room's settings and both stats pages are doors from here (#1586). -->
+	{#snippet doors()}
+		<div class="rows doors">
+			<a class="door" href={resolve(SETTINGS_SCOPES.room.href)}>
+				<Icon name="gear" /><span>{SETTINGS_SCOPES.room.label}</span><Icon name="chevron-right" />
+			</a>
+			<a class="door" href={resolve('/stats')}>
+				<Icon name="sparkle" /><span>Party stats</span><Icon name="chevron-right" />
+			</a>
+			<a class="door" href={resolve('/metrics')}>
+				<Icon name="clock" /><span>Processing stats</span><Icon name="chevron-right" />
+			</a>
+		</div>
+	{/snippet}
 </SettingsScope>
 
 <style>

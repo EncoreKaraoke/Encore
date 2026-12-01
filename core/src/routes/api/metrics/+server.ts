@@ -1,5 +1,5 @@
-// GET /api/metrics — INTERNAL processing metrics: per-step durations, end-to-end, per-model cost.
-// Host only (docs/SERVER.md#the-host-key).
+// GET /api/metrics — processing metrics: per-step durations, end-to-end, per-model cost. Any phone may read it; a
+// non-host's reading withholds the host's details, and the CSV is the host's (docs/SERVER.md#the-host-key).
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
@@ -12,6 +12,7 @@ import {
 	attemptsCsv,
 	e2e,
 	failures,
+	forGuest,
 	isAnecdote,
 	perAsrModel,
 	perDevice,
@@ -35,7 +36,9 @@ function clampLimit(raw: string | null): number {
 }
 
 export const GET: RequestHandler = async ({ url, cookies }) => {
-	if (!can({ host: isHost(cookies) }, 'operator:read'))
+	// Any phone may read this (#1586); only the host gets the export and the details `forGuest` withholds.
+	const host = can({ host: isHost(cookies) }, 'operator:read');
+	if (!host && url.searchParams.get('format') === 'csv')
 		return json({ error: 'only the host can open this' }, { status: 403 });
 	const app = getApp();
 	const limit = clampLimit(url.searchParams.get('limit'));
@@ -71,7 +74,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	// Truncation is VISIBLE rather than silent: `clipped` is true when the row backstop actually bit, or any process straddled the window's older edge — either way the operator is told the sample is partial instead of reading a confident number off an incomplete set.
 	const clipped = attempts.length >= limit || processes.some((c) => c.clipped);
 
-	return json({
+	const reading = {
 		// Sample size first and flagged, since it governs how much of the rest means anything — a mean
 		// over two processes renders identically to a mean over two hundred unless something says so.
 		sample: {
@@ -110,5 +113,6 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 			host: w.host ?? null,
 			profile: w.profile ?? null
 		}))
-	});
+	};
+	return json(host ? { host, ...reading } : { host, ...forGuest(reading) });
 };

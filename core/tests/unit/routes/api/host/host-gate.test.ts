@@ -286,17 +286,36 @@ test('the lyrics-fix routes take JSON only, even without the hook', async () => 
 	}
 });
 
-test('the hook gates the metrics ROUTE however its path is spelled, and the route gates itself too', async () => {
+test('the hook gates a host-only ROUTE however its path is spelled', async () => {
 	installApp();
 	const resolve = async () => new Response('route ran');
 	const run = (e: never) => handle({ event: e, resolve } as never);
 	const host = await unlock();
-	// SvelteKit matches every one of these to /api/metrics; the hook keys on that match, not the raw path.
-	for (const path of ['/api/metrics', '/api/%6Detrics', '/%61pi/metrics', '/api/metric%73', '/api/metrics/']) {
-		expect((await run(event(path, 'GET', jar(), undefined, {}, '/api/metrics'))).status, path).toBe(403);
-		expect(await (await run(event(path, 'GET', host, undefined, {}, '/api/metrics'))).text(), path).toBe('route ran');
+	// SvelteKit matches every one of these to /api/library/sizes; the hook keys on that match, not the raw path.
+	for (const path of ['/api/library/sizes', '/api/%6Cibrary/sizes', '/%61pi/library/sizes', '/api/library/sizes/']) {
+		expect((await run(event(path, 'GET', jar(), undefined, {}, '/api/library/sizes'))).status, path).toBe(403);
+		expect(await (await run(event(path, 'GET', host, undefined, {}, '/api/library/sizes'))).text(), path).toBe(
+			'route ran'
+		);
 	}
-	expect((await getMetrics(event('/api/metrics', 'GET', jar()))).status).toBe(403);
+});
+
+test('/api/metrics answers a guest with the guest reading, and keeps its CSV for the host (#1586)', async () => {
+	const app = installApp() as Record<string, unknown>;
+	app.workers = { list: () => [] };
+	const resolve = async () => new Response('route ran');
+	const run = (e: never) => handle({ event: e, resolve } as never);
+	// The hook no longer stands in front of it: the route decides.
+	expect(await (await run(event('/api/metrics', 'GET', jar(), undefined, {}, '/api/metrics'))).text()).toBe(
+		'route ran'
+	);
+	const guest = await getMetrics(event('/api/metrics', 'GET', jar()));
+	expect(guest.status).toBe(200);
+	expect(((await guest.json()) as { host: boolean }).host).toBe(false);
+	expect((await getMetrics(event('/api/metrics?format=csv', 'GET', jar()))).status).toBe(403);
+	const host = await unlock();
+	expect((await getMetrics(event('/api/metrics', 'GET', host))).status).toBe(200);
+	expect((await getMetrics(event('/api/metrics?format=csv', 'GET', host))).status).toBe(200);
 });
 
 test('every unsafe method on every path is checked, so an encoded or unmatched path skips nothing', async () => {

@@ -616,9 +616,11 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
 - **Route auth posture, per method.** `POST /api/join` is necessarily ungated, since it is how a session is
   acquired, and `POST /api/host` is how the host's is. `GET` on `/api/library`, `/api/search`, `/api/stats`,
   `/api/thumb`, `/api/room-preview`, `/api/settings` and `/api/host` is ungated; `GET /api/audit/[mediaId]`
-  answers anyone with the song's catalog row and the host with its history. HOST-ONLY: `PUT /api/settings`,
-  `PUT /api/settings/room`, `GET /api/metrics`, `POST /api/delete-media`, `POST /api/lyrics-reselect`, the three
-  [lyrics-fix](#lyrics-fixes) routes, `DELETE /api/host`, `POST /api/host/people/reset`, and the `/metrics`,
+  answers anyone with the song's catalog row and the host with its history. `GET /api/metrics` and the `/metrics`
+  page answer anyone (#1586), but a non-host's reading (`forGuest`) has no raw error text, no machine facts, worker
+  ids as "Machine N" and no song or job ids, and its CSV is the host's. HOST-ONLY: `PUT /api/settings`,
+  `PUT /api/settings/room`, `GET /api/metrics?format=csv`, `POST /api/delete-media`, `POST /api/lyrics-reselect`,
+  the three [lyrics-fix](#lyrics-fixes) routes, `DELETE /api/host`, `POST /api/host/people/reset`, and the
   `/metrics/[mediaId]` and `/admin` pages; the song page offers the
   lyrics re-pick to the host alone. Everything that mutates a caller's own record or queues work is
   session-gated: `POST /api/process` stays a singer's, because picking a song to sing is the party.
@@ -1609,7 +1611,8 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   JSON columns left out. A cell starting with `=`, `+`, `-` or `@` gets a leading `'`, since error text comes
   from tools we don't control and a spreadsheet would run it as a formula. It shares the page's row
   backstop (`limit`, 2,000 by default), newest first. When the cap is hit, the file is named
-  `encore-attempts-<days>d-newest-<limit>.csv`. Gating `/metrics` and this route is proposal 30's host key.
+  `encore-attempts-<days>d-newest-<limit>.csv`. This export is the host's (proposal 30's host key); `/metrics`
+  itself is open to every phone, with the details above withheld from a guest (#1586).
 
 ### The dead turn
 

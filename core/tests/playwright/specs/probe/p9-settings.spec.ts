@@ -16,7 +16,8 @@
 // isolation.
 //
 // SECTION 7 IS THE BLAST RADIUS. p9's security section reported the guest-is-a-host findings; proposal 30 closed
-// them, so they are asserted CLOSED here: a joined guest cannot write settings or read /api/metrics, a page on
+// them, so they are asserted CLOSED here: a joined guest cannot write settings or read /api/metrics past its guest
+// view (#1586), a page on
 // another site cannot write or open a socket, and a role=worker socket without core's token (the one core makes
 // on first boot, #1196) is refused. Every settings write elsewhere goes through the
 // host key (`hostCookie`), which is what the boot link hands the host.
@@ -528,9 +529,13 @@ test('a page on another site can neither write with the host cookie nor open a s
 test('the operator JSON is the host only, and the worker socket is open by design without a token', async ({
 	world
 }) => {
-	// (a) /api/metrics reveals worker ids, model names and error strings: the host's.
+	// (a) /api/metrics answers anyone (#1586), but worker ids, machine facts, error strings and the CSV are the host's.
 	const metrics = await api(world.baseURL, 'GET', '/api/metrics');
-	expect(metrics.status, '/api/metrics refuses a cookieless caller — src/hooks.server.ts').toBe(403);
+	expect(metrics.status, 'a cookieless caller reads the guest view — routes/api/metrics/+server.ts').toBe(200);
+	const guestView = metrics.body as { host: boolean; workers: { host: unknown; profile: unknown }[] };
+	expect(guestView.host).toBe(false);
+	expect(guestView.workers.every((w) => w.host === null && w.profile === null)).toBe(true);
+	expect((await api(world.baseURL, 'GET', '/api/metrics?format=csv')).status, 'the CSV is the host’s').toBe(403);
 
 	// (b) /api/audit/[mediaId]: the attempt history and its errors are the host's; anyone gets the catalog row.
 	const someone = await world.awaitDemoTrack('caroline');
@@ -610,6 +615,7 @@ function rawRequest(
 
 // Every spelling of a gated path a browser or a client can send: percent-encoded letters and slashes, double
 // encoding, mixed case, a trailing slash, an empty segment and dot segments.
+// /api/metrics answers anyone with the guest view (#1586), so for it the gate is what a non-host reading leaves out.
 const METRICS_SPELLINGS = [
 	'/api/metrics',
 	'/api/%6Detrics',
@@ -622,18 +628,10 @@ const METRICS_SPELLINGS = [
 	'/api/./metrics',
 	'/api/x/../metrics',
 	'/api%2Fmetrics',
-	'/api/%256Detrics',
-	'/api/metrics?format=csv'
+	'/api/%256Detrics'
 ];
-const PAGE_SPELLINGS = [
-	'/metrics',
-	'/%6Detrics',
-	'/metrics/',
-	'/%61dmin',
-	'/admin/',
-	'/x/../admin',
-	'/metrics/%2E%2E/admin'
-];
+const CSV_SPELLINGS = ['/api/metrics?format=csv', '/api/%6Detrics?format=csv', '/api/metrics/?format=csv'];
+const PAGE_SPELLINGS = ['/metrics/m1', '/%6Detrics/m1', '/%61dmin', '/admin/', '/x/../admin', '/metrics/%2E%2E/admin'];
 const SIZES_SPELLINGS = [
 	'/api/library/sizes',
 	'/api/library/%73izes',
@@ -653,8 +651,12 @@ test('no spelling of a gated path reaches it without the host key', async ({ wor
 		const headers: Record<string, string> = cookie ? { cookie } : {};
 		for (const path of METRICS_SPELLINGS) {
 			const r = await rawRequest(world.baseURL, 'GET', path, headers);
+			expect(r.text, `${who} GET ${path} got the host's reading`).not.toContain('"host":true');
+		}
+		for (const path of CSV_SPELLINGS) {
+			const r = await rawRequest(world.baseURL, 'GET', path, headers);
 			expect(r.status, `${who} GET ${path} — ${r.text.slice(0, 80)}`).not.toBe(200);
-			expect(r.text, `${who} GET ${path} leaked the metrics`).not.toContain('"workers"');
+			expect(r.text, `${who} GET ${path} leaked the CSV`).not.toContain('jobId');
 		}
 		for (const path of PAGE_SPELLINGS) {
 			const r = await rawRequest(world.baseURL, 'GET', path, headers);
@@ -667,7 +669,8 @@ test('no spelling of a gated path reaches it without the host key', async ({ wor
 		}
 	}
 	// The host still gets the real thing, so the refusals above are the gate and not a broken route.
-	expect((await rawRequest(world.baseURL, 'GET', '/api/%6Detrics', { cookie: host })).status).toBe(200);
+	expect((await rawRequest(world.baseURL, 'GET', '/api/%6Detrics', { cookie: host })).text).toContain('"host":true');
+	expect((await rawRequest(world.baseURL, 'GET', '/api/metrics?format=csv', { cookie: host })).status).toBe(200);
 	expect((await rawRequest(world.baseURL, 'GET', '/api/library/%73izes', { cookie: host })).text).toContain(
 		'totalBytes'
 	);
