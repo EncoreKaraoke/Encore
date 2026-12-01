@@ -105,9 +105,9 @@ export const SEL = {
 	npStripWho: '.dock .strip .who',
 	/** With a queue but nothing playing: "Ready when you are", "Making karaoke…", or why no karaoke is coming. */
 	npStripStatus: '.dock .strip .status',
-	/** THE TRANSPORT IS IN THE QUEUE SHEET'S HEAD since #1475 (`transportTap` in actors.ts opens it).
-	 *  Play/pause is its one filled key; with nothing playing, the only Play is the strip's (`npStripPlay`). */
-	npPlayPause: '.now-tp .tp-btn.primary, .dock .strip .btn.play',
+	/** THE TRANSPORT IS IN THE QUEUE SHEET'S HEAD since #1475 (`transportTap` in actors.ts opens it), and on your own
+	 *  song in your card on /queue (#1558), its middle key. With nothing playing, the only Play is the strip's. */
+	npPlayPause: '.now-tp .tp-btn.primary, .dock .strip .btn.play, .deck.up [aria-label="Playback"] > :nth-child(2)',
 	/** THREE buttons, in source order: restart, play/pause, skip. */
 	npTransport: '.now-tp .tp-btn',
 	/** "Ready when you are" with nothing playing: the strip's one transport key, in the Cheer key's slot. */
@@ -118,8 +118,9 @@ export const SEL = {
 	npStripLive: '.dock .strip .who, .dock .strip .status',
 	/** The whole metadata block is the link to /queue, so the target is the width the transport leaves. */
 	npStripLink: '.dock .strip a[href="/queue"]',
-	/** The dock's grab handle: a tap or an upward swipe opens the Queue sheet (#1475). */
-	sheetKey: '.dock .strip .grab',
+	/** The Queue sheet's handle is the dock's card (#1558): a tap on its now-line, which carries `aria-expanded`, or a
+	 *  swipe up anywhere on the card opens the sheet. */
+	sheetKey: '.dock .strip a.meta',
 	/** The Queue sheet: its head (what is playing, clock, transport), then the Queue. */
 	queueSheet: '#queue-sheet',
 	/* ── /queue ───────────────────────────────────────────────────────────────

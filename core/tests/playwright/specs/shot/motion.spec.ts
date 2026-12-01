@@ -388,7 +388,8 @@ async function drain(phone: Page): Promise<void> {
 	await openQueue(phone);
 	// Skip is in the Queue sheet's head (#1475), which renders only with a song on.
 	if ((await phone.locator(SEL.npStripTitle).count()) > 0) await openSheet(phone);
-	const skip = phone.getByRole(SEL.skip.role, { name: SEL.skip.name }).first();
+	// The sheet's own: on this phone's song its card under the sheet has a Skip too (#1558).
+	const skip = phone.locator(SEL.queueSheet).getByRole(SEL.skip.role, { name: SEL.skip.name }).first();
 	for (let i = 0; i < 5 && (await skip.isVisible()); i++) {
 		await skip.click();
 		await phone.waitForTimeout(SETTLE_MS + 250);

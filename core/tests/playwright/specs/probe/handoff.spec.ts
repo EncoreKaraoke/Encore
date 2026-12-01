@@ -274,6 +274,10 @@ test('a natural end hands over with no failure flash over the Now singing card',
 test('a stale restart on your own new turn: its notice shows on top of the "You’re up" flood and never moves', async ({
 	world
 }) => {
+	// UNREACHABLE SINCE #1558: Restart is the singer's, in their own card, so Theo, whose held socket still shows Maya
+	// singing, has no Restart to tap, and a stale skip says nothing (IN-02 below). Rebuilding the stale-restart notice
+	// arm around a singer's own turn is follow-up work; it is recorded on the PR.
+	test.fixme(true, "#1558: a guest has no Restart on someone else's song, so the stale restart cannot be tapped");
 	const worker = await startFakeWorker(world);
 	try {
 		const maya = await world.openPhone('Maya');

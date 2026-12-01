@@ -1,5 +1,5 @@
-/** A vertical swipe on ONE handle (#1475): the dock's grab handle opens the Queue sheet, the sheet's closes it. Only
- *  the handle listens, so a drag anywhere else on the dock or the page opens nothing (CLAIM 3). */
+/** A vertical swipe on ONE handle: the dock's card opens the Queue sheet (#1558), the sheet's grabber closes it.
+ *  Only those listen, so a drag on the page opens nothing (CLAIM 3). */
 
 /** A swipe travels at least this far; anything shorter is a tap, which the handle's own click answers. */
 export const SWIPE_PX = 32;
@@ -18,7 +18,8 @@ export function swipe(node: HTMLElement, handlers: { up?: () => void; down?: () 
 		// A touch swipe fires no click after it, so the flag from the last one ends at the next press.
 		swallow = false;
 		start = { x: e.clientX, y: e.clientY, id: e.pointerId };
-		node.setPointerCapture?.(e.pointerId);
+		// No pointer capture (#1558): it would send a tap on the card's heart to the card. The release is read on the
+		// window instead, so a mouse let go outside the handle still settles.
 	};
 	const up = (e: PointerEvent) => {
 		if (!start || e.pointerId !== start.id) return;
@@ -34,15 +35,17 @@ export function swipe(node: HTMLElement, handlers: { up?: () => void; down?: () 
 		e.stopImmediatePropagation();
 		e.preventDefault();
 	};
+	const cancel = () => (start = null);
 	node.addEventListener('pointerdown', down);
-	node.addEventListener('pointerup', up);
-	node.addEventListener('pointercancel', () => (start = null));
+	window.addEventListener('pointerup', up);
+	window.addEventListener('pointercancel', cancel);
 	node.addEventListener('click', click, true);
 	return {
 		update: (next: typeof handlers) => void (handlers = next),
 		destroy: () => {
 			node.removeEventListener('pointerdown', down);
-			node.removeEventListener('pointerup', up);
+			window.removeEventListener('pointerup', up);
+			window.removeEventListener('pointercancel', cancel);
 			node.removeEventListener('click', click, true);
 		}
 	};

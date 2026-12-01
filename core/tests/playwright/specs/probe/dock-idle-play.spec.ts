@@ -69,7 +69,8 @@ test('idle with a ready song: the dock offers Play alone in the Cheer key slot, 
 	await openQueue(maya);
 	await openSheet(maya);
 	await maya.waitForTimeout(SETTLE_MS + 200);
-	await maya.getByRole('button', { name: 'Skip', exact: true }).focus();
+	// The sheet's own Skip: on /queue Maya's card, under the sheet, has hers too (#1558).
+	await maya.locator(SEL.queueSheet).getByRole('button', { name: 'Skip', exact: true }).focus();
 	await maya.keyboard.press('Enter');
 	await expect(maya.locator(SEL.queueNowCard)).toHaveCount(0, { timeout: 10_000 });
 	await expect(maya.locator(`${SEL.npStripLink}:focus`), 'focus after the last Skip').toHaveCount(1);
@@ -86,6 +87,7 @@ test("the Queue sheet's head names its keys as one group", async ({ world }) => 
 	await queueReady(maya, 'caroline');
 	await openQueue(maya);
 	await openSheet(maya);
-	const group = maya.getByRole('group', { name: 'Playback' });
-	await expect(group.getByRole('button')).toHaveCount(3);
+	// Pause and Skip, for everyone (#1558): Restart is the singer's, in their card on the Queue.
+	const group = maya.locator(SEL.queueSheet).getByRole('group', { name: 'Playback' });
+	await expect(group.getByRole('button')).toHaveCount(2);
 });

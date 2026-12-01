@@ -333,7 +333,11 @@ test('a queued song reaches both phones in one rotation, and skip advances it', 
 		// ENDING, with no skip involved. Proved: with `skip` gutted in the player, a generous window passed this
 		// test in 19s on the song's own ending. The transport is in the Queue sheet's head (#1475).
 		await openSheet(maya);
-		await maya.getByRole('button', { name: /^Pause$/ }).click();
+		// The sheet's own: on /queue Maya's card, under it, has her Pause too (#1558).
+		await maya
+			.locator(SEL.queueSheet)
+			.getByRole('button', { name: /^Pause$/ })
+			.click();
 		await expect(
 			tv.locator(SEL.lowerThird),
 			`the TV never named who is singing once playback started\n\n${worker.log()}`

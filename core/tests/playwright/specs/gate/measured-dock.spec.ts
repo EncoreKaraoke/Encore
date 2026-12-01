@@ -65,6 +65,9 @@ const SHEET_MACHINERY = [
  * tap: at rest it reads `aria-expanded="false"` and is not counted, and the drag below must leave it that way.
  */
 const EXPAND_AFFORDANCES = '[aria-expanded="true"], [data-state], [role="dialog"], [draggable="true"], #np-panel';
+/** The card's bottom inset (#1558): the strip is a mini-player card floating `--space-sm` above the screen's edge, so
+ *  the dock is the card plus that gap and nothing else. */
+const CARD_INSET = 8;
 interface DockReading {
 	/** Named so a firing non-vacuity floor can list the states the drive did reach. */
 	state: string;
@@ -316,8 +319,8 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 			.toBe(true);
 		expect
 			.soft(
-				Math.abs((atRest.stripHeight ?? Number.NaN) - atRest.dockRectHeight) <= 1,
-				'CLAIM 3 at rest the dock is the strip, its one row (no tab bar since #1475): ' +
+				Math.abs((atRest.stripHeight ?? Number.NaN) + CARD_INSET - atRest.dockRectHeight) <= 1,
+				'CLAIM 3 at rest the dock is the strip, its one row (no tab bar since #1475), and the card inset (#1558): ' +
 					`strip ${(atRest.stripHeight ?? Number.NaN).toFixed(2)}px against a dock of ${atRest.dockRectHeight.toFixed(2)}px`
 			)
 			.toBe(true);
@@ -451,8 +454,8 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 		// The container is exactly its one row, the strip: a gap or a second row is a defect only this arm sees.
 		expect
 			.soft(
-				Math.abs((live.stripHeight ?? Number.NaN) - live.dockRectHeight) <= 1,
-				'CLAIM 3 the dock is exactly the strip — no gap and no second row: ' +
+				Math.abs((live.stripHeight ?? Number.NaN) + CARD_INSET - live.dockRectHeight) <= 1,
+				'CLAIM 3 the dock is exactly the strip and its card inset — no other gap and no second row: ' +
 					`strip ${(live.stripHeight ?? Number.NaN).toFixed(2)}px against a dock of ${live.dockRectHeight.toFixed(2)}px`
 			)
 			.toBe(true);
@@ -598,34 +601,50 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 					'pans the document, which is correct and is evidence nothing captured it)'
 			)
 			.toBe(true);
+		// THE CARD IS THE QUEUE SHEET'S HANDLE (#1558): the swipe up opens that one dialog, and nothing else. The
+		// now-line's `aria-expanded="true"` is the one affordance in the dock; the drawer machinery stays absent.
+		const sheets = await page.locator(SEL.queueSheet).count();
 		expect
 			.soft(
-				afterDrag.expandAffordances === 0 && afterDrag.sheetMachinery === 0,
-				'CLAIM 3 no sheet appeared DURING the gesture either — the drag opened nothing that a resting read would ' +
-					`miss: ${afterDrag.expandAffordances} expand affordance(s) and ${afterDrag.sheetMachinery} sheet element(s) ` +
-					'after the drag'
+				afterDrag.expandAffordances === 1 && afterDrag.sheetMachinery === 0 && sheets === 1,
+				'CLAIM 3 the drag on the card opened the Queue sheet and nothing else: ' +
+					`${afterDrag.expandAffordances} expand affordance(s) in the dock, ${afterDrag.sheetMachinery} drawer ` +
+					`element(s) and ${sheets} Queue sheet(s) after the drag`
 			)
 			.toBe(true);
+		if (sheets) {
+			await page.keyboard.press('Escape');
+			await page
+				.locator(SEL.queueSheet)
+				.waitFor({ state: 'detached', timeout: 15_000 })
+				.catch(() => {});
+		}
 	}
 
 	/* THE ONE DISCLOSURE (#1475) needs a song on, which this state has not: probe/dock-panel.spec.ts taps it open and
 	   pins --dock-h unchanged. Here the drag arms above are what keep it from opening by any other road. */
 
 	/* ── STATE E — EVERY SCROLLING COLUMN ────────────────────────────────────────────────────────────────────
-	   The strip's ONE action is exercised FIRST, and the /queue visit is reached THROUGH it: "the strip cannot be
-	   expanded" is cheap to satisfy by breaking the strip entirely, so asserting in the same breath that its link
-	   still navigates is what makes the inertness meaningful rather than merely true. Measured: the click lands on
-	   /queue with --dock-h unchanged at 91px. */
+	   The strip's ONE action is exercised FIRST: "the dock does not move" is cheap to satisfy by breaking the strip
+	   entirely, so asserting in the same breath that its tap still opens the Queue sheet is what makes the inertness
+	   meaningful rather than merely true. */
 	/* GUARDED BY A COUNT for the same reason `boundingBox` above is: `click()` auto-waits, so on a tree with no
 	   strip it eats the whole remaining test budget and every arm after this point goes unreported. When the strip
 	   is absent the drive falls back to `goto`, so State E still measures five surfaces and the arms that named the
 	   missing strip are the ones that speak. */
-	const linkClicked = (await page.locator(SEL.npStripLink).count()) > 0;
+	// The line's one action (#1558) is the Queue sheet: a tap opens it where you are. Then /queue by URL, as no tap
+	// leads there any more.
+	let linkClicked = (await page.locator(SEL.npStripLink).count()) > 0;
 	if (linkClicked) {
 		await page.locator(SEL.npStripLink).first().click();
-	} else {
-		await page.goto('/queue');
+		linkClicked = await page
+			.locator(SEL.queueSheet)
+			.waitFor({ state: 'visible', timeout: 15_000 })
+			.then(() => true)
+			.catch(() => false);
+		await page.keyboard.press('Escape');
 	}
+	await page.goto('/queue');
 	// Both waits softened for the reason given at the add: the arm below reads the pathname, so a link that goes
 	// nowhere must be REPORTED rather than abort the drive.
 	await page.waitForURL(/\/queue$/, { timeout: 15_000 }).catch(() => {});
@@ -648,7 +667,7 @@ test('CLAIM 3 the dock publishes its measured height, spells the safe-area inset
 			.soft(
 				linkClicked && queueRest.path === '/queue' && queueRest.dockVar === live.dockVar,
 				"CLAIM 3 the strip's one action still WORKS — inert is not the same as broken: " +
-					`${linkClicked ? `clicking ${SEL.npStripLink}` : `NO ${SEL.npStripLink} to click, so the drive used goto and`} ` +
+					`${linkClicked ? `a tap on ${SEL.npStripLink} opened the Queue sheet, and` : `${SEL.npStripLink} opened no Queue sheet; the drive`} ` +
 					`landed on ${queueRest.path} with --dock-h "${live.dockVar}" → "${queueRest.dockVar}"`
 			)
 			.toBe(true);

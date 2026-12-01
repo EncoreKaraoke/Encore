@@ -363,7 +363,8 @@ async function driveFourPlays(world: World, phoneA: Page): Promise<number> {
 	// written off `nowplaying:changed`, and that frame's entry id is both the settled signal and the thing being
 	// counted. The old probe slept 400ms per step and hoped.
 	await openSheet(phoneA);
-	const skip = phoneA.getByRole(SEL.skip.role, { name: SEL.skip.name }).first();
+	// The sheet's own: on the singer's song their card under it has a Skip too (#1558).
+	const skip = phoneA.locator(SEL.queueSheet).getByRole(SEL.skip.role, { name: SEL.skip.name }).first();
 	for (const nth of [2, 3, 4]) {
 		/* PAST THE STRIP'S SETTLE WINDOW (`$lib/transport-target`): for SETTLE_MS after the song on the strip
 		   changes, its skip still names the song before, so the server drops a back-to-back skip as stale — by
@@ -1100,8 +1101,8 @@ test('/stats restores its scroll offset on Back, because it ships with the docum
 	await page.evaluate((y) => window.scrollTo(0, y), target);
 	await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(target);
 
-	// The dock's now-line, the one in-app link off /stats (no tab bar since #1475).
-	await page.locator(SEL.npStripLink).first().click();
+	// A client-side route off /stats: the now-line opens the sheet since #1558.
+	await openQueue(page);
 	await expect(page).toHaveURL(/\/queue$/);
 	await page.goBack();
 	await expect

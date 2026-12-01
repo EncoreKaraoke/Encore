@@ -21,7 +21,8 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue, openSheet } from '../../world/actors';
+// The transport (#1558): your card's keys on your song, Restart with them; the Queue sheet's head otherwise.
+import { openBrowseFromHome, openQueue, openSheet, transportTap } from '../../world/actors';
 import {
 	awaitMaster,
 	readMaster,
@@ -71,13 +72,6 @@ async function awaitPlayhead(tv: Page, seconds: number): Promise<void> {
 		})
 		.toBeGreaterThan(seconds);
 }
-
-/** In the Queue sheet's head (#1475); `stage` leaves every phone with it open. */
-const transport = {
-	playPause: (page: Page) => page.locator(SEL.npPlayPause),
-	restart: (page: Page) => page.getByRole(SEL.restart.role, { name: SEL.restart.name }),
-	skip: (page: Page) => page.getByRole(SEL.skip.role, { name: SEL.skip.name })
-};
 
 interface Stage {
 	worker: Awaited<ReturnType<typeof startFakeWorker>>;
@@ -162,7 +156,7 @@ test('T1a/T1b/T3 · pause stops the master, holds the playhead, and the server s
 	try {
 		await awaitPlayhead(tv, 1.5);
 		const beforePause = await awaitMaster(tv);
-		await transport.playPause(phone).click();
+		await transportTap(phone, 'playPause');
 		await tv.waitForTimeout(800);
 		const afterPause = await awaitMaster(tv);
 		expect(
@@ -199,7 +193,7 @@ test('T4 · both phones anchor their progress to the same paused position', asyn
 	const [phone1, phone2] = phones as [Page, Page];
 	try {
 		await awaitPlayhead(tv, 1.5);
-		await transport.playPause(phone1).click();
+		await transportTap(phone1, 'playPause');
 		const afterPause = await awaitMaster(tv);
 		const srv = await serverPlayback(world.baseURL);
 		// ONTO /queue FIRST, both of them: the elapsed readout is spelled on the now-playing card and nowhere else
@@ -233,12 +227,12 @@ test('T1c/T1d · resume picks up where the pause left off', async ({ world }) =>
 	const { worker, phones, tv } = await stage(world);
 	const phone = phones[0]!;
 	try {
-		await transport.playPause(phone).click();
+		await transportTap(phone, 'playPause');
 		await tv.waitForTimeout(800);
 		const afterPause = await awaitMaster(tv);
 		expect(afterPause.paused, 'the pause must land before the resume can be measured').toBe(true);
 
-		await transport.playPause(phone).click();
+		await transportTap(phone, 'playPause');
 		await tv.waitForTimeout(1600);
 		const afterResume = await awaitMaster(tv);
 		expect(afterResume.paused, `T1c: paused=${afterResume.paused}`).toBe(false);
@@ -319,7 +313,7 @@ test('T7 · restart snaps the playhead to 0 and keeps decoding', async ({ world 
 			})
 			.toBeGreaterThan(2.5);
 		const beforeRestart = await awaitMaster(tv);
-		await transport.restart(phone).click();
+		await transportTap(phone, 'restart');
 		await tv.waitForTimeout(600);
 		const afterRestart = await awaitMaster(tv);
 		expect(
@@ -347,7 +341,7 @@ test('T1e/T1f · skip advances to the next song and that song decodes', async ({
 	const phone = phones[0]!;
 	try {
 		const preSkip = await awaitMaster(tv);
-		await transport.skip(phone).click();
+		await transportTap(phone, 'skip');
 		// The swap is a server broadcast plus a slot reassignment; poll for the new src rather than dwelling.
 		await expect
 			.poll(async () => (await readMaster(tv))?.src ?? '', {
@@ -420,7 +414,7 @@ test('T6 · skipping the last song returns the server to no-current', async ({ w
 		for (let i = 0; i < 6; i++) {
 			const { state } = await serverPlayback(world.baseURL);
 			if (!state.currentEntryId) break;
-			await transport.skip(phone).click();
+			await transportTap(phone, 'skip');
 			await tv.waitForTimeout(1200);
 		}
 		const srv = await serverPlayback(world.baseURL);
@@ -446,7 +440,7 @@ test('T5 · there is NO transport at all when there is nothing to play', async (
 		for (let i = 0; i < 6; i++) {
 			const { state } = await serverPlayback(world.baseURL);
 			if (!state.currentEntryId) break;
-			await transport.skip(phone).click();
+			await transportTap(phone, 'skip');
 			await tv.waitForTimeout(1200);
 		}
 		expect((await serverPlayback(world.baseURL)).state.currentEntryId, 'the room must be drained first').toBeNull();

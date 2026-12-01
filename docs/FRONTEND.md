@@ -509,13 +509,15 @@ are authored. The rules below are the ones an innocent edit breaks.
 
 `src/lib/ui/NowPlayingStrip.svelte` is a fixed-height strip with **no open state of its own**: no snap array, no
 geometry read. **Since redesign step 4 it is a now-line, not a remote** (an owner ruling): it says who is
-singing what, or what the queue waits on, and keeps the Cheer key, while pause, restart and skip are in the Queue
-sheet's head ([The Queue sheet](#the-queue-sheet)), which its last key, the grab handle, opens. Its one transport key is Play, in the Cheer key's slot, only with nothing playing and a song that
+singing what, or what the queue waits on, and keeps the Cheer key, while the transport is in the Queue sheet
+([The Queue sheet](#the-queue-sheet)), which a tap on the now-line or a swipe up on the card opens: Pause and Skip in
+its compact head for everyone, and on your own song your card holds the clock, Restart, Pause and Skip (#1558). Its
+one transport key is Play, in the Cheer key's slot, only with nothing playing and a song that
 can start: the server starts the next song itself on any queue change or finished karaoke, but a room left idle
 with a ready queue (a restart) waits for that tap. When the song starts, focus on Play moves to the Cheer key (or to
-the link, on your own song) rather than falling to `<body>`. It is Spotlight chrome: ink on `--role-ground` under
-one `--role-rule`, with the tab bar on the same ground and no fill of its own. The guiding track, the vocal range and
-key shift are on the singer's own card on `/queue`; the clock is in the Queue sheet's head.
+the link, on your own song) rather than falling to `<body>`. It is a mini-player card (#1558): `--card`, inset from
+the screen's edges by the dock's padding, with a grabber on its top edge. The guiding track, the vocal range and key
+shift are on the singer's own card on `/queue`.
 
 **With the keyboard up the dock is a 3 px progress line (#1475).** `src/lib/keyboard.ts` reads it as a text field
 in focus AND `visualViewport` shrunk, never either alone: the visible height has lost a fifth of its tallest at this
@@ -993,8 +995,9 @@ it is `WsClient`'s liveness watchdog and its `offline` listener — without them
   (what you sang and saved, in your last key). Typing searches everything whichever chip is pressed, and the chips
   step aside for the result groups, as in the mockup's search frame; clearing the box comes back to the chip. The
   chip resets to Ready on each visit. `/library` answers 307 to `/` for old links.
-- **The Queue** is [the sheet](#the-queue-sheet) the dock opens on a tap or an upward swipe of its grab handle, from
-  any page. `/queue` is still a page (the now-line links to it, and Pick another lands there), and its header
+- **The Queue** is [the sheet](#the-queue-sheet) the dock's card opens on a tap or an upward swipe, from any page.
+  `/queue` is still a page (the now-line's `href`, for a phone without the sheet's chunk, and Pick another lands
+  there), and its header
   carries a back arrow to Songs, because no bar under it does.
 - **You** is behind the avatar in [the phone header](#the-phone-header); the room's settings are a door from You.
 
@@ -1087,10 +1090,14 @@ Beating that wants a settled-state read on the link, applied to all three at onc
 ### The Queue sheet
 
 **The dock is the one place that says what is playing (#1475, an owner ruling).** `/queue` has no Now row: your card,
-then the list. A tap on the dock's grab handle (its last key, a 44 px key with the Queue's list mark, a chevron down while the sheet is open), or an upward swipe on it, opens the
-Queue sheet, `src/lib/ui/QueueSheet.svelte`, over the page and above the dock: its head is the song, the singer, a
-progress bar and the clock, and the transport; under it is the Queue page itself (your card, the list, reorder),
-rendered whole, so the sheet never re-implements a turn. On `/queue` the sheet is the head alone. It is a history
+then the list. The dock is a mini-player card (#1558): inset from the screen's edges, floating over the page, with a
+grabber on its top edge and no key of its own for the sheet. A tap on its now-line, or a swipe up anywhere on the
+card, opens the Queue sheet, `src/lib/ui/QueueSheet.svelte`, from the bottom edge over the page and the card (it
+rises, unless Reduce Motion is on): its compact head is the song, the singer, Pause and Skip, a progress bar and the
+clock; under it is the Queue page itself (your card, the list, reorder), rendered whole, so the sheet never
+re-implements a turn. While you are on deck your card comes first and the head sits under it; when your song starts
+the head folds away (at once under Reduce Motion) and your card grows its rail, clock, Restart, Pause and Skip in
+place. On `/queue` the sheet is the head alone. It is a history
 entry (`pushState`, `page.state.queueSheet`), so Back closes it, as do a swipe down on its own handle, Escape, a tap
 on the scrim, the handle again, and the keyboard coming up. Both chunks load on the first open, so no tab's first
 load pays for them; if they cannot load, the handle goes to `/queue`.
@@ -1100,8 +1107,8 @@ under a drag and covered the page, so a drag anywhere else on the dock or the pa
 `probe/dock-sheet.spec.ts` drags the now-line and the page and asserts the sheet stays shut, and CLAIM 3 drags the
 strip and asserts nothing is open.
 
-**The transport** is restart, play/pause and skip, three 44 px keys in one `Playback` group, for every phone, as the
-Now row had them; play/pause is the one accent fill. They go through the phone layout's `transport()` and tap target,
+**The transport** is Pause and Skip in the head for every phone, and Restart, Pause and Skip on the singer's own
+card (#1558), each a 44 px key in a `Playback` group. They go through the phone layout's `transport()` and tap target,
 so the dropped-command notice and the settle window are unchanged. **The host's bar seeks** (a range input, one `seek`
 command naming the song on release); a guest's is a read-only bar. When the last Skip takes the head away, focus that
 fell to `<body>` goes to the dock's now-line link. With nothing playing but a song ready, the only Play is the strip's,

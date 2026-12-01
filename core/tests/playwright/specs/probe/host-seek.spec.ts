@@ -4,7 +4,7 @@
 import type { WebSocket as PwSocket } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
-import { queueReady, readySong } from '../../world/actors';
+import { openSheet, queueReady, readySong } from '../../world/actors';
 import { TEST_HOST_KEY } from '../../world/core';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 
@@ -35,7 +35,7 @@ test('a phone that unlocks the host key mid-session seeks from the Queue sheet a
 		// The unlock redialled: a second room socket, with no page load in between.
 		await expect.poll(() => sockets.length).toBeGreaterThanOrEqual(2);
 
-		await theo.getByRole('button', { name: 'Queue', expanded: false }).click();
+		await openSheet(theo);
 		const seek = theo.getByRole('dialog', { name: 'Queue' }).getByRole('slider', { name: 'Seek' });
 		await expect(seek).toBeVisible();
 		// Paused, so only the seek can move the playhead: a whole second at least 2 s away from it.

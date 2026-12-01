@@ -17,7 +17,7 @@
 // `SING_BOX_SHOTS=<dir>` writes the idle screen at both widths and the results before and after the widen.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
-import { openBrowseFromHome } from '../../world/actors';
+import { openBrowseFromHome, openQueue } from '../../world/actors';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page, Request } from '@playwright/test';
@@ -239,7 +239,8 @@ test('a widen in the air when the guest leaves moves no focus on the next page',
 		};
 	});
 	await widen.click();
-	await page.locator(SEL.npStripLink).click();
+	// A client-side route to /queue: the now-line opens the sheet since #1558.
+	await openQueue(page);
 	await page.waitForURL('**/queue');
 	await page.waitForTimeout(500);
 	const log = await page.evaluate(() => (window as unknown as { focusLog: string[] }).focusLog);

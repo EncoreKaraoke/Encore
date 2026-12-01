@@ -12,8 +12,8 @@
 	   SO THE STRIP ITSELF HAS NO OPEN STATE. Its height is a function of nothing but whether it renders, there is no
 	   snap array and no geometry read — which is also why it mounts on the test rung the sheet could not. Everything
 	   the sheet's expanded body held (the guiding track, the vocal range, key shift) lives on /queue.
-	   What it opens (#1475) is the Queue sheet, ABOVE the dock and over the page: from the arrow key, or a tap or an
-	   upward swipe on the grab handle. Only the handle reads a swipe, so a drag anywhere else opens nothing.
+	   What it opens (#1475) is the Queue sheet, over the page: the strip is a mini-player card (#1558), and a tap on
+	   its now-line or a swipe up anywhere on it opens the sheet. Only the card reads a swipe; the page opens nothing.
 
 	   ONE HEIGHT, ALWAYS (proposal 13). It renders on every joined phone surface, and nothing inside it changes its
 	   height: every state is one var(--tap) row. The dock used to have three heights (tabs alone, strip + tabs, and
@@ -155,13 +155,33 @@
 
 <!-- A `section`, not a `nav`: the tab bar below is the navigation landmark, and two sibling navs make the
 	landmark list ambiguous to a screen reader. The label names the thing rather than the control group. -->
-<section class="strip" aria-label="Now playing" bind:this={strip}>
+<!-- The mini-player card (#1558): a swipe up on it opens the Queue sheet. Its box is inline, to cost `/` no CSS; no
+	padding-block, so the 44 px controls set its one height, and the open Cheer tray narrows its padding so the tray's
+	six keys keep 44 px at 320. -->
+<section
+	class="strip"
+	aria-label="Now playing"
+	bind:this={strip}
+	style="position: relative; display: flex; align-items: center; gap: var(--space-md); touch-action: none; container-type: inline-size; margin-bottom: var(--space-sm); border-radius: var(--radius-lg); overflow: hidden; background: var(--card)"
+	style:padding-inline={cheering ? 'var(--space-2xs)' : 'var(--space-lg)'}
+	use:swipe={{ up: () => onsheet && !sheetOpen && !cheering && onsheet() }}
+>
+	<!-- The grabber: decoration, and not hit-tested, or it takes the top of the now-line's 44 px target. -->
+	<i
+		aria-hidden="true"
+		style="position: absolute; inset: 4px 0 auto; margin: auto; width: 32px; height: 4px; border-radius: 2px; background: var(--ink-dim); opacity: 0.5; pointer-events: none"
+	></i>
 	<!-- THE PROGRESS HAIRLINE IS `aria-hidden` AND NOT A `progressbar`: it duplicates no information a guest
 		cannot get — /tv carries the real elapsed readout at a size readable across a room — and announcing a
 		once-a-second percentage over the title is noise on the surface you hold. Scaled on a transform so the
 		once-a-second write touches no layout. `?? 0`: with no song `progressFraction` is null, and `scaleX(null)` is
 		an invalid transform, which drew the fill FULL under "Nothing playing". -->
-	<div class="rail" aria-hidden="true">
+	<!-- Inline, as the card's box is; not hit-tested, or it takes the top 2 px of the now-line's target. -->
+	<div
+		class="rail"
+		aria-hidden="true"
+		style="position: absolute; inset: 0 0 auto; height: var(--space-3xs); background: var(--track-bg); pointer-events: none"
+	>
 		<div class="fill" style:transform="scaleX({fraction ?? 0})"></div>
 	</div>
 
@@ -176,7 +196,19 @@
 			onclose={closeCheers}
 		/>
 	{:else}
-		<a class="meta" href="/queue" bind:this={metaLink}>
+		<!-- A tap opens the Queue sheet (#1558); `href` stays for a phone without the sheet's chunk. -->
+		<a
+			class="meta"
+			href="/queue"
+			bind:this={metaLink}
+			aria-expanded={onsheet ? sheetOpen : undefined}
+			aria-controls={onsheet ? 'queue-sheet' : undefined}
+			onclick={(e) => {
+				if (!onsheet) return;
+				e.preventDefault();
+				onsheet();
+			}}
+		>
 			{#if !connected}
 				<!-- THE OFFLINE CUE TAKES THE TITLE SLOT rather than a row of its own, so a wifi blip no longer grows the
 					dock. --warn, NOT --danger: a dropped socket self-heals on the next backoff tick. It says only
@@ -251,48 +283,26 @@
 	{#if moreOpen && Sheet && canCheer && onreact}
 		<Sheet singerName={singerName} onreact={onreact} onclose={closeMore} />
 	{/if}
-
-	{#if onsheet && !(cheering && canCheer && onreact)}
-		<!-- THE GRAB HANDLE: a tap, or a swipe up, opens the Queue sheet; the same key closes it. Inline `touch-action`,
-			so the swipe is the handle's and the page does not pan under it, at no CSS cost to every tab. The open Cheer
-			tray takes its slot, so the tray's six keys keep the 44 px floor at 320. -->
-		<button
-			class="btn grab"
-			style="touch-action: none"
-			use:swipe={{ up: () => !sheetOpen && onsheet() }}
-			onclick={onsheet}
-			aria-expanded={sheetOpen}
-			aria-controls="queue-sheet"
-			aria-label="Queue"
-		>
-			<!-- The Queue's own list mark while it is shut, so the handle reads as the Queue (#1503); a chevron down to shut it. -->
-			<Icon name={sheetOpen ? 'chevron-down' : 'list'} />
-		</button>
-	{/if}
 </section>
 
 <style>
-	.strip {
-		position: relative;
-		display: flex;
-		align-items: center;
-		gap: var(--space-md);
-		/* NO padding-block: the controls are var(--tap) tall and they set the height, so the strip is exactly one
-		   tap floor and the number lives in one place. */
-		padding-inline: var(--space-lg);
-		/* Spotlight chrome: ink on the ground, one rule on top, no surface of its own. */
-		background: var(--role-ground);
-		border-top: 1px solid var(--role-rule);
-	}
-
-	.rail {
-		position: absolute;
-		inset-block-start: 0;
-		inset-inline: 0;
-		height: var(--space-3xs);
-		background: var(--track-bg);
-		/* Decoration over the top of the row: without this it takes the first 2px of the /queue link's hit extent. */
-		pointer-events: none;
+	/* Large text (#1558): two rows, the singer then the song, and "You're next" takes the song's row, so the cue moves
+	   nothing. An em container query: a media query's em ignores the root font-size. */
+	@container (max-width: 15em) {
+		.meta {
+			flex-wrap: wrap;
+		}
+		.next,
+		.song {
+			flex-basis: 100%;
+		}
+		.next {
+			order: 1;
+		}
+		.next:not(:empty) ~ .song,
+		.sep {
+			display: none;
+		}
 	}
 
 	.fill {

@@ -79,6 +79,8 @@
 	   here: the fill flips on the tap and goes back only if the server refuses. */
 	let nowMediaId = $state<string | null>(null);
 	let canSave = $state(false);
+	// The song on stage is this phone's: the Queue sheet's head gives way to your card, which holds the transport.
+	let ownSong = $state(false);
 	const saves = new NowLineSaves({ fetch: (url, init) => fetch(url, init), refused: (m) => void toast.error(m) });
 
 	/* "YOU'RE UP" LIVES HERE, not on /queue, because it is the one turn signal that must reach the guest on ANY tab:
@@ -257,6 +259,7 @@
 			lost = room.lostName !== null;
 			canReact = !!entry && room.settings.room.tvReactions && entry.singerId !== me;
 			canSave = !!entry && !!me && entry.singerId !== me;
+			ownSong = !!entry && !!me && entry.singerId === me;
 			nowMediaId = entry?.mediaId ?? null;
 			canStart =
 				nextPlayableEntryId(
@@ -426,6 +429,12 @@
 	}
 	// The turn "Your song didn't play" is up for, so /queue's row for it stays quiet beside the sheet's filled step.
 	setContext('didntPlayFor', () => didntPlay?.id ?? null);
+	// Your card's transport on your song (#1558): the same commands, and notice, as the sheet's head.
+	setContext('transport', {
+		restart: () => targeted('restart'),
+		toggle: () => transport({ cmd: isPlaying ? 'pause' : 'play' }),
+		skip: () => targeted('skip')
+	});
 
 	/* A guest on the landing page has no room to be a remote for. A joined phone gets the dock WHOLE: once the room's
 	   first sync has said what is in the rotation, so the strip is in it from the first frame instead of growing the
@@ -461,8 +470,8 @@
 	   harness hardens to a throw rather than letting a fabricated zero pass. No unit test mounts this layout today.
 	   One that does will need a layout engine, and that is the constraint to honour rather than work around — the
 	   strip's own presence is reactive, so the binding re-runs, which is exactly the shape the harness objects to. */
-	// The strip's measured row at 390x844 since the tab bar went (#1475); was 91 with it.
-	let dockH = $state(45);
+	// The dock's measured height at 390x844: the card's 44 px row and its 8 px inset (#1558); 45 with the old strip.
+	let dockH = $state(52);
 	$effect(() => {
 		if (!showChrome) return;
 		document.documentElement.style.setProperty('--dock-h', `${dockH}px`);
@@ -572,7 +581,8 @@
 
 {#if showChrome}
 	<!-- The one bar: the strip, or the keyboard's line. No tab bar (#1475): Songs is `/`, the Queue is the sheet. -->
-	<div class="dock" class:kb={keyboard} bind:clientHeight={dockH}>
+	<!-- No ground of its own (#1558): the card floats, inset by this padding, inline to cost `/` no CSS. -->
+	<div class="dock" class:kb={keyboard} bind:clientHeight={dockH} style="padding-inline: var(--space-sm)">
 		<!-- KEYBOARD UP (#1475): the line is the dock. Inline, and the strip and tabs unmounted rather than hidden by a
 			rule, so it costs no stylesheet bytes on every phone tab; the sheet closes with it, and the cheer tray would. -->
 		{#if keyboard}
@@ -625,7 +635,8 @@
 			durationSec={durationSec}
 			isPlaying={isPlaying}
 			onseek={host ? seek : undefined}
-			onrestart={() => targeted('restart')}
+			own={ownSong && page.url.pathname !== '/queue'}
+			onDeck={onDeck && page.url.pathname !== '/queue'}
 			ontoggle={() => transport({ cmd: isPlaying ? 'pause' : 'play' })}
 			onskip={() => targeted('skip')}
 			onclose={closeSheet}
@@ -721,7 +732,6 @@
 		justify-items: center;
 		/* The home-indicator inset, under the strip: the app's bottom-most element since the tab bar went (#1475). */
 		padding-block-end: env(safe-area-inset-bottom);
-		background: var(--role-ground);
 	}
 
 	.dock > :global(*) {

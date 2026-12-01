@@ -13,6 +13,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { keyStepName } from '$lib/phrasing/row-action-names';
 	import { resolve } from '$app/paths';
+	import { formatClock, formatRemaining, progressFraction } from '$lib/clock';
 
 	interface Props {
 		/** 'up' once your song is the one playing: the same card, now on the live song. */
@@ -41,6 +42,11 @@
 		/** A level, or null for the room's (the More panel). Returns false when the pick never reached the wire. */
 		onguide: (level: number | null) => boolean | void;
 		onnotyet: () => void;
+		/** Up only (#1558): the playing song's clock, and the transport that is the singer's, Restart with it. */
+		elapsedSec?: number;
+		durationSec?: number;
+		isPlaying?: boolean;
+		transport?: { restart: () => void; toggle: () => void; skip: () => void };
 	}
 	let {
 		moment = 'on-deck',
@@ -59,8 +65,13 @@
 		notYetName,
 		onkey,
 		onguide,
-		onnotyet
+		onnotyet,
+		elapsedSec = 0,
+		durationSec = 0,
+		isPlaying = false,
+		transport
 	}: Props = $props();
+	const shownSec = $derived(Math.min(elapsedSec, durationSec));
 
 	const facts = $derived(songFacts(profile, keyShift));
 	const up = $derived(moment === 'up');
@@ -111,8 +122,15 @@
 		colour={singerColor}
 		title={up ? YOURE_UP : 'You’re next'}
 		meta={meta}
-		metaEnd={timeLeft && !headsUp && !up ? timeLeft : ''}
+		metaEnd={timeLeft && !headsUp && !up ? timeLeft : undefined}
 	>
+		<!-- Your song's progress (#1558): a rail on the card's top edge, and the clock in its top row: no row is added. -->
+		{#if up && durationSec > 0}
+			<div class="bar" aria-hidden="true">
+				<i style:transform="scaleX({progressFraction(shownSec, durationSec) ?? 0})"></i>
+			</div>
+			<span class="clock">{formatClock(shownSec)} · {formatRemaining(shownSec, durationSec)}</span>
+		{/if}
 		<!-- Spoken once per switch; the headline above is not a live region. -->
 		<span class="vh" role="status">{up ? YOURE_UP : headsUp ? 'You’re next' : ''}</span>
 		<p class="song">
@@ -159,9 +177,20 @@
 			<GuideMore id={moreId} level={guideLevel} scope={entryId} onset={onguide} onclose={() => (guideMore = false)} />
 		{/if}
 
-		<!-- One reserved slot, so neither moment is a row taller: "Not yet" on deck, the song's details once it plays. -->
+		<!-- One reserved slot: "Not yet" on deck; once it plays, your transport (#1558) and the song's details. -->
 		<div class="foot">
 			{#if up}
+				{#if transport}
+					<div class="tp" role="group" aria-label="Playback">
+						<Button size="tap" variant="keycap" aria-label="Restart" onclick={transport.restart}
+							><Icon name="restart" /></Button
+						>
+						<Button size="tap" variant="keycap" aria-label={isPlaying ? 'Pause' : 'Play'} onclick={transport.toggle}
+							><Icon name={isPlaying ? 'pause' : 'play'} /></Button
+						>
+						<Button size="tap" variant="keycap" aria-label="Skip" onclick={transport.skip}><Icon name="next" /></Button>
+					</div>
+				{/if}
 				{#if detailsId}
 					<a
 						class="more"
@@ -226,8 +255,53 @@
 	.foot {
 		display: flex;
 		justify-content: center;
+		gap: var(--step-8);
 		min-height: var(--tap);
 		margin-top: var(--step-8);
+	}
+	/* Your song's progress and transport, in the card's own ink (#1558); the rail takes no layout. */
+	.bar {
+		position: absolute;
+		top: var(--step-4);
+		inset-inline: var(--step-16);
+		height: var(--space-2xs);
+		border-radius: var(--radius-pill);
+		background: color-mix(in srgb, var(--on-spot) 25%, transparent);
+		overflow: hidden;
+	}
+	.bar i {
+		display: block;
+		height: 100%;
+		transform-origin: left center;
+		background: var(--on-spot);
+	}
+	.tp {
+		display: flex;
+		gap: var(--step-16);
+	}
+	/* The clock sits at the top row's end, out of flow: a new node at the handoff, never a moved one. */
+	.clock {
+		position: absolute;
+		top: var(--step-16);
+		inset-inline-end: var(--step-16);
+		font-size: var(--type-meta);
+		font-weight: 600;
+		line-height: var(--lh-snug);
+		font-variant-numeric: tabular-nums;
+		opacity: 0.8;
+	}
+	/* The handoff (#1558): your song's rail and keys come in as the card becomes You're up, unless motion is reduced. */
+	@media (prefers-reduced-motion: no-preference) {
+		.bar,
+		.clock,
+		.tp {
+			animation: arrive var(--motion-slow) var(--ease-out);
+		}
+	}
+	@keyframes arrive {
+		from {
+			opacity: 0;
+		}
 	}
 	/* A chip in the card's ink (#1468): an outlined pill, not a line of underlined words. */
 	.notyet {

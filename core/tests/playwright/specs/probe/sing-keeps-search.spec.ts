@@ -1,7 +1,7 @@
 // #1245: a half-typed search on Sing survives a trip to Queue and back, text and rows, with no new /api/search.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
-import { openBrowseFromHome } from '../../world/actors';
+import { openBrowseFromHome, openQueue } from '../../world/actors';
 import type { Page, TestInfo } from '@playwright/test';
 
 async function frame(page: Page, testInfo: TestInfo, name: string): Promise<void> {
@@ -24,8 +24,8 @@ function countSearches(page: Page): () => number {
 
 const rowTitles = (page: Page) => page.locator(SEL.songRow).allInnerTexts();
 
-/** Songs -> /queue by the dock's now-line, and back by /queue's arrow (no tab bar since #1475). */
-const toQueue = (page: Page) => page.locator(SEL.npStripLink).first().click();
+/** Songs -> /queue by a client-side route (the now-line opens the sheet since #1558), back by /queue's arrow. */
+const toQueue = (page: Page) => openQueue(page);
 const toSongs = (page: Page) => page.locator(SEL.backToSongs).first().click();
 
 async function roundTrip(page: Page) {
