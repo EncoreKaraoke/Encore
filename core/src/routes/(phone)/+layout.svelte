@@ -683,8 +683,12 @@
 		background: var(--accent);
 		color: var(--on-accent);
 	}
-	/* A trackpad's rubber-band pulled the page below a dark band of canvas, as /tv's app.css note says (#1607).
-	   Fine pointers only, so a phone keeps pull-to-refresh and its own bounce. */
+	/* A Mac trackpad's rubber-band pulled the page below a band of canvas (#1607). The root is the page's own
+	   colour, so a bounce that still happens shows no band; the glow stays on body. */
+	:global(html) {
+		background: var(--bg);
+	}
+	/* Fine pointers only, so a phone keeps pull-to-refresh and its own bounce. */
 	@media (pointer: fine) {
 		:global(html),
 		:global(body) {
