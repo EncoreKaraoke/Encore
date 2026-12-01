@@ -75,6 +75,8 @@
 		room?: boolean;
 		/** The room's Romanization switch (proposal 46): off renders no second script and no row extra for it. */
 		romanize?: boolean;
+		/** The room's Translation switch (proposal 49): the English in a bar with the reading on, in its slot without. */
+		translate?: boolean;
 		/** Rows each lyric line may wrap to inside the reel's budget (Words only gives two). */
 		wrapRows?: number;
 		/** Cap the type so every line, at `wrapRows` rows, fits the band at any room size (Words only, whose lazy chunk
@@ -101,6 +103,7 @@
 		chorus = true,
 		room = false,
 		romanize = true,
+		translate = false,
 		wrapRows = 1,
 		fit = null
 	}: Props = $props();
@@ -357,6 +360,9 @@
 	// script's own height to the row BUDGET, so `linesBefore`/`linesAfter` still fit. See
 	// docs/FRONTEND.md#the-lyrics-reel.
 	const romanized = $derived(romanize && !!doc?.lines.some((l) => l.romanization));
+	// Translation (proposal 49): with the reading on, the sung line's English is a bar at the bottom; with it off, the
+	// English takes the reading's slot under the rows, and its row budget.
+	const english = $derived(translate && !romanized && !!doc?.lines.some((l) => l.translation));
 	/** Only the `word` treatment needs spans; plain text keeps the row one text node for the ResizeObserver. */
 	const wordLevel = $derived(highlight === 'word');
 	// The type as custom properties, so the stylesheet keeps owning the geometry. `--lyrics-rows` is the
@@ -388,7 +394,11 @@
 </script>
 
 {#if show && doc && curLine}
-	<div class={['lyrics', `hl-${highlight}`, { unverified, romanized }]} role="presentation" style={typeStyle}>
+	<div
+		class={['lyrics', `hl-${highlight}`, { unverified, romanized: romanized || english }]}
+		role="presentation"
+		style={typeStyle}
+	>
 		<!--
 			A SCROLLING REEL, not a two-slot swap: every line is a persistent keyed node in one column and only the
 			column transform changes, so the singer keeps the line they just sang in view.
@@ -447,13 +457,31 @@
 							{l.text}
 						{/if}
 						{#if romanized && l.romanization}
-							<!-- SECOND SCRIPT, only when the source provided one. Display-only: the characters are the words. -->
-							<div class="romanization">{l.romanization}</div>
+							<!-- SECOND SCRIPT, only when the source provided one. Display-only: the characters are the words. On
+							     the sung row it fills with them, one slice per word (`readings`), with the words' own classes. -->
+							<div class="romanization">
+								{#if i === lineIdx && wordLevel && l.readings && wipesWords(l)}{l.romanization.slice(
+										0,
+										l.readings[0]![0]
+									)}{#each l.words as w, wi (wi)}<span
+											class={['word', { done: cuePos >= w.end, active: wi === ballWord }]}
+											style:--p={wi === ballWord ? (cuePos - w.start) / Math.max(w.end - w.start, 0.001) : null}
+											>{l.romanization.slice(...l.readings[wi]!)}</span
+										>{l.romanization.slice(
+											l.readings[wi]![1],
+											l.readings[wi + 1]?.[0]
+										)}{/each}{:else}{l.romanization}{/if}
+							</div>
+						{:else if english && l.translation}
+							<div class="romanization">{l.translation}</div>
 						{/if}
 					</div>
 				{/each}
 			</div>
 		</div>
+		{#if romanized && translate && curLine.translation}
+			{#key lineIdx}<div class="subtitle">{curLine.translation}</div>{/key}
+		{/if}
 	</div>
 {:else if noLyrics}
 	<!--
@@ -694,6 +722,19 @@
 	.chorus-cue.on {
 		opacity: 1;
 	}
+	/* The sung line's English (proposal 49): just above the chrome band, so it clears the singer pill (up to 46vw
+	   wide), and 40vw at most, so it clears the join corner where the QR stands taller than the pill. A long line
+	   wraps upward, over the reel's faded edge row. */
+	.subtitle {
+		position: fixed;
+		bottom: calc(var(--tv-chrome-h) + var(--tv-space-lg));
+		max-width: 40vw;
+		padding: 0.3em 0.9em;
+		border-radius: 0.45em;
+		background: var(--scrim-strong);
+		font-size: var(--tv-body);
+		-webkit-text-stroke: 0;
+	}
 	/* A romanised row above ends in its reading, so the cue sits below the boundary, in the row's `--cue-room`. */
 	.lyrics.romanized .chorus-cue {
 		top: -0.06em;
@@ -812,7 +853,8 @@
 			animation: lyrics-arrive var(--motion-fast) ease-out both;
 		}
 		/* A row a lyrics fix rewrote fades its new words in. Opacity only, so the reel does not move. */
-		.row.fresh {
+		.row.fresh,
+		.subtitle {
 			animation: lyrics-arrive var(--motion-base) ease-out both;
 		}
 	}

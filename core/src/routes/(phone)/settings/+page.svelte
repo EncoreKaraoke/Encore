@@ -385,6 +385,14 @@
 					onCheckedChange={(v) => onroom({ lyricsRomanization: v })}
 				/>
 			</label>
+			<label class="check" for="lyrics-translation">
+				Translation
+				<Switch
+					id="lyrics-translation"
+					checked={settings.room.lyricsTranslation}
+					onCheckedChange={(v) => onroom({ lyricsTranslation: v })}
+				/>
+			</label>
 			<div class="pick">
 				<SelectField
 					id="lyrics-font"

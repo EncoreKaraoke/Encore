@@ -1103,6 +1103,7 @@
 		chorus={settings.room.tvChorus}
 		room={current?.forRoom}
 		romanize={settings.room.lyricsRomanization}
+		translate={settings.room.lyricsTranslation}
 	/>
 
 	{#if tonight && TvTonight && (screen === 'attract' || screen === 'lobby')}
