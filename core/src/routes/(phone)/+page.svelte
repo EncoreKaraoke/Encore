@@ -620,7 +620,7 @@
 							bind:value={query}
 							bind:element={queryEl}
 							ariaLabel="Search a song or artist"
-							placeholder="Search a song or artist…"
+							placeholder="Search"
 							clearable={searchActive}
 							clearLabel="Clear the search"
 							onclear={clearSearch}

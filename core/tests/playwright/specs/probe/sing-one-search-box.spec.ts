@@ -70,6 +70,26 @@ test('the Spotlight holds the search field alone at 390 and 320', async ({ world
 	}
 });
 
+// #1638: the placeholder is read whole, at 320 and at 200% text, never cut off mid-word.
+test('the search placeholder fits its field at 390 and 320, at 100% and 200% text', async ({ world }) => {
+	const page = await world.openPhone('Maya');
+	for (const width of [390, 320]) {
+		await page.setViewportSize({ width, height: 844 });
+		for (const big of [false, true]) {
+			await page.goto('/');
+			if (big) await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+			const room = await page.locator(SEL.search).evaluate((input: HTMLInputElement) => {
+				const s = getComputedStyle(input);
+				const ctx = document.createElement('canvas').getContext('2d')!;
+				ctx.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+				const box = input.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+				return box - ctx.measureText(input.placeholder).width;
+			});
+			expect(room, `px of placeholder past the field at ${width}${big ? ', 200% text' : ''}`).toBeGreaterThanOrEqual(0);
+		}
+	}
+});
+
 test('Search everything is the one way wider, and only for the query it was tapped on', async ({ world }) => {
 	const track = await world.awaitDemoTrack('caroline');
 	const page = await world.openPhone('Maya');
