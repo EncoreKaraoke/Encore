@@ -1,6 +1,6 @@
 // SING KNOWS WHEN YOU'RE ON DECK (redesign T5, #1431). Theo sings; Ana is On deck and Maya is after her, on the Sing
 // tab. Ana taps Not yet, so Maya is On deck now without touching her phone: every layout shift on Maya's screen counts.
-// The now-line says "You're next · Theo · <song>" and links to her card, a screen reader hears it once, and nothing moves.
+// The lip over the now-line says "You're next · <her song>" (#1670), a screen reader hears it once, and nothing moves.
 // It clears when Maya taps Not yet herself, and when her turn starts. `SHOT_OUT=<dir>` writes the frames.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
@@ -23,7 +23,8 @@ async function watch(page: Page): Promise<void> {
 				if (!e.hadRecentInput) w.__w.shifts.push(e.value);
 		}).observe({ type: 'layout-shift', buffered: true });
 		const hook = () => {
-			const live = document.querySelector('.dock .strip .next[role="status"]');
+			// The lip carries the cue for the eye since #1670; this region says it.
+			const live = document.querySelector('[data-next-live][role="status"]');
 			if (!live) return void requestAnimationFrame(hook);
 			new MutationObserver(() => {
 				const t = live.textContent?.trim() ?? '';
@@ -81,7 +82,9 @@ for (const width of [390, 320]) {
 			// THE CUE: in front of who sings what on the now-line, which links to the On deck card, with Theo's mic
 			// after it so the line reads "you're next; Theo is singing" (#1503). The playing title stays where every
 			// reader of the line looks for it.
-			await expect(line.locator('.next')).toHaveText("You're next");
+			// The cue is the lip over the now-line (#1670); the line itself keeps who sings what.
+			await expect(maya.locator('[data-dock-turn="next"]')).toContainText(/You.re next/);
+			await expect(line.locator('.next')).toHaveText('');
 			await expect(line.locator('.who')).toHaveText('Theo');
 			await expect(maya.locator(SEL.npStripTitle)).toContainText(/believin/i);
 			await expect(line.locator('a.meta')).toHaveAttribute('href', '/queue');
@@ -134,8 +137,8 @@ test('Sing on deck: the cue clears the moment your turn starts', async ({ world 
 	mkdirSync(out, { recursive: true });
 	const worker = await startFakeWorker(world, { seconds: 120 });
 	try {
-		const { theo, line } = await mayaGoesOnDeck(world, 390, out);
-		await expect(line).toContainText("You're next");
+		const { theo, maya, line } = await mayaGoesOnDeck(world, 390, out);
+		await expect(maya.locator('[data-dock-turn="next"]')).toBeVisible();
 		await transportTap(theo, 'skip');
 		await expect(line).toContainText(/caroline/i);
 		await expect(line).not.toContainText("You're next");
