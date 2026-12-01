@@ -822,6 +822,8 @@ Every phone route wears one header, ink on the ground with no surface, as in the
   a change is made with. At rest it is ink on the page's glow; once the window has scrolled, a full-bleed ground is
   cut in under it (drawn only while scrolled, no transition) so rows never read through the title. A flat fill at rest showed as a slab
   against the glow.
+- **A page's first paint waits for its whole header** (`<link rel="expect" href="#page-header" blocking="render">`).
+  A slow cold load could otherwise paint mid-parse, the gear without its title, and then grow (#1533).
 - **The right-hand cluster is reserved from the first frame**, empty until the room says who you are, so your avatar
   arriving moves nothing. The route passes `me`; the header holds no subscription of its own.
 - **Your avatar (your colour, your initial) is the way to `/settings/you`** (#1475), named "You: <name>"; You has

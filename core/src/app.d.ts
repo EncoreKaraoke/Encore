@@ -11,4 +11,11 @@ declare global {
 	}
 }
 
+// `blocking="render"` (HTML's render-blocking attribute) is not in Svelte's element types yet; PageHeader uses it.
+declare module 'svelte/elements' {
+	interface HTMLLinkAttributes {
+		blocking?: 'render' | null;
+	}
+}
+
 export {};
