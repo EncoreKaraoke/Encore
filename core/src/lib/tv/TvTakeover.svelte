@@ -16,7 +16,7 @@
 	import { processStageLabelAscii } from '$lib/phrasing/process-phrasing';
 	import { UP_NEXT } from '$lib/phrasing/turn-phrasing';
 	import { EVERYONES_UP, waitingProgress, PROCESS_STEPS } from '$lib/tv/screen';
-	import Icon from '$lib/ui/Icon.svelte';
+	import Icon from './TvIcon.svelte';
 
 	/** The full-screen takeovers. /tv decides which card is up and when it fades; this draws it. */
 	interface Props {

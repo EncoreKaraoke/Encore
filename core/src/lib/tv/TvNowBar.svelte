@@ -26,7 +26,7 @@
 		type Media,
 		type TvProgressStyle
 	} from '$lib/contract';
-	import Icon from '$lib/ui/Icon.svelte';
+	import Icon from './TvIcon.svelte';
 	import { keyShiftLabel } from '$lib/song-facts';
 	import { IS_NEXT } from '$lib/phrasing/turn-phrasing';
 	import TvProgress from '$lib/tv/TvProgress.svelte';
