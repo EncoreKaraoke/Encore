@@ -403,16 +403,19 @@ def starred(emissions: Any, *, penalty: float = STAR_PENALTY_NATS) -> Emissions:
     )
 
 
-def _content_key(audio_path: str) -> tuple[str, int, int] | None:
-    """(resolved path, size, mtime_ns) — what `_EMISSIONS` keys a matrix's AUDIO on, or None when the file
-    cannot be stat'ed, in which case the caller computes WITHOUT caching: an unreadable target must still
-    fail inside `load_audio_mono_16k` as a typed `InfraFault`, not as an `OSError` from a cache key."""
+def _content_key(audio_path: str) -> tuple[str, int, int, int] | None:
+    """(resolved path, inode, size, mtime_ns) — what `_EMISSIONS` keys a matrix's AUDIO on, or None when the
+    file cannot be stat'ed, in which case the caller computes WITHOUT caching: an unreadable target must still
+    fail inside `load_audio_mono_16k` as a typed `InfraFault`, not as an `OSError` from a cache key.
+
+    The INODE because a stems upgrade lands by `os.replace`, which always brings a new one, while a stem of
+    the same length has the same size and a write in the same filesystem clock tick the same mtime (#1625)."""
     try:
         real = os.path.realpath(audio_path)
         stat = os.stat(real)
     except OSError:
         return None
-    return (real, stat.st_size, stat.st_mtime_ns)
+    return (real, stat.st_ino, stat.st_size, stat.st_mtime_ns)
 
 
 def _cached_emissions(key: tuple[Any, ...], build: Any, keep: int = _EMISSION_CACHE_SIZE) -> Emissions:
