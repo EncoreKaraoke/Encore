@@ -70,7 +70,8 @@ export const SEL = {
 	   TV lobby's roster. An unscoped `npStrip: '.strip'` would resolve against the wrong element on /tv. */
 	/** The post-join readiness signal — but chrome on EVERY phone surface, so a caller that also needs "and
 	 *  on home" must pair it with `location.pathname === '/'`. Absent on the join screen (the layout gates the
-	 *  dock on a joined singer), which is what makes it a join signal, and SOUNDER than the `.band` it replaced
+	 *  dock on a joined singer, or a pending tab that can't reach the room, #1637), which is what makes it a join
+	 *  signal once the link has answered, and SOUNDER than the `.band` it replaced
 	 *  because it does not depend on a song existing.
 	 *  IT CARRIES NO BORDER AND NO PADDING, so its `clientHeight` and its `getBoundingClientRect().height` agree
 	 *  and either may be compared to `--dock-h` (its one padding is the home-indicator inset, 0 headless). ONE
@@ -79,8 +80,6 @@ export const SEL = {
 	dock: '.dock',
 	/** The tab's grey rows while the link has no answer from /api/me yet (`RoomPending.svelte`). */
 	roomPending: '[data-room-pending]',
-	/** The one line a phone shows when /api/me has gone unanswered past UNREACHABLE_AFTER_MS. */
-	unreachable: "Can't reach the party",
 	/** NO TAB BAR since #1475: Songs is `/`, the Queue is the dock's sheet, and /queue's header goes back to Songs. */
 	backToSongs: 'a[aria-label="Back to Songs"]',
 	/** THE STRIP RENDERS ON EVERY JOINED PHONE SURFACE (proposal 13). An idle room reads `npStripIdle` and has NO

@@ -440,7 +440,8 @@
 	   first sync has said what is in the rotation, so the strip is in it from the first frame instead of growing the
 	   fixed dock under the guest's thumb (CLS 0.0057 a load, the dock's only shift), or once the link is plainly down,
 	   so "Reconnecting…" still shows on a network that never lets the socket up. */
-	const showChrome = $derived(status === 'joined' && (synced || offline));
+	// A tab LOADED offline is still asking who it is, and gets the same dock once the link calls itself down (#1637).
+	const showChrome = $derived((status === 'joined' && (synced || offline)) || (status === 'unreachable' && offline));
 	/* NOTHING ON A JOIN SCREEN until the link has an answer or PENDING_GRACE_MS has passed: a blank first frame is not a
 	   layout shift, and a joined shell that is then pulled away for the join screen was (CLS 0.055). ONLY Songs and
 	   the Queue, which branch on the link's status: every other page (`/stats`, `/settings`, `/song/…`) renders the
