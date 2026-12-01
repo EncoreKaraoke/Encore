@@ -2140,8 +2140,8 @@ leading.** The budget is `--lyrics-row-h` (the text line's leading, which `.row`
 `--lyrics-row-extra`, which is `0em` until `.lyrics` carries the `romanized` class — set when any line of
 the doc has a `romanization` and the room's **Romanization** switch is on (Settings › Lyrics on the TV, on by
 default, `lyricsRomanization`, proposal 46; off renders no second script and no extra), because EVERY row of
-the reel keeps its second script's box. Only the sung row and the next one paint it; the rest hold it
-`visibility: hidden`, so a row's height never changes as the reading moves down the reel. The extra is computed from the three tokens `.romanization` itself renders at
+the reel keeps its second script's box. Rows already sung, the sung row and the next one paint it (a past
+row's reading dims with its line, #1583); rows further ahead hold it `visibility: hidden`, so a row's height never changes as the reading moves down the reel. The extra is computed from the three tokens `.romanization` itself renders at
 (`--romanization-size` x (`--romanization-leading` + `--romanization-gap`), 0.62em x (1.25 + 0.15) =
 0.868em), so the rendered height and the height the viewport reserves cannot drift. Without it a zh/ja/ko
 song on a worker with the `romanize` extra fitted 3.4 rows into a 5-row box with `overflow: hidden` and
