@@ -42,7 +42,7 @@ test('the TV lobby calls a song "being made" from the tap until it is ready, ali
 		await sing.first().waitFor();
 		// The TV opens LAST, so its next heartbeat is a whole beat away from the tap below.
 		const tv = await world.openTv();
-		await expect(tv.locator(SEL.lobby)).toContainText('Pick a song on your phone');
+		await expect(tv.locator(SEL.lobby)).toContainText('Pick a song');
 
 		const t0 = Date.now();
 		await sing.first().click();

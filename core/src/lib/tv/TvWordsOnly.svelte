@@ -36,31 +36,37 @@
 
 <p class="words-next">
 	<span class="dot" style:background={color} aria-hidden="true"></span>
-	<b>{name}</b> is next
+	<b>{name}</b> <span class="is">is next</span>
 </p>
 
 <style>
-	/* Who is next, in "Up next"'s place and type, on one line. */
+	/* Who is next, in "Up next"'s place and type, on one line. A long name ellipsises; "is next" never does (#1646). */
 	.words-next {
 		position: absolute;
 		right: var(--tv-safe-x);
 		top: calc(var(--tv-safe-y) + 2.6vh);
 		z-index: var(--z-tv-card);
+		display: flex;
+		align-items: center;
 		max-width: 40vw;
 		margin: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
 		white-space: nowrap;
 		font-size: var(--tv-body);
 		font-weight: 700;
 		color: var(--ink-dim);
 	}
 	b {
+		overflow: hidden;
+		text-overflow: ellipsis;
 		color: var(--ink);
 		font-weight: 800;
 	}
+	.is {
+		flex: none;
+		margin-left: 0.3em;
+	}
 	.dot {
-		display: inline-block;
+		flex: none;
 		width: 0.5em;
 		height: 0.5em;
 		border-radius: 50%;

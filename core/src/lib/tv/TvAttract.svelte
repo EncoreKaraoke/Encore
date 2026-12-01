@@ -1,5 +1,6 @@
 <script lang="ts">
 	import JoinBadge from '$lib/tv/JoinBadge.svelte';
+	import Icon from './TvIcon.svelte';
 
 	/** NOBODY HAS JOINED. See docs/FRONTEND.md#the-attract-and-lobby-idles. */
 	interface Props {
@@ -23,7 +24,8 @@
 		<!-- The typed path, on one line: the address, then the code a camera that will not scan leaves. -->
 		<p class="join-text">
 			<span class="jt-url">{joinLabel}</span>
-			{#if roomCode}<span class="jt-step">Room code</span> <span class="jt-code">{roomCode}</span>{/if}
+			<!-- The code chip (#1468): a # mark, then the code; "Room code" is its name. -->
+			{#if roomCode}<Icon name="hash" /><span class="jt-code" aria-label="Room code {roomCode}">{roomCode}</span>{/if}
 		</p>
 		<!-- `Karaoke` never rotates: it is what tells a stranger what they are looking at. -->
 		<p class="phrase-kick">Karaoke</p>
@@ -67,9 +69,13 @@
 	p {
 		margin: 0;
 	}
+	/* The address, then the # and the code, on one centred line. */
 	.join-text {
+		display: flex;
+		align-items: center;
+		gap: 0.3em;
 		margin-top: 3vh;
-		font-size: var(--tv-body);
+		font-size: var(--tv-name);
 		color: var(--ink-dim);
 	}
 	.jt-url {

@@ -90,7 +90,11 @@ async function readOverlaps(page: Page): Promise<OverlapResult | null> {
 					html:
 						'<span class="un-name ' +
 						uh +
-						'">A Fairly Long Singer Name Here is next</span><span class="un-song ' +
+						'"><span class="un-who ' +
+						uh +
+						'">A Fairly Long Singer Name Here</span><span class="un-is ' +
+						uh +
+						'">is next</span></span><span class="un-song ' +
 						uh +
 						'">An Even Longer Wrapping Song Title That Grows The Block Past One Line On A Wall</span>'
 				},
