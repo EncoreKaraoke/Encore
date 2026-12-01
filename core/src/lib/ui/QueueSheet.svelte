@@ -1,7 +1,10 @@
 <script lang="ts">
-	/* THE QUEUE SHEET (#1475, #1558): what is playing and its transport, then the Queue, over the page and the dock's
-	   card. It opens on a tap on the card's now-line or a swipe up on the card, and closes on a swipe down from its own
-	   grabber, Back, Escape, or a tap on the scrim. A lazy chunk: no phone tab pays for it until it opens. */
+	/* THE QUEUE SHEET (#1475, #1558): what is playing, then the Queue, over the page and the dock's card. It opens on a
+	   tap on the card's now-line or a swipe up on the card, and closes on a swipe down from its own grabber, Back,
+	   Escape, or a tap on the scrim. A lazy chunk: no phone tab pays for it until it opens.
+	   THE HEAD IS COMPACT, someone else's song: its title a step up and the singer's mic in their colour, Pause and
+	   Skip for everyone. RESTART IS THE SINGER'S, in your card on the Queue below. On your own song the head gives way
+	   to that card, which holds the song, the clock and the transport (`own`); the host keeps it for the seek bar. */
 	import type { Snippet } from 'svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { formatClock, formatRemaining, progressFraction } from '$lib/clock';
@@ -15,7 +18,7 @@
 		durationSec,
 		isPlaying,
 		onseek,
-		onrestart,
+		own = false,
 		ontoggle,
 		onskip,
 		onclose,
@@ -29,7 +32,8 @@
 		isPlaying: boolean;
 		/** The host's seek, in seconds. Absent for a guest, whose bar is read-only. */
 		onseek?: (sec: number) => void;
-		onrestart: () => void;
+		/** The song is this phone's, and the Queue below shows your card with its transport: no head. */
+		own?: boolean;
 		ontoggle: () => void;
 		onskip: () => void;
 		onclose: () => void;
@@ -56,10 +60,22 @@
 <button class="scrim" aria-label="Close the queue" tabindex="-1" onclick={onclose}></button>
 <div class="qsheet" id="queue-sheet" role="dialog" aria-modal="true" aria-label="Queue">
 	<button class="grab" aria-label="Close the queue" use:swipe={{ down: onclose }} onclick={onclose}></button>
-	{#if title}
+	{#if title && !(own && children && !onseek)}
 		<div class="head">
-			<p class="h-title">{title}</p>
-			<p class="h-who"><span class="dot" style:background={singerColor ?? 'var(--accent)'}></span>{singerName}</p>
+			<div class="np">
+				<div class="np-text">
+					<p class="h-title">{title}</p>
+					<p class="h-who">
+						<span class="mic" style:color={singerColor ?? 'var(--accent)'}><Icon name="mic" /></span>{singerName}
+					</p>
+				</div>
+				<div class="now-tp" role="group" aria-label="Playback">
+					<button class="tp-btn" onclick={ontoggle} aria-label={isPlaying ? 'Pause' : 'Play'}>
+						<Icon name={isPlaying ? 'pause' : 'play'} />
+					</button>
+					<button class="tp-btn" onclick={onskip} aria-label="Skip"><Icon name="next" /></button>
+				</div>
+			</div>
 			{#if onseek && durationSec > 0}
 				<input
 					class="seek"
@@ -85,13 +101,6 @@
 					<span class="remain">{formatRemaining(shownSec, durationSec)}</span>
 				</p>
 			{/if}
-			<div class="now-tp" role="group" aria-label="Playback">
-				<button class="tp-btn" onclick={onrestart} aria-label="Restart"><Icon name="restart" /></button>
-				<button class="tp-btn primary" onclick={ontoggle} aria-label={isPlaying ? 'Pause' : 'Play'}>
-					<Icon name={isPlaying ? 'pause' : 'play'} />
-				</button>
-				<button class="tp-btn" onclick={onskip} aria-label="Skip"><Icon name="next" /></button>
-			</div>
 		</div>
 	{/if}
 	<div class="body">{@render children?.()}</div>
@@ -169,9 +178,20 @@
 	.head p {
 		margin: 0;
 	}
+	/* The title and who, then Pause and Skip at the end of the same row. */
+	.np {
+		display: flex;
+		align-items: center;
+		gap: var(--space-md);
+	}
+	.np-text {
+		flex: 1;
+		min-width: 0;
+	}
+	/* NOW PLAYING, at a glance: a size and weight step over the Queue's rows, no new words. */
 	.h-title {
-		font-weight: 700;
-		font-size: var(--ph-text-lg);
+		font-weight: 800;
+		font-size: var(--ph-text-xl);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -183,10 +203,8 @@
 		font-size: var(--ph-text-sm);
 		color: var(--ink-dim);
 	}
-	.dot {
-		width: var(--space-sm);
-		height: var(--space-sm);
-		border-radius: var(--radius-pill);
+	.mic {
+		display: inline-flex;
 	}
 	.bar {
 		height: var(--space-2xs);
@@ -209,8 +227,7 @@
 	}
 	.now-tp {
 		display: flex;
-		justify-content: center;
-		gap: var(--space-4xl);
+		gap: var(--space-sm);
 	}
 	.tp-btn {
 		width: var(--tap);
@@ -222,10 +239,6 @@
 		border-radius: var(--radius-pill);
 		background: var(--bg);
 		color: var(--ink);
-	}
-	.tp-btn.primary {
-		background: var(--role-accent);
-		color: var(--role-on-accent);
 	}
 	/* The Queue page, in a column of its own: its header is the app's, and the dock it reserves for is below. */
 	.body {

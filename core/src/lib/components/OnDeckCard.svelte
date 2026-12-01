@@ -13,6 +13,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { keyStepName } from '$lib/phrasing/row-action-names';
 	import { resolve } from '$app/paths';
+	import { formatClock, formatRemaining, progressFraction } from '$lib/clock';
 
 	interface Props {
 		/** 'up' once your song is the one playing: the same card, now on the live song. */
@@ -41,6 +42,11 @@
 		/** A level, or null for the room's (the More panel). Returns false when the pick never reached the wire. */
 		onguide: (level: number | null) => boolean | void;
 		onnotyet: () => void;
+		/** Up only (#1558): the playing song's clock, and the transport that is the singer's, Restart with it. */
+		elapsedSec?: number;
+		durationSec?: number;
+		isPlaying?: boolean;
+		transport?: { restart: () => void; toggle: () => void; skip: () => void };
 	}
 	let {
 		moment = 'on-deck',
@@ -59,8 +65,13 @@
 		notYetName,
 		onkey,
 		onguide,
-		onnotyet
+		onnotyet,
+		elapsedSec = 0,
+		durationSec = 0,
+		isPlaying = false,
+		transport
 	}: Props = $props();
+	const shownSec = $derived(Math.min(elapsedSec, durationSec));
 
 	const facts = $derived(songFacts(profile, keyShift));
 	const up = $derived(moment === 'up');
@@ -118,6 +129,14 @@
 		<p class="song">
 			{title}{#if artist}<span class="artist">&nbsp;— {artist}</span>{/if}
 		</p>
+		<!-- YOUR SONG'S CLOCK (#1558): the card is the now-playing block on your turn, so the sheet has none above it. -->
+		{#if up && durationSec > 0}
+			<div class="bar" aria-hidden="true"><i style:transform="scaleX({progressFraction(shownSec, durationSec) ?? 0})"></i></div>
+			<p class="clock">
+				<span class="elapsed">{formatClock(shownSec)}</span>
+				<span class="remain">{formatRemaining(shownSec, durationSec)}</span>
+			</p>
+		{/if}
 
 		<div class="row ctl">
 			<!-- The key words are always a line, so a key tap changes words rather than adding a row. -->
@@ -159,9 +178,21 @@
 			<GuideMore id={moreId} level={guideLevel} scope={entryId} onset={onguide} onclose={() => (guideMore = false)} />
 		{/if}
 
-		<!-- One reserved slot, so neither moment is a row taller: "Not yet" on deck, the song's details once it plays. -->
+		<!-- One reserved slot, so neither moment is a row taller: "Not yet" on deck; once it plays, your transport
+			(#1558: Restart is the singer's) and the song's details. -->
 		<div class="foot">
 			{#if up}
+				{#if transport}
+					<div class="tp" role="group" aria-label="Playback">
+						<Button size="tap" variant="keycap" aria-label="Restart" onclick={transport.restart}
+							><Icon name="restart" /></Button
+						>
+						<Button size="tap" variant="keycap" aria-label={isPlaying ? 'Pause' : 'Play'} onclick={transport.toggle}
+							><Icon name={isPlaying ? 'pause' : 'play'} /></Button
+						>
+						<Button size="tap" variant="keycap" aria-label="Skip" onclick={transport.skip}><Icon name="next" /></Button>
+					</div>
+				{/if}
 				{#if detailsId}
 					<a
 						class="more"
@@ -226,8 +257,34 @@
 	.foot {
 		display: flex;
 		justify-content: center;
+		gap: var(--step-8);
 		min-height: var(--tap);
 		margin-top: var(--step-8);
+	}
+	/* Your song's clock and transport, in the card's own ink (#1558). */
+	.bar {
+		height: var(--space-2xs);
+		margin-top: var(--step-8);
+		border-radius: var(--radius-pill);
+		background: color-mix(in srgb, var(--on-spot) 25%, transparent);
+		overflow: hidden;
+	}
+	.bar i {
+		display: block;
+		height: 100%;
+		transform-origin: left center;
+		background: var(--on-spot);
+	}
+	.clock {
+		display: flex;
+		justify-content: space-between;
+		margin: var(--space-2xs) 0 0;
+		font-size: var(--type-meta);
+		font-variant-numeric: tabular-nums;
+	}
+	.tp {
+		display: flex;
+		gap: var(--step-16);
 	}
 	/* A chip in the card's ink (#1468): an outlined pill, not a line of underlined words. */
 	.notyet {

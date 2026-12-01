@@ -198,6 +198,8 @@
 	const nowEntry = $derived(entries.find((e) => e.id === playback.currentEntryId));
 	// One filled next step per screen: while the sheet is up for a held turn, that row's own pair goes quiet.
 	const didntPlayFor = getContext<(() => string | null) | undefined>('didntPlayFor');
+	// The layout's transport (#1558): your card holds it once your song plays, with Restart, which is the singer's.
+	const transport = getContext<{ restart: () => void; toggle: () => void; skip: () => void } | undefined>('transport');
 	const nowMedia = $derived(nowEntry ? mediaCatalog.get(nowEntry.mediaId) : undefined);
 	const nowDurationSec = $derived(nowMedia?.durationSec ?? 0);
 
@@ -752,6 +754,10 @@
 					onkey={spotKeyTo}
 					onguide={spotGuide}
 					onnotyet={notYet}
+					elapsedSec={displayPos}
+					durationSec={nowDurationSec}
+					isPlaying={isPlaying}
+					transport={spotLive ? transport : undefined}
 				/>
 			{/if}
 

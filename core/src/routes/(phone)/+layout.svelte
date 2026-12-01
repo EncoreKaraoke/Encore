@@ -79,6 +79,8 @@
 	   here: the fill flips on the tap and goes back only if the server refuses. */
 	let nowMediaId = $state<string | null>(null);
 	let canSave = $state(false);
+	// The song on stage is this phone's: the Queue sheet's head gives way to your card, which holds the transport.
+	let ownSong = $state(false);
 	const saves = new NowLineSaves({ fetch: (url, init) => fetch(url, init), refused: (m) => void toast.error(m) });
 
 	/* "YOU'RE UP" LIVES HERE, not on /queue, because it is the one turn signal that must reach the guest on ANY tab:
@@ -257,6 +259,7 @@
 			lost = room.lostName !== null;
 			canReact = !!entry && room.settings.room.tvReactions && entry.singerId !== me;
 			canSave = !!entry && !!me && entry.singerId !== me;
+			ownSong = !!entry && !!me && entry.singerId === me;
 			nowMediaId = entry?.mediaId ?? null;
 			canStart =
 				nextPlayableEntryId(
@@ -426,6 +429,13 @@
 	}
 	// The turn "Your song didn't play" is up for, so /queue's row for it stays quiet beside the sheet's filled step.
 	setContext('didntPlayFor', () => didntPlay?.id ?? null);
+	/* YOUR CARD'S TRANSPORT (#1558): once your song plays, /queue's card holds Restart, Pause and Skip, the same
+	   commands as the sheet's head, so they go through the same notice when the link is down. */
+	setContext('transport', {
+		restart: () => targeted('restart'),
+		toggle: () => transport({ cmd: isPlaying ? 'pause' : 'play' }),
+		skip: () => targeted('skip')
+	});
 
 	/* A guest on the landing page has no room to be a remote for. A joined phone gets the dock WHOLE: once the room's
 	   first sync has said what is in the rotation, so the strip is in it from the first frame instead of growing the
@@ -625,7 +635,7 @@
 			durationSec={durationSec}
 			isPlaying={isPlaying}
 			onseek={host ? seek : undefined}
-			onrestart={() => targeted('restart')}
+			own={ownSong && page.url.pathname !== '/queue'}
 			ontoggle={() => transport({ cmd: isPlaying ? 'pause' : 'play' })}
 			onskip={() => targeted('skip')}
 			onclose={closeSheet}
