@@ -34,9 +34,9 @@ test('the load error is announced once — the inline alert, never also a toast'
 
 test('the self-write re-read is QUIET: no skeleton, and no error arm from a blipped refresh', () => {
 	expect(songPage).toContain('async function load(id: string, quiet = false)');
-	// The three self-write sites (pick, paste, Undo/Back to automatic) pass it, and only they do — the arrival
-	// path must still show the skeleton.
-	expect(songPage.match(/load\(songId, true\)/g)).toHaveLength(3);
+	// The four self-write sites (pick, paste, Undo/Back to automatic, the words' Save) pass it, and only they do —
+	// the arrival path must still show the skeleton.
+	expect(songPage.match(/load\(songId, true\)/g)).toHaveLength(4);
 	expect(songPage).toContain('void load(mediaId)');
 	/* The commit a quiet pass makes: the row if it got one, and nothing else. Flipping `loading` would unmount
 	   LyricsReselect and collapse the disclosure the guest is standing in; writing `loadError` would replace a
@@ -49,7 +49,7 @@ test('the self-write re-read is QUIET: no skeleton, and no error arm from a blip
 test('a refusal releases the pending flag, since nothing is broadcast for one', () => {
 	// The server publishes `media:status` only when it accepts, so `justPicked` has no other way back down and
 	// the control would stay disabled + aria-busy until a reload.
-	expect(songPage.match(/else justPicked = false;/g)).toHaveLength(2);
+	expect(songPage.match(/else justPicked = false;/g)).toHaveLength(3);
 	// Both callbacks await the boolean. `onpaste` additionally hands it on, for the draft the control keeps.
 	expect(songPage).toContain(
 		'if (await room.reselectLyrics(songId, { ref, rev: media?.lyricsEditRev ?? 0 })) await load(songId, true);'

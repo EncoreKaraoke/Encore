@@ -12,6 +12,7 @@
 	import RangeBar from '$lib/components/RangeBar.svelte';
 	import LyricsReselect from '$lib/components/LyricsReselect.svelte';
 	import LyricsNudge from '$lib/components/LyricsNudge.svelte';
+	import LyricsWords from '$lib/components/LyricsWords.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import * as Empty from '$lib/components/ui/empty';
 	import { Button } from '$lib/components/ui/button';
@@ -166,6 +167,15 @@
 		justPicked = false;
 	}
 
+	/** The host's fixed words, re-timed by the worker from the old line timings. True when it landed. */
+	async function saveWords(songId: string, lines: { text: string }[]) {
+		justPicked = true;
+		const ok = await room.changeLyrics('edit', { mediaId: songId, rev: media?.lyricsEditRev ?? 0, lines });
+		if (ok) await load(songId, true);
+		else justPicked = false;
+		return ok;
+	}
+
 	const heading = $derived(loading ? 'Song' : display.title || media?.title || 'Unknown song');
 </script>
 
@@ -290,6 +300,15 @@
 			{/if}
 			{#if media.lyricsRef && data.host}
 				{@const songId = media.id}
+				<section aria-label="Words">
+					<h2 class="head">Words</h2>
+					<LyricsWords
+						lyricsRef={media.lyricsRef}
+						words={media.lyricsOverrideText}
+						pending={reselecting}
+						onsave={(lines) => saveWords(songId, lines)}
+					/>
+				</section>
 				<section aria-label="Timing">
 					<h2 class="head">Timing</h2>
 					<LyricsNudge offsetMs={media.lyricsOffsetMs ?? 0} send={(offsetMs) => room.nudgeLyrics(songId, offsetMs)} />

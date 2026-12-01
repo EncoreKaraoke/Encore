@@ -24,7 +24,13 @@ for (const width of [390, 320]) {
 				return `${el.textContent?.trim()} ${s.textTransform} ${s.letterSpacing}`;
 			})
 		);
-		expect(dress).toEqual(['Key none normal', 'Range none normal', 'Lyrics none normal', 'Timing none normal']);
+		expect(dress).toEqual([
+			'Key none normal',
+			'Range none normal',
+			'Lyrics none normal',
+			'Words none normal',
+			'Timing none normal'
+		]);
 
 		// The names and their order, so a keyboard or screen-reader user meets the same page. The steppers are −/+
 		// marks named Earlier and Later, and the peek is a badge (#1468).
@@ -35,7 +41,7 @@ for (const width of [390, 320]) {
 			.evaluateAll((els) =>
 				els.map((el) => el.getAttribute('aria-label') ?? el.textContent?.replace(/\s+/g, ' ').trim())
 			);
-		expect(order).toEqual(['Lyrics Auto', 'Earlier', 'Later']);
+		expect(order).toEqual(['Lyrics Auto', 'Edit words', 'Earlier', 'Later']);
 		await expect(phone.getByRole('region', { name: 'Song details' })).toBeVisible();
 	});
 
