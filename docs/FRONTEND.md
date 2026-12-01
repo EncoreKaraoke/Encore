@@ -1974,6 +1974,10 @@ so no phone route pays for it up front.
   whose right password is refused knows to wait.
 - **The key icon** is inline SVG in each button, so the shared icon set (on every route) doesn't grow; the eye that
   shows the password is inline in the sheet.
+- **Reset code** (PR 5): on `/host`, a kept person with a login gets **Reset password** beside Reset phones; it shows
+  the one-time code in a dialog, big and spaced to read out, with "Works once, for 15 minutes". The login sheet's
+  ghost **Use a reset code** swaps it to Reset password (username, code, new password); success joins as a login
+  does. The code lives only in that dialog.
 
 ### Your night
 
@@ -2059,12 +2063,10 @@ promises aggregates only — no singer names anywhere, because the play log has 
 the Spotlight ground, with no card per number (#1436): songs sung leads at the display rung, the two other figures
 are hairline rows below it, and the charts are `.grouphead` sections under them, trend last. The section heads are dim
 sentence case, not eyebrows, and an empty chart's line starts under its head (#1455). A count of 1 reads "1 sing"
-(`Bars`' `one`), and the per-day trend opens scrolled to today. The window is one "30 d" range chip under the
-header, read out as "Last 30 days" (#1468). Honesty rules it must keep: the catalog count is a secondary badge
-("N found") beside the ready number, never the headline (it counts every search result ever seen); songs the
-normalizer could not attribute are excluded from artists and said to be; and a gap in the per-day trend means
-"nothing sung OR the server was off", which the page states rather than resolving. Those two sentences sit
-behind an `InfoTip` by their section heads, so the (i)'s name is the sentence and a screen reader hears it unopened.
+(`Bars`' `one`), and the per-day trend opens scrolled to today. Honesty rules it must keep: the catalog count
+is a footnote, never the headline (it counts every search result ever seen); songs the normalizer could not
+attribute are excluded from artists and said to be; and a gap in the per-day trend means "nothing sung OR
+the server was off", which the page states rather than resolving.
 
 ### Metrics
 
