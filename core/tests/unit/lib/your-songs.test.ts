@@ -122,9 +122,40 @@ test('a refused removal puts back only its own song, not another removal still i
 	const afterA = withoutSave(start, a);
 	const afterB = withoutSave(afterA, b);
 	expect(afterB.songs.map((s) => s.title)).toEqual(['C']);
-	const reverted = withSaveBack(afterB, a, start.songs.indexOf(a));
+	const reverted = withSaveBack(afterB, a, start);
 	expect(reverted.songs.map((s) => s.title)).toEqual(['A', 'C']);
 	expect(reverted.songs.find((s) => s.title === 'B')).toBeUndefined();
+});
+
+const titles = (l: YourSongs) => l.songs.map((s) => s.title);
+
+test('tap B, then A, both refused, B answered first: the list reads A, B, C (#1570)', () => {
+	const [a, b, c] = [song('A', 0), song('B', 0), song('C', 0)];
+	const loaded: YourSongs = { songs: [a, b, c], canKeep: false };
+	const afterBoth = withoutSave(withoutSave(loaded, b), a);
+	expect(titles(withSaveBack(withSaveBack(afterBoth, b, loaded), a, loaded))).toEqual(['A', 'B', 'C']);
+});
+
+test('two refused removals come back in the list order, for every tap order and answer order (#1570)', () => {
+	const [a, b, c] = [song('A', 0), song('B', 0), song('C', 0)];
+	const loaded: YourSongs = { songs: [a, b, c], canKeep: false };
+	const pairs = [a, b, c].flatMap((x) => [a, b, c].filter((y) => y !== x).map((y) => [x, y] as const));
+	for (const [first, second] of pairs)
+		for (const answers of [
+			[first, second],
+			[second, first]
+		]) {
+			const tapped = withoutSave(withoutSave(loaded, first), second);
+			const back = answers.reduce((l, s) => withSaveBack(l, s, loaded), tapped);
+			expect([first.title, second.title, answers[0]!.title, titles(back)]).toEqual([
+				first.title,
+				second.title,
+				answers[0]!.title,
+				['A', 'B', 'C']
+			]);
+		}
+	// The last song of the list goes back at the end.
+	expect(titles(withSaveBack(withoutSave(loaded, c), c, loaded))).toEqual(['A', 'B', 'C']);
 });
 
 test('a refused removal of a sung song gives back its heart in place, and never twice', () => {
@@ -137,11 +168,11 @@ test('a refused removal of a sung song gives back its heart in place, and never 
 		['A', null],
 		['B', null]
 	]);
-	const reverted = withSaveBack(afterBoth, a, 0);
+	const reverted = withSaveBack(afterBoth, a, start);
 	expect(reverted.songs.map((s) => [s.title, s.saved?.id ?? null])).toEqual([
 		['A', 's-A'],
 		['B', null]
 	]);
 	// A refresh that already brought A's save back is left alone.
-	expect(withSaveBack(reverted, a, 0)).toBe(reverted);
+	expect(withSaveBack(reverted, a, start)).toBe(reverted);
 });
