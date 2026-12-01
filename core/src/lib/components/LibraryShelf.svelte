@@ -36,27 +36,20 @@
 	let { onall, host = false }: { onall: () => void; host?: boolean } = $props();
 
 	let me = $state<PublicSinger | null>(null);
-	/* `$state.raw`, NOT `$state`, for the three mirrored collections: `sync()` REASSIGNS each one wholesale from the
-	   room link and nothing here ever mutates them, so deep reactivity buys nothing and costs a proxy per object.
-	   `library` is the whole ready catalog and every Media carries nested `songProfile` and `lyricsCandidates`, so
-	   plain `$state` proxies hundreds of nested objects on every sync — on a page whose entire claim is that
-	   filtering is instant. Raw still updates on REASSIGNMENT, which is the only way these ever change. If a future
-	   edit needs to mutate one in place, it has to reassign instead — that is the trade being made here. */
+	/* Raw: `sync()` only ever reassigns these, and deep proxies of the whole catalog would cost every sync. Mutating
+	   one in place would not update; reassign instead. */
 	let library = $state.raw<Media[]>([]);
 	let libraryTags = $state.raw<Record<string, string[]>>({});
 	let entries = $state.raw<QueueEntry[]>([]);
 	let libraryLoaded = $state(false);
-	/** Mirrored beside `libraryLoaded` because this page needs both: loaded says the fetch RETURNED, failed says it
-	 *  DIED. Without the second, one dropped request renders "No karaoke tracks yet" over a full library. */
+	/** Without it, one dropped request reads "No karaoke tracks yet" over a full library. */
 	let libraryFailed = $state(false);
 	let noMaker = $state(false);
 	let queueSynced = $state(false);
-	/* Left un-raw deliberately, and it is not an oversight: Svelte proxies plain objects and arrays, never class
-	   instances, so there is no proxy here to avoid. */
+	// Not raw: a class instance is never proxied anyway.
 	let store = $state<QueueStore | undefined>(undefined);
 
-	/* As on `/`: `sync()` runs ONCE before subscribing, because the link is a singleton that outlives this component,
-	   so arriving here from the queue finds it already live and subscribing alone would render an empty shelf. */
+	// `sync()` once first: the link outlives this component, so subscribing alone would render an empty shelf.
 	onMount(() => {
 		const sync = () => {
 			me = room.me;
@@ -73,11 +66,7 @@
 		sync();
 		const stopMirror = room.subscribe(sync);
 		void room.connect();
-		/* AN ARRIVAL IS A RETRY, and it is the cheap half of the fix. The one fetch fires at JOIN, inside
-		   `connect()`, which is guarded idempotent — so a blip at join poisoned this tab for the rest of the
-		   session for a guest who only walks over here later, and no number of tab round trips re-asked. One mount
-		   per arrival bounds it by construction, and on a first mount the flag is false, so this is inert in the
-		   common case. It does not replace the failure arm below: a guest who is still offline needs to be told. */
+		// An arrival retries a fetch that failed at join, which nothing else would re-ask.
 		if (room.libraryFailed) void room.refreshLibrary();
 		return stopMirror;
 	});
@@ -285,8 +274,7 @@
 	let pickedArtist = $state<string | null>(null);
 	let pickedTag = $state<string | null>(null);
 
-	/* Facets from the WHOLE library, never from `rows`: derived from the filtered set they would collapse to the one
-	   value you just picked and leave no way back. Capped, because past a dozen chips are a second list to read. */
+	// From the whole library, not `rows`, or they collapse to the picked value with no way back.
 	const artistFacets = $derived(artistFacetsOf(library).slice(0, FACET_CHIP_LIMIT));
 	const tagFacets = $derived(tagFacetsOf(library, libraryTags).slice(0, FACET_CHIP_LIMIT));
 
@@ -320,8 +308,7 @@
 	let panelOpen = $state(false);
 	/** Nothing to refine with one song and no facets, and an empty disclosure is worse than no disclosure. */
 	const hasRefinements = $derived(library.length > 1 || artistFacets.length > 1 || tagFacets.length > 1);
-	/** NAMES THE ACTIVE FACET, because the panel that shows the pressed chip may be shut: the icon's count badge shows
-	 *  that a filter narrows "2 of 9 songs", and this name says which. */
+	/** Names the active facet, since the panel showing its chip may be shut. */
 	const panelLabel = $derived(
 		pickedArtist ? `Sort & filter, ${pickedArtist}` : pickedTag ? `Sort & filter, ${pickedTag}` : 'Sort & filter'
 	);
@@ -392,8 +379,7 @@
 		{#if !libraryLoaded}
 			{#if slow}<SkeletonRows count={4} label="Loading your library…" />{/if}
 		{:else if libraryFailed && library.length === 0}
-			<!-- THE FETCH DIED, checked BEFORE the empty-library arm so its "No karaoke tracks yet" copy is unreachable on
-				this path. `library.length === 0` is load-bearing: a failed refresh must never replace a shelf of rows. -->
+			<!-- Before the empty arm; `length === 0`, so a failed refresh never replaces a shelf of rows. -->
 			<Empty.Root>
 				<div class="lib-empty">
 					<Empty.Header>
@@ -469,8 +455,7 @@
 					</Button>
 				{/if}
 
-				<!-- COLLAPSED BY DEFAULT: expanded, the chip rows are ~200-420px of chrome that push the first song row to
-					the dock on a phone. Scrolling songs is the default; the refinements are one tap away. -->
+				<!-- Collapsed by default: open, the chips push the first song to the dock on a phone. -->
 				{#if hasRefinements}
 					<Button
 						variant="ghost"
@@ -565,8 +550,7 @@
 						/>
 					{/if}
 				{/each}
-				<!-- A DOOR, not a cap: every matching song stays reachable, just not all in the DOM at once (2000 rows cost
-					4.6s on a throttled phone). The remaining count rides on the control, and focus stays on it. -->
+				<!-- A door, not a cap: every song stays reachable, just not all rendered at once (2000 rows took 4.6 s). -->
 				{#if view.hidden > 0}
 					<div class="reveal">
 						<Button variant="secondary" size="tap" onclick={() => (revealed += LIBRARY_PAGE)}>
@@ -688,14 +672,7 @@
 	.refine {
 		margin-bottom: var(--space-sm);
 	}
-	/* THE NESTED REGISTER. These three groupheads are not page sections — they are chip groups inside one
-	   disclosure, a nesting level deeper than `/`'s sections, so they take the inter-group rung that app.css's base
-	   rule no longer carries. Not cosmetic: this panel's height is the documented reason it is collapsed by default
-	   (see the note on the reveal button — ~420px of chrome put the first song row near y=650), and unpinned the
-	   section rung measured 16px taller on this panel — 8px at each of its two INTERNAL group boundaries, the first
-	   heading's margin collapsing out of this borderless, paddingless box rather than adding a third. This page has
-	   no grouphead outside `.refine`, so the override costs the rest of it nothing and /library's geometry is
-	   unchanged by the new rung. */
+	/* Chip groups inside the disclosure take the inter-group rung, not a page section's: 16 px shorter panel. */
 	.refine .grouphead {
 		margin-top: var(--space-2xl);
 		/* No eyebrows (#1434): dim sentence case, Sing's section heading. */
@@ -704,10 +681,7 @@
 		letter-spacing: normal;
 		text-transform: none;
 	}
-	/* WRAPS rather than scrolls horizontally: a scroller hides its own overflow, and these are the page's only
-	   navigation. Wrapping is also WHY the panel is collapsed by default — nine songs across seven artists and six
-	   tags wrapped to ~420px and put the first row at y=650 on a 390x844 phone. The count cap lives in
-	   library-browse.ts, so this rule never has to know how many there are. BOTH FIGURES HERE PREDATE A CHIP NARROWING: the `tap` size's inline inset came down 14 -> 12 when app.css retired `--space-xl`, so each chip is 4px narrower and the wrap points can only move in the direction that makes this panel SHORTER — the reason it is collapsed by default stands, the two numbers are an upper bound now. */
+	/* Wraps rather than scrolls: a scroller hides its overflow, and these chips are the only way to filter. */
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
@@ -720,15 +694,13 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* The reveal control's own box: spacing below the last row belongs to the shelf, not to a shared button. */
 	.reveal {
 		display: flex;
 		justify-content: center;
 		margin-top: var(--space-md);
 	}
 
-	/* FLEX COLUMN, not grid + place-items: the vendored `Empty.Header` is `display: contents`, so its children become
-	   direct children of this box and grid would split the min-height between them. See `.idle` on `/`. */
+	/* Flex, not grid: `Empty.Header` is `display: contents`, and a grid would split the height among its children. */
 	.lib-empty {
 		display: flex;
 		flex-direction: column;
@@ -746,10 +718,7 @@
 	.lib-empty.tight {
 		min-height: 0;
 	}
-	/* The space is load-bearing — see the twin rule on `/`. Compound, this matched nothing and the title rendered at
-	   the vendored `text-lg`; `empty-title` is a grandchild through `Empty.Header`'s `display: contents`. */
-	/* Full --ink, matching `/`'s twin: `.encore-empty` dims its whole subtree, which on a heading this size reads as a
-	   placeholder rather than as a title. The SIZE was already right here and is what `/` was brought down to. */
+	/* A descendant, not compound (the title is a grandchild); full --ink, as `.encore-empty` dims its subtree. */
 	.lib-empty :global([data-slot='empty-title']) {
 		font-size: var(--ph-text-2xl);
 		line-height: var(--lh-snug);
@@ -758,8 +727,7 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* Wide viewports spend the room on MORE SONGS, not longer rows, exactly as `/` does — and the opt-in is inverted
-	   the same way, so a block added here cannot land beside a song row. */
+	/* Wide screens show more songs, not longer rows; anything but a row spans both columns. */
 	@media (min-width: 768px) {
 		.shelf {
 			display: grid;
@@ -793,9 +761,7 @@
 	}
 
 	@media (max-height: 480px) {
-		/* BOTH selectors in ONE rule, and `.refine .grouphead` has to be named here: it is 0,3,0 against this arm's
-		   0,2,0, so without it the nested pin out-cascades the landscape claw-back and silently holds 16px in the
-		   case this arm exists to reclaim. */
+		/* `.refine .grouphead` named too: its higher specificity would otherwise keep the 16 px this reclaims. */
 		.grouphead,
 		.refine .grouphead {
 			margin: var(--space-sm) var(--space-2xs) var(--space-2xs);
