@@ -4,7 +4,6 @@
 	docs/FRONTEND.md#settings -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { Badge } from '$lib/components/ui/badge';
 	import Icon from '$lib/ui/Icon.svelte';
 	import SettingsScope from '$lib/ui/SettingsScope.svelte';
 	import SelectField from '$lib/ui/SelectField.svelte';
@@ -475,27 +474,30 @@
 		</div>
 	</section>
 
-	<!-- THE DOORS, one hairline list rather than four outlined buttons. Each names a place, and its scope is stated on
-		arrival in the destination's sticky scope line, so only /stats carries a chip: it is the GUEST dashboard, the one
-		safe to show any phone. Every settings scope must reach the others, so the machine and You doors both stay. -->
-	<div class="rows doors">
-		<a class="door" href={resolve('/stats')}>
-			<Icon name="sparkle" /><span>Party stats <Badge variant="neutral">safe to share</Badge></span>
-			<Icon name="chevron-right" />
-		</a>
-		<a class="door" href={resolve(SETTINGS_SCOPES.server.href)}>
-			<Icon name="gear" /><span>{SETTINGS_SCOPES.server.label}</span><Icon name="chevron-right" />
-		</a>
-		<!-- The host's door to every /tv open in this room (proposal 34). A guest has no use for it, so it is not shown. -->
-		{#if !data.locked}
-			<a class="door" href={resolve('/settings/screens')}>
-				<Icon name="play" /><span>Screens</span><Icon name="chevron-right" />
+	<!-- THE DOORS, one hairline list, outside the inert panel so a guest can open every one (#1586). Every settings
+		scope must reach the others, so the machine and You doors both stay. -->
+	{#snippet doors()}
+		<div class="rows doors">
+			<a class="door" href={resolve('/stats')}>
+				<Icon name="sparkle" /><span>Party stats</span><Icon name="chevron-right" />
 			</a>
-		{/if}
-		<a class="door" href={resolve(SETTINGS_SCOPES.you.href)}>
-			<Icon name="mic" /><span>{SETTINGS_SCOPES.you.label}</span><Icon name="chevron-right" />
-		</a>
-	</div>
+			<a class="door" href={resolve('/metrics')}>
+				<Icon name="clock" /><span>Processing stats</span><Icon name="chevron-right" />
+			</a>
+			<a class="door" href={resolve(SETTINGS_SCOPES.server.href)}>
+				<Icon name="gear" /><span>{SETTINGS_SCOPES.server.label}</span><Icon name="chevron-right" />
+			</a>
+			<!-- The host's door to every /tv open in this room (proposal 34). A guest has no use for it, so it is not shown. -->
+			{#if !data.locked}
+				<a class="door" href={resolve('/settings/screens')}>
+					<Icon name="play" /><span>Screens</span><Icon name="chevron-right" />
+				</a>
+			{/if}
+			<a class="door" href={resolve(SETTINGS_SCOPES.you.href)}>
+				<Icon name="mic" /><span>{SETTINGS_SCOPES.you.label}</span><Icon name="chevron-right" />
+			</a>
+		</div>
+	{/snippet}
 </SettingsScope>
 
 <!-- No <style>: every rule this scope draws with is the shell's (`SettingsScope.svelte`), one sheet rather than two. -->

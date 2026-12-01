@@ -1,4 +1,5 @@
-<!-- Internal processing dashboard, ungated on the LAN. Rates, not raw seconds. docs/FRONTEND.md#metrics -->
+<!-- Processing dashboard, open to every phone; a guest's view withholds the host's details (#1586). Rates, not raw
+	seconds. docs/FRONTEND.md#metrics -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
@@ -90,6 +91,8 @@
 		lastError: string | null;
 	}
 	interface Metrics {
+		/** Whether this phone holds the host key: a guest's reading withholds the host's details (#1586). */
+		host: boolean;
 		speed: SpeedRow & { noLength: number; badClock: number };
 		devices: DeviceRow[];
 		failures: FailureRow[];
@@ -195,13 +198,11 @@
 <svelte:head><title>Encore — metrics</title></svelte:head>
 
 <section class="metrics">
-	<!-- Keep `title="Processing metrics"` a literal here and on <main>: tests/playwright/world/selectors.ts anchors it. -->
-	<!-- Back to the SCOPE that links here, not to `/settings`: this page's one door is on the machine scope, and a bare
-		`/settings` resolved to the room scope — so leaving from the machine settings and tapping back landed somewhere
-		else, measured. -->
-	<PageHeader title="Processing metrics" back={{ href: '/settings/server', label: 'Back to settings' }} />
+	<!-- Keep `title="Processing stats"` a literal here and on <main>: the probes anchor it. Back to You, where the
+		avatar lands and every phone has this door (#1586). -->
+	<PageHeader title="Processing stats" back={{ href: '/settings/you', label: 'Back to settings' }} />
 
-	<main aria-label="Processing metrics">
+	<main aria-label="Processing stats">
 		{#if failed}
 			<Alert.Root variant="destructive"><Alert.Title>Could not load metrics.</Alert.Title></Alert.Root>
 		{:else}
@@ -363,9 +364,11 @@
 								</Table.Body>
 							</Table.Root>
 						{/if}
-						<a class="csv" href="{resolve('/api/metrics')}?format=csv&days={metrics.sample.windowDays}" download
-							>Download these attempts (CSV)</a
-						>
+						{#if metrics.host}
+							<a class="csv" href="{resolve('/api/metrics')}?format=csv&days={metrics.sample.windowDays}" download
+								>Download these attempts (CSV)</a
+							>
+						{/if}
 					</Card.Content>
 				</Card.Root>
 
@@ -566,7 +569,9 @@
 										{#snippet child({ props })}
 											<li {...props}>
 												<Item.Content>
-													<a href="/metrics/{c.mediaId}">{c.title ?? c.mediaId}</a>
+													{#if metrics?.host}<a href="/metrics/{c.mediaId}">{c.title ?? c.mediaId}</a>{:else}<span
+															>{c.title ?? c.mediaId}</span
+														>{/if}
 													<Item.Description>{dur(c.workMs)} working, {c.steps} steps</Item.Description>
 												</Item.Content>
 												<Item.Actions><span class="v">{dur(c.totalMs)} total</span></Item.Actions>

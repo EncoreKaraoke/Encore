@@ -3,7 +3,6 @@
 	Quality cap, in the Sound section there, is capped by these defaults. docs/FRONTEND.md#settings -->
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
-	import { Badge } from '$lib/components/ui/badge';
 	import { untrack } from 'svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { resolve } from '$app/paths';
@@ -395,14 +394,14 @@
 		</Collapsible.Root>
 	</section>
 
-	<!-- /metrics is ungated, so this is its ONLY link: from the remote or the TV it would advertise worker ids, model
-			names, host details and error strings to every device in the room. A door, as the party scope's are. -->
-	<div class="rows">
-		<a class="door" href={resolve('/metrics')}>
-			<Icon name="clock" /><span>Processing metrics <Badge variant="neutral">internal</Badge></span>
-			<Icon name="chevron-right" />
-		</a>
-	</div>
+	<!-- Outside the inert panel, as on the other scopes (#1586). -->
+	{#snippet doors()}
+		<div class="rows">
+			<a class="door" href={resolve('/metrics')}>
+				<Icon name="clock" /><span>Processing stats</span><Icon name="chevron-right" />
+			</a>
+		</div>
+	{/snippet}
 </SettingsScope>
 
 <style>
