@@ -58,10 +58,18 @@ test('the host sees, names, swaps and removes the screens, and a guest cannot', 
 		const [first, ...copies] = await rows(host);
 		expect(first).toMatchObject({ isTv: true, name: 'Screen 1' });
 		expect(copies.map((c) => c.name)).toEqual(['Screen 2', 'Screen 3']);
-		await expect(host.getByText('The TV · sound')).toBeVisible();
+		// The TV's row carries the speaker and the TV chip (#1468).
+		await expect(row(host, 'Screen 1').getByRole('img', { name: 'Plays the sound' })).toBeVisible();
+		await expect(row(host, 'Screen 1').getByText('TV', { exact: true })).toBeVisible();
 		// The two copies just opened: each is a Spotlight until named.
 		await expect(host.locator('[data-moment="idle"]')).toHaveCount(2);
-		await expect(host.getByText(/To add a screen, open .+\/tv on it\./)).toBeVisible();
+		// Add screen opens the TV address as a QR and as text.
+		await host.getByRole('button', { name: 'Add screen' }).click();
+		const add = host.locator('[role="alertdialog"]');
+		await expect(add.getByRole('img', { name: /QR code for .+\/tv/ })).toBeVisible();
+		await expect(add.getByText(/\/tv$/)).toBeVisible();
+		await add.getByRole('button', { name: 'Done' }).click();
+		await expect(add).toHaveCount(0);
 
 		// Between songs the host can hand the seat to a copy, and back.
 		await row(host, 'Screen 2').getByRole('button', { name: 'Make this the TV' }).click();
@@ -84,13 +92,14 @@ test('the host sees, names, swaps and removes the screens, and a guest cannot', 
 		// At the edge: in the lobby a copy's "Make this the TV" sits mid-screen, in the QR's place.
 		for (const p of [tv, a, b]) await p.mouse.click(1918, 540);
 		await queueReady(ana, 'caroline');
-		await expect(row(host, 'Kitchen').getByText(/Quiet · (\d+ ms (behind|ahead)|in step)/)).toBeVisible({
+		await expect(row(host, 'Kitchen').getByText(/^(\d+ ms (behind|ahead)|in step)$/)).toBeVisible({
 			timeout: 30_000
 		});
-		await expect(row(host, 'Screen 2').getByRole('button', { name: 'Make this the TV' })).toBeDisabled();
+		await expect(row(host, 'Kitchen').getByRole('img', { name: 'Quiet' })).toBeVisible();
+		// Mid-song, Make this the TV is locked, and says why in its name.
 		await expect(
-			host.getByText('While a song is on, a screen becomes the TV only when someone taps it there.')
-		).toBeVisible();
+			row(host, 'Screen 2').getByRole('button', { name: 'Make Screen 2 the TV, locked while a song is on' })
+		).toBeDisabled();
 		const midSong = await host.request.post('/api/screens', { data: { action: 'tv', id: copies[0]!.id } });
 		expect(midSong.status()).toBe(409);
 		expect((await midSong.json()).reason).toBe('mid-song');
@@ -99,10 +108,22 @@ test('the host sees, names, swaps and removes the screens, and a guest cannot', 
 			[320, 568]
 		]) {
 			await host.setViewportSize({ width: w, height: h });
-			await host.evaluate(() => window.scrollTo(0, 0));
-			await shot(host, `screens-${w}`);
-			await host.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-			await shot(host, `screens-${w}-end`);
+			// At 100% and at 200% text (#1468).
+			for (const [size, tag] of [
+				['', ''],
+				['32px', '-200']
+			]) {
+				await host.evaluate((s) => document.documentElement.style.setProperty('font-size', s), size);
+				await host.evaluate(() => window.scrollTo(0, 0));
+				await shot(host, `screens-${w}${tag}`);
+				await host.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+				await shot(host, `screens-${w}${tag}-end`);
+			}
+			await host.evaluate(() => document.documentElement.style.setProperty('font-size', ''));
+			await host.getByRole('button', { name: 'Add screen' }).click();
+			await host.waitForTimeout(400);
+			await shot(host, `screens-${w}-add`);
+			await host.locator('[role="alertdialog"]').getByRole('button', { name: 'Done' }).click();
 		}
 
 		// The TV cannot be removed; a copy can, says so, and comes back as a new screen when opened again.
@@ -112,10 +133,17 @@ test('the host sees, names, swaps and removes the screens, and a guest cannot', 
 		const status = b.locator('p.vh[role="status"]');
 		await b.reload();
 		await expect(status).toHaveText(/\S/, { timeout: 15_000 });
+		// Remove offers Undo for the window, and Undo keeps the screen open (#1468).
 		await row(host, 'Kitchen').getByRole('button', { name: 'Remove' }).click();
-		await expect(b.locator('.shut-line')).toHaveText('This screen was removed', { timeout: 5_000 });
+		await expect(host.getByText('Kitchen removed')).toBeVisible();
+		await expect.poll(async () => (await rows(host)).map((r) => r.name)).not.toContain('Kitchen');
+		await host.getByRole('button', { name: 'Undo' }).click();
+		await expect.poll(async () => (await rows(host)).map((r) => r.name)).toContain('Kitchen');
+		await expect(b.locator('.shut-line')).toHaveCount(0);
+		// Removed for good once the window passes.
+		await row(host, 'Kitchen').getByRole('button', { name: 'Remove' }).click();
+		await expect(b.locator('.shut-line')).toHaveText('This screen was removed', { timeout: 20_000 });
 		await expect(status).toHaveText('This screen was removed');
-		await expect(host.getByText(/Kitchen was removed/)).toBeVisible();
 		await expect.poll(async () => (await rows(host)).map((r) => r.name)).not.toContain('Kitchen');
 		// It stays down, and says so: no redial brings it back, and the line outlasts the seat line's clear.
 		await b.waitForTimeout(5_000);
@@ -209,7 +237,8 @@ test("a script minting cookies cannot keep the room's TV out, and the host can r
 	const removed = await host.request.post('/api/screens', { data: { action: 'remove', id: standIn.id } });
 	expect(removed.status()).toBe(200);
 	await expect.poll(async () => (await rows(host)).map((r) => r.id)).not.toContain(standIn.id);
-	await expect.poll(async () => (await tvRow(host))?.id, { timeout: 25_000 }).toBeDefined();
+	// The removal waits out the Undo window (#1468) before the seat moves on, so 25 s plus that window.
+	await expect.poll(async () => (await tvRow(host))?.id, { timeout: 40_000 }).toBeDefined();
 	expect([roomTv, standIn.id]).not.toContain((await tvRow(host))!.id);
 	// The room's TV comes back: it gets in, and takes the seat from the stand-in.
 	const back = await openScreen(browser, world, true);

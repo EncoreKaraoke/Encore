@@ -2585,21 +2585,25 @@ proposal's 99.5%. Judge the 99.5% on real devices.
 `/settings/screens` is host only. Its door, **Screens**, is on the room scope and is shown to the host alone. It
 lists every `/tv` open in the room, the TV first (`docs/SERVER.md#screens`).
 
-- **Each row** has the screen's name and one tag: "The TV · sound", or for a copy "Quiet · 12 ms behind", "ahead",
-  "in step", or "Quiet" with no fresh report (`screenTag`, `$lib/screens`).
+- **Each row** (#1468, less text) starts with a speaker icon on the TV ("Plays the sound") or a muted one on a copy
+  ("Quiet"), then the name, then a chip: **TV** on the TV, or a copy's drift ("12 ms behind", "ahead", "in step",
+  `driftChip`, `$lib/screens`), none without a fresh report.
 - **A screen opened in the last minute that nobody has named** is a `Spotlight` headed "Just opened", so the host
   can tell which one they just switched on.
 - **The actions** are **Make this the TV**, **Rename** (inline, 32 characters at most) and **Remove**. Copies only
   get Make this the TV, and every screen but the room's TV gets Remove (`canRemove`), so a screen standing in for the
-  TV while it is off can go. While a song is on, Make this the TV is disabled and one
-  line says why: a screen becomes the TV mid-song only when someone taps it there.
+  TV while it is off can go. While a song is on, Make this the TV is disabled with a lock icon, and its name says
+  why ("Make {name} the TV, locked while a song is on"): a screen becomes the TV mid-song only when tapped there.
+- **Remove** takes the row off at once and shows a toast, "{name} removed", with **Undo** for the library's window
+  (10 s); the server holds the removal until then (`docs/SERVER.md#screens`).
 - **The first list comes with the page** from its host-gated load, so the page paints whole (CLS 0). After that it
   is polled every 2 s while the page is visible, not pushed, because a socket never carries the host.
 - **The status line** (`role="status"`) is in the DOM from the start, empty, so a screen reader catches its first
   message. A refused action says what to do instead there.
 - A row's buttons wait while its action is in flight, so a double tap sends one request. A Remove that finds the
   screen already gone counts as done. Escape cancels a rename.
-- The page ends with where to add a screen: the join address with `/tv`.
+- The page ends with **Add screen** (filled when no screen is open), which opens the join address with `/tv` as a QR
+  and as text, the QR made in the page's load as the TV's is.
 - **What each copy shows**, **Everything**, **Words only** or **Up next**, is a radio group (`ScreenShowPicker`, one
   tab stop and arrow keys, as `GuideSegments`). A pick shows at once and the copy follows within a second. The TV row
   has none: the TV always shows the whole stage. Each label keeps one line; where the three do not fit across (a

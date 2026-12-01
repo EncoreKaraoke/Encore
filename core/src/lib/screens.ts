@@ -1,4 +1,4 @@
-// The Screens page's row shape and its one line of status. See docs/FRONTEND.md#the-screens-page.
+// The Screens page's row shape and its drift chip. See docs/FRONTEND.md#the-screens-page.
 import type { TvShow } from '$lib/contract';
 
 /** One row of GET /api/screens (server/rooms/tv-screens.ts `ScreenView`). */
@@ -19,11 +19,10 @@ export interface ScreenRow {
 	show: TvShow;
 }
 
-/** "The TV · sound", or a copy's distance from it: "Quiet · 12 ms behind". */
-export function screenTag(s: Pick<ScreenRow, 'isTv' | 'driftMs'>): string {
-	if (s.isTv) return 'The TV · sound';
-	if (s.driftMs === null) return 'Quiet';
+/** A quiet copy's distance from the TV, "12 ms behind" or "in step"; null for the TV or a copy with no fresh report. */
+export function driftChip(s: Pick<ScreenRow, 'isTv' | 'driftMs'>): string | null {
+	if (s.isTv || s.driftMs === null) return null;
 	const ms = Math.round(Math.abs(s.driftMs));
-	if (ms === 0) return 'Quiet · in step';
-	return `Quiet · ${ms} ms ${s.driftMs < 0 ? 'behind' : 'ahead'}`;
+	if (ms === 0) return 'in step';
+	return `${ms} ms ${s.driftMs < 0 ? 'behind' : 'ahead'}`;
 }
