@@ -1,5 +1,5 @@
-// GET /api/screens -> the room's screens; POST { action: 'rename' | 'remove' | 'tv' | 'show', id, name?, show? } acts
-// on one.
+// GET /api/screens -> the room's screens; POST { action: 'rename' | 'remove' | 'undo-remove' | 'tv' | 'show', id,
+// name?, show? } acts on one. A remove waits out the Undo window (screen-removals.ts).
 // Host only (docs/SERVER.md#screens). A screen becomes the TV mid-song only when tapped on it, so 'tv' waits for no
 // song to be current (owner ruling, proposal 34).
 import type { RequestHandler } from '@sveltejs/kit';
@@ -9,13 +9,15 @@ import { can } from '$lib/server/capabilities';
 import { isHost } from '$lib/server/host-gate';
 import { readJsonBody, requiredString } from '$lib/server/http/json-body';
 import { cleanScreenName, parseTvShow } from '$lib/server/rooms/tv-screens';
+import { screenRemovals, visibleScreens } from '$lib/server/rooms/screen-removals';
+import { DELETE_UNDO_MS } from '$lib/contract';
 
 const forbidden = () => json({ error: 'only the host can manage screens' }, { status: 403 });
 
 export const GET: RequestHandler = ({ cookies }) => {
 	if (!can({ host: isHost(cookies) }, 'screens:manage')) return forbidden();
 	const screens = getApp().screens;
-	return json({ screens: screens?.list() ?? [], midSong: screens?.midSong() ?? false });
+	return json({ screens: screens ? visibleScreens(screens) : [], midSong: screens?.midSong() ?? false });
 };
 
 export const POST: RequestHandler = async ({ request, cookies }) => {
@@ -33,11 +35,17 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 			return screens.rename(id, name) ? json({ ok: true, name }) : json({ error: 'unknown screen' }, { status: 404 });
 		}
 		case 'remove': {
-			const r = screens.remove(id);
-			if (r === 'unknown') return json({ error: 'unknown screen' }, { status: 404 });
-			if (r === 'is-tv') return json({ error: 'the TV cannot be removed', reason: r }, { status: 409 });
-			return json({ ok: true });
+			// Checked now, removed after the Undo window: the room's TV can never be, and an unknown id is 404 at once.
+			const view = screens.list().find((s) => s.id === id);
+			if (!view) return json({ error: 'unknown screen' }, { status: 404 });
+			if (!view.canRemove) return json({ error: 'the TV cannot be removed', reason: 'is-tv' }, { status: 409 });
+			screenRemovals(screens).schedule(id);
+			return json({ ok: true, pending: true, undoMs: DELETE_UNDO_MS });
 		}
+		case 'undo-remove':
+			return screenRemovals(screens).undo(id)
+				? json({ ok: true })
+				: json({ error: 'too late; that screen is gone' }, { status: 409 });
 		case 'tv': {
 			const r = screens.makeTv(id);
 			if (r === 'unknown') return json({ error: 'unknown screen' }, { status: 404 });

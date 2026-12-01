@@ -731,6 +731,11 @@ it socket edges and wires the actions to the sockets and the seat (`app.screens`
 - **Make this the TV** moves the seat at once, as a `tv:claim` would, and makes that screen the room's TV. A screen becomes the TV mid-song only when it
   is tapped there (owner ruling, proposal 34), so the action is refused with `409 mid-song` while a song is current.
   A cookieless screen gets `409 no-cookie`.
+- **Remove waits out the Undo window** (#1468): `{ action: 'remove' }` checks the screen now (`404` unknown, `409
+  is-tv`), answers `{ pending: true, undoMs }`, and holds the removal in a `PendingDeletes` with the library's window
+  (`rooms/screen-removals.ts`); `{ action: 'undo-remove' }` cancels it inside the window (`409` after). Meanwhile the
+  screen is left off `GET /api/screens` and the page's load, so the poll does not bring it back. A removal still
+  waiting when core stops is dropped, and the screen stays.
 - **Remove** closes every socket of a copy with `TV_REMOVED_CLOSE_CODE` (4002) and forgets its name and number. The
   screen stops redialling and says "This screen was removed" with **Open again**; opened again, it is a new screen.
   It is not a ban. The [room's TV](#the-tv-seat) cannot be removed (`409 is-tv`). A screen standing in for it can:

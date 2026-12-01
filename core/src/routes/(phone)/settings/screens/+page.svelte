@@ -7,11 +7,16 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { SETTINGS_SCOPES, type SettingsScope as SettingsScopeInfo } from '$lib/settings-scopes';
-	import { screenTag, type ScreenRow } from '$lib/screens';
+	import { driftChip, type ScreenRow } from '$lib/screens';
 	import ScreenShowPicker from '$lib/ui/ScreenShowPicker.svelte';
-	import type { TvShow } from '$lib/contract';
+	import Icon from '$lib/ui/Icon.svelte';
+	import { Badge } from '$lib/components/ui/badge';
+	import * as AlertDialog from '$lib/components/ui/alert-dialog';
+	import { toast } from '$lib/ui/toast';
+	import { DELETE_UNDO_MS, type TvShow } from '$lib/contract';
 
-	let { data }: { data: { screens: ScreenRow[]; midSong: boolean; tvAddress: string } } = $props();
+	let { data }: { data: { screens: ScreenRow[]; midSong: boolean; tvAddress: string; tvQr: string } } = $props();
+	let adding = $state(false);
 
 	const scope: SettingsScopeInfo = {
 		label: 'Screens',
@@ -43,7 +48,12 @@
 		return () => clearInterval(timer);
 	});
 
-	async function act(action: 'rename' | 'remove' | 'tv' | 'show', screen: ScreenRow, name?: string, show?: TvShow) {
+	async function act(
+		action: 'rename' | 'remove' | 'undo-remove' | 'tv' | 'show',
+		screen: ScreenRow,
+		name?: string,
+		show?: TvShow
+	) {
 		if (busy) return;
 		busy = screen.id;
 		note = '';
@@ -61,8 +71,17 @@
 			note =
 				reason === 'mid-song'
 					? `A song is on. To make ${screen.name} the TV now, tap Make this the TV on that screen.`
-					: `That didn't work. ${screen.name} may have closed.`;
-		} else if (action === 'remove') note = `${screen.name} was removed. Open the TV address on it to bring it back.`;
+					: action === 'undo-remove'
+						? 'Too late to undo.'
+						: `That didn't work. ${screen.name} may have closed.`;
+		} else if (action === 'remove') {
+			// The server holds it for the Undo window, and leaves it off the list meanwhile.
+			screens = screens.filter((s) => s.id !== screen.id);
+			toast.success(`${screen.name} removed`, {
+				duration: DELETE_UNDO_MS,
+				action: { label: 'Undo', onClick: () => void act('undo-remove', screen) }
+			});
+		}
 		if (action === 'rename') renaming = null;
 		await refresh();
 		busy = null;
@@ -103,8 +122,16 @@
 	{:else}
 		<div class="links">
 			{#if !s.isTv && s.canBeTv}
-				<Button variant="ghost" size="tap" disabled={midSong || busy === s.id} onclick={() => act('tv', s)}>
-					Make this the TV
+				<!-- While a song is on, a screen becomes the TV only when tapped there (proposal 34): locked here. -->
+				<Button
+					variant="ghost"
+					size="tap"
+					class="gap-2"
+					disabled={midSong || busy === s.id}
+					aria-label={midSong ? `Make ${s.name} the TV, locked while a song is on` : undefined}
+					onclick={() => act('tv', s)}
+				>
+					{#if midSong}<Icon name="lock" />{/if}Make this the TV
 				</Button>
 			{/if}
 			<Button variant="ghost" size="tap" disabled={busy === s.id} onclick={() => startRename(s)}>Rename</Button>
@@ -116,43 +143,66 @@
 {/snippet}
 
 <SettingsScope scope={scope} back={{ href: SETTINGS_SCOPES.room.href, label: 'Back to the party settings' }}>
-	<p class="sub">The TV plays the sound. The others follow it, quietly.</p>
-
 	{#each screens as s (s.id)}
 		{#if s.isNew}
 			<Spotlight title={s.name} meta="Just opened">{@render actions(s)}</Spotlight>
 		{:else}
 			<section class="row" aria-label={s.name}>
 				<div class="top">
+					<!-- The TV plays the sound; every other screen follows it, quietly. -->
+					<span class="sound" role="img" aria-label={s.isTv ? 'Plays the sound' : 'Quiet'}>
+						<Icon name={s.isTv ? 'volume' : 'muted'} />
+					</span>
 					<h2 class="name">{s.name}</h2>
-					<span class="tag">{screenTag(s)}</span>
+					{#if s.isTv}
+						<Badge variant="accent">TV</Badge>
+					{:else if driftChip(s)}
+						<Badge>{driftChip(s)}</Badge>
+					{/if}
 				</div>
 				{@render actions(s)}
 			</section>
 		{/if}
 	{/each}
 
-	{#if !screens.length}
-		<p class="empty">No screen is open. Open the TV address below on one.</p>
-	{/if}
-	{#if midSong && screens.some((s) => !s.isTv && s.canBeTv)}
-		<p class="hint">While a song is on, a screen becomes the TV only when someone taps it there.</p>
-	{/if}
 	<!-- In the DOM while empty, so a screen reader is already listening when its first message arrives. -->
 	<p class="note" role="status">{note}</p>
-	<p class="add">To add a screen, open <b>{data.tvAddress}</b> on it.</p>
+	<Button variant={screens.length ? 'secondary' : 'default'} size="block" class="gap-2" onclick={() => (adding = true)}>
+		<Icon name="plus" />Add screen
+	</Button>
+
+	<AlertDialog.Root open={adding} onOpenChange={(open) => (adding = open)}>
+		<AlertDialog.Content>
+			<AlertDialog.Header>
+				<AlertDialog.Title>Add screen</AlertDialog.Title>
+				<AlertDialog.Description>
+					<img class="qr" src={data.tvQr} alt="QR code for {data.tvAddress}" width="200" height="200" />
+					<b class="addr">{data.tvAddress}</b>
+				</AlertDialog.Description>
+			</AlertDialog.Header>
+			<AlertDialog.Footer>
+				<AlertDialog.Action onclick={() => (adding = false)}>Done</AlertDialog.Action>
+			</AlertDialog.Footer>
+		</AlertDialog.Content>
+	</AlertDialog.Root>
 </SettingsScope>
 
 <style>
-	.sub,
-	.hint,
-	.add,
-	.empty {
-		color: var(--role-ink-dim);
-		font-size: var(--type-body);
+	.qr {
+		display: block;
+		margin: 0 auto var(--step-8);
+		border-radius: var(--step-8);
 	}
-	.add b {
+	.addr {
+		display: block;
+		text-align: center;
 		color: var(--role-ink);
+		overflow-wrap: anywhere;
+	}
+	.sound {
+		display: grid;
+		place-items: center;
+		color: var(--role-ink-dim);
 	}
 	.row {
 		padding: var(--step-12) 0;
@@ -160,19 +210,16 @@
 	}
 	.top {
 		display: flex;
-		justify-content: space-between;
-		align-items: baseline;
+		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--step-8);
 	}
 	.name {
+		flex: 1 1 auto;
+		min-width: 0;
 		font-size: var(--type-title);
 		font-weight: 700;
 		overflow-wrap: anywhere;
-	}
-	.tag {
-		color: var(--role-ink-dim);
-		font-size: var(--type-meta);
-		white-space: nowrap;
 	}
 	.links,
 	.rename {
