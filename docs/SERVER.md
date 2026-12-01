@@ -1879,7 +1879,8 @@ executes it.** The full axis list is in `docs/ARCHITECTURE.md` §7.
   `lumaPeak`: the mean and the brightest second, 0-1, from ffmpeg `signalstats`), and the stems
   `job:complete` declares it as `artifacts.video`. A library file never gets a video. It is best effort:
   every failure (no H.264 video at 480p or less, a failed call, a store error, an out-of-memory kill, a lost
-  lease) is recorded as the job's `video` state and keeps nothing, and the song is ready as before.
+  lease) is recorded as the job's `video` state and keeps nothing, and the song is ready as before. A video
+  stopped because separation finished first is recorded as `stopped`, not as missing (#1622).
   Retention evicts both files with the song's derived files. Nothing in core sends `video` or reads the files
   yet; the host's switch and the TV's player are proposal 31's later PRs.
 - **Capabilities are proven by a probe and matched on the action PREFIX.** Both axes namespace their tokens

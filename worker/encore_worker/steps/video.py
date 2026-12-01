@@ -11,6 +11,7 @@ import asyncio
 import json
 import os
 
+from encore_worker.adapters.cli import CancelToken
 from encore_worker.adapters.ports import VideoFetcher
 from encore_worker.artifacts import keys
 from encore_worker.artifacts.ports import ArtifactStore
@@ -34,9 +35,18 @@ def watch_url(job: JobRef) -> str | None:
 
 
 async def keep_video(
-    job: JobRef, *, config: Config, fetcher: VideoFetcher, reporter: Reporter, store: ArtifactStore
+    job: JobRef,
+    *,
+    config: Config,
+    fetcher: VideoFetcher,
+    reporter: Reporter,
+    store: ArtifactStore,
+    cancel: CancelToken | None = None,
 ) -> str:
-    """The video's ref once kept at `video_key`, its brightness at `video_luma_key`; else "". NEVER RAISES."""
+    """The video's ref once kept at `video_key`, its brightness at `video_luma_key`; else "". NEVER RAISES.
+
+    `cancel` stops the download when separation finishes first, so a stop reads as one (#1622).
+    """
     source = watch_url(job)
     if not wanted(job, config) or not source:
         return ""
@@ -48,7 +58,10 @@ async def keep_video(
         os.makedirs(scratch, exist_ok=True)
         found = await asyncio.to_thread(fetcher.fetch, source, scratch)
         if found is None:
-            await reporter.state(job.job_id, STATE, 0, "none", "no H.264 video at 480p or less", None)
+            if cancel is not None and cancel.cancelled:
+                await reporter.state(job.job_id, STATE, 0, "stopped", "separation finished first", None)
+            else:
+                await reporter.state(job.job_id, STATE, 0, "none", "no H.264 video at 480p or less", None)
             return ""
         path, luma = found
         if not await reporter.confirm_ownership(job.job_id):
