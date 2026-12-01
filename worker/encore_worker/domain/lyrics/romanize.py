@@ -156,9 +156,9 @@ COUNTED_READINGS: Mapping[str, list[str]] = {
     ).split(),
 }
 _COUNTED = re.compile(r"(?<![0-9０-９])(10|１０|[1-9１-９])(?![0-9０-９])([つ人月])(目)?")
-#: A day of the month's reading (#1592): 2-10 and the three irregular days past them; every other day stays a
-#: digit. `1日` is "tsuitachi" only as a date, right after a month (`1月1日`); alone it may be "ichinichi" (one
-#: day, `1日だけ`), which the table cannot tell apart, so it reads as before.
+#: A day of the month's reading (#1592): 2-10 and the three irregular days past them; every other day stays as
+#: before. `1日` is "tsuitachi" only as a date, right after a month (`1月1日`); alone it may be "ichinichi"
+#: (one day, `1日だけ`), which the table cannot tell apart, so it reads as before.
 DAY_READINGS: Mapping[int, str] = {
     1: "tsuitachi",
     2: "futsuka",
