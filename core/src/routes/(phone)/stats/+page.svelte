@@ -4,6 +4,8 @@
 	import Trend from '$lib/charts/Trend.svelte';
 	import PageHeader from '$lib/ui/PageHeader.svelte';
 	import * as Alert from '$lib/components/ui/alert';
+	import { Badge } from '$lib/components/ui/badge';
+	import InfoTip from '$lib/ui/InfoTip.svelte';
 	import { count } from '$lib/metrics-format';
 
 	/* The shapes and the fetch live in `+page.ts`, not here: the data has to be in the navigation result BEFORE the
@@ -43,9 +45,14 @@
 			<Alert.Root variant="destructive"><Alert.Title>Could not load stats.</Alert.Title></Alert.Root>
 		{:else}
 			{#if stats}
-				<!-- NOT a live region, and no "Loading…" branch: the load runs before the document commits, so this sentence
-					 ships already written and there is no change for an AT to announce. -->
-				<p class="note">Party stats for the last {count(stats.window.days, 'day')}.</p>
+				<!-- The window, once, as a range chip (#1468). NOT a live region: the load runs before the document commits. -->
+				<span
+					><Badge
+						><span aria-hidden="true">{stats.window.days} d</span><span class="vh"
+							>Last {count(stats.window.days, 'day')}</span
+						></Badge
+					></span
+				>
 
 				<!-- FLAT ON THE GROUND (#1436): no card per number. The one number that is this screen's point takes the
 					 display rung; the other two are rows split by the rule. -->
@@ -59,7 +66,7 @@
 						<dt class="k">Ready to sing</dt>
 						<!-- Catalog counts every search result ever seen, so it stays a footnote, never the headline. -->
 						<dd>
-							<span class="n">{stats.library.ready}</span> <span class="sub">of {stats.library.catalog} found</span>
+							<span class="n">{stats.library.ready}</span> <Badge>{stats.library.catalog} found</Badge>
 						</dd>
 					</div>
 					<div class="tile">
@@ -82,26 +89,29 @@
 					<section aria-labelledby="hot-lately">
 						<h2 class="grouphead" id="hot-lately">Hot lately</h2>
 						<Bars rows={stats.topRecent.map((s) => ({ label: s.title, value: s.plays }))} unit="sings" one="sing" />
-						<p class="note">Last {count(stats.window.days, 'day')}.</p>
 					</section>
 				{/if}
 
 				<section aria-labelledby="top-artists">
-					<h2 class="grouphead" id="top-artists">Top artists</h2>
+					<!-- The normalizer stores null rather than guess, so some sings have no artist to attribute. -->
+					<div class="head-row">
+						<h2 class="grouphead" id="top-artists">Top artists</h2>
+						<InfoTip text="Songs we couldn't match to an artist aren't counted." />
+					</div>
 					<Bars
 						rows={stats.topArtists.map((a) => ({ label: a.artist, value: a.plays }))}
 						unit="sings"
 						one="sing"
 						empty="No artists identified yet"
 					/>
-					<!-- The normalizer stores null rather than guess, so some sings have no artist to attribute. -->
-					<p class="note">Songs we couldn't match to an artist aren't counted.</p>
 				</section>
 
 				<section aria-labelledby="per-day">
-					<h2 class="grouphead" id="per-day">Sings per day</h2>
+					<div class="head-row">
+						<h2 class="grouphead" id="per-day">Sings per day</h2>
+						<InfoTip text="No bar means nothing was sung — or the server was off. We can't tell those apart." />
+					</div>
 					<Trend points={stats.perDay} since={stats.window.since} until={now} />
-					<p class="note">No bar means nothing was sung — or the server was off. We can't tell those apart.</p>
 				</section>
 			{/if}
 		{/if}
@@ -189,13 +199,19 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	.sub,
-	.note {
+	.sub {
 		font-size: var(--type-meta);
 		color: var(--role-ink-dim);
 	}
-	.note {
-		margin: 0.8rem 0 0;
-		line-height: 1.5;
+	/* A heading and its (i) on one line; opened, the sentence takes the line under them (#1468). */
+	.head-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 var(--space-sm);
+		margin-bottom: var(--space-sm);
+	}
+	main .head-row .grouphead {
+		margin: 0;
 	}
 </style>
