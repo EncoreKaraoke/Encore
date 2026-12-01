@@ -66,7 +66,8 @@
 						<dt class="k">Ready to sing</dt>
 						<!-- Catalog counts every search result ever seen, so it stays a footnote, never the headline. -->
 						<dd>
-							<span class="n">{stats.library.ready}</span> <Badge>{stats.library.catalog} found</Badge>
+							<span class="n">{stats.library.ready}</span>
+							<Badge>{stats.library.catalog} found</Badge>
 						</dd>
 					</div>
 					<div class="tile">
