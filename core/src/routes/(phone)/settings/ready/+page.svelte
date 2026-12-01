@@ -4,12 +4,17 @@
 	import { onMount, untrack } from 'svelte';
 	import SettingsScope from '$lib/ui/SettingsScope.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { SETTINGS_SCOPES } from '$lib/settings-scopes';
+	import { SETTINGS_SCOPES, type SettingsScope as SettingsScopeInfo } from '$lib/settings-scopes';
 	import { READY_TIMEOUT_MS, type ReadyRow } from '$lib/ready';
 
 	let { data }: { data: { rows: ReadyRow[]; tvAddress: string } } = $props();
 
-	const scope = { label: 'Ready for tonight', blastRadius: 'This box and its TV', href: '/settings/ready' };
+	const scope: SettingsScopeInfo = {
+		label: 'Ready for tonight',
+		blastRadius: 'This box and its TV',
+		chip: { icon: 'server', text: 'This box' },
+		href: '/settings/ready'
+	};
 	// Seeded from the load, so the first paint already has every row and nothing below it moves.
 	let rows = $state<ReadyRow[]>(untrack(() => data.rows));
 	let checking = $state(false);

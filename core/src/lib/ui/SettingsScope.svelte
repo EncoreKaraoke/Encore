@@ -17,6 +17,7 @@
 	import PageHeader from '$lib/ui/PageHeader.svelte';
 	import * as Alert from '$lib/components/ui/alert';
 	import { Button } from '$lib/components/ui/button';
+	import { Badge } from '$lib/components/ui/badge';
 	import type { SettingsScope } from '$lib/settings-scopes';
 
 	let {
@@ -50,7 +51,37 @@
 		measured at the bottom of the old Party panel (scrollY 1267), the sticky header read "Settings", the only card
 		title on screen read "Sound", the bottom TabBar lit no tab, and the in-page strip that named the scope was
 		1157px above the top of the screen. -->
-	<PageHeader title={scope.label} icon="gear" back={back} note="{scope.blastRadius}." />
+	<PageHeader title={scope.label} icon="gear" back={back}>
+		{#snippet note()}
+			<!-- The scope chip (#1468): a mark and a word or two; the sentence is its name. The marks are drawn here, not
+				in the shared icon map, so /tv ships none of them. -->
+			<Badge
+				><svg
+					viewBox="0 0 24 24"
+					width="1em"
+					height="1em"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+					focusable="false"
+					>{#if scope.chip.icon === 'server'}<rect width="20" height="8" x="2" y="2" rx="2" /><rect
+							width="20"
+							height="8"
+							x="2"
+							y="14"
+							rx="2"
+						/><path d="M6 6h.01M6 18h.01" />{:else if scope.chip.icon === 'users'}<path
+							d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
+						/><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />{:else}<path
+							d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"
+						/><circle cx="12" cy="7" r="4" />{/if}</svg
+				><span aria-hidden="true">{scope.chip.text}</span><span class="vh">{scope.blastRadius}.</span></Badge
+			>
+		{/snippet}
+	</PageHeader>
 
 	<main>
 		{#if failed}

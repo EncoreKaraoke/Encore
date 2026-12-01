@@ -813,14 +813,14 @@ Every phone route wears one header, ink on the ground with no surface, as in the
 | ------------------------------------------------------ | ------------- | ----------------------------------------------------- | ---------------------- |
 | Songs (`/`)                                            | `PhoneHeader` | the "Encore" wordmark and your avatar                 | "Encore"               |
 | `/queue`                                               | `PhoneHeader` | a back arrow to Songs, then the same                  | "Queue", hidden        |
-| a page (settings scopes, `/host`, `/stats`, `/song/…`) | `PageHeader`  | the back arrow, the title and its note                | the title              |
+| a page (settings scopes, `/host`, `/stats`, `/song/…`) | `PageHeader`  | the back arrow, the title and its scope chip          | the title              |
 | the join landing (both steps)                          | `PhoneHeader` | the wordmark, the name end empty                      | "Encore"               |
 | the error page                                         | its own copy  | `PageHeader`'s back arrow and title, in static markup | "Not found", or "Something went wrong" |
 
 - **The wordmark is drawn once and named by a visually hidden h1** (`.vh`): "Encore" on Songs, "Queue" on /queue,
   because the prototype draws no second title. The route announcer and a heading jump still find it.
 - **Songs and /queue scroll the header away**, so `/queue`'s card-to-you scroll treats a header above the
-  viewport as covering nothing. **A page's header is sticky**, so a settings scope's note stays beside the control
+  viewport as covering nothing. **A page's header is sticky**, so a settings scope's chip stays beside the control
   a change is made with. At rest it is ink on the page's glow; once the window has scrolled, a full-bleed ground is
   cut in under it (drawn only while scrolled, no transition) so rows never read through the title. A flat fill at rest showed as a slab
   against the glow.
@@ -1746,9 +1746,15 @@ reaches for mid-party, so it stays ONE tap; an index would spend that tap teachi
 in its own heading on arrival. It is also the parent `/settings/server`'s back arrow names, and the path five unit
 guards resolve by name.
 
-The scope list has ONE home, `src/lib/settings-scopes.ts` — `{ label, blastRadius, href }` per scope, KEYED rather
-than ordered, because nothing renders the three in a row any more. `blastRadius` is said ONCE, as the sentence
-under the page heading ("Everyone in this room."; the shell adds the stop), and nowhere else on the scope.
+The scope list has ONE home, `src/lib/settings-scopes.ts` — `{ label, blastRadius, chip, href }` per scope, KEYED
+rather than ordered, because nothing renders the three in a row any more. Under the page heading sits the **scope
+chip** (#1468): a neutral `Badge` with a mark and a word or two — `user` "Only you", `users` "This room", `server`
+"All rooms" (Ready: `server` "This box"; Screens: `users` "This room"). `SettingsScope` draws the three marks
+itself rather than adding them to `Icon`'s shared map, so `/tv` ships none of them. The word is `aria-hidden` and `blastRadius`
+("Everyone in this room.", the shell adds the stop) is its visually hidden name, so a screen reader hears the
+sentence the screen no longer prints. It is the pattern every later less-text screen reuses for "who does this
+reach". Picked over an icon-only chip (a group mark alone does not say "this room"), the chip at the row's end
+(it crowds a long title at 320) and the old sentence in a chip (the same text, boxed).
 
 Section headings are dim sentence case, Sing's register (#1432): `SettingsScope` re-dresses each
 `.settings-section > .grouphead` at `--type-meta`, weight 600, no tracking, no uppercase. No settings scope shows an
@@ -1774,7 +1780,7 @@ intermediate drag frame, and only the fields THAT write sent, because restoring 
 silently undid a concurrent success. That model lives in `src/lib/settings-writes.svelte.ts`, once, because two
 scopes perform it; each route aliases `settings` off it so every control reads the name it always read.
 
-`src/lib/ui/SettingsScope.svelte` is the shell all three wear: the heading and its scope line, the one destructive
+`src/lib/ui/SettingsScope.svelte` is the shell all three wear: the heading and its scope chip, the one destructive
 Alert a refused write raises, the grid, and the row rules every scope draws with. The party scope has no sheet of
 its own: its two control dresses (the stage-colour swatch and input) sit in the shell too, because one sheet gzips
 about 150 B smaller than two on `/settings`.
@@ -1951,8 +1957,8 @@ control on every scope rises from y=300.8 to y=246.2 — 35.6% of the viewport s
 29.2% — and the panel top from 184 to 106. Controls fully above the dock on arrival: the room scope 3 of 19 → 4 of
 19, the machine scope 4 of 13 → 4 of 9 (the closed door accounts for three of those four fewer, the deleted `Done`
 for the last), You 3 of 4 unchanged. Taps from the Sing tab are unchanged for all three: the room scope 1, You 1,
-the machine scope 2. The scope line in the sticky header costs ZERO height, measured: the header's box is 64px with
-and without it, because the 44px back button already sets that row's height.
+the machine scope 2. The scope chip in the sticky header costs 3px at 390 and 1px at 320, measured: the header's box is
+64px without it and 67 / 65 with it, as the title and the chip together just top the 44px back button.
 
 ### Account sheet
 

@@ -6,14 +6,19 @@
 	import Spotlight from '$lib/ui/Spotlight.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
-	import { SETTINGS_SCOPES } from '$lib/settings-scopes';
+	import { SETTINGS_SCOPES, type SettingsScope as SettingsScopeInfo } from '$lib/settings-scopes';
 	import { screenTag, type ScreenRow } from '$lib/screens';
 	import ScreenShowPicker from '$lib/ui/ScreenShowPicker.svelte';
 	import type { TvShow } from '$lib/contract';
 
 	let { data }: { data: { screens: ScreenRow[]; midSong: boolean; tvAddress: string } } = $props();
 
-	const scope = { label: 'Screens', blastRadius: 'Every screen open in this room', href: '/settings/screens' };
+	const scope: SettingsScopeInfo = {
+		label: 'Screens',
+		blastRadius: 'Every screen open in this room',
+		chip: { icon: 'users', text: 'This room' },
+		href: '/settings/screens'
+	};
 	// Seeded from the load, so the first paint already has the list and nothing below it moves.
 	let screens = $state<ScreenRow[]>(untrack(() => data.screens));
 	let midSong = $state(untrack(() => data.midSong));

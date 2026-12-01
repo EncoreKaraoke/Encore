@@ -9,21 +9,39 @@
  * any more, so nothing iterates the three in a row. The route IS the scope, so each reader wants exactly one of
  * them by name.
  *
- * `blastRadius` carries NO terminal stop, because it is spelled in two registers from this one string: the scope
- * line under a page's heading renders it as a sentence and supplies the stop, and the per-card eyebrow renders it
- * uppercased by CSS, where a full stop reads as a typo.
+ * `blastRadius` carries NO terminal stop: it is the scope chip's accessible name, and the chip supplies the stop.
  */
+/** The scope chip's marks, drawn by `SettingsScope` itself so `/tv` never ships them. */
+export type ScopeMark = 'user' | 'users' | 'server';
+
 export interface SettingsScope {
 	/** The page heading. Names the scope, not the word "Settings" — the gear is the door, this is the place. */
 	label: string;
-	/** Who a write here reaches. Sentence case, no terminal stop. */
+	/** Who a write here reaches. Sentence case, no terminal stop. The scope chip's accessible name. */
 	blastRadius: string;
+	/** The scope chip's mark and its one or two words, which is all a sighted guest reads (#1468). */
+	chip: { icon: ScopeMark; text: string };
 	/** The one address for this scope. `/settings` IS the room scope, so a gear tap still costs one tap. */
 	href: string;
 }
 
 export const SETTINGS_SCOPES = {
-	you: { label: 'You', blastRadius: 'Only you see this', href: '/settings/you' },
-	room: { label: 'The party', blastRadius: 'Everyone in this room', href: '/settings' },
-	server: { label: 'This machine', blastRadius: 'Every room on this server', href: '/settings/server' }
+	you: {
+		label: 'You',
+		blastRadius: 'Only you see this',
+		chip: { icon: 'user', text: 'Only you' },
+		href: '/settings/you'
+	},
+	room: {
+		label: 'The party',
+		blastRadius: 'Everyone in this room',
+		chip: { icon: 'users', text: 'This room' },
+		href: '/settings'
+	},
+	server: {
+		label: 'This machine',
+		blastRadius: 'Every room on this server',
+		chip: { icon: 'server', text: 'All rooms' },
+		href: '/settings/server'
+	}
 } as const satisfies Record<string, SettingsScope>;
