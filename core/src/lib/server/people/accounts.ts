@@ -1,8 +1,10 @@
 // Saved accounts: an optional username and password on a kept person (proposal 30 v2). See
 // docs/SERVER.md#saved-accounts. Nothing here logs: a password typed into the username field is the usual leak.
 
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { EncoreApp } from '../app';
+import { hashToken } from '../singers/repository';
+import { endOtherSessions } from './keep';
 import type { Person } from './repository';
 import { COMMON_PASSWORDS } from './common-passwords';
 
@@ -226,6 +228,69 @@ export async function saveLogin(
 	if (taken()) return { ok: false, status: 409, error: 'That username is taken.' };
 	app.people.setLogin(personId, username, hash, app.now());
 	return { ok: true, username, changed: !!existing };
+}
+
+/** 8 characters with no 0/O, 1/I/L: about 39 bits, read aloud across a room. */
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const RESET_CODE_LENGTH = 8;
+export const RESET_CODE_MS = 15 * 60_000;
+export const WRONG_CODE = 'Wrong username or code.';
+
+const sameHash = (a: string, b: string) => timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+const normalizeCode = (raw: unknown) =>
+	typeof raw === 'string' && raw.length <= 64 ? raw.replace(/[\s-]/g, '').toUpperCase() : '';
+
+/**
+ * The admin's one-time reset code for a person with a login, or null when they have none. Only its SHA-256 is kept;
+ * a new code replaces the old one and lifts the lock. The caller checks the host capability and logs nothing.
+ */
+export function issueResetCode(app: EncoreApp, personId: string): { code: string; expiresAt: number } | null {
+	if (!app.people.loginOf(personId)) return null;
+	const code = Array.from({ length: RESET_CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
+	const expiresAt = app.now() + RESET_CODE_MS;
+	app.people.setResetCode(personId, hashToken(code), expiresAt);
+	return { code, expiresAt };
+}
+
+/**
+ * Redeem a reset code with a new password. Every failure is 401 WRONG_CODE, counts a strike on the same lock as a
+ * login, and runs in the username's queue; the code is compared as a SHA-256 in constant time. A good code is spent,
+ * the password set, and every phone of the person signed out; the route then keeps this one.
+ */
+export async function redeemResetCode(
+	app: EncoreApp,
+	input: { username: unknown; code: unknown; password: unknown },
+	address: string
+): Promise<{ ok: true; person: Person } | Refusal> {
+	const guard = loginGuard(app);
+	if (!guard.take(address, app.now())) return { ok: false, status: 429, error: TOO_MANY };
+	const username = normalizeUsername(input.username);
+	// The rules first: they say nothing about whether the username or the code is real.
+	const problem = passwordProblem(input.password, username ?? '');
+	if (problem) return { ok: false, status: 400, error: problem };
+	const raw = String(input.username ?? '');
+	const key = username ?? raw.slice(0, 64).toLowerCase();
+	return guard.serial(key, async () => {
+		const login = username ? app.people.loginByUsername(username) : null;
+		const strikes: Strikes = login ? { failed: login.failedCount, until: login.lockedUntil } : guard.unknown(key);
+		const now = app.now();
+		const code = normalizeCode(input.code);
+		const live = !!login?.resetCodeHash && (login.resetExpiresAt ?? 0) > now;
+		// Always one compare of two 32-byte hashes, so a missing or expired code costs the same as a wrong one.
+		const stored = live ? login!.resetCodeHash! : hashToken(randomBytes(16).toString('hex'));
+		const matched = sameHash(hashToken(code), stored);
+		if (login && live && code.length === RESET_CODE_LENGTH && matched && !lockedNow(strikes, now)) {
+			const hash = await hashPassword(input.password as string);
+			app.people.redeemReset(login.personId, hash, app.now());
+			endOtherSessions(app, login.personId, '');
+			const person = app.people.byId(login.personId);
+			if (person) return { ok: true as const, person };
+		}
+		const next = lockedNow(strikes, now) ? strikes : afterFailure(strikes, now);
+		if (login) app.people.setLoginFailures(login.personId, next.failed, next.until);
+		else guard.setUnknown(key, next);
+		return { ok: false as const, status: 401 as const, error: WRONG_CODE };
+	});
 }
 
 /** The address the per-address bucket keys on; one shared bucket when the adapter can't say, never no limit. */

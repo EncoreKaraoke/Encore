@@ -1974,6 +1974,10 @@ so no phone route pays for it up front.
   whose right password is refused knows to wait.
 - **The key icon** is inline SVG in each button, so the shared icon set (on every route) doesn't grow; the eye that
   shows the password is inline in the sheet.
+- **Reset code** (PR 5): on `/host`, a kept person with a login gets **Reset password** beside Reset phones; it shows
+  the one-time code in a dialog, big and spaced to read out, with "Works once, for 15 minutes". The login sheet's
+  ghost **Use a reset code** swaps it to Reset password (username, code, new password); success joins as a login
+  does. The code lives only in that dialog.
 
 ### Your night
 
