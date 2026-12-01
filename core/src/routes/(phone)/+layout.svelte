@@ -581,7 +581,8 @@
 
 {#if showChrome}
 	<!-- The one bar: the strip, or the keyboard's line. No tab bar (#1475): Songs is `/`, the Queue is the sheet. -->
-	<div class="dock" class:kb={keyboard} bind:clientHeight={dockH}>
+	<!-- No ground of its own (#1558): the card floats, inset by this padding, inline to cost `/` no CSS. -->
+	<div class="dock" class:kb={keyboard} bind:clientHeight={dockH} style="padding-inline: var(--space-sm)">
 		<!-- KEYBOARD UP (#1475): the line is the dock. Inline, and the strip and tabs unmounted rather than hidden by a
 			rule, so it costs no stylesheet bytes on every phone tab; the sheet closes with it, and the cheer tray would. -->
 		{#if keyboard}
@@ -731,8 +732,6 @@
 		justify-items: center;
 		/* The home-indicator inset, under the strip: the app's bottom-most element since the tab bar went (#1475). */
 		padding-block-end: env(safe-area-inset-bottom);
-		/* No ground of its own (#1558): the card floats, inset by this padding; --dock-h still clears it. */
-		padding-inline: var(--space-sm);
 	}
 
 	.dock > :global(*) {

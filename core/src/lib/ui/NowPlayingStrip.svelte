@@ -155,14 +155,15 @@
 
 <!-- A `section`, not a `nav`: the tab bar below is the navigation landmark, and two sibling navs make the
 	landmark list ambiguous to a screen reader. The label names the thing rather than the control group. -->
-<!-- The mini-player card (#1558): a swipe up on it opens the Queue sheet. Its look is inline, to cost `/` no CSS;
-	the open Cheer tray narrows its padding, so the tray's six keys keep 44 px at 320. -->
+<!-- The mini-player card (#1558): a swipe up on it opens the Queue sheet. Its box is inline, to cost `/` no CSS; no
+	padding-block, so the 44 px controls set its one height, and the open Cheer tray narrows its padding so the tray's
+	six keys keep 44 px at 320. -->
 <section
 	class="strip"
 	aria-label="Now playing"
 	bind:this={strip}
-	style="touch-action: none; margin-bottom: var(--space-sm); border-radius: var(--radius-lg); overflow: hidden; background: var(--card)"
-	style:padding-inline={cheering ? 'var(--space-2xs)' : null}
+	style="position: relative; display: flex; align-items: center; gap: var(--space-md); touch-action: none; container-type: inline-size; margin-bottom: var(--space-sm); border-radius: var(--radius-lg); overflow: hidden; background: var(--card)"
+	style:padding-inline={cheering ? 'var(--space-2xs)' : 'var(--space-lg)'}
 	use:swipe={{ up: () => onsheet && !sheetOpen && !cheering && onsheet() }}
 >
 	<!-- The grabber: decoration, and not hit-tested, or it takes the top of the now-line's 44 px target. -->
@@ -175,7 +176,12 @@
 		once-a-second percentage over the title is noise on the surface you hold. Scaled on a transform so the
 		once-a-second write touches no layout. `?? 0`: with no song `progressFraction` is null, and `scaleX(null)` is
 		an invalid transform, which drew the fill FULL under "Nothing playing". -->
-	<div class="rail" aria-hidden="true">
+	<!-- Inline, as the card's box is; not hit-tested, or it takes the top 2 px of the now-line's target. -->
+	<div
+		class="rail"
+		aria-hidden="true"
+		style="position: absolute; inset: 0 0 auto; height: var(--space-3xs); background: var(--track-bg); pointer-events: none"
+	>
 		<div class="fill" style:transform="scaleX({fraction ?? 0})"></div>
 	</div>
 
@@ -280,17 +286,6 @@
 </section>
 
 <style>
-	.strip {
-		position: relative;
-		display: flex;
-		align-items: center;
-		gap: var(--space-md);
-		/* NO padding-block: the controls are var(--tap) tall and they set the height, so the strip is exactly one
-		   tap floor and the number lives in one place. */
-		padding-inline: var(--space-lg);
-		/* The card's surface and its grabber are inline in the markup (#1558): `/` has no CSS bytes to spare for them. */
-		container-type: inline-size;
-	}
 	/* Large text (#1558): two rows, the singer then the song, and "You're next" takes the song's row, so the cue moves
 	   nothing. An em container query: a media query's em ignores the root font-size. */
 	@container (max-width: 15em) {
@@ -308,16 +303,6 @@
 		.sep {
 			display: none;
 		}
-	}
-
-	.rail {
-		position: absolute;
-		inset-block-start: 0;
-		inset-inline: 0;
-		height: var(--space-3xs);
-		background: var(--track-bg);
-		/* Decoration over the top of the row: without this it takes the first 2px of the /queue link's hit extent. */
-		pointer-events: none;
 	}
 
 	.fill {
