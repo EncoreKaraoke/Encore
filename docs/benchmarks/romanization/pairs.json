@@ -1,0 +1,27 @@
+{
+  "about": "LRCLIB sheet ids only: native-script synced sheet and fan-written all-Latin synced sheet of the same recording. No lyrics are stored here; score.py fetch downloads them outside the repo.",
+  "pairs": [
+    { "language": "ja", "title": "YOASOBI - Yoru ni Kakeru", "native": 9485242, "fan": 15731797 },
+    { "language": "ja", "title": "LiSA - Gurenge", "native": 1328895, "fan": 21208433 },
+    { "language": "ja", "title": "Kenshi Yonezu - Lemon", "native": 33252259, "fan": 34679054 },
+    { "language": "ja", "title": "YOASOBI - Idol", "native": 35957313, "fan": 26151124 },
+    { "language": "ja", "title": "Eve - Kaikai Kitan", "native": 17509876, "fan": 65805 },
+    { "language": "ja", "title": "Fujii Kaze - Shinunoga E-Wa", "native": 12845508, "fan": 36888268 },
+    { "language": "ja", "title": "TK - unravel", "native": 987703, "fan": 1883052 },
+    { "language": "ja", "title": "RADWIMPS - Sparkle", "native": 35779280, "fan": 11230792 },
+    { "language": "ja", "title": "Ado - Odo", "native": 18125748, "fan": 1052371 },
+    { "language": "ja", "title": "Vaundy - Kaiju no Hanauta", "native": 24720751, "fan": 1408236 },
+    { "language": "ko", "title": "BTS - Spring Day", "native": 27377469, "fan": 39830125 },
+    { "language": "ko", "title": "PSY - Gangnam Style", "native": 10274800, "fan": 34321363 },
+    { "language": "ko", "title": "BIGBANG - Lies", "native": 30635334, "fan": 1971479 },
+    { "language": "ko", "title": "BTS - Blood Sweat & Tears", "native": 13941666, "fan": 36145532 },
+    { "language": "ko", "title": "BTS - Boy With Luv", "native": 5097200, "fan": 35823172 },
+    { "language": "ko", "title": "BLACKPINK - DDU-DU DDU-DU", "native": 24811801, "fan": 37327971 },
+    { "language": "ko", "title": "IU - Lilac", "native": 32045496, "fan": 22294124 },
+    { "language": "ko", "title": "IU - Celebrity", "native": 25777983, "fan": 34695988 },
+    { "language": "ko", "title": "BTS - DNA", "native": 12865474, "fan": 22263225 },
+    { "language": "ko", "title": "2NE1 - I Am The Best", "native": 33658927, "fan": 2176902 },
+    { "language": "ko", "title": "BLACKPINK - Whistle", "native": 12096703, "fan": 7222178 },
+    { "language": "ko", "title": "BIGBANG - Haru Haru", "native": 36814980, "fan": 35479117 }
+  ]
+}

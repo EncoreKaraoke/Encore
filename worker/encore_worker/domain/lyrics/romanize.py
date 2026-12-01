@@ -93,7 +93,7 @@ def build_romanizer(language_code: str, script: str = "") -> Romanizer | None:
         case "pypinyin":
             return _pypinyin()
         case "cutlet":
-            return _with_counted_readings(_cutlet())
+            return _with_counted_readings(_with_kana_readings(_cutlet(foreign_spelling=False)))
         case "rr":
             return korean.revised_romanization
         case "uroman":
@@ -129,8 +129,11 @@ def _pypinyin(*, toned: bool = True) -> Romanizer | None:
     return romanize
 
 
-def _cutlet() -> Romanizer | None:
-    """Japanese, as Hepburn romaji: `雲が流れる` -> `Kumo ga nagareru`. MIT, over fugashi + unidic-lite."""
+def _cutlet(*, foreign_spelling: bool = True) -> Romanizer | None:
+    """Japanese, as Hepburn romaji: `雲が流れる` -> `Kumo ga nagareru`. MIT, over fugashi + unidic-lite.
+
+    `foreign_spelling=False` reads a katakana loanword as sung (`レモン` -> `remon`, not `lemon`), as fan
+    sheets write it (#1479); the alignment target keeps cutlet's default."""
     try:
         import cutlet  # noqa: PLC0415
     except ImportError:
@@ -139,9 +142,29 @@ def _cutlet() -> Romanizer | None:
         katsu = cutlet.Cutlet()
     except Exception:
         return None  # cutlet without a MeCab dictionary installed
+    katsu.use_foreign_spelling = foreign_spelling
 
     def romanize(text: str) -> str:
         return str(katsu.romaji(text))
+
+    return romanize
+
+
+#: 何 before these particles is sung "nani" (`何か` nanika, `何を` nani wo), where MeCab reads "nan";
+#: written in kana for the display reading only. 何の, 何で and 何だ stay "nan".
+_KANA_READINGS = (("何か", "なにか"), ("何を", "なにを"), ("何も", "なにも"), ("何が", "なにが"))
+
+
+def _with_kana_readings(romanizer: Romanizer | None) -> Romanizer | None:
+    """`romanizer`, reading each `_KANA_READINGS` form by its kana."""
+    if romanizer is None:
+        return None
+    inner = romanizer
+
+    def romanize(text: str) -> str:
+        for kanji, kana in _KANA_READINGS:
+            text = text.replace(kanji, kana)
+        return inner(text)
 
     return romanize
 

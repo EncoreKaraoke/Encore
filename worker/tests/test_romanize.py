@@ -288,6 +288,25 @@ def test_a_marker_the_romanizer_loses_falls_back_to_the_plain_reading() -> None:
     assert plain is not None and plain("2つの夢") == "2つの夢"
 
 
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("苦いレモンの匂い", "Nigai remon no nioi"),  # a loanword as sung, not its English spelling
+        ("紡ぐアイデア", "Tsumugu aidea"),
+        ("ギター持ってる", "Gitaa motteru"),
+        ("Up and downなテンション", "Up and down na tenshon"),  # Latin text stays as written
+        ("何かを見つめる", "Nani ka wo mitsumeru"),  # 何 before a particle is sung "nani"
+        ("何もかも", "Nani mo ka mo"),
+        ("何のために", "Nan no tame ni"),  # and stays "nan" before の
+        ("2人で何をしよう", "Futari de nani wo shiyou"),  # with a counted form on the same line
+    ],
+)
+def test_the_japanese_display_reads_a_line_as_it_is_sung(line: str, expected: str) -> None:
+    if find_spec("cutlet") is None:
+        pytest.skip("cutlet is not installed: the `romanize` extra is optional by design")
+    assert romanize.romanization_of(line, romanize.build_romanizer("ja")) == expected
+
+
 def test_uroman_covers_the_scripts_no_dedicated_backend_does() -> None:
     """Cyrillic and Arabic reach the TV through the same routing CJK does, and uroman is why they are
     readable at all — no measurement claims the transliteration is the one a speaker would write."""

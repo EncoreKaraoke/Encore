@@ -1394,9 +1394,12 @@ the same way from `DAY_READINGS` (#1592): 2-10 and the irregular 14, 20 and 24, 
 kokonoka` and `20日` `hatsuka`. `1日` is the one ambiguous day: right after a month (`1月1日`) it is the date,
 `tsuitachi`; alone it may be "one day" (`1日だけ`, `ichinichi`), so it reads as cutlet reads it, the safe default
 because it never says the wrong sense. The other days (11, 12, ...) are the regular `-nichi` readings, which the
-table does not carry, and read exactly as before. The lyric is untouched. The `ja`
-target stays plain cutlet, digits and all, and `test_the_alignment_target_is_unchanged_from_main` pins both
-targets to main's. For the other languages this is a reading aid, not a claim.
+table does not carry, and read exactly as before. The `ja` display also reads a **katakana loanword as sung**
+(`レモン` → `remon`, not cutlet's English `lemon`; Latin text stays as written), and **何 before か, を, も or
+が as `nani`** (`何か` → `nanika`), which MeCab reads `nan`; `何の`, `何で` and `何だ` stay `nan` (#1479). The lyric
+is untouched. The `ja` target stays plain cutlet, digits, English spellings and all, and
+`test_the_alignment_target_is_unchanged_from_main` pins both targets to main's. How the display reading scores
+against fan-written sheets is `docs/benchmarks/romanization/`. For the other languages this is a reading aid, not a claim.
 
 **Core joins CJK without spaces.** The reel put one space between every word, which spelled a Japanese line
 out character by character — a published CJK word document is timed per character or per token. `wordGap`

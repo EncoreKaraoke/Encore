@@ -130,6 +130,9 @@ MAIN_TARGETS: tuple[tuple[str, str, str], ...] = (
     # The display reads these digits as words (proposal 46); the target must not.
     ("ja", "2つの星が光る", "2tsu no hoshi ga hikaru"),
     ("ja", "2人で歩いた道", "2nin de aruita michi"),
+    # The display reads loanwords as sung and 何か as nanika (#1479); the target keeps cutlet's default.
+    ("ja", "苦いレモンの匂い", "Nigai lemon no nioi"),
+    ("ja", "何かを見つめる", "Nan ka wo mitsumeru"),
     ("zh", "你好不好", "ni hao bu hao"),
     ("zh", "月亮代表我的心", "yue liang dai biao wo de xin"),
 )
