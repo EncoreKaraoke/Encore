@@ -197,7 +197,7 @@ test('/metrics lists what a worker resolved before what it measured', () => {
 		['runtime', 'torch'],
 		['torch threads', '16'],
 		['demucs jobs', '2'],
-		['cpus', '8']
+		['cpu cores', '8']
 	]);
 	expect(workerFacts(null, null)).toEqual([]);
 });
@@ -205,12 +205,12 @@ test('/metrics lists what a worker resolved before what it measured', () => {
 test('/metrics says the device once: a resolved device hides the host accelerator', () => {
 	const host = { accelerator: 'cuda', deviceName: 'NVIDIA RTX 4070' };
 	expect(workerFacts({ device: 'cuda' }, host)).toEqual([
-		['hardware', 'cuda'],
+		['hardware', 'NVIDIA GPU'],
 		['gpu', 'NVIDIA RTX 4070']
 	]);
 	// An older worker sends no profile, so the host's accelerator is all there is.
 	expect(workerFacts(null, host)).toEqual([
-		['accelerator', 'cuda'],
+		['hardware', 'NVIDIA GPU'],
 		['gpu', 'NVIDIA RTX 4070']
 	]);
 });
@@ -270,7 +270,7 @@ test('a worker too old to say what it set by hand records null, not "all auto"',
 test('/metrics marks each setting of a worker as set by hand or picked by the box', () => {
 	const profile = { device: 'cpu', threads: 6, demucsJobs: 4, concurrency: 2, asrCompute: 'float32', warmup: true };
 	expect(workerFacts({ ...profile, handSet: ['threads'] }, null)).toEqual([
-		['hardware', 'cpu (auto)'],
+		['hardware', 'CPU (auto)'],
 		['torch threads', '6 (set by hand)'],
 		['demucs jobs', '4 (auto)'],
 		['jobs at once', '2 (auto)'],

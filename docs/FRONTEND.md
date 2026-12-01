@@ -2138,6 +2138,15 @@ and is invisible across a band a few pixels wide. Right side only: the sticky fi
 `var(--card)` at `left: 0`, exactly where a left shadow would go. The shadow is `--bg`, not a glow token,
 because it has to read as depth against `--card`.
 
+**Where scroll timelines run (Chromium, Safari 26), the cut-off column itself fades instead** (#1652): the band
+behind the content read as a border at 320, not as "more this way". A `mask-image` fades the right `--edge` of
+the scroller, and a scroll-driven animation on the scroller's own inline axis takes `--edge` from 3rem to 0 over
+the last 4% of the scroll, so the fade goes once the table is at its end. A table that fits has an inactive timeline,
+which leaves `--edge` at its registered `0px`: no fade. Elsewhere the gradient pair above still applies. The bar
+is `scrollbar-width: thin` in `--line`, so a desktop shows it too. The Workers card's machine facts are words
+(`hostFacts`): "hardware CPU", "cpu cores 2", "system Linux", "runs in a container", and no line at all for a box
+that isn't in one. `probe/metrics-320.spec.ts` covers 320 and 1280.
+
 ### Admin
 
 `/admin` ("Server admin") is the host's page for accounts and songs. Its door is a **Server admin** row on This
