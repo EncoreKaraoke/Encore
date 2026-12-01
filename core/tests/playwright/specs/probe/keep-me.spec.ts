@@ -222,7 +222,7 @@ test("the host's Reset phones signs out every phone of a kept person, and they c
 		await host.goto('/host');
 		await expect(host.getByRole('heading', { name: 'Kept phones' })).toBeVisible();
 		await openReset(host, 'Theo');
-		await expect(host.locator('[role="alertdialog"]')).toContainText('Every phone kept as Theo is signed out');
+		await expect(host.locator('[role="alertdialog"]')).toContainText('Sign out and forget Theo?');
 		await host.getByRole('button', { name: 'Yes, reset' }).click();
 		await expect(host.getByRole('button', { name: "Reset Theo's phones" })).toHaveCount(0);
 

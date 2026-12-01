@@ -6,7 +6,10 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import PageHeader from '$lib/ui/PageHeader.svelte';
+	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
+	import Icon from '$lib/ui/Icon.svelte';
+	import InfoTip from '$lib/ui/InfoTip.svelte';
 	import { Input } from '$lib/components/ui/input';
 	import * as Field from '$lib/components/ui/field';
 	import { safeNextPath } from '$lib/next-path';
@@ -109,7 +112,8 @@
 		<!-- The screen's one lit surface, in the idle Spotlight look; Open settings is its one fill. -->
 		<div id="host-on" class="spot">
 			<h2>This phone is the host</h2>
-			<p>It can change settings, see the metrics and delete songs for 30 days.</p>
+			<!-- How long it lasts, as a badge (#1468); what a host can do is the page it opens. -->
+			<span><Badge>Host · 30 days</Badge></span>
 			<Button size="block" href={next}>Open settings</Button>
 			<Button variant="ghost" size="block" disabled={busy} onclick={signOutAll}>Sign out every host phone</Button>
 		</div>
@@ -117,10 +121,6 @@
 		{#if people.length || resetError}
 			<div id="kept-people" class="kept">
 				<h2>Kept phones</h2>
-				<p>
-					If someone lost their phone, or can't get back in as themselves, reset their phones. Every phone kept as them
-					is signed out and Encore forgets them, past nights included. They can tap Keep me again after their next song.
-				</p>
 				<ul>
 					{#each people as person (person.id)}
 						<li>
@@ -134,8 +134,14 @@
 									Reset<span class="sr-only"> {person.displayName}'s</span> password
 								</Button>
 							{/if}
-							<Button variant="outline" size="tap" onclick={() => (resetting = person)}>
-								Reset<span class="sr-only"> {person.displayName}'s</span> phones
+							<!-- A reset mark per row (#1468); its name says whose phones it resets. -->
+							<Button
+								variant="outline"
+								size="icon"
+								aria-label="Reset {person.displayName}'s phones"
+								onclick={() => (resetting = person)}
+							>
+								<Icon name="restart" />
 							</Button>
 						</li>
 					{/each}
@@ -161,12 +167,9 @@
 
 		<AlertDialog.Root open={resetting !== null} onOpenChange={(open) => !open && (resetting = null)}>
 			<AlertDialog.Content>
+				<!-- One line (#1468): what it costs, said once. -->
 				<AlertDialog.Header>
-					<AlertDialog.Title>Reset {resetting?.displayName}'s phones?</AlertDialog.Title>
-					<AlertDialog.Description>
-						Every phone kept as {resetting?.displayName} is signed out, and Encore forgets their name, colour and past nights.
-						They can tap Keep me again after their next song.
-					</AlertDialog.Description>
+					<AlertDialog.Title>Sign out and forget {resetting?.displayName}?</AlertDialog.Title>
 				</AlertDialog.Header>
 				<AlertDialog.Footer>
 					<AlertDialog.Cancel variant="ghost">Don't reset</AlertDialog.Cancel>
@@ -179,17 +182,19 @@
 	{:else}
 		<div id="host-off" class="spot">
 			<h2>Only the host can open this</h2>
-			<p>
-				Host: open the link Encore showed when it started, on this phone. With Docker, it is in
-				<code>docker compose logs core</code>.
-			</p>
 			<form
 				onsubmit={(e) => {
 					e.preventDefault();
 					void unlock(key);
 				}}
 			>
-				<Field.Label for="host-key">Or paste the host key</Field.Label>
+				<!-- Where the key comes from, behind an (i) (#1468). -->
+				<div class="key-head">
+					<Field.Label for="host-key">Or paste the host key</Field.Label>
+					<InfoTip
+						text="Host: open the link Encore showed when it started, on this phone. With Docker, it is in docker compose logs core."
+					/>
+				</div>
 				<Input id="host-key" type="password" autocomplete="off" bind:value={key} />
 				{#if error}<p class="err" role="alert">{error}</p>{/if}
 				<Button type="submit" size="block" disabled={busy || !key.trim()}>
@@ -229,19 +234,17 @@
 		margin: 0;
 		font-size: var(--type-title);
 	}
-	:is(.spot, .kept) > p:not(.err) {
-		margin: 0;
-		font-size: var(--type-meta);
-		color: var(--role-ink-dim);
-	}
 	form {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-sm);
 	}
-	code {
-		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-		overflow-wrap: anywhere;
+	/* The label and its (i) on one line; opened, the sentence takes the line under them. */
+	.key-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-sm);
 	}
 	ul {
 		margin: 0;
