@@ -2501,6 +2501,26 @@ lists every `/tv` open in the room, the TV first (`docs/SERVER.md#screens`).
 `p34-screens.spec.ts` covers the page, the API, the removed screen, the cookieless cap and a script minting cookies;
 `p34-words.spec.ts` covers Words only and `p34-board.spec.ts` Up next.
 
+### The People page
+
+Proposal 50, PR 4. `/settings/people` is for anyone joined, and the host. Its door, **People**, is on the room scope
+for everyone. It lists the room's members under **Here** and **Away** (`docs/SERVER.md#removing-people`).
+
+- **Each row** is the member's initial in their colour, their name, and a chip with their turns still to sing
+  ("2 songs"), when they have any.
+- **A ✕** (`Remove {name}`) is on every row the asker may remove, as the server says (`canRemove`): someone away
+  for a guest, anyone but yourself for the host. A guest sees no ✕ on a Here row.
+- **The sheet**, a native modal `<dialog>` standing on the dock, asks **Remove {name}?** over the same row, with
+  **Cancel** and **Remove**. Esc or a tap on the dim backdrop cancels.
+- **The toast**, **{name} removed** with **Undo**, lasts the 10-second window. The row leaves the list at once; Undo
+  cancels the removal on the server and the row comes back. A late Undo says "Too late to undo". A Remove the
+  server refuses because the person came back says "{name} is here now".
+- **The first list comes with the page**, and the page then polls every 2 s while visible, as the Screens page
+  does, since the host may have no socket.
+
+`probe/people-remove.spec.ts` covers the sheet, the toast, Undo, the away-only rule for a guest, the host removing
+someone here, and the name coming free.
+
 ### Words only
 
 A copy the host set to **Words only** (or opened as `/tv?show=words`) is a singer's monitor. Mid-song it shows the

@@ -27,7 +27,11 @@ export type Capability =
 	/** Play the room's night on the TV ("Show the night"). */
 	| 'night:show'
 	/** Read Ready for tonight, ask the machines to check again, and play its test sound on the TV. */
-	| 'ready:check';
+	| 'ready:check'
+	/** Remove someone who is away from the room, on the People page (proposal 50). */
+	| 'people:remove-away'
+	/** Remove anyone from the room, someone here included. */
+	| 'people:remove-any';
 
 const HOST_ONLY: ReadonlySet<Capability> = new Set([
 	'night:show',
@@ -38,6 +42,7 @@ const HOST_ONLY: ReadonlySet<Capability> = new Set([
 	'media:delete',
 	'media:edit',
 	'people:reset',
+	'people:remove-any',
 	'screens:manage'
 ]);
 

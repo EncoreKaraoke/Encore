@@ -487,6 +487,9 @@
 			<a class="door" href={resolve(SETTINGS_SCOPES.server.href)}>
 				<Icon name="gear" /><span>{SETTINGS_SCOPES.server.label}</span><Icon name="chevron-right" />
 			</a>
+			<a class="door" href={resolve('/settings/people')}>
+				<Icon name="users" /><span>People</span><Icon name="chevron-right" />
+			</a>
 			<!-- The host's door to every /tv open in this room (proposal 34). A guest has no use for it, so it is not shown. -->
 			{#if !data.locked}
 				<a class="door" href={resolve('/settings/screens')}>

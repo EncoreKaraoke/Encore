@@ -2,14 +2,15 @@
 import { test, expect } from 'bun:test';
 import { can, type Capability } from '$lib/server/capabilities';
 
-const PARTY: Capability[] = ['player:control', 'queue:remove-any', 'queue:reorder-any'];
+const PARTY: Capability[] = ['player:control', 'queue:remove-any', 'queue:reorder-any', 'people:remove-away'];
 const HOST: Capability[] = [
 	'settings:write-room',
 	'settings:write-global',
 	'operator:read',
 	'media:delete',
 	'media:edit',
-	'people:reset'
+	'people:reset',
+	'people:remove-any'
 ];
 const ALL = [...PARTY, ...HOST];
 
