@@ -67,6 +67,7 @@ export class SettingsRepository {
 			lyricsFont: row.lyricsFont,
 			lyricsCase: row.lyricsCase,
 			lyricsRomanization: row.lyricsRomanization,
+			lyricsTranslation: row.lyricsTranslation,
 			lyricsLinesBefore: row.lyricsLinesBefore,
 			lyricsLinesAfter: row.lyricsLinesAfter,
 			guideLevelDefault: row.guideLevelDefault,
@@ -74,7 +75,8 @@ export class SettingsRepository {
 			presenceGraceMinutes: row.presenceGraceMinutes,
 			tvReactions: row.tvReactions,
 			tvChorus: row.tvChorus,
-			upForGrabs: row.upForGrabs
+			upForGrabs: row.upForGrabs,
+			whoCanSkip: row.whoCanSkip
 		});
 	}
 

@@ -255,6 +255,8 @@ export const roomSettings = sqliteTable('room_settings', {
 		.default('natural'),
 	// ON by default (proposal 46): the line only ever shows under a lyric with non-Latin letters.
 	lyricsRomanization: integer('lyrics_romanization', { mode: 'boolean' }).notNull().default(true),
+	// OFF by default (proposal 49): the host turns the English on.
+	lyricsTranslation: integer('lyrics_translation', { mode: 'boolean' }).notNull().default(false),
 	lyricsLinesBefore: integer('lyrics_lines_before').notNull().default(2),
 	lyricsLinesAfter: integer('lyrics_lines_after').notNull().default(2),
 	// REAL for the same reason as playback_state's. NOT NULL default 0, so an existing room upgrades to pure karaoke.
@@ -268,7 +270,11 @@ export const roomSettings = sqliteTable('room_settings', {
 	// NOT NULL default false: the chorus is off until the host turns it on (#1513). 0025 reset every saved room to off.
 	tvChorus: integer('tv_chorus', { mode: 'boolean' }).notNull().default(false),
 	// NOT NULL default true: Up for grabs ships ON, so an existing room upgrades to having it.
-	upForGrabs: integer('up_for_grabs', { mode: 'boolean' }).notNull().default(true)
+	upForGrabs: integer('up_for_grabs', { mode: 'boolean' }).notNull().default(true),
+	// NOT NULL default 'everyone' (#1571): anyone in the room can skip, as before the setting existed.
+	whoCanSkip: text('who_can_skip', { enum: ['everyone', 'singer'] })
+		.notNull()
+		.default('everyone')
 });
 
 export const jobs = sqliteTable(

@@ -254,6 +254,8 @@ export interface RoomSettings {
 	/** Whether the TV prints a lyric's romanized reading under it (proposal 46). ON by default; it only ever shows
 	 *  under a line with non-Latin letters, and a romanization-only sheet is the lyric itself, so it stays. */
 	lyricsRomanization: boolean;
+	/** Whether the TV shows a lyric's English translation (proposal 49). OFF by default. */
+	lyricsTranslation: boolean;
 	/** Lines of already-sung context above the current one, and of upcoming lyric below it. */
 	lyricsLinesBefore: number;
 	lyricsLinesAfter: number;
@@ -271,7 +273,12 @@ export interface RoomSettings {
 	tvChorus: boolean;
 	/** "Suggest songs when nobody's queued": Up for grabs in the TV lobby (proposal 42). ON by default. */
 	upForGrabs: boolean;
+	/** Who can skip the song on stage (#1571): anyone in the room, the default, or only its singer. */
+	whoCanSkip: WhoCanSkip;
 }
+
+export type WhoCanSkip = 'everyone' | 'singer';
+const isWhoCanSkip = (v: unknown): v is WhoCanSkip => v === 'everyone' || v === 'singer';
 
 export const MIN_SONG_INTRO_MS = 500;
 export const MAX_SONG_INTRO_MS = 10_000;
@@ -294,6 +301,7 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
 	lyricsFont: DEFAULT_LYRICS_FONT,
 	lyricsCase: DEFAULT_LYRICS_CASE,
 	lyricsRomanization: true,
+	lyricsTranslation: false,
 	lyricsLinesBefore: DEFAULT_LYRICS_LINES_BEFORE,
 	lyricsLinesAfter: DEFAULT_LYRICS_LINES_AFTER,
 	guideLevelDefault: 0,
@@ -301,7 +309,8 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
 	presenceGraceMinutes: DEFAULT_PRESENCE_GRACE_MINUTES,
 	tvReactions: true,
 	tvChorus: false,
-	upForGrabs: true
+	upForGrabs: true,
+	whoCanSkip: 'everyone'
 };
 
 /** The hold the TV applies: 0 when the intro is off, which the controller's hard-cut branch handles. */
@@ -333,6 +342,7 @@ const ROOM_FIELD_RULES: FieldRules<RoomSettings> = {
 	lyricsFont: admitted(isValidLyricsFont),
 	lyricsCase: admitted(isValidLyricsCase),
 	lyricsRomanization: keptBoolean,
+	lyricsTranslation: keptBoolean,
 	// 0 is a real choice for both: a room may want no history, or nothing revealed ahead.
 	lyricsLinesBefore: clampedInt(0, MAX_LYRICS_LINES_BEFORE),
 	lyricsLinesAfter: clampedInt(0, MAX_LYRICS_LINES_AFTER),
@@ -345,7 +355,8 @@ const ROOM_FIELD_RULES: FieldRules<RoomSettings> = {
 	presenceGraceMinutes: clampedInt(MIN_PRESENCE_GRACE_MINUTES, MAX_PRESENCE_GRACE_MINUTES),
 	tvReactions: keptBoolean,
 	tvChorus: keptBoolean,
-	upForGrabs: keptBoolean
+	upForGrabs: keptBoolean,
+	whoCanSkip: admitted(isWhoCanSkip)
 };
 
 /** Coerce a partial/untrusted object to valid RoomSettings, falling back per-field. */
