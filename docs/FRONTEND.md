@@ -2138,12 +2138,19 @@ because it has to read as depth against `--card`.
 
 ### Admin
 
-`/admin` is an operator surface with no inbound link anywhere in the app, so its back target is the remote
-at `/`. Its one action hard-deletes a song and reclaims its bytes, which is the only irreversible action in
-the product: it is two-step (arm, then confirm the named song), it lives here rather than on a phone row
-any guest can fat-finger, and every repeated control carries the song title in its accessible name because
-arming a row replaces the focused button. Dimmed copy on this page uses `--ink-dim`; `--muted` is the
-shadcn SURFACE alias and measures 1.24:1 as text.
+`/admin` ("Server admin") is the host's page for accounts and songs. Its door is a **Server admin** row on This
+machine, shown to the host only, and its back target is This machine (#1653). Every delete on it waits out the
+library's Undo window: the page drops the row at once and shows "Deleted X." with **Undo** for 10 seconds.
+
+- **Accounts** (proposal 30 v2, PR 5b): each kept person, with their username (or "No login") and phone count.
+  **Delete** confirms in a dialog, then holds for the Undo window before the person and everything theirs go.
+  **Merge** (with two or more) picks the person to keep in a dialog; one account is left. No Undo: a merge is one
+  transaction, and the dialog is the step.
+- **Songs:** **Delete** stays two-step (arm, then confirm the named song) and goes through the library's own delete,
+  so a queued or kept song is refused as there, and Undo brings it back. Every repeated control carries the song
+  title in its accessible name, because arming a row replaces the focused button.
+
+Dimmed copy on this page uses `--ink-dim`; `--muted` is the shadcn SURFACE alias and measures 1.24:1 as text.
 
 ### The /components gallery
 

@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { people, personDevices, personLogins } from '../db/schema';
+import { nightOptOuts, people, performances, personDevices, personLogins, savedSongs, singers } from '../db/schema';
 import { hashToken } from '../singers/repository';
 import { ulid } from '../../contract';
 
@@ -289,6 +289,29 @@ export class PeopleRepository {
 				.where(eq(personLogins.personId, personId))
 				.run();
 			tx.delete(personDevices).where(eq(personDevices.personId, personId)).run();
+		});
+	}
+
+	/**
+	 * Merge `fromId` into `intoId` in ONE transaction (the admin Accounts page): phones, nights, history and saved
+	 * songs move; a song both saved keeps `intoId`'s; `intoId`'s login and opt-out win and `fromId`'s go with it.
+	 */
+	merge(fromId: string, intoId: string): void {
+		this.#db.transaction((tx) => {
+			tx.update(personDevices).set({ personId: intoId }).where(eq(personDevices.personId, fromId)).run();
+			tx.update(singers).set({ personId: intoId }).where(eq(singers.personId, fromId)).run();
+			tx.update(performances).set({ personId: intoId }).where(eq(performances.personId, fromId)).run();
+			tx.run(
+				sql`UPDATE OR IGNORE ${savedSongs} SET owner_id = ${intoId} WHERE owner_kind = 'person' AND owner_id = ${fromId}`
+			);
+			tx.delete(savedSongs)
+				.where(and(eq(savedSongs.ownerKind, 'person'), eq(savedSongs.ownerId, fromId)))
+				.run();
+			tx.delete(nightOptOuts).where(eq(nightOptOuts.subjectId, fromId)).run();
+			const intoHasLogin = tx.select().from(personLogins).where(eq(personLogins.personId, intoId)).all().length > 0;
+			if (intoHasLogin) tx.delete(personLogins).where(eq(personLogins.personId, fromId)).run();
+			else tx.update(personLogins).set({ personId: intoId }).where(eq(personLogins.personId, fromId)).run();
+			tx.delete(people).where(eq(people.id, fromId)).run();
 		});
 	}
 

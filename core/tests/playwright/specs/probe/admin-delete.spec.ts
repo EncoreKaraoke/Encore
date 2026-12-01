@@ -1,6 +1,6 @@
-// THE ENTRY-DELETE SURFACE. Delete is irreversible and reclaims bytes, so /admin makes it two-step: a
-// `Delete` button that ARMS, and a separate `Yes, delete` that commits. The probe's whole subject is that the
-// arming step exists and is reached from a real list row.
+// THE ENTRY-DELETE SURFACE. /admin makes a delete two-step: a `Delete` button that ARMS, and a separate
+// `Yes, delete` that commits, through the library's delete with its Undo window (#1653). The probe's whole subject
+// is that the arming step exists and is reached from a real list row.
 //
 // WHY A WORKER RUNS. /admin lists `/api/library`.library, which is `listReady()` — songs with stems on disk.
 // A raw library file is not in it, so without a worker the page renders its "No processed songs" empty state
@@ -10,7 +10,7 @@
 // never be photographed empty. The frames are ATTACHMENTS: evidence for a reader, never a pass condition.
 //
 // IT STOPS AT ARMED. It never presses `Yes, delete`: committing the delete
-// is a claim about /api/delete-media that this probe does not make.
+// is a claim about /api/library/manage/delete that this probe does not make.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
@@ -99,7 +99,7 @@ async function focused(page: Page): Promise<{ tag: string; label: string | null;
 
 /**
  * THE PROMPT'S EXITS. This one DOES press `Yes, delete`, which the test above deliberately does not — but
- * against a STUBBED /api/delete-media, so it still makes no claim about the endpoint. The subject is only
+ * against a STUBBED /api/library/manage/delete, so it still makes no claim about the endpoint. The subject is only
  * where the keyboard ends up, and the two failures were: Escape did nothing at all (no keydown handler exists
  * anywhere in src/), and every exit dropped focus to `<body>` because arming DESTROYS the button that was
  * clicked, so the captured reference `.focus()` ran against a detached node.
@@ -151,7 +151,7 @@ test('the armed prompt is dismissible, and no exit drops focus to <body>', async
 
 		// ── A FAILED delete stays armed ──────────────────────────────────────────────────────────────────
 		// Disarming on both outcomes made a failure look like a cancellation and cost the operator a re-arm.
-		await page.route('**/api/delete-media', (route) =>
+		await page.route('**/api/library/manage/delete', (route) =>
 			route.fulfill({
 				status: 500,
 				contentType: 'application/json',
@@ -172,8 +172,8 @@ test('the armed prompt is dismissible, and no exit drops focus to <body>', async
 
 		// ── Escape must NOT pretend to cancel an in-flight DELETE ────────────────────────────────────────
 		// Once the request is away it cannot be called off, and both buttons are already disabled.
-		await page.unroute('**/api/delete-media');
-		await page.route('**/api/delete-media', () => {
+		await page.unroute('**/api/library/manage/delete');
+		await page.route('**/api/library/manage/delete', () => {
 			/* hangs on purpose: the prompt must stay up and armed while the request is in flight */
 		});
 		await arm.nth(1).click();
@@ -186,9 +186,13 @@ test('the armed prompt is dismissible, and no exit drops focus to <body>', async
 		// ── A SUCCESSFUL delete keeps the operator's place ───────────────────────────────────────────────
 		// The row that takes the deleted one's index, so a long list does not send them back to the top.
 		await page.reload();
-		await page.unroute('**/api/delete-media');
-		await page.route('**/api/delete-media', (route) =>
-			route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ wasPlaying: false }) })
+		await page.unroute('**/api/library/manage/delete');
+		await page.route('**/api/library/manage/delete', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ pending: true, undoMs: 10_000 })
+			})
 		);
 		await expect(arm).toHaveCount(2);
 		await arm.nth(0).click();
