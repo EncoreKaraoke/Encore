@@ -477,6 +477,17 @@ describe('evictDerived', () => {
 		expect(existsSync(join(root, 'derived/video/a.json'))).toBe(false);
 	});
 
+	it("counts AND evicts the song's colours (proposal 31)", () => {
+		mkdirSync(join(root, 'derived', 'visual'), { recursive: true });
+		put('derived/stems/a-instrumental.flac', 500);
+		put('derived/visual/a.json', 12);
+		const m = media('a', { instrumentalRef: 'derived/stems/a-instrumental.flac' });
+
+		expect(derivedBytesOf(m)).toBe(512);
+		expect(evictDerived(m).bytes).toBe(512);
+		expect(existsSync(join(root, 'derived/visual/a.json'))).toBe(false);
+	});
+
 	it('counts AND evicts the proxied cover image the cap claims to bound (XR-MED-03, #1469)', () => {
 		const url = 'https://i.ytimg.com/vi/abc/hqdefault.jpg';
 		mkdirSync(join(root, 'derived', 'thumbs'), { recursive: true });

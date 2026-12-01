@@ -16,6 +16,7 @@ import signal
 import subprocess
 import threading
 import time
+import urllib.request
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -572,6 +573,43 @@ def luma_argv(path: str, ffmpeg_bin: str = "ffmpeg") -> list[str]:
     stats = "fps=1,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-"
     one = ["-threads", "1"]
     return [ffmpeg_bin, "-hide_banner", "-nostats", *one, "-i", path, "-an", "-vf", stats, "-f", "null", "-"]
+
+
+#: A YouTube video id, the only thing a thumbnail URL is built from: nothing else of the watch URL reaches it.
+_YOUTUBE_ID = re.compile(r"(?:[?&]v=|youtu\.be/|/shorts/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])")
+#: The decode `thumbnail_rgb` asks ffmpeg for: small, because three colours need no more (proposal 31).
+THUMB_W, THUMB_H = 64, 36
+
+
+def thumbnail_url(watch_url: str) -> str | None:
+    """The song's YouTube thumbnail (`mqdefault`, as search shows it), or None for anything not YouTube."""
+    found = _YOUTUBE_ID.search(watch_url or "")
+    return f"https://i.ytimg.com/vi/{found.group(1)}/mqdefault.jpg" if found else None
+
+
+def thumbnail_rgb(
+    url: str, ffmpeg_bin: str = "ffmpeg", *, proxy: str | None = None, timeout_sec: float = 20.0
+) -> bytes | None:
+    """The image at `url` as `THUMB_W`×`THUMB_H` RGB24 bytes, or None when it could not be fetched whole.
+
+    Fetched in Python and only DECODED by ffmpeg: the static ffmpeg the worker ships cannot resolve a host
+    name, and Python honours `ENCORE_HTTPS_PROXY` the way the lyrics providers do.
+    """
+    handler = urllib.request.ProxyHandler({"https": proxy, "http": proxy} if proxy else None)
+    try:
+        with urllib.request.build_opener(handler).open(url, timeout=timeout_sec) as response:
+            image = response.read(2_000_000)  # a thumbnail is ~10 KB; a cap, not a size check
+    except (OSError, ValueError):
+        return None
+    scale = f"scale={THUMB_W}:{THUMB_H}"
+    argv = [ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-frames:v", "1", "-vf", scale]
+    argv += ["-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]
+    try:
+        done = subprocess.run(argv, input=image, capture_output=True, timeout=timeout_sec, check=False)  # noqa: S603
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    want = THUMB_W * THUMB_H * 3
+    return done.stdout if done.returncode == 0 and len(done.stdout) == want else None
 
 
 def parse_luma(output: str) -> Luma | None:

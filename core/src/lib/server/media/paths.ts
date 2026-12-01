@@ -211,6 +211,10 @@ export function videoKey(mediaId: string): string {
 export function videoLumaKey(mediaId: string): string {
 	return `derived/video/${mediaId}.json`;
 }
+/** Song colours (proposal 31): `{ binMs, energy, onsetsMs, palette }`, measured by the worker at publish. */
+export function visualKey(mediaId: string): string {
+	return `derived/visual/${mediaId}.json`;
+}
 /** The sidecar record — authoritative; see sidecar.ts. */
 export function metaKey(mediaId: string): string {
 	return `meta/${mediaId}.json`;

@@ -8,6 +8,8 @@ that a later divergence would silently break.
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import json
 import os
 from collections.abc import Mapping
 
@@ -18,10 +20,12 @@ from encore_worker.adapters.ports import AudioProbe, SeparationResult, Separator
 from encore_worker.artifacts import keys
 from encore_worker.artifacts.ports import ArtifactStore
 from encore_worker.domain.audio import profile as audio_profile
+from encore_worker.domain.audio import visual, wav
 from encore_worker.domain.identity import Identified, identify_from_title
 from encore_worker.host.config import Config
 from encore_worker.host.mlrt import accelerator_lock
 from encore_worker.protocol.vocabulary import Stage
+from encore_worker.steps import video as video_step
 from encore_worker.steps.align_steps import AlignStepsImpl, Reporter, progress_sink
 from encore_worker.steps.api import NotOurJob
 from encore_worker.steps.records import AudioRef, JobRef, PublishedStems
@@ -55,6 +59,8 @@ class SeparateStepsImpl:
         # The LIVE value the transport learned from `worker:welcome`; config is only the fallback, because
         # core owns the storage layout (`Config.publish_stem_format`).
         self._publish_ext = publish_stem_format or config.publish_stem_format
+        #: Song colours' measurement for this job, once started (`_start_visual`).
+        self._visual: asyncio.Task[str] | None = None
 
     async def acquire_audio(self, job: JobRef) -> AudioRef:
         """Identical to align's, by delegation. See the module docstring for why not inheritance."""
@@ -117,6 +123,7 @@ class SeparateStepsImpl:
         ALWAYS returns the full wire shape and NEVER raises (docs/arch/05-worker.md §3). Measured on the
         SCRATCH stems, so it must run before publication re-encodes them.
         """
+        self._start_visual(job, audio)  # beside the profile and the encodes, so ready never waits on it
         return await asyncio.to_thread(
             audio_profile.build_song_profile,
             audio.path,
@@ -137,6 +144,8 @@ class SeparateStepsImpl:
 
         work = self._work(job)
         ext = self._publish_ext
+        # Song colours, started by `measure_profile` (or here, when a resumed job skipped it).
+        visual = self._start_visual(job, audio)
         # The two encodes are independent, so they run AT ONCE: each is one single-threaded ffmpeg, and this
         # publish took 1.7 s instead of 4.1 s on a 240 s song (32-core aarch64 CPU).
         encodes = [
@@ -192,6 +201,8 @@ class SeparateStepsImpl:
             guide_ref = keys.guide_mix_key(job.media_id, ext, tag)
             await self._store.put(guide_ref, staged_guide)
 
+        await self._keep_visual(job, visual)
+
         return PublishedStems(
             instrumental=instrumental_ref,
             vocals=vocals_ref,
@@ -201,6 +212,41 @@ class SeparateStepsImpl:
             demucs_jobs=getattr(self._sep, "jobs", None),
             threads=getattr(self._sep, "threads", None) or None,
         )
+
+    def _start_visual(self, job: JobRef, audio: AudioRef) -> asyncio.Task[str]:
+        """Song colours' measurement, started once per job and read by `publish_stems`.
+
+        Started with the profile: the profile and the encodes together outlast it, so ready never waits.
+        """
+        if self._visual is None:
+            work = self._work(job)
+            self._visual = asyncio.create_task(asyncio.to_thread(self._measure_visual, job, audio.path, work))
+            # Read even when a failed publish never awaits it, so no error goes unretrieved.
+            self._visual.add_done_callback(lambda done: done.cancelled() or done.exception())
+        return self._visual
+
+    def _measure_visual(self, job: JobRef, instrumental: str, work: str) -> str:
+        """`derived/visual`'s record for this song, written into scratch; its path. Runs in a thread.
+
+        The palette comes from the song's YouTube thumbnail; offline, or for a library file, there is none.
+        """
+        samples, rate = wav.read_wav_mono(instrumental)
+        url = None if self._cfg.offline else cli.thumbnail_url(video_step.watch_url(job) or "")
+        thumb = cli.thumbnail_rgb(url, self._cfg.ffmpeg_bin, proxy=self._cfg.https_proxy) if url else None
+        record = visual.build(samples, rate, thumb, cli.THUMB_W, cli.THUMB_H)
+        path = os.path.join(work, "visual.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(record, handle, separators=(",", ":"))
+        return path
+
+    async def _keep_visual(self, job: JobRef, measuring: asyncio.Task[str]) -> None:
+        """Place song colours at `visual_key`. NEVER RAISES: a song is ready without its backdrop's data."""
+        try:
+            await self._store.put(keys.visual_key(job.media_id), await measuring)
+        except Exception as exc:  # noqa: BLE001 - an unreadable stem, a full disk, a store error: never the song's
+            why = f"{type(exc).__name__}: {exc}"[:300]
+            with contextlib.suppress(Exception):
+                await self._out.state(job.job_id, "visual", 0, "failed", why, None)
 
     def _work(self, job: JobRef) -> str:
         path = os.path.join(job.media_dir, "work", job.job_id)

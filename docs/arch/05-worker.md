@@ -407,6 +407,33 @@ also silently resamples a rate mismatch, hence the rate. It reads the header onl
 run unconditionally, and answers `None` rather than raising: an unreadable header is a reason to skip the mix,
 not to fail a job whose instrumental is fine.
 
+### 3.2 Song colours: what the TV's backdrop moves to
+
+Proposal 31's Song colours backdrop ([`docs/proposals/31.md`](../proposals/31.md)) reads one record per song,
+`derived/visual/{id}.json`, measured from the scratch instrumental **beside the profile and the stems' encode**
+(started by `measure_profile`, placed by `publish_stems`), so ready doesn't wait on its 1-2 s
+(`domain/audio/visual.py`, pure numpy):
+
+| field | what it is |
+|---|---|
+| `binMs` | 50 |
+| `energy` | RMS every 50 ms, 0-255, the song's 95th percentile reading 255 |
+| `onsetsMs` | spectral-flux onsets on a 10 ms hop, at least 60 ms apart |
+| `palette` | 3 hex colours from the YouTube thumbnail, biggest first, or `null` (offline, a library file) |
+
+- **The palette** is k-means (k = 3) in OKLab on a 64×36 decode of the song's `mqdefault` thumbnail, seeded
+  from lightness quantiles so one image always gives the same colours. Each colour keeps its hue and moves into
+  the stage tier the TV's visualizers use (L 0.22, C ≤ 0.07). The thumbnail URL is built from the video id
+  alone; nothing else of the watch URL reaches ffmpeg.
+- **The onsets** come from the log magnitude spectrum with bins under -60 dBFS floored (the log would magnify
+  their wobble into hits), and a peak counts when it is the largest within ±30 ms, at least 1.6× the mean of
+  the 300 ms around it and above an absolute floor (a steady tone's flux is rounding noise).
+- **Measured** on the bench multitracks (`docs/benchmarks/benchmark-songs`), against the isolated drum stem's
+  own hits: on Chosen and Fly Away, 81% of drum hits have an onset within one 50 ms bin (median 10 ms), and
+  74-79% of onsets fall on a hit. The rest are the melody's own attacks, which a backdrop may swell on too.
+- **Best effort:** a failure is the job's `visual` `failed` state and keeps nothing; the song is ready as
+  before. Retention and delete remove the file with the song's derived files.
+
 ## 4. Artifacts: keys, the store, and scratch
 
 **Store keys are a byte-for-byte mirror of core's path module**, not a derivation, because the key is the
