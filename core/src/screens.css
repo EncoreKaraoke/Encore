@@ -1,3 +1,5 @@
 /* app.css for the surfaces with no dock (/tv, /admin, /metrics, /components). A module of its own, so the phone layout's
    app.css and dock share ONE stylesheet: a shared app.css chunk would split it in two and cost phones ~480 B gzip. */
 @import './app.css';
+/* The TV's tokens ride here, not in app.css, so phone routes don't ship them; one stylesheet keeps /tv's bytes as they were (#1648). */
+@import './lib/tv/tokens.css';
