@@ -290,6 +290,16 @@
 		font-variant-numeric: tabular-nums;
 		opacity: 0.8;
 	}
+	/* Too narrow for the label and the clock (320 at 200% text, #1636): the label goes, "You're up" already says it.
+	   Hidden, not removed, so the row keeps its height. An em query: it follows the text size. */
+	.deck {
+		container-type: inline-size;
+	}
+	@container (max-width: 10em) {
+		.up :global(.spotlight .meta > span:first-child) {
+			visibility: hidden;
+		}
+	}
 	/* The handoff (#1558): your song's rail and keys come in as the card becomes You're up, unless motion is reduced. */
 	@media (prefers-reduced-motion: no-preference) {
 		.bar,

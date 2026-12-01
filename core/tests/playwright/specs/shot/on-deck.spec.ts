@@ -90,6 +90,34 @@ test('on deck: no card, and no "grab the mic", while you are the one singing', a
 	}
 });
 
+// #1636: on your own card the clock and the "Your song" label never overlap, at 320 with 200% text too; at 390 with
+// 200% text there is room, so the label stays.
+test('your song: the clock never overlaps the label, at 200% text', async ({ world }) => {
+	const worker = await startFakeWorker(world, { seconds: 120 });
+	try {
+		const maya = await world.openPhone('Maya');
+		await readySong(world, maya, 'caroline');
+		await queueReady(maya, 'caroline');
+		await openQueue(maya);
+		await expect(maya.locator('main .deck.up .clock')).toBeVisible({ timeout: 15_000 });
+		await maya.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+		const read = () =>
+			maya.locator('main .deck.up').evaluate((deck) => {
+				const label = deck.querySelector('.meta > span')!;
+				const a = label.getBoundingClientRect();
+				const b = deck.querySelector('.clock')!.getBoundingClientRect();
+				const shown = getComputedStyle(label).visibility !== 'hidden';
+				return { shown, overlap: shown && a.right > b.left && b.right > a.left };
+			});
+		await maya.setViewportSize({ width: 320, height: 568 });
+		expect((await read()).overlap, 'the clock overlaps "Your song" at 320, 200% text').toBe(false);
+		await maya.setViewportSize({ width: 390, height: 844 });
+		expect(await read(), 'at 390, 200% text the label has room').toEqual({ shown: true, overlap: false });
+	} finally {
+		await worker.stop();
+	}
+});
+
 test('on deck: Not yet lets the next singer go first, once', async ({ world }, testInfo) => {
 	const out = process.env.ON_DECK_OUT ?? testInfo.outputDir;
 	mkdirSync(out, { recursive: true });
