@@ -1,0 +1,188 @@
+<!doctype html>
+<!-- Proposal 50 mockup, not app code. Query: f=keep|login|loginerr|people|confirm|toast|settings, p=0..1 (sheet open),
+     big=1 (200% text). Tokens copied from core/src/app.css and tokens.css; invented names only. -->
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+	:root {
+		--bg: #0b0b12; --card: #1a1a28; --card2: #212133; --line: #2a2a3e; --ink: #f3f3fb; --ink-dim: #9a9ab5;
+		--accent: #7254e6; --accent2: #ff5cae; --accent-ink: #c4a9ff; --ok: #33d6a6; --warn: #ffb84d; --bad: #ff6b6b;
+		--grad: linear-gradient(135deg, var(--accent), var(--accent2)); --tap: 44px; --p: 0; --gone: 0;
+		--theo: #d7c62b; --ana: #22c3c3; --maya: #ff5cae; --sam: #8fd14f; --denim: #a99cff;
+	}
+	html.big { font-size: 200%; }
+	* { box-sizing: border-box; margin: 0; }
+	body { background: var(--bg); color: var(--ink); height: 100vh; overflow: hidden;
+		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, system-ui, sans-serif; }
+	svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+	.f { display: none; padding: 8px 16px; height: 100vh; overflow: hidden; }
+	.f.on { display: block; }
+	.hdr { display: flex; align-items: center; gap: 12px; min-height: var(--tap); margin-bottom: 8px; }
+	.hdr .back { width: var(--tap); height: var(--tap); display: grid; place-items: center; color: var(--ink-dim); }
+	.hdr h1 { font-size: 1.15rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+	.brand { display: flex; gap: 8px; align-items: center; font-weight: 800; font-size: 1.25rem; min-height: var(--tap); margin: 4px 0 12px; }
+	.brand b { background: var(--grad); -webkit-background-clip: text; color: transparent; }
+	.gh { font-size: .78rem; color: var(--ink-dim); margin: 16px 0 4px; display: flex; align-items: center; gap: 6px; }
+	.row { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--line); font-size: .95rem; }
+	.row .grow { flex: 1; min-width: 0; }
+	.row .v { color: var(--ink-dim); font-size: .9rem; }
+	.row .ic { color: var(--ink-dim); width: 1.25em; display: grid; place-items: center; }
+	.chev { color: var(--ink-dim); }
+	.spot { border: 2px solid var(--accent-ink); border-radius: 16px; background: var(--card); padding: 14px 16px; margin-bottom: 8px; }
+	.spot h2 { font-size: 1.15rem; margin-bottom: 10px; }
+	.btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 12px; font-size: .95rem; width: 100%; }
+	.btn.pri { background: var(--accent); }
+	.btn.sec { background: var(--card2); }
+	.btn.ghost { color: var(--accent-ink); }
+	.btn.bad { background: #3a1820; color: var(--bad); }
+	.btn.gold { background: var(--theo); color: #111; font-size: 1.05rem; }
+	.field { margin: 10px 0; }
+	.field label { display: block; font-size: .85rem; color: var(--ink-dim); margin-bottom: 6px; }
+	.input { min-height: 48px; border: 1.5px solid #3a3a55; border-radius: 12px; background: var(--card2); display: flex; align-items: center;
+		padding: 0 14px; font-size: 1rem; gap: 8px; }
+	.input.focus { border-color: var(--accent); }
+	.input .ph { color: var(--ink-dim); }
+	.input .eye { margin-left: auto; color: var(--ink-dim); }
+	.err { color: var(--bad); font-size: .85rem; margin: 6px 0 10px; }
+	.dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #111; font-weight: 800; font-size: .78rem; flex: none; }
+	.chip { font-size: .72rem; border-radius: 999px; padding: 3px 8px; background: var(--card2); color: var(--ink-dim); white-space: nowrap; }
+	.chip.here { color: var(--ok); }
+	.chip.key { display: inline-flex; gap: 4px; align-items: center; color: var(--accent-ink); }
+	.x { width: var(--tap); height: var(--tap); border-radius: 50%; display: grid; place-items: center; color: var(--ink-dim); border: 1.5px solid #3a3a55; flex: none; }
+	.gone { max-height: calc(60px * (1 - var(--gone))); opacity: calc(1 - var(--gone) * 1.5); overflow: hidden; }
+	/* Sheets: one surface rising from the bottom, the app's own Sheet. */
+	.scrim { position: fixed; inset: 0; background: #000; opacity: calc(var(--p) * .55); pointer-events: none; }
+	.sheet { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 16px 16px 0 0; padding: 8px 16px 20px;
+		box-shadow: 0 -6px 24px #0008; transform: translateY(calc((1 - var(--p)) * 105%)); }
+	.grab { width: 36px; height: 4px; border-radius: 2px; background: #4a4a66; margin: 0 auto 10px; }
+	.sheet h3 { font-size: 1.1rem; margin-bottom: 4px; }
+	.sheet .two { display: flex; gap: 10px; margin-top: 12px; }
+	.toast { position: fixed; left: 12px; right: 12px; bottom: calc(16px + (1 - var(--t, 0)) * -90px); background: var(--card2); border-radius: 12px;
+		min-height: 52px; display: flex; align-items: center; padding: 0 8px 0 16px; gap: 8px; box-shadow: 0 6px 24px #000a; font-size: .95rem; }
+	.toast .u { margin-left: auto; color: var(--accent-ink); font-weight: 700; padding: 12px; }
+	.lock { color: var(--warn); }
+</style>
+</head>
+<body>
+<svg style="display:none"><defs>
+	<symbol id="back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+	<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+	<symbol id="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+	<symbol id="mic" viewBox="0 0 24 24"><path d="M12 19v3m7-12v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></symbol>
+	<symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+	<symbol id="list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+	<symbol id="tv" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="15" rx="2"/><path d="m17 2-5 5-5-5"/></symbol>
+	<symbol id="text" viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></symbol>
+	<symbol id="vol" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+	<symbol id="cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></symbol>
+	<symbol id="lib" viewBox="0 0 24 24"><path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/></symbol>
+	<symbol id="net" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></symbol>
+	<symbol id="lockic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+	<symbol id="key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></symbol>
+	<symbol id="xic" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+	<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+	<symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+	<symbol id="spark" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></symbol>
+	<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+	<symbol id="ready" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4 12 14.01l-3-3"/></symbol>
+</defs></svg>
+
+<!-- 1. KEEP THIS ACCOUNT: the You tab after Keep me, with the optional login sheet open. -->
+<section class="f" id="keep">
+	<div class="hdr"><span class="back"><svg><use href="#back"/></svg></span><h1><svg><use href="#gear"/></svg>You</h1></div>
+	<div class="spot">
+		<h2>Theo is kept on this phone</h2>
+		<div class="btn sec"><svg><use href="#key"/></svg>Log in on other phones</div>
+	</div>
+	<div class="gh">Name and color</div>
+	<div class="row"><span class="dot" style="background:var(--denim)">T</span><span class="grow">Theo</span><span class="v">Denim</span><svg class="chev"><use href="#chev"/></svg></div>
+	<div class="gh">Your nights</div>
+	<div class="row"><span class="grow">Nov 29</span><span class="v">4 songs</span><svg class="chev"><use href="#chev"/></svg></div>
+	<div class="row"><span class="grow">Keep my nights</span><span class="chip here">On</span></div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<h3>Log in on other phones</h3>
+		<div class="field"><label>Username</label><div class="input">theo</div></div>
+		<div class="field"><label>Password</label><div class="input focus">••••••••••<svg class="eye"><use href="#eye"/></svg></div></div>
+		<div class="btn pri">Save</div>
+	</div>
+</section>
+
+<!-- 2. LOG IN: the join screen, with Log in under Start singing, and its sheet. -->
+<section class="f" id="login">
+	<div class="brand"><svg><use href="#mic"/></svg><b>Encore</b></div>
+	<div class="spot" style="border-color:var(--theo)">
+		<div style="margin-bottom:10px">Maya and 4 others are here.</div>
+		<div class="field"><label>Your name</label><div class="input"><span class="ph">e.g. Dana</span></div></div>
+		<div class="btn gold">Start singing</div>
+		<div class="btn ghost" style="margin-top:6px"><svg><use href="#key"/></svg>Log in</div>
+	</div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<h3>Log in</h3>
+		<div class="field"><label>Username</label><div class="input">theo</div></div>
+		<div class="field"><label>Password</label><div class="input focus">••••••••••<svg class="eye"><use href="#eye"/></svg></div></div>
+		<p class="err" id="lerr" hidden>Wrong username or password.</p>
+		<div class="btn pri">Log in</div>
+	</div>
+</section>
+
+<!-- 3. PEOPLE: Settings → People. Away people carry a Remove; a confirm sheet, then an Undo toast. -->
+<section class="f" id="people">
+	<div class="hdr"><span class="back"><svg><use href="#back"/></svg></span><h1><svg><use href="#users"/></svg>People</h1></div>
+	<div class="gh">Here</div>
+	<div class="row"><span class="dot" style="background:var(--maya)">M</span><span class="grow">Maya</span><span class="chip key"><svg><use href="#key"/></svg></span></div>
+	<div class="row"><span class="dot" style="background:var(--denim)">T</span><span class="grow">Theo 2</span><span class="chip">1 song</span></div>
+	<div class="row"><span class="dot" style="background:var(--ana)">A</span><span class="grow">Ana</span></div>
+	<div class="gh">Away</div>
+	<div class="gone"><div class="row"><span class="dot" style="background:var(--theo)">T</span><span class="grow">Theo</span><span class="chip">2 songs</span><span class="x"><svg><use href="#xic"/></svg></span></div></div>
+	<div class="row"><span class="dot" style="background:var(--sam)">S</span><span class="grow">Sam</span><span class="x"><svg><use href="#xic"/></svg></span></div>
+	<div class="scrim"></div>
+	<div class="sheet">
+		<div class="grab"></div>
+		<h3>Remove Theo?</h3>
+		<div class="row" style="border:0"><span class="dot" style="background:var(--theo)">T</span><span class="grow">Theo</span><span class="chip">2 songs</span></div>
+		<div class="two"><div class="btn sec">Cancel</div><div class="btn bad">Remove</div></div>
+	</div>
+	<div class="toast"><svg style="color:var(--ok)"><use href="#check"/></svg>Theo removed<span class="u">Undo</span></div>
+</section>
+
+<!-- 4. SETTINGS TOP LEVEL: party rows open to everyone, then the locked Server group. -->
+<section class="f" id="settings">
+	<div class="hdr"><span class="back"><svg><use href="#back"/></svg></span><h1><svg><use href="#gear"/></svg>Settings</h1></div>
+	<div class="gh">Party</div>
+	<div class="row"><span class="ic"><svg><use href="#list"/></svg></span><span class="grow">Turns</span><span class="v">Fair rotation</span><svg class="chev"><use href="#chev"/></svg></div>
+	<div class="row"><span class="ic"><svg><use href="#vol"/></svg></span><span class="grow">Sound</span><svg class="chev"><use href="#chev"/></svg></div>
+	<div class="row"><span class="ic"><svg><use href="#tv"/></svg></span><span class="grow">TV</span><svg class="chev"><use href="#chev"/></svg></div>
+	<div class="row"><span class="ic"><svg><use href="#text"/></svg></span><span class="grow">Lyrics</span><svg class="chev"><use href="#chev"/></svg></div>
+	<div class="row"><span class="ic"><svg><use href="#users"/></svg></span><span class="grow">People</span><span class="v">5</span><svg class="chev"><use href="#chev"/></svg></div>
+	<div class="row"><span class="ic"><svg><use href="#ready"/></svg></span><span class="grow">Ready for tonight</span><svg class="chev"><use href="#chev"/></svg></div>
+	<div class="gh"><svg class="lock"><use href="#lockic"/></svg>Server</div>
+	<div class="row"><span class="ic"><svg><use href="#cpu"/></svg></span><span class="grow">Processing</span><svg class="chev"><use href="#chev"/></svg></div>
+	<div class="row"><span class="ic"><svg><use href="#lib"/></svg></span><span class="grow">Library</span><svg class="chev"><use href="#chev"/></svg></div>
+	<div class="row"><span class="ic"><svg><use href="#key"/></svg></span><span class="grow">Accounts</span><svg class="chev"><use href="#chev"/></svg></div>
+	<div class="row"><span class="ic"><svg><use href="#net"/></svg></span><span class="grow">Network</span><svg class="chev"><use href="#chev"/></svg></div>
+	<div class="gh">&nbsp;</div>
+	<div class="row"><span class="ic"><svg><use href="#spark"/></svg></span><span class="grow">Party stats</span><svg class="chev"><use href="#chev"/></svg></div>
+	<div class="row"><span class="ic"><svg><use href="#clock"/></svg></span><span class="grow">Processing stats</span><svg class="chev"><use href="#chev"/></svg></div>
+</section>
+
+<script>
+	const q = new URLSearchParams(location.search);
+	document.documentElement.classList.toggle('big', q.get('big') === '1');
+	const f = q.get('f') || 'keep';
+	const id = { loginerr: 'login', confirm: 'people', toast: 'people' }[f] || f;
+	document.getElementById(id).classList.add('on');
+	if (f === 'loginerr') document.getElementById('lerr').hidden = false;
+	const root = document.documentElement.style;
+	window.setV = (k, v) => root.setProperty(k, String(v));
+	const p = q.get('p') ?? ({ keep: 1, login: 1, loginerr: 1, confirm: 1 }[f] || 0);
+	setV('--p', p);
+	if (f === 'toast') { setV('--gone', 1); setV('--t', 1); }
+</script>
+</body>
+</html>
