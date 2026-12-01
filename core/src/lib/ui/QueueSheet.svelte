@@ -46,6 +46,16 @@
 	const shownSec = $derived(dragSec ?? Math.min(elapsedSec, durationSec));
 	const fraction = $derived(progressFraction(shownSec, durationSec));
 
+	/* THE HANDOFF (#1558): when your song starts the head gives way to your card. The Queue below starts where it
+	   was, the head's height lower, and eases up into its place (CSS, and only with motion allowed). */
+	const showHead = $derived(!!title && !(own && children && !onseek));
+	let headH = $state(0);
+	let settleFrom = $state(0);
+	let hadHead = showHead;
+	$effect.pre(() => {
+		if (hadHead && !showHead) settleFrom = headH;
+		hadHead = showHead;
+	});
 	// The last Skip takes the head and its keys away, and focus with them: it goes to the dock's now-line, not <body>.
 	$effect(() => {
 		if (!title && document.activeElement === document.body) document.querySelector<HTMLElement>('.dock .meta')?.focus();
@@ -60,8 +70,8 @@
 <button class="scrim" aria-label="Close the queue" tabindex="-1" onclick={onclose}></button>
 <div class="qsheet" id="queue-sheet" role="dialog" aria-modal="true" aria-label="Queue">
 	<button class="grab" aria-label="Close the queue" use:swipe={{ down: onclose }} onclick={onclose}></button>
-	{#if title && !(own && children && !onseek)}
-		<div class="head">
+	{#if showHead}
+		<div class="head" bind:offsetHeight={headH}>
 			<div class="np">
 				<div class="np-text">
 					<p class="h-title">{title}</p>
@@ -103,7 +113,15 @@
 			{/if}
 		</div>
 	{/if}
-	<div class="body">{@render children?.()}</div>
+	<!-- Its own animationend only: the Queue's holds below run animations of their own, which bubble here. -->
+	<div
+		class="body"
+		class:settle={settleFrom > 0}
+		style:--settle-from={settleFrom ? `${settleFrom}px` : undefined}
+		onanimationend={(e) => e.target === e.currentTarget && (settleFrom = 0)}
+	>
+		{@render children?.()}
+	</div>
 </div>
 
 <style>
@@ -114,6 +132,14 @@
 		}
 		.scrim {
 			animation: fade var(--motion-base) linear;
+		}
+		.body.settle {
+			animation: settle var(--motion-slow) var(--ease-out);
+		}
+	}
+	@keyframes settle {
+		from {
+			transform: translateY(var(--settle-from));
 		}
 	}
 	@keyframes rise {

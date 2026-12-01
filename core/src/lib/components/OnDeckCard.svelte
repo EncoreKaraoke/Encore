@@ -286,6 +286,19 @@
 		display: flex;
 		gap: var(--step-16);
 	}
+	/* The handoff (#1558): your song's clock and keys come in as the card becomes You're up, unless motion is reduced. */
+	@media (prefers-reduced-motion: no-preference) {
+		.bar,
+		.clock,
+		.tp {
+			animation: arrive var(--motion-slow) var(--ease-out);
+		}
+	}
+	@keyframes arrive {
+		from {
+			opacity: 0;
+		}
+	}
 	/* A chip in the card's ink (#1468): an outlined pill, not a line of underlined words. */
 	.notyet {
 		min-height: var(--tap);
