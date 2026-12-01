@@ -16,8 +16,8 @@ async function frames(page: Page, name: string, shot: (file: string) => string):
 
 async function keep(page: Page): Promise<void> {
 	await page.goto('/settings/you');
-	await page.getByRole('button', { name: 'Keep me', exact: true }).click();
-	await expect(page.getByRole('heading', { name: /is kept on this phone/ })).toBeVisible();
+	await page.getByRole('switch', { name: 'Keep on this phone' }).click();
+	await expect(page.getByRole('switch', { name: 'Keep on this phone' })).toBeChecked();
 }
 
 test('the host deletes an account with Undo and merges two into one', async ({ world }, info) => {

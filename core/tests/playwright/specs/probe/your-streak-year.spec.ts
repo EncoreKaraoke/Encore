@@ -87,7 +87,8 @@ test('Theo’s streak on his cover and his year on the You tab, his alone, in hi
 		const year = card.locator('#your-year');
 		await expect(year).toContainText(`Your ${new Date().getFullYear()}`);
 		await expect(year).toContainText('2 nights · 2 songs');
-		await expect(year).toContainText(/Most sung: .*caroline.*, 2 times/i);
+		// The title and a ×2 badge (#1468); the words are there for a screen reader.
+		await expect(year).toContainText(/Most sung:.*caroline.*×2, 2 times/i);
 		await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 		await shot(theo, testInfo, 'you-year-390');
 		await theo.setViewportSize({ width: 320, height: 568 });

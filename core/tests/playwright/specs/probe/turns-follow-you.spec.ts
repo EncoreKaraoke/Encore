@@ -15,8 +15,8 @@ test('Theo returns on another phone and his two queued songs come with him', asy
 		await theo.goto('/');
 		await singOnce(theo, 'caroline');
 		await theo.goto('/settings/you');
-		await theo.getByRole('button', { name: 'Keep me', exact: true }).click();
-		await expect(theo.getByRole('heading', { name: 'Theo is kept on this phone' })).toBeVisible();
+		await theo.getByRole('switch', { name: 'Keep on this phone' }).click();
+		await expect(theo.getByRole('switch', { name: 'Keep on this phone' })).toBeChecked();
 		const device = (await theo.context().cookies()).find((c) => c.name === 'encore_device');
 		expect(device).toBeTruthy();
 

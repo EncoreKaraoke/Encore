@@ -27,7 +27,7 @@ test('the host gives Theo a reset code, and a new phone uses it once', async ({ 
 		await theo.goto('/');
 		await singOnce(theo, 'caroline');
 		await theo.goto('/settings/you');
-		await theo.getByRole('button', { name: 'Keep me', exact: true }).click();
+		await theo.getByRole('switch', { name: 'Keep on this phone' }).click();
 		await theo.getByRole('button', { name: 'Log in on other phones' }).click();
 		const save = theo.getByRole('dialog', { name: 'Log in on other phones' });
 		await save.getByLabel('Password', { exact: true }).fill('moon river 77');

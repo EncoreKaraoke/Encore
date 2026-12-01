@@ -47,22 +47,18 @@ test('keep me: the You tab, Delete me, Welcome back, and the TV', async ({ world
 		await singOnce(theo, 'caroline');
 		// After the song, as on the night: the 8 s fixture ends on its own and the You're up sheet goes with it.
 		await expect(theo.locator(SEL.npStripTitle)).toHaveCount(0, { timeout: 30_000 });
-		await both(
-			theo,
-			'/settings/you',
-			() => expect(theo.getByRole('heading', { name: 'Keep Theo for next time' })).toBeVisible(),
-			'you-keep-offer'
-		);
+		const keepSwitch = theo.getByRole('switch', { name: 'Keep on this phone' });
+		await both(theo, '/settings/you', () => expect(keepSwitch).not.toBeChecked(), 'you-keep-offer');
 
-		await theo.getByRole('button', { name: 'Keep me', exact: true }).click();
-		const kept = () => expect(theo.getByRole('heading', { name: 'Theo is kept on this phone' })).toBeVisible();
+		await keepSwitch.click();
+		const kept = () => expect(keepSwitch).toBeChecked();
 		await kept();
 		await both(theo, '/settings/you', kept, 'you-kept');
 
 		for (const size of SIZES) {
 			await theo.setViewportSize(size);
 			await theo.goto('/settings/you');
-			await theo.getByRole('button', { name: 'Delete me' }).click();
+			await keepSwitch.click();
 			await expect(theo.locator('[role="alertdialog"]')).toBeVisible();
 			await shoot(theo, `you-delete-confirm-${size.width}`);
 		}
