@@ -229,7 +229,10 @@ export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOri
 	}
 	// The playing song's key and guide are its singer's (ARCHITECTURE.md §10): anyone else's change does nothing, and
 	// only the sender hears why. An entry that does not resolve falls through to the no-ops below.
-	if (cmd.cmd === 'key' || cmd.cmd === 'guide') {
+	// So is the skip, when the host chose "Who can skip: the singer" (#1571); the host may still skip any song.
+	const singerOnlySkip =
+		cmd.cmd === 'skip' && deps.getSettings?.().room.whoCanSkip === 'singer' && !deps.actorIsHost?.();
+	if (cmd.cmd === 'key' || cmd.cmd === 'guide' || singerOnlySkip) {
 		const cur = state.entries.find((e) => e.id === state.playback.currentEntryId);
 		if (cur && cur.singerId !== deps.actorSingerId) {
 			sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd, singerOnly: true });
@@ -237,7 +240,7 @@ export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOri
 		}
 	}
 	// A seek jumps everyone's song, so it is the host's alone (#1495), verified at this frame as for-room does; absent
-	// `actorIsHost` is no. Pause, play, restart and skip stay everyone's. Ignored, not answered: no app UI sends it.
+	// `actorIsHost` is no. Pause, play and restart stay everyone's, and skip unless the host chose otherwise. Ignored, not answered: no app UI sends it.
 	if (cmd.cmd === 'seek' && !deps.actorIsHost?.()) return;
 	// A person took the transport, so the notice's hold is no longer the server's to lift. Key, guide and background
 	// leave it: they change the song, not whether it plays.

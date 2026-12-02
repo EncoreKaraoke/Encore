@@ -34,7 +34,8 @@
 		/** The song is this phone's, and the Queue below shows your card with its transport: no head. */
 		own?: boolean;
 		ontoggle: () => void;
-		onskip: () => void;
+		/** Absent when this phone may not skip this song ("Who can skip: the singer", #1571), and no Skip shows. */
+		onskip?: () => void;
 		onclose: () => void;
 		/** The Queue itself, or nothing on /queue, where the page already is the Queue. */
 		children?: Snippet;
@@ -136,7 +137,7 @@
 			<button class="tp-btn primary" onclick={ontoggle} aria-label={isPlaying ? 'Pause' : 'Play'}>
 				<Icon name={isPlaying ? 'pause' : 'play'} />
 			</button>
-			<button class="tp-btn" onclick={onskip} aria-label="Skip"><Icon name="next" /></button>
+			{#if onskip}<button class="tp-btn" onclick={onskip} aria-label="Skip"><Icon name="next" /></button>{/if}
 		</div>
 	</div>
 	{#if onseek && durationSec > 0}

@@ -81,6 +81,8 @@
 	let canSave = $state(false);
 	// The song on stage is this phone's: the Queue sheet's head gives way to your card, which holds the transport.
 	let ownSong = $state(false);
+	// "Who can skip" (#1571): with the singer only, the sheet's Skip is for the singer and the host.
+	let everyoneSkips = $state(true);
 	const saves = new NowLineSaves({ fetch: (url, init) => fetch(url, init), refused: (m) => void toast.error(m) });
 
 	/* "YOU'RE UP" LIVES HERE, not on /queue, because it is the one turn signal that must reach the guest on ANY tab:
@@ -273,6 +275,7 @@
 			canReact = !!entry && room.settings.room.tvReactions && entry.singerId !== me;
 			canSave = !!entry && !!me && entry.singerId !== me;
 			ownSong = !!entry && !!me && entry.singerId === me;
+			everyoneSkips = room.settings.room.whoCanSkip === 'everyone';
 			nowMediaId = entry?.mediaId ?? null;
 			canStart =
 				nextPlayableEntryId(
@@ -672,7 +675,7 @@
 			onseek={host ? seek : undefined}
 			own={ownSong && page.url.pathname !== '/queue'}
 			ontoggle={() => transport({ cmd: isPlaying ? 'pause' : 'play' })}
-			onskip={() => targeted('skip')}
+			onskip={everyoneSkips || ownSong || host ? () => targeted('skip') : undefined}
 			onclose={closeSheet}
 		>
 			{#if page.url.pathname !== '/queue'}<Queue />{/if}

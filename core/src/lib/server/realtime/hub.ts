@@ -154,6 +154,11 @@ function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: Hub
 			return 'this song failed twice; pick another';
 	}
 	if (target.singerId !== deps.actorSingerId) {
+		// Removing the playing entry ends the song, so it is a skip and obeys Who can skip (#1571). Nothing else a client
+		// sends reaches the playing entry: reorders index queued rows only, and a swap needs a waiting turn.
+		const ends = op.op === 'remove' && op.id === deps.state.playback.currentEntryId;
+		if (ends && deps.getSettings?.().room.whoCanSkip === 'singer' && !deps.actorIsHost?.())
+			return 'only the singer can skip this song';
 		const gate = ENTRY_OP_GATE[op.op];
 		if (!can({ singerId: deps.actorSingerId }, gate.capability)) return gate.refusal;
 	}

@@ -1134,7 +1134,9 @@ under a drag and covered the page, so a drag anywhere else on the dock or the pa
 strip and asserts nothing is open.
 
 **The transport** is Pause and Skip in the head for every phone, and Restart, Pause and Skip on the singer's own
-card (#1558), each a 44 px key in a `Playback` group. They go through the phone layout's `transport()` and tap target,
+card (#1558), each a 44 px key in a `Playback` group. When the host set **Who can skip** to **The singer** (The
+party › Turns, two chips), the head's Skip shows only on the singer's phone and the host's, and the server refuses
+anyone else's skip with "Only Maya can skip this song." (#1571). They go through the phone layout's `transport()` and tap target,
 so the dropped-command notice and the settle window are unchanged. **The host's bar seeks** (a range input, one `seek`
 command naming the song on release); a guest's is a read-only bar. When the last Skip takes the head away, focus that
 fell to `<body>` goes to the dock's now-line link. With nothing playing but a song ready, the only Play is the strip's,

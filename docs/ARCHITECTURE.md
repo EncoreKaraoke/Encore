@@ -909,7 +909,8 @@ Known and accepted, not an oversight:
 - **Among singers, ownership is the one narrowing.** A singer's own entry is theirs: On deck moves and prefs, and the playing
   song's `key` and `guide` (`realtime/player.ts`) are refused from any other socket, the sender alone
   told why (`player:stale` with `singerOnly`). The transport (play, pause, skip, restart) stays with everyone; a
-  `seek` is the host's alone, verified at the frame (`actorIsHost`), and anyone else's is ignored.
+  `seek` is the host's alone, verified at the frame (`actorIsHost`), and anyone else's is ignored. A skip is the
+  singer's and the host's alone when the room's `whoCanSkip` is `singer` (#1571), refused like a key change.
 - **Plain HTTP.** Anyone sniffing an open Wi-Fi can copy any cookie, the host's included. The fix is an HTTPS
   reverse proxy, documented in the README rather than shipped.
 - **A `role=worker` socket needs core's token**, which core makes on first boot when `ENCORE_WORKER_TOKEN` is

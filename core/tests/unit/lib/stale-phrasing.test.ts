@@ -39,6 +39,8 @@ test('singer-only refusal names the singer, per command', () => {
 	const at = { ownTurn: false, idle: false, singerOnly: true, singer: 'Maya' };
 	expect(staleNotice('key', at)).toBe(`Only Maya can change their${NB}key.`);
 	expect(staleNotice('guide', at)).toBe(`Only Maya can change their${NB}guide.`);
+	// "Who can skip: the singer" (#1571).
+	expect(staleNotice('skip', at)).toBe(`Only Maya can skip this${NB}song.`);
 	expect(staleNotice('key', { ...at, singer: undefined })).toBe(`Only the singer can change their${NB}key.`);
 	// Without the flag the stale words stand, and a room gone idle has no singer to name.
 	expect(staleNotice('key', { ...at, singerOnly: false })).toBe(ENDED);

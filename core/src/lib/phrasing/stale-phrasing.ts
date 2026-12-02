@@ -26,7 +26,9 @@ export function staleNotice(
 ): string | null {
 	// Refused, not stale: someone else's song. "their", because the phone knows a name, never a pronoun.
 	if (singerOnly && !idle)
-		return `Only ${singer || 'the singer'} can change their\xa0${cmd === 'guide' ? 'guide' : 'key'}.`;
+		return cmd === 'skip'
+			? `Only ${singer || 'the singer'} can skip this\xa0song.`
+			: `Only ${singer || 'the singer'} can change their\xa0${cmd === 'guide' ? 'guide' : 'key'}.`;
 	if (idle) return ENDED;
 	if (cmd === 'skip' && ownTurn) return null;
 	return STALE[cmd];
