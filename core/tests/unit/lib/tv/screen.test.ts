@@ -178,7 +178,9 @@ describe('the element-advancing signal is wired from the master element to the g
 	it('feeds lyricsAdvancing a real element signal, not the room intent twice', () => {
 		// Passing `isPlaying` again would compile and stay green on the pure tests above while reintroducing
 		// the exact defect: intent gating itself.
-		expect(route).toMatch(/lyricsAdvancing\(\s*screen\s*,\s*tvState\s*,\s*room\.isPlaying\s*,\s*masterAdvancing\s*\)/);
+		expect(route).toMatch(
+			/lyricsAdvancing\(\s*screen\s*,\s*stage\.tvState\s*,\s*room\.isPlaying\s*,\s*masterAdvancing\s*\)/
+		);
 		// A reactive `$state`, so a callback write actually re-runs the derived.
 		expect(route).toMatch(/let\s+masterAdvancing\s*=\s*\$state\(false\)/);
 	});

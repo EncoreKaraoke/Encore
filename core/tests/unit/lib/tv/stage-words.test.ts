@@ -69,7 +69,10 @@ test('the deleted notice lines stay deleted, whatever they would say', () => {
 	// Every TV source, not just the page: `ls-source` was LyricsOverlay's line, and a notice can move into a component.
 	for (const { f, text } of tv)
 		for (const cls of ['ah-sub', 'ph-sub', 'ls-source']) expect(text, `${f}: ${cls}`).not.toContain(cls);
-	const page = tv.find((t) => t.f === 'src/routes/tv/+page.svelte')!.text;
+	// The page and its handoff (#1655), which between them hold the notices.
+	const page = ['src/routes/tv/+page.svelte', 'src/lib/tv/tv-handoff.svelte.ts']
+		.map((f) => tv.find((t) => t.f === f)!.text)
+		.join('\n');
 	// Proposal 11: the notice names WHOSE song it was (TvPlayer's one `onfailed`), never the browser's reason.
 	expect(page).toContain("flashSkipNotice(`${singerName(failed?.singerId)}'s song wouldn't play`, failedId)");
 	expect(page.match(/flashSkipNotice\(/g)?.length, 'one definition + the two skip notices').toBe(3);
