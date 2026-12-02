@@ -160,6 +160,7 @@ const FACT_LABELS: Record<string, string> = {
 	vadThreads: 'voice detection threads',
 	concurrency: 'jobs at once',
 	demucsJobs: 'demucs jobs',
+	warmSeparator: 'warm separator',
 	asrModel: 'speech model',
 	asrCompute: 'speech compute',
 	syncMode: 'timing'
@@ -230,7 +231,8 @@ const PROFILE_LABELS: Record<string, string> = {
 	demucsJobs: 'demucs jobs',
 	concurrency: 'jobs at once',
 	asrCompute: 'speech compute',
-	warmup: 'warm-up at boot'
+	warmup: 'warm-up at boot',
+	warmSeparator: 'warm separator'
 };
 
 /** One worker's fact list: what it RESOLVED first, each marked auto or set by hand, then what it measured

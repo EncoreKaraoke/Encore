@@ -258,6 +258,23 @@ test('the voice detection threads reach every attempt, the audit and /metrics, s
 	expect(workerProfile({ vadThreads: 'lots' })).toEqual({});
 });
 
+test('the warm separator reaches every attempt, the audit and /metrics, set by hand or picked', () => {
+	const { hub, jobs, attempts } = harness();
+	jobs.enqueue('m1', 'stems', 0, T0);
+	hub.handle(hello({ ...PROFILE, warmSeparator: true, handSet: ['warmSeparator'] }));
+	const [a] = attempts.byMedia('m1');
+	expect([a.threads, a.warmSeparator, a.handSet]).toEqual([16, true, 'warmSeparator']);
+	const audit = toAudit(a);
+	expect(modelFacts(audit.models, audit.handSet)).toContainEqual(['warm separator', 'on (set by hand)']);
+	expect(workerFacts({ device: 'cpu', warmSeparator: false, handSet: [] }, null)).toContainEqual([
+		'warm separator',
+		'off (auto)'
+	]);
+	expect(stamped('fetch', { ...GPU, warmSeparator: true }).warmSeparator).toBeNull(); // a fetch runs no separator
+	expect(stamped('stems', PROFILE).warmSeparator).toBeNull(); // an older worker does not say
+	expect(workerProfile({ warmSeparator: 'yes' })).toEqual({});
+});
+
 test('a worker too old to say what it set by hand records null, not "all auto"', () => {
 	const { hub, jobs, attempts } = harness();
 	jobs.enqueue('m1', 'stems', 0, T0);

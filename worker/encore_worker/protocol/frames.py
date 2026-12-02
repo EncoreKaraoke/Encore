@@ -110,6 +110,8 @@ class Hello:
     #: whisper's compute type and whether the boot warm-up runs, the rest of the boot profile.
     asr_compute: str | None = None
     warmup: bool | None = None
+    #: Whether torch demucs stays loaded between songs (`hardware.resolve_warm_separator`).
+    warm_separator: bool | None = None
     #: Which of the profile's settings were set by hand (`Config.hand_set`); the others were picked at boot.
     hand_set: tuple[str, ...] = ()
     host: dict[str, Any] | None = None
@@ -133,6 +135,7 @@ class Hello:
             demucsJobs=self.demucs_jobs,
             asrCompute=self.asr_compute,
             warmup=self.warmup,
+            warmSeparator=self.warm_separator,
             handSet=list(self.hand_set),
             host=self.host,
             warnings=[w.to_wire() for w in self.warnings],

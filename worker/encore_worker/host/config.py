@@ -202,6 +202,7 @@ class Config:
             "concurrency": not self.auto_concurrency,
             "asrCompute": self.asr_compute is not None,
             "warmup": self.warmup is not None,
+            "warmSeparator": self.warm_separator is not None,
         }
         return tuple(name for name, by_hand in chosen.items() if by_hand)
 

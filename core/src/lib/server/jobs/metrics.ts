@@ -473,6 +473,7 @@ const CSV_COLUMNS = [
 	'concurrency',
 	'demucsJobs',
 	'asrCompute',
+	'warmSeparator',
 	'handSet',
 	'asrModel',
 	'syncMode',

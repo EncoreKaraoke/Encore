@@ -1745,10 +1745,12 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   share. The same field from another kind is dropped. A completion fact that is not a
   bounded string is dropped, and a completion `backend` or `device` must be a name hello would accept, so a
   `null` cannot blank what assign wrote and no path lands in those columns.
-- **`concurrency`, `demucsJobs`, `asrCompute` and `handSet` finish the profile on every attempt.** `handSet`
+- **`concurrency`, `demucsJobs`, `asrCompute`, `warmSeparator` and `handSet` finish the profile on every
+  attempt.** `warmSeparator` (migration 0002) says whether torch demucs stayed loaded between songs, so a
+  warm stems attempt can be told from a cold one; a fetch gets none, like `threads`. `handSet`
   names which of `PROFILE_SETTINGS` the worker's operator set by hand (comma-joined; `''` means none, and
-  `NULL` means a worker too old to say). hello's `asrCompute` must be one of `ASR_COMPUTE_TYPES`, `warmup` a
-  boolean, and `handSet` an array of at most 32 entries, of which only known names are kept, so nothing but
+  `NULL` means a worker too old to say). hello's `asrCompute` must be one of `ASR_COMPUTE_TYPES`, `warmup` and
+  `warmSeparator` booleans, and `handSet` an array of at most 32 entries, of which only known names are kept, so nothing but
   the allowlist reaches the column. The warm-up is a boot step with no effect on one attempt, so it stays on
   the worker card only. /metrics and the song history mark each value "set by hand", "auto" when the box
   picks it (`PICKED_AT_BOOT`: today every profile setting), or "default" for a fixed default a later

@@ -264,6 +264,7 @@ class Client:
             demucs_jobs=self.demucs_jobs,
             asr_compute=self.config.asr_compute,
             warmup=self.config.warmup,
+            warm_separator=self.config.warm_separator,
             hand_set=self.hand_set,
             host=self.host,
             warnings=self._notes(),

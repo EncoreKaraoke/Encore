@@ -453,6 +453,22 @@ def test_the_hello_says_which_settings_were_set_by_hand() -> None:
     )
 
 
+def test_the_hello_says_the_warm_separator_and_whether_it_was_set_by_hand() -> None:
+    from encore_worker.transport.client import Client
+
+    told = Config.from_env({"ENCORE_WARM_SEPARATOR": "0"})
+    assert told.hand_set() == ("warmSeparator",)
+    client = Client(
+        config=replace(told, warm_separator=False),
+        connect=None,  # type: ignore[arg-type]
+        run_job=None,  # type: ignore[arg-type]
+        capabilities=frozenset(),
+        hand_set=told.hand_set(),
+    )
+    wire = client._hello().to_wire()
+    assert (wire["warmSeparator"], wire["handSet"]) == (False, ["warmSeparator"])
+
+
 def test_the_asr_compute_reaches_whisper(monkeypatch: pytest.MonkeyPatch) -> None:
     from encore_worker.adapters import ml
 
