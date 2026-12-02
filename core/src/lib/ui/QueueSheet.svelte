@@ -2,9 +2,10 @@
 	/* THE QUEUE SHEET (#1475, #1558): what is playing, then the Queue, over the page and the dock's card. It opens on a
 	   tap on the card's now-line or a swipe up on the card, and closes on a swipe down from its own grabber, Back,
 	   Escape, or a tap on the scrim. A lazy chunk: no phone tab pays for it until it opens.
-	   The head is compact, Pause and Skip for everyone; on deck it sits under your card, and on your song it is gone. */
-	import { setContext, untrack, type Snippet } from 'svelte';
+	   The head is compact, Pause and Skip for everyone; on your song it is gone and your card wraps the top (#1670). */
+	import { untrack, type Snippet } from 'svelte';
 	import Icon from '$lib/ui/Icon.svelte';
+	import { nearestPaletteStop } from '$lib/contract/presentation/player-palette';
 	import { formatClock, formatRemaining, progressFraction } from '$lib/clock';
 	import { swipe } from '$lib/ui/swipe';
 
@@ -17,7 +18,6 @@
 		isPlaying,
 		onseek,
 		own = false,
-		onDeck = false,
 		ontoggle,
 		onskip,
 		onclose,
@@ -33,8 +33,6 @@
 		onseek?: (sec: number) => void;
 		/** The song is this phone's, and the Queue below shows your card with its transport: no head. */
 		own?: boolean;
-		/** You are next: the Queue draws your card first and this head under it. */
-		onDeck?: boolean;
 		ontoggle: () => void;
 		onskip: () => void;
 		onclose: () => void;
@@ -47,32 +45,19 @@
 	const shownSec = $derived(dragSec ?? Math.min(elapsedSec, durationSec));
 	const fraction = $derived(progressFraction(shownSec, durationSec));
 
-	// The handoff (#1558): the head gives way to your card, and the Queue eases up from the head's height (CSS).
+	/* The handoff (#1670): on deck the head stays on top and your card sits under it; when your song starts the head
+	   goes, the Queue eases up from its height (CSS), and your card, now first, wraps the top in your colour. */
 	const showHead = $derived(!!title && !(own && children && !onseek));
-	const under = $derived(showHead && onDeck && !!children);
+	const np = $derived({ title, singerName, singerColor });
+	const wrap = $derived(own && !showHead && !!children);
+	const ownFill = $derived(wrap && singerColor ? nearestPaletteStop(singerColor) : null);
 	let headH = $state(0);
 	let settleFrom = $state(0);
-	let hadTop = untrack(() => showHead && !under);
+	let hadTop = untrack(() => showHead);
 	$effect.pre(() => {
 		if (hadTop && !showHead) settleFrom = headH;
-		hadTop = showHead && !under;
+		hadTop = showHead;
 	});
-	// On deck → up, the head under your card folds away while the card grows its keys; Reduce Motion drops it at once.
-	let folding = $state(false);
-	let foldH = $state(0);
-	// What folds away is the song that ended, not yours that just started.
-	let was = $state(untrack(() => ({ title, singerName, singerColor })));
-	const np = $derived(folding ? was : { title, singerName, singerColor });
-	let wasUnder = untrack(() => under);
-	$effect.pre(() => {
-		if (under) was = { title, singerName, singerColor };
-		if (wasUnder && !under && !showHead) {
-			foldH = headH;
-			folding = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-		}
-		wasUnder = under;
-	});
-	setContext('sheet-now', () => (under || folding ? nowUnder : null));
 	// The last Skip takes the head and its keys away, and focus with them: it goes to the dock's now-line, not <body>.
 	$effect(() => {
 		if (!title && document.activeElement === document.body) document.querySelector<HTMLElement>('.dock .meta')?.focus();
@@ -112,6 +97,9 @@
 <button class="scrim" aria-label="Close the queue" tabindex="-1" onclick={onclose}></button>
 <div
 	class="qsheet"
+	class:wrap={wrap}
+	style:--own-fill={ownFill?.fill}
+	style:--own-ink={ownFill?.on_fill}
 	id="queue-sheet"
 	role="dialog"
 	aria-modal="true"
@@ -121,7 +109,7 @@
 	onkeydown={trapTab}
 >
 	<button class="grab" aria-label="Close the queue" use:swipe={{ down: onclose }} onclick={onclose}></button>
-	{#if showHead && !under}
+	{#if showHead}
 		<div class="head" bind:offsetHeight={headH}>{@render head()}</div>
 	{/if}
 	<!-- Its own animationend only: the Queue's holds below run animations of their own, which bubble here. -->
@@ -134,19 +122,6 @@
 		{@render children?.()}
 	</div>
 </div>
-
-{#snippet nowUnder()}
-	<div
-		class="head under"
-		class:fold={folding}
-		style:--fold-h={folding ? `${foldH}px` : undefined}
-		inert={folding}
-		bind:offsetHeight={headH}
-		onanimationend={(e) => e.target === e.currentTarget && (folding = false)}
-	>
-		{#if np.title}{@render head()}{/if}
-	</div>
-{/snippet}
 
 {#snippet head()}
 	<div class="np">
@@ -203,19 +178,14 @@
 		.body.settle {
 			animation: settle var(--motion-slow) var(--ease-out);
 		}
-		.under.fold {
-			overflow: hidden;
-			animation: fold var(--motion-slow) var(--ease-out) forwards;
-		}
-	}
-	@keyframes fold {
-		from {
-			height: var(--fold-h);
-		}
-		to {
-			height: 0;
-			padding-block: 0;
-			opacity: 0;
+		/* Your card rises into the top and widens to the edges as it wraps it (#1670). */
+		.grab,
+		.body :global(.below > .deck:first-child),
+		.body :global(.below > .deck:first-child .spotlight) {
+			transition:
+				margin var(--motion-slow) var(--ease-out),
+				border-radius var(--motion-slow) var(--ease-out),
+				background-color var(--motion-slow) var(--ease-out);
 		}
 	}
 	@keyframes settle {
@@ -285,9 +255,25 @@
 		gap: var(--space-sm);
 		padding: var(--space-sm) var(--space-lg) var(--space-md);
 	}
-	/* Under your card (B2), inside the Queue's own gutter. */
-	.under {
-		padding-inline: 0;
+	/* YOUR SONG WRAPS THE TOP (#1670): the grabber sits on your colour and your card meets the sheet's edges. */
+	.wrap .grab {
+		align-self: stretch;
+		width: auto;
+		background: var(--own-fill);
+	}
+	.wrap .grab::before {
+		background: var(--own-ink);
+		opacity: 0.35;
+	}
+	.wrap .body {
+		border-top: 0;
+	}
+	.wrap .body :global(.below > .deck:first-child) {
+		margin-inline: calc(var(--space-2xl) * -1);
+	}
+	.wrap .body :global(.below > .deck:first-child .spotlight) {
+		border-start-start-radius: 0;
+		border-start-end-radius: 0;
 	}
 	.head p {
 		margin: 0;

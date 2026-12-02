@@ -96,6 +96,14 @@
 	   card already says it. It clears when my song starts or I tap Not yet, as the card does. */
 	let onDeck = $state(false);
 	const onDeckHere = $derived(onDeck && page.url.pathname === '/');
+	// Your turn on the closed drawer (#1670): the lip while you are next, the card once your song plays.
+	let deckTitle = $state('');
+	let myColor = $state<string | null>(null);
+	let Turn = $state<typeof import('$lib/ui/DockTurn.svelte').default | null>(null);
+	/* The cue moves from the now-line to the lip, decided by state alone: waiting on the chunk would take the words off
+	   the now-line a beat later, a layout shift. Said by the live region below. */
+	const cueOnLip = $derived(onDeckHere && hasSong && !!deckTitle);
+	const turnHere = $derived(cueOnLip || (ownSong && page.url.pathname !== '/queue'));
 	// The host's sheet has a seek bar (#1475); a guest's is read-only.
 	let host = $state(false);
 	/* THE KEYBOARD (#1475): while it is up, the dock is a hairline, so search results keep the screen. */
@@ -135,10 +143,15 @@
 	   room update; meanwhile the live region still says it, and the TV shows the card. */
 	let Flood = $state<typeof import('$lib/components/YoureUpFlood.svelte').default | null>(null);
 	let floodLoad: Promise<void> | null = null;
+	let turnLoad: Promise<void> | null = null;
 	function loadFlood() {
 		floodLoad ??= import('$lib/components/YoureUpFlood.svelte').then(
 			(m) => void (Flood = m.default),
 			() => void (floodLoad = null)
+		);
+		turnLoad ??= import('$lib/ui/DockTurn.svelte').then(
+			(m) => void (Turn = m.default),
+			() => void (turnLoad = null)
 		);
 	}
 	// On Queue the card already says it (an owner ruling), so the flood and its announcement are for every other tab.
@@ -292,6 +305,9 @@
 			});
 			deckMemo = memo;
 			onDeck = memo.id !== null;
+			const deckEntry = memo.id ? room.entries.find((e) => e.id === memo.id) : undefined;
+			deckTitle = deckEntry ? room.titleOf(deckEntry.mediaId) : '';
+			myColor = me ? (room.singers.get(me)?.color ?? null) : null;
 			if (rearm) rearmBuzz(rearm);
 			if (bump)
 				transportNotice(
@@ -578,6 +594,10 @@
 	{#if showPage}
 		{@render children()}
 	{/if}
+	<!-- The scroll room the turn card takes above the dock's own (#1670): added at the end, so nothing above moves. -->
+	{#if showChrome && !keyboard && turnHere && Turn}
+		<div aria-hidden="true" style:height={ownSong ? '3.75rem' : '1.75rem'}></div>
+	{/if}
 </div>
 
 {#if showChrome}
@@ -613,7 +633,7 @@
 				queueCount={queueCount}
 				waitingLine={waitingLine}
 				entryId={entryId}
-				onDeck={onDeckHere}
+				onDeck={onDeckHere && !cueOnLip}
 				connected={!offline}
 				onplay={() => transport({ cmd: 'play' })}
 				onreact={(kind) => room.react(kind)}
@@ -624,6 +644,20 @@
 				sheetOpen={sheetOpen}
 				onsheet={() => (sheetOpen ? closeSheet() : void openSheet())}
 			/>
+			<!-- Over the page, not in the dock's flow: the dock keeps its one height (#1670). -->
+			{#if turnHere && !sheetOpen && Turn}
+				<Turn
+					up={ownSong}
+					title={ownSong ? (title ?? '') : deckTitle}
+					colour={myColor ?? singerColor ?? SINGER_COLORS[0]}
+					elapsedSec={livePos}
+					durationSec={durationSec}
+					isPlaying={isPlaying}
+					ontoggle={() => transport({ cmd: isPlaying ? 'pause' : 'play' })}
+					onskip={() => targeted('skip')}
+					onsheet={() => void openSheet()}
+				/>
+			{/if}
 		{/if}
 	</div>
 	{#if sheetOpen && sheetParts}
@@ -637,7 +671,6 @@
 			isPlaying={isPlaying}
 			onseek={host ? seek : undefined}
 			own={ownSong && page.url.pathname !== '/queue'}
-			onDeck={onDeck && page.url.pathname !== '/queue'}
 			ontoggle={() => transport({ cmd: isPlaying ? 'pause' : 'play' })}
 			onskip={() => targeted('skip')}
 			onclose={closeSheet}
@@ -652,6 +685,7 @@
 	<p class="vh" role="status" data-youre-up-live>
 		{floodHere ? `${youreUp?.room ? EVERYONES_UP : YOURE_UP}, ${youreUp?.title}` : ''}
 	</p>
+	<p class="vh" role="status" data-next-live>{cueOnLip ? "You're next" : ''}</p>
 	<p class="vh" role="status" data-didnt-play-live>
 		{didntPlay ? `${YOUR_SONG_DIDNT_PLAY}, ${didntPlay.title}` : ''}
 	</p>

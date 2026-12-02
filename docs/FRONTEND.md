@@ -1102,12 +1102,23 @@ grabber on its top edge and no key of its own for the sheet. A tap on its now-li
 card, opens the Queue sheet, `src/lib/ui/QueueSheet.svelte`, from the bottom edge over the page and the card (it
 rises, unless Reduce Motion is on): its compact head is the song, the singer, Pause and Skip, a progress bar and the
 clock; under it is the Queue page itself (your card, the list, reorder), rendered whole, so the sheet never
-re-implements a turn. While you are on deck your card comes first and the head sits under it; when your song starts
-the head folds away (at once under Reduce Motion) and your card grows its rail, clock, Restart, Pause and Skip in
-place. On `/queue` the sheet is the head alone. It is a history
+re-implements a turn. While you are on deck the head stays on top and your card sits under it (#1670); when your
+song starts the head goes, the Queue eases up from its height, and your card, now first, wraps the top: the grabber
+sits on your colour and the card meets the sheet's edges, with its rail, clock, Restart, Pause and Skip (all at once
+under Reduce Motion). On `/queue` the sheet is the head alone. It is a history
 entry (`pushState`, `page.state.queueSheet`), so Back closes it, as do a swipe down on its own handle, Escape, a tap
 on the scrim, the handle again, and the keyboard coming up. Both chunks load on the first open, so no tab's first
 load pays for them; if they cannot load, the handle goes to `/queue`.
+
+**Your turn on the closed drawer** (#1670, `src/lib/ui/DockTurn.svelte`). On Sing, while you are next, a lip in your
+colour (28 px at 100% text) sits on the now-line: "You're next · your song", and the now-line's own cue is kept for
+screen readers only. When your song starts the lip becomes the You're up card (104 px): the song, its rail, Pause and
+Skip, on every tab but `/queue`. It is one fixed box over the page whose `clip-path` opens from the lip to the card
+in 400 ms (none under Reduce Motion), so the dock's measured box (`--dock-h`) and every row stay put; a spacer after
+the page gives the list the extra scroll room. Taps pass through to the now-line, except the part above it, which
+opens the Queue by a tap or a swipe up, and the card's keys. It hides while the sheet is open. Its chunk loads with
+the "You're up" flood's, and its CSS rides in it, so `/` pays no CSS. The flood still covers the screen at the
+handoff; the card is under it. `probe/drawer-turn.spec.ts` holds the no-shift, Reduce Motion and focus claims.
 
 **Only the handles read a swipe** (`src/lib/ui/swipe.ts`: 32 px, mostly vertical). The old drawer opened by itself
 under a drag and covered the page, so a drag anywhere else on the dock or the page opens nothing:
