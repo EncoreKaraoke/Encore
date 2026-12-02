@@ -49,13 +49,15 @@ test('a double skip shows the handoff card for the next singer, tells their phon
 		await expect(live).toHaveCount(1);
 		await expect(live).toHaveText('');
 		await live.evaluate((el) => ((el as HTMLElement).dataset.probeSame = 'yes'));
-		const t0 = Date.now();
 		await transportTap(ana, 'skip');
+		// From Ana's click, not before her helper: opening her Queue sheet is setup, and under load it alone ran the
+		// "gap" past a second (#1706). Theo's redraw stays inside it, because the second tap must come after it.
+		const t0 = Date.now();
 		await expect(theo.locator(SEL.npStripTitle)).toContainText(/believin/i, { timeout: 2_000 });
 		const wait = 60 - (Date.now() - t0);
 		if (wait > 0) await theo.waitForTimeout(wait);
-		const gapMs = Date.now() - t0;
 		await transportTap(theo, 'skip');
+		const gapMs = Date.now() - t0;
 		expect(gapMs, 'the two taps must be a human double-tap apart, not seconds').toBeLessThan(1_000);
 
 		// Within half a second of the taps, the same card a natural end gets.
