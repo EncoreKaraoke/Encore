@@ -1868,9 +1868,10 @@ const SCENARIOS: Record<string, Make> = {
 			name: 'tv-reaction-lane',
 			what: 'TV 1920x1080 @300% lyrics: two fans’ cheers floating up from the bottom at random x, swaying, 800 ms apart from each disc’s first frame, under the lyrics and the corner (rise, --rise-ms; sway, --sway-ms)',
 			stepMs: 80,
-			// The whole stage at 0.28: with no frames lost to the lyrics fade (#1068), the real-time GIF holds ~45% more
-			// frames, and at 0.4 it ran past the 1.5 MB cap.
-			scale: 0.28,
+			// The whole stage at 0.22: with no frames lost to the lyrics fade (#1068), the real-time GIF holds ~45% more
+			// frames, and at 0.4 it ran past the 1.5 MB cap. At 0.28 it sat on the cap even with every other frame dropped:
+			// 365-381 frames by the box's load, so some runs crossed it (#1717). 0.24 still came within 10% of it.
+			scale: 0.22,
 			columns: 12,
 			open: async (opts) => {
 				if (!fans) {
@@ -1887,6 +1888,17 @@ const SCENARIOS: Record<string, Make> = {
 					baseURL: world.baseURL
 				});
 				await ctx.addCookies([world.tvCookie]);
+				// Each disc's x, rise and sway come from Math.random (Reactions.svelte), so the GIF's size did too, and it
+				// crossed the cap on some runs (#1717). A fixed seed (mulberry32) draws the same discs every run.
+				await ctx.addInitScript(() => {
+					let s = 0x1717;
+					Math.random = () => {
+						s = (s + 0x6d2b79f5) | 0;
+						let t = Math.imul(s ^ (s >>> 15), 1 | s);
+						t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+						return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+					};
+				});
 				const page = await ctx.newPage();
 				await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
 				await page.locator(SEL.tvConnected).waitFor({ state: 'attached' });
