@@ -963,13 +963,17 @@ rules and `PeopleRepository` the rows.
   **Reset password**, gets a one-time code for a person with a login (`POST /api/host/people/reset-code
   { personId }`, `people:reset`, host only; 404 unknown, 409 no login; `cache-control: no-store`).
   - 8 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no 0/O, 1/I/L; about 39 bits), from `crypto.randomInt`,
-    valid 15 minutes (`RESET_CODE_MS`). Only its SHA-256 is stored; the plain code is in that one response and the
-    host's dialog, never logged. A new code replaces the old one and lifts the lock, since the host vouches.
+    valid 15 minutes (`RESET_CODE_MS`). Only its HMAC-SHA-256 is stored, keyed by 32 random bytes that live only in
+    core's memory, so a copy of the database can't brute-force a live code; a restart voids live codes, and the host
+    issues another. The plain code is in that one response and the host's dialog, never logged. A new code replaces
+    the old one and lifts the lock, since the host vouches.
   - The owner redeems it with `POST /api/account/reset { username, code, password }`, from the login sheet's
     **Use a reset code**. The new password follows the password rules first, which say nothing about the code.
     Then, in the username's queue, the code's hash is compared with `timingSafeEqual`, always once (against a random
     hash when no live code exists), so a missing, expired or wrong code costs the same and answers the same 401
-    "Wrong username or code.". A failure strikes the login's own lockout; the per-address bucket applies.
+    "Wrong username or code.". A failure strikes the login's own lockout; the per-address bucket applies. The right
+    live code passes that lock, so someone failing logins on purpose can't block the owner's recovery; guessing
+    stays bounded by the bucket (about 150 tries per address in a code's 15 minutes, against 31^8).
   - A good code works once: in one transaction the password is set, the code spent, the lock cleared and every
     phone of the person signed out (their nights end too); this phone is then kept as a login keeps it.
 - **Deleting and merging accounts** (proposal 30 v2, PR 5b), on `/admin`, host only (`people:reset`; 403 otherwise):
