@@ -435,7 +435,8 @@ Proposal 31's Song colours backdrop ([`docs/proposals/31.md`](../proposals/31.md
   before. Retention and delete remove the file with the song's derived files.
 - **Bounded (#1683):** once the stems are placed, ready waits at most `VISUAL_WAIT_SEC` (2 s) for it, and the
   thumbnail fetch has its own 3 s bound, so a stalled thumbnail host costs the song its colours
-  (`not measured in time`), never its turn.
+  (`not measured in time`), never its turn. A record write that times out reads `store timed out` (#1709). The
+  measurement left running is never cancelled (it is a thread); its result is retrieved when it ends.
 
 ## 4. Artifacts: keys, the store, and scratch
 
