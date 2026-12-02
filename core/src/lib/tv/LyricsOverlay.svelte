@@ -751,9 +751,9 @@
 	.lyrics.hl-line .row.current {
 		color: var(--reel-line);
 	}
-	/* A sung line stays FULLY lit in its own sung colour, undimmed (owner, #1681): its duet part's, else the singer's,
-	   or in line mode the line's (cream when unverified). The last lit word is the current one; `off` and plain-text
-	   lines were never lit, so they dim as before. */
+	/* A sung line stays FULLY lit in its own sung colour, undimmed (owner, #1681): its own duet part's, else the singer's,
+	   never the current line's (cream when unverified in line mode). The last lit word is the current one; `off` and
+	   plain-text lines were never lit, so they dim as before. */
 	.lyrics.hl-word .row.current.wiped:not(.chorus) {
 		color: var(--reel-done);
 	}
@@ -761,7 +761,7 @@
 		color: var(--line-part, var(--reel-singer));
 	}
 	.lyrics.hl-line .row.past {
-		color: var(--line-part, var(--reel-line));
+		color: var(--line-part, var(--reel-singer));
 	}
 	.lyrics.hl-line.unverified .row.past {
 		color: var(--reel-line);
