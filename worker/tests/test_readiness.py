@@ -8,11 +8,17 @@ from __future__ import annotations
 
 import socket
 import ssl
+import subprocess
 import urllib.error
 from collections.abc import Sequence
+from dataclasses import replace
+from types import SimpleNamespace
+
+import pytest
 
 from encore_worker.adapters import lrcmux
 from encore_worker.adapters.ports import Segment
+from encore_worker.host import hardware
 from encore_worker.protocol import frames as f
 from encore_worker.steps import readiness
 
@@ -94,6 +100,82 @@ def test_the_boot_notes_are_the_lines_main_prints() -> None:
         )
         == ()
     )
+
+
+MAC = hardware.Report(
+    machine="arm64", python="3", platform="macOS-15-arm64", accelerator="mps", apple_silicon=True
+)
+MAC_FIX = "Apple Silicon without demucs-mlx. Fix: bash dev.sh"
+CUDA_FIX = "an NVIDIA GPU, but torch is CPU-only. Fix: ENCORE_TORCH_EXTRA=cu128 bash dev.sh"
+LINUX = hardware.Report(machine="x86_64", python="3", platform="Linux-6.8-x86_64", torch_cuda=False)
+TORCH = hardware.Backend("torch", "auto-selected torch")
+
+
+def faster(
+    report: hardware.Report,
+    backend: hardware.Backend = TORCH,
+    *,
+    gpu: bool = False,
+    set_device: bool = False,
+    set_backend: bool = False,
+    env: dict[str, str] | None = None,
+) -> str | None:
+    return hardware.faster_setup(
+        report,
+        backend,
+        device_set=set_device,
+        backend_set=set_backend,
+        nvidia_seen=lambda: gpu,
+        env={} if env is None else env,
+    )
+
+
+def test_a_box_slower_than_its_hardware_names_the_fix() -> None:
+    assert faster(MAC) == MAC_FIX
+    assert faster(LINUX, gpu=True) == CUDA_FIX
+    (note,) = readiness.boot_notes(
+        capabilities=frozenset({"stems"}),
+        diarize_off=None,
+        lyrics_off=None,
+        youtube_gap=None,
+        faster_setup=faster(MAC),
+    )
+    assert (note.code, note.text) == ("faster-setup", f"This box could be faster: {MAC_FIX}")
+
+
+def test_no_faster_setup_note_where_the_box_already_runs_its_best_or_was_set_by_hand() -> None:
+    assert faster(MAC, hardware.Backend("mlx", "auto-selected mlx")) is None
+    assert faster(MAC, set_backend=True) is None  # ENCORE_SEPARATOR_BACKEND=torch is the operator's call
+    assert faster(LINUX) is None  # no GPU to waste
+    assert faster(LINUX, gpu=True, set_device=True) is None  # ENCORE_DEVICE=cpu on purpose
+    assert faster(replace(LINUX, accelerator="cuda", torch_cuda=True), gpu=True) is None
+    # A CUDA build that cannot reach the GPU (a driver older than the wheels): cu128 again changes nothing.
+    assert faster(replace(LINUX, torch_cuda=True), gpu=True) is None
+    # No torch at all, so nothing to say what its wheels are.
+    assert faster(replace(LINUX, torch_cuda=None), gpu=True) is None
+    # A GPU hidden on purpose is a hand setting, like ENCORE_DEVICE.
+    for hidden in ("", "-1"):
+        assert faster(LINUX, gpu=True, env={"CUDA_VISIBLE_DEVICES": hidden}) is None
+    assert faster(LINUX, gpu=True, env={"CUDA_VISIBLE_DEVICES": "0"}) == CUDA_FIX
+    # Linux aarch64 has no CUDA wheels in the lock, so dev.sh has no fix to name.
+    assert faster(replace(LINUX, machine="aarch64", platform="Linux-6.8-aarch64"), gpu=True) is None
+
+
+def test_the_gpu_probe_reads_nvidia_smi_and_never_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(hardware, "binary_available", lambda name: True)
+    ran = SimpleNamespace(returncode=0, stdout="GPU 0: NVIDIA GeForce RTX 3080 (UUID: GPU-x)\n")
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: ran)
+    assert hardware.nvidia_gpu_seen() is True
+    ran.returncode, ran.stdout = 9, "NVIDIA-SMI has failed"
+    assert hardware.nvidia_gpu_seen() is False
+
+    def hangs(*_a: object, **_k: object) -> object:
+        raise subprocess.TimeoutExpired("nvidia-smi", 10)
+
+    monkeypatch.setattr(subprocess, "run", hangs)
+    assert hardware.nvidia_gpu_seen() is False
+    monkeypatch.setattr(hardware, "binary_available", lambda name: False)
+    assert hardware.nvidia_gpu_seen() is False
 
 
 def test_notes_and_the_new_frames_on_the_wire() -> None:

@@ -242,11 +242,18 @@ async def main() -> None:
     gap = hardware.youtube_gap(config.ytdlp_config_paths) if "fetch:ytdlp" in caps else None
     # Printed as before AND sent to core in `Hello.warnings`, for the host's Ready for tonight page. Not
     # fatal: a box with no capabilities still connects and is visible, which beats a process that exits.
+    faster = hardware.faster_setup(
+        report, backend, device_set=config.device is not None, backend_set=config.backend is not None
+    )
     notes = readiness.boot_notes(
-        capabilities=caps, diarize_off=diarize_off, lyrics_off=lyrics_off, youtube_gap=gap
+        capabilities=caps,
+        diarize_off=diarize_off,
+        lyrics_off=lyrics_off,
+        youtube_gap=gap,
+        faster_setup=faster,
     )
     for note in notes:
-        loud = note.code in ("youtube-gap", "no-capabilities")
+        loud = note.code in ("youtube-gap", "no-capabilities", "faster-setup")
         print(f"[worker] {'WARNING: ' if loud else ''}{note.text}", flush=True)
     if gap and "yt-dlp config" in gap:
         # The paths stay on this box's console: the note core shows the host names none.

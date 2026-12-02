@@ -12,8 +12,9 @@ import importlib.util
 import os
 import platform
 import shutil
+import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
 
@@ -31,6 +32,9 @@ class Report:
     device_name: str | None = None
     #: torch's intra-op thread count in this process (`torch.get_num_threads`); None without torch.
     threads: int | None = None
+    #: Whether this torch is a CUDA build (`torch.version.cuda`), usable or not; None without torch. Off the
+    #: wire: it only tells "CPU-only wheels" apart from "a CUDA build that cannot reach the GPU".
+    torch_cuda: bool | None = None
 
     @property
     def cuda(self) -> bool:
@@ -118,6 +122,7 @@ def probe() -> Report:
         torch_version=str(getattr(torch, "__version__", "")) or None,
         device_name=device_name,
         threads=threads,
+        torch_cuda=getattr(getattr(torch, "version", None), "cuda", None) is not None,
     )
 
 
@@ -143,6 +148,40 @@ def resolve_backend(
             return Backend("mlx", "auto-selected mlx (Apple Silicon, demucs_mlx present)")
         return Backend("torch", f"auto-selected torch (demucs-mlx not found: {mlx_bin})")
     return Backend("torch", "auto-selected torch")
+
+
+def nvidia_gpu_seen() -> bool:
+    """True when `nvidia-smi -L` lists a GPU. Bounded, as dev.sh's probe is: a wedged driver can hang it."""
+    if not binary_available("nvidia-smi"):
+        return False
+    try:
+        out = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.returncode == 0 and "GPU" in out.stdout
+
+
+def faster_setup(
+    report: Report,
+    backend: Backend,
+    *,
+    device_set: bool,
+    backend_set: bool,
+    nvidia_seen: Callable[[], bool] = nvidia_gpu_seen,
+    env: Mapping[str, str] | None = None,
+) -> str | None:
+    """Why this box runs slower than its hardware allows, with the command that fixes it, or None. Only where
+    `dev.sh` has the fix (no CUDA wheels for Linux aarch64). A hand-set backend silences the Mac note; a
+    hand-set device, or a GPU hidden with `CUDA_VISIBLE_DEVICES` "" or -1, silences the NVIDIA one."""
+    if report.apple_silicon and backend.name == "torch" and not backend_set:
+        return "Apple Silicon without demucs-mlx. Fix: bash dev.sh"
+    hidden = (os.environ if env is None else env).get("CUDA_VISIBLE_DEVICES") in ("", "-1")
+    linux_x86 = report.platform.startswith("Linux") and report.machine == "x86_64"
+    # CPU-only WHEELS, not merely no usable GPU: a CUDA build on an old driver would get the same wheels.
+    cpu_wheels = report.accelerator == "cpu" and report.torch_cuda is False
+    if linux_x86 and cpu_wheels and not device_set and not hidden and nvidia_seen():
+        return "an NVIDIA GPU, but torch is CPU-only. Fix: ENCORE_TORCH_EXTRA=cu128 bash dev.sh"
+    return None
 
 
 @dataclass(frozen=True, slots=True)

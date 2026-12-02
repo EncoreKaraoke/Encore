@@ -31,9 +31,12 @@ def boot_notes(
     diarize_off: str | None,
     lyrics_off: str | None,
     youtube_gap: str | None,
+    faster_setup: str | None = None,
 ) -> tuple[Note, ...]:
     """The boot warnings, one `Note` per line `__main__` prints, in the order it prints them."""
     notes: list[Note] = []
+    if faster_setup:
+        notes.append(Note("faster-setup", f"This box could be faster: {faster_setup}"))
     if diarize_off:
         notes.append(Note("diarize-off", f"diarize off: {diarize_off}"))
     if lyrics_off:
