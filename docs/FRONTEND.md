@@ -1997,8 +1997,8 @@ and `#profile-name` at 16.8px. The
 identity ring gets `taken={[]}` because these loads carry no room occupancy, and inventing one would draw pips at
 colours nobody holds. `PROCESSES_UNCAPPED` is `0` and means uncapped, so it must be tested before any count
 comparison and is rendered in words. `--control-line` and not `--line` identifies the colour input and the field
-boxes; `.err` on `--danger-ink` is a refusal and `.warn` on `--warn` is an advisory, and the machine scope's four
-advisories (the room's two are amber badges now) are the reason a refusal may not wear amber.
+boxes; `.err` on `--danger-ink` is a refusal and `.warn` on `--warn` is an advisory (as are the
+amber badges on both scopes), which is why a refusal may not wear amber.
 
 WHY SETTINGS IS NOT TREATED AS A PARTY-TIME SURFACE, from this install's own database rather than from taste:
 `room_settings` has ZERO rows — a room write upserts, so no room-scope setting has ever been written here — and
@@ -2798,9 +2798,12 @@ ten-foot floor this roots.
 `/settings/ready` is host only (`docs/SERVER.md#ready-for-tonight`). Its door, **Ready for tonight**, is the first
 row of the room scope and is shown to the host alone.
 
-- **One screen.** A line, six rows and **Check again**. Each row has a dot (green, amber, red, or hollow while it
-  waits), its status, and only when it is not green one fix line in the danger ink. A red row with a technical
-  cause has a **Details** disclosure.
+- **One screen.** Six rows and **Check again**; the dots say what a line used to (#1468). Each row has a dot
+  (green, amber, red, or hollow while it waits) and its status: on green, a check and a short label ("Plays",
+  "Works", "Ready · cpu · ~3 min a song", "~140 songs", "1,000+ songs" past a thousand, never a raw count or
+  "unknown", #1650). Only when it is not green, one fix line in the danger ink; a fix that is advice rather than a
+  step (a slow maker, heard words) is instead an amber badge (**Slow**, **Heard words**) whose disclosure holds the
+  fix, and whose name is the badge and the fix. A red row with a technical cause has a **Details** disclosure.
 - **The rows come with the page**, so it paints whole (CLS 0). Opening it runs Check again, and the page reads
   `/api/host/ready` every 400 ms until no row is waiting, for at most 3 s, so it never hangs.
 - **Every red row has a next move.** TV: **Show the TV link**, which then names the join address with `/tv`.

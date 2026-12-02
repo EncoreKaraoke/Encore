@@ -9,7 +9,7 @@ import { HostKey } from '$lib/server/host-key';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { validateWorkerMessage } from '$lib/server/jobs/worker-hub';
-import { readyRows, READY_TIMEOUT_MS, type ReadyFacts, type ReadyRowId, type ReadyState } from '$lib/ready';
+import { readyRows, roomLabel, READY_TIMEOUT_MS, type ReadyFacts, type ReadyRowId, type ReadyState } from '$lib/ready';
 import { resetReadyForTests } from '$lib/server/ready';
 import { POST as hostPost } from '$routes/api/host/+server';
 import { GET as getReady } from '$routes/api/host/ready/+server';
@@ -68,15 +68,15 @@ const ALL_GREEN: Record<ReadyRowId, ReadyState> = {
 	room: 'green'
 };
 
-test('everything working is six green rows, in the proposal’s words', () => {
+test('everything working is six green rows, each a short label beside its check (#1468)', () => {
 	expect(states(facts())).toEqual(ALL_GREEN);
 	expect(readyRows(facts()).map((r) => r.status)).toEqual([
-		'Living room TV is on and holding the room',
-		'The TV can play sound',
-		'Ready · cpu · about 3 min a song',
-		'Downloads work',
-		'Lyrics lookups work',
-		'Room for about 140 more songs'
+		'Living room TV',
+		'Plays',
+		'Ready · cpu · ~3 min a song',
+		'Works',
+		'Works',
+		'~140 songs'
 	]);
 	// A green row offers nothing to do.
 	expect(readyRows(facts()).every((r) => r.fix === undefined)).toBe(true);
@@ -144,13 +144,27 @@ test('a check that has not answered is never green: waiting, then red after the 
 test('a slow karaoke maker is amber: it works, but songs take a while', () => {
 	expect(byId(facts({ typicalMinutes: 6.4 })).get('maker')).toMatchObject({
 		state: 'amber',
-		status: 'Ready · cpu · about 6 min a song'
+		status: 'Ready · cpu · ~6 min a song',
+		badge: 'Slow',
+		fix: 'Songs take a while: pick early.'
 	});
 });
 
-test('a worker that reports no device reads unknown, never cpu (#1368)', () => {
+test('a worker that reports no device names none, never cpu or "unknown" (#1368, #1650)', () => {
 	const noDevice = facts({ workers: [{ capabilities: ['stems', 'align', 'fetch:ytdlp'], notes: [], lyricsAt: T0 }] });
-	expect(byId(noDevice).get('maker')?.status).toBe('Ready · unknown · about 3 min a song');
+	expect(byId(noDevice).get('maker')?.status).toBe('Ready · ~3 min a song');
+	expect(byId({ ...noDevice, typicalMinutes: null }).get('maker')?.status).toBe('Ready');
+});
+
+test('room for songs is two significant digits, and 1,000+ past a thousand (#1650)', () => {
+	expect([9_999_999, 180_714, 1000, 999, 140, 12].map(roomLabel)).toEqual([
+		'1,000+ songs',
+		'1,000+ songs',
+		'1,000+ songs',
+		'~1,000 songs',
+		'~140 songs',
+		'~12 songs'
+	]);
 });
 
 test('the YouTube row passes on the worker’s missing setting and names no path (#1368)', () => {

@@ -87,7 +87,11 @@ test('the host checks the room: each red row says what to do, and fixing it turn
 		await expect(row(host, 'youtube')).toContainText(
 			'The karaoke maker is missing deno on PATH and --remote-components ejs:github in a yt-dlp config.'
 		);
-		await expect(row(host, 'lyrics')).toContainText('Songs will use heard words');
+		// Advice behind an amber badge: the fix is its name, and one tap shows it.
+		const advice = row(host, 'lyrics').locator('.advice summary');
+		await expect(advice).toHaveAccessibleName(/^Heard words: Songs will use heard words/);
+		await advice.click();
+		await expect(row(host, 'lyrics').locator('.advice .fix')).toBeVisible();
 		await row(host, 'lyrics').getByText('Details').click();
 		await expect(row(host, 'lyrics')).toContainText('lrcmux: DNS; lrclib: DNS');
 
@@ -105,7 +109,7 @@ test('the host checks the room: each red row says what to do, and fixing it turn
 		await host.getByRole('button', { name: 'Play a test sound on the TV' }).click();
 		await expect(row(host, 'sound')).toHaveAttribute('data-state', 'green', { timeout: 5_000 });
 		// Only what was checked: the TV's browser can start audio, not that its speakers are on.
-		await expect(row(host, 'sound')).toContainText('The TV can play sound');
+		await expect(row(host, 'sound')).toContainText('Plays');
 	} finally {
 		await worker.stop();
 	}

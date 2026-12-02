@@ -16,6 +16,8 @@ export interface ReadyRow {
 	status: string;
 	/** Only on red or amber: the one thing to do. */
 	fix?: string;
+	/** When the fix is advice rather than a step: an amber badge, with `fix` behind it (#1468). */
+	badge?: string;
 	/** The technical line behind "Details", on red rows only. */
 	detail?: string;
 	action?: ReadyAction;
@@ -79,15 +81,16 @@ export function readyRows(f: ReadyFacts): ReadyRow[] {
 	const note = (code: string) => notes.find((n) => n.code === code);
 	const noWorker = f.workers.length === 0;
 
+	// A green row's status is a short label beside a check (#1468); a red one still says what is wrong.
 	const tv = f.tvName
-		? row('tv', 'green', `${f.tvName} is on and holding the room`)
+		? row('tv', 'green', f.tvName)
 		: row('tv', 'red', 'No TV is open', { fix: 'Open the TV link on the big screen.', action: 'tv-link' });
 
 	const sound = !f.tvName
 		? row('sound', 'red', 'No TV to play on', { fix: 'Open the TV first.', action: 'tv-link' })
 		: f.audio === 'ok'
 			? // Only what was checked: the TV's browser started audio. A muted TV or a switched-off speaker still passes.
-				row('sound', 'green', 'The TV can play sound')
+				row('sound', 'green', 'Plays')
 			: f.audio === 'locked'
 				? row('sound', 'red', 'The TV needs one tap before it can play sound', {
 						fix: 'Tap the TV screen once.',
@@ -95,9 +98,10 @@ export function readyRows(f: ReadyFacts): ReadyRow[] {
 					})
 				: row('sound', 'wait', 'Not checked yet', { fix: 'Play a test sound on the TV.', action: 'test-sound' });
 
-	// A worker that reports no device may well have a GPU, so it is never shown as cpu.
-	const device = f.workers.find((w) => w.device)?.device ?? 'unknown';
-	const pace = f.typicalMinutes === null ? '' : ` · about ${Math.max(1, Math.round(f.typicalMinutes))} min a song`;
+	// A worker that reports no device may well have a GPU, so it is never shown as cpu; with none, the part goes (#1650).
+	const device = f.workers.find((w) => w.device)?.device;
+	const pace = f.typicalMinutes === null ? null : `~${Math.max(1, Math.round(f.typicalMinutes))} min a song`;
+	const ready = ['Ready', device, pace].filter(Boolean).join(' · ');
 	const empty = note('no-capabilities');
 	const maker = noWorker
 		? row('maker', 'red', 'Not connected', NO_MAKER)
@@ -107,8 +111,8 @@ export function readyRows(f: ReadyFacts): ReadyRow[] {
 					...(empty ? { detail: empty.text } : {})
 				})
 			: f.typicalMinutes !== null && f.typicalMinutes > SLOW_MINUTES
-				? row('maker', 'amber', `Ready · ${device}${pace}`, { fix: 'Songs take a while: pick early.' })
-				: row('maker', 'green', `Ready · ${device}${pace}`);
+				? row('maker', 'amber', ready, { badge: 'Slow', fix: 'Songs take a while: pick early.' })
+				: row('maker', 'green', ready);
 
 	const gap = note('youtube-gap');
 	const youtube = noWorker
@@ -119,7 +123,7 @@ export function readyRows(f: ReadyFacts): ReadyRow[] {
 					detail: gap.text
 				})
 			: f.workers.some((w) => w.capabilities.includes('fetch:ytdlp'))
-				? row('youtube', 'green', 'Downloads work')
+				? row('youtube', 'green', 'Works')
 				: row('youtube', 'red', "The karaoke maker can't download", {
 						fix: 'Install yt-dlp where the karaoke maker runs.'
 					});
@@ -133,11 +137,12 @@ export function readyRows(f: ReadyFacts): ReadyRow[] {
 		? row('lyrics', 'red', 'Needs the karaoke maker', NO_MAKER)
 		: lost
 			? row('lyrics', 'red', "Can't reach the lyrics service", {
+					badge: 'Heard words',
 					fix: "Songs will use heard words, which are less accurate and slower. Check this box's internet.",
 					detail: lost.detail
 				})
 			: answered.length > 0
-				? row('lyrics', 'green', 'Lyrics lookups work')
+				? row('lyrics', 'green', 'Works')
 				: f.recheckAt !== null && f.now - f.recheckAt > READY_TIMEOUT_MS
 					? row('lyrics', 'red', "Didn't answer", {
 							fix: 'Tap Check again. If it stays red, restart the karaoke maker.'
@@ -152,7 +157,13 @@ export function readyRows(f: ReadyFacts): ReadyRow[] {
 						fix: 'Clear space in Library.',
 						action: 'library'
 					})
-				: row('room', 'green', `Room for about ${f.roomForSongs} more songs`);
+				: row('room', 'green', roomLabel(f.roomForSongs));
 
 	return [tv, sound, maker, youtube, lyrics, room];
+}
+
+/** "About" carries two significant digits at most, and past a thousand the count stops mattering (#1650). */
+export function roomLabel(songs: number): string {
+	if (songs >= 1000) return '1,000+ songs';
+	return `~${new Intl.NumberFormat('en', { maximumSignificantDigits: 2 }).format(songs)} songs`;
 }
