@@ -3,9 +3,8 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { invalidateAll } from '$app/navigation';
 	import type { ServerEvent, QueueEntry, Media } from '$lib/contract';
-	import { chosenCandidate, isPlayable, effectiveSongIntroMs, SKIP_NOTICE_MS, songDisplay } from '$lib/contract';
-	import { GaplessController, type EndStatus, type Slot } from '$lib/tv/gapless';
-	import { telemetryFrame } from '$lib/tv/telemetry';
+	import { chosenCandidate, isPlayable, effectiveSongIntroMs, songDisplay } from '$lib/contract';
+	import { GaplessController, type Slot } from '$lib/tv/gapless';
 	import { nudgedLeadSec } from '$lib/tv/lyrics';
 	import TvPlayer from '$lib/tv/TvPlayer.svelte';
 	import LyricsOverlay from '$lib/tv/LyricsOverlay.svelte';
@@ -28,10 +27,11 @@
 	import { joinAddressLabel } from '$lib/tv/join-address';
 	import { toggleFullscreen, useChipWake, useCornerControls, useScreenAwake } from '$lib/tv/tv-chrome.svelte';
 	import { tvRoom } from '$lib/tv/tv-room.svelte';
+	import { cssTimeMs, tvHandoff } from '$lib/tv/tv-handoff.svelte';
 	import { stuckTurnsLines } from '$lib/phrasing/process-phrasing';
 	import { NOW_SINGING, UP_NEXT } from '$lib/phrasing/turn-phrasing';
 	import { queueCardKind, waitingTurns } from '$lib/readiness';
-	import { snapshot, processIsTerminal, type PlaybackSnapshot } from '$lib/tv/catalog';
+	import { processIsTerminal, type PlaybackSnapshot } from '$lib/tv/catalog';
 	import { makePhraseBag, reducedMotionPhrase, seedFromString, ATTRACT_PHRASES } from '$lib/tv/phrases';
 
 	let { data } = $props();
@@ -55,16 +55,34 @@
 	let settings = $derived(data.settings);
 	const songIntroMs = $derived(effectiveSongIntroMs(settings.room));
 
-	let current = $state<QueueEntry | null>(null);
-	let upNext = $state<QueueEntry | null>(null);
-	let tvState = $state(ctl.state);
-	// The entry the controller has the visible slot on. A natural end with a missed preload moves it to `upNext` a
-	// server round trip BEFORE `current` follows, so it is how the loading card tells its song from the one that ended.
-	let stageEntryId = $state<string | null>(null);
-	let visible = $state<Slot>('A');
-	let positionSec = $state(0);
-	let durationSec = $state(0);
-	let skipNotice = $state('');
+	function mediaOf(entry: QueueEntry | null): Media | null {
+		return entry ? (room.mediaCatalog.get(entry.mediaId) ?? null) : null;
+	}
+	function singerName(id: string | undefined): string {
+		return id ? (room.singers.get(id)?.displayName ?? 'Someone') : 'Someone';
+	}
+	// The two player slots and the handoff between songs: the intro card's hold and the "wouldn't play" notice.
+	const {
+		stage,
+		resuming,
+		applyNowPlaying,
+		sendTelemetry,
+		flashSkipNotice,
+		onVisibleFailed,
+		onVisibleEnded,
+		onFirstSongReady,
+		leadExitIfDue,
+		reconnected
+	} = tvHandoff(ctl, {
+		room,
+		send,
+		mediaOf,
+		singerName,
+		songIntroMs: () => songIntroMs,
+		reducedMotion: () => prefersReducedMotion
+	});
+	const current = $derived(stage.current);
+	const upNext = $derived(stage.upNext);
 	// Autoplay was REFUSED and the room is silent until a gesture a TV wall never produces. Active+visible only.
 	let autoplayBlocked = $state(false);
 	// A transpose is waiting for one tap. Distinct from `autoplayBlocked`: here the music plays perfectly and
@@ -83,16 +101,6 @@
 	const tvBackgroundHue = $derived(hueOfColor(tvBackgroundColor));
 	const tvVisualizer = $derived(settings.room.tvVisualizer);
 	const guideLevel = $derived(effectiveGuideLevel({ guideLevel: room.guideOverride }, settings.room.guideLevelDefault));
-	// THE SNAPSHOT SEAM. A live `Media` is not assignable here, so the only way a song reaches a player slot is
-	// through `snapshot()` in `syncSlots()` — on an explicit playback transition and at no other time.
-	let slotMedia = $state<{ A: PlaybackSnapshot | null; B: PlaybackSnapshot | null }>({
-		A: null,
-		B: null
-	});
-	// A song queued twice snapshots to byte-identical media, so only the ENTRY id tells the second turn from the first,
-	// and the player re-arms its transport on it.
-	let slotEntryId = $state<{ A: string | null; B: string | null }>({ A: null, B: null });
-
 	// ATTENUATE-ONLY: never above 1, so the feature off / below the floor / unmeasured all resolve to unity.
 	function resolveMasterLevel(m: PlaybackSnapshot | null): number {
 		return loudnessNormalizationGain({
@@ -102,263 +110,11 @@
 		}).gain;
 	}
 	// Parallel to slotMedia — the two can differ, since the hidden slot pre-warms `upNext`.
-	const masterLevel = $derived({ A: resolveMasterLevel(slotMedia.A), B: resolveMasterLevel(slotMedia.B) });
+	const masterLevel = $derived({
+		A: resolveMasterLevel(stage.slotMedia.A),
+		B: resolveMasterLevel(stage.slotMedia.B)
+	});
 	const SLOTS: Slot[] = ['A', 'B'];
-
-	let interstitialTimer: ReturnType<typeof setTimeout> | undefined;
-	let skipNoticeTimer: ReturnType<typeof setTimeout> | undefined;
-
-	function mediaOf(entry: QueueEntry | null): Media | null {
-		return entry ? (room.mediaCatalog.get(entry.mediaId) ?? null) : null;
-	}
-	function singerName(id: string | undefined): string {
-		return id ? (room.singers.get(id)?.displayName ?? 'Someone') : 'Someone';
-	}
-
-	/** The visible slot carries `current` and the hidden one pre-warms `upNext`, so ONE mapping serves both rows. */
-	function bySlot<T>(visibleSlot: Slot, onVisible: T, onHidden: T): { A: T; B: T } {
-		return visibleSlot === 'A' ? { A: onVisible, B: onHidden } : { A: onHidden, B: onVisible };
-	}
-
-	function syncSlots() {
-		const { visible: visibleSlot, visibleEntryId } = ctl.assignment();
-		visible = visibleSlot;
-		tvState = ctl.state;
-		stageEntryId = visibleEntryId;
-		// The controller's view, not the raw pair: right after a natural end `current` is still the song that just ended.
-		const { visible: onScreen, hidden: warming } = ctl.slotEntries(current, upNext);
-		// SNAPSHOT HERE, and only here: `syncSlots` runs on explicit lifecycle transitions alone.
-		slotMedia = bySlot(visibleSlot, snapshot(mediaOf(onScreen)), snapshot(mediaOf(warming)));
-		// The entry id travels with its snapshot into the SAME slot, so the per-entry transport re-arm sees a distinct id.
-		slotEntryId = bySlot(visibleSlot, onScreen?.id ?? null, warming?.id ?? null);
-	}
-
-	function applyNowPlaying(cur: QueueEntry | null, next: QueueEntry | null) {
-		// A pair naming the entry the TV already ended predates the server's processing of that `ended` (#1001):
-		// applying it reloads the finished song over the next. The end is re-sent so one lost on a closed socket still
-		// advances the room; the server drops the duplicate by its entry stamp. Re-sent AS SENT: a lost `failed` re-sent
-		// as `ended` would mark the dead turn sung and skip the hold.
-		if (cur && ctl.isBehind(cur.id)) {
-			sendTelemetry(ctl.endedStatus, cur.id);
-			return;
-		}
-		// The same for a song the TV already failed as dead (#1277): no slot will load it again, so if its `failed` was
-		// lost (the socket was down) only this re-send moves the room on. Once per song per connection, so a stream of
-		// frames naming it cannot loop; the server drops it as stale once it has moved past.
-		if (cur && ctl.isSpent(cur.id) && spentResent !== cur.id) {
-			spentResent = cur.id;
-			sendTelemetry('failed', cur.id);
-		}
-		// Compared BEFORE `current` is overwritten, and on the ENTRY id: a song queued twice is two entries over one media.
-		const entryChanged = cur?.id !== current?.id;
-		current = cur;
-		upNext = next;
-		// Re-anchor on the ENTRY CHANGE ONLY: the server calls `emitNowPlaying` at the tail of EVERY player
-		// command, so without the guard the guide slider's ~8 commands/second re-pin the reel to the opening
-		// line for the whole drag. Until the new element's first `timeupdate` the reel extrapolates from the
-		// previous song's anchor.
-		if (entryChanged) {
-			positionSec = 0;
-			durationSec = 0;
-		}
-		// Defensive (the server skips these via nextPlayable): a current with no instrumental shows WAITING, not black.
-		const m = mediaOf(cur);
-		if (cur && m && !isPlayable(m)) {
-			ctl.enterWaiting();
-			tvState = ctl.state;
-			return;
-		}
-		ctl.onNowPlaying(cur, next);
-		// The hidden slot already found this file dead: say so now, with no card and no refetch (#1258). Not over another
-		// song's notice, which the server holds this one behind: that would cut it short, so it fails after, as before.
-		if (entryChanged && cur && ctl.currentIsDead && !skipNotice) {
-			onVisibleFailed(cur.id);
-			return;
-		}
-		// ONE HANDOFF, however the last song ended. A natural end already raised the card in `onVisibleEnded`; a skip
-		// or a removal arrives only here, and used to drop the next singer straight into their song with no card (UI-02).
-		// It names `cur`, the entry ACTUALLY starting, never `upNext`. Not before the evening's first song, which
-		// `onFirstSongReady` opens once it can play.
-		// ONE HANDOFF, ONE CARD: after a natural end the card already went up for this entry, and is still up as the hold or,
-		// once the hold is over on a missed preload, as the loading card. A slow round trip lands the confirm in the
-		// second, and re-entering there showed a second card with a second hold after a gap of lyrics.
-		const alreadyIntroduced = (tvState === 'interstitial' || tvState === 'loading') && introEntry?.id === cur?.id;
-		// Never for a song the TV has already failed as dead: the server's frame naming it is only catching up (#1277).
-		if (entryChanged && cur && openedOnce && songIntroMs > 0 && !alreadyIntroduced && !ctl.isSpent(cur.id)) {
-			introEntry = cur;
-			ctl.enterInterstitial();
-			holdSongIntro();
-		}
-		syncSlots();
-	}
-
-	/**
-	 * DROPPED SILENTLY when the socket is not open (`quiet`) — right for a ~4Hz stream whose next frame is 250ms
-	 * away. What is NOT acceptable is THROWING out of `ontimeupdate`, which left the server never learning the
-	 * playhead. Every frame carries the entry stamp the server's stale-frame guard needs.
-	 * The stamp is the entry the reporting SLOT holds, not `current`: after a natural end the TV plays `upNext` one
-	 * server frame early, so `current` still names the song that ended and the server would drop song 2's frames as
-	 * stale — a song 2 that will not play then never advances the room.
-	 */
-	function sendTelemetry(status: string, entryId: string | null, positionSec = 0) {
-		if (room.seatMine !== true) return;
-		send(telemetryFrame(status, entryId ? { id: entryId } : null, positionSec), { quiet: true });
-	}
-
-	/** A FLASH, not a state: the takeover clears itself, so nothing has to remember to retract it. */
-	/** Who REPLACES the skipped song, captured with the text: the advance lands mid-notice and moves `upNext` on. */
-	let skipNext = $state<QueueEntry | null>(null);
-	/** When the notice clears, so the next singer's intro card can follow it rather than run out unseen beneath it. */
-	let skipNoticeUntil = 0;
-	function flashSkipNotice(message: string, skippedId: string | null = current?.id ?? null) {
-		skipNotice = message;
-		// Never the skipped song itself: in the missed preload window that is `upNext`, and its replacement isn't known yet.
-		skipNext = upNext && upNext.id !== current?.id && upNext.id !== skippedId ? upNext : null;
-		skipNoticeUntil = Date.now() + SKIP_NOTICE_MS;
-		// ONE handle, cleared on every flash: the dwell belongs to the TEXT, not to the first notice. Otherwise a
-		// second skip inherits the first's deadline — with the 2500ms intro hold between two dead files the second
-		// notice got the ~1500ms left of SKIP_NOTICE_MS (and near-zero when a worker fails a batch, where the
-		// terminal statuses land together), blanking mid-read and taking the whole takeover with it.
-		clearTimeout(skipNoticeTimer);
-		skipNoticeTimer = setTimeout(() => {
-			skipNotice = '';
-			// The song a failure held starts NOW, with its card: the server paused it so every screen waits together.
-			if (resumeAfterNotice) {
-				resumeAfterNotice = false;
-				// Stamped with the held song, the one the visible slot now carries; the server drops any other stamp.
-				sendTelemetry('resume', ctl.currentId);
-			}
-		}, SKIP_NOTICE_MS);
-	}
-	let resumeAfterNotice = false;
-	/** The spent entry whose `failed` this connection has already re-sent (see applyNowPlaying). Plain bookkeeping. */
-	let spentResent: string | null = null;
-
-	/** The song won't play (TvPlayer's one `onfailed`). The room moves on like an end, and the room is told WHOSE song
-	 *  it was — never the browser's reason, and never anyone's fault. `failedId` is the entry the failing SLOT holds:
-	 *  in the missed preload window that is `upNext`, while `current` still names the song that ended before it. */
-	function onVisibleFailed(failedId: string | null) {
-		const failed = [current, upNext].find((e) => e && e.id === failedId) ?? null;
-		flashSkipNotice(`${singerName(failed?.singerId)}'s song wouldn't play`, failedId);
-		// The server holds the next song paused for the notice. Pause it here too, before the swap starts it: the
-		// server's paused frame is a round trip away, and the next singer's song would play under the notice until then.
-		// THE TV only: a copy's `failed` and `resume` are dropped, so a copy that paused here would stay paused.
-		if (room.seatMine === true) room.isPlaying = false;
-		// `failed`, not `ended`: the server keeps the turn queued in its spot instead of marking it sung. ONE frame —
-		// a second would advance the server twice and eat a turn.
-		onVisibleEnded(failedId, 'failed');
-		resumeAfterNotice = true;
-	}
-
-	/**
-	 * Captured at each entry into the interstitial rather than derived from `upNext`: `nowplaying:changed` can
-	 * land mid-intro and advance both, so deriving it names the song AFTER next.
-	 */
-	let introEntry = $state<QueueEntry | null>(null);
-	/** The session has shown at least one song, so the next intro is a transition rather than an opener. */
-	let openedOnce = $state(false);
-
-	/** `endedId` is the entry the ending slot held; see `sendTelemetry`. */
-	function onVisibleEnded(endedId: string | null = current?.id ?? null, status: EndStatus = 'ended') {
-		const next = ctl.onEnded(upNext, status);
-		tvState = next;
-		sendTelemetry(status, endedId);
-		// The song coming up is one the hidden slot already found dead: fail it now, with no card and no refetch, as a
-		// skip onto it does (#1277). Not over a notice already up, which it would cut short.
-		if (next === 'loading' && upNext && ctl.currentIsDead && !skipNotice) {
-			onVisibleFailed(upNext.id);
-			return;
-		}
-		if (next === 'interstitial') {
-			introEntry = upNext;
-			holdSongIntro();
-		} else if (next === 'loading' && upNext && upNext.id !== endedId && openedOnce && songIntroMs > 0) {
-			// Missed the preload window: the visible slot starts `upNext` now, so its card goes up with its audio rather
-			// than a round trip later in `applyNowPlaying`. Not when `upNext` IS what ended: the server's frame is behind.
-			introEntry = upNext;
-			ctl.enterInterstitial();
-			holdSongIntro();
-		}
-		syncSlots();
-	}
-
-	/**
-	 * The TV came up into a song the room is already partway through (a reload, a second TV): `hello` sends the
-	 * server's playhead before `nowplaying:changed`, and the evening's first song starts at 0. The card is for a change
-	 * of singer, and there is none here.
-	 */
-	const resuming = $derived(!openedOnce && room.seekSec > 0);
-
-	/** The opening song gets an intro too: `onEnded` reaches the interstitial only via a gapless swap. */
-	function onFirstSongReady() {
-		if (openedOnce || !current) return;
-		// Read before `openedOnce` flips it. Set it on EVERY first ready, the intro off included: left false, `resuming`
-		// read any mid-song command's playhead as a reload and held back the loading card all evening.
-		const cameUpMidSong = resuming;
-		openedOnce = true;
-		if (cameUpMidSong || songIntroMs === 0) return;
-		introEntry = current;
-		ctl.enterInterstitial();
-		tvState = ctl.state;
-		holdSongIntro();
-	}
-
-	/** Hold on the intro card, then let the song start. 0 = the intro is switched off; hard-cut. */
-	function holdSongIntro() {
-		clearTimeout(interstitialTimer);
-		clearTimeout(exitLeadTimer);
-		cardLeaving = false;
-		cardGone = false;
-		exitLeadAt = null;
-		if (songIntroMs === 0) {
-			ctl.onInterstitialDone(); // pure gapless hard-cut
-			tvState = ctl.state;
-			return;
-		}
-		// A skip notice outranks the card, so the hold starts when the notice clears: the card follows it, seen. The lead
-		// below is measured from that start too.
-		const noticeLeft = skipNotice ? Math.max(0, skipNoticeUntil - Date.now()) : 0;
-		// The card's exit fade STARTS ahead of the hold's end, by its own `--motion-base` plus the reel's `--motion-fast`
-		// arrival: the card has gone, and the reel is up, by the time the song starts, so the first line is readable
-		// when it was when the card cut and nobody loses it. The extra `--motion-fast` is slack too: a lead timer or a
-		// `transitionend` a frame late on a busy TV still lands before the song. Only when the hold's end starts the song
-		// (over a slot still loading the card stays up), and not under reduced motion, where there is no fade and the
-		// card cuts at the hold's end as before.
-		// A SHORT hold gets no lead: the card must first finish its `--motion-slow` fade-in and then stay fully readable
-		// for READABLE_BEAT_MS, or a 500 ms intro never shows at all. It exits at the hold's end instead, as the cut did.
-		const leadMs = prefersReducedMotion ? 0 : cssTimeMs('--motion-base') + cssTimeMs('--motion-fast');
-		const roomToLead = songIntroMs - leadMs >= cssTimeMs('--motion-slow') + READABLE_BEAT_MS;
-		exitLeadAt = leadMs > 0 && roomToLead ? Date.now() + noticeLeft + songIntroMs - leadMs : null;
-		if (exitLeadAt !== null) exitLeadTimer = setTimeout(leadExitIfDue, noticeLeft + songIntroMs - leadMs);
-		interstitialTimer = setTimeout(() => {
-			exitLeadAt = null;
-			ctl.onInterstitialDone();
-			tvState = ctl.state;
-		}, noticeLeft + songIntroMs);
-	}
-	/** How long a handoff card stays fully readable, at least, before a led exit. shortcut: a fixed beat, not a token
-	 *  (it is a reading time, not a motion); make it a setting if hosts ask for a different one. */
-	const READABLE_BEAT_MS = 600;
-	let exitLeadTimer: ReturnType<typeof setTimeout> | undefined;
-	/** When the current hold's exit lead is due (`Date.now()` ms); null with none. */
-	let exitLeadAt: number | null = null;
-	/** Start the led exit once it is due AND the hold's end would start the song. Run by the lead timer, and again when
-	 *  the visible slot becomes ready: a skip's card goes up over a slot still loading, which is often ready only
-	 *  after the lead was due. A fade that starts late just finishes a moment into the song; nothing cuts it.
-	 *  Reduced motion is guarded by `layerShown`, which keeps the card up even when it switches on after the lead. */
-	function leadExitIfDue() {
-		if (exitLeadAt !== null && ctl.introEndsInSong && Date.now() >= exitLeadAt) cardLeaving = true;
-	}
-	/** The intro card is fading out ahead of its hold's end; see `holdSongIntro`. */
-	let cardLeaving = $state(false);
-	/** ...and that fade has finished, so the reel may come up for the hold's last moment (it does not advance yet). */
-	let cardGone = $state(false);
-	/** A `<time>` custom property of :root (`0.25s`, `250ms`) in ms; 0 when it is not set. */
-	function cssTimeMs(name: string): number {
-		const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-		const n = parseFloat(v);
-		return Number.isFinite(n) ? (v.endsWith('ms') ? n : n * 1000) : 0;
-	}
 
 	// Mounted only on the stage branch, so between songs this is undefined and a late reaction is simply dropped.
 	let reactions = $state<Reactions | undefined>();
@@ -416,7 +172,7 @@
 		// "Making the karaoke" forever.
 		if (e.type === 'media:status') {
 			const stuck = processIsTerminal(e);
-			if (stuck && tvState === 'waiting' && current && current.mediaId === e.mediaId) {
+			if (stuck && stage.tvState === 'waiting' && current && current.mediaId === e.mediaId) {
 				const who = singerName(current.singerId);
 				flashSkipNotice(`Couldn't make the karaoke for ${who}'s song - skipping`);
 				onVisibleEnded();
@@ -432,8 +188,7 @@
 				clearTimeout(seatAnnounceTimer);
 				seatAnnounce = shutOutLine;
 			},
-			// A new connection may re-send a spent song's `failed` once more: the last one may have died with the old.
-			onReconnect: () => (spentResent = null)
+			onReconnect: reconnected
 		})
 	);
 
@@ -466,7 +221,7 @@
 	}
 	const screen = $derived(
 		tvScreen({
-			playerState: tvState,
+			playerState: stage.tvState,
 			current,
 			entries: room.entries,
 			inRoomCount: room.online.length + room.away.length
@@ -604,7 +359,7 @@
 	// ADVANCE needs BOTH dimensions: the room INTENDS to play AND the master element is actually running.
 	// `isPlaying` alone stays true through a phone pause and an autoplay refusal — the room silent while the reel
 	// sweeps on wall-clock. VISIBILITY still rides `lyricsActive`.
-	const lyricsPlaying = $derived(lyricsAdvancing(screen, tvState, room.isPlaying, masterAdvancing));
+	const lyricsPlaying = $derived(lyricsAdvancing(screen, stage.tvState, room.isPlaying, masterAdvancing));
 	// Null for a pre-candidate artifact — unknown provenance, asserted as neither verified nor not.
 	const lyricsProvenance = $derived.by(() => {
 		const m = mediaOf(current);
@@ -618,15 +373,15 @@
 
 	// The entry the stage is loading, which the loading card names. After a natural end with a missed preload it is
 	// `upNext`, while `current` is still the singer who just finished until the server confirms (IN-03).
-	const stageEntry = $derived([current, upNext].find((e) => !!e && e.id === stageEntryId) ?? null);
+	const stageEntry = $derived([current, upNext].find((e) => !!e && e.id === stage.stageEntryId) ?? null);
 	// ONE derived value, because as independent `{#if}` blocks at one z-index with `inset: 0` and non-exclusive
 	// conditions two full-screen panels paint over each other. `loading` is the FALLBACK for a missed preload,
 	// where `screen` derives `playing` over a not-yet-loaded element.
 	const transient = $derived.by((): TakeoverKind | null => {
-		if (skipNotice) return 'error';
-		if (tvState === 'waiting') return 'waiting';
-		if (tvState === 'interstitial' && introEntry) return 'next';
-		if (tvState === 'loading' && stageEntry && !resuming) return 'loading';
+		if (stage.skipNotice) return 'error';
+		if (stage.tvState === 'waiting') return 'waiting';
+		if (stage.tvState === 'interstitial' && stage.introEntry) return 'next';
+		if (stage.tvState === 'loading' && stageEntry && !resuming()) return 'loading';
 		return null;
 	});
 	// The card the takeover layer holds. It OUTLIVES `transient` by the exit fade, so the room watches the words it was
@@ -645,7 +400,7 @@
 	// so the exit transition does not exist yet and the card would unmount on its fade's first frame.
 	const dropHeldUnlessFading = () => {
 		if (!transient && takeoverLayer?.getAnimations().length === 0) heldKind = null;
-		if (heldKind === null) cardLeaving = cardGone = false;
+		if (heldKind === null) stage.cardLeaving = stage.cardGone = false;
 	};
 	$effect(() => {
 		if (transient) heldKind = transient;
@@ -653,10 +408,10 @@
 		// The early exit belongs to the intro card's hold alone: a notice over it cancels it. Its END does not, until the
 		// held card is dropped: `cardGone` keeps the reel up across the hold's end, or it would unmount for one flush
 		// and replay its arrival.
-		if (transient && transient !== 'next') cardLeaving = cardGone = false;
+		if (transient && transient !== 'next') stage.cardLeaving = stage.cardGone = false;
 	});
 	$effect(() => {
-		if (skipNotice) heldNotice = skipNotice;
+		if (stage.skipNotice) heldNotice = stage.skipNotice;
 	});
 	// The overlay is live only while a song is actually on screen, and not while a card is still fading out over it:
 	// a real lyric line is as wide as the card's, so the two would draw text on text for the whole exit. The reel
@@ -666,23 +421,23 @@
 	// (#999's rule): `screen` says `playing` there.
 	const lyricsActive = $derived(
 		screen === 'playing' &&
-			(tvState !== 'interstitial' || (cardGone && !prefersReducedMotion)) &&
+			(stage.tvState !== 'interstitial' || (stage.cardGone && !prefersReducedMotion)) &&
 			transient !== 'loading' &&
-			!(heldKind !== null && !transient && !cardGone)
+			!(heldKind !== null && !transient && !stage.cardGone)
 	);
 	const cardKind = $derived(transient ?? heldKind);
 	// Up, unless the intro card is already fading out ahead of its hold's end (`cardLeaving`).
 	// Reduced motion switched on mid-lead puts the card back until the hold's end, where it cuts out as on main.
-	const layerShown = $derived(!!transient && !(cardLeaving && !prefersReducedMotion && transient === 'next'));
+	const layerShown = $derived(!!transient && !(stage.cardLeaving && !prefersReducedMotion && transient === 'next'));
 	// The card's words are painted at all: up, or still fading out (a led exit until `cardGone`, any other until the
 	// held card drops). The lower third waits for this, so the room never reads one name twice.
-	const cardPainted = $derived(transient ? layerShown || !cardGone : heldKind !== null);
+	const cardPainted = $derived(transient ? layerShown || !stage.cardGone : heldKind !== null);
 	// "Now singing" and the missed-preload card are ONE card: the same words for the same entry, so `next` -> `loading`
 	// changes nothing on screen. `loading` is the MISSED-PRELOAD path, held until the visible player reports ready (a
 	// song IS coming), and names `stageEntry`, the entry the visible player is loading toward. Either way "Up next" only
 	// in the beat before the server confirms the swap; the entry that IS current is "Now singing".
 	const handoff = $derived.by(() => {
-		const entry = cardKind === 'next' ? introEntry : cardKind === 'loading' ? stageEntry : null;
+		const entry = cardKind === 'next' ? stage.introEntry : cardKind === 'loading' ? stageEntry : null;
 		return entry ? { entry, label: entry.id !== current?.id ? UP_NEXT : NOW_SINGING } : null;
 	});
 	// What the card SAYS. A change of words while the layer is up re-mounts the lines, so only they rise in again and
@@ -691,7 +446,7 @@
 		handoff
 			? `${handoff.label}|${handoff.entry.id}`
 			: cardKind === 'error'
-				? `error|${skipNotice || heldNotice}`
+				? `error|${stage.skipNotice || heldNotice}`
 				: cardKind
 	);
 	// Seeded from the room code, so a room's phrase rotation is deterministic.
@@ -748,7 +503,7 @@
 				variant={tvVisualizer}
 				hue={tvBackgroundHue}
 				mediaId={current?.mediaId}
-				positionSec={positionSec}
+				positionSec={stage.positionSec}
 				playing={lyricsPlaying && !isAttract}
 				leadSec={lyricsLeadSec}
 			/>
@@ -756,10 +511,10 @@
 	</div>
 	{#each SLOTS as slot (slot)}
 		<TvPlayer
-			media={slotMedia[slot]}
-			entryId={slotEntryId[slot]}
-			visible={visible === slot && !isAttract}
-			active={visible === slot}
+			media={stage.slotMedia[slot]}
+			entryId={stage.slotEntryId[slot]}
+			visible={stage.visible === slot && !isAttract}
+			active={stage.visible === slot}
 			playing={room.isPlaying}
 			seekSec={room.seekSec}
 			seekRev={room.seekRev}
@@ -771,7 +526,7 @@
 			ondrift={reportDrift}
 			onready={() => {
 				ctl.onVisibleReady();
-				tvState = ctl.state;
+				stage.tvState = ctl.state;
 				onFirstSongReady();
 				leadExitIfDue();
 			}}
@@ -781,18 +536,18 @@
 				// `{...m}`, so `slotMedia[slot].id` is the MEDIA id and never matched: `#readyId` stayed unset,
 				// `isNextReady()` was permanently false, and every song change took the cold-load branch and threw
 				// away the slot it had just pre-warmed. Measured cost: ~740ms of dead air at each boundary.
-				ctl.onHiddenReady(slotEntryId[slot] ?? '');
-				tvState = ctl.state;
+				ctl.onHiddenReady(stage.slotEntryId[slot] ?? '');
+				stage.tvState = ctl.state;
 			}}
-			onprewarmfailed={() => ctl.onHiddenFailed(slotEntryId[slot] ?? '')}
-			onended={() => onVisibleEnded(slotEntryId[slot])}
-			onfailed={() => onVisibleFailed(slotEntryId[slot])}
+			onprewarmfailed={() => ctl.onHiddenFailed(stage.slotEntryId[slot] ?? '')}
+			onended={() => onVisibleEnded(stage.slotEntryId[slot])}
+			onfailed={() => onVisibleFailed(stage.slotEntryId[slot])}
 			onposition={(s, d) => {
-				positionSec = s;
-				durationSec = d;
-				sendTelemetry('playing', slotEntryId[slot], s);
+				stage.positionSec = s;
+				stage.durationSec = d;
+				sendTelemetry('playing', stage.slotEntryId[slot], s);
 			}}
-			onstarted={() => sendTelemetry('started', slotEntryId[slot])}
+			onstarted={() => sendTelemetry('started', stage.slotEntryId[slot])}
 			onautoplayblocked={() => (autoplayBlocked = true)}
 			onpitchblocked={() => (pitchBlocked = true)}
 			onpitchrouted={() => (pitchBlocked = false)}
@@ -805,7 +560,7 @@
 		lyricsRef={mediaOf(current)?.lyricsRef}
 		songKey={current?.id}
 		provenance={lyricsProvenance}
-		positionSec={positionSec}
+		positionSec={stage.positionSec}
 		playing={lyricsPlaying}
 		visible={lyricsActive && !board}
 		ball={lyricsStyle.ball}
@@ -875,8 +630,8 @@
 			media={mediaOf(current)}
 			keyShift={room.keyShift}
 			progressStyle={tvProgressStyle}
-			positionSec={positionSec}
-			durationSec={durationSec}
+			positionSec={stage.positionSec}
+			durationSec={stage.durationSec}
 			underCard={layerShown}
 			cardPainted={cardPainted}
 			next={upNext && upNext.id !== current?.id
@@ -903,12 +658,12 @@
 
 	<TvTakeover
 		shown={layerShown}
-		leading={cardLeaving && transient === 'next'}
+		leading={stage.cardLeaving && transient === 'next'}
 		cardWords={cardWords}
 		handoff={handoff}
 		cardKind={cardKind}
-		notice={skipNotice || heldNotice}
-		skipNext={skipNext}
+		notice={stage.skipNotice || heldNotice}
+		skipNext={stage.skipNext}
 		current={current}
 		liveStatus={room.liveStatus}
 		mediaOf={mediaOf}
@@ -920,7 +675,7 @@
 			// fade is still running. A fade that never ran is the deferred no-fade check's.
 			if (e.target !== e.currentTarget) return;
 			if (!transient) heldKind = null;
-			else if (cardLeaving && !layerShown) cardGone = true;
+			else if (stage.cardLeaving && !layerShown) stage.cardGone = true;
 		}}
 	/>
 

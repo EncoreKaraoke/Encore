@@ -230,7 +230,8 @@ test('the TV wires sendTelemetry through the pure telemetryFrame(status, entry, 
 	// only on `ended` makes every position frame id-less and both drops inert. The stamp itself lives in the pure
 	// telemetryFrame() and is asserted behaviourally there; this only pins the WIRING — sendTelemetry must
 	// delegate to telemetryFrame passing the reporting slot's entry, never a hardcoded id or the ended-only form.
-	const src = read('src/routes/tv/+page.svelte');
+	// The TV's playback and handoff (#1655).
+	const src = read('src/lib/tv/tv-handoff.svelte.ts');
 	const body = src.split('function sendTelemetry(')[1]?.split('\n\t}')[0] ?? '';
 	expect(body).toContain('telemetryFrame(status, entryId ? { id: entryId } : null'); // delegates, passing the slot's entry
 	expect(body).not.toContain("status === 'ended' ?"); // the ended-only form is the stale-frame bug
@@ -245,9 +246,9 @@ test("each TV slot stamps its ended, failed and position frames with the entry I
 	expect(src).toContain("const SLOTS: Slot[] = ['A', 'B'];");
 	expect(src).toContain('{#each SLOTS as slot (slot)}');
 	expect(src.match(/<TvPlayer\b/g)).toHaveLength(1);
-	expect(src).toContain('onended={() => onVisibleEnded(slotEntryId[slot])}');
-	expect(src).toContain('onfailed={() => onVisibleFailed(slotEntryId[slot])}');
-	expect(src).toContain("sendTelemetry('playing', slotEntryId[slot], s)");
+	expect(src).toContain('onended={() => onVisibleEnded(stage.slotEntryId[slot])}');
+	expect(src).toContain('onfailed={() => onVisibleFailed(stage.slotEntryId[slot])}');
+	expect(src).toContain("sendTelemetry('playing', stage.slotEntryId[slot], s)");
 });
 
 test('a dropped id-less ended warns once per process, not once per frame', async () => {
@@ -274,7 +275,7 @@ test('a dropped id-less ended warns once per process, not once per frame', async
 test('the missed-window card is not raised for an upNext that is the song that just ended', () => {
 	// When song 2 fails one frame ahead of the server, `upNext` still names song 2. Raising its card again puts the dead
 	// song's card back up after the skip notice once the intro hold outlasts it (holds run to 10s) and there is no song 3.
-	const src = read('src/routes/tv/+page.svelte');
+	const src = read('src/lib/tv/tv-handoff.svelte.ts');
 	const body = src.split('function onVisibleEnded(')[1]?.split('\n\t}')[0] ?? '';
 	expect(body).toMatch(/else if \(next === 'loading' && upNext && upNext\.id !== endedId &&/);
 });
@@ -283,7 +284,8 @@ test('the TV drops a stale pair and stale playback state before either reaches t
 	// The controller ignores the pair, but the page would still store it: a reorder's stale `(song 1, song 3)` then maps
 	// song 1 back onto the visible slot through `slotEntries`, and the old song's position seeks the next song.
 	const src = read('src/routes/tv/+page.svelte');
-	const apply = src.split('function applyNowPlaying(')[1]?.split('const entryChanged')[0] ?? '';
+	const handoff = read('src/lib/tv/tv-handoff.svelte.ts');
+	const apply = handoff.split('function applyNowPlaying(')[1]?.split('const entryChanged')[0] ?? '';
 	expect(apply).toContain('if (cur && ctl.isBehind(cur.id)) {');
 	// Re-sent as the TV sent it: a lost `failed` re-sent as `ended` marks the dead turn sung.
 	expect(apply).toContain('sendTelemetry(ctl.endedStatus, cur.id);');

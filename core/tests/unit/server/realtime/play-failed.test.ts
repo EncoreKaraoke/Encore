@@ -162,7 +162,8 @@ test('the wire carries it: the TV socket maps status "failed" to the failed tele
 	expect(server.match(/if \(seated\(ws\)\) onTvHello\(deps\);/g)).toHaveLength(2); // the seat's hello, and a claim
 	const telemetry = server.split("case 'tv:telemetry':")[1]?.split('handleTelemetry(')[0] ?? '';
 	expect(telemetry).toContain('if (!seated(ws)) break;');
-	const page = read('src/routes/tv/+page.svelte');
+	// The TV's playback and handoff (#1655).
+	const page = read('src/lib/tv/tv-handoff.svelte.ts');
 	const onFailed = page.split('function onVisibleFailed(failedId: string | null) {')[1]?.split('\n\t}\n')[0] ?? '';
 	// Stamped with the failing slot's entry, and paused BEFORE the end: #988's swap would start the held song at once.
 	expect(onFailed).toContain("onVisibleEnded(failedId, 'failed')");
@@ -171,7 +172,9 @@ test('the wire carries it: the TV socket maps status "failed" to the failed tele
 	expect(onFailed.indexOf(pause)).toBeGreaterThan(-1);
 	expect(onFailed.indexOf(pause)).toBeLessThan(onFailed.indexOf('onVisibleEnded('));
 	// The notice names the failing slot's singer, not `current`'s.
-	expect(onFailed).toContain('const failed = [current, upNext].find((e) => e && e.id === failedId) ?? null;');
+	expect(onFailed).toContain(
+		'const failed = [stage.current, stage.upNext].find((e) => e && e.id === failedId) ?? null;'
+	);
 	expect(onFailed).toContain('singerName(failed?.singerId)');
 	expect(page).toContain("sendTelemetry('resume', ctl.currentId);");
 });
