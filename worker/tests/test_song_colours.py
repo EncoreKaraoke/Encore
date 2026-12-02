@@ -22,7 +22,8 @@ from encore_worker.artifacts import keys
 from encore_worker.domain.audio import visual
 from encore_worker.steps import separate_steps
 from encore_worker.steps.records import JobRef
-from tests.test_publish_integration import MEDIA_ID, Reporter, job, separated, steps_for
+from tests.fakes import Reporter
+from tests.test_publish_integration import MEDIA_ID, job, separated, steps_for
 
 WATCH = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 
@@ -178,7 +179,7 @@ async def test_a_stalled_thumbnail_host_never_holds_ready(
     assert time.perf_counter() - started < 2.0
     assert (media / published.instrumental).is_file()
     assert not (media / keys.visual_key(MEDIA_ID)).exists()
-    assert ("visual", "failed", "not measured in time") in reporter.states
+    assert ("visual", "failed", "not measured in time") in reporter.notes
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not on PATH")
@@ -224,7 +225,7 @@ async def test_a_store_that_times_out_is_not_called_unmeasured(
 
     monkeypatch.setattr(steps._store, "put", put)
     await steps.publish_stems(job(media), separated(media))
-    assert ("visual", "failed", "store timed out") in reporter.states
+    assert ("visual", "failed", "store timed out") in reporter.notes
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not on PATH")
@@ -239,4 +240,4 @@ async def test_a_failed_measure_costs_the_song_nothing(
     published = await steps_for(media, reporter).publish_stems(job(media), separated(media))
     assert (media / published.instrumental).is_file()
     assert not (media / keys.visual_key(MEDIA_ID)).exists()
-    assert ("visual", "failed", "MemoryError: out of memory") in reporter.states
+    assert ("visual", "failed", "MemoryError: out of memory") in reporter.notes

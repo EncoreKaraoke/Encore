@@ -10,7 +10,6 @@ import threading
 import time
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -22,6 +21,7 @@ from encore_worker.steps.api import NotOurJob
 from encore_worker.steps.records import AudioRef, JobRef, PublishedStems
 from encore_worker.steps.separate_steps import SeparateStepsImpl
 from encore_worker.workflows.stems import ABANDONED
+from tests.fakes import Reporter
 
 
 def test_a_separator_child_gets_its_share_of_threads_and_this_process_keeps_its_own(
@@ -32,20 +32,6 @@ def test_a_separator_child_gets_its_share_of_threads_and_this_process_keeps_its_
     assert child.split() == ["16", "16"]
     assert cli.run(["sh", "-c", "echo $OMP_NUM_THREADS"], env=sep.thread_env(0)).strip() == "32"
     assert os.environ["OMP_NUM_THREADS"] == "32"
-
-
-class _Reporter:
-    async def progress(self, job_id: str, stage: Any, pct: int) -> None:
-        return None
-
-    async def state(self, *args: Any) -> None:
-        return None
-
-    async def confirm_ownership(self, job_id: str, *, timeout_sec: float = 10.0) -> bool:
-        return True
-
-    def explain_ownership(self, job_id: str) -> str:
-        return "another worker owns it"
 
 
 class _Separator:
@@ -80,7 +66,7 @@ def _steps(media: Path, separator: _Separator, device: str) -> SeparateStepsImpl
     return SeparateStepsImpl(
         config=Config(media_dir=str(media)),
         audio=None,  # type: ignore[arg-type]  # separation never acquires audio
-        reporter=_Reporter(),
+        reporter=Reporter(),
         store=LocalArtifactStore(Roots.under(str(media))),
         separator=separator,
         device=device,
@@ -114,7 +100,7 @@ class _ResumableSteps(SeparateStepsImpl):
         super().__init__(
             config=Config(media_dir=str(media)),
             audio=None,  # type: ignore[arg-type]
-            reporter=_Reporter(),
+            reporter=Reporter(),
             store=LocalArtifactStore(Roots.under(str(media))),
             separator=separator,
         )

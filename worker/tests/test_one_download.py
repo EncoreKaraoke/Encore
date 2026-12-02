@@ -22,28 +22,13 @@ from encore_worker.host.config import Config
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
 from encore_worker.steps.records import AudioRef, JobRef
 from encore_worker.steps.separate_steps import FetchStepsImpl
+from tests.fakes import Reporter
 
 CFG = Config(worker_id="w1")
 WATCH = "https://www.youtube.com/watch?v=abc"
 
 AUTHORED = "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nwritten by a person\n"
 MACHINE = "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nheard by a machine\n"
-
-
-class Reporter:
-    async def progress(self, job_id: str, stage: object, pct: int) -> None:
-        pass
-
-    async def state(
-        self, job_id: str, state: str, attempt: int, verdict: str, why: str, knob: str | None
-    ) -> None:
-        pass
-
-    async def confirm_ownership(self, job_id: str, *, timeout_sec: float = 10.0) -> bool:
-        return True
-
-    def explain_ownership(self, job_id: str) -> str:
-        return "ours"
 
 
 class NoCaptionCalls:

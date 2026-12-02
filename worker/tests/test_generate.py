@@ -10,25 +10,14 @@ construction is caught by the property, not by a benchmark regression.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 
 import pytest
 
 from encore_worker.domain.lyrics.generate import Decoder, Generated, Line, generate
+from tests.fakes import FakeEmissions
 
 #: A toy dictionary: a=1 b=2 ... (0 is CTC blank, deliberately unassigned).
 DIC = {ch: i + 1 for i, ch in enumerate("abcdefghijklmnopqrstuvwxyz'")}
-
-
-@dataclass(frozen=True)
-class FakeEmissions:
-    log_probs: object
-    frame_sec: float
-    dictionary: dict[str, int]
-
-    @property
-    def frames(self) -> int:
-        return len(self.log_probs)  # type: ignore[arg-type]
 
 
 #: `generate.Decoder`'s shape, as the fakes implement it — `blank` included, so a fake cannot pass a

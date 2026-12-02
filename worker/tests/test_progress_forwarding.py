@@ -18,27 +18,9 @@ from encore_worker.protocol.vocabulary import Stage
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
 from encore_worker.steps.records import JobRef
 from encore_worker.steps.separate_steps import FetchStepsImpl, SeparateStepsImpl
+from tests.fakes import Reporter
 
 CFG = Config(worker_id="w1")
-
-
-class Reporter:
-    def __init__(self) -> None:
-        self.progress_frames: list[tuple[Stage, int]] = []
-
-    async def progress(self, job_id: str, stage: Stage, pct: int) -> None:
-        self.progress_frames.append((stage, pct))
-
-    async def state(
-        self, job_id: str, state: str, attempt: int, verdict: str, why: str, knob: str | None
-    ) -> None:
-        pass
-
-    async def confirm_ownership(self, job_id: str, *, timeout_sec: float = 10.0) -> bool:
-        return True
-
-    def explain_ownership(self, job_id: str) -> str:
-        return "ours"
 
 
 async def _settle() -> None:

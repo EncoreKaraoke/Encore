@@ -23,38 +23,15 @@ from encore_worker.adapters import ports
 from encore_worker.domain.document import Segment
 from encore_worker.domain.lyrics.policy import Knob, Tier
 from encore_worker.host.config import Config
-from encore_worker.protocol.vocabulary import Stage
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
 from encore_worker.steps.api import language_of
 from encore_worker.steps.records import TIMING_LINE, AudioRef, JobRef, TextRef, TimeRequest
+from tests.fakes import Reporter
 
 #: A Korean sheet: the script that routes whatever anyone declared, and the s12 shape.
 KOREAN = ("사랑해 사랑해 사랑해", "나는 바람이야 바람", "다시 춤을 추는 너를 봐")
 #: A French sheet: Latin script, so it must NOT move off the measured default bundle.
 FRENCH = ("je suis le vent qui souffle", "dans la nuit tu me vois", "danser encore une fois")
-
-
-class Reporter:
-    """Records every `job:state`, which is where a routing substitution has to be visible."""
-
-    def __init__(self) -> None:
-        self.states: list[tuple[str, str]] = []
-        self.reasons: list[str] = []
-
-    async def progress(self, job_id: str, stage: Stage, pct: int) -> None:
-        pass
-
-    async def state(
-        self, job_id: str, state: str, attempt: int, verdict: str, why: str, knob: str | None
-    ) -> None:
-        self.states.append((state, verdict))
-        self.reasons.append(why)
-
-    async def confirm_ownership(self, job_id: str, *, timeout_sec: float = 10.0) -> bool:
-        return True
-
-    def explain_ownership(self, job_id: str) -> str:
-        return ""
 
 
 class Captions:
@@ -206,7 +183,7 @@ async def test_a_transcript_in_a_script_outranks_what_whisper_says_it_heard(tmp_
     steps, out = impl(tmp_path, transcriber=Heard(KOREAN, "en"))
     got = await steps.transcribe(job(tmp_path), audio(tmp_path), on_vocals=False)
     assert got is not None and got.language == "ko"
-    assert ("asr-language", "language") in out.states, "a disagreement is on the trail"
+    assert ("asr-language", "language") in out.pairs, "a disagreement is on the trail"
     assert any("whisper heard 'en'" in why and "'ko'" in why for why in out.reasons)
 
 
@@ -214,7 +191,7 @@ async def test_a_transcriber_that_reports_no_language_leaves_the_script_to_decid
     steps, out = impl(tmp_path, transcriber=Heard(FRENCH, None))
     got = await steps.transcribe(job(tmp_path), audio(tmp_path), on_vocals=False)
     assert got is not None and got.language in {"fr", "en"}
-    assert ("asr-language", "language") not in out.states, "nothing disagreed, so nothing is noted"
+    assert ("asr-language", "language") not in out.pairs, "nothing disagreed, so nothing is noted"
 
 
 async def test_the_job_param_is_still_an_override_for_a_latin_sheet(tmp_path: Path) -> None:
@@ -273,7 +250,7 @@ async def test_latin_script_asks_the_emitter_for_the_default_bundles_language(tm
     steps, out = impl(tmp_path, aligner=aligner)
     await steps.time_text(request(tmp_path, language="fr"))
     assert aligner.emission_languages == [("vocals.wav", "en")]
-    assert ("align-language", "bundle") in out.states, "the substitution is never silent"
+    assert ("align-language", "bundle") in out.pairs, "the substitution is never silent"
     assert any("text language 'fr'" in why and "'en' bundle" in why for why in out.reasons)
 
 
@@ -284,7 +261,7 @@ async def test_a_non_latin_script_really_reaches_its_own_bundle(tmp_path: Path) 
     steps, out = impl(tmp_path, aligner=aligner)
     await steps.time_text(request(tmp_path, language="ko"))
     assert aligner.emission_languages == [("vocals.wav", "ko")]
-    assert ("align-language", "bundle") not in out.states, "the bundle IS the text's, so there is no note"
+    assert ("align-language", "bundle") not in out.pairs, "the bundle IS the text's, so there is no note"
 
 
 async def test_the_mix_witness_asks_for_the_mixs_bundle_not_the_targets(tmp_path: Path) -> None:
@@ -434,7 +411,7 @@ async def test_a_transcript_with_no_words_still_reports_the_language_it_heard(tm
     `ko` can declare that language on the next job."""
     steps, out = impl(tmp_path, transcriber=Heard((), "ko"))
     assert await steps.transcribe(job(tmp_path), audio(tmp_path), on_vocals=False) is None
-    assert ("asr-language", "heard-nothing") in out.states
+    assert ("asr-language", "heard-nothing") in out.pairs
     assert any("heard the audio as 'ko'" in why for why in out.reasons)
 
     quiet, said_nothing = impl(tmp_path, transcriber=Heard((), None))

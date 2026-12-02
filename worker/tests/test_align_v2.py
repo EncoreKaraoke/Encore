@@ -32,6 +32,7 @@ from encore_worker.host.config import Config
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
 from encore_worker.steps.records import AudioRef, JobRef, Refused, TextRef, TimedDoc, TimeRequest
 from tests.ctc_fixture import alignable, ctc_viterbi, misheard, sung_matrix
+from tests.fakes import FakeEmissions
 
 RATE = 16000
 DIC = {ch: i + 1 for i, ch in enumerate("abcdefghijklmnopqrstuvwxyz'")}
@@ -48,21 +49,6 @@ PHRASES = [
     ("come and fly away", 35.0, 37.0),  # another repeat
 ]
 DURATION = 40.0
-
-
-@dataclass(frozen=True)
-class FakeEmissions:
-    log_probs: object
-    frame_sec: float
-    dictionary: dict[str, int]
-    #: The BUNDLE these frames came off (`adapters.ml.Emissions.model`). None is "unnamed", which
-    #: `lexical.calibration` reads as the shipped row by construction — a fake's matrix really is that
-    #: model's as far as every threshold is concerned. A test that needs another bundle's row names it.
-    model: str | None = None
-
-    @property
-    def frames(self) -> int:
-        return len(self.log_probs)  # type: ignore[arg-type]
 
 
 class FakeAligner:

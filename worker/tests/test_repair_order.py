@@ -33,6 +33,7 @@ from encore_worker.host.config import Config
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
 from encore_worker.steps.records import AudioRef, JobRef, TextRef, TimedDoc, TimeRequest
 from tests.ctc_fixture import FRAME_SEC, ctc_viterbi, sung_matrix
+from tests.fakes import FakeEmissions as Emitted
 
 RATE = 16000
 DIC = {ch: i + 1 for i, ch in enumerate("abcdefghijklmnopqrstuvwxyz'")}
@@ -108,17 +109,6 @@ def sung(path: Path, phrases: Sequence[Phrase], duration_sec: float, seed: int) 
         signal[first : first + len(t)] += 0.3 * np.sin(2 * math.pi * 220.0 * t)
     sf.write(path, signal, RATE)
     return str(path)
-
-
-@dataclass(frozen=True)
-class Emitted:
-    log_probs: Any
-    frame_sec: float
-    dictionary: dict[str, int]
-
-    @property
-    def frames(self) -> int:
-        return len(self.log_probs)
 
 
 class HearingAligner:

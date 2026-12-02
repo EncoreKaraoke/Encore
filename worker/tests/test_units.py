@@ -14,7 +14,8 @@ import pytest
 
 from encore_worker.domain.lyrics import romanize, syllabify, units
 from encore_worker.domain.lyrics.generate import char_targets, generate
-from tests.test_generate import FakeEmissions, evenly, scripted_decoder
+from tests.fakes import FakeEmissions
+from tests.test_generate import evenly, scripted_decoder
 
 #: SYNTHETIC lines, never a sheet's: the corpus is commercial music and no lyric text is committed to this
 #: tree (docs/benchmarks/forced-alignment/LOG.md, "Why no fixture holds a lyric").

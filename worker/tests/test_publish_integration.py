@@ -24,36 +24,14 @@ from encore_worker.artifacts import keys
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
 from encore_worker.domain.audio import wav
 from encore_worker.host.config import Config
-from encore_worker.protocol.vocabulary import Stage
 from encore_worker.steps.api import NotOurJob
 from encore_worker.steps.records import AudioRef, JobRef
 from encore_worker.steps.separate_steps import SeparateStepsImpl
+from tests.fakes import Reporter
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not on PATH")
 
 MEDIA_ID = "m-abc123"
-
-
-class Reporter:
-    """Records what the steps told the core, and answers the ownership question."""
-
-    def __init__(self, *, owns: bool = True) -> None:
-        self.owns = owns
-        self.states: list[tuple[str, str, str]] = []
-
-    async def progress(self, job_id: str, stage: Stage, pct: int) -> None:
-        return None
-
-    async def state(
-        self, job_id: str, state: str, attempt: int, verdict: str, why: str, knob: str | None
-    ) -> None:
-        self.states.append((state, verdict, why))
-
-    async def confirm_ownership(self, job_id: str, *, timeout_sec: float = 10.0) -> bool:
-        return self.owns
-
-    def explain_ownership(self, job_id: str) -> str:
-        return "not ours (test)"
 
 
 def tone(path: Path, freq: int, seconds: float = 1.0) -> str:
@@ -313,7 +291,7 @@ async def test_a_failed_guide_mix_does_not_lose_the_stems(media: Path) -> None:
     assert (media / published.instrumental).is_file()
     assert published.vocals is not None and (media / published.vocals).is_file()
     assert published.guide_mix is None
-    assert any("guide mix unavailable" in why for _s, _v, why in reporter.states), (
+    assert any("guide mix unavailable" in why for _s, _v, why in reporter.notes), (
         "a degraded publish must be explainable from the job row"
     )
 

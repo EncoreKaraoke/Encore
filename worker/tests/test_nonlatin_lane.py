@@ -27,8 +27,9 @@ from encore_worker.host.config import Config
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
 from encore_worker.steps.records import TIMING_LINE, TIMING_WORD, AudioRef, TextRef, TimedDoc, TimeRequest
 from tests.ctc_fixture import FRAME_SEC, ctc_viterbi, sung_matrix
+from tests.fakes import Reporter
 from tests.test_align_provenance import DIC, PathAligner
-from tests.test_align_steps import SUNG, SUNG_WORDS, Reporter, job, sung_stem
+from tests.test_align_steps import SUNG, SUNG_WORDS, job, sung_stem
 from tests.test_lexical_gate import NamedEmissions, NamingAligner
 
 #: A SYNTHETIC Han sheet, six lines, written as the script is: no spaces, so one whitespace token per line.

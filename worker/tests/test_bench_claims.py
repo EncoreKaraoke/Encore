@@ -16,7 +16,6 @@ import importlib.util
 import json
 import math
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -27,6 +26,7 @@ import soundfile as sf
 
 from encore_worker.host.config import Config
 from tests.ctc_fixture import FRAME_SEC, ctc_viterbi, sung_matrix
+from tests.fakes import FakeEmissions as Emitted
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "docs" / "benchmarks" / "forced-alignment" / "scripts"
 RATE = 16000
@@ -53,17 +53,6 @@ def load_bench() -> ModuleType:
     sys.modules["bench"] = module
     spec.loader.exec_module(module)
     return module
-
-
-@dataclass(frozen=True)
-class Emitted:
-    log_probs: Any
-    frame_sec: float
-    dictionary: dict[str, int]
-
-    @property
-    def frames(self) -> int:
-        return len(self.log_probs)
 
 
 class SungAligner:

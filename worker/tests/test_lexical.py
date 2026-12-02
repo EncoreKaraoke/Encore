@@ -17,7 +17,8 @@ import pytest
 from encore_worker.domain.lyrics import language, lexical
 from encore_worker.domain.lyrics.generate import generate
 from tests.ctc_fixture import ctc_viterbi, sung_matrix
-from tests.test_align_provenance import DIC, UNIQUE, UNIQUE_DURATION, FakeEmissions
+from tests.fakes import FakeEmissions
+from tests.test_align_provenance import DIC, UNIQUE, UNIQUE_DURATION
 
 FRAME_SEC = 0.02
 SUNG = [text for text, _s, _e in UNIQUE]
