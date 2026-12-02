@@ -33,6 +33,9 @@ On an NVIDIA box the same command adds the GPU override by itself when Docker ha
 and `nvidia-smi -L` sees a GPU (`--cuda` or `ENCORE_TORCH_EXTRA=cu128` forces it; `ENCORE_TORCH_EXTRA=cpu`
 opts out), and says which worker image it picked and why.
 
+**Docker on a Mac is CPU-only**: Metal cannot be passed into a Linux container. For Metal separation, run
+the worker natively with `bash dev.sh` (see [The process worker](#the-process-worker)).
+
 `docker/.env` is optional (every value in it has a default), and the worker token belongs there. Both run
 modes read it: a native `bash dev.sh` run loads all of it, and under Docker `docker/compose.yaml` passes
 each service the settings from it that the service uses. In-container paths (data, media, binaries),
@@ -103,13 +106,18 @@ Then open **`/tv`** on the television, and **scan the QR** with phones.
 ### The process worker
 
 You can also run the worker natively instead of in Docker. It is a [uv](https://docs.astral.sh/uv/)
-project, so install uv first (`brew install uv`, `pipx install uv`, or the installer on that page):
+project, so install uv first (`brew install uv`, `pipx install uv`, or the installer on that page).
+`bash dev.sh` installs the worker's dependencies and runs it beside core, picking the torch wheels for this
+box and saying why. To do it by hand, pick them the same way:
 
 ```bash
 cd worker
-# torch + demucs + whisperx and the separator zoo (multi-GB). Swap `cpu` for `cu128` on NVIDIA; dev.sh also
-# adds `mlx`, which installs only on Apple Silicon.
-uv sync --frozen --extra cpu --extra ml --extra text --extra ffmpeg --extra audiosep --extra romanize --extra nonlatin --extra translate
+# The torch wheels, as dev.sh picks them: `cu128` on Linux x86_64 when `nvidia-smi -L` sees a GPU, else `cpu`
+# (Apple Silicon gets Metal from the `mlx` extra, which installs nothing elsewhere). Set ENCORE_TORCH_EXTRA to
+# override either way.
+TORCH="${ENCORE_TORCH_EXTRA:-$( [ "$(uname -s)/$(uname -m)" = Linux/x86_64 ] && nvidia-smi -L >/dev/null 2>&1 && echo cu128 || echo cpu )}"
+# torch + demucs + whisperx and the separator zoo (multi-GB).
+uv sync --frozen --extra "$TORCH" --extra ml --extra text --extra ffmpeg --extra audiosep --extra mlx --extra romanize --extra nonlatin --extra translate
 
 # The token file is the one core made on first boot (it logs the path); ENCORE_WORKER_TOKEN, if core has one, wins.
 ENCORE_CORE_URL='ws://localhost:3000/ws?role=worker' \
