@@ -889,7 +889,7 @@ as the same person. There is no email, no password and no signup screen.
   unlinked instead of deleted, so the queue keeps its singer. `forgetPerson` also deletes every
   [night](#your-night) and [saved song](#your-songs) of the person, tonight's included; anything else later keyed on a singer or a person
   must be deleted there too.
-- **Reset phones** (`POST /api/host/people/reset { personId }`, host only, `people:reset`) is the host's way to
+- **Reset phones** (`/admin` → Accounts; `POST /api/host/people/reset { personId }`, host only, `people:reset`) is the host's way to
   clear a kept person when their own phone can't: it does what Delete me does with no night kept (every device
   revoked, every signed-in night ended and its sockets released, the person and every recorded night removed,
   through the same `forgetPerson`), so no old
@@ -976,7 +976,7 @@ rules and `PeopleRepository` the rows.
 - **The idle prune** drops idle devices but keeps a person who has a login.
 - **Nothing secret in logs.** The account code logs nothing, so no password, code or failed username (a password
   typed into the username field is the usual leak) reaches the log.
-- **The reset code** (proposal 30 v2, PR 5) is the recovery with no email. The host, on `/host` → Kept phones →
+- **The reset code** (proposal 30 v2, PR 5) is the recovery with no email. The host, on `/admin` → Accounts →
   **Reset password**, gets a one-time code for a person with a login (`POST /api/host/people/reset-code
   { personId }`, `people:reset`, host only; 404 unknown, 409 no login; `cache-control: no-store`).
   - 8 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no 0/O, 1/I/L; about 39 bits), from `crypto.randomInt`,

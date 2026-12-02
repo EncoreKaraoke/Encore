@@ -173,7 +173,7 @@ test('after a reset, a turn still queued under the name keeps the name until it 
 
 		const host = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
 		await world.becomeHost(host);
-		await host.goto('/host');
+		await host.goto('/admin');
 		await openReset(host, 'Theo');
 		await host.getByRole('button', { name: 'Yes, reset' }).click();
 		await expect(host.getByRole('button', { name: "Reset Theo's phones" })).toHaveCount(0);
@@ -211,9 +211,10 @@ test("the host's Reset phones signs out every phone of a kept person, and they c
 		const copy = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
 		await copy.context().addCookies([{ ...device, sameSite: 'Lax' }]);
 
-		// A guest has no Reset control and the route refuses them.
-		await theo.goto('/host');
-		await expect(theo.getByRole('heading', { name: 'Kept phones' })).toHaveCount(0);
+		// A guest has no Reset control (/admin sends them to unlock) and the route refuses them.
+		await theo.goto('/admin');
+		await expect(theo).toHaveURL(/\/host\?next=/);
+		await expect(theo.getByRole('button', { name: "Reset Theo's phones" })).toHaveCount(0);
 		const refused = await theo.request.post('/api/host/people/reset', { data: { personId: 'anyone' } });
 		expect(refused.status()).toBe(403);
 
@@ -221,8 +222,8 @@ test("the host's Reset phones signs out every phone of a kept person, and they c
 			await browser.newContext({ baseURL: world.baseURL, viewport: { width: 390, height: 844 } })
 		).newPage();
 		await world.becomeHost(host);
-		await host.goto('/host');
-		await expect(host.getByRole('heading', { name: 'Kept phones' })).toBeVisible();
+		await host.goto('/admin');
+		await expect(host.getByRole('heading', { name: 'Accounts' })).toBeVisible();
 		await openReset(host, 'Theo');
 		await expect(host.locator('[role="alertdialog"]')).toContainText('Sign out and forget Theo?');
 		await host.getByRole('button', { name: 'Yes, reset' }).click();
