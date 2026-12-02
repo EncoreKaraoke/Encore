@@ -8,7 +8,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome } from '../../world/actors';
+import { openBrowseFromHome, openQueue } from '../../world/actors';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -46,7 +46,9 @@ test('the TV lobby calls a song "being made" from the tap until it is ready, ali
 
 		const t0 = Date.now();
 		await sing.first().click();
-		await phone.goto('/queue');
+		// Client-side, as a guest's tap is: a reload here would kill the tap's process-then-queue mid-flight on a
+		// loaded host, and no turn would ever exist (#1722).
+		await openQueue(phone);
 		// The stage rides `media:status` only, so a listener socket records it; the window under test is `aligning`.
 		await phone.evaluate(async () => {
 			const w = window as unknown as { __stage?: string };
