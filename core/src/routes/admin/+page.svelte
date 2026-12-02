@@ -289,9 +289,11 @@
 						</Item.Content>
 						<Item.Actions>
 							{#if person.username}
-								<Button variant="outline" onclick={() => issueCode(person)}>
-									Reset<span class="sr-only"> {person.displayName}'s</span> password
-								</Button>
+								<Button
+									variant="outline"
+									aria-label="Reset {person.displayName}'s password"
+									onclick={() => issueCode(person)}>Reset password</Button
+								>
 							{/if}
 							<!-- A reset mark (#1468); its name says whose phones it resets. -->
 							<Button
@@ -511,13 +513,5 @@
 		font-size: var(--ph-text-xl);
 		letter-spacing: 0.2em;
 		color: var(--ink);
-	}
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
 	}
 </style>

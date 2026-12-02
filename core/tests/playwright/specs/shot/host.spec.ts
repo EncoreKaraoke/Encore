@@ -30,12 +30,15 @@ test('host: locked settings, the /host door, and the TV', async ({ world }, test
 	await tv.locator(SEL.tvConnected).first().waitFor({ state: 'attached' });
 	await shoot(tv, 'tv-lobby-1920');
 
-	await both(ana, '/settings', '#host-only', 'settings-guest');
+	// Party settings are anyone's since #1729; only Server shows the host lock to a guest.
+	await both(ana, '/settings', '#rotation', 'settings-guest');
+	await expect(ana.locator('#host-only')).toHaveCount(0);
 	await both(ana, '/settings/server', '#host-only', 'settings-server-guest');
 	await both(ana, '/host', '#host-off', 'host-guest');
 
 	await world.becomeHost(ana);
 	await both(ana, '/host', '#host-on', 'host-host');
 	await both(ana, '/settings', '#rotation', 'settings-host');
+	await both(ana, '/settings/server', '#karaoke', 'settings-server-host');
 	await expect(ana.locator('#host-only')).toHaveCount(0);
 });
