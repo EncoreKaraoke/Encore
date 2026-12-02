@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Icon from '$lib/ui/Icon.svelte';
+	import Icon from './TvIcon.svelte';
 
 	/** The two taps a TV wall can need: one to start the music, one to let it change the key. */
 	interface Props {

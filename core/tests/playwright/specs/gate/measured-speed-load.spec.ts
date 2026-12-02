@@ -221,7 +221,8 @@ const BYTES_BUDGET: Record<string, { css: number; js: number }> = {
 	// / css and /queue css lowered by 200, half of the 422 the TV tokens' move to screens.css freed (#1648).
 	'/': { css: 16_800, js: 125_700 },
 	'/queue': { css: 17_600, js: 125_600 },
-	'/tv': { css: 16_100, js: 91_200 }
+	// /tv js lowered by 1,300, the 1,399 the TV's own icon set freed (#1677), rounded down to 100.
+	'/tv': { css: 16_100, js: 89_900 }
 };
 
 test('CLAIM 13 the CSS and JS each route ships stay under budget', async ({ world, browser }) => {

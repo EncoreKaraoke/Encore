@@ -806,6 +806,12 @@ one path serves a phone button and the stage, and an icon-only control's name li
 target belongs to the button too — shrinking the hit area to the glyph is how a control ends up present and
 unhittable.
 
+**The TV has its own icon set (#1677).** `Icon` imports the whole phone map, so anything under `lib/tv` draws
+through `src/lib/tv/TvIcon.svelte` and `src/lib/ui/tv-icons.ts` instead: only the marks the TV draws (play, flame,
+gift), copied from their phone twins rather than shared, because a shared module became its own chunk that every
+phone route paid for. `tests/unit/lib/tv/tv-icons.test.ts` fails if a TV file imports the phone set or a copy drifts
+from its twin. A new TV mark goes in `tv-icons.ts` (and in `icons.ts` if the phone draws it too).
+
 ### The phone header
 
 Every phone route wears one header, ink on the ground with no surface, as in the Spotlight prototypes
