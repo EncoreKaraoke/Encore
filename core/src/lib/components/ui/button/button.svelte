@@ -3,8 +3,8 @@
 	   `add --overwrite`, and each is pinned by a guard so a reverted edit reds rather than shipping: `transition-all` is
 	   absent from the base (it animates layout and cannot honour Reduce Motion), `size: icon` is `size-tap` because every
 	   registry size is under the 44px floor, the `press` axis, `outline`'s boundary is --control-line rather than the
-	   registry's --line-valued `border-border`/`dark:border-input` (SC 1.4.11), and the role-named variants below. See
-	   docs/FRONTEND.md#shared-components. */
+	   registry's --line-valued `border-border` and dark-scheme `border-input` (SC 1.4.11), no dark-scheme variants at
+	   all (#1641: Encore has one theme), and the role-named variants below. See docs/FRONTEND.md#shared-components. */
 	import { type VariantProps, tv } from 'tailwind-variants';
 	import { cn, type WithElementRef } from '$lib/utils.js';
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
@@ -16,7 +16,7 @@
 		   A DISABLED LINK LOOKS DISABLED: `disabled:` matches only a real <button>, and a link Button is disabled by
 		   dropping its href and setting `aria-disabled` (below), so it kept full ink beside a dimmed Try again and ignored
 		   the tap. Scoped to `a`, because a <button> may carry `aria-disabled` while staying live (the reorder grip). */
-		base: "min-h-tap rounded-md border border-transparent bg-clip-padding text-[length:var(--ph-text-md)] font-medium focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap outline-none select-none no-underline text-inherit disabled:pointer-events-none disabled:opacity-50 [&:is(a)[aria-disabled=true]]:pointer-events-none [&:is(a)[aria-disabled=true]]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+		base: "min-h-tap rounded-md border border-transparent bg-clip-padding text-[length:var(--ph-text-md)] font-medium focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap outline-none select-none no-underline text-inherit disabled:pointer-events-none disabled:opacity-50 [&:is(a)[aria-disabled=true]]:pointer-events-none [&:is(a)[aria-disabled=true]]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 		variants: {
 			variant: {
 				/* THE ONE QUEUEING ACTION, on every SongRow. It used to be two variants — this accent fill for "make karaoke",
@@ -63,26 +63,20 @@
 				   inert pair --card2 under --ink-dim and cancels the base's inherited `disabled:opacity-50`. */
 				default:
 					'bg-primary text-primary-foreground hover:bg-primary/80 disabled:bg-[var(--card2)] disabled:text-[var(--ink-dim)] disabled:opacity-100',
-				/* --control-line replaces the registry's `border-border` AND its `dark:border-input`, both of which resolve to
-				   --line. This variant's only fill is `bg-background` (--bg), which measures 1.14:1 on the --card surfaces it
-				   ships on (ProcessingCard, QueueRow, LyricsReselect, /settings, /admin) — so the fill identifies nothing and
-				   the border is the whole control, the same case as `keycap`. The `dark:` spelling has to go too, not just be
-				   left alongside: `dark:` here is the plain prefers-color-scheme media query (no `.dark` class exists in this
-				   app), so leaving `dark:border-input` would put the boundary back on --line for exactly the devices that ask
-				   for a dark UI. The `bg-input/30` FILLS stay on --input: --input remains aliased to --line because it feeds
-				   fills as well as boundaries, so retargeting the token would be a fill change app-wide rather than a
-				   boundary fix. See docs/FRONTEND.md's --control-line rule. */
+				/* --control-line replaces the registry's --line-valued border: this variant's only fill, `bg-background`, is
+				   1.14:1 on the --card surfaces it ships on, so the border is the whole control, as with `keycap`. See
+				   docs/FRONTEND.md's --control-line rule. */
 				outline:
-					'border-[var(--control-line)] bg-background shadow-xs hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-input/30 dark:hover:bg-input/50',
+					'border-[var(--control-line)] bg-background shadow-xs hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
 				secondary:
 					'bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
 				/* `bg-transparent` is a defect fix, not a preference: the registry's ghost paints only on hover, which assumes
 				   Preflight zeroed `button { background }`. Preflight is off here, so a ghost BUTTON otherwise shows the UA's
 				   mid-grey `buttonface` slab. It belongs on the variant, not a call site. */
 				ghost:
-					'bg-transparent hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50',
+					'bg-transparent hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
 				destructive:
-					'bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40',
+					'bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20',
 				link: 'text-primary underline-offset-4 hover:underline'
 			},
 			size: {

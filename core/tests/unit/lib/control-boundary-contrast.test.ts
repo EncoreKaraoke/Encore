@@ -266,6 +266,19 @@ test('the retargeted Button variants do not also keep a --line-valued border alo
 	expect(code).not.toMatch(/border-border|border-input|border-\[var\(--line\)\]/);
 });
 
+test('no component carries a dark-scheme variant: Encore has one theme (#1641)', () => {
+	// Tailwind's `dark:` compiles to `prefers-color-scheme: dark`, so it would restyle a control by the phone's own
+	// setting. Tailwind scans comments too, so the whole file text is checked, not only the code.
+	const dir = at('src/lib/components/ui');
+	const found: string[] = [];
+	for (const part of readdirSync(dir, { recursive: true }) as string[]) {
+		if (!part.endsWith('.svelte') && !part.endsWith('.ts')) continue;
+		const hits = readFileSync(`${dir}/${part}`, 'utf8').match(/(?<![\w-])dark:[a-z[]/g);
+		if (hits) found.push(`${part} (${hits.length})`);
+	}
+	expect(found).toEqual([]);
+});
+
 test('tailwind-merge drops the base `border-transparent` for the variant boundary', () => {
 	// LOAD-BEARING, and not obvious from the source: Tailwind emits `.border-transparent` AFTER
 	// `.border-[var(--control-line)]` in the built sheet, and both are one class. So the variant wins only
