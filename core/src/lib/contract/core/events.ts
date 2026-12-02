@@ -293,6 +293,7 @@ export type WorkerMessage =
 			demucsJobs?: unknown;
 			asrCompute?: unknown;
 			warmup?: unknown;
+			warmSeparator?: unknown;
 			handSet?: unknown;
 			/** What the worker knows is broken or off at boot (proposal 39). UNTRUSTED: `workerNotes` keeps the
 			 *  well-shaped entries. */
@@ -425,6 +426,8 @@ export interface WorkerProfile {
 	asrCompute?: string;
 	/** Whether the worker loads its models right after boot. */
 	warmup?: boolean;
+	/** Whether torch demucs stays loaded between songs, so a stems attempt skips the model load. */
+	warmSeparator?: boolean;
 	/** Which `PROFILE_SETTINGS` were set by hand; the rest were picked at boot. Absent from a worker too old
 	 *  to say, which is not the same as "all picked". */
 	handSet?: ProfileSetting[];
@@ -439,13 +442,15 @@ export const PROFILE_SETTINGS = [
 	'demucsJobs',
 	'concurrency',
 	'asrCompute',
-	'warmup'
+	'warmup',
+	'warmSeparator'
 ] as const;
 export type ProfileSetting = (typeof PROFILE_SETTINGS)[number];
 
 /** The ones the worker picks from its hardware when not set by hand; any other keeps a fixed default. A
  *  worker change that makes a setting pick itself adds it here (demucsJobs: one per 8 cores, #1284;
- *  concurrency from cores and RAM, warmup from free RAM and disk, vadThreads from cores, proposal 40). */
+ *  concurrency from cores and RAM, warmup from free RAM and disk, vadThreads from cores, proposal 40; the warm
+ *  separator from the device and free RAM). */
 export const PICKED_AT_BOOT: readonly ProfileSetting[] = [
 	'device',
 	'backend',
@@ -454,7 +459,8 @@ export const PICKED_AT_BOOT: readonly ProfileSetting[] = [
 	'demucsJobs',
 	'concurrency',
 	'asrCompute',
-	'warmup'
+	'warmup',
+	'warmSeparator'
 ];
 
 /** Mirrors the worker's `config.ASR_COMPUTE_TYPES`; anything else is dropped. */

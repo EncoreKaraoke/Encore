@@ -1,0 +1,1 @@
+ALTER TABLE `job_attempts` ADD `warm_separator` integer;

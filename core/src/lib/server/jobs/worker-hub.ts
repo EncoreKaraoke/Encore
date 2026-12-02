@@ -244,6 +244,7 @@ export function workerProfile(
 			| 'concurrency'
 			| 'asrCompute'
 			| 'warmup'
+			| 'warmSeparator'
 			| 'handSet',
 			unknown
 		>
@@ -258,6 +259,7 @@ export function workerProfile(
 	if (isCount(msg.concurrency)) out.concurrency = msg.concurrency;
 	if ((ASR_COMPUTE_TYPES as readonly unknown[]).includes(msg.asrCompute)) out.asrCompute = msg.asrCompute as string;
 	if (typeof msg.warmup === 'boolean') out.warmup = msg.warmup;
+	if (typeof msg.warmSeparator === 'boolean') out.warmSeparator = msg.warmSeparator;
 	// Known names only, once each and in one order, so the stored list is short and can be shown as is.
 	const handSet = msg.handSet;
 	if (Array.isArray(handSet) && handSet.length <= 32)
@@ -1282,6 +1284,7 @@ export class WorkerHub {
 				concurrency: profile.concurrency ?? null,
 				demucsJobs: compute.demucsJobs ?? null,
 				asrCompute: compute.asrCompute ?? null,
+				warmSeparator: compute.warmSeparator ?? null,
 				handSet: profile.handSet?.join(',') ?? null,
 				engine: params.engine ?? null,
 				model: params.model ?? null,

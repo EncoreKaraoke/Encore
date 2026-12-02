@@ -31,6 +31,7 @@ export interface AuditAttempt {
 		vadThreads: string | null;
 		concurrency: string | null;
 		demucsJobs: string | null;
+		warmSeparator: string | null;
 		asrModel: string | null;
 		asrCompute: string | null;
 		syncMode: string | null;
@@ -108,6 +109,7 @@ export function toAudit(a: JobAttempt): AuditAttempt {
 			vadThreads: a.vadThreads == null ? null : String(a.vadThreads),
 			concurrency: a.concurrency == null ? null : String(a.concurrency),
 			demucsJobs: a.demucsJobs == null ? null : String(a.demucsJobs),
+			warmSeparator: a.warmSeparator == null ? null : a.warmSeparator ? 'on' : 'off',
 			asrModel: a.asrModel,
 			asrCompute: a.asrCompute,
 			syncMode: a.syncMode
