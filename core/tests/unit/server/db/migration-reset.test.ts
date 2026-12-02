@@ -9,6 +9,7 @@ import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { openDb } from '$lib/server/db/index';
 import { PreResetDatabaseError, preResetMessage, runMigrations } from '$lib/server/db/migrate';
+import { IN_CONTAINER } from '$lib/server/in-container';
 import * as schema from '$lib/server/db/schema';
 
 const DRIZZLE = join(import.meta.dir, '..', '..', '..', '..', 'drizzle');
@@ -82,10 +83,8 @@ test('a database from before the reset is refused with the way out, and left exa
 			error = e;
 		}
 		expect(error).toBeInstanceOf(PreResetDatabaseError);
-		expect((error as Error).message).toBe(
-			`This database was made before Encore's migration reset, so this version can't open it. ` +
-				`Delete the data folder (${realpathSync(dir)}) and start Encore again to begin fresh.`
-		);
+		// The folder it names depends on where the suite runs: the host folder inside a container (CI), else this one.
+		expect((error as Error).message).toBe(preResetMessage(join(realpathSync(dir), 'encore.sqlite'), IN_CONTAINER));
 		const tables = boot.sqlite.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all();
 		boot.sqlite.close();
 
