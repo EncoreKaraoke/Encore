@@ -14,6 +14,7 @@
 	import { nextVideoSrc } from './video-src';
 	import { transportFor, slotHoldsSong, songToken } from './transport';
 	import { PitchShiftGraph, needsShift } from './pitch-shift';
+	import { heardSec } from './audio-latency';
 	import { MixPendingWatch, StallWatchdog, STALL_TICK_MS, unansweredPlayIsAutoplay } from './stall-watchdog';
 	import {
 		clientNow,
@@ -753,7 +754,8 @@
 				// A resume is pending on the playing slot (a reload's first `timeupdate` reads 0 before `canplay` seeks it
 				// back): saying 0 would flip the lyrics and send the room a position it never had.
 				if (resumeTarget !== undefined) return;
-				if (master) onposition?.(master.currentTime, master.duration);
+				// What the room HEARS: a routed graph plays behind the element's clock by its output latency (#1768).
+				if (master) onposition?.(heardSec(master.currentTime, masterGraph?.outputDelaySec ?? 0), master.duration);
 			}}
 		></audio>
 	{/if}

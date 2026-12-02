@@ -5,6 +5,7 @@
 // THE TRAP THE WHOLE LIFECYCLE IS SHAPED BY: a MediaElementAudioSourceNode is a PERMANENT capture, and a context
 // built without user activation stays suspended, so getting the order wrong costs the room ALL its audio rather
 // than just the shift. See docs/FRONTEND.md#the-pitch-shift-graph.
+import { outputDelaySec, tvAudioContextOptions } from './audio-latency';
 
 // Playback-speed ratio for a semitone shift. Returns EXACTLY 1 at 0, so every "ratio === 1 means bypass" check is
 // bit-exact rather than a 0.9999999 that keeps the graph doing needless work.
@@ -404,7 +405,7 @@ export class PitchShiftGraph {
 				this.degraded = true;
 				return;
 			}
-			this.ctx = new Ctor();
+			this.ctx = new Ctor(tvAudioContextOptions());
 			// On a TV wall the gesture may never come, so resume() can reject or stay suspended — and on some
 			// engines it does neither: the promise simply NEVER SETTLES. That is the worst of the three, because
 			// this whole build is awaited by the caller that decides whether to commit a src, so a hang here costs
@@ -529,6 +530,11 @@ export class PitchShiftGraph {
 	/** True once audio is flowing through WebAudio. */
 	get isRouted(): boolean {
 		return this.routed;
+	}
+
+	/** Seconds the graph adds after the element's clock; 0 while the element still plays natively. */
+	get outputDelaySec(): number {
+		return this.routed ? outputDelaySec(this.ctx) : 0;
 	}
 
 	// Safe to call unconditionally: remembered in `desiredGain` and applied when the graph is built. Once routed,
