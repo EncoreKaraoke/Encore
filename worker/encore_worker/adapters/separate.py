@@ -13,6 +13,8 @@ from __future__ import annotations
 import os
 import shutil
 import sys
+import tempfile
+import wave
 from dataclasses import dataclass
 from typing import Any
 
@@ -74,6 +76,9 @@ class Stems:
 #: because loading the model prints nothing. Only torch demucs: demucs-mlx and bs-roformer-infer have not
 #: been seen to print steadily, so they keep `run`'s wall-clock deadline alone.
 DEMUCS_IDLE_SEC = 300.0
+#: Silence the boot separates to start the warm child: htdemucs cuts ~7.8 s segments, so 32 s is a chunk for
+#: each of up to 4 pool workers (`_MAX_DEMUCS_JOBS`).
+WARM_START_SEC = 32.0
 
 
 def demucs_argv(
@@ -95,6 +100,9 @@ def demucs_argv(
         "-n",
         model,
         "--two-stems=vocals",
+        # demucs's default pads by a RANDOM offset, so stems differed every run; 0 repeats them (#1748).
+        "--shifts",
+        "0",
         "-d",
         device,
         "-j",
@@ -158,10 +166,12 @@ class TorchDemucs:
     def separate(self, input_wav: str, out_dir: str, *, on_progress: ProgressSink | None = None) -> Stems:
         argv = demucs_argv(input_wav, out_dir, self._model, device=self._device, jobs=self._jobs)
         env = thread_env(self._threads)
-        # `argv[3:]` is demucs.separate's own: the warm child is already `python -m demucs_pool`.
+        # `argv[3:]` is demucs.separate's own: the warm child is already `python -m demucs_pool`. NOT keyed
+        # on `-j`: the child keeps one pool per `-j` (`demucs_pool.serve`), so a song alone (`-j 4`) and one
+        # beside another job (`-j 2`) share it rather than respawning it at every switch (#1753).
         warm = self._warm and demucs_warm.separate(
             argv[3:],
-            key=(self._model, str(self._jobs), str(self._threads)),
+            key=(self._model, str(self._threads)),
             env=env,
             on_progress=on_progress,
             idle_sec=DEMUCS_IDLE_SEC,
@@ -176,6 +186,30 @@ class TorchDemucs:
         from demucs.pretrained import get_model  # noqa: PLC0415 - lazy, as every ML import here
 
         get_model(self._model)
+
+    def start_warm(self, seconds: float = WARM_START_SEC) -> bool:
+        """Start the warm child now, model and `-j` pool loaded, so the first song is not the cold one
+        (#1753): separate `seconds` of silence on it, a chunk for every pool worker (demucs spawns them as
+        chunks arrive). False when warm is off or the child is out with a job."""
+        if not self._warm:
+            return False
+        with tempfile.TemporaryDirectory(prefix="encore-warm-") as scratch:
+            silence = os.path.join(scratch, "silence.wav")
+            with wave.open(silence, "wb") as out:
+                out.setnchannels(2)
+                out.setsampwidth(2)
+                out.setframerate(44100)
+                # +1/-1 LSB (~-90 dB), not zeros: demucs normalises by the input's spread and asserts on
+                # digital silence, while hiss at this level separated cleanly.
+                out.writeframes(b"\x01\x00\xff\xff" * int(seconds * 44100))
+            argv = demucs_argv(silence, scratch, self._model, device=self._device, jobs=self._jobs)
+            return demucs_warm.separate(
+                argv[3:],
+                key=(self._model, str(self._threads)),
+                env=thread_env(self._threads),
+                on_progress=None,
+                idle_sec=DEMUCS_IDLE_SEC,
+            )
 
 
 # ── demucs-mlx ───────────────────────────────────────────────────────────────────────────────────

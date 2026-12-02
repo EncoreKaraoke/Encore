@@ -164,8 +164,8 @@ class Config:
     #: SCRATCH container a separator writes, which no setting controls (docs/arch/05-worker.md §2.5).
     publish_stem_format: str = "flac"
     #: FLAC compression level: the size/CPU knee, and decode-cheap, which is what a browser starting playback
-    #: in a room pays for.
-    flac_level: int = 8
+    #: in a room pays for. 5, not 8: the same samples, encoded ~45% faster for ~1% more bytes (#1754).
+    flac_level: int = 5
     #: No outbound internet. Skips the lyrics provider rather than paying its timeout per song; captions and
     #: ASR still work, so an offline room still gets lyrics from what it can hear.
     offline: bool = False
@@ -281,7 +281,7 @@ class Config:
             # A FALLBACK only: core announces the live value at handshake and that wins. This exists so a
             # worker started against an older core, which announces nothing, still publishes something.
             publish_stem_format=text("ENCORE_PUBLISH_STEM_FORMAT", "flac").lstrip(".").lower(),
-            flac_level=_positive_int(src, "ENCORE_FLAC_LEVEL", 8),
+            flac_level=_positive_int(src, "ENCORE_FLAC_LEVEL", 5),
             offline=_flag(src, "ENCORE_OFFLINE"),
             save_music_videos=_flag(src, "ENCORE_SAVE_MUSIC_VIDEOS"),
             lrcmux_url=text("ENCORE_LRCMUX_URL", "https://api.lrcmux.dev"),

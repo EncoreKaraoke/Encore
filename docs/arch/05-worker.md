@@ -250,7 +250,7 @@ not see.
 | ------ | --- |
 | **FLAC, not AAC** | the reason is **sync**, not fidelity: an AAC-in-m4a encoder adds priming samples, so the instrumental and the vocals would decode to starts a few milliseconds apart. Two stems that must stay sample-aligned cannot go through a codec that shifts one of them |
 | `s16` sample format | transparent here, because the signal originated as a lossy 48 kHz stream, and it halves the bytes of `s32` |
-| compression level 8 | the size/CPU knee, and cheap to **decode**, which is what matters for a browser starting playback in a room |
+| compression level 5 | the size/CPU knee, and cheap to **decode**, which is what matters for a browser starting playback in a room. Lossless at any level; 5 encodes ~45% faster than 8 for ~1% more bytes (#1754) |
 | `-f` always declared | ffmpeg infers its muxer from the output filename's extension, and these write to a temp sibling whose suffix maps to no container. Without it ffmpeg aborts before encoding a frame — and the failure was every room silently falling back to a two-element guide |
 | channel order is the contract | the TV's splitter splits by channel **index**, so instrumental-front / vocals-back is what it relies on. Spelled out rather than left to a default, because the failure is inaudible in review and unmistakable in a room: vocals arriving at the instrumental's gain |
 

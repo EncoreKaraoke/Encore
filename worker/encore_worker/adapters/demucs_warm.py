@@ -2,7 +2,8 @@
 
 It pays a cold separation's start-up (process, model, `-j` pool workers) once. At most ONE is kept, only while
 nobody is using it: a job that finds it busy runs today's cold child. It is retired after `RECYCLE_SONGS`
-songs, `IDLE_SEC` unused, a failure, stop or stall, a different model/`-j`/threads, or tight free RAM. Each
+songs, `IDLE_SEC` unused, a failure, stop or stall, a different key, or tight free RAM. The caller's key is
+(model, threads), not `-j`: the child keeps a pool per `-j` (#1753). The boot starts one (`start_warm`). Each
 song keeps `cli.run`'s cancel, idle and deadline rules. docs/arch/05-worker.md §9.3 has the measurements.
 """
 

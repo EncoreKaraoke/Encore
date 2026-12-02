@@ -367,6 +367,21 @@ async def main() -> None:
         if profile.measure_vad and isinstance(adapters.transcriber, ml.WhisperTranscriber):
             # After the whisper step, which loads the VAD this times.
             steps.append(("voice detection threads", lambda: _measure_vad(adapters, profile)))
+        if warm and isinstance(separator, separate.TorchDemucs):
+            # Last, so its CPU skews no timing above. Sized for a song ALONE, the first pick of an evening;
+            # the 2-at-once pool is added to the same child when it is first asked for (#1753).
+            lone = separate.TorchDemucs(
+                model=separator.model,
+                device=device,
+                jobs=profile.demucs_share(1),
+                threads=profile.separator_share(1),
+                warm=True,
+            )
+
+            def start_separator() -> None:
+                lone.start_warm()
+
+            steps.append(("warm separator", start_separator))
         background.append(asyncio.create_task(asyncio.to_thread(_warm_up, steps)))
     try:
         await client.serve_forever()

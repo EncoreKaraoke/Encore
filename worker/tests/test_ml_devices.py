@@ -241,6 +241,40 @@ def test_audio_ffmpeg_will_not_decode_is_a_machinery_fault(monkeypatch: pytest.M
     assert raised.value.retryable is True and "Invalid data" in str(raised.value)
 
 
+def test_one_file_is_decoded_once_until_it_changes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """An align job read the same stem through ffmpeg up to five times (#1755): a second ask is the cached
+    signal; a replaced file (a stems upgrade lands by `os.replace`, a new inode) is decoded again."""
+    import os
+
+    from encore_worker.adapters import ml
+
+    decoded: list[str] = []
+
+    def load(path: str) -> object:
+        decoded.append(path)
+        return object()
+
+    fake_whisperx(monkeypatch, load_audio=load)
+    stem = tmp_path / "vocals.flac"
+    stem.write_bytes(b"one")
+    first = ml.load_audio_mono_16k(str(stem))
+    assert ml.load_audio_mono_16k(str(stem)) is first
+    assert len(decoded) == 1
+    (tmp_path / "new.flac").write_bytes(b"two!")
+    os.replace(tmp_path / "new.flac", stem)
+    assert ml.load_audio_mono_16k(str(stem)) is not first
+    assert len(decoded) == 2
+    for i in range(ml._EMISSION_CACHE_SIZE + 2):
+        (tmp_path / f"{i}.flac").write_bytes(b"x" * (i + 1))
+        ml.load_audio_mono_16k(str(tmp_path / f"{i}.flac"))
+    assert len(ml._AUDIO_16K) == ml._EMISSION_CACHE_SIZE, "bounded like the emission matrices"
+    ml.clear_cache()
+    assert not ml._AUDIO_16K
+    ml.load_audio_mono_16k("/media/none/vocals.flac")
+    ml.load_audio_mono_16k("/media/none/vocals.flac")
+    assert decoded[-2:] == ["/media/none/vocals.flac"] * 2, "a file that cannot be stat'ed is never cached"
+
+
 def test_a_ctc_kernel_that_is_gone_is_a_non_retryable_machinery_fault(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
