@@ -168,10 +168,11 @@ it('server.ts turns a screen too many away at open and takes drift from copies o
 	expect(pub).toContain('announceSeat(tvSeats.boundary(app.activeRoomId));');
 });
 
-it('/api/screens is host only, and a mid-song "make this the TV" is refused', () => {
+it('/api/screens is anyone joined, removing one is the host only, and a mid-song "make this the TV" is refused', () => {
 	const route = read('src/routes/api/screens/+server.ts');
-	expect(route.match(/can\(\{ host: isHost\(cookies\) \}, 'screens:manage'\)/g)?.length).toBe(2);
-	expect(read('src/lib/server/capabilities.ts')).toMatch(/HOST_ONLY[\s\S]*'screens:manage'/);
+	expect(route.match(/can\(actorOf\(cookies\), 'screens:manage'\)|can\(actor, 'screens:manage'\)/g)?.length).toBe(2);
+	expect(route).toContain("can(actor, 'screens:remove')");
+	expect(read('src/lib/server/capabilities.ts')).toMatch(/HOST_ONLY[\s\S]*'screens:remove'/);
 	const server = read('server.ts');
 	expect(server.split('makeTv: (id) => {')[1]!.split('}')[0]).toContain(
 		"if (app.screens!.midSong()) return 'mid-song';"

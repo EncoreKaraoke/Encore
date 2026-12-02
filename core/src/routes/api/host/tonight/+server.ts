@@ -1,15 +1,14 @@
-// POST /api/host/tonight -> the host's "Show the night": the room's recap plays on the TV. Host only, and only between
+// POST /api/host/tonight -> "Show the night": the room's recap plays on the TV. Anyone joined, and only between
 // songs. See docs/SERVER.md#tonight.
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { can } from '$lib/server/capabilities';
-import { isHost } from '$lib/server/host-gate';
+import { actorOf } from '$lib/server/host-gate';
 import { tonightFor } from '$lib/server/nights/service';
 
 export const POST: RequestHandler = async ({ cookies }) => {
-	if (!can({ host: isHost(cookies) }, 'night:show'))
-		return json({ error: 'only the host can show the night' }, { status: 403 });
+	if (!can(actorOf(cookies), 'night:show')) return json({ error: 'join the room to show the night' }, { status: 403 });
 	const app = getApp();
 	// Never over a song or ahead of one waiting: the room is watching the stage then.
 	if (app.state.playback.currentEntryId || app.state.entries.some((e) => e.status !== 'done'))

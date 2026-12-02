@@ -9,8 +9,10 @@ export type Capability =
 	| 'queue:remove-any'
 	/** Reorder someone else's queue entry. */
 	| 'queue:reorder-any'
-	/** Change this room's own policy (pacing, quality ceiling, grace window). */
+	/** Change this room's Party settings: turns, sound, the TV and lyrics. */
 	| 'settings:write-room'
+	/** Change this room's quality ceiling, a processing setting. */
+	| 'settings:write-processing'
 	/** Change deployment-wide separator and process policy, and the join address. */
 	| 'settings:write-global'
 	/** Read /api/metrics in full (its CSV and the details a guest's view withholds), a song's history on /metrics/*
@@ -22,8 +24,10 @@ export type Capability =
 	| 'media:edit'
 	/** Reset a kept person's phones: sign out every one and forget the person (docs/SERVER.md#kept-people). */
 	| 'people:reset'
-	/** See, name and remove the room's screens, and make one the TV, on the Screens page. */
+	/** See and name the room's screens, choose what each shows, and make one the TV, on the Screens page. */
 	| 'screens:manage'
+	/** Remove a screen from the room. */
+	| 'screens:remove'
 	/** Play the room's night on the TV ("Show the night"). */
 	| 'night:show'
 	/** Read Ready for tonight, ask the machines to check again, and play its test sound on the TV. */
@@ -33,17 +37,17 @@ export type Capability =
 	/** Remove anyone from the room, someone here included. */
 	| 'people:remove-any';
 
+/** The Server side of the settings split (proposal 30 v2): processing, the library, accounts and the network.
+ *  Everything else is the Party's, open to anyone joined. */
 const HOST_ONLY: ReadonlySet<Capability> = new Set([
-	'night:show',
-	'ready:check',
-	'settings:write-room',
+	'settings:write-processing',
 	'settings:write-global',
 	'operator:read',
 	'media:delete',
 	'media:edit',
 	'people:reset',
 	'people:remove-any',
-	'screens:manage'
+	'screens:remove'
 ]);
 
 export interface Actor {
@@ -53,8 +57,10 @@ export interface Actor {
 	host?: boolean;
 }
 
-/** Whether `actor` may do `capability`. Host-only capabilities need the host session and nothing else, so an unjoined host phone can still open the operator pages. */
+/** Whether `actor` may do `capability`. The host may do everything, joined or not, so an unjoined host phone can still
+ *  open every page; anyone else needs to be joined, and never gets a host-only capability. */
 export function can(actor: Actor | null | undefined, capability: Capability): boolean {
-	if (HOST_ONLY.has(capability)) return actor?.host === true;
+	if (actor?.host === true) return true;
+	if (HOST_ONLY.has(capability)) return false;
 	return Boolean(actor?.singerId);
 }

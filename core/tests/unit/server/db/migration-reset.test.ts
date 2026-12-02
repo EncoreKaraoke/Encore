@@ -19,8 +19,12 @@ function tempDir(): string {
 	return mkdtempSync(join(tmpdir(), 'encore-reset-'));
 }
 
-test('the migrations folder is the one baseline', () => {
-	expect(readdirSync(DRIZZLE).filter((f) => f.endsWith('.sql'))).toEqual(['0000_baseline.sql']);
+test('the migrations start from the one baseline', () => {
+	expect(
+		readdirSync(DRIZZLE)
+			.filter((f) => f.endsWith('.sql'))
+			.sort()[0]
+	).toBe('0000_baseline.sql');
 	const sql = readFileSync(join(DRIZZLE, '0000_baseline.sql'), 'utf8');
 	expect(sql).not.toMatch(/\b(ALTER|INSERT|UPDATE|DELETE)\b/);
 });

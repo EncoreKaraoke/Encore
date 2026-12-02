@@ -56,10 +56,10 @@
 	interface Props {
 		data: {
 			settings: EffectiveSettings;
-			/** Null for the host; anyone else reads this scope without moving it. */
-			locked: { hostLink: string } | null;
-			/** The host's Ready for tonight count: green rows, red rows, all rows. Null for anyone else. */
-			ready: { green: number; red: number; total: number } | null;
+			/** The Party changes this scope; only the host changes its one Server control, the quality ceiling. */
+			host: boolean;
+			/** Ready for tonight's count: green rows, red rows, all rows. */
+			ready: { green: number; red: number; total: number };
 		};
 	}
 	let { data }: Props = $props();
@@ -117,16 +117,11 @@
 </script>
 
 <!-- Back to the Sing tab, which holds this scope's one door: the gear in its topbar. -->
-<SettingsScope
-	scope={SETTINGS_SCOPES.room}
-	back={{ href: '/', label: 'Back' }}
-	failed={writes.failed}
-	locked={data.locked}
->
+<SettingsScope scope={SETTINGS_SCOPES.room} back={{ href: '/', label: 'Back' }} failed={writes.failed}>
 	<!-- FLAT SECTIONS ON THE GROUND (#1159, option A), drawn by the shell's row rules. Level 2 because PageHeader owns
 		the single h1. -->
-	<!-- FIRST, for the host only (proposal 39): the one check before guests arrive, so it is this screen's one lit
-		surface, drawn in the idle Spotlight look. A link, so it cannot be a <Spotlight> section. -->
+	<!-- FIRST (proposal 39): the one check before guests arrive, so it is this screen's one lit surface, drawn in the
+		idle Spotlight look. A link, so it cannot be a <Spotlight> section. -->
 	{#if data.ready}
 		{@const { green, total, red } = data.ready}
 		<!-- A checklist mark and a count badge (#1468): green rows of all, red if any row is, amber until all are green. -->
@@ -228,8 +223,14 @@
 
 			<!-- LAST IN SOUND, because it is how the music is made, not how loud: two sections cannot both be "Sound".
 				`capAboveDefault`'s line below carries the cross-scope relation to the machine scope. -->
+			<!-- Processing, so the Server side of the split: locked, with the lock the Server door wears, for anyone but
+				the host. -->
 			<div class="pick">
-				<Field.Label for="quality-ceiling">Quality</Field.Label>
+				<Field.Label for="quality-ceiling"
+					><span style:display="inline-flex" style:align-items="center" style:gap="var(--step-4)"
+						>{#if !data.host}<Icon name="lock" /><span class="vh">Host only: </span>{/if}<span>Quality</span></span
+					></Field.Label
+				>
 				{#if capAboveDefault}
 					<Badge variant="warn"
 						><span aria-hidden="true">No effect</span><span class="vh"
@@ -240,6 +241,7 @@
 				<!-- The option VALUE is a `qualityRank`, and the empty option is null = no cap. -->
 				<NativeSelect
 					id="quality-ceiling"
+					disabled={!data.host}
 					value={settings.room.maxQualityRank ?? ''}
 					onchange={(e) =>
 						onroom({
@@ -486,8 +488,8 @@
 		</Collapsible.Root>
 	</section>
 
-	<!-- THE DOORS, one hairline list, outside the inert panel so a guest can open every one (#1586). Every settings
-		scope must reach the others, so the machine and You doors both stay. -->
+	<!-- THE DOORS, one hairline list (#1586). Every settings scope must reach the others, so the machine and You doors
+		both stay; the machine's wears a lock for anyone but the host, as the Server side of the split. -->
 	{#snippet doors()}
 		<div class="rows doors">
 			<a class="door" href={resolve('/stats')}>
@@ -497,17 +499,17 @@
 				<Icon name="clock" /><span>Processing stats</span><Icon name="chevron-right" />
 			</a>
 			<a class="door" href={resolve(SETTINGS_SCOPES.server.href)}>
-				<Icon name="gear" /><span>{SETTINGS_SCOPES.server.label}</span><Icon name="chevron-right" />
+				<Icon name={data.host ? 'gear' : 'lock'} /><span>{SETTINGS_SCOPES.server.label}</span><Icon
+					name="chevron-right"
+				/>
 			</a>
 			<a class="door" href={resolve('/settings/people')}>
 				<Icon name="users" /><span>People</span><Icon name="chevron-right" />
 			</a>
-			<!-- The host's door to every /tv open in this room (proposal 34). A guest has no use for it, so it is not shown. -->
-			{#if !data.locked}
-				<a class="door" href={resolve('/settings/screens')}>
-					<Icon name="play" /><span>Screens</span><Icon name="chevron-right" />
-				</a>
-			{/if}
+			<!-- Every /tv open in this room (proposal 34). -->
+			<a class="door" href={resolve('/settings/screens')}>
+				<Icon name="play" /><span>Screens</span><Icon name="chevron-right" />
+			</a>
 			<a class="door" href={resolve(SETTINGS_SCOPES.you.href)}>
 				<Icon name="mic" /><span>{SETTINGS_SCOPES.you.label}</span><Icon name="chevron-right" />
 			</a>

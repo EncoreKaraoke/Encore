@@ -5,7 +5,8 @@
 //   * A TV whose sound is locked: the test sound shows the tap hint on the TV now, before guests, and the tap turns
 //     the Sound row green.
 //   * A lyrics check that never answers reads "Didn't answer", never green.
-//   * A guest is refused the page and every route.
+//   * A Party page since the settings split: a guest opens it from the room scope; a visitor who never joined is
+//     sent to join, and refused every route.
 // Frames at 390 and 320 go to the test's output folder for the PR.
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
@@ -142,13 +143,22 @@ test('a lyrics check that never answers reads "Didn\'t answer", never green', as
 	}
 });
 
-test('a guest is refused the page and every route', async ({ world }) => {
+test('a guest opens it from the party settings; a visitor who never joined is sent to join and refused', async ({
+	world,
+	browser
+}) => {
 	const guest = await world.openPhone('Bo');
-	await guest.goto('/settings/ready');
-	await expect(guest).toHaveURL(/\/host\?next=/);
 	await guest.goto('/settings');
-	await expect(guest.getByRole('link', { name: 'Ready for tonight' })).toHaveCount(0);
-	expect((await guest.request.get('/api/host/ready')).status()).toBe(403);
-	expect((await guest.request.post('/api/host/ready/recheck')).status()).toBe(403);
-	expect((await guest.request.post('/api/host/ready/chime')).status()).toBe(403);
+	await guest.getByRole('link', { name: /Ready for tonight/ }).click();
+	await expect(guest).toHaveURL(/\/settings\/ready$/);
+	expect((await guest.request.get('/api/host/ready')).status()).toBe(200);
+
+	const ctx = await browser.newContext({ baseURL: world.baseURL });
+	const stranger = await ctx.newPage();
+	await stranger.goto('/settings/ready');
+	await expect(stranger).toHaveURL(/\/\?next=/);
+	expect((await stranger.request.get('/api/host/ready')).status()).toBe(403);
+	expect((await stranger.request.post('/api/host/ready/recheck')).status()).toBe(403);
+	expect((await stranger.request.post('/api/host/ready/chime')).status()).toBe(403);
+	await ctx.close();
 });

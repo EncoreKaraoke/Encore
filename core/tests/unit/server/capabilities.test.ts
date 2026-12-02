@@ -1,11 +1,22 @@
-// The capability gate. A joined singer runs the party; only the host runs the machine.
+// The capability gate, split as proposal 30 v2 does Settings: a joined singer runs the Party; only the host runs the
+// Server (processing, the library, accounts, the network).
 import { test, expect } from 'bun:test';
 import { can, type Capability } from '$lib/server/capabilities';
 
-const PARTY: Capability[] = ['player:control', 'queue:remove-any', 'queue:reorder-any', 'people:remove-away'];
-const HOST: Capability[] = [
+const PARTY: Capability[] = [
+	'player:control',
+	'queue:remove-any',
+	'queue:reorder-any',
+	'people:remove-away',
 	'settings:write-room',
+	'screens:manage',
+	'ready:check',
+	'night:show'
+];
+const HOST: Capability[] = [
+	'settings:write-processing',
 	'settings:write-global',
+	'screens:remove',
 	'operator:read',
 	'media:delete',
 	'media:edit',
@@ -22,8 +33,8 @@ test('a joined singer holds no host capability', () => {
 	for (const cap of HOST) expect(can({ singerId: 's1' }, cap)).toBe(false);
 });
 
-test('the host holds every host capability, joined or not', () => {
-	for (const cap of HOST) {
+test('the host holds every capability, joined or not', () => {
+	for (const cap of ALL) {
 		expect(can({ host: true }, cap)).toBe(true);
 		expect(can({ host: true, singerId: 's1' }, cap)).toBe(true);
 	}
@@ -56,9 +67,10 @@ test('Q2 — live guide/pitch/range controls stay open to anyone (player:control
 	expect(can(anySinger, 'player:control')).toBe(true);
 });
 
-test('Q3 — settings, both scopes, are the host only (proposal 30)', () => {
+test('Q3 — Party settings are any joined singer’s; the quality ceiling and the machine are the host’s', () => {
+	expect(can(anySinger, 'settings:write-room')).toBe(true);
+	expect(can(anySinger, 'settings:write-processing')).toBe(false);
 	expect(can(anySinger, 'settings:write-global')).toBe(false);
-	expect(can(anySinger, 'settings:write-room')).toBe(false);
 });
 
 test('Q4 — cross-singer reorder stays open to everyone (queue:reorder-any)', () => {

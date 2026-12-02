@@ -10,7 +10,7 @@
 	import { BACKDROP_CHOICES, SONG_COLOUR_SOURCES, backdropChoice } from '$lib/backdrop-choices';
 	import { TV_VISUALIZERS, type EffectiveSettings, type TvBackgroundStyle, type TvVisualizerId } from '$lib/contract';
 
-	let { data }: { data: { settings: EffectiveSettings; locked: { hostLink: string } | null } } = $props();
+	let { data }: { data: { settings: EffectiveSettings } } = $props();
 
 	const scope: SettingsScopeInfo = { ...SETTINGS_SCOPES.room, label: 'Behind the lyrics', href: '/settings/behind' };
 	const writes = createSettingsWrites(() => data.settings);
@@ -23,12 +23,7 @@
 	const choose = (id: TvBackgroundStyle) => id !== choice && onroom({ tvBackgroundStyle: id });
 </script>
 
-<SettingsScope
-	scope={scope}
-	back={{ href: '/settings', label: 'Back to the party' }}
-	failed={writes.failed}
-	locked={data.locked}
->
+<SettingsScope scope={scope} back={{ href: '/settings', label: 'Back to the party' }} failed={writes.failed}>
 	<section class="settings-section" aria-label="Behind the lyrics">
 		<div class="choices" role="group" aria-label="Behind the lyrics" id="tv-background">
 			{#each BACKDROP_CHOICES as c (c.id)}

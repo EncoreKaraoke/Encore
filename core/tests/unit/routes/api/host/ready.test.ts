@@ -278,16 +278,23 @@ test('the host reads the rows from live state, and no secret or path rides the a
 	expect(text).not.toContain(root);
 });
 
-test('a guest, a TV cookie and no cookie are refused every ready route', async () => {
-	const { app, sent, chimes } = installApp();
-	const guest = app.singers.create('Ana', '#ff0000', 0, 'room-1');
-	for (const cookies of [jar({ [SESSION_COOKIE]: guest.sessionToken }), jar({ encore_tv: 'x' }), jar()]) {
+test('a TV cookie and no cookie are refused every ready route', async () => {
+	const { sent, chimes } = installApp();
+	for (const cookies of [jar({ encore_tv: 'x' }), jar()]) {
 		expect((await getReady(event('/api/host/ready', 'GET', cookies))).status).toBe(403);
 		expect((await recheckReady(event('/api/host/ready/recheck', 'POST', cookies))).status).toBe(403);
 		expect((await chimeReady(event('/api/host/ready/chime', 'POST', cookies))).status).toBe(403);
 	}
 	expect(sent).toEqual([]);
 	expect(chimes).toEqual([]);
+});
+
+test('Ready for tonight is a Party page: a joined guest reads it and can check again', async () => {
+	const { app, sent } = installApp();
+	const guest = jar({ [SESSION_COOKIE]: app.singers.create('Ana', '#ff0000', 0, 'room-1').sessionToken });
+	expect((await getReady(event('/api/host/ready', 'GET', guest))).status).toBe(200);
+	expect((await recheckReady(event('/api/host/ready/recheck', 'POST', guest))).status).toBe(200);
+	expect(sent).toEqual([['w1', { type: 'worker:recheck' }]]);
 });
 
 test('Check again asks every karaoke maker, at most once every 5 s', async () => {

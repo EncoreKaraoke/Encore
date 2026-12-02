@@ -83,6 +83,8 @@ export const personLogins = sqliteTable(
 		lockedUntil: integer('locked_until'),
 		resetCodeHash: text('reset_code_hash'),
 		resetExpiresAt: integer('reset_expires_at'),
+		// Unlocks the Server settings when this login's phone is used, as the admin key does. Only a key holder sets it.
+		admin: integer('admin', { mode: 'boolean' }).notNull().default(false),
 		createdAt: integer('created_at').notNull(),
 		updatedAt: integer('updated_at').notNull()
 	},

@@ -127,7 +127,8 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 	for (const [who, cookies] of Object.entries(callers)) {
 		const results = [
 			await putGlobal(event('/api/settings', 'PUT', cookies, { joinOrigin: 'http://evil.example' })),
-			await putRoom(event('/api/settings/room', 'PUT', cookies, { queueOrder: 'fcfs' })),
+			// The room's one Server setting: the quality ceiling.
+			await putRoom(event('/api/settings/room', 'PUT', cookies, { maxQualityRank: 1 })),
 			await deleteMedia(event('/api/delete-media', 'POST', cookies, { mediaId: 'm1' })),
 			await reselect(event('/api/lyrics-reselect', 'POST', cookies, { mediaId: 'm1', text: 'x' })),
 			await lyricsEdit(event('/api/lyrics-edit', 'POST', cookies, { mediaId: 'm1', rev: 0, lines: [{ text: 'x' }] })),
@@ -148,11 +149,7 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 			await getSameSong(event('/api/library/same-song', 'GET', cookies)),
 			await merge(event('/api/library/manage/merge', 'POST', cookies, { keepId: 'm1', dropId: 'm2' })),
 			await different(event('/api/library/manage/different', 'POST', cookies, { mediaIds: ['m1', 'm2'] })),
-			await rescan(event('/api/library/manage/rescan', 'POST', cookies, {})),
-			await showNight(event('/api/host/tonight', 'POST', cookies)),
-			await getReady(event('/api/host/ready', 'GET', cookies)),
-			await recheckReady(event('/api/host/ready/recheck', 'POST', cookies)),
-			await chimeReady(event('/api/host/ready/chime', 'POST', cookies))
+			await rescan(event('/api/library/manage/rescan', 'POST', cookies, {}))
 		];
 		expect(
 			results.map((r) => r.status),
@@ -160,6 +157,25 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 		).toEqual(results.map(() => 403));
 	}
 	expect(app.settings.getGlobal().joinOrigin).toBe('');
+	expect(app.settings.getRoom('room-1').maxQualityRank).toBeNull();
+});
+
+test('the Party writes are any joined singer’s; the TV and a cookieless caller are still refused', async () => {
+	const app = installApp();
+	const guest = jar({ [SESSION_COOKIE]: app.singers.create('Ana', '#ff0000', 0, 'room-1').sessionToken });
+	for (const cookies of [jar({ encore_tv: 'some-screen' }), jar()]) {
+		const results = [
+			await putRoom(event('/api/settings/room', 'PUT', cookies, { queueOrder: 'fcfs' })),
+			await showNight(event('/api/host/tonight', 'POST', cookies)),
+			await getReady(event('/api/host/ready', 'GET', cookies)),
+			await recheckReady(event('/api/host/ready/recheck', 'POST', cookies)),
+			await chimeReady(event('/api/host/ready/chime', 'POST', cookies))
+		];
+		expect(results.map((r) => r.status)).toEqual(results.map(() => 403));
+	}
+	const res = await putRoom(event('/api/settings/room', 'PUT', guest, { queueOrder: 'fcfs' }));
+	expect(res.status).toBe(200);
+	expect(app.settings.getRoom(app.activeRoomId).queueOrder).toBe('fcfs');
 });
 
 test('a guest presenting the guest session as the host cookie is not the host', async () => {

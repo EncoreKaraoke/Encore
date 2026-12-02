@@ -15,7 +15,8 @@
 	import { toast } from '$lib/ui/toast';
 	import { DELETE_UNDO_MS, type TvShow } from '$lib/contract';
 
-	let { data }: { data: { screens: ScreenRow[]; midSong: boolean; tvAddress: string; tvQr: string } } = $props();
+	let { data }: { data: { host: boolean; screens: ScreenRow[]; midSong: boolean; tvAddress: string; tvQr: string } } =
+		$props();
 	let adding = $state(false);
 
 	const scope: SettingsScopeInfo = {
@@ -135,7 +136,8 @@
 				</Button>
 			{/if}
 			<Button variant="ghost" size="tap" disabled={busy === s.id} onclick={() => startRename(s)}>Rename</Button>
-			{#if s.canRemove}
+			<!-- Removing a screen is the host's: the Server side of the settings split. -->
+			{#if s.canRemove && data.host}
 				<Button variant="ghost" size="tap" disabled={busy === s.id} onclick={() => act('remove', s)}>Remove</Button>
 			{/if}
 		</div>

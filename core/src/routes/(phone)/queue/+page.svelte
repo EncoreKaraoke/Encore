@@ -926,7 +926,8 @@
 								</ul>
 							{/if}
 							<Button href="/" size="block" variant={grabs.length && me ? 'ghost' : undefined}>Find a song</Button>
-							{#if host && !nowEntry}
+							<!-- A Party control since the settings split: anyone joined, or the host. -->
+							{#if (host || me) && !nowEntry}
 								<Button
 									variant="ghost"
 									size="block"

@@ -83,8 +83,9 @@ test('Words only: the host sets it, the copy shows the words alone and who is ne
 		expect(onTv.status()).toBe(409);
 		const bad = await host.request.post('/api/screens', { data: { action: 'show', id: copyRow!.id, show: 'lyrics' } });
 		expect(bad.status()).toBe(400);
+		// A Party setting since the settings split: a joined guest may pick it too.
 		const guest = await ana.request.post('/api/screens', { data: { action: 'show', id: copyRow!.id, show: 'words' } });
-		expect(guest.status()).toBe(403);
+		expect(guest.status()).toBe(200);
 
 		// A bookmarked `/tv?show=words` opens as Words only.
 		const bookmarked = await openScreen(browser, world, false, '&show=words');
