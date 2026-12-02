@@ -38,6 +38,24 @@
 	const total = $derived(points.reduce((s, p) => s + p.plays, 0));
 	// Opens on today, the right end: on a phone the window overflows, and the oldest day is the least interesting.
 	const toToday = (el: HTMLElement) => void (el.scrollLeft = el.scrollWidth);
+
+	// ONE tab stop for the whole chart (#1651), on today until a day is focused; the arrows, Home and End move along.
+	let picked = $state<number | null>(null);
+	const current = $derived(picked !== null && picked < calendar.length ? picked : calendar.length - 1);
+	const STEP: Record<string, (i: number, n: number) => number> = {
+		ArrowLeft: (i) => i - 1,
+		ArrowRight: (i) => i + 1,
+		Home: () => 0,
+		End: (_i, n) => n - 1
+	};
+	function move(e: KeyboardEvent) {
+		const step = STEP[e.key];
+		if (!step) return;
+		e.preventDefault();
+		const next = Math.min(calendar.length - 1, Math.max(0, step(current, calendar.length)));
+		const cols = (e.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLButtonElement>('.col');
+		cols?.[next]?.focus();
+	}
 </script>
 
 {#if total === 0}
@@ -51,10 +69,13 @@
 	     carries the summary; each column exposes its own day. -->
 	<Chart.Container config={{ sings: { label: 'Sings', color: 'var(--accent)' } }}>
 		<div class="chart" role="group" aria-label="{total} sings over {calendar.length} days" {@attach toToday}>
-			{#each calendar as slot (slot.day)}
+			{#each calendar as slot, i (slot.day)}
 				<button
 					type="button"
 					class={['col', { missing: slot.plays === null }]}
+					tabindex={i === current ? 0 : -1}
+					onfocus={() => (picked = i)}
+					onkeydown={move}
 					title={slot.plays === null ? `${slot.day}: no plays recorded` : `${slot.day}: ${slot.plays}`}
 					aria-label={slot.plays === null ? `${slot.day}: no plays recorded` : `${slot.day}: ${slot.plays} sings`}
 				>

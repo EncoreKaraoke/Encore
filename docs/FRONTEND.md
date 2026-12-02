@@ -728,7 +728,9 @@ screen-reader surface. A series colour is read as `var(--color-<series>, <token>
 deliberate — the custom property is emitted at RUNTIME, so no static scan can see it. Each Trend column claims a
 full tap target, so a long window overflows and scrolls rather than shrinking days below a tappable size, and
 its readout is revealed on `:focus` as well as `:focus-visible`, because the latter is keyboard-driven and does
-not match a touch tap. A `title` attribute is desktop-only and can never be the sole carrier of a value.
+not match a touch tap. A `title` attribute is desktop-only and can never be the sole carrier of a value. The Trend
+is ONE tab stop, on today until a day is focused, and the arrow keys, Home and End move between its days, so a
+keyboard user does not tab through a month of columns (#1651).
 
 `src/lib/components/ui/input/input.svelte` and its sibling select share the `.encore-field` look and three hard
 floors: `min-height: var(--tap)`, a 16px font-size on every variant, and `border: 1px solid var(--control-line)`
