@@ -115,7 +115,7 @@ cd worker
 # The torch wheels, as dev.sh picks them: `cu128` on Linux x86_64 when `nvidia-smi -L` sees a GPU, else `cpu`
 # (Apple Silicon gets Metal from the `mlx` extra, which installs nothing elsewhere). Set ENCORE_TORCH_EXTRA to
 # override either way.
-TORCH="${ENCORE_TORCH_EXTRA:-cpu}"
+TORCH="${ENCORE_TORCH_EXTRA:-$( [ "$(uname -s)/$(uname -m)" = Linux/x86_64 ] && nvidia-smi -L >/dev/null 2>&1 && echo cu128 || echo cpu )}"
 # torch + demucs + whisperx and the separator zoo (multi-GB).
 uv sync --frozen --extra "$TORCH" --extra ml --extra text --extra ffmpeg --extra audiosep --extra mlx --extra romanize --extra nonlatin --extra translate
 
