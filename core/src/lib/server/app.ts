@@ -328,8 +328,11 @@ export function getApp(): EncoreApp {
 	// Boot, the folder watch and the host's "Look for new files" all run this, one scan at a time.
 	const scanLocalLibrary = serialScan(async () => {
 		const dir = join(mediaRoot(), 'library');
-		if (!existsSync(dir)) return;
-		const { tracks, skipped } = await scanLibrary(readdirSync(dir), probeLibraryFile);
+		// No folder is an empty library, so the first press after it appears counts what it holds (#1713).
+		if (!existsSync(dir)) return void localLibrary.index([]);
+		const files = readdirSync(dir);
+		const { tracks, skipped } = await scanLibrary(files, probeLibraryFile);
+		probeLibraryFile.keepOnly(files.map((f) => `library/${f}`));
 		localLibrary.index(tracks);
 		if (tracks.length > 0) console.log(`[core] library: indexed ${tracks.length} track(s) from ${dir}`);
 		if (skipped.length > 0) {

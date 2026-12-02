@@ -140,3 +140,41 @@ test('the button counts files new since its last press, even when the watch inde
 	expect(lib.addedSinceLastLook()).toBe(1);
 	expect(lib.addedSinceLastLook()).toBe(0);
 });
+
+test('a throwing probe fails the scan only once every lane has stopped (#1713)', async () => {
+	const files = Array.from({ length: 12 }, (_, i) => `song-${i}.wav`);
+	let open = 0;
+	let started = 0;
+	const scan = scanLibrary(files, async (ref) => {
+		started++;
+		open++;
+		await new Promise((r) => setTimeout(r, ref.endsWith('-0.wav') ? 1 : 20));
+		open--;
+		if (ref.endsWith('-0.wav')) throw new Error('ffmpeg crashed');
+		return { durationSec: 10 };
+	});
+	await expect(scan).rejects.toThrow('ffmpeg crashed');
+	// Nothing still running when the scan gives up, and no lane took more work after the throw.
+	expect(open).toBe(0);
+	expect(started).toBeLessThan(files.length);
+});
+
+test('a file gone from the folder is forgotten at the next scan (#1713)', async () => {
+	const probes: string[] = [];
+	const probe = rememberedProbe(
+		() => ({ size: 1, mtimeMs: 1 }),
+		async (ref) => (probes.push(ref), { durationSec: 5 })
+	);
+	await scanLibrary(['a.wav', 'b.wav'], probe);
+	probe.keepOnly(['library/a.wav']);
+	await scanLibrary(['a.wav', 'b.wav'], probe);
+	// a was remembered; b was forgotten, so the same unchanged b is read again.
+	expect(probes).toEqual(['library/a.wav', 'library/b.wav', 'library/b.wav']);
+});
+
+test('a folder that appears after boot: its files count as new on the first press (#1713)', () => {
+	const lib = new LocalLibrary();
+	lib.index([]); // boot, no library/ folder yet
+	lib.index([{ sourceRef: 'library/a.wav', title: 'a', durationSec: 1 }]); // it appears, and the watch scans it
+	expect(lib.addedSinceLastLook()).toBe(1);
+});
