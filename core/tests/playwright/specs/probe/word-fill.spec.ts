@@ -139,7 +139,7 @@ async function sampleFinish(tv: Page, phone: Page, held: Word) {
 	await pausedInHeld(tv, phone, held);
 	await tv.evaluate((text) => {
 		const w = window as unknown as {
-			__frames: { done: boolean; ink: number; stroke: string }[];
+			__frames: { done: boolean; ink: number; stroke: string; hue: string }[];
 			__over: boolean;
 			__muddy?: number;
 		};
@@ -158,7 +158,9 @@ async function sampleFinish(tv: Page, phone: Page, held: Word) {
 					done: el.classList.contains('done'),
 					// What the glyphs show: the clipped fill while it paints, else their own ink.
 					ink: clipped ? 1 : alpha(fill),
-					stroke: cs.getPropertyValue('-webkit-text-stroke-width')
+					stroke: cs.getPropertyValue('-webkit-text-stroke-width'),
+					// The colour they show: the fill's sung stop while it paints, else their own (#1681).
+					hue: clipped ? (/rgba?\([^)]*\)/.exec(cs.backgroundImage)?.[0] ?? '') : cs.color
 				});
 			}
 			// Any word filling must have no outline left over its fill, from its first frame: a fading one muddies it.
@@ -177,7 +179,10 @@ async function sampleFinish(tv: Page, phone: Page, held: Word) {
 		.poll(() => tv.evaluate(() => (window as unknown as { __over: boolean }).__over), { timeout: 15_000 })
 		.toBe(true);
 	return tv.evaluate(() => {
-		const w = window as unknown as { __frames: { done: boolean; ink: number; stroke: string }[]; __muddy?: number };
+		const w = window as unknown as {
+			__frames: { done: boolean; ink: number; stroke: string; hue: string }[];
+			__muddy?: number;
+		};
 		return { frames: w.__frames, muddy: w.__muddy ?? 0 };
 	});
 }
@@ -186,7 +191,7 @@ async function sampleFinish(tv: Page, phone: Page, held: Word) {
 // with the outline popping back in the same frame. The hand-off has to keep the glyphs lit and the outline steady,
 // and the next word must still start clean.
 for (const motion of ['no-preference', 'reduce'] as const) {
-	test(`P47 · a finished word hands off to the sung white with no flash: lit ink, the same outline (${motion})`, async ({
+	test(`P47 · a finished word keeps its fill colour with no flash: lit ink, the same outline (${motion})`, async ({
 		world
 	}) => {
 		test.setTimeout(150_000);
@@ -205,6 +210,135 @@ for (const motion of ['no-preference', 'reduce'] as const) {
 		const dim = frames.filter((f) => f.ink < 0.95);
 		expect(dim, `frames where the word's ink dimmed (of ${frames.length})`).toEqual([]);
 		expect([...new Set(frames.map((f) => f.stroke))], 'the outline keeps its width through the finish').toHaveLength(1);
+		// #1681: once sung it stays the colour it was filled in, rather than turning white.
+		const filled = frames.find((f) => !f.done)?.hue;
+		expect(frames.at(-1)?.hue, 'the sung word keeps its fill colour').toBe(filled);
+	});
+}
+
+// #1681: a sung line keeps its sung colour as it passes; it never flashes white on its way to the dim past ink.
+test('P47 · a sung line passes in its sung colour, never white', async ({ world }) => {
+	test.setTimeout(150_000);
+	const { phone, tv, held } = await stage(world, 'no-preference');
+	await pausedInHeld(tv, phone, held);
+	await tv.evaluate(() => {
+		const w = window as unknown as { __inks: string[]; __done: boolean };
+		w.__inks = [];
+		w.__done = false;
+		const row = document.querySelector('.lyrics .row.current')!;
+		const tick = () => {
+			if (row.classList.contains('past')) w.__inks.push(getComputedStyle(row).color);
+			if (w.__inks.length >= 30) w.__done = true;
+			else requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(tick);
+	});
+	await sendPlayerCommand(phone, { cmd: 'play' });
+	await expect
+		.poll(() => tv.evaluate(() => (window as unknown as { __done: boolean }).__done), { timeout: 15_000 })
+		.toBe(true);
+	const inks = await tv.evaluate(() => (window as unknown as { __inks: string[] }).__inks);
+	const white = inks.filter((c) => rgbOf(c).every((v) => v >= 230));
+	expect(white, `frames where the passing line was white (of ${inks.length})`).toEqual([]);
+	// Owner ruling: a sung line stays fully lit as it passes, in the one colour it was sung in, never dimmed.
+	expect([...new Set(inks)], 'the passing line keeps one ink').toHaveLength(1);
+	expect(alphaOf(inks[0]!), `the passed line's ink, ${inks[0]}`).toBe(1);
+});
+
+/** A computed colour's r, g, b on 0-255, from `rgb()`/`rgba()` or the `color(srgb …)` a `color-mix()` computes to. */
+const rgbOf = (c: string) => {
+	const n = (c.match(/[\d.]+/g) ?? []).map(Number).slice(0, 3);
+	return c.startsWith('color(') ? n.map((v) => v * 255) : n;
+};
+/** A computed colour's alpha: the fourth number of `rgba()` or after the `/` of `color(srgb …)`, else 1. */
+const alphaOf = (c: string) => Number((c.match(/[\d.]+/g) ?? [])[3] ?? 1);
+
+// #1681 review: in a duet each past line keeps its own part's colour across a handoff, never the current line's. In
+// line mode the duet also has lines with no part (`part` is written only where diarization is sure): those keep the
+// singer's colour, not whichever part is singing now.
+const DUETS = [
+	{ mode: 'word', parts: ['A', 'B'] },
+	{ mode: 'line', parts: ['A', 'B', undefined] }
+] as const;
+for (const { mode, parts } of DUETS) {
+	test(`P47 · in a duet, past lines keep their own part colour across a handoff (${mode})`, async ({ world }) => {
+		test.setTimeout(150_000);
+		const { phone, tv } = await stage(world, 'no-preference');
+		const partOf = (i: number) => parts[i % parts.length];
+		// The pasted words carry no parts, so the TV's copy of the lyrics gets them, cycling through `parts`. On the
+		// context, which also sees what the TV's service worker fetches.
+		let doc: { lines: { part?: string; words?: Word[] }[] } | undefined;
+		await tv.context().route(
+			(url) => url.pathname.startsWith('/media/') && url.pathname.endsWith('.json'),
+			async (route) => {
+				const res = await route.fetch();
+				const body = await res.json();
+				if (Array.isArray(body?.lines))
+					body.lines.forEach((l: { part?: string }, i: number) => {
+						const p = partOf(i);
+						if (p) l.part = p;
+						else delete l.part;
+					});
+				doc ??= body;
+				await route.fulfill({ response: res, json: body });
+			}
+		);
+		if (mode === 'line') await phone.request.put('/api/settings/room', { data: { lyricsHighlight: 'line' } });
+		// The TV keeps its lyrics offline, so the reload has to miss its caches to reach the route.
+		await tv.evaluate(async () => {
+			for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+			for (const k of await caches.keys()) await caches.delete(k);
+		});
+		await tv.reload();
+		await tv.mouse.click(960, 540);
+		await tv.locator(`.lyrics.hl-${mode} .row.current`).first().waitFor({ timeout: 30_000 });
+		expect(
+			doc?.lines.some((l) => l.part),
+			'the TV loaded the lyrics with duet parts'
+		).toBe(true);
+		// Well into the song, then playing: every row's ink, settled 600 ms after each of the next three line changes,
+		// so every handoff in the cycle is crossed.
+		const start = doc!.lines[12]?.words?.[0]?.start ?? 10;
+		await sendPlayerCommand(phone, { cmd: 'pause' });
+		await sendPlayerCommand(phone, { cmd: 'seek', positionSec: start });
+		await tv.waitForTimeout(800);
+		await tv.evaluate(() => {
+			const w = window as unknown as { __snaps: { at: number; inks: string[] }[] };
+			w.__snaps = [];
+			const rows = () => [...document.querySelectorAll('.lyrics .row')];
+			let at = rows().findIndex((r) => r.classList.contains('current'));
+			let since = 0;
+			const tick = (t: number) => {
+				const now = rows().findIndex((r) => r.classList.contains('current'));
+				if (now !== at) [at, since] = [now, t];
+				else if (since && t - since > 600) {
+					w.__snaps.push({ at, inks: rows().map((r) => getComputedStyle(r).color) });
+					since = 0;
+				}
+				if (w.__snaps.length < 3) requestAnimationFrame(tick);
+			};
+			requestAnimationFrame(tick);
+		});
+		await sendPlayerCommand(phone, { cmd: 'play' });
+		await expect
+			.poll(() => tv.evaluate(() => (window as unknown as { __snaps: unknown[] }).__snaps.length), { timeout: 15_000 })
+			.toBe(3);
+		const snaps = await tv.evaluate(() => (window as unknown as { __snaps: { at: number; inks: string[] }[] }).__snaps);
+		const [a] = snaps;
+		expect(
+			snaps.map((s) => s.at),
+			'the samples are consecutive lines'
+		).toEqual([a!.at, a!.at + 1, a!.at + 2]);
+		for (let i = a!.at - 4; i < a!.at; i++) {
+			const label = `past line ${i} (part ${partOf(i) ?? 'none'})`;
+			for (const s of snaps.slice(1)) expect(s.inks[i], `${label} changed colour at a handoff`).toBe(a!.inks[i]);
+			expect(
+				rgbOf(a!.inks[i]!).every((v) => v >= 230),
+				`${label} is white, not in its part`
+			).toBe(false);
+			expect(alphaOf(a!.inks[i]!), `${label} stays fully lit, ${a!.inks[i]}`).toBe(1);
+		}
+		expect(new Set(a!.inks.slice(a!.at - 4, a!.at)).size, 'the two parts stay in different colours').toBeGreaterThan(1);
 	});
 }
 

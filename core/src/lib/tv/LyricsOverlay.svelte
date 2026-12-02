@@ -423,9 +423,12 @@
 								// Word mode only: line mode and `off` keep plain text, where the brackets mark it.
 								echo: l.echo && wordLevel,
 								// Fit mode budgets for these lines alone, so a wrapped one past them never peeks in at an edge.
-								beyond: fit && (i < lineIdx - linesBefore || i > lineIdx + linesAfter)
+								beyond: fit && (i < lineIdx - linesBefore || i > lineIdx + linesAfter),
+								// Sung word by word, so it passes in its sung colour (#1681).
+								wiped: wordLevel && l.words.length > 0 && wipesWords(l)
 							}
 						]}
+						style:--line-part={typeof l.part === 'string' ? (partColors.get(l.part) ?? null) : null}
 					>
 						{#if opensChorus(i)}
 							<!-- Out of flow, in the leading above the row, so showing it moves nothing. -->
@@ -530,7 +533,6 @@
 		   REDUCE contrast at three metres, and the alpha IS the "not yet" cue. */
 		--reel-current: #fff;
 		--reel-ahead: rgba(255, 255, 255, 0.66);
-		--reel-done: #fff;
 		/* A row's ink, literal for the same reason: upcoming must be READ, sung is there for continuity. */
 		--row-ahead: rgba(255, 255, 255, 0.62);
 		--row-sung: rgba(255, 255, 255, 0.2);
@@ -542,6 +544,8 @@
 		--reel-part: var(--reel-singer);
 		--reel-line: var(--reel-part);
 		--reel-now: var(--reel-part);
+		/* A sung word keeps the colour its fill swept it in, never turning white after (owner, #1681). */
+		--reel-done: var(--reel-now);
 		/* The room's colour on chorus rows: a warm gold that is no singer's (SINGER_COLORS) and not the cream of
 		   unverified words. */
 		--reel-room: #ffdf7a;
@@ -558,7 +562,6 @@
 	.lyrics.unverified {
 		--reel-current: #ffe6b8;
 		--reel-ahead: rgba(255, 230, 184, 0.66);
-		--reel-done: #ffe6b8;
 		--reel-line: #ffe6b8;
 	}
 	/* Much smaller than a lyric line — a status, not something to sing — but off the same `--tv-lyric` tier, because
@@ -746,6 +749,21 @@
 	/* `line` says nothing about position within the lyric, the honest reading when word timings are patchy (measured
 	   coverage 87-93% with real holes). `off` deliberately gets NO accent: the contrast ladder shows position. */
 	.lyrics.hl-line .row.current {
+		color: var(--reel-line);
+	}
+	/* A sung line stays FULLY lit in its own sung colour, undimmed (owner, #1681): its own duet part's, else the singer's,
+	   never the current line's (cream when unverified in line mode). The last lit word is the current one; `off` and
+	   plain-text lines were never lit, so they dim as before. */
+	.lyrics.hl-word .row.current.wiped:not(.chorus) {
+		color: var(--reel-done);
+	}
+	.lyrics.hl-word .row.past.wiped {
+		color: var(--line-part, var(--reel-singer));
+	}
+	.lyrics.hl-line .row.past {
+		color: var(--line-part, var(--reel-singer));
+	}
+	.lyrics.hl-line.unverified .row.past {
 		color: var(--reel-line);
 	}
 	.word {
