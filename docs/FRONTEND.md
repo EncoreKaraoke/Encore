@@ -2633,8 +2633,8 @@ proposal's 99.5%. Judge the 99.5% on real devices.
 
 ### The Screens page
 
-`/settings/screens` is a Party page: anyone joined renames, makes the TV and picks what a copy shows; **Remove** is
-shown to the host alone. Its door, **Screens**, is on the room scope. It lists every `/tv` open in the room, the TV
+`/settings/screens` is a Party page: anyone joined renames a screen and picks what a copy shows; **Make this the TV**
+and **Remove** are shown to the host alone. Its door, **Screens**, is on the room scope. It lists every `/tv` open in the room, the TV
 first (`docs/SERVER.md#screens`).
 
 - **Each row** (#1468, less text) starts with a speaker icon on the TV ("Plays the sound") or a muted one on a copy

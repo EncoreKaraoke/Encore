@@ -1,6 +1,6 @@
 // GET /api/screens -> the room's screens; POST { action: 'rename' | 'remove' | 'undo-remove' | 'tv' | 'show', id,
 // name?, show? } acts on one. A remove waits out the Undo window (screen-removals.ts).
-// Anyone joined; removing a screen is the host's (docs/SERVER.md#screens). A screen becomes the TV mid-song only when
+// Anyone joined; removing a screen and making one the TV are the host's (docs/SERVER.md#screens). A screen becomes the TV mid-song only when
 // tapped on it, so 'tv' waits for no song to be current (owner ruling, proposal 34).
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
@@ -29,8 +29,9 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	const id = requiredString(body, 'id');
 	if (!id) return json({ error: 'id required' }, { status: 400 });
 	const action = requiredString(body, 'action');
-	if ((action === 'remove' || action === 'undo-remove') && !can(actor, 'screens:remove'))
-		return json({ error: 'only the host can remove a screen' }, { status: 403 });
+	// The seat is the host's to give (#1249): a guest who seats their own tab could end songs past "Who can skip".
+	if ((action === 'remove' || action === 'undo-remove' || action === 'tv') && !can(actor, 'screens:remove'))
+		return json({ error: 'only the host can remove a screen or make one the TV' }, { status: 403 });
 
 	switch (action) {
 		case 'rename': {

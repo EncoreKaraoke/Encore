@@ -122,8 +122,9 @@
 		</form>
 	{:else}
 		<div class="links">
-			{#if !s.isTv && s.canBeTv}
-				<!-- While a song is on, a screen becomes the TV only when tapped there (proposal 34): locked here. -->
+			<!-- The host's: the seat's holder can end songs. While a song is on, a screen becomes the TV only when tapped
+				there (proposal 34): locked here. -->
+			{#if !s.isTv && s.canBeTv && data.host}
 				<Button
 					variant="ghost"
 					size="tap"
@@ -136,7 +137,6 @@
 				</Button>
 			{/if}
 			<Button variant="ghost" size="tap" disabled={busy === s.id} onclick={() => startRename(s)}>Rename</Button>
-			<!-- Removing a screen is the host's: the Server side of the settings split. -->
 			{#if s.canRemove && data.host}
 				<Button variant="ghost" size="tap" disabled={busy === s.id} onclick={() => act('remove', s)}>Remove</Button>
 			{/if}

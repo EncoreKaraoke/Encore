@@ -35,8 +35,13 @@ function installApp() {
 			removed.push(id);
 			list = list.filter((s) => s.id !== id);
 			return 'ok' as const;
+		},
+		makeTv: (id: string) => {
+			madeTv.push(id);
+			return 'ok' as const;
 		}
 	} as unknown as ScreensControl;
+	const madeTv: string[] = [];
 	const app = {
 		db,
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-screens'),
@@ -47,7 +52,7 @@ function installApp() {
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	const values = new Map([[HOST_COOKIE, app.hostKey.open(T0)]]);
 	const cookies = { get: (n: string) => values.get(n), set: () => {}, delete: () => {} };
-	return { app, screens, removed, cookies };
+	return { app, screens, removed, madeTv, cookies };
 }
 
 afterEach(() => {
@@ -92,14 +97,20 @@ test("the room's TV and an unknown screen are refused at once", async () => {
 	expect(removed).toEqual([]);
 });
 
-test('a joined guest may rename a screen but neither remove nor undo; nobody unjoined may do either', async () => {
-	const { app, removed } = installApp();
+test('a joined guest may rename a screen but not make it the TV, remove it or undo; nobody unjoined may', async () => {
+	const { app, removed, madeTv, cookies } = installApp();
 	const token = app.singers.create('Ana', '#ff0000', T0, 'room-1').sessionToken;
 	const guest = { get: (n: string) => (n === SESSION_COOKIE ? token : undefined), set: () => {}, delete: () => {} };
 	const nobody = { get: () => undefined, set: () => {}, delete: () => {} };
 	expect((await post(guest, { action: 'rename', id: 'kitchen', name: 'Den' })).status).toBe(200);
+	// The TV's seat can end songs, so a guest seating their own tab would get around "Who can skip".
+	expect((await post(guest, { action: 'tv', id: 'kitchen' })).status).toBe(403);
 	expect((await post(guest, { action: 'remove', id: 'kitchen' })).status).toBe(403);
 	expect((await post(guest, { action: 'undo-remove', id: 'kitchen' })).status).toBe(403);
 	expect((await post(nobody, { action: 'rename', id: 'kitchen', name: 'Den' })).status).toBe(403);
 	expect(removed).toEqual([]);
+	expect(madeTv).toEqual([]);
+	// The host still makes one the TV.
+	expect((await post(cookies, { action: 'tv', id: 'kitchen' })).status).toBe(200);
+	expect(madeTv).toEqual(['kitchen']);
 });

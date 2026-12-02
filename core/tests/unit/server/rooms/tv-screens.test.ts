@@ -172,6 +172,8 @@ it('/api/screens is anyone joined, removing one is the host only, and a mid-song
 	const route = read('src/routes/api/screens/+server.ts');
 	expect(route.match(/can\(actorOf\(cookies\), 'screens:manage'\)|can\(actor, 'screens:manage'\)/g)?.length).toBe(2);
 	expect(route).toContain("can(actor, 'screens:remove')");
+	// Making a screen the TV stays the host's (#1249): the seat's holder can end songs past "Who can skip".
+	expect(route).toContain("action === 'tv') && !can(actor, 'screens:remove')");
 	expect(read('src/lib/server/capabilities.ts')).toMatch(/HOST_ONLY[\s\S]*'screens:remove'/);
 	const server = read('server.ts');
 	expect(server.split('makeTv: (id) => {')[1]!.split('}')[0]).toContain(

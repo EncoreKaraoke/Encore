@@ -24,9 +24,9 @@ export type Capability =
 	| 'media:edit'
 	/** Reset a kept person's phones: sign out every one and forget the person (docs/SERVER.md#kept-people). */
 	| 'people:reset'
-	/** See and name the room's screens, choose what each shows, and make one the TV, on the Screens page. */
+	/** See and name the room's screens, and choose what each shows, on the Screens page. */
 	| 'screens:manage'
-	/** Remove a screen from the room. */
+	/** Remove a screen from the room, or make one the TV: the TV holds the seat, and its holder can end songs. */
 	| 'screens:remove'
 	/** Play the room's night on the TV ("Show the night"). */
 	| 'night:show'
