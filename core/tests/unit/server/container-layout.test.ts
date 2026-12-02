@@ -189,7 +189,11 @@ test('ENCORE_BIND picks the published address, every interface by default, and d
 	const compose = Bun.YAML.parse(readFileSync(join(CORE, '../docker/compose.yaml'), 'utf8')) as {
 		services: Record<string, { ports?: string[] }>;
 	};
-	expect(compose.services.core!.ports).toEqual(['${ENCORE_BIND:-0.0.0.0}:3000:3000']);
+	// HTTP, and LAN discovery's UDP port (#1691) on the same address: both follow ENCORE_BIND.
+	expect(compose.services.core!.ports).toEqual([
+		'${ENCORE_BIND:-0.0.0.0}:3000:3000',
+		'${ENCORE_BIND:-0.0.0.0}:${ENCORE_DISCOVERY_PORT:-7368}:${ENCORE_DISCOVERY_PORT:-7368}/udp'
+	]);
 	// No other service publishes anything: the worker and MinIO stay on the compose network.
 	const published = Object.entries(compose.services).filter(([name, s]) => name !== 'core' && s.ports?.length);
 	expect(published).toEqual([]);

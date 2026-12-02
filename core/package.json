@@ -1,5 +1,6 @@
 {
 	"name": "encore",
+	"version": "0.1.0",
 	"description": "Self-hosted karaoke for a room full of phones",
 	"license": "PolyForm-Noncommercial-1.0.0",
 	"author": "OnlyOneByte (https://github.com/OnlyOneByte)",

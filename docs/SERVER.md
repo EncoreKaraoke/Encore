@@ -825,6 +825,7 @@ exposure to the internet. What each attack gets:
 | Sniffing the Wi-Fi | Over plain HTTP any cookie can be copied, as before. Put Encore behind an HTTPS proxy when guests are not trusted. |
 | The key in logs, `queue:sync` or `/metrics` | The minted key appears in the one boot line and nowhere else. No payload carries a token or its hash: rosters come from `listPublic`, which strips both. |
 | CSRF from another site on the LAN | See [Requests from other sites](#requests-from-other-sites). |
+| A LAN discovery probe used to amplify, flood or fingerprint | It can't amplify: a reply is sent only to a probe at least as long as it, from a private or link-local source, and at most 5 per source per 10 s. A malformed or oversized probe gets nothing. The reply says only where the HTTP listener is (no room code, token, user name or path). See [LAN discovery](#lan-discovery) (#1691). |
 | DNS rebinding | Refused (421) before any route, `/ws` included: a rebinding page sends its own name as `Host`, and core answers only to IP addresses, the loopback names, the join address and `ENCORE_ALLOWED_HOSTS`. `X-Forwarded-Host` counts only with `ENCORE_TRUST_PROXY=1`. See [The host allowlist](#the-host-allowlist) (#1144). |
 | A copy or a cookieless `role=tv` socket feeding the TV clock, or flooding `tv:ping` | Can't feed it: `tv:clock` is built only from the seat's telemetry ([The TV clock relay](#the-tv-clock-relay)). A ping is unthrottled but answered 1:1 to its sender only, with a 54 B pong, less than an unthrottled `hello` returns. |
 | A `/tv` socket lying in `tv:drift`, or opening screens to fill the room | A drift report sets one number on its own row of the host's Screens page, clamped, and moves nothing. A room takes [at most 4 cookieless screens](#screens), which can never hold the seat. Screens with a cookie are not capped (a cookie is free to mint, so a cap would only refuse the real TV); the room's TV always gets back in and takes its seat back from a stand-in (at the next song, if one is playing), and the host can remove any screen but the room's TV. Screen memory is bounded (64 closed screens, a day). |
@@ -1330,6 +1331,47 @@ checked would not be the name sent. Only `X-Forwarded-Host` is a comma chain.
   runs, so a page check placed in that hook does not apply to it. This allowlist still does, because `server.ts`
   runs it first.
 - `probe/host-allowlist.spec.ts` sends foreign and allowed names to `/api`, `/tv` and `/ws`.
+
+### LAN discovery
+
+`src/lib/server/discovery.ts` (#1691). A TV client finds Encore on the LAN without anyone typing an address: it
+broadcasts a probe, and each Encore answers with where its HTTP listener is. This is part of the TV-client
+contract, versioned by the reply's `v`.
+
+- **On by default.** `ENCORE_DISCOVERY=0` turns it off. `ENCORE_DISCOVERY_PORT` sets the UDP port, default
+  **7368** (not Jellyfin's 7359; unassigned at IANA and below Linux's ephemeral range). A port that isn't 1-65535
+  falls back to the default. If the port can't be opened, core logs one warning and runs without it.
+- **The bind follows the HTTP listener's.** The socket opens on `HOST`, so `HOST=127.0.0.1` keeps discovery on
+  this machine too. Under Docker, compose publishes the UDP port on `ENCORE_BIND`, beside port 3000.
+- **Probe** (client to `255.255.255.255:7368`, or the subnet's broadcast address): the ASCII bytes
+  `ENCORE_DISCOVER 1`, then padding (spaces, NULs or line ends) to at least the reply's length, at most 512 bytes.
+- **Reply** (unicast, to the probe's source address and port): one JSON object, about 150 bytes.
+
+  ```json
+  {"service":"encore","v":1,"id":"<instance id>","name":"<server name>","port":3000,"version":"0.1.0","tv":"/tv"}
+  ```
+
+  It carries no address: the client uses the reply's source. `id` is a random UUID kept in `DATA_DIR/instance-id`
+  (new each start in an `ENCORE_EPHEMERAL=1` run). `name` is `ENCORE_SERVER_NAME`, else the host name, with control
+  characters dropped and cut to 63 characters. `version` is core's `package.json` version.
+- **Exposure rules.** A datagram is answered only when all of these hold; anything else gets silence:
+  - it is a well-formed probe of at most 512 bytes;
+  - it is at least as long as the reply, so a reply can never amplify;
+  - it comes from a private, carrier-grade NAT, link-local or loopback address (10/8, 172.16/12, 192.168/16,
+    100.64/10, 169.254/16, 127/8, fc00::/7, fe80::/10, ::1, and their IPv4-mapped forms);
+  - that source has had fewer than 5 answers in the last 10 s (the limiter remembers 1,024 sources).
+
+  The reply is built once at boot and never echoes probe bytes. It holds nothing secret: no room code, token,
+  user name or path.
+- **Docker.** Docker's published-port rules match only packets addressed to the host itself. So on a bridge
+  network a unicast probe to the host's address is answered, but a LAN broadcast probe does not reach the
+  container. For TVs to find a Docker install by broadcast, run core with `network_mode: host` (drop its `ports:`;
+  core then listens on the host's own interfaces, so `HOST`/`ENCORE_BIND` choose the address). Behind a bridge the
+  container sees each probe's source as it arrives. If Docker's address pool is outside private space and the
+  proxy rewrites the source to the bridge gateway, the probe gets silence; host networking avoids that as well.
+  Set `ENCORE_SERVER_NAME` under Docker, where the host name is the container's id.
+- `tests/unit/server/discovery.test.ts` covers the defaults, the source filter, reply size, the rate limit,
+  malformed probes, the reply's fields, and a real probe on loopback.
 
 ### The worker token
 

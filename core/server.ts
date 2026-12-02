@@ -49,6 +49,9 @@ import { fromOurOrigin } from './src/lib/server/http/same-origin';
 import { refuseForeignHost, requestUrl, unreadableHost } from './src/lib/server/http/allowed-host';
 import { adminTokenProblem, readHostToken } from './src/lib/server/host-key';
 import { hostByTokens, readDeviceToken } from './src/lib/server/host-check';
+import { instanceId, serverName, startDiscovery } from './src/lib/server/discovery';
+import { dataDir } from './src/lib/server/db/index';
+import pkg from './package.json';
 
 /** The /harness pages are a manual debugging tool, not a feature. Read once so the routes below cannot
  *  disagree with the banner about whether they are mounted. */
@@ -604,6 +607,18 @@ await refreshDefaultRoute();
 console.log(
 	`🎤 Encore on ${startupAddress() ?? `http://${HOST}:${PORT}`} (open /tv on the TV)  (ws:/ws · health:/health${DEV_HARNESS ? ' · harness:/harness' : ''} · ui:${svelteKitFetch ? 'SvelteKit' : 'not built'})`
 );
+
+// LAN discovery for TV clients (#1691), on the HTTP listener's own address. An ephemeral run keeps no id on disk.
+const discovery = await startDiscovery({
+	hostname: HOST,
+	info: {
+		id: process.env.ENCORE_EPHEMERAL === '1' ? crypto.randomUUID() : instanceId(dataDir()),
+		name: serverName(),
+		port: PORT,
+		version: pkg.version
+	}
+});
+if (discovery) console.log(`[core] LAN discovery on udp ${HOST}:${discovery.port} (ENCORE_DISCOVERY=0 turns it off)`);
 
 // The only place the minted host key is ever written. It rides in the fragment, which no browser sends to a server.
 // A specific bind is the only address that answers, unless a join address is declared (a proxy in front).
