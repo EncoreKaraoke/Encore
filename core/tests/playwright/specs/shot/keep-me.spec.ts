@@ -63,18 +63,18 @@ test('keep me: the You tab, Delete me, Welcome back, and the TV', async ({ world
 			await shoot(theo, `you-delete-confirm-${size.width}`);
 		}
 
-		// The host's side: the kept people on /host, and the Reset phones confirm (nothing is reset here).
+		// The host's side: the kept people on /admin's Accounts, and the Reset phones confirm (nothing is reset here).
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
 		await both(
 			host,
-			'/host',
-			() => expect(host.getByRole('heading', { name: 'Kept phones' })).toBeVisible(),
+			'/admin',
+			() => expect(host.getByRole('button', { name: "Reset Theo's phones" })).toBeVisible(),
 			'host-kept-phones'
 		);
 		for (const size of SIZES) {
 			await host.setViewportSize(size);
-			await host.goto('/host');
+			await host.goto('/admin');
 			await host.getByRole('button', { name: "Reset Theo's phones" }).click();
 			await expect(host.locator('[role="alertdialog"]')).toBeVisible();
 			await shoot(host, `host-reset-confirm-${size.width}`);

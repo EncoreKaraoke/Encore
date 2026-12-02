@@ -313,8 +313,8 @@ function hostResetDialog(width: number): Make {
 			}
 			const page = await asSinger(browser, world, opts, host, width);
 			await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
-			await page.goto('/host');
-			await expect(page.getByRole('heading', { name: 'Kept phones' })).toBeVisible();
+			await page.goto('/admin');
+			await expect(page.getByRole('button', { name: /^Reset .* phones$/ }).first()).toBeVisible();
 			await page.evaluate(() => document.fonts.ready.then(() => true));
 			return page;
 		},

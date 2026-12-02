@@ -131,8 +131,8 @@ test('the host page is flat: one lit surface, one fill, the same names, no shift
 				await expect(ana.getByRole('heading', { name: 'This phone is the host', level: 2 })).toBeVisible();
 				await expect(ana.getByRole('link', { name: 'Open settings' })).toBeVisible();
 				await expect(ana.getByRole('button', { name: 'Sign out every host phone' })).toBeVisible();
-				await expect(ana.getByRole('heading', { name: 'Kept phones', level: 2 })).toBeVisible();
-				await expect(ana.getByRole('button', { name: "Reset Theo's phones" })).toBeVisible();
+				// Kept phones moved to /admin's Accounts (proposal 30 v2, PR 5): this page only unlocks.
+				await expect(ana.getByRole('heading', { name: 'Kept phones', level: 2 })).toHaveCount(0);
 			},
 			'host-on',
 			'Open settings'

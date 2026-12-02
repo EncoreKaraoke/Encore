@@ -1,14 +1,12 @@
 <!-- The host's door. The boot link opens here with the key in the fragment, which never reaches a server log or a
 	Referer; this page swaps it for an `encore_host` session and moves on. docs/SERVER.md#the-host-key -->
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
-	import * as AlertDialog from '$lib/components/ui/alert-dialog';
+	import { onMount } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import PageHeader from '$lib/ui/PageHeader.svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
-	import Icon from '$lib/ui/Icon.svelte';
 	import InfoTip from '$lib/ui/InfoTip.svelte';
 	import { Input } from '$lib/components/ui/input';
 	import * as Field from '$lib/components/ui/field';
@@ -17,48 +15,7 @@
 	import { room } from '$lib/stores/room';
 	import { redial } from '$lib/ws/redial';
 
-	interface KeptPerson {
-		id: string;
-		displayName: string;
-		color: string;
-		phones: number;
-		hasLogin: boolean;
-	}
-	let { data }: { data: { host: boolean; people: KeptPerson[] } } = $props();
-
-	/* Reset phones: the row goes at once and comes back with one line if the server refuses (tenet 1). */
-	let people = $state<KeptPerson[]>(untrack(() => data.people));
-	let resetting = $state<KeptPerson | null>(null);
-	let resetError = $state('');
-
-	async function reset(person: KeptPerson): Promise<void> {
-		resetting = null;
-		resetError = '';
-		const before = people;
-		people = people.filter((p) => p.id !== person.id);
-		const res = await fetch('/api/host/people/reset', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ personId: person.id })
-		}).catch(() => null);
-		if (res?.ok) return;
-		people = before;
-		resetError = `Could not reset ${person.displayName}'s phones — try again.`;
-	}
-
-	/* Reset password (proposal 30 v2, PR 5): a one-time code the host reads out; it lives only in this dialog. */
-	let resetCode = $state<{ name: string; code: string } | null>(null);
-	async function issueCode(person: KeptPerson): Promise<void> {
-		resetError = '';
-		const res = await fetch('/api/host/people/reset-code', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ personId: person.id })
-		}).catch(() => null);
-		const body = res?.ok ? await res.json().catch(() => null) : null;
-		if (body?.code) resetCode = { name: person.displayName, code: body.code };
-		else resetError = `Could not make a reset code for ${person.displayName} — try again.`;
-	}
+	let { data }: { data: { host: boolean } } = $props();
 
 	const next = $derived(safeNextPath(page.url.searchParams.get('next'), '/settings'));
 	let key = $state('');
@@ -117,68 +74,6 @@
 			<Button size="block" href={next}>Open settings</Button>
 			<Button variant="ghost" size="block" disabled={busy} onclick={signOutAll}>Sign out every host phone</Button>
 		</div>
-
-		{#if people.length || resetError}
-			<div id="kept-people" class="kept">
-				<h2>Kept phones</h2>
-				<ul>
-					{#each people as person (person.id)}
-						<li>
-							<span class="who">
-								<span class="dot" style:background={person.color} aria-hidden="true"></span>
-								<span class="name">{person.displayName}</span>
-								<span class="phones">{person.phones === 1 ? '1 phone' : `${person.phones} phones`}</span>
-							</span>
-							{#if person.hasLogin}
-								<Button variant="outline" size="tap" onclick={() => issueCode(person)}>
-									Reset<span class="sr-only"> {person.displayName}'s</span> password
-								</Button>
-							{/if}
-							<!-- A reset mark per row (#1468); its name says whose phones it resets. -->
-							<Button
-								variant="outline"
-								size="icon"
-								aria-label="Reset {person.displayName}'s phones"
-								onclick={() => (resetting = person)}
-							>
-								<Icon name="restart" />
-							</Button>
-						</li>
-					{/each}
-				</ul>
-				{#if resetError}<p class="err" role="alert">{resetError}</p>{/if}
-			</div>
-		{/if}
-
-		<AlertDialog.Root open={resetCode !== null} onOpenChange={(open) => !open && (resetCode = null)}>
-			<AlertDialog.Content>
-				<AlertDialog.Header>
-					<AlertDialog.Title>{resetCode?.name}'s reset code</AlertDialog.Title>
-					<AlertDialog.Description>
-						<span class="code">{resetCode?.code}</span>
-						Works once, for 15 minutes, on Log in → Use a reset code.
-					</AlertDialog.Description>
-				</AlertDialog.Header>
-				<AlertDialog.Footer>
-					<AlertDialog.Action onclick={() => (resetCode = null)}>Done</AlertDialog.Action>
-				</AlertDialog.Footer>
-			</AlertDialog.Content>
-		</AlertDialog.Root>
-
-		<AlertDialog.Root open={resetting !== null} onOpenChange={(open) => !open && (resetting = null)}>
-			<AlertDialog.Content>
-				<!-- One line (#1468): what it costs, said once. -->
-				<AlertDialog.Header>
-					<AlertDialog.Title>Sign out and forget {resetting?.displayName}?</AlertDialog.Title>
-				</AlertDialog.Header>
-				<AlertDialog.Footer>
-					<AlertDialog.Cancel variant="ghost">Don't reset</AlertDialog.Cancel>
-					<AlertDialog.Action variant="destructive" onclick={() => resetting && reset(resetting)}>
-						Yes, reset
-					</AlertDialog.Action>
-				</AlertDialog.Footer>
-			</AlertDialog.Content>
-		</AlertDialog.Root>
 	{:else}
 		<div id="host-off" class="spot">
 			<h2>Only the host can open this</h2>
@@ -226,10 +121,6 @@
 		background: var(--role-raise);
 		box-shadow: inset 0 0 0 2px var(--spot);
 	}
-	.kept {
-		display: grid;
-		gap: var(--space-sm);
-	}
 	h2 {
 		margin: 0;
 		font-size: var(--type-title);
@@ -245,63 +136,6 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-sm);
-	}
-	ul {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	/* Rows on the ground, split by the decorative rule. */
-	li + li {
-		border-top: 1px solid var(--role-rule);
-	}
-	/* Wraps the button under the name at 320 rather than breaking the name. */
-	li {
-		padding-block: var(--space-sm);
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-sm);
-	}
-	.who {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-xs) var(--space-sm);
-		min-width: 0;
-	}
-	/* A 32-character name with no space still fits 320. */
-	.name {
-		min-width: 0;
-		overflow-wrap: anywhere;
-	}
-	.dot {
-		flex: none;
-		width: 12px;
-		height: 12px;
-		border-radius: var(--radius-pill);
-	}
-	.phones {
-		color: var(--ink-dim);
-		font-size: var(--ph-text-xs);
-	}
-	/* Read out across a room, so big and spaced. */
-	.code {
-		display: block;
-		margin-block: var(--space-sm);
-		font-family: ui-monospace, monospace;
-		font-size: var(--ph-text-xl);
-		letter-spacing: 0.2em;
-		color: var(--ink);
-	}
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
 	}
 	.err {
 		margin: 0;

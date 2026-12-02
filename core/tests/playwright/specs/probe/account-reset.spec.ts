@@ -35,10 +35,12 @@ test('the host gives Theo a reset code, and a new phone uses it once', async ({ 
 		await expect(theo.getByRole('button', { name: 'theo · Change password' })).toBeVisible();
 		await expect(theo.locator(SEL.npStripTitle)).toHaveCount(0, { timeout: 30_000 });
 
-		// The host makes a code on /host.
+		// The host makes a code on /admin's Accounts.
 		const host = await world.openPhone('Maya');
 		await world.becomeHost(host);
-		await host.goto('/host');
+		await host.goto('/admin');
+		await expect(host.getByRole('button', { name: "Reset Theo's phones" })).toBeVisible();
+		await frames(host, 'admin-accounts', shot);
 		await host.getByRole('button', { name: "Reset Theo's password" }).click();
 		const dialog = host.locator('[role="alertdialog"]');
 		await expect(dialog).toContainText("Theo's reset code");

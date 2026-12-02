@@ -8,6 +8,7 @@
 	import * as Empty from '$lib/components/ui/empty';
 	import { Button } from '$lib/components/ui/button';
 	import { NativeSelect } from '$lib/components/ui/native-select';
+	import Icon from '$lib/ui/Icon.svelte';
 	import { DELETE_UNDO_MS } from '$lib/contract';
 
 	interface Account {
@@ -80,6 +81,37 @@
 				a.id === into.id ? { ...a, phones: a.phones + from.phones, username: a.username ?? from.username } : a
 			);
 		notice = `Merged ${from.displayName} into ${into.displayName}.`;
+	}
+
+	/* Reset phones: the row goes at once and comes back with one line if the server refuses (tenet 1). */
+	let resettingPhones = $state<Account | null>(null);
+	async function resetPhones(person: Account) {
+		resettingPhones = null;
+		notice = null;
+		const before = accounts;
+		accounts = accounts.filter((a) => a.id !== person.id);
+		const res = await fetch('/api/host/people/reset', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ personId: person.id })
+		}).catch(() => null);
+		if (res?.ok) return;
+		accounts = before;
+		notice = `Could not reset ${person.displayName}'s phones.`;
+	}
+
+	/* Reset password (proposal 30 v2, PR 5): a one-time code the host reads out; it lives only in this dialog. */
+	let resetCode = $state<{ name: string; code: string } | null>(null);
+	async function issueCode(person: Account) {
+		notice = null;
+		const res = await fetch('/api/host/people/reset-code', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ personId: person.id })
+		}).catch(() => null);
+		const body = res?.ok ? await res.json().catch(() => null) : null;
+		if (body?.code) resetCode = { name: person.displayName, code: body.code };
+		else notice = `Could not make a reset code for ${person.displayName}.`;
 	}
 
 	interface LibrarySong {
@@ -243,7 +275,7 @@
 		{#if accounts.length === 0}
 			<p class="muted">No kept people yet.</p>
 		{:else}
-			<Item.Group>
+			<Item.Group class="accounts">
 				{#each accounts as person (person.id)}
 					<Item.Root variant="outline">
 						<Item.Content>
@@ -256,6 +288,20 @@
 							</Item.Description>
 						</Item.Content>
 						<Item.Actions>
+							{#if person.username}
+								<Button variant="outline" onclick={() => issueCode(person)}>
+									Reset<span class="sr-only"> {person.displayName}'s</span> password
+								</Button>
+							{/if}
+							<!-- A reset mark (#1468); its name says whose phones it resets. -->
+							<Button
+								variant="outline"
+								size="icon"
+								aria-label="Reset {person.displayName}'s phones"
+								onclick={() => (resettingPhones = person)}
+							>
+								<Icon name="restart" />
+							</Button>
 							{#if accounts.length > 1}
 								<Button
 									variant="outline"
@@ -307,6 +353,35 @@
 				<AlertDialog.Footer>
 					<AlertDialog.Cancel variant="ghost">Cancel</AlertDialog.Cancel>
 					<AlertDialog.Action onclick={() => merging && merge(merging)}>Merge</AlertDialog.Action>
+				</AlertDialog.Footer>
+			</AlertDialog.Content>
+		</AlertDialog.Root>
+
+		<AlertDialog.Root open={resetCode !== null} onOpenChange={(open) => !open && (resetCode = null)}>
+			<AlertDialog.Content>
+				<AlertDialog.Header>
+					<AlertDialog.Title>{resetCode?.name}'s reset code</AlertDialog.Title>
+					<AlertDialog.Description>
+						<span class="code">{resetCode?.code}</span>
+						Works once, for 15 minutes, on Log in → Use a reset code.
+					</AlertDialog.Description>
+				</AlertDialog.Header>
+				<AlertDialog.Footer>
+					<AlertDialog.Action onclick={() => (resetCode = null)}>Done</AlertDialog.Action>
+				</AlertDialog.Footer>
+			</AlertDialog.Content>
+		</AlertDialog.Root>
+
+		<AlertDialog.Root open={resettingPhones !== null} onOpenChange={(open) => !open && (resettingPhones = null)}>
+			<AlertDialog.Content>
+				<AlertDialog.Header>
+					<AlertDialog.Title>Sign out and forget {resettingPhones?.displayName}?</AlertDialog.Title>
+				</AlertDialog.Header>
+				<AlertDialog.Footer>
+					<AlertDialog.Cancel variant="ghost">Don't reset</AlertDialog.Cancel>
+					<AlertDialog.Action variant="destructive" onclick={() => resettingPhones && resetPhones(resettingPhones)}>
+						Yes, reset
+					</AlertDialog.Action>
 				</AlertDialog.Footer>
 			</AlertDialog.Content>
 		</AlertDialog.Root>
@@ -415,5 +490,34 @@
 	.confirm-q {
 		font-size: var(--ph-text-sm);
 		color: var(--ink-dim);
+	}
+	/* Up to four actions on an account: at 320 they wrap under the name rather than run past the card. */
+	:global(.accounts [data-slot='item']),
+	:global(.accounts [data-slot='item-actions']) {
+		flex-wrap: wrap;
+	}
+	:global(.accounts [data-slot='item-content']) {
+		flex-basis: 10rem;
+	}
+	:global(.accounts [data-slot='item-actions']) {
+		flex: 1 1 auto;
+		justify-content: flex-end;
+	}
+	/* Read out across a room, so big and spaced. */
+	.code {
+		display: block;
+		margin-block: var(--space-sm);
+		font-family: ui-monospace, monospace;
+		font-size: var(--ph-text-xl);
+		letter-spacing: 0.2em;
+		color: var(--ink);
+	}
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 </style>

@@ -2045,7 +2045,7 @@ so no phone route pays for it up front.
   stop an emoji password at 64.
 - **The key icon** is inline SVG in each button, so the shared icon set (on every route) doesn't grow; the eye that
   shows the password is inline in the sheet.
-- **Reset code** (PR 5): on `/host`, a kept person with a login gets **Reset password** beside Reset phones; it shows
+- **Reset code** (PR 5): on `/admin`'s Accounts, a kept person with a login gets **Reset password** beside Reset phones; it shows
   the one-time code in a dialog, big and spaced to read out, with "Works once, for 15 minutes". The login sheet's
   ghost **Use a reset code** swaps it to Reset password (username, code, new password); success joins as a login
   does. The code lives only in that dialog.
@@ -2193,7 +2193,9 @@ library's Undo window: the page drops the row at once and shows "Deleted X." wit
 - **Accounts** (proposal 30 v2, PR 5b): each kept person, with their username (or "No login") and phone count.
   **Delete** confirms in a dialog, then holds for the Undo window before the person and everything theirs go.
   **Merge** (with two or more) picks the person to keep in a dialog; one account is left. No Undo: a merge is one
-  transaction, and the dialog is the step.
+  transaction, and the dialog is the step. **Reset password** (with a login) opens the one-time code, and the reset
+  mark (**Reset {name}'s phones**) confirms "Sign out and forget {name}?", then drops the row. Both moved here from
+  `/host`, which now only unlocks.
 - **Songs:** **Delete** stays two-step (arm, then confirm the named song) and goes through the library's own delete,
   so a queued or kept song is refused as there, and Undo brings it back. Every repeated control carries the song
   title in its accessible name, because arming a row replaces the focused button.
