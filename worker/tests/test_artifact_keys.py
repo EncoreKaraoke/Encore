@@ -191,22 +191,6 @@ def test_storage_classes_match(source: str) -> None:
 # ── behaviour of the derived helpers, which have no template to compare against ──────────────────
 
 
-def test_legacy_vocals_refs_enumerate_every_stem_ext() -> None:
-    refs = keys.legacy_vocals_refs("derived/stems/m1-instrumental.flac")
-    assert refs == tuple(f"derived/stems/m1-vocals.{ext}" for ext in keys.KNOWN_STEM_EXTS)
-
-
-def test_a_ref_with_no_instrumental_marker_has_no_sibling() -> None:
-    """Empty is how a caller tells "no sibling is possible" from "it is one of these"."""
-    assert keys.legacy_vocals_refs("derived/lyrics/m1.json") == ()
-
-
-def test_candidate_audio_refs_are_deduplicated_and_newest_first() -> None:
-    refs = keys.candidate_audio_refs("m1")
-    assert refs[0] == "audio/m1.webm"
-    assert len(refs) == len(set(refs))
-
-
 def test_class_of_reads_the_first_segment() -> None:
     assert keys.class_of("derived/stems/m1-instrumental.flac") == "derived"
     assert keys.class_of("audio/m1.webm") == "audio"

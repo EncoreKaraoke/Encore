@@ -166,22 +166,11 @@ def _routes_described(config: Config) -> str:
     return "; ".join(out)
 
 
-def device_for(config: Config, report: hardware.Report) -> str:
-    """The torch device string. Explicit config wins, else what the box actually has.
-
-    Resolved ONCE here and threaded everywhere, so separation, alignment and diarization cannot end up on
-    different devices, and `Hello.device` reports what the models were really built with.
-    """
-    if config.device:
-        return config.device
-    return {"cuda": "cuda", "mps": "mps"}.get(report.accelerator, "cpu")
-
-
 async def main() -> None:
     config = Config.from_env()
     report = hardware.probe()
     backend = hardware.resolve_backend(config.backend, report=report, mlx_bin=config.mlx_bin)
-    device = device_for(config, report)
+    device = hardware.device_for(config.device, report)
     ram_gb, free_ram_gb = hardware.memory_gb()
     profile = hardware.resolve_profile(
         concurrency=None if config.auto_concurrency else config.concurrency,

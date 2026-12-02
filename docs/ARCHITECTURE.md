@@ -689,7 +689,7 @@ Backend selection lives in `worker/encore_worker/host/hardware.py` (`resolve_bac
 always wins when set, and a value outside `torch`/`mlx` raises at startup (`host/config.py`).
 
 The device is a separate choice from the backend: `ENCORE_DEVICE` wins when set, otherwise the probed
-accelerator (`cuda` or `mps`) or `cpu`, resolved once in `worker/encore_worker/__main__.py` (`device_for`)
+accelerator (`cuda` or `mps`) or `cpu`, resolved once at boot by `device_for` in `worker/encore_worker/host/hardware.py`
 so separation, alignment and diarization share it. `docker/compose.intel.yaml` targets an Intel Arc GPU as
 the torch device `xpu`; it is parked, and blocked on there being no `xpu` extra in `worker/pyproject.toml`.
 

@@ -77,7 +77,8 @@ def romanization_of(text: str, romanizer: Romanizer | None) -> str | None:
         return None
     try:
         said = _WHITESPACE.sub(" ", romanizer(text)).strip()
-    except Exception:
+    except Exception as exc:
+        print(f"[worker] a line lost its romanisation ({type(exc).__name__}: {exc})", flush=True)
         return None  # a display extra may not fail a publish
     return said if said and said != text.strip() else None
 
@@ -150,7 +151,8 @@ def _katsu() -> Any:
         return None
     try:
         return cutlet.Cutlet()
-    except Exception:
+    except Exception as exc:
+        print(f"[worker] no Japanese romanisation: cutlet failed ({type(exc).__name__}: {exc})", flush=True)
         return None  # cutlet without a MeCab dictionary installed
 
 

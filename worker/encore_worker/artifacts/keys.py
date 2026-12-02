@@ -19,14 +19,6 @@ def audio_key(media_id: str, ext: str = "wav") -> str:
     return f"audio/{media_id}.{ext.lstrip('.')}"
 
 
-def candidate_audio_refs(media_id: str) -> tuple[str, ...]:
-    """Every ref the retained original could live at, newest first, de-duplicated."""
-    seen: dict[str, None] = {}
-    for ext in KNOWN_AUDIO_EXTS:
-        seen.setdefault(audio_key(media_id, ext), None)
-    return tuple(seen)
-
-
 #: Core's default publish format, lossless for a SYNC reason (docs/arch/05-worker.md §4). Core announces the
 #: live value at handshake; this is only the fallback for a worker that was told nothing.
 INSTRUMENTAL_EXT = "flac"
@@ -86,18 +78,6 @@ def guide_mix_key(media_id: str, ext: str = GUIDE_MIX_EXT, tag: str | None = Non
 def sibling_vocals_ref(instrumental_ref: str) -> str:
     """The vocals ref beside an instrumental one. Returns the input unchanged when it carries no marker."""
     return instrumental_ref.replace("-instrumental.", "-vocals.")
-
-
-def legacy_vocals_refs(instrumental_ref: str) -> tuple[str, ...]:
-    """The instrumental's sibling at EVERY known stem ext, for a row that stored no vocals ref.
-
-    Empty when the ref carries no `-instrumental.` marker: "no sibling is possible", not "none of these".
-    """
-    sibling = sibling_vocals_ref(instrumental_ref)
-    if sibling == instrumental_ref:
-        return ()
-    stem = sibling.rsplit(".", 1)[0] + "."
-    return tuple(stem + ext for ext in KNOWN_STEM_EXTS)
 
 
 def lyrics_key(media_id: str) -> str:
