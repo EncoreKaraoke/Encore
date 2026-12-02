@@ -252,15 +252,17 @@ class SeparateStepsImpl:
         """Place song colours at `visual_key`. NEVER RAISES: a song is ready without its backdrop's data.
 
         Waits at most `VISUAL_WAIT_SEC` past the stems (#1683): a stalled thumbnail host costs the song its
-        colours, never its turn. The measurement thread finishes on its own and is discarded.
+        colours, never its turn. The measurement thread finishes on its own and is discarded; the callback in
+        `_start_visual` retrieves its result, so a late failure is never logged as unretrieved.
         """
+        measured: str | None = None
         try:
             measured = await asyncio.wait_for(asyncio.shield(measuring), timeout=VISUAL_WAIT_SEC)
             await self._store.put(keys.visual_key(job.media_id), measured)
         except Exception as exc:  # noqa: BLE001 - an unreadable stem, a full disk, a store error: never the song's
             why = f"{type(exc).__name__}: {exc}"[:300]
             if isinstance(exc, TimeoutError):
-                why = "not measured in time"
+                why = "store timed out" if measured is not None else "not measured in time"
             with contextlib.suppress(Exception):
                 await self._out.state(job.job_id, "visual", 0, "failed", why, None)
 

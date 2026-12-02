@@ -6,6 +6,8 @@ Pure functions against synthesised signals, plus publication for real (ffmpeg), 
 
 from __future__ import annotations
 
+import asyncio
+import gc
 import json
 import shutil
 import subprocess
@@ -177,6 +179,50 @@ async def test_a_stalled_thumbnail_host_never_holds_ready(
     assert (media / published.instrumental).is_file()
     assert not (media / keys.visual_key(MEDIA_ID)).exists()
     assert ("visual", "failed", "not measured in time") in reporter.states
+
+
+async def test_a_measure_that_fails_after_the_wait_logs_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The measurement left running past the wait is retrieved when it ends: asyncio reports no lost error."""
+
+    def hangs_then_fails(*_a: object, **_k: object) -> bytes | None:
+        time.sleep(0.6)
+        raise OSError("thumbnail host reset")
+
+    monkeypatch.setattr(cli, "thumbnail_rgb", hangs_then_fails)
+    monkeypatch.setattr(separate_steps, "VISUAL_WAIT_SEC", 0.1)
+    loop = asyncio.get_running_loop()
+    reported: list[dict[str, object]] = []
+    loop.set_exception_handler(lambda _loop, context: reported.append(context))
+    media, reporter = tmp_path / "media", Reporter()
+    steps = steps_for(media, reporter)
+    watched = JobRef(job_id="j1", media_id=MEDIA_ID, media_dir=str(media), source_uri=WATCH)
+    await steps.publish_stems(watched, separated(media))
+    leftover = steps._visual
+    assert leftover is not None
+    await asyncio.wait({leftover})
+    del leftover, steps
+    gc.collect()
+    await asyncio.sleep(0)
+    assert reported == []
+
+
+async def test_a_store_that_times_out_is_not_called_unmeasured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    media, reporter = tmp_path / "media", Reporter()
+    steps = steps_for(media, reporter)
+    real_put = steps._store.put
+
+    async def put(ref: str, path: str) -> None:
+        if ref == keys.visual_key(MEDIA_ID):
+            raise TimeoutError
+        await real_put(ref, path)
+
+    monkeypatch.setattr(steps._store, "put", put)
+    await steps.publish_stems(job(media), separated(media))
+    assert ("visual", "failed", "store timed out") in reporter.states
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not on PATH")
