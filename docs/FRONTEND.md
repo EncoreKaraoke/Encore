@@ -2461,7 +2461,8 @@ stride, and scaling the hop too makes the read pointer diverge without bound.
 ### Wake lock and reload resume
 
 `keepScreenAwake()` (`src/lib/tv/wake-lock.ts`) takes the lock and returns the teardown that releases it;
-`/tv` calls it from an `$effect` gated on the on-stage screens, so the effect cleanup IS the release.
+`/tv` calls it through `useScreenAwake` (`src/lib/tv/tv-chrome.svelte.ts`), an `$effect` gated on the on-stage
+screens, so the effect cleanup IS the release.
 `navigator.wakeLock` is SECURE-CONTEXT ONLY, so on a plain-HTTP LAN room it is `undefined` and the
 feature-detect makes the whole thing inert. The platform DROPS the lock whenever the document hides and
 never restores it, so it must be re-acquired on `visibilitychange` or it works once and quietly stops. A
@@ -2541,7 +2542,7 @@ A copy (`docs/SERVER.md#the-tv-seat`) shows the TV's stage, and nothing on it as
   phone-shaped copy (a guest reading along) leaves it out: that guest has joined, and the card does not fit beside
   the lower third there.
 - **The chip**, "This screen is quiet" and **Make this the TV**, shows for 20 s after the screen opens and for 10 s
-  after any tap or key on it (`CHIP_OPEN_MS`, `CHIP_WAKE_MS` in `routes/tv/+page.svelte`). On a TV it stands
+  after any tap or key on it (`CHIP_OPEN_MS`, `CHIP_WAKE_MS` in `lib/tv/tv-chrome.svelte.ts`). On a TV it stands
   top-right in "Up next"'s place, and "Up next" steps aside (a cut, like the lower third's). On a phone it stays
   top-left, and "Up next" steps aside there too, because the two meet across a 320 screen.
 - **On a phone the lyrics start below the chip** (`--tv-top-reserve`, the chip slot's measured height plus a gap),
