@@ -331,8 +331,12 @@ const stats: Record<InvariantId, { checked: number; skipped: number; why: Set<st
 };
 const INVARIANT_IDS: InvariantId[] = ['I1', 'I2', 'I3', 'I4', 'I5', 'I6'];
 
-/** I1's previous sample. */
-let lastPos: { entryId: string | null; t: number | null } = { entryId: null, t: null };
+/** I1's previous sample, with the TV's watchdog reload count when it was taken. */
+let lastPos: { entryId: string | null; t: number | null; reloads: number } = { entryId: null, t: null, reloads: 0 };
+/** The TV's stall-watchdog reloads so far: each drops the playhead to 0 until `canplay` resumes it (#1601). */
+let tvReloads = 0;
+/** The reload count I4 last read, so a reload since then skips it as I1's does. */
+let lastI4Reloads = 0;
 /**
  * The entry id I4 last evaluated against — the reel re-syncs off a broadcast after a song change, so the first
  * read on a new entry sees the OLD reel and is propagation, not a defect.
@@ -368,7 +372,9 @@ function startRun(seed: number, inputs: number): void {
 		stats[id].skipped = 0;
 		stats[id].why.clear();
 	}
-	lastPos = { entryId: null, t: null };
+	lastPos = { entryId: null, t: null, reloads: 0 };
+	tvReloads = 0;
+	lastI4Reloads = 0;
 	lastLyricsEntry = null;
 	preloadFloor.clear();
 	tapped = false;
@@ -953,10 +959,12 @@ function checkI1(w: Room, lastInput: InputName): Violation | null {
 	const t = w.master.currentTime;
 	const id = w.current?.id ?? null;
 	const prev = lastPos;
-	lastPos = { entryId: id, t };
+	lastPos = { entryId: id, t, reloads: tvReloads };
 	if (prev.t === null) return skip('I1', 'first sample — nothing to compare against');
 	if (prev.entryId !== id) return skip('I1', 'the entry changed, so a lower currentTime is expected');
 	if (RESETS_POSITION.has(lastInput)) return skip('I1', `the input was \`${lastInput}\`, an intentional discontinuity`);
+	if (tvReloads !== prev.reloads)
+		return skip('I1', "the TV's stall watchdog reloaded the song, which restarts it from 0 until it resumes");
 	if (t < prev.t - 0.25) {
 		return violation(
 			'I1',
@@ -995,6 +1003,8 @@ function autoplayRefused(w: Room): boolean {
 
 /** I4 · the lyrics active index is consistent with currentTime. */
 async function checkI4(w: Room, lastInput: InputName): Promise<Violation | null> {
+	const reloaded = tvReloads !== lastI4Reloads;
+	lastI4Reloads = tvReloads;
 	if (!w.master) return skip('I4', 'no master element on stage to measure');
 	if (autoplayRefused(w))
 		return skip(
@@ -1012,6 +1022,8 @@ async function checkI4(w: Room, lastInput: InputName): Promise<Violation | null>
 			);
 		if (RESETS_POSITION.has(lastInput))
 			return skip('I4', `the input was \`${lastInput}\`, a position discontinuity the reel re-syncs to asynchronously`);
+		if (reloaded)
+			return skip('I4', "the TV's stall watchdog reloaded the song, which restarts it from 0 until it resumes");
 	}
 	if (!w.curMedia?.lyricsRef) return skip('I4', 'the current song has no lyrics artifact');
 	if (!w.tv.activeWord) return skip('I4', 'no active word rendered (between words, or word-highlight is off)');
@@ -1072,11 +1084,14 @@ async function checkI6(w: Room): Promise<Violation | null> {
 		);
 	}
 	const before = { decoded: w.master.decoded, t: w.master.currentTime, src: w.master.src, paused: w.master.paused };
+	const reloads = tvReloads;
 	// THE MEASUREMENT INTERVAL. A dwell on purpose: see DECODE_GAP_MS.
 	await sleep(DECODE_GAP_MS);
 	const after0 = await readTv(tv);
 	const { master: m2 } = pickMaster(after0.rows, w.curMedia?.instrumentalRef);
 	if (!m2 || m2.src !== before.src) return skip('I6', 'the song changed between the two samples');
+	if (tvReloads !== reloads)
+		return skip('I6', "the TV's stall watchdog reloaded the song between the two samples, restarting its decoder");
 	// A pause that ARRIVED between the samples is a legal transport action — but only if the room stopped
 	// claiming to be playing too, so re-read the server rather than trusting the element.
 	const srv2 = await serverSnapshot().catch(() => null);
@@ -1463,6 +1478,10 @@ async function fuzzRun(world: World, testInfo: TestInfo, seed: number, inputs: n
 		}
 
 		tv = await world.openTv();
+		// The watchdog's one reload of a stuck song (TvPlayer), the same warning wont-play.spec counts.
+		tv.on('console', (m) => {
+			if (m.type() === 'warning' && m.text().includes('reloading it once')) tvReloads++;
+		});
 		await tv
 			.locator(SEL.tvConnected)
 			.first()
