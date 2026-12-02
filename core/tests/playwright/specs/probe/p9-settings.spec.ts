@@ -16,8 +16,8 @@
 // isolation.
 //
 // SECTION 7 IS THE BLAST RADIUS. p9's security section reported the guest-is-a-host findings; proposal 30 closed
-// them, so they are asserted CLOSED here: a joined guest cannot write settings or read /api/metrics past its guest
-// view (#1586), a page on
+// them, so they are asserted CLOSED here: a joined guest cannot write the Server settings (the party ones are
+// anyone's since proposal 30 v2's settings split) or read /api/metrics past its guest view (#1586), a page on
 // another site cannot write or open a socket, and a role=worker socket without core's token (the one core makes
 // on first boot, #1196) is refused. Every settings write elsewhere goes through the
 // host key (`hostCookie`), which is what the boot link hands the host.
@@ -177,7 +177,9 @@ async function rawLocalSong(world: World, query: string): Promise<SongRow> {
 
 // ── 1. the auth boundary ─────────────────────────────────────────────────────────────────────────────────
 
-test('anonymous and guest PUTs are refused on both settings scopes', async ({ world }) => {
+test('the machine scope and the quality ceiling refuse a guest; the party scope refuses only the unjoined', async ({
+	world
+}) => {
 	const guest = await joinAs(world.baseURL, 'GuestProbe');
 	for (const [who, cookie] of [
 		['anonymous', null],
@@ -185,11 +187,14 @@ test('anonymous and guest PUTs are refused on both settings scopes', async ({ wo
 	] as const) {
 		const global = await api(world.baseURL, 'PUT', '/api/settings', { cookie, body: { syncMode: 'lines' } });
 		expect(global.status, `${who} PUT /api/settings must be refused — routes/api/settings/+server.ts`).toBe(403);
-		const room = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie, body: { queueOrder: 'fcfs' } });
-		expect(room.status, `${who} PUT /api/settings/room must be refused — routes/api/settings/room/+server.ts`).toBe(
-			403
-		);
+		const ceiling = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie, body: { maxQualityRank: 1 } });
+		expect(ceiling.status, `${who} may not set the quality ceiling — routes/api/settings/room/+server.ts`).toBe(403);
 	}
+	// The party settings since the settings split (proposal 30 v2): anyone joined, nobody unjoined.
+	const anon = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie: null, body: { queueOrder: 'fcfs' } });
+	expect(anon.status).toBe(403);
+	const party = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie: guest, body: { queueOrder: 'fcfs' } });
+	expect(party.status).toBe(200);
 });
 
 // ── 2. persistence ───────────────────────────────────────────────────────────────────────────────────────
@@ -737,7 +742,8 @@ test('no spelling of a mutating path lets another site, or a no-cors post, act w
 /** Every write that changes the machine or a library song for every room. A guest runs the party, not these. */
 const HOST_ONLY_WRITES: [string, string, (mediaId: string) => string][] = [
 	['PUT', '/api/settings', () => '{"joinOrigin":"http://evil.example"}'],
-	['PUT', '/api/settings/room', () => '{"queueOrder":"fcfs"}'],
+	// The room's one Server setting; its Party settings are any joined singer's.
+	['PUT', '/api/settings/room', () => '{"maxQualityRank":1}'],
 	['POST', '/api/delete-media', (id) => JSON.stringify({ mediaId: id })],
 	['POST', '/api/lyrics-reselect', (id) => JSON.stringify({ mediaId: id, text: 'not the words' })],
 	['POST', '/api/lyrics-edit', (id) => JSON.stringify({ mediaId: id, rev: 0, lines: [{ text: 'not the words' }] })],
@@ -751,7 +757,6 @@ const HOST_ONLY_WRITES: [string, string, (mediaId: string) => string][] = [
 	['POST', '/api/library/manage/merge', (id) => JSON.stringify({ keepId: id, dropId: id })],
 	['POST', '/api/library/manage/different', (id) => JSON.stringify({ mediaIds: [id, 'other'] })],
 	['POST', '/api/host/people/reset', () => '{"personId":"anyone"}'],
-	['POST', '/api/host/tonight', () => ''],
 	['POST', '/api/library/manage/bulk', (id) => JSON.stringify({ action: 'delete', mediaIds: [id] })],
 	['POST', '/api/library/manage/bulk', (id) => JSON.stringify({ action: 'keep', mediaIds: [id] })],
 	['DELETE', '/api/host', () => '']

@@ -713,9 +713,10 @@ skipped first is never confirmed, and its fallback cannot confirm the next one. 
 
 ### Screens
 
-The host's Screens page (`docs/FRONTEND.md#the-screens-page`) lists every `/tv` open in the served room. It reads
-`GET /api/screens` and acts through `POST /api/screens { action, id, name? }`. Both are host only
-(`screens:manage`), and a POST must be JSON. `src/lib/server/rooms/tv-screens.ts` keeps the list. `server.ts` feeds
+The Screens page (`docs/FRONTEND.md#the-screens-page`) lists every `/tv` open in the served room. It reads
+`GET /api/screens` and acts through `POST /api/screens { action, id, name? }`. Both are anyone joined
+(`screens:manage`, a Party capability since the settings split); `remove`, `undo-remove` and `tv` are the host's
+(`screens:remove`), because the TV's seat can end songs, and a POST must be JSON. `src/lib/server/rooms/tv-screens.ts` keeps the list. `server.ts` feeds
 it socket edges and wires the actions to the sockets and the seat (`app.screens`).
 
 - **A screen** is its `tvId`, the hash the seat uses. A cookieless `/tv` is one socket, and it can never be the TV.
@@ -761,11 +762,15 @@ nothing else here (a `?show=` only seeds its own layout, as above); the one host
 
 ### The host key
 
-Proposal 30, PR 1 (#1080, #1119). The host changes settings, reads the operator pages, deletes songs and
-re-picks a song's lyrics; a singer runs the party (skip, reorder, remove, pick a song, as before); the TV
-only displays. `can()` (`src/lib/server/capabilities.ts`) is the one place that says so:
-`settings:write-room`, `settings:write-global`, `operator:read`, `media:delete`, `media:edit`, `people:reset`
-and `people:remove-any` need `actor.host`, and nothing else does.
+Proposal 30, PR 1 (#1080, #1119), and its v2 settings split. Settings come in two halves. **Party** is anyone
+joined: turns, sound, the TV, lyrics, Ready for tonight, Show the night, the Screens page (naming a screen and what
+a copy shows) and People. **Server** is the host's: processing (the room's quality ceiling included), the library,
+accounts, the join address, the operator pages, and making a screen the TV or removing one. A singer still runs the queue (skip, reorder, remove, pick a song); the TV only displays.
+`can()` (`src/lib/server/capabilities.ts`) is the one place that says so: `settings:write-processing`,
+`settings:write-global`, `operator:read`, `media:delete`, `media:edit`, `people:reset`, `people:remove-any` and
+`screens:remove` need `actor.host`; the host may do everything else too, joined or not; anyone else needs a
+joined singer. A room write carrying `maxQualityRank` needs `settings:write-processing` on top of
+`settings:write-room`.
 
 - **Where the key comes from.** With `ENCORE_ADMIN_TOKEN` set, that is the key. Unset, core mints a 256-bit
   key at every start (`HostKey`, `src/lib/server/host-key.ts`) and prints it once, as
@@ -782,19 +787,31 @@ and `people:remove-any` need `actor.host`, and nothing else does.
   `secure` as `encore_singer`, 30 days, and expires on the server too (`host_sessions.expires_at`). Only its
   SHA-256 is stored. Every unlock mints a fresh one, so a value planted from another port on this machine
   (cookies are not port-scoped) is never promoted. "Sign out every host phone" on `/host` deletes every row.
-- **What a guest sees.** `/settings` and `/settings/server` load for a joined guest with the panel `inert`
-  and one card, "Only the host can change these", naming what the host link looks like. The operator pages
-  send anyone else to `/host`. The server refuses the write either way, with 403.
+- **An admin login.** A login can carry `person_logins.admin` (migration `0001_settings_split`), so the owner
+  unlocks Server by being logged in rather than pasting the key. `isHost` (`src/lib/server/host-gate.ts`) is
+  true for a live `encore_host` session, or for a request whose device cookie (`__Host-encore_device`, else
+  `encore_device`) resolves to a kept device whose person's login has the flag; every host gate reads it, so
+  nothing else changes. `PUT /api/account/admin { on }` sets it on the caller's own login only: turning it on
+  needs the key's own session (`holdsHostKey`), turning it off needs the host; 409 with no login on this phone.
+  The You page shows its switch, "Unlock Server with this login", to the key holder and to a login that has it.
+  A stolen device cookie of an admin login is a host session, as a stolen `encore_host` is; logging out,
+  "Sign out the other phones" and a reset code all end it, and the flag goes with the login.
+- **What a guest sees.** The Party pages (`/settings`, `/settings/behind`, `/settings/ready`,
+  `/settings/screens`, `/settings/people`) open for anyone joined, through `partyGate`; the one Server control on
+  them, Quality, is disabled with a lock for anyone but the host, and the Screens page offers Remove to the host
+  only. `/settings/server` loads for a joined guest with the panel `inert` and one card, "Only the host can
+  change these", naming what the host link looks like. The operator pages send anyone else to `/host`. The
+  server refuses a write either way, with 403.
 
 **Threat model.** The audience is phones on the host's Wi-Fi, over plain HTTP; the north star rules out
 exposure to the internet. What each attack gets:
 
 | Attack | Outcome |
 | --- | --- |
-| A guest elevates to host | Refused. The host capabilities read only `encore_host`, and a singer cookie presented as one resolves to no session. |
+| A guest elevates to host | Refused. The host capabilities read only `encore_host`, or the device cookie of a login the key holder made admin; a singer cookie presented as either resolves to no session, and only the key's own session turns the admin flag on. |
 | A guest retargets the QR (`joinOrigin`) to a phishing page | Refused (403); this was the most direct path to stealing a session. |
 | The TV, or a cookieless socket or request | Holds no capability: no singer, no host. A socket never carries a host capability. Its host cookie is kept UNVERIFIED and asked about at exactly two frames: a `/tv` socket's `tv:claim` (does it name the room's TV) and a phone's `for-room` on someone else's song ([The for-room op](#queue-ordering-and-rotation)). Both check it against the live host sessions at that frame (`HostKey.isHost`), so a forged, copied-after-sign-out or expired one counts as a guest's. |
-| A guest's script claiming the TV seat | It moves the sound (the no-lockout rule), but only stands in: the host removes it from the Screens page and the room's TV plays again. Only the host's choice, or the first screen into an empty room, names the room's TV (#1249). A Remove never leaves a free seat while another screen is open. |
+| A guest's script claiming the TV seat | It moves the sound (the no-lockout rule), but only stands in: the host removes it from the Screens page and the room's TV plays again. Only the host's choice, or the first screen into an empty room, names the room's TV (#1249): the seat's holder can end songs, so a guest who could seat their own tab would get around "Who can skip". The settings split keeps "make this the TV" with the host (`screens:remove`). A Remove never leaves a free seat while another screen is open. |
 | Brute-forcing the key | Infeasible, because of key length alone: a minted key is 256 bits, and core refuses to start with an `ENCORE_ADMIN_TOKEN` under 24 characters. Characters are code points, counted after control and invisible format characters (U+200B, a BOM) are dropped and the ends trimmed; `ENCORE_WORKER_TOKEN` is read the same way, by core and the worker alike (#1197). There is no wrong-key lockout (#1173): a per-address one cannot slow guessing while the right key is still accepted, and a lock the right key obeys would let a guest behind the host's NAT, or anyone flooding, lock the host out. At a rate the LAN allows, say 10,000 guesses a second, a 256-bit key outlasts the universe, and so does a 24-character `ENCORE_ADMIN_TOKEN` if it is random; one built from a word or a pattern is the operator's risk, so use a password manager's random string. The comparison hashes both sides to 32 bytes and uses `timingSafeEqual`, so neither length nor content leaks. |
 | A guest behind the host's address (NAT, a proxy, Docker Desktop) locking the host out with wrong keys | Can't. Wrong keys are not counted, so the correct key always unlocks, which is safe because a random key of at least 24 characters cannot be guessed. |
 | A percent-encoded or otherwise re-spelled path (`/%61pi/metrics`, `/api/%6Detrics`, `..`) | Gets nothing. The Origin and JSON checks run on every unsafe method on every path, matched or not. The host gates live in each route and page load, which SvelteKit reaches only after decoding, and the hook's second layer keys on `event.route.id`, never the raw path. p9 sends each spelling raw. |
@@ -806,7 +823,7 @@ exposure to the internet. What each attack gets:
 | DNS rebinding | Refused (421) before any route, `/ws` included: a rebinding page sends its own name as `Host`, and core answers only to IP addresses, the loopback names, the join address and `ENCORE_ALLOWED_HOSTS`. `X-Forwarded-Host` counts only with `ENCORE_TRUST_PROXY=1`. See [The host allowlist](#the-host-allowlist) (#1144). |
 | A copy or a cookieless `role=tv` socket feeding the TV clock, or flooding `tv:ping` | Can't feed it: `tv:clock` is built only from the seat's telemetry ([The TV clock relay](#the-tv-clock-relay)). A ping is unthrottled but answered 1:1 to its sender only, with a 54 B pong, less than an unthrottled `hello` returns. |
 | A `/tv` socket lying in `tv:drift`, or opening screens to fill the room | A drift report sets one number on its own row of the host's Screens page, clamped, and moves nothing. A room takes [at most 4 cookieless screens](#screens), which can never hold the seat. Screens with a cookie are not capped (a cookie is free to mint, so a cap would only refuse the real TV); the room's TV always gets back in and takes its seat back from a stand-in (at the next song, if one is playing), and the host can remove any screen but the room's TV. Screen memory is bounded (64 closed screens, a day). |
-| A guest renaming, removing, promoting or relaying out screens | Refused (403): `/api/screens` is host only, and nothing on `/ws` does any of it. A `/tv?show=` only seeds the layout of its own screen, and only one with none yet; a value core does not know is dropped, never stored or echoed. |
+| A guest renaming, promoting, removing or relaying out screens | Renaming and relaying out are allowed since the settings split, as Party settings. Promoting one to the TV and removing one are refused (403, `screens:remove`); a cookieless caller or the TV gets nothing, and nothing on `/ws` does any of it. A `/tv?show=` only seeds the layout of its own screen, and only one with none yet; a value core does not know is dropped, never stored or echoed. |
 | A rogue worker | `role=worker` needs core's token (constant-time compare). See [The worker token](#the-worker-token) (#1196). Like `ENCORE_ADMIN_TOKEN`, a set `ENCORE_WORKER_TOKEN` under 24 characters stops core from starting. The Origin check passes the worker, which sends no Origin. The token rides in the `ws://` query, so it stops "connect to the port", not someone sniffing the Wi-Fi. |
 
 **A lost key.** Restart core and open the new link; or set `ENCORE_ADMIN_TOKEN` and open
@@ -1088,8 +1105,8 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
 
 Proposal 29, PR 4. The host's "Show the night" plays the room's night on the TV (`src/lib/server/nights/tonight.ts`).
 
-- **The route.** `POST /api/host/tonight` needs the host session (`night:show`) and is refused with 403 before
-  anything is read. It answers 409 `busy` while a song is current or any turn is waiting, so it never plays
+- **The route.** `POST /api/host/tonight` needs `night:show`, a Party capability (the host or anyone joined), and
+  is refused with 403 before anything is read. It answers 409 `busy` while a song is current or any turn is waiting, so it never plays
   over a song. It answers 404 `empty` when there is no night to show. Otherwise it publishes one
   `tv:tonight` frame on `roomTvTopic`, which phones never subscribe to. Nothing plays it on its own.
 - **What the room saw.** Tonight is the latest run of `plays` with no 6-hour gap, ending within 6 hours of now
@@ -1167,8 +1184,8 @@ storage (`$lib/ready.ts` for the rows, `src/lib/server/ready.ts` for the facts).
 | `POST /api/host/ready/recheck` | `{ asked: true }`; every connected worker gets `worker:recheck`. 429 `too-soon` within 5 s of the last |
 | `POST /api/host/ready/chime` | `{ sent: true }`; one `tv:chime` to the room's TV seat only. 409 `no-tv`, or `mid-song` while a song is current |
 
-- **Host only.** All three need the host session (`ready:check`) and refuse everyone else with 403 before reading
-  anything. No new listener, port or bind. No row carries a path, a host, a token or a worker id; a red row's
+- **Anyone joined.** All three need `ready:check`, a Party capability since the settings split: the host or a
+  joined singer. The TV and a cookieless caller get 403 before anything is read. No new listener, port or bind. No row carries a path, a host, a token or a worker id; a red row's
   `detail` is the worker's error class (`lrcmux: DNS`).
 - **Each row says only what it checked.** `green` is a check that passed, `amber` works but slowly (a typical song
   over 5 min), `red` comes with one fix line, and `wait` is asked but not answered. A lyrics check with no answer 2 s

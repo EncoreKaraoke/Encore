@@ -1219,7 +1219,7 @@ stage line. A row being dragged gets a surface for as long as it is lifted: a `:
 `--accent` edge, drawn wider than the row and behind it, so lifting moves nothing. The grip is unchanged, by touch,
 mouse and Arrow Up/Down. The empty state has no icon tile and no sub-line, since the button says what to do: its
 title in full ink ("Nothing queued yet", or "Nobody's up next" while a song is on), one filled **Find a song**, and
-the host's **Show the night** as a ghost button (#1429).
+**Show the night** as a ghost button for anyone joined (#1429).
 
 On a cold load the list waits for the first playback state as well as the first queue sync (`playbackKnown`, which,
 like `queueSynced`, never goes back), so your card, the Now row and the rows arrive in one patch. Drawn on the queue
@@ -1842,10 +1842,12 @@ inside the old card. Each scope has at most one lit surface, in the idle Spotlig
 `Ready for tonight` and the guest's host-only box. The You scope has none since Keep became a switch (#1468).
 
 **Badges, not sentences (#1468).** Ready for tonight is a checklist mark and a `green/total` count badge (red when a
-row is red, amber until every row is green), read from the same `readyRows` that page shows; the room load adds that
-count for the host only. A guest's host-only box is a lock badge ("Host only"), an (i) that holds how to find the
-key, and **I have the host key**. Quality shows a **No effect** badge when the cap is at or above the machine's
-default. Under line-only timing, Highlight carries a **Line timing only** badge and the word choices of Highlight and
+row is red, amber until every row is green), read from the same `readyRows` that page shows. **The room scope is
+the Party** (proposal 30 v2's settings split): anyone joined changes it. Its one Server control, Quality, is a
+disabled select with a lock before its label for anyone but the host, and the machine scope's door wears the lock
+in place of its gear. The machine scope keeps the guest's host-only box: a lock badge ("Host only"), an (i) that
+holds how to find the key, and **I have the host key**. Quality shows a **No effect** badge when the cap is at or
+above the machine's default. Under line-only timing, Highlight carries a **Line timing only** badge and the word choices of Highlight and
 Marker are disabled options (`SelectField` takes `disabled` per option and a `badge` snippet); both pickers show
 what `resolveLyricsPresentation` says the TV draws, so neither ever shows a greyed-out choice as current. Each badge's sentence
 is its visually hidden text. Lyric size reads `n%`. The settings-only marks (person, group, server, lock, checklist)
@@ -2031,6 +2033,9 @@ so no phone route pays for it up front.
 - **You, kept:** **Log in on other phones** opens the sheet with the name as a suggested username; Save turns the
   button into **{username} · Change password**, which asks for the current password too and signs out the other
   phones. **Log out** (with a login only) confirms, forgets this phone and leaves the room.
+- **Unlock Server with this login:** a switch under the login, shown to the admin key's holder and to a login that
+  already unlocks Server. On, being logged in on a phone is being the host; off asks nothing and the key is needed
+  again (`docs/SERVER.md#the-host-key`).
 - **Copy:** labels only, no helper line. The server's sentence shows as it comes ("Wrong username or password.").
   The server says that one sentence for a wrong password and a locked account alike (no enumeration), so on every
   401 from a login or a password change the sheet adds "Five wrong tries lock this login for a minute.": an owner
@@ -2628,8 +2633,9 @@ proposal's 99.5%. Judge the 99.5% on real devices.
 
 ### The Screens page
 
-`/settings/screens` is host only. Its door, **Screens**, is on the room scope and is shown to the host alone. It
-lists every `/tv` open in the room, the TV first (`docs/SERVER.md#screens`).
+`/settings/screens` is a Party page: anyone joined renames a screen and picks what a copy shows; **Make this the TV**
+and **Remove** are shown to the host alone. Its door, **Screens**, is on the room scope. It lists every `/tv` open in the room, the TV
+first (`docs/SERVER.md#screens`).
 
 - **Each row** (#1468, less text) starts with a speaker icon on the TV ("Plays the sound") or a muted one on a copy
   ("Quiet"), then the name, then a chip: **TV** on the TV, or a copy's drift ("12 ms behind", "ahead", "in step",
@@ -2797,8 +2803,8 @@ ten-foot floor this roots.
 
 ### Ready for tonight
 
-`/settings/ready` is host only (`docs/SERVER.md#ready-for-tonight`). Its door, **Ready for tonight**, is the first
-row of the room scope and is shown to the host alone.
+`/settings/ready` is a Party page, anyone joined (`docs/SERVER.md#ready-for-tonight`). Its door, **Ready for
+tonight**, is the first row of the room scope.
 
 - **One screen.** Six rows and **Check again**; the dots say what a line used to (#1468). Each row has a dot
   (green, amber, red, or hollow while it waits) and its status: on green, a check and a short label ("Plays",
@@ -2817,8 +2823,8 @@ row of the room scope and is shown to the host alone.
 
 ### Tonight on the TV
 
-The host taps **Show the night** on the Queue tab. It is offered only to the host, only when nothing is playing
-or queued, and the server checks both again (docs/SERVER.md#tonight). The TV then plays `TvTonight.svelte` in
+Anyone joined taps **Show the night** on the Queue tab, a Party control since the settings split. It is offered only
+when nothing is playing or queued, and the server checks that again (docs/SERVER.md#tonight). The TV then plays `TvTonight.svelte` in
 place of the lobby or attract screen: up to four slides, 6 s each, then the lobby again. A song starting ends it.
 
 | Slide | Shows | Only when |

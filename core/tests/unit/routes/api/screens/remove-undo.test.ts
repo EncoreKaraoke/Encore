@@ -2,6 +2,7 @@
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey, HOST_COOKIE } from '$lib/server/host-key';
+import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { screenRemovals } from '$lib/server/rooms/screen-removals';
 import type { ScreensControl } from '$lib/server/rooms/tv-screens';
 import type { ScreenRow as ScreenView } from '$lib/screens';
@@ -29,17 +30,29 @@ function installApp() {
 	const screens = {
 		list: () => list,
 		midSong: () => false,
+		rename: (id: string) => list.some((s) => s.id === id),
 		remove: (id: string) => {
 			removed.push(id);
 			list = list.filter((s) => s.id !== id);
 			return 'ok' as const;
+		},
+		makeTv: (id: string) => {
+			madeTv.push(id);
+			return 'ok' as const;
 		}
 	} as unknown as ScreensControl;
-	const app = { db, hostKey: new HostKey(db, 'correct-horse-battery-staple-screens'), screens, now: () => T0 };
+	const madeTv: string[] = [];
+	const app = {
+		db,
+		hostKey: new HostKey(db, 'correct-horse-battery-staple-screens'),
+		singers: new SingerRepository(db),
+		screens,
+		now: () => T0
+	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	const values = new Map([[HOST_COOKIE, app.hostKey.open(T0)]]);
 	const cookies = { get: (n: string) => values.get(n), set: () => {}, delete: () => {} };
-	return { screens, removed, cookies };
+	return { app, screens, removed, madeTv, cookies };
 }
 
 afterEach(() => {
@@ -84,9 +97,20 @@ test("the room's TV and an unknown screen are refused at once", async () => {
 	expect(removed).toEqual([]);
 });
 
-test('a guest can neither remove nor undo', async () => {
-	installApp();
-	const guest = { get: () => undefined, set: () => {}, delete: () => {} };
+test('a joined guest may rename a screen but not make it the TV, remove it or undo; nobody unjoined may', async () => {
+	const { app, removed, madeTv, cookies } = installApp();
+	const token = app.singers.create('Ana', '#ff0000', T0, 'room-1').sessionToken;
+	const guest = { get: (n: string) => (n === SESSION_COOKIE ? token : undefined), set: () => {}, delete: () => {} };
+	const nobody = { get: () => undefined, set: () => {}, delete: () => {} };
+	expect((await post(guest, { action: 'rename', id: 'kitchen', name: 'Den' })).status).toBe(200);
+	// The TV's seat can end songs, so a guest seating their own tab would get around "Who can skip".
+	expect((await post(guest, { action: 'tv', id: 'kitchen' })).status).toBe(403);
 	expect((await post(guest, { action: 'remove', id: 'kitchen' })).status).toBe(403);
 	expect((await post(guest, { action: 'undo-remove', id: 'kitchen' })).status).toBe(403);
+	expect((await post(nobody, { action: 'rename', id: 'kitchen', name: 'Den' })).status).toBe(403);
+	expect(removed).toEqual([]);
+	expect(madeTv).toEqual([]);
+	// The host still makes one the TV.
+	expect((await post(cookies, { action: 'tv', id: 'kitchen' })).status).toBe(200);
+	expect(madeTv).toEqual(['kitchen']);
 });

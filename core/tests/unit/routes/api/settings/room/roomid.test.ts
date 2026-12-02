@@ -16,6 +16,7 @@ function installApp(settings: SettingsRepository, activeRoomId = 'active-room') 
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
 		// The host: can(actor,'settings:write-room') passes iff the host session is live.
 		hostKey: { isHost: () => true },
+		singers: { bySessionToken: () => null },
 		now: () => 0,
 		settings,
 		// An omitted ?roomId= falls back to the LIVE room, not the literal 'main'.

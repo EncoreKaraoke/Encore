@@ -5,6 +5,7 @@
 import type { PageServerLoad } from './$types';
 import { getApp } from '$lib/server/app';
 import { settingsSinger } from '$lib/server/settings-gate';
+import { holdsHostKey } from '$lib/server/host-gate';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { keepState, readDevice } from '$lib/server/people/keep';
 import { historyOwner, yourYear } from '$lib/server/nights/service';
@@ -24,11 +25,14 @@ export const load: PageServerLoad = (event) => {
 	const caller = historyOwner(app, event.cookies, event)!;
 	const zoneCookie = knownZone(event.cookies.get(ZONE_COOKIE));
 	const keep = keepState(stored, device, app);
+	const login = keep.kept && device ? app.people.loginOf(device.person.id) : null;
 	return {
 		me,
 		keep,
 		// The saved account's username, only to its own kept phone; never the hash or the lock.
-		username: keep.kept && device ? (app.people.loginOf(device.person.id)?.username ?? null) : null,
+		username: login?.username ?? null,
+		// The admin switch: for the key holder, or a login that already unlocks Server (so it can be turned off).
+		admin: login && (login.admin || holdsHostKey(event.cookies)) ? login.admin : null,
 		nights: {
 			recording: app.nights.isRecording([caller.me.id, caller.me.personId]),
 			// The same list GET /api/me/nights serves: sung songs only, newest first.

@@ -36,7 +36,10 @@ type Row = { id: string; name: string; isTv: boolean; isNew: boolean; canBeTv: b
 const rows = async (host: Page): Promise<Row[]> => (await (await host.request.get('/api/screens')).json()).screens;
 const row = (host: Page, name: string) => host.locator('section', { hasText: name }).first();
 
-test('the host sees, names, swaps and removes the screens, and a guest cannot', async ({ browser, world }) => {
+test('the host sees, names, swaps and removes the screens; a guest sees them but cannot remove one', async ({
+	browser,
+	world
+}) => {
 	test.setTimeout(180_000);
 	const worker = await startFakeWorker(world, { seconds: 60 });
 	try {
@@ -48,10 +51,17 @@ test('the host sees, names, swaps and removes the screens, and a guest cannot', 
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
 
-		// A guest is refused both ways.
-		expect((await guest.request.get('/api/screens')).status()).toBe(403);
-		const denied = await guest.request.post('/api/screens', { data: { action: 'remove', id: 'x' } });
-		expect(denied.status()).toBe(403);
+		// A Party page since the settings split: a guest reads the list, but making a screen the TV and removing one stay
+		// the host's (the seat can end songs past "Who can skip"), on the page and on the server.
+		expect((await guest.request.get('/api/screens')).status()).toBe(200);
+		for (const action of ['remove', 'tv']) {
+			const denied = await guest.request.post('/api/screens', { data: { action, id: 'x' } });
+			expect(denied.status(), action).toBe(403);
+		}
+		await guest.goto('/settings/screens');
+		await expect(guest.locator('h2', { hasText: 'Screen' })).toHaveCount(3, { timeout: 10_000 });
+		await expect(guest.getByRole('button', { name: 'Remove' })).toHaveCount(0);
+		await expect(guest.getByRole('button', { name: /Make .*the TV/ })).toHaveCount(0);
 
 		await host.goto('/settings/screens');
 		await expect(host.locator('h2', { hasText: 'Screen' })).toHaveCount(3, { timeout: 10_000 });

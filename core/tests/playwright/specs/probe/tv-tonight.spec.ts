@@ -160,10 +160,9 @@ test('the host shows the night: totals, the first song, who sang and the last so
 		await turn(world, theo, 'caroline', maya, 3);
 		await turn(world, maya, 'believin', theo, 2);
 
-		// A guest has no "Show the night", and the server refuses one anyway.
+		// A Party control since the settings split: a joined guest has "Show the night" too.
 		await maya.goto('/queue');
-		await expect(maya.getByTestId('show-night')).toHaveCount(0);
-		expect((await maya.request.post('/api/host/tonight')).status()).toBe(403);
+		await expect(maya.getByTestId('show-night')).toHaveCount(1);
 
 		await expect(tv.locator('.lobby')).toBeVisible();
 		// The host's Queue tab, with nothing on: "Show the night" under the empty state, at 390 and 320.

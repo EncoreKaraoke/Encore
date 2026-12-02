@@ -1,0 +1,114 @@
+// The admin flag (proposal 30 v2): the admin key's holder lets their own login unlock Server, so being logged in on
+// that phone is being the host. Only the key turns it on; only the host turns it off; only ever your own account.
+import { test, expect, afterEach } from 'bun:test';
+import { migratedDb } from '$lib/server/db/test-db';
+import { HostKey, HOST_COOKIE } from '$lib/server/host-key';
+import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, PeopleRepository } from '$lib/server/people/repository';
+import { SingerRepository } from '$lib/server/singers/repository';
+import { isHost } from '$lib/server/host-gate';
+import { PUT as putAdmin } from '$routes/api/account/admin/+server';
+
+const APP_KEY = Symbol.for('encore.app');
+const T0 = 1_700_000_000_000;
+
+function installApp() {
+	const db = migratedDb();
+	const app = {
+		db,
+		people: new PeopleRepository(db),
+		singers: new SingerRepository(db),
+		hostKey: new HostKey(db, 'correct-horse-battery-staple-admin-flag'),
+		now: () => T0
+	};
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
+	return app;
+}
+type App = ReturnType<typeof installApp>;
+
+afterEach(() => {
+	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+});
+
+const jar = (values: Record<string, string>) => ({
+	get: (n: string) => values[n],
+	set: () => {},
+	delete: () => {}
+});
+
+/** A kept phone with a login; `key` adds the admin key's session cookie to the same phone. */
+function loggedIn(app: App, name: string, key = false) {
+	const { person, token } = app.people.create(name, '#a796ff', T0);
+	app.people.setLogin(person.id, name.toLowerCase(), '$argon2id$stub', T0);
+	const values: Record<string, string> = { [DEVICE_COOKIE]: token };
+	if (key) values[HOST_COOKIE] = app.hostKey.open(T0);
+	return { person, token, cookies: jar(values) };
+}
+
+const put = (cookies: ReturnType<typeof jar>, on: unknown) =>
+	putAdmin({
+		cookies,
+		request: new Request('http://192.168.1.20:3000/api/account/admin', {
+			method: 'PUT',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ on })
+		}),
+		url: new URL('http://192.168.1.20:3000/api/account/admin')
+	} as never);
+
+test('a new login is not an admin, and its phone is not the host', () => {
+	const app = installApp();
+	const theo = loggedIn(app, 'Theo');
+	expect(app.people.loginOf(theo.person.id)?.admin).toBe(false);
+	expect(isHost(theo.cookies)).toBe(false);
+});
+
+test('the key holder turns it on for their own login; then that phone is the host without the key', async () => {
+	const app = installApp();
+	const owner = loggedIn(app, 'Owner', true);
+	expect((await put(owner.cookies, true)).status).toBe(200);
+	expect(app.people.loginOf(owner.person.id)?.admin).toBe(true);
+	// The same phone with the key's session gone: the device cookie alone, over plain HTTP and over HTTPS.
+	expect(isHost(jar({ [DEVICE_COOKIE]: owner.token }))).toBe(true);
+	expect(isHost(jar({ [DEVICE_COOKIE_SECURE]: owner.token }))).toBe(true);
+});
+
+test('without the key it can not be turned on, and with no login there is nothing to turn on', async () => {
+	const app = installApp();
+	const theo = loggedIn(app, 'Theo');
+	expect((await put(theo.cookies, true)).status).toBe(403);
+	expect(app.people.loginOf(theo.person.id)?.admin).toBe(false);
+	const { token } = app.people.create('Maya', '#ff5cae', T0);
+	const keyOnly = jar({ [DEVICE_COOKIE]: token, [HOST_COOKIE]: app.hostKey.open(T0) });
+	expect((await put(keyOnly, true)).status).toBe(409);
+	expect((await put(jar({ [HOST_COOKIE]: app.hostKey.open(T0) }), true)).status).toBe(409);
+	expect((await put(theo.cookies, 'yes')).status).toBe(400);
+});
+
+test('it only ever changes the caller’s own login', async () => {
+	const app = installApp();
+	const theo = loggedIn(app, 'Theo');
+	const owner = loggedIn(app, 'Owner', true);
+	expect((await put(owner.cookies, true)).status).toBe(200);
+	expect(app.people.loginOf(theo.person.id)?.admin).toBe(false);
+	expect(isHost(theo.cookies)).toBe(false);
+});
+
+test('the admin turns it off, and then the phone is not the host', async () => {
+	const app = installApp();
+	const owner = loggedIn(app, 'Owner', true);
+	await put(owner.cookies, true);
+	const deviceOnly = jar({ [DEVICE_COOKIE]: owner.token });
+	expect((await put(deviceOnly, false)).status).toBe(200);
+	expect(isHost(deviceOnly)).toBe(false);
+	expect((await put(deviceOnly, false)).status).toBe(403);
+});
+
+test('a stale or planted device token is not the host', async () => {
+	const app = installApp();
+	const owner = loggedIn(app, 'Owner', true);
+	await put(owner.cookies, true);
+	expect(isHost(jar({ [DEVICE_COOKIE]: 'not-a-device-token-at-all-0000000000000' }))).toBe(false);
+	// The account deleted on the server: the cookie on the phone no longer matches a device.
+	app.people.delete(owner.person.id);
+	expect(isHost(jar({ [DEVICE_COOKIE]: owner.token }))).toBe(false);
+});

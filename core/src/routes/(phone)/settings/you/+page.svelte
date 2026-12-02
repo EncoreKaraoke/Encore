@@ -47,10 +47,24 @@
 			keep: KeepState;
 			/** The saved account's username, or null with no login. */
 			username: string | null;
+			/** Whether this login unlocks Server, shown only to the admin key's holder or to a login that already does. */
+			admin: boolean | null;
 			nights: NightsState;
 		};
 	}
 	let { data }: Props = $props();
+
+	let admin = $state(untrack(() => data.admin));
+	async function setAdmin(on: boolean) {
+		const was = admin;
+		admin = on;
+		const r = await fetch('/api/account/admin', {
+			method: 'PUT',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ on })
+		}).catch(() => null);
+		if (!r?.ok) admin = was;
+	}
 
 	/* ONE DESTINATION FOR BOTH HALVES OF "CLOSE", resolved through the existing open-redirect allowlist rather than
 	   hardcoded: the back arrow and the commit button cannot disagree about where done is, which is the same class of
@@ -389,6 +403,13 @@
 							{username ? `${username} · Change password` : 'Log in on other phones'}
 						</Button>
 					</div>
+					<!-- The admin flag (proposal 30 v2): the key holder unlocks Server by being logged in, no key to paste. -->
+					{#if username && admin !== null}
+						<label class="check" for="admin-login">
+							<span class="kept-label"><Icon name="lock" />Unlock Server with this login</span>
+							<Switch id="admin-login" checked={admin} onCheckedChange={setAdmin} />
+						</label>
+					{/if}
 					{#if keep.otherPhones > 0}
 						<div>
 							<Button variant="secondary" size="block" onclick={signOutOthers}>

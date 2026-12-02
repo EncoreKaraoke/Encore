@@ -250,6 +250,17 @@ export class PeopleRepository {
 		return this.#db.select().from(personLogins).where(eq(personLogins.personId, personId)).all()[0] ?? null;
 	}
 
+	/** Turn the admin flag on or off; false when the person has no login to carry it. */
+	setAdmin(personId: string, admin: boolean, now: number): boolean {
+		const changed = this.#db
+			.update(personLogins)
+			.set({ admin, updatedAt: now })
+			.where(eq(personLogins.personId, personId))
+			.returning({ personId: personLogins.personId })
+			.all();
+		return changed.length > 0;
+	}
+
 	/** `username` must already be normalised (see accounts.ts). */
 	loginByUsername(username: string): Login | null {
 		return this.#db.select().from(personLogins).where(eq(personLogins.username, username)).all()[0] ?? null;
