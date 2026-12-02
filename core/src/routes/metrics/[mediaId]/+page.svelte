@@ -95,7 +95,7 @@
 <svelte:head><title>Encore — audit {mediaId}</title></svelte:head>
 
 <section class="audit">
-	<PageHeader title={pageTitle} back={{ href: '/metrics', label: 'Back to metrics' }} />
+	<PageHeader title={pageTitle} icon="clock" back={{ href: '/metrics', label: 'Back' }} />
 
 	<main aria-label={pageTitle}>
 		{#if error}

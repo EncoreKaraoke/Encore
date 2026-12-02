@@ -38,7 +38,7 @@
 <section class="stats">
 	<!-- Keep `title="Party stats"` a literal here and on <main>: tests/playwright/world/selectors.ts anchors that exact text. -->
 	<!-- `/settings` IS the room scope, which is the one scope that links here. -->
-	<PageHeader title="Party stats" back={{ href: '/settings', label: 'Back to settings' }} />
+	<PageHeader title="Party stats" icon="sparkle" back={{ href: '/settings', label: 'Back' }} />
 
 	<main aria-label="Party stats">
 		{#if data.failed}
@@ -125,9 +125,9 @@
 	.stats {
 		display: grid;
 		gap: 1rem;
-		/* --dock-h reserves the dock; the env(safe-area-inset-bottom) declared on the tab bar inside it reaches this
-		   column through the same token. */
-		padding: 1rem 0 calc(var(--dock-h, 0px) + 3rem);
+		/* The settings scopes' page shell (`SettingsScope`), so moving between them shifts nothing (#1654); --dock-h
+		   reserves the dock. */
+		padding: var(--space-md) 0 calc(var(--dock-h, 0px) + 28px);
 		max-width: var(--measure-grid);
 		/* PageHeader caps on --page-measure, so match it here or the header and its content disagree. */
 		--page-measure: var(--measure-grid);
@@ -145,7 +145,7 @@
 	main {
 		display: grid;
 		gap: 1.5rem;
-		padding-inline: var(--space-2xs);
+		padding-inline: var(--space-2xl);
 	}
 	main .grouphead {
 		margin: 0 0 var(--space-sm);

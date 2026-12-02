@@ -355,7 +355,7 @@
 	const leaveBadge = $derived(leaveCostBadge(leaveCost));
 </script>
 
-<SettingsScope scope={SETTINGS_SCOPES.you} back={{ href: closeTo, label: 'Back to the remote' }}>
+<SettingsScope scope={SETTINGS_SCOPES.you} back={{ href: closeTo, label: 'Back' }}>
 	<!-- ONE KEEP TOGGLE (#1468), first so it sits above the fold at 320x568, offered only after a first song: on keeps
 			you and a check says so; off asks first, as it deletes you everywhere. -->
 	{#if keep.canKeep || keep.kept}

@@ -1941,6 +1941,13 @@ exit — and every back target names a single real door: You → `/` (or its `?n
 machine scope → `/settings`. `/metrics` and `/stats` name doors too: `/metrics` goes back to `/settings/you`, where
 every phone has its door, and `/stats` to `/settings`.
 
+**One page shell for every host page** (#1654): `/settings/*`, People, `/stats`, `/metrics`, `/metrics/<id>`,
+`/host` and `/admin` all put their column in `.app-shell`'s gutter plus `SettingsScope`'s own `--space-2xl`
+(32 px from the edge), pad it `--space-md` on top and `--dock-h + 28px` below, and carry their door's icon in the
+header (gear, sparkle, clock, users). Every back link is named "Back", whatever its target, so moving between
+them shifts neither the content nor the way out. `/stats` and `/metrics` keep their gaps in `rem` on purpose (they
+track text zoom); only the shell's padding is on the `--space-*` scale.
+
 That in-section commit has a consequence that is KEPT ON PURPOSE: the You scope's last control is `Leave the room`
 in the Leaving section at its foot. The destructive action is last because last is the end of the scope, after everything a
 guest came for; it is one of two controls here behind an `alertdialog` confirm (Delete me is the other), so arriving at it by reaching for the bottom costs a dismissal rather than a room.

@@ -217,7 +217,7 @@
 
 <!-- Its door is This machine's Server admin row, so back goes there. -->
 <div class="admin-page">
-	<PageHeader title="Server admin" back={{ href: '/settings/server', label: 'Back to This machine' }} />
+	<PageHeader title="Server admin" icon="gear" back={{ href: '/settings/server', label: 'Back' }} />
 
 	<main class="admin">
 		<!-- THE REGION OUTLIVES THE MESSAGE. Mounted with its text already in place, a live region reports nothing — AT
@@ -382,8 +382,9 @@
 		--page-measure: var(--measure-grid);
 		width: 100%;
 	}
+	/* The settings scopes' page shell (`SettingsScope`), so moving between them shifts nothing (#1654). */
 	.admin {
-		padding: var(--space-4xl) var(--space-4xl) 4rem;
+		padding: var(--space-md) var(--space-2xl) calc(var(--dock-h, 0px) + 28px);
 	}
 	.section {
 		margin: var(--space-2xl) 0 var(--space-md);

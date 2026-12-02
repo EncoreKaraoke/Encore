@@ -1086,7 +1086,7 @@ test('/stats restores its scroll offset on Back, because it ships with the docum
 
 	// THE DOCUMENTED DOOR: `/settings` is the one scope that links here, and the restore needs real history.
 	// A short phone: flat since #1436, an empty core's /stats fits one 390x844 screen and has nothing to restore.
-	await page.setViewportSize({ width: 390, height: 480 });
+	await page.setViewportSize({ width: 390, height: 440 });
 	await world.joinAs(page, 'P11-Scroll');
 	await page.goto('/settings');
 	await page.locator('a[href="/stats"]').click();

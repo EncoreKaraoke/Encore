@@ -200,7 +200,7 @@
 <section class="metrics">
 	<!-- Keep `title="Processing stats"` a literal here and on <main>: the probes anchor it. Back to You, where the
 		avatar lands and every phone has this door (#1586). -->
-	<PageHeader title="Processing stats" back={{ href: '/settings/you', label: 'Back to settings' }} />
+	<PageHeader title="Processing stats" icon="clock" back={{ href: '/settings/you', label: 'Back' }} />
 
 	<main aria-label="Processing stats">
 		{#if failed}
@@ -625,7 +625,8 @@
 			   viewport would stretch this column and drag the prose off-screen. */
 		grid-template-columns: minmax(0, 1fr);
 		gap: 1rem;
-		padding: 1rem 0 3rem;
+		/* The settings scopes' page shell (`SettingsScope`), so moving between them shifts nothing (#1654). */
+		padding: var(--space-md) 0 calc(var(--dock-h, 0px) + 28px);
 		max-width: var(--measure-grid);
 		/* PageHeader caps on --page-measure, so match it here or the header and its content disagree. */
 		--page-measure: var(--measure-grid);
@@ -638,6 +639,7 @@
 		/* The tables are items of THIS grid, so it needs the same floor as .metrics or one wide table stretches the column. */
 		grid-template-columns: minmax(0, 1fr);
 		gap: 1rem;
+		padding-inline: var(--space-2xl);
 	}
 	/* Wide numeric tables scroll rather than squash or reflow into cards: a shared right edge is what makes them readable.
 	   The vendored container's own overflow is handed to .scroller below. */

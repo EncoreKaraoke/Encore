@@ -66,7 +66,7 @@
 	onMount(() => void checkAgain());
 </script>
 
-<SettingsScope scope={scope} back={{ href: SETTINGS_SCOPES.room.href, label: 'Back to the party settings' }}>
+<SettingsScope scope={scope} back={{ href: SETTINGS_SCOPES.room.href, label: 'Back' }}>
 	<p class="sub">Check the box before guests arrive. Fix anything red, then check again.</p>
 	<ul class="rows" aria-busy={checking}>
 		{#each rows as row (row.id)}
