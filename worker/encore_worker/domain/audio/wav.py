@@ -23,6 +23,11 @@ def _read_via_wave(path: str) -> tuple[np.ndarray, int]:
         sample_rate = wf.getframerate()
         raw = wf.readframes(wf.getnframes())
 
+    if sampwidth == 2 and n_channels == 2:
+        # The stems' own shape (demucs writes 16-bit stereo), downmixed in integers: (l + r) / 65536 is the
+        # same float64, bit for bit, as averaging l / 32768 and r / 32768, at a fraction of the work.
+        pcm = np.frombuffer(raw, dtype=np.int16).reshape(-1, 2).astype(np.int32)
+        return (pcm[:, 0] + pcm[:, 1]) / 65536.0, sample_rate
     if sampwidth == 2:
         data = np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32768.0
     elif sampwidth == 4:
@@ -73,6 +78,23 @@ def read_wav_mono(path: str) -> tuple[np.ndarray, int]:
     # Probed, not inferred: a float32 `.wav` is still a `.wav`.
     reader = _read_via_wave if _is_stdlib_readable(path) else _read_via_soundfile
     return reader(path)
+
+
+def pcm16_stereo_rate(path: str) -> int | None:
+    """The sample rate of a 16-bit stereo PCM WAV, or None for anything else (float32, mono, FLAC, broken).
+
+    The guide mix is built straight from scratch stems only when they are this shape, because then their
+    samples are exactly what the 16-bit stereo FLACs decode to (docs/arch/05-worker.md §4). Header only.
+    """
+    if not _is_stdlib_readable(path):
+        return None
+    try:
+        with wave.open(path, "rb") as w:
+            if w.getsampwidth() == 2 and w.getnchannels() == 2 and w.getcomptype() == "NONE":
+                return w.getframerate()
+    except Exception:  # noqa: BLE001 - an unreadable header means "not this shape", never a failure
+        return None
+    return None
 
 
 def wav_frame_length(path: str) -> tuple[int, int] | None:

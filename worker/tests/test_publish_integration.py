@@ -19,8 +19,10 @@ from pathlib import Path
 
 import pytest
 
+from encore_worker.adapters.encode import FfmpegEncoder
 from encore_worker.artifacts import keys
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
+from encore_worker.domain.audio import wav
 from encore_worker.host.config import Config
 from encore_worker.protocol.vocabulary import Stage
 from encore_worker.steps.api import NotOurJob
@@ -229,6 +231,57 @@ async def test_no_staging_litter_survives(media: Path) -> None:
     media directory that nothing knows to clean."""
     await steps_for(media, Reporter()).publish_stems(job(media), separated(media))
     assert list((media / "derived" / "stems").glob(".publishing-*")) == []
+
+
+def audio_md5(path: str) -> str:
+    out = subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-i", path, "-map", "0:a", "-f", "md5", "-"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return out.stdout.strip()
+
+
+async def test_a_guide_mix_built_from_the_16_bit_scratch_is_the_one_the_flacs_give(media: Path) -> None:
+    """#1756: from 16-bit stereo scratch the guide mix is built beside the encodes, and must be exactly the
+    mix the published FLACs fold into, or the TV's split no longer matches the two files."""
+    steps = steps_for(media, Reporter())
+    published = await steps.publish_stems(job(media), separated(media))
+    assert published.vocals is not None and published.guide_mix is not None
+    from_flacs = str(media / "from-flacs.flac")
+    FfmpegEncoder().guide_mix(str(media / published.instrumental), str(media / published.vocals), from_flacs)
+    assert audio_md5(str(media / published.guide_mix)) == audio_md5(from_flacs)
+
+
+async def test_float32_scratch_still_builds_the_guide_mix_from_the_encoded_stems(media: Path) -> None:
+    """bs-roformer writes float32 WAV, whose samples become 16-bit only in the encode: those stems keep the
+    old route, and the mix still lands with four channels."""
+    work = media / "work" / "j1"
+    for name, freq in (("no_vocals", 220), ("vocals", 880)):
+        src = tone(work / f"{name}-s16.wav", freq)
+        subprocess.run(
+            ["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-c:a", "pcm_f32le", str(work / f"{name}.wav")],
+            check=True,
+        )
+    audio = AudioRef(path=str(work / "no_vocals.wav"), duration_sec=1.0, vocals_path=str(work / "vocals.wav"))
+    assert wav.pcm16_stereo_rate(audio.path) is None
+    published = await steps_for(media, Reporter()).publish_stems(job(media), audio)
+    assert published.guide_mix is not None
+    assert probe(str(media / published.guide_mix), "channels") == "4"
+
+
+async def test_a_retried_publish_encodes_afresh(media: Path) -> None:
+    """Placing MOVES the staged files, so a second publish on the same steps (DBOS retries the step) must not
+    reuse the first one's encodes."""
+    steps = steps_for(media, Reporter())
+    audio = separated(media)
+    await steps.measure_profile(job(media), audio)
+    first = await steps.publish_stems(job(media), audio)
+    again = await steps.publish_stems(job(media), audio)
+    assert again == first
+    for ref in (again.instrumental, again.vocals, again.guide_mix):
+        assert ref is not None and (media / ref).is_file()
 
 
 # ── degraded and refused ─────────────────────────────────────────────────────────────────────────

@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Protocol
+
+import numpy as np
 
 from encore_worker.domain.audio import key, loudness, vocal_range, wav
 
@@ -68,19 +71,43 @@ def build_song_profile(
     media_id: str = "?",
     *,
     log: Log = _silent,
+    instrumental: tuple[np.ndarray, int] | None = None,
 ) -> dict[str, object]:
     """Build the songProfile from the two scratch WAVs. ALWAYS returns the full shape and cannot raise.
 
     `key*` and `loudnessLufs` come from the INSTRUMENTAL, the `*Midi`/`histogram` half from the VOCALS, and
-    each half degrades to nulls on its own (`docs/arch/05-worker.md` §3).
+    each half degrades to nulls on its own (`docs/arch/05-worker.md` §3). `instrumental` is the instrumental
+    already decoded by a caller that needed it too (song colours), so the file is read once. The vocals half
+    runs on its own thread meanwhile: the two halves share nothing.
     """
     profile = empty_profile()
+    with ThreadPoolExecutor(1) as pool:
+        vocals_half = pool.submit(vocal_range.summarize_wav, vocals_wav) if vocals_wav else None
+        _instrumental_half(profile, instrumental_wav, instrumental, media_id, log)
+        if vocals_half is not None:
+            with _degrades_to_nulls(log, "vocal-range summary failed", media_id, "publishing null range"):
+                rng = vocals_half.result()
+                profile["lowMidi"] = rng["lowMidi"]
+                profile["highMidi"] = rng["highMidi"]
+                profile["p05Midi"] = rng["p05Midi"]
+                profile["p95Midi"] = rng["p95Midi"]
+                profile["histogram"] = rng["histogram"]
+    return profile
 
+
+def _instrumental_half(
+    profile: dict[str, object],
+    instrumental_wav: str | None,
+    decoded: tuple[np.ndarray, int] | None,
+    media_id: str,
+    log: Log,
+) -> None:
+    """Key and loudness, in place on `profile`."""
     # Decoded ONCE and shared by both measurements below; the blocks stay separate so a measurement
     # failure costs only its own half (docs/arch/05-worker.md §3.1).
-    inst_samples = None
-    inst_rate = 0
-    if instrumental_wav:
+    inst_samples = decoded[0] if decoded is not None else None
+    inst_rate = decoded[1] if decoded is not None else 0
+    if instrumental_wav and decoded is None:
         with _degrades_to_nulls(
             log, "could not read the instrumental", media_id, "publishing null key and null loudness"
         ):
@@ -103,14 +130,3 @@ def build_song_profile(
             f"{'unmeasurable (null)' if measured_lufs is None else f'{measured_lufs:.2f} LUFS'}",
             flush=True,
         )
-
-    if vocals_wav:
-        with _degrades_to_nulls(log, "vocal-range summary failed", media_id, "publishing null range"):
-            rng = vocal_range.summarize_wav(vocals_wav)
-            profile["lowMidi"] = rng["lowMidi"]
-            profile["highMidi"] = rng["highMidi"]
-            profile["p05Midi"] = rng["p05Midi"]
-            profile["p95Midi"] = rng["p95Midi"]
-            profile["histogram"] = rng["histogram"]
-
-    return profile
