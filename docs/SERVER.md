@@ -1206,9 +1206,12 @@ storage (`$lib/ready.ts` for the rows, `src/lib/server/ready.ts` for the facts).
     30 days (3 songs at least).
   - YouTube and lyrics: the workers' notes.
 - **Worker notes.** `worker:hello` carries `warnings: [{ code, text, detail? }]`, the lines the worker prints at
-  boot: `youtube-gap`, `auto-lyrics-off`, `diarize-off`, `no-capabilities`, and `faster-setup` (an NVIDIA GPU
-  torch cannot use on Linux x86_64, or Apple Silicon without `demucs-mlx`, with the `dev.sh` command that fixes
-  it; never when `ENCORE_DEVICE` or `ENCORE_SEPARATOR_BACKEND` was set by hand). After its lyrics check (once after the
+  boot: `youtube-gap`, `auto-lyrics-off`, `diarize-off`, `no-capabilities`, and `faster-setup`, which names the
+  `dev.sh` command that fixes one of two boxes. On Apple Silicon without `demucs-mlx` it is silenced by a hand-set
+  `ENCORE_SEPARATOR_BACKEND`. On Linux x86_64 with an NVIDIA GPU and CPU-only torch wheels it is silenced by a
+  hand-set `ENCORE_DEVICE` or by `CUDA_VISIBLE_DEVICES` set to `""` or `-1`; a box that chose CPU on purpose
+  (`ENCORE_TORCH_EXTRA=cpu`) sets `ENCORE_DEVICE=cpu` to stop it. A CUDA build that cannot reach the GPU (an old
+  driver) gets no note, since new wheels would not help. After its lyrics check (once after the
   first connect, and on every `worker:recheck`) the worker sends `worker:warnings`, the FULL set, which replaces the
   last: `lyrics-unreachable` when no provider answered. `workerNotes` keeps only well-shaped strings, 300
   characters and 16 notes at most. The check is one lookup of a fixed public song through the providers, opener and
