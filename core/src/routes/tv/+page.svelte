@@ -42,7 +42,7 @@
 	import type TvBoardComponent from '$lib/tv/TvBoard.svelte';
 	import { tvScreen, lobbyRoster, lobbyOverdue, statusOverdue, lyricsAdvancing } from '$lib/tv/screen';
 	import { joinAddressLabel } from '$lib/tv/join-address';
-	import { keepScreenAwake } from '$lib/tv/wake-lock';
+	import { toggleFullscreen, useChipWake, useCornerControls, useScreenAwake } from '$lib/tv/tv-chrome.svelte';
 	import { stuckTurnsLines } from '$lib/phrasing/process-phrasing';
 	import { NOW_SINGING, UP_NEXT } from '$lib/phrasing/turn-phrasing';
 	import { queueCardKind, waitingTurns } from '$lib/readiness';
@@ -670,42 +670,15 @@
 		isCopy && measuredChipPx !== null ? Math.max(measuredUpnextPx ?? 0, measuredChipPx) : measuredUpnextPx
 	);
 
-	// A copy's chip on the stage shows for a while after the screen opens and after a tap or a key, then gets out of
-	// the room's way (tenet 6). The lobby and attract keep it, and so does a copy whose TV has gone.
-	const CHIP_OPEN_MS = 20_000;
-	const CHIP_WAKE_MS = 10_000;
-	let chipAwake = $state(true);
-	// The press that wakes a sleeping chip must not also claim: a touch tap's click is hit-tested after the chip is
-	// back, and a double click's second half lands on it. So a claim this soon after waking is dropped. Both ends are the
-	// events' own input times, not when a handler ran: a busy TV runs them late, and a quick double tap then claimed (#1225).
-	const CLAIM_AFTER_WAKE_MS = 500;
-	let chipWokeAt = -Infinity;
+	// A copy's chip sleeps on the stage (tenet 6); the lobby and attract keep it, and so does a copy whose TV has gone.
+	const chip = useChipWake(
+		() => isCopy,
+		() => chipAsleep
+	);
+	// The press that woke a sleeping chip does not also claim the seat.
 	function claimUnlessJustWoken(e: MouseEvent) {
-		if (e.timeStamp - chipWokeAt < CLAIM_AFTER_WAKE_MS) return;
-		ws?.send({ type: 'tv:claim' });
+		if (!chip.justWoke(e)) ws?.send({ type: 'tv:claim' });
 	}
-	$effect(() => {
-		if (!isCopy) return;
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		const awake = (ms: number) => {
-			chipAwake = true;
-			clearTimeout(timer);
-			timer = setTimeout(() => (chipAwake = false), ms);
-		};
-		const wake = (e: Event) => {
-			if (chipAsleep) chipWokeAt = e.timeStamp;
-			awake(CHIP_WAKE_MS);
-		};
-		const opts: AddEventListenerOptions = { capture: true, passive: true };
-		awake(CHIP_OPEN_MS);
-		window.addEventListener('pointerdown', wake, opts);
-		window.addEventListener('keydown', wake, opts);
-		return () => {
-			clearTimeout(timer);
-			window.removeEventListener('pointerdown', wake, opts);
-			window.removeEventListener('keydown', wake, opts);
-		};
-	});
 	const screen = $derived(
 		tvScreen({ playerState: tvState, current, entries, inRoomCount: online.length + away.length })
 	);
@@ -714,7 +687,7 @@
 		if (screen !== 'attract' && screen !== 'lobby') tonight = null;
 	});
 	const chipAsleep = $derived(
-		isCopy && !chipAwake && tvOnline && !seatNext && screen !== 'lobby' && screen !== 'attract'
+		isCopy && !chip.awake && tvOnline && !seatNext && screen !== 'lobby' && screen !== 'attract'
 	);
 	// A singer's monitor: on a copy, mid-song, the words alone, bigger, and who is next. The seat always shows the whole
 	// stage, and so do the lobby and attract, where the room needs the QR. Its code is a lazy chunk, loaded only by a
@@ -824,64 +797,9 @@
 	// The WHOLE roster, no "+N more": Infinity caps nothing, and TvLobby steps the chip size down instead.
 	const roster = $derived(lobbyRoster(online, away, singers, Infinity));
 
-	// KEEP THE TV AWAKE for exactly the on-stage screens, or the OS screensaver blanks the room mid-song. `isAttract` is
-	// read reactively, so the lock is released and re-taken as the room enters and leaves the stage.
-	$effect(() => {
-		if (isAttract) return;
-		return keepScreenAwake();
-	});
-
-	/*
-	 * `requestFullscreen()` needs TRANSIENT USER ACTIVATION in the TV's own document — a realtime message from a
-	 * phone carries none — so every path is anchored to a real gesture ON the TV: the `f` key, the corner
-	 * button, or the autoplay-recovery tap as a free rider.
-	 */
-	function toggleFullscreen() {
-		if (typeof document === 'undefined' || !document.documentElement?.requestFullscreen) return;
-		// Both promises can reject (a policy denial, no activation) — swallow rather than throw out of a handler.
-		if (document.fullscreenElement) {
-			document.exitFullscreen?.().catch(() => {});
-		} else {
-			document.documentElement.requestFullscreen().catch(() => {});
-		}
-	}
-
-	// Starts TRUE so the corner button is discoverable when the stage first appears, then fades: a wall must not carry
-	// permanent chrome.
-	let controlsVisible = $state(true);
-	const CONTROLS_IDLE_MS = 4000;
-	$effect(() => {
-		let hideTimer: ReturnType<typeof setTimeout> | undefined;
-		const arm = () => {
-			if (hideTimer) clearTimeout(hideTimer);
-			hideTimer = setTimeout(() => (controlsVisible = false), CONTROLS_IDLE_MS);
-		};
-		const wake = () => {
-			controlsVisible = true;
-			arm();
-		};
-		const onKey = (e: KeyboardEvent) => {
-			// A real keypress carries the activation `requestFullscreen()` needs. Modifier-free, so browser shortcuts stand.
-			const t = e.target as HTMLElement | null;
-			const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-			if (!typing && (e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) {
-				toggleFullscreen();
-			}
-			wake();
-		};
-		// `capture` so the reveal sees the gesture even if something downstream stops propagation; never preventDefault.
-		const opts: AddEventListenerOptions = { capture: true, passive: true };
-		window.addEventListener('pointermove', wake, opts);
-		window.addEventListener('pointerdown', wake, opts);
-		window.addEventListener('keydown', onKey, opts);
-		arm();
-		return () => {
-			if (hideTimer) clearTimeout(hideTimer);
-			window.removeEventListener('pointermove', wake, opts);
-			window.removeEventListener('pointerdown', wake, opts);
-			window.removeEventListener('keydown', onKey, opts);
-		};
-	});
+	// The lock is released and re-taken as the room enters and leaves the stage.
+	useScreenAwake(() => !isAttract);
+	const controls = useCornerControls();
 
 	const currentSingerColor = $derived(current ? (singers.get(current.singerId)?.color ?? null) : null);
 	// The override wins when set; `null` defers to the room.
@@ -1223,7 +1141,7 @@
 	-->
 	<button
 		type="button"
-		class={['fs-btn', { shown: controlsVisible }]}
+		class={['fs-btn', { shown: controls.visible }]}
 		onclick={toggleFullscreen}
 		aria-label="Toggle full screen (press f)"
 		title="Full screen (f)"
