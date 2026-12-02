@@ -5,7 +5,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openQueue, queueReady, readySong, transportTap } from '../../world/actors';
+import { backToSongs, openQueue, queueReady, readySong, transportTap } from '../../world/actors';
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 import { mkdirSync } from 'node:fs';
@@ -120,9 +120,12 @@ for (const width of [390, 320]) {
 				.getByRole('button', { name: /^Not yet/ })
 				.click();
 			await expect(maya.locator('.deck:not(.up)')).toHaveCount(0);
-			await maya.goto('/');
+			// Client-side, as a guest goes back: the deck leaves on the optimistic update, before the server has the
+			// command, and a reload here would drop it (#1726).
+			await backToSongs(maya);
 			await expect(line).toContainText(/believin/i);
-			await expect(line).not.toContainText("You're next");
+			// The cue is the dock's lip (#1670), not the now-line: the lip is what says "You're next".
+			await expect(maya.locator('[data-dock-turn="next"]')).toHaveCount(0);
 			await expect(line.locator('.next')).toHaveText('');
 			await maya.screenshot({ path: join(out, `sing-after-not-yet-${width}.png`) });
 		} finally {

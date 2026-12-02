@@ -735,7 +735,9 @@ test('a TV that drops off during the notice: the room waits, and the TV that com
 		const back = await world.openTv(); // the TV returns: the world's TVs share one screen cookie, so it is the seat
 		await back.locator(SEL.stateNext, { hasText: 'Ana' }).waitFor({ timeout: 15_000 });
 		const cardAt = Date.now();
-		await r.ana.locator('[data-testid="youre-up-flood"]').waitFor({ timeout: 5_000 });
+		// The sampler's own record, not the DOM: it notes the flood on the next painted frame, which on a loaded phone
+		// can come after a DOM wait has already returned (#1726).
+		await expect.poll(async () => (await seen(r.ana)).youreUp, { timeout: 5_000 }).toBeDefined();
 		expect(
 			Math.abs((await seen(r.ana)).youreUp!.at - cardAt),
 			'her phone and the returned TV hand over together'
