@@ -433,6 +433,9 @@ Proposal 31's Song colours backdrop ([`docs/proposals/31.md`](../proposals/31.md
   74-79% of onsets fall on a hit. The rest are the melody's own attacks, which a backdrop may swell on too.
 - **Best effort:** a failure is the job's `visual` `failed` state and keeps nothing; the song is ready as
   before. Retention and delete remove the file with the song's derived files.
+- **Bounded (#1683):** once the stems are placed, ready waits at most `VISUAL_WAIT_SEC` (2 s) for it, and the
+  thumbnail fetch has its own 3 s bound, so a stalled thumbnail host costs the song its colours
+  (`not measured in time`), never its turn.
 
 ## 4. Artifacts: keys, the store, and scratch
 

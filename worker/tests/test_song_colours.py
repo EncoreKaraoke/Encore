@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +18,11 @@ import pytest
 from encore_worker.adapters import cli
 from encore_worker.artifacts import keys
 from encore_worker.domain.audio import visual
+from encore_worker.steps import separate_steps
+from encore_worker.steps.records import JobRef
 from tests.test_publish_integration import MEDIA_ID, Reporter, job, separated, steps_for
+
+WATCH = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 
 RATE = 22050
 
@@ -150,6 +155,28 @@ async def test_song_colours_land_beside_the_stems(tmp_path: Path) -> None:
     record = json.loads((media / keys.visual_key(MEDIA_ID)).read_text())
     assert keys.visual_key(MEDIA_ID) == f"derived/visual/{MEDIA_ID}.json"
     assert record["binMs"] == 50 and len(record["energy"]) == 20 and record["palette"] is None
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not on PATH")
+async def test_a_stalled_thumbnail_host_never_holds_ready(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1683: a black-holed i.ytimg.com costs the song its colours, not its turn."""
+
+    def hangs(*_a: object, **_k: object) -> bytes | None:
+        time.sleep(2.5)  # past the cap below; the thread finishes on its own and is discarded
+        return None
+
+    monkeypatch.setattr(cli, "thumbnail_rgb", hangs)
+    monkeypatch.setattr(separate_steps, "VISUAL_WAIT_SEC", 0.3)
+    media, reporter = tmp_path / "media", Reporter()
+    watched = JobRef(job_id="j1", media_id=MEDIA_ID, media_dir=str(media), source_uri=WATCH)
+    started = time.perf_counter()
+    published = await steps_for(media, reporter).publish_stems(watched, separated(media))
+    assert time.perf_counter() - started < 2.0
+    assert (media / published.instrumental).is_file()
+    assert not (media / keys.visual_key(MEDIA_ID)).exists()
+    assert ("visual", "failed", "not measured in time") in reporter.states
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not on PATH")
