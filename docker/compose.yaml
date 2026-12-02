@@ -41,8 +41,15 @@ services:
     ports:
       # Every interface by default, so phones on the Wi-Fi can join; ENCORE_BIND=127.0.0.1 is loopback only (#1072).
       - "${ENCORE_BIND:-0.0.0.0}:3000:3000"
+      # LAN discovery for TV clients (#1691), on the same address. Some hosts don't pass a LAN broadcast into the
+      # bridge network; docs/SERVER.md#lan-discovery has the host-networking fallback.
+      - "${ENCORE_BIND:-0.0.0.0}:${ENCORE_DISCOVERY_PORT:-7368}:${ENCORE_DISCOVERY_PORT:-7368}/udp"
     environment:
       - PORT=3000
+      - ENCORE_DISCOVERY=${ENCORE_DISCOVERY:-}
+      - ENCORE_DISCOVERY_PORT=${ENCORE_DISCOVERY_PORT:-}
+      # The name TV clients list this server under. Unset = the container's host name, so set it under Docker.
+      - ENCORE_SERVER_NAME=${ENCORE_SERVER_NAME:-}
       - MEDIA_STORE=${MEDIA_STORE:-local}
       # The address the TV's join QR advertises. UNSET = derived from the request, right for phones and
       # tunnels. Set it (e.g. http://192.168.1.20:3000) where /tv's own host cannot reach its public
