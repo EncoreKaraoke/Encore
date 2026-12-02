@@ -200,10 +200,12 @@
 	.panel :global(:is(.ready, .door, .check)) {
 		min-height: var(--tap);
 	}
-	/* A row's choice as chips (Who can skip, #1571), kept together at the end of the line; at 320 the pair wraps under
-	   its name, as a picker's value does. */
+	/* A row's choice as chips (Who can skip, #1571), at the end of the line; at 320 the pair wraps under its name, as a
+	   picker's value does, and at 200% text the chips wrap too. */
 	.panel :global(.chips) {
 		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
 		gap: var(--space-xs);
 		margin-inline-start: auto;
 	}
