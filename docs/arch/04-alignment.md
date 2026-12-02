@@ -1041,7 +1041,7 @@ leave them no room to be timed in. A tail sung _twice over_ is a repetition the 
 **A restored timing is an interpolation and is labelled as one.** An aside's words are apportioned across
 the room its host leaves **by character count** (`presplit`'s rule and reason), every restored word
 carries `generate.OOV_CONFIDENCE`, and a line with no measured word of its own is what
-`parts.unmeasured_lines` reports and `align_steps.line_confidence` grades `low` — a demotion that can only
+`parts.unmeasured_lines` reports and `align_lines._LineGrades.line_confidence` grades `low` — a demotion that can only
 take a line **down**. The published sequence stays monotone by construction (XA-08): `restored` carries a
 floor at the last word it emitted, and where there is no room at all the words are zero-width at that
 floor.

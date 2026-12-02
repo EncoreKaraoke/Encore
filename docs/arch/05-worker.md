@@ -49,7 +49,7 @@ was split as a **pure move** with those imports re-pointed: `align_steps.py` kee
 | module | what it owns |
 | ------ | ------------ |
 | `align_text.py` | what a provider's payload is timed TO, and the pinned re-time (`superseded_candidates`) |
-| `align_lines.py` | the LINE_SYNC lane: the two document shapes, the envelope gates, the agreement read, the claim clock's near-band, the claim-ordered sheet, the lexical lift |
+| `align_lines.py` | the LINE_SYNC lane: the two document shapes, the envelope gates, the agreement read, the claim clock's near-band, the claim-ordered sheet, the lexical lift; and the global engine's lexical verdict and per-line grade (`_LexicalVerdict`, `_LineGrades`) |
 | `align_unsung.py` | the never-sung rule's three thresholds, the spare arm's speech-mass read, and the skip-arc arm's trellis read |
 | `align_claims.py` | the claim window's constants, claims as served, and the placement-ambiguity read |
 | `align_notes.py` | every sentence the audit trail prints |

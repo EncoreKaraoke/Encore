@@ -7,14 +7,15 @@ from __future__ import annotations
 
 import asyncio
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from encore_worker.domain.audio.activity import ShiftFit
-    from encore_worker.domain.lyrics.generate import Generated
+    from encore_worker.domain.lyrics import reconcile as rc
+    from encore_worker.domain.lyrics.generate import Generated, Line
     from encore_worker.domain.lyrics.reconcile import AsClaimed
 
 from encore_worker.adapters.ports import InfraFault, Translator
@@ -29,6 +30,7 @@ from encore_worker.domain.lyrics import (
     units,
 )
 from encore_worker.steps.align_geometry import _REPAIRED_MIN_SEC
+from encore_worker.steps.align_notes import _Source
 from encore_worker.steps.records import (
     TextRef,
 )
@@ -109,6 +111,103 @@ class _LineEvidence:
     #: The unit rules the lift was measured under, carried so the rung's DECODE check reads the same
     #: tokenisation and spelling rather than building a second set (docs/arch/04-alignment.md §9.1).
     units: units.Rules | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _LexicalVerdict:
+    """What the global engine reads off its lexical gate once the text got through
+    (`AlignStepsImpl._lexical_gate`; docs/arch/04-alignment.md §5.1)."""
+
+    on_stem: bool
+    #: Why nothing vouches for a pin's words, or None: a wrong-text gate would have refused them.
+    unvouched: str | None
+    doubted: bool
+    words_doubted: bool
+    words_measured: bool
+    lexical_note: str
+    envelope_gates: bool
+
+
+@dataclass(frozen=True, slots=True)
+class _LineGrades:
+    """The global engine's per-line grade, read on the BLIND verdict (XA-02, XA-03; docs/arch/04-alignment.md
+    §6). Only the blind decode is independent of the claims, so a line whose timing a stage replaced is
+    `high` only where the blind decode corroborated its claim AND the repair kept that position."""
+
+    unvouched: str | None
+    doubted: bool
+    #: The coherence check's conviction where it may demote (`band-off-sheet`), else None.
+    off_sheet: rc.OffSheet | None
+    interpolated_lines: Collection[int]
+    provenance: Mapping[int, _Source]
+    reverted: Collection[int]
+    claimed: Mapping[int, float]
+    blind_verdict: rc.Reconciliation
+    #: The document as the ladder left it, before the ends pass (which moves no start).
+    published: Mapping[int, Line]
+    corroborated: Collection[int]
+    disputed: Collection[int]
+    claims_disagree: bool
+    ambiguous: Collection[int]
+    #: R3's EXACT-repeat set.
+    repeats: Collection[int]
+
+    def line_confidence(self, index: int) -> str:
+        if self.unvouched is not None:
+            return "low"  # a pin a wrong-text gate would have refused: nothing vouches for any line
+        if self.doubted:
+            # The lexical doubt band of this bundle's own calibration row: the words may not be the sung
+            # ones.
+            return "low"
+        if self.off_sheet is not None:
+            # The whole document is coherently off the sheet it was given and the audio sides with the
+            # sheet, so no line of it can be trusted to the word — whatever any per-line witness says.
+            return "low"
+        if index in self.interpolated_lines:
+            # This line's words were held OUT of the lead decode and apportioned across the gap its host
+            # left: derived from a measurement rather than being one, so the TV renders it line-level with
+            # no word wipe. A DEMOTION only, so `high_gross` cannot rise.
+            return "low"
+        source = self.provenance.get(index, _Source.BLIND)
+        if source == _Source.ADOPTED:
+            # An adopted line ECHOES the claim; a reconcile would count it corroborated, but agreement
+            # with evidence you copied is not agreement.
+            return "low"
+        if index in self.reverted:
+            # A line some stage judged needed repair (a repeat, stem-invisible, disputed), whose repair
+            # `_clamped` refused: the blind timing is back with that doubt unresolved.
+            return "low"
+        if source == _Source.ANCHORED:
+            # R3 re-decoded it between unique anchors WITHOUT the claims, so landing on its claim is two
+            # witnesses agreeing. Blind corroboration is absent here by construction, R3 taking exactly
+            # the repeats the blind verdict did NOT corroborate.
+            return (
+                "high"
+                if index in self.claimed
+                and self.blind_verdict.agrees(self.published[index].start, self.claimed[index])
+                else "low"
+            )
+        if source != _Source.BLIND:
+            kept = index in self.corroborated and self.blind_verdict.agrees(
+                self.published[index].start, self.claimed[index]
+            )
+            return "high" if kept else "low"
+        if index in self.corroborated:
+            return "high"
+        if index in self.disputed:
+            return "low"
+        if self.claims_disagree:
+            return "low"
+        # ── HERE AND NOWHERE ELSE: the only grade that rests on OUR DECODE ALONE. The margin is the
+        # decode's own opinion of itself, so charging a CORROBORATED line for it double-counts the
+        # uncertainty a second witness just settled — measured, it cost word wipes and found nothing.
+        # `conf-legacy` is the control.
+        if index in self.ambiguous:
+            return "low"
+        # THE AT-CHANCE RULE, KEPT AS A CONJUNCT: on its own it separates nothing, but it is a DEMOTION
+        # and dropping it can only PROMOTE lines, the one direction the reject-if forbids taking on faith.
+        # Nearly unreachable, and kept for the lines R3's anchoring cannot cover.
+        return "low" if index in self.repeats else "high"
 
 
 async def _line_sync_decode(

@@ -17,7 +17,7 @@ import asyncio
 import json
 import os
 import time
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from statistics import median
@@ -74,10 +74,12 @@ from encore_worker.steps.align_lines import (
     _envelope_passes,
     _grade_every_line_low,
     _in_claim_order,
+    _LexicalVerdict,
     _line_doc,
     _line_sync_clock,
     _line_sync_decode,
     _LineEvidence,
+    _LineGrades,
     _mapped,
     _measured_lift,
     _nonlatin_script,
@@ -92,6 +94,7 @@ from encore_worker.steps.align_notes import (
     _bundle_why,
     _ends_why,
     _graph_why,
+    _ladder_why,
     _linesep_why,
     _margin_why,
     _pulls_why,
@@ -849,102 +852,21 @@ class AlignStepsImpl:
         rules = await self._unit_rules(req.language)
         return await _measured_lift(line_texts, emissions, rules, bundle_language)
 
-    async def _time_text_global(self, req: TimeRequest) -> TimedDoc | Refused | None:
-        """Generate our own timings from TEXT ALONE, then reconcile every other measurement INTO them.
+    async def _lexical_gate(
+        self,
+        req: TimeRequest,
+        line_texts: Sequence[str],
+        emissions: Any,
+        bundle_language: str,
+        *,
+        target_name: str,
+        decline: Callable[[str], Awaitable[None]],
+    ) -> _LexicalVerdict | Refused | None:
+        """The lexical gate: are THESE WORDS what the target sings? (docs/arch/04-alignment.md §5.1)
 
-        `None` is one ATTEMPT failing and never a switch of engine; `Refused` ends the text (XA-05).
-        Disagreements are repaired IN PLACE by four rungs whose provenance GATES grading (XA-02, XA-03;
-        docs/arch/04-alignment.md §4, §5, §6).
+        `None` having declined and `Refused` on a wrong text, as `_time_text_global` returns them; otherwise
+        what the rest of the step reads off the gate's verdict.
         """
-        from encore_worker.adapters.ml import (  # noqa: PLC0415
-            STAR_PENALTY_NATS,
-            Emissions,
-            forced_align_decoder,
-            load_audio_mono_16k,
-            log_probs_like,
-            starred,
-        )
-        from encore_worker.domain.audio import activity  # noqa: PLC0415
-        from encore_worker.domain.lyrics import (  # noqa: PLC0415
-            prior,
-            viterbi,
-        )
-        from encore_worker.domain.lyrics import reconcile as rc  # noqa: PLC0415
-        from encore_worker.domain.lyrics.generate import (  # noqa: PLC0415
-            Decoder,
-            adopted_line,
-            alignable_chars,
-            blank_of,
-            char_targets,
-            generate,
-            regenerate,
-            reopened_line,
-            separator_named,
-            separator_of,
-            star_of,
-        )
-
-        aligner = self._a.aligner
-        assert aligner is not None  # guarded by time_text; restated for the type checker
-        # THE DECODE ARMS, all default-off, read ONCE here: each belongs to every decode that produces THIS
-        # document and to none of the GATE decodes (XA-12; docs/arch/04-alignment.md §14, §14.1).
-        separate_lines = "linesep" in self._cfg.align_experiments
-        # The non-Latin lane: `plain` unless an arm is on, and then the SAME object for every decode of
-        # this attempt (docs/arch/04-alignment.md §9.1).
-        unit_rules = await self._unit_rules(req.language)
-        star_arm = "star" in self._cfg.align_experiments
-        # The research track (docs/arch/04-alignment.md §3.2). `priors-decide` IS the other three: the
-        # deciding arm is priors plus fusion plus optional lines with the ladder bypassed, and
-        # measuring it under three separate names would be measuring three different arms.
-        deciding_arm = "priors-decide" in self._cfg.align_experiments
-        star_b_arm = "star-b" in self._cfg.align_experiments
-        skip_arcs_arm = deciding_arm or "skip-arcs" in self._cfg.align_experiments
-        priors_arm = deciding_arm or "claim-priors" in self._cfg.align_experiments
-        fusion_arm = deciding_arm or "claim-fusion" in self._cfg.align_experiments
-        # The vendored decoder is what the three arms above are expressed in, so any of them implies it; on
-        # its own the name is the CONTROL, and a control that moved a byte would not be one (XA-18).
-        vendored_arm = star_b_arm or skip_arcs_arm or priors_arm or "vendored" in self._cfg.align_experiments
-        stars_wanted = star_arm or star_b_arm
-        #: What the vendored graph DID on this attempt, in the order it happened — the trail's only account
-        #: of a decode that is not the kernel's. Empty under the bare `vendored` control, which is the point.
-        decode_note: list[str] = []
-
-        async def decline(why: str) -> None:
-            # EVERY refusal is a trail note: a silent one is indistinguishable from the step never running.
-            await self._out.state(req.job.job_id, "align-global", 0, "declined", why, None)
-
-        target = req.audio.align_target(on_mix=req.on_mix)
-        # WHICH FILE THIS IS, read BEFORE the emission pass because the BUNDLE depends on it: `req.on_mix` is
-        # the retry KNOB, so the bundle, its trail note and the lexical bands all key off the RESOLVED file.
-        # The mix is also the second witness, which R4 decodes.
-        mix_target = req.audio.align_target(on_mix=True)
-        on_target_mix = req.audio.targets_mix(on_mix=req.on_mix)
-        target_name = "mix" if on_target_mix else "stem"
-        line_texts = [str(segment.get("text") or "") for segment in req.text.segments]
-        # THE EMISSION PASS AND THE DECODE ARE GUARDED SEPARATELY so the lexical gate can sit between them:
-        # everything after it is work a refused text used to pay for first.
-        bundle_language = await self._bundle_language(req, on_mix=on_target_mix)
-        try:
-            emissions = await asyncio.to_thread(aligner.emissions, target, bundle_language)  # type: ignore[attr-defined]
-        except InfraFault:
-            raise  # a model / kernel / device / audio fault fails the JOB, not this attempt (XA-17)
-        except Exception as exc:  # noqa: BLE001 - the emission pass refused THIS file: one attempt failing
-            await decline(f"decode failed: {type(exc).__name__}: {exc}")
-            return None
-
-        # ── AD-LIBS AND ECHO TAILS: the `adlibs` arm, default-off (docs/arch/04-alignment.md §8) ──
-        # Taken ONCE on the served text, so every GLOBAL decode and the margin read get the same lead texts.
-        # NOT the lexical gate's text and NOT a repair window's, and after the emission pass because R1's "a
-        # lead is left to align" test has to be the DECODE's.
-        adlibs = (
-            parts.split(line_texts, emissions=emissions, units=unit_rules)
-            if "adlibs" in self._cfg.align_experiments
-            else parts.untouched(line_texts)
-        )
-
-        stem_target = target  # this attempt's own file, under the name the two witness reads below use
-
-        # ── the lexical gate: are THESE WORDS what the target sings? (docs/arch/04-alignment.md §5.1) ──
         # FIRST, before this text's decode and before any audio is read: no repair makes unsung words sung.
         # The bands are the RESOLVED bundle's row, never `lexical.BANDS` by name (XA-06); `_word_lift` says
         # what is exempt.
@@ -1058,6 +980,124 @@ class AlignStepsImpl:
         # is reported and not gated — but it still DECIDES wherever the lift could not measure the text, and
         # on the mix under either `h3-mix-*` arm.
         envelope_gates = lifted is None or mix_envelope_only or mix_both_gates
+        return _LexicalVerdict(
+            on_stem=on_stem,
+            unvouched=unvouched,
+            doubted=doubted,
+            words_doubted=words_doubted,
+            words_measured=words_measured,
+            lexical_note=lexical_note,
+            envelope_gates=envelope_gates,
+        )
+
+    async def _time_text_global(self, req: TimeRequest) -> TimedDoc | Refused | None:
+        """Generate our own timings from TEXT ALONE, then reconcile every other measurement INTO them.
+
+        `None` is one ATTEMPT failing and never a switch of engine; `Refused` ends the text (XA-05).
+        Disagreements are repaired IN PLACE by four rungs whose provenance GATES grading (XA-02, XA-03;
+        docs/arch/04-alignment.md §4, §5, §6).
+        """
+        from encore_worker.adapters.ml import (  # noqa: PLC0415
+            STAR_PENALTY_NATS,
+            Emissions,
+            forced_align_decoder,
+            load_audio_mono_16k,
+            log_probs_like,
+            starred,
+        )
+        from encore_worker.domain.audio import activity  # noqa: PLC0415
+        from encore_worker.domain.lyrics import (  # noqa: PLC0415
+            prior,
+            viterbi,
+        )
+        from encore_worker.domain.lyrics import reconcile as rc  # noqa: PLC0415
+        from encore_worker.domain.lyrics.generate import (  # noqa: PLC0415
+            Decoder,
+            adopted_line,
+            alignable_chars,
+            blank_of,
+            char_targets,
+            generate,
+            regenerate,
+            reopened_line,
+            separator_named,
+            separator_of,
+            star_of,
+        )
+
+        aligner = self._a.aligner
+        assert aligner is not None  # guarded by time_text; restated for the type checker
+        # THE DECODE ARMS, all default-off, read ONCE here: each belongs to every decode that produces THIS
+        # document and to none of the GATE decodes (XA-12; docs/arch/04-alignment.md §14, §14.1).
+        separate_lines = "linesep" in self._cfg.align_experiments
+        # The non-Latin lane: `plain` unless an arm is on, and then the SAME object for every decode of
+        # this attempt (docs/arch/04-alignment.md §9.1).
+        unit_rules = await self._unit_rules(req.language)
+        star_arm = "star" in self._cfg.align_experiments
+        # The research track (docs/arch/04-alignment.md §3.2). `priors-decide` IS the other three: the
+        # deciding arm is priors plus fusion plus optional lines with the ladder bypassed, and
+        # measuring it under three separate names would be measuring three different arms.
+        deciding_arm = "priors-decide" in self._cfg.align_experiments
+        star_b_arm = "star-b" in self._cfg.align_experiments
+        skip_arcs_arm = deciding_arm or "skip-arcs" in self._cfg.align_experiments
+        priors_arm = deciding_arm or "claim-priors" in self._cfg.align_experiments
+        fusion_arm = deciding_arm or "claim-fusion" in self._cfg.align_experiments
+        # The vendored decoder is what the three arms above are expressed in, so any of them implies it; on
+        # its own the name is the CONTROL, and a control that moved a byte would not be one (XA-18).
+        vendored_arm = star_b_arm or skip_arcs_arm or priors_arm or "vendored" in self._cfg.align_experiments
+        stars_wanted = star_arm or star_b_arm
+        #: What the vendored graph DID on this attempt, in the order it happened — the trail's only account
+        #: of a decode that is not the kernel's. Empty under the bare `vendored` control, which is the point.
+        decode_note: list[str] = []
+
+        async def decline(why: str) -> None:
+            # EVERY refusal is a trail note: a silent one is indistinguishable from the step never running.
+            await self._out.state(req.job.job_id, "align-global", 0, "declined", why, None)
+
+        target = req.audio.align_target(on_mix=req.on_mix)
+        # WHICH FILE THIS IS, read BEFORE the emission pass because the BUNDLE depends on it: `req.on_mix` is
+        # the retry KNOB, so the bundle, its trail note and the lexical bands all key off the RESOLVED file.
+        # The mix is also the second witness, which R4 decodes.
+        mix_target = req.audio.align_target(on_mix=True)
+        on_target_mix = req.audio.targets_mix(on_mix=req.on_mix)
+        target_name = "mix" if on_target_mix else "stem"
+        line_texts = [str(segment.get("text") or "") for segment in req.text.segments]
+        # THE EMISSION PASS AND THE DECODE ARE GUARDED SEPARATELY so the lexical gate can sit between them:
+        # everything after it is work a refused text used to pay for first.
+        bundle_language = await self._bundle_language(req, on_mix=on_target_mix)
+        try:
+            emissions = await asyncio.to_thread(aligner.emissions, target, bundle_language)  # type: ignore[attr-defined]
+        except InfraFault:
+            raise  # a model / kernel / device / audio fault fails the JOB, not this attempt (XA-17)
+        except Exception as exc:  # noqa: BLE001 - the emission pass refused THIS file: one attempt failing
+            await decline(f"decode failed: {type(exc).__name__}: {exc}")
+            return None
+
+        # ── AD-LIBS AND ECHO TAILS: the `adlibs` arm, default-off (docs/arch/04-alignment.md §8) ──
+        # Taken ONCE on the served text, so every GLOBAL decode and the margin read get the same lead texts.
+        # NOT the lexical gate's text and NOT a repair window's, and after the emission pass because R1's "a
+        # lead is left to align" test has to be the DECODE's.
+        adlibs = (
+            parts.split(line_texts, emissions=emissions, units=unit_rules)
+            if "adlibs" in self._cfg.align_experiments
+            else parts.untouched(line_texts)
+        )
+
+        stem_target = target  # this attempt's own file, under the name the two witness reads below use
+
+        # ── the lexical gate: are THESE WORDS what the target sings? (docs/arch/04-alignment.md §5.1) ──
+        gate = await self._lexical_gate(
+            req, line_texts, emissions, bundle_language, target_name=target_name, decline=decline
+        )
+        if gate is None or isinstance(gate, Refused):
+            return gate
+        on_stem = gate.on_stem
+        unvouched = gate.unvouched
+        doubted = gate.doubted
+        words_doubted = gate.words_doubted
+        words_measured = gate.words_measured
+        lexical_note = gate.lexical_note
+        envelope_gates = gate.envelope_gates
 
         # ── THE STAR COLUMN: the `star` and `star-b` arms, both default-off ──
         # ONE MATRIX, WIDENED ONCE, AFTER THE GATE, so each reader sees the matrix it was calibrated on
@@ -1982,89 +2022,22 @@ class AlignStepsImpl:
                 f"between their trusted neighbours: {', '.join(f'[{i}]' for i in sorted(reverted))}"
             )
 
-        unplaced = [index for index in sorted(spared) if index not in published_now]
-        if unplaced:
-            # Spared, but no witness HEARD it — its decode stuck at the window's edge, the witness hears no
-            # speech there, or no witness could run at all — so it goes where the never-sung rule sent it.
-            repairs.append(
-                "dropped never-sung after all, no witness heard them: "
-                + ", ".join(f"[{i}] {spared[i][0].text[:40]!r}" for i in unplaced)
+        repairs.extend(
+            _ladder_why(
+                lines=generated.lines,
+                spared=spared,
+                published_now=published_now,
+                claim_windows=claim_windows,
+                reopened_all=reopened_all,
+                reverted=reverted,
+                oversized=oversized,
+                provenance=provenance,
+                adoption_medians=adoption_medians,
+                truncated=truncated,
+                unmapped=unmapped,
+                claim_lag=claim_lag,
             )
-
-        #: Of each re-opened line, did the CLAMP leave its published start on the claim's onset? The clamp
-        #: resolves a re-opened start against the previous line's end by rescaling the line, so "re-opened"
-        #: and "published where it was re-opened to" are two different claims (XA-07).
-        claim_onsets_published = {
-            line.index: line.index in claim_windows and abs(line.start - claim_windows[line.index][0]) <= 1e-9
-            for line in generated.lines
-            if line.index in reopened_all
-        }
-        if reopened_all:
-            # NAMES THE READING THAT ACTUALLY FIRED: the cue's own written END against `end_bias`, never the
-            # lead, both lead witnesses having been measured and refused (docs/arch/04-alignment.md §4).
-            #
-            # THREE OUTCOMES, NAMED APART: published at the claim, re-fitted by the
-            # clamp, or never published at all — a run `m2-order-clamp` reverted has its BLIND timing back, so
-            # calling it re-fitted says words were rescaled when the re-opening did not happen.
-            kept = sorted(index for index in reopened_all if claim_onsets_published.get(index))
-            withdrawn = sorted(
-                index for index in reopened_all if index in reverted or index not in published_now
-            )
-            refitted = sorted(set(reopened_all) - set(kept) - set(withdrawn))
-            repairs.append(
-                f"re-opened {len(reopened_all)} repaired line(s) at their claim's onset, the decode having "
-                f"started more than {rc.AGREE_TOLERANCE_SEC}s past it while ENDING within that of where this "
-                f"document's agreeing lines end: " + ", ".join(f"[{i}]" for i in sorted(reopened_all))
-            )
-            if kept:
-                # EVERY WORD AFTER THE FIRST: the first word's onset is the cue's, marked `CUE_OPENED` and
-                # scored 0.0, so claiming every word's measurement was kept overstated it by one word.
-                repairs.append(
-                    "re-opened lines publishing their claim's onset, every word after the first keeping its "
-                    "own measurement: " + ", ".join(f"[{i}]" for i in kept)
-                )
-            if refitted:
-                # The clamp resolves a re-opened start against the previous line's end by rescaling the whole
-                # line (`remapped`), so on these the words' onsets are NOT the ones the decode measured.
-                repairs.append(
-                    "re-opened lines the clamp then re-fitted, so their words were rescaled off their own "
-                    "measurements: " + ", ".join(f"[{i}]" for i in refitted)
-                )
-            if withdrawn:
-                repairs.append(
-                    "re-opened lines that did not publish their repair at all, so the re-opening is not in "
-                    "the document: " + ", ".join(f"[{i}]" for i in withdrawn)
-                )
-        if oversized:
-            repairs.append(
-                f"refused to re-open {len(set(oversized))} line(s) whose claim onset is further back than "
-                f"{_REOPEN_MAX_SEC}s, the band this rule exists for: "
-                + ", ".join(f"[{i}]" for i in sorted(set(oversized)))
-            )
-        adopted = {index for index, source in provenance.items() if source == _Source.ADOPTED}
-        if adopted:
-            repairs.append(
-                f"adopted {len(adopted)} claim timings where the decode heard nothing (stuck at the "
-                f"window's edge, or scored {_ADOPT_SCORE_GAP} below the median line score: "
-                f"{', '.join(adoption_medians)})"
-            )
-        if truncated:
-            # By INDEX, not by refusal: two stages may both offer the same line the same too-short span.
-            repairs.append(
-                f"kept the measured timing of {len(set(truncated))} line(s) whose claim span is too short to "
-                f"hold them, so a window decode reading 'heard nothing' is the window's doing: "
-                + ", ".join(f"[{i}]" for i in sorted(set(truncated)))
-            )
-        if unmapped and claim_lag is not None:  # `off_clock` cannot be true without the fit
-            # The note an operator reading "why is this document seconds late" needs. THE DISPLACEMENT IS
-            # PRINTED IN `ShiftFit`'s OWN SIGN, which every other reader of this fit uses, so a sheet stamped
-            # 3 s LATE prints -3.00s; negating it here read the displacement backwards.
-            repairs.append(
-                f"did not adopt {len(set(unmapped))} claim timing(s): the audio puts the singing "
-                f"{claim_lag.seconds:+.2f}s from these claims (r={claim_lag.correlation:.2f}) on a sheet "
-                "the claim clock left on its own clock and the blind decode read as unrelated, so the "
-                "window decode's own timing stands: " + ", ".join(f"[{i}]" for i in sorted(set(unmapped)))
-            )
+        )
 
         # ── the ENVELOPE gate, on the REPAIRED series: do these timings describe the actual singing? ──
         # THREE TIERS, timings measured ON this audio having to fit at zero lag, and EITHER FIT PASSES. ON A
@@ -2172,59 +2145,22 @@ class AlignStepsImpl:
         #: claim-ADOPTED line. Read off the FINAL document, so a line the ladder re-timed is not in it.
         interpolated_lines = parts.unmeasured_lines(generated)
 
-        def line_confidence(index: int) -> str:
-            if unvouched is not None:
-                return "low"  # a pin a wrong-text gate would have refused: nothing vouches for any line
-            if doubted:
-                # The lexical doubt band of this bundle's own calibration row: the words may not be the sung
-                # ones.
-                return "low"
-            if off_sheet is not None:
-                # The whole document is coherently off the sheet it was given and the audio sides with the
-                # sheet, so no line of it can be trusted to the word — whatever any per-line witness says.
-                return "low"
-            if index in interpolated_lines:
-                # This line's words were held OUT of the lead decode and apportioned across the gap its host
-                # left: derived from a measurement rather than being one, so the TV renders it line-level with
-                # no word wipe. A DEMOTION only, so `high_gross` cannot rise.
-                return "low"
-            source = provenance.get(index, _Source.BLIND)
-            if source == _Source.ADOPTED:
-                # An adopted line ECHOES the claim; a reconcile would count it corroborated, but agreement
-                # with evidence you copied is not agreement.
-                return "low"
-            if index in reverted:
-                # A line some stage judged needed repair (a repeat, stem-invisible, disputed), whose repair
-                # `_clamped` refused: the blind timing is back with that doubt unresolved.
-                return "low"
-            if source == _Source.ANCHORED:
-                # R3 re-decoded it between unique anchors WITHOUT the claims, so landing on its claim is two
-                # witnesses agreeing. Blind corroboration is absent here by construction, R3 taking exactly
-                # the repeats the blind verdict did NOT corroborate.
-                return (
-                    "high"
-                    if index in claimed and blind_verdict.agrees(published[index].start, claimed[index])
-                    else "low"
-                )
-            if source != _Source.BLIND:
-                kept = index in corroborated and blind_verdict.agrees(published[index].start, claimed[index])
-                return "high" if kept else "low"
-            if index in corroborated:
-                return "high"
-            if index in disputed:
-                return "low"
-            if claims_disagree:
-                return "low"
-            # ── HERE AND NOWHERE ELSE: the only grade that rests on OUR DECODE ALONE. The margin is the
-            # decode's own opinion of itself, so charging a CORROBORATED line for it double-counts the
-            # uncertainty a second witness just settled — measured, it cost word wipes and found nothing.
-            # `conf-legacy` is the control.
-            if index in ambiguous:
-                return "low"
-            # THE AT-CHANCE RULE, KEPT AS A CONJUNCT: on its own it separates nothing, but it is a DEMOTION
-            # and dropping it can only PROMOTE lines, the one direction the reject-if forbids taking on faith.
-            # Nearly unreachable, and kept for the lines R3's anchoring cannot cover.
-            return "low" if index in repeats else "high"
+        line_confidence = _LineGrades(
+            unvouched=unvouched,
+            doubted=doubted,
+            off_sheet=off_sheet,
+            interpolated_lines=interpolated_lines,
+            provenance=provenance,
+            reverted=reverted,
+            claimed=claimed,
+            blind_verdict=blind_verdict,
+            published=published,
+            corroborated=corroborated,
+            disputed=disputed,
+            claims_disagree=claims_disagree,
+            ambiguous=ambiguous,
+            repeats=repeats,
+        ).line_confidence
 
         # ── word ENDS, held through the singing (`domain/lyrics/ends.py`; docs/arch/04-alignment.md §10) ──
         # Walked forward while the target's envelope still calls it singing, and STARTS NEVER MOVE (XA-01).

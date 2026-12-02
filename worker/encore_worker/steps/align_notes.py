@@ -12,7 +12,8 @@ from statistics import median
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from encore_worker.domain.lyrics.generate import Generated
+    from encore_worker.domain.audio.activity import ShiftFit
+    from encore_worker.domain.lyrics.generate import Generated, Line
     from encore_worker.domain.lyrics.reconcile import AsClaimed, OffSheet
     from encore_worker.domain.lyrics.viterbi import Graph
 
@@ -20,7 +21,7 @@ from encore_worker.domain.lyrics import (
     measure,
     units,
 )
-from encore_worker.steps.align_claims import _MarginSilence, _Placement
+from encore_worker.steps.align_claims import _ADOPT_SCORE_GAP, _REOPEN_MAX_SEC, _MarginSilence, _Placement
 
 
 class _Source(StrEnum):
@@ -303,3 +304,108 @@ def _backwards_why(
     named = sorted({index_of[p] if index_of is not None else p for p in positions})
     where = ", ".join(f"[{i}]{' (repaired)' if i in repaired else ''}" for i in named)
     return f"{len(positions)} word starts run backwards, in lines {where}"
+
+
+def _ladder_why(
+    *,
+    lines: Sequence[Line],
+    spared: Mapping[int, tuple[Line, _Source]],
+    published_now: Collection[int],
+    claim_windows: Mapping[int, tuple[float, float]],
+    reopened_all: Collection[int],
+    reverted: Collection[int],
+    oversized: Sequence[int],
+    provenance: Mapping[int, _Source],
+    adoption_medians: Sequence[str],
+    truncated: Sequence[int],
+    unmapped: Sequence[int],
+    claim_lag: ShiftFit | None,
+) -> list[str]:
+    """The repair ladder's closing notes, read off the document about to publish: the spared lines no witness
+    heard, the re-openings and what the clamp did to them, and each adoption the ladder made or refused
+    (docs/arch/04-alignment.md §4). `lines` is that document's."""
+    from encore_worker.domain.lyrics import reconcile as rc  # noqa: PLC0415
+
+    repairs: list[str] = []
+    unplaced = [index for index in sorted(spared) if index not in published_now]
+    if unplaced:
+        # Spared, but no witness HEARD it — its decode stuck at the window's edge, the witness hears no
+        # speech there, or no witness could run at all — so it goes where the never-sung rule sent it.
+        repairs.append(
+            "dropped never-sung after all, no witness heard them: "
+            + ", ".join(f"[{i}] {spared[i][0].text[:40]!r}" for i in unplaced)
+        )
+
+    #: Of each re-opened line, did the CLAMP leave its published start on the claim's onset? The clamp
+    #: resolves a re-opened start against the previous line's end by rescaling the line, so "re-opened"
+    #: and "published where it was re-opened to" are two different claims (XA-07).
+    claim_onsets_published = {
+        line.index: line.index in claim_windows and abs(line.start - claim_windows[line.index][0]) <= 1e-9
+        for line in lines
+        if line.index in reopened_all
+    }
+    if reopened_all:
+        # NAMES THE READING THAT ACTUALLY FIRED: the cue's own written END against `end_bias`, never the
+        # lead, both lead witnesses having been measured and refused (docs/arch/04-alignment.md §4).
+        #
+        # THREE OUTCOMES, NAMED APART: published at the claim, re-fitted by the
+        # clamp, or never published at all — a run `m2-order-clamp` reverted has its BLIND timing back, so
+        # calling it re-fitted says words were rescaled when the re-opening did not happen.
+        kept = sorted(index for index in reopened_all if claim_onsets_published.get(index))
+        withdrawn = sorted(index for index in reopened_all if index in reverted or index not in published_now)
+        refitted = sorted(set(reopened_all) - set(kept) - set(withdrawn))
+        repairs.append(
+            f"re-opened {len(reopened_all)} repaired line(s) at their claim's onset, the decode having "
+            f"started more than {rc.AGREE_TOLERANCE_SEC}s past it while ENDING within that of where this "
+            f"document's agreeing lines end: " + ", ".join(f"[{i}]" for i in sorted(reopened_all))
+        )
+        if kept:
+            # EVERY WORD AFTER THE FIRST: the first word's onset is the cue's, marked `CUE_OPENED` and
+            # scored 0.0, so claiming every word's measurement was kept overstated it by one word.
+            repairs.append(
+                "re-opened lines publishing their claim's onset, every word after the first keeping its "
+                "own measurement: " + ", ".join(f"[{i}]" for i in kept)
+            )
+        if refitted:
+            # The clamp resolves a re-opened start against the previous line's end by rescaling the whole
+            # line (`remapped`), so on these the words' onsets are NOT the ones the decode measured.
+            repairs.append(
+                "re-opened lines the clamp then re-fitted, so their words were rescaled off their own "
+                "measurements: " + ", ".join(f"[{i}]" for i in refitted)
+            )
+        if withdrawn:
+            repairs.append(
+                "re-opened lines that did not publish their repair at all, so the re-opening is not in "
+                "the document: " + ", ".join(f"[{i}]" for i in withdrawn)
+            )
+    if oversized:
+        repairs.append(
+            f"refused to re-open {len(set(oversized))} line(s) whose claim onset is further back than "
+            f"{_REOPEN_MAX_SEC}s, the band this rule exists for: "
+            + ", ".join(f"[{i}]" for i in sorted(set(oversized)))
+        )
+    adopted = {index for index, source in provenance.items() if source == _Source.ADOPTED}
+    if adopted:
+        repairs.append(
+            f"adopted {len(adopted)} claim timings where the decode heard nothing (stuck at the "
+            f"window's edge, or scored {_ADOPT_SCORE_GAP} below the median line score: "
+            f"{', '.join(adoption_medians)})"
+        )
+    if truncated:
+        # By INDEX, not by refusal: two stages may both offer the same line the same too-short span.
+        repairs.append(
+            f"kept the measured timing of {len(set(truncated))} line(s) whose claim span is too short to "
+            f"hold them, so a window decode reading 'heard nothing' is the window's doing: "
+            + ", ".join(f"[{i}]" for i in sorted(set(truncated)))
+        )
+    if unmapped and claim_lag is not None:  # `off_clock` cannot be true without the fit
+        # The note an operator reading "why is this document seconds late" needs. THE DISPLACEMENT IS
+        # PRINTED IN `ShiftFit`'s OWN SIGN, which every other reader of this fit uses, so a sheet stamped
+        # 3 s LATE prints -3.00s; negating it here read the displacement backwards.
+        repairs.append(
+            f"did not adopt {len(set(unmapped))} claim timing(s): the audio puts the singing "
+            f"{claim_lag.seconds:+.2f}s from these claims (r={claim_lag.correlation:.2f}) on a sheet "
+            "the claim clock left on its own clock and the blind decode read as unrelated, so the "
+            "window decode's own timing stands: " + ", ".join(f"[{i}]" for i in sorted(set(unmapped)))
+        )
+    return repairs
