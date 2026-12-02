@@ -293,9 +293,9 @@ describe('the lobby line, and an overdue song', () => {
 		expect(lobbyLine(true, true)).toBe('Taking longer than usual');
 	});
 
-	it('says nothing under "Pick a song on your phone": the headline says it once (redesign T6)', () => {
+	it('says nothing under "Pick a song": the headline says it once (redesign T6)', () => {
 		for (const overdue of [false, true]) expect(lobbyLine(false, overdue)).toBeNull();
-		expect(LOBBY_HEADLINE).toBe('Pick a song on your phone');
+		expect(LOBBY_HEADLINE).toBe('Pick a song');
 	});
 
 	it("names a stuck turn's way out, but never over a song being made", () => {

@@ -70,9 +70,9 @@ export function lobbyOverdue(making: readonly QueueEntry[], overdueIds: Readonly
 	return making.some((e) => overdueIds.has(e.mediaId));
 }
 
-/** The lobby's headline when nobody has picked. "Pick a song", NOT "tap Turn": SongRow's actions are ICON-ONLY, so
- *  naming a control sends a whole room looking for a label no phone displays. */
-export const LOBBY_HEADLINE = 'Pick a song on your phone';
+/** The lobby's headline when nobody has picked, beside a mic mark (#1468). "Pick a song", NOT "tap Turn": SongRow's
+ *  actions are ICON-ONLY, so naming a control sends a whole room looking for a label no phone displays. */
+export const LOBBY_HEADLINE = 'Pick a song';
 /** The handoff card's word for a song its singer gave the room (proposal 41). TV-only, so `/` ships none of it. */
 export const EVERYONES_UP = "Everyone's up";
 

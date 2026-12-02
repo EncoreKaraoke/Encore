@@ -128,8 +128,11 @@
 	"UP NEXT" eyebrow. -->
 {#if next}
 	<div class={['upnext', { yielded: yieldUpnext }]} bind:this={upnextEl}>
+		<!-- A long name ellipsises; "is next" never does (#1646). -->
 		<span class="un-name">
-			<span class="un-dot" style="--singer: {next.color ?? 'var(--ink-dim)'}"></span>{next.name}
+			<span class="un-dot" style="--singer: {next.color ?? 'var(--ink-dim)'}"></span><span class="un-who"
+				>{next.name}</span
+			>
 			<span class="un-is">{IS_NEXT}</span>
 		</span>
 		<span class="un-song"
@@ -214,18 +217,24 @@
 		text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
 	}
 	.un-is {
+		flex: none;
+		margin-left: 0.3em;
 		color: var(--ink-dim);
 	}
 	.un-name {
+		display: flex;
+		align-items: center;
 		font-size: var(--tv-body);
 		font-weight: 800;
-		overflow: hidden;
-		text-overflow: ellipsis;
 		white-space: nowrap;
 		max-width: 32vw;
 	}
+	.un-who {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 	.un-dot {
-		display: inline-block;
+		flex: none;
 		width: 0.5em;
 		height: 0.5em;
 		border-radius: 50%;

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import JoinBadge from './JoinBadge.svelte';
+	import Icon from './TvIcon.svelte';
 	import { lobbyLine, LOBBY_HEADLINE, type RosterMember } from './screen';
 	import { processStageLabelAscii } from '$lib/phrasing/process-phrasing';
 	import { joinAddressLabel } from './join-address';
@@ -89,7 +90,10 @@
 	<div class="stack-region">
 		<!-- ONE COLUMN, each fact once: what to do, the songs to take, then the way in (QR, address, code). -->
 		<div class="stack">
-			<h1>{headline}</h1>
+			<!-- Nobody has picked: a mic and "Pick a song" (#1468). -->
+			<h1 class={{ idle: headline === LOBBY_HEADLINE }}>
+				{#if headline === LOBBY_HEADLINE}<Icon name="mic" />{/if}{headline}
+			</h1>
 			<!-- Keyed on its words: centred text of a new length moved in place, a layout shift; a new line of the same
 				height is not one. -->
 			{#if sub}{#key sub}<p class="sub">{sub}</p>{/key}{/if}
@@ -107,7 +111,8 @@
 			<!-- The address in TEXT as well as in the QR, so the lobby can still be joined when a camera will not scan. -->
 			<p class="url">{joinShort}</p>
 			{#if roomCode}
-				<p class="code"><span class="dim">Room code</span> <b class="code-v">{roomCode}</b></p>
+				<!-- The code chip (#1468): a # mark, then the code; "Room code" is its name. -->
+				<p class="code" aria-label="Room code {roomCode}"><Icon name="hash" /><b class="code-v">{roomCode}</b></p>
 			{/if}
 		</div>
 	</div>
@@ -228,14 +233,22 @@
 		color: var(--ink);
 		margin: 1.6vh 0 0;
 	}
-	/* One line: "Room code" in dim, then the code. Its `padding-left` matches its `letter-spacing`: tracking adds space
-	   after the last glyph too, and a centred line box includes it. */
+	/* The mic before "Pick a song", and the # before the code: a mark and its words on one centred line. The code's
+	   `padding-left` matches its `letter-spacing`: tracking adds space after the last glyph too, and a centred line box
+	   includes it. */
+	.idle,
+	.code {
+		display: flex;
+		align-items: center;
+		gap: 0.3em;
+	}
 	.code {
 		margin: 1vh 0 0;
-		font-size: var(--tv-body);
+		font-size: var(--tv-name);
+		color: var(--ink-dim);
 	}
 	.code-v {
-		font-size: var(--tv-name);
+		color: var(--ink);
 		font-weight: 800;
 		letter-spacing: 0.18em;
 		padding-left: 0.18em;
@@ -255,9 +268,14 @@
 		gap: var(--space-2xl);
 		/* WRAP, never clip: the `.dense` step-down shrinks the chips rather than truncating the roster. */
 		flex-wrap: wrap;
-		/* Stops the wrapped strip growing UPWARD into the corner controls. Deliberately NO `overflow: hidden` — a hard
-		   clip silently ate roster members. */
+		/* TWO ROWS' HEIGHT FROM THE FIRST GUEST: the stack centres in what the strip leaves, so a strip that grew from
+		   one row to two moved the whole lobby up (#1647). Two rows measure 126px at 720p (17.5vh) and a smaller share
+		   above it; the rows sit at the floor's foot. A stuck turn's two-line headline still fits above it at 720p
+		   (tv-lobby-fits). The cap stops the strip growing UPWARD into the corner controls. Deliberately NO
+		   `overflow: hidden` — a hard clip silently ate roster members. */
+		min-height: 17.6vh;
 		max-height: 26vh;
+		align-content: flex-end;
 	}
 	/* Written as `.dense .name` / `.dense .swatch`, so chip type and dot step down together. The GAP has to step down
 	   by something a room can see from the sofa: it was the retired `xl`, which made 16 -> 14, a 1.14 step, while the
@@ -281,9 +299,9 @@
 		gap: 0.42em;
 		font-size: var(--tv-body);
 		font-weight: 700;
-		/* Bounded so one very long name cannot blow a row out. The NAME ellipsises; the dot is the singer's identity,
-		   so it is flex:none and always shows. */
-		max-width: 16ch;
+		/* Bounded by the strip, not a character count, so a long name uses the room the row has (#1646). The NAME
+		   ellipsises; the dot is the singer's identity, so it is flex:none and always shows. */
+		max-width: 100%;
 		min-width: 0;
 	}
 	.person .name {

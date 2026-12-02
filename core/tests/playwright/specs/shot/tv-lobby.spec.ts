@@ -69,7 +69,7 @@ test('attract: the QR first, then the address and the code, then the phrase', as
 		testInfo,
 		'tv-attract',
 		['.attract .hero', '.attract .join-text', '.attract .phrase-kick', '.attract .phrase-line'],
-		[address(world), 'Room code', world.code, 'Karaoke']
+		[address(world), world.code, 'Karaoke']
 	);
 });
 
@@ -86,7 +86,7 @@ test('the lobby with nobody picking, on a box with nothing to offer', async ({ w
 		testInfo,
 		'tv-lobby-empty',
 		['.lobby h1', GRABS, '.lobby .hero', '.lobby .url', '.lobby .code', '.lobby .strip'],
-		['Pick a song on your phone', address(world), world.code, 'Maya']
+		['Pick a song', address(world), world.code, 'Maya']
 	);
 });
 
@@ -101,7 +101,7 @@ test('the lobby with Up for grabs, and with the switch off', async ({ world }, t
 		testInfo,
 		'tv-lobby-up-for-grabs',
 		['.lobby h1', GRABS, '.lobby .hero', '.lobby .url', '.lobby .code', '.lobby .strip'],
-		['Pick a song on your phone', 'Up for grabs', 'Song 1', address(world), world.code]
+		['Pick a song', 'Up for grabs', 'Song 1', address(world), world.code]
 	);
 
 	expect((await host.request.put('/api/settings/room', { data: { upForGrabs: false } })).ok()).toBe(true);
@@ -111,7 +111,7 @@ test('the lobby with Up for grabs, and with the switch off', async ({ world }, t
 		testInfo,
 		'tv-lobby-up-for-grabs-off',
 		['.lobby h1', '.lobby .hero', '.lobby .url', '.lobby .code', '.lobby .strip'],
-		['Pick a song on your phone', address(world), world.code]
+		['Pick a song', address(world), world.code]
 	);
 });
 

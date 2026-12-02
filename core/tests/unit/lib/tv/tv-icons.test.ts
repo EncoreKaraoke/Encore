@@ -20,8 +20,9 @@ test('nothing under lib/tv or the /tv route imports the phone icon set', () => {
 	expect(offenders).toEqual([]);
 });
 
-test('each TV mark is the same drawing as its phone twin', () => {
-	for (const [name, path] of Object.entries(TV_ICON_PATHS)) {
-		expect(ICON_PATHS[name as keyof typeof ICON_PATHS], name).toBe(path);
-	}
+test('each TV mark with a phone twin is the same drawing as it', () => {
+	const twins = Object.entries(TV_ICON_PATHS).filter(([name]) => name in ICON_PATHS);
+	expect(twins.length).toBeGreaterThan(0);
+	const phone: Record<string, string> = ICON_PATHS;
+	for (const [name, path] of twins) expect(phone[name], name).toBe(path);
 });

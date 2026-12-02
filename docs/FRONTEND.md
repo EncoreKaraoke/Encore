@@ -2846,10 +2846,11 @@ zone is the screen's one lit surface: a code needs it to scan, and it carries no
 
 | Screen | Its one job | The column, top to bottom |
 | --- | --- | --- |
-| Attract (nobody here) | the first phone in | the QR, then the address and `Room code` on one line, then `Karaoke` and the rotating phrase |
-| Lobby (people, nothing playing) | someone picks | the headline, the wait only when a song is being made, Up for grabs, then the QR, the address, `Room code`, and the roster at the foot |
+| Attract (nobody here) | the first phone in | the QR, then the address and the code chip on one line, then `Karaoke` and the rotating phrase |
+| Lobby (people, nothing playing) | someone picks | the headline, the wait only when a song is being made, Up for grabs, then the QR, the address, the code chip, and the roster at the foot |
 
-The lobby's headline is "Pick a song on your phone" (`LOBBY_HEADLINE`), "Making karaoke..." while a turn is
+The code chip (#1468) is a `#` mark and the code, with no "Room code" words; its `aria-label` keeps them. The
+lobby's headline is a mic and "Pick a song" (`LOBBY_HEADLINE`), "Making karaoke..." while a turn is
 made, or a stuck turn's own words. The line under it (`lobbyLine`) is there only when it adds a fact: the wait or a
 stuck turn's way out. The wait names the soonest song being made, in rotation, in the singer's phone's words:
 "Ana's song - ~2 min", "Ana's song - taking longer than usual" once it is overdue (lower case mid-line; the phone's
@@ -2883,10 +2884,16 @@ resolution. Its horizontal padding is `--tv-strip-corner-clear` on BOTH sides, w
 inset AND reserves the bottom-right corner controls, which paint above it — without it a wrapped roster's
 last chip landed under the fullscreen button. There is no `overflow: hidden`: a hard clip silently ate
 roster members, so the `.dense` step-down shrinks the chips instead. Density keys on total CHARACTERS, not a
-count: `displayName` admits 32, so nine long names already overflow the two rows `max-height: 26vh` allows
+count: `displayName` admits 32, so nine long names already overflow the two rows the strip's `26vh` cap holds
 while a count rule sits quiet until 13. `CHAR_BUDGET` is `CHIP_STEPDOWN` times a typical name, and both are
 read off the DATA rather than a measurement of the rendered strip. The strip has no "In the room" label (an
-eyebrow) and no backdrop: the names and their dots are the label.
+eyebrow) and no backdrop: the names and their dots are the label. **The strip holds two rows' height (`17.6vh`)
+from the first guest, rows at its foot** (#1647): the stack centres in what the strip leaves, so a strip that grew
+from one row to two moved the whole lobby up. `tv-lobby-fits` holds both halves at 1280x720 and 1920x1080: the
+heading does not move as the roster wraps, and a stuck turn's two-line headline with one row of guests keeps the
+whole column on screen, above the roster.
+A name is capped by the strip's width, not `16ch`, so a long one uses the room the row has (#1646). On "Up next" and
+the words-only line, a long name ellipsises and "is next" never does.
 
 **An unroutable join address is the host's to fix, so no TV screen says so** (redesign T6, P09). The QR renders in
 every state, reachable or not, and `/settings/server`'s Joining card says "Phones can't open this address"
