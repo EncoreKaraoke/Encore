@@ -1,6 +1,6 @@
 # Contributing
 
-Work is tracked in [GitHub issues](https://github.com/OnlyOneByte/Encore/issues). Every proposal, follow-up and
+Work is tracked in [GitHub issues](https://github.com/EncoreKaraoke/Encore/issues). Every proposal, follow-up and
 bug gets an issue first, and every pull request names the issue it closes with `Closes #N` in its description.
 The issue templates and the pull request template in [`.github/`](../.github/) carry the fields a reviewer
 reads.

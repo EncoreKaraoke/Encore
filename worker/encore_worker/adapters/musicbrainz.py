@@ -29,7 +29,7 @@ from encore_worker.domain.metadata import (
 
 #: MusicBrainz throttles an "anonymous" User-Agent harder, and stdlib's `Python-urllib` is on that list, so
 #: every request sets this in the documented `Application name/<version> ( contact-url )` form.
-USER_AGENT = "Encore/0.2 ( https://github.com/OnlyOneByte/Encore )"
+USER_AGENT = "Encore/0.2 ( https://github.com/EncoreKaraoke/Encore )"
 
 #: MusicBrainz's OWN rate-limit signal, narrower than the gate's generic set: its docs name 503 and nothing
 #: else, so a 429 stays a hard failure on the first attempt rather than costing three paced attempts to

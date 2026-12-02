@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local dev runner for Encore (personal project — github.com/OnlyOneByte/Encore).
+# Local dev runner for Encore (personal project — github.com/EncoreKaraoke/Encore).
 # Runs core + the make-karaoke worker NATIVELY, no Docker/Finch. On a Mac that is the better dev loop:
 # a Finch/Lima VM has no GPU passthrough at all, so the worker would cook on VM CPU.
 #

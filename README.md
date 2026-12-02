@@ -396,7 +396,7 @@ and the turn itself: On deck, the "Now singing" handoff with You're up, room rea
 room.
 
 **Next:** hot-titles persistence, and accounts + multi-room. Open work is tracked in
-[GitHub issues](https://github.com/OnlyOneByte/Encore/issues), and
+[GitHub issues](https://github.com/EncoreKaraoke/Encore/issues), and
 [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) says how a change is written up, documented and reviewed.
 
 ## Dev notes

@@ -225,7 +225,7 @@ until its own garbage collection, but no clone or fetch receives them after the 
 A plain `git clone` and the default fetch refspec take every branch, this one included. To skip it:
 
 ```sh
-git clone --single-branch --branch main git@github.com:OnlyOneByte/Encore.git    # a new clone
+git clone --single-branch --branch main git@github.com:EncoreKaraoke/Encore.git    # a new clone
 git config --add remote.origin.fetch '^refs/heads/ui-review-media'               # an existing clone (git 2.29+)
 git branch -dr origin/ui-review-media                                            # and drop what it already has
 ```
