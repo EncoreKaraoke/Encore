@@ -74,7 +74,7 @@ it('only a copy follows, and a slot without `follow` runs at rate 1', () => {
 			.replace(/\/\*[\s\S]*?\*\//g, '')
 			.replace(/\/\/.*$/gm, '');
 	const page = code('src/routes/tv/+page.svelte');
-	expect(page).toContain('const follow = $derived(isCopy && tvClock');
+	expect(page).toMatch(/const follow = \$derived\(\s*isCopy && room\.tvClock/);
 	expect(page).toContain('follow={follow}');
 	const player = code('src/lib/tv/TvPlayer.svelte');
 	expect(player).toMatch(/if \(!f\) \{\s*untrim\(el\);/);

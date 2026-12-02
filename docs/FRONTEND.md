@@ -2514,7 +2514,7 @@ the server's advance frame, `positionSec: 0` with a fresh `rev`, re-running the 
 
 After a natural end the TV has usually started the next song itself, one server frame early, so that
 advance lands as the server catching up (`GaplessController.isCatchingUp`). An exact 0 there would be a
-restart and replay a round trip of the song, so the `playback:state` handler in `src/routes/tv/+page.svelte`
+restart and replay a round trip of the song, so the `playback:state` handler in `src/lib/tv/tv-room.svelte.ts`
 passes `NaN` for that `rev` and any repeat of it. The seek effect still runs, which clears the held target,
 and `seekPlan` and `resumeSeekTarget` refuse a non-finite target, so nothing seeks. A later restart has a
 new `rev` and seeks to 0 as before.
@@ -2531,10 +2531,12 @@ spectator. `src/routes/tv/+page.server.ts` resolves which room the display shows
 `?room=<code>` validated against the room repo, else the room this box serves — and that one resolved code
 is both what the QR advertises and what the client passes on its WS URL, so the socket binds to the same
 party. An unknown code falls through to the served room, so a stale code never dark-screens the display.
-The binding is load-bearing.
+The binding is load-bearing. The client's socket, and the room state it carries, is `tvRoom` in
+`src/lib/tv/tv-room.svelte.ts`.
 
 The TV holds NO queue rev of its own: it never handles `queue:patch` and adopts server truth wholesale
-from each `queue:sync`, so the hello handshake always sends `lastRev 0`. It writes `tv:telemetry` only
+from each `queue:sync`, so the hello handshake always sends `lastRev -1`: every
+`queue:patch` then reads as a gap and fetches a sync, so the first song queued after a boot reaches the lobby. It writes `tv:telemetry` only
 while the server says it holds the room's seat (`tv:seat`, see `docs/SERVER.md#the-tv-seat`), and a copy writes
 `tv:ping` (see "A copy on the TV's clock"). A COPY, or a screen still
 waiting for that answer, plays `muted` at volume 0 and makes no AudioContext (`TvPlayer`'s `silent`), with every frame

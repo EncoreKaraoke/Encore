@@ -178,7 +178,7 @@ describe('the element-advancing signal is wired from the master element to the g
 	it('feeds lyricsAdvancing a real element signal, not the room intent twice', () => {
 		// Passing `isPlaying` again would compile and stay green on the pure tests above while reintroducing
 		// the exact defect: intent gating itself.
-		expect(route).toMatch(/lyricsAdvancing\(\s*screen\s*,\s*tvState\s*,\s*isPlaying\s*,\s*masterAdvancing\s*\)/);
+		expect(route).toMatch(/lyricsAdvancing\(\s*screen\s*,\s*tvState\s*,\s*room\.isPlaying\s*,\s*masterAdvancing\s*\)/);
 		// A reactive `$state`, so a callback write actually re-runs the derived.
 		expect(route).toMatch(/let\s+masterAdvancing\s*=\s*\$state\(false\)/);
 	});
@@ -272,13 +272,15 @@ describe('waitingProgress', () => {
 		// The waiting card is drawn by TvTakeover, from the page's own `current` and `liveStatus`.
 		const card = src('lib/tv/TvTakeover.svelte');
 		for (const f of [page, card]) expect(f).not.toMatch(/processStep\(\s*['"]/);
-		expect(page).toMatch(/current=\{current\}\s+liveStatus=\{liveStatus\}/);
+		expect(page).toMatch(/current=\{current\}\s+liveStatus=\{room\.liveStatus\}/);
 		expect(card).toMatch(/waitingProgress\(current \? liveStatus\.get\(current\.mediaId\) : undefined\)/);
 		// The bar draws that figure, and the slot hides whenever there is none.
 		expect(card).toMatch(/<div class="process-bar"><i style="width: \{proc\?\.pct \?\? 0\}%"><\/i><\/div>/);
 		expect(card).toMatch(/class=\{\{ 'process-slot': true, unknown: !proc \}\}/);
 		// The figure is only real while every `media:status` lands in that map.
-		expect(page).toMatch(/liveStatus = new Map\(liveStatus\)\.set\(e\.mediaId, e\);/);
+		expect(src('lib/tv/tv-room.svelte.ts')).toMatch(
+			/room\.liveStatus = new Map\(room\.liveStatus\)\.set\(e\.mediaId, e\);/
+		);
 	});
 });
 
@@ -354,7 +356,9 @@ describe('the lobby line, and an overdue song', () => {
 		const lobby = stripComments(readFileSync(join(at('src/lib/tv'), 'TvLobby.svelte'), 'utf8'));
 		expect(route).toMatch(/if \(e\.type === 'media:status'\) noteOverdue\(e\.mediaId, statusOverdue\(e\)\);/);
 		expect(route).toMatch(/if \(isOverdue\) overdueMedia\.add\(mediaId\);\s*else overdueMedia\.delete\(mediaId\);/);
-		expect(route).toMatch(/const pending = \$derived\(\s*entries\.filter\(\(e\) => \{[^}]*!isPlayable\(m\);\s*\}\)/);
+		expect(route).toMatch(
+			/const pending = \$derived\(\s*room\.entries\.filter\(\(e\) => \{[^}]*!isPlayable\(m\);\s*\}\)/
+		);
 		// The lobby's COUNT is the fold's `making`; `pending` (every unplayable turn) only scopes the overdue question.
 		expect(route).toMatch(/pendingCount=\{waiting\.making\}/);
 		expect(route).toMatch(/const overdue = \$derived\(lobbyOverdue\(pending, overdueMedia\)\);/);
@@ -363,7 +367,7 @@ describe('the lobby line, and an overdue song', () => {
 		// The named song is the soonest the phone calls "processing", and its wait is its own media:status etaSec.
 		// The soonest unplayable turn in rotation; only one still being made carries a `wait`.
 		expect(route).toMatch(/const makingNext = \$derived\(pending\[0\]\);/);
-		expect(route).toMatch(/wait: liveStatus\.get\(makingNext\.mediaId\)\?\.wait/);
+		expect(route).toMatch(/wait: room\.liveStatus\.get\(makingNext\.mediaId\)\?\.wait/);
 		// And core sends that wait worded, so the TV bundle carries no wording table of its own.
 		const hub = stripComments(readFileSync(join(at('src/lib/server/jobs'), 'worker-hub.ts'), 'utf8'));
 		expect(hub).toMatch(/wait: waitPhrase\(job\.etaSec\) \?\? undefined/);

@@ -13,6 +13,8 @@ import { at } from '$test';
 const tvDir = at('src/lib/tv');
 const player = readFileSync(join(tvDir, 'TvPlayer.svelte'), 'utf8');
 const route = readFileSync(join(tvDir, '..', '..', 'routes', 'tv', '+page.svelte'), 'utf8');
+// The TV's room state, which holds the catalog the page reads (#1655).
+const room = readFileSync(join(tvDir, 'tv-room.svelte.ts'), 'utf8');
 
 /** Blank comments, preserving newlines: a dependency mentioned in prose is not a reactive read. */
 function stripComments(src: string): string {
@@ -204,25 +206,33 @@ describe('the seek effect depends on playback intent, never on the catalog', () 
 
 describe('the TV route has exactly one catalog writer, and the process path is not it', () => {
 	const code = stripComments(route);
+	const roomCode = stripComments(room);
 
 	it('assigns mediaCatalog in exactly one place, through mergeCatalog', () => {
 		// A second writer is how this bug existed, so the COUNT is the guard, not the spelling.
-		const writes = [...code.matchAll(/(let\s+)?\bmediaCatalog\s*=/g)].filter((m) => !m[1]);
+		const writes = [...(code + roomCode).matchAll(/\bmediaCatalog\s*=/g)];
 		expect(writes.length).toBe(1);
-		expect(code).toContain('mediaCatalog = mergeCatalog(mediaCatalog, e.media)');
+		expect(roomCode).toContain('room.mediaCatalog = mergeCatalog(room.mediaCatalog, e.media)');
 	});
 
 	it('never mints a catalog Map by hand — the shape the process handler used', () => {
-		expect(code).not.toContain('new Map(mediaCatalog)');
+		expect(code + roomCode).not.toMatch(/new Map\((room\.)?mediaCatalog\)/);
 	});
 
 	it('takes the writer and the seam from the shared module rather than redefining them locally', () => {
 		expect(code).toContain("from '$lib/tv/catalog'");
-		for (const named of ['mergeCatalog', 'snapshot', 'processIsTerminal', 'type PlaybackSnapshot']) {
-			expect(code).toContain(named);
-		}
+		for (const named of ['snapshot', 'processIsTerminal', 'type PlaybackSnapshot']) expect(code).toContain(named);
+		expect(roomCode).toContain("from './catalog'");
+		expect(roomCode).toContain('mergeCatalog');
 		// A local copy is how there came to be two writers, so the rule above would otherwise hold by coincidence.
-		expect(code).not.toContain('function mergeCatalog(');
+		expect(code + roomCode).not.toContain('function mergeCatalog(');
+	});
+
+	it("the room's media:status branch writes no catalog either", () => {
+		const branch = roomCode.split("if (e.type === 'media:status') {")[1]?.split('\n\t\t\t}')[0] ?? '';
+		expect(branch).not.toBe('');
+		expect(branch).not.toContain('mediaCatalog');
+		expect(branch).not.toContain('stemStatus');
 	});
 
 	it('the media:status handler writes no catalog and invents no stemStatus', () => {

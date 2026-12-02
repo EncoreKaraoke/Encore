@@ -2,16 +2,8 @@
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { invalidateAll } from '$app/navigation';
-	import type { ServerEvent, QueueEntry, Media, PublicSinger, TvShow, UpForGrabsSong } from '$lib/contract';
-	import {
-		chosenCandidate,
-		isPlayable,
-		effectiveSongIntroMs,
-		SKIP_NOTICE_MS,
-		songDisplay,
-		TV_FULL_CLOSE_CODE,
-		TV_REMOVED_CLOSE_CODE
-	} from '$lib/contract';
+	import type { ServerEvent, QueueEntry, Media } from '$lib/contract';
+	import { chosenCandidate, isPlayable, effectiveSongIntroMs, SKIP_NOTICE_MS, songDisplay } from '$lib/contract';
 	import { GaplessController, type EndStatus, type Slot } from '$lib/tv/gapless';
 	import { telemetryFrame } from '$lib/tv/telemetry';
 	import { nudgedLeadSec } from '$lib/tv/lyrics';
@@ -22,17 +14,9 @@
 	import TvNowBar, { observeBlockSize } from '$lib/tv/TvNowBar.svelte';
 	import TvTakeover, { type TakeoverKind } from '$lib/tv/TvTakeover.svelte';
 	import TvAudioNotice from '$lib/tv/TvAudioNotice.svelte';
-	import {
-		effectiveGuideLevel,
-		hueOfColor,
-		resolveLyricsPresentation,
-		loudnessNormalizationGain,
-		type TvBackgroundStyle
-	} from '$lib/contract';
+	import { effectiveGuideLevel, hueOfColor, resolveLyricsPresentation, loudnessNormalizationGain } from '$lib/contract';
 	import { stageBackgroundCss } from '$lib/tv/background';
 	import VisualizerStage from '$lib/tv/VisualizerStage.svelte';
-	import { WsClient } from '$lib/ws/client';
-	import { ClockOffset, clientNow, type TvClock } from '$lib/tv/copy-clock';
 	import TvLobby from '$lib/tv/TvLobby.svelte';
 	import type TvTonightComponent from '$lib/tv/TvTonight.svelte';
 	import tvTonightUrl from 'virtual:tv-tonight-url';
@@ -43,57 +27,26 @@
 	import { tvScreen, lobbyRoster, lobbyOverdue, statusOverdue, lyricsAdvancing } from '$lib/tv/screen';
 	import { joinAddressLabel } from '$lib/tv/join-address';
 	import { toggleFullscreen, useChipWake, useCornerControls, useScreenAwake } from '$lib/tv/tv-chrome.svelte';
+	import { tvRoom } from '$lib/tv/tv-room.svelte';
 	import { stuckTurnsLines } from '$lib/phrasing/process-phrasing';
 	import { NOW_SINGING, UP_NEXT } from '$lib/phrasing/turn-phrasing';
 	import { queueCardKind, waitingTurns } from '$lib/readiness';
-	import {
-		mergeCatalog,
-		syncLoudnessLevels,
-		snapshot,
-		processIsTerminal,
-		pruneLiveStatus,
-		seedLiveStatus,
-		type PlaybackSnapshot
-	} from '$lib/tv/catalog';
+	import { snapshot, processIsTerminal, type PlaybackSnapshot } from '$lib/tv/catalog';
 	import { makePhraseBag, reducedMotionPhrase, seedFromString, ATTRACT_PHRASES } from '$lib/tv/phrases';
 
 	let { data } = $props();
 
-	let entries = $state<QueueEntry[]>([]);
-	let singers = $state<Map<string, PublicSinger>>(new Map());
-	let mediaCatalog = $state<Map<string, Media>>(new Map());
-	// The last `media:status` per media — the lobby's ONLY use of it, so it never reaches the catalog or a playhead.
-	let liveStatus = $state<Map<string, Extract<ServerEvent, { type: 'media:status' }>>>(new Map());
-	// Whether anything connected can make karaoke (`queue:sync`'s `canMake`), so the lobby says so before anyone picks.
-	let canMake = $state(true);
-	// Up for grabs (`queue:sync`'s `upForGrabs`): absent means none, so every sync replaces it.
-	let grabs = $state<UpForGrabsSong[]>([]);
-	let connected = $state(false);
-	// ONE TV PER ROOM: whether this screen holds the room's seat (`tv:seat`); null until the server says, which it does
-	// on connect. A COPY (`false`) shows the same stage, muted and sending no telemetry, so it can neither end the song
-	// nor move the playhead, and it offers "Make this the TV". Silent while null too, so a copy never blips on load.
-	let seatMine = $state<boolean | null>(null);
-	const isCopy = $derived(seatMine === false);
-	// Whether the seat's screen is live (`tv:seat`'s `tvOnline`), so a copy never points at a TV that is gone.
-	let tvOnline = $state(true);
-	// The room's TV, back mid-song: it takes the seat when this song ends (`tv:seat`'s `next`), and its chip says so.
-	let seatNext = $state(false);
-	// What this screen shows (`tv:show`), set by the host or a `?show=words` bookmark: the whole stage, or the words
-	// alone, a singer's monitor. Only a copy mid-song shows words only. docs/FRONTEND.md#words-only.
-	let show = $state<TvShow>('everything');
-	// A copy's view of the TV's clock: its last `tv:clock`, and its offset to core from `tv:ping`. See copy-clock.ts.
-	let tvClock = $state<TvClock | null>(null);
-	const clockOffset = new ClockOffset();
-	let offsetMs = $state<number | null>(null);
-	const follow = $derived(isCopy && tvClock && offsetMs !== null ? { clock: tvClock, offsetMs } : null);
+	const ctl = new GaplessController();
+	// The socket and everything the room says over it: queue, songs, who is here, the seat, playback commands.
+	const { room, send, socket, open, apply, reportDrift } = tvRoom(ctl);
+	const isCopy = $derived(room.seatMine === false);
+	const follow = $derived(
+		isCopy && room.tvClock && room.offsetMs !== null ? { clock: room.tvClock, offsetMs: room.offsetMs } : null
+	);
 	// The page's ONE live region for the seat, mounted empty with the page, so only its text changes and it is heard.
 	let seatAnnounce = $state('');
 	const SEAT_ANNOUNCE_MS = 4000;
 	let seatAnnounceTimer: ReturnType<typeof setTimeout> | undefined;
-	// Singer ids with a live socket right now — NOT `singers`, which is every singer who ever joined.
-	let online = $state<string[]>([]);
-	// In the room but unreachable (a locked phone). Greyed, never erased: a dropped socket is not a departure.
-	let away = $state<string[]>([]);
 	/* ONE object, so a new setting needs no local, no effect line and no handler assignment. A WRITABLE `$derived`,
 	   which is what the `$state` + `untrack` + re-adopting `$effect` this replaces was emulating: the socket still
 	   assigns it below (`settings = e.settings`) and a load re-run still re-adopts `data`. Two things the effect form
@@ -104,7 +57,6 @@
 
 	let current = $state<QueueEntry | null>(null);
 	let upNext = $state<QueueEntry | null>(null);
-	const ctl = new GaplessController();
 	let tvState = $state(ctl.state);
 	// The entry the controller has the visible slot on. A natural end with a missed preload moves it to `upNext` a
 	// server round trip BEFORE `current` follows, so it is how the loading card tells its song from the one that ended.
@@ -130,21 +82,7 @@
 	// hex. `hueOfColor` is scale-free, so a dark stage colour keeps its hue instead of snapping to a wheel stop.
 	const tvBackgroundHue = $derived(hueOfColor(tvBackgroundColor));
 	const tvVisualizer = $derived(settings.room.tvVisualizer);
-	let isPlaying = $state(true);
-	let seekSec = $state(0);
-	// Bumped by every playback command but NEVER by position telemetry, so the seek effect can track it to re-take its
-	// decision on a restart whose position equals the last one.
-	let seekRev = $state(0);
-	// The `rev` of the server's advance onto a song the TV had already started itself; see the `playback:state` handler.
-	let caughtUpRev = -1;
-	// Per-song background override from playback:state. null = use the room default (the resting state).
-	let backgroundOverride = $state<TvBackgroundStyle | null>(null);
-	// Read raw, a null guide override is indistinguishable from "explicitly off" — the distinction that lets a room
-	// default survive a song change.
-	let guideOverride = $state<number | null>(null);
-	const guideLevel = $derived(effectiveGuideLevel({ guideLevel: guideOverride }, settings.room.guideLevelDefault));
-	// Transpose in semitones, HONOURED by shifting pitch in the browser — no pre-rendered variant to 404 on.
-	let keyShift = $state(0);
+	const guideLevel = $derived(effectiveGuideLevel({ guideLevel: room.guideOverride }, settings.room.guideLevelDefault));
 	// THE SNAPSHOT SEAM. A live `Media` is not assignable here, so the only way a song reaches a player slot is
 	// through `snapshot()` in `syncSlots()` — on an explicit playback transition and at no other time.
 	let slotMedia = $state<{ A: PlaybackSnapshot | null; B: PlaybackSnapshot | null }>({
@@ -155,15 +93,11 @@
 	// and the player re-arms its transport on it.
 	let slotEntryId = $state<{ A: string | null; B: string | null }>({ A: null, B: null });
 
-	// At PLAYBACK, not in the worker: a song's pulldown depends on the live library median, a property of the room's
-	// whole catalog at play time. The server sends those levels on every sync (`loudnessLevelsOf`), because the sync's
-	// media is only the queued songs.
-	let libraryLoudnessLevels = $state<number[]>([]);
 	// ATTENUATE-ONLY: never above 1, so the feature off / below the floor / unmeasured all resolve to unity.
 	function resolveMasterLevel(m: PlaybackSnapshot | null): number {
 		return loudnessNormalizationGain({
 			songLufs: m?.songProfile?.loudnessLufs ?? null,
-			libraryLevels: libraryLoudnessLevels,
+			libraryLevels: room.libraryLoudnessLevels,
 			enabled: settings.room.loudnessNormalization
 		}).gain;
 	}
@@ -171,17 +105,14 @@
 	const masterLevel = $derived({ A: resolveMasterLevel(slotMedia.A), B: resolveMasterLevel(slotMedia.B) });
 	const SLOTS: Slot[] = ['A', 'B'];
 
-	// The TV runs unattended for hours, so WsClient's watchdog for a socket that stops answering without firing `close`
-	// matters most here.
-	let ws: WsClient | undefined;
 	let interstitialTimer: ReturnType<typeof setTimeout> | undefined;
 	let skipNoticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 	function mediaOf(entry: QueueEntry | null): Media | null {
-		return entry ? (mediaCatalog.get(entry.mediaId) ?? null) : null;
+		return entry ? (room.mediaCatalog.get(entry.mediaId) ?? null) : null;
 	}
 	function singerName(id: string | undefined): string {
-		return id ? (singers.get(id)?.displayName ?? 'Someone') : 'Someone';
+		return id ? (room.singers.get(id)?.displayName ?? 'Someone') : 'Someone';
 	}
 
 	/** The visible slot carries `current` and the hidden one pre-warms `upNext`, so ONE mapping serves both rows. */
@@ -270,8 +201,8 @@
 	 * stale — a song 2 that will not play then never advances the room.
 	 */
 	function sendTelemetry(status: string, entryId: string | null, positionSec = 0) {
-		if (seatMine !== true) return;
-		ws?.send(telemetryFrame(status, entryId ? { id: entryId } : null, positionSec), { quiet: true });
+		if (room.seatMine !== true) return;
+		send(telemetryFrame(status, entryId ? { id: entryId } : null, positionSec), { quiet: true });
 	}
 
 	/** A FLASH, not a state: the takeover clears itself, so nothing has to remember to retract it. */
@@ -312,7 +243,7 @@
 		// The server holds the next song paused for the notice. Pause it here too, before the swap starts it: the
 		// server's paused frame is a round trip away, and the next singer's song would play under the notice until then.
 		// THE TV only: a copy's `failed` and `resume` are dropped, so a copy that paused here would stay paused.
-		if (seatMine === true) isPlaying = false;
+		if (room.seatMine === true) room.isPlaying = false;
 		// `failed`, not `ended`: the server keeps the turn queued in its spot instead of marking it sung. ONE frame —
 		// a second would advance the server twice and eat a turn.
 		onVisibleEnded(failedId, 'failed');
@@ -356,7 +287,7 @@
 	 * server's playhead before `nowplaying:changed`, and the evening's first song starts at 0. The card is for a change
 	 * of singer, and there is none here.
 	 */
-	const resuming = $derived(!openedOnce && seekSec > 0);
+	const resuming = $derived(!openedOnce && room.seekSec > 0);
 
 	/** The opening song gets an intro too: `onEnded` reaches the interstitial only via a gapless swap. */
 	function onFirstSongReady() {
@@ -451,52 +382,27 @@
 	}
 
 	function handleEvent(e: ServerEvent) {
-		if (e.type === 'room:reacted') reactions?.add(e);
-		if (e.type === 'tv:tonight') showTonight(e.tonight);
-		// Ready for tonight's test sound, loaded only when asked ($lib/tv/chime.ts).
-		if (e.type === 'tv:chime') void import('$lib/tv/chime').then((m) => m.chime(ws));
-		if (e.type === 'tv:clock') tvClock = { entryId: e.entryId, positionSec: e.positionSec, serverAt: e.serverAt };
-		if (e.type === 'tv:pong') {
-			clockOffset.add(e.t0, e.serverAt, clientNow());
-			offsetMs = clockOffset.offsetMs;
-		}
-		if (e.type === 'tv:show') show = e.show;
 		if (e.type === 'tv:seat') {
 			// Every CHANGE of answer is said, in the page's one live region: "now the TV" when the seat moves here, and
 			// the copy's line when this screen becomes a copy (on load too, since the region was mounted empty) or when the
 			// TV drops or comes back. Cleared once read, so the next change is announced again, however soon it comes.
+			// Before `apply`, which adopts the new answer.
+			const { seatMine, tvOnline, seatNext } = room;
 			if (e.mine ? seatMine === false : seatMine !== false || e.tvOnline !== tvOnline || e.next !== seatNext) {
 				seatAnnounce = e.mine ? 'This screen is now the TV' : copyLine(e.tvOnline, e.next);
 				clearTimeout(seatAnnounceTimer);
 				seatAnnounceTimer = setTimeout(() => (seatAnnounce = ''), SEAT_ANNOUNCE_MS);
 			}
-			seatMine = e.mine;
-			tvOnline = e.tvOnline;
-			seatNext = e.next;
-			// A claim at a song boundary: this screen's song ended while it was a copy (so it sent nothing), and the old TV
-			// heard `mine:false` before its own `ended`. Nobody has told the server, which would sit on the finished song.
-			// Say it now; if the old TV's `ended` got there first, the server drops this one by its entry stamp.
-			if (e.mine && current && ctl.isBehind(current.id)) sendTelemetry('ended', current.id);
 		}
-		if (e.type === 'queue:sync') {
-			entries = e.entries;
-			liveStatus = pruneLiveStatus(liveStatus, e.entries);
-			if (e.singers) singers = new Map(e.singers.map((s) => [s.id, s]));
-			// The ONLY writer of `mediaCatalog`, and it takes a FULL server list, so no partial local edit is expressible.
-			// That list is the QUEUED songs only. A song queued after this sync arrives with the NEXT one: the gap
-			// resync one add's two patches trigger, or the 15 s heartbeat (see `mergeCatalog`).
-			if (e.media) mediaCatalog = mergeCatalog(mediaCatalog, e.media);
-			libraryLoudnessLevels = syncLoudnessLevels(libraryLoudnessLevels, e);
-			// An OMITTED `online` means "no info", not "nobody here", and must not blank a roster we hold.
-			if (e.online) online = e.online;
-			if (e.away) away = e.away;
-			if (e.canMake !== undefined) canMake = e.canMake;
-			grabs = e.upForGrabs ?? [];
-		}
-		if (e.type === 'singer:presence') {
-			online = e.online;
-			away = e.away;
-		}
+		apply(e);
+		if (e.type === 'room:reacted') reactions?.add(e);
+		if (e.type === 'tv:tonight') showTonight(e.tonight);
+		// Ready for tonight's test sound, loaded only when asked ($lib/tv/chime.ts).
+		if (e.type === 'tv:chime') void import('$lib/tv/chime').then((m) => m.chime(socket()));
+		// A claim at a song boundary: this screen's song ended while it was a copy (so it sent nothing), and the old TV
+		// heard `mine:false` before its own `ended`. Nobody has told the server, which would sit on the finished song.
+		// Say it now; if the old TV's `ended` got there first, the server drops this one by its entry stamp.
+		if (e.type === 'tv:seat' && e.mine && current && ctl.isBehind(current.id)) sendTelemetry('ended', current.id);
 		if (e.type === 'settings:changed') {
 			settings = e.settings;
 			// The join address is the ONE setting the TV cannot apply in place, because the QR is a server-rendered
@@ -506,33 +412,9 @@
 			if (nextOrigin !== data.joinOrigin) invalidateAll();
 		}
 		if (e.type === 'nowplaying:changed') applyNowPlaying(e.current, e.upNext);
-		// The same stale window: the old song's position would seek the next song to where the finished one ended.
-		if (e.type === 'playback:state' && !ctl.isBehind(e.state.currentEntryId)) {
-			isPlaying = e.state.isPlaying;
-			// The server advancing to the song the TV already started: its 0 is that start, and an exact 0 is a restart
-			// that replays one round trip of the song. The fresh target must still land, because it is what clears a held
-			// resume off the next song (docs/FRONTEND.md#wake-lock-and-reload-resume). NaN does both: `seekPlan` and
-			// `resumeSeekTarget` refuse a non-finite target, so the held resume is cleared and nothing seeks. Keyed on the
-			// frame's `rev`: the server can publish the same state twice, after the pair has already ended the catch-up.
-			// Any other rev forgets it, so after a server restart (rev starts again at 0) only a collision on the very
-			// first frame can reuse it.
-			if (e.rev !== caughtUpRev) caughtUpRev = -1;
-			if (ctl.isCatchingUp(e.state.currentEntryId)) caughtUpRev = e.rev;
-			seekSec = e.rev === caughtUpRev ? Number.NaN : e.state.positionSec;
-			seekRev = e.rev;
-			backgroundOverride = e.state.background;
-			guideOverride = e.state.guideLevel;
-			keyShift = e.state.keyShift;
-		}
-		// NEVER writes the catalog: writing it from here is how a process for one song reached the playhead of another. The
-		// READY flip is server-driven. The lobby's `liveStatus` is the one thing recorded, and nothing on stage reads it.
+		// A terminal process never becomes playable and `enterWaiting()` sets no timer, so the party would stare at
+		// "Making the karaoke" forever.
 		if (e.type === 'media:status') {
-			// Copy-then-assign, as with `singers` below: the assignment is what publishes it.
-			// eslint-disable-next-line svelte/prefer-svelte-reactivity
-			liveStatus = new Map(liveStatus).set(e.mediaId, e);
-			heardSinceReconnect?.add(e.mediaId);
-			// A terminal process never becomes playable and `enterWaiting()` sets no timer, so the party would stare at
-			// "Making the karaoke" forever.
 			const stuck = processIsTerminal(e);
 			if (stuck && tvState === 'waiting' && current && current.mediaId === e.mediaId) {
 				const who = singerName(current.singerId);
@@ -541,120 +423,23 @@
 			}
 		}
 		if (e.type === 'media:status') noteOverdue(e.mediaId, statusOverdue(e));
-		// ONE upsert for both: a JOIN after the initial sync would otherwise leave the lower-third saying "Someone" for a
-		// late joiner, and a RENAME would leave the roster chip and lower-third on the old name until the next full sync.
-		if (e.type === 'singer:joined' || e.type === 'singer:updated') {
-			// Copy-then-assign, not a `SvelteMap`: the `.set` lands on a Map nothing has read yet and the assignment is
-			// what publishes it, so there is no missed update for a reactive Map to catch. Both writers of `singers` —
-			// here and the `queue:sync` branch above — replace it wholesale, so a `SvelteMap` would only add a second
-			// dependency layer under a `$state` that is already re-read on every reassignment.
-			// eslint-disable-next-line svelte/prefer-svelte-reactivity
-			singers = new Map(singers).set(e.singer.id, e.singer);
-		}
-		if (e.type === 'singer:left') {
-			online = online.filter((id) => id !== e.singerId);
-			away = away.filter((id) => id !== e.singerId);
-		}
 	}
 
-	// What the room was already told before this TV loaded — above all `unservable`, which the server says once.
-	// Best effort: without it the lobby is as before, and the next live status corrects it.
-	// On a RE-connect the snapshot replaces what was held from before the drop, except what a frame has said since.
-	// A read that a later re-connect overtook (a flapping socket) neither seeds nor clears: the later read owns the set,
-	// as on the phone (RoomLink.refreshLibrary).
-	const seedFromLibrary = (reconnect = false) => {
-		const heard = heardSinceReconnect;
-		const superseded = () => reconnect && heardSinceReconnect !== heard;
-		return fetch('/api/library')
-			.then((r) => (r.ok ? r.json() : null))
-			.then((j) => {
-				if (j && !superseded())
-					liveStatus = seedLiveStatus(liveStatus, j.processing ?? [], j.noMakerFailed ?? [], {
-						reconnect,
-						heard: heard ?? undefined
-					});
-			})
-			.catch(() => {})
-			.finally(() => {
-				if (reconnect && !superseded()) heardSinceReconnect = null;
-			});
-	};
-	let wasConnected = false;
-	// Plain, not $state: only the seed reads it. The songs a frame has spoken for since the socket came back.
-	let heardSinceReconnect: Set<string> | null = null;
-
-	onMount(() => {
-		// A bookmarked `/tv?show=words` or `?show=board` asks for that layout; core keeps it only for a screen with none yet.
-		const asked = new URLSearchParams(location.search).get('show');
-		const urlShow = asked === 'words' || asked === 'board' ? `&show=${asked}` : '';
-		ws = new WsClient({
-			// ONE TV PER ROOM: `role=tv` plus the resolved room code. See docs/FRONTEND.md#the-tv-socket.
-			url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=tv${data.roomCode ? `&room=${encodeURIComponent(data.roomCode)}` : ''}${urlShow}`,
-			// The TV holds NO queue rev of its own — it never handles queue:patch and adopts each queue:sync wholesale.
-			// -1, not 0, so EVERY patch reads as a gap and fetches a sync: with 0 the room's rev-1 patch was the one it
-			// let through unread, so the first song queued after a boot never reached the TV lobby.
-			getLastRev: () => -1,
-			onConnectionChange: (c, closeCode) => {
-				// Removed by the host, or one screen too many: stop redialling and say so (`shutOut` below).
-				if (closeCode === TV_REMOVED_CLOSE_CODE || closeCode === TV_FULL_CLOSE_CODE) {
-					shutOut = closeCode === TV_REMOVED_CLOSE_CODE ? 'removed' : 'full';
-					// Said in the page's one live region, and kept: a seat line's pending clear would blank it for good (#1378).
-					clearTimeout(seatAnnounceTimer);
-					seatAnnounce = shutOutLine;
-					ws?.close();
-				}
-				// A RE-connect re-seeds: frames sent while the socket was down (a core restart) are lost, and the
-				// lobby must say what a reload would.
-				if (c && wasConnected) {
-					// eslint-disable-next-line svelte/prefer-svelte-reactivity -- plain bookkeeping, never rendered
-					heardSinceReconnect = new Set();
-					void seedFromLibrary(true);
-					// A new connection may re-send a spent song's `failed` once more: the last one may have died with the old.
-					spentResent = null;
-				}
-				if (c) wasConnected = true;
-				connected = c;
+	onMount(() =>
+		open(data.roomCode, handleEvent, {
+			onShutOut: () => {
+				// Said in the page's one live region, and kept: a seat line's pending clear would blank it for good (#1378).
+				clearTimeout(seatAnnounceTimer);
+				seatAnnounce = shutOutLine;
 			},
-			onEvent: handleEvent
-		});
-		// Playback continues through a socket drop; WsClient only re-establishes the control channel.
-		ws.open();
-		void seedFromLibrary();
-		return () => ws?.close();
-	});
-
-	// A screen the host removed, or one too many for the room: the socket is closed for good until it is opened again.
-	let shutOut = $state<'removed' | 'full' | null>(null);
-	const shutOutLine = $derived(
-		shutOut === 'removed' ? 'This screen was removed' : 'This room has all the screens it can show'
+			// A new connection may re-send a spent song's `failed` once more: the last one may have died with the old.
+			onReconnect: () => (spentResent = null)
+		})
 	);
 
-	// A copy tells core how far it runs from the TV, for the host's Screens page: the latest measure, every 2 s at most.
-	const DRIFT_REPORT_MS = 2_000;
-	let driftSentAt = 0;
-	function reportDrift(ms: number) {
-		const now = clientNow();
-		if (!isCopy || now - driftSentAt < DRIFT_REPORT_MS) return;
-		driftSentAt = now;
-		ws?.send({ type: 'tv:drift', ms }, { quiet: true });
-	}
-
-	// A copy times its offset to core: a short burst on connect fills the min-RTT window, then one ping every 30 s.
-	const PING_BURST = 5;
-	const PING_BURST_GAP_MS = 250;
-	const PING_EVERY_MS = 30_000;
-	$effect(() => {
-		if (!isCopy || !connected) return;
-		let sent = 0;
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		const ping = () => {
-			ws?.send({ type: 'tv:ping', t0: clientNow() }, { quiet: true });
-			sent++;
-			timer = setTimeout(ping, sent < PING_BURST ? PING_BURST_GAP_MS : PING_EVERY_MS);
-		};
-		ping();
-		return () => clearTimeout(timer);
-	});
+	const shutOutLine = $derived(
+		room.shutOut === 'removed' ? 'This screen was removed' : 'This room has all the screens it can show'
+	);
 
 	// The lower third's and "Up next"'s rendered heights, MEASURED by TvNowBar and handed back here.
 	let measuredCardPx = $state<number | null>(null);
@@ -677,17 +462,22 @@
 	);
 	// The press that woke a sleeping chip does not also claim the seat.
 	function claimUnlessJustWoken(e: MouseEvent) {
-		if (!chip.justWoke(e)) ws?.send({ type: 'tv:claim' });
+		if (!chip.justWoke(e)) send({ type: 'tv:claim' });
 	}
 	const screen = $derived(
-		tvScreen({ playerState: tvState, current, entries, inRoomCount: online.length + away.length })
+		tvScreen({
+			playerState: tvState,
+			current,
+			entries: room.entries,
+			inRoomCount: room.online.length + room.away.length
+		})
 	);
 	// A song starting ends "Tonight" for good, so it never comes back after that song.
 	$effect(() => {
 		if (screen !== 'attract' && screen !== 'lobby') tonight = null;
 	});
 	const chipAsleep = $derived(
-		isCopy && !chip.awake && tvOnline && !seatNext && screen !== 'lobby' && screen !== 'attract'
+		isCopy && !chip.awake && room.tvOnline && !room.seatNext && screen !== 'lobby' && screen !== 'attract'
 	);
 	// A singer's monitor: on a copy, mid-song, the words alone, bigger, and who is next. The seat always shows the whole
 	// stage, and so do the lobby and attract, where the room needs the QR. Its code is a lazy chunk, loaded only by a
@@ -696,14 +486,14 @@
 	let wordsChunk = $state<typeof import('$lib/tv/TvWordsOnly.svelte') | null>(null);
 	let wordsLoad: Promise<void> | null = null;
 	$effect(() => {
-		if (show !== 'words' || wordsLoad) return;
+		if (room.show !== 'words' || wordsLoad) return;
 		wordsLoad = import('$lib/tv/TvWordsOnly.svelte').then(
 			(m) => void (wordsChunk = m),
 			() => void (wordsLoad = null)
 		);
 	});
 	const wordsOnly = $derived(
-		show === 'words' && isCopy && screen !== 'lobby' && screen !== 'attract' && wordsChunk !== null
+		room.show === 'words' && isCopy && screen !== 'lobby' && screen !== 'attract' && wordsChunk !== null
 	);
 	// The Up next board, the same way: who is singing, the next turns and the QR, never the words. Loaded on demand, so
 	// a screen that never shows it never ships its CSS (CLAIM 13's /tv budget); until it is in, and if it cannot load
@@ -711,27 +501,29 @@
 	let TvBoard = $state<typeof TvBoardComponent | null>(null);
 	let boardLoad: Promise<void> | null = null;
 	$effect(() => {
-		if (show !== 'board' || boardLoad) return;
+		if (room.show !== 'board' || boardLoad) return;
 		boardLoad = import('$lib/tv/TvBoard.svelte').then(
 			(m) => void (TvBoard = m.default),
 			() => void (boardLoad = null)
 		);
 	});
-	const board = $derived(show === 'board' && isCopy && screen !== 'lobby' && screen !== 'attract' && TvBoard !== null);
+	const board = $derived(
+		room.show === 'board' && isCopy && screen !== 'lobby' && screen !== 'attract' && TvBoard !== null
+	);
 	/** How many turns after this one the board lists, as the mock does. */
 	const BOARD_TURNS = 3;
 	const boardTurn = (e: QueueEntry) => ({
 		id: e.id,
 		name: e.forRoom ? 'Everyone' : singerName(e.singerId),
-		color: singers.get(e.singerId)?.color,
+		color: room.singers.get(e.singerId)?.color,
 		title: songDisplay(mediaOf(e)).title,
 		// The phone's own card kind, so the board says "making" exactly when the singer's phone does.
-		making: queueCardKind(mediaOf(e) ?? undefined, liveStatus.get(e.mediaId), canMake) === 'processing'
+		making: queueCardKind(mediaOf(e) ?? undefined, room.liveStatus.get(e.mediaId), room.canMake) === 'processing'
 	});
 	// The stored order is the rotation; a turn whose song would not play holds its slot but is skipped, so it is too.
 	const boardNext = $derived(
 		board
-			? entries
+			? room.entries
 					.filter((e) => e.status === 'queued' && e.id !== current?.id && !e.playFailed)
 					.slice(0, BOARD_TURNS)
 					.map(boardTurn)
@@ -765,7 +557,7 @@
 	// `isPlayable`, not `readyToSing`: the same question the PLAYER asks, so the lobby cannot call something processing
 	// that the player would happily start.
 	const pending = $derived(
-		entries.filter((e) => {
+		room.entries.filter((e) => {
 			const m = mediaOf(e);
 			return !m || !isPlayable(m);
 		})
@@ -783,10 +575,10 @@
 	// karaoke… this takes a minute" under turns the server had already failed or found no maker for.
 	const waiting = $derived(
 		waitingTurns(
-			entries.filter((e) => e.status === 'queued'),
-			(id) => mediaCatalog.get(id),
-			(id) => liveStatus.get(id),
-			canMake
+			room.entries.filter((e) => e.status === 'queued'),
+			(id) => room.mediaCatalog.get(id),
+			(id) => room.liveStatus.get(id),
+			room.canMake
 		)
 	);
 	const stuck = $derived(stuckTurnsLines(waiting, singerName));
@@ -795,15 +587,15 @@
 	const makingNext = $derived(pending[0]);
 	const isAttract = $derived(screen === 'attract' || screen === 'lobby');
 	// The WHOLE roster, no "+N more": Infinity caps nothing, and TvLobby steps the chip size down instead.
-	const roster = $derived(lobbyRoster(online, away, singers, Infinity));
+	const roster = $derived(lobbyRoster(room.online, room.away, room.singers, Infinity));
 
 	// The lock is released and re-taken as the room enters and leaves the stage.
 	useScreenAwake(() => !isAttract);
 	const controls = useCornerControls();
 
-	const currentSingerColor = $derived(current ? (singers.get(current.singerId)?.color ?? null) : null);
+	const currentSingerColor = $derived(current ? (room.singers.get(current.singerId)?.color ?? null) : null);
 	// The override wins when set; `null` defers to the room.
-	const resolvedBackground = $derived(backgroundOverride ?? tvBackgroundStyle);
+	const resolvedBackground = $derived(room.backgroundOverride ?? tvBackgroundStyle);
 	const stageBg = $derived(
 		stageBackgroundCss(resolvedBackground, tvBackgroundColor, currentSingerColor, tvBackgroundDim)
 	);
@@ -812,7 +604,7 @@
 	// ADVANCE needs BOTH dimensions: the room INTENDS to play AND the master element is actually running.
 	// `isPlaying` alone stays true through a phone pause and an autoplay refusal — the room silent while the reel
 	// sweeps on wall-clock. VISIBILITY still rides `lyricsActive`.
-	const lyricsPlaying = $derived(lyricsAdvancing(screen, tvState, isPlaying, masterAdvancing));
+	const lyricsPlaying = $derived(lyricsAdvancing(screen, tvState, room.isPlaying, masterAdvancing));
 	// Null for a pre-candidate artifact — unknown provenance, asserted as neither verified nor not.
 	const lyricsProvenance = $derived.by(() => {
 		const m = mediaOf(current);
@@ -968,13 +760,13 @@
 			entryId={slotEntryId[slot]}
 			visible={visible === slot && !isAttract}
 			active={visible === slot}
-			playing={isPlaying}
-			seekSec={seekSec}
-			seekRev={seekRev}
-			keyShift={keyShift}
-			guideLevel={seatMine ? guideLevel : 0}
-			masterLevel={seatMine ? masterLevel[slot] : 0}
-			silent={!seatMine}
+			playing={room.isPlaying}
+			seekSec={room.seekSec}
+			seekRev={room.seekRev}
+			keyShift={room.keyShift}
+			guideLevel={room.seatMine ? guideLevel : 0}
+			masterLevel={room.seatMine ? masterLevel[slot] : 0}
+			silent={!room.seatMine}
 			follow={follow}
 			ondrift={reportDrift}
 			onready={() => {
@@ -1055,12 +847,12 @@
 			overdue={overdue}
 			making={makingNext && {
 				name: singerName(makingNext.singerId),
-				wait: liveStatus.get(makingNext.mediaId)?.wait
+				wait: room.liveStatus.get(makingNext.mediaId)?.wait
 			}}
 			stuck={stuck}
 			roomCode={data.roomCode}
 			join={isCopy ? copyChip : undefined}
-			grabs={grabs}
+			grabs={room.grabs}
 			grabsOn={settings.room.upForGrabs}
 		/>
 	{:else if board && TvBoard}
@@ -1074,21 +866,25 @@
 		<!-- WORDS ONLY: no lower-third, reactions or join corner, just who is next, top-right where "Up next" stands.
 		     It steps aside for the copy chip, as "Up next" does, so the two never draw text on text. -->
 		{#if upNext && upNext.id !== current?.id && chipAsleep && chipFadedOut}
-			<wordsChunk.default name={singerName(upNext.singerId)} color={singers.get(upNext.singerId)?.color} />
+			<wordsChunk.default name={singerName(upNext.singerId)} color={room.singers.get(upNext.singerId)?.color} />
 		{/if}
 	{:else}
 		<TvNowBar
 			name={singerName(current?.singerId)}
 			color={currentSingerColor}
 			media={mediaOf(current)}
-			keyShift={keyShift}
+			keyShift={room.keyShift}
 			progressStyle={tvProgressStyle}
 			positionSec={positionSec}
 			durationSec={durationSec}
 			underCard={layerShown}
 			cardPainted={cardPainted}
 			next={upNext && upNext.id !== current?.id
-				? { name: singerName(upNext.singerId), color: singers.get(upNext.singerId)?.color, media: mediaOf(upNext) }
+				? {
+						name: singerName(upNext.singerId),
+						color: room.singers.get(upNext.singerId)?.color,
+						media: mediaOf(upNext)
+					}
 				: null}
 			oncardsize={(px) => (measuredCardPx = px)}
 			onupnextsize={(px) => (measuredUpnextPx = px)}
@@ -1114,10 +910,10 @@
 		notice={skipNotice || heldNotice}
 		skipNext={skipNext}
 		current={current}
-		liveStatus={liveStatus}
+		liveStatus={room.liveStatus}
 		mediaOf={mediaOf}
 		singerName={singerName}
-		singerColor={(id) => (id ? singers.get(id)?.color : undefined)}
+		singerColor={(id) => (id ? room.singers.get(id)?.color : undefined)}
 		bind:layer={takeoverLayer}
 		ontransitionend={(e) => {
 			// Not on `transitioncancel`: Chromium fires it on every mid-flight reversal of the fade-in, while the reversed
@@ -1174,7 +970,7 @@
 	<!-- In the lobby the chip stands in the QR's place, in the lobby's own flow, so it covers none of its lines. Mid-song
 	     it stands where "Up next" does, top-right; in attract (nobody here yet), in attract's free band. -->
 	{#snippet copyChip()}
-		<TvCopyChip tvOnline={tvOnline} next={seatNext} onclaim={claimUnlessJustWoken} />
+		<TvCopyChip tvOnline={room.tvOnline} next={room.seatNext} onclaim={claimUnlessJustWoken} />
 	{/snippet}
 	{#if isCopy && screen !== 'lobby'}
 		<div class={['copy-slot', { 'on-attract': screen === 'attract', asleep: chipAsleep }]} bind:this={copySlotEl}>
@@ -1182,11 +978,11 @@
 		</div>
 	{/if}
 
-	{#if shutOut}
+	{#if room.shutOut}
 		<div class="shut-out">
 			<p class="shut-line">{shutOutLine}</p>
 			<p class="shut-sub">
-				{shutOut === 'removed'
+				{room.shutOut === 'removed'
 					? 'The host took it off the Screens page. It can come back.'
 					: 'Close one of them, then open this one again.'}
 			</p>
@@ -1194,7 +990,7 @@
 		</div>
 	{/if}
 
-	<div class={['status', { on: connected && (!isCopy || tvOnline) }]}></div>
+	<div class={['status', { on: room.connected && (!isCopy || room.tvOnline) }]}></div>
 </div>
 
 <style>

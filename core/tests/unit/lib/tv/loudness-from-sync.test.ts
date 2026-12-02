@@ -44,8 +44,10 @@ test("the TV page adopts the sync's levels in its queue:sync branch", () => {
 	// DELIBERATELY LITERAL: it pins the spelling, so a behaviour-equal rewrite of the line also trips it. When that
 	// happens, update the expected text to the new line; don't loosen the check into something a deletion passes.
 	// The second match only says the gain reads these levels at all.
+	// The branch is in the TV's room state (#1655); the page reads the levels off it.
+	const room = stripComments(read('src/lib/tv/tv-room.svelte.ts'));
 	const page = stripComments(read('src/routes/tv/+page.svelte'));
-	const branch = page.slice(page.indexOf("e.type === 'queue:sync'"), page.indexOf("e.type === 'singer:presence'"));
-	expect(branch).toContain('libraryLoudnessLevels = syncLoudnessLevels(libraryLoudnessLevels, e);');
-	expect(page).toMatch(/libraryLoudnessLevels:\s*libraryLoudnessLevels|libraryLevels: libraryLoudnessLevels/);
+	const branch = room.slice(room.indexOf("e.type === 'queue:sync'"), room.indexOf("e.type === 'singer:presence'"));
+	expect(branch).toContain('room.libraryLoudnessLevels = syncLoudnessLevels(room.libraryLoudnessLevels, e);');
+	expect(page).toContain('libraryLevels: room.libraryLoudnessLevels');
 });

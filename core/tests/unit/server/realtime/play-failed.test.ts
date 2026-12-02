@@ -167,7 +167,7 @@ test('the wire carries it: the TV socket maps status "failed" to the failed tele
 	// Stamped with the failing slot's entry, and paused BEFORE the end: #988's swap would start the held song at once.
 	expect(onFailed).toContain("onVisibleEnded(failedId, 'failed')");
 	// The seat only: a copy's `failed` and `resume` are dropped, so a paused copy would never start again.
-	const pause = 'if (seatMine === true) isPlaying = false;';
+	const pause = 'if (room.seatMine === true) room.isPlaying = false;';
 	expect(onFailed.indexOf(pause)).toBeGreaterThan(-1);
 	expect(onFailed.indexOf(pause)).toBeLessThan(onFailed.indexOf('onVisibleEnded('));
 	// The notice names the failing slot's singer, not `current`'s.
