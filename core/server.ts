@@ -48,6 +48,7 @@ import { refreshDefaultRoute, startupAddress } from './src/lib/server/public-ori
 import { fromOurOrigin } from './src/lib/server/http/same-origin';
 import { refuseForeignHost, requestUrl, unreadableHost } from './src/lib/server/http/allowed-host';
 import { adminTokenProblem, readHostToken } from './src/lib/server/host-key';
+import { hostByTokens, readDeviceToken } from './src/lib/server/host-check';
 
 /** The /harness pages are a manual debugging tool, not a feature. Read once so the routes below cannot
  *  disagree with the banner about whether they are mounted. */
@@ -94,6 +95,8 @@ type SocketData = {
 	/** The socket's `encore_host` cookie, checked against the live host sessions at a `/tv`'s `tv:claim` and at a phone's
 	 *  `for-room` op and `seek` (HubDeps.actorIsHost), and nowhere else. */
 	hostToken?: string;
+	/** The socket's device cookie, read with `hostToken` at the same frames, for a login with the admin flag. */
+	deviceToken?: string;
 	/** A `/tv`'s `?show=`, which seeds what a screen with no layout yet shows. */
 	show?: TvShow | null;
 	/** A `/tv` turned away at open (the room's screen cap): its close has nothing to undo. */
@@ -297,8 +300,10 @@ const server = Bun.serve<SocketData>({
 			// Stored unverified, for `tv:claim` (#1249) and `for-room` (proposal 41) to check against the live host sessions
 			// at that frame, so a lapsed or forged one unlocks nothing.
 			const hostToken = readHostToken(req.headers.get('cookie'));
+			const deviceToken = readDeviceToken(req.headers.get('cookie'));
 			const show = role === 'tv' ? parseTvShow(url.searchParams.get('show')) : null;
-			if (server.upgrade(req, { data: { role, singerId: me?.id, sessionToken, roomId, tvId, hostToken, show } }))
+			const data = { role, singerId: me?.id, sessionToken, roomId, tvId, hostToken, deviceToken, show };
+			if (server.upgrade(req, { data }))
 				return undefined as unknown as Response;
 			return new Response('ws upgrade failed', { status: 400 });
 		}
@@ -393,6 +398,7 @@ const server = Bun.serve<SocketData>({
 				broadcast,
 				actorSingerId: ws.data.singerId,
 				actorHostToken: ws.data.hostToken,
+				actorDeviceToken: ws.data.deviceToken,
 				listOnline: () => membership.here,
 				listAway: () => membership.away,
 				seenOp: (id) => {
@@ -479,7 +485,7 @@ const server = Bun.serve<SocketData>({
 				case 'tv:claim':
 					// A tap on a screen carrying a live host session is the host's choice; any other tap makes a stand-in.
 					if (ws.data.tvKey !== undefined) {
-						const byHost = app.hostKey.isHost(ws.data.hostToken, app.now());
+						const byHost = hostByTokens(app, ws.data.hostToken, ws.data.deviceToken);
 						announceSeat(tvSeats.claim(ws.data.roomId!, ws.data.tvKey, byHost));
 					}
 					// The new seat is the TV now: a hold left waiting for one starts here, as on the seat's hello.

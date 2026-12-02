@@ -76,7 +76,9 @@ const row = (id: ReadyRowId, state: ReadyState, status: string, more: Partial<Re
 
 const NO_MAKER = { fix: 'Start the karaoke maker.' };
 
-export function readyRows(f: ReadyFacts): ReadyRow[] {
+/** The six rows. `machine` adds the machine facts (the device, each red row's technical detail), which only the host
+ *  reads, as `/api/metrics` keeps worker details from a guest. */
+export function readyRows(f: ReadyFacts, { machine }: { machine: boolean }): ReadyRow[] {
 	const notes = f.workers.flatMap((w) => w.notes);
 	const note = (code: string) => notes.find((n) => n.code === code);
 	const noWorker = f.workers.length === 0;
@@ -99,7 +101,7 @@ export function readyRows(f: ReadyFacts): ReadyRow[] {
 				: row('sound', 'wait', 'Not checked yet', { fix: 'Play a test sound on the TV.', action: 'test-sound' });
 
 	// A worker that reports no device may well have a GPU, so it is never shown as cpu; with none, the part goes (#1650).
-	const device = f.workers.find((w) => w.device)?.device;
+	const device = machine ? f.workers.find((w) => w.device)?.device : undefined;
 	const pace = f.typicalMinutes === null ? null : `~${Math.max(1, Math.round(f.typicalMinutes))} min a song`;
 	const ready = ['Ready', device, pace].filter(Boolean).join(' · ');
 	const empty = note('no-capabilities');
@@ -159,7 +161,8 @@ export function readyRows(f: ReadyFacts): ReadyRow[] {
 					})
 				: row('room', 'green', roomLabel(f.roomForSongs));
 
-	return [tv, sound, maker, youtube, lyrics, room];
+	const rows = [tv, sound, maker, youtube, lyrics, room];
+	return machine ? rows : rows.map((r) => ({ ...r, detail: undefined }));
 }
 
 /** "About" carries two significant digits at most, and past a thousand the count stops mattering (#1650). */

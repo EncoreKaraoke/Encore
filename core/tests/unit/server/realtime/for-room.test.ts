@@ -11,6 +11,8 @@ import { runMigrations, hydrate } from '$lib/server/db/migrate';
 import { migratedDb } from '$lib/server/db/test-db';
 import { sqlitePersistence } from '$lib/server/state/persistence';
 import { HostKey, HOST_SESSION_MS } from '$lib/server/host-key';
+import { readDeviceToken } from '$lib/server/host-check';
+import { PeopleRepository } from '$lib/server/people/repository';
 import { QueueStore } from '$lib/stores/queue';
 import {
 	EMPTY_SONG_PROFILE,
@@ -284,4 +286,45 @@ test('buildHubDeps: `actorIsHost` checks the socket’s token against the live h
 	expect(deps.actorIsHost?.()).toBe(false);
 	hostKey.revokeAll();
 	expect(buildHubDeps(app, { ...perFrame, actorHostToken: token }).actorIsHost?.()).toBe(false);
+});
+
+test('buildHubDeps: a socket from a phone kept by an admin login is the host, as over HTTP (#1730)', () => {
+	const db = migratedDb();
+	const people = new PeopleRepository(db);
+	const now = 1_700_000_000_000;
+	const app = {
+		state: new AuthoritativeState(),
+		mediaById: new Map(),
+		hostKey: new HostKey(db, 'a-fixed-host-key-of-plenty-length'),
+		people,
+		now: () => now
+	} as unknown as EncoreApp;
+	const perFrame = {
+		broadcast: () => {},
+		actorSingerId: 'admin-phone',
+		listOnline: () => [],
+		listAway: () => [],
+		seenOp: () => false,
+		hasOp: () => false
+	};
+	const { person, token } = people.create('Dana', '#a796ff', now);
+	people.setLogin(person.id, 'dana', '$argon2id$stub', now);
+	const asHost = () => buildHubDeps(app, { ...perFrame, actorDeviceToken: token }).actorIsHost?.();
+	// A login without the flag is a guest, as any kept phone is.
+	expect(asHost()).toBe(false);
+	people.setAdmin(person.id, true, now);
+	// Checked at each frame: the flag on, then off again, with the same socket.
+	expect(asHost()).toBe(true);
+	expect(buildHubDeps(app, { ...perFrame, actorDeviceToken: 'planted-token-matching-no-device' }).actorIsHost?.()).toBe(
+		false
+	);
+	people.setAdmin(person.id, false, now);
+	expect(asHost()).toBe(false);
+});
+
+test('readDeviceToken takes the device cookie from a raw Cookie header, the __Host- one first', () => {
+	expect(readDeviceToken(null)).toBeUndefined();
+	expect(readDeviceToken('encore_singer=s; encore_device=d1')).toBe('d1');
+	expect(readDeviceToken('encore_device=d1; __Host-encore_device=d2')).toBe('d2');
+	expect(readDeviceToken('encore_host=h')).toBeUndefined();
 });

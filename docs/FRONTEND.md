@@ -2803,7 +2803,8 @@ ten-foot floor this roots.
 
 ### Ready for tonight
 
-`/settings/ready` is a Party page, anyone joined (`docs/SERVER.md#ready-for-tonight`). Its door, **Ready for
+`/settings/ready` is a Party page, anyone joined (`docs/SERVER.md#ready-for-tonight`). A guest reads the same rows
+without the machine facts: no device on the karaoke maker's row and no **Details** line. Its door, **Ready for
 tonight**, is the first row of the room scope.
 
 - **One screen.** Six rows and **Check again**; the dots say what a line used to (#1468). Each row has a dot

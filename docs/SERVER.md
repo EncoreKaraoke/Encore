@@ -788,11 +788,16 @@ joined singer. A room write carrying `maxQualityRank` needs `settings:write-proc
   SHA-256 is stored. Every unlock mints a fresh one, so a value planted from another port on this machine
   (cookies are not port-scoped) is never promoted. "Sign out every host phone" on `/host` deletes every row.
 - **An admin login.** A login can carry `person_logins.admin` (migration `0001_settings_split`), so the owner
-  unlocks Server by being logged in rather than pasting the key. `isHost` (`src/lib/server/host-gate.ts`) is
-  true for a live `encore_host` session, or for a request whose device cookie (`__Host-encore_device`, else
-  `encore_device`) resolves to a kept device whose person's login has the flag; every host gate reads it, so
-  nothing else changes. `PUT /api/account/admin { on }` sets it on the caller's own login only: turning it on
-  needs the key's own session (`holdsHostKey`), turning it off needs the host; 409 with no login on this phone.
+  unlocks Server by being logged in rather than pasting the key. `hostByTokens` (`src/lib/server/host-check.ts`)
+  is the one check: a live `encore_host` session, or a device cookie (`__Host-encore_device`, else
+  `encore_device`) that resolves to a kept device whose person's login has the flag. `isHost` runs it for every
+  HTTP host gate, and the socket runs it too, at the same frames it checks the host cookie (`seek`, `for-room`,
+  a skip past "Who can skip: The singer", and `tv:claim`), from the device cookie stored unverified at upgrade.
+  `PUT /api/account/admin { on }` sets it on the caller's own login only: turning it on needs the key's own
+  session (`holdsHostKey`), turning it off needs the host; 409 with no login on this phone.
+  **Turning it on signs out the person's other phones** and re-keys this one, as "Sign out the other phones"
+  does: the flag follows the person, so without that a phone kept before the login existed would be the host
+  too. From then on, only this phone and phones that log in afterwards count.
   The You page shows its switch, "Unlock Server with this login", to the key holder and to a login that has it.
   A stolen device cookie of an admin login is a host session, as a stolen `encore_host` is; logging out,
   "Sign out the other phones" and a reset code all end it, and the flag goes with the login.
@@ -810,7 +815,7 @@ exposure to the internet. What each attack gets:
 | --- | --- |
 | A guest elevates to host | Refused. The host capabilities read only `encore_host`, or the device cookie of a login the key holder made admin; a singer cookie presented as either resolves to no session, and only the key's own session turns the admin flag on. |
 | A guest retargets the QR (`joinOrigin`) to a phishing page | Refused (403); this was the most direct path to stealing a session. |
-| The TV, or a cookieless socket or request | Holds no capability: no singer, no host. A socket never carries a host capability. Its host cookie is kept UNVERIFIED and asked about at exactly two frames: a `/tv` socket's `tv:claim` (does it name the room's TV) and a phone's `for-room` on someone else's song ([The for-room op](#queue-ordering-and-rotation)). Both check it against the live host sessions at that frame (`HostKey.isHost`), so a forged, copied-after-sign-out or expired one counts as a guest's. |
+| The TV, or a cookieless socket or request | Holds no capability: no singer, no host. A socket never carries a host capability. Its host and device cookies are kept UNVERIFIED and asked about only at the frames a host may act on: a `/tv` socket's `tv:claim` (does it name the room's TV), and a phone's `for-room` on someone else's song ([The for-room op](#queue-ordering-and-rotation)), `seek`, and a skip past "Who can skip: The singer". Each checks them at that frame (`hostByTokens`: the live host sessions, or an admin login's live device), so a forged, copied-after-sign-out or expired one counts as a guest's. |
 | A guest's script claiming the TV seat | It moves the sound (the no-lockout rule), but only stands in: the host removes it from the Screens page and the room's TV plays again. Only the host's choice, or the first screen into an empty room, names the room's TV (#1249): the seat's holder can end songs, so a guest who could seat their own tab would get around "Who can skip". The settings split keeps "make this the TV" with the host (`screens:remove`). A Remove never leaves a free seat while another screen is open. |
 | Brute-forcing the key | Infeasible, because of key length alone: a minted key is 256 bits, and core refuses to start with an `ENCORE_ADMIN_TOKEN` under 24 characters. Characters are code points, counted after control and invisible format characters (U+200B, a BOM) are dropped and the ends trimmed; `ENCORE_WORKER_TOKEN` is read the same way, by core and the worker alike (#1197). There is no wrong-key lockout (#1173): a per-address one cannot slow guessing while the right key is still accepted, and a lock the right key obeys would let a guest behind the host's NAT, or anyone flooding, lock the host out. At a rate the LAN allows, say 10,000 guesses a second, a 256-bit key outlasts the universe, and so does a 24-character `ENCORE_ADMIN_TOKEN` if it is random; one built from a word or a pattern is the operator's risk, so use a password manager's random string. The comparison hashes both sides to 32 bytes and uses `timingSafeEqual`, so neither length nor content leaks. |
 | A guest behind the host's address (NAT, a proxy, Docker Desktop) locking the host out with wrong keys | Can't. Wrong keys are not counted, so the correct key always unlocks, which is safe because a random key of at least 24 characters cannot be guessed. |
@@ -1185,7 +1190,10 @@ storage (`$lib/ready.ts` for the rows, `src/lib/server/ready.ts` for the facts).
 | `POST /api/host/ready/chime` | `{ sent: true }`; one `tv:chime` to the room's TV seat only. 409 `no-tv`, or `mid-song` while a song is current |
 
 - **Anyone joined.** All three need `ready:check`, a Party capability since the settings split: the host or a
-  joined singer. The TV and a cookieless caller get 403 before anything is read. No new listener, port or bind. No row carries a path, a host, a token or a worker id; a red row's
+  joined singer. The TV and a cookieless caller get 403 before anything is read. **The machine facts are the
+  host's**, as `/api/metrics` keeps worker details from a guest: `readyRows(facts, { machine })` leaves the
+  device out of the karaoke maker's status and every row's `detail` off for anyone but the host, so a guest
+  reads the same rows and states without them. No new listener, port or bind. No row carries a path, a host, a token or a worker id; a red row's
   `detail` is the worker's error class (`lrcmux: DNS`).
 - **Each row says only what it checked.** `green` is a check that passed, `amber` works but slowly (a typical song
   over 5 min), `red` comes with one fix line, and `wait` is asked but not answered. A lyrics check with no answer 2 s

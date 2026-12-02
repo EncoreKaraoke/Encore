@@ -9,6 +9,8 @@ import { readyFacts } from '$lib/server/ready';
 import { readyRows } from '$lib/ready';
 
 export const GET: RequestHandler = async ({ cookies }) => {
-	if (!can(actorOf(cookies), 'ready:check')) return json({ error: 'join the room to check it' }, { status: 403 });
-	return json({ rows: readyRows(await readyFacts(getApp())) });
+	const actor = actorOf(cookies);
+	if (!can(actor, 'ready:check')) return json({ error: 'join the room to check it' }, { status: 403 });
+	// The machine facts (the device, a red row's technical detail) are the host's.
+	return json({ rows: readyRows(await readyFacts(getApp()), { machine: actor.host === true }) });
 };

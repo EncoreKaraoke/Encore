@@ -9,9 +9,10 @@ import { readyFacts } from '$lib/server/ready';
 import { readyRows } from '$lib/ready';
 
 export const load: PageServerLoad = async (event) => {
-	partyGate(event);
+	const { host } = partyGate(event);
 	return {
-		rows: readyRows(await readyFacts(getApp())),
+		// The machine facts are the host's; a guest reads the same rows without them.
+		rows: readyRows(await readyFacts(getApp()), { machine: host }),
 		tvAddress: `${joinAddressLabel(joinOrigin(event.request, event.url))}/tv`
 	};
 };
