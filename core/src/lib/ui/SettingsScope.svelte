@@ -200,6 +200,13 @@
 	.panel :global(:is(.ready, .door, .check)) {
 		min-height: var(--tap);
 	}
+	/* A row's choice as chips (Who can skip, #1571), kept together at the end of the line; at 320 the pair wraps under
+	   its name, as a picker's value does. */
+	.panel :global(.chips) {
+		display: flex;
+		gap: var(--space-xs);
+		margin-inline-start: auto;
+	}
 	/* A picker row: the name, then the native select showing its value, its chevron in the control colour (3:1) marking
 	   it as a control now the box is gone. When both do not fit (a long value at 320), the select wraps onto its own
 	   line at the right edge, so no value is cut to an ellipsis (UI-CHECKLIST G2). */

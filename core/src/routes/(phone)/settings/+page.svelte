@@ -47,8 +47,14 @@
 		type QueueOrderId,
 		type TvProgressStyle,
 		type TvBackgroundStyle,
-		type TvVisualizerId
+		type TvVisualizerId,
+		type WhoCanSkip
 	} from '$lib/contract';
+
+	const WHO_CAN_SKIP: [WhoCanSkip, string][] = [
+		['everyone', 'Everyone'],
+		['singer', 'The singer']
+	];
 
 	interface Props {
 		data: {
@@ -153,6 +159,22 @@
 					options={QUEUE_ORDERS}
 					pick={(v) => onroom({ queueOrder: v as QueueOrderId })}
 				/>
+			</div>
+
+			<!-- Two chips, not a select: the choice is two words (#1571). -->
+			<div class="check pick" role="group" aria-labelledby="who-can-skip">
+				<span id="who-can-skip">Who can&nbsp;skip</span>
+				<span class="chips">
+					{#each WHO_CAN_SKIP as [value, word] (value)}
+						<Button
+							variant="secondary"
+							size="tap"
+							data-chip
+							aria-pressed={settings.room.whoCanSkip === value}
+							onclick={() => onroom({ whoCanSkip: value })}>{word}</Button
+						>
+					{/each}
+				</span>
 			</div>
 
 			<div class="stack">

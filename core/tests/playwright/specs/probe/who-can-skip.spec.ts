@@ -1,0 +1,72 @@
+// "Who can skip" (#1571): the host's two chips on The party. With "The singer", a guest's Queue sheet has no Skip and
+// the server refuses a guest's skip anyway; the singer and the host still skip. `SHOT_DIR=<dir>` writes the frames.
+import { test, expect } from '../../world/fixtures';
+import { openSheet, queueReady, readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
+import { serverPlayback } from './audio-probe-support';
+import { DEMO_LIBRARY } from '../../world/seed';
+import { SEL } from '../../world/selectors';
+import type { Page } from '@playwright/test';
+
+test.use({ demoLibrary: [[...DEMO_LIBRARY, { file: 'long-night.wav', seconds: 120, hz: [196] }], { scope: 'test' }] });
+
+const skipRaw = (page: Page, entryId: string) =>
+	page.evaluate(
+		(id) =>
+			new Promise<void>((resolve, reject) => {
+				const ws = new WebSocket(`ws://${location.host}/ws`);
+				ws.onopen = () => {
+					ws.send(JSON.stringify({ type: 'player:command', command: { cmd: 'skip', entryId: id } }));
+					setTimeout(() => (ws.close(), resolve()), 400);
+				};
+				ws.onerror = () => reject(new Error('socket failed'));
+			}),
+		entryId
+	);
+
+test('#1571 · Who can skip: the host picks The singer, and only the singer and the host can skip', async ({
+	world
+}) => {
+	test.setTimeout(150_000);
+	await startFakeWorker(world, { slowMs: 100 });
+	const host = await world.openPhone('Hana');
+	await world.becomeHost(host);
+	const maya = await world.openPhone('Maya');
+	const theo = await world.openPhone('Theo');
+
+	// The setting: two chips, Everyone pressed by default.
+	await host.goto('/settings');
+	const group = host.getByRole('group', { name: 'Who can skip' });
+	await expect(group.getByRole('button', { name: 'Everyone' })).toHaveAttribute('aria-pressed', 'true');
+	await group.getByRole('button', { name: 'The singer' }).click();
+	await expect(group.getByRole('button', { name: 'The singer' })).toHaveAttribute('aria-pressed', 'true');
+	await expect
+		.poll(async () => (await (await host.request.get('/api/settings')).json()).room?.whoCanSkip)
+		.toBe('singer');
+	for (const width of [390, 320]) {
+		await host.setViewportSize({ width, height: 844 });
+		await group.scrollIntoViewIfNeeded();
+		if (process.env.SHOT_DIR) await host.screenshot({ path: `${process.env.SHOT_DIR}/who-can-skip-${width}.png` });
+	}
+
+	await readySong(world, maya, 'long-night');
+	await readySong(world, theo, 'caroline');
+	await queueReady(maya, 'long-night');
+	await expect.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId).not.toBeNull();
+	await queueReady(theo, 'caroline');
+	const current = (await serverPlayback(world.baseURL)).state.currentEntryId as string;
+
+	// Theo's sheet: play and pause, no Skip. His raw skip is refused anyway.
+	await openSheet(theo);
+	const theoSheet = theo.locator(SEL.queueSheet);
+	await expect(theoSheet.getByRole('button', { name: /^(Pause|Play)$/ })).toBeVisible();
+	await expect(theoSheet.getByRole('button', { name: 'Skip' })).toHaveCount(0);
+	await skipRaw(theo, current);
+	expect((await serverPlayback(world.baseURL)).state.currentEntryId).toBe(current);
+
+	// The host's sheet still has Skip, and it skips.
+	await host.goto('/');
+	await openSheet(host);
+	await host.locator(SEL.queueSheet).getByRole('button', { name: 'Skip' }).click();
+	await expect.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId).not.toBe(current);
+});
