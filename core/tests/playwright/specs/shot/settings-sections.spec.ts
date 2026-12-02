@@ -51,7 +51,8 @@ test('settings: every scope, host and guest, in sentence case', async ({ world }
 			for (const vp of SIZES) {
 				await page.setViewportSize(vp);
 				await page.goto(path);
-				await expect(page.locator('.settings-page .panel > *').first()).toBeVisible();
+				// The first VISIBLE child: an empty live region (Screens' note) is hidden until it speaks (#1698).
+				await expect(page.locator('.settings-page .panel > *').filter({ visible: true }).first()).toBeVisible();
 				await page.waitForLoadState('networkidle');
 				await page.evaluate(() => document.fonts.ready.then(() => true));
 				const file = join(out, `${who}-${slug}-${vp.width}.png`);
