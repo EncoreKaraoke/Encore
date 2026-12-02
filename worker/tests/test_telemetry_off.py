@@ -22,11 +22,29 @@ if importlib.util.find_spec("onnxruntime") is not None:
 
 needs_ort = pytest.mark.skipif(importlib.util.find_spec("onnxruntime") is None, reason="needs onnxruntime")
 
+# onnxruntime turns its own telemetry off when it sees one of these (#1749), so on a CI runner neither test
+# below could see it: the child runs without them.
+_CI_MARKERS = {
+    "CI",
+    "TF_BUILD",
+    "GITHUB_ACTIONS",
+    "GITLAB_CI",
+    "CIRCLECI",
+    "TRAVIS",
+    "JENKINS_URL",
+    "CODEBUILD_BUILD_ID",
+    "BUILDKITE",
+    "TEAMCITY_VERSION",
+    "APPVEYOR",
+    "BITBUCKET_BUILD_NUMBER",
+    "SYSTEM_TEAMFOUNDATIONCOLLECTIONURI",
+}
+
 
 def _run(tmp_path: Path, **extra: str) -> str:
     """The child's flag. Its cwd, HOME and cache sit under `tmp_path`, where telemetry would write."""
     root = str(Path(encore_worker.__file__).resolve().parents[1])
-    env = {k: v for k, v in os.environ.items() if k != "ORT_DISABLE_TELEMETRY"}
+    env = {k: v for k, v in os.environ.items() if k != "ORT_DISABLE_TELEMETRY" and k not in _CI_MARKERS}
     env.update(
         PYTHONPATH=os.pathsep.join(filter(None, [root, env.get("PYTHONPATH")])),
         HOME=str(tmp_path / "home"),
