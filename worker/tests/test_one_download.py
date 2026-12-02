@@ -265,8 +265,8 @@ async def test_fetch_publishes_the_audio_and_each_kind_into_the_store(tmp_path: 
 
 
 def test_a_fetch_completion_reports_the_kept_files_size(tmp_path: Path) -> None:
-    from encore_worker.__main__ import _fetch_completion  # noqa: PLC0415
     from encore_worker.protocol import frames as f  # noqa: PLC0415
+    from encore_worker.steps.completion import _fetch_completion  # noqa: PLC0415
     from encore_worker.workflows.fetch import FetchOutcome  # noqa: PLC0415
 
     _kept(tmp_path, authored=None, audio=b"x" * 1234)

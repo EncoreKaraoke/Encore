@@ -97,8 +97,8 @@ def test_a_v2_document_takes_the_tier_its_label_was_acquired_at(label: str, tier
 def test_a_finished_v2_outcome_still_builds_its_completion_frame() -> None:
     """A v2 workflow that SUCCEEDED returns its recorded outcome to a duplicate requeue: the frame builder
     reads `sync_mode` and every candidate's `tier`, and both come back as their defaults."""
-    from encore_worker.__main__ import _align_completion
     from encore_worker.host.config import Config
+    from encore_worker.steps.completion import _align_completion
     from encore_worker.steps.records import JobRef
 
     doc = TimedDoc(

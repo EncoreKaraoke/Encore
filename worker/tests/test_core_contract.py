@@ -22,7 +22,6 @@ from typing import Any
 
 import pytest
 
-from encore_worker.__main__ import _align_completion
 from encore_worker.artifacts import keys
 from encore_worker.domain.document import Segment
 from encore_worker.domain.lyrics.policy import Knob, Tier
@@ -30,6 +29,7 @@ from encore_worker.domain.lyrics.report import TimingReport
 from encore_worker.host.config import Config
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
 from encore_worker.steps.api import pin_of
+from encore_worker.steps.completion import _align_completion
 from encore_worker.steps.records import (
     TIMING_LINE,
     TIMING_WORD,

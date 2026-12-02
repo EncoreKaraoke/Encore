@@ -239,9 +239,9 @@ def test_an_unidentified_song_reports_no_annotation() -> None:
 
 def test_a_refused_fetch_publish_is_a_retryable_failure_not_a_completion() -> None:
     """Sent as `job:complete`, core marked the fetch done and queued stems for audio nobody published."""
-    from encore_worker.__main__ import _fetch_completion  # noqa: PLC0415
     from encore_worker.host.config import Config  # noqa: PLC0415
     from encore_worker.protocol import frames as f  # noqa: PLC0415
+    from encore_worker.steps.completion import _fetch_completion  # noqa: PLC0415
     from encore_worker.workflows.fetch import FetchOutcome  # noqa: PLC0415
 
     cfg = Config(core_url="ws://core.test/w", worker_id="w1", concurrency=1, version="9")
