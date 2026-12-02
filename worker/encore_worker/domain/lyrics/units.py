@@ -260,13 +260,15 @@ def _fugashi() -> Callable[[str], list[str]] | None:
         return None
     try:
         tagger = fugashi.Tagger()
-    except Exception:
+    except Exception as exc:
+        print(f"[worker] no Japanese word split: fugashi failed ({type(exc).__name__}: {exc})", flush=True)
         return None  # fugashi without a dictionary installed
 
     def tokenize(token: str) -> list[str]:
         try:
             out = [str(word.surface) for word in tagger(token)]
-        except Exception:
+        except Exception as exc:
+            romanize.warn_once("fugashi", exc)
             return [token]
         return out if "".join(out) == token else [token]
 
@@ -282,7 +284,8 @@ def _opencc() -> Callable[[str], str] | None:
         return None
     try:
         converter = OpenCC("t2s")
-    except Exception:
+    except Exception as exc:
+        print(f"[worker] no Traditional->Simplified: OpenCC failed ({type(exc).__name__}: {exc})", flush=True)
         return None  # its conversion tables are package data; a broken install is not a failed decode
 
     def convert(text: str) -> str:
@@ -302,7 +305,8 @@ def simplified(ch: str) -> str:
         return ch
     try:
         return convert(ch) or ch
-    except Exception:
+    except Exception as exc:
+        romanize.warn_once("OpenCC", exc)
         return ch
 
 

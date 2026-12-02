@@ -150,6 +150,24 @@ def resolve_backend(
     return Backend("torch", "auto-selected torch")
 
 
+def device_for(configured: str | None, report: Report) -> str:
+    """The torch device string. Explicit config wins, else what the box actually has.
+
+    Resolved ONCE at boot and threaded everywhere, so separation, alignment and diarization cannot end up on
+    different devices, and `Hello.device` reports what the models were really built with.
+    """
+    if configured:
+        return configured
+    return {"cuda": "cuda", "mps": "mps"}.get(report.accelerator, "cpu")
+
+
+def auto_asr_compute(device: str) -> str:
+    """The transcriber's compute type when none is set. float16 is an optimisation on CUDA alone; elsewhere it
+    reads as a bad transcription, not a dtype error. int8 is never picked: it is unmeasured against the
+    alignment corpus."""
+    return "float16" if device == "cuda" else "float32"
+
+
 def nvidia_gpu_seen() -> bool:
     """True when `nvidia-smi -L` lists a GPU. Bounded, as dev.sh's probe is: a wedged driver can hang it."""
     if not binary_available("nvidia-smi"):
@@ -545,9 +563,7 @@ def resolve_profile(
     if asr_compute:
         compute, compute_why = asr_compute, "explicitly configured (ENCORE_ASR_COMPUTE)"
     else:
-        # float16 is an optimisation on CUDA alone; elsewhere it reads as a bad transcription, not a dtype
-        # error. int8 is never picked: it is unmeasured against the alignment corpus.
-        compute = "float16" if device == "cuda" else "float32"
+        compute = auto_asr_compute(device)
         compute_why = f"auto ({device})"
     auto_demucs = not demucs_jobs and device == "cpu" and bool(split)
     ram_cap = _demucs_ram_cap(ram_gb, jobs.count)

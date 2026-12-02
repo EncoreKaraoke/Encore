@@ -447,7 +447,8 @@ def _with_translations(doc: dict[str, object], translator: Translator | None) ->
         return doc
     try:
         said = translator([text for _line, text in wanted])
-    except Exception:
+    except Exception as exc:
+        print(f"[worker] translation skipped ({type(exc).__name__}: {exc})", flush=True)
         return doc  # a display extra may not fail a publish
     for (line, _text), english in zip(wanted, said, strict=False):
         if english:

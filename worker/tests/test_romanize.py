@@ -13,7 +13,7 @@ from importlib.util import find_spec
 
 import pytest
 
-from encore_worker.domain.lyrics import language, romanize
+from encore_worker.domain.lyrics import language, romanize, units
 
 #: One SYNTHETIC line per backend, in the script that backend is for — never a sheet's words
 #: (docs/benchmarks/forced-alignment/LOG.md, "Why no fixture holds a lyric").
@@ -103,6 +103,26 @@ def test_a_backend_that_raises_costs_that_line_its_romanisation_and_nothing_else
         raise RuntimeError(f"no dictionary for {text!r}")
 
     assert romanize.romanization_of(LINES["zh"], explode) is None
+
+
+def test_a_backend_that_fails_on_every_item_says_so_once(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Romanizer per line, OpenCC per character: each falls back every time but prints one line per source."""
+    monkeypatch.setattr(romanize, "_WARNED", set())
+
+    def explode(text: str) -> str:
+        raise RuntimeError("broken backend")
+
+    monkeypatch.setattr(units, "_opencc", lambda: explode)
+    for _ in range(3):
+        assert romanize.romanization_of(LINES["zh"], explode) is None
+        assert units.simplified("國") == "國"
+    lines = capsys.readouterr().out.splitlines()
+    assert lines == [
+        "[worker] romanizer failed, falling back (RuntimeError: broken backend)",
+        "[worker] OpenCC failed, falling back (RuntimeError: broken backend)",
+    ]
 
 
 def test_a_script_no_language_can_be_named_for_is_routed_by_the_SCRIPT(

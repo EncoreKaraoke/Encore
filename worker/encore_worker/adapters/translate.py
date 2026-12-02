@@ -64,7 +64,8 @@ def build_translator(language_code: str) -> ports.Translator | None:
         return None
     try:
         return _load(*MODELS[language_code])
-    except Exception:
+    except Exception as exc:
+        print(f"[worker] no {language_code} translator ({type(exc).__name__}: {exc})", flush=True)
         return None
 
 

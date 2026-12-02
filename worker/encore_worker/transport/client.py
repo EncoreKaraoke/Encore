@@ -71,7 +71,7 @@ class Client:
     run_job: RunJob
     capabilities: frozenset[str]
     backend: str | None = None
-    #: The RESOLVED torch device (`__main__.device_for`), not `ENCORE_DEVICE`; core stamps it on each attempt.
+    #: The RESOLVED torch device (`hardware.device_for`), not `ENCORE_DEVICE`; core stamps it on each attempt.
     device: str | None = None
     #: torch's intra-op threads (`hardware.Report.threads`), stamped on every attempt beside the device.
     threads: int | None = None

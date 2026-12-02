@@ -556,9 +556,9 @@ class WhisperTranscriber:
             _allow_pyannote_checkpoints()
             # The transcriber's device is NOT the job's (docs/arch/04-alignment.md §3.1).
             device = transcriber_device(self._device)
-            # float32 everywhere but CUDA, where float16 is an optimisation; elsewhere it reads as a bad
-            # transcription rather than as a wrong dtype.
-            compute = self._compute or ("float16" if device == "cuda" else "float32")
+            from encore_worker.host.hardware import auto_asr_compute  # noqa: PLC0415
+
+            compute = self._compute or auto_asr_compute(device)
             return whisperx.load_model(self._checkpoint, device, compute_type=compute, threads=CT2_THREADS)
 
         # Cached under the RESOLVED device, so asking for mps and getting cpu shares one handle.

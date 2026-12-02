@@ -306,7 +306,7 @@ $EC exec worker python -c \
    ```
 
    `accelerator=` is what the probe found; `device=` is what the models are built on — `ENCORE_DEVICE` if you
-   set it, else the detected accelerator (`device_for` in the same file). If it reports `accelerator=cpu`, the
+   set it, else the detected accelerator (`device_for` in `worker/encore_worker/host/hardware.py`). If it reports `accelerator=cpu`, the
    GPU is not reachable inside the container — driver, `nvidia-container-toolkit`, or the device reservation.
    Detection falls back to CPU **quietly**, which on this workload is the difference between minutes and most
    of an hour, so on a box you _expect_ to have a GPU it is worth putting `ENCORE_DEVICE=cuda` in
