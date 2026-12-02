@@ -6,6 +6,7 @@ import { PeopleRepository } from './people/repository';
 import { dailyPersonPrune, pruneIdlePeople } from './people/keep';
 import { warmDummyHash } from './people/accounts';
 import { HostKey } from './host-key';
+import { hostByTokens } from './host-check';
 import { RoomRepository } from './rooms/repository';
 import { PresenceTracker } from './realtime/presence';
 import { PlayTracker, bumpPlay } from './media/plays';
@@ -832,6 +833,8 @@ export interface HubDepsPerFrame {
 	actorSingerId: string | undefined;
 	/** The socket's `encore_host` cookie, UNVERIFIED: only `actorIsHost` reads it, checking the live sessions each call. */
 	actorHostToken?: string;
+	/** The socket's device cookie, UNVERIFIED too: `actorIsHost` checks it for an admin login each call. */
+	actorDeviceToken?: string;
 	listOnline: () => string[];
 	/** Singer ids in the room but unreachable (locked phone, pocket). */
 	listAway: () => string[];
@@ -889,7 +892,7 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		isDeleting: (mediaId) => app.pendingDeletes.has(mediaId),
 		actorSingerId: perFrame.actorSingerId,
 		// Verified per call, so a host who signed out or lapsed after the socket opened is a guest from the next frame.
-		actorIsHost: () => app.hostKey.isHost(perFrame.actorHostToken, app.now()),
+		actorIsHost: () => hostByTokens(app, perFrame.actorHostToken, perFrame.actorDeviceToken),
 		seenOp: perFrame.seenOp,
 		hasOp: perFrame.hasOp
 	};

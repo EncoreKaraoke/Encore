@@ -5,6 +5,7 @@ import { HOST_COOKIE } from '$lib/server/host-key';
 import type { Actor } from '$lib/server/capabilities';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '$lib/server/people/repository';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
+import { hostByTokens } from '$lib/server/host-check';
 
 /** The admin key's own session, without the admin-account path: only a key holder may turn that flag on. */
 export function holdsHostKey(cookies: Pick<Cookies, 'get'>): boolean {
@@ -17,12 +18,8 @@ export function holdsHostKey(cookies: Pick<Cookies, 'get'>): boolean {
  * owner unlocks Server by being logged in. Read only from cookies; a stale or planted device token matches no row.
  */
 export function isHost(cookies: Pick<Cookies, 'get'>): boolean {
-	if (holdsHostKey(cookies)) return true;
-	const token = cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE);
-	if (!token) return false;
-	const app = getApp();
-	const device = app.people.byDevice(token, app.now());
-	return device ? app.people.loginOf(device.person.id)?.admin === true : false;
+	const device = cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE);
+	return hostByTokens(getApp(), cookies.get(HOST_COOKIE), device);
 }
 
 /** Who is asking, for `can()`: the host, and the singer joined on this phone. */

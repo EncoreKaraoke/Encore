@@ -57,8 +57,9 @@ function facts(over: Partial<ReadyFacts> = {}): ReadyFacts {
 		...over
 	};
 }
-const byId = (f: ReadyFacts) => new Map(readyRows(f).map((r) => [r.id, r]));
-const states = (f: ReadyFacts) => Object.fromEntries(readyRows(f).map((r) => [r.id, r.state]));
+const HOST = { machine: true };
+const byId = (f: ReadyFacts) => new Map(readyRows(f, HOST).map((r) => [r.id, r]));
+const states = (f: ReadyFacts) => Object.fromEntries(readyRows(f, HOST).map((r) => [r.id, r.state]));
 const ALL_GREEN: Record<ReadyRowId, ReadyState> = {
 	tv: 'green',
 	sound: 'green',
@@ -70,7 +71,7 @@ const ALL_GREEN: Record<ReadyRowId, ReadyState> = {
 
 test('everything working is six green rows, each a short label beside its check (#1468)', () => {
 	expect(states(facts())).toEqual(ALL_GREEN);
-	expect(readyRows(facts()).map((r) => r.status)).toEqual([
+	expect(readyRows(facts(), HOST).map((r) => r.status)).toEqual([
 		'Living room TV',
 		'Plays',
 		'Ready · cpu · ~3 min a song',
@@ -79,7 +80,7 @@ test('everything working is six green rows, each a short label beside its check 
 		'~140 songs'
 	]);
 	// A green row offers nothing to do.
-	expect(readyRows(facts()).every((r) => r.fix === undefined)).toBe(true);
+	expect(readyRows(facts(), HOST).every((r) => r.fix === undefined)).toBe(true);
 });
 
 test('each fact turns its own row red, with one fix line, and leaves the others green', () => {
@@ -103,7 +104,7 @@ test('each fact turns its own row red, with one fix line, and leaves the others 
 		const rows = byId(facts(over));
 		expect(rows.get(id)?.state, id).toBe('red');
 		expect(rows.get(id)?.fix, id).toBe(fix);
-		const others = readyRows(facts(over)).filter((r) => r.id !== id && !(id === 'tv' && r.id === 'sound'));
+		const others = readyRows(facts(over), HOST).filter((r) => r.id !== id && !(id === 'tv' && r.id === 'sound'));
 		expect(
 			others.every((r) => r.state === 'green'),
 			id
@@ -295,6 +296,19 @@ test('Ready for tonight is a Party page: a joined guest reads it and can check a
 	expect((await getReady(event('/api/host/ready', 'GET', guest))).status).toBe(200);
 	expect((await recheckReady(event('/api/host/ready/recheck', 'POST', guest))).status).toBe(200);
 	expect(sent).toEqual([['w1', { type: 'worker:recheck' }]]);
+});
+
+test('a guest reads the same rows without the machine facts: no device, no technical detail', () => {
+	const red = facts({ workers: [{ capabilities: [], device: 'cuda', notes: [LOST], lyricsAt: T0 }] });
+	const host = readyRows(red, HOST);
+	const guest = readyRows(red, { machine: false });
+	expect(host.find((r) => r.id === 'lyrics')?.detail).toBe(LOST.detail);
+	expect(guest.map((r) => [r.id, r.state])).toEqual(host.map((r) => [r.id, r.state]));
+	expect(guest.every((r) => r.detail === undefined)).toBe(true);
+	expect(JSON.stringify(guest)).not.toContain('cuda');
+	expect(readyRows(facts({ workers: [{ ...facts().workers[0]!, device: 'cuda' }] }), HOST)[2]!.status).toContain(
+		'cuda'
+	);
 });
 
 test('Check again asks every karaoke maker, at most once every 5 s', async () => {

@@ -16,7 +16,7 @@ export const load: PageServerLoad = async (event) => {
 		settings: app.settings.getEffective(app.activeRoomId),
 		host,
 		// Ready for tonight's row shows a count (#1468), read from the same rows that page shows.
-		ready: readyCount(readyRows(await readyFacts(app)))
+		ready: readyCount(readyRows(await readyFacts(app), { machine: host }))
 	};
 };
 

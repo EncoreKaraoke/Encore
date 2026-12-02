@@ -84,6 +84,15 @@ test('without the key it can not be turned on, and with no login there is nothin
 	expect((await put(theo.cookies, 'yes')).status).toBe(400);
 });
 
+test('turning it on signs out the person’s other phones, so a phone kept before is not the host', async () => {
+	const app = installApp();
+	const owner = loggedIn(app, 'Owner', true);
+	const older = app.people.addDevice(owner.person.id, T0);
+	expect((await put(owner.cookies, true)).status).toBe(200);
+	expect(isHost(jar({ [DEVICE_COOKIE]: older }))).toBe(false);
+	expect(app.people.devicesOf(owner.person.id)).toHaveLength(1);
+});
+
 test('it only ever changes the caller’s own login', async () => {
 	const app = installApp();
 	const theo = loggedIn(app, 'Theo');
