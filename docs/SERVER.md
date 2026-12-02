@@ -1014,7 +1014,9 @@ room on Settings → People, so their name is free and their turns stop waiting.
   playing one is left to finish) and forgets their presence, `endSession` replaces the token, their sockets are
   released and `singer:left` is broadcast. The name is free at once. A kept person's devices and history are
   untouched, so they can come back with Welcome back. A guest removed by another guest who reconnected during the
-  hold is here again, so the removal is dropped; the host's removal goes ahead.
+  hold is here again, so the removal is dropped; the host's removal goes ahead. The drop happens at the next
+  `GET /api/people`, not at the hold's end, so every People list shows them again within one poll (2 s), and the
+  asker's Undo then answers 409 (#1614).
 - **In memory.** A hold does not survive a restart; a restart cancels it.
 
 | Attack | Outcome |

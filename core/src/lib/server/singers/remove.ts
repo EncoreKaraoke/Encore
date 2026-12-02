@@ -32,6 +32,14 @@ function mayRemove(actor: Actor, targetId: string, here: boolean): boolean {
 export function listPeople(app: EncoreApp, roomId: string, actor: Actor): { here: RoomPerson[]; away: RoomPerson[] } {
 	const held = heldOf(app);
 	const { here, away } = roomMembership(app, roomId);
+	// Someone back during a guest's removal is here now: drop the hold at once, so no list hides them (#1614).
+	for (const s of here) {
+		const h = held.get(s.id);
+		if (h && !can(h.by, 'people:remove-any')) {
+			clearTimeout(h.timer);
+			held.delete(s.id);
+		}
+	}
 	const row = (isHere: boolean) => (s: (typeof here)[number]) => ({
 		id: s.id,
 		displayName: s.displayName,
