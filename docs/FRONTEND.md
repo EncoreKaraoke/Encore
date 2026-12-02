@@ -397,7 +397,7 @@ and the shadow ladder (`--shadow-sm`, `-md`, `-lg`): every phone surface is a fl
 the dock are opaque. `--shadow` stays for two floating callers: the TV's join badge over a music video, and the
 alert dialog over the page.
 
-**The TV safe area** stays `--tv-safe-x` / `--tv-safe-y` in `app.css` (48 px or 5vw, 40 px or 6vh). The redesign
+**The TV safe area** stays `--tv-safe-x` / `--tv-safe-y` in `lib/tv/tokens.css`, which `screens.css` imports, so phone routes don't ship them (48 px or 5vw, 40 px or 6vh). The redesign
 reuses it unchanged.
 
 ## Svelte 5 and reactivity
@@ -2770,7 +2770,7 @@ phones see "Didn't play" with no buttons, and nothing else.
 ### The TV type floor
 
 `src/routes/tv/+page.svelte` declares `font-size` on `:global(:root)`, and both halves of that are
-load-bearing. It must be `:root`, because every `--tv-*` tier in `src/app.css` is a `rem` multiple of it and
+load-bearing. It must be `:root`, because every `--tv-*` tier in `src/lib/tv/tokens.css` is a `rem` multiple of it and
 a `font-size` on `.tv` would not re-root its descendants. It must come from inside THIS component rather
 than `app.css`, because a Svelte stylesheet is injected only while its component is mounted, so the floor
 reaches the `/tv` document alone — a global `:root` re-roots the phone's `--ph-*` ladder to ~19px and

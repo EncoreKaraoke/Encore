@@ -267,16 +267,8 @@
 	--bp-md: 768px;
 	--bp-lg: 1200px;
 
-	/* TWO LADDERS: sharing a tier is legal only where the layers are mutually exclusive by state. */
-	--z-tv-bg: 0;
-	--z-tv-video: 1;
-	--z-tv-video-active: 2;
-	--z-tv-screen: 5;
-	--z-tv-reel: 6;
-	--z-tv-card: 7;
-	--z-tv-interstitial: 8;
-	--z-tv-status: 9;
-	--z-tv-affordance: 10;
+	/* TWO LADDERS (the TV's is in lib/tv/tokens.css): sharing a tier is legal only where the layers are mutually
+	   exclusive by state. */
 	--z-header: 1;
 	/* A row lifted out of its list while dragged: above its siblings so the next row's surface cannot clip it
 	   mid-travel, below every page chrome tier. --z-dock's wide margin above it keeps toasts reachable mid-drag. */
@@ -285,61 +277,7 @@
 	--z-band-control: 2;
 	--z-dock: 30;
 
-	/* A separate scale, read from three metres. Global rather than /tv-scoped so the gallery sizes it too; /tv scopes the ROOT. */
-	/* env(safe-area-inset-*) is specified for NON-RECTANGULAR displays, so a rectangular TV reports 0 and the floors work. */
-	--tv-safe-x: max(env(safe-area-inset-left), env(safe-area-inset-right), 48px, 5vw);
-	--tv-safe-y: max(env(safe-area-inset-top), env(safe-area-inset-bottom), 40px, 6vh);
-	/* rem off ONE root floor, and THE ROOT CARRIES THE ONLY VIEWPORT TERM: a second vh term here multiplies twice. */
-	/* THE REEL. Every row uses this ONE size, differentiated by colour: the reel derives its scroll bias from a
-	   row height, so a second tier makes that bias wrong for an asymmetric linesBefore/After. */
-	--tv-lyric: 3.121rem;
-	/* The floor of this ladder: any lower and the composited contrast of --ink-dim breaks. */
-	--tv-small: 0.93rem;
-	--tv-eyebrow: 0.93rem;
-	--tv-label: 1rem;
-	--tv-body: 1.132rem;
-	/* who is singing, and the attract panel's join URL — one unbreakable token on one line. */
-	--tv-name: 1.509rem;
-	/* An idle join-URL tier, declared but unread — a well-formed rung of the ladder rather than a live value. */
-	--tv-joinurl: 3.02rem;
-	--tv-hero: 3.567rem;
-	/* THE RATIFIED TV STATES: the no-layout-shift phrase box is --tv-phrase × --tv-phrase-lines. */
-	/* The rotating attract phrase, the size the ≤24-char admission rule was measured at. */
-	--tv-phrase: 2.881rem;
-	/* Lines the phrase box always reserves. Unitless, so it is not a length the viewport-term scan sees. */
-	--tv-phrase-lines: 2;
-	/* "Next up" names WHO to look at, so the singer out-sizes the ordinary takeover hero. */
-	--tv-takeover-name: 4.527rem;
-	/* GEOMETRY (boxes, not type) — the named exemption to the "no viewport term" rule, may carry vw/vmin. */
-	/* THE TV SPACING LADDER — the half of the geometry that must NOT spend that exemption: a gap between two lines
-	   of type is owed to the TYPE, not to the stage, so these are rem off the same root the tiers are. The phone's
-	   flat --space-* ladder was the wrong one here: --space-lg's 12px separated a .hero-name that renders 132px at
-	   1080p and 264px at 4K, so the takeover's three lines sat nearly flush. NOT vh either — the root is
-	   max(2.7vh, 20px) * --ui-scale, so a vh gap keeps shrinking past the 20px floor on a short panel and ignores
-	   --ui-scale entirely, leaving a guest who scaled the type to 1.6 with 1080p gaps. Rung names mirror the phone
-	   ladder and the values land ON it at 1080p (1rem = 29.16px there), so /tv renders unchanged at the resolution
-	   every one of these was eyeballed at. Only the rungs /tv actually spends are declared. */
-	--tv-space-3xs: 0.07rem;
-	--tv-space-2xs: 0.14rem;
-	--tv-space-lg: 0.41rem;
-	--tv-space-4xl: 0.69rem;
-	/* THE join QR on the lobby (attract scales it up, as its QR leads). vmin so it grows with the stage and stays
-	   square on any aspect ratio; the floor keeps it scannable at 720p. */
-	--tv-attract-qr: clamp(190px, 16vmin, 300px);
-	/* One token so Next-up / Still-processing / Skipping share the exact stripe width. The COLOUR is per-state. */
-	/* rem, so the state stripe stays as thick RELATIVE TO the name beside it: as a flat 14px it was 10.6% of a
-	   132px --tv-takeover-name at 1080p and 5.3% of the same name at 264px on a 4K stage. */
-	--tv-takeover-border: 0.48rem;
-	/* The rem term is the one that tracks the type — as `min(760px, …)` this froze at 760px from 1080p upward, so
-	   the bar the whole room waits on fell from 40% to 20% of the stage under a headline that doubled: the exact
-	   freeze the panel comment above forbids. The vw term is kept ONLY as a ceiling, and at --ui-scale 1 on a 16:9
-	   stage it binds at no resolution — it takes a stage narrower than ~5:3 (0.42w < 0.702h) or a scaled-up root to
-	   reach it (measured: 806px at 1080p/--ui-scale 1.6). It is never the value that decides the width on a real TV.
-	   At 720p the rem term binds and the bar goes 537.6px → 520px, tracking the root's own 20px floor. */
-	--tv-process-bar-w: min(26rem, 42vw);
-	--tv-process-bar-h: 0.48rem;
-	/* Applied to BOTH sides so the centred roster stays centred and no wrapped chip lands under a corner control. */
-	--tv-strip-corner-clear: calc(var(--tv-safe-x) + 88px + var(--space-2xl));
+	/* The TV's own scale and geometry (--tv-*) live in lib/tv/tokens.css, imported by /tv only. */
 	/* NO BOTTOM-DOCK TOKEN HERE, and the attempt to add one is worth recording because it looked obviously right.
 	   The phone's chrome is a tab bar plus an optional now-playing strip, each apparently one tap floor tall, so the
 	   height ought to be arithmetic: --tap + the label's padding-block + 1px border + the home-indicator inset.
@@ -354,19 +292,6 @@
 	   So the chrome publishes its MEASURED height, and consumers spell var(--dock-h, 0px). What the rebuild did
 	   remove is the fragility that used to come with it — the sheet's constant snap 0, its lazy-watch re-seats and
 	   its debounced resize re-layout — none of which a plain `bind:clientHeight` on a static-height element needs. */
-
-	/* ONLY A FALLBACK — /tv measures the rendered card and overrides it — and it over-reserves, so the pre-measure frame
-	   hides surplus rows. The 1.2 LINE-BOX factor is the trap: these rows declare no line-height. */
-	--tv-chrome-h: calc(
-		var(--tv-safe-y) + 1.2 * (var(--tv-label) + var(--tv-name) + var(--tv-body) + var(--tv-label)) + 54px
-	);
-	/* Published by /tv. The 0px fallback stands before the first measure and whenever no next song is queued. */
-	--tv-upnext-h: 0px;
-	/* What the lyrics give up at the TOP. Only a phone-shaped copy sets it, below its chip (#1205). */
-	--tv-top-reserve: 0px;
-	/* A REACTION DISC's width (#1467). vw for the same reason as --tv-safe-x (geometry, not type); the floor keeps a
-	   disc readable at 720p. */
-	--tv-reaction-w: clamp(72px, 6.4vw, 240px);
 
 	/* Aliases, not new colours. Defining these names is what makes a vendored component work UNEDITED. */
 	--primary: var(--accent);
@@ -510,21 +435,6 @@ html,
 body {
 	margin: 0;
 	height: 100%;
-}
-
-/* THE STAGE IS A FIXED, NON-SCROLLING SURFACE, and the canvas behind it must agree.
-   `/tv` renders `.tv` as `position: fixed; inset: 0` with a pure black floor, so the document never scrolls —
-   but it can still OVERSCROLL. A rubber-band drags the fixed stage off the edge and exposes the canvas, which
-   carries body's radial glow (it propagates to the root, per the note below). On a television that shows as a
-   seam plus a stray bright arc, and on a desktop browser it looks like you scrolled past the background.
-   Two halves, both needed: stop the rubber-band, and make what is behind it black anyway so any residual
-   overscroll is invisible. Setting a background on `html` also STOPS the propagation that causes the arc.
-   `:has()` scopes this to the route with no JS and no class plumbing through the layout — the same mechanism
-   `.app-shell:has(.join-main)` already uses. */
-html:has(.tv),
-html:has(.tv) body {
-	overscroll-behavior: none;
-	background: #000;
 }
 
 body {

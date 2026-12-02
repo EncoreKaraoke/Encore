@@ -218,8 +218,9 @@ const BYTES_BUDGET: Record<string, { css: number; js: number }> = {
 	// 17,000 once #1506 moved the More sheet's styles into its chunk (measured 16,784 on c8c9ad6e, plus about 200).
 	// /tv js RAISED by 100 by the owner's approval of proposal 47 (#1515): the word fill highlight on the TV.
 	// /tv js RAISED by 100 more by the owner's approval (Nov 30) for #1425 with proposals 46, 47 and 48 (the lobby wait).
-	'/': { css: 17_000, js: 125_700 },
-	'/queue': { css: 17_800, js: 125_600 },
+	// / css and /queue css lowered by 200, half of the 422 the TV tokens' move to screens.css freed (#1648).
+	'/': { css: 16_800, js: 125_700 },
+	'/queue': { css: 17_600, js: 125_600 },
 	'/tv': { css: 16_100, js: 91_200 }
 };
 
