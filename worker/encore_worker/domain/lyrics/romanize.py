@@ -47,6 +47,17 @@ BACKENDS: Mapping[str, str] = {
 
 _WHITESPACE = re.compile(r"\s+")
 
+#: Sources whose per-item failure was already printed: a backend that breaks on every line, token or
+#: character says so once per process, not once per item.
+_WARNED: set[str] = set()
+
+
+def warn_once(source: str, exc: Exception) -> None:
+    """Print `source`'s first per-item failure; stay quiet for the rest of the process."""
+    if source not in _WARNED:
+        _WARNED.add(source)
+        print(f"[worker] {source} failed, falling back ({type(exc).__name__}: {exc})", flush=True)
+
 
 class Romanizer(Protocol):
     """A line of text -> the same line in Latin letters. A Protocol, so the real backends stay optional
@@ -78,7 +89,7 @@ def romanization_of(text: str, romanizer: Romanizer | None) -> str | None:
     try:
         said = _WHITESPACE.sub(" ", romanizer(text)).strip()
     except Exception as exc:
-        print(f"[worker] a line lost its romanisation ({type(exc).__name__}: {exc})", flush=True)
+        warn_once("romanizer", exc)
         return None  # a display extra may not fail a publish
     return said if said and said != text.strip() else None
 

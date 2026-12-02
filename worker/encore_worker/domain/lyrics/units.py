@@ -268,7 +268,7 @@ def _fugashi() -> Callable[[str], list[str]] | None:
         try:
             out = [str(word.surface) for word in tagger(token)]
         except Exception as exc:
-            print(f"[worker] fugashi could not split a token ({type(exc).__name__}: {exc})", flush=True)
+            romanize.warn_once("fugashi", exc)
             return [token]
         return out if "".join(out) == token else [token]
 
@@ -306,7 +306,7 @@ def simplified(ch: str) -> str:
     try:
         return convert(ch) or ch
     except Exception as exc:
-        print(f"[worker] OpenCC could not convert {ch!r} ({type(exc).__name__}: {exc})", flush=True)
+        romanize.warn_once("OpenCC", exc)
         return ch
 
 
