@@ -1206,7 +1206,9 @@ storage (`$lib/ready.ts` for the rows, `src/lib/server/ready.ts` for the facts).
     30 days (3 songs at least).
   - YouTube and lyrics: the workers' notes.
 - **Worker notes.** `worker:hello` carries `warnings: [{ code, text, detail? }]`, the lines the worker prints at
-  boot: `youtube-gap`, `auto-lyrics-off`, `diarize-off`, `no-capabilities`. After its lyrics check (once after the
+  boot: `youtube-gap`, `auto-lyrics-off`, `diarize-off`, `no-capabilities`, and `faster-setup` (an NVIDIA GPU
+  torch cannot use on Linux x86_64, or Apple Silicon without `demucs-mlx`, with the `dev.sh` command that fixes
+  it; never when `ENCORE_DEVICE` or `ENCORE_SEPARATOR_BACKEND` was set by hand). After its lyrics check (once after the
   first connect, and on every `worker:recheck`) the worker sends `worker:warnings`, the FULL set, which replaces the
   last: `lyrics-unreachable` when no provider answered. `workerNotes` keeps only well-shaped strings, 300
   characters and 16 notes at most. The check is one lookup of a fixed public song through the providers, opener and

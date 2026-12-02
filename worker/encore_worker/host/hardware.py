@@ -12,8 +12,9 @@ import importlib.util
 import os
 import platform
 import shutil
+import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
 
@@ -143,6 +144,35 @@ def resolve_backend(
             return Backend("mlx", "auto-selected mlx (Apple Silicon, demucs_mlx present)")
         return Backend("torch", f"auto-selected torch (demucs-mlx not found: {mlx_bin})")
     return Backend("torch", "auto-selected torch")
+
+
+def nvidia_gpu_seen() -> bool:
+    """True when `nvidia-smi -L` lists a GPU. Bounded, as dev.sh's probe is: a wedged driver can hang it."""
+    if not binary_available("nvidia-smi"):
+        return False
+    try:
+        out = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.returncode == 0 and "GPU" in out.stdout
+
+
+def faster_setup(
+    report: Report,
+    backend: Backend,
+    *,
+    device_set: bool,
+    backend_set: bool,
+    nvidia_seen: Callable[[], bool] = nvidia_gpu_seen,
+) -> str | None:
+    """Why this box runs slower than its hardware allows, with the command that fixes it, or None. Only where
+    `dev.sh` has the fix (no CUDA wheels for Linux aarch64), never against a device or backend set by hand."""
+    if report.apple_silicon and backend.name == "torch" and not backend_set:
+        return "Apple Silicon without demucs-mlx. Fix: bash dev.sh"
+    linux_x86 = report.platform.startswith("Linux") and report.machine == "x86_64"
+    if linux_x86 and report.accelerator == "cpu" and not device_set and nvidia_seen():
+        return "an NVIDIA GPU, but torch is CPU-only. Fix: ENCORE_TORCH_EXTRA=cu128 bash dev.sh"
+    return None
 
 
 @dataclass(frozen=True, slots=True)
