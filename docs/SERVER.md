@@ -84,12 +84,12 @@ and the accent-guard ramp are in `docs/ARCHITECTURE.md` §4; these are the rules
   a dark card and is bound at WCAG's 3:1 non-text minimum. The stage tier is the whole screen behind
   word-timed lyrics, so it is generated far darker and less saturated.
 - **No token from either tier may carry or back text.** `SINGER_COLORS`, a `PaletteStop.fill`, a stage
-  colour and a visualizer palette entry are fills only. Text on top of a stop uses that stop's `on_fill`
+  colour and a Song colours palette entry are fills only. Text on top of a stop uses that stop's `on_fill`
   or `accent_ink`; those two are the only text-bearing values in the palette, and they exist because a
   fill cannot be assumed to be its own AA text colour.
 - **Guests choose a HUE. Lightness and chroma are not theirs**, which is what guarantees every stop is
   visible on the app's surfaces and distinguishable from its neighbours.
-- **The stage tier governs only colours nobody picked by hand** — the `singer` glow and the visualizer
+- **The stage tier governs only colours nobody picked by hand** — the `singer` glow and Song colours'
   palettes. A room's own `solid` colour is stored and rendered verbatim and may be white, because the
   lyric reel defends its own legibility with a text stroke rather than the field being restricted.
 - **Validate legibility, never list membership.** `isLegibleSingerColor` tests a parseable hex against both

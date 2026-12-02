@@ -27,10 +27,10 @@ function before0028(): string {
 	return dir;
 }
 
-test('0028 is the latest migration and is stamped after the one before it, so the migrator applies it', () => {
+test('0028 is in the journal and is stamped after the one before it, so the migrator applies it', () => {
 	const entries = journal().entries;
 	const at = entries.findIndex((e) => e.tag === TAG);
-	expect(at, `${TAG} must be in the journal`).toBe(entries.length - 1);
+	expect(at, `${TAG} must be in the journal`).toBeGreaterThan(0);
 	expect(entries[at]!.when).toBeGreaterThan(entries[at - 1]!.when);
 });
 

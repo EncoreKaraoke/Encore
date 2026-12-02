@@ -1,22 +1,30 @@
 <script lang="ts">
-	// The canvas and its loop only; the renderers are pure functions in `visualizers.ts`. This is the SECOND rAF loop
-	// on the TV, so three costs are managed: the draw is capped at ~30fps because the lyric ball keeps the stronger
+	// Song colours' canvas and its loop; the renderers are pure functions in `visualizers.ts`. This is the SECOND rAF
+	// loop on the TV, so three costs are managed: the draw is capped at ~30fps because the lyric ball keeps the stronger
 	// claim on the frame budget, the backing store is REDUCED and stretched by CSS, and `playing` going false CANCELS
-	// the frame rather than merely hiding the canvas. See docs/FRONTEND.md#the-visualizer-stage.
+	// the frame rather than merely hiding the canvas. Its time is the lyrics' own: the song position, extrapolated
+	// between ticks by `drawPosition` exactly as the reel is. See docs/FRONTEND.md#the-visualizer-stage.
 	import { VISUALIZER_RENDERERS } from './visualizers';
-	import { frameClock, frameDue, shouldAnimate } from './visualizer-loop';
+	import { frameDue, shouldAnimate } from './visualizer-loop';
+	import { parseSongVisual, swellAt, type SongVisual } from './song-colours';
+	import { drawPosition } from '$lib/playhead';
 	import { MediaQuery } from 'svelte/reactivity';
 	import type { TvVisualizerId } from '$lib/contract';
 
 	interface Props {
-		/** Which renderer to run. */
+		/** Which shape to run. */
 		variant: TvVisualizerId;
-		/** Room hue — every colour derives from it, inside the stage legibility bound. */
+		/** Room hue, the colours of a song with no palette, inside the stage legibility bound. */
 		hue: number;
-		/** False stops the loop entirely rather than just hiding the canvas. */
+		/** The song on stage, whose `derived/visual` record carries its palette and envelope. */
+		mediaId?: string;
+		/** The song position the lyrics read, and whether it is advancing. False stops the loop entirely. */
+		positionSec?: number;
 		playing?: boolean;
+		/** The lyrics' display lead, so the swell and the ball land together. */
+		leadSec?: number;
 	}
-	let { variant, hue, playing = true }: Props = $props();
+	let { variant, hue, mediaId, positionSec = 0, playing = true, leadSec = 0 }: Props = $props();
 
 	/** Backing-store scale. 0.5 = quarter the pixels to fill. */
 	const SCALE = 0.5;
@@ -24,26 +32,44 @@
 	const FRAME_MS = 33;
 
 	let canvas = $state<HTMLCanvasElement | null>(null);
+	let visual = $state<SongVisual | null>(null);
 
-	// The clock baseline, held OUTSIDE the effect ON PURPOSE: as a per-effect-run local, every re-run — a `playing`
-	// toggle, a `variant`/`hue` change, a remount — resets it and pins `t` near zero, drawing one frame forever.
-	let clockStart: number | null = null;
+	// A missing record (a song made before song colours, or a 404) is the room's hue with no swell, never an error.
+	$effect(() => {
+		const id = mediaId;
+		visual = null;
+		if (!id) return;
+		let live = true;
+		fetch(`/media/derived/visual/${encodeURIComponent(id)}.json`)
+			.then((r) => (r.ok ? r.json() : null))
+			.then((v) => live && (visual = parseSongVisual(v)))
+			.catch(() => {});
+		return () => void (live = false);
+	});
 
-	/* A REACTIVE query, not a CSS one, because the thing to disable is a JS LOOP — and not a bare `matchMedia()` call
-	   either, which is what this was. Called once per effect run, it registered no `change` listener, so toggling the OS
-	   preference mid-party left the canvas animating behind the lyrics until something unrelated re-ran the effect. The
-	   phrase rotator on this same screen DID listen, so one feature had two motion gates that disagreed. `MediaQuery`
-	   is SSR-safe given the explicit fallback, and reading `.current` inside the effect is what makes the effect track
-	   it. */
+	// The anchor, plain lets so a position tick does not restart the loop. Read in ONE effect with `playing`, so a
+	// resume re-anchors rather than adding the whole pause (docs/FRONTEND.md#a-dependency-set-is-not-a-value).
+	let anchorPos = 0;
+	let anchorPlaying = false;
+	let anchoredAt = 0;
+	$effect(() => {
+		anchorPos = positionSec;
+		anchorPlaying = playing;
+		anchoredAt = performance.now();
+	});
+
+	/* A REACTIVE query, not a CSS one, because the thing to disable is a JS LOOP, and reading `.current` inside the
+	   effect is what makes an OS toggle mid-party cancel it. SSR-safe given the explicit fallback. */
 	const reducedMotion = new MediaQuery('prefers-reduced-motion: reduce', false);
 
 	$effect(() => {
 		// Read every reactive input SYNCHRONOUSLY here so the effect TRACKS it: read only inside `render()`, which runs
-		// from the rAF callback, an `$effect` subscribes to nothing and a hue change is dropped until a remount.
+		// from the rAF callback, an `$effect` subscribes to nothing and a change is dropped until a remount.
 		const activeVariant = variant;
 		const activeHue = hue;
+		const song = visual;
+		const lead = leadSec;
 		const isPlaying = playing;
-		// Read with the others so the effect TRACKS the preference: an OS toggle must re-run this and cancel the loop.
 		const reduced = reducedMotion.current;
 		const el = canvas;
 		if (!el) return;
@@ -59,31 +85,32 @@
 		size();
 		window.addEventListener('resize', size);
 
-		const render = (tSec: number) => {
+		const render = (nowMs: number) => {
+			const t =
+				drawPosition({ positionSec: anchorPos, playing: anchorPlaying, anchoredAtMs: anchoredAt, nowMs }) + lead;
 			VISUALIZER_RENDERERS[activeVariant](ctx, {
-				t: tSec,
+				t,
 				hue: activeHue,
 				w: el.width,
-				h: el.height
+				h: el.height,
+				swell: swellAt(song, t),
+				palette: song?.palette
 			});
 		};
 
 		if (!shouldAnimate(isPlaying, reduced)) {
-			// One frame, then nothing: a still plasma is a legitimate background, and a moving one behind lyrics is what a
-			// reduced-motion preference is asking us not to do. `shouldAnimate` carries the decision and is unit-tested;
-			// no CSS-parsing check could see a canvas anyway.
-			render(0);
+			// One frame, then nothing: a still backdrop is legitimate, and a moving one behind lyrics is what a
+			// reduced-motion preference is asking us not to do.
+			render(performance.now());
 			return () => window.removeEventListener('resize', size);
 		}
 
 		let raf = 0;
 		let last: number | null = null;
 		const tick = (now: number) => {
-			const clock = frameClock(now, clockStart);
-			clockStart = clock.start;
 			if (frameDue(now, last, FRAME_MS)) {
 				last = now;
-				render(clock.tSec);
+				render(now);
 			}
 			raf = requestAnimationFrame(tick);
 		};

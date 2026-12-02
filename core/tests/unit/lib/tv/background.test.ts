@@ -88,10 +88,11 @@ test('an unparseable singer colour still yields a usable stage', () => {
 	}
 });
 
-test('visualizer resolves to the stage floor, not to a colour', () => {
+test('Song colours, and video and pictures until they are built, resolve to the stage floor, not to a colour', () => {
 	// Only what shows beneath the canvas before its first frame. Black rather than `transparent`: a
 	// transparent layer reveals whatever is under the stage.
-	expect(stageBackgroundCss('visualizer', DEFAULT_STAGE_COLOR, '#ff5cae')).toBe('#000');
+	for (const s of ['song', 'video', 'pictures'] as const)
+		expect(stageBackgroundCss(s, DEFAULT_STAGE_COLOR, '#ff5cae')).toBe('#000');
 });
 
 // The CONTRACT `tv/+page.svelte` wires together, asserted headlessly because those lines live in a `.svelte` file this
@@ -115,7 +116,7 @@ test('the visualizer angle recovers the stored stage colour hue; the solid stage
 	}
 });
 
-test('adding the visualizer style left the four colour styles untouched', () => {
+test('adding the moving styles left the four colour styles untouched', () => {
 	// The new case must not have changed its neighbours in the same switch.
 	expect(stageBackgroundCss('off', DEFAULT_STAGE_COLOR, null)).toBe('#000');
 	expect(stageBackgroundCss('solid', DEFAULT_STAGE_COLOR, null)).toBe(DEFAULT_STAGE_COLOR);
@@ -157,9 +158,9 @@ test('dim darkens the singer glow inner colour but keeps the geometry and the ou
 });
 
 test('dim is a no-op on the styles that resolve to no chosen colour', () => {
-	// off and visualizer are already the black floor, and dimming black is still black.
+	// off and Song colours are already the black floor, and dimming black is still black.
 	expect(stageBackgroundCss('off', DEFAULT_STAGE_COLOR, null, 1)).toBe('#000');
-	expect(stageBackgroundCss('visualizer', DEFAULT_STAGE_COLOR, '#ff5cae', 1)).toBe('#000');
+	expect(stageBackgroundCss('song', DEFAULT_STAGE_COLOR, '#ff5cae', 1)).toBe('#000');
 	// gradient is the room glow in CSS-variable tokens a pure function cannot darken.
 	expect(stageBackgroundCss('gradient', DEFAULT_STAGE_COLOR, null, 0.7)).toBe(
 		stageBackgroundCss('gradient', DEFAULT_STAGE_COLOR, null, 0)

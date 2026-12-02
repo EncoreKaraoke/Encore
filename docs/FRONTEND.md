@@ -3001,22 +3001,44 @@ rate limit and the reduced-motion path.
 
 ### The visualizer stage
 
-`src/lib/tv/VisualizerStage.svelte` owns only the loop; the renderers in `src/lib/tv/visualizers.ts` are
-pure functions of `t`. This is the SECOND rAF loop on the TV, so three costs are managed: the draw is capped
+Song colours (proposal 31). `src/lib/tv/VisualizerStage.svelte` owns only the loop; the five shapes in
+`src/lib/tv/visualizers.ts` (Glow, the default, then Plasma, Starfield, Ripples, Phase curves) are pure
+functions of the frame. This is the SECOND rAF loop on the TV, so three costs are managed: the draw is capped
 at ~30fps (`FRAME_MS = 33`) because the lyric ball keeps the stronger claim on the frame budget; the backing
 store is reduced to `SCALE = 0.5` and stretched by CSS, which cuts fill cost roughly fourfold; and `playing`
 going false CANCELS the frame rather than merely hiding the canvas. Under `prefers-reduced-motion: reduce`
-it draws ONE frame and stops — a still plasma is a legitimate background — enforced by
+it draws ONE frame and stops — a still backdrop is a legitimate background — enforced by
 a rendered probe, because a CSS-parsing check cannot see a canvas.
 
-The clock baseline lives at COMPONENT scope, not inside the effect: as a per-effect-run local it is reset by
-every `playing` toggle, `variant`/`hue` change or remount, which pins `t` near zero and draws one frame
-forever. Every reactive input is read SYNCHRONOUSLY in the effect body, because a value read only inside the
-rAF callback is read outside the effect's synchronous pass and the effect subscribes to nothing, dropping a
-room's hue change until a remount. Every renderer's colour comes from `stageHueToHex`, which is the
-brightness bound: a raw `hsl()`/`rgb()` value is how a stage visualizer becomes the brightest thing behind
-the reel. Spectrum bars and oscilloscopes are deliberately ABSENT — both claim to draw the audio signal and
-nothing here reads it.
+**Its time is the lyrics' clock**, not a wall clock: the song position from `onposition`, anchored on every tick
+and on every `playing` flip and extrapolated by `drawPosition`, plus the room's lyric lead, so the swell lands on
+the beat as the ball lands on the word. It is still while the song is paused or between songs. Its input is the
+worker's `derived/visual/{id}.json` (`docs/arch/05-worker.md` §3.2), fetched from `/media` when the song comes on
+and read defensively by `src/lib/tv/song-colours.ts`: `swellAt(t)` is the energy between 50 ms bins plus a kick
+that peaks on each onset and fades over 220 ms. A song made before song colours (or with no picture) draws in the
+room colour's hue with no swell. Music video and Your pictures draw Song colours until their PRs build them.
+
+Every reactive input is read SYNCHRONOUSLY in the effect body, because a value read only inside the rAF callback
+is read outside the effect's synchronous pass and the effect subscribes to nothing. Every colour comes from
+`stageHueToHex` or the song's palette, which the worker maps into the same stage tier: that is the brightness
+bound, because a raw `hsl()`/`rgb()` value is how a stage backdrop becomes the brightest thing behind the reel.
+Spectrum bars and oscilloscopes are deliberately ABSENT: the envelope is loudness and onsets, not a spectrum.
+
+**A moving stage drops the lyric mask.** A software-rendered TV redraws the viewport's `mask-image` whenever
+anything under it moves, which a moving backdrop makes true on every frame. So with Song colours on, the viewport
+drops its mask and every row at or past the outermost context rows dims to opacity 0.4 instead, so a row crossing
+the edge never flashes bright. All of it is inline, the fade included (and only when motion is allowed), so a still
+stage and the `/tv` stylesheet are exactly as before. The frame-drop probe
+`p31-song-colours-frames` measures 10 s of lyrics at 1920×1080 on Song colours against Black.
+
+### Behind the lyrics
+
+`/settings/behind`, a page of the room scope behind a door in "The TV" (proposal 31). Today's styles fold into
+four choices, of which the two that work are offered: Black and Song colours (`$lib/backdrop-choices.ts`); Music
+video and Your pictures join when their PRs land, so the phone never offers a choice the TV can't show. Each
+row is a swatch and a label, with the chosen one lit. Under Song colours: Colours (the song's, or Room glow,
+Singer's colour, One colour, so nothing a room chose before is lost), Shape for the song's own colours, and
+the colour and Darken for One colour.
 
 ### Reading a lyrics artifact
 

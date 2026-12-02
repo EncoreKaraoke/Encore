@@ -21,6 +21,7 @@
 		type LyricsProvenance
 	} from './lyrics';
 	import { untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { drawPosition } from '$lib/playhead';
 	import { reelOffset as reelOffsetFor } from './reel-offset';
 	import type { WordsFit } from './TvWordsOnly.svelte';
@@ -82,6 +83,9 @@
 		/** Cap the type so every line, at `wrapRows` rows, fits the band at any room size (Words only, whose lazy chunk
 		 *  carries the helpers, so the stage ships none of them). */
 		fit?: WordsFit | null;
+		/** A moving backdrop (proposal 31): the mask, which a software-rendered TV redraws whenever anything under it
+		 *  moves, gives way to an opacity fade on the two edge rows. */
+		moving?: boolean;
 	}
 	let {
 		lyricsRef,
@@ -105,10 +109,20 @@
 		romanize = true,
 		translate = false,
 		wrapRows = 1,
-		fit = null
+		fit = null,
+		moving = false
 	}: Props = $props();
 
 	const FIX_WAIT_MAX_MS = 10_000;
+
+	/* A moving backdrop (proposal 31): every row at or past the outermost context row dims, so a row crossing the edge
+	   never flashes bright. Inline, with its fade only while the stage moves and motion is allowed, so a still stage
+	   and /tv's stylesheet are exactly as before. */
+	const reducedMotion = new MediaQuery('prefers-reduced-motion: reduce', false);
+	const edgeDim = (i: number) =>
+		moving &&
+		!fit &&
+		((linesBefore > 0 && i <= lineIdx - linesBefore) || (linesAfter > 0 && i >= lineIdx + linesAfter));
 
 	let fetched = $state<LyricsDoc | null>(null);
 	let loadedRef: string | undefined;
@@ -403,7 +417,13 @@
 			A SCROLLING REEL, not a two-slot swap: every line is a persistent keyed node in one column and only the
 			column transform changes, so the singer keeps the line they just sang in view.
 		-->
-		<div class="viewport" bind:this={viewportEl}>
+		<!-- A moving backdrop drops the mask, inline so /tv's stylesheet pays nothing for it (proposal 31). -->
+		<div
+			class="viewport"
+			bind:this={viewportEl}
+			style:mask={moving ? 'none' : null}
+			style:-webkit-mask={moving ? 'none' : null}
+		>
 			<div
 				class="reel"
 				bind:this={reelEl}
@@ -429,6 +449,10 @@
 							}
 						]}
 						style:--line-part={typeof l.part === 'string' ? (partColors.get(l.part) ?? null) : null}
+						style:opacity={edgeDim(i) ? 0.4 : null}
+						style:transition={moving && !reducedMotion.current
+							? 'color var(--motion-base), opacity var(--motion-base)'
+							: null}
 					>
 						{#if opensChorus(i)}
 							<!-- Out of flow, in the leading above the row, so showing it moves nothing. -->

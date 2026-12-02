@@ -20,8 +20,6 @@
 	import {
 		SEPARATOR_ENGINES,
 		TV_PROGRESS_STYLES,
-		TV_BACKGROUND_STYLES,
-		TV_VISUALIZERS,
 		LYRICS_BALL_STYLES,
 		LYRICS_HIGHLIGHTS,
 		LYRICS_FONTS,
@@ -46,10 +44,9 @@
 		type LyricsHighlightId,
 		type QueueOrderId,
 		type TvProgressStyle,
-		type TvBackgroundStyle,
-		type TvVisualizerId,
 		type WhoCanSkip
 	} from '$lib/contract';
+	import { backdropChoice } from '$lib/backdrop-choices';
 
 	const WHO_CAN_SKIP: [WhoCanSkip, string][] = [
 		['everyone', 'Everyone'],
@@ -261,69 +258,12 @@
 	<section class="settings-section" id="tv" aria-labelledby="tv-h">
 		<h2 class="grouphead" id="tv-h">The TV</h2>
 		<div class="rows">
-			<div class="pick">
-				<SelectField
-					id="tv-background"
-					label="Background"
-					value={settings.room.tvBackgroundStyle}
-					options={TV_BACKGROUND_STYLES}
-					pick={(v) => onroom({ tvBackgroundStyle: v as TvBackgroundStyle })}
-				/>
-			</div>
-
-			<!-- Gated, not disabled: a control that does nothing for the current selection implies it does. -->
-			{#if settings.room.tvBackgroundStyle === 'visualizer'}
-				<div class="pick">
-					<SelectField
-						id="tv-visualizer"
-						label="Which visualizer"
-						value={settings.room.tvVisualizer}
-						options={TV_VISUALIZERS}
-						pick={(v) => onroom({ tvVisualizer: v as TvVisualizerId })}
-					/>
-				</div>
-			{/if}
-
-			<!-- The colour is BOTH the `solid` stage and the visualizer's palette, so it reveals for either. -->
-			{#if settings.room.tvBackgroundStyle === 'solid' || settings.room.tvBackgroundStyle === 'visualizer'}
-				<div class="stack">
-					<!-- Swatch and input both render the STORED string, so the phone cannot promise a colour the TV renders
-						differently. It arrives as a custom property, never interpolated into `background:`. -->
-					<Field.Label data-inline for="tv-background-color">
-						Background colour
-						<span class="swatch" style="--swatch:{settings.room.tvBackgroundColor}" aria-hidden="true"></span>
-					</Field.Label>
-					<!-- oninput/onchange split as every slider here does: the native picker fires `input` continuously, so the
-						swatch tracks live while only `change` writes and broadcasts. -->
-					<input
-						id="tv-background-color"
-						class="colour"
-						type="color"
-						value={settings.room.tvBackgroundColor}
-						oninput={(e) => liveRoom('tvBackgroundColor', e.currentTarget.value)}
-						onchange={(e) => onroom({ tvBackgroundColor: e.currentTarget.value })}
-					/>
-				</div>
-
-				<div class="stack">
-					<Field.Label for="tv-background-dim">
-						<span>Darken the stage</span><span class="value">{Math.round(settings.room.tvBackgroundDim * 100)}%</span>
-					</Field.Label>
-					<!-- A lightness control on the stage colour, not a layer over the video. Stored 0..1 and shown as a percent,
-						spanning the full range the server clamp accepts. -->
-					<FieldSlider
-						id="tv-background-dim"
-						label="TV background dim"
-						type="single"
-						min={0}
-						max={100}
-						step={1}
-						value={Math.round(settings.room.tvBackgroundDim * 100)}
-						onValueChange={(v) => liveRoom('tvBackgroundDim', v / 100)}
-						onValueCommit={(v) => onroom({ tvBackgroundDim: v / 100 })}
-					/>
-				</div>
-			{/if}
+			<!-- Its own page (proposal 31): four choices with swatches, and Song colours' shape and colour under it. -->
+			<a class="door" href={resolve('/settings/behind')}>
+				<Icon name="sparkle" /><span>Behind the lyrics</span><span class="value"
+					>{backdropChoice(settings.room.tvBackgroundStyle).label}</span
+				><Icon name="chevron-right" />
+			</a>
 
 			<div class="pick">
 				<SelectField

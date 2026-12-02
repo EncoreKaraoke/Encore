@@ -1,14 +1,4 @@
 /**
- * `start` is t=0 and is owned by the CALLER, so it survives an effect re-run: a baseline kept in a per-effect-run local
- * is reset by every `playing` toggle or remount, which pins `t` near zero and draws a static background. `tSec` is
- * floored at 0, so a backwards clock cannot hand a renderer a negative time.
- */
-export function frameClock(now: number, start: number | null): { start: number; tSec: number } {
-	const base = start ?? now;
-	return { start: base, tSec: Math.max(0, (now - base) / 1000) };
-}
-
-/**
  * The loop reschedules every animation frame (~60fps on a TV) but only DRAWS at ~30fps: the lyric ball has the stronger
  * claim on the frame budget. `last` is `null` before the first draw.
  */

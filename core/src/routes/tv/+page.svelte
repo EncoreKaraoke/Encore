@@ -807,6 +807,8 @@
 	const stageBg = $derived(
 		stageBackgroundCss(resolvedBackground, tvBackgroundColor, currentSingerColor, tvBackgroundDim)
 	);
+	// Song colours, and video and pictures, which draw it until they are built. A moving stage drops the lyric mask.
+	const moving = $derived(['song', 'video', 'pictures'].includes(resolvedBackground));
 	// ADVANCE needs BOTH dimensions: the room INTENDS to play AND the master element is actually running.
 	// `isPlaying` alone stays true through a phone pause and an autoplay refusal — the room silent while the reel
 	// sweeps on wall-clock. VISIBILITY still rides `lyricsActive`.
@@ -949,8 +951,15 @@
 			crossfade already proven for backgrounds. `stageBg` is its black floor, so an unpainted first frame is
 			black rather than transparent.
 		-->
-		{#if resolvedBackground === 'visualizer'}
-			<VisualizerStage variant={tvVisualizer} hue={tvBackgroundHue} playing={!isAttract} />
+		{#if moving}
+			<VisualizerStage
+				variant={tvVisualizer}
+				hue={tvBackgroundHue}
+				mediaId={current?.mediaId}
+				positionSec={positionSec}
+				playing={lyricsPlaying && !isAttract}
+				leadSec={lyricsLeadSec}
+			/>
 		{/if}
 	</div>
 	{#each SLOTS as slot (slot)}
@@ -1022,6 +1031,7 @@
 		room={current?.forRoom}
 		romanize={settings.room.lyricsRomanization}
 		translate={settings.room.lyricsTranslation}
+		moving={moving}
 	/>
 
 	{#if tonight && TvTonight && (screen === 'attract' || screen === 'lobby')}

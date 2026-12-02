@@ -37,7 +37,8 @@ const guidingTrack = strip(read('src/lib/components/GuidingTrack.svelte'));
 /* `/settings` IS THREE SCOPE ROUTES — the room scope at `/settings`, plus `/settings/you` and `/settings/server` —
    so the surface's labels are read as the three files joined. `read` throws when a subject is gone, so a renamed or
    deleted scope reds here rather than quietly shrinking the census below. */
-const settings = ['+page.svelte', 'you/+page.svelte', 'server/+page.svelte']
+// Behind the lyrics (proposal 31) is the room scope's own page, so its labels count with the room's.
+const settings = ['+page.svelte', 'behind/+page.svelte', 'you/+page.svelte', 'server/+page.svelte']
 	.map((f) => strip(read(`src/routes/(phone)/settings/${f}`)))
 	.join('\n');
 const joinLanding = strip(read('src/lib/components/JoinLanding.svelte'));
