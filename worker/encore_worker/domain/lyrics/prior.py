@@ -96,8 +96,8 @@ def fused(stem_log_probs: Any, mix_log_probs: Any, mask: np.ndarray) -> np.ndarr
 
     Frames, not columns: a row of one has to BE a row of the other, which holds only while both come from
     one bundle on one clock. All this can check is the WIDTH — the caller owns the vocabulary check, having
-    both bundles in hand (`align_steps.fuse_in_the_mix`). A mix shorter than the stem keeps the stem's tail:
-    two files of one recording can round to a different last frame, which is not a reason to decline.
+    both bundles in hand (`AlignStepsImpl._fused_with_mix`). A mix shorter than the stem keeps the stem's
+    tail: two files of one recording can round to a different last frame, which is not a reason to decline.
     """
     stem = np.array(np.asarray(stem_log_probs), copy=True)
     mix = np.asarray(mix_log_probs)

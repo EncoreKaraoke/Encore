@@ -72,6 +72,7 @@ from encore_worker.steps.align_lines import (
     _agreement_of,
     _claimed_starts,
     _envelope_passes,
+    _global_claim_clock,
     _grade_every_line_low,
     _in_claim_order,
     _LexicalVerdict,
@@ -852,6 +853,178 @@ class AlignStepsImpl:
         rules = await self._unit_rules(req.language)
         return await _measured_lift(line_texts, emissions, rules, bundle_language)
 
+    async def _redecode(
+        self,
+        req: TimeRequest,
+        stage: str,
+        runs: list[tuple[tuple[Line, ...], tuple[float, float]]],
+        *,
+        matrix: object,
+        separate_lines: bool,
+        units: Any,
+        repairs: list[str],
+    ) -> dict[int, Line]:
+        """One repair stage's window re-decodes (`generate.regenerate`), with the global decode's separator
+        and unit rules. A failure is noted on the trail and in `repairs`, and the originals are kept."""
+        from encore_worker.adapters.ml import forced_align_decoder  # noqa: PLC0415
+        from encore_worker.domain.lyrics.generate import regenerate  # noqa: PLC0415
+
+        # A window decode that RAISES keeps its originals and SAYS SO on the trail
+        # (docs/arch/04-alignment.md §4). `matrix` is KEYWORD-ONLY and undefaulted, so every stage names
+        # the evidence it decodes — R4 alone decodes the MIX. An `InfraFault` there is the KERNEL's, and
+        # `regenerate` is pure, so the decoder notes one and it is raised here (XA-17).
+        faults: list[str] = []
+        machinery: list[InfraFault] = []
+
+        def decoder(
+            log_probs: object, targets: Sequence[int], blank: int = 0
+        ) -> tuple[list[int], list[float]]:
+            # `blank` is FORWARDED, not defaulted away: `regenerate` reads it off the matrix it slices, so
+            # a repair decode uses the same blank column the global decode did (invariant XA-10).
+            try:
+                return forced_align_decoder(log_probs, targets, blank)
+            except InfraFault as fault:
+                machinery.append(fault)
+                raise
+
+        repaired = await asyncio.to_thread(
+            regenerate,
+            runs,
+            matrix,
+            decoder=decoder,
+            language=req.language,
+            faults=faults,
+            # The arm belongs to every decode that produces a PUBLISHED timing, repairs included: a window
+            # re-decoded without the separator the global decode used would put a repaired line on a
+            # different token stream from the lines around it. The unit rules are the same object for the
+            # same reason, one text having one tokenisation per attempt.
+            separate_lines=separate_lines,
+            units=units,
+        )
+        if machinery:
+            raise machinery[0]
+        if faults:
+            await self._out.state(
+                req.job.job_id,
+                "align-global",
+                0,
+                "repair-faults",
+                f"{stage}: {len(faults)} of {len(runs)} window decodes raised, originals kept; "
+                f"first: {faults[0]}",
+                None,
+            )
+            repairs.append(f"{stage}: {len(faults)} window decodes raised")
+        return repaired
+
+    async def _fused_with_mix(
+        self,
+        req: TimeRequest,
+        emissions: Any,
+        env: Any,
+        claim_windows: Mapping[int, tuple[float, float]],
+        *,
+        mix_target: str,
+        stem_target: str,
+        decode_note: list[str],
+    ) -> Any:
+        """`emissions` with the mix's frames where the TARGET's envelope hears nothing inside a claim
+        window, or `emissions` itself when no second witness is owed or
+        none can be had."""
+        from encore_worker.adapters.ml import Emissions, log_probs_like  # noqa: PLC0415
+        from encore_worker.domain.audio import activity  # noqa: PLC0415
+        from encore_worker.domain.lyrics import prior  # noqa: PLC0415
+        from encore_worker.domain.lyrics.generate import blank_of  # noqa: PLC0415
+
+        aligner = self._a.aligner
+        assert aligner is not None  # guarded by time_text; restated for the type checker
+        if mix_target == stem_target:
+            decode_note.append("no fusion: the target IS the mix")
+            return emissions
+        mask = prior.mute_in_window(
+            env,
+            list(claim_windows.values()),
+            frames=int(emissions.frames),
+            frame_sec=float(emissions.frame_sec),
+            hop_sec=activity.HOP_SEC,
+            floor=_NEVER_SUNG_ENV,
+        )
+        owed = int(mask.sum())
+        if not owed:
+            decode_note.append("no fusion: no claim window is silent on the target")
+            return emissions
+        try:
+            heard = await asyncio.to_thread(
+                aligner.emissions,  # type: ignore[attr-defined]
+                mix_target,
+                await self._bundle_language(req, on_mix=True),
+            )
+            # ONE BUNDLE OR NO FUSION. `prior.fused` swaps whole ROWS, so a row of one has to be a row of
+            # the other — and it can only compare WIDTHS. The mix is emitted under its own language
+            # routing (`_bundle_language(on_mix=True)`), which `lang-route-mix` can resolve elsewhere, so
+            # the dictionary and the blank are checked HERE, where both bundles are in hand.
+            if dict(heard.dictionary) != dict(emissions.dictionary) or blank_of(heard) != blank_of(emissions):
+                decode_note.append("no fusion: the mix was emitted by another bundle's vocabulary")
+                return emissions
+            merged = await asyncio.to_thread(prior.fused, emissions.log_probs, heard.log_probs, mask)
+            # BACK AS THE KIND THE EMITTER PRODUCED. This arm changes the evidence and not the decoder,
+            # so the fused matrix is decoded by torchaudio's kernel — which `prior.fused`' numpy answer
+            # cannot be handed to.
+            merged = log_probs_like(emissions.log_probs, merged)
+        except InfraFault:
+            raise  # the model, the kernel or the device: the JOB's fault, not this text's (XA-17)
+        except Exception as exc:  # noqa: BLE001 - no second witness is a REASON, not a failed attempt
+            decode_note.append(f"no fusion: the mix raised {type(exc).__name__}")
+            return emissions
+        decode_note.append(f"fused the mix into {owed} of {emissions.frames} frames")
+        return Emissions(
+            log_probs=merged,
+            frame_sec=float(emissions.frame_sec),
+            dictionary=dict(emissions.dictionary),
+            model=str(getattr(emissions, "model", "") or ""),
+            blank_id=blank_of(emissions),
+            specials=dict(getattr(emissions, "specials", None) or {}),
+        )
+
+    async def _placement_of(
+        self,
+        decode_matrix: Any,
+        line_texts: Sequence[str],
+        *,
+        margin_nats: float | None,
+        star_b_arm: bool,
+        already_low: bool,
+        separate_lines: bool,
+        stars: bool,
+        units: Any,
+    ) -> _Placement:
+        """HOW AMBIGUOUS EACH PLACEMENT WAS (`domain/lyrics/margin.py`; docs/arch/04-alignment.md §6).
+
+        Read on the BLIND decode's trellis and nowhere else (XA-02). OFF THE EVENT LOOP, being two Viterbi
+        passes over the whole matrix. `margin_nats` comes off this bundle's calibration row (XA-06), so None
+        ABSTAINS. NO MARGINS = NOT MEASURED, and `_Placement.silence` says WHICH reason.
+        """
+        if "conf-legacy" in self._cfg.align_experiments:
+            return _Placement(silence="arm")
+        if margin_nats is None:
+            return _Placement(silence="uncalibrated")
+        if star_b_arm:
+            # `margin.placement_margins` KNOWS ONLY THE PLAIN TOPOLOGY, and under `star-b` the decode that
+            # published ran with every star bypassable — so a margin read here would describe a trellis no
+            # decode of this document used (XA-12). Abstaining says the rule was not read; it does not lie.
+            return _Placement(silence="graph")
+        if already_low:
+            # NOT PAID FOR A GRADE THAT IS ALREADY FIXED: `line_confidence` is unconditionally `low` for an
+            # unvouched pin and for the lexical doubt band. The trail still says the rule was not read.
+            return _Placement(silence="already-low")
+        return await asyncio.to_thread(
+            _placement_margins,
+            decode_matrix,
+            line_texts,
+            separate_lines=separate_lines,
+            stars=stars,
+            units=units,
+        )
+
     async def _lexical_gate(
         self,
         req: TimeRequest,
@@ -999,10 +1172,8 @@ class AlignStepsImpl:
         """
         from encore_worker.adapters.ml import (  # noqa: PLC0415
             STAR_PENALTY_NATS,
-            Emissions,
             forced_align_decoder,
             load_audio_mono_16k,
-            log_probs_like,
             starred,
         )
         from encore_worker.domain.audio import activity  # noqa: PLC0415
@@ -1015,10 +1186,8 @@ class AlignStepsImpl:
             Decoder,
             adopted_line,
             alignable_chars,
-            blank_of,
             char_targets,
             generate,
-            regenerate,
             reopened_line,
             separator_named,
             separator_of,
@@ -1328,64 +1497,25 @@ class AlignStepsImpl:
         # the decode whose texts `line_texts_active` are. OFF THE EVENT LOOP, being two Viterbi passes over
         # the whole matrix. THE FLOOR COMES OFF THIS BUNDLE'S CALIBRATION ROW (XA-06), so None ABSTAINS.
         margin_nats = lexical.margin_floor(lexical.calibration(emissions, bundle_language))
-        #: NO MARGINS = NOT MEASURED, and grading then reads what it did before the rule existed.
-        #: `_Placement.silence` says WHICH reason; an empty dict is not that answer.
-        placement: _Placement
-        if "conf-legacy" in experiments:
-            placement = _Placement(silence="arm")
-        elif margin_nats is None:
-            placement = _Placement(silence="uncalibrated")
-        elif star_b_arm:
-            # `margin.placement_margins` KNOWS ONLY THE PLAIN TOPOLOGY, and under `star-b` the decode that
-            # published ran with every star bypassable — so a margin read here would describe a trellis no
-            # decode of this document used (XA-12). Abstaining says the rule was not read; it does not lie.
-            placement = _Placement(silence="graph")
-        elif unvouched is not None or doubted:
-            # NOT PAID FOR A GRADE THAT IS ALREADY FIXED: `line_confidence` is unconditionally `low` for an
-            # unvouched pin and for the lexical doubt band. The trail still says the rule was not read.
-            placement = _Placement(silence="already-low")
-        else:
-            placement = await asyncio.to_thread(
-                _placement_margins,
-                decode_matrix,
-                line_texts_active,
-                separate_lines=separate_lines,
-                stars=stars_wanted,
-                units=unit_rules,
-            )
+        placement = await self._placement_of(
+            decode_matrix,
+            line_texts_active,
+            margin_nats=margin_nats,
+            star_b_arm=star_b_arm,
+            already_low=unvouched is not None or doubted,
+            separate_lines=separate_lines,
+            stars=stars_wanted,
+            units=unit_rules,
+        )
 
         # ── THE CLAIM CLOCK (docs/arch/04-alignment.md §7) ──
         # ONE rebinding of `claimed` / `claim_windows`, before the first `reconcile`, so every consumer after
         # it asks about the instant the AUDIO has (XA-04). AFTER the never-sung rule, because the
         # decode-median candidate is measured on the BLIND DECODE and a never-sung line drags its
         # neighbours by seconds.
-        claim_clock = claimmap.IDENTITY
-        #: The claims' lag as the AUDIO measures it, kept past the vote: `adopt_where_unheard` reads it to
-        #: decide whether a raw claim time is a measurement at all. None on a sheet too short to map.
-        claim_lag: ShiftFit | None = None
-        if claimed:
-            # The claims' own lag, measured on the AUDIO: the one candidate independent of our decode. Its
-            # correlation floor is weaker than `activity.MIN_CORRELATION` on purpose, buying only a place in
-            # the vote; ANY claimed sheet still goes through `consensus`, so the trail gets a reason.
-            claim_lag = lag = (
-                await asyncio.to_thread(
-                    activity.fit_shift,
-                    env,
-                    activity.expected_envelope(list(claim_windows.values()), len(env)),
-                )
-                if len(claimed) >= claimmap.MIN_PAIRS
-                else None
-            )
-            claim_clock = claimmap.consensus(
-                {line.index: line.start for line in generated.lines},
-                claimed,
-                envelope_lag=(
-                    lag.seconds
-                    if lag is not None and lag.correlation >= claimmap.MIN_ENVELOPE_CORRELATION
-                    else None
-                ),
-                piecewise="claimmap-piecewise" in experiments,
-            )
+        claim_clock, claim_lag = await _global_claim_clock(
+            env, generated.lines, claimed, claim_windows, piecewise="claimmap-piecewise" in experiments
+        )
         # THE RAW CLAIMS STAY, for the trail and for anything that must describe the SHEET rather than the
         # audio: the map's own offset is a fact about the claim, and it reaches the trail through
         # `claim_clock.why` in the verdict note below.
@@ -1586,55 +1716,9 @@ class AlignStepsImpl:
                 and opening_is_free(index, claim[0], pending)
             )
 
-        async def redecode(
-            stage: str, runs: list[tuple[tuple[Line, ...], tuple[float, float]]], *, matrix: object
-        ) -> dict[int, Line]:
-            # A window decode that RAISES keeps its originals and SAYS SO on the trail
-            # (docs/arch/04-alignment.md §4). `matrix` is KEYWORD-ONLY and undefaulted, so every stage names
-            # the evidence it decodes — R4 alone decodes the MIX. An `InfraFault` there is the KERNEL's, and
-            # `regenerate` is pure, so the decoder notes one and it is raised here (XA-17).
-            faults: list[str] = []
-            machinery: list[InfraFault] = []
-
-            def decoder(
-                log_probs: object, targets: Sequence[int], blank: int = 0
-            ) -> tuple[list[int], list[float]]:
-                # `blank` is FORWARDED, not defaulted away: `regenerate` reads it off the matrix it slices, so
-                # a repair decode uses the same blank column the global decode did (invariant XA-10).
-                try:
-                    return forced_align_decoder(log_probs, targets, blank)
-                except InfraFault as fault:
-                    machinery.append(fault)
-                    raise
-
-            repaired = await asyncio.to_thread(
-                regenerate,
-                runs,
-                matrix,
-                decoder=decoder,
-                language=req.language,
-                faults=faults,
-                # The arm belongs to every decode that produces a PUBLISHED timing, repairs included: a window
-                # re-decoded without the separator the global decode used would put a repaired line on a
-                # different token stream from the lines around it. The unit rules are the same object for the
-                # same reason, one text having one tokenisation per attempt.
-                separate_lines=separate_lines,
-                units=unit_rules,
-            )
-            if machinery:
-                raise machinery[0]
-            if faults:
-                await self._out.state(
-                    req.job.job_id,
-                    "align-global",
-                    0,
-                    "repair-faults",
-                    f"{stage}: {len(faults)} of {len(runs)} window decodes raised, originals kept; "
-                    f"first: {faults[0]}",
-                    None,
-                )
-                repairs.append(f"{stage}: {len(faults)} window decodes raised")
-            return repaired
+        redecode = partial(
+            self._redecode, req, separate_lines=separate_lines, units=unit_rules, repairs=repairs
+        )
 
         repaired_all: set[int] = set()
         #: Lines whose re-decode opened past its claim over singing, so only the opening moved back.
@@ -1721,60 +1805,6 @@ class AlignStepsImpl:
         # REPAIR ORDER: evidence-first, then reconcile-driven (docs/arch/04-alignment.md §4). R3 and R4 need
         # no reconcile verdict, so running them first lets the verdict PROMOTE when they succeed.
 
-        async def fuse_in_the_mix() -> Any:
-            """`emissions` with the mix's frames where the TARGET's envelope hears nothing inside a claim
-            window, or `emissions` itself when no second witness is owed or
-            none can be had."""
-            if mix_target == stem_target:
-                decode_note.append("no fusion: the target IS the mix")
-                return emissions
-            mask = prior.mute_in_window(
-                env,
-                list(claim_windows.values()),
-                frames=int(emissions.frames),
-                frame_sec=float(emissions.frame_sec),
-                hop_sec=activity.HOP_SEC,
-                floor=_NEVER_SUNG_ENV,
-            )
-            owed = int(mask.sum())
-            if not owed:
-                decode_note.append("no fusion: no claim window is silent on the target")
-                return emissions
-            try:
-                heard = await asyncio.to_thread(
-                    aligner.emissions,  # type: ignore[attr-defined]
-                    mix_target,
-                    await self._bundle_language(req, on_mix=True),
-                )
-                # ONE BUNDLE OR NO FUSION. `prior.fused` swaps whole ROWS, so a row of one has to be a row of
-                # the other — and it can only compare WIDTHS. The mix is emitted under its own language
-                # routing (`_bundle_language(on_mix=True)`), which `lang-route-mix` can resolve elsewhere, so
-                # the dictionary and the blank are checked HERE, where both bundles are in hand.
-                if dict(heard.dictionary) != dict(emissions.dictionary) or blank_of(heard) != blank_of(
-                    emissions
-                ):
-                    decode_note.append("no fusion: the mix was emitted by another bundle's vocabulary")
-                    return emissions
-                merged = await asyncio.to_thread(prior.fused, emissions.log_probs, heard.log_probs, mask)
-                # BACK AS THE KIND THE EMITTER PRODUCED. This arm changes the evidence and not the decoder,
-                # so the fused matrix is decoded by torchaudio's kernel — which `prior.fused`' numpy answer
-                # cannot be handed to.
-                merged = log_probs_like(emissions.log_probs, merged)
-            except InfraFault:
-                raise  # the model, the kernel or the device: the JOB's fault, not this text's (XA-17)
-            except Exception as exc:  # noqa: BLE001 - no second witness is a REASON, not a failed attempt
-                decode_note.append(f"no fusion: the mix raised {type(exc).__name__}")
-                return emissions
-            decode_note.append(f"fused the mix into {owed} of {emissions.frames} frames")
-            return Emissions(
-                log_probs=merged,
-                frame_sec=float(emissions.frame_sec),
-                dictionary=dict(emissions.dictionary),
-                model=str(getattr(emissions, "model", "") or ""),
-                blank_id=blank_of(emissions),
-                specials=dict(getattr(emissions, "specials", None) or {}),
-            )
-
         async def decode_primed(matrix: Any, bonus: Mapping[int, Any]) -> Generated | None:
             """The primed global decode, or None having KEPT what the ladder's input already was: a prior
             that cannot be decoded is a reason to drop the arm, never to decline a measured document."""
@@ -1808,7 +1838,15 @@ class AlignStepsImpl:
         if (priors_arm or fusion_arm) and claimed:
             evidence: Any = emissions
             if fusion_arm:
-                evidence = await fuse_in_the_mix()
+                evidence = await self._fused_with_mix(
+                    req,
+                    emissions,
+                    env,
+                    claim_windows,
+                    mix_target=mix_target,
+                    stem_target=stem_target,
+                    decode_note=decode_note,
+                )
             primed_matrix = await asyncio.to_thread(starred, evidence) if stars_wanted else evidence
             primed_flat = char_targets(
                 line_texts_active,
