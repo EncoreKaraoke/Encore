@@ -200,6 +200,10 @@ DEMUCS_POOL = "chunks in worker processes, a model each"
 #: only; re-measure on a 16-core box before trusting 2-3.
 _CORES_PER_DEMUCS_JOB = 8
 _MAX_DEMUCS_JOBS = 4
+#: From this many cores, a song alone separates on half of them, at the `-j` the full count picks: on 32 cores
+#: `-j 4` at 16 threads beat 32 in 7 of 7 interleaved rounds, median 12% (#1745). shortcut: measured on one
+#: 32-core aarch64 box; re-measure on a 16-core or x86 box before trusting the line at 16.
+_HALF_SEPARATOR_MIN_CORES = 16
 #: Each pool worker adds about 1 GB while a song separates, on top of about 4 GB for the worker and its
 #: models (#1284: 7.6 GB at `-j 4` against 4.0 GB at `-j 1`), so RAM caps the auto pick too.
 _DEMUCS_WORKER_GB = 1.0
@@ -421,17 +425,22 @@ class Profile:
     measure_vad: bool = False
 
     def separator_share(self, running: int) -> int:
-        """A separator's OMP threads, given how many jobs are running as it starts (itself included). A song
-        alone keeps every core; two at once take half each."""
+        """A separator's OMP threads, given how many jobs are running as it starts (itself included). Two at
+        once take half the cores each; a song alone takes them all, or half on a box of 16 or more."""
         if not self.split_cores:
             return self.separator_threads.count
+        if running <= 1 and self.split_cores >= _HALF_SEPARATOR_MIN_CORES:
+            return self.split_cores // 2
         return max(1, self.split_cores // max(1, running))
 
     def demucs_share(self, running: int) -> int:
-        """demucs `-j` for a separator starting with `running` jobs: one worker per 8 of its cores, capped."""
+        """demucs `-j` for a separator starting with `running` jobs: one worker per 8 of the cores that job's
+        share of the box holds, capped. From the core share, not `separator_share`: halving a lone song's
+        threads keeps its `-j` (#1177 lost time at `-j 2`)."""
         if not self.demucs_cap:
             return self.demucs_jobs.count
-        return max(1, min(self.demucs_cap, self.separator_share(running) // _CORES_PER_DEMUCS_JOB))
+        cores = max(1, self.split_cores // max(1, running))
+        return max(1, min(self.demucs_cap, cores // _CORES_PER_DEMUCS_JOB))
 
     def lines(self) -> tuple[str, ...]:
         """One line per setting, for the startup log."""
@@ -527,10 +536,11 @@ def resolve_profile(
         child = picked_threads
     else:
         # The in-process models take turns behind ML_LOCK, so only the separator children share the cores, and
-        # only with the jobs running when each starts: a lone pick on a 2-job box keeps every core (#1177).
+        # only with the jobs running when each starts (#1177); a lone pick takes half from 16 cores (#1745).
         picked_threads = Jobs(n, f"auto {n} (cpu, {n} cores; the models take turns)")
         each = max(1, n // jobs.count)
-        child = Jobs(each, f"auto {each} ({n} cores / {jobs.count} at once; {n} for a song alone)")
+        alone = n // 2 if n >= _HALF_SEPARATOR_MIN_CORES else n
+        child = Jobs(each, f"auto {each} ({n} cores / {jobs.count} at once; {alone} for a song alone)")
         split = n
     if asr_compute:
         compute, compute_why = asr_compute, "explicitly configured (ENCORE_ASR_COMPUTE)"
