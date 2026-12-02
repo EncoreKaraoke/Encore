@@ -10,8 +10,6 @@ export const POST: RequestHandler = async ({ cookies }) => {
 	if (!can({ host: isHost(cookies) }, 'media:edit'))
 		return json({ error: 'only the host can look for new files' }, { status: 403 });
 	const app = getApp();
-	const before = app.localLibrary.count();
 	await app.rescanLibrary();
-	const files = app.localLibrary.count();
-	return json({ files, added: Math.max(0, files - before) });
+	return json({ files: app.localLibrary.count(), added: app.localLibrary.addedSinceLastLook() });
 };

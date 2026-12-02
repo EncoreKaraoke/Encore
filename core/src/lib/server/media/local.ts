@@ -50,23 +50,55 @@ export async function scanLibrary(
 	files: string[],
 	probe: (sourceRef: string) => Promise<{ durationSec: number; tags?: FileTags } | null>
 ): Promise<{ tracks: LocalTrack[]; skipped: string[] }> {
+	const media = files.filter((file) => LIBRARY_EXTS.has(file.split('.').pop()?.toLowerCase() ?? ''));
+	// A few probes at a time (#1657): one by one made a big library slow, and all at once would fork that many ffmpegs.
+	const probed = new Array<Awaited<ReturnType<typeof probe>>>(media.length);
+	let next = 0;
+	const lane = async () => {
+		while (next < media.length) {
+			const i = next++;
+			probed[i] = await probe(`library/${media[i]}`);
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(SCAN_PROBES_AT_ONCE, media.length) }, lane));
+
 	const tracks: LocalTrack[] = [];
 	const skipped: string[] = [];
-	for (const file of files) {
-		const ext = file.split('.').pop()?.toLowerCase();
-		if (!ext || !LIBRARY_EXTS.has(ext)) continue;
-		const sourceRef = `library/${file}`;
-		const probed = await probe(sourceRef);
-		if (probed === null) {
-			skipped.push(file);
-			continue;
-		}
+	media.forEach((file, i) => {
+		const got = probed[i];
+		if (!got) return void skipped.push(file);
 		// The file's own tags name it first, when they name both artist and title; else its `Artist - Title` name.
-		const { artist, title } = probed.tags ?? {};
+		const { artist, title } = got.tags ?? {};
 		const name = artist && title ? { artist, title } : trackNameFromFile(file);
-		tracks.push({ sourceRef, durationSec: probed.durationSec, ...name });
-	}
+		tracks.push({ sourceRef: `library/${file}`, durationSec: got.durationSec, ...name });
+	});
 	return { tracks, skipped };
+}
+
+/** How many ffmpeg probes one scan runs at once. */
+export const SCAN_PROBES_AT_ONCE = 4;
+
+/**
+ * `probe`, remembered per file while its size and mtime stay the same, so a rescan of an unchanged library runs no
+ * ffmpeg at all (#1657). Only a reading is remembered: a file that could not be read (or a box with no ffmpeg yet)
+ * is probed again next scan, as before. A `stat` of null skips the memo.
+ */
+export function rememberedProbe<T>(
+	stat: (sourceRef: string) => { size: number; mtimeMs: number } | null,
+	probe: (sourceRef: string) => Promise<T | null>
+): (sourceRef: string) => Promise<T | null> {
+	const memo = new Map<string, { key: string; result: T }>();
+	return async (sourceRef) => {
+		const s = stat(sourceRef);
+		if (!s) return probe(sourceRef);
+		const key = `${s.size}:${s.mtimeMs}`;
+		const hit = memo.get(sourceRef);
+		if (hit?.key === key) return hit.result;
+		const result = await probe(sourceRef);
+		if (result === null) memo.delete(sourceRef);
+		else memo.set(sourceRef, { key, result });
+		return result;
+	};
 }
 
 /** A character the unicode61 tokenizer will actually index. A term made only of punctuation tokenizes to NOTHING, and
@@ -105,8 +137,12 @@ export class LocalLibrary implements MediaResolver {
 		);
 	}
 
+	/** The files held at the last "Look for new files", or at the first scan before any (#1657). */
+	#lastLook: Set<string> | null = null;
+
 	/** Replace the index with a fresh set (called after a disk scan). */
 	index(tracks: LocalTrack[]): void {
+		this.#lastLook ??= new Set(tracks.map((t) => t.sourceRef));
 		this.#fts.exec('DELETE FROM tracks;');
 		const ins = this.#fts.prepare('INSERT INTO tracks (source_ref, title, artist, duration_sec) VALUES (?, ?, ?, ?)');
 		const tx = this.#fts.transaction((rows: LocalTrack[]) => {
@@ -118,6 +154,15 @@ export class LocalLibrary implements MediaResolver {
 	/** How many files the index holds. */
 	count(): number {
 		return (this.#fts.query('SELECT count(*) AS n FROM tracks').get() as { n: number }).n;
+	}
+
+	/** How many files arrived since the last call, whichever scan indexed them: the button's count, which the
+	 *  folder watch's own scan cannot zero by getting there first (#1657). */
+	addedSinceLastLook(): number {
+		const now = (this.#fts.query('SELECT source_ref AS ref FROM tracks').all() as { ref: string }[]).map((r) => r.ref);
+		const before = this.#lastLook ?? new Set<string>();
+		this.#lastLook = new Set(now);
+		return now.filter((ref) => !before.has(ref)).length;
 	}
 
 	async search(query: string, limit: number): Promise<SearchResult[]> {
