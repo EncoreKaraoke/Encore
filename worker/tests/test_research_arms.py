@@ -26,13 +26,13 @@ from encore_worker.domain.lyrics.generate import char_targets, line_blocks
 from encore_worker.host.config import ALIGN_EXPERIMENTS, Config
 from encore_worker.steps import align_steps, align_unsung
 from tests.ctc_fixture import FRAME_SEC, Matrix, alignable, sung_matrix
+from tests.fakes import FakeEmissions
 from tests.test_align_provenance import (
     DIC,
     DURATION,
     PHRASES,
     UNIQUE,
     UNIQUE_DURATION,
-    FakeEmissions,
     Outcome,
     Phrase,
     align,
