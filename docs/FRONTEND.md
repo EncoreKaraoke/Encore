@@ -3075,9 +3075,9 @@ blind decode and on a jittered claim; the review's 66.0% → 75.0% is the same m
 and the base bundle and still reproduces there — W4's clock and W5's bundle flip moved the distribution, not
 the physics). **EXISTING ROOMS WERE BACKFILLED TO IT**, because a changed column default reaches none of them
 — `setRoom` writes every column and `getRoom` returns the stored value, so nothing reads a default at runtime
-— and the 5.4 points would otherwise have gone to rooms created after the upgrade only
-(`drizzle/0001_lyrics_lead_default.sql`, which states why that is honest once: the knob shipped at 0, so a
-stored 0 and the old default cannot be told apart, and this is the pre-release window). It is a DISPLAY
+— and the 5.4 points would otherwise have gone to rooms created after the upgrade only (a pre-release
+migration did it once: the knob shipped at 0, so a stored 0 and the old default could not be told apart;
+since the [migration reset](SERVER.md#schema-and-migrations) every database starts from the 40 ms default). It is a DISPLAY
 compensation, not a timing correction: the worker's acoustic
 `generate.ONSET_LEAD_SEC` (30 ms, re-fitted on the exact frame grid) did not move and must not, or the
 published artifact lies to every consumer. The exact value is still owed a measurement of the TV's own

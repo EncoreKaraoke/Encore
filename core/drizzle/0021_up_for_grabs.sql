@@ -1,1 +1,0 @@
-ALTER TABLE `room_settings` ADD `up_for_grabs` integer DEFAULT true NOT NULL;

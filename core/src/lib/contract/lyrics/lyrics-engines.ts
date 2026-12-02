@@ -237,10 +237,10 @@ export function isValidLyricsHighlight(id: unknown): id is LyricsHighlightId {
  * returns the stored row verbatim, so nothing reads the column default at runtime and any room that had ever
  * touched a TV or lyrics setting would have kept an effective lead of zero — the 5.4 points delivered to new
  * rooms only, two rooms on one install rendering differently, and nothing in the UI saying why.
- * `drizzle/0001_lyrics_lead_default.sql` therefore carries `UPDATE room_settings SET lyrics_lead_ms = 40
- * WHERE lyrics_lead_ms = 0`, which is honest for exactly one reason and only in the pre-release window: the
- * knob shipped at 0, so a stored 0 and the old default are indistinguishable and nobody can have chosen it
- * against a measurement that did not exist. A room that wants 0 sets it again and keeps it.
+ * A pre-release migration therefore carried `UPDATE room_settings SET lyrics_lead_ms = 40 WHERE
+ * lyrics_lead_ms = 0`: the knob shipped at 0, so a stored 0 and the old default were indistinguishable. Since
+ * the migration reset (docs/SERVER.md#schema-and-migrations) every database starts at the baseline with the 40 ms column
+ * default. A room that wants 0 sets it and keeps it.
  *
  * THE FIRST MEASUREMENT WAS 66.0% -> 75.0% AND IT STILL REPRODUCES — on the tree it was measured on, which
  * is no longer this one. Re-scored off its own cached emission matrices (the old frame clock, the base

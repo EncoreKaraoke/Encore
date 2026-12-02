@@ -186,7 +186,7 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   songs; absent is the room default) is a preset, so it is checked like one and only the singer may send it. Those two ops are the only client ops that clear
   `playFailed`. Both fields are server-owned: a re-sent `add` keeps the server's values.
 - **The for-room op: "Everyone's up" is a label, not a second singer (proposal 41).** `{ op: 'for-room'; id; on }`
-  sets `QueueEntry.forRoom` (column `queue_entries.for_room`, default false, migration 0020). It is ABSOLUTE, like
+  sets `QueueEntry.forRoom` (column `queue_entries.for_room`, default false). It is ABSOLUTE, like
   `set-entry-prefs`, so a resend is a no-op rather than a toggle, and the reducer touches a `queued` entry only.
   `for-room-op.ts` gates it, in this order: an unknown entry; then the OWNER or the HOST, with ownership checked
   first so a host's own song never depends on the host session; then `queued` only, so nobody, the host included,
@@ -914,7 +914,7 @@ Proposal 30 v2, PR 2 (#1109): an optional username and password on a kept person
 another phone. Keep me stays the one-tap way in; there is no email. `src/lib/server/people/accounts.ts` owns the
 rules and `PeopleRepository` the rows.
 
-- **Table.** `person_logins` (migration `0028`): `person_id` (one login per person), `username` (lower-cased,
+- **Table.** `person_logins`: `person_id` (one login per person), `username` (lower-cased,
   unique), `password_hash`, `failed_count`, `locked_until`, and `reset_code_hash` / `reset_expires_at` for the
   admin reset code (below). `PeopleRepository.delete` removes it with the person.
 - **Routes.**
@@ -1125,7 +1125,7 @@ turns it off.
 ### Surprise song
 
 #1463. A singer can hide their waiting song from everyone else until it starts. The flag is `QueueEntry.surprise`
-(`queue_entries.surprise`, migration 0023), set on the add itself or by the absolute `{ op: 'surprise'; id; on }`.
+(`queue_entries.surprise`), set on the add itself or by the absolute `{ op: 'surprise'; id; on }`.
 `surprise-op.ts` refuses anyone but the singer (the host too: the host cannot see it either) and anything but a
 waiting song. Rotation never reads it.
 
@@ -1373,39 +1373,39 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
   a `NOT NULL DEFAULT` matching the TypeScript default, so an inserted row is valid without the
   application, and a migration backfill can rely on it. `DEFAULT_STAGE_COLOR`'s exact bytes are one of
   those defaults, which is why it is a literal rather than a computed value.
-  **CHANGING ONE COSTS A MIGRATION, AND IN SQLITE THAT MIGRATION RECREATES THE TABLE.** `0001_lyrics_lead_default`
-  is the first (the display lead's default 0 -> 40, W5): SQLite cannot `ALTER` a default, so `drizzle-kit`
-  emits `CREATE TABLE __new_room_settings` + `INSERT … SELECT` + `DROP` + `RENAME` inside
-  `PRAGMA foreign_keys=OFF`. That is drizzle's standard ALTER for this dialect and it PRESERVES every row — it
-  is not the baseline re-cut below, which rewrites history and discards databases. The rule it does not break:
-  the contract is the source of truth, so change `DEFAULT_*` first, then the column, then
+  **CHANGING ONE COSTS A MIGRATION, AND IN SQLITE THAT MIGRATION RECREATES THE TABLE.** SQLite cannot `ALTER` a
+  default, so `drizzle-kit` emits `CREATE TABLE __new_<table>` + `INSERT … SELECT` + `DROP` + `RENAME` inside
+  `PRAGMA foreign_keys=OFF`. That is drizzle's standard ALTER for this dialect and it PRESERVES every row. The
+  contract is the source of truth, so change `DEFAULT_*` first, then the column, then
   `bun run db:generate --name <what_changed>`, never the reverse
   (`tests/unit/server/db/room-settings-defaults.test.ts` fails on any drift, and nothing reads the column
   default at runtime).
   **AND BECAUSE NOTHING READS IT AT RUNTIME, A CHANGED DEFAULT REACHES NO EXISTING ROW** — `setRoom` writes
   every column on every save, `getRoom` returns the stored row verbatim — so a default change that is meant to
   reach existing rooms needs a BACKFILL in the same migration, and must say why overwriting a stored value is
-  defensible. `0001` carries one (`UPDATE room_settings SET lyrics_lead_ms = 40 WHERE lyrics_lead_ms = 0`): the
-  knob shipped at 0, so a stored 0 and the old default cannot be told apart, and pre-release is the only window
-  in which that is true (W5 review r1-spec-15 / r1-tests-18;
-  `tests/unit/server/db/lyrics-lead-backfill.test.ts` stages the baseline, saves a room, then upgrades).
-- **Migrations are frozen history — from first release, not from first commit.** `drizzle/0000_baseline.sql`
-  is the SINGLE PRE-RELEASE BASELINE: one file, pure `CREATE TABLE`, no `ALTER`, and one journal entry. A
-  schema change is a NEW numbered migration plus its journal entry, and one that only ever `ALTER`s; never
-  edit a committed migration's statements or reorder them.
-  **`db:generate` numbers by journal entries, not by file names**, and there is no `0024`, so it names the next
-  migration one below the last file and overwrites that file's snapshot. Restore the snapshot, then rename the new
-  `.sql`, its snapshot and its journal tag to the next number (`0027` was the first to need it). Its journal `when`
-  must stay above the last one's, or the migrator skips it.
-  **The one exception, and it expires:** while there is no deployment to upgrade, the baseline may be RE-CUT
-  rather than grown — delete `drizzle/` and regenerate with `--name baseline`, which absorbs every `ALTER`
-  into the `CREATE TABLE`s. That has been done once, collapsing four migrations (`0001` a schema revision,
-  `0002` the `job_attempts.trail` column, `0003` the `room_settings` default parity fix) back into `0000`.
-  It is a HISTORY REWRITE: every existing database fails to boot afterwards, because the baseline's hash no
-  longer matches the one recorded in its `__drizzle_migrations`, and drizzle then replays `CREATE TABLE`
-  against tables that already exist. Every such database must be discarded, so this stops being available the
-  moment one exists that anybody cares about. `drizzle-kit` will not regenerate into a `meta/` directory that
-  exists but holds no `_journal.json`; remove `meta/` and it writes its own.
+  defensible.
+- **The migration reset (Dec 2026, #1109): every database made before it is wiped, not upgraded.** Encore has
+  no public release, so the 29 migrations through `0030_save_videos_song_colours` were collapsed into one
+  `drizzle/0000_baseline.sql`, regenerated from `schema.ts`: pure `CREATE TABLE`, one journal entry. The
+  baseline builds the same tables, columns, defaults, indexes and foreign keys the old chain did. The backfills
+  inside the old migrations went with them; a fresh database gets those values from the column defaults.
+  - **Core refuses an old database and deletes nothing.** Before migrating, `runMigrations` reads
+    `__drizzle_migrations`. No table or no rows: a fresh database, migrated as usual. A first row whose hash is
+    this baseline's: migrated as usual. Anything else was made under the old history, and boot stops before
+    writing a byte with `PreResetDatabaseError`: "This database was made before Encore's migration reset, so
+    this version can't open it. Delete the data folder (`<path>`) and start Encore again to begin fresh."
+  - **Why it must refuse:** drizzle's migrator compares each migration's journal `when` with the newest
+    `created_at` it recorded and never checks hashes, so an old database would either replay `CREATE TABLE`
+    over its tables or skip the baseline and boot half-migrated. The baseline's `when` is later than 0030's,
+    and the check runs first.
+  - **There is no stamp and no automatic delete.** Removing the data folder is the owner's step.
+    `tests/unit/server/db/migration-reset.test.ts` holds all three paths: fresh, booted twice, and an old
+    database refused with its file unchanged byte for byte.
+- **Migrations are frozen history from the reset on.** A schema change is a NEW numbered migration plus its
+  journal entry (`bun run db:generate --name <what_changed>`, which now numbers it correctly: the journal has no
+  gaps), and one that only ever `ALTER`s; never edit a committed migration's statements or reorder them, and
+  never edit `0000_baseline.sql`, whose hash is what tells a current database from an old one. Its journal `when`
+  must stay above the last one's, or the migrator skips it. Only one PR adds a migration at a time.
 - **Widening a Drizzle enum needs NO migration**, precisely because the column is plain text with no
   `CHECK`. The corollary is that a hand-edited database can smuggle an unknown value into any column the
   application does not normalize on read.

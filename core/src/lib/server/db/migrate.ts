@@ -2,6 +2,7 @@
 // Also exposes hydrate(): the boot-time read that seeds in-memory authoritative state.
 
 import { migrate } from 'drizzle-orm/bun-sqlite/migrator';
+import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,8 +30,37 @@ function findMigrationsDir(): string {
 	return resolve('./drizzle'); // last resort: the old CWD-relative behaviour
 }
 
+/** Thrown at boot for a database made before the migration reset; it is left exactly as it was. */
+export class PreResetDatabaseError extends Error {}
+
+/**
+ * A database whose first applied migration is not this `0000_baseline` was made under the history before the reset
+ * (docs/SERVER.md#schema-and-migrations). Refuse it before writing anything: drizzle orders by timestamp alone, so it would
+ * otherwise replay `CREATE TABLE`s over its tables. Nothing is deleted; the message says how to start fresh.
+ */
+function refusePreResetDatabase(db: DB, migrationsFolder: string): void {
+	const sqlite = db.$client;
+	const tracked = sqlite
+		.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '__drizzle_migrations'")
+		.get();
+	if (!tracked) return;
+	const first = sqlite.query('SELECT hash FROM __drizzle_migrations ORDER BY created_at, id LIMIT 1').get() as {
+		hash: string;
+	} | null;
+	if (!first || first.hash === readMigrationFiles({ migrationsFolder })[0]?.hash) return;
+	const main = (sqlite.query('PRAGMA database_list').all() as { name: string; file: string }[]).find(
+		(d) => d.name === 'main'
+	);
+	const folder = main?.file ? dirname(main.file) : 'the data folder';
+	throw new PreResetDatabaseError(
+		`This database was made before Encore's migration reset, so this version can't open it. ` +
+			`Delete the data folder (${folder}) and start Encore again to begin fresh.`
+	);
+}
+
 /** Run pending migrations. Idempotent (drizzle tracks applied migrations). */
 export function runMigrations(db: DB, migrationsFolder = findMigrationsDir()): void {
+	refusePreResetDatabase(db, migrationsFolder);
 	migrate(db, { migrationsFolder });
 }
 

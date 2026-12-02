@@ -9,7 +9,21 @@ CREATE TABLE `global_settings` (
 	`asr_model` text DEFAULT 'base' NOT NULL,
 	`sync_mode` text DEFAULT 'forced' NOT NULL,
 	`join_origin` text DEFAULT '' NOT NULL,
-	`max_processes_per_singer` integer DEFAULT 3 NOT NULL
+	`max_processes_per_singer` integer DEFAULT 3 NOT NULL,
+	`save_music_videos` integer DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE `held_completions` (
+	`job_id` text PRIMARY KEY NOT NULL,
+	`media_id` text NOT NULL,
+	`message` text NOT NULL,
+	`held_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE `host_sessions` (
+	`token_hash` text PRIMARY KEY NOT NULL,
+	`created_at` integer NOT NULL,
+	`expires_at` integer NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE `job_attempts` (
@@ -30,12 +44,19 @@ CREATE TABLE `job_attempts` (
 	`model` text,
 	`backend` text,
 	`device` text,
+	`threads` integer,
 	`asr_model` text,
 	`sync_mode` text,
 	`audio_sec` integer,
 	`stages` text,
 	`selection` text,
-	`trail` text
+	`trail` text,
+	`lyrics_note` text,
+	`concurrency` integer,
+	`demucs_jobs` integer,
+	`asr_compute` text,
+	`hand_set` text,
+	`vad_threads` integer
 );
 --> statement-breakpoint
 CREATE INDEX `job_attempts_media_idx` ON `job_attempts` (`media_id`,`enqueued_at`);--> statement-breakpoint
@@ -74,6 +95,8 @@ CREATE TABLE `media` (
 	`view_count` integer,
 	`lyrics_status` text,
 	`stem_status` text DEFAULT 'none' NOT NULL,
+	`original_ref` text,
+	`original_bytes` integer,
 	`instrumental_ref` text,
 	`vocals_ref` text,
 	`guide_mix_ref` text,
@@ -82,6 +105,8 @@ CREATE TABLE `media` (
 	`lyrics_candidates` text,
 	`lyrics_override_ref` text,
 	`lyrics_override_text` text,
+	`lyrics_edit_rev` integer,
+	`lyrics_offset_ms` integer,
 	`artist_canonical` text,
 	`title_canonical` text,
 	`artist_credit` text,
@@ -101,6 +126,74 @@ CREATE TABLE `media_tags` (
 CREATE INDEX `media_tags_kind_value_idx` ON `media_tags` (`kind`,`value`);--> statement-breakpoint
 CREATE INDEX `media_tags_media_idx` ON `media_tags` (`media_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `media_tags_unique_idx` ON `media_tags` (`media_id`,`kind`,`value`);--> statement-breakpoint
+CREATE TABLE `night_opt_outs` (
+	`subject_id` text PRIMARY KEY NOT NULL,
+	`created_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE `nights` (
+	`id` text PRIMARY KEY NOT NULL,
+	`room_id` text NOT NULL,
+	`started_at` integer NOT NULL,
+	`ended_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX `nights_room_idx` ON `nights` (`room_id`,`ended_at`);--> statement-breakpoint
+CREATE TABLE `people` (
+	`id` text PRIMARY KEY NOT NULL,
+	`display_name` text NOT NULL,
+	`color` text NOT NULL,
+	`created_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE `performances` (
+	`id` text PRIMARY KEY NOT NULL,
+	`room_id` text NOT NULL,
+	`night_id` text NOT NULL,
+	`singer_id` text NOT NULL,
+	`person_id` text,
+	`media_id` text NOT NULL,
+	`entry_id` text NOT NULL,
+	`started_at` integer NOT NULL,
+	`ended_at` integer NOT NULL,
+	`end` text NOT NULL,
+	`key_shift` integer DEFAULT 0 NOT NULL,
+	`key_changes` integer DEFAULT 0 NOT NULL,
+	`guide_level` real,
+	`cheers` integer DEFAULT 0 NOT NULL
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `performances_entry_idx` ON `performances` (`entry_id`);--> statement-breakpoint
+CREATE INDEX `performances_singer_idx` ON `performances` (`singer_id`);--> statement-breakpoint
+CREATE INDEX `performances_person_idx` ON `performances` (`person_id`);--> statement-breakpoint
+CREATE INDEX `performances_night_idx` ON `performances` (`night_id`);--> statement-breakpoint
+CREATE INDEX `performances_ended_idx` ON `performances` (`ended_at`);--> statement-breakpoint
+CREATE TABLE `person_devices` (
+	`id` text PRIMARY KEY NOT NULL,
+	`person_id` text NOT NULL,
+	`token_hash` text NOT NULL,
+	`created_at` integer NOT NULL,
+	`last_seen_at` integer NOT NULL,
+	`prev_token_hash` text,
+	`prev_valid_until` integer,
+	`rotation_salt` text
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `person_devices_token_idx` ON `person_devices` (`token_hash`);--> statement-breakpoint
+CREATE INDEX `person_devices_person_idx` ON `person_devices` (`person_id`);--> statement-breakpoint
+CREATE TABLE `person_logins` (
+	`person_id` text PRIMARY KEY NOT NULL,
+	`username` text NOT NULL,
+	`password_hash` text NOT NULL,
+	`failed_count` integer DEFAULT 0 NOT NULL,
+	`locked_until` integer,
+	`reset_code_hash` text,
+	`reset_expires_at` integer,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `person_logins_username_idx` ON `person_logins` (`username`);--> statement-breakpoint
 CREATE TABLE `playback_state` (
 	`room_id` text PRIMARY KEY NOT NULL,
 	`current_entry_id` text,
@@ -128,6 +221,13 @@ CREATE TABLE `queue_entries` (
 	`status` text DEFAULT 'queued' NOT NULL,
 	`rotation_seq` integer NOT NULL,
 	`added_at` integer NOT NULL,
+	`key_shift` integer DEFAULT 0 NOT NULL,
+	`guide_level` real,
+	`deferred` integer DEFAULT false NOT NULL,
+	`play_failed` integer DEFAULT false NOT NULL,
+	`play_failures` integer DEFAULT 0 NOT NULL,
+	`for_room` integer DEFAULT false NOT NULL,
+	`surprise` integer DEFAULT false NOT NULL,
 	`room_id` text NOT NULL
 );
 --> statement-breakpoint
@@ -139,30 +239,49 @@ CREATE TABLE `room_settings` (
 	`tv_background_style` text DEFAULT 'off' NOT NULL,
 	`tv_background_color` text DEFAULT '#001d31' NOT NULL,
 	`tv_background_dim` real DEFAULT 0 NOT NULL,
-	`tv_visualizer` text DEFAULT 'plasma' NOT NULL,
+	`tv_visualizer` text DEFAULT 'glow' NOT NULL,
 	`song_intro_enabled` integer DEFAULT true NOT NULL,
 	`song_intro_ms` integer DEFAULT 2500 NOT NULL,
 	`max_quality_rank` integer,
 	`lyrics_ball` text DEFAULT 'off' NOT NULL,
 	`lyrics_highlight` text DEFAULT 'word' NOT NULL,
-	`lyrics_lead_ms` integer DEFAULT 0 NOT NULL,
+	`lyrics_lead_ms` integer DEFAULT 40 NOT NULL,
 	`lyrics_scale_pct` integer DEFAULT 100 NOT NULL,
 	`lyrics_font` text DEFAULT 'system' NOT NULL,
 	`lyrics_case` text DEFAULT 'natural' NOT NULL,
+	`lyrics_romanization` integer DEFAULT true NOT NULL,
+	`lyrics_translation` integer DEFAULT false NOT NULL,
 	`lyrics_lines_before` integer DEFAULT 2 NOT NULL,
 	`lyrics_lines_after` integer DEFAULT 2 NOT NULL,
 	`guide_level_default` real DEFAULT 0 NOT NULL,
 	`loudness_normalization` integer DEFAULT false NOT NULL,
-	`presence_grace_minutes` integer DEFAULT 90 NOT NULL
+	`presence_grace_minutes` integer DEFAULT 90 NOT NULL,
+	`tv_reactions` integer DEFAULT true NOT NULL,
+	`tv_chorus` integer DEFAULT false NOT NULL,
+	`up_for_grabs` integer DEFAULT true NOT NULL,
+	`who_can_skip` text DEFAULT 'everyone' NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE `rooms` (
 	`id` text PRIMARY KEY NOT NULL,
 	`code` text NOT NULL,
-	`created_at` integer NOT NULL
+	`created_at` integer NOT NULL,
+	`tv_seat` text
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `rooms_code_idx` ON `rooms` (`code`);--> statement-breakpoint
+CREATE TABLE `saved_songs` (
+	`id` text PRIMARY KEY NOT NULL,
+	`owner_kind` text NOT NULL,
+	`owner_id` text NOT NULL,
+	`source` text NOT NULL,
+	`source_ref` text NOT NULL,
+	`title` text NOT NULL,
+	`artist` text,
+	`saved_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `saved_songs_owner_song_idx` ON `saved_songs` (`owner_kind`,`owner_id`,`source`,`source_ref`);--> statement-breakpoint
 CREATE TABLE `singers` (
 	`id` text PRIMARY KEY NOT NULL,
 	`display_name` text NOT NULL,
@@ -170,8 +289,10 @@ CREATE TABLE `singers` (
 	`session_token` text NOT NULL,
 	`joined_at` integer NOT NULL,
 	`last_sung_at` integer,
-	`room_id` text NOT NULL
+	`room_id` text NOT NULL,
+	`person_id` text
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `singers_session_token_idx` ON `singers` (`session_token`);--> statement-breakpoint
-CREATE INDEX `singers_room_idx` ON `singers` (`room_id`);
+CREATE INDEX `singers_room_idx` ON `singers` (`room_id`);--> statement-breakpoint
+CREATE INDEX `singers_person_idx` ON `singers` (`person_id`);
