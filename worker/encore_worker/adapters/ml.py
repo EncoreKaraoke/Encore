@@ -9,6 +9,7 @@ The frame clock, the chunking and both caches are docs/arch/04-alignment.md §3.
 from __future__ import annotations
 
 import os
+import threading
 import time
 import zipfile
 from collections import OrderedDict
@@ -251,9 +252,11 @@ def _cached(device: str, checkpoint: str, build: Any) -> Any:
 
 
 def clear_cache() -> None:
-    """Drop every loaded model AND every cached emission matrix: for tests, and for reclaiming VRAM."""
+    """Drop every loaded model, emission matrix and decoded signal: for tests, and for reclaiming VRAM."""
     _MODELS.clear()
     _EMISSIONS.clear()
+    with _AUDIO_16K_LOCK:
+        _AUDIO_16K.clear()
 
 
 #: Samples a second the bundles are trained at; every other rate is resampled to it.
@@ -477,18 +480,39 @@ def _frame_passes(total_samples: int) -> list[_Pass]:
     return passes
 
 
+#: Decoded 16 kHz signals, keyed and bounded like `_EMISSIONS`: an align job decoded the same file up to five
+#: times (the emission pass, the activity envelope per attempt, the mix's envelope, the line fit, embeddings),
+#: ~0.25 s each on a 4-minute song (#1755). Callers only read the array, never write it.
+_AUDIO_16K: OrderedDict[tuple[str, int, int, int], Any] = OrderedDict()
+_AUDIO_16K_LOCK = threading.Lock()
+
+
 def load_audio_mono_16k(path: str) -> Any:
     """A mono float32 signal at 16 kHz from ANY container ffmpeg can read, as a numpy array.
 
     `whisperx.load_audio`, which shells ffmpeg: `read_wav_mono` reads only WAV/FLAC while alignment's MIX
     target is the raw download. An undecodable file raises `InfraFault` — the JOB's audio, not a text's.
+    Decoded once per file content (`_AUDIO_16K`); a file that cannot be stat'ed is decoded uncached.
     """
+    key = _content_key(path)
+    if key is not None:
+        with _AUDIO_16K_LOCK:
+            hit = _AUDIO_16K.get(key)
+            if hit is not None:
+                _AUDIO_16K.move_to_end(key)
+                return hit
     import whisperx  # noqa: PLC0415
 
     try:
-        return whisperx.load_audio(path)
+        audio = whisperx.load_audio(path)
     except Exception as failed:
         raise _machinery_fault(f"decoding {path!r} through ffmpeg", failed) from failed
+    if key is not None:
+        with _AUDIO_16K_LOCK:
+            _AUDIO_16K[key] = audio
+            while len(_AUDIO_16K) > _EMISSION_CACHE_SIZE:
+                _AUDIO_16K.popitem(last=False)
+    return audio
 
 
 def log_probs_like(original: Any, computed: Any) -> Any:

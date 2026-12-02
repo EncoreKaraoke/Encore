@@ -85,6 +85,15 @@ def test_a_stem_uses_the_agreed_sample_format_and_level() -> None:
     assert argv[argv.index("-compression_level") + 1] == str(DEFAULT_COMPRESSION_LEVEL)
 
 
+def test_the_default_level_is_5_in_the_encoder_and_the_config() -> None:
+    """Lossless at any level; 5 encodes ~45% faster than 8 for ~1% more bytes (#1754). The env still wins."""
+    from encore_worker.host.config import Config
+
+    assert DEFAULT_COMPRESSION_LEVEL == 5
+    assert Config.from_env({}).flac_level == 5
+    assert Config.from_env({"ENCORE_FLAC_LEVEL": "8"}).flac_level == 8
+
+
 def test_the_level_is_overridable() -> None:
     """A CPU-bound box should be able to trade size for time without editing this module."""
     argv = encode_stem_argv("in.wav", "out.flac", level=3)

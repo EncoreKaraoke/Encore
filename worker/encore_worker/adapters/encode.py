@@ -16,8 +16,9 @@ from collections.abc import Sequence
 
 from encore_worker.adapters.cli import ToolFailed, run
 
-#: The size/CPU knee, and what every existing published file was written with.
-DEFAULT_COMPRESSION_LEVEL = 8
+#: The size/CPU knee: lossless at every level, and 5 encoded a 230 s stem in 0.53 s against level 8's 0.95 s
+#: for 1% more bytes (#1754). Files written at 8 before still decode the same.
+DEFAULT_COMPRESSION_LEVEL = 5
 
 
 def ffmpeg_argv(

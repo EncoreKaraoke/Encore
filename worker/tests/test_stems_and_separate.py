@@ -100,6 +100,13 @@ def test_parallel_cpu_chunks_run_in_processes_never_demucs_threads() -> None:
     assert module(demucs_argv("/w/i.wav", "/w/o", device="cuda", jobs=4)) == "demucs.separate"
 
 
+def test_demucs_never_takes_a_random_shift() -> None:
+    """demucs's default `shifts=1` pads by a random offset, so one input gave new stems each run (#1748)."""
+    for device, jobs in (("cpu", 4), ("cpu", 1), ("cuda", 1)):
+        argv = demucs_argv("/w/i.wav", "/w/o", device=device, jobs=jobs)
+        assert argv[argv.index("--shifts") + 1] == "0"
+
+
 def test_job_count_is_never_below_one() -> None:
     """A zero would make demucs use no workers and hang rather than run single-threaded."""
     assert "-j" in demucs_argv("/w/i.wav", "/w/o", jobs=0)
@@ -568,6 +575,52 @@ def test_the_completion_reports_the_j_and_threads_this_job_ran_with() -> None:
 
 def test_torch_demucs_names_the_j_and_threads_it_runs() -> None:
     assert (TorchDemucs(jobs=4, threads=32).jobs, TorchDemucs(jobs=4, threads=32).threads) == (4, 32)
+
+
+def test_a_song_alone_and_one_beside_a_job_share_the_warm_child(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The warm key is (model, threads), not `-j`: the child keeps a pool per `-j`, so the 1-song / 2-song
+    switch (`-j 4` / `-j 2` at 16 threads on 32 cores) no longer respawns it (#1753). Threads still do."""
+    from encore_worker.adapters import demucs_warm
+
+    keys: list[tuple[str, ...]] = []
+
+    def warm(argv: list[str], *, key: tuple[str, ...], **_: object) -> bool:
+        keys.append(key)
+        return True
+
+    monkeypatch.setattr(demucs_warm, "separate", warm)
+    for jobs in (4, 2):
+        TorchDemucs(jobs=jobs, threads=16, warm=True).separate("/w/i.wav", "/w/o")
+    TorchDemucs(jobs=2, threads=8, warm=True).separate("/w/i.wav", "/w/o")
+    assert keys[0] == keys[1] == ("htdemucs", "16")
+    assert keys[2] == ("htdemucs", "8")
+
+
+def test_the_boot_starts_the_warm_child_on_enough_silence_for_every_pool_worker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The first song of the night was the cold one (#1753): the boot separates silence on the warm child,
+    with the separator's own `-j`, threads and key, long enough to give each of 4 workers a chunk."""
+    import wave
+
+    from encore_worker.adapters import demucs_warm, separate
+
+    seen: list[tuple[list[str], tuple[str, ...], dict[str, str], float]] = []
+
+    def warm(argv: list[str], *, key: tuple[str, ...], env: dict[str, str], **_: object) -> bool:
+        with wave.open(argv[-1]) as w:
+            seconds = w.getnframes() / w.getframerate()
+            assert any(w.readframes(4096)), "digital silence makes demucs assert; the clip is faint hiss"
+        seen.append((list(argv), key, dict(env), seconds))
+        return True
+
+    monkeypatch.setattr(demucs_warm, "separate", warm)
+    assert TorchDemucs(jobs=4, threads=16, warm=True).start_warm() is True
+    argv, key, env, seconds = seen[0]
+    assert argv[argv.index("-j") + 1] == "4" and key == ("htdemucs", "16") and env["OMP_NUM_THREADS"] == "16"
+    assert seconds == separate.WARM_START_SEC >= 4 * 7.8
+    assert TorchDemucs(jobs=4, threads=16, warm=False).start_warm() is False
+    assert len(seen) == 1, "warm off: nothing is started"
 
 
 async def test_an_abandoned_align_is_a_retryable_failure_not_a_no_lyrics_completion(
