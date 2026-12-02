@@ -1,19 +1,23 @@
-"""The song profile's numbers, pinned EXACTLY to what they were before Speed PR 2 (#1756) made them cheaper.
+"""The song profile's numbers, pinned to what they were before Speed PR 2 (#1756) made them cheaper.
 
 Key, loudness and vocal range are what rotation, On deck and the loudness pulldown read, and a faster rewrite
 must not move one of them by a bit. The signals are synthetic and seeded, so no recording is committed: a sung
-line with vibrato and a slide over a hum and a breath of noise, and a chord progression with a bass line. The
-expected values were read off main's implementation (`d3c54c15`) and are compared with `==`, never `approx`.
+line with vibrato and a slide over a hum and a breath of noise, and a chord progression with a bass line.
+
+Two kinds of check. The literals were read off main's implementation (`d3c54c15`) on aarch64 and hold to 1e-12
+on any machine, since x86_64 moves the last digit. Bit-exactness is held on the machine running the test:
+the batched pitch track against main's frame-by-frame math, and the threaded profile against its parts.
 """
 
 from __future__ import annotations
 
+import math
 import wave
 from pathlib import Path
 
 import numpy as np
 
-from encore_worker.domain.audio import key, loudness, profile, vocal_range
+from encore_worker.domain.audio import key, loudness, profile, vocal_range, wav
 
 RATE = 44100
 
@@ -91,22 +95,93 @@ GOLDEN: dict[str, object] = {
 }
 
 
-def test_the_vocal_range_is_exactly_mains(tmp_path: Path) -> None:
+def _close(got: object, want: object) -> bool:
+    """Equal, with floats to 1e-12: the literals were read on aarch64, and libm and SIMD paths move the
+    last digit on x86_64. Exactness on one machine is held by the reference tests below."""
+    if isinstance(want, float):
+        return isinstance(got, float) and math.isclose(got, want, rel_tol=1e-12)
+    if isinstance(want, dict):
+        return (
+            isinstance(got, dict) and got.keys() == want.keys() and all(_close(got[k], want[k]) for k in want)
+        )
+    if isinstance(want, list | tuple):
+        return (
+            isinstance(got, list | tuple)
+            and len(got) == len(want)
+            and all(_close(g, w) for g, w in zip(got, want, strict=True))
+        )
+    return got == want
+
+
+def test_the_vocal_range_is_mains(tmp_path: Path) -> None:
     got = vocal_range.summarize_wav(_write(tmp_path / "vocals.wav", _voice()))
-    assert got == GOLDEN["range"]
+    assert _close(got, GOLDEN["range"])
 
 
-def test_the_key_is_exactly_mains(tmp_path: Path) -> None:
+def test_the_key_is_mains(tmp_path: Path) -> None:
     samples = _band()
-    assert key.detect_key(samples, RATE) == GOLDEN["key"]
+    assert _close(key.detect_key(samples, RATE), GOLDEN["key"])
 
 
-def test_the_loudness_is_exactly_mains() -> None:
-    assert loudness.measure_lufs_samples(_band(), RATE) == GOLDEN["lufs"]
+def test_the_loudness_is_mains() -> None:
+    assert _close(loudness.measure_lufs_samples(_band(), RATE), GOLDEN["lufs"])
 
 
-def test_the_whole_profile_is_exactly_mains(tmp_path: Path) -> None:
+def test_the_whole_profile_is_mains(tmp_path: Path) -> None:
     built = profile.build_song_profile(
         _write(tmp_path / "no_vocals.wav", _band()), _write(tmp_path / "vocals.wav", _voice())
     )
-    assert built == GOLDEN["profile"]
+    assert _close(built, GOLDEN["profile"])
+
+
+def _mains_pitch_track(samples: np.ndarray, rate: int) -> list[tuple[float, float]]:
+    """main's (`d3c54c15`) tracker math, one frame at a time, kept here as the same-machine reference."""
+    n, hop = 2048, 512
+    min_lag = max(1, int(rate / 1100.0))
+    max_lag = min(n - 1, int(rate / 65.0))
+    out: list[tuple[float, float]] = []
+    for start in range(0, samples.size - n + 1, hop):
+        frame = samples[start : start + n]
+        frame = frame - frame.mean()
+        energy = float(np.dot(frame, frame))
+        if energy <= 0:
+            out.append((0.0, 0.0))
+            continue
+        size = 1 << (2 * n - 1).bit_length()
+        spec = np.fft.rfft(frame, size)
+        corr = np.fft.irfft(spec * np.conj(spec), size)[:n] / energy
+        window = corr[min_lag : max_lag + 1]
+        peak_idx = int(np.argmax(window))
+        lag: float = min_lag + peak_idx
+        clarity = float(window[peak_idx])
+        if 0 < lag < corr.size - 1:
+            i = int(lag)
+            a, b, c = corr[i - 1], corr[i], corr[i + 1]
+            denom = a - 2.0 * b + c
+            if denom != 0:
+                lag = lag + 0.5 * (a - c) / denom
+        out.append((0.0, 0.0) if lag <= 0 else (rate / lag, clarity))
+    return out
+
+
+def test_the_batched_pitch_track_is_mains_frame_by_frame_to_the_bit() -> None:
+    """On THIS machine, whatever it is: batching the forward FFT and threading must not move one bit."""
+    samples = _voice()
+    got = [(f.f0_hz, f.clarity) for f in vocal_range.extract_pitch_track(samples, RATE)]
+    assert got == _mains_pitch_track(samples, RATE)
+
+
+def test_the_profile_is_its_parts_to_the_bit(tmp_path: Path) -> None:
+    """The threaded profile equals its halves computed one after the other on the same machine."""
+    inst = _write(tmp_path / "no_vocals.wav", _band())
+    voc = _write(tmp_path / "vocals.wav", _voice())
+    samples, rate = wav.read_wav_mono(inst)
+    tonic, mode, confidence = key.detect_key(samples, rate)
+    want = {
+        "keyTonic": tonic,
+        "keyMode": mode,
+        "keyConfidence": confidence,
+        **vocal_range.summarize_wav(voc),
+        "loudnessLufs": loudness.measure_lufs_samples(samples, rate),
+    }
+    assert profile.build_song_profile(inst, voc) == want
