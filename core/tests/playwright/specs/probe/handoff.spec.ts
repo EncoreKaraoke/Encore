@@ -274,19 +274,17 @@ test('a natural end hands over with no failure flash over the Now singing card',
 test('a stale restart on your own new turn: its notice shows on top of the "Youâ€™re up" flood and never moves', async ({
 	world
 }) => {
-	// UNREACHABLE SINCE #1558: Restart is the singer's, in their own card, so Theo, whose held socket still shows Maya
-	// singing, has no Restart to tap, and a stale skip says nothing (IN-02 below). Rebuilding the stale-restart notice
-	// arm around a singer's own turn is follow-up work; it is recorded on the PR.
-	test.fixme(true, "#1558: a guest has no Restart on someone else's song, so the stale restart cannot be tapped");
+	// Restart is the singer's own (#1558, #1623): Theo sings two in a row, and taps Restart on his card for the first
+	// just as Maya's Skip starts his second. His socket is held, so the card still shows the song that ended.
 	const worker = await startFakeWorker(world);
 	try {
 		const maya = await world.openPhone('Maya');
 		const theo = await world.openPhone('Theo');
 		for (const q of ['caroline', 'believin']) await readySong(world, maya, q);
-		await queueReady(maya, 'caroline');
+		await queueReady(theo, 'caroline');
 		await queueReady(theo, 'believin');
 
-		// Theo's socket is held, so his strip still shows Maya's song when he taps skip on it.
+		// Theo's socket is held, so his card still shows his first song when he taps Restart on it.
 		let hold = false;
 		const held: (string | Buffer)[] = [];
 		let toTheo: ((m: string | Buffer) => void) | null = null;
@@ -300,6 +298,7 @@ test('a stale restart on your own new turn: its notice shows on top of the "Youâ
 		await expect(theo.locator(SEL.npStripTitle)).toContainText(/caroline/i, { timeout: 15_000 });
 
 		hold = true;
+		// Maya is a guest on Theo's song: the Queue sheet's Skip is everyone's.
 		await transportTap(maya, 'skip');
 		await expect(maya.locator(SEL.npStripTitle)).toContainText(/believin/i);
 		// A RESTART, not a skip: a stale skip on your own new turn says nothing (the IN-02 probe below), but a stale
