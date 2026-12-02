@@ -3040,7 +3040,8 @@ anything under it moves, which a moving backdrop makes true on every frame. So w
 drops its mask and every row at or past the outermost context rows dims to opacity 0.4 instead, so a row crossing
 the edge never flashes bright. All of it is inline, the fade included (and only when motion is allowed), so a still
 stage and the `/tv` stylesheet are exactly as before. The frame-drop probe
-`p31-song-colours-frames` measures 10 s of lyrics at 1920×1080 on Song colours against Black.
+`p31-song-colours-frames` measures lyrics at 1920×1080 in back-to-back pairs of 2.5 s windows, Black and Song
+colours, and judges the median of what Song colours adds within a pair.
 
 ### Behind the lyrics
 
