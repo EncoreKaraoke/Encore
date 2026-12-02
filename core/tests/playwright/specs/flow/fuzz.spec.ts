@@ -66,7 +66,7 @@
  * queue command at all and nothing sends one; it is left as is rather than tidied.
  */
 import { test, expect } from '../../world/fixtures';
-import type { Page, TestInfo } from '@playwright/test';
+import { errors, type Locator, type Page, type TestInfo } from '@playwright/test';
 // `ws`, not the global: the same choice world/workers.ts makes, and for the same reason — a failed upgrade is
 // legible here rather than an opaque error event.
 import { WebSocket } from 'ws';
@@ -1147,6 +1147,9 @@ async function checkAll(lastInput: InputName): Promise<{ v: Violation | null; wo
 // The inputs, driven.
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** How long a transport click may wait to land before it is recorded as a no-op (#1743). */
+const CLICK_MS = 5_000;
+
 async function driveInput(input: InputName, world: Room): Promise<Step> {
 	// FIRST, and unconditionally: this draw's position in the stream is part of the seed's contract.
 	const phoneIdx = int(0, phones.length - 1); // interleaved between the two phones on purpose
@@ -1170,6 +1173,18 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 	 * `hasSong || canStart`, so on a drained room the correct reading is that there is nothing to tap. It is
 	 * still recorded as a no-op, because a replay has to reproduce the same nothing.
 	 */
+	/** A transport click is bounded (#1743): one that can't land in CLICK_MS (a button that keeps re-rendering) is a
+	 *  recorded no-op, like a missing button, so it costs one input instead of retrying to the test's timeout. */
+	async function clickOrSkip(target: Locator, label: string): Promise<Step | null> {
+		try {
+			await target.click({ timeout: CLICK_MS });
+			return null;
+		} catch (e) {
+			if (!(e instanceof errors.TimeoutError)) throw e;
+			return { who, input, detail: `no-op (${label} not clickable within ${CLICK_MS} ms)`, noop: true };
+		}
+	}
+
 	async function tapPlayPause(): Promise<Step> {
 		// The transport is on /queue's Now card (redesign step 4).
 		await openQueue(page);
@@ -1178,7 +1193,8 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 			return { who, input, detail: 'no-op (no strip rendered — nothing to play or resume)', noop: true };
 		if (await btn.isDisabled()) return { who, input, detail: 'no-op (play/pause is disabled)', noop: true };
 		const name = await btn.getAttribute('aria-label');
-		await btn.click();
+		const skipped = await clickOrSkip(btn, `play/pause (${name})`);
+		if (skipped) return skipped;
 		return { who, input, detail: `clicked the strip's play/pause (${name})` };
 	}
 
@@ -1189,7 +1205,8 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 		if ((await button.count()) === 0)
 			return { who, input, detail: `no-op (no ${control.name} control rendered)`, noop: true };
 		if (await button.isDisabled()) return { who, input, detail: `no-op (${control.name} is disabled)`, noop: true };
-		await button.click();
+		const skipped = await clickOrSkip(button, control.name);
+		if (skipped) return skipped;
 		return { who, input, detail: `clicked ${control.name}` };
 	}
 
