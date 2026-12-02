@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { DB } from './index';
+import { IN_CONTAINER } from '../in-container';
 import { eq } from 'drizzle-orm';
 import { queueEntries, playbackState } from './schema';
 
@@ -33,29 +34,48 @@ function findMigrationsDir(): string {
 /** Thrown at boot for a database made before the migration reset; it is left exactly as it was. */
 export class PreResetDatabaseError extends Error {}
 
+/** The refusal, naming a folder the reader can act on: inside a container the database's own path is the container's,
+ *  so it names the host side of the bind mount instead (docker/compose.yaml). */
+export function preResetMessage(dbFile: string | null, inContainer: boolean): string {
+	const folder = inContainer
+		? 'data/ at the root of your Encore checkout, or $ENCORE_DATA_VOLUME if you set it'
+		: dbFile
+			? dirname(dbFile)
+			: 'the data folder';
+	return (
+		`This database was made before Encore's migration reset, so this version can't open it. ` +
+		`Delete the data folder (${folder}) and start Encore again to begin fresh.`
+	);
+}
+
 /**
- * A database whose first applied migration is not this `0000_baseline` was made under the history before the reset
- * (docs/SERVER.md#schema-and-migrations). Refuse it before writing anything: drizzle orders by timestamp alone, so it would
- * otherwise replay `CREATE TABLE`s over its tables. Nothing is deleted; the message says how to start fresh.
+ * Only a database with no tables at all is fresh. One whose first applied migration is not this `0000_baseline`, or
+ * that has tables but no migration record, was made before the reset (docs/SERVER.md#schema-and-migrations). Refuse it
+ * before writing anything: drizzle orders by timestamp alone, so it would otherwise replay `CREATE TABLE`s over its
+ * tables. Nothing is deleted; the message says how to start fresh.
  */
 function refusePreResetDatabase(db: DB, migrationsFolder: string): void {
 	const sqlite = db.$client;
-	const tracked = sqlite
-		.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '__drizzle_migrations'")
-		.get();
-	if (!tracked) return;
-	const first = sqlite.query('SELECT hash FROM __drizzle_migrations ORDER BY created_at, id LIMIT 1').get() as {
-		hash: string;
-	} | null;
-	if (!first || first.hash === readMigrationFiles({ migrationsFolder })[0]?.hash) return;
+	const tables = (
+		sqlite.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as {
+			name: string;
+		}[]
+	).map((t) => t.name);
+	const first = tables.includes('__drizzle_migrations')
+		? (sqlite.query('SELECT hash FROM __drizzle_migrations ORDER BY created_at, id LIMIT 1').get() as {
+				hash: string;
+			} | null)
+		: null;
+	if (
+		first
+			? first.hash === readMigrationFiles({ migrationsFolder })[0]?.hash
+			: tables.every((t) => t === '__drizzle_migrations')
+	)
+		return;
 	const main = (sqlite.query('PRAGMA database_list').all() as { name: string; file: string }[]).find(
 		(d) => d.name === 'main'
 	);
-	const folder = main?.file ? dirname(main.file) : 'the data folder';
-	throw new PreResetDatabaseError(
-		`This database was made before Encore's migration reset, so this version can't open it. ` +
-			`Delete the data folder (${folder}) and start Encore again to begin fresh.`
-	);
+	throw new PreResetDatabaseError(preResetMessage(main?.file || null, IN_CONTAINER));
 }
 
 /** Run pending migrations. Idempotent (drizzle tracks applied migrations). */

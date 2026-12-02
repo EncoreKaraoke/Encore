@@ -1390,10 +1390,13 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
   baseline builds the same tables, columns, defaults, indexes and foreign keys the old chain did. The backfills
   inside the old migrations went with them; a fresh database gets those values from the column defaults.
   - **Core refuses an old database and deletes nothing.** Before migrating, `runMigrations` reads
-    `__drizzle_migrations`. No table or no rows: a fresh database, migrated as usual. A first row whose hash is
-    this baseline's: migrated as usual. Anything else was made under the old history, and boot stops before
-    writing a byte with `PreResetDatabaseError`: "This database was made before Encore's migration reset, so
-    this version can't open it. Delete the data folder (`<path>`) and start Encore again to begin fresh."
+    `__drizzle_migrations`. No tables at all (an empty migrations table aside): a fresh database, migrated as
+    usual. A first row whose hash is this baseline's: migrated as usual. Anything else, including tables with no
+    migration record, was made under the old history, and boot stops before writing a byte with
+    `PreResetDatabaseError`: "This database was made before Encore's migration reset, so this version can't open
+    it. Delete the data folder (`<path>`) and start Encore again to begin fresh." `<path>` is the database's
+    folder; inside a container (`IN_CONTAINER`) that path is the container's, so it names the host side of the
+    bind mount instead: `data/` at the root of the checkout, or `$ENCORE_DATA_VOLUME` if it is set.
   - **Why it must refuse:** drizzle's migrator compares each migration's journal `when` with the newest
     `created_at` it recorded and never checks hashes, so an old database would either replay `CREATE TABLE`
     over its tables or skip the baseline and boot half-migrated. The baseline's `when` is later than 0030's,

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { openDb } from '$lib/server/db/index';
-import { PreResetDatabaseError, runMigrations } from '$lib/server/db/migrate';
+import { PreResetDatabaseError, preResetMessage, runMigrations } from '$lib/server/db/migrate';
 import * as schema from '$lib/server/db/schema';
 
 const DRIZZLE = join(import.meta.dir, '..', '..', '..', '..', 'drizzle');
@@ -96,4 +96,49 @@ test('a database from before the reset is refused with the way out, and left exa
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+// Tables but no migration record: an empty `__drizzle_migrations`, or none at all. Not fresh, so refused the same way.
+for (const [shape, setup] of [
+	[
+		'an empty migrations table',
+		'CREATE TABLE __drizzle_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, hash text NOT NULL, created_at numeric)'
+	],
+	['no migrations table', '']
+] as const) {
+	test(`a database with tables and ${shape} is refused, and left exactly as it was`, () => {
+		const dir = tempDir();
+		try {
+			const path = join(dir, 'encore.sqlite');
+			const old = openDb(path);
+			if (setup) old.sqlite.exec(setup);
+			old.sqlite.exec('CREATE TABLE rooms (id text PRIMARY KEY, code text NOT NULL)');
+			old.sqlite.exec("INSERT INTO rooms VALUES ('r1', 'ABCD')");
+			old.sqlite.close();
+			const before = sha(path);
+
+			const boot = openDb(path);
+			expect(() => runMigrations(boot.db)).toThrow(PreResetDatabaseError);
+			boot.sqlite.close();
+			expect(sha(path)).toBe(before);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+}
+
+test('an empty migrations table with no other table is still a fresh database', () => {
+	const { db, sqlite } = openDb(':memory:');
+	sqlite.exec(
+		'CREATE TABLE __drizzle_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, hash text NOT NULL, created_at numeric)'
+	);
+	runMigrations(db);
+	expect((sqlite.query('SELECT count(*) AS n FROM __drizzle_migrations').get() as { n: number }).n).toBeGreaterThan(0);
+});
+
+test('in a container the message names the host folder, not the container path', () => {
+	const inDocker = preResetMessage('/app/data/encore.sqlite', true);
+	expect(inDocker).not.toContain('/app/data');
+	expect(inDocker).toContain('data/ at the root of your Encore checkout, or $ENCORE_DATA_VOLUME if you set it');
+	expect(preResetMessage('/srv/encore/data/encore.sqlite', false)).toContain('(/srv/encore/data)');
 });
