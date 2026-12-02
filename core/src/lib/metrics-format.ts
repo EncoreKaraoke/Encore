@@ -198,16 +198,27 @@ export const score = (n: number | null): string => (n === null ? '—' : n.toFix
 
 /** `host` is an OPEN BAG, so an unexpected or absent key is skipped rather than thrown on. */
 const HOST_LABELS: Record<string, string> = {
-	accelerator: 'accelerator',
+	accelerator: 'hardware',
 	deviceName: 'gpu',
-	cpuCount: 'cpus',
-	platform: 'platform',
+	cpuCount: 'cpu cores',
+	platform: 'system',
 	python: 'python',
 	torch: 'torch',
-	contained: 'contained'
+	contained: 'runs in'
 };
+const PLATFORMS: Record<string, string> = { linux: 'Linux', darwin: 'macOS', win32: 'Windows' };
+/** In words, never the raw reading: `contained false` says nothing, so it is left out (#1652). */
+function hostValue(key: string, v: unknown): string {
+	if (v == null) return '';
+	if (key === 'contained') return v === true ? 'a container' : '';
+	if (key === 'accelerator') return DEVICE_LABELS[String(v)] ?? String(v);
+	if (key === 'platform') return PLATFORMS[String(v)] ?? String(v);
+	return String(v);
+}
 export function hostFacts(host: Record<string, unknown>): [string, string][] {
-	return labelled(HOST_LABELS, host);
+	return Object.entries(HOST_LABELS)
+		.map(([key, label]): [string, string] => [label, hostValue(key, host[key])])
+		.filter(([, value]) => value !== '');
 }
 
 /** The worker's resolved profile, in the same words the attempt rows use (`FACT_LABELS`). */
@@ -232,18 +243,15 @@ export function workerFacts(
 	if (profile?.device != null) delete box.accelerator;
 	const handSet = Array.isArray(profile?.handSet) ? (profile.handSet as string[]) : null;
 	const resolved = Object.fromEntries(
-		Object.entries(profile ?? {}).map(([k, v]) => [k, typeof v === 'boolean' ? (v ? 'on' : 'off') : v])
+		Object.entries(profile ?? {}).map(([k, v]) => [
+			k,
+			typeof v === 'boolean' ? (v ? 'on' : 'off') : k === 'device' ? (DEVICE_LABELS[String(v)] ?? v) : v
+		])
 	);
 	const settings = Object.entries(PROFILE_LABELS)
 		.filter(([key]) => resolved[key] != null && resolved[key] !== '')
 		.map(([key, label]): [string, string] => [label, picked(key, String(resolved[key]), handSet)]);
-	return [...settings, ...labelled(HOST_LABELS, box)];
-}
-
-function labelled(labels: Record<string, string>, bag: Record<string, unknown>): [string, string][] {
-	return Object.entries(labels)
-		.map(([key, label]): [string, string] => [label, bag[key] == null ? '' : String(bag[key])])
-		.filter(([, value]) => value !== '');
+	return [...settings, ...hostFacts(box)];
 }
 
 /** Pick to ready as a multiple of the song's length, the way goal 2 states it ("0.62x"). */

@@ -647,6 +647,9 @@
 	}
 	.scroller {
 		overflow-x: auto;
+		/* A bar you can see, so a cut-off column reads as "more this way" (#1652). */
+		scrollbar-width: thin;
+		scrollbar-color: var(--role-rule) transparent;
 		/* Room for the sticky column's own background to cover what slides under it. */
 		margin: 0 -0.1rem;
 		/* The pair is a `local` cover over a `scroll` shadow: the cover travels with the content and hides the shadow exactly
@@ -655,6 +658,30 @@
 		background:
 			linear-gradient(to left, var(--card) 55%, transparent) right center / 1.5rem 100% no-repeat local,
 			linear-gradient(to left, var(--bg), transparent) right center / 1.25rem 100% no-repeat scroll;
+	}
+	/* Where scroll timelines run, the cut-off column itself fades out, and the fade goes once the table is at its end
+	   or fits (an inactive timeline leaves `--edge` at 0). */
+	@property --edge {
+		syntax: '<length>';
+		inherits: false;
+		initial-value: 0px;
+	}
+	@supports (animation-timeline: scroll()) {
+		.scroller {
+			background: none;
+			mask-image: linear-gradient(to left, transparent, #000 var(--edge));
+			animation: scroller-edge linear both;
+			animation-timeline: scroll(self inline);
+		}
+	}
+	@keyframes scroller-edge {
+		0%,
+		96% {
+			--edge: 3rem;
+		}
+		100% {
+			--edge: 0px;
+		}
 	}
 	/* The badge is a component, so the gap between a name and its qualifier belongs to the pairing here — a class handed
 	   to the Badge would be scoped to this file and reach nothing. */

@@ -168,11 +168,27 @@ test('modelFacts drops absent fields rather than printing an empty row', () => {
 
 test('hostFacts skips unknown and absent keys — `host` is an open bag', () => {
 	expect(hostFacts({ cpuCount: 8, platform: 'linux', somethingElse: 'ignored', torch: null })).toEqual([
-		['cpus', '8'],
-		['platform', 'linux']
+		['cpu cores', '8'],
+		['system', 'Linux']
 	]);
 	// A present-but-falsy value is NOT absent: 0 cpus is a reading, and dropping it would read as unmeasured.
-	expect(hostFacts({ cpuCount: 0 })).toEqual([['cpus', '0']]);
+	expect(hostFacts({ cpuCount: 0 })).toEqual([['cpu cores', '0']]);
+});
+
+test('hostFacts says the box in words: no raw `contained false` or `accelerator cpu` (#1652)', () => {
+	expect(hostFacts({ accelerator: 'cpu', contained: false, platform: 'darwin' })).toEqual([
+		['hardware', 'CPU'],
+		['system', 'macOS']
+	]);
+	expect(hostFacts({ accelerator: 'cuda', contained: true })).toEqual([
+		['hardware', 'NVIDIA GPU'],
+		['runs in', 'a container']
+	]);
+	// A reading it has no word for still shows, as read.
+	expect(hostFacts({ accelerator: 'rocm', platform: 'freebsd' })).toEqual([
+		['hardware', 'rocm'],
+		['system', 'freebsd']
+	]);
 });
 
 test('decidedLabel distinguishes a judged pick from one that fell through to metadata', () => {
