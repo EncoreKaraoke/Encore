@@ -3023,8 +3023,9 @@ Spectrum bars and oscilloscopes are deliberately ABSENT: the envelope is loudnes
 
 **A moving stage drops the lyric mask.** A software-rendered TV redraws the viewport's `mask-image` whenever
 anything under it moves, which a moving backdrop makes true on every frame. So with Song colours on, the viewport
-drops its mask and the two outermost context rows fade to opacity 0.4 instead, both as inline styles so the `/tv`
-stylesheet pays only for the opacity transition. The frame-drop probe
+drops its mask and every row at or past the outermost context rows dims to opacity 0.4 instead, so a row crossing
+the edge never flashes bright. All of it is inline, the fade included (and only when motion is allowed), so a still
+stage and the `/tv` stylesheet are exactly as before. The frame-drop probe
 `p31-song-colours-frames` measures 10 s of lyrics at 1920×1080 on Song colours against Black.
 
 ### Behind the lyrics

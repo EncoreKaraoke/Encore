@@ -21,6 +21,7 @@
 		type LyricsProvenance
 	} from './lyrics';
 	import { untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { drawPosition } from '$lib/playhead';
 	import { reelOffset as reelOffsetFor } from './reel-offset';
 	import type { WordsFit } from './TvWordsOnly.svelte';
@@ -113,6 +114,15 @@
 	}: Props = $props();
 
 	const FIX_WAIT_MAX_MS = 10_000;
+
+	/* A moving backdrop (proposal 31): every row at or past the outermost context row dims, so a row crossing the edge
+	   never flashes bright. Inline, with its fade only while the stage moves and motion is allowed, so a still stage
+	   and /tv's stylesheet are exactly as before. */
+	const reducedMotion = new MediaQuery('prefers-reduced-motion: reduce', false);
+	const edgeDim = (i: number) =>
+		moving &&
+		!fit &&
+		((linesBefore > 0 && i <= lineIdx - linesBefore) || (linesAfter > 0 && i >= lineIdx + linesAfter));
 
 	let fetched = $state<LyricsDoc | null>(null);
 	let loadedRef: string | undefined;
@@ -439,10 +449,9 @@
 							}
 						]}
 						style:--line-part={typeof l.part === 'string' ? (partColors.get(l.part) ?? null) : null}
-						style:opacity={moving &&
-						!fit &&
-						((linesBefore > 0 && i === lineIdx - linesBefore) || (linesAfter > 0 && i === lineIdx + linesAfter))
-							? 0.4
+						style:opacity={edgeDim(i) ? 0.4 : null}
+						style:transition={moving && !reducedMotion.current
+							? 'color var(--motion-base), opacity var(--motion-base)'
 							: null}
 					>
 						{#if opensChorus(i)}
@@ -837,9 +846,7 @@
 	   stepping instead of gliding, and `bounce` is the `steady` dot — the mark stays, only the movement goes. */
 	@media (prefers-reduced-motion: no-preference) {
 		.row {
-			transition:
-				color var(--motion-base),
-				opacity var(--motion-base);
+			transition: color var(--motion-base) ease;
 		}
 		/* The outline, the shadow and the halo cross-fade with the colour, so a word finishing hands off to the sung style
 		   with nothing popping (#1572). One way only: a word STARTING drops them at once (`.word.active` below), or the

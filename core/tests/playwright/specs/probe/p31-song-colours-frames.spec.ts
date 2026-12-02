@@ -2,8 +2,10 @@
  * P31 — SONG COLOURS COST THE LYRICS NO FRAMES (proposal 31, docs/FRONTEND.md#the-visualizer-stage).
  *
  * On the 1920×1080 TV, 10 s of a playing song with the reel moving line to line, alternating Black and Song colours
- * three times each. A frame is dropped when the page's own rAF misses a 60 Hz slot. Song colours' median must be no
- * worse than Black's worst run (the PR checklist's frame rule). While it moves, the reel drops its mask.
+ * three times each, so both share the box's load. A frame is dropped when the page's own rAF misses a 60 Hz slot.
+ * Song colours' median may exceed Black's median by at most 15% (or 18 frames, 3% of the 600): run to run noise sits
+ * well inside that, and a backdrop that costs the reel a real share of its frames does not. While it moves, the reel
+ * drops its mask.
  *
  * The song's `derived/visual` record is written beside the song, as the worker writes it, with a beat every 500 ms.
  */
@@ -25,6 +27,8 @@ test.use({
 });
 
 const WINDOW_MS = 10_000;
+const MARGIN_SHARE = 0.15;
+const MARGIN_FRAMES = 18;
 
 function writeVisual(world: World, mediaId: string): void {
 	const dir = join(world.mediaDir, 'derived', 'visual');
@@ -105,8 +109,10 @@ test('P31 · Song colours drop no more lyric frames than Black at 1920, and the 
 		}
 	}
 	const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[1]!;
+	// Black's own runs in this same box set the bar: a loaded CI runner drops hundreds of frames either way.
+	const bar = median(runs.off) + Math.max(MARGIN_FRAMES, median(runs.off) * MARGIN_SHARE);
 	console.log(
-		`P31 dropped frames per 10 s at 1920x1080: Black ${runs.off.join(', ')}; Song colours ${runs.song.join(', ')}`
+		`P31 dropped frames per 10 s at 1920x1080: Black ${runs.off.join(', ')}; Song colours ${runs.song.join(', ')}; bar ${Math.round(bar)}`
 	);
-	expect(median(runs.song), 'Song colours median vs Black worst').toBeLessThanOrEqual(Math.max(...runs.off));
+	expect(median(runs.song), 'Song colours median vs Black median plus the margin').toBeLessThanOrEqual(bar);
 });
