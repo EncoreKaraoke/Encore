@@ -9,18 +9,20 @@ import type { Page, TestInfo } from '@playwright/test';
 
 const NO_FADE = '.lyrics .viewport{mask-image:none!important;-webkit-mask-image:none!important}';
 
-/** Frames dropped per 2.6 s window, off the rAF cadence, the windows alternating with and without the fade so
- *  the host's own load falls on both alike. */
+/** Frames dropped per 0.65 s window, off the rAF cadence, in back-to-back pairs of one window with the fade and one
+ *  without, the order flipping each pair. A host's load burst lasts seconds, so it lands on both halves of a pair
+ *  alike (#1615). */
 const dropped = (tv: Page) =>
 	tv.evaluate(async (noFade) => {
 		const out = { fade: [] as number[], none: [] as number[] };
 		const off = Object.assign(document.createElement('style'), { textContent: noFade });
-		for (let w = 0; w < 6; w++) {
-			if (w % 2) document.head.append(off);
+		for (let w = 0; w < 24; w++) {
+			const bare = w % 4 === 1 || w % 4 === 2;
+			if (bare) document.head.append(off);
 			else off.remove();
 			let last = 0;
 			let miss = 0;
-			const end = performance.now() + 2600;
+			const end = performance.now() + 650;
 			await new Promise<void>((done) => {
 				const tick = (t: number) => {
 					if (last) miss += Math.max(0, Math.round((t - last) / (1000 / 60)) - 1);
@@ -30,7 +32,7 @@ const dropped = (tv: Page) =>
 				};
 				requestAnimationFrame(tick);
 			});
-			(w % 2 ? out.none : out.fade).push(miss);
+			(bare ? out.none : out.fade).push(miss);
 		}
 		off.remove();
 		return out;
@@ -91,12 +93,14 @@ test('#1068 · the lyrics edge fade drops no frames in software rendering, and t
 		// are left out of both.
 		await tv.waitForTimeout(5_000);
 		const { fade, none } = await dropped(tv);
-		const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-		const report = `dropped per 2.6 s: fade ${fade.join('/')} · no fade ${none.join('/')}`;
+		const report = `dropped per 0.65 s, in pairs: fade ${fade.join('/')} · no fade ${none.join('/')}`;
 		testInfo.annotations.push({ type: 'frames', description: report });
 		console.log(`#1068 ${report}`);
-		// Slack for a loaded host, which drops frames either way; main's fade dropped ~50 a window over none.
-		expect(sum(fade), report).toBeLessThanOrEqual(sum(none) * 1.3 + 6);
+		// The median of what the fade adds within a pair. Its cost is in every window (main's dropped ~12 in each),
+		// while a burst lands in a few pairs and on both halves, so totals let one burst decide (#1615).
+		const added = fade.map((f, i) => f - none[i]!).sort((a, b) => a - b);
+		const median = (added[5]! + added[6]!) / 2;
+		expect(median, `${report}; added per pair ${added.join(',')}`).toBeLessThanOrEqual(3);
 	} finally {
 		await worker.stop();
 	}
