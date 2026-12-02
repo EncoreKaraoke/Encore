@@ -231,6 +231,22 @@ def test_it_downmixes_stereo_to_mono(tmp_path: Path) -> None:
     assert float(np.max(np.abs(samples))) < 0.01
 
 
+def test_the_16_bit_stereo_fast_path_is_the_general_downmix_bit_for_bit(tmp_path: Path) -> None:
+    """#1756: `(l + r) / 65536` in integers must be the same float64 as averaging the two scaled channels."""
+    rng = np.random.default_rng(5)
+    pcm = rng.integers(-32768, 32768, size=(RATE, 2)).astype("<i2")
+    path = tmp_path / "s.wav"
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(pcm.tobytes())
+    samples, _rate = wav.read_wav_mono(str(path))
+    general = (pcm.astype(np.float64) / 32768.0).mean(axis=1)
+    assert np.array_equal(samples, general)
+    assert wav.pcm16_stereo_rate(str(path)) == RATE
+
+
 def test_a_header_read_needs_no_decode(tmp_path: Path) -> None:
     path = write_wav(tmp_path / "a.wav", tone([440.0], seconds=1.0))
     assert wav.wav_frame_length(path) == (RATE, RATE)

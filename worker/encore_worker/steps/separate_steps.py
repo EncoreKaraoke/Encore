@@ -13,6 +13,8 @@ import json
 import os
 from collections.abc import Mapping
 
+import numpy as np
+
 from encore_worker.adapters import cli
 from encore_worker.adapters import separate as sep
 from encore_worker.adapters.encode import EncodeFailed, FfmpegEncoder
@@ -35,6 +37,9 @@ from encore_worker.steps.records import AudioRef, JobRef, PublishedStems
 VISUAL_WAIT_SEC = 2.0
 #: The thumbnail fetch's own bound, so a stalled host also frees its thread soon after.
 THUMBNAIL_TIMEOUT_SEC = 3.0
+
+#: What `_encode` leaves in job scratch: instrumental, vocals, guide mix, and why there is no guide mix.
+_Staged = tuple[str, str | None, str | None, str | None]
 
 
 class SeparateStepsImpl:
@@ -67,6 +72,8 @@ class SeparateStepsImpl:
         self._publish_ext = publish_stem_format or config.publish_stem_format
         #: Song colours' measurement for this job, once started (`_start_visual`).
         self._visual: asyncio.Task[str] | None = None
+        #: The publish encodes for this job, once started (`_start_encodes`).
+        self._encoding: asyncio.Task[_Staged] | None = None
 
     async def acquire_audio(self, job: JobRef) -> AudioRef:
         """Identical to align's, by delegation. See the module docstring for why not inheritance."""
@@ -127,70 +134,52 @@ class SeparateStepsImpl:
         """The `songProfile` artifact: key from the instrumental, vocal range from the vocals.
 
         ALWAYS returns the full wire shape and NEVER raises (docs/arch/05-worker.md §3). Measured on the
-        SCRATCH stems, so it must run before publication re-encodes them.
+        SCRATCH stems. The publish encodes start first and run beside it (#1756): they read the same WAVs and
+        write only new files, so neither waits on the other. The instrumental is decoded once, for both the
+        profile and song colours.
         """
-        self._start_visual(job, audio)  # beside the profile and the encodes, so ready never waits on it
+        self._start_encodes(job, audio)
+        try:
+            decoded: tuple[np.ndarray, int] | None = await asyncio.to_thread(wav.read_wav_mono, audio.path)
+        except Exception:  # noqa: BLE001 - each reader below degrades on its own, as before
+            decoded = None
+        self._start_visual(job, audio, decoded)  # beside the profile and the encodes, so ready never waits
         return await asyncio.to_thread(
             audio_profile.build_song_profile,
             audio.path,
             audio.vocals_path,
             job.media_id,
             log=lambda *a, **k: None,  # the decision trail is the operator surface, not stdout
+            instrumental=decoded,
         )
 
     async def publish_stems(self, job: JobRef, audio: AudioRef) -> PublishedStems:
         """Encode the scratch stems to the published format and place them at core's keys.
 
-        ORDER MATTERS: ownership FIRST, then encode into scratch, then place, so a failure halfway leaves the
-        store untouched. The guide mix is built from the ENCODED stems, so what the TV splits is byte-wise
-        what it would get from the two files (docs/arch/05-worker.md §4).
+        ORDER MATTERS: ownership is confirmed before anything is PLACED, so a failure halfway leaves the store
+        untouched. The encodes themselves write only job scratch, so `measure_profile` starts them early.
         """
+        encoding = self._start_encodes(job, audio)  # started by `measure_profile`, or here on a resumed job
         if not await self._out.confirm_ownership(job.job_id):
             raise NotOurJob(self._out.explain_ownership(job.job_id))
 
-        work = self._work(job)
         ext = self._publish_ext
         # Song colours, started by `measure_profile` (or here, when a resumed job skipped it).
         visual = self._start_visual(job, audio)
-        # The two encodes are independent, so they run AT ONCE: each is one single-threaded ffmpeg, and this
-        # publish took 1.7 s instead of 4.1 s on a 240 s song (32-core aarch64 CPU).
-        encodes = [
-            asyncio.to_thread(
-                self._encoder.stem, audio.path, os.path.join(work, f"publish-instrumental.{ext}")
+        # Taken, then forgotten: placing MOVES these files, so a retried publish must encode afresh.
+        self._encoding = None
+        staged_instrumental, staged_vocals, staged_guide, guide_failed = await encoding
+        if guide_failed is not None:
+            # On the same decision trail align uses, so "why is there no guide mix" is answerable from
+            # the job row rather than only from a process log.
+            await self._out.state(
+                job.job_id,
+                "publish",
+                1,
+                "degraded",
+                f"guide mix unavailable, publishing stems only: {guide_failed}",
+                None,
             )
-        ]
-        if audio.vocals_path:
-            encodes.append(
-                asyncio.to_thread(
-                    self._encoder.stem, audio.vocals_path, os.path.join(work, f"publish-vocals.{ext}")
-                )
-            )
-        staged = await asyncio.gather(*encodes)
-        staged_instrumental = staged[0]
-        staged_vocals = staged[1] if len(staged) > 1 else None
-
-        # Built before anything is placed, and best-effort: refusing the whole publication over an optional
-        # artifact would throw away a completed separation (`PublishedStems.guide_mix`).
-        staged_guide: str | None = None
-        if staged_vocals is not None:
-            try:
-                staged_guide = await asyncio.to_thread(
-                    self._encoder.guide_mix,
-                    staged_instrumental,
-                    staged_vocals,
-                    os.path.join(work, f"publish-guidemix.{ext}"),
-                )
-            except EncodeFailed as exc:
-                # On the same decision trail align uses, so "why is there no guide mix" is answerable from
-                # the job row rather than only from a process log.
-                await self._out.state(
-                    job.job_id,
-                    "publish",
-                    1,
-                    "degraded",
-                    f"guide mix unavailable, publishing stems only: {exc}",
-                    None,
-                )
 
         # A re-separation publishes under its own names: the stems it replaces play until core swaps.
         tag = _output_tag(job)
@@ -219,24 +208,78 @@ class SeparateStepsImpl:
             threads=getattr(self._sep, "threads", None) or None,
         )
 
-    def _start_visual(self, job: JobRef, audio: AudioRef) -> asyncio.Task[str]:
+    def _start_encodes(self, job: JobRef, audio: AudioRef) -> asyncio.Task[_Staged]:
+        """The publish encodes, started once per job and awaited by `publish_stems`."""
+        if self._encoding is None:
+            self._encoding = asyncio.create_task(self._encode(job, audio))
+            # Read even when a lost lease means publish never awaits it, so no error goes unretrieved.
+            self._encoding.add_done_callback(lambda done: done.cancelled() or done.exception())
+        return self._encoding
+
+    async def _encode(self, job: JobRef, audio: AudioRef) -> _Staged:
+        """Both stems, and the guide mix, into job scratch: `(instrumental, vocals, guide, why no guide)`.
+
+        All at once: each is one single-threaded ffmpeg. The guide mix is built from the scratch WAVs beside
+        the stems when they are 16-bit stereo at one rate, where their samples are exactly what the FLACs
+        decode to; otherwise (bs-roformer's float32) from the encoded stems once they exist, as it always was.
+        docs/arch/05-worker.md §4.
+        """
+        work = self._work(job)
+        ext = self._publish_ext
+        guide_out = os.path.join(work, f"publish-guidemix.{ext}")
+        inst_out = os.path.join(work, f"publish-instrumental.{ext}")
+        encodes = [asyncio.to_thread(self._encoder.stem, audio.path, inst_out)]
+        if audio.vocals_path is None:
+            return (await asyncio.gather(*encodes))[0], None, None, None
+        encodes.append(
+            asyncio.to_thread(
+                self._encoder.stem, audio.vocals_path, os.path.join(work, f"publish-vocals.{ext}")
+            )
+        )
+        rate = wav.pcm16_stereo_rate(audio.path)
+        if rate is not None and rate == wav.pcm16_stereo_rate(audio.vocals_path):
+            staged, (guide, why) = await asyncio.gather(
+                asyncio.gather(*encodes),
+                asyncio.to_thread(self._guide, audio.path, audio.vocals_path, guide_out),
+            )
+            return staged[0], staged[1], guide, why
+        instrumental, vocals = await asyncio.gather(*encodes)
+        guide, why = await asyncio.to_thread(self._guide, instrumental, vocals, guide_out)
+        return instrumental, vocals, guide, why
+
+    def _guide(self, instrumental: str, vocals: str, out_path: str) -> tuple[str | None, str | None]:
+        """The guide mix, or why not. Best-effort: refusing the whole publication over an optional artifact
+        would throw away a completed separation (`PublishedStems.guide_mix`)."""
+        try:
+            return self._encoder.guide_mix(instrumental, vocals, out_path), None
+        except EncodeFailed as exc:
+            return None, str(exc)
+
+    def _start_visual(
+        self, job: JobRef, audio: AudioRef, decoded: tuple[np.ndarray, int] | None = None
+    ) -> asyncio.Task[str]:
         """Song colours' measurement, started once per job and read by `publish_stems`.
 
         Started with the profile: the profile and the encodes together outlast it, so ready never waits.
+        `decoded` is the instrumental `measure_profile` already read, so the file is decoded once.
         """
         if self._visual is None:
             work = self._work(job)
-            self._visual = asyncio.create_task(asyncio.to_thread(self._measure_visual, job, audio.path, work))
+            self._visual = asyncio.create_task(
+                asyncio.to_thread(self._measure_visual, job, audio.path, work, decoded)
+            )
             # Read even when a failed publish never awaits it, so no error goes unretrieved.
             self._visual.add_done_callback(lambda done: done.cancelled() or done.exception())
         return self._visual
 
-    def _measure_visual(self, job: JobRef, instrumental: str, work: str) -> str:
+    def _measure_visual(
+        self, job: JobRef, instrumental: str, work: str, decoded: tuple[np.ndarray, int] | None = None
+    ) -> str:
         """`derived/visual`'s record for this song, written into scratch; its path. Runs in a thread.
 
         The palette comes from the song's YouTube thumbnail; offline, or for a library file, there is none.
         """
-        samples, rate = wav.read_wav_mono(instrumental)
+        samples, rate = decoded if decoded is not None else wav.read_wav_mono(instrumental)
         url = None if self._cfg.offline else cli.thumbnail_url(video_step.watch_url(job) or "")
         thumb = None
         if url:

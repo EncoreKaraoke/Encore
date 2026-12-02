@@ -8,9 +8,11 @@ band, the clarity knife and the hop's single source of truth: `docs/arch/05-work
 from __future__ import annotations
 
 import math
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 
 from encore_worker.domain.audio.wav import read_wav_mono
 
@@ -43,43 +45,57 @@ class PitchFrame:
     clarity: float = 0.0
 
 
+#: Frames per batched forward FFT, and threads over the blocks. Only the forward FFT batches bit-identically,
+#: and the per-frame rest holds the GIL, so a third thread measured slower (#1756, docs/arch/05-worker.md §3).
+_BLOCK_FRAMES = 512
+_THREADS = 2
+
+
 def _detect_f0(frame: np.ndarray, sample_rate: int) -> tuple[float, float]:
     """Normalised-autocorrelation f0 for one frame → (f0_hz, clarity 0..1), or (0, 0) when the frame is
     too short or has no periodic peak. Why clarity is loudness-independent: docs/arch/05-worker.md §3.1."""
-    n = frame.size
+    return _detect_block(frame[np.newaxis, :], sample_rate)[0]
+
+
+def _detect_block(frames: np.ndarray, sample_rate: int) -> list[tuple[float, float]]:
+    """`_detect_f0` for each row of `frames`, the forward FFT done for the whole block at once."""
+    n = frames.shape[1]
     min_lag = max(1, int(sample_rate / _FMAX_HZ))
     max_lag = min(n - 1, int(sample_rate / _FMIN_HZ))
     if max_lag <= min_lag:
-        return 0.0, 0.0
+        return [(0.0, 0.0)] * len(frames)
 
-    frame = frame - frame.mean()  # DC removed, or a small offset masquerades as period-0 energy
-    energy = float(np.dot(frame, frame))
-    if energy <= 0:
-        return 0.0, 0.0
-
+    # DC removed, or a small offset masquerades as period-0 energy.
+    centered = frames - frames.mean(axis=1)[:, np.newaxis]
     # rfft, NOT `np.correlate(mode="full")`, and zero-padded against circular wrap:
     # docs/arch/05-worker.md §3.1 has the measurement and the reason.
     size = 1 << (2 * n - 1).bit_length()
-    spec = np.fft.rfft(frame, size)
-    corr = np.fft.irfft(spec * np.conj(spec), size)[:n] / energy
+    specs = np.fft.rfft(centered, size, axis=1)
+    found: list[tuple[float, float]] = []
+    for frame, spec in zip(centered, specs, strict=True):
+        energy = float(np.dot(frame, frame))
+        if energy <= 0:
+            found.append((0.0, 0.0))
+            continue
+        corr = np.fft.irfft(spec * np.conj(spec), size)[:n] / energy
 
-    window = corr[min_lag : max_lag + 1]
-    if window.size == 0:
-        return 0.0, 0.0
-    peak_idx = int(np.argmax(window))
-    lag = min_lag + peak_idx
-    clarity = float(window[peak_idx])
+        window = corr[min_lag : max_lag + 1]
+        if window.size == 0:
+            found.append((0.0, 0.0))
+            continue
+        peak_idx = int(np.argmax(window))
+        lag = min_lag + peak_idx
+        clarity = float(window[peak_idx])
 
-    # Sub-sample lag, or a 220 Hz tone quantises into a neighbouring semitone.
-    if 0 < lag < corr.size - 1:
-        a, b, c = corr[lag - 1], corr[lag], corr[lag + 1]
-        denom = a - 2.0 * b + c
-        if denom != 0:
-            lag = lag + 0.5 * (a - c) / denom
+        # Sub-sample lag, or a 220 Hz tone quantises into a neighbouring semitone.
+        if 0 < lag < corr.size - 1:
+            a, b, c = corr[lag - 1], corr[lag], corr[lag + 1]
+            denom = a - 2.0 * b + c
+            if denom != 0:
+                lag = lag + 0.5 * (a - c) / denom
 
-    if lag <= 0:
-        return 0.0, 0.0
-    return sample_rate / lag, clarity
+        found.append((0.0, 0.0) if lag <= 0 else (sample_rate / lag, clarity))
+    return found
 
 
 def extract_pitch_track(
@@ -94,9 +110,12 @@ def extract_pitch_track(
     frames: list[PitchFrame] = []
     if x.size < frame:
         return frames
-    for start in range(0, x.size - frame + 1, hop):
-        seg = x[start : start + frame]
-        f0, clarity = _detect_f0(seg, sample_rate)
+    view = sliding_window_view(x, frame)[::hop]  # row i starts at i * hop, a view and never a copy
+    blocks = [view[i : i + _BLOCK_FRAMES] for i in range(0, len(view), _BLOCK_FRAMES)]
+    with ThreadPoolExecutor(_THREADS) as pool:
+        detected = [f for block in pool.map(lambda b: _detect_block(b, sample_rate), blocks) for f in block]
+    for i, (f0, clarity) in enumerate(detected):
+        start = i * hop
         voiced = clarity >= _CLARITY_THRESHOLD and _FMIN_HZ <= f0 <= _FMAX_HZ
         midi = hz_to_midi(f0) if f0 > 0 else 0.0
         frames.append(

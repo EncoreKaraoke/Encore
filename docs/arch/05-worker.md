@@ -336,7 +336,20 @@ PCM WAV in scratch at this point, before it is encoded.
 
 These three modules are **ported verbatim** from the worker this replaced — algorithm, constants and
 comments unchanged on purpose — because they are measured numeric behaviours, so a rewrite would risk
-changing what the library records while looking like a refactor. The raw-stem reader accepts WAV or FLAC,
+changing what the library records while looking like a refactor. Speed PR 2 (#1756) changed how they run and
+not one number they return, pinned exactly by `tests/test_profile_golden.py` and checked byte for byte on three
+real songs:
+- the pitch track batches each 512-frame block's forward FFT and runs blocks on two threads. Only the forward
+  FFT, because numpy's batched rfft is bit-identical to one frame at a time while its batched complex multiply
+  and irfft are not.
+- a 16-bit stereo stem is downmixed in integers, `(l + r) / 65536`, which is the same float64 as averaging the
+  two scaled channels.
+- the vocals half runs on its own thread beside the instrumental's key and loudness, and the instrumental is
+  decoded once for the profile and song colours together.
+
+With the encodes beside it (§4), the stems job's whole post-separation stretch fell by half or more on three
+3.5-4 minute songs: from 4.7-7.1 s to 1.9-3.5 s, on a shared 32-core box whose load moved both numbers. The
+profile is now the stretch's critical path, and the encodes finish under it. The raw-stem reader accepts WAV or FLAC,
 whichever the separator declared; WAV stays on the stdlib so the module is importable on a box carrying
 nothing but numpy, which is exactly what the unit suite runs on.
 
@@ -367,6 +380,11 @@ below one LSB (`1/32768`) carries no measurable programme level — the meter wo
 or report an absurd −70-something LUFS. A gated measurement over near-silence can also return `-inf` or
 `nan`, which is unmeasurable rather than a level, so only a finite number is accepted. Typical mastered music
 lands between −8 and −20 LUFS.
+
+The meter is called as it is, and that is measured rather than overlooked (#1756). Almost all of its cost
+(≈0.2 s on a 4-minute stem) is the K-weighting filter, which cannot change without changing the level. A
+replay of its gating that skipped the input copy and the repeated squaring was bit-identical but saved only
+≈25 ms, so it was not kept. Loudness runs beside the vocal range, off the profile's critical path.
 
 The meter takes **samples a caller has already decoded**, which exists so the profile builder can decode the
 instrumental once and hand the same array to both key detection and the meter. It used to call the path form,
@@ -484,6 +502,21 @@ different sample. It is named `-guidemix` and not `-mix` because nothing in it i
 format is lossless for a reason that is about **sync** rather than quality — a lossy container with encoder
 pre-roll (AAC-in-m4a priming samples) shifts the vocals relative to the instrumental, and the two must stay
 sample-aligned.
+
+**Where the guide mix is built from (reversed in #1756).**
+- **Before:** it was built from the **encoded** stems, after both FLACs were written, so that what the TV splits
+  is byte for byte what the two files give.
+- **Now:** when both scratch stems are **16-bit stereo PCM WAV at one rate** (`wav.pcm16_stereo_rate`), it is
+  built from them directly, at the same time as the two stem encodes.
+  - That is what demucs writes, and the FLAC encode is `s16`, stereo and lossless. So those WAVs hold exactly the
+    samples the FLACs decode to, and the guarantee holds unchanged.
+  - Measured on three real songs, the resulting guide mix is byte-identical to the old one.
+- **Anything else** (bs-roformer's float32 WAV, or a stem of another shape) is still built from the encoded stems
+  once they exist, because there the encode is where the samples become 16-bit.
+
+The encodes themselves start when `measure_profile` does, and run beside the profile: they read the same WAVs and
+write only job scratch. Ownership is still confirmed before anything is **placed**, so a lost lease leaves the
+store untouched; a retried publish encodes afresh, since placing moves the scratch files.
 
 The local store does three things more than a move, each of which was a real bug somewhere:
 
