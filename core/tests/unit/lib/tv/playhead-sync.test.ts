@@ -114,9 +114,8 @@ it('TvPlayer re-runs the seek effect on every playback:state via a tracked seekR
 	const effectCode = seekTrigger.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 	expect(effectCode).toContain('seekRev');
 	expect(src).toContain('seekRev?: number');
-	const page = read('src/routes/tv/+page.svelte');
-	expect(page).toContain('seekRev = e.rev');
-	expect(page).toContain('seekRev={seekRev}');
+	expect(read('src/lib/tv/tv-room.svelte.ts')).toContain('room.seekRev = e.rev');
+	expect(read('src/routes/tv/+page.svelte')).toContain('seekRev={room.seekRev}');
 });
 
 // The deletion guard: these keep the two-decoder guide from creeping back as an `if` somewhere in the player,

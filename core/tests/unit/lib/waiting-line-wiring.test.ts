@@ -10,6 +10,8 @@ import { at } from '$test';
  */
 
 const tv = readFileSync(at('src/routes/tv/+page.svelte'), 'utf8');
+// The TV's socket and room state (#1655).
+const tvRoom = readFileSync(at('src/lib/tv/tv-room.svelte.ts'), 'utf8');
 const lobby = readFileSync(at('src/lib/tv/TvLobby.svelte'), 'utf8');
 const layout = readFileSync(at('src/routes/(phone)/+layout.svelte'), 'utf8');
 const strip = readFileSync(at('src/lib/ui/NowPlayingStrip.svelte'), 'utf8');
@@ -42,10 +44,10 @@ test('the TV lobby counts only turns being made, and is handed the stuck line', 
 	expect(tv).toContain('stuck={stuck}');
 	expect(tv).toContain('const stuck = $derived(stuckTurnsLines(waiting, singerName));');
 	// The live statuses the fold reads: without them a no-maker turn classifies as cooking off the catalog.
-	expect(tv).toContain('(id) => liveStatus.get(id)');
+	expect(tv).toContain('(id) => room.liveStatus.get(id)');
 	// The room's maker verdict, read off every sync that carries it and folded in, so the lobby says it before a pick.
-	expect(tv).toContain('if (e.canMake !== undefined) canMake = e.canMake;');
-	expect(tv).toMatch(/\(id\) => liveStatus\.get\(id\),\s*canMake\s*\)/);
+	expect(tvRoom).toContain('if (e.canMake !== undefined) room.canMake = e.canMake;');
+	expect(tv).toMatch(/\(id\) => room\.liveStatus\.get\(id\),\s*room\.canMake\s*\)/);
 	// The count that called every unplayable turn "processing": `pending` is kept only for #978's overdue question.
 	expect(tv).not.toContain('pendingCount={pendingCount}');
 	expect(tv).not.toContain('pending.length');
@@ -53,7 +55,7 @@ test('the TV lobby counts only turns being made, and is handed the stuck line', 
 
 test('the TV adopts the first queue patch after a boot', () => {
 	// 0 let the rev-1 patch through unread, so the first song queued never reached the lobby.
-	expect(tv).toContain('getLastRev: () => -1');
+	expect(tvRoom).toContain('getLastRev: () => -1');
 });
 
 test('the lobby prints the stuck line in place of "this takes a minute"', () => {
@@ -88,16 +90,18 @@ test('the strip is worded by the same fold, and prints it where it wraps', () =>
 
 test('a TV that loads inside the window seeds the verdict the room already heard', () => {
 	// The sweep says `unservable` once; a TV opened later learns it from /api/library or keeps "this takes a minute".
-	expect(tv).toContain("fetch('/api/library')");
-	expect(tv).toContain('liveStatus = seedLiveStatus(liveStatus, j.processing ?? [], j.noMakerFailed ?? [], {');
-	expect(tv).toContain('void seedFromLibrary();');
+	expect(tvRoom).toContain("fetch('/api/library')");
+	expect(tvRoom).toContain(
+		'room.liveStatus = seedLiveStatus(room.liveStatus, j.processing ?? [], j.noMakerFailed ?? [], {'
+	);
+	expect(tvRoom).toContain('void seedFromLibrary();');
 	// A read a later re-connect overtook neither seeds nor clears the later read's heard-set (reconnect-heard.test.ts
 	// drives the phone's twin of this through a real socket).
-	expect(tv).toContain('const superseded = () => reconnect && heardSinceReconnect !== heard;');
-	expect(tv).toContain('if (j && !superseded())');
-	expect(tv).toContain('if (reconnect && !superseded()) heardSinceReconnect = null;');
+	expect(tvRoom).toContain('const superseded = () => reconnect && heardSinceReconnect !== heard;');
+	expect(tvRoom).toContain('if (j && !superseded())');
+	expect(tvRoom).toContain('if (reconnect && !superseded()) heardSinceReconnect = null;');
 	// And every queue sync drops the statuses of songs the room no longer holds (reconnect-seed.test.ts).
-	expect(tv).toContain('liveStatus = pruneLiveStatus(liveStatus, e.entries);');
+	expect(tvRoom).toContain('room.liveStatus = pruneLiveStatus(room.liveStatus, e.entries);');
 });
 
 test('a worker leaving and a reconnecting TV both reach the verdict a reload would give', () => {
@@ -106,5 +110,5 @@ test('a worker leaving and a reconnecting TV both reach the verdict a reload wou
 		'app.workerHub.workerLeft(() => releaseWorkerSocket(workerSockets, app.workers, workerId, ws));'
 	);
 	// A TV re-seeds from /api/library on a RE-connect, as the phone's link does (room-live-scar.test.ts).
-	expect(tv).toMatch(/if \(c && wasConnected\) \{[\s\S]{0,200}void seedFromLibrary\(true\);/);
+	expect(tvRoom).toMatch(/if \(c && wasConnected\) \{[\s\S]{0,200}void seedFromLibrary\(true\);/);
 });
