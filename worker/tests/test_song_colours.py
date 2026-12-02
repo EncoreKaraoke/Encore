@@ -181,6 +181,7 @@ async def test_a_stalled_thumbnail_host_never_holds_ready(
     assert ("visual", "failed", "not measured in time") in reporter.states
 
 
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not on PATH")
 async def test_a_measure_that_fails_after_the_wait_logs_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -208,6 +209,7 @@ async def test_a_measure_that_fails_after_the_wait_logs_nothing(
     assert reported == []
 
 
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not on PATH")
 async def test_a_store_that_times_out_is_not_called_unmeasured(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
