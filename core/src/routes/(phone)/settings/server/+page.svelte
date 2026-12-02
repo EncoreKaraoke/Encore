@@ -5,6 +5,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import { untrack } from 'svelte';
 	import Icon from '$lib/ui/Icon.svelte';
+	import InfoTip from '$lib/ui/InfoTip.svelte';
+	import { Badge } from '$lib/components/ui/badge';
 	import { resolve } from '$app/paths';
 	import SettingsScope from '$lib/ui/SettingsScope.svelte';
 	import SelectField from '$lib/ui/SelectField.svelte';
@@ -172,8 +174,6 @@
 	}
 
 	// The stored address is not offered again: a "Use" that changes nothing is a dead tap.
-	// A `<wbr>` after the fallback's `http://` gives a narrow card a break there, so it never splits the port.
-	const fallbackScheme = $derived(/^https?:\/\//.exec(data.joinOriginFallback)?.[0] ?? '');
 	const joinChoices = $derived((data.joinCandidates ?? []).filter((c) => c !== settings.global.joinOrigin));
 	function useJoinOrigin(origin: string) {
 		joinDraft = origin;
@@ -211,9 +211,7 @@
 					options={liveModelChoices}
 					pick={(v) => onglobal({ defaultModel: v })}
 				/>
-				{#if liveSlow}
-					<p class="warn">~45 minutes per song on CPU.</p>
-				{/if}
+				{#if liveSlow}<Badge variant="warn">Slow on CPU</Badge>{/if}
 			</div>
 
 			<div class="pick">
@@ -246,10 +244,9 @@
 					onValueChange={(v) => liveGlobal('maxProcessesPerSinger', v)}
 					onValueCommit={(v) => onglobal({ maxProcessesPerSinger: v })}
 				/>
-				<Field.Description>
-					A guest can start this many karaoke jobs at a time; finished songs free a slot straight away. Nothing stops
-					one phone tapping Sing down a whole page of results, and each tap is a 1–2 minute job for your workers.
-				</Field.Description>
+				<InfoTip
+					text="A guest can start this many karaoke jobs at a time, and a finished song frees its slot. Each is a 1–2 minute job for your workers."
+				/>
 			</div>
 		</div>
 	</section>
@@ -268,9 +265,7 @@
 						<option value={model.id}>{model.label} · {model.params}</option>
 					{/each}
 				</NativeSelect>
-				{#if asrSlow}
-					<p class="warn">Needs real memory, and minutes more per song on CPU.</p>
-				{/if}
+				{#if asrSlow}<Badge variant="warn">Slow on CPU</Badge>{/if}
 			</div>
 
 			<div class="pick">
@@ -307,15 +302,10 @@
 					autocomplete="off"
 					spellcheck="false"
 					placeholder={data.joinOriginFallback}
-					aria-describedby="join-origin-hint"
 					aria-invalid={joinError ? 'true' : undefined}
 					bind:value={joinDraft}
 					onchange={commitJoinOrigin}
 				/>
-				<Field.Description id="join-origin-hint"
-					>Empty means <strong>{fallbackScheme}<wbr />{data.joinOriginFallback.slice(fallbackScheme.length)}</strong
-					>.</Field.Description
-				>
 				{#if joinError}<p class="err" role="alert">{joinError}</p>{/if}
 				{#if joinUnreachable}
 					<p class="warn">{UNREACHABLE_JOIN}</p>
@@ -342,7 +332,7 @@
 							<Icon name={advancedOpen ? 'chevron-down' : 'chevron-right'} />
 							Advanced
 							<span class="disclose-now">
-								{settings.global.enqueueUpgrade ? 'Re-process on' : 'Re-process off'}
+								{settings.global.enqueueUpgrade ? 'Auto-upgrade on' : 'Auto-upgrade off'}
 							</span>
 						</Button>
 					</div>
@@ -358,13 +348,15 @@
 							 control at an element that no longer carries that id. -->
 					<div class="rows" {...props}>
 						<label class="check" for="enqueue-upgrade">
-							Re-process at higher quality, from the saved audio
+							Auto-upgrade
 							<Switch
 								id="enqueue-upgrade"
+								aria-describedby="enqueue-upgrade-d"
 								checked={settings.global.enqueueUpgrade}
 								onCheckedChange={(v) => onglobal({ enqueueUpgrade: v })}
 							/>
 						</label>
+						<p class="vh" id="enqueue-upgrade-d">Re-process at higher quality, from the saved audio</p>
 
 						<div class="pick">
 							<SelectField
@@ -385,7 +377,7 @@
 								pick={(v) => onglobal({ upgradeModel: v })}
 							/>
 							{#if settings.global.enqueueUpgrade && !upgradeIsBetter}
-								<p class="warn">Not better than the splitter above, so nothing will re-process.</p>
+								<Badge variant="warn" aria-label="No effect: not better than the stem splitter above">No effect</Badge>
 							{/if}
 						</div>
 					</div>
@@ -412,13 +404,8 @@
 
 <style>
 	/* The row shapes, `.warn` and `.value` are the shell's (`SettingsScope.svelte`).
-	   --danger-ink, because --warn is the transient self-healing tone the four advisories above already wear
-	   ("~45 minutes per song on CPU"): a rejected join address was painted that same amber, so a host could not tell a
-	   hint from the one thing they had to act on. Four is this FILE's count, and the surface's: the room scope's two
-	   are amber badges now (#1468). This is the ink the rest of the
-	   app spends on a failure —
-	   `.err[role=alert]` on the join screen, the destructive Alert at the top of this scope — and the box is `.warn`'s
-	   to the pixel, so swapping the class moves nothing. */
+	   --danger-ink, because --warn is the advisory tone (the join warnings below, the Slow on CPU badges): a rejected
+	   join address painted amber could not be told from a hint. It is the ink the rest of the app spends on a failure. */
 	.err {
 		margin: var(--space-xs) 0 0;
 		font-size: var(--ph-text-xs);
@@ -431,13 +418,6 @@
 		flex-wrap: wrap;
 		gap: var(--space-xs);
 	}
-	/* A DESCRIPTION MAY HOLD AN UNBREAKABLE TOKEN, and one does: the Joining hint prints the join address. `anywhere` and
-	   not `break-word`, because `anywhere` reduces the element's MIN-CONTENT width, which `.panel`'s `1fr` track takes its
-	   minimum from: at 320px with the root font-size doubled (SC 1.4.10) the address would scroll the page sideways. */
-	.stack :global([data-slot='field-description']) {
-		overflow-wrap: anywhere;
-	}
-
 	/* States what is behind the door, so it does not have to be opened to be read. */
 	.disclose-now {
 		margin-left: auto;

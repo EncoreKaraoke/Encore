@@ -4,6 +4,8 @@
 	import { onMount, untrack } from 'svelte';
 	import SettingsScope from '$lib/ui/SettingsScope.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { Badge } from '$lib/components/ui/badge';
+	import Icon from '$lib/ui/Icon.svelte';
 	import { SETTINGS_SCOPES, type SettingsScope as SettingsScopeInfo } from '$lib/settings-scopes';
 	import { READY_TIMEOUT_MS, type ReadyRow } from '$lib/ready';
 
@@ -67,16 +69,25 @@
 </script>
 
 <SettingsScope scope={scope} back={{ href: SETTINGS_SCOPES.room.href, label: 'Back' }}>
-	<p class="sub">Check the box before guests arrive. Fix anything red, then check again.</p>
 	<ul class="rows" aria-busy={checking}>
 		{#each rows as row (row.id)}
 			<li class="row" data-row={row.id} data-state={row.state}>
 				<span class="dot" aria-hidden="true"></span>
 				<div class="body">
 					<h2 class="label">{row.label}</h2>
-					<p class="status">{row.status}</p>
-					<!-- The TV link, once shown, IS the fix, so the general line steps aside. -->
-					{#if row.fix && row.state !== 'green' && !(row.id === 'tv' && showTvLink)}<p class="fix">{row.fix}</p>{/if}
+					<p class="status">
+						{#if row.state === 'green'}<Icon name="check" />{/if}{row.status}
+					</p>
+					<!-- Advice, not a step: the badge, with the fix one tap away and in its name. The TV link, once
+						shown, IS the fix, so the general line steps aside. -->
+					{#if row.fix && row.badge && row.state !== 'green'}
+						<details class="advice">
+							<summary aria-label={`${row.badge}: ${row.fix}`}><Badge variant="warn">{row.badge}</Badge></summary>
+							<p class="fix">{row.fix}</p>
+						</details>
+					{:else if row.fix && row.state !== 'green' && !(row.id === 'tv' && showTvLink)}
+						<p class="fix">{row.fix}</p>
+					{/if}
 					{#if row.action === 'test-sound'}
 						<Button variant="outline" size="tap" onclick={testSound}>Play a test sound on the TV</Button>
 					{:else if row.action === 'tv-link' && row.id === 'tv'}
@@ -103,10 +114,6 @@
 </SettingsScope>
 
 <style>
-	.sub {
-		color: var(--role-ink-dim);
-		font-size: var(--type-body);
-	}
 	.rows {
 		margin: 0;
 		padding: 0;
@@ -153,8 +160,25 @@
 		font-weight: 700;
 	}
 	.status {
+		display: flex;
+		align-items: center;
+		gap: var(--step-4);
 		font-size: var(--type-body);
 		overflow-wrap: anywhere;
+	}
+	.status :global(svg) {
+		flex: none;
+		color: var(--ok);
+	}
+	.advice summary {
+		display: flex;
+		align-items: center;
+		min-height: var(--tap);
+		cursor: pointer;
+		list-style: none;
+	}
+	.advice summary::-webkit-details-marker {
+		display: none;
 	}
 	.fix {
 		color: var(--role-ink-dim);

@@ -76,21 +76,12 @@ test('a TV opened at localhost advertises the home-network address, and Settings
 	await expect(use21).toBeVisible();
 	// Docker's bridge and the 172.x NAT address are never offered.
 	await expect(phone.getByRole('button', { name: /^Use 192\.168\.99\.|^Use 172\./ })).toHaveCount(0);
-	await expect(phone.locator('#join-origin-hint')).toContainText(`http://${lan}`);
+	// What an empty field means is the field's own placeholder (#1468).
+	await expect(phone.locator('#join-origin')).toHaveAttribute('placeholder', `http://${lan}`);
 	await expect(phone.getByText(UNREACHABLE_JOIN)).toHaveCount(0);
 	await phone.locator('#joining').scrollIntoViewIfNeeded();
 	await shot(phone, 'settings-server-390');
 	await phone.setViewportSize({ width: 320, height: 844 });
-	// At 320 the line breaks at `http://`, never inside the host and port: their text sits on one line.
-	const addr = phone.locator('#join-origin-hint strong');
-	await expect(addr).toHaveText(`http://${lan}`);
-	const lines = () =>
-		addr.evaluate((el) => {
-			const range = document.createRange();
-			range.selectNodeContents(el.lastChild!); // the host and port, after the `<wbr>`
-			return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
-		});
-	await expect.poll(lines).toBe(1);
 	await phone.locator('#joining').scrollIntoViewIfNeeded();
 	await shot(phone, 'settings-server-320');
 	await phone.setViewportSize({ width: 390, height: 844 });
