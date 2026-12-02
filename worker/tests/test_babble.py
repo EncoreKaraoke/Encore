@@ -7,10 +7,10 @@ import pathlib
 
 import pytest
 
-from encore_worker import __main__ as main
 from encore_worker.domain.lyrics.babble import BABBLE_SHARE, babble, babble_share
 from encore_worker.domain.lyrics.policy import Tier
 from encore_worker.host.config import Config
+from encore_worker.steps import completion
 from encore_worker.steps.records import TIMING_WORD, TextRef
 from encore_worker.workflows.align import run_align
 from tests.test_align_flow import CLEAN, JOB, Fake, asr_text
@@ -82,7 +82,7 @@ async def test_a_babbled_transcript_is_not_published_and_says_why() -> None:
     assert fake.calls.count("transcribe:mix") == 1, "the mix gets its turn, as for a silent stem"
     assert outcome.lyrics_note == "asr-babble"
     assert "babble" in outcome.why
-    assert main._align_facts(JOB, Config(), outcome)["lyricsNote"] == "asr-babble"
+    assert completion._align_facts(JOB, Config(), outcome)["lyricsNote"] == "asr-babble"
 
 
 async def test_the_mix_still_publishes_when_only_the_stem_babbled() -> None:
@@ -91,7 +91,7 @@ async def test_the_mix_still_publishes_when_only_the_stem_babbled() -> None:
 
     assert outcome.published is not None and outcome.published.label == "asr:mix"
     assert outcome.lyrics_note is None
-    assert "lyricsNote" not in main._align_facts(JOB, Config(), outcome)
+    assert "lyricsNote" not in completion._align_facts(JOB, Config(), outcome)
 
 
 async def test_heard_nothing_carries_no_note() -> None:

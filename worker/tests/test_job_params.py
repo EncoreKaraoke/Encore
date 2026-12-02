@@ -810,7 +810,7 @@ def test_the_asr_fallback_transcribes_with_the_jobs_model(asked: str | None, use
 
 def test_the_align_completion_reports_what_actually_ran() -> None:
     """Core records the REQUEST at dispatch and lets the worker's facts overwrite it."""
-    from encore_worker.__main__ import _align_facts
+    from encore_worker.steps.completion import _align_facts
 
     outcome = AlignOutcome(published=None, why="")
     config = Config(asr_model="base")

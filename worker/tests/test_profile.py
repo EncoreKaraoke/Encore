@@ -59,8 +59,8 @@ def test_the_probe_reads_torchs_thread_count(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_completion_facts_send_no_null_backend() -> None:
     """The backend is the process's and goes in hello; a `null` here used to overwrite what core recorded."""
-    from encore_worker.__main__ import _align_facts, _stems_completion
     from encore_worker.adapters.separate import TorchDemucs
+    from encore_worker.steps.completion import _align_facts, _stems_completion
 
     assert "backend" not in _align_facts(JOB, Config(), AlignOutcome(published=None, why=""))
     stems = StemsOutcome(published=PublishedStems(instrumental="derived/x.flac"), why="ok", profile={})

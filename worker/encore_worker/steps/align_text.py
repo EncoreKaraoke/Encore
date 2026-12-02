@@ -69,7 +69,7 @@ def _provider_label(provider: ports.LyricsProvider) -> str:
     return f"{provider.name}:{upstream}" if isinstance(upstream, str) and upstream else provider.name
 
 
-#: A paste's label, and the one core's `LyricsTextSource` spells `manual` (`__main__._text_source_of`).
+#: A paste's label, and the one core's `LyricsTextSource` spells `manual` (`completion._text_source_of`).
 _MANUAL_LABEL = "manual"
 
 

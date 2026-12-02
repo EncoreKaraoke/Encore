@@ -311,7 +311,7 @@ async def _acquire_texts(job: JobRef, audio: AudioRef, steps: AlignSteps) -> lis
 
 
 def _ran_as(line_only: bool) -> SyncMode:
-    """The sync mode the job actually ran — what its completion facts report (`__main__._align_facts`)."""
+    """The sync mode the job actually ran — what its completion facts report (`completion._align_facts`)."""
     return SyncMode.LINES if line_only else SyncMode.FORCED
 
 

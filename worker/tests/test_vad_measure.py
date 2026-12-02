@@ -14,6 +14,7 @@ from encore_worker import __main__ as entry
 from encore_worker.adapters import ml
 from encore_worker.host import hardware, mlrt
 from encore_worker.host.config import Config
+from encore_worker.steps import completion
 from tests.test_vad_threads import FakeTorch
 
 
@@ -139,6 +140,6 @@ def test_an_align_job_reports_the_count_its_voice_detection_ran_at() -> None:
     outcome = SimpleNamespace(no_lyrics=False, sync_mode="words", published=None)
     job = SimpleNamespace(param_str=lambda k: None, params={})
     config = Config.from_env({})
-    facts = entry._align_facts(job, config, outcome, vad_threads=8)  # type: ignore[arg-type]
+    facts = completion._align_facts(job, config, outcome, vad_threads=8)  # type: ignore[arg-type]
     assert facts["vadThreads"] == 8
-    assert "vadThreads" not in entry._align_facts(job, config, outcome)  # type: ignore[arg-type]
+    assert "vadThreads" not in completion._align_facts(job, config, outcome)  # type: ignore[arg-type]

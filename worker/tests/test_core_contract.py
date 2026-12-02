@@ -628,7 +628,7 @@ async def test_a_duet_rewrite_keeps_the_document_readable_by_core(tmp_path: Path
 
 async def test_the_completion_facts_say_what_the_diarizer_heard(tmp_path: Path) -> None:
     """`voices` and `voiceParts` ride on the align facts where a diarizer ran, and not where none did."""
-    from encore_worker.__main__ import _align_facts
+    from encore_worker.steps.completion import _align_facts
     from encore_worker.steps.records import AlignOutcome
 
     _, doc, turns = _DOCUMENTS[0]
