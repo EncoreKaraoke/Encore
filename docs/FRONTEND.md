@@ -2511,6 +2511,15 @@ the default `'interactive'` hint then sizes the WebAudio buffer below one hardwa
 To check a box: `adb shell dumpsys media.audio_flinger` twice, ~20 s apart, during a song. The active track's
 `Underruns` must not grow, and its `FrmCnt` should be at least the output thread's HAL period.
 
+#### Frame cost on TV boxes
+
+An Android WebView redraws the whole page on every frame anything moves (#1775). On the same
+`androidWebView()` test, `TvProgress` drops its 1 s glide and steps once a tick, because the always-running
+transition made every frame a full redraw, even between sung lines. Everywhere else the bar still glides. Two
+rules hold on every browser, since neither changes the look: `.lyrics` arrives with `animation-fill-mode:
+backwards`, as a filled finished animation keeps the reel on a layer of its own, and the hidden fullscreen
+button is `visibility: hidden`, so it holds no full-screen layer.
+
 ### Wake lock and reload resume
 
 `keepScreenAwake()` (`src/lib/tv/wake-lock.ts`) takes the lock and returns the teardown that releases it;
