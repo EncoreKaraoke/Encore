@@ -17,7 +17,7 @@
 		"me": null,
 		"people": [
 			{
-				"id": "alex",
+				"singerId": "alex",
 				"name": "Alex",
 				"firstName": "Alex",
 				"slot": 1,
@@ -28,7 +28,7 @@
 				"sungTonight": 1
 			},
 			{
-				"id": "bart",
+				"singerId": "bart",
 				"name": "Bartholomew Okonkwo",
 				"firstName": "Bartholomew",
 				"slot": 10,
@@ -39,7 +39,7 @@
 				"sungTonight": 1
 			},
 			{
-				"id": "anne",
+				"singerId": "anne",
 				"name": "Anne-Marie Kowalczyk",
 				"firstName": "Anne-Marie",
 				"slot": 7,

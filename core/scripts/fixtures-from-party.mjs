@@ -174,7 +174,7 @@ function momentFixture(src, at) {
 		: null;
 
 	const people = m.here.map((id) => ({
-		id,
+		singerId: id,
 		name: P.people[id].name,
 		firstName: firstName(id),
 		slot: P.people[id].slot,

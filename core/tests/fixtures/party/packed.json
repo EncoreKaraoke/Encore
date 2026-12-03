@@ -36,7 +36,7 @@
 		},
 		"people": [
 			{
-				"id": "alex",
+				"singerId": "alex",
 				"name": "Alex",
 				"firstName": "Alex",
 				"slot": 1,
@@ -47,7 +47,7 @@
 				"sungTonight": 0
 			},
 			{
-				"id": "theo",
+				"singerId": "theo",
 				"name": "Theo",
 				"firstName": "Theo",
 				"slot": 3,
@@ -58,7 +58,7 @@
 				"sungTonight": 0
 			},
 			{
-				"id": "jo",
+				"singerId": "jo",
 				"name": "Jo",
 				"firstName": "Jo",
 				"slot": 4,
@@ -69,7 +69,7 @@
 				"sungTonight": 1
 			},
 			{
-				"id": "priya",
+				"singerId": "priya",
 				"name": "Priya",
 				"firstName": "Priya",
 				"slot": 5,
@@ -80,7 +80,7 @@
 				"sungTonight": 1
 			},
 			{
-				"id": "mina",
+				"singerId": "mina",
 				"name": "Mina",
 				"firstName": "Mina",
 				"slot": 6,
@@ -91,7 +91,7 @@
 				"sungTonight": 1
 			},
 			{
-				"id": "kai",
+				"singerId": "kai",
 				"name": "Kai",
 				"firstName": "Kai",
 				"slot": 8,
@@ -102,7 +102,7 @@
 				"sungTonight": 1
 			},
 			{
-				"id": "ruth",
+				"singerId": "ruth",
 				"name": "Ruth",
 				"firstName": "Ruth",
 				"slot": 9,
@@ -113,7 +113,7 @@
 				"sungTonight": 1
 			},
 			{
-				"id": "sam",
+				"singerId": "sam",
 				"name": "Sam",
 				"firstName": "Sam",
 				"slot": 2,
@@ -124,7 +124,7 @@
 				"sungTonight": 0
 			},
 			{
-				"id": "anne",
+				"singerId": "anne",
 				"name": "Anne-Marie Kowalczyk",
 				"firstName": "Anne-Marie",
 				"slot": 7,
@@ -135,7 +135,7 @@
 				"sungTonight": 0
 			},
 			{
-				"id": "bart",
+				"singerId": "bart",
 				"name": "Bartholomew Okonkwo",
 				"firstName": "Bartholomew",
 				"slot": 10,
@@ -146,7 +146,7 @@
 				"sungTonight": 0
 			},
 			{
-				"id": "lee",
+				"singerId": "lee",
 				"name": "Lee",
 				"firstName": "Lee",
 				"slot": 4,
@@ -157,7 +157,7 @@
 				"sungTonight": 0
 			},
 			{
-				"id": "noor",
+				"singerId": "noor",
 				"name": "Noor",
 				"firstName": "Noor",
 				"slot": 5,
@@ -168,7 +168,7 @@
 				"sungTonight": 0
 			},
 			{
-				"id": "femi",
+				"singerId": "femi",
 				"name": "Femi",
 				"firstName": "Femi",
 				"slot": 6,
@@ -179,7 +179,7 @@
 				"sungTonight": 0
 			},
 			{
-				"id": "oskar",
+				"singerId": "oskar",
 				"name": "Oskar",
 				"firstName": "Oskar",
 				"slot": 9,

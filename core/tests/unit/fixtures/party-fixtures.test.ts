@@ -39,7 +39,7 @@ interface Fixture {
 	snapshot: {
 		now: { singer: Ref; partner: Ref | null; songId: string } | null;
 		turns: { singer: Ref; partner: Ref | null; songId: string }[];
-		people: { id: string; here: boolean }[];
+		people: { singerId: string; here: boolean }[];
 		recap: { people: number };
 	};
 }
