@@ -222,17 +222,22 @@ export async function queueReady(phone: Page, query: string): Promise<void> {
 	await openBrowseFromHome(phone);
 	await phone.locator(SEL.search).fill(query);
 	const add = phone.locator(SEL.songRow, { hasText: query }).locator(SEL.addAction).first();
-	await add.click();
-	await expect
-		.poll(
-			async () => {
-				if (await add.isDisabled()) return true;
-				const strip = (await phone.locator(SEL.npStripTitle).first().textContent()) ?? '';
-				return strip.toLowerCase().includes(query);
-			},
-			{ message: `the phone never acknowledged the turn on "${query}" — no queued row and the strip never named it` }
-		)
-		.toBe(true);
+	const acknowledged = async () => {
+		if (await add.isDisabled()) return true;
+		// Not `textContent()`, which waits for a strip an idle room never draws.
+		const strip = await phone.locator(SEL.npStripTitle).allTextContents();
+		return strip.some((s) => s.toLowerCase().includes(query));
+	};
+	// A press that took focus but never clicked (#1697) is pressed again. The add is optimistic, so a press that did land
+	// acknowledges at once and is never repeated: the retry cannot add a second turn.
+	let pressed = false;
+	await expect(async () => {
+		if (!pressed || !(await acknowledged())) await add.click();
+		pressed = true;
+		await expect.poll(acknowledged, { timeout: 2_000 }).toBe(true);
+	}, `the phone never acknowledged the turn on "${query}": no queued row and the strip never named it`).toPass({
+		timeout: 15_000
+	});
 }
 
 /** Queue a READY song and wait until it has started, so the server counts this singer as having sung (Keep me
