@@ -30,6 +30,7 @@ describe('generate', () => {
 ### 2.1 Client
 | URL | Screen(s) | Kind | Prototype route | Notes |
 |---|---|---|---|---|
+| \`/join/[code]\` | G-01 name and colour | moment | \`#join-name\` | |
 | \`/line\` | G-20 The line | drawer | \`#now/line\` | |
 | \`/song/[mediaId]\` | G-10 Song sheet | sheet | \`#sheet/valerie\` | |
 | (layout state) | S-10 can't make songs | state | \`#cantmake\` | |
@@ -40,6 +41,8 @@ describe('generate', () => {
 ### 2.3 TV
 `;
 	const specs: Record<string, string> = {
+		'client/G-01-join.md':
+			'## 2. Prototype reference\n| State | Prototype URL |\n|---|---|\n| Name | `?at=arrive#join-name` |\n## 3',
 		'client/G-20-the-line.md': `## 2. Prototype reference
 | State | Prototype URL |
 |---|---|
@@ -67,7 +70,9 @@ describe('generate', () => {
 			writeFileSync(join(root, 'implementation', '01-architecture.md'), arch);
 			for (const [f, md] of Object.entries(specs)) writeFileSync(join(root, 'implementation', 'screens', f), md);
 			const { ids, pairs } = generate(root);
-			expect(ids).toEqual(['G-20', 'S-10', 'A-07', 'A-25', 'T-02']);
+			expect(ids).toEqual(['G-01', 'G-20', 'S-10', 'A-07', 'A-25', 'T-02']);
+			// A route param the hash doesn't carry comes from the fixture room.
+			expect(pairs.find((p) => p.screen === 'G-01')?.app).toBe('/join/PINE42?at=arrive');
 			const row = (screen: string) => pairs.filter((p) => p.screen === screen).map((p) => [p.name, p.proto, p.app]);
 			expect(row('G-20')).toEqual([
 				['Everyone', 'prototypes/app/client/index.html?at=theo#now/line', '/line?at=theo'],

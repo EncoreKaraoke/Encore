@@ -33,10 +33,12 @@ export interface Pair {
 	mask?: string[];
 }
 
-/** Why a pair's app side can't be compared yet, or null once its new screen serves (QA-01: skipped, not failed). */
+/** Why a pair's app side can't be compared yet, or null once its new screen serves (QA-01: skipped, not failed).
+ *  Only a missing route or an old screen skips: any other error response throws, so a broken new screen fails. */
 export async function appSkipReason(page: Page, url: string): Promise<string | null> {
 	const res = await page.goto(url);
 	if (res?.status() === 404) return `app route 404: ${url}`;
+	if (res && !res.ok()) throw new Error(`app route ${url} answered ${res.status()}`);
 	if ((await page.locator('[data-ui="enc"]').count()) === 0) return `not the new screen yet: ${url}`;
 	return null;
 }

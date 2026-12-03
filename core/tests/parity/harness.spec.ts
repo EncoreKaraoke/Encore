@@ -65,6 +65,20 @@ test('QA-01 an app pair whose route 404s, or that still serves an old screen, is
 	}
 });
 
+test('QA-01 an app pair whose new screen errors fails, never skips', async ({ page }) => {
+	const mediaDir = mkdtempSync(join(tmpdir(), 'enc-parity-media-'));
+	const core = await startCore({ mediaDir });
+	try {
+		// A screen whose load throws: SvelteKit answers 500 with its error page, which has no [data-ui="enc"].
+		const broken = `${core.baseURL}/parity-broken-screen`;
+		await page.route(broken, (r) => r.fulfill({ status: 500, contentType: 'text/html', body: '<h1>500</h1>' }));
+		await expect(appSkipReason(page, broken)).rejects.toThrow(`app route ${broken} answered 500`);
+	} finally {
+		await core.stop();
+		rmSync(mediaDir, { recursive: true, force: true });
+	}
+});
+
 test('QA-02 the prototype server never reads outside the pinned copy', async ({ request }) => {
 	expect((await request.get(`${PROTO}/SOURCE`)).ok()).toBe(true);
 	expect((await request.get(`${PROTO}/%2e%2e/harness.ts`)).status()).toBe(404);
