@@ -34,7 +34,13 @@ const config: KnipConfig = {
 	// shadcn-generated: the library exposes its whole surface on purpose and `shadcn-svelte add <name>`
 	// rewrites these, so an unused re-export here is the intended state rather than drift.
 	// tests/parity/design is a verbatim copy of the design repo (see its SOURCE), served, never imported.
-	ignore: ['src/lib/components/ui/**', 'tests/parity/design/**'],
+	// shortcut: the device and layout stores (ENC-FND-014) have no screen yet; drop each once one imports it.
+	ignore: [
+		'src/lib/components/ui/**',
+		'tests/parity/design/**',
+		'src/lib/client/device.svelte.ts',
+		'src/lib/client/layout.svelte.ts'
+	],
 	// Both are real and neither is ever imported: `shadcn-svelte` is the re-vendoring CLI, and
 	// `svelte-check` is invoked through `bun --bun`, which knip cannot see. `node:sqlite` is a Node built-in, not a
 	// package: dock-idle-play.spec.ts opens the test DB with it, and knip run under Bun reports it as unlisted.

@@ -9,7 +9,6 @@ export interface Prefs {
 	textSize: TextSize;
 	reduceMotion: boolean;
 }
-export const DEFAULT_PREFS: Prefs = { textSize: 100, reduceMotion: false };
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
