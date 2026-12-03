@@ -12,9 +12,13 @@ export function audioLatencyHint(search: string, userAgent: string): LatencyHint
 	if (CATEGORIES.includes(asked)) return asked as AudioContextLatencyCategory;
 	const sec = asked === '' ? Number.NaN : Number(asked);
 	if (Number.isFinite(sec) && sec > 0 && sec <= 1) return sec;
-	// `; wv)` is the Android WebView token: the same engine and the same missing fast path as the shell.
-	if (params.get('shell') === 'android' || /; wv\)/.test(userAgent)) return 'playback';
+	if (androidWebView(search, userAgent)) return 'playback';
 	return undefined;
+}
+
+/** The Android TV app (`?shell=android`) or any Android WebView, whose `; wv)` token marks the same engine. */
+export function androidWebView(search: string, userAgent: string): boolean {
+	return new URLSearchParams(search).get('shell') === 'android' || /; wv\)/.test(userAgent);
 }
 
 /** The options for every AudioContext the TV page makes: empty unless a hint applies, so other browsers are untouched. */

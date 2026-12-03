@@ -935,11 +935,17 @@
 		-webkit-backdrop-filter: blur(4px);
 		opacity: 0;
 		pointer-events: none;
-		transition: opacity var(--motion-slow) ease;
+		/* Hidden once faded, so the unseen button holds no full-screen layer over the progress bar (#1775). */
+		visibility: hidden;
+		transition:
+			opacity var(--motion-slow) ease,
+			visibility 0s var(--motion-slow);
 	}
 	.fs-btn.shown {
 		opacity: 0.85;
 		pointer-events: auto;
+		visibility: visible;
+		transition: opacity var(--motion-slow) ease;
 	}
 	.fs-glyph {
 		display: block;

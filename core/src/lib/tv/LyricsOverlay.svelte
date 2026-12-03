@@ -893,9 +893,10 @@
 		}
 		/* The reel ARRIVES rather than cuts in, whenever it mounts: on /tv that is a song coming on, and after a handoff
 		   card only once the card has faded out, so the card's words and the song's never share a frame. Opacity only.
-		   `--motion-fast`: the first line has to be readable within ~100 ms of when it was with no fade at all. */
+		   `--motion-fast`: the first line has to be readable within ~100 ms of when it was with no fade at all.
+		   `backwards`, not `both`: a filled, finished animation keeps the whole reel on its own layer (#1775). */
 		.lyrics {
-			animation: lyrics-arrive var(--motion-fast) ease-out both;
+			animation: lyrics-arrive var(--motion-fast) ease-out backwards;
 		}
 		/* A row a lyrics fix rewrote fades its new words in. Opacity only, so the reel does not move. */
 		.row.fresh,

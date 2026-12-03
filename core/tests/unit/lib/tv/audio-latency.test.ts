@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { audioLatencyHint, heardSec, outputDelaySec } from '$lib/tv/audio-latency';
+import { androidWebView, audioLatencyHint, heardSec, outputDelaySec } from '$lib/tv/audio-latency';
 
 const DESKTOP = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const PHONE =
@@ -29,6 +29,15 @@ describe('audioLatencyHint', () => {
 			expect(audioLatencyHint(`?audioLatency=${bad}`, DESKTOP)).toBeUndefined();
 			expect(audioLatencyHint(`?audioLatency=${bad}&shell=android`, DESKTOP)).toBe('playback');
 		}
+	});
+});
+
+describe('androidWebView', () => {
+	test('only the Android shell and an Android WebView', () => {
+		expect(androidWebView('?shell=android', DESKTOP)).toBe(true);
+		expect(androidWebView('?room=ABCD', WEBVIEW)).toBe(true);
+		expect(androidWebView('', DESKTOP)).toBe(false);
+		expect(androidWebView('?shell=ios', PHONE)).toBe(false);
 	});
 });
 
