@@ -6,6 +6,29 @@ import type { Page } from '@playwright/test';
 
 const coreRoot = fileURLToPath(new URL('../..', import.meta.url));
 
+export type Surface = 'client' | 'admin' | 'tv';
+
+/** The prototype side's viewports. The app TV is drawn at 960 × 540 (04 §2), so TV pairs are behaviour-only. */
+export const VIEWPORTS = {
+	p390: { width: 390, height: 844 },
+	p320: { width: 320, height: 640 },
+	t768: { width: 768, height: 1024 },
+	w1280: { width: 1280, height: 800 },
+	tv1080: { width: 1920, height: 1080 }
+} as const;
+export const APP_TV_VIEWPORT = { width: 960, height: 540 };
+
+/** One prototype-vs-app pair (QA-01). `proto` is relative to the pinned copy; `app` is null when 01 §2 names no route. */
+export interface Pair {
+	screen: string;
+	name: string;
+	proto: string | null;
+	app: string | null;
+	viewports: (keyof typeof VIEWPORTS)[];
+	mode: 'visual' | 'behaviour';
+	mask?: string[];
+}
+
 export interface CssSource {
 	path: string;
 	css: string;

@@ -1,0 +1,201 @@
+// Writes tests/parity/pairs.ts from the design repo's handoff (QA-01): 01 §2's route tables for the app side,
+// each screen spec's §2 "Prototype reference" for the prototype side. Run from core/:
+//   bun tests/parity/generate-pairs.ts <path to an EncoreUI-Assets checkout>
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import type { Pair, Surface } from './harness';
+
+const SURFACES: Surface[] = ['client', 'admin', 'tv'];
+const VIEWPORTS: Record<Surface, Pair['viewports']> = {
+	client: ['p390', 'p320', 't768', 'w1280'],
+	admin: ['w1280', 'p390'],
+	tv: ['tv1080']
+};
+const MODE: Record<Surface, Pair['mode']> = { client: 'visual', admin: 'visual', tv: 'behaviour' };
+
+/** A prototype reference: optional `index.html`, then a query and/or a hash; nothing elided (`…`). */
+const PROTO_RE = /^(?:index\.html)?(\?[\w=&%.,-]*)?(#[\w/.:=%-]*)?$/;
+/** A row or clause that needs a Dev panel step or a gesture to reach its state isn't a loadable pair. */
+const NEEDS_STEPS = /Dev ›|\bthen\b|\btap\b|\bswipe\b|\bframe\b|\bdrag\b|\bhover\b/i;
+
+const ticks = (s: string) => [...s.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
+const plain = (s: string) =>
+	s
+		.replace(/`[^`]*`/g, '')
+		.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+		.replace(/[*_]/g, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+const cells = (row: string) => row.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+const section = (md: string, heading: RegExp) => {
+	const lines = md.split('\n');
+	const start = lines.findIndex((l) => heading.test(l));
+	if (start < 0) return [];
+	const end = lines.findIndex((l, i) => i > start && /^#{2,3} /.test(l) && !heading.test(l));
+	return lines.slice(start + 1, end < 0 ? undefined : end);
+};
+
+function protoRefs(token: string): { query: string; hash: string } | null {
+	const m = PROTO_RE.exec(token.replace(/^prototypes\/app\/(client|admin|tv)\//, ''));
+	// A param named without a value (`?at=`) or a placeholder (`#hash`) is prose about the syntax, not a route.
+	if (!m || (!m[1] && !m[2]) || m[1] === '?' || /=(&|$)/.test(m[1] ?? '') || /^#(hash)?$/.test(m[2] ?? '#x')) return null;
+	return { query: m[1] ?? '', hash: m[2] ?? '' };
+}
+
+/** 01 §2.1 / §2.2: prototype hash (or bare query) → app URL template, and screen ID → its prototype routes. */
+function routeMap(arch: string): { map: Map<string, string>; byScreen: Map<string, string[]> } {
+	const map = new Map<string, string>();
+	const byScreen = new Map<string, string[]>();
+	for (const heading of [/^### 2\.1 /, /^### 2\.2 /]) {
+		const rows = section(arch, heading).filter((l) => l.startsWith('|'));
+		const header = cells(rows[0] ?? '');
+		const protoCol = header.findIndex((h) => /Prototype/i.test(h));
+		for (const row of rows.slice(2)) {
+			const c = cells(row);
+			if (protoCol < 0) continue;
+			const tokens = ticks(c[protoCol] ?? '').filter((t) => protoRefs(t));
+			for (const id of (c[1] ?? '').match(/\b[A-Z]-\d{2}\b/g) ?? [])
+				byScreen.set(id, [...(byScreen.get(id) ?? []), ...tokens]);
+			const url = ticks(c[0] ?? '').find((t) => t.startsWith('/'));
+			if (!url) continue;
+			for (const t of tokens) {
+				const p = protoRefs(t)!;
+				map.set(p.hash || p.query, url.split(/[\s?]/)[0]);
+			}
+		}
+	}
+	return { map, byScreen };
+}
+
+/** Fills `[param]` segments from the hash's later segments; null when the hash has too few. */
+function fill(template: string, rest: string[]): string | null {
+	const params = template.match(/\[[^\]]+\]/g) ?? [];
+	if (rest.length < params.length) return null;
+	let i = 0;
+	return template.replace(/\[[^\]]+\]/g, () => encodeURIComponent(rest[i++]));
+}
+
+function appUrl(surface: Surface, ref: { query: string; hash: string }, routes: Map<string, string>): string | null {
+	// The app's fixture params (01 §7): only `at` and `phase` mean the same on both sides; TV states go in `state`.
+	const q = new URLSearchParams(ref.query.slice(1));
+	const keep: string[] = [];
+	for (const k of ['at', 'phase']) if (q.has(k)) keep.push(`${k}=${encodeURIComponent(q.get(k)!)}`);
+	const hash = ref.hash.slice(1);
+	if (surface === 'tv') {
+		if (hash) keep.push(`state=${hash}`);
+		return '/tv' + (keep.length ? '?' + keep.join('&') : '');
+	}
+	const [head, ...rest] = hash.split('/');
+	let path: string | null = null;
+	const exact = routes.get(ref.hash || ref.query);
+	if (exact && !exact.includes('[')) path = exact;
+	else
+		for (const [key, template] of routes) {
+			if (key.slice(1).split('/')[0] !== head || !head) continue;
+			path = fill(template, rest);
+			if (path) break;
+		}
+	if (!path) return null;
+	return path + (keep.length ? '?' + keep.join('&') : '');
+}
+
+interface Spec {
+	id: string;
+	surface: Surface;
+	md: string;
+}
+
+function specs(root: string): Spec[] {
+	return SURFACES.flatMap((surface) => {
+		const dir = join(root, 'implementation', 'screens', surface);
+		return readdirSync(dir)
+			.filter((f) => /^[A-Z]-\d{2}-.*\.md$/.test(f))
+			.sort()
+			.map((f) => ({ id: f.slice(0, 4), surface, md: readFileSync(join(dir, f), 'utf8') }));
+	});
+}
+
+/** Every loadable prototype reference in a spec's §2, with the state it names. */
+function references(md: string): { name: string; ref: { query: string; hash: string } }[] {
+	const out: { name: string; ref: { query: string; hash: string } }[] = [];
+	for (const line of section(md, /^## 2\b/)) {
+		const units = line.startsWith('|')
+			? /^\|[\s|:-]+\|?$/.test(line) || /^\| *State *\|/i.test(line)
+				? []
+				: [{ label: plain(cells(line)[0]), text: cells(line)[1] ?? '' }]
+			: line.split(/;\s+|\.\s+/).map((text) => ({ label: plain(text.split('`')[0]), text }));
+		for (const u of units) {
+			if (NEEDS_STEPS.test(u.text)) continue;
+			for (const t of ticks(u.text)) {
+				const ref = protoRefs(t);
+				if (ref) out.push({ name: u.label || 'default', ref });
+			}
+		}
+	}
+	return out;
+}
+
+export function generate(root: string): { ids: string[]; pairs: Pair[] } {
+	const { map: routes, byScreen } = routeMap(readFileSync(join(root, 'implementation', '01-architecture.md'), 'utf8'));
+	const all = specs(root);
+	const pairs: Pair[] = [];
+	for (const { id, surface, md } of all) {
+		const seen = new Set<string>();
+		const names = new Map<string, number>();
+		const own = references(md);
+		// A spec whose §2 states all need Dev steps (S-10) still pairs its base route from 01 §2.
+		const refs = own.length
+			? own
+			: (byScreen.get(id) ?? []).map((t) => ({ name: 'base route', ref: protoRefs(t)! }));
+		for (const { name, ref } of refs) {
+			const proto = `prototypes/app/${surface}/index.html${ref.query}${ref.hash}`;
+			if (seen.has(proto)) continue;
+			seen.add(proto);
+			const n = (names.get(name) ?? 0) + 1;
+			names.set(name, n);
+			pairs.push({
+				screen: id,
+				name: n > 1 ? `${name} ${n}` : name,
+				proto,
+				app: appUrl(surface, ref, routes),
+				viewports: VIEWPORTS[surface],
+				mode: MODE[surface]
+			});
+		}
+		// A screen with no prototype (A-25) is behaviour-only on the app side (05 §4.6).
+		if (!seen.size) {
+			const route = /Route `(\/[^`\s?]*)/.exec(md)?.[1];
+			pairs.push({
+				screen: id,
+				name: 'no prototype',
+				proto: null,
+				app: route ?? null,
+				viewports: VIEWPORTS[surface],
+				mode: 'behaviour'
+			});
+		}
+	}
+	return { ids: all.map((s) => s.id), pairs };
+}
+
+if (import.meta.main) {
+	const root = resolve(process.argv[2] ?? '');
+	const commit = spawnSync('git', ['-C', root, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+	if (!commit) throw new Error('usage: bun tests/parity/generate-pairs.ts <EncoreUI-Assets checkout>');
+	const { ids, pairs } = generate(root);
+	const out = `// GENERATED by tests/parity/generate-pairs.ts from EncoreUI-Assets ${commit}. Do not edit; re-run it.
+import type { Pair } from './harness';
+
+export const HANDOFF_COMMIT = '${commit}';
+
+/** Every screen with a spec in implementation/screens/{client,admin,tv}. */
+export const SCREEN_IDS: string[] = ${JSON.stringify(ids)};
+
+export const PAIRS: Pair[] = [
+${pairs.map((p) => '\t' + JSON.stringify(p)).join(',\n')}
+];
+`;
+	writeFileSync(new URL('./pairs.ts', import.meta.url), out);
+	console.log(`pairs.ts: ${pairs.length} pairs over ${ids.length} screens`);
+}
