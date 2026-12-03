@@ -1,0 +1,131 @@
+// AR-37 / AR-37b: every TV string, plain ASCII, namespaced tv.<area>.<key>. The stage-words guard reads this file.
+// Self-contained on purpose: the TV bundle does not pull in the phone catalogue.
+import { BOX_KEYS, NOTICE_KEYS, type BoxKey, type NoticeArgs, type NoticeKey } from './keys';
+import { mmss, plural } from './format';
+
+export const t = {
+	tv: {
+		// -- Cross-screen keys (01 section 8.1) --
+		sign: { open: 'Open', upNext: 'Up next', lastCall: 'Last call', full: 'Full' },
+		code: (c: string) => `${c.slice(0, 4)} ${c.slice(4)}`,
+		join: { label: 'Join' },
+		line: { onHold: 'On hold', picking: 'Picking another song' },
+		box: {
+			maker: 'New songs are on hold. Ready songs still play.',
+			storage: 'The box is nearly full. Ready songs still play.'
+		},
+		host: {
+			is: (a: string) => [a, ' is host'] as const,
+			locks: (list: string[]) => `${list.join(', ')} locked`,
+			lockAll: 'Everything is locked'
+		},
+		// DL-BLD-25: one entry per 03 D-01 wire key. Skip and pause render as bands (tv.band), never as notices.
+		notice: {
+			join: (n: NoticeArgs) => `${n.by} joined`,
+			skip: (n: NoticeArgs) => `${n.by} skipped the song`,
+			pause: (n: NoticeArgs) => `Paused by ${n.by}`,
+			play: (n: NoticeArgs) => `${n.by} pressed play`,
+			restart: (n: NoticeArgs) => `${n.by} restarted the song`,
+			line: (n: NoticeArgs) =>
+				n.what === 'remove'
+					? `${n.by} took ${n.name}'s song out`
+					: n.what === 'playNext'
+						? `${n.by} moved ${n.name}'s song up`
+						: `${n.by} changed the order`,
+			host: (n: NoticeArgs) => `${n.by} is the host`,
+			hostNow: (n: NoticeArgs) => `${n.by} is the host now`,
+			release: () => 'Room controls are open to everyone',
+			lock: (n: NoticeArgs) => (n.what ? `${n.by} locked ${n.what}` : `${n.by} locked everything`),
+			open: () => 'Room controls are open again',
+			'box-hidden': (n: NoticeArgs) => `${n.by} hid the box notice for the room`,
+			duetSolo: (n: NoticeArgs) => `${n.by} is singing it solo`,
+			phase: (n: NoticeArgs) => `${n.by} switched to ${n.what}`,
+			screen: (n: NoticeArgs) =>
+				n.what === 'restore' ? `${n.by} let ${n.name} back in` : `${n.by} took ${n.name} out`,
+			person: (n: NoticeArgs) => `${n.by} removed ${n.name}`,
+			crate: (n: NoticeArgs) =>
+				n.what === 'delete'
+					? `${n.by} deleted the ${n.name} crate`
+					: n.what === 'unfeature'
+						? `${n.by} stopped featuring a crate`
+						: `${n.by} featured ${n.name}`
+		},
+		// SHARED 6.1: the second line under a notice that does not start with the actor.
+		noticeSub: {
+			release: (n: NoticeArgs) => `${n.by} stopped being host`,
+			open: (n: NoticeArgs) => `${n.by}'s phone went quiet`
+		},
+		// T-06 notice band: the chip is a node, so the sentence comes back in parts around it.
+		band: {
+			skipped: <C>(chip: C) => [chip, ' skipped the song'] as const,
+			paused: <C>(chip: C) => ['Paused by ', chip] as const,
+			failed: (a: string) => `${a}'s song couldn't play. ${a} is picking another.`,
+			back: 'Connected again.',
+			lastCall: 'Last call: the next song is the last of the night.'
+		},
+		react: { clap: 'Clap', love: 'Love', fire: 'On fire', star: 'Star', again: 'Again!' },
+		tag: { ready: 'Ready' },
+		copy: { board: (name: string) => `${name} - Up next board`, words: 'Words only' },
+		recap: {
+			songsTitle: 'Songs sung',
+			cheersTitle: 'Cheers tonight',
+			bySingers: (n: number) => `by ${plural(n, 'singer', 'singers')}`,
+			cheeredBy: (n: number) => `${plural(n, 'person', 'people')} cheered`,
+			firstToCome: 'The first is still to come'
+		},
+		// R8 allowlist: the one TV string that names the app (T-09).
+		phase: { peak: { word: 'Encore!' } },
+
+		// -- T-02 lobby keys other screens read --
+		t02: {
+			joinAt: (addr: string) => `Join at ${addr}`,
+			more: (n: number) => `+ ${n} more`,
+			moreInLine: (n: number) => `+ ${n} more in the line`,
+			micFree: 'The mic is free',
+			nextUp: 'Next up'
+		},
+
+		// -- C11 TV lyric stage (T-04 section 9, T-14) --
+		t04: {
+			nextUp: 'Next up',
+			getReady: 'Get ready',
+			thenAgain: 'Then again',
+			nobodyNext: 'Next up: nobody yet. Pick a song on your phone.',
+			lastSong: 'Last song of the night',
+			titleArtist: (title: string, artist: string) => `${title} - ${artist}`,
+			cheered: (n: number) => `${n} cheered`,
+			cheerOnPhone: 'Cheer on your phone',
+			cheerNames: (names: string[], more?: number) =>
+				more ? ` - ${names.join(', ')} and ${more} more` : ` - ${names.join(', ')}`,
+			both: 'Both',
+			instrumental: (s: number) => `Instrumental - ${mmss(s)}`,
+			singOut: 'Sing your heart out',
+			noLyrics: 'No lyrics for this one.',
+			catchingUp: 'Catching up',
+			reconnecting: 'Reconnecting...',
+			time: (p: number, d: number) => `${mmss(p)} / ${mmss(d)}`
+		},
+
+		// -- C14 TV QR block overlays --
+		qr: {
+			headline: 'Scan to sing',
+			waiting: 'Not yet',
+			expired: 'Code expired',
+			full: 'Full',
+			joined: 'Joined',
+			stayIn: 'Phones already in stay in'
+		}
+	}
+} as const;
+
+/** AR-39: the TV's sentence for a server notice `{ key: 'notice.<k>', ... }`; null for a key this build doesn't know. */
+export function renderTvNotice(key: string, args: NoticeArgs): string | null {
+	const k = key.startsWith('notice.') ? key.slice(7) : key;
+	return (NOTICE_KEYS as readonly string[]).includes(k) ? t.tv.notice[k as NoticeKey](args) : null;
+}
+
+/** AR-39: the TV's line for a box warning key (`box.maker`); null when unknown. */
+export function renderTvBox(key: string): string | null {
+	const k = key.startsWith('box.') ? key.slice(4) : key;
+	return (BOX_KEYS as readonly string[]).includes(k) ? t.tv.box[k as BoxKey] : null;
+}

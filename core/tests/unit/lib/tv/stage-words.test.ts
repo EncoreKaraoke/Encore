@@ -32,7 +32,11 @@ const tvFiles = [
 	// Recursive, so a component in a subfolder of `lib/tv` is read too.
 	...readdirSync(at('src/lib/tv'), { recursive: true, encoding: 'utf8' })
 		.filter((f) => /\.(svelte|ts)$/.test(f))
-		.map((f) => `src/lib/tv/${f.replaceAll('\\', '/')}`)
+		.map((f) => `src/lib/tv/${f.replaceAll('\\', '/')}`),
+	// AR-37: the TV copy catalogue and the formatter it imports are TV sources too.
+	'src/lib/copy/en-tv.ts',
+	'src/lib/copy/format.ts',
+	'src/lib/copy/keys.ts'
 ];
 const tv = tvFiles.map((f) => ({ f, text: strip(read(f)) }));
 
@@ -99,8 +103,8 @@ const CSS_ESCAPE = /\\([0-9a-f]{1,6})/gi;
 // Data, never drawn: the CJK punctuation ranges the lyric line-joiner matches against.
 const NOT_DRAWN = /^\s*const CJK_JOINS = /;
 
-test('no TV source draws a sign outside ASCII', () => {
-	const hits = tv.flatMap(({ f, text }) =>
+const asciiHits = (files: { f: string; text: string }[]) =>
+	files.flatMap(({ f, text }) =>
 		text
 			.split('\n')
 			// A TRAILING line comment is prose too (`// no address yet → nothing to warn about`). `\s//\s` never
@@ -109,7 +113,17 @@ test('no TV source draws a sign outside ASCII', () => {
 			.filter((line) => !NOT_DRAWN.test(line) && (NOT_TV_SAFE.test(line) || ESCAPE.test(line)))
 			.map((line) => `${f}: ${line.trim()}`)
 	);
-	expect(hits).toEqual([]);
+
+test('no TV source draws a sign outside ASCII', () => {
+	expect(asciiHits(tv)).toEqual([]);
+});
+
+test('AR-37: a non-ASCII sign in en-tv.ts fails the guard', () => {
+	const f = 'src/lib/copy/en-tv.ts';
+	const catalogue = tv.find((x) => x.f === f)!;
+	expect(catalogue.text).toContain("getReady: 'Get ready'");
+	for (const sign of ['·', '…', '’', '−', '\\u2026', '&middot;'])
+		expect(asciiHits([{ f, text: catalogue.text.replace("'Get ready'", `'Get ready${sign}'`) }])).toHaveLength(1);
 });
 
 test('no TV style block spells a non-ASCII glyph as a CSS escape', () => {
