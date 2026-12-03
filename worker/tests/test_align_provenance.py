@@ -32,6 +32,7 @@ from encore_worker.steps.align_claims import _REOPEN_MAX_SEC
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
 from encore_worker.steps.records import AudioRef, JobRef, TextRef, TimedDoc, TimeRequest
 from tests.ctc_fixture import Decode, Matrix, char_frames, ctc_viterbi, misheard, sung_matrix
+from tests.fakes import FakeEmissions
 
 RATE = 16000
 FRAME_SEC = 0.02
@@ -64,17 +65,6 @@ UNIQUE: list[Phrase] = [
     ("never let it go", 38.0, 40.0),
 ]
 UNIQUE_DURATION = 50.0
-
-
-@dataclass(frozen=True)
-class FakeEmissions:
-    log_probs: object
-    frame_sec: float
-    dictionary: dict[str, int]
-
-    @property
-    def frames(self) -> int:
-        return len(self.log_probs)  # type: ignore[arg-type]
 
 
 class PathAligner:

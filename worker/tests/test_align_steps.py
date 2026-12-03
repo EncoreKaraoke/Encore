@@ -30,7 +30,6 @@ from encore_worker.domain.lyrics.generate import ONSET_LEAD_SEC
 from encore_worker.domain.lyrics.policy import Knob, Tier
 from encore_worker.domain.lyrics.report import Engine
 from encore_worker.host.config import Config
-from encore_worker.protocol.vocabulary import Stage
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
 from encore_worker.steps.align_text import _written, seed_times
 from encore_worker.steps.api import NotOurJob
@@ -46,36 +45,10 @@ from encore_worker.steps.records import (
 )
 from encore_worker.workflows import align
 from tests.ctc_fixture import ctc_viterbi, sung_matrix
+from tests.fakes import Reporter
 from tests.test_align_provenance import DIC, PathAligner
 
 CFG = Config(worker_id="w1")
-
-
-class Reporter:
-    """A `Reporter` that records, and whose ownership answer is scriptable."""
-
-    def __init__(self, *, owns: bool = True) -> None:
-        self.owns = owns
-        self.states: list[tuple[str, str, str | None]] = []
-        #: Each state's `why`, in the same order.
-        self.reasons: list[str] = []
-        self.asked: list[str] = []
-
-    async def progress(self, job_id: str, stage: Stage, pct: int) -> None:
-        pass
-
-    async def state(
-        self, job_id: str, state: str, attempt: int, verdict: str, why: str, knob: str | None
-    ) -> None:
-        self.states.append((state, verdict, knob))
-        self.reasons.append(why)
-
-    async def confirm_ownership(self, job_id: str, *, timeout_sec: float = 10.0) -> bool:
-        self.asked.append(job_id)
-        return self.owns
-
-    def explain_ownership(self, job_id: str) -> str:
-        return f"job {job_id} was taken from us"
 
 
 class FakeAligner:

@@ -24,6 +24,7 @@ from encore_worker.host.config import Config, ConfigError
 from encore_worker.steps.records import AudioRef, JobRef
 from encore_worker.steps.separate_steps import SeparateStepsImpl
 from encore_worker.workflows import durable
+from tests.fakes import Reporter
 
 # ── AC-01: demucs -j ─────────────────────────────────────────────────────────────────────────────
 
@@ -568,20 +569,6 @@ def test_bs_roformer_infer_beside_the_interpreter_is_found_with_no_venv_on_path(
 # ── AC-17: publish encodes at once ───────────────────────────────────────────────────────────────
 
 
-class _Reporter:
-    async def progress(self, job_id: str, stage: Any, pct: int) -> None:
-        return None
-
-    async def state(self, *args: Any) -> None:
-        return None
-
-    async def confirm_ownership(self, job_id: str, *, timeout_sec: float = 10.0) -> bool:
-        return True
-
-    def explain_ownership(self, job_id: str) -> str:
-        return ""
-
-
 class _MeetingEncoder:
     """Each stem encode waits for the other: run one after the other, the first waits alone and times out."""
 
@@ -603,7 +590,7 @@ async def test_the_two_stem_encodes_run_at_once(tmp_path: Path) -> None:
     steps = SeparateStepsImpl(
         config=Config(media_dir=str(media)),
         audio=None,  # type: ignore[arg-type]  # publication never acquires audio
-        reporter=_Reporter(),
+        reporter=Reporter(),
         store=LocalArtifactStore(Roots.under(str(media))),
         encoder=_MeetingEncoder(),  # type: ignore[arg-type]
     )

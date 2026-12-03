@@ -42,8 +42,8 @@ from encore_worker.steps.records import (
     TimeRequest,
 )
 from encore_worker.workflows.align import run_align
+from tests.fakes import Reporter
 from tests.test_align_flow import CLEAN, INCOHERENT, LINE_SYNCED, REFUSED, THIN, WINDOWED, Fake, lrc
-from tests.test_align_steps import Reporter
 
 #: Walked up to, as `test_job_params._core` does: the fixture is core's, and a moved file must fail here.
 FIXTURE_RELATIVE = "tests/unit/contract/lyrics/worker-align-contract.json"

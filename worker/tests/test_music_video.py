@@ -25,6 +25,7 @@ from encore_worker.host.config import Config
 from encore_worker.steps import video
 from encore_worker.steps.records import JobRef, PublishedStems
 from encore_worker.workflows.stems import StemsOutcome
+from tests.fakes import Reporter
 
 WATCH = "https://www.youtube.com/watch?v=abc"
 CFG = Config(worker_id="w1")
@@ -239,26 +240,6 @@ def test_a_cancelled_download_keeps_nothing(tmp_path: Path) -> None:
 # ── keeping it ───────────────────────────────────────────────────────────────────────────────────
 
 
-class Reporter:
-    def __init__(self, *, ours: bool = True) -> None:
-        self.ours = ours
-        self.states: list[tuple[str, str, str]] = []
-
-    async def progress(self, job_id: str, stage: object, pct: int) -> None:
-        pass
-
-    async def state(
-        self, job_id: str, state: str, attempt: int, verdict: str, why: str, knob: str | None
-    ) -> None:
-        self.states.append((state, verdict, why))
-
-    async def confirm_ownership(self, job_id: str, *, timeout_sec: float = 10.0) -> bool:
-        return self.ours
-
-    def explain_ownership(self, job_id: str) -> str:
-        return "ours" if self.ours else "reassigned"
-
-
 MEASURED = Luma(mean=0.3, peak=0.7)
 
 
@@ -360,7 +341,7 @@ async def test_a_song_with_no_video_keeps_nothing(tmp_path: Path) -> None:
     media, reporter = tmp_path / "media", Reporter()
     assert await _keep(media, FakeVideo(has_one=False), cfg=ON, reporter=reporter) == ""
     assert not (media / "derived").exists()
-    assert reporter.states == [("video", "none", video.NO_VIDEO)]
+    assert reporter.notes == [("video", "none", video.NO_VIDEO)]
 
 
 async def test_a_video_stopped_by_separation_reads_as_stopped_not_missing(tmp_path: Path) -> None:
@@ -372,7 +353,7 @@ async def test_a_video_stopped_by_separation_reads_as_stopped_not_missing(tmp_pa
         _job(media), config=ON, fetcher=FakeVideo(has_one=False), reporter=reporter, store=store, cancel=token
     )
     assert got == "" and not (media / "derived").exists()
-    assert reporter.states == [("video", "stopped", "separation finished first")]
+    assert reporter.notes == [("video", "stopped", "separation finished first")]
 
 
 async def test_an_unmeasured_video_is_kept_without_a_luma_file(tmp_path: Path) -> None:
@@ -384,7 +365,7 @@ async def test_an_unmeasured_video_is_kept_without_a_luma_file(tmp_path: Path) -
 
 async def test_a_lost_lease_keeps_no_video(tmp_path: Path) -> None:
     media = tmp_path / "media"
-    assert await _keep(media, FakeVideo(), cfg=ON, reporter=Reporter(ours=False)) == ""
+    assert await _keep(media, FakeVideo(), cfg=ON, reporter=Reporter(owns=False)) == ""
     assert not (media / "derived").exists()
 
 
@@ -396,14 +377,14 @@ async def test_a_lost_lease_keeps_no_video(tmp_path: Path) -> None:
 async def test_a_fetcher_that_raises_is_recorded_and_keeps_nothing(tmp_path: Path, error: Exception) -> None:
     media, reporter = tmp_path / "media", Reporter()
     assert await _keep(media, FakeVideo(raises=error), cfg=ON, reporter=reporter) == ""
-    assert reporter.states[-1][:2] == ("video", "failed") and type(error).__name__ in reporter.states[-1][2]
+    assert reporter.notes[-1][:2] == ("video", "failed") and type(error).__name__ in reporter.notes[-1][2]
 
 
 async def test_a_store_that_raises_is_recorded_and_keeps_nothing(tmp_path: Path) -> None:
     """`ArtifactStoreError` is a RuntimeError, so an `except OSError` let an S3 failure fail the job."""
     reporter = Reporter()
     assert await _keep(tmp_path / "media", FakeVideo(), cfg=ON, reporter=reporter, store=BrokenStore()) == ""
-    assert reporter.states[-1][:2] == ("video", "failed") and "503" in reporter.states[-1][2]
+    assert reporter.notes[-1][:2] == ("video", "failed") and "503" in reporter.notes[-1][2]
 
 
 async def test_a_real_out_of_memory_from_yt_dlp_is_caught(tmp_path: Path) -> None:
@@ -413,8 +394,8 @@ async def test_a_real_out_of_memory_from_yt_dlp_is_caught(tmp_path: Path) -> Non
     got = await _keep(
         tmp_path / "media", cli.YtDlpVideo(ytdlp, _fake_ffmpeg(tmp_path)), cfg=ON, reporter=reporter
     )
-    assert got == "" and reporter.states[-1][:2] == ("video", "failed")
-    assert "OutOfMemory" in reporter.states[-1][2]
+    assert got == "" and reporter.notes[-1][:2] == ("video", "failed")
+    assert "OutOfMemory" in reporter.notes[-1][2]
 
 
 # ── alongside separation ─────────────────────────────────────────────────────────────────────────

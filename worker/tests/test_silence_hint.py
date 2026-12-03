@@ -21,6 +21,7 @@ from encore_worker.host.config import Config
 from encore_worker.steps.records import AudioRef, JobRef, PublishedStems
 from encore_worker.steps.separate_steps import SeparateStepsImpl
 from encore_worker.workflows.stems import SilentInstrumental, run_stems
+from tests.fakes import Reporter
 
 
 def _zeros(path: Path, seconds: float = 1.0, rate: int = 44_100) -> None:
@@ -60,14 +61,6 @@ class WavPeak:
         return -math.inf if peak == 0 else 20 * math.log10(peak / 32768)
 
 
-class Reporter:
-    async def progress(self, job_id: str, stage: Any, pct: int) -> None:
-        return None
-
-    async def state(self, *args: Any) -> None:
-        return None
-
-
 class Steps:
     """The stems flow with the real separate and probe steps; the rest are not what this tests."""
 
@@ -105,7 +98,7 @@ def _steps(tmp_path: Path, jobs: int, probe: Any) -> Steps:
     impl = SeparateStepsImpl(
         config=Config(media_dir=str(media)),
         audio=None,  # type: ignore[arg-type]  # acquisition is the wrapper's, above
-        reporter=Reporter(),  # type: ignore[arg-type]
+        reporter=Reporter(),
         store=None,  # type: ignore[arg-type]  # nothing is published
         separator=ZeroStemDemucs(jobs),
         probe=probe,

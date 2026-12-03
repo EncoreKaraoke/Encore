@@ -28,10 +28,10 @@ from encore_worker.domain.document import TIMING_LINE
 from encore_worker.domain.lyrics.policy import Tier
 from encore_worker.domain.lyrics.report import TimingReport
 from encore_worker.host.config import Config
-from encore_worker.protocol.vocabulary import Stage
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
 from encore_worker.steps.records import AudioRef, JobRef, TextRef
 from encore_worker.workflows.align import run_align
+from tests.fakes import Reporter
 
 pytestmark = [
     pytest.mark.dbos,
@@ -43,27 +43,6 @@ pytestmark = [
         reason=f"DBOS needs SQLite >= 3.42 for unixepoch('subsec'); this one is {sqlite3.sqlite_version}",
     ),
 ]
-
-
-class Reporter:
-    """Records what reached the wire; always confirms ownership."""
-
-    def __init__(self) -> None:
-        self.states: list[tuple[str, str, str | None]] = []
-
-    async def progress(self, job_id: str, stage: Stage, pct: int) -> None:
-        pass
-
-    async def state(
-        self, job_id: str, state: str, attempt: int, verdict: str, why: str, knob: str | None
-    ) -> None:
-        self.states.append((state, verdict, knob))
-
-    async def confirm_ownership(self, job_id: str, *, timeout_sec: float = 10.0) -> bool:
-        return True
-
-    def explain_ownership(self, job_id: str) -> str:
-        return "ours"
 
 
 class CountingAligner:

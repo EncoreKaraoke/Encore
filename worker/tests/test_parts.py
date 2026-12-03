@@ -12,7 +12,7 @@ import asyncio
 import json
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +37,7 @@ from encore_worker.host.config import Config
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
 from encore_worker.steps.records import AudioRef, JobRef, TextRef, TimedDoc, TimeRequest
 from tests.ctc_fixture import ctc_viterbi, sung_matrix
+from tests.fakes import FakeEmissions
 
 RATE = 16000
 DIC = {ch: i + 1 for i, ch in enumerate("abcdefghijklmnopqrstuvwxyz'")}
@@ -379,18 +380,6 @@ def test_a_line_with_no_other_aligned_word_is_not_re_opened_at_all() -> None:
 
 
 # ── through a real CTC decode: the lead's path is the lead's alone ─────────────────────────────────
-
-
-@dataclass(frozen=True)
-class FakeEmissions:
-    log_probs: object
-    frame_sec: float
-    dictionary: dict[str, int]
-    model: str | None = None
-
-    @property
-    def frames(self) -> int:
-        return len(self.log_probs)  # type: ignore[arg-type]
 
 
 def test_the_lead_decode_is_given_fewer_targets_and_the_document_still_holds_every_word() -> None:
