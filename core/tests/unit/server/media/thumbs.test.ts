@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 // Thumb cache-key logic + extension/content-type mapping + safety, and the cache's cap.
-import { test, expect } from 'bun:test';
+import { test, expect, setSystemTime } from 'bun:test';
 import {
 	thumbKey,
 	thumbPath,
@@ -190,20 +190,27 @@ async function withCache(run: (dir: string) => Promise<void>) {
 	}
 }
 
+// A miss inside a minute of any earlier test's miss shares that sweep, so this test starts each run past the window.
+let pastLastSweep = 0;
 test('two misses in a row run one sweep', async () => {
-	await withCache(async (dir) => {
-		plant(dir, key('a'), 1_000);
-		plant(dir, key('b'), 2_000);
-		const first = await serveThumb('https://i.ytimg.com/vi/one/hqdefault.jpg');
-		expect(first.headers.get('x-cache')).toBe('MISS');
-		const sweep = lastThumbSweep();
-		expect(await sweep).toEqual([key('a')]);
-		plant(dir, key('c'), 3_000);
-		const second = await serveThumb('https://i.ytimg.com/vi/two/hqdefault.jpg');
-		expect(second.headers.get('x-cache')).toBe('MISS');
-		expect(lastThumbSweep()).toBe(sweep);
-		expect(readdirSync(dir)).toContain(key('b'));
-	});
+	setSystemTime(new Date(Date.now() + (pastLastSweep += 61_000)));
+	try {
+		await withCache(async (dir) => {
+			plant(dir, key('a'), 1_000);
+			plant(dir, key('b'), 2_000);
+			const first = await serveThumb('https://i.ytimg.com/vi/one/hqdefault.jpg');
+			expect(first.headers.get('x-cache')).toBe('MISS');
+			const sweep = lastThumbSweep();
+			expect(await sweep).toEqual([key('a')]);
+			plant(dir, key('c'), 3_000);
+			const second = await serveThumb('https://i.ytimg.com/vi/two/hqdefault.jpg');
+			expect(second.headers.get('x-cache')).toBe('MISS');
+			expect(lastThumbSweep()).toBe(sweep);
+			expect(readdirSync(dir)).toContain(key('b'));
+		});
+	} finally {
+		setSystemTime();
+	}
 });
 
 // THE FETCH (#1494): every redirect hop must pass the allowlist, and the body is capped.
