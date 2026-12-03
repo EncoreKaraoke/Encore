@@ -1366,9 +1366,11 @@ contract, versioned by the reply's `v`.
 - **Docker.** Docker's published-port rules match only packets addressed to the host itself. So on a bridge
   network a unicast probe to the host's address is answered, but a LAN broadcast probe does not reach the
   container. For TVs to find a Docker install by broadcast, run core with `network_mode: host` and drop its
-  `ports:`. Then only `HOST` applies: `ENCORE_BIND` is a publish setting, so it does nothing without `ports:`. The
-  image sets `HOST=0.0.0.0`, which puts HTTP and discovery on every host interface; set `HOST` to the host's LAN
-  address to narrow both.
+  `ports:`. `ENCORE_BIND` is a publish setting, so it does nothing without `ports:`. The image sets `HOST=0.0.0.0`,
+  which puts HTTP and discovery on every host interface, and discovery has to stay there to hear broadcasts: a
+  socket bound to a unicast address gets no `255.255.255.255` or subnet-broadcast probe. A `HOST` set to a LAN
+  address (in core's `environment:`; `docker/.env` doesn't reach it) narrows HTTP but turns broadcast discovery
+  off. Leave it unset and narrow with the host's firewall instead.
 - **Docker's proxy and the source.** Behind a bridge, the container sees each probe's source as the proxy hands it
   over. If the userland proxy rewrites sources to the bridge gateway and that gateway is in private space (Docker's
   usual default pool, 172.17/16, is), every probe that reaches the published port looks private and is answered.
