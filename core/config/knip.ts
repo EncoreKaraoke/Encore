@@ -34,12 +34,14 @@ const config: KnipConfig = {
 	// shadcn-generated: the library exposes its whole surface on purpose and `shadcn-svelte add <name>`
 	// rewrites these, so an unused re-export here is the intended state rather than drift.
 	// tests/parity/design is a verbatim copy of the design repo (see its SOURCE), served, never imported.
-	// shortcut: the device and layout stores (ENC-FND-014) have no screen yet; drop each once one imports it.
+	// shortcut: the device and layout stores (ENC-FND-014) and the shared view types (ENC-FND-016) have no screen
+	// yet; drop each once one imports it.
 	ignore: [
 		'src/lib/components/ui/**',
 		'tests/parity/design/**',
 		'src/lib/client/device.svelte.ts',
-		'src/lib/client/layout.svelte.ts'
+		'src/lib/client/layout.svelte.ts',
+		'src/lib/party/types.ts'
 	],
 	// Both are real and neither is ever imported: `shadcn-svelte` is the re-vendoring CLI, and
 	// `svelte-check` is invoked through `bun --bun`, which knip cannot see. `node:sqlite` is a Node built-in, not a
