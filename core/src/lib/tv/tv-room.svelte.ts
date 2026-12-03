@@ -4,6 +4,7 @@
 import {
 	TV_FULL_CLOSE_CODE,
 	TV_REMOVED_CLOSE_CODE,
+	TV_RESCREEN_CLOSE_CODE,
 	type ClientEvent,
 	type Media,
 	type PublicSinger,
@@ -13,7 +14,7 @@ import {
 	type TvShow,
 	type UpForGrabsSong
 } from '$lib/contract';
-import { WsClient } from '$lib/ws/client';
+import { WsClient, type MinimalSocket } from '$lib/ws/client';
 import { ClockOffset, clientNow, type TvClock } from './copy-clock';
 import { mergeCatalog, pruneLiveStatus, seedLiveStatus, syncLoudnessLevels } from './catalog';
 import { tvScreenId } from './screen-id';
@@ -152,11 +153,12 @@ export function tvRoom(ctl: Pick<GaplessController, 'isBehind' | 'isCatchingUp'>
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once, never rendered
 			const asked = new URLSearchParams(location.search).get('show');
 			const urlShow = asked === 'words' || asked === 'board' ? `&show=${asked}` : '';
-			const screen = tvScreenId();
-			const urlScreen = screen ? `&screen=${screen}` : '';
+			let screen = tvScreenId();
 			ws = new WsClient({
 				// ONE TV PER ROOM: `role=tv` plus the resolved room code. See docs/FRONTEND.md#the-tv-socket.
-				url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=tv${roomCode ? `&room=${encodeURIComponent(roomCode)}` : ''}${urlShow}${urlScreen}`,
+				url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=tv${roomCode ? `&room=${encodeURIComponent(roomCode)}` : ''}${urlShow}`,
+				// The storage id is read per dial, so a reconnect after TV_RESCREEN_CLOSE_CODE sends the new one.
+				connect: (url) => new WebSocket(screen ? `${url}&screen=${screen}` : url) as unknown as MinimalSocket,
 				// The TV holds NO queue rev of its own — it never handles queue:patch and adopts each queue:sync
 				// wholesale. -1, not 0, so EVERY patch reads as a gap and fetches a sync: with 0 the room's rev-1 patch was
 				// the one it let through unread, so the first song queued after a boot never reached the TV lobby.
@@ -168,6 +170,8 @@ export function tvRoom(ctl: Pick<GaplessController, 'isBehind' | 'isCatchingUp'>
 						onShutOut();
 						ws?.close();
 					}
+					// Another device sent this storage id too (a restored backup): this page takes a new one and redials.
+					if (closeCode === TV_RESCREEN_CLOSE_CODE) screen = tvScreenId(undefined, true);
 					// A RE-connect re-seeds: frames sent while the socket was down (a core restart) are lost, and the
 					// lobby must say what a reload would.
 					if (c && wasConnected) {

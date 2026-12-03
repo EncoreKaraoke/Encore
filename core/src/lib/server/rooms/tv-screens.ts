@@ -167,13 +167,15 @@ export class TvScreens {
 	}
 
 	/** The TV first, then the others in the order they first opened. `tvKey` is the seat's live socket, if any, and
-	 *  `roomTv` the room's TV (tv-seat.ts), the one screen that cannot be removed. */
-	list(roomId: string, tvKey: number | null, roomTv: string | null): ScreenView[] {
+	 *  `roomTv` the room's TV (tv-seat.ts), the one screen that cannot be removed. `replaced`: old pages of a screen
+	 *  that came back under a new cookie, not listed as copies of their own. */
+	list(roomId: string, tvKey: number | null, roomTv: string | null, replaced: number[] = []): ScreenView[] {
 		const r = this.#rooms.get(roomId);
 		if (!r) return [];
 		const now = this.#now();
 		const views = new Map<string, ScreenView & { n: number }>();
 		for (const s of r.sockets) {
+			if (replaced.includes(s.key)) continue;
 			const v = views.get(s.screenId) ?? {
 				id: s.screenId,
 				name: r.names.get(s.screenId) ?? `Screen ${r.numbers.get(s.screenId) ?? '?'}`,

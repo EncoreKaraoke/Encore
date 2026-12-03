@@ -49,6 +49,13 @@ it('a screen with two tabs is one row, and a reload keeps its number and name', 
 	expect(s.list(R, null, null)[0]).toMatchObject({ id: 'tvA', name: 'Kitchen', isNew: false });
 });
 
+it("a reload's old page, replaced under a new cookie, is not listed as a copy (#1786)", () => {
+	const s = new TvScreens(clock().now);
+	s.connect(R, 1, 'tvA');
+	s.connect(R, 2, 'tvA2');
+	expect(s.list(R, 2, 'tvA2', [1]).map((v) => [v.id, v.isTv])).toEqual([['tvA2', true]]);
+});
+
 it('a removed screen forgets its name and comes back as a new one', () => {
 	const c = clock();
 	const s = new TvScreens(c.now);

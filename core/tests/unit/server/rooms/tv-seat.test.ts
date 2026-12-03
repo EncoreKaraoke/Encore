@@ -24,13 +24,15 @@ function world(persisted: string | null = null, early = 0) {
 	const timers: { at: number; run: () => void }[] = [];
 	const announced: SeatNotice[] = [];
 	const song = { on: false };
+	const rescreened: number[] = [];
 	const seats = new TvSeats({
 		load: (r) => saved.get(r) ?? null,
 		save: (r, h) => saved.set(r, h),
 		now: () => now,
 		schedule: (ms, run) => timers.push({ at: now + ms - early, run }),
 		announce: (n) => announced.push(...n),
-		midSong: () => song.on
+		midSong: () => song.on,
+		rescreen: (keys) => rescreened.push(...keys)
 	});
 	return {
 		seats,
@@ -38,6 +40,7 @@ function world(persisted: string | null = null, early = 0) {
 		saved,
 		timers,
 		announced,
+		rescreened,
 		advance: (ms: number) => (now += ms),
 		tick: (ms: number) => {
 			now += ms;
@@ -755,6 +758,62 @@ test('the storage ids a room remembers stay bounded, and a flood never evicts th
 	expect(w.seats.screensKept(ROOM)).toBe(TV_SCREENS_KEPT);
 });
 
+test('a screen that keeps the seat while minting new ids still stays under the cap, its newest id kept (#1786)', () => {
+	const w = world();
+	const id = (n: number) => `M${String(n).padStart(21, '0')}`;
+	// The seat's own screen, its storage wiped on every reload but its cookie kept.
+	for (let n = 0; n < TV_SCREENS_KEPT * 2; n++) {
+		w.seats.connect(ROOM, 100 + n, 'tvA', id(n));
+		w.seats.disconnect(ROOM, 100 + n);
+	}
+	expect(w.seats.screensKept(ROOM)).toBeLessThanOrEqual(TV_SCREENS_KEPT);
+	// Its newest id still names it: a reload under a new cookie with that storage is the TV.
+	w.seats.connect(ROOM, 1, 'tvA2', id(TV_SCREENS_KEPT * 2 - 1));
+	expect(w.mine(1)).toBe(true);
+});
+
+test("a reload's old page stays open but silent: it is replaced, never rescreened (#1786)", () => {
+	const w = world();
+	w.seats.connect(ROOM, 1, 'tvA', S1);
+	w.seats.connect(ROOM, 2, 'tvA2', S1);
+	expect(w.seats.replaced(ROOM), 'the old page is not a screen of its own').toEqual([1]);
+	// The new page talking moves nothing.
+	expect(w.seats.heard(ROOM, 2)).toEqual([]);
+	expect(w.rescreened).toEqual([]);
+	w.seats.disconnect(ROOM, 1);
+	expect(w.seats.replaced(ROOM)).toEqual([]);
+	expect(w.mine(2)).toBe(true);
+});
+
+test('two boxes restored from one backup: the old one talking takes its id and seat back, the newer rescreens (#1786)', () => {
+	const w = world();
+	w.seats.connect(ROOM, 1, 'boxA', S1);
+	w.advance(ON_A_WHILE);
+	// The second box boots with the same storage id and its own cookie: for now it reads as box A's reload.
+	w.seats.connect(ROOM, 2, 'boxB', S1);
+	expect(w.mine(2)).toBe(true);
+	// Box A is still alive: its next frame is the clash. The seat goes back, box A told first.
+	expect(w.seats.heard(ROOM, 1)).toEqual([
+		{ key: 2, mine: false, tvOnline: true, next: false },
+		{ key: 1, mine: true, tvOnline: true, next: false }
+	]);
+	expect(w.rescreened, 'the newer box mints a new id').toEqual([2]);
+	expect(w.saved.get(ROOM)).toBe('boxA');
+	expect(w.seats.roomTv(ROOM)).toBe('boxA');
+	expect(w.seats.replaced(ROOM)).toEqual([]);
+	// Box B redials with its new id: a copy. Box A dropping and coming back keeps the seat: no trading.
+	w.seats.disconnect(ROOM, 2);
+	w.seats.connect(ROOM, 3, 'boxB', S2);
+	expect(w.mine(3)).toBe(false);
+	w.seats.disconnect(ROOM, 1);
+	w.seats.connect(ROOM, 4, 'boxA', S1);
+	expect(w.mine(4)).toBe(true);
+	w.seats.disconnect(ROOM, 3);
+	w.seats.connect(ROOM, 5, 'boxB', S2);
+	expect(w.mine(4)).toBe(true);
+	expect(w.mine(5)).toBe(false);
+});
+
 test('readTvScreen keeps only the shape a page mints', () => {
 	expect(readTvScreen(S1)).toBe(S1);
 	for (const bad of [null, '', 'short', `${S1}x`, 'AAAAAAAAAAAAAAAAAAAAA=', 'AAAAAAAAAAAAAAAAAAAAA/']) {
@@ -778,7 +837,8 @@ test('a sweep that fires 1 ms early while the clock ticks to the deadline mid-sw
 		},
 		schedule: (ms, run) => timers.push({ at: now + ms, run }),
 		announce: (n) => announced.push(...n),
-		midSong: () => false
+		midSong: () => false,
+		rescreen: () => {}
 	});
 	seats.connect(ROOM, 1, 'laptop');
 	const due = timers.find((t) => t.at === 1_060_000)!;
