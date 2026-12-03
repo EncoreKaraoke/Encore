@@ -1,10 +1,11 @@
 """The warm separator: one `demucs_pool --serve` child kept loaded between songs on a CPU box (#1357).
 
 It pays a cold separation's start-up (process, model, `-j` pool workers) once. At most ONE is kept, only while
-nobody is using it: a job that finds it busy runs today's cold child. It is retired after `RECYCLE_SONGS`
-songs, `IDLE_SEC` unused, a failure, stop or stall, a different key, or tight free RAM. The caller's key is
-(model, threads), not `-j`: the child keeps a pool per `-j` (#1753). The boot starts one (`start_warm`). Each
-song keeps `cli.run`'s cancel, idle and deadline rules. docs/arch/05-worker.md §9.3 has the measurements.
+nobody is using it: a job that finds it busy runs today's cold child, or waits out the boot's warm-up. It is
+retired after `RECYCLE_SONGS` songs, `IDLE_SEC` unused, a failure, stop or stall, a different key, or tight
+free RAM. The caller's key is (model, threads), not `-j`: the child keeps a pool per `-j` (#1753). The boot
+starts one (`start_warm`). Each song keeps `cli.run`'s cancel, idle and deadline rules. docs/arch/05-worker.md
+§9.3 has the measurements.
 """
 
 from __future__ import annotations
@@ -133,9 +134,12 @@ class _Child:
 
 
 _lock = threading.Lock()
-#: The child kept warm while nobody is using it, and whether one is out with a job right now.
+#: Signalled when the child comes back, so a job can wait out the boot's warm-up.
+_back = threading.Condition(_lock)
+#: The child kept warm while nobody is using it, whether one is out right now, and whether with the warm-up.
 _idle: _Child | None = None
 _out = False
+_warming = False
 _sweeper: threading.Thread | None = None
 
 
@@ -147,16 +151,21 @@ def separate(
     on_progress: ProgressSink | None,
     idle_sec: float,
     timeout_sec: float = 3600.0,
+    warm_up: bool = False,
 ) -> bool:
     """Separate one song on the warm child (`argv` is `demucs.separate`'s), starting one if none fits.
 
-    False, with nothing run, when the warm child is out with another job: the caller runs the cold path.
+    False, with nothing run, when the warm child is out with another job: the caller runs the cold path. A job
+    waits out the boot's warm-up instead, so no cold separator runs beside it outside the `-j` budget (#1762).
+    `warm_up` is that warm-up: it never waits, and its clip does not count toward `RECYCLE_SONGS`.
     """
-    global _idle, _out
+    global _idle, _out, _warming
     with _lock:
+        while _out and _warming and not warm_up:
+            _back.wait()
         if _out:
             return False
-        _out = True
+        _out, _warming = True, warm_up
         child, _idle = _idle, None
     try:
         if child is not None and (child.key != key or child.proc.poll() is not None or _tight()):
@@ -169,7 +178,8 @@ def separate(
         except BaseException:
             child.close()
             raise
-        child.songs += 1
+        if not warm_up:
+            child.songs += 1
         child.used = time.monotonic()
         if child.songs >= RECYCLE_SONGS or _tight():
             child.close()
@@ -180,7 +190,8 @@ def separate(
         return True
     finally:
         with _lock:
-            _out = False
+            _out = _warming = False
+            _back.notify_all()
 
 
 def _start_sweeper() -> None:

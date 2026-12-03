@@ -367,11 +367,7 @@ async def main() -> None:
                 threads=profile.separator_share(1),
                 warm=True,
             )
-
-            def start_separator() -> None:
-                lone.start_warm()
-
-            steps.append(("warm separator", start_separator))
+            steps.append(("warm separator", lone.start_warm))
         background.append(asyncio.create_task(asyncio.to_thread(_warm_up, steps)))
     try:
         await client.serve_forever()
@@ -384,10 +380,10 @@ async def main() -> None:
 
 def warm_steps(
     config: Config, adapters: Adapters, separator: Any, *, device: str
-) -> list[tuple[str, Callable[[], None]]]:
+) -> list[tuple[str, Callable[[], object]]]:
     """What the warm-up loads, in order, each with its log name: the demucs checkpoint (a child process per
     job, so only the download can be saved), the English align bundle, and the ASR fallback's checkpoint."""
-    steps: list[tuple[str, Callable[[], None]]] = []
+    steps: list[tuple[str, Callable[[], object]]] = []
     if isinstance(separator, separate.TorchDemucs):
         steps.append((f"demucs {separator.model} checkpoint", separator.prefetch))
     if (warm := getattr(adapters.aligner, "warm", None)) is not None:
@@ -412,17 +408,21 @@ def _measure_vad(adapters: Adapters, profile: hardware.Profile) -> None:
     print(f"[worker] {line}", flush=True)
 
 
-def _warm_up(steps: Sequence[tuple[str, Callable[[], None]]]) -> None:
+def _warm_up(steps: Sequence[tuple[str, Callable[[], object]]]) -> None:
     """Run each warm-up step, one line each. A failure is a log line, never a crash: the job that needs
-    the model loads it again and reports its own error."""
+    the model loads it again and reports its own error. A step that returns False did nothing (a job had the
+    warm separator first), so its line says skipped."""
     started = time.monotonic()
     for name, step in steps:
         began = time.monotonic()
         try:
-            step()
+            ran = step()
         except Exception as exc:  # noqa: BLE001 - a warm-up must not take the worker down
             why = f"{type(exc).__name__}: {exc}"
             print(f"[worker] warm: {name} failed ({why}); the first job loads it", flush=True)
+            continue
+        if ran is False:
+            print(f"[worker] warm: {name} skipped", flush=True)
             continue
         print(f"[worker] warm: {name} {time.monotonic() - began:.1f} s", flush=True)
     if steps:
