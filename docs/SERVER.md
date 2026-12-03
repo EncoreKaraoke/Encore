@@ -1365,13 +1365,20 @@ contract, versioned by the reply's `v`.
   user name or path.
 - **Docker.** Docker's published-port rules match only packets addressed to the host itself. So on a bridge
   network a unicast probe to the host's address is answered, but a LAN broadcast probe does not reach the
-  container. For TVs to find a Docker install by broadcast, run core with `network_mode: host` (drop its `ports:`;
-  core then listens on the host's own interfaces, so `HOST`/`ENCORE_BIND` choose the address). Behind a bridge the
-  container sees each probe's source as it arrives. If Docker's address pool is outside private space and the
-  proxy rewrites the source to the bridge gateway, the probe gets silence; host networking avoids that as well.
-  Set `ENCORE_SERVER_NAME` under Docker, where the host name is the container's id.
+  container. For TVs to find a Docker install by broadcast, run core with `network_mode: host` and drop its
+  `ports:`. Then only `HOST` applies: `ENCORE_BIND` is a publish setting, so it does nothing without `ports:`. The
+  image sets `HOST=0.0.0.0`, which puts HTTP and discovery on every host interface; set `HOST` to the host's LAN
+  address to narrow both.
+- **Docker's proxy and the source.** Behind a bridge, the container sees each probe's source as the proxy hands it
+  over. If the userland proxy rewrites sources to the bridge gateway and that gateway is in private space (Docker's
+  usual default pool, 172.17/16, is), every probe that reaches the published port looks private and is answered.
+  That includes a probe from outside the LAN, if the host's port is reachable from there, and all of them share the
+  gateway's one rate-limit bucket. Nothing amplifies (a reply is never larger than its probe), and the reply says
+  nothing port 3000 doesn't already serve. If the pool is outside private space, every probe gets silence instead.
+  Host networking avoids both cases. Set `ENCORE_SERVER_NAME` under Docker, where the host name is the container's
+  id.
 - `tests/unit/server/discovery.test.ts` covers the defaults, the source filter, reply size, the rate limit,
-  malformed probes, the reply's fields, and a real probe on loopback.
+  the limiter's 1,024-source cap, malformed probes, the reply's fields, and a real probe on loopback.
 
 ### The worker token
 
