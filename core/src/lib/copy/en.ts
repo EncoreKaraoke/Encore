@@ -1,0 +1,922 @@
+// AR-35: every guest and shared string, grouped by surface and screen ID (01 §8.1, 02 §7 C1-C16).
+// A key is defined once. A later PR that needs a missing key adds it in its own screen's group.
+import type { Phase } from '$lib/contract';
+import type { NoticeArgs } from './keys';
+import { ord, plural } from './format';
+
+const people = (n: number) => plural(n, 'person', 'people');
+const checks = (n: number) => (n === 1 ? 'check' : 'checks');
+const controls = (n: number) => (n === 1 ? 'control' : 'controls');
+const PHASE: Record<Phase, string> = { warmup: 'Warm-up', peak: 'Peak', late: 'Late night' };
+
+export const en = {
+	// ── Shared: connection, loading, errors (01 §8.1; S-01 to S-04, S-09) ──
+	state: {
+		conn: {
+			placeKept: 'Your place is kept.',
+			wait: "Changes wait until you're back.",
+			pillPlace: (n: number) => ` · you're still ${ord(n)}`,
+			connected: 'Connected'
+		},
+		offlineLine: "Reconnecting… Changes wait until you're back.",
+		tryAgain: 'Try again',
+		saving: 'Saving…',
+		saved: 'Saved',
+		couldntSave: "Couldn't save · Try again",
+		couldntSaveShort: "Couldn't save",
+		someDidntLoad: "Some of this didn't load",
+		backToRoom: 'Back to the room',
+		close: 'Close',
+		dragClose: 'Drag down to close',
+		cancel: 'Cancel',
+		ok: 'OK',
+		notNow: 'Not now',
+		someone: 'Someone',
+		slow: { title: 'Taking longer than usual.', body: 'The Wi-Fi may be slow. This keeps trying.' },
+		loading: {
+			generic: 'Loading',
+			ideas: 'Loading song ideas',
+			night: 'Loading your night',
+			nights: 'Loading your nights'
+		},
+		error: {
+			title: 'Something broke',
+			// R8 allowlist: one of the two guest strings that may name the app. Second sentence only when in the line.
+			body: 'Encore hit a problem on this page. Your place in the line is safe.'
+		},
+		notFound: {
+			title: "That doesn't exist",
+			body: "That night, song or link isn't here any more. It may have been deleted."
+		},
+		waking: {
+			title: 'The box is starting',
+			body: 'The party opens in a moment. This page tries again by itself.',
+			sr: 'Waiting for the box'
+		},
+		// S-07 Party's over (E4)
+		ended: {
+			title: "Party's over",
+			saved: 'Night saved',
+			by: (name: string, me: string) => `${name} ended the night. Thanks for singing, ${me}.`,
+			byNoSongs: (name: string) => `${name} ended the night. Thanks for coming.`,
+			youSang: (titles: string, cheered?: number) =>
+				cheered ? `You sang ${titles} · ${cheered} cheered` : `You sang ${titles}`,
+			cheeredOn: 'You cheered everyone on',
+			loudest: (title: string, n: number) => `Loudest: ${title} · ${people(n)}`,
+			savedLine: (nightLine: string) =>
+				`${nightLine}. The TV is playing the highlights, and every phone has its own night.`,
+			keep: 'Keep my songs',
+			seeNight: 'See your night',
+			undo: 'Undo: keep the party going',
+			undoReason: 'Undo works for 1 minute.',
+			undoGone: 'Too late to undo: the night is saved.'
+		},
+		// S-08 Removed from the room
+		removed: {
+			label: 'Removed from the room',
+			title: (name: string) => `${name} took you out of the room`,
+			body: 'Your songs came out of the line. Your playlists are still on this phone.',
+			start: 'Back to the start',
+			joinAgain: 'Join again'
+		},
+		// S-10 Can't make songs
+		cantMake: {
+			title: "Can't make songs right now",
+			back: 'Back',
+			offTitle: "New songs can't be made right now.",
+			offBody: 'Ready songs still play, and the line keeps moving.',
+			onTitle: 'Songs can be made again.',
+			onBody: 'The held songs are being made now. About 2 min each.',
+			heldHeading: "Held until it's back",
+			makingHeading: 'Being made',
+			yours: 'Your song',
+			theirs: (name: string) => `${name}'s song`,
+			heldTag: 'Held: keeps its place',
+			makingTag: 'Being made',
+			adminTold: (name: string) => `${name}, the box's admin, was told. They can start it again.`,
+			adminToldNone: "The box's admin was told. They can start it again.",
+			seeReady: 'See songs that are ready'
+		}
+	},
+
+	errors: {
+		undo_expired: 'Too late to undo: the song has changed.',
+		locked: (host: string) => `Only ${host} can change this right now.`,
+		pick_limit: "That's all you can have in the line for now. One of yours has to play first.",
+		cant_make: "The box can't make that one right now. Pick a ready song.",
+		rate_limited: 'Too many tries. Wait a minute.',
+		stale: 'That song has moved on. Nothing changed.',
+		bad_login: 'Wrong name or password',
+		duplicate: 'Already in your songs',
+		starting: 'The box is starting. The party opens in a moment. This page tries again by itself.'
+	},
+
+	nav: {
+		label: 'Main',
+		back: 'Back',
+		discover: 'Discover',
+		playlists: 'Playlists',
+		you: 'You',
+		brand: 'Encore'
+	},
+
+	// ── Server-keyed copy (AR-39): fail.*, box.*, notice.* ──
+	fail: {
+		phone: 'Your song couldn’t play. Pick another, you keep your spot.',
+		room: (a: string) => `${a}’s song couldn’t play. ${a} is picking another.`,
+		tv: (a: string) => `${a}'s song couldn't play. ${a} is picking another.`,
+		admin: (s: string, job: string, w: string, r: string, a: string) =>
+			`${s} failed at ${job} on ${w} (${r}). ${a} kept their spot and is picking another.`,
+		adminTold: (admin: string) => `${admin}, the box's admin, was told.`,
+		adminToldAnon: "The box's admin was told."
+	},
+	box: {
+		maker: {
+			tv: 'New songs are on hold. Ready songs still play.',
+			phone: "Can't make new songs right now. Ready songs still play.",
+			admin: 'No worker is online: new songs wait in the queue.'
+		},
+		// shortcut: no spec sentence yet for storage on phone/admin; these follow tv.box.storage until one lands.
+		storage: {
+			tv: 'The box is nearly full. Ready songs still play.',
+			phone: 'The box is nearly full. Ready songs still play.',
+			admin: 'Storage is nearly full.'
+		},
+		adminWho: (firstName?: string) => (firstName ? `${firstName}, the box's admin` : "the box's admin")
+	},
+	// DL-BLD-25: one entry per 03 D-01 wire key. `phone` is D-38's owner-only line, not a wire key.
+	notice: {
+		join: (n: NoticeArgs) => `${n.by} joined`,
+		skip: (n: NoticeArgs) => `${n.by} skipped the song`,
+		pause: (n: NoticeArgs) => `Paused by ${n.by}`,
+		play: (n: NoticeArgs) => `${n.by} pressed play`,
+		restart: (n: NoticeArgs) => `${n.by} restarted the song`,
+		line: (n: NoticeArgs) =>
+			n.what === 'remove'
+				? `${n.by} took ${n.name}'s song out`
+				: n.what === 'play-next'
+					? `${n.by} moved ${n.name}'s song up`
+					: `${n.by} changed the order`,
+		host: (n: NoticeArgs) => `${n.by} is the host`,
+		hostNow: (n: NoticeArgs) => `${n.by} is the host now`,
+		release: () => 'Room controls are open to everyone',
+		lock: (n: NoticeArgs) => (n.what === 'all' ? `${n.by} locked everything` : `${n.by} locked ${n.what}`),
+		open: () => 'Room controls are open again',
+		'box-hidden': (n: NoticeArgs) => `${n.by} hid the box notice for the room`,
+		duetSolo: (n: NoticeArgs) => `${n.by} is singing it solo`,
+		phase: (n: NoticeArgs) => `${n.by} switched to ${PHASE[n.what as Phase] ?? n.what}`,
+		screen: (n: NoticeArgs) => (n.what === 'restore' ? `${n.by} let ${n.name} back in` : `${n.by} took ${n.name} out`),
+		person: (n: NoticeArgs) => `${n.by} removed ${n.name}`,
+		crate: (n: NoticeArgs) =>
+			n.what === 'delete'
+				? `${n.by} deleted the ${n.name} crate`
+				: n.what === 'unfeature'
+					? `${n.by} stopped featuring a crate`
+					: `${n.by} featured ${n.name}`,
+		phone: {
+			removedYours: (by: string, title: string) => `${by} took your ${title} out of the line`,
+			skippedYours: (by: string) => `${by} skipped your song`
+		}
+	},
+
+	// ── E1 · Join (G-01 to G-04, S-11) ──
+	join: {
+		name: {
+			joining: "You're joining",
+			here: (n: number, singer?: string) => people(n) + ' here' + (singer ? ` · ${singer} is singing` : ''),
+			label: 'Your name',
+			placeholder: 'Your name',
+			help: 'Shows on the TV when you sing. Up to 16 letters.',
+			previewText: 'How the TV and the line show you.',
+			changeColour: 'Change colour',
+			cta: "I'm in",
+			needName: 'Type a name to carry on.',
+			clashTitle: (n: string) => `Is that you, ${n}?`,
+			clashBody: (n: string) => `Someone called ${n} is already here tonight.`,
+			clashMe: "That's me",
+			clashOther: "I'm someone else",
+			clashAdded: 'Added a letter so people can tell you apart. Change it if you like.'
+		},
+		colour: {
+			title: (n: string) => `Change colour, ${n}`,
+			body: 'We picked one nobody has. Your name always shows with it, so sharing a colour is fine.',
+			group: 'Your colour',
+			names: ['Pink', 'Cyan', 'Orange', 'Lilac', 'Lime', 'Gold', 'Tomato', 'Sky', 'Mint', 'Violet'],
+			slotLabel: (c: string, who?: string) => (who ? `${c}, ${who} has it too` : c),
+			previewText: 'This is how the TV and the line show you.'
+		},
+		finding: {
+			title: 'Finding the party…',
+			body: (p: string) => `Looking for ${p}. This takes a second or two.`,
+			slowTitle: 'Still looking…',
+			// R8 allowlist: names the app.
+			slowBody: 'The Wi-Fi may be slow. Encore keeps looking, or type the code from the TV.',
+			typeCode: 'Type the room code instead',
+			sr: 'Finding the party'
+		},
+		ended: {
+			title: 'This party has ended',
+			body: "Scan the TV's code if there's a new party.",
+			scan: 'Scan the TV again',
+			typeCode: 'Type a room code'
+		},
+		code: {
+			title: 'Room code',
+			body: "It's on the TV, next to the QR: 4 letters, then 2 numbers.",
+			label: 'Room code',
+			placeholder: '4 letters, 2 numbers',
+			cta: 'Find the party',
+			needCode: 'Type the whole code',
+			wrongTitle: 'No party with that code',
+			wrongBody: 'Check the code on the TV and try again.',
+			expiredTitle: 'That code has changed',
+			expiredBody: 'Each party gets a new code. Scan the TV again, or type the code it shows now.',
+			back: 'Back'
+		},
+		back: {
+			lead: (p: string) => `Welcome back to ${p}`,
+			title: (n: string) => `Hi again, ${n}`,
+			body: 'Same name and colour as last time. Your playlists are here too.',
+			cta: 'Start singing',
+			login: 'Log in with a saved account'
+		},
+		login: {
+			title: 'Log in on this phone',
+			body: 'Use the name and password you set on your other phone.',
+			name: 'Name',
+			password: 'Password',
+			cta: 'Log in',
+			busy: 'Logging in…',
+			errorTitle: 'Wrong name or password',
+			errorBody: 'Check both and try again. Passwords are case-sensitive.',
+			needBoth: 'Type your name and password.',
+			done: (n: string) => `Logged in as ${n}. Your playlists are here.`
+		},
+		// S-11 Party is full. `n` is always the server's cap (R7).
+		full: {
+			title: 'This party is full',
+			body: (n: number, p: string) =>
+				`${n} phones are in ${p}, as many as the box takes. Ask someone to leave, or wait a minute and try again.`,
+			retry: 'Try again',
+			start: 'Back to the start'
+		}
+	},
+
+	// ── C1 · Now bar (G-18, G-19, H-05) ──
+	nowbar: {
+		reconnecting: 'Reconnecting…',
+		tvReconnecting: 'The TV is reconnecting · the line still works',
+		line1: (singer: string, title: string) => `${singer} · ${title}`,
+		notInLine: 'Not in line',
+		you3rd: (n: number, min: number) => `You're ${ord(n)} · ${min} min`,
+		youreNext: "You're next",
+		afterSong: (name: string) => `After ${name}'s song`,
+		readySuffix: ' · ready',
+		singingLeft: (time: string) => `You're singing · ${time} left`,
+		outKept: 'Out of the line · songs kept',
+		nobody: "Nobody's singing",
+		beFirst: 'Be first: add a song',
+		preParty: 'Party not started',
+		setupToFix: (n: number) => `Setup: ${n} to fix`,
+		readyToStart: 'Ready to start',
+		paused: ' · Paused',
+		getReady: 'Get ready',
+		handleAria: 'Pull up: now playing, the line and the room',
+		newReason: (reason: string) => `. New: ${reason}`,
+		pillAria: (singer: string, song: string, status: string) => `${singer} · ${song}. ${status}. Open the line`,
+		dot: {
+			setup: (n: number) => `${n} setup ${checks(n)} to fix`,
+			lock: (host: string, n: number, all: boolean) =>
+				all ? `${host} locked every room control` : `${host} locked ${n} room ${controls(n)}`,
+			up: (n: number) => `You moved up to ${ord(n)}`,
+			invite: (name: string) => `${name} asked you to sing`,
+			hostInvite: (name: string) => `${name} wants to make you the host`
+		},
+		hintLine: 'Pull up for the line',
+		hintPlaying: "Pull up for what's playing",
+		lineAndControls: 'Line and controls',
+		next: (name: string) => `Next: ${name}`,
+		left: (time: string) => `${time} left`
+	},
+
+	// ── C1b-C1d · Drawer, NowCard, PlaybackRow (G-20, G-21, H-05, H-06) ──
+	drawer: {
+		label: 'Now playing, the line and the room',
+		closeHandle: 'Close. Or drag down',
+		closePanel: 'Close the side panel',
+		nowPlayingVh: 'Now playing',
+		byline: (names: string, artist: string) => `${names} · ${artist}`,
+		nothingOn: "Nothing's on yet",
+		beFirst: 'Be first.',
+		upNext: (names: string, many: boolean) => `${names} ${many ? 'are' : 'is'} up next.`,
+		preParty: 'Party not started',
+		preBody: 'Pause and Skip start working once the party does.',
+		setupFix: (n: number) => `Setup: ${n} to fix`,
+		startParty: 'Start the party',
+		cardMoreAria: "Show the song's controls: reactions, Restart, Pause, Skip",
+		progressAria: 'Song progress',
+		pausedAt: (time: string) => `Paused · ${time}`,
+		remaining: (time: string) => `−${time}`,
+		roomRow: 'Room',
+		roomHostVh: ": you're the host",
+		roomFixVh: (n: number) => `: ${n} setup ${checks(n)} to fix`
+	},
+
+	// ── C6 · The line and its rows (G-20, G-21, H-06, H-07) ──
+	line: {
+		title: 'The line',
+		show: 'Show',
+		everyone: 'Everyone',
+		mine: (n: number) => `Mine (${n})`,
+		locked: (host: string) => `${host}'s line`,
+		lockedAria: (host: string) => `${host} locked the line. Ask ${host}`,
+		offlineMine: "Saved on this phone. Changes wait until you're back.",
+		offlineNote: "Reconnecting… Changes wait until you're back.",
+		tvDown: 'The TV is reconnecting. The line still works.',
+		empty: 'No one in line yet.',
+		findSong: 'Find a song',
+		mineEmpty: 'No songs yet. Your songs wait here and go in one per turn.',
+		out: 'Out of the line',
+		outKept: 'Your songs are kept.',
+		getBackIn: 'Get back in',
+		addAnother: 'Add another song',
+		invite: (name: string) => `${name} asked you to sing`,
+		inviteSub: (title: string) => `${title} · answer the invite`,
+		rowLabel: (title: string, names: string) => `${title}, ${names}`,
+		moreAria: (label: string) => `More for ${label}`,
+		gripAria: (label: string) => `Move ${label}. Press Space to pick it up, then the arrow keys`,
+		swipeRemove: 'Remove',
+		mineNext: "You're next",
+		mineAbout: (min: number) => `About ${min} min`,
+		mineNextRound: (min: number) => `Next round · about ${min} min`,
+		mineRounds: (k: number, min: number) => `In ${k} rounds · about ${min} min`,
+		mineOpen: ' · open to anyone',
+		mineOut: "Waiting: you're out of the line",
+		minePrep: 'Getting ready… about 2 min',
+		mineHeld: "Held: songs can't be made right now",
+		mineWaitingFor: (names: string) => `Waiting for ${names} to answer`,
+		mineFailed: "Couldn't get this one ready",
+		problemAria: 'Problem',
+		mineSwap: 'Swap',
+		mineRemove: 'Remove',
+		picking: 'Picking another song',
+		removed: (who: string, title: string) => `Removed ${who}'s ${title}`,
+		removedYours: (title: string) => `Removed your ${title}`,
+		tooLate: 'Too late to undo: the song has changed.',
+		menuMoveUp: 'Move up',
+		menuMoveDown: 'Move down',
+		menuSwap: 'Swap for another song',
+		menuSave: 'Save to playlist',
+		menuLater: 'Let others go first',
+		menuRemove: 'Remove',
+		menuPlayNext: 'Play next',
+		menuRemoveFromLine: 'Remove from the line',
+		menuRemovePerson: (name: string) => `Remove ${name} from the room…`,
+		menuRemoveFromList: (list: string) => `Remove from ${list}`,
+		menuLockedOwn: (host: string) => `${host} locked the line. Your own song can still come out.`,
+		sheetLabel: (title: string) => `Options for ${title}`,
+		sheetPlace: (n: number) => `${ord(n)} in line`,
+		sheetPlayNext: 'Play next',
+		sheetRemove: 'Remove from line',
+		sheetRemovePerson: (name: string) => `Remove ${name} from the room`,
+		sheetLockedTag: 'Locked',
+		sheetFirst: "It's already next.",
+		sheetNote: (name: string) => `${name}'s phone is told, and the TV names who did it. Each one has Undo.`,
+		sheetOwn: 'This is your own song.',
+		sheetGone: 'That song has left the line',
+		sheetGoneBody: 'It may have just been sung or removed.',
+		sheetBack: 'Back to the line',
+		rmPersonTitle: (name: string) => `Remove ${name} from the room?`,
+		rmPersonBody: (name: string) =>
+			`${name}'s songs come out of the line, and their phone says you took them out. They can join again. Undo for 5 seconds.`,
+		rmPersonYes: 'Remove',
+		sr: {
+			pickedUp: (title: string, n: number, count: number) =>
+				`Picked up ${title}, ${ord(n)} of ${count}. Use the arrow keys to move it, Space to drop it, Escape to put it back.`,
+			at: (title: string, n: number, count: number) => `${title}, ${ord(n)} of ${count}`,
+			top: " It's at the top.",
+			bottom: " It's at the bottom.",
+			pressSpace: (title: string) => `Press Space to pick up ${title} first.`,
+			dropped: (title: string, n: number) => `Dropped ${title} at ${ord(n)}. Undo is in the message.`,
+			droppedSame: (title: string, n: number) => `Dropped ${title} at ${ord(n)}. Nothing moved.`,
+			putBack: (title: string, n: number) => `Put back. ${title} is ${ord(n)} again.`,
+			orderBack: 'Order put back',
+			saved: 'New order saved',
+			savedNext: (title: string) => `New order saved. Next up: ${title}`
+		}
+	},
+
+	// ── C10 · Cheer and reactions (G-27) ──
+	cheer: {
+		clap: 'Clap',
+		love: 'Love',
+		fire: 'On fire',
+		star: 'Star',
+		again: 'Again!',
+		forAria: (reaction: string, name: string) => `${reaction} for ${name}`,
+		clapFor: (name: string) => `Clap for ${name}`,
+		groupAria: (name: string) => `Reactions for ${name}. One tap sends it`,
+		moreGlyph: '+4',
+		moreAria: 'More reactions: Love, On fire, Star, Again!',
+		fewerAria: 'Fewer reactions',
+		sent: (reaction: string) => `Sent: ${reaction}`,
+		nice: 'Nice!',
+		niceSr: 'Nice! Give it a second, then cheer again.',
+		niceAria: 'Nice! Clap again in a moment',
+		ripple: (count: number, names: string) => `${people(count)} cheered · ${names} just now`,
+		none: 'Cheers show here as they come in',
+		names: (a: string, b?: string, more?: number) => (more ? `${a}, ${b} and ${more} more` : b ? `${a} and ${b}` : a)
+	},
+
+	// ── C1d / C1f · Playback row, Room row and sheet; C12 checks; C-04 settings shell ──
+	room: {
+		hostTag: 'HOST',
+		playback: {
+			label: 'Playback',
+			restart: 'Restart',
+			pause: 'Pause',
+			resume: 'Resume',
+			skip: 'Skip',
+			endSong: 'End song',
+			endSongAria: 'End your song early',
+			lockedAria: (label: string, host: string) => `${label}: locked by ${host}. Ask ${host}`
+		},
+		sheet: {
+			title: 'Room',
+			youHost: "You're the host",
+			back: 'Back to the drawer',
+			settings: 'Room settings',
+			settingsHint: 'Turns, TV look, phases, people, crates',
+			toFix: (n: number) => `${n} to fix`,
+			hostControls: 'Host controls',
+			hostLocked: (n: number) => `${n} locked · hand over, stop being host`,
+			hostNone: 'Nothing locked yet · lock controls, hand over',
+			otherHost: (name: string) => `${name} is the host`,
+			otherHostHint: (n: number) => (n === 0 ? 'Nothing locked' : `${n} room ${controls(n)} locked`),
+			quietSuffix: ' · phone quiet',
+			takeHost: 'Take host',
+			takeHostHint: 'Nobody is the host: everyone can change everything',
+			tonight: 'Tonight',
+			endNight: 'End the night',
+			endHint: 'Asks first. The TV plays the highlights.',
+			endLocked: (host: string) => `Locked by ${host}`
+		},
+		shell: {
+			back: 'Back',
+			areasTitle: 'Room settings',
+			areasNav: 'Room settings areas',
+			areaLocked: 'Locked',
+			saving: 'Saving…',
+			saved: 'Saved',
+			saveFailed: "Couldn't save"
+		},
+		// C12 CheckRow: the words every check row shares (H-04 §8). Each check's own name and line stay in H-04.
+		check: {
+			pill: {
+				ready: 'Ready',
+				notReady: 'Not ready',
+				needsYou: 'Needs you',
+				checking: 'Checking…',
+				skipped: 'Skipped tonight'
+			},
+			heard: 'Yes, I heard it',
+			playAgain: 'No, play it again',
+			ask: (who: string) => `Ask ${who}`,
+			asked: (who: string, at: string) => ` Asked ${who} at ${at}.`,
+			hiddenMine: 'Hidden on your phone. ',
+			skippedLine: (not: string) => `Skipped for tonight. ${not}`,
+			lastChecked: (at: string) => ` Last checked ${at}.`,
+			boxJob: (who: string) => `This is the box's job, so ${who} fixes it.`,
+			details: 'Details',
+			skipTonight: 'Skip for tonight',
+			hideMine: 'Hide on my phone',
+			showAgain: 'Show it again',
+			open: (area: string) => `Open ${area}`
+		}
+	},
+
+	// ── Host and room-hub shared (C-01 to C-03, C-22 to C-25, H-03 to H-10; C13 lock) ──
+	host: {
+		ask: (host: string) => `Ask ${host}`,
+		badge: 'HOST',
+		control: {
+			skip: { label: 'Skip', hint: "Skip anyone's song" },
+			playback: { label: 'Pause and restart', hint: "The song that's playing" },
+			line: { label: 'The line', hint: "Move or remove anyone's song" },
+			settings: {
+				label: 'Turns, TV look and sound',
+				hint: 'Who can skip, songs per guest, lyrics, behind the lyrics, on screen, sound'
+			},
+			phases: { label: 'Night phases', hint: 'Pick a phase, or let it switch' },
+			crates: { label: 'Crates', hint: 'Make, edit and feature crates' },
+			screens: { label: 'Screens', hint: 'Name, add or remove screens' },
+			people: { label: 'People', hint: 'Remove someone from the room' },
+			night: { label: 'End the night', hint: 'Ends it for everyone' }
+		},
+		// C-24 Locked by the host (C13 `lock`, C1d, C6)
+		locked: {
+			title: (label: string) => `${label} is locked`,
+			body: (host: string) => `${host} locked it. Your own songs still work.`,
+			quiet: (host: string, n: number) =>
+				`${host}'s phone is quiet. If it stays quiet, this opens to everyone in ${n} min.`,
+			openTitle: (label: string) => `${label} is open`,
+			openBody: (host: string) => `Anyone can change this now. ${host} hasn't locked it.`,
+			openNobody: 'Anyone can change this now. Nobody is the host.',
+			plateLead: (host: string) => `${host} is the host`,
+			plateBody: (host: string, label: string) =>
+				`${host} locked ${label.toLowerCase()}. You can look, not change. Ask ${host}.`,
+			plateQuiet: (host: string, label: string, n: number) =>
+				`${host}'s phone is quiet. ${label} opens to everyone in ${n} min.`,
+			allPlate: (host: string) =>
+				`${host} locked every room control. Ready for tonight stays open: anyone can run its checks or ask the box's admin.`,
+			tag: 'Locked',
+			by: (host: string) => `Locked by ${host}`,
+			aria: (label: string, host: string) => `${label}: locked by ${host}. Ask ${host}`
+		},
+		invite: { thirty: (name: string) => `The host invite from ${name} expires in 30 seconds.` },
+		endNight: {
+			nightLine: (r: { songs: number; singers: number; cheers: number; people: number }) =>
+				`${plural(r.songs, 'song', 'songs')}, ${plural(r.singers, 'singer', 'singers')}, ${r.cheers} cheers from ${r.people} people`,
+			seeNight: 'See your night'
+		}
+	},
+
+	// ── C2 · Song card (G-05 §8) ──
+	song: {
+		add: {
+			label: (title: string, artist: string) => `Add ${title}, ${artist}`,
+			prepSuffix: ', needs about 2 minutes to get ready',
+			cantLabel: (title: string, artist: string) => `Can't add ${title}, ${artist} tonight`,
+			mineLabel: (title: string, artist: string) => `${title}, ${artist} is in your songs`,
+			doneLabel: (title: string, artist: string) => `Added ${title}, ${artist}`,
+			done: 'Added'
+		},
+		tag: {
+			prep: 'Needs ~2 min prep',
+			cant: "Can't make tonight",
+			held: 'On hold',
+			duet: 'Duet',
+			sung: (n: number) => `Sung ${n}× here`
+		}
+	},
+
+	// ── C3 · Shelf (G-05 §8 keys the shelf renders) ──
+	discover: {
+		seeAll: 'See all',
+		shelfMore: (title: string) => `More for ${title}`,
+		error: "Some ideas didn't load.",
+		errorNote: "Search and the host's crates still work."
+	},
+
+	// ── C5 · Search field and its result groups (G-06 §8) ──
+	search: {
+		placeholder: 'Song or artist',
+		clear: 'Clear',
+		group: {
+			ready: 'Ready tonight',
+			found: (n: number) => `${n} found`,
+			online: 'Not ready yet',
+			onlineEach: 'about 2 min each',
+			cant: "Can't make tonight",
+			cantNote: "The box can't make these right now"
+		},
+		looking: 'Looking…',
+		offlineOnline: "Reconnecting… Online search waits until you're back. Songs already here still show above.",
+		empty: { title: (q: string) => `No match for “${q}”` }
+	},
+
+	// ── C7 · Singer chip and colour slots ──
+	// shortcut: C7 names these words but no spec gives them keys; ENC-DS (C7) may rename them in this group.
+	singer: {
+		you: 'You',
+		host: 'Host',
+		away: 'Away',
+		blank: 'Your name'
+	},
+
+	// ── C8 · Key stepper and guide switch (G-23 §8) ──
+	turn: {
+		key: {
+			group: 'Key',
+			down: 'Key down',
+			up: 'Key up',
+			value: (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0'),
+			name: [
+				'much lower',
+				'lower',
+				'lower',
+				'a bit lower',
+				'original',
+				'a bit higher',
+				'higher',
+				'higher',
+				'much higher'
+			]
+		},
+		guide: { off: 'Off', low: 'Low', full: 'Full' },
+		// E4 · Turns (G-22 to G-28)
+		letOthers: 'Let someone go first',
+		singSolo: 'Sing it solo',
+		leave: 'Leave the line',
+		getBackIn: 'Get back in line',
+		imReady: "I'm ready",
+		notReady: "I'm not ready after all",
+		outTitle: "You're out of the line",
+		outKept: 'Your songs are kept. Jump back in and you go to the end of the line.'
+	},
+	duet: {
+		soloNote: 'If nobody says yes, you can still sing it solo.',
+		timeout: 'No answer in 2 minutes counts as "not this time".',
+		expired: 'That invite ran out.'
+	},
+
+	// ── C9 · Toasts (S-05) and every caller's toast line ──
+	toast: {
+		undo: 'Undo',
+		onTv: (s: string) => `On the TV: ${s}`,
+		tooLate: (why: string) => `Too late to undo: ${why}.`,
+		why: {
+			songChanged: 'the song has changed',
+			leftLine: 'that song has left the line',
+			backInLine: "you're back in the line"
+		},
+		seeLine: 'See the line',
+		lineMoved: "Moved. Everyone's phone updates.",
+		mineMoved: (title: string, next: string) => `Moved ${title}. Next up: ${next}.`,
+		mineRemoved: (title: string) => `Removed ${title}`,
+		mineSwapPick: 'Pick a song to swap in',
+		mineSwapped: (title: string) => `Swapped in ${title}`,
+		mineLater: (n: number) => `Moved back one turn. You're ${ord(n)}.`,
+		mineLaterNobody: 'Nobody is behind you yet. You keep your place.',
+		mineBack: (n: number) => `Back in the line. You're ${ord(n)}.`,
+		playNext: (title: string) => `${title} plays next.`,
+		removedPerson: (name: string) => `Removed ${name} from the room`,
+		paused: 'Paused.',
+		playing: 'Playing again.',
+		restarted: (title: string) => `Restarted ${title} from the top.`,
+		skipped: (who: string, title: string) => `You skipped ${who}'s ${title}.`,
+		skipRule: 'Tonight only the singer can skip their song. Change it in Room settings › Turns.',
+		skipRuleAction: 'Turns',
+		endNight: 'The TV is playing the finale.',
+		leftLine: 'You left the line. Your songs are kept.',
+		ready: 'Ready. The TV shows it.',
+		soloOpen: "You'll sing it solo.",
+		kept: 'Kept for next time.',
+		partyBack: "The party's back on. The line is kept.",
+		restored: "You're back in the room.",
+		add: {
+			placed: (title: string, n: number, min: number) => `Added ${title}. You're ${ord(n)}, about ${min} min.`,
+			prep: (title: string) => `Added. Getting ${title} ready, about 2 min.`,
+			later: (title: string) => `Added ${title} to your songs.`,
+			dup: 'Already in your songs'
+		},
+		host: {
+			expired: (name: string) => `${name} didn't answer. You're still the host.`,
+			askedYou: (name: string, what: string) => `${name} asked about ${what}.`,
+			asked: (host: string, me: string, what: string) => `Asked ${host}. Their phone shows: ${me} asked about ${what}.`,
+			open: (host: string) => `${host}'s phone stayed quiet, so room controls are open again.`
+		},
+		check: {
+			ready: (name: string) => `${name}: ready`,
+			skipped: (name: string) => `Skipped for tonight: ${name.toLowerCase()}.`,
+			hiddenMine: "Hidden on your phone. It's still not ready for the room.",
+			asked: (who: string, whose: string) => `Asked ${who}. It shows on ${whose} Admin home.`
+		},
+		night: { picFailed: "Couldn't save the picture · Try again" }
+	},
+
+	// ── C13 · Settings row ──
+	settings: {
+		less: (label: string) => `Less ${label}`,
+		more: (label: string) => `More ${label}`
+	},
+
+	// ── C14 · QR block (phone) ──
+	qr: {
+		copy: 'Copy link',
+		copied: 'Link copied',
+		joined: 'Joined',
+		added: 'Added',
+		making: 'Making a code…',
+		expired: 'Code expired',
+		newCode: 'Show a new code'
+	},
+
+	// ── E5 · Playlists (G-12 to G-17) ──
+	playlist: {
+		count: (n: number) => plural(n, 'song', 'songs'),
+		list: {
+			title: 'Your playlists',
+			new: 'New playlist',
+			emptyTitle: 'Save songs you love for next time',
+			emptyBody: 'Open any song and tap Save to playlist, or start a list here.',
+			kept: 'Kept with your account, so they last for next time.',
+			tonight: 'These last for tonight.',
+			offline: "Showing the lists saved on this phone. Changes wait until you're back.",
+			keepCta: 'Keep them for next time',
+			loadFailed: "Your playlists didn't load"
+		},
+		page: {
+			meta: (count: string) => `${count} · only you see this list`,
+			addAll: 'Add all',
+			addAllNote: 'They go in one per turn.',
+			songs: 'Songs',
+			rename: 'Rename',
+			delete: 'Delete playlist',
+			emptyTitle: 'No songs yet',
+			emptyBody: 'Open any song and tap Save to playlist.',
+			emptyCta: 'Find a song',
+			goneHeading: 'Playlist',
+			goneTitle: 'That playlist is gone',
+			goneBody: 'It may have been deleted.',
+			goneBack: 'Back to Discover',
+			loadFailed: "This playlist didn't load"
+		},
+		row: {
+			more: (title: string, artist: string) => `More for ${title}, ${artist}`,
+			add: 'Add to your songs',
+			cantAdd: "Can't add tonight",
+			inSongs: 'In your songs',
+			inSongsMenu: 'In your songs · see the line',
+			moveUp: 'Move up',
+			moveDown: 'Move down',
+			remove: (name: string) => `Remove from ${name}`,
+			gone: 'No longer here'
+		},
+		announce: { moved: (title: string, n: number) => `Moved ${title} to ${ord(n)}` },
+		name: {
+			titleNew: 'New playlist',
+			titleRename: 'Rename playlist',
+			label: 'Name',
+			placeholder: 'Like Warm-ups',
+			help: 'Up to 24 letters. Only you see it.',
+			errTitle: 'Give it a name',
+			errBody: "Something you'll recognise later.",
+			ideas: 'Ideas',
+			ideaChips: ['Go-tos', 'Warm-ups', 'With Priya', 'Big nights'],
+			goesIn: 'Goes in first',
+			create: 'Create playlist',
+			saveName: 'Save name',
+			saving: 'Saving…'
+		},
+		save: {
+			title: 'Save to playlist',
+			sub: (title: string, artist: string) => `${title} · ${artist}`,
+			group: 'Your playlists',
+			emptyTitle: 'No playlists yet',
+			emptyBody: (title: string) => `Make one and ${title} goes straight in.`,
+			note: "Saving keeps a song for later. It doesn't put it in the line.",
+			done: 'Done'
+		},
+		addAll: {
+			label: 'Add all to the line',
+			title: (name: string) => `Add all of ${name}?`,
+			sub: (n: number) => `${n} songs in this playlist`,
+			ready: (n: number) => `${n} ready to sing now`,
+			prep: (n: number) => `${n} need about 2 min to get ready. Nobody waits on them.`,
+			cant: (n: number) => `${n} can't be made tonight and will be skipped`,
+			already: (n: number) => `${n} already in your songs`,
+			dontFit: (n: number) => `Only ${n} fit your picks right now`,
+			when: 'They go into Your songs and play one per turn.',
+			go: (n: number) => `Add ${plural(n, 'song', 'songs')}`,
+			nothing: 'Nothing to add',
+			nothingWhy: "Every song is already in your songs or can't be made tonight.",
+			adding: 'Adding…',
+			previewFailed: "Couldn't check this playlist"
+		},
+		delete: {
+			title: (name: string) => `Delete ${name}?`,
+			titleGeneric: 'Delete this playlist?',
+			body: 'The songs stay in the library. You can undo for 5 seconds.',
+			yes: 'Delete it'
+		},
+		toast: {
+			moved: (title: string) => `Moved ${title}.`,
+			removed: (title: string, name: string) => `Removed ${title} from ${name}`,
+			alreadyIn: 'Already in your songs',
+			seeLine: 'See the line',
+			made: (name: string) => `Made ${name}`,
+			savedNew: (title: string, name: string) => `Saved ${title} to ${name}`,
+			renamed: (name: string) => `Renamed to ${name}`,
+			savedTo: (name: string) => `Saved to ${name}`,
+			removedFrom: (name: string) => `Removed from ${name}`,
+			added: (n: number, name: string, cantPart = '', placePart = '') =>
+				`${n} added from ${name}${cantPart}${placePart}`,
+			allIn: (name: string) => `All of ${name} is already in your songs`,
+			noneMade: 'Nothing here can be made tonight',
+			deleted: (name: string) => `Deleted ${name}`
+		}
+	},
+
+	// ── E6 · You (G-29 to G-32) ──
+	you: {
+		home: {
+			title: 'You',
+			at: (party: string) => `At ${party}`,
+			groupRoom: "Tonight's room",
+			groupAbout: 'About you',
+			groupPhone: 'This phone',
+			groupLeave: 'Leave',
+			roomSettings: 'Room settings',
+			roomNoHost: 'Turns, the TV, phases, people, crates',
+			roomYouHost: "You're the host",
+			roomOtherHost: (name: string, n: number) => `${name} is the host · ${n} locked`,
+			toFix: (n: number) => `${n} to fix`,
+			name: 'Name and colour',
+			nameHint: 'Shows on the TV when you sing',
+			account: 'Account',
+			accountHint: 'Keep your playlists and nights for next time',
+			accountTonight: 'Tonight',
+			accountKept: 'Kept',
+			accountLogin: 'Login set',
+			nights: 'Your nights',
+			nightsHint: 'Recaps of parties you kept',
+			playlists: 'Your playlists',
+			playlistsHint: 'Lists of songs you saved',
+			bigText: 'Bigger text',
+			bigTextHint: 'Every screen at 130%',
+			phone: 'Phone settings',
+			phoneHint: "Buzz when you're next, motion, lyric size",
+			help: 'Help and about',
+			helpHint: 'How it works, privacy, credits',
+			leave: 'Leave the room',
+			leaveHint: 'Your songs come out of the line',
+			logout: 'Log out on this phone',
+			logoutHint: 'Your account stays; this phone forgets you',
+			delhist: 'Delete your history',
+			delhistHint: 'Past nights and "You sang last time"',
+			noHistory: 'Nothing to delete yet'
+		},
+		name: {
+			title: 'Name and colour',
+			label: 'Your name',
+			help: 'Up to 16 letters. The TV and the line update straight away.',
+			takenTitle: (name: string) => `${name}'s taken`,
+			takenBody: (name: string) => `Someone called ${name} is here tonight. Try another, like ${name} B.`,
+			takenLoginTitle: 'That name has a login',
+			takenLoginBody: (name: string) => `Someone else logs in with ${name}. Try another name.`,
+			colourLabel: 'Your colour',
+			colourNote: 'your name always shows with it, so sharing is fine',
+			slotTaken: (name: string) => `${name} too`,
+			slotAria: (colour: string, name: string) => `${colour}, ${name} has it too`,
+			previewNote: "Preview: how you'll show on the TV.",
+			previewYou: 'You',
+			save: 'Save',
+			saving: 'Saving…',
+			saved: (name: string) => `Saved. The TV and the line show ${name} now.`
+		},
+		account: {
+			title: 'Account',
+			stateTonight: "You're here for tonight only. Playlists and your night go when you leave.",
+			stateKept: 'This phone keeps you. Set a password to use another phone.',
+			stateLogin: 'You can log in on other phones with your name and password.',
+			groupKeep: 'Keep',
+			keep: 'Keep me on this phone',
+			keepHint: 'Playlists and nights last for next time',
+			loginElsewhere: 'Log in on other phones',
+			loginElsewhereHint: 'Set a password for your name',
+			changePw: 'Change password',
+			changePwHint: 'Signs out your other phones',
+			pwSet: 'Set',
+			signOut: 'Sign out other phones',
+			signOutHint: 'This phone stays logged in',
+			keepFirst: 'Turn on Keep me on this phone first, then you can add a password.',
+			signOutConfirm: {
+				title: 'Sign out your other phones?',
+				body: 'Any other phone logged in as you has to log in again. This phone stays logged in.',
+				yes: 'Sign them out'
+			},
+			signedOut: 'Other phones signed out.',
+			keepOffConfirm: {
+				title: 'Forget you on this phone?',
+				body: "Your playlists, your past nights and your password are deleted. Tonight's songs stay in the line. This can't be undone.",
+				yes: 'Forget me'
+			},
+			forgotten: 'Forgotten on this phone.'
+		},
+		password: {
+			label: 'Set a password',
+			titleSet: 'Set a password',
+			titleChange: 'Change password',
+			intro: (name: string) => `Pick a password so you can log in as ${name} on another phone.`,
+			pw1: 'Password',
+			pw2: 'Type it again',
+			help: (min: number) => `${min} letters or more.`,
+			shortTitle: 'That password is too short',
+			shortBody: (min: number) => `Use ${min} letters or more.`,
+			matchTitle: "The two don't match",
+			matchBody: 'Type the same password in both boxes.',
+			save: 'Save password',
+			saving: 'Saving…',
+			nameTaken: (name: string) => `Someone else already logs in as ${name}. Change your name first.`,
+			doneSet: (name: string) => `Password set. Log in as ${name} on any phone.`,
+			doneChange: 'Password changed. Other phones signed out.'
+		},
+		nights: { placeUnknown: 'a party' },
+		night: { saving: 'Saving…', savedPic: 'Saved' },
+		phone: {
+			bigLyrLabel: 'Bigger lyrics on my phone',
+			bigLyrHint: "The line you're singing gets much larger"
+		}
+	}
+} as const;

@@ -1,0 +1,187 @@
+import { expect, test } from 'bun:test';
+import { existsSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { at, read, srcDir, stripComments } from '$test';
+import { BOX_KEYS, NOTICE_KEYS, renderBox, renderNotice, t } from '$lib/copy';
+import { t as admin } from '$lib/copy/en-admin';
+import { renderTvBox, renderTvNotice, t as tvCopy } from '$lib/copy/en-tv';
+import { ord, plural } from '$lib/copy/format';
+
+const catalogues = { '$lib/copy': t, '$lib/copy/en-tv': tvCopy, '$lib/copy/en-admin': admin } as const;
+type CatalogueId = keyof typeof catalogues;
+
+const sources = readdirSync(srcDir, { recursive: true, encoding: 'utf8' })
+	.map((f) => f.replaceAll('\\', '/'))
+	.filter((f) => /\.(svelte|ts)$/.test(f))
+	.map((f) => ({ f: `src/${f}`, text: stripComments(read('src', f), { markup: f.endsWith('.svelte') }) }));
+
+/** The catalogue a file binds to `t`, from its own `import { t } from '…'` line. */
+function catalogueOf(text: string): CatalogueId | null {
+	const m = text.match(/import\s*\{[^}]*\bt\b[^}]*\}\s*from\s*['"](\$lib\/copy(?:\/en-tv|\/en-admin)?)['"]/);
+	return (m?.[1] as CatalogueId) ?? null;
+}
+
+/** Every `t.a.b['c-d']` path in `text` that does not resolve in `cat`. */
+function missingKeys(text: string, cat: object): string[] {
+	const missing: string[] = [];
+	for (const [, chain] of text.matchAll(/(?<![\w$.])t((?:\.[A-Za-z_$][\w$]*|\[['"][^'"]+['"]\])+)/g)) {
+		const parts = [...chain!.matchAll(/\.([A-Za-z_$][\w$]*)|\[['"]([^'"]+)['"]\]/g)].map((m) => m[1] ?? m[2]!);
+		let node: unknown = cat;
+		for (const p of parts) {
+			// A string, function or array is a leaf: what follows is its own API (`.length`, a call).
+			if (node === null || typeof node !== 'object' || Array.isArray(node)) break;
+			if (!(p in node)) {
+				missing.push(`t.${parts.join('.')}`);
+				break;
+			}
+			node = (node as Record<string, unknown>)[p];
+		}
+	}
+	return missing;
+}
+
+test('QA-15: every copy key used in code exists in the catalogue it imports', () => {
+	const users = sources.filter(({ text }) => catalogueOf(text));
+	const hits = users.flatMap(({ f, text }) =>
+		missingKeys(text, catalogues[catalogueOf(text)!]).map((k) => `${f}: ${k}`)
+	);
+	expect(hits).toEqual([]);
+});
+
+test('QA-15: the key check catches a missing key, a typo and a bracketed key', () => {
+	const svelte = "<script>import { t } from '$lib/copy';</script><p>{t.nowbar.nobody}</p><p>{t.nowbar.nobdy}</p>";
+	expect(catalogueOf(svelte)).toBe('$lib/copy');
+	expect(missingKeys(svelte, t)).toEqual(['t.nowbar.nobdy']);
+	expect(missingKeys("t.line.removed('A', 'B'); t.join.colour.names.length", t)).toEqual([]);
+	expect(missingKeys("t.notice['box-hidden']; t.notice['box-gone']", t)).toEqual(['t.notice.box-gone']);
+	expect(missingKeys('t.tv.t04.getReady; t.tv.t04.getSet', tvCopy)).toEqual(['t.tv.t04.getSet']);
+	expect(missingKeys('t.admin.conn.title; t.admin.conn.nope', admin)).toEqual(['t.admin.conn.nope']);
+});
+
+test('QA-15: every leaf is a non-empty string, a string list or a function', () => {
+	const bad: string[] = [];
+	const walk = (node: unknown, path: string) => {
+		if (typeof node === 'function') return;
+		if (typeof node === 'string') return void (node.trim() === '' && bad.push(path));
+		if (Array.isArray(node)) return void (node.every((s) => typeof s === 'string' && s) || bad.push(path));
+		if (node && typeof node === 'object') for (const [k, v] of Object.entries(node)) walk(v, `${path}.${k}`);
+		else bad.push(path);
+	};
+	for (const [id, cat] of Object.entries(catalogues)) walk(cat, id);
+	expect(bad).toEqual([]);
+});
+
+test('AR-39 / DL-BLD-25: every wire notice key has a sentence on the phone and the TV, and nothing else does', () => {
+	expect(Object.keys(t.notice).sort()).toEqual([...NOTICE_KEYS, 'phone'].sort());
+	expect(Object.keys(tvCopy.tv.notice).sort()).toEqual([...NOTICE_KEYS].sort());
+	for (const k of NOTICE_KEYS) {
+		const args = { by: 'Sam', what: 'x', name: 'Priya' };
+		expect(renderNotice(`notice.${k}`, args), k).toBeTruthy();
+		expect(renderTvNotice(`notice.${k}`, args), k).toBeTruthy();
+	}
+	expect(renderNotice('notice.nope', { by: 'Sam' })).toBeNull();
+	expect(renderTvNotice('notice.nope', { by: 'Sam' })).toBeNull();
+});
+
+// Every `what` the server sends (03 D-01, D-02, D-05, D-09, D-28), rendered the same way on both surfaces.
+const WIRE_CASES: [string, { by: string; what?: string; name?: string }, string][] = [
+	['notice.line', { by: 'Sam', what: 'move' }, 'Sam changed the order'],
+	['notice.line', { by: 'Sam', what: 'remove', name: 'Priya' }, "Sam took Priya's song out"],
+	['notice.line', { by: 'Sam', what: 'play-next', name: 'Priya' }, "Sam moved Priya's song up"],
+	['notice.lock', { by: 'Sam', what: 'all' }, 'Sam locked everything'],
+	['notice.phase', { by: 'Sam', what: 'warmup' }, 'Sam switched to Warm-up'],
+	['notice.phase', { by: 'Sam', what: 'late' }, 'Sam switched to Late night'],
+	['notice.screen', { by: 'Sam', what: 'remove', name: 'Kitchen' }, 'Sam took Kitchen out'],
+	['notice.screen', { by: 'Sam', what: 'restore', name: 'Kitchen' }, 'Sam let Kitchen back in'],
+	['notice.crate', { by: 'Sam', what: 'feature', name: 'Duets' }, 'Sam featured Duets'],
+	['notice.crate', { by: 'Sam', what: 'unfeature' }, 'Sam stopped featuring a crate'],
+	['notice.crate', { by: 'Sam', what: 'delete', name: 'Duets' }, 'Sam deleted the Duets crate'],
+	['notice.open', { by: 'Sam' }, 'Room controls are open again']
+];
+
+test('AR-39: every wire `what` value renders its own sentence on the phone and the TV', () => {
+	for (const [key, args, sentence] of WIRE_CASES) {
+		expect(renderNotice(key, args), `${key} ${args.what}`).toBe(sentence);
+		expect(renderTvNotice(key, args), `tv ${key} ${args.what}`).toBe(sentence);
+	}
+});
+
+test('AR-39: every box warning key renders on the phone, the TV and admin', () => {
+	for (const k of BOX_KEYS) {
+		expect(renderBox(`box.${k}`), k).toBe(t.box[k].phone);
+		expect(renderTvBox(`box.${k}`), k).toBe(tvCopy.tv.box[k]);
+		expect(t.box[k].admin, k).toBeTruthy();
+	}
+	expect(renderBox('box.nope')).toBeNull();
+	expect(renderTvBox('box.nope')).toBeNull();
+});
+
+/** Relative and `$lib/` imports of a source file, resolved to repo-relative paths that exist. */
+function importsOf(f: string): string[] {
+	const text = read(f);
+	const out: string[] = [];
+	for (const [, spec] of text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+		const base = spec!.startsWith('$lib/')
+			? join('src/lib', spec!.slice(5))
+			: spec!.startsWith('.')
+				? join(dirname(f), spec!)
+				: null;
+		if (!base) continue;
+		const hit = [base, `${base}.ts`, `${base}/index.ts`, `${base}.svelte.ts`].find(
+			(p) => existsSync(at(p)) && /\.(ts|svelte)$/.test(p)
+		);
+		if (hit) out.push(hit.replaceAll('\\', '/'));
+	}
+	return out;
+}
+
+function reaches(entry: string, target: string): boolean {
+	const seen = new Set<string>();
+	const stack = [entry];
+	while (stack.length) {
+		const f = stack.pop()!;
+		if (f === target) return true;
+		if (seen.has(f)) continue;
+		seen.add(f);
+		stack.push(...importsOf(f));
+	}
+	return false;
+}
+
+test('AR-37a / GAP-A05: no guest or TV module reaches the admin catalogue, so the client chunk has no admin copy', () => {
+	const target = 'src/lib/copy/en-admin.ts';
+	const entries = sources
+		.map(({ f }) => f)
+		.filter((f) => !/^src\/(lib|routes)\/admin\//.test(f) && f !== target && !f.endsWith('.server.ts'))
+		.filter((f) => !f.startsWith('src/lib/server/'));
+	expect(entries).toContain('src/lib/copy/index.ts');
+	expect(entries.filter((f) => reaches(f, target))).toEqual([]);
+	// Non-vacuity: the walk follows `$lib/` and relative imports through more than one hop.
+	expect(importsOf('src/lib/copy/index.ts')).toContain('src/lib/copy/en.ts');
+	expect(reaches('src/lib/copy/index.ts', 'src/lib/copy/format.ts')).toBe(true);
+	// And no admin-only sentence was copied into the guest catalogue under another key.
+	const guest = JSON.stringify(t);
+	const adminOnly = [admin.admin.conn.line, admin.admin.conn.disabled];
+	for (const s of adminOnly) expect(guest).not.toContain(s);
+});
+
+test('AR-36: ord and plural', () => {
+	expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101].map(ord)).toEqual([
+		'1st',
+		'2nd',
+		'3rd',
+		'4th',
+		'11th',
+		'12th',
+		'13th',
+		'21st',
+		'22nd',
+		'23rd',
+		'101st'
+	]);
+	expect(plural(1, 'song', 'songs')).toBe('1 song');
+	expect(plural(0, 'song', 'songs')).toBe('0 songs');
+	expect(t.join.name.here(1)).toBe('1 person here');
+	expect(t.join.name.here(8, 'Theo')).toBe('8 people here · Theo is singing');
+	expect(t.nowbar.you3rd(3, 10)).toBe("You're 3rd · 10 min");
+});
