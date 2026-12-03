@@ -1,7 +1,7 @@
 // P3 — DOES THE PITCH SHIFTER ACTUALLY MAKE A SOUND, AT THE RIGHT PITCH? It measures the rendered graph and
 // the OUTPUT SAMPLES off a parallel analyser tap, never the UI's own claim about itself.
 //
-// THE FIXTURE IS WHAT MAKES IT DECISIVE. The audio the TV plays is the fake worker's instrumental: an 8s WAV
+// THE FIXTURE IS WHAT MAKES IT DECISIVE. The audio the TV plays is the fake worker's instrumental: a WAV
 // of three equal-amplitude sines (world/audio.ts, via world/workers.ts), so an FFT peak lands cleanly on one
 // partial and moves by exactly the pitch ratio. A real recording could not carry that property. The worker
 // writes the SAME tone for every library track, so `WORKER_INSTRUMENTAL_HZ` — not the library file's own
@@ -44,6 +44,9 @@ const expectedHz = (n: number): number[] => WORKER_INSTRUMENTAL_HZ.map((f) => f 
 
 /** A chord at amp 0.28/3 through Hann OLA is ~0.11–0.20 RMS; 0.02 is a very cautious floor. */
 const RMS_FLOOR = 0.02;
+
+/** How long every staged song plays. */
+const SONG_SECS = 60;
 
 /** True iff at least TWO expected partials are within `tolPct` of some measured partial. The three fixture
  *  partials are near-equal in magnitude, so WHICH wins the peak bin is unstable across runs — judging the top
@@ -119,8 +122,8 @@ async function restart(phone: Page): Promise<void> {
  * a `postMessage` to the worklet, and the analyser needs fftSize/sampleRate = 171ms of audio in its window —
  * so a read taken the instant after a restart reads the tail of the PREVIOUS take.
  *
- * RESTARTED BEFORE EVERY READ because the fixture is 8s: without it the ladder below walks off the end of the
- * song, the server advances, and the element under measurement unmounts.
+ * RESTARTED BEFORE EVERY READ, so each reading starts from the same point in the song however long the ladder
+ * has taken to get there.
  */
 async function measureAtShift(phone: Page, tv: Page, target: number): Promise<TapRead> {
 	await shiftTo(phone, target);
@@ -138,7 +141,9 @@ interface Stage {
 
 /** A room with `tracks` processed and queued by one singer, a TV that has been tapped once, and the hook in. */
 async function stage(world: World, tracks: { title: string; q: string }[] = [TRACKS.caroline]): Promise<Stage> {
-	const worker = await startFakeWorker(world);
+	// 60 s, not the fixture's 8: on a slow runner a keycap round trip took ~1 s, and an 8 s song ended mid-`shiftTo`,
+	// unmounting the keycaps for good (#2210).
+	const worker = await startFakeWorker(world, { seconds: SONG_SECS });
 	const phone = await world.openPhone('P3Singer');
 	await openBrowseFromHome(phone);
 	for (const track of tracks) await singTrack(phone, world.baseURL, track);
