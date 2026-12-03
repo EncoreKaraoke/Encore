@@ -12,9 +12,10 @@ from __future__ import annotations
 
 import atexit
 import multiprocessing
+import select
 import sys
 from concurrent.futures import Future, ProcessPoolExecutor
-from typing import Any
+from typing import Any, TextIO
 
 #: The model this worker process was given, set once by `_start`.
 _MODEL: Any = None
@@ -168,7 +169,7 @@ def serve() -> int:
         return models[key]
 
     demucs.separate.get_model_from_args = cached
-    for line in sys.stdin:
+    while line := next_song(sys.stdin, pools):
         ok, why = True, ""
         try:
             demucs.separate.main(json.loads(line)["argv"])
@@ -178,15 +179,22 @@ def serve() -> int:
             traceback.print_exc()
             ok, why = False, f"{type(failed).__name__}: {failed}"
         print(f"{DONE} {json.dumps({'ok': ok, 'why': why})}", flush=True)
-        trim(pools)
     return 0
 
 
-def trim(pools: dict[int, ModelProcessPool]) -> None:
-    """Between songs keep only the largest pool, the lone song's, which the warm separator's RAM check sizes
-    for: after a `-j 2` song it held both, about 6 GB idle (#1762). The next `-j 2` song respawns its own."""
-    for workers in sorted(pools)[:-1]:
-        pools.pop(workers).shutdown()
+#: How long the child waits for a song before giving back all but its largest pool.
+TRIM_IDLE_SEC = 300.0
+
+
+def next_song(stdin: TextIO, pools: dict[int, ModelProcessPool], idle_sec: float = TRIM_IDLE_SEC) -> str:
+    """The next song's line, or "" when stdin closes. While songs keep coming every pool stays, so overlapped
+    `-j 2` songs never respawn theirs; after `idle_sec` with none, only the largest, the lone song's that the
+    RAM check sizes for, is kept (#1762). The worker sends a line only after the last `DONE`, so nothing waits
+    unread in `stdin`'s buffer while `select` watches the pipe."""
+    if len(pools) > 1 and not select.select([stdin], [], [], idle_sec)[0]:
+        for workers in sorted(pools)[:-1]:
+            pools.pop(workers).shutdown()
+    return stdin.readline()
 
 
 if __name__ == "__main__":

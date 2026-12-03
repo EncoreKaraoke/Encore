@@ -3,6 +3,7 @@ bad, and never more than one. A fake `--serve` child stands in for demucs, speak
 
 from __future__ import annotations
 
+import os
 import sys
 import threading
 import time
@@ -119,7 +120,7 @@ def test_a_skipped_warm_up_says_so_and_does_not_print_a_time(capsys: pytest.Capt
     assert "warm: whisper 0.0 s" in out
 
 
-def test_between_songs_the_serve_child_keeps_only_its_largest_pool() -> None:
+def test_the_serve_child_keeps_every_pool_while_songs_come_and_only_its_largest_once_idle() -> None:
     shut: list[int] = []
 
     class Pool:
@@ -129,11 +130,18 @@ def test_between_songs_the_serve_child_keeps_only_its_largest_pool() -> None:
         def shutdown(self) -> None:
             shut.append(self.workers)
 
-    pools = {4: Pool(4), 2: Pool(2)}
-    demucs_pool.trim(cast("dict[int, demucs_pool.ModelProcessPool]", pools))
-    assert list(pools) == [4] and shut == [2]
-    demucs_pool.trim(cast("dict[int, demucs_pool.ModelProcessPool]", pools))
-    assert list(pools) == [4] and shut == [2]
+    pools = cast("dict[int, demucs_pool.ModelProcessPool]", {4: Pool(4), 2: Pool(2)})
+    read, write = os.pipe()
+    with os.fdopen(read) as stdin, os.fdopen(write, "w", buffering=1) as out:
+        out.write('{"argv": ["a"]}\n')
+        assert demucs_pool.next_song(stdin, pools, idle_sec=0.2) == '{"argv": ["a"]}\n'
+        assert sorted(pools) == [2, 4] and not shut, "a song arriving in time keeps the -j 2 pool"
+        threading.Timer(0.5, out.write, args=('{"argv": ["b"]}\n',)).start()
+        assert demucs_pool.next_song(stdin, pools, idle_sec=0.2) == '{"argv": ["b"]}\n'
+        assert list(pools) == [4] and shut == [2], "idle past the allowance, only the largest is kept"
+        out.close()
+        assert demucs_pool.next_song(stdin, pools, idle_sec=0.2) == ""
+    assert shut == [2]
 
 
 @pytest.mark.parametrize("trouble", ["fail", "die"])

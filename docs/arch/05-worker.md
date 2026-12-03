@@ -1179,8 +1179,9 @@ One child is kept, and only while no job is using it: a separation that finds it
 child, so the RAM held is one separator's `-j` workers, which `_demucs_ram_cap` already sized. The boot's
 warm-up starts it on a short clip (`TorchDemucs.start_warm`, #1753); a song picked meanwhile waits for that
 clip rather than running a cold separator beside it, outside the `-j` budget (#1762). The child keeps a pool
-per `-j`, but between songs only the largest, the lone song's, so a `-j 2` song beside another job leaves
-no second pool idle. It is let go after 20 songs (the warm-up clip is not one), 10 idle minutes, any
+per `-j` while songs keep coming, so a `-j 2` song beside another job reuses its 2 workers (a respawn
+cost 7.8-8.1 s); after 5 minutes with no song it keeps only the largest, the lone song's
+(`demucs_pool.TRIM_IDLE_SEC`). It is let go after 20 songs (the warm-up clip is not one), 10 idle minutes, any
 failure, a stop or stall, a different model or thread count, or under 4 GB of free RAM
 (`WARMUP_MIN_FREE_RAM_GB`). Auto is on for CPU when 4 GB plus about 1 GB per `-j`
 worker is free (`hardware.resolve_warm_separator`); `ENCORE_WARM_SEPARATOR` overrides. hello sends the pick as
