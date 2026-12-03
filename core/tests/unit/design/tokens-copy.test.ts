@@ -1,4 +1,4 @@
-// ENC-FND-001 (DS-09): the design tokens copied from EncoreUI-Assets, and `bun run tokens`.
+// ENC-FND-001 (DS-09): the design tokens copied from EncoreUI-Assets, and `bun run tokens`; ENC-DS-001's §2.5 additions.
 import { test, expect } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -25,13 +25,51 @@ test('DS-09: check.mjs passes (aliases resolve, semantic tokens described, token
 	expect(check.exitCode).toBe(0);
 });
 
-test('SOURCE names ui-polish-3 and f918b26, and tokens.json is the file copied at that tag', () => {
+// The verbatim design-repo copy at the same tag (tests/parity/design, pinned by check-handoff).
+const COPIED = join(CORE, 'tests/parity/design/tokens/tokens.json');
+
+test('SOURCE names ui-polish-3 and f918b26, and its sha is the copied file', () => {
 	const source = readFileSync(join(TOKENS, 'SOURCE'), 'utf8');
 	expect(source).toMatch(/^tag: ui-polish-3$/m);
 	expect(source).toMatch(/^commit: f918b26/m);
-	const sha = createHash('sha256')
-		.update(readFileSync(join(TOKENS, 'tokens.json')))
-		.digest('hex');
+	const sha = createHash('sha256').update(readFileSync(COPIED)).digest('hex');
 	expect(sha).toBe('1a50a97fe7beff29325e41c55baca426c3af5fcf251a9062eff9170e36362958');
 	expect(source).toContain(`tokens.json sha256: ${sha}`);
+});
+
+// ENC-DS-001: 02 §2.5's additions are the only change to the copy; every copied token keeps its value.
+const ADDED_2_5 = [
+	'color.surface.shimmer',
+	'color.accent.focus-tv',
+	'size.tv-safe-x',
+	'size.tv-safe-y',
+	'size.tv-bubble',
+	'size.tv-qr-corner',
+	'breakpoint.admin',
+	'border.tv.hairline',
+	'border.tv.tube',
+	'border.tv.tube-pressed',
+	'border.tv.focus-offset',
+	'radius.tv.row',
+	'radius.tv.sm',
+	'radius.tv.xs',
+	'radius.tv.pill',
+	'font.size.phone.page',
+	...['sign', 'lyric', 'lyric-dim', 'heading', 'name', 'body', 'secondary'].map((n) => `font.size.tv960.${n}`),
+	'motion.duration.toast-expired',
+	'motion.duration.tv-max',
+	'motion.duration.phone-max',
+	'motion.coalesce'
+];
+
+test('02 §2.5: tokens.json is the copy plus exactly the §2.5 tokens', async () => {
+	const { collect } = await import('../../../design/tokens/build.mjs');
+	const read = (p: string) => collect(JSON.parse(readFileSync(p, 'utf8')));
+	const copied = read(COPIED);
+	const live = read(join(TOKENS, 'tokens.json'));
+	for (const [key, tok] of copied) expect([key, live.get(key)?.value]).toEqual([key, tok.value]);
+	expect([...live.keys()].filter((k) => !copied.has(k)).sort()).toEqual([...ADDED_2_5].sort());
+	expect(live.get('breakpoint.admin')?.value).toBe('60em');
+	expect(live.get('font.size.tv960.body')?.value).toBe('1.5rem');
+	expect(live.get('color.accent.focus-tv')?.value).toBe('{color.text.primary}');
 });

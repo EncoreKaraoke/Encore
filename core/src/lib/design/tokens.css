@@ -85,6 +85,7 @@
   --enc-color-surface-backplate: var(--enc-color-alpha-backplate); /* Smoked acrylic behind a sign plate. */
   --enc-color-surface-booth: var(--enc-color-alpha-booth); /* The TV side booth over the room glow. */
   --enc-color-surface-scrim: var(--enc-color-alpha-scrim); /* Dims the screen behind a sheet. */
+  --enc-color-surface-shimmer: var(--enc-color-alpha-smoke-shimmer); /* The skeleton shimmer band. */
 
   /* color.border */
   --enc-color-border-subtle: var(--enc-color-line-1); /* Card edges and dividers. */
@@ -104,6 +105,7 @@
   --enc-color-accent-add: var(--enc-color-neon-cyan-glow); /* Add, the beat, Up next, selected filter chips. */
   --enc-color-accent-focus: var(--enc-color-neon-cyan-glow); /* Keyboard focus rings and the text caret. */
   --enc-color-accent-focus-halo: var(--enc-color-alpha-cyan-halo); /* Soft halo around an active search field. */
+  --enc-color-accent-focus-tv: var(--enc-color-text-primary); /* TV focus ring (15.8 : 1 on bg). */
   --enc-color-accent-cheer: var(--enc-color-neon-orange-glow); /* Cheers, the host badge, warm-up. */
   --enc-color-accent-cheer-halo: var(--enc-color-alpha-orange-halo); /* Ring thrown off a pressed Cheer button. */
   --enc-color-accent-late: var(--enc-color-neon-lilac-glow); /* Last call, the guide switch, the late-night glow. */
@@ -248,11 +250,26 @@
   /* size.content */
   --enc-size-content: 1170px; /* Widest the phone app's content column grows on a wide screen (three phones). */
 
+  /* size.tv-safe-x */
+  --enc-size-tv-safe-x: 3rem; /* TV safe area, left/right (48 CSS px). */
+
+  /* size.tv-safe-y */
+  --enc-size-tv-safe-y: 1.6875rem; /* TV safe area, top/bottom (27 CSS px). */
+
+  /* size.tv-bubble */
+  --enc-size-tv-bubble: 2.5rem; /* TV bubble at 9+ here (40 px). */
+
+  /* size.tv-qr-corner */
+  --enc-size-tv-qr-corner: 3.875rem; /* Corner QR, 6.5 % of 960. */
+
   /* breakpoint.tablet */
   --enc-breakpoint-tablet: 37.5em; /* Phone app: wider than this (600px) is a tablet layout. At or under it the phone layout holds. Media queries use the em value. */
 
   /* breakpoint.wide */
   --enc-breakpoint-wide: 64em; /* Phone app: this wide (1024px) and up is the wide layout: navigation rail, docked Now strip, drawer as a side panel. */
+
+  /* breakpoint.admin */
+  --enc-breakpoint-admin: 60em; /* Admin: laptop shell from here (960px). */
 
   /* border.hairline */
   --enc-border-hairline: 1px; /* Card edges and dividers. */
@@ -271,6 +288,12 @@
 
   /* border.focus-offset */
   --enc-border-focus-offset: 3px; /* Gap between a control and its focus ring. */
+
+  /* border.tv */
+  --enc-border-tv-hairline: 0.0625rem; /* TV card edge (1 px). */
+  --enc-border-tv-tube: 0.125rem; /* The Ring's border (2 px). */
+  --enc-border-tv-tube-pressed: 0.1875rem; /* QR plate edge, band bottom edge, TV focus ring (3 px). */
+  --enc-border-tv-focus-offset: 0.1875rem; /* TV focus-ring offset (3 px). */
 
   /* radius.xs */
   --enc-radius-xs: 6px; /* Tiny badges: HOST, YOU. */
@@ -292,6 +315,12 @@
 
   /* radius.pill */
   --enc-radius-pill: 999px; /* Buttons, chips, search field, singer chips. */
+
+  /* radius.tv */
+  --enc-radius-tv-row: 0.875rem; /* TV card and plate radius (14 CSS px at 960). */
+  --enc-radius-tv-sm: 0.75rem; /* TV inner radius (12 px). */
+  --enc-radius-tv-xs: 0.375rem; /* TV smallest radius: QR, overlays (6 px). */
+  --enc-radius-tv-pill: 9999px; /* TV pills (unchanged; a pill has no px to scale). */
 
   /* font.family */
   --enc-font-family-sign: "Arial Rounded MT Bold", "Avenir Next Condensed", "Bahnschrift", "DIN Condensed", "Roboto Condensed", "Helvetica Neue", system-ui, sans-serif; /* Rounded, narrow sign face: headings, labels, buttons, lyrics. */
@@ -322,6 +351,14 @@
   --enc-font-size-phone-body: 1.0625rem; /* Body text, 17px. */
   --enc-font-size-phone-small: 0.9375rem; /* Small print, 15px. */
   --enc-font-size-phone-min: 0.875rem; /* The floor: nothing on a phone is smaller than 14px. */
+  --enc-font-size-phone-page: 1.875rem; /* Page title on a phone page, 30px. */
+  --enc-font-size-tv960-sign: 6rem; /* TV hero sign at 960 x 540 (96 CSS px). */
+  --enc-font-size-tv960-lyric: 3rem; /* Current lyric line (48 px). */
+  --enc-font-size-tv960-lyric-dim: 2rem; /* Previous/next lyric lines (32 px). */
+  --enc-font-size-tv960-heading: 2rem; /* TV hero titles (32 px). */
+  --enc-font-size-tv960-name: 1.5rem; /* TV chip names (24 px). */
+  --enc-font-size-tv960-body: 1.5rem; /* Every TV sentence (24 px floor). */
+  --enc-font-size-tv960-secondary: 1.25rem; /* TV counts, times, "+ N more" (20 px floor). */
   --enc-font-size-tv-sign: 200px; /* TV sign moment at 1080p: You're up, Sam. */
   --enc-font-size-tv-lyric: 96px; /* Current lyric line at 1080p (96 to 110px). */
   --enc-font-size-tv-lyric-dim: 64px; /* Previous and next lyric lines at 1080p. */
@@ -365,6 +402,12 @@
   --enc-motion-duration-phase: 8000ms; /* Crossfade when the night changes phase. */
   --enc-motion-duration-done: 2000ms; /* How long Added or Nice! stays. */
   --enc-motion-duration-toast: 5000ms; /* How long a toast with Undo stays. */
+  --enc-motion-duration-toast-expired: 2500ms; /* How long an expired-Undo toast holds before it closes (a hold, not an animation). */
+  --enc-motion-duration-tv-max: 1500ms; /* Longest finite TV animation (not a duration to use; the gate reads it). */
+  --enc-motion-duration-phone-max: 400ms; /* Longest finite phone animation except the 2 named exceptions. */
+
+  /* motion.coalesce */
+  --enc-motion-coalesce: 250ms; /* Live-update flush interval (at most 4 a second). */
 
   /* motion.easing */
   --enc-motion-easing-out: cubic-bezier(0.16, 1, 0.3, 1); /* Arrives fast, settles long. Nearly everything. */

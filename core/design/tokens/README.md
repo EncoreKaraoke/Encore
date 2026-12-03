@@ -6,9 +6,15 @@ A **token** is one named design decision: a colour, a size, a timing. Every scre
 |---|---|---|
 | `tokens.json` | **The source of truth.** Every token, its value and a one-line description. | Yes |
 | `core/src/lib/design/tokens.css` | The same tokens as CSS variables (`--enc-...`), made from `tokens.json`. | No, it's rebuilt |
-| `build.mjs` | Turns `tokens.json` into `tokens.css`. | Rarely |
+| `core/src/lib/design/theme.css` | The Tailwind `@theme` names (`bg-surface-base`, `p-enc-md`, ...) and the shadcn names, set only inside `[data-ui='enc']`. | No, it's rebuilt |
+| `core/src/lib/design/tokens.ts` | The numbers code needs: breakpoints in px, durations in ms, cheer, singer slots. | No, it's rebuilt |
+| `build.mjs` | Turns `tokens.json` into the three files above. | Rarely |
 | `check.mjs` | Checks that everything still lines up. | Rarely |
-| `SOURCE` | The EncoreUI-Assets tag and commit `tokens.json` was copied from. | No |
+| `SOURCE` | The EncoreUI-Assets tag and commit `tokens.json` was copied from. Encore has since added the TV, focus and shell tokens of the spec's 02 §2.5. | No |
+
+## Names that end in `enc-`
+
+Until the old screens are gone, a Tailwind name the old app already uses (or Tailwind ships) gets an `enc-` in front of its last part, so both can live side by side: `p-enc-md`, `rounded-enc-pill`, `text-tv-enc-body`. Names nobody else uses ship plain: `p-base`, `rounded-tv-row`, `text-phone-page`. `build.mjs` works this out from `src/app.css`, `src/tokens.css` and Tailwind's own theme each time it runs.
 
 ## Change a value
 
@@ -46,6 +52,6 @@ Glow shadows (`--enc-glow-sm`, `--enc-glow-lift` and the rest) take their colour
 
 - a `{...}` reference points at a token that doesn't exist, or references loop;
 - a semantic token has no description, or a semantic colour holds a raw hex instead of pointing at a primitive;
-- `tokens.css` doesn't match what `build.mjs` would make (someone edited it by hand, or forgot to rebuild).
+- `tokens.css`, `theme.css` or `tokens.ts` doesn't match what `build.mjs` would make (someone edited it by hand, or forgot to rebuild).
 
 The format is the [W3C Design Tokens (DTCG)](https://www.designtokens.org/tr/drafts/format/) format, so design tools that read DTCG can import `tokens.json`.

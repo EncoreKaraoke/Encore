@@ -1,0 +1,194 @@
+/* GENERATED from design/tokens/tokens.json by build.mjs. Do not edit by hand. */
+@theme inline {
+  --color-bg: var(--enc-color-bg);
+  --color-surface-sunken: var(--enc-color-surface-sunken);
+  --color-surface-bar: var(--enc-color-surface-bar);
+  --color-surface-base: var(--enc-color-surface-base);
+  --color-surface-raised: var(--enc-color-surface-raised);
+  --color-surface-pressed: var(--enc-color-surface-pressed);
+  --color-surface-bezel: var(--enc-color-surface-bezel);
+  --color-surface-glass: var(--enc-color-surface-glass);
+  --color-surface-backplate: var(--enc-color-surface-backplate);
+  --color-surface-booth: var(--enc-color-surface-booth);
+  --color-surface-scrim: var(--enc-color-surface-scrim);
+  --color-surface-shimmer: var(--enc-color-surface-shimmer);
+  --color-border-subtle: var(--enc-color-border-subtle);
+  --color-border-strong: var(--enc-color-border-strong);
+  --color-text-primary: var(--enc-color-text-primary);
+  --color-text-secondary: var(--enc-color-text-secondary);
+  --color-text-dim: var(--enc-color-text-dim);
+  --color-text-on-neon: var(--enc-color-text-on-neon);
+  --color-text-on-paper: var(--enc-color-text-on-paper);
+  --color-text-error: var(--enc-color-text-error);
+  --color-accent-primary: var(--enc-color-accent-primary);
+  --color-accent-primary-tube: var(--enc-color-accent-primary-tube);
+  --color-accent-add: var(--enc-color-accent-add);
+  --color-accent-focus: var(--enc-color-accent-focus);
+  --color-accent-focus-halo: var(--enc-color-accent-focus-halo);
+  --color-accent-focus-tv: var(--enc-color-accent-focus-tv);
+  --color-accent-cheer: var(--enc-color-accent-cheer);
+  --color-accent-cheer-halo: var(--enc-color-accent-cheer-halo);
+  --color-accent-late: var(--enc-color-accent-late);
+  --color-accent-bloom: var(--enc-color-accent-bloom);
+  --color-sign-pink-tube: var(--enc-color-sign-pink-tube);
+  --color-sign-pink-glow: var(--enc-color-sign-pink-glow);
+  --color-sign-pink-dim: var(--enc-color-sign-pink-dim);
+  --color-sign-cyan-tube: var(--enc-color-sign-cyan-tube);
+  --color-sign-cyan-glow: var(--enc-color-sign-cyan-glow);
+  --color-sign-cyan-dim: var(--enc-color-sign-cyan-dim);
+  --color-sign-orange-tube: var(--enc-color-sign-orange-tube);
+  --color-sign-orange-glow: var(--enc-color-sign-orange-glow);
+  --color-sign-orange-dim: var(--enc-color-sign-orange-dim);
+  --color-sign-lilac-tube: var(--enc-color-sign-lilac-tube);
+  --color-sign-lilac-glow: var(--enc-color-sign-lilac-glow);
+  --color-sign-lilac-dim: var(--enc-color-sign-lilac-dim);
+  --color-singer-1: var(--enc-color-singer-1);
+  --color-singer-2: var(--enc-color-singer-2);
+  --color-singer-3: var(--enc-color-singer-3);
+  --color-singer-4: var(--enc-color-singer-4);
+  --color-singer-5: var(--enc-color-singer-5);
+  --color-singer-6: var(--enc-color-singer-6);
+  --color-singer-7: var(--enc-color-singer-7);
+  --color-singer-8: var(--enc-color-singer-8);
+  --color-singer-9: var(--enc-color-singer-9);
+  --color-singer-10: var(--enc-color-singer-10);
+  --color-status-ok-fg: var(--enc-color-status-ok-fg);
+  --color-status-ok-plate: var(--enc-color-status-ok-plate);
+  --color-status-warn-fg: var(--enc-color-status-warn-fg);
+  --color-status-warn-plate: var(--enc-color-status-warn-plate);
+  --color-status-error-fg: var(--enc-color-status-error-fg);
+  --color-status-error-text: var(--enc-color-status-error-text);
+  --color-status-error-plate: var(--enc-color-status-error-plate);
+  --color-status-info-fg: var(--enc-color-status-info-fg);
+  --color-status-info-plate: var(--enc-color-status-info-plate);
+  --spacing-enc-3xs: var(--enc-space-3xs);
+  --spacing-enc-2xs: var(--enc-space-2xs);
+  --spacing-enc-xs: var(--enc-space-xs);
+  --spacing-enc-sm: var(--enc-space-sm);
+  --spacing-enc-md: var(--enc-space-md);
+  --spacing-base: var(--enc-space-base);
+  --spacing-enc-lg: var(--enc-space-lg);
+  --spacing-xl: var(--enc-space-xl);
+  --spacing-enc-2xl: var(--enc-space-2xl);
+  --spacing-3xl: var(--enc-space-3xl);
+  --spacing-enc-4xl: var(--enc-space-4xl);
+  --spacing-tap-min: var(--enc-size-tap-min);
+  --spacing-enc-tap: var(--enc-size-tap);
+  --spacing-action: var(--enc-size-action);
+  --spacing-action-lg: var(--enc-size-action-lg);
+  --spacing-row: var(--enc-size-row);
+  --spacing-icon: var(--enc-size-icon);
+  --spacing-icon-sm: var(--enc-size-icon-sm);
+  --spacing-icon-xs: var(--enc-size-icon-xs);
+  --spacing-avatar-sm: var(--enc-size-avatar-sm);
+  --spacing-avatar: var(--enc-size-avatar);
+  --spacing-avatar-lg: var(--enc-size-avatar-lg);
+  --spacing-art-row: var(--enc-size-art-row);
+  --spacing-tile-rail: var(--enc-size-tile-rail);
+  --spacing-tile: var(--enc-size-tile);
+  --spacing-grab: var(--enc-size-grab);
+  --spacing-phone: var(--enc-size-phone);
+  --spacing-tv: var(--enc-size-tv);
+  --spacing-measure: var(--enc-size-measure);
+  --spacing-rail: var(--enc-size-rail);
+  --spacing-rail-icon: var(--enc-size-rail-icon);
+  --spacing-panel: var(--enc-size-panel);
+  --spacing-content: var(--enc-size-content);
+  --spacing-enc-tv-safe-x: var(--enc-size-tv-safe-x);
+  --spacing-enc-tv-safe-y: var(--enc-size-tv-safe-y);
+  --spacing-tv-bubble: var(--enc-size-tv-bubble);
+  --spacing-tv-qr-corner: var(--enc-size-tv-qr-corner);
+  --radius-enc-xs: var(--enc-radius-xs);
+  --radius-enc-sm: var(--enc-radius-sm);
+  --radius-row: var(--enc-radius-row);
+  --radius-enc-md: var(--enc-radius-md);
+  --radius-sheet: var(--enc-radius-sheet);
+  --radius-enc-lg: var(--enc-radius-lg);
+  --radius-enc-pill: var(--enc-radius-pill);
+  --radius-tv-row: var(--enc-radius-tv-row);
+  --radius-tv-sm: var(--enc-radius-tv-sm);
+  --radius-tv-xs: var(--enc-radius-tv-xs);
+  --radius-tv-pill: var(--enc-radius-tv-pill);
+  --font-sign: var(--enc-font-family-sign);
+  --font-body: var(--enc-font-family-body);
+  --font-enc-mono: var(--enc-font-family-mono);
+  --font-weight-regular: var(--enc-font-weight-regular);
+  --font-weight-enc-semibold: var(--enc-font-weight-semibold);
+  --font-weight-enc-bold: var(--enc-font-weight-bold);
+  --font-weight-enc-black: var(--enc-font-weight-black);
+  --leading-enc-tight: var(--enc-font-line-height-tight);
+  --leading-enc-snug: var(--enc-font-line-height-snug);
+  --leading-body: var(--enc-font-line-height-body);
+  --tracking-display: var(--enc-font-tracking-display);
+  --tracking-caps: var(--enc-font-tracking-caps);
+  --text-phone-sign: var(--enc-font-size-phone-sign);
+  --text-phone-display: var(--enc-font-size-phone-display);
+  --text-phone-heading: var(--enc-font-size-phone-heading);
+  --text-phone-title: var(--enc-font-size-phone-title);
+  --text-phone-label: var(--enc-font-size-phone-label);
+  --text-phone-body: var(--enc-font-size-phone-body);
+  --text-phone-small: var(--enc-font-size-phone-small);
+  --text-phone-min: var(--enc-font-size-phone-min);
+  --text-phone-page: var(--enc-font-size-phone-page);
+  --text-tv-sign: var(--enc-font-size-tv960-sign);
+  --text-tv-enc-lyric: var(--enc-font-size-tv960-lyric);
+  --text-tv-lyric-dim: var(--enc-font-size-tv960-lyric-dim);
+  --text-tv-heading: var(--enc-font-size-tv960-heading);
+  --text-tv-enc-name: var(--enc-font-size-tv960-name);
+  --text-tv-enc-body: var(--enc-font-size-tv960-body);
+  --text-tv-secondary: var(--enc-font-size-tv960-secondary);
+  --shadow-glow-sm: var(--enc-glow-sm);
+  --shadow-glow-md: var(--enc-glow-md);
+  --shadow-glow-lg: var(--enc-glow-lg);
+  --shadow-glow-sign: var(--enc-glow-sign);
+  --shadow-glow-lift: var(--enc-glow-lift);
+  --shadow-glow-lift-hover: var(--enc-glow-lift-hover);
+  --shadow-glow-press: var(--enc-glow-press);
+  --shadow-sheet: var(--enc-depth-sheet);
+  --shadow-toast: var(--enc-depth-toast);
+  --shadow-drag: var(--enc-depth-drag);
+  --ease-enc-out: var(--enc-motion-easing-out);
+  --ease-enc-in: var(--enc-motion-easing-in);
+  --ease-hum: var(--enc-motion-easing-hum);
+}
+
+@utility duration-tap { --tw-duration: var(--enc-motion-duration-tap); transition-duration: var(--enc-motion-duration-tap); animation-duration: var(--enc-motion-duration-tap); }
+@utility duration-ui { --tw-duration: var(--enc-motion-duration-ui); transition-duration: var(--enc-motion-duration-ui); animation-duration: var(--enc-motion-duration-ui); }
+@utility duration-sheet { --tw-duration: var(--enc-motion-duration-sheet); transition-duration: var(--enc-motion-duration-sheet); animation-duration: var(--enc-motion-duration-sheet); }
+@utility duration-bloom { --tw-duration: var(--enc-motion-duration-bloom); transition-duration: var(--enc-motion-duration-bloom); animation-duration: var(--enc-motion-duration-bloom); }
+@utility duration-cheer { --tw-duration: var(--enc-motion-duration-cheer); transition-duration: var(--enc-motion-duration-cheer); animation-duration: var(--enc-motion-duration-cheer); }
+@utility duration-bump { --tw-duration: var(--enc-motion-duration-bump); transition-duration: var(--enc-motion-duration-bump); animation-duration: var(--enc-motion-duration-bump); }
+@utility duration-power-down { --tw-duration: var(--enc-motion-duration-power-down); transition-duration: var(--enc-motion-duration-power-down); animation-duration: var(--enc-motion-duration-power-down); }
+@utility duration-flicker-tv { --tw-duration: var(--enc-motion-duration-flicker-tv); transition-duration: var(--enc-motion-duration-flicker-tv); animation-duration: var(--enc-motion-duration-flicker-tv); }
+@utility duration-flicker { --tw-duration: var(--enc-motion-duration-flicker); transition-duration: var(--enc-motion-duration-flicker); animation-duration: var(--enc-motion-duration-flicker); }
+@utility duration-hum { --tw-duration: var(--enc-motion-duration-hum); transition-duration: var(--enc-motion-duration-hum); animation-duration: var(--enc-motion-duration-hum); }
+@utility duration-phase { --tw-duration: var(--enc-motion-duration-phase); transition-duration: var(--enc-motion-duration-phase); animation-duration: var(--enc-motion-duration-phase); }
+@utility duration-done { --tw-duration: var(--enc-motion-duration-done); transition-duration: var(--enc-motion-duration-done); animation-duration: var(--enc-motion-duration-done); }
+@utility duration-toast { --tw-duration: var(--enc-motion-duration-toast); transition-duration: var(--enc-motion-duration-toast); animation-duration: var(--enc-motion-duration-toast); }
+@utility duration-toast-expired { --tw-duration: var(--enc-motion-duration-toast-expired); transition-duration: var(--enc-motion-duration-toast-expired); animation-duration: var(--enc-motion-duration-toast-expired); }
+@utility duration-tv-max { --tw-duration: var(--enc-motion-duration-tv-max); transition-duration: var(--enc-motion-duration-tv-max); animation-duration: var(--enc-motion-duration-tv-max); }
+@utility duration-phone-max { --tw-duration: var(--enc-motion-duration-phone-max); transition-duration: var(--enc-motion-duration-phone-max); animation-duration: var(--enc-motion-duration-phone-max); }
+@utility border-hairline { border-width: var(--enc-border-hairline); border-style: solid; }
+@utility border-line { border-width: var(--enc-border-line); border-style: solid; }
+@utility border-tube { border-width: var(--enc-border-tube); border-style: solid; }
+@utility border-tube-lit { border-width: var(--enc-border-tube-lit); border-style: solid; }
+@utility border-tube-pressed { border-width: var(--enc-border-tube-pressed); border-style: solid; }
+@utility border-tv-hairline { border-width: var(--enc-border-tv-hairline); border-style: solid; }
+@utility border-tv-tube { border-width: var(--enc-border-tv-tube); border-style: solid; }
+@utility border-tv-tube-pressed { border-width: var(--enc-border-tv-tube-pressed); border-style: solid; }
+
+[data-ui='enc'] {
+  --background: var(--enc-color-bg);
+  --foreground: var(--enc-color-text-primary);
+  --card: var(--enc-color-surface-base);           --card-foreground: var(--enc-color-text-primary);
+  --popover: var(--enc-color-surface-base);        --popover-foreground: var(--enc-color-text-primary);
+  --primary: var(--enc-color-accent-primary);      --primary-foreground: var(--enc-color-text-on-neon);
+  --secondary: var(--enc-color-surface-raised);    --secondary-foreground: var(--enc-color-text-primary);
+  --muted: var(--enc-color-surface-sunken);        --muted-foreground: var(--enc-color-text-secondary);
+  --accent: var(--enc-color-surface-pressed);      --accent-foreground: var(--enc-color-text-primary);
+  --destructive: var(--enc-color-status-error-fg);
+  --border: var(--enc-color-border-subtle);
+  --input: var(--enc-color-border-strong);
+  --ring: var(--enc-color-accent-focus);
+  --radius: var(--enc-radius-md);
+}
