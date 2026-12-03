@@ -791,7 +791,7 @@ joined singer. A room write carrying `maxQualityRank` needs `settings:write-proc
   `secure` as `encore_singer`, 30 days, and expires on the server too (`host_sessions.expires_at`). Only its
   SHA-256 is stored. Every unlock mints a fresh one, so a value planted from another port on this machine
   (cookies are not port-scoped) is never promoted. "Sign out every host phone" on `/host` deletes every row.
-- **An admin login.** A login can carry `person_logins.admin` (migration `0001_settings_split`), so the owner
+- **An admin login.** A login can carry `person_logins.admin`, so the owner
   unlocks Server by being logged in rather than pasting the key. `hostByTokens` (`src/lib/server/host-check.ts`)
   is the one check: a live `encore_host` session, or a device cookie (`__Host-encore_device`, else
   `encore_device`) that resolves to a kept device whose person's login has the flag. `isHost` runs it for every
@@ -1519,45 +1519,38 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
 - **`job_attempts` is deliberately unique on nothing but `id`.** A second attempt is a second row.
 - **Column defaults are part of the contract.** Every `room_settings` and `global_settings` column carries
   a `NOT NULL DEFAULT` matching the TypeScript default, so an inserted row is valid without the
-  application, and a migration backfill can rely on it. `DEFAULT_STAGE_COLOR`'s exact bytes are one of
-  those defaults, which is why it is a literal rather than a computed value.
-  **CHANGING ONE COSTS A MIGRATION, AND IN SQLITE THAT MIGRATION RECREATES THE TABLE.** SQLite cannot `ALTER` a
-  default, so `drizzle-kit` emits `CREATE TABLE __new_<table>` + `INSERT … SELECT` + `DROP` + `RENAME` inside
-  `PRAGMA foreign_keys=OFF`. That is drizzle's standard ALTER for this dialect and it PRESERVES every row. The
-  contract is the source of truth, so change `DEFAULT_*` first, then the column, then
-  `bun run db:generate --name <what_changed>`, never the reverse
-  (`tests/unit/server/db/room-settings-defaults.test.ts` fails on any drift, and nothing reads the column
-  default at runtime).
-  **AND BECAUSE NOTHING READS IT AT RUNTIME, A CHANGED DEFAULT REACHES NO EXISTING ROW** — `setRoom` writes
-  every column on every save, `getRoom` returns the stored row verbatim — so a default change that is meant to
-  reach existing rooms needs a BACKFILL in the same migration, and must say why overwriting a stored value is
-  defensible.
-- **The migration reset (Dec 2026, #1109): every database made before it is wiped, not upgraded.** Encore has
-  no public release, so the 29 migrations through `0030_save_videos_song_colours` were collapsed into one
-  `drizzle/0000_baseline.sql`, regenerated from `schema.ts`: pure `CREATE TABLE`, one journal entry. The
-  baseline builds the same tables, columns, defaults, indexes and foreign keys the old chain did. The backfills
-  inside the old migrations went with them; a fresh database gets those values from the column defaults.
-  - **Core refuses an old database and deletes nothing.** Before migrating, `runMigrations` reads
-    `__drizzle_migrations`. No tables at all (an empty migrations table aside): a fresh database, migrated as
-    usual. A first row whose hash is this baseline's: migrated as usual. Anything else, including tables with no
-    migration record, was made under the old history, and boot stops before writing a byte with
-    `PreResetDatabaseError`: "This database was made before Encore's migration reset, so this version can't open
+  application. `DEFAULT_STAGE_COLOR`'s exact bytes are one of those defaults, which is why it is a literal
+  rather than a computed value. The contract is the source of truth, so change `DEFAULT_*` first, then the
+  column, then `bun run db:generate`, never the reverse (`tests/unit/server/db/room-settings-defaults.test.ts`
+  fails on any drift, and nothing reads the column default at runtime). A changed default reaches no existing
+  row, and needs not to: dev databases are remade with `bun run db:reset`, not upgraded.
+- **There are no migrations: one baseline, regenerated in place.** Encore has no production usage, so
+  `schema.ts` is edited in place (columns added, renamed, retyped and deleted in the PR that needs them) and
+  `bun run db:generate` rebuilds `drizzle/` from it as one `0000_baseline.sql`: pure `CREATE TABLE`, one
+  journal entry. No data is preserved, nothing is backfilled. `bun run db:reset` deletes the dev database
+  (`$DATA_DIR/encore.sqlite`, default `./data/encore.sqlite`, with its WAL and SHM files) and builds it again
+  from the baseline. It refuses, exiting non-zero and touching nothing, under `NODE_ENV=production` or when
+  given any other path. The fixture database (`ENCORE_FIXTURES=1`, `fixtureDb()`) is an in-memory one on the
+  same baseline, and its rows insert by column name, so a fixture written for another schema fails at load.
+  `tests/unit/server/db/schema-baseline.test.ts` holds all of it: the baseline matches a fresh
+  `drizzle-kit generate` of `schema.ts`, a `db:reset` database has exactly the baseline's tables and columns
+  with their types and defaults, and each spec row's columns and deletions.
+  - **Core refuses a database from another baseline and deletes nothing.** Before migrating, `runMigrations`
+    reads `__drizzle_migrations`. No tables at all (an empty migrations table aside): a fresh database, migrated
+    as usual. A first row whose hash is this baseline's: migrated as usual. Anything else, including tables with
+    no migration record, was made from another schema, and boot stops before writing a byte with
+    `PreResetDatabaseError`: "This database was made from an older Encore schema, so this version can't open
     it. Delete the data folder (`<path>`) and start Encore again to begin fresh." `<path>` is the database's
     folder; inside a container (`IN_CONTAINER`) that path is the container's, so it names the host side of the
     bind mount instead: the data path `./dev.sh compose` prints (`.encore/data` in the checkout, or
     `$ENCORE_DATA_VOLUME` if it is set).
   - **Why it must refuse:** drizzle's migrator compares each migration's journal `when` with the newest
     `created_at` it recorded and never checks hashes, so an old database would either replay `CREATE TABLE`
-    over its tables or skip the baseline and boot half-migrated. The baseline's `when` is later than 0030's,
-    and the check runs first.
-  - **There is no stamp and no automatic delete.** Removing the data folder is the owner's step.
-    `tests/unit/server/db/migration-reset.test.ts` holds all three paths: fresh, booted twice, and an old
+    over its tables or skip the baseline and boot half-migrated. The baseline's hash is what tells a current
+    database from an old one, so never hand-edit `0000_baseline.sql`; regenerate it.
+  - **Core never deletes on boot.** Removing the data folder, or `bun run db:reset`, is the owner's step.
+    `tests/unit/server/db/migration-reset.test.ts` holds all three boot paths: fresh, booted twice, and an old
     database refused with its file unchanged byte for byte.
-- **Migrations are frozen history from the reset on.** A schema change is a NEW numbered migration plus its
-  journal entry (`bun run db:generate --name <what_changed>`, which now numbers it correctly: the journal has no
-  gaps), and one that only ever `ALTER`s; never edit a committed migration's statements or reorder them, and
-  never edit `0000_baseline.sql`, whose hash is what tells a current database from an old one. Its journal `when`
-  must stay above the last one's, or the migrator skips it. Only one PR adds a migration at a time.
 - **Widening a Drizzle enum needs NO migration**, precisely because the column is plain text with no
   `CHECK`. The corollary is that a hand-edited database can smuggle an unknown value into any column the
   application does not normalize on read.
