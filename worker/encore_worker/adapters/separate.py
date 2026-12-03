@@ -209,6 +209,7 @@ class TorchDemucs:
                 env=thread_env(self._threads),
                 on_progress=None,
                 idle_sec=DEMUCS_IDLE_SEC,
+                warm_up=True,
             )
 
 

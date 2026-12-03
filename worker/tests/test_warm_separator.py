@@ -4,13 +4,16 @@ bad, and never more than one. A fake `--serve` child stands in for demucs, speak
 from __future__ import annotations
 
 import sys
+import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import cast
 
 import pytest
 
-from encore_worker.adapters import cli, demucs_warm
+from encore_worker import __main__ as worker_main
+from encore_worker.adapters import cli, demucs_pool, demucs_warm
 from encore_worker.adapters import separate as sep
 from encore_worker.adapters.ports import ProgressSink
 from encore_worker.host import hardware
@@ -23,6 +26,8 @@ for line in sys.stdin:
     argv = json.loads(line)["argv"]
     if "hang" in argv:
         time.sleep(60)
+    if "slow" in argv:
+        time.sleep(1)
     if "die" in argv:
         sys.exit(3)
     if "fail" in argv:
@@ -47,10 +52,16 @@ def fake_child(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None
 
 
 def song(
-    *extra: str, key: tuple[str, ...] = KEY, progress: list[int] | None = None, idle: float = 30.0
+    *extra: str,
+    key: tuple[str, ...] = KEY,
+    progress: list[int] | None = None,
+    idle: float = 30.0,
+    warm_up: bool = False,
 ) -> bool:
     sink = cast("ProgressSink", progress.append) if progress is not None else None
-    return demucs_warm.separate(["song.wav", *extra], key=key, env={}, on_progress=sink, idle_sec=idle)
+    return demucs_warm.separate(
+        ["song.wav", *extra], key=key, env={}, on_progress=sink, idle_sec=idle, warm_up=warm_up
+    )
 
 
 def kept_pid() -> int | None:
@@ -78,6 +89,51 @@ def test_a_job_finding_it_busy_runs_cold_and_no_second_child_starts(monkeypatch:
     monkeypatch.setattr(demucs_warm, "_out", True)
     assert song() is False
     assert demucs_warm._idle is None
+    assert song(warm_up=True) is False, "the boot's warm-up skips a child a job holds"
+
+
+def test_a_job_waits_out_the_boot_warm_up_rather_than_running_a_second_separator() -> None:
+    warming = threading.Thread(target=song, args=("slow",), kwargs={"warm_up": True})
+    warming.start()
+    while not demucs_warm._warming:
+        time.sleep(0.01)
+    began = time.monotonic()
+    assert song(), "it waited, then ran on the warm child, not a cold one beside it"
+    assert time.monotonic() - began > 0.3
+    warming.join()
+
+
+def test_the_warm_up_does_not_count_toward_the_recycle(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(demucs_warm, "RECYCLE_SONGS", 2)
+    assert song(warm_up=True)
+    assert song()
+    assert kept_pid() is not None, "one real song in, so it is kept"
+    assert song()
+    assert demucs_warm._idle is None
+
+
+def test_a_skipped_warm_up_says_so_and_does_not_print_a_time(capsys: pytest.CaptureFixture[str]) -> None:
+    worker_main._warm_up([("warm separator", lambda: False), ("whisper", lambda: None)])
+    out = capsys.readouterr().out
+    assert "warm: warm separator skipped" in out and "warm separator 0.0 s" not in out
+    assert "warm: whisper 0.0 s" in out
+
+
+def test_between_songs_the_serve_child_keeps_only_its_largest_pool() -> None:
+    shut: list[int] = []
+
+    class Pool:
+        def __init__(self, workers: int) -> None:
+            self.workers = workers
+
+        def shutdown(self) -> None:
+            shut.append(self.workers)
+
+    pools = {4: Pool(4), 2: Pool(2)}
+    demucs_pool.trim(cast("dict[int, demucs_pool.ModelProcessPool]", pools))
+    assert list(pools) == [4] and shut == [2]
+    demucs_pool.trim(cast("dict[int, demucs_pool.ModelProcessPool]", pools))
+    assert list(pools) == [4] and shut == [2]
 
 
 @pytest.mark.parametrize("trouble", ["fail", "die"])

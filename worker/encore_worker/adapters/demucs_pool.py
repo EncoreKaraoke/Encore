@@ -178,7 +178,15 @@ def serve() -> int:
             traceback.print_exc()
             ok, why = False, f"{type(failed).__name__}: {failed}"
         print(f"{DONE} {json.dumps({'ok': ok, 'why': why})}", flush=True)
+        trim(pools)
     return 0
+
+
+def trim(pools: dict[int, ModelProcessPool]) -> None:
+    """Between songs keep only the largest pool, the lone song's, which the warm separator's RAM check sizes
+    for: after a `-j 2` song it held both, about 6 GB idle (#1762). The next `-j 2` song respawns its own."""
+    for workers in sorted(pools)[:-1]:
+        pools.pop(workers).shutdown()
 
 
 if __name__ == "__main__":
