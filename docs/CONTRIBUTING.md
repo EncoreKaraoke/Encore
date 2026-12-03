@@ -40,6 +40,25 @@ review. Code comments are not documentation.
   database, or delete your data folder (under `dev.sh` or Docker, `.encore/data`, `$ENCORE_HOME/data` or
   `$ENCORE_DATA_VOLUME`) and start again.
 
+## Before you push
+
+Run `bun run check:fast` in `core/`. It checks only what your branch changed against `origin/main`
+(`--base <ref>` picks another base) and stops at the first failure:
+
+1. prettier and ESLint on the changed files under `core/`;
+2. the unit tests that name a changed file, by its import path (for example `lib/server/queue`), or by its
+   file name for anything that isn't code (for example `compose.yaml`), plus any changed test;
+3. the full `bun run typecheck`.
+
+CI still runs every gate in full, so a test that reads a file by some other path is caught there.
+
+`bun run lint` runs ESLint twice: once over `.ts` and `.mjs` with four workers, and once over `.svelte`. Linting
+both kinds in one run made the type-aware rules rebuild the TypeScript program for almost every file. A cold
+lint took about 27 minutes that way, and takes about a minute split. Each run has its own cache file
+(`.eslintcache` and `.eslintcache-svelte`). The cache isn't shared across worktrees, because it is keyed by
+absolute path. Don't raise `--concurrency` to `auto`: every worker builds its own TypeScript program, and on
+a large machine the workers run out of memory.
+
 ## Every pull request
 
 - Says `Closes #N` for its issue.
