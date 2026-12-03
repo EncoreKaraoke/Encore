@@ -5,24 +5,21 @@ A **token** is one named design decision: a colour, a size, a timing. Every scre
 | File | What it is | Edit it? |
 |---|---|---|
 | `tokens.json` | **The source of truth.** Every token, its value and a one-line description. | Yes |
-| `tokens.css` | The same tokens as CSS variables (`--enc-...`), made from `tokens.json`. | No, it's rebuilt |
+| `core/src/lib/design/tokens.css` | The same tokens as CSS variables (`--enc-...`), made from `tokens.json`. | No, it's rebuilt |
 | `build.mjs` | Turns `tokens.json` into `tokens.css`. | Rarely |
 | `check.mjs` | Checks that everything still lines up. | Rarely |
-
-You need [Node.js](https://nodejs.org) (version 18 or newer). Nothing else gets installed.
+| `SOURCE` | The EncoreUI-Assets tag and commit `tokens.json` was copied from. | No |
 
 ## Change a value
 
-1. Open `tokens/tokens.json` and find the token. Names read like a path: `color.neon.pink.glow` is under `color`, then `neon`, then `pink`.
+1. Open `tokens.json` and find the token. Names read like a path: `color.neon.pink.glow` is under `color`, then `neon`, then `pink`.
 2. Change its `"$value"`. Keep the same kind of value: a colour stays a hex like `"#ff3d8b"`, a size stays like `"18px"` or `"1rem"`, a time stays like `"320ms"`.
-3. Rebuild and check, from the repo root:
+3. Rebuild and check, from `core/`:
 
    ```sh
-   node tokens/build.mjs
-   node tokens/check.mjs
+   bun run tokens
+   bun design/tokens/check.mjs
    ```
-
-4. Open the style guide (`prototypes/style-guide/`) and look. It reads `tokens.css` directly, so it shows the change right away.
 
 ## Two kinds of token
 
@@ -45,11 +42,10 @@ Glow shadows (`--enc-glow-sm`, `--enc-glow-lift` and the rest) take their colour
 
 ## What the check does
 
-`node tokens/check.mjs` fails if:
+`bun design/tokens/check.mjs` fails if:
 
 - a `{...}` reference points at a token that doesn't exist, or references loop;
 - a semantic token has no description, or a semantic colour holds a raw hex instead of pointing at a primitive;
-- `tokens.css` doesn't match what `build.mjs` would make (someone edited it by hand, or forgot to rebuild);
-- the style guide contains a raw colour (hex, `rgb()`, `oklch()`) or a px value other than `0` and `1px`.
+- `tokens.css` doesn't match what `build.mjs` would make (someone edited it by hand, or forgot to rebuild).
 
 The format is the [W3C Design Tokens (DTCG)](https://www.designtokens.org/tr/drafts/format/) format, so design tools that read DTCG can import `tokens.json`.

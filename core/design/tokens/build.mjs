@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Builds tokens/tokens.css from tokens/tokens.json. No dependencies.
-// Usage: node tokens/build.mjs
+// Builds src/lib/design/tokens.css from design/tokens/tokens.json. No dependencies.
+// Usage (from core/): bun run tokens
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const JSON_PATH = join(here, 'tokens.json');
-export const CSS_PATH = join(here, 'tokens.css');
+export const CSS_PATH = join(here, '../../src/lib/design/tokens.css');
 const PREFIX = '--enc-';
 const GENERIC_FONTS = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui',
   'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', '-apple-system', 'emoji', 'math']);
