@@ -8,6 +8,7 @@ import {
 	publicOriginIsHttps,
 	joinOrigin,
 	fallbackJoinOrigin,
+	isNatLink,
 	resolveOrigin,
 	lanAddresses,
 	joinCandidates,
@@ -317,11 +318,36 @@ test("the default route's interface wins over a VM bridge on 192.168, even one w
 
 test('a default route the phones cannot use (VPN, WSL2, Docker) falls back to the ranked list', () => {
 	expect(ips({ wg0: [nic('10.8.0.2')], wlan0: [nic('192.168.1.20')] }, { iface: 'wg0' })).toEqual(['192.168.1.20']);
-	expect(ips({ eth0: [nic('172.28.1.4')] }, { iface: 'eth0' })).toEqual([]);
+	expect(ips({ eth0: [nic('172.28.1.4')] }, { iface: 'eth0', nat: true })).toEqual([]);
 	expect(ips({ eth0: [nic('10.0.0.7')], wlan0: [nic('192.168.1.20')] }, { iface: 'gone0' })).toEqual([
 		'192.168.1.20',
 		'10.0.0.7'
 	]);
+});
+
+test('a 172.16/12 LAN counts only on a default route that is not a container or WSL2 NAT (#1823)', async () => {
+	const office = { eth0: [nic('172.20.1.5')], docker0: [nic('172.17.0.1')], wlan0: [nic('172.21.0.9')] };
+	expect(ips(office, { iface: 'eth0' })).toEqual(['172.20.1.5']);
+	expect(ips(office, { iface: 'eth0', nat: true })).toEqual([]);
+	expect(ips(office)).toEqual([]);
+	expect(ips({ ...office, wlan0: [nic('192.168.1.20')] }, { iface: 'eth0' })).toEqual(['172.20.1.5', '192.168.1.20']);
+	expect(ips({ 'Wi-Fi': [nic('172.20.1.5')] }, { address: '172.20.1.5' })).toEqual(['172.20.1.5']);
+	const sys = (files: Record<string, string>) => async (path: string) => {
+		if (path in files) return files[path]!;
+		throw new Error('ENOENT');
+	};
+	const linux = { '/proc/sys/kernel/osrelease': '6.8.0-49-generic\n' };
+	const nicFiles = (index: string, link: string) => ({
+		...linux,
+		'/sys/class/net/eth0/ifindex': `${index}\n`,
+		'/sys/class/net/eth0/iflink': `${link}\n`
+	});
+	expect(await isNatLink('eth0', sys(nicFiles('2', '2')))).toBe(false); // a host's own NIC
+	expect(await isNatLink('eth0', sys(nicFiles('17', '18')))).toBe(true); // a container's veth
+	const wsl = { ...nicFiles('2', '2'), '/proc/sys/kernel/osrelease': '5.15.153.1-microsoft-standard-WSL2\n' };
+	expect(await isNatLink('eth0', sys(wsl))).toBe(true);
+	expect(await isNatLink('eth0', sys(linux))).toBe(true); // unreadable
+	expect(await isNatLink('../../x', sys(nicFiles('2', '2')))).toBe(true);
 });
 
 test("each OS's default-route output is read for the lowest-metric default", () => {
@@ -424,7 +450,7 @@ test.if(process.platform === 'linux')('the real network carries the route read a
 	await refreshDefaultRoute();
 	const expected = parseLinuxRoute(readFileSync('/proc/net/route', 'utf8'));
 	withEnv('ENCORE_TEST_INTERFACES', undefined, () =>
-		withEnv('HOST', undefined, () => expect(machineNetwork()?.route ?? null).toEqual(expected))
+		withEnv('HOST', undefined, () => expect(machineNetwork()?.route?.iface ?? null).toEqual(expected?.iface ?? null))
 	);
 });
 

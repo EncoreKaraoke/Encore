@@ -630,7 +630,7 @@ const anyHost = ['0.0.0.0', '::', ''].includes(HOST.trim());
 mdns = await startMdns({
 	hostname: HOST,
 	port: PORT,
-	primary: anyHost ? (lanAddresses(machineNetwork())[0] ?? null) : HOST.trim()
+	primary: () => (anyHost ? (lanAddresses(machineNetwork())[0] ?? null) : HOST.trim())
 });
 
 // The only place the minted host key is ever written. It rides in the fragment, which no browser sends to a server.

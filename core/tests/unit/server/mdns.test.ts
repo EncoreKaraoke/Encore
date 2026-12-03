@@ -2,7 +2,8 @@
 // the rate limit, conflicts and the simultaneous-probe tie, and that off opens nothing.
 import { test, expect } from 'bun:test';
 import type { NetworkInterfaceInfo } from 'node:os';
-import type { MdnsPacket } from 'multicast-dns';
+import type { MdnsPacket, MulticastDns } from 'multicast-dns';
+import { EventEmitter } from 'node:events';
 import { SourceLimiter, RATE_MAX } from '$lib/server/discovery';
 import {
 	MDNS_PORT,
@@ -15,6 +16,7 @@ import {
 	ownLabel,
 	mdnsConfig,
 	mdnsHost,
+	mdnsHostFor,
 	mdnsLabel,
 	mdnsLinks,
 	probePacket,
@@ -62,13 +64,13 @@ test('on by default; ENCORE_MDNS=0 turns it off', () => {
 test('off opens nothing, and a loopback or IPv6-only HOST leaves nothing to advertise', async () => {
 	let read = 0;
 	const interfaces = () => (read++, IFACES);
-	const off = { env: { ENCORE_MDNS: '0' }, hostname: '0.0.0.0', port: 3000, primary: '192.168.1.20', interfaces };
+	const off = { env: { ENCORE_MDNS: '0' }, hostname: '0.0.0.0', port: 3000, primary: () => '192.168.1.20', interfaces };
 	expect(await startMdns(off)).toBeNull();
 	expect(read).toBe(0);
 	for (const hostname of ['127.0.0.1', 'localhost', '::1', '203.0.113.9', '192.168.9.9', 'fe80::1'])
-		expect(await startMdns({ env: {}, hostname, port: 3000, primary: hostname, interfaces })).toBeNull();
+		expect(await startMdns({ env: {}, hostname, port: 3000, primary: () => hostname, interfaces })).toBeNull();
 	// No LAN address for the TV to show (a Docker bridge's 172.16/12 only): nothing to advertise.
-	expect(await startMdns({ env: {}, hostname: '0.0.0.0', port: 3000, primary: null, interfaces })).toBeNull();
+	expect(await startMdns({ env: {}, hostname: '0.0.0.0', port: 3000, primary: () => null, interfaces })).toBeNull();
 	expect(mdnsHost()).toBeNull();
 });
 
@@ -210,6 +212,9 @@ test('a conflict is another host holding one of our names with other data; our o
 	const avahi = response([{ name: 'encore.local', type: 'A', data: '192.168.1.20' }]);
 	expect(conflicts(avahi, claim, [LINK], true)).toBe(true);
 	expect(conflicts(avahi, claim, [LINK], false)).toBe(false);
+	// Our own goodbye for an old address, looped back while we probe on the new one, claims nothing (#1823).
+	const goodbye = response([{ name: 'encore.local', type: 'A', ttl: 0, data: '192.168.1.19' }]);
+	expect(conflicts(goodbye, claim, [LINK], true)).toBe(false);
 	// The host's own responder answering for the host's own name is never ours to fight.
 	expect(conflicts(response([{ name: 'mybox.local', type: 'A', data: '192.168.1.20' }]), claim, [LINK])).toBe(false);
 	expect(
@@ -230,3 +235,123 @@ test('two probes at once: the higher address wins, our own probe is a tie, other
 	expect(probe.questions!.map((q) => q.name)).toEqual(['encore.local', 'encore._http._tcp.local']);
 	expect(probe.authorities!.map((r) => r.type).sort()).toEqual(['A', 'SRV', 'TXT']);
 });
+
+// A stand-in socket per join, logging what goes out and when it closes. `dead` holds interfaces whose sends fail.
+type Event = { at: string; packet?: MdnsPacket; closed?: true };
+function stubSockets() {
+	const log: Event[] = [];
+	const made: (EventEmitter & { at: string })[] = [];
+	const dead = new Set<string>();
+	const create = (o: { interface: string }) => {
+		const at = o.interface;
+		const s = Object.assign(new EventEmitter(), {
+			at,
+			send: (packet: MdnsPacket, _to?: unknown, cb?: (e?: Error | null) => void) => {
+				log.push({ at, packet });
+				cb?.(dead.has(at) ? new Error('EADDRNOTAVAIL') : null);
+			},
+			destroy: () => void log.push({ at, closed: true })
+		});
+		made.push(s);
+		queueMicrotask(() => s.emit('ready'));
+		return s as unknown as MulticastDns;
+	};
+	return { log, made, dead, create };
+}
+const responses = (log: Event[]) => log.filter((e) => e.packet?.type === 'response');
+const until = async (ok: () => boolean, ms = 4000) => {
+	for (const end = Date.now() + ms; !ok(); await Bun.sleep(20)) if (Date.now() > end) throw new Error('timed out');
+};
+const goodbyeFor = (ip: string) => (e: Event) =>
+	e.packet?.type === 'response' &&
+	e.packet.answers!.every((r) => r.ttl === 0) &&
+	e.packet.answers!.some((r) => r.type === 'A' && r.data === ip);
+
+function startStub(net: { ip: string | null }, stub = stubSockets()) {
+	const interfaces = () => ({ lo: IFACES.lo, ...(net.ip ? { eth0: [nic(net.ip)] } : {}) });
+	const opts = { env: {}, hostname: '0.0.0.0', port: 3000, machineName: 'mybox', interfaces, socket: stub.create };
+	return startMdns({ ...opts, primary: () => net.ip });
+}
+
+test('a live stop sends one response, every record at TTL 0, before closing; a stop while probing sends none', async () => {
+	const stub = stubSockets();
+	const live = (await startStub({ ip: '192.168.1.20' }, stub))!;
+	await until(() => mdnsHost() === 'encore.local');
+	await Bun.sleep(1100); // past the second announcement
+	const mark = stub.log.length;
+	await live.stop();
+	const after = stub.log.slice(mark);
+	expect(responses(after)).toHaveLength(1);
+	expect(responses(after)[0]!.packet!.answers!.every((r) => r.ttl === 0)).toBe(true);
+	expect(after.map((e) => (e.closed ? 'closed' : e.packet!.type))).toEqual(['response', 'closed']);
+	expect(mdnsHost()).toBeNull();
+
+	const early = stubSockets();
+	const probing = (await startStub({ ip: '192.168.1.20' }, early))!;
+	await probing.stop();
+	await Bun.sleep(1200); // the probe loop's next turn sends nothing either
+	expect(responses(early.log)).toHaveLength(0);
+	expect(early.log.at(-1)).toEqual({ at: '192.168.1.20', closed: true });
+	expect(mdnsHost()).toBeNull();
+}, 10_000);
+
+test('a new address says goodbye for the old one, then claims the name again on the new link (#1823)', async () => {
+	const net = { ip: '192.168.1.20' as string | null };
+	const stub = stubSockets();
+	const m = (await startStub(net, stub))!;
+	await until(() => mdnsHostFor('192.168.1.20') === 'encore.local');
+	await m.recheck(); // unchanged: nothing happens
+	expect(stub.made).toHaveLength(1);
+
+	net.ip = '192.168.1.77'; // a new DHCP lease
+	let mark = stub.log.length;
+	await m.recheck();
+	expect(mdnsHostFor('192.168.1.20')).toBeNull();
+	expect(stub.log.slice(mark, mark + 2)).toMatchObject([{ at: '192.168.1.20' }, { at: '192.168.1.20', closed: true }]);
+	expect(goodbyeFor('192.168.1.20')(stub.log[mark]!)).toBe(true);
+	expect(stub.made.at(-1)!.at).toBe('192.168.1.77');
+	await until(() => mdnsHostFor('192.168.1.77') === 'encore.local');
+	const probes = stub.log.slice(mark).filter((e) => e.packet?.type === 'query');
+	expect(probes.flatMap((e) => e.packet!.authorities!).filter((r) => r.type === 'A')[0]!.data).toBe('192.168.1.77');
+
+	// The old address is already gone, so its socket can't send: the goodbye goes out on the new link instead.
+	stub.dead.add('192.168.1.77');
+	net.ip = '192.168.1.88';
+	mark = stub.log.length;
+	await m.recheck();
+	const moved = stub.log.slice(mark);
+	expect(moved.filter(goodbyeFor('192.168.1.77')).map((e) => e.at)).toEqual(['192.168.1.77', '192.168.1.88']);
+	await until(() => mdnsHostFor('192.168.1.88') === 'encore.local');
+	await m.stop();
+}, 15_000);
+
+test('no LAN address left withdraws the name until one comes back; a socket error joins again (#1823)', async () => {
+	const net = { ip: '192.168.1.20' as string | null };
+	const stub = stubSockets();
+	const m = (await startStub(net, stub))!;
+	await until(() => mdnsHost() === 'encore.local');
+	net.ip = null; // Wi-Fi dropped
+	// Between checks the typed address already falls back to the IP; the allowlist drops the name at the check.
+	expect(mdnsHostFor('192.168.1.20')).toBeNull();
+	const mark = stub.log.length;
+	await m.recheck();
+	expect(mdnsHost()).toBeNull();
+	expect(stub.log.slice(mark).filter(goodbyeFor('192.168.1.20'))).toHaveLength(1);
+	expect(stub.log.at(-1)!.closed).toBe(true);
+	await m.recheck();
+	expect(stub.made).toHaveLength(1);
+
+	net.ip = '192.168.1.20';
+	await m.recheck();
+	await until(() => mdnsHost() === 'encore.local');
+	expect(stub.made).toHaveLength(2);
+
+	const err = Object.assign(new Error('send ENETDOWN'), { code: 'ENETDOWN' });
+	stub.made.at(-1)!.emit('warning', err);
+	expect(mdnsHost()).toBeNull();
+	await until(() => stub.made.length === 3 && mdnsHost() === 'encore.local');
+	// A datagram that isn't DNS changes nothing.
+	stub.made.at(-1)!.emit('warning', Object.assign(new Error('bad'), { code: 'ERR_OUT_OF_RANGE' }));
+	expect(mdnsHost()).toBe('encore.local');
+	await m.stop();
+}, 15_000);

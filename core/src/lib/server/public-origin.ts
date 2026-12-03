@@ -140,8 +140,9 @@ function isLoopback(hostname: string): boolean {
 
 /** The interface list and, where the OS says, which interface carries the default route. */
 export type Network = { interfaces: Interfaces; route: DefaultRoute | null };
-/** Linux and macOS name the interface; Windows' `route print` gives its address. */
-export type DefaultRoute = { iface?: string; address?: string };
+/** Linux and macOS name the interface; Windows' `route print` gives its address. `nat`: the route leads out of a
+ *  container or WSL2 to the host, not to the LAN. */
+export type DefaultRoute = { iface?: string; address?: string; nat?: boolean };
 
 /** A backstop for when the default route is unknown: Docker, libvirt, LXC, VM host-only and bridge, VPN and
  *  Hyper-V/WSL adapters. Their addresses are on a network the phones are not. Never complete, so it is not the rule. */
@@ -151,24 +152,27 @@ const VIRTUAL_INTERFACE =
 /**
  * Home-network IPv4 addresses phones can open, best first. The interface carrying the default route via a router
  * comes first: that is the network the box (and so the phones) are on, whatever a VM bridge beside it is called. Then, by range:
- * 192.168.0.0/16, then 10.0.0.0/8, each in interface order. NEVER 172.16.0.0/12 (where Docker's and WSL2's NAT put
- * their addresses, which phones cannot reach), a known virtual interface, or any public address: this only ever
- * names an address on the home network.
+ * 192.168.0.0/16, then 10.0.0.0/8, each in interface order. 172.16.0.0/12 (where Docker's and WSL2's NAT put
+ * their addresses, which phones cannot reach) only on the default route's interface, and only when that route is not
+ * a container's or WSL2's (#1823). Never a known virtual interface or any public address: this only ever names an
+ * address on the home network.
  */
 export function lanAddresses(net: Network | null): string[] {
-	const rank = (ip: string) => {
-		const [a, b] = ip.split('.').map(Number);
-		return a === 192 && b === 168 ? 0 : a === 10 ? 1 : -1;
-	};
 	const route = net?.route;
 	const onRoute = (name: string, ip: string) => (route?.iface === name || route?.address === ip ? 0 : 1);
+	const rank = (name: string, ip: string) => {
+		const [a, b] = ip.split('.').map(Number);
+		if (a === 192 && b === 168) return 0;
+		if (a === 10) return 1;
+		return a === 172 && b! >= 16 && b! < 32 && !route?.nat && onRoute(name, ip) === 0 ? 2 : -1;
+	};
 	const found = Object.entries(net?.interfaces ?? {})
 		.filter(([name]) => !VIRTUAL_INTERFACE.test(name))
 		.flatMap(([name, list]) =>
 			(list ?? []).filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, ip: a.address }))
 		)
-		.filter(({ ip }) => /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) && rank(ip) >= 0)
-		.sort((x, y) => onRoute(x.name, x.ip) - onRoute(y.name, y.ip) || rank(x.ip) - rank(y.ip));
+		.filter(({ name, ip }) => /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) && rank(name, ip) >= 0)
+		.sort((x, y) => onRoute(x.name, x.ip) - onRoute(y.name, y.ip) || rank(x.name, x.ip) - rank(y.name, y.ip));
 	return [...new Set(found.map((a) => a.ip))];
 }
 
@@ -207,6 +211,23 @@ export function parseWindowsRoute(text: string): DefaultRoute | null {
 	return best && { address: best.address };
 }
 
+/**
+ * Whether a Linux default route's interface leads to the host rather than the LAN: WSL2 (its kernel release names
+ * Microsoft), or a veth, whose `iflink` (the peer's index) is not its own `ifindex`, as a container on a Docker
+ * bridge has. A host's own NIC or bridge is neither, and so is a container under host networking. Unreadable is NAT.
+ */
+export async function isNatLink(iface: string, read = (path: string) => readFile(path, 'utf8')): Promise<boolean> {
+	try {
+		if (/microsoft/i.test(await read('/proc/sys/kernel/osrelease'))) return true;
+		if (!/^[\w.:@-]{1,15}$/.test(iface)) return true;
+		const at = `/sys/class/net/${iface}`;
+		const [index, link] = await Promise.all([read(`${at}/ifindex`), read(`${at}/iflink`)]);
+		return index.trim() !== link.trim();
+	} catch {
+		return true;
+	}
+}
+
 export type RouteRunner = (cmd: string, args: string[]) => Promise<string>;
 
 /** Fixed argv, no shell, never on the event loop. SIGKILL after one second, because a hung child can ignore SIGTERM. */
@@ -220,7 +241,10 @@ export async function readDefaultRoute(
 	run: RouteRunner = runRouteCommand
 ): Promise<DefaultRoute | null> {
 	try {
-		if (platform === 'linux') return parseLinuxRoute(await readFile('/proc/net/route', 'utf8'));
+		if (platform === 'linux') {
+			const route = parseLinuxRoute(await readFile('/proc/net/route', 'utf8'));
+			return route?.iface && (await isNatLink(route.iface)) ? { ...route, nat: true } : route;
+		}
 		if (platform === 'darwin') return parseMacRoute(await run('/sbin/route', ['-n', 'get', 'default']));
 		if (platform === 'win32') {
 			const route = `${process.env.SystemRoot || 'C:\\Windows'}\\System32\\route.exe`;
