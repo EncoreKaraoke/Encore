@@ -1,6 +1,6 @@
 // AR-35: every guest and shared string, grouped by surface and screen ID (01 §8.1, 02 §7 C1-C16).
 // A key is defined once. A later PR that needs a missing key adds it in its own screen's group.
-import type { Phase } from '$lib/contract';
+import type { Phase, RoomControl } from '$lib/contract';
 import type { NoticeArgs } from './keys';
 import { ord, plural } from './format';
 
@@ -8,6 +8,18 @@ const people = (n: number) => plural(n, 'person', 'people');
 const checks = (n: number) => (n === 1 ? 'check' : 'checks');
 const controls = (n: number) => (n === 1 ? 'control' : 'controls');
 const PHASE: Record<Phase, string> = { warmup: 'Warm-up', peak: 'Peak', late: 'Late night' };
+// `notice.lock`'s `what`: the host.control labels below, as they read mid-sentence.
+const CONTROL: Record<RoomControl, string> = {
+	skip: 'skip',
+	playback: 'pause and restart',
+	line: 'the line',
+	settings: 'turns, TV look and sound',
+	phases: 'night phases',
+	crates: 'crates',
+	screens: 'screens',
+	people: 'people',
+	night: 'end the night'
+};
 
 export const en = {
 	// ── Shared: connection, loading, errors (01 §8.1; S-01 to S-04, S-09) ──
@@ -160,7 +172,11 @@ export const en = {
 		host: (n: NoticeArgs) => `${n.by} is the host`,
 		hostNow: (n: NoticeArgs) => `${n.by} is the host now`,
 		release: () => 'Room controls are open to everyone',
-		lock: (n: NoticeArgs) => (n.what === 'all' ? `${n.by} locked everything` : `${n.by} locked ${n.what}`),
+		// No `what` or `all` is Lock everything; an id this build doesn't know still reads as a sentence.
+		lock: (n: NoticeArgs) =>
+			!n.what || n.what === 'all'
+				? `${n.by} locked everything`
+				: `${n.by} locked ${CONTROL[n.what as RoomControl] ?? '1 room control'}`,
 		open: () => 'Room controls are open again',
 		'box-hidden': (n: NoticeArgs) => `${n.by} hid the box notice for the room`,
 		duetSolo: (n: NoticeArgs) => `${n.by} is singing it solo`,

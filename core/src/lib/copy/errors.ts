@@ -1,0 +1,41 @@
+// AR-27: every error code to the sentence a guest reads. Components never show the server's own text.
+import type { ApiError } from '$lib/contract';
+import type { ClientErrorCode, NetworkError } from '$lib/party/api';
+import { en } from './en';
+
+type Detail = Record<string, string> | undefined;
+/** Turns a PersonId from `detail` into a display name; undefined when the person is unknown. */
+type NameOf = (personId: string) => string | undefined;
+
+const ERROR_COPY: Record<ClientErrorCode, (d: Detail, nameOf: NameOf) => string> = {
+	network: () => en.nowbar.reconnecting,
+	locked: (d, nameOf) => en.errors.locked((d?.host && nameOf(d.host)) || en.state.someone),
+	undo_expired: () => en.errors.undo_expired,
+	stale: () => en.errors.stale,
+	pick_limit: () => en.errors.pick_limit,
+	cant_make: () => en.errors.cant_make,
+	rate_limited: () => en.errors.rate_limited,
+	cooldown: () => en.errors.rate_limited,
+	bad_login: () => en.errors.bad_login,
+	duplicate: () => en.errors.duplicate,
+	starting: () => en.errors.starting,
+	not_found: () => en.state.notFound.title,
+	room_full: () => en.join.full.title,
+	code_expired: () => en.join.code.expiredTitle,
+	room_ended: () => en.join.ended.title,
+	offline_worker: () => en.box.maker.phone,
+	internal: () => en.state.error.title,
+	// shortcut: no spec sentence for these yet; each screen that meets one may key its own in its group.
+	bad_request: () => en.state.couldntSave,
+	not_joined: () => en.state.couldntSave,
+	forbidden: () => en.state.couldntSave,
+	admin_only: () => en.state.couldntSave,
+	not_yours: () => en.state.couldntSave,
+	host_taken: () => en.state.couldntSave,
+	invite_expired: () => en.state.couldntSave,
+	model_missing: () => en.state.couldntSave
+};
+
+export function errorCopy(err: ApiError | NetworkError, nameOf: NameOf = () => undefined): string {
+	return ERROR_COPY[err.code](err.code === 'network' ? undefined : err.detail, nameOf);
+}

@@ -1,10 +1,21 @@
 // AR-37 / AR-37b: every TV string, plain ASCII, namespaced tv.<area>.<key>. The stage-words guard reads this file.
 // Self-contained on purpose: the TV bundle does not pull in the phone catalogue.
 import { BOX_KEYS, NOTICE_KEYS, type BoxKey, type NoticeArgs, type NoticeKey } from './keys';
-import type { Phase } from '$lib/contract';
+import type { Phase, RoomControl } from '$lib/contract';
 import { mmss, plural } from './format';
 
 const PHASE: Record<Phase, string> = { warmup: 'Warm-up', peak: 'Peak', late: 'Late night' };
+const CONTROL: Record<RoomControl, string> = {
+	skip: 'skip',
+	playback: 'pause and restart',
+	line: 'the line',
+	settings: 'turns, TV look and sound',
+	phases: 'night phases',
+	crates: 'crates',
+	screens: 'screens',
+	people: 'people',
+	night: 'end the night'
+};
 
 export const t = {
 	tv: {
@@ -38,7 +49,10 @@ export const t = {
 			host: (n: NoticeArgs) => `${n.by} is the host`,
 			hostNow: (n: NoticeArgs) => `${n.by} is the host now`,
 			release: () => 'Room controls are open to everyone',
-			lock: (n: NoticeArgs) => (n.what === 'all' ? `${n.by} locked everything` : `${n.by} locked ${n.what}`),
+			lock: (n: NoticeArgs) =>
+				!n.what || n.what === 'all'
+					? `${n.by} locked everything`
+					: `${n.by} locked ${CONTROL[n.what as RoomControl] ?? '1 room control'}`,
 			open: () => 'Room controls are open again',
 			'box-hidden': (n: NoticeArgs) => `${n.by} hid the box notice for the room`,
 			duetSolo: (n: NoticeArgs) => `${n.by} is singing it solo`,
