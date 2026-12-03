@@ -106,7 +106,8 @@ test('P47 · half-way through a word the fill is half, a pause holds it, a seek 
 	expect(paint.copy, 'the active word paints a sung copy of itself').toBe(`"${held.word}"`);
 	expect(paint.clip, 'clipped to the sung part').toContain('inset(');
 	expect(paint.filter, 'no filter on the filling word').toBe('none');
-	if (paint.neighbour) expect(paint.edge, 'the same outline, shadow and ink as an unsung word').toEqual(paint.neighbour);
+	if (paint.neighbour)
+		expect(paint.edge, 'the same outline, shadow and ink as an unsung word').toEqual(paint.neighbour);
 	// Only the active word carries the fill: every other word has no `--p` and no copy.
 	const others = await tv.evaluate(() =>
 		[...document.querySelectorAll('.lyrics .word:not(.active)')].map((el) => ({
