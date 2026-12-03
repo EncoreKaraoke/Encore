@@ -947,6 +947,10 @@
 		visibility: visible;
 		transition: opacity var(--motion-slow) ease;
 	}
+	/* A focused button stays focusable through the fade, so OK on a remote still presses it (#1784). */
+	.fs-btn:focus {
+		visibility: visible;
+	}
 	.fs-glyph {
 		display: block;
 		width: clamp(22px, 3vmin, 48px);
