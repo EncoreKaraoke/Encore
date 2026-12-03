@@ -461,10 +461,12 @@
 						{#if i === lineIdx && l.words.length && wordLevel && wipesWords(l)}
 							{#each l.words as w, wi (wi)}
 								<!-- `--p`: how far through its own start and end the sung word is, from the same clock, so the fill
-									stops on pause and jumps on seek. The 1 ms floor keeps a zero or reversed span a number. -->
+									stops on pause and jumps on seek. The 1 ms floor keeps a zero or reversed span a number.
+									`data-w` is the sung copy the fill reveals (`.word.active::after`). -->
 								<span
 									class={['word', { done: cuePos >= w.end, active: wi === ballWord, aside: w.aside }]}
 									style:--p={wi === ballWord ? (cuePos - w.start) / Math.max(w.end - w.start, 0.001) : null}
+									data-w={wi === ballWord ? w.word : null}
 								>
 									{#if wi === ballWord && ball !== 'off'}<span class="ball {ball}" aria-hidden="true"
 										></span>{/if}{w.word}
@@ -493,6 +495,7 @@
 									)}{#each l.words as w, wi (wi)}<span
 											class={['word', { done: cuePos >= w.end, active: wi === ballWord }]}
 											style:--p={wi === ballWord ? (cuePos - w.start) / Math.max(w.end - w.start, 0.001) : null}
+											data-w={wi === ballWord ? l.romanization.slice(...l.readings[wi]!) : null}
 											>{l.romanization.slice(...l.readings[wi]!)}</span
 										>{l.romanization.slice(
 											l.readings[wi]![1],
@@ -848,30 +851,24 @@
 		.row {
 			transition: color var(--motion-base) ease;
 		}
-		/* The outline, the shadow and the halo cross-fade with the colour, so a word finishing hands off to the sung style
-		   with nothing popping (#1572). One way only: a word STARTING drops them at once (`.word.active` below), or the
-		   fading outline muddies its fill. */
-		.word {
-			transition: var(--motion-fast) linear;
-			transition-property:
-				color,
-				-webkit-text-stroke-color,
-				text-shadow,
-				filter;
-		}
-		/* The fill. Clipped to the glyphs, so the stroke and the blurred shadow, which paint over a clipped fill and
-		   muddy it, give way on this one word to a two-layer halo of the same scrim. Only the FILL goes transparent, not
-		   `color`, and the stroke keeps its width: a finished word's ink is then lit from its first frame, where fading
-		   it in from transparent blinked it dark. */
+		/* The fill. The word itself stays an upcoming word, outline and shadow included, and a sung copy of it on top
+		   is revealed left to right, so the word being sung has the same edge as its neighbours. Nothing on a word
+		   transitions: a finished word's revealed copy and its sung ink are the same pixels, so nothing pops (#1572),
+		   and no blurred effect cross-fades at the hand-off (#1775). */
 		.word.active {
-			transition: none;
-			-webkit-text-fill-color: transparent;
-			background: linear-gradient(90deg, var(--reel-now) calc(var(--p) * 100%), var(--reel-ahead) 0);
-			-webkit-background-clip: text;
-			background-clip: text;
-			-webkit-text-stroke-color: transparent;
+			color: var(--reel-ahead);
+		}
+		.word.active::after {
+			content: attr(data-w);
+			position: absolute;
+			top: 0;
+			left: 0;
+			white-space: nowrap;
+			color: var(--reel-now);
+			/* The copy's own shadow would darken the word's revealed half twice. */
 			text-shadow: none;
-			filter: drop-shadow(0 0 0.04em var(--scrim-strong)) drop-shadow(0 0 0.04em var(--scrim-strong));
+			clip-path: inset(-0.5em calc((1 - var(--p, 0)) * 100%) -0.5em -0.5em);
+			pointer-events: none;
 		}
 		.chorus-cue {
 			transition: opacity var(--motion-base) ease;
