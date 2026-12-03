@@ -29,16 +29,16 @@ review. Code comments are not documentation.
 - No history or changelog in comments: no "was X before", PR numbers, review rounds or dates. Git keeps that.
 - Name the thing a comment refers to (a function, a selector, a token), never a line number in another file.
 
-## Database migrations
+## Database schema
 
-- The migrations were reset to one `core/drizzle/0000_baseline.sql`
-  ([SERVER.md](SERVER.md#schema-and-migrations)). A dev database made before the reset can't be upgraded: core
-  refuses to start on it with "This database was made before Encore's migration reset", and deletes nothing.
-  Delete your data folder (under `dev.sh` or Docker, `.encore/data`, `$ENCORE_HOME/data` or `$ENCORE_DATA_VOLUME`; when core runs on its
-  own, `core/data/` or `$DATA_DIR`) and start again.
-- A schema change is a new numbered migration from `bun run db:generate --name <what_changed>`. Never edit a
-  committed migration, `0000_baseline.sql` least of all.
-- Only one open pull request adds a migration at a time; ask in its issue before starting another.
+- There are no migrations: `core/drizzle/` is one `0000_baseline.sql` ([SERVER.md](SERVER.md#schema-and-migrations)).
+  A schema change edits `core/src/lib/server/db/schema.ts` in place and runs `bun run db:generate` in `core/`,
+  which rebuilds the baseline. Never hand-edit the baseline. When two open pull requests change the schema, the
+  second rebases and runs `bun run db:generate` again, rather than merging the SQL by hand.
+- A database from an older schema can't be upgraded: core refuses to start on it with "This database was made
+  from an older Encore schema", and deletes nothing. Run `bun run db:reset` in `core/` to remake the dev
+  database, or delete your data folder (under `dev.sh` or Docker, `.encore/data`, `$ENCORE_HOME/data` or
+  `$ENCORE_DATA_VOLUME`) and start again.
 
 ## Every pull request
 

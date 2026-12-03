@@ -12,6 +12,14 @@ const HOST_ONLY_ROUTES = new Set(['/api/library/sizes', '/api/library/same-song'
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+// Dev fixtures (D-32): `__ENCORE_FIXTURES__` is a build-time constant, so a build without ENCORE_FIXTURES=1 drops
+// this import and the module never ships. Unit tests run without Vite, where it is undeclared and so off.
+declare const __ENCORE_FIXTURES__: boolean | undefined;
+const fixtures =
+	typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__
+		? await import('$lib/server/dev/fixture-route')
+		: null;
+
 export const handle: Handle = async ({ event, resolve }) => {
 	const { request, url } = event;
 	// Every unsafe method on every path, matched route or not, so no spelling of a path skips it.
@@ -19,6 +27,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (!fromOurOrigin(request, url)) return json({ error: 'request from another site refused' }, { status: 403 });
 		if (!isJsonBody(request)) return json({ error: 'send application/json' }, { status: 415 });
 	}
+	const fixture = fixtures && (await fixtures.handleFixture(event));
+	if (fixture) return fixture;
 	if (event.route.id && HOST_ONLY_ROUTES.has(event.route.id) && !isHost(event.cookies)) {
 		return json({ error: 'only the host can open this' }, { status: 403 });
 	}

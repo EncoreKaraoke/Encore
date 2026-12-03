@@ -31,7 +31,7 @@ function findMigrationsDir(): string {
 	return resolve('./drizzle'); // last resort: the old CWD-relative behaviour
 }
 
-/** Thrown at boot for a database made before the migration reset; it is left exactly as it was. */
+/** Thrown at boot for a database made from another schema baseline; it is left exactly as it was. */
 export class PreResetDatabaseError extends Error {}
 
 /** The refusal, naming a folder the reader can act on: inside a container the database's own path is the container's,
@@ -43,14 +43,14 @@ export function preResetMessage(dbFile: string | null, inContainer: boolean): st
 			? dirname(dbFile)
 			: 'the data folder';
 	return (
-		`This database was made before Encore's migration reset, so this version can't open it. ` +
+		`This database was made from an older Encore schema, so this version can't open it. ` +
 		`Delete the data folder (${folder}) and start Encore again to begin fresh.`
 	);
 }
 
 /**
  * Only a database with no tables at all is fresh. One whose first applied migration is not this `0000_baseline`, or
- * that has tables but no migration record, was made before the reset (docs/SERVER.md#schema-and-migrations). Refuse it
+ * that has tables but no migration record, was made from another baseline (docs/SERVER.md#schema-and-migrations). Refuse it
  * before writing anything: drizzle orders by timestamp alone, so it would otherwise replay `CREATE TABLE`s over its
  * tables. Nothing is deleted; the message says how to start fresh.
  */

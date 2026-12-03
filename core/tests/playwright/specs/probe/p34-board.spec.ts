@@ -100,7 +100,13 @@ test('Up next: the host sets it, and the copy shows who sings, the next turns an
 		await shot(host, 'screens-board-320');
 		// At 320 every choice is a 44 px tap whose label keeps one line inside the control (in a Spotlight, too narrow
 		// for three across, they stack).
-		const fit = await picker.evaluate((g) => {
+		const fit = await picker.evaluate(async (g) => {
+			// The rects include transforms: wait out the Spotlight's scale-in first, or a slow box reads 44 × 0.98 (#2208).
+			const settling = document.getAnimations().filter((a) => {
+				const t = (a.effect as KeyframeEffect | null)?.target;
+				return t && (t.contains(g) || g.contains(t)) && a.effect!.getTiming().iterations !== Infinity;
+			});
+			await Promise.allSettled(settling.map((a) => a.finished));
 			const bs = [...g.querySelectorAll('button')];
 			const box = g.getBoundingClientRect();
 			return {

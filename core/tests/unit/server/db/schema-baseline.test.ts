@@ -1,0 +1,183 @@
+// ENC-FND-015 (03 §3, DL-OWN-02): one schema baseline, `bun run db:reset`, and the fixture database on that baseline.
+import { afterEach, expect, test } from 'bun:test';
+import { Database } from 'bun:sqlite';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { readMigrationFiles } from 'drizzle-orm/migrator';
+import { at, repoRoot } from '$test';
+import { fixtureDb } from '$lib/server/db/fixture-db';
+
+const DRIZZLE = at('drizzle');
+const BASELINE = readFileSync(join(DRIZZLE, '0000_baseline.sql'), 'utf8');
+
+interface SnapshotColumn {
+	type: string;
+	notNull: boolean;
+	default?: string | number | boolean;
+}
+const SNAPSHOT = JSON.parse(readFileSync(join(DRIZZLE, 'meta', '0000_snapshot.json'), 'utf8')) as {
+	tables: Record<string, { columns: Record<string, SnapshotColumn> }>;
+};
+
+/** 03 §3, row by row: what each D-item puts in the baseline (`table.column` -> `type, NOT NULL?, default`) and what it
+ *  deletes (a table or a `table.column`). Each API item adds its row in the PR that changes the schema. */
+const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[] = [];
+
+const dirs: string[] = [];
+afterEach(() => {
+	for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+function tempDir(): string {
+	const d = mkdtempSync(join(tmpdir(), 'encore-db-reset-'));
+	dirs.push(d);
+	return d;
+}
+
+function dbReset(dataDir: string, extra: { args?: readonly string[]; env?: Readonly<Record<string, string>> } = {}) {
+	return spawnSync(process.execPath, [at('scripts/db-reset.ts'), ...(extra.args ?? [])], {
+		cwd: repoRoot,
+		encoding: 'utf8',
+		env: { ...process.env, NODE_ENV: 'development', DATA_DIR: dataDir, ...extra.env }
+	});
+}
+const sha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
+
+/** Every column of a database as `table.column` -> `type, notnull, default`, the shape the spec rows use. */
+function columnsOf(sqlite: Database): Map<string, string> {
+	const out = new Map<string, string>();
+	const tables = sqlite
+		.query(
+			"SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != '__drizzle_migrations'"
+		)
+		.all() as { name: string }[];
+	for (const { name } of tables)
+		for (const c of sqlite.query(`PRAGMA table_info("${name}")`).all() as {
+			name: string;
+			type: string;
+			notnull: number;
+			dflt_value: string | null;
+		}[])
+			out.set(
+				`${name}.${c.name}`,
+				`${c.type.toLowerCase()}, ${c.notnull ? 'not null' : 'null'}, ${c.dflt_value ?? '-'}`
+			);
+	return out;
+}
+
+test('core/drizzle is one baseline, regenerated from schema.ts', () => {
+	expect(readdirSync(DRIZZLE).filter((f) => f.endsWith('.sql'))).toEqual(['0000_baseline.sql']);
+	expect(readMigrationFiles({ migrationsFolder: DRIZZLE })).toHaveLength(1);
+	const out = tempDir();
+	const gen = spawnSync(
+		process.execPath,
+		[
+			at('node_modules/drizzle-kit/bin.cjs'),
+			'generate',
+			'--dialect',
+			'sqlite',
+			'--schema',
+			'./src/lib/server/db/schema.ts',
+			'--out',
+			out,
+			'--name',
+			'baseline'
+		],
+		{ cwd: repoRoot, encoding: 'utf8' }
+	);
+	expect(gen.status, gen.stderr).toBe(0);
+	expect(readFileSync(join(out, '0000_baseline.sql'), 'utf8'), 'schema.ts changed: run `bun run db:generate`').toBe(
+		BASELINE
+	);
+});
+
+test('db:reset builds a working dev database from no database', () => {
+	const dir = tempDir();
+	const run = dbReset(dir);
+	expect(run.status, run.stderr).toBe(0);
+	const sqlite = new Database(join(dir, 'encore.sqlite'));
+	const hashes = sqlite.query('SELECT hash FROM __drizzle_migrations').all() as { hash: string }[];
+	expect(hashes.map((h) => h.hash)).toEqual(readMigrationFiles({ migrationsFolder: DRIZZLE }).map((m) => m.hash));
+	sqlite.exec("INSERT INTO rooms (id, code, created_at) VALUES ('r1', 'ABCD', 1)");
+	sqlite.close();
+});
+
+test('db:reset remakes an existing dev database, old schema or current, and keeps nothing', () => {
+	const dir = tempDir();
+	const path = join(dir, 'encore.sqlite');
+	const old = new Database(path, { create: true });
+	old.exec('CREATE TABLE rooms (id text PRIMARY KEY, code text NOT NULL)');
+	old.exec("INSERT INTO rooms VALUES ('r1', 'ABCD')");
+	old.close();
+	writeFileSync(`${path}-shm`, 'stale');
+	for (let i = 0; i < 2; i++) {
+		const run = dbReset(dir);
+		expect(run.status, run.stderr).toBe(0);
+		const sqlite = new Database(path);
+		expect(sqlite.query('SELECT count(*) AS n FROM rooms').get()).toEqual({ n: 0 });
+		sqlite.exec("INSERT INTO rooms (id, code, created_at) VALUES ('r2', 'EFGH', 1)");
+		sqlite.close();
+	}
+});
+
+for (const [why, extra] of [
+	['NODE_ENV=production', { env: { NODE_ENV: 'production' } }],
+	['a target that is not the dev database', { args: ['elsewhere/encore.sqlite'] }]
+] as const) {
+	test(`db:reset refuses ${why}, exits non-zero and touches nothing`, () => {
+		const dir = tempDir();
+		const path = join(dir, 'encore.sqlite');
+		const sqlite = new Database(path, { create: true });
+		sqlite.exec("CREATE TABLE keep (v text); INSERT INTO keep VALUES ('mine')");
+		sqlite.close();
+		const before = sha(path);
+		const run = dbReset(dir, extra);
+		expect(run.status).not.toBe(0);
+		expect(run.stderr).toContain('db:reset refused');
+		expect(sha(path)).toBe(before);
+		expect(existsSync(join(repoRoot, 'elsewhere'))).toBe(false);
+	});
+}
+
+test('a db:reset database has exactly the tables and columns of the baseline, with type and default', () => {
+	const dir = tempDir();
+	expect(dbReset(dir).status).toBe(0);
+	const sqlite = new Database(join(dir, 'encore.sqlite'), { readonly: true });
+	const actual = columnsOf(sqlite);
+	sqlite.close();
+	const expected = new Map<string, string>();
+	for (const [table, { columns }] of Object.entries(SNAPSHOT.tables))
+		for (const [name, c] of Object.entries(columns))
+			expected.set(`${table}.${name}`, `${c.type}, ${c.notNull ? 'not null' : 'null'}, ${c.default ?? '-'}`);
+	expect(expected.size).toBeGreaterThan(100);
+	expect(Object.fromEntries(actual)).toEqual(Object.fromEntries(expected));
+
+	const tables = new Set([...actual.keys()].map((k) => k.split('.')[0]));
+	for (const row of SPEC) {
+		for (const [column, shape] of Object.entries(row.columns ?? {}))
+			expect(actual.get(column), `${row.d} ${column}`).toBe(shape);
+		for (const gone of row.deleted ?? [])
+			expect(gone.includes('.') ? actual.has(gone) : tables.has(gone), `${row.d} deletes ${gone}`).toBe(false);
+	}
+});
+
+test('the fixture database loads from the same baseline, and a fixture missing a column fails at load', () => {
+	const flag = process.env.ENCORE_FIXTURES;
+	try {
+		delete process.env.ENCORE_FIXTURES;
+		expect(() => fixtureDb()).toThrow('ENCORE_FIXTURES=1');
+		process.env.ENCORE_FIXTURES = '1';
+		const db = fixtureDb({ rooms: [{ id: 'r1', code: 'ABCD', created_at: 1 }] });
+		const hashes = db.$client.query('SELECT hash FROM __drizzle_migrations').all() as { hash: string }[];
+		expect(hashes.map((h) => h.hash)).toEqual(readMigrationFiles({ migrationsFolder: DRIZZLE }).map((m) => m.hash));
+		expect(db.$client.query('SELECT code FROM rooms').all()).toEqual([{ code: 'ABCD' }]);
+		// A fixture written for another schema: a column the baseline lacks, or a required one left out.
+		expect(() => fixtureDb({ rooms: [{ id: 'r1', code: 'ABCD', created_at: 1, colour: 'red' }] })).toThrow(/colour/);
+		expect(() => fixtureDb({ rooms: [{ id: 'r1', created_at: 1 }] })).toThrow(/NOT NULL.*code/);
+	} finally {
+		if (flag === undefined) delete process.env.ENCORE_FIXTURES;
+		else process.env.ENCORE_FIXTURES = flag;
+	}
+});

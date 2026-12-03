@@ -1,8 +1,7 @@
 import { defineConfig } from 'drizzle-kit';
 
-// Generates SQL migrations from the schema below into ./drizzle.
-//   bun run db:generate   # author a migration from schema changes
-//   (migrations are applied programmatically at boot — see db/migrate.ts)
+// `bun run db:generate` rebuilds ./drizzle as one baseline from the schema; `bun run db:reset` remakes the dev database.
+// There are no migrations to author (docs/SERVER.md#schema-and-migrations); the baseline is applied at boot.
 export default defineConfig({
 	dialect: 'sqlite',
 	schema: './src/lib/server/db/schema.ts',

@@ -1,1 +1,0 @@
-ALTER TABLE `person_logins` ADD `admin` integer DEFAULT false NOT NULL;

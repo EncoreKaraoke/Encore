@@ -1,0 +1,167 @@
+// The live room commands a socket `cmd` carries (03 D-04 to D-07, D-37, D-38) and their inbound guard (API-02).
+
+export const REACTIONS = ['clap', 'love', 'fire', 'star', 'again'] as const;
+export type ReactionKind = (typeof REACTIONS)[number];
+
+export type DuetAsk = { kind: 'invite'; to: string } | { kind: 'open' };
+
+export type PlaybackOp =
+	| { op: 'play.pause' }
+	| { op: 'play.resume' }
+	| { op: 'play.restart' }
+	| { op: 'play.skip'; turnId: string }
+	| { op: 'play.end-mine'; turnId: string }
+	| { op: 'play.seek'; turnId: string; toSec: number }
+	| { op: 'play.key'; turnId: string; keyShift: number }
+	| { op: 'play.guide'; turnId: string; level: number | null };
+
+export type ReactOp = { op: 'react'; turnId: string; kind: ReactionKind };
+
+export type DuetOp =
+	| { op: 'duet.invite'; turnId: string; to: string }
+	| { op: 'duet.open'; turnId: string }
+	| { op: 'duet.accept'; turnId: string }
+	| { op: 'duet.decline'; turnId: string }
+	| { op: 'duet.leave'; turnId: string };
+
+export const UNDO_KINDS = ['move', 'remove', 'play-next', 'step-out', 'move-mine', 'swap', 'skip'] as const;
+export type UndoKind = (typeof UNDO_KINDS)[number];
+
+export interface UndoToken {
+	id: string;
+	kind: UndoKind;
+	turnId: string;
+	/** Neighbours at the time, not a snapshot; for 'move-mine', the neighbours among your own turns. */
+	before: { prevId: string | null; nextId: string | null };
+	/** Kind 'swap' only. */
+	prevSongId?: string;
+	epochNowTurnId: string | null;
+	/** Server-signed, so it can't be forged. */
+	expiresAt: string;
+}
+
+export type RoomOp =
+	| { op: 'line.add'; turnId: string; songId: string; keyShift?: number; guideLevel?: number | null; partner?: DuetAsk }
+	| { op: 'line.move'; turnId: string; toIndex: number }
+	| { op: 'line.move-mine'; turnId: string; toMineIndex: number }
+	| { op: 'line.remove'; turnId: string }
+	| { op: 'line.play-next'; turnId: string }
+	| { op: 'line.let-others-first'; turnId: string }
+	| { op: 'line.swap'; turnId: string; songId: string }
+	| { op: 'line.undo'; undo: UndoToken }
+	| { op: 'turn.prefs'; turnId: string; keyShift: number; guideLevel: number | null }
+	| { op: 'turn.retry'; turnId: string }
+	| { op: 'turn.ready'; turnId: string; ready: boolean }
+	| { op: 'line.step-out' }
+	| { op: 'line.step-in' }
+	| PlaybackOp
+	| ReactOp
+	| DuetOp;
+
+type Parse = (v: unknown) => { ok: true; value: unknown } | { ok: false };
+type Shape = Record<string, { parse: Parse; optional?: boolean }>;
+
+const ok = (value: unknown) => ({ ok: true as const, value });
+const BAD = { ok: false as const };
+const is =
+	(test: (v: unknown) => boolean): Parse =>
+	(v) =>
+		test(v) ? ok(v) : BAD;
+
+const id = is((v) => typeof v === 'string' && v.length > 0);
+const text = is((v) => typeof v === 'string');
+const idOrNull = is((v) => v === null || (typeof v === 'string' && v.length > 0));
+const bool = is((v) => typeof v === 'boolean');
+const int = is((v) => Number.isInteger(v));
+const index = is((v) => Number.isInteger(v) && (v as number) >= 0);
+const seconds = is((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0);
+const level = is((v) => v === null || (typeof v === 'number' && Number.isFinite(v)));
+const oneOf = (set: readonly string[]) => is((v) => typeof v === 'string' && set.includes(v));
+
+const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** Copies only the fields `shape` names, so unknown fields are dropped; any wrong type fails the whole object. */
+function parseShape(v: unknown, shape: Shape): Record<string, unknown> | null {
+	if (!isObject(v)) return null;
+	const out: Record<string, unknown> = {};
+	for (const [key, field] of Object.entries(shape)) {
+		if (v[key] === undefined) {
+			if (field.optional) continue;
+			return null;
+		}
+		const r = field.parse(v[key]);
+		if (!r.ok) return null;
+		out[key] = r.value;
+	}
+	return out;
+}
+
+const nested =
+	(shape: Shape): Parse =>
+	(v) => {
+		const r = parseShape(v, shape);
+		return r ? ok(r) : BAD;
+	};
+
+const duetAsk: Parse = (v) => {
+	if (!isObject(v)) return BAD;
+	if (v.kind === 'open') return ok({ kind: 'open' });
+	if (v.kind === 'invite') return nested({ kind: { parse: text }, to: { parse: id } })(v);
+	return BAD;
+};
+
+const undoToken = nested({
+	id: { parse: id },
+	kind: { parse: oneOf(UNDO_KINDS) },
+	turnId: { parse: id },
+	before: { parse: nested({ prevId: { parse: idOrNull }, nextId: { parse: idOrNull } }) },
+	prevSongId: { parse: id, optional: true },
+	epochNowTurnId: { parse: idOrNull },
+	expiresAt: { parse: id }
+});
+
+const turn = { turnId: { parse: id } };
+
+const OP_SHAPES: Record<RoomOp['op'], Shape> = {
+	'line.add': {
+		...turn,
+		songId: { parse: id },
+		keyShift: { parse: int, optional: true },
+		guideLevel: { parse: level, optional: true },
+		partner: { parse: duetAsk, optional: true }
+	},
+	'line.move': { ...turn, toIndex: { parse: index } },
+	'line.move-mine': { ...turn, toMineIndex: { parse: index } },
+	'line.remove': turn,
+	'line.play-next': turn,
+	'line.let-others-first': turn,
+	'line.swap': { ...turn, songId: { parse: id } },
+	'line.undo': { undo: { parse: undoToken } },
+	'turn.prefs': { ...turn, keyShift: { parse: int }, guideLevel: { parse: level } },
+	'turn.retry': turn,
+	'turn.ready': { ...turn, ready: { parse: bool } },
+	'line.step-out': {},
+	'line.step-in': {},
+	'play.pause': {},
+	'play.resume': {},
+	'play.restart': {},
+	'play.skip': turn,
+	'play.end-mine': turn,
+	'play.seek': { ...turn, toSec: { parse: seconds } },
+	'play.key': { ...turn, keyShift: { parse: int } },
+	'play.guide': { ...turn, level: { parse: level } },
+	react: { ...turn, kind: { parse: oneOf(REACTIONS) } },
+	'duet.invite': { ...turn, to: { parse: id } },
+	'duet.open': turn,
+	'duet.accept': turn,
+	'duet.decline': turn,
+	'duet.leave': turn
+};
+
+/** The inbound guard for a `cmd` frame's `op`: a clean `RoomOp`, or null for the caller's `bad_request`. */
+export function parseRoomOp(v: unknown): RoomOp | null {
+	if (!isObject(v) || typeof v.op !== 'string' || !Object.hasOwn(OP_SHAPES, v.op)) return null;
+	const name = v.op as RoomOp['op'];
+	const fields = parseShape(v, OP_SHAPES[name]);
+	return fields ? ({ op: name, ...fields } as RoomOp) : null;
+}

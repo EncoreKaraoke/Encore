@@ -16,6 +16,14 @@
 			content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
 		/>
 		<meta name="text-scale" content="scale" />
+		<!-- Applies the phone's text size and reduce motion before first paint (AR-44); same rules as $lib/design/prefs. -->
+		<script>
+			try {
+				var d = JSON.parse(localStorage.getItem('enc-device') || '{}');
+				if (d.v === 1 && d.textSize === 130) document.documentElement.setAttribute('data-text', '130');
+				if (d.v === 1 && d.reduceMotion === true) document.documentElement.setAttribute('data-motion', 'reduce');
+			} catch (e) {}
+		</script>
 		<link rel="manifest" href="/manifest.webmanifest" />
 		<meta name="theme-color" content="#0b0b12" />
 		<!--

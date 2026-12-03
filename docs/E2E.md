@@ -56,6 +56,12 @@ read, including the quarantine entries; each entry carries its reason in the fil
 
 `core/tests/parity/design/` is a verbatim copy of the design repo's `prototypes/app`, `prototypes/style-guide`
 and `tokens` at the tag and commit in its `SOURCE` file, minus the exclusions it lists. Never edit it here; re-copy it from a new tag.
+`SOURCE` also pins every file's sha256, and `core/scripts/check-handoff.mjs` (the `check-handoff` job, PH-03) fails
+on any drift, so a re-copy replaces those lines with the output of
+`find . -type f ! -name SOURCE | sort | cut -c3- | xargs sha256sum`, run inside the copy. The same check reads
+`tests/parity/handoff-ids.json`, the design repo's screen, requirement and acceptance-test IDs: every one a PR body, a
+test title or `pairs.ts` cites must be in it, and a redesign PR's body (title starting `[ENC-`) must name one. Refresh
+it with `node scripts/check-handoff.mjs --write-ids <design-repo checkout>`.
 Playwright's `webServer` serves it with `tests/parity/serve.ts` on `127.0.0.1` at a random port per run
 (`ENCORE_PARITY_PORT`). Before a comparison, `tests/parity/harness.ts` gives the prototype page the app's
 `@font-face` rules and `--enc-font-family-sign/body` (`injectAppFonts`), and hides its Dev toggle, panel and
@@ -72,6 +78,14 @@ requires 0 JS errors. The `app` test is skipped while the app route 404s or stil
 `[data-ui="enc"]`). Once the new screen exists, it compares against the prototype's screenshot from the same run
 (phone, wide and admin, 1.0 % of pixels) or the region text (TV, which needs the screen's prototype region map).
 CI runs it in the advisory `core-parity` job; the harness's own spec runs in `core`.
+
+`tests/parity/quality.ts` is the 05 §4.5 quality pass as one helper. Call `watchQuality(page)` before `goto`, then
+`expectQuality(page, opts)` (or `quality(page, opts)` for the list) at each state: JS and console errors, sideways
+scroll, clipped text, split words, tap targets (44, TV 48), contrast against the nearest solid background, singer
+colour with a name, reduced motion, the motion budget (phone 400 ms, TV 1.5 s, per iteration, except
+`[data-motion-exception]`), main action in reach, focus ring, order and sheet title, and the copy words. The caller
+picks the viewports and `setBigText(page, true)` for 130 %. `quality.spec.ts` runs it on the prototypes at `?at=theo`
+and on one fixture per check (`quality-fixtures.ts`).
 
 ## Speed gate
 
@@ -388,3 +402,12 @@ token, not a hyphenated one, for the FTS5 reason above.
 `/harness` and `/harness/phone` are opt-in, behind `ENCORE_DEV_HARNESS=1` (`src/lib/server/dev-harness.ts`):
 they are unauthenticated pages that mint queue commands, so they are a tool you ask for rather than a surface
 that is simply there.
+
+### Fixture moments (D-32)
+
+`POST /api/dev/fixture { at, state?, overrides? }` and `?at=<moment>&state=<names>&<override>=<value>` on any page load
+a party.js moment from `tests/fixtures/party/` into an in-memory room and send its snapshot to every socket. The
+names it accepts are in `src/lib/server/dev/fixture-registry.ts`; anything else is `400 bad_request`. It needs three
+things: a build made with `ENCORE_FIXTURES=1 bun run build` (or `vite dev`), `ENCORE_FIXTURES=1` when the server
+runs, and a loopback caller. Otherwise the endpoint answers 404, or 403 from another address. The default build
+doesn't contain it, and CI fails if `build/` holds the string `/api/dev/`.

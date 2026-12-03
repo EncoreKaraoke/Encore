@@ -78,7 +78,8 @@ export default defineConfig({
 			// Prototype-vs-app parity (QA-01..07). Visual mode needs DPR 1 and no mid-animation frames (QA-04).
 			name: 'parity',
 			testDir: './tests/parity',
-			use: { deviceScaleFactor: 1, reducedMotion: 'reduce' },
+			// `reducedMotion` is honoured only under contextOptions; as a bare `use` key it is silently ignored.
+			use: { deviceScaleFactor: 1, contextOptions: { reducedMotion: 'reduce' } },
 			// Expected images are the prototype's, written each run, so they live with the artifacts, never in git.
 			snapshotPathTemplate: './tests/playwright/.artifacts/parity-snapshots/{arg}{ext}'
 		}

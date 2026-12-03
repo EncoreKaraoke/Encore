@@ -142,19 +142,24 @@ test('P38 · "Chorus" before each chorus, its rows in the room gold, the singer 
 	// The chorus: the row's unsung words gold, the active word the singer's own colour, the cue gone.
 	await expect(tv.locator(SEL.lyricsRowCurrent)).toContainText('Sing it out loud', { timeout: 15_000 });
 	await expect(tv.locator('.lyrics .chorus-cue.on')).toHaveCount(0);
-	const colours = await tv.evaluate(() => {
-		const row = document.querySelector('.lyrics .row.current')!;
-		const active = row.querySelector('.word.active');
-		const ahead = [...row.querySelectorAll('.word:not(.done):not(.active)')].at(-1);
-		// The active word FILLS (proposal 47): its sung part is the copy revealed over it (`::after`).
-		const fill = active && getComputedStyle(active, '::after').color;
-		return {
-			active: fill ?? null,
-			ahead: ahead && getComputedStyle(ahead).color
-		};
-	});
-	expect(rgba(colours.ahead), 'unsung chorus words').toBe('255, 223, 122, 0.66');
-	if (colours.active) expect(rgba(colours.active), 'the active word keeps the singer').not.toBe(rgba(GOLD));
+	// Sampled on a frame where a chorus row is current and still has a settled unsung word: under load the row can be
+	// fully sung before one read lands (#2207), so a miss waits for the next chorus line instead of reading nothing.
+	const sample = () =>
+		tv.evaluate(() => {
+			const row = document.querySelector('.lyrics .row.current.chorus');
+			const ahead = row && [...row.querySelectorAll('.word:not(.done):not(.active)')].at(-1);
+			if (!ahead || ahead.getAnimations().length > 0) return null;
+			const active = row.querySelector('.word.active');
+			// The active word FILLS (proposal 47): its sung part is the copy revealed over it (`::after`).
+			const fill = active && getComputedStyle(active, '::after').color;
+			return { active: fill ?? null, ahead: getComputedStyle(ahead).color };
+		});
+	let colours: Awaited<ReturnType<typeof sample>> = null;
+	await expect
+		.poll(async () => (colours = await sample()), { timeout: 15_000, message: 'no chorus row with an unsung word' })
+		.not.toBeNull();
+	expect(rgba(colours!.ahead), 'unsung chorus words').toBe('255, 223, 122, 0.66');
+	if (colours!.active) expect(rgba(colours!.active), 'the active word keeps the singer').not.toBe(rgba(GOLD));
 	await frame(tv, testInfo, 'tv-1920-chorus');
 
 	// The verse after: colour eases back, and the chorus behind it is past, fully lit in the colour its words were sung
