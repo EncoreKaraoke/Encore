@@ -89,6 +89,9 @@ if (import.meta.main ?? process.argv[1] === fileURLToPath(import.meta.url)) {
 		['unit', tests.map((t) => `./${t}`), [bun, 'test']],
 		['typecheck', null, [bun, 'run', 'typecheck']]
 	];
+	const worker = changed.filter((f) => f.startsWith('../worker/')).length;
+	const workerNote = `worker NOT checked: ${worker} changed file(s) under worker/; run its gates in worker/ (README Dev notes).`;
+	if (worker) console.log(workerNote);
 	for (const [name, files, cmd] of steps) if (step(name, files, cmd) !== 0) process.exit(1);
-	console.log('\ncheck:fast: all green. CI runs the full gates.');
+	console.log(worker ? `\ncheck:fast: core green; ${workerNote}` : '\ncheck:fast: all green. CI runs the full gates.');
 }

@@ -50,7 +50,11 @@ Run `bun run check:fast` in `core/`. It checks only what your branch changed aga
    file name for anything that isn't code (for example `compose.yaml`), plus any changed test;
 3. the full `bun run typecheck`.
 
-CI still runs every gate in full, so a test that reads a file by some other path is caught there.
+A deleted file picks no tests. The typecheck still catches a test that imports it, but a test that reads it by
+path fails only in the full suite. Changes under
+`worker/` aren't checked: the run says `worker NOT checked` instead of `all green`, and the worker gates in the
+README's dev notes cover them. CI still runs every gate in full, so a test that reads a file by some other path
+is caught there.
 
 `bun run lint` runs ESLint twice: once over `.ts` and `.mjs` with four workers, and once over `.svelte`. Linting
 both kinds in one run made the type-aware rules rebuild the TypeScript program for almost every file. A cold
