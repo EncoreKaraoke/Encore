@@ -77,6 +77,8 @@ repo. After the handoff changes, refresh it from `core/` with a local checkout o
 requires 0 JS errors. The `app` test is skipped while the app route 404s or still serves an old screen (no
 `[data-ui="enc"]`). Once the new screen exists, it compares against the prototype's screenshot from the same run
 (phone, wide and admin, 1.0 % of pixels) or the region text (TV, which needs the screen's prototype region map).
+Screen builders: mark each song card `[data-song-card]`, in the same order as the prototype's `.songcard` elements.
+The test then compares them card by card, each at 0.1 % of pixels (DL-BLD-10), and fails when the counts differ.
 CI runs it in the advisory `core-parity` job; the harness's own spec runs in `core`.
 
 `tests/parity/quality.ts` is the 05 §4.5 quality pass as one helper. Call `watchQuality(page)` before `goto`, then
