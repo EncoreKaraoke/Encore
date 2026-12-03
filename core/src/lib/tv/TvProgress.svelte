@@ -4,6 +4,8 @@
 	// No trailing else, so `off` renders nothing.
 	import { formatClock, formatRemainingAscii, progressFraction } from '$lib/clock';
 	import type { TvProgressStyle } from '$lib/contract';
+	import { onMount } from 'svelte';
+	import { androidWebView } from './audio-latency';
 
 	interface Props {
 		style: TvProgressStyle;
@@ -15,17 +17,22 @@
 	let { style, elapsedSec, durationSec, underCard = false }: Props = $props();
 
 	const progress = $derived(progressFraction(elapsedSec, durationSec));
+	// On an Android WebView the fill steps once a tick: an always-running glide redraws the whole TV every frame (#1775).
+	let stepped = $state(false);
+	onMount(() => (stepped = androidWebView(location.search, navigator.userAgent)));
 </script>
 
 {#if progress !== null}
 	{#if style === 'card'}
 		<span class="card-row">
 			<span class="t">{formatClock(elapsedSec)}</span>
-			<span class="track card"><i style="transform:scaleX({progress})"></i></span>
+			<span class="track card"><i class={{ stepped }} style="transform:scaleX({progress})"></i></span>
 			<span class="t">{formatRemainingAscii(elapsedSec, durationSec)}</span>
 		</span>
 	{:else if style === 'corner'}
-		<div class={['topbar', { 'under-card': underCard }]}><i style="transform:scaleX({progress})"></i></div>
+		<div class={['topbar', { 'under-card': underCard }]}>
+			<i class={{ stepped }} style="transform:scaleX({progress})"></i>
+		</div>
 		<!-- Top-LEFT, because top-right is the connection dot / Up-next / fullscreen column and the bottom is the
 		     lower-third's. -->
 		<div class={['pill', { 'under-card': underCard }]}>
@@ -33,7 +40,7 @@
 			{formatRemainingAscii(elapsedSec, durationSec).slice(1)}
 		</div>
 	{:else if style === 'edge'}
-		<div class="edgebar"><i style="transform:scaleX({progress})"></i></div>
+		<div class="edgebar"><i class={{ stepped }} style="transform:scaleX({progress})"></i></div>
 	{/if}
 {/if}
 
@@ -52,9 +59,9 @@
 	   out-cascade, and then the bar glides again for a viewer who asked for no motion. Reduced, the fill jumps one
 	   broadcast's worth per tick. */
 	@media (prefers-reduced-motion: no-preference) {
-		.track > i,
-		.topbar > i,
-		.edgebar > i {
+		.track > i:not(.stepped),
+		.topbar > i:not(.stepped),
+		.edgebar > i:not(.stepped) {
 			transition: transform var(--motion-tick) linear;
 		}
 		.topbar,
