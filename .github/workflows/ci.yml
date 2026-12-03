@@ -168,3 +168,27 @@ jobs:
           echo "changes=$CHANGES core=$CORE lint=$LINT fuzz=$FUZZ"
           ok() { [ "$1" = success ] || [ "$1" = skipped ]; }
           [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ"
+
+  # Advisory, so not in core-gate: the /tv bundle budgets and phone-only denylist (ENC-FND-009). The table is in the
+  # run's summary.
+  tv-bundle:
+    name: tv-bundle (advisory)
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-host-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun scripts/tv-bundle.mjs
