@@ -47,6 +47,8 @@ interface Frame {
 	t: number;
 	/** The frame's own time (rAF's timestamp), which its computed styles are read at; `t` can run well behind it. */
 	frameT: number;
+	/** Whether the page was under `prefers-reduced-motion: reduce` when the frame was read. */
+	reduced: boolean;
 	/** The layer's computed opacity; 1 or 0 for a card with no layer (main). */
 	layer: number;
 	shown: boolean;
@@ -112,6 +114,7 @@ async function logFrames(tv: Page, holdMs = SONG_INTRO_MS): Promise<void> {
 			reelMounts: ReelMount[];
 			shows: number[];
 			layerFades: () => LayerFade[];
+			unstartedFadeIns: () => number[];
 			timerFires: TimerFire[];
 			reelArrivals: ReelArrival[];
 		};
@@ -127,7 +130,7 @@ async function logFrames(tv: Page, holdMs = SONG_INTRO_MS): Promise<void> {
 		// layer was `shown` then, and its timing snapshotted once it starts: a fade-in cut short by the fade-out is
 		// CANCELLED, and a cancelled transition's startTime reads null again. Sampled on rAF alone, a whole fade-in fell
 		// between two frames on the 2-CPU runner and read as "never faded in" (#1134).
-		const fades = new Map<CSSTransition, { shown: boolean; ran?: LayerFade }>();
+		const fades = new Map<CSSTransition, { shown: boolean; seen: number; ran?: LayerFade }>();
 		const snapshot = (a: CSSTransition) => {
 			const f = fades.get(a);
 			if (!f || f.ran || a.startTime === null) return;
@@ -144,7 +147,7 @@ async function logFrames(tv: Page, holdMs = SONG_INTRO_MS): Promise<void> {
 			for (const a of layer?.getAnimations() ?? [])
 				if (a instanceof CSSTransition && a.transitionProperty === 'opacity') {
 					if (!fades.has(a)) {
-						fades.set(a, { shown: layer!.classList.contains('shown') });
+						fades.set(a, { shown: layer!.classList.contains('shown'), seen: performance.now() });
 						// Its start can still be pending at the next frame; `ready` resolves as it starts (and rejects if it never did).
 						a.ready.then(
 							() => snapshot(a),
@@ -166,6 +169,11 @@ async function logFrames(tv: Page, holdMs = SONG_INTRO_MS): Promise<void> {
 		w.layerFades = () => {
 			for (const a of fades.keys()) snapshot(a);
 			return [...fades.values()].flatMap((f) => (f.ran ? [f.ran] : [])).sort((x, y) => x.start - y.start);
+		};
+		// When the page created a fade-in the browser never started: its start stayed pending until it was cancelled.
+		w.unstartedFadeIns = () => {
+			for (const a of fades.keys()) snapshot(a);
+			return [...fades.values()].filter((f) => f.shown && !f.ran).map((f) => f.seen);
 		};
 		// The layer's fade-out ending, and whether the reel mounted inside that same event's task: captured on the
 		// document, so this runs before the page's own handler, and cleared by the next task.
@@ -245,6 +253,7 @@ async function logFrames(tv: Page, holdMs = SONG_INTRO_MS): Promise<void> {
 			return worst;
 		};
 		let reels = 0;
+		const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 		const tick = (frameT: number) => {
 			const layer = document.querySelector<HTMLElement>('.takeover-layer');
 			const card = document.querySelector<HTMLElement>('.state-next');
@@ -255,6 +264,7 @@ async function logFrames(tv: Page, holdMs = SONG_INTRO_MS): Promise<void> {
 			w.handoffFrames.push({
 				t: performance.now(),
 				frameT,
+				reduced: reduce.matches,
 				layer: layer ? Number(getComputedStyle(layer).opacity) : card ? 1 : 0,
 				shown: layer ? layer.classList.contains('shown') : !!card,
 				name: nameEl?.textContent?.trim() ?? null,
@@ -389,8 +399,11 @@ async function room(world: World, reduced: boolean, songIntroMs?: number, { moti
 	await tv.reload();
 	await tapStage(tv);
 	await queueReady(maya, 'caroline');
-	// The evening's first song opens on its own card; wait until it has given way to the song.
-	await expect(tv.locator(SEL.stateNext)).toContainText('Maya', { timeout: 30_000 });
+	// The evening's first song opens on its own card; wait until it has given way to the song. Read off the page's own
+	// `shown` stamps: a locator poll on a busy box missed a whole 500 ms card (#2226).
+	await tv.waitForFunction(() => (window as unknown as { shows: number[] }).shows.length > 0, undefined, {
+		timeout: 30_000
+	});
 	await expect(tv.locator(SEL.stateNext)).toHaveCount(0, { timeout: 15_000 });
 	// Maya skips from Queue, where the transport is: there before any timed tap.
 	await openQueue(maya);
@@ -519,9 +532,10 @@ test('the handoff card fades in and out at a skip and at a natural end, then the
 			expect(fade.reel, `${label}: no reel mounted after the card (${timeline})`).toBeDefined();
 			const exit = label === 'skip' ? skipExit : naturalExit;
 			expect(exit, `${label}: the layer never dropped \`shown\``).toBeDefined();
-			// The timer that dropped `shown` is the last to run between the card coming up and the exit; how late it ran
-			// is the host's, not the page's. A page with no lead exits on the hold's own timer, and reads a lead of ~0.
-			const exitTimer = fade.timers.filter((f) => f.fired >= fade.shownAt! && f.fired <= exit!.t).at(-1);
+			// The timer that dropped `shown` ran just before the exit, in its task: 25 ms covers that task's own work on a
+			// busy box (11 ms seen). How late it ran is the host's, not the page's. A page with no lead exits on the hold's
+			// own timer, and reads a lead of ~0; an exit with no timer that close counts no host wait.
+			const exitTimer = fade.timers.filter((f) => f.fired <= exit!.t && exit!.t - f.fired < 25).at(-1);
 			const exitLate = exitTimer ? Math.max(0, exitTimer.fired - exitTimer.due) : 0;
 			const holdDue = fade.timers.find((f) => f.fired === end)?.due ?? end!;
 			const lags = [
@@ -581,10 +595,17 @@ for (const introMs of [500, 700, 1000]) {
 			await expect(tv.locator('.upnext')).toContainText('Theo', { timeout: 10_000 });
 			const t0 = await now(tv);
 			await transportTap(maya, 'skip');
-			await expect(tv.locator(SEL.stateNext)).toContainText('Theo', { timeout: 5_000 });
+			// The page's own `shown` stamp, not a locator poll, which a busy box ran past a whole short card (#2226).
+			await tv.waitForFunction((s) => (window as unknown as { shows: number[] }).shows.some((t) => t >= s), t0, {
+				timeout: 5_000
+			});
 			await expect(tv.locator(SEL.stateNext)).toHaveCount(0, { timeout: 10_000 });
 			await reelSettled(tv);
 			const p = phases(await frames(tv, t0));
+			expect(
+				p.enter.filter((f) => f.shown && f.name !== 'Theo'),
+				'the card named someone else'
+			).toEqual([]);
 			const end = (await holdEnds(tv, t0))[0];
 			const exit = (await exits(tv, t0))[0];
 			const shownAt = (await shows(tv, t0))[0];
@@ -594,11 +615,19 @@ for (const introMs of [500, 700, 1000]) {
 			const up = p.enter.filter((f) => f.shown);
 			const gaps = up.slice(1).map((f, i) => f.t - up[i]!.t);
 			const upMs = exit!.t - shownAt!;
-			const seen = `up ${Math.round(upMs)} ms, ${up.length} frames painted it up, longest gap ${Math.round(Math.max(0, ...gaps))} ms`;
-			// A box that paints under 4 frames in the card's whole time up cannot show whether it faded in, though the page
-			// held it the full time: skipped with what was measured, as #1134 allows. A card dropped early still fails.
+			const holdDue = (await timerFires(tv, t0)).find((f) => f.fired === end)?.due;
+			const heldFull = holdDue !== undefined && exit!.t >= holdDue - 50;
+			const unstarted = await tv.evaluate(
+				(s) => (window as unknown as { unstartedFadeIns: () => number[] }).unstartedFadeIns().filter((t) => t >= s),
+				t0
+			);
+			const seen = `up ${Math.round(upMs)} ms, ${up.length} frames painted it up, longest gap ${Math.round(Math.max(0, ...gaps))} ms, ${unstarted.length} fade-in left unstarted`;
+			// A box that paints under 4 frames in the card's whole time up, or never starts the fade-in the page made (its
+			// start pending, so the layer reads 0, until the exit cancels it), cannot show whether it faded in, though the
+			// page held it the full time: skipped with what was measured, as #1134 allows. A card dropped early, or one
+			// with no fade-in made at all, still fails. "The full time" is read off the hold timer's due time (#2226).
 			test.skip(
-				!fadeIn && upMs >= introMs - 50 && up.length < 4,
+				!fadeIn && heldFull && (up.length < 4 || unstarted.length > 0),
 				`this box painted too few frames to see a ${introMs} ms card fade in (${seen})`
 			);
 			expect(fadeIn, `the card never faded in (${seen})`).toBeDefined();
@@ -719,7 +748,10 @@ test('reduced motion switched on during the led fade: the card comes back, the s
 		await tv.emulateMedia({ reducedMotion: 'reduce' });
 		await expect(tv.locator(SEL.stateNext)).toHaveCount(0, { timeout: 10_000 });
 		await reelSettled(tv);
-		const after = await frames(tv, t1);
+		// Only frames read under reduce: the first after `t1` can still be the motion handoff's own last frame, the card
+		// faded out and the reel at 0 on its arrival, drawn before the browser applied the change (#2226).
+		const after = (await frames(tv, t1)).filter((f) => f.reduced);
+		expect(after.length, 'no frame was read under reduce').toBeGreaterThan(0);
 		const empty = after.filter((f) => f.layer <= 0.05 && (f.lyricsOpacity ?? 0) < 0.05);
 		expect(
 			empty.map((f) => Math.round(f.t - t1)),
@@ -876,18 +908,44 @@ async function naturalEnd(world: World, { withholdMs = 0, lagMs = 0 }) {
 	const s2 = await processTrack(bob, world.baseURL, TRACKS.believin);
 	const isSong = (s: typeof s1, src: string) =>
 		src.includes(s.id) || (!!s.instrumentalRef && src.includes(s.instrumentalRef));
-	let ended = false;
 	const tv = await world.openTv();
 	await logFrames(tv);
-	if (withholdMs > 0)
+	if (withholdMs > 0) {
+		// Timed on the TV's own clock from Alice's `ended`: timed from the probe's poll noticing it, a busy runner's
+		// ~300 ms round trip pushed Bob's ready past the hold's end, out of the window the late-slot test needs (#2226).
+		let released = false;
+		await tv.exposeBinding('probeReleaseBob', () => void (released = true));
+		const ids = (s: typeof s1) => [s.id, ...(s.instrumentalRef ? [s.instrumentalRef] : [])];
+		await tv.addInitScript(
+			({ alice, bob, ms }) => {
+				const w = window as unknown as { probeReleaseBob: () => void; bobReady?: number };
+				const src = (e: Event) => (e.target as HTMLElement).getAttribute?.('src') ?? '';
+				document.addEventListener(
+					'ended',
+					(e) => {
+						if (alice.some((id) => src(e).includes(id))) setTimeout(() => w.probeReleaseBob(), ms);
+					},
+					true
+				);
+				// When Bob's slot could play through: what his player's `onready` answers to.
+				document.addEventListener(
+					'canplaythrough',
+					(e) => {
+						if (w.bobReady === undefined && bob.some((id) => src(e).includes(id))) w.bobReady = performance.now();
+					},
+					true
+				);
+			},
+			{ alice: ids(s1), bob: ids(s2), ms: withholdMs }
+		);
 		await tv.route(
 			(u) => isSong(s2, u.pathname),
 			async (r) => {
-				while (!ended) await new Promise((res) => setTimeout(res, 20));
-				await new Promise((res) => setTimeout(res, withholdMs));
+				while (!released) await new Promise((res) => setTimeout(res, 5));
 				await r.continue().catch(() => {});
 			}
 		);
+	}
 	await tv.reload();
 	await tapStage(tv);
 	await armMediaLog(tv);
@@ -908,7 +966,6 @@ async function naturalEnd(world: World, { withholdMs = 0, lagMs = 0 }) {
 	await returnHomeFromBrowse(bob);
 	const endedAt = async () => (await readMediaLog(tv)).find((e) => e.ev === 'ended' && isSong(s1, e.src))?.t;
 	await expect.poll(endedAt, { timeout: 40_000, intervals: [20] }).toBeDefined();
-	ended = true;
 	const t0 = (await endedAt())! - 300;
 	// Bob's card up, then gone and unmounted.
 	await expect(tv.locator(SEL.stateNext)).toContainText('Bob', { timeout: 10_000 });
@@ -918,7 +975,8 @@ async function naturalEnd(world: World, { withholdMs = 0, lagMs = 0 }) {
 		log: await frames(tv, t0),
 		exits: await exits(tv, t0),
 		holdEnds: await holdEnds(tv, t0),
-		fades: await layerFades(tv, t0)
+		fades: await layerFades(tv, t0),
+		bobReady: await tv.evaluate(() => (window as unknown as { bobReady?: number }).bobReady)
 	};
 }
 
@@ -963,14 +1021,18 @@ test('a slot ready after the lead was due still leads the exit, from its onready
 	test.setTimeout(180_000);
 	const worker = await startFakeWorker(world, { longLyricLines: true });
 	try {
-		const { log, exits: out, holdEnds: ends } = await naturalEnd(world, { withholdMs: 2_150 });
+		const { log, exits: out, holdEnds: ends, bobReady } = await naturalEnd(world, { withholdMs: 2_150 });
 		const bobUp = log.find((f) => f.shown && f.name === 'Bob');
 		expect(bobUp, 'Bob’s card never came up').toBeDefined();
 		const end = ends.find((t) => t > bobUp!.t);
 		const exit = out.find((e) => e.t > bobUp!.t);
 		expect(end, 'Bob’s hold never ended').toBeDefined();
 		expect(exit, 'Bob’s card never left').toBeDefined();
-		const timeline = `card up 0, exit ${Math.round(exit!.t - bobUp!.t)}, hold end ${Math.round(end! - bobUp!.t)}`;
+		expect(bobReady, 'Bob’s slot never became ready').toBeDefined();
+		const timeline = `card up 0, ready ${Math.round(bobReady! - bobUp!.t)}, exit ${Math.round(exit!.t - bobUp!.t)}, hold end ${Math.round(end! - bobUp!.t)}`;
+		// The case needs the slot ready INSIDE the hold. Ready only after it, this box never took the late path: the card
+		// rightly stays up over a loading slot, so skipped with what was measured, as #1134 allows (#2226).
+		test.skip(bobReady! >= end!, `Bob’s slot was ready only after the hold ended (${timeline})`);
 		// Not before the lead was due: the slot was still loading then (else this run never took the late path).
 		expect(Math.round(end! - exit!.t), `the exit led by more than the lead (${timeline})`).toBeLessThan(370);
 		expect(Math.round(end! - exit!.t), `the card did not leave before its hold ended (${timeline})`).toBeGreaterThan(0);
