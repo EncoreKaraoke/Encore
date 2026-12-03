@@ -519,7 +519,7 @@ def test_the_previous_multistem_mapping_still_resolves() -> None:
 
 
 def _completion(outcome: StemsOutcome) -> object:
-    from encore_worker.__main__ import _stems_completion  # noqa: PLC0415
+    from encore_worker.steps.completion import _stems_completion  # noqa: PLC0415
 
     cfg = Config(core_url="ws://core.test/w", worker_id="w1", concurrency=1, version="9")
     return _stems_completion(JOB, cfg, outcome, TorchDemucs())

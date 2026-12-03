@@ -426,8 +426,8 @@ async def test_a_video_that_finished_first_is_kept(tmp_path: Path) -> None:
 
 
 def test_the_stems_completion_declares_the_kept_video(tmp_path: Path) -> None:
-    from encore_worker.__main__ import _stems_completion  # noqa: PLC0415
     from encore_worker.protocol import frames as f  # noqa: PLC0415
+    from encore_worker.steps.completion import _stems_completion  # noqa: PLC0415
 
     (tmp_path / "derived" / "video").mkdir(parents=True)
     (tmp_path / "derived" / "video" / "m1.mp4").write_bytes(b"v" * 7)

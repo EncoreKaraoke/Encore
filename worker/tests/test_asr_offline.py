@@ -12,6 +12,7 @@ import pytest
 from encore_worker import __main__ as main
 from encore_worker.adapters import ml
 from encore_worker.host.config import Config
+from encore_worker.steps.completion import _align_facts, asr_off
 from encore_worker.steps.records import AlignOutcome, JobRef
 
 OFFLINE = Config(offline=True)
@@ -73,9 +74,9 @@ def test_no_faster_whisper_is_not_an_offline_gap(monkeypatch: pytest.MonkeyPatch
 
 def test_only_an_offline_worker_checks_the_cache(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = fake_faster_whisper(monkeypatch, cached=False)
-    assert main.asr_off(Config(), "base") is None
+    assert asr_off(Config(), "base") is None
     assert calls == [], "online, the Hub is reachable: nothing to check"
-    assert main.asr_off(OFFLINE, "base") == "whisper base isn't cached and this worker is offline"
+    assert asr_off(OFFLINE, "base") == "whisper base isn't cached and this worker is offline"
 
 
 def test_offline_and_uncached_builds_no_transcriber_at_all(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -111,7 +112,7 @@ def test_the_align_facts_carry_the_reason_only_when_asr_was_off_and_nothing_was_
 ) -> None:
     fake_faster_whisper(monkeypatch, cached=False)
     none = AlignOutcome(published=None, why="")
-    assert main._align_facts(JOB, OFFLINE, none)["lyricsNote"] == "asr-offline"
-    assert "lyricsNote" not in main._align_facts(JOB, Config(), none), "online: no lyrics is a real result"
+    assert _align_facts(JOB, OFFLINE, none)["lyricsNote"] == "asr-offline"
+    assert "lyricsNote" not in _align_facts(JOB, Config(), none), "online: no lyrics is a real result"
     fake_faster_whisper(monkeypatch, cached=True)
-    assert "lyricsNote" not in main._align_facts(JOB, OFFLINE, none), "cached: ASR ran and heard nothing"
+    assert "lyricsNote" not in _align_facts(JOB, OFFLINE, none), "cached: ASR ran and heard nothing"

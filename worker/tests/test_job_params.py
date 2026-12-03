@@ -479,7 +479,7 @@ def test_a_re_picked_machine_caption_goes_out_as_the_persons_claim(
     """The old worker's pin. Through the real steps and the real
     frame builder: a re-picked machine caption or transcript is re-timed AT ITS TIER (the record says what
     the text is) and sent to core as `high` words, where an earlier version sent the tier's `low`."""
-    from encore_worker.__main__ import _align_completion
+    from encore_worker.steps.completion import _align_completion
 
     rig = Rig(tmp_path, monkeypatch)
     ref = f"derived/lyrics/m1-{name}-word.json"
@@ -507,7 +507,7 @@ def test_a_pin_the_lexical_gate_refused_is_published_but_never_sent_as_a_claim(
     is `high`, and before this the worker's own measurement survived only in `timingConfidence`, which core's
     ranking never reads, so `isAuthoritativeText` was true and the label dropped its "not verified" mark.
     The verdict rides on `vouched`, and `textConfidence` keeps saying who chose the words."""
-    from encore_worker.__main__ import _align_completion
+    from encore_worker.steps.completion import _align_completion
     from tests.test_lexical import FRENCH
 
     rig = Rig(tmp_path, monkeypatch)
@@ -810,7 +810,7 @@ def test_the_asr_fallback_transcribes_with_the_jobs_model(asked: str | None, use
 
 def test_the_align_completion_reports_what_actually_ran() -> None:
     """Core records the REQUEST at dispatch and lets the worker's facts overwrite it."""
-    from encore_worker.__main__ import _align_facts
+    from encore_worker.steps.completion import _align_facts
 
     outcome = AlignOutcome(published=None, why="")
     config = Config(asr_model="base")
