@@ -2,10 +2,11 @@
 // Checks the token system. No dependencies. Usage (from core/): bun design/tokens/check.mjs
 // 1. every alias in tokens.json resolves, with no cycles
 // 2. every semantic token is an alias or a plain number/size, and has a description
-// 3. tokens.css is byte-for-byte what build.mjs makes
+// 3. tokens.css, theme.css and tokens.ts are byte-for-byte what build.mjs makes
 // The design repo's style-guide scan is dropped here; DS-16 scans Encore's own sources instead.
 import { readFileSync } from 'node:fs';
-import { build, collect, JSON_PATH, CSS_PATH } from './build.mjs';
+import { basename } from 'node:path';
+import { collect, outputs, JSON_PATH } from './build.mjs';
 
 const tree = JSON.parse(readFileSync(JSON_PATH, 'utf8'));
 const tokens = collect(tree);
@@ -37,12 +38,12 @@ for (const [key, tok] of tokens) {
   }
 }
 
-const css = readFileSync(CSS_PATH, 'utf8');
-if (css !== build()) errors.push('tokens.css is out of date: run `bun run tokens`');
+for (const [path, text] of outputs())
+  if (readFileSync(path, 'utf8') !== text) errors.push(`${basename(path)} is out of date: run \`bun run tokens\``);
 
 console.log(`tokens: ${tokens.size} (primitive ${primitives}, semantic ${semantic})`);
 if (errors.length) {
   console.error(errors.map((e) => '  FAIL ' + e).join('\n'));
   process.exit(1);
 }
-console.log('OK: aliases resolve, semantic tokens described, tokens.css matches build');
+console.log('OK: aliases resolve, semantic tokens described, generated files match build');
