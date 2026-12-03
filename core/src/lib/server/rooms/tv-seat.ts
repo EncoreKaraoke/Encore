@@ -37,6 +37,9 @@ export function readTvCookie(cookieHeader: string | null): string | undefined {
 /** The page's own random id from its localStorage (`screen=` on the TV socket): 16 bytes, base64url. */
 const TV_SCREEN_SHAPE = /^[A-Za-z0-9_-]{22}$/;
 
+/** How many storage ids a room remembers: a few TVs and tabs, with room to spare against a script minting ids. */
+export const TV_SCREENS_KEPT = 32;
+
 /** The `screen=` value when it has the shape a page mints, else undefined. */
 export function readTvScreen(param: string | null): string | undefined {
 	return param && TV_SCREEN_SHAPE.test(param) ? param : undefined;
@@ -76,7 +79,7 @@ type Seat = {
 	/** Every live TV socket of the room, oldest first. A cookieless one has no tvId and can never hold the seat. */
 	sockets: { key: number; tvId?: string }[];
 	/** Each page storage id (`screen=`) to the screen it last came with, so a cookie that changed under kept storage
-	 *  is still that screen (#1773). shortcut: in memory, so a core restart and a lost cookie together still reload as
+	 *  is still that screen (#1773). At most TV_SCREENS_KEPT, least recently seen out first. shortcut: in memory, so a core restart and a lost cookie together still reload as
 	 *  a copy; persist it next to `rooms.tv_seat` if that is ever seen. */
 	screens: Map<string, string>;
 };
@@ -220,7 +223,13 @@ export class TvSeats {
 	 *  kept its storage): it is the screen the old cookie named, seat and stale sockets too (#1773). */
 	#sameScreen(roomId: string, s: Seat, tvId: string, screen: string): void {
 		const was = s.screens.get(screen);
+		// Re-inserted so the Map's order is least recently seen first; past the cap the oldest goes, never the seat's.
+		s.screens.delete(screen);
 		s.screens.set(screen, tvId);
+		for (const [id, t] of s.screens) {
+			if (s.screens.size <= TV_SCREENS_KEPT) break;
+			if (t !== s.holder && t !== s.roomTv && t !== tvId) s.screens.delete(id);
+		}
 		if (!was || was === tvId) return;
 		if (s.holder === was) this.#setHolder(roomId, s, tvId);
 		if (s.roomTv === was) s.roomTv = tvId;
@@ -331,6 +340,11 @@ export class TvSeats {
 			if (notices.length) out.push({ roomId, notices });
 		}
 		return out;
+	}
+
+	/** How many storage ids the room remembers (bounded by {@link TV_SCREENS_KEPT}). */
+	screensKept(roomId: string): number {
+		return this.#rooms.get(roomId)?.screens.size ?? 0;
 	}
 
 	/** Whether this socket's telemetry may move the room. */

@@ -680,7 +680,8 @@ guest's tap.
 `encore_tv` value (cookies are not port-scoped) counts as the same screen as its holder. That buys nothing a
 `tv:claim` does not already give any LAN device under the no-lockout rule, so it is not a defect; never build
 authorization on the seat. The same goes for the storage id: 16 random bytes only that page's storage holds, kept
-in memory to link a new cookie to the screen it replaced (shortcut: lost on a core restart).
+in memory to link a new cookie to the screen it replaced, at most 32 per room, least recently seen out first and never
+the seat's own (shortcut: lost on a core restart).
 
 ### The TV clock relay
 
