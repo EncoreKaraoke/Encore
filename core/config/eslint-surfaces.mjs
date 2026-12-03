@@ -61,6 +61,26 @@ const TV_LEGACY_LOOPS = [
 	'src/routes/tv/+page.svelte'
 ];
 
+// shortcut: today's TV components predate the copy catalogue; each leaves this list when its switch PR replaces it.
+const TV_LEGACY_COPY = [
+	'JoinBadge',
+	'LyricsOverlay',
+	'Reactions',
+	'TvAttract',
+	'TvAudioNotice',
+	'TvBoard',
+	'TvCopyChip',
+	'TvIcon',
+	'TvLobby',
+	'TvNowBar',
+	'TvPlayer',
+	'TvProgress',
+	'TvTakeover',
+	'TvTonight',
+	'TvWordsOnly',
+	'VisualizerStage'
+].map((name) => `src/lib/tv/${name}.svelte`);
+
 // Text a user would read: element text, and the attributes a screen reader or tooltip shows.
 const UI_ATTRS = new Set(['aria-label', 'title', 'placeholder', 'alt', 'label']);
 
@@ -121,6 +141,7 @@ export const surfaceRules = [
 	},
 	{
 		files: ['src/lib/{client,admin,tv,components/enc}/**/*.svelte'],
+		ignores: TV_LEGACY_COPY,
 		plugins: { encore: { rules: { 'no-literal-ui-strings': noLiteralUiStrings } } },
 		rules: { 'encore/no-literal-ui-strings': 'warn' }
 	}

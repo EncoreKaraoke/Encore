@@ -83,6 +83,10 @@ describe('AR-36 no literal UI strings', () => {
 			'encore/no-literal-ui-strings:1'
 		]);
 	});
+	test('a new TV file warns; the old TV components stay silent', () => {
+		expect(ids('src/lib/tv/stage/New.svelte', '<p>Hi</p>')).toEqual(['encore/no-literal-ui-strings:1']);
+		expect(ids('src/lib/tv/TvLobby.svelte', '<p>Hi</p>')).toEqual([]);
+	});
 	test('aria-hidden glyphs, mustaches and style text pass', () => {
 		const code = '<p><span aria-hidden="true">·</span>{t.x}</p>\n<style>p { color: red; }</style>';
 		expect(ids('src/lib/client/New.svelte', code)).toEqual([]);
