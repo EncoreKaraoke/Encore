@@ -16,6 +16,7 @@ Four kinds of artifact; the gate's timing half runs as its own project:
 | `flow`       | `fuzz.spec.ts` runs in CI on its known seeds (see below) | long multi-client scenarios: party, playback, lobby, fuzz                                                                      |
 | `probe`      | no — advisory `probes` check on every PR; nightly in CI  | one subject per spec                                                                                                           |
 | `shot`       | **cannot** — a screenshot cannot fail a build            | frames, each driven INTO its state                                                                                             |
+| `parity`     | **Yes** — `--project=parity`, a step in the `core` job   | prototype-vs-app parity (`core/tests/parity/`): the pinned prototypes, served on loopback; see below                           |
 
 CI is `.github/workflows/ci.yml` (`gate:measured` in the `core` job, `--project=flow fuzz.spec.ts` in its own
 `core-fuzz` job beside it) on every pull request
@@ -50,6 +51,15 @@ top-aligned gate, so an equality-only check passes on a broken tree.
 
 `specs/gate/measured-design-register.ts` holds the control register and the measured numbers the gate specs
 read, including the quarantine entries; each entry carries its reason in the file.
+
+## Parity harness
+
+`core/tests/parity/design/` is a verbatim copy of the design repo's `prototypes/app`, `prototypes/style-guide`
+and `tokens` at the tag and commit in its `SOURCE` file, minus the exclusions it lists. Never edit it here; re-copy it from a new tag.
+Playwright's `webServer` serves it with `tests/parity/serve.ts` on `127.0.0.1` at a random port per run
+(`ENCORE_PARITY_PORT`). Before a comparison, `tests/parity/harness.ts` gives the prototype page the app's
+`@font-face` rules and `--enc-font-family-sign/body` (`injectAppFonts`), and hides its Dev toggle, panel and
+device frame (`hideDevChrome`).
 
 ## Speed gate
 

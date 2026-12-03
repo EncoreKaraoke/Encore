@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encore · Tablet and desktop view</title>
+<link rel="stylesheet" href="../../../../tokens/tokens.css">
+<link rel="stylesheet" href="../viewer.css">
+</head>
+<body>
+<header class="vbar">
+  <h1>Encore <span>· Tablet and desktop view</span></h1>
+  <div class="vgrp" role="group" aria-label="Screen size"><span class="lab">Size</span>
+    <button class="vbtn" type="button" data-size="768x1024">Tablet portrait <small>768 × 1024</small></button>
+    <button class="vbtn" type="button" data-size="1024x768">Tablet landscape <small>1024 × 768</small></button>
+    <button class="vbtn" type="button" data-size="1280x800">Laptop <small>1280 × 800</small></button>
+    <button class="vbtn" type="button" data-size="1440x900">Large <small>1440 × 900</small></button>
+  </div>
+  <div class="vgrp"><button class="vbtn" type="button" data-text aria-pressed="false">Text at 130%</button></div>
+  <nav class="vgrp vlinks" aria-label="Other views"><a data-other="../phone/" href="../phone/">Phone view</a><a data-full href="../">Open full window</a></nav>
+</header>
+<main class="vstage">
+  <div><div class="vhold"><div class="vdev"><iframe title="Encore app on a tablet or laptop" allow="clipboard-write"></iframe></div></div><p class="vcap" aria-live="polite"></p></div>
+</main>
+<script>window.ENC_VIEW = { kind: 'tablet', dflt: '1024x768', sizes: [{ id: '768x1024', w: 768, h: 1024 }, { id: '1024x768', w: 1024, h: 768 }, { id: '1280x800', w: 1280, h: 800 }, { id: '1440x900', w: 1440, h: 900 }] };</script>
+<script src="../viewer.js"></script>
+</body>
+</html>

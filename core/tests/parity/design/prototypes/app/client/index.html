@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en" data-phase="peak">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phone app · hi-fi prototype · Encore</title>
+<link rel="stylesheet" href="../../../tokens/tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- Icon sprite: copied from prototypes/style-guide/index.html -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8.5 5v14M15.5 5v14"/></symbol>
+<symbol id="i-skip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5v13l9-6.5-9-6.5ZM18.5 5v14"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></symbol>
+<symbol id="i-queue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h9"/><path d="M17 16.5v4l3-2-3-2Z" stroke-linejoin="round"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="i-clap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5v3M5.6 5.1l2 2M18.4 5.1l-2 2M2.8 11.5h2.7M18.5 11.5h2.7"/><circle cx="12" cy="14.5" r="5.5"/></symbol>
+<symbol id="i-keyup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6.5l9-2v12"/><circle cx="6.5" cy="18.5" r="2.5"/><path d="M15 11l3-3 3 3" /></symbol>
+<symbol id="i-keydown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18.5V6.5l9-2v12"/><circle cx="6.5" cy="18.5" r="2.5"/><path d="M15 15l3 3 3-3"/></symbol>
+<symbol id="i-guide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h1.5M6.5 8.5v7M10 5v14M13.5 8v8M17 10v4M20.5 12h.5"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-browse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></symbol>
+<symbol id="i-host" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20v-9l8-6 8 6v9"/><rect x="10" y="12" width="4" height="5" rx="2"/><path d="M12 17v3"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+<symbol id="i-people" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z"/></symbol>
+<symbol id="i-duet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 20a5 5 0 0 1 10 0M11 20a5 5 0 0 1 10 0"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 2.8 19.5h18.4L12 3.5Z"/><path d="M12 10v4M12 17.2v.1"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.1"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 18.5h10a4 4 0 0 0 .6-8 6 6 0 0 0-11.4 1.6A3.3 3.3 0 0 0 7 18.5Z"/></symbol>
+<symbol id="i-restart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4h4"/></symbol>
+<symbol id="i-drag" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 8h14M5 12h14M5 16h14"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8L12 3.5Z"/></symbol>
+<symbol id="i-flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21a6.5 6.5 0 0 0 6.5-6.5c0-4.5-4-6.5-4.5-11-3 2-5 4.6-5 7.5-1-.8-1.6-2-1.8-3C5.8 10 5.5 12.3 5.5 14.5A6.5 6.5 0 0 0 12 21Z"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6l1-7Z"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+<symbol id="i-qr" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h7v7H3V3Zm2 2v3h3V5H5Zm9-2h7v7h-7V3Zm2 2v3h3V5h-3ZM3 14h7v7H3v-7Zm2 2v3h3v-3H5Zm9-2h2v2h-2v-2Zm4 0h3v2h-3v-2Zm-4 4h2v3h-2v-3Zm3 0h4v3h-4v-3Z"/></symbol>
+<symbol id="i-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9a13 13 0 0 1 18 0M6 12.5a8.5 8.5 0 0 1 12 0M9 16a4 4 0 0 1 6 0"/><path d="M12 19.5v.1"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/><path d="M12 14.5v2.5"/></symbol>
+</defs></svg>
+
+<div class="devt"><button class="btn btn-ghost" id="devt" data-dev="toggle" aria-expanded="false" aria-controls="devp"><svg aria-hidden="true"><use href="#i-settings"/></svg>Dev</button></div>
+<div class="devp" id="devp" hidden role="region" aria-label="Prototype dev panel">
+  <h2>Open in a device frame</h2>
+  <a class="btn btn-ghost" href="phone/" target="_top" data-view="phone/"><svg aria-hidden="true"><use href="#i-user"/></svg>Phone view (390 × 844, 320 × 640)</a>
+  <a class="btn btn-ghost" href="tablet/" target="_top" data-view="tablet/"><svg aria-hidden="true"><use href="#i-browse"/></svg>Tablet and desktop view (768 to 1440 wide)</a>
+  <h2>Simulate the party</h2>
+  <button class="btn btn-ghost" data-dev="advance"><svg aria-hidden="true"><use href="#i-skip"/></svg>Advance the line</button>
+  <button class="btn btn-ghost" data-dev="myturn"><svg aria-hidden="true"><use href="#i-mic"/></svg>Simulate my turn</button>
+  <button class="btn btn-ghost" data-dev="invite"><svg aria-hidden="true"><use href="#i-duet"/></svg>Send me a duet invite</button>
+  <div><p class="ctlab">Night phase</p>
+    <div class="seg c" role="group" aria-label="Night phase">
+      <button data-dev="phase" data-arg="warmup" aria-pressed="false">Warm-up</button>
+      <button data-dev="phase" data-arg="peak" aria-pressed="true">Peak</button>
+      <button data-dev="phase" data-arg="late" aria-pressed="false">Late</button>
+    </div></div>
+  <div><p class="ctlab">Who's the host</p>
+    <div class="seg c roles" role="group" aria-label="Who's the host">
+      <button data-dev="role" data-arg="none" aria-pressed="true">No host (everyone)</button>
+      <button data-dev="role" data-arg="me" aria-pressed="false">I'm the host</button>
+      <button data-dev="role" data-arg="other" aria-pressed="false">Someone else is host (Alex)</button>
+    </div>
+    <div class="seg c" id="devlocks" role="group" aria-label="What Alex locked" hidden>
+      <button data-dev="locks" data-arg="some" aria-pressed="true">Alex locked: skip, TV look</button>
+      <button data-dev="locks" data-arg="all" aria-pressed="false">Lock everything</button>
+    </div></div>
+  <button class="btn btn-ghost" data-dev="handme"><svg aria-hidden="true"><use href="#i-host"/></svg>Alex hands host to me</button>
+  <button class="btn btn-ghost" data-dev="quiet"><svg aria-hidden="true"><use href="#i-clock"/></svg>Host's phone goes quiet</button>
+  <button class="btn btn-ghost" data-dev="jumps"><svg aria-hidden="true"><use href="#i-queue"/></svg>Jump to a screen (list below the app)</button>
+  <button class="btn btn-ghost" data-dev="phaseask"><svg aria-hidden="true"><use href="#i-moon"/></svg>Room winds down: phase prompt</button>
+  <button class="btn btn-ghost" data-dev="endnight"><svg aria-hidden="true"><use href="#i-moon"/></svg>Someone ends the night</button>
+  <button class="btn btn-ghost" data-dev="removed"><svg aria-hidden="true"><use href="#i-close"/></svg>Someone removes me</button>
+  <label><input type="checkbox" data-devc="off">Phone is offline</label>
+  <label><input type="checkbox" data-devc="fails">Saving settings fails</label>
+  <label><input type="checkbox" data-devc="loading">Pages are loading</label>
+  <label><input type="checkbox" data-devc="fail">Next song fails to play</label>
+  <label><input type="checkbox" data-devc="makeoff">Song maker is off (box)</label>
+  <label><input type="checkbox" data-devc="lowspace">Storage is low (box)</label>
+  <label><input type="checkbox" data-devc="tvdown">The TV lost its connection</label>
+  <label><input type="checkbox" data-devc="first">First-time guest (no history)</label>
+  <label><input type="checkbox" data-devc="rm">Reduce motion</label>
+  <label><input type="checkbox" data-devc="big">Text at 130%</label>
+  <button class="btn btn-ghost" data-dev="nbhint"><svg aria-hidden="true"><use href="#i-up"/></svg>Show the pull-up hint again</button>
+  <button class="btn btn-quiet" data-dev="reset"><svg aria-hidden="true"><use href="#i-restart"/></svg>Start over at Join</button>
+  <p class="st" id="devst" aria-live="polite"></p>
+</div>
+
+<div class="page">
+  <figure class="device" style="margin:0">
+    <div class="screen" id="ph">
+      <div class="sbar"><span class="num" id="clock">23:42</span><span class="net"><svg aria-hidden="true"><use href="#i-wifi"/></svg>Encore</span></div>
+      <main id="view" style="display:flex;flex:1;min-height:0;flex-direction:column"></main>
+      <div class="layer" id="layer" hidden></div>
+      <aside class="panel" id="panel" hidden aria-label="Line and controls"></aside>
+      <div class="toasts" id="toasts" aria-live="polite"></div>
+    </div>
+  </figure>
+
+  <div class="side">
+    <div>
+      <h1>Phone app</h1>
+      <p class="lede">The complete phone app in the Neon Izakaya system: every guest screen, the room controls every guest shares, and Room settings. Tap through it like Sam: scan, join, find a song, wait, step up and sing. With no host, anyone can skip, pause or fix the line, with Undo. The Dev button (top centre) moves time along, and <b>Who's the host</b> switches between no host, Sam as host, and Alex as host. <a href="COVERAGE.md">Coverage list</a>.</p>
+    </div>
+    <nav aria-label="Jump to a screen">
+      <h2>Jump to a screen</h2>
+      <p class="muted small">Room settings are everyone's. Host and locked screens set the role they need by themselves.</p>
+      <h3 class="jh">Join</h3>
+      <ol class="jump">
+        <li><a href="#join-scan"><span>G-01</span>Scan the TV</a></li>
+        <li><a href="#join-finding"><span>G-01</span>Finding the party</a></li>
+        <li><a href="#join-ended"><span>G-01</span>Room has ended</a></li>
+        <li><a href="#join-full"><span>S-11</span>This party is full</a></li>
+        <li><a href="#join-name"><span>G-01</span>Your name</a></li>
+        <li><a href="#join-colour"><span>G-01</span>Your colour</a></li>
+        <li><a href="#join-code"><span>G-02</span>Room code</a></li>
+        <li><a href="#join-code/expired"><span>G-02</span>Code has changed</a></li>
+        <li><a href="#join-back"><span>G-03</span>Welcome back</a></li>
+        <li><a href="#login"><span>G-04</span>Log in on this phone</a></li>
+      </ol>
+      <h3 class="jh">Discover and songs</h3>
+      <ol class="jump">
+        <li><a href="#discover"><span>G-05</span>Discover</a></li>
+        <li><a href="#discover/loading"><span>G-05</span>Discover · loading</a></li>
+        <li><a href="#discover/error"><span>G-05</span>Discover · error</a></li>
+        <li><a href="#search/valer"><span>G-06</span>Search</a></li>
+        <li><a href="#search/zzpop"><span>G-06</span>Search · no match</a></li>
+        <li><a href="#browse/room"><span>G-07</span>Shelf: see all</a></li>
+        <li><a href="#browse/crate-belters"><span>G-08</span>Crate</a></li>
+        <li><a href="#crates"><span>G-09</span>All crates</a></li>
+        <li><a href="#sheet/valerie"><span>G-10</span>Song sheet</a></li>
+        <li><a href="#sheet/bohemian"><span>G-10</span>Song sheet · can’t make</a></li>
+        <li><a href="#surprise"><span>G-11</span>Surprise me</a></li>
+      </ol>
+      <h3 class="jh">Playlists</h3>
+      <ol class="jump">
+        <li><a href="#playlists"><span>G-12</span>Your playlists</a></li>
+        <li><a href="#playlist/pl-road"><span>G-13</span>Playlist</a></li>
+        <li><a href="#newlist"><span>G-14</span>New playlist</a></li>
+        <li><a href="#save/valerie"><span>G-15</span>Save to playlist</a></li>
+        <li><a href="#addall/pl-road"><span>G-16</span>Add all</a></li>
+        <li><a href="#confirm/delpl:pl-maybe"><span>G-17</span>Delete playlist</a></li>
+      </ol>
+      <h3 class="jh">The line and your turn</h3>
+      <ol class="jump">
+        <li><a href="#now/line"><span>G-18</span>Now bar: the drawer at The line</a></li>
+        <li><a href="#now/songs"><span>G-21</span>The drawer: The line on Mine</a></li>
+        <li><a href="#waiting"><span>G-22</span>Waiting</a></li>
+        <li><a href="#next"><span>G-23</span>On deck</a></li>
+        <li><a href="#next/open"><span>G-23</span>On deck: no partner yet</a></li>
+        <li><a href="#upnow"><span>G-24</span>You’re up</a></li>
+        <li><a href="#upnow/failed"><span>G-25</span>Song didn’t play</a></li>
+        <li><a href="#upnow/partner"><span>G-24</span>Your partner isn’t ready</a></li>
+        <li><a href="#sound/turn"><span>G-26</span>Key and guide</a></li>
+        <li><a href="#singing"><span>G-24</span>Singing</a></li>
+        <li><a href="#confirm/endsong"><span>G-24</span>End song early</a></li>
+        <li><a href="#now/now"><span>G-27</span>Cheer: the song card's reactions</a></li>
+        <li><a href="#who/islands"><span>G-28</span>Sing it with…</a></li>
+        <li><a href="#invite"><span>G-28</span>Duet invite</a></li>
+      </ol>
+      <h3 class="jh">You and settings</h3>
+      <ol class="jump">
+        <li><a href="#you"><span>G-29</span>You</a></li>
+        <li><a href="#name"><span>G-30</span>Name and colour</a></li>
+        <li><a href="#account"><span>G-31</span>Account</a></li>
+        <li><a href="#password"><span>G-32</span>Set a password</a></li>
+        <li><a href="#nights"><span>G-33</span>Your nights</a></li>
+        <li><a href="#night/n-oct"><span>G-34</span>Your night</a></li>
+        <li><a href="#phone"><span>G-35</span>Phone settings</a></li>
+        <li><a href="#help"><span>G-36</span>Help and about</a></li>
+        <li><a href="#confirm/leave"><span>G-37</span>Leave the room</a></li>
+        <li><a href="#confirm/logout"><span>G-37</span>Log out</a></li>
+        <li><a href="#confirm/delhist"><span>G-37</span>Delete history</a></li>
+      </ol>
+      <h3 class="jh">Later (P2)</h3>
+      <ol class="jump">
+        <li><a href="#later/mood"><span>G-38</span>Moods and decades</a></li>
+        <li><a href="#later/wishlist"><span>G-39</span>Song wishlist</a></li>
+        <li><a href="#later/preview"><span>G-40</span>Song preview</a></li>
+      </ol>
+      <h3 class="jh">Room controls on the phone</h3>
+      <ol class="jump">
+        <li><a href="#control/first"><span>H-03</span>First-run setup (in C-01)</a></li>
+        <li><a href="#control"><span>H-04</span>Ready for tonight (in C-01)</a></li>
+        <li><a href="#now/controls"><span>H-05</span>Room controls (the song card's playback row)</a></li>
+        <li><a href="#room"><span>H-05</span>Room sheet (Room settings, host, End the night)</a></li>
+        <li><a href="#now/line"><span>H-06</span>The line: anyone's song</a></li>
+        <li><a href="#hostrow/t2"><span>H-07</span>Row menu</a></li>
+        <li><a href="#phaseask/late"><span>H-08</span>Phase prompt (toast)</a></li>
+        <li><a href="#confirm/endnight"><span>H-09</span>End the night</a></li>
+        <li><a href="#feature"><span>H-10</span>Feature a crate (also Discover › crate ⋯)</a></li>
+      </ol>
+      <h3 class="jh">Host (opt-in)</h3>
+      <ol class="jump">
+        <li><a href="#takehost"><span>C-22</span>Take host</a></li>
+        <li><a href="#takehost/taken"><span>C-22</span>Take host · Alex is host</a></li>
+        <li><a href="#host"><span>C-23</span>Host controls</a></li>
+        <li><a href="#host/pending"><span>C-23</span>Host controls · handing over</a></li>
+        <li><a href="#handto"><span>C-23</span>Hand over host</a></li>
+        <li><a href="#locked/skip"><span>C-24</span>Locked by the host</a></li>
+        <li><a href="#locked/quiet"><span>C-24</span>Locked · host's phone quiet</a></li>
+        <li><a href="#control/locked"><span>C-24</span>Room settings · all locked</a></li>
+        <li><a href="#becomehost"><span>C-25</span>Become host? (invite)</a></li>
+        <li><a href="#becomehost/expired"><span>C-25</span>Invite expired</a></li>
+      </ol>
+      <h3 class="jh">Room settings</h3>
+      <ol class="jump">
+        <li><a href="#control"><span>C-01</span>Room settings</a></li>
+        <li><a href="#control/first"><span>C-01</span>Before the party</a></li>
+        <li><a href="#turns"><span>C-02</span>Turns</a></li>
+        <li><a href="#output"><span>C-03</span>Sound and output</a></li>
+        <li><a href="#tv-lyrics"><span>C-04</span>TV look: lyrics</a></li>
+        <li><a href="#behind"><span>C-05</span>Behind the lyrics</a></li>
+        <li><a href="#tv-screen"><span>C-06</span>TV look: on screen</a></li>
+        <li><a href="#phases"><span>C-07</span>Night phases</a></li>
+        <li><a href="#screens"><span>C-08</span>Screens</a></li>
+        <li><a href="#screen/kit"><span>C-08</span>A screen</a></li>
+        <li><a href="#addscreen"><span>C-09</span>Add a screen</a></li>
+        <li><a href="#people"><span>C-10</span>People in the room</a></li>
+        <li><a href="#people/empty"><span>C-10</span>People · only you</a></li>
+        <li><a href="#person/priya"><span>C-11</span>Person</a></li>
+        <li><a href="#host-crates"><span>C-12</span>Crates</a></li>
+        <li><a href="#crate-edit/belters"><span>C-13</span>Crate editor</a></li>
+        <li><a href="#addsongs/belters"><span>C-14</span>Add songs to a crate</a></li>
+      </ol>
+      <h3 class="jh">Admin and lyrics</h3>
+      <ol class="jump">
+        <li><a href="#admin"><span>A-04</span>Server admin (for the box's admin)</a></li>
+        <li><a href="#library"><span>C-15</span>Library · moved to Admin</a></li>
+        <li><a href="#report/creep"><span>G-10</span>Report a lyrics problem</a></li>
+      </ol>
+      <h3 class="jh">Shared states</h3>
+      <ol class="jump">
+        <li><a href="#ended"><span>S-07</span>Party’s over</a></li>
+        <li><a href="#ended/host"><span>H-09</span>Night saved</a></li>
+        <li><a href="#removed"><span>S-08</span>Removed from the room</a></li>
+        <li><a href="#waking"><span>S-09</span>The box is starting</a></li>
+        <li><a href="#cantmake"><span>S-10</span>Can’t make songs right now</a></li>
+        <li><a href="#error"><span>S-02</span>Error page</a></li>
+        <li><a href="#notfound"><span>S-03</span>Not found</a></li>
+      </ol>
+    </nav>
+    <section class="card" aria-labelledby="lda">
+      <h2 id="lda">Layout decisions (approved)</h2>
+      <ol>
+        <li><b>The Now bar is variant C</b>: a floating pill above a tab bar (Discover, Playlists, You). The owner picked C. <a href="NOWBAR-C.md">NOWBAR-C.md</a>.</li>
+        <li><b>Room controls pull up.</b> Drag, swipe or tap the pill (or Enter on its handle) for the drawer: Now, Controls, The line, and Host extras for the host. On a wide screen the tab bar becomes a left rail, the pill a docked strip, and the drawer a side panel. <a href="WIDE.md">WIDE.md</a>.</li>
+        <li><b>At large text, Cheer turns into a 48 px icon</b> with its name read out, so the bar keeps one row.</li>
+        <li><b>The Song sheet opens at half height.</b> Its controls scroll inside it, and Add stays pinned at the bottom.</li>
+      </ol>
+    </section>
+    <section class="card" aria-labelledby="hdev">
+      <h2 id="hdev">Using the Dev panel</h2>
+      <ul>
+        <li><b>Advance the line</b>: the current song ends and the next singer starts. Two turns out you get a soft buzz; when you're next, the Now bar lights pink with <b>Get ready</b> (On deck).</li>
+        <li><b>Show the pull-up hint again</b>: forgets that this phone has seen the "Pull up for controls" hint, and shows the handle dots again.</li>
+        <li><b>Simulate my turn</b>: jump straight to "You're up".</li>
+        <li><b>Night phase</b>: swaps the phase tokens (warm-up, peak, late). The sign changes, and the matching host crate (Warm-up, Belters or Last call) moves to the top of the crates.</li>
+        <li><b>Send me a duet invite</b>: Priya asks you to sing Islands in the Stream.</li>
+        <li><b>Who's the host</b>: <b>No host (everyone)</b> is the default: every guest has Pause, Skip, the line and every Room settings page, each with Undo and a TV notice naming who did it. <b>I'm the host</b> makes Sam the host: nothing is locked until Sam turns locks on in Host controls. <b>Someone else is host (Alex)</b> shows what a guest sees, with Alex locking skip and the TV look, or everything.</li>
+        <li><b>Alex hands host to me</b>: the Become host? invite (accept, no thanks, or let it expire). <b>Host's phone goes quiet</b>: Alex's locks lift after the room's "Skip a quiet phone after" time (a minute passes every 1.5 s here).</li>
+        <li><b>Wider screens</b>: there is no frame toggle any more. Make the browser window wider than 600 px for the tablet layout, and 1024 px or more for the wide layout (rail, docked strip, side panel). On a wide window this list sits under the app: <b>Jump to a screen</b> in the Dev panel scrolls to it. See <a href="WIDE.md">WIDE.md</a>.</li>
+        <li><b>Song maker is off</b> and <b>Storage is low</b>: the box's checks turn Not ready, so Ready for tonight and S-10 show them, with "Ask the box's admin".</li>
+        <li><b>Room winds down</b>: the phase prompt. No answer in a minute switches anyway.</li>
+        <li><b>Offline</b> and <b>Saving fails</b>: show the connection banner and the "Couldn't save" state on settings.</li>
+      </ul>
+      <p class="note">Sample people and songs. System fonts stand in for the final sign face. Lyrics are invented placeholder lines.</p>
+    </section>
+  </div>
+</div>
+
+<script src="../shared/party.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

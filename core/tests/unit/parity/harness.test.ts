@@ -1,0 +1,115 @@
+// ENC-FND-006: the pinned prototype copy (QA-01 source), its loopback server (QA-02) and the font injector (QA-03).
+import { describe, expect, test } from 'bun:test';
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+	writeFileSync
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { appFonts, fontsFromCss } from '../../parity/harness';
+import { designRoot, serveDesign } from '../../parity/serve';
+
+describe('the pinned prototype copy', () => {
+	test('is at most 2 MB', () => {
+		const bytes = readdirSync(designRoot, { recursive: true, encoding: 'utf8' })
+			.map((f) => statSync(join(designRoot, f)))
+			.filter((s) => s.isFile())
+			.reduce((n, s) => n + s.size, 0);
+		expect(bytes).toBeLessThanOrEqual(2 * 1024 * 1024);
+	});
+
+	test('SOURCE names ui-polish-3 at f918b26 and the three copied paths', () => {
+		const source = readFileSync(join(designRoot, 'SOURCE'), 'utf8');
+		expect(source).toMatch(/^tag: ui-polish-3$/m);
+		expect(source).toMatch(/^commit: f918b26[0-9a-f]+$/m);
+		expect(source).toMatch(/^paths: prototypes\/app prototypes\/style-guide tokens$/m);
+		for (const p of ['prototypes/app/client/index.html', 'prototypes/style-guide/index.html', 'tokens/tokens.css'])
+			expect(statSync(join(designRoot, p)).isFile()).toBe(true);
+	});
+});
+
+describe('serveDesign', () => {
+	const get = (path: string, method = 'GET') =>
+		serveDesign(designRoot, new Request(`http://127.0.0.1${path}`, { method }));
+
+	test('serves files and directory indexes', async () => {
+		expect((await get('/SOURCE').text()).startsWith('repo:')).toBe(true);
+		expect(await get('/prototypes/app/client/').text()).toContain('<title>');
+	});
+
+	test('redirects a directory without its slash, keeping the query', () => {
+		const res = get('/prototypes/app/client?at=theo');
+		expect(res.status).toBe(301);
+		expect(res.headers.get('location')).toBe('http://127.0.0.1/prototypes/app/client/?at=theo');
+	});
+
+	test('never reads outside the copy', () => {
+		for (const p of ['/%2e%2e/serve.ts', '/..%2f..%2fpackage.json', '/prototypes/%2e%2e/%2e%2e/%2e%2e/harness.ts'])
+			expect(get(p).status).toBe(404);
+		expect(get('/%E0%A4%A').status).toBe(400);
+		expect(get('/nope.html').status).toBe(404);
+	});
+
+	test('does not follow a symlink out of the root', () => {
+		const dir = mkdtempSync(join(tmpdir(), 'enc-serve-'));
+		try {
+			mkdirSync(join(dir, 'root'));
+			writeFileSync(join(dir, 'secret'), 'x');
+			symlinkSync(join(dir, 'secret'), join(dir, 'root', 'link'));
+			expect(serveDesign(join(dir, 'root'), new Request('http://127.0.0.1/link')).status).toBe(404);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test('is read-only', () => {
+		expect(get('/SOURCE', 'POST').status).toBe(405);
+	});
+});
+
+describe('fontsFromCss', () => {
+	test("inlines the app's @font-face files and takes its family tokens, last declaration winning", () => {
+		const dir = mkdtempSync(join(tmpdir(), 'enc-fonts-'));
+		try {
+			writeFileSync(join(dir, 'sign.woff2'), 'FONT');
+			const fonts = fontsFromCss(
+				[
+					{ path: join(dir, 'tokens.css'), css: ':root{--enc-font-family-sign: Old; --enc-font-family-body: OldBody}' },
+					{
+						path: join(dir, 'base.css'),
+						css: `/* @font-face{font-family:Ghost} */
+@font-face { font-family: 'Encore Sign'; src: url('./sign.woff2') format('woff2'); }
+@font-face { font-family: 'Encore Sign Fallback'; src: local('Arial'); }
+:root { --enc-font-family-sign: "Encore Sign", sans-serif; --enc-font-family-body: "Encore Body", sans-serif; }`
+					}
+				],
+				dir
+			);
+			expect(fonts.sign).toBe('"Encore Sign", sans-serif');
+			expect(fonts.body).toBe('"Encore Body", sans-serif');
+			expect(fonts.faces).toContain(`url("data:font/woff2;base64,${Buffer.from('FONT').toString('base64')}")`);
+			expect(fonts.faces).toContain("local('Arial')");
+			expect(fonts.faces).not.toContain('Ghost');
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test('a missing font file throws rather than injecting nothing', () => {
+		expect(() =>
+			fontsFromCss([{ path: '/nowhere/a.css', css: "@font-face{src:url('gone.woff2')} body{font-family:x}" }])
+		).toThrow();
+	});
+
+	test("today's app, with no family tokens, gives both roles its body stack", () => {
+		const fonts = appFonts();
+		expect(fonts.body.length).toBeGreaterThan(0);
+		expect(fonts.sign.length).toBeGreaterThan(0);
+	});
+});
