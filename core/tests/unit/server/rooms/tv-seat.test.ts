@@ -5,7 +5,9 @@ import {
 	TvSeats,
 	TV_SEAT_GRACE_MS,
 	TV_SEAT_SLOW_BOOT_MS,
+	TV_SCREENS_KEPT,
 	readTvCookie,
+	readTvScreen,
 	tvIdOf,
 	type SeatNotice
 } from '$lib/server/rooms/tv-seat';
@@ -696,6 +698,68 @@ test('each connect, close and claim books a sweep at 15 s and at 60 s', () => {
 	expect(booked()).toEqual([15_000, 60_000, 15_000, 60_000]);
 	w.seats.disconnect(ROOM, 2);
 	expect(booked()).toEqual([15_000, 60_000]);
+});
+
+const S1 = 'AAAAAAAAAAAAAAAAAAAAAA';
+const S2 = 'BBBBBBBBBBBBBBBBBBBBBB';
+
+test('a reload under a new cookie but the same page storage takes the seat back at once, old socket open or gone (#1773)', () => {
+	for (const oldOpen of [true, false]) {
+		const w = world();
+		w.seats.connect(ROOM, 1, 'tvA', S1);
+		w.advance(ON_A_WHILE);
+		if (!oldOpen) w.seats.disconnect(ROOM, 1);
+		expect(w.seats.connect(ROOM, 2, 'tvA2', S1).find((n) => n.key === 2)).toEqual({
+			key: 2,
+			mine: true,
+			tvOnline: true,
+			next: false
+		});
+		expect(w.saved.get(ROOM), 'the seat is kept under the new cookie').toBe('tvA2');
+		expect(w.seats.roomTv(ROOM), 'and it is still the room TV').toBe('tvA2');
+		// The stale socket closing later changes nothing.
+		if (oldOpen) expect(w.seats.disconnect(ROOM, 1)).toEqual([]);
+		expect(w.mine(2)).toBe(true);
+	}
+});
+
+test('another live screen never takes the seat by its storage id: only the page that held it does (#1773)', () => {
+	const w = world();
+	w.seats.connect(ROOM, 1, 'tvA', S1);
+	// A second screen with its own cookie and storage is a copy, as before.
+	w.seats.connect(ROOM, 2, 'tvB', S2);
+	expect(w.mine(1)).toBe(true);
+	expect(w.mine(2)).toBe(false);
+	// A new cookie with the SECOND screen's storage is that copy, not the TV.
+	w.seats.connect(ROOM, 3, 'tvB2', S2);
+	expect(w.mine(1)).toBe(true);
+	expect(w.mine(3)).toBe(false);
+	// And a new cookie with no storage id is a plain copy.
+	w.seats.connect(ROOM, 4, 'tvC');
+	expect(w.mine(4)).toBe(false);
+});
+
+test('the storage ids a room remembers stay bounded, and a flood never evicts the TV (#1782 review)', () => {
+	const w = world();
+	w.seats.connect(ROOM, 1, 'tvA', S1);
+	const id = (n: number) => `F${String(n).padStart(21, '0')}`;
+	// A script minting ids: each a new screen that connects and goes.
+	for (let n = 0; n < TV_SCREENS_KEPT * 4; n++) {
+		w.seats.connect(ROOM, 100 + n, `flood${n}`, id(n));
+		w.seats.disconnect(ROOM, 100 + n);
+	}
+	expect(w.seats.screensKept(ROOM)).toBe(TV_SCREENS_KEPT);
+	// The oldest flood ids went first; the TV's id, the seat's, was kept, so its reload is still recognised.
+	w.seats.connect(ROOM, 2, 'tvA2', S1);
+	expect(w.mine(2)).toBe(true);
+	expect(w.seats.screensKept(ROOM)).toBe(TV_SCREENS_KEPT);
+});
+
+test('readTvScreen keeps only the shape a page mints', () => {
+	expect(readTvScreen(S1)).toBe(S1);
+	for (const bad of [null, '', 'short', `${S1}x`, 'AAAAAAAAAAAAAAAAAAAAA=', 'AAAAAAAAAAAAAAAAAAAAA/']) {
+		expect(readTvScreen(bad)).toBeUndefined();
+	}
 });
 
 test('a sweep that fires 1 ms early while the clock ticks to the deadline mid-sweep still re-arms', () => {

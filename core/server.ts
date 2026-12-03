@@ -39,7 +39,7 @@ import { isForeignRoom, subscribeTopicFor, broadcastTopicFor, tvTopicFor } from 
 import { createReactionLimiter, handleReaction } from './src/lib/server/realtime/reactions';
 import { clockFrame, pongFrame, serverNow } from './src/lib/server/realtime/tv-clock';
 import { tvRoomId } from './src/lib/server/rooms/tv-room';
-import { TvSeats, tvIdOf, type SeatNotice } from './src/lib/server/rooms/tv-seat';
+import { TvSeats, tvIdOf, readTvScreen, type SeatNotice } from './src/lib/server/rooms/tv-seat';
 import { TvScreens, parseTvShow } from './src/lib/server/rooms/tv-screens';
 import { SingerSockets } from './src/lib/server/realtime/singer-sockets';
 import { fanOut, hiddenFrom, redactFor } from './src/lib/server/realtime/surprise';
@@ -94,6 +94,8 @@ type SocketData = {
 	sessionToken?: string;
 	roomId?: string;
 	tvId?: string;
+	/** The TV page's storage id (`screen=`), which links a changed cookie to its old screen (tv-seat.ts). */
+	tvScreen?: string;
 	tvKey?: number;
 	/** The socket's `encore_host` cookie, checked against the live host sessions at a `/tv`'s `tv:claim` and at a phone's
 	 *  `for-room` op and `seek` (HubDeps.actorIsHost), and nowhere else. */
@@ -300,12 +302,13 @@ const server = Bun.serve<SocketData>({
 					? tvRoomId(url.searchParams.get('room'), (code) => app.rooms.byCode(code), app.activeRoomId)
 					: me?.roomId;
 			const tvId = role === 'tv' ? tvIdOf(req.headers.get('cookie')) : undefined;
+			const tvScreen = role === 'tv' ? readTvScreen(url.searchParams.get('screen')) : undefined;
 			// Stored unverified, for `tv:claim` (#1249) and `for-room` (proposal 41) to check against the live host sessions
 			// at that frame, so a lapsed or forged one unlocks nothing.
 			const hostToken = readHostToken(req.headers.get('cookie'));
 			const deviceToken = readDeviceToken(req.headers.get('cookie'));
 			const show = role === 'tv' ? parseTvShow(url.searchParams.get('show')) : null;
-			const data = { role, singerId: me?.id, sessionToken, roomId, tvId, hostToken, deviceToken, show };
+			const data = { role, singerId: me?.id, sessionToken, roomId, tvId, tvScreen, hostToken, deviceToken, show };
 			if (server.upgrade(req, { data }))
 				return undefined as unknown as Response;
 			return new Response('ws upgrade failed', { status: 400 });
@@ -357,7 +360,7 @@ const server = Bun.serve<SocketData>({
 			if (ws.data.role === 'tv' && ws.data.roomId) {
 				ws.data.tvKey = ++nextTvKey;
 				tvSockets.set(ws.data.tvKey, ws);
-				announceSeat(tvSeats.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId));
+				announceSeat(tvSeats.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.tvScreen));
 				tvScreens.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.show);
 				// The screen's layout, told on every connect. A screen opening into the seat shows the whole stage.
 				if (seated(ws)) showEverythingOnSeat(ws.data.roomId, ws.data.tvKey);

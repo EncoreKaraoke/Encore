@@ -647,6 +647,7 @@ copy. `src/lib/server/rooms/tv-seat.ts` owns the rules; `server.ts` only feeds i
 | --- | --- |
 | A screen with an `encore_tv` cookie connects to a free seat | It takes it |
 | The holder reloads, or its wifi blips | Same cookie, so it is the holder again; the newest socket of that screen is the live one |
+| The holder reloads under a new cookie but kept its storage (a TV shell that lost its cookie jar, #1773) | The page's storage id (`screen=` on the socket) names the screen the old cookie did, so it is the holder again at once, even while core still holds the old page's socket. Another screen's id never matches, so two live TVs never both hold it |
 | The core restarts | `rooms.tv_seat` kept the holder, so it gets the seat back when it reconnects, and a copy that reconnects first is not promoted for 60 s (`TV_SEAT_SLOW_BOOT_MS`): a TV boots slower than a phone tab |
 | The holder is gone for 15 s (`TV_SEAT_GRACE_MS`), e.g. its cookie was cleared | The newest copy with a cookie stands in; with none, the seat goes free and the next screen stands in. Never while the holder's cookie connected within the last 60 s, so a TV that flaps while it boots keeps its seat |
 | The room's TV comes back while a screen stands in for it | Between songs, it takes the seat back at once, and the stand-in becomes a copy (told first, so two screens never play). Mid-song it waits: a screen becomes the TV mid-song only when tapped (owner ruling), so the stand-in keeps the sound and the TV hears `next: true` ("TV again after this song"). It takes the seat at the next song boundary (`boundary`, run on every broadcast that moves the current song), at a tap, or at once if the stand-in closes |
@@ -678,7 +679,9 @@ guest's tap.
 **The seat is an identity, not an auth gate.** Only the cookie's shape is checked, so a planted or known
 `encore_tv` value (cookies are not port-scoped) counts as the same screen as its holder. That buys nothing a
 `tv:claim` does not already give any LAN device under the no-lockout rule, so it is not a defect; never build
-authorization on the seat.
+authorization on the seat. The same goes for the storage id: 16 random bytes only that page's storage holds, kept
+in memory to link a new cookie to the screen it replaced, at most 32 per room, least recently seen out first and never
+the seat's own (shortcut: lost on a core restart).
 
 ### The TV clock relay
 

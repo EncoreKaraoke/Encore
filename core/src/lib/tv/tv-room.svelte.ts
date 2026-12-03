@@ -16,6 +16,7 @@ import {
 import { WsClient } from '$lib/ws/client';
 import { ClockOffset, clientNow, type TvClock } from './copy-clock';
 import { mergeCatalog, pruneLiveStatus, seedLiveStatus, syncLoudnessLevels } from './catalog';
+import { tvScreenId } from './screen-id';
 import type { GaplessController } from './gapless';
 
 type MediaStatus = Extract<ServerEvent, { type: 'media:status' }>;
@@ -151,9 +152,11 @@ export function tvRoom(ctl: Pick<GaplessController, 'isBehind' | 'isCatchingUp'>
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- read once, never rendered
 			const asked = new URLSearchParams(location.search).get('show');
 			const urlShow = asked === 'words' || asked === 'board' ? `&show=${asked}` : '';
+			const screen = tvScreenId();
+			const urlScreen = screen ? `&screen=${screen}` : '';
 			ws = new WsClient({
 				// ONE TV PER ROOM: `role=tv` plus the resolved room code. See docs/FRONTEND.md#the-tv-socket.
-				url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=tv${roomCode ? `&room=${encodeURIComponent(roomCode)}` : ''}${urlShow}`,
+				url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=tv${roomCode ? `&room=${encodeURIComponent(roomCode)}` : ''}${urlShow}${urlScreen}`,
 				// The TV holds NO queue rev of its own — it never handles queue:patch and adopts each queue:sync
 				// wholesale. -1, not 0, so EVERY patch reads as a gap and fetches a sync: with 0 the room's rev-1 patch was
 				// the one it let through unread, so the first song queued after a boot never reached the TV lobby.
