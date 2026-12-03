@@ -80,7 +80,10 @@ for (const pair of PAIRS) {
 				mkdirSync(dirname(expected), { recursive: true });
 				writeFileSync(expected, await proto.screenshot());
 				const mask = (pair.mask ?? []).map((s) => page.locator(s));
-				expect(await page.screenshot({ mask })).toMatchSnapshot(name, { maxDiffPixelRatio: SCREEN_MAX_DIFF, threshold: 0.1 });
+				expect(await page.screenshot({ mask })).toMatchSnapshot(name, {
+					maxDiffPixelRatio: SCREEN_MAX_DIFF,
+					threshold: 0.1
+				});
 			} else {
 				const map = PROTO_REGIONS[pair.screen];
 				expect(map, `no prototype region map for ${pair.screen}`).toBeTruthy();

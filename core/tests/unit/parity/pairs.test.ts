@@ -52,15 +52,18 @@ describe('generate', () => {
 |---|---|
 | Off | Dev › Song maker is off, then \`#cantmake\` |
 ## 3`,
-		'admin/A-07-workers.md': '## 2. Prototype reference\n\n`?at=theo#workers`; offline `?dev=offline#workers`. Syntax: `?at=`.\n\n## 3',
+		'admin/A-07-workers.md':
+			'## 2. Prototype reference\n\n`?at=theo#workers`; offline `?dev=offline#workers`. Syntax: `?at=`.\n\n## 3',
 		'admin/A-25-tv-extras.md': 'P1 · Route `/admin/tv-extras` · More\n## 2. Prototype reference\nNone.\n## 3',
-		'tv/T-02-lobby.md': '## 2. Prototype reference\n| State | Prototype | App fixture |\n|---|---|---|\n| Next up | `?at=jo#T-02` | `/tv?at=jo&state=T-02` |\n## 3'
+		'tv/T-02-lobby.md':
+			'## 2. Prototype reference\n| State | Prototype | App fixture |\n|---|---|---|\n| Next up | `?at=jo#T-02` | `/tv?at=jo&state=T-02` |\n## 3'
 	};
 
 	test('reads tables, prose, Dev-only rows, the 01 §2 fallback and a screen with no prototype', () => {
 		const root = mkdtempSync(join(tmpdir(), 'enc-pairs-'));
 		try {
-			for (const d of ['client', 'admin', 'tv']) mkdirSync(join(root, 'implementation', 'screens', d), { recursive: true });
+			for (const d of ['client', 'admin', 'tv'])
+				mkdirSync(join(root, 'implementation', 'screens', d), { recursive: true });
 			writeFileSync(join(root, 'implementation', '01-architecture.md'), arch);
 			for (const [f, md] of Object.entries(specs)) writeFileSync(join(root, 'implementation', 'screens', f), md);
 			const { ids, pairs } = generate(root);

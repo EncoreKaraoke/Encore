@@ -27,7 +27,11 @@ const plain = (s: string) =>
 		.replace(/[*_]/g, '')
 		.replace(/\s+/g, ' ')
 		.trim();
-const cells = (row: string) => row.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+const cells = (row: string) =>
+	row
+		.replace(/^\||\|$/g, '')
+		.split('|')
+		.map((c) => c.trim());
 const section = (md: string, heading: RegExp) => {
 	const lines = md.split('\n');
 	const start = lines.findIndex((l) => heading.test(l));
@@ -39,7 +43,8 @@ const section = (md: string, heading: RegExp) => {
 function protoRefs(token: string): { query: string; hash: string } | null {
 	const m = PROTO_RE.exec(token.replace(/^prototypes\/app\/(client|admin|tv)\//, ''));
 	// A param named without a value (`?at=`) or a placeholder (`#hash`) is prose about the syntax, not a route.
-	if (!m || (!m[1] && !m[2]) || m[1] === '?' || /=(&|$)/.test(m[1] ?? '') || /^#(hash)?$/.test(m[2] ?? '#x')) return null;
+	if (!m || (!m[1] && !m[2]) || m[1] === '?' || /=(&|$)/.test(m[1] ?? '') || /^#(hash)?$/.test(m[2] ?? '#x'))
+		return null;
 	return { query: m[1] ?? '', hash: m[2] ?? '' };
 }
 
@@ -145,9 +150,7 @@ export function generate(root: string): { ids: string[]; pairs: Pair[] } {
 		const names = new Map<string, number>();
 		const own = references(md);
 		// A spec whose §2 states all need Dev steps (S-10) still pairs its base route from 01 §2.
-		const refs = own.length
-			? own
-			: (byScreen.get(id) ?? []).map((t) => ({ name: 'base route', ref: protoRefs(t)! }));
+		const refs = own.length ? own : (byScreen.get(id) ?? []).map((t) => ({ name: 'base route', ref: protoRefs(t)! }));
 		for (const { name, ref } of refs) {
 			const proto = `prototypes/app/${surface}/index.html${ref.query}${ref.hash}`;
 			if (seen.has(proto)) continue;
