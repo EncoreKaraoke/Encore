@@ -142,6 +142,8 @@ test('an empty migrations table with no other table is still a fresh database', 
 test('in a container the message names the host folder, not the container path', () => {
 	const inDocker = preResetMessage('/app/data/encore.sqlite', true);
 	expect(inDocker).not.toContain('/app/data');
-	expect(inDocker).toContain('data/ at the root of your Encore checkout, or $ENCORE_DATA_VOLUME if you set it');
+	expect(inDocker).toContain(
+		'the data path ./dev.sh compose prints (.encore/data in your Encore checkout, or $ENCORE_DATA_VOLUME if you set it)'
+	);
 	expect(preResetMessage('/srv/encore/data/encore.sqlite', false)).toContain('(/srv/encore/data)');
 });

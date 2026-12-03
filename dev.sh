@@ -13,6 +13,7 @@
 #   bash dev.sh --reset --no-start        # clean and exit
 #   bash dev.sh --reset --nuke-models     # also drop the multi-GB ML model caches
 #   bash dev.sh --reset --yes    # skip the destructive-action confirmation
+#   bash dev.sh --home ~/encore  # keep state in ~/encore instead of ./.encore (any command, Docker too)
 #
 #   ./dev.sh compose up                     # DOCKER instead of native: core only
 #   ./dev.sh compose --stems up         # core + the karaoke worker
@@ -26,6 +27,8 @@
 #   ENCORE_SKIP_FFMPEG=1   do not check ffmpeg at all (presence OR codecs); stems will not encode and
 #                          every loudness reading becomes "unmeasurable", which publishes silent stems
 #   ENCORE_ENV_FILE        a .env other than ./docker/.env
+#   ENCORE_HOME            the state folder holding data/, media/ and auth/ (default ./.encore); also
+#                          read from .env. --home wins over both. Relative paths resolve against the repo.
 #
 # WHY --ui IS SEPARATE. `bun run dev` (vite) serves the UI with HMR but NOT the WebSocket hub —
 # server.ts owns both in one process, and vite only runs the SvelteKit half. A song will never cook
@@ -39,14 +42,47 @@ trap 'code=$?; [ "$code" -eq 0 ] || echo "dev.sh: failed at line $LINENO (exit $
 cd "$(dirname "$0")"
 ROOT="$PWD"
 
+# ── ENCORE_HOME: the one folder for Encore's state (#1787) ───────────────────────────────────────
+# --home (anywhere before `compose`), then the environment, then .env, then <repo>/.encore.
+HOME_ARG="" args=()
+while [ $# -gt 0 ]; do
+	case "$1" in
+		compose) args+=("$@") && break ;;
+		--home) [ $# -ge 2 ] || { echo "dev.sh: --home needs a path" >&2; exit 2; }; HOME_ARG="$2"; shift 2 ;;
+		--home=*) HOME_ARG="${1#--home=}"; shift ;;
+		*) args+=("$1"); shift ;;
+	esac
+done
+set -- "${args[@]}"
+# Compose always reads docker/.env; the native run honours ENCORE_ENV_FILE.
+home_env="$ROOT/docker/.env"
+[ "${1:-}" = compose ] || home_env="${ENCORE_ENV_FILE:-$home_env}"
+if [ -n "$HOME_ARG" ]; then
+	home="$HOME_ARG" home_from="--home"
+elif [ -n "${ENCORE_HOME:-}" ]; then
+	home="$ENCORE_HOME" home_from="ENCORE_HOME"
+else
+	home="$(sed -n 's/^ENCORE_HOME=//p' "$home_env" 2>/dev/null | tail -n 1 || true)"
+	home="${home%\"}" && home="${home#\"}" && home_from="ENCORE_HOME in ${home_env#"$ROOT"/}"
+fi
+[ -n "$home" ] || home="$ROOT/.encore" home_from="default"
+case "$home" in
+	"~") home="$HOME" ;;
+	"~/"*) home="$HOME/${home#"~/"}" ;;
+	/*) ;;
+	*) home="$ROOT/$home" ;;
+esac
+ENCORE_HOME="${home%/}"
+STATE_DATA="$ENCORE_HOME/data" STATE_MEDIA="$ENCORE_HOME/media" STATE_AUTH="$ENCORE_HOME/auth"
+
 # ── `dev.sh compose ...` — the DOCKER path, handled before anything else ──────────────────────────
 # Intercepted here, ahead of the flag parser, for two reasons: the parser rejects unknown flags and would
 # choke on `--profile stems up -d`, and none of the native-dev preflight below (uv sync, deno, ffmpeg codec
 # probe) applies to a container build.
 #
 # It exists so `-f docker/compose.yaml` is written ONCE. Compose derives its project directory from the
-# compose file's folder, so a bare `docker compose -f docker/compose.yaml` would resolve `../data` and
-# `../media` against docker/ — correct — but every doc and muscle-memory command would need the path
+# compose file's folder, so a bare `docker compose -f docker/compose.yaml` would resolve `../.encore`
+# against docker/ — correct — but every doc and muscle-memory command would need the path
 # spelled out, and a forgotten `-f` silently acts on nothing.
 #
 # `--cuda` is sugar for adding the GPU override, since that is the real deploy target and the two-file
@@ -88,6 +124,16 @@ if [ "${1:-}" = "compose" ]; then
 		set -- --profile stems "$@"
 	fi
 	command -v docker >/dev/null 2>&1 || { echo "dev.sh compose: no docker on PATH" >&2; exit 127; }
+	# The shell's value, else docker/.env's, else empty.
+	env_or_file() {
+		local v="${!1:-}"
+		if [ -z "$v" ]; then v="$(sed -n "s/^$1=//p" "$ROOT/docker/.env" 2>/dev/null | tail -n 1 || true)"; fi
+		v="${v%\"}" && v="${v#\"}" && echo "$v"
+	}
+	# Absolute, so compose mounts the folder dev.sh resolved rather than one relative to docker/.
+	export ENCORE_HOME
+	data_vol="$(env_or_file ENCORE_DATA_VOLUME)" media_vol="$(env_or_file ENCORE_MEDIA_VOLUME)"
+	echo "dev.sh compose: data ${data_vol:-$STATE_DATA}, media ${media_vol:-$STATE_MEDIA}" >&2
 	# THE TWO BIND FOLDERS, made here before anything starts (#1438). A bind source that does not exist is created
 	# by the Docker daemon, as root, and core runs as uid 1000 (core.Dockerfile's `bun`), so it cannot open its
 	# database there; a folder owned by another uid fails the same way. Only for commands that start a container,
@@ -98,12 +144,11 @@ if [ "${1:-}" = "compose" ]; then
 		# Pinned to core.Dockerfile by core/tests/unit/server/container-layout.test.ts. ENCORE_TEST_CORE_UID is for tests
 		# only: it names the test's own uid, so the full check runs on folders a CI runner (not uid 1000) can make.
 		core_id="${ENCORE_TEST_CORE_UID:-1000}"
-		# The host path compose will mount: the shell's value, else docker/.env's, else the default; a relative
-		# one resolves against docker/, the compose project directory.
+		# The host path compose will mount: env_or_file, else the default; a relative one resolves against docker/,
+		# the compose project directory.
 		bind_path() {
-			local v="${!1:-}"
-			if [ -z "$v" ]; then v="$(sed -n "s/^$1=//p" "$ROOT/docker/.env" 2>/dev/null | tail -n 1 || true)"; fi
-			v="${v%\"}" && v="${v#\"}" && v="${v:-$2}"
+			local v
+			v="$(env_or_file "$1")" && v="${v:-$2}"
 			case "$v" in /*) ;; *) v="$ROOT/docker/$v" ;; esac
 			realpath -m -- "$v"
 		}
@@ -122,7 +167,7 @@ if [ "${1:-}" = "compose" ]; then
 			done
 		}
 		unfixed=()
-		for dir in "$(bind_path ENCORE_DATA_VOLUME ../data)" "$(bind_path ENCORE_MEDIA_VOLUME ../media)"; do
+		for dir in "$(bind_path ENCORE_DATA_VOLUME "$STATE_DATA")" "$(bind_path ENCORE_MEDIA_VOLUME "$STATE_MEDIA")"; do
 			mkdir -p "$dir" 2>/dev/null || true
 			db="$dir/encore.sqlite"
 			if [ -d "$dir" ] && core_can_write "$dir" "$db" "$db-wal" "$db-shm"; then continue; fi
@@ -145,7 +190,7 @@ if [ "${1:-}" = "compose" ]; then
 	fi
 	# NO --project-directory: it would override the default and send Compose looking for `.env` in the
 	# repo root, where it no longer lives. Letting it default to docker/ is what makes `docker/.env` and
-	# the `../data` defaults line up.
+	# the `../.encore` defaults line up.
 	exec docker compose "${compose_files[@]}" "$@"
 fi
 
@@ -173,7 +218,7 @@ if [ -f "$ENV_FILE" ]; then
 		[ "$key" != "$line" ] || continue            # no '=' → not an assignment
 		val="${line#*=}"
 		key="${key//[[:space:]]/}"
-		case "$key" in ''|*[!A-Za-z0-9_]*) continue ;; esac   # skip anything not a shell name
+		case "$key" in ''|*[!A-Za-z0-9_]*|ENCORE_HOME) continue ;; esac   # not a shell name, or resolved above
 		val="${val#"${val%%[![:space:]]*}"}"         # ltrim
 		case "$val" in
 			\"*\") val="${val#\"}"; val="${val%\"}" ;;
@@ -206,10 +251,11 @@ done
 # worker/. Every bun invocation below runs in there; everything else stays rooted at the repo.
 CORE="$ROOT/core"
 
-export MEDIA_DIR="$ROOT/media"
-export DATA_DIR="$ROOT/data"
+export MEDIA_DIR="$STATE_MEDIA"
+export DATA_DIR="$STATE_DATA"
+mkdir -p "$ENCORE_HOME"
 # With no ENCORE_WORKER_TOKEN, core writes its token here (0600) on first boot and the worker reads it.
-export ENCORE_WORKER_TOKEN_FILE="${ENCORE_WORKER_TOKEN_FILE:-$ROOT/auth/worker-token}"
+export ENCORE_WORKER_TOKEN_FILE="${ENCORE_WORKER_TOKEN_FILE:-$STATE_AUTH/worker-token}"
 # Read from the environment or .env, because server.ts does (`process.env.PORT ?? 3000`). Every check
 # below uses it: hardcoding 3000 here while .env moved the listener costs a 45-second wait and then a
 # "core did not become healthy" that names the wrong cause.
@@ -516,6 +562,7 @@ PYEOF
 }
 echo "bun     $(bun --version)"
 echo "ffmpeg  $FFMPEG_REPORT"
+echo "home    $ENCORE_HOME ($home_from)"
 echo "media   $MEDIA_DIR"
 echo "data    $DATA_DIR"
 echo "env     $ENV_REPORT"
@@ -569,8 +616,8 @@ if [ "$DO_RESET" = 1 ]; then
 		# Untracked local state only, so this cannot destroy source — but audio/ holds originals that need
 		# the network to refetch and derived/ holds stems that cost real GPU time.
 	TARGETS=(
-		"$ROOT/media"      # audio + derived + meta + job scratch — the whole library
-		"$ROOT/data"       # sqlite + WAL + shm
+		"$MEDIA_DIR"       # audio + derived + meta + job scratch — the whole library
+		"$DATA_DIR"        # sqlite + WAL + shm
 		"$ROOT/temp"       # an abandoned store from an older layout; nothing reads it
 		"$CORE/.svelte-kit" "$CORE/build"
 		"$ROOT/worker/.pytest_cache" "$ROOT/worker/.mypy_cache" "$ROOT/worker/.ruff_cache"

@@ -59,8 +59,8 @@ test.skipIf(asRoot)('a data folder this uid cannot write is named, with its uid 
 	expect(problems).toHaveLength(1);
 	expect(problems[0]).toBe(
 		`cannot write its data folder ${join(tmp, 'data')} (EACCES): core runs as uid 1000, gid 1000. It is a bind mount, ` +
-			'so fix the HOST folder: sudo chown -R 1000:1000 <folder> (./data in the repo for ./dev.sh compose, or ' +
-			'ENCORE_DATA_VOLUME in docker/.env), then start again.'
+			'so fix the HOST folder: sudo chown -R 1000:1000 <folder> (the data path ./dev.sh compose prints: ' +
+			'.encore/data in the repo unless ENCORE_HOME or ENCORE_DATA_VOLUME in docker/.env says otherwise), then start again.'
 	);
 });
 

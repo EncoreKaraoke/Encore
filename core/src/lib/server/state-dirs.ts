@@ -33,7 +33,8 @@ export function unwritableMessage(what: 'data' | 'media', dir: string, code: str
 	const volume = what === 'data' ? 'ENCORE_DATA_VOLUME' : 'ENCORE_MEDIA_VOLUME';
 	return (
 		`${head} It is a bind mount, so fix the HOST folder: sudo chown -R ${who.uid}:${who.gid} <folder> ` +
-		`(./${what} in the repo for ./dev.sh compose, or ${volume} in docker/.env), then start again.`
+		`(the ${what} path ./dev.sh compose prints: .encore/${what} in the repo unless ENCORE_HOME or ${volume} ` +
+		`in docker/.env says otherwise), then start again.`
 	);
 }
 

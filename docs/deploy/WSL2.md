@@ -210,12 +210,12 @@ sudo mkdir -p /srv && sudo chown "$USER" /srv
 cd /srv && git clone <your-remote> Encore && cd Encore
 ```
 
-**Do not put the repo, `data/`, or `media/` under `/mnt/c/...`.** Windows drives are exposed to WSL
+**Do not put the repo or `ENCORE_HOME` under `/mnt/c/...`.** Windows drives are exposed to WSL
 over a 9p filesystem, which is dramatically slower and does not honour POSIX locking properly. Encore
 writes multi-hundred-MB audio files _and_ runs SQLite in WAL mode; on `/mnt/c` you get both terrible
 throughput and a real risk of database locking errors. Everything stateful stays on the distro's ext4.
 
-To reach the media from Windows Explorer, browse `\\wsl$\Ubuntu\srv\Encore\media` — read from Windows,
+To reach the media from Windows Explorer, browse `\\wsl$\Ubuntu\srv\encore\media` — read from Windows,
 but let the containers own the writes.
 
 ---
@@ -239,9 +239,8 @@ The only thing you must set yourself is **where state lives**, because that is a
 disks rather than its GPU. `docker/.env`, beside the compose file:
 
 ```dotenv
-# ext4 inside the distro. NEVER /mnt/c — see §3.
-ENCORE_DATA_VOLUME=/srv/encore/data
-ENCORE_MEDIA_VOLUME=/srv/encore/media
+# ext4 inside the distro. NEVER /mnt/c — see §3. Holds data/ and media/.
+ENCORE_HOME=/srv/encore
 
 # The address the join QR advertises. Set this on WSL2 even though it looks redundant: the port proxy
 # forwards traffic arriving FROM the network, not the host's own loopback path, so this machine
@@ -253,6 +252,9 @@ ENCORE_PUBLIC_ORIGIN=http://192.168.1.20:3000
 ```bash
 mkdir -p /srv/encore/data /srv/encore/media
 ```
+
+Left unset, state goes in the clone's own `.encore/`, which is also on ext4 here. To split the database
+and the library across disks, set `ENCORE_DATA_VOLUME` and `ENCORE_MEDIA_VOLUME` instead.
 
 **Leave the `worker-cache` named volume alone.** It holds the demucs and RoFormer checkpoints
 (hundreds of MB) and yt-dlp's challenge-solver script. It is a _named_ volume rather than a bind path

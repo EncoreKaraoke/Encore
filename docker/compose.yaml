@@ -12,8 +12,9 @@
 #      `docker_worker-cache`. That orphans the existing model cache (whisper and demucs checkpoints plus
 #      the separation zoo, hundreds of MB per model) and silently re-downloads it.
 #   2. `.env` lives in `docker/`, beside this file, so interpolation finds it with no flags.
-#   3. Bind-mount defaults are `../data` and `../media` — they must climb OUT of docker/ to reach the
-#      repo root, where they were before this file moved.
+#   3. Bind-mount defaults are `${ENCORE_HOME:-../.encore}/data` and `/media` — they climb OUT of docker/
+#      to reach the repo's `.encore/` (#1787). A relative ENCORE_HOME resolves against docker/ here;
+#      `./dev.sh compose` passes it absolute, resolved against the repo root.
 #
 # The build CONTEXT is `..` (the repo root) because both images copy from sibling trees: core.Dockerfile
 # reads `core/`, worker.Dockerfile reads `worker/`. That is also why `.dockerignore` stays at the repo
@@ -104,8 +105,8 @@ services:
       # Host paths are overridable from docker/.env so the volumes can move without editing this file.
       # `../` because relative paths resolve against the PROJECT DIRECTORY, which is docker/ — see note 3
       # in the header. An override in .env should be an ABSOLUTE path to avoid inheriting that base.
-      - ${ENCORE_DATA_VOLUME:-../data}:/app/data # sqlite (WAL)
-      - ${ENCORE_MEDIA_VOLUME:-../media}:/app/media # audio + derived + meta + job scratch
+      - ${ENCORE_DATA_VOLUME:-${ENCORE_HOME:-../.encore}/data}:/app/data # sqlite (WAL)
+      - ${ENCORE_MEDIA_VOLUME:-${ENCORE_HOME:-../.encore}/media}:/app/media # audio + derived + meta + job scratch
       # The worker token, OUTSIDE the media tree that /media/... serves. Named, so it starts owned by `bun`.
       - worker-auth:/app/auth
     restart: unless-stopped
@@ -172,7 +173,7 @@ services:
     volumes:
       # The SAME host path core mounts, or core serves a ref to a file this worker never wrote. The refs
       # themselves are computed by artifacts/keys.py, mirrored from core's paths.ts.
-      - ${ENCORE_MEDIA_VOLUME:-../media}:/app/media
+      - ${ENCORE_MEDIA_VOLUME:-${ENCORE_HOME:-../.encore}/media}:/app/media
       # Model + tool cache, kept OUT of the writable layer so it survives `docker rm`. NAMED rather than a
       # bind path on purpose: Docker initialises a named volume from the image's own $XDG_CACHE_HOME so it
       # inherits the worker's ownership, whereas a fresh bind directory arrives root-owned and unwritable.

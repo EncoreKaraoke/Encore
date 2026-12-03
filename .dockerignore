@@ -6,6 +6,7 @@
 **/.svelte-kit
 **/build
 **/dist
+.encore
 data
 media
 *.sqlite*
