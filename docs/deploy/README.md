@@ -24,8 +24,9 @@ docker compose -f docker/compose.yaml -f docker/compose.<target>.yaml \
 Storage paths are deliberately **not** set in an override. They stay in `docker/.env`, beside the compose
 file (`ENCORE_HOME` for the one state folder, default the repo's `.encore/`, or `ENCORE_DATA_VOLUME` and
 `ENCORE_MEDIA_VOLUME` to split it), because they are a property of the host's disks rather than of its
-accelerator. Use **absolute** paths: under a bare `docker compose` a relative one resolves against `docker/`,
-Compose's project directory, while `./dev.sh compose` resolves a relative `ENCORE_HOME` against the repo root.
+accelerator. Use **absolute** paths: under a bare `docker compose` a relative one works only as `./…`, resolved
+against `docker/` (Compose's project directory), and a bare `foo/…` is refused as an unknown volume, while
+`./dev.sh compose` resolves a relative `ENCORE_HOME` against the repo root.
 
 State now lives in `.encore/`; move an old `data/` and `media/` there by hand if you have one.
 
