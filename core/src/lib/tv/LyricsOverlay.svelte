@@ -859,7 +859,10 @@
 			color: var(--reel-ahead);
 		}
 		.word.active::after {
+			/* Empty alt text: the copy is paint only, so a screen reader reads the word once. The first line is the
+			   fallback for an engine without alt text. */
 			content: attr(data-w);
+			content: attr(data-w) / '';
 			position: absolute;
 			top: 0;
 			left: 0;

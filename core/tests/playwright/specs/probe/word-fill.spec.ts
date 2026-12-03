@@ -98,13 +98,28 @@ test('P47 · half-way through a word the fill is half, a pause holds it, a seek 
 		return {
 			copy: after.content,
 			clip: after.clipPath,
+			p: Number((el as HTMLElement).style.getPropertyValue('--p')),
 			filter: cs.filter,
 			edge: [cs.getPropertyValue('-webkit-text-stroke-color'), cs.textShadow, cs.color],
 			neighbour: ns && [ns.getPropertyValue('-webkit-text-stroke-color'), ns.textShadow, ns.color]
 		};
 	});
-	expect(paint.copy, 'the active word paints a sung copy of itself').toBe(`"${held.word}"`);
-	expect(paint.clip, 'clipped to the sung part').toContain('inset(');
+	// The clip's right inset is the unsung part, `(1 - --p)` of the word, so a clip that ignores `--p` fails here.
+	const right = Number(/inset\(\s*\S+\s+(?:calc\()?(-?[\d.]+)%/.exec(paint.clip)?.[1]);
+	expect(right, `the clip's right inset, from ${paint.clip}`).toBeCloseTo((1 - paint.p) * 100, 0);
+	// The copy is paint only: the word's accessible text is its own, once (#1824).
+	const cdp = await tv.context().newCDPSession(tv);
+	await cdp.send('DOM.getDocument', { depth: -1 });
+	const { nodeId } = await cdp.send('DOM.querySelector', {
+		nodeId: (await cdp.send('DOM.getDocument')).root.nodeId,
+		selector: '.lyrics .row.current .word.active'
+	});
+	const { nodes } = await cdp.send('Accessibility.queryAXTree', { nodeId, role: 'StaticText' });
+	expect(
+		nodes.map((n) => n.name?.value),
+		'the active word reads once'
+	).toEqual([held.word]);
+	expect(paint.copy, 'the active word paints a sung copy of itself, with empty alt text').toBe(`"${held.word}" / ""`);
 	expect(paint.filter, 'no filter on the filling word').toBe('none');
 	if (paint.neighbour)
 		expect(paint.edge, 'the same outline, shadow and ink as an unsung word').toEqual(paint.neighbour);
