@@ -288,9 +288,10 @@ test('#1299 an Undo to words that end before the playhead lands mid-song, at the
 	await startSampling(tv);
 	await change(phone, '/api/lyrics-edit/undo', mediaId);
 	const undoneAt = await position();
-	// Main held this Undo until the song ended, 30 s on: here it lands at the fix's next gap, inside a line or two.
-	await expect(tv.locator(SEL.lyricsRow, { hasText: 'fixed' })).toHaveCount(0, { timeout: 5_000 });
-	expect(await position(), 'the Undo waited for the song').toBeLessThan(undoneAt + 5);
+	// Main held this Undo until the song ended, 30 s on. Here it lands at the next gap, or on a slow TV that paints over
+	// short gaps, within the 10 s fallback (FIX_WAIT_MAX_MS) and a line, as docs/FRONTEND.md#lyrics-fixes says (#2222).
+	await expect(tv.locator(SEL.lyricsRow, { hasText: 'fixed' })).toHaveCount(0, { timeout: 12_000 });
+	expect(await position(), 'the Undo waited for the song').toBeLessThan(undoneAt + 12);
 	// The automatic words are back, their last line held as the current row, and the page shifted nothing.
 	await expect(tv.locator(SEL.lyricsRowCurrent)).toBeAttached();
 	await tv.waitForTimeout(1_000);
