@@ -30,7 +30,9 @@
 			<span class="t">{formatRemainingAscii(elapsedSec, durationSec)}</span>
 		</span>
 	{:else if style === 'corner'}
-		<div class={['topbar', { 'under-card': underCard }]}><i class={{ stepped }} style="transform:scaleX({progress})"></i></div>
+		<div class={['topbar', { 'under-card': underCard }]}>
+			<i class={{ stepped }} style="transform:scaleX({progress})"></i>
+		</div>
 		<!-- Top-LEFT, because top-right is the connection dot / Up-next / fullscreen column and the bottom is the
 		     lower-third's. -->
 		<div class={['pill', { 'under-card': underCard }]}>
