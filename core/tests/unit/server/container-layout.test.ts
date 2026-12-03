@@ -109,7 +109,9 @@ const CONTAINER_OWNED: Record<'core' | 'worker', string[]> = {
 		'ENCORE_DEV_HARNESS',
 		'ENCORE_UNSERVABLE_TTL_MS', // a probe's knob (worker-hub.ts): it shortens the TTL so ui:review can film what follows
 		'ENCORE_TEST_INTERFACES', // a probe's knob (public-origin.ts): a fake interface list for a core with no LAN
-		'ENCORE_TEST_BROWSE_SYNC_HOLD' // a probe's knob (app.ts): holds the boot browse sync until a release file appears
+		'ENCORE_TEST_BROWSE_SYNC_HOLD', // a probe's knob (app.ts): holds the boot browse sync until a release file appears
+		'ENCORE_FIXTURES', // dev only (fixture-db.ts): the box must never turn fixtures on
+		'NODE_ENV' // db:reset's refusal (reset.ts), a dev command the box never runs
 	],
 	worker: [
 		'ENCORE_MEDIA_DIR',

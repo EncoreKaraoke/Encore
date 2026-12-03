@@ -56,7 +56,8 @@ CREATE TABLE `job_attempts` (
 	`demucs_jobs` integer,
 	`asr_compute` text,
 	`hand_set` text,
-	`vad_threads` integer
+	`vad_threads` integer,
+	`warm_separator` integer
 );
 --> statement-breakpoint
 CREATE INDEX `job_attempts_media_idx` ON `job_attempts` (`media_id`,`enqueued_at`);--> statement-breakpoint
@@ -189,6 +190,7 @@ CREATE TABLE `person_logins` (
 	`locked_until` integer,
 	`reset_code_hash` text,
 	`reset_expires_at` integer,
+	`admin` integer DEFAULT false NOT NULL,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL
 );
