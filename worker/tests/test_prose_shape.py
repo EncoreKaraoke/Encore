@@ -71,7 +71,7 @@ BLOCK_KEY = "<block>"
 #: claiming headroom it has not got sends the next wave to raise a number (docs/arch/05-worker.md §12).
 TIGHTEST = {
     "module": "encore_worker/adapters/audiosep.py",
-    "def": "encore_worker/adapters/cli.py",
+    "def": "encore_worker/adapters/ffprobe.py",
     "comment": "encore_worker/__main__.py",
     "attribute": "encore_worker/adapters/ml.py",
     "block": "forced-alignment/e2e.py",

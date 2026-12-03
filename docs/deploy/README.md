@@ -172,7 +172,7 @@ Two consequences, both easy to get backwards:
   broken. Verify from the host that will actually run the worker — a residential connection and a
   datacenter one get different answers.
 - The format selector's final fallback is what keeps such a host working at all. The new worker asks for
-  `-f bestaudio/best` (`audio_argv` in `worker/encore_worker/adapters/cli.py`), and the trailing `best`
+  `-f bestaudio/best` (`audio_argv` in `worker/encore_worker/adapters/ytdlp.py`), and the trailing `best`
   is that fallback: every `bestaudio` branch misses format 18.
 
 ## `audio-separator` now installs everywhere, including Apple Silicon

@@ -15,7 +15,7 @@ import pytest
 
 from encore_worker import __main__ as wm
 from encore_worker.__main__ import _ReporterFor
-from encore_worker.adapters import cli
+from encore_worker.adapters import cli, ytdlp
 from encore_worker.adapters.separate import Stems
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
 from encore_worker.host.config import Config
@@ -154,7 +154,7 @@ async def test_a_hung_download_fails_the_job_within_a_minute_not_three_hours(
     fake = tmp_path / "yt-dlp"
     fake.write_text("#!/bin/sh\necho '[youtube] Extracting URL'\nsleep 300\n")
     fake.chmod(0o755)
-    monkeypatch.setattr(cli, "YTDLP_IDLE_SEC", 1.0)
+    monkeypatch.setattr(ytdlp, "YTDLP_IDLE_SEC", 1.0)
 
     async def step(a: f.Assign, job: JobRef, *_: object) -> f.Complete:
         path = await asyncio.to_thread(cli.YtDlpAudio(str(fake)).fetch, "https://x.test/v", str(tmp_path))

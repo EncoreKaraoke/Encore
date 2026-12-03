@@ -20,7 +20,7 @@ from typing import Any
 
 import pytest
 
-from encore_worker.adapters import cli
+from encore_worker.adapters import cli, proc, ytdlp
 from encore_worker.adapters.cli import (
     audio_argv,
     caption_argv,
@@ -239,7 +239,7 @@ def test_a_stopped_caption_run_is_not_logged_as_an_exit(
         (tmp_path / "captions.en.vtt").write_text(VTT)
         raise cli.ToolFailed(argv, -1, "cancelled")
 
-    monkeypatch.setattr(cli, "run", cancelled)
+    monkeypatch.setattr(ytdlp, "run", cancelled)
     assert cli.YtDlpCaptions("yt-dlp").fetch("u", str(tmp_path), automatic=True)
     logged = capsys.readouterr().out
     assert "yt-dlp was stopped after writing captions.en.vtt" in logged and "exited" not in logged
@@ -667,7 +667,7 @@ def test_every_yt_dlp_call_carries_the_silence_allowance(
 ) -> None:
     """A minute: yt-dlp prints progress many times a second, so 60 s without a line is a hang."""
     assert cli.YTDLP_IDLE_SEC == 60.0
-    calls = _record_run(monkeypatch, cli)
+    calls = _record_run(monkeypatch, ytdlp)
     (tmp_path / "original.webm").write_bytes(b"x")
     cli.YtDlpAudio("yt-dlp").fetch("u", str(tmp_path))
     cli.YtDlpCaptions("yt-dlp").fetch("u", str(tmp_path), automatic=True)
@@ -735,7 +735,7 @@ def test_a_killed_runs_slot_is_held_until_its_whole_group_is_gone(monkeypatch: p
     """The child is reaped before its own children have died (CI saw it): the token must stay busy, and `run`
     must not return, while the group has a live member. The group check is faked, so no timing decides it."""
     gone_at = [float("inf")]
-    monkeypatch.setattr(cli, "_group_alive", lambda pgid: time.monotonic() < gone_at[0])
+    monkeypatch.setattr(proc, "_group_alive", lambda pgid: time.monotonic() < gone_at[0])
     token = cli.CancelToken()
     thread, returned = _cancelled_run(token, "sleep 30")
     time.sleep(0.2)
@@ -749,8 +749,8 @@ def test_a_killed_runs_slot_is_held_until_its_whole_group_is_gone(monkeypatch: p
 
 def test_the_wait_for_a_group_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
     """A group that never empties to the check (an un-inspectable box) still lets the slot go at the bound."""
-    monkeypatch.setattr(cli, "_group_alive", lambda pgid: True)
-    monkeypatch.setattr(cli, "_GROUP_GONE_SEC", 0.8)
+    monkeypatch.setattr(proc, "_group_alive", lambda pgid: True)
+    monkeypatch.setattr(proc, "_GROUP_GONE_SEC", 0.8)
     token = cli.CancelToken()
     thread, returned = _cancelled_run(token, "sleep 30")
     time.sleep(0.2)
@@ -788,7 +788,7 @@ def _kill_escaped(pidfile: Path) -> None:
 def test_a_sink_fault_holds_the_slot_until_the_group_is_gone(monkeypatch: pytest.MonkeyPatch) -> None:
     """A sink fault kills the group like a cancel does, so it must wait for the group the same way."""
     gone_at = [float("inf")]
-    monkeypatch.setattr(cli, "_group_alive", lambda pgid: time.monotonic() < gone_at[0])
+    monkeypatch.setattr(proc, "_group_alive", lambda pgid: time.monotonic() < gone_at[0])
     token = cli.CancelToken()
     returned: list[float] = []
 
@@ -813,7 +813,7 @@ def test_a_finished_run_has_read_every_line_before_it_returns(monkeypatch: pytes
     """The child is reaped before the reader has the last lines: those carry the final figure and ffmpeg's
     report, so `run` must not return until the reader has them. A sink slower than the kill grace holds the
     reader back, so only a full drain passes."""
-    monkeypatch.setattr(cli, "_GROUP_GONE_SEC", 0.05)
+    monkeypatch.setattr(proc, "_GROUP_GONE_SEC", 0.05)
     seen: list[int] = []
 
     def sink(pct: int) -> None:
@@ -850,7 +850,7 @@ def test_a_cancel_after_the_child_exits_is_not_held_by_a_descendant(tmp_path: Pa
 def test_a_killed_run_reports_no_more_progress(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A descendant that outlives the kill and prints a figure, before `run` returns or after, must not move a
     job that is over."""
-    monkeypatch.setattr(cli, "_GROUP_GONE_SEC", 0.3)
+    monkeypatch.setattr(proc, "_GROUP_GONE_SEC", 0.3)
     pidfile = tmp_path / "escaped"
     token = cli.CancelToken()
     calls: list[int] = []
