@@ -1,0 +1,398 @@
+{
+	"at": "finale",
+	"label": "Sam sings the last song of the night",
+	"snapshot": {
+		"room": {
+			"code": "PINE42",
+			"name": "Alex's living room",
+			"phase": "late",
+			"lastCall": true,
+			"started": true,
+			"cap": 20,
+			"host": {
+				"by": {
+					"singerId": "alex"
+				},
+				"since": "2026-12-05T22:35:00.000Z",
+				"locks": [
+					"skip"
+				],
+				"all": false
+			},
+			"boxAdmin": {
+				"firstName": "Ruth"
+			}
+		},
+		"me": {
+			"singerId": "sam",
+			"name": "Sam",
+			"slot": 2,
+			"isHost": false,
+			"isAdmin": false,
+			"capabilities": {
+				"playback": "yes",
+				"skip": "locked",
+				"line": "yes",
+				"people": "yes",
+				"screens": "yes",
+				"settings": "yes",
+				"crates": "yes",
+				"phases": "yes",
+				"night": "yes"
+			},
+			"kept": false,
+			"hasLogin": false
+		},
+		"people": [
+			{
+				"id": "alex",
+				"name": "Alex",
+				"firstName": "Alex",
+				"slot": 1,
+				"here": true,
+				"away": false,
+				"isHost": true,
+				"joinedAt": "2026-12-05T19:00:00.000Z",
+				"sungTonight": 0
+			},
+			{
+				"id": "theo",
+				"name": "Theo",
+				"firstName": "Theo",
+				"slot": 3,
+				"here": true,
+				"away": false,
+				"isHost": false,
+				"joinedAt": "2026-12-05T20:00:00.000Z",
+				"sungTonight": 1
+			},
+			{
+				"id": "jo",
+				"name": "Jo",
+				"firstName": "Jo",
+				"slot": 4,
+				"here": true,
+				"away": false,
+				"isHost": false,
+				"joinedAt": "2026-12-05T20:00:00.000Z",
+				"sungTonight": 2
+			},
+			{
+				"id": "priya",
+				"name": "Priya",
+				"firstName": "Priya",
+				"slot": 5,
+				"here": true,
+				"away": false,
+				"isHost": false,
+				"joinedAt": "2026-12-05T20:00:00.000Z",
+				"sungTonight": 2
+			},
+			{
+				"id": "mina",
+				"name": "Mina",
+				"firstName": "Mina",
+				"slot": 6,
+				"here": true,
+				"away": false,
+				"isHost": false,
+				"joinedAt": "2026-12-05T20:00:00.000Z",
+				"sungTonight": 2
+			},
+			{
+				"id": "kai",
+				"name": "Kai",
+				"firstName": "Kai",
+				"slot": 8,
+				"here": true,
+				"away": false,
+				"isHost": false,
+				"joinedAt": "2026-12-05T20:00:00.000Z",
+				"sungTonight": 2
+			},
+			{
+				"id": "ruth",
+				"name": "Ruth",
+				"firstName": "Ruth",
+				"slot": 9,
+				"here": true,
+				"away": false,
+				"isHost": false,
+				"joinedAt": "2026-12-05T20:00:00.000Z",
+				"sungTonight": 1
+			},
+			{
+				"id": "sam",
+				"name": "Sam",
+				"firstName": "Sam",
+				"slot": 2,
+				"here": true,
+				"away": false,
+				"isHost": false,
+				"joinedAt": "2026-12-05T22:00:00.000Z",
+				"sungTonight": 0
+			}
+		],
+		"turns": [],
+		"now": {
+			"turnId": "turn-sam-valerie",
+			"singer": {
+				"singerId": "sam"
+			},
+			"partner": null,
+			"songId": "valerie",
+			"state": "playing",
+			"startedAt": "2026-12-06T01:05:00.000Z",
+			"positionSec": 0,
+			"positionAt": "2026-12-06T01:05:00.000Z",
+			"durationSec": 233,
+			"keyShift": 0,
+			"guideLevel": 0.35,
+			"lyricsUrl": null,
+			"canKey": true
+		},
+		"songs": [
+			{
+				"id": "valerie",
+				"title": "Valerie",
+				"artist": "Amy Winehouse",
+				"year": 2007,
+				"durationSec": 233,
+				"state": "ready",
+				"duet": false,
+				"signColour": "orange",
+				"tags": []
+			},
+			{
+				"id": "girls-fun",
+				"title": "Girls Just Want to Have Fun",
+				"artist": "Cyndi Lauper",
+				"year": 1983,
+				"durationSec": 238,
+				"state": "ready",
+				"duet": false,
+				"signColour": "lilac",
+				"tags": []
+			},
+			{
+				"id": "wannabe",
+				"title": "Wannabe",
+				"artist": "Spice Girls",
+				"year": 1996,
+				"durationSec": 173,
+				"state": "ready",
+				"duet": false,
+				"signColour": "cyan",
+				"tags": []
+			},
+			{
+				"id": "take-on-me",
+				"title": "Take On Me",
+				"artist": "a-ha",
+				"year": 1985,
+				"durationSec": 228,
+				"state": "ready",
+				"duet": false,
+				"signColour": "orange",
+				"tags": []
+			},
+			{
+				"id": "sweet-child",
+				"title": "Sweet Child O' Mine",
+				"artist": "Guns N' Roses",
+				"year": 1987,
+				"durationSec": 356,
+				"state": "ready",
+				"duet": false,
+				"signColour": "pink",
+				"tags": []
+			},
+			{
+				"id": "jolene",
+				"title": "Jolene",
+				"artist": "Dolly Parton",
+				"year": 1973,
+				"durationSec": 161,
+				"state": "ready",
+				"duet": false,
+				"signColour": "cyan",
+				"tags": []
+			},
+			{
+				"id": "mr-brightside",
+				"title": "Mr Brightside",
+				"artist": "The Killers",
+				"year": 2004,
+				"durationSec": 222,
+				"state": "ready",
+				"duet": false,
+				"signColour": "cyan",
+				"tags": []
+			},
+			{
+				"id": "dancing-queen",
+				"title": "Dancing Queen",
+				"artist": "ABBA",
+				"year": 1976,
+				"durationSec": 231,
+				"state": "ready",
+				"duet": false,
+				"signColour": "pink",
+				"tags": []
+			},
+			{
+				"id": "shallow",
+				"title": "Shallow",
+				"artist": "Lady Gaga & Bradley Cooper",
+				"year": 2018,
+				"durationSec": 216,
+				"state": "ready",
+				"duet": true,
+				"signColour": "lilac",
+				"tags": []
+			},
+			{
+				"id": "wonderwall",
+				"title": "Wonderwall",
+				"artist": "Oasis",
+				"year": 1995,
+				"durationSec": 258,
+				"state": "ready",
+				"duet": false,
+				"signColour": "pink",
+				"tags": []
+			}
+		],
+		"cheers": {
+			"people": 1,
+			"cheering": [
+				"jo"
+			],
+			"recent": []
+		},
+		"tv": {
+			"status": "ok"
+		},
+		"recap": {
+			"songs": 9,
+			"singers": 6,
+			"people": 8,
+			"cheers": 49,
+			"loud": {
+				"turnId": "turn-theo-mr-brightside",
+				"songId": "mr-brightside",
+				"singer": {
+					"singerId": "theo"
+				},
+				"cheers": 7
+			},
+			"duets": [
+				{
+					"songId": "shallow",
+					"singer": {
+						"singerId": "priya"
+					},
+					"partner": {
+						"singerId": "mina"
+					},
+					"cheers": 6
+				}
+			],
+			"firsts": [
+				{
+					"singerId": "ruth"
+				}
+			],
+			"privateCount": 0
+		}
+	},
+	"sung": [
+		{
+			"turnId": "turn-priya-girls-fun",
+			"singer": {
+				"singerId": "priya"
+			},
+			"partner": null,
+			"songId": "girls-fun",
+			"cheers": 4
+		},
+		{
+			"turnId": "turn-jo-wannabe",
+			"singer": {
+				"singerId": "jo"
+			},
+			"partner": null,
+			"songId": "wannabe",
+			"cheers": 5
+		},
+		{
+			"turnId": "turn-mina-take-on-me",
+			"singer": {
+				"singerId": "mina"
+			},
+			"partner": null,
+			"songId": "take-on-me",
+			"cheers": 6
+		},
+		{
+			"turnId": "turn-kai-sweet-child",
+			"singer": {
+				"singerId": "kai"
+			},
+			"partner": null,
+			"songId": "sweet-child",
+			"cheers": 5
+		},
+		{
+			"turnId": "turn-ruth-jolene",
+			"singer": {
+				"singerId": "ruth"
+			},
+			"partner": null,
+			"songId": "jolene",
+			"cheers": 6
+		},
+		{
+			"turnId": "turn-theo-mr-brightside",
+			"singer": {
+				"singerId": "theo"
+			},
+			"partner": null,
+			"songId": "mr-brightside",
+			"cheers": 7
+		},
+		{
+			"turnId": "turn-jo-dancing-queen",
+			"singer": {
+				"singerId": "jo"
+			},
+			"partner": null,
+			"songId": "dancing-queen",
+			"cheers": 5,
+			"skippedBy": {
+				"singerId": "sam"
+			}
+		},
+		{
+			"turnId": "turn-priya-shallow",
+			"singer": {
+				"singerId": "priya"
+			},
+			"partner": {
+				"singerId": "mina"
+			},
+			"songId": "shallow",
+			"cheers": 6
+		},
+		{
+			"turnId": "turn-kai-wonderwall",
+			"singer": {
+				"singerId": "kai"
+			},
+			"partner": null,
+			"songId": "wonderwall",
+			"cheers": 5
+		}
+	],
+	"making": []
+}

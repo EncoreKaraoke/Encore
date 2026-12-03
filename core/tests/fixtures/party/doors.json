@@ -1,0 +1,55 @@
+{
+	"at": "doors",
+	"label": "7 pm: Alex switches on the TV",
+	"snapshot": {
+		"room": {
+			"code": "PINE42",
+			"name": "Alex's living room",
+			"phase": "warmup",
+			"lastCall": false,
+			"started": true,
+			"cap": 20,
+			"host": null,
+			"boxAdmin": {
+				"firstName": "Ruth"
+			}
+		},
+		"me": null,
+		"people": [
+			{
+				"id": "alex",
+				"name": "Alex",
+				"firstName": "Alex",
+				"slot": 1,
+				"here": true,
+				"away": false,
+				"isHost": false,
+				"joinedAt": "2026-12-05T19:00:00.000Z",
+				"sungTonight": 0
+			}
+		],
+		"turns": [],
+		"now": null,
+		"songs": [],
+		"cheers": {
+			"people": 0,
+			"cheering": [],
+			"recent": []
+		},
+		"tv": {
+			"status": "ok"
+		},
+		"recap": {
+			"songs": 0,
+			"singers": 0,
+			"people": 1,
+			"cheers": 0,
+			"loud": null,
+			"duets": [],
+			"firsts": [],
+			"privateCount": 0
+		}
+	},
+	"sung": [],
+	"making": []
+}
