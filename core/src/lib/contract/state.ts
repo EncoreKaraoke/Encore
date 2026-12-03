@@ -1,0 +1,421 @@
+// The redesign's room state on the wire: snapshots and deltas for phones, the TV and Admin (03 D-01 and the
+// D-items it names). Types only.
+
+import type { ReactionKind } from './ops';
+import type { HostState, MyHostInvite, PersonRef, RoomControl } from './roles';
+
+export type Slot = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type Phase = 'warmup' | 'peak' | 'late';
+export type SongState = 'ready' | 'prep' | 'cant' | 'held';
+export type TurnStatus = 'queued' | 'preparing' | 'held' | 'failed' | 'picking';
+
+// shortcut: Song and Person carry only the fields 01 §4.2's views read; D-36 and D-20 fill in the rest.
+export interface Song {
+	id: string;
+	title: string;
+	artist: string;
+	year?: number;
+	durationSec: number;
+	state: SongState;
+	duet: boolean;
+	hasGuide: boolean;
+}
+
+export interface Person {
+	singerId: string;
+	personId?: string;
+	name: string;
+	firstName: string;
+	slot: Slot;
+	here: boolean;
+	away: boolean;
+	isHost: boolean;
+	joinedAt: string;
+	awaySince?: string;
+	sungTonight: number;
+}
+
+export interface Turn {
+	id: string;
+	singer: PersonRef;
+	partner: PersonRef | null;
+	duet: null | { state: 'invited' | 'open' | 'joined'; to?: string; expiresAt?: string };
+	songId: string;
+	status: TurnStatus;
+	place: number | null;
+	etaMin: number | null;
+	/** True for the singer and for a partner whose duet is 'joined'. */
+	mine: boolean;
+	keyShift: number;
+	guideLevel: number;
+	ready: boolean;
+	retries: number;
+	/** Stepped out of the line: keeps its song, not in the line order. */
+	out: boolean;
+	round: 1 | 2 | 3 | 4 | 5;
+}
+
+export interface BeatData {
+	bpm: number | null;
+	onsetsMs: number[];
+	energy: number[];
+}
+
+export interface Now {
+	turnId: string;
+	singer: PersonRef;
+	partner: PersonRef | null;
+	songId: string;
+	state: 'intro' | 'playing' | 'paused' | 'instrumental' | 'failed';
+	startedAt: string | null;
+	positionSec: number;
+	/** Server time anchor for `positionSec`. */
+	positionAt: string;
+	durationSec: number;
+	pausedBy?: PersonRef;
+	keyShift: number;
+	guideLevel: number | null;
+	beat?: BeatData;
+	lyricsUrl: string | null;
+	canKey: boolean;
+}
+
+export interface ReactionBurst {
+	kind: ReactionKind;
+	by: PersonRef;
+	at: string;
+}
+
+export interface Check {
+	id: 'tv' | 'sound' | 'join' | 'make' | 'space' | 'screens' | 'test';
+	name: string;
+	state: 'ready' | 'not-ready' | 'needs-you' | 'checking';
+	line: string;
+	details?: string;
+	fix?: {
+		label: string;
+		action: 'tv.pair' | 'sound.test' | 'sound.heard' | 'test.play' | 'join.show-qr' | 'admin.ask' | 'screens.fix';
+	};
+	box: boolean;
+	hiddenForRoom?: { by: PersonRef; at: string };
+	askedAdmin?: { by: PersonRef; at: string };
+	lastChecked: string;
+}
+
+export interface Screen {
+	id: string;
+	name: string | null;
+	main: boolean;
+	shows: 'all' | 'board' | 'words';
+	sync: 'ok' | 'behind' | 'syncing';
+	behindSec?: number;
+	status: 'ok' | 'reconnecting' | 'not-connected' | 'removed';
+	removedBy?: PersonRef;
+	joinedAt: string;
+}
+
+export interface TvLyricsSettings {
+	style: 'fill' | 'bounce' | 'line';
+	size: 'big' | 'bigger' | 'huge';
+	font: 'sign' | 'plain';
+	caps: 'as' | 'caps';
+	lines: '0' | '1' | '2';
+	nudge: number;
+}
+
+export interface TvOnScreenSettings {
+	progress: boolean;
+	next: 'end' | 'always' | 'off';
+	cheers: boolean;
+	qr: 'between' | 'always' | 'off';
+	code: boolean;
+}
+
+export interface RoomSettings {
+	queueOrder: 'fair' | 'fcfs' | 'shuffle' | 'least-recently-sung' | 'manual';
+	whoCanSkip: 'everyone' | 'singer';
+	songsPerGuest: 3 | 5 | null;
+	presenceGraceMinutes: number;
+	audioOutput: 'tv' | 'soundbar' | 'box';
+	guideLevelDefault: number;
+	songIntro: 'short' | 'full';
+	phasePeakAt: number;
+	phaseLateAt: number;
+	autoStartSec: number;
+	tvLyrics: TvLyricsSettings;
+	tvBehind: 'beat' | 'one' | 'viz';
+	tvDimLate: boolean;
+	tvOnScreen: TvOnScreenSettings;
+}
+
+export interface PhasePending {
+	to: Phase;
+	askedAt: string;
+	switchesAt: string;
+	askedOf: PersonRef;
+}
+
+export interface EndAfterState {
+	turnId: string;
+	by: PersonRef;
+	at: string;
+}
+
+export interface EndedState {
+	at: string;
+	undoUntil: string;
+	by: PersonRef;
+}
+
+export interface RoomView {
+	id: string;
+	code: string;
+	name: string;
+	phase: Phase;
+	phaseSince: string;
+	lastCall: boolean;
+	settings: RoomSettings;
+	host: HostState | null;
+	cap: number;
+	boxWarnings: { id: string; key: string }[];
+	checks: Check[];
+	featuredCrateId: string | null;
+	cratesRev: number;
+	screens: Screen[];
+	boxAdmin?: { firstName: string };
+	started: boolean;
+	phasePending?: PhasePending | null;
+	ended?: EndedState;
+	endAfter?: EndAfterState | null;
+}
+
+export interface MyPerformanceTonight {
+	songId: string;
+	cheers: number;
+	partner?: PersonRef;
+}
+
+export interface MeView {
+	singerId: string;
+	personId?: string;
+	name: string;
+	slot: Slot;
+	isHost: boolean;
+	isAdmin: boolean;
+	capabilities: Record<RoomControl, 'yes' | 'locked'>;
+	kept: boolean;
+	hasLogin: boolean;
+	hostInvite?: MyHostInvite;
+	tonight: MyPerformanceTonight[];
+}
+
+export interface RecapTotals {
+	songs: number;
+	singers: number;
+	people: number;
+	/** People, summed per song. */
+	cheers: number;
+	loud: { turnId: string; songId: string; singer: PersonRef; partner?: PersonRef; cheers: number } | null;
+	duets: { songId: string; singer: PersonRef; partner: PersonRef; cheers: number }[];
+	firsts: PersonRef[];
+	/** People who opted out are counted, never named. */
+	privateCount: number;
+}
+
+export type TvStatus = 'ok' | 'reconnecting' | 'none';
+
+export interface Cheers {
+	people: number;
+	cheering: string[];
+	recent: ReactionBurst[];
+}
+
+export interface RoomSnapshot {
+	room: RoomView;
+	me: MeView;
+	people: Person[];
+	/** Queued turns in line order. */
+	turns: Turn[];
+	now: Now | null;
+	/** Every song referenced above, and only those. */
+	songs: Song[];
+	cheers: Cheers;
+	tv: { status: TvStatus };
+	recap: RecapTotals;
+}
+
+export type Delta =
+	| { type: 'turn.upsert'; turn: Turn }
+	| { type: 'turn.remove'; id: string }
+	| { type: 'line.order'; ids: string[] }
+	| { type: 'person.upsert'; person: Person }
+	| { type: 'person.remove'; id: string }
+	| { type: 'song.upsert'; song: Song }
+	| { type: 'playback'; now: Now | null }
+	| ({ type: 'cheers' } & Cheers)
+	| { type: 'room.patch'; patch: Partial<RoomView> }
+	| { type: 'me.patch'; patch: Partial<MeView> }
+	| { type: 'tv.status'; status: TvStatus }
+	| { type: 'recap'; recap: RecapTotals }
+	| { type: 'turn.you-up'; turnId: string }
+	| { type: 'room.removed-you'; by: PersonRef }
+	| ({ type: 'room.ended' } & EndedState);
+
+export type TvExtraKey = 'beat-visualizer' | 'glow-flicker' | 'dense-cheers' | 'phase-crossfade' | 'music-video-bg';
+
+export type TvScene =
+	| 'attract'
+	| 'waiting'
+	| 'lobby'
+	| 'intro'
+	| 'singing'
+	| 'making'
+	| 'test'
+	| 'phase'
+	| 'featured'
+	| 'so-far'
+	| 'finale'
+	| 'tap-for-sound';
+
+export interface TvNotice {
+	id: string;
+	key: string;
+	by?: PersonRef;
+	what?: string;
+	at: string;
+	expiresAt: string;
+}
+
+// shortcut: 03 names TvTurn and TvTicker without fields; these are the minimum the TV line and ticker need,
+// to be completed by D-47.
+export interface TvTurn {
+	id: string;
+	singer: PersonRef;
+	partner: PersonRef | null;
+	songId: string;
+	place: number | null;
+	lastSong?: boolean;
+}
+export interface TvTicker {
+	key: string;
+	by?: PersonRef;
+	songId?: string;
+}
+
+export interface TvSnapshot {
+	screen: { id: string; role: 'main' | 'board' | 'words'; status: 'ok' | 'removed' | 'too-many' };
+	room: {
+		code: string;
+		previousCode?: string;
+		qrSvg: string;
+		joinUrl: string;
+		address: string;
+		phase: Phase;
+		lastCall: boolean;
+		started: boolean;
+		full: boolean;
+		cap: number;
+	};
+	scene: TvScene;
+	here: { count: number; newest: PersonRef[]; host?: { by: PersonRef; locks: RoomControl[] } };
+	/** Only people the TV shows. */
+	people: Record<string, { firstName: string; slot: Slot }>;
+	line: { turns: TvTurn[]; more: number };
+	now: (Now & { lyricsUrl: string; audio: { stemsUrl: string; guideUrl?: string }; beat?: BeatData }) | null;
+	nextUp: TvTurn | null;
+	ideas: Song[];
+	ticker: TvTicker[];
+	featuredCrate?: { id: string; name: string; songs: Song[] };
+	notices: TvNotice[];
+	boxWarnings: { id: string; key: string }[];
+	recap?: RecapTotals;
+	making?: {
+		songId: string;
+		for: PersonRef;
+		steps: { name: string; state: 'done' | 'working' | 'next' }[];
+		pct: number;
+	};
+	extras: Partial<Record<TvExtraKey, boolean>>;
+}
+
+export type JobType = 'fetch' | 'stems' | 'align';
+export type JobKind = JobType | 'stems-upgrade' | 'stems-remake' | 'align-remake';
+
+export interface JobBrief {
+	jobId: string;
+	mediaId: string;
+	title: string;
+	kind: JobKind;
+	status: 'running' | 'queued';
+	workerId: string | null;
+	stage: string | null;
+	pct: number | null;
+	since: string;
+	for: PersonRef | null;
+	forName?: string;
+	finishesThenStops?: boolean;
+}
+
+export interface WaitingJob extends JobBrief {
+	why: 'no-worker' | 'busy' | 'model-missing' | 'held';
+	whyText?: string;
+}
+
+export interface NeedsYouItem {
+	id: string;
+	level: 'no' | 'warn' | 'info';
+	kind:
+		| 'no-worker'
+		| 'blocked'
+		| 'worker-offline'
+		| 'worker-offline-many'
+		| 'model-missing'
+		| 'storage-low'
+		| 'plain-http'
+		| 'failed-song'
+		| 'ask'
+		| 'reports'
+		| 'tv-extra-off';
+	checkId?: 'make' | 'space' | 'join';
+	params: Record<string, string | number>;
+	at: string;
+	seen?: boolean;
+}
+
+// shortcut: Worker (D-15), AttemptRow (D-46) and the TV-extras catalogue (D-48) are typed by their own items.
+export interface AdminSnapshot {
+	session: { until: string; via: 'key' | 'login'; name?: string };
+	box: { version: string; joinUrl: string; https: boolean; adminName: string };
+	workers: unknown[];
+	blocked: JobType[];
+	queue: { running: JobBrief[]; waiting: WaitingJob[] };
+	needsYou: NeedsYouItem[];
+	hidden: {
+		checkId: 'make' | 'space' | 'join';
+		by: PersonRef;
+		byName: string;
+		role: 'host' | 'admin';
+		at: string;
+	}[];
+	storage: {
+		capGb: number | null;
+		usedGb: number;
+		freeGb: number;
+		songsRoom: number;
+		diskFreeGb: number;
+		stopGb: number;
+		low: boolean;
+	};
+	failedToday: { attempts: number; newest: unknown[] };
+	openReports: number;
+	room: {
+		id: string;
+		code: string;
+		name: string;
+		here: number;
+		cap: number;
+		host: HostState | null;
+		hostName?: string;
+	} | null;
+	tvExtras: { defs: unknown[]; state: unknown[] };
+}

@@ -32,3 +32,13 @@ export * from './presentation/player-palette';
 export * from './presentation/song-display';
 export * from './core/days-window';
 export * from './core/room-code';
+// The redesign contract (03 §1, D-01). Today's REACTIONS, ReactionKind, RoomSettings and JobType keep their
+// barrel names until D-06, D-43 and D-45 replace them; the new ones are reached through the types that use them.
+export * from './errors';
+export * from './roles';
+export * from './ops';
+export * from './state';
+export * from './socket';
+export { REACTIONS, type ReactionKind } from './core/events';
+export type { RoomSettings } from './core/settings';
+export type { JobType } from './core/types';
