@@ -107,6 +107,7 @@ const CONTAINER_OWNED: Record<'core' | 'worker', string[]> = {
 		'FFMPEG_BIN',
 		'ENCORE_MIGRATIONS_DIR',
 		'ENCORE_DEV_HARNESS',
+		'ENCORE_FIXTURES', // the dev fixture door (D-32): never compiled into the image, so never forwarded
 		'ENCORE_UNSERVABLE_TTL_MS', // a probe's knob (worker-hub.ts): it shortens the TTL so ui:review can film what follows
 		'ENCORE_TEST_INTERFACES', // a probe's knob (public-origin.ts): a fake interface list for a core with no LAN
 		'ENCORE_TEST_BROWSE_SYNC_HOLD' // a probe's knob (app.ts): holds the boot browse sync until a release file appears

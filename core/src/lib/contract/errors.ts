@@ -26,7 +26,6 @@ export type ErrorCode =
 	| 'starting'
 	| 'internal';
 
-/** @knipignore Contract surface; its first caller is the D-item that moves an endpoint onto it. */
 export interface ApiError {
 	ok: false;
 	code: ErrorCode;
@@ -34,7 +33,6 @@ export interface ApiError {
 	retryable: boolean;
 }
 
-/** @knipignore Contract surface; its first caller is the D-item that moves an endpoint onto it. */
 export interface ApiOk<T = unknown> {
 	ok: true;
 	rev?: number;

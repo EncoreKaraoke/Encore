@@ -376,3 +376,12 @@ token, not a hyphenated one, for the FTS5 reason above.
 `/harness` and `/harness/phone` are opt-in, behind `ENCORE_DEV_HARNESS=1` (`src/lib/server/dev-harness.ts`):
 they are unauthenticated pages that mint queue commands, so they are a tool you ask for rather than a surface
 that is simply there.
+
+### Fixture moments (D-32)
+
+`POST /api/dev/fixture { at, state?, overrides? }` and `?at=<moment>&state=<names>&<override>=<value>` on any page load
+a party.js moment from `tests/fixtures/party/` into an in-memory room and send its snapshot to every socket. The
+names it accepts are in `src/lib/server/dev/fixture-registry.ts`; anything else is `400 bad_request`. It needs three
+things: a build made with `ENCORE_FIXTURES=1 bun run build` (or `vite dev`), `ENCORE_FIXTURES=1` when the server
+runs, and a loopback caller. Otherwise the endpoint answers 404, or 403 from another address. The default build
+doesn't contain it, and CI fails if `build/` holds the string `/api/dev/`.
