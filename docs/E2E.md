@@ -67,6 +67,14 @@ Playwright's `webServer` serves it with `tests/parity/serve.ts` on `127.0.0.1` a
 `@font-face` rules and `--enc-font-family-sign/body` (`injectAppFonts`), and hides its Dev toggle, panel and
 device frame (`hideDevChrome`).
 
+`tests/parity/quality.ts` is the 05 §4.5 quality pass as one helper. Call `watchQuality(page)` before `goto`, then
+`expectQuality(page, opts)` (or `quality(page, opts)` for the list) at each state: JS and console errors, sideways
+scroll, clipped text, split words, tap targets (44, TV 48), contrast against the nearest solid background, singer
+colour with a name, reduced motion, the motion budget (phone 400 ms, TV 1.5 s, per iteration, except
+`[data-motion-exception]`), main action in reach, focus ring, order and sheet title, and the copy words. The caller
+picks the viewports and `setBigText(page, true)` for 130 %. `quality.spec.ts` runs it on the prototypes at `?at=theo`
+and on one fixture per check (`quality-fixtures.ts`).
+
 ## Speed gate
 
 CLAIM 9-15 hold the [speed budget](UI-TENETS.md#speed-budget) and the TV safe area. The specs are
