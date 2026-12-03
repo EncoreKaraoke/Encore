@@ -6,14 +6,10 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const BUDGET = { js: 100_000, css: 25_000 };
-const PHONE_ONLY_UI = 'dialog|alert-dialog|input-otp|toggle-group|table|chart|native-select|slider';
 const DENY = [
 	[/^src\/lib\/client\//, 'src/lib/client/**'],
 	[/^src\/lib\/admin\//, 'src/lib/admin/**'],
-	[
-		new RegExp(`^src/lib/components/ui/(${PHONE_ONLY_UI})/`),
-		`components/ui/{${PHONE_ONLY_UI.replaceAll('|', ',')}}/**`
-	],
+	[/^src\/lib\/components\/ui\//, 'components/ui/**'],
 	[/^src\/lib\/components\/enc\/sheet\//, 'components/enc/sheet/**'],
 	[/^svelte-sonner(\/|$)/, 'svelte-sonner'],
 	[/^qrcode(\/|$)/, 'qrcode'],

@@ -87,21 +87,24 @@ test('phone-only paths and the lucide barrel are caught; icons, types and lazy i
 		core(
 			[
 				"import * as Dialog from '$lib/components/ui/dialog';",
+				"import { Button } from '$lib/components/ui/button/index.js';",
 				"import { Plus } from '@lucide/svelte';",
 				"import 'qrcode';",
 				"export { sheet } from '../components/enc/sheet/Sheet.svelte';",
-				'export const a = [Dialog, Plus];'
+				'export const a = [Dialog, Button, Plus];'
 			].join('\n'),
 			{
 				extra: {
 					'src/lib/components/ui/dialog/index.ts': 'export const Root = 1;',
+					'src/lib/components/ui/button/index.ts': 'export const Button = 1;',
 					'src/lib/components/enc/sheet/Sheet.svelte': '<div></div>'
 				}
 			}
 		)
 	);
 	expect(caught.code).toBe(1);
-	expect(caught.err).toContain('src/lib/components/ui/dialog/index.ts (components/ui/');
+	expect(caught.err).toContain('src/lib/components/ui/dialog/index.ts (components/ui/**)');
+	expect(caught.err).toContain('src/lib/components/ui/button/index.ts (components/ui/**)');
 	expect(caught.err).toContain('src/lib/components/enc/sheet/Sheet.svelte (components/enc/sheet/**)');
 	expect(caught.err).toContain('@lucide/svelte (@lucide/svelte barrel)');
 	expect(caught.err).toContain('qrcode (qrcode)');
