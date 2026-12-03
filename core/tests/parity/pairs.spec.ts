@@ -15,6 +15,7 @@ import {
 	type Pair
 } from './harness';
 import { PAIRS } from './pairs';
+import { attachSemantic, attachShots, labelPair } from './report/attach';
 
 const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 
@@ -61,13 +62,18 @@ const PROTO_REGIONS: Record<string, Record<string, string>> = {};
 for (const pair of PAIRS) {
 	for (const vp of pair.viewports) {
 		const title = `${pair.screen} ${pair.name} @${vp}`;
+		// QA-07: both tests of this pair share one report section.
+		const { screen, name, mode, proto: protoRoute, app } = pair;
+		const reportLabel = { screen, name, viewport: vp, mode, proto: protoRoute, app };
 
-		test(`proto ${title}`, async ({ page }) => {
+		test(`proto ${title}`, async ({ page }, info) => {
+			labelPair(info, reportLabel);
 			test.skip(!pair.proto, 'no prototype pair (05 §4.6)');
 			expect(await openProto(page, pair, vp)).toEqual([]);
 		});
 
 		test(`app ${title}`, async ({ page, core }, info) => {
+			labelPair(info, reportLabel);
 			test.skip(!pair.app, 'no app route for this prototype state in 01 §2');
 			await page.setViewportSize(pair.screen.startsWith('T-') ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
 			const skip = await appSkipReason(page, core.baseURL + pair.app);
@@ -86,7 +92,9 @@ for (const pair of PAIRS) {
 					expect(actual).toMatchSnapshot(name, { maxDiffPixelRatio, threshold: 0.1 });
 				};
 				const mask = (pair.mask ?? []).map((s) => page.locator(s));
-				match(`${base}.png`, await proto.screenshot(), await page.screenshot({ mask }), SCREEN_MAX_DIFF);
+				const [protoShot, appShot] = [await proto.screenshot(), await page.screenshot({ mask })];
+				await attachShots(info, protoShot, appShot);
+				match(`${base}.png`, protoShot, appShot, SCREEN_MAX_DIFF);
 				// DL-BLD-10: song cards card by card, in order (the prototype's `.songcard`, the app's `[data-song-card]`).
 				const protoCards = proto.locator('.songcard:not(.ghost)');
 				const appCards = page.locator('[data-song-card]');
@@ -102,7 +110,9 @@ for (const pair of PAIRS) {
 				const map = PROTO_REGIONS[pair.screen];
 				expect(map, `no prototype region map for ${pair.screen}`).toBeTruthy();
 				const appSel = Object.fromEntries(Object.keys(map).map((r) => [r, `[data-region="${r}"]`]));
-				expect(await regionText(page, appSel)).toEqual(await regionText(proto, map));
+				const [protoSnap, appSnap] = [await regionText(proto, map), await regionText(page, appSel)];
+				await attachSemantic(info, protoSnap, appSnap);
+				expect(appSnap).toEqual(protoSnap);
 			}
 		});
 	}
