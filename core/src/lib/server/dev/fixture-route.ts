@@ -29,6 +29,12 @@ export function isLoopbackAddress(address: string): boolean {
 	return a === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(a) || /^::ffff:127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(a);
 }
 
+/** A Host naming this machine: localhost, 127.0.0.0/8 or [::1]. */
+export function isLoopbackHost(hostname: string): boolean {
+	const h = hostname.toLowerCase();
+	return h === 'localhost' || h === '[::1]' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
+}
+
 const refuse = (status: number, code: ErrorCode, detail?: Record<string, string>) =>
 	json({ ok: false, code, retryable: false, ...(detail ? { detail } : {}) } satisfies ApiError, { status });
 
@@ -38,7 +44,9 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	const endpoint = url.pathname === FIXTURE_PATH;
 	if (!endpoint && !(request.method === 'GET' && url.searchParams.has('at'))) return null;
 	if (!fixturesOn()) return endpoint ? refuse(404, 'not_found') : null;
-	if (!isLoopbackAddress(event.getClientAddress())) return endpoint ? refuse(403, 'forbidden') : null;
+	// The Host check stops DNS rebinding: a page on another name that resolves to 127.0.0.1 sends its own Host.
+	const local = isLoopbackAddress(event.getClientAddress()) && isLoopbackHost(url.hostname);
+	if (!local) return endpoint ? refuse(403, 'forbidden') : null;
 
 	let parsed;
 	if (endpoint) {

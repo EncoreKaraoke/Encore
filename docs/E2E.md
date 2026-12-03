@@ -397,5 +397,9 @@ that is simply there.
 a party.js moment from `tests/fixtures/party/` into an in-memory room and send its snapshot to every socket. The
 names it accepts are in `src/lib/server/dev/fixture-registry.ts`; anything else is `400 bad_request`. It needs three
 things: a build made with `ENCORE_FIXTURES=1 bun run build` (or `vite dev`), `ENCORE_FIXTURES=1` when the server
-runs, and a loopback caller. Otherwise the endpoint answers 404, or 403 from another address. The default build
-doesn't contain it, and CI fails if `build/` holds the string `/api/dev/`.
+runs, and a loopback caller using a loopback host name (`localhost`, `127.x`, `[::1]`). Otherwise the endpoint
+answers 404, or 403 from another address or host name. The default build doesn't contain it, and CI fails if
+`build/` holds `/api/dev/` or `handleFixture`.
+
+Never run a fixtures build behind a reverse proxy or with `ADDRESS_HEADER` set: there every caller can look like
+loopback, so anyone on the network could load a fixture.

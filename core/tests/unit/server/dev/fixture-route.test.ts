@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import type { RequestEvent } from '@sveltejs/kit';
 import { at } from '$test';
-import { currentFixture, handleFixture, isLoopbackAddress } from '$lib/server/dev/fixture-route';
+import type { Person } from '$lib/contract';
+import { currentFixture, handleFixture, isLoopbackAddress, isLoopbackHost } from '$lib/server/dev/fixture-route';
 import {
 	buildFixture,
 	LONG63,
@@ -116,6 +117,25 @@ describe('the door (D-32)', () => {
 		expect(await handleFixture(event('/api/library'))).toBeNull();
 	});
 
+	test('a loopback caller naming another host (DNS rebinding) is 403 and its ?at= loads nothing', async () => {
+		on();
+		for (const host of ['rebind.example:5173', 'encore.local:5173', '192.168.1.20:5173']) {
+			const e = event('/api/dev/fixture', { method: 'POST', body: { at: 'theo' } });
+			const url = new URL(`http://${host}/api/dev/fixture`);
+			const res = await handleFixture({ ...e, url } as RequestEvent);
+			expect(res?.status).toBe(403);
+		}
+		const before = currentFixture();
+		const page = event('/?at=doors');
+		const rebound = { ...page, url: new URL('http://rebind.example/?at=doors') } as RequestEvent;
+		expect(await handleFixture(rebound)).toBeNull();
+		expect(currentFixture()).toBe(before);
+		for (const h of ['localhost', '127.0.0.1', '127.1.2.3', '[::1]']) expect(isLoopbackHost(h)).toBe(true);
+		for (const h of ['rebind.example', 'localhost.example', '127.0.0.1.nip.io', '0.0.0.0', '']) {
+			expect(isLoopbackHost(h)).toBe(false);
+		}
+	});
+
 	test('isLoopbackAddress takes 127/8 and ::1 only', () => {
 		for (const a of ['127.0.0.1', '127.9.9.9', '::1', '::ffff:127.0.0.1']) expect(isLoopbackAddress(a)).toBe(true);
 		for (const a of ['0.0.0.0', '192.168.1.2', '::', '::ffff:10.0.0.1', '127.0.0.1.evil', '']) {
@@ -153,6 +173,17 @@ describe('moments (01 §7.1)', () => {
 		}
 	});
 
+	test("every fixture keys a person by singerId, the contract's Person key, and carries no id", () => {
+		const keys: (keyof Person)[] = ['singerId', 'name', 'firstName', 'slot', 'here', 'away', 'isHost'];
+		for (const f of readdirSync(FIXTURES).filter((n) => n.endsWith('.json'))) {
+			for (const p of moment(f.replace('.json', '')).people as Record<string, unknown>[]) {
+				expect(p).not.toHaveProperty('id');
+				for (const k of keys) expect(p).toHaveProperty(k);
+				expect(typeof p.singerId).toBe('string');
+			}
+		}
+	});
+
 	test('arrive is before joining: me is null for G-01 to G-04', () => {
 		expect(buildFixture(req({ at: 'arrive' }), T).snapshot.me).toBeNull();
 	});
@@ -185,7 +216,7 @@ describe('TVS-40 stress overrides', () => {
 		const { emoji, rtl, combining } = STRESS_NAMES;
 		const rest = s.people.slice(1).map((p) => p.name);
 		expect(rest).toEqual([...emoji, ...rtl, ...combining].slice(0, rest.length));
-		const me = s.people.find((p) => p.id === s.me?.singerId);
+		const me = s.people.find((p) => p.singerId === s.me?.singerId);
 		expect(s.me?.name).toBe(me!.name);
 	});
 
@@ -212,7 +243,7 @@ describe('TVS-40 stress overrides', () => {
 		expect(new Set(s.turns.map((t) => t.id)).size).toBe(200);
 		expect(s.turns.map((t) => t.place)).toEqual(Array.from({ length: 200 }, (_, i) => i + 1));
 		const songs = new Set(s.songs.map((x) => x.id));
-		const people = new Set(s.people.map((p) => p.id));
+		const people = new Set(s.people.map((p) => p.singerId));
 		for (const t of s.turns) {
 			expect(songs.has(t.songId)).toBe(true);
 			expect(people.has(t.singer.singerId)).toBe(true);
@@ -229,7 +260,7 @@ describe('TVS-40 stress overrides', () => {
 		const bursts = reactionBursts(room.snapshot, 30, T);
 		expect(bursts).toHaveLength(30);
 		const singing = room.snapshot.now!.singer.singerId;
-		const here = new Set(room.snapshot.people.filter((p) => p.here).map((p) => p.id));
+		const here = new Set(room.snapshot.people.filter((p) => p.here).map((p) => p.singerId));
 		for (const b of bursts) {
 			expect(b.by.singerId).not.toBe(singing);
 			expect(here.has(b.by.singerId)).toBe(true);
@@ -243,7 +274,7 @@ describe('TVS-40 stress overrides', () => {
 	test('people=50 and people=0', () => {
 		const s = buildFixture(req({ at: 'theo', overrides: { people: '50' } }), T).snapshot;
 		expect(s.people).toHaveLength(50);
-		expect(new Set(s.people.map((p) => p.id)).size).toBe(50);
+		expect(new Set(s.people.map((p) => p.singerId)).size).toBe(50);
 		expect(buildFixture(req({ at: 'theo', overrides: { people: '0' } }), T).snapshot.people).toEqual([]);
 	});
 });
@@ -252,7 +283,7 @@ describe('client and admin overrides and states', () => {
 	test('host=alex / none / me set the host, the isHost flags and my capabilities', () => {
 		const alex = buildFixture(req({ at: 'theo', overrides: { host: 'alex' } }), T).snapshot;
 		expect(alex.room.host?.by.singerId).toBe('alex');
-		expect(alex.people.filter((p) => p.isHost).map((p) => p.id)).toEqual(['alex']);
+		expect(alex.people.filter((p) => p.isHost).map((p) => p.singerId)).toEqual(['alex']);
 		const none = buildFixture(req({ at: 'duet', overrides: { host: 'none' } }), T).snapshot;
 		expect(none.room.host).toBeNull();
 		expect(Object.values(none.me!.capabilities).every((c) => c === 'yes')).toBe(true);

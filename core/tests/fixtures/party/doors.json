@@ -17,7 +17,7 @@
 		"me": null,
 		"people": [
 			{
-				"id": "alex",
+				"singerId": "alex",
 				"name": "Alex",
 				"firstName": "Alex",
 				"slot": 1,

@@ -25,13 +25,11 @@ import {
 	type Overrides
 } from './fixture-registry';
 
-// shortcut: tests/fixtures/party (ENC-FND-004) keys a person by `id` and carries a partial `room`; the loader
-// passes the moment through as written until the snapshot's own D-items fill those in.
-export type FixturePerson = Omit<Person, 'singerId'> & { id: string };
-export type FixtureSnapshot = Omit<RoomSnapshot, 'room' | 'me' | 'people'> & {
+// shortcut: tests/fixtures/party (ENC-FND-004) carries a partial `room`; the loader passes it through as written
+// until the snapshot's own D-items fill it in.
+export type FixtureSnapshot = Omit<RoomSnapshot, 'room' | 'me'> & {
 	room: Record<string, unknown> & { host: HostState | null; boxWarnings?: { id: string; key: string }[] };
 	me: MeView | null;
-	people: FixturePerson[];
 };
 
 export interface FixtureRequest {
@@ -153,7 +151,7 @@ const NAME_SETS: Record<NonNullable<Overrides['names']>, (i: number) => string> 
 function setNames(s: FixtureSnapshot, nameAt: (i: number) => string): void {
 	s.people.forEach((p, i) => {
 		p.name = p.firstName = nameAt(i);
-		if (s.me?.singerId === p.id) s.me.name = p.name;
+		if (s.me?.singerId === p.singerId) s.me.name = p.name;
 	});
 }
 
@@ -163,7 +161,7 @@ function setPeople(s: FixtureSnapshot, n: number): void {
 	for (let i = people.length; i < n; i++) {
 		const name = `Guest ${i + 1}`;
 		people.push({
-			id: `stress-${i + 1}`,
+			singerId: `stress-${i + 1}`,
 			name,
 			firstName: name,
 			slot: ((i % 10) + 1) as Person['slot'],
@@ -192,8 +190,8 @@ function setLine(s: FixtureSnapshot, n: number): void {
 	const turns = s.turns.slice(0, n);
 	if (turns.length < n && !s.songs.length) s.songs.push({ ...STRESS_SONG });
 	if (turns.length < n && !s.people.length) setPeople(s, 1);
-	const here = s.people.filter((p) => p.here).map((p) => p.id);
-	const pool = here.length ? here : s.people.map((p) => p.id);
+	const here = s.people.filter((p) => p.here).map((p) => p.singerId);
+	const pool = here.length ? here : s.people.map((p) => p.singerId);
 	for (let i = turns.length; i < n; i++) {
 		const singerId = pool[i % pool.length]!;
 		turns.push({
@@ -227,7 +225,7 @@ function setHost(
 	s.room.host = singerId
 		? { by: { singerId }, since: '2026-12-05T22:35:00.000Z', locks: [], all: false, ...locks }
 		: null;
-	for (const p of s.people) p.isHost = p.id === singerId;
+	for (const p of s.people) p.isHost = p.singerId === singerId;
 	const me = s.me;
 	if (!me) return;
 	me.isHost = me.singerId === singerId;
@@ -251,11 +249,11 @@ const KINDS: ReactionBurst['kind'][] = ['clap', 'love', 'fire', 'star', 'again']
 /** TVS-40 `reactions=`: one second of bursts from the people here who aren't singing, spread evenly. */
 export function reactionBursts(s: FixtureSnapshot, perSec: number, fromMs: number): ReactionBurst[] {
 	const singing = new Set([s.now?.singer.singerId, s.now?.partner?.singerId]);
-	const crowd = s.people.filter((p) => p.here && !singing.has(p.id));
+	const crowd = s.people.filter((p) => p.here && !singing.has(p.singerId));
 	if (!crowd.length) return [];
 	return Array.from({ length: perSec }, (_, i) => ({
 		kind: KINDS[i % KINDS.length]!,
-		by: { singerId: crowd[i % crowd.length]!.id },
+		by: { singerId: crowd[i % crowd.length]!.singerId },
 		at: new Date(fromMs + Math.floor((i * 1000) / perSec)).toISOString()
 	}));
 }

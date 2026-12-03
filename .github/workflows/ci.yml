@@ -79,7 +79,7 @@ jobs:
       - run: bun run build
       # D-32: the dev fixture door is compiled only into an ENCORE_FIXTURES=1 build, never this one.
       - name: no dev fixture route in the production build
-        run: "! grep -rl '/api/dev/' build"
+        run: "! grep -rlE '/api/dev/|handleFixture' build"
       - run: bun run deadcode
       - run: bun run gate:measured
       - run: bun x playwright test --project=parity
