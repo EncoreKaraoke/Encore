@@ -137,7 +137,8 @@ test('the TV says Everyone’s up, from Theo, lights every row and keeps Theo’
 		expect(rows.cueRow).toBe(0);
 		const word = tv.locator('.lyrics .row.current .word.active');
 		await expect(word).toHaveCount(1, { timeout: 15_000 });
-		const ink = await word.evaluate((el) => getComputedStyle(el).color);
+		// The sung part is the copy revealed over the word (`::after`).
+		const ink = await word.evaluate((el) => getComputedStyle(el, '::after').color);
 		expect(ink, 'the active word keeps the singer, not the room gold').not.toBe('rgb(255, 223, 122)');
 		await shoot(tv, 'tv-1920-song');
 		await shoot(copy, 'tv-1280-song');
