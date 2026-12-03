@@ -137,6 +137,17 @@ test('updateProfile trims, caps at 32 chars, and refuses a blank name', () => {
 	expect(app.singers.byId(dana.id)?.displayName).toHaveLength(32);
 });
 
+test('a name longer than the cap is taken when its capped form is held (#1783)', () => {
+	const { app } = appHarness();
+	const held = 'x'.repeat(32);
+	const dana = doJoin(app, { displayName: held, color: SINGER_COLORS[0] }).singer;
+	expect(dana.displayName).toBe(held);
+	expect(() => doJoin(app, { displayName: `${held}yz`, color: SINGER_COLORS[1] })).toThrow(NameTakenError);
+	const maya = doJoin(app, { displayName: 'Maya', color: SINGER_COLORS[1] }).singer;
+	expect(() => assertNameFree(app, app.activeRoomId, `${held.toUpperCase()}more`, maya.id)).toThrow(NameTakenError);
+	expect(() => assertNameFree(app, app.activeRoomId, `${held}more`, dana.id)).not.toThrow();
+});
+
 // ── leave ─────────────────────────────────────────────────────────────────────
 
 test('leaving un-queues their songs and forgets them immediately', () => {

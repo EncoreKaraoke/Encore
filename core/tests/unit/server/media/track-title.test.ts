@@ -179,6 +179,25 @@ it('two uploads that differ only by emoji parse to the same title and artist', (
 	expect(emoji.by).toBe('uploader-confirmed');
 });
 
+it('cleanTitleNoise keeps ©, ®, ™ and arrows as text, and still strips emoji beside them (#1783)', () => {
+	expect(cleanTitleNoise('Song\u{A9} 2020')).toBe('Song\u{A9} 2020');
+	expect(cleanTitleNoise('Brand\u{AE} Jingle\u{2122}')).toBe('Brand\u{AE} Jingle\u{2122}');
+	expect(cleanTitleNoise('A \u{2194} B')).toBe('A \u{2194} B');
+	expect(cleanTitleNoise('Up \u{2191} Down \u{2193} \u{2934}')).toBe('Up \u{2191} Down \u{2193} \u{2934}');
+	expect(cleanTitleNoise('A \u{2194}\u{FE0F} B \u{1F525}')).toBe('A \u{2194} B');
+});
+
+it('a huge raw title or uploader is cut before parsing, so a long run of spaces or joiners stays fast (#1783)', () => {
+	const runs = [' '.repeat(50_000), '\u{200D}'.repeat(50_000), '- '.repeat(25_000)];
+	const start = performance.now();
+	for (const run of runs) {
+		const p = parseTrackTitle(`A${run}B - Title`, `X${run}Y`);
+		expect(p.title.length).toBeLessThanOrEqual(300);
+		expect(cleanTitleNoise(`A${run}`).length).toBeLessThanOrEqual(300);
+	}
+	expect(performance.now() - start).toBeLessThan(500);
+});
+
 it('cleanTitleNoise: strips emoji but preserves non-Latin scripts', () => {
 	expect(cleanTitleNoise('Song 🎵🔥')).toBe('Song');
 	expect(cleanTitleNoise('夜に駆ける (Lyrics)')).toBe('夜に駆ける');

@@ -30,6 +30,9 @@ export function hashToken(token: string): string {
 /** A minted token is 32 base64url chars and its hash is 64 hex chars, so a row of any other length predates hashing. */
 const HASH_LENGTH = 64;
 
+/** A display name as it is stored: trimmed and capped. The name-taken check keys on this too, so it compares like with like. */
+export const storedDisplayName = (name: string): string => capText(name.trim(), 32);
+
 export class SingerRepository {
 	#db: DB;
 	constructor(db: DB) {
@@ -40,7 +43,7 @@ export class SingerRepository {
 	create(displayName: string, color: string, now: number, roomId: string, personId: string | null = null): Singer {
 		const singer: Singer = {
 			id: ulid(now),
-			displayName: capText(displayName.trim(), 32) || 'Guest',
+			displayName: storedDisplayName(displayName) || 'Guest',
 			color,
 			sessionToken: mintSessionToken(),
 			joinedAt: now
@@ -110,7 +113,7 @@ export class SingerRepository {
 
 	/** Change a singer's name and colour. The session token is deliberately untouched — renaming is not re-joining, so the phone keeps its cookie and its place in the rotation. */
 	updateProfile(id: string, displayName: string, color: string): StoredSinger | null {
-		const next = capText(displayName.trim(), 32);
+		const next = storedDisplayName(displayName);
 		if (!next) return null;
 		this.#db.update(singers).set({ displayName: next, color }).where(eq(singers.id, id)).run();
 		return this.byId(id);

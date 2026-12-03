@@ -1,6 +1,8 @@
 // "Save picture" for Your night: the slide on screen drawn to a canvas, then shared or downloaded as a PNG.
 // Share only where the browser allows it (a secure context; a LAN http:// page is not one), else a download.
 
+import { capText } from './contract';
+
 export interface PictureSlide {
 	kick: string;
 	big?: string;
@@ -23,9 +25,10 @@ export const PICTURE_ROWS = 7;
 /** `s`, or as much of it as fits in `max` with an ellipsis: never squashed, never over its neighbour. */
 export function fitText(s: string, max: number, measure: (t: string) => number): string {
 	if (measure(s) <= max) return s;
-	let n = s.length;
-	while (n > 0 && measure(`${s.slice(0, n).trimEnd()}…`) > max) n--;
-	return `${s.slice(0, n).trimEnd()}…`;
+	// Whole characters only: an emoji cut in half draws as a box.
+	let head = s;
+	while (head && measure(`${head.trimEnd()}…`) > max) head = capText(head, head.length - 1);
+	return `${head.trimEnd()}…`;
 }
 
 /** `s` over at most `lines` lines of `max`, broken between words; only what still doesn't fit gets the ellipsis. */
