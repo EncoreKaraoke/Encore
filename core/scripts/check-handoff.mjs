@@ -1,8 +1,9 @@
 // check-handoff (ENC-FND-013, PH-03). Plain Node or Bun, no dependencies. Run from core/:
-//   node scripts/check-handoff.mjs [--body-file F]       PR body from F, or from $PR_BODY when set
+//   node scripts/check-handoff.mjs [--body-file F] [--title T]  PR body and title, else $PR_BODY and $PR_TITLE
 //   node scripts/check-handoff.mjs --write-ids <design>  refresh tests/parity/handoff-ids.json from a design-repo checkout
 // Checks: (1) every ID cited in the PR body, test titles and pairs.ts is in the vendored ID list; (2) the pinned
-// copy under tests/parity/design/ matches the sha256 lines in its SOURCE; (3) the PR body names an ID (PH-03).
+// copy under tests/parity/design/ matches the sha256 lines in its SOURCE; (3) a redesign PR's body (title
+// starting `[ENC-`) names an ID (PH-03).
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -135,10 +136,13 @@ function main(argv) {
 	const ids = JSON.parse(readFileSync(idsPath, 'utf8'));
 	const bodyFile = arg('--body-file');
 	const body = bodyFile ? readFileSync(bodyFile, 'utf8') : process.env.PR_BODY;
+	const title = arg('--title') ?? process.env.PR_TITLE ?? '';
 	const failures = [];
 	if (body !== undefined) {
 		failures.push(...unknownIds(body, ids, 'PR body'));
-		if (!bodyNamesAnId(body)) failures.push('PH-03: the PR body names no screen or requirement ID');
+		// PH-03 binds redesign PRs only, and they are the ones titled [ENC-…].
+		if (title.startsWith('[ENC-') && !bodyNamesAnId(body))
+			failures.push('PH-03: the PR body names no screen or requirement ID');
 	}
 	for (const [where, text] of testSources(arg('--core') ?? CORE)) failures.push(...unknownIds(text, ids, where));
 	failures.push(...hashMismatches(arg('--design') ?? join(CORE, 'tests', 'parity', 'design')));

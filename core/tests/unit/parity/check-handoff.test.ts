@@ -37,10 +37,15 @@ test('PH-03: unknown requirement and acceptance-test IDs fail, and known ones in
 	expect(r.code).toBe(1);
 });
 
-test('PH-03: a PR body with no screen or requirement ID fails with the PH-03 message', () => {
-	const r = run('Closes #1872. ENC-FND-013 adds a CI check.');
+test('PH-03: a redesign PR whose body names no screen or requirement ID fails with the PH-03 message', () => {
+	const r = run('Closes #1872. Adds a CI check.', '--title', '[ENC-FND-013] ci: check-handoff');
 	expect(r.out).toContain('PH-03: the PR body names no screen or requirement ID');
 	expect(r.code).toBe(1);
+});
+
+test('PH-03: a plain bugfix PR with no ID, or an empty body, passes', () => {
+	expect(run('Closes #2185. The box answers mDNS again.', '--title', 'fix(server): mDNS').code).toBe(0);
+	expect(run('', '--title', 'docs: a note').code).toBe(0);
 });
 
 test('PH-03: one changed byte under the pinned design copy fails the hash check', () => {

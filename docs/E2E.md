@@ -57,9 +57,11 @@ read, including the quarantine entries; each entry carries its reason in the fil
 `core/tests/parity/design/` is a verbatim copy of the design repo's `prototypes/app`, `prototypes/style-guide`
 and `tokens` at the tag and commit in its `SOURCE` file, minus the exclusions it lists. Never edit it here; re-copy it from a new tag.
 `SOURCE` also pins every file's sha256, and `core/scripts/check-handoff.mjs` (the `check-handoff` job, PH-03) fails
-on any drift, so a re-copy rewrites those lines too. The same check reads `tests/parity/handoff-ids.json`, the design
-repo's screen, requirement and acceptance-test IDs: every one a PR body, a test title or `pairs.ts` cites must be in
-it, and the body must name one. Refresh it with `node scripts/check-handoff.mjs --write-ids <design-repo checkout>`.
+on any drift, so a re-copy replaces those lines with the output of
+`find . -type f ! -name SOURCE | sort | cut -c3- | xargs sha256sum`, run inside the copy. The same check reads
+`tests/parity/handoff-ids.json`, the design repo's screen, requirement and acceptance-test IDs: every one a PR body, a
+test title or `pairs.ts` cites must be in it, and a redesign PR's body (title starting `[ENC-`) must name one. Refresh
+it with `node scripts/check-handoff.mjs --write-ids <design-repo checkout>`.
 Playwright's `webServer` serves it with `tests/parity/serve.ts` on `127.0.0.1` at a random port per run
 (`ENCORE_PARITY_PORT`). Before a comparison, `tests/parity/harness.ts` gives the prototype page the app's
 `@font-face` rules and `--enc-font-family-sign/body` (`injectAppFonts`), and hides its Dev toggle, panel and
