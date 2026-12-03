@@ -73,7 +73,7 @@ htmlcov/
 .kiro
 .claude/
 .meshclaw/
-.eslintcache
+.eslintcache*
 
 # python wheels — never committed; a local wheelhouse for offline installs lives here
 worker/wheelhouse/
