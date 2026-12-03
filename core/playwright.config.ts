@@ -10,8 +10,8 @@ import { defineConfig, devices } from '@playwright/test';
 import { resolveChromium, BASE_LAUNCH_ARGS } from './tests/playwright/world/chromium';
 
 // The parity prototypes' port: picked once in the runner, inherited by its workers. Random, not fixed, so two
-// runs on one host don't collide.
-process.env.ENCORE_PARITY_PORT ??= String(20_000 + Math.floor(Math.random() * 20_000));
+// runs on one host don't collide; 20000-29999 stays below the kernel's ephemeral range (32768+).
+process.env.ENCORE_PARITY_PORT ??= String(20_000 + Math.floor(Math.random() * 10_000));
 const PARITY_ORIGIN = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 
 export default defineConfig({
@@ -78,7 +78,9 @@ export default defineConfig({
 			// Prototype-vs-app parity (QA-01..07). Visual mode needs DPR 1 and no mid-animation frames (QA-04).
 			name: 'parity',
 			testDir: './tests/parity',
-			use: { deviceScaleFactor: 1, reducedMotion: 'reduce' }
+			use: { deviceScaleFactor: 1, reducedMotion: 'reduce' },
+			// Expected images are the prototype's, written each run, so they live with the artifacts, never in git.
+			snapshotPathTemplate: './tests/playwright/.artifacts/parity-snapshots/{arg}{ext}'
 		}
 	],
 

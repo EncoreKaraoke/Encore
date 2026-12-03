@@ -18,6 +18,9 @@ export const VIEWPORTS = {
 } as const;
 export const APP_TV_VIEWPORT = { width: 960, height: 540 };
 
+/** QA-04: a whole screen may differ in 1.0 % of pixels. Song cards (0.1 %, card by card) are ENC-DS-106's. */
+export const SCREEN_MAX_DIFF = 0.01;
+
 /** One prototype-vs-app pair (QA-01). `proto` is relative to the pinned copy; `app` is null when 01 §2 names no route. */
 export interface Pair {
 	screen: string;
@@ -27,6 +30,14 @@ export interface Pair {
 	viewports: (keyof typeof VIEWPORTS)[];
 	mode: 'visual' | 'behaviour';
 	mask?: string[];
+}
+
+/** Why a pair's app side can't be compared yet, or null once its new screen serves (QA-01: skipped, not failed). */
+export async function appSkipReason(page: Page, url: string): Promise<string | null> {
+	const res = await page.goto(url);
+	if (res?.status() === 404) return `app route 404: ${url}`;
+	if ((await page.locator('[data-ui="enc"]').count()) === 0) return `not the new screen yet: ${url}`;
+	return null;
 }
 
 export interface CssSource {

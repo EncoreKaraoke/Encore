@@ -79,11 +79,44 @@ jobs:
       - run: bun run build
       - run: bun run deadcode
       - run: bun run gate:measured
-      - run: bun x playwright test --project=parity
+      - run: bun x playwright test --project=parity tests/parity/harness.spec.ts
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-artifacts
+          path: core/tests/playwright/.artifacts/
+          retention-days: 3
+
+  # Every prototype-vs-app pair (tests/parity/pairs.ts, 05 §4.1). Advisory until phase 4: not in core-gate.
+  core-parity:
+    name: core-parity
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun x playwright test --project=parity tests/parity/pairs.spec.ts
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-artifacts-parity
           path: core/tests/playwright/.artifacts/
           retention-days: 3
 

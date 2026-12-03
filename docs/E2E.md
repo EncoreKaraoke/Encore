@@ -61,6 +61,18 @@ Playwright's `webServer` serves it with `tests/parity/serve.ts` on `127.0.0.1` a
 `@font-face` rules and `--enc-font-family-sign/body` (`injectAppFonts`), and hides its Dev toggle, panel and
 device frame (`hideDevChrome`).
 
+`tests/parity/pairs.ts` lists every prototype-vs-app pair. It is generated from the design repo's handoff
+(01 §2's route tables and each screen spec's §2 prototype states) and committed, so CI never needs the design
+repo. After the handoff changes, refresh it from `core/` with a local checkout of that repo:
+
+    bun tests/parity/generate-pairs.ts <path to the design repo checkout>
+
+`tests/parity/pairs.spec.ts` runs two tests per pair and viewport. The `proto` test opens the prototype and
+requires 0 JS errors. The `app` test is skipped while the app route 404s or still serves an old screen (no
+`[data-ui="enc"]`). Once the new screen exists, it compares against the prototype's screenshot from the same run
+(phone, wide and admin, 1.0 % of pixels) or the region text (TV, which needs the screen's prototype region map).
+CI runs it in the advisory `core-parity` job; the harness's own spec runs in `core`.
+
 ## Speed gate
 
 CLAIM 9-15 hold the [speed budget](UI-TENETS.md#speed-budget) and the TV safe area. The specs are
