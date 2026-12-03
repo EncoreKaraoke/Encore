@@ -22,9 +22,11 @@ docker compose -f docker/compose.yaml -f docker/compose.<target>.yaml \
 ```
 
 Storage paths are deliberately **not** set in an override. They stay in `docker/.env`, beside the compose
-file (`ENCORE_DATA_VOLUME`, `ENCORE_MEDIA_VOLUME`), because they are a property of the host's disks rather
-than of its accelerator. Use **absolute** paths: a relative one resolves against `docker/`, since that is
-Compose's project directory.
+file (`ENCORE_HOME` for the one state folder, default the repo's `.encore/`, or `ENCORE_DATA_VOLUME` and
+`ENCORE_MEDIA_VOLUME` to split it), because they are a property of the host's disks rather than of its
+accelerator. Use **absolute** paths: a relative one resolves against `docker/`, since that is Compose's
+project directory. An older checkout's root `data/` and `media/` are only found through `./dev.sh compose`;
+`./dev.sh migrate-home` moves them.
 
 | file (in `docker/`)        | target                                                        | notes                                                                      |
 | -------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------- |

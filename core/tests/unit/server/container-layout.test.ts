@@ -211,9 +211,14 @@ test('dev.sh prepares the same two bind folders compose mounts, for the uid core
 		services: Record<string, { volumes: string[] }>;
 	};
 	const devSh = readFileSync(join(CORE, '../dev.sh'), 'utf8');
-	expect(compose.services.core!.volumes).toContain('${ENCORE_DATA_VOLUME:-../data}:/app/data');
-	expect(compose.services.core!.volumes).toContain('${ENCORE_MEDIA_VOLUME:-../media}:/app/media');
-	expect(devSh).toContain('"$(bind_path ENCORE_DATA_VOLUME ../data)" "$(bind_path ENCORE_MEDIA_VOLUME ../media)"');
+	expect(compose.services.core!.volumes).toContain('${ENCORE_DATA_VOLUME:-${ENCORE_HOME:-../.encore}/data}:/app/data');
+	const media = '${ENCORE_MEDIA_VOLUME:-${ENCORE_HOME:-../.encore}/media}:/app/media';
+	expect(compose.services.core!.volumes).toContain(media);
+	expect(compose.services.worker!.volumes).toContain(media);
+	expect(devSh).toContain(
+		'"$(bind_path ENCORE_DATA_VOLUME "$STATE_DATA")" "$(bind_path ENCORE_MEDIA_VOLUME "$STATE_MEDIA")"'
+	);
+	expect(devSh).toContain('STATE_DATA="$ENCORE_HOME/data" STATE_MEDIA="$ENCORE_HOME/media"');
 	// The uid the Dockerfile's build check pins (the test above), so the two cannot drift apart.
 	// The test hook only ever replaces it in a test's own environment; unset, it is the Dockerfile's 1000.
 	expect(devSh).toContain('core_id="${ENCORE_TEST_CORE_UID:-1000}"');
@@ -242,11 +247,13 @@ onLinux('dev.sh compose up makes both folders, and starts only when uid 1000 can
 
 		const down = run('down');
 		expect(down.code).toBe(0);
-		expect(existsSync(join(tmp, 'data'))).toBe(false); // only a command that starts a container prepares
+		expect(existsSync(join(tmp, '.encore'))).toBe(false); // only a command that starts a container prepares
 
 		const up = run('up', '-d');
-		expect(existsSync(join(tmp, 'data'))).toBe(true);
-		expect(existsSync(join(tmp, 'media'))).toBe(true);
+		expect(existsSync(join(tmp, '.encore/data'))).toBe(true);
+		expect(existsSync(join(tmp, '.encore/media'))).toBe(true);
+		expect(existsSync(join(tmp, 'data'))).toBe(false);
+		expect(existsSync(join(tmp, 'media'))).toBe(false);
 		// Root and uid 1000 fix the folders themselves, and so does a member of group 1000; anyone else is told how.
 		const groups = Bun.spawnSync(['id', '-G']).stdout.toString().trim().split(/\s+/);
 		const canFix = process.getuid!() === 0 || process.getuid!() === 1000 || groups.includes('1000');
@@ -256,7 +263,9 @@ onLinux('dev.sh compose up makes both folders, and starts only when uid 1000 can
 		} else {
 			expect(up.code).toBe(1);
 			expect(up.out).not.toContain('RAN docker');
-			expect(up.err).toContain(`sudo mkdir -p ${join(tmp, 'data')} ${join(tmp, 'media')} && sudo chown -R 1000:1000`);
+			expect(up.err).toContain(
+				`sudo mkdir -p ${join(tmp, '.encore/data')} ${join(tmp, '.encore/media')} && sudo chown -R 1000:1000`
+			);
 		}
 	} finally {
 		rmSync(tmp, { recursive: true, force: true });
@@ -288,17 +297,81 @@ onLinux('a second compose up starts over the 0644 database the first boot left, 
 		expect(up()).toMatchObject({ code: 0, out: expect.stringContaining('RAN docker compose') }); // first boot
 		// What the first boot leaves: the database and its WAL files, 0644, in 0755 folders.
 		for (const f of ['encore.sqlite', 'encore.sqlite-wal', 'encore.sqlite-shm'])
-			writeFileSync(join(tmp, 'data', f), '', { mode: 0o644 });
+			writeFileSync(join(tmp, '.encore/data', f), '', { mode: 0o644 });
 		expect(up()).toMatchObject({ code: 0, out: expect.stringContaining('RAN docker compose') }); // second boot
 
 		// A database core cannot write, and dev.sh cannot fix, is still refused, and nothing starts. Core is a uid this
 		// test neither is nor shares a group with: a member of core's group would legitimately chgrp and fix it (a CI
 		// runner whose gid equals its uid does), and root only chowns, which leaves a 0444 file unwritable.
-		chmodSync(join(tmp, 'data', 'encore.sqlite'), 0o444);
+		chmodSync(join(tmp, '.encore/data', 'encore.sqlite'), 0o444);
 		const refused = up(2_147_483_000);
 		expect(refused.code).toBe(1);
 		expect(refused.out).not.toContain('RAN docker');
-		expect(refused.err).toContain(`cannot write ${join(tmp, 'data')}`);
+		expect(refused.err).toContain(`cannot write ${join(tmp, '.encore/data')}`);
+	} finally {
+		rmSync(tmp, { recursive: true, force: true });
+	}
+});
+
+onLinux('ENCORE_HOME and --home move the state; an older root data/ and media/ keep working (#1787)', () => {
+	const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'encore-devsh-')));
+	try {
+		mkdirSync(join(tmp, 'docker'));
+		copyFileSync(join(CORE, '../dev.sh'), join(tmp, 'dev.sh'));
+		copyFileSync(join(CORE, '../docker/compose.yaml'), join(tmp, 'docker/compose.yaml'));
+		mkdirSync(join(tmp, 'bin'));
+		// Prints the bind sources docker compose would get, starts nothing, and lists no running containers.
+		const fake =
+			'#!/usr/bin/env bash\n[ "$1" = compose ] || exit 0\n' +
+			'echo "RAN home=$ENCORE_HOME data=$ENCORE_DATA_VOLUME media=$ENCORE_MEDIA_VOLUME"\n';
+		writeFileSync(join(tmp, 'bin/docker'), fake, { mode: 0o755 });
+		// Another core on this host is not this checkout's.
+		writeFileSync(join(tmp, 'bin/pgrep'), '#!/usr/bin/env bash\nexit 1\n', { mode: 0o755 });
+		const run = (args: string[], extra: Record<string, string> = {}) => {
+			const r = Bun.spawnSync(['bash', join(tmp, 'dev.sh'), ...args], {
+				cwd: tmp,
+				env: {
+					PATH: `${join(tmp, 'bin')}:${process.env.PATH}`,
+					HOME: process.env.HOME,
+					ENCORE_TORCH_EXTRA: 'cpu',
+					ENCORE_TEST_CORE_UID: String(process.getuid!()),
+					...extra
+				},
+				stdin: 'ignore'
+			});
+			return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
+		};
+
+		const viaEnv = run(['compose', 'up', '-d'], { ENCORE_HOME: join(tmp, 'elsewhere') });
+		expect(viaEnv.out).toContain(`RAN home=${join(tmp, 'elsewhere')} data= media=`);
+		expect(existsSync(join(tmp, 'elsewhere/data'))).toBe(true);
+		const viaFlag = run(['--home', 'flagged', 'compose', 'up', '-d'], { ENCORE_HOME: join(tmp, 'elsewhere') });
+		expect(viaFlag.out).toContain(`RAN home=${join(tmp, 'flagged')} data= media=`);
+		expect(existsSync(join(tmp, '.encore'))).toBe(false);
+
+		// An older checkout: compose is pointed at the root folders, and nothing moves.
+		mkdirSync(join(tmp, 'data'));
+		writeFileSync(join(tmp, 'data/encore.sqlite'), 'db');
+		const legacy = run(['compose', 'up', '-d']);
+		expect(legacy.out).toContain(`data=${join(tmp, 'data')} media=${join(tmp, 'media')}`);
+		expect(legacy.err).toContain('migrate-home');
+		expect(existsSync(join(tmp, '.encore'))).toBe(false);
+		mkdirSync(join(tmp, '.encore/data'), { recursive: true }); // an empty .encore/ does not take over
+		expect(run(['compose', 'up', '-d']).out).toContain(`data=${join(tmp, 'data')}`);
+
+		// migrate-home asks first, refuses a non-empty destination, and then moves.
+		expect(run(['migrate-home']).code).toBe(1);
+		expect(readFileSync(join(tmp, 'data/encore.sqlite'), 'utf8')).toBe('db');
+		mkdirSync(join(tmp, '.encore/media'), { recursive: true });
+		writeFileSync(join(tmp, '.encore/media/x'), '');
+		const full = run(['migrate-home', '--yes']);
+		expect(full.code).toBe(1);
+		expect(full.err).toContain('is not empty');
+		expect(existsSync(join(tmp, 'data/encore.sqlite'))).toBe(true);
+		rmSync(join(tmp, '.encore'), { recursive: true });
+		expect(run(['migrate-home', '--yes']).code).toBe(0);
+		expect(readFileSync(join(tmp, '.encore/data/encore.sqlite'), 'utf8')).toBe('db');
+		expect(existsSync(join(tmp, 'data'))).toBe(false);
 	} finally {
 		rmSync(tmp, { recursive: true, force: true });
 	}

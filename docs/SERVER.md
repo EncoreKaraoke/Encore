@@ -1471,7 +1471,8 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
     `PreResetDatabaseError`: "This database was made before Encore's migration reset, so this version can't open
     it. Delete the data folder (`<path>`) and start Encore again to begin fresh." `<path>` is the database's
     folder; inside a container (`IN_CONTAINER`) that path is the container's, so it names the host side of the
-    bind mount instead: `data/` at the root of the checkout, or `$ENCORE_DATA_VOLUME` if it is set.
+    bind mount instead: the data path `./dev.sh compose` prints (`.encore/data` in the checkout, or
+    `$ENCORE_DATA_VOLUME` if it is set).
   - **Why it must refuse:** drizzle's migrator compares each migration's journal `when` with the newest
     `created_at` it recorded and never checks hashes, so an old database would either replay `CREATE TABLE`
     over its tables or skip the baseline and boot half-migrated. The baseline's `when` is later than 0030's,

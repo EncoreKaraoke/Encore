@@ -47,13 +47,24 @@ each service the settings from it that the service uses. In-container paths (dat
 [`docker/`](docker/) alongside both Dockerfiles and `.env`, so the equivalent by hand is
 `docker compose -f docker/compose.yaml …` — and a forgotten `-f` acts on nothing rather than failing.
 
-**Core runs as uid 1000 and must be able to write `data/` and `media/`** (or the `ENCORE_DATA_VOLUME` and
-`ENCORE_MEDIA_VOLUME` folders). On Linux, `./dev.sh compose up` makes both before anything starts, and
-fixes their ownership itself when you are root, uid 1000 or in group 1000. Otherwise it stops and prints
-the one line to run, once:
+**All of Encore's state lives in one folder, `.encore/` in the repo**: `data/` (the database), `media/`
+(the library) and, natively, `auth/` (the worker token). It is not a cache, so back it up. Move it with
+`ENCORE_HOME` (in the environment or `docker/.env`, an absolute or `~` path) or `./dev.sh --home <path>`;
+both run modes follow it, and `dev.sh` prints the folder it uses. `ENCORE_DATA_VOLUME` and
+`ENCORE_MEDIA_VOLUME` still move `data/` or `media/` on its own, for split disks.
+
+**An older checkout with `data/` and `media/` at the repo root keeps using them**, with a warning, until you
+move them. Nothing moves by itself. `./dev.sh migrate-home` lists what it will move into `ENCORE_HOME`, asks,
+and refuses if Encore is running or the destination is not empty. Under Docker the root folders are only
+found through `./dev.sh compose`; a bare `docker compose` mounts `.encore/`.
+
+**Core runs as uid 1000 and must be able to write `.encore/data` and `.encore/media`** (or the
+`ENCORE_DATA_VOLUME` and `ENCORE_MEDIA_VOLUME` folders). On Linux, `./dev.sh compose up` makes both before
+anything starts, and fixes their ownership itself when you are root, uid 1000 or in group 1000. Otherwise it
+stops and prints the one line to run, once:
 
 ```bash
-sudo mkdir -p data media && sudo chown -R 1000:1000 data media
+sudo mkdir -p .encore/data .encore/media && sudo chown -R 1000:1000 .encore/data .encore/media
 ```
 
 Without that, Docker would create a missing folder as root, and a clone made by another uid gives the
@@ -78,7 +89,8 @@ bun run build && bun run start     # prod build, served on :3000
 # or: bun run dev                  # vite dev server — UI HMR only, no realtime (see below)
 ```
 
-`core/data/` and `core/media/` are created on first boot and migrations apply automatically, so there is no
+Run this way, without `dev.sh`, core uses `core/data/` and `core/media/` (or `DATA_DIR` and `MEDIA_DIR`),
+created on first boot, and migrations apply automatically, so there is no
 separate migrate step. `ENCORE_EPHEMERAL=1` gives an in-memory DB that leaves nothing behind.
 
 Then open **`/tv`** on the television, and **scan the QR** with phones.
@@ -227,10 +239,10 @@ of failed processes on specific videos is not a broken install.
 > - **A worker needs core's token.** Without one, anything that can reach the port could register as a
 >   worker and receive job assignments. With `ENCORE_WORKER_TOKEN` unset, core makes a random token on
 >   first boot and keeps it in a file only core and the worker can read: the `worker-auth` volume under
->   Docker, `auth/worker-token` beside `data/` under `dev.sh`. The worker beside it reads the same file, so
+>   Docker, `auth/worker-token` beside `data/` (in `.encore/`) under `dev.sh`. The worker beside it reads the same file, so
 >   there is nothing to set. Core logs the file's path at startup, never the token. A **worker on another
 >   machine** needs that value: copy it (`docker compose exec core cat /app/auth/worker-token`, or
->   `cat auth/worker-token` natively) into the worker's `ENCORE_WORKER_TOKEN`. Or set your own
+>   `cat .encore/auth/worker-token` natively) into the worker's `ENCORE_WORKER_TOKEN`. Or set your own
 >   `ENCORE_WORKER_TOKEN` on both sides, at least 24 random characters (`openssl rand -base64 24`), which
 >   wins over the file. The token travels in **cleartext**, as the `token=` query of a plain `ws://` URL: it
 >   keeps devices that merely reach the port out, not anyone who can watch the LAN's traffic.
@@ -323,8 +335,9 @@ one of them.
 | `ENCORE_PUBLIC_ORIGIN`                       | unset                                 | address the TV's join QR advertises, e.g. `http://192.168.1.20:3000`. Unset = derive from the request. Set it when the machine showing `/tv` cannot reach its own public address (a WSL2 host, or a proxy that forwards no `X-Forwarded-*`). This is the _boot-time_ declaration; **Joining** in `/settings/server` overrides it at runtime with no restart                                                                                                                                               |
 | `ENCORE_ALLOWED_HOSTS`                       | unset                                 | extra names core answers to, comma-separated (e.g. `mybox.local,karaoke.lan`; ports ignored). Core always answers to any IP address, `localhost` and the join address, and natively to the machine's hostname and `<hostname>.local`; any other `Host` gets `421`, which is what stops a DNS-rebinding page. Set it when you open Encore by a name                                                                                                                                                        |
 | `ENCORE_TRUST_PROXY`                         | unset                                 | `1` → believe `X-Forwarded-Host` and `X-Forwarded-Proto`. Set it only behind a proxy or tunnel that sets them itself; otherwise anyone can send them                                                                                                                                                                                                                                                                                                                                                      |
-| `DATA_DIR`                                   | `./data`                              | SQLite (WAL) location — created if missing                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `MEDIA_DIR`                                  | `./media`                             | root of the media volume — created if missing. A song in `library/` that is a link to a file outside media is skipped (links out are never served); point `MEDIA_DIR` at your music, or bind-mount the folder, instead                                                                                                                                                                                                                                                                                    |
+| `ENCORE_HOME`                                | `<repo>/.encore`                      | `dev.sh` and compose only: the folder holding `data/` and `media/` (and natively `auth/`). `./dev.sh --home <path>` wins over it. Use an absolute or `~` path: a relative one resolves against the repo under `dev.sh` and against `docker/` under a bare `docker compose`                                                                                                                                                                                                                               |
+| `DATA_DIR`                                   | `./data`                              | SQLite (WAL) location — created if missing. `dev.sh` sets it to `$ENCORE_HOME/data`                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `MEDIA_DIR`                                  | `./media`                             | `dev.sh` sets it to `$ENCORE_HOME/media`. Root of the media volume — created if missing. A song in `library/` that is a link to a file outside media is skipped (links out are never served); point `MEDIA_DIR` at your music, or bind-mount the folder, instead                                                                                                                                                                                                                                                                                    |
 | `MEDIA_STORE`                                | `local`                               | `local` volume or `object` (MinIO/S3, for remote workers)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `ENCORE_SONG_INTRO_MS`                       | seeds `2500`                          | song-intro card duration, seeded into the room on **first boot only** (`0` seeds it off, for a pure gapless hard-cut). `INTERSTITIAL_MS` is still read as a deprecated alias. Both the duration and the on/off toggle live in the room's `/settings` afterwards                                                                                                                                                                                                                                           |
 | `ENCORE_LYRICS_BACKFILL`                     | on                                    | set `0` to skip the boot-time lyrics backfill for already-processed songs                                                                                                                                                                                                                                                                                                                                                                                                                                 |

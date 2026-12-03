@@ -38,7 +38,7 @@ export class PreResetDatabaseError extends Error {}
  *  so it names the host side of the bind mount instead (docker/compose.yaml). */
 export function preResetMessage(dbFile: string | null, inContainer: boolean): string {
 	const folder = inContainer
-		? 'data/ at the root of your Encore checkout, or $ENCORE_DATA_VOLUME if you set it'
+		? 'the data path ./dev.sh compose prints (.encore/data in your Encore checkout, or $ENCORE_DATA_VOLUME if you set it)'
 		: dbFile
 			? dirname(dbFile)
 			: 'the data folder';
