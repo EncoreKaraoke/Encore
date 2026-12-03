@@ -1,0 +1,30 @@
+# check-handoff (ENC-FND-013, PH-03): every ID the PR body, test titles and pairs.ts cite is in the design
+# handoff, the pinned prototype copy matches its SOURCE hashes, and the body names a screen or requirement ID.
+# Its own workflow so editing the PR body re-runs only this. Plain Node, no install, no secrets, read-only token.
+name: Handoff
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check-handoff:
+    name: check-handoff
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The body goes through the environment, never into the script text.
+      - env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        working-directory: core
+        run: node scripts/check-handoff.mjs
