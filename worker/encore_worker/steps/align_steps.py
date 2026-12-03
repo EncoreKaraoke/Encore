@@ -17,7 +17,7 @@ import asyncio
 import json
 import os
 import time
-from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from statistics import median
@@ -54,10 +54,6 @@ from encore_worker.domain.lyrics.report import Engine, TimingReport
 from encore_worker.host.config import ASR_MODELS, Config
 from encore_worker.protocol.vocabulary import Stage
 from encore_worker.steps.align_claims import (
-    _ADOPT_EDGE_SEC,
-    _ADOPT_SCORE_GAP,
-    _REOPEN_MAX_SEC,
-    _REPAIR_PAD_SEC,
     _claims_as_served,
     _Placement,
     _placement_margins,
@@ -65,6 +61,7 @@ from encore_worker.steps.align_claims import (
 from encore_worker.steps.align_geometry import (
     _anchored_runs,
     _clamped,
+    _Ladder,
     _with_lines,
 )
 from encore_worker.steps.align_lines import (
@@ -121,10 +118,7 @@ from encore_worker.steps.align_unsung import (
     _NEVER_SUNG_ENV,
     _NEVER_SUNG_RATE,
     _NEVER_SUNG_SCORE_GAP,
-    _SPOKEN_FLOOR,
-    _SPOKEN_RATIO,
     _skipped_lines,
-    _speech_mass,
     _star_positions,
 )
 from encore_worker.steps.api import NotOurJob, as_segments, asr_model_of, attempt_ref, pin_of, store_ref
@@ -1184,11 +1178,8 @@ class AlignStepsImpl:
         from encore_worker.domain.lyrics import reconcile as rc  # noqa: PLC0415
         from encore_worker.domain.lyrics.generate import (  # noqa: PLC0415
             Decoder,
-            adopted_line,
-            alignable_chars,
             char_targets,
             generate,
-            reopened_line,
             separator_named,
             separator_of,
             star_of,
@@ -1588,133 +1579,9 @@ class AlignStepsImpl:
         #: The spared lines a witness HEARD and put back. They never STEER the ladder (XA-02), so a spare
         #: moves only the lines it returns; letting them steer was measured and bought nothing.
         returned: set[int] = set()
-
-        def steer(gen: Generated) -> rc.Reconciliation:
-            return rc.reconcile([line for line in gen.lines if line.index not in returned], claimed)
-
-        #: The window each claim-anchored re-decode ACTUALLY ran in, by line index. The edge tests read it
-        #: rather than rebuilding it from the claim span, the two differing once a window is widened.
-        repair_windows: dict[int, tuple[float, float]] = {}
-
-        #: Every MAPPED claim onset, in time order: the ceiling `claim_run`'s hold-open may not widen past
-        #: (the next one after the cue's own start). In TIME order rather than by line index, because a sheet
-        #: may stamp its lines out of order and the question here is which cue comes next in the audio.
-        claim_onsets = sorted(start for start, _end in claim_windows.values())
-
-        #: The slot this sheet gives a typical cue: the MEDIAN gap between consecutive onsets, standing in for
-        #: the missing next onset at the LAST cue. A median rather than the previous gap, so one instrumental
-        #: break cannot hand the final line a minute nor one rapid-fire couplet cut it to nothing.
-        typical_slot = (
-            median(later - earlier for earlier, later in zip(claim_onsets, claim_onsets[1:], strict=False))
-            if len(claim_onsets) > 1
-            else 0.0
-        )
-
-        def claim_run(line: Line) -> tuple[tuple[Line, ...], tuple[float, float]]:
-            """The run a claim-anchored stage (R1 / R2 / R4, the never-sung spare) re-decodes: this line
-            alone, inside its MAPPED claim span held open to the END of the blind decode's span, then padded.
-
-            THE END ONLY, only where the claim span cannot HOLD the line, and only where the blind decode
-            STARTS inside the padded claim span — a window being an anchor, and a wider one anchoring less.
-            And NEVER PAST THE NEXT CLAIM'S ONSET, nor past the sheet's own `typical_slot` for the last cue.
-            Both caps and their exhibits: LOG.md, "The repair window's two caps, priced".
-            """
-            start, end = claim_windows[line.index]
-            blind = blind_spans.get(line.index)
-            near_claim = blind is not None and start - _REPAIR_PAD_SEC <= blind[0] <= end + _REPAIR_PAD_SEC
-            if blind is not None and near_claim and not holds(line.text, (start, end)):
-                after = next((onset for onset in claim_onsets if onset > start), None)
-                ceiling = (
-                    start + max(typical_slot, needs(line.text)) if after is None else after - _REPAIR_PAD_SEC
-                )
-                end = max(end, min(blind[1], ceiling))
-            window = (max(0.0, start - _REPAIR_PAD_SEC), end + _REPAIR_PAD_SEC)
-            repair_windows[line.index] = window
-            return ((line,), window)
-
-        def needs(text: str) -> float:
-            """The seconds `text` takes at `regenerate`'s floor: two emission frames per alignable character.
-
-            A FLOOR and not an expected duration, which is why `claim_run` bounds its hold-open with the next
-            cue instead. `generate.alignable_chars` is imported rather than restated, and read with the
-            MATRIX's blank (XA-10), so the two floors cannot be read off different texts.
-            """
-            return 2 * alignable_chars(text, emissions, unit_rules) * float(emissions.frame_sec)
-
-        def holds(text: str, span: tuple[float, float]) -> bool:
-            """Could `span` hold `text` at all? `needs`' floor asked of a span about to be PUBLISHED rather
-            than decoded in: a span tighter than it is a truncated cue — the reader's defaulted end, an LRC's
-            last line, a caption cue covering only the first phrase of a long line."""
-            return bool(span[1] - span[0] >= needs(text))
-
-        def edge_stuck(line: Line) -> bool:
-            """Did this repaired line's decode collapse onto its window's LEFT EDGE — a forced path through
-            emissions with nothing in them to find? The tolerance is `_ADOPT_EDGE_SEC`."""
-            window = repair_windows.get(line.index)
-            return window is not None and abs(line.start - window[0]) < _ADOPT_EDGE_SEC
-
-        #: `_speech_mass` over the blind decode's own lines, per emission matrix: what singing reads as there.
-        sung_mass: dict[int, float | None] = {}
-
-        def heard(matrix: Any, line: Line, window: tuple[float, float]) -> bool:
-            """Did THIS witness hear a spared line: its decode not stuck at its window's left edge (a forced
-            path through emissions with nothing to find), and the matrix's acoustic model hearing speech over
-            the claim window at `_SPOKEN_RATIO` of what it hears over the blind decode's lines."""
-            if edge_stuck(line):
-                return False
-            if id(matrix) not in sung_mass:
-                masses = [_speech_mass(matrix, ln.start, ln.end) for ln in blind_decode.lines]
-                known = [m for m in masses if m is not None]
-                sung_mass[id(matrix)] = median(known) if known else None
-            reference, got = sung_mass[id(matrix)], _speech_mass(matrix, *window)
-            if reference is None or reference < _SPOKEN_FLOOR:
-                return False
-            return got is not None and got >= _SPOKEN_RATIO * reference
-
-        def opening_is_free(index: int, onset: float, pending: Mapping[int, Line]) -> bool:
-            """Is `onset` clear of the line published before this one, as THIS BATCH will publish it?
-
-            `_clamped_v2` resolves a repaired start against its predecessor's end by RESCALING the whole line,
-            so re-opening onto occupied time pays with every measured word onset in it (XA-07,
-            docs/arch/04-alignment.md §4). The end is read off `pending`, the batch being built: `generated`
-            still carries the end this batch is about to replace. An index not in
-            the document is NOT free — nothing can be checked against a line that is not there.
-            """
-            lines = generated.lines
-            position = next((i for i, line in enumerate(lines) if line.index == index), None)
-            if position is None:
-                return False
-            if position == 0:
-                return True
-            previous = lines[position - 1]
-            return pending.get(previous.index, previous).end <= onset
-
         #: Re-openings refused for the SIZE of the move: a merged or mistimed cue whose onset is further back
         #: than the band this rule exists for. On the trail, "refused" and "never considered" reading alike.
         oversized: list[int] = []
-
-        def skipped_opening(
-            index: int, line: Line, claim: tuple[float, float], pending: Mapping[int, Line]
-        ) -> bool:
-            """Did this re-decode open past its claim while ENDING where this document's agreeing lines end?
-            Then the two disagree about the line's OPENING alone, which is what a forced path does to a
-            sustained leading vowel: it absorbs it into blank and keeps the rest.
-
-            ONE-SIDED; it needs the envelope's ABSOLUTION, not the absence of its conviction; the move is
-            capped at `_REOPEN_MAX_SEC`; and it may only re-open into free time. Each guard, the rejected
-            witnesses and the per-song reach: LOG.md, "W8a: the late half of the band, and the end that
-            witnesses it"; docs/arch/04-alignment.md §4 has the truth table."""
-            if end_bias is None or not sheet_settled or index not in claim_ends_given:
-                return False
-            move = line.start - claim[0]
-            if move > _REOPEN_MAX_SEC:
-                oversized.append(index)
-                return False
-            return (
-                rc.AGREE_TOLERANCE_SEC < move <= line.end - line.start
-                and abs((line.end - claim[1]) - end_bias) <= rc.AGREE_TOLERANCE_SEC
-                and opening_is_free(index, claim[0], pending)
-            )
 
         redecode = partial(
             self._redecode, req, separate_lines=separate_lines, units=unit_rules, repairs=repairs
@@ -1724,83 +1591,32 @@ class AlignStepsImpl:
         #: Lines whose re-decode opened past its claim over singing, so only the opening moved back.
         reopened_all: set[int] = set()
 
-        def record(stage: _Source, repaired: Mapping[int, Line], adopted: Collection[int] = ()) -> None:
-            repaired_all.update(repaired)
-            for index in repaired:
-                provenance[index] = _Source.ADOPTED if index in adopted else stage
-
-        def adopt_where_unheard(
-            stage: str, repaired: dict[int, Line]
-        ) -> tuple[dict[int, Line], set[int], set[int]]:
-            """What a claim-anchored re-decode may publish: its own span, the claim's wholesale, or its own
-            span RE-OPENED at the claim (docs/arch/04-alignment.md §4).
-            """
-            # A window decode that cannot HEAR the line sticks to the window's LEFT EDGE or scores far below
-            # the song's median, and either way a human's claim beats it; `m5-adopt-floor` (default OFF)
-            # refuses that unless the claim span can HOLD the line. NOT ON A SHEET THE AUDIO SAYS IS SECONDS
-            # OFF AND THE CLOCK DECLINED TO MOVE, the displacement being read off the AUDIO and only where the
-            # BLIND decode relates nothing (docs/arch/04-alignment.md §4, §7).
-            off_clock = (
-                not claim_clock.applied
-                and claim_lag is not None
-                and claim_lag.correlation >= claimmap.MIN_ENVELOPE_CORRELATION
-                and abs(claim_lag.seconds) > rc.COARSE_TOLERANCE_SEC
-                and blind_verdict.verdict == rc.UNRELATED
-            )
-            reference = (
-                blind_median
-                if "l1-blind-median" in experiments
-                else median(line.score for line in generated.lines if line.index not in returned)
-            )
-            adoption_medians.append(f"{reference:.2f} ({stage})")
-            out = dict(repaired)
-            adopted: set[int] = set()
-            reopened: set[int] = set()
-            for index, fixed in repaired.items():
-                window = claim_windows.get(index)
-                if window is None:
-                    continue
-                flat = fixed.score < reference - _ADOPT_SCORE_GAP
-                unheard = edge_stuck(fixed) or flat
-                # A decode that DID hear the line but opened past its claim over singing keeps every word it
-                # measured and only its opening boundary moves — the cheaper half of the same surrender, and
-                # the one an adoption cannot make (`generate.reopened_line`).
-                # DEFAULT ON by owner decision: it buys coverage, and the four
-                # Jamendo words it costs are a recorded waiver, not a loosened bound
-                # (docs/arch/04-alignment.md §14; `gates/w8b-arms.yaml` §2). `band-late-kept` is the control.
-                late = (
-                    not unheard
-                    and "band-late-kept" not in experiments
-                    and skipped_opening(index, fixed, window, out)
-                )
-                if not (unheard or late):
-                    continue
-                if off_clock:
-                    # The re-decode's timing stays, whatever it heard: it is at least measured on THIS
-                    # audio, where the claim is a stamp from a clock we have evidence does not fit it.
-                    unmapped.append(index)
-                    continue
-                if late:
-                    opened = reopened_line(fixed, window[0])
-                    if opened is not None:
-                        out[index] = opened
-                        reopened.add(index)
-                    continue
-                if "m5-adopt-floor" in experiments and not holds(fixed.text, window):
-                    out.pop(index)
-                    truncated.append(index)
-                    continue
-                claim_span = adopted_line(fixed.text, index, window[0], window[1])
-                if claim_span is not None:
-                    out[index] = claim_span
-                    adopted.add(index)
-            return out, adopted, reopened
-
-        def mix_kept(index: int) -> bool:
-            """`l1-mix-kept`: is this a line R4 timed on the MIX, which R1 / R2 then leave alone? Their decode
-            is the stem's, where R4 found nothing to hear. Default: they may re-decode it. The exhibit is in
-            docs/benchmarks/forced-alignment/LOG.md, "The adoption guard's exhibit"."""
-            return "l1-mix-kept" in experiments and provenance.get(index) == _Source.MIX
+        # The ladder's reads of the claim windows (`align_geometry._Ladder`), over the containers above.
+        ladder = _Ladder(
+            claimed=claimed,
+            claim_windows=claim_windows,
+            claim_ends_given=claim_ends_given,
+            blind_spans=blind_spans,
+            blind_decode=blind_decode,
+            blind_verdict=blind_verdict,
+            blind_median=blind_median,
+            claim_clock=claim_clock,
+            claim_lag=claim_lag,
+            end_bias=end_bias,
+            sheet_settled=sheet_settled,
+            emissions=emissions,
+            units=unit_rules,
+            experiments=experiments,
+            provenance=provenance,
+            returned=returned,
+            oversized=oversized,
+            repaired_all=repaired_all,
+            adoption_medians=adoption_medians,
+            truncated=truncated,
+            unmapped=unmapped,
+        )
+        steer, claim_run, heard = ladder.steer, ladder.claim_run, ladder.heard
+        record, mix_kept = ladder.record, ladder.mix_kept
 
         # REPAIR ORDER: evidence-first, then reconcile-driven (docs/arch/04-alignment.md §4). R3 and R4 need
         # no reconcile verdict, so running them first lets the verdict PROMOTE when they succeed.
@@ -1987,8 +1803,8 @@ class AlignStepsImpl:
                     for line in generated.lines
                     if line.index in claim_windows and not mix_kept(line.index) and line.index not in returned
                 ]
-                repaired, adopted_here, reopened_here = adopt_where_unheard(
-                    "R1", await redecode("R1", runs, matrix=emissions)
+                repaired, adopted_here, reopened_here = ladder.adopt_where_unheard(
+                    "R1", await redecode("R1", runs, matrix=emissions), generated
                 )
                 reopened_all |= reopened_here
                 if repaired:
@@ -2016,8 +1832,10 @@ class AlignStepsImpl:
                 and line.index not in returned
             ]
             if disputed_lines:
-                repaired, adopted_here, reopened_here = adopt_where_unheard(
-                    "R2", await redecode("R2", [claim_run(line) for line in disputed_lines], matrix=emissions)
+                repaired, adopted_here, reopened_here = ladder.adopt_where_unheard(
+                    "R2",
+                    await redecode("R2", [claim_run(line) for line in disputed_lines], matrix=emissions),
+                    generated,
                 )
                 reopened_all |= reopened_here
                 if repaired:
