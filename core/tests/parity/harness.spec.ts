@@ -1,11 +1,11 @@
-// ENC-FND-006: the parity harness itself (QA-02 serving, QA-03 fonts, QA-04 Dev chrome).
+// The parity harness itself: QA-02 serving, QA-03 fonts, QA-04 Dev chrome (ENC-FND-006), app-side skips (ENC-FND-007).
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { connect } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startCore } from '../playwright/world/core';
-import { appFonts, hideDevChrome, injectAppFonts } from './harness';
+import { appFonts, appSkipReason, hideDevChrome, injectAppFonts } from './harness';
 
 const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 
@@ -46,6 +46,33 @@ test('QA-02 the app server binds to 127.0.0.1 only', async () => {
 	const core = await startCore({ mediaDir });
 	try {
 		await expectLoopbackOnly(Number(new URL(core.baseURL).port));
+	} finally {
+		await core.stop();
+		rmSync(mediaDir, { recursive: true, force: true });
+	}
+});
+
+test('QA-01 an app pair whose route 404s, or that still serves an old screen, is skipped', async ({ page }) => {
+	const mediaDir = mkdtempSync(join(tmpdir(), 'enc-parity-media-'));
+	const core = await startCore({ mediaDir });
+	try {
+		const missing = `${core.baseURL}/no-such-parity-route`;
+		expect(await appSkipReason(page, missing)).toBe(`app route 404: ${missing}`);
+		expect(await appSkipReason(page, `${core.baseURL}/`)).toBe(`not the new screen yet: ${core.baseURL}/`);
+	} finally {
+		await core.stop();
+		rmSync(mediaDir, { recursive: true, force: true });
+	}
+});
+
+test('QA-01 an app pair whose new screen errors fails, never skips', async ({ page }) => {
+	const mediaDir = mkdtempSync(join(tmpdir(), 'enc-parity-media-'));
+	const core = await startCore({ mediaDir });
+	try {
+		// A screen whose load throws: SvelteKit answers 500 with its error page, which has no [data-ui="enc"].
+		const broken = `${core.baseURL}/parity-broken-screen`;
+		await page.route(broken, (r) => r.fulfill({ status: 500, contentType: 'text/html', body: '<h1>500</h1>' }));
+		await expect(appSkipReason(page, broken)).rejects.toThrow(`app route ${broken} answered 500`);
 	} finally {
 		await core.stop();
 		rmSync(mediaDir, { recursive: true, force: true });

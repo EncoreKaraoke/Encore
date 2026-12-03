@@ -6,6 +6,43 @@ import type { Page } from '@playwright/test';
 
 const coreRoot = fileURLToPath(new URL('../..', import.meta.url));
 
+export type Surface = 'client' | 'admin' | 'tv';
+
+/** The prototype side's viewports. The app TV is drawn at 960 × 540 (04 §2), so TV pairs are behaviour-only. */
+export const VIEWPORTS = {
+	p390: { width: 390, height: 844 },
+	p320: { width: 320, height: 640 },
+	t768: { width: 768, height: 1024 },
+	w1280: { width: 1280, height: 800 },
+	tv1080: { width: 1920, height: 1080 }
+} as const;
+export const APP_TV_VIEWPORT = { width: 960, height: 540 };
+
+/** QA-04: a whole screen may differ in 1.0 % of pixels; a song card (C2), compared card by card, in 0.1 %. */
+export const SCREEN_MAX_DIFF = 0.01;
+export const SONG_CARD_MAX_DIFF = 0.001;
+
+/** One prototype-vs-app pair (QA-01). `proto` is relative to the pinned copy; `app` is null when 01 §2 names no route. */
+export interface Pair {
+	screen: string;
+	name: string;
+	proto: string | null;
+	app: string | null;
+	viewports: (keyof typeof VIEWPORTS)[];
+	mode: 'visual' | 'behaviour';
+	mask?: string[];
+}
+
+/** Why a pair's app side can't be compared yet, or null once its new screen serves (QA-01: skipped, not failed).
+ *  Only a missing route or an old screen skips: any other error response throws, so a broken new screen fails. */
+export async function appSkipReason(page: Page, url: string): Promise<string | null> {
+	const res = await page.goto(url);
+	if (res?.status() === 404) return `app route 404: ${url}`;
+	if (res && !res.ok()) throw new Error(`app route ${url} answered ${res.status()}`);
+	if ((await page.locator('[data-ui="enc"]').count()) === 0) return `not the new screen yet: ${url}`;
+	return null;
+}
+
 export interface CssSource {
 	path: string;
 	css: string;

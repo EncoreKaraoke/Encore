@@ -112,6 +112,9 @@ export function idsFromDesign(root) {
 	const requirements = new Set();
 	const acceptanceTests = new Set();
 	for (const p of specs) {
+		// A screen with its own spec counts even when screens.md doesn't list it (S-11, GAPS R-7; A-25, OWN-4).
+		const spec = /^screens[\\/][a-z]+[\\/]([GHCSTA]-\d{2})-/.exec(relative(impl, p));
+		if (spec) screens.add(spec[1]);
 		const c = citedIds(readFileSync(p, 'utf8'));
 		c.requirements.forEach((id) => requirements.add(id));
 		c.acceptanceTests.forEach((id) => acceptanceTests.add(id));
