@@ -1,0 +1,136 @@
+// ENC-FND-009 (04 §8-§9): scripts/tv-bundle.mjs run against a tiny built core, one per case.
+import { afterEach, expect, test } from 'bun:test';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { repoRoot } from '$test';
+
+const SCRIPT = join(repoRoot, 'scripts/tv-bundle.mjs');
+const NODES = '.svelte-kit/generated/client-optimized/nodes';
+const node = (route: string) => `export { default as component } from "../../../../src/routes/${route}";`;
+const dirs: string[] = [];
+afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+/** A built core whose /tv page imports `src/lib/tv/a.ts` with `tvModule` as its body. */
+function core(tvModule: string, { tvPageBytes = 'x', built = true, extra = {} as Record<string, string> } = {}) {
+	const root = mkdtempSync(join(tmpdir(), 'encore-tv-bundle-'));
+	dirs.push(root);
+	const files: Record<string, string | Buffer> = {
+		...extra,
+		'src/routes/+layout.svelte': '<slot />',
+		'src/routes/tv/+page.svelte': "<script lang='ts'>\n\timport { a } from '$lib/tv/a';\n</script>\n{a}",
+		'src/routes/(phone)/+page.svelte': "<script>\n\timport { toast } from 'svelte-sonner';\n</script>",
+		'src/lib/tv/a.ts': tvModule,
+		[`${NODES}/0.js`]: node('+layout.svelte'),
+		[`${NODES}/1.js`]: node('tv/+page.svelte'),
+		[`${NODES}/2.js`]: node('(phone)/+page.svelte'),
+		'.svelte-kit/output/client/_app/immutable/entry/app.js': 'export const app = 1;',
+		'.svelte-kit/output/client/_app/immutable/entry/start.js': 'export const start = 1;',
+		'.svelte-kit/output/client/_app/immutable/nodes/0.js': 'export const layout = 1;',
+		'.svelte-kit/output/client/_app/immutable/nodes/1.js': tvPageBytes,
+		'.svelte-kit/output/client/_app/immutable/nodes/2.js': randomBytes(150_000),
+		'.svelte-kit/output/client/_app/immutable/chunks/shared.js': 'export const shared = 1;',
+		'.svelte-kit/output/client/_app/immutable/assets/0.css': 'body{margin:0}'
+	};
+	if (built)
+		files['.svelte-kit/output/client/.vite/manifest.json'] = JSON.stringify({
+			'.svelte-kit/generated/client-optimized/app.js': {
+				file: '_app/immutable/entry/app.js',
+				name: 'entry/app',
+				isEntry: true,
+				imports: ['_shared.js']
+			},
+			'node_modules/@sveltejs/kit/src/runtime/client/entry.js': {
+				file: '_app/immutable/entry/start.js',
+				isEntry: true
+			},
+			[`${NODES}/0.js`]: { file: '_app/immutable/nodes/0.js', isEntry: true, css: ['_app/immutable/assets/0.css'] },
+			[`${NODES}/1.js`]: { file: '_app/immutable/nodes/1.js', isEntry: true, imports: ['_shared.js'] },
+			[`${NODES}/2.js`]: { file: '_app/immutable/nodes/2.js', isEntry: true },
+			'_shared.js': { file: '_app/immutable/chunks/shared.js', name: 'shared' }
+		});
+	for (const [path, body] of Object.entries(files)) {
+		mkdirSync(dirname(join(root, path)), { recursive: true });
+		writeFileSync(join(root, path), body);
+	}
+	return root;
+}
+
+function run(root: string) {
+	const p = Bun.spawnSync(['bun', SCRIPT, '--root', root], { env: { ...process.env, GITHUB_STEP_SUMMARY: '' } });
+	return { code: p.exitCode, out: p.stdout.toString(), err: p.stderr.toString() };
+}
+
+test('prints a per-module gzip table for the /tv route and passes under budget', () => {
+	const r = run(core("import { mount } from 'svelte';\nexport const a = mount;"));
+	expect(r.err).toBe('');
+	expect(r.code).toBe(0);
+	expect(r.out).toMatch(/^js +[\d.]+ +[\d.]+ {2}_app\/immutable\/nodes\/1\.js {2}\(src\/routes\/tv\/\+page/m);
+	for (const file of ['entry/app.js', 'entry/start.js', 'nodes/0.js', 'chunks/shared.js', 'assets/0.css'])
+		expect(r.out).toContain(`_app/immutable/${file}`);
+	// The phone page's node is not the TV's, however big.
+	expect(r.out).not.toContain('nodes/2.js');
+	expect(r.out).toContain('tv-bundle: pass');
+});
+
+test('a TV module importing svelte-sonner fails, naming the module and how the TV reaches it', () => {
+	const r = run(core("import { toast } from 'svelte-sonner';\nexport const a = toast;"));
+	expect(r.code).toBe(1);
+	expect(r.err).toContain(
+		'denylisted module svelte-sonner (svelte-sonner) reached: src/routes/tv/+page.svelte -> src/lib/tv/a.ts -> svelte-sonner'
+	);
+});
+
+test('phone-only paths and the lucide barrel are caught; icons, types and lazy imports are not', () => {
+	const caught = run(
+		core(
+			[
+				"import * as Dialog from '$lib/components/ui/dialog';",
+				"import { Plus } from '@lucide/svelte';",
+				"import 'qrcode';",
+				"export { sheet } from '../components/enc/sheet/Sheet.svelte';",
+				'export const a = [Dialog, Plus];'
+			].join('\n'),
+			{
+				extra: {
+					'src/lib/components/ui/dialog/index.ts': 'export const Root = 1;',
+					'src/lib/components/enc/sheet/Sheet.svelte': '<div></div>'
+				}
+			}
+		)
+	);
+	expect(caught.code).toBe(1);
+	expect(caught.err).toContain('src/lib/components/ui/dialog/index.ts (components/ui/');
+	expect(caught.err).toContain('src/lib/components/enc/sheet/Sheet.svelte (components/enc/sheet/**)');
+	expect(caught.err).toContain('@lucide/svelte (@lucide/svelte barrel)');
+	expect(caught.err).toContain('qrcode (qrcode)');
+
+	const clean = run(
+		core(
+			[
+				"import Plus from '@lucide/svelte/icons/plus';",
+				"import type { toast } from 'svelte-sonner';",
+				"import { type ToastT } from 'svelte-sonner';",
+				"// import QRCode from 'qrcode';",
+				"export const a = [Plus, () => import('qrcode')];",
+				'export type T = typeof toast | ToastT;'
+			].join('\n')
+		)
+	);
+	expect(clean.err).toBe('');
+	expect(clean.code).toBe(0);
+});
+
+test('fails over the 100 KB gz JS budget', () => {
+	const r = run(core('export const a = 1;', { tvPageBytes: randomBytes(100_000).toString('latin1') }));
+	expect(r.code).toBe(1);
+	expect(r.out).toMatch(/^js total [\d.]+ KB gz, budget < 100\.0 KB: OVER$/m);
+	expect(r.err).toMatch(/tv-bundle: FAIL js [\d.]+ KB gz is over the 100\.0 KB budget/);
+});
+
+test('without a build it says so and exits 2', () => {
+	const r = run(core('export const a = 1;', { built: false }));
+	expect(r.code).toBe(2);
+	expect(r.err).toContain('run `bun run build` first');
+});
