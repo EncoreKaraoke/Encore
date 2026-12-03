@@ -4,7 +4,7 @@ import type { PageServerLoad } from './$types';
 import QRCode from 'qrcode';
 import { getApp } from '$lib/server/app';
 import { partyGate } from '$lib/server/settings-gate';
-import { joinOrigin } from '$lib/server/public-origin';
+import { joinOrigin, typedOrigin } from '$lib/server/public-origin';
 import { visibleScreens } from '$lib/server/rooms/screen-removals';
 import { joinAddressLabel } from '$lib/tv/join-address';
 
@@ -17,7 +17,7 @@ export const load: PageServerLoad = async (event) => {
 		host,
 		screens: screens ? visibleScreens(screens) : [],
 		midSong: screens?.midSong() ?? false,
-		tvAddress: `${joinAddressLabel(origin)}/tv`,
+		tvAddress: `${joinAddressLabel(typedOrigin(origin))}/tv`,
 		// Add screen's QR, in the TV's own colours.
 		tvQr: await QRCode.toDataURL(`${origin}/tv`, {
 			margin: 1,

@@ -829,6 +829,7 @@ exposure to the internet. What each attack gets:
 | The key in logs, `queue:sync` or `/metrics` | The minted key appears in the one boot line and nowhere else. No payload carries a token or its hash: rosters come from `listPublic`, which strips both. |
 | CSRF from another site on the LAN | See [Requests from other sites](#requests-from-other-sites). |
 | A LAN discovery probe used to amplify, flood or fingerprint | It can't amplify: a reply is sent only to a probe at least as long as it, from a private or link-local source, and at most 5 per source per 10 s. A malformed or oversized probe gets nothing. The reply says only where the HTTP listener is (no room code, token, user name or path). See [LAN discovery](#lan-discovery) (#1691). |
+| An mDNS query used to flood or fingerprint, or a forged answer to take the name | Only queries for Encore's own names get a reply, only from a private IPv4 address on this box's own subnets, at most 5 per source per 10 s, and a multicast record set at most once a second. Replies give only the name, address, HTTP port and service type. A forged conflict can only push core to `encore-2` and on, and past `encore-20` mDNS turns off; every QR keeps the IP either way. See [mDNS](#mdns) (#1781). |
 | DNS rebinding | Refused (421) before any route, `/ws` included: a rebinding page sends its own name as `Host`, and core answers only to IP addresses, the loopback names, the join address and `ENCORE_ALLOWED_HOSTS`. `X-Forwarded-Host` counts only with `ENCORE_TRUST_PROXY=1`. See [The host allowlist](#the-host-allowlist) (#1144). |
 | A copy or a cookieless `role=tv` socket feeding the TV clock, or flooding `tv:ping` | Can't feed it: `tv:clock` is built only from the seat's telemetry ([The TV clock relay](#the-tv-clock-relay)). A ping is unthrottled but answered 1:1 to its sender only, with a 54 B pong, less than an unthrottled `hello` returns. |
 | A `/tv` socket lying in `tv:drift`, or opening screens to fill the room | A drift report sets one number on its own row of the host's Screens page, clamped, and moves nothing. A room takes [at most 4 cookieless screens](#screens), which can never hold the seat. Screens with a cookie are not capped (a cookie is free to mint, so a cap would only refuse the real TV); the room's TV always gets back in and takes its seat back from a stand-in (at the next song, if one is playing), and the host can remove any screen but the room's TV. Screen memory is bounded (64 closed screens, a day). |
@@ -1406,11 +1407,11 @@ contract, versioned by the reply's `v`.
 
   A datagram that isn't DNS is dropped. A socket error, or anything that throws in the responder, turns mDNS off
   and withdraws the name; core keeps running.
-- **The join address.** Once the name is claimed, the TV's join QR and shown address use `http://<name>.local:<port>`
-  where they would have used this box's IP: a TV opened at loopback, or at an address the name resolves to. The IP
-  stays among the choices in **Joining**, and is used whenever the name isn't claimed. A declared join address,
-  `ENCORE_PUBLIC_ORIGIN` or a tunnel name is left alone. Core answers to the claimed name, so the
-  [host allowlist](#the-host-allowlist) needs no entry for it.
+- **The join address.** Every QR keeps the IP: a scan needs no typing, and every phone opens an IP, while not every
+  phone resolves `.local`. The addresses printed for people to type use `http://<name>.local:<port>` once the name is
+  claimed and resolves to that IP: the TV's join address beside its QR, and the TV address on **Ready for tonight**
+  and **Screens**. Otherwise, and for a tunnel name or https, they show the same address as the QR. Core answers to
+  the claimed name, so the [host allowlist](#the-host-allowlist) needs no entry for it.
 - **Docker.** Multicast doesn't cross Docker's default bridge network, so for `<name>.local` to reach the LAN run
   core with `network_mode: host`, as for broadcast discovery (drop its `ports:`; `HOST`/`ENCORE_BIND` then choose
   the address). On a bridge, core claims the name only on the bridge network, and the QR keeps the host's IP.

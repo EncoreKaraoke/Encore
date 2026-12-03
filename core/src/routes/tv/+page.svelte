@@ -369,7 +369,8 @@
 	// song from a fleet-wide value, and `?.timing` IS the per-song granularity.
 	const lyricsStyle = $derived(resolveLyricsPresentation(settings, lyricsProvenance?.timing));
 	const lyricsLeadSec = $derived(nudgedLeadSec(lyricsStyle.leadSec, mediaOf(current)?.lyricsOffsetMs));
-	const attractJoinUrl = $derived(joinAddressLabel(data.joinUrl));
+	// The components print `joinUrl` as text only; the QR image is `qrDataUrl`, which keeps the IP (#1781).
+	const attractJoinUrl = $derived(joinAddressLabel(data.typedJoinUrl));
 
 	// The entry the stage is loading, which the loading card names. After a natural end with a missed preload it is
 	// `upNext`, while `current` is still the singer who just finished until the server confirms (IN-03).
@@ -586,7 +587,7 @@
 	{:else if screen === 'attract'}
 		<TvAttract
 			qrDataUrl={data.qrDataUrl}
-			joinUrl={data.joinUrl}
+			joinUrl={data.typedJoinUrl}
 			joinLabel={attractJoinUrl}
 			roomCode={data.roomCode}
 			phrase={attractPhrase}
@@ -595,7 +596,7 @@
 		<!-- People ARE here, nothing queued — name them and say what we're waiting for -->
 		<TvLobby
 			qrDataUrl={data.qrDataUrl}
-			joinUrl={data.joinUrl}
+			joinUrl={data.typedJoinUrl}
 			roster={roster.shown}
 			overflow={roster.overflow}
 			pendingCount={waiting.making}
@@ -652,7 +653,7 @@
 		     screen in the room is a place to scan from. Hidden while `.takeover-join` shows the dimmed copy;
 		     `visibility` keeps the lane's box. -->
 		<div class={['stage-join', { 'under-card': !!transient, 'on-copy': isCopy }]}>
-			<JoinBadge qrDataUrl={data.qrDataUrl} joinUrl={data.joinUrl} placement="corner" roomCode={data.roomCode} />
+			<JoinBadge qrDataUrl={data.qrDataUrl} joinUrl={data.typedJoinUrl} placement="corner" roomCode={data.roomCode} />
 		</div>
 	{/if}
 
@@ -685,7 +686,7 @@
 	-->
 	{#if transient && !wordsOnly && !board}
 		<div class="takeover-join">
-			<JoinBadge qrDataUrl={data.qrDataUrl} joinUrl={data.joinUrl} placement="corner" roomCode={data.roomCode} />
+			<JoinBadge qrDataUrl={data.qrDataUrl} joinUrl={data.typedJoinUrl} placement="corner" roomCode={data.roomCode} />
 		</div>
 	{/if}
 

@@ -20,6 +20,7 @@ import {
 	createRouteCache,
 	refreshDefaultRoute,
 	machineNetwork,
+	typedOrigin,
 	type DefaultRoute
 } from '$lib/server/public-origin';
 import { readFileSync } from 'node:fs';
@@ -571,7 +572,8 @@ test('the startup line names the same address the QR uses, and a declared one fi
 	expect(withOrigin('https://karaoke.example', () => startupAddress(HOME))).toBe('https://karaoke.example');
 });
 
-// #1781: once mDNS has claimed a name that resolves to this box's address, the QR uses it and the IP stays a choice.
+// #1781: once mDNS has claimed a name that resolves to this box's address, the typed address uses it. The QR keeps the
+// IP, which every phone opens.
 const withMdns = <T>(addresses: string[], fn: () => T): T => {
 	const key = Symbol.for('encore.mdns');
 	const g = globalThis as Record<symbol, unknown>;
@@ -583,25 +585,19 @@ const withMdns = <T>(addresses: string[], fn: () => T): T => {
 	}
 };
 
-test('a claimed mDNS name leads the QR when it resolves to the address the TV would otherwise advertise', () => {
+test('a claimed mDNS name is the typed address when it resolves to the IP; the QR keeps the IP', () => {
 	withMdns(['192.168.1.20'], () => {
-		expect(bare(() => fallbackJoinOrigin(local(), url, HOME))).toBe('http://encore.local:3000');
-		expect(bare(() => fallbackJoinOrigin(req({ host: '192.168.1.20:3000' }), url, HOME))).toBe(
-			'http://encore.local:3000'
-		);
-		expect(bare(() => joinCandidates(HOME))).toEqual(['http://encore.local:3000', 'http://192.168.1.20:3000']);
-		// A tunnel name, a declared address and an https proxy are left alone.
-		expect(bare(() => fallbackJoinOrigin(req({ host: 'karaoke.example' }), url, HOME))).toBe('http://karaoke.example');
-		expect(withOrigin('http://10.0.0.5:3000', () => fallbackJoinOrigin(local(), url, HOME))).toBe(
-			'http://10.0.0.5:3000'
-		);
-	});
-	// Under a Docker bridge the name resolves to the container's address, so the host's IP keeps the QR.
-	withMdns(['172.17.0.2'], () => {
-		expect(bare(() => fallbackJoinOrigin(req({ host: '192.168.1.20:3000' }), url, HOME))).toBe(
-			'http://192.168.1.20:3000'
-		);
+		expect(typedOrigin('http://192.168.1.20:3000')).toBe('http://encore.local:3000');
+		expect(typedOrigin('http://192.168.1.20')).toBe('http://encore.local');
+		// The QR's address and the one-tap choices stay IPs.
+		expect(bare(() => fallbackJoinOrigin(local(), url, HOME))).toBe('http://192.168.1.20:3000');
 		expect(bare(() => joinCandidates(HOME))).toEqual(['http://192.168.1.20:3000']);
+		// Another IP, a tunnel name and https are left alone.
+		expect(typedOrigin('http://10.0.0.5:3000')).toBe('http://10.0.0.5:3000');
+		expect(typedOrigin('http://karaoke.example')).toBe('http://karaoke.example');
+		expect(typedOrigin('https://192.168.1.20:3000')).toBe('https://192.168.1.20:3000');
 	});
-	expect(bare(() => fallbackJoinOrigin(local(), url, HOME))).toBe('http://192.168.1.20:3000');
+	// Under a Docker bridge the name resolves to the container's address, so the host's IP is typed too.
+	withMdns(['172.17.0.2'], () => expect(typedOrigin('http://192.168.1.20:3000')).toBe('http://192.168.1.20:3000'));
+	expect(typedOrigin('http://192.168.1.20:3000')).toBe('http://192.168.1.20:3000');
 });
