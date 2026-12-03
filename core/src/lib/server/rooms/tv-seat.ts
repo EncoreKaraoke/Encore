@@ -245,7 +245,9 @@ export class TvSeats {
 
 	/** A frame from `key`. A socket renamed by its storage id that still talks is not a reload's old page: another
 	 *  device shares the id (two boxes restored from one backup). The id goes back to this socket's screen, seat too,
-	 *  and the newer device mints its own, so the seat never trades between them on every reconnect. */
+	 *  and the newer device mints its own, so the seat never trades between them on every reconnect.
+	 *  Relies on the Android shell unloading `/tv` before it closes its forwarder: an old page that still talks after
+	 *  a reload would read as a second device (docs/SERVER.md#the-tv-seat). */
 	heard(roomId: string, key: number): SeatNotice[] {
 		const s = this.#rooms.get(roomId);
 		const me = s?.sockets.find((x) => x.key === key);
