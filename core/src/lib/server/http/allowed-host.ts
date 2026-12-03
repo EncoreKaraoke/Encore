@@ -4,6 +4,7 @@
 import { isIP } from 'node:net';
 import { hostname as osHostname } from 'node:os';
 import { IN_CONTAINER } from '../in-container';
+import { mdnsHost } from '../mdns';
 import { declaredOrigins, requestHost } from '../public-origin';
 
 /**
@@ -26,11 +27,12 @@ export function ownNames(inContainer = IN_CONTAINER, hostname = osHostname()): s
 	return name ? [...new Set([name, `${name.split('.')[0]}.local`])] : [];
 }
 
-/** ENCORE_ALLOWED_HOSTS (comma-separated names, ports ignored), the declared addresses and our own names. Read per call. */
+/** ENCORE_ALLOWED_HOSTS (comma-separated names, ports ignored), the declared addresses, our own names and the mDNS
+ *  name we claimed (#1781). Read per call. */
 function namedHosts(): Set<string> {
 	const names = (process.env.ENCORE_ALLOWED_HOSTS ?? '').split(',').map((h) => hostnameOf(h.trim()));
 	for (const origin of declaredOrigins()) names.push(new URL(origin).hostname.replace(/^\[|\]$/g, ''));
-	names.push(...ownNames());
+	names.push(...ownNames(), mdnsHost());
 	return new Set(names.filter((n): n is string => !!n));
 }
 

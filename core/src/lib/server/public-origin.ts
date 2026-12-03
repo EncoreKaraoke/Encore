@@ -8,6 +8,7 @@ import { networkInterfaces, type NetworkInterfaceInfo } from 'node:os';
 import { promisify } from 'node:util';
 import { getApp } from './app';
 import { normalizeJoinOrigin } from '../contract';
+import { mdnsHostFor } from './mdns';
 
 type Interfaces = Record<string, NetworkInterfaceInfo[] | undefined>;
 const execFileAsync = promisify(execFile);
@@ -100,6 +101,14 @@ export function fallbackJoinOrigin(request: Request, url: URL, net = machineNetw
 	const origin = resolveOrigin(request, url, configured);
 	if (configured || !isLoopback(new URL(origin).hostname)) return origin;
 	return joinCandidates(net)[0] ?? origin;
+}
+
+/** The address people type (#1781): the mDNS name once it resolves to this origin's IP, else the origin itself. The
+ *  QR keeps the IP, because every phone can open an IP and not every phone resolves `.local`. */
+export function typedOrigin(origin: string): string {
+	const at = new URL(origin);
+	const name = at.protocol === 'http:' ? mdnsHostFor(at.hostname) : null;
+	return name ? `http://${name}${at.port ? `:${at.port}` : ''}` : origin;
 }
 
 /** Every home-network address this box could advertise, best first, for the settings UI's one-tap choices. Always

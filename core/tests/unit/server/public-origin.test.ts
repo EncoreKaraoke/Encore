@@ -20,6 +20,7 @@ import {
 	createRouteCache,
 	refreshDefaultRoute,
 	machineNetwork,
+	typedOrigin,
 	type DefaultRoute
 } from '$lib/server/public-origin';
 import { readFileSync } from 'node:fs';
@@ -569,4 +570,34 @@ test('the startup line names the same address the QR uses, and a declared one fi
 	expect(bare(() => startupAddress(HOME))).toBe('http://192.168.1.20:3000');
 	expect(bare(() => startupAddress(net({ docker0: [nic('172.17.0.1')] })))).toBeNull();
 	expect(withOrigin('https://karaoke.example', () => startupAddress(HOME))).toBe('https://karaoke.example');
+});
+
+// #1781: once mDNS has claimed a name that resolves to this box's address, the typed address uses it. The QR keeps the
+// IP, which every phone opens.
+const withMdns = <T>(addresses: string[], fn: () => T): T => {
+	const key = Symbol.for('encore.mdns');
+	const g = globalThis as Record<symbol, unknown>;
+	g[key] = { host: 'encore.local', addresses: () => addresses };
+	try {
+		return fn();
+	} finally {
+		g[key] = null;
+	}
+};
+
+test('a claimed mDNS name is the typed address when it resolves to the IP; the QR keeps the IP', () => {
+	withMdns(['192.168.1.20'], () => {
+		expect(typedOrigin('http://192.168.1.20:3000')).toBe('http://encore.local:3000');
+		expect(typedOrigin('http://192.168.1.20')).toBe('http://encore.local');
+		// The QR's address and the one-tap choices stay IPs.
+		expect(bare(() => fallbackJoinOrigin(local(), url, HOME))).toBe('http://192.168.1.20:3000');
+		expect(bare(() => joinCandidates(HOME))).toEqual(['http://192.168.1.20:3000']);
+		// Another IP, a tunnel name and https are left alone.
+		expect(typedOrigin('http://10.0.0.5:3000')).toBe('http://10.0.0.5:3000');
+		expect(typedOrigin('http://karaoke.example')).toBe('http://karaoke.example');
+		expect(typedOrigin('https://192.168.1.20:3000')).toBe('https://192.168.1.20:3000');
+	});
+	// Under a Docker bridge the name resolves to the container's address, so the host's IP is typed too.
+	withMdns(['172.17.0.2'], () => expect(typedOrigin('http://192.168.1.20:3000')).toBe('http://192.168.1.20:3000'));
+	expect(typedOrigin('http://192.168.1.20:3000')).toBe('http://192.168.1.20:3000');
 });

@@ -44,5 +44,5 @@
 			"$routes/*": ["../src/routes/*"]
 		}
 	},
-	"include": ["**/*.ts"]
+	"include": ["**/*.ts", "../src/lib/server/multicast-dns.d.ts"]
 }

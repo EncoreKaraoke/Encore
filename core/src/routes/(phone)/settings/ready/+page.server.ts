@@ -3,7 +3,7 @@
 import type { PageServerLoad } from './$types';
 import { getApp } from '$lib/server/app';
 import { partyGate } from '$lib/server/settings-gate';
-import { joinOrigin } from '$lib/server/public-origin';
+import { joinOrigin, typedOrigin } from '$lib/server/public-origin';
 import { joinAddressLabel } from '$lib/tv/join-address';
 import { readyFacts } from '$lib/server/ready';
 import { readyRows } from '$lib/ready';
@@ -13,6 +13,6 @@ export const load: PageServerLoad = async (event) => {
 	return {
 		// The machine facts are the host's; a guest reads the same rows without them.
 		rows: readyRows(await readyFacts(getApp()), { machine: host }),
-		tvAddress: `${joinAddressLabel(joinOrigin(event.request, event.url))}/tv`
+		tvAddress: `${joinAddressLabel(typedOrigin(joinOrigin(event.request, event.url)))}/tv`
 	};
 };

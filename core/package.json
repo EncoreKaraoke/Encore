@@ -42,6 +42,7 @@
 		"bits-ui": "^2.16.3",
 		"clsx": "2.1.1",
 		"drizzle-orm": "^0.45.2",
+		"multicast-dns": "7.2.5",
 		"qrcode": "^1.5.4",
 		"svelte-sonner": "^1.1.0",
 		"tailwind-merge": "3.6.0",

@@ -34,3 +34,25 @@ test("the join URL (and thus the QR) carries the active room's code, at the land
 	expect(data.joinUrl).toBe(`http://tv.lan:3000/?room=${active.code}`);
 	expect(data.joinUrl).not.toContain('/join');
 });
+
+test('with an mDNS name claimed, the QR keeps the IP and the printed address uses the name (#1781)', async () => {
+	const db = migratedDb();
+	const rooms = new RoomRepository(db);
+	const active = rooms.ensureActive(1);
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
+		rooms,
+		activeRoomId: active.id,
+		settings: new SettingsRepository(db)
+	};
+	const MDNS = Symbol.for('encore.mdns');
+	(globalThis as Record<PropertyKey, unknown>)[MDNS] = { host: 'encore.local', addresses: () => ['192.168.1.20'] };
+	try {
+		const url = new URL('http://192.168.1.20:3000/tv');
+		const request = new Request(url, { headers: { host: '192.168.1.20:3000' } });
+		const data = (await load({ url, request, cookies: { set: () => {} } } as never)) as Record<string, string>;
+		expect(data.joinUrl).toBe(`http://192.168.1.20:3000/?room=${active.code}`);
+		expect(data.typedJoinUrl).toBe(`http://encore.local:3000/?room=${active.code}`);
+	} finally {
+		(globalThis as Record<PropertyKey, unknown>)[MDNS] = null;
+	}
+});

@@ -44,12 +44,13 @@ import { TvScreens, parseTvShow } from './src/lib/server/rooms/tv-screens';
 import { SingerSockets } from './src/lib/server/realtime/singer-sockets';
 import { fanOut, hiddenFrom, redactFor } from './src/lib/server/realtime/surprise';
 import { harnessHtml, phoneHtml } from './src/lib/server/dev-harness';
-import { refreshDefaultRoute, startupAddress } from './src/lib/server/public-origin';
+import { lanAddresses, machineNetwork, refreshDefaultRoute, startupAddress } from './src/lib/server/public-origin';
 import { fromOurOrigin } from './src/lib/server/http/same-origin';
 import { refuseForeignHost, requestUrl, unreadableHost } from './src/lib/server/http/allowed-host';
 import { adminTokenProblem, readHostToken } from './src/lib/server/host-key';
 import { hostByTokens, readDeviceToken } from './src/lib/server/host-check';
 import { instanceId, serverName, startDiscovery } from './src/lib/server/discovery';
+import { startMdns } from './src/lib/server/mdns';
 import { dataDir } from './src/lib/server/db/index';
 import pkg from './package.json';
 
@@ -571,6 +572,7 @@ setInterval(refreshMembership, MEMBERSHIP_SWEEP_MS).unref?.();
 // unless flushed here. A second signal flushes state and exits at once, without waiting for deletes.
 const SHUTDOWN_DELETE_WAIT_MS = 5_000;
 let shuttingDown = false;
+let mdns: Awaited<ReturnType<typeof startMdns>> = null;
 async function gracefulShutdown(signal: string): Promise<void> {
 	if (shuttingDown) {
 		console.warn(`[core] second ${signal}: flushing state and exiting without waiting.`);
@@ -593,6 +595,7 @@ async function gracefulShutdown(signal: string): Promise<void> {
 		if (unfinished.length) console.warn(`[core] deletes not finished at shutdown: ${unfinished.join(', ')}`);
 		state.flushNow();
 		app.reaper.stop();
+		await mdns?.stop();
 		server.stop();
 	} catch (err) {
 		ok = false;
@@ -622,6 +625,13 @@ const discovery = await startDiscovery({
 	}
 });
 if (discovery) console.log(`[core] LAN discovery on udp ${HOST}:${discovery.port} (ENCORE_DISCOVERY=0 turns it off)`);
+// `<name>.local` on the LAN (#1781), on the address the TV shows. It claims the name in the background and logs it.
+const anyHost = ['0.0.0.0', '::', ''].includes(HOST.trim());
+mdns = await startMdns({
+	hostname: HOST,
+	port: PORT,
+	primary: anyHost ? (lanAddresses(machineNetwork())[0] ?? null) : HOST.trim()
+});
 
 // The only place the minted host key is ever written. It rides in the fragment, which no browser sends to a server.
 // A specific bind is the only address that answers, unless a join address is declared (a proxy in front).

@@ -4,7 +4,7 @@
 import type { PageServerLoad } from './$types';
 import QRCode from 'qrcode';
 import { getApp } from '$lib/server/app';
-import { joinOrigin, fallbackJoinOrigin, publicOriginIsHttps } from '$lib/server/public-origin';
+import { joinOrigin, fallbackJoinOrigin, publicOriginIsHttps, typedOrigin } from '$lib/server/public-origin';
 import { mintSessionToken } from '$lib/server/singers/repository';
 import { TV_COOKIE, readTvCookie } from '$lib/server/rooms/tv-seat';
 import { DEFAULT_EFFECTIVE_SETTINGS, type EffectiveSettings } from '$lib/contract';
@@ -36,6 +36,8 @@ export const load: PageServerLoad = async ({ url, request, cookies }) => {
 		// No app singleton under prerender/unit load — fall back to a code-less join URL.
 	}
 	const joinUrl = roomCode ? `${origin}/?room=${encodeURIComponent(roomCode)}` : `${origin}/`;
+	// The QR encodes `joinUrl`; the address printed beside it is `typedJoinUrl`, by mDNS name when claimed (#1781).
+	const typedJoinUrl = joinUrl.replace(origin, typedOrigin(origin));
 	const qrDataUrl = await QRCode.toDataURL(joinUrl, {
 		margin: 1,
 		width: 320,
@@ -64,5 +66,5 @@ export const load: PageServerLoad = async ({ url, request, cookies }) => {
 	}
 	// `joinOrigin` rides along so the TV can tell a settings change that MOVED the join address from one that did not:
 	// the QR is a server-rendered image, so only that case needs the load to re-run.
-	return { joinUrl, qrDataUrl, joinOrigin: origin, joinFallbackOrigin: fallback, settings, roomCode };
+	return { joinUrl, typedJoinUrl, qrDataUrl, joinOrigin: origin, joinFallbackOrigin: fallback, settings, roomCode };
 };
