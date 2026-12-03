@@ -3,7 +3,7 @@
 // server.ts loads this outside SvelteKit. See docs/SERVER.md#mdns for the name rules and the exposure rules.
 import multicastDns, { type MdnsPacket, type MdnsRecord, type MulticastDns, type RemoteInfo } from 'multicast-dns';
 import { isIP } from 'node:net';
-import { networkInterfaces, type NetworkInterfaceInfo } from 'node:os';
+import { hostname, networkInterfaces, type NetworkInterfaceInfo } from 'node:os';
 import { SourceLimiter, isPrivateSource } from './discovery';
 
 type Env = Record<string, string | undefined>;
@@ -59,23 +59,31 @@ export interface Link {
 }
 
 /**
- * Where the HTTP listener can be reached by name. `HOST` 0.0.0.0 (the default): each interface's private IPv4
- * address. `HOST=::` adds the interface's private and link-local IPv6, because only then does HTTP answer on IPv6.
- * Any other `HOST`: only that IPv4 address, if it is a private one here. Loopback and public addresses never.
+ * The one link the name is advertised on (RFC 6762 §15): the interface holding `primary`, the LAN address the TV
+ * shows (`HOST` itself when it is one address). `HOST=::` adds that interface's private and link-local IPv6, since
+ * only then does HTTP answer on IPv6. Empty for a loopback, public or IPv6 `HOST`, or no private `primary`.
  */
-export function mdnsLinks(host: string, interfaces: Interfaces): Link[] {
+export function mdnsLinks(host: string, primary: string | null, interfaces: Interfaces): Link[] {
 	const h = host.trim().toLowerCase();
 	const all = h === '' || h === '0.0.0.0' || h === '::';
-	if (!all && isIP(h) !== 4) return [];
-	const links: Link[] = [];
+	if (!primary || !isPrivateSource(primary) || isIP(primary) !== 4 || (!all && primary !== h)) return [];
 	for (const list of Object.values(interfaces)) {
 		const ext = (list ?? []).filter((a) => !a.internal);
-		const v4 = ext.find((a) => a.family === 'IPv4' && isPrivateSource(a.address) && (all || a.address === h));
+		const v4 = ext.find((a) => a.family === 'IPv4' && a.address === primary);
 		if (!v4) continue;
 		const v6 = h === '::' ? ext.filter((a) => a.family === 'IPv6' && isPrivateSource(a.address)) : [];
-		links.push({ v4: v4.address, netmask: v4.netmask, v6: v6.map((a) => a.address.toLowerCase()) });
+		return [{ v4: v4.address, netmask: v4.netmask, v6: v6.map((a) => a.address.toLowerCase()) }];
 	}
-	return links;
+	return [];
+}
+
+/** The machine's own host name, as its system responder claims it (`box` for `box.lan`). Encore never takes it. */
+export const ownLabel = (name = hostname()) => name.split('.')[0]!.toLowerCase();
+
+/** The n-th name to try, from `n` on, skipping the machine's own host name. */
+export function nextFree(label: string, n: number, own: string): number {
+	while (candidate(label, n) === own) n++;
+	return n;
 }
 
 const v4int = (ip: string) => ip.split('.').reduce((n, o) => n * 256 + Number(o), 0);
@@ -185,13 +193,17 @@ export function reply(
 	return { packet, to: null };
 }
 
-/** Whether a response from elsewhere gives one of our names a record we don't hold: a conflict (§9). */
-export function conflicts(packet: MdnsPacket, claim: Claim, links: Link[]): boolean {
+/**
+ * Whether a response is a conflict (§9). While probing, any answer for our names is someone else's, even with our
+ * data: we have sent none yet, and a system responder that holds the machine's name answers with our address. Once
+ * live, only data we don't hold is, because our own answers come back to us.
+ */
+export function conflicts(packet: MdnsPacket, claim: Claim, links: Link[], probing = false): boolean {
 	if (packet.type !== 'response') return false;
 	const mine = new Set(links.flatMap((l) => records(claim, l)).map(recordKey));
 	const ours = (r: MdnsRecord) => [claim.host, claim.instance].includes(r.name.toLowerCase());
 	return [...(packet.answers ?? []), ...(packet.additionals ?? [])].some(
-		(r) => ours(r) && ['A', 'AAAA', 'SRV', 'TXT'].includes(r.type) && !mine.has(recordKey(r))
+		(r) => ours(r) && ['A', 'AAAA', 'SRV', 'TXT'].includes(r.type) && (probing || !mine.has(recordKey(r)))
 	);
 }
 
@@ -246,35 +258,46 @@ export function mdnsHostFor(ip: string): string | null {
 	return live?.addresses().includes(ip) ? live.host : null;
 }
 
+/** An errno from the socket, such as `ENETDOWN`; not a parse error (`ERR_OUT_OF_RANGE`, or no code). */
+export const isSocketError = (e: { code?: unknown }) => typeof e.code === 'string' && /^E[A-Z]+$/.test(e.code);
+
 const setLive = (live: Live | null) => void ((globalThis as WithLive)[LIVE] = live);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Joins the mDNS group beside any system responder (Avahi, Bonjour: the port is shared, and only our own names are
- * answered), claims a name in the background, and answers for it. Null when off, when `HOST` leaves nothing to
- * advertise, or when the socket can't open. Any later socket error turns it off and withdraws the name.
+ * Joins the mDNS group on the primary link beside any system responder (Avahi, Bonjour: the port is shared, and only
+ * our own names are answered), claims a name in the background, and answers for it. Null when off, when nothing
+ * private is left to advertise, or when the socket can't open. A later socket error turns it off.
  */
 export async function startMdns(opts: {
 	env?: Env;
 	hostname: string;
 	port: number;
+	/** The LAN address the TV shows, read when mDNS starts: the default route's interface, or `HOST`. */
+	primary: string | null;
 	interfaces?: () => Interfaces;
 	/** A test's override of 5353. */
 	mdnsPort?: number;
-}): Promise<{ stop: () => void } | null> {
+	/** A test's override of the machine's host name. */
+	machineName?: string;
+}): Promise<{ stop: () => Promise<void> } | null> {
 	if (!mdnsConfig(opts.env).enabled) return null;
 	const ifaces = opts.interfaces ?? networkInterfaces;
-	const links = () => mdnsLinks(opts.hostname, ifaces());
+	const links = () => mdnsLinks(opts.hostname, opts.primary, ifaces());
 	if (!links().length) {
-		console.warn(`[mdns] off: HOST=${opts.hostname} leaves no private address to advertise`);
+		console.warn(`[mdns] off: HOST=${opts.hostname} leaves no private LAN address to advertise`);
 		return null;
 	}
-	const one = !['', '0.0.0.0', '::'].includes(opts.hostname.trim()) ? opts.hostname.trim() : undefined;
 	let sock: MulticastDns | undefined;
 	try {
-		// shortcut: probes and announcements leave by the default multicast interface only (or HOST's); a box on two
-		// LANs answers queries on both but announces on one.
-		const s = multicastDns({ port: opts.mdnsPort ?? MDNS_PORT, bind: '0.0.0.0', interface: one, reuseAddr: true });
+		// shortcut: the group is joined on the primary link only, so a box on two LANs is named on one, and a new
+		// address (DHCP) needs a restart; join per link when someone runs Encore across two LANs.
+		const s = multicastDns({
+			port: opts.mdnsPort ?? MDNS_PORT,
+			bind: '0.0.0.0',
+			interface: opts.primary!,
+			reuseAddr: true
+		});
 		sock = s;
 		await new Promise<void>((resolve, reject) => {
 			s.once('ready', resolve);
@@ -293,22 +316,34 @@ export async function startMdns(opts: {
 	const label = mdnsLabel(opts.env);
 	const limiter = new SourceLimiter();
 	const lastMulticast = new Map<string, number>();
-	let n = 1;
+	const own = ownLabel(opts.machineName);
+	let n = nextFree(label, 1, own);
 	let claim = claimFor(candidate(label, n), opts.port);
 	let phase: 'probing' | 'live' | 'off' = 'probing';
 	let conflict = false;
 	let lost = false;
 
-	const stop = () => {
+	const announce = (ttl?: number) =>
+		new Promise<void>((done) =>
+			socket.send(
+				{ type: 'response', flags: AUTHORITATIVE, answers: links().flatMap((l) => records(claim, l, ttl)) },
+				undefined,
+				() => done()
+			)
+		);
+	// A live name says goodbye (TTL 0, §10.1) so LAN caches drop it at once instead of after 120 s.
+	const stop = async () => {
 		if (phase === 'off') return;
+		const wasLive = phase === 'live';
 		phase = 'off';
 		setLive(null);
+		if (wasLive) await announce(0).catch(() => {});
 		socket.destroy();
 	};
 	// Fail closed: a socket error, or a handler that throws, turns mDNS off instead of taking core down.
 	const fail = (e: unknown) => {
 		console.warn(`[mdns] off: ${(e as Error).message}`);
-		stop();
+		void stop();
 	};
 	const guard =
 		<A extends unknown[]>(fn: (...a: A) => void) =>
@@ -320,8 +355,10 @@ export async function startMdns(opts: {
 			}
 		};
 	socket.on('error', fail);
-	socket.on('warning', () => {
-		/* a datagram that isn't DNS: ignored */
+	// multicast-dns reports a datagram that isn't DNS, and any socket error but a bind one, as a warning. Only an
+	// errno (`ENETDOWN`, a failed group join) means the socket stopped working.
+	socket.on('warning', (e: NodeJS.ErrnoException) => {
+		if (isSocketError(e)) fail(e);
 	});
 	socket.on(
 		'query',
@@ -341,9 +378,9 @@ export async function startMdns(opts: {
 		'response',
 		guard((p: MdnsPacket, from: RemoteInfo) => {
 			const here = links();
-			if (phase === 'off' || !linkOf(from.address, here) || !conflicts(p, claim, here)) return;
+			if (phase === 'off' || !linkOf(from.address, here) || !conflicts(p, claim, here, phase === 'probing')) return;
 			if (phase === 'probing') conflict = true;
-			else void claimName(); // §9: a conflict after announcing starts probing again
+			else void claimName().catch(fail); // §9: a conflict after announcing starts probing again
 		})
 	);
 
@@ -360,7 +397,7 @@ export async function startMdns(opts: {
 			}
 			if (phase !== 'probing') return;
 			if (conflict) {
-				n++;
+				n = nextFree(label, n + 1, own);
 				continue;
 			}
 			if (lost) {
@@ -368,23 +405,15 @@ export async function startMdns(opts: {
 				continue;
 			}
 			phase = 'live';
-			const announce = () => {
-				const answers = links().flatMap((l) => records(claim, l));
-				socket.send({
-					type: 'response',
-					flags: AUTHORITATIVE,
-					answers: [...new Map(answers.map((r) => [recordKey(r), r])).values()]
-				});
-			};
-			announce();
+			void announce();
 			setLive({ host: claim.host, addresses: () => links().map((l) => l.v4) });
 			console.log(`[core] mDNS: http://${claim.host}:${opts.port} (ENCORE_MDNS=0 turns it off)`);
 			await sleep(WAIT_MS);
-			if (phase === 'live') announce();
+			if (phase === 'live') void announce();
 			return;
 		}
 		console.warn(`[mdns] off: ${candidate(label, 1)}.local to ${candidate(label, MAX_TRIES)}.local are all taken here`);
-		stop();
+		await stop();
 	};
 	void claimName().catch(fail);
 	return { stop };

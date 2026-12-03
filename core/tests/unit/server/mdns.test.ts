@@ -9,7 +9,10 @@ import {
 	candidate,
 	claimFor,
 	conflicts,
+	isSocketError,
 	linkOf,
+	nextFree,
+	ownLabel,
 	mdnsConfig,
 	mdnsHost,
 	mdnsLabel,
@@ -35,6 +38,8 @@ const nic = (address: string, extra: Partial<NetworkInterfaceInfo> = {}) =>
 const IFACES = {
 	lo: [nic('127.0.0.1', { internal: true }), nic('::1', { internal: true })],
 	eth0: [nic('192.168.1.20'), nic('fe80::1'), nic('2001:db8::20')],
+	docker0: [nic('172.17.0.1', { netmask: '255.255.0.0' })],
+	tailscale0: [nic('100.101.1.2', { netmask: '255.255.255.255' })],
 	wan0: [nic('203.0.113.9')]
 };
 const LINK: Link = { v4: '192.168.1.20', netmask: '255.255.255.0', v6: [] };
@@ -57,10 +62,13 @@ test('on by default; ENCORE_MDNS=0 turns it off', () => {
 test('off opens nothing, and a loopback or IPv6-only HOST leaves nothing to advertise', async () => {
 	let read = 0;
 	const interfaces = () => (read++, IFACES);
-	expect(await startMdns({ env: { ENCORE_MDNS: '0' }, hostname: '0.0.0.0', port: 3000, interfaces })).toBeNull();
+	const off = { env: { ENCORE_MDNS: '0' }, hostname: '0.0.0.0', port: 3000, primary: '192.168.1.20', interfaces };
+	expect(await startMdns(off)).toBeNull();
 	expect(read).toBe(0);
 	for (const hostname of ['127.0.0.1', 'localhost', '::1', '203.0.113.9', '192.168.9.9', 'fe80::1'])
-		expect(await startMdns({ env: {}, hostname, port: 3000, interfaces })).toBeNull();
+		expect(await startMdns({ env: {}, hostname, port: 3000, primary: hostname, interfaces })).toBeNull();
+	// No LAN address for the TV to show (a Docker bridge's 172.16/12 only): nothing to advertise.
+	expect(await startMdns({ env: {}, hostname: '0.0.0.0', port: 3000, primary: null, interfaces })).toBeNull();
 	expect(mdnsHost()).toBeNull();
 });
 
@@ -89,13 +97,44 @@ test('a taken name gets -2, -3, ... and stays one 63-character label', () => {
 	expect(candidate('a'.repeat(60) + '-bc', 2)).toBe('a'.repeat(60) + '-2');
 });
 
-test('advertised: private IPv4 per interface; IPv6 only when HTTP listens on it; one address for a specific HOST', () => {
-	expect(mdnsLinks('0.0.0.0', IFACES)).toEqual([LINK]);
-	expect(mdnsLinks('', IFACES)).toEqual([LINK]);
-	expect(mdnsLinks('::', IFACES)).toEqual([{ ...LINK, v6: ['fe80::1'] }]);
-	expect(mdnsLinks('192.168.1.20', IFACES)).toEqual([LINK]);
+test('advertised: the primary LAN address only; IPv6 only when HTTP listens on it; a specific HOST is its own', () => {
+	const P = '192.168.1.20';
+	expect(mdnsLinks('0.0.0.0', P, IFACES)).toEqual([LINK]);
+	expect(mdnsLinks('', P, IFACES)).toEqual([LINK]);
+	expect(mdnsLinks('::', P, IFACES)).toEqual([{ ...LINK, v6: ['fe80::1'] }]);
+	expect(mdnsLinks(P, P, IFACES)).toEqual([LINK]);
 	for (const host of ['127.0.0.1', 'localhost', '203.0.113.9', '10.0.0.1', '::1', 'fe80::1'])
-		expect([host, mdnsLinks(host, IFACES)]).toEqual([host, []]);
+		expect([host, mdnsLinks(host, host, IFACES)]).toEqual([host, []]);
+	expect(mdnsLinks('0.0.0.0', null, IFACES)).toEqual([]);
+	expect(mdnsLinks('0.0.0.0', '203.0.113.9', IFACES)).toEqual([]);
+	expect(mdnsLinks('192.168.1.20', '172.17.0.1', IFACES)).toEqual([]);
+});
+
+test('a box on Docker and Tailscale too: probes and announcements carry only the LAN address', () => {
+	const links = mdnsLinks('0.0.0.0', '192.168.1.20', IFACES);
+	const probeA = probePacket(claim, links).authorities!.filter((r) => r.type === 'A');
+	expect(probeA.map((r) => r.data)).toEqual(['192.168.1.20']);
+	const announced = links.flatMap((l) => records(claim, l)).filter((r) => r.type === 'A');
+	expect(announced.map((r) => r.data)).toEqual(['192.168.1.20']);
+	// A query from the Docker or Tailscale network gets nothing: only the LAN link answers.
+	expect(reply(ask(), from('172.17.0.2'), claim, links, new SourceLimiter(), 0, new Map())).toBeNull();
+	expect(reply(ask(), from('100.101.1.3'), claim, links, new SourceLimiter(), 0, new Map())).toBeNull();
+});
+
+test("the machine's own host name is never claimed: Encore starts at the next free name", () => {
+	expect(ownLabel('Encore.lan')).toBe('encore');
+	expect(ownLabel('mybox')).toBe('mybox');
+	expect(nextFree('encore', 1, 'encore')).toBe(2);
+	expect(nextFree('encore', 1, 'encore-2')).toBe(1);
+	expect(nextFree('encore', 2, 'encore-2')).toBe(3);
+	expect(nextFree('living-room', 1, 'mybox')).toBe(1);
+});
+
+test('socket errors fail closed; a datagram that is not DNS does not', () => {
+	expect(isSocketError({ code: 'ENETDOWN' })).toBe(true);
+	expect(isSocketError({ code: 'EADDRNOTAVAIL' })).toBe(true);
+	expect(isSocketError({ code: 'ERR_OUT_OF_RANGE' })).toBe(false);
+	expect(isSocketError({})).toBe(false);
 });
 
 test('the source filter: private IPv4 on one of our subnets only', () => {
@@ -167,6 +206,10 @@ test('a conflict is another host holding one of our names with other data; our o
 		{ name: 'encore._http._tcp.local', type: 'TXT', data: [Buffer.from('')] }
 	]);
 	expect(conflicts(echo, claim, [LINK])).toBe(false);
+	// While probing we have sent nothing, so even our own data is someone else's: Avahi holding the machine's name.
+	const avahi = response([{ name: 'encore.local', type: 'A', data: '192.168.1.20' }]);
+	expect(conflicts(avahi, claim, [LINK], true)).toBe(true);
+	expect(conflicts(avahi, claim, [LINK], false)).toBe(false);
 	// The host's own responder answering for the host's own name is never ours to fight.
 	expect(conflicts(response([{ name: 'mybox.local', type: 'A', data: '192.168.1.20' }]), claim, [LINK])).toBe(false);
 	expect(

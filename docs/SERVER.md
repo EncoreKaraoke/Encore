@@ -829,7 +829,7 @@ exposure to the internet. What each attack gets:
 | The key in logs, `queue:sync` or `/metrics` | The minted key appears in the one boot line and nowhere else. No payload carries a token or its hash: rosters come from `listPublic`, which strips both. |
 | CSRF from another site on the LAN | See [Requests from other sites](#requests-from-other-sites). |
 | A LAN discovery probe used to amplify, flood or fingerprint | It can't amplify: a reply is sent only to a probe at least as long as it, from a private or link-local source, and at most 5 per source per 10 s. A malformed or oversized probe gets nothing. The reply says only where the HTTP listener is (no room code, token, user name or path). See [LAN discovery](#lan-discovery) (#1691). |
-| An mDNS query used to flood or fingerprint, or a forged answer to take the name | Only queries for Encore's own names get a reply, only from a private IPv4 address on this box's own subnets, at most 5 per source per 10 s, and a multicast record set at most once a second. Replies give only the name, address, HTTP port and service type. A forged conflict can only push core to `encore-2` and on, and past `encore-20` mDNS turns off; every QR keeps the IP either way. See [mDNS](#mdns) (#1781). |
+| An mDNS query used to flood or fingerprint, or a forged answer to take the name | Only queries for Encore's own names get a reply, only from a private IPv4 address on the LAN link's subnet, at most 5 per source per 10 s, and a multicast record set at most once a second. Replies give only the name, address, HTTP port and service type. A forged conflict can only push core to `encore-2` and on, and past `encore-20` mDNS turns off; every QR keeps the IP either way. See [mDNS](#mdns) (#1781). |
 | DNS rebinding | Refused (421) before any route, `/ws` included: a rebinding page sends its own name as `Host`, and core answers only to IP addresses, the loopback names, the join address and `ENCORE_ALLOWED_HOSTS`. `X-Forwarded-Host` counts only with `ENCORE_TRUST_PROXY=1`. See [The host allowlist](#the-host-allowlist) (#1144). |
 | A copy or a cookieless `role=tv` socket feeding the TV clock, or flooding `tv:ping` | Can't feed it: `tv:clock` is built only from the seat's telemetry ([The TV clock relay](#the-tv-clock-relay)). A ping is unthrottled but answered 1:1 to its sender only, with a 54 B pong, less than an unthrottled `hello` returns. |
 | A `/tv` socket lying in `tv:drift`, or opening screens to fill the room | A drift report sets one number on its own row of the host's Screens page, clamped, and moves nothing. A room takes [at most 4 cookieless screens](#screens), which can never hold the seat. Screens with a cookie are not capped (a cookie is free to mint, so a cap would only refuse the real TV); the room's TV always gets back in and takes its seat back from a stand-in (at the next song, if one is playing), and the host can remove any screen but the room's TV. Screen memory is bounded (64 closed screens, a day). |
@@ -1385,28 +1385,35 @@ contract, versioned by the reply's `v`.
 - **On by default.** `ENCORE_MDNS=0` turns it off before any socket opens.
 - **The name** is `ENCORE_SERVER_NAME` as one DNS label: accents dropped, lowercased, every run of other characters
   turned into one `-`, at most 63 characters (`Living room` is `living-room.local`). Unset, or nothing left, is
-  `encore`.
-- **Conflicts.** Before answering, core probes for the name (RFC 6762 §8: three probes 250 ms apart). If another host
-  answers for it with other data, core tries `encore-2`, then `encore-3`, up to `encore-20`, then stays off. Two
-  instances probing at once settle it by address (§8.2). A conflict that shows up later starts the probing again.
+  `encore`. Core never claims the machine's own host name (the first label of `os.hostname()`): on a box named
+  `encore` it starts at `encore-2`.
+- **Conflicts.** Before answering, core probes for the name (RFC 6762 §8: three probes 250 ms apart). Any answer for
+  the name while probing is a conflict, even one with core's own address, such as the system responder's. Core then
+  tries `encore-2`, then `encore-3`, up to `encore-20`, then stays off. Two instances probing at once settle it by
+  address (§8.2). Once the name is live, an answer with other data starts the probing again.
 - **What goes out**: an A record for the name, a `_http._tcp` service (`<name>._http._tcp.local`: SRV with the HTTP
   port, an empty TXT) and the DNS-SD service list entry. Nothing else: no room code, token, user name or path.
   Records carry a 120 s TTL; a reply to a one-shot query (sent from a port other than 5353, as `dig` sends) is
-  unicast back with a 10 s TTL (§6.7).
+  unicast back with a 10 s TTL (§6.7). On shutdown core sends a goodbye (TTL 0, §10.1), so caches drop the name.
 - **Beside the system responder.** Core joins `224.0.0.251:5353` with address reuse, so Avahi or Bonjour keeps
-  running, and answers only for its own names, so the machine's own `<hostname>.local` stays the system's.
-- **The bind follows the HTTP listener's.** With `HOST` 0.0.0.0 (the default), each interface's private IPv4 address
-  is advertised; AAAA records only with `HOST=::`, because only then does HTTP answer on IPv6. A specific `HOST`
-  advertises only that address, and only if it is a private one here. A loopback or public `HOST`, or an IPv6 one,
-  leaves nothing to advertise, so mDNS stays off.
+  running, and answers only for its own names, so the machine's own `<hostname>.local` stays the system's. One
+  limit: Linux hands a unicast datagram on a shared port to one socket only, so while core runs, a one-shot query
+  sent straight to the machine's address for its host name may get no answer. Multicast resolution is unaffected.
+- **One link: the LAN address the TV shows** (§15). With `HOST` 0.0.0.0 (the default) that is the address the join
+  QR uses: the default route's interface, else 192.168/16, then 10/8, never 172.16/12 or a Docker, VPN or Tailscale
+  interface. Core joins the group on that interface only, and its probes, announcements and replies carry only that
+  address, so a box with Docker networks or Tailscale is never named by an address the LAN can't reach. AAAA records
+  only with `HOST=::`, because only then does HTTP answer on IPv6. A specific `HOST` is advertised as itself if it is
+  a private address here. A loopback, public or IPv6 `HOST`, or no LAN address, leaves nothing to advertise, so mDNS
+  stays off. A box on two LANs is named on one, and a new address needs a restart.
 - **Exposure rules.** A query is answered only when all of these hold; anything else gets silence:
   - it asks for one of Encore's own names;
-  - it comes from a private IPv4 address on one of this box's own subnets (RFC 6762 §11);
+  - it comes from a private IPv4 address on that link's subnet (RFC 6762 §11);
   - that source has had fewer than 5 answers in the last 10 s (LAN discovery's limiter);
   - a multicast answer repeats the same records at most once a second (§6).
 
-  A datagram that isn't DNS is dropped. A socket error, or anything that throws in the responder, turns mDNS off
-  and withdraws the name; core keeps running.
+  A datagram that isn't DNS is dropped. A socket error (an errno such as `ENETDOWN`, or a failed group join), or
+  anything that throws in the responder, turns mDNS off and withdraws the name; core keeps running.
 - **The join address.** Every QR keeps the IP: a scan needs no typing, and every phone opens an IP, while not every
   phone resolves `.local`. The addresses printed for people to type use `http://<name>.local:<port>` once the name is
   claimed and resolves to that IP: the TV's join address beside its QR, and the TV address on **Ready for tonight**
@@ -1414,9 +1421,10 @@ contract, versioned by the reply's `v`.
   the claimed name, so the [host allowlist](#the-host-allowlist) needs no entry for it.
 - **Docker.** Multicast doesn't cross Docker's default bridge network, so for `<name>.local` to reach the LAN run
   core with `network_mode: host`, as for broadcast discovery (drop its `ports:`; `HOST`/`ENCORE_BIND` then choose
-  the address). On a bridge, core claims the name only on the bridge network, and the QR keeps the host's IP.
-- `tests/unit/server/mdns.test.ts` covers the name rules and the suffix, which addresses are advertised, the source
-  filter, the rate limit, what each reply carries, conflicts and the simultaneous-probe tie.
+  the address). On a bridge the container has only a 172.16/12 address, so mDNS stays off.
+- `tests/unit/server/mdns.test.ts` covers the name rules and the suffix, skipping the machine's own name, that only
+  the LAN address is advertised on a box with Docker and Tailscale, the source filter, the rate limit, what each
+  reply carries, conflicts and the simultaneous-probe tie.
 
 ### The worker token
 

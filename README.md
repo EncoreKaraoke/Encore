@@ -252,7 +252,7 @@ of failed processes on specific videos is not a broken install.
 > `ENCORE_DISCOVERY=0` turns it off. See [`docs/SERVER.md`](docs/SERVER.md#lan-discovery).
 >
 > **mDNS** makes Encore reachable as `encore.local` (UDP 5353, beside Avahi or Bonjour). It answers private
-> addresses on this machine's own subnets only, at most 5 times per address per 10 s, and gives only the name,
+> addresses on the LAN subnet only, at most 5 times per address per 10 s, and gives only the name,
 > address, port and service type. `ENCORE_MDNS=0` turns it off. See [`docs/SERVER.md`](docs/SERVER.md#mdns).
 
 ## Stack
