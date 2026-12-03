@@ -149,6 +149,36 @@ it('cleanTitleNoise: strips trailing bare noise, including several in a row', ()
 	expect(cleanTitleNoise('Song Lyrics HD')).toBe('Song');
 });
 
+const ZWJ = '\u{200D}';
+const FAMILY = ['\u{1F468}', '\u{1F469}', '\u{1F467}', '\u{1F466}'].join(ZWJ);
+const SINGER = `\u{1F469}\u{1F3FD}${ZWJ}\u{1F3A4}`;
+
+it('cleanTitleNoise: strips whole emoji sequences, joiners, skin tones and flag tags included (#1779)', () => {
+	const scotland = '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}';
+	expect(cleanTitleNoise(`${FAMILY} Family Band \u{1F1FA}\u{1F1F8}`)).toBe('Family Band');
+	expect(cleanTitleNoise(`Emoji Song ${SINGER}\u{1F525}`)).toBe('Emoji Song');
+	expect(cleanTitleNoise(`Love \u{2764}\u{FE0F}${ZWJ}\u{1F525}`)).toBe('Love');
+	expect(cleanTitleNoise(`${scotland} Scotland`)).toBe('Scotland');
+	expect(cleanTitleNoise(`Hey \u{1F525} ${FAMILY} You`)).toBe('Hey You');
+});
+
+it('cleanTitleNoise: keeps a joiner inside a script, and leaves no invisible character at either end', () => {
+	const ksha = `\u{915}\u{94D}${ZWJ}\u{937}`;
+	const persian = '\u{645}\u{6CC}\u{200C}\u{62E}\u{648}\u{627}\u{647}\u{645}';
+	expect(cleanTitleNoise(ksha)).toBe(ksha);
+	expect(cleanTitleNoise(persian)).toBe(persian);
+	expect(cleanTitleNoise(`\u{200E}${ZWJ}Song${ZWJ}\u{FE0F}`)).toBe('Song');
+	expect(parseTrackTitle('No Separator Here', `${ZWJ}Some Artist\u{200F}`).artist).toBe('Some Artist');
+});
+
+it('two uploads that differ only by emoji parse to the same title and artist', () => {
+	const plain = parseTrackTitle('Family Band - Emoji Song', 'Family Band');
+	const emoji = parseTrackTitle(`${FAMILY} Family Band - Emoji Song ${SINGER}`, 'Family Band');
+	expect(emoji.title).toBe(plain.title);
+	expect(emoji.artist).toBe(plain.artist);
+	expect(emoji.by).toBe('uploader-confirmed');
+});
+
 it('cleanTitleNoise: strips emoji but preserves non-Latin scripts', () => {
 	expect(cleanTitleNoise('Song 🎵🔥')).toBe('Song');
 	expect(cleanTitleNoise('夜に駆ける (Lyrics)')).toBe('夜に駆ける');

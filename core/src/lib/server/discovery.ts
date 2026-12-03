@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 import { isIP } from 'node:net';
+import { capText } from '../contract/core/text';
 
 type Env = Record<string, string | undefined>;
 
@@ -33,9 +34,9 @@ export function discoveryConfig(env: Env = process.env): DiscoveryConfig {
 	return { enabled: env.ENCORE_DISCOVERY?.trim() !== '0', port };
 }
 
-/** ENCORE_SERVER_NAME, else the host name: printable, one line, at most NAME_MAX characters. */
+/** ENCORE_SERVER_NAME, else the host name: printable, one line, at most NAME_MAX UTF-16 units of whole characters. */
 export function serverName(env: Env = process.env, host: () => string = hostname): string {
-	const clean = (s: string) => [...s.replace(/[\p{Cc}\p{Cf}]/gu, '').trim()].slice(0, NAME_MAX).join('');
+	const clean = (s: string) => capText(s.replace(/[\p{Cc}\p{Cf}]/gu, '').trim(), NAME_MAX);
 	return clean(env.ENCORE_SERVER_NAME ?? '') || clean(host()) || 'Encore';
 }
 

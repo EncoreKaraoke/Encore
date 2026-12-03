@@ -146,6 +146,7 @@ it('cleanScreenName trims, folds space, drops control characters and caps the le
 	expect(cleanScreenName('  Living \n room  TV ')).toBe('Living room TV');
 	expect(cleanScreenName('a\u0000b\u007f')).toBe('ab');
 	expect(cleanScreenName('x'.repeat(40))).toHaveLength(32);
+	expect(cleanScreenName('x'.repeat(31) + '\u{1F4FA}')).toBe('x'.repeat(31));
 	for (const bad of ['', '   ', '\u0001', 42, null, undefined]) expect(cleanScreenName(bad)).toBeNull();
 });
 

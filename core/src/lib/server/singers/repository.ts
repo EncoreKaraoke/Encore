@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { singers } from '../db/schema';
-import { ulid, type Singer } from '../../contract';
+import { capText, ulid, type Singer } from '../../contract';
 
 /** A singer AS STORED: the wire {@link Singer} plus the `room_id` scoping key, surfaced because the server scopes the roster and in-room name-uniqueness by it. A phone DOES learn its own room id — `/api/join` returns it in the response body deliberately. What strips `room_id` is the ROSTER: {@link SingerRepository.listPublic} (and any other wire projection, e.g. /api/me) drops it, since a roster entry of someone else has no use for it and the public shape is the wire `Singer`. */
 export type StoredSinger = Singer & { roomId: string; personId: string | null };
@@ -40,7 +40,7 @@ export class SingerRepository {
 	create(displayName: string, color: string, now: number, roomId: string, personId: string | null = null): Singer {
 		const singer: Singer = {
 			id: ulid(now),
-			displayName: displayName.trim().slice(0, 32) || 'Guest',
+			displayName: capText(displayName.trim(), 32) || 'Guest',
 			color,
 			sessionToken: mintSessionToken(),
 			joinedAt: now
@@ -110,7 +110,7 @@ export class SingerRepository {
 
 	/** Change a singer's name and colour. The session token is deliberately untouched — renaming is not re-joining, so the phone keeps its cookie and its place in the rotation. */
 	updateProfile(id: string, displayName: string, color: string): StoredSinger | null {
-		const next = displayName.trim().slice(0, 32);
+		const next = capText(displayName.trim(), 32);
 		if (!next) return null;
 		this.#db.update(singers).set({ displayName: next, color }).where(eq(singers.id, id)).run();
 		return this.byId(id);

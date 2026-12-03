@@ -26,6 +26,7 @@ export * from './core/settings';
 export * from './process/fetchers';
 export * from './lyrics/lyrics-engines';
 export * from './core/ulid';
+export * from './core/text';
 export * from './presentation/colors';
 export * from './presentation/player-palette';
 export * from './presentation/song-display';
