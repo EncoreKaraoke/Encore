@@ -153,17 +153,18 @@ test('a Guide tap checks its segment in the next frame; a dropped send keeps the
 	const plain = page.getByTestId('guide-plain');
 	await expect(plain.getByRole('radiogroup', { name: 'Guide' })).toBeVisible();
 	expect(await checked(plain)).toEqual(['Off']);
-	const ms = await plain.getByRole('radio', { name: 'Low' }).evaluate(
+	// Counted in frames, as the claim is: on a starved runner one frame alone can outlast a millisecond budget (#2220).
+	const frames = await plain.getByRole('radio', { name: 'Low' }).evaluate(
 		(b) =>
 			new Promise<number>((resolve) => {
-				const t0 = performance.now();
+				let n = 0;
 				b.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 				const tick = () =>
-					b.getAttribute('aria-checked') === 'true' ? resolve(performance.now() - t0) : requestAnimationFrame(tick);
+					b.getAttribute('aria-checked') === 'true' ? resolve(n) : (n++, requestAnimationFrame(tick));
 				tick();
 			})
 	);
-	expect(ms).toBeLessThanOrEqual(100);
+	expect(frames, 'frames from the tap to the segment reading checked').toBeLessThanOrEqual(1);
 	expect(await checked(plain)).toEqual(['Low']);
 
 	const dropped = page.getByTestId('guide-dropped');

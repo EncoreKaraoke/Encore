@@ -451,8 +451,17 @@ test('a room of five bursting at once: the waiting line drops the oldest, the sc
 	try {
 		// 5 x 3 = 15 through the server's buckets; the TV's waiting line holds MAX_WAITING.
 		await burst(fans);
-		const samples = await sampleWindow(tv, 8_000);
-		const n = await mounted(tv);
+		// Until the stream drains, not a fixed 8 s: each release waits on the last disc's animation start, which a
+		// starved TV runs late, so the full line can outlast any wall-clock window (#2221). A real drop still fails.
+		const samples: Sample[] = [];
+		let n = -1;
+		let still = Date.now();
+		for (const end = Date.now() + 20_000; Date.now() < end; await tv.waitForTimeout(SAMPLE_MS)) {
+			samples.push(await sample(tv));
+			const now = await mounted(tv);
+			if (now !== n) [n, still] = [now, Date.now()];
+			else if (n >= MAX_WAITING && Date.now() - still >= 2_000) break;
+		}
 		expect(peakOf(samples)).toBeLessThanOrEqual(ON_SCREEN_BOUND);
 		expect(n, 'the stream should deliver the full waiting line').toBeGreaterThanOrEqual(MAX_WAITING);
 		expect(n, 'the oldest waiting reactions should have dropped out').toBeLessThan(15);
