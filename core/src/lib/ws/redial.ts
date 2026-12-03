@@ -45,9 +45,9 @@ export function redial(client: WsClient, o: RedialOptions = {}): void {
 		}
 		if (retries > 0) setTimeoutFn(() => redial(client, { ...o, retries: retries - 1 }), RETRY_MS);
 	};
-	// Every hello is answered with a full queue:sync whatever its rev, so `lastRev: 0` is harmless.
+	// A hello with no epoch is answered with a whole snapshot, which the client adopts as this socket's first frame.
 	// Sent from onopen, so the socket is open.
-	next.onopen = () => next.send(JSON.stringify({ type: 'hello', lastRev: 0 }));
+	next.onopen = () => next.send(JSON.stringify({ t: 'hello' }));
 	next.onclose = fail;
 	next.onmessage = (ev) => {
 		if (settled) return;

@@ -41,12 +41,18 @@ async function firstSync(phone: Page): Promise<Record<string, unknown>> {
 		() =>
 			new Promise<Record<string, unknown>>((resolve) => {
 				const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
-				ws.onopen = () => ws.send(JSON.stringify({ type: 'hello' }));
+				ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
 				ws.onmessage = (ev: MessageEvent<string>) => {
-					const m = JSON.parse(ev.data) as Record<string, unknown>;
-					if (m.type === 'queue:sync') {
-						ws.close();
-						resolve(m);
+					const f = JSON.parse(ev.data);
+					for (const m of (f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]) as Record<
+						string,
+						unknown
+					>[]) {
+						if (m.type === 'queue:sync') {
+							ws.close();
+							resolve(m);
+							return;
+						}
 					}
 				};
 			})

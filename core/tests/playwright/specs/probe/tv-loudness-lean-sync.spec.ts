@@ -17,6 +17,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
+import { legacyEvents } from '../../world/frames';
 import { openBrowseFromHome } from '../../world/actors';
 import { processTrack, queueReadyTrack, readMaster, tapStage, type ReadyMedia } from './audio-probe-support';
 import type { DemoTrack } from '../../world/seed';
@@ -86,8 +87,8 @@ test('the TV pulls a loud outlier down against the library median carried on a l
 	tv.on('websocket', (ws) =>
 		ws.on('framereceived', ({ payload }) => {
 			try {
-				const e = JSON.parse(String(payload)) as { type?: string };
-				if (e.type === 'queue:sync') syncs.push(e as SyncFrame);
+				for (const e of legacyEvents(payload) as { type?: string }[])
+					if (e.type === 'queue:sync') syncs.push(e as SyncFrame);
 			} catch {
 				/* not a JSON frame */
 			}

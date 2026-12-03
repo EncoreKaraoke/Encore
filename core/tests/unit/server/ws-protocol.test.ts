@@ -1,0 +1,90 @@
+// D-01 over a real core (API-04, API-05): hello is answered with a snapshot, nothing, or the missed deltas; hb with hb;
+// role=admin is refused with 4401 until the admin channel exists. No build needed: the hub answers these itself.
+import { test, expect, beforeAll, afterAll } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ADMIN_REFUSED_CLOSE_CODE, type ServerFrame } from '$lib/contract/socket';
+import { startCore, type Core } from '../../playwright/world/core';
+
+let core: Core;
+let mediaDir: string;
+
+beforeAll(async () => {
+	mediaDir = mkdtempSync(join(tmpdir(), 'enc-media-'));
+	core = await startCore({ mediaDir });
+}, 60_000);
+
+afterAll(async () => {
+	await core?.stop();
+	rmSync(mediaDir, { recursive: true, force: true });
+});
+
+const settle = () => new Promise((r) => setTimeout(r, 200));
+
+async function open(role = 'phone'): Promise<{ ws: WebSocket; frames: ServerFrame[]; closed: Promise<number> }> {
+	const ws = new WebSocket(`${core.baseURL.replace(/^http/, 'ws')}/ws?role=${role}`);
+	const frames: ServerFrame[] = [];
+	ws.onmessage = (m) => frames.push(JSON.parse(String(m.data)));
+	const closed = new Promise<number>((resolve) => (ws.onclose = (e) => resolve(e.code)));
+	await new Promise((resolve, reject) => {
+		ws.onopen = resolve;
+		ws.onerror = reject;
+	});
+	return { ws, frames, closed };
+}
+
+async function hello(frame: object) {
+	const s = await open();
+	s.ws.send(JSON.stringify(frame));
+	await settle();
+	s.ws.close();
+	return s.frames;
+}
+
+test("a first hello gets one snapshot carrying today's room body", async () => {
+	const frames = await hello({ t: 'hello' });
+	expect(frames).toHaveLength(1);
+	const snap = frames[0]!;
+	if (snap.t !== 'snapshot' || !('legacy' in snap.room)) throw new Error(`not a snapshot: ${JSON.stringify(snap)}`);
+	expect(snap.epoch).toMatch(/^[0-9a-f-]{36}$/);
+	expect(snap.room.legacy.map((e) => e.type)).toEqual(['queue:sync', 'playback:state', 'nowplaying:changed']);
+});
+
+test('AC2: an old epoch gets a whole snapshot; the current epoch and rev get nothing', async () => {
+	const [first] = await hello({ t: 'hello' });
+	if (first?.t !== 'snapshot') throw new Error('no snapshot');
+	expect((await hello({ t: 'hello', epoch: 'from-a-previous-run', rev: first.rev }))[0]?.t).toBe('snapshot');
+	expect(await hello({ t: 'hello', epoch: first.epoch, rev: first.rev })).toEqual([]);
+});
+
+test('AC4: a heartbeat is answered with hb, never a resync', async () => {
+	const s = await open();
+	for (let i = 0; i < 3; i++) s.ws.send(JSON.stringify({ t: 'hb' }));
+	await settle();
+	s.ws.close();
+	expect(s.frames).toEqual([{ t: 'hb' }, { t: 'hb' }, { t: 'hb' }]);
+});
+
+test('a resync is answered with a snapshot, and back-to-back asks are paced to one per second', async () => {
+	const s = await open();
+	for (let i = 0; i < 5; i++) s.ws.send(JSON.stringify({ t: 'resync' }));
+	await settle();
+	expect(s.frames.map((f) => f.t)).toEqual(['snapshot']);
+	await new Promise((r) => setTimeout(r, 1000));
+	s.ws.close();
+	expect(s.frames.map((f) => f.t)).toEqual(['snapshot', 'snapshot']);
+});
+
+test('a malformed envelope frame is refused; a cmd with an opId gets its reject', async () => {
+	const frames = await hello({ t: 'hello', epoch: 7 });
+	expect(frames).toEqual([]);
+	const cmd = await hello({ t: 'cmd', opId: 'op-1', op: { op: 'nope' } });
+	expect(cmd).toEqual([{ t: 'reject', opId: 'op-1', code: 'bad_request' }]);
+});
+
+test('role=admin is refused with 4401 before it hears anything', async () => {
+	const s = await open('admin');
+	expect(await s.closed).toBe(ADMIN_REFUSED_CLOSE_CODE);
+	expect(s.frames).toEqual([]);
+});

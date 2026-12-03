@@ -231,7 +231,6 @@ export type ClientEvent =
 	| { type: 'tv:drift'; ms: number }
 	// The seat's sound: `locked` until a tap lets it play, `ok` once a sound played. For Ready for tonight.
 	| { type: 'tv:audio'; audio: 'ok' | 'locked' }
-	| { type: 'hello'; lastRev: number }
 	// Fire-and-forget: a dropped or rate-limited tap gets no reply. See server/realtime/reactions.ts.
 	| { type: 'room:react'; kind: ReactionKind };
 

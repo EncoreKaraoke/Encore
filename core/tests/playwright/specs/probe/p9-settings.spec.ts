@@ -32,6 +32,7 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker, startObservingWorker } from '../../world/workers';
 import { startCore, TEST_HOST_KEY } from '../../world/core';
 import { WebSocket } from 'ws';
+import { legacyEvents } from '../../world/frames';
 import { request as httpRequest } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -120,7 +121,7 @@ async function openPhoneWs(baseURL: string, cookie: string): Promise<PhoneSocket
 	const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=phone`, { headers: { Cookie: cookie } });
 	ws.on('message', (raw: Buffer | string) => {
 		try {
-			events.push(JSON.parse(String(raw)));
+			events.push(...legacyEvents(raw));
 		} catch {
 			/* ignore malformed */
 		}

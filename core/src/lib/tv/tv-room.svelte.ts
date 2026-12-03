@@ -212,7 +212,7 @@ export function tvRoom(ctl: Pick<GaplessController, 'isBehind' | 'isCatchingUp'>
 				if (e.singers) room.singers = new Map(e.singers.map((s) => [s.id, s]));
 				// The ONLY writer of `mediaCatalog`, and it takes a FULL server list, so no partial local edit is
 				// expressible. That list is the QUEUED songs only. A song queued after this sync arrives with the NEXT one:
-				// the gap resync one add's two patches trigger, or the 15 s heartbeat (see `mergeCatalog`).
+				// the gap resync every patch triggers (see `mergeCatalog`).
 				if (e.media) room.mediaCatalog = mergeCatalog(room.mediaCatalog, e.media);
 				room.libraryLoudnessLevels = syncLoudnessLevels(room.libraryLoudnessLevels, e);
 				// An OMITTED `online` means "no info", not "nobody here", and must not blank a roster we hold.

@@ -26,6 +26,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 // `ws`, not Node's global, for the reason world/presence.ts gives: one WebSocket implementation per suite.
 import { WebSocket } from 'ws';
+import { legacyEvents } from '../../world/frames';
 import type { Page } from '@playwright/test';
 
 /** A 16-bit PCM WAV's header is 44 documented bytes; everything past it is samples. */
@@ -120,15 +121,16 @@ async function watchStatus(baseURL: string, mediaId: string): Promise<StatusWatc
 	});
 	ws.on('message', (raw: Buffer | string) => {
 		try {
-			const m = JSON.parse(String(raw)) as {
+			for (const m of legacyEvents(raw) as {
 				type?: string;
 				mediaId?: string;
 				status?: string;
 				pct?: number;
 				unservable?: boolean;
-			};
-			if (m.type === 'media:status' && m.mediaId === mediaId) {
-				frames.push({ status: String(m.status), pct: m.pct ?? 0, unservable: m.unservable });
+			}[]) {
+				if (m.type === 'media:status' && m.mediaId === mediaId) {
+					frames.push({ status: String(m.status), pct: m.pct ?? 0, unservable: m.unservable });
+				}
 			}
 		} catch {
 			// a frame this probe is not about

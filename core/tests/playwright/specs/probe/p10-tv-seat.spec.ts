@@ -8,6 +8,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startCore, type Core } from '../../world/core';
+import { HELLO, legacyEvents } from '../../world/frames';
 import { seedDemoLibrary } from '../../world/seed';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
 import { TV_SEAT_SLOW_BOOT_MS } from '../../../../src/lib/server/rooms/tv-seat';
@@ -44,9 +45,9 @@ async function open(qs: string, cookie?: string): Promise<Sock> {
 	// `ws`, not the global WebSocket, which ignores a headers option (see world/presence.ts).
 	const ws = new WebSocket(url, cookie ? { headers: { cookie } } : {});
 	const frames: F[] = [];
-	ws.on('message', (m) => frames.push(JSON.parse(String(m))));
+	ws.on('message', (m) => frames.push(...legacyEvents(m)));
 	await new Promise((res, rej) => (ws.once('open', res), ws.once('error', rej)));
-	ws.send(JSON.stringify({ type: 'hello', lastRev: 0 }));
+	ws.send(HELLO);
 	await sleep(300);
 	return { ws, frames };
 }
@@ -189,8 +190,7 @@ test('the real TV gets its seat back with zero steps after a core restart, even 
 		const ws = new WebSocket(urlOf(c), { headers: { cookie } });
 		const mine = await new Promise<boolean>((res, rej) => {
 			ws.on('message', (m) => {
-				const f = JSON.parse(String(m)) as F;
-				if (f.type === 'tv:seat') res(f.mine!);
+				for (const f of legacyEvents(m) as F[]) if (f.type === 'tv:seat') res(f.mine!);
 			});
 			ws.once('error', rej);
 		});
@@ -229,7 +229,7 @@ test('the real TV gets its seat back with zero steps after a core restart, even 
 async function tvOn(c: Core, cookie: string) {
 	const ws = new WebSocket(`${c.baseURL.replace(/^http/, 'ws')}/ws?role=tv`, { headers: { cookie } });
 	const frames: F[] = [];
-	ws.on('message', (m) => frames.push(JSON.parse(String(m))));
+	ws.on('message', (m) => frames.push(...legacyEvents(m)));
 	await new Promise((res, rej) => (ws.once('open', res), ws.once('error', rej)));
 	await sleep(300);
 	return { ws, mine: () => frames.filter((f) => f.type === 'tv:seat').at(-1)?.mine };
@@ -285,10 +285,9 @@ test('the TV goes away with a copy open and no other connect: the copy is promot
 		const phone = new WebSocket(`${own.baseURL.replace(/^http/, 'ws')}/ws?role=phone`);
 		const pb = await new Promise<F>((res) => {
 			phone.on('message', (m) => {
-				const f = JSON.parse(String(m)) as F;
-				if (f.type === 'playback:state') res(f);
+				for (const f of legacyEvents(m) as F[]) if (f.type === 'playback:state') res(f);
 			});
-			phone.once('open', () => phone.send(JSON.stringify({ type: 'hello', lastRev: 0 })));
+			phone.once('open', () => phone.send(HELLO));
 		});
 		expect(pb.state?.positionSec).toBe(33);
 		for (const s of [copy.ws, phone]) s.close();

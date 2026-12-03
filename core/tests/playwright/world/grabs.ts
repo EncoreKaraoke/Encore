@@ -42,13 +42,18 @@ export function helloSync(page: Page) {
 		() =>
 			new Promise<{ entries: { id: string; status: string }[]; upForGrabs?: unknown[] }>((resolve, reject) => {
 				const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
-				ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', lastRev: -1 }));
+				ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
 				ws.onerror = () => reject(new Error('the probe socket would not open'));
 				ws.onmessage = (e: MessageEvent<string>) => {
-					const m = JSON.parse(e.data) as { type: string };
-					if (m.type !== 'queue:sync') return;
-					ws.close();
-					resolve(m as never);
+					const f = JSON.parse(e.data);
+					for (const m of (f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]) as {
+						type: string;
+					}[]) {
+						if (m.type !== 'queue:sync') continue;
+						ws.close();
+						resolve(m as never);
+						return;
+					}
 				};
 			})
 	);

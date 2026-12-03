@@ -21,6 +21,7 @@ import * as barrel from '$lib/contract/index';
 //   bun -e "import * as b from './src/lib/contract/index.ts'; console.log(Object.keys(b).sort().join('\n'))"
 const EXPECTED = [
 	'ACCENT2',
+	'ADMIN_REFUSED_CLOSE_CODE',
 	'ASR_COMPUTE_TYPES',
 	'ASR_MODELS',
 	'ATTEMPT_OUTCOMES',
@@ -97,6 +98,7 @@ const EXPECTED = [
 	'QUEUE_ORDERS',
 	'REACTIONS',
 	'REMOVE_UNDO_MS',
+	'RING_SIZE',
 	'ROOM_CONTROLS',
 	'SEPARATOR_ENGINES',
 	'SEQUENCE_WEIGHT',

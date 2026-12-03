@@ -6,6 +6,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
+import { legacyEvents } from '../../world/frames';
 import { openBrowseFromHome, queueReady, readySong } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
@@ -20,12 +21,15 @@ async function dropReady(page: Page, mediaId: string) {
 		const server = ws.connectToServer();
 		ws.onMessage((m) => server.send(m));
 		server.onMessage((m) => {
-			const f = JSON.parse(String(m)) as { type?: string; status?: string; mediaId?: string };
-			if (f.type === 'media:status' && f.status === 'ready' && f.mediaId === mediaId) {
-				seen.dropped++;
-				return;
-			}
-			ws.send(m);
+			type Ev = { type?: string; status?: string; mediaId?: string };
+			const isReady = (e: Ev) => e.type === 'media:status' && e.status === 'ready' && e.mediaId === mediaId;
+			const events = legacyEvents(m) as Ev[];
+			if (!events.some(isReady)) return ws.send(m);
+			seen.dropped++;
+			const f = JSON.parse(String(m)) as { t?: string; d?: Ev[] };
+			// A raw frame is dropped whole; a delta keeps its other events (the sync with it) and its rev, so only the
+			// ready frame goes missing, as on a flaky link that lost that one event.
+			if (f.t === 'delta') ws.send(JSON.stringify({ ...f, d: f.d!.filter((e) => !isReady(e)) }));
 		});
 	});
 	return seen;

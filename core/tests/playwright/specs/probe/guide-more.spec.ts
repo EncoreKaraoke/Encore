@@ -7,6 +7,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
+import { HELLO, legacyEvents } from '../../world/frames';
 import { openQueue, queueReady, readySong } from '../../world/actors';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 import type { QueueEntry } from '$lib/contract';
@@ -19,13 +20,15 @@ async function serverQueue(baseURL: string): Promise<QueueEntry[]> {
 	return new Promise((resolve, reject) => {
 		const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=probe`);
 		const timer = setTimeout(() => reject(new Error('no queue:sync within 5 s')), 5_000);
-		ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', lastRev: 0 }));
+		ws.onopen = () => ws.send(HELLO);
 		ws.onmessage = (ev: MessageEvent) => {
-			const e = JSON.parse(String(ev.data)) as { type: string; entries?: QueueEntry[] };
-			if (e.type !== 'queue:sync') return;
-			clearTimeout(timer);
-			ws.close();
-			resolve(e.entries ?? []);
+			for (const e of legacyEvents(ev.data) as { type: string; entries?: QueueEntry[] }[]) {
+				if (e.type !== 'queue:sync') continue;
+				clearTimeout(timer);
+				ws.close();
+				resolve(e.entries ?? []);
+				return;
+			}
 		};
 		ws.onerror = () => reject(new Error(`websocket error against ${baseURL}`));
 	});

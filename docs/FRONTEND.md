@@ -2592,8 +2592,9 @@ The binding is load-bearing. The client's socket, and the room state it carries,
 `TV_RESCREEN_CLOSE_CODE`, the page mints a new id and redials with it (#1786).
 
 The TV holds NO queue rev of its own: it never handles `queue:patch` and adopts server truth wholesale
-from each `queue:sync`, so the hello handshake always sends `lastRev -1`: every
-`queue:patch` then reads as a gap and fetches a sync, so the first song queued after a boot reaches the lobby. It writes `tv:telemetry` only
+from each `queue:sync`, so its `getLastRev` is -1: every `queue:patch` reads as a gap and asks for a `resync`
+snapshot, so the first song queued after a boot reaches the lobby. There is no periodic resync
+(D-01, `docs/SERVER.md#the-socket-protocol`); `WsClient` unwraps the envelope through `src/lib/ws/legacy-adapter.ts`. It writes `tv:telemetry` only
 while the server says it holds the room's seat (`tv:seat`, see `docs/SERVER.md#the-tv-seat`), and a copy writes
 `tv:ping` (see "A copy on the TV's clock"). A COPY, or a screen still
 waiting for that answer, plays `muted` at volume 0 and makes no AudioContext (`TvPlayer`'s `silent`), with every frame

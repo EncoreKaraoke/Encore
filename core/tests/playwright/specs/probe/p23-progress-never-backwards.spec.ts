@@ -6,6 +6,7 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, openQueue } from '../../world/actors';
 import { WebSocket } from 'ws';
+import { legacyEvents } from '../../world/frames';
 
 /** -80 for `translateX(-80%)`: the fill's left edge. Rising toward 0 is the bar filling. */
 const fillOf = (transform: string): number => Number(/translateX\((-?[\d.]+)%\)/.exec(transform)?.[1] ?? NaN);
@@ -20,8 +21,8 @@ test('keepalives between real figures never move the bar or the room status back
 		ws.once('error', (err) => reject(err));
 	});
 	ws.on('message', (raw: Buffer | string) => {
-		const m = JSON.parse(String(raw)) as { type?: string; status?: string; pct?: number };
-		if (m.type === 'media:status') frames.push({ status: String(m.status), pct: m.pct ?? 0 });
+		for (const m of legacyEvents(raw) as { type?: string; status?: string; pct?: number }[])
+			if (m.type === 'media:status') frames.push({ status: String(m.status), pct: m.pct ?? 0 });
 	});
 	try {
 		const maya = await world.openPhone('Maya');

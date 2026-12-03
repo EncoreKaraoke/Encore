@@ -7,6 +7,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
+import { HELLO, legacyEvents } from '../../world/frames';
 import { backToSongs, openBrowseFromHome, openQueue, queueReady, transportTap } from '../../world/actors';
 import { autoplayIsBlocked, requireActivationForPlayback } from '../../world/autoplay';
 import { serverPlayback } from './audio-probe-support';
@@ -49,13 +50,15 @@ function serverSync(baseURL: string): Promise<Sync> {
 	return new Promise((resolve, reject) => {
 		const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=probe`);
 		const timer = setTimeout(() => reject(new Error('no queue:sync within 5 s')), 5_000);
-		ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', lastRev: 0 }));
+		ws.onopen = () => ws.send(HELLO);
 		ws.onmessage = (ev: MessageEvent) => {
-			const e = JSON.parse(String(ev.data)) as { type: string } & Partial<Sync>;
-			if (e.type !== 'queue:sync' || !e.entries) return;
-			clearTimeout(timer);
-			ws.close();
-			resolve({ entries: e.entries, singers: e.singers });
+			for (const e of legacyEvents(ev.data) as ({ type: string } & Partial<Sync>)[]) {
+				if (e.type !== 'queue:sync' || !e.entries) continue;
+				clearTimeout(timer);
+				ws.close();
+				resolve({ entries: e.entries, singers: e.singers });
+				return;
+			}
 		};
 	});
 }
@@ -292,13 +295,15 @@ function serverUpNext(baseURL: string): Promise<string | null> {
 	return new Promise((resolve, reject) => {
 		const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws?role=probe`);
 		const timer = setTimeout(() => reject(new Error('no nowplaying:changed within 5 s')), 5_000);
-		ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', lastRev: 0 }));
+		ws.onopen = () => ws.send(HELLO);
 		ws.onmessage = (ev: MessageEvent) => {
-			const e = JSON.parse(String(ev.data)) as { type: string; upNext?: { id: string } | null };
-			if (e.type !== 'nowplaying:changed') return;
-			clearTimeout(timer);
-			ws.close();
-			resolve(e.upNext?.id ?? null);
+			for (const e of legacyEvents(ev.data) as { type: string; upNext?: { id: string } | null }[]) {
+				if (e.type !== 'nowplaying:changed') continue;
+				clearTimeout(timer);
+				ws.close();
+				resolve(e.upNext?.id ?? null);
+				return;
+			}
 		};
 	});
 }
@@ -974,14 +979,16 @@ function opFrom(page: Page, wsPath: string, op: ProbeOp): Promise<string> {
 				const clientOpId = `probe-${Math.random().toString(36).slice(2)}`;
 				const t = setTimeout(() => resolve('timeout'), 4_000);
 				ws.onopen = () => {
-					ws.send(JSON.stringify({ type: 'hello', lastRev: 0 }));
+					ws.send(JSON.stringify({ t: 'hello' }));
 					ws.send(JSON.stringify({ type: 'queue:command', command: { clientOpId, op } }));
 				};
 				ws.onmessage = (ev) => {
-					const e = JSON.parse(String(ev.data));
+					const f = JSON.parse(String(ev.data));
 					const done = (s: string) => (clearTimeout(t), ws.close(), resolve(s));
-					if (e.type === 'op:reject' && e.clientOpId === clientOpId) done(`reject: ${e.reason}`);
-					if (e.type === 'queue:patch' && e.patch?.causedBy === clientOpId) done('applied');
+					for (const e of f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]) {
+						if (e.type === 'op:reject' && e.clientOpId === clientOpId) done(`reject: ${e.reason}`);
+						if (e.type === 'queue:patch' && e.patch?.causedBy === clientOpId) done('applied');
+					}
 				};
 			}),
 		{ wsPath, op }
@@ -993,14 +1000,15 @@ function opCookieless(baseURL: string, op: ProbeOp): Promise<string> {
 		const ws = new WebSocket(`${baseURL.replace(/^http/, 'ws')}/ws`);
 		const t = setTimeout(() => resolve('timeout'), 4_000);
 		ws.onopen = () => {
-			ws.send(JSON.stringify({ type: 'hello', lastRev: 0 }));
+			ws.send(HELLO);
 			ws.send(JSON.stringify({ type: 'queue:command', command: { clientOpId: 'probe-anon', op } }));
 		};
 		ws.onmessage = (ev: MessageEvent) => {
-			const e = JSON.parse(String(ev.data));
 			const done = (s: string) => (clearTimeout(t), ws.close(), resolve(s));
-			if (e.type === 'op:reject' && e.clientOpId === 'probe-anon') done(`reject: ${e.reason}`);
-			if (e.type === 'queue:patch' && e.patch?.causedBy === 'probe-anon') done('applied');
+			for (const e of legacyEvents(ev.data)) {
+				if (e.type === 'op:reject' && e.clientOpId === 'probe-anon') done(`reject: ${e.reason}`);
+				if (e.type === 'queue:patch' && e.patch?.causedBy === 'probe-anon') done('applied');
+			}
 		};
 	});
 }

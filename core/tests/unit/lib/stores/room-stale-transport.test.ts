@@ -31,7 +31,7 @@ test('a player:stale frame reaches the onStaleTransport handler', async () => {
 		fetch: (req, srv) => (srv.upgrade(req) ? undefined : new Response('no', { status: 404 })),
 		websocket: {
 			message(ws, raw) {
-				if (JSON.parse(String(raw)).type !== 'hello') return;
+				if (JSON.parse(String(raw)).t !== 'hello') return;
 				ws.send(JSON.stringify({ type: 'player:stale', cmd: 'guide' }));
 				// A refusal on someone else's playing song rides the same frame, flagged.
 				ws.send(JSON.stringify({ type: 'player:stale', cmd: 'key', singerOnly: true }));

@@ -15,7 +15,9 @@ import {
 	type WorkerMessage,
 	type WorkerCommand
 } from './src/lib/contract';
+import { ADMIN_REFUSED_CLOSE_CODE, parseClientFrame, type ServerFrame } from './src/lib/contract/socket';
 import { handleQueueCommand, syncEvent, type HubDeps } from './src/lib/server/realtime/hub';
+import { DeltaRing, SnapshotPacer, type Logged } from './src/lib/server/realtime/ring';
 import {
 	handlePlayerCommand,
 	handleTelemetry,
@@ -106,8 +108,10 @@ type SocketData = {
 	deviceToken?: string;
 	/** A `/tv`'s `?show=`, which seeds what a screen with no layout yet shows. */
 	show?: TvShow | null;
-	/** A `/tv` turned away at open (the room's screen cap): its close has nothing to undo. */
+	/** A `/tv` turned away at open (the room's screen cap), or a `role=admin`: its close has nothing to undo. */
 	refused?: boolean;
+	/** Paces this socket's snapshots (`hello`, `resync`). */
+	pacer?: SnapshotPacer;
 };
 type WorkerSocket = import('bun').ServerWebSocket<SocketData>;
 const workerSockets = new Map<string, WorkerSocket>();
@@ -121,6 +125,9 @@ app.reaper.start();
 
 // Dedupes resent client ops across reconnects, so a retry never double-applies.
 const seenOps = new Set<string>();
+
+// Every room broadcast, logged under one room-global rev for replay (D-01). See docs/SERVER.md#the-socket-protocol.
+const ring = new DeltaRing<ServerEvent>();
 
 // One bucket per singer for `room:react`, shared across that singer's sockets so a second tab buys no extra taps.
 const reactionLimiter = createReactionLimiter(() => app.now());
@@ -220,8 +227,25 @@ app.releaseSinger = (singerId) => singerSockets.release(singerId);
 const roomSockets = new Set<import('bun').ServerWebSocket<SocketData>>();
 /** To one socket, as its viewer may see it: the only way a queue or song frame reaches a single client. */
 function sendTo(ws: import('bun').ServerWebSocket<SocketData>, e: ServerEvent): void {
-	const holds = app.surpriseHolds.live(app.now());
-	for (const f of redactFor(e, state.entries, ws.data.singerId, app.mediaById, holds)) ws.send(JSON.stringify(f));
+	for (const f of redactedFor(ws, e)) ws.send(JSON.stringify(f));
+}
+function redactedFor(ws: import('bun').ServerWebSocket<SocketData>, e: ServerEvent): ServerEvent[] {
+	return redactFor(e, state.entries, ws.data.singerId, app.mediaById, app.surpriseHolds.live(app.now()));
+}
+const send = (ws: import('bun').ServerWebSocket<SocketData>, f: ServerFrame) => ws.send(JSON.stringify(f));
+/** One logged delta as one frame, so a socket's revs stay contiguous even when its redacted copy is empty. */
+const deltaFrame = (entry: Logged<ServerEvent>, d: ServerEvent[]): ServerFrame => ({
+	t: 'delta',
+	epoch: ring.epoch,
+	from: entry.rev,
+	rev: entry.rev,
+	d
+});
+/** The whole room, as this socket's viewer may see it. */
+function snapshotTo(ws: import('bun').ServerWebSocket<SocketData>, deps: HubDeps): void {
+	const playback = { type: 'playback:state', state: state.playback, rev: state.rev } satisfies ServerEvent;
+	const legacy = [syncEvent(state, deps), playback, nowPlayingEvent(deps)].flatMap((e) => redactedFor(ws, e));
+	send(ws, { t: 'snapshot', epoch: ring.epoch, rev: ring.rev, room: { legacy } });
 }
 
 /** Is this socket THE room's TV (it holds the seat)? A copy is not, and nothing it sends moves the room. */
@@ -261,11 +285,8 @@ function refreshMembership(): void {
 	const same = next.here.join() === membership.here.join() && next.away.join() === membership.away.join();
 	membership = { here: next.here, away: next.away };
 	if (!same) {
-		// Published only to the served room's topic, so another party never sees this roster.
-		server.publish(
-			broadcastTopicFor(app.activeRoomId),
-			JSON.stringify({ type: 'singer:presence', online: next.here, away: next.away } satisfies ServerEvent)
-		);
+		// Published only to the served room's topic, so another party never sees this roster. A delta like any other (D-01).
+		broadcast({ type: 'singer:presence', online: next.here, away: next.away });
 	}
 }
 
@@ -348,6 +369,16 @@ const server = Bun.serve<SocketData>({
 		open(ws) {
 			// Workers are NOT room subscribers: they speak the dial-home protocol, not queue events.
 			if (ws.data.role === 'worker') return;
+			// No admin channel yet (D-45, ENC-API-092): refused before it hears anything.
+			if (ws.data.role === 'admin') {
+				ws.data.refused = true;
+				ws.close(ADMIN_REFUSED_CLOSE_CODE, 'no admin channel');
+				return;
+			}
+			ws.data.pacer = new SnapshotPacer(
+				() => app.now(),
+				(ms, run) => setTimeout(run, ms)
+			);
 			// One cookieless screen too many is turned away before it hears anything. A screen with a cookie never is
 			// (tv-screens.ts `isFull`).
 			const { role, roomId, tvId } = ws.data;
@@ -401,9 +432,10 @@ const server = Bun.serve<SocketData>({
 				return;
 			}
 
-			let evt: ClientEvent;
+			if (ws.data.refused) return;
+			let decoded: unknown;
 			try {
-				evt = JSON.parse(String(raw));
+				decoded = JSON.parse(String(raw));
 			} catch {
 				return;
 			}
@@ -435,18 +467,43 @@ const server = Bun.serve<SocketData>({
 			// A reload's old page never talks again; another device that shares its storage id does.
 			if (ws.data.tvKey !== undefined) announceSeat(tvSeats.heard(ws.data.roomId!, ws.data.tvKey));
 
-			switch (evt.type) {
-				case 'hello': {
-					// Full authoritative state, to THIS client only.
-					sendTo(ws, syncEvent(state, deps));
-					ws.send(JSON.stringify({ type: 'playback:state', state: state.playback, rev: state.rev }));
-					// The same builder the broadcast path uses, so a resync and the live room cannot differ.
-					sendTo(ws, nowPlayingEvent(deps));
-					// A hold whose fallback came with no TV to play it starts with this TV, from 0 (see player.ts). The seat
-					// only: a copy's hello must not start a song it cannot report on.
-					if (seated(ws)) onTvHello(deps);
-					break;
+			// The D-01 envelope (`t`), guarded before any field is read (API-02).
+			if (decoded !== null && typeof decoded === 'object' && 't' in decoded) {
+				const parsed = parseClientFrame(decoded);
+				if (!parsed.ok) {
+					if (parsed.opId) send(ws, { t: 'reject', opId: parsed.opId, code: 'bad_request' });
+					return;
 				}
+				const frame = parsed.frame;
+				const snapshot = () => ws.data.pacer!.request(() => snapshotTo(ws, deps));
+				switch (frame.t) {
+					case 'hello': {
+						const answer = ring.answer(frame.epoch, frame.rev);
+						if (answer.kind === 'snapshot') snapshot();
+						if (answer.kind === 'replay')
+							for (const entry of answer.missed) send(ws, deltaFrame(entry, redactedFor(ws, entry.d)));
+						break;
+					}
+					case 'resync':
+						snapshot();
+						break;
+					case 'hb':
+						send(ws, { t: 'hb' });
+						break;
+					case 'cmd':
+						// shortcut: no RoomOp is served yet; each lands with its D-item (ENC-API-020, 025, 030, 031).
+						send(ws, { t: 'reject', opId: frame.opId, code: 'bad_request' });
+						return;
+				}
+				// A hold whose fallback came with no TV to play it starts with this TV, from 0 (see player.ts). The seat
+				// only: a copy must not start a song it cannot report on. On `hb` too, so a screen that took the seat
+				// while connected still starts it.
+				if (seated(ws)) onTvHello(deps);
+				return;
+			}
+			if (decoded === null || typeof decoded !== 'object') return;
+			const evt = decoded as ClientEvent;
+			switch (evt.type) {
 				case 'queue:command':
 					handleQueueCommand(evt.command, deps, sendToOrigin);
 					// reconcileOnReady owns the decision. Its tail emitNowPlaying fires exactly once per
@@ -556,9 +613,11 @@ const server = Bun.serve<SocketData>({
 let seatEntryId: string | null = null;
 const broadcast = (e: ServerEvent) => {
 	const topic = broadcastTopicFor(app.activeRoomId);
+	const entry = ring.append(e);
 	// One frame for the room while nothing is hidden; with a surprise waiting, each socket gets its own view of it.
 	const holds = app.surpriseHolds.live(app.now());
-	if (!hiddenFrom(state.entries, undefined).length && !holds.size) server.publish(topic, JSON.stringify(e));
+	if (!hiddenFrom(state.entries, undefined).length && !holds.size)
+		server.publish(topic, JSON.stringify(deltaFrame(entry, [e])));
 	else
 		fanOut(
 			e,
@@ -567,7 +626,8 @@ const broadcast = (e: ServerEvent) => {
 			[...roomSockets]
 				.filter((ws) => ws.isSubscribed(topic))
 				.map((ws) => ({ viewer: ws.data.singerId, send: (f: string) => ws.send(f) })),
-			holds
+			holds,
+			(d) => [JSON.stringify(deltaFrame(entry, d))]
 		);
 	if (state.playback.currentEntryId === seatEntryId && seatEntryId !== null) return;
 	seatEntryId = state.playback.currentEntryId;

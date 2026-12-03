@@ -152,14 +152,18 @@ async function observeServerPlayback(phone: Page): Promise<void> {
 		const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
 		w.__srv = { playback: null };
 		ws.onmessage = (ev: MessageEvent<string>) => {
-			let m: { type?: string; playback?: unknown; state?: unknown };
+			type Ev = { type?: string; playback?: unknown; state?: unknown };
+			let events: Ev[];
 			try {
-				m = JSON.parse(ev.data) as typeof m;
+				const f = JSON.parse(ev.data);
+				events = f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f];
 			} catch {
 				return;
 			}
-			if (m.type === 'queue:sync' && m.playback) w.__srv = { playback: m.playback };
-			if (m.type === 'playback:state') w.__srv = { playback: m.state };
+			for (const m of events) {
+				if (m.type === 'queue:sync' && m.playback) w.__srv = { playback: m.playback };
+				if (m.type === 'playback:state') w.__srv = { playback: m.state };
+			}
 		};
 		await new Promise<void>((resolve, reject) => {
 			ws.onopen = () => resolve();

@@ -10,9 +10,9 @@ import { isSurpriseStub, mediaStagePosition, type MediaStatus, type ServerEvent 
  * identity for any song whose fields are unchanged; JSON comparison suffices because Media is flat wire-JSON.
  *
  * That list is a sync's `media`: the QUEUED songs only, not the library. The TV ignores `queue:patch`, so a song
- * queued after its last sync reaches it through the NEXT sync, which today is the WsClient gap resync (the TV's
- * `getLastRev` is 0, so any patch past rev 1 sends a hello; one add sends two patches) or the 15 s heartbeat.
- * Change either and a newly queued song can be missing from this map until a heartbeat.
+ * queued after its last sync reaches it through the NEXT sync, which is the WsClient gap resync (the TV's
+ * `getLastRev` is -1, so every patch asks for a `resync` snapshot). There is no periodic resync any more (D-01),
+ * so change that and a newly queued song is missing from this map until the next sync.
  */
 export function mergeCatalog(prev: Map<string, Media>, incoming: Media[]): Map<string, Media> {
 	const next = new Map<string, Media>();

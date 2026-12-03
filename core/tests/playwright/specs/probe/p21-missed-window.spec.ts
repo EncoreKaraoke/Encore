@@ -67,25 +67,28 @@ async function holdEnded(tv: Page, ms: number, mode?: 'drop' | 'untilFrame') {
 					ws.probeLogged = true;
 					// The server's frames, so a failure's timeline shows which one moved the stage.
 					ws.addEventListener('message', (m) => {
-						let f: {
+						let events: {
 							type?: string;
 							rev?: number;
 							current?: { id: string };
 							upNext?: { id: string } | null;
 							state?: { currentEntryId?: string };
-						};
+						}[];
 						try {
-							f = JSON.parse(String(m.data));
+							const f = JSON.parse(String(m.data));
+							events = f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f];
 						} catch {
 							return;
 						}
-						if (f.type === 'nowplaying:changed' || f.type === 'playback:state') {
-							lastFrameAt = performance.now();
-							log()?.push({
-								ev: `ws-${f.type}`,
-								src: `entryId=${f.current?.id ?? f.state?.currentEntryId}${f.rev === undefined ? '' : ` rev=${f.rev}`}${f.upNext ? ` next=${f.upNext.id}` : ''}`,
-								t: lastFrameAt
-							});
+						for (const f of events) {
+							if (f.type === 'nowplaying:changed' || f.type === 'playback:state') {
+								lastFrameAt = performance.now();
+								log()?.push({
+									ev: `ws-${f.type}`,
+									src: `entryId=${f.current?.id ?? f.state?.currentEntryId}${f.rev === undefined ? '' : ` rev=${f.rev}`}${f.upNext ? ` next=${f.upNext.id}` : ''}`,
+									t: lastFrameAt
+								});
+							}
 						}
 					});
 				}
