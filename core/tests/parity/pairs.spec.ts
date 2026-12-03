@@ -21,6 +21,8 @@ const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 /** One core per worker, booted only when a test reaches the app side. */
 const test = base.extend<object, { core: Core }>({
 	core: [
+		// Playwright requires a destructured first argument, even when the fixture takes none.
+		// eslint-disable-next-line no-empty-pattern
 		async ({}, use) => {
 			const mediaDir = mkdtempSync(join(tmpdir(), 'enc-parity-media-'));
 			const core = await startCore({ mediaDir });
