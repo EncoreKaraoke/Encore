@@ -139,7 +139,8 @@ test('the server name is ENCORE_SERVER_NAME, else the host name, printable and c
 	expect(serverName({}, () => 'box')).toBe('box');
 	expect(serverName({ ENCORE_SERVER_NAME: '  ' }, () => 'box')).toBe('box');
 	expect(serverName({ ENCORE_SERVER_NAME: 'a\nb\u0007​c' }, () => 'box')).toBe('abc');
-	expect([...serverName({ ENCORE_SERVER_NAME: '🎤'.repeat(100) })]).toHaveLength(63);
+	expect(serverName({ ENCORE_SERVER_NAME: '🎤'.repeat(100) })).toBe('🎤'.repeat(31));
+	expect(serverName({ ENCORE_SERVER_NAME: 'x'.repeat(60) + '\u{1F1FA}\u{1F1F8}' })).toBe('x'.repeat(60));
 	expect(serverName({}, () => '')).toBe('Encore');
 });
 

@@ -1,7 +1,7 @@
 // The room's screens, for the host's Screens page (proposal 34): every `/tv` open in a room, its name, whether it is
 // the TV, and how far a copy runs from the TV's clock. See docs/SERVER.md#screens.
 
-import { TV_SHOWS, type TvShow } from '../../contract';
+import { capText, TV_SHOWS, type TvShow } from '../../contract';
 import type { ScreenRow as ScreenView } from '../../screens';
 
 export const SCREEN_NAME_MAX = 32;
@@ -33,13 +33,14 @@ type Room = {
 /** Trim, fold whitespace and drop control characters; null when nothing is left. */
 export function cleanScreenName(raw: unknown): string | null {
 	if (typeof raw !== 'string') return null;
-	const name = raw
-		// eslint-disable-next-line no-control-regex -- stripping control characters is the point
-		.replace(/[\u0000-\u001f\u007f]/g, '')
-		.replace(/\s+/g, ' ')
-		.trim()
-		.slice(0, SCREEN_NAME_MAX)
-		.trim();
+	const name = capText(
+		raw
+			// eslint-disable-next-line no-control-regex -- stripping control characters is the point
+			.replace(/[\u0000-\u001f\u007f]/g, '')
+			.replace(/\s+/g, ' ')
+			.trim(),
+		SCREEN_NAME_MAX
+	).trim();
 	return name || null;
 }
 

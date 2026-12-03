@@ -1353,7 +1353,7 @@ contract, versioned by the reply's `v`.
 
   It carries no address: the client uses the reply's source. `id` is a random UUID kept in `DATA_DIR/instance-id`
   (new each start in an `ENCORE_EPHEMERAL=1` run). `name` is `ENCORE_SERVER_NAME`, else the host name, with control
-  characters dropped and cut to 63 characters. `version` is core's `package.json` version.
+  characters dropped and cut to 63 UTF-16 units of whole characters. `version` is core's `package.json` version.
 - **Exposure rules.** A datagram is answered only when all of these hold; anything else gets silence:
   - it is a well-formed probe of at most 512 bytes;
   - it is at least as long as the reply, so a reply can never amplify;

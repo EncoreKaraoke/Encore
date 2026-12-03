@@ -73,15 +73,21 @@ const COLLAB_RE = /(?:\bft\b\.?|\bfeat\b\.?|\bfeaturing\b|\bwith\b|\bx\b|&|,|\bv
 /** Separators between artist and title, longest first so " -- " beats " - ". */
 const SEPARATORS = [' — ', ' – ', ' -- ', ' - ', ' | ', ' _ ', '–', '—'];
 
-/** Upload titles are often full of emoji and stray symbol runs. */
+/** An emoji and its parts (variation selectors, skin tones, keycaps, flag tags), joined by ZWJs. A ZWJ between two
+ *  letters is not next to an emoji, so script text keeps it. */
+const EMOJI_PART =
+	'[\\p{Extended_Pictographic}\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{2B00}-\\u{2BFF}\\u{FE00}-\\u{FE0F}\\u{20E3}\\u{E0020}-\\u{E007F}]+';
+// eslint-disable-next-line no-misleading-character-class -- the class lists combining parts on purpose, to remove them
+const EMOJI_SEQUENCE = new RegExp(`\\u{200D}*${EMOJI_PART}(?:\\u{200D}+${EMOJI_PART})*\\u{200D}*`, 'gu');
+
+/** Upload titles are often full of emoji and stray symbol runs. Keeps letters, digits, punctuation and CJK. */
 function stripEmoji(s: string): string {
-	// Keeps letters, digits, punctuation and CJK. Stripping either half of a regional-indicator pair still removes the composed flag emoji, as intended.
-	// eslint-disable-next-line no-misleading-character-class
-	return s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F1E6}-\u{1F1FF}\u{2B00}-\u{2BFF}]/gu, '');
+	return s.replace(EMOJI_SEQUENCE, '');
 }
 
+/** One space between words, and no space or invisible character (ZWJ, bidi mark, tag) at either end. */
 function collapseWs(s: string): string {
-	return s.replace(/\s+/g, ' ').trim();
+	return s.replace(/\s+/g, ' ').replace(/^[\s\p{Cf}\u{FE00}-\u{FE0F}]+|[\s\p{Cf}\u{FE00}-\u{FE0F}]+$/gu, '');
 }
 
 /** Is this bracketed chunk pure upload-noise, and so droppable? */

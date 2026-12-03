@@ -42,6 +42,24 @@ test('blank display name falls back to Guest; long names truncated', () => {
 	expect(r.create('x'.repeat(50), '#fff', 2, ROOM).displayName).toHaveLength(32);
 });
 
+test('the name cap never splits a character: emoji, ZWJ sequence and flag across the cap (#1777)', () => {
+	const r = repo();
+	const family = ['\u{1F468}', '\u{1F469}', '\u{1F467}', '\u{1F466}'].join('\u{200D}');
+	const cases: [string, string][] = [
+		['x'.repeat(31) + '\u{1F600}', 'x'.repeat(31)],
+		['x'.repeat(30) + '\u{1F600}', 'x'.repeat(30) + '\u{1F600}'],
+		['x'.repeat(25) + family, 'x'.repeat(25)],
+		['x'.repeat(21) + family, 'x'.repeat(21) + family],
+		['x'.repeat(30) + '\u{1F1FA}\u{1F1F8}', 'x'.repeat(30)]
+	];
+	for (const [raw, want] of cases) {
+		const joined = r.create(raw, '#fff', 3, ROOM);
+		expect(joined.displayName).toBe(want);
+		expect(joined.displayName.isWellFormed()).toBe(true);
+		expect(r.updateProfile(joined.id, `  ${raw}  `, '#fff')?.displayName).toBe(want);
+	}
+});
+
 test('session tokens are unique + URL-safe', () => {
 	const tokens = new Set(Array.from({ length: 1000 }, () => mintSessionToken()));
 	expect(tokens.size).toBe(1000);

@@ -137,6 +137,7 @@ const EXPECTED = [
 	// colors.ts itself, so nothing spells that pair out any more.
 	'canRetryPlay',
 	'canonicalHex',
+	'capText',
 	'chosenCandidate',
 	'chromaOfColor',
 	'clampDays',

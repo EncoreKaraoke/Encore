@@ -5,6 +5,7 @@ import type { ServerPatch, ClientCommand } from './ops';
 import type { LyricsCandidate } from '../lyrics/lyrics';
 import type { SongProfile } from '../process/song-profile';
 import type { EffectiveSettings, TvBackgroundStyle } from './settings';
+import { capText } from './text';
 
 // THE TENANCY BOUNDARY for broadcasts. See docs/SERVER.md#authority-and-the-hub.
 export function roomTopic(roomId: string): string {
@@ -573,7 +574,7 @@ export interface WorkerNote {
 /** The well-shaped notes out of an untrusted frame: strings only, each cut to a line, at most 16. */
 export function workerNotes(raw: unknown): WorkerNote[] {
 	if (!Array.isArray(raw)) return [];
-	const cut = (v: unknown) => (typeof v === 'string' ? v.slice(0, 300) : undefined);
+	const cut = (v: unknown) => (typeof v === 'string' ? capText(v, 300) : undefined);
 	return raw.slice(0, 16).flatMap((n: Record<string, unknown> | null) => {
 		const code = cut(n?.code);
 		const text = cut(n?.text);
