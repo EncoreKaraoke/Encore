@@ -7,8 +7,11 @@ Two rungs, and the split is about what each can honestly decide. Paths below are
 | **Logic**    | `bun test`              | `tests/unit/`       | pure functions, server modules, DB + migrations, contract shapes, stores |
 | **Rendered** | Chromium via Playwright | `tests/playwright/` | anything painted or measured: geometry, clipping, `env()`, `dvh`, colour |
 
-The gate is `bun run test`, a plain `bun test`. `bunfig.toml` sets `[test] root = "tests/unit"`, so bun never
-opens the Playwright `*.spec.ts` files.
+The gate is `bun run test`, which is `bun test --parallel=8`: eight worker processes, each file in a fresh global
+scope. It takes about 25 s, against 160 s for the serial run. The floor is the longest file, so keep a file's
+real-time waits under about 15 s, and split a file whose tests wait out real timers (as `room-connect-*.test.ts`
+does around one shared harness). `bunfig.toml` sets `[test] root = "tests/unit"`, so bun never opens the
+Playwright `*.spec.ts` files.
 
 ## What lives where
 
@@ -21,8 +24,9 @@ opens the Playwright `*.spec.ts` files.
 
 There is no DOM installed globally. A test that needs one builds its own — see
 `tests/unit/lib/tv/wake-lock.test.ts`, which installs a happy-dom `Window` for the two globals the
-module under test actually touches, and puts them back in `afterAll`. Every unit file shares one process, and
-bun's file order differs by checkout, so a global left behind breaks whichever file runs next.
+module under test actually touches, and puts them back in `afterAll`. A plain serial `bun test` runs every unit
+file in one process, and bun's file order differs by checkout, so a global left behind breaks whichever file
+runs next.
 `tests/unit/globals-guard.ts`, preloaded from `bunfig.toml`, fails the run if any file leaves `window`,
 `document` or `navigator` changed (#1321). Stub `window` and `document` together: the socket client listens on
 both once both exist. Component behaviour (keyboard, paste, disabled states) is tested on the

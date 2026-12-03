@@ -439,7 +439,7 @@ bash dev.sh       # run core + a NATIVE worker locally — `--help` lists the fl
                   # Metal: see docs/deploy/README.md for why a containerised worker cannot.
 
 cd core           # every bun command below runs from core/
-bun run test      # unit/integration tests (a plain bun test)
+bun run test      # unit/integration tests (bun test, 8 files in parallel)
 bun run check     # svelte-check + types, 0 errors
 bun run typecheck # app, server entry and the test tree
 bun run lint      # eslint; `bun run format:check` is prettier
