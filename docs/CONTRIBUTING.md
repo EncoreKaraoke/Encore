@@ -34,8 +34,7 @@ review. Code comments are not documentation.
 - The migrations were reset to one `core/drizzle/0000_baseline.sql`
   ([SERVER.md](SERVER.md#schema-and-migrations)). A dev database made before the reset can't be upgraded: core
   refuses to start on it with "This database was made before Encore's migration reset", and deletes nothing.
-  Delete your data folder (under `dev.sh` or Docker, `.encore/data`, `$ENCORE_HOME/data` or `$ENCORE_DATA_VOLUME`, or
-  `data/` at the repo root on an older checkout; when core runs on its
+  Delete your data folder (under `dev.sh` or Docker, `.encore/data`, `$ENCORE_HOME/data` or `$ENCORE_DATA_VOLUME`; when core runs on its
   own, `core/data/` or `$DATA_DIR`) and start again.
 - A schema change is a new numbered migration from `bun run db:generate --name <what_changed>`. Never edit a
   committed migration, `0000_baseline.sql` least of all.

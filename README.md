@@ -49,14 +49,12 @@ each service the settings from it that the service uses. In-container paths (dat
 
 **All of Encore's state lives in one folder, `.encore/` in the repo**: `data/` (the database), `media/`
 (the library) and, natively, `auth/` (the worker token). It is not a cache, so back it up. Move it with
-`ENCORE_HOME` (in the environment or `docker/.env`, an absolute or `~` path) or `./dev.sh --home <path>`;
-both run modes follow it, and `dev.sh` prints the folder it uses. `ENCORE_DATA_VOLUME` and
+`ENCORE_HOME` (in the environment or `docker/.env`) or `./dev.sh --home <path>`; both run modes follow it,
+and `dev.sh` prints the folder it uses. Use an absolute or `~` path: `dev.sh` resolves a relative one against
+the repo root, but a bare `docker compose` resolves it against `docker/`. `ENCORE_DATA_VOLUME` and
 `ENCORE_MEDIA_VOLUME` still move `data/` or `media/` on its own, for split disks.
 
-**An older checkout with `data/` and `media/` at the repo root keeps using them**, with a warning, until you
-move them. Nothing moves by itself. `./dev.sh migrate-home` lists what it will move into `ENCORE_HOME`, asks,
-and refuses if Encore is running or the destination is not empty. Under Docker the root folders are only
-found through `./dev.sh compose`; a bare `docker compose` mounts `.encore/`.
+State now lives in `.encore/`; move an old `data/` and `media/` there by hand if you have one.
 
 **Core runs as uid 1000 and must be able to write `.encore/data` and `.encore/media`** (or the
 `ENCORE_DATA_VOLUME` and `ENCORE_MEDIA_VOLUME` folders). On Linux, `./dev.sh compose up` makes both before

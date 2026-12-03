@@ -13,8 +13,8 @@
 #      the separation zoo, hundreds of MB per model) and silently re-downloads it.
 #   2. `.env` lives in `docker/`, beside this file, so interpolation finds it with no flags.
 #   3. Bind-mount defaults are `${ENCORE_HOME:-../.encore}/data` and `/media` — they climb OUT of docker/
-#      to reach the repo's `.encore/` (#1787). `./dev.sh compose` points an older checkout's root
-#      `data/` and `media/` in through ENCORE_DATA_VOLUME and ENCORE_MEDIA_VOLUME.
+#      to reach the repo's `.encore/` (#1787). A relative ENCORE_HOME resolves against docker/ here;
+#      `./dev.sh compose` passes it absolute, resolved against the repo root.
 #
 # The build CONTEXT is `..` (the repo root) because both images copy from sibling trees: core.Dockerfile
 # reads `core/`, worker.Dockerfile reads `worker/`. That is also why `.dockerignore` stays at the repo

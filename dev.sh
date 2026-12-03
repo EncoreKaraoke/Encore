@@ -14,7 +14,6 @@
 #   bash dev.sh --reset --nuke-models     # also drop the multi-GB ML model caches
 #   bash dev.sh --reset --yes    # skip the destructive-action confirmation
 #   bash dev.sh --home ~/encore  # keep state in ~/encore instead of ./.encore (any command, Docker too)
-#   ./dev.sh migrate-home        # move an old checkout's root data/, media/ and auth/ into ENCORE_HOME
 #
 #   ./dev.sh compose up                     # DOCKER instead of native: core only
 #   ./dev.sh compose --stems up         # core + the karaoke worker
@@ -58,7 +57,6 @@ set -- "${args[@]}"
 # Compose always reads docker/.env; the native run honours ENCORE_ENV_FILE.
 home_env="$ROOT/docker/.env"
 [ "${1:-}" = compose ] || home_env="${ENCORE_ENV_FILE:-$home_env}"
-LEGACY=0
 if [ -n "$HOME_ARG" ]; then
 	home="$HOME_ARG" home_from="--home"
 elif [ -n "${ENCORE_HOME:-}" ]; then
@@ -67,14 +65,7 @@ else
 	home="$(sed -n 's/^ENCORE_HOME=//p' "$home_env" 2>/dev/null | tail -n 1 || true)"
 	home="${home%\"}" && home="${home#\"}" && home_from="ENCORE_HOME in ${home_env#"$ROOT"/}"
 fi
-has_files() { [ -d "$1" ] && [ -n "$(ls -A "$1" 2>/dev/null)" ]; }
-if [ -z "$home" ]; then
-	home="$ROOT/.encore" home_from="default"
-	# An older checkout keeps its root folders until migrate-home moves them; nothing moves by itself.
-	if { [ -d "$ROOT/data" ] || [ -d "$ROOT/media" ]; } && ! has_files "$home/data" && ! has_files "$home/media"; then
-		LEGACY=1
-	fi
-fi
+[ -n "$home" ] || home="$ROOT/.encore" home_from="default"
 case "$home" in
 	"~") home="$HOME" ;;
 	"~/"*) home="$HOME/${home#"~/"}" ;;
@@ -82,66 +73,7 @@ case "$home" in
 	*) home="$ROOT/$home" ;;
 esac
 ENCORE_HOME="${home%/}"
-if [ "$LEGACY" = 1 ]; then
-	STATE_DATA="$ROOT/data" STATE_MEDIA="$ROOT/media" STATE_AUTH="$ROOT/auth"
-	echo "warning: using the old data/ and media/ at the repo root; ./dev.sh migrate-home moves them into .encore/" >&2
-else
-	STATE_DATA="$ENCORE_HOME/data" STATE_MEDIA="$ENCORE_HOME/media" STATE_AUTH="$ENCORE_HOME/auth"
-	if [ "$ROOT/data" != "$STATE_DATA" ] && { [ -d "$ROOT/data" ] || [ -d "$ROOT/media" ]; }; then
-		echo "note: data/ or media/ at the repo root is NOT in use; ./dev.sh migrate-home moves it to $ENCORE_HOME" >&2
-	fi
-fi
-
-# ── `dev.sh migrate-home`: move a root data/, media/ and auth/ into ENCORE_HOME, after asking ─────
-if [ "${1:-}" = migrate-home ]; then
-	shift
-	yes=0
-	for a in "$@"; do
-		case "$a" in --yes | -y) yes=1 ;; *) echo "dev.sh migrate-home: unknown flag $a" >&2 && exit 2 ;; esac
-	done
-	moves=()
-	for d in data media auth; do
-		[ -e "$ROOT/$d" ] || continue
-		case "$ENCORE_HOME/" in "$ROOT/$d/"*) echo "dev.sh migrate-home: $ENCORE_HOME is inside $ROOT/$d" >&2 && exit 1 ;; esac
-		[ "$ROOT/$d" -ef "$ENCORE_HOME/$d" ] && continue
-		moves+=("$d")
-	done
-	[ "${#moves[@]}" -gt 0 ] || { echo "nothing to move: no data/, media/ or auth/ at $ROOT outside $ENCORE_HOME"; exit 0; }
-	# Strict on purpose: never merge two libraries, and never move half of one.
-	for d in data media auth; do
-		if [ -e "$ENCORE_HOME/$d" ] && { [ ! -d "$ENCORE_HOME/$d" ] || has_files "$ENCORE_HOME/$d"; }; then
-			echo "dev.sh migrate-home: refusing, $ENCORE_HOME/$d is not empty. Nothing was moved." >&2
-			exit 1
-		fi
-	done
-	if pgrep -f 'encore_worker|bun run \./server\.ts' >/dev/null 2>&1 ||
-		[ -n "$(docker ps -q --filter label=com.docker.compose.project=encore 2>/dev/null || true)" ]; then
-		echo "dev.sh migrate-home: refusing, Encore is running (native or Docker). Stop it first." >&2
-		exit 1
-	fi
-	echo "will move:"
-	for d in "${moves[@]}"; do printf '  %s  ->  %s\n' "$ROOT/$d" "$ENCORE_HOME/$d"; done
-	if [ "$yes" = 1 ]; then
-		echo "--yes passed, so not asking."
-	elif [ -t 0 ]; then
-		printf '\ntype MOVE to continue: '
-		read -r reply || reply=""
-		[ "$reply" = MOVE ] || { echo "aborted, nothing moved."; exit 1; }
-	else
-		echo "stdin is not a terminal, so there is nobody to ask. Re-run with --yes." >&2
-		exit 1
-	fi
-	mkdir -p "$ENCORE_HOME"
-	for d in "${moves[@]}"; do
-		[ ! -d "$ENCORE_HOME/$d" ] || rmdir "$ENCORE_HOME/$d"
-		mv -- "$ROOT/$d" "$ENCORE_HOME/$d" || { echo "dev.sh migrate-home: moving $d failed; see above" >&2; exit 1; }
-		echo "moved $d/"
-	done
-	if [ "$ENCORE_HOME" != "$ROOT/.encore" ] && [ "$home_from" = "--home" ]; then
-		echo "now set ENCORE_HOME=$ENCORE_HOME in docker/.env, or every later run looks in .encore/ and finds nothing."
-	fi
-	exit 0
-fi
+STATE_DATA="$ENCORE_HOME/data" STATE_MEDIA="$ENCORE_HOME/media" STATE_AUTH="$ENCORE_HOME/auth"
 
 # ── `dev.sh compose ...` — the DOCKER path, handled before anything else ──────────────────────────
 # Intercepted here, ahead of the flag parser, for two reasons: the parser rejects unknown flags and would
@@ -198,12 +130,8 @@ if [ "${1:-}" = "compose" ]; then
 		if [ -z "$v" ]; then v="$(sed -n "s/^$1=//p" "$ROOT/docker/.env" 2>/dev/null | tail -n 1 || true)"; fi
 		v="${v%\"}" && v="${v#\"}" && echo "$v"
 	}
-	# compose.yaml defaults to ENCORE_HOME's folders, so an older checkout is pointed at its root ones here.
+	# Absolute, so compose mounts the folder dev.sh resolved rather than one relative to docker/.
 	export ENCORE_HOME
-	if [ "$LEGACY" = 1 ]; then
-		[ -n "$(env_or_file ENCORE_DATA_VOLUME)" ] || export ENCORE_DATA_VOLUME="$STATE_DATA"
-		[ -n "$(env_or_file ENCORE_MEDIA_VOLUME)" ] || export ENCORE_MEDIA_VOLUME="$STATE_MEDIA"
-	fi
 	data_vol="$(env_or_file ENCORE_DATA_VOLUME)" media_vol="$(env_or_file ENCORE_MEDIA_VOLUME)"
 	echo "dev.sh compose: data ${data_vol:-$STATE_DATA}, media ${media_vol:-$STATE_MEDIA}" >&2
 	# THE TWO BIND FOLDERS, made here before anything starts (#1438). A bind source that does not exist is created
@@ -325,7 +253,7 @@ CORE="$ROOT/core"
 
 export MEDIA_DIR="$STATE_MEDIA"
 export DATA_DIR="$STATE_DATA"
-[ "$LEGACY" = 1 ] || mkdir -p "$ENCORE_HOME"
+mkdir -p "$ENCORE_HOME"
 # With no ENCORE_WORKER_TOKEN, core writes its token here (0600) on first boot and the worker reads it.
 export ENCORE_WORKER_TOKEN_FILE="${ENCORE_WORKER_TOKEN_FILE:-$STATE_AUTH/worker-token}"
 # Read from the environment or .env, because server.ts does (`process.env.PORT ?? 3000`). Every check
@@ -634,7 +562,7 @@ PYEOF
 }
 echo "bun     $(bun --version)"
 echo "ffmpeg  $FFMPEG_REPORT"
-if [ "$LEGACY" = 1 ]; then echo "home    (old layout, repo root)"; else echo "home    $ENCORE_HOME ($home_from)"; fi
+echo "home    $ENCORE_HOME ($home_from)"
 echo "media   $MEDIA_DIR"
 echo "data    $DATA_DIR"
 echo "env     $ENV_REPORT"

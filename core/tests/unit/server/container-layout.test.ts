@@ -313,20 +313,17 @@ onLinux('a second compose up starts over the 0644 database the first boot left, 
 	}
 });
 
-onLinux('ENCORE_HOME and --home move the state; an older root data/ and media/ keep working (#1787)', () => {
+onLinux('ENCORE_HOME and --home move the state; the default is .encore/ (#1787)', () => {
 	const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'encore-devsh-')));
 	try {
 		mkdirSync(join(tmp, 'docker'));
 		copyFileSync(join(CORE, '../dev.sh'), join(tmp, 'dev.sh'));
 		copyFileSync(join(CORE, '../docker/compose.yaml'), join(tmp, 'docker/compose.yaml'));
 		mkdirSync(join(tmp, 'bin'));
-		// Prints the bind sources docker compose would get, starts nothing, and lists no running containers.
+		// Prints the bind sources docker compose would get, and starts nothing.
 		const fake =
-			'#!/usr/bin/env bash\n[ "$1" = compose ] || exit 0\n' +
-			'echo "RAN home=$ENCORE_HOME data=$ENCORE_DATA_VOLUME media=$ENCORE_MEDIA_VOLUME"\n';
+			'#!/usr/bin/env bash\necho "RAN home=$ENCORE_HOME data=$ENCORE_DATA_VOLUME media=$ENCORE_MEDIA_VOLUME"\n';
 		writeFileSync(join(tmp, 'bin/docker'), fake, { mode: 0o755 });
-		// Another core on this host is not this checkout's.
-		writeFileSync(join(tmp, 'bin/pgrep'), '#!/usr/bin/env bash\nexit 1\n', { mode: 0o755 });
 		const run = (args: string[], extra: Record<string, string> = {}) => {
 			const r = Bun.spawnSync(['bash', join(tmp, 'dev.sh'), ...args], {
 				cwd: tmp,
@@ -336,8 +333,7 @@ onLinux('ENCORE_HOME and --home move the state; an older root data/ and media/ k
 					ENCORE_TORCH_EXTRA: 'cpu',
 					ENCORE_TEST_CORE_UID: String(process.getuid!()),
 					...extra
-				},
-				stdin: 'ignore'
+				}
 			});
 			return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
 		};
@@ -349,29 +345,13 @@ onLinux('ENCORE_HOME and --home move the state; an older root data/ and media/ k
 		expect(viaFlag.out).toContain(`RAN home=${join(tmp, 'flagged')} data= media=`);
 		expect(existsSync(join(tmp, '.encore'))).toBe(false);
 
-		// An older checkout: compose is pointed at the root folders, and nothing moves.
+		// A root data/ from before #1787 is neither used nor touched: the default is .encore/.
 		mkdirSync(join(tmp, 'data'));
 		writeFileSync(join(tmp, 'data/encore.sqlite'), 'db');
-		const legacy = run(['compose', 'up', '-d']);
-		expect(legacy.out).toContain(`data=${join(tmp, 'data')} media=${join(tmp, 'media')}`);
-		expect(legacy.err).toContain('migrate-home');
-		expect(existsSync(join(tmp, '.encore'))).toBe(false);
-		mkdirSync(join(tmp, '.encore/data'), { recursive: true }); // an empty .encore/ does not take over
-		expect(run(['compose', 'up', '-d']).out).toContain(`data=${join(tmp, 'data')}`);
-
-		// migrate-home asks first, refuses a non-empty destination, and then moves.
-		expect(run(['migrate-home']).code).toBe(1);
+		const byDefault = run(['compose', 'up', '-d']);
+		expect(byDefault.out).toContain(`RAN home=${join(tmp, '.encore')} data= media=`);
+		expect(existsSync(join(tmp, '.encore/data'))).toBe(true);
 		expect(readFileSync(join(tmp, 'data/encore.sqlite'), 'utf8')).toBe('db');
-		mkdirSync(join(tmp, '.encore/media'), { recursive: true });
-		writeFileSync(join(tmp, '.encore/media/x'), '');
-		const full = run(['migrate-home', '--yes']);
-		expect(full.code).toBe(1);
-		expect(full.err).toContain('is not empty');
-		expect(existsSync(join(tmp, 'data/encore.sqlite'))).toBe(true);
-		rmSync(join(tmp, '.encore'), { recursive: true });
-		expect(run(['migrate-home', '--yes']).code).toBe(0);
-		expect(readFileSync(join(tmp, '.encore/data/encore.sqlite'), 'utf8')).toBe('db');
-		expect(existsSync(join(tmp, 'data'))).toBe(false);
 	} finally {
 		rmSync(tmp, { recursive: true, force: true });
 	}

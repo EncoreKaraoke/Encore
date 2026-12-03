@@ -181,11 +181,10 @@ describe('resolveWorkerToken', () => {
 		const devSh = readFileSync(join(CORE, '../dev.sh'), 'utf8');
 		expect(devSh).toContain('export DATA_DIR="$STATE_DATA"');
 		expect(devSh).toContain('export ENCORE_WORKER_TOKEN_FILE="${ENCORE_WORKER_TOKEN_FILE:-$STATE_AUTH/worker-token}"');
-		// Both layouts keep auth/ beside data/: ENCORE_HOME's, and an older checkout's repo root.
+		// auth/ sits beside data/ in ENCORE_HOME.
 		expect(devSh).toContain(
 			'STATE_DATA="$ENCORE_HOME/data" STATE_MEDIA="$ENCORE_HOME/media" STATE_AUTH="$ENCORE_HOME/auth"'
 		);
-		expect(devSh).toContain('STATE_DATA="$ROOT/data" STATE_MEDIA="$ROOT/media" STATE_AUTH="$ROOT/auth"');
 		expect(workerTokenFile({ DATA_DIR: '/repo/.encore/data' })).toBe('/repo/.encore/auth/worker-token');
 		// The worker is launched through `env`, which keeps an exported variable unless it is overridden there.
 		expect(devSh.slice(devSh.indexOf('exec env \\'))).not.toContain('ENCORE_WORKER_TOKEN_FILE=');
