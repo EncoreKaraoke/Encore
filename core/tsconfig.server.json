@@ -4,6 +4,6 @@
 		"allowJs": false,
 		"checkJs": false
 	},
-	"include": ["server.ts"],
+	"include": ["server.ts", "src/lib/server/multicast-dns.d.ts"],
 	"exclude": ["build", "node_modules"]
 }

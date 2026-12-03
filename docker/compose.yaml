@@ -48,6 +48,8 @@ services:
       - PORT=3000
       - ENCORE_DISCOVERY=${ENCORE_DISCOVERY:-}
       - ENCORE_DISCOVERY_PORT=${ENCORE_DISCOVERY_PORT:-}
+      # mDNS (<name>.local) reaches the LAN only with network_mode: host; see docs/SERVER.md#mdns.
+      - ENCORE_MDNS=${ENCORE_MDNS:-}
       # The name TV clients list this server under. Unset = the container's host name, so set it under Docker.
       - ENCORE_SERVER_NAME=${ENCORE_SERVER_NAME:-}
       - MEDIA_STORE=${MEDIA_STORE:-local}

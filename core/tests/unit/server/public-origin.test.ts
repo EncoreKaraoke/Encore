@@ -570,3 +570,38 @@ test('the startup line names the same address the QR uses, and a declared one fi
 	expect(bare(() => startupAddress(net({ docker0: [nic('172.17.0.1')] })))).toBeNull();
 	expect(withOrigin('https://karaoke.example', () => startupAddress(HOME))).toBe('https://karaoke.example');
 });
+
+// #1781: once mDNS has claimed a name that resolves to this box's address, the QR uses it and the IP stays a choice.
+const withMdns = <T>(addresses: string[], fn: () => T): T => {
+	const key = Symbol.for('encore.mdns');
+	const g = globalThis as Record<symbol, unknown>;
+	g[key] = { host: 'encore.local', addresses: () => addresses };
+	try {
+		return fn();
+	} finally {
+		g[key] = null;
+	}
+};
+
+test('a claimed mDNS name leads the QR when it resolves to the address the TV would otherwise advertise', () => {
+	withMdns(['192.168.1.20'], () => {
+		expect(bare(() => fallbackJoinOrigin(local(), url, HOME))).toBe('http://encore.local:3000');
+		expect(bare(() => fallbackJoinOrigin(req({ host: '192.168.1.20:3000' }), url, HOME))).toBe(
+			'http://encore.local:3000'
+		);
+		expect(bare(() => joinCandidates(HOME))).toEqual(['http://encore.local:3000', 'http://192.168.1.20:3000']);
+		// A tunnel name, a declared address and an https proxy are left alone.
+		expect(bare(() => fallbackJoinOrigin(req({ host: 'karaoke.example' }), url, HOME))).toBe('http://karaoke.example');
+		expect(withOrigin('http://10.0.0.5:3000', () => fallbackJoinOrigin(local(), url, HOME))).toBe(
+			'http://10.0.0.5:3000'
+		);
+	});
+	// Under a Docker bridge the name resolves to the container's address, so the host's IP keeps the QR.
+	withMdns(['172.17.0.2'], () => {
+		expect(bare(() => fallbackJoinOrigin(req({ host: '192.168.1.20:3000' }), url, HOME))).toBe(
+			'http://192.168.1.20:3000'
+		);
+		expect(bare(() => joinCandidates(HOME))).toEqual(['http://192.168.1.20:3000']);
+	});
+	expect(bare(() => fallbackJoinOrigin(local(), url, HOME))).toBe('http://192.168.1.20:3000');
+});

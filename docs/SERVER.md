@@ -1376,6 +1376,47 @@ contract, versioned by the reply's `v`.
 - `tests/unit/server/discovery.test.ts` covers the defaults, the source filter, reply size, the rate limit,
   malformed probes, the reply's fields, and a real probe on loopback.
 
+### mDNS
+
+`src/lib/server/mdns.ts` (#1781), on the `multicast-dns` package. Phones and TVs on the LAN open Encore by name,
+`http://encore.local:3000`, instead of by IP address.
+
+- **On by default.** `ENCORE_MDNS=0` turns it off before any socket opens.
+- **The name** is `ENCORE_SERVER_NAME` as one DNS label: accents dropped, lowercased, every run of other characters
+  turned into one `-`, at most 63 characters (`Living room` is `living-room.local`). Unset, or nothing left, is
+  `encore`.
+- **Conflicts.** Before answering, core probes for the name (RFC 6762 §8: three probes 250 ms apart). If another host
+  answers for it with other data, core tries `encore-2`, then `encore-3`, up to `encore-20`, then stays off. Two
+  instances probing at once settle it by address (§8.2). A conflict that shows up later starts the probing again.
+- **What goes out**: an A record for the name, a `_http._tcp` service (`<name>._http._tcp.local`: SRV with the HTTP
+  port, an empty TXT) and the DNS-SD service list entry. Nothing else: no room code, token, user name or path.
+  Records carry a 120 s TTL; a reply to a one-shot query (sent from a port other than 5353, as `dig` sends) is
+  unicast back with a 10 s TTL (§6.7).
+- **Beside the system responder.** Core joins `224.0.0.251:5353` with address reuse, so Avahi or Bonjour keeps
+  running, and answers only for its own names, so the machine's own `<hostname>.local` stays the system's.
+- **The bind follows the HTTP listener's.** With `HOST` 0.0.0.0 (the default), each interface's private IPv4 address
+  is advertised; AAAA records only with `HOST=::`, because only then does HTTP answer on IPv6. A specific `HOST`
+  advertises only that address, and only if it is a private one here. A loopback or public `HOST`, or an IPv6 one,
+  leaves nothing to advertise, so mDNS stays off.
+- **Exposure rules.** A query is answered only when all of these hold; anything else gets silence:
+  - it asks for one of Encore's own names;
+  - it comes from a private IPv4 address on one of this box's own subnets (RFC 6762 §11);
+  - that source has had fewer than 5 answers in the last 10 s (LAN discovery's limiter);
+  - a multicast answer repeats the same records at most once a second (§6).
+
+  A datagram that isn't DNS is dropped. A socket error, or anything that throws in the responder, turns mDNS off
+  and withdraws the name; core keeps running.
+- **The join address.** Once the name is claimed, the TV's join QR and shown address use `http://<name>.local:<port>`
+  where they would have used this box's IP: a TV opened at loopback, or at an address the name resolves to. The IP
+  stays among the choices in **Joining**, and is used whenever the name isn't claimed. A declared join address,
+  `ENCORE_PUBLIC_ORIGIN` or a tunnel name is left alone. Core answers to the claimed name, so the
+  [host allowlist](#the-host-allowlist) needs no entry for it.
+- **Docker.** Multicast doesn't cross Docker's default bridge network, so for `<name>.local` to reach the LAN run
+  core with `network_mode: host`, as for broadcast discovery (drop its `ports:`; `HOST`/`ENCORE_BIND` then choose
+  the address). On a bridge, core claims the name only on the bridge network, and the QR keeps the host's IP.
+- `tests/unit/server/mdns.test.ts` covers the name rules and the suffix, which addresses are advertised, the source
+  filter, the rate limit, what each reply carries, conflicts and the simultaneous-probe tie.
+
 ### The worker token
 
 `src/lib/server/jobs/worker-token.ts` (#1196). A `role=worker` socket can take jobs and report their results, so

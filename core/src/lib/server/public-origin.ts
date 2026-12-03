@@ -8,6 +8,7 @@ import { networkInterfaces, type NetworkInterfaceInfo } from 'node:os';
 import { promisify } from 'node:util';
 import { getApp } from './app';
 import { normalizeJoinOrigin } from '../contract';
+import { mdnsHostFor } from './mdns';
 
 type Interfaces = Record<string, NetworkInterfaceInfo[] | undefined>;
 const execFileAsync = promisify(execFile);
@@ -98,14 +99,25 @@ function storedJoinOrigin(): string {
 export function fallbackJoinOrigin(request: Request, url: URL, net = machineNetwork()): string {
 	const configured = configuredOrigin();
 	const origin = resolveOrigin(request, url, configured);
-	if (configured || !isLoopback(new URL(origin).hostname)) return origin;
+	if (configured) return origin;
+	const at = new URL(origin);
+	if (!isLoopback(at.hostname)) return byName(at) ?? origin;
 	return joinCandidates(net)[0] ?? origin;
 }
 
-/** Every home-network address this box could advertise, best first, for the settings UI's one-tap choices. Always
- *  this server's own plain-http port, never the request's: over a tunnel that would be https and the tunnel's port. */
+/** A TV opened over plain http at an address the mDNS name resolves to advertises the name instead (#1781). */
+function byName(at: URL): string | null {
+	const name = at.protocol === 'http:' ? mdnsHostFor(at.hostname) : null;
+	return name && `http://${name}${at.port ? `:${at.port}` : ''}`;
+}
+
+/** Every home-network address this box could advertise, best first, for the settings UI's one-tap choices: its mDNS
+ *  name when it resolves to the best IP (#1781), then the IPs. Always this server's own plain-http port, never the
+ *  request's: over a tunnel that would be https and the tunnel's port. */
 export function joinCandidates(net = machineNetwork()): string[] {
-	return lanAddresses(net).map((ip) => `http://${ip}:${serverPort()}`);
+	const ips = lanAddresses(net);
+	const name = ips[0] ? mdnsHostFor(ips[0]) : null;
+	return [...(name ? [name] : []), ...ips].map((h) => `http://${h}:${serverPort()}`);
 }
 
 /** The startup line's address, from the same rule as the QR: the saved address, then ENCORE_PUBLIC_ORIGIN, then the

@@ -50,6 +50,7 @@ import { refuseForeignHost, requestUrl, unreadableHost } from './src/lib/server/
 import { adminTokenProblem, readHostToken } from './src/lib/server/host-key';
 import { hostByTokens, readDeviceToken } from './src/lib/server/host-check';
 import { instanceId, serverName, startDiscovery } from './src/lib/server/discovery';
+import { startMdns } from './src/lib/server/mdns';
 import { dataDir } from './src/lib/server/db/index';
 import pkg from './package.json';
 
@@ -622,6 +623,8 @@ const discovery = await startDiscovery({
 	}
 });
 if (discovery) console.log(`[core] LAN discovery on udp ${HOST}:${discovery.port} (ENCORE_DISCOVERY=0 turns it off)`);
+// `<name>.local` on the LAN (#1781). It claims the name in the background and logs it once claimed.
+await startMdns({ hostname: HOST, port: PORT });
 
 // The only place the minted host key is ever written. It rides in the fragment, which no browser sends to a server.
 // A specific bind is the only address that answers, unless a join address is declared (a proxy in front).
