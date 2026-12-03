@@ -85,6 +85,8 @@ const EXPECTED = [
 	'MIN_SONG_INTRO_MS',
 	'MIN_STAGE_DIM',
 	'MIN_TOKENS_TO_COMPARE',
+	// The server's notice keys (DL-BLD-25); each surface renders its own sentence from them.
+	'NOTICE_KEYS',
 	// The 48-stop player palette, read through presentation/player-palette.ts — the join screen's colour
 	// ring is built on it (`PALETTE_STOPS` and the angle/nearest helpers), and it sits in the contract
 	// because the registry JSON it reads does.

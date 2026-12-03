@@ -1,11 +1,13 @@
 // AR-35: every guest and shared string, grouped by surface and screen ID (01 §8.1, 02 §7 C1-C16).
 // A key is defined once. A later PR that needs a missing key adds it in its own screen's group.
+import type { Phase } from '$lib/contract';
 import type { NoticeArgs } from './keys';
 import { ord, plural } from './format';
 
 const people = (n: number) => plural(n, 'person', 'people');
 const checks = (n: number) => (n === 1 ? 'check' : 'checks');
 const controls = (n: number) => (n === 1 ? 'control' : 'controls');
+const PHASE: Record<Phase, string> = { warmup: 'Warm-up', peak: 'Peak', late: 'Late night' };
 
 export const en = {
 	// ── Shared: connection, loading, errors (01 §8.1; S-01 to S-04, S-09) ──
@@ -152,17 +154,17 @@ export const en = {
 		line: (n: NoticeArgs) =>
 			n.what === 'remove'
 				? `${n.by} took ${n.name}'s song out`
-				: n.what === 'playNext'
+				: n.what === 'play-next'
 					? `${n.by} moved ${n.name}'s song up`
 					: `${n.by} changed the order`,
 		host: (n: NoticeArgs) => `${n.by} is the host`,
 		hostNow: (n: NoticeArgs) => `${n.by} is the host now`,
 		release: () => 'Room controls are open to everyone',
-		lock: (n: NoticeArgs) => (n.what ? `${n.by} locked ${n.what}` : `${n.by} locked everything`),
-		open: () => 'Room controls are open again.',
+		lock: (n: NoticeArgs) => (n.what === 'all' ? `${n.by} locked everything` : `${n.by} locked ${n.what}`),
+		open: () => 'Room controls are open again',
 		'box-hidden': (n: NoticeArgs) => `${n.by} hid the box notice for the room`,
 		duetSolo: (n: NoticeArgs) => `${n.by} is singing it solo`,
-		phase: (n: NoticeArgs) => `${n.by} switched to ${n.what}`,
+		phase: (n: NoticeArgs) => `${n.by} switched to ${PHASE[n.what as Phase] ?? n.what}`,
 		screen: (n: NoticeArgs) => (n.what === 'restore' ? `${n.by} let ${n.name} back in` : `${n.by} took ${n.name} out`),
 		person: (n: NoticeArgs) => `${n.by} removed ${n.name}`,
 		crate: (n: NoticeArgs) =>

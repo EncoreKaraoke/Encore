@@ -1,7 +1,10 @@
 // AR-37 / AR-37b: every TV string, plain ASCII, namespaced tv.<area>.<key>. The stage-words guard reads this file.
 // Self-contained on purpose: the TV bundle does not pull in the phone catalogue.
 import { BOX_KEYS, NOTICE_KEYS, type BoxKey, type NoticeArgs, type NoticeKey } from './keys';
+import type { Phase } from '$lib/contract';
 import { mmss, plural } from './format';
+
+const PHASE: Record<Phase, string> = { warmup: 'Warm-up', peak: 'Peak', late: 'Late night' };
 
 export const t = {
 	tv: {
@@ -29,17 +32,17 @@ export const t = {
 			line: (n: NoticeArgs) =>
 				n.what === 'remove'
 					? `${n.by} took ${n.name}'s song out`
-					: n.what === 'playNext'
+					: n.what === 'play-next'
 						? `${n.by} moved ${n.name}'s song up`
 						: `${n.by} changed the order`,
 			host: (n: NoticeArgs) => `${n.by} is the host`,
 			hostNow: (n: NoticeArgs) => `${n.by} is the host now`,
 			release: () => 'Room controls are open to everyone',
-			lock: (n: NoticeArgs) => (n.what ? `${n.by} locked ${n.what}` : `${n.by} locked everything`),
+			lock: (n: NoticeArgs) => (n.what === 'all' ? `${n.by} locked everything` : `${n.by} locked ${n.what}`),
 			open: () => 'Room controls are open again',
 			'box-hidden': (n: NoticeArgs) => `${n.by} hid the box notice for the room`,
 			duetSolo: (n: NoticeArgs) => `${n.by} is singing it solo`,
-			phase: (n: NoticeArgs) => `${n.by} switched to ${n.what}`,
+			phase: (n: NoticeArgs) => `${n.by} switched to ${PHASE[n.what as Phase] ?? n.what}`,
 			screen: (n: NoticeArgs) =>
 				n.what === 'restore' ? `${n.by} let ${n.name} back in` : `${n.by} took ${n.name} out`,
 			person: (n: NoticeArgs) => `${n.by} removed ${n.name}`,

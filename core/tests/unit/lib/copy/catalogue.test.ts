@@ -81,8 +81,29 @@ test('AR-39 / DL-BLD-25: every wire notice key has a sentence on the phone and t
 	}
 	expect(renderNotice('notice.nope', { by: 'Sam' })).toBeNull();
 	expect(renderTvNotice('notice.nope', { by: 'Sam' })).toBeNull();
-	expect(renderNotice('notice.line', { by: 'Sam', what: 'remove', name: 'Priya' })).toBe("Sam took Priya's song out");
-	expect(renderTvNotice('notice.crate', { by: 'Sam', what: 'unfeature' })).toBe('Sam stopped featuring a crate');
+});
+
+// Every `what` the server sends (03 D-01, D-02, D-05, D-09, D-28), rendered the same way on both surfaces.
+const WIRE_CASES: [string, { by: string; what?: string; name?: string }, string][] = [
+	['notice.line', { by: 'Sam', what: 'move' }, 'Sam changed the order'],
+	['notice.line', { by: 'Sam', what: 'remove', name: 'Priya' }, "Sam took Priya's song out"],
+	['notice.line', { by: 'Sam', what: 'play-next', name: 'Priya' }, "Sam moved Priya's song up"],
+	['notice.lock', { by: 'Sam', what: 'all' }, 'Sam locked everything'],
+	['notice.phase', { by: 'Sam', what: 'warmup' }, 'Sam switched to Warm-up'],
+	['notice.phase', { by: 'Sam', what: 'late' }, 'Sam switched to Late night'],
+	['notice.screen', { by: 'Sam', what: 'remove', name: 'Kitchen' }, 'Sam took Kitchen out'],
+	['notice.screen', { by: 'Sam', what: 'restore', name: 'Kitchen' }, 'Sam let Kitchen back in'],
+	['notice.crate', { by: 'Sam', what: 'feature', name: 'Duets' }, 'Sam featured Duets'],
+	['notice.crate', { by: 'Sam', what: 'unfeature' }, 'Sam stopped featuring a crate'],
+	['notice.crate', { by: 'Sam', what: 'delete', name: 'Duets' }, 'Sam deleted the Duets crate'],
+	['notice.open', { by: 'Sam' }, 'Room controls are open again']
+];
+
+test('AR-39: every wire `what` value renders its own sentence on the phone and the TV', () => {
+	for (const [key, args, sentence] of WIRE_CASES) {
+		expect(renderNotice(key, args), `${key} ${args.what}`).toBe(sentence);
+		expect(renderTvNotice(key, args), `tv ${key} ${args.what}`).toBe(sentence);
+	}
 });
 
 test('AR-39: every box warning key renders on the phone, the TV and admin', () => {

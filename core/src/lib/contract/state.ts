@@ -1,6 +1,7 @@
 // The redesign's room state on the wire: snapshots and deltas for phones, the TV and Admin (03 D-01 and the
 // D-items it names). Types only.
 
+import type { NoticeWireKey } from './notices';
 import type { ReactionKind } from './ops';
 import type { HostState, MyHostInvite, PersonRef, RoomControl } from './roles';
 
@@ -279,7 +280,7 @@ export type TvScene =
 
 export interface TvNotice {
 	id: string;
-	key: string;
+	key: NoticeWireKey;
 	by?: PersonRef;
 	what?: string;
 	at: string;

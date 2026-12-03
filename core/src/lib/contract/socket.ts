@@ -2,6 +2,7 @@
 // every client frame passes (API-02). Not wired yet: today's frames stay until their D-items replace them.
 
 import type { ErrorCode } from './errors';
+import type { NoticeWireKey } from './notices';
 import { parseRoomOp, type RoomOp, type UndoToken } from './ops';
 import type { HostAnswer, AskTarget, PersonRef } from './roles';
 import type { AdminSnapshot, Delta, Phase, RoomSnapshot, TvSnapshot } from './state';
@@ -12,8 +13,8 @@ export type ClientFrame =
 	{ t: 'hello'; epoch?: string; rev?: number } | { t: 'hb' } | { t: 'resync' } | { t: 'cmd'; opId: OpId; op: RoomOp };
 
 export interface RoomNotice {
-	/** 'notice.*'; each surface renders its own sentence from its catalogue. */
-	key: string;
+	/** Each surface renders its own sentence from its catalogue (DL-BLD-25). */
+	key: NoticeWireKey;
 	by: PersonRef;
 	what?: string;
 	name?: string;
