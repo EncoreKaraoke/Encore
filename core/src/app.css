@@ -5,8 +5,22 @@
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @import './tokens.css';
 
-/* `source(none)` plus ONE `@source`: auto-detection mints a utility from any bare token anywhere in the tree. */
+/* NEW DESIGN SYSTEM (02 §2.3), additive until phase 9: --enc-* names, [data-ui='enc'] rules only.
+   Append-only: each new design file adds ONE line at the end of this block, nothing above it moves. */
+@import './lib/design/tokens.css';
+@import './lib/design/theme.css';
+@import './lib/design/base.css' layer(base);
+/* END NEW DESIGN SYSTEM IMPORTS */
+
+/* The design's breakpoints as variants, so no raw length appears in a media query (DS-01). */
+@custom-variant tablet (@media (min-width: 37.5em));
+@custom-variant wide (@media (min-width: 64em));
+@custom-variant admin (@media (min-width: 60em));
+
+/* `source(none)` plus ONE `@source` per folder: auto-detection mints a utility from any bare token anywhere in the tree.
+   New-design folders append one line each when their first screen lands; old folders are never added. */
 @source './lib/components/ui/**/*.svelte';
+@source './lib/components/enc/**/*.svelte';
 
 :root {
 	--bg: #0b0b12;
@@ -417,15 +431,16 @@
 	}
 }
 
-/* The global focus ring, and the only one. A PLAIN SELECTOR LIST, NEVER `:where()` — at specificity 0,0,0 the
-   ring loses to any single class rule carrying `outline: none`. */
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-summary:focus-visible,
-[tabindex]:focus-visible {
+/* The old screens' focus ring. A PLAIN SELECTOR LIST, NEVER `:where()` — at specificity 0,0,0 the
+   ring loses to any single class rule carrying `outline: none`. The `:not(:where(…))` adds no specificity and only
+   leaves new screens to base.css's 3px ring (DS-13). */
+a:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *)),
+button:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *)),
+input:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *)),
+select:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *)),
+textarea:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *)),
+summary:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *)),
+[tabindex]:focus-visible:not(:where([data-ui='enc'], [data-ui='enc'] *)) {
 	outline: 2px solid var(--focus);
 	outline-offset: 2px;
 	border-radius: var(--radius-sm);

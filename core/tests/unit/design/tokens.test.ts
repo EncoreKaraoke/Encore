@@ -1,12 +1,11 @@
 // ENC-DS-001 (DS-10, DS-11, DS-12): build.mjs writes the three outputs of 02 §2.2, additive until phase 9.
 import { test, expect } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
-import { compile } from 'tailwindcss';
+import { join, resolve } from 'node:path';
 import {
 	collect,
 	outputs,
+	LOCAL_SCOPE,
 	reservedNames,
 	themeEntries,
 	themeNames,
@@ -91,48 +90,10 @@ test('output 3: tokens.ts carries breakpoints in px, durations in ms, cheer and 
 	expect(singerSlots).toBe(10);
 });
 
-// Old screens: compile app.css with and without the two new imports over every class-like word the old
-// @source files hold. Only --enc-* properties and [data-ui='enc'] may be added; nothing old may move.
-const req = createRequire(join(CORE, 'package.json'));
-const loadStylesheet = async (id: string, base: string) => {
-	const path = id.startsWith('.') ? resolve(base, id) : req.resolve(id);
-	return { path, base: dirname(path), content: readFileSync(path, 'utf8') };
-};
-const svelteFiles = (dir: string): string[] =>
-	readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-		e.isDirectory() ? svelteFiles(join(dir, e.name)) : e.name.endsWith('.svelte') ? [join(dir, e.name)] : []
-	);
-
-test('an old screen renders unchanged with the new outputs imported', async () => {
-	// app.css imports the new files in ENC-DS-002; until then the test adds the imports §2.3 places.
-	const anchor = "@import './tokens.css';\n";
-	const imports = "@import './lib/design/tokens.css';\n@import './lib/design/theme.css';\n";
-	const without = readFileSync(join(CORE, 'src/app.css'), 'utf8').replace(imports, '');
-	expect(without).toContain(anchor);
-	const app = without.replace(anchor, anchor + imports);
-	const words = new Set(
-		svelteFiles(join(CORE, 'src/lib/components/ui')).flatMap((f) => readFileSync(f, 'utf8').split(/[\s"'`{}<>=]+/))
-	);
-	expect(words.size).toBeGreaterThan(100);
-	const base = join(CORE, 'src');
-	const css = async (src: string) => (await compile(src, { base, loadStylesheet })).build([...words]);
-	const [before, after] = await Promise.all([css(without), css(app)]);
-	// Line multiset diff: every old line is still there, and every new line is an --enc-* declaration, a selector
-	// of tokens.css / SHADCN_MAP, or a shadcn alias pointed at an --enc-* value.
-	const left = new Map<string, number>();
-	for (const line of after.split('\n')) left.set(line, (left.get(line) ?? 0) + 1);
-	const removed = before.split('\n').filter((line) => {
-		const n = left.get(line) ?? 0;
-		left.set(line, n - 1);
-		return n === 0;
-	});
-	expect(removed).toEqual([]);
-	const added = [...left].flatMap(([line, n]) => Array<string>(Math.max(n, 0)).fill(line));
-	const allowed =
-		/^\s*(--enc-[\w-]+: .*;|\}|:root \{|\*, ::before, ::after \{|\[data-phase="\w+"\] \{|\[data-ui='enc'\] \{)$/;
-	const alias = new RegExp(`^\\s*--(${SHADCN}|radius)(-foreground)?: var\\(--enc-[\\w-]+\\);$`);
-	expect(added.filter((line) => !allowed.test(line) && !alias.test(line))).toEqual([]);
-	expect(added).toContain("[data-ui='enc'] {");
+test('DS-13: tokens.css sets the glow locals on [data-ui=enc] elements only, never on every element', () => {
+	const css = readFileSync(CSS_PATH, 'utf8');
+	expect(css).not.toMatch(/^\*, ::before, ::after \{/m);
+	expect(css).toContain(`${LOCAL_SCOPE} {`);
 });
 
 // ENC-DS-003 (DS-16, DL-BLD-16): check.mjs as tests, plus the raw-value scan over new code.

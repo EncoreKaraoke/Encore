@@ -6,6 +6,7 @@ export interface Token {
 	ext: Record<string, unknown> | undefined;
 }
 
+export declare const LOCAL_SCOPE: string;
 export declare const JSON_PATH: string;
 export declare const CSS_PATH: string;
 export declare const THEME_PATH: string;
