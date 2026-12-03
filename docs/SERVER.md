@@ -1410,20 +1410,29 @@ contract, versioned by the reply's `v`.
   limit: Linux hands a unicast datagram on a shared port to one socket only, so while core runs, a one-shot query
   sent straight to the machine's address for its host name may get no answer. Multicast resolution is unaffected.
 - **One link: the LAN address the TV shows** (§15). With `HOST` 0.0.0.0 (the default) that is the address the join
-  QR uses: the default route's interface, else 192.168/16, then 10/8, never 172.16/12 or a Docker, VPN or Tailscale
-  interface. Core joins the group on that interface only, and its probes, announcements and replies carry only that
-  address, so a box with Docker networks or Tailscale is never named by an address the LAN can't reach. AAAA records
-  only with `HOST=::`, because only then does HTTP answer on IPv6. A specific `HOST` is advertised as itself if it is
-  a private address here. A loopback, public or IPv6 `HOST`, or no LAN address, leaves nothing to advertise, so mDNS
-  stays off. A box on two LANs is named on one, and a new address needs a restart.
+  QR uses: the default route's interface, else 192.168/16, then 10/8, never a Docker, VPN or Tailscale interface.
+  172.16/12 counts only on the default route's interface, and only when that route is not a container's veth (its
+  `iflink` is not its own `ifindex`) or WSL2's (a kernel release naming Microsoft), so an office LAN on that range
+  is named and Docker's and WSL2's NAT are not; WSL2's mirrored mode is refused too (#1823). Core joins the group on
+  that interface only, and its probes, announcements and replies carry only that address, so a box with Docker
+  networks or Tailscale is never named by an address the LAN can't reach. AAAA records only with `HOST=::`, because
+  only then does HTTP answer on IPv6. A specific `HOST` is advertised as itself if it is a private address here. A
+  loopback, public or IPv6 `HOST`, or no LAN address at start, leaves nothing to advertise, so mDNS stays off. A box
+  on two LANs is named on one.
+- **A new address** (#1823). Core reads the link again every 30 s and a second after a socket error. A new address
+  (a DHCP lease, a move to another network) sends a goodbye for the old one, then joins on the new link, probes and
+  announces again; a goodbye that can't go out on the old link goes out on the new one. No LAN address left closes
+  the socket and withdraws the name, so the host allowlist stops answering to it, until an address comes back. The
+  typed address falls back to the IP at once, without waiting for the check.
 - **Exposure rules.** A query is answered only when all of these hold; anything else gets silence:
   - it asks for one of Encore's own names;
   - it comes from a private IPv4 address on that link's subnet (RFC 6762 §11);
   - that source has had fewer than 5 answers in the last 10 s (LAN discovery's limiter);
   - a multicast answer repeats the same records at most once a second (§6).
 
-  A datagram that isn't DNS is dropped. A socket error (an errno such as `ENETDOWN`, or a failed group join), or
-  anything that throws in the responder, turns mDNS off and withdraws the name; core keeps running.
+  A datagram that isn't DNS is dropped. A socket error (an errno such as `ENETDOWN`, or a failed group join) closes
+  the socket and withdraws the name until the link is read again. Anything that throws in the responder turns mDNS
+  off for good; core keeps running.
 - **The join address.** Every QR keeps the IP: a scan needs no typing, and every phone opens an IP, while not every
   phone resolves `.local`. The addresses printed for people to type use `http://<name>.local:<port>` once the name is
   claimed and resolves to that IP: the TV's join address beside its QR, and the TV address on **Ready for tonight**
@@ -1434,7 +1443,8 @@ contract, versioned by the reply's `v`.
   the address). On a bridge the container has only a 172.16/12 address, so mDNS stays off.
 - `tests/unit/server/mdns.test.ts` covers the name rules and the suffix, skipping the machine's own name, that only
   the LAN address is advertised on a box with Docker and Tailscale, the source filter, the rate limit, what each
-  reply carries, conflicts and the simultaneous-probe tie.
+  reply carries, conflicts and the simultaneous-probe tie, and, on a stand-in socket, the goodbye on stop, a new
+  address, a lost address and a socket error. `tests/unit/server/public-origin.test.ts` covers the 172.16/12 rule.
 
 ### The worker token
 

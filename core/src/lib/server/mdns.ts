@@ -196,14 +196,16 @@ export function reply(
 /**
  * Whether a response is a conflict (§9). While probing, any answer for our names is someone else's, even with our
  * data: we have sent none yet, and a system responder that holds the machine's name answers with our address. Once
- * live, only data we don't hold is, because our own answers come back to us.
+ * live, only data we don't hold is, because our own answers come back to us. A goodbye (TTL 0) claims nothing: ours
+ * for an old address comes back while we probe on the new one.
  */
 export function conflicts(packet: MdnsPacket, claim: Claim, links: Link[], probing = false): boolean {
 	if (packet.type !== 'response') return false;
 	const mine = new Set(links.flatMap((l) => records(claim, l)).map(recordKey));
 	const ours = (r: MdnsRecord) => [claim.host, claim.instance].includes(r.name.toLowerCase());
 	return [...(packet.answers ?? []), ...(packet.additionals ?? [])].some(
-		(r) => ours(r) && ['A', 'AAAA', 'SRV', 'TXT'].includes(r.type) && (probing || !mine.has(recordKey(r)))
+		(r) =>
+			ours(r) && r.ttl !== 0 && ['A', 'AAAA', 'SRV', 'TXT'].includes(r.type) && (probing || !mine.has(recordKey(r)))
 	);
 }
 
@@ -264,86 +266,106 @@ export const isSocketError = (e: { code?: unknown }) => typeof e.code === 'strin
 const setLive = (live: Live | null) => void ((globalThis as WithLive)[LIVE] = live);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** How often the LAN address is read again (#1823): a new DHCP lease or a dropped Wi-Fi shows within this. */
+export const RECHECK_MS = 30_000;
+type SocketOptions = { port: number; bind: string; interface: string; reuseAddr: boolean };
+const sameLink = (a: Link | null, b: Link | null) =>
+	!!a && !!b && a.v4 === b.v4 && a.netmask === b.netmask && a.v6.join() === b.v6.join();
+
 /**
  * Joins the mDNS group on the primary link beside any system responder (Avahi, Bonjour: the port is shared, and only
  * our own names are answered), claims a name in the background, and answers for it. Null when off, when nothing
- * private is left to advertise, or when the socket can't open. A later socket error turns it off.
+ * private is left to advertise, or when the socket can't open. The link is read again every RECHECK_MS and after a
+ * socket error: a new address says goodbye for the old one and claims the name again on the new link, and no address
+ * at all withdraws the name until one comes back.
  */
 export async function startMdns(opts: {
 	env?: Env;
 	hostname: string;
 	port: number;
-	/** The LAN address the TV shows, read when mDNS starts: the default route's interface, or `HOST`. */
-	primary: string | null;
+	/** The LAN address the TV shows, read at each check: the default route's interface, or `HOST`. */
+	primary: () => string | null;
 	interfaces?: () => Interfaces;
 	/** A test's override of 5353. */
 	mdnsPort?: number;
 	/** A test's override of the machine's host name. */
 	machineName?: string;
-}): Promise<{ stop: () => Promise<void> } | null> {
+	/** A test's stand-in for the socket. */
+	socket?: (o: SocketOptions) => MulticastDns;
+}): Promise<{ stop: () => Promise<void>; recheck: () => Promise<void> } | null> {
 	if (!mdnsConfig(opts.env).enabled) return null;
 	const ifaces = opts.interfaces ?? networkInterfaces;
-	const links = () => mdnsLinks(opts.hostname, opts.primary, ifaces());
-	if (!links().length) {
+	const read = (): Link | null => mdnsLinks(opts.hostname, opts.primary(), ifaces())[0] ?? null;
+	const first = read();
+	if (!first) {
 		console.warn(`[mdns] off: HOST=${opts.hostname} leaves no private LAN address to advertise`);
 		return null;
 	}
-	let sock: MulticastDns | undefined;
-	try {
-		// shortcut: the group is joined on the primary link only, so a box on two LANs is named on one, and a new
-		// address (DHCP) needs a restart; join per link when someone runs Encore across two LANs.
-		const s = multicastDns({
-			port: opts.mdnsPort ?? MDNS_PORT,
-			bind: '0.0.0.0',
-			interface: opts.primary!,
-			reuseAddr: true
-		});
-		sock = s;
-		await new Promise<void>((resolve, reject) => {
-			s.once('ready', resolve);
-			s.once('error', reject);
-		});
-	} catch (e) {
-		console.warn(`[mdns] off: could not join the mDNS group (${(e as Error).message})`);
-		try {
-			sock?.destroy();
-		} catch {
-			/* never opened */
-		}
-		return null;
-	}
-	const socket = sock!;
+	const create = opts.socket ?? multicastDns;
 	const label = mdnsLabel(opts.env);
 	const limiter = new SourceLimiter();
 	const lastMulticast = new Map<string, number>();
 	const own = ownLabel(opts.machineName);
-	let n = nextFree(label, 1, own);
+	let n = 1;
 	let claim = claimFor(candidate(label, n), opts.port);
-	let phase: 'probing' | 'live' | 'off' = 'probing';
+	// shortcut: the group is joined on the primary link only, so a box on two LANs is named on one; join per link
+	// when someone runs Encore across two LANs.
+	let link: Link | null = first;
+	let socket: MulticastDns | null = null;
+	let phase: 'probing' | 'live' | 'off' = 'off';
 	let conflict = false;
 	let lost = false;
+	let stopped = false;
+	// The first check is a whole RECHECK_MS away, well after the first join below has settled.
+	const timer = setInterval(() => void recheck(), RECHECK_MS);
+	timer.unref?.();
+	const links = () => (link ? [link] : []);
 
-	const announce = (ttl?: number) =>
-		new Promise<void>((done) =>
-			socket.send(
-				{ type: 'response', flags: AUTHORITATIVE, answers: links().flatMap((l) => records(claim, l, ttl)) },
-				undefined,
-				() => done()
-			)
-		);
-	// A live name says goodbye (TTL 0, §10.1) so LAN caches drop it at once instead of after 120 s.
-	const stop = async () => {
-		if (phase === 'off') return;
-		const wasLive = phase === 'live';
+	/** Resolves whether the packet went out; a dead socket that never calls back counts as not. */
+	const say = (s: MulticastDns, packet: MdnsPacket) =>
+		Promise.race([
+			new Promise<boolean>((done) => s.send(packet, undefined, (e?: Error | null) => done(!e))),
+			sleep(WAIT_MS).then(() => false)
+		]);
+	const announcement = (l: Link, ttl?: number): MdnsPacket => ({
+		type: 'response',
+		flags: AUTHORITATIVE,
+		answers: records(claim, l, ttl)
+	});
+
+	/** Closes the socket. A live name says goodbye (TTL 0, §10.1) so LAN caches drop it at once instead of after 120 s;
+	 *  a goodbye that could not go out is returned, to send on the next link. */
+	const leave = async (): Promise<MdnsPacket | null> => {
+		const s = socket;
+		if (!s) return null;
+		const goodbye = phase === 'live' && link ? announcement(link, 0) : null;
+		socket = null;
 		phase = 'off';
 		setLive(null);
-		if (wasLive) await announce(0).catch(() => {});
-		socket.destroy();
+		const sent = goodbye ? await say(s, goodbye) : true;
+		try {
+			s.destroy();
+		} catch {
+			/* already closed */
+		}
+		return sent ? null : goodbye;
 	};
-	// Fail closed: a socket error, or a handler that throws, turns mDNS off instead of taking core down.
+	const stop = async () => {
+		stopped = true;
+		clearInterval(timer);
+		await checking;
+		await leave();
+	};
+	// Fail closed: a handler that throws turns mDNS off for good instead of taking core down.
 	const fail = (e: unknown) => {
 		console.warn(`[mdns] off: ${(e as Error).message}`);
 		void stop();
+	};
+	// A socket error (`ENETDOWN`, a failed group join) closes the socket, and the link is read again a second later.
+	const broken = (s: MulticastDns) => (e: Error) => {
+		if (socket !== s) return;
+		console.warn(`[mdns] socket error (${e.message}): joining again`);
+		void leave().then(() => setTimeout(() => void recheck(), WAIT_MS).unref?.());
 	};
 	const guard =
 		<A extends unknown[]>(fn: (...a: A) => void) =>
@@ -354,48 +376,80 @@ export async function startMdns(opts: {
 				fail(e);
 			}
 		};
-	socket.on('error', fail);
-	// multicast-dns reports a datagram that isn't DNS, and any socket error but a bind one, as a warning. Only an
-	// errno (`ENETDOWN`, a failed group join) means the socket stopped working.
-	socket.on('warning', (e: NodeJS.ErrnoException) => {
-		if (isSocketError(e)) fail(e);
-	});
-	socket.on(
-		'query',
-		guard((q: MdnsPacket, from: RemoteInfo) => {
-			const here = links();
-			if (!linkOf(from.address, here)) return;
-			if (phase === 'probing') {
-				if (tiebreak(q, claim, here) === -1) lost = true;
-				return;
-			}
-			if (phase !== 'live') return;
-			const out = reply(q, from, claim, here, limiter, Date.now(), lastMulticast);
-			if (out) socket.send(out.packet, out.to ?? undefined);
-		})
-	);
-	socket.on(
-		'response',
-		guard((p: MdnsPacket, from: RemoteInfo) => {
-			const here = links();
-			if (phase === 'off' || !linkOf(from.address, here) || !conflicts(p, claim, here, phase === 'probing')) return;
-			if (phase === 'probing') conflict = true;
-			else void claimName().catch(fail); // §9: a conflict after announcing starts probing again
-		})
-	);
 
-	const claimName = async () => {
+	const join = async (l: Link): Promise<boolean> => {
+		let s: MulticastDns | undefined;
+		try {
+			s = create({ port: opts.mdnsPort ?? MDNS_PORT, bind: '0.0.0.0', interface: l.v4, reuseAddr: true });
+			const opened = s;
+			await new Promise<void>((resolve, reject) => {
+				opened.once('ready', resolve);
+				opened.once('error', reject);
+			});
+		} catch (e) {
+			console.warn(`[mdns] off: could not join the mDNS group (${(e as Error).message})`);
+			try {
+				s?.destroy();
+			} catch {
+				/* never opened */
+			}
+			return false;
+		}
+		if (stopped) {
+			s.destroy();
+			return false;
+		}
+		const me = s;
+		socket = me;
+		link = l;
+		me.on('error', broken(me));
+		// multicast-dns reports a datagram that isn't DNS, and any socket error but a bind one, as a warning. Only an
+		// errno means the socket stopped working.
+		me.on('warning', (e: NodeJS.ErrnoException) => {
+			if (isSocketError(e)) broken(me)(e);
+		});
+		me.on(
+			'query',
+			guard((q: MdnsPacket, from: RemoteInfo) => {
+				const here = links();
+				if (socket !== me || !linkOf(from.address, here)) return;
+				if (phase === 'probing') {
+					if (tiebreak(q, claim, here) === -1) lost = true;
+					return;
+				}
+				if (phase !== 'live') return;
+				const out = reply(q, from, claim, here, limiter, Date.now(), lastMulticast);
+				if (out) me.send(out.packet, out.to ?? undefined);
+			})
+		);
+		me.on(
+			'response',
+			guard((p: MdnsPacket, from: RemoteInfo) => {
+				const here = links();
+				if (socket !== me || phase === 'off' || !linkOf(from.address, here)) return;
+				if (!conflicts(p, claim, here, phase === 'probing')) return;
+				if (phase === 'probing') conflict = true;
+				else void claimName(me).catch(fail); // §9: a conflict after announcing starts probing again
+			})
+		);
+		n = nextFree(label, 1, own);
+		void claimName(me).catch(fail);
+		return true;
+	};
+
+	const claimName = async (s: MulticastDns) => {
+		const mine = () => socket === s;
 		phase = 'probing';
 		setLive(null);
 		while (n <= MAX_TRIES) {
 			claim = claimFor(candidate(label, n), opts.port);
 			conflict = lost = false;
 			await sleep(Math.random() * PROBE_MS);
-			for (let i = 0; i < 3 && !conflict && !lost && phase === 'probing'; i++) {
-				socket.send(probePacket(claim, links()));
+			for (let i = 0; i < 3 && !conflict && !lost && mine() && phase === 'probing'; i++) {
+				s.send(probePacket(claim, links()));
 				await sleep(PROBE_MS);
 			}
-			if (phase !== 'probing') return;
+			if (!mine() || phase !== 'probing') return;
 			if (conflict) {
 				n = nextFree(label, n + 1, own);
 				continue;
@@ -405,16 +459,37 @@ export async function startMdns(opts: {
 				continue;
 			}
 			phase = 'live';
-			void announce();
-			setLive({ host: claim.host, addresses: () => links().map((l) => l.v4) });
+			void say(s, announcement(link!));
+			// The name is typed only while it still resolves to an address this box holds, between checks too.
+			setLive({ host: claim.host, addresses: () => (link && read()?.v4 === link.v4 ? [link.v4] : []) });
 			console.log(`[core] mDNS: http://${claim.host}:${opts.port} (ENCORE_MDNS=0 turns it off)`);
 			await sleep(WAIT_MS);
-			if (phase === 'live') void announce();
+			if (mine() && phase === 'live') void say(s, announcement(link!));
 			return;
 		}
 		console.warn(`[mdns] off: ${candidate(label, 1)}.local to ${candidate(label, MAX_TRIES)}.local are all taken here`);
 		await stop();
 	};
-	void claimName().catch(fail);
-	return { stop };
+
+	/** Reads the link again: unchanged and open is nothing to do; else leave the old one and join the new one, if any. */
+	let checking: Promise<void> | null = null;
+	const recheck = (): Promise<void> =>
+		(checking ??= (async () => {
+			const next = read();
+			if (stopped || (socket && sameLink(next, link))) return;
+			const had = link;
+			const goodbye = await leave();
+			if (!next) {
+				link = null;
+				if (had) console.warn('[mdns] off: no private LAN address left; the name is withdrawn until one comes back');
+				return;
+			}
+			if (!stopped && (await join(next)) && goodbye && socket) await say(socket, goodbye);
+		})().finally(() => (checking = null)));
+
+	if (!(await join(first))) {
+		clearInterval(timer);
+		return null;
+	}
+	return { stop, recheck };
 }
