@@ -2491,6 +2491,26 @@ state holds content only — the history ring and the output accumulator — bec
 cross-talk. The analysis hop EQUALS the synthesis hop; the pitch change lives entirely in the intra-grain
 stride, and scaling the hop too makes the read pointer diverge without bound.
 
+#### Output latency on TV boxes
+
+Every AudioContext the TV makes (the graph and the test chime) takes its options from
+`src/lib/tv/audio-latency.ts` (#1768). Low-end Google TV and Fire TV boxes often get no fast audio path, and
+the default `'interactive'` hint then sizes the WebAudio buffer below one hardware period (1920 frames against a
+2048-frame period on an onn. 4K), so it underruns on nearly every cycle: a constant, even stutter. So:
+
+- `/tv?shell=android`, or any Android WebView (`; wv)` in the user agent), asks for `latencyHint: 'playback'`.
+  Desktop and phone browsers pass no hint and keep their default.
+- `?audioLatency=` overrides it on any browser, for tuning a box without a rebuild: `interactive`, `balanced`,
+  `playback`, or seconds in (0, 1], e.g. `/tv?shell=android&audioLatency=0.15`. Anything else is ignored.
+  On a shell, load the URL from remote DevTools (`chrome://inspect`).
+- A routed graph plays BEHIND the element's `currentTime` by `baseLatency + outputLatency` (a missing value
+  counts as 0; Safari has no `outputLatency`). `TvPlayer` reports that heard position, so the lyrics, the word
+  highlight, the visualizer and the TV's telemetry follow what the room hears. An unrouted element needs none:
+  the media pipeline already counts its own output delay. A ±key change is heard that much later.
+
+To check a box: `adb shell dumpsys media.audio_flinger` twice, ~20 s apart, during a song. The active track's
+`Underruns` must not grow, and its `FrmCnt` should be at least the output thread's HAL period.
+
 ### Wake lock and reload resume
 
 `keepScreenAwake()` (`src/lib/tv/wake-lock.ts`) takes the lock and returns the teardown that releases it;

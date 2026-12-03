@@ -2,6 +2,7 @@
 // Imported only when the host asks, so /tv loads none of it. A TV whose sound is locked says so at once and
 // plays the chime on the next tap, which is the tap the room would otherwise make at the first song.
 import type { WsClient } from '$lib/ws/client';
+import { tvAudioContextOptions } from './audio-latency';
 
 export type TvAudio = 'ok' | 'locked';
 
@@ -9,7 +10,7 @@ export type TvAudio = 'ok' | 'locked';
 const RESUME_MS = 400;
 
 async function ring(): Promise<TvAudio> {
-	const ctx = new AudioContext();
+	const ctx = new AudioContext(tvAudioContextOptions());
 	await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, RESUME_MS))]);
 	if (ctx.state !== 'running') {
 		void ctx.close().catch(() => {});

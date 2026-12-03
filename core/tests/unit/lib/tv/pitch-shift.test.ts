@@ -250,6 +250,27 @@ test('a graph that degraded pre-gesture RETRIES and routes once a context can re
 	expect(graph.isDegraded).toBe(false);
 });
 
+test('#1768: the graph reports its output delay only once routed, and passes no hint off a TV WebView', async () => {
+	const made: unknown[] = [];
+	g.window = {
+		AudioContext: class extends StubAudioContext {
+			baseLatency = 0.04;
+			outputLatency = 0.06;
+			constructor(opts: unknown) {
+				super();
+				made.push(opts);
+			}
+		}
+	};
+	const graph = new PitchShiftGraph(fakeEl());
+	expect(graph.outputDelaySec).toBe(0);
+	canResume = true;
+	await graph.setShift(2);
+	expect(graph.isRouted).toBe(true);
+	expect(graph.outputDelaySec).toBeCloseTo(0.1, 9);
+	expect(made).toEqual([{}]);
+});
+
 test('asymmetry: a FRESH graph (what the guide gets each song) always routes when resumable', async () => {
 	// A fresh graph never carries a stale `degraded`, so pinning it beside the retry shows the asymmetry is gone rather
 	// than that fresh graphs are special.
