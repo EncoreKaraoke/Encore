@@ -53,6 +53,7 @@ describe('AR-06 surface imports', () => {
 		expect(ids('src/lib/party/x.ts', "import x from '$lib/components/enc/Row.svelte';")).toEqual([
 			'no-restricted-imports:2'
 		]);
+		expect(ids('src/lib/party/types.ts', "import x from '$lib/server/db';")).toEqual(['no-restricted-imports:2']);
 		expect(ids('src/lib/client/x.ts', "import x from '$lib/party/store.svelte';")).toEqual([]);
 	});
 

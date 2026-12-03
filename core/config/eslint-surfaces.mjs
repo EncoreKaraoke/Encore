@@ -41,6 +41,7 @@ const PARTY_IMPORTS = {
 	})),
 	patterns: [
 		{ regex: lib('(components|client|admin|tv)'), message: `${AR06}; src/lib/party is UI-free.` },
+		{ regex: lib('server'), message: `${AR06}; src/lib/party is shared with the browser, so no server code.` },
 		{ regex: '^@lucide/svelte/', message: `${AR06}; src/lib/party is UI-free.` }
 	]
 };
