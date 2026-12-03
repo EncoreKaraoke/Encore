@@ -98,6 +98,18 @@ test('a source is rate-limited: RATE_MAX answers per window, others unaffected, 
 	expect(ask('192.168.1.20', RATE_WINDOW_MS + RATE_MAX)).not.toBeNull();
 });
 
+test('the limiter remembers at most 1,024 sources and forgets the oldest first', () => {
+	const tracked = 1024;
+	const extra = 3;
+	const limiter = new SourceLimiter();
+	const src = (i: number) => `10.0.${i >> 8}.${i & 255}`;
+	// Every source used up its window, so a remembered one is refused and a forgotten one is answered again.
+	for (let i = 0; i < tracked + extra; i++) for (let n = 0; n < RATE_MAX; n++) limiter.allow(src(i), 0);
+	// The newest 1,024 are all still held, oldest first, so none of these checks evicts another.
+	for (let i = extra; i < tracked + extra; i++) expect([i, limiter.allow(src(i), 1)]).toEqual([i, false]);
+	for (let i = 0; i < extra; i++) expect([i, limiter.allow(src(i), 1)]).toEqual([i, true]);
+});
+
 test('a probe that is malformed or oversized is ignored', () => {
 	const limiter = new SourceLimiter();
 	const pad = (s: string) => enc(s.padEnd(reply.length, ' '));
