@@ -1,0 +1,4 @@
+# DS-16 raw-value allowlist (DL-BLD-16): old files inside the scanned trees that already held a raw colour or px when
+# the scan landed. One path per line, relative to core/. It may only shrink: tokens.test.ts holds the ceiling, so a
+# new file is never exempt. Phase 9 (ENC-CLN-002) deletes this file and widens the scan to all of src/.
+# Empty: no old file in the scanned trees held a raw value when DS-16 landed.
