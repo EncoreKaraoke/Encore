@@ -27,12 +27,14 @@ const config: KnipConfig = {
 		// Playwright discovers specs by its own `testDir`, so nothing imports them either. `world/**` IS imported
 		// by the specs, so the graph covers it from here. `playwright.config.ts` is auto-detected by knip's
 		// Playwright plugin, like the configs above.
-		'tests/playwright/**/*.spec.ts'
+		'tests/playwright/**/*.spec.ts',
+		'tests/parity/**/*.spec.ts'
 	],
 	project: ['src/**/*.{ts,svelte}', 'tests/**/*.{ts,mjs}'],
 	// shadcn-generated: the library exposes its whole surface on purpose and `shadcn-svelte add <name>`
 	// rewrites these, so an unused re-export here is the intended state rather than drift.
-	ignore: ['src/lib/components/ui/**'],
+	// tests/parity/design is a verbatim copy of the design repo (see its SOURCE), served, never imported.
+	ignore: ['src/lib/components/ui/**', 'tests/parity/design/**'],
 	// Both are real and neither is ever imported: `shadcn-svelte` is the re-vendoring CLI, and
 	// `svelte-check` is invoked through `bun --bun`, which knip cannot see. `node:sqlite` is a Node built-in, not a
 	// package: dock-idle-play.spec.ts opens the test DB with it, and knip run under Bun reports it as unlisted.

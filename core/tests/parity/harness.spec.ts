@@ -1,0 +1,96 @@
+// ENC-FND-006: the parity harness itself (QA-02 serving, QA-03 fonts, QA-04 Dev chrome).
+import { expect, test } from '@playwright/test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { connect } from 'node:net';
+import { networkInterfaces, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startCore } from '../playwright/world/core';
+import { appFonts, hideDevChrome, injectAppFonts } from './harness';
+
+const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
+
+/** Whether a TCP connect to host:port is accepted. */
+function accepts(host: string, port: number): Promise<boolean> {
+	return new Promise((done) => {
+		const sock = connect({ host, port, timeout: 2_000 });
+		const end = (ok: boolean) => {
+			sock.destroy();
+			done(ok);
+		};
+		sock.once('connect', () => end(true));
+		sock.once('error', () => end(false));
+		sock.once('timeout', () => end(false));
+	});
+}
+
+/** Every address of this host that is not loopback; `::1` too, which a wildcard dual-stack bind would answer. */
+const otherAddresses = (): string[] => [
+	'::1',
+	...Object.values(networkInterfaces())
+		.flat()
+		.filter((a) => a && !a.internal)
+		.map((a) => a!.address)
+];
+
+async function expectLoopbackOnly(port: number): Promise<void> {
+	expect(await accepts('127.0.0.1', port)).toBe(true);
+	for (const host of otherAddresses()) expect(await accepts(host, port), `reachable on ${host}`).toBe(false);
+}
+
+test('QA-02 the prototype server binds to 127.0.0.1 only', async () => {
+	await expectLoopbackOnly(Number(process.env.ENCORE_PARITY_PORT));
+});
+
+test('QA-02 the app server binds to 127.0.0.1 only', async () => {
+	const mediaDir = mkdtempSync(join(tmpdir(), 'enc-parity-media-'));
+	const core = await startCore({ mediaDir });
+	try {
+		await expectLoopbackOnly(Number(new URL(core.baseURL).port));
+	} finally {
+		await core.stop();
+		rmSync(mediaDir, { recursive: true, force: true });
+	}
+});
+
+test('QA-02 the prototype server never reads outside the pinned copy', async ({ request }) => {
+	expect((await request.get(`${PROTO}/SOURCE`)).ok()).toBe(true);
+	expect((await request.get(`${PROTO}/%2e%2e/harness.ts`)).status()).toBe(404);
+	expect((await request.get(`${PROTO}/..%2f..%2fpackage.json`)).status()).toBe(404);
+});
+
+const ROUTES = [
+	{ name: 'client', path: '/prototypes/app/client/?at=theo', viewport: { width: 390, height: 844 } },
+	{ name: 'admin', path: '/prototypes/app/admin/', viewport: { width: 1280, height: 800 } }
+];
+
+for (const r of ROUTES) {
+	test(`QA-03 QA-04 smoke: ${r.name} prototype opens with the app's fonts, no Dev chrome, 0 JS errors`, async ({
+		page
+	}) => {
+		const errors: string[] = [];
+		page.on('pageerror', (e) => errors.push(e.message));
+		page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+		await page.setViewportSize(r.viewport);
+		await page.goto(PROTO + r.path);
+		await injectAppFonts(page);
+		await hideDevChrome(page);
+
+		const fonts = appFonts();
+		const css = await page.evaluate(() => {
+			const root = getComputedStyle(document.documentElement);
+			return {
+				sign: root.getPropertyValue('--enc-font-family-sign').trim(),
+				body: root.getPropertyValue('--enc-font-family-body').trim(),
+				bodyFont: getComputedStyle(document.body).fontFamily
+			};
+		});
+		expect(css.sign).toBe(fonts.sign);
+		expect(css.body).toBe(fonts.body);
+		expect(css.bodyFont.replace(/["']/g, '')).toBe(fonts.body.replace(/["']/g, '').replace(/\s*,\s*/g, ', '));
+		await expect(page.locator('#devt')).toBeHidden();
+		await expect(page.locator('#devp')).toBeHidden();
+		await expect(page.locator('figure.device .sbar')).toHaveCount(r.name === 'client' ? 1 : 0);
+		if (r.name === 'client') await expect(page.locator('figure.device .sbar')).toBeHidden();
+		expect(errors).toEqual([]);
+	});
+}

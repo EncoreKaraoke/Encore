@@ -9,6 +9,11 @@
 import { defineConfig, devices } from '@playwright/test';
 import { resolveChromium, BASE_LAUNCH_ARGS } from './tests/playwright/world/chromium';
 
+// The parity prototypes' port: picked once in the runner, inherited by its workers. Random, not fixed, so two
+// runs on one host don't collide.
+process.env.ENCORE_PARITY_PORT ??= String(20_000 + Math.floor(Math.random() * 20_000));
+const PARITY_ORIGIN = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
+
 export default defineConfig({
 	testDir: './tests/playwright/specs',
 	// A spec boots its own core (migrations + boot passes + an ffmpeg probe per library file), so the ceiling
@@ -68,8 +73,22 @@ export default defineConfig({
 			// unreadable in that pipeline. Retries would also silently overwrite a frame under review.
 			use: { deviceScaleFactor: 1 },
 			retries: 0
+		},
+		{
+			// Prototype-vs-app parity (QA-01..07). Visual mode needs DPR 1 and no mid-animation frames (QA-04).
+			name: 'parity',
+			testDir: './tests/parity',
+			use: { deviceScaleFactor: 1, reducedMotion: 'reduce' }
 		}
 	],
+
+	// The pinned prototypes, loopback only (QA-02). A static Bun server, so it costs every run a few ms.
+	webServer: {
+		command: 'bun tests/parity/serve.ts',
+		url: `${PARITY_ORIGIN}/SOURCE`,
+		reuseExistingServer: false,
+		stdout: 'ignore'
+	},
 
 	// Reported once, at the top, instead of once per spec. Unconditional, so knip sees the same graph built or
 	// not; the file itself checks for the build.

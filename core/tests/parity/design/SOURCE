@@ -1,0 +1,5 @@
+repo: EncoreKaraoke/EncoreUI-Assets
+tag: ui-polish-3
+commit: f918b26ec6534e25ce1b4c1d7438179399268bff3fdf31f41cda4b37c3524655
+paths: prototypes/app prototypes/style-guide tokens
+excluded: prototypes/**/*.md (design notes, never loaded by a page)

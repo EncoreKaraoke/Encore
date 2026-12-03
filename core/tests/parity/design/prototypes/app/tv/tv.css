@@ -1,0 +1,531 @@
+/* Encore shared TV, hi-fi prototype.
+ * Every value comes from ../../../tokens/tokens.css (--enc-*). No raw colours; no px except 0 and 1px.
+ * The TV is laid out at a true 1920 × 1080 (--enc-size-tv) and scaled to its frame by tv.js (--k).
+ * Patterns are copied from prototypes/style-guide/index.html (11 TV lyric stage, 14 QR block, singer chip, sign plate). */
+
+/* Let the phase dials crossfade (DESIGN.md: night-phase shift, 8 s). Same as the phone prototype. */
+@property --enc-phase-accent{syntax:'<color>';inherits:true;initial-value:transparent}
+@property --enc-phase-room-glow{syntax:'<color>';inherits:true;initial-value:transparent}
+@property --enc-phase-bg{syntax:'<color>';inherits:true;initial-value:transparent}
+@property --enc-phase-glow-strength{syntax:'<number>';inherits:true;initial-value:1}
+
+*{box-sizing:border-box}
+html{background:var(--enc-color-surface-bezel);color-scheme:dark;accent-color:var(--enc-color-accent-primary);
+  transition:--enc-phase-accent var(--enc-motion-duration-phase) var(--enc-motion-easing-out),--enc-phase-room-glow var(--enc-motion-duration-phase) var(--enc-motion-easing-out),--enc-phase-bg var(--enc-motion-duration-phase) var(--enc-motion-easing-out),--enc-phase-glow-strength var(--enc-motion-duration-phase) var(--enc-motion-easing-out)}
+html.snap{transition:none}
+body{margin:0;color:var(--enc-color-text-primary);font-family:var(--enc-font-family-body);font-size:var(--enc-font-size-phone-body);line-height:var(--enc-font-line-height-body);overflow-x:hidden;
+  background:radial-gradient(ellipse 70% 60% at 80% -10%,var(--enc-phase-room-glow) 0,transparent 60%) top / 100% 100vh no-repeat,var(--enc-color-surface-bezel)}
+::selection{background:var(--enc-color-accent-primary);color:var(--enc-color-text-on-neon)}
+:focus-visible{outline:var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);outline-offset:var(--enc-border-focus-offset);border-radius:var(--enc-radius-sm)}
+button,select{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--enc-font-family-sign);font-stretch:condensed;line-height:var(--enc-font-line-height-tight);text-wrap:balance;margin:0}
+p{margin:0;text-wrap:pretty}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.num{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+.ic{width:var(--enc-size-icon);height:var(--enc-size-icon);flex:none}
+::-webkit-scrollbar{width:var(--enc-space-sm);height:var(--enc-space-sm)}
+::-webkit-scrollbar-thumb{background:var(--enc-color-border-strong);border-radius:var(--enc-radius-pill)}
+::-webkit-scrollbar-track{background:var(--enc-color-surface-sunken)}
+html{scrollbar-color:var(--enc-color-border-strong) var(--enc-color-surface-sunken)}
+
+/* ---------- Page around the TV (phone-scale UI: it's the prototype's own chrome) ---------- */
+.page{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,calc(var(--enc-size-phone) * .92));gap:var(--enc-space-2xl);align-items:start;max-width:calc(var(--enc-size-tv) * 1.1);margin:0 auto;padding:var(--enc-space-xl) var(--enc-space-xl) var(--enc-space-4xl)}
+.col{display:grid;gap:var(--enc-space-lg);min-width:0}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--enc-space-base) var(--enc-space-2xl)}
+.head h1{font-size:var(--enc-font-size-phone-heading);font-weight:var(--enc-font-weight-black);letter-spacing:var(--enc-font-tracking-display)}
+.lede{color:var(--enc-color-text-secondary);max-width:var(--enc-size-measure)}
+.playbox{display:grid;gap:var(--enc-space-2xs);justify-items:end;min-width:0}
+.now{font-size:var(--enc-font-size-phone-small);color:var(--enc-color-text-secondary);text-align:right}
+.frame{margin:0;min-width:0;display:grid;gap:var(--enc-space-xs)}
+.frame.copy{max-width:52%}
+.cap{font-size:var(--enc-font-size-phone-small);color:var(--enc-color-text-secondary)}
+.side{display:grid;gap:var(--enc-space-lg);min-width:0;position:sticky;top:var(--enc-space-base);max-height:calc(100vh - var(--enc-space-2xl));overflow-y:auto;overscroll-behavior:contain;padding-right:var(--enc-space-2xs)}
+.panel{background:var(--enc-color-surface-base);border:var(--enc-border-hairline) solid var(--enc-color-border-subtle);border-radius:var(--enc-radius-md);padding:var(--enc-space-base) var(--enc-space-base) var(--enc-space-lg);display:grid;gap:var(--enc-space-md);min-width:0}
+.panel h2{font-size:var(--enc-font-size-phone-title);font-weight:var(--enc-font-weight-bold)}
+.ctl{display:grid;gap:var(--enc-space-2xs);min-width:0}
+.ctl label,.lab{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-phone-small);color:var(--enc-color-text-secondary)}
+.inp{appearance:none;min-height:var(--enc-size-tap);width:100%;padding:0 var(--enc-space-base);border-radius:var(--enc-radius-row);background:var(--enc-color-surface-sunken);border:var(--enc-border-line) solid var(--enc-color-border-strong);color:var(--enc-color-text-primary);font-size:var(--enc-font-size-phone-small)}
+.inp:focus{border-color:var(--enc-color-accent-focus);box-shadow:0 0 0 var(--enc-border-focus-offset) var(--enc-color-accent-focus-halo);outline:0}
+.seg{display:flex;flex-wrap:wrap;gap:var(--enc-space-2xs)}
+.seg button,.chips button{appearance:none;cursor:pointer;min-height:var(--enc-size-tap-min);padding:0 var(--enc-space-md);border-radius:var(--enc-radius-pill);background:var(--enc-color-surface-raised);border:var(--enc-border-line) solid var(--enc-color-border-strong);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-phone-small)}
+.seg button[aria-checked=true],.chips button[aria-pressed=true]{background:var(--enc-color-accent-add);border-color:var(--enc-color-accent-add);color:var(--enc-color-text-on-neon)}
+.chips{display:flex;flex-wrap:wrap;gap:var(--enc-space-2xs)}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--enc-size-tile) * .9)),1fr));gap:var(--enc-space-2xs)}
+.acts .btn{min-height:var(--enc-size-tap);font-size:var(--enc-font-size-phone-small);padding:var(--enc-space-2xs) var(--enc-space-md);justify-content:flex-start;text-align:left}
+.acts .btn[aria-pressed=true]{border-color:var(--enc-color-accent-add);background:var(--enc-color-surface-pressed)}
+.grp{display:grid;gap:var(--enc-space-2xs);margin-top:var(--enc-space-xs)}
+.grp h3{font-size:var(--enc-font-size-phone-label);color:var(--enc-color-text-secondary);font-weight:var(--enc-font-weight-bold)}
+.grp ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--enc-space-3xs)}
+.grp a{display:flex;align-items:center;gap:var(--enc-space-xs);min-height:var(--enc-size-tap-min);padding:var(--enc-space-2xs) var(--enc-space-sm);border-radius:var(--enc-radius-sm);color:var(--enc-color-text-primary);text-decoration:none;font-size:var(--enc-font-size-phone-small)}
+.grp a:hover{background:var(--enc-color-surface-raised)}
+.grp a[aria-current=true]{background:var(--enc-color-surface-pressed);box-shadow:inset 0 0 0 var(--enc-border-line) var(--enc-color-accent-add)}
+.grp a code{font-family:var(--enc-font-family-mono);font-size:var(--enc-font-size-phone-min);color:var(--enc-color-text-secondary);min-width:calc(var(--enc-size-icon) * 1.9)}
+.grp a .pri{margin-left:auto;font-size:var(--enc-font-size-phone-min);font-weight:var(--enc-font-weight-semibold);color:var(--enc-color-text-secondary);padding:0 var(--enc-space-2xs);border-radius:var(--enc-radius-xs);border:var(--enc-border-hairline) solid var(--enc-color-border-subtle)}
+.grp a .pri.p0{color:var(--enc-color-accent-primary-tube);border-color:var(--enc-color-accent-primary)}
+
+/* Buttons (style guide, component 8) */
+.btn{appearance:none;border:0;font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-size:var(--enc-font-size-phone-label);line-height:1.1;font-stretch:condensed;min-height:var(--enc-size-action);padding:var(--enc-space-xs) var(--enc-space-xl);border-radius:var(--enc-radius-pill);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:var(--enc-space-sm);text-align:center;color:var(--enc-color-text-primary);text-decoration:none;transition:transform var(--enc-motion-duration-tap) var(--enc-motion-easing-out),box-shadow var(--enc-motion-duration-ui) var(--enc-motion-easing-out),filter var(--enc-motion-duration-tap),background-color var(--enc-motion-duration-tap)}
+.btn-primary{background:var(--enc-color-accent-primary);color:var(--enc-color-text-on-neon);--enc-glow-color:var(--enc-color-accent-primary);box-shadow:var(--enc-glow-lift)}
+.btn-primary:hover{filter:brightness(1.08);box-shadow:var(--enc-glow-lift-hover)}
+.btn-primary:active{transform:scale(.96);box-shadow:var(--enc-glow-press);filter:brightness(.92)}
+.btn-ghost{background:var(--enc-color-surface-raised);color:var(--enc-color-text-primary);border:var(--enc-border-line) solid var(--enc-color-border-strong)}
+.btn-ghost:active{transform:scale(.96);background:var(--enc-color-surface-base)}
+.btn.running{background:var(--enc-color-surface-raised);color:var(--enc-color-text-primary);border:var(--enc-border-line) solid var(--enc-color-accent-primary);box-shadow:none}
+
+/* ---------- The TV frame and its 1080p stage ---------- */
+.tv{position:relative;width:100%;aspect-ratio:16/9;border-radius:var(--enc-radius-md);border:var(--enc-space-xs) solid var(--enc-color-room-tv-bezel);background:var(--enc-color-room-tv-bezel);overflow:hidden;box-shadow:var(--enc-depth-sheet);contain:strict}
+.tvs{position:absolute;left:0;top:0;width:var(--enc-size-tv);height:calc(var(--enc-size-tv) * 9 / 16);transform-origin:0 0;transform:scale(var(--k,.4));overflow:hidden;
+  background:radial-gradient(70% 70% at 30% 40%,var(--enc-phase-room-glow),transparent 70%),var(--enc-phase-bg);
+  font-size:var(--enc-font-size-tv-body);line-height:var(--enc-font-line-height-snug);color:var(--enc-color-text-primary);
+  --pad:calc(var(--enc-space-3xl) * 1.6);--padY:calc(var(--enc-space-3xl) * 1.2);--gap:var(--enc-space-2xl);--gapL:var(--enc-space-3xl)}
+.tvs .scene{position:absolute;inset:0}
+.tvs .scene.out{animation:powerDown var(--enc-motion-duration-power-down) var(--enc-motion-easing-in) both}
+.tvs .scene.in{animation:flickerOn var(--enc-motion-duration-flicker-tv) steps(1) both}
+@keyframes powerDown{to{opacity:0;transform:scaleY(.94)}}
+@keyframes flickerOn{0%{opacity:.1}8%{opacity:1}12%{opacity:.2}20%{opacity:1}24%{opacity:.4}30%,100%{opacity:1}}
+@keyframes hum{0%,100%{opacity:calc(var(--enc-glow-opacity-rest) * var(--enc-phase-glow-strength))}50%{opacity:var(--enc-phase-glow-strength)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes beat{0%{transform:scale(1);opacity:var(--enc-phase-glow-strength)}40%{transform:scale(var(--enc-motion-beat-ring-scale));opacity:.35}100%{transform:scale(1);opacity:var(--enc-phase-glow-strength)}}
+@keyframes rise{0%{opacity:0;transform:translateY(0) scale(.9)}15%{opacity:1;transform:translateY(calc(var(--enc-space-3xl) * -.5)) scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(calc(var(--enc-space-3xl) * -4))}}
+@keyframes spark{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.4)}}
+@keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes riseTop{0%{opacity:0;transform:scale(.9)}15%{opacity:1;transform:scale(1)}70%{opacity:1}100%{opacity:0;transform:translateY(calc(var(--enc-space-3xl) * -1.2))}}
+
+/* Kiosk mode (?full): only the TV, filling the browser, as it would on a real set */
+html.kiosk body{background:var(--enc-color-surface-bezel);overflow:hidden}
+html.kiosk .page{display:block;max-width:none;padding:0}
+html.kiosk .head,html.kiosk .side,html.kiosk .cap,html.kiosk .frame.copy{display:none!important}
+html.kiosk .tv{width:min(100vw,calc(100vh * 16 / 9));margin:0 auto;border:0;border-radius:0;box-shadow:none}
+html.kiosk .frame{display:flex;align-items:center;justify-content:center;min-height:100vh}
+
+/* ---------- Shared TV parts ---------- */
+.t-sign{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-black);font-size:var(--enc-font-size-tv-sign);line-height:var(--enc-font-line-height-tight);letter-spacing:var(--enc-font-tracking-display);font-stretch:condensed;margin:0}
+.t-hero{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-black);font-size:calc(var(--enc-font-size-tv-sign) * .7);line-height:var(--enc-font-line-height-tight);letter-spacing:var(--enc-font-tracking-display);font-stretch:condensed;margin:0}
+.t-head{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-size:var(--enc-font-size-tv-heading);line-height:var(--enc-font-line-height-tight);font-stretch:condensed;margin:0}
+.t-name{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-size:var(--enc-font-size-tv-name);line-height:var(--enc-font-line-height-snug);font-stretch:condensed;margin:0}
+.t-body{font-size:var(--enc-font-size-tv-body);line-height:1.3;margin:0;max-width:40ch}
+.t-sec{color:var(--enc-color-text-secondary)}
+.t-ok{color:var(--enc-color-status-ok-fg)}
+
+/* Neon word: glow on a blurred copy behind; the text stays solid (Glow-Behind Rule) */
+.neon{position:relative;display:inline-block;color:var(--enc-color-text-primary);isolation:isolate}
+.neon::before{content:attr(data-t);position:absolute;inset:0;z-index:-1;color:var(--glow,var(--enc-phase-accent));filter:blur(calc(var(--enc-glow-blur-text) * 2));opacity:calc(var(--enc-glow-opacity-text) * var(--enc-phase-glow-strength))}
+.neon.hum::before{animation:hum var(--enc-phase-hum) var(--enc-motion-easing-hum) infinite}
+
+/* Sign plates (style guide signage) */
+.sg{position:relative;display:inline-flex;align-items:center;font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-black);font-size:var(--enc-font-size-tv-body);line-height:1;font-stretch:condensed;letter-spacing:var(--enc-font-tracking-caps);text-transform:uppercase;padding:var(--enc-space-sm) var(--enc-space-xl);border-radius:var(--enc-radius-sm);border:var(--enc-border-tube-pressed) solid var(--sc);background:var(--enc-color-surface-backplate);color:var(--enc-color-text-primary);isolation:isolate;white-space:nowrap}
+.sg::after{content:"";position:absolute;inset:calc(var(--enc-border-tube-pressed) * -1);border-radius:inherit;--enc-glow-color:var(--sc);box-shadow:var(--enc-glow-sign);opacity:var(--enc-phase-glow-strength);z-index:-1}
+.sg.off{border-color:var(--sd);color:var(--enc-color-text-secondary)}
+.sg.off::after{display:none}
+.sg.catch{animation:flickerOn var(--enc-motion-duration-flicker-tv) steps(1) both} /* R2-24: TV motion budget, 1.2 s (DESIGN.md) */
+.sg.pink{--sc:var(--enc-color-sign-pink-glow);--sd:var(--enc-color-sign-pink-dim)}
+.sg.cyan{--sc:var(--enc-color-sign-cyan-glow);--sd:var(--enc-color-sign-cyan-dim)}
+.sg.orange{--sc:var(--enc-color-sign-orange-glow);--sd:var(--enc-color-sign-orange-dim)}
+.sg.lilac{--sc:var(--enc-color-sign-lilac-glow);--sd:var(--enc-color-sign-lilac-dim)}
+.signs{position:absolute;left:var(--pad);top:var(--padY);display:flex;gap:var(--enc-space-base);z-index:1}
+
+/* Singer chip at TV size (component 7): colour never without the name */
+.chip{display:inline-flex;align-items:center;gap:var(--enc-space-base);padding:var(--enc-space-xs) var(--enc-space-2xl) var(--enc-space-xs) var(--enc-space-xs);border-radius:var(--enc-radius-pill);background:var(--enc-color-surface-base);border:var(--enc-border-tube-pressed) solid var(--c);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-tv-name);line-height:1.1;white-space:nowrap;flex:none}
+/* SCALING.md: a chip is always its content's width (fixed inline padding, never a fixed width, never shrunk by its row).
+ * Each first name is capped at 7.5 of its own em, then an ellipsis: "Bartholomew" fits, "Maximiliana-Rose" doesn't. */
+.chip .nm{display:block;max-width:7.5em;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.chip .amp{flex:none;margin:0 calc(var(--enc-space-base) * -.5)}
+.chip i{width:var(--enc-size-avatar-lg);height:var(--enc-size-avatar-lg);border-radius:50%;background:var(--c);display:grid;place-items:center;color:var(--enc-color-text-on-neon);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-black);font-size:var(--enc-font-size-tv-body);font-style:normal;flex:none}
+.chip .plus{color:var(--enc-color-text-secondary);font-weight:var(--enc-font-weight-semibold);font-size:var(--enc-font-size-tv-body)}
+.chip .hl{font-size:var(--enc-font-size-tv-body);font-weight:var(--enc-font-weight-black);letter-spacing:var(--enc-font-tracking-caps);padding:0 var(--enc-space-xs);border-radius:var(--enc-radius-xs);background:var(--enc-color-accent-cheer);color:var(--enc-color-text-on-neon)}
+.chip.lit{--enc-glow-color:var(--c);box-shadow:var(--enc-glow-md)}
+.chip.new{animation:flickerOn var(--enc-motion-duration-flicker-tv) steps(1) both;--enc-glow-color:var(--c);box-shadow:var(--enc-glow-md)}
+/* Duet chip: two overlapping avatars, each in its singer's colour (Name-with-Colour for both) */
+.chip.duo i.two{margin-left:calc(var(--enc-space-base) * -1.8);box-shadow:0 0 0 var(--enc-border-tube-pressed) var(--enc-color-surface-base)}
+.chips-row{display:flex;flex-wrap:wrap;gap:var(--enc-space-base);align-items:center}
+
+/* QR block (component 14). Dark modules on rice paper, never glowing. */
+.qr{display:block;width:100%;height:auto;aspect-ratio:1;background:var(--enc-color-text-primary);border-radius:var(--enc-radius-sm);padding:var(--enc-space-base)}
+.qr rect{fill:var(--enc-color-text-on-paper)}
+.qr rect.lt{fill:var(--enc-color-text-primary)}
+.qrplate{position:relative;width:var(--qs);flex:none;padding:var(--enc-space-lg);border-radius:var(--enc-radius-lg);background:var(--enc-color-surface-base);border:calc(var(--enc-border-tube-pressed) * 2) solid var(--enc-color-sign-cyan-glow);--enc-glow-color:var(--enc-color-sign-cyan-glow);box-shadow:var(--enc-glow-lg),inset var(--enc-glow-md)}
+.qrplate::before,.qrplate::after{content:"";position:absolute;top:calc(var(--enc-space-base) * -1.4);width:var(--enc-space-2xl);height:var(--enc-space-2xl);border-radius:50%;background:var(--enc-color-border-strong);box-shadow:0 0 0 var(--enc-border-tube-pressed) var(--enc-color-bg)}
+.qrplate::before{left:18%}.qrplate::after{right:18%}
+.qrplate.big{--qs:calc(var(--enc-size-tv) * .3);padding:var(--enc-space-2xl)}
+.qrplate.mid{--qs:calc(var(--enc-size-tv) * .17)}
+.qrplate .ovl{position:absolute;inset:var(--enc-space-2xl);border-radius:var(--enc-radius-sm);display:grid;place-items:center;align-content:center;gap:var(--enc-space-lg);text-align:center;font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-size:var(--enc-font-size-tv-heading);font-stretch:condensed}
+.qrplate .ovl svg{width:calc(var(--enc-font-size-tv-sign) * .9);height:calc(var(--enc-font-size-tv-sign) * .9)}
+.qrplate.ok{border-color:var(--enc-color-status-ok-fg);--enc-glow-color:var(--enc-color-status-ok-fg);animation:flickerOn var(--enc-motion-duration-flicker-tv) steps(1) both}
+.qrplate.ok .ovl{background:var(--enc-color-status-ok-plate);color:var(--enc-color-status-ok-fg)}
+.qrplate.wait{border-color:var(--enc-color-sign-cyan-dim);box-shadow:none}
+.rcode{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-black);font-variant-numeric:tabular-nums;letter-spacing:var(--enc-font-tracking-caps);font-stretch:condensed;line-height:1;margin:0}
+.corner{position:absolute;right:var(--padY);top:var(--padY);display:flex;align-items:center;gap:var(--enc-space-lg);padding:var(--enc-space-base) var(--enc-space-base) var(--enc-space-base) var(--enc-space-xl);border-radius:var(--enc-radius-md);background:var(--enc-color-surface-booth);border:var(--enc-border-tube) solid var(--enc-color-border-subtle);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-size:var(--enc-font-size-tv-name);font-stretch:condensed;line-height:1.1;z-index:3}
+.corner .qr{width:calc(var(--enc-size-tv) * .065);padding:var(--enc-space-2xs);border-radius:var(--enc-radius-xs)}
+.corner .rcode{display:block;font-size:var(--enc-font-size-tv-name)}
+.corner small{display:block;font-size:var(--enc-font-size-tv-body);font-weight:var(--enc-font-weight-semibold);color:var(--enc-color-text-secondary)}
+
+/* Cards on the TV: booth fill, hairline edge */
+.tcard{background:var(--enc-color-surface-base);border:var(--enc-border-tube) solid var(--enc-color-border-subtle);border-radius:var(--enc-radius-lg);padding:var(--enc-space-2xl) calc(var(--enc-space-2xl) * 1.2);display:flex;flex-direction:column;gap:var(--enc-space-lg);min-width:0}
+.tcard.hot{border-color:var(--enc-color-accent-cheer);--enc-glow-color:var(--enc-color-accent-cheer);box-shadow:var(--enc-glow-md);flex-direction:row;align-items:center}
+.tcard.hot>svg{width:calc(var(--enc-font-size-tv-heading) * 1.4);height:calc(var(--enc-font-size-tv-heading) * 1.4);color:var(--enc-color-accent-cheer);flex:none}
+.tcard.lilac{border-color:var(--enc-color-accent-late);--enc-glow-color:var(--enc-color-accent-late);box-shadow:var(--enc-glow-md)}
+.tcard h2,.tcard h3{font-size:var(--enc-font-size-tv-heading);font-weight:var(--enc-font-weight-bold)}
+.tcard.fade{animation:fadeIn var(--enc-motion-duration-sheet) var(--enc-motion-easing-out) both}
+
+/* Song card (idea), TV size (component 2) */
+.song{display:flex;align-items:center;gap:var(--enc-space-xl);min-width:0}
+.art{flex:none;width:calc(var(--enc-size-art-row) * 2.2);aspect-ratio:1;border-radius:var(--enc-radius-row);background:repeating-radial-gradient(circle at 50% 50%,var(--enc-color-room-groove-1) 0 calc(var(--enc-space-3xs) * 6),var(--enc-color-room-groove-2) calc(var(--enc-space-3xs) * 6) calc(var(--enc-space-3xs) * 12));border:var(--enc-border-tube-pressed) solid var(--ac,var(--enc-color-accent-add));display:grid;place-items:center;color:var(--ac,var(--enc-color-accent-add))}
+.art svg{width:calc(var(--enc-size-art-row) * .9);height:calc(var(--enc-size-art-row) * .9)}
+.song .tx{min-width:0;display:grid;gap:var(--enc-space-3xs)}
+.song b{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-tv-name);line-height:1.1}
+.song span{font-size:var(--enc-font-size-tv-body);color:var(--enc-color-text-secondary)}
+.tag{display:inline-flex;align-items:center;gap:var(--enc-space-xs);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-tv-body);padding:var(--enc-space-3xs) var(--enc-space-base);border-radius:var(--enc-radius-pill);background:var(--enc-color-status-ok-plate);color:var(--enc-color-status-ok-fg);white-space:nowrap;justify-self:start}
+.tag svg{width:var(--enc-font-size-tv-body);height:var(--enc-font-size-tv-body)}
+.tag.info{background:var(--enc-color-status-info-plate);color:var(--enc-color-status-info-fg)}
+.tag.quiet{background:var(--enc-color-surface-raised);color:var(--enc-color-text-primary)}
+/* R2-22: "Add it on your phone" is a hint, not a button: plain words with the + icon (.song span sets size and colour) */
+.song .onphone{display:inline-flex;align-items:center;gap:var(--enc-space-xs);justify-self:start}
+.song .onphone svg{width:var(--enc-font-size-tv-body);height:var(--enc-font-size-tv-body);flex:none;color:var(--enc-color-accent-add)}
+
+/* Queue item (read-only), TV size (component 6) */
+.qlist{display:grid;gap:var(--enc-space-base)}
+.qi{display:grid;grid-template-columns:calc(var(--enc-font-size-tv-heading) * 1.1) minmax(0,1fr);align-items:center;gap:var(--enc-space-xl);min-width:0}
+/* The title takes the rest of the chip's line; below 8 of its em it drops under the chip, one line, then an ellipsis */
+.qi .qw{display:flex;flex-wrap:wrap;align-items:center;gap:var(--enc-space-3xs) var(--enc-space-xl);min-width:0}
+.qi .qw .st{flex:1 1 8em}
+.qi .n{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-black);font-size:var(--enc-font-size-tv-heading);color:var(--enc-color-text-secondary);text-align:right;font-variant-numeric:tabular-nums}
+.qi .st{font-size:var(--enc-font-size-tv-body);color:var(--enc-color-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.qi.now .n{color:var(--enc-color-accent-primary)}
+.qi.now .n svg{width:var(--enc-font-size-tv-heading);height:var(--enc-font-size-tv-heading)}
+
+/* Status steps (host control strip checklist pattern, component 12) */
+.steps{display:grid;gap:var(--enc-space-base);list-style:none;margin:0;padding:0;width:min(100%,calc(var(--enc-size-tv) * .5))}
+.steps li{display:flex;align-items:center;gap:var(--enc-space-xl);padding:var(--enc-space-lg) var(--enc-space-2xl);border-radius:var(--enc-radius-md);background:var(--enc-color-surface-base);border:var(--enc-border-tube) solid var(--enc-color-border-subtle);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-tv-name)}
+.steps li .pill{margin-left:auto}
+.steps li svg{width:var(--enc-font-size-tv-name);height:var(--enc-font-size-tv-name);flex:none}
+.steps li.done{border-color:var(--enc-color-status-ok-fg)}
+.steps li.done>svg{color:var(--enc-color-status-ok-fg)}
+.steps li.work{border-color:var(--enc-color-status-info-fg)}
+.steps li.wait{color:var(--enc-color-text-secondary);border-style:dashed}
+.steps li.err{border-color:var(--enc-color-status-error-fg);background:var(--enc-color-status-error-plate);color:var(--enc-color-status-error-text)}
+.spin{width:var(--enc-font-size-tv-body);height:var(--enc-font-size-tv-body);border-radius:50%;border:var(--enc-border-tube-pressed) solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite;flex:none;display:inline-block}
+
+/* Notice band (T-06, style guide .band) */
+.band{position:absolute;left:0;right:0;top:0;padding:var(--enc-space-xl) var(--pad);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-tv-name);display:flex;align-items:center;gap:var(--enc-space-xl);z-index:5;animation:fadeIn var(--enc-motion-duration-ui) var(--enc-motion-easing-out) both}
+.band>svg{width:var(--enc-font-size-tv-heading);height:var(--enc-font-size-tv-heading);flex:none}
+.band .chip{font-size:var(--enc-font-size-tv-body);margin-left:auto}
+.band .chip i{width:var(--enc-size-avatar);height:var(--enc-size-avatar);font-size:var(--enc-font-size-tv-body)}
+.band.warn{background:var(--enc-color-status-warn-plate);color:var(--enc-color-status-warn-fg);border-bottom:var(--enc-border-tube-pressed) solid var(--enc-color-status-warn-fg)}
+.band.err{background:var(--enc-color-status-error-plate);color:var(--enc-color-status-error-text);border-bottom:var(--enc-border-tube-pressed) solid var(--enc-color-status-error-fg)}
+.band.info{background:var(--enc-color-status-info-plate);color:var(--enc-color-text-primary);border-bottom:var(--enc-border-tube-pressed) solid var(--enc-color-status-info-fg)}
+.band.info>svg{color:var(--enc-color-status-info-fg)}
+.band.lilac{background:var(--enc-color-neon-lilac-dim);color:var(--enc-color-text-primary);border-bottom:var(--enc-border-tube-pressed) solid var(--enc-color-accent-late)}
+.band.lilac>svg{color:var(--enc-color-accent-late)}
+.banded .lyst,.banded .cen{padding-top:calc(var(--enc-space-3xl) * 2.8)}
+
+/* ---------- T-01 Attract ---------- */
+.at{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:calc(var(--enc-space-3xl) * 2);height:100%;padding:0 calc(var(--enc-space-3xl) * 2.2)}
+.at .copy{display:flex;flex-direction:column;gap:var(--gap);min-width:0;align-items:flex-start}
+.at .mid{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-size:var(--enc-font-size-tv-name);font-stretch:condensed;line-height:1.25;color:var(--enc-color-text-secondary)}
+.at .mid b{color:var(--enc-color-text-primary)}
+.at .rcode{font-size:var(--enc-font-size-tv-lyric)}
+.live{display:flex;align-items:center;gap:var(--enc-space-base);color:var(--enc-color-text-secondary);font-size:var(--enc-font-size-tv-body)}
+.live .dot{width:var(--enc-space-base);height:var(--enc-space-base);border-radius:50%;background:var(--enc-phase-accent);--enc-glow-color:var(--enc-phase-accent);box-shadow:var(--enc-glow-sm);flex:none}
+
+/* ---------- T-02 Lobby / between songs ---------- */
+.lb{display:grid;grid-template-columns:1.2fr 1fr;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--gap) var(--gapL);height:100%;padding:calc(var(--padY) + calc(var(--enc-space-3xl) * 1.6)) var(--pad) var(--padY)}
+.lb .l{grid-row:1 / 3;display:flex;flex-direction:column;gap:var(--gap);min-width:0;justify-content:center}
+.lb .r{grid-row:1 / 3;display:flex;flex-direction:column;gap:var(--gap);min-width:0;justify-content:center}
+.lb .here{grid-column:1 / -1;display:flex;align-items:center;gap:var(--enc-space-xl);min-width:0}
+.lb .here .t-body{white-space:nowrap;flex:none}
+.lb .here .chips-row{flex-wrap:nowrap}
+.lb .t-sign{font-size:calc(var(--enc-font-size-tv-sign) * .62)}
+.ideas{display:grid}
+.ideas>*{grid-area:1 / 1}
+.joinbig{display:flex;align-items:center;gap:var(--gapL)}
+.joinbig .rcode{font-size:var(--enc-font-size-tv-lyric)}
+
+/* ---------- T-03 Singer intro ---------- */
+.cen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:var(--enc-space-xl);padding:var(--padY) var(--pad)}
+.intro{background:radial-gradient(45% 55% at 50% 38%,var(--glowc,var(--enc-phase-room-glow)),transparent 70%)}
+.bigdot{width:calc(var(--enc-size-avatar-lg) * 4);height:calc(var(--enc-size-avatar-lg) * 4);border-radius:50%;background:var(--c);color:var(--enc-color-text-on-neon);display:grid;place-items:center;font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-black);font-size:calc(var(--enc-font-size-tv-sign) * .6);--enc-glow-color:var(--c);box-shadow:var(--enc-glow-lg),0 0 0 var(--enc-space-base) var(--enc-color-bg),0 0 0 calc(var(--enc-space-base) + var(--enc-border-tube-pressed) * 2) var(--c)}
+.dots2{display:flex;gap:var(--gapL)}
+.count{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-black);font-size:var(--enc-font-size-tv-name);padding:var(--enc-space-base) var(--enc-space-2xl);border-radius:var(--enc-radius-pill);background:var(--enc-color-accent-primary);color:var(--enc-color-text-on-neon);--enc-glow-color:var(--enc-color-accent-primary);box-shadow:var(--enc-glow-lift);font-variant-numeric:tabular-nums}
+.then{display:flex;align-items:center;gap:var(--enc-space-xl);margin-top:var(--enc-space-2xl)}
+/* T-03 Then: full width so fitRows() can measure it; chips that don't fit fold into "+ N more"; the host chip ends it */
+.then.fit{align-self:stretch;justify-content:center;min-width:0}
+.then.fit .chips-row{flex-wrap:nowrap;min-width:0;overflow:hidden;flex:0 1 auto}
+.then.fit>.t-body,.then.fit .more{flex:none;white-space:nowrap}
+.lastsong{position:absolute;top:var(--padY);left:50%;transform:translateX(-50%)}
+
+/* ---------- T-04 Mid-song lyric stage ----------
+ * Owner decision 2026-12-02: lyrics-first mid-song; next up only. No side booth: the lyrics take the full 1920 px
+ * width, and who's next is one quiet line in the bottom band (the full line stays on T-02 and the T-13 board). */
+.ns{height:100%}
+.lyst{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:var(--padY) var(--pad) 0;min-width:0;position:relative}
+.lyst .top{display:flex;align-items:center;gap:var(--enc-space-2xl);min-width:0}
+/* Song and artist: the rest of the top band, two lines, then an ellipsis (SCALING.md) */
+.lyst .top .song-t{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-tv-name);line-height:var(--enc-font-line-height-snug);flex:1 1 0;min-width:calc(var(--enc-font-size-tv-name) * 12);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.lyst .top .song-t span{color:var(--enc-color-text-secondary);font-weight:var(--enc-font-weight-semibold)}
+.lys{align-self:center;display:grid;gap:var(--enc-space-xl)}
+.ly{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-size:var(--enc-font-size-tv-lyric-dim);line-height:var(--enc-font-line-height-snug);font-stretch:condensed;color:var(--enc-color-text-dim);margin:0;text-wrap:balance;max-width:32ch}
+.ly.cur{font-size:var(--enc-font-size-tv-lyric);color:var(--enc-color-text-primary)}
+/* On T-04: current line 108 px (tv-lyric x 1.125, inside the token's 96 to 110 px range), 1 line behind and
+ * 2 ahead at 72 px (was 96 / 64 px with 1 ahead). Lines use the full stage width. */
+.ns .ly{font-size:calc(var(--enc-font-size-tv-lyric) * .75);max-width:none}
+.ns .ly.cur{font-size:calc(var(--enc-font-size-tv-lyric) * 1.125)}
+.ly .w{transition:color var(--enc-motion-duration-tap) linear}
+.ly .w.on{color:var(--sungc,var(--enc-color-accent-primary))}
+.ly .who{display:inline-flex;vertical-align:middle;margin-right:var(--enc-space-xl);font-size:var(--enc-font-size-tv-body)}
+.ly .who i{width:var(--enc-size-avatar);height:var(--enc-size-avatar);font-size:var(--enc-font-size-tv-body)}
+.ly.both .who{--c:var(--enc-color-accent-add)}
+.ly.mute{color:var(--enc-color-text-dim)}
+.lyfoot{padding:var(--enc-space-xl) 0 var(--padY);display:grid;gap:var(--enc-space-lg)}
+.prog{height:var(--enc-space-sm);border-radius:var(--enc-radius-pill);background:var(--enc-color-border-subtle);overflow:hidden}
+.prog i{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--p,0));background:var(--enc-color-accent-add);--enc-glow-color:var(--enc-color-accent-add);box-shadow:var(--enc-glow-sm);border-radius:inherit}
+.prow{display:flex;align-items:center;gap:var(--enc-space-2xl);color:var(--enc-color-text-secondary);font-size:var(--enc-font-size-tv-body);min-width:0}
+.beat{display:flex;gap:var(--enc-space-base);flex:none}
+.prow [data-time]{flex:none;white-space:nowrap}
+.lyst .top .chip{flex:none}
+/* Next up: one line at body size, smoke text on a hairline pill, so it reads at 3 m but stays quieter than any lyric */
+.nextup{display:inline-flex;align-items:center;gap:var(--enc-space-lg);min-width:0;flex:0 1 auto;margin-right:auto;padding:var(--enc-space-2xs) var(--enc-space-xl) var(--enc-space-2xs) var(--enc-space-lg);border-radius:var(--enc-radius-pill);border:var(--enc-border-tube) solid var(--enc-color-border-subtle);background:var(--enc-color-surface-base);color:var(--enc-color-text-secondary);font-size:var(--enc-font-size-tv-body);white-space:nowrap;
+  transition:color var(--enc-motion-duration-flicker-tv) var(--enc-motion-easing-out),border-color var(--enc-motion-duration-flicker-tv) var(--enc-motion-easing-out),box-shadow var(--enc-motion-duration-flicker-tv) var(--enc-motion-easing-out),background-color var(--enc-motion-duration-flicker-tv) var(--enc-motion-easing-out)}
+.nextup .nu{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;flex:none}
+.nextup .chip{font-size:var(--enc-font-size-tv-body);padding:var(--enc-space-3xs) var(--enc-space-lg) var(--enc-space-3xs) var(--enc-space-3xs);border-width:var(--enc-border-tube);flex:none;gap:var(--enc-space-sm)}
+.nextup .chip i{width:calc(var(--enc-font-size-tv-body) * 1.4);height:calc(var(--enc-font-size-tv-body) * 1.4);font-size:var(--enc-font-size-tv-body)}
+.nextup .chip.duo i.two{margin-left:calc(var(--enc-space-base) * -1.2)}
+.nextup .st{overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* Last ~20 s of the song: it brightens once over 1.2 s (flicker-tv, inside the TV motion budget; R4C-09) (rice-paper text, the next singer's colour on the edge, a small
+ * halo). No loop and no movement; under reduced motion it simply switches. */
+.nextup.soon{color:var(--enc-color-text-primary);border-color:var(--c);background:var(--enc-color-surface-raised);--enc-glow-color:var(--c);box-shadow:var(--enc-glow-sm)}
+.lyjoin{display:flex;align-items:center;gap:var(--enc-space-lg);flex:none;font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-tv-body);line-height:1.1;color:var(--enc-color-text-primary)}
+.lyjoin .qr{width:calc(var(--enc-size-tv) * .05);padding:var(--enc-space-2xs);border-radius:var(--enc-radius-xs);flex:none}
+.beat i{width:var(--enc-space-base);height:var(--enc-space-base);border-radius:50%;background:var(--enc-color-accent-add);--enc-glow-color:var(--enc-color-accent-add);box-shadow:var(--enc-glow-sm);animation:beat var(--beat,var(--enc-motion-beat-default)) var(--enc-motion-easing-out) infinite}
+.beat i:nth-child(2){animation-delay:calc(var(--beat,var(--enc-motion-beat-default)) * .25)}
+.beat i:nth-child(3){animation-delay:calc(var(--beat,var(--enc-motion-beat-default)) * .5)}
+.beat i:nth-child(4){animation-delay:calc(var(--beat,var(--enc-motion-beat-default)) * .75)}
+[data-phase=late] .beat{display:none}
+.wave{margin-left:auto;display:inline-flex;align-items:center;gap:var(--enc-space-md);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-tv-body);padding:var(--enc-space-xs) var(--enc-space-xl);border-radius:var(--enc-radius-pill);border:var(--enc-border-tube-pressed) solid var(--enc-color-accent-cheer);background:var(--enc-color-surface-raised);--enc-glow-color:var(--enc-color-accent-cheer);box-shadow:var(--enc-glow-sm);white-space:nowrap;flex:none}
+/* The cheer pill gives way before the song title does: its names ellipsize, the count never does */
+.lyst .top .wave{flex:0 1 auto;min-width:0}
+.lyst .top .wave>.num{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wave svg{width:var(--enc-font-size-tv-name);height:var(--enc-font-size-tv-name);color:var(--enc-color-accent-cheer)}
+.wave.bump{animation:bump var(--enc-motion-duration-bump) var(--enc-motion-easing-out)}
+.wave.big{font-size:var(--enc-font-size-tv-name);box-shadow:var(--enc-glow-lg);border-width:calc(var(--enc-border-tube-pressed) * 1.5)}
+.instr{display:flex;align-items:center;gap:var(--enc-space-2xl)}
+.instr svg{width:var(--enc-font-size-tv-lyric);height:var(--enc-font-size-tv-lyric);color:var(--enc-color-accent-late);flex:none}
+
+/* Cheers on the TV (component 10, wave): float up from the bottom with a name */
+.fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+.fl{position:absolute;bottom:calc(var(--enc-space-3xl) * 2);display:inline-flex;align-items:center;gap:var(--enc-space-sm);padding:var(--enc-space-xs) var(--enc-space-xl) var(--enc-space-xs) var(--enc-space-xs);border-radius:var(--enc-radius-pill);background:var(--enc-color-surface-base);border:var(--enc-border-tube-pressed) solid var(--c);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-tv-body);white-space:nowrap;animation:rise calc(var(--enc-motion-duration-cheer) * 1.6) var(--enc-motion-easing-out) both; /* 1.44 s: R2-24, TV motion budget */--enc-glow-color:var(--c);box-shadow:var(--enc-glow-sm)}
+.fl.top{bottom:auto;top:var(--padY);animation-name:riseTop}
+.fl i{width:var(--enc-size-avatar);height:var(--enc-size-avatar);border-radius:50%;background:var(--c);display:grid;place-items:center;color:var(--enc-color-text-on-neon);font-style:normal;font-weight:var(--enc-font-weight-black);font-size:var(--enc-font-size-tv-body)}
+.fl svg{width:var(--enc-font-size-tv-body);height:var(--enc-font-size-tv-body);color:var(--enc-color-accent-cheer)}
+.sp{position:absolute;width:var(--enc-space-base);height:var(--enc-space-base);border-radius:50%;background:var(--c);--enc-glow-color:var(--c);box-shadow:var(--enc-glow-sm);animation:spark var(--enc-motion-duration-cheer) var(--enc-motion-easing-out) both}
+
+/* ---------- T-08 Test screen ---------- */
+.test{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:calc(var(--enc-space-3xl) * 1.5);align-items:center;height:100%;padding:calc(var(--padY) * 2.4) var(--pad) var(--padY)}
+.tone{display:grid;justify-items:start;gap:var(--gap)}
+.ring{position:relative;width:calc(var(--enc-font-size-tv-sign) * 1.2);height:calc(var(--enc-font-size-tv-sign) * 1.2);display:grid;place-items:center;color:var(--enc-color-accent-add)}
+.ring svg{width:50%;height:50%}
+.ring::before{content:"";position:absolute;inset:0;border-radius:50%;border:var(--enc-border-tube-pressed) solid var(--enc-color-accent-add);--enc-glow-color:var(--enc-color-accent-add);box-shadow:var(--enc-glow-md);animation:beat calc(var(--enc-motion-beat-default) * 2) var(--enc-motion-easing-out) infinite}
+.sizes{display:grid;gap:var(--enc-space-xl);padding:var(--enc-space-2xl) calc(var(--enc-space-2xl) * 1.2);border-radius:var(--enc-radius-lg);border:var(--enc-border-tube) dashed var(--enc-color-border-strong)}
+
+/* ---------- T-09 Phase change ---------- */
+.ph .signrow{display:flex;gap:var(--gap);flex-wrap:wrap;justify-content:center}
+.ph .t-sign{font-size:calc(var(--enc-font-size-tv-sign) * 1.1)}
+.ph .sg{font-size:var(--enc-font-size-tv-name)}
+
+/* ---------- T-10 Featured crate ---------- */
+.cr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--gapL);align-items:center;height:100%;padding:calc(var(--padY) * 2.4) var(--pad) var(--padY)}
+.cr .l{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+.cr .t-sign{font-size:calc(var(--enc-font-size-tv-sign) * .8)}
+.cr .songs{display:grid;gap:var(--enc-space-xl)}
+.cr .songs .tcard{flex-direction:row;align-items:center;padding:var(--enc-space-lg) var(--enc-space-2xl)}
+.cr .songs .tag{margin-left:auto}
+.qcol{display:grid;justify-items:center;gap:var(--enc-space-xl);text-align:center}
+.qcol .rcode{font-size:var(--enc-font-size-tv-heading)}
+
+/* ---------- T-11 So far / T-12 Finale ---------- */
+.sf{display:flex;flex-direction:column;gap:var(--gap);height:100%;padding:var(--padY) var(--pad)}
+.sf .t-sign{font-size:calc(var(--enc-font-size-tv-sign) * .62)}
+.sfrow{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap);min-height:0}
+.sfrow .tcard{justify-content:space-between}
+.stat{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-black);font-size:var(--enc-font-size-tv-sign);line-height:.9;font-variant-numeric:tabular-nums;margin:0}
+.t2{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-black);font-size:var(--enc-font-size-tv-lyric-dim);line-height:var(--enc-font-line-height-tight);font-stretch:condensed;margin:0}
+.sfnext{display:flex;align-items:center;gap:var(--enc-space-xl)}
+.fin{display:flex;flex-direction:column;align-items:center;gap:var(--gap);height:100%;padding:var(--padY) var(--pad);text-align:center}
+.fin .t-sign{font-size:calc(var(--enc-font-size-tv-sign) * .62)}
+.reel{flex:1;display:grid;place-items:center;width:100%;min-height:0}
+.reel .tcard{width:min(100%,calc(var(--enc-size-tv) * .62));align-items:center;text-align:center;padding:calc(var(--enc-space-3xl) * 1.2);gap:var(--gap)}
+.reel .tcard.pink{border-color:var(--enc-color-accent-primary);--enc-glow-color:var(--enc-color-accent-primary);box-shadow:var(--enc-glow-md)}
+.reel .t2{font-size:var(--enc-font-size-tv-lyric)}
+.pips{display:flex;gap:var(--enc-space-base);justify-content:center;align-items:center}
+.pips i{width:var(--enc-space-lg);height:var(--enc-space-lg);border-radius:50%;background:var(--enc-color-border-strong)}
+.pips i.on{background:var(--enc-phase-accent);--enc-glow-color:var(--enc-phase-accent);box-shadow:var(--enc-glow-sm)}
+.pips span{margin-left:var(--enc-space-base)}
+
+/* ---------- T-13 Up next board / T-14 Words only (second screens) ---------- */
+.bd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gapL);height:100%;padding:calc(var(--padY) * 2.2) var(--pad) var(--padY)}
+.bd .l{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+.bd .nowcard{border-color:var(--c);--enc-glow-color:var(--c);box-shadow:var(--enc-glow-md)}
+.bd .t2{font-size:var(--enc-font-size-tv-heading)}
+/* Long titles where a card or a hero has room for two lines: two, then an ellipsis (SCALING.md) */
+.bd .nowcard .t2,.lb .l>.t-name,.intro>.t-name,.ph .then .t-body,.sfnext .t-body,.tcard.hot .t-body{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.bd .joinrow{margin-top:auto;display:flex;align-items:center;gap:var(--gap)}
+.bd .joinrow .rcode{font-size:var(--enc-font-size-tv-heading)}
+.copychip{position:absolute;left:var(--pad);top:var(--padY);z-index:3}
+.wo{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:var(--enc-space-2xl);padding:var(--padY) var(--pad);text-align:center}
+.wo .ly{max-width:28ch}
+.syncchip{position:absolute;right:var(--padY);top:var(--padY);z-index:3}
+
+/* ---------- T-07 / T-15 / T-16 plain states ---------- */
+.state .icon{width:calc(var(--enc-font-size-tv-sign) * .8);height:calc(var(--enc-font-size-tv-sign) * .8);color:var(--ic,var(--enc-color-accent-add))}
+.state .btn{min-height:calc(var(--enc-size-action) * 1.8);font-size:var(--enc-font-size-tv-name);padding:var(--enc-space-base) calc(var(--enc-space-3xl) * 1.2);gap:var(--enc-space-base)}
+.state .btn svg{width:var(--enc-font-size-tv-name);height:var(--enc-font-size-tv-name)}
+.state .t-body{max-width:44ch}
+.state .btns{display:flex;gap:var(--gap);margin-top:var(--enc-space-xl)}
+.lost{display:grid;grid-template-columns:minmax(0,1.4fr) auto;gap:calc(var(--enc-space-3xl) * 1.5);align-items:center;height:100%;padding:var(--padY) calc(var(--enc-space-3xl) * 2)}
+.lost .l{display:flex;flex-direction:column;gap:var(--gap);align-items:flex-start;min-width:0}
+.lost .retry{display:flex;align-items:center;gap:var(--enc-space-base);color:var(--enc-color-status-info-fg);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-tv-name)}
+.lost .btn{min-height:calc(var(--enc-size-action) * 1.6);font-size:var(--enc-font-size-tv-name);padding:var(--enc-space-base) calc(var(--enc-space-3xl) * 1)}
+.lost .btn svg{width:var(--enc-font-size-tv-name);height:var(--enc-font-size-tv-name)}
+
+/* "Later" stub (no P2 TV screens exist; kept for parity with the phone) */
+.stub{border:var(--enc-border-tube) dashed var(--enc-color-border-strong)}
+
+/* ---------- Motion off: reduced motion, or the tab is hidden ---------- */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .fl{display:none}
+}
+html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition:none!important}
+html.rm .fl{display:none}
+html.hidden-tab *,html.hidden-tab *::before,html.hidden-tab *::after{animation-play-state:paused!important}
+
+/* ---------- Narrow browser: TV on top, panels below ---------- */
+@media (max-width:68em){
+  .page{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;max-height:none;overflow:visible}
+  .frame.copy{max-width:none}
+}
+
+/* ---------- Fixes from the first screenshot pass ---------- */
+.lb{padding-top:calc(var(--padY) + var(--enc-size-tv) * .065 + var(--enc-space-3xl) * 1.3)}
+.joinbig .rcode{font-size:var(--enc-font-size-tv-lyric-dim)}
+.tcard.lilac{flex-direction:row;align-items:center}
+.tcard.lilac>svg{width:calc(var(--enc-font-size-tv-heading) * 1.4);height:calc(var(--enc-font-size-tv-heading) * 1.4);color:var(--enc-color-accent-late);flex:none}
+.tcard>.chip,.tcard .chips-row .chip{align-self:flex-start}
+.banded .corner{top:calc(var(--padY) * 2.4)}
+.banded .signs{top:calc(var(--padY) * 2.4)}
+.banded .lastsong{top:calc(var(--padY) * 2.4 + var(--enc-space-3xl))}
+.banded .cen.intro{padding-top:calc(var(--enc-space-3xl) * 4.2)}
+.banded .lb{padding-top:calc(var(--padY) * 2.4 + var(--enc-size-tv) * .065 + var(--enc-space-3xl) * 1.3)}
+.wo .ly{margin-inline:auto}
+.test{grid-template-columns:minmax(0,.7fr) minmax(0,1.6fr)}
+.ideas .tag{margin-top:var(--enc-space-xs)}
+.tcard.open h2{margin-bottom:var(--enc-space-xs)}
+.lb .tcard{padding:var(--enc-space-lg) var(--enc-space-2xl);gap:var(--enc-space-sm)}
+.lb .qlist{gap:var(--enc-space-xs)}
+.lb .r{justify-content:flex-start;gap:var(--enc-space-lg)}
+.lb .art{width:calc(var(--enc-size-art-row) * 1.8)}
+.banded .signs{display:none}
+.banded .lb{padding-top:calc(var(--padY) * 2 + var(--enc-size-tv) * .065 + var(--enc-space-3xl) * .8)}
+.banded .lb{padding-top:calc(var(--padY) * 2 + var(--enc-size-tv) * .065 + var(--enc-space-3xl) * 1.4)}
+.band .chip i,.ly .who i{width:var(--enc-size-avatar-lg);height:var(--enc-size-avatar-lg)}
+/* The "Both" label on duet lines: its duet icon sized like the initials beside it (found in the polish pass) */
+.ly .who i svg{width:var(--enc-font-size-tv-body);height:var(--enc-font-size-tv-body)}
+
+/* ---------- Room-action notices (roles model) ----------
+ * With no host anyone can use the room controls, so the TV names who did each one: the actor's singer chip inside the
+ * phone's own sentence, plus "Undo on Sam's phone" where Undo applies. Quiet: smoke on a raised pill, no glow, no loop.
+ * Mid-song it lives in the top band, in the song title's place (lyrics-first: never over a lyric line); between
+ * songs it takes over the screen's own bottom row, one size up, edged in the actor's colour. Never over anything. Light, not movement: it fades in over
+ * `ui` and goes after about 4 s; under reduced motion it simply appears. */
+.rnslot{display:flex;min-width:0;flex:0 1 auto}
+.rnslot:empty{display:none}
+/* While a notice is up mid-song it takes the song title's place (the title came with the intro), so neither is cut */
+.lyst .top:has(.rn) .song-t{display:none}
+.rn{display:flex;flex-direction:column;align-items:flex-start;gap:var(--enc-space-base);min-width:0;max-width:100%}
+.rn .note{display:flex;align-items:center;gap:var(--enc-space-lg);min-width:0;max-width:100%;padding:var(--enc-space-2xs) var(--enc-space-xl) var(--enc-space-2xs) var(--enc-space-2xs);border-radius:var(--enc-radius-pill);background:var(--enc-color-surface-raised);border:var(--enc-border-tube) solid var(--enc-color-border-strong);color:var(--enc-color-text-primary);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-tv-body);line-height:1.1;white-space:nowrap}
+.rn .note.in{animation:fadeIn var(--enc-motion-duration-ui) var(--enc-motion-easing-out) both}
+.rn .tx{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis} /* last resort only: names are already capped */
+.rn .sub{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.rn .sub{color:var(--enc-color-text-secondary);font-weight:var(--enc-font-weight-semibold)}
+.rn .lead{width:var(--enc-font-size-tv-body);height:var(--enc-font-size-tv-body);flex:none;color:var(--enc-color-accent-add);margin-left:var(--enc-space-base)}
+.rn .more{font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-tv-body);color:var(--enc-color-text-secondary);white-space:nowrap;flex:none}
+/* The actor's chip, inline in the sentence (also used by the named Paused band) */
+.chip.inl{font-size:inherit;padding:var(--enc-space-3xs) var(--enc-space-lg) var(--enc-space-3xs) var(--enc-space-3xs);border-width:var(--enc-border-tube);gap:var(--enc-space-sm);vertical-align:middle;margin:0 var(--enc-space-2xs)}
+.chip.inl i{width:calc(var(--enc-font-size-tv-body) * 1.4);height:calc(var(--enc-font-size-tv-body) * 1.4);font-size:var(--enc-font-size-tv-body)}
+.rn .tx>.chip.inl:first-child{margin-left:0}
+.band .chip.inl{margin:0 0 0 var(--enc-space-2xs)}
+/* Mid-song: one line, newest only, "+N more" beside it */
+.rn.mid{flex-direction:row;align-items:center}
+/* Between songs the notice takes over the screen's bottom row (Who's here, Then, Up next) while it's up: one line, one size up */
+.rnrow:empty{display:none}
+.noted>:not(.rnrow):not(.hs-in){display:none}
+.lyst .top:has(.rn) .wave .wn{display:none}
+.rnrow{min-width:0;flex:0 1 auto;display:flex}
+.rn.row{flex-direction:row;align-items:center}
+.rowwrap{display:flex;align-items:center;min-width:0}
+.then.rnonly:has(.rnrow:empty){display:none}
+.rn.row .note{font-size:var(--enc-font-size-tv-name);padding:var(--enc-space-xs) var(--enc-space-2xl) var(--enc-space-xs) var(--enc-space-xs);border-color:var(--c);border-width:var(--enc-border-tube-pressed);background:var(--enc-color-surface-base);box-shadow:var(--enc-depth-toast)}
+.rn.row .note .chip.inl i{width:var(--enc-size-avatar-lg);height:var(--enc-size-avatar-lg)}
+
+/* Host chip: only when someone is host (no host is the default and needs no label). Quiet like Next up. */
+.hostslot{position:absolute;right:var(--padY);bottom:var(--padY);z-index:3}
+.hs-in{display:contents}
+.hostchip{display:inline-flex;align-items:center;gap:var(--enc-space-sm);padding:var(--enc-space-2xs) var(--enc-space-xl) var(--enc-space-2xs) var(--enc-space-lg);border-radius:var(--enc-radius-pill);border:var(--enc-border-tube) solid var(--enc-color-border-subtle);background:var(--enc-color-surface-base);color:var(--enc-color-text-secondary);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-tv-body);line-height:1.1;white-space:nowrap;flex:none}
+.hostchip>svg{width:var(--enc-font-size-tv-body);height:var(--enc-font-size-tv-body);flex:none}
+.hostchip i{width:calc(var(--enc-font-size-tv-body) * 1.2);height:calc(var(--enc-font-size-tv-body) * 1.2);border-radius:50%;background:var(--c);color:var(--enc-color-text-on-neon);display:grid;place-items:center;font-style:normal;font-weight:var(--enc-font-weight-black);font-size:var(--enc-font-size-tv-body);flex:none}
+.hostchip b{color:var(--enc-color-text-primary)}
+.hostchip .lk{color:var(--enc-color-text-primary)}
+/* Who's here (SCALING.md). The chips row may only be narrower than its chips while fitRows() is measuring: it then
+ * hides whole chips into "+ N more" until the rest fit, so no chip is ever cut. The host chip keeps the end slot. */
+.lb .here .chips-row{min-width:0;overflow:hidden;flex:0 1 auto}
+.lb .here .more{flex:none}
+.lb .here .hostchip{margin-left:auto}
+/* 13 or more: overlapping bubbles, initial plus singer colour, then "13 here" */
+.bubs{display:flex;align-items:center;flex:none}
+.bub{width:var(--enc-size-avatar-lg);height:var(--enc-size-avatar-lg);border-radius:50%;background:var(--c);display:grid;place-items:center;color:var(--enc-color-text-on-neon);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-black);font-size:var(--enc-font-size-tv-body);font-style:normal;flex:none;box-shadow:0 0 0 var(--enc-border-tube-pressed) var(--enc-color-bg)}
+/* Only the outer ring tucks under the next bubble, so every initial stays whole (SCALING.md). The row starts one ring
+ * in, so the first bubble's ring isn't cut at its left edge. */
+.bubs{padding-left:var(--enc-border-tube-pressed)}
+.bub+.bub{margin-left:calc(var(--enc-size-avatar-lg) * -.12)}
+.bub.new{--enc-glow-color:var(--c);box-shadow:0 0 0 var(--enc-border-tube-pressed) var(--enc-color-bg),var(--enc-glow-md);animation:flickerOn var(--enc-motion-duration-flicker-tv) steps(1) both;position:relative;z-index:1}
+/* The newcomer's name, beside their bubble: flickers on (1.2 s, TV motion budget), held 2 s, fades over ui */
+.bubname{flex:none;margin:0 var(--enc-space-xl) 0 var(--enc-space-base);font-family:var(--enc-font-family-sign);font-weight:var(--enc-font-weight-bold);font-stretch:condensed;font-size:var(--enc-font-size-tv-name);line-height:1.1;white-space:nowrap;max-width:7.5em;overflow:hidden;text-overflow:ellipsis;animation:flickerOn var(--enc-motion-duration-flicker-tv) steps(1) both;transition:opacity var(--enc-motion-duration-ui) var(--enc-motion-easing-out)}
+.bubname.out{opacity:0}
+.howmany{flex:none;white-space:nowrap}
+
+/* ---------- Review 4c fixes (docs/review-4c-fixes.md) ---------- */
+/* A labelled lyric line (duets): label and text in two columns, so a wrapped line hangs under the text (R4C-26) */
+.ly.lab{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:var(--enc-space-xl);width:100%;box-sizing:border-box}
+.ly.lab .who{margin-right:0;align-self:center}
+.ly.lab .lt{text-wrap:balance}
+/* Songs on hold while the song maker is off (R4C-03), and a row whose singer is picking another song (R4C-01) */
+.qi .hold{flex:none}
+.qi .hold svg{width:var(--enc-font-size-tv-body);height:var(--enc-font-size-tv-body)}
+.qi .st.pick{font-style:italic}
+/* The room-level box line: calm, secondary text, no alarm colour */
+.boxline{display:flex;align-items:center;gap:var(--enc-space-base);margin:0;color:var(--enc-color-text-secondary)}
+.boxline svg{width:var(--enc-font-size-tv-body);height:var(--enc-font-size-tv-body);flex:none;color:var(--enc-color-status-info-fg)}
+/* The left-column ticker (R4C-06): one fact at a time, same stack as the ideas */
+.tick .tcard{flex-direction:row;align-items:center}
+.tick .tcard>svg{width:calc(var(--enc-font-size-tv-heading) * 1.4);height:calc(var(--enc-font-size-tv-heading) * 1.4);flex:none;color:var(--enc-color-text-secondary)}
+.tick .tcard.hot>svg{color:var(--enc-color-accent-cheer)}
+.tkrow{display:flex;align-items:center;gap:var(--enc-space-xl);min-width:0}
+.tkrow .t-body{white-space:nowrap;flex:none}
+/* Up for grabs: three cards per group, groups take turns */
+.ideas .grp{display:flex;flex-direction:column;gap:var(--gap);animation:fadeIn var(--enc-motion-duration-sheet) var(--enc-motion-easing-out) both}
+/* T-01 waiting / expired / full: the QR is covered, the code is quiet or struck through (R4C-04, R4C-20, R4C-21) */
+.qrplate .ovl.off{background:var(--enc-color-surface-base);color:var(--enc-color-text-secondary)}
+.rcode.dim{color:var(--enc-color-text-dim)}
+.rcode.old{color:var(--enc-color-text-dim)}
+.rcode.old s{text-decoration-thickness:var(--enc-border-tube-pressed)}
+.steps .errtag{background:var(--enc-color-status-error-plate);color:var(--enc-color-status-error-text)}
+/* Slow network (R4C-22): the quiet chip takes the beat dots' place */
+.prow .slow{flex:none}
+/* R4C-24: the lock in words beside the host chip, between songs only */
+.hostchip .lkw{color:var(--enc-color-text-primary)}
+/* T-03: the intro's parts never squeeze each other (a two-line duet sign squashed "Singing together" and the title);
+ * duet dots are smaller, so two long names still fit at full sign size */
+.cen.intro>*{flex-shrink:0}
+.dots2 .bigdot{width:calc(var(--enc-size-avatar-lg) * 2.6);height:calc(var(--enc-size-avatar-lg) * 2.6);font-size:calc(var(--enc-font-size-tv-sign) * .4)}

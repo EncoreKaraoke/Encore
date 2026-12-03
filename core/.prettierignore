@@ -9,3 +9,6 @@ bun.lock
 # Prettier's JSON printer disagrees with the generator's, so formatting this file reds that guard with a
 # diff that looks like a palette change. Regenerate it, never reformat it.
 src/lib/contract/presentation/player-palette-48.json
+
+# A verbatim copy of the design repo at the tag in its SOURCE file; never reformatted here.
+tests/parity/design

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encore · Phone view</title>
+<link rel="stylesheet" href="../../../../tokens/tokens.css">
+<link rel="stylesheet" href="../viewer.css">
+</head>
+<body>
+<header class="vbar">
+  <h1>Encore <span>· Phone view</span></h1>
+  <div class="vgrp" role="group" aria-label="Phone size"><span class="lab">Size</span>
+    <button class="vbtn" type="button" data-size="390x844">Phone <small>390 × 844</small></button>
+    <button class="vbtn" type="button" data-size="320x640">Small phone <small>320 × 640</small></button>
+  </div>
+  <div class="vgrp"><button class="vbtn" type="button" data-text aria-pressed="false">Text at 130%</button></div>
+  <nav class="vgrp vlinks" aria-label="Other views"><a data-other="../tablet/" href="../tablet/">Tablet and desktop view</a><a data-full href="../">Open full window</a></nav>
+</header>
+<main class="vstage">
+  <div><div class="vhold"><div class="vdev"><iframe title="Encore phone app" allow="clipboard-write"></iframe></div></div><p class="vcap" aria-live="polite"></p></div>
+</main>
+<script>window.ENC_VIEW = { kind: 'phone', dflt: '390x844', sizes: [{ id: '390x844', w: 390, h: 844 }, { id: '320x640', w: 320, h: 640 }] };</script>
+<script src="../viewer.js"></script>
+</body>
+</html>

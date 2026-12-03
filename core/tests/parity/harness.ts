@@ -1,0 +1,92 @@
+// Prototype-page preparation for the parity project: the app's fonts (QA-03) and no Dev chrome (QA-04).
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Page } from '@playwright/test';
+
+const coreRoot = fileURLToPath(new URL('../..', import.meta.url));
+
+export interface CssSource {
+	path: string;
+	css: string;
+}
+
+export interface AppFonts {
+	/** Every `@font-face` rule the app ships, with its font files inlined as data: URLs. */
+	faces: string;
+	sign: string;
+	body: string;
+}
+
+const FONT_MIME: Record<string, string> = {
+	'.woff2': 'font/woff2',
+	'.woff': 'font/woff',
+	'.ttf': 'font/ttf',
+	'.otf': 'font/otf'
+};
+
+/** The app's CSS: its copied tokens first, then everything under src/, so the app's own declarations win. */
+export function appCssSources(root = coreRoot): CssSource[] {
+	const src = join(root, 'src');
+	const files = readdirSync(src, { recursive: true, encoding: 'utf8' })
+		.filter((f) => f.endsWith('.css'))
+		.sort()
+		.map((f) => join(src, f));
+	const tokens = join(root, 'design', 'tokens', 'tokens.css');
+	return [...(existsSync(tokens) ? [tokens] : []), ...files].map((path) => ({ path, css: readFileSync(path, 'utf8') }));
+}
+
+const uncomment = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+
+function lastValue(sources: CssSource[], re: RegExp): string | undefined {
+	let found: string | undefined;
+	for (const { css } of sources) for (const m of uncomment(css).matchAll(re)) found = m[1].trim();
+	return found;
+}
+
+/** Fonts are inlined so the prototype's origin needs no CORS from the app's. A missing file throws. */
+function inlineUrls(face: string, cssPath: string, staticDir: string): string {
+	return face.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (whole, _q, ref: string) => {
+		if (/^(data:|https?:)/.test(ref)) return whole;
+		const file = ref.startsWith('/') ? join(staticDir, ref) : resolve(dirname(cssPath), ref.split(/[?#]/)[0]);
+		const mime = FONT_MIME[extname(file)] ?? 'application/octet-stream';
+		return `url("data:${mime};base64,${readFileSync(file).toString('base64')}")`;
+	});
+}
+
+export function fontsFromCss(sources: CssSource[], staticDir = join(coreRoot, 'static')): AppFonts {
+	const faces = sources.flatMap(({ path, css }) =>
+		[...uncomment(css).matchAll(/@font-face\s*\{[^}]*\}/g)].map((m) => inlineUrls(m[0], path, staticDir))
+	);
+	// shortcut: until the app declares --enc-font-family-* (phase 2), both roles take the app's body stack.
+	const bodyStack = lastValue(sources, /(?:^|[}\s])body\s*\{[^}]*?font-family\s*:\s*([^;}]+)/g);
+	const sign = lastValue(sources, /--enc-font-family-sign\s*:\s*([^;}]+)/g) ?? bodyStack;
+	const body = lastValue(sources, /--enc-font-family-body\s*:\s*([^;}]+)/g) ?? bodyStack;
+	if (!sign || !body) throw new Error('the app declares no font family to give the prototype');
+	return { faces: faces.join('\n'), sign, body };
+}
+
+export const appFonts = (): AppFonts => fontsFromCss(appCssSources());
+
+/** QA-03: the prototype draws in the app's typefaces, so a diff is layout, not font. */
+export async function injectAppFonts(page: Page, fonts: AppFonts = appFonts()): Promise<void> {
+	await page.addStyleTag({
+		content: `${fonts.faces}\n:root{--enc-font-family-sign:${fonts.sign} !important;--enc-font-family-body:${fonts.body} !important}`
+	});
+	await page.evaluate(() => document.fonts.ready.then(() => undefined));
+}
+
+/** The prototypes' own scaffolding: the Dev toggle and panel on every surface, and the client's device frame,
+ *  status bar and side notes. Admin reuses `.page` and `.sbar` as content, so the frame rules key on `figure.device`. */
+export const DEV_CHROME_CSS = `
+.devt,.devp{display:none!important}
+.page:has(>figure.device)>.side,figure.device .sbar{display:none!important}
+.page:has(>figure.device){display:block!important;max-width:none!important;margin:0!important;padding:0!important}
+figure.device{padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}
+figure.device>.screen{width:100%!important;height:100vh!important;border-radius:0!important}
+`;
+
+/** QA-04: hide the Dev chrome before a visual comparison. */
+export async function hideDevChrome(page: Page): Promise<void> {
+	await page.addStyleTag({ content: DEV_CHROME_CSS });
+}
