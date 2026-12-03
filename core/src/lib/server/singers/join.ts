@@ -3,7 +3,7 @@
 import { canonicalHex, freeSingerColor, isLegibleSingerColor, graceMsOf, type Singer } from '../../contract';
 import type { EncoreApp } from '../app';
 import type { Room } from '../rooms/repository';
-import { publicSinger } from './repository';
+import { publicSinger, storedDisplayName } from './repository';
 import { endOtherSessions } from '../people/keep';
 
 export interface JoinInput {
@@ -44,7 +44,7 @@ export class RoomNotFoundError extends Error {
 }
 
 /** Case- and whitespace-insensitive, because "dana" and "Dana " are the same person to everyone else. */
-const nameKey = (name: string): string => name.trim().toLowerCase().replace(/\s+/g, ' ');
+const nameKey = (name: string): string => storedDisplayName(name).toLowerCase().replace(/\s+/g, ' ');
 
 /** Codes are minted uppercase (see RoomRepository's CODE_ALPHABET), but a guest types one off a TV, so accept any case and surrounding whitespace and canonicalise to the stored form before lookup. */
 const normalizeRoomCode = (code: string): string => code.trim().toUpperCase();

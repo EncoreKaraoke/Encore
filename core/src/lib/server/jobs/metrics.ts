@@ -5,6 +5,7 @@
 
 import {
 	attemptStages,
+	capText,
 	realtimeFactor,
 	separatorCost,
 	type JobAttempt,
@@ -420,7 +421,7 @@ export function failures(attempts: JobAttempt[]): FailureStats[] {
 				songs: new Set(list.map((a) => a.mediaId)).size,
 				attempts: list.length,
 				lastSeenAt: newest.finishedAt ?? 0,
-				lastError: newest.error ? newest.error.slice(0, 200) : null
+				lastError: newest.error ? capText(newest.error, 200) : null
 			};
 		})
 		.sort((a, b) => b.songs - a.songs || b.lastSeenAt - a.lastSeenAt);

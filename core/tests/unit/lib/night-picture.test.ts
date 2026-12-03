@@ -14,6 +14,14 @@ test('a title that fits is untouched; a longer one is cut to the width with an e
 	expect(fitText('abc', 0, measure)).toBe('…');
 });
 
+test('a cut never splits an emoji, a ZWJ sequence or a flag (#1783)', () => {
+	const family = ['\u{1F468}', '\u{1F469}', '\u{1F467}'].join('\u{200D}');
+	for (const tail of ['\u{1F600}', family, '\u{1F1FA}\u{1F1F8}']) {
+		const cut = fitText(`abcd${tail}efgh`, 120, measure);
+		expect(cut).toBe('abcd…');
+	}
+});
+
 test('the loudest title wraps to two lines between words, and only what is left past them is cut', () => {
 	expect(wrapText('Mayday', 400, measure)).toEqual(['Mayday']);
 	const title = 'Sweet Caroline (good times never seemed so good)'; // 48 characters: 960 px

@@ -210,6 +210,12 @@ describe('what went wrong', () => {
 			{ cause: 'rate-limited', songs: 2, attempts: 3, lastSeenAt: T0 + 5 * S, lastError: 'HTTP Error 429' }
 		]);
 	});
+
+	it('cuts a long error at a whole character (#1783)', () => {
+		const error = 'x'.repeat(199) + '\u{1F600} more';
+		const [row] = failures([attempt({ outcome: 'failed', error, mediaId: 'x', finishedAt: T0 })]);
+		expect(row?.lastError).toBe('x'.repeat(199));
+	});
 });
 
 describe('CSV export', () => {

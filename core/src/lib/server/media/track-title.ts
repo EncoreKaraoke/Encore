@@ -2,6 +2,11 @@
 // browse grouping and the LRCLIB lookup. PURE, and HEURISTIC: every result carries `by`/`confidence`, so a
 // caller can treat a guess differently from a confirmed parse.
 
+import { capText } from '../../contract';
+
+/** Input is cut to this many UTF-16 units first: the noise regexes scan runs of spaces and joiners in quadratic time. */
+const RAW_MAX = 300;
+
 /** Recorded as provenance on the canonical fields. */
 export type TrackParseRule =
 	| 'uploader-confirmed' // the uploader matched one side of the split — strongest signal
@@ -75,8 +80,9 @@ const SEPARATORS = [' — ', ' – ', ' -- ', ' - ', ' | ', ' _ ', '–', '—']
 
 /** An emoji and its parts (variation selectors, skin tones, keycaps, flag tags), joined by ZWJs. A ZWJ between two
  *  letters is not next to an emoji, so script text keeps it. */
-const EMOJI_PART =
-	'[\\p{Extended_Pictographic}\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{2B00}-\\u{2BFF}\\u{FE00}-\\u{FE0F}\\u{20E3}\\u{E0020}-\\u{E007F}]+';
+// ©, ®, ™ and arrows are pictographic too, but in a title they are text ("A ↔ B"), so they stay.
+const TEXT_SYMBOL = '[\\u{A9}\\u{AE}\\u{2122}\\u{2190}-\\u{21FF}\\u{2900}-\\u{297F}]';
+const EMOJI_PART = `(?:(?!${TEXT_SYMBOL})[\\p{Extended_Pictographic}\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}\\u{2B00}-\\u{2BFF}\\u{FE00}-\\u{FE0F}\\u{20E3}\\u{E0020}-\\u{E007F}])+`;
 // eslint-disable-next-line no-misleading-character-class -- the class lists combining parts on purpose, to remove them
 const EMOJI_SEQUENCE = new RegExp(`\\u{200D}*${EMOJI_PART}(?:\\u{200D}+${EMOJI_PART})*\\u{200D}*`, 'gu');
 
@@ -103,7 +109,7 @@ function isNoise(inner: string): boolean {
 
 /** Bracketed noise groups, then trailing bare noise, then leftover punctuation. */
 export function cleanTitleNoise(raw: string): string {
-	let s = stripEmoji(raw);
+	let s = stripEmoji(capText(raw, RAW_MAX));
 
 	s = s.replace(/[([{]([^)\]}]*)[)\]}]/g, (m, inner: string) => (isNoise(inner) ? ' ' : m));
 
@@ -188,9 +194,10 @@ function splitSides(s: string): [string, string] | null {
  * grouping on `confidence !== 'low'`: a low-confidence artist is fine to try against a lyrics API, where a
  * miss costs nothing, but not to render as a library heading.
  */
-export function parseTrackTitle(rawTitle: string, uploader?: string | null): ParsedTrack {
-	const cleaned = cleanTitleNoise(rawTitle ?? '');
-	const up = collapseWs(uploader ?? '');
+export function parseTrackTitle(title: string, uploader?: string | null): ParsedTrack {
+	const rawTitle = capText(title ?? '', RAW_MAX);
+	const cleaned = cleanTitleNoise(rawTitle);
+	const up = collapseWs(capText(uploader ?? '', RAW_MAX));
 	// Lift a bracketed guest credit BEFORE looking for a separator — see splitFeaturedCredit for why.
 	const lifted = splitFeaturedCredit(cleaned);
 	const featured = lifted.featured;
