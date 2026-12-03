@@ -2559,7 +2559,8 @@ spectator. `src/routes/tv/+page.server.ts` resolves which room the display shows
 is both what the QR advertises and what the client passes on its WS URL, so the socket binds to the same
 party. An unknown code falls through to the served room, so a stale code never dark-screens the display.
 The binding is load-bearing. The client's socket, and the room state it carries, is `tvRoom` in
-`src/lib/tv/tv-room.svelte.ts`.
+`src/lib/tv/tv-room.svelte.ts`. The URL also carries `screen=`, the page's random id from localStorage
+(`src/lib/tv/screen-id.ts`), so a reload that lost its cookie is still the same screen (#1773).
 
 The TV holds NO queue rev of its own: it never handles `queue:patch` and adopts server truth wholesale
 from each `queue:sync`, so the hello handshake always sends `lastRev -1`: every

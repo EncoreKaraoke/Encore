@@ -1,7 +1,8 @@
 // One TV per room: which `role=tv` socket is THE TV, the one whose telemetry moves the room. A screen is named by
 // its `encore_tv` cookie (minted by GET /tv), not by anything on the WS URL, so a guest reading along on their phone
 // or a forgotten laptop tab is a copy that cannot end the song or move the playhead. It identifies a screen; it is
-// not a password, and the README's trusted-LAN line is unchanged. See docs/SERVER.md#the-tv-seat.
+// not a password, and the README's trusted-LAN line is unchanged. The page's random storage id (`screen=`) only
+// links a new cookie to the screen it replaced. See docs/SERVER.md#the-tv-seat.
 
 import { createHash } from 'node:crypto';
 
@@ -31,6 +32,14 @@ export function readTvCookie(cookieHeader: string | null): string | undefined {
 		if (k === TV_COOKIE) return v && TV_COOKIE_SHAPE.test(v) ? v : undefined;
 	}
 	return undefined;
+}
+
+/** The page's own random id from its localStorage (`screen=` on the TV socket): 16 bytes, base64url. */
+const TV_SCREEN_SHAPE = /^[A-Za-z0-9_-]{22}$/;
+
+/** The `screen=` value when it has the shape a page mints, else undefined. */
+export function readTvScreen(param: string | null): string | undefined {
+	return param && TV_SCREEN_SHAPE.test(param) ? param : undefined;
 }
 
 /** The id the seat is kept under: a hash, so the stored seat (rooms.tv_seat) is not itself a cookie anyone can replay. */
@@ -66,6 +75,10 @@ type Seat = {
 	holderSeenAt: number | null;
 	/** Every live TV socket of the room, oldest first. A cookieless one has no tvId and can never hold the seat. */
 	sockets: { key: number; tvId?: string }[];
+	/** Each page storage id (`screen=`) to the screen it last came with, so a cookie that changed under kept storage
+	 *  is still that screen (#1773). shortcut: in memory, so a core restart and a lost cookie together still reload as
+	 *  a copy; persist it next to `rooms.tv_seat` if that is ever seen. */
+	screens: Map<string, string>;
 };
 
 export interface TvSeatStore {
@@ -101,7 +114,8 @@ export class TvSeats {
 				goneSince: holder ? this.#store.now() : null,
 				graceMs: holder ? TV_SEAT_SLOW_BOOT_MS : TV_SEAT_GRACE_MS,
 				holderSeenAt: null,
-				sockets: []
+				sockets: [],
+				screens: new Map()
 			};
 			this.#rooms.set(roomId, s);
 		}
@@ -202,10 +216,22 @@ export class TvSeats {
 		});
 	}
 
-	connect(roomId: string, key: number, tvId: string | undefined): SeatNotice[] {
+	/** The page with this storage id came back under a new cookie (a TV shell's reload that lost its cookie jar but
+	 *  kept its storage): it is the screen the old cookie named, seat and stale sockets too (#1773). */
+	#sameScreen(roomId: string, s: Seat, tvId: string, screen: string): void {
+		const was = s.screens.get(screen);
+		s.screens.set(screen, tvId);
+		if (!was || was === tvId) return;
+		if (s.holder === was) this.#setHolder(roomId, s, tvId);
+		if (s.roomTv === was) s.roomTv = tvId;
+		for (const x of s.sockets) if (x.tvId === was) x.tvId = tvId;
+	}
+
+	connect(roomId: string, key: number, tvId: string | undefined, screen?: string): SeatNotice[] {
 		const s = this.#seat(roomId);
 		this.#book();
 		return this.#diff(s, () => {
+			if (tvId && screen) this.#sameScreen(roomId, s, tvId, screen);
 			this.#expire(roomId, s);
 			s.sockets.push({ key, tvId });
 			if (!tvId) return;
