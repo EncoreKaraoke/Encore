@@ -53,7 +53,7 @@ was split as a **pure move** with those imports re-pointed: `align_steps.py` kee
 | `align_unsung.py` | the never-sung rule's three thresholds, the spare arm's speech-mass read, and the skip-arc arm's trellis read |
 | `align_claims.py` | the claim window's constants, claims as served, and the placement-ambiguity read |
 | `align_notes.py` | every sentence the audit trail prints |
-| `align_geometry.py` | the repair clamp's interval arithmetic |
+| `align_geometry.py` | the repair clamp's interval arithmetic, and the ladder's claim-window reads (`_Ladder`: `claim_run`, `adopt_where_unheard`, `skipped_opening`, the spare's `heard`) |
 
 **The proof it was a pure move.** All **80** top-level definitions are AST-identical modulo docstrings
 (two docstrings lost a narrative paragraph each, both now in [`04-alignment.md`](04-alignment.md) §5.3 and
