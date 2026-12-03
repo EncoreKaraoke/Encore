@@ -1,6 +1,7 @@
 import adapter from 'svelte-adapter-bun';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
+import { browserslistToTargets } from 'lightningcss';
 import { defineConfig } from 'vite';
 import { paletteSlicePlugin } from './config/palette-slice-plugin';
 import { chunkUrlPlugin } from './config/chunk-url-plugin';
@@ -22,7 +23,17 @@ export default defineConfig(({ command }) => ({
 	// svelte-adapter-bun re-bundles with its own rolldown call whose externals ignore this config, so
 	// `/^bun:/` is added there by patches/svelte-adapter-bun@1.0.1.patch.
 	ssr: { external: ['bun:sqlite'] },
-	build: { rollupOptions: { external: ['bun:sqlite'] } },
+	// Chrome 111 is the Android TV WebView floor (DS-04); newer CSS such as nesting is lowered at build (DS-15).
+	css: {
+		transformer: 'lightningcss',
+		lightningcss: { targets: browserslistToTargets(['chrome 111', 'safari 16.4', 'firefox 128']) }
+	},
+	build: {
+		cssMinify: 'lightningcss',
+		cssTarget: ['chrome111', 'safari16.4', 'firefox128'],
+		target: ['chrome111', 'safari16.4', 'firefox128'],
+		rollupOptions: { external: ['bun:sqlite'] }
+	},
 	plugins: [
 		paletteSlicePlugin(),
 		chunkUrlPlugin(),
