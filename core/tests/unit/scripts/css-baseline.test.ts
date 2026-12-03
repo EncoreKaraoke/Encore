@@ -1,0 +1,132 @@
+// ENC-FND-010: scripts/css-baseline.mjs, the CSS Chrome 111 and TV CSS denylist report (04 §9; DS-15, TV-13, TV-14).
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const script = join(import.meta.dir, '../../../scripts/css-baseline.mjs');
+let root = '';
+
+beforeAll(() => void (root = mkdtempSync(join(tmpdir(), 'css-baseline-'))));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+/** Runs the report over a client dir holding `files`, with `tv` passed as the /tv CSS. */
+function run(files: Record<string, string>, tv: string[] = []) {
+	const dir = mkdtempSync(join(root, 'client-'));
+	for (const [name, css] of Object.entries(files)) writeFileSync(join(dir, name), css);
+	const args = [script, '--dir', dir, ...tv.flatMap((f) => ['--tv', join(dir, f)])];
+	const r = spawnSync(process.execPath, args, {
+		cwd: dir,
+		encoding: 'utf8',
+		env: { ...process.env, GITHUB_STEP_SUMMARY: '' }
+	});
+	return { status: r.status, out: r.stdout + r.stderr };
+}
+
+const CLEAN = '.a{color:red}\n.b{opacity:.5;transition:opacity .2s ease,transform .2s}\n';
+
+test('clean CSS passes both checks', () => {
+	const r = run({ 'a.css': CLEAN }, ['a.css']);
+	expect(r.out).toContain('CSS Chrome 111 (04 §9): 0 finding(s) in 1 file(s)');
+	expect(r.out).toContain('TV CSS denylist (04 §9, TV-13/TV-14): 0 finding(s) in 1 /tv file(s)');
+	expect(r.status).toBe(0);
+});
+
+test('@starting-style fails with its file and line', () => {
+	const r = run({ 'pop.css': '.a{color:red}\n.b{opacity:1}\n@starting-style{.b{opacity:0}}\n' });
+	expect(r.out).toContain('pop.css:3:1  @starting-style');
+	expect(r.status).toBe(1);
+});
+
+test('the other unlowerable features, nesting included, are each named', () => {
+	const r = run({
+		'x.css': [
+			'.a{field-sizing:content}',
+			'.b{anchor-name:--x;position-anchor:--x}',
+			'@scope (.c){p{color:red}}',
+			'.d{color:light-dark(#000,#fff)}',
+			'.e{color:oklch(from red l c h)}',
+			'@container style(--x: 1){.f{color:red}}',
+			'.g{interpolate-size:allow-keywords}',
+			'.h{&:hover{color:red}}'
+		].join('\n')
+	});
+	for (const rule of ['field-sizing', 'anchor-name', 'position-anchor', '@scope', 'light-dark()', 'relative colour'])
+		expect(r.out).toContain(`  ${rule}  `);
+	for (const rule of ['@container style()', 'interpolate-size', 'nested &']) expect(r.out).toContain(`  ${rule}  `);
+	expect(r.status).toBe(1);
+});
+
+test('no false hit from an escaped &, a string, a comment or an @supports test', () => {
+	const css = [
+		'.\\[\\&_a\\]\\:underline a{text-decoration-line:underline}',
+		'.q:after{content:"@starting-style & light-dark("}',
+		'/* field-sizing: content; & */',
+		'@supports (color:rgb(from red r g b)){.r{color:red}}'
+	].join('\n');
+	const r = run({ 'ok.css': css });
+	expect(r.out).toContain('0 finding(s) in 1 file(s)');
+});
+
+test('syntax Lightning CSS lowers for Chrome 111 is reported as reaching the build un-lowered', () => {
+	const r = run({ 'm.css': '.a{color:red}\n.c:dir(rtl){left:0}\n' });
+	expect(r.out).toContain('m.css:2:1  not lowered  .c:dir(rtl)');
+	expect(r.out).toContain('1 finding(s) in 1 file(s)');
+	expect(r.status).toBe(1);
+});
+
+test('CSS the build already lowered is clean: prefixes, split shorthands and dropped prefixes are no findings', () => {
+	// The #2195 review's repro, copied as-is from a Chrome 111 build.
+	const lowered =
+		'@supports (animation-timeline:scroll()){.scroller{-webkit-mask-image:linear-gradient(to left, transparent, #000 var(--edge));-webkit-mask-image:linear-gradient(to left, transparent, #000 var(--edge));mask-image:linear-gradient(to left, transparent, #000 var(--edge));background:0 0;animation:linear both edge;animation-timeline:scroll(self inline)}}\n';
+	const r = run({
+		'lowered.css': lowered,
+		'p.css': '.a{transition-property:opacity,-webkit-backdrop-filter,backdrop-filter}\n'
+	});
+	expect(r.out).toContain('0 finding(s) in 2 file(s)');
+	expect(r.status).toBe(0);
+});
+
+test('a TV chunk with backdrop-filter fails the denylist; the same file off the TV passes', () => {
+	const css = '.a{color:red}\n.scrim{backdrop-filter:blur(6px)}\n';
+	const tv = run({ 'tv.css': css }, ['tv.css']);
+	expect(tv.out).toContain('tv.css:2:8  backdrop-filter  backdrop-filter:blur(6px)');
+	expect(tv.status).toBe(1);
+	expect(run({ 'phone.css': css }).status).toBe(0);
+});
+
+test('the TV denylist: filter, blurred shadows and motion of anything but transform/opacity', () => {
+	const css = [
+		'.a{filter:drop-shadow(0 0 4px red)}',
+		'.b{box-shadow:0 0 0 2px red,0 4px 12px #0008}',
+		'.c{--tw-shadow:0 1px 3px 0 var(--tw-shadow-color,#0001)}',
+		'.d{transition:color .2s}',
+		'.e{transition-property:all}',
+		'@keyframes glow{from{opacity:0;background-color:red}to{opacity:1}}'
+	].join('\n');
+	const r = run({ 'tv.css': css }, ['tv.css']);
+	expect(r.out).toContain('tv.css:1:4  filter');
+	expect(r.out).toContain('tv.css:2:4  blurred box-shadow');
+	expect(r.out).toContain('tv.css:3:4  blurred box-shadow');
+	expect(r.out).toContain('tv.css:4:4  transition of color');
+	expect(r.out).toContain('tv.css:5:4  transition of all');
+	expect(r.out).toContain('tv.css:6:1  animation of background-color  @keyframes glow');
+	expect(r.out).toContain('6 finding(s) in 1 /tv file(s)');
+});
+
+test('the TV allows a ring, filter:none, and transform/opacity motion', () => {
+	const css = [
+		'.a{box-shadow:0 0 0 3px var(--ring),inset 0 0 0 1px #fff}',
+		'.b{filter:none;transition:transform .2s,opacity .2s;animation:spin 1s linear infinite}',
+		'@keyframes spin{to{transform:rotate(1turn)}}'
+	].join('\n');
+	const r = run({ 'tv.css': css }, ['tv.css']);
+	expect(r.out).toContain('0 finding(s) in 1 /tv file(s)');
+});
+
+test('without a build it says so', () => {
+	const r = spawnSync(process.execPath, [script, '--dir', join(root, 'nope')], { encoding: 'utf8' });
+	expect(r.stderr).toContain('run `bun run build` first');
+	expect(r.status).toBe(2);
+});

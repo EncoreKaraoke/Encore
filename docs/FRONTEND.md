@@ -400,6 +400,25 @@ alert dialog over the page.
 **The TV safe area** stays `--tv-safe-x` / `--tv-safe-y` in `lib/tv/tokens.css`, which `screens.css` imports, so phone routes don't ship them (48 px or 5vw, 40 px or 6vh). The redesign
 reuses it unchanged.
 
+### Chrome 111 CSS report
+
+Every route has to work on Chrome 111, the Android TV WebView floor. After `bun run build`, `bun run css:baseline`
+(`scripts/css-baseline.mjs`) reports `file:line` for each finding and exits 1 if there are any:
+
+- **Not lowered.** Lightning CSS minifies each built `.css` twice for Chrome 111: once with every syntax feature
+  excluded except vendor prefixes and `light-dark()`, and once in full, the same method as the
+  `measured-css-baseline` gate. A piece that differs, such as `:dir()`, reached the build above Chrome 111. When the
+  minifier has rewritten a value, the line is the property's first use, or `?` if it can't find one.
+- **Can't be lowered.** `@starting-style`, `field-sizing`, `anchor-name`, `position-anchor`, `@scope`,
+  `light-dark(`, relative colours, `@container style(`, `interpolate-size` and nesting `&`. Comments, strings,
+  escaped class names and `@supports` tests are skipped.
+- **TV denylist**, over the CSS that `/tv` loads (the root layout and the tv nodes, from the build manifest):
+  `backdrop-filter`, `filter` (except `none`), a `box-shadow` or `--*shadow*` with a non-zero blur, and a
+  transition or `@keyframes` that moves anything other than `transform`, `opacity`, `translate`, `scale` or
+  `rotate`. CSS that a component injects from JS isn't seen.
+
+CI runs it in the advisory `css-baseline` job, which isn't part of `core-gate`.
+
 ## Svelte 5 and reactivity
 
 The app is runes-only. `bun run check` is held at **0 errors and 0 warnings**, so a Svelte warning is a

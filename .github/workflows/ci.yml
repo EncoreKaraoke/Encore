@@ -151,6 +151,31 @@ jobs:
           path: core/tests/playwright/.artifacts/
           retention-days: 3
 
+  # Advisory, so not in core-gate: the built CSS against Chrome 111 and the TV denylist (ENC-FND-010, docs/FRONTEND.md).
+  css-baseline:
+    name: css-baseline
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-host-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      # The report is in the log and the run summary; a finding marks this step, not the PR.
+      - run: bun run css:baseline
+        continue-on-error: true
+
   # Each of the three passes, or all three were skipped by the path filter.
   core-gate:
     name: core-gate
