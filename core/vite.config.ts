@@ -23,6 +23,8 @@ export default defineConfig(({ command }) => ({
 	// svelte-adapter-bun re-bundles with its own rolldown call whose externals ignore this config, so
 	// `/^bun:/` is added there by patches/svelte-adapter-bun@1.0.1.patch.
 	ssr: { external: ['bun:sqlite'] },
+	// The dev fixture door (D-32) is compiled in only here; CI checks the default build carries no `/api/dev/`.
+	define: { __ENCORE_FIXTURES__: JSON.stringify(command === 'serve' || process.env.ENCORE_FIXTURES === '1') },
 	// Chrome 111 is the Android TV WebView floor (DS-04); newer CSS such as nesting is lowered at build (DS-15).
 	css: {
 		transformer: 'lightningcss',

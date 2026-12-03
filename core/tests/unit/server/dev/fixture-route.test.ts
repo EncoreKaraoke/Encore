@@ -1,0 +1,295 @@
+// The dev fixture door (D-32, TVS-40): POST /api/dev/fixture and the ?at= / ?state= loader.
+import { afterEach, describe, expect, test } from 'bun:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import type { RequestEvent } from '@sveltejs/kit';
+import { at } from '$test';
+import { currentFixture, handleFixture, isLoopbackAddress } from '$lib/server/dev/fixture-route';
+import {
+	buildFixture,
+	LONG63,
+	parseFixtureRequest,
+	reactionBursts,
+	STRESS_NAMES,
+	type FixtureRequest
+} from '$lib/server/dev/fixtures';
+
+const FIXTURES = at('tests/fixtures/party');
+const T = Date.parse('2026-12-05T22:40:00Z');
+const moment = (name: string) => JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8')).snapshot;
+const req = (r: Partial<FixtureRequest> & Pick<FixtureRequest, 'at'>): FixtureRequest => ({
+	states: [],
+	overrides: {},
+	...r
+});
+const points = (s: string) => [...s].map((c) => c.codePointAt(0));
+
+interface Sent {
+	topic: string;
+	frame: { t: string; room?: unknown };
+}
+function event(path: string, opts: { method?: string; body?: unknown; from?: string; sent?: Sent[] } = {}) {
+	const url = new URL(`http://127.0.0.1:5173${path}`);
+	const request = new Request(url, {
+		method: opts.method ?? 'GET',
+		headers: { 'content-type': 'application/json' },
+		...(opts.body === undefined ? {} : { body: JSON.stringify(opts.body) })
+	});
+	const server = { publish: (topic: string, data: string) => opts.sent?.push({ topic, frame: JSON.parse(data) }) };
+	return {
+		url,
+		request,
+		getClientAddress: () => opts.from ?? '127.0.0.1',
+		platform: opts.sent ? { server } : undefined
+	} as unknown as RequestEvent;
+}
+
+const env = process.env.ENCORE_FIXTURES;
+afterEach(() => {
+	if (env === undefined) delete process.env.ENCORE_FIXTURES;
+	else process.env.ENCORE_FIXTURES = env;
+});
+const on = () => (process.env.ENCORE_FIXTURES = '1');
+
+describe('the door (D-32)', () => {
+	test('without ENCORE_FIXTURES=1 the endpoint is 404 and a page ?at= loads nothing', async () => {
+		delete process.env.ENCORE_FIXTURES;
+		const res = await handleFixture(event('/api/dev/fixture', { method: 'POST', body: { at: 'theo' } }));
+		expect(res?.status).toBe(404);
+		expect(await res?.json()).toMatchObject({ ok: false, code: 'not_found' });
+		expect(await handleFixture(event('/?at=theo'))).toBeNull();
+	});
+
+	test('from a non-loopback address the endpoint is 403 and a page ?at= loads nothing', async () => {
+		on();
+		for (const from of ['192.168.1.20', '10.0.0.5', '::ffff:192.168.1.20', 'fe80::1']) {
+			const res = await handleFixture(event('/api/dev/fixture', { method: 'POST', body: { at: 'theo' }, from }));
+			expect(res?.status).toBe(403);
+			expect(await res?.json()).toMatchObject({ ok: false, code: 'forbidden' });
+		}
+		const before = currentFixture();
+		expect(await handleFixture(event('/?at=doors', { from: '192.168.1.20' }))).toBeNull();
+		expect(currentFixture()).toBe(before);
+	});
+
+	test('loopback: POST loads the moment and pushes one snapshot to the room topic', async () => {
+		on();
+		const sent: Sent[] = [];
+		const res = await handleFixture(event('/api/dev/fixture', { method: 'POST', body: { at: 'jo' }, sent }));
+		expect(res?.status).toBe(200);
+		expect(await res?.json()).toMatchObject({ ok: true, data: {} });
+		expect(currentFixture()?.snapshot).toEqual(moment('jo'));
+		expect(sent).toHaveLength(1);
+		expect(sent[0]!.topic).toStartWith('room:');
+		expect(sent[0]!.frame).toMatchObject({ t: 'snapshot', room: moment('jo') });
+	});
+
+	test('given ENCORE_FIXTURES=1 on loopback, when /?at=theo loads, then the room matches the theo fixture', async () => {
+		on();
+		expect(await handleFixture(event('/?at=theo'))).toBeNull(); // the page then renders as normal
+		expect(currentFixture()?.snapshot).toEqual(moment('theo'));
+	});
+
+	test('unknown names and values are refused with bad_request naming the field', async () => {
+		on();
+		const cases: [unknown, string][] = [
+			[{ at: 'midnight' }, 'at'],
+			[{ at: 'theo', state: 'T-99/nope' }, 'state'],
+			[{ at: 'theo', overrides: { people: '7' } }, 'people'],
+			[{ at: 'theo', overrides: { volume: '11' } }, 'volume'],
+			[{ at: 'theo', overrides: [] }, 'overrides'],
+			[null, 'at']
+		];
+		for (const [body, field] of cases) {
+			const res = await handleFixture(event('/api/dev/fixture', { method: 'POST', body }));
+			expect(res?.status).toBe(400);
+			expect(await res?.json()).toEqual({ ok: false, code: 'bad_request', retryable: false, detail: { field } });
+		}
+		expect((await handleFixture(event('/?at=theo&line=7')))?.status).toBe(400);
+		expect((await handleFixture(event('/api/dev/fixture')))?.status).toBe(404); // POST only
+	});
+
+	test('pages without ?at= and other routes are left alone', async () => {
+		on();
+		expect(await handleFixture(event('/queue'))).toBeNull();
+		expect(await handleFixture(event('/api/library'))).toBeNull();
+	});
+
+	test('isLoopbackAddress takes 127/8 and ::1 only', () => {
+		for (const a of ['127.0.0.1', '127.9.9.9', '::1', '::ffff:127.0.0.1']) expect(isLoopbackAddress(a)).toBe(true);
+		for (const a of ['0.0.0.0', '192.168.1.2', '::', '::ffff:10.0.0.1', '127.0.0.1.evil', '']) {
+			expect(isLoopbackAddress(a)).toBe(false);
+		}
+	});
+});
+
+describe('production builds and binds (D-32)', () => {
+	test('the hook imports the door only behind the build-time flag the default build sets false', () => {
+		const hooks = readFileSync(at('src/hooks.server.ts'), 'utf8');
+		expect(hooks).toMatch(/__ENCORE_FIXTURES__\s*\?\s*await import\('\$lib\/server\/dev\/fixture-route'\)\s*:\s*null/);
+		expect(hooks).not.toContain('/api/dev/');
+		const vite = readFileSync(at('vite.config.ts'), 'utf8');
+		expect(vite).toContain(
+			"__ENCORE_FIXTURES__: JSON.stringify(command === 'serve' || process.env.ENCORE_FIXTURES === '1')"
+		);
+	});
+
+	test('the dev modules open no listener of their own', () => {
+		const dir = at('src/lib/server/dev');
+		for (const f of readdirSync(dir)) {
+			const src = readFileSync(join(dir, f), 'utf8');
+			expect(src).not.toMatch(/Bun\.serve|\.listen\(|createServer|node:(net|dgram|http|https)\b/);
+		}
+	});
+});
+
+describe('moments (01 §7.1)', () => {
+	test('every moment loads as its fixture, apart from the two documented adjustments', () => {
+		for (const name of ['doors', 'theo', 'jo', 'duet', 'late', 'packed', 'crowd3', 'crowd8', 'crowd13', 'crowd20']) {
+			const r = parseFixtureRequest(name, undefined, undefined);
+			expect(r.ok).toBe(true);
+			if (r.ok) expect(buildFixture(r.value, T).snapshot).toEqual(moment(name));
+		}
+	});
+
+	test('arrive is before joining: me is null for G-01 to G-04', () => {
+		expect(buildFixture(req({ at: 'arrive' }), T).snapshot.me).toBeNull();
+	});
+
+	test("finale carries the night's end totals: 10 songs, 7 singers, 56 cheers from 8 people, as party.js recap()", () => {
+		const recap = buildFixture(req({ at: 'finale' }), T).snapshot.recap;
+		expect(recap).toMatchObject({ songs: 10, singers: 7, people: 8, cheers: 56 });
+		const sandbox = { window: {} as Record<string, any>, location: { search: '?at=finale' } };
+		runInNewContext(readFileSync(join(FIXTURES, 'source', 'party.js'), 'utf8'), sandbox);
+		const P = sandbox.window.ENC_PARTY;
+		const party = P.recap('finale', P.at('finale').now);
+		expect(recap).toMatchObject({
+			songs: party.songs,
+			singers: party.singers,
+			people: party.people,
+			cheers: party.cheers
+		});
+		expect(recap.firsts.map((f) => f.singerId)).toEqual(party.firsts);
+		expect(recap.loud?.cheers).toBe(party.loud.cheers);
+	});
+});
+
+describe('TVS-40 stress overrides', () => {
+	test('names=long63: one 63-character single-word name, then the stress names', () => {
+		expect([...LONG63]).toHaveLength(63);
+		expect(LONG63).not.toContain(' ');
+		const s = buildFixture(req({ at: 'theo', overrides: { names: 'long63' } }), T).snapshot;
+		expect(s.people[0]!.name).toBe(LONG63);
+		expect(s.people[0]!.firstName).toBe(LONG63);
+		const { emoji, rtl, combining } = STRESS_NAMES;
+		const rest = s.people.slice(1).map((p) => p.name);
+		expect(rest).toEqual([...emoji, ...rtl, ...combining].slice(0, rest.length));
+		const me = s.people.find((p) => p.id === s.me?.singerId);
+		expect(s.me?.name).toBe(me!.name);
+	});
+
+	test('names=short1, emoji, rtl and combining carry the TVS-40 data, checked by code point', () => {
+		const names = (n: 'short1' | 'emoji' | 'rtl' | 'combining') =>
+			buildFixture(req({ at: 'theo', overrides: { names: n } }), T).snapshot.people.map((p) => p.name);
+		expect(names('short1').slice(0, 3)).toEqual(['A', 'B', 'C']);
+		expect(names('emoji').slice(0, 3)).toEqual(STRESS_NAMES.emoji);
+		expect(names('rtl').slice(0, 3)).toEqual(STRESS_NAMES.rtl);
+		expect(names('combining').slice(0, 2)).toEqual(STRESS_NAMES.combining);
+		const [mic, zoe, zwj] = STRESS_NAMES.emoji;
+		expect(points(mic!)).toEqual([0x1f3a4, 0x4d, 0x69, 0x61]);
+		expect(points(zoe!)).toEqual([0x5a, 0x6f, 0xeb, 0x20, 0x1f3b6]);
+		expect(points(zwj!)).toEqual([0x1f469, 0x200d, 0x1f3a4]);
+		expect(points(STRESS_NAMES.rtl[0]!)).toEqual([0x633, 0x627, 0x631, 0x629]);
+		expect(points(STRESS_NAMES.rtl[1]!)).toEqual([0x5e0, 0x5d5, 0x5e2, 0x5d4]);
+		expect(points(STRESS_NAMES.combining[0]!)).toEqual([0x5a, 0x6f, 0x65, 0x308]);
+		expect(points(STRESS_NAMES.combining[1]!).slice(-4)).toEqual([0x65, 0x302, 0x303, 0x6e]);
+	});
+
+	test('line=200: 200 queued turns, unique ids, places 1 to 200, every song and singer in the snapshot', () => {
+		const s = buildFixture(req({ at: 'theo', overrides: { line: '200' } }), T).snapshot;
+		expect(s.turns).toHaveLength(200);
+		expect(new Set(s.turns.map((t) => t.id)).size).toBe(200);
+		expect(s.turns.map((t) => t.place)).toEqual(Array.from({ length: 200 }, (_, i) => i + 1));
+		const songs = new Set(s.songs.map((x) => x.id));
+		const people = new Set(s.people.map((p) => p.id));
+		for (const t of s.turns) {
+			expect(songs.has(t.songId)).toBe(true);
+			expect(people.has(t.singer.singerId)).toBe(true);
+		}
+		expect(s.turns.slice(0, moment('theo').turns.length)).toEqual(moment('theo').turns);
+		expect(buildFixture(req({ at: 'doors', overrides: { line: '10' } }), T).snapshot.turns).toHaveLength(10);
+		expect(buildFixture(req({ at: 'theo', overrides: { line: '0' } }), T).snapshot.turns).toEqual([]);
+	});
+
+	test('reactions=30: 30 bursts a second from people here who are not singing, spread over the second', () => {
+		const room = buildFixture(req({ at: 'theo', overrides: { reactions: '30' } }), T);
+		expect(room.reactionsPerSec).toBe(30);
+		expect(room.snapshot.cheers.recent.length).toBeLessThanOrEqual(8);
+		const bursts = reactionBursts(room.snapshot, 30, T);
+		expect(bursts).toHaveLength(30);
+		const singing = room.snapshot.now!.singer.singerId;
+		const here = new Set(room.snapshot.people.filter((p) => p.here).map((p) => p.id));
+		for (const b of bursts) {
+			expect(b.by.singerId).not.toBe(singing);
+			expect(here.has(b.by.singerId)).toBe(true);
+			expect(['clap', 'love', 'fire', 'star', 'again']).toContain(b.kind);
+			const ms = Date.parse(b.at) - T;
+			expect(ms >= 0 && ms < 1000).toBe(true);
+		}
+		expect(buildFixture(req({ at: 'theo', overrides: { reactions: '0' } }), T).reactionsPerSec).toBe(0);
+	});
+
+	test('people=50 and people=0', () => {
+		const s = buildFixture(req({ at: 'theo', overrides: { people: '50' } }), T).snapshot;
+		expect(s.people).toHaveLength(50);
+		expect(new Set(s.people.map((p) => p.id)).size).toBe(50);
+		expect(buildFixture(req({ at: 'theo', overrides: { people: '0' } }), T).snapshot.people).toEqual([]);
+	});
+});
+
+describe('client and admin overrides and states', () => {
+	test('host=alex / none / me set the host, the isHost flags and my capabilities', () => {
+		const alex = buildFixture(req({ at: 'theo', overrides: { host: 'alex' } }), T).snapshot;
+		expect(alex.room.host?.by.singerId).toBe('alex');
+		expect(alex.people.filter((p) => p.isHost).map((p) => p.id)).toEqual(['alex']);
+		const none = buildFixture(req({ at: 'duet', overrides: { host: 'none' } }), T).snapshot;
+		expect(none.room.host).toBeNull();
+		expect(Object.values(none.me!.capabilities).every((c) => c === 'yes')).toBe(true);
+		const me = buildFixture(req({ at: 'theo', overrides: { host: 'me' } }), T).snapshot;
+		expect(me.room.host?.by.singerId).toBe(me.me!.singerId);
+		expect(me.me!.isHost).toBe(true);
+	});
+
+	test('lock-all (and its two other spellings) locks every control for me', () => {
+		for (const state of ['lock-all', 'locked-all', 'lockall']) {
+			const r = parseFixtureRequest('theo', state, undefined);
+			expect(r.ok).toBe(true);
+			if (!r.ok) continue;
+			const s = buildFixture(r.value, T).snapshot;
+			expect(s.room.host).toMatchObject({ by: { singerId: 'alex' }, all: true });
+			expect(Object.values(s.me!.capabilities).every((c) => c === 'locked')).toBe(true);
+		}
+	});
+
+	test('maker=off holds songs being made; storage=low adds its warning; offline=1 marks the run', () => {
+		const r = buildFixture(req({ at: 'theo', overrides: { maker: 'off', storage: 'low', offline: '1' } }), T);
+		expect(r.snapshot.room.boxWarnings?.map((w) => w.id)).toEqual(['maker', 'storage']);
+		expect(r.snapshot.turns.some((t) => t.status === 'preparing')).toBe(false);
+		expect(r.offline).toBe(true);
+	});
+
+	test('paused and idle', () => {
+		const paused = buildFixture(req({ at: 'theo', states: ['paused'] }), T).snapshot;
+		expect(paused.now).toMatchObject({ state: 'paused', pausedBy: { singerId: 'alex' } });
+		const idle = buildFixture(req({ at: 'theo', states: ['idle'] }), T).snapshot;
+		expect(idle.now).toBeNull();
+		expect(idle.turns).toEqual([]);
+	});
+
+	test('?state= names combine with commas, applied in order', () => {
+		const r = parseFixtureRequest('theo', 'paused,lockall', { phase: 'late' });
+		expect(r.ok && r.value.states).toEqual(['paused', 'lockall']);
+		if (r.ok) expect(buildFixture(r.value, T).snapshot.room.phase).toBe('late');
+	});
+});

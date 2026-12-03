@@ -1,0 +1,78 @@
+// The dev fixture door (D-32): `POST /api/dev/fixture` and the `?at=` / `?state=` loader on every page. Only a
+// build made with ENCORE_FIXTURES=1 contains this module (hooks.server.ts); at run time it also needs
+// ENCORE_FIXTURES=1 and a loopback caller. It opens no socket of its own: it answers on the server's listener.
+
+import { json, type RequestEvent } from '@sveltejs/kit';
+import type { ApiError, ApiOk, ErrorCode } from '$lib/contract';
+import { broadcastTopicFor } from '$lib/server/realtime/room-scope';
+import { getApp } from '$lib/server/app';
+import { buildFixture, parseFixtureRequest, reactionBursts, type FixtureRoom } from './fixtures';
+import { isOverrideKey } from './fixture-registry';
+
+export const FIXTURE_PATH = '/api/dev/fixture';
+
+type Publisher = { publish(topic: string, data: string): unknown };
+
+const EPOCH = crypto.randomUUID();
+let rev = 0;
+let current: FixtureRoom | null = null;
+let ticker: ReturnType<typeof setInterval> | null = null;
+
+/** The room the last load made, for tests and the later D-items that serve it. */
+export const currentFixture = (): FixtureRoom | null => current;
+
+export const fixturesOn = (): boolean => process.env.ENCORE_FIXTURES === '1';
+
+/** A peer on this machine: 127.0.0.0/8 or ::1, in either IPv6 spelling. */
+export function isLoopbackAddress(address: string): boolean {
+	const a = address.toLowerCase();
+	return a === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(a) || /^::ffff:127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(a);
+}
+
+const refuse = (status: number, code: ErrorCode, detail?: Record<string, string>) =>
+	json({ ok: false, code, retryable: false, ...(detail ? { detail } : {}) } satisfies ApiError, { status });
+
+/** Answers the fixture endpoint, or loads a page's `?at=`; null lets the request go on as normal. */
+export async function handleFixture(event: RequestEvent): Promise<Response | null> {
+	const { url, request } = event;
+	const endpoint = url.pathname === FIXTURE_PATH;
+	if (!endpoint && !(request.method === 'GET' && url.searchParams.has('at'))) return null;
+	if (!fixturesOn()) return endpoint ? refuse(404, 'not_found') : null;
+	if (!isLoopbackAddress(event.getClientAddress())) return endpoint ? refuse(403, 'forbidden') : null;
+
+	let parsed;
+	if (endpoint) {
+		if (request.method !== 'POST') return refuse(404, 'not_found');
+		const body: unknown = await request.json().catch(() => null);
+		const isObject = body !== null && typeof body === 'object' && !Array.isArray(body);
+		const b = (isObject ? body : {}) as Record<string, unknown>;
+		parsed = parseFixtureRequest(b.at, b.state, b.overrides);
+	} else {
+		const q = url.searchParams;
+		const overrides = Object.fromEntries([...q].filter(([k]) => isOverrideKey(k)));
+		parsed = parseFixtureRequest(q.get('at'), q.get('state') ?? undefined, overrides);
+	}
+	if (!parsed.ok) return refuse(400, 'bad_request', { field: parsed.field });
+
+	load(buildFixture(parsed.value, Date.now()), (event.platform as { server?: Publisher } | undefined)?.server);
+	return endpoint ? json({ ok: true, rev, data: {} } satisfies ApiOk<Record<string, never>>) : null;
+}
+
+/** Holds the room and sends its snapshot to every socket of the served room (phones and TVs alike). */
+function load(room: FixtureRoom, server: Publisher | undefined): void {
+	current = room;
+	rev += 1;
+	if (ticker) clearInterval(ticker);
+	ticker = null;
+	if (!server) return;
+	const topic = broadcastTopicFor(getApp().activeRoomId);
+	server.publish(topic, JSON.stringify({ t: 'snapshot', epoch: EPOCH, rev, room: room.snapshot }));
+	if (!room.reactionsPerSec) return;
+	ticker = setInterval(() => {
+		const recent = reactionBursts(room.snapshot, room.reactionsPerSec, Date.now());
+		rev += 1;
+		const cheers = { ...room.snapshot.cheers, recent: recent.slice(-8) };
+		server.publish(topic, JSON.stringify({ t: 'delta', epoch: EPOCH, rev, d: [{ type: 'cheers', ...cheers }] }));
+	}, 1000);
+	ticker.unref?.();
+}

@@ -1,0 +1,261 @@
+// Builds a fixture room (D-32): a party.js moment from tests/fixtures/party, then each `?state=` name and override
+// in order (01 §7.1). Pure apart from reading the fixture file; the route in fixture-route.ts holds the result.
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+	canRoom,
+	ROOM_CONTROLS,
+	type HostState,
+	type MeView,
+	type Person,
+	type ReactionBurst,
+	type RecapTotals,
+	type RoomSnapshot,
+	type Turn
+} from '$lib/contract';
+import {
+	isMoment,
+	isOverrideKey,
+	isStateName,
+	OVERRIDES,
+	STATES,
+	type Moment,
+	type OverrideKey,
+	type Overrides
+} from './fixture-registry';
+
+// shortcut: tests/fixtures/party (ENC-FND-004) keys a person by `id` and carries a partial `room`; the loader
+// passes the moment through as written until the snapshot's own D-items fill those in.
+export type FixturePerson = Omit<Person, 'singerId'> & { id: string };
+export type FixtureSnapshot = Omit<RoomSnapshot, 'room' | 'me' | 'people'> & {
+	room: Record<string, unknown> & { host: HostState | null; boxWarnings?: { id: string; key: string }[] };
+	me: MeView | null;
+	people: FixturePerson[];
+};
+
+export interface FixtureRequest {
+	at: Moment;
+	states: (keyof typeof STATES)[];
+	overrides: Overrides;
+}
+
+export interface FixtureRoom {
+	snapshot: FixtureSnapshot;
+	/** Cheer bursts per second the server generates for the run (TVS-40 `reactions=`). */
+	reactionsPerSec: number;
+	offline: boolean;
+}
+
+export type Parsed<T> = { ok: true; value: T } | { ok: false; field: string };
+
+const FIXTURE_DIR = join('tests', 'fixtures', 'party');
+
+/** Validates a request against the registry; every unknown name or value is refused, naming its field. */
+export function parseFixtureRequest(at: unknown, state: unknown, overrides: unknown): Parsed<FixtureRequest> {
+	if (!isMoment(at)) return { ok: false, field: 'at' };
+	if (state !== undefined && typeof state !== 'string') return { ok: false, field: 'state' };
+	const states = state ? state.split(',').map((s) => s.trim()) : [];
+	if (!states.every(isStateName)) return { ok: false, field: 'state' };
+	if (overrides !== undefined && (overrides === null || typeof overrides !== 'object' || Array.isArray(overrides)))
+		return { ok: false, field: 'overrides' };
+	const out: Overrides = {};
+	for (const [key, value] of Object.entries((overrides ?? {}) as Record<string, unknown>)) {
+		if (!isOverrideKey(key)) return { ok: false, field: key };
+		if (!(OVERRIDES[key] as readonly unknown[]).includes(value)) return { ok: false, field: key };
+		(out as Record<OverrideKey, unknown>)[key] = value;
+	}
+	return { ok: true, value: { at, states: states as (keyof typeof STATES)[], overrides: out } };
+}
+
+export function readMoment(at: Moment): FixtureSnapshot {
+	const file = JSON.parse(readFileSync(join(process.cwd(), FIXTURE_DIR, `${at}.json`), 'utf8')) as {
+		snapshot: FixtureSnapshot;
+		sung: { singer: { singerId: string }; partner: { singerId: string } | null }[];
+	};
+	const snapshot = file.snapshot;
+	// The join screens at `arrive` (G-01 to G-04) are seen before joining, so nobody is "me" yet.
+	if (at === 'arrive') snapshot.me = null;
+	// T-11, T-12, G-24 and S-07 read the night's end totals, after Valerie (01 §7.1; the fixture holds the 9 so far).
+	if (at === 'finale' && snapshot.now) snapshot.recap = withLastSong(snapshot.recap, file.sung, snapshot.now);
+	return snapshot;
+}
+
+/** How many people cheered Valerie by its end: party.js `finale.now.cheers`. */
+const FINALE_LAST_SONG_CHEERS = 7;
+
+/** party.js `recap('finale', now)`: the moment's recap with the song on stage added, by `recapOf()`'s rules. */
+function withLastSong(
+	before: RecapTotals,
+	sung: { singer: { singerId: string }; partner: { singerId: string } | null }[],
+	now: NonNullable<FixtureSnapshot['now']>
+): RecapTotals {
+	const cheers = FINALE_LAST_SONG_CHEERS;
+	const who = new Set([...sung, now].flatMap((e) => [e.singer.singerId, ...(e.partner ? [e.partner.singerId] : [])]));
+	const last = { turnId: now.turnId, songId: now.songId, singer: now.singer, cheers };
+	return {
+		...before,
+		songs: before.songs + 1,
+		singers: who.size,
+		cheers: before.cheers + cheers,
+		loud: !before.loud || cheers > before.loud.cheers ? last : before.loud,
+		duets: now.partner ? [...before.duets, { ...last, partner: now.partner }] : before.duets,
+		// party.js: Sam and Ruth are new this time.
+		firsts: ['sam', 'ruth'].filter((x) => who.has(x)).map((singerId) => ({ singerId }))
+	};
+}
+
+export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
+	const room: FixtureRoom = { snapshot: readMoment(req.at), reactionsPerSec: 0, offline: false };
+	const s = room.snapshot;
+	for (const name of req.states) applyState(s, STATES[name], nowMs);
+	const o = req.overrides;
+	if (o.phase) s.room.phase = o.phase;
+	if (o.people) setPeople(s, Number(o.people));
+	if (o.names) setNames(s, NAME_SETS[o.names]);
+	if (o.line) setLine(s, Number(o.line));
+	if (o.host) setHost(s, o.host === 'none' ? null : o.host === 'me' ? (s.me?.singerId ?? null) : 'alex', nowMs);
+	if (o.maker) holdMaker(s);
+	if (o.storage) addWarning(s, { id: 'storage', key: 'box.storage' });
+	if (o.offline) room.offline = true;
+	if (o.reactions) {
+		room.reactionsPerSec = Number(o.reactions);
+		s.cheers.recent = reactionBursts(s, room.reactionsPerSec, nowMs).slice(-8);
+	}
+	return room;
+}
+
+function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATES], nowMs: number): void {
+	if (name === 'paused' && s.now) Object.assign(s.now, { state: 'paused', pausedBy: { singerId: 'alex' } });
+	if (name === 'idle') {
+		s.now = null;
+		s.turns = [];
+	}
+	if (name === 'lock-all') setHost(s, 'alex', nowMs, { locks: [...ROOM_CONTROLS], all: true });
+}
+
+/** TVS-40 `names=`: the stress names, given to the people in order. */
+export const LONG63 = 'Maximilianaroseannabellegwendolynchristabelseraphinaoctaviaxxxx';
+const cp = (...points: number[]) => String.fromCodePoint(...points);
+const EMOJI = [`${cp(0x1f3a4)}Mia`, `Zo${cp(0xeb)} ${cp(0x1f3b6)}`, cp(0x1f469, 0x200d, 0x1f3a4)];
+const RTL = [cp(0x633, 0x627, 0x631, 0x629), cp(0x5e0, 0x5d5, 0x5e2, 0x5d4), 'Sam'];
+// Combining marks, never the precomposed letters: "Zoe" + U+0308, "Nguye" + U+0302 + U+0303 + "n".
+const COMBINING = [`Zoe${cp(0x308)}`, `Nguye${cp(0x302, 0x303)}n`];
+export const STRESS_NAMES = { emoji: EMOJI, rtl: RTL, combining: COMBINING };
+const NAME_SETS: Record<NonNullable<Overrides['names']>, (i: number) => string> = {
+	short1: (i) => String.fromCharCode(65 + (i % 26)),
+	long63: (i) => (i === 0 ? LONG63 : [...EMOJI, ...RTL, ...COMBINING][(i - 1) % 8]!),
+	emoji: (i) => EMOJI[i % EMOJI.length]!,
+	rtl: (i) => RTL[i % RTL.length]!,
+	combining: (i) => COMBINING[i % COMBINING.length]!
+};
+
+function setNames(s: FixtureSnapshot, nameAt: (i: number) => string): void {
+	s.people.forEach((p, i) => {
+		p.name = p.firstName = nameAt(i);
+		if (s.me?.singerId === p.id) s.me.name = p.name;
+	});
+}
+
+/** TVS-40 `people=`: the moment's people first, then generated guests, all here. */
+function setPeople(s: FixtureSnapshot, n: number): void {
+	const people = s.people.slice(0, n);
+	for (let i = people.length; i < n; i++) {
+		const name = `Guest ${i + 1}`;
+		people.push({
+			id: `stress-${i + 1}`,
+			name,
+			firstName: name,
+			slot: ((i % 10) + 1) as Person['slot'],
+			here: true,
+			away: false,
+			isHost: false,
+			joinedAt: '2026-12-05T20:00:00.000Z',
+			sungTonight: 0
+		});
+	}
+	s.people = people;
+}
+
+const STRESS_SONG = {
+	id: 'stress-song',
+	title: 'Stress Song',
+	artist: 'Fixture',
+	durationSec: 200,
+	state: 'ready',
+	duet: false,
+	hasGuide: true
+} as RoomSnapshot['songs'][number];
+
+/** TVS-40 `line=`: the moment's turns first, then generated ones over the people here and the moment's songs. */
+function setLine(s: FixtureSnapshot, n: number): void {
+	const turns = s.turns.slice(0, n);
+	if (turns.length < n && !s.songs.length) s.songs.push({ ...STRESS_SONG });
+	if (turns.length < n && !s.people.length) setPeople(s, 1);
+	const here = s.people.filter((p) => p.here).map((p) => p.id);
+	const pool = here.length ? here : s.people.map((p) => p.id);
+	for (let i = turns.length; i < n; i++) {
+		const singerId = pool[i % pool.length]!;
+		turns.push({
+			id: `turn-stress-${i + 1}`,
+			singer: { singerId },
+			partner: null,
+			duet: null,
+			songId: s.songs[i % s.songs.length]!.id,
+			status: 'queued',
+			place: i + 1,
+			etaMin: null,
+			mine: singerId === s.me?.singerId,
+			keyShift: 0,
+			guideLevel: 0.35,
+			ready: false,
+			retries: 0,
+			out: false,
+			round: 1
+		} satisfies Turn);
+	}
+	s.turns = turns;
+}
+
+/** Sets the host, every isHost flag and my capabilities, which canRoom() decides as the server would. */
+function setHost(
+	s: FixtureSnapshot,
+	singerId: string | null,
+	nowMs: number,
+	locks?: Pick<HostState, 'locks' | 'all'>
+): void {
+	s.room.host = singerId
+		? { by: { singerId }, since: '2026-12-05T22:35:00.000Z', locks: [], all: false, ...locks }
+		: null;
+	for (const p of s.people) p.isHost = p.id === singerId;
+	const me = s.me;
+	if (!me) return;
+	me.isHost = me.singerId === singerId;
+	me.capabilities = Object.fromEntries(
+		ROOM_CONTROLS.map((c) => [c, canRoom({ singerId: me.singerId }, { host: s.room.host }, c, nowMs)])
+	) as MeView['capabilities'];
+}
+
+function addWarning(s: FixtureSnapshot, w: { id: string; key: string }): void {
+	s.room.boxWarnings = [...(s.room.boxWarnings ?? []).filter((x) => x.id !== w.id), w];
+}
+
+/** `maker=off`: new songs can't be made, so turns still being prepared are held (D-12). */
+function holdMaker(s: FixtureSnapshot): void {
+	addWarning(s, { id: 'maker', key: 'box.maker' });
+	for (const t of s.turns) if (t.status === 'preparing') t.status = 'held';
+}
+
+const KINDS: ReactionBurst['kind'][] = ['clap', 'love', 'fire', 'star', 'again'];
+
+/** TVS-40 `reactions=`: one second of bursts from the people here who aren't singing, spread evenly. */
+export function reactionBursts(s: FixtureSnapshot, perSec: number, fromMs: number): ReactionBurst[] {
+	const singing = new Set([s.now?.singer.singerId, s.now?.partner?.singerId]);
+	const crowd = s.people.filter((p) => p.here && !singing.has(p.id));
+	if (!crowd.length) return [];
+	return Array.from({ length: perSec }, (_, i) => ({
+		kind: KINDS[i % KINDS.length]!,
+		by: { singerId: crowd[i % crowd.length]!.id },
+		at: new Date(fromMs + Math.floor((i * 1000) / perSec)).toISOString()
+	}));
+}
