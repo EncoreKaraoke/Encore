@@ -7,6 +7,7 @@ import { startCore, type Core } from '../playwright/world/core';
 import {
 	APP_TV_VIEWPORT,
 	SCREEN_MAX_DIFF,
+	SONG_CARD_MAX_DIFF,
 	VIEWPORTS,
 	appSkipReason,
 	hideDevChrome,
@@ -75,15 +76,26 @@ for (const pair of PAIRS) {
 			expect(await openProto(proto, pair, vp)).toEqual([]);
 			if (pair.mode === 'visual') {
 				// The prototype's screenshot, taken in this run, is the expected file (QA-04).
-				const name = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}.png`;
-				const expected = info.snapshotPath(name);
-				mkdirSync(dirname(expected), { recursive: true });
-				writeFileSync(expected, await proto.screenshot());
+				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}`;
+				const match = (name: string, expected: Buffer, actual: Buffer, maxDiffPixelRatio: number) => {
+					const path = info.snapshotPath(name);
+					mkdirSync(dirname(path), { recursive: true });
+					writeFileSync(path, expected);
+					expect(actual).toMatchSnapshot(name, { maxDiffPixelRatio, threshold: 0.1 });
+				};
 				const mask = (pair.mask ?? []).map((s) => page.locator(s));
-				expect(await page.screenshot({ mask })).toMatchSnapshot(name, {
-					maxDiffPixelRatio: SCREEN_MAX_DIFF,
-					threshold: 0.1
-				});
+				match(`${base}.png`, await proto.screenshot(), await page.screenshot({ mask }), SCREEN_MAX_DIFF);
+				// DL-BLD-10: song cards card by card, in order (the prototype's `.songcard`, the app's `[data-song-card]`).
+				const protoCards = proto.locator('.songcard:not(.ghost)');
+				const appCards = page.locator('[data-song-card]');
+				expect(await appCards.count()).toBe(await protoCards.count());
+				for (let i = 0; i < (await appCards.count()); i++)
+					match(
+						`${base}-card${i}.png`,
+						await protoCards.nth(i).screenshot(),
+						await appCards.nth(i).screenshot(),
+						SONG_CARD_MAX_DIFF
+					);
 			} else {
 				const map = PROTO_REGIONS[pair.screen];
 				expect(map, `no prototype region map for ${pair.screen}`).toBeTruthy();

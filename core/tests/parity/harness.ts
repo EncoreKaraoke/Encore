@@ -18,8 +18,9 @@ export const VIEWPORTS = {
 } as const;
 export const APP_TV_VIEWPORT = { width: 960, height: 540 };
 
-/** QA-04: a whole screen may differ in 1.0 % of pixels. Song cards (0.1 %, card by card) are ENC-DS-106's. */
+/** QA-04: a whole screen may differ in 1.0 % of pixels; a song card (C2), compared card by card, in 0.1 %. */
 export const SCREEN_MAX_DIFF = 0.01;
+export const SONG_CARD_MAX_DIFF = 0.001;
 
 /** One prototype-vs-app pair (QA-01). `proto` is relative to the pinned copy; `app` is null when 01 §2 names no route. */
 export interface Pair {
