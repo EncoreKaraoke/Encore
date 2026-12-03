@@ -106,7 +106,12 @@ test('Up next: the host sets it, and the copy shows who sings, the next turns an
 				const t = (a.effect as KeyframeEffect | null)?.target;
 				return t && (t.contains(g) || g.contains(t)) && a.effect!.getTiming().iterations !== Infinity;
 			});
-			await Promise.allSettled(settling.map((a) => a.finished));
+			const settled = Promise.allSettled(settling.map((a) => a.finished)).then(() => true);
+			const capped = new Promise<false>((r) => setTimeout(() => r(false), 15_000));
+			if (!(await Promise.race([settled, capped]))) {
+				const names = settling.filter((a) => a.playState === 'running').map((a) => (a as CSSAnimation).animationName);
+				throw new Error(`the picker's animations still run after 15 s: ${names.join(', ')}`);
+			}
 			const bs = [...g.querySelectorAll('button')];
 			const box = g.getBoundingClientRect();
 			return {

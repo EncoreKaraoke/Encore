@@ -15,12 +15,12 @@
 //   4. The clock cannot go backwards or past the end of the song. Both halves are the SAME drive, because they
 //      are two readings of one sampled series.
 //
-// WHY NO FAKE WORKER IN THREE OF THE FOUR. `queueCardKind` needs a live `media:status`, not a missing one, so a
-// cooking row is bought by processing a song with NOBODY to run the job: /api/process enqueues it, the server
-// publishes `status: 'queued'`, and the card reads "Making karaoke… 0%" indefinitely. That is both cheaper than
-// a worker and a better fixture — the row stays cooking for the whole test instead of racing it to ready. The
-// clock test is the one that needs a real worker, because only a READY song is promoted to playing.
-import { test, expect } from '../../world/fixtures';
+// WHY A WORKER THAT NEVER CLAIMS IN THREE OF THE FOUR. `queueCardKind` needs a live `media:status`, not a missing
+// one, so a cooking row is bought by processing a song nobody RUNS: the job stays queued and the card reads "Making
+// karaoke… 0%" for the whole test instead of racing it to ready. The worker must still be CONNECTED: with none, the
+// room's canMake goes false after MAKER_GRACE_MS (10 s) and Songs drops Sing, so a slow box's second Sing found no
+// button (#2217). The clock test needs a real worker, because only a READY song is promoted to playing.
+import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, openQueue, openSheet } from '../../world/actors';
@@ -31,6 +31,9 @@ import type { Page } from '@playwright/test';
  *  position exists. */
 const QUERY_A = 'caroline';
 const QUERY_B = 'believin';
+
+/** A connected worker that advertises and never accepts, so canMake holds and every queued song stays cooking. */
+const holdMaker = (world: World) => startFakeWorker(world, { claim: 'none' });
 
 /**
  * Queue a song that is NOT ready, through the sparkle. Deliberately not `SEL.addTurn`: that action is the
@@ -53,6 +56,7 @@ async function liveText(page: Page): Promise<string | null> {
 test('an unjoined phone gets the join landing, never an empty queue', async ({ world, browser }) => {
 	// A cooking row rather than nothing, so the room the unjoined visitor is lied TO about really has a queue —
 	// the defect was the route reporting its own empty store as an empty room.
+	await holdMaker(world);
 	const owner = await world.openPhone('P19Gate');
 	await singUnprocessed(owner, QUERY_A);
 	await openQueue(owner);
@@ -93,6 +97,7 @@ test('a cold load of /queue announces nothing, and another guest’s add still a
 	// confirmation"), so a room whose only turn is the reader's own is silent on a broken tree too — a version of
 	// this test that queued from the measuring phone PASSED against the defect. The reported repro was a room
 	// with hundreds of OTHER people's songs in it.
+	await holdMaker(world);
 	const other = await world.openPhone('P19Other');
 	await singUnprocessed(other, QUERY_A);
 	const phone = await world.openPhone('P19Live');
@@ -133,6 +138,7 @@ test('a cold load of /queue announces nothing, and another guest’s add still a
 });
 
 test('a cooking row carries a grip, and an arrow key on it moves the row', async ({ world }) => {
+	await holdMaker(world);
 	const phone = await world.openPhone('P19Grip');
 	// TWO cooking rows, and both from this phone so both are removable and neither is promoted: a processing
 	// entry is never `nextPlayable`, so an idle room leaves both in the queued list.
