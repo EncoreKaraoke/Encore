@@ -45,6 +45,8 @@ const SONG_INTRO_MS = DEFAULT_ROOM_SETTINGS.songIntroMs;
 
 interface Frame {
 	t: number;
+	/** The frame's own time (rAF's timestamp), which its computed styles are read at; `t` can run well behind it. */
+	frameT: number;
 	/** The layer's computed opacity; 1 or 0 for a card with no layer (main). */
 	layer: number;
 	shown: boolean;
@@ -60,9 +62,6 @@ interface Frame {
 	lyricsOpacity: number | null;
 	/** Which `.lyrics` element is on the page (a counter per new element), null with none: a change is a remount. */
 	reelNode: number | null;
-	/** The reel's arrival animation (`lyrics-arrive`): its `startTime` on the page's clock and its duration, ms. */
-	reelArriveStart: number | null;
-	reelArriveMs: number | null;
 	/** The deepest intersection, in px, of a card line's text with any lyric row's text, both visible (effective
 	 *  opacity over 0.05); 0 when none meet. Text boxes come from a Range over each row, so a full-width row's empty
 	 *  margins do not count, and every row is measured, not only the sung one. */
@@ -88,6 +87,18 @@ interface LayerFade {
 	shown: boolean;
 }
 
+/** A page timer no longer than the hold: when it was due, and when it really ran. */
+interface TimerFire {
+	due: number;
+	fired: number;
+}
+
+/** The reel's arrival animation (`lyrics-arrive`): its `startTime` on the page's clock and its duration, ms. */
+interface ReelArrival {
+	start: number;
+	ms: number;
+}
+
 /** One row per animation frame, from before the page's first script. Also stamps the HOLD'S END: every firing of a
  *  `setTimeout` whose delay is the room's intro hold, which is the page's own `interstitialTimer`; and every EXIT: the
  *  layer's opacity read the moment it drops `shown`, on the transition's own clock rather than a sampled frame. */
@@ -101,9 +112,13 @@ async function logFrames(tv: Page, holdMs = SONG_INTRO_MS): Promise<void> {
 			reelMounts: ReelMount[];
 			shows: number[];
 			layerFades: () => LayerFade[];
+			timerFires: TimerFire[];
+			reelArrivals: ReelArrival[];
 		};
 		w.handoffFrames = [];
 		w.holdEnds = [];
+		w.timerFires = [];
+		w.reelArrivals = [];
 		w.exits = [];
 		w.fadeOuts = [];
 		w.reelMounts = [];
@@ -170,9 +185,20 @@ async function logFrames(tv: Page, holdMs = SONG_INTRO_MS): Promise<void> {
 		);
 		let reelUp = false;
 		new MutationObserver(() => {
-			const up = !!document.querySelector('.lyrics');
-			if (up && !reelUp) w.reelMounts.push({ t: performance.now(), onFadeOut: inFadeOut });
-			reelUp = up;
+			const reel = document.querySelector('.lyrics');
+			if (reel && !reelUp) {
+				w.reelMounts.push({ t: performance.now(), onFadeOut: inFadeOut });
+				// Held from its mount, like the fades: the 120 ms arrival ran whole inside one frame gap on a busy runner,
+				// and a finished `backwards` animation is gone from getAnimations() by the next frame (#2209).
+				const a = reel
+					.getAnimations()
+					.find((x) => x instanceof CSSAnimation && x.animationName.endsWith('lyrics-arrive'));
+				a?.ready.then(
+					() => w.reelArrivals.push({ start: a.startTime as number, ms: Number(a.effect?.getTiming().duration) }),
+					() => {}
+				);
+			}
+			reelUp = !!reel;
 		}).observe(document, { subtree: true, childList: true });
 		new MutationObserver((records) => {
 			for (const r of records) {
@@ -184,14 +210,19 @@ async function logFrames(tv: Page, holdMs = SONG_INTRO_MS): Promise<void> {
 					w.exits.push({ t: performance.now(), opacity: Number(getComputedStyle(el).opacity) });
 			}
 		}).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+		// Every timer up to the hold's length also stamps when it was DUE: a stall can fire the lead timer late and the
+		// hold's on time, so fired times alone read the host as a shorter lead (#2209).
 		const set = window.setTimeout;
-		window.setTimeout = ((fn: TimerHandler, ms?: number, ...rest: unknown[]) =>
-			ms === hold && typeof fn === 'function'
-				? set(() => {
-						w.holdEnds.push(performance.now());
-						(fn as (...a: unknown[]) => void)(...rest);
-					}, ms)
-				: set(fn, ms, ...rest)) as typeof window.setTimeout;
+		window.setTimeout = ((fn: TimerHandler, ms?: number, ...rest: unknown[]) => {
+			if (typeof fn !== 'function' || typeof ms !== 'number' || ms <= 0 || ms > hold) return set(fn, ms, ...rest);
+			const due = performance.now() + ms;
+			return set(() => {
+				const fired = performance.now();
+				w.timerFires.push({ due, fired });
+				if (ms === hold) w.holdEnds.push(fired);
+				(fn as (...a: unknown[]) => void)(...rest);
+			}, ms);
+		}) as typeof window.setTimeout;
 		/** The product of `opacity` up the ancestor chain. */
 		const shownOpacity = (el: Element | null) => {
 			let o = 1;
@@ -214,7 +245,7 @@ async function logFrames(tv: Page, holdMs = SONG_INTRO_MS): Promise<void> {
 			return worst;
 		};
 		let reels = 0;
-		const tick = () => {
+		const tick = (frameT: number) => {
 			const layer = document.querySelector<HTMLElement>('.takeover-layer');
 			const card = document.querySelector<HTMLElement>('.state-next');
 			const nameEl = card?.querySelector<HTMLElement>('.up-name') ?? null;
@@ -223,6 +254,7 @@ async function logFrames(tv: Page, holdMs = SONG_INTRO_MS): Promise<void> {
 			keepFades(layer);
 			w.handoffFrames.push({
 				t: performance.now(),
+				frameT,
 				layer: layer ? Number(getComputedStyle(layer).opacity) : card ? 1 : 0,
 				shown: layer ? layer.classList.contains('shown') : !!card,
 				name: nameEl?.textContent?.trim() ?? null,
@@ -233,15 +265,6 @@ async function logFrames(tv: Page, holdMs = SONG_INTRO_MS): Promise<void> {
 				lyrics: !!document.querySelector('.lyrics .row'),
 				lyricsOpacity: reel ? Number(getComputedStyle(reel).opacity) : null,
 				reelNode: reel ? Number((reel.dataset.probeNode ??= String(++reels))) : null,
-				...(() => {
-					const a = reel
-						?.getAnimations()
-						.find((x) => x instanceof CSSAnimation && x.animationName.endsWith('lyrics-arrive'));
-					return {
-						reelArriveStart: (a?.startTime as number | null | undefined) ?? null,
-						reelArriveMs: a ? Number(a.effect?.getTiming().duration) : null
-					};
-				})(),
 				textOverlapPx: textOverlap(),
 				ariaHidden: layer?.getAttribute('aria-hidden') ?? null,
 				pointerEvents: layer ? getComputedStyle(layer).pointerEvents : null
@@ -255,6 +278,15 @@ async function logFrames(tv: Page, holdMs = SONG_INTRO_MS): Promise<void> {
 /** When the intro holds ended since `since` (performance.now() ms). */
 const holdEnds = (tv: Page, since: number) =>
 	tv.evaluate((s) => (window as unknown as { holdEnds: number[] }).holdEnds.filter((t) => t >= s), since);
+
+/** The page's timers that ran since `since`, and the reel arrivals that started since then. */
+const timerFires = (tv: Page, since: number) =>
+	tv.evaluate((s) => (window as unknown as { timerFires: TimerFire[] }).timerFires.filter((f) => f.fired >= s), since);
+const reelArrivals = (tv: Page, since: number) =>
+	tv.evaluate(
+		(s) => (window as unknown as { reelArrivals: ReelArrival[] }).reelArrivals.filter((a) => a.start >= s),
+		since
+	);
 
 /** The layer's exits since `since`: when it dropped `shown`, and its opacity at that moment. */
 const exits = (tv: Page, since: number) =>
@@ -389,7 +421,9 @@ test('the handoff card fades in and out at a skip and at a natural end, then the
 			reel: (await reelMounts(tv, t0))[0],
 			ran: (await layerFades(tv, t0)).find((f) => !f.shown),
 			in: (await layerFades(tv, t0)).find((f) => f.shown),
-			shownAt: (await shows(tv, t0))[0]
+			shownAt: (await shows(tv, t0))[0],
+			arrive: (await reelArrivals(tv, t0))[0],
+			timers: await timerFires(tv, t0)
 		};
 
 		// 2. A NATURAL END: Maya queues again, and Theo's 8 s song is sought near its end and ends by itself.
@@ -409,7 +443,9 @@ test('the handoff card fades in and out at a skip and at a natural end, then the
 			reel: (await reelMounts(tv, t0))[0],
 			ran: (await layerFades(tv, t0)).find((f) => !f.shown),
 			in: (await layerFades(tv, t0)).find((f) => f.shown),
-			shownAt: (await shows(tv, t0))[0]
+			shownAt: (await shows(tv, t0))[0],
+			arrive: (await reelArrivals(tv, t0))[0],
+			timers: await timerFires(tv, t0)
 		};
 
 		for (const [label, p] of Object.entries({ skip, natural })) {
@@ -467,9 +503,10 @@ test('the handoff card fades in and out at a skip and at a natural end, then the
 			const on = p.enter.find((f) => f.shown)!;
 			const end = label === 'skip' ? skipHoldEnd : naturalHoldEnd;
 			expect(end, `${label}: the hold never ended`).toBeDefined();
-			const arrive = p.after.find((f) => f.reelArriveStart !== null && f.reelArriveMs !== null);
+			const fade = label === 'skip' ? skipFade : naturalFade;
+			const arrive = fade.arrive;
 			expect(arrive, `${label}: the reel never ran its arrival`).toBeDefined();
-			const readableAt = arrive!.reelArriveStart! + 0.3425 * arrive!.reelArriveMs!;
+			const readableAt = arrive!.start + 0.3425 * arrive!.ms;
 			const sampled = p.after.find((f) => f.lyrics && (f.lyricsOpacity ?? 0) >= 0.5);
 			const gone = p.after.find((f) => f.layer <= 0.005);
 			const mounted = p.after.find((f) => f.lyrics);
@@ -477,17 +514,22 @@ test('the handoff card fades in and out at a skip and at a natural end, then the
 			const timeline = `card up 0, exit ${rel(p.after[0]?.t)}, card gone ${rel(gone?.t)}, reel mounted ${rel(mounted?.t)}, hold end ${rel(end)}, readable ${rel(readableAt)}, first sampled at 0.5 ${rel(sampled?.t)}`;
 			// Each wait for a rendered frame (fade-out start, its `transitionend`, the reel's arrival) is measured and taken
 			// off, leaving the page's own schedule: a median-frame allowance missed one 270 ms frame (#1116).
-			const fade = label === 'skip' ? skipFade : naturalFade;
 			expect(fade.ran, `${label}: the layer's fade-out never ran (${timeline})`).toBeDefined();
 			expect(fade.out, `${label}: the layer's fade-out never ended (${timeline})`).toBeDefined();
 			expect(fade.reel, `${label}: no reel mounted after the card (${timeline})`).toBeDefined();
 			const exit = label === 'skip' ? skipExit : naturalExit;
 			expect(exit, `${label}: the layer never dropped \`shown\``).toBeDefined();
+			// The timer that dropped `shown` is the last to run between the card coming up and the exit; how late it ran
+			// is the host's, not the page's. A page with no lead exits on the hold's own timer, and reads a lead of ~0.
+			const exitTimer = fade.timers.filter((f) => f.fired >= fade.shownAt! && f.fired <= exit!.t).at(-1);
+			const exitLate = exitTimer ? Math.max(0, exitTimer.fired - exitTimer.due) : 0;
+			const holdDue = fade.timers.find((f) => f.fired === end)?.due ?? end!;
 			const lags = [
+				exitLate,
 				fade.ran!.start - exit!.t,
 				fade.out! - (fade.ran!.start + fade.ran!.endTime),
 				// Trusts the reel's arrival to start on mount: a page that deferred it in JS would be counted as host wait.
-				arrive!.reelArriveStart! - fade.reel!.t
+				arrive!.start - fade.reel!.t
 			].map((l) => Math.max(0, l));
 			const hostMs = lags.reduce((a, b) => a + b, 0);
 			const lagNote = `host waits ${lags.map(Math.round).join('+')} ms`;
@@ -497,12 +539,12 @@ test('the handoff card fades in and out at a skip and at a natural end, then the
 			).toBeLessThanOrEqual(100);
 			// THE REGRESSION PINS for a late reel. A lead of `--motion-base` alone (250 ms) leaves the reel readable ~86 ms
 			// after the hold's end, inside the bound above, so these two hold the design itself.
-			// (a) The lead itself: from the layer dropping `shown` to the hold's end, both stamped by the page's own timers,
-			// so a busy host delays both alike. The design is `--motion-base` + `--motion-fast` (370 ms); 310 sits halfway
-			// to the 250 ms lead that let the reel come in late.
+			// (a) The lead itself: from the layer dropping `shown` to the hold's end, each read at its timer's DUE time,
+			// since a stall can delay one timer and not the other. The design is `--motion-base` + `--motion-fast`
+			// (370 ms); 310 sits halfway to the 250 ms lead that let the reel come in late.
 			expect(
-				Math.round(end! - exit!.t),
-				`${label}: the exit led the hold's end by this much (${timeline})`
+				Math.round(holdDue - (exit!.t - exitLate)),
+				`${label}: the exit led the hold's end by this much (${timeline}, exit timer ${Math.round(exitLate)} ms late)`
 			).toBeGreaterThanOrEqual(310);
 			// (b) The reel comes up as soon as the card has gone, in the hold's last moment, not only at the hold's end
 			// (mutant E3): in the task of the layer's own fade-out `transitionend`. Counting sampled frames between the two
@@ -513,10 +555,13 @@ test('the handoff card fades in and out at a skip and at a natural end, then the
 					`${label}: the reel mounted ${rel(fade.reel!.t)}, not on the card's fade-out ending at ${rel(fade.out)} (${timeline})`
 				).toBe(true);
 			expect(sampled, `${label}: no sampled frame showed the reel readable (${timeline})`).toBeDefined();
+			// The drawn frames agree with the reel's clock: none timed 50 ms past `readableAt` shows it below 0.5. Timing the
+			// first sampled frame instead measured a 560 ms gap with no frame at all on a busy runner (#2209).
+			const dim = p.after.filter((f) => f.frameT >= readableAt + 50 && f.lyrics && (f.lyricsOpacity ?? 0) < 0.5);
 			expect(
-				Math.round(sampled!.t - hostMs - end!),
-				`${label}: sampled readable far behind (${timeline}, ${lagNote})`
-			).toBeLessThanOrEqual(300);
+				dim.map((f) => rel(f.frameT)),
+				`${label}: frames drew the reel dim after it was readable (${timeline}, ${lagNote})`
+			).toEqual([]);
 		}
 	} finally {
 		await worker.stop();
