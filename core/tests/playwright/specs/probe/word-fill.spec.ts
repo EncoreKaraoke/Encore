@@ -88,25 +88,33 @@ test('P47 · half-way through a word the fill is half, a pause holds it, a seek 
 	await expect(activeWord(tv)).toContainText(held.word);
 	await expect.poll(() => fillOf(tv)).toBeCloseTo(0.75, 1);
 
+	// The fill is a sung copy of the word over it, clipped to the sung part; the word under it keeps the same edge and
+	// shadow as its neighbours, and no filter (#1775).
 	const paint = await activeWord(tv).evaluate((el) => {
 		const cs = getComputedStyle(el);
+		const after = getComputedStyle(el, '::after');
+		const next = el.parentElement?.querySelector('.word:not(.active):not(.done)');
+		const ns = next ? getComputedStyle(next) : null;
 		return {
-			image: cs.backgroundImage,
-			fill: cs.getPropertyValue('-webkit-text-fill-color'),
-			stroke: cs.getPropertyValue('-webkit-text-stroke-color')
+			copy: after.content,
+			clip: after.clipPath,
+			filter: cs.filter,
+			edge: [cs.getPropertyValue('-webkit-text-stroke-color'), cs.textShadow, cs.color],
+			neighbour: ns && [ns.getPropertyValue('-webkit-text-stroke-color'), ns.textShadow, ns.color]
 		};
 	});
-	expect(paint.image, 'the active word paints the fill').toContain('linear-gradient');
-	expect(paint.fill, 'the glyphs show the fill, not a flat colour').toBe('rgba(0, 0, 0, 0)');
-	expect(paint.stroke, 'the stroke gives way to the halo on the filling word').toBe('rgba(0, 0, 0, 0)');
-	// Only the active word carries the fill: every other word keeps its flat colour and its stroke.
+	expect(paint.copy, 'the active word paints a sung copy of itself').toBe(`"${held.word}"`);
+	expect(paint.clip, 'clipped to the sung part').toContain('inset(');
+	expect(paint.filter, 'no filter on the filling word').toBe('none');
+	if (paint.neighbour) expect(paint.edge, 'the same outline, shadow and ink as an unsung word').toEqual(paint.neighbour);
+	// Only the active word carries the fill: every other word has no `--p` and no copy.
 	const others = await tv.evaluate(() =>
-		[...document.querySelectorAll('.lyrics .word:not(.active)')].map((el) => {
-			const cs = getComputedStyle(el);
-			return { p: (el as HTMLElement).style.getPropertyValue('--p'), image: cs.backgroundImage };
-		})
+		[...document.querySelectorAll('.lyrics .word:not(.active)')].map((el) => ({
+			p: (el as HTMLElement).style.getPropertyValue('--p'),
+			copy: getComputedStyle(el, '::after').content
+		}))
 	);
-	expect(others.filter((o) => o.p !== '' || o.image !== 'none')).toEqual([]);
+	expect(others.filter((o) => o.p !== '' || o.copy !== 'none')).toEqual([]);
 });
 
 test('P47 · Reduce Motion keeps the flat word: no fill, the stroke and the colour as today', async ({ world }) => {
@@ -117,9 +125,13 @@ test('P47 · Reduce Motion keeps the flat word: no fill, the stroke and the colo
 	await expect(activeWord(tv)).toContainText(held.word);
 	const paint = await activeWord(tv).evaluate((el) => {
 		const cs = getComputedStyle(el);
-		return { image: cs.backgroundImage, color: cs.color, stroke: cs.getPropertyValue('-webkit-text-stroke-width') };
+		return {
+			copy: getComputedStyle(el, '::after').content,
+			color: cs.color,
+			stroke: cs.getPropertyValue('-webkit-text-stroke-width')
+		};
 	});
-	expect(paint.image).toBe('none');
+	expect(paint.copy).toBe('none');
 	expect(paint.color).not.toBe('rgba(0, 0, 0, 0)');
 	expect(paint.stroke).not.toBe('0px');
 });
@@ -139,9 +151,8 @@ async function sampleFinish(tv: Page, phone: Page, held: Word) {
 	await pausedInHeld(tv, phone, held);
 	await tv.evaluate((text) => {
 		const w = window as unknown as {
-			__frames: { done: boolean; ink: number; stroke: string; hue: string }[];
+			__frames: { done: boolean; ink: number; stroke: string; edge: string; hue: string }[];
 			__over: boolean;
-			__muddy?: number;
 		};
 		w.__frames = [];
 		w.__over = false;
@@ -152,22 +163,19 @@ async function sampleFinish(tv: Page, phone: Page, held: Word) {
 			);
 			if (el) {
 				const cs = getComputedStyle(el);
-				const fill = cs.getPropertyValue('-webkit-text-fill-color');
-				const clipped = cs.backgroundImage.includes('gradient') && alpha(fill) === 0;
+				const after = getComputedStyle(el, '::after');
+				const copy = after.content !== 'none';
 				w.__frames.push({
 					done: el.classList.contains('done'),
-					// What the glyphs show: the clipped fill while it paints, else their own ink.
-					ink: clipped ? 1 : alpha(fill),
+					// What the glyphs show: the sung copy while it paints, else their own ink.
+					ink: copy ? alpha(after.color) : alpha(cs.getPropertyValue('-webkit-text-fill-color')),
 					stroke: cs.getPropertyValue('-webkit-text-stroke-width'),
-					// The colour they show: the fill's sung stop while it paints, else their own (#1681).
-					hue: clipped ? (/rgba?\([^)]*\)/.exec(cs.backgroundImage)?.[0] ?? '') : cs.color
+					// The outline and shadow the word shows, which must not change at the hand-off (#1775).
+					edge: `${cs.getPropertyValue('-webkit-text-stroke-color')} | ${cs.textShadow} | ${cs.filter}`,
+					// The colour they show: the sung copy's while it paints, else their own (#1681).
+					hue: copy ? after.color : cs.color
 				});
 			}
-			// Any word filling must have no outline left over its fill, from its first frame: a fading one muddies it.
-			const muddy = [...document.querySelectorAll('.lyrics .row.current .word.active')].some(
-				(e) => alpha(getComputedStyle(e).getPropertyValue('-webkit-text-stroke-color')) > 0
-			);
-			if (muddy) w.__muddy = (w.__muddy ?? 0) + 1;
 			const sung = w.__frames.filter((f) => f.done).length;
 			if ((!el && sung > 0) || sung >= 30) w.__over = true;
 			else requestAnimationFrame(tick);
@@ -180,25 +188,23 @@ async function sampleFinish(tv: Page, phone: Page, held: Word) {
 		.toBe(true);
 	return tv.evaluate(() => {
 		const w = window as unknown as {
-			__frames: { done: boolean; ink: number; stroke: string; hue: string }[];
-			__muddy?: number;
+			__frames: { done: boolean; ink: number; stroke: string; edge: string; hue: string }[];
 		};
-		return { frames: w.__frames, muddy: w.__muddy ?? 0 };
+		return { frames: w.__frames };
 	});
 }
 
 // #1572: a finished word turned blank for a moment. Its fill went at once and its ink faded back in from transparent,
-// with the outline popping back in the same frame. The hand-off has to keep the glyphs lit and the outline steady,
-// and the next word must still start clean.
+// with the outline popping back in the same frame. #1775: the filling word wore a different edge, cross-faded at the
+// finish. The hand-off has to keep the glyphs lit and the outline and shadow exactly as they were.
 for (const motion of ['no-preference', 'reduce'] as const) {
 	test(`P47 · a finished word keeps its fill colour with no flash: lit ink, the same outline (${motion})`, async ({
 		world
 	}) => {
 		test.setTimeout(150_000);
 		const { phone, tv, held } = await stage(world, motion);
-		const { frames, muddy } = await sampleFinish(tv, phone, held);
-		// The flat word Reduce Motion keeps has its outline by design; a filling word has none from its first frame.
-		if (motion === 'no-preference') expect(muddy, 'frames where a filling word still showed an outline').toBe(0);
+		const { frames } = await sampleFinish(tv, phone, held);
+		expect([...new Set(frames.map((f) => f.edge))], 'the outline and shadow hold through the finish').toHaveLength(1);
 		expect(
 			frames.some((f) => !f.done),
 			'frames before the finish'

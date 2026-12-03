@@ -146,8 +146,8 @@ test('P38 · "Chorus" before each chorus, its rows in the room gold, the singer 
 		const row = document.querySelector('.lyrics .row.current')!;
 		const active = row.querySelector('.word.active');
 		const ahead = [...row.querySelectorAll('.word:not(.done):not(.active)')].at(-1);
-		// The active word FILLS (proposal 47): its sung part is the gradient's first stop, its glyph colour transparent.
-		const fill = active && getComputedStyle(active).backgroundImage.match(/(?:rgba?|color)\([^)]*\)/)?.[0];
+		// The active word FILLS (proposal 47): its sung part is the copy revealed over it (`::after`).
+		const fill = active && getComputedStyle(active, '::after').color;
 		return {
 			active: fill ?? null,
 			ahead: ahead && getComputedStyle(ahead).color
