@@ -89,6 +89,13 @@ colour with a name, reduced motion, the motion budget (phone 400 ms, TV 1.5 s, p
 picks the viewports and `setBigText(page, true)` for 130 %. `quality.spec.ts` runs it on the prototypes at `?at=theo`
 and on one fixture per check (`quality-fixtures.ts`).
 
+Every run that includes `parity` writes `core/parity-report/index.html` (QA-07): one section per pair and viewport,
+failing first, with each of its tests (prototype side, app side), the prototype and app screenshots, the diff image and
+the semantic diff. Playwright's comparator files (`-expected` is the prototype, `-actual` the app, `-diff`) are picked
+up as they are; a spec adds the rest with `tests/parity/report/attach.ts`: `labelPair` (screen, name and viewport,
+which group tests into one section), `attachShots` (both shots, so a passing pair shows them) and `attachSemantic`
+(behaviour mode's two snapshots). CI uploads the folder as the `parity-report` artifact and links it in the run summary.
+
 ## Speed gate
 
 CLAIM 9-15 hold the [speed budget](UI-TENETS.md#speed-budget) and the TV safe area. The specs are

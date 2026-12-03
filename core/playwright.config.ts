@@ -26,7 +26,12 @@ export default defineConfig({
 	// Each worker holds a core, a Chromium and up to four pages. Four is the ceiling this box absorbs without
 	// the ffmpeg probes contending.
 	workers: process.env.CI ? 2 : 4,
-	reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
+	// The parity reporter writes parity-report/ only when the run includes the `parity` project (QA-07).
+	reporter: [
+		['list'],
+		...(process.env.CI ? [['html', { open: 'never' }] as const] : []),
+		['./tests/parity/report/reporter.ts']
+	],
 	outputDir: './tests/playwright/.artifacts',
 
 	use: {
