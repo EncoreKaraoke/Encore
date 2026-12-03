@@ -8,6 +8,7 @@ import {
 	roomTvTopic,
 	TV_FULL_CLOSE_CODE,
 	TV_REMOVED_CLOSE_CODE,
+	TV_RESCREEN_CLOSE_CODE,
 	type TvShow,
 	type ClientEvent,
 	type ServerEvent,
@@ -131,7 +132,10 @@ const tvSeats = new TvSeats({
 	now: () => app.now(),
 	schedule: (ms, run) => setTimeout(run, ms).unref?.(),
 	announce: (notices) => announceSeat(notices),
-	midSong: () => state.playback.currentEntryId !== null
+	midSong: () => state.playback.currentEntryId !== null,
+	rescreen: (keys) => {
+		for (const k of keys) tvSockets.get(k)?.close(TV_RESCREEN_CLOSE_CODE, 'this storage id is another screen');
+	}
 });
 const tvSockets = new Map<number, import('bun').ServerWebSocket<SocketData>>();
 let nextTvKey = 0;
@@ -173,7 +177,10 @@ app.screens = {
 		tv.send(JSON.stringify({ type: 'tv:chime' } satisfies ServerEvent));
 		return 'ok';
 	},
-	list: () => tvScreens.list(app.activeRoomId, tvSeats.holderKey(app.activeRoomId), tvSeats.roomTv(app.activeRoomId)),
+	list: () => {
+		const r = app.activeRoomId;
+		return tvScreens.list(r, tvSeats.holderKey(r), tvSeats.roomTv(r), tvSeats.replaced(r));
+	},
 	midSong: () => state.playback.currentEntryId !== null,
 	rename: (id, name) => tvScreens.rename(app.activeRoomId, id, name),
 	remove: (id) => {
@@ -425,6 +432,8 @@ const server = Bun.serve<SocketData>({
 			// Every frame mutates app.activeRoomId, so a socket scoped to a different room is dropped
 			// outright. An unscoped spectator passes this gate but stays refused below.
 			if (isForeignRoom(ws.data.roomId, app.activeRoomId)) return; // drop the frame, reply nothing
+			// A reload's old page never talks again; another device that shares its storage id does.
+			if (ws.data.tvKey !== undefined) announceSeat(tvSeats.heard(ws.data.roomId!, ws.data.tvKey));
 
 			switch (evt.type) {
 				case 'hello': {

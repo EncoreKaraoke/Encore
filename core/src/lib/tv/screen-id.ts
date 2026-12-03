@@ -4,12 +4,13 @@
 const KEY = 'encore:tv:screen';
 const SHAPE = /^[A-Za-z0-9_-]{22}$/;
 
-/** The kept id, minted on first use. '' when storage is unavailable: the cookie alone names the screen then. */
-export function tvScreenId(store?: Storage): string {
+/** The kept id, minted on first use, or afresh when `fresh` (core said another device sent this one, #1786). '' when
+ *  storage is unavailable: the cookie alone names the screen then. */
+export function tvScreenId(store?: Storage, fresh = false): string {
 	try {
 		const s = store ?? localStorage;
 		const kept = s.getItem(KEY);
-		if (kept && SHAPE.test(kept)) return kept;
+		if (!fresh && kept && SHAPE.test(kept)) return kept;
 		const bytes = crypto.getRandomValues(new Uint8Array(16));
 		const id = btoa(String.fromCharCode(...bytes))
 			.replace(/\+/g, '-')

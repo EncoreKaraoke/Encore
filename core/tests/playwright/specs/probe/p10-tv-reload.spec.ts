@@ -60,6 +60,9 @@ for (const cookie of ['kept', 'lost'] as const) {
 			// The TV again, with no "Make this the TV": unmuted, and no copy line.
 			await expect.poll(async () => (await playing(tv))?.muted, { timeout: 5_000 }).toBe(false);
 			await expect(tv.getByText(/This screen is quiet|The TV is reconnecting/)).toHaveCount(0);
+			// The old page's socket, still open, is not listed as a copy of its own (#1786).
+			const { screens } = (await (await phone.request.get('/api/screens')).json()) as { screens: { isTv: boolean }[] };
+			expect(screens.map((s) => s.isTv)).toEqual([true]);
 			expect((await serverPlayback(world.baseURL)).state.currentEntryId, 'the reload ended the song').toBe(firstEntry);
 			await awaitMix(tv, first, 'the song playing through the reload');
 

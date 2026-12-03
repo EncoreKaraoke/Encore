@@ -76,8 +76,9 @@ type Seat = {
 	graceMs: number;
 	/** When the holder's cookie last connected (or took the seat), else null. See {@link TV_SEAT_SLOW_BOOT_MS}. */
 	holderSeenAt: number | null;
-	/** Every live TV socket of the room, oldest first. A cookieless one has no tvId and can never hold the seat. */
-	sockets: { key: number; tvId?: string }[];
+	/** Every live TV socket of the room, oldest first. A cookieless one has no tvId and can never hold the seat.
+	 *  `cookie` is the socket's own tvId, which differs from `tvId` once `#sameScreen` renamed it; `screen` its storage id. */
+	sockets: { key: number; tvId?: string; cookie?: string; screen?: string }[];
 	/** Each page storage id (`screen=`) to the screen it last came with, so a cookie that changed under kept storage
 	 *  is still that screen (#1773). At most TV_SCREENS_KEPT, least recently seen out first. shortcut: in memory, so a core restart and a lost cookie together still reload as
 	 *  a copy; persist it next to `rooms.tv_seat` if that is ever seen. */
@@ -95,6 +96,8 @@ export interface TvSeatStore {
 	announce(notices: SeatNotice[]): void;
 	/** Whether a song is current: the room's TV back mid-song waits for the next song (owner ruling, proposal 34). */
 	midSong(): boolean;
+	/** Tell these sockets their storage id is another device's: each mints a new one and reconnects (`heard`). */
+	rescreen(keys: number[]): void;
 }
 
 export class TvSeats {
@@ -223,17 +226,48 @@ export class TvSeats {
 	 *  kept its storage): it is the screen the old cookie named, seat and stale sockets too (#1773). */
 	#sameScreen(roomId: string, s: Seat, tvId: string, screen: string): void {
 		const was = s.screens.get(screen);
-		// Re-inserted so the Map's order is least recently seen first; past the cap the oldest goes, never the seat's.
+		// Re-inserted so the Map's order is least recently seen first.
 		s.screens.delete(screen);
 		s.screens.set(screen, tvId);
+		if (was && was !== tvId) {
+			if (s.holder === was) this.#setHolder(roomId, s, tvId);
+			if (s.roomTv === was) s.roomTv = tvId;
+			for (const x of s.sockets) if (x.tvId === was) x.tvId = tvId;
+		}
+		// Past the cap the oldest goes. The seat's, the room TV's and this screen keep only their newest id each.
+		const keep = new Set([s.holder, s.roomTv, tvId]);
+		const newest = new Map([...s.screens].map(([id, t]) => [t, id]));
 		for (const [id, t] of s.screens) {
 			if (s.screens.size <= TV_SCREENS_KEPT) break;
-			if (t !== s.holder && t !== s.roomTv && t !== tvId) s.screens.delete(id);
+			if (!keep.has(t) || newest.get(t) !== id) s.screens.delete(id);
 		}
-		if (!was || was === tvId) return;
-		if (s.holder === was) this.#setHolder(roomId, s, tvId);
-		if (s.roomTv === was) s.roomTv = tvId;
-		for (const x of s.sockets) if (x.tvId === was) x.tvId = tvId;
+	}
+
+	/** A frame from `key`. A socket renamed by its storage id that still talks is not a reload's old page: another
+	 *  device shares the id (two boxes restored from one backup). The id goes back to this socket's screen, seat too,
+	 *  and the newer device mints its own, so the seat never trades between them on every reconnect. */
+	heard(roomId: string, key: number): SeatNotice[] {
+		const s = this.#rooms.get(roomId);
+		const me = s?.sockets.find((x) => x.key === key);
+		if (!s || !me?.cookie || !me.screen || me.cookie === me.tvId) return [];
+		const { cookie: mine, tvId: taker, screen } = me;
+		const newer = s.sockets.filter((x) => x.cookie === taker && x.screen === screen).map((x) => x.key);
+		const notices = this.#diff(s, () => {
+			s.screens.set(screen, mine);
+			if (s.roomTv === taker) s.roomTv = mine;
+			for (const x of s.sockets) if (x.cookie === mine) x.tvId = mine;
+			if (s.holder !== taker) return;
+			this.#setHolder(roomId, s, mine);
+			this.#seated(s, s.sockets.findLast((x) => x.tvId === mine)!.key);
+		});
+		this.#store.rescreen(newer);
+		return notices;
+	}
+
+	/** Live sockets renamed to a newer cookie by their storage id: a reload's old page, not a screen of its own. */
+	replaced(roomId: string): number[] {
+		const sockets = this.#rooms.get(roomId)?.sockets ?? [];
+		return sockets.filter((x) => x.cookie !== x.tvId).map((x) => x.key);
 	}
 
 	connect(roomId: string, key: number, tvId: string | undefined, screen?: string): SeatNotice[] {
@@ -242,7 +276,7 @@ export class TvSeats {
 		return this.#diff(s, () => {
 			if (tvId && screen) this.#sameScreen(roomId, s, tvId, screen);
 			this.#expire(roomId, s);
-			s.sockets.push({ key, tvId });
+			s.sockets.push({ key, tvId, cookie: tvId, screen });
 			if (!tvId) return;
 			if (s.holder === null) {
 				this.#setHolder(roomId, s, tvId);
