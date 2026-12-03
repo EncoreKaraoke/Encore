@@ -315,7 +315,7 @@ and be withheld from the rung whose output is graded on blind corroboration.
 **One bundle or no fusion.** `prior.fused` swaps whole ROWS, so a row of one matrix has to BE a row of the
 other, and all a pure-array function can compare is the WIDTH. The mix is emitted under its own language
 routing (`_bundle_language(on_mix=True)`, which `lang-route-mix` can resolve elsewhere), so the DICTIONARY
-and the blank are checked in `fuse_in_the_mix`, where both bundles are in hand; a mismatch declines the arm
+and the blank are checked in `AlignStepsImpl._fused_with_mix`, where both bundles are in hand; a mismatch declines the arm
 on the trail rather than fusing two alphabets.
 
 **And the fused matrix goes back as the KIND the emitter produced.** `claim-fusion` changes the evidence and

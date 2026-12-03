@@ -310,6 +310,47 @@ def _line_sync_clock(
     )
 
 
+async def _global_claim_clock(
+    env: Any,
+    lines: Sequence[Line],
+    claimed: Mapping[int, float],
+    claim_windows: Mapping[int, tuple[float, float]],
+    *,
+    piecewise: bool,
+) -> tuple[claimmap.ClaimMap, ShiftFit | None]:
+    """THE GLOBAL ENGINE'S CLAIM CLOCK, voted on its blind decode `lines` (docs/arch/04-alignment.md §7), and
+    the claims' lag as the AUDIO measures it, kept past the vote: `adopt_where_unheard` reads it to decide
+    whether a raw claim time is a measurement at all. None on a sheet too short to map."""
+    from encore_worker.domain.audio import activity  # noqa: PLC0415
+
+    claim_clock = claimmap.IDENTITY
+    claim_lag: ShiftFit | None = None
+    if claimed:
+        # The claims' own lag, measured on the AUDIO: the one candidate independent of our decode. Its
+        # correlation floor is weaker than `activity.MIN_CORRELATION` on purpose, buying only a place in
+        # the vote; ANY claimed sheet still goes through `consensus`, so the trail gets a reason.
+        claim_lag = lag = (
+            await asyncio.to_thread(
+                activity.fit_shift,
+                env,
+                activity.expected_envelope(list(claim_windows.values()), len(env)),
+            )
+            if len(claimed) >= claimmap.MIN_PAIRS
+            else None
+        )
+        claim_clock = claimmap.consensus(
+            {line.index: line.start for line in lines},
+            claimed,
+            envelope_lag=(
+                lag.seconds
+                if lag is not None and lag.correlation >= claimmap.MIN_ENVELOPE_CORRELATION
+                else None
+            ),
+            piecewise=piecewise,
+        )
+    return claim_clock, claim_lag
+
+
 def _mapped(segments: Sequence[Segment], clock: claimmap.ClaimMap) -> tuple[Segment, ...]:
     """`segments` with every claimed timestamp on our clock (`ClaimMap.at`), so a claim that PUBLISHES and a
     repair window built from the same map move identically.
