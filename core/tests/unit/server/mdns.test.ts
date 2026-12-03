@@ -1,6 +1,6 @@
 // mDNS (#1781): the DNS-safe name and its -2 suffix, which interfaces are advertised, the on-link private source filter,
 // the rate limit, conflicts and the simultaneous-probe tie, and that off opens nothing.
-import { test, expect } from 'bun:test';
+import { test, expect, spyOn } from 'bun:test';
 import type { NetworkInterfaceInfo } from 'node:os';
 import type { MdnsPacket, MulticastDns } from 'multicast-dns';
 import { EventEmitter } from 'node:events';
@@ -331,8 +331,9 @@ test('no LAN address left withdraws the name until one comes back; a socket erro
 	const m = (await startStub(net, stub))!;
 	await until(() => mdnsHost() === 'encore.local');
 	net.ip = null; // Wi-Fi dropped
-	// Between checks the typed address already falls back to the IP; the allowlist drops the name at the check.
+	// Between checks the typed address and the allowlist already drop the name; the socket closes at the check.
 	expect(mdnsHostFor('192.168.1.20')).toBeNull();
+	expect(mdnsHost()).toBeNull();
 	const mark = stub.log.length;
 	await m.recheck();
 	expect(mdnsHost()).toBeNull();
@@ -353,5 +354,34 @@ test('no LAN address left withdraws the name until one comes back; a socket erro
 	// A datagram that isn't DNS changes nothing.
 	stub.made.at(-1)!.emit('warning', Object.assign(new Error('bad'), { code: 'ERR_OUT_OF_RANGE' }));
 	expect(mdnsHost()).toBe('encore.local');
+	// A second error in a row waits twice as long; a check that finds the socket healthy resets the wait.
+	const warn = spyOn(console, 'warn');
+	stub.made.at(-1)!.emit('warning', err);
+	expect(String(warn.mock.calls.at(-1)?.[0])).toContain('joining again in 2 s');
+	await until(() => stub.made.length === 4 && mdnsHost() === 'encore.local', 6000);
+	await m.recheck();
+	stub.made.at(-1)!.emit('warning', err);
+	expect(String(warn.mock.calls.at(-1)?.[0])).toContain('joining again in 1 s');
+	warn.mockRestore();
 	await m.stop();
 }, 15_000);
+
+test('renumbered on the same interface: no reply carries the old address, and the name moves (#2185)', async () => {
+	const net = { ip: '192.168.1.20' as string | null };
+	const stub = stubSockets();
+	const m = (await startStub(net, stub))!;
+	await until(() => mdnsHostFor('192.168.1.20') === 'encore.local');
+	await Bun.sleep(1100); // past the second announcement
+	net.ip = '192.168.1.21'; // a new lease on the same NIC, before the next check
+	expect(mdnsHost()).toBeNull(); // the allowlist drops it at once
+	const mark = stub.log.length;
+	stub.made.at(-1)!.emit('query', ask(), from('192.168.1.30'));
+	const stale = (e: Event) =>
+		e.packet?.type === 'response' &&
+		e.packet.answers!.some((r) => r.type === 'A' && r.data === '192.168.1.20' && r.ttl !== 0);
+	expect(stub.log.slice(mark).filter(stale)).toHaveLength(0);
+	await until(() => mdnsHostFor('192.168.1.21') === 'encore.local');
+	expect(stub.log.slice(mark).filter(goodbyeFor('192.168.1.20'))).toHaveLength(1);
+	expect(stub.log.slice(mark).filter(stale)).toHaveLength(0);
+	await m.stop();
+}, 10_000);

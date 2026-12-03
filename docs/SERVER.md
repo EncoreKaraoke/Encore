@@ -1413,17 +1413,19 @@ contract, versioned by the reply's `v`.
   QR uses: the default route's interface, else 192.168/16, then 10/8, never a Docker, VPN or Tailscale interface.
   172.16/12 counts only on the default route's interface, and only when that route is not a container's veth (its
   `iflink` is not its own `ifindex`) or WSL2's (a kernel release naming Microsoft), so an office LAN on that range
-  is named and Docker's and WSL2's NAT are not; WSL2's mirrored mode is refused too (#1823). Core joins the group on
+  is named and Docker's and WSL2's NAT are not. WSL2's mirrored mode, and a VLAN or macvlan default route (its
+  `iflink` is the parent's), are refused too (#1823). Core joins the group on
   that interface only, and its probes, announcements and replies carry only that address, so a box with Docker
   networks or Tailscale is never named by an address the LAN can't reach. AAAA records only with `HOST=::`, because
   only then does HTTP answer on IPv6. A specific `HOST` is advertised as itself if it is a private address here. A
   loopback, public or IPv6 `HOST`, or no LAN address at start, leaves nothing to advertise, so mDNS stays off. A box
   on two LANs is named on one.
-- **A new address** (#1823). Core reads the link again every 30 s and a second after a socket error. A new address
+- **A new address** (#1823). Core reads the link again every 30 s, after a socket error, and when a query arrives
+  while the address no longer matches, so a reply never carries a renumbered interface's old address. A new address
   (a DHCP lease, a move to another network) sends a goodbye for the old one, then joins on the new link, probes and
   announces again; a goodbye that can't go out on the old link goes out on the new one. No LAN address left closes
-  the socket and withdraws the name, so the host allowlist stops answering to it, until an address comes back. The
-  typed address falls back to the IP at once, without waiting for the check.
+  the socket and withdraws the name until an address comes back. The typed address and the host allowlist drop the
+  name at once, without waiting for the check.
 - **Exposure rules.** A query is answered only when all of these hold; anything else gets silence:
   - it asks for one of Encore's own names;
   - it comes from a private IPv4 address on that link's subnet (RFC 6762 §11);
@@ -1431,7 +1433,8 @@ contract, versioned by the reply's `v`.
   - a multicast answer repeats the same records at most once a second (§6).
 
   A datagram that isn't DNS is dropped. A socket error (an errno such as `ENETDOWN`, or a failed group join) closes
-  the socket and withdraws the name until the link is read again. Anything that throws in the responder turns mDNS
+  the socket and withdraws the name; core joins again after 1 s, doubling per repeated error up to 30 s, so the
+  retries and their warnings stay rare. Anything that throws in the responder turns mDNS
   off for good; core keeps running.
 - **The join address.** Every QR keeps the IP: a scan needs no typing, and every phone opens an IP, while not every
   phone resolves `.local`. The addresses printed for people to type use `http://<name>.local:<port>` once the name is

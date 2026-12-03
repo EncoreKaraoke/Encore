@@ -249,9 +249,10 @@ const LIVE = Symbol.for('encore.mdns');
 type Live = { host: string; addresses: () => string[] };
 type WithLive = typeof globalThis & { [LIVE]?: Live | null };
 
-/** `<name>.local` once this box has claimed it on the LAN, else null. */
+/** `<name>.local` once this box has claimed it on the LAN and still holds its address, else null. */
 export function mdnsHost(): string | null {
-	return (globalThis as WithLive)[LIVE]?.host ?? null;
+	const live = (globalThis as WithLive)[LIVE];
+	return live?.addresses().length ? live.host : null;
 }
 
 /** The claimed name, only when it resolves to `ip`: under a Docker bridge it resolves to the container's address. */
@@ -361,11 +362,14 @@ export async function startMdns(opts: {
 		console.warn(`[mdns] off: ${(e as Error).message}`);
 		void stop();
 	};
-	// A socket error (`ENETDOWN`, a failed group join) closes the socket, and the link is read again a second later.
+	// A socket error (`ENETDOWN`, a failed group join) closes the socket and joins again after 1 s, doubling per repeat
+	// up to RECHECK_MS; a check that finds the socket healthy resets it.
+	let errors = 0;
 	const broken = (s: MulticastDns) => (e: Error) => {
 		if (socket !== s) return;
-		console.warn(`[mdns] socket error (${e.message}): joining again`);
-		void leave().then(() => setTimeout(() => void recheck(), WAIT_MS).unref?.());
+		const wait = Math.min(WAIT_MS * 2 ** errors++, RECHECK_MS);
+		console.warn(`[mdns] socket error (${e.message}): joining again in ${wait / 1000} s`);
+		void leave().then(() => setTimeout(() => void recheck(), wait).unref?.());
 	};
 	const guard =
 		<A extends unknown[]>(fn: (...a: A) => void) =>
@@ -413,6 +417,8 @@ export async function startMdns(opts: {
 			guard((q: MdnsPacket, from: RemoteInfo) => {
 				const here = links();
 				if (socket !== me || !linkOf(from.address, here)) return;
+				// Renumbered on the same interface: never answer with the old address while the check catches up.
+				if (read()?.v4 !== link?.v4) return void recheck();
 				if (phase === 'probing') {
 					if (tiebreak(q, claim, here) === -1) lost = true;
 					return;
@@ -476,7 +482,8 @@ export async function startMdns(opts: {
 	const recheck = (): Promise<void> =>
 		(checking ??= (async () => {
 			const next = read();
-			if (stopped || (socket && sameLink(next, link))) return;
+			if (stopped) return;
+			if (socket && sameLink(next, link)) return void (errors = 0);
 			const had = link;
 			const goodbye = await leave();
 			if (!next) {
