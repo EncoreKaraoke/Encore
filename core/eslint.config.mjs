@@ -5,6 +5,7 @@ import tseslint from 'typescript-eslint';
 import svelte from 'eslint-plugin-svelte';
 import svelteParser from 'svelte-eslint-parser';
 import globals from 'globals';
+import { surfaceRules } from './config/eslint-surfaces.mjs';
 
 export default tseslint.config(
 	{
@@ -123,6 +124,9 @@ export default tseslint.config(
 			'@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }]
 		}
 	},
+
+	// Surface import boundaries, the one TV rAF loop, and the literal-string warning (AR-06, TV-29, AR-36).
+	...surfaceRules,
 
 	// Pervasive and non-structural: kept visible as warnings rather than swept.
 	{
