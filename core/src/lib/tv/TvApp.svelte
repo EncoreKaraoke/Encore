@@ -19,6 +19,7 @@
 	import T09Phase from './screens/T09Phase.svelte';
 	import T10Featured from './screens/T10Featured.svelte';
 	import PhaseVeil from './PhaseVeil.svelte';
+	import T13Board from './screens/T13Board.svelte';
 	import { focusPlanOf, mountFocus } from './focus';
 
 	let { first }: { first: TvFirstPaint | null } = $props();
@@ -88,6 +89,8 @@
 				<T09Phase tv={tv} />
 			{:else if screen === 'T-10'}
 				<T10Featured tv={tv} />
+			{:else if screen === 'T-13'}
+				<T13Board tv={tv} />
 			{:else}
 				<!-- shortcut: each other T- screen mounts here, chosen by `screen`, as its task lands (ENC-TVL/TVS/TVR/TVC). -->
 				<p class="code" data-tv-code={tv.room.code}>{tv.room.code}</p>

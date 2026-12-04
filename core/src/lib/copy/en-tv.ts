@@ -211,6 +211,15 @@ export const t = {
 			count: (n: number) => `${n} here`
 		},
 
+		// -- T-13 Up next board (section 9); an unnamed screen's chip is `board` alone --
+		t13: {
+			board: 'Up next board',
+			nowSinging: 'Now singing',
+			upNext: 'Up next',
+			nobodyYet: 'Nobody yet.',
+			pickOnPhone: 'Pick a song on your phone.'
+		},
+
 		// -- C11 TV lyric stage (T-04 section 9, T-14) --
 		t04: {
 			nextUp: 'Next up',

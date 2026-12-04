@@ -21,6 +21,8 @@ export async function openTvRoom(
 	o: {
 		at: Moment;
 		state?: string;
+		/** Fixture overrides (D-32), e.g. `{ role: 'board' }` for T-13. */
+		overrides?: Record<string, string>;
 		scale?: number;
 		init?: () => void;
 		/** The `tv` project's fit runs are reduced; the motion checks and traces are not. */
@@ -57,12 +59,13 @@ export async function openTvRoom(
 			.toBeDefined();
 		return heard.find((h) => h.epoch === data.epoch && h.rev === rev)!.at;
 	};
-	const q = `at=${o.at}${o.state ? `&state=${encodeURIComponent(o.state)}` : ''}`;
+	const extra = new URLSearchParams(o.overrides ?? {}).toString();
+	const q = `at=${o.at}${o.state ? `&state=${encodeURIComponent(o.state)}` : ''}${extra ? `&${extra}` : ''}`;
 	await page.goto(`/tv?ui=next&${q}`);
 	await expect(root).toHaveAttribute('data-connection', 'online');
 	await setTvScale(page, o.scale ?? 1);
 	// The socket's own hello is answered with the real room: once it has been, load the fixture again so it holds that.
 	await expect.poll(() => heard.length, { message: 'the TV socket got its first snapshot' }).toBeGreaterThan(0);
-	await load(o.at, o.state);
+	await load(o.at, o.state, o.overrides);
 	return { page, ctx, root, load, close: () => ctx.close() };
 }

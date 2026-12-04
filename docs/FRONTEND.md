@@ -3752,6 +3752,26 @@ not sung tonight; a crate with none ready is not sent, so the card never shows (
 - shortcut: the `glow-flicker` extra's flicker and trace come with that extra (ENC-TVX); the halo is unpainted until the
   glow atlas (ENC-TVF-012).
 
+### T-13 Up next board (ENC-TVC-613)
+
+`screens/T13Board.svelte` mounts for any screen whose `screen.role` is `board`, whatever the room's scene
+(`screenOf`). `screens/board.ts` holds the rules, unit-tested.
+
+- **Layout:** the copy chip ("Kitchen - Up next board", or "Up next board" for an unnamed screen), then two 421 px
+  columns: the now card over the join row (the `tv-mid` QR, "Join at", the code), and the Up next card: T-02's
+  `LineCard` at 5 rows (each turn's `song`, On hold, "Picking another song"), "Nobody yet." for an empty line,
+  and T-02's box line under it.
+- **Now card:** "Now singing", the lit chip (both for a duet), the title in 2 lines then "...", the artist, and the
+  progress fill. Nobody on stage, or a song the snapshot doesn't carry, is the mic-free card instead.
+- **Progress fill:** one WAAPI `scaleX` from the server's `positionSec` / `positionAt` to the end, made again only
+  when `now` changes (pause, resume, seek, a new song), paused while not playing. No per-frame writes (TVS-25b).
+- **Fit (TVS-14):** at font scale 1.3 the left column drops the artist, then the "Join at" line; the title, the QR
+  and the code stay. The right column folds rows from the bottom into "+ n more in the line", one row kept.
+- **Never shown here:** notices, the band, the host chip; nothing takes focus.
+- **Fixtures:** `role=board` makes the fixture's screen the board, named "Kitchen" (`fixture-tv.ts`).
+- shortcut: the fill's copy-clock correction (`tv:clock`, one fps-1 frame user) comes with the copy clock on the new
+  TV.
+
 ### The stage and its stacking order
 
 `src/routes/tv/+page.svelte` owns one monotonic z-scale, higher = closer to the viewer. Two unrelated
