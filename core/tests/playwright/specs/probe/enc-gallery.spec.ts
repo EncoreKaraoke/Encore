@@ -27,9 +27,13 @@ const shownIn = (frame: FrameName) =>
 test.describe.configure({ mode: 'serial' });
 
 let gallery: Gallery;
-test.beforeAll(async () => {
+test.beforeAll(async ({ browser }) => {
 	test.setTimeout(90_000);
 	gallery = await startGallery('/components/enc');
+	// Warmed apart, as the component specs do: the optimiser's first-visit reload is a 504 the error check would count.
+	const context = await browser.newContext();
+	await gallery.open(await context.newPage(), '/components/enc/frame', '[data-section="C1"]');
+	await context.close();
 });
 test.afterAll(async () => gallery?.stop());
 test.afterEach(async ({ page }, info) => {
@@ -54,12 +58,14 @@ test('DS-25: every frame × text × phase × motion combination renders every se
 	await gallery.open(page, '/components/enc/frame', '[data-section="C1"]');
 	for (const frame of Object.keys(FRAMES) as FrameName[]) {
 		await page.setViewportSize({ width: FRAMES[frame].width, height: FRAMES[frame].height });
+		// A section this frame shows: C1 is app-only, so waiting on it in the TV frame never resolved.
+		const first = `[data-section="${shownIn(frame)[0]}"]`;
 		for (const text of TEXT_SIZES)
 			for (const phase of PHASES)
 				for (const reduceMotion of [false, true]) {
 					const q = frameQuery({ frame, text, phase, reduceMotion, section: null });
 					await page.goto(`${gallery.baseURL}/components/enc/frame?${q}`, { waitUntil: 'networkidle' });
-					await page.locator('[data-section="C1"]').waitFor();
+					await page.locator(first).waitFor({ timeout: 10_000 });
 					const root = page.locator('html');
 					await expect(root, q).toHaveAttribute('data-phase', phase);
 					if (text === 130) await expect(root, q).toHaveAttribute('data-text', '130');
