@@ -223,10 +223,11 @@ const BYTES_BUDGET: Record<string, { css: number; js: number }> = {
 	// / 16,160 -> 19,153 (+2,993), /queue 15,849 -> 18,842 (+2,993), /tv 15,756 -> 18,700 (+2,944).
 	// / and /tv css RAISED by the conductor's approval (#2260, until phase 9) by exactly what ENC-DS-008's primitives add
 	// on bff63dc9: / 19,239 -> 20,120 (+881), /tv 18,783 -> 19,659 (+876). /queue (+881) had the headroom.
-	'/': { css: 20_674, js: 125_700 },
-	'/queue': { css: 20_593, js: 125_600 },
+	// All three css RAISED by 8,192 (8 KB) by the owner's ruling (Dec 4) for the rest of the redesign; #2262 lowers them.
+	'/': { css: 28_866, js: 125_700 },
+	'/queue': { css: 28_785, js: 125_600 },
 	// /tv js lowered by 1,300, the 1,399 the TV's own icon set freed (#1677), rounded down to 100.
-	'/tv': { css: 19_920, js: 89_900 }
+	'/tv': { css: 28_112, js: 89_900 }
 };
 
 test('CLAIM 13 the CSS and JS each route ships stay under budget', async ({ world, browser }) => {
