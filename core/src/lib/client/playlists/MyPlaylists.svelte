@@ -5,7 +5,7 @@
   shortcut: New playlist opens G-14's sheet once #2015 builds it; Keep them goes to `/you` until G-31's
   `/you/account`; the tablet and wide layouts are phase 5. -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -15,14 +15,19 @@
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import PlaylistLine from './PlaylistLine.svelte';
 	import { playlists } from './playlists.svelte';
+	import { ownerOf } from './cache';
 
 	const p = t.playlist.list;
 	const online = $derived(party.connection === 'online');
 	const kept = $derived(!!party.me?.kept);
 	const list = $derived(playlists.list);
 
+	// Read on arrival, and again whenever this phone is someone else (or `me` arrives after the page).
+	$effect(() => {
+		ownerOf(party.me);
+		untrack(() => void playlists.load());
+	});
 	onMount(() => {
-		void playlists.load();
 		// No push channel for your own lists (AR-42): read again when the page shows again.
 		const onVisible = () => document.visibilityState === 'visible' && void playlists.load();
 		document.addEventListener('visibilitychange', onVisible);

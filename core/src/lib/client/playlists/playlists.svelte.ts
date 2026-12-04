@@ -1,34 +1,47 @@
 // G-12 (D-08, AR-04, AR-42): your playlists, in a client module of their own, not the party store (they are not room
-// state). Read from `GET /api/me/playlists` and mirrored on the phone (`cache.ts`). No push channel: the list is read
-// again when the page shows or reconnects.
+// state). Read from `GET /api/me/playlists` and mirrored on the phone (`cache.ts`), for whoever this phone is now. No
+// push channel: the list is read again when the page shows or reconnects.
 import type { ApiError, ApiOk, PlaylistSummary } from '$lib/contract';
-import { readCache, writeCache } from './cache';
+import { party } from '$lib/party/store.svelte';
+import { ownerOf, readCache, writeCache } from './cache';
 
 /** What the page draws: the lists (from the server, else the phone), and whether the last read failed. */
 class Playlists {
 	list = $state<PlaylistSummary[] | null>(null);
 	failed = $state(false);
+	#owner: string | null = null;
 	#asking: Promise<void> | null = null;
+	#askingFor: string | null = null;
 
-	/** Read the lists; a failure keeps what the phone had and says so. One read at a time. */
+	/** Read the lists; a failure keeps what the phone had and says so. One read at a time per owner; a new owner's
+	 *  read waits for the one in flight. */
 	load(fetcher: typeof fetch = fetch): Promise<void> {
-		this.#asking ??= (async () => {
+		const owner = ownerOf(party.me);
+		if (this.#asking && this.#askingFor === owner) return this.#asking;
+		const read = async () => {
 			const storage = typeof localStorage === 'undefined' ? undefined : localStorage;
-			this.list ??= readCache(storage);
+			// Someone else on this phone now: the last person's lists go before anything is drawn.
+			if (owner !== this.#owner) this.list = null;
+			this.#owner = owner;
+			this.list ??= readCache(storage, owner);
+			// Try again shows S-04's rows while it reads.
+			this.failed = false;
 			try {
 				const res = await fetcher('/api/me/playlists');
 				const body = (await res.json()) as ApiOk<PlaylistSummary[]> | ApiError;
 				if (!body.ok) throw new Error(body.code);
 				this.list = body.data;
-				this.failed = false;
-				writeCache(storage, body.data);
+				writeCache(storage, owner, body.data);
 			} catch {
 				this.failed = true;
-			} finally {
-				this.#asking = null;
 			}
-		})();
-		return this.#asking;
+		};
+		const asking: Promise<void> = (this.#asking ?? Promise.resolve()).then(read).finally(() => {
+			if (this.#asking === asking) this.#asking = null;
+		});
+		this.#asking = asking;
+		this.#askingFor = owner;
+		return asking;
 	}
 }
 

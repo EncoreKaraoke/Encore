@@ -79,6 +79,38 @@ test.describe('previewed', () => {
 		await expect(add).toBeEnabled({ timeout: 15_000 });
 	});
 
+	test("G-12 §7 (#2579 review): another person's copy on this phone never shows, even when the read fails", async ({
+		world
+	}) => {
+		const page = await world.openPhone('Di');
+		await page.goto('/playlists');
+		await expect(page.locator(LIST)).toContainText('Save songs you love for next time');
+		// The last person on this phone left their lists here.
+		await page.evaluate(() =>
+			localStorage.setItem(
+				'enc.playlists.v1',
+				JSON.stringify({
+					owner: 'someone-else',
+					lists: [{ id: 'x', name: 'Not yours', count: 1, readyCount: 1, updatedAt: '', preview: [] }]
+				})
+			)
+		);
+		await page.route('**/api/me/playlists', (r) => r.abort());
+		await page.reload();
+		await expect(page.locator(LIST)).toContainText("Your playlists didn't load");
+		await expect(page.getByText('Not yours')).toHaveCount(0);
+		expect(await page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toBeNull();
+	});
+
+	test('G-12 §7: the lists are read again when the page shows again', async ({ world }) => {
+		const page = await world.openPhone('Eve');
+		await page.goto('/playlists');
+		await expect(page.locator(LIST)).toContainText('Save songs you love for next time');
+		await make(page, 'Made elsewhere');
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+		await expect(page.locator(`${LIST} a`)).toHaveAccessibleName('Made elsewhere, 0 songs');
+	});
+
 	// The PR's frames: PLAYLIST_SHOTS=<dir> writes them; any other run skips this.
 	test('frames: the lists and the empty box at 390 and 320', async ({ world }) => {
 		const dir = process.env.PLAYLIST_SHOTS;
