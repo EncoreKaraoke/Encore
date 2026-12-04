@@ -11,8 +11,7 @@ export type BannerShow = 'offline' | 'back' | 'none';
  *  why, so no "Reconnecting…" (#2265). */
 export const isTrouble = (c: Connection): boolean => c === 'connecting' || c === 'reconnecting' || c === 'offline';
 
-/** What the Now bar pill shows for the banner's state (02 C1): the pill and the banner change together.
- *  @knipignore Built with S-01: the first caller is the Now bar's switch PR (G-18). */
+/** What the Now bar pill shows for the banner's state (02 C1): the pill and the banner change together. */
 export const pillConnection = (s: BannerShow): 'online' | 'reconnecting' | 'back' =>
 	s === 'offline' ? 'reconnecting' : s === 'back' ? 'back' : 'online';
 
@@ -46,8 +45,7 @@ export class ConnectionBannerTimer {
 }
 
 /** The page's one banner state, like its one PartyClient (AR-18): it outlives either group's shell, so moving between
- *  (client) and (moment) mid-trouble keeps its 3 s count. The Now bar reads the same value (`pillConnection`).
- *  @knipignore Read by the Now bar from its switch PR (G-18). */
+ *  (client) and (moment) mid-trouble keeps its 3 s count. The Now bar reads the same value (`pillConnection`). */
 export const connectionBanner = new ConnectionBannerTimer();
 
 /** `trouble`: the socket isn't online (`isTrouble(party.connection)`), or, before joining, the page's own check. */
