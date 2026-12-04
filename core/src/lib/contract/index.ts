@@ -53,6 +53,7 @@ export type * from './nights';
 export type * from './night';
 export * from './banned';
 export * from './tv-extras';
+export * from './tv-songs';
 export { REACTIONS } from './core/events';
 export type { RoomSettings } from './core/settings';
 export type { JobType } from './core/types';

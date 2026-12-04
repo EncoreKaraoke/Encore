@@ -116,7 +116,9 @@ describe('the per-socket frame coalescer (API-06)', () => {
 		for (let i = 0; i < 30; i++) {
 			h.advance(Math.round((i * 1000) / 30));
 			const line = {
-				turns: [{ id: 't1', singer: { singerId: 's1' }, partner: null, songId: 'm1', place: i + 1 }],
+				turns: [
+					{ id: 't1', singer: { singerId: 's1' }, partner: null, songId: 'm1', place: i + 1, status: 'queued' as const }
+				],
 				more: 0
 			};
 			h.c.push(i + 1, [

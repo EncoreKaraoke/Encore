@@ -3,7 +3,7 @@
 // "not built yet" value, named per field. Relative imports only: server.ts reaches this.
 
 import { qrShape, QUIET_ZONE } from '../../components/enc/qr/qr';
-import { guidePath, playbackRef, type Media, type PersonRef } from '../../contract';
+import { guidePath, playbackRef, tvSongsOf, type Media, type PersonRef } from '../../contract';
 import type {
 	RoomSnapshot,
 	Turn,
@@ -102,7 +102,9 @@ const tvTurn = (t: Turn, endAfter: string | undefined): TvTurn => ({
 	partner: t.partner,
 	songId: t.songId,
 	place: t.place,
-	...(t.id === endAfter && { lastSong: true })
+	...(t.id === endAfter && { lastSong: true }),
+	// The rows show On hold and "Picking another song"; preparing and a failed retry read as plain queued.
+	status: t.status === 'held' || t.status === 'picking' ? t.status : 'queued'
 });
 
 export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot {
@@ -162,6 +164,16 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	// As the old /tv page builds it: no code, no `?room=`.
 	const joinUrl = r.code ? `${facts.joinOrigin}/?room=${encodeURIComponent(r.code)}` : `${facts.joinOrigin}/`;
 	const media = now ? facts.stage(now.songId) : null;
+	const stage: TvSnapshot['now'] =
+		now && media
+			? {
+					...now,
+					// D-47: per turn, so each line carries its duet part for this turn.
+					lyricsUrl: media.lyricsUrl ? tvLyricsUrl(now.turnId) : '',
+					audio: { stemsUrl: media.stemsUrl, ...(media.guideUrl ? { guideUrl: media.guideUrl } : {}) }
+				}
+			: null;
+	const lineOf: TvSnapshot['line'] = { turns: line, more: Math.max(0, waiting.length - line.length) };
 	return {
 		screen: facts.screen,
 		room: {
@@ -187,17 +199,10 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 			...(r.host ? { host: { by: r.host.by, locks: r.host.locks } } : {})
 		},
 		people,
-		line: { turns: line, more: Math.max(0, waiting.length - line.length) },
-		now:
-			now && media
-				? {
-						...now,
-						// D-47: per turn, so each line carries its duet part for this turn.
-						lyricsUrl: media.lyricsUrl ? tvLyricsUrl(now.turnId) : '',
-						audio: { stemsUrl: media.stemsUrl, ...(media.guideUrl ? { guideUrl: media.guideUrl } : {}) }
-					}
-				: null,
+		line: lineOf,
+		now: stage,
 		nextUp,
+		songs: tvSongsOf({ now: stage, nextUp, line: lineOf }, room.songs),
 		// shortcut: Up for grabs (T-02's ideas) is D-10's shelves on the TV, not built yet.
 		ideas: [],
 		...(facts.featuredCrate && { featuredCrate: facts.featuredCrate }),

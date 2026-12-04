@@ -51,6 +51,7 @@ const FIELDS = [
 	'scene',
 	'scenePayload',
 	'screen',
+	'songs',
 	'ticker',
 	'timings'
 ];
@@ -92,6 +93,14 @@ describe('TvSnapshot at every party.js moment', () => {
 			...(tv.now ? [tv.now.singer, tv.now.partner] : [])
 		].filter((p): p is { singerId: string } => !!p);
 		for (const p of named) expect(tv.people[p.singerId], p.singerId).toBeDefined();
+		// Every song the stage, next up and the line name, once each and nothing else (the D-21 gap, ENC-TVC-613).
+		const songIds = [tv.now?.songId, tv.nextUp?.songId, ...tv.line.turns.map((t) => t.songId)];
+		expect(tv.songs.map((s) => s.id)).toEqual([...new Set(songIds.filter((id): id is string => !!id))]);
+		const status = new Map(room(moment).turns.map((t) => [t.id, t.status]));
+		for (const t of tv.line.turns) {
+			const s = status.get(t.id);
+			expect(t.status).toBe(s === 'held' || s === 'picking' ? s : 'queued');
+		}
 		expect(tv.here.count).toBe(room(moment).people.filter((p) => p.here).length);
 		expect(tv.here.newest.length).toBeLessThanOrEqual(8);
 	});

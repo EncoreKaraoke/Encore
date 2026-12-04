@@ -263,9 +263,10 @@ export type Delta =
  *  rest, and `drop` the optional parts that went away. */
 export type TvDelta =
 	| { type: 'tv.scene'; scene: TvScene; payload: TvScenePayload }
-	| { type: 'tv.line'; line: TvSnapshot['line']; nextUp: TvTurn | null }
+	/** `songs`: the ones it names that the TV didn't hold, or that changed; songs nothing names any more are dropped. */
+	| { type: 'tv.line'; line: TvSnapshot['line']; nextUp: TvTurn | null; songs?: Song[] }
 	| { type: 'tv.here'; here: TvSnapshot['here'] }
-	| { type: 'tv.now'; now: TvSnapshot['now'] }
+	| { type: 'tv.now'; now: TvSnapshot['now']; songs?: Song[] }
 	| { type: 'tv.notice'; notices: TvNotice[] }
 	| { type: 'tv.ideas'; ideas?: Song[]; ticker?: TvTicker[]; featuredCrate?: TvFeaturedCrate | null }
 	/** D-47: this screen's own state, whole. (On a phone's channel `tv.status` is the room's TV seat instead.) */
@@ -307,6 +308,8 @@ export interface TvTurn {
 	songId: string;
 	place: number | null;
 	lastSong?: boolean;
+	/** The row's state on T-02 and T-13: the On hold tag, or "Picking another song" (SHARED LineRow). */
+	status: 'queued' | 'held' | 'picking';
 }
 export interface TvTicker {
 	key: string;
@@ -436,6 +439,8 @@ export interface TvSnapshot {
 	line: { turns: TvTurn[]; more: number };
 	now: (Now & { lyricsUrl: string; audio: { stemsUrl: string; guideUrl?: string }; beat?: BeatData }) | null;
 	nextUp: TvTurn | null;
+	/** Every song `now`, `nextUp` and `line.turns` name, and only those, in that order (as D-01's `songs`). */
+	songs: Song[];
 	ideas: Song[];
 	ticker: TvTicker[];
 	featuredCrate?: TvFeaturedCrate;
