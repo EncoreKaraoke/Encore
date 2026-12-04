@@ -27,10 +27,13 @@ export class OnePlaylist {
 	}
 
 	async load(): Promise<void> {
-		// Someone else on this phone now: the last person's list goes before anything is drawn.
 		if (owner() !== this.#owner) {
+			const was = this.#owner;
 			this.#owner = owner();
-			this.pl = readList(storage(), this.#owner, this.id);
+			// `me` arriving after the page's first read is not someone else (that read was this phone's own): its list is
+			// kept and saved as theirs. Anyone else on the phone now: the last person's list goes before anything is drawn.
+			if (was === null && this.pl) writeList(storage(), this.#owner, this.id, this.pl);
+			else this.pl = readList(storage(), this.#owner, this.id);
 		}
 		try {
 			const res = await this.#fetch(`/api/me/playlists/${encodeURIComponent(this.id)}`);
