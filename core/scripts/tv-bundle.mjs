@@ -13,7 +13,9 @@ const DENY = [
 	[/^src\/lib\/components\/enc\/sheet\//, 'components/enc/sheet/**'],
 	[/^svelte-sonner(\/|$)/, 'svelte-sonner'],
 	[/^qrcode(\/|$)/, 'qrcode'],
-	[/^@lucide\/svelte$/, '@lucide/svelte barrel']
+	[/^@lucide\/svelte$/, '@lucide/svelte barrel'],
+	// DS-23: tv.css brings glow-tv.css instead; the walk follows CSS @import chains to see it.
+	[/^src\/lib\/design\/glow\.css$/, 'phone glow.css']
 ];
 // The /tv route's layout chain and page, as SvelteKit's generated nodes name them.
 const ROUTE_FILE = /^src\/routes\/(tv\/)?\+layout\.(svelte|ts|js)$|^src\/routes\/tv\/\+page\.(svelte|ts|js)$/;
@@ -76,6 +78,10 @@ function resolveSpec(from, spec) {
 	return existsSync(base) ? rel(base) : null;
 }
 function valueImports(file, text) {
+	if (file.endsWith('.css'))
+		return [...text.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@import\s+(?:url\(\s*)?(['"])([^'"\n]+)\1/g)].map(
+			(m) => m[2]
+		);
 	let code = file.endsWith('.svelte')
 		? [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n')
 		: text;
@@ -95,7 +101,7 @@ const queue = [...new Set([...nodes.values()].flat().filter((f) => f.startsWith(
 for (const f of queue) reached.set(f, null);
 while (queue.length) {
 	const file = queue.shift();
-	if (!CODE.test(file) || !file.startsWith('src/')) continue;
+	if (!(CODE.test(file) || file.endsWith('.css')) || !file.startsWith('src/')) continue;
 	for (const spec of valueImports(file, readFileSync(join(root, file), 'utf8'))) {
 		const id = resolveSpec(file, spec);
 		if (id === null || reached.has(id)) continue;
