@@ -6,7 +6,7 @@ import type { Phase } from '../../contract';
 import { browsable, roomCrates } from './service';
 
 /** The phase's linked crate that guests can see, first in the room's order; null when it has none. */
-function phaseCrate(app: EncoreApp, phase: Phase): string | null {
+export function phaseCrate(app: EncoreApp, phase: Phase): string | null {
 	return roomCrates(app).find((c) => c.phase === phase && browsable(c))?.id ?? null;
 }
 

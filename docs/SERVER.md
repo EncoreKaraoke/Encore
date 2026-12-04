@@ -1628,17 +1628,23 @@ D-23 (H-09 End the night, S-07 Party's over; `src/lib/server/nights/night-end.ts
 D-10 (G-05 Discover, G-07 See all; `src/lib/server/shelves/`). Both routes need a caller joined to the room
 on now. A live session from an earlier room is 401 `not_joined`, so it sees no shelves.
 
-- **`GET /api/room/shelves?phase=`** sends Discover's shelves in the order it renders them. A shelf is sent
-  only from 3 songs (DL-BLD-54): one or two read as broken in a row.
+- **`GET /api/room/shelves?phase=`** sends Discover's shelves in the order it renders them, the prototype's:
+  `featured-crate`, `room-loves`, `sung-tonight`, `crates`, `your-playlists`, `you-sang-last-time`. A history shelf
+  is sent only from 3 songs (DL-BLD-54): one or two read as broken in a row.
+  - **The lead crate** (`featured-crate`): the featured crate, else the first crate guests can browse that is linked
+    to `phase` (`warmup`, `peak` or `late`; absent is the room's phase). It is titled with the crate's name, its
+    songs in the crate's order, and as a host crate it shows even with 1 song. Its See all is the crate's page.
   - **The room loves:** songs sung here in the last 90 days, most sung, then most cheered, then latest.
   - **Sung tonight:** the room's night still going, newest first.
+  - **`crates` and `your-playlists`** are order markers with no songs, filled by the client from
+    `GET /api/room/crates` and `GET /api/me/playlists`. `crates` is sent when guests can browse a crate (not hidden,
+    3 ready songs); `your-playlists` when the caller has a playlist.
   - **You sang last time:** a kept person's latest night before tonight, in the order sung. It is sent only when
     the phone's device cookie proves the person, never to tonight's guest alone.
-  - **Ready tonight:** ready songs, most played first. It is sent only when there is no other shelf.
-  - A shelf shows 3 to 20 songs. A song may sit on more than one shelf; the client hides repeats on wide screens.
-  - `phase` is checked (`warmup`, `peak` or `late`), but nothing reads it until the crate shelves arrive with
-    D-08 and D-09, along with `featured-crate`, `crates` and `your-playlists`.
-- **`GET /api/room/shelves/{id}?cursor=&f=ready`** pages one of those four lists 50 at a time.
+  - **Ready tonight:** ready songs, most played first. It is sent only when no other shelf has songs.
+  - A shelf shows up to 20 songs. A song may sit on more than one shelf; the client hides repeats on wide screens.
+  - The lead crate's "Picked by" tag is the client's, from the crate's `by` in the crates list.
+- **`GET /api/room/shelves/{id}?cursor=&f=ready`** pages one of the four history lists 50 at a time.
   - `total` and `readyCount` count the whole list, for the chips.
   - `next` is the offset of the next page.
   - Any other `f` is 400 `bad_request`. Any other shelf id, and the crate and playlist shelves, are 404 `not_found`.

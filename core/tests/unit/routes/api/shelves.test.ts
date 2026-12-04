@@ -9,7 +9,17 @@ import { NIGHT_GAP_MS, NightLog, type TurnEnd } from '$lib/server/nights/reposit
 import { GET as shelves } from '$routes/api/room/shelves/+server';
 import { GET as seeAll } from '$routes/api/room/shelves/[id]/+server';
 import { shelvesFor, type ShelfSource } from '$lib/server/shelves/shelves';
-import { EMPTY_SONG_PROFILE, type ApiError, type ApiOk, type Media, type Shelf, type ShelfPage } from '$lib/contract';
+import { Crates } from '$lib/server/crates/repository';
+import { Playlists } from '$lib/server/playlists/repository';
+import {
+	EMPTY_SONG_PROFILE,
+	type ApiError,
+	type ApiOk,
+	type Media,
+	type Phase,
+	type Shelf,
+	type ShelfPage
+} from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -30,9 +40,15 @@ const media = (id: string, ready = true): Media => ({
 
 function installApp(ids: string[], notReady: string[] = []) {
 	const db = migratedDb();
-	const room = new RoomRepository(db).ensureActive(T0);
+	const rooms = new RoomRepository(db);
+	const room = rooms.ensureActive(T0);
 	const app = {
 		db,
+		rooms,
+		crates: new Crates(db),
+		playlists: new Playlists(db),
+		phase: 'peak' as Phase,
+		phases: { view: () => ({ phase: app.phase }) },
 		activeRoomId: room.id,
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
@@ -189,7 +205,10 @@ test('DL-BLD-54: every shelf needs 3 songs; one with 2 is omitted and one with 3
 		sungTonight: () => lib.slice(0, n).map((m) => m.id),
 		lastTime: () => lib.slice(0, n).map((m) => m.id),
 		library: () => ready,
-		plays: () => new Map()
+		plays: () => new Map(),
+		leadCrate: () => null,
+		hasCrates: () => false,
+		hasPlaylists: () => false
 	});
 	expect(shelvesFor(src(2))).toEqual([]);
 	expect(shelvesFor(src(3)).map((s) => s.id)).toEqual(['room-loves', 'sung-tonight', 'you-sang-last-time']);
@@ -287,4 +306,82 @@ test('D-10: See all pages 50 at a time with the full list’s total and readyCou
 	expect(await err('', 'nope')).toEqual([404, 'not_found']);
 	expect(await err('', 'ready-tonight')).toEqual([200, 'ok']);
 	expect((await answer(await seeAll(event(jar(), '/x', { id: 'room-loves' })))).status).toBe(401);
+});
+
+/** A crate of `songs`, linked to `phase`. */
+function crate(app: App, name: string, songs: string[], phase: Phase | null = null) {
+	const row = app.crates.create(app.activeRoomId, name, phase, 's1', T0);
+	for (const id of songs) app.crates.addItem(row.id, id, T0);
+	return row;
+}
+
+test('D-10: the server’s order is the prototype’s: lead crate, room loves, sung tonight, crates, your playlists, last time', () => {
+	const lib = ['a', 'b', 'c'].map((id) => media(id));
+	const three = () => lib.map((m) => m.id);
+	const src: ShelfSource = {
+		roomLoves: three,
+		sungTonight: three,
+		lastTime: three,
+		library: () => lib,
+		plays: () => new Map(),
+		leadCrate: () => ({ name: 'Belters', songIds: ['c', 'gone', 'a'] }),
+		hasCrates: () => true,
+		hasPlaylists: () => true
+	};
+	const got = shelvesFor(src);
+	expect(got.map((s) => s.id)).toEqual([
+		'featured-crate',
+		'room-loves',
+		'sung-tonight',
+		'crates',
+		'your-playlists',
+		'you-sang-last-time'
+	]);
+	// The lead crate is titled with its name, in its order, without songs that left the library.
+	expect(got[0]).toMatchObject({ title: 'Belters', seeAll: true });
+	expect(ids(got[0])).toEqual(['c', 'a']);
+	// The two markers carry no songs: the client fills them from the crates and playlists reads.
+	expect(got.filter((s) => s.id === 'crates' || s.id === 'your-playlists')).toEqual([
+		{ id: 'crates', title: 'shelf.crates.title', songs: [], seeAll: true },
+		{ id: 'your-playlists', title: 'shelf.your-playlists.title', songs: [], seeAll: true }
+	]);
+});
+
+test('D-09/D-10: the lead crate is the featured one, else the asked phase’s; a host crate of 1 song still shows', async () => {
+	const app = installApp(['a', 'b', 'c', 'd']);
+	const late = crate(app, 'Last call', ['a', 'b', 'c'], 'late');
+	crate(app, 'Belters', ['d', 'c', 'b'], 'peak');
+	// Nothing featured: the room's phase (peak) picks Belters; `?phase=late` picks Last call.
+	expect((await discover(app))[0]).toMatchObject({ id: 'featured-crate', title: 'Belters' });
+	expect(ids((await discover(app, guest(app), '?phase=late'))[0])).toEqual(['a', 'b', 'c']);
+	// Featured by hand wins over the phase, and a crate of one song is exempt from the floor of 3.
+	const one = crate(app, 'Hers', ['d']);
+	app.rooms.setFeatured(app.activeRoomId, one.id, 's1', T0);
+	const got = await discover(app, guest(app), '?phase=late');
+	expect(got[0]).toMatchObject({ id: 'featured-crate', title: 'Hers' });
+	expect(ids(got[0])).toEqual(['d']);
+	// A lead crate is a song shelf, so Ready tonight does not stand in beside it.
+	expect(got.map((s) => s.id)).not.toContain('ready-tonight');
+	app.rooms.setFeatured(app.activeRoomId, late.id, 's1', T0);
+	app.crates.patch(app.activeRoomId, late.id, { hidden: true }, T0);
+	expect((await discover(app)).map((s) => s.id)).not.toContain('featured-crate');
+});
+
+test('D-10: the crates marker needs a crate guests can browse; your playlists needs one of the caller’s', async () => {
+	const app = installApp(['a', 'b', 'c']);
+	// No crate, no playlist: Ready tonight alone, as before.
+	expect((await discover(app)).map((s) => s.id)).toEqual(['ready-tonight']);
+	// A crate under 3 ready songs is not on Discover; one with 3 is.
+	crate(app, 'Duets', ['a', 'b']);
+	expect((await discover(app)).map((s) => s.id)).not.toContain('crates');
+	crate(app, 'Belters', ['a', 'b', 'c']);
+	expect((await discover(app)).map((s) => s.id)).toContain('crates');
+	// Another singer's playlist is not this caller's.
+	const theo = app.singers.create('Theo', 1, T0, app.activeRoomId);
+	const maya = app.singers.create('Maya', 2, T0, app.activeRoomId);
+	app.playlists.create({ singerId: maya.id, personId: null }, 'Hers', T0);
+	const asTheo = () => discover(app, jar({ [SESSION_COOKIE]: theo.sessionToken }));
+	expect((await asTheo()).map((s) => s.id)).not.toContain('your-playlists');
+	app.playlists.create({ singerId: theo.id, personId: null }, 'Belters', T0);
+	expect((await asTheo()).map((s) => s.id)).toContain('your-playlists');
 });
