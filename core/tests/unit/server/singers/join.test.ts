@@ -32,6 +32,7 @@ import { Playlists } from '$lib/server/playlists/repository';
 import { Crates } from '$lib/server/crates/repository';
 import { createSigner } from '$lib/server/signed-token';
 import { SurpriseHolds } from '$lib/server/realtime/surprise';
+import { createPhases } from '$lib/server/realtime/phases';
 
 function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRepository; activeRoomId: string } {
 	const db = migratedDb();
@@ -88,6 +89,14 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRe
 		mediaStoreConfig: { kind: 'local' },
 		pendingDeletes: new PendingDeletes(() => {}),
 		surpriseHolds: new SurpriseHolds(),
+		phases: createPhases({
+			now: () => 1_700_000_000_000,
+			localMinutes: () => 0,
+			stage: () => ({ on: false, endsAt: 0 }),
+			host: () => null,
+			load: () => rooms.phase(activeRoomId),
+			save: (patch) => rooms.setPhase(activeRoomId, patch)
+		}),
 		publish: (e) => published.push(e),
 		publishTv: () => {},
 		toWorker: () => {},

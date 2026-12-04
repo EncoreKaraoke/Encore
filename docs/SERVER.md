@@ -917,6 +917,27 @@ locks nothing by itself; the host then locks room controls one by one. The machi
   own tab, and the seat can end songs; a room that wants "Who can skip: The singer" kept from every guest locks
   `screens` too.
 
+### Night phases
+
+D-22 (ENC-API-065). The room is in warm-up, peak or late (`rooms.phase`, default `peak`), `auto` or `manual`
+(`rooms.phase_mode`), with a Last call flag; `RoomView.phase`, `phaseSince`, `phaseMode`, `lastCall` and
+`phasePending` carry it, and every change is one `room.patch`. `realtime/phases.ts` decides; `ws/room.ts` ticks it
+every 10 s and whenever the stage changes.
+
+- **Auto** follows the clock, forward only: peak from 22:00, late from 00:30 (`PEAK_AT` 1320 and `LATE_AT` 1470,
+  minutes after local midnight; before 06:00 counts as the night before). "Local" is the core's own clock, so under
+  Docker set `TZ` in `docker/.env` to the room's zone (`TZ=America/Chicago`): unset, the container runs on UTC and peak
+  comes at 22:00 UTC. A due phase asks the host, else whoever
+  last turned auto on, with `event phase.prompt` to that person only and `phasePending` for everyone; with nobody to
+  ask it just switches. No answer in 1 min switches. "Not yet" (`POST /api/room/phase/pending/not-yet`) holds it
+  20 min. shortcut: the clock alone suggests; D-22's energy signal and C-07's own times (D-43) come later.
+- **Never mid-song (OPEN-P1).** A song on stage, paused or not, holds every switch until it ends: a due one, a
+  prompt's minute running out, `switch`, and a pick. A pick (`PUT /api/room/phase { phase }`) turns auto off at once and
+  shows as `phasePending` with `askedOf` the picker until the song ends.
+- **Who.** `PUT /api/room/phase { phase?, mode?, lastCall? }` is `canRoom('phases')`. The pending answers are the asked
+  person's, or `canRoom('phases')`; nothing pending is `409 stale`. A switch by hand sends `notice.phase`; an auto
+  one sends none.
+
 ### The host key
 
 Proposal 30, PR 1 (#1080, #1119), and its v2 settings split. Settings come in two halves. **Party** is the room's:

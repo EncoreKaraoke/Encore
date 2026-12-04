@@ -1,0 +1,159 @@
+// ENC-API-065 (D-22, OPEN-P1): night phases. Auto suggests from the clock, prompts the host (else whoever turned
+// auto on, else nobody: it just switches), switches after 1 min, "Not yet" holds 20 min, never mid-song.
+import { describe, expect, test } from 'bun:test';
+import type { PersonRef } from '$lib/contract/roles';
+import type { StoredPhase } from '$lib/server/rooms/repository';
+import { HOLD_MS, PROMPT_MS, clockPhase, createPhases, phaseState } from '$lib/server/realtime/phases';
+
+const T0 = 1_700_000_000_000;
+const HOST: PersonRef = { singerId: 'host' };
+
+function world(over: { minutes?: number; host?: PersonRef | null; phase?: StoredPhase['phase'] } = {}) {
+	const w = {
+		now: T0,
+		minutes: over.minutes ?? 23 * 60,
+		song: null as null | { endsAt: number },
+		host: over.host === undefined ? HOST : over.host,
+		stored: { phase: over.phase ?? 'warmup', mode: 'auto', lastCall: false, since: 0 } as StoredPhase
+	};
+	const phases = createPhases({
+		now: () => w.now,
+		localMinutes: () => w.minutes,
+		stage: () => (w.song ? { on: true, endsAt: w.song.endsAt } : { on: false, endsAt: w.now }),
+		host: () => w.host,
+		load: () => w.stored,
+		save: (patch) => void (w.stored = { ...w.stored, ...patch })
+	});
+	return { w, phases };
+}
+
+describe('the clock', () => {
+	test('peak from 22:00, late from 00:30, and the small hours are still the night', () => {
+		expect(clockPhase(21 * 60 + 59)).toBe('warmup');
+		expect(clockPhase(22 * 60)).toBe('peak');
+		expect(clockPhase(29)).toBe('peak');
+		expect(clockPhase(30)).toBe('late');
+		expect(clockPhase(3 * 60)).toBe('late');
+		expect(clockPhase(14 * 60)).toBe('warmup');
+	});
+
+	test('auto only moves forward: peak at 20:00 is left alone', () => {
+		const { phases } = world({ minutes: 20 * 60, phase: 'peak' });
+		expect(phases.tick()).toEqual({ changed: false });
+	});
+});
+
+describe('the prompt', () => {
+	test('a due phase asks the host, then switches after 1 min with no answer', () => {
+		const { w, phases } = world();
+		const step = phases.tick();
+		expect(step.prompt).toEqual({
+			to: 'peak',
+			askedAt: new Date(T0).toISOString(),
+			switchesAt: new Date(T0 + PROMPT_MS).toISOString(),
+			askedOf: HOST
+		});
+		expect(phases.view().pending).toEqual(step.prompt!);
+		w.now += PROMPT_MS - 1;
+		expect(phases.tick().changed).toBe(false);
+		w.now += 1;
+		expect(phases.tick()).toEqual({ changed: true, switched: 'peak' });
+		expect(w.stored).toMatchObject({ phase: 'peak', since: T0 + PROMPT_MS });
+		expect(phases.view().pending).toBeNull();
+	});
+
+	test('with no host, whoever turned auto on is asked', () => {
+		const { phases } = world({ host: null });
+		phases.setMode('manual', { singerId: 'maya' });
+		phases.setMode('auto', { singerId: 'maya' });
+		expect(phases.tick().prompt?.askedOf).toEqual({ singerId: 'maya' });
+	});
+
+	test('AC3: with no host and nobody who turned phases on, it switches with no prompt', () => {
+		const { w, phases } = world({ host: null });
+		const step = phases.tick();
+		expect(step).toEqual({ changed: true, switched: 'peak' });
+		expect(step.prompt).toBeUndefined();
+		expect(w.stored.phase).toBe('peak');
+	});
+
+	test('AC2: Not yet holds the prompt for 20 min', () => {
+		const { w, phases } = world();
+		phases.tick();
+		expect(phases.answer('not-yet')).toEqual({ changed: true });
+		expect(phases.view()).toMatchObject({ pending: null, heldUntil: T0 + HOLD_MS, phase: 'warmup' });
+		w.now += HOLD_MS - 1;
+		expect(phases.tick()).toEqual({ changed: false });
+		expect(w.stored.phase).toBe('warmup');
+		w.now += 1;
+		expect(phases.tick().prompt?.to).toBe('peak');
+	});
+
+	test('`switch` switches now when no song is on', () => {
+		const { w, phases } = world();
+		phases.tick();
+		expect(phases.answer('switch')).toEqual({ changed: true, switched: 'peak' });
+		expect(w.stored.phase).toBe('peak');
+	});
+});
+
+describe('never mid-song (OPEN-P1)', () => {
+	test('AC1: a due switch during a song happens after the song ends', () => {
+		const { w, phases } = world({ host: null });
+		w.song = { endsAt: T0 + 90_000 };
+		expect(phases.tick()).toEqual({ changed: false });
+		w.now += PROMPT_MS * 5;
+		expect(phases.tick()).toEqual({ changed: false });
+		expect(w.stored.phase).toBe('warmup');
+		w.song = null;
+		expect(phases.tick()).toEqual({ changed: true, switched: 'peak' });
+	});
+
+	test("a prompt's minute running out mid-song waits for the end too", () => {
+		const { w, phases } = world();
+		phases.tick();
+		w.song = { endsAt: T0 + 200_000 };
+		w.now += PROMPT_MS;
+		expect(phases.tick().changed).toBe(false);
+		expect(w.stored.phase).toBe('warmup');
+		w.song = null;
+		expect(phases.tick().switched).toBe('peak');
+	});
+
+	test('a pick during a song is held until it ends, and turns auto off at once', () => {
+		const { w, phases } = world();
+		w.song = { endsAt: T0 + 120_000 };
+		expect(phases.pick('late', { singerId: 'maya' })).toEqual({ changed: true });
+		expect(w.stored).toMatchObject({ phase: 'warmup', mode: 'manual' });
+		expect(phases.view().pending).toEqual({
+			to: 'late',
+			askedAt: new Date(T0).toISOString(),
+			switchesAt: new Date(T0 + 120_000).toISOString(),
+			askedOf: { singerId: 'maya' }
+		});
+		w.now += 120_000;
+		w.song = null;
+		expect(phases.tick()).toEqual({ changed: true, switched: 'late' });
+		expect(w.stored.mode).toBe('manual');
+	});
+
+	test('a pick with no song on switches now; manual mode never prompts', () => {
+		const { w, phases } = world();
+		expect(phases.pick('late', HOST)).toEqual({ changed: true, switched: 'late' });
+		w.stored.phase = 'warmup';
+		expect(phases.tick()).toEqual({ changed: false });
+	});
+});
+
+test('Last call is a flag, and the wire state carries the hold and the pending prompt', () => {
+	const { phases } = world();
+	expect(phases.setLastCall(true)).toEqual({ changed: true });
+	expect(phases.setLastCall(true)).toEqual({ changed: false });
+	phases.tick();
+	expect(phaseState(phases.view())).toEqual({
+		phase: 'warmup',
+		mode: 'auto',
+		lastCall: true,
+		pending: phases.view().pending!
+	});
+});

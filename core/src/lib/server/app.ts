@@ -74,6 +74,17 @@ import { SavedWorkers } from './jobs/saved-workers';
 import { dailyNightSweep, recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
 import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
 import { SurpriseHolds } from './realtime/surprise';
+import { createPhases, type PhaseStep, type Phases } from './realtime/phases';
+import type { PersonRef } from '../contract/roles';
+
+/** The song on stage (paused counts) and when it ends at today's position, for D-22's never-mid-song rule. */
+function stageNow(app: EncoreApp): { on: boolean; endsAt: number } {
+	const { currentEntryId, positionSec } = app.state.playback;
+	const entry = currentEntryId ? app.state.entries.find((e) => e.id === currentEntryId) : undefined;
+	if (!entry) return { on: false, endsAt: app.now() };
+	const left = Math.max(0, (app.mediaById.get(entry.mediaId)?.durationSec ?? 0) - positionSec);
+	return { on: true, endsAt: app.now() + left * 1000 };
+}
 import type { ScreensControl } from './rooms/tv-screens';
 import { JobReaper } from './jobs/reaper';
 import { WorkerRegistry } from './jobs/registry';
@@ -139,6 +150,8 @@ export interface EncoreApp {
 	pendingDeletes: PendingDeletes;
 	/** Surprise songs being made before their turn lands (#1463, `realtime/surprise.ts`). */
 	surpriseHolds: SurpriseHolds;
+	/** Night phases (D-22, `realtime/phases.ts`); `ws/room.ts` ticks it and broadcasts what it changes. */
+	phases: Phases;
 	publish: (e: ServerEvent) => void; // room broadcast; replaced by server.ts at boot
 	/** The room's TVs only (`roomTvTopic`); replaced by server.ts at boot. */
 	publishTv: (e: ServerEvent) => void;
@@ -162,6 +175,9 @@ export interface EncoreApp {
 	/** The room changed in a way only the D-01 wire carries (the opt-in host, D-02): send the deltas once, then each
 	 *  notice. Assigned by server.ts; OPTIONAL for the same reason as {@link refreshMembership}. */
 	roomChanged?: (...notices: RoomNotice[]) => void;
+	/** A night-phase step (D-22) out: its deltas, `notice.phase` when `by` switched it, the prompt to its one person.
+	 *  Assigned by server.ts; OPTIONAL as above. */
+	phaseChanged?: (step: PhaseStep, by?: PersonRef) => void;
 	/** A room-wide `queue:sync`, so every screen re-reads a song row a route just changed. OPTIONAL as above. */
 	syncRoom?: () => void;
 	/** Up for grabs for the TV lobby (`media/up-for-grabs.ts`); `emptied` picks afresh. OPTIONAL as above. */
@@ -743,6 +759,17 @@ export function getApp(): EncoreApp {
 			})
 		),
 		surpriseHolds: new SurpriseHolds(),
+		phases: createPhases({
+			now: () => app.now(),
+			localMinutes: (ms) => {
+				const d = new Date(ms);
+				return d.getHours() * 60 + d.getMinutes();
+			},
+			stage: () => stageNow(app),
+			host: () => app.rooms.host(app.activeRoomId)?.by ?? null,
+			load: () => app.rooms.phase(app.activeRoomId),
+			save: (patch) => app.rooms.setPhase(app.activeRoomId, patch)
+		}),
 		// No-op sinks until server.ts wires Bun.serve; routes and state still work without them.
 		publish: () => {},
 		publishTv: () => {},

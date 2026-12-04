@@ -21,7 +21,17 @@ export const rooms = sqliteTable(
 		hostSingerId: text('host_singer_id'),
 		hostSince: integer('host_since'),
 		// JSON RoomControl[]; taking host locks nothing.
-		hostLocks: text('host_locks').notNull().default('[]')
+		hostLocks: text('host_locks').notNull().default('[]'),
+		// D-22 night phases: the phase on now, auto (the clock suggests) or manual, Last call, and when it last changed
+		// (null = never: the room's created_at).
+		phase: text('phase', { enum: ['warmup', 'peak', 'late'] })
+			.notNull()
+			.default('peak'),
+		phaseMode: text('phase_mode', { enum: ['auto', 'manual'] })
+			.notNull()
+			.default('auto'),
+		lastCall: integer('last_call', { mode: 'boolean' }).notNull().default(false),
+		phaseSince: integer('phase_since')
 	},
 	(t) => ({ codeIdx: uniqueIndex('rooms_code_idx').on(t.code) })
 );
