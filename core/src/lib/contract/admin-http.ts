@@ -1,6 +1,6 @@
 // The admin HTTP shapes (03 D-46), split by surface. Types only. Each admin API item adds its own here.
 import type { PersonRef } from './roles';
-import type { JobKind, JobType, Slot } from './state';
+import type { JobKind, JobType, Slot, Song } from './state';
 import type { ModelOverrides, ModelProfile } from './core/model-profile';
 import type { WorkerCatalogue } from './core/events';
 
@@ -156,4 +156,13 @@ export interface LyricsReportRow {
 	// shortcut: `slot` arrives with the singer colour-slot mapping (OD-04); until then a row carries the name only.
 	by: PersonRef & { name: string; slot?: Slot };
 	at: string;
+}
+
+/** D-16 `GET /api/admin/metrics/songs/{mediaId}` (A-24): one song's log, newest attempt first. `failure` is its newest
+ *  attempt when that failed, with what A-24's `fail.admin` sentence names. */
+export interface SongLog {
+	media: Song;
+	sung: number;
+	attempts: AttemptRow[];
+	failure?: { job: JobType; worker: string; reason: string; by?: PersonRef & { name: string } };
 }

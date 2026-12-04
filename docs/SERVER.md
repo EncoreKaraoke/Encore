@@ -2810,8 +2810,16 @@ A-23's numbers (D-16), from the same rollups over a filtered set of attempts
 - **`GET /api/admin/metrics/failures`** answers `{ items: AttemptRow[]; next? }`: the filter's failed and retried
   attempts, newest first, 50 a page, `next` an opaque cursor (an unknown one is a 400). An align row's `aligner` is
   null when not recorded; other steps have none.
-- **Shortcut:** the old `/metrics` page still reads `GET /api/metrics`, now admin only, until A-23's switch deletes
-  both. Its CSV moves to `/api/admin/metrics.csv` with ENC-API-091, which also adds the queue and per-song log.
+- **`GET /api/admin/metrics.csv`** takes the same filters and serves the same attempts as `text/csv`, one row each
+  with `CSV_COLUMNS` (times in epoch ms), so its row count is `/api/admin/metrics`'s `n`. A cell that starts with
+  `= + - @`, a tab or a return is prefixed with `'`, so a spreadsheet never runs it as a formula.
+- **`GET /api/admin/metrics/queue`** answers `{ running, waiting }`, each waiting job with why (`no-worker`, `held`,
+  `busy`): the admin channel's `admin.queue`, over HTTP.
+- **`GET /api/admin/metrics/songs/{mediaId}`** (A-24) answers `SongLog`: the song, how often it was sung, every
+  attempt newest first as `AttemptRow`, and, when the newest failed, `failure` with its step, worker, reason and who
+  asked. `404 not_found` (S-03) for a song not in the library, or a waiting surprise, which the metrics never name.
+- **Shortcut:** the old `/metrics` page still reads `GET /api/metrics` and its `?format=csv`, now admin only, until
+  A-23's switch deletes both.
 
 ### The dead turn
 
