@@ -2,7 +2,7 @@
 // is never booked for a song nothing will make. See docs/SERVER.md#idempotency-and-the-process-cap.
 import type { EncoreApp } from '../app';
 import type { Job, MediaStatus } from '../../contract';
-import { readyToSing } from '../../contract';
+import { PROCESSES_UNCAPPED, readyToSing } from '../../contract';
 import { completedStatusFor, mediaStatusFor } from './media-status';
 import {
 	processState,
@@ -70,9 +70,13 @@ export async function startProcess(
 	app: EncoreApp,
 	mediaId: string,
 	singerId: string,
-	present: boolean
+	present: boolean,
+	capped = true
 ): Promise<Job | null> {
-	const getSettings = () => app.settings.getJobSettings();
+	const getSettings = () => {
+		const s = app.settings.getJobSettings();
+		return capped ? s : { ...s, maxProcessesPerSinger: PROCESSES_UNCAPPED };
+	};
 	const stemsOnDisk = () => present;
 	const media = app.mediaById.get(mediaId);
 	const missing = !!media && stemsMissing(media, { jobs: app.jobs, stemsOnDisk });
@@ -111,7 +115,8 @@ export async function startProcess(
  *  - Ready by the Sing tab's rule (`readyToSing`): book. Its stems are then checked in the store, and a song whose
  *    file is gone (evicted, deleted by hand) is made again, as a pick through /api/process would.
  *  - Already being made: book; rotation holds the turn until it is.
- *  - Otherwise start the process, as Sing does, and refuse the add with the same reason when it can't start.
+ *  - Otherwise start the process, as Sing does, and refuse the add with the same reason when it can't start; with no
+ *    maker in the room (D-12), the singer's cap does not refuse it.
  */
 export function prepareTurn(app: EncoreApp, mediaId: string, singerId: string): string | null {
 	const media = app.mediaById.get(mediaId);
@@ -141,6 +146,12 @@ export function prepareTurn(app: EncoreApp, mediaId: string, singerId: string): 
 	// Stems made, or a live job has it: the song is on its way (the lyrics step follows the stems by itself). The song
 	// on stage is never refused a turn, nor restarted under the room.
 	if (state === 'ready' || state === 'playing' || (state === 'processing' && hasLiveJob(app, mediaId))) return null;
+	// D-12: with no maker in the room the turn is booked held, past the cap, and its job waits for a maker; dispatch then
+	// takes the jobs in line order. shortcut: whether the cap applies at that dispatch is open with design.
+	if (state === 'over-limit' && !app.workerHub.canMake()) {
+		void startProcess(app, mediaId, singerId, true, false).catch(() => {});
+		return null;
+	}
 	const refused = processRefusal(app, state);
 	if (refused) return refused.error;
 	// The job is filed before this returns (only clearing old files waits), so the turn is booked onto a song being made.

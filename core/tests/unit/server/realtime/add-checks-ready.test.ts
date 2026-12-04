@@ -71,8 +71,9 @@ function room(songs: Media[], entries: QueueEntry[] = []) {
 		media: { upsert: () => {} },
 		mediaStore: new LocalMediaStore(),
 		publish: (e: ServerEvent) => void events.push(e),
-		workerHub: { dispatch: () => void dispatched++, isUnservable: () => false }
+		workerHub: { dispatch: () => void dispatched++, isUnservable: () => false, canMake: () => maker.on }
 	} as unknown as EncoreApp;
+	const maker = { on: true };
 	const deps: HubDeps = {
 		state,
 		publish: app.publish,
@@ -97,7 +98,7 @@ function room(songs: Media[], entries: QueueEntry[] = []) {
 		});
 	const add = (mediaId: string, id = `e-${mediaId}`) =>
 		send({ op: 'line.add', entry: { id, mediaId, singerId: 'theo', status: 'queued', addedAt: T0, rotationSeq: 0 } });
-	return { app, state, events, rejects, ledger, add, send, dispatched: () => dispatched };
+	return { app, state, events, rejects, ledger, add, send, maker, dispatched: () => dispatched };
 }
 const turns = (state: AuthoritativeState) => state.entries.map((e) => e.mediaId);
 const stemsJob = (app: EncoreApp, id: string) => app.jobs.findLive(id, 'stems');
@@ -189,6 +190,23 @@ test('a singer at the process cap is refused the add with the same words as Sing
 	expect(turns(r.state)).toEqual(['a', 'b']);
 	expect(r.rejects).toEqual(['you already have 2 songs processing — wait for one to finish']);
 	expect(stemsJob(r.app, 'c')).toBeNull();
+});
+
+test('D-12: with no maker in the room, an add past the cap is booked held, its job filed to wait', () => {
+	const songs = ['a', 'b', 'c'].map((id) => song(id, { stemStatus: 'none', instrumentalRef: undefined }));
+	const r = room(songs);
+	r.app.settings.setGlobal({ maxProcessesPerSinger: 2 });
+	r.maker.on = false;
+	for (const id of ['a', 'b', 'c']) r.add(id);
+	expect(turns(r.state)).toEqual(['a', 'b', 'c']);
+	expect(r.rejects).toEqual([]);
+	expect(stemsJob(r.app, 'c')?.status).toBe('queued');
+	expect(stemsJob(r.app, 'c')?.singerId).toBe('theo');
+	// CONTROL: with a maker back, the cap refuses again.
+	r.maker.on = true;
+	r.app.mediaById.set('d', song('d', { stemStatus: 'none', instrumentalRef: undefined }));
+	r.add('d');
+	expect(r.rejects).toEqual(['you already have 2 songs processing — wait for one to finish']);
 });
 
 test('Pick another onto an evicted song makes it too', async () => {
