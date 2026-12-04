@@ -10,11 +10,14 @@
 // never be photographed empty. The frames are ATTACHMENTS: evidence for a reader, never a pass condition.
 //
 // IT STOPS AT ARMED. It never presses `Yes, delete`: committing the delete
-// is a claim about /api/admin/library/delete that this probe does not make.
+// is a claim about the library's DELETE that this probe does not make.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import type { Page } from '@playwright/test';
+
+/** `DELETE /api/admin/library/{mediaId}` (D-46), the one call the stubs below stand in for. */
+const SONG_DELETE = /\/api\/admin\/library\/[^/?]+$/;
 
 /** The frame size. It only matters to the screenshots. */
 const OPERATOR_VIEWPORT = { width: 900, height: 1100 };
@@ -99,7 +102,7 @@ async function focused(page: Page): Promise<{ tag: string; label: string | null;
 
 /**
  * THE PROMPT'S EXITS. This one DOES press `Yes, delete`, which the test above deliberately does not — but
- * against a STUBBED /api/admin/library/delete, so it still makes no claim about the endpoint. The subject is only
+ * against a STUBBED library DELETE, so it still makes no claim about the endpoint. The subject is only
  * where the keyboard ends up, and the two failures were: Escape did nothing at all (no keydown handler exists
  * anywhere in src/), and every exit dropped focus to `<body>` because arming DESTROYS the button that was
  * clicked, so the captured reference `.focus()` ran against a detached node.
@@ -151,7 +154,7 @@ test('the armed prompt is dismissible, and no exit drops focus to <body>', async
 
 		// ── A FAILED delete stays armed ──────────────────────────────────────────────────────────────────
 		// Disarming on both outcomes made a failure look like a cancellation and cost the operator a re-arm.
-		await page.route('**/api/admin/library/delete', (route) =>
+		await page.route(SONG_DELETE, (route) =>
 			route.fulfill({
 				status: 500,
 				contentType: 'application/json',
@@ -172,8 +175,8 @@ test('the armed prompt is dismissible, and no exit drops focus to <body>', async
 
 		// ── Escape must NOT pretend to cancel an in-flight DELETE ────────────────────────────────────────
 		// Once the request is away it cannot be called off, and both buttons are already disabled.
-		await page.unroute('**/api/admin/library/delete');
-		await page.route('**/api/admin/library/delete', () => {
+		await page.unroute(SONG_DELETE);
+		await page.route(SONG_DELETE, () => {
 			/* hangs on purpose: the prompt must stay up and armed while the request is in flight */
 		});
 		await arm.nth(1).click();
@@ -186,12 +189,12 @@ test('the armed prompt is dismissible, and no exit drops focus to <body>', async
 		// ── A SUCCESSFUL delete keeps the operator's place ───────────────────────────────────────────────
 		// The row that takes the deleted one's index, so a long list does not send them back to the top.
 		await page.reload();
-		await page.unroute('**/api/admin/library/delete');
-		await page.route('**/api/admin/library/delete', (route) =>
+		await page.unroute(SONG_DELETE);
+		await page.route(SONG_DELETE, (route) =>
 			route.fulfill({
 				status: 200,
 				contentType: 'application/json',
-				body: JSON.stringify({ pending: true, undoMs: 10_000 })
+				body: JSON.stringify({ ok: true, data: { undo: 'stub', undoMs: 10_000 } })
 			})
 		);
 		await expect(arm).toHaveCount(2);

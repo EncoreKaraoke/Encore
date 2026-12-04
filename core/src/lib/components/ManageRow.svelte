@@ -49,7 +49,6 @@
 
 	let naming = $state(false);
 	let title = $state('');
-	let by = $state('');
 	let busy = $state(false);
 
 	/** On a short phone a sheet opened low would sit under the dock; bring all of it into view. */
@@ -57,19 +56,31 @@
 		el.scrollIntoView({ block: 'nearest' });
 	}
 
-	async function post(path: string, body: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+	// shim: legacy-adapter. D-46's refusals carry a code and `detail.reason`, not a sentence; the A-11 switch PR
+	// replaces this sheet.
+	const REASON: Record<string, string> = {
+		kept: 'This song is kept; turn Keep off first',
+		queued: "It's in tonight's queue; delete it after its turn"
+	};
+
+	/** `/api/admin/library/{mediaId}{rest}` (D-46). */
+	async function send(
+		method: string,
+		rest: string,
+		body?: Record<string, unknown>
+	): Promise<Record<string, unknown> | null> {
 		busy = true;
 		try {
-			// shim: legacy-adapter. D-03 moved these to /api/admin/library/*; the error text is in `detail.message`.
-			const res = await fetch(`/api/admin/library/${path}`, {
-				method: 'POST',
+			const res = await fetch(`/api/admin/library/${encodeURIComponent(media.id)}${rest}`, {
+				method,
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ mediaId: media.id, ...body })
+				...(body ? { body: JSON.stringify(body) } : {})
 			});
 			const out = (await res.json().catch(() => ({}))) as Record<string, unknown>;
 			if (!res.ok) {
-				const message = (out.detail as { message?: unknown } | undefined)?.message;
-				toast.error(typeof message === 'string' ? message : "Couldn't change that song", { duration: 4000 });
+				const detail = out.detail as { message?: unknown; reason?: unknown } | undefined;
+				const why = typeof detail?.reason === 'string' ? REASON[detail.reason] : detail?.message;
+				toast.error(typeof why === 'string' ? why : "Couldn't change that song", { duration: 4000 });
 				return null;
 			}
 			return out;
@@ -83,25 +94,24 @@
 
 	function startNaming() {
 		title = shown.title;
-		by = artist;
 		naming = true;
 	}
 
 	async function saveName() {
-		if (await post('rename', { title, artist: by })) {
+		if (await send('PATCH', '', { title })) {
 			naming = false;
 			onchanged();
 		}
 	}
 
 	async function setKeep(keep: boolean) {
-		if (await post('keep', { keep })) onchanged();
+		if (await send('PUT', '/keep', { kept: keep })) onchanged();
 	}
 
 	async function remake(what: 'sound' | 'lyrics') {
 		// shim: legacy-adapter. D-15 B9 moved it to /api/admin/library/{mediaId}/remake, answering ApiOk<{ jobId, held }>;
 		// `held` is the old "after its turn" line's nearest. The A-11 switch PR replaces this sheet.
-		const out = await post(`${encodeURIComponent(media.id)}/remake`, { what });
+		const out = await send('POST', '/remake', { what });
 		if (!out) return;
 		onchanged(); // a last failure's line goes: this remake is now the latest
 		const held = (out.data as { held?: boolean } | undefined)?.held;
@@ -115,19 +125,20 @@
 	}
 
 	async function remove() {
-		const out = await post('delete', {});
+		const out = await send('DELETE', '');
 		if (!out) return;
+		const undo = (out.data as { undo?: string } | undefined)?.undo;
 		const name = shown.title;
 		// Closed first, so an Undo brings the row back shut.
 		if (open) ontoggle();
 		onchanged();
 		toast(`“${name}” deleted`, {
 			duration: DELETE_UNDO_MS,
-			description: out.libraryFile ? 'Your file stays in the library folder' : undefined,
+			description: media.source === 'local' ? 'Your file stays in the library folder' : undefined,
 			action: {
 				label: 'Undo',
 				onClick: async () => {
-					if (await post('undo', {})) onchanged();
+					if (await send('POST', '/restore', { undo })) onchanged();
 				}
 			}
 		});
@@ -168,8 +179,8 @@
 					void saveName();
 				}}
 			>
-				<label>Title <Input bind:value={title} maxlength={200} required /></label>
-				<label>Artist <Input bind:value={by} maxlength={200} /></label>
+				<!-- shim: legacy-adapter. D-46's rename is the title only (1-120); the artist row went with the old route. -->
+				<label>Title <Input bind:value={title} maxlength={120} required /></label>
 				<div class="naming-actions">
 					<Button type="button" variant="ghost" size="tap" onclick={() => (naming = false)}>Cancel</Button>
 					<Button type="submit" variant="secondary" size="tap" disabled={busy || !title.trim()}>Save</Button>
@@ -178,7 +189,7 @@
 		{:else}
 			<div class="line">
 				<span>Name and artist</span>
-				<Button variant="ghost" size="icon" aria-label="Change name and artist" onclick={startNaming}>
+				<Button variant="ghost" size="icon" aria-label="Change name" onclick={startNaming}>
 					<Icon name="pencil" />
 				</Button>
 			</div>

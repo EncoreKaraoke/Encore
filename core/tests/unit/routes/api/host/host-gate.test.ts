@@ -14,7 +14,6 @@ import { GET as getProfile, PUT as putProfile } from '$routes/api/admin/profile/
 import { GET as getWorkerSettings, PUT as putWorkerSettings } from '$routes/api/admin/workers/[id]/settings/+server';
 import { DELETE as resetWorkerField } from '$routes/api/admin/workers/[id]/settings/[key]/+server';
 import { PUT as putRoom } from '$routes/api/room/settings/+server';
-import { POST as deleteMedia } from '$routes/api/admin/library/delete-media/+server';
 import { POST as leave } from '$routes/api/room/leave/+server';
 import { NightLog } from '$lib/server/nights/repository';
 import { GET as getAudit } from '$routes/api/audit/[mediaId]/+server';
@@ -24,10 +23,10 @@ import { POST as lyricsEdit } from '$routes/api/admin/library/lyrics-edit/+serve
 import { POST as lyricsUndo } from '$routes/api/admin/library/lyrics-edit/undo/+server';
 import { POST as lyricsAuto } from '$routes/api/admin/library/lyrics-edit/auto/+server';
 import { POST as lyricsOffset } from '$routes/api/admin/library/lyrics-edit/offset/+server';
-import { POST as rename } from '$routes/api/admin/library/rename/+server';
-import { POST as keep } from '$routes/api/admin/library/keep/+server';
-import { POST as libraryDelete } from '$routes/api/admin/library/delete/+server';
-import { POST as undoDelete } from '$routes/api/admin/library/undo/+server';
+import { GET as libraryList } from '$routes/api/admin/library/+server';
+import { DELETE as libraryDelete, PATCH as rename } from '$routes/api/admin/library/[mediaId]/+server';
+import { PUT as keep } from '$routes/api/admin/library/[mediaId]/keep/+server';
+import { POST as undoDelete } from '$routes/api/admin/library/[mediaId]/restore/+server';
 import { POST as bulk } from '$routes/api/admin/library/bulk/+server';
 import { GET as getSizes } from '$routes/api/admin/library/sizes/+server';
 import { GET as getSameSong } from '$routes/api/admin/library/same-song/+server';
@@ -139,6 +138,7 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 		// Every /api/admin/* route (D-03): 401 without an admin session. The quality ceiling is the model profile's now
 		// (D-31), so it is one of them.
 		const worker = { params: { id: 'w1', key: 'stems.model' } };
+		const m1 = { params: { mediaId: 'm1' } };
 		const results = [
 			await putGlobal(event('/api/admin/network', 'PUT', cookies, { joinOrigin: 'http://evil.example' })),
 			await getProfile(event('/api/admin/profile', 'GET', cookies)),
@@ -155,7 +155,6 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 				...(event('/api/admin/workers/w1/settings/stems.model', 'DELETE', cookies) as object),
 				...worker
 			} as never),
-			await deleteMedia(event('/api/admin/library/delete-media', 'POST', cookies, { mediaId: 'm1' })),
 			await reselect(event('/api/admin/library/lyrics-reselect', 'POST', cookies, { mediaId: 'm1', text: 'x' })),
 			await lyricsEdit(
 				event('/api/admin/library/lyrics-edit', 'POST', cookies, { mediaId: 'm1', rev: 0, lines: [{ text: 'x' }] })
@@ -165,10 +164,17 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 			await lyricsOffset(
 				event('/api/admin/library/lyrics-edit/offset', 'POST', cookies, { mediaId: 'm1', offsetMs: 50 })
 			),
-			await rename(event('/api/admin/library/rename', 'POST', cookies, { mediaId: 'm1', title: 'x', artist: '' })),
-			await keep(event('/api/admin/library/keep', 'POST', cookies, { mediaId: 'm1', keep: true })),
-			await libraryDelete(event('/api/admin/library/delete', 'POST', cookies, { mediaId: 'm1' })),
-			await undoDelete(event('/api/admin/library/undo', 'POST', cookies, { mediaId: 'm1' })),
+			await libraryList(event('/api/admin/library', 'GET', cookies)),
+			await rename({ ...(event('/api/admin/library/m1', 'PATCH', cookies, { title: 'x' }) as object), ...m1 } as never),
+			await keep({
+				...(event('/api/admin/library/m1/keep', 'PUT', cookies, { kept: true }) as object),
+				...m1
+			} as never),
+			await libraryDelete({ ...(event('/api/admin/library/m1', 'DELETE', cookies) as object), ...m1 } as never),
+			await undoDelete({
+				...(event('/api/admin/library/m1/restore', 'POST', cookies, { undo: 'x' }) as object),
+				...m1
+			} as never),
 			...(await Promise.all(
 				(['keep', 'unkeep', 'delete', 'undo', 'bogus'] as const).map((action) =>
 					bulk(event('/api/admin/library/bulk', 'POST', cookies, { action, mediaIds: ['m1'] }))
@@ -427,9 +433,11 @@ test('every unsafe method on every path is checked, so an encoded or unmatched p
 test('a route refuses a body that is not application/json even without the hook', async () => {
 	installApp();
 	const host = await unlock();
-	const req = event('/api/admin/library/delete-media', 'POST', host, '{"mediaId":"m1"}');
+	const req = event('/api/admin/library/m1', 'PATCH', host, '{"title":"x"}');
 	(req as unknown as { request: Request }).request.headers.delete('content-type');
-	await expect(deleteMedia(req)).rejects.toMatchObject({ status: 415 });
+	await expect(rename({ ...(req as object), params: { mediaId: 'm1' } } as never)).rejects.toMatchObject({
+		status: 415
+	});
 	await expect(
 		putGlobal(event('/api/admin/network', 'PUT', host, '{}', { 'content-type': 'text/plain' }))
 	).rejects.toMatchObject({ status: 415 });

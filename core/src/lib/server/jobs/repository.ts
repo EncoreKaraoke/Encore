@@ -252,6 +252,16 @@ export class JobRepository {
 		return new Set(rows.map((r) => r.mediaId));
 	}
 
+	/** Every media someone has asked to make, in any state: A-11's library beside the ready songs and the files. */
+	mediaWithChainJob(): Set<string> {
+		const rows = this.#db
+			.selectDistinct({ mediaId: jobs.mediaId })
+			.from(jobs)
+			.where(inArray(jobs.jobType, OUTSTANDING_CHAIN))
+			.all();
+		return new Set(rows.map((r) => r.mediaId));
+	}
+
 	/** Every song's latest job of one type, any status, by media id. */
 	latestOfType(jobType: JobType): Map<string, Job> {
 		const rows = this.#db.select().from(jobs).where(eq(jobs.jobType, jobType)).orderBy(jobs.updatedAt).all();

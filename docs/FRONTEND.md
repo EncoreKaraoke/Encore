@@ -1634,7 +1634,7 @@ line becomes the storage line, "214 songs · 12.4 GB of 20 GB", with an **Over**
 is set, a thin bar whose start is the kept songs' segment (named "Kept X"). **Look for new files** (a search icon, PR 5) scans
 the library folder again and toasts "2 new files" or "No new files", counted since the last press, so a file the
 folder watch found first still counts; the watch finds them anyway, so this is for not waiting. Sort gains `Biggest` and `Least sung`, which
-leave with Manage. Tapping a row opens its sheet in place: Name and artist (a pencil, "Change name and artist"), Lyrics
+leave with Manage. Tapping a row opens its sheet in place: Name (a pencil, "Change name": the title only, since D-46's rename takes no artist), Lyrics
 (`Lyrics again`, and a pencil, "Fix lyrics", to the song page), Sound (`Sound again`), Keep on this machine, and Delete. The remake buttons read as the bulk
 bar's do. Each says "Making the lyrics again" or "Making the sound again" ("… after its turn" for a sound remake of
 a song in tonight's queue), and that the old version shows until the new one is in. `Lyrics again` is off for a song
