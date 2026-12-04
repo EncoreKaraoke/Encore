@@ -58,9 +58,9 @@
 	});
 	const lyric = $derived(lyricAt(lines, sec));
 
-	// §7.5: the count in people, and the two most recent names.
+	// §7.5: the count in people, and the two most recent names; nothing until someone cheers (less text).
 	const names = $derived(cheers.cheering.length ? t.cheer.names(cheers.cheering[0]!, cheers.cheering[1]) : '');
-	const cheered = $derived(cheers.people ? t.cheer.ripple(cheers.people, names) : t.turn.singing.cheersEmpty);
+	const cheered = $derived(cheers.people ? t.cheer.ripple(cheers.people, names) : null);
 
 	// §6: Restart asks in place; focus goes to its Restart, and Keep going brings it back to the row's.
 	let asking = $state(false);
@@ -101,7 +101,7 @@
 							variant="secondary"
 							size="tap"
 							onclick={() => {
-								asking = false;
+								void ask(false);
 								onrestart();
 							}}>{t.room.playback.restart}</Button
 						></span
@@ -144,7 +144,7 @@
 			<p class="time"><span>{mmss(sec)}</span><span>{mmss(now.durationSec)}</span></p>
 		</div>
 
-		<p class="cheers" data-region="turn-cheers"><Clap aria-hidden="true" />{cheered}</p>
+		{#if cheered}<p class="cheers" data-region="turn-cheers"><Clap aria-hidden="true" />{cheered}</p>{/if}
 
 		<div data-region="turn-report">
 			<Button variant="quiet" size="tap" block onclick={onreport}

@@ -1057,7 +1057,6 @@ export const en = {
 			onTv: 'On the TV now',
 			both: 'Both',
 			partPrefix: (name: string) => `${name}: `,
-			cheersEmpty: 'Cheers show here as they come in',
 			noLyrics: 'No lyrics for this one. Sing your heart out',
 			instrumental: (left: string) => `♪ Instrumental · ${left}`
 		}

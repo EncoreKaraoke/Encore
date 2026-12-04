@@ -97,8 +97,8 @@
 		if (now) ops()?.run({ op: 'play.end-mine', turnId: now.turnId });
 	}
 	function restart(): void {
-		ops()?.run({ op: 'play.restart' });
-		if (song) toast.info(t.toast.restarted(song.title));
+		// The toast is the ack's, as the drawer's: a refusal shows only the queue's own.
+		ops()?.run({ op: 'play.restart' }, { message: t.toast.restarted(song?.title ?? '') });
 	}
 	const reportSheet = lazySheet('report', () => import('$lib/client/song/ReportSheet.svelte'));
 	const reportId = $derived(page.state.sheet === 'report' ? page.state.song : undefined);

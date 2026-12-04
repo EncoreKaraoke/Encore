@@ -91,6 +91,23 @@ test('G-24 §6: Restart asks in place; Keep going puts the row back with focus o
 	});
 });
 
+test('G-24 §6: confirming Restart puts focus back on Restart; its toast waits for the server, so a refusal shows none', async ({
+	room
+}) => {
+	const page = await samOnTurn(room);
+	const screen = page.locator(SINGING);
+	await whileSinging(room, page, async () => {
+		await screen.getByRole('button', { name: 'Restart' }).click(QUICK);
+		// The ask's own Restart (focused on open), then back on the row's.
+		await page.keyboard.press('Enter');
+		await expect(screen.getByText('Start Valerie again from the top?')).toHaveCount(0, QUICK);
+		await expect(screen.getByRole('button', { name: 'Restart' })).toBeFocused(QUICK);
+		// The real room has no such turn on stage, so the server refuses it: no "Restarted" toast.
+		await page.waitForTimeout(1_000);
+		await expect(page.getByText(/Restarted Valerie/)).toHaveCount(0, QUICK);
+	});
+});
+
 test('G-24 §6: Report a lyrics problem opens its sheet over /turn, and Back closes it', async ({ room }) => {
 	const page = await samOnTurn(room);
 	const sheet = page.getByRole('dialog', { name: 'Report a lyrics problem' });
