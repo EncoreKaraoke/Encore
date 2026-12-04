@@ -339,6 +339,9 @@ export function validateWorkerMessage(msg: unknown): string | null {
 	if (typeof m.type !== 'string') return 'missing worker frame type';
 	if (typeof m.workerId !== 'string' || m.workerId.length === 0) return 'missing workerId';
 	if (m.workerId.length > WORKER_ID_MAX) return `workerId over ${WORKER_ID_MAX} chars`;
+	// Every log line that names a worker prints its id, so a newline in one could forge a line.
+	// eslint-disable-next-line no-control-regex
+	if (/[\x00-\x1f\x7f]/.test(m.workerId)) return 'control character in workerId';
 	switch (m.type) {
 		case 'worker:hello':
 			if (!Array.isArray(m.capabilities) || !m.capabilities.every((c) => typeof c === 'string'))

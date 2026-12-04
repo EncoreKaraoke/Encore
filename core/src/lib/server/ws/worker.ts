@@ -13,12 +13,16 @@ export function createWorkerChannel(app: EncoreApp) {
 		workerSockets.get(workerId)?.send(JSON.stringify(cmd));
 	};
 
-	// The frame is untrusted, so the log line carries the reason and at most a bounded id, never the frame.
-	const refuse = (why: string, workerId?: string) =>
-		console.warn(`[worker-ws] refused a frame${workerId ? ` from ${workerId.slice(0, WORKER_ID_MAX)}` : ''}: ${why}`);
+	// The frame is untrusted, so a log line carries the reason and bounded, quoted ids (one line each), never the frame.
+	const id = (workerId: string) => JSON.stringify(workerId.slice(0, WORKER_ID_MAX));
+	const refuse = (why: string) => console.warn(`[worker-ws] refused a frame: ${why}`);
 
 	return {
 		message(ws: Ws, raw: string | Buffer): void {
+			// A socket's first frame must be its hello, so an oversize one is refused before it is parsed.
+			const bytes = typeof raw === 'string' ? Buffer.byteLength(raw) : raw.byteLength;
+			if (!ws.data.workerId && bytes > HELLO_MAX_BYTES)
+				return refuse(`first frame of ${bytes} bytes, over the ${HELLO_MAX_BYTES} a hello may be`);
 			let parsed: unknown;
 			try {
 				parsed = JSON.parse(String(raw));
@@ -33,15 +37,19 @@ export function createWorkerChannel(app: EncoreApp) {
 			// DL-BLD-35: the first hello binds the socket to its id; nothing else may speak for a worker.
 			const bound = ws.data.workerId;
 			if (msg.type === 'worker:hello') {
-				const bytes = typeof raw === 'string' ? Buffer.byteLength(raw) : raw.byteLength;
-				if (bytes > HELLO_MAX_BYTES) return refuse(`hello of ${bytes} bytes, over ${HELLO_MAX_BYTES}`, msg.workerId);
-				if (bound && bound !== msg.workerId) return refuse(`hello as ${msg.workerId} on a socket bound to ${bound}`);
+				if (bytes > HELLO_MAX_BYTES)
+					return refuse(`hello from ${id(msg.workerId)} of ${bytes} bytes, over ${HELLO_MAX_BYTES}`);
+				if (bound && bound !== msg.workerId)
+					return refuse(`hello as ${id(msg.workerId)} on a socket bound to ${id(bound)}`);
 				ws.data.workerId = msg.workerId;
 				workerSockets.set(msg.workerId, ws);
+			} else if (!bound) {
+				return refuse(`${msg.type} before hello`);
 			} else if (bound !== msg.workerId) {
-				return refuse(
-					bound ? `${msg.type} as ${msg.workerId} on a socket bound to ${bound}` : `${msg.type} before hello`
-				);
+				return refuse(`${msg.type} as ${id(msg.workerId)} on a socket bound to ${id(bound)}`);
+			} else if (workerSockets.get(bound) !== ws) {
+				// A newer socket said hello as this id: only that one speaks for it now.
+				return refuse(`${msg.type} as ${id(bound)} from a socket a newer hello replaced`);
 			}
 			app.workerHub.handle(msg);
 		},

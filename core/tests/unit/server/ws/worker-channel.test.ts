@@ -48,8 +48,30 @@ test('after a hello as A, a frame on the same socket claiming B is refused, logg
 	send(ws, heartbeat('A'));
 	expect(handled.map((m) => `${m.type}:${m.workerId}`)).toEqual(['worker:hello:A', 'worker:heartbeat:A']);
 	expect(ws.data.workerId).toBe('A');
-	expect(warned()).toContain('worker:heartbeat as B on a socket bound to A');
-	expect(warned()).toContain('hello as B on a socket bound to A');
+	expect(warned()).toContain('worker:heartbeat as "B" on a socket bound to "A"');
+	expect(warned()).toContain('hello as "B" on a socket bound to "A"');
+});
+
+test('after a newer socket says hello as A, only it speaks for A; the replaced socket is refused and logged', () => {
+	const { handled, send, socket, warned } = channel();
+	const s1 = socket();
+	const s2 = socket();
+	send(s1, hello('A'));
+	send(s2, hello('A'));
+	send(s1, heartbeat('A'));
+	send(s1, { type: 'job:accept', workerId: 'A', jobId: 'j1' });
+	send(s2, heartbeat('A'));
+	expect(handled.map((m) => m.type)).toEqual(['worker:hello', 'worker:hello', 'worker:heartbeat']);
+	expect(warned()).toContain('worker:heartbeat as "A" from a socket a newer hello replaced');
+	expect(warned()).toContain('job:accept as "A" from a socket a newer hello replaced');
+});
+
+test('a worker id with a control character is refused, so no log line can be split', () => {
+	const { handled, send, socket, warned } = channel();
+	send(socket(), hello('A\n[hub] worker B joined'));
+	expect(handled).toEqual([]);
+	expect(warned()).toContain('control character in workerId');
+	expect(warned()).not.toContain('\n[hub]');
 });
 
 test('a frame before any hello is refused and logged', () => {
@@ -67,12 +89,22 @@ test('an id over 64 chars and a hello over 16 KB are dropped and logged; the box
 	expect(warned()).toContain('workerId over 64 chars');
 	const big = hello('big', { capabilities: Array.from({ length: 1000 }, (_, i) => `stems:model-${i}`) });
 	expect(JSON.stringify(big).length).toBeGreaterThan(HELLO_MAX_BYTES);
-	send(socket(), big);
-	expect(warned()).toContain(`over ${HELLO_MAX_BYTES}`);
+	const parse = spyOn(JSON, 'parse');
+	try {
+		send(socket(), big);
+		expect(parse).not.toHaveBeenCalled();
+	} finally {
+		parse.mockRestore();
+	}
+	expect(warned()).toContain(`over the ${HELLO_MAX_BYTES} a hello may be`);
 	expect(handled).toEqual([]);
 	const ws = socket();
 	send(ws, hello('w'.repeat(64)));
 	expect(handled.map((m) => m.workerId)).toEqual(['w'.repeat(64)]);
+	// A bound socket's later hello is held to the same cap.
+	send(ws, { ...big, workerId: 'w'.repeat(64) });
+	expect(warned()).toContain(`over ${HELLO_MAX_BYTES}`);
+	expect(handled).toHaveLength(1);
 });
 
 test('the registry never holds more than 64 workers rows; a 65th new worker is not saved, known ones still update', () => {
