@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
 import type { CrateSummary, Shelf } from '$lib/contract';
 import {
+	discoverBlocks,
 	isFirstTimer,
+	leadCrateOf,
 	moreCratesTitle,
-	songShelves,
 	songsLeft,
 	songViewOf,
 	statusLine
@@ -40,14 +41,30 @@ const shelf = (id: Shelf['id'], n: number): Shelf => ({
 	seeAll: true
 });
 
-test('G-05 §7: song shelves in the server’s order; the crate and playlist markers carry no songs', () => {
-	const order = songShelves([
-		shelf('room-loves', 8),
-		shelf('crates', 0),
-		shelf('sung-tonight', 3),
-		shelf('your-playlists', 0)
-	]);
-	expect(order.map((s) => s.id)).toEqual(['room-loves', 'sung-tonight']);
+const blockIds = (b: ReturnType<typeof discoverBlocks>) => b.map((x) => (x.kind === 'shelf' ? x.shelf.id : 'tiles'));
+
+test('G-05 §7: shelves in the server’s order, with the crate tiles at the crates marker', () => {
+	const shelves = [shelf('room-loves', 8), shelf('crates', 0), shelf('sung-tonight', 3), shelf('your-playlists', 0)];
+	expect(blockIds(discoverBlocks(shelves, true))).toEqual(['room-loves', 'tiles', 'sung-tonight']);
+	// No tiles to draw: the marker draws nothing.
+	expect(blockIds(discoverBlocks(shelves, false))).toEqual(['room-loves', 'sung-tonight']);
+	// No marker (or no shelves at all): the tiles go after the song shelves.
+	expect(blockIds(discoverBlocks([shelf('room-loves', 8)], true))).toEqual(['room-loves', 'tiles']);
+	expect(blockIds(discoverBlocks([], true))).toEqual(['tiles']);
+});
+
+test('G-05 §4: the lead shelf’s crate is the featured one, else the phase’s, and only when it is the shelf', () => {
+	const crate = (id: string, over: Partial<CrateSummary>) =>
+		({ id, name: id, phase: null, featured: false, ...over }) as CrateSummary;
+	const lead = (title: string): Shelf => ({ ...shelf('featured-crate', 3), title });
+	const crates = [
+		crate('Warm up', { phase: 'warmup' }),
+		crate('Bangers', { featured: true, by: { singerId: 's-alex' } })
+	];
+	expect(leadCrateOf(lead('Bangers'), crates, 'warmup')?.id).toBe('Bangers');
+	expect(leadCrateOf(lead('Warm up'), [crates[0]!], 'warmup')?.id).toBe('Warm up');
+	// The server's lead is not in the browse list (under 3 ready): no crate, so no "Picked by".
+	expect(leadCrateOf(lead('Late ones'), crates, 'late')).toBeUndefined();
 });
 
 test('G-05-AT-09: a first-time guest has no playlists and no last night', () => {
