@@ -258,7 +258,7 @@ export const PAIRS: Pair[] = [
 	{"screen":"S-01","name":"You / settings pages","proto":"prototypes/app/client/index.html#you","app":"/you","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"S-01","name":"You / settings pages 2","proto":"prototypes/app/client/index.html#turns","app":"/room/turns","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"S-01","name":"Wide","proto":"prototypes/app/client/index.html#discover","app":"/","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
-	{"screen":"S-02","name":"Default","proto":"prototypes/app/client/index.html?at=theo#error","app":null,"viewports":["p390","p320","t768","w1280"],"mode":"visual"},
+	{"screen":"S-02","name":"Default","proto":"prototypes/app/client/index.html?at=theo#error","app":"/?at=theo&state=error","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"S-03","name":"Default","proto":"prototypes/app/client/index.html?at=theo#notfound","app":null,"viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"S-03","name":"From a night","proto":"prototypes/app/client/index.html?at=theo#night/nope","app":"/you/nights/nope?at=theo","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"S-04","name":"Shelves of tiles (Discover)","proto":"prototypes/app/client/index.html?at=theo#discover/loading","app":"/?at=theo","viewports":["p390","p320","t768","w1280"],"mode":"visual"},

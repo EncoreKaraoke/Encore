@@ -8,6 +8,7 @@ import { broadcastTopicFor } from '$lib/server/realtime/room-scope';
 import { getApp } from '$lib/server/app';
 import { buildFixture, parseFixtureRequest, reactionBursts, type FixtureRoom } from './fixtures';
 import { isOverrideKey } from './fixture-registry';
+import { markFixtureFault } from '$lib/server/fixture-fault';
 
 export const FIXTURE_PATH = '/api/dev/fixture';
 
@@ -42,11 +43,17 @@ const refuse = (status: number, code: ErrorCode, detail?: Record<string, string>
 export async function handleFixture(event: RequestEvent): Promise<Response | null> {
 	const { url, request } = event;
 	const endpoint = url.pathname === FIXTURE_PATH;
-	if (!endpoint && !(request.method === 'GET' && url.searchParams.has('at'))) return null;
+	const q = url.searchParams;
+	if (!endpoint && !(request.method === 'GET' && (q.has('at') || q.has('state')))) return null;
 	if (!fixturesOn()) return endpoint ? refuse(404, 'not_found') : null;
 	// The Host check stops DNS rebinding: a page on another name that resolves to 127.0.0.1 sends its own Host.
 	const local = isLoopbackAddress(event.getClientAddress()) && isLoopbackHost(url.hostname);
 	if (!local) return endpoint ? refuse(403, 'forbidden') : null;
+	// `?state=error` alone (S-02-AT-08's `/join/PINE42?state=error`) fails the page and loads no room.
+	if (!endpoint && !q.has('at')) {
+		if (q.getAll('state').some((s) => s.split(',').includes('error'))) markFixtureFault(event.locals);
+		return null;
+	}
 
 	let parsed;
 	if (endpoint) {
@@ -56,11 +63,11 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		const b = (isObject ? body : {}) as Record<string, unknown>;
 		parsed = parseFixtureRequest(b.at, b.state, b.overrides);
 	} else {
-		const q = url.searchParams;
 		const overrides = Object.fromEntries([...q].filter(([k]) => isOverrideKey(k)));
 		parsed = parseFixtureRequest(q.get('at'), q.get('state') ?? undefined, overrides);
 	}
 	if (!parsed.ok) return refuse(400, 'bad_request', { field: parsed.field });
+	if (!endpoint && parsed.value.states.includes('error')) markFixtureFault(event.locals);
 
 	load(buildFixture(parsed.value, Date.now()), (event.platform as { server?: Publisher } | undefined)?.server);
 	// The epoch lets a test tell the fixture's snapshot from the real room's, whose revs count on their own.

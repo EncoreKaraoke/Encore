@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- S-02's last resort: SvelteKit sends this when the root layout itself fails, so it needs nothing the app ships.
+	The same title and way back as the error page; the status and message are never shown (AR-27). -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="dark" />
+		<title>Something broke · Encore</title>
+		<style>
+			body {
+				margin: 0;
+				padding: 3rem 1rem;
+				font-family: system-ui, sans-serif;
+				font-size: 1.0625rem;
+				background: Canvas;
+				color: CanvasText;
+			}
+			main {
+				max-width: 30rem;
+				margin: 0 auto;
+				display: grid;
+				gap: 1rem;
+			}
+			h1 {
+				margin: 0;
+				font-size: 1.875rem;
+			}
+			p {
+				margin: 0;
+			}
+			a {
+				display: block;
+				padding: 1rem;
+				border-radius: 999rem;
+				text-align: center;
+				font-weight: 700;
+				color: Canvas;
+				background: CanvasText;
+				text-decoration: none;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>Something broke</h1>
+			<p>Encore hit a problem on this page.</p>
+			<a href="/">Back to the room</a>
+		</main>
+	</body>
+</html>

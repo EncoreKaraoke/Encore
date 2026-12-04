@@ -54,7 +54,9 @@ export const en = {
 		error: {
 			title: 'Something broke',
 			// R8 allowlist: one of the two guest strings that may name the app. Second sentence only when in the line.
-			body: 'Encore hit a problem on this page. Your place in the line is safe.'
+			body: 'Encore hit a problem on this page. Your place in the line is safe.',
+			// The same without its second sentence, for a phone with no place to keep (01 §8.1).
+			bodyNoPlace: 'Encore hit a problem on this page.'
 		},
 		notFound: {
 			title: "That doesn't exist",

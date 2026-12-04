@@ -38,7 +38,9 @@ export interface Pair {
 export async function appSkipReason(page: Page, url: string): Promise<string | null> {
 	const res = await page.goto(url);
 	if (res?.status() === 404) return `app route 404: ${url}`;
-	if (res && !res.ok()) throw new Error(`app route ${url} answered ${res.status()}`);
+	// S-02's pair asks for the failure (`state=error`), so its 500 is the screen under test.
+	const askedToFail = res?.status() === 500 && new URL(url).searchParams.get('state') === 'error';
+	if (res && !res.ok() && !askedToFail) throw new Error(`app route ${url} answered ${res.status()}`);
 	if ((await page.locator('[data-ui="enc"]').count()) === 0) return `not the new screen yet: ${url}`;
 	return null;
 }

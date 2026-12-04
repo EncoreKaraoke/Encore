@@ -2311,7 +2311,26 @@ A new screen's root calls `useEncUi()` (`src/lib/design/ui.ts`), and `ui/button`
 beside the old one (DL-BLD-03). A disabled C8 button is a native `disabled` button, so Tab skips it; its
 `disabledReason` sits beside it, linked by `aria-describedby` (C-BTN-02). A disabled C4 browse tile is the
 opposite on purpose: it keeps `aria-disabled` and stays focusable, so its caption, the reason, can still be
-reached (02 C4).
+reached (02 C4). The Encore set's weight is written `font-(--enc-font-weight-bold)`: `cn()` is plain tailwind-merge,
+which reads a named `font-enc-bold` as a family and drops `font-sign` for it.
+
+### The error page (S-02)
+
+`src/routes/+error.svelte` renders S-02 for every client route's failure except a 404: C16's `MomentShell` with the
+alert disc, "Something broke", the body, and one C8 Back to the room. It imports no party store, sheet or Now bar, so it
+renders when those are what broke. It reads `page.status` and the path only, and the server and client `handleError`
+hooks (`src/lib/error-report.ts`) give it `{ message: 'internal', requestId }`, logging one line under that id. The stack
+and the thrown message stay in the log (AR-27, AR-28).
+
+- Back to the room is a link to `/`. With JavaScript on, it replaces the broken entry with a full load
+  (`location.replace`), so the broken URL is not one Back away (QA-11). The guards then route a phone that is not joined.
+- The page draws the room's glow and ground itself, since no shell is around it. Its styles are inlined by
+  `hooks.server.ts` (`data-error-page`), so it is styled with JavaScript off. It preloads the two faces it uses, since they
+  are `optional`. If the root layout itself fails, SvelteKit sends `src/error.html`, which has the same title and link.
+- The dev fixture door's `?state=error` makes the page's group `load` fail (`src/lib/server/fixture-fault.ts`), with or
+  without `?at=`. That is how its parity pair (`/?at=theo&state=error`) and `tests/component/s02.spec.ts` reach it.
+- shortcut: a 404 (S-03), `/tv` and `/admin` keep the old page until S-03 and their own pages ship. With no party store
+  the page cannot read your place, so only `/join` drops the body's "Your place in the line is safe".
 
 ## The television surface
 

@@ -1,7 +1,9 @@
-/* The error page's styles: screens.css, and its top bar (#1466), PageHeader's look drawn without it. The error
-   component loads on every route, so this is inlined by the server (hooks.server.ts) and loaded on the client only
-   when the page shows. */
+/* The error page's styles: screens.css, the phone's phase look (S-02 keeps `html[data-phase]`), and the old page's
+   top bar (#1466), PageHeader's look drawn without it, which a 404, /tv and /admin keep until S-03 and their own pages
+   ship. The error component loads on every route, so this is inlined by the server (hooks.server.ts) and loaded on
+   the client only when the page shows. */
 @import './screens.css';
+@import './lib/design/phase.css';
 
 .err-head {
 	display: flex;
