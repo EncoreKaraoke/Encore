@@ -10,7 +10,8 @@ export const t = {
 			back: 'Connected',
 			disabled: 'Reconnecting… Changes are off until the box is back.'
 		},
-		copy: { label: 'Copy', done: 'Copied' },
+		// `selected`: no clipboard (plain http), so the text is selected for a copy by hand.
+		copy: { label: 'Copy', done: 'Copied', selected: 'Selected' },
 		// screens/admin/00-shell.md §2 and §5: the two shells, the pill, the box drawer and the More hub (ENC-ADMA-003).
 		shell: {
 			brand: 'Encore',
@@ -126,6 +127,46 @@ export const t = {
 			draftRestored: 'Your unsaved changes are back',
 			notFound: "That doesn't exist",
 			error: 'Something broke'
+		},
+		// A-05 §8. The {code} and {b} parts are split out, so the page sets them in <code> and <b>.
+		keyHelp: {
+			title: "Where's my admin key?",
+			docTitle: "Where's my admin key? · Server admin · Encore",
+			sub: [
+				'Encore prints one admin link in the server log each time it starts. Open it on the phone or laptop you want to use. The key rides after the ',
+				'#',
+				', so it never reaches a log or a proxy.'
+			],
+			s1: {
+				title: '1. Read it from the log',
+				line: ['On the machine running Encore, in the folder with ', 'compose.yaml', ':'],
+				looks: 'It looks like this:',
+				cmd: 'docker compose logs core | grep "Admin link"',
+				sample: '[core] Admin link: http://192.168.1.20:3000/admin#k=ADMIN-KEY-EXAMPLE'
+			},
+			s2: {
+				title: '2. Logs gone? Restart for a new key',
+				cmd: 'docker compose restart core',
+				line: [
+					'A new key is printed. Admin phones that were already signed in stay signed in. To lock them out, use ',
+					'Sign out everywhere',
+					' in Admin access, then the new link.'
+				]
+			},
+			fixedNote: 'This box uses a fixed key, so a restart keeps the same one.',
+			s3: {
+				title: '3. Or set a fixed key',
+				line: [
+					'Set ',
+					'ENCORE_ADMIN_TOKEN',
+					" in the core service's environment (at least 24 characters). The log line then shows ",
+					'<your ENCORE_ADMIN_TOKEN>',
+					' instead of the key. Change it and restart to rotate.'
+				],
+				cmd: 'ENCORE_ADMIN_TOKEN=<at least 24 characters>'
+			},
+			backSignedIn: 'Admin access',
+			backSignedOut: 'Admin sign-in'
 		},
 		// A-04 §8
 		signIn: {
