@@ -494,8 +494,8 @@ above) on the exact commit, with no new failures against `main`. A UI change als
 frames, and `bun run ui:review` GIFs for anything that moves.
 
 [`.github/workflows/`](.github/workflows/) holds the workflow definitions: `ci.yml` (core) and
-`ci-worker.yml` (worker) on pull requests, an advisory `probes.yml` (the probe set, sharded) on pull requests
-and `main`, `lint-cache.yml` on `main` (it saves the eslint cache a PR's `core-lint` starts from), plus a
+`ci-worker.yml` (worker) on pull requests (a PR runs only the fast jobs; `ci.yml`'s slow ones run on `main` and
+nightly), an advisory `probes.yml` (the probe set, sharded) on `main`, `lint-cache.yml` on `main` (it saves the eslint cache a PR's `core-lint` starts from), plus a
 daily `nightly.yml` and a twice-monthly `ml.yml`. `handoff.yml` runs `check-handoff` on every PR and every
 edit of its body: each design ID the body and the tests cite exists, the pinned prototypes match their hashes,
 and a redesign PR's body names a screen or requirement ID (see [docs/E2E.md](docs/E2E.md#parity-harness)). The two

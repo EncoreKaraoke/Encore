@@ -1,5 +1,5 @@
-# The `probe` project and `gate:measured` on every PR and every push to main, so a review reads one run here
-# instead of re-running ~300 probes locally. Advisory: `probes` is not a required check.
+# The `probe` project and `gate:measured` on every push to main, not on PRs, so PR runs stay cheap. nightly.yml
+# runs both again each night. Advisory: `probes` is not a required check.
 #
 # Hermetic as docs/E2E.md#running-in-docker prescribes: the tests run on an internal Docker network with no route
 # out. Probes that need YouTube carry the `@youtube` tag, are left out here, and still run in nightly.yml.
@@ -9,8 +9,9 @@ name: Probes
 
 # An ignore list, not an allow list, so a path nobody thought of still runs the probes.
 on:
-  pull_request:
-    paths-ignore: &skip
+  push:
+    branches: [main]
+    paths-ignore:
       - 'docs/**'
       - 'worker/**'
       - 'docker/worker.Dockerfile'
@@ -18,16 +19,14 @@ on:
       - 'LICENSE'
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/pull_request_template.md'
-  push:
-    branches: [main]
-    paths-ignore: *skip
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# A new push to a PR, or to main, cancels the run it replaces.
+# A new push to main cancels the run it replaces.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
