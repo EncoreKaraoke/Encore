@@ -217,6 +217,19 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'needs_you_seen.seen_at': 'integer, not null, -',
 			'needs_you_seen.seen_by': 'text, null, -'
 		}
+	},
+	// D-46: an account merge waiting out its Undo window.
+	{
+		d: 'D-46 accounts',
+		columns: {
+			'account_merges.id': 'text, not null, -',
+			'account_merges.person_id': 'text, not null, -',
+			'account_merges.into_person_id': 'text, not null, -',
+			'account_merges.payload': 'text, not null, -',
+			'account_merges.created_at': 'integer, not null, -',
+			'account_merges.applies_at': 'integer, not null, -',
+			'account_merges.status': "text, not null, 'pending'"
+		}
 	}
 ];
 
@@ -383,6 +396,15 @@ test("D-35's nights_place_idx (room_id, ended_at) is the baseline's one index on
 	sqlite.close();
 	// 03 D-35: "drop it if nights_room_idx already covers it", so one index, never two on the same columns.
 	expect(cols).toEqual([['nights_room_idx', ['room_id', 'ended_at']]]);
+});
+
+test("D-46's account_merges_person_idx is on (person_id, status)", () => {
+	const dir = tempDir();
+	expect(dbReset(dir).status).toBe(0);
+	const sqlite = new Database(join(dir, 'encore.sqlite'), { readonly: true });
+	const cols = sqlite.query("SELECT name FROM pragma_index_info('account_merges_person_idx')").all();
+	sqlite.close();
+	expect(cols).toEqual([{ name: 'person_id' }, { name: 'status' }]);
 });
 
 test('the fixture database loads from the same baseline, and a fixture missing a column fails at load', () => {

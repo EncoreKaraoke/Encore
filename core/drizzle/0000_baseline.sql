@@ -1,3 +1,14 @@
+CREATE TABLE `account_merges` (
+	`id` text PRIMARY KEY NOT NULL,
+	`person_id` text NOT NULL,
+	`into_person_id` text NOT NULL,
+	`payload` text NOT NULL,
+	`created_at` integer NOT NULL,
+	`applies_at` integer NOT NULL,
+	`status` text DEFAULT 'pending' NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX `account_merges_person_idx` ON `account_merges` (`person_id`,`status`);--> statement-breakpoint
 CREATE TABLE `admin_sessions` (
 	`token_hash` text PRIMARY KEY NOT NULL,
 	`created_at` integer NOT NULL,

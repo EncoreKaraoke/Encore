@@ -86,7 +86,7 @@ function event(path: string, cookies: ReturnType<typeof jar>, body: unknown, add
 async function issue(host: ReturnType<typeof jar>, personId: string): Promise<string> {
 	const res = await issuePost(event('/api/admin/accounts/p/reset-code', host, { personId }));
 	expect(res.status).toBe(200);
-	return ((await res.json()) as { code: string }).code;
+	return ((await res.json()) as { data: { code: string } }).data.code;
 }
 
 const redeem = (body: unknown, phone = jar(), address?: string) =>
@@ -111,7 +111,9 @@ test('the code is 8 unambiguous characters, kept only as a keyed HMAC, valid 15 
 	const { app, person, host } = await installApp();
 	const res = await issuePost(event('/api/admin/accounts/p/reset-code', host, { personId: person.id }));
 	expect(res.headers.get('cache-control')).toBe('no-store');
-	const { code, expiresAt } = (await res.json()) as { code: string; expiresAt: number };
+	// D-46: ApiOk<{ code, expiresAt }>, the time as ISO.
+	const { code, expiresAt: at } = ((await res.json()) as { data: { code: string; expiresAt: string } }).data;
+	const expiresAt = Date.parse(at);
 	expect(code).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$/);
 	expect(expiresAt).toBe(T0 + RESET_CODE_MS);
 	// Not a plain SHA-256, which a copy of the database could brute-force over 31^8 in minutes.

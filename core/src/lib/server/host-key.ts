@@ -1,7 +1,7 @@
 // The admin key: who may change settings, read the operator pages and delete songs. See docs/SERVER.md#the-host-key.
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { eq, lte, ne } from 'drizzle-orm';
+import { eq, gt, lte, ne } from 'drizzle-orm';
 import type { DB } from './db/index';
 import { adminSessions } from './db/schema';
 import { hashToken } from './singers/repository';
@@ -116,6 +116,15 @@ export class HostKey {
 				.delete(adminSessions)
 				.where(eq(adminSessions.tokenHash, hashToken(token)))
 				.run();
+	}
+
+	/** How many key sessions are open now (D-46): a count, never which browser. */
+	openCount(now: number): number {
+		return this.#db
+			.select({ h: adminSessions.tokenHash })
+			.from(adminSessions)
+			.where(gt(adminSessions.expiresAt, now))
+			.all().length;
 	}
 
 	/** Signs out every key session, this one included. */
