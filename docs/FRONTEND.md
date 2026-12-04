@@ -831,6 +831,12 @@ gift), copied from their phone twins rather than shared, because a shared module
 phone route paid for. `tests/unit/lib/tv/tv-icons.test.ts` fails if a TV file imports the phone set or a copy drifts
 from its twin. A new TV mark goes in `tv-icons.ts` (and in `icons.ts` if the phone draws it too).
 
+**The redesign's icons (DS-20)** are one component per sprite symbol in `src/lib/components/enc/icons/` (`Mic.svelte`,
+…), 24 px in `currentColor`, `aria-hidden` unless given an `aria-label`. There is no `<Icon name>` switch or index, so
+a route carries only the icons it imports. `tests/unit/lib/enc-icons.test.ts` fails if one drifts from the style
+guide's sprite or the set stops matching it. The `@lucide/svelte` barrel fails lint everywhere; a Lucide icon comes in
+by `@lucide/svelte/icons/<name>`. The old screens keep the sets above until their switch PRs.
+
 ### The phone header
 
 Every phone route wears one header, ink on the ground with no surface, as in the Spotlight prototypes
