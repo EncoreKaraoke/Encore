@@ -576,6 +576,35 @@ test('an unservable job past the TTL is failed and broadcasts failed', () => {
 	expect(last).toMatchObject({ type: 'media:status', mediaId: 'm1', status: 'failed', unservable: true });
 });
 
+// D-15 B3 x B6: a job whose kind is switched off on every capable worker would never be routed; the unservable check
+// reads the same switched-off rule, so it fails at the TTL instead of starving.
+test('a job whose kind is switched off on every capable worker is failed as unservable after the TTL', () => {
+	const db = migratedDb();
+	const jobs = new JobRepository(db);
+	let clock = T0;
+	const hub = new WorkerHub({
+		queueEntries: () => [],
+		jobs,
+		registry: new WorkerRegistry(),
+		savedWorkers: { seen: () => true, catalogued: () => {}, settings: () => ({ overrides: {}, off: ['align'] }) },
+		mediaById: new Map([['m1', media('m1')]]),
+		toWorker: () => {},
+		broadcast: () => {},
+		getSettings: () => DEFAULT_EFFECTIVE_SETTINGS,
+		now: () => clock
+	});
+	const job = jobs.enqueue('m1', 'align', 0, T0);
+	hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: ['align'], concurrency: 1, version: '1' });
+	expect(jobs.byId(job.id)!.status).toBe('queued');
+	clock = T0 + 119_000;
+	hub.dispatch();
+	expect(hub.isUnservable(job.id)).toBe(true);
+	clock = T0 + 121_000;
+	hub.dispatch();
+	expect(jobs.byId(job.id)!.status).toBe('failed');
+	expect(jobs.byId(job.id)!.error).toContain(UNSERVABLE_ERROR_PREFIX);
+});
+
 // "No maker" is about NOW. The TTL's failure told the room there is none; a worker that brings the capability makes
 // that untrue, and nothing else would say so — the room goes on reading "Can't make new karaoke right now".
 const STEMS = requiredCapability('stems');

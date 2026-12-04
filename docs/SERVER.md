@@ -2509,7 +2509,9 @@ holds the shape and its normalizers; `src/lib/server/jobs/model-settings.ts` dec
   worker is a GPU box, plus 10 × the model's rank in that worker's catalogue (0 unlisted), plus its free slots. A job
   that prefers a GPU waits while every eligible GPU is busy, and goes to a CPU worker only once it has been queued
   longer than `cpuFallbackAfterSec` (default 60). The model a job names is the stems model (or engine) it is
-  dispatched with, or for an align job the profile's aligner.
+  dispatched with, or for an align job the profile's aligner. The "no worker can ever run this" check
+  (`hasCapableWorker`) applies the same switched-off rule, so a job whose kind is off on every capable worker fails
+  as unservable after the usual TTL instead of waiting forever.
 - **Not yet:** a save does not ask the worker to load the model and roll back on its error (B7 `worker:config`), and
   routing reads the profile, not a worker's own overrides of it.
 

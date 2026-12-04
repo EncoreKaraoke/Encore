@@ -361,12 +361,15 @@ export function planAssignments(
 	return assignments;
 }
 
-/** Capability match ignoring current load: separates "wait for capacity" from "unservable". */
+/** Capability match ignoring current load: separates "wait for capacity" from "unservable". With `route`, a worker
+ *  with the job's kind switched off does not count (B3), the same rule routing applies, so a job no worker will ever
+ *  take is failed as unservable rather than starving. */
 export function hasCapableWorker(
 	job: Job,
 	workers: WorkerSession[],
-	capabilityFor: CapabilityFor = defaultCapabilityFor
+	capabilityFor: CapabilityFor = defaultCapabilityFor,
+	route?: Pick<RouteFacts, 'off'>
 ): boolean {
 	const cap = capabilityFor(job);
-	return workers.some((w) => w.capabilities.includes(cap));
+	return workers.some((w) => w.capabilities.includes(cap) && !route?.off(w, job.jobType));
 }

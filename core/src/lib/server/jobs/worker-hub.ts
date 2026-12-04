@@ -1249,10 +1249,16 @@ export class WorkerHub {
 	 * this" must stay distinguishable: conflated, a missing capability reads as a hung worker with the song
 	 * at 0% forever.
 	 */
-	#sweepUnservable(queued: Job[], workers: WorkerSession[], capabilityFor: CapabilityFor, now: number): void {
+	#sweepUnservable(
+		queued: Job[],
+		workers: WorkerSession[],
+		capabilityFor: CapabilityFor,
+		now: number,
+		route: RouteFacts | undefined
+	): void {
 		const ttlSec = Math.round(UNSERVABLE_TTL_MS / 1000);
 		for (const job of queued) {
-			if (hasCapableWorker(job, workers, capabilityFor)) continue;
+			if (hasCapableWorker(job, workers, capabilityFor, route)) continue;
 			const cap = capabilityFor(job);
 			const since = this.#unservableSince.get(job.id);
 			if (since !== undefined) {
@@ -1313,13 +1319,13 @@ export class WorkerHub {
 		const settings = this.#processSettings();
 		const capabilityFor = (j: { jobType: JobType }) => requiredCapability(j.jobType, settings);
 
-		this.#sweepUnservable(queued, workers, capabilityFor, now);
+		const route = this.#routeFacts(settings, now);
+		this.#sweepUnservable(queued, workers, capabilityFor, now, route);
 
 		const entries = this.#d.queueEntries();
 		const current = this.#d.currentEntryId?.() ?? null;
 		const runnable = queued.filter((j) => !waitsForTurn(j, entries, current));
 		const refused = (jobId: string, workerId: string) => this.#unknownTo.get(jobId)?.has(workerId) === true;
-		const route = this.#routeFacts(settings, now);
 		for (const { jobId, workerId } of planAssignments(runnable, workers, capabilityFor, refused, route)) {
 			this.#unservableSince.delete(jobId); // it found a worker; a later stall is a fresh event
 			const pending = this.#d.jobs.byId(jobId);
