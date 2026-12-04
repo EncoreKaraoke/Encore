@@ -1,0 +1,365 @@
+<!-- G-06 Search: the top row (Back, the field), then before typing your recent and tonight's searches, else the results
+  in three groups: Ready tonight, Not ready yet (the online part, from 3 characters) and Can't make tonight, or the
+  no-match card with the crates. Each settled query replaces the entry's URL (`?q=`), so typing adds no history and Back
+  leaves Search. Add is G-05's (the tick, the toast with your place, Undo).
+  shortcut: no song sheet (G-10) or banned-song popup (D-49, §12) yet; the wide layout is phase 5. -->
+<script lang="ts">
+	import { onMount, tick } from 'svelte';
+	import { browser } from '$app/environment';
+	import { afterNavigate, goto, replaceState } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { t } from '$lib/copy';
+	import type { CrateSummary } from '$lib/contract';
+	import { party } from '$lib/party/store.svelte';
+	import { request } from '$lib/party/api';
+	import type { SongView } from '$lib/party/types';
+	import { AddSong } from '$lib/client/songs/add.svelte';
+	import { songViewOf } from '$lib/client/discover/discover';
+	import { Button } from '$lib/components/ui/button';
+	import { Spinner } from '$lib/components/ui/spinner';
+	import Loading from '$lib/components/enc/loading/Loading.svelte';
+	import SearchField from '$lib/components/enc/search/SearchField.svelte';
+	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
+	import EmptyCard from '$lib/components/enc/empty/EmptyCard.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import Clock from '$lib/components/enc/icons/Clock.svelte';
+	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
+	import { Q_MAX, SearchRun, cleanQ, noMatch } from './query.svelte';
+
+	const s = t.search;
+	const online = () => party.connection === 'online';
+	const run = new SearchRun({ get: (path, signal) => request(path, { signal }), isOnline: online });
+	const songs = new AddSong();
+
+	// The address bar, not page.url: a shallow replaceState leaves page.url as the entry's first URL, and Back then
+	// Forward navigates to that one, so only `location` still has this entry's `?q=`.
+	const here = () => new URL(browser ? location.href : page.url);
+	let value = $state(cleanQ(here().searchParams.get('q') ?? ''));
+	let root: HTMLElement | undefined = $state();
+
+	// The crates, for the "Or try a crate" links and the no-match chips (D-09: guests get the ones with 3+ ready).
+	let crates = $state<CrateSummary[]>([]);
+	onMount(() => {
+		void run.set(value);
+		void request<CrateSummary[]>('/api/room/crates').then((r) => r.ok && (crates = r.data));
+		// G-06 §6: on arrival focus is in the field (the keyboard comes up on a phone).
+		root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input')?.focus();
+		return () => run.stop();
+	});
+
+	// Back to Discover only when we came from a page of this app; a cold load goes to Discover in this entry's place.
+	let cameFromApp = false;
+	afterNavigate(({ from }) => (cameFromApp = !!from));
+	function back() {
+		if (cameFromApp) history.back();
+		else void goto(resolve('/discover'), { replaceState: true });
+	}
+
+	/** A settled query: run it, and write it to this entry's URL (no new entry, G-06 §6). */
+	function settle(raw: string) {
+		const q = cleanQ(raw);
+		void run.set(q);
+		const url = here();
+		if (q) url.searchParams.set('q', q);
+		else url.searchParams.delete('q');
+		// This page's own URL with only `?q=` changed, so there is no route to resolve.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		replaceState(url, page.state);
+	}
+	async function pick(q: string) {
+		value = q;
+		settle(q);
+		await tick();
+		const input = root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input');
+		input?.focus();
+		input?.setSelectionRange(q.length, q.length);
+	}
+	function onkeydown(e: KeyboardEvent) {
+		// G-06 §6: Escape in an empty field goes back; Enter blurs (the keyboard goes down, the results stay).
+		if (e.key === 'Escape' && !value) back();
+		if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.target.blur();
+	}
+
+	// Offline, the online part says it waits and the library rows stay; back online, the query runs again.
+	let wasOnline = online();
+	$effect(() => {
+		const now = online();
+		if (!now && wasOnline) run.wentOffline();
+		if (now && !wasOnline && run.q) void run.retry();
+		wasOnline = now;
+	});
+
+	const views = (list: { id: string }[]) => (list as Parameters<typeof songViewOf>[0][]).map(songViewOf);
+	const card = (song: SongView) => ({
+		song,
+		added: songs.added.has(song.id),
+		mine: songs.mine.has(song.id)
+	});
+</script>
+
+<main class="search" data-region="search" bind:this={root}>
+	<h1 class="vh">{t.discover.door}</h1>
+	<div class="top" data-region="search-bar" role="presentation" onkeydown={onkeydown}>
+		<Button variant="secondary" size="icon" aria-label={s.back} onclick={back}><Back aria-hidden="true" /></Button>
+		<div class="field">
+			<SearchField
+				bind:value={value}
+				mode="field"
+				placeholder={s.placeholder}
+				maxlength={Q_MAX}
+				oninput={settle}
+				onclear={() => settle('')}
+			/>
+		</div>
+	</div>
+
+	<div class="bd">
+		{#if !run.q}
+			<div class="suggest" data-region="search-suggest">
+				{#if run.suggest.status === 'ok'}
+					{#each [{ head: s.recent, list: run.suggest.data.recent, icon: true }, { head: s.tonight, list: run.suggest.data.tonight, icon: false }] as g (g.head)}
+						{#if g.list.length}
+							<section>
+								<h2 class="grp">{g.head}</h2>
+								<ul class="chips">
+									{#each g.list as q (q)}
+										<li>
+											<button type="button" class="chip" onclick={() => pick(q)}
+												>{#if g.icon}<Clock aria-hidden="true" />{/if}{q}</button
+											>
+										</li>
+									{/each}
+								</ul>
+							</section>
+						{/if}
+					{/each}
+				{/if}
+				{#if crates.length}
+					<p class="try">
+						{s.tryCrate}
+						{#each crates as c (c.id)}
+							<a href={resolve(`/crates/${c.id}`)}>{c.name}</a>
+						{/each}
+					</p>
+				{/if}
+			</div>
+		{:else}
+			<Loading pending={run.library.status === 'loading'} label={t.state.loading.generic} shape="rows" count={5}>
+				{#if run.library.status === 'error'}
+					<div class="error" role="alert">
+						<p>{s.error}</p>
+						<span
+							><Button variant="secondary" size="tap" onclick={() => void run.retry()}>{t.state.tryAgain}</Button></span
+						>
+					</div>
+				{:else if noMatch(run)}
+					<div data-region="search-empty">
+						<EmptyCard title={s.empty.title(run.q)} body={s.empty.body}>
+							{#snippet actions()}
+								<ul class="chips">
+									{#each crates as c (c.id)}
+										<li><a class="chip" href={resolve(`/crates/${c.id}`)}>{c.name}</a></li>
+									{/each}
+								</ul>
+							{/snippet}
+						</EmptyCard>
+					</div>
+				{:else}
+					<div class="results" data-region="search-results">
+						{#if run.library.status === 'ok' && run.library.data.ready.length}
+							<section data-group="ready">
+								<h2 class="grp">{s.group.ready} <small>{s.group.found(run.library.data.total)}</small></h2>
+								{@render rows(views(run.library.data.ready))}
+							</section>
+						{/if}
+						<!-- The group is there while it looks, offline, on error, or with songs; an empty answer leaves no head. -->
+						{#if run.online.status !== 'idle' && !(run.online.status === 'ok' && !run.online.data.online.length)}
+							<section data-group="online">
+								<h2 class="grp">
+									{s.group.online}
+									{#if run.online.status === 'loading'}
+										<Spinner aria-hidden="true" role="presentation" /><small>{s.looking}</small>
+									{:else if run.online.status === 'ok' && run.online.data.online.length}
+										<small>{s.group.onlineEach}</small>
+									{/if}
+								</h2>
+								{#if run.online.status === 'offline'}
+									<p class="plate" role="status"><Wifi aria-hidden="true" /><span>{s.offlineOnline}</span></p>
+								{:else if run.online.status === 'error'}
+									<p class="note">{s.onlineError}</p>
+								{:else if run.online.status === 'ok'}
+									{@render rows(views(run.online.data.online))}
+								{/if}
+							</section>
+						{/if}
+						{#if run.library.status === 'ok' && run.library.data.cant.length}
+							<section data-group="cant">
+								<h2 class="grp">{s.group.cant} <small>{s.group.cantNote}</small></h2>
+								{@render rows(views(run.library.data.cant))}
+							</section>
+						{/if}
+						{#if run.library.status === 'ok' || run.library.status === 'offline'}
+							<p class="foot" data-region="search-foot">
+								<!-- G-06 §6: it goes back, like Back, so Search leaves no entry behind it. -->
+								{s.foot}<a
+									href={resolve('/discover')}
+									onclick={(e) => {
+										e.preventDefault();
+										back();
+									}}>{s.footLink}</a
+								>{s.footEnd}
+							</p>
+						{/if}
+					</div>
+				{/if}
+			</Loading>
+		{/if}
+	</div>
+</main>
+
+{#snippet rows(list: SongView[])}
+	<ul class="rows">
+		{#each list as song (song.id)}
+			{@const c = card(song)}
+			<li>
+				<!-- shortcut: a row's body opens G-10's sheet once it exists. -->
+				<SongCard
+					song={c.song}
+					layout="row"
+					showYear
+					query={run.q}
+					added={c.added}
+					mine={c.mine}
+					onopen={() => {}}
+					onadd={() => {
+						songs.add(song);
+						run.keep();
+					}}
+					onmine={() => songs.dup()}
+				/>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+
+<style>
+	.search {
+		display: grid;
+	}
+	.top {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-sm);
+		background: var(--enc-color-surface-glass);
+		backdrop-filter: blur(var(--enc-glow-blur-glass));
+	}
+	.field {
+		flex: 1;
+		min-width: 0;
+	}
+	.bd {
+		display: grid;
+		gap: var(--enc-space-lg);
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+		min-width: 0;
+	}
+	.suggest,
+	.results {
+		display: grid;
+		gap: var(--enc-space-lg);
+	}
+	.grp {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		margin: 0 0 var(--enc-space-sm);
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-label);
+	}
+	.grp small {
+		font-family: var(--enc-font-family-body);
+		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-regular);
+		color: var(--enc-color-text-secondary);
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--enc-space-xs);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.chip {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		min-height: var(--enc-size-tap-min);
+		padding: 0 var(--enc-space-md);
+		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-pill);
+		background: var(--enc-color-surface-base);
+		color: var(--enc-color-text-primary);
+		font: inherit;
+		font-size: var(--enc-font-size-phone-small);
+		text-decoration: none;
+		cursor: pointer;
+	}
+	.chip :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-text-secondary);
+	}
+	.rows {
+		display: grid;
+		gap: var(--enc-space-2xs);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.try,
+	.foot,
+	.note {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.try a,
+	.foot a {
+		color: var(--enc-color-text-primary);
+	}
+	/* The crate links run on one line with a dot between them (G-06 §3). */
+	.try a + a::before {
+		content: '· ';
+		display: inline-block;
+		margin-right: 0.25em;
+		color: var(--enc-color-text-secondary);
+	}
+	/* The offline plate in the online group: S-01's look (G-06 §4). */
+	.plate {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		margin: 0;
+		padding: var(--enc-space-md);
+		border: var(--enc-border-line) dashed var(--enc-color-status-warn-fg);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-status-warn-plate);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.plate :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-status-warn-fg);
+	}
+	.error p {
+		margin: 0 0 var(--enc-space-2xs);
+	}
+</style>

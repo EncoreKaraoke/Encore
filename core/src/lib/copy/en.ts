@@ -742,7 +742,20 @@ export const en = {
 		},
 		looking: 'Looking…',
 		offlineOnline: "Reconnecting… Online search waits until you're back. Songs already here still show above.",
-		empty: { title: (q: string) => `No match for “${q}”` }
+		empty: {
+			title: (q: string) => `No match for “${q}”`,
+			body: "Check the spelling, or try the artist's name instead. Or pick from one of tonight's crates."
+		},
+		// ── G-06 Search (§8) ──
+		back: 'Back to Discover',
+		recent: 'Your recent searches',
+		tonight: 'People searched tonight',
+		tryCrate: 'Or try a crate:',
+		foot: "Not it? Try the artist's name, or ",
+		footLink: 'look through the crates',
+		footEnd: '.',
+		error: "Search didn't load.",
+		onlineError: "Can't search online right now. Showing songs here only."
 	},
 
 	// ── C7 · Singer chip and colour slots ──

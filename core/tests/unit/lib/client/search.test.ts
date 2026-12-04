@@ -1,0 +1,141 @@
+import '../party/svelte-module';
+import { expect, test } from 'bun:test';
+import type { ApiResult } from '$lib/party/api';
+
+// ENC-DISC-106 (G-06 §7, D-36): the search runner's two parts, aborting older queries, and the offline cache.
+
+const { SearchRun, cleanQ, noMatch, Q_MAX } = await import('$lib/client/search/query.svelte');
+
+const song = (id: string) => ({
+	id,
+	title: id,
+	artist: 'A',
+	durationSec: 200,
+	state: 'ready',
+	duet: false,
+	hasGuide: true
+});
+
+/** A scripted `get`: each call waits until the test answers its path. */
+function server() {
+	const calls: { path: string; answer: (r: ApiResult<unknown>) => void; signal: AbortSignal }[] = [];
+	const get = <T>(path: string, signal: AbortSignal) =>
+		new Promise<ApiResult<T>>((resolve) => calls.push({ path, signal, answer: resolve as never }));
+	const answer = (part: string, r: ApiResult<unknown>) => calls.find((c) => c.path.includes(part))!.answer(r);
+	return { calls, get, answer };
+}
+
+test('G-06 §11: the query is trimmed and capped at 100 characters before it is matched or written', () => {
+	expect(cleanQ('  valer  ')).toBe('valer');
+	expect(cleanQ('x'.repeat(150))).toHaveLength(Q_MAX);
+});
+
+test('D-36: the library part never waits for the online one; online runs only from 3 characters', async () => {
+	const s = server();
+	let online = true;
+	const run = new SearchRun({ get: s.get, isOnline: () => online });
+	void run.set('va');
+	expect(s.calls.map((c) => c.path)).toEqual(['/api/songs/search?q=va&part=library']);
+	expect(run.online.status).toBe('idle');
+	const done = run.set('valer');
+	expect(s.calls.slice(1).map((c) => c.path)).toEqual([
+		'/api/songs/search?q=valer&part=library',
+		'/api/songs/search?q=valer&part=online'
+	]);
+	// The older query is aborted.
+	expect(s.calls[0]!.signal.aborted).toBe(true);
+	s.calls[1]!.answer({ ok: true, data: { part: 'library', q: 'valer', ready: [song('v1')], cant: [], total: 1 } });
+	await Promise.resolve();
+	expect(run.library.status).toBe('ok');
+	expect(run.online.status).toBe('loading');
+	s.calls[2]!.answer({ ok: false, code: 'offline_worker', retryable: true });
+	await done;
+	expect(run.online).toEqual({ status: 'error', code: 'offline_worker' });
+	// A late answer to the aborted query changes nothing.
+	s.calls[0]!.answer({ ok: true, data: { part: 'library', q: 'va', ready: [], cant: [], total: 0 } });
+	await Promise.resolve();
+	expect(run.library.status === 'ok' && run.library.data.q).toBe('valer');
+	online = false;
+});
+
+test('G-06 §7 offline: the last answer for the same query, else the offline line; no online request', async () => {
+	const s = server();
+	let online = true;
+	const run = new SearchRun({ get: s.get, isOnline: () => online });
+	const first = run.set('valer');
+	s.answer('part=library', {
+		ok: true,
+		data: { part: 'library', q: 'valer', ready: [song('v1')], cant: [], total: 1 }
+	});
+	s.answer('part=online', { ok: true, data: { part: 'online', q: 'valer', online: [], clipped: false } });
+	await first;
+	online = false;
+	const n = s.calls.length;
+	await run.set('valer');
+	expect(run.library.status).toBe('ok');
+	expect(run.online.status).toBe('offline');
+	await run.set('queen');
+	expect(run.library.status).toBe('offline');
+	expect(s.calls).toHaveLength(n);
+});
+
+test('G-06-AT-10: the connection drops under a query: the online part waits, the library rows stay', async () => {
+	const s = server();
+	const run = new SearchRun({ get: s.get, isOnline: () => true });
+	void run.set('valer');
+	s.answer('part=library', {
+		ok: true,
+		data: { part: 'library', q: 'valer', ready: [song('v1')], cant: [], total: 1 }
+	});
+	await Promise.resolve();
+	run.wentOffline();
+	expect(run.library.status === 'ok' && run.library.data.ready.map((x) => x.id)).toEqual(['v1']);
+	expect(run.online.status).toBe('offline');
+	// The online answer that was on its way is aborted and changes nothing.
+	expect(s.calls.find((c) => c.path.includes('part=online'))!.signal.aborted).toBe(true);
+	// A library part still loading gives way to the offline line, with nothing kept for it.
+	void run.set('queen');
+	run.wentOffline();
+	expect(run.library.status).toBe('offline');
+});
+
+test('#2498: only a query that stayed, or one acted on, is sent with log=1, once; typing sends none', async () => {
+	const s = server();
+	const run = new SearchRun({ get: s.get, isOnline: () => true, logAfterMs: 20 });
+	const logs = () => s.calls.filter((c) => c.path.endsWith('&log=1')).map((c) => c.path);
+	const found = (q: string) => ({ ok: true, data: { part: 'library', q, ready: [song('v1')], cant: [], total: 1 } });
+	void run.set('va');
+	s.answer('q=va&part=library', found('va') as never);
+	await Promise.resolve();
+	// The next key comes before the query stays: nothing is logged for "va".
+	void run.set('valer');
+	const libOf = (q: string) => s.calls.filter((c) => c.path.includes(`q=${q}&part=library`)).at(-1)!;
+	libOf('valer').answer(found('valer') as never);
+	await Bun.sleep(40);
+	expect(logs()).toEqual(['/api/songs/search?q=valer&part=library&log=1']);
+	// Acting on it again (Add) sends nothing more for the same query.
+	run.keep();
+	expect(logs()).toHaveLength(1);
+	// A query that found nothing is never kept.
+	void run.set('zzpop');
+	libOf('zzpop').answer({ ok: true, data: { part: 'library', q: 'zzpop', ready: [], cant: [], total: 0 } });
+	await Promise.resolve();
+	run.keep();
+	await Bun.sleep(40);
+	expect(logs()).toHaveLength(1);
+});
+
+test('G-06 §5: no match is every group empty with nothing still on its way; an empty query asks for the chips', async () => {
+	const s = server();
+	const run = new SearchRun({ get: s.get, isOnline: () => true });
+	const p = run.set('zzpop');
+	s.answer('part=library', { ok: true, data: { part: 'library', q: 'zzpop', ready: [], cant: [], total: 0 } });
+	await Promise.resolve();
+	expect(noMatch(run)).toBe(false);
+	s.answer('part=online', { ok: true, data: { part: 'online', q: 'zzpop', online: [], clipped: false } });
+	await p;
+	expect(noMatch(run)).toBe(true);
+	void run.set('');
+	expect(s.calls.at(-1)!.path).toBe('/api/songs/search?q=');
+	expect(run.library.status).toBe('idle');
+});

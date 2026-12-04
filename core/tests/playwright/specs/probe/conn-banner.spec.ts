@@ -1,7 +1,7 @@
 // ENC-PROB-201 (S-01; QA-13, AR-25, AR-25a): the connection banner on a real build, previewed (DL-BLD-58), with the
 // phone's network cut by Playwright. Timings are read in the page (an offline-event stamp and a MutationObserver on
 // the banner), so test-process latency never skews them.
-// shortcut: /search is a stand-in (G-06) and /join is G-02 until their switch PRs; the screen-by-screen parts of
+// shortcut: /you is a stand-in (G-29) and /join is G-02 until their switch PRs; the screen-by-screen parts of
 // AT-01, AT-02 and AT-04 (Discover, You, Join at 320/130 %, parity pairs) land with those screens.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
@@ -36,8 +36,8 @@ test.describe('previewed', () => {
 	}) => {
 		test.setTimeout(120_000);
 		const { page, worker } = await withTurn(world, 'Ana');
-		await page.goto('/search');
-		await expect(page.locator('[data-stand-in="search"]')).toBeVisible();
+		await page.goto('/you');
+		await expect(page.locator('[data-stand-in="you"]')).toBeVisible();
 		await page.waitForLoadState('networkidle');
 		const entries = await page.evaluate(() => history.length);
 		await watch(page);
@@ -93,8 +93,8 @@ test.describe('previewed', () => {
 			} as typeof WebSocket;
 		});
 		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await page.goto('/search');
-		await expect(page.locator('[data-stand-in="search"]')).toBeVisible();
+		await page.goto('/you');
+		await expect(page.locator('[data-stand-in="you"]')).toBeVisible();
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
 		const retry = page.locator(BANNER).getByRole('button', { name: 'Try again' });
@@ -133,7 +133,7 @@ test.describe('previewed', () => {
 		await retry.focus();
 		await page.context().setOffline(false);
 		await expect(page.locator(BANNER)).toHaveText('Connected', { timeout: 10_000 });
-		await expect(page.locator('[data-stand-in="search"] h1')).toBeFocused();
+		await expect(page.locator('[data-stand-in="you"] h1')).toBeFocused();
 	});
 
 	// The PR's phone frames: S01_SHOTS=<dir> writes them; any other run skips this.
@@ -145,7 +145,7 @@ test.describe('previewed', () => {
 		const join = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
 		for (const width of [390, 320]) {
 			for (const p of [page, join]) await p.setViewportSize({ width, height: 640 });
-			await page.goto('/search');
+			await page.goto('/discover');
 			await join.goto('/join');
 			await page.waitForLoadState('networkidle');
 			await join.waitForLoadState('networkidle');

@@ -1,6 +1,6 @@
 // ENC-SHELL-004 (01 AR-40) on a real build: a `room.patch {phase}` sets <html data-phase> on a new screen and the
 // phone fades the phase colours (phase.css) in 320 ms or less; with reduced motion it swaps at once.
-// shortcut: /search is the stand-in new screen until G-06 switches (route-groups.spec.ts).
+// /search is G-06, a new screen behind the preview gate (route-groups.spec.ts).
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
@@ -27,7 +27,7 @@ const other = (p: string | undefined) => (p === 'late' ? 'warmup' : 'late');
 
 async function openSearch(page: Page) {
 	await page.goto('/search');
-	await expect(page.locator('[data-stand-in="search"]')).toBeVisible();
+	await expect(page.locator('[data-region="search"]')).toBeVisible();
 	await expect.poll(() => phaseNow(page)).toMatch(/^(warmup|peak|late)$/);
 	await page.waitForTimeout(500);
 	await page.evaluate(() => ((window as unknown as { __fades: Run[] }).__fades = []));

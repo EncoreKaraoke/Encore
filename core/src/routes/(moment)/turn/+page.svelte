@@ -9,8 +9,8 @@
 
 <main data-stand-in="turn">
 	<h1>{t.nowbar.youreNext}</h1>
-	<a href={resolve('/search')}>{t.nav.discover}</a>
-	<Button variant="secondary" size="tap" onclick={() => finishMoment(resolve('/search'))}
-		>{t.room.playback.endSong}</Button
+	<!-- Back to the (client) stand-in the shell is tested from (/you, since /search is G-06's real screen). -->
+	<a href={resolve('/you')}>{t.nav.you}</a>
+	<Button variant="secondary" size="tap" onclick={() => finishMoment(resolve('/you'))}>{t.room.playback.endSong}</Button
 	>
 </main>

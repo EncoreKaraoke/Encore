@@ -2441,6 +2441,29 @@ ENC-DISC-105). The pure parts are `discover.ts`.
 - shortcut: no song sheet (G-10), crate menu (H-10) or swap plates (G-21, G-25); See all and the
   crate tiles link to G-07 and G-08's routes; playlist cards show the name and count until G-12's card; the lead
   crate shelf comes when the server sends it; no `?phase=` yet; the wide layout is phase 5.
+- **Add is shared.** `src/lib/client/songs/add.svelte.ts` (`AddSong`) holds the tick, the toast and the duplicate
+  line, so Discover and Search add a song the same way.
+
+### Search (G-06)
+
+`src/lib/client/search/Search.svelte` at `/search` (ENC-DISC-106), behind the preview gate like the rest of
+`(client)`. The queries are `query.svelte.ts` (`SearchRun`), unit-tested on their own.
+
+- **One endpoint, two parts (D-36).** Each settled query (the field's 150 ms) asks for the library part and, from 3
+  characters, the online part. The library rows never wait for the online part. A newer query aborts the older one.
+  An empty query asks for your recent and tonight's searches, drawn as chips. A query feeds those chips only once
+  the person settles on it: it found something and stayed for 2 s, or they added a result. That sends one
+  `log=1` request; the requests typing sends are never logged (#2498).
+- **The URL keeps the query without adding history.** Each settled query is written to `?q=` with `replaceState`, so
+  typing adds no entries, Back leaves Search, and Forward brings the query back.
+- **Focus starts in the field.** On a phone this brings the keyboard up, so the Now bar and the tabs start hidden on
+  this page (C-NOW-03). Escape in an empty field goes back. Back goes to Discover when the page was opened cold.
+- **Offline**, the online group shows S-01's plate and the library rows stay. A new query shows the last answer kept
+  for that query, if there is one. Back online, the query runs again.
+- The no-match card offers one chip per crate the guest can open. A failed library part shows the error line and
+  Try again.
+- shortcut: no song sheet (G-10) or banned-song popup (D-49); the crate chips link to G-08's route; the
+  fixture-backed cases (`?at=`, `?state=`) come with the fixture probes; the wide layout is phase 5.
 
 ### See all (G-07)
 

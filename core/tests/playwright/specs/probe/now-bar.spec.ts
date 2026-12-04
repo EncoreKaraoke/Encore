@@ -119,7 +119,7 @@ test.describe('previewed', () => {
 				}
 			});
 		});
-		await page.goto('/search');
+		await page.goto('/discover');
 		const clap = page.locator(BAR).getByRole('button', { name: /^Clap for Zed/ });
 		await expect(clap).toBeVisible({ timeout: 15_000 });
 		await clap.click();
@@ -139,7 +139,7 @@ test.describe('previewed', () => {
 		test.setTimeout(120_000);
 		const { page, worker } = await withTurn(world, 'Bo');
 		await world.openTv();
-		await page.goto('/search');
+		await page.goto('/discover');
 		await expect(page.locator(BAR)).toContainText(/You're/);
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
@@ -156,15 +156,20 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await world.openPhone('Cy');
 		await page.setViewportSize({ width: 390, height: 760 });
+		// Search's field takes focus on arrival (G-06), so the bar starts hidden; away from the field it is back.
 		await page.goto('/search');
+		const field = page.getByRole('textbox', { name: 'Song or artist' });
+		await expect(field).toBeFocused();
+		await expect(page.locator(BAR)).toBeHidden();
+		await field.blur();
 		await expect(handle(page)).toBeVisible();
 		const dock = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--dock-h'));
 		const docked = await dock();
 		expect(parseFloat(docked)).toBeGreaterThan(0);
-		await page.getByRole('searchbox').focus();
+		await field.focus();
 		await expect(page.locator(BAR)).toBeHidden();
 		expect(await dock()).toBe('0rem');
-		await page.getByRole('searchbox').blur();
+		await field.blur();
 		await expect(handle(page)).toBeVisible();
 		await expect.poll(dock).toBe(docked);
 
@@ -245,7 +250,7 @@ test.describe('previewed', () => {
 		await world.openTv();
 		for (const width of [390, 320]) {
 			await page.setViewportSize({ width, height: 640 });
-			await page.goto('/search');
+			await page.goto('/discover');
 			await expect(page.locator(BAR)).toContainText(/You're/);
 			await page.waitForLoadState('networkidle');
 			await page.screenshot({ path: `${dir}/in-line-${width}.png` });
