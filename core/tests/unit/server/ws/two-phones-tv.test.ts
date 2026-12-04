@@ -1,0 +1,207 @@
+// ENC-API-099 (API-01): two phone sockets and one TV socket on the real room, TV and phone channels, served by Bun on a
+// loopback port. Each moment is loaded through the real fixture door (D-32), which publishes over that server, and
+// the three snapshots must agree on the singer, the line, the headcount and the cheers. Then: one protocol and one
+// API surface, so no frame carries a version and no `/api/` path is versioned (05 phase 3).
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Server } from 'bun';
+import type { RequestEvent } from '@sveltejs/kit';
+import { at } from '$test';
+import type { ClientEvent } from '$lib/contract';
+import type { RoomSnapshot } from '$lib/contract/state';
+import type { SocketData, Ws } from '$lib/server/ws/socket-data';
+
+// The door reads the room through getApp(), which opens DATA_DIR: a temp one, never the checkout's ./data.
+const envBefore = { data: process.env.DATA_DIR, fixtures: process.env.ENCORE_FIXTURES };
+const dataDir = mkdtempSync(join(tmpdir(), 'enc-099-'));
+process.env.DATA_DIR = dataDir;
+process.env.ENCORE_FIXTURES = '1';
+
+const { getApp } = await import('$lib/server/app');
+const { createTvChannel } = await import('$lib/server/ws/tv');
+const { createRoomChannel } = await import('$lib/server/ws/room');
+const { createPhoneChannel } = await import('$lib/server/ws/phone');
+const { handleFixture } = await import('$lib/server/dev/fixture-route');
+const { parseClientFrame } = await import('$lib/contract/socket');
+
+type Frame = { t?: string; rev?: number; room?: RoomSnapshot } & Record<string, unknown>;
+
+/** One client socket and every JSON frame it has heard. */
+interface Client {
+	ws: WebSocket;
+	frames: Frame[];
+}
+
+let server: Server<SocketData>;
+let clients: { ana: Client; ben: Client; tv: Client };
+
+/** The socket handlers in server.ts's order, over the real channels. */
+function serve() {
+	const app = getApp();
+	const tv = createTvChannel(app);
+	const room = createRoomChannel(app, tv);
+	const phone = createPhoneChannel(app, room);
+	const singers = {
+		ana: app.singers.create('Ana', 1, app.now(), app.activeRoomId),
+		ben: app.singers.create('Ben', 2, app.now(), app.activeRoomId)
+	};
+	const s = Bun.serve<SocketData>({
+		port: 0,
+		hostname: '127.0.0.1',
+		fetch(req, srv) {
+			const url = new URL(req.url);
+			const role = url.searchParams.get('role') ?? 'phone';
+			const who = url.searchParams.get('as') as 'ana' | 'ben' | null;
+			const singer = who ? singers[who] : undefined;
+			const data: SocketData = {
+				role,
+				singerId: role === 'tv' ? undefined : singer?.id,
+				sessionToken: singer?.sessionToken,
+				roomId: app.activeRoomId,
+				// What its QR opens: server.ts reads it from the TV's own request.
+				...(role === 'tv' && { joinOrigin: url.origin })
+			};
+			return srv.upgrade(req, { data }) ? undefined : new Response('no upgrade', { status: 400 });
+		},
+		websocket: {
+			open(ws: Ws) {
+				room.open(ws);
+				if (tv.refuseAtOpen(ws)) return;
+				room.join(ws);
+				tv.open(ws);
+				room.present(ws);
+			},
+			message(ws: Ws, raw) {
+				const decoded: unknown = JSON.parse(String(raw));
+				const deps = room.depsFor(ws);
+				tv.heard(ws);
+				if (room.envelope(ws, decoded, deps) || decoded === null || typeof decoded !== 'object') return;
+				const evt = decoded as ClientEvent;
+				if (!tv.message(ws, evt, deps)) phone.message(ws, evt, deps);
+			},
+			close(ws: Ws) {
+				tv.close(ws);
+				room.close(ws);
+			}
+		}
+	});
+	room.bind(s);
+	return s;
+}
+
+async function connect(query: string): Promise<Client> {
+	const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws?${query}`);
+	const client: Client = { ws, frames: [] };
+	ws.onmessage = (m) => client.frames.push(JSON.parse(String(m.data)) as Frame);
+	await new Promise<void>((resolve, reject) => {
+		ws.onopen = () => resolve();
+		ws.onerror = () => reject(new Error(`socket ${query} did not open`));
+	});
+	ws.send(JSON.stringify({ t: 'hello' }));
+	return client;
+}
+
+/** Loads a moment through the fixture door, as a loopback caller, publishing over the test's server. */
+async function load(moment: string): Promise<number> {
+	const url = new URL('http://127.0.0.1/api/dev/fixture');
+	const request = new Request(url, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ at: moment })
+	});
+	const event = { url, request, getClientAddress: () => '127.0.0.1', platform: { server } } as unknown as RequestEvent;
+	const res = await handleFixture(event);
+	expect(res?.status, `POST /api/dev/fixture { at: ${moment} }`).toBe(200);
+	return ((await res!.json()) as { rev: number }).rev;
+}
+
+/** The snapshot a client heard for that fixture load: the first `snapshot` frame at that rev past `from`, the frames
+ *  it had before the load (the room's own snapshots count their revs separately, so a rev alone can collide). */
+async function snapshotAt(client: Client, rev: number, from: number): Promise<RoomSnapshot> {
+	const deadline = Date.now() + 5_000;
+	for (;;) {
+		const frame = client.frames.slice(from).find((f) => f.t === 'snapshot' && f.rev === rev);
+		if (frame?.room) return frame.room;
+		if (Date.now() > deadline) throw new Error(`no snapshot at rev ${rev}`);
+		await Bun.sleep(10);
+	}
+}
+
+/** What every screen in the room must agree on (API-01). */
+const agreed = (s: RoomSnapshot) => ({
+	singer: s.now?.singer.singerId ?? null,
+	line: s.turns.map((t) => t.id),
+	headcount: s.people.length,
+	here: s.people.filter((p) => p.here).length,
+	cheers: { people: s.cheers.people, cheering: s.cheers.cheering }
+});
+
+beforeAll(async () => {
+	server = serve();
+	clients = { ana: await connect('as=ana'), ben: await connect('as=ben'), tv: await connect('role=tv') };
+});
+
+afterAll(() => {
+	for (const c of Object.values(clients ?? {})) c.ws.close();
+	void server?.stop(true);
+	if (envBefore.data === undefined) delete process.env.DATA_DIR;
+	else process.env.DATA_DIR = envBefore.data;
+	if (envBefore.fixtures === undefined) delete process.env.ENCORE_FIXTURES;
+	else process.env.ENCORE_FIXTURES = envBefore.fixtures;
+	rmSync(dataDir, { recursive: true, force: true });
+});
+
+describe('API-01: two phones and a TV see one room', () => {
+	for (const moment of ['arrive', 'theo', 'duet', 'late'])
+		test(`at ${moment}: the same singer, line order, headcount and cheers on all three snapshots`, async () => {
+			const from = { ana: clients.ana.frames.length, ben: clients.ben.frames.length, tv: clients.tv.frames.length };
+			const rev = await load(moment);
+			const [ana, ben, tv] = await Promise.all([
+				snapshotAt(clients.ana, rev, from.ana),
+				snapshotAt(clients.ben, rev, from.ben),
+				snapshotAt(clients.tv, rev, from.tv)
+			]);
+			expect(agreed(ben)).toEqual(agreed(ana));
+			expect(agreed(tv)).toEqual(agreed(ana));
+			// Not vacuous: what they agree on is the moment itself, as party.js wrote it.
+			const fixture = JSON.parse(readFileSync(at(`tests/fixtures/party/${moment}.json`), 'utf8'))
+				.snapshot as RoomSnapshot;
+			expect(agreed(ana)).toEqual(agreed(fixture));
+			expect(agreed(ana).headcount).toBeGreaterThan(0);
+		});
+});
+
+describe('one protocol, one API surface (05 phase 3)', () => {
+	test('no frame any socket heard carries a version field', () => {
+		const heard = Object.values(clients).flatMap((c) => c.frames);
+		expect(heard.length).toBeGreaterThan(0);
+		for (const frame of heard) for (const key of ['v', 'version', 'protocol']) expect(frame).not.toHaveProperty(key);
+	});
+
+	test('the client frame guard keeps no version field, and the frame types declare none', () => {
+		const hello = parseClientFrame({ t: 'hello', v: 2, version: 2 });
+		expect(hello.ok && hello.frame).toEqual({ t: 'hello' });
+		const socket = readFileSync(at('src/lib/contract/socket.ts'), 'utf8');
+		const frames = socket.slice(
+			socket.indexOf('export type ClientFrame'),
+			socket.indexOf('export type ParsedClientFrame')
+		);
+		expect(frames).not.toMatch(/\b(version|protocol|v)\??:/);
+	});
+
+	test('no path under /api/ is versioned', () => {
+		const versioned: string[] = [];
+		const walk = (dir: string) => {
+			for (const name of readdirSync(dir)) {
+				const path = join(dir, name);
+				if (!statSync(path).isDirectory()) continue;
+				if (/^v\d+$/i.test(name)) versioned.push(path);
+				walk(path);
+			}
+		};
+		walk(at('src/routes/api'));
+		expect(versioned).toEqual([]);
+	});
+});
