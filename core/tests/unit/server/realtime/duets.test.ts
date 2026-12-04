@@ -187,16 +187,24 @@ test('duet.leave as “I drop out”: the joined partner; the turn goes solo and
 	]);
 });
 
-test('“Sing it solo” over a joined partner: the turn goes solo and the dropped partner alone is told', () => {
+test('DL-BLD-62: no “Sing it solo” over a joined partner: the singer’s duet.leave is stale and changes nothing', () => {
 	const { state, theo, as, notices, told } = room();
 	run({ op: 'duet.open', turnId: 'theo2' }, theo);
 	run({ op: 'duet.accept', turnId: 'theo2' }, as('ana'));
-	expect(run({ op: 'duet.leave', turnId: 'theo2' }, theo)).toEqual(OK);
-	expect(byId(state, 'theo2')).toMatchObject({ duet: null, partnerId: null });
-	expect(told).toEqual([
-		{ to: 'ana', notice: expect.objectContaining({ key: 'notice.duetSolo', by: { singerId: 'theo' } }) }
-	]);
+	expect(run({ op: 'duet.leave', turnId: 'theo2' }, theo)).toEqual(STALE);
+	expect(byId(state, 'theo2')).toMatchObject({ duet: { state: 'joined' }, partnerId: 'ana' });
+	expect(told).toEqual([]);
 	expect(notices).toEqual([]);
+	// The partner still can: "I drop out".
+	expect(run({ op: 'duet.leave', turnId: 'theo2' }, as('ana'))).toEqual(OK);
+	expect(byId(state, 'theo2')).toMatchObject({ duet: null, partnerId: null });
+});
+
+test('the singer still withdraws an open call nobody took', () => {
+	const { state, theo } = room();
+	run({ op: 'duet.open', turnId: 'theo2' }, theo);
+	expect(run({ op: 'duet.leave', turnId: 'theo2' }, theo)).toEqual(OK);
+	expect(byId(state, 'theo2').duet).toBeNull();
 });
 
 test('two accepts on an open duet: the first wins, the second gets stale; the singer’s own is not_yours', () => {
@@ -297,7 +305,7 @@ test('an invite nobody answers in 2 minutes expires on its timer (fake clock), a
 	expect(run({ op: 'duet.accept', turnId: 'theo2' }, as('ana'))).toEqual(STALE);
 });
 
-test('an invite made on a turn that lands On deck stays live, and its start drops the ask with no notice (#2395)', () => {
+test('an invite made on a turn that lands On deck stays live; its start ends it with the one sentence (DL-BLD-61)', () => {
 	const { state, clock, as, theo, told } = room();
 	// One song in the room: Maya sings, nobody waits.
 	state.hydrate([entry('maya', 'maya')], null);
@@ -311,10 +319,12 @@ test('an invite made on a turn that lands On deck stays live, and its start drop
 	emitNowPlaying(theo);
 	expect(byId(state, 'next').duet?.state).toBe('invited');
 	expect(told).toEqual([]);
-	// Maya ends before Ana answers: Theo sings solo, and still nobody is told "said not this time".
+	// Maya ends before Ana answers: Theo sings solo, and Theo alone hears "Ana said not this time."
 	handleTelemetry({ entryId: 'maya', positionSec: 100, ended: true }, theo);
 	expect(byId(state, 'next')).toMatchObject({ status: 'playing', duet: null, partnerId: null });
-	expect(told).toEqual([]);
+	expect(told).toEqual([
+		{ to: 'theo', notice: expect.objectContaining({ key: 'notice.duetDeclined', by: { singerId: 'ana' } }) }
+	]);
 });
 
 test('an invite On deck from the start still ends at its 2 minutes, with the one sentence', () => {
@@ -330,8 +340,8 @@ test('an invite On deck from the start still ends at its 2 minutes, with the one
 	]);
 });
 
-test('a turn that starts at once (an idle room) drops its unanswered invite silently', () => {
-	const { state, theo, told } = room();
+test('a turn that starts at once (an idle room) ends its unanswered invite, and the inviter alone is told', () => {
+	const { state, theo, told, notices } = room();
 	state.hydrate([], null);
 	expect(run({ op: 'line.add', turnId: 'solo', songId: 'm1', partner: { kind: 'invite', to: 'ana' } }, theo)).toEqual(
 		OK
@@ -339,6 +349,18 @@ test('a turn that starts at once (an idle room) drops its unanswered invite sile
 	// The idle room starts the ready song at once (what the server runs after an add).
 	reconcileOnReady(theo);
 	expect(byId(state, 'solo')).toMatchObject({ status: 'playing', duet: null, partnerId: null });
+	expect(told).toEqual([
+		{ to: 'theo', notice: expect.objectContaining({ key: 'notice.duetDeclined', by: { singerId: 'ana' } }) }
+	]);
+	expect(notices).toEqual([]);
+});
+
+test('an open call nobody took plays solo at its start with no notice: there is no one to name', () => {
+	const { state, theo, told } = room();
+	state.hydrate([], null);
+	run({ op: 'line.add', turnId: 'solo', songId: 'm1', partner: { kind: 'open' } }, theo);
+	reconcileOnReady(theo);
+	expect(byId(state, 'solo')).toMatchObject({ status: 'playing', duet: null });
 	expect(told).toEqual([]);
 });
 

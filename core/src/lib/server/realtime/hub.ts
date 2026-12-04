@@ -523,7 +523,7 @@ function askOf(ask: QueueEntry['duet'], nowMs: number): QueueEntry['duet'] {
 }
 
 /** D-07's two sentences: a declined invite tells only the inviter (no reason, as for an expiry or a leave); a
- *  partner dropping out tells the room the singer is solo now. */
+ *  partner dropping out tells the room the singer is solo now. The singer can't leave a joined duet (DL-BLD-62). */
 function duetNotice(op: QueueOp, target: QueueEntry, deps: HubDeps): void {
 	const at = new Date(nowOf(deps)).toISOString();
 	if (op.op === 'duet.decline')
@@ -535,14 +535,6 @@ function duetNotice(op: QueueOp, target: QueueEntry, deps: HubDeps): void {
 		});
 	if (op.op === 'duet.leave' && target.singerId !== deps.actorSingerId)
 		deps.notice?.({ key: 'notice.duetSolo', by: { singerId: target.singerId }, turnId: target.id, at });
-	// "Sing it solo" over a partner who said yes: the dropped partner is told, or their phone just loses the turn.
-	else if (op.op === 'duet.leave' && target.duet?.state === 'joined' && target.partnerId)
-		deps.noticeTo?.(target.partnerId, {
-			key: 'notice.duetSolo',
-			by: { singerId: target.singerId },
-			turnId: target.id,
-			at
-		});
 }
 
 /** Media records referenced by the given entries (so observers can render titles for others' adds). */

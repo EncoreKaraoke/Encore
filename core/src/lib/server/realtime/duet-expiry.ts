@@ -72,9 +72,9 @@ export function sweepDuets(deps: HubDeps): void {
 	arm(deps, now);
 }
 
-/** The one D-07 sentence to the inviter ("{name} said not this time"): no reason, whatever ended the invite. A turn
- *  that starts with its invite unanswered is NOT one of these: the reducer drops that ask silently. */
-function tellInviter(deps: HubDeps, entry: QueueEntry, now: number): void {
+/** The one D-07 sentence to the inviter ("{name} said not this time"): no reason, whatever ended the invite, a turn
+ *  that starts with it unanswered included (DL-BLD-61; `player.ts beginSinging` calls it there). */
+export function tellInviter(deps: HubDeps, entry: QueueEntry, now: number): void {
 	if (entry.duet?.state !== 'invited' || !entry.duet.to) return;
 	deps.noticeTo?.(entry.singerId, {
 		key: 'notice.duetDeclined',

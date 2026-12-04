@@ -90,7 +90,8 @@ export function duetOpRefusal(op: DuetClientOp, deps: HubDeps): string | null {
 			const role = turnRole(target, actor);
 			if (role === 'partner') return null;
 			if (target.singerId !== actor) return NOT_YOURS;
-			return duet ? null : DUET_GONE;
+			// DL-BLD-62: once a partner said yes, only they end it ("I drop out"); the singer's "Sing it solo" is gone.
+			return duet && duet.state !== 'joined' ? null : DUET_GONE;
 		}
 	}
 }
