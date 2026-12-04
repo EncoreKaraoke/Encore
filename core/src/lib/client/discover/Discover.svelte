@@ -7,10 +7,10 @@
   to G-07 and G-09, crate tiles to G-08's route; playlist cards are the name and count until G-12's card; the wide layout
   is phase 5. -->
 <script lang="ts">
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto, invalidate, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { closeOverlay, openSheetCold } from '$lib/client/shell/history.svelte';
 	import { t } from '$lib/copy';
@@ -29,6 +29,7 @@
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import {
+		DISCOVER_LISTS,
 		discoverBlocks,
 		isFirstTimer,
 		leadOf,
@@ -50,14 +51,25 @@
 	});
 	const surpriseOpen = $derived(page.state.sheet === 'surprise');
 
-	// The streamed lists: S-04's Loading shows the skeletons while they're on the way.
+	// The streamed lists: S-04's Loading shows the skeletons while they're on the way. A refetch keeps the shelves on
+	// screen until the new ones arrive, so the page never blanks or jumps (G-05 §11); only the error line gives way.
 	let loaded = $state<DiscoverLists | null>(null);
 	$effect(() => {
 		const p = lists;
-		loaded = null;
+		if (!untrack(() => loaded?.shelves)) loaded = null;
 		void p.then((l) => {
 			if (p === lists) loaded = l;
 		});
+	});
+
+	// D-09, D-10: the lead crate follows the night's phase and the host's featured crate, so either changing refetches
+	// the lists (the server reads the room's phase).
+	let roomKey: string | null = null;
+	$effect(() => {
+		if (!party.room) return;
+		const key = `${party.room.phase}|${party.room.featuredCrateId ?? ''}`;
+		if (roomKey !== null && roomKey !== key) void invalidate(DISCOVER_LISTS);
+		roomKey = key;
 	});
 
 	// Back to Discover puts focus on the link that left it (G-08-AT-03), once the lists are in again. The route's
@@ -441,20 +453,47 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
-	/* 320 and 130 %: the name folds away from the heading, as does the status line (G-05 §3). */
+	/* 320 and 130 % fold the same (G-05 §3): the name leaves the heading, the status line and the shelves' caption tags
+	   go, your chip keeps only its initial (the link's aria-label still names you), and Surprise me goes icon-only, a
+	   tap-min square. 130 % also sets the heading at phone.label. */
 	@media (width <= 22.5em) {
 		.nm,
 		.status,
-		.surp-word {
+		.surp-word,
+		.you :global(.name),
+		.bd :global([data-shelf] .cap) {
 			display: none;
+		}
+		.you :global(.chip) {
+			padding-right: var(--enc-space-2xs);
 		}
 		h2 {
 			font-size: var(--enc-font-size-phone-title);
 		}
-		/* Surprise me goes icon-only, a tap-min square; its aria-label stays. */
 		.top :global(.surp) {
 			width: var(--enc-size-tap-min);
 			padding: 0;
 		}
+		/* At 320 with 130 % the last-call line drops " tonight". */
+		:global(html[data-text='130']) .lcx {
+			display: none;
+		}
+	}
+	:global(html[data-text='130']) .nm,
+	:global(html[data-text='130']) .status,
+	:global(html[data-text='130']) .surp-word,
+	:global(html[data-text='130']) .you :global(.name),
+	:global(html[data-text='130']) .bd :global([data-shelf] .cap) {
+		display: none;
+	}
+	:global(html[data-text='130']) .you :global(.chip) {
+		padding-right: var(--enc-space-2xs);
+	}
+	:global(html[data-text='130']) h2 {
+		font-size: var(--enc-font-size-phone-label);
+	}
+	:global(html[data-text='130']) .top :global(.surp) {
+		width: var(--enc-size-tap-min);
+		padding: 0;
 	}
 </style>

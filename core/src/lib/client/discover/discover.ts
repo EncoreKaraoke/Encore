@@ -4,6 +4,9 @@ import { t } from '$lib/copy';
 import type { CrateSummary, Phase, PlaylistSummary, Shelf, Song } from '$lib/contract';
 import type { SongView } from '$lib/party/types';
 
+/** The load's `depends` key: a phase or featured-crate change refetches the lists (D-09, D-10). */
+export const DISCOVER_LISTS = 'enc:discover-lists';
+
 /** The page's HTTP lists, as its server load hands them over: null for a list that didn't load. */
 export interface DiscoverLists {
 	shelves: Shelf[] | null;
