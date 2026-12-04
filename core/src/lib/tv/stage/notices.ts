@@ -1,11 +1,7 @@
 // The TV drops a notice at its own `expiresAt` (03 D-21, R23), with no frame from the server: the server only prunes the
-// held list on its next change. Pure, so the stage and its tests read the same rule.
+// held list on its next change. Pure, so the stage and its tests read the same rule. Which notice shows is
+// `notices/queue.ts`'s `noticeAt`.
 import type { TvNoticeView } from '$lib/party/types';
-
-/** The notices still showing at `now` (ms), in the order given (newest first). */
-export function liveNotices(notices: readonly TvNoticeView[], now: number): TvNoticeView[] {
-	return notices.filter((n) => Date.parse(n.expiresAt) > now);
-}
 
 /** Ms from `now` until the next of them expires, or null when none is left to expire. */
 export function nextExpiryIn(notices: readonly TvNoticeView[], now: number): number | null {

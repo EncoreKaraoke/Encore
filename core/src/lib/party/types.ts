@@ -178,6 +178,8 @@ export interface TvNoticeView {
 	key: string;
 	by?: PersonView;
 	what?: string;
+	/** `{b}`: the first name of the person it was done to. */
+	name?: string;
 	at: string;
 	expiresAt: string;
 }
