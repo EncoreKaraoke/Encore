@@ -96,8 +96,10 @@ test('C-SKE-01: every skeleton group is hidden from AT beside a status label, an
 	page
 }) => {
 	await open(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'Skeletons' });
-	const groups = page.locator('section#Skeletons .group');
-	await expect(groups).toHaveCount(5);
+	// The seven fixed shapes (S-04 added story, settings and a second shelf and rows variant). The Loading demos below
+	// them add groups only once their 300 ms gate has passed, so they are left out of the count.
+	const groups = page.locator('section#Skeletons [data-state]:not([data-state^="discover"]) .group');
+	await expect(groups).toHaveCount(7);
 	for (const g of await groups.all()) {
 		await expect(g.locator('[role="status"]')).toHaveCount(1);
 		await expect(g.locator('[aria-hidden="true"] .sk').first()).toBeAttached();
@@ -141,10 +143,14 @@ test('C-MOM-01: the column is 1.3 phones wide on wide screens; regions are named
 	await expect(shell).toHaveAttribute('data-ui', 'enc');
 	await expect(shell.locator('[data-region="moment-head"]')).toBeAttached();
 	await expect(shell.locator('[data-region="moment-actions"]')).toBeAttached();
-	const [w, phone] = await shell.evaluate((el) => [
-		el.getBoundingClientRect().width,
-		parseFloat(getComputedStyle(el).getPropertyValue('--enc-size-phone')) || 0
-	]);
+	// 1.3 phones of content; the padding sits outside them (S-02, the prototype's `--colw`), so measure inside it.
+	const [w, phone] = await shell.evaluate((el) => {
+		const cs = getComputedStyle(el);
+		return [
+			el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
+			parseFloat(cs.getPropertyValue('--enc-size-phone')) || 0
+		];
+	});
 	expect(phone).toBeGreaterThan(0);
 	expect(w).toBeLessThanOrEqual(phone * 1.3 + 1);
 	await expect(page.locator('[data-state="waking"] [role="status"]')).toHaveAttribute(
