@@ -186,6 +186,9 @@ export class WsClient {
 
 	/** One heartbeat: hb (the server answers it), arm the watchdog, schedule the next beat. */
 	#beat(): void {
+		// Not while hidden, like the new client: the server reads a quiet phone as away (D-20), and a throttled
+		// hidden tab would flicker between here and away. Showing the page again wakes the link. shim: legacy-adapter
+		if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return this.#scheduleHeartbeat();
 		this.#awaitingAck = true;
 		this.send({ t: 'hb' });
 		this.#armLiveness();

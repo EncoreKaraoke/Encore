@@ -97,6 +97,24 @@ test('on open, sends one hello (no epoch yet) and then a heartbeat', () => {
 	expect(h.sockets[0]!.sent).toEqual([{ t: 'hello' }, { t: 'hb' }]);
 });
 
+test('D-20: no heartbeat while the tab is hidden, and the beats resume once it shows (shim: legacy-adapter)', () => {
+	const g = globalThis as { document?: unknown };
+	const page = { visibilityState: 'hidden' };
+	g.document = page;
+	try {
+		const h = makeClient();
+		h.client.open();
+		h.sockets[0]!.fireOpen();
+		h.runTimers();
+		expect(h.sockets[0]!.sent).toEqual([{ t: 'hello' }]);
+		page.visibilityState = 'visible';
+		h.runTimers();
+		expect(h.sockets[0]!.sent).toEqual([{ t: 'hello' }, { t: 'hb' }]);
+	} finally {
+		delete g.document;
+	}
+});
+
 test('a snapshot hands its legacy events to the store', () => {
 	const h = makeClient();
 	h.client.open();
