@@ -488,6 +488,12 @@ export function getApp(): EncoreApp {
 			}
 		},
 		{
+			// Up for grabs picks from the catalog, which the two passes above have only now filled and titled: a pick made
+			// earlier in boot was empty or showed raw titles, and is reused for a minute. Pick afresh and tell the room (#2636).
+			name: 'up for grabs after the library',
+			run: async () => app.publish(roomSyncOf(app, true))
+		},
+		{
 			name: 'guiding-track backfill',
 			// Set ENCORE_VOCALS_BACKFILL=0 to skip.
 			enabled: () => process.env.ENCORE_VOCALS_BACKFILL !== '0',

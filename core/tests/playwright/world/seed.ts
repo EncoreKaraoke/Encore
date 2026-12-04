@@ -58,7 +58,16 @@ export const MADE_SONG_FILES = [
 export function seedMadeLibrary(
 	mediaDir: string,
 	count: number,
-	{ artist = () => 'Made', unready = [] }: { artist?: (i: number) => string; unready?: number[] } = {}
+	{
+		artist = () => 'Made',
+		unready = [],
+		known = false
+	}: {
+		artist?: (i: number) => string;
+		unready?: number[];
+		/** Title and artist confirmed (a lookup's), so screens show `Song N` by its artist, not the raw upload name. */
+		known?: boolean;
+	} = {}
 ): void {
 	for (const d of ['meta', 'derived/stems', 'derived/lyrics']) mkdirSync(join(mediaDir, d), { recursive: true });
 	for (let i = 0; i < count; i++) {
@@ -80,7 +89,9 @@ export function seedMadeLibrary(
 				language: null,
 				durationSec: 180
 			},
-			provenance: {},
+			provenance: known
+				? { title: { by: 'musicbrainz', confidence: 'high' }, artist: { by: 'musicbrainz', confidence: 'high' } }
+				: {},
 			artifacts: {
 				audio: null,
 				instrumental: unready.includes(i) ? null : ref('instrumental.flac'),
