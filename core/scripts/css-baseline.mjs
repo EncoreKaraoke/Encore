@@ -208,6 +208,9 @@ function tvFindings(file, css) {
 			const bad = badTransitions(prop, value);
 			if (bad.length) hit(at, `transition of ${bad.join(', ')}`, text);
 		}
+		// RoT §3.2.3 (TV-54): no gradient on the TV at runtime, in any property; glow comes from the one atlas.
+		const gradient = /\b(?:repeating-)?(radial|linear|conic)-gradient\(/i.exec(value);
+		if (gradient) hit(at, `${gradient[1].toLowerCase()}-gradient`, text);
 	}
 	// An animation moves what its @keyframes declare.
 	for (const m of masked.matchAll(/@(?:-webkit-)?keyframes\s+([^\s{]+)\s*\{/g)) {
