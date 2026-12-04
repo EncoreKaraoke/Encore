@@ -812,8 +812,9 @@ joined singer. A room write carrying `maxQualityRank` needs `settings:write-proc
 
 - **Where the key comes from.** With `ENCORE_ADMIN_TOKEN` set, that is the key. Unset, core mints a 256-bit
   key at every start (`HostKey`, `src/lib/server/host-key.ts`) and prints it once, as
-  `[core] Admin link: <address>/admin#k=<key>` (D-03, `adminLinkLine`); `docker compose logs core` shows it. Only its SHA-256 is kept
-  in memory after that line, and it is never written to the DB. The address is the bound one when `HOST` is
+  `[core] Admin link: <address>/admin#k=<key>` (D-03, `adminLinkLine`); `docker compose logs core` shows it. The minted key stays in
+  memory only, for an admin's `GET /api/admin/link` (D-30), and is never written to the DB; a fixed
+  `ENCORE_ADMIN_TOKEN` is kept only as its SHA-256 and never handed back. The address is the bound one when `HOST` is
   a specific address and no join address is declared; otherwise the same pick as the TV's QR
   (`startupAddress`), falling back to `localhost`.
 - **One tap.** The key rides in the URL FRAGMENT, which no browser sends to a server, so it never reaches a
@@ -835,14 +836,18 @@ joined singer. A room write carrying `maxQualityRank` needs `settings:write-proc
   every row ("Sign out every host phone" on `/host`). Every other `/api/admin/*` route needs a session:
   `hooks.server.ts` refuses by matched route id (`needsAdmin`) and each handler calls `requireAdmin()` too,
   both answering `401 not_joined` (`admin_only` stays the 403).
+- **Access (D-30).** `GET /api/admin/link` → `{ link, masked }`, or `{ fixed: true }` with `ENCORE_ADMIN_TOKEN`,
+  always `Cache-Control: no-store`. `POST /api/admin/key/rotate` mints a new key, keeps this browser's session,
+  signs out every other key session (login sessions have no row and stay, DL-OWN-08), and prints a new Admin
+  link line; `409 stale` with `ENCORE_ADMIN_TOKEN`. A restart mints a new key but keeps every session.
 - **An admin login.** A login can carry `person_logins.admin`, so the owner
   unlocks Server by being logged in rather than pasting the key. `hostByTokens` (`src/lib/server/host-check.ts`)
   is the one check: a live `encore_admin` session, or a device cookie (`__Host-encore_device`, else
   `encore_device`) that resolves to a kept device whose person's login has the flag. `isHost` runs it for every
   HTTP host gate, and the socket runs it too, at the same frames it checks the host cookie (`seek`, `for-room`,
   a skip past "Who can skip: The singer", and `tv:claim`), from the device cookie stored unverified at upgrade.
-  `PUT /api/account/admin { on }` sets it on the caller's own login only: turning it on needs the key's own
-  session (`holdsHostKey`), turning it off needs the host; 409 with no login on this phone.
+  `PUT /api/admin/session/login { use }` (D-30) sets it on the caller's own login only: turning it on needs the
+  key's own session (`holdsHostKey`, else 403), turning it off needs an admin; 409 with no login on this phone.
   **Turning it on signs out the person's other phones** and re-keys this one, as "Sign out the other phones"
   does: the flag follows the person, so without that a phone kept before the login existed would be the host
   too. From then on, only this phone and phones that log in afterwards count.
@@ -871,7 +876,7 @@ exposure to the internet. What each attack gets:
 | Stealing a token from the DB file or a backup | Useless: singer and host tokens are stored as SHA-256 and looked up by hash. |
 | Replaying a copied singer cookie after Leave | Refused: Leave replaces the stored hash with one of a token nobody holds (`endSession`). |
 | Sniffing the Wi-Fi | Over plain HTTP any cookie can be copied, as before. Put Encore behind an HTTPS proxy when guests are not trusted. |
-| The key in logs, `queue:sync` or `/metrics` | The minted key appears in the one boot line and nowhere else. No payload carries a token or its hash: rosters come from `listPublic`, which strips both. |
+| The key in logs, `queue:sync` or `/metrics` | The minted key appears in the boot line, the line a rotate prints, and an admin session's `GET /api/admin/link` (never cached), and nowhere else. No payload carries a token or its hash: rosters come from `listPublic`, which strips both. |
 | CSRF from another site on the LAN | See [Requests from other sites](#requests-from-other-sites). |
 | A LAN discovery probe used to amplify, flood or fingerprint | It can't amplify: a reply is sent only to a probe at least as long as it, from a private or link-local source, and at most 5 per source per 10 s. A malformed or oversized probe gets nothing. The reply says only where the HTTP listener is (no room code, token, user name or path). See [LAN discovery](#lan-discovery) (#1691). |
 | An mDNS query used to flood or fingerprint, or a forged answer to take the name | Only queries for Encore's own names get a reply, only from a private IPv4 address on the LAN link's subnet, at most 5 per source per 10 s, and a multicast record set at most once a second. Replies give only the name, address, HTTP port and service type. A forged conflict can only push core to `encore-2` and on, and past `encore-20` mDNS turns off; every QR keeps the IP either way. See [mDNS](#mdns) (#1781). |
@@ -881,7 +886,7 @@ exposure to the internet. What each attack gets:
 | A guest renaming, promoting, removing or relaying out screens | Renaming and relaying out are allowed since the settings split, as Party settings. Promoting one to the TV and removing one are refused (403, `screens:remove`); a cookieless caller or the TV gets nothing, and nothing on `/ws` does any of it. A `/tv?show=` only seeds the layout of its own screen, and only one with none yet; a value core does not know is dropped, never stored or echoed. |
 | A rogue worker | `role=worker` needs core's token (constant-time compare); with no usable token core refuses every worker. See [The worker token](#the-worker-token) (#1196). Like `ENCORE_ADMIN_TOKEN`, a set `ENCORE_WORKER_TOKEN` under 24 characters stops core from starting. The Origin check passes the worker, which sends no Origin. The token rides in the `ws://` query, so it stops "connect to the port", not someone sniffing the Wi-Fi. |
 
-**A lost key.** Restart core and open the new link; or set `ENCORE_ADMIN_TOKEN` and open
+**A lost key.** Restart core and open the new link (a signed-in admin can also make a new key); or set `ENCORE_ADMIN_TOKEN` and open
 `<address>/admin#k=<that value>`. Existing admin sessions survive a restart.
 
 ### Kept people

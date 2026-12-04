@@ -4,13 +4,9 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { ADMIN_COOKIE, ADMIN_SESSION_MS } from '$lib/server/host-key';
-import { adminVia, requireAdmin } from '$lib/server/host-gate';
+import { adminVia, apiError as fail, requireAdmin } from '$lib/server/host-gate';
 import { publicOriginIsHttps } from '$lib/server/public-origin';
 import { readJsonBody, requiredString } from '$lib/server/http/json-body';
-import type { ApiError, ErrorCode } from '$lib/contract';
-
-const fail = (status: number, code: ErrorCode, detail?: Record<string, string>) =>
-	json({ ok: false, code, retryable: false, ...(detail && { detail }) } satisfies ApiError, { status });
 
 export const GET: RequestHandler = async ({ cookies }) => {
 	const app = getApp();

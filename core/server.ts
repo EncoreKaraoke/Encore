@@ -711,7 +711,7 @@ const boundOrigin = ['0.0.0.0', '::', ''].includes(HOST)
 	: `http://${HOST.includes(':') ? `[${HOST}]` : HOST}:${PORT}`;
 const declaredOrigin = app.settings.getGlobal().joinOrigin || process.env.ENCORE_PUBLIC_ORIGIN?.trim();
 const linkOrigin = (boundOrigin && !declaredOrigin ? boundOrigin : startupAddress()) ?? boundOrigin;
-console.log(adminLinkLine(linkOrigin ?? `http://localhost:${PORT}`, app.hostKey.takeBootKey()));
+console.log(adminLinkLine(linkOrigin ?? `http://localhost:${PORT}`, app.hostKey.mintedKey()));
 
 // One line either way. With no token every role=worker upgrade gets 401 until the next boot.
 if (!WORKER_TOKEN)

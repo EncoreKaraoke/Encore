@@ -1,12 +1,12 @@
-// The admin flag (proposal 30 v2): the admin key's holder lets their own login unlock Server, so being logged in on
-// that phone is being the host. Only the key turns it on; only the host turns it off; only ever your own account.
+// D-30 PUT /api/admin/session/login { use } (was PUT /api/account/admin): the admin key's holder lets their own login
+// open Admin. Only the key turns it on; only an admin turns it off; only ever your own account.
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, PeopleRepository } from '$lib/server/people/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { isHost } from '$lib/server/host-gate';
-import { PUT as putAdmin } from '$routes/api/account/admin/+server';
+import { PUT as putAdmin } from '$routes/api/admin/session/login/+server';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -44,15 +44,15 @@ function loggedIn(app: App, name: string, key = false) {
 	return { person, token, cookies: jar(values) };
 }
 
-const put = (cookies: ReturnType<typeof jar>, on: unknown) =>
+const put = (cookies: ReturnType<typeof jar>, use: unknown) =>
 	putAdmin({
 		cookies,
-		request: new Request('http://192.168.1.20:3000/api/account/admin', {
+		request: new Request('http://192.168.1.20:3000/api/admin/session/login', {
 			method: 'PUT',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ on })
+			body: JSON.stringify({ use })
 		}),
-		url: new URL('http://192.168.1.20:3000/api/account/admin')
+		url: new URL('http://192.168.1.20:3000/api/admin/session/login')
 	} as never);
 
 test('a new login is not an admin, and its phone is not the host', () => {
@@ -75,13 +75,14 @@ test('the key holder turns it on for their own login; then that phone is the hos
 test('without the key it can not be turned on, and with no login there is nothing to turn on', async () => {
 	const app = installApp();
 	const theo = loggedIn(app, 'Theo');
-	expect((await put(theo.cookies, true)).status).toBe(403);
+	// Not an admin at all: the /api/admin/* 401.
+	expect((await put(theo.cookies, true)).status).toBe(401);
 	expect(app.people.loginOf(theo.person.id)?.admin).toBe(false);
 	const { token } = app.people.create('Maya', '#ff5cae', T0);
 	const keyOnly = jar({ [DEVICE_COOKIE]: token, [ADMIN_COOKIE]: app.hostKey.open(T0) });
 	expect((await put(keyOnly, true)).status).toBe(409);
 	expect((await put(jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) }), true)).status).toBe(409);
-	expect((await put(theo.cookies, 'yes')).status).toBe(400);
+	expect((await put(keyOnly, 'yes')).status).toBe(400);
 });
 
 test('turning it on signs out the person’s other phones, so a phone kept before is not the host', async () => {
@@ -107,9 +108,13 @@ test('the admin turns it off, and then the phone is not the host', async () => {
 	const owner = loggedIn(app, 'Owner', true);
 	await put(owner.cookies, true);
 	const deviceOnly = jar({ [DEVICE_COOKIE]: owner.token });
-	expect((await put(deviceOnly, false)).status).toBe(200);
+	// An admin by login alone may not turn it on: only the key's own session does.
+	expect((await put(deviceOnly, true)).status).toBe(403);
+	const off = await put(deviceOnly, false);
+	expect(off.status).toBe(200);
+	expect(await off.json()).toEqual({ ok: true, data: { use: false } });
 	expect(isHost(deviceOnly)).toBe(false);
-	expect((await put(deviceOnly, false)).status).toBe(403);
+	expect((await put(deviceOnly, false)).status).toBe(401);
 });
 
 test('a stale or planted device token is not the host', async () => {

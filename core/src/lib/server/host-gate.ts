@@ -3,7 +3,7 @@ import { redirect, type Cookies } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { ADMIN_COOKIE, OLD_HOST_COOKIE } from '$lib/server/host-key';
 import type { Actor } from '$lib/server/capabilities';
-import type { ApiError } from '$lib/contract';
+import type { ApiError, ErrorCode } from '$lib/contract';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '$lib/server/people/repository';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { hostByTokens } from '$lib/server/host-check';
@@ -42,6 +42,12 @@ export function adminRefused(cookies: Pick<Cookies, 'get'>): Response {
 	// 03 §1.3: a missing admin session is 401 `not_joined` (the client sends it to A-04); `admin_only` is the 403.
 	const body: ApiError = { ok: false, code: 'not_joined', retryable: false };
 	return new Response(JSON.stringify(body), { status: 401, headers });
+}
+
+/** An `ApiError` reply (03 §1.3) for the `/api/admin/*` handlers. */
+export function apiError(status: number, code: ErrorCode, detail?: Record<string, string>): Response {
+	const body: ApiError = { ok: false, code, retryable: false, ...(detail && { detail }) };
+	return Response.json(body, { status });
 }
 
 /** D-03's prefix rule: every matched `/api/admin/*` route needs an admin session, except the door (sign in, am I in). */
