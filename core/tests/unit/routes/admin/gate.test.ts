@@ -136,6 +136,8 @@ test('A-04 §1: signed in, sign-in goes on to a safe `next` under /admin, else A
 		expect(await outcome(() => signInOnward(true, url, true)), String(next)).toEqual({ status: 303, location: to });
 	}
 	expect(await outcome(() => signInOnward(false, new URL('/admin/sign-in?next=%2Fadmin', ORIGIN), true))).toBe('none');
+	// A-04 §6.4: the guest panel shows signed in too.
+	expect(await outcome(() => signInOnward(true, new URL('/admin/sign-in?guest', ORIGIN), true))).toBe('none');
 });
 
 test('ADM-SH-13: `next` is resolved as the browser would before the /admin test, so a dot segment cannot leave it', () => {

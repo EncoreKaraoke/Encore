@@ -127,19 +127,38 @@ export const t = {
 			notFound: "That doesn't exist",
 			error: 'Something broke'
 		},
-		// A-04 §8: the keys the gate's sign-in sequence uses (ENC-ADMA-001). The rest of A-04's keys land with A-04.
+		// A-04 §8
 		signIn: {
 			title: 'Server admin',
 			docTitle: 'Server admin · Encore',
+			sub: 'For whoever runs the box: workers, models, the library, storage and accounts. Party settings stay on the phones.',
 			keyLabel: 'Admin key',
+			keyPlaceholder: 'Paste the key from the server log',
+			show: 'Show',
+			hide: 'Hide',
 			submit: 'Sign in',
 			submitting: 'Signing in…',
+			help: "Where's my admin key?",
+			note: 'Signing in keeps this browser in for 30 days.',
 			wrongKey: "That's not the admin key. Check you copied all of it, or open the admin link from the log.",
 			unreachable: "Couldn't reach the box · Try again",
 			linkTitle: 'Signing you in…',
 			linkLine: 'Checking the admin link. The key has been taken out of the address bar.',
 			expiredTitle: 'You were signed out',
-			expiredLine: 'Your admin session ran out. Paste the key again, or open the admin link from the log.'
+			expiredLine: 'Your admin session ran out. Paste the key again, or open the admin link from the log.',
+			toastSignedIn: (date: string) => `Signed in on this browser until ${date}`,
+			guest: {
+				title: "This is for the box's admin",
+				p1: "It runs the box for every room: song makers, the library, storage, the network and accounts. You don't need it to sing.",
+				p2: 'Room settings (turns, the TV look, people) are on your phone, under You.',
+				note: (name: string) =>
+					`${name} runs this box. Run it yourself? Open the admin link from the server log, or paste the key.`,
+				back: 'Back to the party',
+				haveKey: 'I have the admin key',
+				openSignedIn: 'Open Admin (signed in here)',
+				// When no kept person is the admin yet (the same words as the admin snapshot's).
+				someone: "The box's admin"
+			}
 		}
 	}
 } as const;

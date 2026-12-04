@@ -49,20 +49,25 @@ test('00-shell §3.2: the key goes in a POST body to /api/admin/session, never i
 			seen.push({ url, init });
 			return new Response(JSON.stringify(body), { status });
 		}) as unknown as typeof fetch;
-	expect(await signInWithKey(`  ${KEY}\n`, answer(200, { ok: true, data: { until: 'x', via: 'key' } }))).toBe('ok');
+	expect(await signInWithKey(`  ${KEY}\n`, answer(200, { ok: true, data: { until: 'x', via: 'key' } }))).toEqual({
+		until: 'x'
+	});
 	expect(seen[0]!.url).toBe('/api/admin/session');
 	expect(seen[0]!.init.method).toBe('POST');
 	expect(seen[0]!.init.credentials).toBe('same-origin');
 	expect(JSON.parse(String(seen[0]!.init.body))).toEqual({ key: KEY });
 	expect(await signInWithKey('wrong', answer(401, { ok: false, code: 'forbidden', retryable: false }))).toBe('wrong');
 	expect(await signInWithKey('x', answer(500, 'crash'))).toBe('unreachable');
+	// A-04 §5: a deployment that limits tries answers 429, its own message.
+	expect(await signInWithKey('x', answer(429, { ok: false, code: 'rate_limited', retryable: true }))).toBe('locked');
 	const offline = (async () => {
 		throw new TypeError('offline');
 	}) as unknown as typeof fetch;
 	expect(await signInWithKey(KEY, offline)).toBe('unreachable');
-	// Blank sends nothing.
+	// Blank, or a paste past 512 characters (A-04 §11), sends nothing.
 	const before = seen.length;
 	expect(await signInWithKey('   ', answer(200, {}))).toBe('wrong');
+	expect(await signInWithKey('k'.repeat(513), answer(200, {}))).toBe('wrong');
 	expect(seen).toHaveLength(before);
 	for (const { url } of seen) expect(url).not.toContain(KEY);
 });

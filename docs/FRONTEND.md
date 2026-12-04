@@ -2220,10 +2220,25 @@ deny `src/lib/admin/**` and `en-admin`; `config/eslint-surfaces.mjs` holds `src/
 `/admin/sign-in?next=…`. Not previewed, the old flow stands until A-04's switch PR: `requireHost` sends `/admin` to
 `/host?next=…`, and `/admin/sign-in` and unbuilt admin URLs are 404s. `+layout.svelte` takes the
 log link's `#k=` off the URL at component init (ADM-SH-14) and hands it to the sign-in page once through context.
-`/admin/sign-in` is a placeholder until A-04 (#2076); a lost session's unsaved form goes through
-`src/lib/admin/draft.ts` ([The host key](SERVER.md#the-host-key)). Lands-on-A-06 means today's `/admin` until A-06
-ships. Specs: `tests/unit/routes/admin/gate.test.ts`, `tests/unit/lib/admin/sign-in-sequence.test.ts`,
-`probe/admin-shell.spec.ts`.
+A lost session's unsaved form goes through `src/lib/admin/draft.ts` ([The host key](SERVER.md#the-host-key)).
+Lands-on-A-06 means today's `/admin` until A-06 ships. Specs: `tests/unit/routes/admin/gate.test.ts`,
+`tests/unit/lib/admin/sign-in-sequence.test.ts`, `probe/admin-shell.spec.ts`.
+
+**A-04 Admin sign-in (`/admin/sign-in`, ENC-ADMA-504).** One card under the admin top bar (AdminShell `door`: no
+nav, no dock, no "Signed in until", no socket), centred on a laptop and full width from the top on a phone.
+
+- **The key form:** the field (password, Show/Hide), Sign in, the help link to `/admin/key` and the 30-day note, with
+  the expired banner over it for `?expired=1`.
+  - An empty submit only focuses the field. A paste past 512 characters is the wrong-key message with no request.
+  - A refusal is the one wrong-key line, the field `aria-invalid`, focused with its text selected. A 429 is
+    `errors.rate_limited`, and anything else is "Couldn't reach the box · Try again", the key kept.
+- **Success:** the toast "Signed in on this browser until {date}" (the shell hosts the admin's toaster), and `next`
+  replaces sign-in in history.
+- **The log link** shows "Signing you in…" while its key is tried.
+- **The guest panel (`?guest`)** shows first, signed in or not; the server lets it through signed in. It names the
+  admin and nothing else about the box. I have the admin key drops `?guest` in place; signed in it is Open Admin.
+- shortcut: no "This browser didn't keep the sign-in" line (A-04 §11's blocked-cookie case), and no parity run
+  against the prototype (AT-10); `probe/a04-sign-in.spec.ts` runs `quality(page)` at the 7 sizes instead.
 
 - **Accounts** (proposal 30 v2, PR 5b): each kept person, with their username (or "No login") and phone count.
   **Delete** confirms in a dialog, then holds for the Undo window before the person and everything theirs go.
@@ -2266,8 +2281,8 @@ admin channel answers no `hb` (API-092).
 #### Admin shell
 
 **The two shells on one URL set (ENC-ADMA-003, 00-shell §2 and §5).** `src/lib/admin/shell/AdminShell.svelte`
-wraps every signed-in admin page of a previewed box; sign-in and a signed-out `/admin/key` render without it, and an
-un-previewed box keeps the old pages as they are. CSS switches the shells at 60em, so crossing it keeps the route,
+wraps every signed-in admin page of a previewed box, and the doors (`/admin/sign-in`, `/admin/key`) get its top bar
+alone (`door`). An un-previewed box keeps the old pages as they are. CSS switches the shells at 60em, so crossing it keeps the route,
 the scroll and an open sheet.
 
 - **≥ 60em:** a sticky top bar (brand, "Signed in until …", Back to the party), the left nav (`AdminNav`, groups
