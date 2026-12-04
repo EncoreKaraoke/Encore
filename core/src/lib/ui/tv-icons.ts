@@ -11,7 +11,9 @@ export const TV_ICON_PATHS = {
 	// The lobby's "Pick a song" (#1468).
 	mic: '<path d="M12 19v3m7-12v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
 	// TV-only, no phone twin: the room code's chip on the lobby and attract screens (#1468).
-	hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>'
+	hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+	// T-07 Tap for sound.
+	volume: '<path d="M11 5 6 9H2v6h4l5 4V5ZM16 9a5 5 0 0 1 0 6M19.4 18.4a9 9 0 0 0 0-12.8"/>'
 } as const;
 
 export type TvIconName = keyof typeof TV_ICON_PATHS;

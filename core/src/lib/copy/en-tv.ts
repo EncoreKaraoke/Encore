@@ -125,6 +125,13 @@ export const t = {
 		// R8 allowlist: the one TV string that names the app (T-09).
 		phase: { peak: { word: 'Encore!' } },
 
+		// -- T-07 tap for sound (T-07 section 9; OD-18 keeps this body, R8 keeps the app's name out) --
+		t07: {
+			hero: 'Tap for sound',
+			body: "This TV's browser needs one press before it can play songs. Press OK on the remote.",
+			button: 'Turn on sound'
+		},
+
 		// -- T-01 attract (T-01 section 9); the overlay words are tv.qr's --
 		t01: {
 			hero: 'Scan to sing',

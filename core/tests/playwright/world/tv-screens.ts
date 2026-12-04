@@ -142,6 +142,13 @@ export const TV_SCREENS: TvScreen[] = [
 			{ name: 'thanks', state: 'T-12/end' }
 		],
 		budget: { maxDom: 120, maxLayers: 2, maxAnimations: 1 }
+	},
+	// T-07 Tap for sound (#2117): `T-07` holds the page's sound blocked, over the doors at every crowd.
+	{
+		id: 'T-07',
+		path: '/tv?ui=next',
+		states: [{ name: 'blocked', at: 'doors', state: 'T-07' }],
+		budget: { maxDom: 50, maxLayers: 1, maxAnimations: 1 }
 	}
 ];
 

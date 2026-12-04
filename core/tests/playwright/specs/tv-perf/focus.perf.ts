@@ -2,6 +2,7 @@
 // keydown listener and its MutationObserver add no long task and no frame over 50 ms.
 import { test, expect } from '../../world/fixtures';
 import { tvBudget, tvPerf, TV_RATES, TV_VIEWPORT } from '../../world/tv';
+import { soundOn } from '../../world/tv-room';
 
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
@@ -13,6 +14,7 @@ for (const rate of TV_RATES)
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
 		try {
 			const page = await ctx.newPage();
+			await page.addInitScript(soundOn);
 			await page.goto('/tv?ui=next');
 			await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online');
 			// A press every 200 ms through the whole trace, as a remote held on an arrow.

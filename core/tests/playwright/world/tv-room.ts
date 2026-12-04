@@ -5,6 +5,21 @@ import type { Moment } from '$lib/server/dev/fixture-registry';
 import { expect } from './fixtures';
 import { setTvScale, TV_DPR, TV_VIEWPORT } from './tv';
 
+/**
+ * A TV whose sound has had its press. This harness's Chromium builds a page's AudioContext `suspended` with no gesture,
+ * as a television does, so the new TV shows T-07 a second on (#2117). A spec of any other screen installs this first so
+ * the context reads `running`; T-07's own specs mock the refusal over it. The policy flag stays off (docs/E2E.md#autoplay).
+ */
+export function soundOn() {
+	const real = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state')!.get!;
+	Object.defineProperty(BaseAudioContext.prototype, 'state', {
+		configurable: true,
+		get(this: BaseAudioContext) {
+			return real.call(this) === 'closed' ? 'closed' : 'running';
+		}
+	});
+}
+
 export interface TvRoom {
 	page: Page;
 	ctx: BrowserContext;
@@ -25,6 +40,8 @@ export async function openTvRoom(
 		overrides?: Record<string, string>;
 		scale?: number;
 		init?: () => void;
+		/** `soundOn` first unless `as-is` (the harness's own suspended context). */
+		sound?: 'on' | 'as-is';
 		/** The `tv` project's fit runs are reduced; the motion checks and traces are not. */
 		motion?: 'reduce' | 'no-preference';
 	}
@@ -36,6 +53,7 @@ export async function openTvRoom(
 		reducedMotion: o.motion ?? 'reduce'
 	});
 	const page = await ctx.newPage();
+	if (o.sound !== 'as-is') await page.addInitScript(soundOn);
 	if (o.init) await page.addInitScript(o.init);
 	const heard: { epoch: string; rev: number; at: number }[] = [];
 	page.on('websocket', (ws) =>
