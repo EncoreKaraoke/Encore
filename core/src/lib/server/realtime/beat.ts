@@ -104,9 +104,14 @@ export class StageBeat {
 		return this.#beat !== null && minuteOf(positionSec) !== this.#sentMinute;
 	}
 
+	/** The room broadcast this position's window to every socket. Only a broadcast says so: one socket's snapshot
+	 *  (a reconnect) is not everyone's. */
+	markSent(positionSec: number): void {
+		if (this.#beat) this.#sentMinute = minuteOf(positionSec);
+	}
+
 	of(mediaId: string, positionSec: number): BeatData | undefined {
 		if (mediaId !== this.#mediaId || !this.#beat) return undefined;
-		this.#sentMinute = minuteOf(positionSec);
 		const { onsetsMs, energy, bpm } = this.#beat;
 		return { bpm, onsetsMs: onsetsAfter(onsetsMs, positionSec * 1000), energy };
 	}

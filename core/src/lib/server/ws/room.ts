@@ -302,6 +302,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const secret = hiddenFrom(state.entries, undefined).length > 0 || app.surpriseHolds.live(app.now()).size > 0;
 		const sync = syncNow();
 		const nextTv = viewOf(undefined, sync);
+		// D-26: this broadcast carries the current minute's onset window to every socket.
+		stageBeat.markSent(state.playback.positionSec);
 		const roomWide = diffSnapshots(tvView ?? nextTv, nextTv).filter((x) => x.type !== 'me.patch');
 		tvView = nextTv;
 		const entry = ring.append({ d: roomWide, event: e }, secret);

@@ -142,18 +142,30 @@ test('a broken beat file is no beat: nothing is written, nothing goes out, and t
 	expect(ready).toBe(1);
 });
 
+test("building a view outside a broadcast (one phone's reconnect snapshot) doesn't mark the minute sent", async () => {
+	const long = { ...visual, onsetsMs: steady(400, 120) };
+	const beat = new StageBeat({ read: async () => long, persist: () => {}, ready: () => {} });
+	beat.load(song());
+	await tick();
+	beat.markSent(5);
+	// A phone reconnects in the next minute: its snapshot reads the new window, for that phone alone.
+	expect(beat.of('m1', 61)?.onsetsMs[0]).toBe(60_000);
+	// So the minute tick still owes everyone else that window.
+	expect(beat.moved(61)).toBe(true);
+});
+
 test('the minute tick broadcasts only when the onset window moved since the last one sent', async () => {
 	const beat = new StageBeat({ read: async () => visual, persist: () => {}, ready: () => {} });
 	beat.load(song());
 	await tick();
 	// Loaded and never sent: the first tick goes out.
 	expect(beat.moved(5)).toBe(true);
-	beat.of('m1', 5);
+	beat.markSent(5);
 	// The rest of that minute sends nothing new.
 	for (const at of [5, 30, 59.9]) expect(beat.moved(at)).toBe(false);
 	// A new minute does, once.
 	expect(beat.moved(60)).toBe(true);
-	beat.of('m1', 60);
+	beat.markSent(60);
 	expect(beat.moved(90)).toBe(false);
 	// A seek back to an earlier minute is a move too.
 	expect(beat.moved(10)).toBe(true);
