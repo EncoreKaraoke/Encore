@@ -38,13 +38,12 @@ const config: KnipConfig = {
 	// shadcn-generated: the library exposes its whole surface on purpose and `shadcn-svelte add <name>`
 	// rewrites these, so an unused re-export here is the intended state rather than drift.
 	// tests/parity/design is a verbatim copy of the design repo (see its SOURCE), served, never imported.
-	// shortcut: the device and layout stores (ENC-FND-014) and the shared view types (ENC-FND-016) have no screen
-	// yet; drop each once one imports it.
+	// shortcut: the device store (ENC-FND-014) and the shared view types (ENC-FND-016) have no screen yet; drop each
+	// once one imports it.
 	ignore: [
 		'src/lib/components/ui/**',
 		'tests/parity/design/**',
 		'src/lib/client/device.svelte.ts',
-		'src/lib/client/layout.svelte.ts',
 		'src/lib/party/types.ts',
 		// shortcut: the DS-20 icon set ships whole before any screen uses it; drop once the switch PRs import them.
 		'src/lib/components/enc/icons/**',

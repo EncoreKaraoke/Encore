@@ -301,6 +301,11 @@ export const en = {
 		handleAria: 'Pull up: now playing, the line and the room',
 		newReason: (reason: string) => `. New: ${reason}`,
 		pillAria: (singer: string, song: string, status: string) => `${singer} · ${song}. ${status}. Open the line`,
+		pillAriaNobody: (status: string) => `Nobody's singing. ${status}. Open the line`,
+		openLine: 'Open the line',
+		/** The pill name's sentence join, read but not shown. */
+		join: '.',
+		duet: (a: string, b: string) => `${a} + ${b}`,
 		dot: {
 			setup: (n: number) => `${n} setup ${checks(n)} to fix`,
 			lock: (host: string, n: number, all: boolean) =>

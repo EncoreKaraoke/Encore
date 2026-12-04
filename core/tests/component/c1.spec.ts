@@ -1,0 +1,219 @@
+// C1 on the gallery (02 C1, C-NOW-01..05; QA-08, QA-09): every Now bar state at 390 and 1280, 100 % and 130 %, in
+// every phase with reduced motion on and off, under quality(page) and axe; then the lines, Clap, --dock-h and the keyboard.
+import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { startGallery, type Gallery } from '../playwright/world/gallery';
+import { quality, watchQuality, formatFailures } from '../parity/quality';
+import { PHASES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry';
+import { en } from '$lib/copy/en';
+
+const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const SIZES = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } } as const;
+const n = en.nowbar;
+
+test.describe.configure({ mode: 'default' });
+
+let gallery: Gallery;
+test.beforeAll(async ({ browser }) => {
+	test.setTimeout(120_000);
+	gallery = await startGallery('/components/enc/frame');
+	const context = await browser.newContext();
+	await gallery.open(await context.newPage(), '/components/enc/frame?section=C1', '[data-state-name="browsing"]');
+	await context.close();
+});
+test.afterAll(async () => gallery?.stop());
+
+async function openC1(page: Page, p: Partial<FrameParams> = {}): Promise<void> {
+	const frame = p.frame ?? 'phone';
+	await page.setViewportSize(SIZES[frame === 'wide' ? 'wide' : 'phone']);
+	await page.emulateMedia({ reducedMotion: p.reduceMotion ? 'reduce' : 'no-preference' });
+	await watchQuality(page);
+	const q = frameQuery({
+		frame,
+		text: p.text ?? 100,
+		phase: p.phase ?? 'peak',
+		reduceMotion: !!p.reduceMotion,
+		section: 'C1'
+	});
+	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}`, { waitUntil: 'networkidle' });
+	await page.locator('[data-state-name]').first().waitFor();
+}
+
+const state = (page: Page, id: string) => page.locator(`[data-state-name="${id}"]`);
+/** A pill line as seen: without the zero-size joins that only the button's name reads. */
+const seen = (page: Page, id: string, line: 'l1' | 'l2') =>
+	state(page, id)
+		.locator(`.${line}`)
+		.evaluate((el) => {
+			const copy = el.cloneNode(true) as Element;
+			copy.querySelectorAll('.join').forEach((j) => j.remove());
+			return copy.textContent;
+		});
+
+async function check(page: Page, frame: 'phone' | 'wide'): Promise<string[]> {
+	const q = await quality(page, { surface: frame });
+	const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+	return [
+		...(q.length ? [formatFailures(q)] : []),
+		...axe.violations.map((v) => `[axe ${v.id}] ${v.help}: ${v.nodes.map((x) => x.target.join(' ')).join(', ')}`)
+	];
+}
+
+for (const frame of ['phone', 'wide'] as const)
+	for (const text of [100, 130] as const)
+		test(`QA-08, QA-09: every Now bar state passes quality and axe at ${frame}, text ${text}`, async ({ page }) => {
+			await openC1(page, { frame, text });
+			expect(await state(page, 'browsing').count()).toBe(1);
+			const found = await check(page, frame);
+			expect(found, found.join('\n')).toEqual([]);
+		});
+
+test('QA-08: every Now bar state passes in every phase with reduced motion on and off', async ({ page }) => {
+	test.setTimeout(120_000);
+	const found: string[] = [];
+	for (const phase of PHASES)
+		for (const reduceMotion of [false, true]) {
+			await openC1(page, { phase, reduceMotion });
+			for (const f of await check(page, 'phone')) found.push(`${phase} ${reduceMotion}: ${f}`);
+		}
+	expect(found, found.join('\n')).toEqual([]);
+});
+
+test('C1 line 1 keeps "singer · song", with " · Paused" while paused, offline and while the TV reconnects', async ({
+	page
+}) => {
+	await openC1(page);
+	const want: [string, string][] = [
+		['browsing', n.line1('Theo', 'Mr Brightside')],
+		['paused', n.line1('Theo', 'Mr Brightside') + n.paused],
+		['offline-in-line', n.line1('Theo', 'Mr Brightside') + n.paused],
+		['tv-reconnecting', n.line1('Theo', 'Mr Brightside') + n.paused],
+		['singing', n.line1(en.singer.you, 'Valerie')],
+		['duet', n.line1(n.duet('Theo', 'Priya'), 'Shallow')],
+		['nobody', n.nobody]
+	];
+	for (const [id, text] of want) expect(await seen(page, id, 'l1'), id).toBe(text);
+});
+
+test('C1 line 2 for each state, and each overlapping pair shows the higher one (DL-BLD-09)', async ({ page }) => {
+	await openC1(page);
+	const want: [string, string][] = [
+		['browsing', n.notInLine],
+		['in-line', n.you3rd(3, 10)],
+		['next', n.youreNext],
+		['singing', n.singingLeft('2:14')],
+		['nobody', n.beFirst],
+		['pre-setup', n.setupToFix(2)],
+		['pre-ready', n.readyToStart],
+		['out', n.outKept],
+		['offline', n.reconnecting],
+		['offline-in-line', n.reconnecting + en.state.conn.pillPlace(3)],
+		['tv-reconnecting', n.tvReconnecting],
+		['back', `${en.state.conn.connected} · ${n.you3rd(3, 10)}`],
+		['pair-offline-tv', n.reconnecting + en.state.conn.pillPlace(3)],
+		['pair-offline-singing', n.reconnecting],
+		['pair-tv-singing', n.tvReconnecting],
+		['pair-tv-next', n.tvReconnecting],
+		['pair-singing-next', n.singingLeft('2:14')],
+		['pair-in-line-pre', n.you3rd(3, 10)]
+	];
+	for (const [id, text] of want) expect(await seen(page, id, 'l2'), id).toBe(text);
+});
+
+test('C1 right side: Clap while a song plays, Get ready when next, and no Clap while Offline or TV reconnecting', async ({
+	page
+}) => {
+	await openC1(page);
+	await expect(state(page, 'browsing').getByRole('button', { name: en.cheer.clapFor('Theo') })).toBeVisible();
+	await expect(state(page, 'paused').getByRole('button', { name: en.cheer.clapFor('Theo') })).toBeVisible();
+	await expect(state(page, 'next').getByRole('button', { name: n.getReady })).toBeVisible();
+	for (const id of [
+		'offline',
+		'offline-in-line',
+		'tv-reconnecting',
+		'pair-offline-tv',
+		'pair-tv-next',
+		'singing',
+		'nobody'
+	])
+		await expect(state(page, id).getByRole('button', { name: /^Clap/ }), id).toHaveCount(0);
+	await expect(state(page, 'pair-tv-next').getByRole('button', { name: n.getReady })).toHaveCount(0);
+});
+
+test('C-NOW-05: the pill is one button named by both lines, the handle names a new thing, the tab bar is Main', async ({
+	page
+}) => {
+	await openC1(page);
+	const exact = true;
+	await expect(
+		state(page, 'in-line').getByRole('button', { name: n.pillAria('Theo', 'Mr Brightside', n.you3rd(3, 10)), exact })
+	).toBeVisible();
+	await expect(
+		state(page, 'paused').getByRole('button', {
+			name: n.pillAria('Theo', 'Mr Brightside' + n.paused, n.you3rd(3, 10)),
+			exact
+		})
+	).toBeVisible();
+	await expect(state(page, 'nobody').getByRole('button', { name: n.pillAriaNobody(n.beFirst), exact })).toBeVisible();
+	await expect(
+		state(page, 'new-dot').getByRole('button', { name: n.handleAria + n.newReason(n.dot.lock('Alex', 1, false)) })
+	).toBeVisible();
+	await expect(state(page, 'hint').getByRole('button', { name: n.hintLine })).toBeVisible();
+	const nav = state(page, 'keyboard').getByRole('navigation', { name: en.nav.label });
+	await expect(nav.getByRole('link', { name: en.nav.discover })).toHaveAttribute('aria-current', 'page');
+	await expect(nav.getByRole('link', { name: en.nav.you })).not.toHaveAttribute('aria-current', /.+/);
+	await expect(state(page, 'bar-singing').getByRole('navigation')).toHaveCount(0);
+});
+
+test('C-NOW-01: each pill line is one line then "…", two at 130 % text', async ({ page }) => {
+	for (const [text, lines] of [
+		[100, 1],
+		[130, 2]
+	] as const) {
+		await openC1(page, { text });
+		const clamp = await state(page, 'tv-reconnecting')
+			.locator('.l2')
+			.evaluate((el) => getComputedStyle(el).webkitLineClamp);
+		expect(clamp, `text ${text}`).toBe(String(lines));
+	}
+});
+
+test('C-NOW-02, C-NOW-03 (gate claim 3): --dock-h is the bar height, and 0rem while a field has focus on a phone', async ({
+	page
+}) => {
+	await openC1(page);
+	const bar = state(page, 'keyboard').locator('[data-dock]');
+	const dockH = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--dock-h'));
+	const heightRem = await bar.evaluate(
+		(el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(document.documentElement).fontSize)
+	);
+	expect(heightRem).toBeGreaterThan(4);
+	await expect.poll(dockH).toBe(`${Number(heightRem.toFixed(3))}rem`);
+
+	await state(page, 'keyboard').getByRole('searchbox').focus();
+	await expect(bar).toHaveAttribute('data-keyboard', 'true');
+	await expect.poll(dockH).toBe('0rem');
+	await expect(bar).toBeHidden();
+
+	await page.keyboard.press('Tab');
+	await expect(bar).not.toHaveAttribute('data-keyboard');
+	await expect.poll(dockH).toBe(`${Number(heightRem.toFixed(3))}rem`);
+});
+
+test('C-NOW-03: a mouse on a wide screen hides nothing', async ({ page }) => {
+	await openC1(page, { frame: 'wide' });
+	const bar = state(page, 'keyboard').locator('[data-dock]');
+	await state(page, 'keyboard').getByRole('searchbox').focus();
+	await expect(bar).not.toHaveAttribute('data-keyboard');
+	await expect(bar).toBeVisible();
+});
+
+test('QA-08 keyboard: Tab goes handle, pill, Clap', async ({ page }) => {
+	await openC1(page);
+	const s = state(page, 'browsing');
+	await s.getByRole('button', { name: n.handleAria }).focus();
+	await page.keyboard.press('Tab');
+	await expect(s.getByRole('button', { name: n.pillAria('Theo', 'Mr Brightside', n.notInLine) })).toBeFocused();
+	await page.keyboard.press('Tab');
+	await expect(s.getByRole('button', { name: en.cheer.clapFor('Theo') })).toBeFocused();
+});

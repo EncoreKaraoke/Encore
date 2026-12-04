@@ -1,0 +1,132 @@
+import { describe, expect, test } from 'bun:test';
+import type { MyStatus, NowView, PersonView } from '$lib/party/types';
+import { en } from '$lib/copy/en';
+import { pill, type PillInput } from '$lib/client/nowbar/pill';
+
+// ENC-DS-101 (02 C1, DL-BLD-09): line 1 keeps "singer · song" (+ " · Paused"); line 2 follows Offline > TV reconnecting
+// > Singing > You're next > In line > the rest, "Setup: 2 to fix" lowest; no Clap while Offline or TV reconnecting.
+
+const person = (firstName: string): PersonView => ({
+	id: `p-${firstName}`,
+	name: firstName,
+	firstName,
+	slot: 2,
+	here: true,
+	away: false,
+	isHost: false,
+	joinedAt: '2026-12-04T20:00:00Z',
+	sungTonight: 0
+});
+const song = (title: string, partner: PersonView | null = null): NowView => ({
+	turnId: 't-1',
+	singer: person('Theo'),
+	partner,
+	song: {
+		id: 's',
+		title,
+		artist: 'A',
+		durationSec: 200,
+		state: 'ready',
+		duet: !!partner,
+		signColour: 'pink',
+		tags: []
+	},
+	state: 'playing',
+	startedAt: null,
+	positionSec: 0,
+	positionAt: '2026-12-04T21:00:00Z',
+	durationSec: 200,
+	keyShift: 0,
+	guideLevel: null,
+	lyricsUrl: null,
+	canKey: false
+});
+const browsing: MyStatus = { kind: 'browsing' };
+const third: MyStatus = { kind: 'in-line', place: 3, etaMin: 10 };
+const next: MyStatus = { kind: 'next', place: 1 };
+const singing: MyStatus = { kind: 'singing', leftSec: 134 };
+const base: PillInput = {
+	now: song('Mr Brightside'),
+	me: browsing,
+	room: { started: true, toFix: 0 },
+	paused: false,
+	connection: 'online',
+	tv: 'ok'
+};
+const l2 = (i: Partial<PillInput>) => {
+	const l = pill({ ...base, ...i }).line2;
+	return l.strong + l.rest;
+};
+
+describe('line 1', () => {
+	test('reads "singer · song", " · Paused" while paused, You on your own song and both duet names', () => {
+		expect(pill(base).line1).toBe('Theo · Mr Brightside');
+		expect(pill({ ...base, paused: true }).line1).toBe('Theo · Mr Brightside · Paused');
+		expect(pill({ ...base, me: singing }).line1).toBe('You · Mr Brightside');
+		expect(pill({ ...base, now: song('Shallow', person('Priya')) }).line1).toBe('Theo + Priya · Shallow');
+	});
+	test('keeps the last known song while offline and only "Nobody\'s singing" replaces it', () => {
+		expect(pill({ ...base, connection: 'reconnecting', paused: true }).line1).toBe('Theo · Mr Brightside · Paused');
+		expect(pill({ ...base, now: null }).line1).toBe(en.nowbar.nobody);
+	});
+});
+
+describe('line 2 precedence: each overlapping pair shows the higher one', () => {
+	const cases: [string, Partial<PillInput>, string][] = [
+		[
+			'Offline over TV reconnecting',
+			{ connection: 'reconnecting', tv: 'reconnecting', me: third },
+			"Reconnecting… · you're still 3rd"
+		],
+		['Offline over Singing', { connection: 'reconnecting', me: singing }, en.nowbar.reconnecting],
+		['TV reconnecting over Singing', { tv: 'reconnecting', me: singing }, en.nowbar.tvReconnecting],
+		["TV reconnecting over You're next", { tv: 'reconnecting', me: next }, en.nowbar.tvReconnecting],
+		["Singing over You're next", { me: { ...singing, place: 1 } }, en.nowbar.singingLeft('2:14')],
+		["You're next over In line", { me: next }, en.nowbar.youreNext],
+		['In line over Browsing', { me: third }, en.nowbar.you3rd(3, 10)],
+		['Browsing while a song plays', {}, en.nowbar.notInLine],
+		['Out of the line', { me: { kind: 'out' } }, en.nowbar.outKept],
+		['Nobody singing', { now: null }, en.nowbar.beFirst],
+		[
+			'In line over pre-party setup',
+			{ now: null, room: { started: false, toFix: 2 }, me: third },
+			en.nowbar.you3rd(3, 10)
+		],
+		['Pre-party setup is lowest', { now: null, room: { started: false, toFix: 2 } }, en.nowbar.setupToFix(2)],
+		['Pre-party ready', { now: null, room: { started: false, toFix: 0 } }, en.nowbar.readyToStart]
+	];
+	test.each(cases)('%s', (_, input, want) => expect(l2(input)).toBe(want));
+
+	test('offline keeps the place only when you are in the line', () => {
+		expect(l2({ connection: 'reconnecting' })).toBe(en.nowbar.reconnecting);
+		expect(l2({ connection: 'reconnecting', me: next })).toBe(`${en.nowbar.reconnecting}${en.state.conn.pillPlace(1)}`);
+	});
+	test('the 2 s after a reconnect says Connected first', () => {
+		expect(l2({ connection: 'back', me: third })).toBe(`${en.state.conn.connected} · ${en.nowbar.you3rd(3, 10)}`);
+	});
+});
+
+describe('the right side and the edge', () => {
+	test('Clap while a song plays, never while Offline, TV reconnecting or your own song', () => {
+		expect(pill(base).action).toBe('clap');
+		expect(pill({ ...base, paused: true }).action).toBe('clap');
+		expect(pill({ ...base, connection: 'reconnecting' }).action).toBeNull();
+		expect(pill({ ...base, tv: 'reconnecting' }).action).toBeNull();
+		expect(pill({ ...base, me: singing }).action).toBeNull();
+		expect(pill({ ...base, now: null }).action).toBeNull();
+	});
+	test("You're next shows Get ready and the pink edge; Offline the warn edge", () => {
+		expect(pill({ ...base, me: next })).toMatchObject({ action: 'ready', tone: 'next', signLine2: true });
+		expect(pill({ ...base, me: next, connection: 'reconnecting' })).toMatchObject({ action: null, tone: 'offline' });
+	});
+	test('the accessible name carries both lines and opens the line when you are in it', () => {
+		expect(pill({ ...base, me: third })).toMatchObject({
+			aria: en.nowbar.pillAria('Theo', 'Mr Brightside', en.nowbar.you3rd(3, 10)),
+			opens: 'line'
+		});
+		expect(pill({ ...base, now: null })).toMatchObject({
+			aria: en.nowbar.pillAriaNobody(en.nowbar.beFirst),
+			opens: 'song'
+		});
+	});
+});

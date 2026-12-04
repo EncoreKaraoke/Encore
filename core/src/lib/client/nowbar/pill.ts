@@ -1,0 +1,97 @@
+// What the Now bar pill says and offers (02 C1, DL-BLD-09). Pure, so the precedence is unit-tested.
+import type { MyStatus, NowView } from '$lib/party/types';
+import { t } from '$lib/copy';
+import { formatClock } from '$lib/clock';
+
+export interface PillInput {
+	/** The song on stage; while offline, the last one the phone knew. */
+	now: NowView | null;
+	me: MyStatus;
+	room: { started: boolean; toFix: number };
+	paused: boolean;
+	connection: 'online' | 'reconnecting' | 'back';
+	tv: 'ok' | 'reconnecting';
+}
+
+/** A line split where the prototype bolds it: `strong` first, then `rest`. */
+export interface PillLine {
+	strong: string;
+	rest: string;
+}
+
+export interface Pill {
+	line1: string;
+	line2: PillLine;
+	/** "You're next" sets line 2 in the sign face. */
+	signLine2: boolean;
+	tone: 'offline' | 'next' | null;
+	action: 'clap' | 'ready' | null;
+	/** The singer's first name, for Clap's name; '' when nobody sings. */
+	singer: string;
+	/** The pill's whole accessible name (C-NOW-05). */
+	aria: string;
+	/** Where opening lands (C-DRW-01): the line when you're in it, else the song. */
+	opens: 'song' | 'line';
+}
+
+const split = (s: string): PillLine => {
+	const i = s.indexOf(' · ');
+	return i < 0 ? { strong: s, rest: '' } : { strong: s.slice(0, i), rest: s.slice(i) };
+};
+const plain = (s: string): PillLine => ({ strong: '', rest: s });
+const text = (l: PillLine) => l.strong + l.rest;
+
+function whoSings(now: NowView, me: MyStatus): string {
+	const lead = me.kind === 'singing' ? t.singer.you : now.singer.firstName;
+	return now.partner ? t.nowbar.duet(lead, now.partner.firstName) : lead;
+}
+
+export function pill(p: PillInput): Pill {
+	const n = t.nowbar;
+	const { now, me } = p;
+	const inLine = me.kind === 'in-line' || me.kind === 'next';
+	const offline = p.connection === 'reconnecting';
+	const tvDown = p.tv === 'reconnecting';
+	const paused = !!now && p.paused;
+
+	const who = now ? whoSings(now, me) : '';
+	const song = now ? now.song.title + (paused ? n.paused : '') : '';
+	const line1 = now ? n.line1(who, song) : n.nobody;
+
+	// Line 2: the first that holds wins. Offline > TV reconnecting > Singing > You're next > In line > the rest.
+	let line2: PillLine;
+	let signLine2 = false;
+	if (offline) line2 = { strong: n.reconnecting, rest: inLine && me.place ? t.state.conn.pillPlace(me.place) : '' };
+	else if (tvDown) line2 = split(n.tvReconnecting);
+	else if (me.kind === 'singing') line2 = plain(n.singingLeft(formatClock(me.leftSec ?? 0)));
+	else if (me.kind === 'next') {
+		line2 = { strong: n.youreNext, rest: '' };
+		signLine2 = true;
+	} else if (me.kind === 'in-line' && me.place) line2 = split(n.you3rd(me.place, me.etaMin ?? 0));
+	else if (me.kind === 'out') line2 = plain(n.outKept);
+	else if (now) line2 = plain(n.notInLine);
+	else if (p.room.started) line2 = plain(n.beFirst);
+	else line2 = { strong: p.room.toFix ? n.setupToFix(p.room.toFix) : n.readyToStart, rest: '' };
+	if (p.connection === 'back') line2 = { strong: t.state.conn.connected, rest: ` · ${text(line2)}` };
+
+	const blocked = offline || tvDown;
+	const action =
+		blocked || me.kind === 'singing'
+			? null
+			: me.kind === 'next'
+				? 'ready'
+				: now && now.state !== 'failed'
+					? 'clap'
+					: null;
+	const status = text(line2);
+	return {
+		line1,
+		line2,
+		signLine2,
+		tone: offline ? 'offline' : me.kind === 'next' && !tvDown ? 'next' : null,
+		action,
+		singer: now?.singer.firstName ?? '',
+		aria: now ? n.pillAria(who, song, status) : n.pillAriaNobody(status),
+		opens: inLine ? 'line' : 'song'
+	};
+}

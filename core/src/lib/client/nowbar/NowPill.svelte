@@ -1,0 +1,369 @@
+<!-- C1 NowPill (02 C1, C-NOW-01, C-NOW-04, C-NOW-05): the phone/tablet mini-player. A handle and one open button
+  (who's singing, your status) open the drawer; Clap or Get ready sits on the right; a thin progress line runs along
+  the bottom edge. What it says comes from pill() so the precedence is tested once. -->
+<script lang="ts" module>
+	import type { MyStatus, NowView } from '$lib/party/types';
+
+	export interface NowPillProps {
+		now: NowView | null;
+		me: MyStatus;
+		room: { started: boolean; toFix: number };
+		paused: boolean;
+		connection: 'online' | 'reconnecting' | 'back';
+		tv: 'ok' | 'reconnecting';
+		newDot: boolean;
+		newReason?: string;
+		hint: 'none' | 'line' | 'playing';
+		/** Seconds into the song, for the progress line; the caller ticks it. */
+		elapsedSec?: number;
+		onopen: (part: 'song' | 'line') => void;
+		oncheer: () => void;
+		/** Get ready, on "You're next": the caller opens On deck; the bar never goes there itself. */
+		onready?: () => void;
+	}
+</script>
+
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { t } from '$lib/copy';
+	import { progressFraction } from '$lib/clock';
+	import { Button } from '$lib/components/ui/button';
+	import Mic from '$lib/components/enc/icons/Mic.svelte';
+	import Host from '$lib/components/enc/icons/Host.svelte';
+	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
+	import Up from '$lib/components/enc/icons/Up.svelte';
+	import SingerBubble from '$lib/components/enc/singer/SingerBubble.svelte';
+	import CheerButton from '$lib/client/cheer/CheerButton.svelte';
+	import { useCheerCooldown } from '$lib/client/cheer/useCheerCooldown.svelte';
+	import { pill } from './pill';
+
+	let {
+		now,
+		me,
+		room,
+		paused,
+		connection,
+		tv,
+		newDot,
+		newReason,
+		hint,
+		elapsedSec = 0,
+		onopen,
+		oncheer,
+		onready
+	}: NowPillProps = $props();
+
+	const n = t.nowbar;
+	const p = $derived(pill({ now, me, room, paused, connection, tv }));
+	const frac = $derived(now && room.started ? progressFraction(elapsedSec, now.durationSec) : null);
+	// The beat ring is for the room, not the singer's own phone (C-NOW-04).
+	const beating = $derived(!!now && !paused && me.kind !== 'singing' && connection !== 'reconnecting');
+	const dot = $derived(newDot && me.kind !== 'singing');
+
+	const cooldown = useCheerCooldown();
+	let said = $state('');
+	function clap() {
+		if (!cooldown.tap()) return;
+		oncheer();
+		said = cooldown.resting ? t.cheer.niceSr : t.cheer.sent(t.cheer.clap);
+	}
+	onDestroy(() => cooldown.stop());
+</script>
+
+<div class="nbpill" data-pill={p.tone ?? 'calm'}>
+	{#if hint !== 'none'}
+		<button type="button" class="hint" onclick={() => onopen(p.opens)}>
+			<Up aria-hidden="true" />{hint === 'line' ? n.hintLine : n.hintPlaying}
+		</button>
+	{/if}
+	<div class="pill" class:next={p.tone === 'next'} class:offline={p.tone === 'offline'} class:beat={beating}>
+		<button
+			type="button"
+			class="handle"
+			aria-label={n.handleAria + (dot && newReason ? n.newReason(newReason) : '')}
+			onclick={() => onopen(p.opens)}
+		>
+			<span class="grab" aria-hidden="true"></span>
+			{#if dot}<span class="dot" aria-hidden="true"></span>{/if}
+		</button>
+		<div class="row">
+			<!-- Its name is its own text plus the hidden joins, so it reads as p.aria and keeps the visible words (C-NOW-05). -->
+			<button type="button" class="open" onclick={() => onopen(p.opens)}>
+				<span class="av" class:off={!now || connection === 'reconnecting'} aria-hidden="true">
+					{#if connection === 'reconnecting'}<Wifi />{:else if now}<SingerBubble
+							person={now.singer}
+						/>{:else if !room.started}<Host />{:else}<Mic />{/if}
+				</span>
+				<span class="tx">
+					<span class="l1">{p.line1}<span class="join">{n.join}</span></span>
+					<span class="l2" class:sign={p.signLine2}
+						>{#if p.line2.strong}<b>{p.line2.strong}</b>{/if}{p.line2.rest}<span class="join"
+							>{n.join} {n.openLine}</span
+						></span
+					>
+				</span>
+			</button>
+			{#if p.action === 'ready'}
+				<span class="ready"><Button variant="primary" size="tap" onclick={onready}><Mic />{n.getReady}</Button></span>
+			{:else if p.action === 'clap'}
+				<span class="clap"><CheerButton name={p.singer} resting={cooldown.resting} onclick={clap} /></span>
+				<p class="vh" role="status">{said}</p>
+			{/if}
+		</div>
+		{#if frac !== null}
+			<span class="prog" aria-hidden="true"><i style:--p={frac.toFixed(3)}></i></span>
+		{/if}
+	</div>
+</div>
+
+<style>
+	/* The top padding holds the half of the handle's target that hangs above the pill. */
+	.nbpill {
+		position: relative;
+		padding: calc(var(--enc-size-tap-min) / 2) var(--enc-space-sm) var(--enc-space-xs);
+	}
+	.pill {
+		position: relative;
+		display: grid;
+		gap: var(--enc-space-3xs);
+		/* The top padding clears the handle's target, so the handle reads before the row (QA-08 focus order). */
+		padding: calc(var(--enc-size-tap-min) / 2) var(--enc-space-xs) var(--enc-space-sm);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-bar);
+		box-shadow: var(--enc-depth-toast);
+		backdrop-filter: blur(var(--enc-glow-blur-glass));
+	}
+	/* "You're next": the one time the pill gets loud (02 C1). */
+	.pill.next {
+		border: var(--enc-border-tube) solid var(--enc-color-accent-primary);
+		--enc-glow-color: var(--enc-color-accent-primary);
+		box-shadow: var(--enc-glow-sm), var(--enc-depth-toast);
+	}
+	.pill.offline {
+		border-color: var(--enc-color-status-warn-fg);
+	}
+
+	/* The handle: a small bar in a 44 px target centred on the pill's top edge. */
+	.handle {
+		appearance: none;
+		position: absolute;
+		left: 50%;
+		top: 0;
+		transform: translate(-50%, -50%);
+		width: calc(var(--enc-size-grab) * 2);
+		height: var(--enc-size-tap-min);
+		padding: 0;
+		border: 0;
+		background: transparent;
+		display: grid;
+		place-items: center;
+		cursor: pointer;
+		color: inherit;
+		z-index: 1;
+	}
+	.grab {
+		width: calc(var(--enc-size-grab) * 0.75);
+		height: var(--enc-space-2xs);
+		border-radius: var(--enc-radius-xs);
+		background: var(--enc-color-border-strong);
+		transition:
+			background-color var(--enc-motion-duration-tap),
+			width var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
+	}
+	.handle:hover .grab,
+	.handle:focus-visible .grab {
+		background: var(--enc-color-accent-add);
+		width: var(--enc-size-grab);
+	}
+	.dot {
+		position: absolute;
+		top: 50%;
+		left: calc(50% + var(--enc-size-grab) * 0.375 + var(--enc-space-2xs));
+		transform: translateY(-50%);
+		width: var(--enc-space-sm);
+		height: var(--enc-space-sm);
+		border-radius: 50%;
+		background: var(--enc-color-status-warn-fg);
+		box-shadow: 0 0 0 var(--enc-border-tube) var(--enc-color-surface-bar);
+	}
+
+	.row {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		min-width: 0;
+	}
+	.open {
+		appearance: none;
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		min-height: var(--enc-size-tap);
+		padding: 0;
+		border: 0;
+		border-radius: var(--enc-radius-sm);
+		background: transparent;
+		color: var(--enc-color-text-primary);
+		text-align: left;
+		cursor: pointer;
+	}
+	.av {
+		position: relative;
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: var(--enc-size-avatar);
+		height: var(--enc-size-avatar);
+		border-radius: 50%;
+	}
+	.av.off {
+		border: var(--enc-border-line) dashed var(--enc-color-border-strong);
+		color: var(--enc-color-text-secondary);
+	}
+	.av :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	/* C-NOW-04: the beat ring, only at peak while a song plays; transform and opacity only. */
+	:global(html[data-phase='peak']) .beat .av:not(.off)::after {
+		content: '';
+		position: absolute;
+		inset: calc(var(--enc-border-tube) * -1);
+		border-radius: 50%;
+		border: var(--enc-border-tube) solid var(--enc-color-accent-primary);
+		animation: beat var(--enc-motion-beat-default) var(--enc-motion-easing-out) infinite;
+	}
+	@keyframes beat {
+		from {
+			opacity: 0.7;
+			transform: scale(1);
+		}
+		to {
+			opacity: 0;
+			transform: scale(var(--enc-motion-beat-ring-scale));
+		}
+	}
+
+	/* C-NOW-01: one line each, then "…" (two each at 130 % text); the full text is the button's name. */
+	.tx {
+		flex: 1;
+		min-width: 0;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		line-height: var(--enc-font-line-height-snug);
+	}
+	.l1,
+	.l2 {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 1;
+		line-clamp: 1;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+	}
+	:global(html[data-text='130']) .l1,
+	:global(html[data-text='130']) .l2 {
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+	/* The name's joins: read, never seen, and inline so the browser adds no space before them. */
+	.join {
+		font-size: 0;
+	}
+	.l1 {
+		font-weight: var(--enc-font-weight-semibold);
+		font-size: var(--enc-font-size-phone-label);
+	}
+	.l2 {
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.l2 b {
+		color: var(--enc-color-text-primary);
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	.l2.sign {
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-label);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+	}
+	.clap,
+	.ready {
+		display: flex;
+		flex: none;
+	}
+	/* The pill's Get ready is the prototype's small button, so line 1 keeps room at 320 px. */
+	.ready :global(button) {
+		padding-inline: var(--enc-space-md);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.ready :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	/* At 130 % text Clap is a 48 px circle so the pill keeps one row; its word stays in the button's name. */
+	:global(html[data-text='130']) .clap :global(.rx) {
+		width: var(--enc-size-tap);
+		padding: 0;
+		border-radius: 50%;
+	}
+	:global(html[data-text='130']) .clap :global(.rx span) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.prog {
+		position: absolute;
+		left: var(--enc-space-md);
+		right: var(--enc-space-md);
+		bottom: 0;
+		height: var(--enc-border-tube);
+		border-radius: var(--enc-radius-xs);
+		background: var(--enc-color-border-subtle);
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.prog i {
+		display: block;
+		height: 100%;
+		width: 100%;
+		transform-origin: 0 50%;
+		transform: scaleX(var(--p, 0));
+		background: var(--enc-phase-accent, var(--enc-color-accent-add));
+	}
+	.next .prog i {
+		background: var(--enc-color-accent-primary);
+	}
+
+	/* The first-time hint takes its own row above the pill, pushing the page up rather than covering it (R4A-06). */
+	.hint {
+		appearance: none;
+		margin: 0 auto calc(var(--enc-size-tap-min) / 2);
+		width: fit-content;
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		min-height: var(--enc-size-tap-min);
+		padding: 0 var(--enc-space-md);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-strong);
+		border-radius: var(--enc-radius-pill);
+		background: var(--enc-color-surface-glass);
+		backdrop-filter: blur(var(--enc-glow-blur-glass));
+		color: var(--enc-color-text-primary);
+		font-size: var(--enc-font-size-phone-small);
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.hint :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-accent-add);
+	}
+</style>
