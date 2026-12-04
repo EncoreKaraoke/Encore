@@ -2505,6 +2505,25 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
   it from a `locked` reject (the toast says it). "One more song, then end" waits on H-09. /room and /room/host are
   H-04's and C-23's screens. Buttons don't hold while an op is in flight.
 
+### The Room settings shell (C-04 §3.1)
+
+Every `/room/*` page renders its body inside `RoomShell` (`src/lib/client/room/`, ENC-WIDE-005), with
+`{ title, titleSplit?, back, control, screen }`:
+
+- **Head:** Back goes one level up to the `back` the page gives: a crate's page to Crates, a person's to People,
+  everything else to `/room` (`parentOf`). It calls `history.back()` when that page is the one we came from; the h1
+  takes focus on arrival.
+- **Body:** a locked `control` puts the C-24 plate first and the body in a disabled `<fieldset>`. Offline disables it
+  too; the S-01 banner is the (client) shell's.
+- **Split view:** the shell is its own size container (`container: main / inline-size`). From a 55em column the area
+  list (`RoomAreas nav`) sits on the left, with its own scroller above the Now bar and the current area marked
+  (`areaOf`; a child page marks its parent). The page sits beside it, up to 2.2 phones wide, with no Back. Below
+  55em only the page shows. The query is in em, so at 130 % text the column must be 1144 px.
+- shortcut:
+  - `/room` is a stand-in for C-01 (#2050): the shell and its in-page area list only.
+  - The area list has the rows that open a page, label and icon. C-01 adds the Host row, Tonight's moments, The box,
+    the helpers and the values.
+
 ### The line (G-20)
 
 The drawer's line part is `PartyLine` (`src/lib/client/drawer/`). It draws C6 `LineRow`s inside `TheLine`, which

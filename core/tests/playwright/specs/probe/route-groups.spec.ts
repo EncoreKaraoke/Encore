@@ -62,7 +62,7 @@ test('DL-BLD-58: without ENCORE_PREVIEW_UI the new groups answer 404 and the old
 	const page = await world.openPhone('Cy');
 	// /discover, /browse and /crates too: a streamed page load must not race the layout's gate into a 200 (the #2475
 	// review).
-	for (const path of ['/search', '/turn', '/discover', '/browse/ready', '/crates', '/crates/any', '/surprise'])
+	for (const path of ['/search', '/turn', '/discover', '/browse/ready', '/crates', '/crates/any', '/surprise', '/room'])
 		expect((await page.request.get(path)).status(), path).toBe(404);
 	await page.goto('/');
 	await expect(page.locator('[data-ui="enc"]')).toHaveCount(0);

@@ -1,0 +1,177 @@
+<!-- The Room settings shell (C-04 §3.1, ENC-WIDE-005): every /room/* page renders its body inside it. The head (Back
+  one level up, the h1), the C-24 plate and a disabled fieldset while the page's control is locked or the phone is
+  offline, then the body. The shell is its own size container (`main`): from a 55em column the area list sits on the
+  left and the page beside it, with no Back; below that they stack and only the page shows. The S-01 banner is the
+  (client) shell's, above every page. -->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import type { RoomControl } from '$lib/contract';
+	import { t } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import LockPlate from '$lib/client/host/LockPlate.svelte';
+	import RoomAreas from './RoomAreas.svelte';
+	import { areaOf } from './areas';
+
+	interface Props {
+		/** The page's h1, focused on arrival. */
+		title: string;
+		/** C-01 §4: the hub's title in the split view ("Ready for tonight"). */
+		titleSplit?: string;
+		/** The parent URL Back goes to: '/room', '/room/people', '/room/crates' (C-01 passes '/you'). */
+		back: string;
+		/** The lock that gates this page (03 §1.5); null for a page no lock closes (C-01, R4B-07). */
+		control: RoomControl | null;
+		/** The screen ID for data-screen (DS-13), e.g. 'C-04'. */
+		screen: string;
+		children: Snippet;
+	}
+	let { title, titleSplit, back, control, screen, children }: Props = $props();
+
+	const online = $derived(party.connection === 'online');
+	const hostId = $derived(party.room?.host?.by.singerId ?? null);
+	const host = $derived(hostId ? party.personView(hostId) : null);
+	const locked = $derived(control !== null && party.me?.capabilities[control] === 'locked');
+
+	// Back one level up: history.back() when that page is the one we came from, else a push to it (C-04 §3.1).
+	let cameFrom: string | null = null;
+	afterNavigate(({ from }) => (cameFrom = from?.url.pathname ?? null));
+	function goBack(): void {
+		if (cameFrom === back) history.back();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `back` is a Room settings route or /you, given by the page.
+		else void goto(back);
+	}
+
+	let heading = $state<HTMLElement | null>(null);
+	$effect(() => heading?.focus({ preventScroll: true }));
+</script>
+
+<div class="room" data-ui="enc" data-screen={screen}>
+	<div class="split">
+		<RoomAreas current={areaOf(page.url.pathname)} nav />
+		<div class="col" data-region="room-page">
+			<div class="head" data-region="room-head">
+				<span class="back"
+					><Button variant="secondary" size="icon" aria-label={t.room.shell.back} onclick={goBack}
+						><Back aria-hidden="true" /></Button
+					></span
+				>
+				<h1 tabindex="-1" bind:this={heading} class:two={!!titleSplit}>
+					<span class="t-one">{title}</span>{#if titleSplit}<span class="t-split">{titleSplit}</span>{/if}
+				</h1>
+			</div>
+			<div class="body" data-region="room-body">
+				{#if locked && control}
+					<LockPlate
+						lock={host ? { by: host } : null}
+						title={t.host.locked.plateLead(host?.firstName ?? t.singer.host)}
+						body={t.host.locked.plateBody(host?.firstName ?? t.singer.host, t.host.control[control].label)}
+					/>
+				{/if}
+				<fieldset class="contents" disabled={locked || !online}>
+					{@render children()}
+				</fieldset>
+			</div>
+		</div>
+	</div>
+</div>
+
+<style>
+	/* The shell is the size container the split view asks (C-04 §3.1: `@container main`), so it splits by its own
+	   width: the wide layout's page column, never the 1.8-phone column inside it. */
+	.room {
+		container: main / inline-size;
+		min-width: 0;
+	}
+	.split {
+		display: block;
+	}
+	/* Below 55em only the page shows; its in-page area list is C-01's. */
+	.split > :global([data-region='room-areas']) {
+		display: none;
+	}
+	.col {
+		min-width: 0;
+	}
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap-min);
+		padding: var(--enc-space-xs) var(--enc-space-base) 0;
+	}
+	h1 {
+		margin: 0;
+		font-size: calc(var(--enc-font-size-phone-title) * 1.25);
+	}
+	h1:focus-visible {
+		outline: none;
+	}
+	.t-split {
+		display: none;
+	}
+	.body {
+		display: grid;
+		gap: var(--enc-space-lg);
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+	}
+	.contents {
+		display: contents;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		min-width: 0;
+	}
+	/* Tablet: the page is 1.8 phones wide, centred (C-04 §3.1). */
+	@media (min-width: 37.5em) {
+		.col {
+			max-width: calc(var(--enc-size-phone) * 1.8);
+			margin-inline: auto;
+		}
+	}
+	/* The split view (C-04 §3.1, C-01 §4): the area list on the left, its own scroller, then the page, with no Back.
+	   At 130 % text the column must be wider to split, since the query is in em. */
+	@container main (min-width: 55em) {
+		.split {
+			display: flex;
+			align-items: stretch;
+		}
+		.split > :global([data-region='room-areas']) {
+			display: grid;
+			flex: 0 0 calc(var(--enc-size-tile) * 2.35);
+			align-self: start;
+			position: sticky;
+			top: 0;
+			/* Its own scroller, ending above the Now bar (NowBar publishes --dock-h). */
+			max-height: calc(100dvh - var(--dock-h, 0rem));
+			overflow-y: auto;
+			background: var(--enc-color-surface-sunken);
+			border-right: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		}
+		.col {
+			flex: 1;
+			max-width: none;
+			margin-inline: 0;
+			padding-inline: var(--enc-space-2xl);
+		}
+		.head,
+		.body {
+			max-width: calc(var(--enc-size-phone) * 2.2);
+		}
+		.back,
+		.body :global([data-region='room-hub-areas']) {
+			display: none;
+		}
+		/* C-01 §4: on the hub the split view's title is its own ("Ready for tonight"). */
+		h1.two .t-split {
+			display: inline;
+		}
+		h1.two .t-one {
+			display: none;
+		}
+	}
+</style>

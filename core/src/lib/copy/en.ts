@@ -494,6 +494,25 @@ export const en = {
 			endHint: 'Asks first. The TV plays the highlights.',
 			endLocked: (host: string) => `Locked by ${host}`
 		},
+		// C-01 §8: the hub's titles and the area list's labels (ENC-WIDE-005 uses them in the split view's nav; C-01
+		// adds the helpers and values).
+		hub: {
+			title: 'Room settings',
+			titleSplit: 'Ready for tonight'
+		},
+		areas: {
+			group: { tonight: 'Tonight', party: 'The party', tv: 'The TV' },
+			ready: 'Ready for tonight',
+			turns: 'Turns',
+			phases: 'Night phases',
+			people: 'People in the room',
+			crates: 'Crates',
+			lyrics: 'TV look: lyrics',
+			behind: 'Behind the lyrics',
+			onScreen: 'On screen',
+			sound: 'Sound and output',
+			screens: 'Screens'
+		},
 		shell: {
 			back: 'Back',
 			areasTitle: 'Room settings',
