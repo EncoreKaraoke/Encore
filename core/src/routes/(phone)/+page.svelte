@@ -76,7 +76,8 @@
 			if (live(rawResults).length !== rawResults.length) rawResults = live(rawResults);
 			mediaStatus = room.mediaStatus;
 			verdicts = room.verdicts;
-			defaultFetcher = room.settings.global.defaultFetcher;
+			// shim: legacy-adapter — the fetcher is the model profile's now (D-15).
+			defaultFetcher = room.settings.profile.fetch.source;
 			entries = room.entries;
 			verdictKnown = room.libraryLoaded && (room.queue?.synced ?? false);
 			library = room.library;

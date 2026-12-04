@@ -7,7 +7,14 @@
  * a select that waits for a round trip reads as not having taken — and reconciled against the authoritative
  * response.
  */
-import type { EffectiveSettings, GlobalSettings, RoomSettings } from '$lib/contract';
+import {
+	mergeProfile,
+	type EffectiveSettings,
+	type GlobalSettings,
+	type ModelProfile,
+	type ProfilePatch,
+	type RoomSettings
+} from '$lib/contract';
 import { GLOBAL_SETTINGS_GROUPS, type GlobalSettingsGroup } from '$lib/settings-groups';
 
 /** shim: legacy-adapter. D-03 split the global write into PUT /api/admin/{group}; every control sends fields of one
@@ -15,8 +22,37 @@ import { GLOBAL_SETTINGS_GROUPS, type GlobalSettingsGroup } from '$lib/settings-
 function globalPath(body: Record<string, unknown>): string {
 	const field = Object.keys(body)[0] ?? '';
 	const groups = Object.keys(GLOBAL_SETTINGS_GROUPS) as GlobalSettingsGroup[];
-	const group = groups.find((g) => (GLOBAL_SETTINGS_GROUPS[g] as readonly string[]).includes(field)) ?? 'profile';
+	const group = groups.find((g) => (GLOBAL_SETTINGS_GROUPS[g] as readonly string[]).includes(field)) ?? 'rules';
 	return `/api/admin/${group}`;
+}
+
+type Scope = 'global' | 'room' | 'profile';
+
+/** `base` with the fields `body` names taken from `from`: the write itself, the server's answer, or the rollback. */
+function withFields(
+	base: EffectiveSettings,
+	scope: Scope,
+	body: Record<string, unknown>,
+	from: object
+): EffectiveSettings {
+	if (scope === 'profile')
+		return { ...base, profile: mergeProfile(base.profile, body as ProfilePatch, from as ProfilePatch) };
+	const picked = Object.fromEntries(Object.entries(from).filter(([field]) => field in body));
+	return scope === 'global'
+		? { ...base, global: { ...base.global, ...picked } }
+		: { ...base, room: { ...base.room, ...picked } };
+}
+
+const PATHS: Record<Scope, (body: Record<string, unknown>) => string> = {
+	global: globalPath,
+	room: () => '/api/settings/room',
+	profile: () => '/api/admin/profile'
+};
+
+/** The scope's half of the server's answer: the effective settings, or the profile route's `ApiOk<{ profile }>`. */
+async function confirmedOf(scope: Scope, res: Response): Promise<object> {
+	if (scope === 'profile') return ((await res.json()) as { data: { profile: ModelProfile } }).data.profile;
+	return ((await res.json()) as EffectiveSettings)[scope];
 }
 
 export interface SettingsWrites {
@@ -28,6 +64,8 @@ export interface SettingsWrites {
 	onroom: (body: Partial<RoomSettings>) => Promise<void>;
 	/** Commit global-scope fields. */
 	onglobal: (body: Partial<GlobalSettings>) => Promise<void>;
+	/** Commit model profile fields (D-15). */
+	onprofile: (body: ProfilePatch) => Promise<void>;
 	/** Move one ROOM field on screen without writing, so a readout tracks the thumb. */
 	liveRoom: <K extends keyof RoomSettings>(field: K, value: RoomSettings[K]) => void;
 	/** The same, for a GLOBAL field. */
@@ -50,14 +88,11 @@ export function createSettingsWrites(read: () => EffectiveSettings): SettingsWri
 
 	let failed = $state(false);
 
-	async function patch(scope: 'global' | 'room', body: Record<string, unknown>) {
-		settings =
-			scope === 'global'
-				? { ...settings, global: { ...settings.global, ...body } }
-				: { ...settings, room: { ...settings.room, ...body } };
+	async function patch(scope: Scope, body: Record<string, unknown>) {
+		settings = withFields(settings, scope, body, body);
 		failed = false;
 		try {
-			const res = await fetch(scope === 'global' ? globalPath(body) : '/api/settings/room', {
+			const res = await fetch(PATHS[scope](body), {
 				method: 'PUT',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify(body)
@@ -73,29 +108,18 @@ export function createSettingsWrites(read: () => EffectiveSettings): SettingsWri
 			   screen while the server still holds the new Y — the UI and the server now disagree and nothing says so.
 			   A per-field merge cannot do that: only the fields this write SENT are adopted, so a concurrent write's
 			   confirmed value is never a casualty of someone else's round trip. */
-			const confirmed = (await res.json()) as EffectiveSettings;
-			const accepted = Object.fromEntries(Object.entries(confirmed[scope]).filter(([field]) => field in body));
-			settings =
-				scope === 'global'
-					? { ...settings, global: { ...settings.global, ...accepted } }
-					: { ...settings, room: { ...settings.room, ...accepted } };
+			const confirmed = await confirmedOf(scope, res);
+			settings = withFields(settings, scope, body, confirmed);
 			/* `committed` TRACKS THE SAME SUBSET. It is the rollback target, so adopting the whole response here
 			   would reintroduce the clobber on the next refusal: a field another write had moved would roll back to
 			   this response's stale value rather than to what the server holds. */
-			committed =
-				scope === 'global'
-					? { ...committed, global: { ...committed.global, ...accepted } }
-					: { ...committed, room: { ...committed.room, ...accepted } };
+			committed = withFields(committed, scope, body, confirmed);
 		} catch {
 			/* Only the fields THIS write sent go back, and to what the server holds NOW — every other field keeps
 			   whatever landed while this request was in flight. Restoring a whole pre-request snapshot silently undid
 			   a CONCURRENT write: flip two toggles, the second is accepted, the first is refused, and the refusal put
 			   the accepted toggle back too, so a setting the server has stored reads as off. */
-			const restored = Object.fromEntries(Object.entries(committed[scope]).filter(([field]) => field in body));
-			settings =
-				scope === 'global'
-					? { ...settings, global: { ...settings.global, ...restored } }
-					: { ...settings, room: { ...settings.room, ...restored } };
+			settings = withFields(settings, scope, body, committed[scope]);
 			failed = true;
 		}
 	}
@@ -110,6 +134,7 @@ export function createSettingsWrites(read: () => EffectiveSettings): SettingsWri
 		},
 		onroom: (body) => patch('room', body),
 		onglobal: (body) => patch('global', body),
+		onprofile: (body) => patch('profile', body as Record<string, unknown>),
 		liveRoom: (field, value) => {
 			settings = { ...settings, room: { ...settings.room, [field]: value } };
 		},

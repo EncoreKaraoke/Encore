@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import type { DB } from './index';
 import { IN_CONTAINER } from '../in-container';
 import { eq } from 'drizzle-orm';
-import { queueEntries, playbackState } from './schema';
+import { queueEntries, playbackState, modelProfile } from './schema';
+import { DEFAULT_MODEL_PROFILE } from '../../contract';
 
 /** This module's own directory, derived the one way that holds in BOTH runtimes it loads under. `import.meta.dir` is BUN-ONLY and undefined under vite's SSR transform (the `bun run dev` / --ui path), which broke every DB-backed route when this used it. `import.meta.url` is present in both, so it is what this derives from — a second Bun-only `import.meta` field here would reintroduce the bug. */
 function moduleDir(): string {
@@ -78,10 +79,15 @@ function refusePreResetDatabase(db: DB, migrationsFolder: string): void {
 	throw new PreResetDatabaseError(preResetMessage(main?.file || null, IN_CONTAINER));
 }
 
-/** Run pending migrations. Idempotent (drizzle tracks applied migrations). */
+/** Run pending migrations, then seed the model profile row (D-15 B2) from DEFAULT_MODEL_PROFILE when it is missing.
+ *  Idempotent: drizzle tracks applied migrations and the seed never overwrites a saved profile. */
 export function runMigrations(db: DB, migrationsFolder = findMigrationsDir()): void {
 	refusePreResetDatabase(db, migrationsFolder);
 	migrate(db, { migrationsFolder });
+	db.insert(modelProfile)
+		.values({ id: 'default', profile: JSON.stringify(DEFAULT_MODEL_PROFILE) })
+		.onConflictDoNothing()
+		.run();
 }
 
 /** Boot-hydrate: read durable queue + playback rows back on startup for the state module to seed the

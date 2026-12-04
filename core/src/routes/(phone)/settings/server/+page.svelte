@@ -34,10 +34,12 @@
 		MAX_PROCESSES_PER_SINGER_CEILING,
 		FETCHERS,
 		type EffectiveSettings,
+		processSettingsOf,
 		type FetcherId,
-		type GlobalSettings,
+		type ProcessSettings,
 		type SeparatorEngineId
 	} from '$lib/contract';
+	import { legacyProfilePatch } from '$lib/ws/legacy-adapter';
 
 	interface Props {
 		data: {
@@ -65,8 +67,12 @@
 	/* The optimistic write and its per-field rollback live in $lib/settings-writes.svelte.ts, because the room scope
 	   performs the same one. `settings` is aliased so every control below reads the name it always read. */
 	const writes = createSettingsWrites(() => data.settings);
-	const { onglobal, liveGlobal } = writes;
+	const { onglobal, liveGlobal, onprofile } = writes;
 	const settings = $derived(writes.settings);
+	// shim: legacy-adapter — the model settings are the model profile's (D-15), read and written here by today's flat
+	// names. The A-09 switch PR deletes this page.
+	const proc = $derived(processSettingsOf(settings.profile));
+	const onmodel = (body: Partial<ProcessSettings>) => onprofile(legacyProfilePatch(body));
 
 	// PROCESSES_UNCAPPED is 0, and a bare 0 beside this label reads as a missing value — say it in words.
 	const processCapLabel = $derived(
@@ -98,27 +104,26 @@
 			return { id: m.token, label: `${m.label} [${m.architecture}]${sdr}${lone}` };
 		})
 	);
-	const liveModels = $derived(getEngine(settings.global.defaultEngine)?.models ?? []);
-	const upgradeModels = $derived(getEngine(settings.global.upgradeEngine)?.models ?? []);
+	const liveModels = $derived(getEngine(proc.defaultEngine)?.models ?? []);
+	const upgradeModels = $derived(getEngine(proc.upgradeEngine)?.models ?? []);
 	/* Built-in checkpoints first, then everything the fleet reported. Concatenated rather than replaced: the
 	   built-ins route on their engine capability and keep working even with no catalogue at all. */
 	const liveModelChoices = $derived([...liveModels, ...offeredOptions]);
 	const upgradeModelChoices = $derived([...upgradeModels, ...offeredOptions]);
 
 	// A slow engine on the LIVE path is the footgun worth naming in the UI: ~44min per song on CPU against ~50s.
-	const liveSlow = $derived(getEngine(settings.global.defaultEngine)?.speed === 'slow');
+	const liveSlow = $derived(getEngine(proc.defaultEngine)?.speed === 'slow');
 
 	// `local` names one media's already-present bytes, not a default a room could pick.
 	const defaultFetchers = FETCHERS.filter((f) => f.id !== 'local');
 
 	// Same footgun as a slow splitter: the one lever on wrong words is also the one that turns a two-minute process
 	// into a long wait on a CPU box.
-	const asrSlow = $derived(['slow', 'slowest'].includes(getAsrModel(settings.global.asrModel)?.speed ?? ''));
+	const asrSlow = $derived(['slow', 'slowest'].includes(getAsrModel(proc.asrModel)?.speed ?? ''));
 
 	// An "upgrade" that is not better never runs, so say so rather than let the toggle look active.
 	const upgradeIsBetter = $derived(
-		qualityRank(settings.global.upgradeEngine, settings.global.upgradeModel) >
-			qualityRank(settings.global.defaultEngine, settings.global.defaultModel)
+		qualityRank(proc.upgradeEngine, proc.upgradeModel) > qualityRank(proc.defaultEngine, proc.defaultModel)
 	);
 
 	/* Switching engine MUST also move the model, or the server normalizes the invalid pair back and the choice reads as
@@ -128,7 +133,7 @@
 		if (!engine) return;
 		const engineId = id as SeparatorEngineId;
 		const modelId = engine.models[0]!.id;
-		onglobal(
+		onmodel(
 			slot === 'default'
 				? { defaultEngine: engineId, defaultModel: modelId }
 				: { upgradeEngine: engineId, upgradeModel: modelId }
@@ -197,7 +202,7 @@
 				<SelectField
 					id="engine"
 					label="Stem splitter"
-					value={settings.global.defaultEngine}
+					value={proc.defaultEngine}
 					options={liveEngines}
 					pick={(v) => pickEngine('default', v)}
 				/>
@@ -207,9 +212,9 @@
 				<SelectField
 					id="model"
 					label="Model"
-					value={settings.global.defaultModel}
+					value={proc.defaultModel}
 					options={liveModelChoices}
-					pick={(v) => onglobal({ defaultModel: v })}
+					pick={(v) => onmodel({ defaultModel: v })}
 				/>
 				{#if liveSlow}<Badge variant="warn">Slow on CPU</Badge>{/if}
 			</div>
@@ -218,9 +223,9 @@
 				<SelectField
 					id="fetcher"
 					label="Audio source"
-					value={settings.global.defaultFetcher}
+					value={proc.defaultFetcher}
 					options={defaultFetchers}
-					pick={(v) => onglobal({ defaultFetcher: v as FetcherId })}
+					pick={(v) => onmodel({ defaultFetcher: v as FetcherId })}
 				/>
 			</div>
 
@@ -258,8 +263,8 @@
 				<Field.Label for="asr-model">Lyrics reader</Field.Label>
 				<NativeSelect
 					id="asr-model"
-					value={settings.global.asrModel}
-					onchange={(e) => onglobal({ asrModel: e.currentTarget.value as GlobalSettings['asrModel'] })}
+					value={proc.asrModel}
+					onchange={(e) => onmodel({ asrModel: e.currentTarget.value as ProcessSettings['asrModel'] })}
 				>
 					{#each ASR_MODELS as model (model.id)}
 						<option value={model.id}>{model.label} · {model.params}</option>
@@ -272,9 +277,9 @@
 				<SelectField
 					id="sync-mode"
 					label="Lyric timing"
-					value={settings.global.syncMode}
+					value={proc.syncMode}
 					options={SYNC_MODES}
-					pick={(v) => onglobal({ syncMode: v as GlobalSettings['syncMode'] })}
+					pick={(v) => onmodel({ syncMode: v as ProcessSettings['syncMode'] })}
 				/>
 			</div>
 		</div>
@@ -332,7 +337,7 @@
 							<Icon name={advancedOpen ? 'chevron-down' : 'chevron-right'} />
 							Advanced
 							<span class="disclose-now">
-								{settings.global.enqueueUpgrade ? 'Auto-upgrade on' : 'Auto-upgrade off'}
+								{proc.enqueueUpgrade ? 'Auto-upgrade on' : 'Auto-upgrade off'}
 							</span>
 						</Button>
 					</div>
@@ -352,8 +357,8 @@
 							<Switch
 								id="enqueue-upgrade"
 								aria-describedby="enqueue-upgrade-d"
-								checked={settings.global.enqueueUpgrade}
-								onCheckedChange={(v) => onglobal({ enqueueUpgrade: v })}
+								checked={proc.enqueueUpgrade}
+								onCheckedChange={(v) => onmodel({ enqueueUpgrade: v })}
 							/>
 						</label>
 						<p class="vh" id="enqueue-upgrade-d">Re-process at higher quality, from the saved audio</p>
@@ -362,7 +367,7 @@
 							<SelectField
 								id="upgrade-engine"
 								label="Upgrade splitter"
-								value={settings.global.upgradeEngine}
+								value={proc.upgradeEngine}
 								options={SEPARATOR_ENGINES}
 								pick={(v) => pickEngine('upgrade', v)}
 							/>
@@ -372,11 +377,11 @@
 							<SelectField
 								id="upgrade-model"
 								label="Upgrade model"
-								value={settings.global.upgradeModel}
+								value={proc.upgradeModel}
 								options={upgradeModelChoices}
-								pick={(v) => onglobal({ upgradeModel: v })}
+								pick={(v) => onmodel({ upgradeModel: v })}
 							/>
-							{#if settings.global.enqueueUpgrade && !upgradeIsBetter}
+							{#if proc.enqueueUpgrade && !upgradeIsBetter}
 								<Badge variant="warn" aria-label="No effect: not better than the stem splitter above">No effect</Badge>
 							{/if}
 						</div>

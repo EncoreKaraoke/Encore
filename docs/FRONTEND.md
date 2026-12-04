@@ -1919,7 +1919,7 @@ mis-scoped — and it was the deepest control on the deepest panel. Measured: `#
 top of 1734.8 to 575.2, and from 1025.8px of scrolling to **zero**, at the same one tap from the Sing tab. **Quality
 is Sound's last row**, not a section of its own: it was a separate "Sound quality" card above the door into the
 machine scope, and two sections on one page cannot both be headed "Sound". That gives up the adjacency to what it caps
-(`capAboveDefault` compares the room's `maxQualityRank` against the machine's `defaultEngine`/`defaultModel`), so the
+(`capAboveDefault` compares the model profile's `maxQualityRank` against its stems pick, D-31), so the
 **No effect** badge beside the field is now the one place that relation is read. The machine scope runs Making karaoke, Lyrics engine, Joining, Re-processing, then
 the Processing stats door. The You scope runs Keep me (the offer, or the kept section), You, Your nights, Leaving,
 then its doors: The party, Party stats, Processing stats. **Every scope's doors sit outside its inert panel**

@@ -28,14 +28,6 @@ CREATE TABLE `crates` (
 CREATE INDEX `crates_room_live_idx` ON `crates` (`room_id`,`deleted_at`);--> statement-breakpoint
 CREATE TABLE `global_settings` (
 	`id` text PRIMARY KEY DEFAULT 'singleton' NOT NULL,
-	`default_engine` text DEFAULT 'demucs' NOT NULL,
-	`default_model` text DEFAULT 'htdemucs' NOT NULL,
-	`enqueue_upgrade` integer DEFAULT false NOT NULL,
-	`upgrade_engine` text DEFAULT 'roformer' NOT NULL,
-	`upgrade_model` text DEFAULT 'bs-roformer-1297' NOT NULL,
-	`default_fetcher` text DEFAULT 'ytdlp' NOT NULL,
-	`asr_model` text DEFAULT 'base' NOT NULL,
-	`sync_mode` text DEFAULT 'forced' NOT NULL,
 	`join_origin` text DEFAULT '' NOT NULL,
 	`max_processes_per_singer` integer DEFAULT 3 NOT NULL,
 	`max_phones` integer DEFAULT 20 NOT NULL,
@@ -176,6 +168,11 @@ CREATE TABLE `media_tags` (
 CREATE INDEX `media_tags_kind_value_idx` ON `media_tags` (`kind`,`value`);--> statement-breakpoint
 CREATE INDEX `media_tags_media_idx` ON `media_tags` (`media_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `media_tags_unique_idx` ON `media_tags` (`media_id`,`kind`,`value`);--> statement-breakpoint
+CREATE TABLE `model_profile` (
+	`id` text PRIMARY KEY DEFAULT 'default' NOT NULL,
+	`profile` text NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE `night_opt_outs` (
 	`subject_id` text PRIMARY KEY NOT NULL,
 	`created_at` integer NOT NULL
@@ -324,7 +321,6 @@ CREATE TABLE `room_settings` (
 	`tv_visualizer` text DEFAULT 'glow' NOT NULL,
 	`song_intro_enabled` integer DEFAULT true NOT NULL,
 	`song_intro_ms` integer DEFAULT 2500 NOT NULL,
-	`max_quality_rank` integer,
 	`lyrics_ball` text DEFAULT 'off' NOT NULL,
 	`lyrics_highlight` text DEFAULT 'word' NOT NULL,
 	`lyrics_lead_ms` integer DEFAULT 40 NOT NULL,

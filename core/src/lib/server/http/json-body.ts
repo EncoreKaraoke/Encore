@@ -22,6 +22,14 @@ export async function readJsonBody(request: Request): Promise<Record<string, unk
 	return body !== null && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
 }
 
+/** A PATCH-style body, where `{}` is a valid no-op: null for an unparseable or non-object body, so the route can
+ *  refuse it with a 400 rather than answer a typo with "saved". */
+export async function readJsonPatch(request: Request): Promise<Record<string, unknown> | null> {
+	requireJsonType(request);
+	const body: unknown = await request.json().catch(() => null);
+	return body !== null && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+}
+
 /** A string field, or `''` when absent or of another type — the shape a required-field 400 check wants. */
 export function requiredString(body: Record<string, unknown>, field: string): string {
 	const value = body[field];

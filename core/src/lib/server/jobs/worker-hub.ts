@@ -11,7 +11,7 @@ import type {
 	Job,
 	JobType,
 	MediaStoreConfig,
-	GlobalSettings,
+	ProcessSettings,
 	EffectiveSettings,
 	WorkerProfile
 } from '../../contract';
@@ -23,6 +23,7 @@ import {
 	LYRICS_NOTES,
 	PROFILE_SETTINGS,
 	resolveProcessSeparator,
+	processSettingsOf,
 	isTerminalJob,
 	WORKER_STAGES
 } from '../../contract';
@@ -157,7 +158,7 @@ export const UNSERVABLE_ERROR_PREFIX = 'no connected worker advertised capabilit
  */
 export function noMakerMedia(
 	entries: readonly { status: string; mediaId: string }[],
-	deps: { mediaById: Map<string, Media>; jobs: Pick<JobRepository, 'lastChainJob'>; settings?: GlobalSettings },
+	deps: { mediaById: Map<string, Media>; jobs: Pick<JobRepository, 'lastChainJob'>; settings?: ProcessSettings },
 	offered: ReadonlySet<string>
 ): string[] {
 	return [...new Set(entries.filter((e) => e.status === 'queued').map((e) => e.mediaId))].filter((id) => {
@@ -443,14 +444,14 @@ export class WorkerHub {
 		this.#armGrace('canFetch');
 	}
 
-	/** The room's downward-only quality ceiling resolved INTO `defaultEngine`/`defaultModel`, because
-	 *  dispatch.ts reads those fields for both the dispatched params and the routing capability — a
-	 *  demucs-capped process must not be sent to a roformer worker. Only the stems pairing is rewritten. */
-	#processSettings(): GlobalSettings | undefined {
+	/** The model profile's job settings, with its downward-only quality ceiling resolved INTO
+	 *  `defaultEngine`/`defaultModel`, because dispatch.ts reads those fields for both the dispatched params and the
+	 *  routing capability — a demucs-capped process must not be sent to a roformer worker. */
+	#processSettings(): ProcessSettings | undefined {
 		const effective = this.#d.getSettings?.();
 		if (!effective) return undefined;
 		const { engine, model } = resolveProcessSeparator(effective);
-		return { ...effective.global, defaultEngine: engine, defaultModel: model };
+		return { ...processSettingsOf(effective.profile), defaultEngine: engine, defaultModel: model };
 	}
 
 	/** THE FOURTH TERMINAL PATH IS NOT THE HUB'S: the reaper fails a job whose lease expired for the last
@@ -1135,7 +1136,7 @@ export class WorkerHub {
 	#applyCompletion(
 		job: Job,
 		msg: Extract<WorkerMessage, { type: 'job:complete' }>,
-		settings: GlobalSettings | undefined
+		settings: ProcessSettings | undefined
 	): void {
 		const separator = separatorFor(job.jobType, settings);
 		let replaced: string[] = [];
@@ -1317,7 +1318,7 @@ export class WorkerHub {
 				processingId: job.processingId, // the trace id across a chained fetch→stems→align run
 				mediaId: job.mediaId,
 				jobType: job.jobType,
-				sourceUri: assignSourceUri(pending.jobType, media, this.#d.getSettings?.()?.global.defaultFetcher),
+				sourceUri: assignSourceUri(pending.jobType, media, this.#d.getSettings?.()?.profile.fetch.source),
 				params
 			});
 		}

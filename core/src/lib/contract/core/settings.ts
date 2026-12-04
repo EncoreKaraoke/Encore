@@ -5,24 +5,21 @@ import {
 	DEFAULT_ENGINE,
 	DEFAULT_MODEL,
 	SEPARATOR_ENGINES,
-	isLiveSelectable,
-	isValidSeparator,
 	qualityRank,
 	type SeparatorEngineId
 } from '../lyrics/separators';
 import { makeRegistry } from './registry';
-import { admitted, clampedInt, keptBoolean, normalizeFields, stringId, type FieldRules } from './field-rules';
+import { admitted, clampedInt, keptBoolean, normalizeFields, type FieldRules } from './field-rules';
 import { clampGuideLevel } from '../lyrics/guide-level';
 import { DEFAULT_QUEUE_ORDER, isQueueOrder, type QueueOrderId } from '../queue/queue-order';
-import { DEFAULT_FETCHER, isValidFetcher, type FetcherId } from '../process/fetchers';
 import { DEFAULT_STAGE_COLOR, DEFAULT_STAGE_DIM, normalizeStageColor, normalizeStageDim } from '../presentation/colors';
+import { DEFAULT_MODEL_PROFILE, type ModelProfile } from './model-profile';
 import {
 	DEFAULT_PRESENCE_GRACE_MINUTES,
 	MAX_PRESENCE_GRACE_MINUTES,
 	MIN_PRESENCE_GRACE_MINUTES
 } from '../queue/membership';
 import {
-	DEFAULT_ASR_MODEL,
 	DEFAULT_LYRICS_BALL,
 	DEFAULT_LYRICS_CASE,
 	DEFAULT_LYRICS_FONT,
@@ -31,7 +28,6 @@ import {
 	DEFAULT_LYRICS_LINES_AFTER,
 	DEFAULT_LYRICS_LINES_BEFORE,
 	DEFAULT_LYRICS_SCALE_PCT,
-	DEFAULT_SYNC_MODE,
 	MAX_LYRICS_LEAD_MS,
 	MAX_LYRICS_LINES_AFTER,
 	MAX_LYRICS_LINES_BEFORE,
@@ -39,39 +35,20 @@ import {
 	MIN_LYRICS_SCALE_PCT,
 	getLyricsBallStyle,
 	getLyricsHighlight,
-	getSyncMode,
-	isValidAsrModel,
 	isValidLyricsBall,
 	isValidLyricsCase,
 	isValidLyricsFont,
 	isValidLyricsHighlight,
-	isValidSyncMode,
-	type AsrModelId,
 	type LyricsBallStyleId,
 	type LyricsCaseId,
 	type LyricsFontId,
-	type LyricsHighlightId,
-	type SyncModeId
+	type LyricsHighlightId
 } from '../lyrics/lyrics-engines';
 // TYPE-ONLY: lyrics.ts is dependency-free, and a value import is the first edge to compromise that.
 import type { LyricsTiming } from '../lyrics/lyrics';
 
-/** Writable by any joined singer. See docs/SERVER.md#settings-scopes. */
+/** The box-wide settings. The model fields moved to the model profile (D-15). See docs/SERVER.md#settings-scopes. */
 export interface GlobalSettings {
-	/** Engine+model every new process uses. Must be a `liveSelectable` pairing. */
-	defaultEngine: SeparatorEngineId;
-	defaultModel: string;
-	/** When true, a completed process chains a `stems-upgrade` from the RETAINED raw audio — no re-download. */
-	enqueueUpgrade: boolean;
-	/** Engine+model the upgrade targets. May be an upgrade-only engine (e.g. ensemble). */
-	upgradeEngine: SeparatorEngineId;
-	upgradeModel: string;
-	/** Which downloader acquires source audio. `local` is never valid here. See docs/SERVER.md#settings-scopes. */
-	defaultFetcher: FetcherId;
-	/** Which Whisper checkpoint the ASR tier transcribes sung vocals with. */
-	asrModel: AsrModelId;
-	/** How words get their timestamps — forced alignment (per-word) or the source's own line timings. */
-	syncMode: SyncModeId;
 	/** `''` means "not declared": fall back to the env var, then to the address the TV was opened at. */
 	joinOrigin: string;
 	/** In flight at once — never a lifetime quota. */
@@ -89,14 +66,6 @@ export const PROCESSES_UNCAPPED = 0;
 export const MAX_PROCESSES_PER_SINGER_CEILING = 20;
 
 export const DEFAULT_GLOBAL_SETTINGS: GlobalSettings = {
-	defaultFetcher: DEFAULT_FETCHER,
-	defaultEngine: DEFAULT_ENGINE,
-	defaultModel: DEFAULT_MODEL,
-	enqueueUpgrade: false,
-	upgradeEngine: 'roformer',
-	upgradeModel: 'bs-roformer-1297',
-	asrModel: DEFAULT_ASR_MODEL,
-	syncMode: DEFAULT_SYNC_MODE,
 	joinOrigin: '',
 	maxProcessesPerSinger: 3,
 	maxPhones: 20
@@ -125,16 +94,7 @@ export function normalizeMaxProcesses(input: unknown): number | null {
 	return n;
 }
 
-/** The two engine+model PAIRS are absent: a model is legal only against its own engine, so neither half can
- *  be judged as a field on its own. `normalizeGlobalSettings` validates each pair as a pair. */
-const GLOBAL_FIELD_RULES: FieldRules<
-	Omit<GlobalSettings, 'defaultEngine' | 'defaultModel' | 'upgradeEngine' | 'upgradeModel'>
-> = {
-	// A de-whitelisted or `local` fetcher degrades to the current value rather than being stored.
-	defaultFetcher: admitted((v): v is FetcherId => typeof v === 'string' && isValidFetcher(v) && v !== 'local'),
-	enqueueUpgrade: keptBoolean,
-	asrModel: admitted(stringId(isValidAsrModel)),
-	syncMode: admitted(stringId(isValidSyncMode)),
+const GLOBAL_FIELD_RULES: FieldRules<GlobalSettings> = {
 	// An unusable origin keeps the current one: re-enabling auto-detection puts `localhost` in the QR.
 	joinOrigin: (input, base) => normalizeJoinOrigin(input) ?? base,
 	maxProcessesPerSinger: (input, base) => normalizeMaxProcesses(input) ?? base,
@@ -151,16 +111,7 @@ export function normalizeGlobalSettings(
 	input: Partial<GlobalSettings> | null | undefined,
 	base: GlobalSettings = DEFAULT_GLOBAL_SETTINGS
 ): GlobalSettings {
-	// Each pair is validated together and falls back together — see `GLOBAL_FIELD_RULES`.
-	const live =
-		input && isLiveSelectable(input.defaultEngine ?? '', input.defaultModel ?? '')
-			? { defaultEngine: input.defaultEngine!, defaultModel: input.defaultModel! }
-			: { defaultEngine: base.defaultEngine, defaultModel: base.defaultModel };
-	const upgrade =
-		input && isValidSeparator(input.upgradeEngine ?? '', input.upgradeModel ?? '')
-			? { upgradeEngine: input.upgradeEngine!, upgradeModel: input.upgradeModel! }
-			: { upgradeEngine: base.upgradeEngine, upgradeModel: base.upgradeModel };
-	return { ...live, ...upgrade, ...normalizeFields(GLOBAL_FIELD_RULES, input, base) };
+	return normalizeFields(GLOBAL_FIELD_RULES, input, base);
 }
 
 // A setting belongs in the ROOM layer only when two rooms on one core could want different values.
@@ -252,8 +203,6 @@ export interface RoomSettings {
 	songIntroEnabled: boolean;
 	/** How long the intro card holds, in ms (integer; surfaced in seconds). */
 	songIntroMs: number;
-	/** A `qualityRank` ceiling; `null` = none. LOWERS ONLY — see docs/SERVER.md#settings-scopes. */
-	maxQualityRank: number | null;
 	/** Read ONLY through `resolveLyricsPresentation`. See docs/SERVER.md#settings-scopes. */
 	lyricsBall: LyricsBallStyleId;
 	lyricsHighlight: LyricsHighlightId;
@@ -305,7 +254,6 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
 	tvVisualizer: 'glow',
 	songIntroEnabled: true,
 	songIntroMs: 2500,
-	maxQualityRank: null,
 	lyricsBall: DEFAULT_LYRICS_BALL,
 	lyricsHighlight: DEFAULT_LYRICS_HIGHLIGHT,
 	lyricsLeadMs: DEFAULT_LYRICS_LEAD_MS,
@@ -330,8 +278,7 @@ export function effectiveSongIntroMs(room: Pick<RoomSettings, 'songIntroEnabled'
 	return room.songIntroEnabled ? room.songIntroMs : 0;
 }
 
-/** EVERY field falls back to the CURRENT room value except `maxQualityRank`, which is the one deliberate
- *  exception and therefore the one rule that ignores its `base`. */
+/** EVERY field falls back to the CURRENT room value. */
 const ROOM_FIELD_RULES: FieldRules<RoomSettings> = {
 	// An unlisted algorithm leaves the room on the one it is running, never swapping mid-party.
 	queueOrder: admitted(isQueueOrder),
@@ -343,9 +290,6 @@ const ROOM_FIELD_RULES: FieldRules<RoomSettings> = {
 	songIntroEnabled: keptBoolean,
 	// 0 is deliberately BELOW the range: the boolean owns "off".
 	songIntroMs: clampedInt(MIN_SONG_INTRO_MS, MAX_SONG_INTRO_MS),
-	// THE EXCEPTION: an invalid or absent ceiling means NO ceiling, or the cap becomes unremovable.
-	maxQualityRank: (input) =>
-		typeof input === 'number' && Number.isFinite(input) && input > 0 ? Math.round(input) : null,
 	lyricsBall: admitted(isValidLyricsBall),
 	lyricsHighlight: admitted(isValidLyricsHighlight),
 	// A NEGATIVE lead clamps to 0: a highlight BEHIND the audio reads as a broken overlay.
@@ -379,21 +323,27 @@ export function normalizeRoomSettings(
 	return normalizeFields(ROOM_FIELD_RULES, input, base);
 }
 
-/** Both layers as one payload — what a client renders and what `queue:sync` carries. */
+/** The layers as one payload — what a client renders and what `queue:sync` carries. */
 export interface EffectiveSettings {
 	global: GlobalSettings;
 	room: RoomSettings;
+	/** The model profile (D-15): the defaults every worker uses unless its own overrides change them. */
+	profile: ModelProfile;
 }
 
 export const DEFAULT_EFFECTIVE_SETTINGS: EffectiveSettings = {
 	global: DEFAULT_GLOBAL_SETTINGS,
-	room: DEFAULT_ROOM_SETTINGS
+	room: DEFAULT_ROOM_SETTINGS,
+	profile: DEFAULT_MODEL_PROFILE
 };
 
-/** The global default, or the best live-selectable pairing under the room's ceiling. Downward-only. */
-export function resolveProcessSeparator(settings: EffectiveSettings): { engine: SeparatorEngineId; model: string } {
-	const { defaultEngine, defaultModel } = settings.global;
-	const cap = settings.room.maxQualityRank;
+/** The profile's stem pairing, or the best live-selectable one under its quality ceiling (D-31). Downward-only. */
+export function resolveProcessSeparator(settings: Pick<EffectiveSettings, 'profile'>): {
+	engine: SeparatorEngineId;
+	model: string;
+} {
+	const { engine: defaultEngine, model: defaultModel } = settings.profile.stems;
+	const cap = settings.profile.maxQualityRank;
 	if (cap === null || qualityRank(defaultEngine, defaultModel) <= cap) {
 		return { engine: defaultEngine, model: defaultModel };
 	}
@@ -431,7 +381,7 @@ export function resolveLyricsPresentation(
 ): LyricsPresentation {
 	const { lyricsBall, lyricsHighlight, lyricsLeadMs } = settings.room;
 	const leadSec = lyricsLeadMs / 1000;
-	const fleetProducesWords = getSyncMode(settings.global.syncMode)?.granularity === 'word';
+	const fleetProducesWords = settings.profile.align.mode === 'word';
 	// Unknown reads as "do not clamp".
 	const songHasWords = songTiming === undefined || songTiming === null || songTiming === 'word';
 	const wordsAvailable = fleetProducesWords && songHasWords;

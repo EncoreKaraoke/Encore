@@ -256,19 +256,9 @@ export const playbackState = sqliteTable('playback_state', {
 	guideLevel: real('guide_level')
 });
 
-// A single-row table, because these govern processes EVERYONE shares: authoritative room state, not a per-phone preference. normalizeRoomSettings() gates writes so a bad payload cannot persist.
+// A single-row table, because these govern processes EVERYONE shares: authoritative room state, not a per-phone preference. normalizeGlobalSettings() gates writes so a bad payload cannot persist. The model settings are `model_profile`'s (D-15).
 export const globalSettings = sqliteTable('global_settings', {
 	id: text('id').primaryKey().default('singleton'),
-	defaultEngine: text('default_engine').notNull().default('demucs'),
-	defaultModel: text('default_model').notNull().default('htdemucs'),
-	enqueueUpgrade: integer('enqueue_upgrade', { mode: 'boolean' }).notNull().default(false),
-	upgradeEngine: text('upgrade_engine').notNull().default('roformer'),
-	upgradeModel: text('upgrade_model').notNull().default('bs-roformer-1297'),
-	// Global, not per-room: a room cannot choose a fetcher its workers cannot run. `local` is never stored here, and normalizeGlobalSettings refuses it on read and write.
-	defaultFetcher: text('default_fetcher').notNull().default('ytdlp'),
-	// Global for the same reason as the fetcher: properties of the worker FLEET, not of one party.
-	asrModel: text('asr_model').notNull().default('base'),
-	syncMode: text('sync_mode').notNull().default('forced'),
 	// '' = not declared, falling back to ENCORE_PUBLIC_ORIGIN then the request. Stored rather than env-only, because the TV's own URL is often unreachable from a phone.
 	joinOrigin: text('join_origin').notNull().default(''),
 	// 0 = uncapped. Global, because the right number is a function of the worker fleet.
@@ -279,7 +269,7 @@ export const globalSettings = sqliteTable('global_settings', {
 	saveMusicVideos: integer('save_music_videos', { mode: 'boolean' }).notNull().default(false)
 });
 
-// Keyed by room, so multi-room is a row rather than a migration. `max_quality_rank` is a downward-only ceiling; NULL defers to the global default.
+// Keyed by room, so multi-room is a row rather than a migration. The quality ceiling moved to `model_profile` (D-31).
 export const roomSettings = sqliteTable('room_settings', {
 	roomId: text('room_id').primaryKey(),
 	// Enum-constrained at the column, so a hand-edited DB cannot name an algorithm that does not exist.
@@ -305,7 +295,6 @@ export const roomSettings = sqliteTable('room_settings', {
 		.default('glow'),
 	songIntroEnabled: integer('song_intro_enabled', { mode: 'boolean' }).notNull().default(true),
 	songIntroMs: integer('song_intro_ms').notNull().default(2500),
-	maxQualityRank: integer('max_quality_rank'),
 	// Enum-constrained like tv_progress_style, so a hand-edited DB cannot smuggle in a style the renderer has no branch for.
 	lyricsBall: text('lyrics_ball', { enum: ['bounce', 'steady', 'underline', 'off'] })
 		.notNull()
@@ -402,8 +391,15 @@ export const workers = sqliteTable('workers', {
 	lastSeen: integer('last_seen').notNull(),
 	// The shape-checked hello (`SavedHello`): never the OS hostname (DL-OWN-09).
 	lastHello: text('last_hello').notNull(),
-	// Per-worker overrides of the model profile (B2); `{}` until that item writes them.
+	// Per-worker overrides of the model profile (D-15 B2), `ModelOverrides` as JSON.
 	settings: text('settings').notNull().default('{}')
+});
+
+// The model profile (D-15 B2): one row, `id = 'default'`, the `ModelProfile` JSON every worker uses unless its own
+// overrides change it. Seeded from DEFAULT_MODEL_PROFILE on a fresh database (DL-BLD-37).
+export const modelProfile = sqliteTable('model_profile', {
+	id: text('id').primaryKey().default('default'),
+	profile: text('profile').notNull()
 });
 
 /** ONE ROW PER ATTEMPT, and deliberately NOT unique on anything but `id`: a second attempt is a second row. See docs/SERVER.md#the-attempt-ledger for why it is a second table. */

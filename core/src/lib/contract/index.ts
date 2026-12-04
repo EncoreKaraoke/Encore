@@ -23,6 +23,7 @@ export * from './core/events';
 // its only consumer, and a module one side uses alone is not a contract.
 export * from './lyrics/separators';
 export * from './core/settings';
+export * from './core/model-profile';
 export * from './process/fetchers';
 export * from './lyrics/lyrics-engines';
 export * from './core/ulid';

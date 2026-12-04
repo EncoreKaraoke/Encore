@@ -3,6 +3,7 @@
 // (i) open and an upgrade that changes nothing. 390x844 and 320x568, each at 100% and 200% text.
 // `SHOT_OUT=<dir>` writes the frames there; it runs on main too, for the before frames.
 import { test, expect } from '../../world/fixtures';
+import { startFakeWorker } from '../../world/workers';
 import type { Page, TestInfo } from '@playwright/test';
 import type { ReadyRow } from '$lib/ready';
 import { mkdirSync } from 'node:fs';
@@ -71,17 +72,22 @@ test('Settings › Ready and › Server with less text', async ({ world }, testI
 	const after = !process.env.BEFORE;
 	const host = await world.openPhone('Host');
 	await world.becomeHost(host);
+	// A stems pick must be one a connected worker reported (D-15), so one that runs roformer is online for the save.
+	const worker = await startFakeWorker(world, { capabilities: ['fetch:ytdlp', 'stems', 'stems:roformer', 'align'] });
 	const put = await host.request.put('/api/admin/profile', {
 		data: {
-			defaultEngine: 'roformer',
-			defaultModel: 'bs-roformer-1297',
-			asrModel: 'medium',
-			enqueueUpgrade: true,
-			upgradeEngine: 'demucs',
-			upgradeModel: 'htdemucs'
+			stems: {
+				engine: 'roformer',
+				model: 'bs-roformer-1297',
+				autoUpgrade: true,
+				upgradeEngine: 'demucs',
+				upgradeModel: 'htdemucs'
+			},
+			align: { asrModel: 'medium' }
 		}
 	});
 	expect(put.ok()).toBe(true);
+	await worker.stop();
 	await host.route('**/api/host/ready/recheck', (rt) => rt.fulfill({ json: { asked: true } }));
 
 	for (const vp of SIZES) {

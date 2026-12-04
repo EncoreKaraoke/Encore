@@ -67,7 +67,7 @@
 	/* The optimistic write and its per-field rollback live in $lib/settings-writes.svelte.ts, because the machine scope
 	   performs the same one. `settings` is aliased so every control below reads the name it always read. */
 	const writes = createSettingsWrites(() => data.settings);
-	const { onroom, liveRoom } = writes;
+	const { onroom, liveRoom, onprofile } = writes;
 	const settings = $derived(writes.settings);
 
 	// Minutes read badly past an hour ("120 minutes"), and 0 is a sentinel here.
@@ -99,9 +99,11 @@
 	/* A cap at or above the default changes nothing, and the copy must say so rather than imply it raised quality. The
 	   default it is compared against is a MACHINE setting — it is the one room control whose meaning is relative to
 	   one on another page, so this line is where that relation is read. */
-	const defaultRank = $derived(qualityRank(settings.global.defaultEngine, settings.global.defaultModel));
+	// shim: legacy-adapter — the ceiling and the default are the model profile's now (D-15, D-31), written through
+	// `PUT /api/admin/profile`. The A-09 switch PR moves this control there.
+	const defaultRank = $derived(qualityRank(settings.profile.stems.engine, settings.profile.stems.model));
 	const capAboveDefault = $derived(
-		settings.room.maxQualityRank !== null && settings.room.maxQualityRank >= defaultRank
+		settings.profile.maxQualityRank !== null && settings.profile.maxQualityRank >= defaultRank
 	);
 
 	/* Line-only timing (#1468): the word choices are greyed out under a "Line timing only" badge. Read off the SAME
@@ -242,9 +244,9 @@
 				<NativeSelect
 					id="quality-ceiling"
 					disabled={!data.host}
-					value={settings.room.maxQualityRank ?? ''}
+					value={settings.profile.maxQualityRank ?? ''}
 					onchange={(e) =>
-						onroom({
+						onprofile({
 							maxQualityRank: e.currentTarget.value === '' ? null : Number(e.currentTarget.value)
 						})}
 				>

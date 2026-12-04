@@ -1,8 +1,9 @@
 import {
-	DEFAULT_GLOBAL_SETTINGS,
+	DEFAULT_MODEL_PROFILE,
 	isQualityUpgrade,
+	processSettingsOf,
 	qualityRank,
-	type GlobalSettings,
+	type ProcessSettings,
 	type Job,
 	type JobType,
 	type Media
@@ -27,6 +28,8 @@ import { expect, test } from 'bun:test';
 // capability match, capacity respected within a single planning pass.
 
 const T0 = 1_700_000_000_000;
+// What a job is sent and routed by: the model profile's defaults in dispatch's field names (D-15).
+const DEFAULT_PROCESS = processSettingsOf(DEFAULT_MODEL_PROFILE);
 
 function job(id: string, over: Partial<Job> = {}): Job {
 	return {
@@ -203,7 +206,7 @@ test('fetch carries the credit too, since it shares the lookup keys', () => {
 	const p = assignParams(
 		'fetch',
 		media({ artistCanonical: 'Lady Gaga', titleCanonical: 'Telephone', artistCredit: 'Lady Gaga feat. Beyoncé' }),
-		DEFAULT_GLOBAL_SETTINGS
+		DEFAULT_PROCESS
 	);
 	expect(p.artistCredit).toBe('Lady Gaga feat. Beyoncé');
 });
@@ -214,7 +217,7 @@ test('stems still gets its separation model', () => {
 
 test('stems carries the room engine+model; upgrade carries the upgrade engine+model', () => {
 	const settings = {
-		...DEFAULT_GLOBAL_SETTINGS,
+		...DEFAULT_PROCESS,
 		defaultEngine: 'demucs' as const,
 		defaultModel: 'htdemucs_ft',
 		enqueueUpgrade: true,
@@ -266,7 +269,7 @@ test("the operator's chosen reader and timing mode ride on every align job", () 
 	// The whole delivery mechanism for the setting: without these fields on the job, nothing an operator
 	// changes can reach the words on the TV.
 	const p = assignParams('align', media(), {
-		...DEFAULT_GLOBAL_SETTINGS,
+		...DEFAULT_PROCESS,
 		asrModel: 'medium',
 		syncMode: 'lines'
 	});
@@ -283,7 +286,7 @@ test('with no settings, align falls back to what the worker used when these were
 
 test('the lyrics engines are for align only — a stems job carries a separator instead', () => {
 	// A separation job has no opinion about words, so the two axes must not bleed into each other.
-	const s = { ...DEFAULT_GLOBAL_SETTINGS, asrModel: 'small' as const, syncMode: 'lines' as const };
+	const s = { ...DEFAULT_PROCESS, asrModel: 'small' as const, syncMode: 'lines' as const };
 	expect(assignParams('stems', media(), s).asrModel).toBeUndefined();
 	expect(assignParams('stems', media(), s).syncMode).toBeUndefined();
 	expect(assignParams('fetch', media(), s).asrModel).toBeUndefined();
@@ -321,8 +324,8 @@ function worker_CapabilityRouting(id: string, capabilities: string[], slotsFree 
 	return { workerId: id, capabilities, concurrency: slotsFree, version: '1', slotsFree, lastSeen: 0 };
 }
 
-const settings = (o: Partial<GlobalSettings>): GlobalSettings => ({
-	...DEFAULT_GLOBAL_SETTINGS,
+const settings = (o: Partial<ProcessSettings>): ProcessSettings => ({
+	...DEFAULT_PROCESS,
 	defaultModel: 'htdemucs',
 	...o
 });
@@ -411,7 +414,7 @@ test('default capabilityFor (no resolver) preserves plain job_CapabilityRouting-
 // The acquisition CHAIN: get the bytes, then separate them. Enqueueing `stems` directly dispatches a separation before
 // its input exists; a `fetch` that chains to nothing leaves every song with audio on disk and no instrumental.
 
-const settings_FetchChain = (o: Partial<GlobalSettings> = {}): GlobalSettings => ({ ...DEFAULT_GLOBAL_SETTINGS, ...o });
+const settings_FetchChain = (o: Partial<ProcessSettings> = {}): ProcessSettings => ({ ...DEFAULT_PROCESS, ...o });
 const media_FetchChain = (over: Partial<Media> = {}): Media => ({
 	id: 'm1',
 	source: 'youtube',
@@ -535,8 +538,8 @@ test('a CONFIDENT canonical is never overwritten by the guess', () => {
 	expect(p.track).toBe('Take On Me');
 });
 
-const settings_UpgradeChain = (o: Partial<GlobalSettings> = {}): GlobalSettings => ({
-	...DEFAULT_GLOBAL_SETTINGS,
+const settings_UpgradeChain = (o: Partial<ProcessSettings> = {}): ProcessSettings => ({
+	...DEFAULT_PROCESS,
 	defaultModel: 'htdemucs',
 	...o
 });

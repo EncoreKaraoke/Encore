@@ -27,6 +27,7 @@ import {
 	normalizeJoinOrigin,
 	type RoomSettings
 } from '$lib/contract/core/settings';
+import { DEFAULT_MODEL_PROFILE, normalizeModelProfile, type ModelProfile } from '$lib/contract/core/model-profile';
 import { DEFAULT_STAGE_COLOR, stageHueToHex } from '$lib/contract/presentation/colors';
 import {
 	LYRICS_BALL_STYLES,
@@ -195,62 +196,55 @@ describe('normalizeGlobalSettings', () => {
 		expect(normalizeGlobalSettings(null)).toEqual(DEFAULT_GLOBAL_SETTINGS);
 		expect(normalizeGlobalSettings({})).toEqual(DEFAULT_GLOBAL_SETTINGS);
 	});
+});
+
+// The separation pairs are the model profile's (D-15); its normalizer validates each pair as a pair.
+describe('normalizeModelProfile: the stems pairs', () => {
+	const stems = (s: Record<string, unknown>) => normalizeModelProfile({ stems: s }).stems;
 
 	it('falls back per-field when the default pairing is not live-selectable', () => {
-		const out = normalizeGlobalSettings({ defaultEngine: 'ensemble', defaultModel: 'instrumental_clean' });
-		expect(out.defaultEngine).toBe(DEFAULT_ENGINE);
-		expect(out.defaultModel).toBe(DEFAULT_MODEL);
+		const out = stems({ engine: 'ensemble', model: 'instrumental_clean' });
+		expect(out.engine).toBe(DEFAULT_ENGINE);
+		expect(out.model).toBe(DEFAULT_MODEL);
 	});
 
 	it('accepts a valid live default and a WORKER-REPORTED upgrade target', () => {
 		// The pairing that matters now, and the one that used to be silently discarded: `isValidSeparator`
 		// consulted only the static list, so a token the fleet reported was replaced by the default here —
 		// the picker would offer 135 models and the setting would snap back on save.
-		const out = normalizeGlobalSettings({
-			defaultEngine: 'demucs',
-			defaultModel: 'htdemucs_ft',
-			enqueueUpgrade: true,
+		const out = stems({
+			engine: 'demucs',
+			model: 'htdemucs_ft',
+			autoUpgrade: true,
 			upgradeEngine: 'audiosep',
 			upgradeModel: 'roformer-model-bs-roformer-viperx-1297'
 		});
-		expect(out.defaultModel).toBe('htdemucs_ft');
-		expect(out.enqueueUpgrade).toBe(true);
+		expect(out.model).toBe('htdemucs_ft');
+		expect(out.autoUpgrade).toBe(true);
 		expect(out.upgradeEngine).toBe('audiosep');
 		expect(out.upgradeModel).toBe('roformer-model-bs-roformer-viperx-1297');
 	});
 
 	it('a malformed zoo token still falls back, so the shape check is a gate and not a bypass', () => {
-		const out = normalizeGlobalSettings({
-			defaultEngine: 'demucs',
-			defaultModel: 'htdemucs',
-			upgradeEngine: 'audiosep',
-			upgradeModel: 'Not A Token!'
-		});
-		expect(out.upgradeModel).toBe(DEFAULT_GLOBAL_SETTINGS.upgradeModel);
+		const out = stems({ engine: 'demucs', model: 'htdemucs', upgradeEngine: 'audiosep', upgradeModel: 'Not A Token!' });
+		expect(out.upgradeModel).toBe(DEFAULT_MODEL_PROFILE.stems.upgradeModel);
 	});
 
 	it('an invalid upgrade pairing falls back but keeps a valid live default', () => {
-		const out = normalizeGlobalSettings({
-			defaultEngine: 'demucs',
-			defaultModel: 'htdemucs',
-			upgradeEngine: 'roformer',
-			upgradeModel: 'garbage'
-		});
-		expect(out.defaultModel).toBe('htdemucs');
-		expect(out.upgradeEngine).toBe(DEFAULT_GLOBAL_SETTINGS.upgradeEngine);
-		expect(out.upgradeModel).toBe(DEFAULT_GLOBAL_SETTINGS.upgradeModel);
+		const out = stems({ engine: 'demucs', model: 'htdemucs', upgradeEngine: 'roformer', upgradeModel: 'garbage' });
+		expect(out.model).toBe('htdemucs');
+		expect(out.upgradeEngine).toBe(DEFAULT_MODEL_PROFILE.stems.upgradeEngine);
+		expect(out.upgradeModel).toBe(DEFAULT_MODEL_PROFILE.stems.upgradeModel);
 	});
 
-	it('coerces a non-boolean enqueueUpgrade to the default', () => {
-		const out = normalizeGlobalSettings({ enqueueUpgrade: 'yes' as unknown as boolean });
-		expect(out.enqueueUpgrade).toBe(DEFAULT_GLOBAL_SETTINGS.enqueueUpgrade);
+	it('coerces a non-boolean autoUpgrade to the default', () => {
+		expect(stems({ autoUpgrade: 'yes' }).autoUpgrade).toBe(DEFAULT_MODEL_PROFILE.stems.autoUpgrade);
 	});
 });
 
 describe('room scope', () => {
-	it('defaults to a usable song intro and no quality ceiling', () => {
+	it('defaults to a usable song intro', () => {
 		expect(normalizeRoomSettings(undefined)).toEqual(DEFAULT_ROOM_SETTINGS);
-		expect(DEFAULT_ROOM_SETTINGS.maxQualityRank).toBeNull();
 		expect(DEFAULT_ROOM_SETTINGS.songIntroEnabled).toBe(true);
 	});
 
@@ -304,35 +298,48 @@ describe('room scope', () => {
 		expect(DEFAULT_ROOM_SETTINGS.presenceGraceMinutes).toBe(90);
 	});
 
-	it('treats a non-positive or non-numeric ceiling as no ceiling', () => {
-		expect(normalizeRoomSettings({ maxQualityRank: 0 }).maxQualityRank).toBeNull();
-		expect(normalizeRoomSettings({ maxQualityRank: -3 }).maxQualityRank).toBeNull();
-		expect(normalizeRoomSettings({ maxQualityRank: 20 }).maxQualityRank).toBe(20);
+	it('the quality ceiling is not a room setting any more (D-31)', () => {
+		expect('maxQualityRank' in DEFAULT_ROOM_SETTINGS).toBe(false);
+		expect('maxQualityRank' in normalizeRoomSettings({ maxQualityRank: 20 } as never)).toBe(false);
+	});
+});
+
+describe('the model profile quality ceiling (D-31)', () => {
+	const rank = (input: unknown, base = DEFAULT_MODEL_PROFILE) =>
+		normalizeModelProfile({ maxQualityRank: input }, base).maxQualityRank;
+
+	it('defaults to no ceiling', () => {
+		expect(DEFAULT_MODEL_PROFILE.maxQualityRank).toBeNull();
 	});
 
-	it('an explicit null CLEARS a ceiling the room already set', () => {
+	it('treats a non-positive or non-numeric ceiling as no ceiling', () => {
+		expect(rank(0)).toBeNull();
+		expect(rank(-3)).toBeNull();
+		expect(rank(20)).toBe(20);
+	});
+
+	it('an explicit null CLEARS a ceiling already set, and an absent one keeps it', () => {
 		// The settings page sends null for "No limit", so this IS the production clear payload. maxQualityRank is the one
-		// field that deliberately ignores `base`: making it fall back like its 17 siblings leaves the cap permanently
+		// field that deliberately ignores `base`: making it fall back like its siblings leaves the cap permanently
 		// unremovable and passes the whole suite.
-		const capped = { ...DEFAULT_ROOM_SETTINGS, maxQualityRank: 20 };
-		expect(normalizeRoomSettings({ maxQualityRank: null as never }, capped).maxQualityRank).toBeNull();
-		expect(normalizeRoomSettings({ maxQualityRank: 35 }, capped).maxQualityRank).toBe(35);
+		const capped = { ...DEFAULT_MODEL_PROFILE, maxQualityRank: 20 };
+		expect(rank(null, capped)).toBeNull();
+		expect(rank(35, capped)).toBe(35);
 		// An invalid write does NOT keep the old cap: it drops to no ceiling.
-		expect(normalizeRoomSettings({ maxQualityRank: 0 }, capped).maxQualityRank).toBeNull();
+		expect(rank(0, capped)).toBeNull();
+		expect(normalizeModelProfile({}, capped).maxQualityRank).toBe(20);
 	});
 });
 
 describe('resolveProcessSeparator', () => {
-	const withCap = (cap: number | null, global = DEFAULT_GLOBAL_SETTINGS) => ({
-		global,
-		// Spread the defaults rather than listing fields, or every future RoomSettings field is a compile error here.
-		room: { ...DEFAULT_ROOM_SETTINGS, maxQualityRank: cap }
+	const withCap = (cap: number | null, stems: Partial<ModelProfile['stems']> = {}) => ({
+		profile: { ...DEFAULT_MODEL_PROFILE, stems: { ...DEFAULT_MODEL_PROFILE.stems, ...stems }, maxQualityRank: cap }
 	});
 
-	it('uses the global default when the room sets no ceiling', () => {
+	it('uses the profile default when there is no ceiling', () => {
 		expect(resolveProcessSeparator(withCap(null))).toEqual({
-			engine: DEFAULT_GLOBAL_SETTINGS.defaultEngine,
-			model: DEFAULT_GLOBAL_SETTINGS.defaultModel
+			engine: DEFAULT_MODEL_PROFILE.stems.engine,
+			model: DEFAULT_MODEL_PROFILE.stems.model
 		});
 	});
 
@@ -341,15 +348,15 @@ describe('resolveProcessSeparator', () => {
 	});
 
 	it('caps DOWNWARD to the best pairing under the ceiling', () => {
-		const global = { ...DEFAULT_GLOBAL_SETTINGS, defaultEngine: 'roformer' as const, defaultModel: 'bs-roformer-1297' };
+		const stems = { engine: 'roformer' as const, model: 'bs-roformer-1297' };
 		// roformer ranks 35, so a ceiling of 20 forces the best pairing at or under 20 (htdemucs_ft).
-		expect(resolveProcessSeparator(withCap(20, global))).toEqual({ engine: 'demucs', model: 'htdemucs_ft' });
+		expect(resolveProcessSeparator(withCap(20, stems))).toEqual({ engine: 'demucs', model: 'htdemucs_ft' });
 	});
 
-	it('a room ceiling can never RAISE quality above the global choice', () => {
-		// Global is the floor-setting authority, because it is bounded by what the fleet can run.
-		const global = { ...DEFAULT_GLOBAL_SETTINGS, defaultEngine: 'demucs' as const, defaultModel: 'htdemucs' };
-		const picked = resolveProcessSeparator(withCap(999, global));
+	it('a ceiling can never RAISE quality above the profile choice', () => {
+		// The profile's pick is the floor-setting authority, because it is bounded by what the fleet can run.
+		const stems = { engine: 'demucs' as const, model: 'htdemucs' };
+		const picked = resolveProcessSeparator(withCap(999, stems));
 		expect(picked).toEqual({ engine: 'demucs', model: 'htdemucs' }); // not upgraded to roformer
 	});
 
@@ -357,12 +364,7 @@ describe('resolveProcessSeparator', () => {
 		// Entering the SEARCH loop needs a default ranking ABOVE the cap. `ensemble:instrumental_clean` (45)
 		// used to provide that and has been removed from the registry, so the highest remaining rung does:
 		// roformer:bs-roformer-1297 at 35, against a cap of 30.
-		const global = {
-			...DEFAULT_GLOBAL_SETTINGS,
-			defaultEngine: 'roformer' as const,
-			defaultModel: 'bs-roformer-1297'
-		};
-		const picked = resolveProcessSeparator(withCap(30, global));
+		const picked = resolveProcessSeparator(withCap(30, { engine: 'roformer', model: 'bs-roformer-1297' }));
 		expect(qualityRank(picked.engine, picked.model)).toBeLessThanOrEqual(30);
 		expect(isLiveSelectable(picked.engine, picked.model)).toBe(true);
 	});
@@ -423,7 +425,7 @@ describe('join origin', () => {
 		// Reverting puts `localhost` back in the QR, which is what this setting exists to fix.
 		const declared = { ...DEFAULT_GLOBAL_SETTINGS, joinOrigin: 'http://192.168.1.20:3000' };
 		expect(normalizeGlobalSettings({ joinOrigin: 'nonsense' }, declared).joinOrigin).toBe('http://192.168.1.20:3000');
-		expect(normalizeGlobalSettings({ asrModel: 'base' }, declared).joinOrigin).toBe('http://192.168.1.20:3000');
+		expect(normalizeGlobalSettings({ maxPhones: 8 }, declared).joinOrigin).toBe('http://192.168.1.20:3000');
 		expect(normalizeGlobalSettings({ joinOrigin: '' }, declared).joinOrigin).toBe('');
 	});
 });
@@ -487,8 +489,12 @@ const DEFAULT_LEAD_SEC = DEFAULT_LYRICS_LEAD_MS / 1000;
 
 describe('resolveLyricsPresentation', () => {
 	const settings = (syncMode: 'forced' | 'lines', room: Partial<RoomSettings> = {}) => ({
-		global: { ...DEFAULT_GLOBAL_SETTINGS, syncMode },
-		room: { ...DEFAULT_ROOM_SETTINGS, ...room }
+		global: DEFAULT_GLOBAL_SETTINGS,
+		room: { ...DEFAULT_ROOM_SETTINGS, ...room },
+		profile: {
+			...DEFAULT_MODEL_PROFILE,
+			align: { ...DEFAULT_MODEL_PROFILE.align, mode: syncMode === 'forced' ? ('word' as const) : ('line' as const) }
+		}
 	});
 
 	it('honours the room exactly when word timings exist', () => {
@@ -552,8 +558,12 @@ describe('resolveLyricsPresentation', () => {
 describe('resolveLyricsPresentation — the per-song inner bound', () => {
 	const wordRoom = { lyricsBall: 'bounce', lyricsHighlight: 'word' } as const;
 	const settings = (syncMode: 'forced' | 'lines', room: Partial<RoomSettings> = {}) => ({
-		global: { ...DEFAULT_GLOBAL_SETTINGS, syncMode },
-		room: { ...DEFAULT_ROOM_SETTINGS, ...room }
+		global: DEFAULT_GLOBAL_SETTINGS,
+		room: { ...DEFAULT_ROOM_SETTINGS, ...room },
+		profile: {
+			...DEFAULT_MODEL_PROFILE,
+			align: { ...DEFAULT_MODEL_PROFILE.align, mode: syncMode === 'forced' ? ('word' as const) : ('line' as const) }
+		}
 	});
 
 	/**

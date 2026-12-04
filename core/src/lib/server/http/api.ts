@@ -4,5 +4,10 @@ import type { ApiError, ApiOk, ErrorCode } from '$lib/contract';
 
 export const apiOk = <T>(data: T) => json({ ok: true, data } satisfies ApiOk<T>);
 
-export const apiFail = (status: number, code: ErrorCode, retryable = false, headers?: HeadersInit) =>
-	json({ ok: false, code, retryable } satisfies ApiError, { status, headers });
+export const apiFail = (
+	status: number,
+	code: ErrorCode,
+	retryable = false,
+	headers?: HeadersInit,
+	detail?: Record<string, string>
+) => json({ ok: false, code, retryable, ...(detail ? { detail } : {}) } satisfies ApiError, { status, headers });

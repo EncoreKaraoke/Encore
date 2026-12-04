@@ -188,10 +188,14 @@ test('the machine scope and the quality ceiling refuse a guest; the party scope 
 		['anonymous', null],
 		['a joined guest', guest]
 	] as const) {
-		const global = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, body: { syncMode: 'lines' } });
+		const global = await api(world.baseURL, 'PUT', '/api/admin/profile', {
+			cookie,
+			body: { align: { mode: 'line' } }
+		});
 		expect(global.status, `${who} PUT /api/admin/profile must be refused (D-03 401)`).toBe(401);
-		const ceiling = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie, body: { maxQualityRank: 1 } });
-		expect(ceiling.status, `${who} may not set the quality ceiling — routes/api/settings/room/+server.ts`).toBe(403);
+		// The quality ceiling is the model profile's (D-31), so it is the same admin route.
+		const ceiling = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, body: { maxQualityRank: 1 } });
+		expect(ceiling.status, `${who} may not set the quality ceiling — routes/api/admin/profile/+server.ts`).toBe(401);
 	}
 	// The party settings are the `settings` room control (D-02): anyone joined, nobody unjoined (401 not_joined).
 	const anon = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie: null, body: { queueOrder: 'fcfs' } });
@@ -265,8 +269,9 @@ test('every settings control round-trips, and a follow-up GET proves SQLite rath
 		'#join-origin must persist via PUT /api/admin/network — contract/core/settings.ts:normalizeJoinOrigin'
 	).toBe(joinOrigin);
 
-	const patch2 = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, body: { syncMode: 'lines' } });
-	expect(patch2.body?.global?.syncMode, '#sync-mode must persist via PUT /api/admin/profile').toBe('lines');
+	// The aligning mode is the model profile's (D-15): `line` is today's `lines` sync mode.
+	const patch2 = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, body: { align: { mode: 'line' } } });
+	expect(patch2.body?.data?.profile?.align?.mode, '#sync-mode must persist via PUT /api/admin/profile').toBe('line');
 
 	// The room scope is a joined singer's (D-02), never the admin session's.
 	const joined = await joinAs(world.baseURL, 'RoomProbe');
@@ -281,11 +286,11 @@ test('every settings control round-trips, and a follow-up GET proves SQLite rath
 	expect(
 		{
 			queueOrder: roundtrip.room.queueOrder,
-			syncMode: roundtrip.global.syncMode,
+			syncMode: roundtrip.profile.align.mode,
 			joinOrigin: roundtrip.global.joinOrigin
 		},
 		'GET /api/settings must return the values just written'
-	).toEqual({ queueOrder: 'fcfs', syncMode: 'lines', joinOrigin });
+	).toEqual({ queueOrder: 'fcfs', syncMode: 'line', joinOrigin });
 });
 
 // ── 3. validation ────────────────────────────────────────────────────────────────────────────────────────
@@ -299,14 +304,6 @@ test('garbage in a settings write degrades to the current value, per field', asy
 	const baseline = await getSettings(world.baseURL);
 
 	const cases: { scope: 'global' | 'room'; body: Record<string, unknown>; field: string; expected: unknown }[] = [
-		{ scope: 'global', body: { syncMode: 'no-thanks' }, field: 'syncMode', expected: baseline.global.syncMode },
-		{ scope: 'global', body: { asrModel: '../../etc/passwd' }, field: 'asrModel', expected: baseline.global.asrModel },
-		{
-			scope: 'global',
-			body: { defaultEngine: 'roformer', defaultModel: 'nope-9000' },
-			field: 'defaultModel',
-			expected: baseline.global.defaultModel
-		},
 		{
 			scope: 'global',
 			body: { joinOrigin: 'javascript:alert(1)' },
@@ -333,10 +330,22 @@ test('garbage in a settings write degrades to the current value, per field', asy
 		{ scope: 'room', body: { songIntroMs: 99999999 }, field: 'songIntroMs', expected: 10000 /* MAX_SONG_INTRO_MS */ }
 	];
 
+	// The model profile (D-15) refuses garbage outright, 400 with the field named, and saves nothing.
+	const profileCases: { body: Record<string, unknown>; field: string }[] = [
+		{ body: { align: { mode: 'no-thanks' } }, field: 'align.mode' },
+		{ body: { align: { asrModel: '../../etc/passwd' } }, field: 'align.asrModel' },
+		{ body: { stems: { engine: 'roformer', model: 'nope-9000' } }, field: 'stems.engine' }
+	];
+	for (const c of profileCases) {
+		const r = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, body: c.body });
+		expect(r.status, `profile ${c.field}: garbage must be refused`).toBe(400);
+		expect(r.body?.detail?.field, `profile ${c.field}: the refusal names the field`).toBe(c.field);
+	}
+	expect((await getSettings(world.baseURL)).profile, 'a refused profile write saves nothing').toEqual(baseline.profile);
+
 	for (const c of cases) {
 		// D-03: a global field is written through its own group's route.
-		const group = c.field === 'joinOrigin' ? 'network' : 'profile';
-		const path = c.scope === 'global' ? `/api/admin/${group}` : '/api/settings/room';
+		const path = c.scope === 'global' ? '/api/admin/network' : '/api/settings/room';
 		const r = await api(world.baseURL, 'PUT', path, { cookie: c.scope === 'global' ? cookie : joined, body: c.body });
 		const bucket = (c.scope === 'global' ? r.body?.global : r.body?.room) as Record<string, unknown> | undefined;
 		expect(
@@ -421,12 +430,12 @@ test('a global-scope write also fans out via settings:changed', async ({ world }
 	const bob = await openPhoneWs(world.baseURL, bobCookie);
 	try {
 		const host = await hostCookie(world.baseURL);
-		await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie: host, body: { asrModel: 'small' } });
+		await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie: host, body: { align: { asrModel: 'small' } } });
 
 		const aliceFrame = await awaitFrame(alice, 'settings:changed', 'alice (the writer)');
 		const bobFrame = await awaitFrame(bob, 'settings:changed', 'bob (the other phone)');
 		expect(
-			[aliceFrame?.settings?.global?.asrModel, bobFrame?.settings?.global?.asrModel],
+			[aliceFrame?.settings?.profile?.align?.asrModel, bobFrame?.settings?.profile?.align?.asrModel],
 			'a deployment-scope write must reach every phone too'
 		).toEqual(['small', 'small']);
 	} finally {
@@ -475,7 +484,8 @@ test('the lyrics-engine settings reach job:assign live, and a change between pro
 		const host = await hostCookie(world.baseURL);
 		await api(world.baseURL, 'PUT', '/api/admin/profile', {
 			cookie: host,
-			body: { asrModel: 'medium', syncMode: 'lines' }
+			// The profile's `line` mode is the worker's `lines` sync mode on the assign.
+			body: { align: { asrModel: 'medium', mode: 'line' } }
 		});
 		const startA = await api(world.baseURL, 'POST', '/api/process', { cookie, body: { mediaId: songA.id } });
 		expect(startA.status, `/api/process refused "${songA.title}": ${startA.text}`).toBe(200);
@@ -490,7 +500,7 @@ test('the lyrics-engine settings reach job:assign live, and a change between pro
 		// A SECOND process with CHANGED settings proves the read is LIVE rather than captured at boot.
 		await api(world.baseURL, 'PUT', '/api/admin/profile', {
 			cookie: host,
-			body: { asrModel: 'tiny', syncMode: 'forced' }
+			body: { align: { asrModel: 'tiny', mode: 'word' } }
 		});
 		const startB = await api(world.baseURL, 'POST', '/api/process', { cookie, body: { mediaId: songB.id } });
 		expect(startB.status, `/api/process refused "${songB.title}": ${startB.text}`).toBe(200);
@@ -515,7 +525,7 @@ test('a joined guest holds no operator authority over either settings scope', as
 	// p9's finding was "ANY joined singer can PUT global settings — sets the fleet's Whisper checkpoint". Closed.
 	const model = await api(world.baseURL, 'PUT', '/api/admin/profile', {
 		cookie: guest,
-		body: { asrModel: 'large-v3' }
+		body: { align: { asrModel: 'large-v3' } }
 	});
 	expect(model.status, 'a guest cookie cannot set the ASR checkpoint — D-03 requireAdmin').toBe(401);
 
@@ -761,8 +771,9 @@ test('no spelling of a mutating path lets another site, or a no-cors post, act w
 /** Every write that changes the machine or a library song for every room. A guest runs the party, not these. */
 const HOST_ONLY_WRITES: [string, string, (mediaId: string) => string][] = [
 	['PUT', '/api/admin/network', () => '{"joinOrigin":"http://evil.example"}'],
-	// The room's one Server setting; its Party settings are any joined singer's.
-	['PUT', '/api/settings/room', () => '{"maxQualityRank":1}'],
+	// The model profile, the quality ceiling included (D-15, D-31), and one worker's overrides.
+	['PUT', '/api/admin/profile', () => '{"maxQualityRank":1}'],
+	['PUT', '/api/admin/workers/w1/settings', () => '{"stems":{"engine":"roformer","model":"bs-roformer-1297"}}'],
 	['POST', '/api/admin/library/delete-media', (id) => JSON.stringify({ mediaId: id })],
 	['POST', '/api/admin/library/lyrics-reselect', (id) => JSON.stringify({ mediaId: id, text: 'not the words' })],
 	[
@@ -847,7 +858,7 @@ test('every host-only write refuses a guest and a cookieless caller, in every sp
 				const headers: Record<string, string> = { origin: world.baseURL, 'content-type': 'application/json' };
 				if (cookie) headers.cookie = cookie;
 				const r = await rawRequest(world.baseURL, method, p, headers, body(song.id) || undefined);
-				// D-03: an /api/admin/* route is a 401 without an admin session; the room's ceiling stays a 403.
+				// D-03: an /api/admin/* route is a 401 without an admin session.
 				const refusal = path.startsWith('/api/admin/') ? 401 : 403;
 				expect(r.status, `${who} ${method} ${p} — ${r.text.slice(0, 80)}`).toBe(refusal);
 			}
