@@ -37,7 +37,7 @@ test.describe('previewed', () => {
 		test.setTimeout(120_000);
 		const { page, worker } = await withTurn(world, 'Ana');
 		await page.goto('/you');
-		await expect(page.locator('[data-stand-in="you"]')).toBeVisible();
+		await expect(page.locator('[data-screen="G-29"]')).toBeVisible();
 		await page.waitForLoadState('networkidle');
 		const entries = await page.evaluate(() => history.length);
 		await watch(page);
@@ -94,7 +94,7 @@ test.describe('previewed', () => {
 		});
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await page.goto('/you');
-		await expect(page.locator('[data-stand-in="you"]')).toBeVisible();
+		await expect(page.locator('[data-screen="G-29"]')).toBeVisible();
 		await page.waitForLoadState('networkidle');
 		await page.context().setOffline(true);
 		const retry = page.locator(BANNER).getByRole('button', { name: 'Try again' });
@@ -112,8 +112,13 @@ test.describe('previewed', () => {
 			)
 		).toBe(0);
 
-		// AT-06: Try again is the first stop from the top of the page.
-		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+		// AT-06: Try again is the first stop from the top of the page. The page focused its own heading on arrival, and a
+		// blur leaves Tab's starting point there, so the start is put at the top of the document first.
+		await page.evaluate(() => {
+			const start = Object.assign(document.createElement('button'), { textContent: 'start' });
+			document.body.prepend(start);
+			start.focus();
+		});
 		await page.keyboard.press('Tab');
 		await expect(retry).toBeFocused();
 		const before = await page.evaluate(() => (window as unknown as { __dials: number[] }).__dials.length);
@@ -133,7 +138,7 @@ test.describe('previewed', () => {
 		await retry.focus();
 		await page.context().setOffline(false);
 		await expect(page.locator(BANNER)).toHaveText('Connected', { timeout: 10_000 });
-		await expect(page.locator('[data-stand-in="you"] h1')).toBeFocused();
+		await expect(page.locator('[data-screen="G-29"] h1')).toBeFocused();
 	});
 
 	// The PR's phone frames: S01_SHOTS=<dir> writes them; any other run skips this.

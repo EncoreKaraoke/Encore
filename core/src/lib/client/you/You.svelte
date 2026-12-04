@@ -1,0 +1,285 @@
+<!-- G-29 You (/you): your chip and party, then four groups of C13 rows: Tonight's room (Room settings, with the host's
+  line and the setup checks to fix), About you (name, account, nights, playlists), This phone (Bigger text, phone
+  settings, help) and Leave (G-37's three confirms). Renders from the party store; the one fetch is the nights count
+  (D-35), "–" until it answers. Bigger text is the phone's own (01 §4.5); nothing else here writes.
+  shortcut: Name and colour, Account, Your nights, Phone settings and Help link to G-30, G-31, G-33, G-35 and G-36,
+  which are not built yet; the confirms' toasts (`toast.you.*`) come with G-37. See docs/FRONTEND.md#g-29-you. -->
+<script lang="ts">
+	import { onMount, untrack } from 'svelte';
+	import { page } from '$app/state';
+	import { t } from '$lib/copy';
+	import { api } from '$lib/party/api';
+	import { party } from '$lib/party/store.svelte';
+	import { device } from '$lib/client/device.svelte';
+	import { playlists } from '$lib/client/playlists/playlists.svelte';
+	import { ownerOf } from '$lib/client/playlists/cache';
+	import { toFixOf } from '$lib/client/nowbar/from-party';
+	import { finishMoment } from '$lib/client/shell/history.svelte';
+	import { focusPageHeading } from '$lib/client/shell/focus';
+	import type { MeNights } from '$lib/contract/nights';
+	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import Close from '$lib/components/enc/icons/Close.svelte';
+	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import Info from '$lib/components/enc/icons/Info.svelte';
+	import Moon from '$lib/components/enc/icons/Moon.svelte';
+	import Settings from '$lib/components/enc/icons/Settings.svelte';
+	import Star from '$lib/components/enc/icons/Star.svelte';
+	import User from '$lib/components/enc/icons/User.svelte';
+
+	const h = t.you.home;
+	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
+	const online = $derived(party.connection === 'online');
+
+	// §5: who holds the room, for the Room settings helper. " · n locked" only when something is.
+	const host = $derived(party.room?.host ?? null);
+	const roomHint = $derived.by(() => {
+		if (!host) return h.roomNoHost;
+		if (party.me?.isHost) return h.roomYouHost;
+		const name = party.people.get(host.by.singerId)?.firstName ?? t.state.someone;
+		return h.roomOtherHost(name, host.locks.length);
+	});
+	const toFix = $derived(toFixOf(party.room));
+	const accountValue = $derived(
+		party.me?.hasLogin ? h.accountLogin : party.me?.kept ? h.accountKept : h.accountTonight
+	);
+	const canLogOut = $derived(!!(party.me?.kept || party.me?.hasLogin));
+
+	// D-35: the nights count, the page's one fetch; "–" until it answers, and if it fails (no error for a count).
+	let nights = $state<number | null>(null);
+	$effect(() => {
+		ownerOf(party.me);
+		untrack(() => {
+			void api.get<MeNights>('/api/me/nights').then((res) => {
+				if (res.ok) nights = res.data.count;
+			});
+			void playlists.load();
+		});
+	});
+	const playlistCount = $derived(playlists.list ? String(playlists.list.length) : '–');
+
+	/** A G-37 confirm's copy as Confirm's props; one open when the phone goes offline waits, saying why (S-06). */
+	const confirmOf = (c: { title: string; body: string; yes: string }) => ({
+		title: c.title,
+		body: c.body,
+		confirmLabel: c.yes,
+		icon: Close,
+		// §3: danger rows, a red icon and label and no chevron (C-SET-06).
+		danger: true,
+		offline: !online
+	});
+
+	// G-37's three, through the server, never queued offline (AR-23).
+	async function post(run: () => ReturnType<typeof api.post>): Promise<void> {
+		const res = await run();
+		if (!res.ok) throw res;
+	}
+	async function leave(): Promise<void> {
+		await post(() => api.post('/api/room/leave'));
+		// AR-30: the room is behind them; Back never reaches /you with it again (the guard sends it to /join).
+		await finishMoment('/join');
+	}
+	const logOut = () => post(() => api.delete('/api/me/session', {}));
+	async function deleteHistory(): Promise<void> {
+		await post(() => api.delete('/api/me/history', {}));
+		nights = 0;
+	}
+	const offlineReason = $derived(online ? undefined : t.state.conn.wait);
+
+	onMount(() => {
+		focusPageHeading();
+		// D-32 `?state=confirm-leave` (01 §7.1): the parity pair opens the Leave confirm on load.
+		if (page.url.searchParams.get('state')?.split(',').includes('confirm-leave'))
+			document.querySelector<HTMLElement>('[data-region="group-leave"] [data-row="leave"] button')?.click();
+	});
+</script>
+
+<!-- `data-ui="enc"` is the shell's, one root for the page (AR-09). -->
+<main data-screen="G-29" class="g29">
+	<div class="top" data-region="page-header">
+		<h1 tabindex="-1">{h.title}</h1>
+	</div>
+
+	{#if me}
+		<div class="me" data-region="me">
+			<span class="mechip"><SingerChip person={me} size="lg" showHost={!!party.me?.isHost} /></span>
+			{#if party.room?.name}<p>{h.at(party.room.name)}</p>{/if}
+		</div>
+	{/if}
+
+	<div data-region="group-room">
+		<SettingsGroup title={h.groupRoom}>
+			<SettingsRow
+				label={h.roomSettings}
+				helper={roomHint}
+				icon={Settings}
+				control={{
+					kind: 'navigate',
+					href: '/room',
+					...(toFix ? { tag: { variant: 'warn', label: h.toFix(toFix) } } : {})
+				}}
+			/>
+		</SettingsGroup>
+	</div>
+
+	<div data-region="group-about">
+		<SettingsGroup title={h.groupAbout}>
+			<SettingsRow
+				label={h.name}
+				helper={h.nameHint}
+				icon={User}
+				control={{ kind: 'navigate', href: '/you/name', value: party.me?.name ?? '' }}
+			/>
+			<SettingsRow
+				label={h.account}
+				helper={h.accountHint}
+				icon={Star}
+				control={{ kind: 'navigate', href: '/you/account', value: accountValue }}
+			/>
+			<SettingsRow
+				label={h.nights}
+				helper={h.nightsHint}
+				icon={Moon}
+				control={{ kind: 'navigate', href: '/you/nights', value: nights === null ? '–' : String(nights) }}
+			/>
+			<SettingsRow
+				label={h.playlists}
+				helper={h.playlistsHint}
+				icon={Heart}
+				control={{ kind: 'navigate', href: '/playlists', value: playlistCount }}
+			/>
+		</SettingsGroup>
+	</div>
+
+	<div data-region="group-phone">
+		<SettingsGroup title={h.groupPhone}>
+			<SettingsRow
+				label={h.bigText}
+				helper={h.bigTextHint}
+				icon={Info}
+				control={{
+					kind: 'toggle',
+					checked: device.textSize === 130,
+					onchange: async (v) => device.setTextSize(v ? 130 : 100)
+				}}
+			/>
+			<SettingsRow
+				label={h.phone}
+				helper={h.phoneHint}
+				icon={Settings}
+				control={{ kind: 'navigate', href: '/you/phone' }}
+			/>
+			<SettingsRow label={h.help} helper={h.helpHint} icon={Info} control={{ kind: 'navigate', href: '/you/help' }} />
+		</SettingsGroup>
+	</div>
+
+	<div data-region="group-leave">
+		<SettingsGroup title={h.groupLeave}>
+			<div data-row="leave">
+				<SettingsRow
+					label={h.leave}
+					helper={h.leaveHint}
+					icon={Close}
+					disabledReason={offlineReason}
+					control={{
+						kind: 'destructive',
+						confirm: { ...confirmOf(t.confirm.leave), onconfirm: leave }
+					}}
+				/>
+			</div>
+			{#if canLogOut}
+				<div data-row="logout">
+					<SettingsRow
+						label={h.logout}
+						helper={h.logoutHint}
+						icon={Close}
+						disabledReason={offlineReason}
+						control={{ kind: 'destructive', confirm: { ...confirmOf(t.confirm.logout), onconfirm: logOut } }}
+					/>
+				</div>
+			{/if}
+			<div data-row="delhist">
+				<SettingsRow
+					label={h.delhist}
+					helper={h.delhistHint}
+					icon={Close}
+					disabledReason={nights === 0 ? h.noHistory : offlineReason}
+					control={{
+						kind: 'destructive',
+						confirm: { ...confirmOf(t.confirm.delhist), onconfirm: deleteHistory }
+					}}
+				/>
+			</div>
+		</SettingsGroup>
+	</div>
+</main>
+
+<style>
+	.g29 {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-lg);
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+		min-width: 0;
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		min-height: var(--enc-size-tap);
+	}
+	h1 {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-page);
+		line-height: var(--enc-font-line-height-tight);
+		outline: none;
+	}
+	/* §3: the chip pulled up under the title, the party's line under it. */
+	.me {
+		display: grid;
+		gap: var(--enc-space-xs);
+		justify-items: start;
+		margin-top: calc(var(--enc-space-md) * -1);
+	}
+	.me p {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* 320 and 130 %: the title and the chip's name step down. */
+	@media (width <= 22.5em) {
+		h1 {
+			font-size: var(--enc-font-size-phone-title);
+		}
+		.mechip :global(.chip.lg) {
+			font-size: var(--enc-font-size-phone-label);
+		}
+	}
+	:global(html[data-text='130']) h1 {
+		font-size: var(--enc-font-size-phone-title);
+	}
+	:global(html[data-text='130']) .mechip :global(.chip.lg) {
+		font-size: var(--enc-font-size-phone-label);
+	}
+	/* Tablet: the settings column, 1.8 phones, centred. Wide: the column at the content column's left edge, and the
+	   chip unlit (Lit Means Live, R2-31). */
+	@media (width > 37.5em) {
+		.g29 {
+			width: 100%;
+			max-width: calc(var(--enc-size-phone) * 1.8);
+			margin-inline: auto;
+		}
+	}
+	@media (width >= 64em) {
+		.g29 {
+			margin-inline: 0;
+			padding-inline: var(--enc-space-xl);
+		}
+		.mechip :global(.chip.lg) {
+			box-shadow: none;
+		}
+	}
+</style>

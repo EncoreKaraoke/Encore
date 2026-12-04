@@ -2,10 +2,23 @@
 //   * Previewed (ENCORE_PREVIEW_UI=1): a (client) page → /turn → back never reconnects the socket, both roots are
 //     data-ui="enc", and a sheet's module loads only when its shallow route opens.
 //   * Not previewed, as every box runs today: both groups answer 404, and the old screens are untouched.
-// shortcut: /you and /turn are stand-ins until G-29 and the turn screens switch; Discover moves to `/` with G-05.
+// shortcut: /turn is a stand-in until the turn screens switch; Discover moves to `/` with G-05. No (client) screen
+// links into /turn yet outside a turn of yours, so the test puts a plain link on the page (the router takes any).
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
 import { joinData } from '../../world/join';
+import type { Page } from '@playwright/test';
+
+const YOU = '[data-screen="G-29"]';
+/** A plain in-app link to `href`, clicked: the app's router takes it, as it does any link on the page. */
+async function follow(page: Page, href: string): Promise<void> {
+	await page.evaluate((to) => {
+		const a = Object.assign(document.createElement('a'), { href: to, textContent: to });
+		a.dataset.testLink = '';
+		document.querySelector('main')!.append(a);
+	}, href);
+	await page.locator('a[data-test-link]').click();
+}
 
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
@@ -19,11 +32,11 @@ test.describe('previewed', () => {
 			if (ws.url().includes('role=phone')) sockets.push(ws.url());
 		});
 		await page.goto('/you');
-		await expect(page.locator('[data-stand-in="you"]')).toBeVisible();
+		await expect(page.locator(YOU)).toBeVisible();
 		await expect.poll(() => sockets.length).toBe(1);
 		await expect(page.locator('[data-ui="enc"]')).toHaveCount(1);
 
-		await page.locator('[data-stand-in="you"] a').click();
+		await follow(page, '/turn');
 		await expect(page).toHaveURL(/\/turn$/);
 		await expect(page.locator('[data-stand-in="turn"]')).toBeVisible();
 		await expect(page.locator('[data-ui="enc"]')).toHaveCount(1);
@@ -40,20 +53,17 @@ test.describe('previewed', () => {
 	test('AR-08: a sheet module loads only when it opens', async ({ world }) => {
 		const page = await world.openPhone('Bo');
 		await page.goto('/you');
-		await expect(page.locator('[data-stand-in="you"]')).toBeVisible();
+		await page.locator('[data-region="nowbar"] .open').click();
+		const room = page.locator('[data-room-row]');
+		await expect(room).toBeVisible();
 		await page.waitForLoadState('networkidle');
 		const later: string[] = [];
 		page.on('request', (r) => {
 			if (r.resourceType() === 'script') later.push(r.url());
 		});
-		const url = page.url();
-		await page.locator('[data-stand-in="you"]').getByRole('button', { name: 'Leave the room' }).click();
-		// The stand-in's sheet is the S-06 confirm, an alertdialog.
-		await expect(page.getByRole('alertdialog')).toBeVisible();
-		// The sheet came in its own chunk, fetched on open; the URL stays.
-		expect(later.length).toBeGreaterThan(0);
-		expect(page.url()).toBe(url);
-		// Back closing it, with no entry of its own, is history-rules.spec.ts's (AR-34).
+		// The drawer's Room sheet is a lazy sheet (H-05): its chunk is fetched when it opens, not with the page.
+		await room.click();
+		await expect.poll(() => later.length).toBeGreaterThan(0);
 	});
 
 	test('AR-08: a sheet whose chunk fails to load says so; Try again reloads, and the tap then opens it', async ({
@@ -65,9 +75,11 @@ test.describe('previewed', () => {
 		const page = await ctx.newPage();
 		const headers = { origin: world.baseURL };
 		expect((await page.request.post('/api/join', { data: joinData(world.code, 'Cal'), headers })).ok()).toBe(true);
+		// The drawer's Room sheet is the lazy sheet here (H-05).
 		await page.goto('/you');
-		const stand = page.locator('[data-stand-in="you"]');
-		await expect(stand).toBeVisible();
+		await page.locator('[data-region="nowbar"] .open').click();
+		const room = page.locator('[data-room-row]');
+		await expect(room).toBeVisible();
 		await page.waitForLoadState('networkidle');
 		// The sheet's chunks are refused, as a dropped connection would; from the toaster's entry (lazy, asked for once
 		// they failed) on, chunks load, so the toast can show.
@@ -82,15 +94,16 @@ test.describe('previewed', () => {
 				return route.fulfill({ response: res, body });
 			}
 		);
-		await stand.getByRole('button', { name: 'Leave the room' }).click();
+		await room.click();
 		const fail = page.getByRole('alert').filter({ hasText: "Couldn't load this" });
 		await expect(fail).toBeVisible();
-		await expect(page.getByRole('alertdialog')).toHaveCount(0);
-		// The browser keeps the failed import for the page's life, so Try again reloads, and the tap then opens it.
+		await expect(page.locator('[data-room-sheet]')).toHaveCount(0);
+		// The browser keeps the failed import for the page's life, so Try again reloads (the drawer's own entry, opened
+		// cold), and the tap then opens it.
 		await Promise.all([page.waitForEvent('load'), fail.getByRole('button', { name: 'Try again' }).click()]);
-		await expect(page).toHaveURL(/\/you$/);
-		await stand.getByRole('button', { name: 'Leave the room' }).click();
-		await expect(page.getByRole('alertdialog')).toBeVisible();
+		await expect(page).toHaveURL(/\/(now|line)$/);
+		await room.click();
+		await expect(page.locator('[data-room-sheet]')).toBeVisible();
 		await ctx.close();
 	});
 });

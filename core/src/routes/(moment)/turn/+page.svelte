@@ -9,7 +9,7 @@
 
 <main data-stand-in="turn">
 	<h1>{t.nowbar.youreNext}</h1>
-	<!-- Back to the (client) stand-in the shell is tested from (/you, since /search is G-06's real screen). -->
+	<!-- Back to a (client) page, G-29 You, which the shell is tested from. -->
 	<a href={resolve('/you')}>{t.nav.you}</a>
 	<Button variant="secondary" size="tap" onclick={() => finishMoment(resolve('/you'))}>{t.room.playback.endSong}</Button
 	>
