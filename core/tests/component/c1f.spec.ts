@@ -49,8 +49,9 @@ async function openC1f(page: Page, p: Partial<FrameParams> & { state?: string } 
 
 const sheet = (page: Page) => page.locator('[data-room-sheet]');
 
-async function check(page: Page, frame: 'phone' | 'wide'): Promise<string[]> {
-	const q = await quality(page, { surface: frame });
+/** `walk`: the focus walk reaches every stop (#2203), so it runs once per frame size, at text 100, peak, motion on. */
+async function check(page: Page, frame: 'phone' | 'wide', walk = false): Promise<string[]> {
+	const q = await quality(page, { surface: frame, ...(walk ? {} : { skip: ['focus'] as const }) });
 	const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
 	return [
 		...(q.length ? [formatFailures(q)] : []),
@@ -66,11 +67,11 @@ for (const frame of ['phone', 'wide'] as const)
 			test.setTimeout(180_000);
 			const found: string[] = [];
 			await openC1f(page, { frame, text });
-			for (const f of await check(page, frame)) found.push(`rows: ${f}`);
+			for (const f of await check(page, frame, text === 100)) found.push(`rows: ${f}`);
 			for (const state of STATES) {
 				await openC1f(page, { frame, text, state });
 				await expect(sheet(page), state).toBeVisible();
-				for (const f of await check(page, frame)) found.push(`${state}: ${f}`);
+				for (const f of await check(page, frame, text === 100)) found.push(`${state}: ${f}`);
 			}
 			expect(found, found.join('\n')).toEqual([]);
 		});

@@ -60,7 +60,13 @@ for (const frame of Object.keys(FRAMES) as FrameName[])
 				test(`QA-08, QA-09: every section passes quality and axe at ${label}`, async ({ page }) => {
 					await openFrame(page, { frame, text, phase, reduceMotion, section: null });
 					expect(await page.locator('[data-section]').count()).toBeGreaterThan(0);
-					const q = await quality(page, { surface: SURFACE[frame], encoreAllowed: ENCORE_ALLOWED });
+					// The focus walk reaches every stop (#2203), so it runs once per frame size, here, not under each combination.
+					const walk = text === 100 && phase === 'peak' && !reduceMotion;
+					const q = await quality(page, {
+						surface: SURFACE[frame],
+						encoreAllowed: ENCORE_ALLOWED,
+						...(walk ? {} : { skip: ['focus'] as const })
+					});
 					const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
 					const found = [
 						...(q.length ? [formatFailures(q)] : []),

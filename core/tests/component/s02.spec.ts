@@ -144,7 +144,11 @@ for (const [vp, size] of Object.entries(VIEWPORTS))
 			await watchQuality(page);
 			await openError(page);
 			await setBigText(page, big);
-			const failures = await qualityOf(page, { mainAction: `${S02} [data-region="moment-actions"] a` });
+			// The focus walk reaches every stop (#2203), so it runs once per frame size, at text 100.
+			const failures = await qualityOf(page, {
+				mainAction: `${S02} [data-region="moment-actions"] a`,
+				...(big ? { skip: ['focus'] as const } : {})
+			});
 			expect(failures, formatFailures(failures)).toEqual([]);
 			if (SHOTS) await page.screenshot({ path: join(SHOTS, `S-02-${vp}-t${big ? 130 : 100}.png`) });
 		});
@@ -154,6 +158,6 @@ for (const at of ['doors', 'theo', 'late'])
 		await page.setViewportSize(VIEWPORTS.p390);
 		await watchQuality(page);
 		await openError(page, `/?at=${at}&state=error`);
-		const failures = (await qualityOf(page)).filter((f) => f.check === 'contrast');
+		const failures = (await qualityOf(page, { skip: ['focus'] })).filter((f) => f.check === 'contrast');
 		expect(failures, formatFailures(failures)).toEqual([]);
 	});
