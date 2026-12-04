@@ -2,6 +2,7 @@
 // that worker alone. Its jobs never enter the jobs table and its media never enters the catalog, so nothing it makes
 // reaches the library or the line; the files it wrote are deleted when it ends. See docs/SERVER.md#test-this-worker.
 import { randomUUID } from 'node:crypto';
+import { lstatSync, readdirSync, rmSync } from 'node:fs';
 import { EMPTY_SONG_PROFILE, type Media, type TestResult, type WorkerTest } from '../../contract';
 import type { JobType } from '../../contract/state';
 import type { JobParams, WorkerCommand, WorkerMessage } from '../../contract/core/events';
@@ -32,6 +33,29 @@ export function leftoverTestRefs(list: (dir: string) => string[]): string[] {
 			.filter((n) => n.startsWith(PREFIX))
 			.map((n) => `${dir}/${n}`)
 	);
+}
+
+/** Deletes those leftovers, best effort: a name that is not a plain file, or one that cannot go, is skipped, so a
+ *  stray entry never stops core from starting. `pathOf` is the store's ref-to-path, null for no such ref. */
+export function clearLeftoverTests(pathOf: (ref: string) => string | null): string[] {
+	const list = (dir: string) => {
+		const abs = pathOf(dir);
+		try {
+			return abs ? readdirSync(abs) : [];
+		} catch {
+			return [];
+		}
+	};
+	return leftoverTestRefs(list).filter((ref) => {
+		const abs = pathOf(ref);
+		try {
+			if (!abs || !lstatSync(abs).isFile()) return false;
+			rmSync(abs, { force: true });
+			return true;
+		} catch {
+			return false;
+		}
+	});
 }
 
 export interface WorkerTestDeps {

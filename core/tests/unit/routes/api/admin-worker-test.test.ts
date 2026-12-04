@@ -8,7 +8,10 @@ import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { SavedWorkers } from '$lib/server/jobs/saved-workers';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
-import { leftoverTestRefs, sampleWav } from '$lib/server/jobs/worker-test';
+import { clearLeftoverTests, leftoverTestRefs, sampleWav } from '$lib/server/jobs/worker-test';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { POST as start } from '$routes/api/admin/workers/[id]/test/+server';
 import { GET as read } from '$routes/api/admin/workers/[id]/test/[testId]/+server';
 import type { ApiOk, Media, WorkerCommand, WorkerMessage, WorkerTest } from '$lib/contract';
@@ -221,4 +224,20 @@ test('the sample is a 20 s 16-bit mono WAV that is not silence', () => {
 	expect(v.getUint32(40, true) / (v.getUint32(24, true) * 2)).toBe(20);
 	const peak = Math.max(...Array.from({ length: 1000 }, (_, i) => Math.abs(v.getInt16(44 + i * 200, true))));
 	expect(peak).toBeGreaterThan(1000);
+});
+
+test('B8: the boot cleanup skips a test-named directory, deletes the test files, and leaves the rest', () => {
+	const root = mkdtempSync(join(tmpdir(), 'enc-worker-test-'));
+	try {
+		const at = (ref: string) => join(root, ref);
+		for (const dir of ['test', 'audio', 'derived/stems/enc-test-dir']) mkdirSync(at(dir), { recursive: true });
+		for (const ref of ['test/enc-test-a.wav', 'audio/enc-test-a.m4a', 'audio/m1.m4a']) writeFileSync(at(ref), 'x');
+		expect(() => clearLeftoverTests(at)).not.toThrow();
+		expect(existsSync(at('test/enc-test-a.wav'))).toBe(false);
+		expect(existsSync(at('audio/enc-test-a.m4a'))).toBe(false);
+		expect(existsSync(at('audio/m1.m4a'))).toBe(true);
+		expect(existsSync(at('derived/stems/enc-test-dir'))).toBe(true);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
 });

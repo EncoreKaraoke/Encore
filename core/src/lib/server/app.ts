@@ -91,7 +91,7 @@ import type { ScreensControl } from './rooms/tv-screens';
 import { JobReaper } from './jobs/reaper';
 import { WorkerRegistry } from './jobs/registry';
 import { WorkerHub } from './jobs/worker-hub';
-import { leftoverTestRefs } from './jobs/worker-test';
+import { clearLeftoverTests } from './jobs/worker-test';
 import { runBootMaintenance, type BootTask } from './boot-maintenance';
 import { publishQueue, reconcileOnReady } from './realtime/player';
 import { orderingOf, syncEvent, type HubDeps, type Publish } from './realtime/hub';
@@ -829,18 +829,7 @@ export function getApp(): EncoreApp {
 	// A running or held re-separation's files are spared: the song does not name them yet.
 	workerHub.retireStale(staleStemsOnDisk(mediaById.values(), (mediaId) => workerHub.writingTags(mediaId)));
 	// A worker test a restart cut short left its sample and outputs, which nothing names (D-15 B8).
-	const listStore = (dir: string) => {
-		const abs = safeMediaPath(dir);
-		try {
-			return abs ? readdirSync(abs) : [];
-		} catch {
-			return [];
-		}
-	};
-	for (const ref of leftoverTestRefs(listStore)) {
-		const abs = safeMediaPath(ref);
-		if (abs) rmSync(abs, { force: true });
-	}
+	clearLeftoverTests(safeMediaPath);
 
 	// A person whose every phone went idle can never come back, so their nights go too.
 	pruneIdlePeople(app);
