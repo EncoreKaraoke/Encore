@@ -24,7 +24,7 @@ async function open(page: Page, q = '?at=arrive&state=returning', size = { width
 	await page.goto(`${gallery.baseURL}/join/${code}${q}`);
 }
 
-test('G-03-AT-01, AT-06: at 320 × 130 % both actions are in view; focus starts on "Hi again, Sam"; Tab reaches them in order', async ({
+test('G-03-AT-01, AT-06: at 320 × 130 % the three actions are in view; focus starts on "Hi again, Sam"; Tab reaches them in order', async ({
 	page
 }) => {
 	await open(page, '?at=arrive&state=returning', { width: 320, height: 640 });
@@ -36,11 +36,15 @@ test('G-03-AT-01, AT-06: at 320 × 130 % both actions are in view; focus starts 
 	const start = screen.getByRole('button', { name: 'Start singing' });
 	const other = screen.getByRole('button', { name: "I'm someone else" });
 	await expect(start).toBeInViewport({ ratio: 1 });
+	const login = screen.getByRole('button', { name: 'Log in with a saved account' });
 	await expect(other).toBeInViewport({ ratio: 1 });
+	await expect(login).toBeInViewport({ ratio: 1 });
 	await page.keyboard.press('Tab');
 	await expect(start).toBeFocused();
 	await page.keyboard.press('Tab');
 	await expect(other).toBeFocused();
+	await page.keyboard.press('Tab');
+	await expect(login).toBeFocused();
 });
 
 /** Live once the heading has focus: the page's first act after it hydrates. */

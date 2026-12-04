@@ -68,7 +68,7 @@ test.describe('previewed', () => {
 		await page.context().close();
 	});
 
-	test('"That’s me" from a phone that isn’t Priya’s is refused (401): the page stays, says how to log in, and holds no session', async ({
+	test('"That’s me" from a phone that isn’t Priya’s is refused (401): G-04’s log in opens over the page with the name, and no session is held', async ({
 		world,
 		browser
 	}) => {
@@ -80,9 +80,11 @@ test.describe('previewed', () => {
 		expect((await refused).status()).toBe(401);
 		expect(JSON.parse(posts[0]!)).toMatchObject({ returning: true });
 		expect(JSON.parse(posts[0]!)).not.toHaveProperty('name');
-		await expect(page.getByText('Use the name and password you set on your other phone.')).toBeVisible();
-		await expect(page).toHaveURL(new RegExp(`/join/${world.code}$`));
-		await expect(page.locator('[data-screen="G-01"]')).toBeVisible();
+		const sheet = page.locator('[data-screen="G-04"]');
+		await expect(sheet.getByText('Use the name and password you set on your other phone.')).toBeVisible();
+		await expect(sheet.locator('#login-name')).toHaveValue('Priya');
+		await expect(page).toHaveURL(new RegExp(`/join/${world.code}/login$`));
+		await expect(page.locator('[data-screen="G-01"]')).toBeAttached();
 		const cookies = await page.context().cookies();
 		expect(cookies.map((c) => c.name)).not.toContain('encore_singer');
 		await page.context().close();
