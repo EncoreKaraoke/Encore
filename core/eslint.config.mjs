@@ -6,6 +6,7 @@ import svelte from 'eslint-plugin-svelte';
 import svelteParser from 'svelte-eslint-parser';
 import globals from 'globals';
 import { surfaceRules } from './config/eslint-surfaces.mjs';
+import { iconRules } from './config/eslint-icons.mjs';
 
 export default tseslint.config(
 	{
@@ -149,5 +150,8 @@ export default tseslint.config(
 		rules: {
 			'@typescript-eslint/no-explicit-any': 'off'
 		}
-	}
+	},
+
+	// No @lucide/svelte barrel import anywhere (DS-20).
+	iconRules
 );
