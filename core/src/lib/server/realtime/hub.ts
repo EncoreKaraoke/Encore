@@ -147,11 +147,16 @@ export const LOCKED_REFUSAL = 'The host locked this.';
 /** A new turn past the room's songs per guest (D-43); the D-01 code is `pick_limit`. */
 export const PICK_LIMIT_REFUSAL = en.errors.pick_limit;
 
-/** Null when `singerId` may have one more waiting turn under the room's `songsPerGuest` (D-43), else the refusal.
- *  Every waiting turn counts, ready, being made or held alike, so no maker in the room books no more than this. */
-export function pickLimitRefusal(deps: Pick<HubDeps, 'getSettings' | 'state'>, singerId: string): string | null {
+/** Null when the add of `entry` may have one more waiting turn under the room's `songsPerGuest` (D-43), else the
+ *  refusal. Every waiting turn counts, ready, being made or held alike, so no maker in the room books no more than
+ *  this. A re-add of a turn already in the line (a resend after a restart, the optimistic echo) books nothing new. */
+export function pickLimitRefusal(
+	deps: Pick<HubDeps, 'getSettings' | 'state'>,
+	entry: Pick<QueueEntry, 'id' | 'singerId'>
+): string | null {
 	const limit = deps.getSettings?.().room.songsPerGuest;
-	if (limit == null) return null;
+	if (limit == null || deps.state.entries.some((e) => e.id === entry.id)) return null;
+	const singerId = entry.singerId;
 	const waiting = deps.state.entries.filter((e) => e.singerId === singerId && isWaiting(e)).length;
 	return waiting >= limit ? PICK_LIMIT_REFUSAL : null;
 }
@@ -349,7 +354,7 @@ export function handleQueueCommand(
 		cmd.op.op === 'line.add' ? cmd.op.entry.mediaId : cmd.op.op === 'line.swap' ? cmd.op.mediaId : null;
 	// A new turn past the room's songs per guest (D-43) is refused first, so no job is filed for it. A swap keeps its turn.
 	const overLimit =
-		cmd.op.op === 'line.add' && !deps.hasOp?.(cmd.clientOpId) ? pickLimitRefusal(deps, cmd.op.entry.singerId) : null;
+		cmd.op.op === 'line.add' && !deps.hasOp?.(cmd.clientOpId) ? pickLimitRefusal(deps, cmd.op.entry) : null;
 	if (overLimit) {
 		sendToOrigin?.({ type: 'op:reject', clientOpId: cmd.clientOpId, reason: overLimit });
 		return null;

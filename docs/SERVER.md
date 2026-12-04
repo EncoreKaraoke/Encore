@@ -2580,7 +2580,8 @@ and its `fetch` job dying 120 s later for want of a connected worker.
 - **Songs per guest (D-43).** A `line.add` whose singer already has the room's `songsPerGuest` waiting turns
   (queued or picking; ready, being made or held alike) is refused before the song's process is started, so no job is
   filed for it: on the old wire `op:reject` with the `pick_limit` copy, on the D-01 wire `reject` with
-  `pick_limit`. `null` is no limit. A swap keeps its turn and is not counted, and a resend already applied is re-acked.
+  `pick_limit`. `null` is no limit. A swap keeps its turn and is not counted, and neither is a re-add of a turn
+  already in the line (a resend after a restart, whose op the ledger no longer knows): it books nothing new.
 - **Dispatch follows the line.** Every pass, a queued job whose song has a waiting turn takes that turn's current
   place as its priority (the first waiting turn on the song), so jobs run in line order even after moves. That
   includes a lyrics backfill (`BACKFILL_PRIORITY`) on a song someone has queued: it runs at the turn's place
