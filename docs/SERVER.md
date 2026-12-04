@@ -2116,6 +2116,15 @@ still sees it offline after a restart. Routing still reads only the live registr
   `PATCH /api/admin/workers/<id> {name}` renames it (1–24 characters, trimmed).
   `DELETE /api/admin/workers/<id>` forgets it, and answers `409 stale` while the worker is online. All three are
   admin only. Forget's Undo is D-46's.
+- Limits (DL-BLD-35). A worker socket speaks for one id, the one its first `worker:hello` named
+  (`src/lib/server/ws/worker.ts`). Each of these is dropped and logged:
+  - a frame before that hello;
+  - a frame, or a second hello, naming another id;
+  - an id over 64 characters;
+  - a hello over 16 KB.
+
+  The table keeps at most 64 workers. A 65th new one still connects and works, but it is not saved, and that is
+  logged.
 
 ### What the worker is told
 

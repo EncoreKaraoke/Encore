@@ -5,7 +5,7 @@ import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
-import { SavedWorkers } from '$lib/server/jobs/saved-workers';
+import { SavedWorkers, WORKER_ROWS_MAX } from '$lib/server/jobs/saved-workers';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import type { DB } from '$lib/server/db/index';
 import { GET as list } from '$routes/api/admin/workers/+server';
@@ -202,4 +202,21 @@ test('a database error saving the worker is logged and the handshake still compl
 	} finally {
 		warn.mockRestore();
 	}
+});
+
+test('a 65th new worker is logged as not saved and still registers (DL-BLD-35)', async () => {
+	const db = migratedDb();
+	const { hub, admin, app } = boot(db);
+	for (let i = 0; i < WORKER_ROWS_MAX; i++) hub.handle(hello(`w${i}`));
+	const warn = spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		hub.handle(hello('extra'));
+		expect(warn.mock.calls.flat().join(' ')).toContain(
+			`worker extra not saved: the box already keeps ${WORKER_ROWS_MAX}`
+		);
+	} finally {
+		warn.mockRestore();
+	}
+	expect(app.workers.get('extra')).not.toBeNull();
+	expect(await workers(admin)).toHaveLength(WORKER_ROWS_MAX);
 });

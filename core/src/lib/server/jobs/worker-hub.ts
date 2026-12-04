@@ -30,7 +30,7 @@ import { OUTSTANDING_CHAIN, type JobRepository } from './repository';
 import { readinessOf } from '../media/readiness';
 import type { AttemptFacts, AttemptLedger } from './attempts';
 import { WorkerRegistry, laneOf, workerLanes, type WorkerSession } from './registry';
-import type { SavedWorkers } from './saved-workers';
+import { WORKER_ROWS_MAX, type SavedWorkers } from './saved-workers';
 import {
 	planAssignments,
 	assignParams,
@@ -329,11 +329,19 @@ export function attemptStagesJson(stages: unknown): string | undefined {
 	return spent.size ? JSON.stringify([...spent].map(([stage, ms]) => ({ stage, ms }))) : undefined;
 }
 
+/** DL-BLD-35: the longest worker id core accepts, and the largest `worker:hello` frame. */
+export const WORKER_ID_MAX = 64;
+export const HELLO_MAX_BYTES = 16 * 1024;
+
 export function validateWorkerMessage(msg: unknown): string | null {
 	if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return 'malformed worker frame';
 	const m = msg as Record<string, unknown>;
 	if (typeof m.type !== 'string') return 'missing worker frame type';
 	if (typeof m.workerId !== 'string' || m.workerId.length === 0) return 'missing workerId';
+	if (m.workerId.length > WORKER_ID_MAX) return `workerId over ${WORKER_ID_MAX} chars`;
+	// Every log line that names a worker prints its id, so a newline in one could forge a line.
+	// eslint-disable-next-line no-control-regex
+	if (/[\x00-\x1f\x7f]/.test(m.workerId)) return 'control character in workerId';
 	switch (m.type) {
 		case 'worker:hello':
 			if (!Array.isArray(m.capabilities) || !m.capabilities.every((c) => typeof c === 'string'))
@@ -780,7 +788,8 @@ export class WorkerHub {
 		);
 		// The saved row is A-07's record, not routing: a write that fails must not cost the worker its handshake.
 		try {
-			this.#d.savedWorkers?.seen(session, this.#d.now());
+			if (this.#d.savedWorkers?.seen(session, this.#d.now()) === false)
+				console.warn(`[hub] worker ${msg.workerId} not saved: the box already keeps ${WORKER_ROWS_MAX} workers`);
 		} catch (err) {
 			console.warn(`[hub] could not save worker ${msg.workerId}: ${err instanceof Error ? err.message : String(err)}`);
 		}
