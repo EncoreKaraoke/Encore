@@ -36,6 +36,12 @@ test.describe('previewed, blocked', () => {
 		const first = sam.locator(`${CHECKS} [data-look="not-ready"], ${CHECKS} [data-look="needs-you"]`).first();
 		await expect(first.locator('button, a[href]').first()).toBeFocused();
 		await expect(sam.locator(`${CHECKS} [data-region="ready-fold"] summary`)).toContainText(/^\d ready$/);
+		// The PR's frames at 320 and in the split view, after the checks above.
+		for (const width of shots ? [320, 1280] : []) {
+			await sam.setViewportSize({ width, height: width === 320 ? 568 : 800 });
+			await sam.waitForTimeout(300);
+			await sam.screenshot({ path: `${shots}/h03-blocked-${width}.png`, fullPage: true });
+		}
 	});
 
 	test('H-03-AT-09, AT-10: offline, Start is off with the line; Lock everything closes none of the checklist', async ({
