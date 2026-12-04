@@ -1,0 +1,91 @@
+// ENC-DS-106 (02 C2): the song card's Add names (C-SONG-01), tags, marks and parity hooks (C-SONG-04).
+import { plugin } from 'bun';
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { compile } from 'svelte/compiler';
+import { render } from 'svelte/server';
+import type { Component } from 'svelte';
+import type { SongView } from '$lib/party/types';
+
+plugin({
+	name: 'svelte-server',
+	setup(build) {
+		build.onLoad({ filter: /\.svelte$/ }, ({ path }) => ({
+			contents: compile(readFileSync(path, 'utf8'), { filename: path, generate: 'server' }).js.code,
+			loader: 'js'
+		}));
+	}
+});
+
+type Mod = { default: Component<Record<string, unknown>> };
+const SongCard = ((await import('$lib/components/enc/song-card/SongCard.svelte')) as Mod).default;
+const SongArt = ((await import('$lib/components/enc/song-card/SongArt.svelte')) as Mod).default;
+
+const base: SongView = {
+	id: 'valerie',
+	title: 'Valerie',
+	artist: 'Amy Winehouse',
+	year: 2007,
+	durationSec: 233,
+	state: 'ready',
+	duet: false,
+	signColour: 'orange',
+	tags: [
+		{ label: 'Needs ~2 min prep', variant: 'warn', icon: 'cloud' },
+		{ label: 'Duet', variant: 'neutral', icon: 'duet' },
+		{ label: 'Sung 6× here', variant: 'neutral' }
+	]
+};
+const strip = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '');
+const card = (props: Record<string, unknown>) =>
+	strip(render(SongCard, { props: { song: base, layout: 'row', onopen: () => {}, onadd: () => {}, ...props } }).body);
+const addOf = (html: string) => html.match(/<button[^>]*class="add[^"]*"[^>]*>/)?.[0] ?? '';
+const nameOf = (html: string) => addOf(html).match(/aria-label="([^"]+)"/)?.[1];
+
+describe('C-SONG-01: Add is its own button, named by state', () => {
+	test.each([
+		['ready', {}, 'Add Valerie, Amy Winehouse'],
+		['prep', { song: { ...base, state: 'prep' } }, 'Add Valerie, Amy Winehouse, needs about 2 minutes to get ready'],
+		['cant', { song: { ...base, state: 'cant' } }, "Can't add Valerie, Amy Winehouse tonight"],
+		['held', { song: { ...base, state: 'held' } }, 'Add Valerie, Amy Winehouse'],
+		['added', { added: true }, 'Added Valerie, Amy Winehouse'],
+		// The visible word leads the name (WCAG 2.5.3); the rest is the catalogue's mineLabel.
+		['mine', { mine: true }, 'Added, Valerie, Amy Winehouse is in your songs']
+	])('%s', (_, props, name) => {
+		expect(nameOf(card(props))).toBe(name);
+	});
+
+	test('cant disables Add; the card still opens; prep is outlined; added and mine read "Added"', () => {
+		const cant = card({ song: { ...base, state: 'cant' } });
+		expect(addOf(cant)).toMatch(/\sdisabled(?=[\s>=])/);
+		expect(cant).toMatch(/<button type="button" class="open[^"]*"/);
+		expect(addOf(card({ song: { ...base, state: 'prep' } }))).toContain('data-kind="prep"');
+		for (const props of [{ added: true }, { mine: true }]) expect(card(props)).toMatch(/<\/svg>Added<\/button>/);
+	});
+});
+
+describe('tags, marks and hooks', () => {
+	test('a row shows up to two tags; a tile one, and none for a ready song', () => {
+		const tags = (html: string) => [...html.matchAll(/class="tag\s[^"]*"/g)].length;
+		expect(tags(card({}))).toBe(2);
+		expect(tags(card({ layout: 'tile' }))).toBe(0);
+		expect(tags(card({ layout: 'tile', song: { ...base, state: 'prep' } }))).toBe(1);
+	});
+
+	test('C-SONG-03: the query is marked in title and artist; C-SONG-04: the parity hooks are on the root', () => {
+		const html = card({ query: 'vale', showYear: true });
+		expect(html).toMatch(/<mark[^>]*>Vale<\/mark>rie/);
+		expect(html).toMatch(/^\s*<div class="srow[^"]*" data-song-card="row" data-song-id="valerie">/);
+		expect(html).toContain(' · 2007');
+		expect(card({ layout: 'tile' })).toMatch(/data-song-card="tile" data-song-id="valerie"/);
+	});
+
+	test('SongArt is hidden from assistive tech and wears the sign colour; blank art has no edge colour', () => {
+		const art = (props: Record<string, unknown>) => strip(render(SongArt, { props }).body);
+		const lit = art({ song: { id: 'x', signColour: 'cyan' } });
+		expect(lit).toContain('aria-hidden="true"');
+		expect(lit).toContain('--c: var(--enc-color-accent-add)');
+		expect(art({ song: null })).not.toContain('--c:');
+		expect(art({ song: { id: 'x', signColour: 'cyan' }, lit: false })).not.toContain('--c:');
+	});
+});
