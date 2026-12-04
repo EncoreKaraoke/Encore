@@ -15,6 +15,7 @@ const DIR = at('tests/fixtures/party');
 const snap = (moment: string): RoomSnapshot => JSON.parse(readFileSync(join(DIR, `${moment}.json`), 'utf8')).snapshot;
 const plain = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const byId = (x: { id: string }, y: { id: string }) => x.id.localeCompare(y.id);
 
 function loaded(moment: string): Store {
 	const s = new PartyStore();
@@ -107,10 +108,12 @@ describe('applyDelta (AR-11)', () => {
 		const s = loaded(from);
 		const ds = deltas(snap(from), snap(to));
 		expect(ds.length).toBeGreaterThan(0);
-		for (const d of ds) s.applyDelta(d);
+		s.applyDeltas(ds);
 		expect(contents(s)).toEqual(contents(loaded(to)));
-		// No delta removes a song, so the store keeps the earlier ones; every song the next snapshot has matches.
-		for (const song of snap(to).songs) expect(plain(s.songs.get(song.id))).toEqual(song);
+		// After the batch the store keeps only the songs the line and `now` use (DL-BLD-27), as the snapshot has them.
+		const next = snap(to);
+		const used = new Set([...next.turns.map((t) => t.songId), ...(next.now ? [next.now.songId] : [])]);
+		expect(plain([...s.songs.values()]).sort(byId)).toEqual(next.songs.filter((x) => used.has(x.id)).sort(byId));
 	});
 });
 
@@ -172,5 +175,118 @@ describe('granular updates (AR-14)', () => {
 		expect(s.nextUp).toEqual({ turnId: 'turn-jo-dancing-queen', again: false });
 		s.applyDelta({ type: 'line.order', ids: [...s.lineOrder].reverse() });
 		expect(s.nextUp).toEqual({ turnId: 'turn-priya-shallow', again: false });
+	});
+});
+
+describe('cached views (DL-BLD-26)', () => {
+	test('an unrelated delta returns referentially equal views', () => {
+		const s = loaded('theo');
+		const [a, b] = s.lineOrder as [string, string];
+		const [turnA, turnB, sam, valerie] = [s.turnView(a)!, s.turnView(b)!, s.personView('sam'), s.songView('valerie')];
+		s.applyDeltas([
+			{ type: 'cheers', people: 3, cheering: ['jo'], recent: [] },
+			{ type: 'turn.upsert', turn: { ...plain(s.turns.get(b)!), status: 'held' } }
+		]);
+		expect(s.turnView(a)).toBe(turnA);
+		expect(s.personView('sam')).toBe(sam);
+		expect(s.songView('valerie')).toBe(valerie);
+		const changed = s.turnView(b)!;
+		expect(changed).not.toBe(turnB);
+		expect(changed.status).toBe('held');
+		expect(changed.song).toBe(turnB.song);
+		expect(changed.singer).toBe(turnB.singer);
+	});
+
+	test("a person's change renews their view and their turns' views, and nothing else", () => {
+		const s = loaded('theo');
+		const jo = s.lineOrder.find((id) => s.turns.get(id)!.singer.singerId === 'jo')!;
+		const other = s.lineOrder.find((id) => id !== jo)!;
+		const [joTurn, otherTurn] = [s.turnView(jo)!, s.turnView(other)!];
+		s.applyDelta({ type: 'person.upsert', person: { ...plain(s.people.get('jo')!), away: true } });
+		expect(s.turnView(jo)).not.toBe(joTurn);
+		expect(s.turnView(jo)!.singer.away).toBe(true);
+		expect(s.turnView(other)).toBe(otherTurn);
+	});
+
+	test('a reader of a view reruns when its row changes, not on an unrelated delta', () => {
+		const s = loaded('theo');
+		const [a, b] = s.lineOrder as [string, string];
+		const reader = watch(() => s.turnView(a));
+		s.applyDelta({ type: 'turn.upsert', turn: { ...plain(s.turns.get(b)!), status: 'held' } });
+		flushSync();
+		expect(reader.runs).toBe(1);
+		s.applyDelta({ type: 'turn.upsert', turn: { ...plain(s.turns.get(a)!), status: 'held' } });
+		flushSync();
+		expect(reader.runs).toBe(2);
+		reader.stop();
+	});
+
+	test('a view of a row that is gone is null', () => {
+		const s = loaded('theo');
+		const id = s.lineOrder[0]!;
+		s.applyDelta({ type: 'turn.remove', id });
+		expect(s.turnView(id)).toBeNull();
+		expect(s.personView('nobody')).toBeNull();
+	});
+});
+
+describe('song pruning (DL-BLD-27)', () => {
+	const turnOf = (s: Store, id: string) => plain(s.turns.get(id)!);
+
+	test('a removed line entry drops its song; a song another turn still uses stays', () => {
+		const s = loaded('theo');
+		const [first, second, third] = s.lineOrder as [string, string, string];
+		const gone = s.turns.get(first)!.songId;
+		const shared = s.turns.get(second)!.songId;
+		s.applyDeltas([{ type: 'turn.upsert', turn: { ...turnOf(s, third), songId: shared } }]);
+		s.applyDeltas([
+			{ type: 'turn.remove', id: first },
+			{ type: 'turn.remove', id: second }
+		]);
+		expect(s.songs.has(gone)).toBe(false);
+		expect(s.songs.has(shared)).toBe(true);
+	});
+
+	test('the song on stage stays after its turn leaves the line, and goes when the next one starts', () => {
+		const s = loaded('arrive');
+		const onStage = s.now!.songId;
+		const next = turnOf(s, s.lineOrder[0]!);
+		s.applyDeltas([
+			{ type: 'playback', now: { ...plain(s.now!), turnId: next.id, singer: next.singer, songId: next.songId } },
+			{ type: 'turn.remove', id: next.id }
+		]);
+		expect(s.songs.has(onStage)).toBe(false);
+		expect(s.songs.has(next.songId)).toBe(true);
+	});
+
+	test('a held shelf keeps its songs until it lets go', () => {
+		const s = loaded('theo');
+		const id = s.lineOrder[0]!;
+		const song = s.turns.get(id)!.songId;
+		const release = s.hold([song]);
+		s.applyDelta({ type: 'turn.remove', id });
+		expect(s.songs.has(song)).toBe(true);
+		release();
+		expect(s.songs.has(song)).toBe(false);
+	});
+
+	test('the song map stays bounded over 3 songs in a row', () => {
+		const s = loaded('arrive');
+		const sizes: number[] = [];
+		for (let i = 0; i < 3; i++) {
+			const next = turnOf(s, s.lineOrder[0]!);
+			const fresh = { ...plain(s.songs.get(next.songId)!), id: `new-${i}`, title: `New ${i}` };
+			const added = { ...next, id: `turn-new-${i}`, songId: fresh.id };
+			s.applyDeltas([
+				{ type: 'playback', now: { ...plain(s.now!), turnId: next.id, singer: next.singer, songId: next.songId } },
+				{ type: 'turn.remove', id: next.id },
+				{ type: 'song.upsert', song: fresh },
+				{ type: 'turn.upsert', turn: added },
+				{ type: 'line.order', ids: [...s.lineOrder.filter((id) => id !== next.id), added.id] }
+			]);
+			sizes.push(s.songs.size);
+			expect(s.songs.size).toBe(new Set([...s.turns.values()].map((t) => t.songId).concat(s.now!.songId)).size);
+		}
+		expect(Math.max(...sizes)).toBe(Math.min(...sizes));
 	});
 });
