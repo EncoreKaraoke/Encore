@@ -16,6 +16,7 @@ import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { createSigner } from '$lib/server/signed-token';
 import { playlistItems } from '$lib/server/db/schema';
 import { addAll } from '$lib/server/playlists/add-all';
+import { bansOf } from '$lib/server/banned';
 import { serverHub } from '$lib/server/app';
 import { handleQueueCommand, PICK_LIMIT_REFUSAL } from '$lib/server/realtime/hub';
 import { runLineCmd, type LineOp } from '$lib/server/realtime/line-cmd';
@@ -207,6 +208,24 @@ test('AC1: the preview counts match the fixture: ready, unmade, cant (and gone),
 	const { theo, id } = await fixture(app);
 	const r = await json(await preview(theo.sessionToken, id));
 	expect(r).toEqual({ ok: true, data: { ready: 1, needPrep: 2, cantMake: 2, already: 1, dontFit: 0 } });
+});
+
+test('D-49: Add all skips a banned song and counts it in cantMake; every other song is added', async () => {
+	const app = installApp();
+	const { theo, id } = await fixture(app);
+	expect(bansOf(app as unknown as EncoreApp).add('Song ready1', 'Artist ready1', T0).ok).toBe(true);
+	expect((await json(await preview(theo.sessionToken, id))).data).toEqual({
+		ready: 0,
+		needPrep: 2,
+		cantMake: 3,
+		already: 1,
+		dontFit: 0
+	});
+	const row = app.playlists.get({ singerId: theo.id, personId: null }, id)!;
+	const asked: string[] = [];
+	const report = addAll(app as unknown as EncoreApp, row, theo.id, (m) => (asked.push(m), `turn-${m}`));
+	expect(asked).toEqual(['unmade1', 'unmade2']);
+	expect(report).toMatchObject({ cantMake: 3, added: ['turn-unmade1', 'turn-unmade2'] });
 });
 
 test('AC2: Add all never exceeds the pick limit and reports dontFit; it adds only what fits, in list order', async () => {

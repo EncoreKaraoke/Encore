@@ -46,6 +46,21 @@ export class SettingsRepository {
 		return next;
 	}
 
+	/** D-49's two JSON columns as stored, unparsed: `server/banned.ts` reads and judges them. */
+	getBanColumns(): { bannedSongs: string | null; shamePhrases: string | null } {
+		const row = this.db.select().from(globalSettings).where(eq(globalSettings.id, SINGLETON)).all()[0];
+		return { bannedSongs: row?.bannedSongs ?? null, shamePhrases: row?.shamePhrases ?? null };
+	}
+
+	/** Writes one of D-49's columns on the singleton row, edited in place (DL-OWN-02). */
+	setBanColumn(column: 'bannedSongs' | 'shamePhrases', json: string | null): void {
+		this.db
+			.insert(globalSettings)
+			.values({ id: SINGLETON, ...this.getGlobal(), [column]: json })
+			.onConflictDoUpdate({ target: globalSettings.id, set: { [column]: json } })
+			.run();
+	}
+
 	getRoom(roomId: string): RoomSettings {
 		const row = this.db.select().from(roomSettings).where(eq(roomSettings.roomId, roomId)).all()[0];
 		if (!row) return { ...DEFAULT_ROOM_SETTINGS };

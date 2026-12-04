@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "70970a7a-849c-459e-a3e2-6cafa2fce539",
+  "id": "11fba2b2-c96c-426c-86c5-7444d9db0154",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -214,6 +214,20 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "banned_songs": {
+          "name": "banned_songs",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "shame_phrases": {
+          "name": "shame_phrases",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {},

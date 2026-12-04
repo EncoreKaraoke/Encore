@@ -6,6 +6,7 @@ import type { WorkerCatalogue } from './core/events';
 import type { ReactionKind } from './ops';
 import type { HostState, MyHostInvite, PersonRef, RoomControl } from './roles';
 import type { RoomSettings } from './settings';
+import type { BanShame } from './banned';
 
 export type { RoomSettings, TvLyricsSettings, TvOnScreenSettings } from './settings';
 
@@ -24,6 +25,9 @@ export interface Song {
 	state: SongState;
 	duet: boolean;
 	hasGuide: boolean;
+	/** D-49, in search results and SongDetail only: absent is not banned. */
+	banned?: true;
+	shame?: BanShame;
 }
 
 export interface Person {

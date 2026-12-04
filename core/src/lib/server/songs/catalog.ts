@@ -47,10 +47,13 @@ export function callerOf(
 /** The library as guests may add from it: no song being deleted. */
 const library = (app: EncoreApp): Media[] => [...app.mediaById.values()].filter((m) => !app.pendingDeletes.has(m.id));
 
-/** A song as the room sees it now: still to be made is `held` while nothing can make it (D-12). */
+/** A song as the room sees it now: still to be made is `held` while nothing can make it (D-12), and a banned one says
+ *  so (D-49), in its place: only the phone decides what to draw. */
 function songIn(app: EncoreApp, m: Media): Song {
 	const s = songOf(m);
-	return s.state === 'prep' && !app.workerHub.canMake() ? { ...s, state: 'held' } : s;
+	const song: Song = s.state === 'prep' && !app.workerHub.canMake() ? { ...s, state: 'held' } : s;
+	const shame = app.bans?.shameOf(m);
+	return shame ? { ...song, banned: true, shame } : song;
 }
 
 /** `part=library`: today's matching (a case-insensitive substring of title or artist), `ready` first by plays. */
@@ -168,13 +171,19 @@ export function songDetail(app: EncoreApp, caller: Caller, mediaId: string): Son
 }
 
 /** `GET /api/room/surprise`: one ready song, uniformly at random, that is not on stage, not in the line, not sung
- *  tonight and not `not`. Null when fewer than 3 qualify. shortcut: banned songs (D-49) are not excluded yet. */
+ *  tonight, not banned (D-49) and not `not`. Null when fewer than 3 qualify. */
 export function surprise(app: EncoreApp, caller: Caller, not: string | null, random: () => number): Song | null {
 	const { line } = lineOf(app, caller.singerId);
 	const night = app.nights.currentNight(app.activeRoomId, app.now());
 	const sung = new Set(night ? app.nights.nightSongs(night) : []);
 	const pool = library(app).filter(
-		(m) => isPlayable(m) && !line.has(m.id) && !sung.has(m.id) && m.id !== not && songIn(app, m).state === 'ready'
+		(m) =>
+			isPlayable(m) &&
+			!line.has(m.id) &&
+			!sung.has(m.id) &&
+			m.id !== not &&
+			!app.bans?.shameOf(m) &&
+			songIn(app, m).state === 'ready'
 	);
 	if (pool.length < SURPRISE_MIN) return null;
 	return songIn(app, pool[Math.floor(random() * pool.length)]!);

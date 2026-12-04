@@ -14,6 +14,7 @@ import { openDb, defaultDbPath, dataDir, type DB } from './db/index';
 import { runMigrations, hydrate } from './db/migrate';
 import { entryOfRow, sqlitePersistence } from './state/persistence';
 import { SettingsRepository } from './state/settings-repository';
+import { BanList } from './banned';
 import { LocalLibrary, rememberedProbe, scanLibrary } from './media/local';
 import { ffmpegMediaProbe } from './media/duration';
 import { YouTubeResolver } from './media/youtube';
@@ -136,6 +137,9 @@ export interface EncoreApp {
 	/** The served room's setup checks (D-13), kept built for every snapshot. */
 	checks: RoomChecks;
 	settings: SettingsRepository;
+	/** D-49: the built-in ban, the admin's bans and the headline pool (`banned.ts`). OPTIONAL: an app a test builds by
+	 *  hand has none, which reads as nothing banned; `createApp` always sets it. */
+	bans?: BanList;
 	reaper: JobReaper;
 	workers: WorkerRegistry;
 	/** Every worker that has said hello (D-15 B1), online or not. */
@@ -784,6 +788,7 @@ export function getApp(): EncoreApp {
 		signer: createSigner(),
 		checks: new RoomChecks(db),
 		settings,
+		bans: new BanList(settings),
 		reaper,
 		workers,
 		savedWorkers,
@@ -995,6 +1000,10 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		onKeyChanged: (entryId) => app.nights.keyChanged(entryId),
 		onTurnEnded: (entry, end, endedWith) => recordTurn(app, entry, end, endedWith),
 		isDeleting: (mediaId) => app.pendingDeletes.has(mediaId),
+		bannedShame: (mediaId) => {
+			const m = app.mediaById.get(mediaId);
+			return m ? (app.bans?.shameOf(m) ?? null) : null;
+		},
 		actorSingerId: perFrame.actorSingerId,
 		// Read per call from the room's stored host (D-02), so a host who stopped is a guest from the next frame.
 		roomGate: (control) => roomGate(app, perFrame.actorSingerId, control),

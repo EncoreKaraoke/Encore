@@ -20,6 +20,7 @@ import type { AuthoritativeState } from '../state/store';
 import type { PersonRef, RoomControl } from '../../contract/roles';
 import type { RoomNotice } from '../../contract/socket';
 import type { ErrorCode } from '../../contract/errors';
+import type { BanShame } from '../../contract/banned';
 import type { RoomGate } from '../rooms/room-gate';
 import { queueEntries } from '../db/schema';
 import { NOT_YOURS, entryPrefsRefusal, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
@@ -91,6 +92,8 @@ export interface HubDeps {
 	onTurnEnded?: (entry: QueueEntry, end: TurnEnd, endedWith: { keyShift: number; guideLevel: number | null }) => void;
 	/** A song the host deleted that is waiting out its Undo window: an add of it is refused as gone. */
 	isDeleting?: (mediaId: string) => boolean;
+	/** D-49: whose card a banned song gets, or null; a turn never gets a banned song (`assertNotBanned`). */
+	bannedShame?: (mediaId: string) => BanShame | null;
 	/** Resolved from the session cookie at WS upgrade; `undefined` for a socket that never joined. `add`
 	 *  MUST carry THIS id, never one the client picks, or any socket could queue songs as anybody. */
 	actorSingerId?: string;
@@ -176,9 +179,26 @@ export function pickLimitRefusal(
 	return waiting >= limit ? PICK_LIMIT_REFUSAL : null;
 }
 
+/** D-49's refusal, `${SONG_BANNED}: builtin|custom`; the D-01 `reject` is `song_banned` with that as `detail.shame`. */
+export const SONG_BANNED = 'that song is banned';
+
+/** D-49's one guard, wherever a turn gets a song (`line.add`, `line.swap`, Add all through `line.add`). */
+export function assertNotBanned(deps: Pick<HubDeps, 'bannedShame'>, mediaId: string): string | null {
+	const shame = deps.bannedShame?.(mediaId);
+	return shame ? `${SONG_BANNED}: ${shame}` : null;
+}
+
+/** The ban's `detail.shame`, or null for any other refusal. */
+export function bannedShameOf(reason: string): BanShame | null {
+	if (!reason.startsWith(`${SONG_BANNED}: `)) return null;
+	const shame = reason.slice(SONG_BANNED.length + 2);
+	return shame === 'builtin' || shame === 'custom' ? shame : null;
+}
+
 /** The D-01 `reject` code for a hub refusal: the refusal strings are the old wire's, so the new one is read off them. */
 export function rejectCodeOf(reason: string): ErrorCode {
 	if (reason === LOCKED_REFUSAL) return 'locked';
+	if (bannedShameOf(reason)) return 'song_banned';
 	if (reason === PICK_LIMIT_REFUSAL) return 'pick_limit';
 	if (reason === 'join the room first') return 'not_joined';
 	if (reason === NOT_YOURS || reason === 'only the singer can skip this song') return 'not_yours';
@@ -243,6 +263,9 @@ function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: Hub
 		// (on-deck-ops.ts): nobody else may spend it or push the turn ahead of whoever is On deck (#1047 r2).
 		if (target.status === 'picking' && target.singerId !== deps.actorSingerId) return NOT_YOURS;
 		if (!deps.mediaById.has(op.mediaId)) return `unknown media: ${op.mediaId}`;
+		// Swapping TO a banned song is refused; away from one, or a Try again of the same song, is not (D-49).
+		const banned = op.mediaId === target.mediaId ? null : assertNotBanned(deps, op.mediaId);
+		if (banned) return banned;
 		// `applyOp` would no-op anyway; refused so the phone's optimistic copy is rolled back rather than kept.
 		if (!isWaiting(target)) return 'only a waiting turn can change song';
 		// REQUIRED and range-checked like a preset: absent would read as "keep the dead song's key" on apply.
@@ -305,6 +328,9 @@ export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | nul
 				(existing.singerId !== op.entry.singerId || existing.mediaId !== op.entry.mediaId || !isWaiting(existing))
 			)
 				return `entry id already taken: ${op.entry.id}`;
+			// A new turn only: one already in the line stays when its song is banned later (D-49).
+			const banned = existing ? null : assertNotBanned(deps, op.entry.mediaId);
+			if (banned) return banned;
 			// Only `status` reaches the queue verbatim from the client. `addedAt` is re-stamped from the
 			// room's monotonic nextAddedAt() at the seam below; `rotationSeq` is server-owned via applyOp.
 			if (!Number.isFinite(op.entry.addedAt)) return 'invalid addedAt';

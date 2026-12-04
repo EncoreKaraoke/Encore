@@ -24,6 +24,8 @@ export type ErrorCode =
 	| 'offline_worker'
 	| 'model_missing'
 	| 'starting'
+	/** D-49: a banned song can't be queued; `detail.shame` is `'builtin' | 'custom'`. 403, not retryable. */
+	| 'song_banned'
 	| 'internal';
 
 export interface ApiError {

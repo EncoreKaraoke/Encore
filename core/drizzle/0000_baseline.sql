@@ -31,7 +31,9 @@ CREATE TABLE `global_settings` (
 	`join_origin` text DEFAULT '' NOT NULL,
 	`max_processes_per_singer` integer DEFAULT 3 NOT NULL,
 	`max_phones` integer DEFAULT 20 NOT NULL,
-	`save_music_videos` integer DEFAULT false NOT NULL
+	`save_music_videos` integer DEFAULT false NOT NULL,
+	`banned_songs` text,
+	`shame_phrases` text
 );
 --> statement-breakpoint
 CREATE TABLE `held_completions` (
