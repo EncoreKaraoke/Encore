@@ -12,10 +12,10 @@
 	import type { TurnId, TurnView } from '$lib/party/types';
 	import { layout } from '$lib/client/layout.svelte';
 	import { ops } from '$lib/client/shell/session';
-	import { toast } from '$lib/components/enc/toast/toast';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import LineRow from '$lib/components/enc/line-row/LineRow.svelte';
+	import { openLocked } from '$lib/client/host/locked.svelte';
 	import TheLine from './TheLine.svelte';
 	import { heldEntryId } from '$lib/contract/queue/on-deck-hold';
 	import { canFor, canMine, everyoneIdsOf, isOut, mineIdsOf, mineSubOf, movedLine } from './line';
@@ -107,8 +107,7 @@
 	// shortcut: Discover is at /discover until its switch PR (#2010); the drawer's entry is replaced, so Back from
 	// Discover goes to the page under the drawer.
 	const findSong = () => void goto(resolve('/discover'), { replaceState: true });
-	// shortcut: C-24's sheet is #2051's; until then the locked note says why in a toast.
-	const onlocked = () => toast.fail(t.host.locked.body(lockedBy ?? t.singer.host));
+	const onlocked = () => openLocked('line');
 </script>
 
 <TheLine

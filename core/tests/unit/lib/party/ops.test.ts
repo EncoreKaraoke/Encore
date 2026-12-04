@@ -158,6 +158,34 @@ test('a reject `locked` rolls back and shows the C-24 copy, naming the host', ()
 	expect(h.toasts).toEqual([`fail:${en.host.locked.body('Alex')}`]);
 });
 
+test('C-24-AT-08: with a `locked` sink, a refused op rolls back and opens the sheet instead of the toast', () => {
+	const h = harness();
+	const seen: string[] = [];
+	const q = new OpQueue({
+		client: { send: () => true },
+		store: h.store,
+		sink: {
+			undo: () => {},
+			fail: (m) => void seen.push(`fail:${m}`),
+			saved: () => {},
+			locked: (op) => (seen.push(`locked:${op.op}`), op.op === 'line.move')
+		},
+		newId: () => 'op-x'
+	});
+	let applied = false;
+	q.run(
+		{ op: 'line.move', turnId: 't-theirs', toIndex: 0 },
+		{ apply: () => ((applied = true), () => (applied = false)) }
+	);
+	q.onFrame(reject('op-x', 'locked'));
+	expect(applied).toBe(false);
+	expect(seen).toEqual(['locked:line.move']);
+	// A control the sink can't name falls back to the toast.
+	q.run({ op: 'react', turnId: 't-theirs', kind: 'clap' });
+	q.onFrame(reject('op-x', 'locked'));
+	expect(seen.at(-1)).toStartWith('fail:');
+});
+
 test('AR-27: any other reject rolls back in the code’s own words, and an unknown code is Couldn’t save', () => {
 	const h = harness();
 	const a = h.q.run({ op: 'line.play-next', turnId: 't-theirs' })!;

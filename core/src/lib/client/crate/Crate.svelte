@@ -1,9 +1,8 @@
 <!-- G-08 Crate: one hand-made collection as a list with Add on every song. G-07's page with a by line in place of its
   sub line: the top row (Back, the crate's name, Search), the maker's chip, "made this crate for tonight" and Edit
   crate, All / Ready now, then the rows. Edit crate is the page's one room control (`crates`, D-02): locked, it keeps
-  its place with a lock; offline, it waits. Add is G-05's; a row's body opens G-10's sheet.
-  shortcut: Edit crate's lock opens the locked toast until C-24's sheet exists (as the drawer's controls do); Back with
-  no in-app entry goes to /discover until G-05's switch PR (#2010);
+  its place with a lock that opens C-24's sheet; offline, it waits. Add is G-05's; a row's body opens G-10's sheet.
+  shortcut: Back with no in-app entry goes to /discover until G-05's switch PR (#2010);
   a banned song's popup is G-06's; the tablet and wide layouts are phase 5. -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
@@ -17,6 +16,7 @@
 	import type { Song } from '$lib/contract';
 	import { ops } from '$lib/client/shell/session';
 	import { toast } from '$lib/components/enc/toast/toast';
+	import { openLocked } from '$lib/client/host/locked.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
@@ -162,7 +162,7 @@
 						type="button"
 						class="lnk lk"
 						aria-label={t.crate.editLocked(hostName)}
-						onclick={() => toast.fail(t.host.locked.body(hostName))}><Lock aria-hidden="true" />{t.crate.edit}</button
+						onclick={() => openLocked('crates')}><Lock aria-hidden="true" />{t.crate.edit}</button
 					>
 				{:else}
 					<button type="button" class="lnk" disabled aria-describedby={offId}>{t.crate.edit}</button>

@@ -19,6 +19,8 @@ export interface OpSink {
 	saved(message: string, o?: ToastLine): void;
 	/** It landed and its Undo is an op of the phone's own (an Add's is removing that turn): the toast with Undo. */
 	inverse?(message: string, run: () => void, o?: ToastLine): void;
+	/** C-24: a room control was locked under the op (a race). True when it opened the locked sheet instead of a toast. */
+	locked?(op: RoomOp): boolean;
 	/** D-49: the song is banned. The popup says so instead of any toast (G-06 §12); `songId` is the song it tried. */
 	banned?(shame: BanShame, songId: string, title: string | undefined): void;
 }
@@ -276,6 +278,8 @@ export class OpQueue {
 			// AR-23: a removal whose turn is already gone (removed from the room, the night over) is dropped quietly.
 			if (code === 'not_found' || code === 'room_ended' || code === 'not_joined') return;
 		}
+		// C-24 §5 Refused: rolled back above, then the sheet for that control (D-02 "the client shows C-24").
+		if (code === 'locked' && p.op && this.#sink.locked?.(p.op)) return;
 		this.#sink.fail(this.#copy(code));
 	}
 

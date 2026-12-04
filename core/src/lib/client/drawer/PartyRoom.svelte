@@ -7,7 +7,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { toast } from '$lib/components/enc/toast/toast';
+	import { openLocked } from '$lib/client/host/locked.svelte';
 	import { endNight as endNightOp } from '$lib/client/room/end-night';
 	import { closeRoomSheet, leaveDrawer, openRoomSheet, roomSheetTo } from '$lib/client/shell/history.svelte';
 	import { toFixOf } from '$lib/client/nowbar/from-party';
@@ -58,7 +58,7 @@
 		onback={closeRoomSheet}
 		onclose={closeRoomSheet}
 		onendnight={endNight}
-		onlocked={() => toast.fail(t.host.locked.body(hostName))}
+		onlocked={() => openLocked('night')}
 		onnavigate={navigate}
 		ontakehost={() => roomSheetTo('take-host')}
 	/>
