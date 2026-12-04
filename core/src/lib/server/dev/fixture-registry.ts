@@ -59,6 +59,8 @@ export const STATES = {
 	loading: 'loading',
 	/** S-08: `/removed` as the removed phone sees it, with the host (else Alex) as who did it. */
 	removed: 'removed',
+	/** G-03: `/join/{code}` as a phone the preview recognises (Sam, slot 2): Welcome back. */
+	returning: 'returning',
 	/** S-06: `/you` with the Leave confirm open; the page opens it on load, so the room is unchanged. */
 	'confirm-leave': 'confirm-leave',
 	/** G-02: `/join` with the plate a failed Find leaves, read by the page; the room is unchanged. */

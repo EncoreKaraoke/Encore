@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { clashOf, someoneElse, viewOf } from '$lib/client/join/name';
+import { clashOf, returnFallsToName, someoneElse, viewOf } from '$lib/client/join/name';
 
 // ENC-JOIN-101 (G-01 §1, §5, §6): the join screen's pure parts.
 
@@ -28,4 +28,11 @@ test('G-01 §6: "I’m someone else" adds " B" and still fits 16', () => {
 	expect(someoneElse('Priya')).toBe('Priya B');
 	expect(someoneElse('Bartholomew Okon')).toBe('Bartholomew Ok B');
 	expect(someoneElse('Bartholomew Okon').length).toBe(16);
+});
+
+test('G-03 §5: a refused device or a name taken tonight drops Welcome back to the name view; the rest do not', () => {
+	expect(returnFallsToName('not_joined')).toBe(true);
+	expect(returnFallsToName('duplicate')).toBe(true);
+	for (const code of ['room_full', 'code_expired', 'room_ended', 'rate_limited', 'internal', undefined])
+		expect(returnFallsToName(code)).toBe(false);
 });

@@ -10,6 +10,7 @@ import { buildFixture, parseFixtureRequest, reactionBursts, type FixtureRoom } f
 import { isOverrideKey } from './fixture-registry';
 import { markFixtureFault, markFixtureHold } from '$lib/server/fixture-fault';
 import { markFixtureRemoved } from '$lib/server/fixture-removed';
+import { markFixtureReturning } from '$lib/server/fixture-returning';
 
 export const FIXTURE_PATH = '/api/dev/fixture';
 
@@ -80,6 +81,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	}
 	if (!parsed.ok) return refuse(400, 'bad_request', { field: parsed.field });
 	if (!endpoint && parsed.value.states.includes('error')) markFixtureFault(event.locals);
+	if (!endpoint && parsed.value.states.includes('returning')) markFixtureReturning(event.locals);
 
 	const room = buildFixture(parsed.value, Date.now());
 	if (!endpoint && room.removed) markFixtureRemoved(event.locals, room.removed);
