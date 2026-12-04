@@ -1,3 +1,4 @@
-/* app.css for the phone routes, plus the glows /tv must not load (DS-23). */
+/* app.css for the phone routes, plus the glows /tv must not load (DS-23) and the phone's phase fade (AR-40). */
 @import './app.css';
 @import './lib/design/glow.css';
+@import './lib/design/phase.css';
