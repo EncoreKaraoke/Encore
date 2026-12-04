@@ -269,9 +269,10 @@ test('the < 30 s rule: a song with 2 min left stops at once', () => {
 	const { maya } = onStage(app, 80);
 	endNight(app as never, { singerId: maya.id }, () => {});
 	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: false, positionSec: 80 });
-	// An old phone's play or restart starts nothing while the night is ending.
-	handlePlayerCommand({ cmd: 'play' }, hub(app));
-	handlePlayerCommand({ cmd: 'restart', entryId: 'e-0' }, hub(app));
+	// An old phone's play or restart starts nothing while the night is ending: sent as the song's own singer, whom the
+	// transport would otherwise obey, so only the guard stops it.
+	handlePlayerCommand({ cmd: 'play' }, serverHub(app as never, maya.id));
+	handlePlayerCommand({ cmd: 'restart', entryId: 'e-0' }, serverHub(app as never, maya.id));
 	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: false, positionSec: 80 });
 });
 
