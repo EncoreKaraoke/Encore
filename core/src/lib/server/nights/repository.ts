@@ -1,9 +1,10 @@
 // Your night: each singer's own turns, grouped into nights, for their recap. See docs/SERVER.md#your-night.
 
-import { and, desc, eq, gte, inArray, isNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lt, lte, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { nightOptOuts, nights, performanceCheers, performances } from '../db/schema';
 import { ulid } from '../../contract';
+import { TONIGHT_NIGHT_ID } from '../../contract/nights';
 
 /** A room's night ends after this long with no turn; the next turn starts a new one. */
 export const NIGHT_GAP_MS = 6 * 3_600_000;
@@ -29,6 +30,8 @@ export interface Turn {
 	/** A joined duet's partner (D-07); absent for a solo. */
 	partnerSingerId?: string | null;
 	partnerPersonId?: string | null;
+	/** D-35 `nights.place`: the room's name, written when the night's first turn makes the row. */
+	place?: string | null;
 }
 
 export interface TurnCounts {
@@ -53,6 +56,21 @@ export interface NightSummary {
 }
 
 export type Performance = typeof performances.$inferSelect;
+export type Night = typeof nights.$inferSelect;
+
+/** D-35: a night whose rows of `owner` go when it ends instead of being kept: Delete history (tonight is kept for the
+ *  room's live recap) or Keep turned off mid-night. */
+interface Discard {
+	roomId: string;
+	nightId: string;
+	owner: HistoryOwner;
+	why: 'history' | 'keep';
+	/** Delete history: they had sung before tonight, so tonight's recap still does not count them a first (D-17). */
+	sangBefore?: boolean;
+	/** When the night was found ended. Kept for UNKEPT_HOLD_MS after, since the turn End the night stopped is written
+	 *  just after the close (`recordTurn` defers it), and the next settle drops it too. */
+	settledAt?: number;
+}
 
 /** A turn as the room's recap reads it (D-17): a kept row, or one held in memory for someone who opted out. */
 export interface RecapTurn {
@@ -100,6 +118,8 @@ export class NightLog {
 	/** By entry: the partner of a KEPT duet row who opted out, never written to the row (#2434), held so tonight's
 	 *  recap still counts them. Same in-memory rule as `#unkept`. */
 	#unkeptPartners = new Map<string, { partnerSingerId: string; partnerPersonId: string | null; endedAt: number }>();
+	/** shortcut: in memory, so a restart before the night ends keeps tonight's rows a Delete history meant to drop. */
+	#discards: Discard[] = [];
 	#version = 0;
 
 	constructor(db: DB) {
@@ -166,11 +186,21 @@ export class NightLog {
 				// The id the snapshot already named for this night, if it named one (`nightOf`).
 				nightId = this.#next.get(turn.roomId) ?? ulid(turn.startedAt);
 				this.#next.delete(turn.roomId);
+				// D-35: `tonight` is the route's, so a stored night never takes it.
+				if (nightId === TONIGHT_NIGHT_ID) nightId = ulid(turn.startedAt);
 				tx.insert(nights)
-					.values({ id: nightId, roomId: turn.roomId, startedAt: turn.startedAt, endedAt: turn.endedAt })
+					.values({
+						id: nightId,
+						roomId: turn.roomId,
+						startedAt: turn.startedAt,
+						endedAt: turn.endedAt,
+						cheersUnit: 'people',
+						place: turn.place ?? null
+					})
 					.run();
 			}
-			const row = { ...turn, keyChanges: counts.keyChanges, nightId };
+			const { place: _place, ...performed } = turn;
+			const row = { ...performed, keyChanges: counts.keyChanges, nightId };
 			const { id } = tx
 				.insert(performances)
 				.values({ id: ulid(turn.endedAt), ...row })
@@ -204,6 +234,130 @@ export class NightLog {
 		return owner.personId
 			? or(eq(performances.singerId, owner.singerId), eq(performances.personId, owner.personId))
 			: eq(performances.singerId, owner.singerId);
+	}
+
+	/** The owner's turns as the singer or a joined duet's partner (D-07): what D-35 counts as "your songs". */
+	#sings(owner: HistoryOwner) {
+		const asPartner = owner.personId
+			? or(eq(performances.partnerSingerId, owner.singerId), eq(performances.partnerPersonId, owner.personId))
+			: eq(performances.partnerSingerId, owner.singerId);
+		return or(this.#owns(owner), asPartner);
+	}
+
+	/** D-35: the owner's sung turns (DL-BLD-59) in their ENDED nights, with each night's row, oldest first. A night
+	 *  still going, or one a Delete history or Keep off will drop when it ends, is not in it. */
+	historyOf(owner: HistoryOwner, now: number, nightId?: string): { p: Performance; n: Night }[] {
+		this.#settle(now);
+		return this.#db
+			.select({ p: performances, n: nights })
+			.from(performances)
+			.innerJoin(nights, eq(nights.id, performances.nightId))
+			.where(and(this.#sings(owner), this.#sung(), nightId === undefined ? undefined : eq(nights.id, nightId)))
+			.orderBy(performances.startedAt)
+			.all()
+			.filter(({ n }) => this.#ended(n.roomId, n.id, now));
+	}
+
+	/** D-35 NightRecap's room-wide half: the most-sung song that night (the earliest first sung on a tie) and how many
+	 *  people sang, singers and joined partners alike, from every sung turn of the night, not only the caller's. */
+	nightTotals(nightId: string): { topMediaId: string | null; singers: number } {
+		const rows = this.#db
+			.select()
+			.from(performances)
+			.where(and(eq(performances.nightId, nightId), this.#sung()))
+			.orderBy(performances.startedAt)
+			.all();
+		const times = new Map<string, number>();
+		const people = new Set<string>();
+		for (const r of rows) {
+			times.set(r.mediaId, (times.get(r.mediaId) ?? 0) + 1);
+			people.add(r.personId ?? r.singerId);
+			if (r.partnerSingerId) people.add(r.partnerPersonId ?? r.partnerSingerId);
+		}
+		let topMediaId: string | null = null;
+		for (const [id, n] of times) if (topMediaId === null || n > times.get(topMediaId)!) topMediaId = id;
+		return { topMediaId, singers: people.size };
+	}
+
+	/** A night is over once it is not the room's current one, nor the id the room's next night will take. */
+	#ended(roomId: string, nightId: string, now: number): boolean {
+		const current = this.currentNight(roomId, now);
+		return current !== nightId && (current !== null || this.#next.get(roomId) !== nightId);
+	}
+
+	/** Drops what a discard marked, for each night that has ended since. */
+	#settle(now: number): void {
+		this.#discards = this.#discards.filter((d) => d.settledAt === undefined || d.settledAt > now - UNKEPT_HOLD_MS);
+		const due = this.#discards.filter((d) => this.#ended(d.roomId, d.nightId, now));
+		if (!due.length) return;
+		this.#db.transaction((tx) => {
+			for (const d of due) {
+				d.settledAt ??= now;
+				this.#dropNights(tx, d.owner, [d.nightId], now);
+			}
+		});
+	}
+
+	/** The owner's own rows in `nightIds` and their name on others' duets, then any of those nights left empty. A
+	 *  turn the recap still reads is held for it instead, unnamed, as Keep off holds it (D-17, OD-12). */
+	#dropNights(
+		tx: Pick<DB, 'delete' | 'update' | 'select' | 'selectDistinct'>,
+		owner: HistoryOwner,
+		nightIds: string[],
+		now: number
+	) {
+		if (!nightIds.length) return;
+		const inThem = inArray(performances.nightId, nightIds);
+		const recent = gte(performances.endedAt, now - UNKEPT_HOLD_MS);
+		for (const p of tx
+			.select()
+			.from(performances)
+			.where(and(inThem, this.#owns(owner), recent))
+			.all()) {
+			this.#unkept = this.#unkept.filter((t) => t.entryId !== p.entryId);
+			const { roomId, entryId, singerId, personId, partnerSingerId, partnerPersonId, mediaId } = p;
+			const { startedAt, endedAt, end, cheers } = p;
+			this.#unkept.push({
+				roomId,
+				entryId,
+				singerId,
+				personId,
+				partnerSingerId,
+				partnerPersonId,
+				mediaId,
+				startedAt,
+				endedAt,
+				end,
+				cheers,
+				unkept: true
+			});
+		}
+		this.#drop(tx, and(inThem, this.#owns(owner)));
+		const partner = owner.personId
+			? or(eq(performances.partnerSingerId, owner.singerId), eq(performances.partnerPersonId, owner.personId))
+			: eq(performances.partnerSingerId, owner.singerId);
+		for (const p of tx
+			.select()
+			.from(performances)
+			.where(and(inThem, partner, recent))
+			.all())
+			this.#holdPartner(p.entryId, p.partnerSingerId!, p.partnerPersonId, p.endedAt);
+		tx.update(performances).set({ partnerSingerId: null, partnerPersonId: null }).where(and(inThem, partner)).run();
+		const kept = new Set(
+			tx
+				.selectDistinct({ id: performances.nightId })
+				.from(performances)
+				.where(inThem)
+				.all()
+				.map((r) => r.id)
+		);
+		const empty = nightIds.filter((id) => !kept.has(id));
+		if (empty.length) tx.delete(nights).where(inArray(nights.id, empty)).run();
+	}
+
+	/** Nights whose rows of this person a discard will drop: already out of "You sang last time" (D-10). */
+	#discarded(personId: string): string[] {
+		return this.#discards.filter((d) => d.owner.personId === personId).map((d) => d.nightId);
 	}
 
 	/** The owner's nights, newest first. Times span the owner's own turns, so no one else's reach them. A turn that
@@ -367,6 +521,9 @@ export class NightLog {
 
 	/** Whether this singer, or the person they are kept as, sang a song (DL-BLD-59) that started before `before`. */
 	sangBefore(owner: HistoryOwner, before: number): boolean {
+		const same = (o: HistoryOwner) =>
+			o.singerId === owner.singerId || (!!owner.personId && o.personId === owner.personId);
+		if (this.#discards.some((d) => d.sangBefore && d.settledAt === undefined && same(d.owner))) return true;
 		return (
 			this.#db
 				.select({ id: performances.id })
@@ -440,6 +597,13 @@ export class NightLog {
 				.set({ endedAt: sql`max(${nights.endedAt}, ${at})` })
 				.where(eq(nights.id, id))
 				.run();
+		// What Delete history or Keep off kept only for tonight goes now (D-35).
+		this.#settle(at);
+	}
+
+	/** When End the night last closed this room's night (D-23), or null. */
+	closedAt(roomId: string): number | null {
+		return this.#closedAt.get(roomId) ?? null;
 	}
 
 	/** D-20 `RoomView.nightId`: the night still going, else the id the next one will take, so a night has one id from
@@ -490,7 +654,12 @@ export class NightLog {
 
 	/** D-10 you sang last time: a kept person's songs from their latest night other than `tonight`, in the order sung. */
 	lastNightSongs(personId: string, tonight: string | null): string[] {
-		const mine = and(eq(performances.personId, personId), this.#sung());
+		const gone = this.#discarded(personId);
+		const mine = and(
+			eq(performances.personId, personId),
+			this.#sung(),
+			gone.length ? notInArray(performances.nightId, gone) : undefined
+		);
 		const last = this.#db
 			.select({ nightId: performances.nightId })
 			.from(performances)
@@ -509,15 +678,32 @@ export class NightLog {
 			.map((r) => r.mediaId);
 	}
 
-	/** Delete my history: every row the owner can read. Returns how many went. */
-	deleteFor(owner: HistoryOwner): number {
-		const mine = (singer: string | null, person: string | null) =>
-			singer === owner.singerId || (!!owner.personId && person === owner.personId);
-		this.#unkept = this.#unkept.filter((t) => !mine(t.singerId, t.personId));
-		// Your part in someone else's duet, held in memory for tonight's recap (#2434), goes with your history.
-		for (const [id, p] of this.#unkeptPartners)
-			if (mine(p.partnerSingerId, p.partnerPersonId)) this.#unkeptPartners.delete(id);
-		return this.#db.transaction((tx) => this.#drop(tx, this.#owns(owner)));
+	/** D-35 Delete history: the owner's rows in ENDED nights, then the nights left with none, and their part in others'
+	 *  duets. Tonight in `roomId` stays, so the room's live recap (D-17) does not move; it is dropped when it ends, as
+	 *  with Keep off. Returns how many of the owner's nights went. */
+	deleteFor(owner: HistoryOwner, roomId: string, now: number): number {
+		this.#settle(now);
+		const nightId = this.nightOf(roomId, now);
+		const start = this.#db.select().from(nights).where(eq(nights.id, nightId)).get()?.startedAt ?? now;
+		this.#discard({ roomId, nightId, owner, why: 'history', sangBefore: this.sangBefore(owner, start) });
+		return this.#db.transaction((tx) => {
+			const ended = tx
+				.selectDistinct({ id: nights.id, roomId: nights.roomId })
+				.from(performances)
+				.innerJoin(nights, eq(nights.id, performances.nightId))
+				.where(this.#sings(owner))
+				.all()
+				.filter((n) => this.#ended(n.roomId, n.id, now))
+				.map((n) => n.id);
+			this.#dropNights(tx, owner, ended, now);
+			return ended.length;
+		});
+	}
+
+	#discard(d: Discard): void {
+		const same = (o: HistoryOwner) => o.singerId === d.owner.singerId && o.personId === d.owner.personId;
+		if (!this.#discards.some((x) => x.nightId === d.nightId && x.why === d.why && same(x.owner)))
+			this.#discards.push(d);
 	}
 
 	/** Keep me: tonight's turns so far become the person's, and so does "Don't keep my nights". */
@@ -572,13 +758,18 @@ export class NightLog {
 		return this.#db.select().from(nightOptOuts).where(inArray(nightOptOuts.subjectId, ids)).all().length === 0;
 	}
 
-	setRecording(subjects: string[], on: boolean, now: number): void {
+	/** `tonight`: the caller's room, whose night still going is then not written when it ends either (D-35); turning
+	 *  Keep back on before it ends keeps it again. */
+	setRecording(subjects: string[], on: boolean, now: number, tonight?: { roomId: string; owner: HistoryOwner }): void {
 		this.#version++;
 		this.#finished.clear();
+		this.#settle(now);
 		if (on) {
+			this.#discards = this.#discards.filter((d) => d.why !== 'keep' || !subjects.includes(d.owner.singerId));
 			this.#db.delete(nightOptOuts).where(inArray(nightOptOuts.subjectId, subjects)).run();
 			return;
 		}
+		if (tonight) this.#discard({ ...tonight, nightId: this.nightOf(tonight.roomId, now), why: 'keep' });
 		this.#db.transaction((tx) => {
 			for (const subjectId of subjects)
 				tx.insert(nightOptOuts).values({ subjectId, createdAt: now }).onConflictDoNothing().run();

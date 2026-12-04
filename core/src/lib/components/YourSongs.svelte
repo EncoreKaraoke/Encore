@@ -3,6 +3,8 @@
 	// docs/FRONTEND.md#the-sing-tab.
 	import { untrack, type ComponentProps } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { invalidate } from '$app/navigation';
+	import { page } from '$app/state';
 	import type { Media, QueueEntry } from '$lib/contract';
 	import { room } from '$lib/stores/room';
 	import SongRow from '$lib/components/SongRow.svelte';
@@ -10,7 +12,15 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import * as Empty from '$lib/components/ui/empty';
 	import Icon from '$lib/ui/Icon.svelte';
-	import { cachedYourSongs, loadYourSongs, yourSongBadges, type YourSong, type YourSongs } from '$lib/your-songs';
+	import {
+		YOUR_SONG_PREFS,
+		cachedYourSongs,
+		loadYourSongs,
+		yourSongBadges,
+		type YourSong,
+		type YourSongPrefs,
+		type YourSongs
+	} from '$lib/your-songs';
 
 	let {
 		meId,
@@ -33,12 +43,15 @@
 	let yours = $state<YourSongs | null>(untrack(() => cachedYourSongs(meId)));
 	function refresh() {
 		const id = meId;
-		void loadYourSongs(id).then((r) => {
-			// Dropped if the singer changed while it was in the air.
-			if (!r || meId !== id) return;
-			room.mergeMedia(r.songs.flatMap((s) => (s.media ? [s.media] : [])));
-			yours = r;
-		});
+		// shim: legacy-adapter — re-run the home page's load for each song's last key and guide (YourSongPrefs).
+		void invalidate(YOUR_SONG_PREFS)
+			.then(() => loadYourSongs(id, (page.data as { yourSongPrefs?: YourSongPrefs }).yourSongPrefs))
+			.then((r) => {
+				// Dropped if the singer changed while it was in the air.
+				if (!r || meId !== id) return;
+				room.mergeMedia(r.songs.flatMap((s) => (s.media ? [s.media] : [])));
+				yours = r;
+			});
 	}
 	$effect(() => {
 		void meId;

@@ -576,12 +576,13 @@ test('#2434: Keep me gives the held partner their person, still never on the row
 	expect(partnerCols(db)).toEqual([['e1', null, null]]);
 });
 
-test('#2434: Delete my history drops your held part in someone else’s duet', () => {
+test('#2434, D-35: Delete history keeps your held part in tonight’s duet, so the room’s recap does not move', () => {
 	const db = migratedDb();
 	const log = new NightLog(db);
 	log.setRecording(['ana', 'p-ana'], false, T0);
 	log.record(keptTurn('e1', T0), { keyChanges: 0, cheerers: new Map() });
 	expect(log.recapTurns('r1', T0)[0]).toMatchObject({ partnerSingerId: 'ana' });
-	log.deleteFor({ singerId: 'ana', personId: 'p-ana' });
-	expect(log.recapTurns('r1', T0)[0]).toMatchObject({ singerId: 'theo', partnerSingerId: null, partnerPersonId: null });
+	expect(log.deleteFor({ singerId: 'ana', personId: 'p-ana' }, 'r1', T0 + 1000)).toBe(0);
+	expect(log.recapTurns('r1', T0)[0]).toMatchObject({ singerId: 'theo', partnerSingerId: 'ana' });
+	expect(partnerCols(db)).toEqual([['e1', null, null]]);
 });

@@ -8,7 +8,7 @@
 // `role="alertdialog"` announces its description AT MOUNT and the description is not a live region, the screen-reader
 // path heard the zero on every single open — at any latency — and never heard the correction.
 
-/** Shape of GET /api/leave's success body: what a leave would remove, counted by the server. */
+/** What a leave would remove. D-35 deleted GET /api/leave; `legacyLeaveCost` counts it from the line the phone holds. */
 export interface LeaveCost {
 	/** How many entries `removableOnLeave` would delete. It EXCLUDES the playing entry, which is why `hasPlaying` is
 	 * a separate fact rather than part of this number. */

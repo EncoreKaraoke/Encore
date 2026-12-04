@@ -1,0 +1,38 @@
+// D-35 POST /api/room/leave {} -> ApiOk<{}>: Leave (G-37). Your queued turns go, a duet you were partner to goes solo,
+// hosting ends with you, your song on stage ends, and the session and its sockets close. Idempotent: a cookie whose
+// session already ended is ok. After End the night closed your night it is 410 `room_ended`.
+import type { RequestHandler } from '@sveltejs/kit';
+import { isHttpError } from '@sveltejs/kit';
+import { isEmptyRequest } from '$lib/contract/nights';
+import { getApp } from '$lib/server/app';
+import { apiFail, apiOk } from '$lib/server/http/api';
+import { BAD, readBody, takeWrite } from '$lib/server/nights/http';
+import { BUCKET_REFILL_MS } from '$lib/server/people/accounts';
+import { leaveRoom, nightEndedFor } from '$lib/server/singers/leave';
+import { SESSION_COOKIE } from '$lib/server/singers/repository';
+
+export const POST: RequestHandler = async ({ cookies, request }) => {
+	try {
+		const app = getApp();
+		const token = cookies.get(SESSION_COOKIE);
+		if (!token) return apiFail(401, 'not_joined');
+		const body = await readBody(request);
+		if (body === BAD || !isEmptyRequest(body)) return apiFail(400, 'bad_request');
+		const me = app.singers.bySessionToken(token);
+		// Clear with the SAME path the join set, or the delete does not apply and a reload rehydrates them.
+		if (!me) {
+			cookies.delete(SESSION_COOKIE, { path: '/' });
+			return apiOk({});
+		}
+		if (!takeWrite(me.personId ?? me.id, app.now()))
+			return apiFail(429, 'rate_limited', true, { 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
+		if (nightEndedFor(app, me)) return apiFail(410, 'room_ended');
+		leaveRoom(app, me);
+		cookies.delete(SESSION_COOKIE, { path: '/' });
+		return apiOk({});
+	} catch (err) {
+		if (isHttpError(err)) throw err;
+		console.error(`[core] leave: ${(err as Error).name}`);
+		return apiFail(500, 'internal', true);
+	}
+};

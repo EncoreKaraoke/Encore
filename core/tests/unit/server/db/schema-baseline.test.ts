@@ -190,7 +190,9 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'search_log.q': 'text, not null, -',
 			'search_log.at': 'integer, not null, -'
 		}
-	}
+	},
+	// ENC-API-135: a night's cheer unit and its place. `nights_place_idx` is nights_room_idx (asserted below).
+	{ d: 'D-35', columns: { 'nights.cheers_unit': "text, not null, 'people'", 'nights.place': 'text, null, -' } }
 ];
 
 const dirs: string[] = [];
@@ -340,6 +342,22 @@ test('a db:reset database has exactly the tables and columns of the baseline, wi
 		for (const gone of row.deleted ?? [])
 			expect(gone.includes('.') ? actual.has(gone) : tables.has(gone), `${row.d} deletes ${gone}`).toBe(false);
 	}
+});
+
+test("D-35's nights_place_idx (room_id, ended_at) is the baseline's one index on those columns", () => {
+	const dir = tempDir();
+	expect(dbReset(dir).status).toBe(0);
+	const sqlite = new Database(join(dir, 'encore.sqlite'), { readonly: true });
+	const indexes = sqlite.query("SELECT name FROM pragma_index_list('nights') WHERE origin = 'c'").all() as {
+		name: string;
+	}[];
+	const cols = indexes.map(({ name }) => [
+		name,
+		(sqlite.query(`SELECT name FROM pragma_index_info('${name}')`).all() as { name: string }[]).map((c) => c.name)
+	]);
+	sqlite.close();
+	// 03 D-35: "drop it if nights_room_idx already covers it", so one index, never two on the same columns.
+	expect(cols).toEqual([['nights_room_idx', ['room_id', 'ended_at']]]);
 });
 
 test('the fixture database loads from the same baseline, and a fixture missing a column fails at load', () => {

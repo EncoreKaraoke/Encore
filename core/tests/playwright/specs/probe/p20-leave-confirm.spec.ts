@@ -11,17 +11,13 @@
 //      fire for it: fetch resolves, the navigation ran anyway, and a guest who was still a member landed on the
 //      Sing tab with nothing saying the leave had failed. A source guard can see the `res.ok` test; only a
 //      browser can see that the button comes back and that the second attempt actually leaves.
-//   2. The confirm never names a cost it has not been told. `leaveCost` is fetched when the dialog OPENS, and
-//      `?? 0` rendered the not-yet-answered null as a confident "You have no songs queued" over a real queue,
-//      with "Yes, leave" already tappable. The sentence itself is covered branch-by-branch in
-//      tests/unit/lib/leave-cost-sentence.test.ts and is NOT re-asserted here; what is asserted here is the
-//      WINDOW — that the neutral sentence is what a slow GET actually renders, and that the real count still
-//      lands behind it.
+//   2. The confirm never names a cost it has not been told. `?? 0` once rendered an unknown cost as a confident
+//      "You have no songs queued" over a real queue. D-35 deleted GET /api/leave: the old page now counts the cost
+//      from the line it holds (`legacyLeaveCost`), unknown until the socket's first line lands. The sentence
+//      itself is covered branch-by-branch in tests/unit/lib/leave-cost-sentence.test.ts; what is asserted here is
+//      that every open says the neutral line or the real count, and the real count lands.
 //
-// THE DELAY IS THE FIXTURE. On this box the round trip measures single-digit milliseconds, so the unknown
-// window is invisible without one — and a test that cannot see the window would pass on the broken tree, which
-// is worse than no test. The GET is held 3s by the route handler; the POST legs abort and 500 the same way the
-// reported repro did.
+// The POST legs abort and 500 the same way the reported repro did, on D-35's POST /api/room/leave.
 //
 // NO FAKE WORKER. The cost only needs an ENTRY, so the sparkle on an unprocessed song is enough: /api/process
 // enqueues it with nobody to run the job and the queue entry is `queued`, which `removableOnLeave` counts.
@@ -52,7 +48,8 @@ test('a failed leave states the failure and stays retryable', async ({ world }) 
 	// unroute-then-retry would also pass against a handler that fired no request at all.
 	let posts = 0;
 	let mode: 'abort' | 'refuse' | 'allow' = 'abort';
-	await phone.route('**/api/leave', async (route) => {
+	// The old page's Leave goes through legacyLeave to D-35's POST /api/room/leave.
+	await phone.route('**/api/room/leave', async (route) => {
 		if (route.request().method() !== 'POST') return route.continue();
 		posts++;
 		if (mode === 'abort') return route.abort('internetdisconnected');
@@ -83,7 +80,8 @@ test('a failed leave states the failure and stays retryable', async ({ world }) 
 	await phone.getByRole('button', { name: 'Yes, leave' }).click();
 	await expect(phone.locator(REFUSAL)).toHaveText('Could not leave the room — try again.');
 	expect(new URL(phone.url()).pathname).toBe('/settings/you');
-	const stillAMember = await phone.request.get('/api/leave');
+	// Membership probe: GET /api/me is 200 for a joined singer, 401 once they left (D-35 deleted GET /api/leave).
+	const stillAMember = await phone.request.get('/api/me');
 	expect(stillAMember.ok()).toBe(true);
 
 	// And the retry really re-asks, and really leaves.
@@ -91,7 +89,7 @@ test('a failed leave states the failure and stays retryable', async ({ world }) 
 	await phone.getByRole('button', { name: 'Yes, leave' }).click();
 	await expect.poll(() => new URL(phone.url()).pathname).toBe('/');
 	expect(posts).toBe(3);
-	expect((await phone.request.get('/api/leave')).status()).toBe(401);
+	expect((await phone.request.get('/api/me')).status()).toBe(401);
 
 	// The unhandled `TypeError: Failed to fetch` the unguarded await used to throw.
 	expect(errors).toEqual([]);
@@ -105,27 +103,28 @@ test('the confirm names no cost until the cost has answered', async ({ world }) 
 	await openBrowseFromHome(phone);
 	await phone.locator(SEL.search).fill('caroline');
 	await phone.locator(SEL.sing).first().click();
-	await expect.poll(async () => (await phone.request.get('/api/leave').then((r) => r.json())).queuedCount).toBe(1);
-
-	// Held 3s, because the real round trip here is milliseconds and the defect lives in the window.
-	await phone.route('**/api/leave', async (route) => {
-		if (route.request().method() === 'GET') await new Promise((r) => setTimeout(r, 3000));
-		return route.continue();
-	});
-
 	await phone.goto('/settings/you');
-	await openConfirm(phone);
 	const description = phone.locator('[data-slot="alert-dialog-description"]');
 
-	// THE WINDOW. Number-free while unknown — and never the confident zero, which is the sentence the `?? 0`
-	// produced over this exact queue.
-	await expect(description).toHaveText("Your queued songs are removed, and you'll need to rejoin to sing.");
-	// Enabled THROUGHOUT: disabling the only way out of the room while a GET is slow would be a worse defect
-	// than the one being fixed, and the pane's own "a failure cannot block" rule forbids it.
-	await expect(phone.getByRole('button', { name: 'Yes, leave' })).toBeEnabled();
-
-	// And the count still lands behind it, so the neutral copy is a window and not a replacement.
-	await expect(description).toHaveText("1 song removed. You'll need to rejoin to sing.");
+	// D-35 deleted GET /api/leave: `legacyLeaveCost` counts the cost from the line this phone holds, read when the
+	// confirm opens. Until the socket's first line lands it is unknown (null), so an open then is number-free, never
+	// the confident zero; once the line is in, the real count shows. Reopen until it has.
+	const NEUTRAL = "Your queued songs are removed, and you'll need to rejoin to sing.";
+	const COUNTED = "1 song removed. You'll need to rejoin to sing.";
+	const seen: string[] = [];
+	await expect
+		.poll(async () => {
+			await openConfirm(phone);
+			const text = ((await description.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+			seen.push(text);
+			// Enabled whichever it says: the only way out of the room never waits on the count.
+			await expect(phone.getByRole('button', { name: 'Yes, leave' })).toBeEnabled();
+			await stay(phone);
+			return text;
+		})
+		.toBe(COUNTED);
+	// Every open said one of the two, so no open stated a price it had not been told.
+	expect(seen.filter((t) => t !== NEUTRAL && t !== COUNTED)).toEqual([]);
 });
 
 // THE OPENING IS CENTRED ON EVERY FRAME, not only at rest. `encore-alert-in` once carried the centring

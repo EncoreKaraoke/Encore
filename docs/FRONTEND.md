@@ -1386,7 +1386,7 @@ has no spinner of its own (#1126). The zero-state speaks only for the text a sea
 text still waiting on the 150 ms debounce never reads "Nothing matches" (#1192).
 
 **Your songs (proposal 36) are the `Your songs` chip's list**: the songs you sang, as `SongRow flat` rows
-(`$lib/your-songs.ts`). Until the G-12..G-17 switch PRs the list is rebuilt on the phone from `/api/me/nights` through
+(`$lib/your-songs.ts`). Until the G-12..G-17 switch PRs the list is rebuilt on the phone from D-35's `/api/me/nights*` (tonight and your ended nights) through
 `legacyYourSongs` in `$lib/ws/legacy-adapter.ts`, because D-08 (ENC-API-040) deleted `/api/me/songs` and saves: no
 row is saved, no heart shows on a row, and there is no `Keep songs` chip (DL-BLD-53). Each row's chips say what is not
 zero (`yourSongBadges`, #1468): `−2`, a mic with `Low`, `×3`, each with its words ("2 keys down", "guide low", "sung 3
@@ -1959,7 +1959,7 @@ buttons this scope was fixed to remove, one of which did not save.
 Three `goto` sites survive, and each is a destination rather than an exit affordance. `leaveRoom`'s is `/` AND
 NEVER `closeTo`, whatever `?next=` says: the cookie is gone, so the landing page is the only honest destination and
 anywhere else 401s. It is the DESTINATION that is unconditional, not the navigation: the `goto` runs only once
-`POST /api/leave` has actually answered ok, because a leave that did not happen must not land a still-joined guest
+`POST /api/room/leave` (D-35, through `legacyLeave`) has actually answered ok, because a leave that did not happen must not land a still-joined guest
 on the landing page as though it had. The commit's two are resolved through `safeNextPath(page.url.searchParams.get('next'), '/')` — the same
 hardened allowlist `/` uses — and the You scope's back anchor reads the SAME expression, so the arrow and the
 button cannot disagree about where "done" is, which is the class of defect the dual-commit fix was about one level
@@ -1994,7 +1994,8 @@ Copying the keying here would key a statement to nothing.
 
 **THE CONFIRM STATES A PRICE, so it may not state one it has not been told.** `Leave the room` is the one guest
 action with no undo, and its dialog carries two separate statements. The first is the cost, built by
-`leaveCostBadge` and `leaveCostSentence` in `$lib/phrasing` from `GET /api/leave`: a KNOWN count is a badge
+`leaveCostBadge` and `leaveCostSentence` in `$lib/phrasing` from `legacyLeaveCost` (the line this phone holds,
+since D-35 deleted `GET /api/leave`): a KNOWN count is a badge
 ("3 songs" removed, #1468), and a count that has not arrived — in flight, or dead — gets no badge and the number-free line, because
 `null` is unknown and not zero. A `?? 0` there asserted the cheapest possible price for the irreversible action,
 permanently when the GET failed; and since `role="alertdialog"` announces its description AT MOUNT and that
@@ -2075,14 +2076,14 @@ so no phone route pays for it up front.
 Proposal 29, PR 3. The phone's half of [Your night](SERVER.md#your-night), and only ever the caller's own.
 
 - **Where.** The You scope has a "Your nights" card: each night, newest first, as "Wednesday, Nov 25 · 2 songs",
-  the **Keep my nights** switch with a lock (only you see them) (`PATCH /api/me/nights`), and **Delete my history** behind one confirm
-  (`DELETE /api/me/nights`). Each tap shows its outcome at once and rolls back with one line on a refusal, as Keep
+  the **Keep my nights** switch with a lock (only you see them) (`PUT /api/me/nights/keep`), and **Delete my history** behind one confirm
+  (`DELETE /api/me/history`, a kept phone's), both through `legacy-adapter.ts` until G-33/G-37. Each tap shows its outcome at once and rolls back with one line on a refusal, as Keep
   me does. A night opens `/settings/you/nights/:id`. The switch sends one PATCH at a time; a second tap while one
   is out is sent once it answers, so the last tap wins. After Delete my history, focus moves to the switch.
 - **Your year.** Above the list, once a night is in it: "Your 2026", "12 nights · 30 songs", and the most-sung title
-  with a ×4 badge from two times up (`year` from [GET /api/me/nights](SERVER.md#your-night)). "This year" is the phone's:
-  the load counts it in the zone this phone last sent (`encore_tz`), else the core's, and the page asks again with
-  `?tz=` only when the phone's zone differs, which after the first visit it no longer does. So around New Year
+  with a ×4 badge from two times up (`year` from the page's load, [Your night](SERVER.md#your-night)). "This year" is the phone's:
+  the load counts it in the zone this phone last sent (`encore_tz`), else the core's, and the page sends `?tz=` and
+  re-runs its load (`legacyPhoneZone`) only when the phone's zone differs, which after the first visit it no longer does. So around New Year
   the block does not appear or vanish after the first paint. Delete my history zeroes it with the list, and a
   refused one puts back the phone's numbers. Your own counts only, never beside anyone else's.
 - **The story.** A few slides in your colour, one fact each (`$lib/night-story.ts` decides which are true): the

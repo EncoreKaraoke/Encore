@@ -229,7 +229,7 @@ test('streakLine: ordinals, and nothing for one night alone', () => {
 	]);
 });
 
-test("the You tab's year is yours alone, the same as GET /api/me/nights in the core's zone", async () => {
+test("the You tab's year is yours alone, in the core's zone, and D-35's GET /api/me/nights carries none", async () => {
 	const app = installApp();
 	const theo = guest(app, 'Theo');
 	const maya = guest(app, 'Maya');
@@ -251,7 +251,7 @@ test("the You tab's year is yours alone, the same as GET /api/me/nights in the c
 		mostSung: { mediaId: 'm1', title: 'Mayday', times: 2 }
 	});
 	const api = await (await listNights(event('/api/me/nights', theo.cookies) as never)).json();
-	expect(api.year).toEqual(you.nights.year);
+	expect(api.data).not.toHaveProperty('year');
 });
 
 test("a phone's ?tz= is remembered, so the You tab's next load counts the year in its zone with nothing to swap (#1335)", async () => {
@@ -260,12 +260,14 @@ test("a phone's ?tz= is remembered, so the You tab's next load counts the year i
 	night(app, 'n1', T0);
 	turn(app, theo.singer.id, 'n1', 'm1', 'finished', 0);
 	const far = 'Pacific/Kiritimati';
-	const api = await (await listNights(event(`/api/me/nights?tz=${encodeURIComponent(far)}`, theo.cookies))).json();
+	// The old page's legacyPhoneZone: the zone is remembered, and the page's own load counts the year in it.
+	expect((await listNights(event(`/api/me/nights?tz=${encodeURIComponent(far)}`, theo.cookies))).status).toBe(200);
 	expect(theo.cookies.get(ZONE_COOKIE)).toBe(far);
-	const you = (await youLoad(event('/settings/you', theo.cookies))) as { nights: { year: unknown; zone: string } };
+	const you = (await youLoad(event('/settings/you', theo.cookies))) as {
+		nights: { year: { year: number }; zone: string };
+	};
 	expect(you.nights.zone).toBe(far);
-	expect(you.nights.year).toEqual(api.year);
-	expect((api.year as { year: number }).year).toBe(yearIn(T0, far).year);
+	expect(you.nights.year.year).toBe(yearIn(T0, far).year);
 
 	// A zone Intl does not know is neither remembered nor counted in.
 	const maya = guest(app, 'Maya');

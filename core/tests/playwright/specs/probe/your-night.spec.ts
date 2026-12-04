@@ -183,32 +183,43 @@ test('Theo’s night: his songs and cheers, his alone, saved as a picture and de
 		expect(theirs?.status()).toBe(404);
 		await expect(maya.locator('[data-slide]')).toHaveCount(0);
 
-		// Keep my nights, tapped twice fast: never two PATCHes at once, and the switch and the server agree after.
+		// Keep my nights, tapped twice fast: never two writes at once, and the switch and the server agree after.
+		// D-35: the old page's switch sends PUT /api/me/nights/keep { keep } through legacySetRecording.
 		await theo.goto('/settings/you');
 		let open = 0;
 		let overlapped = false;
+		const isKeep = (r: { method(): string; url(): string }) =>
+			r.method() === 'PUT' && r.url().endsWith('/api/me/nights/keep');
 		theo.on('request', (r) => {
-			if (r.method() !== 'PATCH' || !r.url().endsWith('/api/me/nights')) return;
+			if (!isKeep(r)) return;
 			if (++open > 1) overlapped = true;
 		});
 		theo.on('requestfinished', (r) => {
-			if (r.method() === 'PATCH' && r.url().endsWith('/api/me/nights')) open--;
+			if (isKeep(r)) open--;
 		});
 		const toggle = theo.locator('#nights').getByRole('switch');
 		await toggle.click();
 		await toggle.click();
 		await expect(toggle).toBeChecked();
-		await expect
-			.poll(async () => ((await (await theo.request.get('/api/me/nights')).json()) as { recording: boolean }).recording)
-			.toBe(true);
-		expect(overlapped, 'two PATCHes in flight at once').toBe(false);
+		const keepNow = async () =>
+			((await (await theo.request.get('/api/me/nights')).json()) as { data: { keep: boolean } }).data.keep;
+		await expect.poll(keepNow).toBe(true);
+		expect(overlapped, 'two keep writes in flight at once').toBe(false);
 
-		// Delete my history: gone from the list, focus on the switch, and the story is a 404 for Theo too.
+		// Delete my history is a kept phone's (D-35), so Theo keeps himself first (he has sung).
+		expect((await theo.request.post('/api/me/person')).ok()).toBe(true);
+		await theo.goto('/settings/you');
+		const deleted = theo.waitForResponse(
+			(r) => r.request().method() === 'DELETE' && r.url().endsWith('/api/me/history')
+		);
 		await theo.locator('#nights').getByRole('button', { name: 'Delete my history' }).click();
 		await theo.getByRole('button', { name: 'Yes, delete it' }).click();
+		expect((await deleted).ok()).toBe(true);
+		// Gone from the list, focus on the switch.
 		await expect(theo.locator('#nights')).toContainText('Sing a song and your night shows up here.');
 		await expect(toggle).toBeFocused();
-		expect((await theo.goto(storyUrl!))?.status()).toBe(404);
+		// Tonight's rows stay until the night ends, so the room's live recap does not move (D-35): the story still loads.
+		expect((await theo.goto(storyUrl!))?.status()).toBe(200);
 	} finally {
 		await worker.stop();
 	}

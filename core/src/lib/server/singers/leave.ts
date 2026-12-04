@@ -1,9 +1,10 @@
 // Leaving the room, on purpose: un-queues the leaver's songs (the same carve-out as tapping remove, not the grace timer's decision), forgets them immediately so their name returns to the pool, and the caller clears the session cookie so the phone lands back on /join rather than rehydrating as the same singer. Deliberately does NOT stop the music: a playing entry is left alone (yanking it out from under a watching room is worse than letting it finish; anyone can skip), and an in-flight process runs to completion, since its output is a durable, reusable library asset.
 
-import type { EncoreApp } from '../app';
+import { serverHub, type EncoreApp } from '../app';
 import type { QueueEntry, QueueOp, ServerEvent } from '../../contract';
 import { isTerminal } from '../../contract';
-import { emitNowPlaying } from '../realtime/player';
+import { emitNowPlaying, endStage } from '../realtime/player';
+import type { StoredSinger } from './repository';
 
 export interface LeaveResult {
 	/** Entry ids removed from the queue. */
@@ -83,4 +84,23 @@ export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
 	}
 
 	return { removed: doomed.map((e) => e.id), keptPlaying: playing?.id ?? null };
+}
+
+/** D-35: the night this singer joined was closed by End the night (D-23), so Leave answers `410 room_ended`. */
+export function nightEndedFor(app: EncoreApp, me: StoredSinger): boolean {
+	const closed = app.nights.closedAt(me.roomId);
+	return closed !== null && me.joinedAt < closed;
+}
+
+/** D-35 Leave (`POST /api/room/leave`): unlike a Remove, the leaver's own song on stage ends first, as End song does
+ *  (D-05), so the TV never holds a singer who has gone. Then doLeave, and the session ends on the SERVER: the token
+ *  stops resolving and every socket opened with it is closed. The device cookie is not touched (Join again). */
+export function leaveRoom(app: EncoreApp, me: StoredSinger): void {
+	const onStage = app.state.entries.find((e) => e.id === app.state.playback.currentEntryId);
+	if (onStage?.singerId === me.id) endStage(serverHub(app));
+	doLeave(app, me.id);
+	app.singers.endSession(me.id);
+	app.releaseSinger?.(me.id);
+	// Announced apart from the queue patches: a phone with no songs removed gets no patch to infer it from.
+	app.publish({ type: 'singer:left', singerId: me.id });
 }

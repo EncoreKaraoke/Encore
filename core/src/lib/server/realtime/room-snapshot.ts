@@ -126,7 +126,7 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		id: facts.roomId,
 		nightId: facts.nightId ?? '',
 		code: facts.code,
-		// shortcut: rooms have no name yet (ENC-API-133/135 add `rooms.name`).
+		// shortcut: rooms have no name yet (no 03 §3 item adds `rooms.name`; D-35's `nights.place` falls back to copy).
 		name: '',
 		phase: facts.phase?.phase ?? 'peak',
 		phaseSince: iso(facts.phase?.since ?? 0),

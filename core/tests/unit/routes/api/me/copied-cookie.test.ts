@@ -14,7 +14,8 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 import { keptCaller } from '$lib/server/people/keep';
 import { POST as joinPost } from '$routes/api/join/+server';
 import { joinBody } from '$test';
-import { GET as listNights, DELETE as deleteNights } from '$routes/api/me/nights/+server';
+import { GET as listNights } from '$routes/api/me/nights/+server';
+import { DELETE as deleteNights } from '$routes/api/me/history/+server';
 import { GET as listPlaylists, POST as createPlaylist } from '$routes/api/me/playlists/+server';
 import { DELETE as deletePlaylist } from '$routes/api/me/playlists/[id]/+server';
 import { GET as exportMine } from '$routes/api/me/export/+server';
@@ -126,7 +127,7 @@ test("a copied singer cookie, kept online, reaches none of the person's nights o
 	for (const res of [
 		await listNights(ev('GET', '/api/me/nights', thief)),
 		await listPlaylists(ev('GET', '/api/me/playlists', thief)),
-		await deleteNights(ev('DELETE', '/api/me/nights', thief)),
+		await deleteNights(ev('DELETE', '/api/me/history', thief)),
 		await deletePlaylist(ev('DELETE', `/api/me/playlists/${id}`, thief, undefined, { id })),
 		await exportMine(ev('GET', '/api/me/export', thief))
 	])

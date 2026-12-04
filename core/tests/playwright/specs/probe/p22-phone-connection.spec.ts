@@ -280,7 +280,7 @@ for (const start of ['/', '/settings']) {
 		// Leave from another tab: the same cookie jar, so the server ends the session and clears the cookie. The
 		// server then closes this page's socket too (proposal 20), and the phone asks /api/me at once. Before #996 the
 		// socket came back as a spectator instead: green, dock up, every tap refused.
-		expect((await phone.context().request.post('/api/leave')).status()).toBe(200);
+		expect((await phone.context().request.post('/api/room/leave')).status()).toBe(200);
 		await expect(phone.getByText('Signed out', { exact: true })).toBeVisible({
 			timeout: 15_000
 		});

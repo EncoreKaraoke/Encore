@@ -174,6 +174,9 @@ test('Theo’s streak on his cover and his year on the You tab, his alone, in hi
 			await far.close();
 		}
 
+		// Delete my history is a kept phone's (D-35): Theo keeps himself, so the phones below carry his device cookie.
+		expect((await theo.request.post('/api/me/person')).ok()).toBe(true);
+
 		// A refused Delete my history rolls back to the PHONE's year, even when its `?tz=` answer came in while the
 		// delete was out. A fresh phone in Kiritimati, so the zone is not remembered yet and the answer is needed.
 		const refused = await browser.newContext({
@@ -183,37 +186,39 @@ test('Theo’s streak on his cover and his year on the You tab, his alone, in hi
 		});
 		try {
 			await refused.addCookies((await theo.context().cookies()).filter((c) => c.name !== 'encore_tz'));
-			// The page's `?tz=` handler runs in a microtask once the body is parsed, so a task queued after the parse
-			// runs after it. That task raises a flag the DELETE waits on: the refusal then always lands AFTER the page
-			// has handled (and, with the delete out, set aside) the phone's answer, the order the fix exists for.
-			// Without it the answer could land after the refusal, find the list back and apply anyway, fix or not.
+			// D-35: the old page tells core its zone with `?tz=` (legacyPhoneZone), then re-runs its own load
+			// (`__data.json`) to read the year. Once that reload's body has fully arrived, a flag goes up a little after
+			// it, and the DELETE waits on it: the refusal then lands AFTER the page has handled (and, with the delete out,
+			// set aside) the phone's year, the order the fix exists for. Without it the year could land after the
+			// refusal, find the list back and apply anyway, fix or not. SvelteKit reads that body as a STREAM, not with
+			// json()/text(), so the flag waits on a clone read to its end (tee'd, so the page's copy is done too).
 			await refused.addInitScript(() => {
 				const fetch0 = window.fetch;
 				window.fetch = (async (...args: Parameters<typeof fetch>) => {
 					const res = await fetch0(...args);
-					if (String(args[0]).includes('/api/me/nights?tz=')) {
-						const json0 = res.json.bind(res);
-						res.json = async () => {
-							const body = await json0();
-							setTimeout(() => ((window as unknown as { tzHandled: boolean }).tzHandled = true));
-							return body;
-						};
-					}
+					if (String(args[0]).includes('__data.json'))
+						void res
+							.clone()
+							.text()
+							.then(() => setTimeout(() => ((window as unknown as { tzHandled: boolean }).tzHandled = true), 100));
 					return res;
 				}) as typeof fetch;
 			});
 			const page = await refused.newPage();
 			let deleting!: () => void;
 			const deleteSent = new Promise<void>((r) => (deleting = r));
+			// Delete my history is D-35's DELETE /api/me/history, through legacyDeleteHistory.
 			await page.route(
-				(u) => u.pathname === '/api/me/nights',
+				(u) => u.pathname === '/api/me/history',
 				async (route) => {
-					if (route.request().method() === 'DELETE') {
-						deleting();
-						await page.waitForFunction(() => (window as unknown as { tzHandled?: boolean }).tzHandled === true);
-						return route.fulfill({ status: 500, body: '{}' });
-					}
-					if (!route.request().url().includes('tz=')) return route.continue();
+					deleting();
+					await page.waitForFunction(() => (window as unknown as { tzHandled?: boolean }).tzHandled === true);
+					return route.fulfill({ status: 500, body: '{}' });
+				}
+			);
+			await page.route(
+				(u) => u.pathname === '/api/me/nights' && u.searchParams.has('tz'),
+				async (route) => {
 					await deleteSent;
 					await route.fulfill({ response: await route.fetch() });
 				}
@@ -233,12 +238,14 @@ test('Theo’s streak on his cover and his year on the You tab, his alone, in hi
 		await maya.goto('/settings/you');
 		await expect(maya.locator('#nights')).toContainText('Sing a song and your night shows up here.');
 		await expect(maya.locator('#your-year')).toHaveCount(0);
+		// D-35's list carries no year: none of hers, and Theo's nowhere.
 		const api = (await maya.request.get('/api/me/nights').then((r) => r.json())) as {
-			year: { nights: number; songs: number; mostSung: unknown };
+			data: { count: number; nights: unknown[] };
 		};
-		expect(api.year).toMatchObject({ nights: 0, songs: 0, mostSung: null });
+		expect(api.data).toMatchObject({ count: 0, nights: [] });
+		expect(api.data).not.toHaveProperty('year');
 
-		// Delete my history takes the year with the list.
+		// Delete my history takes the year with the list (Theo is kept, above).
 		await theo.goto('/settings/you');
 		await card.getByRole('button', { name: 'Delete my history' }).click();
 		await theo.getByRole('button', { name: 'Yes, delete it' }).click();

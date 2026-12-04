@@ -534,8 +534,15 @@ export const nights = sqliteTable(
 		id: text('id').primaryKey(),
 		roomId: text('room_id').notNull(),
 		startedAt: integer('started_at').notNull(),
-		endedAt: integer('ended_at').notNull()
+		endedAt: integer('ended_at').notNull(),
+		// D-35: the unit the night's cheers are in. Every row the baseline makes is 'people' (D-06).
+		cheersUnit: text('cheers_unit', { enum: ['people'] })
+			.notNull()
+			.default('people'),
+		// D-35: the room's name as it was that night, so a renamed or deleted room never rewrites history.
+		place: text('place')
 	},
+	// D-35's `nights_place_idx (room_id, ended_at)` is this index already, so it is not made twice (03 D-35).
 	(t) => ({ byRoom: index('nights_room_idx').on(t.roomId, t.endedAt) })
 );
 

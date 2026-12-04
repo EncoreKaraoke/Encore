@@ -34,7 +34,7 @@ async function makeHistory(world: World): Promise<void> {
 	await quick.stop();
 	// Left, not just closed: a closed phone reads `away` a minute later, and that tag landing mid-window moved the
 	// lobby's strip (#2411), which the CLS check below must not see.
-	expect((await theo.request.post('/api/leave')).ok()).toBe(true);
+	expect((await theo.request.post('/api/room/leave')).ok()).toBe(true);
 	await theo.close();
 }
 

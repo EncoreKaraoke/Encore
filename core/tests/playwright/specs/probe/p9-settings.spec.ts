@@ -746,7 +746,11 @@ test('no spelling of a mutating path lets another site, or a no-cors post, act w
 	const otherPort = `http://127.0.0.1:${Number(new URL(world.baseURL).port) + 1}`;
 	const ours = world.baseURL;
 	const routes: [string, string, string][] = [
-		['POST', '/api/leave', '{}'],
+		['POST', '/api/room/leave', '{}'],
+		['PUT', '/api/me/nights/keep', '{"keep":false}'],
+		// No body, like the `DELETE /api/admin/sessions` row: a bare chunked DELETE body is refused below the hooks.
+		['DELETE', '/api/me/session', ''],
+		['DELETE', '/api/me/history', ''],
 		['POST', '/api/admin/library/delete-media', '{"mediaId":"nope"}'],
 		['POST', '/api/admin/library/lyrics-reselect', '{"mediaId":"nope","text":"x"}'],
 		['POST', '/api/admin/library/lyrics-edit', '{"mediaId":"nope","rev":0,"lines":[{"text":"x"}]}'],
