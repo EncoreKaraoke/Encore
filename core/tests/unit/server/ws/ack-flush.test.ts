@@ -23,7 +23,7 @@ const { createRoomChannel } = await import('$lib/server/ws/room');
 const { createPhoneChannel } = await import('$lib/server/ws/phone');
 const { handlePlayerCommand } = await import('$lib/server/realtime/player');
 
-type Frame = { t?: string; legacy?: ServerEvent[] };
+type Frame = { t?: string; opId?: string; rev?: number; legacy?: ServerEvent[] };
 interface Phone {
 	client: WebSocket;
 	frames: { at: number; f: Frame }[];
@@ -171,4 +171,55 @@ test('the sender’s ack leaves in the same tick as its command; the other phone
 	expect(anaAt).toBeLessThan(COALESCE_MS / 2);
 	// Ben still batches: his frame waits the window (a little timer slack allowed).
 	expect(benAt).toBeGreaterThanOrEqual(COALESCE_MS - 20);
+});
+
+test('D-01 cmd: the sender gets the delta frame, then the ack, in the same tick; the other phone gets nothing yet', async () => {
+	const ana = phones.ana!;
+	const ben = phones.ben!;
+	// Ben sings; Ana, Ben and Ana's second wait. Ana moves her second to the front: a line change, no stage change.
+	const state = new AuthoritativeState();
+	const waiting = (id: string, who: 'ana' | 'ben', seq: number) => ({
+		id,
+		singerId: singers[who].id,
+		mediaId: 'm1',
+		status: 'queued' as const,
+		rotationSeq: seq,
+		addedAt: seq
+	});
+	state.hydrate(
+		[waiting('d0', 'ben', 0), waiting('d1', 'ana', 1), waiting('d2', 'ben', 2), waiting('d3', 'ana', 3)],
+		null
+	);
+	const deps: HubDeps = {
+		...room.depsFor(ana.server!),
+		state,
+		mediaById: new Map([['m1', media('m1')]]),
+		prepareAdd: undefined,
+		onEntryAdded: undefined,
+		recordAdd: undefined
+	};
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	expect(state.playback.currentEntryId).toBe('d0');
+	await Bun.sleep(COALESCE_MS + 150); // past any window the start opened
+	const [anaSent, benSent, anaSeen] = [ana.sent.length, ben.sent.length, ana.frames.length];
+	room.envelope(
+		ana.server!,
+		{ t: 'cmd', opId: 'op-ana-move', op: { op: 'line.move', turnId: 'd3', toIndex: 0 } },
+		deps
+	);
+	// Synchronously: Ana's frame and her ack have both left; Ben's frame still waits its window.
+	expect(ana.sent.length - anaSent).toBeGreaterThanOrEqual(2);
+	expect(ben.sent.length).toBe(benSent);
+
+	const deadline = Date.now() + 2_000;
+	const mine = () => ana.frames.slice(anaSeen).map((x) => x.f);
+	while (!mine().some((f) => f.t === 'ack' && f.opId === 'op-ana-move')) {
+		if (Date.now() > deadline) throw new Error('Ana never got her ack');
+		await Bun.sleep(5);
+	}
+	const ack = mine().findIndex((f) => f.t === 'ack' && f.opId === 'op-ana-move');
+	// The frame that holds the move (up to the ack's rev) lands before the ack unlocks the row.
+	const delta = mine().findIndex((f) => f.t === 'delta' && f.rev === mine()[ack]!.rev && acked(f, 'op-ana-move'));
+	expect(delta).toBeGreaterThanOrEqual(0);
+	expect(delta).toBeLessThan(ack);
 });
