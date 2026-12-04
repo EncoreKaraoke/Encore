@@ -5,6 +5,7 @@
 import { beforeNavigate, goto, pushState, replaceState } from '$app/navigation';
 import { page } from '$app/state';
 import { closeNewest } from '$lib/components/enc/sheet/back-hold';
+import { layout } from '$lib/client/layout.svelte';
 
 // These wrap SvelteKit's navigation for the screens: a caller passes a path it already resolved, and the drawer's
 // `/now` and `/line` are shallow URLs (their routes only serve a cold load, ColdDrawer), so they are written as is.
@@ -45,9 +46,25 @@ export function openSongSheet(id: string, replace = false): void {
 	else pushState(path, state);
 }
 
-/** AR-33: the drawer at its part, on phone and tablet; its URL is `/now` or `/line`, and Back closes it. */
+/** AR-33: the drawer at its part, on phone and tablet; its URL is `/now` or `/line`, and Back closes it. Wide it is
+ *  the side panel (ENC-WIDE-002): layout state, no history entry, so the page beside it keeps Back; asked again for
+ *  the part it shows, it closes. */
 export function openDrawer(at: 'song' | 'line'): void {
+	if (layout.size === 'wide') {
+		// Closing goes through `closePanel`, so a panel that came from a drawer entry gives that entry back too.
+		if (layout.panelOpen && layout.drawerAt === at) return closePanel();
+		layout.drawerAt = at;
+		layout.panelOpen = true;
+		return;
+	}
 	pushState(at === 'line' ? '/line' : '/now', { drawer: at });
+}
+
+/** Wide: close the side panel, and the drawer entry under it when it came from one (a cold `/now`, a resize with the
+ *  drawer up) and that entry is still the current one. */
+export function closePanel(): void {
+	layout.panelOpen = false;
+	if (page.state.drawer && !page.state.sheet) closeOverlay();
 }
 
 /** Close the open drawer or sheet by taking its entry back, so Forward cannot re-open it either. A drawer opened by a
@@ -67,6 +84,12 @@ export function openSheetCold(sheet: string): void {
 /** A sheet hands over to the drawer at its part, on the sheet's own entry (G-11's "Added · see the line"), so Back
  *  still returns to the page beneath. */
 export function sheetToDrawer(at: 'song' | 'line'): void {
+	if (layout.size === 'wide') {
+		// Wide: the sheet closes and the side panel opens beside the page, with no entry of its own.
+		layout.drawerAt = at;
+		layout.panelOpen = true;
+		return closeOverlay();
+	}
 	replaceState(at === 'line' ? '/line' : '/now', { drawer: at, ...(page.state.cold ? { cold: true } : {}) });
 }
 

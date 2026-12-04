@@ -62,7 +62,7 @@ test.describe('previewed', () => {
 		await shot(page, 'wide-1440x900');
 	});
 
-	test('the docked strip: along the page column from the rail’s edge, no handle, Line and controls opens the drawer', async ({
+	test('the docked strip: along the page column from the rail’s edge, no handle, Line and controls opens the panel', async ({
 		world
 	}) => {
 		const page = await world.openPhone('Cy');
@@ -80,10 +80,11 @@ test.describe('previewed', () => {
 			.first()
 			.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
 		expect(main.x + pad).toBeCloseTo(nav.width, 0);
-		// It opens the drawer where the pill would (C-DRW-01); the side panel replaces the sheet with C1b.
+		// It opens the drawer's parts where the pill would (C-DRW-01), in the side panel beside the page (C1b,
+		// side-panel.spec.ts), so the URL stays the page's.
 		await page.getByRole('button', { name: 'Line and controls' }).click();
-		await expect(page).toHaveURL(/\/now$/);
-		await expect(page.locator('[data-region="song-card"]')).toBeVisible();
+		await expect(page).toHaveURL(/\/discover$/);
+		await expect(page.locator('aside [data-region="song-card"]')).toBeVisible();
 	});
 
 	test('G-19-AT-06 (wide): with touch at 1280 a focused field hides the strip, and the rail stays', async ({

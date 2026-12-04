@@ -1,7 +1,7 @@
 <!-- C1b the drawer (02 C1b, C-DRW-01/02/04/06) on phone and tablet: BottomSheet (C9) snapping to 50 % and 88 % of the
   screen, dragged by the handle, never by the line, which scrolls. Its parts are the song card (C1c), The line and
   the room row (C1f), passed in by the screen. A PullUp from the Now bar's pill shows it under the finger (C-SHT-05).
-  shortcut: on wide it is still the sheet; the side panel <aside> is ENC-WIDE-002. -->
+  Wide, the layout shows `SidePanel` with the same parts instead (ENC-WIDE-002). -->
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { SNAPS, snapFor } from './snaps';
