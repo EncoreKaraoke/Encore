@@ -1852,8 +1852,8 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
 ### Crates
 
 03 D-09 (ENC-API-045, ENC-API-046). Crates are the room's own song lists. They belong to the box and are scoped by
-`room_id`, so they outlast a night. `src/lib/server/crates/` owns them. `?all=1`, `add-many`, spending an item `undo`
-and `cratesRev` are D-42's (ENC-API-142).
+`room_id`, so they outlast a night. `src/lib/server/crates/` owns them. D-42 (ENC-API-142) adds the crate editor's
+`?all=1`, `add-many`, the item `undo` and `cratesRev`.
 
 - **Two tables.** `crates` (room, name, an optional phase, hidden, position, who made it, times, `deleted_at`) and
   `crate_items` (crate, `media_id`, position, unique per crate and song). Every read skips a crate whose
@@ -1861,18 +1861,28 @@ and `cratesRev` are D-42's (ENC-API-142).
 - **Who sees which.** `GET /api/room/crates` is Discover's list: crates that are not hidden and have at least 3
   songs that are not `cant`. `?for=feature` is H-10's sheet: every non-hidden crate, for a caller whose
   `canRoom('crates')` is yes; anyone else gets Discover's list. `GET …/{id}` answers `404` to a caller who may not
-  edit crates when the crate is hidden or under 3 ready, so G-08 shows S-03.
+  edit crates when the crate is hidden or under 3 ready, so G-08 shows S-03. `?all=1` is C-12's list: every crate,
+  hidden and under 3 ready too, featured first then the room's order, for any joined person (read-only when `crates`
+  is locked).
 - **Writes.** `POST`, `PATCH …/{id}` (`name`, `phase`, `hidden`, `order`), `DELETE …/{id}`, `POST …/{id}/restore`
-  and `PUT …/{id}/items` (`add`, `remove`, `move`) need `canRoom('crates')`. A locked caller gets `403 locked` naming
+  and `PUT …/{id}/items` (`add`, `add-many`, `remove`, `move`, `undo`) need `canRoom('crates')`. `add-many` (1–50
+  ids) appends in the given order, skipping a song already in the crate or not in the library: the answer's `items`
+  is the truth. A locked caller gets `403 locked` naming
   the host, and nobody joined gets `401 not_joined`. A name is 1–24 UTF-16 code units, as for playlists. A second
   `add` of the same song is `409 duplicate`. A `move` outside the list is `400`.
 - **Limits on creating.** With no host every guest may make crates, so creation alone is capped: 60 a minute per
   singer (`429 rate_limited`, `Retry-After: 60`) and 200 per room (`403 forbidden`, `detail.limit`), deleted crates
   counted until the daily sweep. Edits and reorders are not capped, so an editor can sort a crate item by item.
 - **Undo.** `DELETE` answers `{ undo }`, a [signed token](#signed-tokens) that brings the crate back, with its items
-  and its place, within 10 s, and tells the room with `notice.crate` (`what: 'delete'`). Each item op answers the
-  list and an `undo` for its inverse, which D-42's `{ op: 'undo' }` spends. The daily sweep deletes crates deleted
-  over a day ago.
+  and its place, within 10 s, and tells the room with `notice.crate` (`what: 'delete'`). The token also brings back
+  its featured state, when it was the featured crate and nothing else has been featured since. Each item op answers
+  the list and an `undo` for its inverse (`add`/`add-many` → take those items out, `remove` → the song back at its
+  index, `move` → back to its index), spent once by `{ op: 'undo', undo }` within 10 s against the list as it is now:
+  an item already gone stays gone, an index past the end is the end. A spent, expired, forged or another crate's token
+  is `410 undo_expired`. The answer carries a token that redoes it. The daily sweep deletes crates deleted over a day
+  ago.
+- **`cratesRev`** (`RoomView.cratesRev`). One integer per room, bumped by every crate write that succeeds and sent as
+  `room.patch { cratesRev }`, so another phone's open C-12/C-13 refetches. In memory: a restart starts again at 0.
 - **The featured crate** (`crates/featured.ts`, DL-BLD-56). One at a time, in `rooms.featured_crate_id`, first in
   every list and `featured: true`. `PUT /api/room/featured-crate { crateId }` features one by hand (not a hidden
   one: `400`, `detail.reason: 'hidden'`, since guests' Discover never shows it) or stops with `null`; it needs `canRoom('crates')`, records the singer in `featured_by`, and sends

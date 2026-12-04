@@ -7,6 +7,7 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { asJoined } from '$lib/server/crates/http';
 import {
+	allCrates,
 	createRefusal,
 	cratesFor,
 	isPhase,
@@ -18,6 +19,9 @@ import { playlistName } from '$lib/server/playlists/service';
 
 export const GET: RequestHandler = (event) =>
 	asJoined(event, 'read', (app, _singerId, canEdit) => {
+		// D-42 C-12: `?all=1` is every crate, hidden and under 3 ready too, for any joined person (read-only when
+		// `crates` is locked), featured first then the room's order.
+		if (event.url.searchParams.get('all') === '1') return apiOk(allCrates(roomCrates(app)));
 		const mode = event.url.searchParams.get('for') ?? 'browse';
 		if (mode !== 'browse' && mode !== 'feature') return apiFail(400, 'bad_request');
 		return apiOk(cratesFor(roomCrates(app), mode, canEdit));
