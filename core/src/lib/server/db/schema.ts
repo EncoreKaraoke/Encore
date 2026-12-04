@@ -472,6 +472,8 @@ export const jobAttempts = sqliteTable(
 		threads: integer('threads'),
 		asrModel: text('asr_model'),
 		syncMode: text('sync_mode'),
+		// An align job's English bundle (D-15 B5): what was asked at assignment, then what the worker ran.
+		aligner: text('aligner'),
 		// Snapshotted song length, so every cost can be reported as a rate rather than raw seconds.
 		audioSec: integer('audio_sec'),
 		// The split the core's own clocks cannot see. One JSON column, not a table: nothing queries inside it.

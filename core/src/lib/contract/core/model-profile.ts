@@ -253,6 +253,8 @@ export interface ProcessSettings {
 	defaultFetcher: FetcherId;
 	asrModel: AsrModelId;
 	syncMode: SyncModeId;
+	/** The English alignment bundle a `job:assign` names (D-15 B5). */
+	aligner: string;
 }
 
 export function processSettingsOf(profile: ModelProfile): ProcessSettings {
@@ -264,6 +266,7 @@ export function processSettingsOf(profile: ModelProfile): ProcessSettings {
 		upgradeModel: profile.stems.upgradeModel,
 		defaultFetcher: profile.fetch.source,
 		asrModel: profile.align.asrModel,
-		syncMode: profile.align.mode === 'word' ? 'forced' : 'lines'
+		syncMode: profile.align.mode === 'word' ? 'forced' : 'lines',
+		aligner: profile.align.aligner
 	};
 }

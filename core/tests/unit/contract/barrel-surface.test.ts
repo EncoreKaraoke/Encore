@@ -243,6 +243,8 @@ const EXPECTED = [
 	'memberState',
 	'mergeLyricsCandidate',
 	'midiToNoteName',
+	// A worker's catalogue lists (D-15 B4), shape-checked off the untrusted frame.
+	'workerCatalogue',
 	'moveToIndex',
 	'nearestPaletteStop',
 	'nearestSingerHue',

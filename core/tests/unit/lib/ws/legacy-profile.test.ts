@@ -13,7 +13,9 @@ test('every flat model field writes the profile field it reads from, and round-t
 		upgradeModel: 'htdemucs_ft',
 		defaultFetcher: 'ytdlp',
 		asrModel: 'small',
-		syncMode: 'lines'
+		syncMode: 'lines',
+		// The old pages have no aligner picker, so the shim writes none and it stays the profile's.
+		aligner: DEFAULT_MODEL_PROFILE.align.aligner
 	};
 	const patch = legacyProfilePatch(flat);
 	expect(patch).toEqual({

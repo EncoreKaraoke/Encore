@@ -313,6 +313,10 @@ export type WorkerMessage =
 			workerId: string;
 			capabilities: string[];
 			separators: SeparatorOffer[];
+			/** D-15 B4's per-kind lists. UNTRUSTED: `workerCatalogue` keeps the well-shaped entries. */
+			stems?: unknown;
+			aligners?: unknown;
+			asr?: unknown;
 	  }
 	| {
 			type: 'worker:heartbeat';
@@ -384,6 +388,8 @@ export interface ResolvedFacts {
 	device?: string;
 	asrModel?: string;
 	syncMode?: string;
+	/** An align job's English bundle (D-15 B5), when it ran the job's or the box's hand-set one. */
+	aligner?: string;
 	/** A stems job's separator threads and demucs `-j`, split by the jobs running as it started. */
 	threads?: number;
 	demucsJobs?: number;
@@ -531,6 +537,9 @@ export interface JobParams {
 	 *  these same values. */
 	asrModel?: string;
 	syncMode?: string;
+	/** The English forced-alignment bundle (D-15 B5), the model profile's `align.aligner`. A worker set by hand
+	 *  keeps its own, and another language routes to its own bundle. */
+	aligner?: string;
 	/** A HUMAN re-pick: the worker SHORT-CIRCUITS grading and re-times this exact candidate. */
 	pinnedRef?: string;
 	/** PASTED lyrics no provider had. `pinnedRef` is the key it is written under, so the two travel together. */
@@ -570,6 +579,52 @@ export function workerNotes(raw: unknown): WorkerNote[] {
 		const detail = cut(n?.detail);
 		return [detail ? { code, text, detail } : { code, text }];
 	});
+}
+
+/** One model a worker can run (D-15 B4). `id` is what a setting and a `job:assign` name; `rank` orders its list,
+ *  higher better, within that list only. */
+export interface ModelInfo {
+	id: string;
+	label: string;
+	/** Whether its weights are on that worker now. */
+	downloaded: boolean;
+	memGb?: number;
+	gpuOnly?: boolean;
+	rank: number;
+}
+
+/** What one worker reported it can run, by kind (D-15 B4, `worker:catalogue`). */
+export interface WorkerCatalogue {
+	stems: ModelInfo[];
+	aligners: ModelInfo[];
+	asr: ModelInfo[];
+}
+
+/** The zoo has 169 separators; a worker cannot need more rows than this in any one list. */
+const CATALOGUE_ROWS_MAX = 512;
+const MODEL_ID = /^[A-Za-z0-9_.:/-]{1,128}$/;
+
+/** The well-shaped entries of one untrusted list: an `id` of safe characters, a label cut to a line, the rest
+ *  typed or dropped. Duplicate ids keep the first. */
+function modelInfos(raw: unknown): ModelInfo[] {
+	if (!Array.isArray(raw)) return [];
+	const seen = new Set<string>();
+	return raw.slice(0, CATALOGUE_ROWS_MAX).flatMap((m: Record<string, unknown> | null) => {
+		const id = m?.id;
+		if (typeof id !== 'string' || !MODEL_ID.test(id) || seen.has(id)) return [];
+		seen.add(id);
+		const label = typeof m?.label === 'string' && m.label.trim() ? capText(m.label, 120) : id;
+		const rank = typeof m?.rank === 'number' && Number.isFinite(m.rank) ? m.rank : 0;
+		const info: ModelInfo = { id, label, downloaded: m?.downloaded === true, rank };
+		if (typeof m?.memGb === 'number' && Number.isFinite(m.memGb) && m.memGb > 0) info.memGb = m.memGb;
+		if (typeof m?.gpuOnly === 'boolean') info.gpuOnly = m.gpuOnly;
+		return [info];
+	});
+}
+
+/** A `worker:catalogue` frame's lists, each kept to its well-shaped entries. */
+export function workerCatalogue(raw: { stems?: unknown; aligners?: unknown; asr?: unknown }): WorkerCatalogue {
+	return { stems: modelInfos(raw.stems), aligners: modelInfos(raw.aligners), asr: modelInfos(raw.asr) };
 }
 
 // core -> worker

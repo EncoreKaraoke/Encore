@@ -176,20 +176,36 @@ def ensure_checkpoint(path: str, url: str, model: str, download: Callable[[str, 
         )
 
 
-def _ensure_bundle_checkpoint(bundle: str) -> None:
-    """`ensure_checkpoint` for a torchaudio bundle, at the path torch.hub caches it under. A Hugging Face
-    model is skipped: the Hub's own cache tracks what it fetched."""
+def _bundle_checkpoint(bundle: str) -> tuple[str, str] | None:
+    """`(path, url)` of a torchaudio bundle's checkpoint, at the path torch.hub caches it under, or None for
+    a Hugging Face model (the Hub's own cache tracks what it fetched) or a box without torch."""
     try:
         import torch.hub  # noqa: PLC0415
         import torchaudio  # noqa: PLC0415
     except ImportError:
-        return  # load_align_model reports a missing torch itself
+        return None  # load_align_model reports a missing torch itself
     url = getattr(getattr(torchaudio.pipelines, bundle, None), "_path", None)
     if not isinstance(url, str):
-        return
+        return None
     if not url.startswith("https"):
         url = f"https://download.pytorch.org/torchaudio/models/{url}"  # torchaudio's own prefix
-    path = os.path.join(torch.hub.get_dir(), "checkpoints", os.path.basename(urlparse(url).path))
+    return os.path.join(torch.hub.get_dir(), "checkpoints", os.path.basename(urlparse(url).path)), url
+
+
+def bundle_downloaded(bundle: str) -> bool:
+    """Whether a torchaudio bundle's weights are already on this box (`worker:catalogue`, D-15 B4)."""
+    found = _bundle_checkpoint(bundle)
+    return found is not None and os.path.isfile(found[0])
+
+
+def _ensure_bundle_checkpoint(bundle: str) -> None:
+    """`ensure_checkpoint` for a torchaudio bundle; a Hugging Face model or a box without torch is skipped."""
+    found = _bundle_checkpoint(bundle)
+    if found is None:
+        return
+    import torch.hub  # noqa: PLC0415
+
+    path, url = found
     ensure_checkpoint(path, url, bundle, torch.hub.download_url_to_file)
 
 
@@ -690,6 +706,13 @@ class WhisperXAligner:
         #: absent from it keeps whisperx's table rather than a neighbour's bundle (XA-21).
         self._nonlatin_routes = dict(nonlatin_routes or {})
 
+    def with_english(self, model: str) -> WhisperXAligner:
+        """This aligner with another English bundle, for one job's `aligner` (D-15 B5). Cheap: loaded weights
+        are cached per bundle in `_MODELS`, so jobs on one bundle share them."""
+        twin = WhisperXAligner(device=self._device, model=model, nonlatin_routes=self._nonlatin_routes)
+        twin._matrices = self._matrices
+        return twin
+
     def _bundle_of(self, language: str) -> str | None:
         """The bundle to LOAD for `language`: the configured English one (an UNDETECTED language too,
         whisperx having no row for `""`), its routed non-Latin one, else None = whisperx's own table."""
@@ -967,6 +990,19 @@ class PyannoteDiarizer:
                 {"start": float(turn.start), "end": float(turn.end), "speaker": str(speaker)}
                 for turn, _track, speaker in annotation.itertracks(yield_label=True)
             )
+
+
+def asr_downloaded(checkpoint: str) -> bool:
+    """Whether whisper `checkpoint` is already in faster-whisper's cache (`worker:catalogue`, D-15 B4)."""
+    try:
+        from faster_whisper.utils import download_model  # noqa: PLC0415
+    except ImportError:
+        return False
+    try:
+        download_model(checkpoint, local_files_only=True)
+    except Exception:  # noqa: BLE001 - "not cached" and an unreadable cache both mean "not here"
+        return False
+    return True
 
 
 def asr_offline_gap(checkpoint: str) -> str | None:

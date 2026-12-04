@@ -13,7 +13,7 @@ import type { Media, WorkerMessage } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
 
-function harness() {
+function harness(sent: unknown[] = []) {
 	const db = migratedDb();
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
@@ -26,7 +26,7 @@ function harness() {
 		attempts,
 		registry,
 		mediaById,
-		toWorker: () => {},
+		toWorker: (_id, frame) => void sent.push(frame),
 		broadcast: () => {},
 		now: () => T0,
 		queueEntries: () => []
@@ -183,6 +183,26 @@ test('an align completion can say its transcriber ran on cpu over the stamped mp
 	} as never);
 	const [a] = attempts.byMedia('m1');
 	expect([a.device, a.backend]).toEqual(['cpu', 'mlx']);
+});
+
+test('an align attempt records the aligner it was sent, then the one the worker says it ran (D-15 B5)', () => {
+	const sent: unknown[] = [];
+	const { hub, jobs, attempts } = harness(sent);
+	jobs.enqueue('m1', 'align', 0, T0);
+	hub.handle(hello({ capabilities: ['align'] }));
+	const assign = sent.find((f) => (f as { type: string }).type === 'job:assign') as { params: { aligner?: string } };
+	expect(assign.params.aligner).toBe('HUBERT_ASR_LARGE');
+	expect(attempts.byMedia('m1')[0]?.aligner).toBe('HUBERT_ASR_LARGE');
+	const jobId = jobs.listByStatus('assigned')[0].id;
+	hub.handle({ type: 'job:accept', workerId: 'w1', jobId });
+	hub.handle({
+		type: 'job:complete',
+		workerId: 'w1',
+		jobId,
+		mediaUri: '',
+		facts: { aligner: 'WAV2VEC2_ASR_BASE_960H' }
+	} as never);
+	expect(attempts.byMedia('m1')[0]?.aligner).toBe('WAV2VEC2_ASR_BASE_960H');
 });
 
 test('demucsJobs is a count like threads', () => {

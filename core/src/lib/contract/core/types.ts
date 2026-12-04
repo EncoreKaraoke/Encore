@@ -283,6 +283,8 @@ export interface JobAttempt {
 	threads: number | null;
 	asrModel: string | null;
 	syncMode: string | null;
+	/** An align job's English bundle (D-15 B5): asked at assignment, then what the worker reports it ran. */
+	aligner: string | null;
 
 	/** The song's length, SNAPSHOTTED so a later re-annotation cannot rewrite historical rates. */
 	audioSec: number | null;

@@ -451,14 +451,15 @@ test('a global-scope write also fans out via settings:changed', async ({ world }
 	const bob = await openPhoneWs(world.baseURL, bobCookie);
 	try {
 		const host = await hostCookie(world.baseURL);
-		await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie: host, body: { align: { asrModel: 'small' } } });
+		// The aligning mode, a field no worker has to report (a model pick needs one connected, D-15 B4).
+		await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie: host, body: { align: { mode: 'line' } } });
 
 		const aliceFrame = await awaitFrame(alice, 'settings:changed', 'alice (the writer)');
 		const bobFrame = await awaitFrame(bob, 'settings:changed', 'bob (the other phone)');
 		expect(
-			[aliceFrame?.settings?.profile?.align?.asrModel, bobFrame?.settings?.profile?.align?.asrModel],
+			[aliceFrame?.settings?.profile?.align?.mode, bobFrame?.settings?.profile?.align?.mode],
 			'a deployment-scope write must reach every phone too'
-		).toEqual(['small', 'small']);
+		).toEqual(['line', 'line']);
 	} finally {
 		alice.close();
 		bob.close();

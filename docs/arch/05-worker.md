@@ -190,6 +190,12 @@ capability token**, which makes model-aware routing free: core's dispatch matche
 against a worker's list, so a job naming a checkpoint only one box has is routed to that box by machinery that
 already exists.
 
+The same frame carries the admin's per-kind lists (D-15 B4, `adapters/catalogue.py`), sent by every worker with
+or without the zoo: `stems` (the built-in models of each engine this box proved, then the zoo's), `aligners`
+(the calibrated English bundles, or only `ENCORE_ALIGN_MODEL` when set) and `asr` (every whisper checkpoint
+it accepts), each with whether its weights are on the box. A built-in stems engine fetches its own weights on
+first use and is not probed, so it reads as downloaded.
+
 **The suite's own probe of that listing is cached for the same reason the catalogue is.**
 `tests/zoo_fixture.upstream_listing_is_readable` constructs a `Separator` to tell "upstream's listing cannot
 be read on this box" apart from "the filter rejected every entry", and `catalogue_or_skip` asks it at each of

@@ -22,6 +22,14 @@ export interface SavedHello {
 		'platform' | 'machine' | 'cpuCount' | 'accelerator' | 'deviceName' | 'memoryBytes' | 'vramBytes'
 	>;
 	profile?: WorkerProfile;
+	/** Its last catalogue's aligner and speech-to-text ids (D-15 B4), so a pick for it can be checked offline.
+	 *  Ids only: the stems list can run to the zoo's hundreds. Absent until its first catalogue. */
+	models?: SavedModels;
+}
+
+export interface SavedModels {
+	aligners: string[];
+	asr: string[];
 }
 
 export const WORKER_NAME_MAX = 24;
@@ -106,7 +114,8 @@ export function workerView(row: typeof workers.$inferSelect, session: WorkerSess
 		lastSeen: new Date(session?.lastSeen ?? row.lastSeen).toISOString(),
 		does: workerDoes(caps, storedSettings(row.settings).off),
 		differs: overrideCount(storedSettings(row.settings).overrides),
-		version: session?.version ?? hello.version
+		version: session?.version ?? hello.version,
+		...(session?.catalogue ? { catalogue: session.catalogue } : {})
 	};
 }
 
@@ -141,6 +150,20 @@ export class SavedWorkers {
 			tx.insert(workers).values({ id: session.workerId, name, firstSeen: now, lastSeen: now, lastHello }).run();
 			return true;
 		});
+	}
+
+	/** A catalogue: keeps its aligner and speech-to-text ids in `last_hello` (at most 32 each). A worker never
+	 *  saved is left unsaved. */
+	catalogued(workerId: string, models: SavedModels): void {
+		const row = this.get(workerId);
+		if (!row) return;
+		const hello = JSON.parse(row.lastHello) as SavedHello;
+		hello.models = { aligners: models.aligners.slice(0, 32), asr: models.asr.slice(0, 32) };
+		this.#db
+			.update(workers)
+			.set({ lastHello: JSON.stringify(hello) })
+			.where(eq(workers.id, workerId))
+			.run();
 	}
 
 	/** Its socket closed: the time A-07 shows as "last seen". */

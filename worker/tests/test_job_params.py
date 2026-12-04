@@ -825,6 +825,13 @@ def test_the_align_completion_reports_what_actually_ran() -> None:
     assert (pinned["asrModel"], pinned["syncMode"]) == ("base", "forced")
     stemless = AlignOutcome(published=None, why="", sync_mode="forced")  # `lines` with no stem ran forced
     assert _align_facts(job(syncMode="lines"), config, stemless)["syncMode"] == "forced"
+    # The English bundle it aligned on (D-15 B5): the job's, or a hand-set box's own.
+    assert _align_facts(job(aligner="HUBERT_ASR_XLARGE"), config, outcome)["aligner"] == "HUBERT_ASR_XLARGE"
+    hand_set = Config(asr_model="base", align_model="WAV2VEC2_ASR_BASE_960H")
+    assert (
+        _align_facts(job(aligner="HUBERT_ASR_XLARGE"), hand_set, outcome)["aligner"]
+        == "WAV2VEC2_ASR_BASE_960H"
+    )
 
 
 # ── core's side of the contract, read from its source ────────────────────────────────────────────────
@@ -862,7 +869,7 @@ def test_the_params_the_worker_reads_are_the_ones_core_declares() -> None:
         r"export interface JobParams \{(.*?)\n\}", _core("src/lib/contract/core/events.ts"), re.S
     )
     assert body, "JobParams not found in events.ts"
-    for name in ("pinnedRef", "pinnedText", "asrModel", "syncMode"):
+    for name in ("pinnedRef", "pinnedText", "asrModel", "syncMode", "aligner"):
         assert re.search(rf"\b{name}\?\s*:\s*string;", body.group(1)), f"JobParams.{name} is gone or renamed"
     assert re.search(r"\bvideo\?\s*:\s*boolean;", body.group(1)), "JobParams.video is gone or renamed"
 

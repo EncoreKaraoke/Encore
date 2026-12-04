@@ -191,6 +191,9 @@ export interface FakeWorker {
  *  lease). Nothing here reads the welcome back, so this number stands alone. */
 const HEARTBEAT_MS = 5_000;
 const DEFAULT_SLOW_MS = 120;
+/** The real worker's catalogue lists (`worker/encore_worker/adapters/catalogue.py`). */
+const FAKE_ALIGNERS = ['WAV2VEC2_ASR_BASE_960H', 'HUBERT_ASR_LARGE', 'HUBERT_ASR_XLARGE'];
+const FAKE_ASR = ['tiny', 'base', 'small', 'medium', 'large-v2', 'large-v3'];
 const WELCOME_TIMEOUT_MS = 15_000;
 const DEFAULT_ASSIGN_TIMEOUT_MS = 15_000;
 
@@ -552,6 +555,18 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 			warnings,
 			...(lanes ? { lanes } : {}),
 			...profile
+		});
+		// What it can run (D-15 B4), after hello as the real worker sends it: the aligner and speech-to-text
+		// models the real one lists, so a profile pick of any of them is one this worker reported.
+		const model = (id: string, i: number) => ({ id, label: id, downloaded: true, rank: i + 1 });
+		send({
+			type: 'worker:catalogue',
+			workerId,
+			capabilities,
+			separators: [],
+			stems: [],
+			aligners: FAKE_ALIGNERS.map(model),
+			asr: FAKE_ASR.map(model)
 		});
 		const beat = (): WorkerMessage => {
 			if (!trueSlots) return { type: 'worker:heartbeat', workerId, slotsFree: 1, runningJobIds: [] };

@@ -18,6 +18,7 @@ export interface AttemptFacts {
 	threads?: number | null;
 	asrModel?: string | null;
 	syncMode?: string | null;
+	aligner?: string | null;
 	audioSec?: number | null;
 	stages?: string | null; // per-stage breakdown, serialized, from job:complete
 	selection?: string | null; // variant-pick provenance, serialized, from job:complete on align
@@ -69,6 +70,7 @@ export class AttemptLedger {
 			threads: null,
 			asrModel: null,
 			syncMode: null,
+			aligner: null,
 			audioSec: null,
 			stages: null,
 			selection: null,
@@ -212,6 +214,7 @@ function pickFacts(facts: AttemptFacts): Partial<JobAttempt> {
 		'threads',
 		'asrModel',
 		'syncMode',
+		'aligner',
 		'audioSec',
 		'stages',
 		'trail',

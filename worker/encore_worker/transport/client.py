@@ -57,6 +57,10 @@ Backoff = Callable[[int], float]
 #: SYNCHRONOUS and slow by design — the client runs it in a worker thread.
 Catalogue = Callable[[], tuple[frozenset[str], tuple[f.SeparatorOffer, ...]]]
 
+#: (the full capability set) -> `(stems, aligners, asr)`, D-15 B4's per-kind lists. Slow like `Catalogue`.
+ModelLists = tuple[tuple[f.ModelInfo, ...], tuple[f.ModelInfo, ...], tuple[f.ModelInfo, ...]]
+Models = Callable[[frozenset[str]], ModelLists]
+
 #: (seconds) -> None. Injected for the same reason: a keepalive test drives it directly rather than
 #: sleeping and hoping, which is what makes the test deterministic instead of a race.
 Sleep = Callable[[float], Awaitable[None]]
@@ -87,6 +91,9 @@ class Client:
     #: Builds the selectable-model catalogue, or None on a box that offers none. Called OFF the event loop
     #: (docs/arch/05-worker.md §7.1) and injected, so a test can supply one without the extra installed.
     catalogue: Catalogue | None = None
+    #: Builds the per-kind model lists, or None (a test) to send none. Called off the event loop, after
+    #: `catalogue`, with the capability set that includes its tokens.
+    models: Models | None = None
     #: The boot warnings (`steps/readiness.boot_notes`), sent in `Hello` and with every `Warnings`.
     warnings: tuple[f.Note, ...] = ()
     #: The lyrics reachability check (`steps/readiness.lyrics_check`), blocking, so it runs in a thread. Run
@@ -211,14 +218,21 @@ class Client:
 
         Run IN A THREAD, and its failure is silent by design: docs/arch/05-worker.md §7.1.
         """
-        if self.catalogue is None:
+        if self.catalogue is None and self.models is None:
             return
+        extra: frozenset[str] = frozenset()
+        offers: tuple[f.SeparatorOffer, ...] = ()
+        lists: ModelLists = ((), (), ())
         try:
-            extra, offers = await asyncio.to_thread(self.catalogue)
+            if self.catalogue is not None:
+                extra, offers = await asyncio.to_thread(self.catalogue)
+            if self.models is not None:
+                lists = await asyncio.to_thread(self.models, self.capabilities | extra)
         except Exception as exc:  # noqa: BLE001 - see the docstring: a picker must not fail a connection
             print(f"[worker] model catalogue unavailable ({type(exc).__name__}: {exc})", flush=True)
             return
-        if not extra and not offers:
+        stems, aligners, asr = lists
+        if not (extra or offers or stems or aligners or asr):
             return
         # The FULL set, base tokens included, never a delta — see `frames.Catalogue`.
         await self._send(
@@ -226,9 +240,16 @@ class Client:
                 worker_id=self.config.worker_id,
                 capabilities=tuple(sorted(self.capabilities | extra)),
                 separators=offers,
+                stems=stems,
+                aligners=aligners,
+                asr=asr,
             )
         )
-        print(f"[worker] offered {len(offers)} selectable separation models", flush=True)
+        print(
+            f"[worker] offered {len(stems)} stems, {len(aligners)} aligner and {len(asr)} speech-to-text "
+            f"models ({len(offers)} from the zoo)",
+            flush=True,
+        )
 
     def _notes(self) -> tuple[f.Note, ...]:
         return self.warnings + ((self._lyrics_note,) if self._lyrics_note else ())

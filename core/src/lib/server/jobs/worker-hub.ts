@@ -15,7 +15,7 @@ import type {
 	EffectiveSettings,
 	WorkerProfile
 } from '../../contract';
-import { workerNotes } from '../../contract';
+import { workerCatalogue, workerNotes } from '../../contract';
 import { publishStemFormat, toRelativeKey, stemOutputTag, stemTagOf, lyricsTagOf } from '../media/paths';
 import { queueSidecarTask } from '../media/sidecar';
 import {
@@ -178,7 +178,7 @@ export interface WorkerHubDeps {
 	attempts?: AttemptLedger;
 	registry: WorkerRegistry;
 	/** Saved workers (D-15 B1), written on every hello. Optional so the hub still unit-tests bare. */
-	savedWorkers?: Pick<SavedWorkers, 'seen'>;
+	savedWorkers?: Pick<SavedWorkers, 'seen' | 'catalogued'>;
 	mediaById: Map<string, Media>;
 	/** Deletes the guide-mix FILE when a completion carries no mix. Without it the stale-but-valid mix
 	 *  survives and the next boot's backfill re-adopts it, pinning the room to superseded stems. */
@@ -282,7 +282,7 @@ export function resolvedFacts(facts: unknown, jobType: JobType): AttemptFacts {
 	if (!facts || typeof facts !== 'object' || Array.isArray(facts)) return {};
 	const f = facts as Record<string, unknown>;
 	const out: AttemptFacts = {};
-	for (const k of ['engine', 'model', 'asrModel', 'syncMode'] as const) {
+	for (const k of ['engine', 'model', 'asrModel', 'syncMode', 'aligner'] as const) {
 		const v = f[k];
 		if (typeof v === 'string' && v.length > 0 && v.length <= FACT_MAX) out[k] = v;
 	}
@@ -746,8 +746,18 @@ export class WorkerHub {
 	 */
 	#onCatalogue(msg: Extract<WorkerMessage, { type: 'worker:catalogue' }>): void {
 		const before = this.#offered();
-		const applied = this.#d.registry.catalogue(msg.workerId, msg.capabilities, msg.separators, this.#d.now());
+		const models = workerCatalogue(msg);
+		const applied = this.#d.registry.catalogue(msg.workerId, msg.capabilities, msg.separators, this.#d.now(), models);
 		if (!applied) return; // stale: the worker closed before its catalogue landed
+		// Its aligner and speech-to-text ids outlive the socket, so a pick for it can be checked while it is offline.
+		this.#d.savedWorkers?.catalogued(msg.workerId, {
+			aligners: models.aligners.map((m) => m.id),
+			asr: models.asr.map((m) => m.id)
+		});
+		console.log(
+			`[hub] worker ${msg.workerId} runs ${models.stems.length} stems, ${models.aligners.length} aligner and ` +
+				`${models.asr.length} speech-to-text models`
+		);
 
 		// ITS OWN LOG LINE, deliberately separate from the join message. The join happens seconds earlier and
 		// this arrives asynchronously, so folding it into that line would mean either delaying the join
@@ -1309,6 +1319,7 @@ export class WorkerHub {
 				model: params.model ?? null,
 				asrModel: params.asrModel ?? null,
 				syncMode: params.syncMode ?? null,
+				aligner: params.aligner ?? null,
 				audioSec: media?.durationSec ?? null
 			});
 			this.#d.registry.claimSlot(workerId, laneOf(job.jobType));

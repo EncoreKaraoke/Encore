@@ -82,6 +82,7 @@ CREATE TABLE `job_attempts` (
 	`threads` integer,
 	`asr_model` text,
 	`sync_mode` text,
+	`aligner` text,
 	`audio_sec` integer,
 	`stages` text,
 	`selection` text,

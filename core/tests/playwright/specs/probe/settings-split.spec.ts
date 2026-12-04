@@ -100,11 +100,17 @@ test('the old Server and Settings pages write the model profile, and the choice 
 	const profile = async () =>
 		((await (await host.request.get('/api/settings')).json()) as { profile: { align: { asrModel: string } } }).profile;
 
-	await host.goto('/settings/server');
-	await host.locator('#asr-model').selectOption('small');
-	await expect.poll(async () => (await profile()).align.asrModel).toBe('small');
-	await host.reload();
-	await expect(host.locator('#asr-model')).toHaveValue('small');
+	// A speech-to-text pick must be one a connected worker reported (D-15 B4).
+	const worker = await startFakeWorker(world);
+	try {
+		await host.goto('/settings/server');
+		await host.locator('#asr-model').selectOption('small');
+		await expect.poll(async () => (await profile()).align.asrModel).toBe('small');
+		await host.reload();
+		await expect(host.locator('#asr-model')).toHaveValue('small');
+	} finally {
+		await worker.stop();
+	}
 
 	await host.goto('/settings');
 	const ceiling = host.locator('#quality-ceiling');

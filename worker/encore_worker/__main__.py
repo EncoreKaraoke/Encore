@@ -17,6 +17,7 @@ from collections.abc import Callable, Coroutine, Sequence
 from dataclasses import replace
 from typing import Any, TypeVar
 
+from encore_worker.adapters import catalogue as model_catalogue
 from encore_worker.adapters import cli, lrclib, lrcmux, ml, musicbrainz, ports, separate, translate, zoo
 from encore_worker.artifacts import scratch
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
@@ -28,7 +29,13 @@ from encore_worker.protocol.vocabulary import Stage
 from encore_worker.steps import readiness
 from encore_worker.steps import video as video_step
 from encore_worker.steps.align_steps import Adapters, AlignStepsImpl
-from encore_worker.steps.completion import _align_completion, _fetch_completion, _stems_completion, asr_off
+from encore_worker.steps.completion import (
+    _align_completion,
+    _fetch_completion,
+    _stems_completion,
+    aligner_of,
+    asr_off,
+)
 from encore_worker.steps.records import JobRef
 from encore_worker.steps.separate_steps import FetchStepsImpl, SeparateStepsImpl
 from encore_worker.transport import client as transport_client
@@ -102,6 +109,16 @@ def build_providers(config: Config) -> tuple[ports.LyricsProvider, ...]:
     if direct is not None:
         chain.append(direct)
     return tuple(chain)
+
+
+def adapters_for(adapters: Adapters, job: JobRef, config: Config) -> Adapters:
+    """`adapters` with the aligner on this job's English bundle (D-15 B5), or unchanged when the job names
+    none this box takes (`steps.api.aligner_of`)."""
+    bundle = aligner_of(job, config.align_model)
+    with_english = getattr(adapters.aligner, "with_english", None)
+    if bundle is None or with_english is None:
+        return adapters
+    return replace(adapters, aligner=with_english(bundle))
 
 
 def align_model_for(config: Config, device: str) -> str:
@@ -288,6 +305,14 @@ async def main() -> None:
         # Enumerated OFF the event loop after registration — 4.8 s cold, and a picker's contents must not
         # delay the handshake. None on a box without the `audiosep` extra, which skips the frame entirely.
         catalogue=zoo.announcement if hardware.module_available("audio_separator") else None,
+        # D-15 B4's per-kind lists, sent by every worker.
+        models=lambda capabilities: model_catalogue.model_lists(
+            capabilities=capabilities,
+            zoo_model_dir=config.zoo_model_dir,
+            can_align=adapters.aligner is not None,
+            can_transcribe=adapters.transcriber is not None,
+            pinned_aligner=config.align_model,
+        ),
     )
 
     # ONE registration, before any job: `DBOS.workflow` mutates a global registry. The steps are supplied as
@@ -301,7 +326,9 @@ async def main() -> None:
     def align_steps_for(job: JobRef) -> Any:
         from encore_worker.workflows.dbos_align import DbosAlignSteps  # noqa: PLC0415
 
-        impl = AlignStepsImpl(config=config, adapters=adapters, reporter=_ReporterFor(client, loop))
+        impl = AlignStepsImpl(
+            config=config, adapters=adapters_for(adapters, job, config), reporter=_ReporterFor(client, loop)
+        )
         return DbosAlignSteps(impl, dbos, job_id=job.job_id)
 
     def stems_steps_for(job: JobRef) -> Any:

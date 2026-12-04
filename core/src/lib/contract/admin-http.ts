@@ -2,6 +2,7 @@
 import type { PersonRef } from './roles';
 import type { JobType, Slot } from './state';
 import type { ModelOverrides, ModelProfile } from './core/model-profile';
+import type { WorkerCatalogue } from './core/events';
 
 /** One profile field across the saved workers (D-15 B2): `changed` of `of` override it, `using` run the profile's. */
 export interface ProfileUsage {
@@ -16,11 +17,13 @@ export interface ProfileView {
 	usage: Record<string, ProfileUsage>;
 }
 
-/** `GET /api/admin/workers/{id}/settings` (A-08): what it runs, what it changes, and the job types it does (B3). */
+/** `GET /api/admin/workers/{id}/settings` (A-08): what it runs, what it changes, the job types it does (B3) and what
+ *  it reported it can run (B4; null while it is offline or before its catalogue lands), for the pickers. */
 export interface WorkerSettings {
 	effective: ModelProfile;
 	overrides: ModelOverrides;
 	does: Record<JobType, boolean>;
+	catalogue: WorkerCatalogue | null;
 }
 
 /** What a guest says is wrong with a song's lyrics (D-29). */

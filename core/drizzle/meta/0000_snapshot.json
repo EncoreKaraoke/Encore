@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8cc21c1c-6f61-4d11-92cc-cf98303f1056",
+  "id": "173e9e30-6ac1-4518-8019-6a7712725c6d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -522,6 +522,13 @@
         },
         "sync_mode": {
           "name": "sync_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "aligner": {
+          "name": "aligner",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

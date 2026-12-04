@@ -2,6 +2,7 @@
 // D-items it names). Types only.
 
 import type { NoticeWireKey } from './notices';
+import type { WorkerCatalogue } from './core/events';
 import type { ReactionKind } from './ops';
 import type { HostState, MyHostInvite, PersonRef, RoomControl } from './roles';
 
@@ -410,6 +411,8 @@ export interface Worker {
 	differs: number;
 	problem?: string;
 	version: string;
+	/** What it reported it can run (D-15 B4), while it is connected and once its catalogue has landed. */
+	catalogue?: WorkerCatalogue;
 }
 
 // shortcut: AttemptRow (D-46) and the TV-extras catalogue (D-48) are typed by their own items.
