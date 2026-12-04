@@ -2464,12 +2464,13 @@ page load open. The gallery's Skeletons section times the wait with `?delay=<ms>
 and offers Back to the start (`/join`) and a quiet Join again (`/join/{code}`). Both replace the entry.
 
 - `room.removed-you {by}` reaches the phone from any page, `/turn` included. `connectParty`'s `onRemovedYou` reads
-  the remover's first name and the room code from the store at once, then goes to `/removed` with them in
-  `page.state.removed`, replacing the page it was on (AR-30). A cold load has neither, so it reads "Someone" and Join
-  again goes to `/join`. Opened while joined, the guard sends `/removed` home.
+  the remover's first name, the room code and your own singer id from the store at once, then goes to `/removed` with
+  them in `page.state.removed`, replacing the page it was on (AR-30). A cold load has none, so it reads "Someone" and
+  Join again goes to `/join`. Opened while joined, the guard sends `/removed` home.
 - The removal closes the phone's socket for good. For the remover's 10-second Undo (D-24, plus the server's 2 s grace),
-  the page asks `/api/me` once a second. When the answer is a singer, it toasts "You're back in the room." and replaces
-  itself with `/`. shortcut: `/` is the old home until switch group 1 (#2000), so its toaster shows that toast; a push
+  the page asks `/api/me` once a second (`restoreCheck`, `src/lib/client/moment/restored.ts`). Only your own singer id
+  back is the Undo: it toasts "You're back in the room." and replaces itself with `/`. A joined answer for someone
+  else (a rejoin in another tab, #2471) stops the asking and says nothing. shortcut: `/` is the old home until switch group 1 (#2000), so its toaster shows that toast; a push
   replaces the polling once a removed phone keeps a socket.
 - The dev fixture door's `?state=removed` stands in for `page.state` (`src/lib/server/fixture-removed.ts`): the host,
   else Alex, and the moment's code. Its parity pairs are `/removed?at=theo&state=removed` and `?at=duet`.

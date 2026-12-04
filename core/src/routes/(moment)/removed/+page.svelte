@@ -9,6 +9,7 @@
 	import { REMOVE_UNDO_MS } from '$lib/contract';
 	import { toast } from '$lib/ui/toast';
 	import MomentShell from '$lib/client/moment/MomentShell.svelte';
+	import { restoreCheck } from '$lib/client/moment/restored';
 	import { Button } from '$lib/components/ui/button';
 	import People from '$lib/components/enc/icons/People.svelte';
 	import Back from '$lib/components/enc/icons/Back.svelte';
@@ -36,13 +37,16 @@
 		const ask = async () => {
 			if (stopped) return;
 			const res = await fetch(resolve('/api/me')).catch(() => null);
+			const body: unknown = res?.ok ? await res.json().catch(() => null) : null;
 			if (stopped) return;
-			if (res?.ok) {
+			const check = restoreCheck(res?.status ?? null, body, page.state.removed?.singerId);
+			if (check === 'restored') {
 				// shortcut: `/` is the old home until switch group 1 (#2000), so its toaster says it.
 				toast(t.toast.restored);
 				return void goto(resolve('/'), { replaceState: true });
 			}
-			if (Date.now() < until) timer = setTimeout(ask, ASK_EVERY_MS);
+			// Someone else joined on this phone: not the Undo, and nothing more to wait for.
+			if (check === 'not-yet' && Date.now() < until) timer = setTimeout(ask, ASK_EVERY_MS);
 		};
 		let timer = setTimeout(ask, ASK_EVERY_MS);
 		return () => {
