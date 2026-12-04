@@ -52,6 +52,38 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('D-06: one tap on Clap sends exactly one react op for the song on stage', async ({ world }) => {
+		test.setTimeout(120_000);
+		const { worker } = await withTurn(world, 'Gil');
+		await world.openTv();
+		// Fay has no turn: browsing while Zed sings, so the pill offers Clap (not Get ready).
+		const page = await world.openPhone('Fay');
+		const sent: { op?: { op?: string; kind?: string; turnId?: string } }[] = [];
+		page.on('websocket', (ws) => {
+			if (!ws.url().includes('role=phone')) return;
+			ws.on('framesent', (f) => {
+				try {
+					const m = JSON.parse(String(f.payload)) as { t?: string; op?: { op?: string } };
+					if (m.t === 'cmd') sent.push(m);
+				} catch {
+					// not JSON
+				}
+			});
+		});
+		await page.goto('/search');
+		const clap = page.locator(BAR).getByRole('button', { name: /^Clap for Zed/ });
+		await expect(clap).toBeVisible({ timeout: 15_000 });
+		await clap.click();
+		await expect.poll(() => sent.filter((m) => m.op?.op === 'react').length).toBe(1);
+		// Nothing else follows it.
+		await page.waitForTimeout(500);
+		const reacts = sent.filter((m) => m.op?.op === 'react');
+		expect(reacts).toHaveLength(1);
+		expect(reacts[0]!.op).toMatchObject({ op: 'react', kind: 'clap' });
+		expect(reacts[0]!.op!.turnId).toBeTruthy();
+		await worker.stop();
+	});
+
 	test('G-18-AT-12 (offline): Reconnecting… with your place, Clap gone; Connected for 2 s on return', async ({
 		world
 	}) => {
