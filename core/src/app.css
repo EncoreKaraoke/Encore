@@ -22,6 +22,7 @@
    New-design folders append one line each when their first screen lands; old folders are never added. */
 @source './lib/components/ui/**/*.svelte';
 @source './lib/components/enc/**/*.svelte';
+@source './lib/client/**/*.svelte';
 
 :root {
 	--bg: #0b0b12;

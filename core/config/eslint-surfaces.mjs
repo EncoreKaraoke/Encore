@@ -120,6 +120,51 @@ const noLiteralUiStrings = {
 	}
 };
 
+// 02 C8 deviation (DL-BLD-03): new-screen code uses only the Encore button set, and C-BTN-02's disabled-with-reason.
+const ENC_VARIANTS = ['primary', 'secondary', 'quiet', 'add', 'ok', 'danger'];
+const ENC_SIZES = ['action', 'tall', 'tap', 'icon'];
+const literalOf = (attr) => {
+	if (attr.value.length === 1 && attr.value[0].type === 'SvelteLiteral') return attr.value[0].value;
+	const expr = attr.value.length === 1 && attr.value[0].type === 'SvelteMustacheTag' ? attr.value[0].expression : null;
+	return expr?.type === 'Literal' && typeof expr.value === 'string' ? expr.value : null;
+};
+
+const encButtonProps = {
+	meta: {
+		type: 'problem',
+		docs: { description: '02 C8: new screens use the Encore button set, and a disabled button says why.' },
+		schema: [],
+		messages: {
+			variant: '02 C8: Button variant "{{v}}" is the old set; new screens use {{allowed}}.',
+			size: '02 C8: Button size "{{v}}" is the old set; new screens use {{allowed}}.',
+			reason: 'C-BTN-02: a disabled Button needs disabledReason, shown beside it.'
+		}
+	},
+	create(context) {
+		return {
+			SvelteElement(node) {
+				if (node.kind !== 'component' || node.name.type !== 'Identifier' || node.name.name !== 'Button') return;
+				const attrs = node.startTag.attributes.filter((a) => a.key && a.type !== 'SvelteSpreadAttribute');
+				const named = (k) => attrs.find((a) => a.key.name === k);
+				for (const [key, allowed] of [
+					['variant', ENC_VARIANTS],
+					['size', ENC_SIZES]
+				]) {
+					const attr = named(key);
+					const v = attr && attr.type === 'SvelteAttribute' ? literalOf(attr) : null;
+					if (v !== null && !allowed.includes(v))
+						context.report({ node: attr, messageId: key, data: { v, allowed: allowed.join('|') } });
+				}
+				const disabled = named('disabled');
+				const value = disabled?.type === 'SvelteAttribute' ? disabled.value : [];
+				const isFalse = value.length === 1 && value[0].expression?.type === 'Literal' && value[0].expression.value === false;
+				const off = disabled && !isFalse;
+				if (off && !named('disabledReason')) context.report({ node: disabled, messageId: 'reason' });
+			}
+		};
+	}
+};
+
 const NOT_SERVER = ['**/*.server.ts'];
 
 export const surfaceRules = [
@@ -144,5 +189,11 @@ export const surfaceRules = [
 		ignores: TV_LEGACY_COPY,
 		plugins: { encore: { rules: { 'no-literal-ui-strings': noLiteralUiStrings } } },
 		rules: { 'encore/no-literal-ui-strings': 'warn' }
+	},
+	{
+		// shortcut: no new route exists yet; each joins this list in the PR that creates it.
+		files: ['src/lib/{client,admin,tv,components/enc}/**/*.svelte'],
+		plugins: { 'encore-c8': { rules: { 'enc-button-props': encButtonProps } } },
+		rules: { 'encore-c8/enc-button-props': 'error' }
 	}
 ];

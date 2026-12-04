@@ -1,0 +1,67 @@
+<!-- C8 Key stepper (02 C8, G-23, G-26): − value + in semitones, clamped here, so − and + disable at the limit
+  rather than ignore the tap. Client-only (AR-06). -->
+<script lang="ts">
+	import KeyDown from '$lib/components/enc/icons/KeyDown.svelte';
+	import KeyUp from '$lib/components/enc/icons/KeyUp.svelte';
+	import { t } from '$lib/copy';
+
+	interface Props {
+		/** Semitones from the record's key, 0 = as recorded. */
+		value: number;
+		min: number;
+		max: number;
+		onchange: (v: number) => void;
+		disabled?: boolean;
+		/** C-BTN-02: required with `disabled`; shown below and linked by aria-describedby. */
+		disabledReason?: string;
+	}
+	let { value, min, max, onchange, disabled = false, disabledReason }: Props = $props();
+
+	const reasonId = $props.id();
+	const names = t.turn.key.name;
+	const name = $derived(names[Math.max(0, Math.min(names.length - 1, value + 4))]);
+	const step = (d: number) => onchange(Math.max(min, Math.min(max, value + d)));
+	const btn =
+		'grid size-avatar-lg shrink-0 cursor-pointer place-items-center rounded-row bg-surface-raised p-0 text-text-primary [border:var(--enc-border-line)_solid_var(--enc-color-border-strong)] transition-transform duration-tap ease-enc-out enabled:active:scale-92 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-dim disabled:border-dashed [&_svg]:size-icon-sm';
+</script>
+
+<div class="grid gap-enc-2xs">
+	<div
+		role="group"
+		aria-label={t.turn.key.group}
+		aria-describedby={disabled && disabledReason ? reasonId : undefined}
+		class="flex items-center justify-between gap-enc-2xs rounded-enc-md bg-surface-base p-enc-2xs [border:var(--enc-border-hairline)_solid_var(--enc-color-border-subtle)]"
+	>
+		<button
+			type="button"
+			class={btn}
+			aria-label={t.turn.key.down}
+			disabled={disabled || value <= min}
+			onclick={() => step(-1)}
+		>
+			<KeyDown />
+		</button>
+		<p
+			class="m-0 min-w-0 text-center text-phone-min leading-[1.2] text-text-secondary"
+			aria-live="polite"
+			aria-atomic="true"
+		>
+			<b class="block font-sign text-phone-title font-enc-bold text-text-primary tabular-nums">
+				{t.turn.key.value(value)}
+			</b>
+			{name}
+		</p>
+		<button
+			type="button"
+			class={btn}
+			aria-label={t.turn.key.up}
+			disabled={disabled || value >= max}
+			onclick={() => step(1)}
+		>
+			<KeyUp />
+		</button>
+	</div>
+	{#if disabled && disabledReason}
+		<span id={reasonId} class="text-phone-small text-text-secondary">{disabledReason}</span>
+	{/if}
+</div>

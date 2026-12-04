@@ -92,3 +92,30 @@ describe('AR-36 no literal UI strings', () => {
 		expect(ids('src/lib/client/New.svelte', code)).toEqual([]);
 	});
 });
+
+describe('02 C8: new screens use the Encore button set (DL-BLD-03)', () => {
+	const button = (attrs: string) => `<Button ${attrs}>{t.x}</Button>`;
+	const c8 = (file: string, attrs: string) => ids(file, button(attrs)).filter((id) => id.startsWith('encore-c8/'));
+	const NEW = ['src/lib/client/turn/X.svelte', 'src/lib/components/enc/X.svelte', 'src/lib/tv/stage/X.svelte'];
+	test.each(['variant="ghost"', 'variant="default"', "variant={'outline'}", 'size="sm"', 'size="blockLg"'])(
+		'a new-screen file fails on %s',
+		(attrs) => {
+			for (const file of NEW) expect(c8(file, attrs)).toEqual(['encore-c8/enc-button-props:2']);
+		}
+	);
+	test('every Encore variant and size passes', () => {
+		for (const v of ['primary', 'secondary', 'quiet', 'add', 'ok', 'danger'])
+			for (const s of ['action', 'tall', 'tap', 'icon'])
+				expect(c8('src/lib/admin/X.svelte', `variant="${v}" size="${s}"`)).toEqual([]);
+	});
+	test('C-BTN-02: disabled without disabledReason fails; with it, or disabled={false}, passes', () => {
+		expect(c8('src/lib/client/X.svelte', 'disabled')).toEqual(['encore-c8/enc-button-props:2']);
+		expect(c8('src/lib/client/X.svelte', 'disabled={busy}')).toEqual(['encore-c8/enc-button-props:2']);
+		expect(c8('src/lib/client/X.svelte', 'disabled={busy} disabledReason={t.y}')).toEqual([]);
+		expect(c8('src/lib/client/X.svelte', 'disabled={false}')).toEqual([]);
+	});
+	test('old screens keep the old set: the rule does not reach them', () => {
+		expect(c8('src/lib/components/SongRow.svelte', 'variant="ghost" disabled')).toEqual([]);
+		expect(c8('src/routes/(phone)/+page.svelte', 'variant="ghost" size="sm"')).toEqual([]);
+	});
+});

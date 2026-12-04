@@ -1,0 +1,56 @@
+<!-- C8 Guide switch (02 C8, G-23, G-26): Off / Low / Full as one single-choice toggle group, pressed in the late
+  lilac. There is no "nothing selected": tapping the pressed option keeps it. Client-only (AR-06). The screen names
+  the group, e.g. with aria-labelledby on its own heading. -->
+<script lang="ts">
+	import * as ToggleGroup from '$lib/components/ui/toggle-group';
+	import { t } from '$lib/copy';
+
+	type Guide = 'off' | 'low' | 'full';
+	interface Props {
+		value: Guide;
+		onchange: (v: Guide) => void;
+		disabled?: boolean;
+		/** C-BTN-02: required with `disabled`; shown below and linked by aria-describedby. */
+		disabledReason?: string;
+		'aria-labelledby'?: string;
+		'aria-label'?: string;
+	}
+	let { value, onchange, disabled = false, disabledReason, ...rest }: Props = $props();
+
+	const reasonId = $props.id();
+	const OPTIONS: Guide[] = ['off', 'low', 'full'];
+	// The group's own copy of the value, so a tap on the pressed option (which empties a single group) can be undone.
+	// svelte-ignore state_referenced_locally
+	let shown = $state<string>(value);
+	$effect.pre(() => {
+		shown = value;
+	});
+	function picked(v: string) {
+		if (!v) shown = value;
+		else if (v !== value) onchange(v as Guide);
+	}
+	// border-0: Preflight is off, so a <button> keeps the UA's outset border unless something clears it.
+	// Disabled swaps surfaces rather than fading (as C8 does): opacity drops the pressed label under 3 : 1.
+	const item =
+		'min-w-0 border-0 font-sign font-enc-bold font-stretch-condensed text-text-secondary data-[state=on]:bg-accent-late data-[state=on]:text-text-on-neon data-[state=on]:glow-press data-[state=on]:[--enc-glow-color:var(--enc-color-accent-late)] disabled:opacity-100 disabled:text-text-dim data-[state=on]:disabled:bg-surface-pressed data-[state=on]:disabled:text-text-secondary data-[state=on]:disabled:shadow-none';
+</script>
+
+<div class="grid gap-enc-2xs">
+	<ToggleGroup.Root
+		type="single"
+		bind:value={shown}
+		onValueChange={picked}
+		disabled={disabled}
+		spacing="3xs"
+		aria-describedby={disabled && disabledReason ? reasonId : undefined}
+		class="grid w-full grid-cols-3 rounded-enc-pill bg-surface-base p-enc-3xs [border:var(--enc-border-hairline)_solid_var(--enc-color-border-subtle)]"
+		{...rest}
+	>
+		{#each OPTIONS as option (option)}
+			<ToggleGroup.Item value={option} class={item}>{t.turn.guide[option]}</ToggleGroup.Item>
+		{/each}
+	</ToggleGroup.Root>
+	{#if disabled && disabledReason}
+		<span id={reasonId} class="text-phone-small text-text-secondary">{disabledReason}</span>
+	{/if}
+</div>
