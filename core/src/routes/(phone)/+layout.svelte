@@ -3,8 +3,7 @@
 	import { page } from '$app/state';
 	import { goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { onMount, setContext, untrack } from 'svelte';
-	import { NowLineSaves } from '$lib/now-line-saves';
+	import { onMount, setContext } from 'svelte';
 	import { toast, whenToastNeeded } from '$lib/ui/toast';
 	import {
 		SINGER_COLORS,
@@ -75,15 +74,10 @@
 	// What the You're up flood's Key and Guide rows read: only while it is up, so other surfaces read nothing more.
 	let flood = $state<{ media: Media | null; key: number; guide: number } | null>(null);
 
-	/* THE NOW-LINE HEART (proposal 36): save the song someone else is singing. The saved set is read once, then kept
-	   here: the fill flips on the tap and goes back only if the server refuses. */
-	let nowMediaId = $state<string | null>(null);
-	let canSave = $state(false);
 	// The song on stage is this phone's: the Queue sheet's head gives way to your card, which holds the transport.
 	let ownSong = $state(false);
 	// "Who can skip" (#1571): with the singer only, the sheet's Skip is for the singer and the host.
 	let everyoneSkips = $state(true);
-	const saves = new NowLineSaves({ fetch: (url, init) => fetch(url, init), refused: (m) => void toast.error(m) });
 
 	/* "YOU'RE UP" LIVES HERE, not on /queue, because it is the one turn signal that must reach the guest on ANY tab:
 	   On deck's heads-up stays on /queue, and a skip can make it your turn before that heads-up ever fired. */
@@ -273,10 +267,8 @@
 			synced = room.queue?.synced ?? false;
 			lost = room.lostName !== null;
 			canReact = !!entry && room.settings.room.tvReactions && entry.singerId !== me;
-			canSave = !!entry && !!me && entry.singerId !== me;
 			ownSong = !!entry && !!me && entry.singerId === me;
 			everyoneSkips = room.settings.room.whoCanSkip === 'everyone';
-			nowMediaId = entry?.mediaId ?? null;
 			canStart =
 				nextPlayableEntryId(
 					room.entries.filter((e) => e.status === 'queued'),
@@ -340,11 +332,6 @@
 		};
 	});
 
-	// Once per singer this phone is, so the heart is right on the first song (`NowLineSaves` empties it on a change).
-	$effect(() => {
-		const singer = me;
-		untrack(() => void saves.setSinger(singer));
-	});
 	/* Only phone routes mount this layout, so the TV never opens a `role=phone` socket. It mounts again on arrival
 	   from /admin or /metrics, and `connect()` is idempotent. */
 	onMount(() => void room.connect());
@@ -625,6 +612,7 @@
 			while a player command is one `send()` with no ledger behind it, so "your taps are saved" was half false.
 			`transport()` above says the other half: not "the link is down" but "the command you just issued was lost". -->
 			<!-- `room.offline`, as the old bar read it (#996): the link is plainly down, not a backoff blip. -->
+			<!-- shim: legacy-adapter — the heart rests until G-12..G-17 save to playlists (D-08, DL-BLD-53). -->
 			<NowPlayingStrip
 				title={title}
 				singerName={singerName}
@@ -641,9 +629,7 @@
 				onplay={() => transport({ cmd: 'play' })}
 				onreact={(kind) => room.react(kind)}
 				reactResting={!canReact}
-				saved={!!nowMediaId && saves.ids.has(nowMediaId)}
-				saveResting={!canSave || offline}
-				onsave={() => nowMediaId && void saves.toggle(nowMediaId)}
+				saveResting={true}
 				sheetOpen={sheetOpen}
 				onsheet={() => (sheetOpen ? closeSheet() : void openSheet())}
 			/>

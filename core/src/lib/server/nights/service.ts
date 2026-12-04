@@ -129,11 +129,11 @@ export function sweepGuestNights(app: EncoreApp): void {
 	} catch (err) {
 		console.warn(`[core] guest nights sweep skipped: ${(err as Error).message}`);
 	}
-	// The same 90-day rule for a guest's saved songs, in its own try so one table's failure never skips the other.
+	// The same 90-day rule for a guest's playlists, in its own try so one table's failure never skips the other.
 	try {
-		const gone = app.savedSongs.sweepGuests(app.now());
-		if (gone > 0) console.log(`[core] guest saved songs: deleted ${gone} after 90 days unused`);
+		const gone = app.playlists.sweepGuests(app.now());
+		if (gone > 0) console.log(`[core] guest playlists: deleted ${gone} after 90 days unused`);
 	} catch (err) {
-		console.warn(`[core] guest saved songs sweep skipped: ${(err as Error).message}`);
+		console.warn(`[core] guest playlists sweep skipped: ${(err as Error).message}`);
 	}
 }

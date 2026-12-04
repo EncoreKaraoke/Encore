@@ -8,7 +8,7 @@ import { accountDeletes } from '$lib/server/people/admin';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { NightLog } from '$lib/server/nights/repository';
-import { SavedSongs } from '$lib/server/songs/repository';
+import { Playlists } from '$lib/server/playlists/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
@@ -18,7 +18,7 @@ import {
 	performances,
 	personDevices,
 	personLogins,
-	savedSongs,
+	playlists,
 	singers
 } from '$lib/server/db/schema';
 import { DELETE as deleteAccount } from '$routes/api/admin/accounts/[personId]/+server';
@@ -41,7 +41,7 @@ function installApp() {
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
 		nights: new NightLog(db),
-		savedSongs: new SavedSongs(db),
+		playlists: new Playlists(db),
 		hostKey: new HostKey(db, KEY),
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
@@ -99,16 +99,8 @@ function person(app: App, name: string, song: string, login?: string) {
 		})
 		.run();
 	app.db
-		.insert(savedSongs)
-		.values({
-			id: `s-${name}`,
-			ownerKind: 'person',
-			ownerId: person.id,
-			source: 'local',
-			sourceRef: song,
-			title: song,
-			savedAt: T0
-		})
+		.insert(playlists)
+		.values({ id: `p-${name}`, ownerKind: 'person', ownerId: person.id, name: song, createdAt: T0, updatedAt: T0 })
 		.run();
 	if (login) app.people.setLogin(person.id, login, '$argon2id$stub', T0);
 	return person;
@@ -146,7 +138,7 @@ test('a delete waits out the Undo window, then forgets the person and everything
 	expect(app.people.exists(theo.id)).toBe(false);
 	expect(app.db.select().from(personDevices).all()).toEqual([]);
 	expect(app.db.select().from(personLogins).all()).toEqual([]);
-	expect(app.db.select().from(savedSongs).all()).toEqual([]);
+	expect(app.db.select().from(playlists).all()).toEqual([]);
 	expect(app.db.select().from(performances).where(eq(performances.personId, theo.id)).all()).toEqual([]);
 });
 
@@ -170,30 +162,25 @@ test('an unknown id is 404, and nothing else is touched', async () => {
 	expect(app.people.list()).toHaveLength(1);
 });
 
-test('a merge moves phones, nights, history, saved songs and the login onto the person kept', async () => {
+test('a merge moves phones, nights, history, playlists and the login onto the person kept', async () => {
 	const { app, host } = installApp();
 	const theo = person(app, 'Theo', 'shared', 'theo');
 	const dup = person(app, 'Theo 2', 'shared');
-	const own = { ownerKind: 'person', ownerId: dup.id, source: 'local', title: 'x', savedAt: T0 } as const;
-	app.db
-		.insert(savedSongs)
-		.values({ id: 's-own', sourceRef: 'only-dup', ...own })
-		.run();
 	const res = await merge(host, dup.id, theo.id);
 	expect(res.status).toBe(200);
 	expect(app.people.exists(dup.id)).toBe(false);
 	const devices = app.db.select().from(personDevices).all();
 	const nights = app.db.select().from(singers).all();
 	const history = app.db.select().from(performances).all();
-	const saved = app.db.select().from(savedSongs).all();
+	const lists = app.db.select().from(playlists).all();
 	const logins = app.db.select().from(personLogins).all();
 	expect(devices.map((d) => d.personId)).toEqual([theo.id, theo.id]);
 	expect(new Set(nights.map((s) => s.personId))).toEqual(new Set([theo.id]));
 	expect(history.map((p) => p.personId)).toEqual([theo.id, theo.id]);
-	// A song both saved keeps one row; the duplicate's own song moves.
-	expect(saved.map((s) => [s.ownerId, s.sourceRef]).sort()).toEqual([
-		[theo.id, 'only-dup'],
-		[theo.id, 'shared']
+	// Both playlists stay, even under one name (D-08 allows duplicate names), now the kept person's.
+	expect(lists.map((l) => [l.id, l.ownerId]).sort()).toEqual([
+		['p-Theo 2', theo.id],
+		['p-Theo', theo.id]
 	]);
 	expect(logins.map((l) => [l.personId, l.username])).toEqual([[theo.id, 'theo']]);
 });
@@ -246,6 +233,6 @@ test('a merge that fails partway changes nothing (one transaction)', async () =>
 	);
 	expect(() => app.people.merge(dup.id, theo.id)).toThrow();
 	expect(app.db.select().from(personDevices).where(eq(personDevices.personId, dup.id)).all()).toHaveLength(1);
-	expect(app.db.select().from(savedSongs).where(eq(savedSongs.ownerId, dup.id)).all()).toHaveLength(1);
+	expect(app.db.select().from(playlists).where(eq(playlists.ownerId, dup.id)).all()).toHaveLength(1);
 	expect(app.db.select().from(people).all()).toHaveLength(2);
 });

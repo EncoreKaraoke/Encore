@@ -1,0 +1,29 @@
+// 03 D-08's playlist shapes on the wire. The item ops and Add all are ENC-API-041's.
+import type { Song, SongState } from './state';
+
+export interface PlaylistSummary {
+	id: string;
+	name: string;
+	count: number;
+	readyCount: number;
+	updatedAt: string;
+	/** The first 3 items' songs, in list order, for the art stack (G-12); [] for an empty list. */
+	preview: Song[];
+	/** Only on `GET …/playlists?songId=`: the item id of that song in this list (G-15). */
+	containsItemId?: string;
+}
+
+export interface PlaylistItem {
+	id: string;
+	songId: string;
+	addedAt: string;
+	state: SongState;
+	/** The song left the library: the row is struck through and only Remove is offered (G-13). */
+	gone?: { title: string; artist: string };
+}
+
+export interface Playlist extends PlaylistSummary {
+	items: PlaylistItem[];
+	/** Omits any item with `gone`. */
+	songs: Song[];
+}

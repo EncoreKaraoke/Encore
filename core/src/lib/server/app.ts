@@ -67,7 +67,8 @@ import { JobRepository } from './jobs/repository';
 import { ATTEMPT_PRUNE_EVERY_MS, ATTEMPT_RETENTION_MS, AttemptLedger } from './jobs/attempts';
 import { PlayLog } from './media/play-log';
 import { NightLog } from './nights/repository';
-import { SavedSongs } from './songs/repository';
+import { Playlists } from './playlists/repository';
+import { createSigner, type Signer } from './signed-token';
 import { SavedWorkers } from './jobs/saved-workers';
 import { dailyNightSweep, recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
 import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
@@ -106,8 +107,10 @@ export interface EncoreApp {
 	playLog: PlayLog;
 	/** Each singer's own turns, for their recap; never served to anyone else. */
 	nights: NightLog;
-	/** Songs each singer or kept person saved; read only by their owner. */
-	savedSongs: SavedSongs;
+	/** Each singer's or kept person's playlists (D-08); read only by their owner. */
+	playlists: Playlists;
+	/** The one signer for short-lived tokens (playlist restore, line undo). Its key never leaves this process. */
+	signer: Signer;
 	settings: SettingsRepository;
 	reaper: JobReaper;
 	workers: WorkerRegistry;
@@ -247,7 +250,7 @@ export function getApp(): EncoreApp {
 	// Jobs' historical half: `jobs` overwrites one row in place, so every past duration would otherwise be lost.
 	const attempts = new AttemptLedger(db);
 	const playLog = new PlayLog(db);
-	const savedSongs = new SavedSongs(db);
+	const playlists = new Playlists(db);
 	const jobs = new JobRepository(db, attempts);
 	// First boot ONLY: writing it every boot would stomp whatever the room later chose on the phone.
 	const introEnv = process.env.ENCORE_SONG_INTRO_MS ?? process.env.INTERSTITIAL_MS;
@@ -503,7 +506,7 @@ export function getApp(): EncoreApp {
 				const { candidates, kept, keptBytes } = await evictionCandidates(
 					ready,
 					sizes,
-					savedSongs.lastSavedByOrigin(),
+					playlists.lastAddedByOrigin(),
 					readSidecarInOrder
 				);
 				// Never strip a process out from under a live or queued entry: hydrate() restored the queue BEFORE this pass, so a restart mid-party with the cap set would otherwise evict the playing song. Kept songs are never evicted either.
@@ -703,7 +706,8 @@ export function getApp(): EncoreApp {
 		attempts,
 		playLog,
 		nights: new NightLog(db),
-		savedSongs,
+		playlists,
+		signer: createSigner(),
 		settings,
 		reaper,
 		workers,

@@ -1,11 +1,12 @@
 // A copied singer cookie is not the person (#1232 review, round 2): once the owner's device token has rotated, the
-// copy reads and deletes none of the person's nights or saved songs, even while it holds a live socket.
+// copy reads and deletes none of the person's nights or playlists, even while it holds a live socket.
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository, DEVICE_COOKIE } from '$lib/server/people/repository';
 import { NightLog } from '$lib/server/nights/repository';
-import { SavedSongs } from '$lib/server/songs/repository';
+import { Playlists } from '$lib/server/playlists/repository';
+import { createSigner } from '$lib/server/signed-token';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
@@ -13,8 +14,8 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 import { keptCaller } from '$lib/server/people/keep';
 import { POST as joinPost } from '$routes/api/join/+server';
 import { GET as listNights, DELETE as deleteNights } from '$routes/api/me/nights/+server';
-import { GET as listSongs, DELETE as forgetSongs } from '$routes/api/me/songs/+server';
-import { PUT as saveSong } from '$routes/api/me/songs/[mediaId]/+server';
+import { GET as listPlaylists, POST as createPlaylist } from '$routes/api/me/playlists/+server';
+import { DELETE as deletePlaylist } from '$routes/api/me/playlists/[id]/+server';
 import { GET as exportMine } from '$routes/api/me/export/+server';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
 
@@ -45,7 +46,9 @@ function installApp() {
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
 		nights: new NightLog(db),
-		savedSongs: new SavedSongs(db),
+		playlists: new Playlists(db),
+		signer: createSigner(),
+		pendingDeletes: new Set<string>(),
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
 		presence: new PresenceTracker(),
@@ -111,18 +114,20 @@ test("a copied singer cookie, kept online, reaches none of the person's nights o
 		},
 		{ keyChanges: 0, cheerers: new Map() }
 	);
-	expect((await saveSong(ev('PUT', '/api/me/songs/m1', owner, undefined, { mediaId: 'm1' }))).status).toBe(200);
+	const made = await createPlaylist(ev('POST', '/api/me/playlists', owner, { name: 'Belters' }));
+	expect(made.status).toBe(200);
+	const { id } = ((await made.json()) as { data: { id: string } }).data;
 	const theirs = { singerId: tonight.id, personId: theo.person.id };
 
 	// The owner's return ended the thief's night outright (#1250), so every history route refuses it.
 	for (const res of [
 		await listNights(ev('GET', '/api/me/nights', thief)),
-		await listSongs(ev('GET', '/api/me/songs', thief)),
+		await listPlaylists(ev('GET', '/api/me/playlists', thief)),
 		await deleteNights(ev('DELETE', '/api/me/nights', thief)),
-		await forgetSongs(ev('DELETE', '/api/me/songs', thief)),
+		await deletePlaylist(ev('DELETE', `/api/me/playlists/${id}`, thief, undefined, { id })),
 		await exportMine(ev('GET', '/api/me/export', thief))
 	])
 		expect(res.status).toBe(401);
 	expect(app.nights.nightsFor(theirs)).toHaveLength(1);
-	expect(app.savedSongs.listFor(theirs)).toHaveLength(1);
+	expect(app.playlists.listFor(theirs)).toHaveLength(1);
 });

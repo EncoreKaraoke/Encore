@@ -231,6 +231,28 @@ CREATE TABLE `playback_state` (
 	`guide_level` real
 );
 --> statement-breakpoint
+CREATE TABLE `playlist_items` (
+	`id` text PRIMARY KEY NOT NULL,
+	`playlist_id` text NOT NULL,
+	`media_ref_source` text NOT NULL,
+	`media_ref` text NOT NULL,
+	`title` text NOT NULL,
+	`artist` text,
+	`position` integer NOT NULL,
+	`added_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `playlist_items_song_idx` ON `playlist_items` (`playlist_id`,`media_ref_source`,`media_ref`);--> statement-breakpoint
+CREATE TABLE `playlists` (
+	`id` text PRIMARY KEY NOT NULL,
+	`owner_kind` text NOT NULL,
+	`owner_id` text NOT NULL,
+	`name` text NOT NULL,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX `playlists_owner_idx` ON `playlists` (`owner_kind`,`owner_id`);--> statement-breakpoint
 CREATE TABLE `plays` (
 	`id` text PRIMARY KEY NOT NULL,
 	`media_id` text NOT NULL,
@@ -300,18 +322,6 @@ CREATE TABLE `rooms` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `rooms_code_idx` ON `rooms` (`code`);--> statement-breakpoint
-CREATE TABLE `saved_songs` (
-	`id` text PRIMARY KEY NOT NULL,
-	`owner_kind` text NOT NULL,
-	`owner_id` text NOT NULL,
-	`source` text NOT NULL,
-	`source_ref` text NOT NULL,
-	`title` text NOT NULL,
-	`artist` text,
-	`saved_at` integer NOT NULL
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX `saved_songs_owner_song_idx` ON `saved_songs` (`owner_kind`,`owner_id`,`source`,`source_ref`);--> statement-breakpoint
 CREATE TABLE `singers` (
 	`id` text PRIMARY KEY NOT NULL,
 	`display_name` text NOT NULL,

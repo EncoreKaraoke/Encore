@@ -724,9 +724,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   lyrics re-pick to the host alone. Everything that mutates a caller's own record or queues work is
   session-gated: `POST /api/process` stays a singer's, because picking a song to sing is the party.
   KEPT-ONLY: `DELETE /api/me/person` and `DELETE /api/me/person/others` need the singer cookie AND this
-  phone's device cookie, naming the same person ([Kept people](#kept-people)). `/api/me/nights`, `/api/me/songs`
+  phone's device cookie, naming the same person ([Kept people](#kept-people)). `/api/me/nights`, `/api/me/playlists`
   and `/api/me/export` are the caller's own and session-gated ([Your night](#your-night),
-  [Your songs](#your-songs)). `/api/thumb` is bounded by a host allowlist rather than by a session, which is the
+  [Playlists](#playlists)). `/api/thumb` is bounded by a host allowlist rather than by a session, which is the
   SSRF boundary and not a convenience: https on the default port only (#1500), to YouTube's image hosts and
   Spotify's `i.scdn.co` (#1470), each an exact name. Every redirect hop is checked against the same list, at most
   three hops, and a body over 2 MB is cut off. A cover it cannot serve (a refused host or redirect, an oversize
@@ -1043,7 +1043,7 @@ as the same person. There is no email, no password and no signup screen.
 - **Delete me** (`DELETE /api/me/person`) deletes the person, every device, and every past night's `singers`
   row. Tonight's row stays, unlinked, so the guest is still in the room; a night still holding a queue entry is
   unlinked instead of deleted, so the queue keeps its singer. `forgetPerson` also deletes every
-  [night](#your-night) and [saved song](#your-songs) of the person, tonight's included; anything else later keyed on a singer or a person
+  [night](#your-night) and [playlist](#playlists) of the person, tonight's included; anything else later keyed on a singer or a person
   must be deleted there too.
 - **Reset phones** (`/admin` → Accounts; `POST /api/admin/accounts/{personId}/sign-out-phones`, admin only) is the host's way to
   clear a kept person when their own phone can't: it does what Delete me does with no night kept (every device
@@ -1155,7 +1155,7 @@ rules and `PeopleRepository` the rows.
     the window (`410 undo_expired` after). An unknown id is 404. A delete still waiting when core stops is dropped, so nothing is
     deleted.
   - `POST /api/admin/accounts/{from}/merge { into }` moves `from`'s phones, nights (`singers.person_id`), history
-    (`performances.person_id`) and saved songs onto `into`, in ONE transaction (`PeopleRepository.merge`), then
+    (`performances.person_id`) and playlists onto `into`, in ONE transaction (`PeopleRepository.merge`), then
     deletes `from`. A song both saved keeps `into`'s row; `into`'s login wins, or takes `from`'s when it has none;
     the stricter night choice wins, so if either had opted out of kept nights, `into` ends up opted out. Refused
     for one person (400), an unknown id (404), or one waiting to be deleted (409).
@@ -1398,46 +1398,58 @@ storage (`$lib/ready.ts` for the rows, `src/lib/server/ready.ts` for the facts).
 - **The chime.** The TV plays a 1 s tone with WebAudio and answers `tv:audio` `ok`, or `locked` when its sound needs a
   tap. Locked, it shows the tap hint at once (on the lobby too) and plays again on the next tap, answering `ok`.
 
-### Your songs
+### Playlists
 
-Proposal 36, PR 1 (#1167). The songs you sang and the songs you saved, for the Sing tab's "Your songs" (its
-screen is PR 2). `src/lib/server/songs/` owns it.
+03 D-08 (ENC-API-040). Playlists replaced `saved_songs` in place: that table and every `/api/me/songs*` route are
+gone, and no "Saved songs" playlist is made, so a playlist exists only once someone makes one.
+`src/lib/server/playlists/` owns it; adding, removing and moving items, and Add all, are ENC-API-041's.
 
-- **One new table.** `saved_songs`: an owner (`singer` for a guest, `person` once kept), the song's origin
-  (`source`, `source_ref`), a title and artist snapshot, and when it was saved, unique per owner and song. It
-  takes the place of the `favourites` table proposal 30 planned. Keyed on the origin, a save outlives the
-  song's library row and finds it again when the song is made again under a new id. No device data.
-- **Sung songs are a query,** never a copy: the owner's `performances` (above). Your key and guide for a song
-  are those of your last finished turn of it, so "Don't keep my nights" and "Delete my history" govern the
-  sung half too. A sung song whose library row is gone drops out of the list.
-- **`GET /api/me/songs`** returns one row per song, sung and saved together, most used first and then most
-  recent, with your last key and guide (both null with no finished turn, so a turn finished at 0 still counts),
-  each with its catalog `media` (null once the song has left the library, and while its delete's Undo window is
-  open, the same rule as `/api/search` and `/api/library`),
-  and `canKeep`: whether this caller is a guest Keep me is offered to, for the Sing tab's line. **`PUT` and `DELETE /api/me/songs/:mediaId`** save and unsave a song in
-  the library; the song's origin and title come from the catalog, never the body, and an unknown id or a song
-  you never saved is 404. **`DELETE /api/me/songs/saved/:id`** removes one of your saves by its id, which also
-  reaches a save whose song has left the library; another owner's id is 404. **`DELETE /api/me/songs`** is
-  "Forget my songs": every save you can read.
-- **A save counts as use.** The derived-eviction pass takes a song's recency as the later of its last play (else
-  when it was added) and its latest save by anyone, so a saved song is evicted after unsaved ones of the same age.
-  It is a soft signal: the cap still wins, and only Keep protects a song outright.
+- **Two tables.** `playlists` (an owner: `singer` for a guest, `person` once kept; a name; created and updated
+  times) and `playlist_items` (the song's origin, `media_ref_source` and `media_ref`, a title and artist snapshot,
+  a position, unique per playlist and song). Keyed on the origin, an item outlives the song's library row: it then
+  shows as `gone` with its stored title and artist, `count` still includes it and `readyCount` does not.
+- **The routes.** `GET /api/me/playlists?songId=` lists yours, newest change first, each as a `PlaylistSummary`
+  (with `containsItemId` when `songId` is given). `POST` makes one, `GET`, `PATCH` (rename) and `DELETE …/{id}` act
+  on one, and `POST …/{id}/restore { undo }` undoes a delete. A name is 1–24 UTF-16 code units after trimming;
+  anything else, or a malformed body, is `400 bad_request`. Every answer is the 03 §1.3 envelope.
+- **Whose playlists.** The caller comes from the session only: tonight's singer from `encore_singer`, and the kept
+  person only when the device cookie names them too, the same rule as [Your night](#your-night). Every id route
+  looks the playlist up through that owner, so someone else's playlist is `404 not_found`, the same as one that
+  does not exist. No cookie is `401 not_joined`.
+- **Delete and restore.** `DELETE` answers `{ undo }`, a [signed token](#signed-tokens) that puts the playlist and
+  its items back within 10 s. An expired, used, forged or someone else's token is `410 undo_expired`, and a refused
+  try does not spend the owner's token. The deleted rows wait in this process only, so a restart ends the window.
+- **Limits.** Writes share 03's cap, 10 a minute per singer with one back every 6 s; past it, `429 rate_limited`
+  with `Retry-After`. A failure inside is `500 internal` with no detail; the log names only the error's kind.
+- **An add counts as use.** The derived-eviction pass takes a song's recency as the later of its last play (else
+  when it was added) and its latest add to anyone's playlist. It is a soft signal: the cap still wins, and only Keep
+  protects a song outright.
 - **`GET /api/me/export`** is "Download my data", one JSON file with `content-disposition: attachment` and
-  `no-store`: your name and colour, your phones' kept and last-seen times (kept people only), your saves, and
-  your nights with their turns. Every field is listed by name: it carries no token, hash or salt, and no
-  internal id of any kind (night, turn, song, singer or person).
-- **Whose songs.** The same rule as [Your night](#your-night): tonight's singer from `encore_singer`, and the
-  kept person only when the device cookie names them too. A kept caller's saves go to the person, so every
-  phone of theirs has them. A save made without the device cookie lands on that singer row; the guest sweep
-  never takes it while the row is linked to a person, and Delete me does.
-- **Keep me** moves a guest's saves to the new person in one transaction (`UPDATE OR IGNORE`, so a song the
-  person already saved keeps that one). **Delete me** deletes the person's saves and every singer row's of
-  theirs.
-- **Retention.** The guest nights sweep also deletes a guest's saves once the singer has not joined, sung or
-  saved for 90 days, and skips any singer row linked to a person. A kept person's saves stay until Delete me,
-  or until the person is pruned after 180 days with no phone. A guest who taps Leave can no longer reach their
-  saves (the session is ended), and they stay in the table until that 90-day sweep, as the guest's nights do.
-- **Nothing reaches another phone or the TV.** No frame carries a save, and saving broadcasts nothing.
+  `no-store`: your name and colour, your phones' kept and last-seen times (kept people only), your playlists with
+  their songs, and your nights with their turns. Every field is listed by name: no token, hash or salt, and no
+  internal id of any kind.
+- **Keep me** moves a guest's playlists to the new person; **Delete me** deletes the person's and every singer
+  row's of theirs, with their items. Merging two people (admin) moves the playlists; duplicate names are allowed.
+- **Retention.** The guest nights sweep also deletes a guest's playlists once the singer has not joined, sung or
+  changed a playlist for 90 days, and skips any singer row linked to a person. A kept person's stay until Delete
+  me, or until the person is pruned after 180 days with no phone.
+- **The old screens (DL-BLD-53).** Until the G-12..G-17 switch PRs, the old Now-line heart rests, hidden and inert,
+  and the old Your songs list shows sung songs only, rebuilt on the phone from `/api/me/nights` through
+  `src/lib/ws/legacy-adapter.ts`, with no Keep songs chip.
+
+### Signed tokens
+
+`src/lib/server/signed-token.ts` is the one signer for short-lived server tokens: the playlist restore (D-08) now,
+and the line's Undo (D-04, ENC-API-021) must reuse it rather than sign its own.
+
+- **Shape.** A token is a base64url JSON envelope (`use`, a random `jti`, `exp`, `data`) and its HMAC-SHA256,
+  checked in constant time. `use` names the purpose, so one kind can never be spent as another.
+- **Spent once.** `take()` accepts a token only if it is this signer's, for that `use`, before `exp`, not taken
+  before, and passes the caller's own check (the playlist is the caller's, say). Only then is it spent, so a
+  caller it is not for cannot burn the owner's token.
+- **The key** is 32 random bytes made when the app starts and kept in memory only: it is never configured,
+  stored, logged or put in a response, and a restart voids every outstanding token, which their short lives
+  allow. One signer per app, as `app.signer`.
 
 ### Requests from other sites
 
@@ -1985,7 +1997,7 @@ writes from a guest and from another site.
   script is kept, so 東京 and Tokyo never pair.
 - **The merge keeps the history.** `drop`'s queued turns become `keep`'s through `replace-media`, in their places and
   with their key and guide. Its plays and recaps (`plays`, `performances`) move to `keep` in one transaction, and so
-  do its saves (`saved_songs`, by origin); a singer who saved both keeps one. `keep`'s sidecar takes the play counts
+  do its playlist items (`playlist_items`, by origin); a playlist holding both keeps one. `keep`'s sidecar takes the play counts
   summed, the earlier added date, the later last play, Keep if either had it, and both songs' "They're different".
   Then `drop` goes through the same `deleteSongNow` as a delete, with no Undo window: picking the version to keep is
   the choice. A library-folder file stays in `library/`, as for a delete.

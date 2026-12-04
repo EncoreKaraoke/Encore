@@ -1,7 +1,6 @@
 // Your songs, Songs' third chip (proposal 36, PR 2; a chip since #1475): a song you sang comes back in the key you
-// finished it in, one + queues it in that key, a saved song is there too, a guest sees the Keep me line, someone new
-// sees the empty line, and Songs moves nothing on a cold load. A deleted save stays as "Needs making" with a Find key,
-// and its heart removes it (PR 3).
+// finished it in, one + queues it in that key, someone new sees the empty line, and Songs moves nothing on a cold load.
+// Saves and the Keep songs chip are hidden until the G-12..G-17 switch PRs (ENC-API-040, DL-BLD-53).
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { backToSongs, openQueue, pickShelf, readySong, singOnce } from '../../world/actors';
@@ -31,11 +30,6 @@ async function twoKeysDown(phone: Page): Promise<void> {
 	}
 }
 
-type Song = { mediaId: string | null; title: string; sung: number; keyShift: number | null; media: unknown };
-async function mySongs(phone: Page): Promise<Song[]> {
-	return ((await phone.request.get('/api/me/songs').then((r) => r.json())) as { songs: Song[] }).songs;
-}
-
 /** Layout shifts from navigation start until the list (or its absence) has settled. */
 async function coldLoadShift(phone: Page): Promise<number> {
 	await phone.addInitScript(() => {
@@ -61,7 +55,7 @@ async function playingEntry(baseURL: string): Promise<string> {
 	return id!;
 }
 
-test('a sung song comes back in its key, one + queues it there, and a saved song sits beside it', async ({ world }) => {
+test('a sung song comes back in its key, one + queues it there, and no save or Keep chip shows', async ({ world }) => {
 	test.setTimeout(240_000);
 	// A guide mix, so the turn can finish with a guide on and the row can carry it back.
 	const worker = await startFakeWorker(world, { guideMix: true });
@@ -89,10 +83,8 @@ test('a sung song comes back in its key, one + queues it there, and a saved song
 			timeout: 60_000
 		});
 		await expect(theo.locator(SEL.songRow, { hasText: caroline })).toContainText('Lowguide low');
-		expect((await mySongs(theo)).find((s) => s.sung > 0)?.keyShift).toBe(-2);
-
-		const prayer = await world.awaitDemoTrack('prayer');
-		expect((await theo.request.put(`/api/me/songs/${prayer.id}`)).ok()).toBe(true);
+		// The old save routes are gone (D-08).
+		expect((await theo.request.get('/api/me/songs')).status()).toBe(404);
 
 		// /queue also remembered −2 on this phone; forget it, as a kept person's other phone would never have had it, so
 		// the key below can only come from the server's record of the finished turn.
@@ -101,11 +93,9 @@ test('a sung song comes back in its key, one + queues it there, and a saved song
 		const sung = theo.locator(SEL.songRow, { hasText: caroline });
 		await expect(sung).toContainText('−22 keys down');
 		await expect(sung).toContainText('Lowguide low');
-		await expect(
-			theo.locator(SEL.songRow, { hasText: prayer.title }).getByRole('button', { name: /^Saved: remove / })
-		).toHaveAttribute('aria-pressed', 'true');
-		// A guest who has sung can keep themselves, and the list says where it lives.
-		await expect(theo.getByRole('link', { name: 'Keep Theo' })).toHaveAttribute('href', '/settings/you');
+		// Hidden until switch (DL-BLD-53): no save key on the row, and no Keep songs chip over the list.
+		await expect(sung.getByRole('button', { name: /^Saved: remove / })).toHaveCount(0);
+		await expect(theo.getByRole('link', { name: /Keep Theo/ })).toHaveCount(0);
 
 		// Someone else's phone shows none of it.
 		const ana = await world.openPhone('Ana');
@@ -138,38 +128,6 @@ test('a sung song comes back in its key, one + queues it there, and a saved song
 			expect(overflow, `nothing past the right edge at ${size.width}`).toBeLessThanOrEqual(0);
 			await page.close();
 		}
-
-		// The host deletes the saved song (made now, so it can be deleted) while it is on Theo's list: his + is refused,
-		// said once, and the save stays as "Needs making" with a key that searches for it (proposal 36, PR 3).
-		const host = await world.openPhone('Host');
-		await world.becomeHost(host);
-		await readySong(world, host, 'prayer');
-		await yours(theo);
-		const saved = theo.locator(SEL.songRow, { hasText: prayer.title });
-		await expect(saved.locator(SEL.addAction)).toBeVisible();
-		const deleted = await host.request.post('/api/admin/library/delete', { data: { mediaId: prayer.id } });
-		expect(deleted.status(), await deleted.text()).toBe(200);
-		await saved.locator(SEL.addAction).click();
-		await expect(
-			theo.locator('[data-sonner-toast]', { hasText: "That song isn't in the library any more." })
-		).toBeVisible();
-		await expect(saved).toContainText('Needs making');
-		await expect(saved.locator(SEL.addAction)).toHaveCount(0);
-		// Inside the Undo window the server already leaves its song out, so a return to Songs shows the same row.
-		expect((await mySongs(theo)).find((s) => s.mediaId === prayer.id)).toMatchObject({ media: null });
-		await yours(theo);
-		await expect(theo.locator(SEL.songRow, { hasText: caroline })).toBeVisible();
-		await expect(saved).toContainText('Needs making');
-		// Find puts the song in the box.
-		await saved.getByRole('button', { name: `Find ${prayer.title}` }).click();
-		await expect(theo.getByRole('textbox', { name: 'Search a song or artist' })).toHaveValue(new RegExp(prayer.title));
-		// The heart removes the save, and the row goes with it; Caroline, sung, stays.
-		await theo.getByRole('button', { name: 'Clear the search' }).click();
-		await pickShelf(theo, 'Your songs');
-		await saved.getByRole('button', { name: `Saved: remove ${prayer.title} from your songs` }).click();
-		await expect(saved).toHaveCount(0);
-		await expect(theo.locator(SEL.songRow, { hasText: caroline })).toBeVisible();
-		expect((await mySongs(theo)).some((s) => s.title === prayer.title)).toBe(false);
 	} finally {
 		await worker.stop();
 	}

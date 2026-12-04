@@ -3,7 +3,7 @@
 
 import { and, eq, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { performances, plays, savedSongs } from '../db/schema';
+import { performances, playlistItems, plays } from '../db/schema';
 import type { Media, QueueEntry, QueueOp } from '../../contract';
 import { librarySong, type PendingDeletes } from './library-manage';
 import { readSidecarInOrder, updateSidecar, type MediaSidecar } from './sidecar';
@@ -94,20 +94,21 @@ export function mergeLibrary(keep: MediaSidecar, drop: MediaSidecar | null): Med
 	return keep;
 }
 
-/** Plays, recaps and saves of `drop` become `keep`'s, in one transaction. A singer who saved both keeps one save. */
+/** Plays, recaps and playlist items of `drop` become `keep`'s, in one transaction. A playlist holding both keeps
+ *  one item. */
 export function moveHistory(db: DB, keep: Media, drop: Media): void {
 	db.transaction((tx) => {
 		tx.update(plays).set({ mediaId: keep.id }).where(eq(plays.mediaId, drop.id)).run();
 		tx.update(performances).set({ mediaId: keep.id }).where(eq(performances.mediaId, drop.id)).run();
-		// One origin: the saves are already the kept song's, and the delete below would take them.
+		// One origin: the items are already the kept song's, and the delete below would take them.
 		if (keep.source === drop.source && keep.sourceRef === drop.sourceRef) return;
 		tx.run(
-			sql`UPDATE OR IGNORE ${savedSongs} SET source = ${keep.source}, source_ref = ${keep.sourceRef},
+			sql`UPDATE OR IGNORE ${playlistItems} SET media_ref_source = ${keep.source}, media_ref = ${keep.sourceRef},
 				title = ${keep.title}, artist = ${keep.artist ?? null}
-				WHERE source = ${drop.source} AND source_ref = ${drop.sourceRef}`
+				WHERE media_ref_source = ${drop.source} AND media_ref = ${drop.sourceRef}`
 		);
-		tx.delete(savedSongs)
-			.where(and(eq(savedSongs.source, drop.source), eq(savedSongs.sourceRef, drop.sourceRef)))
+		tx.delete(playlistItems)
+			.where(and(eq(playlistItems.mediaRefSource, drop.source), eq(playlistItems.mediaRef, drop.sourceRef)))
 			.run();
 	});
 }
