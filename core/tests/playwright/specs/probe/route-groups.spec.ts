@@ -79,7 +79,8 @@ test.describe('previewed', () => {
 		let fetched = 0;
 		page.on('response', async (r) => {
 			if (r.url().includes('/_app/immutable/') && r.url().endsWith('.js'))
-				if ((await r.text().catch(() => '')).includes('data-sonner-toaster')) fetched++;
+				// The toaster entry's export name survives minifying; a sheet's tap guard also names the attribute.
+				if ((await r.text().catch(() => '')).includes('as SonnerToaster')) fetched++;
 		});
 		await page.goto('/you');
 		await expect(page.locator(YOU)).toBeVisible();
