@@ -1,0 +1,82 @@
+// 00-shell §5.2, ADM-SH-05/06 and §5.4: pulse(), the nav badges, the tab dots and the queue line over the fixture states.
+import { expect, test } from 'bun:test';
+import { adminFixture, type AdminState } from '$lib/admin/fixtures';
+import { badgesOf, dotsOf, pulse, queueLine } from '$lib/admin/pulse';
+
+const NOW = Date.parse('2026-12-04T20:00:00Z');
+const box = (...states: AdminState[]) => adminFixture(states, NOW);
+
+test('the default box: one song being made, one worker offline, so warn', () => {
+	const p = pulse(box());
+	expect(p).toMatchObject({ level: 'warn', up: 2, all: 3, offline: 1, running: 1, waiting: 0 });
+	expect(p.line1).toBe('1 song being made · 1 worker offline');
+	expect(p.line2).toBe('0 waiting · 0 failed today · 2 of 3 workers up');
+	expect(p.short).toBe('1 to check');
+	expect(p.label).toBe(
+		'The box right now: 1 song being made · 1 worker offline. 0 waiting · 0 failed today · 2 of 3 workers up. Open details'
+	);
+});
+
+test("?state=first: no worker connected, red; the short line says the box can't make songs", () => {
+	const p = pulse(box('first'));
+	expect(p.level).toBe('no');
+	expect(p.line1).toBe('No worker connected');
+	expect(p.short).toBe("Can't make songs · 1 to check");
+});
+
+test('?state=storagelow is red, and the line ends "storage low"', () => {
+	const p = pulse(box('storagelow'));
+	expect(p.level).toBe('no');
+	expect(p.line1).toBe('1 song being made · 1 worker offline · storage low');
+});
+
+test('?state=offline: Stage GPU drops too, so nothing is being made and one waits', () => {
+	const p = pulse(box('offline'));
+	expect(p).toMatchObject({ level: 'warn', offline: 2, running: 0, waiting: 1 });
+	expect(p.line1).toBe('Nothing being made · 2 workers offline');
+});
+
+test('?state=missing counts a model missing; plain http alone is warn', () => {
+	expect(pulse(box('missing')).line1).toBe('1 song being made · 1 worker offline · 1 model missing');
+	const fine = box();
+	fine.workers = fine.workers.filter((w) => w.status !== 'offline');
+	fine.needsYou = [];
+	expect(pulse(fine)).toMatchObject({ level: 'ok', short: '1 song being made' });
+	expect(pulse({ ...fine, box: { ...fine.box, https: false } }).level).toBe('warn');
+	fine.queue = { running: [], waiting: [] };
+	expect(pulse(fine).short).toBe('All good');
+});
+
+test('the nav badges and tab dots follow the same facts', () => {
+	expect(badgesOf(box())).toEqual({ workers: { level: 'warn', text: '1 to check' } });
+	expect(dotsOf(box())).toEqual({ box: ', 1 to check' });
+	const bad = box('first', 'storagelow', 'plainhttp');
+	bad.openReports = 2;
+	bad.tvExtras = { defs: [], state: [{ key: 'glow-flicker', enabled: true, status: 'auto-off' }] };
+	expect(badgesOf(bad)).toEqual({
+		workers: { level: 'no', text: "Can't make songs" },
+		library: { level: 'warn', text: '2 reports' },
+		storage: { level: 'no', text: 'Low' },
+		network: { level: 'warn', text: 'http' },
+		tvExtras: { level: 'warn', text: 'Turned off' }
+	});
+	expect(dotsOf(bad)).toEqual({ box: ", new songs can't be made", songs: ', lyrics reports', more: ', needs you' });
+});
+
+test('§5.4 the queue line: running, finishing, on hold, waiting', () => {
+	const b = box();
+	const job = b.queue.running[0]!;
+	expect(queueLine(job, b.workers, [])).toEqual({
+		sub: 'Stage GPU · 42%',
+		chip: { kind: 'info', text: 'Running' },
+		running: true
+	});
+	const off = b.workers.map((w) => (w.id === 'stage-gpu' ? { ...w, does: { ...w.does, stems: false } } : w));
+	expect(queueLine(job, off, []).chip.text).toBe('Finishing');
+	const waiting = { ...job, status: 'queued' as const, workerId: null, pct: null, whyText: 'Waiting for Stage GPU' };
+	expect(queueLine(waiting, b.workers, ['stems'])).toMatchObject({
+		sub: 'On hold: no worker splits the voice',
+		chip: { kind: 'no', text: 'On hold' }
+	});
+	expect(queueLine(waiting, b.workers, [])).toMatchObject({ sub: 'Waiting for Stage GPU', chip: { kind: 'off' } });
+});

@@ -2258,8 +2258,33 @@ admin channel answers no `hb` (API-092).
   `openAdmin` load `adminFixture()` (`src/lib/admin/fixtures.ts`, the prototype's admin-data) and dial nothing;
   other builds drop the module. `fixture-registry.ts` accepts the same names, so `?at=theo&state=first` is not
   refused. `nolog` changes no snapshot field (A-24's fetched log reads it). Spec: `tests/unit/lib/admin/store.test.ts`.
-- **Not wired yet.** The admin layout opens the channel and mounts the banner once the shell lands (ADMA-003, after
-  the gate in ADMA-001): it must open only when signed in, or the refused upgrade would read as offline.
+- **Signed in only.** The admin layout opens the channel and mounts the banner on a signed-in, previewed page only;
+  a refused upgrade on sign-in would read as offline.
+
+#### Admin shell
+
+**The two shells on one URL set (ENC-ADMA-003, 00-shell §2 and §5).** `src/lib/admin/shell/AdminShell.svelte`
+wraps every signed-in admin page of a previewed box; sign-in and a signed-out `/admin/key` render without it, and an
+un-previewed box keeps the old pages as they are. CSS switches the shells at 60em, so crossing it keeps the route,
+the scroll and an open sheet.
+
+- **≥ 60em:** a sticky top bar (brand, "Signed in until …", Back to the party), the left nav (`AdminNav`, groups
+  and rows in `shell/nav.ts`, the current row or its parent marked) and the detail pane.
+- **< 60em:** the top bar, the page, and the dock: `StatusPill` over `AdminTabBar` (Status · Box · Songs · More).
+  The dock publishes `--dock-h` (rem, a ResizeObserver) and the page pads its end by it. While a text field or
+  textarea has focus the dock slides away and `--dock-h` reads `0rem`; checkboxes, radios and ranges don't count.
+- **One read of the box.** `src/lib/admin/pulse.ts` is pure: `pulse()` gives the pill's level, its two lines, its
+  short line (the Status tab, and 130 % text) and its label; `badgesOf()` gives the nav's badges, `dotsOf()` the
+  tabs' dots and their spoken words, `queueLine()` one job's line. `inputOf(adminStore)` names the store's fields,
+  since `$state` fields don't spread. Spec: `tests/unit/lib/admin/pulse.test.ts`.
+- **The box drawer** (`BoxDrawer`) is a tall ResponsiveSheet on a shallow `{ sheet: 'box' }` entry, so Back closes
+  it; a link inside replaces that entry. Sections: workers, the blocked banner, being made, failed today, Admin key.
+- **More** (`/admin/more`, `MoreHub`) is headed "Settings": C13 navigate rows with the nav's badges.
+- **Errors** render in the shell (`routes/admin/+error.svelte`), so a tab whose screen isn't built still shows the
+  dock. Spec: `tests/playwright/specs/probe/admin-dock.spec.ts`.
+- shortcut: the drawer has no Guests asked section (an `ask` item carries no name yet), no failed-today rows
+  (`failedToday.newest` is untyped until D-46 fills it) and no AdminLinkRow (A-20's part); the More hub's Accounts
+  line has no count. Each lands with its source. Page heads and back links (ADM-SH-07, -09) are AdminPage's.
 
 ### The /components gallery
 

@@ -8,6 +8,7 @@
 	import { sessionLost } from '$lib/admin/api';
 	import { closeAdmin, openAdmin } from '$lib/admin/channel';
 	import ConnectionBanner from '$lib/admin/parts/ConnectionBanner.svelte';
+	import AdminShell from '$lib/admin/shell/AdminShell.svelte';
 
 	let { data, children } = $props();
 
@@ -32,7 +33,12 @@
 	});
 </script>
 
-<div class="app-shell">
-	{#if live}<ConnectionBanner />{/if}
-	{@render children()}
-</div>
+{#if live}
+	<!-- 00-shell §2: the two shells around every signed-in admin page of a previewed box, full width. -->
+	<AdminShell>
+		<ConnectionBanner />
+		{@render children()}
+	</AdminShell>
+{:else}
+	<div class="app-shell">{@render children()}</div>
+{/if}
