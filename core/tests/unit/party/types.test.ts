@@ -70,20 +70,28 @@ function typecheckAt(at: string, source = PROBE): string[] {
 		.map((d) => `${d.file?.fileName ?? ''}: ${ts.flattenDiagnosticMessageText(d.messageText, '\n')}`);
 }
 
+/** Each case builds a whole TypeScript program: about 2 s alone, past bun's 5 s default with 8 workers on 2 cores (#2237). */
+const PROGRAM_MS = 20_000;
+
 describe('$lib/party/types (ENC-FND-016)', () => {
 	test.each(['src/lib/components/enc/probe.ts', 'src/lib/tv/probe.ts'])(
 		'every view type type-checks when imported from %s',
 		(at) => {
 			expect(typecheckAt(at)).toEqual([]);
-		}
+		},
+		PROGRAM_MS
 	);
 
-	test('a missing field is a type error, so the probe really checks the shapes', () => {
-		const broken = PROBE.replace("joinedAt: '2026-12-05T22:00:00Z', ", '');
-		expect(broken).not.toBe(PROBE);
-		const errors = typecheckAt('src/lib/tv/probe.ts', broken);
-		expect(errors.some((e) => e.includes('joinedAt'))).toBe(true);
-	});
+	test(
+		'a missing field is a type error, so the probe really checks the shapes',
+		() => {
+			const broken = PROBE.replace("joinedAt: '2026-12-05T22:00:00Z', ", '');
+			expect(broken).not.toBe(PROBE);
+			const errors = typecheckAt('src/lib/tv/probe.ts', broken);
+			expect(errors.some((e) => e.includes('joinedAt'))).toBe(true);
+		},
+		PROGRAM_MS
+	);
 
 	test('types.ts imports nothing from client, admin or server code, and passes the AR-06 party lint', () => {
 		const src = readFileSync(TYPES, 'utf8');
