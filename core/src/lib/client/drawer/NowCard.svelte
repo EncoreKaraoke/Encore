@@ -121,7 +121,7 @@
 						><CheerButton
 							name={singer}
 							resting={cooldown.resting}
-							disabled={reactions === 'offline' || cooldown.resting}
+							disabled={reactions === 'offline'}
 							onclick={clap}
 						/></span
 					>
@@ -134,11 +134,16 @@
 		</div>
 		{#if !compact}
 			{#if mine}
-				<p class="rip" aria-live="polite">
-					{#if cheers?.count}{#key cheers.count}<span class="ring" aria-hidden="true"></span>{/key}{/if}
-					<Clap aria-hidden="true" />
-					<span>{cheers?.count ? t.cheer.ripple(cheers.count, cheers.names) : t.cheer.none}</span>
-				</p>
+				<!-- Nothing until the first cheer (less text); the live region is always there, so that one is announced. -->
+				<div class="live" aria-live="polite">
+					{#if cheers?.count}
+						<p class="rip">
+							{#key cheers.count}<span class="ring" aria-hidden="true"></span>{/key}
+							<Clap aria-hidden="true" />
+							<span>{t.cheer.ripple(cheers.count, cheers.names)}</span>
+						</p>
+					{/if}
+				</div>
 			{:else}
 				<ReactionsAccordion
 					bind:open={rxOpen}
@@ -273,6 +278,10 @@
 		background: var(--enc-color-surface-raised);
 	}
 
+	/* The live wrapper takes no box, so the empty ripple leaves no gap in the card's grid. */
+	.live {
+		display: contents;
+	}
 	.rip {
 		position: relative;
 		justify-self: start;

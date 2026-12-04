@@ -1,6 +1,6 @@
 <!-- (client) (01 §3, AR-09): the shell, the shared PartyClient, the banner slot, the Toaster, the Now bar (G-18) with
   the app navigation (G-19), and the drawer it opens with the song card and its reactions (G-27). shortcut: the line
-  part is a placeholder until G-20; the card's playback row waits on #1916's ops and H-05; the wide strip, rail and
+  part is a placeholder until G-20; the card's End song confirm and locked sheet are H-05's; the wide strip, rail and
   side panel are phase 5. -->
 <script lang="ts">
 	import '../../phone.css';

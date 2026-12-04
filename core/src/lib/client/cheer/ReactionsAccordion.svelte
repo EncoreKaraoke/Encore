@@ -91,7 +91,7 @@
 			resting={cooldown.resting}
 			sent={sent === 'clap'}
 			pulse={pulse === 'clap'}
-			disabled={off || cooldown.resting}
+			disabled={off}
 			onclick={() => react('clap')}
 		/>
 		<button
@@ -114,7 +114,8 @@
 						data-sent={sent === m.id || undefined}
 						data-pulse={pulse === m.id || undefined}
 						aria-label={t.cheer.forAria(m.label, name)}
-						disabled={off || cooldown.resting}
+						disabled={off}
+						aria-disabled={cooldown.resting || undefined}
 						onclick={() => react(m.id)}
 					>
 						<m.icon aria-hidden="true" />
@@ -193,7 +194,8 @@
 	.rx span {
 		white-space: nowrap;
 	}
-	.rx:disabled {
+	.rx:disabled,
+	.rx[aria-disabled='true'] {
 		border-style: dashed;
 		cursor: default;
 	}

@@ -1,8 +1,7 @@
 <!-- G-27 (02 C10, D-06) in the drawer's song card: NowCard wired to the party store. Reactions for everyone but the
   singers (Clap, +4 for Love, On fire, Star, Again!), one react op per tap through the ops queue; the singer's ripple
   ("4 people cheered · Jo and Priya just now"); none of it when the room turned reactions off; disabled offline.
-  shortcut: the playback row sends the playback ops, which the server answers once ENC-API-025 (#1916) lands, and its
-  End song confirm, the locked sheet and the setup button are H-05's (#2006). -->
+  shortcut: the playback row's End song confirm, the locked sheet and the setup button are H-05's (#2006). -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';

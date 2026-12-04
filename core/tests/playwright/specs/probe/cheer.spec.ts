@@ -65,10 +65,14 @@ test.describe('previewed', () => {
 		expect(reacts[0]).toMatchObject({ kind: 'clap' });
 		await expect(fay.locator(`${RX} [role="status"]`)).toHaveText('Sent: Clap');
 
-		// Four more make five in 3 s: the fifth rests the button; a sixth sends nothing.
+		// Four more make five in 3 s: the fifth rests the button; a sixth sends nothing. Resting is aria-disabled, not
+		// disabled, so the focus the taps put on it stays there.
 		for (let i = 0; i < 4; i++) await clap.click();
-		await expect(fay.locator(RX).getByRole('button', { name: /^Nice!/ })).toBeDisabled();
-		await rx(fay, /^Nice!/).click({ force: true });
+		const nice = rx(fay, /^Nice!/);
+		await expect(nice).toHaveAttribute('aria-disabled', 'true');
+		await expect(nice).toBeFocused();
+		// Playwright waits on aria-disabled as on disabled; force lands the tap now, while it rests.
+		await nice.click({ force: true });
 		await fay.waitForTimeout(300);
 		expect(reacts.length).toBe(5);
 		await expect(fay.locator(RX).getByRole('button', { name: /^Clap for Zed/ })).toBeEnabled({ timeout: 3_000 });

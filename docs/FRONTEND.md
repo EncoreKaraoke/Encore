@@ -2368,18 +2368,19 @@ The drawer's song card is `PartyNowCard` (`src/lib/client/drawer/`), `NowCard` w
 Clap is G-18's (ENC-NOW-127).
 
 - **Who:** everyone but the singers gets Clap and +4 (Love, On fire, Star, Again!); the singer and a duet partner get
-  the ripple instead ("1 person cheered · Jo just now", the server's count and its two newest names).
+  the ripple instead ("1 person cheered · Jo just now", the server's count and its two newest names; just the count
+  when the names haven't arrived), and nothing at all before the first cheer.
 - **A tap** is one `react` op through the ops queue (D-06); the count is never bumped on the phone. One cooldown per
   page (`useCheerCooldown` returns the page's counter), so the pill and the card count together: the fifth tap in 3 s
-  rests every reaction button on "Nice!", disabled, for 2 s.
+  rests every reaction button on "Nice!" for 2 s. A resting button is `aria-disabled` and ignores taps, so keyboard
+  focus stays on it; offline ones are plain `disabled`.
 - **The room's reaction** (`roomReactionOf`, `derive.ts`): the most frequent kind in the last 10 s of bursts, a tie
   to the newest; the accordion pulses it only when it changes, and never while the drawer was opened at The line.
 - **Off and offline:** when the room turns reactions off (`settings.tvOnScreen.cheers`), no reaction control renders,
   not even the pill's Clap; the ripple stays. Offline the card's buttons stay, disabled, under the card's offline
   note, and the pill has no Clap.
 - **+4** stays open or closed for the session (`sessionStorage` `enc-drawer-rx`).
-- shortcut: the card's playback row sends its ops, which the server answers once ENC-API-025 lands; End song's confirm,
-  the locked sheet and the setup button are H-05's.
+- shortcut: the card's End song confirm, the locked sheet and the setup button are H-05's.
 
 ### C8 buttons on new screens
 
