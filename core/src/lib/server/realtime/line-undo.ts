@@ -53,6 +53,13 @@ export function undoIndex(others: readonly string[], before: Signed['before']): 
 	return next >= 0 ? next : others.length;
 }
 
+// shortcut: the same count as #2413's hub.ts `pickLimitRefusal`, which is not on main yet; call it once #2413 merges.
+function overPickLimit(deps: Pick<HubDeps, 'getSettings' | 'state'>, singerId: string): boolean {
+	const limit = deps.getSettings?.().room.songsPerGuest;
+	if (limit == null) return false;
+	return deps.state.entries.filter((e) => e.singerId === singerId && isWaiting(e)).length >= limit;
+}
+
 export function createLineUndo(signer: Signer, now: () => number) {
 	// A removed turn's row, kept server-side for as long as its token lives, so the token itself carries only ids.
 	const removed = new Map<string, { entry: QueueEntry; until: number }>();
@@ -94,6 +101,14 @@ export function createLineUndo(signer: Signer, now: () => number) {
 				// The one who made the change, or anyone who may change the room's line.
 				if (d.by !== actor && roomRefusal(deps, 'line')) {
 					refused = roomRefusal(deps, 'line') === 'join the room first' ? 'not_joined' : 'locked';
+					return false;
+				}
+				if (d.kind !== 'remove') return true;
+				// A turn back is a turn again: its song must still be in the library, and it counts for songs per guest.
+				const back = removed.get(d.turnId)!.entry;
+				if (!deps.mediaById.has(back.mediaId) || deps.isDeleting?.(back.mediaId)) return false;
+				if (overPickLimit(deps, back.singerId)) {
+					refused = 'pick_limit';
 					return false;
 				}
 				return true;

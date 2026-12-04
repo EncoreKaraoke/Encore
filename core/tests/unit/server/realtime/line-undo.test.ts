@@ -26,7 +26,7 @@ const media = (id: string): Media => ({
 let seq = 0;
 const entry = (id: string, singerId: string): QueueEntry => ({
 	id,
-	mediaId: 'm1',
+	mediaId: id === 'ana' ? 'm2' : 'm1',
 	singerId,
 	status: 'queued',
 	rotationSeq: seq,
@@ -47,15 +47,21 @@ function room() {
 		[entry('maya', 'maya'), entry('theo', 'theo'), entry('ana', 'ana'), entry('jo', 'jo'), entry('bo', 'bo')],
 		null
 	);
-	const gate = { locked: false };
+	const gate = { locked: false, songsPerGuest: null as 3 | 5 | null };
 	const published: unknown[] = [];
 	const added: string[] = [];
+	const mediaById = new Map([
+		['m1', media('m1')],
+		['m2', media('m2')]
+	]);
 	const base: Omit<HubDeps, 'actorSingerId'> = {
 		state,
 		publish: (e) => void published.push(e),
-		mediaById: new Map([['m1', media('m1')]]),
+		mediaById,
 		roomGate: (control) => (gate.locked && control === 'line' ? LOCKED : { ok: true }),
-		onEntryAdded: (id) => void added.push(id)
+		onEntryAdded: (id) => void added.push(id),
+		getSettings: () =>
+			({ room: { songsPerGuest: gate.songsPerGuest } }) as ReturnType<NonNullable<HubDeps['getSettings']>>
 	};
 	const as = (actorSingerId: string): HubDeps => ({ ...base, actorSingerId });
 	handlePlayerCommand({ cmd: 'play' }, as('maya'));
@@ -78,7 +84,7 @@ function room() {
 			.filter(isWaiting)
 			.sort((a, b) => a.rotationSeq - b.rotationSeq)
 			.map((e) => e.id);
-	return { state, gate, published, added, as, act, back, line, clock };
+	return { state, gate, mediaById, published, added, as, act, back, line, clock, run: runLineCmd, now: () => now };
 }
 
 describe('the inverse lands against the line as it is now (QA-15)', () => {
@@ -89,7 +95,7 @@ describe('the inverse lands against the line as it is now (QA-15)', () => {
 		expect(r.back('theo', t)).toEqual({ ok: true });
 		expect(r.line()).toEqual(['theo', 'ana', 'jo', 'bo']);
 		expect(r.state.entries.find((e) => e.id === 'ana')!.keyShift).toBe(3);
-		expect(r.added).toEqual(['m1']);
+		expect(r.added).toEqual(['m2']);
 	});
 
 	test('remove x neighbour moved: back after the same neighbour, wherever it went', () => {
@@ -176,6 +182,36 @@ describe('the inverse lands against the line as it is now (QA-15)', () => {
 		const t = r.act('theo', { op: 'line.move', turnId: 'theo', toIndex: 1 });
 		r.act('ana', { op: 'line.remove', turnId: 'theo' });
 		expect(r.back('theo', t)).toEqual({ ok: false, code: 'undo_expired' });
+	});
+});
+
+describe('a removed turn back is a turn again (#2418 review)', () => {
+	test('its song deleted from the library since: undo_expired, nothing restored', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.remove', turnId: 'ana' });
+		r.mediaById.delete('m2');
+		expect(r.back('theo', t)).toEqual({ ok: false, code: 'undo_expired' });
+		expect(r.line()).toEqual(['theo', 'jo', 'bo']);
+		expect(r.added).toEqual([]);
+	});
+
+	test('remove, then add, then undo cannot leave a singer past songs per guest', () => {
+		const r = room();
+		r.gate.songsPerGuest = 3;
+		const add = (id: string) =>
+			expect(r.run(`add-${id}`, { op: 'line.add', turnId: id, songId: 'm1' }, r.as('theo'), { now: r.now() })).toEqual({
+				ok: true
+			});
+		add('theo2');
+		add('theo3');
+		const t = r.act('theo', { op: 'line.remove', turnId: 'theo2' });
+		add('theo4');
+		expect(r.back('theo', t)).toEqual({ ok: false, code: 'pick_limit' });
+		expect(r.line().filter((id) => id.startsWith('theo'))).toEqual(['theo', 'theo3', 'theo4']);
+		// Under the limit again, the same token still works: a refusal does not spend it.
+		r.act('theo', { op: 'line.remove', turnId: 'theo4' });
+		expect(r.back('theo', t)).toEqual({ ok: true });
+		expect(r.line().filter((id) => id.startsWith('theo'))).toHaveLength(3);
 	});
 });
 
