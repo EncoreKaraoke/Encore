@@ -52,7 +52,7 @@ export function applyAndReseq(given: QueueEntry[], op: QueueOp, ordering: Orderi
 			: op.op === 'line.move'
 				? moveToIndex(entries, op.id, op.toIdx)
 				: op.op === 'line.play-next'
-					? moveToIndex(entries, op.id, 0)
+					? moveToIndex(entries, op.id, op.toIdx ?? 0)
 					: op.op === 'line.let-others-first'
 						? letThroughTo(
 								entries.map((e) => (e.id === op.id ? { ...e, deferred: true } : e)),

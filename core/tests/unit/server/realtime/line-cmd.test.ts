@@ -114,6 +114,16 @@ test('line.play-next puts the turn first after the turn on stage; the turn on st
 	expect(run({ op: 'line.play-next', turnId: 'bo' }, deps)).toEqual({ ok: false, code: 'stale' });
 });
 
+test("proposal 14, H-07 §6: anyone else's Play next lands right behind the On deck turn, which keeps its spot", () => {
+	const { state, as } = room();
+	// Theo is On deck (first waiting, ready). Ana plays Bo next: Bo goes second, not in front of Theo.
+	expect(run({ op: 'line.play-next', turnId: 'bo' }, as('ana'))).toEqual({ ok: true });
+	expect(waiting(state)).toEqual(['theo', 'bo', 'ana', 'theo2']);
+	// Already right behind it: acked, nothing moves.
+	expect(run({ op: 'line.play-next', turnId: 'bo' }, as('ana'))).toEqual({ ok: true });
+	expect(waiting(state)).toEqual(['theo', 'bo', 'ana', 'theo2']);
+});
+
 test('line.let-others-first: behind the next someone else’s ready turn; nobody behind is stale; not yours', () => {
 	const { state, deps, as } = room();
 	expect(run({ op: 'line.let-others-first', turnId: 'theo' }, deps)).toEqual({ ok: true });
