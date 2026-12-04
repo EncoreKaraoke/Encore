@@ -14,7 +14,8 @@ import {
 	type UpForGrabsSong
 } from '$lib/contract';
 import { WsClient, type MinimalSocket } from '$lib/ws/client';
-import { legacyEntry, type LegacyEntry } from '$lib/ws/legacy-adapter';
+// legacy-entry, never legacy-adapter: that one brings the phone copy catalogue onto the TV (tv-bundle's denylist).
+import { legacyEntry, type LegacyEntry } from '$lib/ws/legacy-entry';
 import { ClockOffset, clientNow, type TvClock } from './copy-clock';
 import { mergeCatalog, pruneLiveStatus, seedLiveStatus, syncLoudnessLevels } from './catalog';
 import { tvScreenId } from './screen-id';
