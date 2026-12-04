@@ -162,6 +162,34 @@ test.describe('previewed', () => {
 		await expect(sheet).toHaveCount(0);
 	});
 
+	test('C-22 §1: with no host, the Room sheet’s Take host row opens Take host in its place; Not now is back on the drawer; Take host goes to /room/host', async ({
+		world
+	}) => {
+		test.setTimeout(120_000);
+		const fay = await world.openPhone('Fay');
+		await fay.setViewportSize({ width: 390, height: 844 });
+		// Discover, not /search: the search field takes focus on load, which hides the Now bar.
+		await fay.goto('/discover');
+		await openDrawer(fay);
+		await fay.locator('[data-region="room-row"]').getByRole('button', { name: /^Room/ }).click();
+		const room = fay.getByRole('dialog', { name: 'Room', exact: true });
+		await room.getByRole('link', { name: /^Take host/ }).click();
+		const take = fay.locator('[data-region="take-host"]');
+		await expect(take.getByRole('heading', { name: 'Take host?' })).toBeVisible();
+		await expect(room).toHaveCount(0);
+		if (process.env.ROOM_SHOTS) await fay.screenshot({ path: `${process.env.ROOM_SHOTS}/take-host-from-room-390.png` });
+		// Not now: the sheet took the Room sheet's entry, so closing it goes back to the drawer, as the Room sheet does.
+		await take.getByRole('button', { name: 'Not now' }).click();
+		await expect(take).toHaveCount(0);
+		const row = fay.locator('[data-region="room-row"]').getByRole('button', { name: /^Room/ });
+		await expect(row).toBeVisible();
+
+		await row.click();
+		await room.getByRole('link', { name: /^Take host/ }).click();
+		await take.getByRole('button', { name: 'Take host' }).click();
+		await expect(fay).toHaveURL(/\/room\/host$/, { timeout: 10_000 });
+	});
+
 	test('H-05: a cold /now?room=1 opens the Room sheet over the drawer; ‹ leaves the drawer', async ({ world }) => {
 		const fay = await world.openPhone('Fay');
 		await fay.goto('/now?room=1');
