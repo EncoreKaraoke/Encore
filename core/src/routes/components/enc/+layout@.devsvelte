@@ -1,13 +1,23 @@
 <!-- The A-03 gallery (DS-25). `@` resets to the root layout, so the old /components shell and screens.css stay out. -->
 <script lang="ts">
-	// phone.css: the app frames' glows (DS-23). useEncUi: the Encore component set, as a new screen's root sets it.
-	import '../../../phone.css';
+	// The surface's own stylesheet, as the app loads it: phone.css (the app frames' glows, DS-23) everywhere but the
+	// TV frame, which gets tv.css (its tokens, glows and rice ring, TV-39). A <link>, so the frame paints with it from
+	// the first byte and never loads both. useEncUi: the Encore component set, as a new screen's root sets it.
+	import { page } from '$app/state';
+	import phoneCss from '../../../phone.css?url';
+	import tvCss from '../../../tv.css?url';
+	import { parseFrameParams } from '$lib/gallery/enc/registry';
 	import { useEncUi } from '$lib/design/ui';
 	import FontPreload from '$lib/design/FontPreload.svelte';
 
 	let { children } = $props();
 	useEncUi();
+	const css = $derived(parseFrameParams(page.url.searchParams).frame === 'tv' ? tvCss : phoneCss);
 </script>
+
+<svelte:head>
+	<link rel="stylesheet" href={css} />
+</svelte:head>
 
 <FontPreload />
 

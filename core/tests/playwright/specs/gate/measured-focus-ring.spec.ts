@@ -263,4 +263,7 @@ test('CLAIM 4 on the TV a [data-ui=enc] control draws the 3px / 3px rice ring (T
 	expect(m.want.enc.color, 'the TV ring is rice, not the phone cyan').not.toBe(m.cyan);
 	expect(ringFailures(m.enc, m.want.enc), 'CLAIM 4 the TV ring').toEqual([]);
 	expect(ringFailures(m.twoPx, m.want.enc), 'CLAIM 4 rejects a 2px ring on the TV').toHaveLength(3);
+	// tv.css's rice ring is scoped to [data-ui=enc]: an old TV control, outside it, keeps its 2px / 2px ring.
+	expect(m.old, 'an old TV button to measure on the same page').not.toBeNull();
+	expect(ringFailures([m.old!], m.want.old), 'an old TV control keeps 2px / 2px').toEqual([]);
 });
