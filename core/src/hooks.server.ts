@@ -1,7 +1,8 @@
 // Every request passes here before its route. See docs/SERVER.md#requests-from-other-sites.
-import { json, type Handle } from '@sveltejs/kit';
+import { json, type Handle, type HandleServerError } from '@sveltejs/kit';
 import { fromOurOrigin, isJsonBody } from '$lib/server/http/same-origin';
 import { adminRefused, isHost, needsAdmin } from '$lib/server/host-gate';
+import { reportError } from '$lib/error-report';
 // Server-only, so the string never reaches a client bundle.
 import errorPageCss from './error-page.css?inline';
 
@@ -30,11 +31,17 @@ export const handle: Handle = async ({ event, resolve }) => {
 	return resolve(event, { transformPageChunk: withErrorPageStyles });
 };
 
+/** S-02 (AR-28): an unexpected failure is logged under a request id, and the page is told only that id. */
+export const handleError: HandleServerError = ({ error, event, status }) =>
+	reportError(error, { route: event.route.id ?? event.url.pathname, status }, (line) =>
+		console.error(`[core] ${line}`)
+	);
+
 /** The error page's styles in its own HTML, so it is styled on first paint and with JavaScript off (#1361): the root
  *  layout imports none, and a stylesheet the error page imported would load on every route. */
 function withErrorPageStyles({ html }: { html: string }): string {
-	// The whole rendered tag, not the bare word: text such as a guest's name can spell the word, never a raw `<div`.
-	if (!html.includes('<div class="app-shell" data-error-page=""')) return html;
+	// The attribute with its empty value: text such as a guest's name can spell it, but its quotes come out escaped.
+	if (!html.includes('data-error-page=""')) return html;
 	// A function, so a `$` in the CSS is never read as a replacement pattern.
 	return html.replace('</head>', () => `<style>${errorPageCss}</style></head>`);
 }

@@ -16,6 +16,8 @@
 		actions?: Snippet;
 		/** The spinner's accessible name (S-09 "Waiting for the box"). */
 		busyLabel?: string;
+		/** The screen's id on the root, `data-screen` (S-02, S-03…). */
+		screen?: string;
 	}
 
 	let {
@@ -28,11 +30,13 @@
 		banner,
 		children,
 		actions,
-		busyLabel
+		busyLabel,
+		screen
 	}: MomentShellProps = $props();
 </script>
 
-<main data-ui="enc" data-region="moment" class="moment">
+<!-- The heading takes focus on arrival (C-MOM, S-02 §6), so it is focusable but not a Tab stop. -->
+<main data-ui="enc" data-region="moment" data-screen={screen} class="moment">
 	{@render banner?.()}
 	<div class="body">
 		<div class="head" data-region="moment-head">
@@ -42,9 +46,9 @@
 				<span class="disc {tone}" aria-hidden="true"><Icon /></span>
 			{/if}
 			{#if sign}
-				<h1 class="sign">{sign}</h1>
+				<h1 class="sign" tabindex="-1">{sign}</h1>
 			{:else if title}
-				<h2 class="title">{title}</h2>
+				<h2 class="title" tabindex="-1">{title}</h2>
 			{/if}
 			{#if text}<p class="text">{text}</p>{/if}
 		</div>
@@ -65,6 +69,8 @@
 		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
 		width: 100%;
 		margin-inline: auto;
+		/* The room's ground and glow belong to the page around the column (EncShell, S-02's root), not to it. */
+		background: none;
 	}
 	.body {
 		display: grid;
@@ -123,13 +129,32 @@
 	}
 	.title {
 		margin: 0;
-		font-size: calc(var(--enc-font-size-phone-title) * 1.25);
-		line-height: var(--enc-font-line-height-snug);
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		/* The prototype's `.fullmo h2.big` takes its plain h2 rule: `.top h2.big`'s ×1.25 never reaches it. */
+		font-size: var(--enc-font-size-phone-heading);
+		letter-spacing: var(--enc-font-tracking-display);
+		line-height: var(--enc-font-line-height-tight);
+		text-wrap: balance;
 		overflow-wrap: anywhere;
+	}
+	/* At 130 % the title steps down to the plain title size, so the pinned action stays in view at 320 (S-02 §3). */
+	:global(html[data-text='130']) .title {
+		font-size: var(--enc-font-size-phone-title);
 	}
 	.text {
 		margin: 0;
+		max-width: var(--enc-size-measure);
+		font-size: var(--enc-font-size-phone-body);
+		line-height: var(--enc-font-line-height-body);
+		text-wrap: pretty;
 		color: var(--enc-color-text-secondary);
+	}
+	/* Focus lands here only by script, on arrival; it is not a Tab stop, so it draws no ring. */
+	.title:focus-visible,
+	.sign:focus-visible {
+		outline: none;
 	}
 	/* Pinned: the primary stays in the viewport however long the body is. */
 	.actions {
@@ -138,13 +163,15 @@
 		bottom: 0;
 		display: grid;
 		gap: var(--enc-space-sm);
-		padding: var(--enc-space-lg) 0 var(--enc-space-md);
+		/* The column's own bottom padding is the gap under the button, as the prototype's `.go.stick`. */
+		padding: var(--enc-space-lg) 0 0;
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
 	}
 	/* 1.3 phones wide from breakpoint.tablet, centred; centred both ways from breakpoint.wide. */
 	@media (width > 37.5em) {
 		.moment {
-			max-width: calc(var(--enc-size-phone) * 1.3);
+			/* 1.3 phones of content, its padding outside them, as the prototype's `--colw`. */
+			max-width: calc(var(--enc-size-phone) * 1.3 + 2 * var(--enc-space-base));
 		}
 	}
 	@media (width >= 64em) {

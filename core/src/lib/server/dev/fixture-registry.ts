@@ -39,7 +39,9 @@ export const STATES = {
 	idle: 'idle',
 	'lock-all': 'lock-all',
 	'locked-all': 'lock-all',
-	lockall: 'lock-all'
+	lockall: 'lock-all',
+	/** S-02: the page's `load` fails with a 500 (01 §7.1), so the error page renders in its place. */
+	error: 'error'
 } as const;
 
 export const isMoment = (v: unknown): v is Moment =>

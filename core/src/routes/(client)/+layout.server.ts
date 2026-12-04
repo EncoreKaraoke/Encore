@@ -2,8 +2,10 @@
 // or TV data.
 import type { LayoutServerLoad } from './$types';
 import { guardLoad } from '$lib/server/route-guard';
+import { failOnFixtureFault } from '$lib/server/fixture-fault';
 
 export const load: LayoutServerLoad = (event) => {
 	guardLoad(event);
+	failOnFixtureFault(event.locals);
 	return {};
 };

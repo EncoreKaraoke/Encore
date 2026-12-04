@@ -1,6 +1,11 @@
 declare global {
 	namespace App {
-		// interface Error {}
+		/** What an error page may read (S-02, AR-27/AR-28): never a stack, a file path or the thrown message. */
+		interface Error {
+			message: string;
+			/** The id `handleError` logged the failure under; shown to nobody. */
+			requestId?: string;
+		}
 		// interface Locals {}
 		// interface PageData {}
 		interface PageState {

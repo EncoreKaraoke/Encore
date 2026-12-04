@@ -13,6 +13,8 @@ const VIEWPORTS: Record<Surface, Pair['viewports']> = {
 	tv: ['tv1080']
 };
 const MODE: Record<Surface, Pair['mode']> = { client: 'visual', admin: 'visual', tv: 'behaviour' };
+/** Client prototype hashes that are an app fixture `state` rather than a route, and the route each renders over. */
+const FIXTURE_STATE_ROUTES: Record<string, string> = { error: '/' };
 
 /** A prototype reference: optional `index.html`, then a query and/or a hash; nothing elided (`…`). */
 const PROTO_RE = /^(?:index\.html)?(\?[\w=&%.,-]*)?(#[\w/.:=%-]*)?$/;
@@ -96,6 +98,9 @@ function appUrl(surface: Surface, ref: { query: string; hash: string }, routes: 
 		return '/tv' + (keep.length ? '?' + keep.join('&') : '');
 	}
 	const [head, ...rest] = hash.split('/');
+	// A screen with no route of its own is a fixture state on the route it renders over (01 §7.1): S-02 on `/`.
+	const stateRoute = FIXTURE_STATE_ROUTES[hash];
+	if (stateRoute) return stateRoute + '?' + [...keep, `state=${hash}`].join('&');
 	let path: string | null = null;
 	const exact = routes.get(ref.hash || ref.query);
 	if (exact && !exact.includes('[')) path = exact;
