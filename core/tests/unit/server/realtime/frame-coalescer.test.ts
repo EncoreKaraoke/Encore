@@ -122,7 +122,7 @@ describe('the per-socket frame coalescer (API-06)', () => {
 			h.c.push(i + 1, [
 				{ type: 'tv.patch', patch: { people: { s1: { firstName: `A${i}`, slot: 1 } } } },
 				{ type: 'tv.line', line, nextUp: null },
-				{ type: 'tv.scene', scene: i % 2 ? 'lobby' : 'attract' }
+				{ type: 'tv.scene', scene: i % 2 ? 'lobby' : 'attract', payload: { scene: i % 2 ? 'lobby' : 'attract' } }
 			]);
 		}
 		h.advance(2000);

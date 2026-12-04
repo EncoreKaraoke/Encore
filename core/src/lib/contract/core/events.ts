@@ -214,8 +214,9 @@ export type ClientEvent =
 	| { type: 'tv:ping'; t0: number }
 	// A copy's own distance from the TV's clock (copy minus TV, ms), every few seconds, for the host's Screens page.
 	| { type: 'tv:drift'; ms: number }
-	// The seat's sound: `locked` until a tap lets it play, `ok` once a sound played. For Ready for tonight.
-	| { type: 'tv:audio'; audio: 'ok' | 'locked' }
+	// D-47: a screen's sound. `blocked` while its AudioContext stays suspended after `resume()` (04 TV-32), false once a
+	// sound played. The room's TV's feeds Ready for tonight's `sound` check and, mirrored, the T-07 scene.
+	| { type: 'tv:audio'; blocked: boolean }
 	// D-37: can this TV change a song's key? False with no `AudioWorklet` (a page not in a secure context). The seat's own.
 	| { type: 'tv:caps'; canKey: boolean };
 

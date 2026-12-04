@@ -3,6 +3,7 @@
 
 import { capText, TV_SHOWS, type TvShow } from '../../contract';
 import type { PersonRef } from '../../contract/roles';
+import type { TvReload } from '../../contract/state';
 import type { ScreenRow as ScreenView } from '../../screens';
 
 export const SCREEN_NAME_MAX = 32;
@@ -13,7 +14,8 @@ export const NEW_SCREEN_MS = 60_000;
 /** A drift past this is not a measurement; the copy is lost and will seek. */
 const DRIFT_MAX_MS = 60_000;
 /** Cookieless sockets (a script, a browser with cookies off) can never hold the seat, so only they are capped. A
- *  cookie is free to mint, so a cap on screens with one could never hold back a script, only refuse a real TV. */
+ *  cookie is free to mint, so a cap on screens with one could never hold back a script, only refuse a real TV. The
+ *  cap is `ENCORE_MAX_SCREENS` (`maxScreens`); this is its default. */
 export const MAX_COOKIELESS_SCREENS = 4;
 /** A closed screen's number and name are kept this long, so it comes back as itself; then they are dropped. */
 export const REMEMBER_MS = 24 * 60 * 60 * 1000;
@@ -29,7 +31,19 @@ type Room = {
 	shows: Map<string, TvShow>;
 	/** When each remembered screen was last open. */
 	seen: Map<string, number>;
+	/** D-47: the screens whose sound is blocked, as each last said (`tv:audio`). */
+	blocked: Set<string>;
+	/** D-47: one reload asked for while the screen was away, newest wins. */
+	reloads: Map<string, TvReload>;
 };
+
+/** D-47: a reload queued for a screen that is away longer than this is dropped; it has almost certainly reloaded. */
+export const PENDING_RELOAD_MS = 10 * 60_000;
+/** D-47 `TvScreenState.limit`: `ENCORE_MAX_SCREENS`, read at boot; default 4, 0 = no cap. */
+export function maxScreens(env: string | undefined = process.env.ENCORE_MAX_SCREENS): number {
+	const n = Number(env);
+	return env !== undefined && env !== '' && Number.isInteger(n) && n >= 0 ? n : MAX_COOKIELESS_SCREENS;
+}
 
 /** Trim, fold whitespace and drop control characters; null when nothing is left. */
 export function cleanScreenName(raw: unknown): string | null {
@@ -53,8 +67,11 @@ export function parseTvShow(raw: unknown): TvShow | null {
 export class TvScreens {
 	#rooms = new Map<string, Room>();
 	#now: () => number;
-	constructor(now: () => number) {
+	/** How many cookieless screens may be open at once; 0 = no cap, so `too-many` never happens (D-47). */
+	readonly limit: number;
+	constructor(now: () => number, limit: number = maxScreens()) {
 		this.#now = now;
+		this.limit = limit;
 	}
 
 	#room(roomId: string): Room {
@@ -62,7 +79,15 @@ export class TvScreens {
 		if (!r)
 			this.#rooms.set(
 				roomId,
-				(r = { sockets: [], names: new Map(), numbers: new Map(), shows: new Map(), seen: new Map() })
+				(r = {
+					sockets: [],
+					names: new Map(),
+					numbers: new Map(),
+					shows: new Map(),
+					seen: new Map(),
+					blocked: new Set(),
+					reloads: new Map()
+				})
 			);
 		return r;
 	}
@@ -70,7 +95,7 @@ export class TvScreens {
 	/** Whether a new screen would be one too many: only a cookieless one ever is. */
 	isFull(roomId: string, tvId: string | undefined): boolean {
 		const r = this.#rooms.get(roomId);
-		return !tvId && !!r && r.sockets.filter((s) => !s.tvId).length >= MAX_COOKIELESS_SCREENS;
+		return this.limit > 0 && !tvId && !!r && r.sockets.filter((s) => !s.tvId).length >= this.limit;
 	}
 
 	/** `urlShow`: the `?show=` the screen was opened with. It seeds a screen with no layout yet, so a bookmarked
@@ -127,6 +152,45 @@ export class TvScreens {
 		r.names.delete(screenId);
 		r.shows.delete(screenId);
 		r.seen.delete(screenId);
+		r.blocked.delete(screenId);
+		r.reloads.delete(screenId);
+	}
+
+	/** The host-given name, or null (D-47 `TvScreenState.name`). */
+	nameOf(roomId: string, screenId: string): string | null {
+		return this.#rooms.get(roomId)?.names.get(screenId) ?? null;
+	}
+
+	/** A screen open now or remembered from tonight. */
+	known(roomId: string, screenId: string): boolean {
+		return this.#rooms.get(roomId)?.numbers.has(screenId) ?? false;
+	}
+
+	/** The screen's `tv:audio` report. True when it changed. */
+	setAudioBlocked(roomId: string, screenId: string, blocked: boolean): boolean {
+		const r = this.#room(roomId);
+		if (r.blocked.has(screenId) === blocked) return false;
+		if (blocked) r.blocked.add(screenId);
+		else r.blocked.delete(screenId);
+		return true;
+	}
+
+	audioBlocked(roomId: string, screenId: string): boolean {
+		return this.#rooms.get(roomId)?.blocked.has(screenId) ?? false;
+	}
+
+	/** Keep one reload for a screen that is away; a second replaces the first. */
+	queueReload(roomId: string, screenId: string, reload: TvReload): void {
+		this.#room(roomId).reloads.set(screenId, reload);
+	}
+
+	/** The screen's queued reload, taken (so it is delivered once); null when there is none or it is too old. */
+	takeReload(roomId: string, screenId: string): TvReload | null {
+		const r = this.#rooms.get(roomId);
+		const reload = r?.reloads.get(screenId);
+		if (!r || !reload) return null;
+		r.reloads.delete(screenId);
+		return this.#now() - Date.parse(reload.at) <= PENDING_RELOAD_MS ? reload : null;
 	}
 
 	/** Forget closed screens unseen for `REMEMBER_MS`, and the oldest past `REMEMBER_MAX`. An open one is kept. */
@@ -210,8 +274,8 @@ export interface ScreensControl {
 	/** 'is-tv': the room's TV. A screen standing in for it can be removed, and the seat waits for the TV again. `by` is
 	 *  who took it out, which the screen is told (T-15). */
 	remove(screenId: string, by?: PersonRef): 'ok' | 'unknown' | 'is-tv';
-	/** Tells that screen to reload its page (T-16); false for one not open. */
-	reload(screenId: string): boolean;
+	/** Tells that screen to reload its page (T-16): at once when it is open, else queued for its next connect (D-47). */
+	reload(screenId: string, by: PersonRef): 'sent' | 'queued' | 'unknown';
 	makeTv(screenId: string): 'ok' | 'unknown' | 'mid-song' | 'no-cookie';
 	/** The room's TV's sound, as it last said (`tv:audio`); null until it has. */
 	audio(): 'ok' | 'locked' | null;

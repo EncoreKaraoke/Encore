@@ -19,8 +19,8 @@ import { recapOf, type SungEntry } from '$lib/party/derive';
 import {
 	isMoment,
 	isOverrideKey,
+	isOverrideValue,
 	isStateName,
-	OVERRIDES,
 	STATES,
 	type Moment,
 	type OverrideKey,
@@ -56,7 +56,8 @@ export type Parsed<T> = { ok: true; value: T } | { ok: false; field: string };
 
 const FIXTURE_DIR = join('tests', 'fixtures', 'party');
 
-/** Validates a request against the registry; every unknown name or value is refused, naming its field. */
+/** Validates a request against the registry: an unknown moment, state or override value is refused, naming its field;
+ *  an unknown override key is ignored. */
 export function parseFixtureRequest(at: unknown, state: unknown, overrides: unknown): Parsed<FixtureRequest> {
 	if (!isMoment(at)) return { ok: false, field: 'at' };
 	if (state !== undefined && typeof state !== 'string') return { ok: false, field: 'state' };
@@ -66,8 +67,9 @@ export function parseFixtureRequest(at: unknown, state: unknown, overrides: unkn
 		return { ok: false, field: 'overrides' };
 	const out: Overrides = {};
 	for (const [key, value] of Object.entries((overrides ?? {}) as Record<string, unknown>)) {
-		if (!isOverrideKey(key)) return { ok: false, field: key };
-		if (!(OVERRIDES[key] as readonly unknown[]).includes(value)) return { ok: false, field: key };
+		// D-47 (API-02): an override this registry doesn't know is ignored; a known one with a bad value is refused.
+		if (!isOverrideKey(key)) continue;
+		if (!isOverrideValue(key, value)) return { ok: false, field: key };
 		(out as Record<OverrideKey, unknown>)[key] = value;
 	}
 	return { ok: true, value: { at, states: states as (keyof typeof STATES)[], overrides: out } };

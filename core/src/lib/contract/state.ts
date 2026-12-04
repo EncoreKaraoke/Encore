@@ -274,12 +274,14 @@ export type Delta =
 /** The TV channel's deltas (D-21): one per TvSnapshot part, each the part's whole new value; `tv.patch` carries the
  *  rest, and `drop` the optional parts that went away. */
 export type TvDelta =
-	| { type: 'tv.scene'; scene: TvScene }
+	| { type: 'tv.scene'; scene: TvScene; payload: TvScenePayload }
 	| { type: 'tv.line'; line: TvSnapshot['line']; nextUp: TvTurn | null }
 	| { type: 'tv.here'; here: TvSnapshot['here'] }
 	| { type: 'tv.now'; now: TvSnapshot['now'] }
 	| { type: 'tv.notice'; notices: TvNotice[] }
-	| { type: 'tv.ideas'; ideas: Song[] }
+	| { type: 'tv.ideas'; ideas?: Song[]; ticker?: TvTicker[]; featuredCrate?: TvFeaturedCrate | null }
+	/** D-47: this screen's own state, whole. (On a phone's channel `tv.status` is the room's TV seat instead.) */
+	| { type: 'tv.status'; screen: TvScreenState }
 	| { type: 'tv.patch'; patch: Partial<TvSnapshot>; drop?: (keyof TvSnapshot)[] };
 
 export type TvExtraKey = 'beat-visualizer' | 'glow-flicker' | 'dense-cheers' | 'phase-crossfade' | 'music-video-bg';
@@ -323,14 +325,103 @@ export interface TvTicker {
 	songId?: string;
 }
 
+/** D-47: what a screen is told about itself, whole on every `tv.status` (the TV never merges a half state). */
+export interface TvScreenState {
+	id: string;
+	role: 'main' | 'board' | 'words';
+	status: 'ok' | 'removed' | 'too-many';
+	/** Host-given name (D-41); null until named. T-13's copy chip. */
+	name: string | null;
+	/** Who took it out. Only on `status: 'removed'`; never "the host" (R4C-15). */
+	removedBy?: PersonRef;
+	/** How many screens this box allows at once: `ENCORE_MAX_SCREENS`, default 4, 0 = no cap. T-15 "{n} screens". */
+	limit: number;
+	/** Mirrors the TV's own `tv:audio` report, so phones can see it (D-13 check `sound`). */
+	audioBlocked: boolean;
+	/** A reload asked for while this screen was away. Delivered once, then cleared. */
+	pendingReload?: TvReload;
+}
+
+/** `event tv.reload` (D-28, D-47): who asked a screen to reload, and when. */
+export interface TvReload {
+	id: string;
+	at: string;
+	by: PersonRef;
+}
+
+/** T-02 "Nice one, {who}" and the skipped band's cause. */
+export interface TvLastSong {
+	turnId: string;
+	songId: string;
+	singer: PersonRef;
+	partner?: PersonRef;
+	/** True: no "Nice one" (R4C-11). */
+	skipped: boolean;
+	endedAt: string;
+}
+
+/** T-05 step rows. `job` is the key the TV maps to its own copy; `name` is the server's label for a step it has none for. */
+export interface TvMaking {
+	songId: string;
+	for: PersonRef;
+	steps: { job: JobType; name: string; state: 'done' | 'working' | 'next' | 'failed' }[];
+	pct: number;
+	/** p50 from `checks.make.line` (D-16), minutes, for "Usually about {n} minutes."; omitted with too few runs. */
+	usuallyMin?: number;
+}
+
+export type TvRecapCardKind = 'songs' | 'loud' | 'duet' | 'firsts' | 'cheers' | 'thanks';
+
+/** Everything a scene needs that is a time or a fact, never a TV guess: a reload mid-hold resumes at the right second. */
+export type TvScenePayload =
+	| { scene: 'intro'; introEndsAt: string }
+	| { scene: 'singing' }
+	| { scene: 'lobby'; last?: TvLastSong }
+	| { scene: 'making'; making: TvMaking }
+	| { scene: 'featured'; endsAt: string }
+	| { scene: 'so-far'; endsAt: string }
+	| { scene: 'finale'; reelStartedAt: string; cards: TvRecapCardKind[] }
+	| { scene: 'phase'; endsAt: string; from: Phase; to: Phase }
+	| { scene: 'attract' | 'waiting' | 'test' | 'tap-for-sound' };
+
+/** T-10 kicker "Tonight's crate, picked by {by}". */
+export interface TvFeaturedCrate {
+	id: string;
+	name: string;
+	/** Exactly the ready ones the server chose, at most 3. */
+	songs: Song[];
+	/** Who featured it (`rooms.featured_by`), else the crate's maker, else absent. */
+	by?: PersonRef;
+}
+
+/** Server constants carried in the snapshot, so the TV never hard-codes a hold. */
+export interface TvTimings {
+	songIntroMs: number;
+	noticeMs: number;
+	bandMs: number;
+	featuredMs: number;
+	soFarMs: number;
+	phaseMs: number;
+	reelCardMs: number;
+}
+
+/** A lyric document as the TV reads it for one turn (T-04, T-14): each line's duet part is stamped per request. */
+export interface LyricDoc {
+	songId: string;
+	version: number;
+	lines: LyricLine[];
+}
+export interface LyricLine {
+	startMs: number;
+	endMs: number;
+	text: string;
+	words: { startMs: number; endMs: number; text: string }[];
+	/** From `derive.ts parts(turn)`: 'a' = singer, 'b' = partner, 'both'; null for a solo turn. */
+	part: 'a' | 'b' | 'both' | null;
+}
+
 export interface TvSnapshot {
-	/** `removedBy`: who took it out (T-15), only on `removed`. */
-	screen: {
-		id: string;
-		role: 'main' | 'board' | 'words';
-		status: 'ok' | 'removed' | 'too-many';
-		removedBy?: PersonRef;
-	};
+	screen: TvScreenState;
 	room: {
 		code: string;
 		previousCode?: string;
@@ -342,8 +433,12 @@ export interface TvSnapshot {
 		started: boolean;
 		full: boolean;
 		cap: number;
+		/** D-39 "One more song, then end": the turn the night ends after, which carries `lastSong`. */
+		endAfterTurnId?: string | null;
 	};
 	scene: TvScene;
+	scenePayload: TvScenePayload;
+	timings: TvTimings;
 	here: { count: number; newest: PersonRef[]; host?: { by: PersonRef; locks: RoomControl[] } };
 	/** Only people the TV shows. */
 	people: Record<string, { firstName: string; slot: Slot }>;
@@ -352,16 +447,11 @@ export interface TvSnapshot {
 	nextUp: TvTurn | null;
 	ideas: Song[];
 	ticker: TvTicker[];
-	featuredCrate?: { id: string; name: string; songs: Song[] };
+	featuredCrate?: TvFeaturedCrate;
 	notices: TvNotice[];
 	boxWarnings: { id: string; key: string }[];
 	recap?: RecapTotals;
-	making?: {
-		songId: string;
-		for: PersonRef;
-		steps: { name: string; state: 'done' | 'working' | 'next' }[];
-		pct: number;
-	};
+	making?: TvMaking;
 	extras: Partial<Record<TvExtraKey, boolean>>;
 }
 

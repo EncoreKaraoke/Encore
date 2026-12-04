@@ -245,7 +245,8 @@ export class PartyStore {
 				if (this.me) patch(this.me, d.patch);
 				return;
 			case 'tv.status':
-				this.tv = d.status;
+				// A phone's `tv.status` is the room's TV seat; a screen's own state (`screen`) is the TV channel's.
+				if ('status' in d) this.tv = d.status;
 				return;
 			case 'recap':
 				this.recap = d.recap;

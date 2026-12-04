@@ -1,7 +1,15 @@
 // What the TV shows, decided on the server as a pure function of room state (03 D-21): the TV keeps no story logic, so
 // a reload lands on the same scene (TV-44). Relative imports only: server.ts reaches this.
 
-import type { TvScene } from '../../contract/state';
+import type {
+	Phase,
+	RecapTotals,
+	TvLastSong,
+	TvMaking,
+	TvRecapCardKind,
+	TvScene,
+	TvScenePayload
+} from '../../contract/state';
 
 export interface SceneInput {
 	/** Wall clock, ms. */
@@ -20,8 +28,67 @@ export interface SceneInput {
 	testing: boolean;
 	/** The song on stage, or null between songs. */
 	stage: { introEndsAt: number | null; songReady: boolean } | null;
-	/** A between-songs card on show (phase change, featured crate, the night so far) and when it ends. */
-	hold: { kind: 'phase' | 'featured' | 'so-far'; endsAt: number } | null;
+	/** A between-songs card on show (phase change, featured crate, the night so far) and when it ends. A phase card
+	 *  names the change. */
+	hold: { kind: 'phase' | 'featured' | 'so-far'; endsAt: number; from?: Phase; to?: Phase } | null;
+}
+
+/** What a scene's payload is built from, beyond `SceneInput` (D-47). Each is absent until its D-item feeds it. */
+export interface PayloadFacts {
+	/** T-05: the song being made for the turn on stage. */
+	making?: TvMaking;
+	/** T-02: the song that just ended. */
+	last?: TvLastSong;
+	/** T-12: when the reel started, and the night's totals its cards are drawn from. */
+	reelStartedAt?: number;
+	recap?: RecapTotals;
+	/** The phase now, for a phase card that names no change. */
+	phase: Phase;
+}
+
+const iso = (ms: number) => new Date(ms).toISOString();
+
+/** T-12's cards, after dropping every card with nothing true to say (R4C-14), so the TV's "2 of 6" is the server's. */
+export function finaleCards(r: RecapTotals | undefined): TvRecapCardKind[] {
+	if (!r) return ['thanks'];
+	const cards: TvRecapCardKind[] = [];
+	if (r.songs > 0) cards.push('songs');
+	if (r.loud) cards.push('loud');
+	if (r.duets.length) cards.push('duet');
+	if (r.firsts.length) cards.push('firsts');
+	if (r.cheers > 0) cards.push('cheers');
+	cards.push('thanks');
+	return cards;
+}
+
+/** D-47: the scene's payload. Every hold is a server time, never a duration the TV counts from its own mount. */
+export function scenePayload(sc: TvScene, s: SceneInput, f: PayloadFacts): TvScenePayload {
+	switch (sc) {
+		case 'intro':
+			return { scene: 'intro', introEndsAt: iso(s.stage?.introEndsAt ?? s.now) };
+		case 'singing':
+			return { scene: 'singing' };
+		case 'lobby':
+			return { scene: 'lobby', ...(f.last && { last: f.last }) };
+		case 'making':
+			// shortcut: the step rows read D-16's jobs (ENC-API-090); until then the card has no steps and no estimate.
+			return { scene: 'making', making: f.making ?? { songId: '', for: { singerId: '' }, steps: [], pct: 0 } };
+		case 'featured':
+		case 'so-far':
+			return { scene: sc, endsAt: iso(s.hold?.endsAt ?? s.now) };
+		case 'phase':
+			return {
+				scene: 'phase',
+				endsAt: iso(s.hold?.endsAt ?? s.now),
+				from: s.hold?.from ?? f.phase,
+				to: s.hold?.to ?? f.phase
+			};
+		case 'finale':
+			// shortcut: the reel's start is D-39's night end (ENC-API-139); until a night can end, `now` stands in.
+			return { scene: 'finale', reelStartedAt: iso(f.reelStartedAt ?? s.now), cards: finaleCards(f.recap) };
+		default:
+			return { scene: sc };
+	}
 }
 
 /** The first rule that holds wins, from the screens that cover everything to the ones that fill a gap. */

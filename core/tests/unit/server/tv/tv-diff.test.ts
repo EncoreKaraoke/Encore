@@ -13,7 +13,7 @@ const room = (moment: string): RoomSnapshot =>
 	JSON.parse(readFileSync(join(at('tests/fixtures/party'), `${moment}.json`), 'utf8')).snapshot as RoomSnapshot;
 const facts = (over: Partial<TvFacts> = {}): TvFacts => ({
 	now: Date.parse('2026-12-05T22:41:00Z'),
-	screen: { id: 'tv-1', role: 'main', status: 'ok' },
+	screen: { id: 'tv-1', role: 'main', status: 'ok', name: null, limit: 4, audioBlocked: false },
 	joinOrigin: 'http://192.168.1.20:3000',
 	typed: (o) => o,
 	stage: (songId) => ({ stemsUrl: `/media/${songId}.flac`, lyricsUrl: `/media/${songId}.json` }),
@@ -30,7 +30,14 @@ function apply(prev: TvSnapshot, d: TvDelta[]): TvSnapshot {
 			for (const k of x.drop ?? []) delete s[k];
 		} else if (x.type === 'tv.line') Object.assign(s, { line: x.line, nextUp: x.nextUp });
 		else if (x.type === 'tv.notice') s.notices = x.notices;
-		else {
+		// D-47: a scene and its payload move together; a featured crate that went away is null.
+		else if (x.type === 'tv.scene') Object.assign(s, { scene: x.scene, scenePayload: x.payload });
+		else if (x.type === 'tv.ideas') {
+			const { type: _t, featuredCrate, ...rest } = x;
+			Object.assign(s, rest);
+			if (featuredCrate === null) delete s.featuredCrate;
+			else if (featuredCrate) s.featuredCrate = featuredCrate;
+		} else {
 			const { type, ...rest } = x;
 			Object.assign(s, rest);
 			void type;

@@ -114,7 +114,8 @@ describe('the door (D-32)', () => {
 			[{ at: 'midnight' }, 'at'],
 			[{ at: 'theo', state: 'T-99/nope' }, 'state'],
 			[{ at: 'theo', overrides: { people: '7' } }, 'people'],
-			[{ at: 'theo', overrides: { volume: '11' } }, 'volume'],
+			[{ at: 'theo', overrides: { role: 'kitchen' } }, 'role'],
+			[{ at: 'theo', overrides: { drift: 'soon' } }, 'drift'],
 			[{ at: 'theo', overrides: [] }, 'overrides'],
 			[null, 'at']
 		];
@@ -125,6 +126,13 @@ describe('the door (D-32)', () => {
 		}
 		expect((await handleFixture(event('/?at=theo&line=7')))?.status).toBe(400);
 		expect((await handleFixture(event('/api/dev/fixture')))?.status).toBe(404); // POST only
+	});
+
+	test("D-47 TvOverrides: the TV's keys are taken, and an override this registry doesn't know is ignored", async () => {
+		on();
+		const body = { at: 'theo', overrides: { role: 'board', screen: 'removed', drift: '-120', volume: '11' } };
+		const res = await handleFixture(event('/api/dev/fixture', { method: 'POST', body }));
+		expect(res?.status).toBe(200);
 	});
 
 	test('pages without ?at= and other routes are left alone', async () => {

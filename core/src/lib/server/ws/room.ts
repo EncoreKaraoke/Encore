@@ -40,6 +40,7 @@ import { featureForPhase } from '../crates/featured';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { typedOrigin } from '../public-origin';
 import { buildTvSnapshot, stageMediaOf } from '../tv/tv-snapshot';
+import { tvFeaturedCrate } from '../tv/featured';
 import { diffTv } from '../tv/tv-diff';
 import { createTvNotices } from '../tv/tv-notices';
 import { sweepRoomCode } from '../rooms/code';
@@ -278,17 +279,15 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	}
 
 	function tvSnapshotOf(ws: Ws, room: RoomSnapshot): TvSnapshot {
+		const screen = tv.screenState(ws);
+		const featuredCrate = tvFeaturedCrate(app);
 		return buildTvSnapshot(room, {
 			now: app.now(),
 			notices: tvNotices.live(),
-			// shortcut: a screen's role is D-41 (ENC-API-141); every screen is the main one until then. Its status is `ok`
-			// unless it is shut out (D-28, T-15).
-			screen: {
-				id: ws.data.tvId ?? '',
-				role: 'main',
-				status: ws.data.shutOut?.status ?? 'ok',
-				...(ws.data.shutOut?.by ? { removedBy: ws.data.shutOut.by } : {})
-			},
+			screen,
+			...(featuredCrate && { featuredCrate }),
+			// D-47: the T-07 scene mirrors a blocked sound on the room's TV only; a copy is muted anyway.
+			scene: { audioBlocked: tv.seated(ws) && screen.audioBlocked },
 			joinOrigin: ws.data.joinOrigin ?? '',
 			typed: typedOrigin,
 			stage: (songId) => stageMediaOf(app.mediaById.get(songId))
@@ -374,7 +373,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			const next = viewOf(ws.data.singerId, sync);
 			const diff = ws.data.tv ? tvDeltas(ws, next) : diffSnapshots(ws.data.view, next);
 			const youUp = upTurn && !ws.data.tv && ws.data.singerId && upTo.has(ws.data.singerId);
-			const d: Delta[] = youUp ? [...diff, { type: 'turn.you-up', turnId: upTurn.id }] : diff;
+			// D-47: a removed screen hears no room deltas, and no old-TV events, only its own `tv.status`.
+			const removed = ws.data.shutOut?.status === 'removed';
+			const d: Delta[] = removed
+				? diff.filter((x) => x.type === 'tv.status')
+				: youUp
+					? [...diff, { type: 'turn.you-up', turnId: upTurn.id }]
+					: diff;
 			ws.data.view = next;
 			const by = ws.data.singerId ? removing.get(ws.data.singerId) : undefined;
 			if (by) {
@@ -382,7 +387,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				ws.data.frames.flush();
 				d.unshift({ type: 'room.removed-you', by });
 			}
-			ws.data.frames.push(entry.rev, d, legacyFor(ws, e));
+			ws.data.frames.push(entry.rev, d, removed ? [] : legacyFor(ws, e));
 			// The old TV plays, pauses and seeks on `playback:state`, and a seek moves no delta (positions are not
 			// compared), so it must not wait out the window or share a frame with the next command. Flushed after the
 			// burst it belongs to, not inside it: a failed song's `playback:state` (held, paused) and `nowplaying:changed`
@@ -494,6 +499,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			tv.onShutOut((ws) => snapshotTo(ws, depsOf(ws)));
 			// D-37: `now.canKey` follows the room's TV; one broadcast when it says.
 			tv.onCaps(() => broadcast(null));
+			// D-47: a screen's own state moved (`tv:audio`): its `tv.status`, and the room's TV's scene, go out.
+			tv.onScreenChange(() => broadcast(null));
 			setInterval(refreshMembership, MEMBERSHIP_SWEEP_MS).unref?.();
 			setInterval(phaseTick, PHASE_TICK_MS).unref?.();
 			// The checks keep running all night (D-13); each rebuild pushes only what changed.

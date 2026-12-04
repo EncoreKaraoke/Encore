@@ -1,0 +1,212 @@
+// ENC-API-147 (03 D-47): the TV feed additions on the real TV and room channels, over a loopback Bun server. A screen
+// is told its whole state (`tv.status`); its `tv:audio` is guarded, recorded and, for the room's TV, mirrored into the
+// T-07 scene; and a reload is sent at once, or queued once for a screen that is away and delivered at its next connect.
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Server } from 'bun';
+import type { ClientEvent } from '$lib/contract';
+import type { TvSnapshot } from '$lib/contract/state';
+import type { SocketData, Ws } from '$lib/server/ws/socket-data';
+
+const envBefore = process.env.DATA_DIR;
+const dataDir = mkdtempSync(join(tmpdir(), 'enc-147-'));
+process.env.DATA_DIR = dataDir;
+
+const { getApp } = await import('$lib/server/app');
+const { createTvChannel } = await import('$lib/server/ws/tv');
+const { createRoomChannel } = await import('$lib/server/ws/room');
+const { createPhoneChannel } = await import('$lib/server/ws/phone');
+const { PENDING_RELOAD_MS } = await import('$lib/server/rooms/tv-screens');
+
+type Frame = { t?: string; d?: { type: string; [k: string]: unknown }[]; room?: unknown; e?: unknown } & Record<
+	string,
+	unknown
+>;
+interface Client {
+	ws: WebSocket;
+	frames: Frame[];
+}
+
+const app = getApp();
+let server: Server<SocketData>;
+
+function serve() {
+	const tv = createTvChannel(app);
+	const room = createRoomChannel(app, tv);
+	const phones = createPhoneChannel(app, room);
+	const s = Bun.serve<SocketData>({
+		port: 0,
+		hostname: '127.0.0.1',
+		fetch(req, srv) {
+			const url = new URL(req.url);
+			const data: SocketData = {
+				role: 'tv',
+				roomId: app.activeRoomId,
+				tvId: url.searchParams.get('tv') ?? undefined,
+				joinOrigin: url.origin
+			};
+			return srv.upgrade(req, { data }) ? undefined : new Response('no upgrade', { status: 400 });
+		},
+		websocket: {
+			open(ws: Ws) {
+				room.open(ws);
+				if (tv.refuseAtOpen(ws)) return;
+				room.join(ws);
+				tv.open(ws);
+				room.present(ws);
+			},
+			message(ws: Ws, raw) {
+				const decoded: unknown = JSON.parse(String(raw));
+				const deps = room.depsFor(ws);
+				tv.heard(ws);
+				if (room.envelope(ws, decoded, deps) || decoded === null || typeof decoded !== 'object') return;
+				if (!tv.message(ws, decoded as ClientEvent, deps)) phones.message(ws, decoded as ClientEvent, deps);
+			},
+			close(ws: Ws) {
+				tv.close(ws);
+				room.close(ws);
+			}
+		}
+	});
+	room.bind(s);
+	return s;
+}
+
+async function connect(tvId: string): Promise<Client> {
+	const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws?role=tv&tv=${tvId}`);
+	const client: Client = { ws, frames: [] };
+	ws.onmessage = (m) => client.frames.push(JSON.parse(String(m.data)) as Frame);
+	await new Promise<void>((resolve, reject) => {
+		ws.onopen = () => resolve();
+		ws.onerror = () => reject(new Error(`screen ${tvId} did not open`));
+	});
+	ws.send(JSON.stringify({ t: 'hello' }));
+	await until(() => client.frames.some((f) => f.t === 'snapshot'));
+	return client;
+}
+
+async function until(ok: () => boolean, ms = 3_000): Promise<void> {
+	const deadline = Date.now() + ms;
+	while (!ok()) {
+		if (Date.now() > deadline) throw new Error('timed out');
+		await Bun.sleep(10);
+	}
+}
+
+const deltas = (c: Client) => c.frames.filter((f) => f.t === 'delta').flatMap((f) => f.d ?? []);
+const snapshotOf = (c: Client) => c.frames.find((f) => f.t === 'snapshot')!.room as TvSnapshot;
+const alex = { singerId: 'alex' };
+
+beforeAll(() => {
+	server = serve();
+});
+
+afterAll(() => {
+	void server?.stop(true);
+	if (envBefore === undefined) delete process.env.DATA_DIR;
+	else process.env.DATA_DIR = envBefore;
+	rmSync(dataDir, { recursive: true, force: true });
+});
+
+describe('the TV feed (D-47)', () => {
+	test('the snapshot carries the whole screen state, the timings and the scene payload', async () => {
+		const tv = await connect('tv147a');
+		const snap = snapshotOf(tv);
+		expect(snap.screen).toEqual({
+			id: 'tv147a',
+			role: 'main',
+			status: 'ok',
+			name: null,
+			limit: 4,
+			audioBlocked: false
+		});
+		expect(snap.timings).toMatchObject({ noticeMs: 5000, featuredMs: 10000, soFarMs: 10000, phaseMs: 8000 });
+		expect(snap.scenePayload.scene).toBe(snap.scene);
+		tv.ws.close();
+		await Bun.sleep(100);
+	});
+
+	test("tv:audio: the room's TV's blocked sound goes out whole as tv.status and as the T-07 scene; a bad one is refused", async () => {
+		const tv = await connect('tv147b');
+		// The room's TV: the first test's screen still holds the seat's reconnect window, so this one takes it.
+		tv.ws.send(JSON.stringify({ type: 'tv:claim' }));
+		await until(() => tv.frames.some((f) => f.type === 'tv:seat' && f.mine === true));
+		tv.ws.send(JSON.stringify({ type: 'tv:audio', blocked: true }));
+		await until(() => deltas(tv).some((d) => d.type === 'tv.status'));
+		const status = deltas(tv).find((d) => d.type === 'tv.status')!;
+		expect(status.screen).toMatchObject({ id: 'tv147b', audioBlocked: true, limit: 4, name: null });
+		const scene = deltas(tv).findLast((d) => d.type === 'tv.scene');
+		expect(scene).toMatchObject({ scene: 'tap-for-sound', payload: { scene: 'tap-for-sound' } });
+		// Ready for tonight's `sound` check reads the same report.
+		expect(app.screens?.audio()).toBe('locked');
+
+		tv.ws.send(JSON.stringify({ type: 'tv:audio', blocked: 'yes' }));
+		await until(() => tv.frames.some((f) => f.t === 'reject'));
+		expect(tv.frames.find((f) => f.t === 'reject')).toMatchObject({ code: 'bad_request' });
+
+		tv.ws.send(JSON.stringify({ type: 'tv:audio', blocked: false }));
+		await until(() => deltas(tv).filter((d) => d.type === 'tv.status').length === 2);
+		expect(deltas(tv).findLast((d) => d.type === 'tv.status')!.screen).toMatchObject({ audioBlocked: false });
+		expect(app.screens?.audio()).toBe('ok');
+		tv.ws.close();
+		await Bun.sleep(100);
+	});
+
+	test('a reload goes to an open screen at once, with who asked and when', async () => {
+		const tv = await connect('tv147c');
+		expect(app.screens?.reload('tv147c', alex)).toBe('sent');
+		await until(() => tv.frames.some((f) => f.t === 'event'));
+		expect(tv.frames.find((f) => f.t === 'event')!.e).toMatchObject({ kind: 'tv.reload', by: alex });
+		tv.ws.close();
+		await Bun.sleep(100);
+	});
+
+	test('a screen away tonight gets ONE queued reload, the newest, first thing when it next connects; never one unknown', async () => {
+		const tv = await connect('tv147d');
+		tv.ws.close();
+		await until(() => !app.screens!.list().some((s) => s.id === 'tv147d'));
+		expect(app.screens?.reload('tv147d', alex)).toBe('queued');
+		expect(app.screens?.reload('tv147d', { singerId: 'mina' })).toBe('queued');
+		expect(app.screens?.reload('never-seen', alex)).toBe('unknown');
+
+		const back = await connect('tv147d');
+		const events = back.frames.filter((f) => f.t === 'event');
+		expect(events).toHaveLength(1);
+		expect(events[0]!.e).toMatchObject({ kind: 'tv.reload', by: { singerId: 'mina' } });
+		// Before the snapshot: the screen reloads before it applies anything.
+		expect(back.frames.findIndex((f) => f.t === 'event')).toBeLessThan(
+			back.frames.findIndex((f) => f.t === 'snapshot')
+		);
+		back.ws.close();
+		await Bun.sleep(100);
+		// Delivered once, then cleared.
+		const again = await connect('tv147d');
+		expect(again.frames.some((f) => f.t === 'event')).toBe(false);
+		again.ws.close();
+		await Bun.sleep(100);
+		expect(PENDING_RELOAD_MS).toBe(600_000);
+	});
+
+	test('a removed screen keeps its socket, is told removed and by whom, leaves the list, and hears no room deltas', async () => {
+		const copy = await connect('tv147e');
+		expect(app.screens?.remove('tv147e', alex)).toBe('ok');
+		await until(() => copy.frames.filter((f) => f.t === 'snapshot').length === 2);
+		const told = copy.frames.findLast((f) => f.t === 'snapshot')!.room as TvSnapshot;
+		expect(told.screen).toMatchObject({ id: 'tv147e', status: 'removed', removedBy: alex, limit: 4 });
+		expect(copy.ws.readyState).toBe(WebSocket.OPEN);
+		expect(app.screens!.list().some((s) => s.id === 'tv147e')).toBe(false);
+
+		const before = copy.frames.length;
+		app.roomChanged?.({ key: 'notice.host', by: alex, at: new Date(app.now()).toISOString() });
+		await Bun.sleep(400);
+		const after = copy.frames
+			.slice(before)
+			.filter((f) => f.t === 'delta')
+			.flatMap((f) => f.d ?? []);
+		expect(after.filter((d) => d.type !== 'tv.status')).toEqual([]);
+		copy.ws.close();
+		await Bun.sleep(100);
+	});
+});

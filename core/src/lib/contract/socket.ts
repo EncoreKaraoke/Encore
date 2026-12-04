@@ -5,7 +5,7 @@ import type { ErrorCode } from './errors';
 import type { NoticeWireKey } from './notices';
 import { parseRoomOp, type RoomOp, type UndoToken } from './ops';
 import type { HostAnswer, AskTarget, PersonRef } from './roles';
-import type { AdminSnapshot, Delta, Phase, RoomSnapshot, TvSnapshot } from './state';
+import type { AdminSnapshot, Delta, Phase, RoomSnapshot, TvReload, TvSnapshot } from './state';
 
 export type OpId = string;
 
@@ -40,8 +40,8 @@ export type RoomEvent =
 	| { kind: 'host.invite-answer'; id: string; answer: HostAnswer; by: PersonRef }
 	| { kind: 'host.asked'; by: PersonRef; control: AskTarget }
 	| { kind: 'phase.prompt'; to: Phase; switchesAt: string }
-	/** To one screen: reload the page (T-16, D-28). */
-	| { kind: 'tv.reload' };
+	/** To one screen: reload the page (T-16, D-28), with who asked and when (D-47). */
+	| ({ kind: 'tv.reload' } & TvReload);
 
 /** One room-global `rev` (DL batch 3): a delta frame covers `from..rev`, and a client applies it when
  *  `from <= its rev + 1`. A frame addressed to one socket bumps nothing. */

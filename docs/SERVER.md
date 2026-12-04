@@ -708,8 +708,23 @@ queue and playback state was actually lost.
   `tv.*` deltas from that: `tv.scene`, `tv.line` (with `nextUp`), `tv.here`, `tv.now`, `tv.notice`, `tv.ideas`, and
   `tv.patch` first for everything else (`people`, `room`, ...; `drop` names a part that went away). They coalesce like
   a phone's, and `tv.now` is the TV's `playback`, sent at once. The ring logs the phones' deltas, so a TV that is
-  behind gets a snapshot, never a replay. `tv:clock` still reaches the copies, and `tv:telemetry`, `tv:audio` are read
-  as before.
+  behind gets a snapshot, never a replay. `tv:clock` still reaches the copies, and `tv:telemetry` is read as before.
+- **The TV feed additions (D-47).** The snapshot also carries:
+  - `screen`, the whole `TvScreenState`: name, `limit` (`ENCORE_MAX_SCREENS`, default 4, 0 = no cap) and
+    `audioBlocked`. It goes out whole as `tv.status` whenever it moves; a TV never merges a half state.
+  - `scenePayload`, the scene's server times (`introEndsAt`, `endsAt`, `reelStartedAt`) and facts
+    (`tv/scene.ts` `scenePayload`), sent with every `tv.scene`, so a reload mid-hold resumes at the right second. The
+    finale's `cards` drop each card with nothing true to say.
+  - `timings`, the holds as server constants (`TV_TIMINGS`).
+  - `featuredCrate`: at most 3 songs, each ready and not sung tonight, and `by` (who featured it, else the crate's
+    maker), from `tv/featured.ts`. It rides in `tv.ideas`, `null` when it went away.
+  - `room.endAfterTurnId`, and `lastSong` on that turn's row (D-39).
+  - `now.lyricsUrl` is `/api/tv/turns/{turnId}/lyrics`: the turn's `LyricDoc` (ms, with the song's offset), each
+    line stamped `'a' | 'b' | 'both'` for a duet turn and `null` for a solo one (`tv/lyric-doc.ts`). Only for the
+    turn on stage or the next one (`403`); `404` when the song has no lyrics.
+- **`tv:audio { blocked }`** (D-47) is guarded: a bad payload gets `reject bad_request`. It is recorded on the
+  screen that sent it; the room's TV's also feeds Ready for tonight's `sound` check and, mirrored, the
+  `tap-for-sound` scene. A copy's is never mirrored.
 - **Notices on the TV.** A room notice reaches phones as an `event`; the TV's copy is held by the server
   (`tv/tv-notices.ts`) for 5 s and rides in the snapshot and `tv.notice`, so a reload inside those 5 s shows it again
   with its own `expiresAt`. The TV hides an expired one itself.
@@ -1002,13 +1017,14 @@ each answering `ApiOk` / `ApiError`:
 | `DELETE /api/room/screens/{id}`       |                                              | Removes it after the Undo window                         |
 | `POST /api/room/screens/{id}/restore` |                                              | Takes a removal back inside the window (`410` after)     |
 | `POST /api/room/screens/{id}/make-tv` |                                              | Makes it the room's TV                                   |
-| `POST /api/room/screens/{id}/reload`  |                                              | Sends it `event tv.reload`; it reloads its page (T-16)   |
+| `POST /api/room/screens/{id}/reload`  |                                              | Sends it `event tv.reload { id, at, by }`; it reloads (T-16) |
 
 Every change is the `screens` room control ([The room host](#the-room-host)), checked first in each handler
 (`rooms/screens-http.ts`), so a room's host who locks `screens` locks all of them together. The old page calls them
 through `legacyScreenRequest` (`// shim: legacy-adapter`). `src/lib/server/rooms/tv-screens.ts` keeps the list.
 `server.ts` feeds it socket edges and wires the changes to the sockets and the seat (`app.screens`).
-shortcut: a reload for a screen that is not connected is `404`; D-47 queues one for its next hello.
+A reload for a screen away tonight is queued: one per screen, the newest, delivered first thing at its next connect
+and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen never seen is `404`.
 
 - **A screen** is its `tvId`, the hash the seat uses. A cookieless `/tv` is one socket, and it can never be the TV.
   Each screen gets the lowest number no remembered screen has ("Screen 2"), and a name the host gives it replaces
@@ -1029,9 +1045,10 @@ shortcut: a reload for a screen that is not connected is `404`; D-47 queues one 
   Meanwhile the screen is left off `GET /api/room/screens` and the page's load, so the poll does not bring it back. A
   removal still waiting when core stops is dropped, and the screen stays.
 - **Remove** sends every socket of a copy one snapshot with `screen.status: 'removed'` and `removedBy` (T-15 names
-  who), then closes it with `TV_REMOVED_CLOSE_CODE` (4002), and forgets its name and number. The screen stops
-  redialling and says "This screen was removed" with **Open again**; opened again, it is a new screen.
-  shortcut: the close stays until D-47 keeps a removed screen's socket open.
+  who), takes it out of the seat and the list as if it had closed, and forgets its name and number. The socket stays
+  open (D-47): it hears no room deltas from then on, only its own `tv.status`, and nothing it sends is read. The old
+  page closes itself on that snapshot and says "This screen was removed" with **Open again**; opened again, it is a
+  new screen. `TV_REMOVED_CLOSE_CODE` (4002) is no longer sent.
   It is not a ban. The [room's TV](#the-tv-seat) cannot be removed (`409 is-tv`). A screen standing in for it can:
   the room's TV takes the seat at once if it is open; otherwise the seat waits the 15 s grace for it, and then the
   next screen stands in.
@@ -1043,7 +1060,8 @@ shortcut: a reload for a screen that is not connected is `404`; D-47 queues one 
   yet, so a bookmark opens as that layout and a later choice of the host's survives its reloads.
   shortcut: layouts live in core's memory, like names, so a core restart puts every screen back on Everything until
   the host picks again or a `?show=` bookmark reconnects. Persist them per room with the names if hosts mind.
-- **Only cookieless screens are capped: `MAX_COOKIELESS_SCREENS` (4) per room.** One more is not closed (4003 is
+- **Only cookieless screens are capped: `ENCORE_MAX_SCREENS` per room** (default 4, `0` = no cap, then `too-many`
+  never happens; the same number each screen is told as `limit`, D-47). One more is not closed (4003 is
   gone, D-28): at open it is sent one snapshot with `screen.status: 'too-many'`, joins nothing, and what it sends is
   dropped, so T-15 can say so. A cookieless socket can never hold the seat, so it never counts against a screen that
   can.

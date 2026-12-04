@@ -29,7 +29,7 @@ const room = (moment: string): RoomSnapshot =>
 const IP = 'http://192.168.1.20:3000';
 const facts = (over: Partial<TvFacts> = {}): TvFacts => ({
 	now: Date.parse('2026-12-05T22:41:00Z'),
-	screen: { id: 'tv-1', role: 'main', status: 'ok' },
+	screen: { id: 'tv-1', role: 'main', status: 'ok', name: null, limit: 4, audioBlocked: false },
 	joinOrigin: IP,
 	typed: (o) => o,
 	stage: (songId) => ({ stemsUrl: `/media/${songId}.flac`, lyricsUrl: `/media/${songId}.json` }),
@@ -49,8 +49,10 @@ const FIELDS = [
 	'people',
 	'room',
 	'scene',
+	'scenePayload',
 	'screen',
-	'ticker'
+	'ticker',
+	'timings'
 ];
 
 describe('TvSnapshot at every party.js moment', () => {
@@ -97,7 +99,8 @@ describe('TvSnapshot at every party.js moment', () => {
 	test('the stage carries what the TV plays: the stems, the guide mix when there is one, the lyrics', () => {
 		const tv = buildTvSnapshot(room('theo'), facts());
 		expect(tv.now?.audio.stemsUrl).toBe('/media/mr-brightside.flac');
-		expect(tv.now?.lyricsUrl).toBe('/media/mr-brightside.json');
+		// D-47: the lyrics are the turn's (each line's duet part is this turn's), not the song file's.
+		expect(tv.now?.lyricsUrl).toBe(`/api/tv/turns/${tv.now!.turnId}/lyrics`);
 		expect(buildTvSnapshot(room('late'), facts()).now).toBeNull();
 		const m = { stemStatus: 'ready', instrumentalRef: 'a/inst.flac', guideMixRef: 'a/mix.flac', lyricsRef: 'a/l.json' };
 		expect(stageMediaOf(m as never)).toEqual({
