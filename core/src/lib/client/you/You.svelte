@@ -12,7 +12,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import { device } from '$lib/client/device.svelte';
 	import { playlists } from '$lib/client/playlists/playlists.svelte';
-	import { ownerOf } from '$lib/client/playlists/cache';
+	import { forgetThisPhone, ownerOf } from '$lib/client/playlists/cache';
 	import { toFixOf } from '$lib/client/nowbar/from-party';
 	import { finishMoment } from '$lib/client/shell/history.svelte';
 	import { focusPageHeading } from '$lib/client/shell/focus';
@@ -78,6 +78,8 @@
 	}
 	async function leave(): Promise<void> {
 		await post(() => api.post('/api/room/leave'));
+		// Their playlist copies go with them, before the next guest on this phone can read them (#2645 review).
+		forgetThisPhone();
 		// AR-30: the room is behind them; Back never reaches /you with it again (the guard sends it to /join).
 		await finishMoment('/join');
 	}

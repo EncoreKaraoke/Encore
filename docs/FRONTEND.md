@@ -2860,7 +2860,9 @@ and the countdown and answers are `become-host.ts`.
   Sign out phones or Delete me they are gone at the next snapshot, not at that moment. Each snapshot also remembers
   who the phone is (`enc.playlist.owner.v1`). While offline (`offlineNow`), before a snapshot names `me`, as on a
   cold load offline, `phoneOwner` answers with that, so G-12 and G-13 still read their copies and an offline edit
-  still waits. Online it never guesses: the snapshot on the way says who this is. A removal clears it with the rest.
+  still waits. Online it never guesses: the snapshot on the way says who this is. A removal clears it with the rest,
+  and so do a successful join and Leave the room (`forgetThisPhone`), so a new guest on the phone never reads the
+  last one's.
   A lost phone that was signed out from elsewhere and stays offline still shows its owner's lists until its next
   snapshot. No push
   channel: it reads again when the page shows, after a reconnect, and when this phone becomes someone else.

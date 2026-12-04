@@ -91,3 +91,8 @@ export function forgetPlaylists(storage: Storage | undefined, owner: string | nu
 		// private mode: nothing was kept
 	}
 }
+
+/** This phone's person changed without a snapshot (Leave the room, a new join, #2645 review): the last guest's copies
+ *  and the remembered owner go, so nothing reads them before the new guest's first snapshot writes them in. */
+export const forgetThisPhone = (): void =>
+	forgetPlaylists(typeof localStorage === 'undefined' ? undefined : localStorage, null);

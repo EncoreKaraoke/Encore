@@ -35,6 +35,7 @@
 	import User from '$lib/components/enc/icons/User.svelte';
 	import { clashOf, joinedAs, returnFallsToName, someoneElse } from '$lib/client/join/name';
 	import LoginSheet from '$lib/client/join/LoginSheet.svelte';
+	import { forgetThisPhone } from '$lib/client/playlists/cache';
 	import { closeSheetTo, openSheet, openSheetCold } from '$lib/client/shell/history.svelte';
 
 	let { data } = $props();
@@ -204,7 +205,9 @@
 		const as = returning && clash && !loggedInAs ? joinedAs(out.data?.me?.name, clash) : null;
 		if (loggedInAs) toast.info(t.join.login.done(loggedInAs), { icon: Check });
 		else if (as) toast.info(t.join.name.joinedAs(as));
-		// In: the socket redials with the new cookie, and home opens once the snapshot has said who you are.
+		// In: the last guest's playlist copies go before anything can read them (#2645 review); the socket redials with
+		// the new cookie, and home opens once the snapshot has said who you are.
+		forgetThisPhone();
 		connectParty().reconnectNow();
 		const until = Date.now() + 5_000;
 		while (!party.me && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
