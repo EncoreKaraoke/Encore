@@ -24,5 +24,9 @@ export function clashOf(typed: string, names: readonly string[]): string | null 
 	return names.find((n) => key(n) === k) ?? null;
 }
 
+/** G-03 §5: a returning join this phone can't make as itself goes to G-01's name view with the name filled in: the
+ *  device no longer proves the person (401), or someone else took the name tonight (409, the clash plate asks). */
+export const returnFallsToName = (code: string | undefined): boolean => code === 'not_joined' || code === 'duplicate';
+
 /** "I'm someone else": the name plus " B", cut so it still fits the field (app.js:2202, `maxlength` 16). */
 export const someoneElse = (name: string): string => `${name.trim().slice(0, NAME_MAX - 2)} B`;

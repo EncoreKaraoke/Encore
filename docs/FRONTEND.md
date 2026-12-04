@@ -2720,9 +2720,24 @@ replaces the stand-in; the real join is still the old one at `/` until switch gr
   takes any colour (D-27), and Back returns focus to Change colour.
 - **I'm in** posts `/api/join` with one `opId` per page, redials the socket with the new cookie, waits for the
   snapshot's `me` (5 s at most), and replaces the entry with Discover (AR-30). No toast.
-- shortcut: a recognised phone (`you`) gets G-03 once #1990 builds it, until then this view filled in; That's me
-  refused opens G-04 once #1991 builds it; a starting box is S-09's (#1998); no Finding / Still looking view, no
-  `?state=` fixtures, no sign flicker-on; home is `/discover` until G-05's switch PR.
+- shortcut: That's me refused opens G-04 once #1991 builds it; a starting box is S-09's (#1998); no Finding / Still
+  looking view, no sign flicker-on; home is `/discover` until G-05's switch PR.
+
+### Join: welcome back (G-03)
+
+The same URL as G-01. When the preview names this phone (`you`, from its own cookies only: a kept person's device,
+or tonight's singer), the page greets it first. It shows "Welcome back to …" (only once the room has a name), the
+chip with your name and colour, the sign "Hi again, …", the body, Start singing and I'm someone else. Focus starts on
+the sign.
+
+- **Start singing** is a returning join (`returning: true`). A device that no longer proves the person (401) or a
+  name someone else took tonight (409) drops to G-01's name view with your name and colour kept
+  (`returnFallsToName`); the 409 shows the clash plate. Offline it waits, with its reason.
+- **I'm someone else** opens G-01's name view on the same URL, empty, with the suggested colour, and adds no history
+  entry. The device cookie stays until a new join succeeds.
+- **Dev fixtures:** `?state=returning` stands in for a recognised phone as Sam in slot 2, in fixture builds only
+  (`server/fixture-returning.ts`).
+- shortcut: "Log in with a saved account" opens G-04's sheet, which #1991 builds; it isn't shown until then.
 
 ### The banned-song popup (G-06 §12)
 

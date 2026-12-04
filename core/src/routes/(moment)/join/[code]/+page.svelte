@@ -1,7 +1,8 @@
 <!-- G-01 Join, name and colour (D-33, D-27): say who you are and step in. One field, a colour picked for you, one
   button. Change colour is a shallow state of this URL (Back returns to the name). A name already here tonight asks
   "Is that you?" first. I'm in joins, connects, and replaces this entry with Discover (AR-30), with no toast.
-  The load decides the view: a changed code, an ended party, a full one or a wrong code shows in place.
+  The load decides the view: a changed code, an ended party, a full one or a wrong code shows in place. A phone the
+  preview recognises is welcomed back first (G-03), with Start singing and I'm someone else.
   shortcut: a changed or wrong code shows its plate with a way to G-02 rather than G-02's boxes in place; a full party
   is S-11's (#1999) title and buttons without its count; "That's me" refused opens G-04 once #1991 builds it (until
   then it says the name is taken); no Finding / Still looking view (the load waits instead); no `?state=` fixtures
@@ -28,7 +29,7 @@
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
-	import { clashOf, someoneElse } from '$lib/client/join/name';
+	import { clashOf, returnFallsToName, someoneElse } from '$lib/client/join/name';
 
 	let { data } = $props();
 	const preview = $derived(data.preview);
@@ -47,6 +48,27 @@
 
 	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
 	const colourView = $derived(page.state.join === 'colour');
+	// G-03: a phone the preview recognises (server-derived `you`, from its cookies only) is welcomed back, until it
+	// says it's someone else or its returning join can't be made as itself.
+	let someone = $state(false);
+	const back = $derived(data.view === 'name' && !!preview?.you && !someone);
+	let backHead = $state<HTMLElement | null>(null);
+	// The chip shows the name, not "You" (G-03 §4).
+	const you = $derived<PersonView | null>(
+		preview?.you
+			? {
+					id: 'you',
+					name: preview.you.name,
+					firstName: preview.you.name,
+					slot: preview.you.slot,
+					here: true,
+					away: false,
+					isHost: false,
+					joinedAt: '',
+					sungTonight: 0
+				}
+			: null
+	);
 	const me = $derived<PersonView>({
 		id: 'pending',
 		name: trimmed,
@@ -70,8 +92,9 @@
 		}, 15_000);
 		return () => clearInterval(id);
 	});
-	// The keyboard is the whole task: the field takes focus on arrival, cold or from G-02 (§6).
-	onMount(() => field?.focus({ preventScroll: true }));
+	// The keyboard is the whole task: the field takes focus on arrival, cold or from G-02 (§6). Welcome back's heading
+	// takes it instead, so a screen reader hears "Hi again" first (G-03 §6).
+	onMount(() => (back ? backHead : field)?.focus({ preventScroll: true }));
 	// The colour view's heading takes focus; Back returns it to Change colour.
 	let wasColour = false;
 	$effect(() => {
@@ -113,6 +136,12 @@
 			// A join that can't happen any more: the load says which view (ended, changed, full) on a fresh read.
 			if (code === 'room_ended' || code === 'code_expired' || code === 'room_full' || code === 'not_found')
 				return void goto(page.url.pathname, { replaceState: true, invalidateAll: true });
+			// G-03 §5: Welcome back that can't come back as itself is the name view, name and colour kept.
+			if (back && returnFallsToName(code)) {
+				someone = true;
+				opId = null;
+				return void tick().then(() => field?.focus());
+			}
 			// "That's me" from a phone that isn't theirs (401): G-04's log in, once it exists, says how.
 			failed =
 				code === 'rate_limited'
@@ -138,6 +167,16 @@
 			field?.focus();
 			field?.select();
 		});
+	}
+
+	/** G-03 "I'm someone else": G-01's name view on the same URL, empty, with the suggested colour. The device cookie
+	 *  stays until a new join succeeds (the server swaps it then). */
+	function notMe(): void {
+		someone = true;
+		name = '';
+		slot = preview?.suggestedSlot ?? slot;
+		opId = null;
+		void tick().then(() => field?.focus());
 	}
 
 	function toCode(): void {
@@ -178,6 +217,36 @@
 			<Button variant="primary" size="action" block onclick={toCode}>{t.join.ended.typeCode}</Button>
 		{/snippet}
 	</MomentShell>
+{:else if back && you}
+	<main data-ui="enc" data-region="moment" data-screen="G-03" class="g01">
+		<div class="col">
+			<div class="head back" data-region="moment-head">
+				{#if preview.party}<p class="lead">{t.join.back.lead(preview.party)}</p>{/if}
+				<SingerChip person={you} size="lg" />
+				<h1 class="sign" tabindex="-1" bind:this={backHead}>{t.join.back.title(you.name)}</h1>
+				<p class="lead">{t.join.back.body}</p>
+			</div>
+			{#if failed}
+				<Alert variant="error" role="alert" data-plate="error"
+					><AlertIcon aria-hidden="true" /><AlertTitle>{failed}</AlertTitle></Alert
+				>
+			{/if}
+			<!-- shortcut: "Log in with a saved account" opens G-04's sheet, which #1991 builds; until then it isn't shown. -->
+			<div class="go" data-region="moment-actions">
+				<Button
+					variant="primary"
+					size="action"
+					block
+					loading={joining}
+					loadingLabel={t.join.back.cta}
+					disabled={offline || joining}
+					disabledReason={offline ? t.state.conn.wait : undefined}
+					onclick={() => void join(true)}><Mic aria-hidden="true" />{t.join.back.cta}</Button
+				>
+				<Button variant="quiet" size="action" block disabled={joining} onclick={notMe}>{t.join.name.clashOther}</Button>
+			</div>
+		</div>
+	</main>
 {:else}
 	<main data-ui="enc" data-region="moment" data-screen="G-01" class="g01">
 		<form
@@ -305,6 +374,16 @@
 	.head {
 		display: grid;
 		gap: var(--enc-space-xs);
+	}
+	/* G-03 §3: lead, chip, sign, body, from the top of the column. */
+	.head.back {
+		justify-items: start;
+		gap: var(--enc-space-md);
+		padding-top: var(--enc-space-2xl);
+	}
+	/* The sign takes focus on arrival so a screen reader starts there; it is not a control, so it draws no ring. */
+	.head.back .sign {
+		outline: none;
 	}
 	.lead,
 	.muted {
