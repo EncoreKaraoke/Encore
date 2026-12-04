@@ -15,7 +15,16 @@
 	import { t } from '$lib/copy';
 	import NowDrawer from './NowDrawer.svelte';
 	import { SNAPS } from './snaps';
-	import TheLine, { type PlaceholderRow } from './TheLine.svelte';
+	import TheLine from './TheLine.svelte';
+
+	/** The gallery's stand-in for a C6 row: the drawer's snaps and the toggle are what C1b shows here. */
+	interface PlaceholderRow {
+		id: string;
+		place: number;
+		title: string;
+		names: string;
+		mine: boolean;
+	}
 
 	// Fixture data, not copy: the demo night's line.
 	const SONGS = ['Valerie', 'Mr Brightside', 'Shallow', 'Dancing Queen', 'Africa', 'Wonderwall', 'Toxic', 'Zombie'];
@@ -81,7 +90,21 @@
 		</div>
 	{/snippet}
 	{#snippet line()}
-		<TheLine rows={rows} />
+		{@const shown = layout.lineView === 'mine' ? rows.filter((r) => r.mine) : rows}
+		<TheLine mineCount={rows.filter((r) => r.mine).length}>
+			{#if shown.length}
+				<ol class="rows">
+					{#each shown as r (r.id)}
+						<li class="row" data-mine={r.mine ? '' : undefined} aria-label={t.line.rowLabel(r.title, r.names)}>
+							<span class="place">{r.place}</span>
+							<span class="text"><b>{r.title}</b><span>{r.names}</span></span>
+						</li>
+					{/each}
+				</ol>
+			{:else}
+				<p class="empty">{layout.lineView === 'mine' ? t.line.mineEmpty : t.line.empty}</p>
+			{/if}
+		</TheLine>
 	{/snippet}
 	{#snippet room()}
 		<Button variant="quiet" block>{t.drawer.roomRow}</Button>
@@ -109,5 +132,41 @@
 	.card b {
 		color: var(--enc-color-text-primary);
 		font-size: var(--enc-font-size-phone-title);
+	}
+	.rows {
+		display: grid;
+		gap: var(--enc-space-2xs);
+		padding: 0;
+		list-style: none;
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
+		padding: var(--enc-space-2xs) var(--enc-space-sm);
+		border: var(--enc-border-hairline) solid transparent;
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-surface-base);
+	}
+	.row[data-mine] {
+		background: var(--enc-color-surface-raised);
+		border-color: var(--enc-color-border-strong);
+	}
+	.place {
+		flex: none;
+		width: var(--enc-size-avatar);
+		text-align: center;
+		color: var(--enc-color-text-secondary);
+	}
+	.text {
+		display: grid;
+		min-width: 0;
+	}
+	.empty {
+		padding: var(--enc-space-xl);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-sunken);
+		color: var(--enc-color-text-secondary);
 	}
 </style>

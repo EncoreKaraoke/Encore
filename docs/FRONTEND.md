@@ -2483,6 +2483,31 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
   it from a `locked` reject (the toast says it). "One more song, then end" waits on H-09. /room and /room/host are
   H-04's and C-23's screens. Buttons don't hold while an op is in flight.
 
+### The line (G-20)
+
+The drawer's line part is `PartyLine` (`src/lib/client/drawer/`). It draws C6 `LineRow`s inside `TheLine`, which
+holds the heading, the lock note, the toggle and the notes. The pure parts are `line.ts`, unit-tested (ENC-LINE-120).
+
+- **Everyone** lists the waiting turns (`place` set) and numbers them by position. **Mine** lists your own turns,
+  the later-round and stepped-out ones too. Only your next song is numbered; the others say when they go ("Next
+  round · about 25 min"). The toggle is `layout.lineView` and adds no history entry. `/line?view=mine` opens at
+  Mine.
+- **Moves and removals** are `line.move` (an index into the waiting turns), `line.move-mine` and `line.remove`,
+  through the ops queue. A move or removal shows at once and rolls back on a reject; the ack's token is the toast's
+  Undo. Get back in is `line.step-in`.
+- **Who may do what** is `canFor` (H-06 §4), from `me.capabilities`:
+  - Your own song can always come out.
+  - A locked line leaves others' rows with no grip or swipe and shows "{host}'s line" in the heading.
+  - Someone else's On deck row (`heldEntryId`, proposal 14) has no grip.
+  - Offline nothing reorders, and only your own removal is kept on the phone. The line says "Reconnecting…
+    Changes wait until you're back." under its heading only while the song card is compact (C-DRW-05,
+    `layout.cardCompact`): the full card says it itself, so the two never show together.
+- shortcut:
+  - No Swap, Save or Let others go first (G-21), no Play next or Remove the person (H-07), and no invite banner
+    (G-28).
+  - The locked note says why in a toast until C-24's sheet (#2051).
+  - Focus does not move after a removal, and the wide panel is phase 5.
+
 ### Discover (G-05)
 
 `src/lib/client/discover/Discover.svelte`, at `/discover` until G-05's switch PR moves it to `/` (DL-BLD-58,
