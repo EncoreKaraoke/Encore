@@ -522,6 +522,15 @@ export interface Worker {
 	version: string;
 	/** What it reported it can run (D-15 B4), while it is connected and once its catalogue has landed. */
 	catalogue?: WorkerCatalogue;
+	/** D-45: its last "Test this worker" run. shortcut: typed for the client; the server sends it once D-15 B8 lands. */
+	lastTest?: LastTest;
+}
+
+export interface LastTest {
+	at: string;
+	ok: boolean;
+	failedJob?: JobType;
+	testId: string;
 }
 
 // shortcut: the TV-extras catalogue (D-48) is typed by its own item.

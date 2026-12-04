@@ -2234,6 +2234,32 @@ ships. Specs: `tests/unit/routes/admin/gate.test.ts`, `tests/unit/lib/admin/sign
 
 Dimmed copy on this page uses `--ink-dim`; `--muted` is the shadcn SURFACE alias and measures 1.24:1 as text.
 
+#### Admin store
+
+**AdminStore and the admin channel (ENC-ADMA-002, 00-shell §4).** `src/lib/admin/store.svelte.ts` holds the
+`AdminSnapshot` (workers keyed in a `SvelteMap` with `workerOrder` for the server's order; queue, Needs you, hidden
+warnings, storage, room, TV extras, live test steps). Only `applySnapshot` and `applyDeltas` write it; components
+read it and never copy it. `src/lib/admin/channel.ts` `openAdmin()` feeds it from `/ws?role=admin` through the same
+`PartyClient` as the phone (`role: 'admin'`: hello with epoch and rev, resync on a gap or a new epoch, AR-25 backoff)
+and the party coalescer with admin keys (`src/lib/admin/coalesce.ts`, 250 ms: at most 4 applies a second, the last
+value per worker wins, patches merge). Two differences from the phone: a close **4401** is terminal
+(`connection = 'expired'`, `onExpired` runs once, ADM-SH-13), and there is no `hb` liveness watchdog, because the
+admin channel answers no `hb` (API-092).
+
+- **Offline (ADM-SH-07, ADM-SH-21).** The store runs S-01's timer itself (`$lib/party/connection-banner`, shared
+  with the phone): `banner` is `offline` 3 s after the socket goes, then `back` ("Connected") for 2 s. While it is
+  `offline`, `offReason` is `admin.conn.disabled` and every mutating control takes it through one call:
+  `<Button {...adminStore.mutating()}>`, or `mutating({ disabled, disabledReason })` for a control with its own
+  reason (offline wins); a settings row takes `disabledReason={adminStore.offReason}`. Reads stay on screen and
+  nothing is queued. `src/lib/admin/parts/ConnectionBanner.svelte` is the plate, at the top of the page column.
+- **Fixtures (00-shell §7, GAP-A10).** In dev and `ENCORE_FIXTURES=1` builds an admin `?state=` (`first`, `offline`,
+  `missing`, `testfail`, `storagelow`, `plainhttp`, `hidden`, `asked`, `expired`, `nolog`, comma-separated) makes
+  `openAdmin` load `adminFixture()` (`src/lib/admin/fixtures.ts`, the prototype's admin-data) and dial nothing;
+  other builds drop the module. `fixture-registry.ts` accepts the same names, so `?at=theo&state=first` is not
+  refused. `nolog` changes no snapshot field (A-24's fetched log reads it). Spec: `tests/unit/lib/admin/store.test.ts`.
+- **Not wired yet.** The admin layout opens the channel and mounts the banner once the shell lands (ADMA-003, after
+  the gate in ADMA-001): it must open only when signed in, or the refused upgrade would read as offline.
+
 ### The /components gallery
 
 `/components` renders every shared component in every state it must survive, side by side, so a state that

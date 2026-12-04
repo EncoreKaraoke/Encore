@@ -112,6 +112,28 @@ test('ADM-SH-02 link while signed in: the key is dropped and nothing is sent', a
 	expect(sessionPosts).toEqual([]);
 });
 
+test('ADM-SH-18: signed in, the admin page opens /ws?role=admin and shows no banner; sign-in opens no admin socket', async ({
+	world,
+	browser
+}) => {
+	const isAdminSocket = (url: string) => new URL(url).searchParams.get('role') === 'admin';
+	const signedOut = await freshPage(browser, world.baseURL);
+	const outSockets: string[] = [];
+	signedOut.on('websocket', (ws) => void (isAdminSocket(ws.url()) && outSockets.push(ws.url())));
+	await signedOut.goto('/admin');
+	await signedOut.waitForURL((u) => u.pathname === '/admin/sign-in');
+	await signedOut.waitForTimeout(500);
+	expect(outSockets, 'a refused admin socket on sign-in would read as offline').toEqual([]);
+
+	const page = await freshPage(browser, world.baseURL);
+	await world.becomeHost(page);
+	const opened = page.waitForEvent('websocket', (ws) => isAdminSocket(ws.url()));
+	await page.goto('/admin');
+	await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible();
+	await opened;
+	await expect(page.locator('[data-region="admin-conn-banner"]')).toHaveCount(0);
+});
+
 test('ADM-SH-03 expiry: a revoked session goes back through sign-in, with the banner, and returns to `next`', async ({
 	world,
 	browser

@@ -51,9 +51,22 @@ function merge(prev: Delta | undefined, d: Delta): Delta {
 	return d;
 }
 
-export function createCoalescer(flushMs: number, apply: (batch: Delta[]) => void) {
+/** How one channel's deltas coalesce: the party's below, the admin channel's in $lib/admin (ENC-ADMA-002). */
+export interface CoalesceRules<D extends { type: string }> {
+	keyOf: (d: D) => string;
+	merge: (prev: D | undefined, d: D) => D;
+	immediate?: ReadonlySet<D['type']>;
+	/** Types whose merged delta keeps the first one's place in the batch instead of moving to the newer one's. */
+	keepsPlace?: ReadonlySet<D['type']>;
+}
+
+export function createKeyedCoalescer<D extends { type: string }>(
+	flushMs: number,
+	apply: (batch: D[]) => void,
+	rules: CoalesceRules<D>
+) {
 	// Insertion order is the order deltas apply in; a repeat moves its key to where the newer delta arrived.
-	const queue = new Map<string, Delta>();
+	const queue = new Map<string, D>();
 	let timer: ReturnType<typeof setTimeout> | null = null;
 
 	function flush() {
@@ -66,15 +79,15 @@ export function createCoalescer(flushMs: number, apply: (batch: Delta[]) => void
 	}
 
 	return {
-		push(d: Delta) {
-			if (IMMEDIATE.has(d.type)) {
+		push(d: D) {
+			if (rules.immediate?.has(d.type)) {
 				flush();
 				apply([d]);
 				return;
 			}
-			const key = keyOf(d);
-			const next = merge(queue.get(key), d);
-			if (!KEEPS_PLACE.has(d.type)) queue.delete(key);
+			const key = rules.keyOf(d);
+			const next = rules.merge(queue.get(key), d);
+			if (!rules.keepsPlace?.has(d.type)) queue.delete(key);
 			queue.set(key, next);
 			timer ??= setTimeout(flush, flushMs);
 		},
@@ -85,4 +98,8 @@ export function createCoalescer(flushMs: number, apply: (batch: Delta[]) => void
 			queue.clear();
 		}
 	};
+}
+
+export function createCoalescer(flushMs: number, apply: (batch: Delta[]) => void) {
+	return createKeyedCoalescer(flushMs, apply, { keyOf, merge, immediate: IMMEDIATE, keepsPlace: KEEPS_PLACE });
 }

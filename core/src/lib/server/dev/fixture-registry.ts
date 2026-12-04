@@ -1,6 +1,7 @@
 // The fixture registry (01 §7.1, D-32, TVS-40): every `?at=` moment, `?state=` name and override the loader
 // accepts. A name that is not here is refused with bad_request, so a spec cannot quietly invent one.
 // shortcut: holds the names this loader applies so far; each screen task adds its own `?state=` names here.
+import { ADMIN_STATES, type AdminState } from '$lib/admin/fixtures';
 
 export const MOMENTS = [
 	'doors',
@@ -63,7 +64,10 @@ export const STATES = {
 	'confirm-leave': 'confirm-leave',
 	/** G-02: `/join` with the plate a failed Find leaves, read by the page; the room is unchanged. */
 	'code-wrong': 'code-wrong',
-	'code-expired': 'code-expired'
+	'code-expired': 'code-expired',
+	// 00-shell §7 (GAP-A10): the admin block. The admin page builds these itself ($lib/admin/fixtures); here they are
+	// only accepted, so `?at=theo&state=first` loads the room and leaves it as it is.
+	...(Object.fromEntries(ADMIN_STATES.map((s) => [s, s])) as { [S in AdminState]: S })
 } as const;
 
 export const isMoment = (v: unknown): v is Moment =>

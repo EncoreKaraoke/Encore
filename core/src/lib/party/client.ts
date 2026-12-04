@@ -2,15 +2,28 @@
 // resync on a rev gap or a new epoch, backoff 0.5/1/2/4 s then 8 s ±20 % forever, and `hb` every 15 s while
 // visible. It is the only writer of the store's connection, rev and notices. The old UI keeps `$lib/ws/client`.
 import {
+	ADMIN_REFUSED_CLOSE_CODE,
 	LEFT_CLOSE_CODE,
 	TV_REMOVED_CLOSE_CODE,
 	TV_RESCREEN_CLOSE_CODE,
+	type AdminDelta,
+	type AdminSnapshot,
 	type RoomSnapshot,
 	type TvSnapshot
 } from '$lib/contract';
 import type { Connection, PartyStore } from './store.svelte';
 import type { Delta, PersonRef, RoomNotice, ServerFrame } from './types';
 import { phoneZone } from '../phone-zone';
+
+/** The admin channel's store (D-45, ENC-ADMA-002's AdminStore): what this client writes on `role: 'admin'`. */
+export interface AdminChannelStore {
+	connection: Connection;
+	rev: number;
+	applySnapshot(s: AdminSnapshot): void;
+	applyDeltas(batch: readonly AdminDelta[]): void;
+}
+
+type AnyDelta = Delta | AdminDelta;
 
 export interface PartySocket {
 	send(data: string): void;
@@ -24,16 +37,17 @@ export interface PartySocket {
 /** ST-003's coalescer as this client uses it: `push` each delta, batches come back through `apply`;
  *  `clear` drops what is still queued, because a resync's snapshot replaces it (01 §4.4). */
 export interface Coalescer {
-	push(d: Delta): void;
+	push(d: AnyDelta): void;
 	clear(): void;
 }
 
 export interface PartyClientOptions {
-	role: 'phone' | 'tv';
-	store: PartyStore;
+	/** `admin`: `/ws?role=admin` (D-45), feeding an AdminChannelStore; it has no events, notices or `hb` answers. */
+	role: 'phone' | 'tv' | 'admin';
+	store: PartyStore | AdminChannelStore;
 	connect?: (url: string) => PartySocket;
 	/** Builds the coalescer around `apply`: ST-003's `(apply) => createCoalescer(250, apply)`. */
-	coalesce?: (apply: (batch: Delta[]) => void) => Coalescer;
+	coalesce?: (apply: (batch: AnyDelta[]) => void) => Coalescer;
 	onYouUp?: (turnId: string) => void;
 	onRemovedYou?: (by: PersonRef) => void;
 	/** Frames this client does not consume itself: ack, reject, error, and events other than notices. */
@@ -73,7 +87,7 @@ export const LIVENESS_MS = 10_000;
 export const NOTICE_MS = 5_000;
 
 // shortcut: until ST-003 (#2247) is wired in, batches apply as they arrive; pass `coalesce` to batch them.
-const passThrough = (apply: (batch: Delta[]) => void): Coalescer => ({ push: (d) => apply([d]), clear() {} });
+const passThrough = (apply: (batch: AnyDelta[]) => void): Coalescer => ({ push: (d) => apply([d]), clear() {} });
 
 const hasDocument = () => typeof document !== 'undefined';
 
@@ -81,7 +95,8 @@ const hasDocument = () => typeof document !== 'undefined';
  *  reconnects. */
 const TERMINAL: Record<PartyClientOptions['role'], Partial<Record<number, Connection>>> = {
 	phone: { [LEFT_CLOSE_CODE]: 'left' },
-	tv: { [TV_REMOVED_CLOSE_CODE]: 'removed' }
+	tv: { [TV_REMOVED_CLOSE_CODE]: 'removed' },
+	admin: { [ADMIN_REFUSED_CLOSE_CODE]: 'expired' }
 };
 
 type OptionalHook = 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onNotice' | 'onSnapshot' | 'onOpen' | 'screenId' | 'tv';
@@ -117,10 +132,18 @@ export class PartyClient {
 			coalesce: o.coalesce ?? passThrough
 		};
 		this.#coalescer = this.#o.coalesce((batch) => {
-			this.#rememberMine();
-			for (const d of batch) this.#applyOne(d);
+			if (this.#o.role === 'admin') (this.#o.store as AdminChannelStore).applyDeltas(batch as AdminDelta[]);
+			else {
+				this.#rememberMine();
+				for (const d of batch as Delta[]) this.#applyOne(d);
+			}
 			this.#o.store.rev = this.#rev;
 		});
+	}
+
+	/** Phone and TV write the party store; only `role: 'admin'` has the other one. */
+	get #party(): PartyStore {
+		return this.#o.store as PartyStore;
 	}
 
 	get url(): string {
@@ -170,7 +193,7 @@ export class PartyClient {
 		if (d.type === 'turn.you-up') this.#o.onYouUp?.(d.turnId);
 		else if (d.type === 'room.removed-you') this.#o.onRemovedYou?.(d.by);
 		if (this.#o.role === 'tv' && this.#o.tv) return this.#o.tv.delta(d);
-		this.#o.store.applyDelta(d);
+		this.#party.applyDelta(d);
 	}
 
 	#dial(): void {
@@ -239,14 +262,15 @@ export class PartyClient {
 			this.close();
 			return this.#setConnection('full');
 		}
-		if (this.#o.role === 'phone') {
+		if (this.#o.role === 'admin') (this.#o.store as AdminChannelStore).applySnapshot(f.room as AdminSnapshot);
+		else if (this.#o.role === 'phone') {
 			this.#rememberMine();
-			this.#o.store.applySnapshot(f.room as RoomSnapshot);
+			this.#party.applySnapshot(f.room as RoomSnapshot);
 			this.#rememberMine();
 		}
 		// The rest of TvSnapshot is the TV screen's own store's; this store keeps the extras only.
 		else {
-			this.#o.store.tvExtras = (f.room as TvSnapshot).extras ?? {};
+			this.#party.tvExtras = (f.room as TvSnapshot).extras ?? {};
 			this.#o.tv?.snapshot(f.room as TvSnapshot, f.epoch, f.rev);
 		}
 		this.#o.store.rev = f.rev;
@@ -268,7 +292,8 @@ export class PartyClient {
 
 	/** Adds the turns that are yours right now, the one on stage included, to `#mine`. */
 	#rememberMine(): void {
-		const { me, turns, now } = this.#o.store;
+		if (this.#o.role !== 'phone') return;
+		const { me, turns, now } = this.#party;
 		if (!me) return;
 		for (const t of turns.values()) if (t.mine) this.#mine.set(t.id, t.songId);
 		if (now && (now.singer.singerId === me.singerId || now.partner?.singerId === me.singerId))
@@ -278,7 +303,7 @@ export class PartyClient {
 	#notice(n: RoomNotice): void {
 		this.#rememberMine();
 		this.#o.onNotice?.(n, this.#mine);
-		const store = this.#o.store;
+		const store = this.#party;
 		store.notices = [n, ...store.notices];
 		// Every notice lives the same 5 s and the list is newest first, so the one expiring is always the last.
 		this.#o.setTimeoutFn(() => (store.notices = store.notices.slice(0, -1)), NOTICE_MS);
@@ -286,7 +311,9 @@ export class PartyClient {
 
 	/** One heartbeat while the page is visible; the next is always scheduled. */
 	#beat(): void {
-		if (this.#o.isVisible() && this.send({ t: 'hb' })) {
+		// The admin channel answers no `hb` (API-092: a window with nothing new stays silent), so there its liveness
+		// rests on the socket's close and the browser's offline event, not on this watchdog.
+		if (this.#o.isVisible() && this.send({ t: 'hb' }) && this.#o.role !== 'admin') {
 			this.#awaitingHb = true;
 			this.#arm('live', LIVENESS_MS, () => {
 				if (this.#awaitingHb) this.#dropped();
