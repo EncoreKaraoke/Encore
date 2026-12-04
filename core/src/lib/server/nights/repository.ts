@@ -24,6 +24,9 @@ export interface Turn {
 	end: TurnEnd;
 	keyShift: number;
 	guideLevel: number | null;
+	/** A joined duet's partner (D-07); absent for a solo. */
+	partnerSingerId?: string | null;
+	partnerPersonId?: string | null;
 }
 
 export interface TurnCounts {
@@ -129,6 +132,8 @@ export class NightLog {
 						end: row.end,
 						keyShift: row.keyShift,
 						guideLevel: row.guideLevel,
+						partnerSingerId: row.partnerSingerId ?? null,
+						partnerPersonId: row.partnerPersonId ?? null,
 						keyChanges: sql`${performances.keyChanges} + ${row.keyChanges}`
 					}
 				})
@@ -376,6 +381,11 @@ export class NightLog {
 					: eq(performances.personId, personId)
 			);
 			tx.delete(nightOptOuts).where(eq(nightOptOuts.subjectId, personId)).run();
+			// Someone else's duet stays theirs, without naming the person who asked to be forgotten.
+			const asPartner = singerIds.length
+				? or(eq(performances.partnerPersonId, personId), inArray(performances.partnerSingerId, singerIds))
+				: eq(performances.partnerPersonId, personId);
+			tx.update(performances).set({ partnerSingerId: null, partnerPersonId: null }).where(asPartner).run();
 		});
 	}
 

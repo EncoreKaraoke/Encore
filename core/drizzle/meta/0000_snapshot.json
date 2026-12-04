@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "0b028614-bdf1-42d5-934a-b430dff4ba4f",
+  "id": "b84c054a-c30f-4ca6-9298-de1df7d161bc",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -1470,6 +1470,20 @@
           "notNull": true,
           "autoincrement": false,
           "default": 0
+        },
+        "partner_singer_id": {
+          "name": "partner_singer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "partner_person_id": {
+          "name": "partner_person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -2045,6 +2059,34 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "partner_singer_id": {
+          "name": "partner_singer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "duet_state": {
+          "name": "duet_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "duet_to": {
+          "name": "duet_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "duet_expires_at": {
+          "name": "duet_expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "room_id": {
           "name": "room_id",

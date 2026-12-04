@@ -32,7 +32,18 @@ export type QueueOp =
 	// "Try again" (OWNER ONLY): a `picking` turn's same song, back in the line. Nothing moves: the turn's slot is
 	// already earlier than anyone waiting, which is why it kept it.
 	| { op: 'turn.retry'; id: string }
+	| DuetQueueOp
 	| { op: 'status'; id: string; status: EntryStatus };
+
+/** Duets (D-07). `expiresAt` and `by` are the SERVER's (its clock, the sender's session): the hub overwrites a client's.
+ *  `duet.expire` is server-owned: an invite past its 2 min, or whose turn reached On deck. */
+export type DuetQueueOp =
+	| { op: 'duet.invite'; id: string; to: string; expiresAt: string }
+	| { op: 'duet.open'; id: string }
+	| { op: 'duet.accept'; id: string; by: string }
+	| { op: 'duet.decline'; id: string }
+	| { op: 'duet.leave'; id: string; by: string }
+	| { op: 'duet.expire'; id: string };
 
 /** A turn that has spent this many `turn.retry` gets no Try again: only another song. SHARED so the phone offers
  *  exactly what the hub accepts. */
@@ -103,7 +114,37 @@ export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 			);
 			break;
 		case 'status':
-			next = entries.map((e) => (e.id === op.id ? { ...e, status: op.status } : e));
+			// A turn that starts with an ask nobody took plays solo: only a joined duet goes on stage as one (D-07).
+			next = entries.map((e) =>
+				e.id === op.id
+					? op.status === 'playing' && e.duet && e.duet.state !== 'joined'
+						? { ...e, status: op.status, duet: null, partnerId: null }
+						: { ...e, status: op.status }
+					: e
+			);
+			break;
+		case 'duet.invite':
+			next = entries.map((e) =>
+				e.id === op.id && isWaiting(e)
+					? { ...e, duet: { state: 'invited' as const, to: op.to, expiresAt: op.expiresAt }, partnerId: null }
+					: e
+			);
+			break;
+		case 'duet.open':
+			next = entries.map((e) =>
+				e.id === op.id && isWaiting(e) ? { ...e, duet: { state: 'open' as const }, partnerId: null } : e
+			);
+			break;
+		case 'duet.accept':
+			next = entries.map((e) =>
+				e.id === op.id && isWaiting(e) && e.duet ? { ...e, duet: { state: 'joined' as const }, partnerId: op.by } : e
+			);
+			break;
+		case 'duet.decline':
+		case 'duet.leave':
+		case 'duet.expire':
+			// Every ending is the same solo turn: the singer's from either side, the partner's own place untouched.
+			next = entries.map((e) => (e.id === op.id ? { ...e, duet: null, partnerId: null } : e));
 			break;
 		case 'play-failed':
 			next = entries.map((e) => (e.id === op.id ? { ...e, status: 'picking' as const } : e));

@@ -108,8 +108,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const cheers = createCheers(() => app.now());
 	function onStage(): { turnId: string; singerIds: string[] } | null {
 		const current = state.entries.find((e) => e.id === state.playback.currentEntryId);
-		// shortcut: one singer per turn until duets (D-07, ENC-API-031) add the partner.
-		return current ? { turnId: current.id, singerIds: [current.singerId] } : null;
+		if (!current) return null;
+		// A joined duet partner is on stage too (D-07): neither cheers it, and neither counts toward the cap.
+		const partner = current.duet?.state === 'joined' ? current.partnerId : null;
+		return { turnId: current.id, singerIds: partner ? [current.singerId, partner] : [current.singerId] };
 	}
 	/** Capped at the people here who are not singing (party.js `cap()`). */
 	function cheersNow(): Cheers {
@@ -406,7 +408,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				case 'cmd':
 					if (frame.op.op === 'react') react(ws, frame.opId, frame.op);
 					else if (isLineOp(frame.op)) lineCmd(ws, frame.opId, frame.op, deps);
-					// shortcut: the other RoomOps land with their D-items (ENC-API-025, 031, 037, 038).
+					// shortcut: the other RoomOps land with their D-items (ENC-API-025, 037, 038).
 					else send(ws, { t: 'reject', opId: frame.opId, code: 'bad_request' });
 					return true;
 			}

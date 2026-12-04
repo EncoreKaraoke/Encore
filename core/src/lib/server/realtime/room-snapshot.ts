@@ -19,8 +19,10 @@ import {
 	type HostInvite,
 	type HostState,
 	type MyHostInvite,
+	type PersonRef,
 	type RoomControl
 } from '../../contract/roles';
+import { turnRole } from './duet-op';
 import type {
 	Check,
 	Cheers,
@@ -91,7 +93,8 @@ export function songOf(m: Media): Song {
 		durationSec: m.durationSec,
 		// shortcut: `cant` is D-11 (ENC-API-035); a song is ready or still being made until then. `held` is the room's (D-12).
 		state: isPlayable(m) ? 'ready' : 'prep',
-		// shortcut: duets are D-07 (ENC-API-031); no song is a duet song until then.
+		// shortcut: a duet SONG is one whose lyrics carry diarized parts, which Media does not hold yet; turns carry
+		// their duet (D-07) regardless.
 		duet: false,
 		hasGuide: !!m.vocalsRef
 	};
@@ -190,12 +193,17 @@ function personOf(
 	};
 }
 
+/** The joined partner as a PersonRef, as the turn's singer is one; null for a solo or an ask not yet taken. */
+function partnerOf(e: QueueEntry): PersonRef | null {
+	return e.duet?.state === 'joined' && e.partnerId ? { singerId: e.partnerId } : null;
+}
+
 function turnOf(e: QueueEntry, place: number, viewer: string | undefined, song: Song | undefined, guide: number): Turn {
 	return {
 		id: e.id,
 		singer: { singerId: e.singerId },
-		partner: null,
-		duet: null,
+		partner: partnerOf(e),
+		duet: e.duet ? { ...e.duet } : null,
 		songId: e.mediaId,
 		status:
 			e.status === 'picking'
@@ -208,7 +216,8 @@ function turnOf(e: QueueEntry, place: number, viewer: string | undefined, song: 
 		place,
 		// shortcut: place and time estimates are D-25 (ENC-API-027).
 		etaMin: null,
-		mine: e.singerId === viewer,
+		// The singer's and a JOINED partner's (D-07): an invite you have not answered is not yours yet.
+		mine: !!viewer && turnRole(e, viewer) !== null,
 		keyShift: e.keyShift ?? 0,
 		guideLevel: e.guideLevel ?? guide,
 		ready: false,
@@ -224,7 +233,7 @@ function nowOf(sync: Sync, playback: PlaybackState, songs: Map<string, Song>, fa
 	return {
 		turnId: entry.id,
 		singer: { singerId: entry.singerId },
-		partner: null,
+		partner: partnerOf(entry),
 		songId: entry.mediaId,
 		state: playback.isPlaying ? 'playing' : 'paused',
 		// shortcut: today's playback keeps no start time; the Start ops of D-37 (ENC-API-137) stamp one.

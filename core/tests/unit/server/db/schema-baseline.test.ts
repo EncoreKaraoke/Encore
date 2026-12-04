@@ -166,6 +166,17 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'jobs.pin_engine': 'text, null, -',
 			'jobs.pin_model': 'text, null, -'
 		}
+	},
+	{
+		d: 'D-07',
+		columns: {
+			'queue_entries.partner_singer_id': 'text, null, -',
+			'queue_entries.duet_state': 'text, null, -',
+			'queue_entries.duet_to': 'text, null, -',
+			'queue_entries.duet_expires_at': 'integer, null, -',
+			'performances.partner_singer_id': 'text, null, -',
+			'performances.partner_person_id': 'text, null, -'
+		}
 	}
 ];
 

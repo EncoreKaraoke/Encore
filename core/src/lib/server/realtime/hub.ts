@@ -10,6 +10,7 @@ import type {
 	EffectiveSettings,
 	Ordering,
 	QueueOp,
+	DuetQueueOp,
 	UpForGrabsSong
 } from '../../contract';
 import { canRetry, isWaiting, singHistoryFrom } from '../../contract';
@@ -22,6 +23,7 @@ import { queueEntries } from '../db/schema';
 import { NOT_YOURS, entryPrefsRefusal, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
 import { forRoomOpRefusal, type ForRoomOp } from './for-room-op';
 import { surpriseOpRefusal, type SurpriseOp } from './surprise-op';
+import { DUET_GONE, DUET_INVITE_MS, duetOpRefusal, inviteeRefusal } from './duet-op';
 import { heldOnDeck, stealsHeld } from '../rotation';
 import type { TurnEnd } from '../nights/repository';
 
@@ -97,6 +99,12 @@ export interface HubDeps {
 	tvConnected?: () => boolean;
 	/** A room notice for every phone and the TV (D-04 `notice.line`): someone moved, removed or played next another's turn. */
 	notice?: (n: RoomNotice) => void;
+	/** A notice for one person's phones only: the inviter hearing their duet ask ended (D-07). */
+	noticeTo?: (singerId: string, n: RoomNotice) => void;
+	/** The room's clock, ms; absent is `Date.now`. A duet invite's expiry is read and stamped from it. */
+	now?: () => number;
+	/** Runs `run` after `ms` (a duet invite's expiry); absent is an unref'd `setTimeout`. Injected by tests. */
+	setTimer?: (ms: number, run: () => void) => void;
 }
 
 /**
@@ -106,7 +114,7 @@ export interface HubDeps {
  */
 type EntryMutatingOp = Exclude<
 	Extract<QueueOp, { id: string }>['op'],
-	'status' | 'play-failed' | OnDeckOp['op'] | ForRoomOp['op'] | SurpriseOp['op']
+	'status' | 'play-failed' | OnDeckOp['op'] | ForRoomOp['op'] | SurpriseOp['op'] | DuetQueueOp['op']
 >;
 
 /**
@@ -146,7 +154,8 @@ export function rejectCodeOf(reason: string): ErrorCode {
 		reason.startsWith(`${ON_DECK_HELD}:`) ||
 		reason === 'that song is not waiting' ||
 		reason === 'only a waiting turn can change song' ||
-		reason === 'this turn is not held'
+		reason === 'this turn is not held' ||
+		reason === DUET_GONE
 	)
 		return 'stale';
 	return 'bad_request';
@@ -251,8 +260,26 @@ export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | nul
 				const known = VALID_ENTRY_STATUSES.includes(op.entry.status);
 				return `invalid status: ${String(op.entry.status)} (${known ? 'server-owned' : 'off-enum'}; a client may only add a queued entry)`;
 			}
+			// The `partner` ask (D-07): an invite or an open call, never a partner already joined. A re-add keeps the
+			// server's duet, so only a NEW turn's ask is judged.
+			const ask = op.entry.duet;
+			if (ask && !existing) {
+				if (ask.state === 'invited') {
+					const refused = inviteeRefusal(ask.to, op.entry.singerId, deps);
+					if (refused) return refused;
+				} else if (ask.state !== 'open') return `invalid duet: ${String(ask.state)}`;
+			}
 			return entryPrefsRefusal(op.entry);
 		}
+		case 'duet.invite':
+		case 'duet.open':
+		case 'duet.accept':
+		case 'duet.decline':
+		case 'duet.leave':
+			return duetOpRefusal(op, deps);
+		case 'duet.expire':
+			// SERVER-OWNED: the clock and On deck end an invite (duet-expiry.ts), never a phone.
+			return 'duet.expire is server-owned';
 		case 'line.remove':
 		case 'move':
 		case 'line.move':
@@ -350,10 +377,17 @@ export function handleQueueCommand(
 				forRoom: existing?.forRoom,
 				// The singer may add a song as a surprise, so not even the add's frame shows it; a re-add keeps the server's.
 				surprise: existing ? existing.surprise : entry.surprise === true || undefined,
+				// D-07: only `duet.accept` names a partner, and a re-add keeps the server's ask; a new turn's ask gets the
+				// server's own expiry.
+				partnerId: existing?.partnerId,
+				duet: existing ? existing.duet : askOf(entry.duet, nowOf(deps)),
 				addedAt: deps.state.nextAddedAt()
 			}
 		};
 	}
+	// `by` is the session's and `expiresAt` the server clock's, whatever the frame said.
+	if (op.op === 'duet.invite') op = { ...op, expiresAt: new Date(nowOf(deps) + DUET_INVITE_MS).toISOString() };
+	if (op.op === 'duet.accept' || op.op === 'duet.leave') op = { ...op, by: deps.actorSingerId! };
 
 	// An add lands behind a held On deck entry under every queue order (proposal 14, `insertEntry`).
 	const held =
@@ -386,7 +420,33 @@ export function handleQueueCommand(
 			turnId: target.id,
 			at: new Date().toISOString()
 		});
+	if (target) duetNotice(cmd.op, target, deps);
 	return patch;
+}
+
+const nowOf = (deps: Pick<HubDeps, 'now'>) => deps.now?.() ?? Date.now();
+
+/** The server's copy of a `line.add` partner ask: an invite with the server's 2-minute expiry, an open call, or none. */
+function askOf(ask: QueueEntry['duet'], nowMs: number): QueueEntry['duet'] {
+	if (ask?.state === 'invited' && ask.to)
+		return { state: 'invited', to: ask.to, expiresAt: new Date(nowMs + DUET_INVITE_MS).toISOString() };
+	if (ask?.state === 'open') return { state: 'open' };
+	return undefined;
+}
+
+/** D-07's two sentences: a declined invite tells only the inviter (no reason, as for an expiry or a leave); a
+ *  partner dropping out tells the room the singer is solo now. */
+function duetNotice(op: QueueOp, target: QueueEntry, deps: HubDeps): void {
+	const at = new Date(nowOf(deps)).toISOString();
+	if (op.op === 'duet.decline')
+		deps.noticeTo?.(target.singerId, {
+			key: 'notice.duetDeclined',
+			by: { singerId: deps.actorSingerId! },
+			turnId: target.id,
+			at
+		});
+	if (op.op === 'duet.leave' && target.singerId !== deps.actorSingerId)
+		deps.notice?.({ key: 'notice.duetSolo', by: { singerId: target.singerId }, turnId: target.id, at });
 }
 
 /** Media records referenced by the given entries (so observers can render titles for others' adds). */

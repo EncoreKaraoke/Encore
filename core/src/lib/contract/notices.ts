@@ -15,6 +15,7 @@ export const NOTICE_KEYS = [
 	'open',
 	'box-hidden',
 	'duetSolo',
+	'duetDeclined',
 	'phase',
 	'screen',
 	'person',

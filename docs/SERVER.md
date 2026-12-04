@@ -220,6 +220,19 @@ can change this entry` for anyone else, the host and an admin session included (
   label and asserts the same order. The field is server-owned through every other door: the hub strips it from a
   client `add`, and a re-sent add keeps the server's value. It rides `queue:sync` and `queue:patch` as an optional
   field, so an older phone, which never reads it, just shows the singer's name.
+- **The duet ops (D-07): a partner joins the singer's turn; it stays the singer's turn (OPEN-Q7).**
+  `QueueEntry.partnerId` and `.duet` (`queue_entries.partner_singer_id`, `duet_state`, `duet_to`, `duet_expires_at`)
+  are server-owned like `forRoom`: only `line.add { partner }` (an invite or an open call) and the `duet.*` QueueOps
+  in the shared reducer set them, and the hub writes `by` (the session) and `expiresAt` (its clock + 2 min, R12)
+  itself. `duet-op.ts` gates them (DL-OWN-11): invite, open and Sing it solo are the singer's; accept or decline of
+  an invite only `duet.to`'s; an open duet's accept anyone's but the singer's, first accept wins and the second is
+  `stale`; the joined partner may `duet.leave` ("I drop out") and set the turn's one `guideLevel` (`turn.prefs` with
+  the key unchanged), never the key or End song (`turnRight`). An invite expires (`duet-expiry.ts`, swept from
+  `emitNowPlaying` and one timer per invite) at 2 min or when its turn is On deck, an open call when the turn starts,
+  and a partner or invitee who leaves the room makes the turn solo. A decline, an expiry and a leave send the inviter
+  alone the same `notice.duetDeclined`, no reason; a partner dropping out tells the room `notice.duetSolo`. Rotation
+  reads only `singerId`, so the partner's own turns keep their place. A joined duet's performance row records
+  `partner_singer_id`/`partner_person_id`, cleared by the partner's Delete me.
 - **`DEFAULT_QUEUE_ORDER` is what an unconfigured room does**, so changing it re-orders every existing room
   that never chose. An unknown or de-whitelisted id degrades to it rather than throwing.
 
@@ -543,7 +556,8 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   When a `line.move`, `line.remove` or `line.play-next` touches someone else's turn, the hub emits one
   `notice.line` (`HubDeps.notice`, wired to `app.roomChanged`); your own turns emit nothing.
 - **The new socket's line `cmd`s** (`line.add`, `line.move`, `line.remove`, `line.play-next`,
-  `line.let-others-first`, `line.swap`, `turn.prefs`, `turn.retry`, `turn.for-room`, `turn.surprise`) are
+  `line.let-others-first`, `line.swap`, `turn.prefs`, `turn.retry`, `turn.for-room`, `turn.surprise`, and the five
+  `duet.*` ops) are
   translated in `realtime/line-cmd.ts` onto the same `handleQueueCommand` path and answered `ack` or `reject`
   (`locked`, `not_yours`, `stale`, else `bad_request`; `rejectCodeOf` in `hub.ts`). Every other RoomOp still
   answers `bad_request`.
