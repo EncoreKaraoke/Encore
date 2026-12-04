@@ -136,6 +136,19 @@
 		/>
 	</div>
 
+	<div data-state-name="picking" class="qlist">
+		<LineRow
+			turn={turn('p1', 2, songs[2]!, priya, { status: 'picking' })}
+			context="host"
+			can={host}
+			index={1}
+			count={3}
+			onmove={noop}
+			onremove={noop}
+			onplaynext={noop}
+		/>
+	</div>
+
 	<div data-state-name="locked" class="qlist">
 		<LineRow
 			turn={turn('l1', 1, songs[0]!, priya)}

@@ -1,7 +1,7 @@
 // ENC-LINE-306 (H-06; D-04, D-38, AR-22, AR-24): room controls on someone else's songs in The line, on a real build,
 // previewed (DL-BLD-58), in a real room: Zed sings, Yan is On deck, Sam and Xi wait, Sam with a second song.
 // shortcut: no fixtures run in this build, so the `?at=` / `?state=` matrix (AT-01, AT-02, AT-04, AT-05, AT-08) lands with
-// the fixture-backed probes; `canFor`'s matrix is line.test.ts's (AT-13); a picking turn's row is C6's.
+// the fixture-backed probes; `canFor`'s matrix is line.test.ts's (AT-13); a picking turn's row is enc-c6.spec.ts's.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
@@ -62,7 +62,8 @@ test.describe('previewed', () => {
 		await xiRow.locator('button.more').click();
 		await sam.getByRole('menuitem', { name: en.line.menuPlayNext }).click();
 		await expect.poll(() => ops(cmds, 'line.play-next').length).toBe(1);
-		await expect(sam.getByText(en.toast.playNext(title))).toBeVisible({ timeout: 10_000 });
+		// Behind Yan's On deck turn, so the toast says where it really lands.
+		await expect(sam.getByText(en.toast.playsAfter(title, 'Yan'))).toBeVisible({ timeout: 10_000 });
 		const tv = en.notice.line({ by: 'Sam', what: 'play-next', name: 'Xi' });
 		await expect(sam.getByText(en.toast.onTv(tv))).toBeVisible();
 		// Yan is On deck and keeps that spot (proposal 14): Xi's song plays right after, 2nd.

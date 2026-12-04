@@ -1151,6 +1151,7 @@ export const en = {
 		mineLaterNobody: 'Nobody is behind you yet. You keep your place.',
 		mineBack: (n: number) => `Back in the line. You're ${ord(n)}.`,
 		playNext: (title: string) => `${title} plays next.`,
+		playsAfter: (title: string, name: string) => `${title} plays after ${name}.`,
 		removedPerson: (name: string) => `Removed ${name} from the room`,
 		paused: 'Paused.',
 		playing: 'Playing again.',

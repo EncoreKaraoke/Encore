@@ -2703,7 +2703,8 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
 
 On someone else's row in Everyone, ⋯ has H-07's **Play next** (`line.play-next`) beside Remove from the line, as `canFor`
 allows. Play next lands first among the waiting turns, or right behind someone else's On deck turn, which keeps its
-spot (proposal 14): the phone predicts the slot the server picks (#2675).
+spot (proposal 14): the phone predicts the slot the server picks (#2675), and the toast then says "{title} plays after
+{name}." instead of "plays next".
 
 - **What the TV says:** a move, removal or Play next of someone else's song carries the TV's sentence as the toast's
   second line ("On the TV: Sam moved Xi's song up", `notice.line`). Your own song tells no one (D-04), so its toast has

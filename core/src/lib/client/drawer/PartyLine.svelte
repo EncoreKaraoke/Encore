@@ -105,12 +105,17 @@
 	/** H-07 §6: Play next puts the turn first among the waiting ones, at once; behind someone else's On deck row, which
 	 *  keeps its spot (proposal 14), as the server places it. */
 	function playNext(id: TurnId): void {
-		const behind = held !== null && held !== id && party.turns.get(held)?.mine !== true;
+		// Held for its singer only, as the server checks it (a duet's partner can't jump it).
+		const heldSinger = held !== null && held !== id ? party.turns.get(held)?.singer.singerId : undefined;
+		const behind = heldSinger && heldSinger !== meId ? party.turnView(held!) : undefined;
+		// As the server counts it: the slot right behind the held row, once this one is out of the line.
+		const at = behind ? everyoneIds.indexOf(behind.id) : -1;
+		const to = at < 0 ? 0 : everyoneIds.indexOf(id) < at ? at : at + 1;
 		ops()?.run(
 			{ op: 'line.play-next', turnId: id },
 			{
-				apply: reorderTo(movedLine(party.lineOrder, everyoneIds, id, behind ? everyoneIds.indexOf(held) + 1 : 0)),
-				message: t.toast.playNext(titleOf(id)),
+				apply: reorderTo(movedLine(party.lineOrder, everyoneIds, id, to)),
+				message: behind ? t.toast.playsAfter(titleOf(id), whoOf(behind)) : t.toast.playNext(titleOf(id)),
 				...tvLine(id, 'play-next')
 			}
 		);
