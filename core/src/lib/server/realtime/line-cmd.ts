@@ -7,6 +7,7 @@ import type { RoomOp } from '../../contract/ops';
 import { notYetTarget } from '../../on-deck';
 import { isEntryReady, reseq } from '../rotation';
 import { handleQueueCommand, orderingOf, rejectCodeOf, type HubDeps } from './hub';
+import { playSwapped } from './player';
 
 /** "Not yet" with nobody behind to let through: the hub's index refusal, which the D-01 wire calls `stale`. */
 const NOBODY_BEHIND = -1;
@@ -106,7 +107,11 @@ export function runLineCmd(
 		if (e.type === 'op:reject') refused.reason = e.reason;
 	};
 	handleQueueCommand({ clientOpId: opId, op: translated.op }, deps, onReject);
-	if (refused.reason === undefined) return { ok: true };
+	if (refused.reason === undefined) {
+		// D-11: a failed turn's new song plays at once while its failure still holds the stage.
+		if (op.op === 'line.swap') playSwapped(deps, op.turnId);
+		return { ok: true };
+	}
 	if (refused.reason === `invalid toIdx: ${NOBODY_BEHIND}`) return { ok: false, code: 'stale' };
 	return { ok: false, code: rejectCodeOf(refused.reason) };
 }
