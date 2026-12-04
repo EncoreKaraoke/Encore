@@ -602,6 +602,22 @@ export const nightOptOuts = sqliteTable('night_opt_outs', {
 	createdAt: integer('created_at').notNull()
 });
 
+// D-35 (#2481): a night whose rows of one owner go when it ends (Delete history, Keep off mid-night), kept here so a
+// restart before the night ends still drops them. A row goes UNKEPT_HOLD_MS after its drop was applied.
+export const nightDiscards = sqliteTable(
+	'night_discards',
+	{
+		roomId: text('room_id').notNull(),
+		nightId: text('night_id').notNull(),
+		singerId: text('singer_id').notNull(),
+		personId: text('person_id'),
+		why: text('why', { enum: ['history', 'keep'] }).notNull(),
+		sangBefore: integer('sang_before', { mode: 'boolean' }).notNull().default(false),
+		settledAt: integer('settled_at')
+	},
+	(t) => ({ pk: primaryKey({ columns: [t.nightId, t.singerId, t.why] }) })
+);
+
 // Playlists (03 D-08): a guest's are their singer row's for the night; Keep me moves them to the person. See
 // docs/SERVER.md#playlists.
 export const playlists = sqliteTable(

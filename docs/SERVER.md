@@ -1584,8 +1584,9 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   others' duets there, and any of those nights left with no row at all; `deleted` counts your nights that went.
   "You sang last time" (D-10) reads the same rows, so it empties with them. **Tonight's rows stay**, so the room's
   live recap does not move under everyone else (you still are not counted a first); they are dropped when the
-  night ends, as with Keep off. shortcut: that "drop at the end" is in memory, so a restart before the night
-  ends keeps tonight's rows. Playlists and the account are untouched. Keep me stamps tonight's rows with the
+  night ends, as with Keep off. That pending drop is a `night_discards` row (#2481), so it survives a restart: the
+  socket's boot (`settlePending`) drops a night that ended while the server was down, and End the night or the next
+  read drops one that ends later. Playlists and the account are untouched. Keep me stamps tonight's rows with the
   person (`performances.person_id`), and Delete me deletes them all.
 - **Log out** (`DELETE /api/me/session`) deletes this phone's device row and `encore_device` only. The person,
   their playlists and nights, and tonight's singer session stay, so the caller is still in the room.

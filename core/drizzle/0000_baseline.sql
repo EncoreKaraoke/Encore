@@ -186,6 +186,17 @@ CREATE TABLE `model_profile` (
 	`profile` text NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE `night_discards` (
+	`room_id` text NOT NULL,
+	`night_id` text NOT NULL,
+	`singer_id` text NOT NULL,
+	`person_id` text,
+	`why` text NOT NULL,
+	`sang_before` integer DEFAULT false NOT NULL,
+	`settled_at` integer,
+	PRIMARY KEY(`night_id`, `singer_id`, `why`)
+);
+--> statement-breakpoint
 CREATE TABLE `night_opt_outs` (
 	`subject_id` text PRIMARY KEY NOT NULL,
 	`created_at` integer NOT NULL
