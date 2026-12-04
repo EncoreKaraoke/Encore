@@ -89,12 +89,12 @@ export function roomSheetTo(sheet: string): void {
 }
 
 /** H-05 §6: ‹, and on phone ×, the scrim and Escape too: back to the drawer beneath (H-05-AT-12); the same for a
- *  sheet that took the Room sheet's place (`roomSheetTo`).
+ *  sheet that took the Room sheet's place (`roomSheetTo`). C-22 opened from the C-01 hub goes back to the hub.
  *  shortcut: §6 has × and the scrim close the drawer as well; AT-12 wants Escape back on Room ›, and the sheet can't
  *  tell them apart, so all three go back to the drawer until the spec settles. */
 export function closeRoomSheet(): void {
 	if (page.state.cold) replaceState('', { drawer: page.state.drawer ?? 'song', cold: true });
-	else if (page.state.drawer && page.state.sheet) history.back();
+	else if (page.state.sheet) history.back();
 }
 
 /** H-05 §6: a row of the Room sheet or a card button leaving for a page: the top shallow entry is replaced, so Back

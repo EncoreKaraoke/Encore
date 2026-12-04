@@ -2541,13 +2541,33 @@ Every `/room/*` page renders its body inside `RoomShell` (`src/lib/client/room/`
 - **Body:** a locked `control` puts the C-24 plate first and the body in a disabled `<fieldset>`. Offline disables it
   too; the S-01 banner is the (client) shell's.
 - **Split view:** the shell is its own size container (`container: main / inline-size`). From a 55em column the area
-  list (`RoomAreas nav`) sits on the left, with its own scroller above the Now bar and the current area marked
-  (`areaOf`; a child page marks its parent). The page sits beside it, up to 2.2 phones wide, with no Back. Below
-  55em only the page shows. The query is in em, so at 130 % text the column must be 1144 px.
+  list (`RoomAreas`) sits on the left, with its own scroller above the Now bar and the current area marked
+  (`areaOf`; a child page marks its parent). Its "Ready for tonight" row carries the "N to fix" tag. The page sits
+  beside it, up to 2.2 phones wide, with no Back. Below 55em only the page shows. The query is in em, so at 130 %
+  text the column must be 1144 px.
+
+### Room settings (C-01)
+
+`/room` is the hub: the host card, then the area list, inside the shell (`control: null`, since Ready for tonight
+stays open under any lock). `hub.ts` holds the rules, unit-tested.
+
+- **Host card** (`HostCard`, `hostCardOf`):
+  - With no host it's a dashed hint with Take host, which opens C-22 over the hub as a shallow entry.
+  - When you're the host it's a green link to `/room/host`.
+  - When someone else is, it's a lock plate: the locks in `ROOM_CONTROLS` order, "every room control" under Lock
+    everything, and a quiet phone's countdown, re-read each minute.
+  - Its Ask button asks about the first lock, or about being the host when nothing is locked (D-40).
+- **Area list** (`HubAreas`, `areaValues`): Host, The party, The TV and Tonight's moments, as C13 rows.
+  - Each row has its helper and value: who can skip, the phase, here and away, the behind-the-lyrics look, the
+    output.
+  - A Sound or TV check that isn't ready replaces its value with a tag, as do screens out of sync.
+  - A locked area reads "Locked" and still opens. End the night asks first (H-09), or opens C-24 when it's locked.
+  - The split view hides this list; `RoomAreas` is the list there.
 - shortcut:
-  - `/room` is a stand-in for C-01 (#2050): the shell and its in-page area list only.
-  - The area list has the rows that open a page, label and icon. C-01 adds the Host row, Tonight's moments, The box,
-    the helpers and the values.
+  - The next step and the Ready for tonight checklist are H-03 and H-04's (#2068, #2069).
+  - Feature a crate waits for H-10, and The box's Server admin row for G-36. That row's label also trips the
+    no-"server" rule for guest copy.
+  - Crates has no count yet.
 
 ### The line (G-20)
 
