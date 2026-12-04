@@ -134,7 +134,7 @@ test.describe('previewed', () => {
 		const ctx = await browser.newContext({ baseURL: world.baseURL });
 		const page = await ctx.newPage();
 		await page.goto('/join');
-		await expect(page.locator('[data-stand-in="join"]')).toBeVisible();
+		await expect(page.locator('[data-screen="G-02"]')).toBeVisible();
 		await expect(page.locator(NAV)).toHaveCount(0);
 		await ctx.close();
 	});

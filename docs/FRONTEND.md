@@ -2497,6 +2497,25 @@ there after the snapshot. Each skeleton group carries `data-skeleton`, has the r
 doesn't shift, and is `aria-hidden`; one `role=status` line reads the words. `?state=loading` (fixtures) holds every
 page load open. The gallery's Skeletons section times the wait with `?delay=<ms>`.
 
+### Join: room code (G-02)
+
+`/join` (`(moment)`): type the 6-character code from the TV in C5's boxes (4 + 2) and press Find the party. It
+replaces the stand-in; the real join is still the old one at `/` until switch group 1 (#2000).
+
+- **Find** is `GET /api/join/{code}` (D-33), read for its status only (`src/lib/client/join/find.ts`):
+  - **An answer** opens `/join/{code}` (push). The same goes for a night in its Undo window or a full party: G-01's
+    ended view and S-11 live there (G-01 is #1989).
+  - **404 and 400** leave the "No party with that code" plate; **410 `code_expired`** leaves "That code has changed";
+    **429** leaves the rate line; **500** leaves Something broke as a plate, so the typed code stays for a retry.
+- **Find waits** until all 6 characters are in, saying "Type the whole code", and while offline ("Changes wait until
+  you're back"). Completing the code never submits; Enter does.
+- **The plate** is an alert linked to the boxes. Focus goes back into them, and the next edit clears it.
+- **Focus** starts in the boxes. Back shows only after an in-app navigation (`afterNavigate`'s `from`).
+- **Dev fixtures:** `?state=code-wrong` and `?state=code-expired` show the plates with no request, the expired one with
+  empty boxes.
+- **Not yet:** the server still mints codes from a mixed alphabet (`contract/core/room-code.ts`), not D-19's 4
+  letters and 2 digits, so a real room's code can't be typed in these boxes until the minting follows D-19.
+
 ### Removed from the room (S-08)
 
 `/removed` (`(moment)`) says who took you out of the room, that your songs left the line and your playlists stayed,

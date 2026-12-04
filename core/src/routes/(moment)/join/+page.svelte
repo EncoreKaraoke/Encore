@@ -1,11 +1,186 @@
-<!-- shortcut: a stand-in for G-01 and G-02 (DL-BLD-58), so AR-31 has a join moment to guard: someone joined who
-  lands here goes home. Until G-02's switch PR the real join is the old one at `/`. -->
+<!-- G-02 Join: room code (D-19, D-33). Type the 6-character code from the TV; Find the party looks it up and opens
+  `/join/{code}`, where G-01 or S-11 says what's there. A wrong or changed code leaves a plate under the boxes, and the
+  next edit clears it. Completing the code does not submit (§6). shortcut: until G-02's switch PR (#2000) the real
+  join is still the old one at `/` (route-guard.ts), and `/join/{code}` is G-01's (#1989). -->
 <script lang="ts">
+	import { onMount, tick } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { t } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
+	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
+	import Clock from '$lib/components/enc/icons/Clock.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import CodeInput from '$lib/client/join/CodeInput.svelte';
+	import { CODE_LENGTH } from '$lib/client/join/code';
+	import { findParty, fixturePlate, type FindOutcome } from '$lib/client/join/find';
+
+	type Plate = Exclude<FindOutcome, 'go'>;
+
+	let value = $state('');
+	let checking = $state(false);
+	// The plate a failed Find left, and the code it was for: the next edit clears it (§6).
+	let plate = $state<{ kind: Plate; for: string } | null>(null);
+	const shown = $derived(plate && plate.for === value ? plate.kind : null);
+	// §3: Back only when this phone came here from another page of the app.
+	let canBack = $state(false);
+	afterNavigate(({ from }) => void (canBack = !!from));
+
+	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
+	const complete = $derived(value.length === CODE_LENGTH);
+
+	let field = $state<HTMLElement>();
+	const input = () => field?.querySelector<HTMLInputElement>('input');
+
+	onMount(() => {
+		// D-32 `?state=code-wrong` / `code-expired`: the plate as a failed Find leaves it. The boxes stay empty for a
+		// changed code, so an old code is never shown (§5).
+		const fixture = fixturePlate(page.url);
+		if (fixture) plate = { kind: fixture, for: '' };
+		input()?.focus();
+	});
+
+	async function find(e?: SubmitEvent): Promise<void> {
+		e?.preventDefault();
+		if (!complete || checking || offline) return;
+		const code = value;
+		checking = true;
+		const outcome = await findParty(code).catch(() => null);
+		checking = false;
+		// A network failure: the S-01 banner says so.
+		if (outcome === null) return;
+		if (outcome === 'go') return void goto(`${resolve('/join')}/${encodeURIComponent(code)}`);
+		plate = { kind: outcome, for: code };
+		await tick();
+		const el = input();
+		el?.focus();
+		el?.setSelectionRange(code.length, code.length);
+	}
+
+	// Deviation: a 500 is a plate here, not S-02's page, so the typed code is kept for a retry.
+	const plates: Record<Plate, { title: string; body?: string }> = {
+		wrong: { title: t.join.code.wrongTitle, body: t.join.code.wrongBody },
+		expired: { title: t.join.code.expiredTitle, body: t.join.code.expiredBody },
+		rate: { title: t.errors.rate_limited },
+		error: { title: t.state.error.title, body: t.state.error.bodyNoPlace }
+	};
 </script>
 
-<main data-stand-in="join">
-	<h1>{t.nav.brand}</h1>
-	<a href={resolve('/')}>{t.join.name.cta}</a>
+<main data-ui="enc" data-region="moment" data-screen="G-02" class="g02">
+	<form class="col" onsubmit={find} novalidate>
+		<div class="top" data-region="moment-head">
+			<div class="row">
+				{#if canBack}
+					<Button variant="secondary" size="icon" aria-label={t.join.code.back} onclick={() => history.back()}
+						><Back aria-hidden="true" /></Button
+					>
+				{/if}
+				<h2 class="title">{t.join.code.title}</h2>
+			</div>
+			<p class="intro">{t.join.code.body}</p>
+		</div>
+
+		<div class="field" data-region="code-form" bind:this={field}>
+			<span class="label" aria-hidden="true">{t.join.code.label}</span>
+			<CodeInput
+				bind:value={value}
+				invalid={!!shown}
+				describedBy={shown ? 'code-err' : undefined}
+				placeholder={t.join.code.placeholder}
+				oncomplete={() => {}}
+			/>
+			{#if shown}
+				<Alert variant="error" role="alert" id="code-err" data-plate={shown}>
+					{#if shown === 'expired'}<Clock aria-hidden="true" />{:else}<AlertIcon aria-hidden="true" />{/if}
+					<AlertTitle>{plates[shown].title}</AlertTitle>
+					{#if plates[shown].body}<AlertDescription>{plates[shown].body}</AlertDescription>{/if}
+				</Alert>
+			{/if}
+		</div>
+
+		<div class="go" data-region="moment-actions">
+			<Button
+				type="submit"
+				variant="primary"
+				size="action"
+				block
+				loading={checking}
+				loadingLabel={t.join.code.cta}
+				disabled={!complete || offline || checking}
+				disabledReason={offline ? t.state.conn.wait : complete ? undefined : t.join.code.needCode}
+				><Check aria-hidden="true" />{t.join.code.cta}</Button
+			>
+		</div>
+	</form>
 </main>
+
+<style>
+	.g02 {
+		box-sizing: border-box;
+		min-height: 100dvh;
+		display: flex;
+		width: 100%;
+	}
+	/* §3: the column; 1.3 phone columns at most from the tablet up, centred both ways from wide. */
+	.col {
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-lg);
+		width: 100%;
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+	}
+	@media (min-width: 37.5em) {
+		.col {
+			max-width: calc(var(--enc-size-phone) * 1.3);
+			margin-inline: auto;
+		}
+	}
+	@media (min-width: 64em) {
+		.col {
+			margin-block: auto;
+		}
+		.go {
+			margin-top: 0;
+		}
+	}
+	.top {
+		display: grid;
+		gap: var(--enc-space-sm);
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
+	}
+	.title {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-title);
+		line-height: var(--enc-font-line-height-tight);
+	}
+	.intro {
+		margin: 0;
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-body);
+	}
+	.field {
+		display: grid;
+		gap: var(--enc-space-sm);
+	}
+	.label {
+		font-weight: 700;
+	}
+	.go {
+		margin-top: auto;
+		display: grid;
+		gap: var(--enc-space-sm);
+	}
+</style>
