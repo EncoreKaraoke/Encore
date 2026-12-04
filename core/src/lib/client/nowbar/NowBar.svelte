@@ -1,0 +1,111 @@
+<!-- C1 NowBar (02 C1, C-NOW-02, C-NOW-03): the pill over the tab bar on phone and tablet; the wide strip and rail
+  come in phase 5 (ENC-WIDE-001). It publishes its height as --dock-h and hides while an on-screen keyboard is up. -->
+<script lang="ts">
+	import { layout } from '$lib/client/layout.svelte';
+	import TabBar, { type TabBarProps } from '$lib/client/nav/TabBar.svelte';
+	import NowPill, { type NowPillProps } from './NowPill.svelte';
+
+	type Props = NowPillProps & {
+		tab: TabBarProps['current'];
+		/** Writes --dock-h. One bar per page does; the gallery's other states don't. */
+		dock?: boolean;
+		/** Only fields inside this raise the keyboard; unset, any field on the page does. The gallery sets it. */
+		fieldsIn?: HTMLElement;
+	};
+	let { tab, dock = true, fieldsIn, ...pillProps }: Props = $props();
+
+	let bar: HTMLDivElement | undefined = $state();
+	let focused = $state(false);
+	let squeezed = $state(false);
+	// C-NOW-03: an on-screen keyboard is plausible on a coarse pointer or the phone layout; a mouse on wide hides nothing.
+	// Only the bar that owns --dock-h follows the keyboard; the gallery's other states hold still.
+	const keyboardUp = $derived(
+		dock && (focused || squeezed) && (layout.pointer === 'coarse' || layout.size === 'phone')
+	);
+	const tabs = $derived(pillProps.me.kind !== 'singing');
+
+	const FIELD = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
+	const isField = (el: EventTarget | null) =>
+		el instanceof Element && el.matches(FIELD) && (!fieldsIn || fieldsIn.contains(el));
+
+	$effect(() => {
+		const onIn = (e: FocusEvent) => (focused = isField(e.target));
+		const onOut = (e: FocusEvent) => (focused = isField(e.relatedTarget));
+		document.addEventListener('focusin', onIn);
+		document.addEventListener('focusout', onOut);
+		const vv = window.visualViewport;
+		let full = vv?.height ?? 0;
+		let width = vv?.width ?? 0;
+		const onResize = () => {
+			if (!vv) return;
+			// A rotation changes the width; a keyboard only takes height. Rotating starts the remembered height over.
+			if (vv.width !== width) [width, full] = [vv.width, vv.height];
+			full = Math.max(full, vv.height);
+			squeezed = full - vv.height > 120;
+		};
+		vv?.addEventListener('resize', onResize);
+		return () => {
+			document.removeEventListener('focusin', onIn);
+			document.removeEventListener('focusout', onOut);
+			vv?.removeEventListener('resize', onResize);
+		};
+	});
+
+	// C-NOW-02: one ResizeObserver writes the measured height, 0rem while hidden. The old phone layout is the other
+	// writer of --dock-h, and the two never share a page.
+	$effect(() => {
+		if (!dock || !bar) return;
+		const el = bar;
+		const hidden = keyboardUp;
+		layout.keyboardUp = hidden;
+		const root = document.documentElement;
+		const publish = () => {
+			const rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+			const h = hidden ? 0 : el.getBoundingClientRect().height / rem;
+			root.style.setProperty('--dock-h', `${Number(h.toFixed(3))}rem`);
+		};
+		const ro = new ResizeObserver(publish);
+		ro.observe(el);
+		publish();
+		return () => {
+			ro.disconnect();
+			root.style.removeProperty('--dock-h');
+			layout.keyboardUp = false;
+		};
+	});
+</script>
+
+<div
+	class="nb"
+	class:kb={keyboardUp}
+	bind:this={bar}
+	data-dock={dock || undefined}
+	data-keyboard={keyboardUp || undefined}
+>
+	<NowPill {...pillProps} />
+	{#if tabs}<TabBar current={tab} />{/if}
+</div>
+
+<style>
+	.nb {
+		display: flex;
+		flex-direction: column;
+		transition:
+			opacity var(--enc-motion-duration-ui) var(--enc-motion-easing-out),
+			transform var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	/* Keyboard up: slide down and fade on `tap`, take no space; back on `ui` (02 C1). */
+	.nb.kb {
+		position: absolute;
+		inset-inline: 0;
+		bottom: 0;
+		opacity: 0;
+		transform: translateY(var(--enc-space-xl));
+		visibility: hidden;
+		pointer-events: none;
+		transition:
+			opacity var(--enc-motion-duration-tap) var(--enc-motion-easing-in),
+			transform var(--enc-motion-duration-tap) var(--enc-motion-easing-in),
+			visibility 0s linear var(--enc-motion-duration-tap);
+	}
+</style>
