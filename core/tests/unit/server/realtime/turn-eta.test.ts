@@ -1,0 +1,118 @@
+// ENC-API-027 (D-25): every waiting turn carries its place, round and etaMin from the shared `etaOf`, worked out on the
+// server from the whole line. A reorder moves only the turns in the moved range. `etaOf` itself equals the prototype's
+// numbers at every party.js moment in tests/unit/lib/party/derive.test.ts (ENC-ST-001).
+import { expect, test } from 'bun:test';
+import type { Media, PlaybackState, PublicSinger, QueueEntry } from '$lib/contract';
+import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
+import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
+import { diffSnapshots } from '$lib/server/realtime/room-diff';
+
+const MEDIA: Media[] = [180, 240, 120, 300, 200].map((durationSec, i) => ({
+	id: `m${i}`,
+	source: 'youtube',
+	sourceRef: `r${i}`,
+	title: `Song ${i}`,
+	artist: `Artist ${i}`,
+	durationSec,
+	stemStatus: 'ready',
+	instrumentalRef: `i/m${i}`
+}));
+const SINGERS: PublicSinger[] = ['Ana', 'Ben', 'Cy'].map((n, i) => ({
+	id: `s${i}`,
+	displayName: n,
+	slot: 1,
+	color: '#e5484d',
+	joinedAt: 1_000 + i
+}));
+const entry = (id: string, singerId: string, mediaId: string, rotationSeq: number, status = 'queued'): QueueEntry =>
+	({ id, singerId, mediaId, status, rotationSeq, addedAt: 0 }) as QueueEntry;
+
+/** m0 on stage with 60 s left; then Ana m1, Ben m2, Ana again m3, Cy m4. No intro time. */
+const LINE = (): QueueEntry[] => [
+	entry('e0', 's2', 'm0', 0, 'playing'),
+	entry('e1', 's0', 'm1', 1),
+	entry('e2', 's1', 'm2', 2),
+	entry('e3', 's0', 'm3', 3),
+	entry('e4', 's2', 'm4', 4)
+];
+const PLAYING: PlaybackState = {
+	currentEntryId: 'e0',
+	positionSec: 120,
+	isPlaying: true,
+	keyShift: 0,
+	background: null,
+	guideLevel: null
+};
+
+function roomOf(entries: QueueEntry[]) {
+	const sync: Sync = {
+		type: 'queue:sync',
+		rev: 1,
+		entries,
+		singers: SINGERS,
+		media: MEDIA,
+		online: SINGERS.map((s) => s.id),
+		away: []
+	};
+	return buildRoomSnapshot(sync, PLAYING, {
+		roomId: 'r1',
+		code: 'ABC123',
+		viewer: 's0',
+		tvOnline: true,
+		now: 0,
+		cheers: EMPTY_CHEERS
+	});
+}
+const fields = (room: ReturnType<typeof roomOf>) =>
+	room.turns.map((t) => ({ id: t.id, place: t.place, round: t.round, etaMin: t.etaMin }));
+
+test('D-25: each turn has its place, round and minutes to start; a singer’s later turn has no place', () => {
+	// 60 s left on stage; then 240 s (e1), 120 s (e2), 300 s (e3) ahead in turn.
+	expect(fields(roomOf(LINE()))).toEqual([
+		{ id: 'e1', place: 1, round: 1, etaMin: 1 },
+		{ id: 'e2', place: 2, round: 1, etaMin: 5 },
+		{ id: 'e3', place: null, round: 2, etaMin: 7 },
+		{ id: 'e4', place: 4, round: 1, etaMin: 12 }
+	]);
+});
+
+test('D-25: the room’s song intro is added per turn ahead', () => {
+	const sync: Sync = {
+		type: 'queue:sync',
+		rev: 1,
+		entries: LINE(),
+		singers: SINGERS,
+		media: MEDIA,
+		online: [],
+		away: [],
+		settings: { room: { songIntroEnabled: true, songIntroMs: 30_000 } } as Sync['settings']
+	};
+	const room = buildRoomSnapshot(sync, PLAYING, {
+		roomId: 'r1',
+		code: 'ABC123',
+		viewer: undefined,
+		tvOnline: true,
+		now: 0,
+		cheers: EMPTY_CHEERS
+	});
+	// e2: 60 + (240 + 30) = 330 s, so 6 min; e4: 60 + 3 × 30 + 660 = 810 s, so 14 min.
+	expect(room.turns.map((t) => t.etaMin)).toEqual([1, 6, 8, 14]);
+});
+
+test('D-25: a reorder updates place and etaMin of the affected turns only', () => {
+	const before = roomOf(LINE());
+	// Cy's e4 moves up to second: e2 and e3 shift down; e1, ahead of the move, keeps its numbers.
+	const moved = LINE().map((e) => (e.id === 'e4' ? { ...e, rotationSeq: 1.5 } : e));
+	const after = roomOf(moved);
+	const upserts = diffSnapshots(before, after)
+		.filter((d) => d.type === 'turn.upsert')
+		.map((d) => (d as Extract<typeof d, { type: 'turn.upsert' }>).turn.id);
+	expect(upserts.sort()).toEqual(['e2', 'e3', 'e4']);
+	expect(fields(after)).toEqual([
+		{ id: 'e1', place: 1, round: 1, etaMin: 1 },
+		{ id: 'e4', place: 2, round: 1, etaMin: 5 },
+		// 60 + 240 + 200 = 500 s and + 120 = 620 s, rounded up.
+		{ id: 'e2', place: 3, round: 1, etaMin: 9 },
+		{ id: 'e3', place: null, round: 2, etaMin: 11 }
+	]);
+});

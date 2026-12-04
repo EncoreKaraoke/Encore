@@ -36,6 +36,8 @@ import type {
 	TvStatus,
 	Turn
 } from '../../contract/state';
+import { effectiveSongIntroMs } from '../../contract/core/settings';
+import { etaOf } from '../../party/derive';
 import type { PhaseView } from './phases';
 
 export type Sync = Extract<ServerEvent, { type: 'queue:sync' }>;
@@ -206,7 +208,7 @@ function turnOf(e: QueueEntry, place: number, viewer: string | undefined, song: 
 						? 'preparing'
 						: 'queued',
 		place,
-		// shortcut: place and time estimates are D-25 (ENC-API-027).
+		// D-25: filled from the whole line in buildRoomSnapshot (placed).
 		etaMin: null,
 		mine: e.singerId === viewer,
 		keyShift: e.keyShift ?? 0,
@@ -239,6 +241,20 @@ function nowOf(sync: Sync, playback: PlaybackState, songs: Map<string, Song>, fa
 	};
 }
 
+/** D-25: each waiting turn's round (its singer's 1st, 2nd… turn in the line, capped at 5), its place (null after the
+ *  first round), and its minutes to start through the shared `etaOf`. A turn's numbers depend only on the turns
+ *  ahead of it, so a reorder changes the moved range's turns and nobody else's. */
+export function placed(line: Turn[], songs: Map<string, Song>, now: Now | null, songIntroMs: number): Turn[] {
+	const order = { lineOrder: line.map((t) => t.id), turns: new Map(line.map((t) => [t.id, t])), songs, now };
+	const seen = new Map<string, number>();
+	return line.map((t, i) => {
+		const k = (seen.get(t.singer.singerId) ?? 0) + 1;
+		seen.set(t.singer.singerId, k);
+		const round = Math.min(k, 5) as Turn['round'];
+		return { ...t, round, place: round > 1 || t.out ? null : t.place, etaMin: etaOf(order, i, songIntroMs) };
+	});
+}
+
 /** The whole room as one viewer sees it. `sync` must already be redacted for `facts.viewer`. */
 export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: RoomFacts): RoomSnapshot {
 	// D-12: with no maker in the room, a song still to be made is held, and so is every turn on it.
@@ -246,8 +262,13 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 	const songs = new Map((sync.media ?? []).map((m) => [m.id, held(songOf(m))]));
 	const settings = settingsOf(sync.settings);
 	const queued = sync.entries.filter(isWaiting).sort((a, b) => a.rotationSeq - b.rotationSeq);
-	const turns = queued.map((e, i) => turnOf(e, i + 1, facts.viewer, songs.get(e.mediaId), settings.guideLevelDefault));
 	const now = nowOf(sync, playback, songs, facts);
+	const turns = placed(
+		queued.map((e, i) => turnOf(e, i + 1, facts.viewer, songs.get(e.mediaId), settings.guideLevelDefault)),
+		songs,
+		now,
+		sync.settings?.room ? effectiveSongIntroMs(sync.settings.room) : 0
+	);
 	const here = new Set(sync.online ?? []);
 	const away = new Set(sync.away ?? []);
 	const people = (sync.singers ?? [])
