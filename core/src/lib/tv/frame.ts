@@ -1,0 +1,80 @@
+// TV-29, TVS-25: the new TV's one `requestAnimationFrame` chain; nothing else on /tv calls rAF (ESLint, eslint-surfaces).
+// TV-31: a callback writes the DOM (`style.transform`, a canvas) or a WAAPI `currentTime`, never `$state`.
+
+export type FrameFn = (now: number) => void;
+
+export interface FrameOptions {
+	/** At most this many calls a second, throttled off the one chain; omitted = every frame. */
+	fps?: number;
+	/** Called on the next frame only, then dropped (a fit pass). */
+	once?: boolean;
+}
+
+interface Sub {
+	fn: FrameFn;
+	every: number;
+	once: boolean;
+	last: number | null;
+}
+
+// A frame's timestamp jitters by a millisecond or two, so a 30 fps user on a 60 Hz screen is due every second frame,
+// not every third: a call is due up to 4 ms early, and never more than a tenth of its own period early.
+const SLACK_MS = 4;
+
+const subs = new Set<Sub>();
+let pending: number | null = null;
+let stopped = false;
+
+function tick(now: number): void {
+	pending = null;
+	for (const s of [...subs]) {
+		if (!subs.has(s)) continue; // unsubscribed by an earlier callback in this frame
+		if (s.last !== null && now - s.last < s.every - Math.min(SLACK_MS, s.every / 10)) continue;
+		s.last = now;
+		if (s.once) subs.delete(s);
+		try {
+			s.fn(now);
+		} catch (e) {
+			// One bad callback stops neither the chain nor the others.
+			console.error('frame callback failed', e);
+		}
+	}
+	schedule();
+}
+
+function schedule(): void {
+	if (pending === null && !stopped && subs.size > 0) pending = requestAnimationFrame(tick);
+}
+
+function cancel(): void {
+	if (pending !== null) cancelAnimationFrame(pending);
+	pending = null;
+}
+
+/** Resume the chain after `stopLoop()` (visible again, TV-43). The loop starts running, so this is only a resume. */
+export function startLoop(): void {
+	stopped = false;
+	schedule();
+}
+
+/** Hold every callback, registered or not, until `startLoop()` (hidden or `pagehide`, TV-43). */
+export function stopLoop(): void {
+	stopped = true;
+	cancel();
+}
+
+/** Register `fn` on the one chain; returns its unsubscribe. The chain stops when the last one leaves (TVS-25). */
+export function onFrame(fn: FrameFn, { fps, once = false }: FrameOptions = {}): () => void {
+	const s: Sub = { fn, every: fps && fps > 0 ? 1000 / fps : 0, once, last: null };
+	subs.add(s);
+	schedule();
+	return () => {
+		subs.delete(s);
+		if (subs.size === 0) cancel();
+	};
+}
+
+/** The registry, read directly by tests and the perf harness (TV-36, TVS-34a): callbacks and whether a frame is due. */
+export function frameStats(): { users: number; scheduled: boolean } {
+	return { users: subs.size, scheduled: pending !== null };
+}

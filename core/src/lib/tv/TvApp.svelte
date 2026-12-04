@@ -1,7 +1,8 @@
 <!-- ENC-TVF-001: the new TV's root (TV-41, TV-46, TV-47). It paints the server load's TvSnapshot at once, then opens
   the page's one socket (PartyClient, `role=tv`) at `location.origin`, whose snapshot and coalesced deltas keep that
   snapshot current. ENC-TVF-002: the 960 × 540 rem root, the safe frame and the SHARED §2 structure; `screenOf` picks
-  the T- screen, on the scene as `data-screen` for the screens and their tests. -->
+  the T- screen, on the scene as `data-screen` for the screens and their tests. Hidden, the page's one frame chain
+  (`frame.ts`) and rotation clock stop (TV-43). -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { party } from '$lib/party/store.svelte';
@@ -9,6 +10,7 @@
 	import { createCoalescer } from '$lib/party/coalesce';
 	import { tvScreenId } from './screen-id';
 	import { tvEnv, type TvShell } from './env';
+	import { pauseWhileHidden } from './lifecycle';
 	import { TvStore, type TvFirstPaint } from './tv-store.svelte';
 	import { OFFLINE_SCREEN_MS, screenOf } from './screen-of';
 
@@ -42,7 +44,11 @@
 			coalesce: (apply) => createCoalescer(250, apply),
 			screenId: (fresh) => tvScreenId(undefined, fresh)
 		});
-		return () => client.close();
+		const unwire = pauseWhileHidden();
+		return () => {
+			unwire();
+			client.close();
+		};
 	});
 </script>
 

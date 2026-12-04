@@ -46,13 +46,15 @@ const PARTY_IMPORTS = {
 	]
 };
 
+// TVS-25: frames go through onFrame(); holds are setTimeouts (the new TV's through rotation-clock.ts). Nothing else.
 const TV29 = 'TV-29: one rAF scheduler; register through onFrame() in $lib/tv/frame.ts.';
-const TV_GLOBALS = ['requestAnimationFrame', 'setInterval'].map((name) => ({ name, message: TV29 }));
+const TV_SCHEDULERS = ['requestAnimationFrame', 'setInterval', 'requestIdleCallback'];
+const TV_GLOBALS = TV_SCHEDULERS.map((name) => ({ name, message: TV29 }));
 const TV_PROPERTIES = ['window', 'globalThis', 'self'].flatMap((object) =>
-	['requestAnimationFrame', 'setInterval'].map((property) => ({ object, property, message: TV29 }))
+	TV_SCHEDULERS.map((property) => ({ object, property, message: TV29 }))
 );
 
-// shortcut: today's TV still runs its own loops; each file leaves this list when the redesign replaces it.
+// shortcut: today's TV runs its own loops; the TV switch PR (ENC-TVC-090, #2154) deletes these files and this list.
 const TV_LEGACY_LOOPS = [
 	'src/lib/tv/LyricsOverlay.svelte',
 	'src/lib/tv/TvPlayer.svelte',

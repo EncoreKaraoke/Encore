@@ -1,0 +1,172 @@
+// ENC-TVF-003 (TV-29, TVS-25, TV-36): the new TV's one rAF chain, on a fake rAF that records every request, so "exactly
+// one chain" is counted: never more than one frame requested at once, and none while nothing is registered.
+import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { frameStats, onFrame, startLoop, stopLoop } from '$lib/tv/frame';
+
+const g = globalThis as Record<string, unknown>;
+const saved = { raf: g.requestAnimationFrame, caf: g.cancelAnimationFrame };
+
+let queue = new Map<number, (t: number) => void>();
+let nextId = 1;
+let requests = 0;
+let maxPending = 0;
+let now = 0;
+
+beforeEach(() => {
+	queue = new Map();
+	requests = 0;
+	maxPending = 0;
+	now = 0;
+	g.requestAnimationFrame = (cb: (t: number) => void) => {
+		requests++;
+		queue.set(nextId, cb);
+		maxPending = Math.max(maxPending, queue.size);
+		return nextId++;
+	};
+	g.cancelAnimationFrame = (id: number) => queue.delete(id);
+});
+
+const offs: (() => void)[] = [];
+const sub = (fn: (t: number) => void, opts?: Parameters<typeof onFrame>[1]) => {
+	const off = onFrame(fn, opts);
+	offs.push(off);
+	return off;
+};
+
+afterEach(() => {
+	offs.splice(0).forEach((off) => off());
+	startLoop();
+	expect(frameStats()).toEqual({ users: 0, scheduled: false });
+});
+
+afterAll(() => {
+	g.requestAnimationFrame = saved.raf;
+	g.cancelAnimationFrame = saved.caf;
+});
+
+/** Run `n` display frames `ms` apart, the way a browser would: each runs what was requested before it. */
+function frames(n: number, ms = 1000 / 60, jitter = 0): void {
+	for (let i = 0; i < n; i++) {
+		now += ms + (i % 2 ? jitter : -jitter);
+		const due = [...queue.values()];
+		queue.clear();
+		for (const cb of due) cb(now);
+	}
+}
+
+describe('one chain', () => {
+	test('many subscribers share one requestAnimationFrame chain: one request per frame, never two pending', () => {
+		const calls = [0, 0, 0, 0, 0];
+		calls.forEach((_, i) => sub(() => calls[i]!++));
+		expect(requests).toBe(1);
+		frames(60);
+		expect(calls).toEqual([60, 60, 60, 60, 60]);
+		expect(maxPending).toBe(1);
+		expect(requests).toBe(61); // the first request, then one per frame run
+		expect(frameStats()).toEqual({ users: 5, scheduled: true });
+	});
+
+	test('nothing registered schedules no frame at all; the last unsubscribe cancels the pending one', () => {
+		frames(3);
+		expect(requests).toBe(0);
+		const a = sub(() => {});
+		const b = sub(() => {});
+		frames(2);
+		a();
+		expect(frameStats().scheduled).toBe(true);
+		b();
+		expect(queue.size).toBe(0);
+		expect(frameStats()).toEqual({ users: 0, scheduled: false });
+		frames(5);
+		expect(requests).toBe(3);
+	});
+
+	test('the callback gets the frame time; an unsubscribed callback is not called again, even later in that frame', () => {
+		const seen: number[] = [];
+		let offB = () => {};
+		sub(() => offB());
+		offB = sub((t) => seen.push(t));
+		frames(3);
+		expect(seen).toEqual([]);
+		sub((t) => seen.push(t));
+		frames(1);
+		expect(seen).toEqual([now]);
+	});
+
+	test('a throwing callback neither breaks the chain nor the others, and is logged', () => {
+		let ok = 0;
+		sub(() => {
+			throw new Error('bad');
+		});
+		sub(() => ok++);
+		const logged = spyOn(console, 'error').mockImplementation(() => {});
+		let errors: number;
+		try {
+			frames(3);
+			errors = logged.mock.calls.length;
+		} finally {
+			logged.mockRestore();
+		}
+		expect(errors).toBe(3);
+		expect(ok).toBe(3);
+		expect(frameStats().scheduled).toBe(true);
+	});
+});
+
+describe('fps', () => {
+	test('lower fps are throttled off the one chain: 60, 30, 10 and 1 over 10 s of 60 Hz frames', () => {
+		const n = { all: 0, f30: 0, f10: 0, f1: 0 };
+		sub(() => n.all++);
+		sub(() => n.f30++, { fps: 30 });
+		sub(() => n.f10++, { fps: 10 });
+		sub(() => n.f1++, { fps: 1 });
+		frames(600, 1000 / 60, 1);
+		expect(n.all).toBe(600);
+		expect(n.f30).toBe(300);
+		expect(n.f10).toBe(100);
+		expect(n.f1).toBe(10);
+		expect(maxPending).toBe(1);
+	});
+
+	test('30 fps stays at most 30 on a 120 Hz screen (TVS-34a: ≤ 305 draws in 10 s)', () => {
+		let draws = 0;
+		sub(() => draws++, { fps: 30 });
+		frames(1200, 1000 / 120, 0.5);
+		expect(draws).toBeGreaterThanOrEqual(295);
+		expect(draws).toBeLessThanOrEqual(305);
+	});
+
+	test('once runs on the next frame only, then leaves the registry', () => {
+		let fits = 0;
+		onFrame(() => fits++, { once: true });
+		expect(frameStats().users).toBe(1);
+		frames(5);
+		expect(fits).toBe(1);
+		expect(frameStats()).toEqual({ users: 0, scheduled: false });
+		expect(requests).toBe(1);
+	});
+});
+
+describe('stopLoop / startLoop (TV-43)', () => {
+	test('stopped, no frame is requested and none runs, registered or newly registering; started, the chain resumes', () => {
+		let calls = 0;
+		sub(() => calls++);
+		frames(2);
+		stopLoop();
+		expect(queue.size).toBe(0);
+		sub(() => calls++);
+		frames(10);
+		expect(calls).toBe(2);
+		expect(frameStats()).toEqual({ users: 2, scheduled: false });
+		startLoop();
+		frames(1);
+		expect(calls).toBe(4);
+		expect(maxPending).toBe(1);
+	});
+
+	test('startLoop with nothing registered requests nothing', () => {
+		stopLoop();
+		startLoop();
+		expect(requests).toBe(0);
+	});
+});
