@@ -12,7 +12,8 @@
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
 	import PartyBecomeHost from '$lib/client/host/PartyBecomeHost.svelte';
-	import { closeOverlay } from '$lib/client/shell/history.svelte';
+	import { afterNavigate } from '$app/navigation';
+	import { closeOverlay, openSheetCold } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { currentPlace } from '$lib/client/nav/place';
 	import WakingRoom from '$lib/client/moment/WakingRoom.svelte';
@@ -32,6 +33,18 @@
 		if (reportId) void reportSheet.load();
 	});
 
+	// S-10: a full page over this one, a shallow state of its URL (AR-33), loaded the first time it opens (AR-08).
+	// D-32's `?state=cantmake` opens it on load. shortcut: the line's "Held" link pushes it once G-20 builds The line.
+	const cantMake = lazySheet('cantmake', () => import('$lib/client/cantmake/CantMake.svelte'));
+	const cantMakeOpen = $derived(page.state.sheet === 'cantmake');
+	$effect(() => {
+		if (cantMakeOpen) void cantMake.load();
+	});
+	afterNavigate(({ type }) => {
+		if (type === 'enter' && page.url.searchParams.getAll('state').some((s) => s.split(',').includes('cantmake')))
+			openSheetCold('cantmake');
+	});
+
 	const current = $derived(
 		currentPlace({
 			pathname: page.url.pathname,
@@ -46,7 +59,8 @@
 	{#if data.starting}
 		<WakingRoom />
 	{:else}
-		<div class="page">{@render children()}</div>
+		<!-- S-10 covers the page, so the page leaves the tab order while it shows. -->
+		<div class="page" inert={cantMakeOpen}>{@render children()}</div>
 		<div class="dock" data-region="nowbar"><PartyNowBar tab={current} /></div>
 		<NowDrawer open={!!page.state.drawer} at={page.state.drawer ?? 'song'} onclose={closeOverlay}>
 			{#snippet card()}<div data-region="song-card"><PartyNowCard /></div>{/snippet}
@@ -57,6 +71,7 @@
 			{#key songId}<songSheet.component id={songId} onclose={closeOverlay} />{/key}
 		{/if}
 		<PartyBecomeHost />
+		{#if cantMake.component && cantMakeOpen}<cantMake.component onclose={closeOverlay} />{/if}
 	{/if}
 	{#if reportSheet.component && reportId}
 		{#key reportId}<reportSheet.component id={reportId} onclose={closeOverlay} />{/key}

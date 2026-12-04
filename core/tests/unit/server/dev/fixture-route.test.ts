@@ -329,7 +329,11 @@ describe('client and admin overrides and states', () => {
 
 	test('maker=off holds songs being made; storage=low adds its warning; offline=1 marks the run', () => {
 		const r = buildFixture(req({ at: 'theo', overrides: { maker: 'off', storage: 'low', offline: '1' } }), T);
-		expect(r.snapshot.room.boxWarnings?.map((w) => w.id)).toEqual(['maker', 'storage']);
+		// The server's form (checks/build.ts): the check's id under its key.
+		expect(r.snapshot.room.boxWarnings).toEqual([
+			{ id: 'make', key: 'maker' },
+			{ id: 'space', key: 'storage' }
+		]);
 		expect(r.snapshot.turns.some((t) => t.status === 'preparing')).toBe(false);
 		expect(r.offline).toBe(true);
 	});

@@ -69,6 +69,8 @@ export const STATES = {
 	'code-expired': 'code-expired',
 	/** S-09: the client layouts answer as a box still starting, so S-09 shows at the requested URL. */
 	waking: 'waking',
+	/** S-10: any `(client)` page with Can't make songs open over it; the layout opens it on load (with `maker=off`). */
+	cantmake: 'cantmake',
 	// 00-shell §7 (GAP-A10): the admin block. The admin page builds these itself ($lib/admin/fixtures); here they are
 	// only accepted, so `?at=theo&state=first` loads the room and leaves it as it is.
 	...(Object.fromEntries(ADMIN_STATES.map((s) => [s, s])) as { [S in AdminState]: S })
