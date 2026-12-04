@@ -18,6 +18,8 @@ import { PUT as hide } from '$routes/api/room/checks/[id]/hidden/+server';
 import { POST as soundTest } from '$routes/api/room/checks/sound/test/+server';
 import { POST as soundHeard } from '$routes/api/room/checks/sound/heard/+server';
 import { PUT as adminHide } from '$routes/api/admin/box-warnings/[id]/hidden/+server';
+import { POST as ask } from '$routes/api/room/checks/[id]/ask/+server';
+import { POST as seen } from '$routes/api/admin/needs-you/[id]/seen/+server';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -32,7 +34,8 @@ const allReady = (): Omit<CheckFacts, 'sound' | 'recheckAt' | 'now'> => ({
 	canMake: true,
 	typicalMinutes: 2,
 	space: { freeBytes: 22.8e9, songs: 400 },
-	lastPlayed: { title: 'Valerie' }
+	lastPlayed: { title: 'Valerie' },
+	adminName: 'Ruth'
 });
 
 function installApp() {
@@ -43,6 +46,7 @@ function installApp() {
 	const chimes: string[] = [];
 	let chime: 'ok' | 'no-tv' | 'mid-song' = 'ok';
 	let rechecks = 0;
+	let builds = 0;
 	const app = {
 		db,
 		rooms,
@@ -51,12 +55,10 @@ function installApp() {
 		people: new PeopleRepository(db),
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-host'),
 		signer: createSigner(undefined, (): number => app.clock),
-		checks: new RoomChecks(db, async (a, sound, recheckAt): Promise<CheckFacts> => ({
-			...facts,
-			sound,
-			recheckAt,
-			now: a.now()
-		})),
+		checks: new RoomChecks(db, async (a, sound, recheckAt): Promise<CheckFacts> => {
+			builds++;
+			return { ...facts, sound, recheckAt, now: a.now() };
+		}),
 		screens: {
 			chime: () => {
 				chimes.push(chime);
@@ -75,7 +77,8 @@ function installApp() {
 		changes,
 		chimes,
 		setChime: (c: typeof chime) => (chime = c),
-		rechecks: () => rechecks
+		rechecks: () => rechecks,
+		builds: () => builds
 	};
 }
 type App = ReturnType<typeof installApp>['app'];
@@ -339,4 +342,89 @@ test('admin box-warnings: an expired restore is undo_expired; only box checks; a
 	// An admin's own skip, with no phone in the room, is stored and shown.
 	expect((await adminHide(ev(admin, 'PUT', { id: 'make' }, { hidden: true }))).status).toBe(200);
 	expect(app.checks.marks.marks(app.activeRoomId).get('make')?.hidden?.at).toBe(app.clock);
+});
+
+// ENC-API-051 (03 D-14): Ask the admin.
+const checkOf = async (cookies: unknown, id: string) => (await checksOf(cookies)).find((c) => c.id === id)!;
+
+test('D-14 ask: the check shows who was asked and when; a second ask moves who and when, not a second ask', async () => {
+	const { app, facts } = installApp();
+	facts.workers = [];
+	const maya = joined(app, 'Maya');
+	const res = await ask(ev(maya.cookies, 'POST', { id: 'make' }));
+	expect(res.status).toBe(200);
+	expect((await body(res)).data).toEqual({ askedAt: new Date(T0).toISOString() });
+	expect((await checkOf(maya.cookies, 'make')).askedAdmin).toEqual({
+		by: { singerId: maya.id },
+		at: new Date(T0).toISOString(),
+		admin: 'Ruth'
+	});
+	const sam = joined(app, 'Sam');
+	app.clock = T0 + 6_000;
+	expect((await ask(ev(sam.cookies, 'POST', { id: 'make' }))).status).toBe(200);
+	expect((await checkOf(sam.cookies, 'make')).askedAdmin).toMatchObject({
+		by: { singerId: sam.id },
+		at: new Date(T0 + 6_000).toISOString()
+	});
+	expect(app.checks.marks.marks(app.activeRoomId).size).toBe(1);
+});
+
+test('D-14 ask: once per check every 5 s; a repeat inside the window is rate_limited and rebuilds nothing', async () => {
+	const { app, facts, builds } = installApp();
+	facts.workers = [];
+	const maya = joined(app, 'Maya');
+	expect((await ask(ev(maya.cookies, 'POST', { id: 'make' }))).status).toBe(200);
+	// One build for the cold list and one for the ask itself; a warm ask builds once.
+	expect(builds()).toBe(2);
+	app.clock = T0 + 4_999;
+	const again = await ask(ev(maya.cookies, 'POST', { id: 'make' }));
+	expect([again.status, (await body(again)).code]).toEqual([429, 'rate_limited']);
+	expect(again.headers.get('retry-after')).toBe('5');
+	expect(builds()).toBe(2);
+	// Another check is its own window, and the window ends at 5 s.
+	expect((await ask(ev(maya.cookies, 'POST', { id: 'space' }))).status).not.toBe(429);
+	app.clock = T0 + 5_000;
+	const before = builds();
+	expect((await ask(ev(maya.cookies, 'POST', { id: 'make' }))).status).toBe(200);
+	expect(builds()).toBe(before + 1);
+});
+
+test('D-14 ask: joined only, box checks only, and nothing to ask on a ready check', async () => {
+	const { app } = installApp();
+	const maya = joined(app, 'Maya');
+	expect((await ask(ev(jar({}), 'POST', { id: 'make' }))).status).toBe(401);
+	expect((await body(await ask(ev(maya.cookies, 'POST', { id: 'nope' })))).code).toBe('not_found');
+	expect((await body(await ask(ev(maya.cookies, 'POST', { id: 'sound' })))).code).toBe('forbidden');
+	const ready = await ask(ev(maya.cookies, 'POST', { id: 'make' }));
+	expect([ready.status, (await body(ready)).code]).toEqual([409, 'stale']);
+	expect(app.checks.marks.marks(app.activeRoomId).size).toBe(0);
+});
+
+test('D-14 seen: the admin marks an ask seen and it is gone; a check that turns Ready clears it by itself', async () => {
+	const { app, facts } = installApp();
+	facts.workers = [];
+	const maya = joined(app, 'Maya');
+	await ask(ev(maya.cookies, 'POST', { id: 'make' }));
+	// Admin only, and only an ask that exists.
+	expect((await seen(ev(maya.cookies, 'POST', { id: 'ask-make' }))).status).toBe(401);
+	expect((await seen(ev(adminOf(app), 'POST', { id: 'ask-space' }))).status).toBe(404);
+	expect((await seen(ev(adminOf(app), 'POST', { id: 'make' }))).status).toBe(404);
+	expect((await seen(ev(adminOf(app), 'POST', { id: 'ask-make' }))).status).toBe(200);
+	expect((await checkOf(maya.cookies, 'make')).askedAdmin).toBeUndefined();
+
+	app.clock = T0 + 5_000;
+	await ask(ev(maya.cookies, 'POST', { id: 'make' }));
+	expect((await checkOf(maya.cookies, 'make')).askedAdmin).toBeDefined();
+	facts.workers = allReady().workers;
+	expect((await checkOf(maya.cookies, 'make')).state).toBe('ready');
+	expect(app.checks.marks.marks(app.activeRoomId).get('make')).toBeUndefined();
+});
+
+test('D-14 ask: with no admin login the check names nobody, so the client says "the box\'s admin"', async () => {
+	const { app, facts } = installApp();
+	facts.workers = [];
+	facts.adminName = null;
+	const maya = joined(app, 'Maya');
+	await ask(ev(maya.cookies, 'POST', { id: 'make' }));
+	expect((await checkOf(maya.cookies, 'make')).askedAdmin?.admin).toBeNull();
 });

@@ -51,6 +51,25 @@ export class CheckState {
 			.run();
 	}
 
+	/** D-14: one ask per check per night; asking again moves who and when. */
+	ask(roomId: string, checkId: CheckId, s: Stamp): void {
+		const set = { askedBy: JSON.stringify(s.by), askedAt: s.at };
+		this.#db
+			.insert(roomCheckState)
+			.values({ roomId, checkId, ...set })
+			.onConflictDoUpdate({ target: [roomCheckState.roomId, roomCheckState.checkId], set })
+			.run();
+	}
+
+	/** D-14: the admin marked the ask seen. */
+	unask(roomId: string, checkId: CheckId): void {
+		this.#db
+			.update(roomCheckState)
+			.set({ askedBy: null, askedAt: null })
+			.where(and(eq(roomCheckState.roomId, roomId), eq(roomCheckState.checkId, checkId)))
+			.run();
+	}
+
 	/** A check that reports ready forgets who hid it and who asked about it. */
 	clear(roomId: string, checkId: CheckId): void {
 		this.#db

@@ -1487,6 +1487,14 @@ so the room gets `room.patch { checks, boxWarnings }`; a rebuild that only moves
   expired, used or altered one is `410 undo_expired`, and a refused try does not spend it. Without `restore`, the
   admin's own skip is stored under their phone's singer, or an empty `singerId` when no phone of theirs is in the
   room (until D-45 gives the admin a PersonRef).
+- **Ask the admin (D-14).** `POST /api/room/checks/{id}/ask` → `{ askedAt }`: anyone joined, a box check only
+  (`403 forbidden` otherwise), and not one that is ready (`409 stale`), once per check every 5 s (`429 rate_limited`
+  with `retry-after`, as a recheck). One ask per check per night: asking again
+  moves `asked_by`/`asked_at` in `room_check_state`. The check then carries `askedAdmin { by, at, admin }`, where `by`
+  is who asked and `admin` is the oldest admin login's display name, or null when there is none (the client then
+  says "the box's admin", DL-BLD-57). `POST /api/admin/needs-you/ask-{checkId}/seen` (admin only) marks it seen,
+  which clears the ask; a check that reports ready clears it too. Until the admin channel (ENC-API-092) lands, an ask
+  reaches no admin socket: it is stored, and the admin sees it at their next sign-in.
 - **The details are the admin's.** `details` is the technical line: the device, a worker's own note, the http
   detail. `forGuest()` strips it from every guest's copy. Every socket gets the guest copy, since no socket is an
   admin's until D-45; the admin reads the details from `GET /api/room/checks`. No check carries a path, a token or a

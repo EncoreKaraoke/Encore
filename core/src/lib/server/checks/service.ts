@@ -19,6 +19,7 @@ export class RoomChecks {
 	#sound: SoundState = 'untested';
 	#recheckAt: number | null = null;
 	#lastAsk = new Map<CheckId, number>();
+	#lastAdminAsk = new Map<CheckId, number>();
 	#gather: typeof gatherFacts;
 
 	/** `gather` is for tests: the live facts read the disk, the workers and the TV. */
@@ -52,6 +53,14 @@ export class RoomChecks {
 		const last = this.#lastAsk.get(id);
 		if (last !== undefined && now - last < RECHECK_EVERY_MS) return false;
 		this.#lastAsk.set(id, now);
+		return true;
+	}
+
+	/** D-14: false when someone asked the admin about this check under RECHECK_EVERY_MS ago. */
+	mayAskAdmin(id: CheckId, now: number): boolean {
+		const last = this.#lastAdminAsk.get(id);
+		if (last !== undefined && now - last < RECHECK_EVERY_MS) return false;
+		this.#lastAdminAsk.set(id, now);
 		return true;
 	}
 

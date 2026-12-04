@@ -85,6 +85,7 @@ export async function gatherFacts(app: EncoreApp, sound: SoundState, recheckAt: 
 		typicalMinutes: typicalMinutes(app),
 		recheckAt,
 		space: await bounded(() => space(app), null),
-		lastPlayed: lastPlayed(app)
+		lastPlayed: lastPlayed(app),
+		adminName: app.people.adminName()
 	};
 }

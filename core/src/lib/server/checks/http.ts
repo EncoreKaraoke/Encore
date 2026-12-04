@@ -23,6 +23,19 @@ export async function hideForRoom(app: EncoreApp, id: CheckId, by: PersonRef, at
 		app.roomChanged?.({ key: 'notice.box-hidden', by, what: id, at: new Date(at).toISOString() });
 }
 
+/** D-14 Ask the admin: stored with who and when, so the admin sees it at their next sign-in, and pushed to the room.
+ *  shortcut: no admin socket hears it until the admin channel (ENC-API-092) reads stored asks into Needs you. */
+export async function askAdmin(app: EncoreApp, id: CheckId, by: PersonRef, at: number): Promise<void> {
+	app.checks.marks.ask(app.activeRoomId, id, { by, at });
+	await app.checks.refresh(app);
+}
+
+/** D-14: the admin marked an ask seen; it leaves Needs you and the check's line. */
+export async function askSeen(app: EncoreApp, id: CheckId): Promise<void> {
+	app.checks.marks.unask(app.activeRoomId, id);
+	await app.checks.refresh(app);
+}
+
 export async function showForRoom(app: EncoreApp, id: CheckId): Promise<void> {
 	app.checks.marks.unhide(app.activeRoomId, id);
 	await app.checks.refresh(app);

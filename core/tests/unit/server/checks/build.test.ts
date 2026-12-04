@@ -21,6 +21,7 @@ const facts = (over: Partial<CheckFacts> = {}): CheckFacts => ({
 	recheckAt: null,
 	space: { freeBytes: 22.8e9, songs: 400 },
 	lastPlayed: { title: 'Valerie' },
+	adminName: 'Ruth',
 	...over
 });
 const one = (f: CheckFacts, id: CheckId, marks = new Map()) => buildChecks(f, marks).find((c) => c.id === id)!;
@@ -135,7 +136,10 @@ test('marks show only on a check that is not ready; box warnings are the unhidde
 	const checks = buildChecks(low, marks as never);
 	const make = checks.find((c) => c.id === 'make')!;
 	expect(make.hiddenForRoom).toEqual({ by, at: new Date(T0).toISOString() });
-	expect(make.askedAdmin).toEqual({ by, at: new Date(T0).toISOString() });
+	expect(make.askedAdmin).toEqual({ by, at: new Date(T0).toISOString(), admin: 'Ruth' });
+	// DL-BLD-57: with no admin login, the name is null and the client says "the box's admin".
+	const noAdmin = buildChecks({ ...low, adminName: null }, marks as never).find((c) => c.id === 'make')!;
+	expect(noAdmin.askedAdmin?.admin).toBeNull();
 	// `join` has no box sentence; `make` and `space` are hidden for the room.
 	expect(boxWarnings(checks)).toEqual([]);
 	const unhidden = buildChecks(low, new Map());
