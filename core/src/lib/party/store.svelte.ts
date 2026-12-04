@@ -47,7 +47,8 @@ function patch<T extends object>(row: T, next: Partial<T>, drop = false): boolea
 	return changed;
 }
 
-export type Connection = 'connecting' | 'online' | 'reconnecting' | 'offline';
+/** `left`, `removed` and `full` are terminal: the server closed the socket on purpose and nothing redials (#2265). */
+export type Connection = 'connecting' | 'online' | 'reconnecting' | 'offline' | 'left' | 'removed' | 'full';
 
 export class PartyStore {
 	// Written by PartyClient (ST-004), not by snapshots or deltas.

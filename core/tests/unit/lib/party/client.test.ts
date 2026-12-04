@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import type { Delta, RoomSnapshot, ServerFrame } from '$lib/party/types';
 import type { PartySocket } from '$lib/party/client';
-import { TV_RESCREEN_CLOSE_CODE } from '$lib/contract';
+import { LEFT_CLOSE_CODE, TV_FULL_CLOSE_CODE, TV_REMOVED_CLOSE_CODE, TV_RESCREEN_CLOSE_CODE } from '$lib/contract';
 import { tvScreenId } from '$lib/tv/screen-id';
 import { at } from '$test';
 
@@ -395,3 +395,68 @@ test('AR-18: one PartyClient per page: a second openParty returns the first and 
 	expect(sockets.length).toBe(opened);
 	a.close();
 });
+
+// #2265: the server ends these sockets on purpose; redialling would show "Reconnecting..." over the real state.
+for (const [code, state, role] of [
+	[LEFT_CLOSE_CODE, 'left', 'phone'],
+	[TV_REMOVED_CLOSE_CODE, 'removed', 'tv'],
+	[TV_FULL_CLOSE_CODE, 'full', 'tv']
+] as const) {
+	test(`close ${code} stops redialling and leaves connection "${state}"`, () => {
+		const store = new PartyStore();
+		const c = clock();
+		const sockets: FakeSocket[] = [];
+		const client = new PartyClient({
+			role,
+			store,
+			connect: (u) => (sockets.push(new FakeSocket(u)), sockets.at(-1)!),
+			bindLifecycle: false,
+			isVisible: () => true,
+			setTimeoutFn: c.set,
+			clearTimeoutFn: c.clear
+		});
+		client.open();
+		sockets[0]!.open();
+		sockets[0]!.drop(code);
+		expect(store.connection).toBe(state);
+		// No retry, no heartbeat, nothing left armed: an hour later it is still the one socket.
+		c.advance(60 * 60 * 1000);
+		expect(sockets).toHaveLength(1);
+		// S-01's Try again doesn't revive it either; only a fresh open() does.
+		client.reconnectNow();
+		expect(sockets).toHaveLength(1);
+		expect(store.connection).toBe(state);
+		client.open();
+		expect(sockets).toHaveLength(2);
+	});
+}
+
+// Each channel's terminal codes are its own: a code meant for the other channel is an ordinary drop.
+for (const [code, role] of [
+	[TV_FULL_CLOSE_CODE, 'phone'],
+	[TV_REMOVED_CLOSE_CODE, 'phone'],
+	[LEFT_CLOSE_CODE, 'tv']
+] as const) {
+	test(`a ${role} that receives close ${code} reconnects`, () => {
+		const store = new PartyStore();
+		const c = clock();
+		const sockets: FakeSocket[] = [];
+		const client = new PartyClient({
+			role,
+			store,
+			connect: (u) => (sockets.push(new FakeSocket(u)), sockets.at(-1)!),
+			bindLifecycle: false,
+			isVisible: () => true,
+			random: () => 0.5,
+			setTimeoutFn: c.set,
+			clearTimeoutFn: c.clear
+		});
+		client.open();
+		sockets[0]!.open();
+		sockets[0]!.drop(code);
+		expect(store.connection).toBe('reconnecting');
+		c.advance(BACKOFF_MS[0]!);
+		expect(sockets).toHaveLength(2);
+		client.close();
+	});
+}
