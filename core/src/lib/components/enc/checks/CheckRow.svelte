@@ -105,7 +105,14 @@
 				>
 			{/if}
 			{#if hide}
-				<Button variant="quiet" size="tap" onclick={() => onhide(hide.scope)}>{hide.label}</Button>
+				<!-- Skip for tonight is the room's, a server write, so it waits offline; Hide and Show are this phone's. -->
+				<Button
+					variant="quiet"
+					size="tap"
+					disabled={offline && hide.scope === 'room'}
+					disabledReason={hide.scope === 'room' ? wait : undefined}
+					onclick={() => onhide(hide.scope)}>{hide.label}</Button
+				>
 			{/if}
 		</div>
 	{/if}

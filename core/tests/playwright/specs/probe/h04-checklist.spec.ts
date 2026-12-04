@@ -154,6 +154,10 @@ test.describe('previewed', () => {
 		const ask = make.getByRole('button', { name: p.ask(en.box.adminWho()) });
 		await expect(ask).toBeDisabled();
 		await expect(ask).toHaveAccessibleDescription(en.state.conn.wait);
+		// Skip for tonight is a server write too, so it waits with the same reason.
+		const skipTonight = rowOf(page, 'test').getByRole('button', { name: p.skipTonight });
+		await expect(skipTonight).toBeDisabled();
+		await expect(skipTonight).toHaveAccessibleDescription(en.state.conn.wait);
 		await make.getByRole('button', { name: p.hideMine }).click();
 		await expect(make).toContainText(p.hiddenMine);
 		await shot(page, 'h04-390-offline');
