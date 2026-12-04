@@ -1,7 +1,7 @@
 <!-- C6 LineRow (02 C6, G-20, G-21, H-06, H-07): place · who · title, then ⋯ and the ≡ grip at the right edge. Only the
   grip drags (pointer or Space), a touch swipe left reveals Remove, and ⋯ opens RowMenu inline under the row. -->
 <script lang="ts">
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount, tick, type Snippet } from 'svelte';
 	import type { Capability, ListItemView, LockView, TurnView } from '$lib/party/types';
 	import { t } from '$lib/copy';
 	import Alert from '../icons/Alert.svelte';
@@ -81,7 +81,10 @@
 			label: d < 0 ? t.line.menuMoveUp : t.line.menuMoveDown,
 			icon: d < 0 ? KeyUp : KeyDown,
 			disabled: d < 0 ? index === 0 : index === count - 1,
-			onselect: () => onmove(id, index + d, 'menu')
+			onselect: () => {
+				backToGrip = true;
+				onmove(id, index + d, 'menu');
+			}
 		});
 		if (!gone) out.push(...lead);
 		if (context === 'everyone' || context === 'host') {
@@ -113,6 +116,9 @@
 
 	let menuOpen = $state(false);
 	let moreBtn = $state<HTMLButtonElement>();
+	let gripBtn = $state<HTMLButtonElement>();
+	// ⋯'s Move up and Move down hand focus to the row's grip, where the row now is (G-13 §6), not back to ⋯.
+	let backToGrip = false;
 	const reorder = new Reorder(
 		() => ({ index, count, title: turn.song.title }),
 		(to) => onmove(turn.id, to, 'grip')
@@ -217,6 +223,7 @@
 					<button
 						type="button"
 						class="grip"
+						bind:this={gripBtn}
 						aria-pressed={reorder.held !== null}
 						aria-label={t.line.gripAria(label)}
 						onkeydown={reorder.key}
@@ -257,7 +264,10 @@
 			extra={extrasOn ? extras : undefined}
 			onclose={() => {
 				menuOpen = false;
-				moreBtn?.focus();
+				if (!backToGrip) return moreBtn?.focus();
+				backToGrip = false;
+				// After the list has redrawn, so the row's move doesn't take the focus with it.
+				void tick().then(() => (gripBtn ?? moreBtn)?.focus());
 			}}
 		/>
 	{/if}

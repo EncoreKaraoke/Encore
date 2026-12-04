@@ -125,6 +125,22 @@ test.describe('previewed', () => {
 		await expect(page.getByText('4 songs · only you see this list')).toBeVisible();
 	});
 
+	test('G-13 §6: ⋯ › Move down moves the row and hands focus to its grip, where it now is; announced, no toast', async ({
+		world
+	}) => {
+		const { page, titles } = await roadTrip(world, 'Ivy');
+		await page.getByRole('button', { name: `More for ${titles[0]}` }).click();
+		await page.getByRole('menuitem', { name: 'Move down' }).click();
+		await expect.poll(() => order(page)).toEqual([titles[1], titles[0], titles[2], titles[3]]);
+		await expect(page.locator(ROWS).nth(1).locator('.grip')).toBeFocused();
+		await expect(page.locator('main [aria-live]').last()).toHaveText(`Moved ${titles[0]} to 2nd`);
+		await expect(page.locator(TOAST)).toHaveCount(0);
+		await page.getByRole('button', { name: `More for ${titles[0]}` }).click();
+		await page.getByRole('menuitem', { name: 'Move up' }).click();
+		await expect.poll(() => order(page)).toEqual(titles);
+		await expect(page.locator(ROWS).first().locator('.grip')).toBeFocused();
+	});
+
 	test('G-13-AT-07, AT-09: a touch swipe past 60 % removes with Undo; a diagonal drag removes nothing; reduced motion rests still', async ({
 		world
 	}) => {
