@@ -218,6 +218,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 						? // D-37: Move us later's own Undo (kind 'move'), valid while the turn let through is in its intro.
 							lineUndo.introLaterToken(op.turnId, result.letThrough, ws.data.singerId!)
 						: undefined;
+		// The sender's own change goes out with its ack, not a window later; everyone else still batches.
+		ws.data.frames?.flush();
 		send(ws, { t: 'ack', opId, rev: ring.rev, ...(undo ? { undo } : {}) });
 	}
 	/** `line.undo` (D-04): the inverse against the line as it is now, once. */
@@ -227,6 +229,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		if (!result.ok) return void send(ws, { t: 'reject', opId, code: result.code });
 		reconcileOnReady(deps);
 		refreshMembership();
+		ws.data.frames?.flush();
 		send(ws, { t: 'ack', opId, rev: ring.rev });
 	}
 	/** One playback op (D-05): applied once per `opId`, its notice to the room and the TV naming the turn it touched, and
@@ -492,6 +495,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		publishToTv,
 		sendTo,
 		refreshMembership,
+		/** Sends what waits for this socket now: its own op's ack (the old wire's `queue:patch` `causedBy`) is in it, and
+		 *  a row the singer just moved stays locked until that lands. Call it once the op's whole burst is published. */
+		flushTo(ws: Ws): void {
+			ws.data.frames?.flush();
+		},
 
 		/** Wired once the listener exists, so app-driven publishes route through the same instance `deps` uses. */
 		bind(s: Server<SocketData>): void {

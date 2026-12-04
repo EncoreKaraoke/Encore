@@ -22,6 +22,8 @@ export function createPhoneChannel(_app: EncoreApp, room: RoomChannel) {
 					reconcileOnReady(deps);
 					// A queue change can move membership exactly as a socket can (see AWAY_GRACE).
 					room.refreshMembership();
+					// The burst is published: the sender's ack goes out now, everyone else's frame still waits its window.
+					room.flushTo(ws);
 					break;
 				}
 			}
