@@ -41,8 +41,8 @@ import { backfillVocalsRefs } from './media/vocals-backfill';
 import { ffmpegLoudnessProbe, isDigitalSilence } from './media/loudness';
 import { safeMediaPath } from './media/local-files';
 import { guideMixKey, mediaRoot } from './media/paths';
-import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 import { markLyricsQueued, reportTerminalFailure } from './jobs/process';
 import { reconcileStrandedGates } from './jobs/gate-reconcile';
@@ -648,6 +648,12 @@ export function getApp(): EncoreApp {
 					/* best effort — a file left behind is removed with the song (delete.ts) */
 				}
 			}
+		},
+		writeRef: (ref, bytes) => {
+			const abs = safeMediaPath(ref);
+			if (!abs) throw new Error(`not a store ref: ${ref}`);
+			mkdirSync(dirname(abs), { recursive: true });
+			writeFileSync(abs, bytes);
 		},
 		// Persist the ready flip, or the next boot re-processes a song already on disk.
 		persistMedia: (mediaId) => {

@@ -1,0 +1,177 @@
+// ENC-API-084 (D-15 B8): "Test this worker" through the real hub and the admin handlers, with a scripted worker. A test
+// gives one step per job type the worker has on, and leaves the library, the jobs table and the line as they were.
+import { test, expect, afterEach } from 'bun:test';
+import { migratedDb } from '$lib/server/db/test-db';
+import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { WorkerRegistry } from '$lib/server/jobs/registry';
+import { JobRepository } from '$lib/server/jobs/repository';
+import { SavedWorkers } from '$lib/server/jobs/saved-workers';
+import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { sampleWav } from '$lib/server/jobs/worker-test';
+import { POST as start } from '$routes/api/admin/workers/[id]/test/+server';
+import { GET as read } from '$routes/api/admin/workers/[id]/test/[testId]/+server';
+import type { ApiOk, Media, WorkerCommand, WorkerMessage, WorkerTest } from '$lib/contract';
+
+const APP_KEY = Symbol.for('encore.app');
+const KEY = 'correct-horse-battery-staple-test';
+const T0 = 1_700_000_000_000;
+type Assign = Extract<WorkerCommand, { type: 'job:assign' }>;
+/** How the scripted worker answers each assigned step: a frame to send back, or null to stay silent. */
+type Answer = (a: Assign) => WorkerMessage | null;
+
+afterEach(() => {
+	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+});
+
+function boot(answer: Answer = (a) => done(a)) {
+	const db = migratedDb();
+	const registry = new WorkerRegistry();
+	const savedWorkers = new SavedWorkers(db);
+	const attempts = new AttemptLedger(db);
+	const jobs = new JobRepository(db, attempts);
+	const sent: WorkerCommand[] = [];
+	const written: string[] = [];
+	const deleted: string[] = [];
+	const song: Media = { id: 'm1', title: 'Halo' } as Media;
+	const mediaById = new Map([['m1', song]]);
+	let clock = T0;
+	const hub: WorkerHub = new WorkerHub({
+		jobs,
+		attempts,
+		registry,
+		savedWorkers,
+		mediaById,
+		toWorker: (_workerId, cmd) => {
+			sent.push(cmd);
+			if (cmd.type !== 'job:assign') return;
+			clock += 1500;
+			const reply = answer(cmd);
+			if (reply) queueMicrotask(() => hub.handle(reply));
+		},
+		broadcast: () => {},
+		now: () => clock,
+		queueEntries: () => [],
+		writeRef: (ref) => void written.push(ref),
+		deleteRefs: (refs) => void deleted.push(...refs)
+	});
+	const app = { db, workerHub: hub, hostKey: new HostKey(db, KEY), now: () => T0 };
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
+	const admin = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
+	const join = (workerId: string, capabilities = ['fetch', 'stems', 'align']) =>
+		hub.handle({ type: 'worker:hello', workerId, capabilities, concurrency: 1, version: '1' } as WorkerMessage);
+	return { hub, registry, jobs, savedWorkers, mediaById, sent, written, deleted, admin, join };
+}
+
+const done = (a: Assign, artifacts = {}): WorkerMessage => ({
+	type: 'job:complete',
+	workerId: 'w1',
+	jobId: a.jobId,
+	mediaUri: `audio/${a.mediaId}.wav`,
+	artifacts
+});
+
+function jar(initial: Record<string, string> = {}) {
+	const values = new Map(Object.entries(initial));
+	return { get: (n: string) => values.get(n), set: (n: string, v: string) => void values.set(n, v) };
+}
+const event = (cookies: ReturnType<typeof jar>, params: Record<string, string>) =>
+	({ request: new Request('http://192.168.1.20:3000/x', { method: 'POST' }), cookies, params }) as never;
+const settle = () => new Promise((r) => setTimeout(r, 0));
+
+async function run(h: ReturnType<typeof boot>, workerId = 'w1') {
+	const res = await start(event(h.admin, { id: workerId }));
+	expect(res.status).toBe(200);
+	const { testId } = ((await res.json()) as ApiOk<{ testId: string }>).data;
+	for (let i = 0; i < 5; i++) await settle();
+	const got = await read(event(h.admin, { id: workerId, testId }));
+	return { testId, view: ((await got.json()) as ApiOk<WorkerTest>).data };
+}
+
+test('B8: a test gives one step per job type the worker has on, each on the sample, and publishes nothing', async () => {
+	const h = boot((a) =>
+		done(a, a.jobType === 'stems' ? { stems: { instrumental: `derived/stems/${a.mediaId}-instrumental.flac` } } : {})
+	);
+	h.join('w1');
+	const { view } = await run(h);
+	expect(view.running).toBeNull();
+	expect(view.result.steps).toEqual([
+		{ job: 'fetch', ms: 1500, ok: true },
+		{ job: 'stems', ms: 1500, ok: true },
+		{ job: 'align', ms: 1500, ok: true }
+	]);
+	const assigns = h.sent.filter((c): c is Assign => c.type === 'job:assign');
+	expect(assigns.map((a) => [a.jobType, a.sourceUri, a.params.fetcher])).toEqual(
+		['fetch', 'stems', 'align'].map((j) => [j, h.written[0], 'local'])
+	);
+	// The library, the jobs table and the line are as they were.
+	expect([...h.mediaById.keys()]).toEqual(['m1']);
+	expect(h.jobs.listByStatus('queued')).toEqual([]);
+	// The sample and everything the steps wrote are deleted at the end.
+	const id = assigns[0]!.mediaId;
+	expect(h.deleted.sort()).toEqual(
+		[`audio/${id}.wav`, `derived/stems/${id}-instrumental.flac`, `test/${id}.wav`].sort()
+	);
+});
+
+test('B8: a job type turned off, or one it cannot do, is not a step', async () => {
+	const h = boot();
+	h.join('w1', ['fetch', 'stems']);
+	h.savedWorkers.setSettings('w1', { overrides: {}, off: ['fetch'] });
+	expect((await run(h)).view.result.steps.map((s) => s.job)).toEqual(['stems']);
+});
+
+test('B8: a failed or refused step says why and the next one still runs; a dropped worker fails its step', async () => {
+	const h = boot((a) =>
+		a.jobType === 'fetch'
+			? { type: 'job:failed', workerId: 'w1', jobId: a.jobId, error: 'no ffmpeg', retryable: false }
+			: a.jobType === 'stems'
+				? { type: 'job:reject', workerId: 'w1', jobId: a.jobId, reason: 'busy' }
+				: null
+	);
+	h.join('w1');
+	const res = await start(event(h.admin, { id: 'w1' }));
+	const { testId } = ((await res.json()) as ApiOk<{ testId: string }>).data;
+	for (let i = 0; i < 5; i++) await settle();
+	const mid = ((await (await read(event(h.admin, { id: 'w1', testId }))).json()) as ApiOk<WorkerTest>).data;
+	expect(mid.running).toBe('align');
+	expect(mid.result.steps).toEqual([
+		{ job: 'fetch', ms: 1500, ok: false, error: 'no ffmpeg' },
+		{ job: 'stems', ms: 1500, ok: false, error: 'busy' }
+	]);
+	h.hub.workerLeft(() => h.registry.remove('w1'), 'w1');
+	const end = ((await (await read(event(h.admin, { id: 'w1', testId }))).json()) as ApiOk<WorkerTest>).data;
+	expect(end.running).toBeNull();
+	expect(end.result.steps[2]).toEqual({ job: 'align', ms: 1500, ok: false, error: 'worker disconnected' });
+});
+
+test('B8: a second test while one runs is 409 stale; an offline worker 404; no admin 401; another worker’s test 404', async () => {
+	const h = boot(() => null);
+	h.join('w1');
+	h.join('w2');
+	const first = await start(event(h.admin, { id: 'w1' }));
+	const { testId } = ((await first.json()) as ApiOk<{ testId: string }>).data;
+	expect((await start(event(h.admin, { id: 'w1' }))).status).toBe(409);
+	expect((await start(event(h.admin, { id: 'ghost' }))).status).toBe(404);
+	expect((await start(event(jar(), { id: 'w1' }))).status).toBe(401);
+	expect((await read(event(h.admin, { id: 'w2', testId }))).status).toBe(404);
+	expect((await read(event(h.admin, { id: 'w1', testId: 'nope' }))).status).toBe(404);
+});
+
+test('B8: core deletes only files named for the test, whatever the worker reports', async () => {
+	const h = boot((a) =>
+		done(a, { stems: { instrumental: 'derived/stems/m1-instrumental.flac', vocals: `../${a.mediaId}-x.flac` } })
+	);
+	h.join('w1', ['stems']);
+	await run(h);
+	expect(h.deleted.some((r) => r.includes('m1-') || r.includes('..'))).toBe(false);
+});
+
+test('the sample is a 20 s 16-bit mono WAV that is not silence', () => {
+	const wav = sampleWav();
+	const v = new DataView(wav.buffer);
+	expect(new TextDecoder().decode(wav.slice(0, 4))).toBe('RIFF');
+	expect(v.getUint32(40, true) / (v.getUint32(24, true) * 2)).toBe(20);
+	const peak = Math.max(...Array.from({ length: 1000 }, (_, i) => Math.abs(v.getInt16(44 + i * 200, true))));
+	expect(peak).toBeGreaterThan(1000);
+});

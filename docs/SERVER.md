@@ -2744,6 +2744,27 @@ error?, restarting? }` (`WorkerHub.configure`, `src/lib/server/jobs/model-settin
   start it again; it refuses while a job is running. Nothing in the model profile sends `device` or `threads` yet.
 - **Not yet:** routing reads the profile, not a worker's own overrides of it.
 
+### Test this worker
+
+03 D-15 B8 (ENC-API-084), `jobs/worker-test.ts`, owned by the hub as `workerHub.tests`. Admin only.
+
+- **`POST /api/admin/workers/{id}/test`** answers `{ testId }`, `404 not_found` for a worker not connected, and
+  `409 stale` while a test of it runs. **`GET /api/admin/workers/{id}/test/{testId}`** answers `WorkerTest`
+  (`running`: the step under way, null once it is over; `result`: a `TestResult`, one `{ job, ms, ok, error? }` per
+  finished step). The last finished test per worker can be read back until core restarts.
+- **What runs:** every job type the worker does (`workerDoes`: it said so and it is not turned off), in the order
+  fetch, stems, align, one at a time, sent straight to that worker as `job:assign` with a `local` source. Each step
+  reads the same 20 s sample, which core writes at `test/enc-test-<testId>.wav` (a generated chord, tune and beat,
+  so the repo carries no audio file). A failed or refused step says why, and the next one still runs. A step the
+  worker never answers fails after 10 minutes; a worker that leaves fails its step at once.
+- **Never published:** a test's frames are taken before any hub handler, so no job row, attempt row, media row,
+  sidecar or `media:status` is written, and the line is untouched. When it ends, core deletes the sample and every
+  file the worker reported whose name starts with the test's media id (no other name, so a worker cannot point
+  core at another song's files).
+- **Not yet:** progress is polled; the `admin.test` socket deltas wait for the admin socket (ENC-API-092). The
+  align step has no lyrics to align, so its outcome is the worker's honest answer for a song with none. A test's
+  step takes a worker slot routing does not know about.
+
 ### What the worker is told
 
 The boundary runs one way: **the core decides what a process produces; the worker decides how its own box

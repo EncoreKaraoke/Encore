@@ -80,6 +80,7 @@ import {
 	type FinishedRun
 } from './eta';
 import { waitPhrase } from '../../phrasing/process-phrasing';
+import { WorkerTests } from './worker-test';
 
 /** The stem files a song names now. */
 function stemRefsOf(m: Media | undefined): string[] {
@@ -221,6 +222,8 @@ export interface WorkerHubDeps {
 	/** Deletes stem files a re-separation replaced, or wrote and lost, once no screen needs them (`settle`). Optional
 	 *  so the hub unit-tests bare. */
 	deleteRefs?: (refs: string[]) => void;
+	/** Writes a test's sample into the store (D-15 B8). Optional so the hub unit-tests bare. */
+	writeRef?: (ref: string, bytes: Uint8Array) => void;
 	/** Fired when `canMake()` or `canFetch()` flips, so app.ts can re-send the room its `queue:sync`. */
 	onMakerChange?: () => void;
 	/** The live settings the admin set for this worker (D-15 B7), sent after its hello, since a worker forgets them on
@@ -458,9 +461,20 @@ export class WorkerHub {
 	#held: { job: Job; msg: Extract<WorkerMessage, { type: 'job:complete' }> }[] = [];
 	/** Workers that refused a job as an action they do not know, so it is offered to another. */
 	#unknownTo = new Map<string, Set<string>>();
+	/** "Test this worker" (D-15 B8): its frames are taken before any handler here, so a test never touches a job row. */
+	readonly tests: WorkerTests;
 	constructor(deps: WorkerHubDeps) {
 		this.#d = deps;
 		this.#config = deps.config ?? DEFAULT_LEASE_CONFIG;
+		this.tests = new WorkerTests({
+			toWorker: (workerId, cmd) => deps.toWorker(workerId, cmd),
+			capabilities: (workerId) => deps.registry.get(workerId)?.capabilities ?? null,
+			off: (workerId) => deps.savedWorkers?.settings(workerId)?.off ?? [],
+			params: (jobType, media, jobId) => assignParams(jobType, media, this.#processSettings(), jobId),
+			writeRef: (ref, bytes) => deps.writeRef?.(ref, bytes),
+			deleteRefs: (refs) => deps.deleteRefs?.(refs),
+			now: () => deps.now()
+		});
 		// Slot release is EVENT-keyed and covers REJECT/COMPLETE only; FAIL releases explicitly at its
 		// own call site (#onFailed). See docs/SERVER.md#idempotency-and-the-process-cap.
 		this.#d.jobs.setSlotReleaseHook((workerId, jobType) => this.#d.registry.releaseSlot(workerId, laneOf(jobType)));
@@ -503,6 +517,7 @@ export class WorkerHub {
 
 	/** Effects go through the injected sinks. */
 	handle(msg: WorkerMessage): void {
+		if (this.tests.handle(msg)) return;
 		switch (msg.type) {
 			case 'worker:hello':
 				return this.#onHello(msg);
@@ -798,9 +813,10 @@ export class WorkerHub {
 
 	/** A worker's socket closed. `release` deregisters it (server.ts owns the socket map); the room is then told what
 	 *  the fleet's loss changed. */
-	workerLeft(release: () => void): void {
+	workerLeft(release: () => void, workerId?: string): void {
 		const before = this.#offered();
 		release();
+		if (workerId && !this.#d.registry.get(workerId)) this.tests.dropped(workerId);
 		this.#retellOnFleetChange(before);
 	}
 

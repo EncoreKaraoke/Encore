@@ -1,0 +1,211 @@
+// D-15 B8 "Test this worker": a short generated sample through every job type the worker has on, one at a time, on
+// that worker alone. Its jobs never enter the jobs table and its media never enters the catalog, so nothing it makes
+// reaches the library or the line; the files it wrote are deleted when it ends. See docs/SERVER.md#test-this-worker.
+import { randomUUID } from 'node:crypto';
+import { EMPTY_SONG_PROFILE, type Media, type TestResult, type WorkerTest } from '../../contract';
+import type { JobType } from '../../contract/state';
+import type { JobParams, WorkerCommand, WorkerMessage } from '../../contract/core/events';
+import { toRelativeKey } from '../media/paths';
+import { workerDoes } from './saved-workers';
+
+/** In pipeline order; `stems-upgrade` and the remakes are the same work as these. */
+export const TEST_JOBS: readonly JobType[] = ['fetch', 'stems', 'align'];
+export const TEST_SAMPLE_SEC = 20;
+/** A step the worker never answers fails at this, so a test cannot hold the worker's slot forever. */
+export const TEST_STEP_TIMEOUT_MS = 10 * 60_000;
+const PREFIX = 'enc-test-';
+
+export interface WorkerTestDeps {
+	toWorker: (workerId: string, cmd: WorkerCommand) => void;
+	/** The worker's capability tokens, or null when it is not connected. */
+	capabilities: (workerId: string) => readonly string[] | null;
+	/** The job types the admin turned off on it (D-15 B3). */
+	off: (workerId: string) => Parameters<typeof workerDoes>[1];
+	params: (jobType: JobType, media: Media, jobId: string) => JobParams;
+	writeRef: (ref: string, bytes: Uint8Array) => void;
+	deleteRefs: (refs: string[]) => void;
+	now: () => number;
+	stepTimeoutMs?: number;
+}
+
+interface Running {
+	testId: string;
+	workerId: string;
+	media: Media;
+	todo: JobType[];
+	current: { job: JobType; jobId: string; startedAt: number; timer: ReturnType<typeof setTimeout> } | null;
+	result: TestResult;
+	written: Set<string>;
+}
+
+/** A 16-bit mono WAV: a chord and a tune over a beat, so a separator has something to split. Made, not bundled,
+ *  so the repo carries no audio file and no licence question. */
+export function sampleWav(sec = TEST_SAMPLE_SEC, rate = 16_000): Uint8Array {
+	const n = sec * rate;
+	const out = new Uint8Array(44 + n * 2);
+	const v = new DataView(out.buffer);
+	const text = (at: number, s: string) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+	text(0, 'RIFF');
+	v.setUint32(4, 36 + n * 2, true);
+	text(8, 'WAVEfmt ');
+	v.setUint32(16, 16, true);
+	v.setUint16(20, 1, true);
+	v.setUint16(22, 1, true);
+	v.setUint32(24, rate, true);
+	v.setUint32(28, rate * 2, true);
+	v.setUint16(32, 2, true);
+	v.setUint16(34, 16, true);
+	text(36, 'data');
+	v.setUint32(40, n * 2, true);
+	const tune = [440, 494, 523, 587, 659, 587, 523, 494];
+	for (let i = 0; i < n; i++) {
+		const t = i / rate;
+		const chord = [220, 277, 330].reduce((s, f) => s + Math.sin(2 * Math.PI * f * t), 0) / 3;
+		const voice = Math.sin(2 * Math.PI * tune[Math.floor(t * 2) % tune.length]! * t);
+		const beat = (t * 2) % 1 < 0.05 ? Math.sin(2 * Math.PI * 60 * t) : 0;
+		v.setInt16(44 + i * 2, Math.round((0.3 * chord + 0.3 * voice + 0.3 * beat) * 32767 * 0.8), true);
+	}
+	return out;
+}
+
+const baseOf = (ref: string) => ref.slice(ref.lastIndexOf('/') + 1);
+
+export class WorkerTests {
+	#d: WorkerTestDeps;
+	#byWorker = new Map<string, Running>();
+	#done = new Map<string, Running>();
+
+	constructor(deps: WorkerTestDeps) {
+		this.#d = deps;
+	}
+
+	/** The job types a test of this worker runs: the ones it can do and has on. */
+	jobsFor(workerId: string): JobType[] | null {
+		const caps = this.#d.capabilities(workerId);
+		if (!caps) return null;
+		const does = workerDoes(caps, this.#d.off(workerId));
+		return TEST_JOBS.filter((j) => does[j]);
+	}
+
+	/** Starts a test, or says why not: the worker is not connected, or one is already running on it. */
+	start(workerId: string): { testId: string } | 'offline' | 'running' {
+		const jobs = this.jobsFor(workerId);
+		if (!jobs) return 'offline';
+		if (this.#byWorker.has(workerId)) return 'running';
+		const testId = randomUUID();
+		const mediaId = `${PREFIX}${testId}`;
+		const sample = `test/${mediaId}.wav`;
+		const media: Media = {
+			id: mediaId,
+			source: 'local',
+			sourceRef: sample,
+			title: 'Encore test',
+			artist: 'Encore',
+			durationSec: TEST_SAMPLE_SEC,
+			stemStatus: 'none',
+			lyricsStatus: 'none',
+			songProfile: EMPTY_SONG_PROFILE
+		};
+		const run: Running = {
+			testId,
+			workerId,
+			media,
+			todo: jobs,
+			current: null,
+			result: { steps: [] },
+			written: new Set()
+		};
+		this.#d.writeRef(sample, sampleWav());
+		run.written.add(sample);
+		this.#byWorker.set(workerId, run);
+		this.#next(run);
+		return { testId };
+	}
+
+	/** Where a test stands, or null for no such test. */
+	get(workerId: string, testId: string): WorkerTest | null {
+		const run = [this.#byWorker.get(workerId), this.#done.get(testId)].find((r) => r?.testId === testId);
+		if (!run || run.workerId !== workerId) return null;
+		return { testId, running: run.current?.job ?? null, result: { steps: [...run.result.steps] } };
+	}
+
+	/** Takes a worker frame that belongs to a test, so the hub never sees it. False for every other frame. */
+	handle(msg: WorkerMessage): boolean {
+		if (!('jobId' in msg) || typeof msg.jobId !== 'string' || !msg.jobId.startsWith(PREFIX)) return false;
+		const run = this.#byWorker.get(msg.workerId);
+		if (!run || run.current?.jobId !== msg.jobId) return true; // a late frame of a finished step
+		if (msg.type === 'job:complete') {
+			for (const ref of [msg.mediaUri, ...refsOf(msg.artifacts)]) this.#own(run, ref);
+			this.#finish(run, true);
+		} else if (msg.type === 'job:failed') this.#finish(run, false, msg.error);
+		else if (msg.type === 'job:reject') this.#finish(run, false, msg.reason || 'refused');
+		return true;
+	}
+
+	/** The worker went away: its running test fails now rather than at the step timeout. */
+	dropped(workerId: string): void {
+		const run = this.#byWorker.get(workerId);
+		if (run?.current) this.#finish(run, false, 'worker disconnected');
+	}
+
+	/** Only a file named for this test's own media is deleted, so a worker cannot point core at another song's. */
+	#own(run: Running, uri: string | undefined): void {
+		const ref = toRelativeKey(uri);
+		if (ref && baseOf(ref).startsWith(run.media.id) && !ref.includes('..')) run.written.add(ref);
+	}
+
+	#next(run: Running): void {
+		const job = run.todo.shift();
+		if (!job) return this.#end(run);
+		const jobId = `${run.media.id}-${job}`;
+		const timer = setTimeout(
+			() => this.#finish(run, false, 'timed out'),
+			this.#d.stepTimeoutMs ?? TEST_STEP_TIMEOUT_MS
+		);
+		timer.unref?.();
+		run.current = { job, jobId, startedAt: this.#d.now(), timer };
+		this.#d.toWorker(run.workerId, {
+			type: 'job:assign',
+			jobId,
+			processingId: run.media.id,
+			mediaId: run.media.id,
+			jobType: job,
+			// Every step reads the sample itself, so one failed step does not fail the ones after it.
+			sourceUri: run.media.sourceRef,
+			params: this.#d.params(job, run.media, jobId)
+		});
+	}
+
+	#finish(run: Running, ok: boolean, error?: string): void {
+		const cur = run.current;
+		if (!cur) return;
+		clearTimeout(cur.timer);
+		if (!ok) this.#d.toWorker(run.workerId, { type: 'job:cancel', jobId: cur.jobId, reason: 'test step ended' });
+		run.result.steps.push({ job: cur.job, ms: this.#d.now() - cur.startedAt, ok, ...(error ? { error } : {}) });
+		run.current = null;
+		this.#next(run);
+	}
+
+	#end(run: Running): void {
+		this.#byWorker.delete(run.workerId);
+		this.#done.set(run.testId, run);
+		// One finished test per worker is enough to read back; older ones go.
+		for (const [id, r] of this.#done) if (r.workerId === run.workerId && id !== run.testId) this.#done.delete(id);
+		this.#d.deleteRefs([...run.written]);
+	}
+}
+
+function refsOf(a: Extract<WorkerMessage, { type: 'job:complete' }>['artifacts']): (string | undefined)[] {
+	if (!a) return [];
+	const s = a.stems;
+	return [
+		s?.instrumental,
+		s?.vocals,
+		s?.guideMix,
+		a.lyrics?.uri,
+		...(a.lyrics?.candidates ?? []).map((c) => c.ref),
+		a.pitch?.uri,
+		a.source?.audio,
+		a.video?.uri
+	];
+}
