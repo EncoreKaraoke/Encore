@@ -2304,6 +2304,11 @@ frame's size, with toggles.
 - **Undo** (AR-24): `undo(token)` sends `{ op: 'line.undo', undo: token }` for C9's `UndoSender`. `undo_expired`
   resolves with the reason alone ("the song has changed"; the toast adds "Too late to undo:"); any other failure
   rejects, so the toast shows its failed state. The server side of the token is ENC-API-021.
+- **Others' actions on your turn** (D-38, AR-39): every room notice reaches `PartyClient`'s `onNotice` with the turns
+  that were yours as it last saw them, since a notice can outrun the delta that removed its turn.
+  `ownerToastOf` (`src/lib/client/notices/ownerToast.ts`) decides: someone else's remove or skip of your turn (a
+  duet's partner included) is one toast without Undo, `notice.phone.removedYours` or `skippedYours`. A move, Play next,
+  pause, play or restart shows none, since the pill already says it.
 
 ### The connection banner (S-01)
 

@@ -88,13 +88,15 @@ export class QueueStore {
 			if (p.op.op === 'line.add') kinds.set(p.op.entry.id, 'add');
 			// A new song in the turn is an add to the guest: the row is waiting on the server to take it.
 			else if (p.op.op === 'line.swap') kinds.set(p.op.id, 'add');
-			else if (p.op.op === 'move' || p.op.op === 'line.move') kinds.set(p.op.id, 'move');
+			else if (p.op.op === 'line.move-mine' || p.op.op === 'line.move') kinds.set(p.op.id, 'move');
 		}
 		return kinds;
 	}
 	/** Is a reorder of THIS phone's still unconfirmed? Then a change of who is On deck is this phone's own doing. */
 	get reorderPending(): boolean {
-		return [...this.#pending.values()].some((p) => ['move', 'line.move', 'line.let-others-first'].includes(p.op.op));
+		return [...this.#pending.values()].some((p) =>
+			['line.move-mine', 'line.move', 'line.let-others-first'].includes(p.op.op)
+		);
 	}
 
 	subscribe(fn: (entries: LegacyEntry[]) => void): () => void {

@@ -5,8 +5,9 @@ import { isWaiting, type QueueEntry, type QueueOp, type ServerEvent } from '../.
 import type { ErrorCode } from '../../contract/errors';
 import type { RoomOp } from '../../contract/ops';
 import { notYetTarget } from '../../on-deck';
+import { storedOrder } from '../../contract/queue/rotation';
 import { isEntryReady, reseq } from '../rotation';
-import { handleQueueCommand, orderingOf, rejectCodeOf, type HubDeps } from './hub';
+import { FAILED_TURN, handleQueueCommand, orderingOf, rejectCodeOf, type HubDeps } from './hub';
 import { playSwapped } from './player';
 
 /** "Not yet" with nobody behind to let through: the hub's index refusal, which the D-01 wire calls `stale`. */
@@ -15,6 +16,7 @@ const NOBODY_BEHIND = -1;
 export const LINE_OPS = [
 	'line.add',
 	'line.move',
+	'line.move-mine',
 	'line.remove',
 	'line.play-next',
 	'line.let-others-first',
@@ -41,7 +43,15 @@ export interface LineCmdFacts {
 	rememberedKey?: (singerId: string, songId: string) => number;
 }
 
-type Translated = { ok: true; op: QueueOp } | { ok: false; code: ErrorCode };
+export type Refused = { ok: false; code: ErrorCode; detail?: Record<string, string> };
+type Translated = { ok: true; op: QueueOp } | { ok: true; op: null } | Refused;
+
+/** Your waiting turns in line order: the index space of `line.move-mine`'s `toMineIndex` (later rounds included). */
+export function mineIds(entries: readonly QueueEntry[], singerId: string | undefined): string[] {
+	return storedOrder(entries as QueueEntry[])
+		.filter((e) => isWaiting(e) && e.singerId === singerId)
+		.map((e) => e.id);
+}
 
 /** The QueueOp a line RoomOp means, or the code it is refused with before it reaches the hub. */
 export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Translated {
@@ -71,6 +81,19 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 			};
 		case 'line.move':
 			return { ok: true, op: { op: 'line.move', id: op.turnId, toIdx: op.toIndex } };
+		case 'line.move-mine': {
+			if (!actor) return { ok: false, code: 'not_joined' };
+			const turn = deps.state.entries.find((e) => e.id === op.turnId);
+			// The hub judges an unknown turn or one on stage (stale) and someone else's (not_yours) before any index is read.
+			if (!turn || turn.singerId !== actor || !isWaiting(turn))
+				return { ok: true, op: { op: 'line.move-mine', id: op.turnId, toSeq: 0 } };
+			if (turn.status === 'picking') return { ok: false, code: 'bad_request', detail: { reason: 'failed_turn' } };
+			const mine = mineIds(deps.state.entries, actor);
+			if (op.toMineIndex >= mine.length) return { ok: false, code: 'bad_request' };
+			// Already there: acked with nothing to apply, no token and no deltas (D-38 edge cases).
+			if (mine.indexOf(op.turnId) === op.toMineIndex) return { ok: true, op: null };
+			return { ok: true, op: { op: 'line.move-mine', id: op.turnId, toSeq: op.toMineIndex } };
+		}
 		case 'line.remove':
 			return { ok: true, op: { op: 'line.remove', id: op.turnId } };
 		case 'line.play-next':
@@ -119,9 +142,13 @@ export function runLineCmd(
 	op: LineOp,
 	deps: HubDeps,
 	facts: LineCmdFacts
-): { ok: true } | { ok: false; code: ErrorCode } {
+): { ok: true; moved?: false } | Refused {
 	const translated = toQueueOp(op, deps, facts);
 	if (!translated.ok) return translated;
+	if (!translated.op) {
+		deps.seenOp?.(opId);
+		return { ok: true, moved: false };
+	}
 	const refused: { reason?: string } = {};
 	const onReject = (e: ServerEvent) => {
 		if (e.type === 'op:reject') refused.reason = e.reason;
@@ -133,5 +160,6 @@ export function runLineCmd(
 		return { ok: true };
 	}
 	if (refused.reason === `invalid toIdx: ${NOBODY_BEHIND}`) return { ok: false, code: 'stale' };
+	if (refused.reason === FAILED_TURN) return { ok: false, code: 'bad_request', detail: { reason: 'failed_turn' } };
 	return { ok: false, code: rejectCodeOf(refused.reason) };
 }

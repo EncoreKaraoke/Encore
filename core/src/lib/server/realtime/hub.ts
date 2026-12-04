@@ -111,24 +111,22 @@ export interface HubDeps {
 /**
  * Ops that name an EXISTING entry and may be issued by a client — derived from `QueueOp` rather than listed,
  * so a new `{ id }`-bearing op joins this type automatically. `status` and `play-failed` are excluded because they
- * are server-owned and refused outright; the on-deck ops because they are owner-only (on-deck-ops.ts).
+ * are server-owned and refused outright; the on-deck ops and `line.move-mine` because they are owner-only.
  */
 type EntryMutatingOp = Exclude<
 	Extract<QueueOp, { id: string }>['op'],
-	'status' | 'play-failed' | OnDeckOp['op'] | ForRoomOp['op'] | SurpriseOp['op'] | DuetQueueOp['op']
+	'status' | 'play-failed' | 'line.move-mine' | OnDeckOp['op'] | ForRoomOp['op'] | SurpriseOp['op'] | DuetQueueOp['op']
 >;
 
 /**
  * Who may send each entry op (D-04): `others` asks `canRoom(control)` only for someone else's turn, your own being always
- * yours; `all` asks it for every turn, your own included, since it changes the room's order. No lock reaches `move` of
- * your own picks among themselves.
+ * yours; `all` asks it for every turn, your own included, since it changes the room's order.
  *
  * `satisfies Record<EntryMutatingOp, …>` is the load-bearing part: a new entry-mutating op cannot COMPILE
  * without a gate here.
  */
 const ENTRY_OP_GATE = {
 	'line.remove': { others: 'line' },
-	move: { others: 'line' },
 	'line.move': { all: 'line' },
 	'line.play-next': { all: 'line' },
 	// Swapping someone's song takes their pick away exactly as a remove does, so it asks for the same thing.
@@ -184,6 +182,25 @@ export function roomRefusal(deps: Pick<HubDeps, 'roomGate'>, control: RoomContro
 	const gate = deps.roomGate?.(control);
 	if (!gate || gate.ok) return null;
 	return gate.code === 'locked' ? LOCKED_REFUSAL : 'join the room first';
+}
+
+/** A failed or picking turn has no grip (G-20); the D-01 `reject` names it in `detail.reason`. */
+export const FAILED_TURN = 'a failed turn cannot move';
+
+/** `line.move-mine` (D-38): your own waiting turn only, and no room lock reaches it (03 §1.5), but On deck still holds. */
+function mineMoveRefusal(op: Extract<QueueOp, { op: 'line.move-mine' }>, deps: HubDeps): string | null {
+	const target = deps.state.entries.find((e) => e.id === op.id);
+	if (!target) return `unknown entry: ${op.id}`;
+	if (!Number.isInteger(op.toSeq)) return `invalid toSeq: ${String(op.toSeq)}`;
+	if (target.singerId !== deps.actorSingerId) return NOT_YOURS;
+	if (!isWaiting(target)) return 'that song is not waiting';
+	if (target.status === 'picking') return FAILED_TURN;
+	const ordering = orderingOf(deps);
+	const entries = deps.state.entries as QueueEntry[];
+	const held = heldOnDeck(entries, deps.mediaById, ordering, deps.listAway?.() ?? []);
+	if (held && held.singerId !== deps.actorSingerId && stealsHeld(entries, op, held, ordering))
+		return `${ON_DECK_HELD}: ${held.id}`;
+	return null;
 }
 
 /**
@@ -298,8 +315,9 @@ export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | nul
 		case 'duet.expire':
 			// SERVER-OWNED: the clock and On deck end an invite (duet-expiry.ts), never a phone.
 			return 'duet.expire is server-owned';
+		case 'line.move-mine':
+			return mineMoveRefusal(op, deps);
 		case 'line.remove':
-		case 'move':
 		case 'line.move':
 		case 'line.play-next':
 		case 'line.swap':

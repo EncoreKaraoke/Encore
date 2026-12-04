@@ -71,6 +71,7 @@ function setup(
 		online?: () => boolean;
 		coalesce?: ConstructorParameters<typeof PartyClient>[0]['coalesce'];
 		onSnapshot?: () => void;
+		onNotice?: ConstructorParameters<typeof PartyClient>[0]['onNotice'];
 	} = {}
 ) {
 	const store = new PartyStore();
@@ -88,6 +89,7 @@ function setup(
 		},
 		coalesce: o.coalesce,
 		onSnapshot: o.onSnapshot,
+		onNotice: o.onNotice,
 		onYouUp: (id) => youUp.push(id),
 		onRemovedYou: (by) => removed.push(by),
 		bindLifecycle: false,
@@ -323,6 +325,25 @@ test('turn.you-up and room.removed-you are routed to the screens, and a notice s
 	expect(store.notices).toEqual([second]);
 	c.advance(2000);
 	expect(store.notices).toEqual([]);
+});
+
+test('D-38: a notice reaches onNotice with your turns, still naming one a delta already took out', () => {
+	const heard: { key: string; mine: [string, string][] }[] = [];
+	const { client, last } = setup({ onNotice: (n, mine) => heard.push({ key: n.key, mine: [...mine] }) });
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: snap('theo') });
+	// Sam's turn goes first, then the notice that names it: the phone must still know it was Sam's.
+	last().frame(delta(2, 2, [{ type: 'turn.remove', id: 'turn-sam-valerie' }]));
+	const notice = {
+		key: 'notice.line',
+		by: { singerId: 'alex' },
+		what: 'remove',
+		turnId: 'turn-sam-valerie',
+		at: '2026-12-03T20:00:00Z'
+	} as const;
+	last().frame({ t: 'event', e: { kind: 'notice', notice } });
+	expect(heard).toEqual([{ key: 'notice.line', mine: [['turn-sam-valerie', 'valerie']] }]);
 });
 
 /** A coalescer with ST-003's shape that holds every delta until the test flushes it. */

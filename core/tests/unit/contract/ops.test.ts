@@ -29,7 +29,7 @@ test('remove drops by id; unknown id is a no-op (idempotent)', () => {
 });
 
 test('move updates rotationSeq and re-sorts', () => {
-	const out = applyOp([e('a', 0), e('b', 1)], { op: 'move', id: 'a', toSeq: 2 });
+	const out = applyOp([e('a', 0), e('b', 1)], { op: 'line.move-mine', id: 'a', toSeq: 2 });
 	expect(out.map((x) => x.id)).toEqual(['b', 'a']);
 });
 
@@ -59,7 +59,7 @@ test('applyAndReseq(move) does not mutate the input entries (snapshot stays inta
 	// Two picks by the SAME singer, so reorderWithinSinger really permutes addedAt in the forward step.
 	const before = [e('a', 0), e('b', 1)];
 	const frozenView = JSON.stringify(before);
-	const after = applyAndReseq(before, { op: 'move', id: 'b', toSeq: 0 });
+	const after = applyAndReseq(before, { op: 'line.move-mine', id: 'b', toSeq: 0 });
 	expect(after.map((x) => x.id)).toEqual(['b', 'a']); // the op is non-trivial …
 	// … yet order, rotationSeq AND addedAt of every input entry are unchanged, so a snapshot captured before
 	// the call is a faithful rollback target.

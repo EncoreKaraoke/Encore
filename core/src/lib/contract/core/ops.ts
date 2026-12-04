@@ -6,7 +6,9 @@ import { isWaiting, type QueueEntry, type EntryStatus, type Media } from './type
 export type QueueOp =
 	| { op: 'line.add'; entry: QueueEntry } // entry.id is the client-minted ULID
 	| { op: 'line.remove'; id: string }
-	| { op: 'move'; id: string; toSeq: number } // toSeq = target index into the singer's own WAITING picks (reorderWithinSinger indexes waiting entries only; a playing/terminal entry never occupies a slot), NOT a rotationSeq
+	// Your picks among themselves (D-38): toSeq = target index into the singer's own WAITING picks (reorderWithinSinger
+	// indexes waiting entries only; a playing/terminal entry never occupies a slot), NOT a rotationSeq. OWNER ONLY.
+	| { op: 'line.move-mine'; id: string; toSeq: number }
 	// CROSSES SINGERS: `toIdx` indexes the WHOLE waiting list, which `move` cannot express, since it only
 	// permutes one singer's picks among the slots that singer already holds. Both sides rewrite the stored
 	// list through `moveToIndex`, so the two cannot diverge.
@@ -84,7 +86,7 @@ export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 		case 'line.remove':
 			next = entries.filter((e) => e.id !== op.id);
 			break;
-		case 'move':
+		case 'line.move-mine':
 			next = entries.map((e) => (e.id === op.id ? { ...e, rotationSeq: op.toSeq } : e));
 			break;
 		case 'line.move':

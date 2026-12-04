@@ -23,7 +23,7 @@ test('reorder within a singer swaps which song holds which rotation slot', () =>
 
 	// Maya moves C to the front of HER picks: her slots become C,A,B, and the fair order C,X,A,B — Sam's
 	// slot is untouched.
-	s.applyQueueOp({ op: 'move', id: 'C', toSeq: 0 });
+	s.applyQueueOp({ op: 'line.move-mine', id: 'C', toSeq: 0 });
 	expect(s.entries.map((x) => x.id)).toEqual(['C', 'X', 'A', 'B']);
 });
 
@@ -33,7 +33,7 @@ test("reorder does not disturb other singers' positions", () => {
 	s.applyQueueOp({ op: 'line.add', entry: e('b1', 'b', 2) });
 	s.applyQueueOp({ op: 'line.add', entry: e('a2', 'a', 3) });
 	// Fair order a1,b1,a2: b1 always sits in slot 1, b's first pick.
-	s.applyQueueOp({ op: 'move', id: 'a2', toSeq: 0 }); // a swaps to a2, a1
+	s.applyQueueOp({ op: 'line.move-mine', id: 'a2', toSeq: 0 }); // a swaps to a2, a1
 	const ids = s.entries.map((x) => x.id);
 	expect(ids).toEqual(['a2', 'b1', 'a1']);
 	expect(ids[1]).toBe('b1'); // b1 undisturbed in its slot
@@ -43,7 +43,7 @@ test('move clamps out-of-range target', () => {
 	const s = new AuthoritativeState();
 	s.applyQueueOp({ op: 'line.add', entry: e('a1', 'a', 1) });
 	s.applyQueueOp({ op: 'line.add', entry: e('a2', 'a', 2) });
-	s.applyQueueOp({ op: 'move', id: 'a1', toSeq: 99 }); // clamp to last
+	s.applyQueueOp({ op: 'line.move-mine', id: 'a1', toSeq: 99 }); // clamp to last
 	expect(s.entries.map((x) => x.id)).toEqual(['a2', 'a1']);
 });
 
@@ -51,7 +51,7 @@ test('move of unknown id is a safe no-op', () => {
 	const s = new AuthoritativeState();
 	s.applyQueueOp({ op: 'line.add', entry: e('a1', 'a', 1) });
 	const before = s.entries.map((x) => x.id);
-	s.applyQueueOp({ op: 'move', id: 'ghost', toSeq: 0 });
+	s.applyQueueOp({ op: 'line.move-mine', id: 'ghost', toSeq: 0 });
 	expect(s.entries.map((x) => x.id)).toEqual(before);
 });
 
@@ -67,7 +67,7 @@ test('reorder-DOWN on the next-to-play song moves it (singer has a playing entry
 	s.applyQueueOp({ op: 'line.add', entry: e('q1', 's', 3) });
 	s.applyQueueOp({ op: 'status', id: 'P', status: 'playing' });
 	// The phone shows [q0, q1], so DOWN on q0 gives toSeq = 0 + 1 = 1.
-	s.applyQueueOp({ op: 'move', id: 'q0', toSeq: 1 });
+	s.applyQueueOp({ op: 'line.move-mine', id: 'q0', toSeq: 1 });
 	const queued = s.entries.filter((x) => x.status === 'queued').map((x) => x.id);
 	expect(queued).toEqual(['q1', 'q0']); // was ['q0','q1'] before the fix
 });

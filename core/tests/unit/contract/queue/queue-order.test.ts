@@ -141,7 +141,7 @@ test('a move is DURABLE: a later add does not undo it, under every policy', () =
 	for (const p of QUEUE_ORDERS) {
 		// a queues two songs, then drags the second above the first
 		let q = build([e('a1', 'a', 1), e('a2', 'a', 2)], p.id);
-		q = applyAndReseq(q, { op: 'move', id: 'a2', toSeq: 0 }, { order: p.id });
+		q = applyAndReseq(q, { op: 'line.move-mine', id: 'a2', toSeq: 0 }, { order: p.id });
 		const movedOrder = ids(q.filter((x) => x.singerId === 'a'));
 		expect(movedOrder).toEqual(['a2', 'a1']);
 		// somebody else adds — the drag must still hold
@@ -153,7 +153,7 @@ test('a move is DURABLE: a later add does not undo it, under every policy', () =
 test('positions stay contiguous and 0-based after any op, under every policy', () => {
 	for (const p of QUEUE_ORDERS) {
 		let q = build([e('a1', 'a', 1), e('b1', 'b', 2), e('a2', 'a', 3)], p.id);
-		q = applyAndReseq(q, { op: 'move', id: 'a2', toSeq: 0 }, { order: p.id });
+		q = applyAndReseq(q, { op: 'line.move-mine', id: 'a2', toSeq: 0 }, { order: p.id });
 		q = applyAndReseq(q, { op: 'line.add', entry: e('c1', 'c', 4) }, { order: p.id });
 		q = applyAndReseq(q, { op: 'line.remove', id: 'b1' }, { order: p.id });
 		expect(q.map((x) => x.rotationSeq)).toEqual(q.map((_, i) => i));
