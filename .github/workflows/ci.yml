@@ -5,7 +5,7 @@
 # Actions are pinned by commit SHA (the tag is the comment beside it). No secrets: the token is read-only.
 #
 # A PR runs only the fast jobs: core (unit, typecheck, format, build), core-lint and css-baseline. gate:measured,
-# the parity specs, core-fuzz and tv-bundle run on every push to main and nightly.
+# the parity specs, core-fuzz and tv-bundle run on every push to main (nightly.yml re-checks main each night).
 #
 # `core-gate` runs on every PR and passes when its jobs passed or were skipped, so a skipped PR never waits on
 # "Expected".
@@ -15,17 +15,15 @@ on:
   pull_request:
   push:
     branches: [main]
-  schedule:
-    - cron: '37 9 * * *' # 09:37 UTC daily
 
 permissions:
   contents: read
   pull-requests: read # paths-filter lists the PR's files through the API
 
-# A new push to a PR, or to main, cancels the run it replaces.
+# A new push to a PR cancels the run it replaces. Runs on main never cancel each other: each tests one merge.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   BUN_VERSION: 1.4.3
@@ -35,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      # main (a push or the schedule) always runs everything.
+      # A push to main always runs everything.
       core: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.core }}
     steps:
       # A change that touches only the worker cannot change core's result. The README and docs/ stay in,
@@ -71,8 +69,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # ffmpeg makes the demo track the gate plays; bun comes from npm because the image has node, not unzip.
-      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
+      # ffmpeg makes the demo track the gate plays (main only); bun comes from npm because the image has node, not unzip.
+      - if: github.event_name != 'pull_request'
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
       - run: npm install -g bun@${{ env.BUN_VERSION }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
