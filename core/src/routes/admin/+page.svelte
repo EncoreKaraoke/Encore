@@ -88,13 +88,13 @@
 		notice = `Merged ${from.displayName} into ${into.displayName}.`;
 	}
 
-	/* Reset phones: the row goes at once and comes back with one line if the server refuses (tenet 1). */
+	/* Reset phones: the account stays and its phones go at once (#2547); one line if the server refuses (tenet 1). */
 	let resettingPhones = $state<Account | null>(null);
 	async function resetPhones(person: Account) {
 		resettingPhones = null;
 		notice = null;
 		const before = accounts;
-		accounts = accounts.filter((a) => a.id !== person.id);
+		accounts = accounts.map((a) => (a.id === person.id ? { ...a, phones: 0 } : a));
 		const res = await fetch(`/api/admin/accounts/${encodeURIComponent(person.id)}/sign-out-phones`, {
 			method: 'POST'
 		}).catch(() => null);
@@ -386,7 +386,7 @@
 		<AlertDialog.Root open={resettingPhones !== null} onOpenChange={(open) => !open && (resettingPhones = null)}>
 			<AlertDialog.Content>
 				<AlertDialog.Header>
-					<AlertDialog.Title>Sign out and forget {resettingPhones?.displayName}?</AlertDialog.Title>
+					<AlertDialog.Title>Sign out {resettingPhones?.displayName}'s phones?</AlertDialog.Title>
 				</AlertDialog.Header>
 				<AlertDialog.Footer>
 					<AlertDialog.Cancel variant="ghost">Don't reset</AlertDialog.Cancel>
