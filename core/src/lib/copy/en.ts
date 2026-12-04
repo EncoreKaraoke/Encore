@@ -456,7 +456,8 @@ export const en = {
 			skip: 'Skip',
 			endSong: 'End song',
 			endSongAria: 'End your song early',
-			lockedAria: (label: string, host: string) => `${label}: locked by ${host}. Ask ${host}`
+			lockedAria: (label: string, host: string) => `${label}: locked by ${host}. Ask ${host}`,
+			lockedAriaNoHost: (label: string) => `${label}: locked by the host`
 		},
 		sheet: {
 			title: 'Room',

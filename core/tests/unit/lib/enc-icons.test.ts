@@ -13,7 +13,10 @@ import { at } from '$test';
 import { iconRules } from '../../../config/eslint-icons.mjs';
 
 const DIR = at('src/lib/components/enc/icons');
-const SPRITE = readFileSync(at('tests/parity/design/prototypes/style-guide/index.html'), 'utf8');
+// DL-BLD-46: the set is the union of every signed-off sprite by id, the first definition winning in this order.
+const SPRITES = ['style-guide', 'app/client', 'app/admin', 'app/tv'].map((p) =>
+	readFileSync(at(`tests/parity/design/prototypes/${p}/index.html`), 'utf8')
+);
 
 const svelteLoader = (generate: 'server' | 'client') => ({
 	name: `svelte-${generate}`,
@@ -35,21 +38,21 @@ function elements(markup: string): El[] {
 	]);
 }
 
-const sprite = [...SPRITE.matchAll(/<symbol id="i-([a-z]+)"([^>]*)>([\s\S]*?)<\/symbol>/g)].map(
-	([, id, attrs, body]) => ({
-		id: id!,
-		attrs: elements(`<symbol${attrs}>`)[0]![1],
-		body: elements(body!)
-	})
-);
+const symbols = SPRITES.flatMap((s) => [...s.matchAll(/<symbol id="i-([a-z]+)"([^>]*)>([\s\S]*?)<\/symbol>/g)]);
+const first = symbols.filter((m, i) => symbols.findIndex((n) => n[1] === m[1]) === i);
+const sprite = first.map(([, id, attrs, body]) => ({
+	id: id!,
+	attrs: elements(`<symbol${attrs}>`)[0]![1],
+	body: elements(body!)
+}));
 const NAMES: Record<string, string> = { keyup: 'KeyUp', keydown: 'KeyDown' };
 const fileOf = (id: string) => `${NAMES[id] ?? id[0]!.toUpperCase() + id.slice(1)}.svelte`;
 const load = async (file: string) => (await import(resolve(DIR, file))).default as Component;
 
 describe('DS-20 icon set', () => {
-	test('one component per sprite symbol, no more and no fewer (DL-BLD-40: 37)', () => {
+	test('one component per sprite symbol, no more and no fewer (DL-BLD-46: 46)', () => {
 		const files = readdirSync(DIR).filter((f) => f !== 'Tube.svelte');
-		expect(sprite.length).toBe(37);
+		expect(sprite.length).toBe(46);
 		expect(files.sort()).toEqual(sprite.map((s) => fileOf(s.id)).sort());
 	});
 
