@@ -1,9 +1,7 @@
 <!-- G-27 and H-05 in the drawer's song card: NowCard wired to the party store. Reactions for everyone but the singers,
   one react op per tap; the singer's ripple; none of it when the room turned reactions off. The playback row (H-05):
   Pause/Resume, Restart and Skip as room capabilities with their toasts and Undo, End song on your own song behind
-  its confirm, the "Only the singer" rule, a locked control's sheet, and the compact card at The line.
-  shortcut: the locked sheet is the title and the sentence; C-24's Ask and plate are #2051's. A `locked` reject
-  shows the toast only; C-24 opening from it lands with #2051. -->
+  its confirm, the "Only the singer" rule, a locked control opening C-24's sheet, and the compact card at The line. -->
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -12,7 +10,6 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { myStatusOf, roomReactionOf } from '$lib/party/derive';
-	import type { LockView } from '$lib/party/types';
 	import type { RoomControl, RoomOp } from '$lib/contract';
 	import { ops } from '$lib/client/shell/session';
 	import { leaveDrawer } from '$lib/client/shell/history.svelte';
@@ -22,7 +19,9 @@
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { elapsedOf, nowViewOf, toFixOf } from '$lib/client/nowbar/from-party';
 	import type { Reaction } from '$lib/client/cheer/ReactionsAccordion.svelte';
-	import { capOf, cardCompact, opensInMin, skipActionOf } from './controls';
+	import { lockViewOf } from '$lib/client/host/lock';
+	import { openLocked } from '$lib/client/host/locked.svelte';
+	import { capOf, cardCompact, skipActionOf } from './controls';
 	import NowCard from './NowCard.svelte';
 
 	// One clock tick a second while visible, for the progress and the room's reaction window.
@@ -115,14 +114,8 @@
 			caps: party.me?.capabilities ?? {}
 		});
 
-	const host = $derived(party.room?.host ?? null);
-	const hostName = $derived((host && party.people.get(host.by.singerId)?.firstName) || t.singer.host);
 	// Without the host's row yet, the locked name reads "locked by the host" (DL-BLD-49).
-	const lock = $derived.by<LockView | null>(() => {
-		const by = host && party.personView(host.by.singerId);
-		if (!by) return null;
-		return host.away ? { by, away: { opensInMin: opensInMin(host.away, nowMs) ?? 1 } } : { by };
-	});
+	const lock = $derived(lockViewOf(party.room?.host ?? null, (id) => party.personView(id), nowMs));
 
 	function react(kind: Reaction) {
 		// D-06: one op per tap; the count is the server's, never bumped here.
@@ -155,9 +148,9 @@
 		else play({ op: 'play.pause' }, t.toast.paused, t.notice.pause({ by: myName }), { op: 'play.resume' });
 	}
 
-	// AR-08: both sheets load on the tap that opens them; event sheets, no history entry (AR-34).
+	// AR-08: End song's confirm loads on the tap that opens it; an event sheet, no history entry (AR-34). A locked
+	// control opens C-24's one sheet (PartyLocked).
 	const endSheet = lazySheet('end-song', () => import('$lib/components/enc/sheet/Confirm.svelte'));
-	const lockedSheet = lazySheet('locked', () => import('$lib/components/enc/sheet/ResponsiveSheet.svelte'));
 
 	let endOpen = $state(false);
 	function skip() {
@@ -183,13 +176,6 @@
 	async function endMine() {
 		if (party.now) ops()?.run({ op: 'play.end-mine', turnId: party.now.turnId });
 	}
-
-	// C-24 for a locked control: what is locked and by whom; a quiet host's locks lift in n minutes.
-	let lockedLabel = $state<string | null>(null);
-	const LABEL = { restart: t.room.playback.restart, pause: t.room.playback.pause, skip: t.room.playback.skip };
-	const lockedBody = $derived(
-		host?.away ? t.host.locked.quiet(hostName, opensInMin(host.away, nowMs) ?? 1) : t.host.locked.body(hostName)
-	);
 </script>
 
 <svelte:window bind:innerHeight={innerHeight} />
@@ -217,7 +203,7 @@
 			onrestart: restart,
 			ontogglepause: togglePause,
 			onskip: skip,
-			onlocked: (c) => void lockedSheet.load().then((s) => s && (lockedLabel = LABEL[c]))
+			onlocked: (c) => openLocked(c === 'skip' ? 'skip' : 'playback')
 		}}
 		onreact={react}
 		onfind={() => void goto(resolve('/search'))}
@@ -236,18 +222,6 @@
 		onconfirm={endMine}
 		oncancel={() => (endOpen = false)}
 	/>
-{/if}
-
-{#if lockedSheet.component}
-	<lockedSheet.component
-		open={lockedLabel !== null}
-		title={lockedLabel ? t.host.locked.title(lockedLabel) : ''}
-		size="auto"
-		onclose={() => (lockedLabel = null)}
-		data-region="locked"
-	>
-		<p>{lockedBody}</p>
-	</lockedSheet.component>
 {/if}
 
 <style>

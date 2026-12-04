@@ -1,0 +1,57 @@
+<!-- C-24 on the party: the one locked sheet, mounted in the (client) layout and opened by `openLocked(control)` from
+  any locked control or a refused op. Its module loads when first opened (AR-08). Ask {host} sends D-40's ask for
+  this control; a second ask inside 2 min is a 429 cooldown, shown as the same toast. -->
+<script lang="ts">
+	import type { RoomControl } from '$lib/contract';
+	import { t } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
+	import { api } from '$lib/party/api';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
+	import { lockViewOf } from './lock';
+	import { lockedSheet } from './locked.svelte';
+
+	const sheet = lazySheet('locked', () => import('./LockedSheet.svelte'));
+	const control = $derived(lockedSheet.control);
+	$effect(() => {
+		if (control) void sheet.load();
+	});
+
+	// The quiet host's minutes, re-read every 15 s while the sheet shows (C-24 §7).
+	let nowMs = $state(Date.now());
+	$effect(() => {
+		if (!control) return;
+		nowMs = Date.now();
+		const id = setInterval(() => (nowMs = Date.now()), 15_000);
+		return () => clearInterval(id);
+	});
+	const lock = $derived(lockViewOf(party.room?.host ?? null, (id) => party.personView(id), nowMs));
+	// The last control stays rendered while the sheet closes, so it can hand focus back to its opener (C-SHT-02).
+	let last = $state<RoomControl | null>(null);
+	$effect(() => {
+		if (control) last = control;
+	});
+	const locked = $derived(!!last && party.me?.capabilities[last] === 'locked');
+
+	const close = () => (lockedSheet.control = null);
+	async function ask(): Promise<void> {
+		const c = control;
+		if (!c || !lock) return;
+		close();
+		const res = await api.post('/api/room/host/ask', { control: c });
+		if (!res.ok && res.code !== 'cooldown') return void toast.fail(t.state.couldntSave);
+		const me = (party.me && party.people.get(party.me.singerId)?.firstName) || t.state.someone;
+		toast.info(t.toast.host.asked(lock.by.firstName, me, t.room.hostCard.what(c)));
+	}
+</script>
+
+{#if sheet.component && last}
+	<sheet.component
+		open={!!control}
+		control={last}
+		lock={lock}
+		locked={locked}
+		onask={() => void ask()}
+		onclose={close}
+	/>
+{/if}

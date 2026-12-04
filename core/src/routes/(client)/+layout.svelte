@@ -13,6 +13,7 @@
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
 	import PartyBecomeHost from '$lib/client/host/PartyBecomeHost.svelte';
 	import PartyTakeHost from '$lib/client/host/PartyTakeHost.svelte';
+	import PartyLocked from '$lib/client/host/PartyLocked.svelte';
 	import { untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { closeOverlay, closePanel, openDrawer, openSheetCold } from '$lib/client/shell/history.svelte';
@@ -117,6 +118,7 @@
 		{/if}
 		<PartyBecomeHost />
 		<PartyTakeHost />
+		<PartyLocked />
 		{#if cantMake.component && cantMakeOpen}<cantMake.component onclose={closeOverlay} />{/if}
 	{/if}
 	{#if reportSheet.component && reportId}

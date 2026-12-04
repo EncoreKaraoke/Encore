@@ -2377,8 +2377,9 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens. The old `(pho
 
 - **Online** (AR-21, AR-22): `run(op, { apply, message })` applies at once, sends `{ t: 'cmd', opId, op }` and is
   done on its `ack`. An ack with an `undo` token shows the Undo toast with `message`. A `reject` rolls back and toasts
-  the code in its own words: `locked` is C-24's sentence, naming the host, and an unknown code is "Couldn't save · Try
-  again". A send with no open socket rolls back at once.
+  the code in its own words: an unknown code is "Couldn't save · Try again". A `locked` reject on an op the sink can
+  name (`controlOfOp`) opens C-24's sheet for that control instead; any other `locked` toasts C-24's sentence. A send
+  with no open socket rolls back at once.
 - **Offline** (AR-23, AR-23c): only your own ops are kept: your Add, removing your own pick, and your playlist edits
   (`write(method, path, body)`, sent with `Idempotency-Key: <opId>`). They go in `localStorage` (`enc-ops`) with
   "Saved on this phone. Changes wait until you're back." Anything else returns null, since its control is disabled
@@ -2538,9 +2539,7 @@ The song card's playback row and the drawer's Room › row with its sheet, in `s
   Undo (`DELETE /api/room/night/end`).
 - **A toast over an open sheet** stays tappable: `BottomSheet` doesn't count a tap in the toaster as outside, and the
   toast takes pointer events under the modal.
-- shortcut: the locked sheet is the title and C-24's sentence; Ask and the plate are C-24's (#2051), as is opening
-  it from a `locked` reject (the toast says it). "One more song, then end" waits on H-09. /room and /room/host are
-  H-04's and C-23's screens. Buttons don't hold while an op is in flight.
+- shortcut: "One more song, then end" waits on H-09. Buttons don't hold while an op is in flight.
 
 ### The Room settings shell (C-04 §3.1)
 
@@ -2603,7 +2602,6 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
 - shortcut:
   - No Swap, Save or Let others go first (G-21), no Play next or Remove the person (H-07), and no invite banner
     (G-28).
-  - The locked note says why in a toast until C-24's sheet (#2051).
   - Focus does not move after a removal, and the wide panel is phase 5.
 
 ### Discover (G-05)
@@ -2691,8 +2689,7 @@ preview guard (ENC-DISC-107). The pure parts are `see-all.ts`.
 - **The rest is G-07's:** the top row, the chips (counted over the crate, replacing the URL entry), the rows and their
   tags (`see-all.ts`), the live row state and Back. The page asks again when it is shown after a minute away (crate
   edits aren't pushed). Add is G-05's.
-- shortcut: the locked button opens the locked toast until C-24's sheet exists; a row's body opens G-10 once it
-  exists; the tablet and wide layouts are phase 5.
+- shortcut: a row's body opens G-10 once it exists; the tablet and wide layouts are phase 5.
 
 ### All crates (G-09)
 
@@ -2790,6 +2787,30 @@ the split view on wide, the HOST badge in its `tag` slot); the switch order and 
   `host=me`, a state's locks and invite stay with this phone.
 - shortcut: the split view's area list has no Host row until C-01 (#2050) adds it, so on wide it lights Ready for
   tonight instead of Host.
+
+### C-24 Locked by the host
+
+A locked room control keeps its place with a lock (`party.me.capabilities`, never `locks[]`, AR-12), and tapping it
+opens one sheet: `openLocked(control)` (`client/host/locked.svelte.ts`), which `PartyLocked` in the `(client)` layout
+shows as `LockedSheet`.
+
+- **Where it opens from:** the playback row's Restart, Pause and Skip, the line's "{host}'s line" heading, the Room
+  sheet's End the night, and a crate's Edit crate. C-01 and the Room settings pages show the page plate instead
+  (`RoomShell`).
+- **The sheet:** "{Control} is locked", who locked it and, for a quiet host, the minutes until the locks lift (a 15 s
+  clock; `lockViewOf` in `client/host/lock.ts`). Ask {host} sends D-40's ask for that control, and OK closes it. If
+  the lock lifts while it shows, it reads "{Control} is open" with OK only.
+- **History:** an event sheet with no entry (AR-34). Back or Esc closes it, and focus goes back to the control.
+- **A refused op** (`reject locked`, a race) rolls back, then opens the sheet for its control (`controlOfOp`, the
+  ops sink's `locked`).
+- **On the host's phone**, an ask toasts "{name} asked about {what}." When the server lifts a quiet host's locks
+  (`notice.open`), guests get "{host}'s phone stayed quiet, so room controls are open again."
+  (`client/host/lock-toasts.ts`).
+- **Offline beats locked:** the control is disabled with the offline line, and the lock glyph goes.
+- shortcut:
+  - The ⋯ menus still leave out locked items, rather than listing them with "Locked" (C-ROW-04). They wait for the
+    row menus in flight in G-21 and G-13.
+  - The C-01 hub's End the night keeps its own sheet, without Ask, until the room pages settle.
 
 ### C-25 Become host?
 
