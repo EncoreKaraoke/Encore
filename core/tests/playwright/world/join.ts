@@ -12,8 +12,15 @@ export function returningData(code: string): Record<string, unknown> {
 	return { code, opId: randomUUID(), returning: true };
 }
 
-/** Join the active room over HTTP as `name`: the singer's id and the `encore_singer` cookie as a browser sends it. */
-export async function joinOverHttp(baseURL: string, name: string, slot = 1): Promise<{ id: string; cookie: string }> {
+/** Join the active room over HTTP as `name`: the singer's id and the `encore_singer` cookie as a browser sends it.
+ *  Then Start the party (D-39), as the room's first guest would on H-03: a box on the new screens holds every song
+ *  until someone does. `start: false` leaves the party unstarted. */
+export async function joinOverHttp(
+	baseURL: string,
+	name: string,
+	slot = 1,
+	{ start = true }: { start?: boolean } = {}
+): Promise<{ id: string; cookie: string }> {
 	const r = await fetch(`${baseURL}/api/join`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
@@ -21,7 +28,15 @@ export async function joinOverHttp(baseURL: string, name: string, slot = 1): Pro
 	});
 	if (!r.ok) throw new Error(`join failed for ${name}: ${r.status} ${await r.text()}`);
 	const body = (await r.json()) as { data: { me: { singerId: string } } };
-	return { id: body.data.me.singerId, cookie: (r.headers.get('set-cookie') ?? '').split(';')[0]! };
+	const cookie = (r.headers.get('set-cookie') ?? '').split(';')[0]!;
+	if (start) await startParty(baseURL, cookie);
+	return { id: body.data.me.singerId, cookie };
+}
+
+/** `POST /api/room/start` as this singer. Once a night: after the first, the answer is `409 stale`, which is fine. */
+export async function startParty(baseURL: string, cookie: string): Promise<void> {
+	const r = await fetch(`${baseURL}/api/room/start`, { method: 'POST', headers: { cookie } });
+	if (!r.ok && r.status !== 409) throw new Error(`Start the party failed: ${r.status} ${await r.text()}`);
 }
 
 /** The active room's join code, read from the QR address `/tv` serves (`…/?room=CODE`). */

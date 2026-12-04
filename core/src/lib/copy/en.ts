@@ -638,6 +638,7 @@ export const en = {
 			playAgain: 'No, play it again',
 			ask: (who: string) => `Ask ${who}`,
 			asked: (who: string, at: string) => ` Asked ${who} at ${at}.`,
+			askedAnon: (at: string) => ` Asked the box's admin at ${at}.`,
 			hiddenMine: 'Hidden on your phone. ',
 			skippedLine: (not: string) => `Skipped for tonight. ${not}`,
 			lastChecked: (at: string) => ` Last checked ${at}.`,
@@ -647,6 +648,23 @@ export const en = {
 			hideMine: 'Hide on my phone',
 			showAgain: 'Show it again',
 			open: (area: string) => `Open ${area}`
+		},
+		/** The box's admin by name when one is known (D-14, DL-BLD-57). */
+		adminWho: (first: string | undefined) => (first ? `${first}, the box's admin` : "the box's admin"),
+		// H-03 / H-04: the next step above the checks
+		next: {
+			toFix: (n: number) => `Ready for tonight: ${n} to fix`,
+			blockedReason: { before: 'The TV and ', after: ' must be ready before guests can come in.' },
+			startAnyway: 'Start the party anyway',
+			anywayReason: 'The TV and joining are ready, so guests can come in. The rest can wait.',
+			start: 'Start the party',
+			startReason: 'Every check is ready. The TV will show the join QR.',
+			starting: 'Starting…'
+		},
+		checks: {
+			heading: 'Ready for tonight',
+			subBefore: 'Only the TV and joining must be ready',
+			readyFold: (n: number) => `${n} ready`
 		}
 	},
 
@@ -1104,6 +1122,7 @@ export const en = {
 			hiddenMine: "Hidden on your phone. It's still not ready for the room.",
 			asked: (who: string, whose: string) => `Asked ${who}. It shows on ${whose} Admin home.`
 		},
+		party: { started: "The party's on. The TV shows the join QR." },
 		night: { picFailed: "Couldn't save the picture · Try again" }
 	},
 

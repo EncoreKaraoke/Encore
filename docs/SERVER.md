@@ -1848,9 +1848,11 @@ D-39 on D-23 (H-03 Start the party, H-09 End the night, S-07 Party's over;
   the night's window is `410 room_ended`. `RoomView.started` is `started_at !== null`. Before it, nothing goes on
   stage (`HubDeps.stageHeld`), so the TV stays on `attract`, and every playback op is refused `starting` with
   `detail.reason: not-started` (retryable, ruling R24). Afterwards the first turn starts under the normal rules.
-  The close clears `started_at`, so the next party waits for its own Start. shortcut: the hold is off
-  (`HOLD_UNTIL_STARTED`, every room counts as started, as before D-39) until H-03, the setup checklist whose button
-  calls this route, since no screen can start a party before then; H-03 turns it on.
+  The close clears `started_at`, so the next party waits for its own Start. The hold (`holdUntilStarted()`) is on
+  only on a box running the new screens (`ENCORE_PREVIEW_UI=1`, or a dev build), whose H-03 has the Start the party
+  button. shortcut: the old phone screens have no Start, so on any other box every room counts as started, as before
+  D-39; the phone switch PRs make the hold always on. Probes start the party right after each join (the world's
+  `startParty` option; H-03's own probe turns it off).
 - **End now.** `POST /api/room/night/end { when?: 'now' | 'after-next' }` (absent is `now`) →
   `ApiOk<EndNightResult>`, under the `night` room control (`401 not_joined`, `403 locked`). End now answers
   `{ when: 'now', at, undoUntil, by }`. It writes `rooms.ended_at` with `rooms.ended_by_*`, so a restart inside the

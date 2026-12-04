@@ -90,7 +90,11 @@ export const test = base.extend<{
 	demoLibrary: SeedTrack[];
 	madeSongs: number;
 	youtubeSongs: string[];
+	startParty: boolean;
 }>({
+	/** Each phone that joins presses Start the party (D-39) right after, as H-03 does, so a box on the new screens
+	 *  plays as it did before the hold. H-03's own probe sets it false to see the party unstarted. */
+	startParty: [true, { option: true }],
 	/**
 	 * Extra environment for this file's core, e.g.
 	 * `test.use({ coreEnv: { ENCORE_PUBLIC_ORIGIN: 'http://192.168.1.20:3000' } })`.
@@ -115,7 +119,7 @@ export const test = base.extend<{
 		await use(world.baseURL);
 	},
 
-	world: async ({ browser, coreEnv, demoLibrary, madeSongs, youtubeSongs }, use, testInfo) => {
+	world: async ({ browser, coreEnv, demoLibrary, madeSongs, youtubeSongs, startParty }, use, testInfo) => {
 		const mediaDir = mkdtempSync(join(tmpdir(), 'enc-media-'));
 		// BEFORE core boots: indexing the library is a boot pass, so a file written afterwards is not in it.
 		seedDemoLibrary(mediaDir, demoLibrary);
@@ -169,6 +173,10 @@ export const test = base.extend<{
 			// DOCK, not for a URL change. The path never changes. The dock and not the strip inside it: a virgin
 			// room has nothing queued, so the strip does not render and a wait on it would never resolve.
 			await page.locator(SEL.dock).waitFor({ state: 'attached' });
+			if (startParty) {
+				const res = await page.request.post('/api/room/start');
+				expect([200, 409], `POST /api/room/start after ${name} joined\n\n${core.log()}`).toContain(res.status());
+			}
 		};
 
 		await use({

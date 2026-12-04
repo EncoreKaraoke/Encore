@@ -63,6 +63,13 @@ class Device {
 		this.hiddenChecks = { [nightId]: [...ids, id] };
 		this.#save({ hiddenChecks: this.hiddenChecks });
 	}
+	/** "Show it again" (H-04 §6). */
+	showCheck(nightId: string, id: CheckId) {
+		const ids = this.hiddenChecks[nightId] ?? [];
+		if (!ids.includes(id)) return;
+		this.hiddenChecks = { [nightId]: ids.filter((x) => x !== id) };
+		this.#save({ hiddenChecks: this.hiddenChecks });
+	}
 	isHidden(nightId: string, id: CheckId): boolean {
 		return this.hiddenChecks[nightId]?.includes(id) ?? false;
 	}

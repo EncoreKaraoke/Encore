@@ -1,0 +1,77 @@
+// Ready for tonight (H-03, H-04): the wire `Check` (03 D-13) as C12's `CheckView`, the six the phone lists in their
+// order, what still needs fixing on this phone, and which next step H-03 shows. Pure, so unit-tested.
+import { HARD_CHECKS, type Check } from '$lib/contract';
+import type { CheckView } from '$lib/party/types';
+import { t } from '$lib/copy';
+
+/** H-04 §3: the phone's order; `screens` is the admin's and the TV's, never listed here (G18 → D-13). */
+export const CHECK_ORDER = ['tv', 'sound', 'join', 'make', 'space', 'test'] as const;
+
+/** 24 h, the phone's clock ("21:40"). */
+export function hhmm(iso: string): string {
+	const d = new Date(iso);
+	return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+export interface CheckContext {
+	/** On this phone's "Hide on my phone" list for tonight. */
+	hiddenMine: (id: Check['id']) => boolean;
+	tvDown: boolean;
+	offline: boolean;
+	/** First name of whoever asked (`askedAdmin.by`). */
+	nameOf: (singerId: string) => string;
+	boxAdmin?: string;
+}
+
+/** H-04 §4 `toView`: the server's base line, then what this phone adds, in the spec's order. */
+export function toView(c: Check, x: CheckContext): CheckView {
+	const p = t.room.check;
+	const notReady = c.state === 'not-ready';
+	const mine = notReady && x.hiddenMine(c.id);
+	let line = c.hiddenForRoom ? p.skippedLine(c.line) : c.line;
+	if (c.id === 'tv' && x.tvDown) line = p.tv.down;
+	if (c.askedAdmin && notReady)
+		line += c.askedAdmin.admin
+			? p.asked(c.askedAdmin.admin, hhmm(c.askedAdmin.at))
+			: p.askedAnon(hhmm(c.askedAdmin.at));
+	if (mine) line = p.hiddenMine + line;
+	if (x.offline) line += p.lastChecked(hhmm(c.lastChecked));
+	const details = c.box && notReady ? p.boxJob(t.room.adminWho(x.boxAdmin)) : c.details;
+	return {
+		id: c.id,
+		// H-04 §4: the phone's own name for the check (the wire's `name` is its copy key).
+		name: c.id === 'screens' ? c.name : p[c.id].name,
+		state: c.id === 'tv' && x.tvDown ? 'not-ready' : c.state,
+		line,
+		...(details && { details }),
+		...(c.fix && { fix: c.fix }),
+		...(c.askedAdmin && { askedAdmin: { by: x.nameOf(c.askedAdmin.by.singerId), at: hhmm(c.askedAdmin.at) } }),
+		...(c.hiddenForRoom ? { hiddenFor: 'room' as const } : mine ? { hiddenFor: 'me' as const } : {}),
+		lastChecked: hhmm(c.lastChecked)
+	};
+}
+
+/** The six, in order; a check the server hasn't sent yet is left out rather than guessed. */
+export function listed(checks: readonly Check[]): Check[] {
+	return CHECK_ORDER.flatMap((id) => checks.find((c) => c.id === id) ?? []);
+}
+
+/** Still to fix on this phone: not Ready, not skipped for tonight, not hidden here (C-01 §7). */
+export const toFix = (views: readonly CheckView[]): CheckView[] =>
+	views.filter((v) => v.state !== 'ready' && !v.hiddenFor);
+
+/** Both hard checks Ready (`HARD_CHECKS`): guests can come in, so Start the party anyway is offered. */
+export const hardOk = (views: readonly CheckView[]): boolean =>
+	HARD_CHECKS.every((id) => views.find((v) => v.id === id)?.state === 'ready');
+
+/** H-04 §4: never a hard check; a box check for the host or an admin; any other for anyone. */
+export const canHideForRoom = (c: Pick<Check, 'id' | 'box'>, me: { isHost: boolean; isAdmin: boolean }): boolean =>
+	!(HARD_CHECKS as readonly string[]).includes(c.id) && (!c.box || me.isHost || me.isAdmin);
+
+/** H-03 §3: which next step shows before the party starts. */
+export type NextStep = { kind: 'blocked'; n: number } | { kind: 'soft'; n: number } | { kind: 'ready' };
+export function nextStep(views: readonly CheckView[]): NextStep {
+	const n = toFix(views).length;
+	if (n === 0) return { kind: 'ready' };
+	return hardOk(views) ? { kind: 'soft', n } : { kind: 'blocked', n };
+}
