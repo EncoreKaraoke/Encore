@@ -1,0 +1,225 @@
+// A singer's own op is acked at once: the frame holding their `queue:patch` (`causedBy` their op) leaves the server in
+// the same tick as the command, so a row they just moved does not stay locked for the 250 ms window (#2307). Every
+// other phone still batches. The real room and phone channels, served by Bun on a loopback port.
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Server } from 'bun';
+import { EMPTY_SONG_PROFILE, type Media, type ServerEvent } from '$lib/contract';
+import { COALESCE_MS } from '$lib/server/realtime/frame-coalescer';
+import type { HubDeps } from '$lib/server/realtime/hub';
+import { AuthoritativeState } from '$lib/server/state/store';
+import type { SocketData, Ws } from '$lib/server/ws/socket-data';
+
+// getApp() opens DATA_DIR: a temp one, never the checkout's ./data.
+const envBefore = { data: process.env.DATA_DIR };
+const dataDir = mkdtempSync(join(tmpdir(), 'enc-ack-'));
+process.env.DATA_DIR = dataDir;
+
+const { getApp } = await import('$lib/server/app');
+const { createTvChannel } = await import('$lib/server/ws/tv');
+const { createRoomChannel } = await import('$lib/server/ws/room');
+const { createPhoneChannel } = await import('$lib/server/ws/phone');
+const { handlePlayerCommand } = await import('$lib/server/realtime/player');
+
+type Frame = { t?: string; opId?: string; rev?: number; legacy?: ServerEvent[] };
+interface Phone {
+	client: WebSocket;
+	frames: { at: number; f: Frame }[];
+	server?: Ws;
+	/** What the server's socket sent, stamped as it sent it. */
+	sent: number[];
+}
+
+let server: Server<SocketData>;
+let room: ReturnType<typeof createRoomChannel>;
+let phone: ReturnType<typeof createPhoneChannel>;
+let singers: Record<'ana' | 'ben', { id: string; sessionToken: string }>;
+const phones: Partial<Record<'ana' | 'ben', Phone>> = {};
+
+const media = (id: string): Media => ({
+	id,
+	source: 'youtube',
+	sourceRef: 'x',
+	title: id,
+	durationSec: 100,
+	stemStatus: 'ready',
+	lyricsStatus: 'ready',
+	instrumentalRef: `derived/stems/${id}-instrumental.flac`,
+	songProfile: EMPTY_SONG_PROFILE
+});
+
+async function connect(who: 'ana' | 'ben'): Promise<Phone> {
+	const p: Phone = { client: new WebSocket(`ws://127.0.0.1:${server.port}/ws?as=${who}`), frames: [], sent: [] };
+	phones[who] = p;
+	p.client.onmessage = (m) => p.frames.push({ at: performance.now(), f: JSON.parse(String(m.data)) as Frame });
+	await new Promise<void>((resolve, reject) => {
+		p.client.onopen = () => resolve();
+		p.client.onerror = () => reject(new Error(`${who}'s socket did not open`));
+	});
+	p.client.send(JSON.stringify({ t: 'hello' }));
+	return p;
+}
+
+beforeAll(async () => {
+	const app = getApp();
+	const tv = createTvChannel(app);
+	room = createRoomChannel(app, tv);
+	phone = createPhoneChannel(app, room);
+	singers = {
+		ana: app.singers.create('Ana', 1, app.now(), app.activeRoomId),
+		ben: app.singers.create('Ben', 2, app.now(), app.activeRoomId)
+	};
+	server = Bun.serve<SocketData>({
+		port: 0,
+		hostname: '127.0.0.1',
+		fetch(req, srv) {
+			const who = new URL(req.url).searchParams.get('as') as 'ana' | 'ben';
+			const data: SocketData = {
+				role: 'phone',
+				singerId: singers[who].id,
+				sessionToken: singers[who].sessionToken,
+				roomId: app.activeRoomId
+			};
+			return srv.upgrade(req, { data }) ? undefined : new Response('no upgrade', { status: 400 });
+		},
+		websocket: {
+			open(ws: Ws) {
+				room.open(ws);
+				room.join(ws);
+				room.present(ws);
+				const p = Object.values(phones).find((x) => x && !x.server);
+				if (p) {
+					p.server = ws;
+					// Stamp every send on the server side: "within one tick" is judged where the frame leaves.
+					const send = ws.send.bind(ws);
+					ws.send = ((data: string) => (p.sent.push(performance.now()), send(data))) as typeof ws.send;
+				}
+			},
+			message(ws: Ws, raw) {
+				room.envelope(ws, JSON.parse(String(raw)), room.depsFor(ws));
+			},
+			close(ws: Ws) {
+				room.close(ws);
+			}
+		}
+	});
+	room.bind(server);
+	await connect('ana');
+	await connect('ben');
+});
+
+afterAll(() => {
+	for (const p of Object.values(phones)) p?.client.close();
+	void server?.stop(true);
+	if (envBefore.data === undefined) delete process.env.DATA_DIR;
+	else process.env.DATA_DIR = envBefore.data;
+	rmSync(dataDir, { recursive: true, force: true });
+});
+
+const acked = (f: Frame, op: string) =>
+	(f.legacy ?? []).some((e) => e.type === 'queue:patch' && e.patch.causedBy === op);
+
+test('the sender’s ack leaves in the same tick as its command; the other phone still waits its window', async () => {
+	const ana = phones.ana!;
+	const ben = phones.ben!;
+	// Ben's song already on stage, so Ana's add moves the line only: a stage change is a `playback` delta, which every
+	// socket sends at once anyway.
+	const state = new AuthoritativeState();
+	state.hydrate(
+		[{ id: 'e0', singerId: singers.ben.id, mediaId: 'm1', status: 'queued', rotationSeq: 0, addedAt: 0 }],
+		null
+	);
+	const deps: HubDeps = {
+		...room.depsFor(ana.server!),
+		state,
+		mediaById: new Map([['m1', media('m1')]]),
+		prepareAdd: undefined,
+		onEntryAdded: undefined,
+		recordAdd: undefined
+	};
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	expect(state.playback.currentEntryId).toBe('e0');
+	await Bun.sleep(COALESCE_MS + 150); // past any window the joins and the start opened
+	const sentBefore = ana.sent.length;
+	const t0 = performance.now();
+	phone.message(
+		ana.server!,
+		{
+			type: 'queue:command',
+			command: {
+				clientOpId: 'op-ana-1',
+				op: {
+					op: 'line.add',
+					entry: { id: 'e1', singerId: singers.ana.id, mediaId: 'm1', status: 'queued', rotationSeq: 1, addedAt: 1 }
+				}
+			}
+		},
+		deps
+	);
+	// Synchronously, before any timer or microtask: Ana's frame is already on her socket.
+	expect(ana.sent.length).toBeGreaterThan(sentBefore);
+
+	const deadline = Date.now() + 2_000;
+	while (!ana.frames.some((x) => acked(x.f, 'op-ana-1')) || !ben.frames.some((x) => acked(x.f, 'op-ana-1'))) {
+		if (Date.now() > deadline) throw new Error('both phones never heard the patch');
+		await Bun.sleep(5);
+	}
+	const anaAt = ana.frames.find((x) => acked(x.f, 'op-ana-1'))!.at - t0;
+	const benAt = ben.frames.find((x) => acked(x.f, 'op-ana-1'))!.at - t0;
+	expect(anaAt).toBeLessThan(COALESCE_MS / 2);
+	// Ben still batches: his frame waits the window (a little timer slack allowed).
+	expect(benAt).toBeGreaterThanOrEqual(COALESCE_MS - 20);
+});
+
+test('D-01 cmd: the sender gets the delta frame, then the ack, in the same tick; the other phone gets nothing yet', async () => {
+	const ana = phones.ana!;
+	const ben = phones.ben!;
+	// Ben sings; Ana, Ben and Ana's second wait. Ana moves her second to the front: a line change, no stage change.
+	const state = new AuthoritativeState();
+	const waiting = (id: string, who: 'ana' | 'ben', seq: number) => ({
+		id,
+		singerId: singers[who].id,
+		mediaId: 'm1',
+		status: 'queued' as const,
+		rotationSeq: seq,
+		addedAt: seq
+	});
+	state.hydrate(
+		[waiting('d0', 'ben', 0), waiting('d1', 'ana', 1), waiting('d2', 'ben', 2), waiting('d3', 'ana', 3)],
+		null
+	);
+	const deps: HubDeps = {
+		...room.depsFor(ana.server!),
+		state,
+		mediaById: new Map([['m1', media('m1')]]),
+		prepareAdd: undefined,
+		onEntryAdded: undefined,
+		recordAdd: undefined
+	};
+	handlePlayerCommand({ cmd: 'play' }, deps);
+	expect(state.playback.currentEntryId).toBe('d0');
+	await Bun.sleep(COALESCE_MS + 150); // past any window the start opened
+	const [anaSent, benSent, anaSeen] = [ana.sent.length, ben.sent.length, ana.frames.length];
+	room.envelope(
+		ana.server!,
+		{ t: 'cmd', opId: 'op-ana-move', op: { op: 'line.move', turnId: 'd3', toIndex: 0 } },
+		deps
+	);
+	// Synchronously: Ana's frame and her ack have both left; Ben's frame still waits its window.
+	expect(ana.sent.length - anaSent).toBeGreaterThanOrEqual(2);
+	expect(ben.sent.length).toBe(benSent);
+
+	const deadline = Date.now() + 2_000;
+	const mine = () => ana.frames.slice(anaSeen).map((x) => x.f);
+	while (!mine().some((f) => f.t === 'ack' && f.opId === 'op-ana-move')) {
+		if (Date.now() > deadline) throw new Error('Ana never got her ack');
+		await Bun.sleep(5);
+	}
+	const ack = mine().findIndex((f) => f.t === 'ack' && f.opId === 'op-ana-move');
+	// The frame that holds the move (up to the ack's rev) lands before the ack unlocks the row.
+	const delta = mine().findIndex((f) => f.t === 'delta' && f.rev === mine()[ack]!.rev && acked(f, 'op-ana-move'));
+	expect(delta).toBeGreaterThanOrEqual(0);
+	expect(delta).toBeLessThan(ack);
+});
