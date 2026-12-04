@@ -4,6 +4,7 @@
 // docs/FRONTEND.md#route-groups.
 import { beforeNavigate, goto, pushState, replaceState } from '$app/navigation';
 import { page } from '$app/state';
+import { closeNewest } from '$lib/components/enc/sheet/back-hold';
 
 // These wrap SvelteKit's navigation for the screens: a caller passes a path it already resolved, and the drawer's
 // `/now` and `/line` are shallow URLs with no route yet, so resolve() cannot type them (G-18's switch PR adds both).
@@ -29,13 +30,12 @@ export function closeOverlay(): void {
 	if (page.state.drawer || page.state.sheet) history.back();
 }
 
-/** AR-34: call from the component that hosts a confirm or event sheet. While `isOpen()`, Back closes it in place and
- *  the URL stays, because it never had an entry of its own. shortcut: only a Back within the app can be held; on a
- *  page opened cold, with nothing of the app's under it, Back leaves as the browser does. */
-export function closeOnBack(isOpen: () => boolean, close: () => void): void {
+/** AR-34: the layout's sheet host, called once by the shell. While a confirm or event sheet shows (it holds Back
+ *  itself, `holdBack`), Back closes the newest in place and the URL stays, because it never had an entry of its own.
+ *  shortcut: only a Back within the app can be held; on a page opened cold, with nothing of the app's under it, Back
+ *  leaves as the browser does. */
+export function useSheetHost(): void {
 	beforeNavigate((nav) => {
-		if (nav.type !== 'popstate' || !isOpen()) return;
-		nav.cancel();
-		close();
+		if (nav.type === 'popstate' && closeNewest()) nav.cancel();
 	});
 }

@@ -2259,8 +2259,10 @@ replaces its stand-in and drops the guard for its routes, and G-05's moves Disco
   so Back never reaches it (AR-30).
 - `openSheet` pushes a sheet's shallow entry, and `swapSheet` replaces the open one (AR-32).
 - `openDrawer(at)` pushes `/now` or `/line` (AR-33). `closeOverlay()` takes the entry back.
-- A confirm or event sheet is no entry at all. Its host calls `closeOnBack(isOpen, close)`, so Back closes it and the URL
-  stays (AR-34). Only a Back within the app can be held: on a page opened cold, Back leaves as the browser does.
+- A confirm or event sheet is no entry at all. It holds Back itself while it shows (`holdBack`, `Confirm` does), and
+  the shell's sheet host (`useSheetHost`, in `EncShell`) cancels that Back and closes the newest one, so the URL stays
+  (AR-34). Screens register nothing. Only a Back within the app can be held: on a page opened cold, Back leaves as the
+  browser does.
 
 `lazySheet` loads a sheet's module with `load()` (a confirm) or `open(path)` (a sheet with an entry).
 
