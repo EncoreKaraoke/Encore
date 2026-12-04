@@ -284,10 +284,11 @@ export class NightLog {
 	/** Delete me: every turn of the person, on any phone, their opt-out, and the record of whom they cheered (the
 	 *  counts on others' turns stay: a number, no one's data). */
 	forgetPerson(personId: string, singerIds: string[]): void {
+		const keys = [personId, ...singerIds];
+		// The song on now's cheer too, or recording that turn would write it back.
+		for (const t of this.#tally.values()) for (const k of keys) t.cheerers.delete(k);
 		this.#db.transaction((tx) => {
-			tx.delete(performanceCheers)
-				.where(inArray(performanceCheers.personKey, [personId, ...singerIds]))
-				.run();
+			tx.delete(performanceCheers).where(inArray(performanceCheers.personKey, keys)).run();
 			this.#drop(
 				tx,
 				singerIds.length

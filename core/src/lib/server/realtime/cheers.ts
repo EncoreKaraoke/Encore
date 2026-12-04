@@ -27,7 +27,8 @@ export const EMPTY_CHEERS: Cheers = { people: 0, cheering: [], recent: [] };
 export interface ReactContext {
 	/** From the session at upgrade, never from the frame. */
 	actorSingerId: string | undefined;
-	/** The turn on stage and its singers, or null when nothing is on. */
+	/** The turn on stage and its singers, or null when nothing is on. A paused song is still on stage: the old phone
+	 *  keeps its Cheer key live through a pause, so refusing it would drop its taps unseen. */
 	onStage: { turnId: string; singerIds: string[] } | null;
 	/** `room.settings.tvOnScreen.cheers` (today's `tvReactions`). */
 	enabled: boolean;

@@ -48,6 +48,18 @@ test('a turn sung again on Try again counts someone who cheered both times once'
 	expect(cheers()).toBe(2);
 });
 
+test('Delete me during a song: the turn, recorded after, keeps no row of theirs and does not count them', () => {
+	const { db, log, cheers } = setup();
+	log.cheered('e1', 'maya-person', T0);
+	log.cheered('e1', 'maya', T0);
+	log.cheered('e1', 'jo', T0);
+	log.forgetPerson('maya-person', ['maya']);
+	log.record(turn(), log.take('e1'));
+	const keys = db.select().from(performanceCheers).all();
+	expect(keys.map((r) => r.personKey)).toEqual(['jo']);
+	expect(cheers()).toBe(1);
+});
+
 test("deleting a performance deletes who cheered it; Delete me deletes whom you cheered, not others' counts", () => {
 	const { db, log, cheers, rows } = setup();
 	log.cheered('e1', 'maya', T0);

@@ -609,8 +609,8 @@ queue and playback state was actually lost.
   `tv:tonight`, `tv:chime`) bump nothing and are not in the ring.
 - **Reactions (D-06, `realtime/cheers.ts`).** A `react` cmd names the turn on stage and one of the five kinds
   (`clap`, `love`, `fire`, `star`, `again`); any other kind is `bad_request` at the guard. It is refused `not_joined`
-  without a singer, `forbidden` when nothing is on, the room turned reactions off (`tvReactions`) or the sender sings
-  that turn, and `stale` for a turn no longer on stage. After 5 accepted taps inside 3 s one person rests for 2 s
+  without a singer, `forbidden` when nothing is on (a paused song is on: the old phone cheers through a pause), the
+  room turned reactions off (`tvReactions`) or the sender sings that turn, and `stale` for a turn no longer on stage. After 5 accepted taps inside 3 s one person rests for 2 s
   (`cooldown`). An accepted tap is acked and broadcast: every socket's `cheers` delta (coalesced) carries the turn's
   count in **people**, capped at the people here who are not singing, the 2 newest cheerers' first names, and the
   newest 8 bursts. A person is their kept person id, else their singer id, so a second phone adds nothing. The old
