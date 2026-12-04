@@ -77,9 +77,10 @@ export const en = {
 			by: (name: string, me: string) => `${name} ended the night. Thanks for singing, ${me}.`,
 			byNoSongs: (name: string) => `${name} ended the night. Thanks for coming.`,
 			youSang: (titles: string, cheered?: number) =>
-				cheered ? `You sang ${titles} · ${cheered} cheered` : `You sang ${titles}`,
+				cheered ? `You sang ${titles} · ${people(cheered)} cheered` : `You sang ${titles}`,
 			cheeredOn: 'You cheered everyone on',
-			loudest: (title: string, n: number) => `Loudest: ${title} · ${people(n)}`,
+			// In parts: the title is bold (S-07 §3).
+			loudest: (n: number) => ({ lead: 'Loudest: ', tail: ` · ${people(n)}` }),
 			savedLine: (nightLine: string) =>
 				`${nightLine}. The TV is playing the highlights, and every phone has its own night.`,
 			keep: 'Keep my songs',

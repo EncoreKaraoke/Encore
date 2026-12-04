@@ -65,6 +65,11 @@ export const STATES = {
 	loading: 'loading',
 	/** S-08: `/removed` as the removed phone sees it, with the host (else Alex) as who did it. */
 	removed: 'removed',
+	/** S-07: the night ended a moment ago by the host (else Alex), Undo still open; kept, this phone kept; by-me, this
+	 *  phone ended it (Night saved). */
+	ended: 'ended',
+	'ended-kept': 'ended-kept',
+	'ended-by-me': 'ended-by-me',
 	/** G-03: `/join/{code}` as a phone the preview recognises (Sam, slot 2): Welcome back. */
 	returning: 'returning',
 	/** S-06: `/you` with the Leave confirm open; the page opens it on load, so the room is unchanged. */

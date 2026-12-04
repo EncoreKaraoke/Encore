@@ -34,13 +34,13 @@ interface Pending {
 	staged: Set<string>;
 }
 
-const pendingOf = new WeakMap<object, Pending>();
+// On the app, under a global key: a build loads this file twice (the routes' bundle and server.ts's ws/room.ts), and
+// a module-level map gave each its own copy, so the sockets never heard an end the route had made.
+const PENDING = Symbol.for('encore.nightEnd');
 
 function pending(app: App): Pending {
-	let p = pendingOf.get(app);
-	if (!p)
-		pendingOf.set(app, (p = { at: app.rooms.endedAt(app.activeRoomId), paused: false, gen: 0, staged: new Set() }));
-	return p;
+	const holder = app as App & { [PENDING]?: Pending };
+	return (holder[PENDING] ??= { at: app.rooms.endedAt(app.activeRoomId), paused: false, gen: 0, staged: new Set() });
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();

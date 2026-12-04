@@ -3156,6 +3156,28 @@ in the page's place, at the requested URL. There's no Now bar or drawer, and no 
   answers anything. The socket's `{ t: 'error', code: 'starting' }` on `hello` (AT-11) isn't handled yet, because
   the server never sends it.
 
+### Party's over (S-07)
+
+`/ended` (`(moment)`) says who ended the night, thanks you, shows your night inline (`EndFacts`: what you sang or
+"You cheered everyone on", the night line, the loudest song) and offers Keep my songs with a See your night link. Kept,
+See your night is the button. The phone that ended it reads Night saved, with the night line and End now's Undo for the
+minute. The words come from `endedCopy` (`src/lib/client/moment/ended.ts`); every number is the server's recap (D-17).
+
+- **Getting there:** `room.ended` takes the phone to `/ended` from any page of either group, replacing that entry
+  (`useNightEnded`, mounted by `EncShell`). A page opened after the end stays put (See your night on `/you`) unless
+  it is a room page. Inside the window the guard (AR-31) sends every room route to `/ended`, and Back to a room page
+  stays on `/ended` (a redirect on Back would leave the room page's URL in the bar), so Back can't reopen the party.
+- **The source:** the live room while End the night's window is open; otherwise the night record from the page's
+  load (`endedViewOf`, the same view as `GET /api/room/ended`). The guard lets `/ended` render after the close for a
+  night you were in, and sends it home otherwise.
+- **Undo:** the ender's Undo sends `DELETE /api/room/night/end`, then goes home with "The party's back on. The line is
+  kept." When the live end goes away on any other phone, the page asks `/api/room/ended`: a night record means the
+  window closed and the page stays; none means someone undid it, so it goes home with the same toast.
+- **Dev fixtures:** `?state=ended` (the host, else Alex, ended it a moment ago), `ended-kept` and `ended-by-me`. At
+  `finale` the fixture also fills `MeView.tonight` from the same songs as its recap.
+- shortcut: See your night is G-34's `/you/nights/tonight`, which until it ships lands on S-03. A cold load knows no
+  name of yours, so with no live room it reads "Thanks for coming".
+
 ### Removed from the room (S-08)
 
 `/removed` (`(moment)`) says who took you out of the room, that your songs left the line and your playlists stayed,
