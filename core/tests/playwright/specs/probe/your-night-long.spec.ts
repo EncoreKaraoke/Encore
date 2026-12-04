@@ -5,6 +5,7 @@ import { test, expect } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, transportTap } from '../../world/actors';
+import { rawReact } from '../../world/reactions';
 import { serverPlayback } from './audio-probe-support';
 import type { Page, TestInfo } from '@playwright/test';
 import type { World } from '../../world/fixtures';
@@ -49,18 +50,7 @@ async function readyId(world: World, phone: Page, match: string): Promise<string
 
 const current = async (world: World) => (await serverPlayback(world.baseURL)).state.currentEntryId;
 
-const cheer = (page: Page) =>
-	page.evaluate(
-		() =>
-			new Promise<void>((resolve, reject) => {
-				const ws = new WebSocket(`ws://${location.host}/ws`);
-				ws.onopen = () => {
-					ws.send(JSON.stringify({ type: 'room:react', kind: 'clap' }));
-					setTimeout(() => (ws.close(), resolve()), 200);
-				};
-				ws.onerror = () => reject(new Error('raw socket failed'));
-			})
-	);
+const cheer = (page: Page) => rawReact(page);
 
 async function shot(page: Page, testInfo: TestInfo, name: string) {
 	await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));

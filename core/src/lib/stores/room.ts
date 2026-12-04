@@ -30,6 +30,7 @@ import { onDeckHeldNote } from '$lib/phrasing/turn-phrasing';
 import { nextPlayableEntryId, waitingTurns, type MakerVerdicts } from '$lib/readiness';
 import { activeScars, clearScar, recordScar } from '$lib/stores/process-scars';
 import { RECONNECT_BACKOFF_MS, WsClient } from '$lib/ws/client';
+import { legacyReact } from '$lib/ws/legacy-adapter';
 
 /** The channel this browser's tabs tell each other on when a join or a leave lands. */
 const SESSION_CHANNEL = 'encore-session';
@@ -593,9 +594,10 @@ export class RoomLink {
 		return this.#ws?.send({ type: 'player:command', command }) ?? false;
 	}
 
-	/** A cheer for whoever is singing. Fire-and-forget like a player command; the server rate-limits it silently. */
+	/** A cheer for whoever is singing. Fire-and-forget: the old phone ignores the `ack` or `reject` (cooldown). */
 	react(kind: ReactionKind): void {
-		this.#ws?.send({ type: 'room:react', kind });
+		const turnId = this.playback.currentEntryId;
+		if (turnId) this.#ws?.send(legacyReact(turnId, kind));
 	}
 
 	#onServerEvent(e: ServerEvent): void {

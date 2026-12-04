@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d93d9d80-bc8e-4f78-a375-33de62857daf",
+  "id": "7e6cf502-2f4c-462b-82be-bc1c88ec5e86",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -1070,6 +1070,45 @@
           "value": "\"people\".\"slot\" BETWEEN 1 AND 10"
         }
       }
+    },
+    "performance_cheers": {
+      "name": "performance_cheers",
+      "columns": {
+        "performance_id": {
+          "name": "performance_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "person_key": {
+          "name": "person_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "at": {
+          "name": "at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "performance_cheers_performance_id_person_key_pk": {
+          "columns": [
+            "performance_id",
+            "person_key"
+          ],
+          "name": "performance_cheers_performance_id_person_key_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "performances": {
       "name": "performances",

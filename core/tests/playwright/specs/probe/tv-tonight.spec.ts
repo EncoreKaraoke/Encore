@@ -4,6 +4,7 @@
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady, transportTap } from '../../world/actors';
+import { rawReact } from '../../world/reactions';
 import { serverPlayback } from './audio-probe-support';
 import type { Page, TestInfo } from '@playwright/test';
 import type { World } from '../../world/fixtures';
@@ -35,18 +36,7 @@ async function retitle(world: World, host: Page, query: string, title: string, a
 
 const current = async (world: World) => (await serverPlayback(world.baseURL)).state.currentEntryId;
 
-const cheer = (page: Page) =>
-	page.evaluate(
-		() =>
-			new Promise<void>((resolve, reject) => {
-				const ws = new WebSocket(`ws://${location.host}/ws`);
-				ws.onopen = () => {
-					ws.send(JSON.stringify({ type: 'room:react', kind: 'clap' }));
-					setTimeout(() => (ws.close(), resolve()), 200);
-				};
-				ws.onerror = () => reject(new Error('raw socket failed'));
-			})
-	);
+const cheer = (page: Page) => rawReact(page);
 
 /** One turn, start to skip, with `cheers` claps from `fan` while it plays. */
 async function turn(world: World, singer: Page, query: string, fan?: Page, cheers = 0) {
@@ -190,7 +180,8 @@ test('the host shows the night: totals, the first song, who sang and the last so
 		const slide = tv.getByTestId('tv-tonight');
 		const texts: string[] = [];
 		await expect(slide).toHaveAttribute('data-slide', 'totals');
-		await expect(tv.getByTestId('tonight-totals').locator('li')).toHaveText(['2 songs', '2 singers', '5 cheers']);
+		// Cheers count people (D-06): Maya's three claps for Theo are one cheer, Theo's two for Maya another.
+		await expect(tv.getByTestId('tonight-totals').locator('li')).toHaveText(['2 songs', '2 singers', '2 cheers']);
 		await expect(slide.locator('header i')).toHaveCount(4);
 		texts.push(await slide.innerText());
 		await frames(tv, testInfo, 'tonight-totals');

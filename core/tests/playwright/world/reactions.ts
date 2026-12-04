@@ -34,6 +34,30 @@ async function queue(page: Page, query: string): Promise<void> {
 	await page.locator(SEL.addTurn).first().click();
 }
 
+/** D-06's `react` cmd on a NEW socket from this page, so it carries the page's own session cookie, for the turn the
+ *  socket's snapshot names on stage (none: nothing is sent). Resolves once the server answered it. */
+export async function rawReact(page: Page, kind = 'clap'): Promise<void> {
+	await page.evaluate(
+		(kind) =>
+			new Promise<void>((resolve, reject) => {
+				const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+				const done = () => (ws.close(), resolve());
+				ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
+				ws.onmessage = (m) => {
+					const f = JSON.parse(String(m.data));
+					if (f.t === 'snapshot') {
+						const turnId = f.room?.now?.turnId;
+						if (!turnId) return done();
+						ws.send(JSON.stringify({ t: 'cmd', opId: crypto.randomUUID(), op: { op: 'react', turnId, kind } }));
+					}
+					if (f.t === 'ack' || f.t === 'reject') done();
+				};
+				ws.onerror = () => reject(new Error('raw socket failed'));
+			}),
+		kind
+	);
+}
+
 /** Every `room:reacted` this page's sockets receive, from the next socket it opens. */
 function recordReacted(page: Page): string[] {
 	const got: string[] = [];

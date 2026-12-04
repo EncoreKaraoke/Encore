@@ -4,7 +4,14 @@
 // See docs/SERVER.md#the-socket-protocol.
 
 // Relative, not `$lib`: the server loads this file at runtime for the slot shim below.
-import { PALETTE_STOPS, nearestPaletteStop, paletteStopAt, type ServerEvent, type Slot } from '../contract';
+import {
+	PALETTE_STOPS,
+	nearestPaletteStop,
+	paletteStopAt,
+	type ReactionKind,
+	type ServerEvent,
+	type Slot
+} from '../contract';
 import { singerSlots as SINGER_SLOTS } from '../design/tokens';
 import type { ClientFrame, ServerFrame } from '$lib/contract/socket';
 import type { LegacyFrame } from './legacy-frame';
@@ -73,4 +80,10 @@ export function legacySlotColor(slot: Slot): string {
 export function slotOfLegacyColor(hex: string): Slot {
 	const index = PALETTE_STOPS.indexOf(nearestPaletteStop(hex));
 	return ((Math.round(index / SLOT_STEP) % SINGER_SLOTS) + 1) as Slot;
+}
+
+// shim: legacy-adapter — the old phone's cheer as D-06's `react` cmd (its `room:react` frame is gone). The Room
+// switch PR sends it from PartyClient instead.
+export function legacyReact(turnId: string, kind: ReactionKind): ClientFrame {
+	return { t: 'cmd', opId: crypto.randomUUID(), op: { op: 'react', turnId, kind } };
 }

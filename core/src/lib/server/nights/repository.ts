@@ -1,8 +1,8 @@
 // Your night: each singer's own turns, grouped into nights, for their recap. See docs/SERVER.md#your-night.
 
-import { and, desc, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { nightOptOuts, nights, performances } from '../db/schema';
+import { nightOptOuts, nights, performanceCheers, performances } from '../db/schema';
 import { ulid } from '../../contract';
 
 /** A room's night ends after this long with no turn; the next turn starts a new one. */
@@ -28,8 +28,11 @@ export interface Turn {
 
 export interface TurnCounts {
 	keyChanges: number;
-	cheers: number;
+	/** Who cheered, by person key (person id once kept, else singer id), with when they first did (D-06). */
+	cheerers: Map<string, number>;
 }
+
+const noCounts = (): TurnCounts => ({ keyChanges: 0, cheerers: new Map() });
 
 /** Whose history a read or delete covers: tonight's singer, and their kept person when the device proves it. */
 export interface HistoryOwner {
@@ -67,7 +70,7 @@ export class NightLog {
 		if (!t) {
 			// Only the turn on stage counts, so one that left another way (removed, its song deleted) goes here.
 			this.#tally.clear();
-			this.#tally.set(entryId, (t = { keyChanges: 0, cheers: 0 }));
+			this.#tally.set(entryId, (t = noCounts()));
 		}
 		return t;
 	}
@@ -76,13 +79,15 @@ export class NightLog {
 		this.#counts(entryId).keyChanges++;
 	}
 
-	cheered(entryId: string): void {
-		this.#counts(entryId).cheers++;
+	/** One person's cheer: a second from the same person adds nothing (D-06 counts people). */
+	cheered(entryId: string, personKey: string, at: number): void {
+		const { cheerers } = this.#counts(entryId);
+		if (!cheerers.has(personKey)) cheerers.set(personKey, at);
 	}
 
 	/** A turn's counts, taken the moment it ends. */
 	take(entryId: string): TurnCounts {
-		const counts = this.#tally.get(entryId) ?? { keyChanges: 0, cheers: 0 };
+		const counts = this.#tally.get(entryId) ?? noCounts();
 		this.#tally.delete(entryId);
 		return counts;
 	}
@@ -110,8 +115,9 @@ export class NightLog {
 					.values({ id: nightId, roomId: turn.roomId, startedAt: turn.startedAt, endedAt: turn.endedAt })
 					.run();
 			}
-			const row = { ...turn, ...counts, nightId };
-			tx.insert(performances)
+			const row = { ...turn, keyChanges: counts.keyChanges, nightId };
+			const { id } = tx
+				.insert(performances)
 				.values({ id: ulid(turn.endedAt), ...row })
 				.onConflictDoUpdate({
 					target: performances.entryId,
@@ -120,11 +126,20 @@ export class NightLog {
 						end: row.end,
 						keyShift: row.keyShift,
 						guideLevel: row.guideLevel,
-						keyChanges: sql`${performances.keyChanges} + ${row.keyChanges}`,
-						cheers: sql`${performances.cheers} + ${row.cheers}`
+						keyChanges: sql`${performances.keyChanges} + ${row.keyChanges}`
 					}
 				})
-				.run();
+				.returning({ id: performances.id })
+				.get()!;
+			// A turn sung again on Try again keeps its row, so someone who cheered both times is still one person.
+			const cheers = [...counts.cheerers].map(([personKey, at]) => ({ performanceId: id, personKey, at }));
+			if (cheers.length) tx.insert(performanceCheers).values(cheers).onConflictDoNothing().run();
+			const { people } = tx
+				.select({ people: sql<number>`count(*)` })
+				.from(performanceCheers)
+				.where(eq(performanceCheers.performanceId, id))
+				.get()!;
+			tx.update(performances).set({ cheers: people }).where(eq(performances.id, id)).run();
 		});
 	}
 
@@ -240,9 +255,21 @@ export class NightLog {
 		return this.#db.select().from(performances).where(inArray(performances.entryId, entryIds)).all();
 	}
 
+	/** Deletes the performances `where` picks and who cheered them. Returns how many performances went. */
+	#drop(tx: Pick<DB, 'delete'>, where: SQL | undefined): number {
+		const ids = tx
+			.delete(performances)
+			.where(where)
+			.returning({ id: performances.id })
+			.all()
+			.map((r) => r.id);
+		if (ids.length) tx.delete(performanceCheers).where(inArray(performanceCheers.performanceId, ids)).run();
+		return ids.length;
+	}
+
 	/** Delete my history: every row the owner can read. Returns how many went. */
 	deleteFor(owner: HistoryOwner): number {
-		return this.#db.delete(performances).where(this.#owns(owner)).returning({ id: performances.id }).all().length;
+		return this.#db.transaction((tx) => this.#drop(tx, this.#owns(owner)));
 	}
 
 	/** Keep me: tonight's turns so far become the person's, and so does "Don't keep my nights". */
@@ -254,16 +281,19 @@ export class NightLog {
 		});
 	}
 
-	/** Delete me: every turn of the person, on any phone, and their opt-out with them. */
+	/** Delete me: every turn of the person, on any phone, their opt-out, and the record of whom they cheered (the
+	 *  counts on others' turns stay: a number, no one's data). */
 	forgetPerson(personId: string, singerIds: string[]): void {
 		this.#db.transaction((tx) => {
-			tx.delete(performances)
-				.where(
-					singerIds.length
-						? or(eq(performances.personId, personId), inArray(performances.singerId, singerIds))
-						: eq(performances.personId, personId)
-				)
+			tx.delete(performanceCheers)
+				.where(inArray(performanceCheers.personKey, [personId, ...singerIds]))
 				.run();
+			this.#drop(
+				tx,
+				singerIds.length
+					? or(eq(performances.personId, personId), inArray(performances.singerId, singerIds))
+					: eq(performances.personId, personId)
+			);
 			tx.delete(nightOptOuts).where(eq(nightOptOuts.subjectId, personId)).run();
 		});
 	}
@@ -287,10 +317,8 @@ export class NightLog {
 	 *  streak counts the room's nights, and deleting an emptied one would join the two around it. Opt-outs stay too. */
 	sweepGuests(now: number): number {
 		const cutoff = now - GUEST_NIGHTS_RETENTION_MS;
-		return this.#db
-			.delete(performances)
-			.where(and(isNull(performances.personId), lte(performances.endedAt, cutoff)))
-			.returning({ id: performances.id })
-			.all().length;
+		return this.#db.transaction((tx) =>
+			this.#drop(tx, and(isNull(performances.personId), lte(performances.endedAt, cutoff)))
+		);
 	}
 }

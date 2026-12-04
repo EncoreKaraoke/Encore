@@ -92,7 +92,7 @@ test("a TV's first visit, with no service worker and an empty cache, draws the f
 		// One tap of each tray kind, a beat apart, so each kind's FIRST disc is the one measured.
 		const fan = fans[0]!;
 		await fan.locator(SEL.npCheerKey).click();
-		for (const label of ['Clap', 'Fire', 'Laugh', 'Love it']) {
+		for (const label of ['Clap', 'Love', 'On fire', 'Star']) {
 			await fan.locator(`${SEL.npCheer}[aria-label="${label}"]`).click();
 			await fresh.waitForTimeout(1_000);
 		}
@@ -119,7 +119,7 @@ test('with no network, a phone still has every reaction picture from the service
 		return keys
 			.flat()
 			.map((r) => r.url)
-			.filter((u) => /\/assets\/(clap|fire|laugh|heart)\.[\w-]+\.svg$/.test(u));
+			.filter((u) => /\/assets\/(clap|fire|heart|sparkles)\.[\w-]+\.svg$/.test(u));
 	});
 	expect(urls, 'the four pictures are precached').toHaveLength(4);
 	await goOffline(phone);

@@ -64,7 +64,7 @@ function singAt(
 			keyShift: 0,
 			guideLevel: null
 		},
-		{ keyChanges: 0, cheers: 0 }
+		{ keyChanges: 0, cheerers: new Map() }
 	);
 }
 /** One turn in the night that `day` falls in: a day apart is always a new night. */

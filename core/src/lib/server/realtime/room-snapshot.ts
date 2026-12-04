@@ -6,6 +6,7 @@
 import { isPlayable, type Media, type PlaybackState, type QueueEntry, type ServerEvent } from '../../contract';
 import { ROOM_CONTROLS, type RoomControl } from '../../contract/roles';
 import type {
+	Cheers,
 	MeView,
 	Now,
 	Person,
@@ -29,6 +30,8 @@ export interface RoomFacts {
 	tvOnline: boolean;
 	/** Wall clock, ms: the anchor for `Now.positionSec`. */
 	now: number;
+	/** The song on now's cheers, counted in people (D-06, `realtime/cheers.ts`). */
+	cheers: Cheers;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -77,7 +80,7 @@ function settingsOf(room: Sync['settings']): RoomSettings {
 		tvLyrics: { style: 'fill', size: 'big', font: 'sign', caps: 'as', lines: '1', nudge: 0 },
 		tvBehind: 'beat',
 		tvDimLate: false,
-		tvOnScreen: { progress: true, next: 'end', cheers: true, qr: 'between', code: true }
+		tvOnScreen: { progress: true, next: 'end', cheers: r?.tvReactions ?? true, qr: 'between', code: true }
 	};
 }
 
@@ -203,8 +206,7 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 		turns,
 		now,
 		songs: [...songs.values()].filter((s) => named.has(s.id)),
-		// shortcut: cheers counted in people are D-06 (ENC-API-030).
-		cheers: { people: 0, cheering: [], recent: [] },
+		cheers: facts.cheers,
 		tv: { status: tv },
 		// shortcut: the recap is D-17 (ENC-API-055).
 		recap: EMPTY_RECAP

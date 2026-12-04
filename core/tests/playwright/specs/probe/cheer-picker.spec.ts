@@ -33,7 +33,7 @@ test('More opens every reaction; a tap reaches the TV and draws there; ✕ and E
 		await expect(fan.locator('.cheers'), 'the sheet takes the tray’s place').toHaveCount(0);
 		const names = await sheet.locator('.cheer').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
 		expect(names).toEqual(REACTIONS.map((r) => r.label));
-		// Every picture drew: the four bundled ones and the twelve that load on first use.
+		// Every picture drew: the tray's four bundled ones and Again!, which loads on first use.
 		await expect.poll(() => sheet.locator('.cheer img').count(), { timeout: 10_000 }).toBe(REACTIONS.length);
 		for (const width of [390, 320]) {
 			await fan.setViewportSize({ width, height: 844 });
@@ -42,9 +42,9 @@ test('More opens every reaction; a tap reaches the TV and draws there; ✕ and E
 		}
 
 		// A sheet-only kind reaches the TV as itself, and the TV draws its picture.
-		await sheet.getByRole('button', { name: 'Party', exact: true }).click();
-		await expect.poll(() => frames.tv.some((f) => f.includes('"kind":"party"'))).toBe(true);
-		await expect(tv.locator(`${SEL.tvReaction} img`).first()).toHaveAttribute('src', /party/, { timeout: 10_000 });
+		await sheet.getByRole('button', { name: 'Again!', exact: true }).click();
+		await expect.poll(() => frames.tv.some((f) => f.includes('"kind":"again"'))).toBe(true);
+		await expect(tv.locator(`${SEL.tvReaction} img`).first()).toHaveAttribute('src', /raise/, { timeout: 10_000 });
 		await expect(sheet, 'the sheet stays for another tap').toBeVisible();
 
 		await sheet.getByRole('button', { name: 'Close' }).click();

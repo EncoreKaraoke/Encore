@@ -1,6 +1,6 @@
 // The write-behind durability layer: the hot path reads in-memory authoritative state, hydrated on boot and persisted async. See docs/SERVER.md#schema-and-migrations.
 
-import { sqliteTable, text, integer, real, uniqueIndex, index, check } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real, uniqueIndex, index, check, primaryKey } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 
 export const rooms = sqliteTable(
@@ -438,7 +438,8 @@ export const nights = sqliteTable(
 	(t) => ({ byRoom: index('nights_room_idx').on(t.roomId, t.endedAt) })
 );
 
-// One finished, skipped or failed turn, for that singer's own recap. Never who cheered. See docs/SERVER.md#your-night.
+// One finished, skipped or failed turn, for that singer's own recap. `cheers` counts people (D-06): the rows of
+// `performance_cheers` for it. See docs/SERVER.md#your-night.
 export const performances = sqliteTable(
 	'performances',
 	{
@@ -465,6 +466,19 @@ export const performances = sqliteTable(
 		byNight: index('performances_night_idx').on(t.nightId),
 		byEnded: index('performances_ended_idx').on(t.endedAt)
 	})
+);
+
+// Who cheered a performance, once each (D-06): the dedupe behind `performances.cheers`. `person_key` is the person's
+// id once kept, else their singer id. Read by nobody but that count. NightLog deletes a performance's rows with it,
+// and Delete me the cheerer's.
+export const performanceCheers = sqliteTable(
+	'performance_cheers',
+	{
+		performanceId: text('performance_id').notNull(),
+		personKey: text('person_key').notNull(),
+		at: integer('at').notNull()
+	},
+	(t) => ({ pk: primaryKey({ columns: [t.performanceId, t.personKey] }) })
 );
 
 // "Don't keep my nights": a singer id, or a person id once kept. Its own table, so no roster projection can carry it.

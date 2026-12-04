@@ -1,10 +1,10 @@
 /*
  * ROOM REACTIONS, end to end on the real core: what the server sends to whom, and where the TV draws it.
  *
- * WIRING (server.ts itself, not a copy): every phone's and the TV's WebSocket frames are recorded. A fan's raw
- * `room:react` must reach the TV as `room:reacted` (the positive control that makes the rest mean something);
- * no phone may ever receive one; the singer's own raw frame, and a fan's after the room switched reactions off,
- * must reach nobody.
+ * WIRING (server.ts itself, not a copy): every phone's and the TV's WebSocket frames are recorded. A fan's `react`
+ * cmd (D-06) must reach the old TV as `room:reacted` (the positive control that makes the rest mean something);
+ * no phone may ever receive one; the singer's own cmd, and a fan's after the room switched reactions off, must
+ * reach nobody.
  *
  * GEOMETRY (#1467): discs float up behind the lyrics, so they may cross a lyric row or the chrome, but only UNDER
  * it. While phones burst, every sample reads what the layout engine resolved: each disc as drawn (its sway
@@ -15,7 +15,8 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { goOffline } from '../../world/actors';
-import { burst, countMounts, mounted, putRoom, stage } from '../../world/reactions';
+import { burst, countMounts, mounted, putRoom, rawReact, stage } from '../../world/reactions';
+import { COOLDOWN_TAPS } from '$lib/server/realtime/cheers';
 import { MAX_LYRICS_SCALE_PCT } from '$lib/contract';
 import { TAP } from '../gate/measured-design-register';
 import type { Page } from '@playwright/test';
@@ -46,22 +47,6 @@ interface Sample {
 	safeY: number;
 	vw: number;
 	vh: number;
-}
-
-/** A raw `room:react` on a NEW socket from this page, so it carries the page's own session cookie. */
-async function rawReact(page: Page, kind = 'clap'): Promise<void> {
-	await page.evaluate(
-		(kind) =>
-			new Promise<void>((resolve, reject) => {
-				const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-				ws.onopen = () => {
-					ws.send(JSON.stringify({ type: 'room:react', kind }));
-					setTimeout(() => (ws.close(), resolve()), 200);
-				};
-				ws.onerror = () => reject(new Error('raw socket failed'));
-			}),
-		kind
-	);
 }
 
 /** Every disc and every box it must stay clear of, in one round trip so they describe one frame. */
@@ -151,7 +136,7 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 }) => {
 	const { worker, star, fans, tv, frames } = await stage(world, 1);
 	try {
-		// Positive control: a fan's REAL taps — the Cheer key, then one reaction — send exactly one room:react, and it
+		// Positive control: a fan's REAL taps — the Cheer key, then one reaction — send exactly one `react`, and it
 		// reaches the TV. Pointer clicks, so Playwright's actionability check refuses a button hit-testing cannot reach.
 		const fan = fans[0];
 		await fan.locator(SEL.npCheerKey).click({ timeout: 5_000 });
@@ -215,9 +200,9 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 		// its slot so the strip does not shift (dock-cls.spec.ts), with no button left to find or tap.
 		await expect(star.locator(SEL.npCheerKey)).toHaveAttribute('inert');
 		await expect(star.locator(SEL.npCheerKey)).toHaveCSS('visibility', 'hidden');
-		await rawReact(star, 'heart');
+		await rawReact(star, 'love');
 		await tv.waitForTimeout(SETTLE_MS);
-		expect(frames.tv.length, "the singer's own room:react reached the TV").toBe(1);
+		expect(frames.tv.length, "the singer's own react reached the TV").toBe(1);
 		expect(await mounted(tv)).toBe(1);
 
 		// "Reactions on TV" off: the server drops a fan's frame, so the TV's socket hears nothing.
@@ -227,7 +212,7 @@ test('the server sends a reaction to the TV only, and refuses the singer and a r
 		// An open tray closes with the setting, and the key rests in its slot.
 		await expect(fan.locator(SEL.npCheers)).toHaveCount(0);
 		await expect(fan.locator(SEL.npCheerKey)).toHaveAttribute('inert');
-		await tv.waitForTimeout(1_000); // a full bucket again, so only the setting can refuse it
+		await tv.waitForTimeout(1_000); // no cooldown left, so only the setting can refuse it
 		await rawReact(fans[0], 'clap');
 		await tv.waitForTimeout(SETTLE_MS);
 		expect(frames.tv.length, 'a reaction reached the TV with "Reactions on TV" off').toBe(1);
@@ -267,10 +252,10 @@ test('bursts rise inside the safe area, under the lyrics and the TV chrome, at 7
 			expect(peakOf(samples), `${label}: more on screen than the release spacing allows`).toBeLessThanOrEqual(
 				ON_SCREEN_BOUND
 			);
-			// 9 taps each inside one tick: the bucket lets 3 through per phone, plus at most one refill each.
+			// 9 taps each inside one tick: the cooldown lets COOLDOWN_TAPS through per phone (D-06).
 			const n = (await mounted(tv)) - before;
-			expect(n, `${label}: ${n} discs mounted — the per-singer rate limit did not hold`).toBeLessThanOrEqual(
-				2 * (3 + 1)
+			expect(n, `${label}: ${n} discs mounted — the per-person cooldown did not hold`).toBeLessThanOrEqual(
+				2 * COOLDOWN_TAPS
 			);
 			expect(
 				samples.some((s) => s.chrome.some((ch) => ch.cls === 'lyric')),
@@ -449,7 +434,7 @@ test('a room of five bursting at once: the waiting line drops the oldest, the sc
 }) => {
 	const { worker, fans, tv } = await stage(world, 5);
 	try {
-		// 5 x 3 = 15 through the server's buckets; the TV's waiting line holds MAX_WAITING.
+		// 5 x COOLDOWN_TAPS through the server's cooldown; the TV's waiting line holds MAX_WAITING.
 		await burst(fans);
 		// Until the stream drains, not a fixed 8 s: each release waits on the last disc's animation start, which a
 		// starved TV runs late, so the full line can outlast any wall-clock window (#2221). A real drop still fails.
@@ -464,7 +449,7 @@ test('a room of five bursting at once: the waiting line drops the oldest, the sc
 		}
 		expect(peakOf(samples)).toBeLessThanOrEqual(ON_SCREEN_BOUND);
 		expect(n, 'the stream should deliver the full waiting line').toBeGreaterThanOrEqual(MAX_WAITING);
-		expect(n, 'the oldest waiting reactions should have dropped out').toBeLessThan(15);
+		expect(n, 'the oldest waiting reactions should have dropped out').toBeLessThan(5 * COOLDOWN_TAPS);
 	} finally {
 		await worker.stop();
 	}
