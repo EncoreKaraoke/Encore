@@ -3,6 +3,8 @@
 // downward fling over 0.5 px/ms. A snapping sheet (the drawer: 50 % and 88 %) settles on the nearest snap, and a
 // fling moves it one snap. The pull-up opens the drawer from the Now bar's pill.
 
+import { classifyDrag } from '../gesture';
+
 export const FLING_PX_PER_MS = 0.5;
 /** Upward travel before a pull-up shows the drawer (C-SHT-05). */
 export const PULL_START_PX = 6;
@@ -45,10 +47,15 @@ class Track {
 	#lastY = 0;
 	#lastT = 0;
 	velocity = 0;
+	/** Sideways travel from the start, for the shared classifier. */
+	dx = 0;
+	#startX = 0;
 
 	begin(e: PointerEvent): boolean {
 		if (e.pointerType === 'mouse' || this.#id !== null) return false;
 		this.#id = e.pointerId;
+		this.#startX = e.clientX;
+		this.dx = 0;
 		this.#startY = this.#lastY = e.clientY;
 		this.#lastT = e.timeStamp;
 		this.velocity = 0;
@@ -67,6 +74,7 @@ class Track {
 		if (dt > 0) this.velocity = (e.clientY - this.#lastY) / dt;
 		this.#lastY = e.clientY;
 		this.#lastT = e.timeStamp;
+		this.dx = e.clientX - this.#startX;
 		return e.clientY - this.#startY;
 	}
 
@@ -106,6 +114,12 @@ export class SheetDrag {
 	move = (e: PointerEvent): void => {
 		const dy = this.#track.step(e);
 		if (dy === null) return;
+		// The shared classifier (C-ROW-03): a sideways slide is not a drag of the sheet.
+		if (!this.dragging) {
+			const axis = classifyDrag(this.#track.dx, dy);
+			if (axis === 'x') void this.#track.end(e);
+			if (axis !== 'y') return;
+		}
 		const s = this.#snapping?.snaps() ?? [];
 		// Up only as far as the top snap; a sheet without snaps only moves down.
 		const top = ((s[this.#snapping?.index() ?? 0] ?? 0) - (s.at(-1) ?? 0)) * window.innerHeight;

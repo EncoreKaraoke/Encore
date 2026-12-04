@@ -1,0 +1,68 @@
+// C6's pure parts (02 C6, QA-15): the shared gesture classifier, the swipe release thresholds, and the grip's keyboard
+// reducer with its announcements.
+import { test, expect } from 'bun:test';
+import { classifyDrag, swipeRelease, OPEN_PX, REMOVE_PX } from '$lib/components/enc/gesture';
+import { dragTarget, reorderKey } from '$lib/components/enc/line-row/useReorder.svelte';
+
+test('C-ROW-03: a drag picks an axis only past a 10 px slop and at twice the other axis', () => {
+	expect(classifyDrag(9, 0)).toBeNull();
+	expect(classifyDrag(10, 0)).toBeNull();
+	expect(classifyDrag(-11, 0)).toBe('x');
+	expect(classifyDrag(-21, 10)).toBe('x');
+	expect(classifyDrag(-20, 10)).toBeNull();
+	expect(classifyDrag(5, 30)).toBe('y');
+	expect(classifyDrag(15, 15)).toBeNull();
+});
+
+test('C-ROW-03: a release opens past 44 px, removes past 60 % of the row, else snaps back', () => {
+	expect(OPEN_PX).toBe(44);
+	expect(REMOVE_PX).toBe(88);
+	expect(swipeRelease(43, 360)).toBe('close');
+	expect(swipeRelease(44, 360)).toBe('open');
+	expect(swipeRelease(215, 360)).toBe('open');
+	expect(swipeRelease(216, 360)).toBe('remove');
+	expect(swipeRelease(50, 0)).toBe('open');
+});
+
+test('C-ROW-02: Space picks up, arrows move and say where, Space or Enter drops, Escape puts it back', () => {
+	const title = 'Dancing Queen';
+	expect(reorderKey('ArrowDown', null, 1, 13, title)).toEqual({
+		kind: 'hint',
+		say: 'Press Space to pick up Dancing Queen first.'
+	});
+	const pick = reorderKey(' ', null, 1, 13, title);
+	expect(pick).toEqual({
+		kind: 'pick',
+		held: { from: 1, at: 1 },
+		say: 'Picked up Dancing Queen, 2nd of 13. Use the arrow keys to move it, Space to drop it, Escape to put it back.'
+	});
+	const down = reorderKey('ArrowDown', { from: 1, at: 1 }, 1, 13, title);
+	expect(down).toEqual({ kind: 'move', held: { from: 1, at: 2 }, say: 'Dancing Queen, 3rd of 13' });
+	expect(reorderKey('ArrowUp', { from: 1, at: 0 }, 1, 13, title)).toMatchObject({
+		held: { at: 0 },
+		say: "Dancing Queen, 1st of 13 It's at the top."
+	});
+	expect(reorderKey('ArrowDown', { from: 1, at: 12 }, 1, 13, title)).toMatchObject({
+		say: "Dancing Queen, 13th of 13 It's at the bottom."
+	});
+	expect(reorderKey('Enter', { from: 1, at: 3 }, 1, 13, title)).toEqual({
+		kind: 'drop',
+		to: 3,
+		say: 'Dropped Dancing Queen at 4th. Undo is in the message.'
+	});
+	expect(reorderKey(' ', { from: 1, at: 1 }, 1, 13, title)).toMatchObject({ kind: 'drop', to: 1 });
+	expect(reorderKey('Escape', { from: 1, at: 5 }, 1, 13, title)).toEqual({
+		kind: 'cancel',
+		say: 'Put back. Dancing Queen is 2nd again.'
+	});
+	expect(reorderKey('a', { from: 1, at: 1 }, 1, 13, title)).toEqual({ kind: 'none' });
+});
+
+test('C-ROW-01: a pointer drag lands by row height, clamped to the list', () => {
+	expect(dragTarget(2, 5, 0, 56)).toBe(2);
+	expect(dragTarget(2, 5, 30, 56)).toBe(3);
+	expect(dragTarget(2, 5, -27, 56)).toBe(2);
+	expect(dragTarget(2, 5, 500, 56)).toBe(4);
+	expect(dragTarget(2, 5, -500, 56)).toBe(0);
+	expect(dragTarget(2, 5, 100, 0)).toBe(2);
+});
