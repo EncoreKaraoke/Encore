@@ -8,6 +8,7 @@ import type { ErrorCode, Slot } from '../../contract';
 import type { JoinPreview, JoinRequest, JoinResult } from '../../contract/join';
 import type { EncoreApp } from '../app';
 import { AddressBucket } from '../people/accounts';
+import { isLoopbackAddress } from '../dev/fixture-route';
 import { readDevice, rotateDevice } from '../people/keep';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/repository';
 import { meViewOf } from '../realtime/room-snapshot';
@@ -62,6 +63,21 @@ function previewBucket(app: EncoreApp): AddressBucket {
 	let b = previewBuckets.get(app);
 	if (!b) previewBuckets.set(app, (b = new AddressBucket(PREVIEW_PER_MINUTE, 60_000 / PREVIEW_PER_MINUTE)));
 	return b;
+}
+
+// D-33, DL-BLD-35: joins per address, with the log-in's own bucket size and refill (`BUCKET_SIZE` tries, one back
+// every `BUCKET_REFILL_MS`), in a bucket of its own so a join burst never spends someone's log-in tries.
+const joinBuckets = new WeakMap<EncoreApp, AddressBucket>();
+
+/** Take one join try for this address: null to go ahead, or the `429 rate_limited` refusal with `Retry-After`. A
+ *  peer on this machine (loopback) is not limited: it can already read the database, and a phone never arrives as
+ *  loopback, over the LAN or through Docker's port mapping. That is also how the probe core's phones all join. */
+export function joinRateLimit(app: EncoreApp, address: string): JoinRefusal | null {
+	if (isLoopbackAddress(address)) return null;
+	let b = joinBuckets.get(app);
+	if (!b) joinBuckets.set(app, (b = new AddressBucket()));
+	if (b.take(address, app.now())) return null;
+	return { status: 429, code: 'rate_limited', retryAfter: b.retryAfter(address, app.now()) };
 }
 
 /** `GET /api/join/{code}`. `you` comes only from this request's cookies; nothing the client sends can produce it. */
@@ -152,8 +168,9 @@ function meOfSinger(app: EncoreApp, singer: { id: string; displayName: string; s
 export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req, address: string): Joined {
 	const caller = callerOf(body, cookies, address);
 	const seen = answered(app).get(body.opId);
-	// A different caller with the same opId is a fresh request; the first answer stays the first caller's.
-	if (seen && seen.caller === caller) {
+	// A different caller with the same opId is a fresh request; the first answer stays the first caller's. A phone
+	// already holding the answer's token (its Set-Cookie landed, its body was lost) is that caller: nothing leaks.
+	if (seen && (seen.caller === caller || cookies.get(SESSION_COOKIE) === seen.token)) {
 		// A retry after a lost response: a kept phone still holds the device token the first answer rotated away, and
 		// reading it inside its grace re-sends the current one, as the lost response would have.
 		if (body.returning) readDevice(app, cookies, req);

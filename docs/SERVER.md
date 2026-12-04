@@ -737,10 +737,19 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     makes no second singer. A kept phone's replay also re-reads its device cookie, so a retry after a lost response
     is re-sent the token that response rotated to (inside the rotation grace). Only the same caller gets the replay:
     the answer is bound to the address, the body and the session and device cookies the request carried. Any other
-    request with that `opId` is a fresh join and never gets the first answer's token.
-  - shortcut: the per-address limit on `POST /api/join` is ENC-API-150; `410 room_ended` waits for the night to have
-    an end (D-39). The QR still opens `/?room=CODE`, read by the old join screen; its switch to `/join/[code]` is the
-    G-01 screen PR.
+    request with that `opId` is a fresh join and never gets the first answer's token. A retry that already holds the
+    answer's session cookie (its `Set-Cookie` landed, its body was lost) is the same caller too.
+  - **Behind a reverse proxy, set `ADDRESS_HEADER`** (and `XFF_DEPTH`), as for the log-in's limit
+    ([Saved accounts](#saved-accounts), "Per address"); `ENCORE_TRUST_PROXY=1` covers only the forwarded host and scheme. Without it every
+    request shows the proxy's address, so the replay binding above and the per-address limits below weaken to one
+    shared address for every phone, and a proxy on this same machine makes every phone loopback, so unlimited.
+  - **Rate-limited per address** (ENC-API-150, DL-BLD-35): every `POST /api/join`, before its body is read, takes a
+    try from a bucket of the log-in's own size and refill (`AddressBucket()`: `BUCKET_SIZE` 10, one back every 6 s),
+    its own instance so a join burst spends no log-in tries. Past it, `429 rate_limited` with `Retry-After`; other
+    addresses are unaffected. A loopback peer is not limited: it is this machine, which can already read the
+    database, and phones never arrive as loopback (a Docker port mapping shows the bridge address).
+  - shortcut: `410 room_ended` waits for the night to have an end (D-39). The QR still opens `/?room=CODE`, read by the
+    old join screen; its switch to `/join/[code]` is the G-01 screen PR.
 - **A TV carries no singer, and its one cookie names a screen, not a room.** A `/tv` in a browser that also
   joined as a guest still has no viewer: the upgrade drops the session's singer for `role=tv`, so the TV's
   snapshot, deltas and old-UI events are the room's, and it never counts that guest as here (#2320). It binds its room from the
