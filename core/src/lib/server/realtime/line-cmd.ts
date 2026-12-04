@@ -113,13 +113,11 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 			const entries = deps.state.entries as QueueEntry[];
 			const held = heldOnDeck(entries, deps.mediaById, orderingOf(deps), deps.listAway?.() ?? []);
 			const behind = held && held.id !== op.turnId && held.singerId !== actor;
-			// `moveToIndex` counts the rows in the line in stored order, so the slot behind it is its index there plus one.
-			const at = behind
-				? storedOrder(entries)
-						.filter(inLine)
-						.findIndex((e) => e.id === held.id)
-				: -1;
-			const toIdx = at >= 0 ? { toIdx: at + 1 } : {};
+			// `moveToIndex` indexes the line in stored order after taking the turn out, so one ahead of it lands at `at`.
+			const line = behind ? storedOrder(entries).filter(inLine) : [];
+			const at = line.findIndex((e) => e.id === held?.id);
+			const from = line.findIndex((e) => e.id === op.turnId);
+			const toIdx = at >= 0 ? { toIdx: from >= 0 && from < at ? at : at + 1 } : {};
 			return { ok: true, op: { op: 'line.play-next', id: op.turnId, ...toIdx } };
 		}
 		case 'line.let-others-first': {
