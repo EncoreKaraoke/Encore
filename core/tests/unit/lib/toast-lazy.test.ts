@@ -31,3 +31,17 @@ test('nothing imports the toaster eagerly; the phone layout loads it by URL, onc
 	// A failed import() stays failed for that URL, so a retry must ask for a new one.
 	expect(layout).toContain('`${toasterUrl}?retry=${attempt}`');
 });
+
+test('#2305: the new screens load their own toaster chunk, never the old sonner wrapper', () => {
+	const enc = read('lib/components/enc/toast/EncToaster.svelte');
+	expect(enc).toContain("import toasterUrl from 'virtual:enc-toaster-url';");
+	expect(enc).not.toContain('components/ui/sonner');
+	expect(enc).not.toContain('virtual:toaster-url');
+	expect(enc).toContain('return whenToastNeeded(load);');
+	// The chunk re-exports sonner's Toaster and is reached only by URL.
+	expect(read('lib/components/enc/toast/toaster.ts')).toContain("export { Toaster } from 'svelte-sonner';");
+	const eager = sources.filter((p) => /import\s+(?!type\b)[^;]*from\s*['"][^'"]*enc\/toast\/toaster['"]/.test(read(p)));
+	expect(eager).toEqual([]);
+	const plugin = readFileSync(join(SRC, '../config/chunk-url-plugin.ts'), 'utf8');
+	expect(plugin).toContain("'virtual:enc-toaster-url': 'lib/components/enc/toast/toaster.ts'");
+});

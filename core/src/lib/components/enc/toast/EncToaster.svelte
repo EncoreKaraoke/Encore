@@ -1,12 +1,12 @@
-<!-- The new screens' Toaster (02 C9, C-TST-01): one at a time, 5 s, bottom-centre above the dock. It loads the toaster
-  chunk only when $lib/ui/toast says a toast is wanted, by URL as the phone layout does, so no first load ships
-  svelte-sonner (toast-lazy.test.ts). Never on /tv (AR-06). -->
+<!-- The new screens' Toaster (02 C9, C-TST-01): one at a time, 5 s, bottom-centre above the dock. It loads its own
+  toaster chunk (./toaster.ts, not the old sonner wrapper) only when $lib/ui/toast says a toast is wanted, by URL as
+  the phone layout does, so no first load ships svelte-sonner (toast-lazy.test.ts). Never on /tv (AR-06). -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import type { Toaster as ToasterComponent } from '$lib/components/ui/sonner';
+	import type { Toaster as ToasterComponent } from './toaster';
 	import { durations } from '$lib/design/tokens';
 	import { whenToastNeeded } from '$lib/ui/toast';
-	import toasterUrl from 'virtual:toaster-url';
+	import toasterUrl from 'virtual:enc-toaster-url';
 
 	let Toaster = $state<typeof ToasterComponent>();
 	onMount(() => {
@@ -22,12 +22,13 @@
 				() => void (loading = false)
 			);
 		};
-		whenToastNeeded(load);
+		return whenToastNeeded(load);
 	});
 </script>
 
 {#if Toaster}
 	<Toaster
+		theme="dark"
 		visibleToasts={1}
 		duration={durations.toast}
 		position="bottom-center"

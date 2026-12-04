@@ -4,6 +4,7 @@ import type { Plugin } from 'vite';
 /** Each virtual module is the URL of one lazy chunk, by its source path under `src/`. */
 const CHUNKS: Record<string, string> = {
 	'virtual:toaster-url': 'lib/components/ui/sonner/index.ts',
+	'virtual:enc-toaster-url': 'lib/components/enc/toast/toaster.ts',
 	'virtual:tv-tonight-url': 'lib/tv/TvTonight.svelte'
 };
 
