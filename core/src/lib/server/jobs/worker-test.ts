@@ -229,6 +229,8 @@ export class WorkerTests {
 		);
 		timer.unref?.();
 		run.current = { job, jobId, startedAt: this.#d.now(), timer };
+		// No artist or title: a fetch would otherwise guess one from "Encore test" and ask MusicBrainz about it.
+		const { artist: _a, track: _t, artistCredit: _c, ...params } = this.#d.params(job, run.media, jobId);
 		this.#d.toWorker(run.workerId, {
 			type: 'job:assign',
 			jobId,
@@ -237,7 +239,7 @@ export class WorkerTests {
 			jobType: job,
 			// Every step reads the sample itself, so one failed step does not fail the ones after it.
 			sourceUri: run.media.sourceRef,
-			params: this.#d.params(job, run.media, jobId)
+			params
 		});
 	}
 

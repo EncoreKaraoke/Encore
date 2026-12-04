@@ -130,6 +130,17 @@ test('B8: the align step re-times the bundled words as a pasted fix, asks no pro
 	expect(h.deleted).toContain(lyrics(align));
 });
 
+test('B8: no step carries an artist or title, so the fetch asks MusicBrainz nothing about "Encore test"', async () => {
+	const h = boot();
+	h.join('w1');
+	await run(h);
+	const assigns = h.sent.filter((c): c is Assign => c.type === 'job:assign');
+	expect(assigns.map((a) => a.jobType)).toEqual(['fetch', 'stems', 'align']);
+	for (const a of assigns) {
+		expect([a.params.artist, a.params.track, a.params.artistCredit]).toEqual([undefined, undefined, undefined]);
+	}
+});
+
 test('B8: a job type turned off, or one it cannot do, is not a step', async () => {
 	const h = boot();
 	h.join('w1', ['fetch', 'stems']);
