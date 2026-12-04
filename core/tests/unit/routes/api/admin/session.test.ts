@@ -10,6 +10,8 @@ import { SingerRepository } from '$lib/server/singers/repository';
 import { handle } from '$routes/../hooks.server';
 import { DELETE as signOut, GET as session, POST as signIn } from '$routes/api/admin/session/+server';
 import { DELETE as signOutAll } from '$routes/api/admin/sessions/+server';
+import { GET as getLink } from '$routes/api/admin/link/+server';
+import { POST as rotate } from '$routes/api/admin/key/rotate/+server';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-admin-door';
@@ -17,13 +19,14 @@ const ORIGIN = 'http://192.168.1.20:3000';
 const T0 = 1_700_000_000_000;
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 
-function installApp() {
+/** `minted` gives a key made at boot (no ENCORE_ADMIN_TOKEN), as D-30's link and rotate need. */
+function installApp(minted = false) {
 	const db = migratedDb();
 	const app = {
 		db,
 		people: new PeopleRepository(db),
 		singers: new SingerRepository(db),
-		hostKey: new HostKey(db, KEY),
+		hostKey: new HostKey(db, minted ? undefined : KEY),
 		now: () => T0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
@@ -177,4 +180,79 @@ test('D-03 an admin login is via "login": it passes the guard, and has no sessio
 	const res = await signOut(event('/api/admin/session', 'DELETE', cookies));
 	expect(res.status).toBe(409);
 	expect(await res.json()).toEqual({ ok: false, code: 'stale', retryable: false, detail: { via: 'login' } });
+});
+
+/** An admin login (no key session) on its own phone. */
+function adminLogin(app: ReturnType<typeof installApp>) {
+	const { person, token } = app.people.create('Owner', '#a796ff', T0);
+	app.people.setLogin(person.id, 'owner', '$argon2id$stub', T0);
+	app.people.setAdmin(person.id, true, T0);
+	return jar({ [DEVICE_COOKIE]: token });
+}
+
+test('D-30 GET /api/admin/link: the minted link and a masked one, never cached', async () => {
+	const app = installApp(true);
+	const cookies = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
+	const res = await getLink(event('/api/admin/link', 'GET', cookies));
+	expect(res.status).toBe(200);
+	expect(res.headers.get('cache-control')).toBe('no-store');
+	const { data } = (await res.json()) as { data: { link: string; masked: string } };
+	expect(data.link).toBe(`${ORIGIN}/admin#k=${app.hostKey.mintedKey()}`);
+	expect(data.masked).toBe(`${ORIGIN}/admin#k=••••••••`);
+	expect(data.masked).not.toContain(app.hostKey.mintedKey()!);
+});
+
+test('D-30 with ENCORE_ADMIN_TOKEN set, link says { fixed: true } and rotate is 409, changing nothing', async () => {
+	const app = installApp();
+	const mine = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
+	const other = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
+	const link = await getLink(event('/api/admin/link', 'GET', mine));
+	expect(link.headers.get('cache-control')).toBe('no-store');
+	expect(await link.json()).toEqual({ ok: true, data: { fixed: true } });
+	const res = await rotate(event('/api/admin/key/rotate', 'POST', mine, {}));
+	expect(res.status).toBe(409);
+	expect(await res.json()).toEqual({ ok: false, code: 'stale', retryable: false, detail: { fixed: 'true' } });
+	expect(app.hostKey.matches(KEY)).toBe(true);
+	expect(app.hostKey.isHost(other.get(ADMIN_COOKIE), T0)).toBe(true);
+});
+
+test('D-30 rotate keeps the caller in, signs out every other key session, leaves a login admin in (DL-OWN-08)', async () => {
+	const app = installApp(true);
+	const old = app.hostKey.mintedKey()!;
+	const mine = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
+	const other = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
+	const login = adminLogin(app);
+	const logged: string[] = [];
+	const log = console.log;
+	console.log = (line: string) => void logged.push(line);
+	let res: Response;
+	try {
+		res = await rotate(event('/api/admin/key/rotate', 'POST', mine, {}));
+	} finally {
+		console.log = log;
+	}
+	expect(res.status).toBe(200);
+	expect(await res.json()).toEqual({ ok: true, data: { rotated: true } });
+	expect(app.hostKey.isHost(mine.get(ADMIN_COOKIE), T0)).toBe(true);
+	expect(app.hostKey.isHost(other.get(ADMIN_COOKIE), T0)).toBe(false);
+	expect((await (await session(event('/api/admin/session', 'GET', login))).json()).data).toEqual({
+		signedIn: true,
+		via: 'login'
+	});
+	// The old link stops working; the new one is in the log, once.
+	expect((await signIn(event('/api/admin/session', 'POST', jar(), { key: old }))).status).toBe(401);
+	const fresh = app.hostKey.mintedKey()!;
+	expect(logged).toEqual([
+		`[core] Admin link: ${ORIGIN}/admin#k=${fresh}  (open it to sign in to Admin; a new one is made at every start)`
+	]);
+	expect((await signIn(event('/api/admin/session', 'POST', jar(), { key: fresh }))).status).toBe(200);
+});
+
+test('D-30 signing out this browser leaves another browser signed in', async () => {
+	const app = installApp(true);
+	const mine = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
+	const other = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
+	expect((await signOut(event('/api/admin/session', 'DELETE', mine))).status).toBe(200);
+	expect(app.hostKey.isHost(mine.get(ADMIN_COOKIE) ?? null, T0)).toBe(false);
+	expect((await (await session(event('/api/admin/session', 'GET', other))).json()).data.signedIn).toBe(true);
 });

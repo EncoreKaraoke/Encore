@@ -58,10 +58,11 @@
 	async function setAdmin(on: boolean) {
 		const was = admin;
 		admin = on;
-		const r = await fetch('/api/account/admin', {
+		// shim: legacy-adapter. D-30 moved this to /api/admin/session/login; G-30's switch PR replaces this screen.
+		const r = await fetch('/api/admin/session/login', {
 			method: 'PUT',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ on })
+			body: JSON.stringify({ use: on })
 		}).catch(() => null);
 		if (!r?.ok) admin = was;
 	}

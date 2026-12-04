@@ -56,18 +56,43 @@ test('a fixed key under 24 characters is refused outright, and unset or long eno
 	expect(() => new HostKey(migratedDb(), 'abc')).toThrow('at least 24');
 });
 
-test('a minted key is handed out once, for the boot banner, and then only its hash is held', () => {
+test('a minted key is held in memory for the boot line and the admin link (D-30), and matches', () => {
 	const key = new HostKey(migratedDb(), undefined);
-	const minted = key.takeBootKey();
+	const minted = key.mintedKey();
 	expect(minted).toMatch(/^[A-Za-z0-9_-]{43}$/);
-	expect(key.takeBootKey()).toBeNull();
+	expect(key.fixed).toBe(false);
 	expect(key.matches(minted)).toBe(true);
 });
 
-test('ENCORE_ADMIN_TOKEN fixes the key and is never handed back for printing', () => {
-	const key = new HostKey(migratedDb(), '  correct-horse-battery-staple  ');
-	expect(key.takeBootKey()).toBeNull();
+test('ENCORE_ADMIN_TOKEN fixes the key, is never handed back, and cannot be rotated', () => {
+	const db = migratedDb();
+	const key = new HostKey(db, '  correct-horse-battery-staple  ');
+	const session = key.open(NOW);
+	expect(key.fixed).toBe(true);
+	expect(key.mintedKey()).toBeNull();
+	expect(key.rotate(session)).toBeNull();
 	expect(key.matches('correct-horse-battery-staple')).toBe(true);
+	expect(key.isHost(session, NOW)).toBe(true);
+});
+
+test('D-30 rotate: the old key stops matching, the caller stays in, every other key session is out', () => {
+	const key = new HostKey(migratedDb(), undefined);
+	const old = key.mintedKey()!;
+	const mine = key.open(NOW);
+	const other = key.open(NOW);
+	const fresh = key.rotate(mine);
+	expect(fresh).toMatch(/^[A-Za-z0-9_-]{43}$/);
+	expect(fresh).not.toBe(old);
+	expect(key.mintedKey()).toBe(fresh);
+	expect(key.matches(old)).toBe(false);
+	expect(key.matches(fresh)).toBe(true);
+	expect(key.isHost(mine, NOW)).toBe(true);
+	expect(key.isHost(other, NOW)).toBe(false);
+	// A login caller has no row to keep: every key session goes.
+	const third = key.open(NOW);
+	key.rotate(undefined);
+	expect(key.isHost(mine, NOW)).toBe(false);
+	expect(key.isHost(third, NOW)).toBe(false);
 });
 
 test('anything but the key is refused, including the wrong type and a prefix', () => {

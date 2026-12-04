@@ -1,7 +1,7 @@
 // The admin key: who may change settings, read the operator pages and delete songs. See docs/SERVER.md#the-host-key.
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { eq, lte } from 'drizzle-orm';
+import { eq, lte, ne } from 'drizzle-orm';
 import type { DB } from './db/index';
 import { adminSessions } from './db/schema';
 import { hashToken } from './singers/repository';
@@ -51,8 +51,9 @@ export function adminTokenProblem(raw: string | null | undefined): string | null
 export class HostKey {
 	#db: DB;
 	#key: Buffer;
-	/** The plain key, held only until server.ts prints the boot link. Null when it came from ENCORE_ADMIN_TOKEN. */
-	#bootKey: string | null;
+	/** The minted key, in memory only, for the boot line and an admin's `GET /api/admin/link` (D-30). Null when it came
+	 *  from ENCORE_ADMIN_TOKEN, which is never handed back. */
+	#minted: string | null;
 
 	constructor(db: DB, adminToken: string | null | undefined) {
 		this.#db = db;
@@ -61,13 +62,28 @@ export class HostKey {
 		const fixed = cleanToken(adminToken) || null;
 		const key = fixed ?? randomBytes(32).toString('base64url');
 		this.#key = digest(key);
-		this.#bootKey = fixed ? null : key;
+		this.#minted = fixed ? null : key;
 	}
 
-	/** The minted key, once, for the boot banner. Null after the first call and when ENCORE_ADMIN_TOKEN is set. */
-	takeBootKey(): string | null {
-		const key = this.#bootKey;
-		this.#bootKey = null;
+	/** True when ENCORE_ADMIN_TOKEN set the key: no link to show and nothing to rotate. */
+	get fixed(): boolean {
+		return this.#minted === null;
+	}
+
+	/** The current minted key, or null when it is fixed. */
+	mintedKey(): string | null {
+		return this.#minted;
+	}
+
+	/** D-30 rotate: a new minted key, and every OTHER key session signed out. Login sessions have no row, so they stay
+	 *  (DL-OWN-08). Null, changing nothing, when the key is fixed. */
+	rotate(keep: string | undefined | null): string | null {
+		if (this.fixed) return null;
+		const key = randomBytes(32).toString('base64url');
+		this.#key = digest(key);
+		this.#minted = key;
+		const others = keep ? ne(adminSessions.tokenHash, hashToken(keep)) : undefined;
+		this.#db.delete(adminSessions).where(others).run();
 		return key;
 	}
 
