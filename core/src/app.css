@@ -10,6 +10,7 @@
 @import './lib/design/tokens.css';
 @import './lib/design/theme.css';
 @import './lib/design/base.css' layer(base);
+@import './lib/design/motion.css';
 /* END NEW DESIGN SYSTEM IMPORTS */
 
 /* The design's breakpoints as variants, so no raw length appears in a media query (DS-01). */

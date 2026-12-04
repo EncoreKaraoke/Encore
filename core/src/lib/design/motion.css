@@ -1,0 +1,24 @@
+/* Reduce motion (DS-14) on new screens, from the OS or G-35's switch: finite motion is instant and loops stop.
+   The two named exceptions (DS-21) give way too. Svelte transitions take their duration from motion.ms(). */
+@media (prefers-reduced-motion: reduce) {
+	[data-ui='enc'],
+	[data-ui='enc'] *,
+	[data-ui='enc'] *::before,
+	[data-ui='enc'] *::after {
+		animation-duration: 0s !important;
+		animation-delay: 0s !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0s !important;
+		transition-delay: 0s !important;
+	}
+}
+html[data-motion='reduce'] [data-ui='enc'],
+html[data-motion='reduce'] [data-ui='enc'] *,
+html[data-motion='reduce'] [data-ui='enc'] *::before,
+html[data-motion='reduce'] [data-ui='enc'] *::after {
+	animation-duration: 0s !important;
+	animation-delay: 0s !important;
+	animation-iteration-count: 1 !important;
+	transition-duration: 0s !important;
+	transition-delay: 0s !important;
+}

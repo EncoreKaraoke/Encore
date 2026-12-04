@@ -21,7 +21,19 @@ export interface Anim {
 	duration: number;
 	delay: number;
 	iterations: number;
+	/** The nearest `data-motion-exception` around the animated element, if any (DS-21). */
+	exception: string | null;
 }
+
+/** CLAIM 14: phone motion, duration + delay per iteration (DS-22a). */
+export const MOTION_MAX_MS = 400;
+/** The only two names that may run past it (02 DS-21; src/lib/design/motion.ts MOTION_EXCEPTIONS). */
+export const MOTION_EXCEPTIONS: readonly string[] = ['youre-up', 'flicker-on'];
+/** Loops are indicators, the strip's fill moves on --motion-tick by design, and the two named exceptions are allowed:
+ *  none of them is tenet 3 motion. */
+export const ruled = (a: Anim) =>
+	a.iterations === Infinity || /^DIV\.fill /.test(a.what) || MOTION_EXCEPTIONS.includes(a.exception ?? '');
+export const tooLong = (anims: Anim[]) => anims.filter((a) => !ruled(a) && a.duration + a.delay > MOTION_MAX_MS);
 
 const INDICATOR_SEL = '[data-slot="spinner"], [aria-busy="true"], .skels';
 const INDICATOR_TEXT = /^(Loading|Searching|Finding the room|Joining)…$/;
@@ -39,7 +51,7 @@ function install(cfg: { indicatorSel: string; indicatorText: string }) {
 		shifts: [] as Shift[],
 		fcp: null as number | null,
 		indicators: [] as { what: string; start: number; end: number | null }[],
-		anims: new Map<Animation, { what: string; name: string; duration: number; delay: number; iterations: number }>()
+		anims: new Map<Animation, Anim>()
 	};
 	w.__sg = S;
 	document.addEventListener('pointerdown', (e) => void (S.tap = performance.timeOrigin + e.timeStamp), true);
@@ -100,7 +112,8 @@ function install(cfg: { indicatorSel: string; indicatorText: string }) {
 				name: String(name),
 				duration: Number(t?.duration ?? 0),
 				delay: Number(t?.delay ?? 0),
-				iterations: Number(t?.iterations ?? 1)
+				iterations: Number(t?.iterations ?? 1),
+				exception: target?.closest('[data-motion-exception]')?.getAttribute('data-motion-exception') ?? null
 			});
 		}
 	};
