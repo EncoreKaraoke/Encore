@@ -6,6 +6,7 @@
 // one reads a lobby instead of a code. Correctness beats the boot cost; if it ever dominates, the fix is a
 // room-reset endpoint, not a shared world.
 import { test as base, expect, type Page, type Browser } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,6 +19,22 @@ export interface JoinOptions {
 	/** A key for the colour ring — it is a `role="slider"` over 48 stops, so a colour is a keypress and
 	 *  there is no per-colour element to click. `Home`/`End` are the two ends. */
 	stop?: string;
+}
+
+let ffmpegChecked: string | null | undefined;
+/** Why the ffmpeg core will run (`FFMPEG_BIN`, else `ffmpeg` on PATH) can't read a duration, or null when it can.
+ *  Checked once per worker: without it the scan skips every seeded file, and each probe would wait 30 s to say so. */
+function ffmpegProblem(): string | null {
+	if (ffmpegChecked !== undefined) return ffmpegChecked;
+	const bin = process.env.FFMPEG_BIN ?? 'ffmpeg';
+	const r = spawnSync(bin, ['-version'], { encoding: 'utf8', timeout: 15_000 });
+	const named = process.env.FFMPEG_BIN ? `FFMPEG_BIN=${bin}` : '`ffmpeg` on PATH';
+	ffmpegChecked =
+		r.error || r.status !== 0 || !/^ffmpeg version/m.test(r.stdout ?? '')
+			? `${named} doesn't run (${r.error?.message ?? `exit ${r.status}`}), so core indexes no seeded song. ` +
+				'Run the probes in the encore-pw image (docs/E2E.md, "Running in Docker"), or point FFMPEG_BIN at a full ffmpeg.'
+			: null;
+	return ffmpegChecked;
 }
 
 /** The join screen's colour sits behind "change" (redesign step 7): open the ring, press `key` on it, close it. */
@@ -191,6 +208,8 @@ export const test = base.extend<{
 				return fetch(`${core.baseURL}${path}`, { headers: { cookie: hostCookie } });
 			},
 			awaitDemoTrack: async (match = 'caroline') => {
+				const noFfmpeg = ffmpegProblem();
+				if (noFfmpeg) throw new Error(noFfmpeg);
 				const deadline = Date.now() + 30_000;
 				let seen = 'nothing';
 				while (Date.now() < deadline) {
