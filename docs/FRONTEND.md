@@ -14,9 +14,9 @@ shared primitives (`.card`, `.list-row`, `.singer-dot`). Nothing else in the tre
 
 Tailwind is imported in THREE PARTS, never as the one-line `@import 'tailwindcss'`, because that pulls
 `preflight.css` and the reset restyles a tree that predates it. The toolchain rule
-reds if the one-liner returns. Utilities are imported with `source(none)` plus a single `@source` over
-`src/lib/components/ui/` — auto-detection mints a utility from any bare token anywhere in the project, and the
-lyrics `ball` setting's values became real utilities on the television that way.
+reds if the one-liner returns. Utilities are imported with `source(none)` plus one `@source` per folder,
+`src/lib/components/ui/` for the old screens — auto-detection mints a utility from any bare token anywhere in
+the project, and the lyrics `ball` setting's values became real utilities on the television that way.
 
 Two consequences a change has to respect:
 
@@ -258,7 +258,7 @@ carries the row grammar's layout and none of its colour for exactly this reason.
 ### Specificity and reach traps
 
 - **`:focus-visible` is a plain selector list, never `:where()`.** At specificity 0,0,0 the ring loses to any
-  single class rule carrying `outline: none`. A control with a non-rectangular shape must raise its own
+  single class rule carrying `outline: none`. Its `:not(:where([data-ui='enc'], …))` adds nothing to that. A control with a non-rectangular shape must raise its own
   specificity rather than hope for stylesheet order — `src/lib/components/ColourRing.svelte` names the role
   attribute alongside its class, because the global rule also sets a small radius and would draw a rounded
   square around a circular control.

@@ -1,0 +1,47 @@
+/* The new design system's base layer (02 §2.3). Phases 2–8: everything is scoped to [data-ui='enc'] (DS-13), so
+   old screens keep app.css's own look; phase 9 (ENC-CLN-004) lifts these rules to :root. */
+:root {
+	color-scheme: dark;
+}
+
+[data-ui='enc'] {
+	background: var(--enc-color-bg);
+	color: var(--enc-color-text-primary);
+	font-family: var(--enc-font-family-body);
+	font-synthesis: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+/* Preflight stays off for the old tree; new screens opt in to this minimal reset. */
+[data-ui='enc'] *,
+[data-ui='enc'] ::before,
+[data-ui='enc'] ::after {
+	box-sizing: border-box;
+	margin: 0;
+}
+[data-ui='enc'] button {
+	font: inherit;
+	color: inherit;
+}
+
+/* The cyan tube ring (DL-00-01, OPEN-G1): 3px at a 3px offset. TV overrides it in tv.css (04 TV-39). */
+[data-ui='enc'] :focus-visible {
+	outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);
+	outline-offset: var(--enc-border-focus-offset);
+}
+[data-ui='enc'] :focus:not(:focus-visible) {
+	outline: none;
+}
+
+/* Bigger text (G-35) and Reduce motion (DS-14). 130% only while a new screen is up, so old screens never grow. */
+html[data-text='130']:has([data-ui='enc']) {
+	font-size: 130%;
+}
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--enc-rm: 1;
+	}
+}
+html[data-motion='reduce'] {
+	--enc-rm: 1;
+}

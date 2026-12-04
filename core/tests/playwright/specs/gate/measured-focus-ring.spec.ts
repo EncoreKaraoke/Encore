@@ -138,3 +138,74 @@ test('CLAIM 4 every focusable control draws a >=2px outline in the resolved --fo
 		.soft(focusedMeasured, `the focus arm examined real controls — >=${FLOORS.focusedMeasured}`)
 		.toBeGreaterThanOrEqual(FLOORS.focusedMeasured);
 });
+
+/*
+ * DS-13, DL-BLD-02: inside a [data-ui='enc'] root the ring is the design's 3px cyan tube at a 3px offset; outside it,
+ * on the same page, an old control keeps its 2px / 2px ring. No new screen ships yet, so the arm mounts a
+ * [data-ui='enc'] root on an old screen: the stylesheet is global, and the root is what scopes it.
+ */
+test('CLAIM 4 a [data-ui=enc] control draws the 3px / 3px cyan ring; an old control keeps 2px / 2px', async ({
+	world
+}) => {
+	const page = await world.openPhone(`Ring${Date.now() % 1_000_000}`);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/');
+	await page.waitForTimeout(600);
+	const readings = await page.evaluate((focusVisible) => {
+		const root = document.createElement('div');
+		root.dataset.ui = 'enc';
+		root.innerHTML = '<button type="button">Probe</button><a href="#probe">Probe link</a><input aria-label="Probe">';
+		document.body.appendChild(root);
+		const resolve = (prop: 'color' | 'width', value: string, on: Element) => {
+			const probe = document.createElement('span');
+			probe.style.setProperty(prop, value);
+			on.appendChild(probe);
+			const out = getComputedStyle(probe)[prop];
+			probe.remove();
+			return out;
+		};
+		const read = (el: HTMLElement) => {
+			el.focus({ preventScroll: true });
+			const cs = getComputedStyle(el);
+			const r = {
+				what: el.textContent || el.getAttribute('aria-label') || el.tagName,
+				visible: el.matches(focusVisible),
+				style: cs.outlineStyle,
+				width: cs.outlineWidth,
+				offset: cs.outlineOffset,
+				color: cs.outlineColor
+			};
+			el.blur();
+			return r;
+		};
+		const old = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+			(b) => !root.contains(b) && !b.disabled && b.getBoundingClientRect().height > 0
+		);
+		return {
+			enc: [...root.querySelectorAll<HTMLElement>('button, a, input')].map(read),
+			old: old ? read(old) : null,
+			want: {
+				enc: { color: resolve('color', 'var(--enc-color-accent-focus)', root), width: '3px', offset: '3px' },
+				old: { color: resolve('color', 'var(--focus)', document.body), width: '2px', offset: '2px' }
+			},
+			tube: resolve('width', 'var(--enc-border-tube-pressed)', root)
+		};
+	}, FOCUS_VISIBLE);
+
+	expect(readings.tube, 'the ring width token resolves to 3px').toBe('3px');
+	expect(readings.enc).toHaveLength(3);
+	for (const r of readings.enc)
+		expect({ ...r, what: undefined }, `new-screen ${r.what}`).toEqual({
+			what: undefined,
+			visible: true,
+			style: 'solid',
+			...readings.want.enc
+		});
+	expect(readings.old, 'an old button to measure on the same page').not.toBeNull();
+	expect({ ...readings.old, what: undefined }, `old ${readings.old?.what}`).toEqual({
+		what: undefined,
+		visible: true,
+		style: 'solid',
+		...readings.want.old
+	});
+});

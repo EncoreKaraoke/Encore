@@ -16,6 +16,7 @@ export const APP_CSS_PATH = join(here, '../../src/app.css');
 export const OLD_TOKENS_PATH = join(here, '../../src/tokens.css');
 export const TAILWIND_THEME_PATH = createRequire(import.meta.url).resolve('tailwindcss/theme.css');
 const PREFIX = '--enc-';
+export const LOCAL_SCOPE = "[data-ui='enc'], [data-ui='enc'] *, [data-ui='enc']::before, [data-ui='enc']::after, [data-ui='enc'] ::before, [data-ui='enc'] ::after";
 const GENERIC_FONTS = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui',
   'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', '-apple-system', 'emoji', 'math']);
 
@@ -106,8 +107,9 @@ export function build() {
     ...map(def),
     '}',
   ];
+  // Scoped to new screens until phase 9 (DS-13), so old screens' elements carry none of these.
   if (local.length) out.push('', '/* Glows follow the nearest --enc-glow-color, so they are set on every element. */',
-    '*, ::before, ::after {', ...local, '}');
+    `${LOCAL_SCOPE} {`, ...local, '}');
   for (const name of names) out.push('', `${selector.replace('{name}', name)} {`, ...map(name), '}');
   return out.join('\n') + '\n';
 }

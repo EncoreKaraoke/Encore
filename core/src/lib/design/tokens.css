@@ -457,7 +457,7 @@
 }
 
 /* Glows follow the nearest --enc-glow-color, so they are set on every element. */
-*, ::before, ::after {
+[data-ui='enc'], [data-ui='enc'] *, [data-ui='enc']::before, [data-ui='enc']::after, [data-ui='enc'] ::before, [data-ui='enc'] ::after {
   --enc-glow-sm: 0px 0px 18px -6px var(--enc-glow-color); /* Small halo behind a lit chip or row. */
   --enc-glow-md: 0px 0px 30px -6px var(--enc-glow-color); /* Halo behind a lit tile or sign. */
   --enc-glow-lg: 0px 0px 48px -4px var(--enc-glow-color); /* Big halo for a hero sign. */
