@@ -74,7 +74,7 @@ import { SavedWorkers } from './jobs/saved-workers';
 import { dailyNightSweep, recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
 import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
 import { SurpriseHolds } from './realtime/surprise';
-import { createPhases, minutesIn, phaseZone, type PhaseStep, type Phases } from './realtime/phases';
+import { createPhases, minutesIn, phaseZone, roomPhoneZone, type PhaseStep, type Phases } from './realtime/phases';
 import type { PersonRef } from '../contract/roles';
 
 /** The song on stage (paused counts) and when it ends at today's position, for D-22's never-mid-song rule. */
@@ -155,6 +155,8 @@ export interface EncoreApp {
 	/** The IANA zone the latest phone reported on its socket (`?tz=`, server.ts); the phase clock's zone when `TZ` is
 	 *  unset (#2346). OPTIONAL: null until a phone says. */
 	phoneZone?: string | null;
+	/** Each joined phone's last reported zone, by singer, so the host's phone wins (`roomPhoneZone`). OPTIONAL as above. */
+	phoneZones?: Map<string, string>;
 	publish: (e: ServerEvent) => void; // room broadcast; replaced by server.ts at boot
 	/** The room's TVs only (`roomTvTopic`); replaced by server.ts at boot. */
 	publishTv: (e: ServerEvent) => void;
@@ -766,7 +768,10 @@ export function getApp(): EncoreApp {
 		surpriseHolds: new SurpriseHolds(),
 		phases: createPhases({
 			now: () => app.now(),
-			localMinutes: (ms) => minutesIn(ms, phaseZone(process.env.TZ, app.phoneZone)),
+			localMinutes: (ms) => {
+				const host = app.rooms.host(app.activeRoomId)?.by.singerId;
+				return minutesIn(ms, phaseZone(process.env.TZ, roomPhoneZone(app.phoneZones, host, app.phoneZone)));
+			},
 			stage: () => stageNow(app),
 			host: () => app.rooms.host(app.activeRoomId)?.by ?? null,
 			load: () => app.rooms.phase(app.activeRoomId),

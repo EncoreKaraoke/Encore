@@ -56,6 +56,15 @@ export function phaseZone(envTz: string | undefined, phoneZone: string | null | 
 	return envTz ? undefined : (phoneZone ?? undefined);
 }
 
+/** The room's phone zone: the host's phone when the room has a host that reported one, else the latest phone's. */
+export function roomPhoneZone(
+	zones: ReadonlyMap<string, string> | undefined,
+	hostSingerId: string | undefined,
+	latest: string | null | undefined
+): string | null {
+	return (hostSingerId && zones?.get(hostSingerId)) || latest || null;
+}
+
 /** Minutes after midnight at `ms` in `zone`, or in the core's local time when no zone is given. */
 export function minutesIn(ms: number, zone?: string): number {
 	if (!zone) {

@@ -10,10 +10,23 @@ import {
 	createPhases,
 	minutesIn,
 	phaseState,
-	phaseZone
+	phaseZone,
+	roomPhoneZone
 } from '$lib/server/realtime/phases';
 
 const T0 = 1_700_000_000_000;
+
+test("the room's phone zone: the host's phone wins, else the latest phone's", () => {
+	const zones = new Map([
+		['host', 'America/Chicago'],
+		['guest', 'Europe/London']
+	]);
+	expect(roomPhoneZone(zones, 'host', 'Europe/London')).toBe('America/Chicago');
+	// No host, or a host whose phone never said: the latest phone.
+	expect(roomPhoneZone(zones, undefined, 'Europe/London')).toBe('Europe/London');
+	expect(roomPhoneZone(zones, 'quiet-host', 'Europe/London')).toBe('Europe/London');
+	expect(roomPhoneZone(undefined, 'host', null)).toBeNull();
+});
 
 describe('the zone the clock reads (#2346)', () => {
 	// 2026-12-04 04:00 UTC is 22:00 the evening before in Chicago (UTC-6 in winter).
