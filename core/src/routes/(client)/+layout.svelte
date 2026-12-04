@@ -11,6 +11,7 @@
 	import NowDrawer from '$lib/client/drawer/NowDrawer.svelte';
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
+	import PartyBecomeHost from '$lib/client/host/PartyBecomeHost.svelte';
 	import { closeOverlay } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { currentPlace } from '$lib/client/nav/place';
@@ -49,6 +50,7 @@
 		{#if songSheet.component && songId}
 			{#key songId}<songSheet.component id={songId} onclose={closeOverlay} />{/key}
 		{/if}
+		<PartyBecomeHost />
 	{/if}
 </EncShell>
 

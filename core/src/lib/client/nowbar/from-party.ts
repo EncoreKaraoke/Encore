@@ -54,9 +54,9 @@ export interface Dot {
 }
 
 /**
- * The handle's dot (G-18 §5 "Something new"): a host's locks while someone else holds the host, else setup checks
- * to fix when nobody else does. None while you sing (R4A-21). shortcut: "moved up 2 places" and a duet invite join
- * when the line's deltas say so (G-20, G-23).
+ * The handle's dot (G-18 §5 "Something new"): a host invite not yet answered (C-25), else a host's locks while
+ * someone else holds the host, else setup checks to fix when nobody else does. None while you sing (R4A-21).
+ * shortcut: "moved up 2 places" and a duet invite join when the line's deltas say so (G-20, G-23).
  */
 export function dotOf(p: {
 	meId: string | null;
@@ -66,8 +66,11 @@ export function dotOf(p: {
 	started: boolean;
 	singing: boolean;
 	nowMs: number;
+	invite?: { id: string; expiresAt: string } | null;
 }): Dot | null {
 	if (p.singing || !p.meId) return null;
+	if (p.invite && p.nowMs < Date.parse(p.invite.expiresAt))
+		return { key: `host-invite:${p.invite.id}`, reason: t.nowbar.dot.hostInvite(p.hostName) };
 	const h = p.host;
 	const other = !!h && h.by.singerId !== p.meId;
 	const lapsed = !!h?.away && p.nowMs >= Date.parse(h.away.opensAt);

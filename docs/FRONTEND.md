@@ -2639,6 +2639,24 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
 - shortcut: no screen mounts it until C-01 (`/room`) and C-23 (`/room/host`) land, so the gallery section is where it
   runs, and its route tests (C-22-AT-03, AT-04) come with them.
 
+### C-25 Become host?
+
+`src/lib/client/host/BecomeHostSheet.svelte` (ENC-HOST-425); `PartyBecomeHost.svelte` in the `(client)` layout opens it,
+and the countdown and answers are `become-host.ts`.
+
+- **Opened from `MeView.hostInvite`**, which the snapshot and `me.patch` carry (D-40), so a reload reopens it with the
+  time left and a newer invite replaces the older. It lives in the `(client)` layout only, so an invite during your
+  turn waits for a `(client)` page (R4A-21).
+- **× is not an answer:** the invite stays, and the Now bar's handle dot says "{name} wants to make you the host" (it
+  outranks the lock dot) until it is answered or expires. One that runs out while closed toasts "{name}'s host invite
+  expired."; one the host cancels closes with no toast.
+- **Not optimistic:** Accept loads until the server answers. Accept toasts with a Host controls action, No thanks tells
+  the host. A 410 shows the Expired view; a 409 `stale` or 403 (the inviter stopped being host) closes with the expired
+  toast. Offline, both answers are disabled.
+- **The countdown** is `mm:ss` in tabular figures, ticking each second, announced once at 30 s left.
+- shortcut: the countdown uses the phone's clock (no server time offset yet); the dot's drawer row that reopens the
+  sheet is G-20's, and the toast's Host controls is C-23's `/room/host` (#2066).
+
 ### C8 buttons on new screens
 
 A new screen's root calls `useEncUi()` (`src/lib/design/ui.ts`), and `ui/button` then renders its Encore set

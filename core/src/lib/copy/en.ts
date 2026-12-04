@@ -628,7 +628,28 @@ export const en = {
 			by: (host: string) => `Locked by ${host}`,
 			aria: (label: string, host: string) => `${label}: locked by ${host}. Ask ${host}`
 		},
-		invite: { thirty: (name: string) => `The host invite from ${name} expires in 30 seconds.` },
+		// C-25 Become host? A row or line with a bold part is its lead and the rest.
+		invite: {
+			thirty: (name: string) => `The host invite from ${name} expires in 30 seconds.`,
+			title: 'Become the host?',
+			from: (name: string) => `An invite from ${name}`,
+			question: (name: string) => `${name} wants to make you the host`,
+			locked: (name: string, n: number) => ({
+				lead: `${name} locked ${plural(n, 'control', 'controls')}`,
+				text: ' right now. You can change that on Host controls.'
+			}),
+			nothingLocked: { lead: 'Nothing is locked', text: ' right now. You can change that on Host controls.' },
+			still: 'You still pick, sing and cheer like everyone else.',
+			expiresLead: 'Expires in ',
+			expiresEnd: '. No answer counts as no thanks.',
+			accept: 'Accept',
+			noThanks: 'No thanks',
+			expiredTitle: 'This invite expired',
+			expiredBody: (name: string) => ({
+				lead: '2 minutes passed.',
+				text: ` ${name} is still the host and has been told you didn't answer.`
+			})
+		},
 		endNight: {
 			nightLine: (r: { songs: number; singers: number; cheers: number; people: number }) =>
 				`${plural(r.songs, 'song', 'songs')}, ${plural(r.singers, 'singer', 'singers')}, ${r.cheers} cheers from ${r.people} people`,
@@ -905,7 +926,11 @@ export const en = {
 			expired: (name: string) => `${name} didn't answer. You're still the host.`,
 			askedYou: (name: string, what: string) => `${name} asked about ${what}.`,
 			asked: (host: string, me: string, what: string) => `Asked ${host}. Their phone shows: ${me} asked about ${what}.`,
-			open: (host: string) => `${host}'s phone stayed quiet, so room controls are open again.`
+			open: (host: string) => `${host}'s phone stayed quiet, so room controls are open again.`,
+			youAreNow: (name: string) => `You're the host now. ${name}'s locks stayed; change them on Host controls.`,
+			controls: 'Host controls',
+			toldNo: (name: string) => `Told ${name}: no thanks. ${name} is still the host.`,
+			inviteExpired: (name: string) => `${name}'s host invite expired.`
 		},
 		check: {
 			ready: (name: string) => `${name}: ready`,
