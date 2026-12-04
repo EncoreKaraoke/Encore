@@ -4,8 +4,8 @@
   line for your own pick, Add anyway at last call, or a disabled Can't add tonight with its reason. The song follows
   the store live (`song.upsert`). Report a lyrics problem takes the sheet's place. Loaded only when it opens (AR-08).
   In G-21's swap mode the footer says whose place it takes and the primary is Swap it in. Save to playlist opens G-15
-  over it.
-  shortcut: Save as the last-call primary (R4A-11), Sing together (G-28) and G-25's turn swap come with their screens; the centred dialog polish is phase 5. -->
+  over it; Sing together opens G-28 in its place.
+  shortcut: Save as the last-call primary (R4A-11) and G-25's turn swap come with their screens; the centred dialog polish is phase 5. -->
 <script lang="ts">
 	import { t, mmss } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -27,7 +27,13 @@
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { swapIn, swapping } from '$lib/client/songs/swap.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
-	import { openSaveSheet, openSongSheet, sheetToDrawer, swapSheet } from '$lib/client/shell/history.svelte';
+	import {
+		openDuetSheet,
+		openSaveSheet,
+		openSongSheet,
+		sheetToDrawer,
+		swapSheet
+	} from '$lib/client/shell/history.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import { placeLine, primaryOf } from './song';
@@ -201,16 +207,24 @@
 			>
 		{/if}
 		{#if !swapFor && song}
-			<!-- G-15: Save to playlist, or "Saved" once it is in one of your lists (D-36's savedIn). -->
-			{#if detail?.savedIn.length}
-				<Button variant="quiet" size="tap" block aria-label={t.song.savedAria} onclick={() => openSaveSheet(id)}
-					><Check aria-hidden="true" />{t.song.saved}</Button
-				>
-			{:else}
-				<Button variant="quiet" size="tap" block onclick={() => openSaveSheet(id)}
-					><Heart aria-hidden="true" />{t.song.saveTo}</Button
-				>
-			{/if}
+			<!-- §3's twin row: G-15's Save to playlist ("Saved" once it is in one of your lists, D-36's savedIn), and
+			  G-28's Sing together, which takes the sheet's place; no Sing together for a song that can't be made. -->
+			<div class="twin">
+				{#if detail?.savedIn.length}
+					<Button variant="quiet" size="tap" block aria-label={t.song.savedAria} onclick={() => openSaveSheet(id)}
+						><Check aria-hidden="true" />{t.song.saved}</Button
+					>
+				{:else}
+					<Button variant="quiet" size="tap" block onclick={() => openSaveSheet(id)}
+						><Heart aria-hidden="true" />{t.song.saveTo}</Button
+					>
+				{/if}
+				{#if primary !== 'cant'}
+					<Button variant="quiet" size="tap" block onclick={() => openDuetSheet(id)}
+						><Duet aria-hidden="true" />{t.song.singTogether}</Button
+					>
+				{/if}
+			</div>
 		{/if}
 	{/snippet}
 </ResponsiveSheet>
@@ -256,5 +270,12 @@
 	}
 	.when b {
 		color: var(--enc-color-accent-late);
+	}
+	/* §3's twin row: Save to playlist and Sing together side by side, each half. */
+	.twin {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+		gap: var(--enc-space-xs);
 	}
 </style>

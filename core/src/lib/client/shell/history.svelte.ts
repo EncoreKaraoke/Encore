@@ -66,6 +66,29 @@ export function openSongSheet(id: string, replace = false): void {
 	else pushState(path, state);
 }
 
+/** G-28: Sing together at `/duet/[mediaId]`, in the song sheet's place (one sheet at a time), so Back returns to the
+ *  page beneath; `push` for the declined toast's Ask someone else, over whatever page is up. A cold mark carries over. */
+export function openDuetSheet(id: string, push = false): void {
+	const path = `/duet/${encodeURIComponent(id)}`;
+	const state = { sheet: 'duet', song: id, ...(!push && page.state.cold ? { cold: true } : {}) };
+	if (push) pushState(path, state);
+	else replaceState(path, state);
+}
+
+/** G-28: the invite `turnId` to answer, at `/duet/[mediaId]?invite=…`, in the drawer's place (G-20's banner), so Back
+ *  returns to the page under the drawer. Wide, the side panel has no entry, so the sheet pushes its own. */
+export function openInviteSheet(songId: string, turnId: string): void {
+	const path = `/duet/${encodeURIComponent(songId)}?invite=${encodeURIComponent(turnId)}`;
+	const state = { sheet: 'duet-invite', song: songId, invite: turnId };
+	if (layout.size === 'wide' || !page.state.drawer) pushState(path, state);
+	else replaceState(path, { ...state, ...(page.state.cold ? { cold: true } : {}) });
+}
+
+/** A cold load of `/duet/…` (AR-32): Discover renders and the sheet opens over it on this same entry. */
+export function openDuetCold(songId: string, invite: string | null): void {
+	replaceState('', { sheet: invite ? 'duet-invite' : 'duet', song: songId, ...(invite ? { invite } : {}), cold: true });
+}
+
 /** AR-33: the drawer at its part, on phone and tablet; its URL is `/now` or `/line`, and Back closes it. Wide it is
  *  the side panel (ENC-WIDE-002): layout state, no history entry, so the page beside it keeps Back; asked again for
  *  the part it shows, it closes. */

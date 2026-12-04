@@ -840,6 +840,8 @@ export const en = {
 		saveTo: 'Save to playlist',
 		saved: 'Saved',
 		savedAria: 'Saved to a playlist. Change',
+		// G-28's, beside it.
+		singTogether: 'Sing together',
 		cant: {
 			title: "This one can't be made tonight",
 			body: (kind: 'crate' | 'shelf') =>
@@ -1088,7 +1090,31 @@ export const en = {
 	duet: {
 		soloNote: 'If nobody says yes, you can still sing it solo.',
 		timeout: 'No answer in 2 minutes counts as "not this time".',
-		expired: 'That invite ran out.'
+		expired: 'That invite ran out.',
+		// G-28 Sing together: who to ask, and the invite's answer.
+		who: {
+			title: 'Sing it with…',
+			label: 'Sing it with someone',
+			sub: (title: string, artist: string) => (artist ? `${title} · ${artist}` : title),
+			group: 'Who with',
+			open: 'Open: anyone can join',
+			openHint: "Goes on the TV and everyone's Discover",
+			send: (name: string) => `Send invite to ${name}`,
+			postOpen: 'Post it as open',
+			empty: 'Nobody else is here yet'
+		},
+		invite: {
+			title: (name: string) => `${name} wants to sing with you`,
+			label: (name: string) => `Duet invite from ${name}`,
+			/** `ord` is drawn bold between the two parts. */
+			when: (name: string, min: number) =>
+				[`${name}'s turn: `, `, in about ${min} min. The TV shows who sings which part.`] as const,
+			yes: (name: string) => `Sing it with ${name}`,
+			no: 'Not this time',
+			noneTitle: 'No invites right now',
+			noneBody: 'When someone asks you to sing with them, it shows up here.'
+		},
+		askElse: 'Ask someone else'
 	},
 
 	// ── C9 · Toasts (S-05) and every caller's toast line ──
@@ -1131,6 +1157,16 @@ export const en = {
 			prep: (title: string) => `Added. Getting ${title} ready, about 2 min.`,
 			later: (title: string) => `Added ${title} to your songs.`,
 			dup: 'Already in your songs'
+		},
+		// G-28: a duet asked, answered or claimed. Its "Already in your songs" is `add.dup`.
+		duet: {
+			inviteSent: (name: string, title: string) => `Invite sent to ${name}. ${title} is in your songs.`,
+			inviteIn: (name: string, title: string) => `${name} is in. You're singing ${title} together.`,
+			declined: (name: string) => `${name} said not this time.`,
+			posted: (me: string, title: string) => `Posted on the TV: ${me} needs a partner for ${title}.`,
+			claimed: (name: string) => `${name} claimed your open duet.`,
+			yes: (title: string, name: string, n: number) => `You're singing ${title} with ${name}. ${ord(n)} in line.`,
+			toldNo: (name: string) => `Told ${name}: not this time.`
 		},
 		host: {
 			took: "You're the host. Nothing is locked until you choose.",

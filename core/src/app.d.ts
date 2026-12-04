@@ -16,6 +16,8 @@ declare global {
 			/** G-10: the song whose sheet is open (`sheet: 'song'`), its `mediaId`; also G-15's song (`sheet: 'save'`) and
 			 *  G-14's in song mode. */
 			song?: string;
+			/** G-28: the invite being answered (`sheet: 'duet-invite'`), its turn id; `song` is its song. */
+			invite?: string;
 			/** G-14: the playlist being renamed (`sheet: 'playlist-name'`); absent for a new one. */
 			playlist?: string;
 			/** G-14 in song mode over a G-15 that a cold load opened: no song sheet under it to go back to. */

@@ -2,9 +2,9 @@
   grip, keyboard pick-up and swipe send `line.move`, `line.move-mine` and `line.remove` through the ops queue, applied
   at once with Undo on the ack (AR-22, AR-24). Who may do what is H-06's canFor; offline only your own song comes out,
   queued (AR-23). Mine's ⋯ adds G-21's Swap for another song (Discover in swap mode, as the failed row's Swap) and, on
-  your next song, Let others go first. shortcut: no Save to playlist (G-15), no H-07 Play next or Remove the person, no
-  duet invite banner (G-28), no first-open peek beyond C6's, and focus does not move after a removal; the wide panel is
-  phase 5. -->
+  your next song, Let others go first. An invite waiting on you is the banner on top, opening G-28's answer.
+  shortcut: no Save to playlist (G-15), no H-07 Play next or Remove the person, no first-open peek beyond C6's, and
+  focus does not move after a removal; the wide panel is phase 5. -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -20,6 +20,9 @@
 	import type { RowMenuItem } from '$lib/components/enc/line-row/RowMenu.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
+	import Duet from '$lib/components/enc/icons/Duet.svelte';
+	import { openInviteSheet } from '$lib/client/shell/history.svelte';
+	import { firstInvite } from '$lib/client/duet/duet';
 	import { startSwap } from '$lib/client/songs/swap.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import TheLine from './TheLine.svelte';
@@ -54,10 +57,16 @@
 	});
 
 	const titleOf = (id: TurnId) => party.turnView(id)?.song.title ?? '';
+	// An invite has no partner yet: Mine's "Waiting for {name} to answer" names who was asked (G-20 §5, G-28).
 	const partnerOf = (id: TurnId) => {
-		const p = party.turns.get(id)?.partner;
-		return p ? (party.people.get(p.singerId)?.firstName ?? null) : null;
+		const turn = party.turns.get(id);
+		const p = turn?.partner?.singerId ?? (turn?.duet?.state === 'invited' ? turn.duet.to : undefined);
+		return p ? (party.people.get(p)?.firstName ?? null) : null;
 	};
+
+	// G-20 §3 / G-28: an invite waiting on you sits on top of the line, and opens its answer.
+	const invite = $derived(firstInvite(party.lineOrder, party.turns, party.me?.singerId));
+	const inviteView = $derived(invite ? party.turnView(invite.id) : null);
 	const sub = (id: TurnId) => {
 		const turn = party.turns.get(id);
 		return turn ? mineSubOf(turn, firstRound, partnerOf(id)) : undefined;
@@ -156,6 +165,21 @@
 	tvDown={online && party.tv !== 'ok'}
 >
 	<Loading pending={party.room === null} label={t.state.loading.generic} shape="rows" count={4}>
+		{#if inviteView}
+			<button
+				type="button"
+				class="invite"
+				data-region="duet-invite-banner"
+				onclick={() => openInviteSheet(inviteView.song.id, inviteView.id)}
+			>
+				<Duet aria-hidden="true" />
+				<span
+					><b>{t.line.invite(inviteView.singer.firstName)}</b><small>{t.line.inviteSub(inviteView.song.title)}</small
+					></span
+				>
+				<span class="chev" aria-hidden="true"></span>
+			</button>
+		{/if}
 		{#if layout.lineView === 'everyone'}
 			{#if everyone.length}
 				<ol class="rows" data-view="everyone">
@@ -248,6 +272,49 @@
 	.empty p,
 	.out p {
 		margin: 0;
+	}
+	/* G-20 §3: the invite banner, full width over the rows, in the ok plate. */
+	.invite {
+		appearance: none;
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		width: 100%;
+		min-height: var(--enc-size-row);
+		margin-bottom: var(--enc-space-2xs);
+		padding: var(--enc-space-md);
+		border: var(--enc-border-line) solid var(--enc-color-status-ok-fg);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-status-ok-plate);
+		color: var(--enc-color-text-primary);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.invite > span:not(.chev) {
+		display: grid;
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.invite small {
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.invite :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon);
+		height: var(--enc-size-icon);
+		color: var(--enc-color-status-ok-fg);
+	}
+	/* The › is drawn, not written, as RoomRow's. */
+	.chev {
+		flex: none;
+		width: var(--enc-space-xs);
+		height: var(--enc-space-xs);
+		border-top: var(--enc-border-tube) solid currentColor;
+		border-right: var(--enc-border-tube) solid currentColor;
+		transform: rotate(45deg);
 	}
 	.out b {
 		color: var(--enc-color-text-primary);

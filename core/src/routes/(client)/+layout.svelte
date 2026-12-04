@@ -16,7 +16,8 @@
 	import PartyLocked from '$lib/client/host/PartyLocked.svelte';
 	import { untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
-	import { closeOverlay, closePanel, openDrawer, openSheetCold } from '$lib/client/shell/history.svelte';
+	import { closeOverlay, closePanel, openDrawer, openDuetCold, openSheetCold } from '$lib/client/shell/history.svelte';
+	import { useDuetToasts } from '$lib/client/duet/duet-toasts.svelte';
 	import SidePanel from '$lib/client/drawer/SidePanel.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
@@ -49,6 +50,26 @@
 	$effect(() => {
 		if (saving) void saveSheet.load();
 	});
+
+	// G-28: Sing together, and an invite's answer, loaded the first time either opens (AR-08). A cold `/duet/…` renders
+	// Discover with the sheet over it (AR-32).
+	const duetSheet = lazySheet('duet', () => import('$lib/client/duet/DuetSheet.svelte'));
+	const inviteSheet = lazySheet('duet-invite', () => import('$lib/client/duet/DuetInviteSheet.svelte'));
+	const duetId = $derived(page.state.sheet === 'duet' ? page.state.song : undefined);
+	const invited = $derived(
+		page.state.sheet === 'duet-invite' && page.state.song && page.state.invite
+			? { song: page.state.song, turn: page.state.invite }
+			: undefined
+	);
+	$effect(() => {
+		if (duetId) void duetSheet.load();
+		if (invited) void inviteSheet.load();
+	});
+	afterNavigate(({ type }) => {
+		if (type === 'enter' && page.route.id === '/(client)/duet/[mediaId]' && page.params.mediaId)
+			openDuetCold(page.params.mediaId, page.url.searchParams.get('invite'));
+	});
+	useDuetToasts();
 
 	// S-10: a full page over this one, a shallow state of its URL (AR-33), loaded the first time it opens (AR-08).
 	// D-32's `?state=cantmake` opens it on load. shortcut: the line's "Held" link pushes it once G-20 builds The line.
@@ -127,6 +148,12 @@
 		{/if}
 		{#if songSheet.component && songId}
 			{#key songId}<songSheet.component id={songId} onclose={closeOverlay} />{/key}
+		{/if}
+		{#if duetSheet.component && duetId}
+			{#key duetId}<duetSheet.component id={duetId} onclose={closeOverlay} />{/key}
+		{/if}
+		{#if inviteSheet.component && invited}
+			{#key invited.turn}<inviteSheet.component id={invited.song} invite={invited.turn} onclose={closeOverlay} />{/key}
 		{/if}
 		<PartyBecomeHost />
 		<PartyTakeHost />
