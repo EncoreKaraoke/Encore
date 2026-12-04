@@ -21,6 +21,19 @@ export const openSheet = (path: string, sheet: string): void => pushState(path, 
 export const swapSheet = (path: string, sheet: string, song?: string): void =>
 	replaceState(path, { sheet, ...(song ? { song } : {}), ...(page.state.cold ? { cold: true } : {}) });
 
+/** AR-32: close a sheet whose page has a URL of its own under it (G-04 over `/join/[code]`), resolving once its entry
+ *  is gone. A cold one, opened on that page's own entry, gives the entry back to `path`, the page's URL. */
+export function closeSheetTo(path: string): Promise<void> {
+	if (page.state.cold) {
+		replaceState(path, {});
+		return Promise.resolve();
+	}
+	return new Promise((done) => {
+		addEventListener('popstate', () => setTimeout(done), { once: true });
+		history.back();
+	});
+}
+
 /** G-10: a song's sheet at its shallow `/song/[mediaId]`, from a card (push), or in the place of the sheet already
  *  open (`replace`: an alternative inside the song sheet, the Surprise me card), so Back returns to the page beneath.
  *  A cold sheet's `cold` mark carries over, so closing still lands on home.

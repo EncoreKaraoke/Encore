@@ -67,6 +67,9 @@ export const STATES = {
 	/** G-02: `/join` with the plate a failed Find leaves, read by the page; the room is unchanged. */
 	'code-wrong': 'code-wrong',
 	'code-expired': 'code-expired',
+	/** G-04: the login sheet with the plate a refused login leaves, read by the sheet; the room is unchanged. */
+	'login-error': 'login-error',
+	'login-locked': 'login-locked',
 	/** S-09: the client layouts answer as a box still starting, so S-09 shows at the requested URL. */
 	waking: 'waking',
 	/** S-10: any `(client)` page with Can't make songs open over it; the layout opens it on load (with `maker=off`). */

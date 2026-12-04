@@ -3,14 +3,13 @@
   "Is that you?" first. I'm in joins, connects, and replaces this entry with Discover (AR-30), with no toast.
   The load decides the view: a changed code, an ended party, a full one or a wrong code shows in place. A phone the
   preview recognises is welcomed back first (G-03), with Start singing and I'm someone else. A full party is S-11 in
-  place: its cap and name, Try again (a sent form goes again with its opId) and Back to the start.
-  shortcut: a changed or wrong code shows its plate with a way to G-02 rather than G-02's boxes in place; "That's me"
-  refused opens G-04 once #1991 builds it (until
-  then it says the name is taken); no Finding / Still looking view (the load waits instead); no `?state=` fixtures
-  yet; no sign flicker-on; home is `/discover` until G-05's switch PR. -->
+  place: its cap and name, Try again (a sent form goes again with its opId) and Back to the start. G-04's log in is a
+  shallow sheet at `/join/[code]/login`, from Welcome back or a refused "That's me", or cold from that URL.
+  shortcut: a changed or wrong code shows its plate with a way to G-02 rather than G-02's boxes in place; no Finding /
+  Still looking view (the load waits instead); no sign flicker-on; home is `/discover` until G-05's switch PR. -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
-	import { goto, invalidateAll, pushState } from '$app/navigation';
+	import { afterNavigate, goto, invalidateAll, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
@@ -32,10 +31,16 @@
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+	import User from '$lib/components/enc/icons/User.svelte';
 	import { clashOf, joinedAs, returnFallsToName, someoneElse } from '$lib/client/join/name';
+	import LoginSheet from '$lib/client/join/LoginSheet.svelte';
+	import { closeSheetTo, openSheet, openSheetCold } from '$lib/client/shell/history.svelte';
 
 	let { data } = $props();
 	const preview = $derived(data.preview);
+	// Loaded at `/join/[code]/login` (its route renders this page): G-04's sheet opens over it on its entry (AR-32).
+	const cold = untrack(() => page.url.pathname.endsWith('/login'));
 
 	// The form starts from the first preview; a later refetch never overwrites what the guest typed or picked.
 	const first = untrack(() => data.preview);
@@ -97,7 +102,35 @@
 	});
 	// The keyboard is the whole task: the field takes focus on arrival, cold or from G-02 (§6). Welcome back's heading
 	// takes it instead, so a screen reader hears "Hi again" first (G-03 §6).
-	onMount(() => (back ? backHead : field)?.focus({ preventScroll: true }));
+	onMount(() => {
+		if (!cold) (back ? backHead : field)?.focus({ preventScroll: true });
+	});
+	// A cold sheet opens once the router has started: a shallow state can't be written during hydration, and the
+	// first afterNavigate still runs inside it here, so the write waits one task.
+	let coldOpened = false;
+	afterNavigate(() => {
+		if (!cold || coldOpened) return;
+		coldOpened = true;
+		setTimeout(() => openLogin(first?.you?.name ?? '', true));
+	});
+
+	// G-04: the log-in sheet, its name filled from the recognised phone or what was typed before That's me.
+	const loginOpen = $derived(page.state.sheet === 'login');
+	let loginName = $state('');
+	let loggedInAs: string | null = null;
+	function openLogin(prefill: string, onThisEntry = false): void {
+		loginName = prefill;
+		if (onThisEntry) openSheetCold('login');
+		else openSheet(resolve(`/join/${data.code}/login`), 'login');
+	}
+	const closeLogin = () => closeSheetTo(resolve(`/join/${data.code}`));
+	/** Logged in: the sheet's entry goes first, so after the join Back reaches neither it nor this moment (AR-30). */
+	async function loggedIn(as: string): Promise<void> {
+		await closeLogin();
+		loggedInAs = as;
+		opId = null;
+		await join(true);
+	}
 	// The colour view's heading takes focus; Back returns it to Change colour.
 	let wasColour = false;
 	$effect(() => {
@@ -155,21 +188,22 @@
 				opId = null;
 				return void tick().then(() => field?.focus());
 			}
-			// "That's me" from a phone that isn't theirs (401): G-04's log in, once it exists, says how.
+			// "That's me" from a phone that isn't theirs (401): G-04's log in, with the name typed (G-01 §6, R1).
+			if (code === 'not_joined') return openLogin(trimmed);
 			failed =
 				code === 'rate_limited'
 					? t.errors.rate_limited
-					: code === 'not_joined'
-						? t.join.login.body
-						: code === 'duplicate'
-							? t.join.name.clashBody(trimmed)
-							: t.state.error.bodyNoPlace;
+					: code === 'duplicate'
+						? t.join.name.clashBody(trimmed)
+						: t.state.error.bodyNoPlace;
 			return;
 		}
 		// "That's me" joins as the person this phone is kept as, which the server decides from its cookies alone: when
 		// that's not the name on the plate, say who you're in as. G-03's Start singing has no plate and says nothing.
-		const as = returning && clash ? joinedAs(out.data?.me?.name, clash) : null;
-		if (as) toast.info(t.join.name.joinedAs(as));
+		// After G-04's log in, its own toast says who.
+		const as = returning && clash && !loggedInAs ? joinedAs(out.data?.me?.name, clash) : null;
+		if (loggedInAs) toast.info(t.join.login.done(loggedInAs), { icon: Check });
+		else if (as) toast.info(t.join.name.joinedAs(as));
 		// In: the socket redials with the new cookie, and home opens once the snapshot has said who you are.
 		connectParty().reconnectNow();
 		const until = Date.now() + 5_000;
@@ -274,7 +308,6 @@
 					><AlertIcon aria-hidden="true" /><AlertTitle>{failed}</AlertTitle></Alert
 				>
 			{/if}
-			<!-- shortcut: "Log in with a saved account" opens G-04's sheet, which #1991 builds; until then it isn't shown. -->
 			<div class="go" data-region="moment-actions">
 				<Button
 					variant="primary"
@@ -287,6 +320,9 @@
 					onclick={() => void join(true)}><Mic aria-hidden="true" />{t.join.back.cta}</Button
 				>
 				<Button variant="quiet" size="action" block disabled={joining} onclick={notMe}>{t.join.name.clashOther}</Button>
+				<Button variant="quiet" size="action" block disabled={joining} onclick={() => openLogin(you.name)}
+					><User aria-hidden="true" />{t.join.back.login}</Button
+				>
 			</div>
 		</div>
 	</main>
@@ -382,6 +418,10 @@
 			</div>
 		</form>
 	</main>
+{/if}
+
+{#if data.view === 'name' && preview}
+	<LoginSheet open={loginOpen} prefill={loginName} onclose={() => void closeLogin()} onin={loggedIn} />
 {/if}
 
 <style>

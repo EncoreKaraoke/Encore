@@ -2772,7 +2772,8 @@ replaces the stand-in; the real join is still the old one at `/` until switch gr
   phones are in {party}…" with the server's cap; Try again re-reads the preview, or re-sends a sent form with its
   `opId`, and a spot opening shows the form with the typed name kept; Back to the start replaces the entry with
   `/join`. Offline, Try again waits with its reason.
-- shortcut: That's me refused opens G-04 once #1991 builds it; a starting box is S-09's (#1998); no Finding / Still
+- **That's me refused** (401) opens G-04's log in with the typed name.
+- shortcut: a starting box is S-09's (#1998); no Finding / Still
   looking view, no sign flicker-on; home is `/discover` until G-05's switch PR.
 
 ### Join: welcome back (G-03)
@@ -2789,7 +2790,24 @@ the sign.
   entry. The device cookie stays until a new join succeeds.
 - **Dev fixtures:** `?state=returning` stands in for a recognised phone as Sam in slot 2, in fixture builds only
   (`server/fixture-returning.ts`).
-- shortcut: "Log in with a saved account" opens G-04's sheet, which #1991 builds; it isn't shown until then.
+- **Log in with a saved account** opens G-04's sheet, its name filled with yours.
+
+### Join: log in on this phone (G-04)
+
+A sheet over `/join/[code]` (`src/lib/client/join/LoginSheet.svelte`, the pure parts in `login.ts`), at the shallow
+URL `/join/[code]/login`. It opens from G-03's Log in with a saved account or G-01's refused That's me. A cold load of
+that URL renders the join page with the sheet open on the same entry, so closing it leaves `/join/[code]`.
+
+- **The form:** Name (filled in) and Password, with `username` / `current-password` autocomplete and no length rule.
+  Log in waits for both, and while offline.
+- **Log in** posts `/api/account/login`. A wrong name or password is one plate ("Wrong name or password"), and the
+  password is cleared and focused. A 429 is "Too many tries. Wait a minute." and Log in stays enabled.
+- **Logged in:** the sheet's entry goes first (`closeSheetTo`), then the page makes its returning join. The join
+  replaces the moment's entry with Discover, with the "Logged in as …" toast, so Back reaches neither. A join that
+  can't happen any more (full, changed code, ended) shows that view in place.
+- **Dev fixtures:** `?state=login-error` and `?state=login-locked` show the plates with no request.
+- shortcut: the Name field takes the server's username length (24), not the spec's 16, so no saved login is cut off;
+  a 500 is a plate in the sheet, not S-02.
 
 ### The banned-song popup (G-06 §12)
 
