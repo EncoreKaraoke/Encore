@@ -121,7 +121,7 @@
 				<AlertDescription>{s.expiredLine}</AlertDescription>
 			</Alert>
 		{/if}
-		<!-- `post`: a submit before the page hydrates sends the key in a body the server refuses, never in a URL. -->
+		<!-- `post`, and the key field has no `name`: a submit before the page hydrates sends nothing, never a URL. -->
 		<form method="post" novalidate onsubmit={submit}>
 			<label for="admin-key">{s.keyLabel}</label>
 			<div class="inrow">

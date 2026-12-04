@@ -2231,6 +2231,9 @@ nav, no dock, no "Signed in until", no socket), centred on a laptop and full wid
 - **The key form:** the field (password, Show/Hide), Sign in, the help link to `/admin/key` and the 30-day note, with
   the expired banner over it for `?expired=1`.
   - An empty submit only focuses the field. A paste past 512 characters is the wrong-key message with no request.
+  - The form is `method="post"` and the key field has no `name`, so a submit before the page hydrates sends nothing
+    (a 405) and never puts the key in a URL. Giving the field a `name` (for password managers, say) would send the
+    key in that refused POST body instead.
   - A refusal is the one wrong-key line, the field `aria-invalid`, focused with its text selected. A 429 is
     `errors.rate_limited`, and anything else is "Couldn't reach the box · Try again", the key kept.
 - **Success:** the toast "Signed in on this browser until {date}" (the shell hosts the admin's toaster), and `next`
