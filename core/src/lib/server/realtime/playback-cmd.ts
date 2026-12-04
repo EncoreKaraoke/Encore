@@ -62,6 +62,15 @@ export function createPlayback(signer: Signer, now: () => number) {
 			if ('turnId' in op && op.turnId !== stage) return { ok: false, code: 'stale' };
 			// End song is your own song's alone; the old engine checks key and guide the same way.
 			if (op.op === 'play.end-mine' && !isMine(turn, actor)) return { ok: false, code: 'not_yours' };
+			if (op.op === 'play.resume') {
+				// D-39 via D-37: nothing starts before the party does (ruling R24, retryable).
+				if (deps.partyStarted?.() === false) return { ok: false, code: 'starting' };
+				// D-37: a resume of a song already playing resumes nothing, so the second of two Starts (both singers of a
+				// duet, or two phones) reads stale. The old phone's `play` ignores a stale (legacy-adapter).
+				// Only for a caller who may send it: a locked one still hears `locked`.
+				const may = turn && (isMine(turn, actor) || !roomRefusal(deps, 'playback'));
+				if (may && deps.state.playback.isPlaying) return { ok: false, code: 'stale' };
+			}
 			// The old engine reads a joined partner as someone else; on a duet both singers' song is theirs (D-07).
 			const asOwner = turn && isMine(turn, actor) ? { ...deps, actorSingerId: turn.singerId } : deps;
 			// D-37 Start: `play.resume` on a song in its intro. The singer's own moment, so no notice goes with it.

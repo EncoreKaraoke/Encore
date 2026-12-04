@@ -3,8 +3,10 @@
 // through. With no such phone a song starts at once, as before. Plus remembered per song and `now.canKey`.
 import { expect, jest, test } from 'bun:test';
 import { EMPTY_SONG_PROFILE, parseClientFrame, type Media, type QueueEntry } from '$lib/contract';
+import type { UndoToken } from '$lib/contract/ops';
 import type { HubDeps } from '$lib/server/realtime/hub';
 import { runLineCmd } from '$lib/server/realtime/line-cmd';
+import { createLineUndo } from '$lib/server/realtime/line-undo';
 import { createPlayback } from '$lib/server/realtime/playback-cmd';
 import {
 	HOLD_FALLBACK_MS,
@@ -38,7 +40,7 @@ const LOCKED = {
 } as RoomGate;
 
 /** Theo (Ana joined as his partner), then Jo, then Bo. `start` is who holds a phone that shows Start. */
-function room(opts: { start?: string[]; autoStartSec?: number; locked?: boolean } = {}) {
+function room(opts: { start?: string[]; autoStartSec?: number; locked?: boolean; partyStarted?: boolean } = {}) {
 	const state = new AuthoritativeState();
 	const e = (id: string, singerId: string, i: number, over: Partial<QueueEntry> = {}): QueueEntry => ({
 		id,
@@ -53,7 +55,12 @@ function room(opts: { start?: string[]; autoStartSec?: number; locked?: boolean 
 		[e('theo', 'theo', 0, { partnerId: 'ana', duet: { state: 'joined' } }), e('jo', 'jo', 1), e('bo', 'bo', 2)],
 		null
 	);
-	const mediaById = new Map([['m1', media('m1')]]);
+	const mediaById = new Map([
+		['m1', media('m1')],
+		['m2', media('m2')]
+	]);
+	/** The night is ending (D-23) while `on`. */
+	const held = { on: false };
 	let now = 1_000_000;
 	const as = (actorSingerId: string): HubDeps => ({
 		state,
@@ -62,6 +69,8 @@ function room(opts: { start?: string[]; autoStartSec?: number; locked?: boolean 
 		actorSingerId,
 		now: () => now,
 		showsStart: (ids) => ids.some((id) => (opts.start ?? []).includes(id)),
+		partyStarted: () => opts.partyStarted ?? true,
+		stageHeld: () => held.on,
 		roomGate: (control) => (opts.locked && control === 'playback' ? LOCKED : { ok: true }),
 		getSettings: () =>
 			({ room: { autoStartSec: opts.autoStartSec ?? 5 } }) as ReturnType<NonNullable<HubDeps['getSettings']>>
@@ -90,7 +99,7 @@ function room(opts: { start?: string[]; autoStartSec?: number; locked?: boolean 
 		now += ms;
 		jest.advanceTimersByTime(ms);
 	};
-	return { state, as, playback, snap, tick };
+	return { state, as, playback, snap, tick, held };
 }
 
 /** Run `body` on a fake clock, restoring the real one whatever happens. */
@@ -160,7 +169,8 @@ test('Move us later: the turn in its intro goes behind the next one, whose intro
 			code: 'not_yours'
 		});
 		expect(runLineCmd('m2', { op: 'line.let-others-first', turnId: 'theo' }, r.as('ana'), { now: 0 })).toEqual({
-			ok: true
+			ok: true,
+			letThrough: 'jo'
 		});
 		expect(r.state.playback.currentEntryId).toBe('jo');
 		expect(r.snap().now?.state).toBe('intro');
@@ -217,6 +227,84 @@ test('now.startedAt is stamped on every start: the song after a failure (TV resu
 		p.tick(1_000);
 		handlePlayerCommand({ cmd: 'play' }, p.as('theo'));
 		expect(p.state.playback.startedAt).toBe(1_002_000);
+	}));
+
+test('Start before the party has started is `starting`; a second Start of the same song is `stale`', () =>
+	withFakeTimers(() => {
+		const early = room({ start: ['theo'], partyStarted: false });
+		handlePlayerCommand({ cmd: 'play' }, early.as('theo'));
+		expect(early.playback.run({ op: 'play.resume' }, early.as('theo'))).toEqual({ ok: false, code: 'starting' });
+
+		// Theo and Ana's duet: Theo's Start wins, Ana's arrives second and reads stale.
+		const r = room({ start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		expect(r.playback.run({ op: 'play.resume' }, r.as('theo'))).toEqual({ ok: true });
+		expect(r.playback.run({ op: 'play.resume' }, r.as('ana'))).toEqual({ ok: false, code: 'stale' });
+		// A resume after a pause is still a resume.
+		r.playback.run({ op: 'play.pause' }, r.as('theo'));
+		expect(r.playback.run({ op: 'play.resume' }, r.as('theo'))).toMatchObject({ ok: true });
+	}));
+
+test('Move us later has an Undo: the turn back on stage in its intro while the one let through is still in its intro', () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo', 'jo'] });
+		const undo = createLineUndo(
+			createSigner(undefined, () => 1_000_000),
+			() => 1_000_000
+		);
+		handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
+		const moved = runLineCmd('m1', { op: 'line.let-others-first', turnId: 'theo' }, r.as('theo'), { now: 0 });
+		expect(moved).toEqual({ ok: true, letThrough: 'jo' });
+		const token = undo.introLaterToken('theo', 'jo', 'theo');
+		expect(token.kind).toBe('move');
+		// Only the one who moved it may take it back.
+		expect(undo.undo(token, 'u1', r.as('bo'))).toEqual({ ok: false, code: 'undo_expired' });
+		expect(undo.undo(token, 'u2', r.as('theo'))).toEqual({ ok: true });
+		expect(r.state.playback.currentEntryId).toBe('theo');
+		expect(r.snap().now?.state).toBe('intro');
+		expect(r.snap().turns.map((t) => t.id)).toEqual(['jo', 'bo']);
+		expect(undo.undo(token, 'u3', r.as('theo'))).toEqual({ ok: false, code: 'undo_expired' });
+
+		// Once the song let through has started, the moment has passed.
+		runLineCmd('m2', { op: 'line.let-others-first', turnId: 'theo' }, r.as('theo'), { now: 0 });
+		const late = undo.introLaterToken('theo', 'jo', 'theo');
+		r.playback.run({ op: 'play.resume' }, r.as('jo'));
+		expect(undo.undo(late, 'u4', r.as('theo'))).toEqual({ ok: false, code: 'undo_expired' });
+		expect(r.state.playback.currentEntryId).toBe('jo');
+	}));
+
+test('while the night is ending, the intro countdown starts nothing', () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		r.held.on = true;
+		r.tick(10_000);
+		expect(r.state.playback).toMatchObject({ isPlaying: false });
+		expect(r.snap().now?.state).toBe('intro');
+		// End the night undone: the countdown, long past, starts the song within a second.
+		r.held.on = false;
+		r.tick(1_000);
+		expect(r.state.playback).toMatchObject({ isPlaying: true, introUntil: null });
+	}));
+
+test('Pick another and the Undo of a skip stamp now.startedAt for the song they start', () =>
+	withFakeTimers(() => {
+		// Theo's song fails as it starts; his Pick another plays at once, from now.
+		const r = room();
+		handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
+		handleTelemetry({ entryId: 'theo', positionSec: 0, failed: true }, r.as('theo'));
+		r.tick(700);
+		expect(runLineCmd('s1', { op: 'line.swap', turnId: 'theo', songId: 'm2' }, r.as('theo'), { now: 0 }).ok).toBe(true);
+		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: true, startedAt: 1_000_700 });
+
+		// Jo skips Theo's song, then takes it back: Theo's song is on again, stamped at the Undo, not at its first start.
+		r.tick(300);
+		const skipped = r.playback.run({ op: 'play.skip', turnId: 'theo' }, r.as('jo'));
+		expect(skipped).toMatchObject({ ok: true });
+		r.tick(1_000);
+		const undo = (skipped as { undo: UndoToken }).undo;
+		expect(r.playback.undo(undo, 'u1', r.as('jo'))).toEqual({ ok: true });
+		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: true, startedAt: 1_002_000 });
 	}));
 
 test('remembered per song: an add with no key or guide gets the ones you last sang it with', () => {

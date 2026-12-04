@@ -105,6 +105,9 @@ export interface HubDeps {
 	/** D-37: does one of these singers have a phone that shows Start? Then a song of theirs waits in its intro for it.
 	 *  Absent reads as no: the song starts at once, as it always has. */
 	showsStart?: (singerIds: string[]) => boolean;
+	/** D-39: has the party started? Before it has, Start is refused `starting`. Absent reads as started.
+	 *  shortcut: nothing sets it until D-39's Start the party (ENC-API-139); a room plays as soon as it has a song. */
+	partyStarted?: () => boolean;
 	/** A room notice for every phone and the TV (D-04 `notice.line`): someone moved, removed or played next another's turn. */
 	notice?: (n: RoomNotice) => void;
 	/** A notice for one person's phones only: the inviter hearing their duet ask ended (D-07). */

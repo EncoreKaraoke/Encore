@@ -8,6 +8,7 @@ import type { UndoToken } from '../../contract/ops';
 import { storedOrder } from '../../contract/queue/rotation';
 import type { Signer } from '../signed-token';
 import { mediaFor, pickLimitRefusal, roomRefusal, type HubDeps } from './hub';
+import { inIntro, introBack } from './player';
 
 export const LINE_UNDO_USE = 'line-undo';
 /** The server's cap; the phone offers Undo only while its 5 s toast is up. */
@@ -41,6 +42,8 @@ interface Signed {
 	prevKeyShift?: number;
 	prevGuideLevel?: number | null;
 	prevFailed?: boolean;
+	/** kind 'move' from Move us later (D-37): `turnId` left its intro for `epochNowTurnId`'s; the inverse swaps back. */
+	intro?: true;
 }
 
 /** The line and the turn on stage just before an op. */
@@ -147,6 +150,21 @@ export function createLineUndo(signer: Signer, now: () => number) {
 			};
 		},
 
+		/** D-37: Move us later's token (kind 'move'), minted AFTER the move: it names the turn let through, now in its
+		 *  intro, as the stage it is valid for, so a later change of stage expires it like any line Undo. */
+		introLaterToken(movedId: string, letThroughId: string, by: string): UndoToken {
+			const before = { prevId: null, nextId: null };
+			const data: Signed = { kind: 'move', turnId: movedId, before, epochNowTurnId: letThroughId, by, intro: true };
+			return {
+				id: signer.sign(LINE_UNDO_USE, data, LINE_UNDO_MS),
+				kind: 'move',
+				turnId: movedId,
+				before,
+				epochNowTurnId: letThroughId,
+				expiresAt: new Date(now() + LINE_UNDO_MS).toISOString()
+			};
+		},
+
 		/** `line.undo`: the inverse against the line as it is now, or why not. A forged, spent or expired token, a new turn
 		 *  on stage, and a turn that played, was removed or left all read `undo_expired`. */
 		undo(token: UndoToken, opId: string, deps: HubDeps): { ok: true } | { ok: false; code: ErrorCode } {
@@ -157,6 +175,8 @@ export function createLineUndo(signer: Signer, now: () => number) {
 			const data = signer.take<Signed>(token.id, LINE_UNDO_USE, (d) => {
 				if (d.epochNowTurnId !== deps.state.playback.currentEntryId) return false;
 				const here = deps.state.entries.find((e) => e.id === d.turnId);
+				// Move us later is undone while the turn let through is still in its intro, by the moved turn's own people.
+				if (d.intro) return d.by === actor && inIntro(deps, d.epochNowTurnId) && !!here && isWaiting(here);
 				// A step-out is undone while that turn is still out: stepping in by hand already did what Undo would.
 				if (d.kind === 'step-out') return d.by === actor && !!here && isWaiting(here) && !!here.outAt;
 				if (d.kind === 'remove' ? here || !removed.has(d.turnId) : !here || !isWaiting(here)) return false;
@@ -187,6 +207,10 @@ export function createLineUndo(signer: Signer, now: () => number) {
 				return true;
 			});
 			if (!data) return { ok: false, code: refused };
+			if (data.intro) {
+				deps.seenOp?.(opId);
+				return introBack(deps, data.turnId, data.epochNowTurnId!) ? { ok: true } : { ok: false, code: 'undo_expired' };
+			}
 			if (data.kind === 'step-out') {
 				const stepIn = deps.state.applyQueueOp({ op: 'line.step-in', singerId: data.by }, { heldId: null });
 				deps.seenOp?.(opId);

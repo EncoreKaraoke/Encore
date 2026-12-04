@@ -214,7 +214,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				? lineUndo.tokenFor(op.op as UndoableOp, op.turnId, was, ws.data.singerId!)
 				: firstOut
 					? lineUndo.tokenFor('line.step-out', firstOut.id, was, ws.data.singerId!)
-					: undefined;
+					: result.letThrough && 'turnId' in op
+						? // D-37: Move us later's own Undo (kind 'move'), valid while the turn let through is in its intro.
+							lineUndo.introLaterToken(op.turnId, result.letThrough, ws.data.singerId!)
+						: undefined;
 		send(ws, { t: 'ack', opId, rev: ring.rev, ...(undo ? { undo } : {}) });
 	}
 	/** `line.undo` (D-04): the inverse against the line as it is now, once. */
