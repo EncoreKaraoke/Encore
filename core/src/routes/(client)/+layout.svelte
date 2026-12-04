@@ -1,7 +1,7 @@
 <!-- (client) (01 §3, AR-09): the shell, the shared PartyClient, the banner slot, the Toaster, the Now bar (G-18) with
   the app navigation (G-19), and the drawer it opens with the song card and its reactions (G-27) over The line (G-20).
-  The room controls (H-05) are the card's playback row and the Room row and sheet. shortcut: the wide strip, rail and
-  side panel are phase 5. -->
+  The room controls (H-05) are the card's playback row and the Room row and sheet. Wide, the bar is the rail and the
+  docked strip (ENC-WIDE-001); shortcut: the side panel is still phase 5. -->
 <script lang="ts">
 	import '../../phone.css';
 	import { page } from '$app/state';
@@ -91,5 +91,29 @@
 		inset-inline: 0;
 		bottom: 0;
 		z-index: 40;
+	}
+	/* Wide (ENC-WIDE-001): the rail on the left, and the strip along the bottom of the page column only, so the rail
+	   keeps its full height. No rail (while you sing), no room for one. 130 % text: the icon rail grows with its labels. */
+	@media (width >= 64em) {
+		.page,
+		.dock {
+			--enc-rail-w: var(--enc-size-rail);
+		}
+		.page:has(~ .dock :global([data-region='nav'])) {
+			padding-left: var(--enc-rail-w);
+		}
+		.dock:has(:global([data-region='nav'])) {
+			left: var(--enc-rail-w);
+		}
+	}
+	@media (width >= 64em) and (width < 80em) {
+		.page,
+		.dock {
+			--enc-rail-w: var(--enc-size-rail-icon);
+		}
+		:global(html[data-text='130']) .page,
+		:global(html[data-text='130']) .dock {
+			--enc-rail-w: calc(var(--enc-size-rail-icon) * 1.3);
+		}
 	}
 </style>

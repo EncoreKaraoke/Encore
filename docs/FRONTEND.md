@@ -2402,7 +2402,8 @@ none (ENC-NOW-119).
   moves to the new page's heading (`focusPageHeading`, `shell/focus.ts`, which S-01 shares).
 - **Hidden** while an on-screen keyboard is up (NowBar's own rule, `--dock-h` 0), while you sing (the pill alone),
   and under the drawer on phone and tablet, which covers it. The page ends at `--dock-h`.
-- shortcut: until G-18 the bar has no pill (`NowBar`'s `pill` is optional); the wide rail is phase 5; `/playlists` and
+- shortcut: until G-18 the bar has no pill (`NowBar`'s `pill` is optional); wide, the tab bar is the rail
+  ([The wide shell](#the-wide-shell-c1)); `/playlists` and
   `/you` are stand-ins for G-12 and G-29, and Discover's `/` is the old phone until G-05's switch PR.
 
 ### The Now bar pill (G-18)
@@ -2432,8 +2433,28 @@ none (ENC-NOW-119).
 - **The beat ring** follows the song's tempo (`beatMsOf`, D-26's `beat.bpm`), held between 300 and 1200 ms a pulse.
 - shortcut: the drawer's parts are placeholders until H-05 and G-20; the "moved up" and duet-invite dots come with
   G-20 and G-23; home is `/discover`, not `/`, until the switch PR; the hint keeps its own row at 320 and t130 too
-  (the spec puts it in line 2 there); its "again" count reads the recap's songs, which stay 0 until D-17; the wide
-  strip and side panel are phase 5.
+  (the spec puts it in line 2 there); its "again" count reads the recap's songs, which stay 0 until D-17; the side
+  panel is phase 5 (wide, the pill is the strip: [The wide shell](#the-wide-shell-c1)).
+
+### The wide shell (C1)
+
+From 64em the `(client)` layout's bar is the rail and the docked strip (ENC-WIDE-001, WIDE.md). It is the same
+`TabBar` and `NowPill`, restyled by media queries that apply only inside the layout's `[data-region="nowbar"]`, so
+crossing a breakpoint keeps all state and a gallery's bars stay phone-sized at any window width. Tablet (601–1023 px)
+keeps the pill over the tab bar.
+
+- **The rail** is `fixed` on the left at the page's full height, as wide as `--enc-rail-w`, which the layout sets:
+  `size.rail` (224 px) from 80em with "Encore" and the party's name, and `size.rail-icon` (72 px; 1.3× at 130 % text)
+  from 64em to 80em, icon over label, with no brand. The page pads left by it, and the dock starts at its edge. It
+  adds nothing to `--dock-h`. While you sing there is no rail and no room for one.
+- **The strip** runs along the page column's bottom with the progress line on its top edge, and no handle or hint.
+  Its zones are held to `size.content`: now (the pill's two lines), next ("Next: Jo", time left, and the party's name
+  on the icon rail only), and actions (Clap or Get ready, and Line and controls, which opens the drawer as the pill
+  does). You're next is a pink tube along the top edge.
+- **The keyboard rule** (C-NOW-03): wide with touch, only the strip hides; the rail stays.
+- shortcut: rooms have no name yet (`RoomView.name` is ''), so the brand line and the strip's party name are empty
+  until one does; the side panel (C1b), centred dialogs, two-up lists and the content column are their own phase 5
+  items.
 
 ### Cheering (G-27)
 

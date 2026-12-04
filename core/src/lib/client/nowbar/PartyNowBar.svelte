@@ -110,6 +110,14 @@
 		});
 	});
 
+	// The wide strip's middle zone (WIDE.md R2-06): who sings next ("You" when it's you).
+	const nextTurn = $derived(party.nextUp ? party.turns.get(party.nextUp.turnId) : undefined);
+	const nextName = $derived(
+		nextTurn ? (nextTurn.mine ? t.singer.you : (party.personView(nextTurn.singer.singerId)?.firstName ?? '')) : ''
+	);
+	// shortcut: rooms have no name yet (RoomView.name is ''), so the rail shows "Encore" alone until one does.
+	const partyName = $derived(party.room?.name ?? '');
+
 	const pill = $derived<NowPillProps | undefined>(
 		party.me
 			? {
@@ -131,10 +139,12 @@
 					oncheer: () => {
 						if (party.now) ops()?.run({ op: 'react', turnId: party.now.turnId, kind: 'clap' });
 					},
-					onready: () => void goto(resolve('/turn'))
+					onready: () => void goto(resolve('/turn')),
+					party: partyName,
+					nextName
 				}
 			: undefined
 	);
 </script>
 
-<NowBar tab={tab} pill={pill} />
+<NowBar tab={tab} pill={pill} party={partyName} />
