@@ -25,7 +25,12 @@ async function shiftsAfterLoad(page: Page, hold: number) {
 	await page.waitForTimeout(hold + 1500);
 	return page.evaluate(
 		() =>
-			new Promise<{ cls: number; shifts: { value: number; sources: string[] }[]; faces: string[] }>((resolve) => {
+			new Promise<{
+				cls: number;
+				shifts: { value: number; sources: string[] }[];
+				faces: string[];
+				displays: string[];
+			}>((resolve) => {
 				const shifts: { value: number; sources: string[] }[] = [];
 				new PerformanceObserver((list) => {
 					for (const e of list.getEntries() as (PerformanceEntry & {
@@ -49,7 +54,11 @@ async function shiftsAfterLoad(page: Page, hold: number) {
 						const faces = [...document.fonts]
 							.filter((f) => f.family.startsWith('Encore'))
 							.map((f) => `${f.family} ${f.weight} ${f.status}`);
-						resolve({ cls: shifts.reduce((sum, s) => sum + s.value, 0), shifts, faces });
+						// The web faces only: the `… Fallback` aliases are local() faces with nothing to wait for.
+						const displays = [...document.fonts]
+							.filter((f) => f.family.startsWith('Encore') && !f.family.endsWith('Fallback'))
+							.map((f) => `${f.family} ${f.weight} ${f.display}`);
+						resolve({ cls: shifts.reduce((sum, s) => sum + s.value, 0), shifts, faces, displays });
 					})
 				);
 			})
@@ -81,6 +90,13 @@ test('DS-19: the gallery loads with 0 CLS, with the phone faces held back and on
 	// the live song clock's ticks can move a sub-pixel (measured up to 0.0004), which no one sees.
 	expect(late.cls, `layout shifts with the fonts held back: ${JSON.stringify(late.shifts)}`).toBeLessThan(CLS_ZERO);
 	expect(cached.cls, `layout shifts with the fonts cached: ${JSON.stringify(cached.shifts)}`).toBeLessThan(CLS_ZERO);
+	// A face on `swap` would still pass the CLS bound while its fallback metrics hold, so DS-19's `optional` is asserted
+	// directly, on every phone face the gallery loads.
+	expect([...late.displays].sort()).toEqual([
+		'Encore Body 400 optional',
+		'Encore Body 600 optional',
+		'Encore Sign 700 optional'
+	]);
 	// NON-VACUITY: the gallery really asked for the phone faces, and drew the held load in the metric-adjusted fallbacks.
 	expect(fonts.length).toBeGreaterThan(0);
 	expect(late.faces.some((f) => f.includes('Fallback') && f.endsWith('loaded'))).toBe(true);
