@@ -39,7 +39,7 @@ function installApp() {
 	const settings = new SettingsRepository(migratedDb());
 	const mediaById = new Map<string, Media>();
 	const published: ServerEvent[] = [];
-	const singers = { listPublic: () => [], bySessionToken: () => ({ id: 'singer-1' }) };
+	const singers = { listPublic: () => [], bySessionToken: () => ({ id: 'singer-1', roomId: ROOM }) };
 	// The state's ordering getter reads the SAME settings repo the handler writes — exactly the
 	// production wiring — so a fcfs→fair PUT reorders through app.state.reorder(). NOTE the 3rd
 	// positional arg: AuthoritativeState(persistence, flushDelayMs, orderingOf).
@@ -49,6 +49,8 @@ function installApp() {
 	const app = {
 		singers,
 		hostKey: { isHost: () => true },
+		// No opt-in host (D-02), so the joined singer holds the `settings` room control.
+		rooms: { host: () => null },
 		now: () => 0,
 		settings,
 		activeRoomId: ROOM,

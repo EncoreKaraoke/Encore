@@ -13,7 +13,7 @@ import {
 } from '../../contract';
 import { nextPlayable, upNextAfter, isEntryReady } from '../rotation';
 import { entryResolves } from '../state/store';
-import { mediaFor, orderingOf, type HubDeps } from './hub';
+import { mediaFor, orderingOf, roomRefusal, type HubDeps } from './hub';
 import type { TurnEnd } from '../nights/repository';
 
 /**
@@ -210,6 +210,9 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 	return next ?? null;
 }
 
+/** The transport on the song on stage: the `playback` room control when it is someone else's (D-02). */
+const TRANSPORT = new Set<string>(['play', 'pause', 'restart', 'seek']);
+
 export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOrigin?: (e: ServerEvent) => void): void {
 	// A malformed frame must be dropped here, not dereferenced — same invariant as the queue path.
 	if (!cmd || typeof cmd !== 'object' || typeof cmd.cmd !== 'string') return;
@@ -229,19 +232,21 @@ export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOri
 	}
 	// The playing song's key and guide are its singer's (ARCHITECTURE.md §10): anyone else's change does nothing, and
 	// only the sender hears why. An entry that does not resolve falls through to the no-ops below.
-	// So is the skip, when the host chose "Who can skip: the singer" (#1571); the host may still skip any song.
-	const singerOnlySkip =
-		cmd.cmd === 'skip' && deps.getSettings?.().room.whoCanSkip === 'singer' && !deps.actorIsHost?.();
-	if (cmd.cmd === 'key' || cmd.cmd === 'guide' || singerOnlySkip) {
-		const cur = state.entries.find((e) => e.id === state.playback.currentEntryId);
-		if (cur && cur.singerId !== deps.actorSingerId) {
-			sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd, singerOnly: true });
-			return;
-		}
+	// So is the skip under "Who can skip: the singer" (#1571); the room's host gets no bypass (D-02, D-31).
+	const cur = state.entries.find((e) => e.id === state.playback.currentEntryId);
+	const othersSong = !!cur && cur.singerId !== deps.actorSingerId;
+	const singerOnlySkip = cmd.cmd === 'skip' && deps.getSettings?.().room.whoCanSkip === 'singer';
+	if ((cmd.cmd === 'key' || cmd.cmd === 'guide' || singerOnlySkip) && othersSong) {
+		sendToOrigin?.({ type: 'player:stale', cmd: cmd.cmd, singerOnly: true });
+		return;
 	}
-	// A seek jumps everyone's song, so it is the host's alone (#1495), verified at this frame as for-room does; absent
-	// `actorIsHost` is no. Pause, play and restart stay everyone's, and skip unless the host chose otherwise. Ignored, not answered: no app UI sends it.
-	if (cmd.cmd === 'seek' && !deps.actorIsHost?.()) return;
+	// D-02: on someone else's song, skip is the `skip` control and the transport (pause, play, restart, seek) is
+	// `playback`, each open unless the room's host locked it. Your own song is always yours.
+	const control = cmd.cmd === 'skip' ? 'skip' : TRANSPORT.has(cmd.cmd) ? 'playback' : null;
+	if (othersSong && control && roomRefusal(deps, control)) {
+		sendToOrigin?.({ type: 'player:locked', cmd: cmd.cmd });
+		return;
+	}
 	// A person took the transport, so the notice's hold is no longer the server's to lift. Key, guide and background
 	// leave it: they change the song, not whether it plays.
 	if (cmd.cmd === 'play' || cmd.cmd === 'pause' || cmd.cmd === 'skip' || cmd.cmd === 'restart')

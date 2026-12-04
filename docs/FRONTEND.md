@@ -1160,10 +1160,11 @@ strip and asserts nothing is open.
 
 **The transport** is Pause and Skip in the head for every phone, and Restart, Pause and Skip on the singer's own
 card (#1558), each a 44 px key in a `Playback` group. When the host set **Who can skip** to **The singer** (The
-party › Turns, two chips), the head's Skip shows only on the singer's phone and the host's, and the server refuses
+party › Turns, two chips), the head's Skip shows only on the singer's phone, and the server refuses
 anyone else's skip with "Only Maya can skip this song." (#1571). They go through the phone layout's `transport()` and tap target,
-so the dropped-command notice and the settle window are unchanged. **The host's bar seeks** (a range input, one `seek`
-command naming the song on release); a guest's is a read-only bar. When the last Skip takes the head away, focus that
+so the dropped-command notice and the settle window are unchanged. **The bar seeks** (a range input, one `seek`
+command naming the song on release), the `playback` room control (D-02): a command the room's host locked is
+answered `player:locked`, and the phone says "The host locked this." When the last Skip takes the head away, focus that
 fell to `<body>` goes to the dock's now-line link. With nothing playing but a song ready, the only Play is the strip's,
 beside `Ready when you are`.
 
@@ -2705,8 +2706,8 @@ proposal's 99.5%. Judge the 99.5% on real devices.
 
 ### The Screens page
 
-`/settings/screens` is a Party page: anyone joined renames a screen and picks what a copy shows; **Make this the TV**
-and **Remove** are shown to the host alone. Its door, **Screens**, is on the room scope. It lists every `/tv` open in the room, the TV
+`/settings/screens` is a Party page: anyone joined renames a screen, picks what a copy shows, and sees **Make this the
+TV** and **Remove**, unless the room's host locked `screens` (D-02); then those actions show for the host alone. Its door, **Screens**, is on the room scope. It lists every `/tv` open in the room, the TV
 first (`docs/SERVER.md#screens`).
 
 - **Each row** (#1468, less text) starts with a speaker icon on the TV ("Plays the sound") or a muted one on a copy
@@ -2743,18 +2744,18 @@ for everyone. It lists the room's members under **Here** and **Away** (`docs/SER
 
 - **Each row** is the member's initial in their colour, their name, and a chip with their turns still to sing
   ("2 songs"), when they have any.
-- **A ✕** (`Remove {name}`) is on every row the asker may remove, as the server says (`canRemove`): someone away
-  for a guest, anyone but yourself for the host. A guest sees no ✕ on a Here row.
+- **A ✕** (`Remove {name}`) is on every row the asker may remove, as the server says (`canRemove`): anyone but
+  yourself, unless the room's host locked `people` (D-02); then only the host sees them.
 - **The sheet**, a native modal `<dialog>` standing on the dock, asks **Remove {name}?** over the same row, with
   **Cancel** and **Remove**. Esc or a tap on the dim backdrop cancels.
 - **The toast**, **{name} removed** with **Undo**, lasts the 10-second window. The row leaves the list at once; Undo
   cancels the removal on the server and the row comes back. A late Undo says "Too late to undo". A Remove the
-  server refuses because the person came back says "{name} is here now".
+  server refuses because the host locked it says "The host locked this."
 - **The first list comes with the page**, and the page then polls every 2 s while visible, as the Screens page
   does, since the host may have no socket.
 
-`probe/people-remove.spec.ts` covers the sheet, the toast, Undo, the away-only rule for a guest, the host removing
-someone here, and the name coming free.
+`probe/people-remove.spec.ts` covers the sheet, the toast, Undo, a guest removing someone here, the room host's
+`people` lock, and the name coming free.
 
 ### Words only
 

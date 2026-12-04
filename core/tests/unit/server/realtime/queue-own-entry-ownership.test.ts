@@ -112,10 +112,11 @@ function gateBody(): string {
 	return rest.slice(0, end);
 }
 
-test('the ONE gate decides ownership before it consults can()', () => {
+// D-02: the room control is asked through `roomRefusal()` (canRoom() against the room's host and its locks).
+test('the ONE gate decides ownership before it consults the room control', () => {
 	const body = gateBody();
-	const canIdx = body.search(/\bcan\(/);
-	expect(canIdx, 'the gate does not consult can() at all').toBeGreaterThan(-1);
+	const canIdx = body.search(/\broomRefusal\(/);
+	expect(canIdx, 'the gate does not consult the room control at all').toBeGreaterThan(-1);
 	// An owner must LEAVE before can(). Either spelling passes — an early `return null` on match, or a
 	// `!==` block enclosing the call — because which one is used is not a property worth defending.
 	const early = /if\s*\(\s*\w+\.singerId\s*===\s*deps\.actorSingerId\s*\)\s*return\s+null/.exec(body);
@@ -133,6 +134,6 @@ test('the unknown-entry refusal precedes both, so a ghost id is never a permissi
 	const body = gateBody();
 	const unknown = body.indexOf('unknown entry');
 	expect(unknown, 'the gate no longer refuses an unknown entry by name').toBeGreaterThan(-1);
-	expect(unknown).toBeLessThan(body.search(/\bcan\(/));
+	expect(unknown).toBeLessThan(body.search(/\broomRefusal\(/));
 	expect(unknown).toBeLessThan(body.search(/singerId\s*[!=]==\s*deps\.actorSingerId/));
 });

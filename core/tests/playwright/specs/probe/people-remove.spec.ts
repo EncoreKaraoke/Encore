@@ -1,5 +1,5 @@
-// The People page (proposal 50, PR 4): anyone removes someone away, with a sheet and a 10-second Undo; their turns
-// leave and the name is free. Only the host removes someone who is here, and the server refuses a guest who tries.
+// The People page (proposal 50, PR 4): anyone joined removes anyone else, with a sheet and a 10-second Undo; their
+// turns leave and the name is free. Once the room's host locks `people` (D-02), only the host does.
 import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { DEMO_LIBRARY } from '../../world/seed';
@@ -64,9 +64,9 @@ test('a guest removes someone away: the sheet, the toast, then their turns leave
 		await maya.goto('/settings/people');
 		await expect(away(maya).getByText('Theo')).toBeVisible();
 		await expect(away(maya).getByText('2 songs')).toBeVisible();
-		// Someone here has no Remove for a guest.
+		// With no room host, someone here can be removed too (D-02).
 		await expect(here(maya).getByText('Ana')).toBeVisible();
-		await expect(maya.getByRole('button', { name: 'Remove Ana' })).toHaveCount(0);
+		await expect(maya.getByRole('button', { name: 'Remove Ana' })).toHaveCount(1);
 		await frame(maya, testInfo, `phone-${width}-people`);
 		await askRemove(maya, 'Theo');
 		// Once the sheet has finished rising.
@@ -111,22 +111,16 @@ test('Undo inside the window keeps them, their turns and their name', async ({ w
 	await expect(away(maya).getByText('2 songs')).toBeVisible();
 });
 
-test('the server refuses a guest removing someone here; the host may, and their phone is let go', async ({ world }) => {
+test('a guest removes someone here, and their phone is let go; never themselves', async ({ world }) => {
 	test.setTimeout(120_000);
 	const maya = await world.openPhone('Maya');
 	const ana = await world.openPhone('Ana');
 	const people = (await (await maya.request.get('/api/people')).json()) as {
 		here: { id: string; displayName: string }[];
 	};
-	const anaId = people.here.find((p) => p.displayName === 'Ana')!.id;
-
-	const refused = await maya.request.post(`/api/people/${anaId}/remove`);
-	expect(refused.status()).toBe(403);
 	const self = people.here.find((p) => p.displayName === 'Maya')!.id;
 	expect((await maya.request.post(`/api/people/${self}/remove`)).status()).toBe(409);
-	expect((await maya.request.get('/api/people')).ok()).toBe(true);
 
-	await world.becomeHost(maya);
 	await maya.goto('/settings/people');
 	await askRemove(maya, 'Ana');
 	await maya.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
@@ -137,28 +131,27 @@ test('the server refuses a guest removing someone here; the host may, and their 
 		.not.toBe(200);
 });
 
-test('someone back during a guest’s Remove is listed again within a poll, and the Undo toast goes (#1614)', async ({
-	world
-}, testInfo) => {
-	test.setTimeout(90_000);
+// D-02: once the room's host locks `people`, a guest has no Remove and the server refuses them 403 locked.
+test('with people locked by the room host, a guest is refused and the host still removes', async ({ world }) => {
+	test.setTimeout(60_000);
+	const hana = await world.openPhone('Hana');
 	const maya = await world.openPhone('Maya');
-	const theo = await world.openPhone('Theo');
+	await world.openPhone('Ana');
+	expect((await hana.request.post('/api/room/host')).status()).toBe(200);
+	expect((await hana.request.put('/api/room/host/locks', { data: { locks: ['people'] } })).status()).toBe(200);
+	const people = (await (await maya.request.get('/api/people')).json()) as {
+		here: { id: string; displayName: string; canRemove: boolean }[];
+	};
+	expect(people.here.every((p) => !p.canRemove)).toBe(true);
+	const anaId = people.here.find((p) => p.displayName === 'Ana')!.id;
+	const refused = await maya.request.post(`/api/people/${anaId}/remove`);
+	expect(refused.status()).toBe(403);
+	expect(await refused.json()).toMatchObject({ ok: false, code: 'locked' });
 	await maya.goto('/settings/people');
-	await theo.context().setOffline(true);
-	await expect(away(maya).getByText('Theo')).toBeVisible({ timeout: 30_000 });
-	await askRemove(maya, 'Theo');
-	await maya.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
-	await expect(maya.getByText('Theo removed')).toBeVisible();
-	await theo.context().setOffline(false);
-	await theo.reload();
-	// One poll, not the 12-second hold.
-	await expect(here(maya).getByText('Theo')).toBeVisible({ timeout: 5_000 });
-	await expect(maya.getByText('Theo removed')).toHaveCount(0);
-	await frame(maya, testInfo, 'phone-390-back');
-	// Past the hold he is still here and still joined.
-	await maya.waitForTimeout(HOLD_MS);
-	await expect(here(maya).getByText('Theo')).toBeVisible();
-	expect((await theo.request.get('/api/me')).status()).toBe(200);
+	await expect(here(maya).getByText('Ana', { exact: true })).toBeVisible();
+	await expect(maya.getByRole('button', { name: 'Remove Ana', exact: true })).toHaveCount(0);
+	expect((await hana.request.post(`/api/people/${anaId}/remove`)).status()).toBe(200);
+	expect((await hana.request.delete(`/api/people/${anaId}/remove`)).status()).toBe(200);
 });
 
 test('the People routes answer no one who has not joined', async ({ world, browser }) => {

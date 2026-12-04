@@ -14,9 +14,10 @@ const APP_KEY = Symbol.for('encore.app');
 /** Minimal app exposing only what the room PUT handler reads via getApp(), backed by a real repo. */
 function installApp(settings: SettingsRepository, activeRoomId = 'active-room') {
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
-		// The host: can(actor,'settings:write-room') passes iff the host session is live.
-		hostKey: { isHost: () => true },
-		singers: { bySessionToken: () => null },
+		// A singer joined to the live room, which has no opt-in host: the `settings` room control is theirs (D-02).
+		hostKey: { isHost: () => false },
+		singers: { bySessionToken: () => ({ id: 's1', roomId: activeRoomId }) },
+		rooms: { host: () => null },
 		now: () => 0,
 		settings,
 		// An omitted ?roomId= falls back to the LIVE room, not the literal 'main'.

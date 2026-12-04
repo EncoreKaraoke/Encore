@@ -1,9 +1,11 @@
-// "Who can skip" (#1571): everyone by default; with "the singer", a skip from anyone but the singer or the host does
-// nothing, and only the sender hears why (`player:stale` with `singerOnly`). Removing the playing entry is held to the same rule.
+// "Who can skip" (#1571) and the `skip` room control (D-02): someone else's skip needs Who can skip: everyone AND an
+// unlocked `skip`, and the room's host gets no bypass. A refusal does nothing, and only the sender hears why. Removing
+// the playing entry is held to the same rule.
 import { test, expect } from 'bun:test';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { AuthoritativeState } from '$lib/server/state/store';
-import { handleQueueCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { handleQueueCommand, LOCKED_REFUSAL, type HubDeps } from '$lib/server/realtime/hub';
+import type { RoomGate } from '$lib/server/rooms/room-gate';
 import {
 	DEFAULT_EFFECTIVE_SETTINGS,
 	EMPTY_SONG_PROFILE,
@@ -34,16 +36,14 @@ const entry = (id: string, mediaId: string, singerId: string): QueueEntry => ({
 	addedAt: ++seq
 });
 
-/** Maya singing, Theo next; the skip comes from `actor`, or from the host. */
-function room(whoCanSkip: WhoCanSkip, actor: string | undefined, host = false) {
-	const toOrigin: ServerEvent[] = [];
-	const deps = singing(whoCanSkip, actor, host);
-	handlePlayerCommand({ cmd: 'skip', entryId: 'maya-song' }, deps, (e) => toOrigin.push(e));
-	return { current: deps.state.playback.currentEntryId, toOrigin };
+/** Ana is the room's host. `skip` locked or open, decided by canRoom() as the server would. */
+function gate(locked: boolean, actor: string | undefined): () => RoomGate {
+	const host = { by: { singerId: 'ana' }, since: '', locks: locked ? (['skip'] as const).slice() : [], all: false };
+	return () => (!locked || actor === 'ana' ? { ok: true } : { ok: false, code: 'locked', host });
 }
 
 /** Maya's song playing, Theo's waiting; the next frame comes from `actor`. */
-function singing(whoCanSkip: WhoCanSkip, actor: string | undefined, host = false): HubDeps {
+function singing(whoCanSkip: WhoCanSkip, actor: string | undefined, locked = false): HubDeps {
 	const state = new AuthoritativeState();
 	const settings = { ...DEFAULT_EFFECTIVE_SETTINGS, room: { ...DEFAULT_EFFECTIVE_SETTINGS.room, whoCanSkip } };
 	const deps: HubDeps = {
@@ -52,7 +52,7 @@ function singing(whoCanSkip: WhoCanSkip, actor: string | undefined, host = false
 		mediaById: new Map(['m1', 'm2'].map((id) => [id, media(id)])),
 		getSettings: () => settings,
 		actorSingerId: actor,
-		actorIsHost: () => host
+		roomGate: gate(locked, actor)
 	};
 	state.applyQueueOp({ op: 'add', entry: entry('maya-song', 'm1', 'maya') });
 	state.applyQueueOp({ op: 'add', entry: entry('theo-song', 'm2', 'theo') });
@@ -60,35 +60,53 @@ function singing(whoCanSkip: WhoCanSkip, actor: string | undefined, host = false
 	return deps;
 }
 
-/** Removing the playing entry ends the song, so it is a skip by another name. */
-function removePlaying(whoCanSkip: WhoCanSkip, actor: string, host = false) {
+function skip(whoCanSkip: WhoCanSkip, actor: string | undefined, locked = false) {
 	const toOrigin: ServerEvent[] = [];
-	const deps = singing(whoCanSkip, actor, host);
+	const deps = singing(whoCanSkip, actor, locked);
+	handlePlayerCommand({ cmd: 'skip', entryId: 'maya-song' }, deps, (e) => toOrigin.push(e));
+	return { current: deps.state.playback.currentEntryId, toOrigin };
+}
+
+/** Removing the playing entry ends the song, so it is a skip by another name. */
+function removePlaying(whoCanSkip: WhoCanSkip, actor: string, locked = false) {
+	const toOrigin: ServerEvent[] = [];
+	const deps = singing(whoCanSkip, actor, locked);
 	handleQueueCommand({ clientOpId: 'op-1', op: { op: 'remove', id: 'maya-song' } }, deps, (e) => toOrigin.push(e));
 	return { kept: deps.state.entries.some((e) => e.id === 'maya-song'), toOrigin };
 }
 
 test('by default anyone in the room skips the song', () => {
-	expect(room('everyone', 'theo').current).toBe('theo-song');
+	expect(skip('everyone', 'theo').current).toBe('theo-song');
 });
 
-test('with "the singer", someone else’s skip does nothing and only they hear why', () => {
-	const { current, toOrigin } = room('singer', 'theo');
+test('with "the singer", someone else’s skip does nothing and only they hear why; the host gets no bypass', () => {
+	for (const actor of ['theo', 'ana']) {
+		const { current, toOrigin } = skip('singer', actor);
+		expect(current).toBe('maya-song');
+		expect(toOrigin).toEqual([{ type: 'player:stale', cmd: 'skip', singerOnly: true }]);
+	}
+	expect(skip('singer', 'maya').current).toBe('theo-song');
+});
+
+test('D-02: with `skip` locked, a guest’s skip over WS does nothing and they hear it is locked', () => {
+	const { current, toOrigin } = skip('everyone', 'theo', true);
 	expect(current).toBe('maya-song');
-	expect(toOrigin).toEqual([{ type: 'player:stale', cmd: 'skip', singerOnly: true }]);
+	expect(toOrigin).toEqual([{ type: 'player:locked', cmd: 'skip' }]);
+	// The host, and the singer of the song on stage, still skip.
+	expect(skip('everyone', 'ana', true).current).toBe('theo-song');
+	expect(skip('everyone', 'maya', true).current).toBe('theo-song');
 });
 
-test('with "the singer", the singer and the host still skip', () => {
-	expect(room('singer', 'maya').current).toBe('theo-song');
-	expect(room('singer', 'theo', true).current).toBe('theo-song');
-	expect(room('singer', undefined, true).current).toBe('theo-song');
-});
-
-test('with "the singer", someone else cannot end the song by removing it', () => {
-	const { kept, toOrigin } = removePlaying('singer', 'theo');
-	expect(kept).toBe(true);
-	expect(toOrigin).toEqual([{ type: 'op:reject', clientOpId: 'op-1', reason: 'only the singer can skip this song' }]);
+test('someone else cannot end the song by removing it, under "the singer" or a locked `skip`', () => {
+	const singerOnly = removePlaying('singer', 'theo');
+	expect(singerOnly.kept).toBe(true);
+	expect(singerOnly.toOrigin).toEqual([
+		{ type: 'op:reject', clientOpId: 'op-1', reason: 'only the singer can skip this song' }
+	]);
+	const locked = removePlaying('everyone', 'theo', true);
+	expect(locked.kept).toBe(true);
+	expect(locked.toOrigin).toEqual([{ type: 'op:reject', clientOpId: 'op-1', reason: LOCKED_REFUSAL }]);
 	expect(removePlaying('singer', 'maya').kept).toBe(false);
-	expect(removePlaying('singer', 'theo', true).kept).toBe(false);
 	expect(removePlaying('everyone', 'theo').kept).toBe(false);
+	expect(removePlaying('everyone', 'ana', true).kept).toBe(false);
 });

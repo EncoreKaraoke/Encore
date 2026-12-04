@@ -136,6 +136,8 @@ export type ServerEvent =
 	// To the ORIGIN only: a transport command named a song that is no longer current, so nothing happened.
 	// `singerOnly`: the song IS current, but its key and guide are its singer's and the sender is someone else.
 	| { type: 'player:stale'; cmd: TargetedCommand['cmd']; singerOnly?: true }
+	// To the ORIGIN only: someone else's song, and the room's host locked this control (D-02), so nothing happened.
+	| { type: 'player:locked'; cmd: PlayerCommand['cmd'] }
 	// To ONE TV socket, on connect and whenever its answer moves: `mine: false` is a copy, whose telemetry the server
 	// ignores; `tvOnline: false` means the seat's screen has no live socket right now; `next`: this copy is the room's
 	// TV, back mid-song, and takes the seat at the next song. See server/rooms/tv-seat.ts.

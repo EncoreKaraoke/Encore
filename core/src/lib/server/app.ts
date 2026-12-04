@@ -6,7 +6,7 @@ import { PeopleRepository } from './people/repository';
 import { dailyPersonPrune, pruneIdlePeople } from './people/keep';
 import { warmDummyHash } from './people/accounts';
 import { HostKey } from './host-key';
-import { hostByTokens } from './host-check';
+import { roomGate } from './rooms/room-gate';
 import { RoomRepository } from './rooms/repository';
 import { PresenceTracker } from './realtime/presence';
 import { PlayTracker, bumpPlay } from './media/plays';
@@ -88,6 +88,7 @@ import { deleteMediaEntirely, type DeleteMediaResult } from './media/delete';
 import { mergeSongs, moveHistory } from './media/same-song';
 import { slicer } from './slice';
 import { type ServerEvent, type Media, type WorkerCommand, type QueueEntry, type UpForGrabsSong } from '../contract';
+import type { RoomNotice } from '../contract/socket';
 
 export interface EncoreApp {
 	db: DB;
@@ -155,6 +156,9 @@ export interface EncoreApp {
 	/** Delete me mid-song: the song on now's cheers stop naming these person keys at once (D-06,
 	 *  `realtime/cheers.ts`). Assigned by server.ts, which owns the tally; OPTIONAL as above. */
 	forgetCheerer?: (keys: string[]) => void;
+	/** The room changed in a way only the D-01 wire carries (the opt-in host, D-02): send the deltas once, then each
+	 *  notice. Assigned by server.ts; OPTIONAL for the same reason as {@link refreshMembership}. */
+	roomChanged?: (...notices: RoomNotice[]) => void;
 	/** A room-wide `queue:sync`, so every screen re-reads a song row a route just changed. OPTIONAL as above. */
 	syncRoom?: () => void;
 	/** Up for grabs for the TV lobby (`media/up-for-grabs.ts`); `emptied` picks afresh. OPTIONAL as above. */
@@ -844,10 +848,6 @@ export interface HubDepsPerFrame {
 	/** Broadcast to the whole room (Bun pub/sub); the one sink hoisted at boot in server.ts. */
 	broadcast: Publish;
 	actorSingerId: string | undefined;
-	/** The socket's `encore_admin` cookie, UNVERIFIED: only `actorIsHost` reads it, checking the live sessions each call. */
-	actorHostToken?: string;
-	/** The socket's device cookie, UNVERIFIED too: `actorIsHost` checks it for an admin login each call. */
-	actorDeviceToken?: string;
 	listOnline: () => string[];
 	/** Singer ids in the room but unreachable (locked phone, pocket). */
 	listAway: () => string[];
@@ -904,8 +904,8 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		onTurnEnded: (entry, end, endedWith) => recordTurn(app, entry, end, endedWith),
 		isDeleting: (mediaId) => app.pendingDeletes.has(mediaId),
 		actorSingerId: perFrame.actorSingerId,
-		// Verified per call, so a host who signed out or lapsed after the socket opened is a guest from the next frame.
-		actorIsHost: () => hostByTokens(app, perFrame.actorHostToken, perFrame.actorDeviceToken),
+		// Read per call from the room's stored host (D-02), so a host who stopped is a guest from the next frame.
+		roomGate: (control) => roomGate(app, perFrame.actorSingerId, control),
 		seenOp: perFrame.seenOp,
 		hasOp: perFrame.hasOp
 	};

@@ -127,9 +127,9 @@ test('writer->reader seam: a param-less PUT lands where buildHubDeps().getSettin
 	const db = migratedDb();
 	const active = new RoomRepository(db).ensureActive(1);
 	const app = installApp(db, active.id);
-	// a joined singer so can(settings:write-room) passes; the real handler reads app.singers
-	(app as unknown as { singers: { bySessionToken: () => { id: string } } }).singers = {
-		bySessionToken: () => ({ id: 'singer-1' })
+	// a singer joined to the live room, which has no host, so the `settings` room control is theirs (D-02)
+	(app as unknown as { singers: { bySessionToken: () => { id: string; roomId: string } } }).singers = {
+		bySessionToken: () => ({ id: 'singer-1', roomId: active.id })
 	};
 	(app as unknown as { state: { reorder: () => null } }).state = { reorder: () => null };
 

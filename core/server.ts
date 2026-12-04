@@ -35,8 +35,7 @@ import {
 } from './src/lib/server/public-origin';
 import { fromOurOrigin } from './src/lib/server/http/same-origin';
 import { refuseForeignHost, requestUrl, unreadableHost } from './src/lib/server/http/allowed-host';
-import { adminLinkLine, adminTokenProblem, readAdminToken } from './src/lib/server/host-key';
-import { readDeviceToken } from './src/lib/server/host-check';
+import { adminLinkLine, adminTokenProblem } from './src/lib/server/host-key';
 import { instanceId, serverName, startDiscovery } from './src/lib/server/discovery';
 import { startMdns } from './src/lib/server/mdns';
 import { dataDir } from './src/lib/server/db/index';
@@ -126,28 +125,13 @@ const server = Bun.serve<SocketData>({
 					: me?.roomId;
 			const tvId = role === 'tv' ? tvIdOf(req.headers.get('cookie')) : undefined;
 			const tvScreen = role === 'tv' ? readTvScreen(url.searchParams.get('screen')) : undefined;
-			// Stored unverified, for `tv:claim` (#1249) and `for-room` (proposal 41) to check against the live host sessions
-			// at that frame, so a lapsed or forged one unlocks nothing.
-			const hostToken = readAdminToken(req.headers.get('cookie'));
-			const deviceToken = readDeviceToken(req.headers.get('cookie'));
 			const show = role === 'tv' ? parseTvShow(url.searchParams.get('show')) : null;
 			// The same address the /tv page's QR uses, from this same browser's request (03 D-21).
 			const join = role === 'tv' ? joinOrigin(req, url) : undefined;
 			// A TV has no viewer (#2320): a /tv opened in a browser that also joined as a guest must not get that guest's
 			// unredacted view in its deltas or old-UI events, nor count them as here.
 			const singerId = role === 'tv' ? undefined : me?.id;
-			const data = {
-				role,
-				singerId,
-				sessionToken,
-				roomId,
-				tvId,
-				tvScreen,
-				hostToken,
-				deviceToken,
-				show,
-				joinOrigin: join
-			};
+			const data = { role, singerId, sessionToken, roomId, tvId, tvScreen, show, joinOrigin: join };
 			if (server.upgrade(req, { data })) return undefined as unknown as Response;
 			return new Response('ws upgrade failed', { status: 400 });
 		}

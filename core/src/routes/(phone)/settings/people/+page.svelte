@@ -50,7 +50,8 @@
 		busy = false;
 		asking = null;
 		if (!r?.ok) {
-			toast.error(r?.status === 403 ? `${p.displayName} is here now` : `Couldn't remove ${p.displayName}`, {
+			// shim: legacy-adapter. A 403 is the `people` room control, locked by the room's host (D-02).
+			toast.error(r?.status === 403 ? 'The host locked this.' : `Couldn't remove ${p.displayName}`, {
 				duration: 4000
 			});
 			await refresh();

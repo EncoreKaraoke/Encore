@@ -1,8 +1,8 @@
 // "Everyone's up" (proposal 41, PR 1), in a real room: a TV and two phones. Maya is singing; Theo's song waits.
 // Theo presses the **Everyone** chip on his own row: his row reads "Everyone" with the room's gold dot, Maya's reads
 // "Everyone · from Theo" with no toggle (it is not hers), and the server holds the label. Pressing it again takes it
-// back. Then what host-only means, by hand on Maya's own socket: as a guest she is refused on Theo's song; signed in
-// as the host she may set it; and nobody, the host included, may flip the song on stage. The turn never moves.
+// back. Then what owner-only means, by hand on Maya's own socket: she is refused on Theo's song, signed in as the
+// admin too (D-02); and nobody may flip the song on stage. The turn never moves.
 // See docs/FRONTEND.md § Everyone's up and docs/SERVER.md § The for-room op.
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
@@ -140,22 +140,21 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, the ho
 		await expect(mayaRow.locator('.who')).toHaveText(/^\s*Theo/);
 		expect(await order()).toEqual(before);
 
-		// HOST-ONLY, part 1: Maya as a guest, by hand on her own socket (an old tab, or a curious one). Refused.
+		// OWNER-ONLY, part 1: Maya, by hand on her own socket (an old tab, or a curious one). Refused.
 		mayaSocket.forRoom(theos.id, true);
-		await expect.poll(() => mayaSocket.wire.rejects).toEqual(['only the singer or the host can change this']);
+		await expect.poll(() => mayaSocket.wire.rejects).toEqual(['only the singer can change this']);
 		expect(await flag()).toBe(false);
 
-		// Part 2: Maya signs in as the host. Her NEXT socket carries the host cookie, verified at each frame: accepted.
+		// Part 2: an admin session is no bypass (D-02, API-07): signed in as the admin, she is refused all the same.
 		await world.becomeHost(maya);
 		await maya.reload();
 		await expect(mayaRow).toBeVisible({ timeout: 15_000 });
+		const before2 = mayaSocket.wire.rejects.length;
 		mayaSocket.forRoom(theos.id, true);
-		await expect.poll(flag).toBe(true);
-		await expect(theoRow.locator('.who')).toHaveText(/^\s*Everyone/);
-		// The host's phone still offers no toggle on someone else's row: the host's reach is the server's, not a button.
+		await expect.poll(() => mayaSocket.wire.rejects.length).toBeGreaterThan(before2);
+		expect(mayaSocket.wire.rejects.at(-1)).toBe('only the singer can change this');
+		expect(await flag()).toBe(false);
 		await expect(mayaRow.locator(TOGGLE)).toHaveCount(0);
-		mayaSocket.forRoom(theos.id, false);
-		await expect.poll(flag).toBe(false);
 
 		// Part 3: the song on stage is nobody's to flip, the host's own included.
 		mayaSocket.forRoom(playing, true);

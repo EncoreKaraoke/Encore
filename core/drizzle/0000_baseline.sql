@@ -27,6 +27,17 @@ CREATE TABLE `held_completions` (
 	`held_at` integer NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE `host_invites` (
+	`id` text PRIMARY KEY NOT NULL,
+	`room_id` text NOT NULL,
+	`from_singer_id` text,
+	`to_singer_id` text NOT NULL,
+	`created_at` integer NOT NULL,
+	`expires_at` integer NOT NULL,
+	`status` text DEFAULT 'pending' NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX `host_invites_room_idx` ON `host_invites` (`room_id`,`status`);--> statement-breakpoint
 CREATE TABLE `job_attempts` (
 	`id` text PRIMARY KEY NOT NULL,
 	`job_id` text NOT NULL,
@@ -318,7 +329,10 @@ CREATE TABLE `rooms` (
 	`tv_seat` text,
 	`code_expires_at` integer,
 	`previous_code` text,
-	`previous_code_until` integer
+	`previous_code_until` integer,
+	`host_singer_id` text,
+	`host_since` integer,
+	`host_locks` text DEFAULT '[]' NOT NULL
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `rooms_code_idx` ON `rooms` (`code`);--> statement-breakpoint

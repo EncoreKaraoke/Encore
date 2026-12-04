@@ -1,16 +1,11 @@
-// Capabilities — the ONE place that answers "is this actor allowed to do that?". A joined singer runs the party;
-// the host, holding an `encore_admin` session, runs the machine. See docs/SERVER.md#the-host-key.
+// Capabilities — what the machine lets an actor do. A joined singer reads the party; the admin, holding an
+// `encore_admin` session, runs the machine. See docs/SERVER.md#the-host-key. The room's own controls (playback, skip,
+// the line, people, screens, settings, the night) are not here: they are canRoom() against the room's opt-in host and
+// its locks (D-02, src/lib/server/rooms/room-gate.ts), and an admin session grants nothing there (API-07).
 
 export type Capability =
-	/** Pause, resume, skip, restart, seek the current song. Not its key or guide: those are its singer's alone, an
-	 *  ownership rule like On deck's rather than a capability (realtime/player.ts). */
+	/** Send a player command at all: being IN the room. Which ones land is the room gate's (realtime/player.ts). */
 	| 'player:control'
-	/** Remove someone else's queue entry. */
-	| 'queue:remove-any'
-	/** Reorder someone else's queue entry. */
-	| 'queue:reorder-any'
-	/** Change this room's Party settings: turns, sound, the TV and lyrics. */
-	| 'settings:write-room'
 	/** Change this room's quality ceiling, a processing setting. */
 	| 'settings:write-processing'
 	/** Change deployment-wide separator and process policy, and the join address. */
@@ -24,18 +19,10 @@ export type Capability =
 	| 'media:edit'
 	/** Reset a kept person's phones: sign out every one and forget the person (docs/SERVER.md#kept-people). */
 	| 'people:reset'
-	/** See and name the room's screens, and choose what each shows, on the Screens page. */
+	/** See the room's screens on the Screens page. Acting on one is the `screens` room control. */
 	| 'screens:manage'
-	/** Remove a screen from the room, or make one the TV: the TV holds the seat, and its holder can end songs. */
-	| 'screens:remove'
-	/** Play the room's night on the TV ("Show the night"). */
-	| 'night:show'
 	/** Read Ready for tonight, ask the machines to check again, and play its test sound on the TV. */
-	| 'ready:check'
-	/** Remove someone who is away from the room, on the People page (proposal 50). */
-	| 'people:remove-away'
-	/** Remove anyone from the room, someone here included. */
-	| 'people:remove-any';
+	| 'ready:check';
 
 /** The Server side of the settings split (proposal 30 v2): processing, the library, accounts and the network.
  *  Everything else is the Party's, open to anyone joined. */
@@ -45,9 +32,7 @@ const HOST_ONLY: ReadonlySet<Capability> = new Set([
 	'operator:read',
 	'media:delete',
 	'media:edit',
-	'people:reset',
-	'people:remove-any',
-	'screens:remove'
+	'people:reset'
 ]);
 
 export interface Actor {

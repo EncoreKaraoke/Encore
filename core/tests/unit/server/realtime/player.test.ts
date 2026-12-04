@@ -35,8 +35,7 @@ function harness() {
 		mediaById: new Map([
 			['m1', media('m1')],
 			['m2', media('m2')]
-		]),
-		actorIsHost: () => true
+		])
 	};
 	return { published, state, deps };
 }
@@ -70,25 +69,26 @@ test('seek sets clamped position', () => {
 	expect(state.playback.positionSec).toBe(0);
 });
 
-test("seek is the host's alone: a guest's is ignored and never broadcast (#1495)", () => {
+// D-02: on someone else's song the transport is the `playback` room control, open unless the room's host locked it.
+test('a locked `playback` refuses seek and pause on someone else’s song; only the sender hears it', () => {
 	const { state, deps, published } = harness();
 	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
-	handlePlayerCommand({ cmd: 'seek', positionSec: 20, entryId: 'q1' }, deps);
+	const guest: HubDeps = { ...deps, actorSingerId: 'ana', roomGate: () => ({ ok: true }) };
+	handlePlayerCommand({ cmd: 'seek', positionSec: 20, entryId: 'q1' }, guest);
 	expect(state.playback.positionSec).toBe(20);
-	for (const guest of [
-		{ ...deps, actorIsHost: () => false },
-		{ ...deps, actorIsHost: undefined }
-	]) {
+	const host = { by: { singerId: 'theo' }, since: '', locks: ['playback' as const], all: false };
+	const locked: HubDeps = { ...guest, roomGate: () => ({ ok: false, code: 'locked', host }) };
+	for (const cmd of [{ cmd: 'seek', positionSec: 80, entryId: 'q1' }, { cmd: 'pause' }] as const) {
 		const before = published.length;
 		const toOrigin: ServerEvent[] = [];
-		handlePlayerCommand({ cmd: 'seek', positionSec: 80, entryId: 'q1' }, guest, (e) => toOrigin.push(e));
-		expect(state.playback.positionSec).toBe(20);
+		handlePlayerCommand(cmd, locked, (e) => toOrigin.push(e));
+		expect(state.playback).toMatchObject({ positionSec: 20, isPlaying: true });
 		expect(published.length).toBe(before);
-		expect(toOrigin).toEqual([]);
+		expect(toOrigin).toEqual([{ type: 'player:locked', cmd: cmd.cmd }]);
 	}
-	// The rest of the transport stays everyone's.
-	handlePlayerCommand({ cmd: 'pause' }, { ...deps, actorIsHost: () => false });
+	// The singer's own song is always theirs, locks or not.
+	handlePlayerCommand({ cmd: 'pause' }, { ...locked, actorSingerId: 's1' });
 	expect(state.playback.isPlaying).toBe(false);
 });
 

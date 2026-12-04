@@ -190,7 +190,9 @@ function playingHarness() {
 	const app = {
 		state: h.state,
 		publish: h.deps.publish,
-		presence: { forget: (_id: string) => {} }
+		presence: { forget: (_id: string) => {} },
+		// A room with no opt-in host (D-02), so Leave ends no hosting.
+		rooms: { host: () => null }
 	} as unknown as EncoreApp;
 	return { ...h, app };
 }
