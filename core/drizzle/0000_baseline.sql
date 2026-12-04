@@ -116,6 +116,9 @@ CREATE TABLE `jobs` (
 	`eta_sec` integer,
 	`error` text,
 	`lease_expires_at` integer,
+	`pin_worker_id` text,
+	`pin_engine` text,
+	`pin_model` text,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL
 );

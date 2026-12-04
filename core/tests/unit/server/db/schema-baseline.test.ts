@@ -157,6 +157,15 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 		d: 'D-11',
 		columns: { 'queue_entries.retries': 'integer, not null, 0' },
 		deleted: ['queue_entries.play_failed', 'queue_entries.play_failures']
+	},
+	// ENC-API-085: how the admin pinned a remake (03 §3 names no column for B9; these keep the pin across a restart).
+	{
+		d: 'D-15 B9',
+		columns: {
+			'jobs.pin_worker_id': 'text, null, -',
+			'jobs.pin_engine': 'text, null, -',
+			'jobs.pin_model': 'text, null, -'
+		}
 	}
 ];
 

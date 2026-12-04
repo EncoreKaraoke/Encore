@@ -104,8 +104,8 @@ test('queued and playing mid-remake: the TV plays the old file to the end, then 
 	try {
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		const res = await host.request.post('/api/admin/library/remake', { data: { mediaId: id } });
-		expect((await res.json()).afterTurn).toBe(false); // idle: dispatched now
+		const res = await host.request.post(`/api/admin/library/${id}/remake`, { data: {} });
+		expect((await res.json()).data.held).toBe(false); // a worker is online: dispatched now
 		await queueReady(guest, 'caroline');
 		await expect.poll(async () => (await tvSources(tv)).some((src) => src.includes(before))).toBe(true);
 
@@ -147,8 +147,8 @@ test.describe('across a restart', () => {
 		const worker = await startFakeWorker(world, { slowMs: 6_000, seconds: 20 });
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		const res = await host.request.post('/api/admin/library/remake', { data: { mediaId: id } });
-		expect((await res.json()).afterTurn).toBe(false);
+		const res = await host.request.post(`/api/admin/library/${id}/remake`, { data: {} });
+		expect((await res.json()).data.held).toBe(false);
 		await queueReady(guest, 'caroline');
 		await expect.poll(async () => (await tvSources(tv)).some((src) => src.includes(before))).toBe(true);
 
@@ -244,9 +244,10 @@ test('a song queued tonight is remade after its turn, not under it', async ({ wo
 
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		const res = await host.request.post('/api/admin/library/remake', { data: { mediaId: id } });
+		const res = await host.request.post(`/api/admin/library/${id}/remake`, { data: {} });
 		expect(res.ok()).toBe(true);
-		expect((await res.json()).afterTurn).toBe(true);
+		// Not `held`: a worker could take it. It waits for the song's turn, which the untouched stems below show.
+		expect((await res.json()).data.held).toBe(false);
 		// Held: a few dispatch ticks (3 s each) pass with the stems untouched.
 		await new Promise((r) => setTimeout(r, 7_000));
 		expect((await libraryRow(guest, id))!.instrumentalRef).toBe(before);

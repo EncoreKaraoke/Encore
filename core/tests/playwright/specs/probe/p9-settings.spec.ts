@@ -751,7 +751,7 @@ test('no spelling of a mutating path lets another site, or a no-cors post, act w
 		['POST', '/api/admin/library/delete', '{"mediaId":"nope"}'],
 		['POST', '/api/admin/library/undo', '{"mediaId":"nope"}'],
 		['POST', '/api/admin/library/bulk', '{"action":"delete","mediaIds":["nope"]}'],
-		['POST', '/api/admin/library/remake', '{"mediaId":"nope"}'],
+		['POST', '/api/admin/library/nope/remake', '{}'],
 		['POST', '/api/admin/library/rescan', '{}'],
 		['POST', '/api/admin/library/merge', '{"keepId":"nope","dropId":"nope2"}'],
 		['POST', '/api/admin/library/different', '{"mediaIds":["nope","nope2"]}'],
@@ -810,7 +810,8 @@ const HOST_ONLY_WRITES: [string, string, (mediaId: string) => string][] = [
 	['POST', '/api/admin/library/keep', (id) => JSON.stringify({ mediaId: id, keep: true })],
 	['POST', '/api/admin/library/delete', (id) => JSON.stringify({ mediaId: id })],
 	['POST', '/api/admin/library/undo', (id) => JSON.stringify({ mediaId: id })],
-	['POST', '/api/admin/library/remake', (id) => JSON.stringify({ mediaId: id })],
+	// The song is in the path (D-15 B9); the refusal comes before any lookup, so any id shows it.
+	['POST', '/api/admin/library/a-song/remake', () => JSON.stringify({ using: 'best' })],
 	['POST', '/api/admin/library/merge', (id) => JSON.stringify({ keepId: id, dropId: id })],
 	['POST', '/api/admin/library/different', (id) => JSON.stringify({ mediaIds: [id, 'other'] })],
 	['POST', '/api/admin/library/bulk', (id) => JSON.stringify({ action: 'delete', mediaIds: [id] })],

@@ -16,7 +16,7 @@ import {
 	DEFAULT_GLOBAL_SETTINGS,
 	PROCESSES_UNCAPPED
 } from '../../contract';
-import type { JobRepository } from './repository';
+import type { JobPin, JobRepository } from './repository';
 import type { AuthoritativeState } from '../state/store';
 import { instrumentalKey as layoutInstrumentalKey, toRelativeKey, keptOriginalRef } from '../media/paths';
 import { mediaStatusFor, shouldBroadcastProcess } from './media-status';
@@ -183,13 +183,15 @@ export function requestProcess(mediaId: string, deps: ProcessDeps, singerId?: st
 export function requestRemake(
 	media: Media,
 	deps: Pick<ProcessDeps, 'jobs' | 'now'>,
-	jobType: 'stems-remake' | 'align-remake' = 'stems-remake'
+	jobType: 'stems-remake' | 'align-remake' = 'stems-remake',
+	pin: JobPin = {}
 ): Job {
+	// A remake already under way is that remake: a second ask, however pinned, joins it.
 	const live = deps.jobs.findLive(media.id, jobType);
 	if (live && !isTerminalJob(live.status)) return live;
 	// A finished remake still holds the dedup slot, so it is freed first, as `retimeLyrics` does for align.
 	deps.jobs.supersedeForRerun(media.id, jobType);
-	return deps.jobs.enqueue(media.id, jobType, NO_QUEUE_PRIORITY, deps.now());
+	return deps.jobs.enqueue(media.id, jobType, NO_QUEUE_PRIORITY, deps.now(), undefined, undefined, pin);
 }
 
 /** Why a lyrics re-select could not start — the honest refusal the endpoint maps to a status code. */
