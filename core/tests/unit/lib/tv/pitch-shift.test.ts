@@ -729,3 +729,58 @@ test('#1293 a load that lands just past the bound changes nothing: routed and sp
 test('#1293 the production bound is generous: a slow box keeps its worklet', () => {
 	expect(WORKLET_LOAD_MS).toBeGreaterThanOrEqual(10_000);
 });
+
+/** A routed plain graph whose worklet records every ratio it is sent. */
+async function recordingGraph(settleMs: number) {
+	canResume = true;
+	const sent: number[] = [];
+	g.AudioWorkletNode = class extends StubNode {
+		override port = { postMessage: (m: unknown) => void sent.push((m as { ratio: number }).ratio) };
+	};
+	const graph = new PitchShiftGraph(fakeEl(), { shiftSettleMs: settleMs });
+	await graph.setShift(1);
+	return { graph, sent };
+}
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+test('a burst of ± presses reaches the worklet as ONE ratio change, once the presses stop', async () => {
+	const { graph, sent } = await recordingGraph(40);
+	expect(sent).toEqual([semitonesToRatio(1)]); // the press that built the graph goes at once
+	void graph.setShift(2);
+	void graph.setShift(3);
+	await wait(20);
+	void graph.setShift(4);
+	await wait(20);
+	expect(sent).toHaveLength(1); // still settling: each press restarts the wait
+	await wait(40);
+	expect(sent).toEqual([semitonesToRatio(1), semitonesToRatio(4)]);
+});
+
+test('re-asserting the settling key does not hold it back, and returning to the sent key cancels it', async () => {
+	const { graph, sent } = await recordingGraph(40);
+	void graph.setShift(3);
+	await wait(25);
+	void graph.setShift(3); // an effect re-run with the same key
+	await wait(25);
+	expect(sent).toEqual([semitonesToRatio(1), semitonesToRatio(3)]);
+	void graph.setShift(5);
+	void graph.setShift(3);
+	await wait(60);
+	expect(sent).toEqual([semitonesToRatio(1), semitonesToRatio(3)]);
+});
+
+test('key 0 reaches the worklet at once, so a new song never starts in the last one s key', async () => {
+	const { graph, sent } = await recordingGraph(1_000);
+	void graph.setShift(2);
+	void graph.setShift(0);
+	expect(sent).toEqual([semitonesToRatio(1), 1]);
+	graph.detach();
+});
+
+test('detach cancels a settling key', async () => {
+	const { graph, sent } = await recordingGraph(20);
+	void graph.setShift(2);
+	graph.detach();
+	await wait(40);
+	expect(sent).toEqual([semitonesToRatio(1)]);
+});

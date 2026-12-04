@@ -46,10 +46,13 @@ const SYNTH_HOP = GRAIN / OVERLAP;
 // THIS bound, so widening the clamp trips the assertion below rather than reading past the ring and aliasing.
 const MAX_RATIO = 1.5;
 // SEARCH covers one period down to ~94 Hz at 48 kHz; CORR_LEN is the overlap region the new grain must agree
-// with. Coarse (stride CORR_STEP) then fine around the winner: ~80 candidates, not 2*SEARCH+1.
+// with, read every CORR_TAP-th sample. Coarse (stride CORR_STEP) then fine around the winner: 66 candidates.
+// The search is most of a grain's cost, and a low-end TV box's audio thread has little to spare (#2546). A shorter
+// CORR_LEN is cheaper still but picks a markedly worse offset; the stride and the tap barely move the winner.
 const SEARCH = 256;
 const CORR_LEN = 200;
-const CORR_STEP = 8;
+const CORR_STEP = 16;
+const CORR_TAP = 4;
 // Must hold a grain's whole resampled span, the search range, the lag behind the write head and a render block,
 // so a ring wrap can never overwrite a sample still to be read.
 const HIST = 4096;
@@ -77,6 +80,8 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 		// Per-channel state holds only CONTENT — the history ring and the output accumulator. Sharing THOSE is the
 		// cross-talk failure: the guide pair carries the instrumental's audio.
 		this.chan = [];
+		// The channels' SUM, which is all the alignment search reads: one correlation instead of one per channel.
+		this.mono = { hist: new Float32Array(HIST), outAcc: new Float32Array(GRAIN * 2) };
 		this.port.onmessage = (e) => {
 			if (e.data && typeof e.data.ratio === 'number' && isFinite(e.data.ratio)) {
 				const r = e.data.ratio <= 0 ? 1 : Math.min(e.data.ratio, MAX_RATIO);
@@ -110,12 +115,17 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 		this.ensure(channels);
 
 			// A missing input channel is silence rather than a dropped block, which would click.
+		const monoHist = this.mono.hist;
 		for (let i = 0; i < frames; i++) {
 			const abs = this.writePos % HIST;
+			let sum = 0;
 			for (let c = 0; c < channels; c++) {
 				const inCh = input && input[c] ? input[c] : null;
-				this.chan[c].hist[abs] = inCh ? inCh[i] : 0;
+				const v = inCh ? inCh[i] : 0;
+				this.chan[c].hist[abs] = v;
+				sum += v;
 			}
+			monoHist[abs] = sum;
 			this.writePos++;
 		}
 
@@ -148,17 +158,18 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 
 					// SOLA: place the grain where it REINFORCES the accumulator, or a steady tone comb-filters itself (measured
 					// RMS on a unit sine swung 0.055 to 0.695 on frequency and ratio alone). ONE OFFSET FOR ALL CHANNELS —
-					// the correlation is SUMMED, because a per-channel winner drifts the pairs apart.
+					// it is searched on the channels' sum, because a per-channel winner drifts the pairs apart.
 				let best = 0;
 				if (this.outHead > GRAIN) {
-					best = this.align(channels, CORR_STEP);
-					best = this.align(channels, 1, best);
+					best = this.align(CORR_STEP);
+					best = this.align(1, best);
 				}
 				const base = this.readPos + best;
 
 					// Computed once per k and reused, which is what keeps the channels sample-locked.
 				const accLen = this.chan[0].outAcc.length;
 				const writePos = this.writePos;
+				const monoAcc = this.mono.outAcc;
 				for (let k = 0; k < GRAIN; k++) {
 					const rp = base + k * this.ratio;      // resample: this is where the pitch changes
 					const idx = Math.floor(rp);
@@ -166,14 +177,18 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 					const w = WINDOW[k];
 					const oi = (this.outHead + k) % accLen;
 					const inRange = idx >= 0 && idx + 1 < writePos && idx >= writePos - HIST;
+					let sum = 0;
 					for (let c = 0; c < channels; c++) {
 						const s = this.chan[c];
 						const h = s.hist;
 						const a = inRange ? h[idx % HIST] : this.histSample(s, idx);
 						const b = inRange ? h[(idx + 1) % HIST] : this.histSample(s, idx + 1);
-						s.outAcc[oi] += (a * (1 - frac) + b * frac) * w;
+						const v = a * (1 - frac) + b * frac;
+						s.outAcc[oi] += v * w;
 						s.outNorm[oi] += w;
+						sum += v;
 					}
+					monoAcc[oi] += sum * w;
 				}
 					// From the CHOSEN base, so the offset is absorbed rather than re-applied every grain.
 				this.readPos = base + SYNTH_HOP;              // analysis hop == synthesis hop
@@ -187,6 +202,7 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 				s.outAcc[oi] = 0;
 				s.outNorm[oi] = 0;
 			}
+			this.mono.outAcc[oi] = 0;
 			this.outHead++;
 			this.sinceGrain--;
 		}
@@ -194,45 +210,37 @@ class PitchShiftProcessor extends AudioWorkletProcessor {
 	}
 
 		// Best offset by cross-correlation against the accumulator, normalised by the candidate's energy so a loud
-		// candidate cannot win on level alone. Summed across ALL channels, one SHARED read pointer.
-	align(channels, stride, around) {
+		// candidate cannot win on level alone. On the channels' SUM, for one SHARED read pointer.
+	align(stride, around) {
 		const lo = around === undefined ? -SEARCH : Math.max(-SEARCH, around - CORR_STEP);
 		const hi = around === undefined ? SEARCH : Math.min(SEARCH, around + CORR_STEP);
 		let bestOff = around === undefined ? 0 : around;
 		let bestScore = -Infinity;
-			// Hoisted ONCE: a property chain in the innermost loop made the summed search ~10x slower, and a worklet
-			// must finish inside one render quantum.
-		const hist = [];
-		const outAcc = [];
-		const outNorm = [];
-		for (let c = 0; c < channels; c++) {
-			hist.push(this.chan[c].hist);
-			outAcc.push(this.chan[c].outAcc);
-			outNorm.push(this.chan[c].outNorm);
-		}
-		const accLen = outAcc[0].length;
+			// Hoisted ONCE: a property chain in the innermost loop made the search ~10x slower, and a worklet must
+			// finish inside one render quantum. Every channel's outNorm is the same, so channel 0's serves the sum.
+		const mono = this.mono;
+		const hist = mono.hist;
+		const outAcc = mono.outAcc;
+		const outNorm = this.chan[0].outNorm;
+		const accLen = outAcc.length;
 		const writePos = this.writePos;
 		for (let off = lo; off <= hi; off += stride) {
 			let dot = 0;
 			let energy = 0;
-			for (let k = 0; k < CORR_LEN; k += 2) {   // every other sample: same winner, half the work
+			for (let k = 0; k < CORR_LEN; k += CORR_TAP) {
 				const oi = (this.outHead + k) % accLen;
+				const n = outNorm[oi];
+				if (n <= 1e-6) continue;
+				const have = outAcc[oi] / n;
 				const rp = this.readPos + off + k * this.ratio;
 				const idx = Math.floor(rp);
 				const frac = rp - idx;
-					// Index math is shared across channels; the sample fetch is per channel.
 				const inRange = idx >= 0 && idx + 1 < writePos && idx >= writePos - HIST;
-				for (let c = 0; c < channels; c++) {
-					const n = outNorm[c][oi];
-					if (n <= 1e-6) continue;
-					const have = outAcc[c][oi] / n;
-					const h = hist[c];
-					const a = inRange ? h[idx % HIST] : this.histSample(this.chan[c], idx);
-					const b = inRange ? h[(idx + 1) % HIST] : this.histSample(this.chan[c], idx + 1);
-					const cand = a * (1 - frac) + b * frac;
-					dot += have * cand;
-					energy += cand * cand;
-				}
+				const a = inRange ? hist[idx % HIST] : this.histSample(mono, idx);
+				const b = inRange ? hist[(idx + 1) % HIST] : this.histSample(mono, idx + 1);
+				const cand = a * (1 - frac) + b * frac;
+				dot += have * cand;
+				energy += cand * cand;
 			}
 			const score = energy > 1e-9 ? dot / Math.sqrt(energy) : 0;
 			if (score > bestScore) {
@@ -273,6 +281,8 @@ const RESUME_SETTLE_MS = 10_000;
 // takes this long, and a load that never settles otherwise holds a guide-mix song silent forever. Past it, the graph
 // builds without shifting, as when `addModule` rejects.
 export const WORKLET_LOAD_MS = 10_000;
+// How long a ±key change waits for the next press before it reaches the worklet. The key pill does not wait.
+export const SHIFT_SETTLE_MS = 100;
 
 // `webkitAudioContext` is not in the DOM lib at all, and the window is read through ONE narrowed view rather than cast
 // per name: the stubs the tests install carry `AudioContext` alone, so both names must stay optional.
@@ -305,7 +315,7 @@ export class PitchShiftGraph {
 	private desiredGain = 1;
 	// SPLIT MODE — a 4-channel GUIDE MIX, whose two pairs each get their own gain. It lives in THIS class because the
 	// capture is ONE PER ELEMENT: a shifter and a splitter cannot each own a graph over the same element.
-	private split: boolean;
+	private readonly split: boolean;
 	private splitter: ChannelSplitterNode | null = null;
 	/** Re-merged stereo pairs, kept so `detach` can disconnect them. */
 	private mergers: ChannelMergerNode[] = [];
@@ -333,31 +343,19 @@ export class PitchShiftGraph {
 	// context instead of routing an orphan nothing holds.
 	#disposed = false;
 
-	// PINNED to 4 channels in split mode: left to negotiate, a worklet settles on stereo and silently drops the guide
-	// pair. But `outputChannelCount` is a documented NotSupportedError candidate, so a refusal degrades to a default
-	// node and CLEARS `split`, which makes the caller withhold the mix src.
-	private makeWorkletNode(ctx: AudioContext): AudioWorkletNode {
-		if (!this.split) return new AudioWorkletNode(ctx, 'encore-pitch-shift');
-		try {
-			return new AudioWorkletNode(ctx, 'encore-pitch-shift', {
-				channelCount: 4,
-				channelCountMode: 'explicit',
-				outputChannelCount: [4]
-			});
-		} catch {
-			// Stop claiming to be a split graph, so nothing promotes a 4-channel src into it.
-			this.split = false;
-			return new AudioWorkletNode(ctx, 'encore-pitch-shift');
-		}
-	}
-
 	#workletLoadMs: number;
+	#shiftSettleMs: number;
+	/** The ratio the worklet last heard, and the one waiting out the settle timer. */
+	#sentRatio = 1;
+	#settlingRatio = 1;
+	#settle: ReturnType<typeof setTimeout> | undefined;
 
-	/** `workletLoadMs` is for tests: production always uses WORKLET_LOAD_MS. */
-	constructor(el: HTMLMediaElement, opts: { split?: boolean; workletLoadMs?: number } = {}) {
+	/** `workletLoadMs` and `shiftSettleMs` are for tests: production always uses the exported bounds. */
+	constructor(el: HTMLMediaElement, opts: { split?: boolean; workletLoadMs?: number; shiftSettleMs?: number } = {}) {
 		this.el = el;
 		this.split = opts.split === true;
 		this.#workletLoadMs = opts.workletLoadMs ?? WORKLET_LOAD_MS;
+		this.#shiftSettleMs = opts.shiftSettleMs ?? SHIFT_SETTLE_MS;
 	}
 
 	// Build NOW — split mode only, because a mix's guiding track does not exist until the splitter runs. Everything
@@ -377,9 +375,32 @@ export class PitchShiftGraph {
 			if (ratio === 1) return;
 			await this.build();
 		}
-		if (this.node) {
-			this.node.port.postMessage({ ratio });
+		this.#applyRatio();
+	}
+
+	// A burst of ± presses reaches the worklet as ONE change, so it re-anchors once rather than per press. Ratio 1 goes
+	// at once: the bypass is free, and a new song must not start in the last one's key.
+	#applyRatio(): void {
+		if (!this.node) return;
+		const ratio = this.ratio;
+		if (ratio === this.#sentRatio || ratio === 1) {
+			clearTimeout(this.#settle);
+			this.#settle = undefined;
+			if (ratio !== this.#sentRatio) this.#sendRatio();
+			return;
 		}
+		if (this.#settle !== undefined && ratio === this.#settlingRatio) return;
+		clearTimeout(this.#settle);
+		this.#settlingRatio = ratio;
+		this.#settle = setTimeout(() => {
+			this.#settle = undefined;
+			this.#sendRatio();
+		}, this.#shiftSettleMs);
+	}
+
+	#sendRatio(): void {
+		this.node?.port.postMessage({ ratio: this.ratio });
+		this.#sentRatio = this.ratio;
 	}
 
 	/** Coalesce concurrent callers onto ONE attempt, cleared on settle so a gesture-starved build retries. */
@@ -473,27 +494,30 @@ export class PitchShiftGraph {
 
 			// BUILD EVERY NODE BEFORE THE CAPTURE. Anything that CAN THROW must precede the irreversible capture, or a
 			// throw leaves the element owned by a source node whose context the `catch` then CLOSES — silence for the
-			// life of the page. `outputChannelCount: [4]` is a real throw candidate, so this ordering is load-bearing.
-			this.node = this.canShift ? this.makeWorkletNode(this.ctx) : null;
+			// life of the page.
+			this.node = this.canShift ? new AudioWorkletNode(this.ctx, 'encore-pitch-shift') : null;
 			this.gain = this.ctx.createGain();
 			this.gain.gain.value = this.desiredGain;
 			if (this.split) {
-				// source -> [shifter] -> splitter(4) -> pair -> merger -> gain -> speakers. Each pair is re-MERGED to stereo
+				// source -> splitter(4) -> pair -> merger -> gain -> [shifter] -> speakers. Each pair is re-MERGED to stereo
 				// BEFORE its gain, because feeding outputs 0 and 1 into one GainNode SUMS them to mono. WHICH MERGER FEEDS
 				// WHICH GAIN IS HALF THE CONTRACT: exchanging them puts the isolated vocals on the gain defaulting to 1.
+				// Both gains sum into ONE stereo bus before the shifter: the gains are linear, so it hears the same mix
+				// for half the work of shifting four channels, and the guide stays in key with the instrumental.
 				this.splitter = this.ctx.createChannelSplitter(4);
-				if (this.node) this.node.connect(this.splitter);
 				const instMerger = this.ctx.createChannelMerger(2);
 				this.splitter.connect(instMerger, 0, 0);
 				this.splitter.connect(instMerger, 1, 1);
-				instMerger.connect(this.gain).connect(this.ctx.destination);
 				const guideMerger = this.ctx.createChannelMerger(2);
 				this.splitter.connect(guideMerger, 2, 0);
 				this.splitter.connect(guideMerger, 3, 1);
 				this.guideGain = this.ctx.createGain();
 				// The level set BEFORE the graph existed: the level effect does NOT re-run on construction.
 				this.guideGain.gain.value = this.desiredGuideGain;
-				guideMerger.connect(this.guideGain).connect(this.ctx.destination);
+				const bus: AudioNode = this.node ?? this.ctx.destination;
+				instMerger.connect(this.gain).connect(bus);
+				guideMerger.connect(this.guideGain).connect(bus);
+				this.node?.connect(this.ctx.destination);
 				this.mergers = [instMerger, guideMerger];
 			} else {
 				// The gain stage re-implements the volume knob the capture bypasses.
@@ -504,9 +528,9 @@ export class PitchShiftGraph {
 			this.source = this.ctx.createMediaElementSource(this.el);
 			this.#captured = true;
 			// The `??` chain is spelled out so a future fourth case cannot connect the source to nothing.
-			this.source.connect(this.node ?? this.splitter ?? this.gain);
+			this.source.connect(this.splitter ?? this.node ?? this.gain);
 			this.routed = true;
-			this.node?.port.postMessage({ ratio: this.ratio });
+			this.#sendRatio();
 		} catch {
 			// BEFORE the capture: close the context, leaving the element audible on its native output. AFTER the capture
 			// it must NOT be closed — that silences the element forever — so reconnect the source to the destination.
@@ -574,6 +598,8 @@ export class PitchShiftGraph {
 	detach(): void {
 		// BEFORE the disconnects, so a build resuming from an await in the same tick abandons itself.
 		this.#disposed = true;
+		clearTimeout(this.#settle);
+		this.#settle = undefined;
 		try {
 			this.node?.disconnect();
 			this.source?.disconnect();
