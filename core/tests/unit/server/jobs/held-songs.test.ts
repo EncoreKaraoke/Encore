@@ -128,7 +128,7 @@ const snap = (canMake: boolean | undefined) =>
 		roomId: 'r1',
 		code: 'ABC123',
 		viewer: 's0',
-		tvOnline: true,
+		tvStatus: 'ok',
 		now: T0,
 		cheers: EMPTY_CHEERS
 	});

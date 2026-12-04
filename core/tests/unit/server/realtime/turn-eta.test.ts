@@ -58,7 +58,7 @@ function roomOf(entries: QueueEntry[]) {
 		roomId: 'r1',
 		code: 'ABC123',
 		viewer: 's0',
-		tvOnline: true,
+		tvStatus: 'ok',
 		now: 0,
 		cheers: EMPTY_CHEERS
 	});
@@ -91,7 +91,7 @@ test('D-25: the room’s song intro is added per turn ahead', () => {
 		roomId: 'r1',
 		code: 'ABC123',
 		viewer: undefined,
-		tvOnline: true,
+		tvStatus: 'ok',
 		now: 0,
 		cheers: EMPTY_CHEERS
 	});
