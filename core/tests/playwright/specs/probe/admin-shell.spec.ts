@@ -174,6 +174,23 @@ test('ADM-SH-03 expiry: a revoked session goes back through sign-in, with the ba
 	await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible();
 });
 
+test.describe('not previewed', () => {
+	test.use({ coreEnv: {} });
+
+	test('DL-BLD-58: an unknown admin URL keeps the site-wide error page, not the new admin one', async ({
+		world,
+		browser
+	}) => {
+		const page = await freshPage(browser, world.baseURL);
+		await world.becomeHost(page);
+		const res = await page.goto('/admin/no-such-screen');
+		expect(res?.status()).toBe(404);
+		await expect(page.getByRole('heading', { level: 1, name: 'Not found' })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Back to the room' })).toBeVisible();
+		await expect(page.locator('[data-region="admin-error"], [data-region="admin-shell"]')).toHaveCount(0);
+	});
+});
+
 // 00-shell §9.3 in full needs A-12's edited lyric line, the only admin form with a draft (ADM-SH-13); A-12 is not
 // built. The stash and restore are unit-tested (tests/unit/lib/admin/sign-in-sequence.test.ts).
 test.fixme('ADM-SH-03 expiry on A-12: the unsaved line comes back with "Your unsaved changes are back"', async () => {});

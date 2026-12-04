@@ -127,6 +127,8 @@ test('ADM-SH-05 laptop: ≥ 60em the left nav marks the current row, shows its b
 	await nav.getByRole('link', { name: /^Workers/ }).click();
 	await expect(page).toHaveURL(`${world.baseURL}/admin/workers`);
 	await expect(nav.getByRole('link', { name: /^Workers/ })).toHaveAttribute('aria-current', 'page');
+	// Previewed, an unbuilt screen's 404 is the admin's own, inside the shell.
+	await expect(page.locator('[data-region="admin-error"]')).toBeVisible();
 	// Signed out there is no shell at all.
 	const out = await browser.newContext({ baseURL: world.baseURL, viewport: PHONE });
 	const door = await out.newPage();
