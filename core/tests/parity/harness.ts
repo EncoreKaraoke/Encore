@@ -92,8 +92,12 @@ function inlineUrls(face: string, cssPath: string, staticDir: string): string {
 }
 
 export function fontsFromCss(sources: CssSource[], staticDir = join(coreRoot, 'static')): AppFonts {
+	// `block`, not the app's `optional`: a face injected after first paint would otherwise never be used, and the
+	// comparison would be against the fallback.
 	const faces = sources.flatMap(({ path, css }) =>
-		[...uncomment(css).matchAll(/@font-face\s*\{[^}]*\}/g)].map((m) => inlineUrls(m[0], path, staticDir))
+		[...uncomment(css).matchAll(/@font-face\s*\{[^}]*\}/g)].map((m) =>
+			inlineUrls(m[0], path, staticDir).replace(/font-display\s*:\s*optional/g, 'font-display: block')
+		)
 	);
 	// shortcut: until the app declares --enc-font-family-* (phase 2), both roles take the app's body stack.
 	const bodyStack = lastValue(sources, /(?:^|[}\s])body\s*\{[^}]*?font-family\s*:\s*([^;}]+)/g);
