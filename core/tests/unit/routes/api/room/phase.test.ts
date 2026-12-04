@@ -81,6 +81,9 @@ test('PUT a phase during a song holds the pick until the song ends', async () =>
 	const body = await (await put(maya.cookies, { phase: 'late' })).json();
 	expect(body.data).toMatchObject({ phase: 'warmup', mode: 'manual', pending: { to: 'late' } });
 	expect(app.rooms.phase(app.activeRoomId).phase).toBe('warmup');
+	// DL-BLD-67: the answer never names whom the prompt asks; that is the asked person's own MeView.phasePrompt.
+	expect(Object.keys(body.data.pending).sort()).toEqual(['askedAt', 'switchesAt', 'to']);
+	expect(app.phases.askedOf()).toEqual({ singerId: maya.id });
 });
 
 test('DL-BLD-66: a new room starts at warm-up', () => {

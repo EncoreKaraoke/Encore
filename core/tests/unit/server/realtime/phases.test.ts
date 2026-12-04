@@ -192,15 +192,18 @@ describe('never mid-song (OPEN-P1)', () => {
 	});
 });
 
-test('Last call is a flag, and the wire state carries the hold and the pending prompt', () => {
+test('Last call is a flag, and the wire state carries the hold and the pending prompt, never whom it asks', () => {
 	const { phases } = world();
 	expect(phases.setLastCall(true)).toEqual({ changed: true });
 	expect(phases.setLastCall(true)).toEqual({ changed: false });
 	phases.tick();
+	const { to, askedAt, switchesAt, askedOf } = phases.view().pending!;
+	expect(askedOf).toBeDefined();
+	// DL-BLD-67: the asked person is their own MeView.phasePrompt's, not the endpoints' answer.
 	expect(phaseState(phases.view())).toEqual({
 		phase: 'warmup',
 		mode: 'auto',
 		lastCall: true,
-		pending: phases.view().pending!
+		pending: { to, askedAt, switchesAt }
 	});
 });

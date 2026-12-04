@@ -171,13 +171,14 @@ export function createPhases(deps: PhaseDeps) {
 
 export type Phases = ReturnType<typeof createPhases>;
 
-/** D-22's `PhaseState` on the wire, as the endpoints answer it. */
+/** D-22's `PhaseState` on the wire, as the endpoints answer it. Never whom a prompt asks (DL-BLD-67). */
 export function phaseState(v: PhaseView): PhaseState {
+	const p = v.pending;
 	return {
 		phase: v.phase,
 		mode: v.mode,
 		lastCall: v.lastCall,
 		...(v.heldUntil !== null && { heldUntil: new Date(v.heldUntil).toISOString() }),
-		...(v.pending && { pending: v.pending })
+		...(p && { pending: { to: p.to, askedAt: p.askedAt, switchesAt: p.switchesAt } })
 	};
 }
