@@ -96,7 +96,8 @@ test('D-03 every /api/admin/* route answers 401 without a session, from the hook
 				expect(ran, `hook ${method} ${id} ${who}`).toBe(false);
 				const direct = await mod[method](event(id, method, cookies, {}));
 				expect(direct.status, `handler ${method} ${id} ${who}`).toBe(401);
-				expect(await direct.json()).toEqual({ ok: false, code: 'admin_only', retryable: false });
+				expect(await direct.json()).toEqual({ ok: false, code: 'not_joined', retryable: false });
+				expect(await hooked.json()).toEqual({ ok: false, code: 'not_joined', retryable: false });
 			}
 			walked++;
 		}

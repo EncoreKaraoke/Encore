@@ -1,6 +1,7 @@
 <!-- The host's door. The boot link opens here with the key in the fragment, which never reaches a server log or a
 	Referer; this page swaps it for an `encore_admin` session and moves on. docs/SERVER.md#the-host-key -->
 <script lang="ts">
+	// shortcut: old-UI shim for D-03; deleted by A-04's switch PR (the new /admin sign-in).
 	import { onMount } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';

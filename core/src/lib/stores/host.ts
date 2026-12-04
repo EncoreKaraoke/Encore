@@ -1,5 +1,6 @@
 // Whether this phone holds the host session, asked once per page load so a tab switch costs no request.
 // /host forgets the answer when it unlocks or signs out.
+// shortcut: old-UI shim for D-03; goes with the old screens' switch PRs.
 let asked: Promise<boolean> | null = null;
 
 export function isHostPhone(): Promise<boolean> {

@@ -39,7 +39,8 @@ export function adminRefused(cookies: Pick<Cookies, 'get'>): Response {
 	const headers = new Headers({ 'content-type': 'application/json' });
 	if (cookies.get(OLD_HOST_COOKIE) !== undefined)
 		headers.append('set-cookie', `${OLD_HOST_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict`);
-	const body: ApiError = { ok: false, code: 'admin_only', retryable: false };
+	// 03 §1.3: a missing admin session is 401 `not_joined` (the client sends it to A-04); `admin_only` is the 403.
+	const body: ApiError = { ok: false, code: 'not_joined', retryable: false };
 	return new Response(JSON.stringify(body), { status: 401, headers });
 }
 
@@ -56,5 +57,6 @@ export function requireAdmin(cookies: Pick<Cookies, 'get'>): Response | null {
 
 /** For a host-only PAGE load: anyone else goes to /host, which says how to unlock, and comes back after. */
 export function requireHost({ cookies, url }: { cookies: Pick<Cookies, 'get'>; url: URL }): void {
+	// shortcut: old-UI shim for D-03; A-04's switch PR points this at /admin/sign-in.
 	if (!isHost(cookies)) redirect(303, `/host?next=${encodeURIComponent(`${url.pathname}${url.search}`)}`);
 }

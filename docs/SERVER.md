@@ -834,7 +834,7 @@ joined singer. A room write carrying `maxQualityRank` needs `settings:write-proc
   (`409 stale`, `detail.via: 'login'`, for a login, which has no row); `DELETE /api/admin/sessions` deletes
   every row ("Sign out every host phone" on `/host`). Every other `/api/admin/*` route needs a session:
   `hooks.server.ts` refuses by matched route id (`needsAdmin`) and each handler calls `requireAdmin()` too,
-  both answering `401 admin_only`.
+  both answering `401 not_joined` (`admin_only` stays the 403).
 - **An admin login.** A login can carry `person_logins.admin`, so the owner
   unlocks Server by being logged in rather than pasting the key. `hostByTokens` (`src/lib/server/host-check.ts`)
   is the one check: a live `encore_admin` session, or a device cookie (`__Host-encore_device`, else
