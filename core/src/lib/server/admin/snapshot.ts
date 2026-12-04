@@ -1,0 +1,194 @@
+// D-45: the admin channel's `AdminSnapshot`, derived from live state on every read (nothing here is stored), and its
+// Needs you list, computed from the same facts the room's checks use so Admin and the phones never disagree (AR-12).
+// See docs/SERVER.md#the-admin-channel.
+import type { AdminSnapshot, Check, Job, JobBrief, JobKind, NeedsYouItem, WaitingJob, Worker } from '../../contract';
+import type { EncoreApp } from '../app';
+import { ADMIN_SESSION_MS } from '../host-key';
+import { requiredCapability } from '../jobs/dispatch';
+import { listWorkers } from '../jobs/saved-workers';
+import { roomMembership } from '../singers/join';
+import { startupAddress } from '../public-origin';
+
+/** Who this admin socket or request is, read at the door (D-03). */
+export interface AdminSession {
+	via: 'key' | 'login';
+	/** The key session's end; a login session lasts as long as its kept phone, so it has none. */
+	until: number | null;
+}
+
+/** The admin's job types (D-45's `JobType`, the three a song's making runs). */
+type JobType = AdminSnapshot['blocked'][number];
+const JOB_TYPES: JobType[] = ['fetch', 'stems', 'align'];
+const iso = (ms: number) => new Date(ms).toISOString();
+
+/** Job types no online worker takes (R4B-02), by the same capability dispatch routes by. With no worker online it is
+ *  every type, which Needs you reports once as `no-worker`. */
+export function blockedTypes(app: EncoreApp): JobType[] {
+	const online = app.workerHub.workers();
+	const settings = app.settings.getJobSettings();
+	return JOB_TYPES.filter((t) => !online.some((w) => w.capabilities.includes(requiredCapability(t, settings))));
+}
+
+function briefOf(app: EncoreApp, job: Job): JobBrief {
+	const singer = job.singerId ? app.singers.byId(job.singerId) : null;
+	return {
+		jobId: job.id,
+		mediaId: job.mediaId,
+		title: app.mediaById.get(job.mediaId)?.title ?? '',
+		kind: job.jobType as JobKind,
+		status: job.status === 'queued' ? 'queued' : 'running',
+		workerId: job.workerId,
+		stage: job.stage,
+		pct: job.status === 'queued' ? null : job.progressPct,
+		since: iso(job.status === 'queued' ? job.createdAt : job.updatedAt),
+		for: singer ? { singerId: singer.id } : null,
+		...(singer ? { forName: singer.displayName } : {})
+	};
+}
+
+/** What is running and what waits, and why it waits. shortcut: `model-missing` comes with D-15's catalogue checks. */
+export function adminQueue(app: EncoreApp): AdminSnapshot['queue'] {
+	const running = app.jobs.listByStatus('assigned', 'running').map((j) => briefOf(app, j));
+	const online = app.workerHub.workers().length > 0;
+	const waiting = app.jobs.listByStatus('queued').map((j): WaitingJob => ({
+		...briefOf(app, j),
+		why: !online ? 'no-worker' : app.workerHub.held(j) ? 'held' : 'busy'
+	}));
+	return { running, waiting };
+}
+
+/**
+ * Needs you, in A-06's fixed order: no maker (or a blocked job type), offline workers (one item for three or more),
+ * low storage, plain http, then the asks. shortcut: `model-missing` (D-15 catalogue), `failed-song` (D-46's attempt
+ * rows), `tv-extra-off` (D-48) and `reports` (D-29) join as their sources land; an ask's `seen` waits on D-46.
+ */
+export function needsYouOf(
+	f: {
+		workers: Pick<Worker, 'id' | 'name' | 'status'>[];
+		blocked: JobType[];
+		online: number;
+		checks: Pick<Check, 'id' | 'state' | 'askedAdmin'>[];
+		https: boolean;
+	},
+	/** When a cause was first seen: stable while it lasts, so an unchanged list sends no delta. */
+	since: (id: string) => string
+): NeedsYouItem[] {
+	const out: NeedsYouItem[] = [];
+	const add = (i: Omit<NeedsYouItem, 'at'> & { at?: string }) => out.push({ ...i, at: i.at ?? since(i.id) });
+	if (f.online === 0) add({ id: 'no-worker', level: 'no', kind: 'no-worker', checkId: 'make', params: {} });
+	else if (f.blocked.length)
+		add({ id: 'blocked', level: 'no', kind: 'blocked', params: { jobs: f.blocked.join(', ') } });
+	const offline = f.workers.filter((w) => w.status === 'offline');
+	if (offline.length >= 3)
+		add({
+			id: 'worker-offline-many',
+			level: 'warn',
+			kind: 'worker-offline-many',
+			params: {
+				n: offline.length,
+				names: offline
+					.slice(0, 3)
+					.map((w) => w.name)
+					.join(', '),
+				more: offline.length - 3
+			}
+		});
+	else
+		for (const w of offline)
+			add({ id: `worker-offline-${w.id}`, level: 'warn', kind: 'worker-offline', params: { name: w.name } });
+	if (f.checks.some((c) => c.id === 'space' && c.state !== 'ready'))
+		add({ id: 'storage-low', level: 'warn', kind: 'storage-low', checkId: 'space', params: {} });
+	if (!f.https) add({ id: 'plain-http', level: 'info', kind: 'plain-http', checkId: 'join', params: {} });
+	for (const c of f.checks)
+		if (c.askedAdmin && (c.id === 'make' || c.id === 'space' || c.id === 'join'))
+			add({ id: `ask-${c.id}`, level: 'warn', kind: 'ask', checkId: c.id, params: {}, at: c.askedAdmin.at });
+	return out;
+}
+
+/** Each cause's first-seen time, per app; a cause that clears is forgotten, so its next coming is new. */
+const firstSeen = new WeakMap<EncoreApp, Map<string, string>>();
+function stamped(app: EncoreApp, build: (since: (id: string) => string) => NeedsYouItem[]): NeedsYouItem[] {
+	const seen = firstSeen.get(app) ?? new Map<string, string>();
+	firstSeen.set(app, seen);
+	const now = iso(app.now());
+	const items = build((id) => seen.get(id) ?? (seen.set(id, now), now));
+	const live = new Set(items.map((i) => i.id));
+	for (const id of seen.keys()) if (!live.has(id)) seen.delete(id);
+	return items;
+}
+
+/** The whole snapshot for one admin session. */
+export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnapshot {
+	const now = app.now();
+	const busy = new Set(app.jobs.listByStatus('assigned', 'running').map((j) => j.workerId ?? ''));
+	const workers = listWorkers(app.savedWorkers, app.workers, busy);
+	const blocked = blockedTypes(app);
+	const checks = app.checks.list();
+	const join = startupAddress();
+	const https = join?.startsWith('https:') ?? false;
+	const adminName = app.people.adminName();
+	const roomId = app.activeRoomId;
+	const room = app.rooms.byId(roomId);
+	const host = room ? app.rooms.host(roomId) : null;
+	const hostName = host ? app.singers.byId(host.by.singerId)?.displayName : undefined;
+	return {
+		session: {
+			via: session.via,
+			// shortcut: a login session has no end of its own, so it reads one session-length from now.
+			until: iso(session.until ?? now + ADMIN_SESSION_MS),
+			...(session.via === 'login' && adminName ? { name: adminName } : {})
+		},
+		box: {
+			// shortcut: the build stamps no version yet; A-06's footer reads "dev" until a release names one.
+			version: 'dev',
+			joinUrl: join ?? '',
+			https,
+			adminName: adminName ?? "the box's admin"
+		},
+		workers,
+		blocked,
+		queue: adminQueue(app),
+		needsYou: stamped(app, (since) =>
+			needsYouOf({ workers, blocked, online: app.workerHub.workers().length, checks, https }, since)
+		),
+		hidden: checks.flatMap((c) =>
+			c.hiddenForRoom && (c.id === 'make' || c.id === 'space' || c.id === 'join')
+				? [
+						{
+							checkId: c.id,
+							by: c.hiddenForRoom.by,
+							byName: app.singers.byId(c.hiddenForRoom.by.singerId)?.displayName ?? '',
+							role: host?.by.singerId === c.hiddenForRoom.by.singerId ? ('host' as const) : ('admin' as const),
+							at: c.hiddenForRoom.at
+						}
+					]
+				: []
+		),
+		// shortcut: the storage summary (A-23), failed-today (D-46), open reports (D-29) and TV extras (D-48) are zero
+		// and empty until their sources land; `storage.low` follows the space check now.
+		storage: {
+			capGb: null,
+			usedGb: 0,
+			freeGb: 0,
+			songsRoom: 0,
+			diskFreeGb: 0,
+			stopGb: 0,
+			low: checks.some((c) => c.id === 'space' && c.state !== 'ready')
+		},
+		failedToday: { attempts: 0, newest: [] },
+		openReports: 0,
+		room: room
+			? {
+					id: room.id,
+					code: room.code,
+					// shortcut: rooms have no name yet, as the room snapshot says.
+					name: '',
+					here: roomMembership(app, roomId).here.length,
+					cap: app.settings.getGlobal().maxPhones,
+					host,
+					...(hostName ? { hostName } : {})
+				}
+			: null,
+		tvExtras: { defs: [], state: [] }
+	};
+}

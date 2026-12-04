@@ -1,10 +1,10 @@
 // D-01 over a real core (API-04, API-05): hello is answered with a snapshot, nothing, or the missed deltas; hb with hb;
-// role=admin is refused with 4401 until the admin channel exists. No build needed: the hub answers these itself.
+// a signed-out role=admin is refused at the upgrade (D-45). No build needed: the hub answers these itself.
 import { test, expect, beforeAll, afterAll } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ADMIN_REFUSED_CLOSE_CODE, type ServerFrame } from '$lib/contract/socket';
+import type { ServerFrame } from '$lib/contract/socket';
 import type { LegacyFrame } from '$lib/ws/legacy-frame';
 import { startCore, type Core } from '../../playwright/world/core';
 
@@ -163,8 +163,26 @@ test('the old `room:react` frame is gone: it changes nothing and gets no answer'
 	expect(await hello({ type: 'room:react', kind: 'clap' })).toEqual([]);
 });
 
-test('role=admin is refused with 4401 before it hears anything', async () => {
-	const s = await open('admin');
-	expect(await s.closed).toBe(ADMIN_REFUSED_CLOSE_CODE);
-	expect(s.frames).toEqual([]);
+test('ENC-API-092 AC1: a signed-out socket asking for role=admin is refused at the upgrade with 401', async () => {
+	const res = await fetch(`${core.baseURL}/ws?role=admin`, {
+		headers: {
+			connection: 'Upgrade',
+			upgrade: 'websocket',
+			'sec-websocket-version': '13',
+			'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ=='
+		}
+	});
+	expect(res.status).toBe(401);
+	// A planted cookie that names no session is no session.
+	const planted = await fetch(`${core.baseURL}/ws?role=admin`, {
+		headers: {
+			connection: 'Upgrade',
+			upgrade: 'websocket',
+			'sec-websocket-version': '13',
+			'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==',
+			cookie: 'encore_admin=forged; encore_device=forged'
+		}
+	});
+	expect(planted.status).toBe(401);
+	await expect(open('admin')).rejects.toBeDefined();
 });

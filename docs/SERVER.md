@@ -796,8 +796,37 @@ queue and playback state was actually lost.
 - **Pacing.** A `hello` (up to 500 deltas, or a snapshot) and a `resync` each cost a whole room, so each socket gets
   at most one answer per second (`SnapshotPacer`). Asks inside the window get one trailing answer, to the latest ask,
   worked out when it is sent.
-- **`role=admin`** is closed with 4401 at open until the admin channel exists (D-45, ENC-API-092). A worker keeps
-  its own dial-home frames.
+- **`role=admin`** is the admin channel ([below](#the-admin-channel)), with its own frames. A worker keeps its own
+  dial-home frames.
+
+### The admin channel
+
+D-45 (ENC-API-092): `src/lib/server/ws/admin.ts`, with the snapshot in `src/lib/server/admin/snapshot.ts` and the
+session read in `src/lib/server/admin/session.ts` (kept out of `ws/`, which never reads an admin session for a room
+control, API-07).
+
+- **The door.** `/ws?role=admin` checks the admin session at the upgrade (the `encore_admin` key session, or a kept
+  phone whose login has the admin flag, D-03): none is `401` and no upgrade. The same-origin rule applies first.
+- **Frames.** `hello` is answered with `{ t: 'snapshot', epoch, rev, room: AdminSnapshot }`, or nothing when its
+  `epoch` and `rev` say it is up to date; `resync` always gets the snapshot; `hb` is not answered. The channel's
+  `epoch` is the boot's and its `rev` counts its own frames, not the room's.
+- **Deltas.** While an admin socket is open, each 250 ms window re-derives the snapshot and sends the parts that
+  changed as one `{ t: 'delta', epoch, from, rev, d: AdminDelta[] }`: `admin.worker` / `admin.worker-remove` per
+  worker, `admin.queue`, `admin.needs-you` (always the whole list) and one `admin.patch` for the rest. Nothing changed,
+  nothing sent, so at most 4 frames a second. shortcut: the snapshot is derived state, so the channel re-reads it each
+  window rather than hooking every mutation point; the window stops when the last admin socket closes.
+- **Session end.** Each window re-checks each socket's session: one that ended or was revoked (signing out included)
+  is closed with **4401**, which means nothing else.
+- **Needs you** comes from the room's own check facts, so Admin and the phones agree (AR-12), in A-06's order:
+  `no-worker` (no worker online) or `blocked` (job types no online worker takes), `worker-offline` (one each for one
+  or two, one `worker-offline-many` for three or more), `storage-low` (the space check), `plain-http`, then each
+  admin ask. Each item keeps the time its cause was first seen, so an unchanged list sends no delta.
+- **`GET /api/admin/snapshot`** answers the same snapshot over HTTP, the admin shell's server-side seed: `401
+  not_joined` without a session, `500 internal` on a failure.
+- shortcut: `model-missing`, `failed-song`, `tv-extra-off` and `reports` join Needs you as their sources land (D-15
+  catalogue checks, D-46, D-48, D-29), as do the storage figures, failed-today, open reports and TV extras in the
+  snapshot (zero and empty until then); `admin.test` and `lastTest` come with D-15 B8; the box reports version
+  `dev` until a release names one; rooms have no name yet.
 - **The old screens: `legacy` (DL-BLD-38).** A snapshot or delta frame also carries `legacy?: ServerEvent[]`, today's
   events for the old stores, on the same frame and rev, redacted alike and coalesced with the deltas. It is typed in
   `src/lib/ws/legacy-frame.ts`, not the contract, and its one reader is `src/lib/ws/legacy-socket.ts`
@@ -1840,8 +1869,9 @@ so the room gets `room.patch { checks, boxWarnings }`; a rebuild that only moves
   moves `asked_by`/`asked_at` in `room_check_state`. The check then carries `askedAdmin { by, at, admin }`, where `by`
   is who asked and `admin` is the oldest admin login's display name, or null when there is none (the client then
   says "the box's admin", DL-BLD-57). `POST /api/admin/needs-you/ask-{checkId}/seen` (admin only) marks it seen,
-  which clears the ask; a check that reports ready clears it too. Until the admin channel (ENC-API-092) lands, an ask
-  reaches no admin socket: it is stored, and the admin sees it at their next sign-in.
+  which clears the ask; a check that reports ready clears it too. An ask reaches a connected admin as an
+  `admin.needs-you` delta within one 250 ms window ([The admin channel](#the-admin-channel)); otherwise it is stored
+  and the admin sees it at their next sign-in.
 - **The details are the admin's.** `details` is the technical line: the device, a worker's own note, the http
   detail. `forGuest()` strips it from every guest's copy. Every socket gets the guest copy, since no socket is an
   admin's until D-45; the admin reads the details from `GET /api/room/checks`. No check carries a path, a token or a
