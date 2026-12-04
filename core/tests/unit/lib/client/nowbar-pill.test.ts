@@ -59,6 +59,14 @@ const l2 = (i: Partial<PillInput>) => {
 };
 
 describe('line 1', () => {
+	test("names the song by its title, never its id (an untagged file's title is its file name, server-side)", () => {
+		const now = song('Valerie');
+		now.song.id = 'media-7f3a9c';
+		const p = pill({ ...base, now });
+		expect(p.line1).toBe('Theo · Valerie');
+		expect(p.line1 + p.aria).not.toContain('media-7f3a9c');
+	});
+
 	test('reads "singer · song", " · Paused" while paused, You on your own song and both duet names', () => {
 		expect(pill(base).line1).toBe('Theo · Mr Brightside');
 		expect(pill({ ...base, paused: true }).line1).toBe('Theo · Mr Brightside · Paused');
