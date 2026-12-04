@@ -87,12 +87,12 @@
 	async function setAll(on: boolean): Promise<void> {
 		if (!host) return;
 		const wasAll = host.all;
-		// Undo flips only Lock everything back, over the single locks this save kept underneath (D-40): `host.locks`
-		// can still lack a single lock whose save or room.patch hasn't landed yet (#2676).
+		// Undo flips only Lock everything back, over the single locks as they are when it runs (D-40), so one toggled
+		// inside the window stays; `sent` covers a save whose room.patch hasn't landed yet (#2676).
 		const saved = await putLocks(sent ?? host.locks, on);
 		toast.undo(on ? t.toast.host.allOn(me) : t.toast.host.allOff, {
 			kind: 'local',
-			run: () => void putLocks(saved.locks, wasAll).catch(fail)
+			run: () => void putLocks(sent ?? host?.locks ?? saved.locks, wasAll).catch(fail)
 		});
 	}
 	const locked = (c: RoomControl) => !!host && (host.all || (sent ?? host.locks).includes(c));

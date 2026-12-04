@@ -102,6 +102,19 @@ test.describe('previewed', () => {
 		await expect(sw(sam, LOCKS[2]!)).toHaveAttribute('aria-checked', 'true');
 		await expect(sw(sam, LOCKS[0]!)).toHaveAttribute('aria-checked', 'false');
 		await expect(sw(sam, LOCKS[0]!)).toBeEnabled();
+		// D-40 (#2676): Undo reads the single locks when it runs, so Skip turned on inside its window stays.
+		await sw(sam, LOCKS[0]!).click();
+		await expect(sw(sam, LOCKS[0]!)).toHaveAttribute('aria-checked', 'true');
+		await sam
+			.locator(TOAST)
+			.filter({ hasText: 'Lock everything is off.' })
+			.getByRole('button', { name: 'Undo' })
+			.click();
+		await expect(sw(sam, /^Lock everything/)).toHaveAttribute('aria-checked', 'true');
+		await sw(sam, /^Lock everything/).click();
+		await expect(sw(sam, /^Lock everything/)).toHaveAttribute('aria-checked', 'false');
+		await expect(sw(sam, LOCKS[0]!)).toHaveAttribute('aria-checked', 'true');
+		await expect(sw(sam, LOCKS[2]!)).toHaveAttribute('aria-checked', 'true');
 	});
 
 	test('C-23-AT-07, AT-08, AT-03: hand over to Priya, the plate survives a reload, Back closes the sheet; she accepts', async ({
