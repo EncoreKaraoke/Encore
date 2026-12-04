@@ -1,5 +1,6 @@
-<!-- One S-05 toast (02 C9, C-TST-01): one sentence, at most one button, an optional "On the TV" line. Undo sends the
-  inverse op; too late swaps the toast to "Too late to undo" for 2.5 s. Never takes focus; Escape inside closes it. -->
+<!-- One S-05 toast (02 C9, C-TST-01): one sentence, at most one button, an optional "On the TV" line (a guest's
+  drops it at 130 %). Undo sends the inverse op; too late swaps the toast to "Too late to undo" for 2.5 s. Never takes
+  focus; Escape inside closes it, and focus goes back where it was. -->
 <script lang="ts">
 	import Info from '$lib/components/enc/icons/Info.svelte';
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
@@ -8,8 +9,36 @@
 	import { t } from '$lib/copy';
 	import { dismiss, replace, type ToastContent } from './toast';
 	import { sendUndo } from './undo';
+	import { party } from '$lib/party/store.svelte';
 
 	let { id, content }: { id: string; content: ToastContent } = $props();
+
+	// S-05 §6: a toast never takes focus; when it closes with focus inside, focus goes back where it was before Tab
+	// moved in, else to the page's first heading.
+	let root = $state<HTMLElement>();
+	// Sonner's own wrapper (`li[data-sonner-toast]`, tabbable) is part of the toast too.
+	const inside = (el: Element | null) => !!el && !!(root?.closest('[data-sonner-toast]') ?? root)?.contains(el);
+	// The last focus outside the toast, from the moment it is up (the opener, or wherever Tab passed through).
+	let before: HTMLElement | null = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+	$effect(() => {
+		const track = (e: FocusEvent) => {
+			if (e.target instanceof HTMLElement && !inside(e.target)) before = e.target;
+		};
+		document.addEventListener('focusin', track);
+		return () => document.removeEventListener('focusin', track);
+	});
+	function giveFocusBack(): void {
+		if (!inside(document.activeElement)) return;
+		const back = before?.isConnected ? before : document.querySelector<HTMLElement>('h1, h2');
+		if (back && !back.hasAttribute('tabindex') && !back.matches('a, button, input, select, textarea'))
+			back.setAttribute('tabindex', '-1');
+		back?.focus();
+	}
+	$effect(() => giveFocusBack);
+	function close(): void {
+		giveFocusBack();
+		dismiss(id);
+	}
 
 	let pending = $state(false);
 	// The Undo didn't go through (no sender, or it threw): the toast stays, says so, and Undo works again.
@@ -27,14 +56,14 @@
 
 	async function press(): Promise<void> {
 		if (pending) return;
-		if (content.kind === 'action') return void (content.onaction?.(), dismiss(id));
-		if (content.kind === 'fail') return void (content.onretry?.(), dismiss(id));
+		if (content.kind === 'action') return void (content.onaction?.(), close());
+		if (content.kind === 'fail') return void (content.onretry?.(), close());
 		pending = true;
 		const result = await sendUndo(content.op!).catch(() => null);
 		pending = false;
 		failed = result === null;
 		if (result === null) return;
-		if (result.ok) return dismiss(id);
+		if (result.ok) return close();
 		replace(
 			id,
 			{ kind: 'info', message: t.toast.tooLate(result.why), opts: { icon: Info } },
@@ -44,12 +73,14 @@
 </script>
 
 <div
+	bind:this={root}
 	class="enc-toast"
 	data-ui="enc"
 	data-region="toast"
 	data-kind={content.kind}
+	data-host={party.me?.isHost ? '' : undefined}
 	role={content.kind === 'fail' || failed ? 'alert' : 'status'}
-	onkeydown={(e) => e.key === 'Escape' && dismiss(id)}
+	onkeydown={(e) => e.key === 'Escape' && close()}
 >
 	<p class="msg">
 		{#if Icon}<Icon aria-hidden="true" class="icon" />{/if}
@@ -103,6 +134,10 @@
 		flex-basis: 100%;
 		font-size: var(--enc-font-size-phone-small);
 		font-weight: 400;
+	}
+	/* R3-15: at 130 % a guest's toast drops the TV line; the host keeps it. */
+	:global(html[data-text='130']) .enc-toast:not([data-host]) .tv {
+		display: none;
 	}
 	.tv :global(.icon-xs) {
 		width: var(--enc-size-icon-xs);

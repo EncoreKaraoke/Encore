@@ -1,5 +1,5 @@
 <!-- What both phone route groups put around a new screen (01 §3, AR-09, DS-13): the Encore component set, the phone
-  faces (each layout imports phone.css itself, the surface rule), the page's one PartyClient, the S-01 connection banner's slot, and in (client) the Toaster. The
+  faces (each layout imports phone.css itself, the surface rule), the page's one PartyClient, the S-01 connection banner's slot, and the Toaster (S-05). The
   night's phase rides on <html> (AR-40), so the tokens follow it and phase.css fades them. -->
 <script module lang="ts">
 	// vite.config.ts `define`: true in dev and fixture builds only.
@@ -22,7 +22,8 @@
 	import { useBuzz } from '$lib/client/turn/buzz.svelte';
 	import { useSheetHost } from './history.svelte';
 
-	let { toaster = false, children }: { toaster?: boolean; children: Snippet } = $props();
+	// S-05 §3: (client)'s toast sits above the dock, (moment)'s at the top.
+	let { toaster, children }: { toaster: 'dock' | 'top'; children: Snippet } = $props();
 
 	useEncUi();
 	// AR-34: Back closes an open confirm or event sheet in place, on every screen of both groups.
@@ -75,7 +76,7 @@
 		/>
 	</div>
 	{@render children()}
-	{#if toaster}<EncToaster />{/if}
+	<EncToaster at={toaster} />
 </div>
 
 <style>

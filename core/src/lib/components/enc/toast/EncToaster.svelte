@@ -1,12 +1,19 @@
-<!-- The new screens' Toaster (02 C9, C-TST-01): one at a time, 5 s, bottom-centre above the dock. It loads its own
-  toaster chunk (./toaster.ts, not the old sonner wrapper) only when $lib/ui/toast says a toast is wanted, by URL as
-  the phone layout does, so no first load ships svelte-sonner (toast-lazy.test.ts). Never on /tv (AR-06). -->
+<!-- The new screens' Toaster (02 C9, C-TST-01, S-05 §3): one at a time, 5 s. In (client) it sits above the dock, or
+  above the drawer's top edge while the drawer is open; in (moment) at the top, clear of the thumb zone. It loads its
+  own toaster chunk (./toaster.ts, not the old sonner wrapper) only when $lib/ui/toast says a toast is wanted, by URL
+  as the phone layout does, so no first load ships svelte-sonner (toast-lazy.test.ts). Never on /tv (AR-06). -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import type { Toaster as ToasterComponent } from './toaster';
 	import { durations } from '$lib/design/tokens';
 	import { whenToastNeeded } from '$lib/ui/toast';
 	import toasterUrl from 'virtual:enc-toaster-url';
+	import { toasterPlace } from './place';
+
+	let { at = 'dock' }: { at?: 'dock' | 'top' } = $props();
+
+	const place = $derived(toasterPlace(at, !!page.state.drawer));
 
 	let Toaster = $state<typeof ToasterComponent>();
 	onMount(() => {
@@ -27,12 +34,37 @@
 </script>
 
 {#if Toaster}
-	<Toaster
-		theme="dark"
-		visibleToasts={1}
-		duration={durations.toast}
-		position="bottom-center"
-		offset="calc(var(--dock-h, 0px) + var(--enc-space-xs))"
-		toastOptions={{ unstyled: true }}
-	/>
+	<div class="enc-toaster" data-at={at}>
+		<!-- Both offsets: under 600 px sonner reads `mobileOffset`, which would put the toast on the dock. -->
+		<Toaster
+			theme="dark"
+			visibleToasts={1}
+			duration={durations.toast}
+			position={place.position}
+			offset={place.offset}
+			mobileOffset={place.offset}
+			toastOptions={{ unstyled: true }}
+		/>
+	</div>
 {/if}
+
+<style>
+	/* S-05 §3: the tablet's toast is centred, at most 1.3 phone columns wide; the phone's spans the gutters. */
+	@media (min-width: 37.5em) {
+		.enc-toaster :global([data-sonner-toaster]) {
+			width: min(100% - 2 * var(--enc-space-sm), var(--enc-size-phone) * 1.3);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.enc-toaster :global([data-sonner-toast]),
+		.enc-toaster :global(.enc-toast) {
+			animation: none !important;
+			transition: none !important;
+		}
+	}
+	:global(html[data-motion='reduce']) .enc-toaster :global([data-sonner-toast]),
+	:global(html[data-motion='reduce']) .enc-toaster :global(.enc-toast) {
+		animation: none !important;
+		transition: none !important;
+	}
+</style>
