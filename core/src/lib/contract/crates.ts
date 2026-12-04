@@ -28,5 +28,13 @@ export interface Crate extends CrateSummary {
 	songs: Song[];
 }
 
+/** D-42 adds `add-many` (C-14's n songs, one Undo; at most `MAX_ADD_MANY`) and `undo` (spend an item op's token). */
 export type CrateItemsOp =
-	{ op: 'add'; songId: string } | { op: 'remove'; itemId: string } | { op: 'move'; itemId: string; toIndex: number };
+	| { op: 'add'; songId: string }
+	| { op: 'add-many'; songIds: string[] }
+	| { op: 'remove'; itemId: string }
+	| { op: 'move'; itemId: string; toIndex: number }
+	| { op: 'undo'; undo: string };
+
+/** The most songs one `add-many` may name. */
+export const MAX_ADD_MANY = 50;

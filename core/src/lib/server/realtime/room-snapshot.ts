@@ -75,6 +75,8 @@ export interface RoomFacts {
 	phase?: PhaseView;
 	/** The featured crate (D-09); absent is none. */
 	featuredCrateId?: string | null;
+	/** D-42: the room's crate revision; absent is 0. */
+	cratesRev?: number;
 	/** D-26: the song on stage's beat at this position (`realtime/beat.ts`); absent until its record is read. */
 	beat?: (songId: string, positionSec: number) => BeatData | undefined;
 	/** The setup checks as this viewer may see them (D-13), and the box problems among them. */
@@ -134,7 +136,7 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		boxWarnings: facts.boxWarnings ?? [],
 		checks: facts.checks ?? [],
 		featuredCrateId: facts.featuredCrateId ?? null,
-		cratesRev: 0,
+		cratesRev: facts.cratesRev ?? 0,
 		screens: [],
 		// shortcut: Start the party is D-39 (ENC-API-139); a room plays as soon as it has a song today.
 		started: true,

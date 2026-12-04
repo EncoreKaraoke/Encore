@@ -197,7 +197,7 @@ test('D-09: items are added, moved and removed one at a time, each with an undo 
 	const gone = await json(await items(me, id, { op: 'remove', itemId: third }));
 	expect(gone.data.items.map((i: { songId: string }) => i.songId)).toEqual(['m1', 'm2']);
 	expect((await items(me, id, { op: 'remove', itemId: third })).status).toBe(404);
-	expect((await items(me, id, { op: 'add-many', songIds: ['m3'] })).status).toBe(400);
+	expect((await items(me, id, { op: 'shuffle' })).status).toBe(400);
 	expect((await items(me, 'nope', { op: 'add', songId: 'm1' })).status).toBe(404);
 	// A song that left the library drops out of the crate's reads.
 	app.mediaById.delete('m2');
@@ -281,9 +281,13 @@ function roomView(app: App) {
 		tvStatus: 'none',
 		now: app.now(),
 		cheers: EMPTY_CHEERS,
-		featuredCrateId: featuredId(app)
+		featuredCrateId: featuredId(app),
+		cratesRev: cratesRevOf()
 	});
 }
+/** The installed app's `cratesRev`: routes write it on the app `getApp()` returns, the global copy. */
+const cratesRevOf = () =>
+	((globalThis as Record<PropertyKey, unknown>)[APP_KEY] as { cratesRev?: number }).cratesRev ?? 0;
 
 test('D-09: featuring a crate emits room.patch {featuredCrateId} to phones and the TV, with a notice', async () => {
 	const app = installApp();
@@ -294,7 +298,11 @@ test('D-09: featuring a crate emits room.patch {featuredCrateId} to phones and t
 	app.notices.length = 0;
 	expect(await json(await feature(me, id))).toEqual({ ok: true, data: {} });
 	// roomChanged sends every socket its deltas, the TV's included; this is the delta it carries.
-	expect(diffSnapshots(before, roomView(app))).toContainEqual({ type: 'room.patch', patch: { featuredCrateId: id } });
+	// D-42: a crate change, so the same patch also carries the room's new `cratesRev`.
+	expect(diffSnapshots(before, roomView(app))).toContainEqual({
+		type: 'room.patch',
+		patch: { featuredCrateId: id, cratesRev: cratesRevOf() }
+	});
 	expect(app.notices).toMatchObject([{ key: 'notice.crate', what: 'feature', name: 'Belters' }]);
 	const listed = (await json(await list(me))).data as { id: string; featured: boolean }[];
 	expect(listed.map((c) => [c.id, c.featured])).toEqual([
@@ -376,4 +384,103 @@ test('D-09: starter suggestions are four names, none a crate the room already ha
 	await create(me, { name: 'duets' });
 	expect(await names()).toEqual(['Belters', 'Warm-up', 'Last call']);
 	expect((await suggestionsRoute(event('/api/room/crates/suggestions', 'GET', jar()))).status).toBe(401);
+});
+
+// ENC-API-142 (D-42): the crate editor.
+const songIds = (j: Json) => (j.data.items as { songId: string }[]).map((i) => i.songId);
+
+test('D-42: ?all=1 lists every crate to any joined person, hidden and under 3 ready too, featured first', async () => {
+	const app = installApp();
+	const host = person(app, 'Hana');
+	const guest = person(app, 'Gus');
+	const full = await crateWith(host, 'Belters', ['m1', 'm2', 'm3']);
+	const short = await crateWith(host, 'Duets', ['m1']);
+	const hidden = await crateWith(host, 'Late', ['m1', 'm2', 'm3']);
+	await patch(host, hidden, { hidden: true });
+	await feature(host, short);
+	lockCrates(app, host);
+	const all = (await json(await list(guest, '?all=1'))).data as { id: string }[];
+	expect(all.map((c) => c.id)).toEqual([short, full, hidden]);
+	// Read-only for the guest: locked, so a write is still refused.
+	expect((await items(guest, full, { op: 'add', songId: 'm4' })).status).toBe(403);
+	expect((await list(jar(), '?all=1')).status).toBe(401);
+});
+
+test('D-42: add-many adds in order at the end, skips songs already in or not in the library, and one Undo takes them all out', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const id = await crateWith(me, 'Belters', ['m1']);
+	const added = await json(await items(me, id, { op: 'add-many', songIds: ['m3', 'm1', 'ghost', 'm2'] }));
+	expect(songIds(added)).toEqual(['m1', 'm3', 'm2']);
+	const undone = await json(await items(me, id, { op: 'undo', undo: added.data.undo }));
+	expect(songIds(undone)).toEqual(['m1']);
+	// More than 50 at once, or an empty list, is refused.
+	const many = Array.from({ length: 51 }, (_, i) => `s${i}`);
+	expect((await items(me, id, { op: 'add-many', songIds: many })).status).toBe(400);
+	expect((await items(me, id, { op: 'add-many', songIds: [] })).status).toBe(400);
+});
+
+test('D-42: undo applies the inverse against the crate as it is now, once, and only for its own crate', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const id = await crateWith(me, 'Belters', ['m1', 'm2', 'm3']);
+	const other = await crateWith(me, 'Duets', ['m1']);
+	const start = await json(await get(me, id));
+	const [i1, i2] = start.data.items as { id: string }[];
+	// remove → the song comes back where it was.
+	const removed = await json(await items(me, id, { op: 'remove', itemId: i2!.id }));
+	expect(songIds(await json(await items(me, id, { op: 'undo', undo: removed.data.undo })))).toEqual(['m1', 'm2', 'm3']);
+	// Spent: the same token again is 410, and so is it on another crate.
+	expect((await items(me, id, { op: 'undo', undo: removed.data.undo })).status).toBe(410);
+	const moved = await json(await items(me, id, { op: 'move', itemId: i1!.id, toIndex: 2 }));
+	expect(songIds(moved)).toEqual(['m2', 'm3', 'm1']);
+	expect((await items(me, other, { op: 'undo', undo: moved.data.undo })).status).toBe(410);
+	// move → back to its index, even though the list moved on in between.
+	await items(me, id, { op: 'add', songId: 'm4' });
+	expect(songIds(await json(await items(me, id, { op: 'undo', undo: moved.data.undo })))).toEqual([
+		'm1',
+		'm2',
+		'm3',
+		'm4'
+	]);
+	// add → that item comes out; an undo of an item already gone takes nothing else.
+	const added = await json(await items(me, other, { op: 'add', songId: 'm2' }));
+	const m2 = (added.data.items as { id: string; songId: string }[]).find((x) => x.songId === 'm2')!;
+	await items(me, other, { op: 'remove', itemId: m2.id });
+	expect(songIds(await json(await items(me, other, { op: 'undo', undo: added.data.undo })))).toEqual(['m1']);
+	expect((await items(me, id, { op: 'undo', undo: 'forged' })).status).toBe(410);
+});
+
+test('D-42: restore within 10 s brings back the crate featured, unless something else was featured since', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const id = await crateWith(me, 'Belters', ['m1', 'm2', 'm3']);
+	const other = await crateWith(me, 'Duets', ['m1', 'm2', 'm3']);
+	await feature(me, id);
+	const first = (await json(await remove(me, id))).data as { undo: string };
+	expect(featuredId(app)).toBeNull();
+	expect((await restore(me, id, { undo: first.undo })).status).toBe(200);
+	expect(featuredId(app)).toBe(id);
+	// Deleted again, and Duets featured meanwhile: the crate comes back, Duets stays featured.
+	const second = (await json(await remove(me, id))).data as { undo: string };
+	await feature(me, other);
+	await restore(me, id, { undo: second.undo });
+	expect(featuredId(app)).toBe(other);
+});
+
+test('D-42: every crate change bumps cratesRev, sent as room.patch; a read does not', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const before = roomView(app);
+	const id = await crateWith(me, 'Belters', ['m1', 'm2']);
+	expect(cratesRevOf()).toBe(3);
+	expect(diffSnapshots(before, roomView(app))).toContainEqual({ type: 'room.patch', patch: { cratesRev: 3 } });
+	await list(me, '?all=1');
+	await get(me, id);
+	expect(cratesRevOf()).toBe(3);
+	// A refused write moves nothing.
+	await items(me, id, { op: 'add', songId: 'm1' });
+	expect(cratesRevOf()).toBe(3);
+	await patch(me, id, { name: 'Bangers' });
+	expect(cratesRevOf()).toBe(4);
 });

@@ -54,9 +54,9 @@ export const PATCH: RequestHandler = (event) =>
 
 export const DELETE: RequestHandler = (event) =>
 	asJoined(event, 'write', (app, singerId) => {
+		// deleteCrate also stops featuring it, and keeps in its token how to bring that back.
 		const gone = deleteCrate(app, event.params.id ?? '');
 		if (!gone) return apiFail(404, 'not_found');
-		unfeatureIf(app, gone.row.id);
 		const by = byOf(app, singerId)!;
 		app.roomChanged?.({
 			key: 'notice.crate',

@@ -1,5 +1,6 @@
-// D-09 PUT /api/room/crates/{id}/items { op: add | remove | move } -> ApiOk<{ items, undo }>. canRoom('crates').
-// A single `add` of a song already in the crate is 409 duplicate. `add-many` and `{ op: 'undo' }` are D-42's.
+// D-09/D-42 PUT /api/room/crates/{id}/items { op: add | add-many | remove | move | undo } -> ApiOk<{ items, undo }>.
+// canRoom('crates'). A single `add` of a song already in the crate is 409 duplicate; `add-many` (at most 50) skips it.
+// `undo` spends an item op's token (410 undo_expired when spent, expired or another crate's).
 import type { RequestHandler } from '@sveltejs/kit';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';

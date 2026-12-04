@@ -24,7 +24,13 @@ export async function asJoined(
 		if (!singerId) return apiFail(401, 'not_joined');
 		const gate = roomGate(app, singerId, 'crates');
 		if (kind === 'write' && !gate.ok) return roomGateRefusal(gate);
-		return await fn(app, singerId, gate.ok);
+		const res = await fn(app, singerId, gate.ok);
+		// D-42: every crate change bumps the room's `cratesRev`, so another phone on C-12/C-13 refetches (room.patch).
+		if (kind === 'write' && res.ok) {
+			app.cratesRev = (app.cratesRev ?? 0) + 1;
+			app.roomChanged?.();
+		}
+		return res;
 	} catch (err) {
 		if (isHttpError(err)) throw err;
 		console.error(`[core] crates: ${(err as Error).name}`);

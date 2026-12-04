@@ -191,6 +191,9 @@ export interface EncoreApp {
 	/** Delete me mid-song: the song on now's cheers stop naming these person keys at once (D-06,
 	 *  `realtime/cheers.ts`). Assigned by server.ts, which owns the tally; OPTIONAL as above. */
 	forgetCheerer?: (keys: string[]) => void;
+	/** D-42: bumped by every crate change, sent as `room.cratesRev` so an open crate editor refetches. In memory: a
+	 *  restart starts again at 0, and a phone refetches on its new snapshot anyway. */
+	cratesRev?: number;
 	/** The room changed in a way only the D-01 wire carries (the opt-in host, D-02): send the deltas once, then each
 	 *  notice. Assigned by server.ts; OPTIONAL for the same reason as {@link refreshMembership}. */
 	roomChanged?: (...notices: RoomNotice[]) => void;
