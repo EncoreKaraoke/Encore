@@ -1,5 +1,14 @@
 import { expect, test } from 'bun:test';
-import { canFor, canMine, everyoneIdsOf, isOut, mineIdsOf, mineSubOf, movedLine } from '$lib/client/drawer/line';
+import {
+	canFor,
+	canMine,
+	everyoneIdsOf,
+	isOut,
+	mineIdsOf,
+	mineSubOf,
+	movedLine,
+	someoneBehind
+} from '$lib/client/drawer/line';
 import { en } from '$lib/copy/en';
 
 // ENC-LINE-120 (G-20 §4, §5; H-06 §4): the line's pure parts.
@@ -76,4 +85,18 @@ test('D-04: a move deals the waiting turns back into their slots; others stay pu
 	expect(movedLine(order, ['a', 'b', 'c'], 'c', 0)).toEqual(['x', 'c', 'a', 'b']);
 	expect(movedLine(order, ['a', 'b', 'c'], 'a', 3)).toEqual(order);
 	expect(movedLine(order, ['a', 'b', 'c'], 'zz', 0)).toEqual(order);
+});
+
+test('G-21 §6: Let others go first has someone to let by only when someone else waits behind you', () => {
+	const row = (mine: boolean) => ({ place: 1, out: false, mine });
+	const turns = new Map([
+		['m1', row(true)],
+		['o1', row(false)],
+		['m2', row(true)]
+	]);
+	expect(someoneBehind(['m1', 'o1', 'm2'], turns, 'm1')).toBe(true);
+	// Only your own later song behind you, or nobody: nothing to let by.
+	expect(someoneBehind(['o1', 'm1', 'm2'], turns, 'm1')).toBe(false);
+	expect(someoneBehind(['o1', 'm2'], turns, 'm2')).toBe(false);
+	expect(someoneBehind(['o1'], turns, 'm1')).toBe(false);
 });

@@ -2617,9 +2617,25 @@ holds the heading, the lock note, the toggle and the notes. The pure parts are `
     Changes wait until you're back." under its heading only while the song card is compact (C-DRW-05,
     `layout.cardCompact`): the full card says it itself, so the two never show together.
 - shortcut:
-  - No Swap, Save or Let others go first (G-21), no Play next or Remove the person (H-07), and no invite banner
-    (G-28).
+  - No Play next or Remove the person (H-07), and no invite banner (G-28).
   - Focus does not move after a removal, and the wide panel is phase 5.
+
+### My pick: more (G-21)
+
+Mine's ⋯ menu is C6's `RowMenu`, with `PartyLine`'s own items between Move down and Remove (`onmenu`, plain
+`RowMenuItem`s, so they close the menu and give focus back like the rest). Escape closes only the menu.
+
+- **Swap for another song** (and the failed row's Swap) calls `startSwap` (`src/lib/client/songs/swap.svelte.ts`).
+  The drawer's entry gives way to Discover, which is in swap mode: a client state, not a route. Discover shows the
+  plate with Cancel. While it lasts, `AddSong`'s Add and the song sheet's Swap it in ("Takes the place of …") send
+  `line.swap` and open the drawer at The line. The ack's token is the toast's Undo. A refusal keeps swap mode, and
+  leaving Discover or opening the drawer ends it with no op.
+- **Let others go first** is on your next song in the line only: `line.let-others-first`, and the toast says your new
+  place. With nobody else behind you (`someoneBehind`, `line.ts`) it says so and sends nothing.
+- **Offline**, Move, Swap and Let others go first stay in the menu, disabled. Remove still works, kept on the
+  phone. The menu has no offline note of its own: the song card or the line already says "Reconnecting…".
+- shortcut: no Save to playlist until G-15's sheet (#2016), and Everyone shows only C6's own items on your row
+  (H-07).
 
 ### Discover (G-05)
 
@@ -2651,7 +2667,7 @@ ENC-DISC-105). The pure parts are `discover.ts`.
 - **320 and 130 % fold the same:** the name leaves the heading, the status line and the shelves' caption tags go,
   your chip keeps its initial, and Surprise me is icon-only. 130 % sets the heading at `phone.label`, and at 320 with
   130 % the last-call line drops " tonight".
-- shortcut: no song sheet (G-10), crate menu (H-10) or swap plates (G-21, G-25); See all and the
+- shortcut: no song sheet (G-10), crate menu (H-10) or turn-swap plate (G-25); See all and the
   crate tiles link to G-07 and G-08's routes; playlist cards show the name and count until G-12's card; the wide
   layout is phase 5.
 - **Add is shared.** `src/lib/client/songs/add.svelte.ts` (`AddSong`) holds the tick, the toast and the duplicate
@@ -2760,7 +2776,7 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
   move and pick), a note of 140 at most, and Send, which waits for a reason. `version` goes as `wrong-song`, an empty
   note is left out, and `409 duplicate` reads as sent. Offline, or any failure, shows "Couldn't send" with the note
   kept and Try again; a report never waits on the phone. Not offered for a song the box can't make.
-- shortcut: Save to playlist (G-15), Sing together (G-28) and the swap modes (G-21, G-25) come with their screens; the preview counts no intro card (the phone has no intro length); a cold `/song/…`
+- shortcut: Save to playlist (G-15), Sing together (G-28) and G-25's turn swap come with their screens; the preview counts no intro card (the phone has no intro length); a cold `/song/…`
   is the old phone's page until G-05's switch PR; the wide dialog polish is phase 5.
 
 ### C-22 Take host

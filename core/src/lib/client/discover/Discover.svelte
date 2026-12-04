@@ -3,20 +3,22 @@
   first-time hint. The lists stream in under S-04's Loading. Add is one `line.add` through the ops queue (D-04), so it
   queues offline (AR-23) and its toast names your place once the server has it.
   Surprise me in the heading row opens G-11's sheet; a card's body opens G-10's.
-  shortcut: no crate menu (H-10) or swap plates (G-21, G-25) yet; See all links
+  G-21's swap plate shows while a pick is being swapped; leaving Discover or opening the drawer ends it.
+  shortcut: no crate menu (H-10) or G-25's turn-swap plate yet; See all links
   to G-07 and G-09, crate tiles to G-08's route; playlist cards are the name and count until G-12's card. Wide, each
   shelf is one row and a song shows once (ENC-WIDE-004). -->
 <script lang="ts">
 	import { goto, invalidate, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { closeOverlay, openSheetCold, openSongSheet } from '$lib/client/shell/history.svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import type { CrateSummary, ShelfId } from '$lib/contract';
 	import { AddSong } from '$lib/client/songs/add.svelte';
+	import { cancelSwap, swapping } from '$lib/client/songs/swap.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
@@ -30,6 +32,7 @@
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
+	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import {
 		DISCOVER_LISTS,
@@ -117,8 +120,13 @@
 	const lead = $derived(loaded ? leadOf(loaded, phase) : undefined);
 	const moreCrates = $derived(moreCratesOf(loaded?.crates ?? [], lead));
 
-	// G-05 §7: the shared Add (the tick, the toast with your place, Undo).
+	// G-05 §7: the shared Add (the tick, the toast with your place, Undo). While a pick is being swapped (G-21) it swaps;
+	// leaving Discover ends that with no op.
 	const songs = new AddSong();
+	onDestroy(cancelSwap);
+	$effect(() => {
+		if (page.state.drawer) untrack(cancelSwap);
+	});
 
 	// WIDE.md R2-11 (ENC-WIDE-004): on wide each shelf is one row of the same cards, with no sideways scroll, and a
 	// song an earlier shelf showed is left out (C-SHELF-03); See all has the rest.
@@ -203,13 +211,22 @@
 			</p>
 		</div>
 
-		{#if party.room?.lastCall}
+		{#if swapping.at || party.room?.lastCall}
 			<div data-region="discover-plates">
-				<p class="lastcall">
-					<Moon aria-hidden="true" /><b>{d.lastCallLead}</b>{d.lastCall(left)}<span class="lcx"
-						>{d.lastCallTonight}</span
-					>
-				</p>
+				{#if swapping.at}
+					<div class="plate" role="status" data-region="swap-plate">
+						<Restart aria-hidden="true" />
+						<p>{d.swapPlateLead}<b>{swapping.at.title}</b>{d.swapPlateEnd}</p>
+						<Button variant="quiet" size="tap" onclick={cancelSwap}>{t.state.cancel}</Button>
+					</div>
+				{/if}
+				{#if party.room?.lastCall}
+					<p class="lastcall">
+						<Moon aria-hidden="true" /><b>{d.lastCallLead}</b>{d.lastCall(left)}<span class="lcx"
+							>{d.lastCallTonight}</span
+						>
+					</p>
+				{/if}
 			</div>
 		{/if}
 
@@ -405,6 +422,27 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-accent-late);
+	}
+	/* G-21's swap plate: the warn plate (S-01's look), Cancel at its end. */
+	.plate {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		padding: var(--enc-space-2xs) var(--enc-space-2xs) var(--enc-space-2xs) var(--enc-space-md);
+		border: var(--enc-border-line) dashed var(--enc-color-status-warn-fg);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-status-warn-plate);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.plate p {
+		flex: 1;
+		margin: 0;
+	}
+	.plate > :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-status-warn-fg);
 	}
 	.error p {
 		margin: 0 0 var(--enc-space-2xs);

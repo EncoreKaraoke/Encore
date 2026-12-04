@@ -9,6 +9,7 @@ import { party } from '$lib/party/store.svelte';
 import type { SongView } from '$lib/party/types';
 import { ops } from '$lib/client/shell/session';
 import { toast } from '$lib/components/enc/toast/toast';
+import { swapIn, swapping } from './swap.svelte';
 
 export class AddSong {
 	/** Songs ticked "Added" for 2 s after a tap. */
@@ -20,6 +21,8 @@ export class AddSong {
 
 	add(song: SongView): void {
 		if (this.mine.has(song.id)) return this.dup();
+		// G-21: while a pick is being swapped, Add puts this song in its place.
+		if (swapping.at) return swapIn(song);
 		const turnId = crypto.randomUUID();
 		this.added.add(song.id);
 		const untick = setTimeout(() => this.added.delete(song.id), durations.done);

@@ -6,9 +6,11 @@
 <script lang="ts">
 	import type { Capability, ListItemView, LockView, PersonView, SongView, TurnView } from '$lib/party/types';
 	import { t } from '$lib/copy';
-	import More from '../icons/More.svelte';
+	import Heart from '../icons/Heart.svelte';
 	import People from '../icons/People.svelte';
+	import Restart from '../icons/Restart.svelte';
 	import LineRow from './LineRow.svelte';
+	import type { RowMenuItem } from './RowMenu.svelte';
 
 	// Gallery fixtures: people, songs and the playlist name are sample data.
 	const person = (id: string, name: string, slot: PersonView['slot'], host = false): PersonView => ({
@@ -80,20 +82,16 @@
 	const failed = turn('f1', null, songs[1]!, sam, { status: 'failed' });
 	const items: ListItemView[] = songs.slice(0, 3).map((s, i) => ({ id: `i${i}`, place: i + 1, song: s }));
 	const playlist = 'Road trip';
+
+	const mineItems = (): RowMenuItem[] => [
+		{ label: t.line.menuSwap, icon: Restart, onselect: noop },
+		{ label: t.line.menuSave, icon: Heart, onselect: noop },
+		{ label: t.line.menuLater, icon: People, onselect: noop }
+	];
+	const personItems = (row: TurnView): RowMenuItem[] => [
+		{ label: t.line.menuRemovePerson(row.singer.firstName), icon: People, apart: true, onselect: noop }
+	];
 </script>
-
-{#snippet mineItems()}
-	{#each [t.line.menuSwap, t.line.menuSave, t.line.menuLater] as item (item)}
-		<button type="button" role="menuitem" onclick={noop}><More aria-hidden="true" />{item}</button>
-	{/each}
-{/snippet}
-
-{#snippet personItems(row: TurnView)}
-	<hr />
-	<button type="button" role="menuitem" onclick={noop}
-		><People aria-hidden="true" />{t.line.menuRemovePerson(row.singer.firstName)}</button
-	>
-{/snippet}
 
 <div class="states" data-ui="enc">
 	<div data-state-name="everyone" class="qlist">

@@ -14,19 +14,15 @@
 </script>
 
 <script lang="ts">
-	import type { Snippet } from 'svelte';
 	import Lock from '../icons/Lock.svelte';
 
 	interface Props {
 		label: string;
 		items: RowMenuItem[];
 		note?: string;
-		extra?: Snippet;
-		/** Drawn after `extra`, so a context's own last item (Mine's Remove) stays last. */
-		tail?: RowMenuItem[];
 		onclose: () => void;
 	}
-	let { label, items, note, extra, tail = [], onclose }: Props = $props();
+	let { label, items, note, onclose }: Props = $props();
 
 	let menu: HTMLElement;
 	$effect(() => {
@@ -34,7 +30,9 @@
 	});
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') {
+			// Only the menu closes, not the drawer or sheet it is in (G-21 §6).
 			e.preventDefault();
+			e.stopPropagation();
 			onclose();
 			return;
 		}
@@ -49,7 +47,7 @@
 
 <div class="menu" role="menu" aria-label={label} tabindex="-1" bind:this={menu} onkeydown={onkeydown}>
 	{#if note}<p class="note"><Lock aria-hidden="true" /><span>{note}</span></p>{/if}
-	{#snippet entry(item: RowMenuItem)}
+	{#each items as item (item.label)}
 		{#if item.apart}<hr />{/if}
 		<button
 			type="button"
@@ -61,10 +59,7 @@
 				onclose();
 			}}><item.icon aria-hidden="true" />{item.label}</button
 		>
-	{/snippet}
-	{#each items as item (item.label)}{@render entry(item)}{/each}
-	{#if extra}{@render extra()}{/if}
-	{#each tail as item (item.label)}{@render entry(item)}{/each}
+	{/each}
 </div>
 
 <style>
