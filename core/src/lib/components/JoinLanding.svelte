@@ -6,7 +6,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import { SINGER_COLORS, freeSingerColor, nearestPaletteStop } from '$lib/contract';
 	import { normalizeRoomCodeInput, CODE_LENGTH } from '$lib/contract';
-	import { legacySlotColor } from '$lib/ws/legacy-adapter';
+	import { legacyJoin, legacyRoomPreview, legacySlotColor, slotOfLegacyColor } from '$lib/ws/legacy-adapter';
+	import { NAME_MAX } from '$lib/contract/join';
 	import ColourRing from '$lib/components/ColourRing.svelte';
 	import CodeEntry from '$lib/components/CodeEntry.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
@@ -112,12 +113,12 @@
 		previewError = '';
 		preview = null;
 		try {
-			const res = await fetch(`/api/room-preview?code=${encodeURIComponent(code)}`);
-			const body = await res.json();
-			if (!res.ok) {
-				previewError = body.error ?? 'That room could not be found.';
+			// shim: legacy-adapter. D-33's preview, read as the old one.
+			const r = await legacyRoomPreview(code);
+			if (!r.ok) {
+				previewError = r.error;
 			} else {
-				preview = body as RoomPreview;
+				preview = r.preview;
 				previewCode = code;
 				// shim: legacy-adapter. Start on the server's pick, so an untouched ring and a guest who skips it agree.
 				if (!colorPicked)
@@ -151,35 +152,37 @@
 		await loadPreview(candidate);
 	}
 
+	// D-20: one op id for this screen's join, reused on a retry, so a double tap or a lost response makes one singer.
+	const opId = crypto.randomUUID();
 	async function join() {
 		if (!canJoin) return;
 		submitting = true;
 		error = '';
 		const asKept = returning !== null;
 		try {
-			const res = await fetch('/api/join', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(
-					asKept
-						? { returning: true, displayName: renaming ? name.trim() : undefined, code: joinCode || undefined }
-						: { displayName: name.trim(), color: colorPicked ? color : undefined, code: joinCode || undefined }
-				)
+			// shim: legacy-adapter. D-33's join; a rename of a kept phone joins under the new name (D-33 takes no name
+			// on a return).
+			const r = await legacyJoin({
+				code: joinCode,
+				opId,
+				returning: asKept && !renaming,
+				name: name.trim(),
+				slot: asKept ? returning.slot : colorPicked ? slotOfLegacyColor(color) : (preview?.suggestedSlot ?? 1)
 			});
-			if (!res.ok) {
-				error = (await res.json()).error ?? 'Could not join';
-				// Someone here holds the kept name: ask for another, still as this person.
-				if (asKept && res.status === 409 && !renaming) {
+			if (!r.ok) {
+				error = r.error;
+				// Someone here holds the kept name: ask for another.
+				if (asKept && r.status === 409 && !renaming) {
 					renaming = true;
 					name = returning?.displayName ?? '';
 				}
 				// The phone is no longer kept: it joins like anyone else.
-				if (asKept && res.status === 401) someoneElse = true;
+				if (asKept && r.status === 401) someoneElse = true;
 				submitting = false;
 				return;
 			}
 			// The cookie is this browser's, so its other tabs are this singer now too.
-			room.sessionChanged((await res.json().catch(() => null))?.singer?.id);
+			room.sessionChanged(r.singerId);
 			// `safeNextPath` is what keeps `?next=` from becoming an open redirect.
 			const dest = safeNextPath(page.url.searchParams.get('next'));
 			await goto(dest);
@@ -257,12 +260,13 @@
 	{#snippet nameField()}
 		<label class="name-field">
 			<span class="control-label">Your name</span>
-			<!-- `maxlength` must be a NUMBER: the DOM coerces a string, but a typed component prop does not. -->
+			<!-- `maxlength` must be a NUMBER: the DOM coerces a string, but a typed component prop does not. D-33's
+				count, the one the server checks (shim: legacy-adapter). -->
 			<Input
 				variant="join"
 				bind:value={name}
 				placeholder="e.g. Maya"
-				maxlength={32}
+				maxlength={NAME_MAX}
 				autocomplete="nickname"
 				enterkeyhint="go"
 				onkeydown={(e) => e.key === 'Enter' && join()}

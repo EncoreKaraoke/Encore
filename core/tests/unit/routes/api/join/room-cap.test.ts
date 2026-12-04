@@ -9,7 +9,7 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
-import { GET as previewGET } from '$routes/api/room-preview/+server';
+import { GET as previewGET } from '$routes/api/join/[code]/+server';
 import { doJoin, phoneCap, RoomFullError, roomFull } from '$lib/server/singers/join';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -44,15 +44,19 @@ afterEach(() => {
 	else process.env.ENCORE_MAX_PHONES = ENV;
 });
 
-function post(body: unknown) {
+let op = 0;
+/** A first-time D-33 join as `name`, into the active room. */
+function post({ displayName }: { displayName: string }) {
+	const app = (globalThis as Record<PropertyKey, unknown>)[APP_KEY] as ReturnType<typeof installApp>;
+	const code = app.rooms.byId(app.activeRoomId)!.code;
 	const url = new URL('http://x/api/join');
 	const request = new Request(url, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json', host: 'x' },
-		body: JSON.stringify(body)
+		body: JSON.stringify({ code, opId: `cap-${++op}`, name: displayName, slot: 1 })
 	});
 	const cookies = { get: () => undefined, set: () => {}, delete: () => {} };
-	return POST({ request, cookies, url } as never);
+	return POST({ request, cookies, url, getClientAddress: () => `10.2.0.${op}` } as never);
 }
 
 test('D-18: at the cap a new phone gets 409 room_full with the cap; below it, a phone gets in', async () => {
@@ -65,8 +69,7 @@ test('D-18: at the cap a new phone gets 409 room_full with the cap; below it, a 
 		ok: false,
 		code: 'room_full',
 		retryable: true,
-		detail: { cap: '4' },
-		error: 'This party is full.'
+		detail: { cap: '4' }
 	});
 });
 
@@ -130,9 +133,16 @@ test('D-18, D-33: the room preview says full and the cap, as a join would answer
 	const app = installApp(4);
 	const code = app.rooms.byId(app.activeRoomId)!.code;
 	const preview = async () => {
-		const url = new URL(`http://x/api/room-preview?code=${code}`);
+		const url = new URL(`http://x/api/join/${code}`);
 		const cookies = { get: () => undefined };
-		return (await previewGET({ url, cookies, request: new Request(url) } as never)).json();
+		const res = await previewGET({
+			url,
+			params: { code },
+			cookies,
+			request: new Request(url),
+			getClientAddress: () => '10.0.0.1'
+		} as never);
+		return ((await res.json()) as { data: unknown }).data;
 	};
 	const { person } = app.people.create('Jo', 1, T0);
 	doJoin(app as never, { displayName: 'Jo', personId: person.id });

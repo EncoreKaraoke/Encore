@@ -28,7 +28,8 @@ import { POST as keepPost } from '$routes/api/me/person/+server';
 import { GET as accountGet, POST as accountPost } from '$routes/api/account/+server';
 import { POST as loginPost } from '$routes/api/account/login/+server';
 import { DELETE as logoutDelete } from '$routes/api/account/session/+server';
-import { GET as preview } from '$routes/api/room-preview/+server';
+import { GET as preview } from '$routes/api/join/[code]/+server';
+import type { JoinPreview } from '$lib/contract/join';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -92,6 +93,12 @@ function event(path: string, method: string, p: Phone, body?: unknown, address =
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
 	return { request, url, cookies: p.cookies, route: { id: path }, getClientAddress: () => address } as never;
+}
+
+/** `GET /api/join/{code}` as this phone sees it (D-33). */
+async function previewOf(code: string, p: Phone): Promise<JoinPreview> {
+	const ev = event(`/api/join/${code}`, 'GET', p) as unknown as Record<string, unknown>;
+	return ((await (await preview({ ...ev, params: { code } } as never)).json()) as { data: JoinPreview }).data;
 }
 
 /** A guest who sang and tapped Keep me: tonight's singer cookie and the device cookie. */
@@ -188,8 +195,7 @@ test('a login keeps the new phone with its own HttpOnly, Lax, hashed device cook
 	const rows = app.db.select().from(personDevices).all();
 	expect(rows).toHaveLength(2);
 	expect(rows.map((r) => r.tokenHash)).not.toContain(cookie.value);
-	const seen = await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', fresh))).json();
-	expect(seen.returning).toEqual({ displayName: 'Theo', slot: 1, color: legacySlotColor(1) });
+	expect((await previewOf(room.code, fresh)).you).toEqual({ name: 'Theo', slot: 1 });
 });
 
 test('over HTTPS the login cookie is __Host- and Secure', async () => {
@@ -387,8 +393,7 @@ test('log out forgets this phone only; the account and its login stay', async ()
 	expect((await logoutDelete(event('/api/account/session', 'DELETE', fresh))).status).toBe(200);
 	expect(fresh.values.has(DEVICE_COOKIE)).toBe(false);
 	expect(app.db.select().from(personDevices).all()).toHaveLength(1);
-	const seen = await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', fresh))).json();
-	expect(seen.returning).toBeNull();
+	expect((await previewOf(room.code, fresh)).you).toBeUndefined();
 	expect((await login({ username: 'theo', password: PASSWORD }, fresh)).status).toBe(200);
 });
 

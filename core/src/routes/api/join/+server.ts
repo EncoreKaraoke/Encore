@@ -1,60 +1,28 @@
-// POST /api/join — { displayName, slot } -> creates a singer, sets session cookie, returns it. The old screens still
-// send `color` (shim: legacy-adapter), mapped to a slot.
-// { returning: true } joins as the person this phone is kept for; see docs/SERVER.md#kept-people.
+// D-33: POST /api/join (G-01 "I'm in", G-03 "Start singing", G-04 after login, S-11 Try again). `JoinRequest` ->
+// `ApiOk<JoinResult>`, and sets `encore_singer`. `returning: true` is proved by this phone's cookies only (R1).
+// Idempotent by `opId` for 10 min (D-20). See docs/SERVER.md#joining.
+// shortcut: the per-address rate limit is ENC-API-150 (#2257).
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import {
-	codeExpired,
-	CodeExpiredError,
-	doJoin,
-	isSlot,
-	NameTakenError,
-	RoomFullError,
-	RoomNotFoundError
-} from '$lib/server/singers/join';
-import { publicSinger } from '$lib/server/singers/repository';
+import { parseJoinRequest } from '$lib/contract/join';
+import { join } from '$lib/server/singers/join-request';
 import { setSessionCookie } from '$lib/server/singers/session-cookie';
-import { readDevice, rotateDevice } from '$lib/server/people/keep';
-import { optionalString, readJsonBody, requiredString } from '$lib/server/http/json-body';
+import { requireJsonType } from '$lib/server/http/json-body';
+import type { ApiError } from '$lib/contract';
 
-export const POST: RequestHandler = async ({ request, cookies, url }) => {
-	const app = getApp();
-	const body = await readJsonBody(request);
-	const device = body.returning === true ? readDevice(app, cookies, { request, url }) : null;
-	if (body.returning === true && !device) {
-		return json({ error: "This phone isn't kept any more. Join with your name." }, { status: 401 });
+export const POST: RequestHandler = async ({ request, cookies, url, getClientAddress }) => {
+	requireJsonType(request);
+	const body = parseJoinRequest(await request.json().catch(() => null));
+	if (!body) return json({ ok: false, code: 'bad_request', retryable: false } satisfies ApiError, { status: 400 });
+	const r = join(getApp(), body, cookies, { request, url }, getClientAddress());
+	if (!r.ok) {
+		const retryable = r.code === 'room_full';
+		const error: ApiError = { ok: false, code: r.code, retryable, ...(r.detail && { detail: r.detail }) };
+		return json(error, { status: r.status });
 	}
-	let result;
-	try {
-		result = doJoin(app, {
-			// A returning phone may still send a name, when someone in the room already holds its own.
-			displayName:
-				optionalString(body, 'displayName') ?? device?.person.displayName ?? requiredString(body, 'displayName'),
-			...(device
-				? { slot: device.person.slot }
-				: { slot: isSlot(body.slot) ? body.slot : undefined, color: optionalString(body, 'color') }),
-			code: optionalString(body, 'code'),
-			personId: device?.person.id,
-			rotating: device ? !device.viaGrace : false
-		});
-	} catch (e) {
-		if (e instanceof CodeExpiredError) return codeExpired(e);
-		// D-18: 409 room_full with the cap. `error` keeps the old join screen's sentence. shim: legacy-adapter
-		if (e instanceof RoomFullError)
-			return json(
-				{ ok: false, code: 'room_full', retryable: true, detail: { cap: String(e.cap) }, error: e.message },
-				{ status: 409 }
-			);
-		// 409, not 400: the request is well-formed, the name is simply spoken for. The phone shows this verbatim, so it has to read as a sentence about the name rather than a validation failure.
-		const status = e instanceof NameTakenError ? 409 : e instanceof RoomNotFoundError ? 404 : 400;
-		// The person's other nights already ended, so rotate here too, or a copied device cookie could still return.
-		if (device && e instanceof NameTakenError) rotateDevice(app, cookies, device, { request, url });
-		return json({ error: (e as Error).message }, { status });
-	}
-	// A fresh device token on every return, so a copied cookie works only until the owner's next join.
-	if (device) rotateDevice(app, cookies, device, { request, url });
-	setSessionCookie(cookies, result.singer.sessionToken, request, url);
-	// ONE cookie, deliberately — no second cookie naming the room, which would have no reader (see $lib/server/realtime/room-scope). The session token IS the room-scope token: it resolves through the singers row to exactly one `room_id`, so a room may never be read from a client-supplied value. The phone gets its own room id from the response body below.
-	return json({ singer: publicSinger(result.singer), roomId: result.roomId });
+	// ONE cookie: the session token resolves through the singers row to exactly one room, so no room is ever read from
+	// a client-supplied value (see $lib/server/realtime/room-scope).
+	setSessionCookie(cookies, r.token, request, url);
+	return json({ ok: true, data: r.result });
 };

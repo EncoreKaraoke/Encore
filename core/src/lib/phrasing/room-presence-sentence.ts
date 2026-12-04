@@ -3,7 +3,7 @@
 
 import type { Slot } from '$lib/contract';
 
-/** Shape of GET /api/room-preview's success body. */
+/** The old join screen's preview, built from D-33's `GET /api/join/{code}` by `legacyRoomPreview` (shim). */
 export interface RoomPreview {
 	code: string;
 	presentCount: number;

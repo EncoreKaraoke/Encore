@@ -96,3 +96,16 @@ export function flattenDoc(block: string, options: { line?: boolean } = {}): str
 	const marker = options.line ? /^[ \t]*(?:\/\/+|\*)[ \t]?/gm : /^[ \t]*\*[ \t]?/gm;
 	return block.replace(marker, ' ').replace(/\s+/g, ' ');
 }
+
+let joinOp = 0;
+/**
+ * A D-33 `JoinRequest` body for a test join (03 §D-33), each with its own `opId`: a first-time join as `name`
+ * (slot 1 unless given), or `returning`, which carries neither.
+ */
+export function joinBody(
+	code: string,
+	as: { name?: string; slot?: number; returning?: true }
+): Record<string, unknown> {
+	const opId = `test-join-${++joinOp}`;
+	return as.returning ? { code, opId, returning: true } : { code, opId, name: as.name, slot: as.slot ?? 1 };
+}

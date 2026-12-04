@@ -4,6 +4,7 @@ import { test, expect, type World } from '../../world/fixtures';
 import { queueReady, readySong } from '../../world/actors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
+import { joinData } from '../../world/join';
 import type { Browser, Page, TestInfo } from '@playwright/test';
 
 /** Past the server's hold (the 10-second toast plus its 2-second grace). */
@@ -26,7 +27,7 @@ async function awayWithTurns(world: World, first: Page, name: string): Promise<v
 /** A fresh guest's join as `name`: 409 while someone in the room holds it. */
 async function joinStatus(browser: Browser, world: World, name: string): Promise<number> {
 	const ctx = await browser.newContext({ baseURL: world.baseURL });
-	const status = (await ctx.request.post('/api/join', { data: { displayName: name, code: world.code } })).status();
+	const status = (await ctx.request.post('/api/join', { data: joinData(world.code, name) })).status();
 	await ctx.close();
 	return status;
 }

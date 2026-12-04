@@ -70,8 +70,8 @@ test('the host gives Theo a reset code, and a new phone uses it once', async ({ 
 			data: { username: 'theo', code, password: 'another one 99' }
 		});
 		expect(again.status()).toBe(401);
-		const preview = await theo.request.get(`/api/room-preview?code=${world.code}`).then((r) => r.json());
-		expect(preview.returning).toBeNull();
+		const preview = await theo.request.get(`/api/join/${world.code}`).then((r) => r.json());
+		expect(preview.data.you).toBeUndefined();
 		await ctx.close();
 	} finally {
 		await worker.stop();

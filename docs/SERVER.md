@@ -452,7 +452,7 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   one opens when someone leaves or passes the grace. At the cap `POST /api/join` answers `409 room_full` with
   `detail.cap`; a kept person coming back to a seat they still hold is never refused. The cap is `global_settings.max_phones` (default
   20, 0 or 4–40), and `ENCORE_MAX_PHONES` overrides it (0 = no cap); while it is set, `PUT /api/admin/rules`
-  refuses `maxPhones` with `403 forbidden` and `detail.env`. `/api/room-preview` carries `full` and `cap`, from
+  refuses `maxPhones` with `403 forbidden` and `detail.env`. `GET /api/join/{code}` carries `full` and `cap`, from
   the same `roomFull` the join uses, so a phone sees the full room before it taps; the snapshot's `room.cap` too.
 - **The policy map is not the published roster.** `server.ts` holds a module-level `membership` CACHE, and
   that — not `presence` — is what the per-socket replies it builds carry: a snapshot's `queue:sync`,
@@ -704,7 +704,30 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   hashed in place at boot (`hashLegacyTokens`, idempotent: a hash is 64 hex characters, a token 32), so the
   phones already joined stay joined. Identity is derived from the cookie's token, never from anything the
   client asserts about who it is.
-- **A phone learns its room id from the `/api/join` RESPONSE BODY**, never from a cookie.
+- **A phone learns who and where it is from the `POST /api/join` RESPONSE BODY** (`me`), never from a cookie.
+- **Joining** (D-33, `src/lib/server/singers/join-request.ts`, contract types in `src/lib/contract/join.ts`):
+  - **`GET /api/join/{code}`** → `ApiOk<JoinPreview>`, no session needed: the room's `names` tonight (here and away,
+    the same `roomMembership` the name check refuses from), `here` (not counting you), `taken`, `suggestedSlot`,
+    `now` (the singer on stage's first name), `full` and `cap`. `you` is set only from this request's cookies: a
+    kept person's live device cookie first, else a singer cookie naming one of tonight's singers in this room (still
+    here or away). 30 a minute per address (`AddressBucket` from `people/accounts.ts`, `429 rate_limited` with
+    `Retry-After`). `400` for a malformed code, `404 not_found`, `410 code_expired` (D-19). `party` is `''`
+    (shortcut: rooms have no name until ENC-API-135).
+  - **`POST /api/join { code, opId, name?, slot?, returning? }`** → `ApiOk<{ me: MeView }>` and the one
+    `encore_singer` cookie. The body is checked by `parseJoinRequest` (`400 bad_request` for any wrong shape; a name
+    is 1–16 UTF-16 units after trim, a slot 1–10). A first-time join needs `name` and `slot`; a taken name is
+    `409 duplicate` with `detail.name`. `returning: true` ignores any `name` and `slot` and is proved by cookies only
+    (R1): a live device cookie joins as the kept person and rotates the device token; else a singer cookie of
+    tonight's singer here gets that same singer back; else `401 not_joined`. `409 room_full` carries `detail.cap`;
+    `404 not_found`, `410 code_expired`.
+  - **Idempotent by `opId` for 10 minutes** (D-20): a repeat returns the first answer and its session cookie, and
+    makes no second singer. A kept phone's replay also re-reads its device cookie, so a retry after a lost response
+    is re-sent the token that response rotated to (inside the rotation grace). Only the same caller gets the replay:
+    the answer is bound to the address, the body and the session and device cookies the request carried. Any other
+    request with that `opId` is a fresh join and never gets the first answer's token.
+  - shortcut: the per-address limit on `POST /api/join` is ENC-API-150; `410 room_ended` waits for the night to have
+    an end (D-39). The QR still opens `/?room=CODE`, read by the old join screen; its switch to `/join/[code]` is the
+    G-01 screen PR.
 - **A TV carries no singer, and its one cookie names a screen, not a room.** A `/tv` in a browser that also
   joined as a guest still has no viewer: the upgrade drops the session's singer for `role=tv`, so the TV's
   snapshot, deltas and old-UI events are the room's, and it never counts that guest as here (#2320). It binds its room from the
@@ -725,7 +748,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   or room; `400` is malformed input. Substituting one for another changes what the phone tells a guest.
 - **Route auth posture, per method.** `POST /api/join` is necessarily ungated, since it is how a session is
   acquired, and `POST /api/admin/session` is how the host's is. `GET` on `/api/library`, `/api/search`, `/api/stats`,
-  `/api/thumb`, `/api/room-preview`, `/api/settings` and `/api/admin/session` is ungated; `GET /api/audit/[mediaId]`
+  `/api/thumb`, `/api/join/{code}` (rate-limited per address), `/api/settings` and `/api/admin/session` is ungated; `GET /api/audit/[mediaId]`
   answers anyone with the song's catalog row and the host with its history. `GET /api/metrics` and the `/metrics`
   page answer anyone (#1586), but a non-host's reading (`forGuest`) has no raw error text, no machine facts, worker
   ids as "Machine N" and no song or job ids, and its CSV is the host's. ADMIN-ONLY (401 without a session, D-03):
@@ -1095,7 +1118,7 @@ A singer's colour is one of 10 slots, `singers.slot` and `people.slot`, each an 
   outside 1–10 with a 400.
 - **The server's pick.** With no slot sent, the server picks one. It takes the lowest free slot, and once all ten are
   held it takes the least-used one (`suggestSlot` in `src/lib/server/singers/join.ts`).
-- **The join preview.** `GET /api/room-preview` returns `taken` (each held slot with the name of whoever took it first)
+- **The join preview.** `GET /api/join/{code}` returns `taken` (each held slot with the name of whoever took it first)
   and `suggestedSlot`.
 - **The old screens.** They still draw a hex colour from the 48-hue wheel. As a marked shim (`legacySlotColor` and
   `slotOfLegacyColor` in `src/lib/ws/legacy-adapter.ts`), the server derives `color` from the slot, and a `color` the
@@ -1150,11 +1173,12 @@ as the same person. There is no email, no password and no signup screen.
   was lost), so it does not hold the kept name against the retry. A grace use does not by itself end the owner's
   live night. But it is handed the current token, so a copy used inside the grace is the owner's equal from then
   on: its next return rotates and ends the owner's nights, as in the copied-cookie row below.
-- **The returning phone.** `GET /api/room-preview` adds `returning: { displayName, slot, color }` only when the
-  request carries a live device cookie, with `cache-control: private, no-store`. `POST /api/join` with
-  `returning: true` reads the person from the device cookie alone (401 when it is not live), and may carry a
-  `displayName` when someone in the room holds the kept name (409 first). The name is never a credential: a
-  phone without the cookie is a new guest, whatever name it types.
+- **The returning phone.** `GET /api/join/{code}` sets `you: { name, slot }` only when the request carries a live
+  device cookie (or a singer cookie of tonight's singer here), with `cache-control: private, no-store`.
+  `POST /api/join` with `returning: true` reads the person from the cookies alone (`401 not_joined` when none is
+  live) and never takes a name (D-33, R1): when someone in the room holds the kept name it is `409 duplicate`, and
+  the old screen then joins under a new name as a first-time guest, not as the person. The name is never a
+  credential: a phone without the cookie is a new guest, whatever name it types.
 - **A rename** (`PATCH /api/me`) of a kept night renames the person too, so the next night has it.
 - **Sign out other phones** (`DELETE /api/me/person/others`) deletes every other device of the person and ends
   every other night of theirs still signed in (`endSession` and the socket release a Leave uses).

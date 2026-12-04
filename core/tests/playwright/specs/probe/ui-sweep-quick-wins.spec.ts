@@ -30,7 +30,8 @@ test('UI-05: a short name shows whole beside a long title, and a long name leave
 }) => {
 	const worker = await startFakeWorker(world);
 	try {
-		const long = await world.openPhone('Bartholomew-Alexander Fitzgerald');
+		// The longest name a join takes (16 UTF-16 units, D-33).
+		const long = await world.openPhone('Bartholomew-Alex');
 		const bo = await world.openPhone('Bo');
 		await readySong(world, long, 'believin');
 		await readySong(world, long, 'caroline');
@@ -107,11 +108,9 @@ test('UI-03: a guest who moves the ring away and back keeps the start colour, ev
 	world,
 	browser
 }) => {
-	const colours = async () =>
-		(await fetch(`${world.baseURL}/api/room-preview?code=${world.code}`).then((r) => r.json())) as {
-			names: string[];
-			colors: string[];
-		};
+	// Each phone's own slot, as it reads it back.
+	const slotOf = async (page: import('@playwright/test').Page) =>
+		((await page.request.get('/api/me').then((r) => r.json())) as { singer: { slot: number } }).singer.slot;
 	await world.openPhone('Maya');
 	const jo = await (
 		await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: world.baseURL })
@@ -124,14 +123,13 @@ test('UI-03: a guest who moves the ring away and back keeps the start colour, ev
 	const ring = jo.locator(SEL.colourRing);
 	const suggested = await ring.getAttribute('aria-valuenow');
 	// Theo joins untouched in the meantime, and the room hands him the same free colour Jo is being shown.
-	await world.openPhone('Theo');
+	const theo = await world.openPhone('Theo');
 	await ring.press('ArrowRight');
 	await ring.press('ArrowLeft');
 	await expect(ring).toHaveAttribute('aria-valuenow', suggested!);
 	await jo.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
 	await jo.getByRole('button', { name: SEL.submit }).click();
 	await jo.locator(SEL.dock).waitFor({ state: 'attached' });
-	const { names, colors } = await colours();
 	// A deliberate choice is kept: Jo's colour is the one she was shown, which Theo now holds too.
-	expect(colors[names.indexOf('Jo')]).toBe(colors[names.indexOf('Theo')]);
+	expect(await slotOf(jo)).toBe(await slotOf(theo));
 });

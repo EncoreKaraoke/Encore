@@ -18,6 +18,7 @@ import { handle } from '$routes/../hooks.server';
 import { POST as hostPost } from '$routes/api/admin/session/+server';
 import { POST as reset } from '$routes/api/admin/accounts/[personId]/sign-out-phones/+server';
 import { POST as joinPost } from '$routes/api/join/+server';
+import { joinBody } from '$test';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-reset';
@@ -113,11 +114,11 @@ test('the host resets a person: every phone of theirs is signed out and they are
 	expect(released).toContain(night.id);
 	for (const token of [theo.token, copy]) {
 		const phone = jar({ [DEVICE_COOKIE]: token });
-		expect((await joinPost(event('/api/join', phone, { returning: true, code: room.code }))).status).toBe(401);
+		expect((await joinPost(event('/api/join', phone, joinBody(room.code, { returning: true })))).status).toBe(401);
 	}
 	// Ana is untouched, and the owner can join fresh as a guest.
 	expect(app.people.byDevice(ana.token, T0)?.person.displayName).toBe('Ana');
-	expect((await joinPost(event('/api/join', jar(), { displayName: 'Theo', code: room.code }))).status).toBe(200);
+	expect((await joinPost(event('/api/join', jar(), joinBody(room.code, { name: 'Theo' })))).status).toBe(200);
 });
 
 test('a reset night still holding a turn keeps its name until the turn is gone; without one it is freed at once', async () => {
@@ -140,15 +141,15 @@ test('a reset night still holding a turn keeps its name until the turn is gone; 
 
 	expect((await reset(event(RESET, host, { personId: theo.person.id }))).status).toBe(200);
 	// The turn still waits under "Theo", so a new guest cannot take the name.
-	const guest = await joinPost(event('/api/join', jar(), { displayName: 'Theo', code: room.code }));
+	const guest = await joinPost(event('/api/join', jar(), joinBody(room.code, { name: 'Theo' })));
 	expect(guest.status).toBe(409);
 	// The turn plays and finishes: the name is free with no grace window, since nobody can come back as that night.
 	app.state.hydrate([{ ...(turn as object), status: 'done' } as never], null);
-	expect((await joinPost(event('/api/join', jar(), { displayName: 'Theo', code: room.code }))).status).toBe(200);
+	expect((await joinPost(event('/api/join', jar(), joinBody(room.code, { name: 'Theo' })))).status).toBe(200);
 
 	// A night with no turn frees its name the moment it is reset.
 	expect((await reset(event(RESET, host, { personId: app.people.list()[0]!.id }))).status).toBe(200);
-	expect((await joinPost(event('/api/join', jar(), { displayName: 'Ana', code: room.code }))).status).toBe(200);
+	expect((await joinPost(event('/api/join', jar(), joinBody(room.code, { name: 'Ana' })))).status).toBe(200);
 });
 
 test("Reset phones deletes the person's recorded nights, tonight's included, and nobody else's", async () => {

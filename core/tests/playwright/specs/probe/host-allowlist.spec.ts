@@ -5,6 +5,7 @@ import { test, expect } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
 import { request as httpRequest } from 'node:http';
 import { randomBytes } from 'node:crypto';
+import { joinData } from '../../world/join';
 
 test.use({ coreEnv: { ENCORE_ALLOWED_HOSTS: 'karaoke.lan' } });
 
@@ -47,7 +48,7 @@ test('a foreign Host reaches nothing; every name a real setup uses still works',
 			'POST',
 			'/api/join',
 			{ host, origin: `http://${host}`, 'content-type': 'application/json' },
-			JSON.stringify({ displayName: name, color: '#7c5cff' })
+			JSON.stringify(joinData(world.code, name))
 		);
 
 	// The rebinding page: its own name as Host and Origin, which the Origin check alone let through.

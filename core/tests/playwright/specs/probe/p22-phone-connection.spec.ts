@@ -19,6 +19,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { openBrowseFromHome, openQueue } from '../../world/actors';
+import { slotOfLegacyColor } from '$lib/ws/legacy-adapter';
 import type { Page, Route } from '@playwright/test';
 
 /** Queue a song that is NOT ready, so the room has a row that stays put for the whole test. See p19. */
@@ -316,7 +317,8 @@ for (const start of ['/', '/settings']) {
 		// And the colour: joining again sends the one they had, so their songs on the TV keep it.
 		const join = phone.waitForRequest('**/api/join');
 		await phone.getByRole('button', { name: SEL.submit }).click();
-		expect((JSON.parse((await join).postData() ?? '{}') as { color?: string }).color).toBe(before);
+		// D-33 sends a slot; the old screen maps its colour to that slot.
+		expect((JSON.parse((await join).postData() ?? '{}') as { slot?: number }).slot).toBe(slotOfLegacyColor(before));
 		await expect(phone.locator(SEL.dock).first()).toBeAttached({ timeout: 15_000 });
 		const after = ((await (await phone.request.get('/api/me')).json()) as { singer: { color: string } }).singer.color;
 		expect(after, 'joined again in another colour').toBe(before);

@@ -94,9 +94,36 @@ export function afterFailure(s: Strikes, now: number): Strikes {
 
 const lockedNow = (s: Strikes, now: number) => s.until !== null && now < s.until;
 
+/** A per-address token bucket: `size` tries, one back every `refillMs`. The log-in guard's, and the join preview's
+ *  (D-33, DL-BLD-35), so one address cannot flood either and others are unaffected. Bounded like every map here. */
+export class AddressBucket {
+	#buckets = new Map<string, { tokens: number; at: number }>();
+	constructor(
+		readonly size = BUCKET_SIZE,
+		readonly refillMs = BUCKET_REFILL_MS
+	) {}
+
+	take(address: string, now: number): boolean {
+		const b = this.#buckets.get(address);
+		const refill = b ? Math.floor((now - b.at) / this.refillMs) : 0;
+		const tokens = b ? Math.min(this.size, b.tokens + refill) : this.size;
+		const at = b && tokens < this.size ? b.at + refill * this.refillMs : now;
+		const ok = tokens >= 1;
+		remember(this.#buckets, address, { tokens: ok ? tokens - 1 : tokens, at });
+		return ok;
+	}
+
+	/** Whole seconds until this address has a try again (for `Retry-After`), at least 1. */
+	retryAfter(address: string, now: number): number {
+		const b = this.#buckets.get(address);
+		if (!b) return 1;
+		return Math.max(1, Math.ceil((b.at + this.refillMs - now) / 1000));
+	}
+}
+
 /** In-memory state: the per-address buckets, and strikes on usernames that have no login, so they lock alike. */
 export class LoginGuard {
-	#buckets = new Map<string, { tokens: number; at: number }>();
+	#bucket = new AddressBucket();
 	#unknown = new Map<string, Strikes>();
 	#queues = new Map<string, Promise<unknown>>();
 
@@ -116,13 +143,7 @@ export class LoginGuard {
 	}
 
 	take(address: string, now: number): boolean {
-		const b = this.#buckets.get(address);
-		const refill = b ? Math.floor((now - b.at) / BUCKET_REFILL_MS) : 0;
-		const tokens = b ? Math.min(BUCKET_SIZE, b.tokens + refill) : BUCKET_SIZE;
-		const at = b && tokens < BUCKET_SIZE ? b.at + refill * BUCKET_REFILL_MS : now;
-		const ok = tokens >= 1;
-		remember(this.#buckets, address, { tokens: ok ? tokens - 1 : tokens, at });
-		return ok;
+		return this.#bucket.take(address, now);
 	}
 
 	unknown(key: string): Strikes {

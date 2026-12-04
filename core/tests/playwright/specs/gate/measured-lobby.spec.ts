@@ -14,6 +14,7 @@
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { seedRoster, type Roster } from '../../world/presence';
+import { joinData } from '../../world/join';
 import type { Page } from '@playwright/test';
 
 /**
@@ -35,10 +36,6 @@ const NAMES = [
 	'Konstantin',
 	'Persephone'
 ];
-
-/** A CSS NAMED colour, never a `#hex` literal, because a
- *  `#`-led string in a test reads as an id selector to a human too. */
-const CHIP_COLOR = 'rebeccapurple';
 
 async function readLobby(page: Page) {
 	return page.evaluate(
@@ -104,7 +101,7 @@ test('CLAIM 6 the lobby renders every roster chip unoccluded, and its join URL n
 	 */
 	const port = new URL(world.baseURL).port;
 	const joinResponse = await tv.request.post('/api/join', {
-		data: { displayName: 'GateOrigin', color: CHIP_COLOR }
+		data: joinData(world.code, 'GateOrigin')
 	});
 	expect(joinResponse.ok(), `could not join: ${joinResponse.status()}`).toBe(true);
 	await world.becomeHost(tv);

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { startCore, type Core } from '../../world/core';
 import { HELLO } from '../../world/frames';
 import { seedDemoLibrary } from '../../world/seed';
+import { joinOverHttp } from '../../world/join';
 import { startFakeWorker, type FakeWorker } from '../../world/workers';
 
 let core: Core;
@@ -40,15 +41,7 @@ async function open(cookie?: string): Promise<{ ws: WebSocket; raw: string[] }> 
 	return { ws, raw };
 }
 
-async function join_(name: string): Promise<{ id: string; cookie: string }> {
-	const r = await fetch(`${core.baseURL}/api/join`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ displayName: name, color: '#e5484d' })
-	});
-	const body = (await r.json()) as { singer: { id: string } };
-	return { id: body.singer.id, cookie: (r.headers.get('set-cookie') ?? '').split(';')[0]! };
-}
+const join_ = (name: string) => joinOverHttp(core.baseURL, name);
 
 async function readyLocal(q: string, cookie: string): Promise<string> {
 	for (let i = 0; i < 120; i++) {
