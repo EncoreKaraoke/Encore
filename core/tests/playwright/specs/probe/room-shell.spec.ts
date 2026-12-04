@@ -1,0 +1,88 @@
+// ENC-WIDE-005 (C-04 §3.1, C-01 §4): the Room settings shell on a real build, previewed (DL-BLD-58). From a 55em page
+// column the area list and the page sit side by side, with no Back; below it they stack and only the page shows. The
+// query is in em, so at 130 % text the column must be wider to split.
+// shortcut: /room is a stand-in for C-01 (#2050); its pages land with C-01 to C-14 and C-23.
+import type { Page } from '@playwright/test';
+import { test, expect } from '../../world/fixtures';
+import { en } from '$lib/copy/en';
+
+const NAV = '[data-region="room-areas"]';
+const PAGE = '[data-region="room-page"]';
+/** The h1 as shown: C-01's split title replaces the hub's in the split view. */
+const title = (page: Page) => page.locator('[data-region="room-head"] h1 span:visible');
+const back = (page: Page) =>
+	page.locator('[data-region="room-head"]').getByRole('button', { name: en.room.shell.back });
+
+async function at(page: Page, width: number, text = 100) {
+	await page.setViewportSize({ width, height: 800 });
+	await page.goto('/room');
+	if (text !== 100) await page.evaluate((t) => (document.documentElement.style.fontSize = `${t}%`), text);
+	await expect(page.locator(PAGE)).toBeVisible();
+}
+
+/** The area list's right edge sits at or left of the page column's left edge: side by side. */
+async function sideBySide(page: Page): Promise<boolean> {
+	const nav = (await page.locator(NAV).boundingBox())!;
+	const col = (await page.locator(PAGE).boundingBox())!;
+	return nav.x + nav.width <= col.x + 1 && Math.abs(nav.y - col.y) < 2;
+}
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('ENC-WIDE-005: from a 55em column the list and the page sit side by side, with no Back; below it they stack', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Ana');
+		// 1280 px: well past 55em (880 px at 100 %).
+		await at(page, 1280);
+		await expect(page.locator(NAV)).toBeVisible();
+		expect(await sideBySide(page)).toBe(true);
+		await expect(back(page)).toBeHidden();
+		await expect(title(page)).toHaveText(en.room.hub.titleSplit);
+		await expect(page.locator(NAV).getByRole('link', { name: en.room.areas.ready })).toHaveAttribute(
+			'aria-current',
+			'page'
+		);
+		// The in-page area list is the nav's job in the split.
+		await expect(page.locator('[data-region="room-hub-areas"]')).toBeHidden();
+
+		// 390 px: a phone column, one page, with Back and the in-page list.
+		await at(page, 390);
+		await expect(page.locator(NAV)).toBeHidden();
+		await expect(back(page)).toBeVisible();
+		await expect(title(page)).toHaveText(en.room.hub.title);
+		await expect(page.locator('[data-region="room-hub-areas"]')).toBeVisible();
+		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+		// 1000 px: past 55em at 100 % text (880 px), short of it at 130 % (1144 px).
+		await at(page, 1000);
+		await expect(page.locator(NAV)).toBeVisible();
+		await at(page, 1000, 130);
+		await expect(page.locator(NAV)).toBeHidden();
+		await expect(back(page)).toBeVisible();
+	});
+
+	test('ENC-WIDE-005: Back on a phone goes to the parent page given by the page (the hub’s is /you)', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Bo');
+		await page.setViewportSize({ width: 390, height: 800 });
+		await page.goto('/you');
+		await page.goto('/room');
+		await back(page).click();
+		await expect(page).toHaveURL(/\/you$/);
+	});
+
+	// The PR's frames: ROOM_SHOTS=<dir> writes them; any other run skips this.
+	test('frames: the shell at 390, 1000 and 1280', async ({ world }) => {
+		const dir = process.env.ROOM_SHOTS;
+		test.skip(!dir, 'ROOM_SHOTS not set');
+		const page = await world.openPhone('Cy');
+		for (const width of [390, 1000, 1280]) {
+			await at(page, width);
+			await page.waitForTimeout(300);
+			await page.screenshot({ path: `${dir}/room-${width}.png` });
+		}
+	});
+});
