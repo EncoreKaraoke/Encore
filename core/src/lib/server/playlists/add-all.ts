@@ -13,13 +13,16 @@ interface Plan {
 	fits: string[];
 }
 
-/** Each item sorted into the five counts. A song already being made needs prep but no new process, so it always fits,
- *  and so does a held one (D-12); one needing a new process takes a slot of the singer's cap (`max_processes_per_singer`). shortcut: the line has no
- *  per-singer limit for ready songs yet (D-43 `songsPerGuest`), so ready ones always fit; D-11's "failed tonight" counts
- *  as `cantMake` once ENC-API-035 marks it. */
+/** Each item sorted into the five counts. Every song that fits takes one of the room's songs per guest (D-43, as the
+ *  line add counts them); past that it is `dontFit`. A song already being made, or held (D-12), takes no process; one
+ *  needing a new process also takes a slot of the singer's cap (`max_processes_per_singer`). shortcut: D-11's "failed
+ *  tonight" counts as `cantMake` once ENC-API-035 marks it. */
 function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
 	const lib = library(app);
-	const mine = new Set(app.state.entries.filter((e) => e.singerId === singerId && isWaiting(e)).map((e) => e.mediaId));
+	const waiting = app.state.entries.filter((e) => e.singerId === singerId && isWaiting(e));
+	const mine = new Set(waiting.map((e) => e.mediaId));
+	const limit = app.settings.getEffective(app.activeRoomId).room.songsPerGuest;
+	let picks = limit == null ? Infinity : Math.max(0, limit - waiting.length);
 	const deps = {
 		mediaById: app.mediaById,
 		state: app.state,
@@ -49,15 +52,13 @@ function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
 		}
 		seen.add(media.id);
 		// D-12: with no maker in the room a song still to be made is held, and waits in its place like a ready one.
-		if (state === 'ready' || state === 'playing' || held) {
-			report.ready++;
-			fits.push(media.id);
-			continue;
-		}
-		report.needPrep++;
-		if (state === 'processing') fits.push(media.id);
-		else if (slots > 0) {
-			slots--;
+		const noProcess = state === 'ready' || state === 'playing' || held;
+		if (noProcess) report.ready++;
+		else report.needPrep++;
+		const newProcess = !noProcess && state !== 'processing';
+		if (picks > 0 && (!newProcess || slots > 0)) {
+			picks--;
+			if (newProcess) slots--;
 			fits.push(media.id);
 		} else report.dontFit++;
 	}

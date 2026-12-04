@@ -16,6 +16,9 @@ import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { createSigner } from '$lib/server/signed-token';
 import { playlistItems } from '$lib/server/db/schema';
 import { addAll } from '$lib/server/playlists/add-all';
+import { serverHub } from '$lib/server/app';
+import { handleQueueCommand, PICK_LIMIT_REFUSAL } from '$lib/server/realtime/hub';
+import { runLineCmd, type LineOp } from '$lib/server/realtime/line-cmd';
 import { POST as createRoute } from '$routes/api/me/playlists/+server';
 import { PUT as itemsRoute } from '$routes/api/me/playlists/[id]/items/+server';
 import { POST as previewRoute } from '$routes/api/me/playlists/[id]/add-all/preview/+server';
@@ -74,6 +77,8 @@ function installApp() {
 	};
 	const clock = { at: T0 };
 	const maker = { on: true };
+	// No songs per guest (D-43) unless a test sets one, so the counts below are about the process cap alone.
+	app.settings.setRoom({ songsPerGuest: null }, room.id);
 	const full = { ...app, clock, maker, signer: createSigner(undefined, app.now) };
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = full;
 	return full;
@@ -260,6 +265,51 @@ test('D-12: with no maker in the room, a held song counts as ready and the real 
 	expect(r.line).toEqual(['ready2', 'ready1', 'unmade1', 'unmade2']);
 	// Each held song's job is filed for Theo, waiting for a maker.
 	for (const m of ['unmade1', 'unmade2']) expect(app.jobs.findLive(m, 'fetch')?.singerId).toBe(theo.id);
+});
+
+test('D-43: songs per guest caps held songs too, so no maker books no more than the limit', async () => {
+	const app = installApp();
+	const { theo, id } = await fixture(app);
+	app.settings.setRoom({ songsPerGuest: 3 }, app.activeRoomId);
+	app.maker.on = false;
+	const r = await previewThenAdd(app, theo.sessionToken, id);
+	// Theo already has one waiting, so two more fit: the third held song does not.
+	const counts = { ready: 3, needPrep: 0, cantMake: 2, already: 1, dontFit: 1 };
+	expect(r.counts).toEqual(counts);
+	expect(r.added).toMatchObject(counts);
+	expect(r.line).toEqual(['ready2', 'ready1', 'unmade1']);
+	expect(app.jobs.findLive('unmade2', 'fetch')).toBeNull();
+});
+
+test('D-43: a phone add past songs per guest is refused on both wires, ready song or not, and files no job', async () => {
+	const app = installApp();
+	const theo = guest(app, 'Theo');
+	app.settings.setRoom({ songsPerGuest: 3 }, app.activeRoomId);
+	app.mediaById.set('ready3', song('ready3'));
+	const hub = serverHub(app as unknown as EncoreApp, theo.id);
+	const rejects: string[] = [];
+	const add = (mediaId: string) =>
+		handleQueueCommand(
+			{
+				clientOpId: `add-${mediaId}`,
+				op: {
+					op: 'line.add',
+					entry: { id: `t-${mediaId}`, mediaId, singerId: theo.id, status: 'queued', addedAt: T0, rotationSeq: 0 }
+				}
+			},
+			hub,
+			(e) => void (e.type === 'op:reject' && rejects.push(e.reason))
+		);
+	for (const m of ['ready1', 'ready2', 'ready3', 'unmade1']) add(m);
+	expect(app.state.entries.map((e) => e.mediaId)).toEqual(['ready1', 'ready2', 'ready3']);
+	expect(rejects).toEqual([PICK_LIMIT_REFUSAL]);
+	expect(app.jobs.findLive('unmade1', 'fetch')).toBeNull();
+	// The D-01 wire refuses it with the spec's code.
+	const op = { op: 'line.add', turnId: 't-new', songId: 'unmade1' } as LineOp;
+	expect(runLineCmd('cmd-1', op, hub, { now: T0 })).toEqual({ ok: false, code: 'pick_limit' });
+	// One of Theo's plays, so one more fits.
+	app.state.applyQueueOp({ op: 'line.remove', id: 't-ready1' });
+	expect(runLineCmd('cmd-2', op, hub, { now: T0 })).toEqual({ ok: true });
 });
 
 test('AC4: Add all, preview and add, is the owner’s only; anyone else gets 404 not_found; the add needs confirm', async () => {

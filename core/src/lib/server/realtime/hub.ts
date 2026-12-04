@@ -14,6 +14,7 @@ import type {
 	UpForGrabsSong
 } from '../../contract';
 import { canRetry, isWaiting, singHistoryFrom } from '../../contract';
+import { en } from '../../copy/en';
 import type { AuthoritativeState } from '../state/store';
 import type { PersonRef, RoomControl } from '../../contract/roles';
 import type { RoomNotice } from '../../contract/socket';
@@ -143,10 +144,22 @@ const LINE_NOTICE = {
 
 /** What a refused room control says on the old wire (its toast); the D-01 `reject` carries `locked` and the host. */
 export const LOCKED_REFUSAL = 'The host locked this.';
+/** A new turn past the room's songs per guest (D-43); the D-01 code is `pick_limit`. */
+export const PICK_LIMIT_REFUSAL = en.errors.pick_limit;
+
+/** Null when `singerId` may have one more waiting turn under the room's `songsPerGuest` (D-43), else the refusal.
+ *  Every waiting turn counts, ready, being made or held alike, so no maker in the room books no more than this. */
+export function pickLimitRefusal(deps: Pick<HubDeps, 'getSettings' | 'state'>, singerId: string): string | null {
+	const limit = deps.getSettings?.().room.songsPerGuest;
+	if (limit == null) return null;
+	const waiting = deps.state.entries.filter((e) => e.singerId === singerId && isWaiting(e)).length;
+	return waiting >= limit ? PICK_LIMIT_REFUSAL : null;
+}
 
 /** The D-01 `reject` code for a hub refusal: the refusal strings are the old wire's, so the new one is read off them. */
 export function rejectCodeOf(reason: string): ErrorCode {
 	if (reason === LOCKED_REFUSAL) return 'locked';
+	if (reason === PICK_LIMIT_REFUSAL) return 'pick_limit';
 	if (reason === 'join the room first') return 'not_joined';
 	if (reason === NOT_YOURS || reason === 'only the singer can skip this song') return 'not_yours';
 	if (
@@ -334,6 +347,13 @@ export function handleQueueCommand(
 	// resend already applied, and before `seenOp`, so a refused add never enters the ledger.
 	const addedMediaId =
 		cmd.op.op === 'line.add' ? cmd.op.entry.mediaId : cmd.op.op === 'line.swap' ? cmd.op.mediaId : null;
+	// A new turn past the room's songs per guest (D-43) is refused first, so no job is filed for it. A swap keeps its turn.
+	const overLimit =
+		cmd.op.op === 'line.add' && !deps.hasOp?.(cmd.clientOpId) ? pickLimitRefusal(deps, cmd.op.entry.singerId) : null;
+	if (overLimit) {
+		sendToOrigin?.({ type: 'op:reject', clientOpId: cmd.clientOpId, reason: overLimit });
+		return null;
+	}
 	if (addedMediaId && deps.prepareAdd && !deps.hasOp?.(cmd.clientOpId)) {
 		const refused = deps.prepareAdd(addedMediaId, deps.actorSingerId!);
 		if (refused) {
