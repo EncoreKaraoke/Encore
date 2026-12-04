@@ -141,7 +141,11 @@ const valuesOf = (attr) => {
 };
 /** `Button`, `B.Root` and the like, as the element tag spells it. */
 const tagName = (n) =>
-	n.type === 'Identifier' ? n.name : n.type === 'SvelteMemberExpressionName' ? `${tagName(n.object)}.${n.property.name}` : '';
+	n.type === 'Identifier'
+		? n.name
+		: n.type === 'SvelteMemberExpressionName'
+			? `${tagName(n.object)}.${n.property.name}`
+			: '';
 
 const encButtonProps = {
 	meta: {
@@ -173,14 +177,16 @@ const encButtonProps = {
 			}
 			const disabled = named('disabled');
 			const value = disabled?.type === 'SvelteAttribute' ? disabled.value : [];
-			const isFalse = value.length === 1 && value[0].expression?.type === 'Literal' && value[0].expression.value === false;
+			const isFalse =
+				value.length === 1 && value[0].expression?.type === 'Literal' && value[0].expression.value === false;
 			if (disabled && !isFalse && !named('disabledReason')) context.report({ node: disabled, messageId: 'reason' });
 		};
 		return {
 			ImportDeclaration(node) {
 				if (!BUTTON_MODULE.test(node.source.value)) return;
 				for (const s of node.specifiers) {
-					if (s.type === 'ImportNamespaceSpecifier') ['Button', 'Root'].forEach((m) => tags.add(`${s.local.name}.${m}`));
+					if (s.type === 'ImportNamespaceSpecifier')
+						['Button', 'Root'].forEach((m) => tags.add(`${s.local.name}.${m}`));
 					else if (s.type === 'ImportDefaultSpecifier') tags.add(s.local.name);
 					else if (['Button', 'Root'].includes(s.imported.name)) tags.add(s.local.name);
 				}
@@ -208,7 +214,7 @@ export const surfaceRules = [
 		files: ['src/lib/client/**', 'src/routes/(client)/**', 'src/routes/(moment)/**'],
 		rules: { 'no-restricted-imports': ['error', CLIENT_IMPORTS] }
 	},
-	{ files: ['src/lib/admin/**'], rules: { 'no-restricted-imports': ['error', ADMIN_IMPORTS] } },
+	{ files: ['src/lib/admin/**', 'src/routes/admin/**'], rules: { 'no-restricted-imports': ['error', ADMIN_IMPORTS] } },
 	{ files: ['src/lib/party/**'], rules: { 'no-restricted-imports': ['error', PARTY_IMPORTS] } },
 	{
 		files: ['src/lib/tv/**', 'src/routes/tv/**'],
@@ -219,14 +225,14 @@ export const surfaceRules = [
 		}
 	},
 	{
-		files: ['src/lib/{client,admin,tv,components/enc}/**/*.svelte'],
+		files: ['src/lib/{client,admin,tv,components/enc}/**/*.svelte', 'src/routes/admin/sign-in/**/*.svelte'],
 		ignores: TV_LEGACY_COPY,
 		plugins: { encore: { rules: { 'no-literal-ui-strings': noLiteralUiStrings } } },
 		rules: { 'encore/no-literal-ui-strings': 'warn' }
 	},
 	{
 		// shortcut: no new route exists yet; each joins this list in the PR that creates it.
-		files: ['src/lib/{client,admin,tv,components/enc}/**/*.svelte'],
+		files: ['src/lib/{client,admin,tv,components/enc}/**/*.svelte', 'src/routes/admin/sign-in/**/*.svelte'],
 		plugins: { 'encore-c8': { rules: { 'enc-button-props': encButtonProps } } },
 		rules: { 'encore-c8/enc-button-props': 'error' }
 	}

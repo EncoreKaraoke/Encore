@@ -1232,12 +1232,21 @@ changes nothing in the room (API-07).
   a specific address and no join address is declared; otherwise the same pick as the TV's QR
   (`startupAddress`), falling back to `localhost`.
 - **One tap.** The key rides in the URL FRAGMENT, which no browser sends to a server, so it never reaches a
-  request log, a proxy or a `Referer`. Until the new sign-in page (A-04) lands, `/admin` signed out sends the
-  browser to `/host` (a redirect keeps the fragment), and signed in drops the fragment. `/host` reads it, strips
-  it from the address bar and history before anything else, and `POST`s it to `/api/admin/session`, which swaps
-  it for an `encore_admin` session and lands on `/settings`. A host need not have joined. `/host` with no
-  fragment says where the link is and takes a pasted key, for the `ENCORE_ADMIN_TOKEN` case and for a link that
-  lost its fragment.
+  request log, a proxy or a `Referer`. The admin gate (`src/lib/server/admin-gate.ts`, ADM-SH-10) sends, on a
+  previewed box (DL-BLD-58), every signed-out `/admin/*` URL but `/admin/sign-in` and `/admin/key` to
+  `/admin/sign-in?next=<path+query>` with a 303, which keeps the fragment (not previewed, `requireHost` sends
+  `/admin` to `/host?next=…` as before, and `/admin/sign-in` is a 404); an admin URL with no screen yet is gated by the `[...rest]` route, then
+  404s. The admin layout's script, the first admin code to run, reads `#k=` once and strips it with
+  `replaceState` before the page makes any request (ADM-SH-14); signed in it drops the key and sends nothing,
+  signed out the sign-in page `POST`s it to `/api/admin/session` and replaces itself with `next` (a same-origin
+  path under `/admin`, else `/admin`). A host need not have joined. The sign-in page is a placeholder until A-04
+  (#2076): the link's "Signing you in…", the expired banner and a plain key form, for the `ENCORE_ADMIN_TOKEN`
+  case and a link that lost its fragment. `/host` still unlocks the other operator pages, as below.
+- **A session lost mid-use (ADM-SH-13, AR-29).** An admin call answered `401 not_joined` calls `sessionLost`
+  (`src/lib/admin/api.ts`): it stashes the page's unsaved form in `sessionStorage['enc-admin-draft:<pathname>']`
+  (`src/lib/admin/draft.ts`, one JSON entry per route, read once and removed; never the key) and goes to
+  `/admin/sign-in?expired=1&next=…`. The page reads its draft back with `takeDraft` after sign-in and toasts
+  "Your unsaved changes are back". Only A-12's lyric edits and rename fields have drafts, so no page stashes one yet.
 - **The session.** `encore_admin` is 256 random bits, `httpOnly`, `sameSite: 'strict'`, `path: '/'`,
   `secure` as `encore_singer`, 30 days, and expires on the server too (`admin_sessions.expires_at`). Only its
   SHA-256 is stored. Every unlock mints a fresh one, so a value planted from another port on this machine

@@ -11,8 +11,19 @@ export const t = {
 			disabled: 'Reconnecting… Changes are off until the box is back.'
 		},
 		copy: { label: 'Copy', done: 'Copied' },
-		// A-04 §8: the banner after a session runs out (AR-29). The rest of A-04's keys land with A-04.
+		// ADM-SH-13 (AR-29): the toast when a stashed draft comes back after sign-in.
+		common: { draftRestored: 'Your unsaved changes are back' },
+		// A-04 §8: the keys the gate's sign-in sequence uses (ENC-ADMA-001). The rest of A-04's keys land with A-04.
 		signIn: {
+			title: 'Server admin',
+			docTitle: 'Server admin · Encore',
+			keyLabel: 'Admin key',
+			submit: 'Sign in',
+			submitting: 'Signing in…',
+			wrongKey: "That's not the admin key. Check you copied all of it, or open the admin link from the log.",
+			unreachable: "Couldn't reach the box · Try again",
+			linkTitle: 'Signing you in…',
+			linkLine: 'Checking the admin link. The key has been taken out of the address bar.',
 			expiredTitle: 'You were signed out',
 			expiredLine: 'Your admin session ran out. Paste the key again, or open the admin link from the log.'
 		}

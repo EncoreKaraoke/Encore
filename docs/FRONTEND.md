@@ -2209,6 +2209,19 @@ that isn't in one. `probe/metrics-320.spec.ts` covers 320 and 1280.
 machine, shown to the host only, and its back target is This machine (#1653). Every delete on it waits out the
 library's Undo window: the page drops the row at once and shows "Deleted X." with **Undo** for 10 seconds.
 
+**The admin route group (ENC-ADMA-001).** Everything under `src/routes/admin/` is one SvelteKit layout, so it ships
+in its own chunks and nothing in the phone or TV groups imports it (the route-group walk and `tv-bundle` already
+deny `src/lib/admin/**` and `en-admin`; `config/eslint-surfaces.mjs` holds `src/routes/admin/**` to ADM-SH-01).
+`+layout.server.ts` is the session gate (`adminGate`), on a PREVIEWED box only (DL-BLD-58): signed out, only
+`/admin/sign-in` and `/admin/key` render, and every other URL, a not-yet-built one included (`[...rest]`), is a 303 to
+`/admin/sign-in?next=…`. Not previewed, the old flow stands until A-04's switch PR: `requireHost` sends `/admin` to
+`/host?next=…`, and `/admin/sign-in` and unbuilt admin URLs are 404s. `+layout.svelte` takes the
+log link's `#k=` off the URL at component init (ADM-SH-14) and hands it to the sign-in page once through context.
+`/admin/sign-in` is a placeholder until A-04 (#2076); a lost session's unsaved form goes through
+`src/lib/admin/draft.ts` ([The host key](SERVER.md#the-host-key)). Lands-on-A-06 means today's `/admin` until A-06
+ships. Specs: `tests/unit/routes/admin/gate.test.ts`, `tests/unit/lib/admin/sign-in-sequence.test.ts`,
+`probe/admin-shell.spec.ts`.
+
 - **Accounts** (proposal 30 v2, PR 5b): each kept person, with their username (or "No login") and phone count.
   **Delete** confirms in a dialog, then holds for the Undo window before the person and everything theirs go.
   **Merge** (with two or more) picks the person to keep in a dialog; one account is left. No Undo: a merge is one
