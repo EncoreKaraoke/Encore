@@ -6,6 +6,7 @@
 	import Alert from '$lib/components/enc/icons/Alert.svelte';
 	import { t } from '$lib/copy';
 	import ResponsiveSheet from './ResponsiveSheet.svelte';
+	import { holdBack } from './back-hold';
 
 	interface Props {
 		open: boolean;
@@ -39,6 +40,17 @@
 	const bodyId = $props.id();
 	let busy = $state<'confirm' | 'alt' | null>(null);
 	let failed = $state(false);
+
+	// AR-34: no history entry, so Back closes it in place while it shows (the shell's sheet host). Working, Back still
+	// stays on the page but closes nothing, as Cancel does.
+	$effect(() => {
+		if (!open) return;
+		return holdBack(() => {
+			if (busy) return;
+			open = false;
+			oncancel();
+		});
+	});
 
 	async function run(which: 'confirm' | 'alt', op: () => Promise<void>): Promise<void> {
 		if (busy) return;

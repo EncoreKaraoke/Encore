@@ -8,15 +8,11 @@
 	import { Button } from '$lib/components/ui/button';
 	import NowDrawer from '$lib/client/drawer/NowDrawer.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
-	import { closeOnBack, closeOverlay, openDrawer } from '$lib/client/shell/history.svelte';
+	import { closeOverlay, openDrawer } from '$lib/client/shell/history.svelte';
 
 	const leave = lazySheet('leave', () => import('$lib/components/enc/sheet/Confirm.svelte'));
 	const c = t.confirm.leave;
 	let confirming = $state(false);
-	closeOnBack(
-		() => confirming,
-		() => (confirming = false)
-	);
 	async function ask() {
 		await leave.load();
 		confirming = true;

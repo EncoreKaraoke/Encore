@@ -1,6 +1,6 @@
 // AR-08: a (client) page imports each sheet only when it opens, so the page's chunk carries none of them. `open` loads
 // the module once and pushes the sheet's shallow entry, so Back closes it (AR-32). A confirm or event sheet has no
-// entry (AR-34): it calls `load` and shows itself, with `closeOnBack` from ./history.svelte.
+// entry (AR-34): it calls `load` and shows itself, and holds Back itself while it shows (back-hold.ts).
 import type { Component } from 'svelte';
 import { openSheet } from './history.svelte';
 

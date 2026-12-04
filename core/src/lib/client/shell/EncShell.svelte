@@ -14,10 +14,13 @@
 	import { party } from '$lib/party/store.svelte';
 	import { connectParty } from './session';
 	import { useBuzz } from '$lib/client/turn/buzz.svelte';
+	import { useSheetHost } from './history.svelte';
 
 	let { toaster = false, children }: { toaster?: boolean; children: Snippet } = $props();
 
 	useEncUi();
+	// AR-34: Back closes an open confirm or event sheet in place, on every screen of both groups.
+	useSheetHost();
 	// The buzz lives outside the page, so it fires wherever you are (01 §6.3, OD-10).
 	useBuzz();
 	// Not closed on unmount: the other group's layout takes the same client over (AR-09).
