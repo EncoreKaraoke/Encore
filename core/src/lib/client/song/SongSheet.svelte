@@ -2,9 +2,8 @@
   The head (art, title, artist · year · length), the tags, then for a song the box can't make its plate and 3 ready
   alternatives; the footer's place line and one primary: Add (the sheet closes, the toast follows), See it in the
   line for your own pick, Add anyway at last call, or a disabled Can't add tonight with its reason. The song follows
-  the store live (`song.upsert`). Loaded only when it opens (AR-08).
-  shortcut: Save to playlist (G-15), Sing together (G-28), Report a lyrics problem (this item's part 2) and the swap
-  modes (G-21, G-25) come with their screens; the centred dialog polish is phase 5. -->
+  the store live (`song.upsert`). Report a lyrics problem takes the sheet's place. Loaded only when it opens (AR-08).
+  shortcut: Save to playlist (G-15), Sing together (G-28) and the swap modes (G-21, G-25) come with their screens; the centred dialog polish is phase 5. -->
 <script lang="ts">
 	import { t, mmss } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -24,7 +23,7 @@
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import { rowViewOf, tagsOf } from '$lib/client/discover/see-all';
 	import { AddSong } from '$lib/client/songs/add.svelte';
-	import { openSongSheet, sheetToDrawer } from '$lib/client/shell/history.svelte';
+	import { openSongSheet, sheetToDrawer, swapSheet } from '$lib/client/shell/history.svelte';
 	import { placeLine, primaryOf } from './song';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
@@ -155,6 +154,16 @@
 						{/each}
 					</ul>
 				{/if}
+			{:else}
+				<!-- §3: Report sits in the body, quiet and left-aligned; a song that can't be made has no lyrics to report. -->
+				<span class="report"
+					><Button
+						variant="quiet"
+						size="tap"
+						onclick={() => swapSheet(`/song/${encodeURIComponent(id)}/report`, 'report', id)}
+						>{t.song.report.open}</Button
+					></span
+				>
 			{/if}
 		{/if}
 	</Loading>
@@ -189,6 +198,9 @@
 		width: 100%;
 		height: auto;
 		aspect-ratio: 1;
+	}
+	.report {
+		justify-self: start;
 	}
 	.tags {
 		display: flex;

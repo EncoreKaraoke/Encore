@@ -16,9 +16,10 @@ export const finishMoment = (url: string): Promise<void> => goto(url, { replaceS
 /** AR-32: a sheet over this page; `path` is its own URL, or '' for one with none. Back closes it. */
 export const openSheet = (path: string, sheet: string): void => pushState(path, { sheet });
 
-/** AR-32: a sheet that takes the open sheet's place (G-10 → Report), so Done or Back returns to the page beneath.
- *  @knipignore Built ahead (ENC-SHELL-002): the first caller is G-10's Report sheet. */
-export const swapSheet = (path: string, sheet: string): void => replaceState(path, { sheet });
+/** AR-32: a sheet that takes the open sheet's place (G-10 → Report), so Done or Back returns to the page beneath. It
+ *  keeps the song it is about, and a cold load's mark. */
+export const swapSheet = (path: string, sheet: string, song?: string): void =>
+	replaceState(path, { sheet, ...(song ? { song } : {}), ...(page.state.cold ? { cold: true } : {}) });
 
 /** G-10: a song's sheet at its shallow `/song/[mediaId]`, from a card (push), or in the place of the sheet already
  *  open (`replace`: an alternative inside the song sheet, the Surprise me card), so Back returns to the page beneath.

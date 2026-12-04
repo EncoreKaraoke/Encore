@@ -2618,8 +2618,12 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
   Add anyway; for a song the box can't make, a disabled Can't add tonight with its reason, and the plate with 3 ready
   alternatives above. The place line (`placeLine`) is your pick's server place and eta, else a preview from the
   shared `etaOf` (AR-12a).
-- shortcut: Save to playlist (G-15), Sing together (G-28), Report a lyrics problem (part 2) and the swap modes (G-21,
-  G-25) come with their screens; the preview counts no intro card (the phone has no intro length); a cold `/song/…`
+- **Report a lyrics problem** (`ReportSheet.svelte`, `report.ts`, D-29) takes the sheet's entry at
+  `/song/{id}/report` (`swapSheet`), so Done or Back returns to the page beneath. A radio group (one tab stop, arrows
+  move and pick), a note of 140 at most, and Send, which waits for a reason. `version` goes as `wrong-song`, an empty
+  note is left out, and `409 duplicate` reads as sent. Offline, or any failure, shows "Couldn't send" with the note
+  kept and Try again; a report never waits on the phone. Not offered for a song the box can't make.
+- shortcut: Save to playlist (G-15), Sing together (G-28) and the swap modes (G-21, G-25) come with their screens; the preview counts no intro card (the phone has no intro length); a cold `/song/…`
   is the old phone's page until G-05's switch PR; the wide dialog polish is phase 5.
 
 ### C-22 Take host

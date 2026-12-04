@@ -25,6 +25,12 @@
 	$effect(() => {
 		if (songId) void songSheet.load();
 	});
+	// Its Report a lyrics problem sheet, which takes the song sheet's entry.
+	const reportSheet = lazySheet('report', () => import('$lib/client/song/ReportSheet.svelte'));
+	const reportId = $derived(page.state.sheet === 'report' ? page.state.song : undefined);
+	$effect(() => {
+		if (reportId) void reportSheet.load();
+	});
 
 	const current = $derived(
 		currentPlace({
@@ -51,6 +57,9 @@
 			{#key songId}<songSheet.component id={songId} onclose={closeOverlay} />{/key}
 		{/if}
 		<PartyBecomeHost />
+	{/if}
+	{#if reportSheet.component && reportId}
+		{#key reportId}<reportSheet.component id={reportId} onclose={closeOverlay} />{/key}
 	{/if}
 </EncShell>
 

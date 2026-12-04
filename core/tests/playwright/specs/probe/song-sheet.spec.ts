@@ -126,6 +126,72 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('G-10-AT-09, AT-05: Report waits for a reason, sends wrong-song with the note once, says sent; Done lands on Discover and Back reopens nothing', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await discover(world, 'Ed');
+		const posts: string[] = [];
+		page.on('request', (r) => {
+			if (r.method() === 'POST' && r.url().includes('/lyrics-report')) posts.push(r.postData() ?? '');
+		});
+		await firstOpen(page).click();
+		await page.locator(SHEET).getByRole('button', { name: 'Report a lyrics problem' }).click();
+		const report = page.locator('[data-region="report-sheet"]');
+		await expect(report).toBeVisible();
+		await expect(page).toHaveURL(/\/song\/[^/]+\/report$/);
+		await expect(page.locator(SHEET)).toHaveCount(0);
+		const send = report.getByRole('button', { name: 'Send to the admin' });
+		await expect(send).toBeDisabled();
+		await expect(report.getByText("Pick what's wrong first.")).toBeVisible();
+		// One tab stop; the arrows move and pick.
+		const group = report.getByRole('radiogroup', { name: "What's wrong" });
+		await group.getByRole('radio', { name: 'The words are wrong' }).click();
+		await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('ArrowDown');
+		await expect(group.getByRole('radio', { name: 'Wrong song or version' })).toHaveAttribute('aria-checked', 'true');
+		await expect(group.getByRole('radio', { name: 'Wrong song or version' })).toBeFocused();
+		await report.getByLabel(/A note for the admin/).fill('  line 2 says hole  ');
+		await send.click();
+		await expect(page.getByRole('heading', { name: 'Sent to the admin' })).toBeVisible();
+		expect(posts.map((p) => JSON.parse(p))).toEqual([{ kind: 'wrong-song', note: 'line 2 says hole' }]);
+		await report.getByRole('button', { name: 'Done' }).click();
+		await expect(page).toHaveURL(/\/discover$/);
+		await page.goBack();
+		await expect(page.locator('[data-region="report-sheet"]')).toHaveCount(0);
+		await expect(page.locator(SHEET)).toHaveCount(0);
+
+		// A second report of the same song is the server's 409, which reads as sent.
+		await page.goto('/discover');
+		await expect(page.locator(SHELF)).toBeVisible({ timeout: 15_000 });
+		await firstOpen(page).click();
+		await page.locator(SHEET).getByRole('button', { name: 'Report a lyrics problem' }).click();
+		await page.locator('[data-region="report-sheet"]').getByRole('radio', { name: 'Something else' }).click();
+		await page.locator('[data-region="report-sheet"]').getByRole('button', { name: 'Send to the admin' }).click();
+		await expect(page.getByRole('heading', { name: 'Sent to the admin' })).toBeVisible();
+		await worker.stop();
+	});
+
+	test('G-10-AT-13 (offline): Report fails at once to its plate, the note kept, and offers Try again', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await discover(world, 'Fi');
+		await firstOpen(page).click();
+		await page.locator(SHEET).getByRole('button', { name: 'Report a lyrics problem' }).click();
+		const report = page.locator('[data-region="report-sheet"]');
+		await report.getByRole('radio', { name: 'The words come early or late' }).click();
+		await report.getByLabel(/A note for the admin/).fill('chorus is late');
+		await page.context().setOffline(true);
+		await expect(page.locator('[data-region="conn-banner"]')).toContainText('Reconnecting…', { timeout: 6_000 });
+		await report.getByRole('button', { name: 'Send to the admin' }).click();
+		await expect(report.getByRole('alert')).toContainText("Couldn't send");
+		await expect(report.getByLabel(/A note for the admin/)).toHaveValue('chorus is late');
+		await expect(report.getByRole('button', { name: 'Try again' })).toBeVisible();
+		await page.context().setOffline(false);
+		await worker.stop();
+	});
+
 	// The PR's frames: SONG_SHOTS=<dir> writes them; any other run skips this.
 	test('frames: the sheet at 390 and 320', async ({ world }) => {
 		const dir = process.env.SONG_SHOTS;
@@ -140,6 +206,13 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 320, height: 640 });
 		await page.waitForTimeout(400);
 		await page.screenshot({ path: `${dir}/song-320.png` });
+		await page.locator(SHEET).getByRole('button', { name: 'Report a lyrics problem' }).click();
+		await page.locator('[data-region="report-sheet"]').getByRole('radio', { name: 'Wrong song or version' }).click();
+		await page.waitForTimeout(400);
+		await page.screenshot({ path: `${dir}/report-320.png` });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.waitForTimeout(400);
+		await page.screenshot({ path: `${dir}/report-390.png` });
 		await worker.stop();
 	});
 });
