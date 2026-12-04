@@ -2535,8 +2535,19 @@ holds the shape and its normalizers; `src/lib/server/jobs/model-settings.ts` dec
   dispatched with, or for an align job the profile's aligner. The "no worker can ever run this" check
   (`hasCapableWorker`) applies the same switched-off rule, so a job whose kind is off on every capable worker fails
   as unservable after the usual TTL instead of waiting forever.
-- **Not yet:** a save does not ask the worker to load the model and roll back on its error (B7 `worker:config`), and
-  routing reads the profile, not a worker's own overrides of it.
+- **A save asks the workers first** (B7). Core sends `worker:config { configId, concurrency?, threads?, device?,
+  aligner?, asrModel? }` to each connected worker the save changes, and the worker answers `worker:config-ack { ok,
+  error?, restarting? }` (`WorkerHub.configure`, `src/lib/server/jobs/model-settings.ts`). A changed jobs-at-once count
+  (`stems.concurrency`, 0 = the worker's own boot pick) is applied live; a changed aligner or speech-to-text model is
+  loaded and run once, only on the workers whose catalogue lists it. Any refusal refuses the whole save: nothing is
+  stored, a worker that already took a new count is put back, and the answer is `422 model_missing` for a load
+  (#1947 AC 3) or `422 bad_request` for the count, with the worker's line in `detail.error` and its id in
+  `detail.workerId`. A worker that does not answer refuses after 15 s (120 s for a load, which may download first); an
+  offline worker takes its count after its next hello (`configFor`), since a worker forgets a live setting on restart.
+  A `device` or `threads` change needs a restart: the worker saves it in its cache (`host/overrides.py`, read under
+  the real environment, so a variable set by hand still wins), acks `restarting`, and exits for its supervisor to
+  start it again; it refuses while a job is running. Nothing in the model profile sends `device` or `threads` yet.
+- **Not yet:** routing reads the profile, not a worker's own overrides of it.
 
 ### What the worker is told
 

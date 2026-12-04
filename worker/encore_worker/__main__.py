@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import os
 import time
 from collections.abc import Callable, Coroutine, Sequence
 from dataclasses import replace
@@ -22,8 +23,8 @@ from encore_worker.adapters import cli, lrclib, lrcmux, ml, musicbrainz, ports, 
 from encore_worker.artifacts import scratch
 from encore_worker.artifacts.local import LocalArtifactStore, Roots
 from encore_worker.domain.lyrics import language, lexical, romanize, units
-from encore_worker.host import ffmpeg, hardware
-from encore_worker.host.config import Config, ConfigError
+from encore_worker.host import ffmpeg, hardware, overrides
+from encore_worker.host.config import ASR_MODELS, Config, ConfigError
 from encore_worker.protocol import frames as f
 from encore_worker.protocol.vocabulary import Stage
 from encore_worker.steps import readiness
@@ -109,6 +110,47 @@ def build_providers(config: Config) -> tuple[ports.LyricsProvider, ...]:
     if direct is not None:
         chain.append(direct)
     return tuple(chain)
+
+
+#: The exit status that says "restart me to take a new setting" (EX_TEMPFAIL); the container restarts on any.
+EXIT_RESTART = 75
+
+
+def load_model(adapters: Adapters, config: Config, kind: str, model: str) -> str | None:
+    """Load an `aligner` or `asr` model now and run it once (D-15 B7), or the one line saying why not: core
+    rolls the admin's change back on it, so a model this box cannot load fails at save, not mid-song."""
+    try:
+        if kind == "aligner":
+            if config.align_model and model != config.align_model:
+                return f"this worker is set to {config.align_model} by hand (ENCORE_ALIGN_MODEL)"
+            if not lexical.is_calibrated(model):
+                return f"{model} has no calibration row, so its words could not be graded"
+            with_english = getattr(adapters.aligner, "with_english", None)
+            if with_english is None:
+                return "this worker cannot align"
+            with_english(model).warm()
+        elif kind == "asr":
+            if model not in ASR_MODELS:
+                return f"{model} is not a whisper checkpoint this worker accepts"
+            transcriber = (
+                adapters.transcriber_for(model) if adapters.transcriber_for else adapters.transcriber
+            )
+            warm = getattr(transcriber, "warm", None)
+            if warm is None:
+                return "this worker cannot transcribe"
+            warm()
+        else:
+            return f"no model kind {kind!r}"
+    except Exception as failed:  # noqa: BLE001 - every load failure is the same one line for the admin
+        return f"{type(failed).__name__}: {' '.join(str(failed).split())[:200]}"
+    return None
+
+
+def restart_with(updates: dict[str, str]) -> None:
+    """Save a boot-time setting and end the process; its supervisor starts it again with the setting."""
+    overrides.write(os.environ, updates)
+    print(f"[worker] restarting to apply {', '.join(sorted(updates))}", flush=True)
+    os._exit(EXIT_RESTART)
 
 
 def adapters_for(adapters: Adapters, job: JobRef, config: Config) -> Adapters:
@@ -313,6 +355,9 @@ async def main() -> None:
             can_transcribe=adapters.transcriber is not None,
             pinned_aligner=config.align_model,
         ),
+        # D-15 B7: `worker:config` asks for a model to be loaded now, and a device or threads change restarts.
+        load_model=lambda kind, model: load_model(adapters, config, kind, model),
+        restart_with=restart_with,
     )
 
     # ONE registration, before any job: `DBOS.workflow` mutates a global registry. The steps are supplied as

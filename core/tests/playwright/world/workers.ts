@@ -605,6 +605,9 @@ export async function startFakeWorker(world: WorkerWorld, options: FakeWorkerOpt
 			return;
 		}
 		if (msg.type === 'worker:recheck') return answerLyrics();
+		// D-15 B7: it takes every settings change, as a worker with room for it does.
+		if (msg.type === 'worker:config')
+			return send({ type: 'worker:config-ack', workerId, configId: msg.configId, ok: true });
 		if (msg.type !== 'job:assign') return;
 		const { jobId, processingId, mediaId, jobType, sourceUri, params } = msg;
 		// Deliberately not awaited: the handler sleeps between progress frames, and awaiting it here would

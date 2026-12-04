@@ -8,6 +8,7 @@ import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { SavedWorkers } from '$lib/server/jobs/saved-workers';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
+import { liveConfigFor } from '$lib/server/jobs/model-settings';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import type { DB } from '$lib/server/db/index';
 import { GET as getProfile, PUT as putProfile } from '$routes/api/admin/profile/+server';
@@ -22,6 +23,7 @@ import {
 	type ProfileView,
 	type ServerEvent,
 	type Worker,
+	type WorkerCommand,
 	type WorkerMessage,
 	type WorkerSettings
 } from '$lib/contract';
@@ -42,16 +44,36 @@ function boot(db: DB = migratedDb()) {
 	const attempts = new AttemptLedger(db);
 	const jobs = new JobRepository(db, attempts);
 	const settings = new SettingsRepository(db);
-	const hub = new WorkerHub({
+	// Every `worker:config` sent, and how each worker answers it (B7): ok by default; a string is its refusal
+	// line; null never answers.
+	type Config = Extract<WorkerCommand, { type: 'worker:config' }>;
+	const configs: { workerId: string; cmd: Config }[] = [];
+	const answers = new Map<string, (cmd: Config) => string | null | true>();
+	const hub: WorkerHub = new WorkerHub({
 		jobs,
 		attempts,
 		registry: workers,
 		savedWorkers,
 		mediaById: new Map(),
-		toWorker: () => {},
+		toWorker: (workerId, cmd) => {
+			if (cmd.type !== 'worker:config') return;
+			configs.push({ workerId, cmd });
+			const answer = answers.get(workerId)?.(cmd) ?? true;
+			if (answer === null) return;
+			queueMicrotask(() =>
+				hub.handle({
+					type: 'worker:config-ack',
+					workerId,
+					configId: cmd.configId,
+					ok: answer === true,
+					...(answer === true ? {} : { error: answer })
+				})
+			);
+		},
 		broadcast: () => {},
 		now: () => T0,
-		queueEntries: () => []
+		queueEntries: () => [],
+		configFor: (workerId) => liveConfigFor({ settings, savedWorkers }, workerId)
 	});
 	const published: ServerEvent[] = [];
 	const app = {
@@ -63,11 +85,12 @@ function boot(db: DB = migratedDb()) {
 		activeRoomId: 'room-1',
 		publish: (e: ServerEvent) => void published.push(e),
 		hostKey: new HostKey(db, KEY),
+		workerHub: hub,
 		now: () => T0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	const admin = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
-	return { db, app, hub, admin, published };
+	return { db, app, hub, admin, published, configs, answers };
 }
 
 function jar(initial: Record<string, string> = {}) {
@@ -345,6 +368,110 @@ test('a worker override of an aligner is checked against THAT worker, from its l
 	const view = await ok<WorkerSettings>(await putSettings(event(admin, { id: 'w1' }, xlarge, 'PUT')));
 	expect(view.effective.align.aligner).toBe('HUBERT_ASR_XLARGE');
 	await refused(await putSettings(event(admin, { id: 'w2' }, xlarge, 'PUT')), 422);
+});
+
+// ── ENC-API-082 (D-15 B7): worker:config and its ack ────────────────────────────────────────────────
+
+const ALL = { aligners: ['HUBERT_ASR_LARGE', 'HUBERT_ASR_XLARGE'], asr: ['base', 'small'] };
+
+test('a concurrency change is acked and saved, or refused with the worker line and not saved', async () => {
+	const { app, hub, admin, configs, answers } = boot();
+	hub.handle(hello('w1', ['stems', 'align']));
+	const two = { stems: { concurrency: 2 } };
+	const set = await ok<WorkerSettings>(await putSettings(event(admin, { id: 'w1' }, two, 'PUT')));
+	expect(configs.map((c) => c.cmd)).toEqual([{ type: 'worker:config', configId: expect.any(String), concurrency: 2 }]);
+	expect(set.overrides).toEqual(two);
+
+	answers.set('w1', () => 'no more than 1 job fits in this box’s memory');
+	const res = await refused(await putSettings(event(admin, { id: 'w1' }, { stems: { concurrency: 4 } }, 'PUT')), 422);
+	expect(res).toEqual({
+		ok: false,
+		code: 'bad_request',
+		retryable: false,
+		detail: { field: 'stems.concurrency', error: 'no more than 1 job fits in this box’s memory', workerId: 'w1' }
+	});
+	const after = await ok<WorkerSettings>(await getSettings(event(admin, { id: 'w1' })));
+	expect(after.overrides).toEqual(two); // rolled back: what it had before
+	expect(app.settings.getProfile()).toEqual(DEFAULT_MODEL_PROFILE);
+});
+
+test('a model that fails to load rolls the change back with the worker line (#1947 AC 3)', async () => {
+	const { app, hub, admin, configs, answers } = boot();
+	hub.handle(hello('w1', ['stems', 'align']));
+	hub.handle(catalogue('w1', ['stems', 'align'], ALL));
+	answers.set('w1', (cmd) => (cmd.aligner ? 'OSError: no space left on device' : true));
+	const res = await refused(
+		await putProfile(event(admin, {}, { align: { aligner: 'HUBERT_ASR_XLARGE' } }, 'PUT')),
+		422
+	);
+	expect(res.code).toBe('model_missing');
+	expect(res.detail).toEqual({ field: 'align.aligner', error: 'OSError: no space left on device', workerId: 'w1' });
+	expect(app.settings.getProfile().align.aligner).toBe(DEFAULT_MODEL_PROFILE.align.aligner);
+	expect(configs.at(-1)?.cmd).toMatchObject({ type: 'worker:config', aligner: 'HUBERT_ASR_XLARGE' });
+	// It loads: saved, and the worker was asked first.
+	answers.delete('w1');
+	await ok(await putProfile(event(admin, {}, { align: { asrModel: 'small' } }, 'PUT')));
+	expect(configs.at(-1)?.cmd).toMatchObject({ asrModel: 'small' });
+	expect(app.settings.getProfile().align.asrModel).toBe('small');
+});
+
+test('a profile change asks every connected worker it changes, and one refusal puts the others back', async () => {
+	const { app, hub, admin, configs, answers } = boot();
+	hub.handle(hello('w1', ['stems', 'align']));
+	hub.handle(hello('w2', ['stems', 'align']));
+	// w3 keeps its own count, so a profile change does not move it and it is not asked.
+	hub.handle(hello('w3', ['stems', 'align']));
+	await ok(await putSettings(event(admin, { id: 'w3' }, { stems: { concurrency: 1 } }, 'PUT')));
+	configs.length = 0;
+	answers.set('w2', (cmd) => (cmd.concurrency === 3 ? 'busy' : true));
+	await refused(await putProfile(event(admin, {}, { stems: { concurrency: 3 } }, 'PUT')), 422);
+	expect(app.settings.getProfile().stems.concurrency).toBe(0);
+	const sent = configs.map((c) => [c.workerId, c.cmd.concurrency]);
+	// Both asked; then w1, which took 3, is put back on its own boot pick (0). w3 is never asked.
+	expect(sent).toEqual([
+		['w1', 3],
+		['w2', 3],
+		['w1', 0]
+	]);
+});
+
+test('a worker that does not answer refuses the change once the wait runs out', async () => {
+	const silent = new WorkerHub({
+		jobs: new JobRepository(migratedDb()),
+		registry: (() => {
+			const r = new WorkerRegistry();
+			r.hello('w9', ['stems'], 1, '1', T0);
+			return r;
+		})(),
+		mediaById: new Map(),
+		toWorker: () => {},
+		broadcast: () => {},
+		now: () => T0,
+		queueEntries: () => []
+	});
+	expect(await silent.configure('w9', { concurrency: 2 }, 20)).toEqual({
+		ok: false,
+		error: 'the worker did not answer in 0 s'
+	});
+	expect(await silent.configure('nobody', { concurrency: 2 }, 20)).toEqual({
+		ok: false,
+		error: 'the worker is offline'
+	});
+	// An ack for another worker's ask, or after the wait, changes nothing.
+	silent.handle({ type: 'worker:config-ack', workerId: 'w9', configId: 'not-asked', ok: true });
+});
+
+test('the count the admin set is sent again after every hello, since a worker forgets it on restart', async () => {
+	const db = migratedDb();
+	const first = boot(db);
+	first.hub.handle(hello('w1', ['stems']));
+	await ok(await putSettings(event(first.admin, { id: 'w1' }, { stems: { concurrency: 2 } }, 'PUT')));
+	const { hub, configs } = boot(db);
+	hub.handle(hello('w1', ['stems']));
+	expect(configs.map((c) => [c.workerId, c.cmd.concurrency])).toEqual([['w1', 2]]);
+	// A worker with no count set by the admin is left on its own pick.
+	hub.handle(hello('w2', ['stems']));
+	expect(configs).toHaveLength(1);
 });
 
 test('every profile and worker settings route is admin only', async () => {

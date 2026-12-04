@@ -13,9 +13,10 @@ import type {
 	MediaStoreConfig,
 	ProcessSettings,
 	EffectiveSettings,
+	WorkerConfig,
 	WorkerProfile
 } from '../../contract';
-import { workerCatalogue, workerNotes } from '../../contract';
+import { capText, workerCatalogue, workerNotes } from '../../contract';
 import { publishStemFormat, toRelativeKey, stemOutputTag, stemTagOf, lyricsTagOf } from '../media/paths';
 import { queueSidecarTask } from '../media/sidecar';
 import {
@@ -119,6 +120,17 @@ function reportedLyricsRefs(msg: Extract<WorkerMessage, { type: 'job:complete' }
 }
 
 export type ToWorker = (workerId: string, cmd: WorkerCommand) => void;
+
+/** How long `configure` waits for a settings change, and for a model load, which may first download it. */
+export const CONFIG_TIMEOUT_MS = 15_000;
+export const MODEL_LOAD_TIMEOUT_MS = 120_000;
+
+/** A worker's answer to `configure`: applied, or the line saying why not (`worker:config-ack`, D-15 B7). */
+export interface ConfigAnswer {
+	ok: boolean;
+	error?: string;
+	restarting?: boolean;
+}
 export type Broadcast = (event: ServerEvent) => void;
 
 /** Ceiling on continuous unservability before terminal `failed`; without it the job parks `queued`
@@ -210,6 +222,9 @@ export interface WorkerHubDeps {
 	deleteRefs?: (refs: string[]) => void;
 	/** Fired when `canMake()` or `canFetch()` flips, so app.ts can re-send the room its `queue:sync`. */
 	onMakerChange?: () => void;
+	/** The live settings the admin set for this worker (D-15 B7), sent after its hello, since a worker forgets them on
+	 *  a restart. Null when there are none. Optional so the hub unit-tests bare. */
+	configFor?: (workerId: string) => WorkerConfig | null;
 }
 
 /** Validates an inbound frame BEFORE anything reads a field off it. This family carries DISPATCH
@@ -360,6 +375,8 @@ export function validateWorkerMessage(msg: unknown): string | null {
 			return null;
 		case 'worker:warnings':
 			return Array.isArray(m.warnings) ? null : 'malformed warnings';
+		case 'worker:config-ack':
+			return typeof m.configId === 'string' && typeof m.ok === 'boolean' ? null : 'malformed config-ack';
 		case 'worker:catalogue':
 			if (!Array.isArray(m.capabilities) || !m.capabilities.every((c) => typeof c === 'string'))
 				return 'malformed capabilities';
@@ -492,6 +509,8 @@ export class WorkerHub {
 				return this.#onCatalogue(msg);
 			case 'worker:warnings':
 				return void this.#d.registry.warnings(msg.workerId, workerNotes(msg.warnings), this.#d.now());
+			case 'worker:config-ack':
+				return this.#onConfigAck(msg);
 			case 'worker:heartbeat':
 				return this.#onHeartbeat(msg);
 			case 'job:accept':
@@ -646,6 +665,48 @@ export class WorkerHub {
 		const workers = this.#d.registry.list();
 		for (const w of workers) this.#d.toWorker(w.workerId, { type: 'worker:recheck' });
 		return workers.length;
+	}
+
+	/** `worker:config` asks awaiting their `worker:config-ack`, by `configId`. */
+	#configs = new Map<string, { workerId: string; answer: (a: ConfigAnswer) => void }>();
+
+	/**
+	 * D-15 B7: ask one connected worker to apply `change`; its `worker:config-ack` answers. Never rejects: a worker
+	 * offline, a send that fails and silence past `timeoutMs` all answer `ok: false` with the line the admin sees.
+	 */
+	configure(workerId: string, change: WorkerConfig, timeoutMs: number): Promise<ConfigAnswer> {
+		if (!this.#d.registry.get(workerId)) return Promise.resolve({ ok: false, error: 'the worker is offline' });
+		const configId = crypto.randomUUID();
+		return new Promise((resolve) => {
+			const timer = setTimeout(
+				() => answer({ ok: false, error: `the worker did not answer in ${Math.round(timeoutMs / 1000)} s` }),
+				timeoutMs
+			);
+			timer.unref?.();
+			const answer = (a: ConfigAnswer) => {
+				clearTimeout(timer);
+				this.#configs.delete(configId);
+				resolve(a);
+			};
+			this.#configs.set(configId, { workerId, answer });
+			try {
+				this.#d.toWorker(workerId, { type: 'worker:config', configId, ...change });
+			} catch {
+				answer({ ok: false, error: 'the worker could not be reached' });
+			}
+		});
+	}
+
+	#onConfigAck(msg: Extract<WorkerMessage, { type: 'worker:config-ack' }>): void {
+		const pending = this.#configs.get(msg.configId);
+		// Another worker's id, or an answer after the timeout: not this ask's.
+		if (!pending || pending.workerId !== msg.workerId) return;
+		const error = typeof msg.error === 'string' && msg.error ? capText(msg.error, 300) : undefined;
+		pending.answer({
+			ok: msg.ok === true,
+			...(error ? { error } : {}),
+			...(msg.restarting === true ? { restarting: true } : {})
+		});
 	}
 
 	/** Whether anything connected can FETCH a search result (the room's fetcher, as dispatch routes `fetch`). A box
@@ -830,6 +891,12 @@ export class WorkerHub {
 			// to agree. A worker that publishes a different container writes a file whose recorded ref 404s.
 			publishStemFormat: publishStemFormat()
 		});
+		// A worker forgets a live setting on restart, so the admin's is sent again after every hello.
+		const want = this.#d.configFor?.(msg.workerId);
+		if (want)
+			void this.configure(msg.workerId, want, CONFIG_TIMEOUT_MS).then((a) => {
+				if (!a.ok) console.warn(`[hub] worker ${msg.workerId} refused its saved settings: ${a.error ?? 'no reason'}`);
+			});
 		this.#retellOnFleetChange(before);
 		this.dispatch();
 	}

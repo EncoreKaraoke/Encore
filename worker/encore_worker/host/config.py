@@ -19,7 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
-from encore_worker.host import ffmpeg
+from encore_worker.host import ffmpeg, overrides
 from encore_worker.host.hardware import beside_python
 
 _TOKEN_PARAM = re.compile(r"(token=)[^&#\s'\"]*")
@@ -208,8 +208,9 @@ class Config:
 
     @staticmethod
     def from_env(env: Mapping[str, str] | None = None) -> Config:
-        """Parse the environment. The ONLY place `os.environ` is read."""
-        src = dict(os.environ if env is None else env)
+        """Parse the environment. The ONLY place `os.environ` is read, with the device and threads an admin
+        changed from core filled in where it leaves them unset (`host.overrides`)."""
+        src = overrides.environment(os.environ) if env is None else dict(env)
 
         def text(key: str, fallback: str) -> str:
             got = src.get(key, "").strip()

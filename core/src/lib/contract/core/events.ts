@@ -292,6 +292,16 @@ export type WorkerMessage =
 			lanes?: unknown;
 	  }
 	| {
+			/** The answer to `worker:config` (D-15 B7): applied, or the one line saying why not, which the admin sees
+			 *  and the change is rolled back on. `restarting`: it exits to take it and comes back. */
+			type: 'worker:config-ack';
+			workerId: string;
+			configId: string;
+			ok: boolean;
+			error?: string;
+			restarting?: boolean;
+	  }
+	| {
 			/** The FULL current set of notes, after the worker's lyrics check or a `worker:recheck`. Replace, never
 			 *  merge: an empty list means nothing is wrong now. */
 			type: 'worker:warnings';
@@ -682,7 +692,19 @@ export type WorkerCommand =
 	  }
 	| { type: 'ping' }
 	// The host tapped Check again: the worker runs its lyrics check and answers `worker:warnings`.
-	| { type: 'worker:recheck' };
+	| { type: 'worker:recheck' }
+	// D-15 B7: change a worker's settings live; it answers `worker:config-ack`.
+	| ({ type: 'worker:config'; configId: string } & WorkerConfig);
+
+/** What `worker:config` may change, each field optional. `concurrency` 0 is "back to its own boot pick"; `aligner`
+ *  and `asrModel` ask it to load that model now; a `threads` or `device` change makes it restart to take it. */
+export interface WorkerConfig {
+	concurrency?: number;
+	threads?: number;
+	device?: string;
+	aligner?: string;
+	asrModel?: string;
+}
 
 export interface JobArtifacts {
 	/** The FILES separation published. `guideMix` belongs here BECAUSE it is a file, and is a third entry
