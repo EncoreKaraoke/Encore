@@ -71,7 +71,8 @@ jobs:
       - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
       - run: npm install -g bun@${{ env.BUN_VERSION }}
       - run: bun install --frozen-lockfile
-      - run: bun run build
+      # With the dev fixture door (D-32): the flow project's behaviour suites load fixture moments.
+      - run: ENCORE_FIXTURES=1 bun run build
       # FUZZ_RANDOM draws a fresh seed instead of replaying flow/fuzz-seeds.ts. The seed is printed before
       # anything can fail; a failing one prints its replay line, ready to add to fuzz-seeds.ts.
       # --retries=0: a retry loads the spec again and draws a NEW seed, so a failing seed could come back green

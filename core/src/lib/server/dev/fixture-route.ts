@@ -63,7 +63,8 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	if (!parsed.ok) return refuse(400, 'bad_request', { field: parsed.field });
 
 	load(buildFixture(parsed.value, Date.now()), (event.platform as { server?: Publisher } | undefined)?.server);
-	return endpoint ? json({ ok: true, rev, data: {} } satisfies ApiOk<Record<string, never>>) : null;
+	// The epoch lets a test tell the fixture's snapshot from the real room's, whose revs count on their own.
+	return endpoint ? json({ ok: true, rev, data: { epoch: EPOCH } } satisfies ApiOk<{ epoch: string }>) : null;
 }
 
 /** Holds the room and sends its snapshot to every socket of the served room (phones and TVs alike). */

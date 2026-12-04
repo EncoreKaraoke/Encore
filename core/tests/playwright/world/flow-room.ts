@@ -1,0 +1,117 @@
+// The behaviour suites' room (05 §4.3, QA-10): a guest phone, a host phone and a TV on one core, each on its own
+// context, loaded with a party.js moment through the dev fixture door (D-32), and `expectScreen()` for the screen a
+// flow diagram names. The core needs a build made with ENCORE_FIXTURES=1 (docs/E2E.md#behaviour-suites).
+import type { Page } from '@playwright/test';
+import type { RoomSnapshot } from '$lib/contract/state';
+import type { Moment } from '$lib/server/dev/fixture-registry';
+import { test as worldTest, expect } from './fixtures';
+import { SEL } from './selectors';
+
+/** One surface: its page, and the fixture room its socket holds. */
+export interface Surface {
+	page: Page;
+	room(): RoomSnapshot | null;
+}
+
+export interface FlowRoom {
+	/** Joins two phones (the second made host) and seats the TV, opens each at its path with `?at=`, then loads the
+	 *  moment once more so every socket holds it, and waits until each has. */
+	open(
+		at: Moment,
+		paths: { guest: string; host: string; tv: string }
+	): Promise<Record<'guest' | 'host' | 'tv', Surface>>;
+	/** `POST /api/dev/fixture`: the moment on every open socket, waited for on each surface. */
+	load(at: Moment, state?: string, overrides?: Record<string, string>): Promise<void>;
+}
+
+type Frame = { t?: string; epoch?: string; rev?: number; room?: RoomSnapshot };
+
+/** Records each snapshot frame the page's sockets are sent; `room()` is the fixture's, told apart by its epoch. */
+function watch(page: Page) {
+	const frames: Frame[] = [];
+	const s = {
+		page,
+		epoch: undefined as string | undefined,
+		got: (epoch: string, rev: number) => frames.some((f) => f.epoch === epoch && f.rev === rev),
+		// shortcut: the fixture's last frame. A socket that connects after a load is sent the real room (D-32 serves
+		// the fixture to open sockets only); read the page itself once the screens read the store.
+		room: () => frames.findLast((f) => f.epoch === s.epoch)?.room ?? null,
+		/** Forget what earlier pages heard, then wait for this page's socket to be sent its first room. */
+		connected: async (go: () => Promise<unknown>) => {
+			frames.length = 0;
+			await go();
+			await expect.poll(() => frames.length, { message: `${page.url()} opened its socket` }).toBeGreaterThan(0);
+		}
+	};
+	page.on('websocket', (ws) => {
+		ws.on('framereceived', ({ payload }) => {
+			if (typeof payload !== 'string' || !payload.startsWith('{')) return;
+			const f = JSON.parse(payload) as Frame;
+			if (f.t === 'snapshot') frames.push(f);
+		});
+	});
+	return s;
+}
+
+export const test = worldTest.extend<{ room: FlowRoom }>({
+	// A spec that needs more env spreads these into its own `test.use({ coreEnv })`.
+	coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' },
+	room: async ({ world, browser }, use) => {
+		const surfaces: ReturnType<typeof watch>[] = [];
+		// The TV opens once, straight at its `?at=` path: world.openTv() lands on /tv first, and the seat's second
+		// socket is not on the room's topic in time for the load.
+		const tvContext = await browser.newContext({ viewport: { width: 1920, height: 1080 }, baseURL: world.baseURL });
+		await tvContext.addCookies([world.tvCookie]);
+		const load: FlowRoom['load'] = async (at, state, overrides) => {
+			const res = await fetch(`${world.baseURL}/api/dev/fixture`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', origin: world.baseURL },
+				body: JSON.stringify({ at, state, overrides })
+			});
+			expect(
+				res.status,
+				`POST /api/dev/fixture ${at}: a 404 means the build has no fixture door; build with ENCORE_FIXTURES=1\n\n${world.core.log()}`
+			).toBe(200);
+			const { rev, data } = (await res.json()) as { rev: number; data: { epoch: string } };
+			for (const s of surfaces) {
+				s.epoch = data.epoch;
+				await expect.poll(() => s.got(data.epoch, rev), { message: `${s.page.url()} got the ${at} room` }).toBe(true);
+			}
+		};
+		await use({
+			load,
+			open: async (at, paths) => {
+				const guest = await world.openPhone('Sam');
+				const host = await world.openPhone('Alex');
+				await world.becomeHost(host);
+				const out = { guest: watch(guest), host: watch(host), tv: watch(await tvContext.newPage()) };
+				for (const [name, s] of Object.entries(out)) {
+					const path = paths[name as keyof typeof paths];
+					const sep = path.includes('?') ? '&' : '?';
+					await s.connected(() => s.page.goto(`${path}${sep}at=${at}${name === 'tv' ? `&room=${world.code}` : ''}`));
+					surfaces.push(s);
+				}
+				await load(at);
+				return out;
+			}
+		});
+		await tvContext.close().catch(() => {});
+	}
+});
+
+// shortcut: until each screen's switch PR gives its root `data-screen="<id>"`, these ids resolve to today's
+// stand-ins (DL-BLD-58) and the old TV; delete an entry when its screen lands.
+const STAND_INS: Record<string, string> = {
+	'G-06': '[data-stand-in="search"]',
+	'G-22': '[data-stand-in="turn"]',
+	'T-01': `${SEL.attract}, ${SEL.lobby}`
+};
+
+/** The screen a flow diagram names, by its id (G-xx, H-xx, S-xx, T-xx). */
+export const screenOf = (page: Page, id: string) => page.locator(STAND_INS[id] ?? `[data-screen="${id}"]`).first();
+
+export async function expectScreen(page: Page, id: string): Promise<void> {
+	await expect(screenOf(page, id), `${page.url()} shows ${id}`).toBeVisible();
+}
+
+export { expect };

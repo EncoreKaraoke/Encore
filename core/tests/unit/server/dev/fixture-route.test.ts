@@ -91,11 +91,13 @@ describe('the door (D-32)', () => {
 		const sent: Sent[] = [];
 		const res = await handleFixture(event('/api/dev/fixture', { method: 'POST', body: { at: 'jo' }, sent }));
 		expect(res?.status).toBe(200);
-		expect(await res?.json()).toMatchObject({ ok: true, data: {} });
+		const body = (await res?.json()) as { ok: boolean; rev: number; data: { epoch: string } };
+		expect(body.ok).toBe(true);
 		expect(currentFixture()?.snapshot).toEqual(moment('jo'));
 		expect(sent).toHaveLength(1);
 		expect(sent[0]!.topic).toStartWith('room:');
-		expect(sent[0]!.frame).toMatchObject({ t: 'snapshot', room: moment('jo') });
+		// The answer names the frame it sent, so a test can pick it out from the real room's snapshots.
+		expect(sent[0]!.frame).toMatchObject({ t: 'snapshot', epoch: body.data.epoch, rev: body.rev, room: moment('jo') });
 	});
 
 	test('given ENCORE_FIXTURES=1 on loopback, when /?at=theo loads, then the room matches the theo fixture', async () => {
