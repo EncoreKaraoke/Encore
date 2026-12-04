@@ -321,6 +321,8 @@ CREATE TABLE `queue_entries` (
 	`retries` integer DEFAULT 0 NOT NULL,
 	`for_room` integer DEFAULT false NOT NULL,
 	`surprise` integer DEFAULT false NOT NULL,
+	`ready` integer DEFAULT false NOT NULL,
+	`out_at` integer,
 	`partner_singer_id` text,
 	`duet_state` text,
 	`duet_to` text,
@@ -329,6 +331,7 @@ CREATE TABLE `queue_entries` (
 );
 --> statement-breakpoint
 CREATE INDEX `queue_entries_room_idx` ON `queue_entries` (`room_id`);--> statement-breakpoint
+CREATE INDEX `queue_entries_out_idx` ON `queue_entries` (`room_id`,`out_at`);--> statement-breakpoint
 CREATE TABLE `room_check_state` (
 	`room_id` text NOT NULL,
 	`check_id` text NOT NULL,

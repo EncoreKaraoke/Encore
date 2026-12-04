@@ -213,6 +213,19 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   at once and sets the held song, never started, back to `queued` in its own place. Once the held song has started,
   a swap waits in the turn's place like any other. A Try again never takes the stage this way. `nextUpOf`
   (`party/derive.ts`) never names a `picking` turn, so the TV's Next up passes over it while its row keeps its place.
+- **The turn moment's line ops (D-37, `realtime/turn-moment-op.ts`).** All three are the sender's own, so no room control
+  applies. `turn.ready` (singer or joined partner, `turnRight('ready')`) sets `QueueEntry.ready` and moves nothing; any
+  op that moves the turn or changes its song (`move`, `line.move`, Play next, Not yet, swap, Try again) clears it, in
+  the shared `applyAndReseq` (`clearReady`), and a turn that leaves On deck for any reason (another turn moved or added
+  ahead of it) is cleared too, in `AuthoritativeState.applyQueueOp` (`onDeckOf`, `nextPlayable`'s next). `line.step-out`
+  stamps `outAt` on every turn of the sender's in the line
+  (refused `forbidden` with `detail.reason: 'on-stage'` while their song is on stage, `stale` with none): `inLine` is waiting and not out, and rotation,
+  indices and On deck count only those, so an out turn keeps its song, prefs and stored slot but is never played. The
+  snapshot keeps it in `turns` with `out: true` and no place or time, after the line, and `line.order` leaves it out.
+  `line.step-in` puts them back at the END of the stored list in their order; its Undo token (kind `step-out`) is a
+  step-in for the same singer while that turn is still out. The old screens never see an out turn (`legacyEntries`).
+- **`turn.you-up` (D-37).** When the TV confirms a start (`startedId`), the room channel adds `turn.you-up` to the
+  frame of every phone of that turn's singer and of its joined partner (`partnerId`), once per start; never the TV.
 - **The for-room op: "Everyone's up" is a label, not a second singer (proposal 41).** `{ op: 'turn.for-room'; id; on }`
   sets `QueueEntry.forRoom` (column `queue_entries.for_room`, default false). It is ABSOLUTE, like
   `turn.prefs`, so a resend is a no-op rather than a toggle, and the reducer touches a waiting entry only.

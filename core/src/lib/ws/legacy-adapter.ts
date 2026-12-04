@@ -51,7 +51,7 @@ export function legacyMeRefusal(body: unknown): string {
 }
 
 // The failed-turn shim lives in legacy-entry.ts, so /tv can read it without this file.
-export { legacyCanRetry, legacyEntry, type LegacyEntry } from './legacy-entry';
+export { legacyCanRetry, legacyEntries, legacyEntry, type LegacyEntry } from './legacy-entry';
 
 // shim: legacy-adapter — the old phone's cheer as D-06's `react` cmd (its `room:react` frame is gone). The Room
 // switch PR sends it from PartyClient instead.

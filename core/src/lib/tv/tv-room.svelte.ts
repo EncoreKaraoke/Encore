@@ -14,7 +14,7 @@ import {
 } from '$lib/contract';
 import { WsClient, type MinimalSocket } from '$lib/ws/client';
 // legacy-entry, never legacy-adapter: that one brings the phone copy catalogue onto the TV (tv-bundle's denylist).
-import { legacyEntry, type LegacyEntry } from '$lib/ws/legacy-entry';
+import { legacyEntries, type LegacyEntry } from '$lib/ws/legacy-entry';
 import { ClockOffset, clientNow, type TvClock } from './copy-clock';
 import { mergeCatalog, pruneLiveStatus, seedLiveStatus, syncLoudnessLevels } from './catalog';
 import { tvScreenId } from './screen-id';
@@ -217,7 +217,7 @@ export function tvRoom(ctl: Pick<GaplessController, 'isBehind' | 'isCatchingUp'>
 				room.seatNext = e.next;
 			}
 			if (e.type === 'queue:sync') {
-				room.entries = e.entries.map(legacyEntry); // shim: legacy-adapter
+				room.entries = legacyEntries(e.entries); // shim: legacy-adapter
 				room.liveStatus = pruneLiveStatus(room.liveStatus, e.entries);
 				// eslint-disable-next-line svelte/prefer-svelte-reactivity
 				if (e.singers) room.singers = new Map(e.singers.map((s) => [s.id, s]));

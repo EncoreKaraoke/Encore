@@ -2,7 +2,7 @@
 // broadcast as per-socket deltas with surprise redaction, and presence. See docs/SERVER.md#the-socket-protocol.
 
 import type { Server } from 'bun';
-import { graceMsOf, isWaiting, roomTvTopic, type ServerEvent } from '../../contract';
+import { graceMsOf, inLine, isWaiting, roomTvTopic, type ServerEvent } from '../../contract';
 import type { PlaybackOp, ReactOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type { Cheers, Delta, RoomSnapshot, TvSnapshot } from '../../contract/state';
@@ -199,9 +199,17 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			});
 		reconcileOnReady(deps);
 		refreshMembership();
-		const undoable = UNDOABLE.has(op.op) && result.moved !== false;
-		const undo =
-			fresh && undoable ? lineUndo.tokenFor(op.op as UndoableOp, op.turnId, was, ws.data.singerId!) : undefined;
+		const undoable = UNDOABLE.has(op.op) && result.moved !== false && 'turnId' in op;
+		// A step-out's one token is keyed on the first turn it took out (D-37).
+		const firstOut =
+			op.op === 'line.step-out' ? was.entries.find((e) => e.singerId === ws.data.singerId && inLine(e)) : null;
+		const undo = !fresh
+			? undefined
+			: undoable
+				? lineUndo.tokenFor(op.op as UndoableOp, op.turnId, was, ws.data.singerId!)
+				: firstOut
+					? lineUndo.tokenFor('line.step-out', firstOut.id, was, ws.data.singerId!)
+					: undefined;
 		send(ws, { t: 'ack', opId, rev: ring.rev, ...(undo ? { undo } : {}) });
 	}
 	/** `line.undo` (D-04): the inverse against the line as it is now, once. */
@@ -245,6 +253,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const syncNow = (): Sync => syncEvent(state, (roomDeps ??= depsOf(undefined)));
 	// The room as a TV sees it after the last broadcast: what the ring's deltas are taken from.
 	let tvView: RoomSnapshot | null = null;
+	/** The start `turn.you-up` was last sent for, so each start is told once. */
+	let youUpSent: string | null = null;
 
 	/** The whole room, as this socket's viewer may see it; its deltas count from here. */
 	function snapshotTo(ws: Ws, deps: HubDeps): void {
@@ -339,10 +349,18 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const roomWide = diffSnapshots(tvView ?? nextTv, nextTv).filter((x) => x.type !== 'me.patch');
 		tvView = nextTv;
 		const entry = ring.append({ d: roomWide, event: e }, secret);
+		// D-37: "You're up" when the TV starts the song (`startedId`, the old phone's moment too), to every phone of its
+		// singer and of a joined partner (`partnerId` is set only by an accept), never anyone else or the TV.
+		const started = state.playback.startedId ?? null;
+		const upTurn = started && started !== youUpSent ? state.entries.find((x) => x.id === started) : undefined;
+		youUpSent = started;
+		const upTo = new Set(upTurn ? [upTurn.singerId, ...(upTurn.partnerId ? [upTurn.partnerId] : [])] : []);
 		for (const ws of roomSockets) {
 			if (!ws.isSubscribed(topic) || !ws.data.view || !ws.data.frames) continue;
 			const next = viewOf(ws.data.singerId, sync);
-			const d = ws.data.tv ? tvDeltas(ws, next) : diffSnapshots(ws.data.view, next);
+			const diff = ws.data.tv ? tvDeltas(ws, next) : diffSnapshots(ws.data.view, next);
+			const youUp = upTurn && !ws.data.tv && ws.data.singerId && upTo.has(ws.data.singerId);
+			const d: Delta[] = youUp ? [...diff, { type: 'turn.you-up', turnId: upTurn.id }] : diff;
 			ws.data.view = next;
 			const by = ws.data.singerId ? removing.get(ws.data.singerId) : undefined;
 			if (by) {

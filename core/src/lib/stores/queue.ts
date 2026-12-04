@@ -12,7 +12,7 @@ import {
 	type ServerEvent,
 	type ClientCommand
 } from '$lib/contract';
-import { legacyEntry, type LegacyEntry } from '$lib/ws/legacy-adapter';
+import { legacyEntries, type LegacyEntry } from '$lib/ws/legacy-adapter';
 
 interface PendingOp {
 	op: QueueOp;
@@ -248,7 +248,7 @@ export class QueueStore {
 		if (e.patch.entries) {
 			// The authoritative snapshot becomes truth and still-pending local ops re-apply on top, which is what makes the
 			// originator's optimistic row snap to the canonical order with no flicker.
-			const base = e.patch.entries.map(legacyEntry); // shim: legacy-adapter
+			const base = legacyEntries(e.patch.entries); // shim: legacy-adapter
 			this.#entries = this.#rebasePending(base, this.#pending.values());
 		} else {
 			// A pure re-ack carries no entries, so there is nothing authoritative to rebase onto.
@@ -263,7 +263,7 @@ export class QueueStore {
 		this.#synced = true;
 		// Rebase through the shared writer: a resync replaces truth, and a stale snapshot would lose the guest's
 		// in-flight changes on a later reject.
-		const base = e.entries.map(legacyEntry); // shim: legacy-adapter
+		const base = legacyEntries(e.entries); // shim: legacy-adapter
 		this.#entries = this.#rebasePending(base, this.#pending.values());
 		this.#emit();
 	}

@@ -93,7 +93,8 @@ export class PartyStore {
 		this.#sync('person', this.people, s.people, (p) => p.singerId);
 		this.#sync('song', this.songs, s.songs, (x) => x.id);
 		this.#sync('turn', this.turns, s.turns, (t) => t.id);
-		this.#setOrder(s.turns.map((t) => t.id));
+		// A stepped-out turn (D-37) is in `turns` but not in the line.
+		this.#setOrder(s.turns.filter((t) => !t.out).map((t) => t.id));
 		this.#setNow(s.now);
 		this.cheers = s.cheers;
 		this.tv = s.tv.status;

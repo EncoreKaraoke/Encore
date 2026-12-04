@@ -11,6 +11,7 @@ import type {
 	Ordering,
 	QueueOp,
 	DuetQueueOp,
+	TurnMomentQueueOp,
 	UpForGrabsSong
 } from '../../contract';
 import { canRetry, isWaiting, singHistoryFrom } from '../../contract';
@@ -25,6 +26,7 @@ import { NOT_YOURS, entryPrefsRefusal, onDeckOpRefusal, type OnDeckOp } from './
 import { forRoomOpRefusal, type ForRoomOp } from './for-room-op';
 import { surpriseOpRefusal, type SurpriseOp } from './surprise-op';
 import { DUET_GONE, DUET_INVITE_MS, duetOpRefusal, inviteeRefusal } from './duet-op';
+import { NOTHING_TO_STEP, STEP_OUT_ON_STAGE, turnMomentRefusal } from './turn-moment-op';
 import { heldOnDeck, stealsHeld } from '../rotation';
 import type { TurnEnd } from '../nights/repository';
 
@@ -115,7 +117,14 @@ export interface HubDeps {
  */
 type EntryMutatingOp = Exclude<
 	Extract<QueueOp, { id: string }>['op'],
-	'status' | 'play-failed' | 'line.move-mine' | OnDeckOp['op'] | ForRoomOp['op'] | SurpriseOp['op'] | DuetQueueOp['op']
+	| 'status'
+	| 'play-failed'
+	| 'line.move-mine'
+	| OnDeckOp['op']
+	| ForRoomOp['op']
+	| SurpriseOp['op']
+	| DuetQueueOp['op']
+	| TurnMomentQueueOp['op']
 >;
 
 /**
@@ -165,13 +174,15 @@ export function rejectCodeOf(reason: string): ErrorCode {
 	if (reason === PICK_LIMIT_REFUSAL) return 'pick_limit';
 	if (reason === 'join the room first') return 'not_joined';
 	if (reason === NOT_YOURS || reason === 'only the singer can skip this song') return 'not_yours';
+	if (reason === STEP_OUT_ON_STAGE) return 'forbidden';
 	if (
 		reason.startsWith('unknown entry:') ||
 		reason.startsWith(`${ON_DECK_HELD}:`) ||
 		reason === 'that song is not waiting' ||
 		reason === 'only a waiting turn can change song' ||
 		reason === 'this turn is not held' ||
-		reason === DUET_GONE
+		reason === DUET_GONE ||
+		reason === NOTHING_TO_STEP
 	)
 		return 'stale';
 	return 'bad_request';
@@ -328,6 +339,10 @@ export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | nul
 			return onDeckOpRefusal(op, deps);
 		case 'turn.for-room':
 			return forRoomOpRefusal(op, deps);
+		case 'turn.ready':
+		case 'line.step-out':
+		case 'line.step-in':
+			return turnMomentRefusal(op, deps);
 		case 'turn.surprise':
 			return surpriseOpRefusal(op, deps);
 		case 'status':
@@ -418,6 +433,9 @@ export function handleQueueCommand(
 				retries: existing?.retries,
 				// Only `turn.for-room` sets the label: an add can neither mint it nor, re-sent, clear it.
 				forRoom: existing?.forRoom,
+				// D-37: only `turn.ready` and step out/in set these; an add can neither mint nor, re-sent, clear them.
+				ready: existing?.ready,
+				outAt: existing?.outAt,
 				// The singer may add a song as a surprise, so not even the add's frame shows it; a re-add keeps the server's.
 				surprise: existing ? existing.surprise : entry.surprise === true || undefined,
 				// D-07: only `duet.accept` names a partner, and a re-add keeps the server's ask; a new turn's ask gets the
@@ -431,6 +449,9 @@ export function handleQueueCommand(
 	// `by` is the session's and `expiresAt` the server clock's, whatever the frame said.
 	if (op.op === 'duet.invite') op = { ...op, expiresAt: new Date(nowOf(deps) + DUET_INVITE_MS).toISOString() };
 	if (op.op === 'duet.accept' || op.op === 'duet.leave') op = { ...op, by: deps.actorSingerId! };
+	// Step out and in act on the SENDER's turns, at the server's time (D-37).
+	if (op.op === 'line.step-out') op = { ...op, singerId: deps.actorSingerId!, at: nowOf(deps) };
+	if (op.op === 'line.step-in') op = { ...op, singerId: deps.actorSingerId! };
 
 	// An add lands behind a held On deck entry under every queue order (proposal 14, `insertEntry`).
 	const held =

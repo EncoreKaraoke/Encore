@@ -1,7 +1,7 @@
 // Imported by BOTH the client's optimistic apply and the server's authoritative one: the same code on both
 // ends is what makes the client's prediction unable to diverge from what the server commits.
 
-import { isWaiting, type QueueEntry, type EntryStatus, type Media } from './types';
+import { inLine, isWaiting, type QueueEntry, type EntryStatus, type Media } from './types';
 
 export type QueueOp =
 	| { op: 'line.add'; entry: QueueEntry } // entry.id is the client-minted ULID
@@ -34,6 +34,7 @@ export type QueueOp =
 	// "Try again" (OWNER ONLY): a `picking` turn's same song, back in the line. Nothing moves: the turn's slot is
 	// already earlier than anyone waiting, which is why it kept it.
 	| { op: 'turn.retry'; id: string }
+	| TurnMomentQueueOp
 	| DuetQueueOp
 	| { op: 'status'; id: string; status: EntryStatus };
 
@@ -46,6 +47,29 @@ export type DuetQueueOp =
 	| { op: 'duet.decline'; id: string }
 	| { op: 'duet.leave'; id: string; by: string }
 	| { op: 'duet.expire'; id: string };
+
+/** The turn moment (D-37). `turn.ready` is ABSOLUTE, like `turn.for-room`. Step out and in act on every turn of
+ *  `singerId`, the SERVER's (the sender's session), and `at` is the server's clock. */
+export type TurnMomentQueueOp =
+	| { op: 'turn.ready'; id: string; ready: boolean }
+	| { op: 'line.step-out'; singerId: string; at: number }
+	| { op: 'line.step-in'; singerId: string };
+
+/** Ops that move a turn or change its song clear its "I'm ready" (D-37). */
+const CLEARS_READY: ReadonlySet<QueueOp['op']> = new Set<QueueOp['op']>([
+	'line.move-mine',
+	'line.move',
+	'line.play-next',
+	'line.let-others-first',
+	'line.swap',
+	'turn.retry'
+]);
+
+/** `op` with the target's `ready` cleared first, when the op is one that moves the turn or changes its song. */
+export function clearReady(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
+	if (!CLEARS_READY.has(op.op) || !('id' in op)) return entries;
+	return entries.map((e) => (e.id === op.id && e.ready ? { ...e, ready: false } : e));
+}
 
 /** A turn that has spent this many `turn.retry` gets no Try again: only another song. SHARED so the phone offers
  *  exactly what the hub accepts. */
@@ -161,6 +185,26 @@ export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 		case 'turn.prefs':
 			next = entries.map((e) => (e.id === op.id ? { ...e, keyShift: op.keyShift, guideLevel: op.guideLevel } : e));
 			break;
+		case 'turn.ready':
+			// Nothing else moves: the order, the place and the ETA stay as they are (D-37).
+			next = entries.map((e) => (e.id === op.id && isWaiting(e) ? { ...e, ready: op.ready } : e));
+			break;
+		case 'line.step-out':
+			// Every turn of theirs in the line, never the one on stage: each keeps its song, prefs and stored slot.
+			next = entries.map((e) => (e.singerId === op.singerId && inLine(e) ? { ...e, outAt: op.at, ready: false } : e));
+			break;
+		case 'line.step-in': {
+			// Back at the END of the line, in the order they had: you never get your old place back (G-22).
+			const end = Math.max(-1, ...entries.map((e) => e.rotationSeq)) + 1;
+			const back = entries
+				.filter((e) => e.singerId === op.singerId && isWaiting(e) && e.outAt)
+				.sort((a, b) => a.rotationSeq - b.rotationSeq)
+				.map((e) => e.id);
+			next = entries.map((e) =>
+				back.includes(e.id) ? { ...e, outAt: null, rotationSeq: end + back.indexOf(e.id) } : e
+			);
+			break;
+		}
 		case 'turn.for-room':
 			// A WAITING turn only, as the hub rules: once the song starts, who it is for is what the TV already showed.
 			next = entries.map((e) => (e.id === op.id && isWaiting(e) ? { ...e, forRoom: op.on } : e));

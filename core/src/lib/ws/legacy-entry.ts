@@ -13,6 +13,11 @@ export function legacyEntry(e: QueueEntry): LegacyEntry {
 		: { ...e, playFailed: false, playFailures: e.retries ?? 0 };
 }
 
+/** shim: legacy-adapter. The old screens have no stepped-out turn (D-37): one is off the line, so they never see it. */
+export function legacyEntries(entries: readonly QueueEntry[]): LegacyEntry[] {
+	return entries.filter((e) => !e.outAt).map(legacyEntry);
+}
+
 /** The old screens' Try again: a held turn under the limit, read off the shimmed fields. */
 export function legacyCanRetry(e: Pick<LegacyEntry, 'playFailed' | 'playFailures'>): boolean {
 	return !!e.playFailed && (e.playFailures ?? 0) < MAX_RETRIES;
