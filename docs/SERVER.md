@@ -1848,7 +1848,9 @@ nobody joined to the room on now gets `401 not_joined`. The types are `src/lib/c
   - **`part=library`:** the catalog only, no network. Today's matching: a case-insensitive substring of title or
     artist. `ready` lists ready songs first (most played, then by title), then songs still to make (`held` while
     nothing can make songs, D-12); `cant` is its own list; `total` counts before `limit`. A query that matched
-    something is written to `search_log` (lower-cased), and rows over 7 days old go on each write.
+    something is written to `search_log` (lower-cased), except for someone who chose "Don't keep my nights".
+    Rows over 7 days old go on each write and in the daily sweep; Delete me takes the person's rows and their
+    singer rows'.
   - **`part=online`:** the online sources only (`media/online-search.ts`, shared with the old `GET /api/search`).
     `q` needs 3 characters. Each hit is materialised as a `media` row, so it can be added like any song. A hit the
     library part already lists is left out, each title keeps at most 3 versions with a karaoke one first, and

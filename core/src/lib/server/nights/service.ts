@@ -143,6 +143,12 @@ export function sweepGuestNights(app: EncoreApp): void {
 	} catch (err) {
 		console.warn(`[core] guest playlists sweep skipped: ${(err as Error).message}`);
 	}
+	// D-36: search_log keeps 7 days, and its write-time delete runs only when someone searches.
+	try {
+		app.searchLog.sweep(app.now());
+	} catch (err) {
+		console.warn(`[core] search log sweep skipped: ${(err as Error).message}`);
+	}
 	// D-09: a deleted crate is kept only for its Undo; the daily sweep takes those deleted over a day ago.
 	try {
 		app.crates.purgeDeleted(app.now() - 86_400_000);

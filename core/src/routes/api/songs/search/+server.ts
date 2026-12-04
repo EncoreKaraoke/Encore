@@ -19,8 +19,10 @@ export const GET: RequestHandler = (event) =>
 		if (!takeSearch(app, caller.singerId)) return fail(429, 'rate_limited', { 'Retry-After': '1' });
 		if (part === 'library') {
 			const result = searchLibrary(app, q, limit);
-			// A settled query that found something feeds the chips; the library part is the one every query sends.
-			if (result.total > 0) app.searchLog.log(app.activeRoomId, caller.owner, q.toLowerCase(), app.now());
+			// A settled query that found something feeds the chips; the library part is the one every query sends. Not
+			// for someone who chose "Don't keep my nights".
+			const keeps = app.nights.isRecording([caller.owner.singerId, caller.owner.personId]);
+			if (result.total > 0 && keeps) app.searchLog.log(app.activeRoomId, caller.owner, q.toLowerCase(), app.now());
 			return ok(result);
 		}
 		const online = await searchOnlineSongs(app, q, limit);

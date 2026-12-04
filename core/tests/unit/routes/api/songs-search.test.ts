@@ -10,6 +10,9 @@ import { NightLog } from '$lib/server/nights/repository';
 import { Playlists } from '$lib/server/playlists/repository';
 import { Crates } from '$lib/server/crates/repository';
 import { SearchLog } from '$lib/server/songs/search-log';
+import { PresenceTracker } from '$lib/server/realtime/presence';
+import { forgetPerson, keepSinger } from '$lib/server/people/keep';
+import { sweepGuestNights } from '$lib/server/nights/service';
 import { playlistItems } from '$lib/server/db/schema';
 import type { MediaResolver, SearchResult as Hit } from '$lib/server/media/resolver';
 import { GET as search } from '$routes/api/songs/search/+server';
@@ -52,6 +55,8 @@ function installApp(songs: Media[] = []) {
 		playlists: new Playlists(db),
 		crates: new Crates(db),
 		searchLog: new SearchLog(db),
+		presence: new PresenceTracker(),
+		releaseSinger: (_id: string) => {},
 		mediaById: new Map(songs.map((m) => [m.id, m])),
 		pendingDeletes: new Set<string>(),
 		state: { entries },
@@ -159,6 +164,37 @@ test('D-36: the door shows my recent queries and the room’s shared ones; a que
 		tonight: ['queen']
 	});
 	expect((await json(await find(maya, ''))).data).toEqual({ part: 'suggest', recent: ['queen'], tonight: ['queen'] });
+});
+
+test('D-36: Delete me takes the person’s logged searches, by person and by each singer row of theirs', async () => {
+	const app = installApp([media('m1', 'Halo'), media('m2', 'Dancing Queen')]);
+	const theo = joined(app, 'Theo');
+	const maya = joined(app, 'Maya');
+	await find(theo, 'halo');
+	const { person } = keepSinger(app as never, app.singers.byId(theo.id)!);
+	// A later night under the kept person logs by person; the first night's row is the singer's alone.
+	app.searchLog.log(app.activeRoomId, { singerId: 'other-night', personId: person.id }, 'queen', app.now());
+	await find(maya, 'queen');
+	forgetPerson(app as never, person.id);
+	expect(app.searchLog.recent({ singerId: theo.id, personId: person.id })).toEqual([]);
+	expect(app.searchLog.recent({ singerId: maya.id, personId: null })).toEqual(['queen']);
+});
+
+test('D-36: someone who chose not to keep their nights has no searches logged', async () => {
+	const app = installApp([media('m1', 'Halo')]);
+	const theo = joined(app, 'Theo');
+	app.nights.setRecording([theo.id], false, T0);
+	await find(theo, 'halo');
+	expect((await json(await find(theo, ''))).data).toMatchObject({ recent: [] });
+});
+
+test('D-36: the daily sweep deletes week-old searches even when nobody searches', async () => {
+	const app = installApp([media('m1', 'Halo')]);
+	const theo = joined(app, 'Theo');
+	await find(theo, 'halo');
+	app.clock += 7 * 86_400_000 + 1;
+	sweepGuestNights(app as never);
+	expect(app.searchLog.recent({ singerId: theo.id, personId: null })).toEqual([]);
 });
 
 test('D-36: part=online materialises new hits as prep, leaves library matches out, keeps 3 versions per title', async () => {
