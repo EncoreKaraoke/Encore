@@ -20,6 +20,9 @@ test('#2587: a fixture load reaches an open new TV as its TvSnapshot', async ({ 
 	await expect(root).toHaveAttribute('data-screen', 'T-01');
 	await room.load('doors', 'T-01/waiting');
 	await expect(root).toHaveAttribute('data-scene', 'waiting');
+	// The real room's next deltas (a few seconds in) resync the TV, and it is sent the fixture again.
+	await tv.page.waitForTimeout(7_000);
+	await expect(root).toHaveAttribute('data-scene', 'waiting');
 	await room.load('doors', 'T-01/expired');
 	await expect(root).toHaveAttribute('data-scene', 'attract');
 	await expect(tv.page.locator('[data-tv-code]')).toHaveText('FERN17');
