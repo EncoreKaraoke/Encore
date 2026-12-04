@@ -5,14 +5,17 @@
 	import TabBar, { type TabBarProps } from '$lib/client/nav/TabBar.svelte';
 	import NowPill, { type NowPillProps } from './NowPill.svelte';
 
-	type Props = NowPillProps & {
+	type Props = {
 		tab: TabBarProps['current'];
+		/** shortcut: the (client) layout mounts the bar with the tab bar only (G-19) until G-18 wires the pill from the
+		 *  store and passes it here. */
+		pill?: NowPillProps;
 		/** Writes --dock-h. One bar per page does; the gallery's other states don't. */
 		dock?: boolean;
 		/** Only fields inside this raise the keyboard; unset, any field on the page does. The gallery sets it. */
 		fieldsIn?: HTMLElement;
 	};
-	let { tab, dock = true, fieldsIn, ...pillProps }: Props = $props();
+	let { tab, pill, dock = true, fieldsIn }: Props = $props();
 
 	let bar: HTMLDivElement | undefined = $state();
 	let focused = $state(false);
@@ -22,7 +25,8 @@
 	const keyboardUp = $derived(
 		dock && (focused || squeezed) && (layout.pointer === 'coarse' || layout.size === 'phone')
 	);
-	const tabs = $derived(pillProps.me.kind !== 'singing');
+	// G-19 §5: while you sing the pill shows alone.
+	const tabs = $derived(pill?.me.kind !== 'singing');
 
 	const FIELD = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
 	const isField = (el: EventTarget | null) =>
@@ -82,7 +86,7 @@
 	data-dock={dock || undefined}
 	data-keyboard={keyboardUp || undefined}
 >
-	<NowPill {...pillProps} />
+	{#if pill}<NowPill {...pill} />{/if}
 	{#if tabs}<TabBar current={tab} />{/if}
 </div>
 

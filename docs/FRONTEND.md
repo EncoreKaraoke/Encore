@@ -2322,6 +2322,23 @@ flow above the page, the same words everywhere (ENC-PROB-201).
   while the socket still applies the fixture's snapshot; nothing queued replays. Probes use `context.setOffline`.
 - shortcut: the slot sits above every page; each screen's switch PR moves it under its own title row (S-01 §3).
 
+### App navigation (G-19)
+
+The `(client)` layout docks the Now bar at the bottom (`data-region="nowbar"`) with the tab bar under it:
+Discover `/`, Playlists `/playlists`, You `/you` (`nav[aria-label="Main"]`, `data-region="nav"`). `(moment)` pages have
+none (ENC-NOW-119).
+
+- **Which tab is lit** (`currentPlace`, `src/lib/client/nav/place.ts`): from the base page, never an overlay's URL.
+  Under a shallow sheet or the drawer the URL is the overlay's (`/line`, `/song/…`), so the still-mounted route
+  (`page.route.id`) names the place. `/room/*` is You's, `/save/*` Playlists', the rest Discover's.
+- **A tap** goes through `goToPlace` (`history.svelte.ts`): with a sheet or the drawer open its shallow entry is
+  replaced, so Back returns to the page beneath and never re-opens it; on the same path it does nothing. Focus then
+  moves to the new page's heading (`focusPageHeading`, `shell/focus.ts`, which S-01 shares).
+- **Hidden** while an on-screen keyboard is up (NowBar's own rule, `--dock-h` 0), while you sing (the pill alone),
+  and under the drawer on phone and tablet, which covers it. The page ends at `--dock-h`.
+- shortcut: until G-18 the bar has no pill (`NowBar`'s `pill` is optional); the wide rail is phase 5; `/playlists` and
+  `/you` are stand-ins for G-12 and G-29, and Discover's `/` is the old phone until G-05's switch PR.
+
 ### C8 buttons on new screens
 
 A new screen's root calls `useEncUi()` (`src/lib/design/ui.ts`), and `ui/button` then renders its Encore set
