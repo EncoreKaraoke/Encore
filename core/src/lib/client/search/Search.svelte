@@ -5,7 +5,7 @@
   A row's body opens G-10's sheet. A query settled on a banned top row opens the banned-song popup once (D-49, §12).
   shortcut: the wide layout is phase 5. -->
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { browser } from '$app/environment';
 	import { afterNavigate, goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -63,7 +63,7 @@
 	// after it), or at once on Enter or from the URL. Once per query; the banned row then leaves this query's results.
 	const SHAME_AFTER_MS = 600 - 150;
 	const shame = new QueryShame();
-	let settled = $state(value);
+	let settled = $state(untrack(() => value));
 	let shameTimer: ReturnType<typeof setTimeout> | undefined;
 	let hidden = $state<{ q: string; id: string } | null>(null);
 	const field = () => root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input') ?? null;
