@@ -430,3 +430,33 @@ for (const [code, state, role] of [
 		expect(sockets).toHaveLength(2);
 	});
 }
+
+// Each channel's terminal codes are its own: a code meant for the other channel is an ordinary drop.
+for (const [code, role] of [
+	[TV_FULL_CLOSE_CODE, 'phone'],
+	[TV_REMOVED_CLOSE_CODE, 'phone'],
+	[LEFT_CLOSE_CODE, 'tv']
+] as const) {
+	test(`a ${role} that receives close ${code} reconnects`, () => {
+		const store = new PartyStore();
+		const c = clock();
+		const sockets: FakeSocket[] = [];
+		const client = new PartyClient({
+			role,
+			store,
+			connect: (u) => (sockets.push(new FakeSocket(u)), sockets.at(-1)!),
+			bindLifecycle: false,
+			isVisible: () => true,
+			random: () => 0.5,
+			setTimeoutFn: c.set,
+			clearTimeoutFn: c.clear
+		});
+		client.open();
+		sockets[0]!.open();
+		sockets[0]!.drop(code);
+		expect(store.connection).toBe('reconnecting');
+		c.advance(BACKOFF_MS[0]!);
+		expect(sockets).toHaveLength(2);
+		client.close();
+	});
+}

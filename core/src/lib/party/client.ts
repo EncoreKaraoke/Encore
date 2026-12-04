@@ -63,11 +63,11 @@ const passThrough = (apply: (batch: Delta[]) => void): Coalescer => ({ push: (d)
 
 const hasDocument = () => typeof document !== 'undefined';
 
-/** Close codes that end the socket for good, and the state each leaves (#2265). */
-const TERMINAL: Partial<Record<number, Connection>> = {
-	[LEFT_CLOSE_CODE]: 'left',
-	[TV_REMOVED_CLOSE_CODE]: 'removed',
-	[TV_FULL_CLOSE_CODE]: 'full'
+/** Close codes that end the socket for good on each channel, and the state each leaves (#2265). Any other code
+ *  reconnects. */
+const TERMINAL: Record<PartyClientOptions['role'], Partial<Record<number, Connection>>> = {
+	phone: { [LEFT_CLOSE_CODE]: 'left' },
+	tv: { [TV_REMOVED_CLOSE_CODE]: 'removed', [TV_FULL_CLOSE_CODE]: 'full' }
 };
 
 export class PartyClient {
@@ -172,7 +172,7 @@ export class PartyClient {
 				this.#discard();
 				return this.#dial();
 			}
-			const terminal = ev?.code === undefined ? undefined : TERMINAL[ev.code];
+			const terminal = ev?.code === undefined ? undefined : TERMINAL[this.#o.role][ev.code];
 			if (terminal) {
 				// The server ended this socket on purpose: stop, and let the screen say why.
 				this.close();
