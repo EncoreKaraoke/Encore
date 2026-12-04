@@ -1892,8 +1892,8 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
   `bun run db:generate` rebuilds `drizzle/` from it as one `0000_baseline.sql`: pure `CREATE TABLE`, one
   journal entry. No data is preserved, nothing is backfilled. `bun run db:reset` deletes the dev database
   (`$DATA_DIR/encore.sqlite`, default `./data/encore.sqlite`, with its WAL and SHM files) and builds it again
-  from the baseline. It refuses, exiting non-zero and touching nothing, under `NODE_ENV=production` or when
-  given any other path. The fixture database (`ENCORE_FIXTURES=1`, `fixtureDb()`) is an in-memory one on the
+  from the baseline. It refuses, exiting non-zero and touching nothing, under `NODE_ENV=production`, inside
+  the core image (`ENCORE_IMAGE`, which the image sets and nothing else does), or when given any other path. The fixture database (`ENCORE_FIXTURES=1`, `fixtureDb()`) is an in-memory one on the
   same baseline, and its rows insert by column name, so a fixture written for another schema fails at load.
   `tests/unit/server/db/schema-baseline.test.ts` holds all of it: the baseline matches a fresh
   `drizzle-kit generate` of `schema.ts`, a `db:reset` database has exactly the baseline's tables and columns
@@ -1903,7 +1903,8 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
     as usual. A first row whose hash is this baseline's: migrated as usual. Anything else, including tables with
     no migration record, was made from another schema, and boot stops before writing a byte with
     `PreResetDatabaseError`: "This database was made from an older Encore schema, so this version can't open
-    it. Delete the data folder (`<path>`) and start Encore again to begin fresh." `<path>` is the database's
+    it. Delete the data folder (`<path>`) and start Encore again to begin fresh. From a dev checkout, run `bun run db:reset` in core/
+    instead." `<path>` is the database's
     folder; inside a container (`IN_CONTAINER`) that path is the container's, so it names the host side of the
     bind mount instead: the data path `./dev.sh compose` prints (`.encore/data` in the checkout, or
     `$ENCORE_DATA_VOLUME` if it is set).

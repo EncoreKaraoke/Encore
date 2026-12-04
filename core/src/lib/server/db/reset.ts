@@ -7,6 +7,8 @@ import { runMigrations } from './migrate';
 /** Why a reset of `target` is refused, or null when it may go ahead. */
 function resetRefusal(target: string): string | null {
 	if (process.env.NODE_ENV === 'production') return 'NODE_ENV is production';
+	// The image sets DATA_DIR and not NODE_ENV, so its real database would pass as the dev one. Not /.dockerenv: CI runs in a container.
+	if (process.env.ENCORE_IMAGE) return 'running inside the Encore image';
 	if (resolve(target) !== resolve(defaultDbPath())) return `${target} is not the dev database (${defaultDbPath()})`;
 	return null;
 }
