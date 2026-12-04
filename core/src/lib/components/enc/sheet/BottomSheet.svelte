@@ -14,8 +14,11 @@
 		snaps?: readonly number[];
 		/** The current snap's index; bindable. */
 		snap?: number;
-		/** Px shown while a pull-up is under way (C-SHT-05), else null. */
+		/** Px shown while a pull-up is under way (C-SHT-05), else null. Until it commits the sheet is an inert peek:
+		 *  no dialog, no focus trap, no aria-modal (#2308 review). */
 		reveal?: number | null;
+		/** False when a pull-up has just opened it: it is already in place, so it does not rise. */
+		rise?: boolean;
 		/** Makes the grab a close button with this name. */
 		grabLabel?: string;
 		/** While true, Escape, the scrim and the drag do nothing (a Confirm that is working). */
@@ -32,13 +35,15 @@
 		snaps,
 		snap = $bindable(0),
 		reveal = null,
+		rise = true,
 		grabLabel,
 		busy,
 		onOpenAutoFocus,
 		onclose,
 		children,
+		style: callerStyle,
 		...rest
-	}: Props = $props();
+	}: Props & { style?: string } = $props();
 
 	const drag = new SheetDrag(() => !busy && onclose(), {
 		snaps: () => snaps ?? [],
@@ -46,32 +51,52 @@
 		onsettle: (i) => (snap = i)
 	});
 	const behavior = $derived(busy ? 'ignore' : 'close');
-	const style = $derived(
+	const dragStyle = $derived(
 		reveal !== null
 			? `height: ${reveal}px`
 			: snaps
 				? `height: calc(${snaps[snap]} * 100dvh - ${drag.offset}px)`
 				: drag.offset
 					? `transform: translateY(${drag.offset}px)`
-					: undefined
+					: ''
 	);
+	// A caller's style is kept, and the drag's wins over it (the #2298 order).
+	const style = $derived([callerStyle, dragStyle].filter(Boolean).join('; ') || undefined);
 </script>
 
 {#snippet grab()}
 	<span class="handle"></span>
 {/snippet}
 
+{#if reveal !== null && !open}
+	<div class="enc-scrim" data-ui="enc" data-pulled aria-hidden="true"></div>
+	<div
+		class="enc-sheet"
+		data-ui="enc"
+		data-sheet={size}
+		data-pulled
+		data-dragging
+		data-peek
+		aria-hidden="true"
+		inert
+		style={style}
+	>
+		<div class="grab">{@render grab()}</div>
+		{@render children()}
+	</div>
+{/if}
+
 <Dialog.Root bind:open={open} onOpenChange={(o) => !o && onclose()}>
 	<Dialog.Portal>
-		<Dialog.Overlay data-ui="enc" class="enc-scrim" />
+		<Dialog.Overlay data-ui="enc" data-pulled={rise ? undefined : ''} class="enc-scrim" />
 		<Dialog.Content
 			bind:ref={ref}
 			data-ui="enc"
 			data-sheet={size}
 			data-snaps={snaps ? '' : undefined}
 			data-region="sheet"
-			data-dragging={drag.dragging || reveal !== null ? '' : undefined}
-			data-pulled={reveal !== null ? '' : undefined}
+			data-dragging={drag.dragging ? '' : undefined}
+			data-pulled={rise ? undefined : ''}
 			class="enc-sheet"
 			style={style}
 			escapeKeydownBehavior={behavior}
@@ -137,8 +162,10 @@
 	:global(.enc-sheet[data-sheet='tall']) {
 		height: 92dvh;
 	}
-	/* A pull-up already shows the sheet under the finger, so it does not rise again. */
-	:global(.enc-sheet[data-pulled]) {
+	/* A pull-up already shows the sheet under the finger, so neither the peek nor the sheet it becomes rises,
+	   and the peek's scrim does not fade in again either. */
+	:global(.enc-sheet[data-pulled]),
+	:global(.enc-scrim[data-pulled]) {
 		animation: none;
 	}
 	/* Follows the finger 1:1; the spring back or the move to a snap on release is the one ui-length move. */

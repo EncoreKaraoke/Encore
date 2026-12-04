@@ -157,6 +157,51 @@ test('C-SHT-05: a pull-up past 45 % opens the drawer; a short one slides back', 
 	expect(await height(drawer(page))).toBeCloseTo(422, -1);
 });
 
+/** A touch gesture on `el` that moves `dy` px in 10 quick steps, holds still `holdMs`, then lifts (or not). */
+const gesture = (el: Locator, dy: number, holdMs: number, lift: boolean) =>
+	el.evaluate(
+		async (node, [dist, hold, up]) => {
+			const r = node.getBoundingClientRect();
+			const at = (name: string, y: number) =>
+				node.dispatchEvent(new PointerEvent(name, { pointerId: 11, pointerType: 'touch', clientY: y, bubbles: true }));
+			const y0 = r.top + r.height / 2;
+			at('pointerdown', y0);
+			for (let i = 1; i <= 10; i++) {
+				await new Promise((d) => setTimeout(d, 10));
+				at('pointermove', y0 + ((dist as number) * i) / 10);
+			}
+			await new Promise((d) => setTimeout(d, hold as number));
+			if (up) at('pointerup', y0 + (dist as number));
+		},
+		[dy, holdMs, lift] as const
+	);
+
+test('#2308 review: mid pull the drawer is an inert peek, and the dialog mounts only once the pull commits', async ({
+	page
+}) => {
+	await openC1b(page);
+	await gesture(page.locator('[data-pull]'), -260, 0, false);
+	await expect(page.locator('[data-peek]')).toBeVisible();
+	await expect(page.locator('[data-peek]')).toHaveAttribute('aria-hidden', 'true');
+	await expect(page.locator('[role=dialog]')).toHaveCount(0);
+	await page.locator('[data-pull]').dispatchEvent('pointerup', { pointerId: 11, pointerType: 'touch' });
+	await expect(drawer(page)).toBeVisible();
+	await expect(page.locator('[data-peek]')).toHaveCount(0);
+	await expect(drawer(page)).toHaveAttribute('data-pulled', '');
+});
+
+test('#2308 review: a quick drag that pauses before lifting settles by distance, not as a fling', async ({ page }) => {
+	await openC1b(page, { state: 'at-song' });
+	const grab = drawer(page).getByRole('button', { name: en.drawer.closeHandle });
+	await page.waitForTimeout(500);
+	await gesture(grab, -60, 250, true); // fast enough to fling, but held 250 ms
+	await page.waitForTimeout(500);
+	expect(await height(drawer(page))).toBeCloseTo(422, -1);
+	await gesture(grab, -60, 0, true); // the same drag lifted at once does fling up a snap
+	await page.waitForTimeout(500);
+	expect(await height(drawer(page))).toBeCloseTo(743, -1);
+});
+
 test('C-DRW-02, C-SHT-02: the grab closes it; Escape closes it and focus returns to the opener', async ({ page }) => {
 	await openC1b(page);
 	const opener = page.locator('[data-open="at-line"]');
