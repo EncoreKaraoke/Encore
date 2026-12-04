@@ -11,6 +11,7 @@ import { AddressBucket } from '../people/accounts';
 import { readDevice, rotateDevice } from '../people/keep';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/repository';
 import { meViewOf } from '../realtime/room-snapshot';
+import { inviteViews } from '../rooms/handover';
 import { hostNow } from '../rooms/room-gate';
 import type { Room } from '../rooms/repository';
 import { SESSION_COOKIE, type StoredSinger } from './repository';
@@ -143,7 +144,7 @@ function answered(app: EncoreApp): Map<string, Answered> {
 export type Joined = { ok: true; result: JoinResult; token: string } | ({ ok: false } & JoinRefusal);
 
 function meOfSinger(app: EncoreApp, singer: { id: string; displayName: string; slot: Slot; personId?: string | null }) {
-	const me = meViewOf(singer, hostNow(app), app.now());
+	const me = meViewOf(singer, hostNow(app), app.now(), inviteViews(app));
 	return singer.personId ? { ...me, personId: singer.personId, kept: true } : me;
 }
 
