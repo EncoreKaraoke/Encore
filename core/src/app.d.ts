@@ -6,6 +6,8 @@ declare global {
 		interface PageState {
 			/** The Queue sheet is open over this page (#1475): a history entry, so Back closes it. */
 			queueSheet?: boolean;
+			/** A new screen's shallow sheet (01 §6.2, AR-08): which one is open over the page. */
+			sheet?: string;
 		}
 		// interface Platform {}
 	}

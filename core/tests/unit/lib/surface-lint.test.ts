@@ -57,6 +57,18 @@ describe('AR-06 surface imports', () => {
 		expect(ids('src/lib/client/x.ts', "import x from '$lib/party/store.svelte';")).toEqual([]);
 	});
 
+	test('the (client) and (moment) route groups follow the client rule (ENC-SHELL-001)', () => {
+		for (const file of ['src/routes/(client)/+layout.svelte', 'src/routes/(moment)/turn/+page.svelte']) {
+			expect(ids(file, "<script lang='ts'>import x from '$lib/tv/y';</script>"), file).toEqual([
+				'no-restricted-imports:2'
+			]);
+			expect(ids(file, "<script lang='ts'>import x from '$lib/admin/y';</script>"), file).toEqual([
+				'no-restricted-imports:2'
+			]);
+			expect(ids(file, "<script lang='ts'>import x from '$lib/client/shell/session';</script>"), file).toEqual([]);
+		}
+	});
+
 	test('no-restricted-imports is an error in the repo config that bun run lint uses', async () => {
 		const eslint = new ESLint({ cwd: core });
 		const cfg = await eslint.calculateConfigForFile(resolve(core, 'src/lib/tv/x.ts'));

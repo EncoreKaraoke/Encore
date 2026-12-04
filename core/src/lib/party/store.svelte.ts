@@ -319,3 +319,7 @@ export class PartyStore {
 		else this.now = now;
 	}
 }
+
+/** The page's one store (01 §4.1), shared by (client), (moment) and /tv. Only the browser's PartyClient writes it,
+ *  so the server's copy stays empty. */
+export const party = new PartyStore();

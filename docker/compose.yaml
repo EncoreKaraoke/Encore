@@ -60,6 +60,8 @@ services:
       - ENCORE_PUBLIC_ORIGIN=${ENCORE_PUBLIC_ORIGIN:-}
       # Most phones in one party; overrides the admin's setting. 0 = no cap. Unset = the setting (default 20).
       - ENCORE_MAX_PHONES=${ENCORE_MAX_PHONES:-}
+      # 1 serves the redesigned phone screens not switched yet (DL-BLD-58); unset, they answer 404.
+      - ENCORE_PREVIEW_UI=${ENCORE_PREVIEW_UI:-}
       # The room's local time zone (IANA, e.g. America/Chicago): night phases switch on its clock (D-22). Unset = the
       # zone the phones report, and UTC until one has.
       - TZ=${TZ:-}

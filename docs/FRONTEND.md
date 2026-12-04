@@ -2236,6 +2236,23 @@ fixture removed from it takes a guard's subject with it. Frames that exist to be
 (`playing={false}`, an explicit position) because a running demo clock makes two frames incomparable, and
 colour props in it are fixture DATA — a person's chosen accent — never theme tokens.
 
+### Route groups
+
+The redesigned phone screens live in two route groups beside the old `(phone)` one (01 §3, ENC-SHELL-001).
+`(client)` holds the joined phone's pages and `(moment)` the full-screen moments: join, the turn, ended, removed. Both
+layouts mount `src/lib/client/shell/EncShell.svelte`: the `data-ui="enc"` root (DS-13) with `useEncUi()`, the phone
+faces and glows, the night's phase, the S-01 banner's slot, and in `(client)` the Toaster. `connectParty()` opens the
+page's one `PartyClient` over the `party` store (`src/lib/party/store.svelte.ts`). Both groups call it, and the second
+call gets the first client, so moving between them never redials (AR-09). A page loads each sheet with
+`lazySheet(name, () => import(…))` (`lazy-sheet.svelte.ts`), so the sheet's chunk is fetched when its shallow entry
+opens and not with the page (AR-08). The groups' route files follow the client import rule (AR-06): nothing they reach
+is admin or TV code.
+
+**Until each screen's switch PR (DL-BLD-58)**, both groups are in every build but answer 404 unless it is a dev build or
+the box was started with `ENCORE_PREVIEW_UI=1`, read once at start. Old screens keep `/` and `/song/*`, so the groups use
+only URLs the old UI doesn't. `/search` and `/turn` are stand-ins the shell is tested through. Each switch PR replaces its
+stand-in and drops the guard for its routes, and G-05's moves Discover onto `/` when it deletes the old `(phone)` root.
+
 ### The /components/enc gallery (A-03)
 
 The redesign's gallery (DS-25), beside the old one and dev-only the same way. Each component has one section
