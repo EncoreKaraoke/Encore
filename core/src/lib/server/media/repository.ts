@@ -173,9 +173,16 @@ export class MediaRepository {
 	/** The DB is the INDEX and `meta/<id>.json` is authoritative, so every write refreshes the sidecar —
 	 *  fire-and-forget, since it must never delay the in-memory flip the room is waiting on. */
 	upsert(m: Media): void {
+		this.indexRow(m);
+		this.#onPersist?.(m);
+	}
+
+	/** The row alone, no sidecar write: for a song read FROM its sidecar, whose canonicals and tags the boot's browse
+	 *  sync writes. Through `upsert`, 3,000 restored songs each rewrote the sidecar just read, in bursts that held the
+	 *  event loop 0.3–0.5 s at a time (#2614). */
+	indexRow(m: Media): void {
 		const row = toRow(m);
 		this.#db.insert(media).values(row).onConflictDoUpdate({ target: media.id, set: row }).run();
-		this.#onPersist?.(m);
 	}
 
 	/** Row AND tags in ONE transaction, so either both land or neither. The caller MUST unlink the
