@@ -15,7 +15,7 @@ import {
 
 const CORE = join(import.meta.dir, '../../..');
 const stub = (() => {}) as unknown as Component;
-const mod = (id: string, surfaces: ('app' | 'tv')[] = ['app']): SectionModule => ({
+const mod = (id: string, surfaces: ('app' | 'tv' | 'admin')[] = ['app']): SectionModule => ({
 	default: stub,
 	meta: { id, title: id, surfaces }
 });
@@ -54,6 +54,17 @@ test('DS-25, DL-BLD-08: app parts show at 390 / 1280, TV parts only in the 960 Ã
 	}
 	expect(at('tv').map((s) => s.id)).toContain('C11');
 	expect(at('tv').map((s) => s.id)).not.toContain('C8');
+});
+
+test('ENC-ADMA-004: an admin section shows in an app frame only when asked for by id, never in a guest frame', () => {
+	const all = buildSections({ 'a.gallery.svelte': mod('C8'), 'b.gallery.svelte': mod('AdminParts', ['admin']) });
+	const at = (q: Record<string, string>) => sectionsFor(all, parseFrameParams(new URLSearchParams(q))).map((s) => s.id);
+	for (const frame of ['phone', 'wide']) {
+		expect(at({ frame })).toContain('C8');
+		expect(at({ frame })).not.toContain('AdminParts');
+		expect(at({ frame, section: 'AdminParts' })).toEqual(['AdminParts']);
+	}
+	expect(at({ frame: 'tv', section: 'AdminParts' })).toEqual([]);
 });
 
 test('DS-25: the frame query round-trips every toggle, and unknown values fall back', () => {

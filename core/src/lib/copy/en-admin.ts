@@ -134,6 +134,13 @@ export const t = {
 				ms: (m: number, s: number) => `${m} min ${s} s`,
 				hm: (h: number, m: number) => `${h} h ${m} min`,
 				none: '–'
+			},
+			// admin.js:45-51
+			ago: {
+				now: 'just now',
+				min: (n: number) => `${n} min ago`,
+				hours: (h: number, m: number) => (m ? `${h} h ${m} min ago` : `${h} h ago`),
+				days: (d: number) => (d === 1 ? '1 day ago' : `${d} days ago`)
 			}
 		},
 		// A-23 §8: the words the metrics parts use (ENC-ADMA-004); A-23's own PR adds the screen's keys.
@@ -147,6 +154,39 @@ export const t = {
 				day: (d: string, a: number, b: number) => `${d}: ${a} made, ${b} not`
 			},
 			spark: { open: 'Open the chart' }
+		},
+		// 00-shell §6: the shared admin parts (src/lib/admin/parts/).
+		parts: {
+			needsYou: { ok: 'Ready', warn: 'Check', no: 'Not ready', info: 'New' },
+			errorLine: { more: 'Show the whole error' },
+			device: { gpu: 'GPU', cpu: 'CPU' },
+			// A-11 §3: the phone's Songs tab switcher.
+			songsSwitch: { label: 'Songs', library: 'Library', metrics: 'Processing' }
+		},
+		// A-07 §9, the parts WorkerRow renders.
+		workers: {
+			machine: (host: string, cpus: number | null, memGb: number | null, gpu?: string, vramGb?: number) =>
+				[
+					host,
+					cpus === null ? null : `${cpus} cores`,
+					memGb === null ? null : `${memGb} GB`,
+					gpu ? `${gpu}${vramGb ? `, ${vramGb} GB` : ''}` : 'no GPU'
+				]
+					.filter(Boolean)
+					.join(' · '),
+			status: {
+				working: 'Working',
+				idle: 'Idle',
+				offline: (ago: string) => `Offline · last seen ${ago}`,
+				missing: 'Has a problem: model missing',
+				problem: (p: string) => `Has a problem: ${p}`
+			},
+			now: (what: string, title: string, pct: number | null) =>
+				`Now: ${what} ${title}${pct === null ? '' : ` · ${pct}%`}`,
+			job: { fetch: 'Download', stems: 'Stems', align: 'Lyrics' },
+			jobOff: (job: string) => `${job} off`,
+			jobWhenBack: (job: string) => `${job} · when back`,
+			badge: { missing: "Can't run its model", changed: (n: number) => `${n} changed from default` }
 		},
 		// A-05 §8. The {code} and {b} parts are split out, so the page sets them in <code> and <b>.
 		keyHelp: {
