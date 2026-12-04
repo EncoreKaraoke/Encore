@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "0877104a-9037-48e1-baef-3da71b3c3ef7",
+  "id": "31126037-4318-435c-a36e-fba84030fa22",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -2311,6 +2311,27 @@
         },
         "phase_since": {
           "name": "phase_since",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "featured_crate_id": {
+          "name": "featured_crate_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "featured_by": {
+          "name": "featured_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "featured_at": {
+          "name": "featured_at",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

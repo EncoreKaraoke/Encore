@@ -43,6 +43,8 @@ export interface RoomFacts {
 	host?: HostState | null;
 	/** The night phase (D-22, `realtime/phases.ts`); absent reads as a cold room's default. */
 	phase?: PhaseView;
+	/** The featured crate (D-09); absent is none. */
+	featuredCrateId?: string | null;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -111,7 +113,7 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		cap: facts.cap ?? 20,
 		boxWarnings: [],
 		checks: [],
-		featuredCrateId: null,
+		featuredCrateId: facts.featuredCrateId ?? null,
 		cratesRev: 0,
 		screens: [],
 		// shortcut: Start the party is D-39 (ENC-API-139); a room plays as soon as it has a song today.

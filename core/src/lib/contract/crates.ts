@@ -1,5 +1,5 @@
 // 03 D-09's crate shapes on the wire. `?all=1`, `add-many`, spending an item `undo` and `cratesRev` are D-42's
-// (ENC-API-142); featuring is ENC-API-046's.
+// (ENC-API-142).
 import type { PersonRef } from './roles';
 import type { Phase, Song } from './state';
 

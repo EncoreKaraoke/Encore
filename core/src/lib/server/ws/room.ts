@@ -22,6 +22,7 @@ import { buildRoomSnapshot, type Sync } from '../realtime/room-snapshot';
 import { broadcastTopicFor, subscribeTopicFor, tvTopicFor } from '../realtime/room-scope';
 import { SingerSockets } from '../realtime/singer-sockets';
 import { phoneCap } from '../singers/join';
+import { featureForPhase } from '../crates/featured';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { typedOrigin } from '../public-origin';
 import { buildTvSnapshot, stageMediaOf } from '../tv/tv-snapshot';
@@ -89,7 +90,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			sungTonight: (id) => app.nights.finishedBy(id, () => app.singers.byId(id)?.personId ?? null),
 			cap: phoneCap(app),
 			host: hostNow(app),
-			phase: app.phases.view()
+			phase: app.phases.view(),
+			featuredCrateId: app.rooms.featured(app.activeRoomId).crateId
 		});
 	}
 
@@ -247,6 +249,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  as an `event`, to the one person it asks. */
 	function phaseChanged(step: PhaseStep, by?: PersonRef): void {
 		if (!step.changed) return;
+		// A phase start features its linked crate (D-09), in the same room.patch, unless one is featured by hand.
+		if (step.switched) featureForPhase(app, step.switched);
 		const at = new Date(app.now()).toISOString();
 		roomChanged(...(step.switched && by ? [{ key: 'notice.phase' as const, by, what: step.switched, at }] : []));
 		const ask = step.prompt;

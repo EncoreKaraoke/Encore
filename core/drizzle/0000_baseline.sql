@@ -354,7 +354,10 @@ CREATE TABLE `rooms` (
 	`phase` text DEFAULT 'peak' NOT NULL,
 	`phase_mode` text DEFAULT 'auto' NOT NULL,
 	`last_call` integer DEFAULT false NOT NULL,
-	`phase_since` integer
+	`phase_since` integer,
+	`featured_crate_id` text,
+	`featured_by` text,
+	`featured_at` integer
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `rooms_code_idx` ON `rooms` (`code`);--> statement-breakpoint

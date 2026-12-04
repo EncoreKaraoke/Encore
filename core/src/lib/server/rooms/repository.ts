@@ -266,6 +266,24 @@ export class RoomRepository {
 			.where(who ? and(pending, who) : pending)
 			.run();
 	}
+
+	/** The featured crate (D-09): its id, and the singer who featured it by hand (null: the phase did). */
+	featured(id: string): { crateId: string | null; by: string | null } {
+		const row = this.#db
+			.select({ crateId: rooms.featuredCrateId, by: rooms.featuredBy })
+			.from(rooms)
+			.where(eq(rooms.id, id))
+			.all()[0];
+		return { crateId: row?.crateId ?? null, by: row?.crateId ? (row.by ?? null) : null };
+	}
+
+	setFeatured(id: string, crateId: string | null, by: string | null, now: number): void {
+		this.#db
+			.update(rooms)
+			.set({ featuredCrateId: crateId, featuredBy: crateId ? by : null, featuredAt: crateId ? now : null })
+			.where(eq(rooms.id, id))
+			.run();
+	}
 }
 
 export interface StoredPhase {
