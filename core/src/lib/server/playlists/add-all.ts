@@ -4,6 +4,7 @@ import { PROCESSES_UNCAPPED, isWaiting, ulid, type AddAllReport, type Media, typ
 import { serverHub, type EncoreApp } from '../app';
 import { countInFlightProcesses, maxProcessesPerSinger, processState } from '../jobs/process';
 import { handleQueueCommand } from '../realtime/hub';
+import { bansOf } from '../banned';
 import type { PlaylistRow } from './repository';
 import { library, origin } from './service';
 
@@ -37,7 +38,8 @@ function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
 	const seen = new Set<string>();
 	for (const item of app.playlists.itemsOf([row.id])) {
 		const media: Media | undefined = lib.get(origin(item.mediaRefSource, item.mediaRef));
-		if (!media) {
+		// A song that left the library, or a banned one (D-49): the line would refuse it, so it is counted, not tried.
+		if (!media || bansOf(app).shameOf(media)) {
 			report.cantMake++;
 			continue;
 		}

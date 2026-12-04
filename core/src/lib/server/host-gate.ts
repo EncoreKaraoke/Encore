@@ -42,14 +42,19 @@ export function adminVia(cookies: Pick<Cookies, 'get'>): 'key' | 'login' | null 
 	return isHost(cookies) ? 'login' : null;
 }
 
-/** D-03's 401 for `/api/admin/*`, clearing a leftover `encore_host` (never read) so it does not linger. */
-export function adminRefused(cookies: Pick<Cookies, 'get'>): Response {
+/** The admin routes whose own errors (D-49) answer a joined guest or host `403 admin_only`.
+ *  shortcut: every other admin route keeps the 401 until D-46 gives each its own codes. */
+const ADMIN_ONLY_ROUTES = /^\/api\/admin\/(banned-songs|shame-phrases)(\/|$)/;
+
+/** D-03's refusal for `/api/admin/*`, clearing a leftover `encore_host` (never read) so it does not linger. */
+export function adminRefused(cookies: Pick<Cookies, 'get'>, routeId?: string | null): Response {
 	const headers = new Headers({ 'content-type': 'application/json' });
 	if (cookies.get(OLD_HOST_COOKIE) !== undefined)
 		headers.append('set-cookie', `${OLD_HOST_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict`);
 	// 03 §1.3: a missing admin session is 401 `not_joined` (the client sends it to A-04); `admin_only` is the 403.
-	const body: ApiError = { ok: false, code: 'not_joined', retryable: false };
-	return new Response(JSON.stringify(body), { status: 401, headers });
+	const guest = ADMIN_ONLY_ROUTES.test(routeId ?? '') && !!getApp().singers.bySessionToken(cookies.get(SESSION_COOKIE));
+	const body: ApiError = { ok: false, code: guest ? 'admin_only' : 'not_joined', retryable: false };
+	return new Response(JSON.stringify(body), { status: guest ? 403 : 401, headers });
 }
 
 /** An `ApiError` reply (03 §1.3) for the `/api/admin/*` handlers. */
@@ -81,8 +86,8 @@ export function needsAdmin(routeId: string | null, method: string): boolean {
 }
 
 /** Every `/api/admin/*` handler's own check, behind the hooks prefix rule: null when admin, else the 401. */
-export function requireAdmin(cookies: Pick<Cookies, 'get'>): Response | null {
-	return isHost(cookies) ? null : adminRefused(cookies);
+export function requireAdmin(cookies: Pick<Cookies, 'get'>, routeId?: string | null): Response | null {
+	return isHost(cookies) ? null : adminRefused(cookies, routeId);
 }
 
 /** For a host-only PAGE load: anyone else goes to /host, which says how to unlock, and comes back after. */

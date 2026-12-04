@@ -7,7 +7,7 @@ import type { RoomOp } from '../../contract/ops';
 import { notYetTarget } from '../../on-deck';
 import { storedOrder } from '../../contract/queue/rotation';
 import { isEntryReady, reseq } from '../rotation';
-import { FAILED_TURN, handleQueueCommand, orderingOf, rejectCodeOf, type HubDeps } from './hub';
+import { FAILED_TURN, bannedShameOf, handleQueueCommand, orderingOf, rejectCodeOf, type HubDeps } from './hub';
 import { inIntro, introLater, playSwapped } from './player';
 import { turnRight, turnRole } from './duet-op';
 import { STEP_OUT_ON_STAGE } from './turn-moment-op';
@@ -195,5 +195,8 @@ export function runLineCmd(
 	if (refused.reason === FAILED_TURN) return { ok: false, code: 'bad_request', detail: { reason: 'failed_turn' } };
 	// D-37: End song, not step out, is the way out of a song on stage, and the reject says why.
 	if (refused.reason === STEP_OUT_ON_STAGE) return { ok: false, code: 'forbidden', detail: { reason: 'on-stage' } };
+	// D-49: which card the phone that tried shows. Answered to this socket only: nothing else is said or logged.
+	const shame = bannedShameOf(refused.reason);
+	if (shame) return { ok: false, code: 'song_banned', detail: { shame } };
 	return { ok: false, code: rejectCodeOf(refused.reason) };
 }

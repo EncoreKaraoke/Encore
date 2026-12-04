@@ -29,6 +29,12 @@ const EXPECTED = [
 	'isBoxCheck',
 	'isCheckId',
 	'isHardCheck',
+	// D-49's banned songs (contract/banned.ts).
+	'BANNED_SONGS_MAX',
+	'BUILTIN_BAN',
+	'DEFAULT_SHAME_PHRASES',
+	'SHAME_PHRASE_MAX',
+	'SHAME_PHRASES_MAX',
 	'ASR_COMPUTE_TYPES',
 	'ASR_MODELS',
 	'ATTEMPT_OUTCOMES',

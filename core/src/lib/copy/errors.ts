@@ -34,7 +34,9 @@ const ERROR_COPY: Record<ClientErrorCode, (d: Detail, nameOf: NameOf) => string>
 	not_yours: () => en.state.couldntSave,
 	host_taken: () => en.state.couldntSave,
 	invite_expired: () => en.state.couldntSave,
-	model_missing: () => en.state.couldntSave
+	model_missing: () => en.state.couldntSave,
+	// D-49: the phone shows the shame popup, never this line. shortcut: until G-06 ships it, a refused Add reads as this.
+	song_banned: () => en.state.couldntSaveShort
 };
 
 export function errorCopy(err: ApiError | NetworkError, nameOf: NameOf = () => undefined): string {

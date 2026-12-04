@@ -314,7 +314,11 @@ export const globalSettings = sqliteTable('global_settings', {
 	// D-18: most phones in one party, 0 = no cap; `ENCORE_MAX_PHONES` overrides it.
 	maxPhones: integer('max_phones').notNull().default(20),
 	// Proposal 31's "Save music videos": off, so nobody stores video they didn't ask for. Its switch and the worker's read land in PR 4.
-	saveMusicVideos: integer('save_music_videos', { mode: 'boolean' }).notNull().default(false)
+	saveMusicVideos: integer('save_music_videos', { mode: 'boolean' }).notNull().default(false),
+	// D-49: JSON `BannedSong[]`, the admin's bans only (the built-in one is a constant); null = [].
+	bannedSongs: text('banned_songs'),
+	// D-49: JSON `string[]`, the headline pool; null = DEFAULT_SHAME_PHRASES.
+	shamePhrases: text('shame_phrases')
 });
 
 // Keyed by room, so multi-room is a row rather than a migration. The quality ceiling moved to `model_profile` (D-31).

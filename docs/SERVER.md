@@ -2017,12 +2017,51 @@ nobody joined to the room on now gets `401 not_joined`. The types are `src/lib/c
   it, by the song's origin), and for a song that can't be made three ready alternatives from its crate, else from the
   room-loves shelf (fewer than 3 and the field is left out). `404 not_found` for no such song.
 - **`GET /api/room/surprise?not=`** (G-11): one ready song, uniformly at random, not on stage, not in the line, not
-  sung tonight and not `not`. Fewer than 3 qualifying is `404 not_found`. `seed` makes the pick repeatable for the
+  sung tonight, not banned (D-49) and not `not`. Fewer than 3 qualifying is `404 not_found`. `seed` makes the pick repeatable for the
   parity suite, and is `400` unless `ENCORE_FIXTURES=1` and the caller is on loopback (as the fixture route).
 - **The surprise op is `turn.surprise`** (DL-BLD-33): the old queue op `surprise` is renamed in place in the one
   reducer, the hub's gate and the old store.
-- **Not yet:** banned songs (D-49) are not left out of Surprise, the query `duets` matches no song until lyrics carry
-  duet parts, and there is no `503 starting` (nothing marks the box as still starting).
+- **Not yet:** the query `duets` matches no song until lyrics carry duet parts, and there is no `503 starting`
+  (nothing marks the box as still starting).
+
+### Banned songs
+
+03 D-49 (ENC-API-153). A banned song can't be queued from anywhere, and the phone that tried shows a light-hearted
+popup (G-06 §12). **Sweet Caroline · Neil Diamond is built in** (`BUILTIN_BAN`): a constant, never stored, so no
+write, reset or bad JSON can remove it. The admin keeps the rest of the list and the headline pool (A-26). Types and
+limits are `src/lib/contract/banned.ts`, the list `src/lib/server/banned.ts`, the endpoints
+`src/lib/server/banned-http.ts`.
+
+- **One matcher, on the server.** `banKey(title, artist)` normalizes each side: NFKD with the marks stripped and
+  lower-cased; a trailing `(…live…)` / `[…live…]` and ` - …remaster…` off the title; `feat.`, `ft.` or `featuring`
+  and everything after it off both; every other character a space. So a live take, a remaster or a featured credit
+  is the same song, and the same title by another artist is not ("Caroline" by Status Quo is allowed). A song matches
+  on its raw title and artist or on its canonical ones. The search text is never matched.
+- **Stored** on the `global_settings` row, edited in place: `banned_songs` (JSON `BannedSong[]`, the admin's bans,
+  `null` = none) and `shame_phrases` (JSON `string[]`, `null` = the 8 defaults). Bad JSON in `banned_songs` is
+  logged once and read as no bans; the built-in one still holds.
+- **Search marks, never filters.** `part=library` and `part=online` (and song detail) give a banned `Song`
+  `banned: true` and `shame: 'builtin' | 'custom'`, where it would be anyway: order and `total` don't change.
+- **Queueing is refused everywhere** by one guard in the hub, `assertNotBanned`: a NEW `line.add` (search, shelves,
+  crates, the song sheet, playlists, an offline replay) and a `line.swap` TO a banned song reject `song_banned` with
+  `detail.shame`. A swap away from one, or a Try again of the same song, is allowed, and a turn already in the line
+  when its song is banned stays. Add all counts a banned song in `cantMake` and adds the rest. Surprise never picks one.
+- **Private.** The refusal goes to the asking socket only: no notice, no event, no TV delta, no admin Needs-you item,
+  and no log line.
+- **Admin endpoints**, each also checked in its handler behind the hooks' prefix rule. A joined guest or the room's
+  host gets `403 admin_only`, nobody joined `401 not_joined` (other admin routes keep the 401 until D-46).
+  - `GET /api/admin/banned-songs`: `BannedSongsAdmin`, the built-in row first, the admin's bans newest first, the pool.
+  - `POST` `{ mediaId }` or `{ title, artist }`: `bad_request` for neither or an empty side, `not_found` for an
+    unknown song, `duplicate` for a ban already there (`detail.builtin` for Sweet Caroline), `bad_request`
+    (`detail.max`) past 200.
+  - `DELETE …/{key}`: the removed row, so Undo can post it again; `403 forbidden` for the built-in key, `404` for a
+    key that isn't banned.
+  - `PUT /api/admin/shame-phrases` `{ phrases }`: trimmed, empty and duplicate lines dropped; 1 to 50 lines of at
+    most 60 characters, else `bad_request` (`detail.index` for a long line). `POST …/reset`: the 8 defaults.
+  - Every write bumps `rev`; nothing is broadcast. A failed write is `500 internal`.
+- **`GET /api/songs/shame-phrases`**: the pool, joined only, for a custom ban's popup.
+- shortcut: the ban set is matched in memory per request; move to an indexed table only if a box ever needs more
+  than 200 bans.
 
 ### Signed tokens
 
