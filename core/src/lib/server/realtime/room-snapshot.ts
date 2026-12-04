@@ -47,6 +47,8 @@ export type Sync = Extract<ServerEvent, { type: 'queue:sync' }>;
 export interface RoomFacts {
 	roomId: string;
 	code: string;
+	/** Tonight's night (D-20, `NightLog.nightOf`); '' when not given. */
+	nightId?: string;
 	/** The socket's singer; undefined for a TV or a spectator. */
 	viewer: string | undefined;
 	/** The room's TV seat, as phones read it (`TvSeats.status`). */
@@ -117,6 +119,7 @@ function hostFor(facts: RoomFacts): HostState | null {
 function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 	return {
 		id: facts.roomId,
+		nightId: facts.nightId ?? '',
 		code: facts.code,
 		// shortcut: rooms have no name yet (ENC-API-133/135 add `rooms.name`).
 		name: '',

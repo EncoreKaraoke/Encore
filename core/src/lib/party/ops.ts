@@ -26,9 +26,10 @@ export interface Sender {
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** An own op kept on this phone while offline: a socket command, or a playlist write over HTTP. `roomId` is the room
- *  it was made in: it replays only there, so an Add left from an earlier night never lands in the next room. */
-export type QueuedOp = { opId: OpId; roomId: string } & (
+/** An own op kept on this phone while offline: a socket command, or a playlist write over HTTP. `nightId` is the night
+ *  it was made in (`RoomView.nightId`, D-20): it replays only then, so an Add left from an earlier night never lands in
+ *  the next one, though a box keeps one room for good. */
+export type QueuedOp = { opId: OpId; nightId: string } & (
 	{ kind: 'cmd'; op: RoomOp } | { kind: 'http'; method: 'PUT' | 'PATCH'; path: string; body: unknown }
 );
 type HttpOp = Extract<QueuedOp, { kind: 'http' }>;
@@ -76,10 +77,10 @@ export class OpQueue {
 	run(op: RoomOp, o: RunOptions = {}): OpId | null {
 		const opId = this.#newId();
 		if (!this.online) {
-			const roomId = this.#roomId();
-			if (!roomId || !this.#ownQueueable(op)) return null;
+			const nightId = this.#nightId();
+			if (!nightId || !this.#ownQueueable(op)) return null;
 			o.apply?.();
-			this.#enqueue({ kind: 'cmd', opId, roomId, op });
+			this.#enqueue({ kind: 'cmd', opId, nightId, op });
 			this.#sink.saved(en.line.offlineMine);
 			return opId;
 		}
@@ -93,16 +94,16 @@ export class OpQueue {
 	 *  or was queued. */
 	async write(method: 'PUT' | 'PATCH', path: string, body: unknown, o: RunOptions = {}): Promise<boolean> {
 		const opId = this.#newId();
-		const roomId = this.#roomId();
-		// Offline with no room known yet: nothing to scope it to, so it isn't kept (its control is disabled then).
-		if (!this.online && !roomId) return false;
+		const nightId = this.#nightId();
+		// Offline with no night known yet: nothing to scope it to, so it isn't kept (its control is disabled then).
+		if (!this.online && !nightId) return false;
 		const rollback = o.apply?.() ?? (() => {});
 		if (!this.online) {
-			this.#enqueue({ kind: 'http', opId, roomId: roomId!, method, path, body });
+			this.#enqueue({ kind: 'http', opId, nightId: nightId!, method, path, body });
 			this.#sink.saved(en.line.offlineMine);
 			return true;
 		}
-		const res = await this.#http({ kind: 'http', opId, roomId: roomId ?? '', method, path, body });
+		const res = await this.#http({ kind: 'http', opId, nightId: nightId ?? '', method, path, body });
 		if (res.ok) return true;
 		rollback();
 		this.#sink.fail(this.#copy(res.code));
@@ -148,16 +149,16 @@ export class OpQueue {
 	}
 
 	/** After the reconnect's snapshot (PartyClient `onSnapshot`): the queue in order, one op at a time, each with its
-	 *  own opId. Ops made in another room are dropped first. One pass at a time: a snapshot during a pass starts
+	 *  own opId. Ops made on another night are dropped first. One pass at a time: a snapshot during a pass starts
 	 *  none. A network failure stops the pass and keeps that op and the rest for the next snapshot. */
 	async replay(): Promise<void> {
 		if (this.#replaying) return;
 		this.#replaying = true;
 		try {
-			const roomId = this.#roomId();
-			if (!roomId) return;
+			const nightId = this.#nightId();
+			if (!nightId) return;
 			const all = this.#queued();
-			const here = all.filter((q) => q.roomId === roomId);
+			const here = all.filter((q) => q.nightId === nightId);
 			if (here.length !== all.length) this.#save(here);
 			for (const q of here) {
 				if (q.kind === 'cmd') {
@@ -213,8 +214,8 @@ export class OpQueue {
 		return false;
 	}
 
-	#roomId(): string | null {
-		return this.#store.room?.id ?? null;
+	#nightId(): string | null {
+		return this.#store.room?.nightId || null;
 	}
 
 	async #http(q: HttpOp) {

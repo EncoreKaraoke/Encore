@@ -88,6 +88,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const seen = redactFor(sync, state.entries, viewer, app.mediaById, holds)[0] as Sync;
 		return buildRoomSnapshot(seen, state.playback, {
 			roomId: app.activeRoomId,
+			nightId: app.nights.nightOf(app.activeRoomId, app.now()),
 			code: app.rooms.byId(app.activeRoomId)?.code ?? '',
 			viewer,
 			tvStatus: tv.status(),

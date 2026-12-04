@@ -13,7 +13,7 @@ const { OpQueue, QUEUE_KEY } = await import('$lib/party/ops');
 function harness(connection: 'online' | 'reconnecting' = 'online') {
 	const store = new PartyStore();
 	store.connection = connection;
-	store.room = { id: 'r1', host: null } as never;
+	store.room = { id: 'r1', nightId: 'n1', host: null } as never;
 	store.turns.set('t-mine', { id: 't-mine', mine: true } as never);
 	store.turns.set('t-theirs', { id: 't-theirs', mine: false } as never);
 	const sent: { t: string; opId: string; op: unknown }[] = [];
@@ -78,7 +78,7 @@ test('AR-21, AR-22: an op applies at once, is sent with its opId, and its ack sh
 
 test('a reject `locked` rolls back and shows the C-24 copy, naming the host', () => {
 	const h = harness();
-	h.store.room = { id: 'r1', host: { by: { singerId: 's-alex' } } } as never;
+	h.store.room = { id: 'r1', nightId: 'n1', host: { by: { singerId: 's-alex' } } } as never;
 	h.store.people.set('s-alex', { firstName: 'Alex' } as never);
 	let applied = false;
 	const opId = h.q.run(
@@ -168,7 +168,7 @@ test('AR-23c: a playlist edit offline is kept with its opId and replayed with Id
 		{
 			kind: 'http',
 			opId: 'op-1',
-			roomId: 'r1',
+			nightId: 'n1',
 			method: 'PUT',
 			path: '/api/me/playlists/p1/items',
 			body: { op: 'add', songId: 'm1' }
@@ -238,13 +238,13 @@ test('AR-23c: two queued edits and two snapshots go out once each, one at a time
 	expect(h.queued()).toEqual([]);
 });
 
-test('the queue is the room’s: an op left from another room is dropped quietly, never sent', async () => {
+test('the queue is the night’s: an op queued on night A is dropped unsent after a snapshot of night B, same room', async () => {
 	const h = harness('reconnecting');
 	h.q.run({ op: 'line.add', turnId: 't-new', songId: 'm1' });
 	await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'add', songId: 'm1' });
 	h.toasts.length = 0;
-	// The phone comes back in a different room (the next night).
-	h.store.room = { id: 'r2', host: null } as never;
+	// The phone comes back to the same room (a box keeps one), on the next night.
+	h.store.room = { id: 'r1', nightId: 'n2', host: null } as never;
 	h.store.connection = 'online';
 	const f = fakeFetch(async () => Response.json({ ok: true, data: {} }));
 	try {
@@ -256,7 +256,7 @@ test('the queue is the room’s: an op left from another room is dropped quietly
 	expect(f.seen).toEqual([]);
 	expect(h.queued()).toEqual([]);
 	expect(h.toasts).toEqual([]);
-	// With no room known yet, nothing is kept offline.
+	// With no night known yet, nothing is kept offline.
 	h.store.room = null;
 	h.store.connection = 'reconnecting';
 	expect(h.q.run({ op: 'line.add', turnId: 't-2', songId: 'm2' })).toBeNull();

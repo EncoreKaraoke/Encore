@@ -1418,7 +1418,11 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   (D-06). `performance_cheers` holds who, one row per person, only so a person counts once (a Try again too); nothing
   reads it but that count. It goes with its turn, and Delete me deletes the cheerer's rows; the counts on others'
   turns stay. `nights` groups a room's turns: a turn more than 6 hours after the
-  room's last one starts a new night (`NIGHT_GAP_MS`). There is no device data, no IP and no user agent.
+  room's last one starts a new night (`NIGHT_GAP_MS`). The snapshot names the night as `room.nightId` (D-20,
+  `NightLog.nightOf`): the night still going, else the id the next night's row will take when its first turn is
+  recorded, so a night has one id from its first snapshot on. The phone's offline queue scopes its ops by it. That
+  held id is in memory, so a restart before the night's first turn ends mints another. There is no device data, no
+  IP and no user agent.
   `plays` and `/stats` are unchanged and stay singer-free.
 - **Recording.** `advance()` in `realtime/player.ts` calls `onTurnEnded`. `recordTurn` takes the turn's counts,
   end time and kept person at once, and writes the row on `setImmediate`, after the handoff's frames are
