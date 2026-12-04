@@ -32,7 +32,8 @@ test.describe('previewed', () => {
 			await held.goto('/tv?ui=next&shell=android');
 			const root = held.locator('[data-ui="enc-tv"]');
 			await expect(root).toHaveAttribute('data-scene', /^[a-z-]+$/);
-			await expect(held.locator('[data-tv-code]')).toHaveText(world.code);
+			// The code as it is: a screen may space it for reading (T-02's "PINE 42").
+			await expect(held.locator('[data-tv-code]')).toHaveAttribute('data-tv-code', world.code);
 			await expect(root).toHaveAttribute('data-shell', 'android');
 			await held.screenshot({ path: testInfo.outputPath('tvf001-held-960.png') });
 
@@ -43,7 +44,7 @@ test.describe('previewed', () => {
 			await live.goto('/tv?ui=next');
 			await expect(live.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-connection', 'online');
 			await expect(live.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-shell', 'browser');
-			await expect(live.locator('[data-tv-code]')).toHaveText(world.code);
+			await expect(live.locator('[data-tv-code]')).toHaveAttribute('data-tv-code', world.code);
 			expect(dialed.length).toBeGreaterThan(0);
 			for (const u of dialed) expect(new URL(u).host).toBe(new URL(world.baseURL).host);
 		} finally {

@@ -140,13 +140,61 @@ export const t = {
 			}
 		},
 
-		// -- T-02 lobby keys other screens read --
+		// -- T-02 lobby / between songs (T-02 section 9) --
 		t02: {
 			joinAt: (addr: string) => `Join at ${addr}`,
 			more: (n: number) => `+ ${n} more`,
 			moreInLine: (n: number) => `+ ${n} more in the line`,
 			micFree: 'The mic is free',
-			nextUp: 'Next up'
+			micFreeSub: "Pick a song on your phone. Nobody's in the line yet.",
+			nextUp: 'Next up',
+			niceOne: (who: string) => `Nice one, ${who}`,
+			upForGrabs: 'Up for grabs',
+			theLine: 'The line',
+			songsLeft: 'Songs left tonight',
+			lastSongTitle: 'The last song',
+			// The first part is bold.
+			warmCard: (n: number) =>
+				['Come on in.', ` ${plural(n, 'person is', 'people are')} here. Pick an easy one to start.`] as const,
+			late: {
+				coming: (n: number) =>
+					[
+						'One more?',
+						n === 1
+							? ' Last call is coming. This is the last song of the night.'
+							: ` Last call is coming. ${n} songs left tonight.`
+					] as const,
+				lastCall: (n: number) =>
+					[
+						'One more?',
+						n === 1
+							? ' Last call: no new songs. This is the last song of the night.'
+							: ` Last call: no new songs. ${n} songs left tonight.`
+					] as const
+			},
+			openDuet: {
+				title: 'Open: anyone?',
+				// The name and the song are bold; a song the room doesn't hold drops its clause.
+				body: (a: string, song: string) =>
+					song
+						? ([a, ' needs a partner for ', song, '. Say yes on your phone.'] as const)
+						: ([a, ' needs a partner. Say yes on your phone.', '', ''] as const)
+			}
+		},
+		idea: {
+			add: 'Add it on your phone',
+			why: {
+				easyOpener: 'Easy opener',
+				fromCrate: (c: string) => `From the ${c} crate`,
+				roomLoves: 'The room loves',
+				sungLastTime: 'Sung last time',
+				slow: 'Something slow'
+			}
+		},
+		// T-02's Who's here row (04 section 3): the label to 8 people, then "Who's here" and the count by the bubbles.
+		whosHere: {
+			label: (n: number) => (n <= 8 ? `Who's here - ${n}` : "Who's here"),
+			count: (n: number) => `${n} here`
 		},
 
 		// -- C11 TV lyric stage (T-04 section 9, T-14) --

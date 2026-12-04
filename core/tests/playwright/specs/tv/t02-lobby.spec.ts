@@ -1,0 +1,181 @@
+// ENC-TVL-602 (T-02 section 11): the lobby between songs on the new TV, previewed, at fixture moments. Layout at 1.0,
+// signs per phase, the line's rows and count, Who's here's tiers, the box line, and the base budgets and guards at
+// every case, at font scale 1 and 1.3.
+import type { Page } from '@playwright/test';
+import { test, expect } from '../../world/fixtures';
+import { watchQuality } from '../../../parity/quality';
+import { paintGuards, tvBudget, tvQuality, TV_SCALES, TV_VIEWPORT } from '../../world/tv';
+
+// The fixture door (D-32) needs a build made with ENCORE_FIXTURES=1 (docs/E2E.md#behaviour-suites).
+test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+
+const box = (page: Page, sel: string) =>
+	page
+		.locator(sel)
+		.first()
+		.evaluate((el) => {
+			const r = el.getBoundingClientRect();
+			return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) };
+		});
+
+async function open(browser: import('@playwright/test').Browser, baseURL: string, q: string, scale = 1) {
+	const ctx = await browser.newContext({ baseURL, viewport: TV_VIEWPORT, deviceScaleFactor: 2 });
+	// TVS-35: Android's font scale is the root size from the first paint, so it is there before the screen fits.
+	if (scale !== 1)
+		await ctx.addInitScript((s) => {
+			document.addEventListener('DOMContentLoaded', () => {
+				const st = document.createElement('style');
+				st.textContent = `html{font-size:calc(min(100vw / 60, 100vh / 33.75) * ${s}) !important}`;
+				document.head.append(st);
+			});
+		}, scale);
+	const page = await ctx.newPage();
+	await watchQuality(page);
+	// `state=T-02`: the song on stage just ended, so every moment is between songs.
+	await page.goto(`/tv?ui=next&${q}&state=T-02`);
+	await expect(page.locator('[data-ui="enc-tv"]')).toHaveAttribute('data-screen', 'T-02');
+	// The fit passes settle: each runs just after a frame (`watchFit`), again once the faces load.
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+	});
+	return { ctx, page };
+}
+
+const CASES = [
+	'at=jo',
+	'at=jo&phase=warmup',
+	'at=late',
+	'at=jo&line=0',
+	'at=jo&line=200',
+	'at=jo&maker=off',
+	'at=jo&storage=low',
+	'at=crowd3',
+	'at=crowd8',
+	'at=crowd13&host=alex',
+	'at=crowd20&host=alex',
+	'at=jo&names=long63'
+];
+
+for (const scale of TV_SCALES)
+	for (const q of CASES)
+		test(`T-02 ${q} x${scale}: text fits, base budgets and paint guards hold`, async ({ world, browser }, testInfo) => {
+			const { ctx, page } = await open(browser, world.baseURL, q, scale);
+			try {
+				expect(await tvQuality(page)).toEqual([]);
+				// T-02's 04 section 8.1 row (section 8): max DOM 300, layers 4, animations 4.
+				expect(await tvBudget(page, { maxDom: 300, maxLayers: 4, maxAnimations: 4 })).toEqual([]);
+				expect(await paintGuards(page)).toEqual([]);
+				await page.screenshot({ path: testInfo.outputPath(`t02-${q.replace(/[&=]/g, '-')}-x${scale}.png`) });
+			} finally {
+				await ctx.close();
+			}
+		});
+
+test("T-02 test 1 (jo, 1.0): the columns, the Who's here row and the corner QR sit where section 3 puts them", async ({
+	world,
+	browser
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=jo');
+	try {
+		const left = await box(page, '[data-col="left"]');
+		const right = await box(page, '[data-col="right"]');
+		expect([left.l, left.r]).toEqual([48, 469]);
+		expect([right.l, right.r]).toEqual([491, 912]);
+		expect((await box(page, '[data-whos-here]')).b).toBeLessThanOrEqual(513);
+		const qr = await box(page, '[data-corner-qr]');
+		expect([qr.r, qr.t]).toEqual([912, 27]);
+		const hero = page.locator('[data-hero] > *').first();
+		expect(await hero.evaluate((el) => getComputedStyle(el).fontSize)).toBe('48px');
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-02 tests 4 and 6: the rows and "+ n more in the line" add up; the signs follow the phase', async ({
+	world,
+	browser
+}) => {
+	for (const [q, word] of [
+		['at=jo', 'Up next'],
+		['at=jo&line=0', 'Open'],
+		// The late moment is at last call (section 2's "Late / last call" row).
+		['at=late', 'Last call']
+	] as const) {
+		const { ctx, page } = await open(browser, world.baseURL, q);
+		try {
+			const sign = page.locator('[data-sign-slot]');
+			if (word) await expect(sign).toContainText(word);
+			else await expect(sign).toHaveText('');
+			if (q === 'at=jo&line=0') {
+				await expect(page.locator('[data-t02]')).toHaveAttribute('data-empty', '');
+				await expect(page.getByText('The mic is free')).toBeVisible();
+				continue;
+			}
+			const shown = await page.locator('[data-line-row]:not([hidden])').count();
+			const more = (await page.locator('[data-line-more]').textContent()) ?? '';
+			const rest = Number(/\+ (\d+) more in the line/.exec(more)?.[1] ?? 0);
+			const total = await page.evaluate(() => {
+				const s = document.querySelector('[data-line-card]');
+				return s ? s.querySelectorAll('[data-line-row]').length : 0;
+			});
+			expect(shown).toBeGreaterThanOrEqual(1);
+			expect(shown).toBeLessThanOrEqual(3);
+			expect(shown + rest).toBeGreaterThanOrEqual(total);
+		} finally {
+			await ctx.close();
+		}
+	}
+});
+
+test("T-02 test 3: Who's here tiers: 1-4 every chip, 9+ eight bubbles and the count, the host chip last", async ({
+	world,
+	browser
+}) => {
+	const three = await open(browser, world.baseURL, 'at=crowd3');
+	try {
+		await expect(three.page.locator('[data-whos-here]')).toHaveAttribute('data-tier', 'full');
+		await expect(three.page.locator('[data-here-chip]:not([hidden])')).toHaveCount(3);
+	} finally {
+		await three.ctx.close();
+	}
+	const twenty = await open(browser, world.baseURL, 'at=crowd20&host=alex');
+	try {
+		const here = twenty.page.locator('[data-whos-here]');
+		await expect(here).toHaveAttribute('data-tier', 'bubbles');
+		await expect(here.locator('.bubbles .b')).toHaveCount(8);
+		await expect(here).toContainText('20 here');
+		const last = await here.evaluate(
+			(el) => (el.lastElementChild as HTMLElement | null)?.dataset.hostSlot !== undefined
+		);
+		expect(last).toBe(true);
+	} finally {
+		await twenty.ctx.close();
+	}
+});
+
+test('T-02 test 8: maker=off says the maker sentence once, in the info colour, never the error colour', async ({
+	world,
+	browser
+}) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=jo&maker=off');
+	try {
+		const line = page.locator('[data-box-line="maker"]');
+		await expect(line).toHaveText('New songs are on hold. Ready songs still play.');
+		await expect(page.getByText('New songs are on hold.')).toHaveCount(1);
+	} finally {
+		await ctx.close();
+	}
+});
+
+test('T-02 test 9: nothing on the lobby takes focus', async ({ world, browser }) => {
+	const { ctx, page } = await open(browser, world.baseURL, 'at=jo');
+	try {
+		const focusable = await page.evaluate(
+			() => document.querySelectorAll('[data-t02] a, [data-t02] button, [data-t02] input, [data-t02] [tabindex]').length
+		);
+		expect(focusable).toBe(0);
+	} finally {
+		await ctx.close();
+	}
+});

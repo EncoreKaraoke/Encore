@@ -1,0 +1,132 @@
+<!-- T-02 Who's here (04 section 3): 1-4 people every chip, 5-8 as many chips as fit before "+ n more" (`fitRow`, once
+  per change on frame.ts), 9 and up the 8 newest bubbles and "n here"; newest first, the host chip last and never
+  shrunk. The newest arrival is lit for the join flourish's 2 s (the flicker is the `glow-flicker` extra's). A live
+  room notice takes over the row and its label (TVS-17); the host chip stays. -->
+<script lang="ts">
+	import type { TvNoticeView } from '$lib/party/types';
+	import type { TvSnapshot } from '$lib/contract';
+	import { t } from '$lib/copy/en-tv';
+	import TvChip from '../chips/TvChip.svelte';
+	import TvBubbles from '../chips/TvBubbles.svelte';
+	import HostChip from '../notices/HostChip.svelte';
+	import RoomNotice from '../notices/RoomNotice.svelte';
+	import { personOf } from '../notices/queue';
+	import { fitRow, hereTier, watchFit } from '../fit';
+	import { tvClock, TV_HOLD_MS } from '../rotation-clock';
+
+	let {
+		here,
+		people,
+		notices
+	}: { here: TvSnapshot['here']; people: TvSnapshot['people']; notices: readonly TvNoticeView[] } = $props();
+
+	const shown = $derived(here.newest.map((p) => personOf(p.singerId, people)).filter((p) => !!p));
+	const tier = $derived(hereTier(here.count));
+	const host = $derived(here.host ? (personOf(here.host.by.singerId, people) ?? null) : null);
+
+	// The join flourish: the newest arrival, for 2 s on the TV's clock; the first paint lights nobody.
+	let seen: string | undefined;
+	let arriving = $state<string | null>(null);
+	$effect(() => {
+		const id = here.newest[0]?.singerId;
+		if (seen === undefined || id === seen || !id) return void (seen = id ?? seen ?? '');
+		seen = id;
+		arriving = id;
+		return tvClock.hold(TV_HOLD_MS.joinFlourish, () => (arriving = null));
+	});
+
+	let row = $state<HTMLElement>();
+	let more = $state<HTMLElement>();
+	let fit: ReturnType<typeof watchFit> | null = null;
+	$effect(() => {
+		if (!row || !more || tier !== 'fit') return;
+		const r = row;
+		const m = more;
+		// The host chip is beside the row, not in it, so the row's own width is what the chips may use.
+		fit = watchFit(r, () =>
+			fitRow(r, { items: [...r.querySelectorAll<HTMLElement>('[data-here-chip]')], more: m, total: here.count })
+		);
+		return () => {
+			fit?.stop();
+			fit = null;
+		};
+	});
+	// Membership, names and the host refit; nothing else does (T-02 section 7).
+	$effect(() => {
+		void shown.map((p) => p.id + p.firstName).join();
+		void host?.id;
+		fit?.refit();
+	});
+</script>
+
+<div class="here" data-whos-here data-tier={tier}>
+	<div class="people">
+		<RoomNotice notices={notices}>
+			<p class="label">{t.tv.whosHere.label(here.count)}</p>
+			<div class="row" bind:this={row}>
+				{#if tier === 'bubbles'}
+					<TvBubbles people={shown} count={here.count} newcomer={shown.find((p) => p.id === arriving)} />
+					<span class="count">{t.tv.whosHere.count(here.count)}</span>
+				{:else}
+					{#each shown as p (p.id)}
+						<span class="slot" data-here-chip
+							><TvChip person={p} size="md" showHost={p.id === host?.id} arriving={p.id === arriving} /></span
+						>
+					{/each}
+					<span class="count" bind:this={more} hidden></span>
+				{/if}
+			</div>
+		</RoomNotice>
+	</div>
+	<!-- Last, and never shrunk; it stays while a notice has the row. -->
+	{#if host && here.host}<span class="host" data-host-slot
+			><HostChip host={host} locks={here.host.locks} sayLocks /></span
+		>{/if}
+</div>
+
+<style>
+	.here {
+		display: flex;
+		align-items: flex-end;
+		gap: var(--enc-space-lg);
+	}
+	.people {
+		display: flex;
+		flex: 1 1 0;
+		flex-direction: column;
+		gap: var(--enc-space-2xs);
+		min-width: 0;
+	}
+	.label {
+		margin: 0;
+		font-size: var(--enc-font-size-tv960-secondary);
+		color: var(--enc-color-text-secondary);
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-width: 0;
+		contain: layout paint;
+	}
+	.slot {
+		display: flex;
+		flex: none;
+	}
+	/* `fitRow` hides chips that don't fit. */
+	.row :global([data-here-chip][hidden]) {
+		display: none;
+	}
+	.count {
+		flex: none;
+		font-size: var(--enc-font-size-tv960-secondary);
+		font-variant-numeric: tabular-nums;
+	}
+	.count[hidden] {
+		display: none;
+	}
+	.host {
+		display: flex;
+		flex: none;
+	}
+</style>
