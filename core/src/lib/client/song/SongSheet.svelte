@@ -3,7 +3,8 @@
   alternatives; the footer's place line and one primary: Add (the sheet closes, the toast follows), See it in the
   line for your own pick, Add anyway at last call, or a disabled Can't add tonight with its reason. The song follows
   the store live (`song.upsert`). Report a lyrics problem takes the sheet's place. Loaded only when it opens (AR-08).
-  shortcut: Save to playlist (G-15), Sing together (G-28) and the swap modes (G-21, G-25) come with their screens; the centred dialog polish is phase 5. -->
+  In G-21's swap mode the footer says whose place it takes and the primary is Swap it in.
+  shortcut: Save to playlist (G-15), Sing together (G-28) and G-25's turn swap come with their screens; the centred dialog polish is phase 5. -->
 <script lang="ts">
 	import { t, mmss } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -23,6 +24,8 @@
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import { rowViewOf, tagsOf } from '$lib/client/discover/see-all';
 	import { AddSong } from '$lib/client/songs/add.svelte';
+	import { swapIn, swapping } from '$lib/client/songs/swap.svelte';
+	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import { openSongSheet, sheetToDrawer, swapSheet } from '$lib/client/shell/history.svelte';
 	import { placeLine, primaryOf } from './song';
 
@@ -90,6 +93,8 @@
 			: null
 	);
 	const primary = $derived(facts ? primaryOf(facts) : null);
+	// G-21: while a pick is being swapped, a song you could add swaps in instead (not one you already have, nor a cant).
+	const swapFor = $derived(primary === 'add' || primary === 'late' ? swapping.at : null);
 	const place = $derived(facts ? placeLine(facts) : null);
 
 	/** Add closes the sheet first; the toast follows on the ack (§6). A banned song's stays open: its refusal's popup
@@ -170,12 +175,19 @@
 	</Loading>
 
 	{#snippet footer()}
-		{#if song && place}
+		{#if swapFor}
+			<p class="when">{t.song.when.replaces(swapFor.title)}</p>
+		{:else if song && place}
 			<p class="when">
 				{place.text}{#if place.late}<b>{place.late}</b>{/if}
 			</p>
 		{/if}
-		{#if primary === 'add'}
+		{#if swapFor && view}
+			<!-- G-21 swap mode: this song takes the place of the pick being swapped, and the drawer opens at The line. -->
+			<Button variant="primary" size="action" block onclick={() => swapIn(view)}
+				><Restart aria-hidden="true" />{t.song.swapIn}</Button
+			>
+		{:else if primary === 'add'}
 			<Button variant="primary" size="action" block onclick={add}><Plus aria-hidden="true" />{t.song.addLabel}</Button>
 		{:else if primary === 'seeLine'}
 			<Button variant="secondary" size="action" block onclick={() => sheetToDrawer('line')}>{t.song.seeLine}</Button>

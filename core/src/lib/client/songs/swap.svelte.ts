@@ -1,0 +1,55 @@
+// G-21 Swap (and G-20's failed row): the turn being swapped while you pick its replacement on Discover. Client state,
+// not a route (G-05 §5): Discover shows its plate, an Add or the song sheet's Swap it in sends `line.swap` (D-04, D-38)
+// and opens the drawer at The line; leaving Discover ends it with no op.
+import { goto } from '$app/navigation';
+import { resolve } from '$app/paths';
+import { page } from '$app/state';
+import { t } from '$lib/copy';
+import { ops } from '$lib/client/shell/session';
+import { openDrawer, sheetToDrawer } from '$lib/client/shell/history.svelte';
+import { layout } from '$lib/client/layout.svelte';
+import { toast } from '$lib/components/enc/toast/toast';
+
+let current = $state<{ turnId: string; title: string } | null>(null);
+
+/** The turn being swapped and its song's title, or null. */
+export const swapping = {
+	get at() {
+		return current;
+	}
+};
+
+/** From the line: the drawer's entry gives way to Discover (Back goes to the page under it), in swap mode.
+ *  shortcut: Discover is at /discover until its switch PR (#2010). */
+export async function startSwap(turnId: string, title: string): Promise<void> {
+	await goto(resolve('/discover'), { replaceState: true });
+	// Set once the drawer is gone: opening the drawer over Discover ends swap mode.
+	current = { turnId, title };
+	toast.info(t.toast.mineSwapPick);
+}
+
+export function cancelSwap(): void {
+	current = null;
+}
+
+/** The picked song takes the turn's place; a refusal (it can't be made, the pick limit) keeps swap mode. */
+export function swapIn(song: { id: string; title: string }): void {
+	const at = current;
+	if (!at) return;
+	ops()?.run(
+		{ op: 'line.swap', turnId: at.turnId, songId: song.id },
+		{
+			apply: () => {
+				current = null;
+				return () => (current = at);
+			},
+			message: t.toast.mineSwapped(song.title)
+		}
+	);
+	if (page.state.sheet) sheetToDrawer('line');
+	else if (layout.size === 'wide') {
+		// Wide: `openDrawer` toggles, so a side panel already at The line would close; it is opened there instead.
+		layout.drawerAt = 'line';
+		layout.panelOpen = true;
+	} else openDrawer('line');
+}

@@ -1,7 +1,7 @@
 <!-- C6 LineRow (02 C6, G-20, G-21, H-06, H-07): place · who · title, then ⋯ and the ≡ grip at the right edge. Only the
   grip drags (pointer or Space), a touch swipe left reveals Remove, and ⋯ opens RowMenu inline under the row. -->
 <script lang="ts">
-	import { onMount, tick, type Snippet } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import type { Capability, ListItemView, LockView, TurnView } from '$lib/party/types';
 	import { t } from '$lib/copy';
 	import Alert from '../icons/Alert.svelte';
@@ -32,8 +32,9 @@
 		onmove: (id: string, toIndex: number, via: 'menu' | 'grip') => void;
 		onremove: (id: string) => void;
 		onplaynext?: (id: string) => void;
-		/** Context-specific extra items (H-07 Remove the person, G-21 Swap, Save, Let others go first). */
-		onmenu?: Snippet<[TurnView]>;
+		/** Context-specific items: Mine's go between Move down and Remove (G-21 Swap, Let others go first), others' after
+		 *  the row's own (H-07 Remove the person). */
+		onmenu?: (turn: TurnView) => RowMenuItem[];
 		/** C-ROW-08: the failed row's Swap. */
 		onswap?: (id: string) => void;
 		/** C-ROW-04: the locked line's host, for the note above your own row's actions. */
@@ -75,6 +76,8 @@
 	const label = $derived(songOnly ? turn.song.title : t.line.rowLabel(turn.song.title, names.join(' + ')));
 	const yes = (c: Capability) => c === 'yes';
 
+	// R3-07: a row with nothing left to do has no ⋯; on others' rows the extras are the person actions.
+	const extrasOn = $derived(tv !== null && onmenu !== undefined && (context === 'mine' || yes(can.removePerson)));
 	const items = $derived.by((): RowMenuItem[] => {
 		const id = turn.id;
 		const out: RowMenuItem[] = [];
@@ -93,8 +96,13 @@
 				out.push({ label: t.line.menuPlayNext, icon: Play, disabled: index === 0, onselect: () => onplaynext(id) });
 			if (yes(can.remove))
 				out.push({ label: t.line.menuRemoveFromLine, icon: Minus, danger: true, onselect: () => onremove(id) });
+			if (extrasOn && tv && onmenu) out.push(...onmenu(tv));
 		} else {
+			// G-21: offline, your own Move up and down stay in the menu, disabled; the card or the line says why.
 			if (yes(can.reorder) && !gone) out.push(move(-1), move(1));
+			else if (context === 'mine' && can.reorder === 'offline')
+				out.push({ ...move(-1), disabled: true }, { ...move(1), disabled: true });
+			if (extrasOn && tv && onmenu) out.push(...onmenu(tv));
 			if (yes(can.remove))
 				out.push({
 					label: songOnly && listName ? t.line.menuRemoveFromList(listName) : t.line.menuRemove,
@@ -106,9 +114,7 @@
 		}
 		return out;
 	});
-	// R3-07: a row with nothing left to do has no ⋯; on others' rows the extras are the person actions.
-	const extrasOn = $derived(tv !== null && onmenu !== undefined && (context === 'mine' || yes(can.removePerson)));
-	const hasMenu = $derived(!failed && (items.length > 0 || extrasOn));
+	const hasMenu = $derived(!failed && items.length > 0);
 	const gripOn = $derived(!failed && yes(can.reorder));
 	const swipeOn = $derived(!failed && yes(can.remove));
 	const lockNote = $derived(
@@ -138,10 +144,6 @@
 		swipe.peek();
 	});
 </script>
-
-{#snippet extras()}
-	{#if tv && onmenu}{@render onmenu(tv)}{/if}
-{/snippet}
 
 <div class="wrap">
 	<div
@@ -259,10 +261,8 @@
 	{#if menuOpen && hasMenu}
 		<RowMenu
 			label={label}
-			items={context === 'mine' ? items.filter((i) => !i.danger) : items}
-			tail={context === 'mine' ? items.filter((i) => i.danger) : []}
+			items={items}
 			note={lockNote}
-			extra={extrasOn ? extras : undefined}
 			onclose={() => {
 				menuOpen = false;
 				if (!backToGrip) return moreBtn?.focus();

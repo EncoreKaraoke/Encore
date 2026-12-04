@@ -791,9 +791,11 @@ export const en = {
 			laterRound: 'Goes in your songs, a later round',
 			lastCallFits: (n: number) => `Last call: about ${plural(n, 'song', 'songs')} left tonight · you'd be last`,
 			lastCallLead: (n: number) => `Last call: about ${plural(n, 'song', 'songs')} left tonight · `,
-			lastCallLate: 'might not make it tonight'
+			lastCallLate: 'might not make it tonight',
+			replaces: (title: string) => `Takes the place of ${title}`
 		},
 		addLabel: 'Add',
+		swapIn: 'Swap it in',
 		adding: 'Adding…',
 		seeLine: 'See it in the line',
 		addAnyway: 'Add anyway',
@@ -858,6 +860,9 @@ export const en = {
 		whoTwo: (a: string, b: string) => `${a} and ${b} are`,
 		lastCallLead: 'Last call:',
 		lastCall: (n: number) => ` about ${plural(n, 'song', 'songs')} left`,
+		// G-21 swap plate: "Swapping **{title}**. Add a song to put in its place."
+		swapPlateLead: 'Swapping ',
+		swapPlateEnd: '. Add a song to put in its place.',
 		lastCallTonight: ' tonight',
 		moreCrates: (name: string) => `More crates from ${name}`,
 		moreCratesNone: 'More crates',

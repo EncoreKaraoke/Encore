@@ -1,5 +1,6 @@
 // G-20 The line's pure parts (H-06 §4 canFor, G-20 §4, §5), unit-tested (QA-15): who may do what to a row, which turns
-// each view lists, a Mine row's sub-line, and the optimistic reorder of the whole line for a move.
+// each view lists, a Mine row's sub-line, whether Let others go first has anyone to let by (G-21), and the optimistic
+// reorder of the whole line for a move.
 import type { Turn } from '$lib/contract';
 import type { Capability, TurnId } from '$lib/party/types';
 import { t } from '$lib/copy';
@@ -69,6 +70,13 @@ export function mineSubOf(turn: Sub, firstRound: number, partnerName: string | n
 		when = k <= 1 ? t.line.mineNextRound(min) : t.line.mineRounds(k, min);
 	}
 	return turn.duet?.state === 'open' ? when + t.line.mineOpen : when;
+}
+
+/** G-21 Let others go first: someone else's turn waits behind `id`, so there is a turn to let go first. With none, the
+ *  phone says so and sends nothing (G-21 §6); the server still judges which of them can play. */
+export function someoneBehind(waiting: readonly TurnId[], turns: ReadonlyMap<TurnId, Row>, id: TurnId): boolean {
+	const at = waiting.indexOf(id);
+	return at >= 0 && waiting.slice(at + 1).some((w) => turns.get(w)?.mine === false);
 }
 
 /** The whole line after moving `id` to `to` among the waiting turns (`toIndex`, D-04): the waiting turns keep their

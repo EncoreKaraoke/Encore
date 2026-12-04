@@ -1,9 +1,10 @@
 <!-- G-20 The line in the drawer, from the store: Everyone (the waiting turns) or Mine (your own), each a C6 row whose
   grip, keyboard pick-up and swipe send `line.move`, `line.move-mine` and `line.remove` through the ops queue, applied
   at once with Undo on the ack (AR-22, AR-24). Who may do what is H-06's canFor; offline only your own song comes out,
-  queued (AR-23). shortcut: no row menus beyond C6's own (G-21's Swap, Save and Let others go first, H-07's Play next
-  and Remove the person), no duet invite banner (G-28), no first-open peek beyond C6's, and focus does not move after
-  a removal; the wide panel is phase 5. -->
+  queued (AR-23). Mine's ⋯ adds G-21's Swap for another song (Discover in swap mode, as the failed row's Swap) and, on
+  your next song, Let others go first. shortcut: no Save to playlist (G-15), no H-07 Play next or Remove the person, no
+  duet invite banner (G-28), no first-open peek beyond C6's, and focus does not move after a removal; the wide panel is
+  phase 5. -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -16,9 +17,14 @@
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import LineRow from '$lib/components/enc/line-row/LineRow.svelte';
 	import { openLocked } from '$lib/client/host/locked.svelte';
+	import type { RowMenuItem } from '$lib/components/enc/line-row/RowMenu.svelte';
+	import People from '$lib/components/enc/icons/People.svelte';
+	import Restart from '$lib/components/enc/icons/Restart.svelte';
+	import { startSwap } from '$lib/client/songs/swap.svelte';
+	import { toast } from '$lib/components/enc/toast/toast';
 	import TheLine from './TheLine.svelte';
 	import { heldEntryId } from '$lib/contract/queue/on-deck-hold';
-	import { canFor, canMine, everyoneIdsOf, isOut, mineIdsOf, mineSubOf, movedLine } from './line';
+	import { canFor, canMine, everyoneIdsOf, isOut, mineIdsOf, mineSubOf, movedLine, someoneBehind } from './line';
 
 	const online = $derived(party.connection === 'online');
 	const caps = $derived(party.me?.capabilities ?? { line: 'yes' as const, people: 'yes' as const });
@@ -97,6 +103,38 @@
 		);
 	}
 
+	/** G-21: behind the next someone else's turn that can play; nobody there says so and sends nothing (§6). */
+	function letOthersFirst(id: TurnId): void {
+		if (!someoneBehind(everyoneIds, party.turns, id)) return void toast.info(t.toast.mineLaterNobody);
+		const before = party.turns.get(id)?.place ?? null;
+		ops()?.run(
+			{ op: 'line.let-others-first', turnId: id },
+			{
+				// The server judged nobody behind could play yet: your place stayed, and the toast says so.
+				message: () => {
+					const place = party.turns.get(id)?.place ?? null;
+					return place === before || place === null ? t.toast.mineLaterNobody : t.toast.mineLater(place);
+				}
+			}
+		);
+	}
+
+	/** G-21 §4: Mine's own items between Move down and Remove. Let others go first is on your next song in the line.
+	 *  shortcut: no Save to playlist until G-15's sheet (#2016) can open from here. */
+	const mineMenu =
+		(i: number) =>
+		(turn: TurnView): RowMenuItem[] => [
+			{
+				label: t.line.menuSwap,
+				icon: Restart,
+				disabled: !online,
+				onselect: () => void startSwap(turn.id, turn.song.title)
+			},
+			...(i === 0 && turn.place != null
+				? [{ label: t.line.menuLater, icon: People, disabled: !online, onselect: () => letOthersFirst(turn.id) }]
+				: [])
+		];
+
 	function stepIn(): void {
 		ops()?.run(
 			{ op: 'line.step-in' },
@@ -166,6 +204,8 @@
 							count={mine.length}
 							onmove={moveMine}
 							onremove={(id) => remove(id, 'mine')}
+							onmenu={mineMenu(i)}
+							onswap={(id) => void startSwap(id, turn.song.title)}
 						/>
 					</li>
 				{/each}
