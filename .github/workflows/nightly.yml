@@ -90,9 +90,9 @@ jobs:
       - name: fuzz seed
         if: always()
         run: grep -m1 -E '^ *fuzz replay:' playwright.log | tee -a "$GITHUB_STEP_SUMMARY" || true
-      # Its own run, after a failing one too: the coverage report needs both projects' results.
+      # Its own run, after a failing one too (not a cancelled one): the coverage report needs both projects' results.
       - name: parity
-        if: always()
+        if: ${{ !cancelled() }}
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: results-parity.json
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-parity
@@ -103,9 +103,14 @@ jobs:
       # QA-17 (05 §4.6): per surface, the P0 + P1 screens with passing parity and behaviour, and the missing ones.
       - name: screen coverage
         if: always()
+        # The fence closes even when the script fails, so the rest of the summary isn't swallowed into the block.
         run: |
           reports=$(ls results-flow.json results-parity.json 2>/dev/null || true)
-          { echo '### Screen coverage'; echo '```'; bun scripts/screen-coverage.mjs $reports; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '### Screen coverage'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          bun scripts/screen-coverage.mjs $reports >> "$GITHUB_STEP_SUMMARY" 2>&1 || status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
