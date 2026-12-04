@@ -948,7 +948,8 @@ room (API-07).
 - **Hand-over** (C-11 Make host, C-25). **`POST /api/room/host/handover { to }`**: the host, or anyone joined while the
   room has none (a plain invite to take host); `to` must be someone else in the room (`400 bad_request` for yourself
   or a missing `to`, `404 not_found` for no such member, `403 forbidden` from a guest while there is a host). It
-  writes a `host_invites` row that expires 2 minutes later (`HOST_INVITE_MS`, R12), replaces a pending one (now
+  writes a `host_invites` row (`from_singer_id`, the host who handed over or null in a hostless room, and `asked_by`,
+  whoever sent it) that expires 2 minutes later (`HOST_INVITE_MS`, R12), replaces a pending one (now
   `cancelled`), and sends `event { kind: 'host.invite', id, from, expiresAt }` to the invitee's phones only
   (`app.toSinger`). **`POST …/handover/{id}/accept`** and **`/decline`**: the invitee only (`403 forbidden`);
   past `expires_at`, or once settled, `410 invite_expired`; if hosting moved since the invite was sent (or someone
@@ -957,9 +958,10 @@ room (API-07).
   state. **`DELETE …/handover/{id}`** (Cancel): the host who sent it (`403 forbidden` otherwise, `404` for no such
   invite, `410 invite_expired` once settled or past its time); the invitee hears `host.invite-cancelled`, as an
   invitee whose invite a new one replaced does. A decline, and an expiry (a timer at `expires_at`), send
-  `host.invite-answer { id, answer, by }` to the inviter; an accept is told by the deltas and `notice.hostNow`.
+  `host.invite-answer { id, answer, by }` to `asked_by`; an accept is told by the deltas and `notice.hostNow`.
 - **The pending invite is state** (D-40, AR-04), rebuilt from `host_invites` on every snapshot: `HostState.invite`
-  on the host's own sockets only, and `MeView.hostInvite` on the invitee's, so a reload on either phone shows it with
+  on the host's own sockets only, and `MeView.hostInvite` (its `from` is `asked_by`) on the invitee's, so a reload
+  on either phone shows it with
   the time left. A replay to the host carries it on its last frame, since the logged deltas are the room as a TV sees
   it. Every change to it sends the deltas.
 - **Host away** (D-20, DL-OWN-06). Going away never ends hosting. Once the host's phone is away (no socket, or a

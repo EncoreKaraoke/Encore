@@ -28,7 +28,16 @@ test('the baseline gives rooms host_singer_id, host_since and host_locks (defaul
 	const invites = (sqlite.query("SELECT name FROM pragma_table_info('host_invites')").all() as { name: string }[]).map(
 		(c) => c.name
 	);
-	expect(invites).toEqual(['id', 'room_id', 'from_singer_id', 'to_singer_id', 'created_at', 'expires_at', 'status']);
+	expect(invites).toEqual([
+		'id',
+		'room_id',
+		'from_singer_id',
+		'asked_by',
+		'to_singer_id',
+		'created_at',
+		'expires_at',
+		'status'
+	]);
 });
 
 test('the seed: a room with a host and one without read back as D-02 HostState and null', () => {

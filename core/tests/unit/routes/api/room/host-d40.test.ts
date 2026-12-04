@@ -228,3 +228,15 @@ test('D-40: more than 20 host writes a minute from one singer is 429 rate_limite
 	clock.t += 60_000;
 	expect((await call(putLocks, maya, 'PUT', { locks: [], all: false })).status).toBe(200);
 });
+
+test('D-40: a hostless invite names who sent it on the invitee’s state, and its answer goes back to them', async () => {
+	const { app, sent } = installApp();
+	const maya = joined(app, 'Maya');
+	const ana = joined(app, 'Ana');
+	const inv = (await json(await call(handover, maya, 'POST', { to: ana.id }))).data.invite;
+	expect(app.rooms.inviteById(inv.id)).toMatchObject({ fromSingerId: null, askedBy: maya.id });
+	// A reload rebuilds the invitee's sheet from this: it names Maya, not Ana herself.
+	expect(inviteViews(app as never).mine).toEqual({ id: inv.id, from: { singerId: maya.id }, expiresAt: inv.expiresAt });
+	await call(decline, ana, 'POST', {}, inv.id);
+	expect(eventsTo(sent, maya.id).at(-1)).toMatchObject({ kind: 'host.invite-answer', id: inv.id, answer: 'declined' });
+});

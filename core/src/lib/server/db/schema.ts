@@ -66,7 +66,10 @@ export const hostInvites = sqliteTable(
 	{
 		id: text('id').primaryKey(),
 		roomId: text('room_id').notNull(),
+		// The host who handed over; null when the room had none (a plain invite to take it).
 		fromSingerId: text('from_singer_id'),
+		// Who sent it, host or not: what the invitee's sheet names and who hears the answer (D-40).
+		askedBy: text('asked_by').notNull(),
 		toSingerId: text('to_singer_id').notNull(),
 		createdAt: integer('created_at').notNull(),
 		expiresAt: integer('expires_at').notNull(),

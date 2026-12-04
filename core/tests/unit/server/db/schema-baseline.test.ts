@@ -84,6 +84,7 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'host_invites.id': 'text, not null, -',
 			'host_invites.room_id': 'text, not null, -',
 			'host_invites.from_singer_id': 'text, null, -',
+			'host_invites.asked_by': 'text, not null, -',
 			'host_invites.to_singer_id': 'text, not null, -',
 			'host_invites.created_at': 'integer, not null, -',
 			'host_invites.expires_at': 'integer, not null, -',

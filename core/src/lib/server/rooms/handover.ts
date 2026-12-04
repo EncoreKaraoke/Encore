@@ -21,18 +21,16 @@ export function inviteViews(app: EncoreApp): { invite?: HostInvite; to?: string;
 	const row = app.rooms.pendingInvite(app.activeRoomId, app.now());
 	if (!row) return {};
 	const expiresAt = iso(row.expiresAt);
-	const from = row.fromSingerId ?? app.rooms.host(app.activeRoomId)?.by.singerId ?? row.toSingerId;
 	return {
 		invite: { id: row.id, to: { singerId: row.toSingerId }, expiresAt },
 		to: row.toSingerId,
-		mine: { id: row.id, from: { singerId: from }, expiresAt }
+		mine: { id: row.id, from: { singerId: row.askedBy }, expiresAt }
 	};
 }
 
-/** Tell the inviter how it ended (C-23's toasts). A hostless room's invite has no inviter to tell. */
+/** Tell whoever sent it how it ended (C-23's toasts), host or not. */
 function tellInviter(app: EncoreApp, row: InviteRow, answer: 'declined' | 'expired'): void {
-	if (!row.fromSingerId) return;
-	app.toSinger?.(row.fromSingerId, {
+	app.toSinger?.(row.askedBy, {
 		t: 'event',
 		e: { kind: 'host.invite-answer', id: row.id, answer, by: { singerId: row.toSingerId } }
 	});
@@ -56,7 +54,7 @@ export function sendInvite(app: EncoreApp, fromId: string, to: unknown): Handove
 	if (host && host.by.singerId !== fromId) return fail(403, 'forbidden');
 	if (app.singers.byId(to)?.roomId !== app.activeRoomId) return fail(404, 'not_found');
 	const replaced = app.rooms.pendingInvite(app.activeRoomId, app.now());
-	const row = app.rooms.invite(app.activeRoomId, host ? fromId : null, to, app.now());
+	const row = app.rooms.invite(app.activeRoomId, host ? fromId : null, fromId, to, app.now());
 	if (replaced)
 		app.toSinger?.(replaced.toSingerId, { t: 'event', e: { kind: 'host.invite-cancelled', id: replaced.id } });
 	app.toSinger?.(to, {
