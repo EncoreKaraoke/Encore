@@ -76,7 +76,7 @@
 			{:else}
 				<ul class="rows">
 					{#each list as pl (pl.id)}
-						<li><PlaylistLine playlist={pl} href={`/playlists/${encodeURIComponent(pl.id)}`} /></li>
+						<li><PlaylistLine playlist={pl} href={resolve('/(client)/playlists/[id]', { id: pl.id })} /></li>
 					{/each}
 				</ul>
 				<Button

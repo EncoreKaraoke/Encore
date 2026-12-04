@@ -13,7 +13,7 @@
 	const arts = $derived(playlist.preview.length ? playlist.preview.slice(0, 3).map(songViewOf) : [null]);
 </script>
 
-<!-- shortcut: G-13's /playlists/[id] isn't a route yet, so resolve() can't type it. -->
+<!-- The caller resolves `href`. -->
 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 <a class="plline" href={href} aria-label={`${playlist.name}, ${t.playlist.count(playlist.count)}`}>
 	<span class="stack" aria-hidden="true">

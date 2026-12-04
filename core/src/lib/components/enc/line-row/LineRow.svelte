@@ -1,7 +1,7 @@
 <!-- C6 LineRow (02 C6, G-20, G-21, H-06, H-07): place · who · title, then ⋯ and the ≡ grip at the right edge. Only the
   grip drags (pointer or Space), a touch swipe left reveals Remove, and ⋯ opens RowMenu inline under the row. -->
 <script lang="ts">
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount, tick, type Snippet } from 'svelte';
 	import type { Capability, ListItemView, LockView, TurnView } from '$lib/party/types';
 	import { t } from '$lib/copy';
 	import Alert from '../icons/Alert.svelte';
@@ -13,6 +13,7 @@
 	import Play from '../icons/Play.svelte';
 	import SingerBubble from '../singer/SingerBubble.svelte';
 	import SongArt from '../song-card/SongArt.svelte';
+	import Tag from '../tag/Tag.svelte';
 	import RowMenu, { type RowMenuItem } from './RowMenu.svelte';
 	import { Reorder } from './useReorder.svelte';
 	import { Swipe } from './useSwipe.svelte';
@@ -26,7 +27,8 @@
 		laterLabel?: string;
 		index: number;
 		count: number;
-		onmove: (id: string, toIndex: number) => void;
+		/** `via` says whether ⋯'s Move up/down or the grip moved it (G-13: only a grip drop toasts). */
+		onmove: (id: string, toIndex: number, via: 'menu' | 'grip') => void;
 		onremove: (id: string) => void;
 		onplaynext?: (id: string) => void;
 		/** Context-specific extra items (H-07 Remove the person, G-21 Swap, Save, Let others go first). */
@@ -37,6 +39,12 @@
 		lock?: LockView | null;
 		/** C-ROW-04: the list's name in "Remove from {list}" (playlists and crates). */
 		listName?: string;
+		/** Playlists and crates (C-ROW-10): art and words are one button, the song's sheet. */
+		onopen?: (id: string) => void;
+		/** The song's own ⋯ items, before Move and Remove (G-13's Add to your songs). */
+		lead?: RowMenuItem[];
+		/** C-ROW-10: the song left the library; struck through, and ⋯ has only Remove. */
+		gone?: boolean;
 	}
 	let {
 		turn,
@@ -51,7 +59,10 @@
 		onmenu,
 		onswap,
 		lock = null,
-		listName
+		listName,
+		onopen,
+		lead = [],
+		gone = false
 	}: Props = $props();
 
 	const PEEK_KEY = 'enc-line-peek';
@@ -70,21 +81,25 @@
 			label: d < 0 ? t.line.menuMoveUp : t.line.menuMoveDown,
 			icon: d < 0 ? KeyUp : KeyDown,
 			disabled: d < 0 ? index === 0 : index === count - 1,
-			onselect: () => onmove(id, index + d)
+			onselect: () => {
+				backToGrip = true;
+				onmove(id, index + d, 'menu');
+			}
 		});
+		if (!gone) out.push(...lead);
 		if (context === 'everyone' || context === 'host') {
 			if (yes(can.playNext) && onplaynext)
 				out.push({ label: t.line.menuPlayNext, icon: Play, disabled: index === 0, onselect: () => onplaynext(id) });
 			if (yes(can.remove))
 				out.push({ label: t.line.menuRemoveFromLine, icon: Minus, danger: true, onselect: () => onremove(id) });
 		} else {
-			if (yes(can.reorder)) out.push(move(-1), move(1));
+			if (yes(can.reorder) && !gone) out.push(move(-1), move(1));
 			if (yes(can.remove))
 				out.push({
 					label: songOnly && listName ? t.line.menuRemoveFromList(listName) : t.line.menuRemove,
 					icon: Minus,
 					danger: true,
-					apart: songOnly && yes(can.reorder),
+					apart: songOnly && out.length > 0,
 					onselect: () => onremove(id)
 				});
 		}
@@ -101,10 +116,14 @@
 
 	let menuOpen = $state(false);
 	let moreBtn = $state<HTMLButtonElement>();
+	let gripBtn = $state<HTMLButtonElement>();
+	// ⋯'s Move up and Move down hand focus to the row's grip, where the row now is (G-13 §6), not back to ⋯.
+	let backToGrip = false;
 	const reorder = new Reorder(
 		() => ({ index, count, title: turn.song.title }),
-		(to) => onmove(turn.id, to)
+		(to) => onmove(turn.id, to, 'grip')
 	);
+	const tag = $derived(songOnly ? turn.song.tags[0] : undefined);
 	const swipe = new Swipe(() => onremove(turn.id));
 
 	onMount(() => {
@@ -143,34 +162,50 @@
 		onpointerup={swipeOn ? swipe.up : undefined}
 		onpointercancel={swipeOn ? swipe.up : undefined}
 	>
-		{#if songOnly}
-			<SongArt song={turn.song} size="row" />
+		{#snippet song()}
+			<SongArt song={turn.song} size="row" lit={!gone} />
+			<span class="tx" class:gone={gone}>
+				<b>{turn.song.title}</b>
+				<span class="line2">{gone ? t.playlist.row.gone : turn.song.artist}</span>
+				{#if tag}<span class="tag"><Tag label={tag.label} variant={tag.variant} /></span>{/if}
+			</span>
+		{/snippet}
+		{#if songOnly && onopen}
+			<button
+				type="button"
+				class="open"
+				data-open
+				aria-label={t.song.sheetLabel(turn.song.title, turn.song.artist)}
+				onclick={() => onopen(turn.id)}>{@render song()}</button
+			>
+		{:else if songOnly}
+			<span class="open">{@render song()}</span>
 		{:else if failed}
 			<span class="pl"><Alert role="img" aria-label={t.line.problemAria} class="bad" /></span>
 		{:else}
 			<span class="pl">{turn.place ?? ''}</span>
 		{/if}
-		<div class="tx">
-			<b>{turn.song.title}</b>
-			{#if songOnly}
-				<span class="line2">{turn.song.artist}</span>
-			{:else if failed}
-				<span class="bad">{t.line.mineFailed}</span>
-			{:else if context === 'mine' && laterLabel}
-				<span class="line2">{laterLabel}</span>
-			{:else if tv}
-				<span class="who" class:duet={tv.partner}>
-					<SingerBubble person={tv.singer} size="sm" />
-					<span class="n" aria-hidden="true">{tv.singer.firstName}</span>
-					{#if tv.partner}
-						<span aria-hidden="true">+</span>
-						<SingerBubble person={tv.partner} size="sm" />
-						<span class="n" aria-hidden="true">{tv.partner.firstName}</span>
-					{/if}
-					{#if tv.mine}<span class="you">{t.singer.you}</span>{/if}
-				</span>
-			{/if}
-		</div>
+		{#if !songOnly}
+			<div class="tx">
+				<b>{turn.song.title}</b>
+				{#if failed}
+					<span class="bad">{t.line.mineFailed}</span>
+				{:else if context === 'mine' && laterLabel}
+					<span class="line2">{laterLabel}</span>
+				{:else if tv}
+					<span class="who" class:duet={tv.partner}>
+						<SingerBubble person={tv.singer} size="sm" />
+						<span class="n" aria-hidden="true">{tv.singer.firstName}</span>
+						{#if tv.partner}
+							<span aria-hidden="true">+</span>
+							<SingerBubble person={tv.partner} size="sm" />
+							<span class="n" aria-hidden="true">{tv.partner.firstName}</span>
+						{/if}
+						{#if tv.mine}<span class="you">{t.singer.you}</span>{/if}
+					</span>
+				{/if}
+			</div>
+		{/if}
 		{#if hasMenu || gripOn}
 			<div class="ctl">
 				{#if hasMenu}
@@ -188,6 +223,7 @@
 					<button
 						type="button"
 						class="grip"
+						bind:this={gripBtn}
 						aria-pressed={reorder.held !== null}
 						aria-label={t.line.gripAria(label)}
 						onkeydown={reorder.key}
@@ -228,7 +264,10 @@
 			extra={extrasOn ? extras : undefined}
 			onclose={() => {
 				menuOpen = false;
-				moreBtn?.focus();
+				if (!backToGrip) return moreBtn?.focus();
+				backToGrip = false;
+				// After the list has redrawn, so the row's move doesn't take the focus with it.
+				void tick().then(() => (gripBtn ?? moreBtn)?.focus());
 			}}
 		/>
 	{/if}
@@ -298,6 +337,49 @@
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
+	}
+	/* C-ROW-10: a playlist or crate row is art + title + artist + ≤ 1 tag, one button; the title wraps in full (R4A-19). */
+	.open {
+		appearance: none;
+		display: flex;
+		flex: 1 1 0;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-width: 0;
+		min-height: var(--enc-size-tap-min);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+	}
+	button.open {
+		cursor: pointer;
+	}
+	.open :global(.art) {
+		flex: none;
+		width: var(--enc-size-art-row);
+		height: var(--enc-size-art-row);
+		border-radius: var(--enc-radius-sm);
+	}
+	.open .tx b {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.tx.gone b {
+		text-decoration: line-through;
+		color: var(--enc-color-text-secondary);
+	}
+	.tag {
+		display: flex;
+		margin-top: var(--enc-space-3xs);
+	}
+	/* 320 (R4A-09): the art drops so the title keeps its width. */
+	@media (width <= 22.5em) {
+		.open :global(.art) {
+			display: none;
+		}
 	}
 	.line2,
 	.bad {

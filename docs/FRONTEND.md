@@ -2824,8 +2824,27 @@ and the countdown and answers are `become-host.ts`.
   empty box with the one primary, New playlist. Loading is S-04's rows; a failed read with nothing saved is one line
   and Try again.
 - **Offline**, New playlist waits with its reason (a list needs a server id, AR-23c).
-- shortcut: New playlist opens G-14's sheet once #2015 builds it; a line opens G-13's `/playlists/{id}` once #2014
-  builds it; Keep them goes to `/you` until G-31's `/you/account`; the tablet and wide layouts are phase 5.
+- shortcut: New playlist opens G-14's sheet once #2015 builds it; Keep them goes to `/you` until G-31's
+  `/you/account`; the tablet and wide layouts are phase 5.
+
+### Playlist (G-13)
+
+`src/lib/client/playlists/PlaylistPage.svelte` at `/playlists/[id]` (ENC-PL-113).
+
+- **The list** is `OnePlaylist` (`playlist.svelte.ts`): `GET /api/me/playlists/{id}` (D-08), kept on the phone per
+  list for its owner, as G-12's copy is, and so are the offline edits below. An unknown id or someone else's list is
+  the in-page gone state, not S-03. The rows and their one tag
+  (can't-make, then in your songs, prep, held) come from `rowsOf` in `playlist.ts`, which is unit-tested.
+- **Edits:** move and remove show at once (AR-22), then go as `PUT …/items` with an `Idempotency-Key`; the reply's
+  order wins, a failure rolls back with Couldn't save. A grip drop and a remove toast with Undo (`op: 'undo'` with the
+  reply's token); ⋯'s Move up and Move down only announce. After a remove, focus goes to the next row's open button.
+- **Offline** (AR-23c) the edits wait on the phone in order (`enc.playlist.pending.v1`), each with its own `opId`, and
+  go once after the reconnect; Add all and Delete wait with their reason.
+- **Rows** are C6 `LineRow` in its `playlist` context: art and words are one button (the song's sheet), the title
+  wraps in full, the art drops at 320; ⋯ leads with Add to your songs, In your songs · see the line, or a disabled
+  Can't add tonight. A song gone from the library is struck through, with only Remove.
+- shortcut: Add all, Rename and Delete open G-16 (#2017), G-14 (#2015) and G-17 (#2018) once those sheets exist;
+  songs refresh on show and reconnect, not on `song.upsert`; the tablet and wide layouts are phase 5.
 
 ### C8 buttons on new screens
 
