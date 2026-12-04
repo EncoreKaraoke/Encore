@@ -179,7 +179,7 @@ export const en = {
 				: `${n.by} locked ${CONTROL[n.what as RoomControl] ?? '1 room control'}`,
 		open: () => 'Room controls are open again',
 		'box-hidden': (n: NoticeArgs) => `${n.by} hid the box notice for the room`,
-		duetSolo: (n: NoticeArgs) => `${n.by} is singing it solo`,
+		duetSolo: (n: NoticeArgs) => `${n.by} is singing solo now`,
 		phase: (n: NoticeArgs) => `${n.by} switched to ${PHASE[n.what as Phase] ?? n.what}`,
 		screen: (n: NoticeArgs) => (n.what === 'restore' ? `${n.by} let ${n.name} back in` : `${n.by} took ${n.name} out`),
 		person: (n: NoticeArgs) => `${n.by} removed ${n.name}`,
@@ -189,6 +189,7 @@ export const en = {
 				: n.what === 'unfeature'
 					? `${n.by} stopped featuring a crate`
 					: `${n.by} featured ${n.name}`,
+		endNight: (n: NoticeArgs) => `${n.by} ended the night`,
 		phone: {
 			removedYours: (by: string, title: string) => `${by} took your ${title} out of the line`,
 			skippedYours: (by: string) => `${by} skipped your song`

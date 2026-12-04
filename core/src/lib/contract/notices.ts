@@ -18,7 +18,8 @@ export const NOTICE_KEYS = [
 	'phase',
 	'screen',
 	'person',
-	'crate'
+	'crate',
+	'endNight'
 ] as const;
 export type NoticeKey = (typeof NOTICE_KEYS)[number];
 export type NoticeWireKey = `notice.${NoticeKey}`;
