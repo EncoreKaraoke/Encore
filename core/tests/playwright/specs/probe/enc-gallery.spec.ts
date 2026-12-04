@@ -1,8 +1,28 @@
 // THE A-03 GALLERY at /components/enc (DS-25, DL-BLD-05/08/15): every toggle combination renders with no JS error,
 // every part due at GATE-2 has its anchored section, frames have the spec's sizes, and the old /components stays.
 import { test, expect, type Page } from '@playwright/test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { repoRoot } from '../../world/core';
 import { startGallery, type Gallery } from '../../world/gallery';
 import { DUE, FRAMES, PHASES, TEXT_SIZES, frameQuery, type FrameName } from '$lib/gallery/enc/registry';
+
+/** Each section file's declared surfaces, read off its `meta`; a DUE id with no file is pending and shows everywhere. */
+function declaredSurfaces(): Map<string, string[]> {
+	const out = new Map<string, string[]>();
+	const files = readdirSync(join(repoRoot, 'src/lib'), { recursive: true, encoding: 'utf8' });
+	for (const f of files.filter((p) => p.endsWith('.gallery.svelte'))) {
+		const src = readFileSync(join(repoRoot, 'src/lib', f), 'utf8');
+		const id = /\bid:\s*'([^']+)'/.exec(src)?.[1];
+		const list = /\bsurfaces:\s*\[([^\]]*)\]/.exec(src)?.[1];
+		const names = [...(list ?? '').matchAll(/'(\w+)'/g)].map((m) => m[1]!);
+		if (id && list) out.set(id, names);
+	}
+	return out;
+}
+const SURFACES = declaredSurfaces();
+const shownIn = (frame: FrameName) =>
+	DUE.map((d) => d.id).filter((id) => SURFACES.get(id)?.includes(FRAMES[frame].surface) ?? true);
 
 test.describe.configure({ mode: 'serial' });
 
@@ -47,7 +67,7 @@ test('DS-25: every frame × text × phase × motion combination renders every se
 					if (reduceMotion) await expect(root, q).toHaveAttribute('data-motion', 'reduce');
 					else await expect(root, q).not.toHaveAttribute('data-motion');
 					const ids = await page.locator('[data-section]').evaluateAll((els) => els.map((e) => e.id));
-					expect(ids, q).toEqual(DUE.map((d) => d.id));
+					expect(ids, q).toEqual(shownIn(frame));
 				}
 	}
 	expect(seen).toEqual([]);

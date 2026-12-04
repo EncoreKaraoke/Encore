@@ -607,7 +607,8 @@ export const en = {
 		you: 'You',
 		host: 'Host',
 		away: 'Away',
-		blank: 'Your name'
+		blank: 'Your name',
+		more: (n: number) => `+ ${n} more`
 	},
 
 	// ── C8 · Key stepper and guide switch (G-23 §8) ──
