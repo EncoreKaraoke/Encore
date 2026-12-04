@@ -2770,6 +2770,27 @@ scrim. The shell (`EncShell`) mounts it only while `shamePopup` (`shame.svelte.t
   (`tests/component/shame.spec.ts`). The sheet passes `title` with its Add, and G-06 calls `QueryShame`, when each
   ships.
 
+### Room is waking up (S-09)
+
+While the box is starting, both layouts (`(client)` and `(moment)`) render `src/lib/client/moment/WakingRoom.svelte`
+in the page's place, at the requested URL. There's no Now bar or drawer, and no history entry.
+
+- **The layout loads** answer `{ starting: true }` before AR-31's guard reads the room (`roomStarting`,
+  `server/fixture-fault.ts`); the preview gate still comes first.
+- **Retrying:** each try is `invalidateAll()`, so the layout's load runs again, on AR-25's schedule (`RetryLoop`,
+  `client/state/useRetry.svelte.ts`). The page's own load was the first try, so the next waits 0.5 s, then 1 s, 2 s,
+  4 s, then 8 s, ±20 %. No request is sent while the tab is hidden; one goes at once on `online` and when the tab is
+  shown again. Once the load stops saying starting, the page renders and focus goes to its heading.
+- **What it shows:** MomentShell's spinner, "The box is starting", "The party opens in a moment.", a visually hidden
+  "Waiting for the box", and two skeleton shelves of three tiles. Nothing is focusable except the heading
+  (`tabindex=-1`, focused on arrival).
+- **Less text** (owner's rule): no "This page tries again by itself.", which the spinner already says. Pending
+  EncoreUI's answer; S-09 §8 still lists it.
+- **Dev fixtures:** `?state=waking`. A fixture room stays starting while the URL keeps the state.
+- **Not yet:** the server never reports starting on its own, because it boots its room synchronously before it
+  answers anything. The socket's `{ t: 'error', code: 'starting' }` on `hello` (AT-11) isn't handled yet, because
+  the server never sends it.
+
 ### Removed from the room (S-08)
 
 `/removed` (`(moment)`) says who took you out of the room, that your songs left the line and your playlists stayed,

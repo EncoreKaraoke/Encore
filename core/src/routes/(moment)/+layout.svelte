@@ -1,10 +1,14 @@
 <!-- (moment) (01 §3, AR-09, AR-09a): no chrome; the same PartyClient as (client), the banner slot, and a Toaster at
-  the top (S-05 §3), clear of the thumb zone. /turn mounts its own NowBar. -->
+  the top (S-05 §3), clear of the thumb zone. /turn mounts its own NowBar. While the box is starting, S-09 shows in
+  the page's place at the same URL. -->
 <script lang="ts">
 	import '../../phone.css';
 	import EncShell from '$lib/client/shell/EncShell.svelte';
+	import WakingRoom from '$lib/client/moment/WakingRoom.svelte';
 
-	let { children } = $props();
+	let { data, children } = $props();
 </script>
 
-<EncShell toaster="top">{@render children()}</EncShell>
+<EncShell toaster="top">
+	{#if data.starting}<WakingRoom />{:else}{@render children()}{/if}
+</EncShell>

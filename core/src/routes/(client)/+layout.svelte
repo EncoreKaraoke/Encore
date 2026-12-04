@@ -14,8 +14,9 @@
 	import { closeOverlay } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { currentPlace } from '$lib/client/nav/place';
+	import WakingRoom from '$lib/client/moment/WakingRoom.svelte';
 
-	let { children } = $props();
+	let { data, children } = $props();
 
 	// G-10: the song sheet opens over whichever page a card was tapped on, loaded the first time it's needed (AR-08).
 	const songSheet = lazySheet('song', () => import('$lib/client/song/SongSheet.svelte'));
@@ -34,15 +35,20 @@
 </script>
 
 <EncShell toaster="dock">
-	<div class="page">{@render children()}</div>
-	<div class="dock" data-region="nowbar"><PartyNowBar tab={current} /></div>
-	<NowDrawer open={!!page.state.drawer} at={page.state.drawer ?? 'song'} onclose={closeOverlay}>
-		{#snippet card()}<div data-region="song-card"><PartyNowCard /></div>{/snippet}
-		{#snippet line()}<h3 id="ds-line" tabindex="-1">{t.line.title}</h3>{/snippet}
-		{#snippet room()}<PartyRoom />{/snippet}
-	</NowDrawer>
-	{#if songSheet.component && songId}
-		{#key songId}<songSheet.component id={songId} onclose={closeOverlay} />{/key}
+	<!-- S-09: while the box is starting, the waiting screen in the page's place, with no Now bar or drawer. -->
+	{#if data.starting}
+		<WakingRoom />
+	{:else}
+		<div class="page">{@render children()}</div>
+		<div class="dock" data-region="nowbar"><PartyNowBar tab={current} /></div>
+		<NowDrawer open={!!page.state.drawer} at={page.state.drawer ?? 'song'} onclose={closeOverlay}>
+			{#snippet card()}<div data-region="song-card"><PartyNowCard /></div>{/snippet}
+			{#snippet line()}<h3 id="ds-line" tabindex="-1">{t.line.title}</h3>{/snippet}
+			{#snippet room()}<PartyRoom />{/snippet}
+		</NowDrawer>
+		{#if songSheet.component && songId}
+			{#key songId}<songSheet.component id={songId} onclose={closeOverlay} />{/key}
+		{/if}
 	{/if}
 </EncShell>
 
