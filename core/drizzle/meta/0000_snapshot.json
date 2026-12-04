@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f7aa0ea9-bf2c-48e5-b6f1-6565eb1eee8d",
+  "id": "5c784c8f-a1bf-404f-8321-ad1403ef1c45",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -1526,6 +1526,15 @@
           "name": "performances_room_ended_idx",
           "columns": [
             "room_id",
+            "ended_at"
+          ],
+          "isUnique": false
+        },
+        "performances_song_person_idx": {
+          "name": "performances_song_person_idx",
+          "columns": [
+            "person_id",
+            "media_id",
             "ended_at"
           ],
           "isUnique": false

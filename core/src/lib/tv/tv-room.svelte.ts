@@ -99,6 +99,13 @@ export function tvRoom(ctl: Pick<GaplessController, 'isBehind' | 'isCatchingUp'>
 
 	const send = (e: ClientEvent, opts?: { quiet?: boolean }) => void ws?.send(e, opts);
 
+	// D-37: the room's TV tells the server whether it can change a song's key, so phones disable the control with a
+	// reason instead of offering one that does nothing. No `AudioWorklet` (a page not in a secure context) is no.
+	$effect(() => {
+		if (room.seatMine !== true || !room.connected) return;
+		send({ type: 'tv:caps', canKey: typeof AudioWorkletNode !== 'undefined' }, { quiet: true });
+	});
+
 	$effect(() => {
 		if (room.seatMine !== false || !room.connected) return;
 		let sent = 0;

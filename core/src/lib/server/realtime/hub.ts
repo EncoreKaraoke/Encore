@@ -102,6 +102,9 @@ export interface HubDeps {
 	tvConnected?: () => boolean;
 	/** The night is ending (D-23, inside End the night's Undo): no song starts. Absent reads as no. */
 	stageHeld?: () => boolean;
+	/** D-37: does one of these singers have a phone that shows Start? Then a song of theirs waits in its intro for it.
+	 *  Absent reads as no: the song starts at once, as it always has. */
+	showsStart?: (singerIds: string[]) => boolean;
 	/** A room notice for every phone and the TV (D-04 `notice.line`): someone moved, removed or played next another's turn. */
 	notice?: (n: RoomNotice) => void;
 	/** A notice for one person's phones only: the inviter hearing their duet ask ended (D-07). */

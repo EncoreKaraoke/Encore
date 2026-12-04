@@ -215,7 +215,9 @@ export type ClientEvent =
 	// A copy's own distance from the TV's clock (copy minus TV, ms), every few seconds, for the host's Screens page.
 	| { type: 'tv:drift'; ms: number }
 	// The seat's sound: `locked` until a tap lets it play, `ok` once a sound played. For Ready for tonight.
-	| { type: 'tv:audio'; audio: 'ok' | 'locked' };
+	| { type: 'tv:audio'; audio: 'ok' | 'locked' }
+	// D-37: can this TV change a song's key? False with no `AudioWorklet` (a page not in a secure context). The seat's own.
+	| { type: 'tv:caps'; canKey: boolean };
 
 /**
  * One separation model a worker offers, for rendering a picker.

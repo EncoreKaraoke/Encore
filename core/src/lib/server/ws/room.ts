@@ -134,6 +134,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			code: app.rooms.byId(app.activeRoomId)?.code ?? '',
 			viewer,
 			tvStatus: tv.status(),
+			canKey: tv.canKey(),
 			now: app.now(),
 			cheers: cheersNow(),
 			awaySince: (id) => app.presence.awaySinceOf(id, app.now()),
@@ -192,7 +193,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// A resend was applied already: re-acked, with no second token (shortcut: its first ack's Undo is lost with it).
 		const fresh = !deps.hasOp?.(opId);
 		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId };
-		const result = runLineCmd(opId, op, deps, { now: app.now(), rememberedKey });
+		const result = runLineCmd(opId, op, deps, { now: app.now(), rememberedKey, rememberedGuide });
 		if (!result.ok)
 			return void send(ws, {
 				t: 'reject',
@@ -238,12 +239,16 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		}
 		send(ws, { t: 'ack', opId, rev: ring.rev, ...(result.undo ? { undo: result.undo } : {}) });
 	}
-	/** The key the singer last finished this song in, as the old phone's Your songs row has it. */
-	function rememberedKey(singerId: string, songId: string): number {
+	/** This person's (or singer's) newest finished performance of the song (D-37's "remembered per song"). */
+	function lastSung(singerId: string, songId: string) {
 		const owner = { singerId, personId: app.singers.byId(singerId)?.personId ?? null };
-		const last = app.nights.turnsFor(owner).findLast((t) => t.mediaId === songId && t.end === 'finished');
-		return last?.keyShift ?? 0;
+		return app.nights.turnsFor(owner).findLast((t) => t.mediaId === songId && t.end === 'finished');
 	}
+	/** The key the singer last finished this song in, as the old phone's Your songs row has it. */
+	const rememberedKey = (singerId: string, songId: string): number => lastSung(singerId, songId)?.keyShift ?? 0;
+	/** The guide they last finished it with; null when none (the room's default then applies). */
+	const rememberedGuide = (singerId: string, songId: string): number | null =>
+		lastSung(singerId, songId)?.guideLevel ?? null;
 	function cheererOf(s: NonNullable<ReturnType<typeof app.singers.byId>>): Cheerer {
 		const by = s.personId ? { singerId: s.id, personId: s.personId } : { singerId: s.id };
 		return { key: s.personId ?? s.id, by, firstName: s.displayName.split(/\s+/)[0] ?? s.displayName };
@@ -334,6 +339,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// `membership` or the function above. Anything that changes who is in the room without a socket edge has to
 	// say so, or the next hello reply is built from a cache that still lists them.
 	app.refreshMembership = refreshMembership;
+	// D-37: a song waits in its intro only for a singer who holds a phone that shows Start.
+	app.showsStart = (ids) =>
+		[...roomSockets].some((ws) => !!ws.data.showsStart && !!ws.data.singerId && ids.includes(ws.data.singerId));
 	// Delete me mid-song: every screen's `cheers` stops naming them now, not when the song ends. A whole `queue:sync`
 	// for the old screens, which is what a room-wide re-read costs; Delete me is rare.
 	app.forgetCheerer = (keys) => {
@@ -352,11 +360,14 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const roomWide = diffSnapshots(tvView ?? nextTv, nextTv).filter((x) => x.type !== 'me.patch');
 		tvView = nextTv;
 		const entry = ring.append({ d: roomWide, event: e }, secret);
-		// D-37: "You're up" when the TV starts the song (`startedId`, the old phone's moment too), to every phone of its
-		// singer and of a joined partner (`partnerId` is set only by an accept), never anyone else or the TV.
-		const started = state.playback.startedId ?? null;
+		// D-37: "You're up" when the turn's intro begins (its phone shows Start), or else when the TV starts the song
+		// (`startedId`, the old phone's moment too), once per turn; to every phone of its singer and of a joined partner
+		// (`partnerId` is set only by an accept), never anyone else or the TV.
+		const started = (state.playback.introUntil ? state.playback.currentEntryId : state.playback.startedId) ?? null;
 		const upTurn = started && started !== youUpSent ? state.entries.find((x) => x.id === started) : undefined;
-		youUpSent = started;
+		// Kept through the gap between an intro's end and the TV's confirm; forgotten once another turn is on stage.
+		if (started) youUpSent = started;
+		else if (state.playback.currentEntryId !== youUpSent) youUpSent = null;
 		const upTo = new Set(upTurn ? [upTurn.singerId, ...(upTurn.partnerId ? [upTurn.partnerId] : [])] : []);
 		for (const ws of roomSockets) {
 			if (!ws.isSubscribed(topic) || !ws.data.view || !ws.data.frames) continue;
@@ -481,6 +492,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			});
 			// A shut-out screen (T-15) is told why in one snapshot of its own.
 			tv.onShutOut((ws) => snapshotTo(ws, depsOf(ws)));
+			// D-37: `now.canKey` follows the room's TV; one broadcast when it says.
+			tv.onCaps(() => broadcast(null));
 			setInterval(refreshMembership, MEMBERSHIP_SWEEP_MS).unref?.();
 			setInterval(phaseTick, PHASE_TICK_MS).unref?.();
 			// The checks keep running all night (D-13); each rebuild pushes only what changed.
@@ -539,6 +552,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			const pace = (answer: () => void) => ws.data.pacer!.request(answer);
 			switch (frame.t) {
 				case 'hello':
+					// D-37: a phone that shows Start; its singer's songs wait in their intro for it.
+					ws.data.showsStart = ws.data.role !== 'tv' && frame.start === true;
 					pace(() => {
 						const answer = ring.answer(frame.epoch, frame.rev);
 						// The ring logs the phones' deltas, so a TV behind is rebuilt whole (TV-44).

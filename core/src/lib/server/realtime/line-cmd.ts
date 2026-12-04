@@ -8,7 +8,8 @@ import { notYetTarget } from '../../on-deck';
 import { storedOrder } from '../../contract/queue/rotation';
 import { isEntryReady, reseq } from '../rotation';
 import { FAILED_TURN, handleQueueCommand, orderingOf, rejectCodeOf, type HubDeps } from './hub';
-import { playSwapped } from './player';
+import { inIntro, introLater, playSwapped } from './player';
+import { turnRight, turnRole } from './duet-op';
 import { STEP_OUT_ON_STAGE } from './turn-moment-op';
 
 /** "Not yet" with nobody behind to let through: the hub's index refusal, which the D-01 wire calls `stale`. */
@@ -45,6 +46,8 @@ export interface LineCmdFacts {
 	now: number;
 	/** The key this singer last finished the song in, as the old phone's Your songs row reads it; 0 when none. */
 	rememberedKey?: (singerId: string, songId: string) => number;
+	/** The guide they last finished it with (D-37); null when none, which leaves the room's default. */
+	rememberedGuide?: (singerId: string, songId: string) => number | null;
 }
 
 export type Refused = { ok: false; code: ErrorCode; detail?: Record<string, string> };
@@ -61,8 +64,11 @@ export function mineIds(entries: readonly QueueEntry[], singerId: string | undef
 export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Translated {
 	const actor = deps.actorSingerId;
 	switch (op.op) {
-		case 'line.add':
+		case 'line.add': {
 			if (!actor) return { ok: false, code: 'not_joined' };
+			// D-37, remembered per song: an add that names no key or guide gets the ones this person last sang it with.
+			const keyShift = op.keyShift ?? facts.rememberedKey?.(actor, op.songId);
+			const guideLevel = op.guideLevel ?? facts.rememberedGuide?.(actor, op.songId) ?? undefined;
 			return {
 				ok: true,
 				op: {
@@ -74,8 +80,8 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 						status: 'queued',
 						addedAt: facts.now,
 						rotationSeq: 0,
-						...(op.keyShift !== undefined ? { keyShift: op.keyShift } : {}),
-						...(op.guideLevel !== undefined ? { guideLevel: op.guideLevel } : {}),
+						...(keyShift !== undefined ? { keyShift } : {}),
+						...(guideLevel !== undefined ? { guideLevel } : {}),
 						// D-07: the hub judges the ask as it judges `duet.invite`, and stamps the invite's expiry.
 						...(op.partner
 							? { duet: op.partner.kind === 'invite' ? { state: 'invited', to: op.partner.to } : { state: 'open' } }
@@ -83,6 +89,7 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 					}
 				}
 			};
+		}
 		case 'line.move':
 			return { ok: true, op: { op: 'line.move', id: op.turnId, toIdx: op.toIndex } };
 		case 'line.move-mine': {
@@ -112,7 +119,9 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 		case 'line.swap': {
 			const singer = deps.state.entries.find((e) => e.id === op.turnId)?.singerId ?? actor ?? '';
 			const keyShift = facts.rememberedKey?.(singer, op.songId) ?? 0;
-			return { ok: true, op: { op: 'line.swap', id: op.turnId, mediaId: op.songId, keyShift, guideLevel: null } };
+			// The guide is the singer's own voice (the hub's rule), so only their own swap brings back their guide.
+			const guideLevel = singer === actor ? (facts.rememberedGuide?.(singer, op.songId) ?? null) : null;
+			return { ok: true, op: { op: 'line.swap', id: op.turnId, mediaId: op.songId, keyShift, guideLevel } };
 		}
 		case 'turn.prefs':
 			return {
@@ -154,6 +163,17 @@ export function runLineCmd(
 	deps: HubDeps,
 	facts: LineCmdFacts
 ): { ok: true; moved?: false } | Refused {
+	// D-37 "Move us later": Not yet on the turn in its intro, from its singer or joined partner. D-04's Not yet is for a
+	// waiting turn; this one is on stage, so it goes through the player.
+	if (op.op === 'line.let-others-first' && inIntro(deps, op.turnId)) {
+		if (!deps.actorSingerId) return { ok: false, code: 'not_joined' };
+		const turn = deps.state.entries.find((e) => e.id === op.turnId)!;
+		if (!turnRight('start', turnRole(turn, deps.actorSingerId))) return { ok: false, code: 'not_yours' };
+		if (deps.hasOp?.(opId)) return { ok: true };
+		if (introLater(deps, op.turnId) !== 'ok') return { ok: false, code: 'stale' };
+		deps.seenOp?.(opId);
+		return { ok: true };
+	}
 	const translated = toQueueOp(op, deps, facts);
 	if (!translated.ok) return translated;
 	if (!translated.op) {

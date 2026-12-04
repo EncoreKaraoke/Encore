@@ -64,6 +64,9 @@ export function createTvChannel(app: EncoreApp) {
 	const tvScreens = new TvScreens(() => app.now());
 	// The seat's last `tv:audio`, kept with the socket it came from so a new TV reads as unknown until it says.
 	let seatAudio: { key: number; audio: 'ok' | 'locked' } | null = null;
+	// The seat's last `tv:caps` (D-37), kept the same way.
+	let seatCaps: { key: number; canKey: boolean } | null = null;
+	let capsChanged: (() => void) | undefined;
 	app.screens = {
 		audio: () => {
 			const key = tvSeats.holderKey(app.activeRoomId);
@@ -142,6 +145,15 @@ export function createTvChannel(app: EncoreApp) {
 		/** THE TV, not any copy: a copy's frames are dropped, so it could neither fail a song nor release a hold. */
 		connected: () => tvSeats.hasLiveHolder(app.activeRoomId),
 		status: () => tvSeats.status(app.activeRoomId),
+		/** D-37: can the room's TV change the key? Unknown until the seat's TV says (`tv:caps`). */
+		canKey: (): boolean | undefined => {
+			const key = tvSeats.holderKey(app.activeRoomId);
+			return seatCaps && seatCaps.key === key ? seatCaps.canKey : undefined;
+		},
+		/** The room channel's hook: the seat's caps changed, so phones' `now.canKey` may have. */
+		onCaps(run: () => void): void {
+			capsChanged = run;
+		},
 		onStatus(run: () => void): void {
 			statusMayHaveMoved = run;
 		},
@@ -227,6 +239,13 @@ export function createTvChannel(app: EncoreApp) {
 					// The seat's own sound only: a copy's speakers are not the room's.
 					if (seated(ws) && (evt.audio === 'ok' || evt.audio === 'locked'))
 						seatAudio = { key: ws.data.tvKey!, audio: evt.audio };
+					break;
+				case 'tv:caps':
+					// The seat's own: a copy does not play the room's song. Phones' `now.canKey` follows it.
+					if (seated(ws) && typeof evt.canKey === 'boolean') {
+						seatCaps = { key: ws.data.tvKey!, canKey: evt.canKey };
+						capsChanged?.();
+					}
 					break;
 				case 'tv:claim':
 					// Naming the room's TV asks `screens` and `skip` (D-02, `tapNamesTv`): with either locked by the room's

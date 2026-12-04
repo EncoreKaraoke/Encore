@@ -224,8 +224,23 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   snapshot keeps it in `turns` with `out: true` and no place or time, after the line, and `line.order` leaves it out.
   `line.step-in` puts them back at the END of the stored list in their order; its Undo token (kind `step-out`) is a
   step-in for the same singer while that turn is still out. The old screens never see an out turn (`legacyEntries`).
-- **`turn.you-up` (D-37).** When the TV confirms a start (`startedId`), the room channel adds `turn.you-up` to the
-  frame of every phone of that turn's singer and of its joined partner (`partnerId`), once per start; never the TV.
+- **`turn.you-up` (D-37).** When a turn's intro begins, or else when the TV confirms its start (`startedId`), the room
+  channel adds `turn.you-up` to the frame of every phone of that turn's singer and of its joined partner (`partnerId`),
+  once per turn on stage; never the TV.
+- **The intro and Start (D-37, `player.ts`).** A phone that shows Start says so in its `hello` (`start: true`). A song
+  whose singer or joined partner holds one waits, paused at 0, in its intro (`playback.introUntil`, `now.state:
+  'intro'`); `play.resume` from either of them (anyone else needs `playback`) plays it, stamps `startedAt` and sends no
+  notice. At the end of the countdown (`autoStartSec`, or `TAP_ONLY_START_SEC` with "tap only") the server starts it
+  itself, so a phone asleep never stalls the room. That fallback is the conductor's default while the design rules on
+  it (D-37 has only the phone send Start). Every other song starts at once, as before, so the old TV and phones see no
+  change. A failure's notice hold is its own wait and gets no intro. "Move us later" is `line.let-others-first` on the
+  turn in its intro, from its singer or partner: the turn goes back behind the next playable turn, whose intro begins;
+  `stale` with nobody to let through, and once the song plays.
+- **Remembered per song (D-37).** A D-01 `line.add` with no `keyShift`/`guideLevel` gets the ones from this person's
+  newest finished performance of the song (`performances`, `performances_song_person_idx`); none leaves 0 and the room's
+  guide default. A swap by the singer brings back their guide the same way.
+- **`now.canKey` (D-37).** The seated TV sends `tv:caps { canKey }` (false with no `AudioWorklet`); phones read it on
+  `now.canKey`, true until the TV says. A `line.step-out` refused on stage carries `detail.reason: 'on-stage'`.
 - **The for-room op: "Everyone's up" is a label, not a second singer (proposal 41).** `{ op: 'turn.for-room'; id; on }`
   sets `QueueEntry.forRoom` (column `queue_entries.for_room`, default false). It is ABSOLUTE, like
   `turn.prefs`, so a resend is a no-op rather than a toggle, and the reducer touches a waiting entry only.
