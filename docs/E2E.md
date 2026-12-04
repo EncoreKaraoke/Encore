@@ -25,15 +25,14 @@ that touches more than `worker/**` and the worker/nightly/ml workflow files (its
 
 ### Probes on GitHub
 
-`.github/workflows/probes.yml` runs `--project=probe` in four shards, plus `gate:measured`, on every pull request
-and every push to `main` that changes more than docs, Markdown or the worker (its `paths-ignore`). It runs them
+`.github/workflows/probes.yml` runs `--project=probe` in four shards, plus `gate:measured`, on every push to `main`
+(not on pull requests; `nightly.yml` runs both again each night) that changes more than docs, Markdown or the worker (its `paths-ignore`). It runs them
 in the Playwright image on an internal Docker network, as [Running in Docker](#running-in-docker) prescribes. Its
 `probes` job lists every failure by file:line in the run summary, then the flaky tests. Each shard's
 `probes-<job>` artifact holds the HTML report, `results.json` and every test's `core.log`. The check is advisory,
 not required.
 
-**Reviewers read that job instead of re-running the probe set locally.** Run locally only the specs the PR
-touches, or that exercise a path it changes (grep the probes for the changed functions and UI actions). A
+**A PR's CI runs no probes.** Run locally only the specs the PR touches, or that exercise a path it changes (grep the probes for the changed functions and UI actions). A
 failure there that also fails on `main`, or a flaky test in a spec this PR doesn't add or change, is not the
 PR's.
 
@@ -79,7 +78,8 @@ requires 0 JS errors. The `app` test is skipped while the app route 404s or stil
 (phone, wide and admin, 1.0 % of pixels) or the region text (TV, which needs the screen's prototype region map).
 Screen builders: mark each song card `[data-song-card]`, in the same order as the prototype's `.songcard` elements.
 The test then compares them card by card, each at 0.1 % of pixels (DL-BLD-10), and fails when the counts differ.
-CI runs it in the advisory `core-parity` job; the harness's own spec runs in `core`.
+CI runs it in the advisory `core-parity` job on every push to `main`, not on pull requests; the harness's own spec
+runs in `core` there too.
 
 `tests/parity/quality.ts` is the 05 §4.5 quality pass as one helper. Call `watchQuality(page)` before `goto`, then
 `expectQuality(page, opts)` (or `quality(page, opts)` for the list) at each state: JS and console errors, sideways

@@ -1,25 +1,29 @@
-# Core's checks on every PR, on a clean x86_64 box.
+# Core's checks, on a clean x86_64 box.
 # The worker's are ci-worker.yml, so each runs only when its side can change. Probes and a random fuzz seed run
 # in nightly.yml, the worker's ML suite in ml.yml.
 #
 # Actions are pinned by commit SHA (the tag is the comment beside it). No secrets: the token is read-only.
 #
-# The required status check is `core-gate`, not `core`: it runs on every PR and passes when `core` passed or was
-# skipped by the path filter, so a skipped PR never waits on "Expected".
+# A PR runs only the fast jobs: core (unit, typecheck, format, build), core-lint and css-baseline. gate:measured,
+# the parity specs, core-fuzz and tv-bundle run on every push to main (nightly.yml re-checks main each night).
+#
+# `core-gate` runs on every PR and passes when its jobs passed or were skipped, so a skipped PR never waits on
+# "Expected".
 name: CI
 
-# No `push: main`: a merge is a squash of a PR head that already passed here, and nightly.yml re-checks main.
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
   pull-requests: read # paths-filter lists the PR's files through the API
 
-# A new push to a PR cancels the run it replaces.
+# A new push to a PR cancels the run it replaces. Runs on main never cancel each other: each tests one merge.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   BUN_VERSION: 1.4.3
@@ -29,11 +33,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      core: ${{ steps.filter.outputs.core }}
+      # A push to main always runs everything.
+      core: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.core }}
     steps:
       # A change that touches only the worker cannot change core's result. The README and docs/ stay in,
       # because core's `readme.test.ts` checks every link the README makes into them.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        if: github.event_name == 'pull_request'
         id: filter
         with:
           predicate-quantifier: some-with-excludes
@@ -63,8 +69,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # ffmpeg makes the demo track the gate plays; bun comes from npm because the image has node, not unzip.
-      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
+      # ffmpeg makes the demo track the gate plays (main only); bun comes from npm because the image has node, not unzip.
+      - if: github.event_name != 'pull_request'
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg
       - run: npm install -g bun@${{ env.BUN_VERSION }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -81,9 +88,12 @@ jobs:
       - name: no dev fixture route in the production build
         run: "! grep -rlE '/api/dev/|handleFixture' build"
       - run: bun run deadcode
-      - run: bun run gate:measured
+      # Not on a PR: main only.
+      - if: github.event_name != 'pull_request'
+        run: bun run gate:measured
       # The parity specs except pairs.spec.ts, which runs in its own core-parity job below.
-      - run: bun x playwright test --project=parity tests/parity/harness.spec.ts tests/parity/quality.spec.ts
+      - if: github.event_name != 'pull_request'
+        run: bun x playwright test --project=parity tests/parity/harness.spec.ts tests/parity/quality.spec.ts
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -91,11 +101,11 @@ jobs:
           path: core/tests/playwright/.artifacts/
           retention-days: 3
 
-  # Every prototype-vs-app pair (tests/parity/pairs.ts, 05 §4.1). Advisory until phase 4: not in core-gate.
+  # Every prototype-vs-app pair (tests/parity/pairs.ts, 05 §4.1). Advisory until phase 4: not in core-gate. Main only.
   core-parity:
     name: core-parity
     needs: changes
-    if: needs.changes.outputs.core == 'true'
+    if: github.event_name != 'pull_request' && needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
@@ -164,10 +174,11 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
 
+  # Main only.
   core-fuzz:
     name: core-fuzz
     needs: changes
-    if: needs.changes.outputs.core == 'true'
+    if: github.event_name != 'pull_request' && needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -221,7 +232,7 @@ jobs:
       # The `gates` leg (ENC-QA-030): a CSS-111 finding fails the job. The TV denylist is printed, not failed, until phase 8.
       - run: bun run css:baseline --css111
 
-  # Each of the four passes, or all four were skipped by the path filter.
+  # Each of the four passes, or was skipped (by the path filter, or core-fuzz on a PR).
   core-gate:
     name: core-gate
     needs: [changes, core, core-lint, core-fuzz, css-baseline]
@@ -241,11 +252,11 @@ jobs:
           [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ" && ok "$CSS111"
 
   # Advisory, so not in core-gate: the /tv bundle budgets and phone-only denylist (ENC-FND-009). The table is in the
-  # run's summary.
+  # run's summary. Main only.
   tv-bundle:
     name: tv-bundle (advisory)
     needs: changes
-    if: needs.changes.outputs.core == 'true'
+    if: github.event_name != 'pull_request' && needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
