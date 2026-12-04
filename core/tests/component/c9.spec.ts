@@ -158,7 +158,11 @@ test('S-06 §5: a working confirm blocks Cancel, × and Escape; a failure shows 
 	await d.locator('[data-confirm]').click();
 	// aria-disabled, not disabled: C-BTN-02 gives every disabled Button a visible reason, and working has none.
 	await expect(d.locator('[data-cancel]')).toHaveAttribute('aria-disabled', 'true');
-	await expect(d.locator('[data-confirm]')).toHaveAttribute('aria-disabled', 'true');
+	// The working button shows its loading state, not the dashed inert look (#2296 review); a second tap is dropped.
+	await expect(d.locator('[data-confirm]')).toHaveAttribute('aria-busy', 'true');
+	await expect(d.locator('[data-confirm]')).toHaveAttribute('aria-disabled', 'false');
+	await d.locator('[data-confirm]').click();
+	await expect(d).toBeVisible();
 	await expect(d.getByRole('button', { name: en.state.close })).toBeDisabled();
 	// Playwright waits on aria-disabled; force the tap to show it does nothing.
 	await d.locator('[data-cancel]').click({ force: true });
@@ -221,4 +225,16 @@ test('S-05 §5: a stale Undo turns into Too late for 2.5 s; one toast at a time;
 	await expect(toast).toHaveCount(1);
 	await expect(toast).toHaveAttribute('role', 'alert');
 	await expect(toast).toContainText(en.state.couldntSave);
+});
+
+test("S-05 §5 (#2296 review): an Undo whose send throws keeps the toast, says Couldn't save, and Undo works again", async ({
+	page
+}) => {
+	await openC9(page);
+	await page.locator('[data-open="toast-throws"]').click();
+	const toast = page.locator('[data-region="toast"]');
+	const undo = toast.getByRole('button', { name: en.toast.undo });
+	await undo.click();
+	await expect(toast).toContainText(en.state.couldntSave);
+	await expect(undo).toBeEnabled();
 });

@@ -16,6 +16,8 @@
 		size?: 'auto' | 'half' | 'tall';
 		role?: 'dialog' | 'alertdialog';
 		lead?: Snippet;
+		/** Drawn inside the title after its text, e.g. the Room sheet's HOST tag (H-05). */
+		tag?: Snippet;
 		footer?: Snippet;
 		children: Snippet;
 		onclose?: () => void;
@@ -31,6 +33,7 @@
 		size = 'auto',
 		role = 'dialog',
 		lead,
+		tag,
 		footer,
 		children,
 		onclose,
@@ -59,8 +62,11 @@
 
 {#snippet inner(withLead: boolean)}
 	<header class="head" data-region="sheet-head">
-		{#if withLead && lead}{@render lead()}{/if}
-		<Prim.Title bind:ref={heading} id={titleId} level={2} tabindex={-1} class="title">{title}</Prim.Title>
+		<Prim.Title bind:ref={heading} id={titleId} level={2} tabindex={-1} class="title"
+			>{title}{#if tag}{' '}{@render tag()}{/if}</Prim.Title
+		>
+		<!-- After the title in the DOM, first on screen: the focus order is title, ‹, × (S-06 §6, H-05 §6). -->
+		{#if withLead && lead}<span class="lead">{@render lead()}</span>{/if}
 		<Prim.Close class="x" aria-label={t.state.close} disabled={busy}><Close aria-hidden="true" /></Prim.Close>
 	</header>
 	{#if subtitle}<Prim.Description class="sub">{subtitle}</Prim.Description>{/if}
@@ -123,6 +129,10 @@
 	}
 	:global([data-enc-sheet='wide']) .head {
 		padding-top: var(--enc-space-base);
+	}
+	.lead {
+		order: -1;
+		flex: none;
 	}
 	.head :global(.title) {
 		flex: 1;

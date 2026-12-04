@@ -1,9 +1,14 @@
 // C1b's gesture rules (02 C1b C-DRW-02, C9 C-SHT-05): where a snapping drawer settles, and when a pull-up opens it.
 import { test, expect } from 'bun:test';
-import { settle, pullOpens, FLING_PX_PER_MS } from '$lib/components/enc/sheet/useSheetDrag.svelte';
+import { settle, pullOpens, isStale, FLING_PX_PER_MS } from '$lib/components/enc/sheet/useSheetDrag.svelte';
 import { SNAPS, snapFor } from '$lib/client/drawer/snaps';
 
 const VH = 1000; // snaps at 500 and 880 px
+
+test('#2308 review: a finger that stops for over 100 ms before lifting does not fling', () => {
+	expect(isStale(1000, 1100)).toBe(false);
+	expect(isStale(1000, 1101)).toBe(true);
+});
 
 test('C-DRW-01: the song card opens at 50 %, The line at 88 %', () => {
 	expect(SNAPS).toEqual([0.5, 0.88]);

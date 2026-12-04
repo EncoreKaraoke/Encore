@@ -81,9 +81,15 @@ class Track {
 	end(e: PointerEvent): boolean {
 		if (e.pointerId !== this.#id) return false;
 		this.#id = null;
+		// A finger that stopped before lifting is not flinging (#2308 review).
+		if (isStale(this.#lastT, e.timeStamp)) this.velocity = 0;
 		return true;
 	}
 }
+
+/** Movement older than this at release no longer counts as the release's velocity. */
+export const FLING_STALE_MS = 100;
+export const isStale = (lastMoveT: number, releaseT: number): boolean => releaseT - lastMoveT > FLING_STALE_MS;
 
 export interface Snapping {
 	snaps: () => readonly number[];
@@ -158,6 +164,8 @@ export class PullUp {
 	/** Px of the drawer showing while active. */
 	revealed = $state(0);
 	active = $state(false);
+	/** True from a pull that opened the drawer until the next pull starts: the drawer is already in place. */
+	committed = $state(false);
 	#track = new Track();
 	readonly #height: () => number;
 	readonly #onopen: () => void;
@@ -167,7 +175,9 @@ export class PullUp {
 		this.#onopen = onopen;
 	}
 
-	down = (e: PointerEvent): void => void this.#track.begin(e);
+	down = (e: PointerEvent): void => {
+		if (this.#track.begin(e)) this.committed = false;
+	};
 
 	move = (e: PointerEvent): void => {
 		const dy = this.#track.step(e);
@@ -181,6 +191,7 @@ export class PullUp {
 	up = (e: PointerEvent): void => {
 		if (!this.#track.end(e) || !this.active) return;
 		const opens = pullOpens(this.revealed, this.#height(), this.#track.velocity);
+		this.committed = opens;
 		this.active = false;
 		this.revealed = 0;
 		if (opens) this.#onopen();

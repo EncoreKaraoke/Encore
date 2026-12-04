@@ -44,11 +44,12 @@
 </script>
 
 <BottomSheet
-	open={open || pulling}
+	open={open}
 	size="auto"
 	snaps={SNAPS}
 	bind:snap={snap}
 	reveal={pulling ? pull!.revealed : null}
+	rise={!pull?.committed}
 	grabLabel={t.drawer.closeHandle}
 	busy={false}
 	onOpenAutoFocus={onOpenAutoFocus}
@@ -65,14 +66,7 @@
 </BottomSheet>
 
 <style>
-	.vh {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
-	}
+	/* `.vh` is app.css's global one (#2308 review). */
 	.body {
 		display: grid;
 		align-content: start;

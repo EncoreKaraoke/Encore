@@ -85,7 +85,7 @@
 			block
 			loading={busy === 'confirm'}
 			loadingLabel={confirmLabel}
-			aria-disabled={busy !== null}
+			aria-disabled={busy !== null && busy !== 'confirm'}
 			onclick={() => run('confirm', onconfirm)}
 			data-confirm
 		>
@@ -98,7 +98,7 @@
 				block
 				loading={busy === 'alt'}
 				loadingLabel={alt.label}
-				aria-disabled={busy !== null}
+				aria-disabled={busy !== null && busy !== 'alt'}
 				onclick={() => run('alt', alt.onselect)}
 				data-alt
 			>
