@@ -1,7 +1,7 @@
 // The redesign's one socket per page (01 §5.1-§5.4, AR-18, AR-20, AR-25, AR-26): hello with epoch and rev, a
 // resync on a rev gap or a new epoch, backoff 0.5/1/2/4 s then 8 s ±20 % forever, and `hb` every 15 s while
 // visible. It is the only writer of the store's connection, rev and notices. The old UI keeps `$lib/ws/client`.
-import type { RoomSnapshot, TvSnapshot } from '$lib/contract';
+import { TV_RESCREEN_CLOSE_CODE, type RoomSnapshot, type TvSnapshot } from '$lib/contract';
 import type { Connection, PartyStore } from './store.svelte';
 import type { Delta, PersonRef, RoomNotice, ServerFrame } from './types';
 
@@ -9,7 +9,7 @@ export interface PartySocket {
 	send(data: string): void;
 	close(): void;
 	onopen: (() => void) | null;
-	onclose: (() => void) | null;
+	onclose: ((ev?: { code?: number }) => void) | null;
 	onmessage: ((ev: { data: string }) => void) | null;
 	readyState?: number;
 }
@@ -31,6 +31,9 @@ export interface PartyClientOptions {
 	onRemovedYou?: (by: PersonRef) => void;
 	/** Frames this client does not consume itself: ack, reject, error, and events other than notices. */
 	onFrame?: (frame: ServerFrame) => void;
+	/** TV channel: the page's screen id, sent as `screen=`; `fresh` mints a new one. The TV page passes
+	 *  `(fresh) => tvScreenId(undefined, fresh)` ($lib/party may not import $lib/tv). */
+	screenId?: (fresh: boolean) => string;
 	/** Bind visibility/online/offline listeners. No-op outside a browser. */
 	bindLifecycle?: boolean;
 	isVisible?: () => boolean;
@@ -54,8 +57,8 @@ const passThrough = (apply: (batch: Delta[]) => void): Coalescer => ({ push: (d)
 const hasDocument = () => typeof document !== 'undefined';
 
 export class PartyClient {
-	#o: Required<Omit<PartyClientOptions, 'onYouUp' | 'onRemovedYou' | 'onFrame'>> &
-		Pick<PartyClientOptions, 'onYouUp' | 'onRemovedYou' | 'onFrame'>;
+	#o: Required<Omit<PartyClientOptions, 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'screenId'>> &
+		Pick<PartyClientOptions, 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'screenId'>;
 	#sock: PartySocket | null = null;
 	#epoch: string | null = null;
 	#rev = 0;
@@ -90,7 +93,8 @@ export class PartyClient {
 	}
 
 	get url(): string {
-		return `/ws?role=${this.#o.role}`;
+		const screen = this.#o.role === 'tv' ? this.#o.screenId?.(false) : '';
+		return `/ws?role=${this.#o.role}${screen ? `&screen=${encodeURIComponent(screen)}` : ''}`;
 	}
 
 	open(): void {
@@ -146,7 +150,16 @@ export class PartyClient {
 			this.#beat();
 		};
 		sock.onmessage = (ev) => this.#onMessage(ev.data);
-		sock.onclose = () => this.#dropped();
+		sock.onclose = (ev) => {
+			// DL-BLD-34: another device sent this screen id. Take a new one and redial at once, with no error shown.
+			if (this.#o.role === 'tv' && ev?.code === TV_RESCREEN_CLOSE_CODE && this.#o.screenId) {
+				this.#o.screenId(true);
+				this.#clearTimers();
+				this.#discard();
+				return this.#dial();
+			}
+			this.#dropped();
+		};
 	}
 
 	#onMessage(data: string): void {

@@ -3,6 +3,8 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import type { Delta, RoomSnapshot, ServerFrame } from '$lib/party/types';
 import type { PartySocket } from '$lib/party/client';
+import { TV_RESCREEN_CLOSE_CODE } from '$lib/contract';
+import { tvScreenId } from '$lib/tv/screen-id';
 import { at } from '$test';
 
 // ENC-ST-004 (AR-18, AR-20, AR-25, AR-26): PartyClient against a scripted socket and a manual clock.
@@ -18,7 +20,7 @@ class FakeSocket implements PartySocket {
 	closed = false;
 	readyState = 0;
 	onopen: (() => void) | null = null;
-	onclose: (() => void) | null = null;
+	onclose: ((ev?: { code?: number }) => void) | null = null;
 	onmessage: ((ev: { data: string }) => void) | null = null;
 	constructor(readonly url: string) {}
 	send(data: string) {
@@ -34,9 +36,9 @@ class FakeSocket implements PartySocket {
 	frame(f: ServerFrame) {
 		this.onmessage?.({ data: JSON.stringify(f) });
 	}
-	drop() {
+	drop(code?: number) {
 		this.readyState = 3;
-		this.onclose?.();
+		this.onclose?.({ code });
 	}
 }
 
@@ -333,6 +335,45 @@ test('a snapshot still in the old shape is tracked for rev but not applied (unti
 	expect(store.rev).toBe(5);
 	expect(store.room).toBeNull();
 	expect(last().sent.some((f) => (f as { t: string }).t === 'resync')).toBe(false);
+});
+
+test('DL-BLD-34: the TV channel takes a fresh screen id on close 4004 and redials at once, never with the old id or an error', () => {
+	const kept = new Map<string, string>();
+	const storage = {
+		getItem: (k: string) => kept.get(k) ?? null,
+		setItem: (k: string, v: string) => void kept.set(k, v)
+	} as unknown as Storage;
+	const store = new PartyStore();
+	const c = clock();
+	const sockets: FakeSocket[] = [];
+	const client = new PartyClient({
+		role: 'tv',
+		store,
+		connect: (u) => (sockets.push(new FakeSocket(u)), sockets.at(-1)!),
+		screenId: (fresh) => tvScreenId(storage, fresh),
+		bindLifecycle: false,
+		isVisible: () => true,
+		setTimeoutFn: c.set,
+		clearTimeoutFn: c.clear
+	});
+	client.open();
+	const first = new URL(sockets[0]!.url, 'http://box').searchParams.get('screen');
+	expect(first).toMatch(/^[A-Za-z0-9_-]{22}$/);
+	sockets[0]!.open();
+	sockets[0]!.drop(TV_RESCREEN_CLOSE_CODE);
+	// Redialled at once, not after a backoff, and the page never left "online".
+	expect(sockets).toHaveLength(2);
+	const second = new URL(sockets[1]!.url, 'http://box').searchParams.get('screen');
+	expect(second).toMatch(/^[A-Za-z0-9_-]{22}$/);
+	expect(second).not.toBe(first);
+	expect(store.connection).toBe('online');
+	// Any other close is a normal drop, and keeps the new id.
+	sockets[1]!.open();
+	sockets[1]!.drop(1006);
+	expect(store.connection).toBe('reconnecting');
+	c.advance(c.nextIn());
+	expect(new URL(sockets[2]!.url, 'http://box').searchParams.get('screen')).toBe(second);
+	client.close();
 });
 
 test('AR-18: one PartyClient per page: a second openParty returns the first and opens no second socket', () => {
