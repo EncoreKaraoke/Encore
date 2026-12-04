@@ -1,32 +1,16 @@
-// D-02: POST /api/room/host (C-22 Take host) and DELETE /api/room/host (C-23 Stop being host). The host is the phone
-// that took it (DL-OWN-05), and taking host locks nothing. See docs/SERVER.md#the-room-host.
+// D-02/D-40: POST /api/room/host { restore? } (C-22 Take host, and the Undo of Stop being host within 5 s) and
+// DELETE /api/room/host (C-23 Stop being host). The host is the phone that took it (DL-OWN-05), and taking host locks
+// nothing. See docs/SERVER.md#the-room-host.
 import type { RequestHandler } from '@sveltejs/kit';
-import { json } from '@sveltejs/kit';
-import { getApp } from '$lib/server/app';
-import { apiError, joinedSingerId } from '$lib/server/host-gate';
+import { readJsonBody } from '$lib/server/http/json-body';
+import { hostWrite } from '$lib/server/rooms/host-http';
+import { stopHost, takeHost } from '$lib/server/rooms/host-service';
 
-const at = (ms: number) => new Date(ms).toISOString();
+export const POST: RequestHandler = ({ cookies, request }) =>
+	hostWrite(cookies, async (app, singerId) => {
+		// An empty body is a plain Take host.
+		const body = request?.headers.get('content-type') ? await readJsonBody(request) : {};
+		return takeHost(app, singerId, body.restore);
+	});
 
-export const POST: RequestHandler = async ({ cookies }) => {
-	const singerId = joinedSingerId(cookies);
-	if (!singerId) return apiError(401, 'not_joined');
-	const app = getApp();
-	const was = app.rooms.host(app.activeRoomId);
-	// shortcut: the Undo of Stop being host (`restore`, D-40) lands with ENC-API-140; the body is not read until then.
-	const { host, taken } = app.rooms.takeHost(app.activeRoomId, singerId, app.now());
-	if (taken) return apiError(409, 'host_taken', { host: host.by.singerId });
-	// Taking it again is a no-op: no delta and no notice, and `since` is kept.
-	if (!was) app.roomChanged?.({ key: 'notice.host', by: host.by, at: at(app.now()) });
-	return json({ ok: true, data: { host } });
-};
-
-export const DELETE: RequestHandler = async ({ cookies }) => {
-	const singerId = joinedSingerId(cookies);
-	if (!singerId) return apiError(401, 'not_joined');
-	const app = getApp();
-	const host = app.rooms.host(app.activeRoomId);
-	if (host?.by.singerId !== singerId) return apiError(403, 'forbidden');
-	app.rooms.releaseHost(app.activeRoomId);
-	app.roomChanged?.({ key: 'notice.release', by: host.by, at: at(app.now()) });
-	return json({ ok: true, data: {} });
-};
+export const DELETE: RequestHandler = ({ cookies }) => hostWrite(cookies, (app, singerId) => stopHost(app, singerId));

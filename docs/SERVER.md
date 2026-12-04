@@ -886,8 +886,9 @@ accepted a hand-over. Hosting is opt-in and locks nothing by itself; the host th
 The machine's admin ([The host key](#the-host-key)) is a different role, and an admin session grants nothing in the
 room (API-07).
 
-- **On disk.** `rooms.host_singer_id` and `rooms.host_since` (null: no host) and `rooms.host_locks`, a JSON array of
-  room controls (default `[]`). `host_invites` holds the hand-over invites (below).
+- **On disk.** `rooms.host_singer_id` and `rooms.host_since` (null: no host), `rooms.host_locks`, a JSON array of
+  room controls (default `[]`), and `rooms.host_lock_all`, Lock everything (D-40). `host_invites` holds the hand-over
+  invites (below), and `host_asks` only when each person last asked the host about each control.
   `RoomRepository.host(id)` reads them back as the contract's `HostState { by: { singerId }, since, locks, all }`,
   keeping only real controls, in `ROOM_CONTROLS` order. `hostNow(app)` (`src/lib/server/rooms/room-gate.ts`) adds
   `away`, which is not stored; the gate, the snapshot and a tap on a `/tv` all read the host through it.
@@ -909,9 +910,17 @@ room (API-07).
 - **`POST /api/room/host`** (Take host): `401 not_joined`, or `409 host_taken` with `detail.host` when someone else
   holds it. Two at once: the UPDATE is conditional on no host, so the first wins and the second gets the 409.
   Taking it again is a no-op. **`DELETE /api/room/host`** (Stop being host): the host only, else `403 forbidden`; it
-  clears the locks too. **`PUT /api/room/host/locks { locks, all? }`**: the host only; `locks` must be an array of
-  room controls (`400 bad_request` otherwise), and `all` may only be `false` (`400`, `detail.all: 'D-40'`).
-  shortcut: Lock everything (`all`) and the Undo of Stop being host (`restore`) are D-40 (ENC-API-140).
+  clears the locks and Lock everything too, and keeps them 5 s (`RESTORE_MS`, in this process only) for that singer:
+  `POST /api/room/host { restore }` inside the window makes them host again with that exact state and the same
+  `since`; after it, from anyone else, or after a restart, `410 undo_expired`; `409 host_taken` if someone took it.
+  **`PUT /api/room/host/locks { locks, all }`**: the host only; `locks` must be an array of room controls and `all` a
+  boolean, both required (`400 bad_request` otherwise, so nobody turns Lock everything on or off by omission). `all`
+  keeps `locks` as they are under it, so turning it off brings the single locks back.
+- **Ask the host** (C-24, C-22). **`POST /api/room/host/ask { control }`**, a room control or `'host'`: joined and not
+  the host, with a host (`403 forbidden` otherwise, `400` for no or an unknown `control`); it sends
+  `event { kind: 'host.asked', by, control }` to the host's phones and keeps only a `host_asks` cooldown row. A second
+  ask about the same target within 2 minutes is `429 cooldown`.
+- **The host write cap.** Take, Stop, the locks, Ask and Cancel share 20 a minute per singer (`429 rate_limited`).
 - **Hand-over** (C-11 Make host, C-25). **`POST /api/room/host/handover { to }`**: the host, or anyone joined while the
   room has none (a plain invite to take host); `to` must be someone else in the room (`400 bad_request` for yourself
   or a missing `to`, `404 not_found` for no such member, `403 forbidden` from a guest while there is a host). It
@@ -921,7 +930,14 @@ room (API-07).
   past `expires_at`, or once settled, `410 invite_expired`; if hosting moved since the invite was sent (or someone
   took a hostless room), `409 stale`. Accepting makes the invitee host with `since` restarted and the room's locks
   unchanged, and the room hears `notice.hostNow`. The server's clock decides expiry; no client timer moves host
-  state. shortcut: the pending invite on the snapshot, Cancel and the answer event back to the inviter are D-40.
+  state. **`DELETE …/handover/{id}`** (Cancel): the host who sent it (`403 forbidden` otherwise, `404` for no such
+  invite, `410 invite_expired` once settled or past its time); the invitee hears `host.invite-cancelled`, as an
+  invitee whose invite a new one replaced does. A decline, and an expiry (a timer at `expires_at`), send
+  `host.invite-answer { id, answer, by }` to the inviter; an accept is told by the deltas and `notice.hostNow`.
+- **The pending invite is state** (D-40, AR-04), rebuilt from `host_invites` on every snapshot: `HostState.invite`
+  on the host's own sockets only, and `MeView.hostInvite` on the invitee's, so a reload on either phone shows it with
+  the time left. A replay to the host carries it on its last frame, since the logged deltas are the room as a TV sees
+  it. Every change to it sends the deltas.
 - **Host away** (D-20, DL-OWN-06). Going away never ends hosting. Once the host's phone is away (no socket, or a
   quiet one, for D-20's minute), `host.away = { since, opensAt: since + presenceGraceMinutes }`, and from `opensAt`
   `canRoom()` answers yes for every control while the locks stay stored. They apply again the moment the phone is
@@ -935,7 +951,7 @@ room (API-07).
 - **What every phone hears.** Each change runs `app.roomChanged(...notices)`: the room's snapshot is diffed once, so
   phones get a `room.patch` with the new `host` and a `me.patch` with their `capabilities` and `isHost`, then one
   `event` frame per notice: `notice.host`, `notice.hostNow`, `notice.release`, `notice.open`, or one `notice.lock` per
-  newly locked control with `what` naming it (`all` once D-40 lands). Opening a control sends the deltas and no
+  newly locked control with `what` naming it (`all` when Lock everything turns on). Opening a control sends the deltas and no
   notice.
 - **The TV seat follows it.** With `screens` open, a tap on any `/tv` names the room's TV, so a guest can seat their
   own tab, and the seat can end songs; a room that wants "Who can skip: The singer" kept from every guest locks

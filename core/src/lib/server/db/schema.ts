@@ -22,6 +22,8 @@ export const rooms = sqliteTable(
 		hostSince: integer('host_since'),
 		// JSON RoomControl[]; taking host locks nothing.
 		hostLocks: text('host_locks').notNull().default('[]'),
+		// D-40 Lock everything, a flag: `host_locks` keeps the single locks under it.
+		hostLockAll: integer('host_lock_all', { mode: 'boolean' }).notNull().default(false),
 		// D-22 night phases: the phase on now, auto (the clock suggests) or manual, Last call, and when it last changed
 		// (null = never: the room's created_at).
 		phase: text('phase', { enum: ['warmup', 'peak', 'late'] })
@@ -71,6 +73,18 @@ export const hostInvites = sqliteTable(
 		status: text('status').notNull().default('pending')
 	},
 	(t) => ({ roomIdx: index('host_invites_room_idx').on(t.roomId, t.status) })
+);
+
+// D-40 Ask the host: when each person last asked about each control (or 'host'), for the 2-minute cooldown only.
+export const hostAsks = sqliteTable(
+	'host_asks',
+	{
+		roomId: text('room_id').notNull(),
+		singerId: text('singer_id').notNull(),
+		control: text('control').notNull(),
+		at: integer('at').notNull()
+	},
+	(t) => ({ pk: primaryKey({ columns: [t.roomId, t.singerId, t.control] }) })
 );
 
 export const singers = sqliteTable(

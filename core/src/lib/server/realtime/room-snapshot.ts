@@ -4,7 +4,14 @@
 // Relative imports only: server.ts reaches this.
 
 import { isPlayable, type Media, type PlaybackState, type QueueEntry, type ServerEvent } from '../../contract';
-import { ROOM_CONTROLS, canRoom, type HostState, type RoomControl } from '../../contract/roles';
+import {
+	ROOM_CONTROLS,
+	canRoom,
+	type HostInvite,
+	type HostState,
+	type MyHostInvite,
+	type RoomControl
+} from '../../contract/roles';
 import type {
 	Check,
 	Cheers,
@@ -42,6 +49,8 @@ export interface RoomFacts {
 	cap?: number;
 	/** The room's opt-in host (D-02); absent or null is no host. */
 	host?: HostState | null;
+	/** The pending hand-over (D-40): `invite` goes on the host's own `host`, `mine` on the invitee's `me` (`to`). */
+	handover?: { invite?: HostInvite; to?: string; mine?: MyHostInvite };
 	/** The night phase (D-22, `realtime/phases.ts`); absent reads as a cold room's default. */
 	phase?: PhaseView;
 	/** The featured crate (D-09); absent is none. */
@@ -102,6 +111,13 @@ function settingsOf(room: Sync['settings']): RoomSettings {
 	};
 }
 
+/** The host as this viewer sees it: the pending invite is on the host's own sockets only (D-40). */
+function hostFor(facts: RoomFacts): HostState | null {
+	const host = facts.host ?? null;
+	const invite = facts.handover?.invite;
+	return host && invite && facts.viewer === host.by.singerId ? { ...host, invite } : host;
+}
+
 function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 	return {
 		id: facts.roomId,
@@ -113,7 +129,7 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		phaseMode: facts.phase?.mode ?? 'auto',
 		lastCall: facts.phase?.lastCall ?? false,
 		settings: settingsOf(sync.settings),
-		host: facts.host ?? null,
+		host: hostFor(facts),
 		cap: facts.cap ?? 20,
 		boxWarnings: facts.boxWarnings ?? [],
 		checks: facts.checks ?? [],
@@ -145,7 +161,9 @@ function meOf(sync: Sync, facts: RoomFacts): MeView {
 		capabilities,
 		kept: false,
 		hasLogin: false,
-		tonight: []
+		tonight: [],
+		// D-40: a reload rebuilds C-25's sheet from this (AR-04).
+		...(singer && facts.handover?.to === singer.id && facts.handover.mine && { hostInvite: facts.handover.mine })
 	};
 }
 

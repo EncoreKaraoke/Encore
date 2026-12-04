@@ -28,6 +28,7 @@ import { typedOrigin } from '../public-origin';
 import { buildTvSnapshot, stageMediaOf } from '../tv/tv-snapshot';
 import { sweepRoomCode } from '../rooms/code';
 import { hostLocksOpen, hostNow } from '../rooms/room-gate';
+import { inviteViews } from '../rooms/handover';
 import { boxWarnings, forGuest } from '../checks/build';
 import { CHECKS_EVERY_MS } from '../checks/service';
 import type { SocketData, Ws } from './socket-data';
@@ -94,6 +95,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			host: hostNow(app),
 			phase: app.phases.view(),
 			featuredCrateId: app.rooms.featured(app.activeRoomId).crateId,
+			handover: inviteViews(app),
 			// shortcut: no socket is an admin's until the admin channel (D-45, ENC-API-092), so every socket gets the
 			// guest copy; the admin reads the details from GET /api/room/checks.
 			checks: forGuest(app.checks.list()),
@@ -296,7 +298,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const now = viewOf(ws.data.singerId, syncEvent(state, deps));
 		missed.forEach((entry, i) => {
 			const d = deltasFor(entry.d.d, ws.data.singerId);
-			if (i === missed.length - 1) d.push({ type: 'me.patch', patch: now.me });
+			if (i === missed.length - 1) {
+				d.push({ type: 'me.patch', patch: now.me });
+				// The logged deltas are the room as a TV sees it, so the host's own pending invite (D-40) rides here.
+				if (now.room.host?.invite) d.push({ type: 'room.patch', patch: { host: now.room.host } });
+			}
 			const legacy = legacyFor(ws, entry.d.event);
 			send(ws, { t: 'delta', epoch: ring.epoch, from: entry.rev, rev: entry.rev, d, legacy });
 		});
