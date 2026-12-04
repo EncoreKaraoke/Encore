@@ -1,6 +1,4 @@
-// D-10 history shelves (G-05) and their See-all pages (G-07). Pure: the caller hands in the lists and the library.
-// shortcut: the crate and playlist shelves (featured-crate, crates, your-playlists) arrive with D-08 and D-09, which
-// add their tables; until then Discover's song shelves are these four, in the prototype's order.
+// D-10 shelves (G-05) and their See-all pages (G-07). Pure: the caller hands in the lists and the library.
 import {
 	isPlayable,
 	SHELF_PAGE_SIZE,
@@ -27,6 +25,12 @@ export interface ShelfSource {
 	/** The library as guests may add from it: no song being deleted. */
 	library: () => Media[];
 	plays: () => Map<string, number>;
+	/** The lead crate (D-09): the featured one, else this phase's; its name and song ids in its order. Null for none. */
+	leadCrate: () => { name: string; songIds: string[] } | null;
+	/** Discover lists a crate tile: the `crates` marker shelf is sent. */
+	hasCrates: () => boolean;
+	/** The caller has a playlist: the `your-playlists` marker shelf is sent. */
+	hasPlaylists: () => boolean;
 }
 
 /** A shelf's whole list, as songs still in the library. A song may be on several shelves: no dedupe (D-10). */
@@ -55,7 +59,30 @@ const shelf = (id: SeeAllShelfId, songs: Song[], caption = false): Shelf => ({
 	seeAll: true
 });
 
-/** Discover's shelves in the order it renders them. A shelf under SHELF_MIN songs is not sent; Ready tonight only
+/** The lead crate's shelf: titled with the crate's name, and exempt from the floor, so a host crate of 1 still shows. */
+function leadShelf(src: ShelfSource): Shelf | null {
+	const crate = src.leadCrate();
+	if (!crate) return null;
+	const byId = new Map(src.library().map((m) => [m.id, m]));
+	const songs = crate.songIds.flatMap((id) => {
+		const m = byId.get(id);
+		return m ? [songOf(m)] : [];
+	});
+	return songs.length
+		? { id: 'featured-crate', title: crate.name, songs: songs.slice(0, SHELF_MAX), seeAll: true }
+		: null;
+}
+
+/** The `crates` and `your-playlists` order markers: no songs; the client fills them from their own reads. */
+const marker = (id: 'crates' | 'your-playlists'): Shelf => ({
+	id,
+	title: `shelf.${id}.title`,
+	songs: [],
+	seeAll: true
+});
+
+/** Discover's shelves in the order it renders them (D-10, the prototype's): the lead crate, room loves, sung tonight,
+ *  crates, your playlists, you sang last time. A history shelf under SHELF_MIN songs is not sent; Ready tonight only
  *  stands in when there is no other song shelf. */
 export function shelvesFor(src: ShelfSource): Shelf[] {
 	const out: Shelf[] = [];
@@ -63,10 +90,14 @@ export function shelvesFor(src: ShelfSource): Shelf[] {
 		const songs = listFor(src, id);
 		if (songs.length >= SHELF_MIN) out.push(shelf(id, songs, caption));
 	};
+	const lead = leadShelf(src);
+	if (lead) out.push(lead);
 	add('room-loves', true);
 	add('sung-tonight');
+	if (src.hasCrates()) out.push(marker('crates'));
+	if (src.hasPlaylists()) out.push(marker('your-playlists'));
 	add('you-sang-last-time');
-	if (out.length === 0) add('ready-tonight');
+	if (!out.some((s) => s.songs.length > 0)) add('ready-tonight');
 	return out;
 }
 

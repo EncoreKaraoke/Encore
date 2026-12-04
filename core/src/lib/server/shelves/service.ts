@@ -1,15 +1,20 @@
-// D-10: the shelves' lists from the room's history, for one caller.
+// D-10: the shelves' lists from the room's history, its crates and the caller's playlists, for one caller.
 import type { Cookies } from '@sveltejs/kit';
 import type { EncoreApp } from '../app';
+import type { Phase } from '../../contract';
 import { historyOwner } from '../nights/service';
+import { browsable, roomCrates } from '../crates/service';
+import { phaseCrate } from '../crates/featured';
 import { ROOM_LOVES_WINDOW_MS, type ShelfSource } from './shelves';
 
 /** The caller's shelves, or null when they are not joined to the room on now: a live session from an earlier room
- *  sees nothing. The last-time shelf is theirs only when the device proves their kept person (historyOwner). */
+ *  sees nothing. The last-time shelf is theirs only when the device proves their kept person (historyOwner). `phase`
+ *  picks the lead crate when nothing is featured (the client sends the phase it shows); absent is the room's. */
 export function shelfSourceFor(
 	app: EncoreApp,
 	cookies: Pick<Cookies, 'get' | 'set'>,
-	req: { request: Request; url: URL }
+	req: { request: Request; url: URL },
+	phase: Phase | null = null
 ): ShelfSource | null {
 	const caller = historyOwner(app, cookies, req);
 	if (!caller || caller.me.roomId !== app.activeRoomId) return null;
@@ -22,6 +27,14 @@ export function shelfSourceFor(
 		sungTonight: () => (tonight ? app.nights.nightSongs(tonight) : []),
 		lastTime: () => (personId ? app.nights.lastNightSongs(personId, tonight) : []),
 		library: () => [...app.mediaById.values()].filter((m) => !app.pendingDeletes.has(m.id)),
-		plays: () => new Map(app.playLog.topSongs(Number.MAX_SAFE_INTEGER).map((p) => [p.mediaId, p.plays]))
+		plays: () => new Map(app.playLog.topSongs(Number.MAX_SAFE_INTEGER).map((p) => [p.mediaId, p.plays])),
+		leadCrate: () => {
+			const id = app.rooms.featured(roomId).crateId ?? phaseCrate(app, phase ?? app.phases.view().phase);
+			const row = id ? app.crates.get(roomId, id) : null;
+			if (!row || row.hidden) return null;
+			return { name: row.name, songIds: app.crates.itemsOf([row.id]).map((i) => i.mediaId) };
+		},
+		hasCrates: () => roomCrates(app).some(browsable),
+		hasPlaylists: () => app.playlists.listFor(caller.owner).length > 0
 	};
 }
