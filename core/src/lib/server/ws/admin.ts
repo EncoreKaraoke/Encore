@@ -21,6 +21,7 @@ export interface Seen {
 	workers: Map<string, string>;
 	queue: string;
 	needsYou: string;
+	tvExtras: string;
 	rest: Map<string, string>;
 }
 
@@ -32,6 +33,7 @@ export function seenOf(s: AdminSnapshot, rev: number): Seen {
 		workers: new Map(s.workers.map((w) => [w.id, JSON.stringify(w)])),
 		queue: JSON.stringify(s.queue),
 		needsYou: JSON.stringify(s.needsYou),
+		tvExtras: JSON.stringify(s.tvExtras),
 		rest: new Map(PATCHED.map((k) => [k, JSON.stringify(s[k])]))
 	};
 }
@@ -46,6 +48,8 @@ export function adminDeltas(seen: Seen, s: AdminSnapshot): { d: AdminDelta[]; ne
 	for (const id of seen.workers.keys()) if (!next.workers.has(id)) d.push({ type: 'admin.worker-remove', id });
 	if (next.queue !== seen.queue) d.push({ type: 'admin.queue', queue: s.queue });
 	if (next.needsYou !== seen.needsYou) d.push({ type: 'admin.needs-you', items: s.needsYou });
+	// D-48: an admin write or a screen's auto-off; the catalogue rides along so A-25 needs no second read.
+	if (next.tvExtras !== seen.tvExtras) d.push({ type: 'admin.tv-extras', ...s.tvExtras });
 	const patch: Record<string, unknown> = {};
 	for (const k of PATCHED) if (next.rest.get(k) !== seen.rest.get(k)) patch[k] = s[k];
 	if (Object.keys(patch).length) d.push({ type: 'admin.patch', patch: patch as Partial<AdminSnapshot> });

@@ -1,0 +1,174 @@
+// D-48 over HTTP (A-25): GET and PUT /api/admin/tv-extras, each error, and what the admin channel shows for them.
+import { test, expect, afterEach } from 'bun:test';
+import { migratedDb } from '$lib/server/db/test-db';
+import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
+import { PeopleRepository } from '$lib/server/people/repository';
+import { RoomRepository } from '$lib/server/rooms/repository';
+import { SettingsRepository } from '$lib/server/state/settings-repository';
+import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { TvExtras } from '$lib/server/tv-extras';
+import { needsYouOf } from '$lib/server/admin/snapshot';
+import { adminDeltas, seenOf } from '$lib/server/ws/admin';
+import { handle } from '$routes/../hooks.server';
+import { GET as list } from '$routes/api/admin/tv-extras/+server';
+import { PUT as put } from '$routes/api/admin/tv-extras/[key]/+server';
+import type { AdminSnapshot } from '$lib/contract';
+
+const APP_KEY = Symbol.for('encore.app');
+const T0 = 1_700_000_000_000;
+const KEY = 'correct-horse-battery-staple-admin-door';
+const PATH = '/api/admin/tv-extras';
+
+function installApp() {
+	const db = migratedDb();
+	const room = new RoomRepository(db).ensureActive(T0);
+	const settings = new SettingsRepository(db);
+	const app = {
+		db,
+		activeRoomId: room.id,
+		settings,
+		tvExtras: new TvExtras(settings),
+		hostKey: new HostKey(db, KEY),
+		singers: new SingerRepository(db),
+		people: new PeopleRepository(db),
+		now: () => T0
+	};
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
+	return app;
+}
+type App = ReturnType<typeof installApp>;
+afterEach(() => void delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY]);
+
+type Jar = { get: (n: string) => string | undefined; set: () => void; delete: () => void };
+const jar = (values: Record<string, string> = {}): Jar => ({ get: (n) => values[n], set: () => {}, delete: () => {} });
+const admin = (app: App) => jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
+const guest = (app: App) => jar({ [SESSION_COOKIE]: app.singers.create('Theo', 1, T0, app.activeRoomId).sessionToken });
+
+function event(cookies: Jar, path: string, method = 'GET', body?: unknown, route = path, params = {}) {
+	const url = new URL(path, 'http://192.168.1.20:3000');
+	const headers: Record<string, string> = { host: url.host };
+	if (body !== undefined) headers['content-type'] = 'application/json';
+	const request = new Request(url, {
+		method,
+		headers,
+		body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
+	});
+	return { request, url, cookies, params, getClientAddress: () => '10.1.0.9', route: { id: route } } as never;
+}
+const putKey = (cookies: Jar, key: string, body: unknown) =>
+	put(event(cookies, `${PATH}/${key}`, 'PUT', body, `${PATH}/[key]`, { key }));
+type Answer = { status: number; code?: string; rev?: number; data?: any };
+const json = async (r: Response): Promise<Answer> => ({ status: r.status, ...((await r.json()) as object) });
+
+test('GET: the six defs in order and a fresh box all off; music-video-bg is a def but never in the state', async () => {
+	const app = installApp();
+	const r = await json(await list(event(admin(app), PATH)));
+	expect(r.status).toBe(200);
+	expect(r.data.defs.map((d: { key: string }) => d.key)).toEqual([
+		'beat-visualizer',
+		'glow-flicker',
+		'dense-cheers',
+		'hype-meter',
+		'phase-crossfade',
+		'music-video-bg'
+	]);
+	expect(r.data.defs.at(-1)).toMatchObject({ key: 'music-video-bg', listed: false });
+	expect(r.data.state).toHaveLength(5);
+	expect(r.data.state.every((s: { status: string }) => s.status === 'off')).toBe(true);
+});
+
+test('PUT on sets `on` and clears an auto-off; off sets `off` and clears it too', async () => {
+	const app = installApp();
+	const a = admin(app);
+	expect(await json(await putKey(a, 'glow-flicker', { enabled: true }))).toMatchObject({
+		status: 200,
+		data: { state: { key: 'glow-flicker', enabled: true, status: 'on' } }
+	});
+	app.tvExtras.reportOff('tv-1', { key: 'glow-flicker', reason: 'fps', medianFps: 40, longFrames: 0 }, T0);
+	expect(app.tvExtras.state().find((s) => s.key === 'glow-flicker')?.status).toBe('auto-off');
+	const back = await json(await putKey(a, 'glow-flicker', { enabled: true }));
+	expect(back.data.state).toEqual({ key: 'glow-flicker', enabled: true, status: 'on' });
+	expect(back.rev).toBe(app.tvExtras.rev);
+	app.tvExtras.reportOff('tv-1', { key: 'glow-flicker', reason: 'fps', medianFps: 40, longFrames: 0 }, T0);
+	expect((await json(await putKey(a, 'glow-flicker', { enabled: false }))).data.state).toEqual({
+		key: 'glow-flicker',
+		enabled: false,
+		status: 'off'
+	});
+});
+
+test('errors: a bad body is 400, an unknown or unlisted key 404, a failed write 500', async () => {
+	const app = installApp();
+	const a = admin(app);
+	for (const body of [{}, { enabled: 'yes' }, { enabled: true, extra: 1 }, 'not json'])
+		expect((await putKey(a, 'glow-flicker', body)).status, JSON.stringify(body)).toBe(400);
+	for (const key of ['nope', 'music-video-bg'])
+		expect(await json(await putKey(a, key, { enabled: true }))).toMatchObject({ status: 404, code: 'not_found' });
+	app.tvExtras = new TvExtras({
+		getTvExtrasColumn: () => null,
+		setBanColumn: () => {
+			throw new Error('disk full');
+		}
+	});
+	expect(await json(await putKey(a, 'glow-flicker', { enabled: true }))).toMatchObject({
+		status: 500,
+		code: 'internal'
+	});
+});
+
+test('no session is 401 not_joined; a guest or host is 403 admin_only, at the hook and in the handler', async () => {
+	const app = installApp();
+	const calls = [
+		[PATH, 'GET', PATH],
+		[`${PATH}/glow-flicker`, 'PUT', `${PATH}/[key]`]
+	] as const;
+	for (const [cookies, status, code] of [
+		[jar(), 401, 'not_joined'],
+		[guest(app), 403, 'admin_only']
+	] as const)
+		for (const [path, method, route] of calls) {
+			let ran = false;
+			const resolve = async () => ((ran = true), new Response('ran'));
+			const body = method === 'PUT' ? { enabled: true } : undefined;
+			const r = await handle({ event: event(cookies, path, method, body, route), resolve } as never);
+			expect(r.status, `${method} ${path}`).toBe(status);
+			expect((await r.json()) as unknown).toEqual({ ok: false, code, retryable: false });
+			expect(ran).toBe(false);
+		}
+	expect((await list(event(guest(app), PATH))).status).toBe(403);
+});
+
+test('the admin channel: a write or an auto-off is one admin.tv-extras delta; an auto-off is one Needs-you row', () => {
+	const app = installApp();
+	const snap = (): AdminSnapshot => ({ tvExtras: app.tvExtras.admin() }) as AdminSnapshot;
+	const before = seenOf({ ...snap(), workers: [], queue: { running: [], waiting: [] }, needsYou: [] }, 0);
+	app.tvExtras.set('dense-cheers', true);
+	const after = { ...snap(), workers: [], queue: { running: [], waiting: [] }, needsYou: [] };
+	const { d } = adminDeltas(before, after);
+	expect(d.filter((x) => x.type === 'admin.tv-extras')).toHaveLength(1);
+	expect(d.find((x) => x.type === 'admin.tv-extras')).toMatchObject({ defs: app.tvExtras.admin().defs });
+	// Unchanged extras send nothing.
+	expect(adminDeltas(seenOf(after, 1), after).d.filter((x) => x.type === 'admin.tv-extras')).toEqual([]);
+
+	const at = new Date(T0).toISOString();
+	const items = needsYouOf(
+		{
+			workers: [],
+			blocked: [],
+			online: 1,
+			checks: [],
+			https: true,
+			extrasOff: [{ key: 'dense-cheers', label: 'admin.tvExtras.key.denseCheers.label', screen: 'Living room', at }]
+		},
+		() => at
+	);
+	expect(items).toEqual([
+		{
+			id: 'tv-extra-off-dense-cheers',
+			level: 'warn',
+			kind: 'tv-extra-off',
+			params: { key: 'dense-cheers', extra: 'admin.tvExtras.key.denseCheers.label', screen: 'Living room', time: at },
+			at
+		}
+	]);
+});

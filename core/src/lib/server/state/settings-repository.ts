@@ -52,8 +52,13 @@ export class SettingsRepository {
 		return { bannedSongs: row?.bannedSongs ?? null, shamePhrases: row?.shamePhrases ?? null };
 	}
 
-	/** Writes one of D-49's columns on the singleton row, edited in place (DL-OWN-02). */
-	setBanColumn(column: 'bannedSongs' | 'shamePhrases', json: string | null): void {
+	/** D-48's `tv_extras` as stored, unparsed: `server/tv-extras.ts` reads and judges it. */
+	getTvExtrasColumn(): string | null {
+		return this.db.select().from(globalSettings).where(eq(globalSettings.id, SINGLETON)).all()[0]?.tvExtras ?? null;
+	}
+
+	/** Writes one of the box's JSON columns (D-48, D-49) on the singleton row, edited in place (DL-OWN-02). */
+	setBanColumn(column: 'bannedSongs' | 'shamePhrases' | 'tvExtras', json: string | null): void {
 		this.db
 			.insert(globalSettings)
 			.values({ id: SINGLETON, ...this.getGlobal(), [column]: json })

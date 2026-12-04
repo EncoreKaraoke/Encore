@@ -1,6 +1,6 @@
 import '../party/svelte-module';
 import { afterEach, beforeEach, expect, jest, test } from 'bun:test';
-import type { AdminDelta, AdminFrame, AdminSnapshot, Worker } from '$lib/contract';
+import type { AdminDelta, AdminFrame, AdminSnapshot, TvExtraState, Worker } from '$lib/contract';
 import type { PartySocket } from '$lib/party/client';
 import { t } from '$lib/copy/en-admin';
 import { isStateName } from '$lib/server/dev/fixture-registry';
@@ -97,6 +97,8 @@ test('ADM-SH-18: /ws?role=admin, a bare hello, then the snapshot fills the store
 	expect(store.queue.running.map((j) => j.title)).toEqual(['Valerie']);
 });
 
+const GLOW_ON: TvExtraState = { key: 'glow-flicker', enabled: true, status: 'on' };
+
 test('ADM-SH-18: every admin delta applies; a worker row keeps its identity; patches touch only their fields', async () => {
 	const { store, last, online } = await setup();
 	online(1);
@@ -109,7 +111,7 @@ test('ADM-SH-18: every admin delta applies; a worker row keeps its identity; pat
 			{ type: 'admin.queue', queue: { running: [], waiting: [] } },
 			{ type: 'admin.needs-you', items: [] },
 			{ type: 'admin.test', testId: 'x', step: { job: 'stems', state: 'running' } },
-			{ type: 'admin.tv-extras', defs: [1], state: [2] },
+			{ type: 'admin.tv-extras', defs: [], state: [GLOW_ON] },
 			{ type: 'admin.patch', patch: { openReports: 3, blocked: ['align'] } }
 		])
 	);
@@ -121,7 +123,7 @@ test('ADM-SH-18: every admin delta applies; a worker row keeps its identity; pat
 	expect(store.queue).toEqual({ running: [], waiting: [] });
 	expect(store.needsYou).toEqual([]);
 	expect(store.tests.get('x')).toEqual({ stems: { job: 'stems', state: 'running' } });
-	expect(store.tvExtras).toEqual({ defs: [1], state: [2] });
+	expect(store.tvExtras).toEqual({ defs: [], state: [GLOW_ON] });
 	expect([store.openReports, store.blocked, store.box?.adminName]).toEqual([3, ['align'], 'Ruth']);
 	// A later snapshot is whole: the worker the delta added and the server no longer has goes.
 	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 3, room: SNAP });

@@ -9,6 +9,7 @@ import { listWorkers } from '../jobs/saved-workers';
 import { seenIds } from './needs-you-seen';
 import { roomMembership } from '../singers/join';
 import { startupAddress } from '../public-origin';
+import { TV_EXTRA_DEFS, tvExtrasOf } from '../tv-extras';
 
 /** Who this admin socket or request is, read at the door (D-03). */
 export interface AdminSession {
@@ -60,9 +61,9 @@ export function adminQueue(app: EncoreApp): AdminSnapshot['queue'] {
 
 /**
  * Needs you, in A-06's fixed order: no maker (or a blocked job type), offline workers (one item for three or more),
- * low storage, plain http, then the asks. shortcut: `model-missing` (D-15 catalogue), `failed-song` (D-46's attempt
- * rows), `tv-extra-off` (D-48) and `reports` (D-29) join as their sources land. An item the admin marked seen
- * (`needs_you_seen`, D-46) stays, with `seen` set.
+ * low storage, plain http, the asks, then each TV extra a screen turned off (D-48, one row per extra). shortcut:
+ * `model-missing` (D-15 catalogue), `failed-song` (D-46's attempt rows) and `reports` (D-29) join as their sources
+ * land. An item the admin marked seen (`needs_you_seen`, D-46) stays, with `seen` set.
  */
 export function needsYouOf(
 	f: {
@@ -72,6 +73,8 @@ export function needsYouOf(
 		checks: Pick<Check, 'id' | 'state' | 'askedAdmin'>[];
 		https: boolean;
 		seen?: ReadonlySet<string>;
+		/** Each auto-off extra: its label copy key, the reporting screen's name and when (A-06's row). */
+		extrasOff?: { key: string; label: string; screen: string; at: string }[];
 	},
 	/** When a cause was first seen: stable while it lasts, so an unchanged list sends no delta. */
 	since: (id: string) => string
@@ -106,6 +109,14 @@ export function needsYouOf(
 	for (const c of f.checks)
 		if (c.askedAdmin && (c.id === 'make' || c.id === 'space' || c.id === 'join'))
 			add({ id: `ask-${c.id}`, level: 'warn', kind: 'ask', checkId: c.id, params: {}, at: c.askedAdmin.at });
+	for (const x of f.extrasOff ?? [])
+		add({
+			id: `tv-extra-off-${x.key}`,
+			level: 'warn',
+			kind: 'tv-extra-off',
+			params: { key: x.key, extra: x.label, screen: x.screen, time: x.at },
+			at: x.at
+		});
 	return out;
 }
 
@@ -135,6 +146,15 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 	const room = app.rooms.byId(roomId);
 	const host = room ? app.rooms.host(roomId) : null;
 	const hostName = host ? app.singers.byId(host.by.singerId)?.displayName : undefined;
+	// An app a test builds by hand has no settings, and reads as a box with every extra off.
+	const tvExtras = app.settings ? tvExtrasOf(app).admin() : { defs: [...TV_EXTRA_DEFS], state: [] };
+	const screens = app.screens?.list() ?? [];
+	const extrasOff = tvExtras.state.flatMap((s) => {
+		if (!s.autoOff) return [];
+		const label = tvExtras.defs.find((d) => d.key === s.key)?.label ?? s.key;
+		const screen = screens.find((x) => x.id === s.autoOff!.screenId)?.name ?? '';
+		return [{ key: s.key, label, screen, at: s.autoOff.at }];
+	});
 	return {
 		session: {
 			via: session.via,
@@ -154,7 +174,7 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 		queue: adminQueue(app),
 		needsYou: stamped(app, (since) =>
 			needsYouOf(
-				{ workers, blocked, online: app.workerHub.workers().length, checks, https, seen: seenIds(app.db) },
+				{ workers, blocked, online: app.workerHub.workers().length, checks, https, seen: seenIds(app.db), extrasOff },
 				since
 			)
 		),
@@ -171,8 +191,8 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 					]
 				: []
 		),
-		// shortcut: the storage summary (A-23), failed-today (D-46), open reports (D-29) and TV extras (D-48) are zero
-		// and empty until their sources land; `storage.low` follows the space check now.
+		// shortcut: the storage summary (A-23), failed-today (D-46) and open reports (D-29) are zero and empty until
+		// their sources land; `storage.low` follows the space check now.
 		storage: {
 			capGb: null,
 			usedGb: 0,
@@ -196,6 +216,6 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 					...(hostName ? { hostName } : {})
 				}
 			: null,
-		tvExtras: { defs: [], state: [] }
+		tvExtras
 	};
 }

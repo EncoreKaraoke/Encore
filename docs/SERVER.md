@@ -2169,6 +2169,39 @@ limits are `src/lib/contract/banned.ts`, the list `src/lib/server/banned.ts`, th
 - shortcut: the ban set is matched in memory per request; move to an indexed table only if a box ever needs more
   than 200 bans.
 
+### TV extras
+
+03 D-48 (ENC-TVX-001), the server and admin half. A TV extra is a heavier TV effect behind a per-box switch, **off by
+default**. Each has a base fallback, so switching one off never leaves a hole. Types are `src/lib/contract/tv-extras.ts`,
+the catalogue and state `src/lib/server/tv-extras.ts`.
+
+- **The catalogue** is a server constant (`TV_EXTRA_DEFS`), in order: `beat-visualizer`, `glow-flicker`,
+  `dense-cheers`, `hype-meter`, `phase-crossfade`, then `music-video-bg`. The last is reserved, not built, and
+  `listed: false`, so it never appears in the state or A-25. Each def carries its label, description and fallback as
+  copy keys (`admin.tvExtras.key.*`) and its budget from 04 §12.1.
+- **The switches** are `global_settings.tv_extras` (JSON `TvExtraState[]`), edited in place. A key missing from it, or
+  bad JSON, reads as off, so a box that never opened A-25 needs no write. Keys this build doesn't know are ignored on
+  read and kept on write.
+- **Auto-off is per screen, for that screen's session, in memory.** `reportOff(screenId, report)` turns one extra off
+  for one screen; another screen that copes keeps it. The extra's state reads `auto-off`, with the first reporter's
+  `autoOff` detail, while `enabled` stays the admin's choice. A second report from the same screen, or one for an extra
+  the admin has off, is ignored. Switching the extra on or off clears it on every screen; a box restart clears it too.
+- **What a TV renders** is `effectiveFor(screenId)`: `enabled` and not turned off by that screen, or the dev
+  `?extras=` override when given. The TV never sees the catalogue or `enabled`.
+- **Endpoints**, each also checked in its handler behind the hooks' prefix rule. A joined guest or host gets
+  `403 admin_only`, nobody joined `401 not_joined`.
+  - `GET /api/admin/tv-extras`: `{ defs, state }`.
+  - `PUT /api/admin/tv-extras/{key}` `{ enabled }`: `{ state }`. A body that isn't exactly `{ enabled: boolean }`
+    is `400`, an unknown or unlisted key `404`, a failed write `500`.
+- **The admin channel:** `AdminSnapshot.tvExtras` is `{ defs, state }`. Any change, a write or an auto-off, is one
+  `admin.tv-extras` delta in the next window. Each auto-off extra is one `tv-extra-off` Needs-you row, with the
+  extra's label key, the reporting screen's name and the time in `params`.
+- **Not here:** the TV's `tv:extra-off` frame and its 10 s sampler are ENC-TVX-002, which calls `reportOff`.
+  `TvSnapshot.extras` and the `tv.extras` delta are ENC-TVX-005, which reads `effectiveFor`. The A-25 screen and its
+  copy are its own PR.
+- shortcut: auto-off resets when the box restarts, which is D-48's intent (a restarted box tries the extra again);
+  store a per-screen flag only if a box is found flapping across restarts.
+
 ### Signed tokens
 
 `src/lib/server/signed-token.ts` is the one signer for short-lived server tokens: the playlist restore (D-08) and the

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "41a95fd1-8667-4c9f-97da-a26485b949c7",
+  "id": "64b2c76b-e983-42c6-8b80-5c4f998a5a61",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -293,6 +293,13 @@
         },
         "shame_phrases": {
           "name": "shame_phrases",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tv_extras": {
+          "name": "tv_extras",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

@@ -159,6 +159,8 @@ const EXPECTED = [
 	'SYNC_MODES',
 	'TERMINAL_JOB_STATUSES',
 	'TV_BACKGROUND_STYLES',
+	// D-48's catalogue keys (contract/tv-extras.ts).
+	'TV_EXTRA_KEYS',
 	'TV_RESCREEN_CLOSE_CODE',
 	'TV_PROGRESS_STYLES',
 	'TV_REMOVED_CLOSE_CODE',

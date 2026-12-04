@@ -1,0 +1,124 @@
+// D-48: the TV extras catalogue, the box's switches on a real `global_settings` row, and each screen's auto-off.
+import { test, expect } from 'bun:test';
+import { migratedDb } from '$lib/server/db/test-db';
+import { openDb } from '$lib/server/db/index';
+import { runMigrations } from '$lib/server/db/migrate';
+import { SettingsRepository } from '$lib/server/state/settings-repository';
+import { TV_EXTRA_DEFS, TvExtras, isListed } from '$lib/server/tv-extras';
+import type { TvExtraKey } from '$lib/contract';
+
+const T0 = 1_700_000_000_000;
+const LISTED: TvExtraKey[] = ['beat-visualizer', 'glow-flicker', 'dense-cheers', 'hype-meter', 'phase-crossfade'];
+const fps = { reason: 'fps' as const, medianFps: 41, longFrames: 0 };
+
+function box() {
+	const settings = new SettingsRepository(migratedDb());
+	return { settings, extras: new TvExtras(settings) };
+}
+
+test('the catalogue: six keys in order, hype-meter after dense-cheers, every default off, music-video-bg unlisted', () => {
+	expect(TV_EXTRA_DEFS.map((d) => d.key)).toEqual([...LISTED, 'music-video-bg']);
+	expect(TV_EXTRA_DEFS.every((d) => d.default === false)).toBe(true);
+	expect(TV_EXTRA_DEFS.filter((d) => d.listed).map((d) => d.key)).toEqual(LISTED);
+	expect(TV_EXTRA_DEFS.find((d) => d.key === 'beat-visualizer')).toMatchObject({
+		label: 'admin.tvExtras.key.beatVisualizer.label',
+		description: 'admin.tvExtras.key.beatVisualizer.what',
+		fallback: 'admin.tvExtras.key.beatVisualizer.fallback',
+		budget: { maxLayers: 1, maxAnimations: 0, frameMsP95: 16, heapMb: 6 }
+	});
+	expect(isListed('music-video-bg')).toBe(false);
+	expect(isListed('nope')).toBe(false);
+	expect(isListed('glow-flicker')).toBe(true);
+});
+
+test('a fresh box reads every listed extra off, and never lists music-video-bg', () => {
+	const { extras } = box();
+	expect(extras.state()).toEqual(LISTED.map((key) => ({ key, enabled: false, status: 'off' })));
+	expect(extras.effectiveFor('tv-1')).toEqual(Object.fromEntries(LISTED.map((k) => [k, false])));
+});
+
+test('the switch: on is `on`, off is `off`, each stored on the row and bumping rev', () => {
+	const { settings, extras } = box();
+	const rev = extras.rev;
+	expect(extras.set('glow-flicker', true)).toEqual({ key: 'glow-flicker', enabled: true, status: 'on' });
+	expect(new TvExtras(settings).state().find((s) => s.key === 'glow-flicker')?.status).toBe('on');
+	expect(extras.set('glow-flicker', false)).toEqual({ key: 'glow-flicker', enabled: false, status: 'off' });
+	expect(extras.rev).toBe(rev + 2);
+});
+
+test('auto-off: per screen, the first reporter named, idempotent; re-enabling or switching off clears it', () => {
+	const { extras } = box();
+	extras.set('dense-cheers', true);
+	expect(extras.reportOff('tv-1', { key: 'dense-cheers', ...fps }, T0)).toBe(true);
+	const s = extras.state().find((x) => x.key === 'dense-cheers')!;
+	expect(s).toEqual({
+		key: 'dense-cheers',
+		enabled: true,
+		status: 'auto-off',
+		autoOff: { at: new Date(T0).toISOString(), screenId: 'tv-1', reason: 'fps', medianFps: 41, longFrames: 0 }
+	});
+	// That screen falls back; another screen that copes keeps it.
+	expect(extras.effectiveFor('tv-1')['dense-cheers']).toBe(false);
+	expect(extras.effectiveFor('tv-2')['dense-cheers']).toBe(true);
+	// The same screen again: nothing new.
+	expect(extras.reportOff('tv-1', { key: 'dense-cheers', ...fps }, T0 + 1)).toBe(false);
+	// A second screen turns it off for itself; the first reporter is still the one named.
+	expect(
+		extras.reportOff('tv-2', { key: 'dense-cheers', reason: 'long-frames', medianFps: 58, longFrames: 2 }, T0 + 5)
+	).toBe(true);
+	expect(extras.effectiveFor('tv-2')['dense-cheers']).toBe(false);
+	expect(extras.state().find((x) => x.key === 'dense-cheers')?.autoOff?.screenId).toBe('tv-1');
+	// "Turn it back on to try again": on everywhere, nothing left to explain.
+	expect(extras.set('dense-cheers', true)).toEqual({ key: 'dense-cheers', enabled: true, status: 'on' });
+	expect(extras.effectiveFor('tv-1')['dense-cheers']).toBe(true);
+	expect(extras.effectiveFor('tv-2')['dense-cheers']).toBe(true);
+	extras.reportOff('tv-1', { key: 'dense-cheers', ...fps }, T0);
+	expect(extras.set('dense-cheers', false)).toEqual({ key: 'dense-cheers', enabled: false, status: 'off' });
+});
+
+test('a report for an extra the admin has off is ignored; a reloaded screen tries again', () => {
+	const { extras } = box();
+	const rev = extras.rev;
+	expect(extras.reportOff('tv-1', { key: 'hype-meter', ...fps }, T0)).toBe(false);
+	expect(extras.rev).toBe(rev);
+	extras.set('hype-meter', true);
+	extras.reportOff('tv-1', { key: 'hype-meter', ...fps }, T0);
+	extras.forgetScreen('tv-1');
+	expect(extras.effectiveFor('tv-1')['hype-meter']).toBe(true);
+});
+
+test('stored JSON: unknown keys are ignored on read and kept on write; music-video-bg never listed; bad JSON is off', () => {
+	const { settings, extras } = box();
+	settings.setBanColumn(
+		'tvExtras',
+		JSON.stringify([
+			{ key: 'from-a-newer-build', enabled: true, status: 'on' },
+			{ key: 'music-video-bg', enabled: true, status: 'on' }
+		])
+	);
+	expect(extras.state().map((s) => s.key)).toEqual(LISTED);
+	expect(extras.state().every((s) => !s.enabled)).toBe(true);
+	extras.set('phase-crossfade', true);
+	const stored = JSON.parse(settings.getTvExtrasColumn()!) as { key: string }[];
+	expect(stored.map((s) => s.key)).toEqual(['from-a-newer-build', 'music-video-bg', 'phase-crossfade']);
+	settings.setBanColumn('tvExtras', '{not json');
+	expect(extras.state().every((s) => s.status === 'off')).toBe(true);
+});
+
+test('the dev override (`?extras=`) is what that screen renders, whatever the box says', () => {
+	const { extras } = box();
+	expect(extras.effectiveFor('tv-1', { 'beat-visualizer': true })).toEqual({ 'beat-visualizer': true });
+});
+
+test('the baseline has global_settings.tv_extras, a nullable text column (03 §3)', () => {
+	const { db, sqlite } = openDb(':memory:');
+	runMigrations(db);
+	const cols = sqlite.query('PRAGMA table_info(global_settings)').all() as {
+		name: string;
+		type: string;
+		notnull: number;
+	}[];
+	const col = cols.find((c) => c.name === 'tv_extras');
+	expect(col?.type.toLowerCase()).toBe('text');
+	expect(col?.notnull).toBe(0);
+});
