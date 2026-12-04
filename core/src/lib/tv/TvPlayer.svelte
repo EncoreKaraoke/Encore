@@ -114,7 +114,7 @@
 	// effect), and `MixGate`'s `pending` half. Reset per SONG, not per graph.
 	let mixSettled = $state(false);
 
-	// One worklet, four channels, ONE ratio, so the guide cannot fall out of key with what is playing.
+	// The guide is mixed into the instrumental BEFORE the one worklet, so it cannot fall out of key with what is playing.
 	const effectiveGuide = $derived(Math.max(0, Math.min(1, guideLevel)));
 
 	// A second clamp even though the route clamps. Attenuate-only: a song is only ever pulled DOWN.

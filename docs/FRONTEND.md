@@ -3601,13 +3601,15 @@ path. Everything in `src/lib/tv/pitch-shift.ts` follows from that:
 - Build lazily on the first non-zero shift, and capture ONLY after `resume()` has confirmed
   `state === 'running'`. A context built without user activation stays suspended, and a TV wall may never
   be clicked; capturing into a dead graph is permanent silence.
-- Build every node that CAN THROW before the capture. `outputChannelCount: [4]` is a real
-  NotSupportedError candidate, and a throw after the capture leaves the element owned by a source node
-  whose context the `catch` then closes.
+- Build every node that CAN THROW before the capture (the worklet node, the splitter). A throw after the
+  capture leaves the element owned by a source node whose context the `catch` then closes.
 - A throw or teardown BEFORE the capture closes the context; AFTER the capture it must not — reconnect
   the captured source straight to the destination instead.
 - Returning to keyShift 0 sets ratio 1 and LEAVES the graph. At ratio 1 the worklet is a bit-exact
   passthrough, so there is nothing to tear down.
+- A ±key change on a routed graph reaches the worklet `SHIFT_SETTLE_MS` (100 ms) after the LAST press, so a
+  burst of presses costs one re-anchor, not one per press. The key pill reads `keyShift` and does not wait.
+  Ratio 1 goes at once: the bypass is free, and a new song must not start in the last one's key.
 - `detach()` belongs to the ELEMENT's death (component destroy, or the effect that sees the element
   unmounted), never to a song change — the master outlives a song, and detaching leaves it feeding a
   disconnected node. It must also drop the reference, or the `!masterGraph` build guard never fires again.
@@ -3636,13 +3638,20 @@ a non-split graph left behind by an earlier transpose satisfies `isRouted` alone
 algorithm, which resets `paused` and `currentTime`, while the memoized transport keeps its `'play'` value
 and never re-fires. Each channel pair is re-MERGED to stereo before its gain; feeding a pair's outputs
 into one GainNode sums them to mono, and exchanging the two mergers puts full-volume vocals on the gain
-that defaults to 1.
+that defaults to 1. Both gains then sum into ONE stereo bus, and that bus is what the worklet shifts:
+source → splitter(4) → two mergers → two gains → worklet (2 channels) → speakers. The gains are linear, so
+the room hears the same mix as shifting the four channels and mixing after, for about half the work, and
+the guide cannot leave the instrumental's key or playhead. With no worklet the gains go straight to the
+speakers.
 
-Inside the worklet there is ONE read pointer, ONE write head and ONE grain schedule for all channels,
-with the SOLA correlation summed across them. Per-channel search offsets drift the guide off the
-instrumental by up to ±256 samples, which is the single-playhead guarantee the mix exists for. Per-channel
-state holds content only — the history ring and the output accumulator — because sharing those is
-cross-talk. The analysis hop EQUALS the synthesis hop; the pitch change lives entirely in the intra-grain
+Inside the worklet there is ONE read pointer, ONE write head and ONE grain schedule for all channels, and
+ONE alignment offset, searched on the channels' SUM (a mono history ring and accumulator kept beside the
+per-channel ones). Per-channel offsets would drift the channels apart by up to ±256 samples. The search
+is most of a grain's cost on a low-end TV box (#2546), so it reads every 4th sample of its 200-sample
+window, at a coarse stride of 16; `tests/unit/lib/tv/pitch-shift-search.test.ts` pins it to the offset an
+exhaustive per-channel search picks. A shorter window is cheaper but picks markedly worse offsets.
+Per-channel state holds content only — the history ring and the output accumulator — because sharing those
+is cross-talk. The analysis hop EQUALS the synthesis hop; the pitch change lives entirely in the intra-grain
 stride, and scaling the hop too makes the read pointer diverge without bound.
 
 #### Output latency on TV boxes

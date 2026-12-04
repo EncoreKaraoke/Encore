@@ -146,14 +146,15 @@ describe('split mode wires each channel pair to its own gain', () => {
 		expect(ctx!.mergers.map((m) => m.inputs)).toEqual([2, 2]);
 	});
 
-	test('the SPLITTER is fed by the worklet, not straight from the source', async () => {
-		// Bypassing the worklet leaves the shifter dangling: ±key silently does nothing, and nothing else here moves.
+	test('the SOURCE feeds the splitter, and the shifter is fed by both gains: one stereo bus', async () => {
+		// Shifting the summed bus costs half of shifting four channels, and the guide cannot leave the instrumental's key.
 		const g = new PitchShiftGraph(el(), { split: true });
 		await g.ensureRouted();
 		const [splitter] = ctx!.splitters;
-		const feeders = inbound(splitter, [ctx!.source!, ctx!.worklet!]);
-		expect(feeders.map(([kind]) => kind)).toEqual(['worklet']);
-		expect(inbound(ctx!.worklet!, [ctx!.source!]).map(([k]) => k)).toEqual(['node']);
+		expect(inbound(splitter, [ctx!.source!]).map(([k]) => k)).toEqual(['node']);
+		expect(inbound(ctx!.worklet!, ctx!.gains).map(([k]) => k)).toEqual(['gain', 'gain']);
+		expect(soleTarget(ctx!.worklet!)).toBe(ctx!.destination);
+		expect(inbound(ctx!.worklet!, [ctx!.source!, splitter, ...ctx!.mergers])).toEqual([]);
 	});
 
 	test('the WHOLE chain per pair: channels 0/1 -> instrumental gain, 2/3 -> guide gain', async () => {
@@ -185,9 +186,9 @@ describe('split mode wires each channel pair to its own gain', () => {
 		expect(guideGain!.gain.value).toBeCloseTo(0.25, 6);
 		expect(instGain).not.toBe(guideGain);
 
-		// Each gain reaches the destination, so both pairs sum back to one output.
-		expect(soleTarget(instGain!)).toBe(ctx!.destination);
-		expect(soleTarget(guideGain!)).toBe(ctx!.destination);
+		// Each gain reaches the shifter, so both pairs sum into one bus before it.
+		expect(soleTarget(instGain!)).toBe(ctx!.worklet);
+		expect(soleTarget(guideGain!)).toBe(ctx!.worklet);
 	});
 
 	test('setGuideGain moves ONLY the guide pair, and setGain only the instrumental pair', async () => {
@@ -205,12 +206,10 @@ describe('split mode wires each channel pair to its own gain', () => {
 		expect(guideGain.gain.value).toBeCloseTo(0.4, 6);
 	});
 
-	test('the worklet is PINNED to 4 channels, so it cannot settle on stereo and drop the guide', async () => {
+	test('the worklet takes default options: a stereo bus, with no channel count that can be refused', async () => {
 		const g = new PitchShiftGraph(el(), { split: true });
 		await g.ensureRouted();
-		expect(workletOpts?.outputChannelCount).toEqual([4]);
-		expect(workletOpts?.channelCount).toBe(4);
-		expect(workletOpts?.channelCountMode).toBe('explicit');
+		expect(workletOpts).toBeUndefined();
 	});
 });
 
@@ -259,6 +258,9 @@ describe('with no AudioWorklet (insecure origin) the guide still works', () => {
 		const guideGain = soleTarget(guideMerger) as StubGain;
 		expect(instGain.gain.value).toBeCloseTo(0.8, 6);
 		expect(guideGain.gain.value).toBeCloseTo(0.3, 6);
+		// With no shifter the bus is the destination itself.
+		expect(soleTarget(instGain)).toBe(ctx!.destination);
+		expect(soleTarget(guideGain)).toBe(ctx!.destination);
 	});
 
 	test('it reports that it CANNOT shift, so the UI need not lie about ±key', async () => {
@@ -392,23 +394,18 @@ describe('a context that will not run leaves the element alone', () => {
 		expect(ctx!.source).toBeNull(); // never captured — the permanence trap avoided
 	});
 
-	test('a worklet the engine REFUSES degrades to non-split, so no mix src is ever promoted', async () => {
-		// `outputChannelCount: [4]` is a documented NotSupportedError candidate, and a throw here used to happen
-		// AFTER the irreversible capture, with the catch then CLOSING the context — silencing that element for the
-		// page's life. It now falls back and clears `split`, so `mixGateFor` answers `denied`.
+	test('a worklet node the engine REFUSES to construct leaves the element uncaptured and audible', async () => {
 		G.AudioWorkletNode = class extends StubWorklet {
 			constructor(c: unknown, n: string, o?: Record<string, unknown>) {
 				super(c, n, o);
-				if (o?.outputChannelCount) throw new Error('NotSupportedError');
-				if (ctx) ctx.worklet = this;
+				throw new Error('NotSupportedError');
 			}
 		};
 		const g = new PitchShiftGraph(el(), { split: true });
 		await g.ensureRouted();
-		expect(g.isSplit).toBe(false);
-		expect(g.isRouted).toBe(true); // still audible, still transposable — just not split
-		expect(ctx!.splitters).toHaveLength(0);
-		expect(ctx!.state).not.toBe('closed'); // the room keeps its audio
+		expect(ctx!.source).toBeNull();
+		expect(g.isRouted).toBe(false);
+		expect(g.isDegraded).toBe(true);
 	});
 
 	test('the element is captured LAST, after every node that could throw', async () => {
