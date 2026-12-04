@@ -16,7 +16,8 @@
 	<section data-testid="story-dialog">
 		<Dialog.Root bind:open={open}>
 			<Dialog.Trigger data-testid="dialog-open">Open dialog</Dialog.Trigger>
-			<Dialog.Content>
+			<!-- A caller's own style, with a duration of its own: the motion duration must still win (#2295 review). -->
+			<Dialog.Content style="--story-probe: 1; transition-duration: 5s">
 				<Dialog.Header>
 					<Dialog.Title>Leave the room?</Dialog.Title>
 					<Dialog.Description>Your place in line is kept.</Dialog.Description>

@@ -34,7 +34,8 @@ test('a closed Dialog leaves no node in the DOM, before opening and after closin
 });
 
 // #2272 (02 §7 deviation 1): the dialog and its overlay fade at motion.ms('ui'), opacity and translate only, and
-// the close keeps the node until that transition ends. Under reduced motion both are instant.
+// the close keeps the node until that transition ends. Under reduced motion both are instant. The story passes the
+// content its own style with a 5s duration: the caller's style is kept and the motion duration still wins.
 const motionOf = (page: import('@playwright/test').Page) =>
 	page.locator('[data-slot="dialog-content"], [data-slot="dialog-overlay"]').evaluateAll((els) =>
 		els.map((el) => {
@@ -42,6 +43,10 @@ const motionOf = (page: import('@playwright/test').Page) =>
 			return { slot: el.getAttribute('data-slot'), duration: s.transitionDuration, props: s.transitionProperty };
 		})
 	);
+const callerStyleKept = (page: import('@playwright/test').Page) =>
+	page
+		.locator('[data-slot="dialog-content"]')
+		.evaluate((el) => getComputedStyle(el).getPropertyValue('--story-probe').trim());
 
 test('the Dialog fades in and out at motion.ms(ui), opacity and translate only', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -52,6 +57,7 @@ test('the Dialog fades in and out at motion.ms(ui), opacity and translate only',
 		{ slot: 'dialog-content', duration: '0.32s', props: 'opacity, translate' },
 		{ slot: 'dialog-overlay', duration: '0.32s', props: 'opacity' }
 	]);
+	expect(await callerStyleKept(page), "the caller's own style survives the merge").toBe('1');
 	await expect(page.locator('[data-slot="dialog-content"]')).not.toHaveAttribute('data-starting-style');
 
 	await page.keyboard.press('Escape');
@@ -66,6 +72,20 @@ test('with reduced motion the Dialog opens and closes instantly and leaves no no
 	await page.getByTestId('dialog-open').click();
 	await expect(page.getByRole('dialog')).toBeVisible();
 	for (const m of await motionOf(page)) expect(m.duration, m.slot ?? '').toBe('0s');
+	expect(await callerStyleKept(page)).toBe('1');
+
+	await page.keyboard.press('Escape');
+	await expect(page.locator(DIALOG_NODES)).toHaveCount(0);
+});
+
+test("with the app's own Reduce motion switch the Dialog is instant too", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await gallery.open(page, '/components/primitives', '[data-testid="dialog-open"]');
+	await page.evaluate(() => (document.documentElement.dataset.motion = 'reduce'));
+	await page.getByTestId('dialog-open').click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+	for (const m of await motionOf(page)) expect(m.duration, m.slot ?? '').toBe('0s');
+	expect(await callerStyleKept(page)).toBe('1');
 
 	await page.keyboard.press('Escape');
 	await expect(page.locator(DIALOG_NODES)).toHaveCount(0);

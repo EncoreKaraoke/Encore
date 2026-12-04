@@ -5,7 +5,7 @@
 	import { motion } from '$lib/design/motion';
 	import { cn } from '$lib/utils.js';
 
-	let { ref = $bindable(null), class: className, ...restProps }: DialogPrimitive.OverlayProps = $props();
+	let { ref = $bindable(null), class: className, style, ...restProps }: DialogPrimitive.OverlayProps = $props();
 </script>
 
 <DialogPrimitive.Overlay
@@ -15,6 +15,6 @@
 		'fixed inset-0 isolate z-50 bg-surface-scrim transition-opacity ease-enc-out data-starting-style:opacity-0 data-ending-style:opacity-0',
 		className
 	)}
-	style="transition-duration: {motion.ms('ui')}ms"
 	{...restProps}
+	style={[style, `transition-duration: ${motion.ms('ui')}ms`].filter(Boolean).join('; ')}
 />
