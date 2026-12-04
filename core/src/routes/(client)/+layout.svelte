@@ -24,7 +24,7 @@
 	);
 </script>
 
-<EncShell toaster>
+<EncShell toaster="dock">
 	<div class="page">{@render children()}</div>
 	<div class="dock" data-region="nowbar"><PartyNowBar tab={current} /></div>
 	<NowDrawer open={!!page.state.drawer} at={page.state.drawer ?? 'song'} onclose={closeOverlay}>

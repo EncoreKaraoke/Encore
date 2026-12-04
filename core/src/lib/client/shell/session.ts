@@ -9,6 +9,7 @@ import { party } from '$lib/party/store.svelte';
 import { buzzYouUp } from '$lib/client/turn/buzz.svelte';
 import { setUndoSender, toast } from '$lib/components/enc/toast/toast';
 import { ownerToastOf } from '$lib/client/notices/ownerToast';
+import { undoSender } from './undo-sender';
 import { t } from '$lib/copy';
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
@@ -43,18 +44,19 @@ export function connectParty(holdOffline = false): PartyClient {
 		// server's per socket (D-02, 250 ms) and this page's (250 ms). The tick shows at once; the toast follows.
 		settleMs: 2 * COALESCE_MS + 200,
 		sink: {
-			undo: (message, token) => toast.undo(message, { kind: 'line', token }),
+			undo: (message, token) => toast.undo(message, { kind: 'line', token, onStage: party.now?.turnId ?? null }),
 			fail: (message) => toast.fail(message),
 			saved: (message) => toast.info(message),
 			inverse: (message, run) => toast.undo(message, { kind: 'local', run })
 		}
 	});
-	// shortcut: only the line's Undo goes through the socket; the HTTP restores join with their screens. Until then
-	// theirs rejects, which shows the toast's failed state.
-	setUndoSender(async (op) => {
-		if (op.kind !== 'line') throw new Error(`no ${op.kind} undo yet`);
-		return queue!.undo(op.token);
-	});
+	setUndoSender(
+		undoSender({
+			line: (token) => queue!.undo(token),
+			onStage: () => party.now?.turnId ?? null,
+			fetch: (url, init) => fetch(url, init)
+		})
+	);
 	return client;
 }
 

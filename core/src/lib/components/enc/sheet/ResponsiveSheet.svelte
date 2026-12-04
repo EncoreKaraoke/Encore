@@ -8,6 +8,7 @@
 	import { layout } from '$lib/client/layout.svelte';
 	import { t } from '$lib/copy';
 	import BottomSheet from './BottomSheet.svelte';
+	import { toast } from '$lib/ui/toast';
 
 	interface Props {
 		open: boolean;
@@ -48,6 +49,10 @@
 
 	// bits-ui's Content writes role="dialog" over a passed role, so a Confirm's alertdialog is set once it mounts.
 	$effect(() => content?.setAttribute('role', role));
+	// S-05 §3: a sheet opening clears any toast (the drawer is no sheet here: its toast sits above it).
+	$effect(() => {
+		if (open) toast.dismiss();
+	});
 
 	function close(): void {
 		if (busy) return;

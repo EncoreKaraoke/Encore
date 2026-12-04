@@ -2239,7 +2239,7 @@ colour props in it are fixture DATA — a person's chosen accent — never theme
 The redesigned phone screens live in two route groups beside the old `(phone)` one (01 §3, ENC-SHELL-001).
 `(client)` holds the joined phone's pages and `(moment)` the full-screen moments: join, the turn, ended, removed. Both
 layouts mount `src/lib/client/shell/EncShell.svelte`: the `data-ui="enc"` root (DS-13) with `useEncUi()`, the phone
-faces and glows, the night's phase, the S-01 banner's slot, and in `(client)` the Toaster. `connectParty()` opens the
+faces and glows, the night's phase, the S-01 banner's slot, and the Toaster (S-05, below). `connectParty()` opens the
 page's one `PartyClient` over the `party` store (`src/lib/party/store.svelte.ts`). Both groups call it, and the second
 call gets the first client, so moving between them never redials (AR-09). A page loads each sheet with
 `lazySheet(name, () => import(…))` (`lazy-sheet.svelte.ts`), so the sheet's chunk is fetched when its shallow entry
@@ -2282,6 +2282,23 @@ the parts due at GATE-2 (DL-BLD-05); one with no file yet shows as Pending. `/co
 sections for one frame (`?frame=phone|wide|tv&text=100|130&phase=…&motion=reduce&section=<id>`): app parts at
 390 / 1280, TV parts only at 960 × 540 (DL-BLD-08). `/components/enc` puts that page in an iframe of the
 frame's size, with toggles.
+
+### Toast with Undo (S-05)
+
+C9's `toast` (`src/lib/components/enc/toast/`) on the new screens. The old `(phone)` toasts are unchanged.
+
+- **Where it sits** (`place.ts`): in `(client)` just above the dock (`--dock-h` + `space.xs`), or above the drawer's
+  top edge while it's open; in `(moment)` at the top (`size.tap`), clear of Start and I'm in. Both `offset` and
+  `mobileOffset` are passed, because under 600 px sonner reads only `mobileOffset`. On a tablet it is centred, at most
+  1.3 phone columns wide. Not done yet: the keyboard's (visual viewport) and the wide ones (phase 5).
+- **Undo** (`client/shell/undo-sender.ts`): a line Undo goes through the ops queue's `line.undo`. If the song on
+  stage changed since the toast was made, it reads "Too late to undo: the song has changed." and sends nothing
+  (R3-01). A playlist, crate, person or screen Undo posts its token to that thing's `…/restore`; a `410` is too late,
+  and any other failure is the toast's Couldn't save.
+- **Focus**: a toast never takes it. Escape, Undo or the action closes it and gives focus back to where it was
+  before Tab moved in, else to the page's first heading.
+- A sheet opening (`ResponsiveSheet`) clears the toast; the drawer doesn't. A guest's "On the TV" line drops at
+  130 %; the host's stays. With reduced motion it appears and leaves at once.
 
 ### The ops queue
 
