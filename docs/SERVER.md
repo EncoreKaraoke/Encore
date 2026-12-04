@@ -636,6 +636,10 @@ queue and playback state was actually lost.
   `realtime/room-snapshot.ts` builds a socket's room from today's state, filling the fields later D-items own with
   their "not built yet" value, each named with a `shortcut:` comment. `realtime/room-diff.ts` turns one room into the
   next (`room-delta.test.ts` checks that the real client store, given those deltas, lands on the next room).
+- **Place and time (D-25).** Every waiting `Turn` carries `round` (its singer's 1st to 5th turn in the line), `place`
+  (1-based, null after the first round or when `out`) and `etaMin`, from the same pure `party/derive.ts` `etaOf` a
+  phone uses for a "You'd be" preview: what is left of the song on stage, plus each turn ahead's song and the room's
+  song intro, rounded up. A turn's numbers depend only on the turns ahead of it, so a reorder upserts the moved range.
 - **A TV's snapshot.** A `/ws?role=tv` snapshot's `room` is the D-21 `TvSnapshot` instead, so a reload rebuilds
   every TV screen from that one frame (TV-44). `tv/tv-snapshot.ts` builds it from the room as a TV sees it, and
   `tv/scene.ts` decides the scene as a pure function of room state. The QR opens the address this TV's own request
