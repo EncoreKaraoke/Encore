@@ -265,9 +265,10 @@ test('lockout: five failures lock the account for a minute, even against the rig
 	await withLogin(app);
 	for (let i = 0; i < 5; i++) await login({ username: 'theo', password: `wrong ${i}` }, phone(), `10.0.0.${i}`);
 	const locked = await login({ username: 'theo', password: PASSWORD }, phone(), '10.0.1.1');
-	// D-34: a lock reads as the address bucket does: 429 rate_limited with Retry-After and no detail (R20).
+	// D-34: a lock reads as the address bucket does: 429 rate_limited with Retry-After and no detail (R20). The
+	// header is the time left on the lock (#2555), here all of its minute.
 	expect(locked.status).toBe(429);
-	expect(locked.headers.get('retry-after')).toBe('6');
+	expect(locked.headers.get('retry-after')).toBe(String(LOCK_FIRST_MS / 1000));
 	expect(await locked.json()).toEqual({ ok: false, code: 'rate_limited', retryable: true });
 	app.clock += LOCK_FIRST_MS;
 	expect((await login({ username: 'theo', password: PASSWORD }, phone(), '10.0.1.2')).status).toBe(200);
@@ -339,6 +340,30 @@ test('an unknown username locks like a real one, so the lock says nothing either
 	// The same 429 a real account's lock gives: the lock says nothing about whether the name exists.
 	expect(res.status).toBe(429);
 	expect(await res.json()).toEqual({ ok: false, code: 'rate_limited', retryable: true });
+});
+
+test('#2555: a lock answers Retry-After with the time left on it, rounded up; a real and an unknown name alike', async () => {
+	const { app } = installApp();
+	await withLogin(app);
+	for (let i = 0; i < 5; i++) {
+		await login({ username: 'theo', password: 'nope' }, phone(), `10.6.0.${i}`);
+		await login({ username: 'ghost', password: 'nope' }, phone(), `10.6.1.${i}`);
+	}
+	app.clock += 20_500;
+	const real = await login({ username: 'theo', password: PASSWORD }, phone(), '10.6.2.1');
+	const ghost = await login({ username: 'ghost', password: 'nope' }, phone(), '10.6.2.2');
+	expect([real.status, ghost.status]).toEqual([429, 429]);
+	expect(real.headers.get('retry-after')).toBe('40');
+	expect(ghost.headers.get('retry-after')).toBe('40');
+	expect(await real.text()).toBe(await ghost.text());
+	// Waiting it out lets the right password in.
+	app.clock += 40_000;
+	expect((await login({ username: 'theo', password: PASSWORD }, phone(), '10.6.2.3')).status).toBe(200);
+	// The address bucket's own 429 still says one refill.
+	for (let i = 0; i < BUCKET_SIZE; i++) await login({ username: `b${i}xx`, password: 'nope' }, phone(), '10.6.3.1');
+	const spent = await login({ username: 'theo', password: PASSWORD }, phone(), '10.6.3.1');
+	expect(spent.status).toBe(429);
+	expect(spent.headers.get('retry-after')).toBe(String(BUCKET_REFILL_MS / 1000));
 });
 
 test('rate limit: 10 tries per address across usernames, then 429, one back every 6 s', async () => {
@@ -516,6 +541,53 @@ test('D-34: with a login, currentPassword is required; a wrong one is the same 4
 		event('/api/account/login', 'POST', phone(), { username: 'theo', password: 'x' })
 	);
 	expect(await wrong.text()).toBe(await failedLogin.text());
+});
+
+test('#2555: the 11th password write in a minute from one singer is 429 with Retry-After; one is back 6 s on', async () => {
+	const { app } = installApp();
+	const p = await keptTheo(app);
+	// Each from its own address, so only the per-singer cap can refuse.
+	for (let i = 0; i < 10; i++)
+		expect(await codeOf(await putPassword(p, { username: 'ab' }, `10.7.0.${i}`))).toEqual([400, 'bad_request']);
+	const capped = await putPassword(p, { username: 'theo', password: PASSWORD }, '10.7.1.1');
+	expect(capped.status).toBe(429);
+	expect(capped.headers.get('retry-after')).toBe(String(BUCKET_REFILL_MS / 1000));
+	expect(await capped.json()).toEqual({ ok: false, code: 'rate_limited', retryable: true });
+	expect(app.db.select().from(personLogins).all()).toEqual([]);
+	app.clock += BUCKET_REFILL_MS;
+	expect((await putPassword(p, { username: 'theo', password: PASSWORD }, '10.7.1.2')).status).toBe(200);
+});
+
+test('#2555: a password change shares the log-in address bucket: once logins spend it, the change is 429 too', async () => {
+	const { app } = installApp();
+	const p = await withLogin(app);
+	const address = '10.8.0.1';
+	for (let i = 0; i < BUCKET_SIZE; i++) await login({ username: `s${i}xx`, password: 'nope' }, phone(), address);
+	const spent = await putPassword(p, { password: 'a new song 2026', currentPassword: PASSWORD }, address);
+	expect(spent.status).toBe(429);
+	expect(spent.headers.get('retry-after')).toBe(String(BUCKET_REFILL_MS / 1000));
+	// Not changed: the old password still logs in. Another address is unaffected.
+	expect((await login({ username: 'theo', password: PASSWORD }, phone(), '10.8.0.2')).status).toBe(200);
+	expect((await putPassword(p, { password: 'a new song 2026', currentPassword: PASSWORD }, '10.8.0.3')).status).toBe(
+		200
+	);
+});
+
+test('#2555: while the login is locked, a change with the right currentPassword is 401 bad_login and adds no strike', async () => {
+	const { app } = installApp();
+	const p = await withLogin(app);
+	for (let i = 0; i < 5; i++) await login({ username: 'theo', password: 'nope' }, phone(), `10.9.0.${i}`);
+	const before = app.db.select().from(personLogins).all()[0]!;
+	expect(before).toMatchObject({ failedCount: 5, lockedUntil: T0 + LOCK_FIRST_MS });
+	const change = await putPassword(p, { password: 'a new song 2026', currentPassword: PASSWORD }, '10.9.1.1');
+	expect(await codeOf(change)).toEqual([401, 'bad_login']);
+	const after = app.db.select().from(personLogins).all()[0]!;
+	expect(after).toMatchObject({ failedCount: 5, lockedUntil: before.lockedUntil, passwordHash: before.passwordHash });
+	// Once the lock is over, the same change goes through.
+	app.clock += LOCK_FIRST_MS;
+	expect((await putPassword(p, { password: 'a new song 2026', currentPassword: PASSWORD }, '10.9.1.2')).status).toBe(
+		200
+	);
 });
 
 test('D-34: a password change signs out the other phones and rotates this one; the new password logs in', async () => {

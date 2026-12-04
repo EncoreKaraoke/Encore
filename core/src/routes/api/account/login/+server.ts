@@ -17,9 +17,9 @@ export const POST: RequestHandler = async (event) => {
 	// Unvalidated here: `logIn` checks both, and the client sends no length rule (ruling R2).
 	const input: Record<keyof LoginRequest, unknown> = { username: body.username, password: body.password };
 	const result = await logIn(app, input, clientAddress(event));
-	// A lockout (only a real login can reach one) and the open bucket read alike: 429 with no detail (R20).
+	// A lockout and the spent bucket read alike: 429 with no detail (R20). A lock's Retry-After is the time left on it.
 	if (!result.ok && result.status === 429)
-		return apiFail(429, 'rate_limited', true, { 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
+		return apiFail(429, 'rate_limited', true, { 'Retry-After': String(result.retryAfter ?? BUCKET_REFILL_MS / 1000) });
 	if (!result.ok) return apiFail(401, 'bad_login');
 	const { person } = result;
 	const held = readDevice(app, cookies, { request, url });

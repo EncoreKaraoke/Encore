@@ -1552,9 +1552,10 @@ rules and `PeopleRepository` the rows.
 - **No enumeration.** Every failed login is the same `401 bad_login` with no detail, byte for byte: an unknown
   username, a wrong password and a malformed body read the same, and each runs exactly one verify (against a
   random dummy hash when no login matches, made once at boot so the first one costs no extra hash), so neither the
-  body nor the time tells them apart. A lock answers `429 rate_limited` with `Retry-After`, exactly as the address
-  bucket does (D-34, R20), after the same one verify; an unknown username locks the same way, so a lock says
-  nothing about whether the name exists. Adding a login
+  body nor the time tells them apart. A lock answers `429 rate_limited` as the address bucket does (D-34, R20),
+  after the same one verify, with `Retry-After` the whole seconds left on the lock (the bucket's is its 6 s refill);
+  an unknown username locks the same way and counts down alike, so a lock says nothing about whether the name
+  exists. Adding a login
   has to say "That username is taken." (409), which needs a kept phone and spends the same bucket.
 - **The idle prune** drops idle devices but keeps a person who has a login.
 - **Nothing secret in logs.** The account code logs nothing, so no password, code or failed username (a password
