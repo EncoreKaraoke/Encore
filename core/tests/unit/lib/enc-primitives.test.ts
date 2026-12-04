@@ -23,7 +23,9 @@ describe('the patched primitives carry the 02 §7 deviations', () => {
 		['shadows', /\bshadow-/],
 		['ring offsets', /ring-offset/],
 		["shadcn's focus ring", /focus-visible:ring|\bring-\d|\bring-\[|:ring-/],
-		['transition utilities', /\btransition-|\bduration-\d/],
+		// Deviation 1 allows opacity/translate transitions; their duration comes from motion.ms(), never a utility.
+		['transition utilities beyond opacity and translate', /\btransition-(?!opacity\b|\[opacity,translate\]|duration:)/],
+		['Tailwind durations', /\bduration-\d/],
 		['forced-mounted overlays', /forceMount/],
 		['raw Tailwind font sizes', /\btext-(xs|sm|base|lg|xl)\b/],
 		['dark-scheme variants', /\bdark:/]

@@ -17,6 +17,7 @@
 	let {
 		ref = $bindable(null),
 		class: className,
+		style,
 		portalProps,
 		children,
 		showCloseButton = true,
@@ -42,8 +43,8 @@
 			),
 			'text-phone-body'
 		]}
-		style="transition-duration: {motion.ms('ui')}ms"
 		{...restProps}
+		style={[style, `transition-duration: ${motion.ms('ui')}ms`].filter(Boolean).join('; ')}
 	>
 		{@render children?.()}
 		{#if showCloseButton}
