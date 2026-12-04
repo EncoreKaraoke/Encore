@@ -1120,7 +1120,7 @@ export const en = {
 			ready: (name: string) => `${name}: ready`,
 			skipped: (name: string) => `Skipped for tonight: ${name.toLowerCase()}.`,
 			hiddenMine: "Hidden on your phone. It's still not ready for the room.",
-			asked: (who: string, whose: string) => `Asked ${who}. It shows on ${whose} Admin home.`
+			asked: (who: string, first?: string) => `Asked ${who}. It shows on ${first ? `${first}'s` : 'their'} Admin home.`
 		},
 		party: { started: "The party's on. The TV shows the join QR." },
 		night: { picFailed: "Couldn't save the picture · Try again" }

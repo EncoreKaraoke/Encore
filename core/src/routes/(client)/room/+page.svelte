@@ -82,9 +82,10 @@
 	async function start(): Promise<void> {
 		if (starting || offline) return;
 		starting = true;
-		const ok = await startParty();
+		const result = await startParty();
 		starting = false;
-		if (!ok) return void toast.fail(t.state.couldntSave);
+		if (result === 'ended') return void (await goto(resolve('/ended')));
+		if (result === 'failed') return void toast.fail(t.state.couldntSave);
 		toast.info(t.toast.party.started);
 		await goto(resolve('/discover'));
 	}

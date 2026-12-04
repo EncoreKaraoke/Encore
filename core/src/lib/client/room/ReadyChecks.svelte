@@ -50,8 +50,7 @@
 			},
 			onask: async () => {
 				if (!(await askAdmin(v.id))) return fail();
-				const first = party.room?.boxAdmin?.firstName;
-				toast.info(t.toast.check.asked(adminWho, first ? `${first}'s` : 'their'));
+				toast.info(t.toast.check.asked(adminWho, party.room?.boxAdmin?.firstName));
 			}
 		};
 	}

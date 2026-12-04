@@ -130,9 +130,9 @@ test('H-04 §6: each fix is its request; Skip, its Undo and Ask go to the check'
 
 test('D-39: Start the party; someone else starting first (409 stale) counts as started', async () => {
 	const post = fake(ok);
-	expect(await startParty(post.send)).toBe(true);
+	expect(await startParty(post.send)).toBe('started');
 	expect(post.seen).toEqual([['/api/room/start', {}]]);
-	expect(await startParty(fake({ ok: false, code: 'stale', retryable: false }).send)).toBe(true);
-	expect(await startParty(fake({ ok: false, code: 'room_ended', retryable: false }).send)).toBe(false);
-	expect(await startParty(fake({ ok: false, code: 'network', retryable: true }).send)).toBe(false);
+	expect(await startParty(fake({ ok: false, code: 'stale', retryable: false }).send)).toBe('started');
+	expect(await startParty(fake({ ok: false, code: 'room_ended', retryable: false }).send)).toBe('ended');
+	expect(await startParty(fake({ ok: false, code: 'network', retryable: true }).send)).toBe('failed');
 });

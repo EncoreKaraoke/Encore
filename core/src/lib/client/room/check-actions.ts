@@ -27,9 +27,10 @@ export async function askAdmin(id: Check['id'], post: Send = api.post): Promise<
 	return (await post(`${at(id)}/ask`, {})).ok;
 }
 
-/** D-39: a second press (`409 stale`, someone started it first) counts as started.
- *  shortcut: `410 room_ended` should go to S-07's `/ended` (AR-31), which isn't built; until then it is a failure. */
-export async function startParty(post: Send = api.post): Promise<boolean> {
+/** D-39: a second press (`409 stale`, someone started it first) counts as started; `410 room_ended` is S-07's `/ended`
+ *  (AR-31). */
+export async function startParty(post: Send = api.post): Promise<'started' | 'ended' | 'failed'> {
 	const res = await post('/api/room/start', {});
-	return res.ok || res.code === 'stale';
+	if (res.ok || res.code === 'stale') return 'started';
+	return res.code === 'room_ended' ? 'ended' : 'failed';
 }
