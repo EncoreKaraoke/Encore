@@ -1,0 +1,227 @@
+{
+  "scenario": "s05-toast-rise-390",
+  "what": "S-05: the toast rises above the dock (120 px stand-in), one at a time",
+  "capturedAt": "2026-12-04T15:17:28.044Z",
+  "stepMs": 33,
+  "scale": 1,
+  "declared": [
+    {
+      "kind": "CSSTransition",
+      "name": "opacity",
+      "target": "li",
+      "durationMs": 400,
+      "delayMs": 0,
+      "endTimeMs": 400,
+      "easing": "ease",
+      "iterations": 1,
+      "fill": "backwards",
+      "properties": [
+        "opacity"
+      ],
+      "vestibular": false,
+      "source": {
+        "duration": "transform 400ms, opacity 400ms, height 400ms, box-shadow 200ms | 400ms, 400ms, 400ms, 200ms | 0s, 0s, 0s, 0s",
+        "durationIsToken": false,
+        "literalTimings": [
+          "400ms",
+          "200ms"
+        ],
+        "colours": [],
+        "literalColours": []
+      }
+    },
+    {
+      "kind": "CSSTransition",
+      "name": "transform",
+      "target": "li",
+      "durationMs": 400,
+      "delayMs": 0,
+      "endTimeMs": 400,
+      "easing": "ease",
+      "iterations": 1,
+      "fill": "backwards",
+      "properties": [
+        "transform"
+      ],
+      "vestibular": true,
+      "source": {
+        "duration": "transform 400ms, opacity 400ms, height 400ms, box-shadow 200ms | 400ms, 400ms, 400ms, 200ms | 0s, 0s, 0s, 0s",
+        "durationIsToken": false,
+        "literalTimings": [
+          "400ms",
+          "200ms"
+        ],
+        "colours": [],
+        "literalColours": []
+      }
+    },
+    {
+      "kind": "CSSAnimation",
+      "name": "svelte-7fjioa-enc-toast-rise",
+      "target": "div.enc-toast",
+      "durationMs": 320,
+      "delayMs": 0,
+      "endTimeMs": 320,
+      "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "iterations": 1,
+      "fill": "none",
+      "properties": [
+        "opacity",
+        "transform"
+      ],
+      "vestibular": true,
+      "source": {
+        "duration": "svelte-7fjioa-enc-toast-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out)",
+        "durationIsToken": false,
+        "literalTimings": [],
+        "colours": [],
+        "literalColours": []
+      }
+    }
+  ],
+  "tokens": {
+    "problems": [
+      "opacity on li: literal timing 400ms",
+      "opacity on li: literal timing 200ms",
+      "transform on li: literal timing 400ms",
+      "transform on li: literal timing 200ms",
+      "svelte-7fjioa-enc-toast-rise on div.enc-toast: timing svelte-7fjioa-enc-toast-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out) is not a var(--motion-*) token"
+    ],
+    "waived": [],
+    "waiver": null,
+    "unchecked": [],
+    "summary": "TOKENS: 5 literal(s)"
+  },
+  "motionEndMs": 400,
+  "seekFrames": 15,
+  "subject": {
+    "selector": "[data-region=\"toast\"]",
+    "missingMs": {
+      "seek": [],
+      "reduced": []
+    }
+  },
+  "heldTimers": null,
+  "live": {
+    "runs": 3,
+    "animations": [
+      {
+        "kind": "CSSTransition",
+        "name": "opacity",
+        "target": "li",
+        "durationMs": 400,
+        "delayMs": 0,
+        "endTimeMs": 400,
+        "easing": "ease",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "opacity"
+        ],
+        "vestibular": false,
+        "source": {
+          "duration": "transform 400ms, opacity 400ms, height 400ms, box-shadow 200ms | 400ms, 400ms, 400ms, 200ms | 0s, 0s, 0s, 0s",
+          "durationIsToken": false,
+          "literalTimings": [
+            "400ms",
+            "200ms"
+          ],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "CSSTransition",
+        "name": "transform",
+        "target": "li",
+        "durationMs": 400,
+        "delayMs": 0,
+        "endTimeMs": 400,
+        "easing": "ease",
+        "iterations": 1,
+        "fill": "backwards",
+        "properties": [
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": "transform 400ms, opacity 400ms, height 400ms, box-shadow 200ms | 400ms, 400ms, 400ms, 200ms | 0s, 0s, 0s, 0s",
+          "durationIsToken": false,
+          "literalTimings": [
+            "400ms",
+            "200ms"
+          ],
+          "colours": [],
+          "literalColours": []
+        }
+      },
+      {
+        "kind": "CSSAnimation",
+        "name": "svelte-7fjioa-enc-toast-rise",
+        "target": "div.enc-toast",
+        "durationMs": 320,
+        "delayMs": 0,
+        "endTimeMs": 320,
+        "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "iterations": 1,
+        "fill": "none",
+        "properties": [
+          "opacity",
+          "transform"
+        ],
+        "vestibular": true,
+        "source": {
+          "duration": "svelte-7fjioa-enc-toast-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out)",
+          "durationIsToken": false,
+          "literalTimings": [],
+          "colours": [],
+          "literalColours": []
+        }
+      }
+    ],
+    "others": [],
+    "droppedFrames": {
+      "median": 0,
+      "min": 0,
+      "max": 0
+    },
+    "longAnimationFrames": {
+      "median": 0,
+      "min": 0,
+      "max": 0
+    },
+    "longAnimationFramesSupported": true,
+    "frameIntervalP50Ms": {
+      "median": 16.7,
+      "min": 16.7,
+      "max": 16.7
+    },
+    "frameIntervalP95Ms": {
+      "median": 16.7,
+      "min": 16.7,
+      "max": 16.8
+    },
+    "clsMax": 0.0101
+  },
+  "reducedMotion": {
+    "animationsStarted": 0,
+    "animations": [],
+    "honoured": true,
+    "noVestibularMotion": true,
+    "others": [],
+    "burstFrames": 13
+  },
+  "timingsMs": {
+    "seekMs": 2555,
+    "encodeMs": 1429,
+    "liveMs": 6495,
+    "reducedMs": 2459,
+    "reducedEncodeMs": 497
+  },
+  "files": {
+    "clip.gif": 371225,
+    "clip-slow4x.gif": 371225,
+    "filmstrip.png": 429824,
+    "filmstrip-reduced.png": 265062
+  }
+}
