@@ -128,7 +128,7 @@ describe('the TV snapshot and its deltas (D-47)', () => {
 		expect(buildTvSnapshot(room('jo'), facts()).line.turns.some((t) => t.lastSong)).toBe(false);
 	});
 
-	test("ENC-TVL-602: each line turn carries its song, a picking or held state, and an open duet (T-02's rows)", () => {
+	test("ENC-TVL-602: each line turn's song is in `songs`, with a picking or held state and an open duet (T-02's rows)", () => {
 		const r = room('jo');
 		const [a, b, c] = r.turns.filter((t) => t.place !== null).sort((x, y) => x.place! - y.place!);
 		a!.status = 'picking';
@@ -137,7 +137,7 @@ describe('the TV snapshot and its deltas (D-47)', () => {
 		const tv = buildTvSnapshot(r, facts());
 		const row = (id: string) => [...tv.line.turns, ...(tv.nextUp ? [tv.nextUp] : [])].find((t) => t.id === id)!;
 		const song = r.songs.find((s) => s.id === c!.songId)!;
-		expect(row(c!.id).song).toEqual({ title: song.title, artist: song.artist });
+		expect(tv.songs.find((s) => s.id === row(c!.id).songId)).toEqual(song);
 		expect([row(a!.id).status, row(b!.id).status, row(c!.id).status]).toEqual(['picking', 'held', undefined]);
 		expect([row(a!.id).openDuet, row(b!.id).openDuet]).toEqual([undefined, true]);
 	});

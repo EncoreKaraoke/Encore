@@ -13,9 +13,16 @@
 		more,
 		title,
 		maxRows,
-		people
-	}: { turns: readonly TvTurn[]; more: number; title: string; maxRows: number; people: TvSnapshot['people'] } =
-		$props();
+		people,
+		songs
+	}: {
+		turns: readonly TvTurn[];
+		more: number;
+		title: string;
+		maxRows: number;
+		people: TvSnapshot['people'];
+		songs: TvSnapshot['songs'];
+	} = $props();
 
 	const rows = $derived(turns.slice(0, maxRows));
 	const rest = $derived(turns.length - rows.length + more);
@@ -34,7 +41,7 @@
 					{#if turn.status === 'picking'}
 						<em>{t.tv.line.picking}</em>
 					{:else}
-						<bdi>{turn.song?.title ?? ''}</bdi>
+						<bdi>{songs.find((s) => s.id === turn.songId)?.title ?? ''}</bdi>
 					{/if}
 					{#if turn.status === 'held'}<span class="held" data-held>{t.tv.line.onHold}</span>{/if}
 				</span>

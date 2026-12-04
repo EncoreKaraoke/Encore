@@ -51,6 +51,7 @@ const FIELDS = [
 	'scene',
 	'scenePayload',
 	'screen',
+	'songs',
 	'ticker',
 	'timings'
 ];
@@ -92,6 +93,9 @@ describe('TvSnapshot at every party.js moment', () => {
 			...(tv.now ? [tv.now.singer, tv.now.partner] : [])
 		].filter((p): p is { singerId: string } => !!p);
 		for (const p of named) expect(tv.people[p.singerId], p.singerId).toBeDefined();
+		// Every song the stage, next up and the line name, once each and nothing else (the D-21 gap, ENC-TVC-613).
+		const songIds = [tv.now?.songId, tv.nextUp?.songId, ...tv.line.turns.map((t) => t.songId)];
+		expect(tv.songs.map((s) => s.id)).toEqual([...new Set(songIds.filter((id): id is string => !!id))]);
 		expect(tv.here.count).toBe(room(moment).people.filter((p) => p.here).length);
 		expect(tv.here.newest.length).toBeLessThanOrEqual(8);
 	});
@@ -101,11 +105,11 @@ describe('TvSnapshot at every party.js moment', () => {
 		expect(tv.now?.audio.stemsUrl).toBe('/media/mr-brightside.flac');
 		// D-47: the lyrics are the turn's (each line's duet part is this turn's), not the song file's.
 		expect(tv.now?.lyricsUrl).toBe(`/api/tv/turns/${tv.now!.turnId}/lyrics`);
-		// The song on stage, as a line turn carries its own (T-09, T-13); absent when the room's list lacks it.
+		// The song on stage is in `songs` (T-09, T-13); absent when the room's list lacks it.
 		const r = room('theo');
 		const song = r.songs.find((s) => s.id === r.now!.songId)!;
-		expect(tv.now?.song).toEqual({ title: song.title, artist: song.artist });
-		expect(buildTvSnapshot({ ...r, songs: [] }, facts()).now?.song).toBeUndefined();
+		expect(tv.songs.find((s) => s.id === tv.now!.songId)).toEqual(song);
+		expect(buildTvSnapshot({ ...r, songs: [] }, facts()).songs).toEqual([]);
 		expect(buildTvSnapshot(room('late'), facts()).now).toBeNull();
 		const m = { stemStatus: 'ready', instrumentalRef: 'a/inst.flac', guideMixRef: 'a/mix.flac', lyricsRef: 'a/l.json' };
 		expect(stageMediaOf(m as never)).toEqual({

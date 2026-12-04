@@ -3,7 +3,7 @@
 // "not built yet" value, named per field. Relative imports only: server.ts reaches this.
 
 import { qrShape, QUIET_ZONE } from '../../components/enc/qr/qr';
-import { guidePath, playbackRef, type Media, type PersonRef } from '../../contract';
+import { guidePath, playbackRef, tvSongsOf, type Media, type PersonRef } from '../../contract';
 import type {
 	RoomSnapshot,
 	Turn,
@@ -100,22 +100,18 @@ export function previousCodeOf(
 	return state.previousCode && (state.previousCodeUntil ?? 0) > now ? state.previousCode : undefined;
 }
 
-/** D-39 via D-47: the turn the night ends after carries `lastSong`, so T-02 and T-13 mark its row "Last song". The song
- *  and the row's state are T-02's line (SHARED LineRow). */
-function tvTurn(t: Turn, endAfter: string | undefined, songs: RoomSnapshot['songs']): TvTurn {
-	const song = songs.find((s) => s.id === t.songId);
-	return {
-		id: t.id,
-		singer: t.singer,
-		partner: t.partner,
-		songId: t.songId,
-		place: t.place,
-		...(t.id === endAfter && { lastSong: true }),
-		...(song && { song: { title: song.title, artist: song.artist } }),
-		...((t.status === 'picking' || t.status === 'held') && { status: t.status }),
-		...(t.duet?.state === 'open' && { openDuet: true })
-	};
-}
+/** D-39 via D-47: the turn the night ends after carries `lastSong`, so T-02 and T-13 mark its row "Last song". The
+ *  row's state is SHARED LineRow's; its song is in `songs`. */
+const tvTurn = (t: Turn, endAfter: string | undefined): TvTurn => ({
+	id: t.id,
+	singer: t.singer,
+	partner: t.partner,
+	songId: t.songId,
+	place: t.place,
+	...(t.id === endAfter && { lastSong: true }),
+	...((t.status === 'picking' || t.status === 'held') && { status: t.status }),
+	...(t.duet?.state === 'open' && { openDuet: true })
+});
 
 export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot {
 	const r = room.room;
@@ -134,8 +130,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	// Never a turn with someone singing now (R4C-19): when only those are left, nobody is named.
 	const nextTurn = next && !next.again ? waiting.find((t) => t.id === next.turnId) : undefined;
 	const endAfter = r.endAfter?.turnId;
-	const nextUp = nextTurn ? tvTurn(nextTurn, endAfter, room.songs) : null;
-	const line = waiting.slice(0, TV_LINE).map((t) => tvTurn(t, endAfter, room.songs));
+	const nextUp = nextTurn ? tvTurn(nextTurn, endAfter) : null;
+	const line = waiting.slice(0, TV_LINE).map((t) => tvTurn(t, endAfter));
 	const songOnStage = now ? room.songs.find((s) => s.id === now.songId) : undefined;
 	const songOf = (id: string) => room.songs.find((s) => s.id === id);
 	// T-05: who and what is being made, with its steps (D-47 `TvMaking`).
@@ -202,6 +198,16 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	// As the old /tv page builds it: no code, no `?room=`.
 	const joinUrl = r.code ? `${facts.joinOrigin}/?room=${encodeURIComponent(r.code)}` : `${facts.joinOrigin}/`;
 	const media = now ? facts.stage(now.songId) : null;
+	const stage: TvSnapshot['now'] =
+		now && media
+			? {
+					...now,
+					// D-47: per turn, so each line carries its duet part for this turn.
+					lyricsUrl: media.lyricsUrl ? tvLyricsUrl(now.turnId) : '',
+					audio: { stemsUrl: media.stemsUrl, ...(media.guideUrl ? { guideUrl: media.guideUrl } : {}) }
+				}
+			: null;
+	const lineOf: TvSnapshot['line'] = { turns: line, more: Math.max(0, waiting.length - line.length) };
 	return {
 		screen: facts.screen,
 		room: {
@@ -227,18 +233,10 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 			...(r.host ? { host: { by: r.host.by, locks: r.host.locks } } : {})
 		},
 		people,
-		line: { turns: line, more: Math.max(0, waiting.length - line.length) },
-		now:
-			now && media
-				? {
-						...now,
-						// D-47: per turn, so each line carries its duet part for this turn.
-						lyricsUrl: media.lyricsUrl ? tvLyricsUrl(now.turnId) : '',
-						audio: { stemsUrl: media.stemsUrl, ...(media.guideUrl ? { guideUrl: media.guideUrl } : {}) },
-						...(songOnStage && { song: { title: songOnStage.title, artist: songOnStage.artist } })
-					}
-				: null,
+		line: lineOf,
+		now: stage,
 		nextUp,
+		songs: tvSongsOf({ now: stage, nextUp, line: lineOf }, room.songs),
 		// shortcut: Up for grabs (T-02's ideas) is D-10's shelves on the TV, not built yet.
 		ideas: [],
 		...(facts.featuredCrate && { featuredCrate: facts.featuredCrate }),

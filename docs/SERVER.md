@@ -757,13 +757,16 @@ queue and playback state was actually lost.
   every TV screen from that one frame (TV-44). `tv/tv-snapshot.ts` builds it from the room as a TV sees it, and
   `tv/scene.ts` decides the scene as a pure function of room state. The QR opens the address this TV's own request
   reached the box at, by IP; the address printed beside it is the mDNS name once it resolves (`typedOrigin`, #1791).
-  Each line turn carries its song's title and artist (`TvTurn.song`), and so does the stage (`now.song`), since D-21
-  names songs only by id. Each rides only in the delta that names it (`tv.line`, `tv.now`), never in `tv.patch`, so
-  no later patch in a batched frame can overwrite it.
+- **A TV's songs.** `songs` holds every song `now`, `nextUp` and `line.turns` name, and only those, in that order
+  (`contract/tv-songs.ts`), so every screen reads a song whole, the stage's included. The spec's D-21 has no songs;
+  this fills the gap.
 - **A TV's deltas (D-21).** A TV keeps the `TvSnapshot` it last had, and each broadcast sends it `tv/tv-diff.ts`'s
   `tv.*` deltas from that: `tv.scene`, `tv.line` (with `nextUp`), `tv.here`, `tv.now`, `tv.notice`, `tv.ideas`, and
   `tv.patch` first for everything else (`people`, `room`, ...; `drop` names a part that went away). They coalesce like
-  a phone's, and `tv.now` is the TV's `playback`, sent at once. The ring logs the phones' deltas, so a TV that is
+  a phone's, and `tv.now` is the TV's `playback`, sent at once. `tv.line` and `tv.now` each carry every song they
+  name, so either can land first, and the TV drops songs nothing names. Songs never ride in `tv.patch`: a song that
+  changed while neither moved re-sends the delta that names it, so no later patch in a batched frame can overwrite
+  it. The ring logs the phones' deltas, so a TV that is
   behind gets a snapshot, never a replay. `tv:clock` still reaches the copies, and `tv:telemetry` is read as before.
 - **The between-songs cards (D-21, #2672).** `tv/holds.ts` holds the scene for `phase` (T-09) when the night's phase
   switches, `featured` (T-10) when a crate becomes featured by hand or by its phase starting, and `so-far` (T-11) on

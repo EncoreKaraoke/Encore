@@ -1,7 +1,7 @@
 // SHARED §8.1 (D-21, D-47): a TV screen's `tv.*` deltas written into its snapshot, each writing only the fields it
 // carries (AR-14). In place, so a `$state` snapshot re-renders only what moved. The server's `diffTv` is its inverse:
 // applying `diffTv(prev, next)` to `prev` gives `next` (tv-diff.test.ts).
-import type { Delta, TvSnapshot } from '$lib/contract';
+import { tvSongsOf, type Delta, type TvSnapshot } from '$lib/contract';
 
 export function applyTvDelta(s: TvSnapshot, d: Delta): void {
 	switch (d.type) {
@@ -14,12 +14,14 @@ export function applyTvDelta(s: TvSnapshot, d: Delta): void {
 		case 'tv.line':
 			s.line = d.line;
 			s.nextUp = d.nextUp;
+			s.songs = tvSongsOf(s, [...s.songs, ...(d.songs ?? [])]);
 			return;
 		case 'tv.here':
 			s.here = d.here;
 			return;
 		case 'tv.now':
 			s.now = d.now;
+			s.songs = tvSongsOf(s, [...s.songs, ...(d.songs ?? [])]);
 			return;
 		case 'tv.notice':
 			s.notices = d.notices;

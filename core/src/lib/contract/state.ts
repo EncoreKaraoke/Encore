@@ -263,9 +263,10 @@ export type Delta =
  *  rest, and `drop` the optional parts that went away. */
 export type TvDelta =
 	| { type: 'tv.scene'; scene: TvScene; payload: TvScenePayload }
-	| { type: 'tv.line'; line: TvSnapshot['line']; nextUp: TvTurn | null }
+	/** `songs`: the ones it names that the TV didn't hold, or that changed; songs nothing names any more are dropped. */
+	| { type: 'tv.line'; line: TvSnapshot['line']; nextUp: TvTurn | null; songs?: Song[] }
 	| { type: 'tv.here'; here: TvSnapshot['here'] }
-	| { type: 'tv.now'; now: TvSnapshot['now'] }
+	| { type: 'tv.now'; now: TvSnapshot['now']; songs?: Song[] }
 	| { type: 'tv.notice'; notices: TvNotice[] }
 	| { type: 'tv.ideas'; ideas?: Song[]; ticker?: TvTicker[]; featuredCrate?: TvFeaturedCrate | null }
 	/** D-47: this screen's own state, whole. (On a phone's channel `tv.status` is the room's TV seat instead.) */
@@ -307,8 +308,6 @@ export interface TvTurn {
 	songId: string;
 	place: number | null;
 	lastSong?: boolean;
-	/** T-02's song line and line rows (SHARED LineRow); absent when the song isn't in the room's list. */
-	song?: { title: string; artist: string };
 	/** T-02/T-13 rows: "Picking another song" (D-11) or the quiet "On hold" tag (D-12); absent is waiting. */
 	status?: 'picking' | 'held';
 	/** T-02's Open duet card (D-07): someone asked anyone to sing with them. */
@@ -445,16 +444,10 @@ export interface TvSnapshot {
 	/** Only people the TV shows. */
 	people: Record<string, { firstName: string; slot: Slot }>;
 	line: { turns: TvTurn[]; more: number };
-	now:
-		| (Now & {
-				lyricsUrl: string;
-				audio: { stemsUrl: string; guideUrl?: string };
-				beat?: BeatData;
-				/** The song on stage, as `TvTurn.song` (T-09, T-13); absent when it isn't in the room's list. */
-				song?: { title: string; artist: string };
-		  })
-		| null;
+	now: (Now & { lyricsUrl: string; audio: { stemsUrl: string; guideUrl?: string }; beat?: BeatData }) | null;
 	nextUp: TvTurn | null;
+	/** Every song `now`, `nextUp` and `line.turns` name, and only those, in that order (as D-01's `songs`). */
+	songs: Song[];
 	ideas: Song[];
 	ticker: TvTicker[];
 	featuredCrate?: TvFeaturedCrate;

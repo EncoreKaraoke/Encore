@@ -61,6 +61,38 @@ describe('diffTv (D-21)', () => {
 		expect(apply(prev, diffTv(prev, next))).toEqual(next);
 	});
 
+	test('tv.line and tv.now carry every song they name, so either order lands on the next screen', () => {
+		const moments = ['doors', 'arrive', 'theo', 'jo', 'duet', 'late', 'finale', 'packed'];
+		for (let i = 1; i < moments.length; i++) {
+			const prev = tv(moments[i - 1]!);
+			const next = tv(moments[i]!);
+			const d = diffTv(prev, next);
+			for (const x of d) {
+				if (x.type === 'tv.line') {
+					const named = [x.nextUp?.songId, ...x.line.turns.map((t) => t.songId)].filter((id): id is string => !!id);
+					expect((x.songs ?? []).map((s) => s.id).sort()).toEqual([...new Set(named)].sort());
+				}
+				if (x.type === 'tv.now') expect((x.songs ?? []).map((s) => s.id)).toEqual(x.now ? [x.now.songId] : []);
+			}
+			// tv.now is sent at once and can beat the frame that carries tv.line.
+			const nowFirst = [...d].sort((a, b) => Number(b.type === 'tv.now') - Number(a.type === 'tv.now'));
+			expect(apply(prev, nowFirst), `${moments[i - 1]} -> ${moments[i]}`).toEqual(next);
+		}
+	});
+
+	test('a song that changes while the line and stage stay re-sends the delta naming it, never a tv.patch', () => {
+		const prev = tv('jo');
+		for (const song of prev.songs) {
+			const next: TvSnapshot = {
+				...prev,
+				songs: prev.songs.map((s) => (s.id === song.id ? { ...s, state: 'held' as const } : s))
+			};
+			const d = diffTv(prev, next);
+			expect(d.some((x) => x.type === 'tv.patch')).toBe(false);
+			expect(apply(prev, d), song.id).toEqual(next);
+		}
+	});
+
 	test('the playhead alone moves no tv.now', () => {
 		const prev = tv('jo');
 		if (!prev.now) throw new Error('jo has someone singing');

@@ -161,6 +161,9 @@ const EXPECTED = [
 	'TV_BACKGROUND_STYLES',
 	// D-48's catalogue keys (contract/tv-extras.ts).
 	'TV_EXTRA_KEYS',
+	// The TV's `songs`, ordered the same on the server and the TV (contract/tv-songs.ts).
+	'tvSongIds',
+	'tvSongsOf',
 	'TV_RESCREEN_CLOSE_CODE',
 	'TV_PROGRESS_STYLES',
 	'TV_REMOVED_CLOSE_CODE',

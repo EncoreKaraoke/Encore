@@ -23,8 +23,8 @@
 			? {
 					singer: personOf(tv, tv.nextUp.singer.singerId)!,
 					partner: personOf(tv, tv.nextUp.partner?.singerId) ?? undefined,
-					// The turn's own song (T-02's contract); absent when the song isn't in the room's list.
-					title: tv.nextUp.song?.title
+					// From `songs`; absent when the song isn't in the room's list.
+					title: tv.songs.find((s) => s.id === tv.nextUp!.songId)?.title
 				}
 			: null
 	);

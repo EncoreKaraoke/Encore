@@ -49,8 +49,10 @@
 	const card = $derived(phaseCardOf(look, tv.here.count, total));
 	const box = $derived(boxLineOf(tv.boxWarnings));
 	const duet = $derived(openDuetOf(tv.line.turns, look));
+	const songOf = (id: string | undefined) => tv.songs.find((s) => s.id === id);
+	const nextSong = $derived(songOf(next?.songId));
 	const duetBody = $derived(
-		duet ? t.tv.t02.openDuet.body(namesOf(duet, tv.people), duet.song?.title ?? '') : ['', '', '', '']
+		duet ? t.tv.t02.openDuet.body(namesOf(duet, tv.people), songOf(duet.songId)?.title ?? '') : ['', '', '', '']
 	);
 	const nextSlot = $derived(next ? (tv.people[next.singer.singerId]?.slot ?? 1) : 1);
 	const notices = $derived(noticeViews(tv.notices, tv.people));
@@ -123,8 +125,8 @@
 			<p class="name song" data-song-line>
 				{#if next.status === 'picking'}
 					<em>{t.tv.line.picking}</em>
-				{:else if next.song}
-					<bdi class="clamp" data-artist={` - ${next.song.artist}`}>{next.song.title}</bdi>
+				{:else if nextSong}
+					<bdi class="clamp" data-artist={` - ${nextSong.artist}`}>{nextSong.title}</bdi>
 				{/if}
 			</p>
 		{/if}
@@ -176,6 +178,7 @@
 					title={lineTitle(look, total)}
 					maxRows={3}
 					people={tv.people}
+					songs={tv.songs}
 				/>
 			{/if}
 			{#if duet}

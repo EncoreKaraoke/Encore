@@ -3740,7 +3740,7 @@ The rules are pure, in `src/lib/tv/notices/queue.ts`, and the screens read them 
 its words are `screens/phase.ts`, pure.
 
 - **Layout:** one centred column, 16 apart: the sign, the phase word (96 px, a static halo in orange, pink or lilac),
-  the sub-line and Up next (the singer's chip and the turn's own `song.title`, 2 lines then "…"; a live room notice
+  the sub-line and Up next (the singer's chip and its song's title from `tv.songs`, 2 lines then "…"; a live room notice
   takes its place); the corner QR top-right, the host chip bottom-right.
 - **Signs (R4C-10):** OPEN at warm-up and LAST CALL late at last call, each lit and catching once (`SignPlate
   catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is promoted with it); none at peak.
