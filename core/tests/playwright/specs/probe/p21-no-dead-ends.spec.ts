@@ -285,90 +285,86 @@ async function untruths(pages: Record<string, Page>): Promise<Record<string, str
 	return out;
 }
 
-test('past the TTL, a reload and a Try-again-then-reload still say "no maker" on every screen', async ({ world }) => {
-	// The TTL is the server's real 120s, so this is the one slow scenario: the failure it tests only exists after it.
-	test.setTimeout(300_000);
-	const tv = await world.openTv();
-	const maya = await world.openPhone('Maya');
-	const theo = await world.openPhone('Theo');
-	const failed = await awaitStatus(world.baseURL, (f) => f.status === 'failed');
-	try {
-		await sing(maya, 'sweet caroline', /caroline/i);
-		await failed.wait;
-	} finally {
-		failed.close();
-	}
-	const noMaker = "Can't make new karaoke right now";
-	const agree = async (why: string) =>
-		expect
-			.poll(
-				async () => ({
-					tv: await tv.locator(`${SEL.lobby} h1`).first().textContent(),
-					maya: await maya.locator(SEL.npStripStatus).first().textContent(),
-					theo: await theo.locator(SEL.npStripStatus).first().textContent()
-				}),
-				{ timeout: AGREE_MS, message: why }
-			)
-			.toEqual({ tv: noMaker, maya: noMaker, theo: noMaker });
+// D-12 (#2385): with no maker in the room a song is HELD, not failed at the unservable TTL, and its clock restarts
+// until a maker connects. A 20 s TTL takes the song past it in well under the real 120 s; it stays above the hub's
+// 10 s boot grace (MAKER_GRACE_MS), inside which the room still reads as able to make songs.
+const HELD_TTL_MS = 20_000;
+test.describe(() => {
+	test.use({ coreEnv: { ENCORE_UNSERVABLE_TTL_MS: String(HELD_TTL_MS) } });
 
-	// 1. The TTL has killed the job. The TV and Theo load NOW: only the server's library row knows why it died.
-	await Promise.all([theo.reload(), tv.reload()]);
-	await agree('a reload after the TTL lost the no-maker cause');
+	test('past the TTL with no maker, the song is held: every screen says "no maker", live and after a reload; a maker then makes it', async ({
+		world
+	}) => {
+		test.setTimeout(120_000);
+		const tv = await world.openTv();
+		const maya = await world.openPhone('Maya');
+		const theo = await world.openPhone('Theo');
+		const noMaker = "Can't make new karaoke right now";
+		const agree = async (why: string, timeout = AGREE_MS) =>
+			expect
+				.poll(
+					async () => ({
+						tv: await tv.locator(`${SEL.lobby} h1`).first().textContent(),
+						maya: await maya.locator(SEL.npStripStatus).first().textContent(),
+						theo: await theo.locator(SEL.npStripStatus).first().textContent()
+					}),
+					{ timeout, message: why }
+				)
+				.toEqual({ tv: noMaker, maya: noMaker, theo: noMaker });
 
-	// The dead card, untapped (the TTL left it `failed`), says what the strip says: no maker, so it can't be made
-	// (ruling 38). "Couldn't make karaoke" here sat beside a strip and a TV saying nobody can make it.
-	await openQueue(maya);
-	const card = maya.locator(SEL.processing).first();
-	await expect(card).toContainText("Can't make this one right now", { timeout: AGREE_MS });
-	await expect(card).not.toContainText("Couldn't make karaoke");
-	// And the tone follows the words: the warn look, never the danger one, with no maker.
-	await expect.poll(() => cardTone(maya), { timeout: AGREE_MS }).toBe('warn');
+		const held = await awaitStatus(world.baseURL, (f) => f.unservable === true);
+		const failed = await awaitStatus(world.baseURL, (f) => f.status === 'failed');
+		let failedSeen = false;
+		void failed.wait.then(() => (failedSeen = true));
+		try {
+			await sing(maya, 'sweet caroline', /caroline/i);
+			await held.wait;
+			// From the moment the room says it has no maker, past one and a half TTLs: a song the TTL still failed
+			// would have done so by now.
+			// The hub's boot grace (10 s) runs out first.
+			await agree('the room never said it has no maker', 20_000);
+			await maya.waitForTimeout(HELD_TTL_MS * 1.5);
+			expect(failedSeen, 'a song with no maker failed at the TTL instead of being held (D-12)').toBe(false);
+		} finally {
+			held.close();
+		}
 
-	// 2. Try again opens a NEW unservable window; then everyone reloads — Maya on top of her 30-minute scar.
-	const again = await awaitStatus(world.baseURL, (f) => f.unservable === true);
-	try {
-		// A bar or a sparkle in any frame of the hold would claim work nobody is doing.
-		await maya.evaluate(() => {
-			const w = window as unknown as { __barSeen: boolean };
-			w.__barSeen = false;
-			new MutationObserver(() => {
-				if (document.querySelector('.proc [aria-label="Process progress"], .proc .sparkle')) w.__barSeen = true;
-			}).observe(document.body, { subtree: true, childList: true, attributes: true });
-		});
-		const retry = maya.locator(`${SEL.processing} [data-testid="card-retry"]`);
-		await retry.click();
-		// A NEW job: its first frame is a stage the server synthesised, which must not end the hold. Still held, with
-		// the button disabled, at +150 ms and at +1.2 s; then the latest state, stalled, comes back.
-		const line = maya.locator(SEL.processing).first();
-		await maya.waitForTimeout(150);
-		expect(await line.textContent()).toContain('Trying again…');
-		expect(await retry.isDisabled()).toBe(true);
-		await maya.waitForTimeout(1_050);
-		expect(await line.textContent()).toContain('Trying again…');
-		expect(await retry.isDisabled()).toBe(true);
-		await expect(line).toContainText("Can't make this one right now", { timeout: 2_000 });
-		expect(await maya.evaluate(() => (window as unknown as { __barSeen: boolean }).__barSeen)).toBe(false);
-		await again.wait;
-	} finally {
-		again.close();
-	}
-	await Promise.all([maya.reload(), theo.reload(), tv.reload()]);
-	await agree('a reload inside the post-TTL window brought back a stale screen');
-	// Tapped, and reloaded on top of the scar: the same words.
-	await openQueue(maya);
-	await expect(maya.locator(SEL.processing).first()).toContainText("Can't make this one right now", {
-		timeout: AGREE_MS
+		// 1. Live, then reloaded: every screen says the room has no maker.
+		await agree('past the TTL, a live screen lost the no-maker cause');
+		await Promise.all([maya.reload(), theo.reload(), tv.reload()]);
+		await agree('a reload past the TTL lost the no-maker cause');
+		// The held card says what the strip says, in the warn look, never the danger one (ruling 38).
+		await openQueue(maya);
+		const card = maya.locator(SEL.processing).first();
+		await expect(card).toContainText("Can't make this one right now", { timeout: AGREE_MS });
+		await expect(card).not.toContainText("Couldn't make karaoke");
+		await expect.poll(() => cardTone(maya), { timeout: AGREE_MS }).toBe('warn');
+		// Theo's Sing tab, searching the held song: the group heading over it must not claim it is being made.
+		await openBrowseFromHome(theo);
+		await theo.locator(SEL.search).fill('sweet caroline');
+		await theo
+			.locator(SEL.songRow)
+			.filter({ hasText: /caroline/i })
+			.first()
+			.waitFor();
+		await expect.poll(() => untruths({ tv, maya, theo }), { timeout: AGREE_MS }).toEqual({});
+		await shoot('held-past-ttl', { tv, 'maya-queue': maya, 'theo-sing': theo });
+
+		// 2. A maker joins: the held song is made, and no screen says "no maker" or that it didn't work.
+		const worker = await startFakeWorker(world, { slowMs: 150, capabilities: ['fetch:ytdlp', 'stems', 'align'] });
+		try {
+			await expect
+				.poll(async () => Object.values(await screens(tv, maya, theo)).join(' | '), {
+					timeout: 30_000,
+					message: 'a maker joined and a screen still says no maker'
+				})
+				.not.toMatch(/Can't make|didn't work|Couldn't make/);
+			expect(failedSeen, 'the held song failed instead of being made').toBe(false);
+		} finally {
+			failed.close();
+			await worker.stop();
+		}
 	});
-	// Theo's Sing tab, searching the dead song: the group heading over it must not claim it is being made.
-	await openBrowseFromHome(theo);
-	await theo.locator(SEL.search).fill('sweet caroline');
-	await theo
-		.locator(SEL.songRow)
-		.filter({ hasText: /caroline/i })
-		.first()
-		.waitFor();
-	await expect.poll(() => untruths({ tv, maya, theo }), { timeout: AGREE_MS }).toEqual({});
-	await shoot('post-ttl', { tv, 'maya-queue': maya, 'theo-sing': theo });
 });
 
 test('Pick another swaps the song and keeps the spot ahead of a later singer', async ({ world }) => {
@@ -428,72 +424,6 @@ test('Pick another swaps the song and keeps the spot ahead of a later singer', a
 		await shoot('pick-another', { 'maya-queue-after': maya });
 	} finally {
 		await worker.stop();
-	}
-});
-
-test('past the TTL, a maker joining ends "no maker" on every screen, live and after a reload', async ({ world }) => {
-	test.setTimeout(300_000);
-	const tv = await world.openTv();
-	const maya = await world.openPhone('Maya');
-	const theo = await world.openPhone('Theo');
-	const failed = await awaitStatus(world.baseURL, (f) => f.status === 'failed');
-	try {
-		await sing(maya, 'sweet caroline', /caroline/i);
-		await failed.wait;
-	} finally {
-		failed.close();
-	}
-	await openQueue(maya);
-	// The room now CAN make karaoke: the song is a plain failure that a Try again fixes, not a room with no maker.
-	const plain = {
-		tv: "Maya's song didn't work",
-		mayaStrip: "Your song didn't work. Try again or pick another.",
-		theoStrip: "Maya's song didn't work",
-		mayaCard: expect.stringContaining("Couldn't make karaoke")
-	};
-	// Every screen names the way out the card offers: the TV's second line and the card's own button.
-	const allAgree = async (why: string) => {
-		await expect.poll(() => screens(tv, maya, theo), { timeout: AGREE_MS, message: why }).toEqual(plain);
-		await expect(tv.locator(SEL.lobby)).toContainText('Maya, try again or pick another on your phone');
-		await expect(maya.locator(`${SEL.processing} [data-testid="card-retry"]`).first()).toBeVisible();
-	};
-	const worker = await startFakeWorker(world, { slowMs: 150, capabilities: ['fetch:ytdlp', 'stems', 'align'] });
-	let stopped = false;
-	try {
-		await allAgree('a maker joined and the room still says none');
-		await Promise.all([maya.reload(), theo.reload(), tv.reload()]);
-		await allAgree('a reload brought "no maker" back');
-		await shoot('maker-joined', { tv, 'maya-queue': maya, 'theo-home': theo });
-		// A phone that never heard the failure (joined late: no live status, no scar) reads the card the room reads,
-		// not "can't make this one" beside a strip and a TV that say a Try again will work (ruling 38).
-		const ana = await world.openPhone('Ana');
-		await openQueue(ana);
-		const anaCard = ana.locator(SEL.processing).first();
-		await expect(anaCard).toContainText("Couldn't make karaoke", { timeout: AGREE_MS });
-		await expect(anaCard).not.toContainText("Can't make this one right now");
-		// Same words, same tone: the late phone's card is the danger look the phone that heard the failure wears.
-		await expect.poll(() => cardTone(ana), { timeout: AGREE_MS }).toBe('danger');
-		await expect.poll(() => cardTone(maya), { timeout: AGREE_MS }).toBe('danger');
-		await shoot('maker-joined-late', { 'ana-queue': ana });
-		// The maker LEAVES: live screens say "no maker" again with no reload, as a reload would.
-		await worker.stop();
-		stopped = true;
-		await expect
-			.poll(() => screens(tv, maya, theo), {
-				timeout: AGREE_MS,
-				message: 'the maker left and live screens did not say so'
-			})
-			.toEqual({
-				tv: "Can't make new karaoke right now",
-				mayaStrip: "Can't make new karaoke right now",
-				theoStrip: "Can't make new karaoke right now",
-				// The card follows the room, as the strips do (ruling 38): with the maker gone, nobody can make it.
-				mayaCard: expect.stringContaining("Can't make this one right now")
-			});
-		await expect.poll(() => cardTone(maya), { timeout: AGREE_MS }).toBe('warn');
-		await shoot('maker-left', { tv, 'maya-queue': maya, 'theo-home': theo });
-	} finally {
-		if (!stopped) await worker.stop();
 	}
 });
 
