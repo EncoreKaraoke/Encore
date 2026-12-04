@@ -164,7 +164,7 @@
 		const n = party.now;
 		if (!n) return;
 		const action = skipActionOf({ mine, whoCanSkip: party.room?.settings.whoCanSkip, isHost });
-		if (action === 'end') void endSheet.load().then(() => (endOpen = true));
+		if (action === 'end') void endSheet.load().then((s) => s && (endOpen = true));
 		else if (action === 'rule')
 			toast.action(t.toast.skipRule, {
 				label: t.toast.skipRuleAction,
@@ -217,7 +217,7 @@
 			onrestart: restart,
 			ontogglepause: togglePause,
 			onskip: skip,
-			onlocked: (c) => void lockedSheet.load().then(() => (lockedLabel = LABEL[c]))
+			onlocked: (c) => void lockedSheet.load().then((s) => s && (lockedLabel = LABEL[c]))
 		}}
 		onreact={react}
 		onfind={() => void goto(resolve('/search'))}

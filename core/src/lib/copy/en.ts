@@ -36,6 +36,7 @@ export const en = {
 		saved: 'Saved',
 		couldntSave: "Couldn't save · Try again",
 		couldntSaveShort: "Couldn't save",
+		couldntLoad: "Couldn't load this",
 		someDidntLoad: "Some of this didn't load",
 		backToRoom: 'Back to the room',
 		close: 'Close',
