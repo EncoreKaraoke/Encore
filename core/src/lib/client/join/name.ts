@@ -1,0 +1,28 @@
+// G-01 Join, name and colour: the pure parts (which view a preview answer means, the clash check, "I'm someone
+// else"), unit-tested once. The page and its load hand these their inputs.
+import { NAME_MAX } from '$lib/contract/join';
+
+/** What `/join/[code]` shows, from the preview's answer (D-33, G-01 §1). */
+export type JoinView = 'name' | 'expired' | 'ended' | 'full' | 'wrong' | 'rate';
+
+export function viewOf(status: number, code: string | undefined): JoinView | 'error' {
+	if (status >= 200 && status < 300) return 'name';
+	if (status === 410) return code === 'code_expired' ? 'expired' : 'ended';
+	if (status === 409) return 'full';
+	if (status === 404 || status === 400) return 'wrong';
+	if (status === 429) return 'rate';
+	return 'error';
+}
+
+/** Names compare without case or spaces ("priya", " Priya "). */
+const key = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+
+/** The name already here tonight that the typed one matches, if any (G-01 §6, live against `preview.names`). */
+export function clashOf(typed: string, names: readonly string[]): string | null {
+	const k = key(typed);
+	if (!k) return null;
+	return names.find((n) => key(n) === k) ?? null;
+}
+
+/** "I'm someone else": the name plus " B", cut so it still fits the field (app.js:2202, `maxlength` 16). */
+export const someoneElse = (name: string): string => `${name.trim().slice(0, NAME_MAX - 2)} B`;

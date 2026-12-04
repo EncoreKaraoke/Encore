@@ -1,0 +1,157 @@
+// ENC-JOIN-101 (G-01; D-27, D-33, AR-30): Join with a name and a colour on a real build, previewed (DL-BLD-58), at
+// this room's own `/join/{code}`.
+// shortcut: no fixtures run in this build, so the `?at=arrive` parity pairs (AT-04), quality at every size (AT-02) and
+// the `?state=` views (AT-05) land with the fixture-backed probes; G-02 → I'm in → Back (AT-03) is checked from a cold
+// load, since G-02's boxes still take only spec-shaped codes.
+import type { Browser, Page } from '@playwright/test';
+import { test, expect, type World } from '../../world/fixtures';
+
+const CTA = "I'm in";
+
+/** A fresh phone, never joined, at this room's G-01. */
+async function open(world: World, browser: Browser, size = { width: 390, height: 844 }) {
+	const page = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
+	await page.setViewportSize(size);
+	const posts: string[] = [];
+	page.on('request', (r) => {
+		if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/join') posts.push(r.postData() ?? '');
+	});
+	await page.goto(`/join/${world.code}`);
+	await expect(page.locator('[data-screen="G-01"]')).toBeVisible();
+	return { page, posts };
+}
+const field = (page: Page) => page.getByLabel('Your name');
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('G-01-AT-06, AT-11, AT-03, AT-10: focus in the field; I’m in waits for a name; Enter joins once, no toast, and Back never shows the form', async ({
+		world,
+		browser
+	}) => {
+		const { page, posts } = await open(world, browser);
+		await expect(field(page)).toBeFocused();
+		const cta = page.getByRole('button', { name: CTA });
+		await expect(cta).toBeDisabled();
+		await expect(page.getByText('Type a name to carry on.')).toBeVisible();
+		await page.keyboard.type('Sam');
+		await expect(page.locator('[data-region="join-form"] .preview')).toContainText('Sam');
+		await expect(cta).toBeEnabled();
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await expect(page).toHaveURL(/\/discover$/, { timeout: 15_000 });
+		await expect(page.getByRole('heading', { level: 2 })).toContainText('Sam');
+		expect(posts).toHaveLength(1);
+		expect(JSON.parse(posts[0]!)).toMatchObject({ code: world.code, name: 'Sam' });
+		await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+		await page.goBack();
+		await expect(page.locator('[data-screen="G-01"]')).toHaveCount(0);
+		await page.context().close();
+	});
+
+	test('G-01-AT-09: a name already here asks first; I’m someone else adds " B", focused and selected, with the toast', async ({
+		world,
+		browser
+	}) => {
+		await world.openPhone('Priya');
+		const { page } = await open(world, browser);
+		await field(page).fill('priya');
+		await expect(page.getByText('Is that you, Priya?')).toBeVisible();
+		await expect(page.getByRole('button', { name: CTA })).toBeDisabled();
+		await page.getByRole('button', { name: "I'm someone else" }).click();
+		await expect(field(page)).toHaveValue('priya B');
+		await expect(field(page)).toBeFocused();
+		expect(await field(page).evaluate((el: HTMLInputElement) => el.selectionEnd! - el.selectionStart!)).toBe(7);
+		await expect(page.getByText('Added a letter so people can tell you apart. Change it if you like.')).toBeVisible();
+		await expect(page.getByText('Is that you, Priya?')).toHaveCount(0);
+		await expect(page.getByRole('button', { name: CTA })).toBeEnabled();
+		await page.context().close();
+	});
+
+	test('the colour view: a shallow state of this URL; its title takes focus; a pick shows in the preview; Back returns to Change colour', async ({
+		world,
+		browser
+	}) => {
+		const { page, posts } = await open(world, browser);
+		await field(page).fill('Sam');
+		const url = page.url();
+		await page.getByRole('button', { name: 'Change colour' }).click();
+		await expect(page.getByRole('heading', { name: 'Change colour, Sam' })).toBeFocused();
+		expect(page.url()).toBe(url);
+		const group = page.getByRole('group', { name: 'Your colour' });
+		await group.getByRole('button', { name: /^Mint/ }).click();
+		await expect(group.getByRole('button', { name: /^Mint/ })).toHaveAttribute('aria-pressed', 'true');
+		await page.goBack();
+		await expect(page.getByRole('button', { name: 'Change colour' })).toBeFocused();
+		await page.getByRole('button', { name: CTA }).click();
+		await expect(page).toHaveURL(/\/discover$/, { timeout: 15_000 });
+		expect(JSON.parse(posts[0]!)).toMatchObject({ name: 'Sam', slot: 9 });
+		await page.context().close();
+	});
+
+	test('G-01-AT-07 and a code no party has: nothing animates under reduced motion; /join/ZZZZ99 says so in place', async ({
+		world,
+		browser
+	}) => {
+		const { page } = await open(world, browser);
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.waitForTimeout(100);
+		const running = await page.evaluate(
+			() =>
+				document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getTiming().duration) > 1)
+					.length
+		);
+		expect(running).toBe(0);
+		await page.goto('/join/ZZZZ99');
+		await expect(page.getByRole('heading', { name: 'No party with that code' })).toBeVisible();
+		await page.getByRole('button', { name: 'Type a room code' }).click();
+		await expect(page).toHaveURL(/\/join$/);
+		await page.context().close();
+	});
+
+	test('G-01-AT-08 (offline): the banner, never "Your place is kept"; I’m in waits, its reason linked', async ({
+		world,
+		browser
+	}) => {
+		const { page } = await open(world, browser);
+		await field(page).fill('Sam');
+		await page.context().setOffline(true);
+		const banner = page.locator('[data-region="conn-banner"]');
+		await expect(banner).toContainText('Reconnecting…', { timeout: 6_000 });
+		await expect(banner).not.toContainText('Your place is kept');
+		const cta = page.getByRole('button', { name: CTA });
+		await expect(cta).toBeDisabled();
+		const reason = await cta.getAttribute('aria-describedby');
+		expect(reason).toBeTruthy();
+		await expect(page.locator(`[id="${reason}"]`)).toHaveText("Changes wait until you're back.");
+		await page.context().setOffline(false);
+		await expect(cta).toBeEnabled({ timeout: 15_000 });
+		await page.context().close();
+	});
+
+	// The PR's frames: JOIN_SHOTS=<dir> writes them; any other run skips this.
+	test('frames: the name view and the colour view at 390 and 320', async ({ world, browser }) => {
+		const dir = process.env.JOIN_SHOTS;
+		test.skip(!dir, 'JOIN_SHOTS not set');
+		await world.openPhone('Priya');
+		const { page } = await open(world, browser);
+		await page.evaluate(() => document.fonts.load('900 40px "Encore Sign"').then(() => undefined));
+		await field(page).fill('Sam');
+		await page.waitForTimeout(300);
+		await page.screenshot({ path: `${dir}/join-390.png` });
+		await field(page).fill('Priya');
+		await page.waitForTimeout(200);
+		await page.screenshot({ path: `${dir}/join-clash-390.png` });
+		await field(page).fill('Sam');
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.waitForTimeout(300);
+		await page.screenshot({ path: `${dir}/join-320.png` });
+		await page.getByRole('button', { name: 'Change colour' }).click();
+		await page.waitForTimeout(300);
+		await page.screenshot({ path: `${dir}/colour-320.png` });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.waitForTimeout(300);
+		await page.screenshot({ path: `${dir}/colour-390.png` });
+		await page.context().close();
+	});
+});

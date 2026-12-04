@@ -1,0 +1,31 @@
+import { expect, test } from 'bun:test';
+import { clashOf, someoneElse, viewOf } from '$lib/client/join/name';
+
+// ENC-JOIN-101 (G-01 §1, §5, §6): the join screen's pure parts.
+
+test('G-01 §1: the preview’s answer picks the view', () => {
+	expect(viewOf(200, undefined)).toBe('name');
+	expect(viewOf(410, 'code_expired')).toBe('expired');
+	expect(viewOf(410, 'room_ended')).toBe('ended');
+	expect(viewOf(409, 'room_full')).toBe('full');
+	expect(viewOf(404, 'not_found')).toBe('wrong');
+	expect(viewOf(400, 'bad_request')).toBe('wrong');
+	expect(viewOf(429, 'rate_limited')).toBe('rate');
+	expect(viewOf(500, 'internal')).toBe('error');
+	expect(viewOf(503, 'starting')).toBe('error');
+});
+
+test('G-01-AT-09: a clash ignores case and spaces, and an empty name never clashes', () => {
+	const names = ['Priya', 'Anne Marie'];
+	expect(clashOf('priya', names)).toBe('Priya');
+	expect(clashOf(' PRIYA ', names)).toBe('Priya');
+	expect(clashOf('annemarie', names)).toBe('Anne Marie');
+	expect(clashOf('Pri', names)).toBeNull();
+	expect(clashOf('   ', names)).toBeNull();
+});
+
+test('G-01 §6: "I’m someone else" adds " B" and still fits 16', () => {
+	expect(someoneElse('Priya')).toBe('Priya B');
+	expect(someoneElse('Bartholomew Okon')).toBe('Bartholomew Ok B');
+	expect(someoneElse('Bartholomew Okon').length).toBe(16);
+});

@@ -2570,6 +2570,27 @@ replaces the stand-in; the real join is still the old one at `/` until switch gr
 - **Not yet:** the server still mints codes from a mixed alphabet (`contract/core/room-code.ts`), not D-19's 4
   letters and 2 digits, so a real room's code can't be typed in these boxes until the minting follows D-19.
 
+### Join: name and colour (G-01)
+
+`/join/[code]` (`(moment)`, ENC-JOIN-101); the pure parts are `src/lib/client/join/name.ts`.
+
+- **The load picks the view** from the join preview (`GET /api/join/{code}`, D-33) after `parent()`: the name view;
+  "That code has changed" or "No party with that code" in place, each with a way back to G-02; the ended view (moon,
+  late tone); S-11's full view. A server fault is S-02. The preview is read again every 15 s while the page shows.
+- **The name view:** "You're joining", the party's name as the sign, the live line, the field (16 at most, focused on
+  arrival), the preview chip (blank until a name is typed) and Change colour. I'm in waits for a name and while
+  offline, its reason linked.
+- **A clash** (the name matches one here tonight, ignoring case and spaces) shows "Is that you, …?" and holds I'm in;
+  the plate is the reason. That's me joins as returning; I'm someone else adds " B", focused and selected, with the
+  toast.
+- **Change colour** is a shallow state of the same URL (`page.state.join`): its title takes focus, the slot picker
+  takes any colour (D-27), and Back returns focus to Change colour.
+- **I'm in** posts `/api/join` with one `opId` per page, redials the socket with the new cookie, waits for the
+  snapshot's `me` (5 s at most), and replaces the entry with Discover (AR-30). No toast.
+- shortcut: a recognised phone (`you`) gets G-03 once #1990 builds it, until then this view filled in; That's me
+  refused opens G-04 once #1991 builds it; a starting box is S-09's (#1998); no Finding / Still looking view, no
+  `?state=` fixtures, no sign flicker-on; home is `/discover` until G-05's switch PR.
+
 ### Removed from the room (S-08)
 
 `/removed` (`(moment)`) says who took you out of the room, that your songs left the line and your playlists stayed,
