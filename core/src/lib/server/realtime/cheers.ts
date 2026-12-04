@@ -76,6 +76,19 @@ export function createCheers(now: () => number = Date.now) {
 			return 'ok';
 		},
 
+		/** Delete me: these person keys leave the count, the names and the bursts now. True when one was there. */
+		forget(keys: string[]): boolean {
+			const gone = new Set(keys);
+			const theirs = (b: ReactionBurst) => gone.has(b.by.singerId) || (!!b.by.personId && gone.has(b.by.personId));
+			const had = keys.some((k) => people.has(k)) || recent.some(theirs);
+			for (const k of keys) {
+				people.delete(k);
+				taps.delete(k);
+			}
+			recent = recent.filter((b) => !theirs(b));
+			return had;
+		},
+
 		/** The people who cheered the turn, by key, with when they first did. */
 		cheerers(id: string): Map<string, number> {
 			return id === turnId ? new Map([...people].map(([k, v]) => [k, v.at])) : new Map();

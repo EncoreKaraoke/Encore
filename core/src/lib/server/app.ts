@@ -149,6 +149,9 @@ export interface EncoreApp {
 	/** Unbinds and closes every socket of a singer who left (src/lib/server/realtime/singer-sockets.ts). Assigned
 	 *  by server.ts, which owns the sockets; OPTIONAL for the same reason as {@link refreshMembership}. */
 	releaseSinger?: (singerId: string) => void;
+	/** Delete me mid-song: the song on now's cheers stop naming these person keys at once (D-06,
+	 *  `realtime/cheers.ts`). Assigned by server.ts, which owns the tally; OPTIONAL as above. */
+	forgetCheerer?: (keys: string[]) => void;
 	/** A room-wide `queue:sync`, so every screen re-reads a song row a route just changed. OPTIONAL as above. */
 	syncRoom?: () => void;
 	/** Up for grabs for the TV lobby (`media/up-for-grabs.ts`); `emptied` picks afresh. OPTIONAL as above. */

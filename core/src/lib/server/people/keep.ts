@@ -123,6 +123,7 @@ export function forgetPerson(app: EncoreApp, personId: string, keepSingerId: str
 	const theirs = app.singers.byPerson(personId);
 	const singerIds = theirs.map((s) => s.id);
 	app.nights.forgetPerson(personId, singerIds);
+	app.forgetCheerer?.([personId, ...singerIds]);
 	app.savedSongs.forgetPerson(personId, singerIds);
 	for (const s of theirs) {
 		if (s.id === keepSingerId || holding.has(s.id)) app.singers.unlinkPerson(s.id);

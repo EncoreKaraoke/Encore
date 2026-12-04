@@ -154,6 +154,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// `membership` or the function above. Anything that changes who is in the room without a socket edge has to
 	// say so, or the next hello reply is built from a cache that still lists them.
 	app.refreshMembership = refreshMembership;
+	// Delete me mid-song: every screen's `cheers` stops naming them now, not when the song ends. A whole `queue:sync`
+	// for the old screens, which is what a room-wide re-read costs; Delete me is rare.
+	app.forgetCheerer = (keys) => {
+		if (cheers.forget(keys)) broadcast(syncNow());
+	};
 
 	/** Every room event, as one logged rev: each socket gets the deltas from the room it last had, coalesced, with
 	 *  the event riding along for the old stores. */
