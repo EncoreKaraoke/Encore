@@ -42,16 +42,18 @@
 	const locked = $derived(control !== null && party.me?.capabilities[control] === 'locked');
 
 	// Back one level up: history.back() when that page is the one we came from, else a push to it (C-04 §3.1).
+	// The h1 takes focus once the navigation is done: SvelteKit's own focus reset runs before afterNavigate.
 	let cameFrom: string | null = null;
-	afterNavigate(({ from }) => (cameFrom = from?.url.pathname ?? null));
+	let heading = $state<HTMLElement | null>(null);
+	afterNavigate(({ from }) => {
+		cameFrom = from?.url.pathname ?? null;
+		heading?.focus({ preventScroll: true });
+	});
 	function goBack(): void {
 		if (cameFrom === back) history.back();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- `back` is a Room settings route or /you, given by the page.
 		else void goto(back);
 	}
-
-	let heading = $state<HTMLElement | null>(null);
-	$effect(() => heading?.focus({ preventScroll: true }));
 </script>
 
 <div class="room" data-ui="enc" data-screen={screen}>
