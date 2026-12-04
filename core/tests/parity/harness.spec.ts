@@ -5,7 +5,8 @@ import { connect } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startCore } from '../playwright/world/core';
-import { appFonts, appSkipReason, hideDevChrome, injectAppFonts } from './harness';
+import { SCREEN_MAX_DIFF, appFonts, appSkipReason, hideDevChrome, injectAppFonts } from './harness';
+import { matchShot } from './match';
 
 const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 
@@ -36,6 +37,23 @@ async function expectLoopbackOnly(port: number): Promise<void> {
 	expect(await accepts('127.0.0.1', port)).toBe(true);
 	for (const host of otherAddresses()) expect(await accepts(host, port), `reachable on ${host}`).toBe(false);
 }
+
+test("ENC-QA-031 a screen's parity diff over its threshold fails the pair; one under it passes", async ({ page }) => {
+	// 100 × 100 px: a 20 × 10 block is 2 % of the pixels, over SCREEN_MAX_DIFF (1 %); a 5 × 10 block is 0.5 %.
+	await page.setViewportSize({ width: 100, height: 100 });
+	const shot = async (w: number) => {
+		await page.setContent(
+			`<body style="margin:0;background:#fff"><i style="position:absolute;width:${w}px;height:10px;background:#000"></i>`
+		);
+		return page.screenshot();
+	};
+	const expected = await shot(0);
+	expect(SCREEN_MAX_DIFF).toBe(0.01);
+	const under = await shot(5);
+	expect(() => matchShot(test.info(), 'qa031-under.png', expected, under, SCREEN_MAX_DIFF)).not.toThrow();
+	const over = await shot(20);
+	expect(() => matchShot(test.info(), 'qa031-over.png', expected, over, SCREEN_MAX_DIFF)).toThrow();
+});
 
 test('QA-02 the prototype server binds to 127.0.0.1 only', async () => {
 	await expectLoopbackOnly(Number(process.env.ENCORE_PARITY_PORT));

@@ -16,7 +16,7 @@ Four kinds of artifact; the gate's timing half runs as its own project:
 | `flow`       | `fuzz.spec.ts` runs in CI on its known seeds (see below) | long multi-client scenarios: party, playback, lobby, fuzz                                                                      |
 | `probe`      | no — advisory `probes` check on every PR; nightly in CI  | one subject per spec                                                                                                           |
 | `shot`       | **cannot** — a screenshot cannot fail a build            | frames, each driven INTO its state                                                                                             |
-| `parity`     | **Yes** — `--project=parity`, a step in the `core` job   | prototype-vs-app parity (`core/tests/parity/`): the pinned prototypes, served on loopback; see below                           |
+| `parity`     | **Yes** — `--project=parity`, the `core-parity` job      | prototype-vs-app parity (`core/tests/parity/`): the pinned prototypes, served on loopback; see below                           |
 | `component`  | **Yes** — its own `core-component` job                   | /components/enc in every frame and toggle, under `quality(page)` and axe-core WCAG 2.2 AA (QA-08, QA-09)                       |
 
 CI is `.github/workflows/ci.yml` (`gate:measured` in the `core` job, `--project=flow fuzz.spec.ts` in its own
@@ -79,8 +79,10 @@ requires 0 JS errors. The `app` test is skipped while the app route 404s or stil
 (phone, wide and admin, 1.0 % of pixels) or the region text (TV, which needs the screen's prototype region map).
 Screen builders: mark each song card `[data-song-card]`, in the same order as the prototype's `.songcard` elements.
 The test then compares them card by card, each at 0.1 % of pixels (DL-BLD-10), and fails when the counts differ.
-CI runs it in the advisory `core-parity` job on every push to `main`, not on pull requests; the harness's own spec
-runs in `core` there too.
+CI runs the whole `parity` project (the pairs, the harness, quality and song-card specs) in the `core-parity` job
+(ENC-QA-031, 05 §4.9): on every PR touching `core/src/**` or the harness, and every push to `main`, on an internal
+Docker network with no route out, as `probes.yml` does. A screen over its threshold fails it (`tests/parity/match.ts`;
+`harness.spec.ts` › "ENC-QA-031 …"). Branch protection requires it from phase 4.
 
 `tests/parity/quality.ts` is the 05 §4.5 quality pass as one helper. Call `watchQuality(page)` before `goto`, then
 `expectQuality(page, opts)` (or `quality(page, opts)` for the list) at each state: JS and console errors, sideways
