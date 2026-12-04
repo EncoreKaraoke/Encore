@@ -23,7 +23,7 @@
 	}
 </script>
 
-<RoomShell title={k.title} back="/room" control="settings" screen="C-02">
+<RoomShell title={k.title} back="/room" control="settings" lockWhat={k.title.toLowerCase()} screen="C-02">
 	{#if settings}
 		<section class="rows" data-region="turns">
 			<SettingsGroup title={k.group.skipping}>
