@@ -2,6 +2,7 @@
 // with the same song card and is added with `line.add`.
 import type { Song } from './state';
 
+/** @knipignore The client half of D-36: G-06 Search (#1983) is the first to import it. */
 export type SearchPart = 'library' | 'online';
 
 /** Empty or absent `q`: the door's two chip rows. `part` is ignored. */
@@ -36,6 +37,7 @@ export interface SearchOnlineResult {
 	clipped: boolean;
 }
 
+/** @knipignore As `SearchPart`: G-06 Search (#1983) reads it. */
 export type SearchResult = SearchSuggestions | SearchLibraryResult | SearchOnlineResult;
 
 export interface SongDetail {

@@ -16,6 +16,8 @@ const config: KnipConfig = {
 	entry: [
 		'src/service-worker.ts',
 		'src/app.html',
+		// SvelteKit loads the hooks by file name and reads their exports (`handle`, `handleError`); nothing imports them.
+		'src/hooks.{server,client}.ts',
 		'src/routes/**/+page.{svelte,ts}',
 		'src/routes/**/+page.server.ts',
 		'src/routes/**/+layout.server.ts',
