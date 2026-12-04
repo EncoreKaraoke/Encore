@@ -29,16 +29,12 @@ export async function request<T>(
 	init: RequestInit = {},
 	fetchFn: typeof fetch = fetch
 ): Promise<ApiResult<T>> {
+	const headers = new Headers(init.headers);
+	if (!headers.has('accept')) headers.set('accept', 'application/json');
+	if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
 	let res: Response;
 	try {
-		res = await fetchFn(path, {
-			...init,
-			headers: {
-				accept: 'application/json',
-				...(init.body ? { 'content-type': 'application/json' } : {}),
-				...init.headers
-			}
-		});
+		res = await fetchFn(path, { ...init, headers });
 	} catch {
 		return { ok: false, code: 'network', retryable: true };
 	}
@@ -66,6 +62,6 @@ export function pageStateFor(err: ApiError | NetworkError): 'S-02' | 'S-03' | 'S
 	if (err.code === 'not_found') return 'S-03';
 	if (err.code === 'starting') return 'S-09';
 	if (err.code === 'offline_worker') return 'S-10';
-	if (err.code === 'internal' || err.code === 'bad_request') return 'S-02';
+	if (['internal', 'bad_request', 'forbidden', 'admin_only'].includes(err.code)) return 'S-02';
 	return null;
 }

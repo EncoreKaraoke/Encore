@@ -27,9 +27,10 @@ const ERROR_COPY: Record<ClientErrorCode, (d: Detail, nameOf: NameOf) => string>
 	internal: () => en.state.error.title,
 	// shortcut: no spec sentence for these yet; each screen that meets one may key its own in its group.
 	bad_request: () => en.state.couldntSave,
-	not_joined: () => en.state.couldntSave,
-	forbidden: () => en.state.couldntSave,
-	admin_only: () => en.state.couldntSave,
+	// Not retryable, so no "Try again".
+	not_joined: () => en.state.couldntSaveShort,
+	forbidden: () => en.state.couldntSaveShort,
+	admin_only: () => en.state.couldntSaveShort,
 	not_yours: () => en.state.couldntSave,
 	host_taken: () => en.state.couldntSave,
 	invite_expired: () => en.state.couldntSave,
@@ -37,5 +38,8 @@ const ERROR_COPY: Record<ClientErrorCode, (d: Detail, nameOf: NameOf) => string>
 };
 
 export function errorCopy(err: ApiError | NetworkError, nameOf: NameOf = () => undefined): string {
-	return ERROR_COPY[err.code](err.code === 'network' ? undefined : err.detail, nameOf);
+	// A code this build doesn't know (a newer server) or a missing one reads as `internal`, never a throw.
+	const copy =
+		(ERROR_COPY as Partial<Record<string, (typeof ERROR_COPY)['internal']>>)[err.code] ?? ERROR_COPY.internal;
+	return copy(err.code === 'network' ? undefined : err.detail, nameOf);
 }

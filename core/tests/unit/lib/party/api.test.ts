@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { adminRequest, expiredSignInHref } from '$lib/admin/api';
 import { errorCopy } from '$lib/copy/errors';
 import { t as admin } from '$lib/copy/en-admin';
+import type { ApiError } from '$lib/contract';
 import { api, pageStateFor, request } from '$lib/party/api';
 
 const json = (status: number, body: unknown) =>
@@ -57,12 +58,56 @@ test('AR-27: the body is sent as JSON', async () => {
 	await api.put('/api/room/settings', { a: 1 }, spy);
 	expect(seen?.method).toBe('PUT');
 	expect(seen?.body).toBe('{"a":1}');
-	expect((seen?.headers as Record<string, string>)['content-type']).toBe('application/json');
+	const headers = seen?.headers as Headers;
+	expect(headers.get('content-type')).toBe('application/json');
+	expect(headers.get('accept')).toBe('application/json');
+});
+
+test("AR-27: a caller's headers survive in every HeadersInit shape, and its own content-type wins", async () => {
+	const seen: Headers[] = [];
+	const spy = (async (_: string, init: RequestInit) => {
+		seen.push(init.headers as Headers);
+		return new Response(JSON.stringify({ ok: true, data: null }));
+	}) as unknown as typeof fetch;
+	const body = 'a=1';
+	await request('/api/x', { method: 'POST', body, headers: new Headers({ 'x-room': 'PINE42' }) }, spy);
+	await request(
+		'/api/x',
+		{
+			method: 'POST',
+			body,
+			headers: [
+				['x-room', 'PINE42'],
+				['content-type', 'text/plain']
+			]
+		},
+		spy
+	);
+	await request('/api/x', { headers: { Accept: 'text/html' } }, spy);
+	expect(seen.map((h) => [h.get('x-room'), h.get('content-type'), h.get('accept')])).toEqual([
+		['PINE42', 'application/json', 'application/json'],
+		['PINE42', 'text/plain', 'application/json'],
+		[null, null, 'text/html']
+	]);
+});
+
+test('AR-27: an unknown or missing code reads as the internal error, never a throw', () => {
+	const unknown = { ok: false, code: 'brand_new_code', retryable: false } as unknown as ApiError;
+	const missing = { ok: false, retryable: false } as unknown as ApiError;
+	expect(errorCopy(unknown)).toBe('Something broke');
+	expect(errorCopy(missing)).toBe('Something broke');
+});
+
+test('AR-27: a refusal that is not retryable does not say "Try again"', () => {
+	for (const code of ['forbidden', 'admin_only', 'not_joined'] as const)
+		expect(errorCopy({ ok: false, code, retryable: false }), code).not.toContain('Try again');
 });
 
 test('AR-28: a failed page load picks S-02, S-03, S-09 or S-10, and an inline error picks none', () => {
 	expect(pageStateFor({ ok: false, code: 'not_found', retryable: false })).toBe('S-03');
 	expect(pageStateFor({ ok: false, code: 'internal', retryable: true })).toBe('S-02');
+	expect(pageStateFor({ ok: false, code: 'forbidden', retryable: false })).toBe('S-02');
+	expect(pageStateFor({ ok: false, code: 'admin_only', retryable: false })).toBe('S-02');
 	expect(pageStateFor({ ok: false, code: 'starting', retryable: true })).toBe('S-09');
 	expect(pageStateFor({ ok: false, code: 'offline_worker', retryable: true })).toBe('S-10');
 	expect(pageStateFor({ ok: false, code: 'locked', retryable: false })).toBeNull();
