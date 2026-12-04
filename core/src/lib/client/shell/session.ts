@@ -8,7 +8,6 @@ import { OpQueue } from '$lib/party/ops';
 import { party } from '$lib/party/store.svelte';
 import { buzzYouUp } from '$lib/client/turn/buzz.svelte';
 import { setUndoSender, toast } from '$lib/components/enc/toast/toast';
-import { t } from '$lib/copy';
 
 /** The coalescer's window (01 §4.4). */
 const COALESCE_MS = 250;
@@ -34,8 +33,12 @@ export function connectParty(): PartyClient {
 			saved: (message) => toast.info(message)
 		}
 	});
-	// shortcut: only the line's Undo goes through the socket; the HTTP restores join with their screens.
-	setUndoSender(async (op) => (op.kind === 'line' ? queue!.undo(op.token) : { ok: false, why: t.state.couldntSave }));
+	// shortcut: only the line's Undo goes through the socket; the HTTP restores join with their screens. Until then
+	// theirs rejects, which shows the toast's failed state.
+	setUndoSender(async (op) => {
+		if (op.kind !== 'line') throw new Error(`no ${op.kind} undo yet`);
+		return queue!.undo(op.token);
+	});
 	return client;
 }
 

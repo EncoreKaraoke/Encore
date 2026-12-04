@@ -26,10 +26,12 @@ export interface Sender {
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-/** An own op kept on this phone while offline: a socket command, or a playlist write over HTTP. */
-export type QueuedOp =
-	| { kind: 'cmd'; opId: OpId; op: RoomOp }
-	| { kind: 'http'; opId: OpId; method: 'PUT' | 'PATCH'; path: string; body: unknown };
+/** An own op kept on this phone while offline: a socket command, or a playlist write over HTTP. `roomId` is the room
+ *  it was made in: it replays only there, so an Add left from an earlier night never lands in the next room. */
+export type QueuedOp = { opId: OpId; roomId: string } & (
+	{ kind: 'cmd'; op: RoomOp } | { kind: 'http'; method: 'PUT' | 'PATCH'; path: string; body: unknown }
+);
+type HttpOp = Extract<QueuedOp, { kind: 'http' }>;
 
 export interface RunOptions {
 	/** Apply at once; return how to take it back. */
@@ -55,6 +57,7 @@ export class OpQueue {
 	#storage: Store | null;
 	#newId: () => OpId;
 	#pending = new Map<OpId, Pending>();
+	#replaying = false;
 
 	constructor(o: { client: Sender; store: PartyStore; sink: OpSink; storage?: Store | null; newId?: () => OpId }) {
 		this.#client = o.client;
@@ -73,9 +76,10 @@ export class OpQueue {
 	run(op: RoomOp, o: RunOptions = {}): OpId | null {
 		const opId = this.#newId();
 		if (!this.online) {
-			if (!this.#ownQueueable(op)) return null;
+			const roomId = this.#roomId();
+			if (!roomId || !this.#ownQueueable(op)) return null;
 			o.apply?.();
-			this.#enqueue({ kind: 'cmd', opId, op });
+			this.#enqueue({ kind: 'cmd', opId, roomId, op });
 			this.#sink.saved(en.line.offlineMine);
 			return opId;
 		}
@@ -89,26 +93,36 @@ export class OpQueue {
 	 *  or was queued. */
 	async write(method: 'PUT' | 'PATCH', path: string, body: unknown, o: RunOptions = {}): Promise<boolean> {
 		const opId = this.#newId();
+		const roomId = this.#roomId();
+		// Offline with no room known yet: nothing to scope it to, so it isn't kept (its control is disabled then).
+		if (!this.online && !roomId) return false;
 		const rollback = o.apply?.() ?? (() => {});
 		if (!this.online) {
-			this.#enqueue({ kind: 'http', opId, method, path, body });
+			this.#enqueue({ kind: 'http', opId, roomId: roomId!, method, path, body });
 			this.#sink.saved(en.line.offlineMine);
 			return true;
 		}
-		const res = await this.#http({ kind: 'http', opId, method, path, body });
+		const res = await this.#http({ kind: 'http', opId, roomId: roomId ?? '', method, path, body });
 		if (res.ok) return true;
 		rollback();
 		this.#sink.fail(this.#copy(res.code));
 		return false;
 	}
 
-	/** AR-24: Undo is an op against the current line. Resolves for the toast's Undo (C9's UndoSender). */
+	/** AR-24: Undo is an op against the current line, for C9's UndoSender. `undo_expired` resolves with the reason
+	 *  alone (the toast says "Too late to undo: {why}."); any other failure rejects, so the toast shows its failed
+	 *  state. */
 	undo(token: UndoToken): Promise<{ ok: true } | { ok: false; why: string }> {
-		return new Promise((resolve) => {
+		return new Promise((resolve, reject) => {
 			const opId = this.#newId();
 			this.#pending.set(opId, {
 				rollback: () => {},
-				settle: (r) => resolve(r.ok ? r : { ok: false, why: this.#copy(r.code) })
+				settle: (r) =>
+					r.ok
+						? resolve(r)
+						: r.code === 'undo_expired'
+							? resolve({ ok: false, why: en.toast.why.songChanged })
+							: reject(new Error(r.code))
 			});
 			if (!this.#client.send({ t: 'cmd', opId, op: { op: 'line.undo', undo: token } })) this.#settle(opId, 'network');
 		});
@@ -133,20 +147,37 @@ export class OpQueue {
 		return false;
 	}
 
-	/** After the reconnect's snapshot (PartyClient `onSnapshot`): each queued op once, in order, with its own opId. */
-	replay(): void {
-		const queued = this.#queued();
-		for (const q of queued) {
-			if (q.kind === 'cmd') {
-				this.#pending.set(q.opId, { rollback: () => {}, replayed: true });
-				if (!this.#client.send({ t: 'cmd', opId: q.opId, op: q.op })) this.#pending.delete(q.opId);
-			} else {
-				void this.#http(q).then((res) => {
-					this.#unqueue(q.opId);
-					// AR-23c: a stale or gone list is dropped with Couldn't save.
-					if (!res.ok && res.code !== 'network') this.#sink.fail(en.state.couldntSave);
-				});
+	/** After the reconnect's snapshot (PartyClient `onSnapshot`): the queue in order, one op at a time, each with its
+	 *  own opId. Ops made in another room are dropped first. One pass at a time: a snapshot during a pass starts
+	 *  none. A network failure stops the pass and keeps that op and the rest for the next snapshot. */
+	async replay(): Promise<void> {
+		if (this.#replaying) return;
+		this.#replaying = true;
+		try {
+			const roomId = this.#roomId();
+			if (!roomId) return;
+			const all = this.#queued();
+			const here = all.filter((q) => q.roomId === roomId);
+			if (here.length !== all.length) this.#save(here);
+			for (const q of here) {
+				if (q.kind === 'cmd') {
+					// Socket sends keep their order; the ack or reject settles it (a resend reuses the opId).
+					this.#pending.set(q.opId, { rollback: () => {}, replayed: true });
+					if (!this.#client.send({ t: 'cmd', opId: q.opId, op: q.op })) {
+						this.#pending.delete(q.opId);
+						return;
+					}
+					continue;
+				}
+				const res = await this.#http(q);
+				if (res.ok) continue;
+				if (res.code === 'network') return;
+				// AR-23c: a real refusal (a stale or gone list) is dropped with Couldn't save.
+				this.#unqueue(q.opId);
+				this.#sink.fail(en.state.couldntSave);
 			}
+		} finally {
+			this.#replaying = false;
 		}
 	}
 
@@ -182,7 +213,11 @@ export class OpQueue {
 		return false;
 	}
 
-	async #http(q: Extract<QueuedOp, { kind: 'http' }>) {
+	#roomId(): string | null {
+		return this.#store.room?.id ?? null;
+	}
+
+	async #http(q: HttpOp) {
 		const res = await request(q.path, {
 			method: q.method,
 			headers: { 'idempotency-key': q.opId },
@@ -202,13 +237,17 @@ export class OpQueue {
 		}
 	}
 
+	#save(list: QueuedOp[]): void {
+		this.#storage?.setItem(QUEUE_KEY, JSON.stringify(list));
+	}
+
 	#enqueue(q: QueuedOp): void {
-		this.#storage?.setItem(QUEUE_KEY, JSON.stringify([...this.#queued(), q]));
+		this.#save([...this.#queued(), q]);
 	}
 
 	#unqueue(opId: OpId): void {
 		const list = this.#queued();
 		const rest = list.filter((q) => q.opId !== opId);
-		if (rest.length !== list.length) this.#storage?.setItem(QUEUE_KEY, JSON.stringify(rest));
+		if (rest.length !== list.length) this.#save(rest);
 	}
 }

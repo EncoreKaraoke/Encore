@@ -2295,11 +2295,15 @@ frame's size, with toggles.
 - **Offline** (AR-23, AR-23c): only your own ops are kept: your Add, removing your own pick, and your playlist edits
   (`write(method, path, body)`, sent with `Idempotency-Key: <opId>`). They go in `localStorage` (`enc-ops`) with
   "Saved on this phone. Changes wait until you're back." Anything else returns null, since its control is disabled
-  offline. After the reconnect's snapshot (`PartyClient`'s `onSnapshot`) each replays once, in order, with its original
-  `opId`, which the server dedupes. A refused replay is dropped with its own copy, and quietly when the turn is already
-  gone (`not_found`, `room_ended`, `not_joined`).
-- **Undo** (AR-24): `undo(token)` sends `{ op: 'line.undo', undo: token }` and resolves for C9's `UndoSender`;
-  `undo_expired` comes back as "Too late to undo: the song has changed." The server side of the token is ENC-API-021.
+  offline. Each op is kept with the room it was made in, and ops from another room are dropped unsent, so an Add left
+  from an earlier night never lands in the next one.
+- **Replay:** after the reconnect's snapshot (`PartyClient`'s `onSnapshot`), one pass at a time, one op at a time, in
+  order, each with its original `opId`, which the server dedupes; a snapshot during a pass starts no second one. A
+  network failure stops the pass and keeps the rest for the next snapshot. A refused replay is dropped with its own
+  copy, and quietly when the turn is already gone (`not_found`, `room_ended`, `not_joined`).
+- **Undo** (AR-24): `undo(token)` sends `{ op: 'line.undo', undo: token }` for C9's `UndoSender`. `undo_expired`
+  resolves with the reason alone ("the song has changed"; the toast adds "Too late to undo:"); any other failure
+  rejects, so the toast shows its failed state. The server side of the token is ENC-API-021.
 
 ### C8 buttons on new screens
 
