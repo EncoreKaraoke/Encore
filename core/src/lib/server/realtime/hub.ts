@@ -20,7 +20,7 @@ import type { AuthoritativeState } from '../state/store';
 import type { PersonRef, RoomControl } from '../../contract/roles';
 import type { RoomNotice } from '../../contract/socket';
 import type { ErrorCode } from '../../contract/errors';
-import type { BanShame } from '../../contract/banned';
+import { SONG_BANNED_REFUSAL, bannedShameOf, type BanShame } from '../../contract/banned';
 import type { RoomGate } from '../rooms/room-gate';
 import { queueEntries } from '../db/schema';
 import { NOT_YOURS, entryPrefsRefusal, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
@@ -179,20 +179,10 @@ export function pickLimitRefusal(
 	return waiting >= limit ? PICK_LIMIT_REFUSAL : null;
 }
 
-/** D-49's refusal, `${SONG_BANNED}: builtin|custom`; the D-01 `reject` is `song_banned` with that as `detail.shame`. */
-export const SONG_BANNED = 'that song is banned';
-
 /** D-49's one guard, wherever a turn gets a song (`line.add`, `line.swap`, Add all through `line.add`). */
 export function assertNotBanned(deps: Pick<HubDeps, 'bannedShame'>, mediaId: string): string | null {
 	const shame = deps.bannedShame?.(mediaId);
-	return shame ? `${SONG_BANNED}: ${shame}` : null;
-}
-
-/** The ban's `detail.shame`, or null for any other refusal. */
-export function bannedShameOf(reason: string): BanShame | null {
-	if (!reason.startsWith(`${SONG_BANNED}: `)) return null;
-	const shame = reason.slice(SONG_BANNED.length + 2);
-	return shame === 'builtin' || shame === 'custom' ? shame : null;
+	return shame ? `${SONG_BANNED_REFUSAL}: ${shame}` : null;
 }
 
 /** The D-01 `reject` code for a hub refusal: the refusal strings are the old wire's, so the new one is read off them. */

@@ -25,6 +25,17 @@ export interface BannedSongsAdmin {
 /** Which card a refused phone shows: the built-in one has its own headline, a custom one draws from the pool. */
 export type BanShame = 'builtin' | 'custom';
 
+/** The old wire's refusal, `${SONG_BANNED_REFUSAL}: builtin|custom` (`op:reject.reason`); the D-01 `reject` says
+ *  `song_banned` with `detail.shame`. */
+export const SONG_BANNED_REFUSAL = 'that song is banned';
+
+/** The ban's `detail.shame` in an old-wire refusal, or null for any other refusal. */
+export function bannedShameOf(reason: string): BanShame | null {
+	if (!reason.startsWith(`${SONG_BANNED_REFUSAL}: `)) return null;
+	const shame = reason.slice(SONG_BANNED_REFUSAL.length + 2);
+	return shame === 'builtin' || shame === 'custom' ? shame : null;
+}
+
 export const BUILTIN_BAN = {
 	title: 'Sweet Caroline',
 	artist: 'Neil Diamond',
