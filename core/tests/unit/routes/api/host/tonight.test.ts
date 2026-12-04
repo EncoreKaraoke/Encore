@@ -90,7 +90,8 @@ function sing(
 			keyShift: 0,
 			guideLevel: null
 		},
-		{ keyChanges: 0, cheers: 7 }
+		// Seven people cheered.
+		{ keyChanges: 0, cheerers: new Map(Array.from({ length: 7 }, (_, i) => [`fan-${i}`, at])) }
 	);
 }
 

@@ -109,7 +109,7 @@ test("a copied singer cookie, kept online, reaches none of the person's nights o
 			keyShift: 0,
 			guideLevel: null
 		},
-		{ keyChanges: 0, cheers: 0 }
+		{ keyChanges: 0, cheerers: new Map() }
 	);
 	expect((await saveSong(ev('PUT', '/api/me/songs/m1', owner, undefined, { mediaId: 'm1' }))).status).toBe(200);
 	const theirs = { singerId: tonight.id, personId: theo.person.id };

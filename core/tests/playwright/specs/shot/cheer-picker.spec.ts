@@ -24,15 +24,15 @@ test('the cheer tray, the More sheet, and the TV', async ({ world }, testInfo) =
 			await expect(fan.locator(SEL.npCheer)).toHaveCount(4);
 			await fan.screenshot({ path: join(out, `phone-tray-${w}.png`) });
 			await fan.locator('.cheers .more').click();
-			await expect.poll(() => sheet.locator('.cheer img').count(), { timeout: 10_000 }).toBe(16);
+			await expect.poll(() => sheet.locator('.cheer img').count(), { timeout: 10_000 }).toBe(5);
 			await fan.screenshot({ path: join(out, `phone-sheet-${w}.png`) });
 			await fan.keyboard.press('Escape');
 			await expect(sheet).toHaveCount(0);
 		}
 		await fan.locator(SEL.npCheerKey).click();
 		await fan.locator('.cheers .more').click();
-		for (const name of ['Party', 'Crown', 'Mic drop']) await sheet.getByRole('button', { name, exact: true }).click();
-		await expect(tv.locator(`${SEL.tvReaction} img[src*="party"]`)).toBeAttached({ timeout: 10_000 });
+		for (const name of ['Again!', 'Star', 'On fire']) await sheet.getByRole('button', { name, exact: true }).click();
+		await expect(tv.locator(`${SEL.tvReaction} img[src*="raise"]`)).toBeAttached({ timeout: 10_000 });
 		await tv.waitForTimeout(900);
 		await tv.screenshot({ path: join(out, 'tv-sheet-cheers-1080.png') });
 	} finally {

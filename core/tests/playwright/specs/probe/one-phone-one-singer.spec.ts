@@ -257,7 +257,8 @@ const add = (singerId: string, mediaId: string) => ({
 });
 const OTHER_OPS = [
 	{ type: 'player:command', command: { cmd: 'pause' } },
-	{ type: 'room:react', kind: 'clap' }
+	// D-06: refused as not_joined before the turn is even looked at.
+	{ t: 'cmd', opId: 'left-cheer', op: { op: 'react', turnId: 'any', kind: 'clap' } }
 ];
 
 test.describe('security', () => {

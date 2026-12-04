@@ -4,6 +4,7 @@ import type { Media, PlaybackState, PublicSinger, QueueEntry } from '$lib/contra
 import type { RoomSnapshot } from '$lib/party/types';
 import { buildRoomSnapshot, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
 import { diffSnapshots } from '$lib/server/realtime/room-diff';
+import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 
 // ENC-API-002 AC3 (D-01): the deltas the server emits, applied by the real client store to the previous snapshot, give
 // the next snapshot. A seeded random walk over today's room state: songs made, singers coming and going, turns added,
@@ -129,7 +130,8 @@ const facts = (viewer: string | undefined, now: number): RoomFacts => ({
 	code: 'ABC123',
 	viewer,
 	tvOnline: true,
-	now
+	now,
+	cheers: EMPTY_CHEERS
 });
 
 /** What the store holds, in the snapshot's own shape and order. The playhead is the TV clock's, not a delta's. */

@@ -194,7 +194,6 @@ const EXPECTED = [
 	'isPlayable',
 	'isQualityUpgrade',
 	'isQueueOrder',
-	'isReactionKind',
 	'isRoomCodeChar',
 	'isSurpriseStub',
 	'isTerminal',

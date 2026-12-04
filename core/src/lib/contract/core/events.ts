@@ -2,6 +2,7 @@
 
 import type { Media, QueueEntry, Singer, PlaybackState, JobType, SelectionRecord } from './types';
 import type { ServerPatch, ClientCommand } from './ops';
+import type { ReactionKind } from '../ops';
 import type { LyricsCandidate } from '../lyrics/lyrics';
 import type { SongProfile } from '../process/song-profile';
 import type { EffectiveSettings, TvBackgroundStyle } from './settings';
@@ -14,38 +15,21 @@ export function roomTopic(roomId: string): string {
 
 /** The served room's TELEVISIONS only. A separate pub/sub topic rather than a filter at send time: the phone client
  *  never subscribes to it, so it never hears a TV-only frame. `role=tv` is a client-supplied query param, so this
- *  keeps reactions off phones, not secret from the LAN; the payload (`singerId`, `kind`, `color`) is harmless. */
+ *  keeps TV frames off phones, not secret from the LAN. */
 export function roomTvTopic(roomId: string): string {
 	return `${roomTopic(roomId)}:tv`;
 }
 
-/** The whole allowed list for `room:react`, in the order the phone lays the buttons out: the first four are the
- *  Cheer tray, all of them the More sheet (#1467). The pictures are bundled artwork (`ui/ReactionGlyph.svelte`),
- *  not emoji text, so a TV with no emoji font still draws them. */
+/** D-06's five kinds (`contract/ops.ts`) with their labels, in the order the old phone lays the buttons out: the
+ *  first four are the Cheer tray, all of them the More sheet. The old screens read this; the new ones label the kinds
+ *  from their own catalogue. */
 export const REACTIONS = [
 	{ id: 'clap', label: 'Clap' },
-	{ id: 'fire', label: 'Fire' },
-	{ id: 'laugh', label: 'Laugh' },
-	{ id: 'heart', label: 'Love it' },
-	{ id: 'party', label: 'Party' },
-	{ id: 'wow', label: 'Wow' },
-	{ id: 'love', label: 'Adore' },
-	{ id: 'cool', label: 'Cool' },
-	{ id: 'dance', label: 'Dance' },
-	{ id: 'mic', label: 'Mic drop' },
-	{ id: 'notes', label: 'Music' },
-	{ id: 'rock', label: 'Rock on' },
-	{ id: 'hundred', label: '100' },
-	{ id: 'crown', label: 'Crown' },
-	{ id: 'sparkles', label: 'Sparkle' },
-	{ id: 'raise', label: 'Hands up' }
-] as const;
-
-export type ReactionKind = (typeof REACTIONS)[number]['id'];
-
-export function isReactionKind(v: unknown): v is ReactionKind {
-	return REACTIONS.some((r) => r.id === v);
-}
+	{ id: 'love', label: 'Love' },
+	{ id: 'fire', label: 'On fire' },
+	{ id: 'star', label: 'Star' },
+	{ id: 'again', label: 'Again!' }
+] as const satisfies readonly { id: ReactionKind; label: string }[];
 
 export type MediaStatus =
 	| 'queued'
@@ -144,7 +128,8 @@ export type ServerEvent =
 	| { type: 'singer:presence'; online: string[]; away: string[] }
 	| { type: 'settings:changed'; settings: EffectiveSettings }
 	| { type: 'op:reject'; clientOpId: string; reason: string }
-	// TV-ONLY, published on `roomTvTopic`. `color` rides along so the TV draws the disc without a directory lookup.
+	// The old TV's float, in a `cheers` delta's `legacy` and never a phone's (ws/room.ts). `color` rides along so the
+	// TV draws the disc without a directory lookup.
 	| { type: 'room:reacted'; singerId: string; kind: ReactionKind; color: string }
 	// To the ORIGIN only: a transport command named a song that is no longer current, so nothing happened.
 	// `singerOnly`: the song IS current, but its key and guide are its singer's and the sender is someone else.
@@ -230,9 +215,7 @@ export type ClientEvent =
 	// A copy's own distance from the TV's clock (copy minus TV, ms), every few seconds, for the host's Screens page.
 	| { type: 'tv:drift'; ms: number }
 	// The seat's sound: `locked` until a tap lets it play, `ok` once a sound played. For Ready for tonight.
-	| { type: 'tv:audio'; audio: 'ok' | 'locked' }
-	// Fire-and-forget: a dropped or rate-limited tap gets no reply. See server/realtime/reactions.ts.
-	| { type: 'room:react'; kind: ReactionKind };
+	| { type: 'tv:audio'; audio: 'ok' | 'locked' };
 
 /**
  * One separation model a worker offers, for rendering a picker.

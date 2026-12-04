@@ -163,6 +163,13 @@ CREATE TABLE `people` (
 	CONSTRAINT "people_slot_range" CHECK("people"."slot" BETWEEN 1 AND 10)
 );
 --> statement-breakpoint
+CREATE TABLE `performance_cheers` (
+	`performance_id` text NOT NULL,
+	`person_key` text NOT NULL,
+	`at` integer NOT NULL,
+	PRIMARY KEY(`performance_id`, `person_key`)
+);
+--> statement-breakpoint
 CREATE TABLE `performances` (
 	`id` text PRIMARY KEY NOT NULL,
 	`room_id` text NOT NULL,

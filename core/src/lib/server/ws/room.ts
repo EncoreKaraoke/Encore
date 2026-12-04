@@ -3,10 +3,12 @@
 
 import type { Server } from 'bun';
 import { graceMsOf, roomTvTopic, type ServerEvent } from '../../contract';
+import type { ReactOp } from '../../contract/ops';
 import { parseClientFrame, type ServerFrame } from '../../contract/socket';
-import type { Delta, RoomSnapshot } from '../../contract/state';
+import type { Cheers, Delta, RoomSnapshot } from '../../contract/state';
 import type { LegacyFrame } from '../../ws/legacy-frame';
 import { buildHubDeps, setPublish, type EncoreApp } from '../app';
+import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
 import { createFrameCoalescer } from '../realtime/frame-coalescer';
 import { syncEvent, type HubDeps } from '../realtime/hub';
 import { nowPlayingEvent } from '../realtime/player';
@@ -63,9 +65,47 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			code: app.rooms.byId(app.activeRoomId)?.code ?? '',
 			viewer,
 			tvOnline: tv.connected(),
-			now: app.now()
+			now: app.now(),
+			cheers: cheersNow()
 		});
 	}
+
+	// The song on now's reactions (D-06). One tally for the room: a second tab of the same person adds nothing.
+	const cheers = createCheers(() => app.now());
+	function onStage(): { turnId: string; singerIds: string[] } | null {
+		const current = state.entries.find((e) => e.id === state.playback.currentEntryId);
+		// shortcut: one singer per turn until duets (D-07, ENC-API-031) add the partner.
+		return current ? { turnId: current.id, singerIds: [current.singerId] } : null;
+	}
+	/** Capped at the people here who are not singing (party.js `cap()`). */
+	function cheersNow(): Cheers {
+		const stage = onStage();
+		const cap = membership.here.filter((id) => !stage?.singerIds.includes(id)).length;
+		return cheers.view(stage?.turnId ?? null, cap);
+	}
+
+	/** One `react` op: refused with its code, or counted, broadcast as a `cheers` delta and acked. */
+	function react(ws: Ws, opId: string, op: ReactOp): void {
+		const singer = ws.data.singerId ? app.singers.byId(ws.data.singerId) : null;
+		const code =
+			reactRefusal(op.turnId, {
+				actorSingerId: singer?.id,
+				onStage: onStage(),
+				enabled: app.settings.getRoom(app.activeRoomId).tvReactions
+			}) ?? (cheers.react(op.turnId, cheererOf(singer!), op.kind) === 'cooldown' ? 'cooldown' : null);
+		if (code) return void send(ws, { t: 'reject', opId, code });
+		app.nights.cheered(op.turnId, cheererOf(singer!).key, app.now());
+		// `legacy` carries today's TV frame for the old TV (`tv/Reactions.svelte`); phones' copies drop it.
+		broadcast({ type: 'room:reacted', singerId: singer!.id, kind: op.kind, color: singer!.color });
+		send(ws, { t: 'ack', opId, rev: ring.rev });
+	}
+	function cheererOf(s: NonNullable<ReturnType<typeof app.singers.byId>>): Cheerer {
+		const by = s.personId ? { singerId: s.id, personId: s.personId } : { singerId: s.id };
+		return { key: s.personId ?? s.id, by, firstName: s.displayName.split(/\s+/)[0] ?? s.displayName };
+	}
+	/** A phone never hears the old TV-only frame, as before D-06. */
+	const legacyFor = (ws: Ws, e: ServerEvent): ServerEvent[] =>
+		e.type === 'room:reacted' && ws.data.role !== 'tv' ? [] : redactedFor(ws, e);
 	// The hooks a room-wide sync reads; nobody's per-socket values are in it.
 	let roomDeps: HubDeps | null = null;
 	const syncNow = (): Sync => syncEvent(state, (roomDeps ??= depsOf(undefined)));
@@ -126,7 +166,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			const next = viewOf(ws.data.singerId, sync);
 			const d = diffSnapshots(ws.data.view, next);
 			ws.data.view = next;
-			ws.data.frames.push(entry.rev, d, redactedFor(ws, e));
+			ws.data.frames.push(entry.rev, d, legacyFor(ws, e));
 		}
 		tv.boundary();
 	}
@@ -161,7 +201,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		missed.forEach((entry, i) => {
 			const d = deltasFor(entry.d.d, ws.data.singerId);
 			if (i === missed.length - 1) d.push({ type: 'me.patch', patch: now.me });
-			const legacy = redactedFor(ws, entry.d.event);
+			const legacy = legacyFor(ws, entry.d.event);
 			send(ws, { t: 'delta', epoch: ring.epoch, from: entry.rev, rev: entry.rev, d, legacy });
 		});
 		ws.data.frames?.clear();
@@ -201,7 +241,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// Own room topic only: isolation is between rooms, not against a viewer of the room this box
 			// serves. An unscoped spectator defaults to the served room.
 			ws.subscribe(subscribeTopicFor(ws.data.roomId, app.activeRoomId));
-			// TVs ALSO hear the TV-only topic; a phone never subscribes to it, so it cannot receive `room:reacted`.
+			// TVs ALSO hear the TV-only topic; a phone never subscribes to it, so it cannot receive `tv:tonight`.
 			const tvTopic = tvTopicFor(ws.data.role, ws.data.roomId, app.activeRoomId);
 			if (tvTopic) ws.subscribe(tvTopic);
 		},
@@ -240,8 +280,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					send(ws, { t: 'hb' });
 					break;
 				case 'cmd':
-					// shortcut: no RoomOp is served yet; each lands with its D-item (ENC-API-020, 025, 030, 031).
-					send(ws, { t: 'reject', opId: frame.opId, code: 'bad_request' });
+					if (frame.op.op === 'react') react(ws, frame.opId, frame.op);
+					// shortcut: the other RoomOps land with their D-items (ENC-API-020, 025, 031).
+					else send(ws, { t: 'reject', opId: frame.opId, code: 'bad_request' });
 					return true;
 			}
 			// On `hb` too, so a screen that took the seat while connected still starts a waiting hold.

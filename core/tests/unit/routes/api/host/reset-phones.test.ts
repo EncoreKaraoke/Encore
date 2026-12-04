@@ -169,7 +169,7 @@ test("Reset phones deletes the person's recorded nights, tonight's included, and
 				keyShift: 0,
 				guideLevel: null
 			},
-			{ keyChanges: 0, cheers: 0 }
+			{ keyChanges: 0, cheerers: new Map() }
 		);
 	turn(past.id, theo.person.id, 'e-past', T0 - 7 * 86_400_000);
 	turn(night.id, theo.person.id, 'e-tonight', T0 - 600_000);

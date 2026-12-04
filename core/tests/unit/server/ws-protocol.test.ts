@@ -98,6 +98,18 @@ test('a malformed envelope frame is refused; a cmd with an opId gets its reject'
 	expect(cmd).toEqual([{ t: 'reject', opId: 'op-1', code: 'bad_request' }]);
 });
 
+test("ENC-API-030 AC3: a react op with an unknown kind (today's `sparkles`) is rejected with bad_request", async () => {
+	const op = { op: 'react', turnId: 't1', kind: 'sparkles' };
+	expect(await hello({ t: 'cmd', opId: 'op-2', op })).toEqual([{ t: 'reject', opId: 'op-2', code: 'bad_request' }]);
+	// A known kind gets past the guard; a spectator is not in the room.
+	const clap = await hello({ t: 'cmd', opId: 'op-3', op: { ...op, kind: 'clap' } });
+	expect(clap).toEqual([{ t: 'reject', opId: 'op-3', code: 'not_joined' }]);
+});
+
+test('the old `room:react` frame is gone: it changes nothing and gets no answer', async () => {
+	expect(await hello({ type: 'room:react', kind: 'clap' })).toEqual([]);
+});
+
 test('role=admin is refused with 4401 before it hears anything', async () => {
 	const s = await open('admin');
 	expect(await s.closed).toBe(ADMIN_REFUSED_CLOSE_CODE);

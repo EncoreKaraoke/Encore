@@ -605,8 +605,16 @@ queue and playback state was actually lost.
   `room.ended` flush at once, with whatever was waiting. A frame covers every rev it gathered (`from..rev`).
 - **Epoch and rev.** `server.ts` mints one epoch per start (`DeltaRing`, `realtime/ring.ts`). Every room broadcast
   (`broadcast`, presence included) is logged under one room-global rev. A frame to one socket (`player:stale`,
-  `op:reject`, `tv:seat`, `tv:show`, `tv:pong`) and a TV-topic frame (`tv:clock`, `room:reacted`, `tv:tonight`,
-  `tv:chime`) bump nothing and are not in the ring.
+  `op:reject`, `tv:seat`, `tv:show`, `tv:pong`, and a `cmd`'s `ack` or `reject`) and a TV-topic frame (`tv:clock`,
+  `tv:tonight`, `tv:chime`) bump nothing and are not in the ring.
+- **Reactions (D-06, `realtime/cheers.ts`).** A `react` cmd names the turn on stage and one of the five kinds
+  (`clap`, `love`, `fire`, `star`, `again`); any other kind is `bad_request` at the guard. It is refused `not_joined`
+  without a singer, `forbidden` when nothing is on (a paused song is on: the old phone cheers through a pause), the
+  room turned reactions off (`tvReactions`) or the sender sings that turn, and `stale` for a turn no longer on stage. After 5 accepted taps inside 3 s one person rests for 2 s
+  (`cooldown`). An accepted tap is acked and broadcast: every socket's `cheers` delta (coalesced) carries the turn's
+  count in **people**, capped at the people here who are not singing, the 2 newest cheerers' first names, and the
+  newest 8 bursts. A person is their kept person id, else their singer id, so a second phone adds nothing. The old
+  TV's `room:reacted` rides that broadcast's `legacy`, to TV sockets only.
 - **Replay.** The ring keeps each broadcast's room-wide deltas, as a TV sees them, and the event it was. A replay
   sends one frame per missed rev, with `Turn.mine` set for the viewer, the event redacted for it, and this socket's
   `me` at the end. A delta logged while a surprise was hidden or held is flagged, and a replay that would include
@@ -632,9 +640,11 @@ queue and playback state was actually lost.
   | `media:status` | phone `stores/room.ts` (making cards, failure notices); TV `routes/tv/+page.svelte` (lobby "being made", won't play) |
   | `singer:joined`, `singer:updated`, `singer:left`, `singer:presence` | phone `stores/room.ts` (people, away); TV `tv/tv-room.svelte.ts` (roster) |
   | `settings:changed` | phone `stores/room.ts` (Settings, layout); TV `routes/tv/+page.svelte` (look, join address) |
+  | `room:reacted` (TV sockets only) | TV `routes/tv/+page.svelte` (`tv/Reactions.svelte`, the cheer lane) |
 
   Client→server frames other than `hello` keep today's shape until their D-items: `queue:command` (ENC-API-020),
-  `player:command` (025), `room:react` (030), and the `tv:*` frames (061).
+  `player:command` (025) and the `tv:*` frames (061). The old phone sends its cheer as the `react` cmd
+  (`legacyReact` in `legacy-adapter.ts`).
 
 ### Sessions and cookies
 
@@ -1165,8 +1175,10 @@ Proposal 29, PR 2 (#1108). Each singer's turns are kept for their own recap ("Yo
 are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/server/nights/` owns it.
 
 - **Tables.** `performances`: one row per turn that finished, was skipped or failed, with the song, start and
-  end, the key and guide it ended on, how many times its singer changed the key, and how many cheers it got.
-  Cheers are a count, never who cheered. `nights` groups a room's turns: a turn more than 6 hours after the
+  end, the key and guide it ended on, how many times its singer changed the key, and how many people cheered it
+  (D-06). `performance_cheers` holds who, one row per person, only so a person counts once (a Try again too); nothing
+  reads it but that count. It goes with its turn, and Delete me deletes the cheerer's rows; the counts on others'
+  turns stay. `nights` groups a room's turns: a turn more than 6 hours after the
   room's last one starts a new night (`NIGHT_GAP_MS`). There is no device data, no IP and no user agent.
   `plays` and `/stats` are unchanged and stay singer-free.
 - **Recording.** `advance()` in `realtime/player.ts` calls `onTurnEnded`. `recordTurn` takes the turn's counts,
