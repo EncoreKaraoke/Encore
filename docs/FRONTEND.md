@@ -881,10 +881,11 @@ worker has precached it), the next toast or the phone coming back online fetches
 `?retry=N`, because a browser keeps a failed `import()` of one URL failed for the page's life. The chunk's URL
 comes from `config/chunk-url-plugin.ts` (`probe/toast-lazy.spec.ts`).
 
-The root layout holds only the head and imports no stylesheet. The phone layout imports `app.css`, so `app.css`
-and the dock ship as one sheet; every other surface's own `+layout.svelte` imports `screens.css`, which is
-`app.css` alone (#1309). A shared `app.css` chunk would split the phone's sheet in two and cost about 480 B gzip;
-`tests/unit/routes/route-styles.test.ts` checks every page has one or the other.
+The root layout holds only the head and imports no stylesheet. The phone layout imports `phone.css` (`app.css`
+plus the phone glows), so it and the dock ship as one sheet; `/tv` imports `tv.css` (`app.css`, the TV tokens
+and `lib/tv/glow-tv.css`, never the phone glows, DS-23); every other surface's own `+layout.svelte` imports
+`screens.css` (#1309). A shared `app.css` chunk would split the phone's sheet in two and cost about 480 B gzip;
+`tests/unit/routes/route-styles.test.ts` checks every page has exactly its surface's one.
 
 The root `+error.svelte` can import no stylesheet: the client loads that page on every route, so its CSS would load
 everywhere. Instead `hooks.server.ts` inlines `error-page.css` (which imports `screens.css`) as a `<style>` into any

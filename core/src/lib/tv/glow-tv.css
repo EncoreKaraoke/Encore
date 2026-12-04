@@ -1,0 +1,47 @@
+/* Glow on the TV (04 §4.1, DS-23, DS-23a): the same utility names as src/lib/design/glow.css, with no blur. Pixels
+   come from a ring, one halo per screen from the glow atlas, or a static text-shadow. Night phases dim the ring
+   or halo by opacity (TV-19). The atlas is built in phase 8 (DL-BLD-06); until then the halo shows nothing. */
+
+/* The ring: a tube border in the sign colour plus a 1px outline at 40 %. */
+@utility glow-sm {
+	border: var(--enc-border-tv-tube) solid var(--enc-glow-color);
+	outline: var(--enc-border-tv-hairline) solid color-mix(in srgb, var(--enc-glow-color) 40%, transparent);
+	outline-offset: var(--enc-border-tv-tube);
+	opacity: var(--enc-phase-glow-strength);
+}
+
+@utility glow-md {
+	@apply glow-sm;
+}
+
+@utility glow-lift {
+	@apply glow-sm;
+}
+
+@utility glow-press {
+	@apply glow-sm;
+}
+
+/* The halo: a 9-slice cell of the one atlas on a ::before; atlas.json (phase 8) sets the cell's position. */
+@utility glow-lg {
+	position: relative;
+	isolation: isolate;
+	&::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: url('/tv/glow/atlas.webp') no-repeat var(--enc-tv-halo-x, 0) var(--enc-tv-halo-y, 0);
+		opacity: var(--enc-phase-glow-strength);
+		pointer-events: none;
+	}
+}
+
+/* Painted once, never animated; only on sign words that never repaint during a song, never on lyrics (TV-70). */
+@utility neon-text {
+	text-shadow: 0 0 0.25rem var(--enc-glow-color);
+}
+
+@utility glass {
+	background: var(--enc-color-surface-glass);
+}

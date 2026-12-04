@@ -3,7 +3,7 @@
 </script>
 
 <!-- Every surface loads this layout, the TV included, so it holds nothing else: the phone tabs' styles, dock and
-	toaster are in `(phone)/+layout.svelte`, and each other surface's layout imports `screens.css`. -->
+	toaster are in `(phone)/+layout.svelte`, /tv's layout imports `tv.css`, and each other surface's `screens.css`. -->
 <svelte:head>
 	<!-- The fallback title: a route's own `<title>` wins, since the last one in the head order does (SC 2.4.2). -->
 	<title>Encore</title>

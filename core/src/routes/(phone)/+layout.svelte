@@ -1,5 +1,5 @@
 <script lang="ts">
-	import '../../app.css';
+	import '../../phone.css';
 	import { page } from '$app/state';
 	import { goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
