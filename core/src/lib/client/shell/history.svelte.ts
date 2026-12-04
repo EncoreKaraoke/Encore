@@ -7,7 +7,7 @@ import { page } from '$app/state';
 import { closeNewest } from '$lib/components/enc/sheet/back-hold';
 
 // These wrap SvelteKit's navigation for the screens: a caller passes a path it already resolved, and the drawer's
-// `/now` and `/line` are shallow URLs with no route yet, so resolve() cannot type them (G-18's switch PR adds both).
+// `/now` and `/line` are shallow URLs (their routes only serve a cold load, ColdDrawer), so they are written as is.
 /* eslint-disable svelte/no-navigation-without-resolve */
 
 /** AR-30: join done, the song ended, left, removed, the night over. Back never reaches the moment again. */
@@ -25,9 +25,17 @@ export function openDrawer(at: 'song' | 'line'): void {
 	pushState(at === 'line' ? '/line' : '/now', { drawer: at });
 }
 
-/** Close the open drawer or sheet by taking its entry back, so Forward cannot re-open it either. */
+/** Close the open drawer or sheet by taking its entry back, so Forward cannot re-open it either. A drawer opened by a
+ *  cold load has nothing under it, so it is replaced by the home page instead (G-18 AT-04: no extra Back entry).
+ *  shortcut: home is `/discover` until the switch PR makes the new Discover `/`. */
 export function closeOverlay(): void {
-	if (page.state.drawer || page.state.sheet) history.back();
+	if (page.state.cold) void goto('/discover', { replaceState: true });
+	else if (page.state.drawer || page.state.sheet) history.back();
+}
+
+/** A cold load of `/now` or `/line` (G-18): the drawer opens in place, on this same entry. */
+export function openDrawerCold(at: 'song' | 'line'): void {
+	replaceState('', { drawer: at, cold: true });
 }
 
 /** G-19 §6: a tab to one of the three places. A sheet or the drawer over the page closes as it goes: its shallow
