@@ -2414,6 +2414,7 @@ ENC-DISC-105). The pure parts are `discover.ts`.
   crate tiles link to G-07 and G-08's routes; playlist cards show the name and count until G-12's card; the lead
   crate shelf comes when the server sends it; no `?phase=` yet; the wide layout is phase 5.
 
+<<<<<<< HEAD
 ### See all (G-07)
 
 `src/lib/client/discover/SeeAll.svelte` at `/browse/[shelf]` (`room`, `tonight`, `last`, `ready`), behind the same
@@ -2428,6 +2429,22 @@ preview guard (ENC-DISC-107). The pure parts are `see-all.ts`.
 - **Add** is G-05's. Back goes to the entry before when the app made it, else to Discover in place.
 - shortcut: no song sheet (G-10); Back with no in-app entry lands on `/discover` until G-05's switch PR; the tablet
   and wide layouts are phase 5.
+
+### Crate (G-08)
+
+`src/lib/client/crate/Crate.svelte` at `/crates/[crateId]` (ENC-DISC-108); the pure parts are `crate.ts`.
+
+- **The load awaits the crate** (D-09) after `parent()`, so a crate a guest may not see (hidden, or under 3 ready)
+  answers its API's 404 as the page's own status and renders S-03. Any other failure is the error line with Try
+  again. A fixture room's `?state=loading` holds it (`fixtureHolds`) for S-04's skeleton rows.
+- **The by line** is the maker's chip and "made this crate for tonight", or "Made for tonight" with no maker. Edit
+  crate is the page's one room control (`crates`): a link to C-13, a button with a lock that names the host when
+  locked (never hidden), or disabled with "Reconnecting…" beside it offline.
+- **The rest is G-07's:** the top row, the chips (counted over the crate, replacing the URL entry), the rows and their
+  tags (`see-all.ts`), the live row state and Back. The page asks again when it is shown after a minute away (crate
+  edits aren't pushed). Add is G-05's.
+- shortcut: the locked button opens the locked toast until C-24's sheet exists; a row's body opens G-10 once it
+  exists; the tablet and wide layouts are phase 5.
 
 ### C8 buttons on new screens
 

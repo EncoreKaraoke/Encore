@@ -18,6 +18,9 @@ export function markFixtureHold(locals: object): void {
 	(locals as FaultLocals).fixtureHold = true;
 }
 
+/** Is this request in a fixture room that holds loads? A page that awaits its data (for its 404) asks first. */
+export const fixtureHolds = (locals: object): boolean => !!(locals as FaultLocals).fixtureHold;
+
 /** A page's streamed list: `load()` as usual, or, while a fixture room holds loads, a promise that never settles, so
  *  the page shows its skeleton and, after 5 s, the slow line (S-04 §5). */
 export function heldUnlessFixture<T>(locals: object, load: () => Promise<T>): Promise<T> {
