@@ -11,8 +11,122 @@ export const t = {
 			disabled: 'Reconnecting… Changes are off until the box is back.'
 		},
 		copy: { label: 'Copy', done: 'Copied' },
+		// screens/admin/00-shell.md §2 and §5: the two shells, the pill, the box drawer and the More hub (ENC-ADMA-003).
+		shell: {
+			brand: 'Encore',
+			serverAdmin: 'Server admin',
+			admin: 'Admin',
+			signedInUntil: (date: string) => `Signed in until ${date}`,
+			backToParty: 'Back to the party',
+			party: 'Party',
+			navLabel: 'Admin areas',
+			tabsLabel: 'Admin',
+			docTitle: (screen: string) => `${screen} · Server admin · Encore`,
+			groups: { box: 'Box', songs: 'Songs', server: 'Server', people: 'People', access: 'Access', later: 'Later' },
+			rows: {
+				home: 'Admin home',
+				workers: 'Workers',
+				profile: 'Model profile',
+				library: 'Library',
+				metrics: 'Processing metrics',
+				bannedSongs: 'Banned songs',
+				storage: 'Storage',
+				network: 'Network and joining',
+				sources: 'Sources',
+				rules: 'Song-making rules',
+				tvExtras: 'TV extras',
+				accounts: 'Accounts',
+				access: 'Admin access',
+				rooms: 'Rooms',
+				about: 'About'
+			},
+			tabs: { status: 'Status', box: 'Box', songs: 'Songs', more: 'More' },
+			badge: {
+				cantMake: "Can't make songs",
+				toCheck: (n: number) => `${n} to check`,
+				reports: (n: number) => `${n} reports`,
+				low: 'Low',
+				http: 'http',
+				turnedOff: 'Turned off'
+			},
+			dot: {
+				cantMake: ", new songs can't be made",
+				toCheck: (n: number) => `, ${n} to check`,
+				reports: ', lyrics reports',
+				needsYou: ', needs you'
+			}
+		},
+		// §5.2
+		pulse: {
+			noWorker: 'No worker connected',
+			blocked: "New songs can't be made",
+			making: (n: number) => (n === 1 ? '1 song being made' : `${n} songs being made`),
+			nothing: 'Nothing being made',
+			offline: (n: number) => (n === 1 ? ' · 1 worker offline' : ` · ${n} workers offline`),
+			missing: (n: number) => ` · ${n} model missing`,
+			storageLow: ' · storage low',
+			line2: (waiting: number, failed: number, up: number, all: number) =>
+				`${waiting} waiting · ${failed} failed today · ${up} of ${all} workers up`,
+			cantMake: "Can't make songs · ",
+			toCheck: (n: number) => `${n} to check`,
+			allGood: 'All good',
+			label: (line1: string, line2: string) => `The box right now: ${line1}. ${line2}. Open details`
+		},
+		// §5.4: one job's line in A-06, the drawer, A-23 and A-24.
+		queue: {
+			finishing: (worker: string, pct: number) => `${worker} · ${pct}% · finishes, then stops`,
+			running: (worker: string, pct: number) => `${worker} · ${pct}%`,
+			onHold: (job: string) => `On hold: no worker ${job}`,
+			jobs: { fetch: 'downloads songs', stems: 'splits the voice', align: 'times the lyrics' },
+			chip: { finishing: 'Finishing', running: 'Running', onHold: 'On hold', waiting: 'Waiting' },
+			forName: (name: string) => `For ${name}`,
+			nobody: 'Picked by nobody yet'
+		},
+		// §5.3
+		drawer: {
+			title: 'The box right now',
+			workers: (up: number, all: number) => `Workers · ${up} of ${all} up`,
+			blockedLine: (jobs: string) => `No online worker ${jobs}.`,
+			or: ' or ',
+			making: (r: number, w: number) => `Being made · ${r} running, ${w} waiting`,
+			nothingMade: 'Nothing is being made',
+			failed: (n: number) => `Failed today · ${n}`,
+			allFailures: 'All failures',
+			nothingFailed: 'Nothing failed today',
+			key: 'Admin key',
+			access: 'Admin access',
+			accessLine: 'Sign out, sign out everywhere, a new key',
+			device: { gpu: 'GPU', cpu: 'CPU' },
+			pct: (n: number) => `${n}%`,
+			status: { offline: 'Offline', problem: 'Model missing' }
+		},
+		// §5.5
+		more: {
+			title: 'Settings',
+			sub: "Everything about the box that isn't a worker or a song.",
+			groups: { making: 'Making songs', box: 'The box', people: 'People', access: 'Access' },
+			profile: 'Default models every worker uses',
+			rules: 'Limits, better copies, bulk re-make',
+			sources: 'YouTube and lyrics providers',
+			storage: (gb: string) => `${gb} GB left for songs`,
+			network: 'The join address and https',
+			tvExtras: 'Heavier TV effects, off by default',
+			about: 'About this box',
+			aboutLine: 'Version and env-only settings',
+			accounts: 'Saved accounts',
+			rooms: (host: string) => `${host} is host · release a stuck host`,
+			noHost: 'No host tonight yet',
+			access: 'The admin link, sign out, a new key',
+			key: "Where's my admin key?",
+			keyLine: 'The log line, a fixed key'
+		},
 		// ADM-SH-13 (AR-29): the toast when a stashed draft comes back after sign-in.
-		common: { draftRestored: 'Your unsaved changes are back' },
+		// S-03 and S-02's titles, inside the admin pane (00-shell §7).
+		common: {
+			draftRestored: 'Your unsaved changes are back',
+			notFound: "That doesn't exist",
+			error: 'Something broke'
+		},
 		// A-04 §8: the keys the gate's sign-in sequence uses (ENC-ADMA-001). The rest of A-04's keys land with A-04.
 		signIn: {
 			title: 'Server admin',

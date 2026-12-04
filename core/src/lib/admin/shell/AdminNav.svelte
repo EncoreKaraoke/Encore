@@ -1,0 +1,92 @@
+<!-- ADM-SH-05: the laptop's left nav (≥ 60em), groups of one-line rows with their badges. -->
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import Tag from '$lib/components/enc/tag/Tag.svelte';
+	import { t } from '$lib/copy/en-admin';
+	import type { Badge, NavRow } from '../pulse';
+	import { GROUPS } from './nav';
+
+	interface Props {
+		current: NavRow | null;
+		badges: Partial<Record<NavRow, Badge>>;
+	}
+	let { current, badges }: Props = $props();
+	const s = t.admin.shell;
+</script>
+
+<nav class="nav" aria-label={s.navLabel} data-region="admin-nav">
+	{#each GROUPS as g (g.id)}
+		<h2>{s.groups[g.id]}</h2>
+		{#each g.rows as row (row.id)}
+			{@const badge = badges[row.id]}
+			<a
+				href={row.href === '/admin' ? resolve('/admin') : resolve('/admin/[...rest]', { rest: row.href.slice(7) })}
+				aria-current={current === row.id ? 'page' : undefined}
+			>
+				<row.icon aria-hidden="true" />
+				<span class="tx">{s.rows[row.id]}</span>
+				{#if badge}<Tag variant={badge.level} label={badge.text} />{/if}
+			</a>
+		{/each}
+	{/each}
+</nav>
+
+<style>
+	.nav {
+		position: sticky;
+		top: var(--enc-size-row);
+		align-self: start;
+		max-height: calc(100dvh - var(--enc-size-row));
+		overflow-y: auto;
+		padding: var(--enc-space-base) var(--enc-space-xs) var(--enc-space-2xl);
+		background: var(--enc-color-ink-1);
+		border-right: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+	h2 {
+		margin: 0;
+		padding: var(--enc-space-sm) var(--enc-space-sm) var(--enc-space-3xs);
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-min);
+		letter-spacing: var(--enc-font-tracking-caps);
+		text-transform: uppercase;
+	}
+	h2:first-child {
+		padding-top: 0;
+	}
+	a {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap-min);
+		padding: 0 var(--enc-space-sm);
+		border: var(--enc-border-hairline) solid transparent;
+		border-radius: var(--enc-radius-sm);
+		color: var(--enc-color-text-primary);
+		font-size: var(--enc-font-size-phone-small);
+		text-decoration: none;
+	}
+	a :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-text-secondary);
+	}
+	/* R4B-18: one line, an ellipsis before it wraps. */
+	.tx {
+		flex: 1 1 auto;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	a:hover {
+		background: var(--enc-color-surface-pressed);
+	}
+	a[aria-current='page'] {
+		background: var(--enc-color-surface-pressed);
+		border-color: var(--enc-color-border-strong);
+	}
+	a[aria-current='page'] :global(svg) {
+		color: var(--enc-color-accent-add);
+	}
+</style>
