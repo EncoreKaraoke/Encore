@@ -115,7 +115,17 @@ class Client:
     #: because only the composition root knows the job's workflow and children. The slot stays counted
     #: until it returns, so a cancelled separation and the next job never run on top of each other.
     stop_job: Callable[[str], Awaitable[None]] | None = None
+    #: `(kind, id) -> error line or None`: loads an `aligner` or `asr` model now, for `worker:config` (B7).
+    #: Blocking, so it runs in a thread; None refuses every load.
+    load_model: Callable[[str, str], str | None] | None = None
+    #: Saves a boot-time setting (`host.overrides.write`) and ends the process for its supervisor to restart.
+    #: None refuses a device or threads change, which only a restart can take.
+    restart_with: Callable[[dict[str, str]], None] | None = None
+    #: The compute slots core set live (`worker:config`), None for the boot pick (`Config.concurrency`).
+    live_concurrency: int | None = None
     _socket: Socket | None = field(default=None, init=False)
+    #: `worker:config` answers in flight, held so they are not collected before they send.
+    _configuring: set[asyncio.Task[None]] = field(default_factory=set, init=False)
     _running: dict[str, asyncio.Task[None]] = field(default_factory=dict, init=False)
     #: Each running job's lane (`lane_of`), so a download and a separation are counted apart.
     _lanes: dict[str, str] = field(default_factory=dict, init=False)
@@ -276,7 +286,7 @@ class Client:
         return f.Hello(
             worker_id=self.config.worker_id,
             capabilities=tuple(sorted(self.capabilities)),
-            concurrency=self.config.concurrency,
+            concurrency=self._compute_slots(),
             version=self.config.version,
             backend=self.backend,
             device=self.device,
@@ -295,7 +305,10 @@ class Client:
     def _lane_sizes(self) -> dict[str, int]:
         """`concurrency` is the compute lane; the fetch lane is one more slot, as a download is network
         and ffmpeg and barely touches the cores a separation is using."""
-        return {FETCH_LANE: FETCH_SLOTS, COMPUTE_LANE: self.config.concurrency}
+        return {FETCH_LANE: FETCH_SLOTS, COMPUTE_LANE: self._compute_slots()}
+
+    def _compute_slots(self) -> int:
+        return self.live_concurrency or self.config.concurrency
 
     def _busy(self, lane: str) -> int:
         """Jobs in `lane` with a live task that is not just sending its result."""
@@ -358,8 +371,54 @@ class Client:
                 pass  # liveness needs no local state
             case f.Recheck():
                 self._start_lyrics_check()
+            case f.Configure():
+                # Off the frame loop: a model load can take minutes, and assignments must not queue behind it.
+                task = asyncio.create_task(self._on_config(frame))
+                self._configuring.add(task)
+                task.add_done_callback(self._configuring.discard)
             case _ as unreachable:
                 assert_never(unreachable)
+
+    async def _on_config(self, cfg: f.Configure) -> None:
+        """Apply a `worker:config` all or nothing and answer it (D-15 B7). Checked first, then models loaded,
+        then the slots changed, then, for a device or threads, the setting saved and the process ended."""
+        restart = {
+            key: value
+            for key, value, now in (
+                ("ENCORE_THREADS", str(cfg.threads) if cfg.threads else None, self.threads),
+                ("ENCORE_DEVICE", cfg.device, self.device),
+            )
+            if value is not None and value != (str(now) if now is not None else None)
+        }
+        error = self._config_refusal(cfg, restart)
+        if error is None and self.load_model is not None:
+            for kind, model in (("aligner", cfg.aligner), ("asr", cfg.asr_model)):
+                if model is not None and (error := await asyncio.to_thread(self.load_model, kind, model)):
+                    break
+        if error is not None:
+            self._note(f"refused a settings change from the core: {error}")
+            await self._send(f.ConfigAck(self.config.worker_id, cfg.config_id, ok=False, error=error))
+            return
+        if cfg.concurrency is not None:
+            self.live_concurrency = cfg.concurrency or None
+            self._note(f"compute slots now {self._compute_slots()}")
+        await self._send(
+            f.ConfigAck(self.config.worker_id, cfg.config_id, ok=True, restarting=True if restart else None)
+        )
+        await self.heartbeat()  # the slots core may offer changed
+        if restart and self.restart_with is not None:
+            self._note(f"restarting to take {', '.join(sorted(restart))}")
+            self.restart_with(restart)
+
+    def _config_refusal(self, cfg: f.Configure, restart: dict[str, str]) -> str | None:
+        """Why this change cannot be applied as asked, or None."""
+        if (cfg.aligner or cfg.asr_model) and self.load_model is None:
+            return "this worker cannot load models"
+        if restart and self.restart_with is None:
+            return "changing the device or threads needs a restart, which this worker cannot do itself"
+        if restart and self._running:
+            return f"{len(self._running)} job(s) are running; change the device or threads when it is idle"
+        return None
 
     async def _on_assign(self, assign: f.Assign) -> None:
         """Accept or refuse, then run it. The refusal reasons are the two a worker can know locally."""

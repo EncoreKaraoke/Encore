@@ -72,6 +72,7 @@ import { Crates } from './crates/repository';
 import { createSigner, type Signer } from './signed-token';
 import { RoomChecks } from './checks/service';
 import { SavedWorkers } from './jobs/saved-workers';
+import { liveConfigFor } from './jobs/model-settings';
 import { dailyNightSweep, recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
 import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
 import { SurpriseHolds } from './realtime/surprise';
@@ -629,6 +630,8 @@ export function getApp(): EncoreApp {
 		mediaStore: mediaStoreConfig,
 		// EFFECTIVE (global+room), so the room's downward-only quality ceiling actually reaches dispatch.
 		getSettings: () => app.settings.getEffective(app.activeRoomId),
+		// D-15 B7: the jobs-at-once count the admin set, sent again after each hello.
+		configFor: (workerId) => liveConfigFor({ settings: app.settings, savedWorkers }, workerId),
 		// Whose "no maker" a worker's arrival makes untrue: the queued turns, read at that moment.
 		queueEntries: () => state.entries,
 		currentEntryId: () => state.playback.currentEntryId ?? null,

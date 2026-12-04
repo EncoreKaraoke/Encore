@@ -1,0 +1,200 @@
+"""D-15 B7: `worker:config` applied all or nothing and answered with `worker:config-ack`, and the boot-time
+settings a restart takes."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+import pytest
+
+from encore_worker import __main__ as main
+from encore_worker.host import overrides
+from encore_worker.host.config import Config
+from encore_worker.protocol import frames as f
+from encore_worker.steps.align_steps import Adapters
+from tests.test_client import FakeSocket, Session, _until, assign, client
+
+
+def _config(**fields: object) -> dict[str, object]:
+    return {"type": "worker:config", "configId": "c1", **fields}
+
+
+def _ack(socket: FakeSocket) -> dict[str, object]:
+    return socket.first("worker:config-ack")
+
+
+def test_a_config_frame_parses_each_field_and_refuses_junk() -> None:
+    cfg = f.parse(
+        _config(concurrency=3, threads=8, device="cpu", aligner="HUBERT_ASR_LARGE", asrModel="small")
+    )
+    assert cfg == f.Configure(
+        "c1", concurrency=3, threads=8, device="cpu", aligner="HUBERT_ASR_LARGE", asr_model="small"
+    )
+    for bad in (
+        {"concurrency": -1},
+        {"concurrency": True},
+        {"threads": 500},
+        {"device": ""},
+        {"configId": None},
+    ):
+        with pytest.raises(f.ProtocolError):
+            f.parse({**_config(), **bad})
+
+
+def test_an_ack_omits_what_it_does_not_say() -> None:
+    assert f.ConfigAck("w1", "c1", ok=True).to_wire() == {
+        "type": "worker:config-ack",
+        "workerId": "w1",
+        "configId": "c1",
+        "ok": True,
+    }
+
+
+async def test_a_concurrency_change_is_applied_live_and_acked() -> None:
+    socket = FakeSocket([_config(concurrency=3)])
+    c = client(socket)
+    async with Session(c, socket):
+        await _until(lambda: "worker:config-ack" in socket.types())
+    assert _ack(socket) == {
+        "type": "worker:config-ack",
+        "workerId": c.config.worker_id,
+        "configId": "c1",
+        "ok": True,
+    }
+    assert c.live_concurrency == 3 and c._lane_sizes()["compute"] == 3
+    # A heartbeat after the ack says the new free slots at once.
+    kinds = socket.types()
+    assert "worker:heartbeat" in kinds[kinds.index("worker:config-ack") :]
+
+
+async def test_concurrency_zero_goes_back_to_the_boot_pick() -> None:
+    socket = FakeSocket(
+        [_config(concurrency=4), {"type": "worker:config", "configId": "c2", "concurrency": 0}]
+    )
+    c = client(socket)
+    async with Session(c, socket):
+        await _until(lambda: socket.types().count("worker:config-ack") == 2)
+    assert c.live_concurrency is None and c._lane_sizes()["compute"] == c.config.concurrency
+
+
+async def test_a_model_that_will_not_load_is_refused_with_its_line_and_nothing_changes() -> None:
+    socket = FakeSocket([_config(concurrency=5, aligner="HUBERT_ASR_XLARGE")])
+    c = client(socket)
+    asked: list[tuple[str, str]] = []
+
+    def load(kind: str, model: str) -> str | None:
+        asked.append((kind, model))
+        return "OSError: no space left on device"
+
+    c.load_model = load
+    async with Session(c, socket):
+        await _until(lambda: "worker:config-ack" in socket.types())
+    assert _ack(socket)["ok"] is False
+    assert _ack(socket)["error"] == "OSError: no space left on device"
+    assert asked == [("aligner", "HUBERT_ASR_XLARGE")]
+    assert c.live_concurrency is None, "a refused change applies none of its fields"
+
+
+async def test_a_worker_that_cannot_load_models_refuses_a_model_change() -> None:
+    socket = FakeSocket([_config(asrModel="small")])
+    c = client(socket)
+    async with Session(c, socket):
+        await _until(lambda: "worker:config-ack" in socket.types())
+    assert _ack(socket)["error"] == "this worker cannot load models"
+
+
+async def test_a_device_change_saves_it_acks_restarting_and_restarts() -> None:
+    socket = FakeSocket([_config(device="cpu", threads=6)])
+    c = client(socket)
+    c.device, c.threads = "cuda", 12
+    saved: list[dict[str, str]] = []
+    c.restart_with = saved.append
+    async with Session(c, socket):
+        await _until(lambda: bool(saved))
+    assert _ack(socket)["restarting"] is True and _ack(socket)["ok"] is True
+    assert saved == [{"ENCORE_DEVICE": "cpu", "ENCORE_THREADS": "6"}]
+
+
+async def test_an_unchanged_device_needs_no_restart() -> None:
+    socket = FakeSocket([_config(device="cuda", threads=12)])
+    c = client(socket)
+    c.device, c.threads = "cuda", 12
+    saved: list[dict[str, str]] = []
+    c.restart_with = saved.append
+    async with Session(c, socket):
+        await _until(lambda: "worker:config-ack" in socket.types())
+    assert "restarting" not in _ack(socket) and saved == []
+
+
+async def test_a_restart_is_refused_while_a_job_runs_or_when_the_worker_cannot_restart() -> None:
+    socket = FakeSocket([_config(device="cpu")])
+    c = client(socket)
+    async with Session(c, socket):
+        await _until(lambda: "worker:config-ack" in socket.types())
+    assert "restart" in str(_ack(socket)["error"])
+
+    gate = asyncio.Event()
+
+    async def slow(a: f.Assign) -> f.Complete:
+        await gate.wait()
+        return f.Complete(worker_id=c2.config.worker_id, job_id=a.job_id, media_uri="media/m1.mp3")
+
+    socket2 = FakeSocket([assign("j1"), _config(device="cpu")])
+    c2 = client(socket2, run_job=slow)
+    c2.restart_with = lambda _u: None
+    async with Session(c2, socket2):
+        await _until(lambda: "worker:config-ack" in socket2.types())
+        gate.set()
+    assert "job(s) are running" in str(_ack(socket2)["error"])
+
+
+def test_saved_boot_settings_fill_only_what_the_environment_leaves_unset(tmp_path: Path) -> None:
+    env = {"XDG_CACHE_HOME": str(tmp_path)}
+    assert overrides.read(env) == {}
+    overrides.write(env, {"ENCORE_DEVICE": "cpu", "ENCORE_THREADS": "6", "PATH": "/evil"})
+    assert overrides.read(env) == {"ENCORE_DEVICE": "cpu", "ENCORE_THREADS": "6"}
+    merged = overrides.environment({**env, "ENCORE_THREADS": "4"})
+    assert (merged["ENCORE_DEVICE"], merged["ENCORE_THREADS"]) == ("cpu", "4"), "set by hand wins"
+    assert "PATH" not in merged or merged.get("PATH") != "/evil"
+    (tmp_path / "encore-worker" / "config-overrides.json").write_text("not json")
+    assert overrides.read(env) == {}
+
+
+class _Warmable:
+    def __init__(self, fail: Exception | None = None) -> None:
+        self.fail = fail
+        self.warmed: list[str] = []
+
+    def warm(self) -> None:
+        if self.fail:
+            raise self.fail
+
+
+class _Aligner:
+    def __init__(self) -> None:
+        self.loaded: list[str] = []
+
+    def with_english(self, model: str) -> _Warmable:
+        self.loaded.append(model)
+        return _Warmable()
+
+
+def test_load_model_loads_a_calibrated_bundle_or_says_why_not() -> None:
+    aligner = _Aligner()
+    adapters = Adapters(aligner=aligner)  # type: ignore[arg-type]
+    assert main.load_model(adapters, Config(), "aligner", "HUBERT_ASR_XLARGE") is None
+    assert aligner.loaded == ["HUBERT_ASR_XLARGE"]
+    assert "calibration" in str(main.load_model(adapters, Config(), "aligner", "NOT_A_BUNDLE"))
+    pinned = Config(align_model="WAV2VEC2_ASR_BASE_960H")
+    assert "by hand" in str(main.load_model(adapters, pinned, "aligner", "HUBERT_ASR_XLARGE"))
+    assert main.load_model(Adapters(), Config(), "aligner", "HUBERT_ASR_LARGE") == "this worker cannot align"
+
+
+def test_load_model_warms_the_checkpoint_and_returns_its_failure_as_one_line() -> None:
+    good = Adapters(transcriber_for=lambda _m: _Warmable())  # type: ignore[arg-type,return-value]
+    assert main.load_model(good, Config(), "asr", "small") is None
+    bad = Adapters(transcriber_for=lambda _m: _Warmable(RuntimeError("no space\nleft")))  # type: ignore[arg-type,return-value]
+    assert main.load_model(bad, Config(), "asr", "small") == "RuntimeError: no space left"
+    assert "not a whisper checkpoint" in str(main.load_model(good, Config(), "asr", "huge"))
+    assert main.load_model(Adapters(), Config(), "asr", "small") == "this worker cannot transcribe"

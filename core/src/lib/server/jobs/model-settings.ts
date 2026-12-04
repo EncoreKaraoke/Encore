@@ -1,8 +1,9 @@
 // The model profile and per-worker overrides (D-15 B2, B3) behind `/api/admin/profile` and
 // `/api/admin/workers/{id}/settings`. The routes only parse and answer; this decides. See docs/SERVER.md#the-model-profile.
 //
-// shortcut: a save that changes a model does not yet ask the worker to load it (B7 `worker:config`). Overrides and
-// `does` are stored and served; routing reads them from ENC-API-083 (B6).
+// A save that changes a connected worker's jobs at once, aligner or speech-to-text model asks it first (B7
+// `worker:config`), and is not saved when it refuses. Overrides and `does` are stored and served; routing reads them
+// from ENC-API-083 (B6).
 import {
 	PROFILE_JOBS,
 	effectiveProfile,
@@ -15,24 +16,47 @@ import {
 	type ModelProfile,
 	type ProfileUsage,
 	type ProfileView,
+	type WorkerConfig,
 	type WorkerSettings
 } from '../../contract';
 import type { SettingsRepository } from '../state/settings-repository';
 import type { WorkerSession } from './registry';
 import { storedSettings, workerDoes, type SavedHello, type SavedModels, type SavedWorkers } from './saved-workers';
 import { unreportedAlign, unreportedStems } from './model-offers';
+import { CONFIG_TIMEOUT_MS, MODEL_LOAD_TIMEOUT_MS, type ConfigAnswer } from './worker-hub';
 
 export interface ModelSettingsDeps {
 	settings: Pick<SettingsRepository, 'getProfile' | 'setProfile'>;
 	savedWorkers: Pick<SavedWorkers, 'all' | 'get' | 'settings' | 'setSettings'>;
 	workers: { get(id: string): WorkerSession | null; list(): WorkerSession[] };
+	/** `WorkerHub.configure`. Absent, nothing is asked first (a test of the storage alone). */
+	configure?: (workerId: string, change: WorkerConfig, timeoutMs: number) => Promise<ConfigAnswer>;
 }
 
-/** A refusal: `field` is the path the admin sent that could not be saved. */
+/** The deps off the app the routes hold; a `workerHub` makes each save ask its workers first. */
+export function depsOf(app: {
+	settings: ModelSettingsDeps['settings'];
+	savedWorkers: ModelSettingsDeps['savedWorkers'];
+	workers: ModelSettingsDeps['workers'];
+	workerHub?: { configure: NonNullable<ModelSettingsDeps['configure']> };
+}): ModelSettingsDeps {
+	const hub = app.workerHub;
+	return {
+		settings: app.settings,
+		savedWorkers: app.savedWorkers,
+		workers: app.workers,
+		...(hub ? { configure: (workerId, change, timeoutMs) => hub.configure(workerId, change, timeoutMs) } : {})
+	};
+}
+
+/** A refusal: `field` is the path the admin sent that could not be saved; `error` the worker's own line, and
+ *  `workerId` which worker said it, when a worker refused. */
 export interface Refusal {
 	status: 400 | 404 | 422;
 	code: 'bad_request' | 'not_found' | 'model_missing';
 	field?: string;
+	error?: string;
+	workerId?: string;
 }
 
 const JOB_TYPES: readonly JobType[] = ['fetch', 'stems', 'align'];
@@ -56,9 +80,74 @@ export function profileView(d: ModelSettingsDeps): ProfileView {
 	return { profile, usage };
 }
 
-/** `PUT /api/admin/profile`: a partial patch. Every field must land as sent, and a changed stems pick must be one a
- *  connected worker reported. Nothing is saved on a refusal. */
-export function putProfile(d: ModelSettingsDeps, patch: unknown): { profile: ModelProfile } | Refusal {
+/** One worker's own settings as stored, against `profile`. */
+function overridesOf(row: { settings: string }, profile: ModelProfile): ModelOverrides {
+	return normalizeOverrides(storedSettings(row.settings).overrides, profile);
+}
+
+/** The live settings a worker's effective profile sets on it, sent after its hello (`WorkerHub` `configFor`): its jobs
+ *  at once, or none for its own boot pick. */
+export function liveConfigFor(
+	d: Pick<ModelSettingsDeps, 'settings' | 'savedWorkers'>,
+	workerId: string
+): WorkerConfig | null {
+	const profile = d.settings.getProfile();
+	const row = d.savedWorkers.get(workerId);
+	const concurrency = effectiveProfile(profile, row ? overridesOf(row, profile) : {}).stems.concurrency;
+	return concurrency > 0 ? { concurrency } : null;
+}
+
+/** What `worker:config` a move from `before` to `after` asks of a worker, or null: its jobs at once, and a model to
+ *  load only where its catalogue lists it (a worker that does not run it is not asked). */
+function changeFor(before: ModelProfile, after: ModelProfile, models: SavedModels): WorkerConfig | null {
+	const change: WorkerConfig = {};
+	if (before.stems.concurrency !== after.stems.concurrency) change.concurrency = after.stems.concurrency;
+	if (before.align.aligner !== after.align.aligner && models.aligners.includes(after.align.aligner))
+		change.aligner = after.align.aligner;
+	if (before.align.asrModel !== after.align.asrModel && models.asr.includes(after.align.asrModel))
+		change.asrModel = after.align.asrModel;
+	return Object.keys(change).length ? change : null;
+}
+
+interface Ask {
+	workerId: string;
+	before: ModelProfile;
+	change: WorkerConfig;
+}
+
+/**
+ * Ask each connected worker its change at once and wait for every answer (B7). Any refusal refuses the save, and the
+ * workers that already took a new jobs-at-once count are put back. A model load is #1947 AC 3's `422 model_missing`
+ * with the worker's line; any other refusal is `422 bad_request` naming `stems.concurrency`.
+ */
+async function confirm(d: ModelSettingsDeps, asks: Ask[]): Promise<Refusal | null> {
+	if (!d.configure || !asks.length) return null;
+	const configure = d.configure;
+	const answers = await Promise.all(
+		asks.map(({ workerId, change }) =>
+			configure(workerId, change, change.aligner || change.asrModel ? MODEL_LOAD_TIMEOUT_MS : CONFIG_TIMEOUT_MS)
+		)
+	);
+	const failed = answers.findIndex((a) => !a.ok);
+	if (failed < 0) return null;
+	asks.forEach((ask, i) => {
+		if (answers[i]?.ok && ask.change.concurrency !== undefined)
+			void configure(ask.workerId, { concurrency: ask.before.stems.concurrency }, CONFIG_TIMEOUT_MS);
+	});
+	const { workerId, change } = asks[failed]!;
+	const model = change.aligner ? 'align.aligner' : change.asrModel ? 'align.asrModel' : null;
+	return {
+		status: 422,
+		code: model ? 'model_missing' : 'bad_request',
+		field: model ?? 'stems.concurrency',
+		error: answers[failed]!.error ?? 'the worker refused it',
+		workerId
+	};
+}
+
+/** `PUT /api/admin/profile`: a partial patch. Every field must land as sent, a changed model must be one a
+ *  connected worker reported, and every connected worker it changes must take it. Nothing is saved on a refusal. */
+export async function putProfile(d: ModelSettingsDeps, patch: unknown): Promise<{ profile: ModelProfile } | Refusal> {
 	if (!isObject(patch)) return { status: 400, code: 'bad_request' };
 	const current = d.settings.getProfile();
 	const merged: Record<string, unknown> = { ...current, ...patch };
@@ -77,6 +166,16 @@ export function putProfile(d: ModelSettingsDeps, patch: unknown): { profile: Mod
 			live.map((w) => w.capabilities)
 		) ?? unreportedAlign(current.align, next.align, live.map(catalogueIds));
 	if (missing) return { status: 422, code: 'model_missing', field: missing };
+
+	const asks = live.flatMap((w): Ask[] => {
+		const row = d.savedWorkers.get(w.workerId);
+		const own = row ? overridesOf(row, current) : {};
+		const before = effectiveProfile(current, own);
+		const change = changeFor(before, effectiveProfile(next, own), catalogueIds(w));
+		return change ? [{ workerId: w.workerId, before, change }] : [];
+	});
+	const refused = await confirm(d, asks);
+	if (refused) return refused;
 	return { profile: d.settings.setProfile(next) };
 }
 
@@ -121,11 +220,23 @@ export function workerSettings(d: ModelSettingsDeps, workerId: string): WorkerSe
 	};
 }
 
+/** Ask a connected worker to take its move from `before` to `after` (B7); an offline one takes it after its hello. */
+function confirmOne(d: ModelSettingsDeps, workerId: string, before: ModelProfile, after: ModelProfile) {
+	const live = d.workers.get(workerId);
+	const change = live ? changeFor(before, after, catalogueIds(live)) : null;
+	return confirm(d, change ? [{ workerId, before, change }] : []);
+}
+
 /**
  * `PUT /api/admin/workers/{id}/settings` `{ stems?, align?, fetch?, does? }`: a partial patch over its overrides. A
- * field set to the profile's value stops being an override. A changed stems pick must be one THIS worker reported.
+ * field set to the profile's value stops being an override. A changed model must be one THIS worker reported, and a
+ * connected worker must take the change.
  */
-export function putWorkerSettings(d: ModelSettingsDeps, workerId: string, patch: unknown): WorkerSettings | Refusal {
+export async function putWorkerSettings(
+	d: ModelSettingsDeps,
+	workerId: string,
+	patch: unknown
+): Promise<WorkerSettings | Refusal> {
 	const row = d.savedWorkers.get(workerId);
 	if (!row) return { status: 404, code: 'not_found' };
 	if (!isObject(patch)) return { status: 400, code: 'bad_request' };
@@ -158,25 +269,46 @@ export function putWorkerSettings(d: ModelSettingsDeps, workerId: string, patch:
 			off = on ? off.filter((t) => t !== type) : [...new Set([...off, type as JobType])];
 		}
 	}
+	const refused = await confirmOne(d, workerId, before, after);
+	if (refused) return refused;
 	d.savedWorkers.setSettings(workerId, { overrides: normalizeOverrides(raw, profile), off });
 	return workerSettings(d, workerId)!;
 }
 
 /** `DELETE …/settings/{jobType}.{field}`: Reset, so the worker runs the profile's value for that field again. */
-export function resetWorkerField(d: ModelSettingsDeps, workerId: string, key: string): WorkerSettings | Refusal {
+export async function resetWorkerField(
+	d: ModelSettingsDeps,
+	workerId: string,
+	key: string
+): Promise<WorkerSettings | Refusal> {
 	const row = d.savedWorkers.get(workerId);
 	if (!row) return { status: 404, code: 'not_found' };
 	const target = overrideField(key);
 	if (!target) return { status: 400, code: 'bad_request', field: key };
+	const profile = d.settings.getProfile();
 	const stored = storedSettings(row.settings);
 	const group = { ...stored.overrides[target.job] } as Record<string, unknown>;
 	delete group[target.field];
-	const overrides: ModelOverrides = { ...stored.overrides, [target.job]: group };
-	d.savedWorkers.setSettings(workerId, {
-		overrides: normalizeOverrides(overrides, d.settings.getProfile()),
-		off: stored.off
-	});
+	const overrides = normalizeOverrides({ ...stored.overrides, [target.job]: group }, profile);
+	const refused = await confirmOne(
+		d,
+		workerId,
+		effectiveProfile(profile, normalizeOverrides(stored.overrides, profile)),
+		effectiveProfile(profile, overrides)
+	);
+	if (refused) return refused;
+	d.savedWorkers.setSettings(workerId, { overrides, off: stored.off });
 	return workerSettings(d, workerId)!;
 }
 
 export const isRefusal = (r: object): r is Refusal => 'code' in r && 'status' in r;
+
+/** Refusal `detail`: the field, and the worker's line and id when a worker refused. */
+export function refusalDetail(r: Refusal): Record<string, string> | undefined {
+	const detail = {
+		...(r.field ? { field: r.field } : {}),
+		...(r.error ? { error: r.error } : {}),
+		...(r.workerId ? { workerId: r.workerId } : {})
+	};
+	return Object.keys(detail).length ? detail : undefined;
+}

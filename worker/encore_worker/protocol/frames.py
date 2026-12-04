@@ -24,6 +24,7 @@ FAILED: Final = "job:failed"
 CLAIM: Final = "job:claim"
 CATALOGUE: Final = "worker:catalogue"
 WARNINGS: Final = "worker:warnings"
+CONFIG_ACK: Final = "worker:config-ack"
 
 # ── core -> worker ────────────────────────────────────────────────────────────────────────────────
 WELCOME: Final = "worker:welcome"
@@ -33,6 +34,7 @@ REVOKED: Final = "job:revoked"
 CLAIM_ACK: Final = "job:claim-ack"
 PING: Final = "ping"
 RECHECK: Final = "worker:recheck"
+CONFIG: Final = "worker:config"
 
 
 class ProtocolError(ValueError):
@@ -247,6 +249,29 @@ class Warnings:
 
 
 @dataclass(frozen=True, slots=True)
+class ConfigAck:
+    """The answer to `Configure` (D-15 B7): applied (`ok`), or the one line saying why not, which core shows
+    the admin and rolls the change back on. `restarting` says the worker exits to take it, and comes back."""
+
+    TYPE: ClassVar[str] = CONFIG_ACK
+    worker_id: str
+    config_id: str
+    ok: bool
+    error: str | None = None
+    restarting: bool | None = None
+
+    def to_wire(self) -> dict[str, object]:
+        return _wire(
+            CONFIG_ACK,
+            workerId=self.worker_id,
+            configId=self.config_id,
+            ok=self.ok,
+            error=self.error,
+            restarting=self.restarting,
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class Heartbeat:
     TYPE: ClassVar[str] = HEARTBEAT
     worker_id: str
@@ -410,7 +435,18 @@ class Claim:
 
 
 ToCore = (
-    Hello | Catalogue | Warnings | Heartbeat | Accept | Reject | Progress | State | Complete | Failed | Claim
+    Hello
+    | Catalogue
+    | Warnings
+    | ConfigAck
+    | Heartbeat
+    | Accept
+    | Reject
+    | Progress
+    | State
+    | Complete
+    | Failed
+    | Claim
 )
 
 
@@ -561,7 +597,49 @@ class Recheck:
         return Recheck()
 
 
-FromCore = Welcome | Assign | Cancel | Revoked | ClaimAck | Ping | Recheck
+@dataclass(frozen=True, slots=True)
+class Configure:
+    """`worker:config` (D-15 B7): change this box's settings live, each field optional. `concurrency` 0 is
+    "back to my own boot pick"; `aligner` and `asr_model` ask it to load that model now, so a bad pick fails
+    at save time."""
+
+    TYPE: ClassVar[str] = CONFIG
+    config_id: str
+    concurrency: int | None = None
+    threads: int | None = None
+    device: str | None = None
+    aligner: str | None = None
+    asr_model: str | None = None
+
+    @staticmethod
+    def parse(raw: dict[str, Any]) -> Configure:
+        def count(key: str) -> int | None:
+            got = raw.get(key)
+            if got is None:
+                return None
+            if not isinstance(got, int) or isinstance(got, bool) or not 0 <= got <= 64:
+                _fail(raw, f"field {key!r} must be a count 0-64")
+            return got
+
+        def name(key: str) -> str | None:
+            got = raw.get(key)
+            if got is None:
+                return None
+            if not isinstance(got, str) or not got.strip():
+                _fail(raw, f"field {key!r} must be a non-empty string")
+            return got.strip()
+
+        return Configure(
+            config_id=_require(raw, "configId", str),
+            concurrency=count("concurrency"),
+            threads=count("threads"),
+            device=name("device"),
+            aligner=name("aligner"),
+            asr_model=name("asrModel"),
+        )
+
+
+FromCore = Welcome | Assign | Cancel | Revoked | ClaimAck | Ping | Recheck | Configure
 
 #: Inbound dispatch. A dict rather than a chain of ifs so `parse` cannot grow a branch that forgets to
 #: return, and so `test_frames.py` can assert this table covers exactly the FromCore union.
@@ -573,6 +651,7 @@ _PARSERS: Final[dict[str, Any]] = {
     CLAIM_ACK: ClaimAck.parse,
     PING: Ping.parse,
     RECHECK: Recheck.parse,
+    CONFIG: Configure.parse,
 }
 
 
