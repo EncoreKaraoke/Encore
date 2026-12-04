@@ -339,16 +339,11 @@ test('a dead file: the TV says whose song it was at once, and Theo keeps his spo
 		expect((await seen(r.tv)).cardTheo?.frames ?? 0, 'frames of "Now singing · Theo" for a dead file').toBe(0);
 		// Nor of "You're up" on his phone: the TV never started it (#1078).
 		expect((await seen(r.theo)).youreUp?.frames ?? 0, 'frames of "You\'re up" for a dead file').toBe(0);
-		// Try again plays it next; the file is still dead, so it fails again. Two retries spent (MAX_RETRIES, D-11), and
+		// Try again plays it next; the file is still dead, so it fails again. Two plays (MAX_RETRIES 1, DL-BLD-69), and
 		// now only Pick another is left.
 		await tryAgain(world, r, theoId);
 		await expect(r.tv.locator(SEL.stateError)).toContainText("Theo's song wouldn't play", { timeout: 12_000 });
 		await expect.poll(async () => (await theoEntry(world.baseURL))?.retries).toBe(1);
-		// Ana's song was cut short, so the room is idle: the second Try again starts his song at once, and the dead
-		// file fails at once, so no read ever sees the turn `queued` in between.
-		await expect(r.theo.getByTestId('song-didnt-play')).toBeVisible();
-		await r.theo.getByTestId('didnt-play-retry').click();
-		await expect.poll(async () => (await theoEntry(world.baseURL))?.retries).toBe(2);
 		await expect.poll(async () => (await theoEntry(world.baseURL))?.status).toBe('picking');
 		await expect(r.tv.locator(SEL.stateError)).toContainText("Theo's song wouldn't play", { timeout: 12_000 });
 		const sheet = r.theo.getByTestId('song-didnt-play');

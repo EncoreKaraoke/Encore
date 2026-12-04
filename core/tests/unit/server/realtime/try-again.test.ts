@@ -100,16 +100,20 @@ test('Try again in an idle room starts the song at once', () => {
 	expect(state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: true });
 });
 
-test('turn.retry is refused once retries reaches 2; Pick another is still offered', () => {
-	expect(MAX_RETRIES).toBe(2);
+test('DL-BLD-69: two plays; turn.retry is refused once retries reaches 1; Pick another is still offered', () => {
+	expect(MAX_RETRIES).toBe(1);
 	const { state, deps } = room(['theo', 'ana']);
-	failAndRetry(state, deps, 1);
-	expect(byId(state, 'theo')).toMatchObject({ status: 'picking', retries: 1 });
+	// The first try fails: one Try this one again is offered.
+	handleTelemetry({ entryId: 'theo', positionSec: 0, failed: true }, deps);
+	expect(byId(state, 'theo')).toMatchObject({ status: 'picking' });
+	expect(byId(state, 'theo').retries ?? 0).toBe(0);
 	expect(canRetry(byId(state, 'theo'))).toBe(true);
+	expect(legacyCanRetry(legacyEntry(byId(state, 'theo')))).toBe(true);
+	// The second play fails too: that was the last.
 	send(deps, { op: 'turn.retry', id: 'theo' });
 	handleTelemetry({ entryId: 'ana', positionSec: 100, ended: true }, deps);
 	handleTelemetry({ entryId: 'theo', positionSec: 0, failed: true }, deps);
-	expect(byId(state, 'theo')).toMatchObject({ status: 'picking', retries: 2 });
+	expect(byId(state, 'theo')).toMatchObject({ status: 'picking', retries: 1 });
 	expect(canRetry(byId(state, 'theo'))).toBe(false);
 	// The old screens read the same answer off the shim.
 	expect(legacyCanRetry(legacyEntry(byId(state, 'theo')))).toBe(false);
@@ -204,13 +208,13 @@ test('Try again passes the singer’s own turn ahead of whoever is On deck: it m
 
 test('Pick another with the SAME song spends a retry: it is a Try again, under the same limit', () => {
 	const { state, deps } = room(['maya', 'theo', 'ana']);
-	// Maya sings; Theo's turn is picking, one retry spent.
+	// Maya sings; Theo's turn is picking, its first try failed.
 	state.hydrate(
-		state.entries.map((e) => (e.id === 'theo' ? { ...e, status: 'picking' as const, retries: 1 } : e)),
+		state.entries.map((e) => (e.id === 'theo' ? { ...e, status: 'picking' as const, retries: 0 } : e)),
 		state.playback
 	);
 	send(deps, { op: 'line.swap', id: 'theo', mediaId: 'm1', keyShift: 0 });
-	expect(byId(state, 'theo')).toMatchObject({ status: 'queued', retries: 2 });
+	expect(byId(state, 'theo')).toMatchObject({ status: 'queued', retries: 1 });
 	// It fails again: now at the limit, the same song again is refused, and a different one is a new chance.
 	state.hydrate(
 		state.entries.map((e) => (e.id === 'theo' ? { ...e, status: 'picking' as const } : e)),

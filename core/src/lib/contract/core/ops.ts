@@ -71,9 +71,9 @@ export function clearReady(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 	return entries.map((e) => (e.id === op.id && e.ready ? { ...e, ready: false } : e));
 }
 
-/** A turn that has spent this many `turn.retry` gets no Try again: only another song. SHARED so the phone offers
- *  exactly what the hub accepts. */
-export const MAX_RETRIES = 2;
+/** A turn that has spent this many `turn.retry` gets no Try again: only another song. Two plays, the first try plus
+ *  one "Try this one again" (DL-BLD-69). SHARED so the phone offers exactly what the hub accepts. */
+export const MAX_RETRIES = 1;
 
 /** Can the singer Try again on this turn? Only a `picking` one, and only until it has spent `MAX_RETRIES`. */
 export function canRetry(e: Pick<QueueEntry, 'status' | 'retries'>): boolean {
