@@ -5,7 +5,8 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp, roomSyncOf } from '$lib/server/app';
 import { apiError, joinedSingerId } from '$lib/server/host-gate';
-import { apiOk } from '$lib/server/http/api';
+import { apiFail, apiOk } from '$lib/server/http/api';
+import { AddressBucket } from '$lib/server/people/accounts';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 import { DEFAULT_ROOM_SETTINGS, type RoomSettings as StoredRoomSettings } from '$lib/contract/core/settings';
@@ -19,6 +20,17 @@ const OLD_SCREEN_KEYS = Object.keys(DEFAULT_ROOM_SETTINGS).filter(
 	(k) => !(k in WRITABLE) && k !== 'queueOrder' && !D44_COLUMNS.includes(k)
 );
 
+// D-44: each phone's settings writes, 60 at once and one back a second, far above a person moving sliders, so one
+// phone can't flood the room's TV with deltas (429 rate_limited with Retry-After). One bucket per app.
+const SETTINGS_WRITE_BURST = 60;
+const SETTINGS_WRITE_REFILL_MS = 1_000;
+const buckets = new WeakMap<object, AddressBucket>();
+function writesOf(app: object): AddressBucket {
+	let b = buckets.get(app);
+	if (!b) buckets.set(app, (b = new AddressBucket(SETTINGS_WRITE_BURST, SETTINGS_WRITE_REFILL_MS)));
+	return b;
+}
+
 export const GET: RequestHandler = async ({ cookies }) => {
 	const app = getApp();
 	if (!joinedSingerId(cookies)) return apiError(401, 'not_joined');
@@ -29,6 +41,9 @@ export const PUT: RequestHandler = async ({ request, cookies }) => {
 	const app = getApp();
 	const singerId = joinedSingerId(cookies);
 	if (!singerId) return apiError(401, 'not_joined');
+	const writes = writesOf(app);
+	if (!writes.take(singerId, app.now()))
+		return apiFail(429, 'rate_limited', true, { 'Retry-After': String(writes.retryAfter(singerId, app.now())) });
 	const { patch } = await readJsonBody(request);
 	if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return apiError(400, 'bad_request');
 	const keys = Object.keys(patch);
