@@ -85,6 +85,21 @@ CREATE TABLE `jobs` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `jobs_live_media_type_idx` ON `jobs` (`media_id`,`job_type`) WHERE "jobs"."status" NOT IN ('failed', 'canceled');--> statement-breakpoint
+CREATE TABLE `lyrics_reports` (
+	`id` text PRIMARY KEY NOT NULL,
+	`media_id` text NOT NULL,
+	`by_singer_id` text NOT NULL,
+	`by_person_id` text,
+	`kind` text NOT NULL,
+	`note` text,
+	`created_at` integer NOT NULL,
+	`closed_at` integer,
+	`closed_by` text,
+	`closed_reason` text
+);
+--> statement-breakpoint
+CREATE INDEX `lyrics_reports_created_idx` ON `lyrics_reports` (`created_at`);--> statement-breakpoint
+CREATE UNIQUE INDEX `lyrics_reports_open_idx` ON `lyrics_reports` (`media_id`,`by_singer_id`) WHERE "lyrics_reports"."closed_at" IS NULL;--> statement-breakpoint
 CREATE TABLE `media` (
 	`id` text PRIMARY KEY NOT NULL,
 	`source` text NOT NULL,

@@ -492,3 +492,28 @@ export const plays = sqliteTable(
 		uniqEntry: uniqueIndex('plays_entry_idx').on(t.entryId)
 	})
 );
+
+// A guest's "this song's lyrics are wrong" (D-29). Admin reads and closes them; fixing lyrics stays admin-only.
+export const lyricsReports = sqliteTable(
+	'lyrics_reports',
+	{
+		id: text('id').primaryKey(),
+		mediaId: text('media_id').notNull(),
+		bySingerId: text('by_singer_id').notNull(),
+		// The kept person, so one person's open report holds across their nights; NULL for a guest.
+		byPersonId: text('by_person_id'),
+		kind: text('kind', { enum: ['timing', 'words', 'wrong-song', 'other'] }).notNull(),
+		note: text('note'),
+		createdAt: integer('created_at').notNull(),
+		closedAt: integer('closed_at'),
+		closedBy: text('closed_by'),
+		closedReason: text('closed_reason', { enum: ['fixed', 'not-a-problem'] })
+	},
+	(t) => ({
+		byCreated: index('lyrics_reports_created_idx').on(t.createdAt),
+		// One OPEN report per singer per song, held by the DB too; the kept-person check is the repository's.
+		openPerSinger: uniqueIndex('lyrics_reports_open_idx')
+			.on(t.mediaId, t.bySingerId)
+			.where(sql`${t.closedAt} IS NULL`)
+	})
+);

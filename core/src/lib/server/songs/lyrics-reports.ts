@@ -1,0 +1,90 @@
+// Guests' lyrics problem reports (D-29): one open report per person per song; the admin lists and closes them.
+import { and, desc, eq, isNull, or } from 'drizzle-orm';
+import type { DB } from '../db/index';
+import { lyricsReports, media, singers } from '../db/schema';
+import { ulid, type LyricsReportKind, type LyricsReportRow } from '../../contract';
+
+export const LYRICS_REPORT_KINDS: readonly LyricsReportKind[] = ['timing', 'words', 'wrong-song', 'other'];
+export const NOTE_MAX = 140;
+
+export interface Reporter {
+	singerId: string;
+	personId?: string | null;
+}
+
+export class LyricsReports {
+	#db: DB;
+	constructor(db: DB) {
+		this.#db = db;
+	}
+
+	/** 'duplicate' while this person (or this singer, for a guest) already has an open report on the song. */
+	open(mediaId: string, by: Reporter, kind: LyricsReportKind, note: string | null, now: number): 'ok' | 'duplicate' {
+		const mine = by.personId
+			? or(eq(lyricsReports.bySingerId, by.singerId), eq(lyricsReports.byPersonId, by.personId))
+			: eq(lyricsReports.bySingerId, by.singerId);
+		return this.#db.transaction((tx) => {
+			const open = tx
+				.select({ id: lyricsReports.id })
+				.from(lyricsReports)
+				.where(and(eq(lyricsReports.mediaId, mediaId), isNull(lyricsReports.closedAt), mine))
+				.get();
+			if (open) return 'duplicate';
+			tx.insert(lyricsReports)
+				.values({
+					id: ulid(now),
+					mediaId,
+					bySingerId: by.singerId,
+					byPersonId: by.personId ?? null,
+					kind,
+					note,
+					createdAt: now
+				})
+				.run();
+			return 'ok';
+		});
+	}
+
+	/** A-11's inbox: open reports, newest first. */
+	listOpen(): LyricsReportRow[] {
+		return this.#db
+			.select({
+				id: lyricsReports.id,
+				mediaId: lyricsReports.mediaId,
+				title: media.title,
+				kind: lyricsReports.kind,
+				note: lyricsReports.note,
+				singerId: lyricsReports.bySingerId,
+				personId: lyricsReports.byPersonId,
+				name: singers.displayName,
+				createdAt: lyricsReports.createdAt
+			})
+			.from(lyricsReports)
+			.leftJoin(media, eq(media.id, lyricsReports.mediaId))
+			.leftJoin(singers, eq(singers.id, lyricsReports.bySingerId))
+			.where(isNull(lyricsReports.closedAt))
+			.orderBy(desc(lyricsReports.createdAt), desc(lyricsReports.id))
+			.all()
+			.map((r) => ({
+				id: r.id,
+				mediaId: r.mediaId,
+				// A song deleted since the report keeps its row readable.
+				title: r.title ?? '',
+				kind: r.kind,
+				...(r.note ? { note: r.note } : {}),
+				by: { singerId: r.singerId, ...(r.personId ? { personId: r.personId } : {}), name: r.name ?? '' },
+				at: new Date(r.createdAt).toISOString()
+			}));
+	}
+
+	/** 'not_found' when there is no such report or it is already closed. */
+	close(id: string, reason: 'fixed' | 'not-a-problem', by: string, now: number): 'ok' | 'not_found' {
+		const closed = this.#db
+			.update(lyricsReports)
+			.set({ closedAt: now, closedBy: by, closedReason: reason })
+			.where(and(eq(lyricsReports.id, id), isNull(lyricsReports.closedAt)))
+			.returning({ id: lyricsReports.id })
+			.all();
+		return closed.length ? 'ok' : 'not_found';
+	}
+}
