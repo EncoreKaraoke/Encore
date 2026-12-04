@@ -335,7 +335,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	}
 
 	// A hook for the same reason app.toWorker is one: the SvelteKit route bundle shares the app INSTANCE via
-	// the Symbol.for('encore.app') global but not this module's scope, so a route (/api/leave) cannot reach
+	// the Symbol.for('encore.app') global but not this module's scope, so a route (/api/room/leave) cannot reach
 	// `membership` or the function above. Anything that changes who is in the room without a socket edge has to
 	// say so, or the next hello reply is built from a cache that still lists them.
 	app.refreshMembership = refreshMembership;

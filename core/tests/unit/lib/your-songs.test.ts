@@ -16,22 +16,19 @@ afterEach(() => {
 	globalThis.fetch = realFetch;
 	forgetYourSongs();
 });
-// The list is rebuilt from the nights routes (DL-BLD-53): `/api/me/nights` names the nights, each gives its turns.
-const turn = {
-	mediaId: 'm1',
-	title: "Alice's song",
-	artist: null,
-	endedAt: 1,
-	end: 'finished',
-	keyShift: -2,
-	guideLevel: null
-};
-const ALICE_NIGHTS = { nights: [{ id: 'n1' }] };
+// The list is rebuilt from the D-35 nights routes (DL-BLD-53): `/api/me/nights` names the ended nights, each gives its
+// songs, and `/api/me/nights/tonight` tonight's.
+const sung = { id: 'm1', title: "Alice's song", artist: '' };
+const ALICE_NIGHTS = { ok: true, data: { keep: true, count: 1, nights: [{ id: 'n1' }] } };
 const json = (v: unknown) => new Response(JSON.stringify(v));
-/** `nights` answers the list (a Response, or a promise the test resolves); n1 is three of Alice's turns. */
-const serve = (nights: Response | Promise<Response>) => {
+/** `nights` answers the list (a Response, or a promise the test resolves); n1 is two of Alice's songs, tonight one. */
+const serve = (nights: Response | Promise<Response>, mine = [{ songId: 'm1', song: sung, cheers: 0 }]) => {
 	globalThis.fetch = (async (url: string) =>
-		url === '/api/me/nights' ? nights : json({ turns: [turn, turn, turn] })) as unknown as typeof fetch;
+		url === '/api/me/nights'
+			? nights
+			: url === '/api/me/nights/tonight'
+				? json({ ok: true, data: { mine } })
+				: json({ ok: true, data: { songs: [sung, sung] } })) as unknown as typeof fetch;
 };
 const answer = () => serve(json(ALICE_NIGHTS));
 const alices: YourSongs = {
@@ -41,8 +38,8 @@ const alices: YourSongs = {
 			title: "Alice's song",
 			artist: null,
 			sung: 3,
-			lastSungAt: 1,
-			keyShift: -2,
+			lastSungAt: null,
+			keyShift: null,
 			guideLevel: null,
 			saved: null,
 			media: null
@@ -73,7 +70,7 @@ test('no singer, no request', async () => {
 
 test('an answer that lands after a Leave, or after a later load for someone else, is not kept', async () => {
 	let land = (_: Response) => {};
-	const pending = () => serve(new Promise<Response>((r) => (land = r)));
+	const pending = (mine?: []) => serve(new Promise<Response>((r) => (land = r)), mine);
 	pending();
 	const late = loadYourSongs('alice');
 	forgetYourSongs();
@@ -84,12 +81,12 @@ test('an answer that lands after a Leave, or after a later load for someone else
 	pending();
 	const alicesLoad = loadYourSongs('alice');
 	const aliceLands = land;
-	pending();
+	pending([]);
 	const bobsLoad = loadYourSongs('bob');
 	aliceLands(json(ALICE_NIGHTS));
 	await alicesLoad;
 	expect(cachedYourSongs('alice')).toBeNull();
-	land(json({ nights: [] }));
+	land(json({ ok: true, data: { keep: true, count: 0, nights: [] } }));
 	await bobsLoad;
 	expect(cachedYourSongs('bob')).toEqual({ songs: [], canKeep: false });
 });

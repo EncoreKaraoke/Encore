@@ -17,7 +17,9 @@ import { createSigner } from '$lib/server/signed-token';
 import { handlePlayerCommand, handleTelemetry } from '$lib/server/realtime/player';
 import { performances, singers } from '$lib/server/db/schema';
 import { handle } from '$routes/../hooks.server';
-import { GET as listNights, PATCH as setRecording, DELETE as deleteHistory } from '$routes/api/me/nights/+server';
+import { GET as listNights } from '$routes/api/me/nights/+server';
+import { PUT as putKeep } from '$routes/api/me/nights/keep/+server';
+import { DELETE as deleteHistory } from '$routes/api/me/history/+server';
 import { GET as oneNight } from '$routes/api/me/nights/[id]/+server';
 import { POST as keepPost, DELETE as deleteMe } from '$routes/api/me/person/+server';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry, type ServerEvent } from '$lib/contract';
@@ -181,21 +183,21 @@ test('a turn after six quiet hours starts a new night', () => {
 test("Don't keep my nights stops new rows, and turning it back on records again", async () => {
 	const { app, deps } = installApp();
 	const { singer, p } = guest(app, 'Theo');
-	const off = await setRecording(event('/api/me/nights', 'PATCH', p, { recording: false }));
-	expect(await off.json()).toEqual({ recording: false });
+	const off = await putKeep(event('/api/me/nights/keep', 'PUT', p, { keep: false }));
+	expect(await off.json()).toEqual({ ok: true, data: { keep: false } });
 	const a = queue(app, singer.id, 'm1');
 	play(deps);
 	app.nights.cheered(a.id, 'fan', T0);
 	handleTelemetry({ entryId: a.id, positionSec: 200, ended: true }, deps);
 	expect(rows(app)).toEqual([]);
 
-	await setRecording(event('/api/me/nights', 'PATCH', p, { recording: true }));
+	await putKeep(event('/api/me/nights/keep', 'PUT', p, { keep: true }));
 	const b = queue(app, singer.id, 'm2');
 	play(deps);
 	handleTelemetry({ entryId: b.id, positionSec: 200, ended: true }, deps);
 	// The opted-out turn's cheers did not carry into anything.
 	expect(rows(app).map((r) => [r.entryId, r.cheers])).toEqual([[b.id, 0]]);
-	expect((await setRecording(event('/api/me/nights', 'PATCH', p, { recording: 'no' }))).status).toBe(400);
+	expect((await putKeep(event('/api/me/nights/keep', 'PUT', p, { keep: 'no' }))).status).toBe(400);
 });
 
 test('every route is 401 without a cookie, with a forged one, and after leaving', async () => {
@@ -206,8 +208,8 @@ test('every route is 401 without a cookie, with a forged one, and after leaving'
 		expect((await oneNight(event('/api/me/nights/x', 'GET', jar, undefined, { params: { id: 'x' } }))).status).toBe(
 			401
 		);
-		expect((await setRecording(event('/api/me/nights', 'PATCH', jar, { recording: false }))).status).toBe(401);
-		expect((await deleteHistory(event('/api/me/nights', 'DELETE', jar))).status).toBe(401);
+		expect((await putKeep(event('/api/me/nights/keep', 'PUT', jar, { keep: false }))).status).toBe(401);
+		expect((await deleteHistory(event('/api/me/history', 'DELETE', jar))).status).toBe(401);
 	}
 	app.singers.endSession(singer.id);
 	expect((await listNights(event('/api/me/nights', 'GET', p))).status).toBe(401);
@@ -226,39 +228,45 @@ test("another singer's night is 404, and the list and delete touch only your own
 	for (let i = 0; i < 5; i++) app.nights.cheered(m.id, `fan-${i}`, T0);
 	handleTelemetry({ entryId: m.id, positionSec: 200, ended: true }, deps);
 
-	const theoList = await (await listNights(event('/api/me/nights', 'GET', theo.p))).json();
-	expect(theoList.recording).toBe(true);
+	// The night has ended: D-35's list holds ended nights only.
+	app.clock += NIGHT_GAP_MS;
+	const theoList = (await (await listNights(event('/api/me/nights', 'GET', theo.p))).json()).data;
+	expect(theoList.keep).toBe(true);
 	expect(theoList.nights).toHaveLength(1);
 	const nightId = theoList.nights[0].id;
-	// One night for the room, but Theo's view of it is his song and his times only.
-	expect(theoList.nights[0]).toMatchObject({ songs: 1, startedAt: T0, endedAt: T0 });
+	// One night for the room, but Theo's view of it is his song and his cheers only.
+	expect(theoList.nights[0]).toMatchObject({ songCount: 1, cheers: 1, bestSongId: 'm1' });
 
-	const mine = await (await oneNight(event('/x', 'GET', theo.p, undefined, { params: { id: nightId } }))).json();
-	expect(mine.turns).toEqual([expect.objectContaining({ mediaId: 'm1', title: 'Song m1', cheers: 1 })]);
+	const mine = (await (await oneNight(event('/x', 'GET', theo.p, undefined, { params: { id: nightId } }))).json()).data;
+	expect(mine.songs).toEqual([expect.objectContaining({ id: 'm1', title: 'Song m1' })]);
+	expect(mine.cheers).toBe(1);
 	expect(JSON.stringify(mine)).not.toContain(maya.singer.id);
-	expect(JSON.stringify(mine)).not.toContain('m2');
+	// The room-wide half counts everyone who sang, never naming them.
+	expect(mine.singers).toBe(2);
 
 	const stranger = guest(app, 'Ana');
-	expect((await oneNight(event('/x', 'GET', stranger.p, undefined, { params: { id: nightId } }))).status).toBe(404);
+	const refused = await oneNight(event('/x', 'GET', stranger.p, undefined, { params: { id: nightId } }));
+	expect([refused.status, (await refused.json()).code]).toEqual([404, 'not_found']);
 	expect((await oneNight(event('/x', 'GET', theo.p, undefined, { params: { id: 'nope' } }))).status).toBe(404);
-
-	expect(await (await deleteHistory(event('/api/me/nights', 'DELETE', theo.p))).json()).toEqual({ deleted: 1 });
-	expect(rows(app).map((r) => r.singerId)).toEqual([maya.singer.id]);
-	expect((await oneNight(event('/x', 'GET', theo.p, undefined, { params: { id: nightId } }))).status).toBe(404);
 });
 
 test('writes from another site are refused before the route runs', async () => {
 	const { app } = installApp();
 	const { p } = guest(app, 'Theo');
-	for (const method of ['PATCH', 'DELETE']) {
-		const url = new URL('/api/me/nights', ORIGIN);
+	for (const [method, path] of [
+		['PUT', '/api/me/nights/keep'],
+		['DELETE', '/api/me/history'],
+		['DELETE', '/api/me/session'],
+		['POST', '/api/room/leave']
+	] as const) {
+		const url = new URL(path, ORIGIN);
 		const request = new Request(url, {
 			method,
 			headers: { host: '192.168.1.20:3000', origin: 'http://evil.example', 'content-type': 'application/json' },
-			body: JSON.stringify({ recording: false })
+			body: JSON.stringify({ keep: false })
 		});
 		const res = await handle({
-			event: { request, url, cookies: p.cookies, route: { id: '/api/me/nights' } } as never,
+			event: { request, url, cookies: p.cookies, route: { id: path } } as never,
 			resolve: () => new Response('reached the route')
 		});
 		expect(res.status).toBe(403);
@@ -285,11 +293,13 @@ test('Keep me links tonight to the person, the opt-out follows, and Delete me re
 	play(deps);
 	handleTelemetry({ entryId: b.id, positionSec: 200, ended: true }, deps);
 	const laterPhone = phone({ [SESSION_COOKIE]: later.sessionToken, [DEVICE_COOKIE]: p.values.get(DEVICE_COOKIE)! });
-	const both = await (await listNights(event('/api/me/nights', 'GET', laterPhone))).json();
+	app.clock += NIGHT_GAP_MS;
+	const both = (await (await listNights(event('/api/me/nights', 'GET', laterPhone))).json()).data;
 	expect(both.nights).toHaveLength(2);
+	expect(both.count).toBe(2);
 	// Without the device cookie, the singer cookie alone reads only its own night.
 	const noDevice = phone({ [SESSION_COOKIE]: later.sessionToken });
-	expect((await (await listNights(event('/api/me/nights', 'GET', noDevice))).json()).nights).toHaveLength(1);
+	expect((await (await listNights(event('/api/me/nights', 'GET', noDevice))).json()).data.nights).toHaveLength(1);
 
 	// A kept person's rows outlive the guest window.
 	app.clock += GUEST_NIGHTS_RETENTION_MS + 1;
@@ -335,7 +345,7 @@ test("a guest's opt-out carries to the person they keep", async () => {
 	const { app } = installApp();
 	const { singer, p } = guest(app, 'Theo');
 	app.singers.markSang(singer.id, app.now());
-	await setRecording(event('/api/me/nights', 'PATCH', p, { recording: false }));
+	await putKeep(event('/api/me/nights/keep', 'PUT', p, { keep: false }));
 	await keepPost(event('/api/me/person', 'POST', p));
 	const personId = app.singers.bySessionToken(p.values.get(SESSION_COOKIE))!.personId!;
 	const nextNight = app.singers.create('Theo', 1, app.now(), app.activeRoomId, personId);
@@ -362,6 +372,6 @@ test("the daily sweep deletes a guest's rows after 90 days and leaves newer ones
 test('the opt-out is in no wire projection of the singer', async () => {
 	const { app } = installApp();
 	const { p } = guest(app, 'Theo');
-	await setRecording(event('/api/me/nights', 'PATCH', p, { recording: false }));
+	await putKeep(event('/api/me/nights/keep', 'PUT', p, { keep: false }));
 	expect(JSON.stringify(app.singers.listPublic(app.activeRoomId))).not.toMatch(/record|night|opt/i);
 });

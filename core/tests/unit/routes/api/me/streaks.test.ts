@@ -4,7 +4,7 @@ import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { GUEST_NIGHTS_RETENTION_MS, NIGHT_GAP_MS, NightLog, type TurnEnd } from '$lib/server/nights/repository';
-import { recordTurn } from '$lib/server/nights/service';
+import { recordTurn, yourYear } from '$lib/server/nights/service';
 import { yearIn, zoneOrServer } from '$lib/server/nights/year';
 import { PlayLog } from '$lib/server/media/play-log';
 import { nights } from '$lib/server/db/schema';
@@ -158,7 +158,7 @@ test('a night you deleted or only failed in never counts, and another room is no
 	sing(app, theo.id, 3, 'm1', 'finished', 'room-2');
 	expect(app.nights.streakAt(owner, nightIds(app)[3]!)).toBe(1);
 	// Delete my history: no night of his counts any more.
-	app.nights.deleteFor(owner);
+	app.nights.deleteFor(owner, 'room-1', app.now());
 	expect(app.nights.streakAt(owner, ids[2]!)).toBe(0);
 });
 
@@ -218,7 +218,7 @@ test("a kept person's streak spans their phones", () => {
 	expect(app.nights.streakAt({ singerId: phoneB.id, personId: null }, ids[1]!)).toBe(1);
 });
 
-test('the routes serve your own streak and year only', async () => {
+test('your streak and year are your own; D-35 routes carry neither, nor anyone else’s songs', async () => {
 	const app = installApp();
 	const theo = app.singers.create('Theo', 1, T0, 'room-1');
 	const maya = app.singers.create('Maya', 2, T0, 'room-1');
@@ -226,22 +226,26 @@ test('the routes serve your own streak and year only', async () => {
 	sing(app, theo.id, 6, 'm2');
 	sing(app, maya.id, 6, 'm1');
 	const [, last] = nightIds(app);
+	const theoOwner = { singerId: theo.id, personId: null };
+	const mayaOwner = { singerId: maya.id, personId: null };
 
-	const mine = await (await oneNight(call(`/api/me/nights/${last}`, theo.sessionToken, { id: last! }))).json();
-	expect(mine.streak).toBe(2);
-	const hers = await (await oneNight(call(`/api/me/nights/${last}`, maya.sessionToken, { id: last! }))).json();
-	expect(hers.streak).toBe(1);
-	expect(JSON.stringify(hers)).not.toContain('Mayday');
-
-	const list = await (await listNights(call('/api/me/nights', theo.sessionToken))).json();
-	expect(list.year).toEqual({
+	// The old You tab's numbers (its page loads read these); the D-35 API dropped them.
+	expect(app.nights.streakAt(theoOwner, last!)).toBe(2);
+	expect(app.nights.streakAt(mayaOwner, last!)).toBe(1);
+	expect(yourYear(app as never, theoOwner, null)).toEqual({
 		year: 2026,
 		nights: 2,
 		songs: 2,
 		mostSung: { mediaId: 'm2', title: 'Mayday', times: 2 }
 	});
-	const herList = await (await listNights(call('/api/me/nights', maya.sessionToken))).json();
-	expect(herList.year).toEqual({ year: 2026, nights: 1, songs: 1, mostSung: null });
+	expect(yourYear(app as never, mayaOwner, null)).toEqual({ year: 2026, nights: 1, songs: 1, mostSung: null });
+
+	const hers = await (await oneNight(call(`/api/me/nights/${last}`, maya.sessionToken, { id: last! }))).json();
+	expect(hers.data).not.toHaveProperty('streak');
+	expect(hers.data.songs.map((s: { title: string }) => s.title)).toEqual(['Fly Away']);
+	const list = await (await listNights(call('/api/me/nights', theo.sessionToken))).json();
+	expect(list.data).not.toHaveProperty('year');
+	expect(list.data.count).toBe(2);
 	expect((await listNights(call('/api/me/nights', 'forged'))).status).toBe(401);
 });
 
@@ -266,22 +270,25 @@ test("this year's bounds are the phone's zone's, and an unknown zone falls back 
 	expect(zoneOrServer('Asia/Tokyo')).toBe('Asia/Tokyo');
 });
 
-test('GET /api/me/nights?tz= puts a night near midnight on Dec 31 in the year of the phone that asks', async () => {
+test('a night near midnight on Dec 31 is in the year, and on the date, of the phone that asks', async () => {
 	const app = installApp();
 	const theo = app.singers.create('Theo', 1, T0, 'room-1');
 	// 23:30 UTC on Dec 31: 18:30 in New York (2026) and 08:30 on Jan 1 in Tokyo (2027).
 	singAt(app, theo.id, Date.parse('2026-12-31T23:30:00Z'));
+	const owner = { singerId: theo.id, personId: null };
 	app.clock = Date.parse('2027-01-01T03:00:00Z');
-	const year = async (tz?: string) =>
-		(
-			await (
-				await listNights(call(`/api/me/nights${tz ? `?tz=${encodeURIComponent(tz)}` : ''}`, theo.sessionToken))
-			).json()
-		).year;
-	expect(await year('America/New_York')).toEqual({ year: 2026, nights: 1, songs: 1, mostSung: null });
-	expect(await year('Asia/Tokyo')).toEqual({ year: 2027, nights: 1, songs: 1, mostSung: null });
+	const year = (tz: string | null) => yourYear(app as never, owner, tz);
+	expect(year('America/New_York')).toEqual({ year: 2026, nights: 1, songs: 1, mostSung: null });
+	expect(year('Asia/Tokyo')).toEqual({ year: 2027, nights: 1, songs: 1, mostSung: null });
 	// No zone, or one Intl refuses, is the core's own: the same answer either way.
-	expect(await year('Not/AZone')).toEqual(await year());
+	expect(year('Not/AZone')).toEqual(year(null));
+	// D-35: once the night has ended, the list's `date` is written in the zone `?tz=` names.
+	app.clock += NIGHT_GAP_MS;
+	const date = async (tz: string) =>
+		(await (await listNights(call(`/api/me/nights?tz=${encodeURIComponent(tz)}`, theo.sessionToken))).json()).data
+			.nights[0].date;
+	expect(await date('America/New_York')).toBe('Thu 31 Dec');
+	expect(await date('Asia/Tokyo')).toBe('Fri 1 Jan');
 });
 
 test('a night that crosses midnight on Dec 31 counts, with every song of it, in the year it started', () => {

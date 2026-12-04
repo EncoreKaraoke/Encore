@@ -124,7 +124,7 @@ export function joinPreview(
 	const onStage = app.state.entries.find((e) => e.id === app.state.playback.currentEntryId);
 	const singing = room.id === app.activeRoomId && onStage ? app.singers.byId(onStage.singerId) : null;
 	return {
-		// shortcut: rooms have no name yet (ENC-API-135 adds `rooms.name`).
+		// shortcut: rooms have no name yet (no 03 §3 item adds `rooms.name`).
 		party: '',
 		here: here.filter((s) => !ownIds.has(s.id)).length,
 		...(singing && { now: { firstName: singing.displayName.split(/\s+/)[0] ?? singing.displayName } }),

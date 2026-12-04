@@ -1,5 +1,5 @@
 // The YOU scope's load: `me`, what Keep me offers, and your own nights. The controls here patch `/api/me`,
-// `/api/me/person` and `/api/me/nights`, so no settings object, no join address and no worker catalogue is serialised
+// `/api/me/person` and D-35's `/api/me/nights/keep`, `/api/me/history`, so no settings object, no join address and no worker catalogue is serialised
 // into this page. See $lib/server/settings-gate for the gate itself and for why each scope route loads for itself
 // rather than through a `+layout.server.ts`.
 import type { PageServerLoad } from './$types';
@@ -37,7 +37,7 @@ export const load: PageServerLoad = (event) => {
 		host: isHost(event.cookies),
 		nights: {
 			recording: app.nights.isRecording([caller.me.id, caller.me.personId]),
-			// The same list GET /api/me/nights serves: sung songs only, newest first.
+			// The old list, tonight included, newest first; D-35's GET /api/me/nights (ended nights) replaces it at G-33.
 			list: app.nights
 				.nightsFor(caller.owner)
 				.map((n) => ({ id: n.id, when: when.format(n.startedAt), songs: n.songs })),

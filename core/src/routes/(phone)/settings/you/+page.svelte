@@ -4,8 +4,16 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
 	import { onMount, tick, untrack } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
+	import {
+		legacyDeleteHistory,
+		legacyLeave,
+		legacyLeaveCost,
+		legacyLogOut,
+		legacyPhoneZone,
+		legacySetRecording
+	} from '$lib/ws/legacy-adapter'; // shim: legacy-adapter (D-35)
 	import SettingsScope from '$lib/ui/SettingsScope.svelte';
 	import { SETTINGS_SCOPES } from '$lib/settings-scopes';
 	import { safeNextPath } from '$lib/next-path';
@@ -177,8 +185,7 @@
 		leaveRefusal = '';
 		confirmingLeave = true;
 		try {
-			const res = await fetch('/api/leave');
-			leaveCost = res.ok ? await res.json() : null;
+			leaveCost = legacyLeaveCost(room.entries, room.me?.id, room.playbackSynced); // shim: legacy-adapter
 		} catch {
 			leaveCost = null;
 		}
@@ -203,7 +210,7 @@
 		// The server closes this tab's socket as part of the leave; the link must read that as this leave, not a lost session.
 		const undoLeave = room.beginLeave();
 		try {
-			const res = await fetch('/api/leave', { method: 'POST' });
+			const res = await legacyLeave(); // shim: legacy-adapter
 			if (!res.ok) {
 				undoLeave();
 				leaveRefusal = LEAVE_REFUSAL;
@@ -269,7 +276,7 @@
 	}
 	async function logOut() {
 		confirmingLogout = false;
-		const res = await fetch('/api/account/session', { method: 'DELETE' }).catch(() => null);
+		const res = await legacyLogOut().catch(() => null); // shim: legacy-adapter
 		if (!res?.ok) {
 			keepRefusal = 'Could not log out — try again.';
 			return;
@@ -313,13 +320,9 @@
 		let saved = !recording;
 		try {
 			for (let want: boolean | null = recording; want !== null;) {
-				const res: Response = await fetch('/api/me/nights', {
-					method: 'PATCH',
-					headers: { 'content-type': 'application/json' },
-					body: JSON.stringify({ recording: want })
-				});
-				if (!res.ok) throw new Error(String(res.status));
-				saved = (await res.json()).recording;
+				const kept = await legacySetRecording(want); // shim: legacy-adapter
+				if (kept === null) throw new Error('refused');
+				saved = kept;
 				want = recordingWanted !== null && recordingWanted !== saved ? recordingWanted : null;
 				recordingWanted = null;
 			}
@@ -341,7 +344,7 @@
 		await tick();
 		document.getElementById('keep-nights')?.focus();
 		try {
-			const res = await fetch('/api/me/nights', { method: 'DELETE' });
+			const res = await legacyDeleteHistory(); // shim: legacy-adapter
 			if (!res.ok) throw new Error(String(res.status));
 		} catch {
 			// Back to the phone's year, which may have answered while the delete was out.
@@ -358,13 +361,14 @@
 	onMount(() => {
 		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		if (!tz || tz === nights.zone) return;
-		void fetch(`/api/me/nights?tz=${encodeURIComponent(tz)}`)
-			.then((res) => (res.ok ? res.json() : null))
-			.then((body: { year?: YearState } | null) => {
-				if (!body?.year) return;
-				phoneYear = body.year;
+		// shim: legacy-adapter. D-35's list has no year: tell core the zone, then re-run this page's load to read it.
+		void legacyPhoneZone(tz)
+			.then(async (told) => {
+				if (!told) return;
+				await invalidateAll();
+				phoneYear = data.nights.year;
 				// A Delete my history since the load wins: its zeros are the truth now, unless it is refused.
-				if (nights.list.length) nights = { ...nights, year: body.year };
+				if (nights.list.length) nights = { ...nights, year: data.nights.year };
 			})
 			.catch(() => {});
 	});

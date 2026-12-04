@@ -806,9 +806,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
 
 - **One singer cookie: `encore_singer`.** It is written by exactly one writer, `setSessionCookie`
   (`src/lib/server/singers/session-cookie.ts`), which a join and Keep me call, and cleared by `cookies.delete`
-  in `src/routes/api/leave/+server.ts` with a MATCHING `path`, or the delete does not apply.
+  in `src/routes/api/room/leave/+server.ts` with a MATCHING `path`, or the delete does not apply.
 - **A cookie is a browser, not a tab, and a Leave ends it on the server.** The tabs of one phone share the
-  cookie, so they are one singer. `POST /api/leave` replaces the singer's token (`endSession`), so no copy of
+  cookie, so they are one singer. `POST /api/room/leave` replaces the singer's token (`endSession`), so no copy of
   the cookie resolves again, and releases every socket opened with it (`singer-sockets.ts`): each stops acting
   as them at once and every phone socket is closed, so its tab reconnects and asks `/api/me`. A socket's
   singer is still fixed at upgrade, and re-checked at open in case a Leave landed in between. On the phone,
@@ -822,8 +822,8 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
 - **A hand-rolled `Set-Cookie` serializer is forbidden.** SvelteKit owns serialization; a second writer is
   a place attributes can be hardened without the browser ever seeing it.
 - **`encore_tz` is a zone name, not an identity.** `GET /api/me/nights?tz=` writes it with the singer cookie's
-  attributes and a one-year `maxAge`, and only a name `Intl` accepts (`knownZone`); the You tab reads it back
-  through the same check. Nothing authorises on it ([Streaks and your year](#your-night)).
+  attributes and a one-year `maxAge`, and only a name `Intl` accepts (`knownZone`); the nights' dates and the old
+  You tab's year read it back through the same check. Nothing authorises on it ([Your night](#your-night)).
 - **There is no room cookie.** A room is a tenancy boundary, so a room id resolves through the singer's row
   in `src/lib/server/realtime/room-scope.ts` and never as a client claim. Never reintroduce one, and never
   write prose claiming the room-scoping chain reads one.
@@ -899,8 +899,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   the active room and `403 locked` when the room's host locked that control; an admin session alone is not joined.
   `POST|DELETE /api/room/host` and `PUT /api/room/host/locks` are the room host's own. Everything that mutates a caller's own record or queues work is
   session-gated: `POST /api/process` stays a singer's, because picking a song to sing is the party.
-  KEPT-ONLY: `DELETE /api/me/person` and `DELETE /api/me/person/others` need the singer cookie AND this
-  phone's device cookie, naming the same person ([Kept people](#kept-people)). `/api/me/nights`, `/api/me/playlists`
+  KEPT-ONLY: `DELETE /api/me/person`, `DELETE /api/me/person/others`, `DELETE /api/me/session` and
+  `DELETE /api/me/history` need the singer cookie AND this phone's device cookie, naming the same person
+  ([Kept people](#kept-people)). `/api/me/nights*`, `POST /api/room/leave`, `/api/me/playlists`
   and `/api/me/export` are the caller's own and session-gated ([Your night](#your-night),
   [Playlists](#playlists)). `/api/thumb` is bounded by a host allowlist rather than by a session, which is the
   SSRF boundary and not a convenience: https on the default port only (#1500), to YouTube's image hosts and
@@ -1396,8 +1397,8 @@ rules and `PeopleRepository` the rows.
     and the usual `encore_device` cookie (HttpOnly, `SameSite=Lax`, a year, `__Host-` and `Secure` over HTTPS, stored
     as SHA-256, rotated on each returning join). A phone already kept for that person rotates instead; one kept
     for someone else loses that keeping. The phone then joins with `returning: true`.
-  - `DELETE /api/account/session` logs out: this phone's device row and cookie go; the account and its other phones
-    stay. Leaving tonight's room is `/api/leave`.
+  - `DELETE /api/me/session` (D-35) logs out a kept phone: this phone's device row and cookie go; the account, its
+    other phones and tonight's singer session stay. Leaving tonight's room is `POST /api/room/leave`.
 - **Usernames** are 3-24 of `a-z 0-9 . _ -`, case-insensitive, unique across the server, and separate from the
   display name. Only the person and the admin see one.
 - **Passwords** are 8-128 characters (NIST SP 800-63B: no composition rules), never the username, and never one of
@@ -1530,30 +1531,76 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   kept person when the device cookie proves it, to `night_opt_outs`; a turn of anyone listed writes nothing.
   Opting out stops new rows only: the nights already kept stay until Delete my history.
   The opt-out is its own table so no roster projection can carry it, and Keep me copies it to the person.
-- **Reading.** `GET /api/me/nights` lists your nights, newest first, with `recording`. Its song count and times
-  are the songs sung: a failed turn counts in neither, and a night of only failed turns is not listed, as on the
-  phone. `GET /api/me/nights/:id`
-  returns your own turns in one night, with titles from the catalog. Both answer only about the caller: the
-  singer from `encore_singer`, and the kept person only when the device cookie names them too, as for Delete
-  me (`historyOwner`). A copied singer cookie is not the person: once the owner's device token rotates, the
-  copy reads and deletes only its own night. A night you sang nothing in is 404, even if others did, and its
-  times are your own turns', never the room's. No cookie, a forged one, or one ended by Leave is 401.
-  The phone's two pages load the same way, on the server: `/settings/you` lists your nights, and
-  `/settings/you/nights/:id` is one night's story, a 404 for a night that is not yours; without a join, both
-  send you to join first.
-- **Streaks and your year** (PR 5). `GET /api/me/nights/:id` carries `streak`: how many of that room's nights in a
-  row, up to this one, you sang in (`streakAt`). `GET /api/me/nights` carries `year`: your nights and songs this
-  calendar year, and the song you sang most when you sang it twice or more (`yearFor`). "This year" is in the
-  phone's time zone, sent as `?tz=<IANA name>`; a missing or invalid one (anything `Intl.DateTimeFormat` refuses)
-  falls back to the core's own zone. A valid one is remembered in the `encore_tz` cookie, so the You tab's next
-  load counts in it from the start. A night counts in the year it started, with every song of it, even one sung
-  after midnight on Dec 31.
-  Both read only the caller's own rows, so a kept person's spans their phones. Only a turn that played counts, so a
-  night you opted out of, deleted or only failed in never counts, and it ends the streak. Nothing compares you with
-  anyone: no rank, and no one else's count.
-- **Changing it.** `PATCH /api/me/nights { recording }` and `DELETE /api/me/nights` (Delete my history, every
-  row you can read) are the caller's own, behind the same Origin and JSON checks as every write. Keep me
-  stamps tonight's rows with the person (`performances.person_id`), and Delete me deletes them all.
+- **The D-35 endpoints** (ENC-API-135; G-33, G-34, G-37, G-29). Types and guards in `contract/nights.ts`, the
+  shapes in `nights/history.ts`, the shared caller in `nights/http.ts`. Every one is `ApiOk`/`ApiError` (03 §1.3):
+
+  | Endpoint                          | Body          | Answer                     | Auth                                      |
+  | --------------------------------- | ------------- | -------------------------- | ----------------------------------------- |
+  | `GET /api/me/nights`              | —             | `ApiOk<MeNights>`          | joined (history actor)                    |
+  | `PUT /api/me/nights/keep`         | `{ keep }`    | `ApiOk<{ keep }>`          | joined (history actor)                    |
+  | `GET /api/me/nights/{id}`         | —             | `ApiOk<NightRecap>`        | joined; `404 not_found` unless it's yours |
+  | `GET /api/me/nights/tonight`      | —             | `ApiOk<TonightRecap>`      | joined                                    |
+  | `POST /api/room/leave`            | `{}` or none  | `ApiOk<{}>`                | joined                                    |
+  | `DELETE /api/me/session`          | `{}` or none  | `ApiOk<{}>`                | kept (`403 forbidden` without the device) |
+  | `DELETE /api/me/history`          | `{}` or none  | `ApiOk<{ deleted }>`       | kept (`403 forbidden` without the device) |
+
+  No singer session is `401 not_joined` on every one. A body of the wrong shape is `400 bad_request`. The four
+  writes share one bucket per person (the kept person, else tonight's singer): 10, one back every 6 s, then
+  `429 rate_limited` with `Retry-After`. Anything else is `500 internal`, retryable, naming no detail.
+- **Reading.** `GET /api/me/nights` lists your **ended** nights, newest first, with no paging: a night is ended
+  once it is neither the room's current night nor the id its next will take, so tonight (and a night End the
+  night's Undo brought back) is not listed. Each `NightSummary` is your sung songs that night (DL-BLD-59, as the
+  singer or a joined duet's partner), their cheers in people (`cheersUnit: 'people'`, D-06), your most-cheered
+  song inline, the date as "Sat 14 Nov" in the phone's zone and the place. `count` is `nights.length`: G-29's
+  "Your nights", cached on the phone in `src/lib/client/you/nights.ts` ("–" until it answers). With Keep off the
+  list is empty. `?tz=<IANA name>` is remembered in `encore_tz`, the zone the dates are in (anything
+  `Intl.DateTimeFormat` refuses is ignored). `GET /api/me/nights/{id}` is one ended night's `NightRecap`: your
+  songs in the order sung, the first duet partner as `with`, and from the whole night's sung turns the room's
+  most-sung title (`top`) and how many people sang. Both answer only about the caller: the singer from
+  `encore_singer`, and the kept person only when the device cookie names them too, as for Delete me
+  (`historyOwner`). A copied singer cookie is not the person: once the owner's device token rotates, the copy
+  reads and deletes only its own night. A night you sang nothing in, one still going, one deleted and the
+  reserved id `tonight` are all 404. `GET /api/me/nights/tonight` returns `recapNow()`'s recap **unmodified** as
+  `room`, the same pass the `recap` delta and the TV read (D-17), and `mine`: your own songs tonight from that
+  pass, oldest first; a failed turn (D-11) is not one.
+  The old phone's two pages load on the server: `/settings/you` lists your nights, tonight's included, and
+  `/settings/you/nights/:id` is one night's story with its streak; without a join, both send you to join first.
+- **Place.** `nights.place` is written when the night's row is made, and `nights.cheers_unit` is `'people'`.
+  shortcut: rooms have no name (no 03 §3 item adds `rooms.name`), so `place` is null and every night reads the copy
+  `you.nights.placeUnknown`, "a party". `nights_place_idx (room_id, ended_at)` is `nights_room_idx`, made once.
+- **Streaks and your year** (PR 5). The old You tab's alone now, read by its page loads: `streakAt` counts that
+  room's nights in a row, up to this one, you sang in; `yourYear` is your nights and songs this calendar year and
+  the song you sang most when you sang it twice or more (`yearFor`), in the `encore_tz` zone, else the core's. The
+  old page tells core the phone's zone with `?tz=` and re-runs its load (`legacyPhoneZone`). A night counts in
+  the year it started, with every song of it, even one sung after midnight on Dec 31. Only a turn that played
+  counts, so a night you opted out of, deleted or only failed in never counts, and it ends the streak. Nothing
+  compares you with anyone: no rank, and no one else's count.
+- **Keep my nights** (`PUT /api/me/nights/keep`) is "Don't keep my nights" inverted: `keep === false` is a
+  `night_opt_outs` row for the singer, and the kept person when the device proves it. It is your own setting, so
+  no room control or host lock is asked. Turned off mid-night, tonight still answers `tonight` and its rows are
+  dropped when the night ends instead of kept (held unnamed for the recap, like any opt-out); turned back on
+  before the end, they stay.
+- **Delete history** (`DELETE /api/me/history`, `NightLog.deleteFor`): your rows in ended nights, your name on
+  others' duets there, and any of those nights left with no row at all; `deleted` counts your nights that went.
+  "You sang last time" (D-10) reads the same rows, so it empties with them. **Tonight's rows stay**, so the room's
+  live recap does not move under everyone else (you still are not counted a first); they are dropped when the
+  night ends, as with Keep off. shortcut: that "drop at the end" is in memory, so a restart before the night
+  ends keeps tonight's rows. Playlists and the account are untouched. Keep me stamps tonight's rows with the
+  person (`performances.person_id`), and Delete me deletes them all.
+- **Log out** (`DELETE /api/me/session`) deletes this phone's device row and `encore_device` only. The person,
+  their playlists and nights, and tonight's singer session stay, so the caller is still in the room.
+- **Leave** (`POST /api/room/leave`, `leaveRoom` in `singers/leave.ts`): the leaver's own song on stage ends
+  first, as End song does (D-05), so the TV never holds a singer who has gone; then `doLeave` removes their
+  queued turns, turns a duet they were partner to solo with `notice.duetSolo` (D-07), drops them from `here`,
+  and releases the host with `notice.release` when it was them (D-02, D-40). The session ends on the server, its
+  sockets close (`releaseSinger`), `singer:left` is published and `encore_singer` is deleted; the device cookie is
+  not touched, so Join again still knows a kept person. A cookie whose session already ended answers `ApiOk<{}>`
+  again (idempotent). After End the night closed the night the singer joined, it is `410 room_ended`.
+- **What D-35 deleted.** `PATCH`/`DELETE /api/me/nights`, `GET`/`POST /api/leave` and
+  `DELETE /api/account/session`. The old You page reaches the new paths through `legacy-adapter.ts`
+  (`legacyLeave`, `legacyLogOut`, `legacySetRecording`, `legacyDeleteHistory`, `legacyPhoneZone`), and counts the
+  leave cost from the line it holds (`legacyLeaveCost`); the old Your songs list is rebuilt from tonight's songs
+  and your ended nights (`legacyYourSongs`).
 - **Retention.** At boot and once a day on the reaper tick (`dailyNightSweep`), a guest's rows older than 90
   days go (`GUEST_NIGHTS_RETENTION_MS`). The `nights` rows stay: each holds only a room id and two times, no one's
   data, and a streak counts the room's nights, so deleting an emptied one would join the nights on either side. A
@@ -1867,8 +1914,9 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   changed a playlist for 90 days, and skips any singer row linked to a person. A kept person's stay until Delete
   me, or until the person is pruned after 180 days with no phone.
 - **The old screens (DL-BLD-53).** Until the G-12..G-17 switch PRs, the old Now-line heart rests, hidden and inert,
-  and the old Your songs list shows sung songs only, rebuilt on the phone from `/api/me/nights` through
-  `src/lib/ws/legacy-adapter.ts`, with no Keep songs chip.
+  and the old Your songs list shows sung songs only, rebuilt on the phone from D-35's `/api/me/nights*` (tonight and
+  your ended nights; titles and counts, no key or guide) through `src/lib/ws/legacy-adapter.ts`, with no Keep songs
+  chip.
 
 ### Crates
 
@@ -1981,7 +2029,7 @@ client can percent-encode it (`/%61pi/leave`) and SvelteKit still routes it.
 - **Only JSON bodies are accepted** (415 otherwise), twice: the hook refuses a body of any other type, and
   every route that reads a body refuses a missing or wrong `Content-Type` itself (`readJsonBody`,
   `requireJsonType`). A cross-site `<form>` can only send urlencoded, multipart or text/plain, and a no-cors
-  `fetch` with a `Blob` body sends no type at all. An empty body (`POST /api/leave`) is not a body of the
+  `fetch` with a `Blob` body sends no type at all. An empty body (`POST /api/room/leave`) is not a body of the
   wrong type; the Origin check is what guards it.
 - `encore_admin` is also `SameSite=Strict`, so no other SITE's request carries it. Another port on this
   machine is the same site and does carry it, which is why the Origin check, not the cookie, is the guard.

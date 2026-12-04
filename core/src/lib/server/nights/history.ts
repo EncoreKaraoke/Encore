@@ -1,0 +1,116 @@
+// D-35: one personal-history shape the phone renders without computing anything: Your nights (G-33), a past night and
+// Tonight (G-34). See docs/SERVER.md#your-night. Relative imports only, like the rest of nights/.
+
+import type { Song } from '../../contract/state';
+import type { MeNights, NightRecap, NightSummary, TonightRecap } from '../../contract/nights';
+import type { PersonRef } from '../../contract/roles';
+import { en } from '../../copy/en';
+import type { EncoreApp } from '../app';
+import type { StoredSinger } from '../singers/repository';
+import { songOf } from '../realtime/room-snapshot';
+import { recapNow } from './recap';
+import type { HistoryOwner, Night, Performance } from './repository';
+import { zoneOrServer } from './year';
+
+/** "Sat 14 Nov" in the phone's zone (`encore_tz`), else the core's. */
+export function nightDate(startedAt: number, tz: string | null): string {
+	return new Intl.DateTimeFormat('en-GB', {
+		weekday: 'short',
+		day: 'numeric',
+		month: 'short',
+		timeZone: zoneOrServer(tz)
+	})
+		.format(startedAt)
+		.replace(',', '');
+}
+
+/** The stored `nights.place`, else the copy. shortcut: rooms have no name (no 03 §3 item adds `rooms.name`), so the
+ *  "room's current name" step of D-35's fallback has nothing to read. */
+const placeOf = (n: Night) => n.place || en.you.nights.placeUnknown;
+
+/** A song as a history row carries it. One that has left the library keeps its id and shows as one that can't play. */
+function songFor(app: EncoreApp, id: string): Song {
+	const m = app.mediaById.get(id);
+	return m ? songOf(m) : { id, title: '', artist: '', durationSec: 0, state: 'cant', duet: false, hasGuide: false };
+}
+
+interface NightGroup {
+	night: Night;
+	turns: Performance[];
+}
+
+function byNight(rows: { p: Performance; n: Night }[]): NightGroup[] {
+	const groups = new Map<string, NightGroup>();
+	for (const { p, n } of rows) {
+		const g = groups.get(n.id) ?? { night: n, turns: [] };
+		g.turns.push(p);
+		groups.set(n.id, g);
+	}
+	return [...groups.values()];
+}
+
+/** The caller's most-cheered song that night; the earlier on a tie. */
+function best(turns: Performance[]): Performance {
+	return turns.reduce((a, b) => (b.cheers > a.cheers ? b : a));
+}
+
+/** The other singer of a duet the owner was in. */
+function otherOf(p: Performance, owner: HistoryOwner): PersonRef | null {
+	if (!p.partnerSingerId) return null;
+	const mine = p.singerId === owner.singerId || (!!owner.personId && p.personId === owner.personId);
+	return { singerId: mine ? p.partnerSingerId : p.singerId };
+}
+
+function summaryOf(app: EncoreApp, g: NightGroup, tz: string | null): NightSummary {
+	const top = best(g.turns);
+	return {
+		id: g.night.id,
+		date: nightDate(g.night.startedAt, tz),
+		place: placeOf(g.night),
+		songCount: g.turns.length,
+		cheers: g.turns.reduce((n, t) => n + t.cheers, 0),
+		cheersUnit: g.night.cheersUnit,
+		bestSongId: top.mediaId,
+		bestSong: songFor(app, top.mediaId)
+	};
+}
+
+/** `GET /api/me/nights`. With Keep off the list is empty: G-33's "switch off" block. `keep` reads the singer's own
+ *  person even without the device cookie, as recording does (`recordTurn`). */
+export function meNights(app: EncoreApp, me: StoredSinger, owner: HistoryOwner, tz: string | null): MeNights {
+	const keep = app.nights.isRecording([me.id, me.personId]);
+	const nights = keep
+		? byNight(app.nights.historyOf(owner, app.now()))
+				.sort((a, b) => b.night.startedAt - a.night.startedAt)
+				.map((g) => summaryOf(app, g, tz))
+		: [];
+	return { keep, count: nights.length, nights };
+}
+
+/** `GET /api/me/nights/{id}`, or null when the owner sang nothing in that ended night (404). */
+export function nightRecap(app: EncoreApp, owner: HistoryOwner, id: string, tz: string | null): NightRecap | null {
+	const g = byNight(app.nights.historyOf(owner, app.now(), id))[0];
+	if (!g) return null;
+	const summary = summaryOf(app, g, tz);
+	const duet = g.turns.map((t) => otherOf(t, owner)).find((p) => p !== null);
+	const room = app.nights.nightTotals(id);
+	return {
+		id,
+		date: summary.date,
+		place: summary.place,
+		songs: g.turns.map((t) => songFor(app, t.mediaId)),
+		cheers: summary.cheers,
+		cheersUnit: summary.cheersUnit,
+		bestSongId: summary.bestSongId,
+		...(duet && { with: duet }),
+		top: room.topMediaId ? (app.mediaById.get(room.topMediaId)?.title ?? '') : '',
+		singers: room.singers
+	};
+}
+
+/** `GET /api/me/nights/tonight`: the room's recap exactly as the `recap` delta carries it (the one D-17 pass), and
+ *  the caller's own songs from that same pass, oldest first. */
+export function tonightRecap(app: EncoreApp, singerId: string): TonightRecap {
+	const pass = recapNow(app);
+	return { room: pass.recap, mine: [...pass.mine(singerId)].reverse() };
+}

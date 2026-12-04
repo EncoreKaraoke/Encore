@@ -568,7 +568,7 @@ test('a queue-add taken while the socket is severed reconciles on reconnect', as
 
 // ── 6. an explicit leave ─────────────────────────────────────────────────────────────────────────────────
 
-test('/api/leave un-queues that singer’s pending songs and frees the name', async ({ browser, world }) => {
+test('/api/room/leave un-queues that singer’s pending songs and frees the name', async ({ browser, world }) => {
 	const maker = await holdMaker(world);
 	const [leaver, observer] = await openGuests(browser, world, ['Eve', 'Cai']);
 	try {
@@ -578,22 +578,18 @@ test('/api/leave un-queues that singer’s pending songs and frees the name', as
 			.toBeGreaterThanOrEqual(1);
 		const beforeCount = await queueRows(observer!.page);
 
-		// GET reports what a leave would COST, so the phone can name the consequence in its confirm.
-		const preview = (await (await leaver!.page.request.get('/api/leave')).json()) as {
-			queuedCount?: number;
-			hasPlaying?: boolean;
-		};
-		const leaveRes = await leaver!.page.request.post('/api/leave');
-		expect(leaveRes.status(), '/api/leave returned an error').toBe(200);
-		const result = (await leaveRes.json()) as { removed?: string[] };
-		const removed = result.removed?.length ?? NaN;
+		// D-35's Leave answers ApiOk<{}> (no removed list, no GET cost preview): the leaver queued one song, and
+		// every turn of theirs goes, the one on stage too (it ends like End song), so the room loses at least one row.
+		const removed = 1;
+		const leaveRes = await leaver!.page.request.post('/api/room/leave');
+		expect(leaveRes.status(), '/api/room/leave returned an error').toBe(200);
+		expect(await leaveRes.json()).toEqual({ ok: true, data: {} });
 
 		await expect
 			.poll(() => queueRows(observer!.page).then((after) => beforeCount - after), {
 				message:
-					`leave removed fewer rows from the room than the API reported (api removed=${removed}, ` +
-					`previewQueued=${preview.queuedCount}, hasPlaying=${preview.hasPlaying}) — ` +
-					`src/lib/server/singers/leave.ts doLeave`
+					`leave removed fewer rows from the room than the leaver queued (queued=${removed}) — ` +
+					`src/lib/server/singers/leave.ts leaveRoom / doLeave`
 			})
 			.toBeGreaterThanOrEqual(removed);
 

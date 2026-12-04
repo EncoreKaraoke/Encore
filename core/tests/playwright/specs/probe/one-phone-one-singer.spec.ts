@@ -100,7 +100,7 @@ test('the server closes the leaver socket before the Leave answers: still no los
 	let asked = 0;
 	a.on('request', (r) => void (r.url().endsWith('/api/me') && asked++));
 	// The Leave lands on the server, but its answer is held until the 4001 close and its /api/me 401 have come back.
-	await a.route('**/api/leave', async (route) => {
+	await a.route('**/api/room/leave', async (route) => {
 		if (route.request().method() !== 'POST') return route.continue();
 		// Counted before the fetch: the server's 4001 close, and its /api/me, can come before the Leave's answer does.
 		const before = asked;
@@ -178,7 +178,7 @@ test('a tab that heard nothing catches up on a reconnect and when it comes to th
 	// message a frozen browser never delivered would see it.
 	const { context, a, b } = await twoTabs(browser, world, 'Maya', 390);
 	await b.close();
-	expect((await context.request.post('/api/leave')).status()).toBe(200);
+	expect((await context.request.post('/api/room/leave')).status()).toBe(200);
 	// The server closed A's socket, so A reconnected, asked, and was told no.
 	await expect(a.getByText(LOST)).toBeVisible({ timeout: 2_000 });
 
@@ -290,7 +290,7 @@ test.describe('security', () => {
 					})
 			);
 			await b.waitForTimeout(500);
-			expect((await context.request.post('/api/leave')).status()).toBe(200);
+			expect((await context.request.post('/api/room/leave')).status()).toBe(200);
 			expect(await held, "the leaver's other socket stayed open").toBe(4001);
 
 			// The same browser, rejoined as Theo: it is Theo, it cannot queue as Maya, and its own turn plays.
@@ -306,8 +306,10 @@ test.describe('security', () => {
 			await replay.addCookies([{ name: token.name, value: token.value, url: world.baseURL }]);
 			expect((await replay.request.get('/api/me')).status()).toBe(401);
 			expect((await replay.request.patch('/api/me', { data: { displayName: 'Maya' } })).status()).toBe(401);
-			expect((await replay.request.get('/api/leave')).status()).toBe(401);
-			expect((await replay.request.post('/api/leave')).status()).toBe(401);
+			expect((await replay.request.get('/api/me/nights')).status()).toBe(401);
+			// D-35: Leave is idempotent, so a cookie that already left is ApiOk<{}> and acts on nobody.
+			const again = await replay.request.post('/api/room/leave');
+			expect([again.status(), await again.json()]).toEqual([200, { ok: true, data: {} }]);
 			expect((await replay.request.post('/api/process', { data: { mediaId } })).status()).toBe(401);
 			// And a socket with no cookie at all.
 			const bare = await browser.newContext({ baseURL: world.baseURL });

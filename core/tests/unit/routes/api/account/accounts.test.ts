@@ -28,7 +28,7 @@ import { personDevices, personLogins } from '$lib/server/db/schema';
 import { POST as keepPost } from '$routes/api/me/person/+server';
 import { GET as accountGet, POST as accountPost } from '$routes/api/account/+server';
 import { POST as loginPost } from '$routes/api/account/login/+server';
-import { DELETE as logoutDelete } from '$routes/api/account/session/+server';
+import { DELETE as logoutDelete } from '$routes/api/me/session/+server';
 import { GET as preview } from '$routes/api/join/[code]/+server';
 import type { JoinPreview } from '$lib/contract/join';
 
@@ -389,11 +389,17 @@ test('changing the password needs the current one, then signs out every other ph
 
 test('log out forgets this phone only; the account and its login stay', async () => {
 	const { app, room } = installApp();
-	await withLogin(app);
+	const first = await withLogin(app);
 	const fresh = phone();
 	await login({ username: 'theo', password: PASSWORD }, fresh);
-	expect((await logoutDelete(event('/api/account/session', 'DELETE', fresh))).status).toBe(200);
+	// D-35: Log out is a kept phone's, joined tonight as that person.
+	const personId = app.singers.bySessionToken(first.values.get(SESSION_COOKIE))!.personId!;
+	const tonight = app.singers.create('Theo', 1, app.now(), app.activeRoomId, personId);
+	fresh.values.set(SESSION_COOKIE, tonight.sessionToken);
+	expect((await logoutDelete(event('/api/me/session', 'DELETE', fresh))).status).toBe(200);
 	expect(fresh.values.has(DEVICE_COOKIE)).toBe(false);
+	// The singer session stays: still in the room.
+	expect(app.singers.bySessionToken(fresh.values.get(SESSION_COOKIE))?.id).toBe(tonight.id);
 	expect(app.db.select().from(personDevices).all()).toHaveLength(1);
 	expect((await previewOf(room.code, fresh)).you).toBeUndefined();
 	expect((await login({ username: 'theo', password: PASSWORD }, fresh)).status).toBe(200);

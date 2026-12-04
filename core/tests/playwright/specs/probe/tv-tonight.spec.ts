@@ -234,7 +234,7 @@ test('with a singer who said "Don\'t keep my nights", the TV counts songs only a
 		const ana = await world.openPhone('Ana');
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		expect((await ana.request.patch('/api/me/nights', { data: { recording: false } })).ok()).toBe(true);
+		expect((await ana.request.put('/api/me/nights/keep', { data: { keep: false } })).ok()).toBe(true);
 		await ready(world, theo, 'caroline');
 		await ready(world, ana, 'prayer');
 		await retitle(world, host, 'caroline', 'Sweet Caroline', 'Neil Diamond');

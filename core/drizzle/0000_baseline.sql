@@ -195,7 +195,9 @@ CREATE TABLE `nights` (
 	`id` text PRIMARY KEY NOT NULL,
 	`room_id` text NOT NULL,
 	`started_at` integer NOT NULL,
-	`ended_at` integer NOT NULL
+	`ended_at` integer NOT NULL,
+	`cheers_unit` text DEFAULT 'people' NOT NULL,
+	`place` text
 );
 --> statement-breakpoint
 CREATE INDEX `nights_room_idx` ON `nights` (`room_id`,`ended_at`);--> statement-breakpoint

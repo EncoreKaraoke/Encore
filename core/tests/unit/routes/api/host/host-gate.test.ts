@@ -15,7 +15,8 @@ import { GET as getWorkerSettings, PUT as putWorkerSettings } from '$routes/api/
 import { DELETE as resetWorkerField } from '$routes/api/admin/workers/[id]/settings/[key]/+server';
 import { PUT as putRoom } from '$routes/api/room/settings/+server';
 import { POST as deleteMedia } from '$routes/api/admin/library/delete-media/+server';
-import { POST as leave } from '$routes/api/leave/+server';
+import { POST as leave } from '$routes/api/room/leave/+server';
+import { NightLog } from '$lib/server/nights/repository';
 import { GET as getAudit } from '$routes/api/audit/[mediaId]/+server';
 import { GET as getMetrics } from '$routes/api/metrics/+server';
 import { POST as reselect } from '$routes/api/admin/library/lyrics-reselect/+server';
@@ -61,6 +62,7 @@ function installApp() {
 		attempts: new AttemptLedger(db),
 		media: new MediaRepository(db),
 		playLog: new PlayLog(db),
+		nights: new NightLog(db),
 		publish: () => {},
 		now: () => 1_700_000_000_000
 	};
@@ -254,7 +256,7 @@ test('Leave revokes the token on the server, so a copied cookie stops resolving'
 	const app = installApp();
 	const ana = app.singers.create('Ana', 1, 0, 'room-1');
 	const copy = ana.sessionToken;
-	expect((await leave(event('/api/leave', 'POST', jar({ [SESSION_COOKIE]: copy })))).status).toBe(200);
+	expect((await leave(event('/api/room/leave', 'POST', jar({ [SESSION_COOKIE]: copy })))).status).toBe(200);
 	expect(app.singers.bySessionToken(copy)).toBeNull();
 });
 

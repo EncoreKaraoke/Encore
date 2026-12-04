@@ -24,6 +24,10 @@ import type { ClientFrame } from '$lib/contract/socket';
 import type { YourSong } from '$lib/your-songs';
 import type { JoinPreview, JoinRequest, JoinResult } from '$lib/contract/join';
 import type { RoomPreview } from '$lib/phrasing/room-presence-sentence';
+import type { ApiOk } from '../contract/errors';
+import type { MeNights, NightRecap, TonightRecap } from '../contract/nights';
+import type { LeaveCost } from '$lib/phrasing/leave-cost-sentence';
+import type { LegacyEntry } from './legacy-entry';
 
 // shim: legacy-adapter. Singers have a slot 1-10 now (D-27); the old screens draw a hex from the 48-hue wheel.
 // Slot N reads as the wheel stop at N/10 of the way round, and a hex the old ring picked maps back to the nearest
@@ -128,38 +132,30 @@ export function legacyScreenRequest(
 	}
 }
 
-interface NightTurn {
-	mediaId: string;
-	title: string | null;
-	artist: string | null;
-	endedAt: number;
-	end: string;
-	keyShift: number;
-	guideLevel: number | null;
-}
+const dataOf = async <T>(r: Response): Promise<T> => ((await r.json()) as ApiOk<T>).data;
 
-/** shim: legacy-adapter — D-08 (ENC-API-040, DL-BLD-53) deleted /api/me/songs and saves: the old Your songs list's
- *  sung half, rebuilt from your nights; no saves until the G-12..G-17 switch PRs. Most sung first, then most recent. */
+/** shim: legacy-adapter — D-08 (ENC-API-040, DL-BLD-53) deleted /api/me/songs and saves, and D-35 (ENC-API-135) the
+ *  turn-by-turn nights: the old Your songs list's sung half, from tonight's songs and your ended nights' (titles and
+ *  counts; no key or guide is on the wire). No saves until the G-12..G-17 switch PRs. Most sung, then most recent. */
 export async function legacyYourSongs(): Promise<YourSong[] | null> {
-	const list = await fetch('/api/me/nights');
+	const [list, tonight] = await Promise.all([fetch('/api/me/nights'), fetch('/api/me/nights/tonight')]);
 	if (!list.ok) return null;
-	const { nights } = (await list.json()) as { nights: { id: string }[] };
-	const turns = (
-		await Promise.all(
-			nights.map(async (n) => {
-				const r = await fetch(`/api/me/nights/${encodeURIComponent(n.id)}`);
-				return r.ok ? ((await r.json()) as { turns: NightTurn[] }).turns : [];
-			})
-		)
-	)
-		.flat()
-		.sort((a, b) => a.endedAt - b.endedAt);
+	const { nights } = await dataOf<MeNights>(list);
+	const past = await Promise.all(
+		nights.map(async (n) => {
+			const r = await fetch(`/api/me/nights/${encodeURIComponent(n.id)}`);
+			return r.ok ? (await dataOf<NightRecap>(r)).songs : [];
+		})
+	);
+	const now = tonight.ok ? (await dataOf<TonightRecap>(tonight)).mine.map((m) => m.song) : [];
+	// Newest first, so the map's order is most recent first and the stable sort keeps it among equal counts.
+	const newestFirst = [...now.reverse(), ...past.flatMap((songs) => [...songs].reverse())];
 	const songs = new Map<string, YourSong>();
-	for (const t of turns) {
-		const s = songs.get(t.mediaId) ?? {
-			mediaId: t.mediaId,
-			title: t.title ?? '',
-			artist: t.artist,
+	for (const t of newestFirst) {
+		const s = songs.get(t.id) ?? {
+			mediaId: t.id,
+			title: t.title,
+			artist: t.artist || null,
 			sung: 0,
 			lastSungAt: null,
 			keyShift: null,
@@ -168,14 +164,49 @@ export async function legacyYourSongs(): Promise<YourSong[] | null> {
 			media: null
 		};
 		s.sung++;
-		s.lastSungAt = t.endedAt;
-		if (t.end === 'finished') {
-			s.keyShift = t.keyShift;
-			s.guideLevel = t.guideLevel;
-		}
-		songs.set(t.mediaId, s);
+		songs.set(t.id, s);
 	}
-	return [...songs.values()].sort((a, b) => b.sung - a.sung || (b.lastSungAt ?? 0) - (a.lastSungAt ?? 0));
+	return [...songs.values()].sort((a, b) => b.sung - a.sung);
+}
+
+// shim: legacy-adapter — D-35 (ENC-API-135) replaced /api/leave, DELETE /api/account/session and PATCH / DELETE
+// /api/me/nights. The old You page (settings/you) reaches the new endpoints through these; G-29/G-37's switch PRs
+// delete them.
+
+/** GET /api/leave's cost preview is gone: the same count (`removableOnLeave`) from the line this phone already holds.
+ *  Unknown (null, never a confident zero) until the socket's first line has landed (`synced`). */
+export function legacyLeaveCost(
+	entries: readonly LegacyEntry[],
+	singerId: string | undefined,
+	synced: boolean
+): LeaveCost | null {
+	if (!singerId || !synced) return null;
+	const mine = entries.filter((e) => e.singerId === singerId && e.status !== 'done');
+	return {
+		queuedCount: mine.filter((e) => e.status !== 'playing').length,
+		hasPlaying: mine.some((e) => e.status === 'playing')
+	};
+}
+
+export const legacyLeave = () => fetch('/api/room/leave', { method: 'POST' });
+export const legacyLogOut = () => fetch('/api/me/session', { method: 'DELETE' });
+export const legacyDeleteHistory = () => fetch('/api/me/history', { method: 'DELETE' });
+
+/** "Don't keep my nights" as D-35's Keep my nights: the value stored, as the old `recording`, or null when refused. */
+export async function legacySetRecording(recording: boolean): Promise<boolean | null> {
+	const res = await fetch('/api/me/nights/keep', {
+		method: 'PUT',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ keep: recording })
+	});
+	return res.ok ? (await dataOf<{ keep: boolean }>(res)).keep : null;
+}
+
+/** The old page's "count my year in this phone's zone": D-35's list carries no year, so this only tells core the
+ *  zone (`encore_tz`); the page reloads its own data to read the year in it. */
+export async function legacyPhoneZone(tz: string): Promise<boolean> {
+	const res = await fetch(`/api/me/nights?tz=${encodeURIComponent(tz)}`);
+	return res.ok;
 }
 
 // shim: legacy-adapter — D-15 moved the model settings into the model profile. The old Server page reads them as

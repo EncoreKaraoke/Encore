@@ -140,7 +140,7 @@ function otherTab(kind: 'left' | 'adopted', width: number): Make {
 			const page = await ctx.newPage();
 			await world.joinAs(page, `Maya${++joins}`);
 			if (kind === 'adopted') {
-				await ctx.request.post('/api/leave');
+				await ctx.request.post('/api/room/leave');
 				await expect(page.getByText('Signed out', { exact: true })).toBeVisible();
 			}
 			await page.evaluate(() => document.fonts.ready.then(() => true));
@@ -148,7 +148,7 @@ function otherTab(kind: 'left' | 'adopted', width: number): Make {
 		},
 		trigger: async (page) => {
 			const request = page.context().request;
-			if (kind === 'left') await request.post('/api/leave');
+			if (kind === 'left') await request.post('/api/room/leave');
 			else {
 				await request.post('/api/join', { data: joinData(world.code, `Theo${++joins}`) });
 				// The tab reloads as them, by design: wait for the new page so the capture reads it, not a torn-down one.

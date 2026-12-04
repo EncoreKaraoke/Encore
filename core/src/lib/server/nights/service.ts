@@ -1,4 +1,4 @@
-// Writing a turn into its singer's night, and whose history a /api/me/nights call may touch. See docs/SERVER.md#your-night.
+// Writing a turn into its singer's night, and whose history a /api/me/* call may touch. See docs/SERVER.md#your-night.
 
 import type { Cookies } from '@sveltejs/kit';
 import type { EncoreApp } from '../app';
@@ -10,8 +10,8 @@ import { SESSION_COOKIE, type StoredSinger } from '../singers/repository';
 import { NIGHT_SWEEP_EVERY_MS, type HistoryOwner, type TurnEnd } from './repository';
 import { yearIn, zoneOrServer } from './year';
 
-/** "Your year": this calendar year in zone `tz` (the phone's, else the core's), the owner's own numbers only. One
- *  answer for GET /api/me/nights and the You tab, so the two never disagree. */
+/** "Your year": this calendar year in zone `tz` (the phone's, else the core's), the owner's own numbers only. The old
+ *  You tab's alone since D-35's GET /api/me/nights carries no year; deleted with that screen. */
 export function yourYear(app: EncoreApp, owner: HistoryOwner, tz: string | null) {
 	const span = yearIn(app.now(), zoneOrServer(tz));
 	const year = app.nights.yearFor(owner, span.from, span.to);
@@ -58,7 +58,9 @@ export function recordTurn(
 				endedAt,
 				end,
 				...endedWith,
-				...partner
+				...partner,
+				// shortcut: rooms have no name (no 03 §3 item adds `rooms.name`), so `nights.place` stays null.
+				place: null
 			};
 			// "Don't keep my nights": never written, but held so tonight's recap still counts them (D-17, OD-12).
 			if (app.nights.isRecording([singer.id, singer.personId])) app.nights.record(turn, counts);
