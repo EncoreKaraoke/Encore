@@ -94,6 +94,8 @@ function event(who: Who, path: string, params: Record<string, string> = {}, addr
 const json = async (r: Response) => (await r.json()) as { ok: boolean; code?: string; data?: any };
 const find = (who: Who, q: string, extra = '') =>
 	search(event(who, `/api/songs/search?q=${encodeURIComponent(q)}${extra}`));
+/** A query the person settled on: the one request that may be logged (#2498). */
+const settle = (who: Who, q: string) => find(who, q, '&log=1');
 
 test('D-36: every endpoint needs a joined singer (401 not_joined) and answers private, no-store', async () => {
 	const app = installApp([media('m1', 'Halo')]);
@@ -153,11 +155,11 @@ test('D-36: the door shows my recent queries and the room’s shared ones; a que
 	const app = installApp([media('m1', 'Halo'), media('m2', 'Dancing Queen')]);
 	const theo = joined(app, 'Theo');
 	const maya = joined(app, 'Maya');
-	await find(theo, 'Halo');
-	await find(theo, 'nothing like this');
+	await settle(theo, 'Halo');
+	await settle(theo, 'nothing like this');
 	app.clock += 1000;
-	await find(theo, 'queen');
-	await find(maya, 'queen');
+	await settle(theo, 'queen');
+	await settle(maya, 'queen');
 	expect((await json(await find(theo, ''))).data).toEqual({
 		part: 'suggest',
 		recent: ['queen', 'halo'],
@@ -166,15 +168,37 @@ test('D-36: the door shows my recent queries and the room’s shared ones; a que
 	expect((await json(await find(maya, ''))).data).toEqual({ part: 'suggest', recent: ['queen'], tonight: ['queen'] });
 });
 
+test('#2498: only a settled query is logged, and it replaces the same singer’s recent prefixes of it', async () => {
+	const app = installApp([media('m1', 'Sweet Caroline'), media('m2', 'Halo')]);
+	const theo = joined(app, 'Theo');
+	const maya = joined(app, 'Maya');
+	// Typing: each keystroke's library request leaves no trace.
+	for (const q of ['c', 'ca', 'car']) await find(theo, q);
+	expect(app.searchLog.recent({ singerId: theo.id, personId: null })).toEqual([]);
+	// Settled on each in turn: only the longest stays; another singer's prefix and an unrelated query stay too.
+	await settle(maya, 'ca');
+	await settle(theo, 'halo');
+	for (const q of ['c', 'ca', 'car']) {
+		app.clock += 1000;
+		await settle(theo, q);
+	}
+	expect(app.searchLog.recent({ singerId: theo.id, personId: null })).toEqual(['car', 'halo']);
+	expect(app.searchLog.recent({ singerId: maya.id, personId: null })).toEqual(['ca']);
+	// A prefix logged more than 5 minutes before is a search of its own.
+	app.clock += 5 * 60_000 + 1;
+	await settle(theo, 'caroline');
+	expect(app.searchLog.recent({ singerId: theo.id, personId: null })).toEqual(['caroline', 'car', 'halo']);
+});
+
 test('D-36: Delete me takes the person’s logged searches, by person and by each singer row of theirs', async () => {
 	const app = installApp([media('m1', 'Halo'), media('m2', 'Dancing Queen')]);
 	const theo = joined(app, 'Theo');
 	const maya = joined(app, 'Maya');
-	await find(theo, 'halo');
+	await settle(theo, 'halo');
 	const { person } = keepSinger(app as never, app.singers.byId(theo.id)!);
 	// A later night under the kept person logs by person; the first night's row is the singer's alone.
 	app.searchLog.log(app.activeRoomId, { singerId: 'other-night', personId: person.id }, 'queen', app.now());
-	await find(maya, 'queen');
+	await settle(maya, 'queen');
 	forgetPerson(app as never, person.id);
 	expect(app.searchLog.recent({ singerId: theo.id, personId: person.id })).toEqual([]);
 	expect(app.searchLog.recent({ singerId: maya.id, personId: null })).toEqual(['queen']);
@@ -184,14 +208,14 @@ test('D-36: someone who chose not to keep their nights has no searches logged', 
 	const app = installApp([media('m1', 'Halo')]);
 	const theo = joined(app, 'Theo');
 	app.nights.setRecording([theo.id], false, T0);
-	await find(theo, 'halo');
+	await settle(theo, 'halo');
 	expect((await json(await find(theo, ''))).data).toMatchObject({ recent: [] });
 });
 
 test('D-36: the daily sweep deletes week-old searches even when nobody searches', async () => {
 	const app = installApp([media('m1', 'Halo')]);
 	const theo = joined(app, 'Theo');
-	await find(theo, 'halo');
+	await settle(theo, 'halo');
 	app.clock += 7 * 86_400_000 + 1;
 	sweepGuestNights(app as never);
 	expect(app.searchLog.recent({ singerId: theo.id, personId: null })).toEqual([]);

@@ -1,5 +1,5 @@
 // D-36 `search_log`: settled searches that matched a song, behind the door's chips. Written by song search alone.
-import { and, desc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lt, ne, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { searchLog } from '../db/schema';
 import { ulid } from '../../contract';
@@ -9,6 +9,8 @@ import type { HistoryOwner } from '../nights/repository';
 const KEEP_MS = 7 * 86_400_000;
 /** Each chip row shows at most this many. */
 const CHIPS = 6;
+/** A query replaces this singer's rows this recent that it extends ("c", "ca" under "car", #2498). */
+const COLLAPSE_MS = 5 * 60_000;
 
 export class SearchLog {
 	#db: DB;
@@ -16,11 +18,23 @@ export class SearchLog {
 		this.#db = db;
 	}
 
-	/** One settled query; the week-old rows go in the same transaction. */
+	/** One settled query. The week-old rows, and this singer's recent rows that are prefixes of it, go in the same
+	 *  transaction. */
 	log(roomId: string, owner: HistoryOwner, q: string, now: number): void {
 		this.#db.transaction((tx) => {
 			tx.delete(searchLog)
 				.where(lt(searchLog.at, now - KEEP_MS))
+				.run();
+			tx.delete(searchLog)
+				.where(
+					and(
+						eq(searchLog.roomId, roomId),
+						eq(searchLog.singerId, owner.singerId),
+						gte(searchLog.at, now - COLLAPSE_MS),
+						ne(searchLog.q, q),
+						sql`substr(${q}, 1, length(${searchLog.q})) = ${searchLog.q}`
+					)
+				)
 				.run();
 			tx.insert(searchLog)
 				.values({ id: ulid(now), roomId, singerId: owner.singerId, personId: owner.personId, q, at: now })

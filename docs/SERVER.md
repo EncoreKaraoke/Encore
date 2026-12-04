@@ -2027,16 +2027,19 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
 (D-01) so a result renders with the song card and is added with `line.add`. Every answer is `private, no-store`, and
 nobody joined to the room on now gets `401 not_joined`. The types are `src/lib/contract/songs.ts`.
 
-- **`GET /api/songs/search?q=&part=library|online&limit=`** (R15: one endpoint, two parts). `q` is trimmed and at most
+- **`GET /api/songs/search?q=&part=library|online&limit=&log=`** (R15: one endpoint, two parts). `q` is trimmed and at most
   100 characters; `limit` is 1–50 (default 50); anything else is `400 bad_request`.
   - **No `q`:** the door's chips, `{ part: 'suggest', recent, tonight }`. `recent` is this person's last 6 distinct
     queries (their singer's, and their kept person's on any phone); `tonight` is the room's queries of the last
     6 hours that at least two people used.
   - **`part=library`:** the catalog only, no network. Today's matching: a case-insensitive substring of title or
     artist. `ready` lists ready songs first (most played, then by title), then songs still to make (`held` while
-    nothing can make songs, D-12); `cant` is its own list; `total` counts before `limit`. A query that matched
-    something is written to `search_log` (lower-cased), except for someone who chose "Don't keep my nights".
-    Rows over 7 days old go on each write and in the daily sweep; Delete me takes the person's rows and their
+    nothing can make songs, D-12); `cant` is its own list; `total` counts before `limit`. With `log=1`, a query
+    that matched something is written to `search_log` (lower-cased), except for someone who chose "Don't keep my
+    nights". The client sends `log=1` only for a query the person settled on: unchanged for 2 s, or a result added.
+    Requests sent while typing are never logged (D-36's "logged only when it settled", #2498). A logged query
+    replaces the same singer's rows from the last 5 minutes that are prefixes of it, so "c", "ca", "car" leave only
+    "car". Rows over 7 days old go on each write and in the daily sweep; Delete me takes the person's rows and their
     singer rows'.
   - **`part=online`:** the online sources only (`media/online-search.ts`, shared with the old `GET /api/search`).
     `q` needs 3 characters. Each hit is materialised as a `media` row, so it can be added like any song. A hit the
