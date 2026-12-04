@@ -1,0 +1,42 @@
+// SHARED TVS-06: which T- screen the new TV shows, from its snapshot and what only the page knows (its connection, its
+// sound). Pure, so it is tested at every fixture moment. T-06 is never a screen: it is the band over whichever is up.
+import type { TvScene, TvSnapshot } from '$lib/contract';
+
+export type TvScreenId =
+	`T-${'01' | '02' | '03' | '04' | '05' | '07' | '08' | '09' | '10' | '11' | '12' | '13' | '14' | '15' | '16'}`;
+
+/** What the page knows that the snapshot doesn't. */
+export interface TvLocal {
+	/** How long the socket has been offline, ms; 0 while online. */
+	offlineMs: number;
+	/** The page's own sound: blocked until a tap (T-07), or not known yet. */
+	audio: 'ok' | 'blocked' | 'unknown';
+}
+
+/** T-16 waits this long offline (AR-25). */
+export const OFFLINE_SCREEN_MS = 3_000;
+
+const BY_SCENE: Record<TvScene, TvScreenId> = {
+	attract: 'T-01',
+	waiting: 'T-01',
+	lobby: 'T-02',
+	intro: 'T-03',
+	singing: 'T-04',
+	making: 'T-05',
+	'tap-for-sound': 'T-07',
+	test: 'T-08',
+	phase: 'T-09',
+	featured: 'T-10',
+	'so-far': 'T-11',
+	finale: 'T-12'
+};
+
+export function screenOf(tv: TvSnapshot, local: TvLocal): TvScreenId {
+	// Mid-song the stage stays up (its own "Reconnecting..." tag), and T-16 waits for the song to end.
+	if (local.offlineMs > OFFLINE_SCREEN_MS && tv.now?.state !== 'playing') return 'T-16';
+	if (tv.screen.status !== 'ok') return 'T-15';
+	if (local.audio === 'blocked' && tv.screen.role === 'main') return 'T-07';
+	if (tv.screen.role === 'board') return 'T-13';
+	if (tv.screen.role === 'words') return 'T-14';
+	return BY_SCENE[tv.scene];
+}
