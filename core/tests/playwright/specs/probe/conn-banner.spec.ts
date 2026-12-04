@@ -1,7 +1,7 @@
 // ENC-PROB-201 (S-01; QA-13, AR-25, AR-25a): the connection banner on a real build, previewed (DL-BLD-58), with the
 // phone's network cut by Playwright. Timings are read in the page (an offline-event stamp and a MutationObserver on
 // the banner), so test-process latency never skews them.
-// shortcut: /search and /join are stand-ins (G-06, G-01) until their switch PRs; the screen-by-screen parts of
+// shortcut: /search is a stand-in (G-06) and /join is G-02 until their switch PRs; the screen-by-screen parts of
 // AT-01, AT-02 and AT-04 (Discover, You, Join at 320/130 %, parity pairs) land with those screens.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
@@ -67,7 +67,7 @@ test.describe('previewed', () => {
 		const ctx = await browser.newContext({ baseURL: world.baseURL });
 		const page = await ctx.newPage();
 		await page.goto('/join');
-		await expect(page.locator('[data-stand-in="join"]')).toBeVisible();
+		await expect(page.locator('[data-screen="G-02"]')).toBeVisible();
 		await page.waitForLoadState('networkidle');
 		await ctx.setOffline(true);
 		await expect(page.locator(BANNER)).toContainText("Reconnecting… Changes wait until you're back.", {

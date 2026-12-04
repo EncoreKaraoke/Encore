@@ -60,7 +60,10 @@ export const STATES = {
 	/** S-08: `/removed` as the removed phone sees it, with the host (else Alex) as who did it. */
 	removed: 'removed',
 	/** S-06: `/you` with the Leave confirm open; the page opens it on load, so the room is unchanged. */
-	'confirm-leave': 'confirm-leave'
+	'confirm-leave': 'confirm-leave',
+	/** G-02: `/join` with the plate a failed Find leaves, read by the page; the room is unchanged. */
+	'code-wrong': 'code-wrong',
+	'code-expired': 'code-expired'
 } as const;
 
 export const isMoment = (v: unknown): v is Moment =>
