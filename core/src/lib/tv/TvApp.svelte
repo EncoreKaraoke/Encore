@@ -15,6 +15,7 @@
 	import { OFFLINE_SCREEN_MS, screenOf } from './screen-of';
 	import T01Attract from './screens/T01Attract.svelte';
 	import T02Lobby from './lobby/T02Lobby.svelte';
+	import T05Making from './screens/T05Making.svelte';
 	import T09Phase from './screens/T09Phase.svelte';
 	import PhaseVeil from './PhaseVeil.svelte';
 	import { focusPlanOf, mountFocus } from './focus';
@@ -81,6 +82,7 @@
 				<T01Attract tv={tv} />
 			{:else if screen === 'T-02'}
 				<T02Lobby tv={tv} />
+			{:else if screen === 'T-05'}<T05Making tv={tv} />
 			{:else if screen === 'T-09'}
 				<T09Phase tv={tv} />
 			{:else}
