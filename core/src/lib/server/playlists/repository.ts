@@ -1,5 +1,5 @@
 // Playlists (03 D-08): the rows, always read through the caller's own owner. See docs/SERVER.md#playlists.
-import { and, asc, eq, inArray, isNotNull, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNotNull, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { playlistItems, playlists, singers } from '../db/schema';
 import { ulid } from '../../contract';
@@ -150,6 +150,16 @@ export class Playlists {
 			.update(playlists)
 			.set({ ownerKind: 'person', ownerId: personId })
 			.where(and(eq(playlists.ownerKind, 'singer'), eq(playlists.ownerId, singerId)))
+			.run();
+	}
+
+	/** D-34 forget: the person's playlists made tonight (since `since`, the night's join) go back to tonight's singer,
+	 *  so the night keeps working; `forgetPerson` then deletes the rest. */
+	handBack(personId: string, singerId: string, since: number): void {
+		this.#db
+			.update(playlists)
+			.set({ ownerKind: 'singer', ownerId: singerId })
+			.where(and(eq(playlists.ownerKind, 'person'), eq(playlists.ownerId, personId), gte(playlists.createdAt, since)))
 			.run();
 	}
 

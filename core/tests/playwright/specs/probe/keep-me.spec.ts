@@ -12,7 +12,7 @@ const keepSwitch = (phone: Page) => phone.getByRole('switch', { name: 'Keep on t
 
 /** Turn Keep on and wait for the server's answer: the switch flips first, before the device cookie is set (#1310). */
 async function keepMe(phone: Page): Promise<void> {
-	const kept = phone.waitForResponse((r) => r.url().endsWith('/api/me/person') && r.request().method() === 'POST');
+	const kept = phone.waitForResponse((r) => r.url().endsWith('/api/me/keep') && r.request().method() === 'POST');
 	await keepSwitch(phone).click();
 	expect((await kept).status()).toBe(200);
 	await expect(keepSwitch(phone)).toBeChecked();
@@ -35,7 +35,10 @@ async function leaveAndRescan(phone: Page, code: string): Promise<void> {
 	await phone.goto(`/?room=${encodeURIComponent(code)}`);
 }
 
-test('Keep me after the first song, back in one tap, and gone after Delete me', async ({ world, browser }) => {
+test('Keep me (offered before any song, D-34), back in one tap, and gone after Delete me', async ({
+	world,
+	browser
+}) => {
 	test.setTimeout(240_000);
 	const worker = await startFakeWorker(world);
 	try {
@@ -48,7 +51,8 @@ test('Keep me after the first song, back in one tap, and gone after Delete me', 
 		const theo = await world.openPhone('Theo');
 		await theo.goto('/settings/you');
 		await expect(theo.getByRole('button', { name: 'Leave the room' })).toBeVisible();
-		await expect(keepSwitch(theo)).toHaveCount(0);
+		// D-34 dropped "sing a song first": Keep is offered from the start.
+		await expect(keepSwitch(theo)).not.toBeChecked();
 
 		await readySong(world, theo, 'caroline');
 		await theo.goto('/');

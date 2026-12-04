@@ -29,7 +29,7 @@
 	import Icon from '$lib/ui/Icon.svelte';
 	import SettingsMark from '$lib/ui/SettingsMark.svelte';
 	import { resolve } from '$app/paths';
-	import { legacyMePatch, legacyMeRefusal } from '$lib/ws/legacy-adapter';
+	import { LEGACY_KEEP_PATHS, legacyKeepState, legacyMePatch, legacyMeRefusal } from '$lib/ws/legacy-adapter';
 	// shim: legacy-adapter. The server's D-34 name limit, so the old field stops where PATCH /api/me does.
 	import { NAME_MAX } from '$lib/contract/join';
 
@@ -243,7 +243,7 @@
 		try {
 			const res = await fetch(path, { method });
 			if (!res.ok) throw new Error(String(res.status));
-			keep = await res.json();
+			keep = legacyKeepState(await res.json(), optimistic); // shim: legacy-adapter
 		} catch {
 			keep = before;
 			keepRefusal = refusal;
@@ -252,12 +252,12 @@
 	const keepMe = () =>
 		keepWrite(
 			'POST',
-			'/api/me/person',
+			LEGACY_KEEP_PATHS.keep,
 			{ kept: true, canKeep: false, otherPhones: 0 },
 			'Could not keep you — try again.'
 		);
 	const signOutOthers = () =>
-		keepWrite('DELETE', '/api/me/person/others', { ...keep, otherPhones: 0 }, 'Could not sign them out — try again.');
+		keepWrite('DELETE', LEGACY_KEEP_PATHS.others, { ...keep, otherPhones: 0 }, 'Could not sign them out — try again.');
 	/* SAVED ACCOUNT (proposal 30 v2): Log in on other phones adds a username and password, or changes the password;
 	   Log out forgets this phone and leaves the room. docs/FRONTEND.md#account-sheet */
 	let username = $state(untrack(() => data.username));
@@ -294,7 +294,7 @@
 		confirmingDelete = false;
 		void keepWrite(
 			'DELETE',
-			'/api/me/person',
+			LEGACY_KEEP_PATHS.keep,
 			{ kept: false, canKeep: false, otherPhones: 0 },
 			'Could not delete you — try again.'
 		);

@@ -25,7 +25,7 @@ import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { personDevices, personLogins } from '$lib/server/db/schema';
-import { POST as keepPost } from '$routes/api/me/person/+server';
+import { POST as keepPost } from '$routes/api/me/keep/+server';
 import { GET as accountGet, POST as accountPost } from '$routes/api/account/+server';
 import { POST as loginPost } from '$routes/api/account/login/+server';
 import { DELETE as logoutDelete } from '$routes/api/me/session/+server';
@@ -108,7 +108,7 @@ async function keptTheo(app: App) {
 	const s = app.singers.create('Theo', 1, app.now(), app.activeRoomId);
 	app.singers.markSang(s.id, app.now());
 	const p = phone({ [SESSION_COOKIE]: s.sessionToken });
-	expect((await keepPost(event('/api/me/person', 'POST', p))).status).toBe(200);
+	expect((await keepPost(event('/api/me/keep', 'POST', p))).status).toBe(200);
 	return p;
 }
 
@@ -166,7 +166,7 @@ test('usernames are 3-24 of a-z 0-9 . _ -, case-insensitive and unique', async (
 	const other = app.singers.create('Maya', 2, app.now(), app.activeRoomId);
 	app.singers.markSang(other.id, app.now());
 	const maya = phone({ [SESSION_COOKIE]: other.sessionToken });
-	await keepPost(event('/api/me/person', 'POST', maya));
+	await keepPost(event('/api/me/keep', 'POST', maya));
 	const taken = await accountPost(event('/api/account', 'POST', maya, { username: 'THEO.K', password: PASSWORD }));
 	expect(taken.status).toBe(409);
 });
@@ -411,7 +411,7 @@ test('a login on a phone kept for someone else replaces that keeping', async () 
 	const s = app.singers.create('Maya', 2, app.now(), app.activeRoomId);
 	app.singers.markSang(s.id, app.now());
 	const maya = phone({ [SESSION_COOKIE]: s.sessionToken });
-	await keepPost(event('/api/me/person', 'POST', maya));
+	await keepPost(event('/api/me/keep', 'POST', maya));
 	expect(app.db.select().from(personDevices).all()).toHaveLength(2);
 	expect((await login({ username: 'theo', password: PASSWORD }, maya)).status).toBe(200);
 	const rows = app.db.select().from(personDevices).all();
@@ -424,7 +424,7 @@ test('the idle prune keeps a person with a login, and still forgets one without'
 	await withLogin(app);
 	const s = app.singers.create('Maya', 2, app.now(), app.activeRoomId);
 	app.singers.markSang(s.id, app.now());
-	await keepPost(event('/api/me/person', 'POST', phone({ [SESSION_COOKIE]: s.sessionToken })));
+	await keepPost(event('/api/me/keep', 'POST', phone({ [SESSION_COOKIE]: s.sessionToken })));
 	app.clock += DEVICE_IDLE_MS + 1;
 	pruneIdlePeople(app as never);
 	expect(app.people.list().map((p) => p.displayName)).toEqual(['Theo']);

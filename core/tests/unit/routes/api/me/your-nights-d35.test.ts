@@ -21,7 +21,7 @@ import {
 	type NightRecap,
 	type TonightRecap
 } from '$lib/contract/nights';
-import { POST as keepPost } from '$routes/api/me/person/+server';
+import { POST as keepPost } from '$routes/api/me/keep/+server';
 import { GET as listNights } from '$routes/api/me/nights/+server';
 import { GET as oneNight } from '$routes/api/me/nights/[id]/+server';
 import { GET as tonight } from '$routes/api/me/nights/tonight/+server';
@@ -114,7 +114,7 @@ function guest(app: App, name: string) {
 async function kept(app: App, name: string) {
 	const g = guest(app, name);
 	app.singers.markSang(g.id, app.now());
-	expect((await keepPost(event('/api/me/person', 'POST', g.p))).status).toBe(200);
+	expect((await keepPost(event('/api/me/keep', 'POST', g.p))).status).toBe(200);
 	const personId = app.singers.byId(g.id)!.personId!;
 	return { ...g, personId };
 }

@@ -8,6 +8,7 @@ import {
 	paletteStopAt,
 	type Check,
 	type MePatch,
+	type MeView,
 	type PlayerCommand,
 	type ProcessSettings,
 	type ProfilePatch,
@@ -52,6 +53,19 @@ export function legacyMeRefusal(body: unknown): string {
 	return (body as { code?: unknown } | null)?.code === 'duplicate'
 		? 'That name is taken — try another.'
 		: 'Could not save that';
+}
+
+// shim: legacy-adapter — the old You page's Keep me / Delete me / sign out others on D-34's `/api/me/keep*` paths,
+// read back as its `{ kept, canKeep, otherPhones }`. Keep is offered at any time now. Deleted by ENC-YOU-090.
+export const LEGACY_KEEP_PATHS = { keep: '/api/me/keep', others: '/api/me/sessions/others' } as const;
+export function legacyKeepState(
+	body: unknown,
+	optimistic: { kept: boolean; canKeep: boolean; otherPhones: number }
+): { kept: boolean; canKeep: boolean; otherPhones: number } {
+	const me = (body as Partial<ApiOk<MeView>> | null)?.data;
+	if (!me || typeof me.kept !== 'boolean') return optimistic;
+	// The page's own `canKeep` wins: after Delete me it is not offered again on that page (they just said no).
+	return { kept: me.kept, canKeep: optimistic.canKeep && !me.kept, otherPhones: optimistic.otherPhones };
 }
 
 // The failed-turn shim lives in legacy-entry.ts, so /tv can read it without this file.
