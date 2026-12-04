@@ -252,8 +252,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			ws.data.view = next;
 			ws.data.frames.push(entry.rev, d, legacyFor(ws, e));
 			// The old TV plays, pauses and seeks on `playback:state`, and a seek moves no delta (positions are not
-			// compared), so it must not wait out the window or share a frame with the next command.
-			if (e?.type === 'playback:state') ws.data.frames.flush();
+			// compared), so it must not wait out the window or share a frame with the next command. Flushed after the
+			// burst it belongs to, not inside it: a failed song's `playback:state` (held, paused) and `nowplaying:changed`
+			// are one burst, and split apart the TV starts the next song under the notice (wont-play.spec.ts).
+			if (e?.type === 'playback:state') {
+				const frames = ws.data.frames;
+				queueMicrotask(() => frames.flush());
+			}
 		}
 		tv.boundary();
 		if (state.playback.currentEntryId !== stageSeen) {
