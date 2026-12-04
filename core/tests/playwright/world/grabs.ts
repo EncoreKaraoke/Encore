@@ -18,7 +18,9 @@ export const GRABS = '[data-testid="up-for-grabs"]';
  *  sung tonight too, then Songs 1, 2, 3 and 4. So the row must read Song 1, Song 2, Song 3. */
 export async function seedGrabs(world: World): Promise<void> {
 	await world.core.restart(() => {
-		seedMadeLibrary(world.mediaDir, 7, { artist: (i) => ARTISTS[i]!, unready: [6] });
+		// `known`: titles and artists a lookup confirmed. A guessed one shows the raw upload name and no artist (a miss,
+		// never a lie), which leaves "one per artist" nothing to check (#2636).
+		seedMadeLibrary(world.mediaDir, 7, { artist: (i) => ARTISTS[i]!, unready: [6], known: true });
 		const db = new DatabaseSync(join(world.core.dataDir, 'encore.sqlite'));
 		const add = db.prepare('INSERT INTO plays (id, media_id, entry_id, at) VALUES (?, ?, ?, ?)');
 		let n = 0;
