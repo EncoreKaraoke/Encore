@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { t } from '$lib/copy';
 	import { durations } from '$lib/design/tokens';
@@ -50,6 +51,28 @@
 			if (p === lists) loaded = l;
 		});
 	});
+
+	// Back to Discover puts focus on the link that left it (G-08-AT-03), once the lists are in again. The route's
+	// snapshot keeps the link's href across the history entry.
+	let lastLink: string | null = null;
+	let returnTo = $state<string | null>(null);
+	export const capture = (): string | null => lastLink;
+	export function restore(href: string | null): void {
+		returnTo = href;
+	}
+	$effect(() => {
+		const href = returnTo;
+		if (!loaded || !href) return;
+		void tick().then(() => {
+			const links = document.querySelectorAll<HTMLAnchorElement>('[data-region="discover"] a[href]');
+			[...links].find((a) => a.getAttribute('href') === href)?.focus();
+			returnTo = null;
+		});
+	});
+	function noteLink(e: MouseEvent | KeyboardEvent) {
+		const a = (e.target as Element | null)?.closest?.('a[href]');
+		if (a) lastLink = a.getAttribute('href');
+	}
 
 	const d = t.discover;
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
@@ -132,7 +155,7 @@
 	</section>
 {/snippet}
 
-<main class="discover" data-region="discover">
+<main class="discover" data-region="discover" onclickcapture={noteLink}>
 	<div class="pin" data-region="discover-pin">
 		<div class="door">
 			<SearchField

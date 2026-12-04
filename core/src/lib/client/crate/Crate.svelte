@@ -232,13 +232,14 @@
 		text-wrap: balance;
 		outline: none;
 	}
-	/* The by line, pulled up under the title (§3.2); at 320 it wraps chip, then the words, then the link. */
+	/* The by line, pulled up under the title (§3.2) to `space.xs` below the top row's buttons; at 320 it wraps chip,
+	   then the words, then the link. */
 	.by {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--enc-space-xs);
-		margin-top: calc(var(--enc-space-md) * -1);
+		margin-top: calc(var(--enc-space-xs) - var(--enc-space-md));
 		min-width: 0;
 	}
 	.sub {
