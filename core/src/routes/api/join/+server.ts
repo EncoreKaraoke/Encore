@@ -14,7 +14,7 @@ import type { ApiError } from '$lib/contract';
 export const POST: RequestHandler = async ({ request, cookies, url, getClientAddress }) => {
 	requireJsonType(request);
 	const app = getApp();
-	const limited = joinRateLimit(app, getClientAddress());
+	const limited = joinRateLimit(app, getClientAddress(), request);
 	if (limited)
 		return json({ ok: false, code: 'rate_limited', retryable: true } satisfies ApiError, {
 			status: 429,

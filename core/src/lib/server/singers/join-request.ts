@@ -68,12 +68,22 @@ function previewBucket(app: EncoreApp): AddressBucket {
 // D-33, DL-BLD-35: joins per address, with the log-in's own bucket size and refill (`BUCKET_SIZE` tries, one back
 // every `BUCKET_REFILL_MS`), in a bucket of its own so a join burst never spends someone's log-in tries.
 const joinBuckets = new WeakMap<EncoreApp, AddressBucket>();
+const proxyWarned = new WeakSet<EncoreApp>();
 
 /** Take one join try for this address: null to go ahead, or the `429 rate_limited` refusal with `Retry-After`. A
  *  peer on this machine (loopback) is not limited: it can already read the database, and a phone never arrives as
- *  loopback, over the LAN or through Docker's port mapping. That is also how the probe core's phones all join. */
-export function joinRateLimit(app: EncoreApp, address: string): JoinRefusal | null {
-	if (isLoopbackAddress(address)) return null;
+ *  loopback, over the LAN or through Docker's port mapping. That is also how the probe core's phones all join. A
+ *  loopback request carrying a forwarding header is a proxy on this machine relaying phones, so it is limited. */
+export function joinRateLimit(app: EncoreApp, address: string, request: Request): JoinRefusal | null {
+	if (isLoopbackAddress(address)) {
+		if (!request.headers.has('x-forwarded-for') && !request.headers.has('forwarded')) return null;
+		if (!proxyWarned.has(app)) {
+			proxyWarned.add(app);
+			console.warn(
+				'[core] joins arrive through a proxy on this machine, so every phone shares one join limit: set ADDRESS_HEADER (docs/SERVER.md#joining)'
+			);
+		}
+	}
 	let b = joinBuckets.get(app);
 	if (!b) joinBuckets.set(app, (b = new AddressBucket()));
 	if (b.take(address, app.now())) return null;

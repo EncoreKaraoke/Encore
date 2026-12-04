@@ -2,7 +2,7 @@
 // token bucket (`AddressBucket` from people/accounts.ts, `BUCKET_SIZE` tries, one back every `BUCKET_REFILL_MS`).
 // A burst of BUCKET_SIZE + 1 from one address gets 429 rate_limited with Retry-After on the last; another address
 // is unaffected.
-import { test, expect, afterEach } from 'bun:test';
+import { test, expect, afterEach, spyOn } from 'bun:test';
 import { POST } from '$routes/api/join/+server';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
@@ -44,11 +44,11 @@ afterEach(() => {
 });
 
 let n = 0;
-function post(code: string, address: string) {
+function post(code: string, address: string, forwarded: Record<string, string> = {}) {
 	const url = new URL('http://x/api/join');
 	const request = new Request(url, {
 		method: 'POST',
-		headers: { 'content-type': 'application/json', host: 'x' },
+		headers: { 'content-type': 'application/json', host: 'x', ...forwarded },
 		body: JSON.stringify({ code, opId: `rl-${++n}`, name: `Guest ${n}`, slot: 1 })
 	});
 	const cookies = { get: () => undefined, set: () => {}, delete: () => {} };
@@ -94,11 +94,34 @@ test('a peer on this machine (loopback, in any spelling) is not limited; a LAN o
 	expect((await post(code, '172.17.0.1')).status).toBe(429);
 });
 
+test('loopback carrying X-Forwarded-For or Forwarded is a proxy on this machine: limited, with one warning', async () => {
+	process.env.ENCORE_MAX_PHONES = '0';
+	const warn = spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		const headers: Record<string, string>[] = [
+			{ 'x-forwarded-for': '192.168.1.20' },
+			{ forwarded: 'for=192.168.1.20' }
+		];
+		for (const header of headers) {
+			const { code } = installApp();
+			for (let i = 0; i < BUCKET_SIZE; i++) expect((await post(code, '127.0.0.1', header)).status).toBe(200);
+			expect((await post(code, '127.0.0.1', header)).status).toBe(429);
+			// Without a forwarding header, loopback is this machine again: not limited.
+			expect((await post(code, '127.0.0.1')).status).toBe(200);
+		}
+		// One warning per core (two cores here), not one per join.
+		expect(warn).toHaveBeenCalledTimes(2);
+		expect(String(warn.mock.calls[0]?.[0])).toContain('ADDRESS_HEADER');
+	} finally {
+		warn.mockRestore();
+	}
+});
+
 test("the bucket is accounts.ts's AddressBucket, reused, not a second limiter", () => {
 	const src = read('src/lib/server/singers/join-request.ts');
 	expect(src).toContain("import { AddressBucket } from '../people/accounts';");
 	expect(src).toContain('new AddressBucket()');
-	expect(read('src/routes/api/join/+server.ts')).toContain('joinRateLimit(app, getClientAddress())');
+	expect(read('src/routes/api/join/+server.ts')).toContain('joinRateLimit(app, getClientAddress(), request)');
 	// The log-in guard is built on the same class, so the two limiters cannot drift apart.
 	expect(read('src/lib/server/people/accounts.ts')).toContain('#bucket = new AddressBucket();');
 	expect(new AddressBucket().size).toBe(BUCKET_SIZE);
