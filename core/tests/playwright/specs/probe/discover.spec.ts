@@ -1,0 +1,160 @@
+// ENC-DISC-105 (G-05; D-04, D-10, AR-22, AR-23): Discover on a real build, previewed (DL-BLD-58), in a real room with
+// three made songs, so the server sends the Ready tonight shelf.
+// shortcut: Discover is at /discover until its switch PR (#2010) moves it to /. No fixtures run in this build, so the
+// `?at=` and `?state=` cases (AT-01, AT-02, AT-05, AT-06, AT-08, AT-10, AT-17, AT-18) land with the fixture-backed
+// probes and phase 5; AT-07's hold is unit-tested (fixture-route.test.ts) and its skeletons are S-04's (s04.spec.ts);
+// AT-03 waits on the new Join (G-01) and AT-04 on the song sheet (G-10).
+import type { Page } from '@playwright/test';
+import { test, expect, type World } from '../../world/fixtures';
+import { queueReady, readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
+
+const SHELF = '[data-shelf="ready-tonight"]';
+
+/** Sam joined, three songs made, Discover open; every `cmd` his socket sends is recorded. `busy`: Zed and Yan queue
+ *  first, so the room is singing and Sam's Add waits in the line (an idle room would start it at once). */
+async function discover(world: World, name = 'Sam', busy = false) {
+	const worker = await startFakeWorker(world);
+	const page = await world.openPhone(name);
+	for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, page, q);
+	if (busy)
+		for (const [who, q] of [
+			['Zed', 'caroline'],
+			['Yan', 'bohemian']
+		] as const)
+			await queueReady(await world.openPhone(who), q);
+	const cmds: { opId: string; op: { op: string; turnId?: string; songId?: string } }[] = [];
+	page.on('websocket', (ws) => {
+		if (!ws.url().includes('role=phone')) return;
+		ws.on('framesent', (f) => {
+			try {
+				const m = JSON.parse(String(f.payload)) as { t?: string };
+				if (m.t === 'cmd') cmds.push(m as never);
+			} catch {
+				// not JSON
+			}
+		});
+	});
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/discover');
+	await expect(page.locator(SHELF)).toBeVisible({ timeout: 15_000 });
+	return { worker, page, cmds };
+}
+const adds = <T extends { op: { op: string } }>(cmds: T[]) => cmds.filter((c) => c.op.op === 'line.add');
+const firstAdd = (page: Page) => page.locator(SHELF).getByRole('button', { name: /^Add / }).first();
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('G-05-AT-11, AT-09, AT-12, AT-13: heading and status; the first-timer hint; Add once with Undo; Added again is a duplicate', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page, cmds } = await discover(world, 'Sam', true);
+		await expect(page.getByRole('heading', { level: 2 })).toHaveText('What’ll you sing, Sam?');
+		await expect(page.locator('[data-region="discover-head"] .live')).toHaveText(/^\d+ here · (Zed|Yan) is singing$/);
+		await expect(page.locator(SHELF).getByRole('heading', { name: 'Ready tonight' })).toBeVisible();
+		// AT-09: no playlists and no last night: the hint, no rails.
+		await expect(page.locator('[data-region="discover-hint"]')).toContainText('Keep songs you love for next time');
+		await expect(page.getByRole('heading', { name: 'Your playlists' })).toHaveCount(0);
+
+		// AT-12: one tap, one line.add; the tick; after the ack the toast with Undo, which removes that turn.
+		const title = 'livin-on-a-prayer';
+		const addBtn = () => page.locator(SHELF).getByRole('button', { name: new RegExp(`^Add ${title}`) });
+		// Its name is the visible "Added" with C2's label: "Added, livin-on-a-prayer, is in your songs".
+		const mine = page.locator(SHELF).getByRole('button', { name: new RegExp(`${title}, .*is in your songs$`) });
+		await addBtn().click();
+		await expect.poll(() => adds(cmds).length).toBe(1);
+		const sent = adds(cmds)[0]!;
+		await expect(page.locator(SHELF).getByRole('button', { name: new RegExp(`^Added ${title}`) })).toBeVisible();
+		await expect(
+			page.getByText(new RegExp(`^Added ${title}\\. You're \\d+(st|nd|rd|th), about \\d+ min\\.$`))
+		).toBeVisible({
+			timeout: 10_000
+		});
+		await expect(mine).toBeVisible({ timeout: 5_000 });
+		await page.getByRole('button', { name: 'Undo' }).click();
+		await expect
+			.poll(() => cmds.filter((c) => c.op.op === 'line.remove').map((c) => c.op.turnId))
+			.toEqual([sent.op.turnId]);
+		await expect(addBtn()).toBeVisible({ timeout: 10_000 });
+
+		// AT-13: added again, then tapping its pill says it's already yours and sends nothing.
+		await addBtn().click();
+		await expect.poll(() => adds(cmds).length).toBe(2);
+		await expect(mine).toBeVisible({ timeout: 10_000 });
+		await mine.click();
+		await expect(page.getByText('Already in your songs')).toBeVisible();
+		await page.waitForTimeout(300);
+		expect(adds(cmds)).toHaveLength(2);
+		await worker.stop();
+	});
+
+	test('G-05-AT-14, AT-15: Tab goes door, You, then the shelf; no animation runs under reduced motion', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await discover(world, 'Ana');
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+		await page.keyboard.press('Tab');
+		await expect(page.locator('[data-region="discover-pin"] .door :focus')).toHaveCount(1);
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('link', { name: /^You: Ana\./ })).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(page.locator(`${SHELF} :focus`)).toHaveCount(1);
+		await page.waitForTimeout(100);
+		const running = await page.evaluate(
+			() =>
+				document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getTiming().duration) > 1)
+					.length
+		);
+		expect(running).toBe(0);
+		await worker.stop();
+	});
+
+	test('G-05-AT-16 (offline): Add is kept on the phone, and on reconnect exactly one line.add goes with its opId', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page, cmds } = await discover(world, 'Bo');
+		await page.context().setOffline(true);
+		await expect(page.locator('[data-region="conn-banner"]')).toContainText('Reconnecting…', { timeout: 6_000 });
+		await firstAdd(page).click();
+		await expect(page.getByText("Saved on this phone. Changes wait until you're back.")).toBeVisible();
+		expect(adds(cmds)).toHaveLength(0);
+		await page.context().setOffline(false);
+		await expect.poll(() => adds(cmds).length, { timeout: 15_000 }).toBe(1);
+		await page.waitForTimeout(1_000);
+		expect(adds(cmds)).toHaveLength(1);
+		await worker.stop();
+	});
+
+	// The PR's frames and GIF: DISCOVER_SHOTS=<dir> writes them; any other run skips this.
+	test('frames and motion: Discover at 390 and 320, and a GIF of an Add', async ({ world, browser }) => {
+		const dir = process.env.DISCOVER_SHOTS;
+		test.skip(!dir, 'DISCOVER_SHOTS not set');
+		test.setTimeout(180_000);
+		const { worker, page } = await discover(world, 'Sam');
+		await page.screenshot({ path: `${dir}/discover-390.png` });
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.waitForTimeout(300);
+		await page.screenshot({ path: `${dir}/discover-320.png` });
+		const ctx = await browser.newContext({
+			baseURL: world.baseURL,
+			viewport: { width: 390, height: 844 },
+			recordVideo: { dir: dir!, size: { width: 390, height: 844 } }
+		});
+		const rec = await ctx.newPage();
+		await world.joinAs(rec, 'Jo');
+		await rec.goto('/discover');
+		await expect(rec.locator(SHELF)).toBeVisible({ timeout: 15_000 });
+		await rec.waitForTimeout(800);
+		await firstAdd(rec).click();
+		await rec.waitForTimeout(2_600);
+		const video = rec.video()!;
+		await ctx.close();
+		await video.saveAs(`${dir}/discover.webm`);
+		await worker.stop();
+	});
+});

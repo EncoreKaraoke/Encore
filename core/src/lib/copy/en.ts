@@ -636,7 +636,33 @@ export const en = {
 		seeAll: 'See all',
 		shelfMore: (title: string) => `More for ${title}`,
 		error: "Some ideas didn't load.",
-		errorNote: "Search and the host's crates still work."
+		errorNote: "Search and the host's crates still work.",
+		// ── G-05 Discover (§8) ──
+		door: 'Search',
+		youChip: (name: string) => `You: ${name}. Change your name or colour`,
+		/** "What'll you sing, Sam?": the name part is its own span, folded away at 320 and 130 %. */
+		titleLead: 'What’ll you sing',
+		titleName: (name: string) => `, ${name}`,
+		titleEnd: '?',
+		friend: 'friend',
+		// "Encore!" names the night's peak phase (DESIGN.md › Night phases), as tv.phase.peak.word does.
+		sign: { warmup: 'Open', peak: 'Encore!', late: 'Last call' },
+		status: (n: number, who: string) => `${n} here · ${who} singing`,
+		statusIdle: (n: number) => `${n} here · next song soon`,
+		whoYou: 'you’re',
+		whoOne: (name: string) => `${name} is`,
+		whoTwo: (a: string, b: string) => `${a} and ${b} are`,
+		lastCallLead: 'Last call:',
+		lastCall: (n: number) => ` about ${plural(n, 'song', 'songs')} left`,
+		lastCallTonight: ' tonight',
+		moreCrates: (name: string) => `More crates from ${name}`,
+		moreCratesNone: 'More crates',
+		playlists: 'Your playlists',
+		crateReady: (n: number) => `${n} ready`,
+		playlistCount: (n: number) => plural(n, 'song', 'songs'),
+		hintLead: 'Keep songs you love for next time: open a song and tap ',
+		hintBold: 'Save to playlist',
+		hintEnd: '.'
 	},
 	// Server-keyed (D-10): a shelf's `title` and `caption` are `shelf.<id>.title` and `shelf.<id>.caption`.
 	shelf: {

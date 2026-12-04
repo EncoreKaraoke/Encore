@@ -2297,10 +2297,14 @@ frame's size, with toggles.
   "Saved on this phone. Changes wait until you're back." Anything else returns null, since its control is disabled
   offline. Each op is kept with the night it was made on (`room.nightId`, D-20; a box keeps one room id for good),
   and ops from another night are dropped unsent, so an Add left from an earlier night never lands in the next one.
-- **Replay:** after the reconnect's snapshot (`PartyClient`'s `onSnapshot`), one pass at a time, one op at a time, in
-  order, each with its original `opId`, which the server dedupes; a snapshot during a pass starts no second one. A
-  network failure stops the pass and keeps the rest for the next snapshot. A refused replay is dropped with its own
-  copy, and quietly when the turn is already gone (`not_found`, `room_ended`, `not_joined`).
+- **Replay:** when the socket opens (`onOpen`: a short drop is answered with the missed deltas, not a snapshot) and
+  after each snapshot (`onSnapshot`), one pass at a time, one op at a time, in order, each with its original `opId`,
+  which the server dedupes; an op already sent on this socket isn't sent again, and one sent on a dropped socket is.
+  A network failure stops the pass and keeps the rest for the next. A refused replay is dropped with its own copy,
+  and quietly when the turn is already gone (`not_found`, `room_ended`, `not_joined`).
+- **Its toast:** `run(op, { message, inverse })`. With the ack's token the toast has Undo through `line.undo`; with
+  `inverse` and no token, Undo sends that op (an Add's is `line.remove` of its turn). A `message` function is read
+  `settleMs` after the ack (both delta batches, about 700 ms), so it can name what the server just said.
 - **Undo** (AR-24): `undo(token)` sends `{ op: 'line.undo', undo: token }` for C9's `UndoSender`. `undo_expired`
   resolves with the reason alone ("the song has changed"; the toast adds "Too late to undo:"); any other failure
   rejects, so the toast shows its failed state. The server side of the token is ENC-API-021.
@@ -2386,6 +2390,28 @@ Clap is G-18's (ENC-NOW-127).
   note, and the pill has no Clap.
 - **+4** stays open or closed for the session (`sessionStorage` `enc-drawer-rx`).
 - shortcut: the card's End song confirm, the locked sheet and the setup button are H-05's.
+
+### Discover (G-05)
+
+`src/lib/client/discover/Discover.svelte`, at `/discover` until G-05's switch PR moves it to `/` (DL-BLD-58,
+ENC-DISC-105). The pure parts are `discover.ts`.
+
+- **The lists stream.** `+page.server.ts` returns one promise for the shelves (D-10), the crates (D-09) and your
+  playlists (D-08), each fetched from its own API through `fetch`, so the page, the pill and the tabs draw at once and
+  S-04's `Loading` holds the shelf skeletons until the lists arrive. A list that fails is null; failed shelves show
+  the error line and Try again (`invalidateAll`).
+- **`?state=loading`** holds that promise open (`heldUnlessFixture`, `fixture-fault.ts`): the fixture door marks the
+  request, and every later GET while that room is served, so the skeleton and the 5 s slow line show. Only a fixture
+  build marks anything.
+- **Shelves render in the server's order**; the `crates` and `your-playlists` markers carry no songs and their rails
+  come from the other two lists. A shelf's title and caption are its `shelf.<id>` copy.
+- **Add** is one `line.add` through the ops queue with a client-minted `turnId`: the tick at once, then a toast that
+  names your place ("Added Valerie. You're 3rd, about 10 min."), the prep sentence, or "Added … to your songs", with
+  Undo removing that turn. Tapping a song that's already yours says "Already in your songs" and sends nothing.
+  Offline, the Add waits on the phone and goes once on reconnect.
+- shortcut: no song sheet (G-10), Surprise me (G-11), crate menu (H-10) or swap plates (G-21, G-25); See all and the
+  crate tiles link to G-07 and G-08's routes; playlist cards show the name and count until G-12's card; the lead
+  crate shelf comes when the server sends it; no `?phase=` yet; the wide layout is phase 5.
 
 ### C8 buttons on new screens
 

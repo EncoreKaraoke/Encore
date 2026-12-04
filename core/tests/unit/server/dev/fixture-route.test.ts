@@ -8,6 +8,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { at } from '$test';
 import type { Person } from '$lib/contract';
 import { currentFixture, handleFixture, isLoopbackAddress, isLoopbackHost } from '$lib/server/dev/fixture-route';
+import { heldUnlessFixture } from '$lib/server/fixture-fault';
 import {
 	buildFixture,
 	LONG63,
@@ -43,6 +44,7 @@ function event(path: string, opts: { method?: string; body?: unknown; from?: str
 		url,
 		request,
 		getClientAddress: () => opts.from ?? '127.0.0.1',
+		locals: {},
 		platform: opts.sent ? { server } : undefined
 	} as unknown as RequestEvent;
 }
@@ -343,6 +345,29 @@ describe('client and admin overrides and states', () => {
 			host.snapshot.people.find((p) => p.singerId === host.snapshot.me!.singerId)!.firstName
 		);
 		expect(buildFixture(req({ at: 'theo' }), T).removed).toBeUndefined();
+	});
+
+	test('S-04: a served loading room marks its page and every later GET to hold; a fresh room lets them go', async () => {
+		on();
+		const lists = (e: RequestEvent) => heldUnlessFixture(e.locals, async () => 'loaded');
+		const settles = (p: Promise<unknown>) => Promise.race([p.then(() => true), Bun.sleep(20).then(() => false)]);
+		const page = event('/discover?at=theo&state=loading');
+		await handleFixture(page);
+		expect(await settles(lists(page))).toBe(false);
+		// A later navigation (its data request carries no ?state) still holds while that room is served.
+		const later = event('/discover/__data.json');
+		expect(await handleFixture(later)).toBeNull();
+		expect(await settles(lists(later))).toBe(false);
+		// `?state=loading` with no moment holds just that page.
+		const alone = event('/playlists?state=loading');
+		await handleFixture(alone);
+		expect(await settles(lists(alone))).toBe(false);
+		// Another fixture room ends the hold; and a production build never marks a request at all.
+		await handleFixture(event('/discover?at=theo'));
+		const free = event('/discover/__data.json');
+		await handleFixture(free);
+		expect(await lists(free)).toBe('loaded');
+		expect(await heldUnlessFixture({}, async () => 'loaded')).toBe('loaded');
 	});
 
 	test('paused and idle', () => {

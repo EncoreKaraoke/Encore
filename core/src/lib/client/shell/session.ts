@@ -31,16 +31,22 @@ export function connectParty(holdOffline = false): PartyClient {
 		onRemovedYou: removedYou,
 		onFrame: (f) => void queue?.onFrame(f),
 		onSnapshot: () => party.connection === 'online' && queue?.replay(),
+		// A short drop gets the missed deltas, not a snapshot (AR-20), so what waited offline goes on the open too.
+		onOpen: () => party.connection === 'online' && queue?.resume(),
 		onNotice: ownerToast
 	});
 	queue ??= new OpQueue({
 		client,
 		store: party,
 		storage: localStorage,
+		// A toast that names the store's new state (G-05's place) waits out the delta batches behind its ack: the
+		// server's per socket (D-02, 250 ms) and this page's (250 ms). The tick shows at once; the toast follows.
+		settleMs: 2 * COALESCE_MS + 200,
 		sink: {
 			undo: (message, token) => toast.undo(message, { kind: 'line', token }),
 			fail: (message) => toast.fail(message),
-			saved: (message) => toast.info(message)
+			saved: (message) => toast.info(message),
+			inverse: (message, run) => toast.undo(message, { kind: 'local', run })
 		}
 	});
 	// shortcut: only the line's Undo goes through the socket; the HTTP restores join with their screens. Until then
