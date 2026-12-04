@@ -57,6 +57,8 @@ export function sqlitePersistence(db: DB, roomId: string): StatePersistence {
 								retries: e.retries ?? 0,
 								forRoom: e.forRoom ?? false,
 								surprise: e.surprise ?? false,
+								ready: e.ready ?? false,
+								outAt: e.outAt ?? null,
 								...duetColumnsOf(e),
 								roomId // stamped from the sink's bound room — in-memory entries carry no room field
 							}))

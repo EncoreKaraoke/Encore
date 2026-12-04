@@ -73,7 +73,7 @@ function room() {
 	);
 	let op = 0;
 	/** One op by `who`, as room.ts runs it: the line before, the op, then its token. */
-	const act = (who: string, o: Extract<LineOp, { op: UndoableOp }>): UndoToken => {
+	const act = (who: string, o: Extract<LineOp, { op: Exclude<UndoableOp, 'line.step-out'> }>): UndoToken => {
 		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId };
 		expect(runLineCmd(`op-${++op}`, o, as(who), { now })).toEqual({ ok: true });
 		return undo.tokenFor(o.op, o.turnId, was, who)!;
@@ -171,7 +171,7 @@ describe('the inverse lands against the line as it is now (QA-15)', () => {
 		test(`${kind} x song changed: undo_expired`, () => {
 			const r = room();
 			const o = kind === 'line.move' ? { op: kind, turnId: 'bo', toIndex: 0 } : { op: kind, turnId: 'jo' };
-			const t = r.act('theo', o as Extract<LineOp, { op: UndoableOp }>);
+			const t = r.act('theo', o as Extract<LineOp, { op: Exclude<UndoableOp, 'line.step-out'> }>);
 			handlePlayerCommand({ cmd: 'skip', entryId: 'maya' }, r.as('maya'));
 			expect(r.state.playback.currentEntryId).not.toBe('maya');
 			expect(r.back('theo', t)).toEqual({ ok: false, code: 'undo_expired' });

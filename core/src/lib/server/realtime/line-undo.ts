@@ -2,7 +2,7 @@
 // app's one signer (signed-token.ts) over ids only; `line.undo` applies the inverse against the line as it is now.
 // See docs/SERVER.md#line-undo. Relative imports only: server.ts reaches this.
 
-import { isWaiting, type QueueEntry, type QueueOp, type ServerEvent } from '../../contract';
+import { inLine, isWaiting, type QueueEntry, type QueueOp, type ServerEvent } from '../../contract';
 import type { ErrorCode } from '../../contract/errors';
 import type { UndoToken } from '../../contract/ops';
 import { storedOrder } from '../../contract/queue/rotation';
@@ -13,13 +13,16 @@ export const LINE_UNDO_USE = 'line-undo';
 /** The server's cap; the phone offers Undo only while its 5 s toast is up. */
 export const LINE_UNDO_MS = 10 * 60_000;
 
-export type UndoableOp = 'line.move' | 'line.remove' | 'line.play-next' | 'line.move-mine' | 'line.swap';
+export type UndoableOp =
+	'line.move' | 'line.remove' | 'line.play-next' | 'line.move-mine' | 'line.swap' | 'line.step-out';
 const KIND = {
 	'line.move': 'move',
 	'line.remove': 'remove',
 	'line.play-next': 'play-next',
 	'line.move-mine': 'move-mine',
-	'line.swap': 'swap'
+	'line.swap': 'swap',
+	// D-37: one token for every turn the singer took out; `turnId` names the first, and the inverse is a step-in.
+	'line.step-out': 'step-out'
 } as const;
 type Kind = (typeof KIND)[UndoableOp];
 /** The kinds only the one who made the change may undo (D-38): your picks, and your turn's song. */
@@ -48,7 +51,7 @@ export interface Was {
 
 const waitingIds = (entries: readonly QueueEntry[]) =>
 	storedOrder(entries as QueueEntry[])
-		.filter(isWaiting)
+		.filter(inLine)
 		.map((e) => e.id);
 
 /** Your waiting turns in line order: `line.move-mine`'s index space. */
@@ -154,6 +157,8 @@ export function createLineUndo(signer: Signer, now: () => number) {
 			const data = signer.take<Signed>(token.id, LINE_UNDO_USE, (d) => {
 				if (d.epochNowTurnId !== deps.state.playback.currentEntryId) return false;
 				const here = deps.state.entries.find((e) => e.id === d.turnId);
+				// A step-out is undone while that turn is still out: stepping in by hand already did what Undo would.
+				if (d.kind === 'step-out') return d.by === actor && !!here && isWaiting(here) && !!here.outAt;
 				if (d.kind === 'remove' ? here || !removed.has(d.turnId) : !here || !isWaiting(here)) return false;
 				if (OWN_KINDS.includes(d.kind)) {
 					// Your picks and your turn's song (D-38): only the one who made the change, while the turn is still theirs.
@@ -182,6 +187,21 @@ export function createLineUndo(signer: Signer, now: () => number) {
 				return true;
 			});
 			if (!data) return { ok: false, code: refused };
+			if (data.kind === 'step-out') {
+				const stepIn = deps.state.applyQueueOp({ op: 'line.step-in', singerId: data.by }, { heldId: null });
+				deps.seenOp?.(opId);
+				deps.publish({
+					type: 'queue:patch',
+					patch: {
+						rev: stepIn.rev,
+						ops: stepIn.canonicalOps,
+						causedBy: opId,
+						entries: stepIn.entries,
+						media: mediaFor(stepIn.entries, deps)
+					}
+				});
+				return { ok: true };
+			}
 
 			const back = data.kind === 'remove' ? removed.get(data.turnId)!.entry : null;
 			removed.delete(data.turnId);

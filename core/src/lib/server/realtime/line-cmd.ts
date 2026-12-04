@@ -9,6 +9,7 @@ import { storedOrder } from '../../contract/queue/rotation';
 import { isEntryReady, reseq } from '../rotation';
 import { FAILED_TURN, handleQueueCommand, orderingOf, rejectCodeOf, type HubDeps } from './hub';
 import { playSwapped } from './player';
+import { STEP_OUT_ON_STAGE } from './turn-moment-op';
 
 /** "Not yet" with nobody behind to let through: the hub's index refusal, which the D-01 wire calls `stale`. */
 const NOBODY_BEHIND = -1;
@@ -29,7 +30,10 @@ export const LINE_OPS = [
 	'duet.open',
 	'duet.accept',
 	'duet.decline',
-	'duet.leave'
+	'duet.leave',
+	'turn.ready',
+	'line.step-out',
+	'line.step-in'
 ] as const satisfies readonly RoomOp['op'][];
 export type LineOp = Extract<RoomOp, { op: (typeof LINE_OPS)[number] }>;
 
@@ -132,6 +136,13 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 			return { ok: true, op: { op: 'duet.decline', id: op.turnId } };
 		case 'duet.leave':
 			return { ok: true, op: { op: 'duet.leave', id: op.turnId, by: actor ?? '' } };
+		// D-37. Step out and in name no turn: the hub writes the sender's singer and its own clock.
+		case 'turn.ready':
+			return { ok: true, op: { op: 'turn.ready', id: op.turnId, ready: op.ready } };
+		case 'line.step-out':
+			return { ok: true, op: { op: 'line.step-out', singerId: actor ?? '', at: 0 } };
+		case 'line.step-in':
+			return { ok: true, op: { op: 'line.step-in', singerId: actor ?? '' } };
 	}
 }
 
@@ -161,5 +172,7 @@ export function runLineCmd(
 	}
 	if (refused.reason === `invalid toIdx: ${NOBODY_BEHIND}`) return { ok: false, code: 'stale' };
 	if (refused.reason === FAILED_TURN) return { ok: false, code: 'bad_request', detail: { reason: 'failed_turn' } };
+	// D-37: End song, not step out, is the way out of a song on stage, and the reject says why.
+	if (refused.reason === STEP_OUT_ON_STAGE) return { ok: false, code: 'forbidden', detail: { reason: 'on-stage' } };
 	return { ok: false, code: rejectCodeOf(refused.reason) };
 }

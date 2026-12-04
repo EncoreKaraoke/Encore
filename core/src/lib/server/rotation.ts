@@ -4,7 +4,7 @@ import {
 	applyAndReseq,
 	assignSeqs,
 	heldEntryId,
-	isWaiting,
+	inLine,
 	readyToSing,
 	type Ordering,
 	type QueueEntry,
@@ -30,7 +30,8 @@ export function nextPlayable(
 	mediaById: Map<string, Media>,
 	ordering: Ordering = {}
 ): { next: QueueEntry | null; held: QueueEntry[] } {
-	const ordered = reseq(entries, ordering).filter(isWaiting);
+	// A stepped-out turn (D-37) is off the line, so it is neither played nor holding a slot here.
+	const ordered = reseq(entries, ordering).filter(inLine);
 	const held: QueueEntry[] = [];
 	for (const e of ordered) {
 		if (e.status === 'queued' && isEntryReady(e, mediaById)) return { next: e, held };
@@ -58,7 +59,7 @@ export function heldOnDeck(
 export function stealsHeld(entries: QueueEntry[], op: QueueOp, held: QueueEntry, ordering: Ordering): boolean {
 	if ('id' in op && op.id === held.id) return true;
 	const ahead = (list: QueueEntry[]) => {
-		const queued = reseq(list, ordering).filter(isWaiting);
+		const queued = reseq(list, ordering).filter(inLine);
 		const at = queued.findIndex((e) => e.id === held.id);
 		return new Set(queued.slice(0, Math.max(0, at)).map((e) => e.id));
 	};
@@ -73,6 +74,6 @@ export function upNextAfter(
 	mediaById: Map<string, Media>,
 	ordering: Ordering = {}
 ): QueueEntry | null {
-	const ordered = reseq(entries, ordering).filter((e) => e.status === 'queued' && e.id !== currentId);
+	const ordered = reseq(entries, ordering).filter((e) => e.status === 'queued' && !e.outAt && e.id !== currentId);
 	return ordered.find((e) => isEntryReady(e, mediaById)) ?? null;
 }

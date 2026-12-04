@@ -3,6 +3,7 @@
 import {
 	applyAndReseq,
 	assignSeqs,
+	inLine,
 	isTerminal,
 	isWaiting,
 	type Ordering,
@@ -54,6 +55,11 @@ export class AuthoritativeState {
 		this.#orderingOf = orderingOf;
 	}
 
+	/** D-37: the turn On deck in `entries`, the next to play after the stage. The app sets the real rule (`nextPlayable`,
+	 *  which knows which songs are ready); without one, the first turn in the line. */
+	onDeckOf: (entries: readonly QueueEntry[]) => string | null = (entries) =>
+		[...entries].sort((a, b) => a.rotationSeq - b.rotationSeq).find(inLine)?.id ?? null;
+
 	get rev(): number {
 		return this.#rev;
 	}
@@ -101,7 +107,12 @@ export class AuthoritativeState {
 		extra: Partial<Ordering> = {}
 	): { rev: number; canonicalOps: QueueOp[]; entries: QueueEntry[] } {
 		// `extra` is what only the caller knows: the held On deck entry an add must land behind (hub.ts).
+		const deckWas = this.onDeckOf(this.#entries);
 		this.#entries = applyAndReseq(this.#entries, op, { ...this.#orderingOf(), ...extra });
+		// D-37: a turn that leaves On deck, whatever moved it (a Play next, an add or a step-in landing ahead), is not
+		// "ready" any more: it said so for that moment only. The op's own target is cleared in `applyAndReseq`.
+		if (deckWas && deckWas !== this.onDeckOf(this.#entries))
+			this.#entries = this.#entries.map((e) => (e.id === deckWas && e.ready ? { ...e, ready: false } : e));
 		this.#rev++;
 		this.#scheduleFlush();
 		return { rev: this.#rev, canonicalOps: [op], entries: this.entries };

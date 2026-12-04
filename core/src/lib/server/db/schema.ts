@@ -272,6 +272,9 @@ export const queueEntries = sqliteTable(
 		forRoom: integer('for_room', { mode: 'boolean' }).notNull().default(false),
 		// QueueEntry.surprise (#1463): the song stays hidden from the room across a restart too.
 		surprise: integer('surprise', { mode: 'boolean' }).notNull().default(false),
+		// QueueEntry.ready and .outAt (D-37): I'm ready, and stepped out of the line (null = in it), across a restart.
+		ready: integer('ready', { mode: 'boolean' }).notNull().default(false),
+		outAt: integer('out_at'),
 		// QueueEntry.partnerId and .duet (D-07): who sings it with the singer, and the ask still open for one.
 		partnerSingerId: text('partner_singer_id'),
 		duetState: text('duet_state', { enum: ['invited', 'open', 'joined'] }),
@@ -281,7 +284,8 @@ export const queueEntries = sqliteTable(
 		roomId: text('room_id').notNull()
 	},
 	(t) => ({
-		roomIdx: index('queue_entries_room_idx').on(t.roomId)
+		roomIdx: index('queue_entries_room_idx').on(t.roomId),
+		outIdx: index('queue_entries_out_idx').on(t.roomId, t.outAt)
 	})
 );
 

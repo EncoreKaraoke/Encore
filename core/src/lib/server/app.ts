@@ -103,6 +103,7 @@ import { serialScan, watchLibrary } from './media/library-watch';
 import { deleteMediaEntirely, type DeleteMediaResult } from './media/delete';
 import { mergeSongs, moveHistory } from './media/same-song';
 import { slicer } from './slice';
+import { nextPlayable } from './rotation';
 import { type ServerEvent, type Media, type WorkerCommand, type QueueEntry, type UpForGrabsSong } from '../contract';
 import type { RoomNotice, ServerFrame } from '../contract/socket';
 
@@ -321,6 +322,16 @@ export function getApp(): EncoreApp {
 		})();
 	});
 	hydrateMediaCatalog(mediaRepo.all(), mediaById);
+	// D-37: On deck is the next turn that can play, under the room's order, so a ready turn that leaves it is cleared.
+	state.onDeckOf = (list) =>
+		nextPlayable(
+			list as QueueEntry[],
+			mediaById,
+			orderingOf({
+				getSettings: () => settings.getEffective(activeRoomId),
+				listSingers: () => singers.listPublic(activeRoomId)
+			})
+		).next?.id ?? null;
 
 	// SYNCHRONOUS and BEFORE the party is serveable: a stranded song must never be OBSERVABLE as stranded, and deferring this hands the first /api/library load the exact row it repairs. Idempotent; wrapped as above.
 	try {

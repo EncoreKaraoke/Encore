@@ -76,7 +76,10 @@ function room(extra: QueueEntry[] = []) {
 	let op = 0;
 	const run = (who: string | undefined, o: LineOp) => runLineCmd(`op-${++op}`, o, as(who), { now });
 	/** One op by `who`, as room.ts runs it: the line before, the op, then its token. */
-	const act = (who: string, o: Extract<LineOp, { op: UndoableOp }>): UndoToken | undefined => {
+	const act = (
+		who: string,
+		o: Extract<LineOp, { op: Exclude<UndoableOp, 'line.step-out'> }>
+	): UndoToken | undefined => {
 		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId };
 		expect(run(who, o)).toEqual({ ok: true });
 		return undo.tokenFor(o.op, o.turnId, was, who);

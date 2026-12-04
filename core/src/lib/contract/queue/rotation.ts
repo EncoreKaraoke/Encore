@@ -3,8 +3,8 @@
 // and defaults to fair, so a caller with no settings to hand still inserts sensibly.
 // Rules: docs/SERVER.md#queue-ordering-and-rotation. Narrative: docs/ARCHITECTURE.md §4.
 
-import { isWaiting, type QueueEntry } from '../core/types';
-import { applyOp, type QueueOp } from '../core/ops';
+import { inLine, type QueueEntry } from '../core/types';
+import { applyOp, clearReady, type QueueOp } from '../core/ops';
 import { insertIndexFor, type Ordering } from './queue-order';
 
 /** The stored list, in stored order. The tie-breaks make the order TOTAL even for a row the server has not
@@ -40,7 +40,9 @@ export function isTerminal(e: QueueEntry): boolean {
 /** THE shared mutation: apply an op, drop terminal entries, renumber. Imported by BOTH sides, so the client
  *  predicts the EXACT list the server commits. `ordering` MUST match on both sides and matters for `add`
  *  alone. See docs/SERVER.md#queue-ordering-and-rotation. */
-export function applyAndReseq(entries: QueueEntry[], op: QueueOp, ordering: Ordering = {}): QueueEntry[] {
+export function applyAndReseq(given: QueueEntry[], op: QueueOp, ordering: Ordering = {}): QueueEntry[] {
+	// A turn that moves or changes song is not "ready" any more (D-37).
+	const entries = clearReady(given, op);
 	if (op.op === 'line.add') {
 		return insertEntry(entries, op.entry, ordering).filter((e) => !isTerminal(e));
 	}
@@ -122,12 +124,13 @@ function letThroughTo(entries: QueueEntry[], id: string, toIdx: number): QueueEn
 	return renumber(weave(stored, slots, nextQueued));
 }
 
-/** The waiting rows (`isWaiting`) and the slots they occupy in the stored list. Everything else holds its slot. */
+/** The rows in the line (`inLine`) and the slots they occupy in the stored list. Everything else holds its slot,
+ *  a stepped-out turn too (D-37), so indices count only the line people see. */
 function splitQueued(stored: QueueEntry[]): { slots: number[]; queued: QueueEntry[] } {
 	const slots: number[] = [];
 	const queued: QueueEntry[] = [];
 	stored.forEach((e, i) => {
-		if (isWaiting(e)) {
+		if (inLine(e)) {
 			slots.push(i);
 			queued.push(e);
 		}

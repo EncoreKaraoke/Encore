@@ -148,6 +148,11 @@ export function isWaiting(e: { status: string }): boolean {
 	return e.status === 'queued' || e.status === 'picking';
 }
 
+/** Waiting AND in the line order: a turn whose singer stepped out (D-37, `outAt`) keeps its song but no place. */
+export function inLine(e: { status: string; outAt?: number | null }): boolean {
+	return isWaiting(e) && !e.outAt;
+}
+
 export interface QueueEntry {
 	id: string; // client-minted ULID (zero-flicker reconcile — see docs/ARCHITECTURE.md §3)
 	mediaId: string;
@@ -170,6 +175,12 @@ export interface QueueEntry {
 	/** "Surprise song" (#1463): until it starts, every viewer but its singer is sent a stand-in for the song
 	 *  (`server/realtime/surprise.ts`). Set by the singer only, at the add or by `surprise`; absent is false. */
 	surprise?: boolean;
+	/** "I'm ready" (D-37): the singer or joined partner said so. Cleared whenever the turn moves or changes song.
+	 *  Server-owned; absent is false. */
+	ready?: boolean;
+	/** Stepped out of the line (D-37), at this time (ms). The turn keeps its song and prefs but is off the line order
+	 *  until `line.step-in`. Server-owned; absent or null is in the line. */
+	outAt?: number | null;
 	/** The joined duet partner's singer id (D-07); set only by `duet.accept`. Server-owned; absent is a solo. */
 	partnerId?: string | null;
 	/** The duet ask on this turn (D-07). Server-owned: a client add sets it only through its `partner` ask. */

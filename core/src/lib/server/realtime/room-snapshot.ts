@@ -5,6 +5,7 @@
 
 import {
 	DEFAULT_ROOM_SETTINGS,
+	inLine,
 	isPlayable,
 	isWaiting,
 	type Media,
@@ -224,7 +225,7 @@ function turnOf(e: QueueEntry, place: number, viewer: string | undefined, song: 
 		mine: !!viewer && turnRole(e, viewer) !== null,
 		keyShift: e.keyShift ?? 0,
 		guideLevel: e.guideLevel ?? guide,
-		ready: false,
+		ready: e.ready ?? false,
 		retries: e.retries ?? 0,
 		out: false,
 		round: 1
@@ -249,10 +250,16 @@ function nowOf(sync: Sync, playback: PlaybackState, songs: Map<string, Song>, fa
 		durationSec: songs.get(entry.mediaId)?.durationSec ?? 0,
 		keyShift: playback.keyShift,
 		guideLevel: playback.guideLevel,
-		lyricsUrl: null,
+		// D-37: the same alignment document the TV fetches (D-21, `stageMediaOf`), on the same origin; null = no lyrics.
+		lyricsUrl: lyricsUrlOf(sync.media?.find((m) => m.id === entry.mediaId)),
+		// shortcut: `canKey` is true until the TV reports whether it can re-pitch (no AudioWorklet off a secure context).
 		canKey: true
 	};
 }
+
+/** The URL the stage reads a song's words from, or null when it has none. */
+export const lyricsUrlOf = (m: Pick<Media, 'lyricsRef'> | undefined): string | null =>
+	m?.lyricsRef ? `/media/${m.lyricsRef}` : null;
 
 /** D-25: each waiting turn's round (its singer's 1st, 2nd… turn in the line, capped at 5), its place (null after the
  *  first round), and its minutes to start through the shared `etaOf`. A turn's numbers depend only on the turns
@@ -276,12 +283,18 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 	const settings = settingsOf(sync.settings);
 	const queued = sync.entries.filter(isWaiting).sort((a, b) => a.rotationSeq - b.rotationSeq);
 	const now = nowOf(sync, playback, songs, facts);
-	const turns = placed(
-		queued.map((e, i) => turnOf(e, i + 1, facts.viewer, songs.get(e.mediaId), settings.guideLevelDefault)),
-		songs,
-		now,
-		sync.settings?.room ? effectiveSongIntroMs(sync.settings.room) : 0
-	);
+	const turnFor = (e: QueueEntry, place: number) =>
+		turnOf(e, place, facts.viewer, songs.get(e.mediaId), settings.guideLevelDefault);
+	const turns = [
+		...placed(
+			queued.filter(inLine).map((e, i) => turnFor(e, i + 1)),
+			songs,
+			now,
+			sync.settings?.room ? effectiveSongIntroMs(sync.settings.room) : 0
+		),
+		// D-37: a stepped-out turn keeps its row, song and prefs, with no place or time, after the line.
+		...queued.filter((e) => !inLine(e)).map((e) => ({ ...turnFor(e, 0), place: null, out: true }))
+	];
 	const here = new Set(sync.online ?? []);
 	const away = new Set(sync.away ?? []);
 	const people = (sync.singers ?? [])

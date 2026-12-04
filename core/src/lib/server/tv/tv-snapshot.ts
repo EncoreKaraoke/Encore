@@ -6,6 +6,7 @@ import { qrShape, QUIET_ZONE } from '../../components/enc/qr/qr';
 import { guidePath, playbackRef, type Media, type PersonRef } from '../../contract';
 import type { RoomSnapshot, Turn, TvNotice, TvSnapshot, TvTurn } from '../../contract/state';
 import { nextUpOf } from '../../party/derive';
+import { lyricsUrlOf } from '../realtime/room-snapshot';
 import { scene, type SceneInput } from './scene';
 
 /** The first 6 turns; the TV's screens show fewer (ATV §5.1, R5). */
@@ -45,7 +46,7 @@ export function stageMediaOf(m: Media | undefined): StageMedia {
 	return {
 		stemsUrl: stems ? `/media/${stems}` : '',
 		...(guide.kind === 'mix' ? { guideUrl: `/media/${guide.ref}` } : {}),
-		lyricsUrl: m?.lyricsRef ? `/media/${m.lyricsRef}` : ''
+		lyricsUrl: lyricsUrlOf(m) ?? ''
 	};
 }
 

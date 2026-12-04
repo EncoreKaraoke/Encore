@@ -30,8 +30,10 @@ export function diffSnapshots(prev: RoomSnapshot, next: RoomSnapshot): Delta[] {
 	const turnsNow = byId(next.turns, (t) => t.id);
 	for (const turn of next.turns) if (!same(turnsWere.get(turn.id), turn)) d.push({ type: 'turn.upsert', turn });
 	for (const id of turnsWere.keys()) if (!turnsNow.has(id)) d.push({ type: 'turn.remove', id });
-	const order = next.turns.map((t) => t.id);
-	const orderWas = prev.turns.map((t) => t.id);
+	// A stepped-out turn (D-37) keeps its row in `turns` but is not in the line.
+	const lineOf = (s: RoomSnapshot) => s.turns.filter((t) => !t.out).map((t) => t.id);
+	const order = lineOf(next);
+	const orderWas = lineOf(prev);
 	if (!same(orderWas, order)) d.push({ type: 'line.order', ids: order });
 
 	if (!same(stage(prev.now), stage(next.now))) d.push({ type: 'playback', now: next.now });

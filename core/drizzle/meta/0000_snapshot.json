@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2b9c5c49-efc3-49ad-ada4-d8b6e22ceac4",
+  "id": "aa9546ea-698e-4c46-86fd-adae74aef8c7",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -2060,6 +2060,21 @@
           "autoincrement": false,
           "default": false
         },
+        "ready": {
+          "name": "ready",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "out_at": {
+          "name": "out_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "partner_singer_id": {
           "name": "partner_singer_id",
           "type": "text",
@@ -2101,6 +2116,14 @@
           "name": "queue_entries_room_idx",
           "columns": [
             "room_id"
+          ],
+          "isUnique": false
+        },
+        "queue_entries_out_idx": {
+          "name": "queue_entries_out_idx",
+          "columns": [
+            "room_id",
+            "out_at"
           ],
           "isUnique": false
         }

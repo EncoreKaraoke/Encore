@@ -179,6 +179,8 @@ const EXPECTED = [
 	'chosenCandidate',
 	'chromaOfColor',
 	'clampDays',
+	// D-37: a turn that moves or changes song is not ready any more, on both sides.
+	'clearReady',
 	'clampGuideLevel',
 	'clampKeyShift',
 	'clampLyricsOffsetMs',
@@ -212,6 +214,8 @@ const EXPECTED = [
 	'hueDistance',
 	'hueOfColor',
 	'hueToHex',
+	// D-37: waiting and in the line order; a stepped-out turn is waiting but not in it.
+	'inLine',
 	'insertEntry',
 	'insertIndexFor',
 	'isAuthoritativeText',
