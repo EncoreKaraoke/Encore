@@ -66,7 +66,11 @@ function installApp() {
 		pendingDeletes: new PendingDeletes(() => {}),
 		publish: () => {},
 		now: (): number => clock.at,
-		workerHub: { canMake: () => maker.on }
+		// What the real line add (serverHub → handleQueueCommand → prepareTurn) reads beyond the above.
+		workerHub: { canMake: () => maker.on, canFetch: () => true, dispatch: () => {}, isUnservable: () => false },
+		media: { upsert: () => {} },
+		mediaStore: { exists: async () => true },
+		popularity: { recordAdd: () => {} }
 	};
 	const clock = { at: T0 };
 	const maker = { on: true };
@@ -224,16 +228,38 @@ test('AC2: Add all never exceeds the pick limit and reports dontFit; it adds onl
 	expect(refused).toMatchObject({ dontFit: 3, added: [] });
 });
 
-test('D-12: with no maker in the room, a held song counts as ready in the preview and the add, past the pick limit', async () => {
+/** The preview, then the add through the route and the real line add (serverHub → handleQueueCommand → prepareTurn). */
+async function previewThenAdd(app: App, token: string, id: string) {
+	const counts = (await json(await preview(token, id))).data;
+	const route = addAllRoute(event(`/api/me/playlists/${id}/add-all`, 'POST', token, { id }, { confirm: true }));
+	const added = (await json(await route)).data;
+	return { counts, added, line: app.state.entries.map((e) => e.mediaId) };
+}
+
+test('the real line add keeps what the preview promised: the cap refuses the song that does not fit', async () => {
+	const app = installApp();
+	const { theo, id } = await fixture(app);
+	app.settings.setGlobal({ maxProcessesPerSinger: 1 });
+	const r = await previewThenAdd(app, theo.sessionToken, id);
+	expect(r.counts).toEqual({ ready: 1, needPrep: 2, cantMake: 2, already: 1, dontFit: 1 });
+	expect(r.added).toMatchObject({ dontFit: 1 });
+	expect(r.added.added).toHaveLength(2);
+	expect(r.line).toEqual(['ready2', 'ready1', 'unmade1']);
+});
+
+test('D-12: with no maker in the room, a held song counts as ready and the real add books it past the cap', async () => {
 	const app = installApp();
 	const { theo, id } = await fixture(app);
 	app.settings.setGlobal({ maxProcessesPerSinger: 1 });
 	app.maker.on = false;
+	const r = await previewThenAdd(app, theo.sessionToken, id);
 	const counts = { ready: 3, needPrep: 0, cantMake: 2, already: 1, dontFit: 0 };
-	expect((await json(await preview(theo.sessionToken, id))).data).toEqual(counts);
-	const row = app.playlists.get({ singerId: theo.id, personId: null }, id)!;
-	const report = addAll(app as unknown as EncoreApp, row, theo.id, (m) => `turn-${m}`);
-	expect(report).toEqual({ ...counts, added: ['turn-ready1', 'turn-unmade1', 'turn-unmade2'] });
+	expect(r.counts).toEqual(counts);
+	expect(r.added).toMatchObject(counts);
+	expect(r.added.added).toHaveLength(3);
+	expect(r.line).toEqual(['ready2', 'ready1', 'unmade1', 'unmade2']);
+	// Each held song's job is filed for Theo, waiting for a maker.
+	for (const m of ['unmade1', 'unmade2']) expect(app.jobs.findLive(m, 'fetch')?.singerId).toBe(theo.id);
 });
 
 test('AC4: Add all, preview and add, is the owner’s only; anyone else gets 404 not_found; the add needs confirm', async () => {
