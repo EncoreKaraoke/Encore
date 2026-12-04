@@ -62,14 +62,14 @@ function cookieJar(initial: Record<string, string> = {}) {
 
 let n = 0;
 const opId = () => `op-${++n}`;
-function post(body: unknown, jar = cookieJar().jar) {
+function post(body: unknown, jar = cookieJar().jar, address = '10.1.0.1') {
 	const url = new URL('http://x/api/join');
 	const request = new Request(url, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json', host: 'x' },
 		body: JSON.stringify(body)
 	});
-	return POST({ request, cookies: jar, url } as never);
+	return POST({ request, cookies: jar, url, getClientAddress: () => address } as never);
 }
 const ok = async (r: Response) => ((await r.json()) as { data: JoinResult }).data;
 const err = async (r: Response) => (await r.json()) as ApiError;
@@ -97,6 +97,34 @@ test('a repeat of the same opId within 10 min returns the same result and makes 
 	expect(again.status).toBe(200);
 	expect(await ok(again)).toEqual(first);
 	expect(app.singers.listPublic(active.id)).toHaveLength(1);
+});
+
+test("a known opId is no credential: another phone, body or address replaying it never gets the first phone's token", async () => {
+	const { app, active } = installApp();
+	const a = cookieJar();
+	await post({ code: active.code, opId: 'shared-op', name: 'Maya', slot: 1 }, a.jar);
+	const mayaToken = a.set[SESSION_COOKIE];
+	// Phone B, no cookies, claims a returning join: no proof, so 401 and no cookie.
+	const b = cookieJar();
+	const fromB = await post({ code: active.code, opId: 'shared-op', returning: true }, b.jar);
+	expect(fromB.status).toBe(401);
+	expect(b.set[SESSION_COOKIE]).toBeUndefined();
+	// Phone C, another name: a fresh join of its own.
+	const c = cookieJar();
+	const fromC = await post({ code: active.code, opId: 'shared-op', name: 'Eve', slot: 2 }, c.jar);
+	expect(fromC.status).toBe(200);
+	expect(c.set[SESSION_COOKIE]).not.toBe(mayaToken);
+	expect((await ok(fromC)).me.name).toBe('Eve');
+	// The same body from another address: a fresh join, so Maya's name is taken.
+	const d = cookieJar();
+	const fromD = await post({ code: active.code, opId: 'shared-op', name: 'Maya', slot: 1 }, d.jar, '10.9.9.9');
+	expect(fromD.status).toBe(409);
+	expect(d.set[SESSION_COOKIE]).toBeUndefined();
+	// Maya's own retry still gets her first answer.
+	const retry = cookieJar();
+	await post({ code: active.code, opId: 'shared-op', name: 'Maya', slot: 1 }, retry.jar);
+	expect(retry.set[SESSION_COOKIE]).toBe(mayaToken);
+	expect(app.singers.listPublic(active.id).map((s) => s.displayName)).toEqual(['Maya', 'Eve']);
 });
 
 test('two phones typing the same name: the first wins, the second gets 409 duplicate with detail.name', async () => {

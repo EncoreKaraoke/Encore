@@ -56,7 +56,7 @@ function post({ displayName }: { displayName: string }) {
 		body: JSON.stringify({ code, opId: `cap-${++op}`, name: displayName, slot: 1 })
 	});
 	const cookies = { get: () => undefined, set: () => {}, delete: () => {} };
-	return POST({ request, cookies, url } as never);
+	return POST({ request, cookies, url, getClientAddress: () => `10.2.0.${op}` } as never);
 }
 
 test('D-18: at the cap a new phone gets 409 room_full with the cap; below it, a phone gets in', async () => {

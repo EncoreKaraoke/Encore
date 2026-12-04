@@ -11,11 +11,11 @@ import { setSessionCookie } from '$lib/server/singers/session-cookie';
 import { requireJsonType } from '$lib/server/http/json-body';
 import type { ApiError } from '$lib/contract';
 
-export const POST: RequestHandler = async ({ request, cookies, url }) => {
+export const POST: RequestHandler = async ({ request, cookies, url, getClientAddress }) => {
 	requireJsonType(request);
 	const body = parseJoinRequest(await request.json().catch(() => null));
 	if (!body) return json({ ok: false, code: 'bad_request', retryable: false } satisfies ApiError, { status: 400 });
-	const r = join(getApp(), body, cookies, { request, url });
+	const r = join(getApp(), body, cookies, { request, url }, getClientAddress());
 	if (!r.ok) {
 		const retryable = r.code === 'room_full';
 		const error: ApiError = { ok: false, code: r.code, retryable, ...(r.detail && { detail: r.detail }) };

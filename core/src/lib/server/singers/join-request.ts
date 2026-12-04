@@ -2,12 +2,14 @@
 // this is where who you are is read (from cookies only), and where a repeated `opId` gets its first answer back.
 // See docs/SERVER.md#joining. shortcut: `410 room_ended` waits for the night to have an end (D-39, ENC-API-139).
 
+import { createHash } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
 import type { ErrorCode, Slot } from '../../contract';
 import type { JoinPreview, JoinRequest, JoinResult } from '../../contract/join';
 import type { EncoreApp } from '../app';
 import { AddressBucket } from '../people/accounts';
 import { readDevice, rotateDevice } from '../people/keep';
+import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '../people/repository';
 import { meViewOf } from '../realtime/room-snapshot';
 import { hostNow } from '../rooms/room-gate';
 import type { Room } from '../rooms/repository';
@@ -109,8 +111,20 @@ export const JOIN_OP_MS = 10 * 60_000;
 const JOIN_OPS_MAX = 2_000;
 interface Answered {
 	at: number;
+	/** Who asked and what: only the same caller, body and cookies get this answer (and its token) again. */
+	caller: string;
 	token: string;
 	result: JoinResult;
+}
+
+/** The address, the body, and every cookie that could prove a returning join, hashed. An `opId` alone is no
+ *  credential: a retry after a lost response sends all of this unchanged, anyone else does not. */
+function callerOf(body: JoinRequest, cookies: Jar, address: string): string {
+	const proof = [SESSION_COOKIE, DEVICE_COOKIE, DEVICE_COOKIE_SECURE].map((n) => cookies.get(n) ?? '');
+	const asked = [body.code, body.returning === true, body.name ?? '', body.slot ?? ''];
+	return createHash('sha256')
+		.update(JSON.stringify([address, asked, proof]))
+		.digest('hex');
 }
 const answeredByApp = new WeakMap<EncoreApp, Map<string, Answered>>();
 function answered(app: EncoreApp): Map<string, Answered> {
@@ -134,9 +148,11 @@ function meOfSinger(app: EncoreApp, singer: { id: string; displayName: string; s
 }
 
 /** `POST /api/join`. A first-time join mints a singer; a returning one is proved by this phone's cookies only (R1). */
-export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req): Joined {
+export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req, address: string): Joined {
+	const caller = callerOf(body, cookies, address);
 	const seen = answered(app).get(body.opId);
-	if (seen) {
+	// A different caller with the same opId is a fresh request; the first answer stays the first caller's.
+	if (seen && seen.caller === caller) {
 		// A retry after a lost response: a kept phone still holds the device token the first answer rotated away, and
 		// reading it inside its grace re-sends the current one, as the lost response would have.
 		if (body.returning) readDevice(app, cookies, req);
@@ -176,7 +192,7 @@ export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req):
 		if (!r.ok) return r;
 		joined = { result: { me: meOfSinger(app, r.singer) }, token: r.singer.sessionToken };
 	}
-	answered(app).set(body.opId, { at: app.now(), ...joined });
+	if (!seen) answered(app).set(body.opId, { at: app.now(), caller, ...joined });
 	return { ok: true, ...joined };
 }
 

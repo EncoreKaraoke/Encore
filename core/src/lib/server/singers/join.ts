@@ -100,7 +100,7 @@ type Member = Omit<Singer, 'sessionToken'>;
 /**
  * Split by whether the phone is reachable. `assertNameFree` refuses a name held by anyone not `gone` — the
  * grace window's point is that a locked phone does not hand your name to the next guest. Read ONCE here so
- * `assertNameFree` and /api/room-preview cannot disagree about who is in the room; `here` comes first, so a
+ * `assertNameFree` and the join preview (`GET /api/join/{code}`) cannot disagree about who is in the room; `here` comes first, so a
  * caller naming only a few people names reachable ones first.
  */
 export function roomMembership(app: EncoreApp, roomId: string): { here: Member[]; away: Member[] } {
@@ -133,7 +133,7 @@ export function assertNameFree(
 ): void {
 	const key = nameKey(name);
 	const skip = (id: string) => (typeof except === 'string' ? id === except : !!except?.has(id));
-	// Through `roomMembership`, so the set this refuses from IS the set /api/room-preview describes.
+	// Through `roomMembership`, so the set this refuses from IS the set the join preview describes.
 	const { here, away } = roomMembership(app, roomId);
 	const clash = [...here, ...away].some((s) => !skip(s.id) && nameKey(s.displayName) === key);
 	if (clash) throw new NameTakenError(name);

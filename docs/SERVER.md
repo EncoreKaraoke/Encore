@@ -722,7 +722,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
     `404 not_found`, `410 code_expired`.
   - **Idempotent by `opId` for 10 minutes** (D-20): a repeat returns the first answer and its session cookie, and
     makes no second singer. A kept phone's replay also re-reads its device cookie, so a retry after a lost response
-    is re-sent the token that response rotated to (inside the rotation grace).
+    is re-sent the token that response rotated to (inside the rotation grace). Only the same caller gets the replay:
+    the answer is bound to the address, the body and the session and device cookies the request carried. Any other
+    request with that `opId` is a fresh join and never gets the first answer's token.
   - shortcut: the per-address limit on `POST /api/join` is ENC-API-150; `410 room_ended` waits for the night to have
     an end (D-39). The QR still opens `/?room=CODE`, read by the old join screen; its switch to `/join/[code]` is the
     G-01 screen PR.

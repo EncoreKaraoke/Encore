@@ -80,7 +80,7 @@ const ev = (method: string, path: string, cookies: ReturnType<typeof jar>, body?
 		headers: { host: '192.168.1.20:3000', origin: ORIGIN, 'content-type': 'application/json' },
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
-	return { request, url, cookies, params, route: { id: path } } as never;
+	return { request, url, cookies, params, route: { id: path }, getClientAddress: () => '192.168.1.50' } as never;
 };
 
 test("a copied singer cookie, kept online, reaches none of the person's nights or saves after the owner returns", async () => {
