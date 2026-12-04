@@ -9,7 +9,7 @@ import { RoomLink } from '$lib/stores/room';
  * return: nothing re-read the page's own write (so the peek described the state before the tap until a reload),
  * nothing released the local `justPicked` flag on a refusal (the server broadcasts no `media:status` for one, so
  * the control stayed `disabled` + `aria-busy` until the guest reloaded), and the pasted draft was discarded
- * whatever the server said. The server's own refusal wording already exists for this — `/api/lyrics-reselect`
+ * whatever the server said. The server's own refusal wording already exists for this — `/api/admin/library/lyrics-reselect`
  * answers 401/409/400 with sentences its comment says are phrased "so the phone can say why nothing happened".
  *
  * `RoomLink` is exported beside the singleton so a test can build an isolated one, and `reselectLyrics` touches
@@ -53,8 +53,10 @@ test("a 409 resolves false and forwards the server's own sentence", async () => 
 	/* `not-processed` is the refusal a guest actually hits: the control renders off stored candidates, but the
 	   re-time needs the vocals stem, so a song whose stems were reaped refuses every pick. This sentence is the
 	   endpoint's, verbatim — the store must not re-word it. */
+	// The D-03 shape: an ApiError carrying the old sentence in `detail.message` for this screen.
+	const message = 'that song is not processed yet — there is nothing to re-time';
 	const { ok, said } = await pick(() =>
-		jsonRes({ error: 'that song is not processed yet — there is nothing to re-time', reason: 'not-processed' }, 409)
+		jsonRes({ ok: false, code: 'stale', retryable: false, detail: { reason: 'not-processed', message } }, 409)
 	);
 	expect(ok).toBe(false);
 	expect(said).toEqual(['that song is not processed yet — there is nothing to re-time']);

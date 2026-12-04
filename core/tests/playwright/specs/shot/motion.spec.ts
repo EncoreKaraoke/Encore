@@ -1720,7 +1720,7 @@ const SCENARIOS: Record<string, Make> = {
 			const audit = await (await phone!.request.get(`/api/audit/${mediaId}`)).json();
 			const rev = (audit.media?.lyricsEditRev ?? 0) as number;
 			const lines = Array.from({ length: 40 }, (_, i) => ({ text: text(i) }));
-			const res = await phone!.request.post('/api/lyrics-edit', { data: { mediaId, rev, lines } });
+			const res = await phone!.request.post('/api/admin/library/lyrics-edit', { data: { mediaId, rev, lines } });
 			expect(res.status(), await res.text()).toBe(200);
 		};
 		return {
@@ -1813,7 +1813,7 @@ const SCENARIOS: Record<string, Make> = {
 					}));
 					const audit = await (await phone.request.get(`/api/audit/${mediaId}`)).json();
 					const rev = (audit.media?.lyricsEditRev ?? 0) as number;
-					const res = await phone.request.post('/api/lyrics-edit', { data: { mediaId, rev, lines } });
+					const res = await phone.request.post('/api/admin/library/lyrics-edit', { data: { mediaId, rev, lines } });
 					expect(res.status(), await res.text()).toBe(200);
 					// Off by default (#1513): the host turns it on.
 					expect((await phone.request.put('/api/settings/room', { data: { tvChorus: true } })).ok()).toBe(true);

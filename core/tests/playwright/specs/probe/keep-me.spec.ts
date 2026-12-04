@@ -215,8 +215,8 @@ test("the host's Reset phones signs out every phone of a kept person, and they c
 		await theo.goto('/admin');
 		await expect(theo).toHaveURL(/\/host\?next=/);
 		await expect(theo.getByRole('button', { name: "Reset Theo's phones" })).toHaveCount(0);
-		const refused = await theo.request.post('/api/host/people/reset', { data: { personId: 'anyone' } });
-		expect(refused.status()).toBe(403);
+		const refused = await theo.request.post('/api/admin/accounts/anyone/sign-out-phones', { data: {} });
+		expect(refused.status()).toBe(401);
 
 		const host = await (
 			await browser.newContext({ baseURL: world.baseURL, viewport: { width: 390, height: 844 } })

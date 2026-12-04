@@ -95,14 +95,15 @@
 	let openId = $state<string | null>(null);
 
 	async function loadSizes() {
-		const res = await fetch('/api/library/sizes').catch(() => null);
+		// shim: legacy-adapter. D-03 moved the admin library routes to /api/admin/library/*; A-11's switch replaces this.
+		const res = await fetch('/api/admin/library/sizes').catch(() => null);
 		if (res?.ok) sizes = (await res.json()) as LibrarySizes;
 	}
 	/** "Same song?": the likely pairs, and whether their panel is open. */
 	let pairs = $state.raw<[string, string][]>([]);
 	let sameOpen = $state(false);
 	async function loadPairs() {
-		const res = await fetch('/api/library/same-song').catch(() => null);
+		const res = await fetch('/api/admin/library/same-song').catch(() => null);
 		if (res?.ok) pairs = ((await res.json()) as { pairs: [string, string][] }).pairs;
 		if (!pairs.length) sameOpen = false;
 	}
@@ -125,7 +126,7 @@
 	let looking = $state(false);
 	async function lookForFiles() {
 		looking = true;
-		const res = await fetch('/api/library/manage/rescan', { method: 'POST' }).catch(() => null);
+		const res = await fetch('/api/admin/library/rescan', { method: 'POST' }).catch(() => null);
 		looking = false;
 		if (!res?.ok) return void toast.error("Couldn't look for new files", { duration: 4000 });
 		const { added } = (await res.json()) as { added: number };
@@ -165,14 +166,14 @@
 	): Promise<BulkOut | null> {
 		bulkBusy = true;
 		try {
-			const res = await fetch('/api/library/manage/bulk', {
+			const res = await fetch('/api/admin/library/bulk', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ action, mediaIds })
 			});
-			const out = (await res.json().catch(() => ({}))) as BulkOut & { error?: string };
+			const out = (await res.json().catch(() => ({}))) as BulkOut & { detail?: { message?: string } };
 			if (!res.ok) {
-				toast.error(out.error ?? "Couldn't change those songs", { duration: 4000 });
+				toast.error(out.detail?.message ?? "Couldn't change those songs", { duration: 4000 });
 				return null;
 			}
 			return out;

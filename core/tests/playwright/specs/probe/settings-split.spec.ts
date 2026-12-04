@@ -43,7 +43,7 @@ test('a guest changes the party settings; the quality ceiling and Server stay th
 	await frames(guest, 'party-guest-quality', shot, quality);
 	// The Server door wears the lock, and Server itself is still the host's.
 	await frames(guest, 'party-guest-doors', shot, guest.locator('a.door', { hasText: 'This machine' }));
-	expect((await guest.request.put('/api/settings', { data: { joinOrigin: 'http://x' } })).status()).toBe(403);
+	expect((await guest.request.put('/api/admin/network', { data: { joinOrigin: 'http://x' } })).status()).toBe(401);
 });
 
 test('the key holder lets their login unlock Server; that phone is then the host without the key', async ({

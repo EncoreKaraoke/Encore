@@ -65,14 +65,14 @@
 		merging = null;
 		notice = null;
 		if (!into) return;
-		const res = await fetch('/api/admin/accounts/merge', {
+		// shim: legacy-adapter. D-03 paths; A-17's switch PR replaces this screen.
+		const res = await fetch(`/api/admin/accounts/${encodeURIComponent(from.id)}/merge`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ from: from.id, into: into.id })
+			body: JSON.stringify({ into: into.id })
 		}).catch(() => null);
-		const body = res ? await res.json().catch(() => ({})) : {};
 		if (!res?.ok) {
-			notice = body.error ? `Could not merge: ${body.error}` : 'Could not merge.';
+			notice = 'Could not merge.';
 			return;
 		}
 		accounts = accounts
@@ -90,10 +90,8 @@
 		notice = null;
 		const before = accounts;
 		accounts = accounts.filter((a) => a.id !== person.id);
-		const res = await fetch('/api/host/people/reset', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ personId: person.id })
+		const res = await fetch(`/api/admin/accounts/${encodeURIComponent(person.id)}/sign-out-phones`, {
+			method: 'POST'
 		}).catch(() => null);
 		if (res?.ok) return;
 		accounts = before;
@@ -104,10 +102,8 @@
 	let resetCode = $state<{ name: string; code: string } | null>(null);
 	async function issueCode(person: Account) {
 		notice = null;
-		const res = await fetch('/api/host/people/reset-code', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ personId: person.id })
+		const res = await fetch(`/api/admin/accounts/${encodeURIComponent(person.id)}/reset-code`, {
+			method: 'POST'
 		}).catch(() => null);
 		const body = res?.ok ? await res.json().catch(() => null) : null;
 		if (body?.code) resetCode = { name: person.displayName, code: body.code };
@@ -191,7 +187,8 @@
 		// focus gets placed — measured, as focus falling to `<body>` on the failure path only.
 		try {
 			// The library's own delete: it waits out the Undo window, and refuses a queued or kept song.
-			const res = await fetch('/api/library/manage/delete', {
+			// shim: legacy-adapter. D-03 paths, error text in `detail.message`; A-11's switch PR replaces this screen.
+			const res = await fetch('/api/admin/library/delete', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ mediaId: song.id })
@@ -201,7 +198,7 @@
 				songs = songs.filter((s) => s.id !== song.id);
 				deleted = true;
 				offerUndo(`Deleted "${song.title}".`, async () => {
-					const back = await fetch('/api/library/manage/undo', {
+					const back = await fetch('/api/admin/library/undo', {
 						method: 'POST',
 						headers: { 'content-type': 'application/json' },
 						body: JSON.stringify({ mediaId: song.id })
@@ -211,7 +208,8 @@
 				});
 			} else {
 				const body = await res.json().catch(() => ({}));
-				notice = body.error ? `Could not delete: ${body.error}` : 'Could not delete that song.';
+				const why = body.detail?.message;
+				notice = why ? `Could not delete: ${why}` : 'Could not delete that song.';
 			}
 		} catch {
 			notice = 'Could not delete that song.';

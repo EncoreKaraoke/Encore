@@ -108,7 +108,7 @@ test('CLAIM 6 the lobby renders every roster chip unoccluded, and its join URL n
 	});
 	expect(joinResponse.ok(), `could not join: ${joinResponse.status()}`).toBe(true);
 	await world.becomeHost(tv);
-	const settingsResponse = await tv.request.put('/api/settings', {
+	const settingsResponse = await tv.request.put('/api/admin/network', {
 		data: { joinOrigin: `http://192.168.1.20:${port}` }
 	});
 	expect(settingsResponse.ok(), `could not set the join origin: ${settingsResponse.status()}`).toBe(true);

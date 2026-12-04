@@ -23,7 +23,7 @@ import {
 } from '$lib/server/db/schema';
 import { DELETE as deleteAccount } from '$routes/api/admin/accounts/[personId]/+server';
 import { POST as undoDelete } from '$routes/api/admin/accounts/[personId]/undo/+server';
-import { POST as mergePost } from '$routes/api/admin/accounts/merge/+server';
+import { POST as mergePost } from '$routes/api/admin/accounts/[personId]/merge/+server';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-admin';
@@ -114,6 +114,10 @@ function person(app: App, name: string, song: string, login?: string) {
 	return person;
 }
 
+/** D-03 `POST /api/admin/accounts/{from}/merge { into }`. */
+const merge = (cookies: ReturnType<typeof jar>, from: string, into: string) =>
+	mergePost(event('/x', cookies, { personId: from }, { into }));
+
 const guest = jar();
 const fakeHost = jar({ [ADMIN_COOKIE]: 'not-a-host-session-token-at-all-0000000000' });
 
@@ -124,7 +128,7 @@ test('every route is admin only (D-03: 401 without a session)', async () => {
 	for (const cookies of [guest, fakeHost]) {
 		expect((await deleteAccount(event('/x', cookies, { personId: theo.id }))).status).toBe(401);
 		expect((await undoDelete(event('/x', cookies, { personId: theo.id }))).status).toBe(401);
-		expect((await mergePost(event('/x', cookies, {}, { from: theo.id, into: maya.id }))).status).toBe(401);
+		expect((await merge(cookies, theo.id, maya.id)).status).toBe(401);
 	}
 	expect(app.people.list()).toHaveLength(2);
 	expect(accountDeletes(app as never).has(theo.id)).toBe(false);
@@ -153,14 +157,16 @@ test('Undo inside the window keeps the account; after it, Undo is refused', asyn
 	expect((await undoDelete(event('/x', host, { personId: theo.id }))).status).toBe(200);
 	await accountDeletes(app as never).flush();
 	expect(app.people.exists(theo.id)).toBe(true);
-	expect((await undoDelete(event('/x', host, { personId: theo.id }))).status).toBe(409);
+	const late = await undoDelete(event('/x', host, { personId: theo.id }));
+	expect(late.status).toBe(410);
+	expect(await late.json()).toEqual({ ok: false, code: 'undo_expired', retryable: false });
 });
 
 test('an unknown id is 404, and nothing else is touched', async () => {
 	const { app, host } = installApp();
 	person(app, 'Theo', 'a');
 	expect((await deleteAccount(event('/x', host, { personId: 'nobody' }))).status).toBe(404);
-	expect((await mergePost(event('/x', host, {}, { from: 'nobody', into: 'else' }))).status).toBe(404);
+	expect((await merge(host, 'nobody', 'else')).status).toBe(404);
 	expect(app.people.list()).toHaveLength(1);
 });
 
@@ -173,7 +179,7 @@ test('a merge moves phones, nights, history, saved songs and the login onto the 
 		.insert(savedSongs)
 		.values({ id: 's-own', sourceRef: 'only-dup', ...own })
 		.run();
-	const res = await mergePost(event('/x', host, {}, { from: dup.id, into: theo.id }));
+	const res = await merge(host, dup.id, theo.id);
 	expect(res.status).toBe(200);
 	expect(app.people.exists(dup.id)).toBe(false);
 	const devices = app.db.select().from(personDevices).all();
@@ -196,7 +202,7 @@ test("a merge into a person with no login takes the other's login", async () => 
 	const { app, host } = installApp();
 	const keep = person(app, 'Theo', 'a');
 	const other = person(app, 'Theo 2', 'b', 'theo');
-	await mergePost(event('/x', host, {}, { from: other.id, into: keep.id }));
+	await merge(host, other.id, keep.id);
 	const logins = app.db.select().from(personLogins).all();
 	expect(logins.map((l) => [l.personId, l.username])).toEqual([[keep.id, 'theo']]);
 });
@@ -208,7 +214,7 @@ test("a merge keeps the stricter night choice: either one's opt-out ends up on t
 		const other = person(app, 'Theo 2', 'b');
 		const ids = { from: [other.id], into: [keep.id], both: [other.id, keep.id], neither: [] }[optedOut];
 		for (const subjectId of ids) app.db.insert(nightOptOuts).values({ subjectId, createdAt: T0 }).run();
-		expect((await mergePost(event('/x', host, {}, { from: other.id, into: keep.id }))).status).toBe(200);
+		expect((await merge(host, other.id, keep.id)).status).toBe(200);
 		const rows = app.db
 			.select()
 			.from(nightOptOuts)
@@ -222,9 +228,10 @@ test('a merge is refused for one person, or for one waiting to be deleted', asyn
 	const { app, host } = installApp();
 	const theo = person(app, 'Theo', 'a');
 	const maya = person(app, 'Maya', 'b');
-	expect((await mergePost(event('/x', host, {}, { from: theo.id, into: theo.id }))).status).toBe(400);
+	expect((await merge(host, theo.id, theo.id)).status).toBe(400);
+	expect((await mergePost(event('/x', host, { personId: theo.id }, {}))).status).toBe(400);
 	await deleteAccount(event('/x', host, { personId: maya.id }));
-	expect((await mergePost(event('/x', host, {}, { from: theo.id, into: maya.id }))).status).toBe(409);
+	expect((await merge(host, theo.id, maya.id)).status).toBe(409);
 	expect(app.people.list()).toHaveLength(2);
 	accountDeletes(app as never).undo(maya.id);
 });

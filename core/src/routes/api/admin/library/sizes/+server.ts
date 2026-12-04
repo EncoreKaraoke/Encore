@@ -1,0 +1,25 @@
+// GET /api/admin/library/sizes (D-03, was /api/library/sizes) -> LibrarySizes: each ready song's bytes in the media store, plays and Keep. Admin only, and apart from /api/library so guests never download it. See docs/SERVER.md#managing-the-library.
+import type { RequestHandler } from '@sveltejs/kit';
+import { json } from '@sveltejs/kit';
+import { getApp } from '$lib/server/app';
+import { requireAdmin } from '$lib/server/host-gate';
+import { librarySizes } from '$lib/server/media/library-manage';
+import { retentionCapBytes } from '$lib/server/media/retention';
+
+export const GET: RequestHandler = async ({ cookies }) => {
+	const refused = requireAdmin(cookies);
+	if (refused) return refused;
+	const app = getApp();
+	const ready = app.media.listReady().filter((m) => !app.pendingDeletes.has(m.id));
+	const sizes = await librarySizes(ready, app.mediaStore, retentionCapBytes());
+	// A remake is silent to the room (the song stays ready), so the song sheet is where the admin hears it failed.
+	for (const [mediaId, job] of app.jobs.latestOfType('stems-remake')) {
+		const song = sizes.songs[mediaId];
+		if (song && job.status === 'failed') song.remakeFailed = job.error ?? 'it stopped';
+	}
+	for (const [mediaId, job] of app.jobs.latestOfType('align-remake')) {
+		const song = sizes.songs[mediaId];
+		if (song && job.status === 'failed') song.lyricsRemakeFailed = job.error ?? 'it stopped';
+	}
+	return json(sizes);
+};

@@ -147,7 +147,7 @@ test('a sung song comes back in its key, one + queues it there, and a saved song
 		await yours(theo);
 		const saved = theo.locator(SEL.songRow, { hasText: prayer.title });
 		await expect(saved.locator(SEL.addAction)).toBeVisible();
-		const deleted = await host.request.post('/api/library/manage/delete', { data: { mediaId: prayer.id } });
+		const deleted = await host.request.post('/api/admin/library/delete', { data: { mediaId: prayer.id } });
 		expect(deleted.status(), await deleted.text()).toBe(200);
 		await saved.locator(SEL.addAction).click();
 		await expect(

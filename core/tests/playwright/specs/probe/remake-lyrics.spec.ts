@@ -37,7 +37,7 @@ test('Lyrics again swaps them on a playing TV with no gap, and the old documents
 			setInterval(() => w.rowCounts.push(document.querySelectorAll(row).length), 25);
 		}, SEL.lyricsRow);
 
-		const res = await host.request.post('/api/library/manage/remake', { data: { mediaId: track.id, what: 'lyrics' } });
+		const res = await host.request.post('/api/admin/library/remake', { data: { mediaId: track.id, what: 'lyrics' } });
 		expect(res.ok()).toBe(true);
 		await expect
 			.poll(async () => (await libraryRow(host, track.id))?.lyricsRef, { timeout: 60_000 })

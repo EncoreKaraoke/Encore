@@ -233,7 +233,9 @@ test('Words only fits the sung line and the next, real-length, at 1280 and 1920,
 
 		// The song's offset (Earlier, #1286) moves the words on Words only exactly as on the TV: half a second early,
 		// most of a line, so a copy that ignored it would show another line much of the time.
-		const nudge = await host.request.post('/api/lyrics-edit/offset', { data: { mediaId, offsetMs: -500 } });
+		const nudge = await host.request.post('/api/admin/library/lyrics-edit/offset', {
+			data: { mediaId, offsetMs: -500 }
+		});
 		expect((await nudge.json()).offsetMs).toBe(-500);
 		await sendPlayerCommand(ana, { cmd: 'restart' });
 		await small.waitForTimeout(400);

@@ -5,11 +5,6 @@ import { adminRefused, isHost, needsAdmin } from '$lib/server/host-gate';
 // Server-only, so the string never reaches a client bundle.
 import errorPageCss from './error-page.css?inline';
 
-/** Keyed on the MATCHED route, never the raw path, which a client can percent-encode past a prefix test. The route
- *  checks the host too; this is the second layer. `/api/metrics` is not here: any phone reads it, and the route
- *  itself withholds the host's details and the CSV (#1586). */
-const HOST_ONLY_ROUTES = new Set(['/api/library/sizes', '/api/library/same-song']);
-
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 // Dev fixtures (D-32): `__ENCORE_FIXTURES__` is a build-time constant, so a build without ENCORE_FIXTURES=1 drops
@@ -29,10 +24,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 	const fixture = fixtures && (await fixtures.handleFixture(event));
 	if (fixture) return fixture;
-	if (event.route.id && HOST_ONLY_ROUTES.has(event.route.id) && !isHost(event.cookies)) {
-		return json({ error: 'only the host can open this' }, { status: 403 });
-	}
-	// D-03's prefix rule, on the matched route id like the set above; each handler runs requireAdmin() too.
+	// D-03's prefix rule, keyed on the MATCHED route id, never the raw path, which a client can percent-encode past a
+	// prefix test. Each handler runs requireAdmin() too. `/api/metrics` is not here: any phone reads it (#1586).
 	if (needsAdmin(event.route.id, request.method) && !isHost(event.cookies)) return adminRefused(event.cookies);
 	return resolve(event, { transformPageChunk: withErrorPageStyles });
 };

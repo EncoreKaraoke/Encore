@@ -183,16 +183,16 @@ test('P32 · fixes and Undo reach the TV mid-song, between lines, with nothing s
 	await startSampling(tv);
 
 	// Fix 1 and fix 2: the second must reach a TV that already loaded the first.
-	await change(phone, '/api/lyrics-edit', mediaId, { lines: fixLines((i) => `fixed ${i} words`) });
+	await change(phone, '/api/admin/library/lyrics-edit', mediaId, { lines: fixLines((i) => `fixed ${i} words`) });
 	await tvShows(tv, 'fixed 20 words');
-	await change(phone, '/api/lyrics-edit', mediaId, { lines: fixLines((i) => `again ${i} words`) });
+	await change(phone, '/api/admin/library/lyrics-edit', mediaId, { lines: fixLines((i) => `again ${i} words`) });
 	await tvShows(tv, 'again 30 words');
 
 	// Undo fix 2, then fix 1: fix 1's words, then the automatic ones, come back from stored documents, no worker.
 	const startedAt = Date.now();
-	await change(phone, '/api/lyrics-edit/undo', mediaId);
+	await change(phone, '/api/admin/library/lyrics-edit/undo', mediaId);
 	await tvShows(tv, 'fixed 40 words');
-	await change(phone, '/api/lyrics-edit/undo', mediaId);
+	await change(phone, '/api/admin/library/lyrics-edit/undo', mediaId);
 	await expect(tv.locator(SEL.lyricsRow, { hasText: 'fixed' })).toHaveCount(0, { timeout: 15_000 });
 	await tv.waitForTimeout(1_000);
 
@@ -221,7 +221,7 @@ test("P32 · the host's Earlier taps move every line on the TV live, with no re-
 	const { phone, tv, mediaId } = await stage(world);
 	const audit = async () => (await (await phone.request.get(`/api/audit/${mediaId}`)).json()).media;
 	// A fix first: its 45 lines run the whole song, where the automatic words end at 7.2 s and then hold.
-	await change(phone, '/api/lyrics-edit', mediaId, { lines: fixLines((i) => `nudge ${i} words`) });
+	await change(phone, '/api/admin/library/lyrics-edit', mediaId, { lines: fixLines((i) => `nudge ${i} words`) });
 	await tvShows(tv, 'nudge 30 words');
 	const before = await audit();
 	await phone.goto(`/song/${mediaId}`);
@@ -277,7 +277,7 @@ test('#1299 an Undo to words that end before the playhead lands mid-song, at the
 }) => {
 	test.setTimeout(120_000);
 	const { phone, tv, mediaId } = await stage(world);
-	await change(phone, '/api/lyrics-edit', mediaId, { lines: fixLines((i) => `fixed ${i} words`) });
+	await change(phone, '/api/admin/library/lyrics-edit', mediaId, { lines: fixLines((i) => `fixed ${i} words`) });
 	await tvShows(tv, 'fixed');
 	// Past the automatic words' last line (7.2 s), with the fix's rows still running.
 	const position = () =>
@@ -286,7 +286,7 @@ test('#1299 an Undo to words that end before the playhead lands mid-song, at the
 		);
 	await expect.poll(position, { timeout: 30_000 }).toBeGreaterThan(9);
 	await startSampling(tv);
-	await change(phone, '/api/lyrics-edit/undo', mediaId);
+	await change(phone, '/api/admin/library/lyrics-edit/undo', mediaId);
 	const undoneAt = await position();
 	// Main held this Undo until the song ended, 30 s on. Here it lands at the next gap, or on a slow TV that paints over
 	// short gaps, within the 10 s fallback (FIX_WAIT_MAX_MS) and a line, as docs/FRONTEND.md#lyrics-fixes says (#2222).
@@ -322,7 +322,7 @@ test('P32 · on a paused song a fix lands at once, without waiting for play', as
 		);
 	const before = await current();
 
-	await change(phone, '/api/lyrics-edit', mediaId, { lines: fixLines((i) => `paused ${i} words`) });
+	await change(phone, '/api/admin/library/lyrics-edit', mediaId, { lines: fixLines((i) => `paused ${i} words`) });
 	await tvShows(tv, 'paused');
 	expect(await paused(), 'the fix waited for play').toBe(true);
 	// The same row stays current, now in the fix's words.

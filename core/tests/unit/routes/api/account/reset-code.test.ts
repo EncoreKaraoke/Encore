@@ -14,7 +14,7 @@ import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { personDevices, personLogins } from '$lib/server/db/schema';
-import { POST as issuePost } from '$routes/api/host/people/reset-code/+server';
+import { POST as issuePost } from '$routes/api/admin/accounts/[personId]/reset-code/+server';
 import { POST as redeemPost } from '$routes/api/account/reset/+server';
 import { POST as loginPost } from '$routes/api/account/login/+server';
 
@@ -75,11 +75,13 @@ function event(path: string, cookies: ReturnType<typeof jar>, body: unknown, add
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
 		body: JSON.stringify(body)
 	});
-	return { request, url, cookies, route: { id: path }, getClientAddress: () => address } as never;
+	// D-03: the person is the path's `[personId]` now; the tests still name it in the body they pass here.
+	const params = { personId: (body as { personId?: string } | null)?.personId ?? '' };
+	return { request, url, cookies, params, route: { id: path }, getClientAddress: () => address } as never;
 }
 
 async function issue(host: ReturnType<typeof jar>, personId: string): Promise<string> {
-	const res = await issuePost(event('/api/host/people/reset-code', host, { personId }));
+	const res = await issuePost(event('/api/admin/accounts/p/reset-code', host, { personId }));
 	expect(res.status).toBe(200);
 	return ((await res.json()) as { code: string }).code;
 }
@@ -88,23 +90,23 @@ const redeem = (body: unknown, phone = jar(), address?: string) =>
 	redeemPost(event('/api/account/reset', phone, body, address));
 const row = (app: App) => app.db.select().from(personLogins).all()[0]!;
 
-test('only the host can issue a code, and only for a person with a saved account', async () => {
+test('only an admin can issue a code (401 otherwise), and only for a person with a saved account', async () => {
 	const { app, person, host } = await installApp();
 	const guest = jar();
 	const wrong = jar({ [ADMIN_COOKIE]: 'not-a-host-session-token-at-all-0000000000' });
 	for (const cookies of [guest, wrong]) {
-		const res = await issuePost(event('/api/host/people/reset-code', cookies, { personId: person.id }));
-		expect(res.status).toBe(403);
+		const res = await issuePost(event('/api/admin/accounts/p/reset-code', cookies, { personId: person.id }));
+		expect(res.status).toBe(401);
 	}
 	expect(row(app).resetCodeHash).toBeNull();
-	expect((await issuePost(event('/api/host/people/reset-code', host, { personId: 'nobody' }))).status).toBe(404);
+	expect((await issuePost(event('/api/admin/accounts/p/reset-code', host, { personId: 'nobody' }))).status).toBe(404);
 	const noLogin = app.people.create('Maya', '#ff5cae', T0).person;
-	expect((await issuePost(event('/api/host/people/reset-code', host, { personId: noLogin.id }))).status).toBe(409);
+	expect((await issuePost(event('/api/admin/accounts/p/reset-code', host, { personId: noLogin.id }))).status).toBe(409);
 });
 
 test('the code is 8 unambiguous characters, kept only as a keyed HMAC, valid 15 minutes, and not cached', async () => {
 	const { app, person, host } = await installApp();
-	const res = await issuePost(event('/api/host/people/reset-code', host, { personId: person.id }));
+	const res = await issuePost(event('/api/admin/accounts/p/reset-code', host, { personId: person.id }));
 	expect(res.headers.get('cache-control')).toBe('no-store');
 	const { code, expiresAt } = (await res.json()) as { code: string; expiresAt: number };
 	expect(code).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$/);

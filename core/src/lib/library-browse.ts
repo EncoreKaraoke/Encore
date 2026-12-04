@@ -173,7 +173,7 @@ export function browseLibrary(input: {
 	return sortLibrary(rows, sort);
 }
 
-/** The host's two clean-up sorts in Manage, over GET /api/library/sizes. */
+/** The host's two clean-up sorts in Manage, over GET /api/admin/library/sizes. */
 export type ManageSort = 'biggest' | 'least-sung';
 
 /** Ties fall back to title, so the order never depends on what the server returned first. */

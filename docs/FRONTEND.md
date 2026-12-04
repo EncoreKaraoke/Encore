@@ -1670,11 +1670,11 @@ moves to `Select all`; to `Done` when no rows are left to select; and to the emp
 whole library is gone, because the control that had it is gone. A burst of `media:status ready` (a bulk Undo)
 costs each phone at most two Library reads, not one per song (`#rereadLibrary` in `room.ts`). Bulk Remake waits
 for PR 3's Make it again. The sizes,
-plays and Keep come from `GET /api/library/sizes`, fetched only when Manage opens. The server side is
+plays and Keep come from `GET /api/admin/library/sizes`, fetched only when Manage opens. The server side is
 `docs/SERVER.md#managing-the-library`. This is PR 1 of proposal 33. The proposal's own screens wait for the
 Spotlight Library step (#1434), so this UI stays minimal. Until then Library keeps the old card rows, with
 thumbnails, a "+" fill per row and uppercase eyebrows.
-**Same song? (PR 4):** with any likely pair (`GET /api/library/same-song`, read when Manage opens and after every
+**Same song? (PR 4):** with any likely pair (`GET /api/admin/library/same-song`, read when Manage opens and after every
 change), `Same song? N` sits beside `Select all`. It opens `SameSong.svelte`, loaded on first Manage like `ManageRow`,
 above the rows. Each pair is a card with its two songs as choices, each with its source, length, size and plays.
 `Merge` is off until one is picked, so a merge is three taps: `Same song?`, the version to keep, `Merge`.
@@ -2138,7 +2138,7 @@ For the host and a song with timed words, **Words** (`LyricsWords.svelte`, propo
 names the old document until a re-time lands, else the document showing now, read fresh from `/media/<lyricsRef>`.
 Its raw lines are used, not the TV's re-split rows (`editableLines`), so an untouched line keeps its old slot.
 Changing a row fixes a line; a new row adds one, and an emptied row deletes it. **Save** sends the rows
-(`POST /api/lyrics-edit`), and the worker re-times them from the old line timings. While that runs, Save is
+(`POST /api/admin/library/lyrics-edit`), and the worker re-times them from the old line timings. While that runs, Save is
 disabled and the Lyrics badge reads **Re-timing…**. A refusal keeps the box and its edits. Undo is the Lyrics
 section's. If the words can't be read, the box stays closed and a toast says so, because an empty box, once saved,
 would replace every line.

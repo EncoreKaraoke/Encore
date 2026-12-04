@@ -50,6 +50,22 @@ export function apiError(status: number, code: ErrorCode, detail?: Record<string
 	return Response.json(body, { status });
 }
 
+const CODE_BY_STATUS: Partial<Record<number, ErrorCode>> = {
+	400: 'bad_request',
+	403: 'forbidden',
+	404: 'not_found',
+	409: 'stale',
+	410: 'undo_expired',
+	429: 'rate_limited',
+	503: 'starting'
+};
+
+/** A moved route's old `{ error }` as an `ApiError` (D-03), its text kept in `detail.message` for the old screens.
+ *  shortcut: one code per status; D-46 gives each admin route its own codes and drops `message`. */
+export function adminError(status: number, message: string, detail: Record<string, string> = {}): Response {
+	return apiError(status, CODE_BY_STATUS[status] ?? 'internal', { ...detail, message });
+}
+
 /** D-03's prefix rule: every matched `/api/admin/*` route needs an admin session, except the door (sign in, am I in). */
 export function needsAdmin(routeId: string | null, method: string): boolean {
 	if (routeId !== '/api/admin' && !routeId?.startsWith('/api/admin/')) return false;

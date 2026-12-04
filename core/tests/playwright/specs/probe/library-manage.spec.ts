@@ -36,7 +36,7 @@ test('a guest sees no Manage; the host renames, keeps, deletes and undoes', asyn
 		await expect(guest.getByText('Caroline', { exact: false }).first()).toBeVisible();
 		await expect(guest.getByRole('button', { name: 'Manage' })).toHaveCount(0);
 		await expect(guest.locator('[data-testid="manage-row"], [data-testid="song-size"]')).toHaveCount(0);
-		expect((await guest.request.get('/api/library/sizes')).status()).toBe(403);
+		expect((await guest.request.get('/api/admin/library/sizes')).status()).toBe(401);
 		await frame(guest, testInfo, 'guest');
 
 		// THE HOST.
@@ -67,7 +67,7 @@ test('a guest sees no Manage; the host renames, keeps, deletes and undoes', asyn
 		await sheet.getByRole('switch').click();
 		await expect(row).toContainText('Kept');
 		await expect(sheet.getByRole('button', { name: 'Delete, once Keep is off' })).toBeDisabled();
-		expect((await host.request.post('/api/library/manage/delete', { data: { mediaId: id } })).status()).toBe(409);
+		expect((await host.request.post('/api/admin/library/delete', { data: { mediaId: id } })).status()).toBe(409);
 		await sheet.getByRole('switch').click();
 		await expect(row).not.toContainText('Kept');
 
@@ -96,7 +96,7 @@ test('a guest sees no Manage; the host renames, keeps, deletes and undoes', asyn
 		expect(existsSync(join(world.mediaDir, 'meta', `${id}.json`))).toBe(true);
 		await expect.poll(() => existsSync(join(world.mediaDir, 'meta', `${id}.json`)), { timeout: 20_000 }).toBe(false);
 		expect(readdirSync(join(world.mediaDir, 'library')).some((f) => f.includes('caroline'))).toBe(true);
-		expect((await host.request.post('/api/library/manage/undo', { data: { mediaId: id } })).status()).toBe(409);
+		expect((await host.request.post('/api/admin/library/undo', { data: { mediaId: id } })).status()).toBe(410);
 	} finally {
 		await worker.stop();
 	}
@@ -255,9 +255,9 @@ test("a song in tonight's queue cannot be deleted, and a rename reaches the TV a
 
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
-		const refused = await host.request.post('/api/library/manage/delete', { data: { mediaId: id } });
+		const refused = await host.request.post('/api/admin/library/delete', { data: { mediaId: id } });
 		expect(refused.status()).toBe(409);
-		expect(((await refused.json()) as { reason?: string }).reason).toBe('queued');
+		expect(((await refused.json()) as { detail?: { reason?: string } }).detail?.reason).toBe('queued');
 
 		// The shortest phone: the opened sheet scrolls clear of the dock, so its message is readable without a scroll.
 		await host.setViewportSize({ width: 320, height: 568 });
@@ -282,7 +282,7 @@ test("a song in tonight's queue cannot be deleted, and a rename reaches the TV a
 		await expect(message).toBeDisabled();
 		await frame(host, testInfo, 'queued-sheet');
 
-		const renamed = await host.request.post('/api/library/manage/rename', {
+		const renamed = await host.request.post('/api/admin/library/rename', {
 			data: { mediaId: id, title: 'Prayer Renamed', artist: 'Bon Jovi' }
 		});
 		expect(renamed.status()).toBe(200);

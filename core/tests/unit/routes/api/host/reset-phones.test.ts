@@ -16,12 +16,14 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 import { people, personDevices } from '$lib/server/db/schema';
 import { handle } from '$routes/../hooks.server';
 import { POST as hostPost } from '$routes/api/admin/session/+server';
-import { POST as reset } from '$routes/api/host/people/reset/+server';
+import { POST as reset } from '$routes/api/admin/accounts/[personId]/sign-out-phones/+server';
 import { POST as joinPost } from '$routes/api/join/+server';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-reset';
 const ORIGIN = 'http://192.168.1.20:3000';
+/** D-03: was POST /api/host/people/reset. */
+const RESET = '/api/admin/accounts/p/sign-out-phones';
 const T0 = 1_700_000_000_000;
 
 function installApp() {
@@ -70,7 +72,9 @@ function event(path: string, cookies: ReturnType<typeof jar>, body?: unknown, he
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json', ...headers },
 		body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
 	});
-	return { request, url, cookies, route: { id: path }, getClientAddress: () => '192.168.1.50' } as never;
+	// D-03: the person is the path's `[personId]` now; the tests still name it in the body they pass here.
+	const params = { personId: (body as { personId?: string } | undefined)?.personId ?? '' };
+	return { request, url, cookies, params, route: { id: path }, getClientAddress: () => '192.168.1.50' } as never;
 }
 
 async function hostJar() {
@@ -100,7 +104,7 @@ test('the host resets a person: every phone of theirs is signed out and they are
 	const { theo, copy, night, ana } = keptTheo(app);
 	const host = await hostJar();
 
-	const res = await reset(event('/api/host/people/reset', host, { personId: theo.person.id }));
+	const res = await reset(event(RESET, host, { personId: theo.person.id }));
 	expect(res.status).toBe(200);
 	expect(app.people.exists(theo.person.id)).toBe(false);
 	expect(app.db.select().from(personDevices).where(eq(personDevices.personId, theo.person.id)).all()).toEqual([]);
@@ -133,7 +137,7 @@ test('a reset night still holding a turn keeps its name until the turn is gone; 
 	app.state.hydrate([turn], null);
 	const host = await hostJar();
 
-	expect((await reset(event('/api/host/people/reset', host, { personId: theo.person.id }))).status).toBe(200);
+	expect((await reset(event(RESET, host, { personId: theo.person.id }))).status).toBe(200);
 	// The turn still waits under "Theo", so a new guest cannot take the name.
 	const guest = await joinPost(event('/api/join', jar(), { displayName: 'Theo', code: room.code }));
 	expect(guest.status).toBe(409);
@@ -142,7 +146,7 @@ test('a reset night still holding a turn keeps its name until the turn is gone; 
 	expect((await joinPost(event('/api/join', jar(), { displayName: 'Theo', code: room.code }))).status).toBe(200);
 
 	// A night with no turn frees its name the moment it is reset.
-	expect((await reset(event('/api/host/people/reset', host, { personId: app.people.list()[0]!.id }))).status).toBe(200);
+	expect((await reset(event(RESET, host, { personId: app.people.list()[0]!.id }))).status).toBe(200);
 	expect((await joinPost(event('/api/join', jar(), { displayName: 'Ana', code: room.code }))).status).toBe(200);
 });
 
@@ -179,7 +183,7 @@ test("Reset phones deletes the person's recorded nights, tonight's included, and
 	app.savedSongs.save(bosOwner, song, T0);
 
 	const host = await hostJar();
-	expect((await reset(event('/api/host/people/reset', host, { personId: theo.person.id }))).status).toBe(200);
+	expect((await reset(event(RESET, host, { personId: theo.person.id }))).status).toBe(200);
 	expect(app.nights.nightsFor(theosOwner)).toEqual([]);
 	expect(app.nights.nightsFor({ singerId: past.id, personId: null })).toEqual([]);
 	expect(app.nights.nightsFor(bosOwner)).toHaveLength(1);
@@ -198,8 +202,8 @@ test('Reset phones refuses a guest, the kept person themselves, the TV and a cal
 		cookieless: jar()
 	};
 	for (const [who, cookies] of Object.entries(callers)) {
-		const res = await reset(event('/api/host/people/reset', cookies, { personId: theo.person.id }));
-		expect(res.status, who).toBe(403);
+		const res = await reset(event(RESET, cookies, { personId: theo.person.id }));
+		expect(res.status, who).toBe(401);
 	}
 	expect(app.people.exists(theo.person.id)).toBe(true);
 });
@@ -208,20 +212,22 @@ test('Reset phones refuses a request from another site, and a form post', async 
 	installApp();
 	const host = await hostJar();
 	const crossSite = await handle({
-		event: event('/api/host/people/reset', host, { personId: 'p' }, { origin: 'http://evil.example' }),
+		event: event(RESET, host, { personId: 'p' }, { origin: 'http://evil.example' }),
 		resolve: () => new Response('reached')
 	} as never);
 	expect(crossSite.status).toBe(403);
 	const form = await handle({
-		event: event('/api/host/people/reset', host, 'personId=p', { 'content-type': 'application/x-www-form-urlencoded' }),
+		event: event(RESET, host, 'personId=p', { 'content-type': 'application/x-www-form-urlencoded' }),
 		resolve: () => new Response('reached')
 	} as never);
 	expect(form.status).toBe(415);
 });
 
-test('an unknown person is 404 and a missing id is 400, for the host', async () => {
+test('an unknown or empty person id is 404 not_found, for the admin', async () => {
 	installApp();
 	const host = await hostJar();
-	expect((await reset(event('/api/host/people/reset', host, { personId: 'nobody' }))).status).toBe(404);
-	expect((await reset(event('/api/host/people/reset', host, {}))).status).toBe(400);
+	const res = await reset(event(RESET, host, { personId: 'nobody' }));
+	expect(res.status).toBe(404);
+	expect(await res.json()).toEqual({ ok: false, code: 'not_found', retryable: false });
+	expect((await reset(event(RESET, host, {}))).status).toBe(404);
 });

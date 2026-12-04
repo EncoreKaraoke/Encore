@@ -47,6 +47,11 @@ learn the effective state. The scope narrative is in `docs/ARCHITECTURE.md` §7.
 | **global** | the deployment + fleet | costs model weights, binaries, credentials or hardware capability |
 | **room**   | one party              | two rooms on one core could genuinely want different values       |
 
+Both are read whole from `GET /api/settings`. A room is written with `PUT /api/settings/room`. The global
+scope is written by group, admin only (D-03, `GLOBAL_SETTINGS_GROUPS` in `src/lib/settings-groups.ts`): `PUT /api/admin/network { joinOrigin }`,
+`PUT /api/admin/rules { maxProcessesPerSinger }` and `PUT /api/admin/profile` for the engine, model, upgrade,
+fetcher, ASR and sync fields. A field of another group is a `400`, and each answers the effective settings.
+
 The sentinels are where an innocent edit does damage:
 
 - **`PROCESSES_UNCAPPED === 0` means NO CAP.** It inverts every ordinary comparison, so it must be tested
@@ -348,18 +353,18 @@ into a worker's file, so it survives eviction and a remake (`src/lib/server/jobs
   hands that listing to every song's count and eviction; one listing per song was quadratic in the library.
 - **Every change keeps the state it replaced** (pin, words, rev) in the sidecar's `lyricsEditHistory`,
   the newest 20, never on the wire. Undo puts the newest back. If its document is still stored, it shows at once;
-  if eviction took it, the words are timed again. A pick or paste through `/api/lyrics-reselect` is kept the same
+  if eviction took it, the words are timed again. A pick or paste through `/api/admin/library/lyrics-reselect` is kept the same
   way, so a paste can be undone.
 - **Back to automatic** clears the pin and words and shows the ranked choice. Ranking skips `manual`
   documents, because every fix stays in the candidate set and the newest would otherwise win again. With nothing
   automatic stored, the words are timed again with no pin.
 - **Stale saves are refused.** Every change names the rev it was made from; another rev answers 409, so two hosts
-  can't overwrite each other. `/api/lyrics-reselect` checks a `rev` when the page sends one, as the song page does.
+  can't overwrite each other. `/api/admin/library/lyrics-reselect` checks a `rev` when the page sends one, as the song page does.
 - **Routes**, all host-only (`media:edit`), JSON-only and same-origin like every write:
-  `POST /api/lyrics-edit {mediaId, rev, lines: {text}[]}` (up to 400 lines of 300 characters),
-  `POST /api/lyrics-edit/undo {mediaId, rev}` and `POST /api/lyrics-edit/auto {mediaId, rev}`. Each answers
+  `POST /api/admin/library/lyrics-edit {mediaId, rev, lines: {text}[]}` (up to 400 lines of 300 characters),
+  `POST /api/admin/library/lyrics-edit/undo {mediaId, rev}` and `POST /api/admin/library/lyrics-edit/auto {mediaId, rev}`. Each answers
   `{rev, job?}` and sends a room `queue:sync`, so the TV picks up the new ref at once. `GET /api/audit/<id>` tells the host `lyricsUndo`, how many changes Undo can go back through.
-  `POST /api/lyrics-edit/offset {mediaId, offsetMs}` sets the nudge, answers `{offsetMs}` as stored, and sends the
+  `POST /api/admin/library/lyrics-edit/offset {mediaId, offsetMs}` sets the nudge, answers `{offsetMs}` as stored, and sends the
   same sync. A song with no timed words (`lyricsRef` unset) answers 409 `no-lyrics`, since there is nothing to move.
 
 ### Lyrics problem reports
@@ -665,10 +670,10 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   `/api/thumb`, `/api/room-preview`, `/api/settings` and `/api/admin/session` is ungated; `GET /api/audit/[mediaId]`
   answers anyone with the song's catalog row and the host with its history. `GET /api/metrics` and the `/metrics`
   page answer anyone (#1586), but a non-host's reading (`forGuest`) has no raw error text, no machine facts, worker
-  ids as "Machine N" and no song or job ids, and its CSV is the host's. HOST-ONLY: `PUT /api/settings`,
-  `PUT /api/settings/room`, `GET /api/metrics?format=csv`, `POST /api/delete-media`, `POST /api/lyrics-reselect`,
-  the three [lyrics-fix](#lyrics-fixes) routes, `DELETE /api/admin/sessions`, `POST /api/host/people/reset`, and the
-  `/metrics/[mediaId]` and `/admin` pages; the song page offers the
+  ids as "Machine N" and no song or job ids, and its CSV is the host's. ADMIN-ONLY (401 without a session, D-03):
+  every `/api/admin/*` route but the door, which since D-03 holds the accounts, library, lyrics-fix and global
+  settings writes. HOST-ONLY (403): the quality ceiling on `PUT /api/settings/room`, `GET /api/metrics?format=csv`,
+  and the `/metrics/[mediaId]` and `/admin` pages; the song page offers the
   lyrics re-pick to the host alone. Everything that mutates a caller's own record or queues work is
   session-gated: `POST /api/process` stays a singer's, because picking a song to sing is the party.
   KEPT-ONLY: `DELETE /api/me/person` and `DELETE /api/me/person/others` need the singer cookie AND this
@@ -962,7 +967,7 @@ as the same person. There is no email, no password and no signup screen.
   unlinked instead of deleted, so the queue keeps its singer. `forgetPerson` also deletes every
   [night](#your-night) and [saved song](#your-songs) of the person, tonight's included; anything else later keyed on a singer or a person
   must be deleted there too.
-- **Reset phones** (`/admin` → Accounts; `POST /api/host/people/reset { personId }`, host only, `people:reset`) is the host's way to
+- **Reset phones** (`/admin` → Accounts; `POST /api/admin/accounts/{personId}/sign-out-phones`, admin only) is the host's way to
   clear a kept person when their own phone can't: it does what Delete me does with no night kept (every device
   revoked, every signed-in night ended and its sockets released, the person and every recorded night removed,
   through the same `forgetPerson`), so no old
@@ -1050,8 +1055,8 @@ rules and `PeopleRepository` the rows.
 - **Nothing secret in logs.** The account code logs nothing, so no password, code or failed username (a password
   typed into the username field is the usual leak) reaches the log.
 - **The reset code** (proposal 30 v2, PR 5) is the recovery with no email. The host, on `/admin` → Accounts →
-  **Reset password**, gets a one-time code for a person with a login (`POST /api/host/people/reset-code
-  { personId }`, `people:reset`, host only; 404 unknown, 409 no login; `cache-control: no-store`).
+  **Reset password**, gets a one-time code for a person with a login (`POST /api/admin/accounts/{personId}/reset-code`,
+  admin only; 404 unknown, 409 no login; `cache-control: no-store`).
   - 8 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no 0/O, 1/I/L; about 39 bits), from `crypto.randomInt`,
     valid 15 minutes (`RESET_CODE_MS`). Only its HMAC-SHA-256 is stored, keyed by 32 random bytes that live only in
     core's memory, so a copy of the database can't brute-force a live code; a restart voids live codes, and the host
@@ -1069,9 +1074,9 @@ rules and `PeopleRepository` the rows.
 - **Deleting and merging accounts** (proposal 30 v2, PR 5b), on `/admin`, host only (`people:reset`; 403 otherwise):
   - `DELETE /api/admin/accounts/:personId` holds the delete for the library's Undo window (`PendingDeletes`, kept
     per app in `people/admin.ts`), then runs `forgetPerson`, as Reset phones does; `POST .../undo` cancels it inside
-    the window (409 after). An unknown id is 404. A delete still waiting when core stops is dropped, so nothing is
+    the window (`410 undo_expired` after). An unknown id is 404. A delete still waiting when core stops is dropped, so nothing is
     deleted.
-  - `POST /api/admin/accounts/merge { from, into }` moves `from`'s phones, nights (`singers.person_id`), history
+  - `POST /api/admin/accounts/{from}/merge { into }` moves `from`'s phones, nights (`singers.person_id`), history
     (`performances.person_id`) and saved songs onto `into`, in ONE transaction (`PeopleRepository.merge`), then
     deletes `from`. A song both saved keeps `into`'s row; `into`'s login wins, or takes `from`'s when it has none;
     the stricter night choice wins, so if either had opted out of kept nights, `into` ends up opted out. Refused
@@ -1745,20 +1750,21 @@ The four storage classes, the ref layout and the audio policy are in `docs/ARCHI
 ### Managing the library
 
 Proposal 33, PR 1 (#1164). The host manages the library from the Library tab; a guest's Library is
-unchanged and none of these routes answer a guest. Every write is `POST`, JSON only, and checks `can()`:
-rename and Keep need `media:edit`, delete and Undo need `media:delete`, sizes need `operator:read`. p9 sends
-each one, in every spelling, from a guest, a cookieless caller and another site.
+unchanged and none of these routes answer a guest. Every write is `POST` and JSON only. They live under
+`/api/admin/library/*` (D-03), so each needs an admin session (`401 not_joined` otherwise, from the hook and the
+handler), and a refusal is an `ApiError` carrying the old sentence in `detail.message` and any reason in
+`detail.reason`. p9 sends each one, in every spelling, from a guest, a cookieless caller and another site.
 
 | Route | Body | Does |
 | --- | --- | --- |
-| `GET /api/library/sizes` | | `LibrarySizes`: per ready song its bytes, plays and Keep, the total, the kept total and the cap. Also in the hook's host-only list. |
-| `POST /api/library/manage/rename` | `{ mediaId, title, artist }` | The host's name. Empty artist means none; 200 characters at most. |
-| `POST /api/library/manage/keep` | `{ mediaId, keep }` | `library.keep` in `meta/<id>.json`. |
-| `POST /api/library/manage/delete` | `{ mediaId }` | 409 `queued` while the song is playing or still to come tonight, 409 `kept` for a kept song. Otherwise the song leaves every screen at once and is deleted when the Undo window closes. |
-| `POST /api/library/manage/undo` | `{ mediaId }` | Cancels a pending delete; 409 once the window has closed. |
-| `POST /api/library/manage/bulk` | `{ action, mediaIds }` | PR 2. `keep`, `unkeep`, `delete`, `undo`, `remake` or `remake-lyrics` over 1 to 5,000 ids of at most 128 characters, song by song through the single-song paths, so a kept or queued song is refused exactly as above. `remake` is Make it again for the sound, one `stems-remake` per song (`requestRemake`), and answers `afterTurn`, how many wait for tonight's turn. `remake-lyrics` is one `align-remake` per song with a vocals stem (one without is skipped as `no-vocals`), and answers `swapLive`, how many are in tonight's queue and get their new lyrics swapped in between lines. Answers `{ done, skipped: [{ mediaId, reason }], libraryFile }`; a guest gets 403 before the body is read. |
-| `POST /api/library/manage/rescan` | | PR 5. Look for new files: the boot scan of `library/` again, rebuilding the search index, so a file copied in mid-party appears with no restart. Answers `{ files, added }` once the index is fresh; `added` counts files new since the last press, whichever scan indexed them. Every scan probes 4 files at a time and skips a file whose size and mtime have not changed since it was last read; a probe that throws fails the scan only after all 4 have stopped, and a file gone from the folder is forgotten. No `library/` folder counts as an empty library, so the first press after one appears counts its files. Needs `media:edit`. |
-| `POST /api/library/manage/remake` | `{ mediaId, what? }` | Make it again (PR 3): `what: 'sound'` (the default) queues a `stems-remake`, `'lyrics'` an `align-remake`; 409 for lyrics on a song with no vocals stem. `afterTurn` is true while a sound remake waits for the song's turn. |
+| `GET /api/admin/library/sizes` | | `LibrarySizes`: per ready song its bytes, plays and Keep, the total, the kept total and the cap. |
+| `POST /api/admin/library/rename` | `{ mediaId, title, artist }` | The host's name. Empty artist means none; 200 characters at most. |
+| `POST /api/admin/library/keep` | `{ mediaId, keep }` | `library.keep` in `meta/<id>.json`. |
+| `POST /api/admin/library/delete` | `{ mediaId }` | 409 `queued` while the song is playing or still to come tonight, 409 `kept` for a kept song. Otherwise the song leaves every screen at once and is deleted when the Undo window closes. |
+| `POST /api/admin/library/undo` | `{ mediaId }` | Cancels a pending delete; `410 undo_expired` once the window has closed. |
+| `POST /api/admin/library/bulk` | `{ action, mediaIds }` | PR 2. `keep`, `unkeep`, `delete`, `undo`, `remake` or `remake-lyrics` over 1 to 5,000 ids of at most 128 characters, song by song through the single-song paths, so a kept or queued song is refused exactly as above. `remake` is Make it again for the sound, one `stems-remake` per song (`requestRemake`), and answers `afterTurn`, how many wait for tonight's turn. `remake-lyrics` is one `align-remake` per song with a vocals stem (one without is skipped as `no-vocals`), and answers `swapLive`, how many are in tonight's queue and get their new lyrics swapped in between lines. Answers `{ done, skipped: [{ mediaId, reason }], libraryFile }`; a guest gets 403 before the body is read. |
+| `POST /api/admin/library/rescan` | | PR 5. Look for new files: the boot scan of `library/` again, rebuilding the search index, so a file copied in mid-party appears with no restart. Answers `{ files, added }` once the index is fresh; `added` counts files new since the last press, whichever scan indexed them. Every scan probes 4 files at a time and skips a file whose size and mtime have not changed since it was last read; a probe that throws fails the scan only after all 4 have stopped, and a file gone from the folder is forgotten. No `library/` folder counts as an empty library, so the first press after one appears counts its files. Needs `media:edit`. |
+| `POST /api/admin/library/remake` | `{ mediaId, what? }` | Make it again (PR 3): `what: 'sound'` (the default) queues a `stems-remake`, `'lyrics'` an `align-remake`; 409 for lyrics on a song with no vocals stem. `afterTurn` is true while a sound remake waits for the song's turn. |
 
 Rename, Keep, delete and remake act only on a ready song outside an Undo window (`librarySong`); anything else is 404.
 
@@ -1782,14 +1788,14 @@ Rename, Keep, delete and remake act only on a ready song outside an Undo window 
   A cap below the kept total leaves Encore over the cap.
 - **Delete with Undo, not a dialog.** `PendingDeletes` (`src/lib/server/media/library-manage.ts`) holds
   each delete for `DELETE_UNDO_MS` (10 s) plus 2 s, so an Undo tapped as the phone's toast closes still
-  lands, then runs the same `deleteSongNow` as `/api/delete-media`. Shutdown flushes pending deletes before
+  lands, then runs the same `deleteSongNow` as `/api/admin/library/delete-media`. Shutdown flushes pending deletes before
   the state flush. A library-folder song keeps its file in `library/`; the response says so and the toast
   repeats it. `/admin`'s two-step confirm is unchanged. A hard kill (SIGKILL, OOM) inside the window skips the
   flush, so the song stays, which is the safe way to fail.
 - **No one is cut off.** A song in tonight's queue is never deleted from here (`inTonightsQueue`); the sheet's
   Delete is locked, named "Delete, after tonight's turn". `requestDelete` reads Keep first, then checks the
   queue and starts the window with no await between them, so a turn added meanwhile is always seen.
-- **During the Undo window the song is offered nowhere.** `/api/library`, `/api/library/sizes` and
+- **During the Undo window the song is offered nowhere.** `/api/library`, `/api/admin/library/sizes` and
   `/api/search` (Sing's recent and popular lists included) leave it out, and the hub refuses an add of it as `unknown media` (`HubDeps.isDeleting`), so a
   phone says the song is gone.
 - **Every screen follows.** Scheduling a delete broadcasts `media:status` `canceled`, and Undo `ready`, so each
@@ -1830,7 +1836,7 @@ Rename, Keep, delete and remake act only on a ready song outside an Undo window 
     queued or playing. An auto-upgrade does not wait, so a song picked tonight can get the better stems before
     its first turn.
   - **Behind every pick**: at `NO_QUEUE_PRIORITY`. A second tap while one waits returns the same job.
-  - **A failed remake says so.** The room hears nothing (the song stays ready), so `GET /api/library/sizes`
+  - **A failed remake says so.** The room hears nothing (the song stays ready), so `GET /api/admin/library/sizes`
     carries `remakeFailed` while the song's latest remake has failed, and the song sheet shows it under Sound.
   - **An older worker** rejects a remake as an unknown action. The job goes to another connected worker that
     can serve it, and fails with "update the worker" only when none is left.
@@ -1861,15 +1867,14 @@ Rename, Keep, delete and remake act only on a ready song outside an Undo window 
 
 #### Same song
 
-PR 4 (`src/lib/server/media/same-song.ts`). All three routes need the host. Merge needs `media:delete` and the other
-two need `media:edit`. `GET /api/library/same-song` is also in the hook's host-only list, and p9 sends the two writes
-from a guest and from another site.
+PR 4 (`src/lib/server/media/same-song.ts`). All three routes need an admin session (D-03), and p9 sends the two
+writes from a guest and from another site.
 
 | Route | Body | Does |
 | --- | --- | --- |
-| `GET /api/library/same-song` | | `{ pairs: [[a, b], ...] }`, the ready songs that look like one song twice. |
-| `POST /api/library/manage/merge` | `{ keepId, dropId }` | `dropId` becomes `keepId` everywhere, then is deleted. Answers `{ moved }`, its queued turns moved. 409 `playing` while `dropId` is the song on now; 404 for one song, an unknown one or one in its Undo window. |
-| `POST /api/library/manage/different` | `{ mediaIds: [a, b] }` | "They're different": `library.notSame` in both songs' `meta/<id>.json`, so the pair is never offered again. |
+| `GET /api/admin/library/same-song` | | `{ pairs: [[a, b], ...] }`, the ready songs that look like one song twice. |
+| `POST /api/admin/library/merge` | `{ keepId, dropId }` | `dropId` becomes `keepId` everywhere, then is deleted. Answers `{ moved }`, its queued turns moved. 409 `playing` while `dropId` is the song on now; 404 for one song, an unknown one or one in its Undo window. |
+| `POST /api/admin/library/different` | `{ mediaIds: [a, b] }` | "They're different": `library.notSame` in both songs' `meta/<id>.json`, so the pair is never offered again. |
 
 - **A pair** (`likelyPairs`) has the same title after `songKey` (no case, accents, brackets, "feat." or video
   words such as Official and Karaoke), the same artist when both have one, and lengths within 5 s
