@@ -269,6 +269,21 @@ test('the < 30 s rule: a song with 2 min left stops at once', () => {
 	const { maya } = onStage(app, 80);
 	endNight(app as never, { singerId: maya.id }, () => {});
 	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: false, positionSec: 80 });
+	// An old phone's play or restart starts nothing while the night is ending.
+	handlePlayerCommand({ cmd: 'play' }, hub(app));
+	handlePlayerCommand({ cmd: 'restart', entryId: 'e-0' }, hub(app));
+	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: false, positionSec: 80 });
+});
+
+test('a song held after a failure stays held while the night is ending: the TV’s resume starts nothing', () => {
+	const { app } = installApp();
+	const { maya } = onStage(app, 10);
+	// Maya's song fails: Theo's is next, held under the TV's Skipped notice until the TV says resume.
+	handleTelemetry({ entryId: 'e-0', positionSec: 10, failed: true }, hub(app));
+	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-1', isPlaying: false });
+	endNight(app as never, { singerId: maya.id }, () => {});
+	handleTelemetry({ entryId: 'e-1', positionSec: 0, resume: true }, hub(app));
+	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-1', isPlaying: false });
 });
 
 test('a restart mid-window keeps the end: its timer is armed for what is left, and it closes then', () => {

@@ -164,6 +164,8 @@ const fallbackDue = new WeakSet<object>();
 function startHeld(deps: HubDeps, id: string): void {
 	const { state } = deps;
 	if (heldForNotice.get(state)?.id !== id || state.playback.currentEntryId !== id) return;
+	// The night is ending (D-23): the TV's resume after a failure, and the fallback, start nothing.
+	if (deps.stageHeld?.()) return;
 	heldForNotice.delete(state);
 	fallbackDue.delete(state);
 	state.setPlayback({ isPlaying: true });
@@ -303,6 +305,8 @@ export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOri
 		sendToOrigin?.({ type: 'player:locked', cmd: cmd.cmd });
 		return;
 	}
+	// The night is ending (D-23): an old phone's play or restart starts nothing; Undo is what plays the song on.
+	if ((cmd.cmd === 'play' || cmd.cmd === 'restart') && deps.stageHeld?.()) return;
 	// A person took the transport, so the notice's hold is no longer the server's to lift. Key, guide and background
 	// leave it: they change the song, not whether it plays.
 	if (cmd.cmd === 'play' || cmd.cmd === 'pause' || cmd.cmd === 'skip' || cmd.cmd === 'restart')
