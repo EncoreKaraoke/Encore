@@ -1,0 +1,121 @@
+import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
+import { coalesceMs } from '$lib/design/tokens';
+import { createCoalescer, MAX_FLOATS } from '$lib/party/coalesce';
+import type { Delta, Now, ReactionBurst, Turn } from '$lib/party/types';
+
+// ENC-ST-003 (AR-16, AR-17, QA-15): live deltas apply in batches at most every motion.coalesce; the moments that
+// can't wait apply at once.
+
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+
+function recorder() {
+	const batches: Delta[][] = [];
+	return { batches, c: createCoalescer(coalesceMs, (b) => batches.push(b)) };
+}
+
+const burst = (i: number): ReactionBurst => ({
+	kind: 'clap',
+	by: { singerId: `guest-${i}` },
+	at: new Date(i * 33).toISOString()
+});
+const turn = (id: string, status: Turn['status']) => ({ id, status }) as Turn;
+
+describe('batches (AR-16)', () => {
+	test(`30 reactions in 1 s: at most 4 applies, each with at most ${MAX_FLOATS} floats`, () => {
+		const { batches, c } = recorder();
+		const bursts: ReactionBurst[] = [];
+		for (let i = 0; i < 30; i++) {
+			bursts.push(burst(i));
+			c.push({ type: 'cheers', people: i + 1, cheering: [`guest-${i}`], recent: [...bursts] });
+			jest.advanceTimersByTime(33);
+		}
+		jest.runAllTimers();
+
+		expect(batches.length).toBeGreaterThan(0);
+		expect(batches.length).toBeLessThanOrEqual(4);
+		for (const b of batches) {
+			expect(b).toHaveLength(1);
+			const d = b[0]!;
+			if (d.type !== 'cheers') throw new Error(`expected cheers, got ${d.type}`);
+			expect(d.recent.length).toBeLessThanOrEqual(MAX_FLOATS);
+		}
+		const last = batches.at(-1)![0] as Extract<Delta, { type: 'cheers' }>;
+		expect(last.people).toBe(30);
+		// Bursts arrive oldest first, so the newest 8 are the last 8.
+		expect(last.recent).toEqual(bursts.slice(-MAX_FLOATS));
+	});
+
+	test('clear drops what is waiting, and nothing applies at the old flush time', () => {
+		const { batches, c } = recorder();
+		c.push({ type: 'turn.upsert', turn: turn('a', 'queued') });
+		c.clear();
+		jest.runAllTimers();
+		expect(batches).toHaveLength(0);
+		c.push({ type: 'tv.status', status: 'ok' });
+		jest.runAllTimers();
+		expect(batches).toEqual([[{ type: 'tv.status', status: 'ok' }]]);
+	});
+
+	test('nothing applies before the flush interval, then one batch', () => {
+		const { batches, c } = recorder();
+		c.push({ type: 'tv.status', status: 'reconnecting' });
+		jest.advanceTimersByTime(coalesceMs - 1);
+		expect(batches).toHaveLength(0);
+		jest.advanceTimersByTime(1);
+		expect(batches).toEqual([[{ type: 'tv.status', status: 'reconnecting' }]]);
+	});
+
+	test('deltas for the same thing merge, last write wins, in the order the newer ones arrived', () => {
+		const { batches, c } = recorder();
+		c.push({ type: 'turn.upsert', turn: turn('a', 'queued') });
+		c.push({ type: 'room.patch', patch: { lastCall: true } });
+		c.push({ type: 'line.order', ids: ['a', 'b'] });
+		c.push({ type: 'turn.upsert', turn: turn('a', 'preparing') });
+		c.push({ type: 'room.patch', patch: { cap: 12 } });
+		c.push({ type: 'turn.remove', id: 'b' });
+		jest.runAllTimers();
+
+		expect(batches).toEqual([
+			[
+				{ type: 'line.order', ids: ['a', 'b'] },
+				{ type: 'turn.upsert', turn: turn('a', 'preparing') },
+				{ type: 'room.patch', patch: { lastCall: true, cap: 12 } },
+				{ type: 'turn.remove', id: 'b' }
+			]
+		]);
+	});
+
+	test('an upsert then a remove of the same turn leaves only the remove', () => {
+		const { batches, c } = recorder();
+		c.push({ type: 'turn.upsert', turn: turn('a', 'queued') });
+		c.push({ type: 'turn.remove', id: 'a' });
+		jest.runAllTimers();
+		expect(batches).toEqual([[{ type: 'turn.remove', id: 'a' }]]);
+	});
+});
+
+describe('immediate deltas (AR-17)', () => {
+	const now = { turnId: 'a', state: 'playing' } as Now;
+	const IMMEDIATE: Delta[] = [
+		{ type: 'playback', now },
+		{ type: 'turn.you-up', turnId: 'a' },
+		{ type: 'room.removed-you', by: { singerId: 'alex' } },
+		{ type: 'room.ended', at: 't', undoUntil: 'u', by: { singerId: 'alex' } }
+	];
+
+	test.each(IMMEDIATE.map((d) => [d.type, d] as const))('%s applies in the same tick', (_, d) => {
+		const { batches, c } = recorder();
+		c.push(d);
+		expect(batches).toEqual([[d]]);
+	});
+
+	test('it flushes what was waiting first, so the order holds', () => {
+		const { batches, c } = recorder();
+		c.push({ type: 'turn.upsert', turn: turn('a', 'queued') });
+		c.push({ type: 'playback', now });
+		expect(batches).toEqual([[{ type: 'turn.upsert', turn: turn('a', 'queued') }], [{ type: 'playback', now }]]);
+		jest.runAllTimers();
+		expect(batches).toHaveLength(2);
+	});
+});

@@ -228,6 +228,7 @@ export type TvStatus = 'ok' | 'reconnecting' | 'none';
 export interface Cheers {
 	people: number;
 	cheering: string[];
+	/** The newest reaction bursts, oldest first, at most 8. */
 	recent: ReactionBurst[];
 }
 
