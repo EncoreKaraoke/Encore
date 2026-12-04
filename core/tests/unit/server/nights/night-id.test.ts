@@ -2,7 +2,9 @@
 // phone's offline queue scopes its ops by this: one id from the night's first snapshot on, a new one every night.
 import { expect, test } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
+import { nights } from '$lib/server/db/schema';
 import { NIGHT_GAP_MS, NightLog, type Turn } from '$lib/server/nights/repository';
+import { diffSnapshots } from '$lib/server/realtime/room-diff';
 import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
 import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
 import type { PlaybackState } from '$lib/contract';
@@ -41,24 +43,44 @@ test('a night keeps the id its first snapshot named, through its turns; the next
 	expect(log.nightOf('room-2', later)).not.toBe(second);
 });
 
-test('the snapshot carries it as room.nightId, beside the room id that never changes', () => {
-	const idle: PlaybackState = {
-		currentEntryId: null,
-		positionSec: 0,
-		isPlaying: false,
-		keyShift: 0,
-		background: null,
-		guideLevel: null
-	};
-	const sync: Sync = { type: 'queue:sync', rev: 1, entries: [], singers: [], media: [], online: [], away: [] };
-	const snap = buildRoomSnapshot(sync, idle, {
+test('asking for the night before its first turn writes no nights row', () => {
+	const db = migratedDb();
+	const log = new NightLog(db);
+	log.nightOf('room-1', T0);
+	log.nightOf('room-1', T0 + 60_000);
+	// An empty night would count in history and break a streak (streakAt), so only a recorded turn writes one.
+	expect(db.select().from(nights).all()).toEqual([]);
+	log.record(turn('e1', T0 + 60_000), log.take('e1'));
+	expect(db.select().from(nights).all()).toHaveLength(1);
+});
+
+const idle: PlaybackState = {
+	currentEntryId: null,
+	positionSec: 0,
+	isPlaying: false,
+	keyShift: 0,
+	background: null,
+	guideLevel: null
+};
+const sync: Sync = { type: 'queue:sync', rev: 1, entries: [], singers: [], media: [], online: [], away: [] };
+const snapshotOn = (nightId: string) =>
+	buildRoomSnapshot(sync, idle, {
 		roomId: 'room-1',
-		nightId: 'n-1',
+		nightId,
 		code: 'PINE42',
 		viewer: undefined,
 		tvStatus: 'none',
 		now: T0,
 		cheers: EMPTY_CHEERS
 	});
-	expect(snap.room).toMatchObject({ id: 'room-1', nightId: 'n-1' });
+
+test('the snapshot carries it as room.nightId, beside the room id that never changes', () => {
+	expect(snapshotOn('n-1').room).toMatchObject({ id: 'room-1', nightId: 'n-1' });
+});
+
+test('a new night reaches a socket already open as a room.patch with the new nightId, and nothing else', () => {
+	expect(diffSnapshots(snapshotOn('n-1'), snapshotOn('n-2'))).toEqual([
+		{ type: 'room.patch', patch: { nightId: 'n-2' } }
+	]);
+	expect(diffSnapshots(snapshotOn('n-1'), snapshotOn('n-1'))).toEqual([]);
 });
