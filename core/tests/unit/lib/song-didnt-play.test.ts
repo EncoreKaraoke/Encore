@@ -4,9 +4,10 @@
 import { expect, test } from 'bun:test';
 import { read } from '$test';
 import { didntPlayKey, didntPlayTurn } from '$lib/song-didnt-play';
-import type { QueueEntry } from '$lib/contract';
+import { legacyEntry, type LegacyEntry } from '$lib/ws/legacy-adapter';
 
-const e = (id: string, singerId: string, rotationSeq: number, over: Partial<QueueEntry> = {}): QueueEntry => ({
+// The old screens' shimmed rows (DL-BLD-38): a `picking` turn reads as a held `queued` one.
+const e = (id: string, singerId: string, rotationSeq: number, over: Partial<LegacyEntry> = {}): LegacyEntry => ({
 	id,
 	mediaId: 'm1',
 	singerId,
@@ -23,9 +24,14 @@ test('only my held turn gets the sheet; nobody else is told', () => {
 	expect(didntPlayTurn(entries, null, [])).toBeNull();
 	// Not held: nothing to say.
 	expect(didntPlayTurn([e('t', 'theo', 0)], 'theo', [])).toBeNull();
+	// What the server sends, `picking`, reaches it through the shim.
+	const picking = legacyEntry({ ...e('t', 'theo', 1), status: 'picking', retries: 1 });
+	expect(picking).toMatchObject({ status: 'queued', playFailed: true, playFailures: 1 });
+	expect(didntPlayTurn([picking], 'theo', [])?.id).toBe('t');
+	expect(legacyEntry(e('a', 'ana', 0))).toMatchObject({ status: 'queued', playFailed: false, playFailures: 0 });
 });
 
-test('closed stays closed for that failure, and a second failure of the song brings it back', () => {
+test('closed stays closed for that failure, and a failure after a Try again brings it back', () => {
 	const once = e('t', 'theo', 0, { playFailed: true, playFailures: 1 });
 	const seen = [didntPlayKey(once)];
 	expect(didntPlayTurn([once], 'theo', seen)).toBeNull();

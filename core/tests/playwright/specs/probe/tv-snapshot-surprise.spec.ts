@@ -83,7 +83,7 @@ test("a TV holding a guest's cookie shows that guest's surprise as the stub, not
 		.toBe(true);
 	const [onStage, secret] = media as [string, string];
 	const entry = (id: string, mediaId: string, surprise?: true) => ({
-		op: 'add',
+		op: 'line.add',
 		entry: { id, singerId: maya.id, mediaId, addedAt: Date.now(), status: 'queued', ...(surprise && { surprise }) }
 	});
 	phone.ws.send(command(entry('e-stage', onStage), 'op-stage'));

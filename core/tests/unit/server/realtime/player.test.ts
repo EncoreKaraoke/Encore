@@ -42,7 +42,7 @@ function harness() {
 
 test('play with nothing loaded starts the first playable entry', () => {
 	const { state, deps, published } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	expect(state.playback.currentEntryId).toBe('q1');
 	expect(state.playback.isPlaying).toBe(true);
@@ -53,7 +53,7 @@ test('play with nothing loaded starts the first playable entry', () => {
 
 test('pause toggles isPlaying false', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	handlePlayerCommand({ cmd: 'pause' }, deps);
 	expect(state.playback.isPlaying).toBe(false);
@@ -61,7 +61,7 @@ test('pause toggles isPlaying false', () => {
 
 test('seek sets clamped position', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	handlePlayerCommand({ cmd: 'seek', positionSec: 42, entryId: 'q1' }, deps);
 	expect(state.playback.positionSec).toBe(42);
@@ -72,7 +72,7 @@ test('seek sets clamped position', () => {
 // D-02: on someone else's song the transport is the `playback` room control, open unless the room's host locked it.
 test('a locked `playback` refuses seek and pause on someone else’s song; only the sender hears it', () => {
 	const { state, deps, published } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	const guest: HubDeps = { ...deps, actorSingerId: 'ana', roomGate: () => ({ ok: true }) };
 	handlePlayerCommand({ cmd: 'seek', positionSec: 20, entryId: 'q1' }, guest);
@@ -110,7 +110,7 @@ test('a NaN seek is ignored and leaves playback unchanged', () => {
 
 test('an Infinity seek is ignored and leaves playback unchanged', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	handlePlayerCommand({ cmd: 'seek', positionSec: 7, entryId: 'q1' }, deps);
 	expect(state.playback.positionSec).toBe(7);
@@ -132,8 +132,8 @@ test('setPlayback drops a non-finite numeric so no future caller can reintroduce
 
 test('skip marks current done and advances to next', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 'm2') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
 	handlePlayerCommand({ cmd: 'play' }, deps); // q1 playing
 	handlePlayerCommand({ cmd: 'skip', entryId: 'q1' }, deps); // -> q2
 	expect(state.playback.currentEntryId).toBe('q2');
@@ -144,7 +144,7 @@ test('skip marks current done and advances to next', () => {
 
 test('restart resets position', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	handlePlayerCommand({ cmd: 'seek', positionSec: 50, entryId: 'q1' }, deps);
 	handlePlayerCommand({ cmd: 'restart', entryId: 'q1' }, deps);
@@ -163,8 +163,8 @@ function queuePatches(published: ServerEvent[]) {
 
 test('THE BUG: skip broadcasts a queue:patch so the song leaves `queued` immediately', () => {
 	const { state, deps, published } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 'm2') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	published.length = 0;
 
@@ -180,8 +180,8 @@ test('THE BUG: skip broadcasts a queue:patch so the song leaves `queued` immedia
 
 test('the skip patch carries the authoritative rev and the media inline', () => {
 	const { state, deps, published } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 'm2') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	published.length = 0;
 
@@ -197,7 +197,7 @@ test('the skip patch carries the authoritative rev and the media inline', () => 
 
 test('play-from-idle also broadcasts the queue (the entry left `queued`)', () => {
 	const { state, deps, published } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	published.length = 0;
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	expect(
@@ -221,7 +221,7 @@ test('THE BUG: play in an idle room with nothing playable stays stopped, not (nu
 
 test('play still RESUMES a loaded-but-paused song (currentEntryId set) to isPlaying:true', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps); // q1 becomes current + playing
 	handlePlayerCommand({ cmd: 'pause' }, deps); // paused, currentEntryId still q1
 	expect(state.playback.currentEntryId).toBe('q1');
@@ -245,7 +245,7 @@ test('THE BUG: restart in an idle room with nothing loaded stays stopped, not (n
 
 test('restart still REWINDS a loaded song to (positionSec:0, isPlaying:true)', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps); // q1 becomes current + playing
 	handlePlayerCommand({ cmd: 'seek', positionSec: 30, entryId: 'q1' }, deps);
 	handlePlayerCommand({ cmd: 'restart', entryId: 'q1' }, deps);
@@ -256,7 +256,7 @@ test('restart still REWINDS a loaded song to (positionSec:0, isPlaying:true)', (
 
 test('pause/seek do NOT emit a queue:patch (nothing about the queue changed)', () => {
 	const { state, deps, published } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	published.length = 0;
 	handlePlayerCommand({ cmd: 'pause' }, deps);

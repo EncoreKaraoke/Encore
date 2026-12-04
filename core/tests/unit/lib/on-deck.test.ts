@@ -35,7 +35,7 @@ function pressNotYet(q: QueueEntry[], id: string, playable: (x: QueueEntry) => b
 	const queue = q.map((x, i) => ({ ...x, rotationSeq: i }));
 	const t = notYetTarget(queue, id, playable);
 	if (!t) return null;
-	const after = applyAndReseq(queue, { op: 'not-yet', id, toIdx: t.toIdx });
+	const after = applyAndReseq(queue, { op: 'line.let-others-first', id, toIdx: t.toIdx });
 	return { named: t.singerId, order: after.map((x) => x.id), next: after.find(playable)?.singerId };
 }
 
@@ -207,6 +207,6 @@ test('a cross-singer move-to-index keeps the moved entry`s key and guide (what t
 		...x,
 		rotationSeq: i
 	}));
-	const after = applyAndReseq(q, { op: 'move-to-index', id: 'ana2', toIdx: 0 });
+	const after = applyAndReseq(q, { op: 'line.move', id: 'ana2', toIdx: 0 });
 	expect(after.find((x) => x.id === 'theo1')).toMatchObject({ keyShift: -1, guideLevel: 0.3 });
 });

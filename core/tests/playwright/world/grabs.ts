@@ -68,7 +68,10 @@ export async function clearQueue(page: Page): Promise<void> {
 			await new Promise((r) => (ws.onopen = r));
 			for (const id of ids)
 				ws.send(
-					JSON.stringify({ type: 'queue:command', command: { clientOpId: `grabs-${id}`, op: { op: 'remove', id } } })
+					JSON.stringify({
+						type: 'queue:command',
+						command: { clientOpId: `grabs-${id}`, op: { op: 'line.remove', id } }
+					})
 				);
 		},
 		entries.filter((e) => e.status !== 'done').map((e) => e.id)

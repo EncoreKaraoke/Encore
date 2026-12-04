@@ -30,7 +30,7 @@ import { onDeckHeldNote } from '$lib/phrasing/turn-phrasing';
 import { nextPlayableEntryId, waitingTurns, type MakerVerdicts } from '$lib/readiness';
 import { activeScars, clearScar, recordScar } from '$lib/stores/process-scars';
 import { RECONNECT_BACKOFF_MS, WsClient } from '$lib/ws/client';
-import { legacyReact } from '$lib/ws/legacy-adapter';
+import { legacyReact, type LegacyEntry } from '$lib/ws/legacy-adapter';
 import { phoneZone } from '$lib/phone-zone';
 
 /** The channel this browser's tabs tell each other on when a join or a leave lands. */
@@ -118,7 +118,7 @@ export class RoomLink {
 	libraryFailed = false;
 	/** The optimistic queue. Undefined until a joined singer connects. */
 	queue: QueueStore | undefined;
-	entries: QueueEntry[] = [];
+	entries: LegacyEntry[] = []; // shim: legacy-adapter
 	/** What each row is still waiting on, republished on every store emit. */
 	pendingKind = new Map<string, 'add' | 'move'>();
 	/** Whether anything connected can make karaoke, and fetch a search result (`queue:sync`). True until the server

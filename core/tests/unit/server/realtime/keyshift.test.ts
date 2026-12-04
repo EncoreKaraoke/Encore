@@ -53,7 +53,7 @@ function harness() {
 
 test('key shifts a ready file song and broadcasts playback:state', () => {
 	const { state, deps, published } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm-file') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm-file') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	published.length = 0;
 
@@ -67,7 +67,7 @@ test('key shifts a ready file song and broadcasts playback:state', () => {
 
 test('key is clamped to ±MAX_KEY_SHIFT', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm-file') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm-file') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 
 	handlePlayerCommand({ cmd: 'key', semitones: 99, entryId: 'q1' }, deps);
@@ -78,7 +78,7 @@ test('key is clamped to ±MAX_KEY_SHIFT', () => {
 
 test('key is a no-op on a YouTube iframe song (cannot re-pitch)', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm-iframe') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm-iframe') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	handlePlayerCommand({ cmd: 'key', semitones: 4, entryId: 'q1' }, deps);
 	expect(state.playback.keyShift).toBe(0);
@@ -86,7 +86,7 @@ test('key is a no-op on a YouTube iframe song (cannot re-pitch)', () => {
 
 test('key is a no-op on a file song whose stems are not ready yet', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm-processing') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm-processing') });
 	// force it current even though not ready (held-slot edge)
 	state.setPlayback({ currentEntryId: 'q1' });
 	handlePlayerCommand({ cmd: 'key', semitones: 4, entryId: 'q1' }, deps);
@@ -95,8 +95,8 @@ test('key is a no-op on a file song whose stems are not ready yet', () => {
 
 test('keyShift resets to 0 when the song changes (skip)', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm-file') });
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 'm-iframe') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm-file') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm-iframe') });
 	handlePlayerCommand({ cmd: 'play' }, deps); // q1 (file)
 	handlePlayerCommand({ cmd: 'key', semitones: 5, entryId: 'q1' }, deps);
 	expect(state.playback.keyShift).toBe(5);

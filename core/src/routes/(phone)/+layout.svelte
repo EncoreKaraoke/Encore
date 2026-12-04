@@ -7,7 +7,6 @@
 	import { toast, whenToastNeeded } from '$lib/ui/toast';
 	import {
 		SINGER_COLORS,
-		canRetryPlay,
 		songDisplay,
 		effectiveGuideLevel,
 		hasGuidingTrack,
@@ -17,6 +16,7 @@
 		type QueueEntry
 	} from '$lib/contract';
 	import { nextPlayableEntryId, waitingTurns } from '$lib/readiness';
+	import { legacyCanRetry as canRetryPlay } from '$lib/ws/legacy-adapter'; // shim: legacy-adapter
 	import { processStageLabel, stuckTurnsLines } from '$lib/phrasing/process-phrasing';
 	import { room } from '$lib/stores/room';
 	import type { RoomStatus } from '$lib/stores/room';

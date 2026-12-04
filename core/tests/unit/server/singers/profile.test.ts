@@ -156,9 +156,9 @@ test('leaving un-queues their songs and forgets them immediately', () => {
 	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
 	const maya = doJoin(app, { displayName: 'Maya', color: SINGER_COLORS[1] }).singer;
 	app.presence.connect(dana.id);
-	app.state.applyQueueOp({ op: 'add', entry: entry('d1', dana.id) });
-	app.state.applyQueueOp({ op: 'add', entry: entry('d2', dana.id) });
-	app.state.applyQueueOp({ op: 'add', entry: entry('m1', maya.id) });
+	app.state.applyQueueOp({ op: 'line.add', entry: entry('d1', dana.id) });
+	app.state.applyQueueOp({ op: 'line.add', entry: entry('d2', dana.id) });
+	app.state.applyQueueOp({ op: 'line.add', entry: entry('m1', maya.id) });
 	published.length = 0;
 
 	const res = doLeave(app, dana.id);
@@ -172,8 +172,8 @@ test('leaving un-queues their songs and forgets them immediately', () => {
 test('the song on screen is left alone — leaving does not yank the video', () => {
 	const { app } = appHarness();
 	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
-	app.state.applyQueueOp({ op: 'add', entry: entry('playing-now', dana.id, 'playing') });
-	app.state.applyQueueOp({ op: 'add', entry: entry('later', dana.id) });
+	app.state.applyQueueOp({ op: 'line.add', entry: entry('playing-now', dana.id, 'playing') });
+	app.state.applyQueueOp({ op: 'line.add', entry: entry('later', dana.id) });
 
 	const res = doLeave(app, dana.id);
 	expect(res.removed).toEqual(['later']);
@@ -204,9 +204,9 @@ test('leaving releases the name at once, without waiting out the grace window', 
 test('removableOnLeave is what the confirm counts, and it excludes the playing entry', () => {
 	const { app } = appHarness();
 	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
-	app.state.applyQueueOp({ op: 'add', entry: entry('p', dana.id, 'playing') });
-	app.state.applyQueueOp({ op: 'add', entry: entry('q1', dana.id) });
-	app.state.applyQueueOp({ op: 'add', entry: entry('q2', dana.id) });
+	app.state.applyQueueOp({ op: 'line.add', entry: entry('p', dana.id, 'playing') });
+	app.state.applyQueueOp({ op: 'line.add', entry: entry('q1', dana.id) });
+	app.state.applyQueueOp({ op: 'line.add', entry: entry('q2', dana.id) });
 	expect(
 		removableOnLeave(app, dana.id)
 			.map((e) => e.id)

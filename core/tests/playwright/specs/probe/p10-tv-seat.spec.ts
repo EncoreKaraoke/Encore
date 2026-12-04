@@ -116,7 +116,7 @@ test('with the real TV holding the seat, no other /tv can end the song or move t
 				type: 'queue:command',
 				command: {
 					clientOpId: `op-${id}`,
-					op: { op: 'add', entry: { id, singerId, mediaId, addedAt: Date.now(), status: 'queued' } }
+					op: { op: 'line.add', entry: { id, singerId, mediaId, addedAt: Date.now(), status: 'queued' } }
 				}
 			})
 		);

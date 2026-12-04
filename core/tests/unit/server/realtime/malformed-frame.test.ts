@@ -1,6 +1,6 @@
 // One malformed WebSocket frame must never end a party.
 //
-// HOW THIS WAS FOUND: driving the real server. A frame of `{"type":"queue:command", op:"add", ...}` —
+// HOW THIS WAS FOUND: driving the real server. A frame of `{"type":"queue:command", op:"line.add", ...}` —
 // the fields at the top level instead of nested under `command` — meant `evt.command` was undefined,
 // `handleQueueCommand` read `cmd.clientOpId` off it, and the process exited with
 // "TypeError: undefined is not an object". The room dies, mid-song, for every singer.
@@ -45,12 +45,12 @@ const JUNK = [
 	null,
 	0,
 	'',
-	'add',
+	'line.add',
 	[],
 	{},
 	{ clientOpId: 'c1' },
-	{ op: { op: 'add' } },
-	{ clientOpId: 'c1', op: 'add' }
+	{ op: { op: 'line.add' } },
+	{ clientOpId: 'c1', op: 'line.add' }
 ];
 
 test('no malformed queue frame can throw out of handleQueueCommand', () => {
@@ -66,7 +66,7 @@ test('validateCommand REJECTS a malformed envelope instead of assuming one', () 
 	expect(validateCommand({} as never, d)).toBe('missing clientOpId');
 	expect(validateCommand({ clientOpId: 'c1' } as never, d)).toBe('malformed op');
 	// THE ACTUAL FRAME THAT KILLED THE SERVER: op present but a string, not an object.
-	expect(validateCommand({ clientOpId: 'c1', op: 'add' } as never, d)).toBe('malformed op');
+	expect(validateCommand({ clientOpId: 'c1', op: 'line.add' } as never, d)).toBe('malformed op');
 });
 
 test('an unknown op is rejected rather than falling through as valid', () => {
@@ -76,7 +76,7 @@ test('an unknown op is rejected rather than falling through as valid', () => {
 
 test('a rejection still reaches the sender when there IS a clientOpId to correlate', () => {
 	const sent: unknown[] = [];
-	handleQueueCommand({ clientOpId: 'c1', op: { op: 'add', entry: { id: 'e1' } } } as never, deps(), (e) =>
+	handleQueueCommand({ clientOpId: 'c1', op: { op: 'line.add', entry: { id: 'e1' } } } as never, deps(), (e) =>
 		sent.push(e)
 	);
 	expect(sent).toHaveLength(1);
@@ -85,7 +85,7 @@ test('a rejection still reaches the sender when there IS a clientOpId to correla
 
 test('a frame with no clientOpId is dropped silently — there is nothing to correlate a reject to', () => {
 	const sent: unknown[] = [];
-	handleQueueCommand({ op: { op: 'add', entry: { id: 'e1' } } } as never, deps(), (e) => sent.push(e));
+	handleQueueCommand({ op: { op: 'line.add', entry: { id: 'e1' } } } as never, deps(), (e) => sent.push(e));
 	expect(sent).toHaveLength(0);
 });
 

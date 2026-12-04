@@ -106,6 +106,15 @@ test("ENC-API-030 AC3: a react op with an unknown kind (today's `sparkles`) is r
 	expect(clap).toEqual([{ t: 'reject', opId: 'op-3', code: 'not_joined' }]);
 });
 
+test('ENC-API-020: a line cmd reaches the hub (a spectator is not_joined); an op still on the shortcut is bad_request', async () => {
+	const remove = await hello({ t: 'cmd', opId: 'op-4', op: { op: 'line.remove', turnId: 't1' } });
+	expect(remove).toEqual([{ t: 'reject', opId: 'op-4', code: 'not_joined' }]);
+	const stepOut = { op: 'line.step-out' };
+	expect(await hello({ t: 'cmd', opId: 'op-5', op: stepOut })).toEqual([
+		{ t: 'reject', opId: 'op-5', code: 'bad_request' }
+	]);
+});
+
 test('the old `room:react` frame is gone: it changes nothing and gets no answer', async () => {
 	expect(await hello({ type: 'room:react', kind: 'clap' })).toEqual([]);
 });

@@ -22,9 +22,9 @@ const TEST_ROOM = 'test-room';
 test('mutations bump rev monotonically', () => {
 	const s = new AuthoritativeState();
 	expect(s.rev).toBe(0);
-	s.applyQueueOp({ op: 'add', entry: entry('a', 1) });
+	s.applyQueueOp({ op: 'line.add', entry: entry('a', 1) });
 	expect(s.rev).toBe(1);
-	s.applyQueueOp({ op: 'add', entry: entry('b', 2) });
+	s.applyQueueOp({ op: 'line.add', entry: entry('b', 2) });
 	expect(s.rev).toBe(2);
 	s.setPlayback({ isPlaying: true });
 	expect(s.rev).toBe(3);
@@ -35,9 +35,9 @@ test('server re-assigns fair rotationSeq on every mutation (round-robin)', () =>
 	const a1 = entry('a', 1),
 		a2 = entry('a', 2),
 		b1 = entry('b', 3);
-	s.applyQueueOp({ op: 'add', entry: a1 });
-	s.applyQueueOp({ op: 'add', entry: a2 });
-	s.applyQueueOp({ op: 'add', entry: b1 });
+	s.applyQueueOp({ op: 'line.add', entry: a1 });
+	s.applyQueueOp({ op: 'line.add', entry: a2 });
+	s.applyQueueOp({ op: 'line.add', entry: b1 });
 	// Fair order a1,b1,a2 gives seqs 0,1,2 — NOT insertion order a1,a2,b1.
 	const ids = s.entries.map((e) => e.id);
 	expect(ids).toEqual([a1.id, b1.id, a2.id]);
@@ -46,7 +46,7 @@ test('server re-assigns fair rotationSeq on every mutation (round-robin)', () =>
 
 test('entries getter returns a defensive copy (caller cannot mutate authoritative state)', () => {
 	const s = new AuthoritativeState();
-	s.applyQueueOp({ op: 'add', entry: entry('a', 1) });
+	s.applyQueueOp({ op: 'line.add', entry: entry('a', 1) });
 	const leaked = s.entries; // a defensive copy
 	leaked[0]!.status = 'done';
 	expect(s.entries[0]!.status).toBe('queued'); // authoritative state unchanged
@@ -56,8 +56,8 @@ test('write-behind: flushNow persists; reload-from-db equals in-memory', () => {
 	const db = migratedDb();
 	const s = new AuthoritativeState(sqlitePersistence(db, TEST_ROOM), 10_000); // long delay; we force flush
 
-	s.applyQueueOp({ op: 'add', entry: entry('a', 1) });
-	s.applyQueueOp({ op: 'add', entry: entry('b', 2) });
+	s.applyQueueOp({ op: 'line.add', entry: entry('a', 1) });
+	s.applyQueueOp({ op: 'line.add', entry: entry('b', 2) });
 	s.setPlayback({ currentEntryId: s.entries[0]!.id, isPlaying: true });
 	s.flushNow();
 
@@ -79,8 +79,8 @@ test('write-behind: the UPDATE arm round-trips ALL playback fields on a SECOND f
 	const db = migratedDb();
 	const s = new AuthoritativeState(sqlitePersistence(db, TEST_ROOM), 10_000);
 
-	s.applyQueueOp({ op: 'add', entry: entry('a', 1) });
-	s.applyQueueOp({ op: 'add', entry: entry('b', 2) });
+	s.applyQueueOp({ op: 'line.add', entry: entry('a', 1) });
+	s.applyQueueOp({ op: 'line.add', entry: entry('b', 2) });
 
 	// First flush is the INSERT arm, seeded with default-ish playback so the second flush is genuinely a
 	// CHANGE the update arm has to carry rather than a no-op that passes either way.
@@ -119,7 +119,7 @@ test('write-behind: the UPDATE arm round-trips ALL playback fields on a SECOND f
 test('debounced flush coalesces a burst into persisted state', async () => {
 	const db = migratedDb();
 	const s = new AuthoritativeState(sqlitePersistence(db, TEST_ROOM), 20);
-	for (let i = 1; i <= 5; i++) s.applyQueueOp({ op: 'add', entry: entry('a', i) });
+	for (let i = 1; i <= 5; i++) s.applyQueueOp({ op: 'line.add', entry: entry('a', i) });
 	await new Promise((r) => setTimeout(r, 60)); // let the debounce fire
 	const { entries } = hydrate(db, TEST_ROOM);
 	expect(entries).toHaveLength(5);
@@ -179,7 +179,7 @@ test('flushNow() resets the failure count after a good write, so the next failur
 
 test('setPosition does NOT bump rev (Finding #1 — no resync storm from ontimeupdate)', () => {
 	const s = new AuthoritativeState();
-	s.applyQueueOp({ op: 'add', entry: entry('a', 1) }); // rev -> 1
+	s.applyQueueOp({ op: 'line.add', entry: entry('a', 1) }); // rev -> 1
 	const revBefore = s.rev;
 	s.setPosition(12.7);
 	s.setPosition(13.9);
@@ -234,8 +234,8 @@ test('applyQueueOp prunes terminal entries from the authoritative queue (Finding
 	const s = new AuthoritativeState();
 	const a: QueueEntry = { id: 'a', mediaId: 'm-a', singerId: 's1', status: 'queued', rotationSeq: -1, addedAt: 1 };
 	const b: QueueEntry = { id: 'b', mediaId: 'm-b', singerId: 's1', status: 'queued', rotationSeq: -1, addedAt: 2 };
-	s.applyQueueOp({ op: 'add', entry: a });
-	s.applyQueueOp({ op: 'add', entry: b });
+	s.applyQueueOp({ op: 'line.add', entry: a });
+	s.applyQueueOp({ op: 'line.add', entry: b });
 	s.applyQueueOp({ op: 'status', id: 'a', status: 'done' });
 	expect(s.entries.find((e) => e.id === 'a')).toBeUndefined(); // pruned, not lingering
 	expect(s.entries.map((e) => e.id)).toEqual(['b']);

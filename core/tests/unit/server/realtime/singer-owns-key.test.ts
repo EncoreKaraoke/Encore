@@ -39,8 +39,8 @@ function room(actor: string | undefined) {
 		mediaById: new Map(['m1', 'm2'].map((id) => [id, media(id)])),
 		actorSingerId: actor
 	};
-	state.applyQueueOp({ op: 'add', entry: entry('maya-song', 'm1', 'maya') });
-	state.applyQueueOp({ op: 'add', entry: entry('theo-song', 'm2', 'theo') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('maya-song', 'm1', 'maya') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('theo-song', 'm2', 'theo') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	published.length = 0;
 	const send = (e: ServerEvent) => toOrigin.push(e);

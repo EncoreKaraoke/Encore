@@ -1,4 +1,4 @@
-// "Pick another, keep your spot": `replace-media` swaps a turn's song and keeps its PLACE, so the singer whose song
+// "Pick another, keep your spot": `line.swap` swaps a turn's song and keeps its PLACE, so the singer whose song
 // could not be made keeps the spot the held-slot rule kept for them — but not the dead song's PREFS, which belong to
 // that song. One reducer (`applyAndReseq` → `applyOp`) serves the phone's optimistic copy and the server, so
 // asserting the server's result asserts the prediction too.
@@ -44,8 +44,7 @@ function harness() {
 }
 
 const cmd = (op: ClientCommand['op']): ClientCommand => ({ clientOpId: 'c1', op });
-const replace = (keyShift = 0) =>
-	cmd({ op: 'replace-media', id: 'maya1', mediaId: 'fresh', keyShift }) as ClientCommand;
+const replace = (keyShift = 0) => cmd({ op: 'line.swap', id: 'maya1', mediaId: 'fresh', keyShift }) as ClientCommand;
 
 test('the turn keeps its id, its place, its stamp and its spent Not yet; the song changes', () => {
 	const { state, deps } = harness();
@@ -84,17 +83,17 @@ test('the old song loses its claim and the new one gains it, as a remove and an 
 
 test('an unknown song, a bad key or a turn that is not waiting is refused, so the phone rolls back', () => {
 	const { state, deps } = harness();
-	expect(validateCommand(cmd({ op: 'replace-media', id: 'maya1', mediaId: 'nope', keyShift: 0 }), deps)).toBe(
+	expect(validateCommand(cmd({ op: 'line.swap', id: 'maya1', mediaId: 'nope', keyShift: 0 }), deps)).toBe(
 		'unknown media: nope'
 	);
-	expect(validateCommand(cmd({ op: 'replace-media', id: 'ghost', mediaId: 'fresh', keyShift: 0 }), deps)).toBe(
+	expect(validateCommand(cmd({ op: 'line.swap', id: 'ghost', mediaId: 'fresh', keyShift: 0 }), deps)).toBe(
 		'unknown entry: ghost'
 	);
 	expect(validateCommand(replace(99), deps)).toBe('invalid keyShift: 99');
 	// Absent would read as "keep the dead song's key" on apply, so it is refused rather than defaulted.
-	expect(
-		validateCommand(cmd({ op: 'replace-media', id: 'maya1', mediaId: 'fresh' } as ClientCommand['op']), deps)
-	).toBe('missing keyShift');
+	expect(validateCommand(cmd({ op: 'line.swap', id: 'maya1', mediaId: 'fresh' } as ClientCommand['op']), deps)).toBe(
+		'missing keyShift'
+	);
 	state.applyQueueOp({ op: 'status', id: 'maya1', status: 'playing' });
 	expect(validateCommand(replace(), deps)).toBe('only a waiting turn can change song');
 });
@@ -102,7 +101,7 @@ test('an unknown song, a bad key or a turn that is not waiting is refused, so th
 test("the new song's guide rides on the swap (Your songs); a bad one, or one on someone else's turn, is refused", () => {
 	const { state, deps } = harness();
 	const withGuide = (guideLevel: unknown) =>
-		cmd({ op: 'replace-media', id: 'maya1', mediaId: 'fresh', keyShift: -1, guideLevel } as ClientCommand['op']);
+		cmd({ op: 'line.swap', id: 'maya1', mediaId: 'fresh', keyShift: -1, guideLevel } as ClientCommand['op']);
 	expect(validateCommand(withGuide(2), deps)).toBe('invalid guideLevel: 2');
 	expect(validateCommand(withGuide('0.3'), deps)).toBe('invalid guideLevel: 0.3');
 	expect(validateCommand(withGuide(0.3), { ...deps, actorSingerId: 'theo' })).toBe(
@@ -119,13 +118,13 @@ test("the new song's guide rides on the swap (Your songs); a bad one, or one on 
 test("swapping someone else's song asks for what removing it asks for", () => {
 	// A source pin: both are the `line` room control (D-02), so a locked line refuses a swap exactly as a remove.
 	const hub = readFileSync(at('src/lib/server/realtime/hub.ts'), 'utf8');
-	expect(hub).toContain("remove: 'line',");
-	expect(hub).toContain("'replace-media': 'line'");
+	expect(hub).toContain("'line.remove': { others: 'line' },");
+	expect(hub).toContain("'line.swap': { others: 'line' }");
 });
 
 test('the shared reducer itself never swaps the song under a PLAYING turn', () => {
 	// The guard both sides run, not only the server's refusal: the TV is decoding the playing song's media.
 	const playing = entry('maya1', 'maya', 'dead', 1, { status: 'playing', keyShift: -2 });
-	const [after] = applyOp([playing], { op: 'replace-media', id: 'maya1', mediaId: 'fresh', keyShift: 0 });
+	const [after] = applyOp([playing], { op: 'line.swap', id: 'maya1', mediaId: 'fresh', keyShift: 0 });
 	expect(after).toEqual(playing);
 });

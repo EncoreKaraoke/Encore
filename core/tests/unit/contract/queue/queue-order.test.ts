@@ -25,7 +25,7 @@ const e = (id: string, singerId: string, addedAt: number, rotationSeq = addedAt)
 const ids = (entries: QueueEntry[]) => entries.map((x) => x.id);
 /** Build a stored list by ADDING each entry through the reducer — the only way a position is set. */
 const build = (adds: QueueEntry[], order?: QueueOrderId, lastSungAt?: ReadonlyMap<string, number>) =>
-	adds.reduce<QueueEntry[]>((q, entry) => applyAndReseq(q, { op: 'add', entry }, { order, lastSungAt }), []);
+	adds.reduce<QueueEntry[]>((q, entry) => applyAndReseq(q, { op: 'line.add', entry }, { order, lastSungAt }), []);
 
 // ── the registry itself ─────────────────────────────────────────────────────
 test('every policy has a label, a note and its own order noun', () => {
@@ -145,7 +145,7 @@ test('a move is DURABLE: a later add does not undo it, under every policy', () =
 		const movedOrder = ids(q.filter((x) => x.singerId === 'a'));
 		expect(movedOrder).toEqual(['a2', 'a1']);
 		// somebody else adds — the drag must still hold
-		q = applyAndReseq(q, { op: 'add', entry: e('z1', 'z', 9) }, { order: p.id });
+		q = applyAndReseq(q, { op: 'line.add', entry: e('z1', 'z', 9) }, { order: p.id });
 		expect(ids(q.filter((x) => x.singerId === 'a'))).toEqual(['a2', 'a1']);
 	}
 });
@@ -154,8 +154,8 @@ test('positions stay contiguous and 0-based after any op, under every policy', (
 	for (const p of QUEUE_ORDERS) {
 		let q = build([e('a1', 'a', 1), e('b1', 'b', 2), e('a2', 'a', 3)], p.id);
 		q = applyAndReseq(q, { op: 'move', id: 'a2', toSeq: 0 }, { order: p.id });
-		q = applyAndReseq(q, { op: 'add', entry: e('c1', 'c', 4) }, { order: p.id });
-		q = applyAndReseq(q, { op: 'remove', id: 'b1' }, { order: p.id });
+		q = applyAndReseq(q, { op: 'line.add', entry: e('c1', 'c', 4) }, { order: p.id });
+		q = applyAndReseq(q, { op: 'line.remove', id: 'b1' }, { order: p.id });
 		expect(q.map((x) => x.rotationSeq)).toEqual(q.map((_, i) => i));
 		// and the stored order IS what the list reports — no hidden re-sort
 		expect(ids(storedOrder(q))).toEqual(ids(q));

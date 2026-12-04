@@ -37,7 +37,10 @@ const media = (id: string): Media => ({
 let _s = 0;
 const addCmd = (id: string, mediaId: string, singerId = 's1'): ClientCommand => ({
 	clientOpId: 'op-' + id,
-	op: { op: 'add', entry: { id, mediaId, singerId, status: 'queued', rotationSeq: -1, addedAt: ++_s } as QueueEntry }
+	op: {
+		op: 'line.add',
+		entry: { id, mediaId, singerId, status: 'queued', rotationSeq: -1, addedAt: ++_s } as QueueEntry
+	}
 });
 
 const worker = (id: string, slotsFree: number): WorkerSession => ({

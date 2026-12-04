@@ -2,7 +2,7 @@
 // Theo presses the **Everyone** chip on his own row: his row reads "Everyone" with the room's gold dot, Maya's reads
 // "Everyone · from Theo" with no toggle (it is not hers), and the server holds the label. Pressing it again takes it
 // back. Then what owner-only means, by hand on Maya's own socket: she is refused on Theo's song, signed in as the
-// admin too (D-02); and nobody may flip the song on stage. The turn never moves.
+// admin too (D-02), and the host gets no extra right (DL-OWN-05); and nobody may flip the song on stage. The turn never moves.
 // See docs/FRONTEND.md § Everyone's up and docs/SERVER.md § The for-room op.
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
@@ -61,13 +61,13 @@ async function tap(page: Page) {
 		wire.send(
 			JSON.stringify({
 				type: 'queue:command',
-				command: { clientOpId: `probe-${Date.now()}-${++n}`, op: { op: 'for-room', id, on } }
+				command: { clientOpId: `probe-${Date.now()}-${++n}`, op: { op: 'turn.for-room', id, on } }
 			})
 		);
 	return { wire, forRoom };
 }
 
-test('Theo makes his song everyone’s and takes it back; a guest cannot, the host can, and the stage is off limits', async ({
+test('Theo makes his song everyone’s and takes it back; a guest cannot, nor the host (DL-OWN-05), and the stage is off limits', async ({
 	world
 }) => {
 	test.setTimeout(4 * 60_000);
@@ -142,7 +142,7 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, the ho
 
 		// OWNER-ONLY, part 1: Maya, by hand on her own socket (an old tab, or a curious one). Refused.
 		mayaSocket.forRoom(theos.id, true);
-		await expect.poll(() => mayaSocket.wire.rejects).toEqual(['only the singer can change this']);
+		await expect.poll(() => mayaSocket.wire.rejects).toEqual(['only the singer can change this entry']);
 		expect(await flag()).toBe(false);
 
 		// Part 2: an admin session is no bypass (D-02, API-07): signed in as the admin, she is refused all the same.
@@ -152,7 +152,7 @@ test('Theo makes his song everyone’s and takes it back; a guest cannot, the ho
 		const before2 = mayaSocket.wire.rejects.length;
 		mayaSocket.forRoom(theos.id, true);
 		await expect.poll(() => mayaSocket.wire.rejects.length).toBeGreaterThan(before2);
-		expect(mayaSocket.wire.rejects.at(-1)).toBe('only the singer can change this');
+		expect(mayaSocket.wire.rejects.at(-1)).toBe('only the singer can change this entry');
 		expect(await flag()).toBe(false);
 		await expect(mayaRow.locator(TOGGLE)).toHaveCount(0);
 

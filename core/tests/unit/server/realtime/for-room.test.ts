@@ -1,4 +1,4 @@
-// "Everyone's up" (proposal 41, PR 1): the `for-room` label. Who may set it (the owner alone, D-04), on
+// "Everyone's up" (proposal 41, PR 1): the `turn.for-room` label. Who may set it (the owner alone, D-04), on
 // what (a waiting song, never the one playing), that it is absolute, that an add can neither mint nor clear it, that it
 // survives a reboot, and that it is ONLY a label: the rotation is identical with and without it, under every order.
 import { test, expect } from 'bun:test';
@@ -59,7 +59,7 @@ function harness(entries: QueueEntry[], actorSingerId = 'theo') {
 
 let _op = 0;
 const cmd = (op: QueueOp): ClientCommand => ({ clientOpId: `c${++_op}`, op });
-const forRoom = (id: string, on: boolean): QueueOp => ({ op: 'for-room', id, on });
+const forRoom = (id: string, on: boolean): QueueOp => ({ op: 'turn.for-room', id, on });
 const flagOf = (state: AuthoritativeState, id: string) => state.entries.find((e) => e.id === id)?.forRoom;
 
 // ---- who, and on what ------------------------------------------------------------------------------------------
@@ -81,11 +81,11 @@ test('absolute: a second `on: true` (a resend under a new id) leaves it on rathe
 
 test('another guest cannot mark or unmark someone else’s song', () => {
 	const { state, deps } = harness([entry('a', 'theo'), entry('b', 'maya', { forRoom: true })], 'maya');
-	expect(validateCommand(cmd(forRoom('a', true)), deps)).toBe('only the singer can change this');
+	expect(validateCommand(cmd(forRoom('a', true)), deps)).toBe('only the singer can change this entry');
 	expect(flagOf(state, 'a')).toBeUndefined();
 	// Nor take the room's song back from Theo when Theo marked it.
 	const theo = harness([entry('a', 'theo', { forRoom: true })], 'maya');
-	expect(validateCommand(cmd(forRoom('a', false)), theo.deps)).toBe('only the singer can change this');
+	expect(validateCommand(cmd(forRoom('a', false)), theo.deps)).toBe('only the singer can change this entry');
 	// Their own song is still theirs.
 	expect(validateCommand(cmd(forRoom('b', false)), deps)).toBeNull();
 });
@@ -93,7 +93,7 @@ test('another guest cannot mark or unmark someone else’s song', () => {
 test('the room’s host gets no extra right: someone else’s song stays theirs (03 D-04, DL-OWN-05)', () => {
 	const { deps } = harness([entry('a', 'theo')], 'ana');
 	deps.roomGate = () => ({ ok: true });
-	expect(validateCommand(cmd(forRoom('a', true)), deps)).toBe('only the singer can change this');
+	expect(validateCommand(cmd(forRoom('a', true)), deps)).toBe('only the singer can change this entry');
 });
 
 test('never the playing song', () => {
@@ -114,7 +114,7 @@ test('the reducer itself leaves a playing entry alone, so a client cannot predic
 test('shape: unknown entry, a non-boolean `on`, and no joined singer are refused', () => {
 	const { deps } = harness([entry('a', 'theo')]);
 	expect(validateCommand(cmd(forRoom('ghost', true)), deps)).toBe('unknown entry: ghost');
-	const truthy = { op: 'for-room', id: 'a', on: 'yes' } as unknown as QueueOp;
+	const truthy = { op: 'turn.for-room', id: 'a', on: 'yes' } as unknown as QueueOp;
 	expect(validateCommand(cmd(truthy), deps)).toBe('invalid on: yes');
 	expect(validateCommand(cmd(forRoom('a', true)), { ...deps, actorSingerId: undefined })).toBe('join the room first');
 });
@@ -124,12 +124,12 @@ test('shape: unknown entry, a non-boolean `on`, and no joined singer are refused
 test('an add cannot mint the label, and a re-sent add (the optimistic echo) cannot clear it', () => {
 	const { state, deps } = harness([]);
 	const minted = { ...entry('a', 'theo'), forRoom: true };
-	expect(handleQueueCommand(cmd({ op: 'add', entry: minted }), deps)).not.toBeNull();
+	expect(handleQueueCommand(cmd({ op: 'line.add', entry: minted }), deps)).not.toBeNull();
 	expect(flagOf(state, 'a')).toBeUndefined();
 	handleQueueCommand(cmd(forRoom('a', true)), deps);
 	// An older phone's add carries no `forRoom` at all: the server keeps its own value.
 	const { forRoom: _drop, ...echo } = state.entries.find((e) => e.id === 'a')!;
-	expect(handleQueueCommand(cmd({ op: 'add', entry: echo as QueueEntry }), deps)).not.toBeNull();
+	expect(handleQueueCommand(cmd({ op: 'line.add', entry: echo as QueueEntry }), deps)).not.toBeNull();
 	expect(flagOf(state, 'a')).toBe(true);
 });
 
@@ -177,7 +177,7 @@ function night(order: QueueOrderId, flip: boolean) {
 	const add = (id: string, singer: string) => {
 		handleQueueCommand(
 			cmd({
-				op: 'add',
+				op: 'line.add',
 				entry: { id, mediaId: 'm1', singerId: singer, status: 'queued', rotationSeq: 0, addedAt: ++t }
 			}),
 			as(singer)
@@ -227,7 +227,7 @@ test('the store flips the row this frame, sends the absolute op, and rolls back 
 	store.onServerEvent({ type: 'queue:sync', rev: 1, entries: [entry('a', 'theo')], media: [] });
 	store.setForRoom('a', true);
 	expect(store.entries[0]?.forRoom).toBe(true);
-	expect(sent.at(-1)?.op).toEqual({ op: 'for-room', id: 'a', on: true });
+	expect(sent.at(-1)?.op).toEqual({ op: 'turn.for-room', id: 'a', on: true });
 	// A label, not a move: nothing is shown as waiting on the server.
 	expect(store.pendingKindById.size).toBe(0);
 	store.onServerEvent({ type: 'op:reject', clientOpId: sent.at(-1)!.clientOpId, reason: 'that song is not waiting' });

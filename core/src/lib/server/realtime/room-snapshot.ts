@@ -6,6 +6,7 @@
 import {
 	DEFAULT_ROOM_SETTINGS,
 	isPlayable,
+	isWaiting,
 	type Media,
 	type PlaybackState,
 	type QueueEntry,
@@ -196,7 +197,7 @@ function turnOf(e: QueueEntry, place: number, viewer: string | undefined, song: 
 		partner: null,
 		duet: null,
 		songId: e.mediaId,
-		status: song && song.state !== 'ready' ? 'preparing' : 'queued',
+		status: e.status === 'picking' ? 'picking' : song && song.state !== 'ready' ? 'preparing' : 'queued',
 		place,
 		// shortcut: place and time estimates are D-25 (ENC-API-027).
 		etaMin: null,
@@ -204,7 +205,7 @@ function turnOf(e: QueueEntry, place: number, viewer: string | undefined, song: 
 		keyShift: e.keyShift ?? 0,
 		guideLevel: e.guideLevel ?? guide,
 		ready: false,
-		retries: e.playFailures ?? 0,
+		retries: e.retries ?? 0,
 		out: false,
 		round: 1
 	};
@@ -235,7 +236,7 @@ function nowOf(sync: Sync, playback: PlaybackState, songs: Map<string, Song>, fa
 export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: RoomFacts): RoomSnapshot {
 	const songs = new Map((sync.media ?? []).map((m) => [m.id, songOf(m)]));
 	const settings = settingsOf(sync.settings);
-	const queued = sync.entries.filter((e) => e.status === 'queued').sort((a, b) => a.rotationSeq - b.rotationSeq);
+	const queued = sync.entries.filter(isWaiting).sort((a, b) => a.rotationSeq - b.rotationSeq);
 	const turns = queued.map((e, i) => turnOf(e, i + 1, facts.viewer, songs.get(e.mediaId), settings.guideLevelDefault));
 	const now = nowOf(sync, playback, songs, facts);
 	const here = new Set(sync.online ?? []);

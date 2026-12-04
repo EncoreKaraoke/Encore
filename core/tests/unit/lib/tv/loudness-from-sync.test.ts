@@ -23,7 +23,7 @@ test('the TV pulls the loud outlier down from the sync it receives, though the o
 	const catalog = [...Array.from({ length: 9 }, (_, i) => song(`m${i}`, -14)), song('loud', -2), song('raw', null)];
 	const state = new AuthoritativeState();
 	state.applyQueueOp({
-		op: 'add',
+		op: 'line.add',
 		entry: { id: 'e1', mediaId: 'loud', singerId: 's1', status: 'queued', rotationSeq: -1, addedAt: 1 }
 	});
 	const sync = syncEvent(state, { mediaById: new Map(catalog.map((m) => [m.id, m])) });

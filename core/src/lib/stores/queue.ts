@@ -12,6 +12,7 @@ import {
 	type ServerEvent,
 	type ClientCommand
 } from '$lib/contract';
+import { legacyEntry, type LegacyEntry } from '$lib/ws/legacy-adapter';
 
 interface PendingOp {
 	op: QueueOp;
@@ -42,11 +43,11 @@ export interface QueueStoreDeps {
 }
 
 export class QueueStore {
-	#entries: QueueEntry[] = [];
+	#entries: LegacyEntry[] = [];
 	#rev = 0;
 	#pending = new Map<string, PendingOp>();
 	#deps: QueueStoreDeps;
-	#subs = new Set<(entries: QueueEntry[]) => void>();
+	#subs = new Set<(entries: LegacyEntry[]) => void>();
 	#lastAddedAt = 0; // monotonic clock for addedAt tiebreaker (Finding #4)
 	#pendingSeq = 0; // monotonic issue counter for pending ops (rollback rebase order)
 	/** Has the server ever handed us a FULL list? Set by `#onSync` only, so it cannot be confused with "the store
@@ -60,7 +61,7 @@ export class QueueStore {
 		this.#deps = deps;
 	}
 
-	get entries(): QueueEntry[] {
+	get entries(): LegacyEntry[] {
 		return this.#entries.map((e) => ({ ...e }));
 	}
 	get rev(): number {
@@ -77,26 +78,26 @@ export class QueueStore {
 	/**
 	 * What each visible row is still waiting on — the truth behind every unconfirmed marker on the phone. NOT derivable
 	 * from the entry itself: `#optimistic` reseqs every entry to a contiguous index before it emits. `move` and
-	 * `move-to-index` are ONE kind here, because they are one thing to a guest; `remove` is deliberately absent, since
+	 * `line.move` are ONE kind here, because they are one thing to a guest; `line.remove` is deliberately absent, since
 	 * the optimistic remove takes the row out of the list and the undo toast is its disclosure.
 	 */
 	get pendingKindById(): Map<string, 'add' | 'move'> {
 		const kinds = new Map<string, 'add' | 'move'>();
 		for (const p of this.#pending.values()) {
 			// Ops are issued in order, so a later op's kind is the one the row is currently waiting on.
-			if (p.op.op === 'add') kinds.set(p.op.entry.id, 'add');
+			if (p.op.op === 'line.add') kinds.set(p.op.entry.id, 'add');
 			// A new song in the turn is an add to the guest: the row is waiting on the server to take it.
-			else if (p.op.op === 'replace-media') kinds.set(p.op.id, 'add');
-			else if (p.op.op === 'move' || p.op.op === 'move-to-index') kinds.set(p.op.id, 'move');
+			else if (p.op.op === 'line.swap') kinds.set(p.op.id, 'add');
+			else if (p.op.op === 'move' || p.op.op === 'line.move') kinds.set(p.op.id, 'move');
 		}
 		return kinds;
 	}
 	/** Is a reorder of THIS phone's still unconfirmed? Then a change of who is On deck is this phone's own doing. */
 	get reorderPending(): boolean {
-		return [...this.#pending.values()].some((p) => ['move', 'move-to-index', 'not-yet'].includes(p.op.op));
+		return [...this.#pending.values()].some((p) => ['move', 'line.move', 'line.let-others-first'].includes(p.op.op));
 	}
 
-	subscribe(fn: (entries: QueueEntry[]) => void): () => void {
+	subscribe(fn: (entries: LegacyEntry[]) => void): () => void {
 		this.#subs.add(fn);
 		fn(this.entries);
 		return () => this.#subs.delete(fn);
@@ -108,7 +109,7 @@ export class QueueStore {
 
 	/** Add a song to MY turn. Mints the id locally so the server echo reconciles with zero flicker. `keyShift` is the
 	 * key this phone last sang the song in, so a repeat song arrives already set. `guideLevel` rides on the add too:
-	 * on an empty queue the turn starts at once, too late for a `set-entry-prefs`. */
+	 * on an empty queue the turn starts at once, too late for a `turn.prefs`. */
 	addSong(mediaId: string, keyShift?: number, guideLevel?: number | null, surprise = false): string {
 		const id = (this.#deps.mintId ?? ulid)();
 		const entry: QueueEntry = {
@@ -123,33 +124,33 @@ export class QueueStore {
 			// On the add itself, so not even the add's frame names the song to anyone else (#1463).
 			...(surprise ? { surprise } : {})
 		};
-		this.#optimistic({ op: 'add', entry });
+		this.#optimistic({ op: 'line.add', entry });
 		return id;
 	}
 	removeEntry(id: string): void {
-		this.#optimistic({ op: 'remove', id });
+		this.#optimistic({ op: 'line.remove', id });
 	}
 	/** Cross-singer reorder: a GLOBAL queued index, which can jump other singers — unlike the `move` op, whose `toSeq`
 	 * indexes the caller's OWN picks. The same optimistic reducer, so the server commits the identical order. */
 	moveToIndex(id: string, toIdx: number): void {
-		this.#optimistic({ op: 'move-to-index', id, toIdx });
+		this.#optimistic({ op: 'line.move', id, toIdx });
 	}
 	/** "Pick another, keep your spot": the same turn, another song, in `keyShift` — the NEW song's remembered key. */
 	replaceMedia(id: string, mediaId: string, keyShift: number, guideLevel?: number | null): void {
-		this.#optimistic({ op: 'replace-media', id, mediaId, keyShift, ...(guideLevel != null ? { guideLevel } : {}) });
+		this.#optimistic({ op: 'line.swap', id, mediaId, keyShift, ...(guideLevel != null ? { guideLevel } : {}) });
 	}
 	/** "Try again": lift MY held turn, so the song the TV could not play is next again, in the same spot. */
 	retryPlay(id: string): void {
-		this.#optimistic({ op: 'retry-play', id });
+		this.#optimistic({ op: 'turn.retry', id });
 	}
 
 	/** The on-deck card's key and guide for one of MY entries. Absolute, like the `key` command. */
 	setEntryPrefs(id: string, keyShift: number, guideLevel: number | null): void {
-		this.#optimistic({ op: 'set-entry-prefs', id, keyShift, guideLevel });
+		this.#optimistic({ op: 'turn.prefs', id, keyShift, guideLevel });
 	}
 	/** "Make it everyone's" / "Make it mine again" on one of MY waiting songs (proposal 41). Absolute; moves nothing. */
 	setForRoom(id: string, on: boolean): void {
-		this.#optimistic({ op: 'for-room', id, on });
+		this.#optimistic({ op: 'turn.for-room', id, on });
 	}
 	/** "Surprise song" on one of MY waiting songs (#1463). Absolute; moves nothing. */
 	setSurprise(id: string, on: boolean): void {
@@ -157,7 +158,7 @@ export class QueueStore {
 	}
 	/** "Not yet": move MY entry back to `toIdx` (a whole-queued-list index), spending its one deferral. */
 	notYet(id: string, toIdx: number): void {
-		this.#optimistic({ op: 'not-yet', id, toIdx });
+		this.#optimistic({ op: 'line.let-others-first', id, toIdx });
 	}
 
 	/** `addedAt` is the round-robin tiebreaker, so two adds in the same millisecond MUST get distinct, increasing
@@ -245,7 +246,7 @@ export class QueueStore {
 		if (e.patch.entries) {
 			// The authoritative snapshot becomes truth and still-pending local ops re-apply on top, which is what makes the
 			// originator's optimistic row snap to the canonical order with no flicker.
-			const base = e.patch.entries.map((x) => ({ ...x }));
+			const base = e.patch.entries.map(legacyEntry); // shim: legacy-adapter
 			this.#entries = this.#rebasePending(base, this.#pending.values());
 		} else {
 			// A pure re-ack carries no entries, so there is nothing authoritative to rebase onto.
@@ -260,7 +261,7 @@ export class QueueStore {
 		this.#synced = true;
 		// Rebase through the shared writer: a resync replaces truth, and a stale snapshot would lose the guest's
 		// in-flight changes on a later reject.
-		const base = e.entries.map((x) => ({ ...x }));
+		const base = e.entries.map(legacyEntry); // shim: legacy-adapter
 		this.#entries = this.#rebasePending(base, this.#pending.values());
 		this.#emit();
 	}

@@ -26,7 +26,8 @@ const MOMENTS = [
 ];
 const ROOM_CONTROLS = ['playback', 'skip', 'line', 'people', 'screens', 'settings', 'crates', 'phases', 'night']; // 03 §1.5
 const SIGN = { primary: 'pink', add: 'cyan', cheer: 'orange', late: 'lilac' };
-const STATUS = { ready: 'queued', prep: 'preparing', cant: 'failed' };
+// A turn whose song can't be made is its singer's to swap (D-11), so it reads `picking`, never out of the line.
+const STATUS = { ready: 'queued', prep: 'preparing', cant: 'picking' };
 const GUIDE_DEFAULT = 0.35; // RoomSettings.guideLevelDefault (03 D-43)
 
 // party.js has no dates: a fixed night, with each moment's clock from its label (doors 7 pm, arrive 10 pm, late 1 am).
@@ -85,13 +86,16 @@ function momentFixture(src, at) {
 		};
 	};
 
+	// The moment a song fails (party.js `failures`) shows its turn picking another, in its place, with nothing making it.
+	const failedNow = (x) => P.failures.some((f) => f.moment === at && f.who === x.for && f.song === x.song);
+	const picking = (e) => P.failures.some((f) => f.moment === at && f.who === e.who && f.song === e.song);
 	const turns = m.line.map((e, i) => ({
 		id: turnId(e),
 		singer: ref(e.who),
 		partner: e.with ? ref(e.with) : null,
 		duet: e.with ? { state: 'joined' } : null,
 		songId: useSong(e.song),
-		status: STATUS[P.state(e.song, at)],
+		status: picking(e) ? 'picking' : STATUS[P.state(e.song, at)],
 		place: i + 1,
 		etaMin: null,
 		mine: e.who === P.me || e.with === P.me,
@@ -129,7 +133,7 @@ function momentFixture(src, at) {
 		cheers: e.cheers,
 		...(e.skipped ? { skippedBy: ref(e.skipped) } : {})
 	}));
-	const making = m.making.map((x) => ({
+	const making = m.making.filter((x) => !failedNow(x)).map((x) => ({
 		songId: useSong(x.song),
 		for: x.for ? ref(x.for) : null,
 		job: x.job,

@@ -1,6 +1,6 @@
 // A pure-ish handler so it unit-tests without HTTP; the route is a thin wrapper around it.
 
-import { canonicalHex, graceMsOf, type Singer, type Slot } from '../../contract';
+import { canonicalHex, graceMsOf, isWaiting, type Singer, type Slot } from '../../contract';
 import { singerSlots } from '../../design/tokens';
 import { slotOfLegacyColor } from '../../ws/legacy-adapter';
 import type { EncoreApp } from '../app';
@@ -154,12 +154,12 @@ function ownQueuedNights(app: EncoreApp, roomId: string, personId: string): Set<
 	);
 	const entries = app.state.entries.filter((e) => mine.has(e.singerId));
 	if (entries.some((e) => e.status === 'playing')) return new Set();
-	return new Set(entries.filter((e) => e.status === 'queued').map((e) => e.singerId));
+	return new Set(entries.filter(isWaiting).map((e) => e.singerId));
 }
 
 /** Whether this singer still holds a turn — the thing that keeps their grace clock unstarted. */
 function hasPendingSongs(app: EncoreApp, singerId: string): boolean {
-	return app.state.entries.some((e) => e.singerId === singerId && (e.status === 'queued' || e.status === 'playing'));
+	return app.state.entries.some((e) => e.singerId === singerId && (isWaiting(e) || e.status === 'playing'));
 }
 
 /** An explicit code names one room and an unknown one is REFUSED, never silently defaulted; no code lands

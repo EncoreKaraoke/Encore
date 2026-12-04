@@ -25,6 +25,8 @@ const SAMPLES: { [K in RoomOp['op']]: Extract<RoomOp, { op: K }> } = {
 	'turn.prefs': { op: 'turn.prefs', turnId: 't1', keyShift: 1, guideLevel: 0.5 },
 	'turn.retry': { op: 'turn.retry', turnId: 't1' },
 	'turn.ready': { op: 'turn.ready', turnId: 't1', ready: true },
+	'turn.for-room': { op: 'turn.for-room', turnId: 't1', on: true },
+	'turn.surprise': { op: 'turn.surprise', turnId: 't1', on: false },
 	'line.step-out': { op: 'line.step-out' },
 	'line.step-in': { op: 'line.step-in' },
 	'play.pause': { op: 'play.pause' },
@@ -82,7 +84,7 @@ describe('client frames (API-02)', () => {
 			...bad,
 			opId: 'o9'
 		});
-		expect(parseClientFrame({ t: 'cmd', opId: 'o9', op: { op: 'move-to-index' } })).toEqual({ ...bad, opId: 'o9' });
+		expect(parseClientFrame({ t: 'cmd', opId: 'o9', op: { op: 'line.move' } })).toEqual({ ...bad, opId: 'o9' });
 	});
 });
 

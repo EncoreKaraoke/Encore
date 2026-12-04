@@ -39,7 +39,7 @@ const addOn = (ws: Fake) => {
 	const cmd: ClientCommand = {
 		clientOpId: ulid(),
 		op: {
-			op: 'add',
+			op: 'line.add',
 			entry: { id: 'q1', mediaId: 'm1', singerId: 'maya', status: 'queued', rotationSeq: -1, addedAt: 1 }
 		}
 	};

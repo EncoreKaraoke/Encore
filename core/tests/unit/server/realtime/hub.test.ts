@@ -32,7 +32,7 @@ function harness() {
 const addCmd = (entryId: string, mediaId = 'm1'): ClientCommand => ({
 	clientOpId: ulid(),
 	op: {
-		op: 'add',
+		op: 'line.add',
 		entry: { id: entryId, mediaId, singerId: 's1', status: 'queued', rotationSeq: -1, addedAt: 1 }
 	}
 });
@@ -49,8 +49,8 @@ test('valid add broadcasts queue:patch with new rev + causedBy', () => {
 	// to the client's — the ServerPatch contract declares ops as "server may rewrite". It IS the same
 	// op otherwise: same id/mediaId/singerId/status, only addedAt is server-owned.
 	const canon = patch!.patch.ops[0]!;
-	expect(canon.op).toBe('add');
-	const canonAdd = canon as Extract<typeof canon, { op: 'add' }>;
+	expect(canon.op).toBe('line.add');
+	const canonAdd = canon as Extract<typeof canon, { op: 'line.add' }>;
 	expect(canonAdd.entry.id).toBe('q1');
 	expect(canonAdd.entry.mediaId).toBe('m1');
 	expect(canonAdd.entry.singerId).toBe('s1');
@@ -83,7 +83,7 @@ test('state reflects the applied op after handling', () => {
 
 const removeCmd = (entryId: string): ClientCommand => ({
 	clientOpId: ulid(),
-	op: { op: 'remove', id: entryId }
+	op: { op: 'line.remove', id: entryId }
 });
 
 test('onEntryAdded fires on a valid add with the added mediaId and the POST-add queue', () => {
@@ -132,7 +132,7 @@ function multiHarness() {
 
 const addCmdWith = (entryId: string, mediaId: string, singerId: string, addedAt: number): ClientCommand => ({
 	clientOpId: ulid(),
-	op: { op: 'add', entry: { id: entryId, mediaId, singerId, status: 'queued', rotationSeq: -1, addedAt } }
+	op: { op: 'line.add', entry: { id: entryId, mediaId, singerId, status: 'queued', rotationSeq: -1, addedAt } }
 });
 
 test('a forged below-everyone addedAt does NOT put the forger at the head of the round', () => {
@@ -170,10 +170,12 @@ test('server stamps are strictly increasing across two adds in the same singerId
 	const { deps } = harness();
 	const p1 = handleQueueCommand(addCmd('q1'), deps)!;
 	const p2 = handleQueueCommand(addCmd('q2'), deps)!;
-	const a1 = (p1.patch.ops[0] as Extract<ServerEvent, { type: 'queue:patch' }>['patch']['ops'][number] & { op: 'add' })
-		.entry.addedAt;
-	const a2 = (p2.patch.ops[0] as Extract<ServerEvent, { type: 'queue:patch' }>['patch']['ops'][number] & { op: 'add' })
-		.entry.addedAt;
+	const a1 = (
+		p1.patch.ops[0] as Extract<ServerEvent, { type: 'queue:patch' }>['patch']['ops'][number] & { op: 'line.add' }
+	).entry.addedAt;
+	const a2 = (
+		p2.patch.ops[0] as Extract<ServerEvent, { type: 'queue:patch' }>['patch']['ops'][number] & { op: 'line.add' }
+	).entry.addedAt;
 	// Distinct + increasing even if both landed in the same millisecond (Finding #4 monotonicity).
 	expect(a2).toBeGreaterThan(a1);
 	// And the client's minted addedAt (1) was NOT what got stored — the server owns it now.

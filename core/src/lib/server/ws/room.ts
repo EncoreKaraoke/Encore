@@ -2,7 +2,7 @@
 // broadcast as per-socket deltas with surprise redaction, and presence. See docs/SERVER.md#the-socket-protocol.
 
 import type { Server } from 'bun';
-import { graceMsOf, roomTvTopic, type ServerEvent } from '../../contract';
+import { graceMsOf, isWaiting, roomTvTopic, type ServerEvent } from '../../contract';
 import type { ReactOp } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type { Cheers, Delta, RoomSnapshot, TvSnapshot } from '../../contract/state';
@@ -15,7 +15,8 @@ import type { PersonRef } from '../../contract/roles';
 import { OpLedger } from '../realtime/op-ledger';
 import { AWAY_AFTER_MS } from '../realtime/presence';
 import { syncEvent, type HubDeps } from '../realtime/hub';
-import { nowPlayingEvent } from '../realtime/player';
+import { isLineOp, runLineCmd, type LineOp } from '../realtime/line-cmd';
+import { nowPlayingEvent, reconcileOnReady } from '../realtime/player';
 import { DeltaRing, SnapshotPacer } from '../realtime/ring';
 import { deltasFor, diffSnapshots } from '../realtime/room-diff';
 import { buildRoomSnapshot, type Sync } from '../realtime/room-snapshot';
@@ -132,6 +133,20 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		broadcast({ type: 'room:reacted', singerId: singer!.id, kind: op.kind, color: singer!.color });
 		send(ws, { t: 'ack', opId, rev: ring.rev });
 	}
+	/** One line op (D-04, D-11): the old `queue:command` path's apply, then its follow-ups (ws/phone.ts), then the answer. */
+	function lineCmd(ws: Ws, opId: string, op: LineOp, deps: HubDeps): void {
+		const result = runLineCmd(opId, op, deps, { now: app.now(), rememberedKey });
+		if (!result.ok) return void send(ws, { t: 'reject', opId, code: result.code });
+		reconcileOnReady(deps);
+		refreshMembership();
+		send(ws, { t: 'ack', opId, rev: ring.rev });
+	}
+	/** The key the singer last finished this song in, as the old phone's Your songs row has it. */
+	function rememberedKey(singerId: string, songId: string): number {
+		const owner = { singerId, personId: app.singers.byId(singerId)?.personId ?? null };
+		const last = app.nights.turnsFor(owner).findLast((t) => t.mediaId === songId && t.end === 'finished');
+		return last?.keyShift ?? 0;
+	}
 	function cheererOf(s: NonNullable<ReturnType<typeof app.singers.byId>>): Cheerer {
 		const by = s.personId ? { singerId: s.id, personId: s.personId } : { singerId: s.id };
 		return { key: s.personId ?? s.id, by, firstName: s.displayName.split(/\s+/)[0] ?? s.displayName };
@@ -175,7 +190,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 	/** A singer holds a stake in the room while any entry of theirs is still waiting to be sung. */
 	function hasPendingSongs(singerId: string): boolean {
-		return state.entries.some((e) => e.singerId === singerId && (e.status === 'queued' || e.status === 'playing'));
+		return state.entries.some((e) => e.singerId === singerId && (isWaiting(e) || e.status === 'playing'));
 	}
 
 	/** Driven by socket edges AND a timer, because "gone" is a function of elapsed time and no socket event
@@ -390,7 +405,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					break;
 				case 'cmd':
 					if (frame.op.op === 'react') react(ws, frame.opId, frame.op);
-					// shortcut: the other RoomOps land with their D-items (ENC-API-020, 025, 031).
+					else if (isLineOp(frame.op)) lineCmd(ws, frame.opId, frame.op, deps);
+					// shortcut: the other RoomOps land with their D-items (ENC-API-025, 031, 037, 038).
 					else send(ws, { t: 'reject', opId: frame.opId, code: 'bad_request' });
 					return true;
 			}

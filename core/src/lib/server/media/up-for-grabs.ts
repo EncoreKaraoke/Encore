@@ -2,7 +2,7 @@
 // starts one with no wait. From the play log, which has no singer column, so nothing here can name anyone.
 // See docs/SERVER.md#up-for-grabs.
 
-import { isPlayable, readyToSing, songDisplay, type Media, type UpForGrabsSong } from '../../contract';
+import { isPlayable, isWaiting, readyToSing, songDisplay, type Media, type UpForGrabsSong } from '../../contract';
 import type { PlayCount } from './play-log';
 
 /** Plays this far back rank a song. */
@@ -53,7 +53,7 @@ export const GRABS_REFRESH_MS = 60_000;
 /** Nothing waiting, a song on or not: the lobby and the phone's empty Queue offer songs (#1535). The playing song is
  *  an entry, so `upForGrabsFor` never offers it. */
 export function queueIdle(state: { entries: readonly { status: string }[] }): boolean {
-	return !state.entries.some((e) => e.status === 'queued');
+	return !state.entries.some(isWaiting);
 }
 
 export interface GrabsSourceDeps {

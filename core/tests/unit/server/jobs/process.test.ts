@@ -78,7 +78,7 @@ test('unknown media → null (no job)', () => {
 test('refuses to process the currently-playing song (would yank the live video)', () => {
 	const d = deps();
 	d.mediaById.set('m1', media('m1'));
-	d.state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	d.state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	d.state.setPlayback({ currentEntryId: 'q1', isPlaying: true });
 	expect(requestProcess('m1', d)).toBeNull();
 	expect(d.mediaById.get('m1')!.stemStatus).toBe('none'); // unchanged
@@ -145,8 +145,8 @@ test('ROUND TRIP: process → held while another plays → ready → plays at it
 			songProfile: { ...EMPTY_SONG_PROFILE }
 		})
 	);
-	d.state.applyQueueOp({ op: 'add', entry: entry('q-a', 'm1', 'a') });
-	d.state.applyQueueOp({ op: 'add', entry: entry('q-b', 'm2', 'b') });
+	d.state.applyQueueOp({ op: 'line.add', entry: entry('q-a', 'm1', 'a') });
+	d.state.applyQueueOp({ op: 'line.add', entry: entry('q-b', 'm2', 'b') });
 
 	requestProcess('m1', d); // m1 now processing-file → held
 	// While processing, the soonest PLAYABLE is q-b — q-a is held despite its lower seq.
@@ -199,7 +199,7 @@ test('processState distinguishes unknown / playing / ready / processing / proces
 	expect(processState('wip', d)).toBe('processing');
 
 	// The live song outranks everything else: never yank the running video.
-	d.state.applyQueueOp({ op: 'add', entry: entry('q1', 'plain') });
+	d.state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'plain') });
 	d.state.setPlayback({ currentEntryId: 'q1', isPlaying: true });
 	expect(processState('plain', d)).toBe('playing');
 });
@@ -328,7 +328,7 @@ test('settling an unknown media is a no-op, not a crash', () => {
 
 function runProcess(d: ReturnType<typeof deps>, id: string, singerId: string) {
 	d.mediaById.set(id, media(id));
-	d.state.applyQueueOp({ op: 'add', entry: entry('q-' + id, id, singerId) });
+	d.state.applyQueueOp({ op: 'line.add', entry: entry('q-' + id, id, singerId) });
 	return requestProcess(id, d, singerId);
 }
 
@@ -355,7 +355,7 @@ test('a singer at the cap is refused a NEW process (over-limit), and the count i
 	expect(countInFlightProcesses('alice', d)).toBe(CAP);
 
 	d.mediaById.set('over', media('over'));
-	d.state.applyQueueOp({ op: 'add', entry: entry('q-over', 'over', 'alice') });
+	d.state.applyQueueOp({ op: 'line.add', entry: entry('q-over', 'over', 'alice') });
 	expect(processState('over', d, 'alice')).toBe('over-limit');
 	expect(requestProcess('over', d, 'alice')).toBeNull();
 	expect(d.mediaById.get('over')!.stemStatus).toBe('none'); // never flipped to processing
@@ -366,14 +366,14 @@ test('the cap is PER singer and only bounds concurrency — another singer and a
 	for (let i = 0; i < CAP; i++) runProcess(d, 'm' + i, 'alice');
 	expect(processState('m0', d, 'bob')).not.toBe('over-limit'); // (m0 is already processing, so 'processing')
 	d.mediaById.set('bobsong', media('bobsong'));
-	d.state.applyQueueOp({ op: 'add', entry: entry('q-bob', 'bobsong', 'bob') });
+	d.state.applyQueueOp({ op: 'line.add', entry: entry('q-bob', 'bobsong', 'bob') });
 	expect(requestProcess('bobsong', d, 'bob')).not.toBeNull();
 
 	// alice finishes one, so she can process again: not a lifetime quota.
 	markMediaReady('m0', d.mediaById);
 	d.mediaById.get('m0')!.songProfile = { ...EMPTY_SONG_PROFILE };
 	d.mediaById.set('again', media('again'));
-	d.state.applyQueueOp({ op: 'add', entry: entry('q-again', 'again', 'alice') });
+	d.state.applyQueueOp({ op: 'line.add', entry: entry('q-again', 'again', 'alice') });
 	expect(requestProcess('again', d, 'alice')).not.toBeNull();
 });
 
@@ -384,7 +384,7 @@ test('the cap comes from the SETTING, so a deployment can raise it', () => {
 	expect(countInFlightProcesses('alice', d)).toBe(5);
 	// The raised cap still BINDS at its own number, or "settable" would mean "unbounded".
 	d.mediaById.set('sixth', media('sixth'));
-	d.state.applyQueueOp({ op: 'add', entry: entry('q-sixth', 'sixth', 'alice') });
+	d.state.applyQueueOp({ op: 'line.add', entry: entry('q-sixth', 'sixth', 'alice') });
 	expect(processState('sixth', d, 'alice')).toBe('over-limit');
 });
 
@@ -398,7 +398,7 @@ test('a cap of 0 means UNCAPPED, not "refuse everything"', () => {
 	};
 	for (let i = 0; i < 8; i++) runProcess(d, 'm' + i, 'alice');
 	d.mediaById.set('ninth', media('ninth'));
-	d.state.applyQueueOp({ op: 'add', entry: entry('q-ninth', 'ninth', 'alice') });
+	d.state.applyQueueOp({ op: 'line.add', entry: entry('q-ninth', 'ninth', 'alice') });
 	expect(processState('ninth', d, 'alice')).toBe('processable');
 	expect(requestProcess('ninth', d, 'alice')).not.toBeNull();
 });
@@ -407,7 +407,7 @@ test('an anonymous request (no singerId) imposes no cap — internal callers are
 	const d = deps();
 	for (let i = 0; i < CAP + 2; i++) {
 		d.mediaById.set('n' + i, media('n' + i));
-		d.state.applyQueueOp({ op: 'add', entry: entry('qn' + i, 'n' + i, 'alice') });
+		d.state.applyQueueOp({ op: 'line.add', entry: entry('qn' + i, 'n' + i, 'alice') });
 		expect(requestProcess('n' + i, d)).not.toBeNull(); // no singerId → no cap
 	}
 });

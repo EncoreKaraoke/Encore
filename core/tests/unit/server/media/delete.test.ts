@@ -32,7 +32,7 @@ let _s = 0;
 /** Seed one queued entry onto the authoritative state, bypassing the command layer's actor validation. */
 function seed(state: AuthoritativeState, id: string, mediaId: string, singerId = 's1') {
 	state.applyQueueOp({
-		op: 'add',
+		op: 'line.add',
 		entry: { id, mediaId, singerId, status: 'queued', rotationSeq: -1, addedAt: ++_s } as QueueEntry
 	});
 }

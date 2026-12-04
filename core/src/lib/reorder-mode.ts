@@ -13,7 +13,7 @@ export { ordinalWord as ordinal };
 /**
  * The grip renders ONLY where a reorder is real, which is the difference between an affordance and a lie:
  * `queuedCount > 1` (one song has no second position) and `reorderMeaningful`, kept as a parameter so the caller
- * states the claim rather than assuming it. No `mine` clause, deliberately — `move-to-index` places any queued row
+ * states the claim rather than assuming it. No `mine` clause, deliberately — `line.move` places any queued row
  * at any global slot, and the server gates a non-owner entry on its own permission.
  */
 export function gripVisible(opts: { queuedCount: number; reorderMeaningful: boolean }): boolean {

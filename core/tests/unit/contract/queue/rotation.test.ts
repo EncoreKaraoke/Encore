@@ -24,7 +24,7 @@ const e = (id: string, singerId: string, addedAt: number, rotationSeq = addedAt)
 const ids = (entries: QueueEntry[]) => entries.map((x) => x.id);
 /** Add each entry through the reducer under `order` — the only path that assigns a position. */
 const build = (adds: QueueEntry[], order?: 'fair' | 'fcfs' | 'shuffle' | 'least-recently-sung' | 'manual') =>
-	adds.reduce<QueueEntry[]>((q, entry) => applyAndReseq(q, { op: 'add', entry }, { order }), []);
+	adds.reduce<QueueEntry[]>((q, entry) => applyAndReseq(q, { op: 'line.add', entry }, { order }), []);
 
 // ── the stored list is the truth ─────────────────────────────────────────────
 test('storedOrder reads the stored position, not addedAt', () => {
@@ -120,13 +120,13 @@ test('a move clamps out-of-range targets instead of throwing or dropping a row',
 test('an unknown id is an idempotent no-op', () => {
 	const q = build([e('a1', 'a', 1)], 'fcfs');
 	expect(ids(applyAndReseq(q, { op: 'move', id: 'nope', toSeq: 0 }))).toEqual(['a1']);
-	expect(ids(applyAndReseq(q, { op: 'remove', id: 'nope' }))).toEqual(['a1']);
+	expect(ids(applyAndReseq(q, { op: 'line.remove', id: 'nope' }))).toEqual(['a1']);
 });
 
 test('a playing entry holds its slot: an insert cannot displace the song on stage', () => {
 	let q = build([e('a1', 'a', 1), e('b1', 'b', 2)], 'fair');
 	q = q.map((x) => (x.id === 'a1' ? { ...x, status: 'playing' as const } : x));
-	q = applyAndReseq(q, { op: 'add', entry: e('c1', 'c', 3) }, { order: 'fair' });
+	q = applyAndReseq(q, { op: 'line.add', entry: e('c1', 'c', 3) }, { order: 'fair' });
 	expect(q[0]!.id).toBe('a1'); // still on stage, still first
 	expect(q.map((x) => x.rotationSeq)).toEqual(q.map((_, i) => i));
 });
@@ -164,7 +164,7 @@ test('move-to-index rewrites the STORED list, so the move survives the next add 
 	expect(q.map((x) => x.rotationSeq)).toEqual([0, 1]); // renumbered contiguous
 	// A later add re-derives NOTHING: the fair rule inserts around the stored order, which now leads
 	// with b1. The moved position is not undone (the pin problem the stored-list model dissolves).
-	q = applyAndReseq(q, { op: 'add', entry: e('a2', 'a', 3) }, { order: 'fair' });
+	q = applyAndReseq(q, { op: 'line.add', entry: e('a2', 'a', 3) }, { order: 'fair' });
 	expect(ids(q).indexOf('b1')).toBeLessThan(ids(q).indexOf('a1')); // b1 still ahead of a1
 });
 
@@ -193,7 +193,7 @@ test('move-to-index leaves a playing entry on stage; it never occupies a queued 
 
 test('move-to-index through applyAndReseq matches the direct call (the wire path clients run)', () => {
 	const q = build([e('a1', 'a', 1), e('b1', 'b', 2), e('a2', 'a', 3)], 'fair');
-	expect(ids(applyAndReseq(q, { op: 'move-to-index', id: 'a1', toIdx: 2 }))).toEqual(ids(moveToIndex(q, 'a1', 2)));
+	expect(ids(applyAndReseq(q, { op: 'line.move', id: 'a1', toIdx: 2 }))).toEqual(ids(moveToIndex(q, 'a1', 2)));
 });
 
 test('nothing mutates its input', () => {
@@ -204,6 +204,6 @@ test('nothing mutates its input', () => {
 	insertEntry(q, e('c1', 'c', 3), { order: 'fair' });
 	reorderWithinSinger(q, 'a1', 1);
 	moveToIndex(q, 'b1', 0);
-	applyAndReseq(q, { op: 'remove', id: 'b1' });
+	applyAndReseq(q, { op: 'line.remove', id: 'b1' });
 	expect(JSON.stringify(q)).toBe(before);
 });

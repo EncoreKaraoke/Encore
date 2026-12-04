@@ -89,7 +89,7 @@ function harness(entries: QueueEntry[]) {
 		entries,
 		applyQueueOp: (op: QueueOp) => {
 			ops.push(op);
-			if (op.op === 'replace-media')
+			if (op.op === 'line.swap')
 				state.entries = state.entries.map((e) => (e.id === op.id ? { ...e, mediaId: op.mediaId } : e));
 		}
 	};
@@ -118,7 +118,7 @@ describe('mergeSongs', () => {
 		await writeSidecar(b);
 		const { deps, calls, ops, state } = harness([entry('e1', 'drop'), entry('e2', 'drop', 'done'), entry('e3', 'x')]);
 		expect(await mergeSongs(deps, 'keep', 'drop')).toEqual({ moved: 1 });
-		expect(ops).toEqual([{ op: 'replace-media', id: 'e1', mediaId: 'keep', keyShift: 2, guideLevel: 0.5 }]);
+		expect(ops).toEqual([{ op: 'line.swap', id: 'e1', mediaId: 'keep', keyShift: 2, guideLevel: 0.5 }]);
 		expect(state.entries.map((e) => e.mediaId)).toEqual(['keep', 'drop', 'x']);
 		expect(calls).toEqual(['publish', 'history', 'remove drop']);
 		const side = (await readSidecar('keep'))!;

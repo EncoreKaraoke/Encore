@@ -49,11 +49,11 @@ const cmd = (op: ClientCommand['op']): ClientCommand => ({ clientOpId: 'c1', op 
 // (1) Behavioural: today every joined singer holds every capability, so own AND other both succeed. This pins
 // that the short-circuit did not accidentally hide the removal of someone else's entry.
 test('with the current policy a singer may remove their OWN entry', () => {
-	expect(validateCommand(cmd({ op: 'remove', id: 'own1' }), harness())).toBeNull();
+	expect(validateCommand(cmd({ op: 'line.remove', id: 'own1' }), harness())).toBeNull();
 });
 
 test('with the current policy a singer may remove SOMEONE ELSE\u2019S entry (still reachable)', () => {
-	expect(validateCommand(cmd({ op: 'remove', id: 'other1' }), harness())).toBeNull();
+	expect(validateCommand(cmd({ op: 'line.remove', id: 'other1' }), harness())).toBeNull();
 });
 
 test('with the current policy a singer may reorder their OWN entry', () => {
@@ -64,28 +64,28 @@ test('with the current policy a singer may reorder SOMEONE ELSE\u2019S entry (st
 	expect(validateCommand(cmd({ op: 'move', id: 'other1', toSeq: 0 }), harness())).toBeNull();
 });
 
-// move-to-index is the CROSS-SINGER reorder, with the same ownership scope as `move`.
-test('with the current policy a singer may move-to-index their OWN entry', () => {
-	expect(validateCommand(cmd({ op: 'move-to-index', id: 'own1', toIdx: 0 }), harness())).toBeNull();
+// line.move is the CROSS-SINGER reorder, with the same ownership scope as `move`.
+test('with the current policy a singer may line.move their OWN entry', () => {
+	expect(validateCommand(cmd({ op: 'line.move', id: 'own1', toIdx: 0 }), harness())).toBeNull();
 });
 
-test('with the current policy a singer may move-to-index SOMEONE ELSE\u2019S entry across singers', () => {
-	expect(validateCommand(cmd({ op: 'move-to-index', id: 'other1', toIdx: 0 }), harness())).toBeNull();
+test('with the current policy a singer may line.move SOMEONE ELSE\u2019S entry across singers', () => {
+	expect(validateCommand(cmd({ op: 'line.move', id: 'other1', toIdx: 0 }), harness())).toBeNull();
 });
 
-test('move-to-index rejects a non-integer toIdx at the seam', () => {
-	expect(validateCommand(cmd({ op: 'move-to-index', id: 'own1', toIdx: 1.5 }), harness())).toBe('invalid toIdx: 1.5');
-	expect(validateCommand(cmd({ op: 'move-to-index', id: 'own1', toIdx: NaN as number }), harness())).toBe(
+test('line.move rejects a non-integer toIdx at the seam', () => {
+	expect(validateCommand(cmd({ op: 'line.move', id: 'own1', toIdx: 1.5 }), harness())).toBe('invalid toIdx: 1.5');
+	expect(validateCommand(cmd({ op: 'line.move', id: 'own1', toIdx: NaN as number }), harness())).toBe(
 		'invalid toIdx: NaN'
 	);
 });
 
-test('move-to-index on an unknown entry rejects before any ownership/capability check', () => {
-	expect(validateCommand(cmd({ op: 'move-to-index', id: 'ghost', toIdx: 0 }), harness())).toBe('unknown entry: ghost');
+test('line.move on an unknown entry rejects before any ownership/capability check', () => {
+	expect(validateCommand(cmd({ op: 'line.move', id: 'ghost', toIdx: 0 }), harness())).toBe('unknown entry: ghost');
 });
 
 test('an unknown entry rejects before any ownership/capability check', () => {
-	expect(validateCommand(cmd({ op: 'remove', id: 'ghost' }), harness())).toBe('unknown entry: ghost');
+	expect(validateCommand(cmd({ op: 'line.remove', id: 'ghost' }), harness())).toBe('unknown entry: ghost');
 });
 
 // (2) Source-scan: the load-bearing narrowing proof, because can() ignores its capability today — an owner
@@ -117,11 +117,14 @@ test('the ONE gate decides ownership before it consults the room control', () =>
 	const body = gateBody();
 	const canIdx = body.search(/\broomRefusal\(/);
 	expect(canIdx, 'the gate does not consult the room control at all').toBeGreaterThan(-1);
-	// An owner must LEAVE before can(). Either spelling passes — an early `return null` on match, or a
-	// `!==` block enclosing the call — because which one is used is not a property worth defending.
+	// An owner must LEAVE before can(). Any spelling passes — an early `return null` on match, a `!==` block
+	// enclosing the call, or an `others` flag that picks the `{ others }` control (ENTRY_OP_GATE) before the room is
+	// asked — because which one is used is not a property worth defending. (`line.move`/`line.play-next` are gated
+	// `{ all }`, so they ask the room for every turn, the singer's own included; that is by design.)
 	const early = /if\s*\(\s*\w+\.singerId\s*===\s*deps\.actorSingerId\s*\)\s*return\s+null/.exec(body);
 	const enclosing = /if\s*\(\s*\w+\.singerId\s*!==\s*deps\.actorSingerId\s*\)\s*\{/.exec(body);
-	const ownershipIdx = early ? early.index : enclosing ? enclosing.index : -1;
+	const flag = /const\s+others\s*=\s*\w+\.singerId\s*!==\s*deps\.actorSingerId\b/.exec(body);
+	const ownershipIdx = early ? early.index : enclosing ? enclosing.index : flag ? flag.index : -1;
 	expect(
 		ownershipIdx,
 		'no ownership comparison against deps.actorSingerId in the gate — every singer would be asked for the ' +

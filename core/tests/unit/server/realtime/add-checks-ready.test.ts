@@ -96,7 +96,7 @@ function room(songs: Media[], entries: QueueEntry[] = []) {
 			if (e.type === 'op:reject') rejects.push(e.reason);
 		});
 	const add = (mediaId: string, id = `e-${mediaId}`) =>
-		send({ op: 'add', entry: { id, mediaId, singerId: 'theo', status: 'queued', addedAt: T0, rotationSeq: 0 } });
+		send({ op: 'line.add', entry: { id, mediaId, singerId: 'theo', status: 'queued', addedAt: T0, rotationSeq: 0 } });
 	return { app, state, events, rejects, ledger, add, send, dispatched: () => dispatched };
 }
 const turns = (state: AuthoritativeState) => state.entries.map((e) => e.mediaId);
@@ -198,7 +198,7 @@ test('Pick another onto an evicted song makes it too', async () => {
 	const r = room([dead, next]);
 	r.add('dead', 'turn');
 	forgetProcess(next, r.app.jobs);
-	r.send({ op: 'replace-media', id: 'turn', mediaId: 'next', keyShift: 0 });
+	r.send({ op: 'line.swap', id: 'turn', mediaId: 'next', keyShift: 0 });
 	expect(turns(r.state)).toEqual(['next']);
 	expect(stemsJob(r.app, 'next')?.status).toBe('queued');
 });
@@ -209,7 +209,7 @@ test('a resend of an applied add is re-acked, never refused or made twice', () =
 	const cmd = {
 		clientOpId: 'again',
 		op: {
-			op: 'add',
+			op: 'line.add',
 			entry: { id: 'e1', mediaId: 'caroline', singerId: 'theo', status: 'queued', addedAt: T0, rotationSeq: 0 }
 		}
 	} as ClientCommand;

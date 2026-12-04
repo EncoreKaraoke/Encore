@@ -2,6 +2,7 @@
 
 import type { Job, JobType, Media, QueueEntry, GlobalSettings, ProcessSettings } from '../../contract';
 import {
+	isWaiting,
 	mergeLyricsCandidate,
 	parseLyricsCandidates,
 	resolveLyricsRef,
@@ -71,7 +72,7 @@ export const instrumentalKey = layoutInstrumentalKey;
 export function soonestSeqFor(mediaId: string, entries: QueueEntry[]): number {
 	let min = NO_QUEUE_PRIORITY;
 	for (const e of entries) {
-		if (e.mediaId === mediaId && e.status === 'queued' && e.rotationSeq < min) min = e.rotationSeq;
+		if (e.mediaId === mediaId && isWaiting(e) && e.rotationSeq < min) min = e.rotationSeq;
 	}
 	return min;
 }

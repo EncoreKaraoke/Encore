@@ -13,6 +13,7 @@ import {
 	getFetcher,
 	fetcherFor,
 	isQualityUpgrade,
+	isWaiting,
 	SEPARATOR_ENGINES,
 	sourceUriFor
 } from '../../contract';
@@ -154,7 +155,7 @@ type TurnEntries = readonly { id?: string; mediaId: string; status: QueueEntry['
 
 /** The song is queued (on deck included) or playing: a screen may be about to play its files, or playing them. */
 export function inTurn(mediaId: string, entries: TurnEntries, currentEntryId: string | null | undefined): boolean {
-	return entries.some((e) => e.mediaId === mediaId && (e.status === 'queued' || e.id === currentEntryId));
+	return entries.some((e) => e.mediaId === mediaId && (isWaiting(e) || e.id === currentEntryId));
 }
 
 /** The host's remake starts after the song's turn (proposal 33). An upgrade does not wait, so it can land before

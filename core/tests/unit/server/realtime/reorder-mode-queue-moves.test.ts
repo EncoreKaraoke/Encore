@@ -34,14 +34,14 @@ let _s = 0;
 const addCmd = (id: string, mediaId: string, singerId: string): ClientCommand => ({
 	clientOpId: 'op-' + id,
 	op: {
-		op: 'add',
+		op: 'line.add',
 		entry: { id, mediaId, singerId, status: 'queued', rotationSeq: -1, addedAt: ++_s } as QueueEntry
 	}
 });
-const removeCmd = (id: string): ClientCommand => ({ clientOpId: 'op-rm-' + id, op: { op: 'remove', id } });
+const removeCmd = (id: string): ClientCommand => ({ clientOpId: 'op-rm-' + id, op: { op: 'line.remove', id } });
 const moveToIndexCmd = (id: string, toIdx: number): ClientCommand => ({
 	clientOpId: 'op-mvi-' + id + '-' + toIdx,
-	op: { op: 'move-to-index', id, toIdx }
+	op: { op: 'line.move', id, toIdx }
 });
 
 function harness(actor = 's1') {
@@ -143,10 +143,10 @@ test('the moving song starting playback closes the mode with its own reason', ()
 
 // A whole-queue drop really crosses singers, through the real hub.
 
-test('· committing a drag as move-to-index moves a song to a GLOBAL slot, jumping another singer', () => {
+test('· committing a drag as line.move moves a song to a GLOBAL slot, jumping another singer', () => {
 	// The drag commits `store.moveToIndex(id, dragTo)` at the index the rows were RENDERED at, which is what
-	// a global drop must do and what an own-picks `move` cannot express. The actor owns the moving entry, so
-	// no capability gate is in the way.
+	// a global drop must do and what an own-picks `move` cannot express. `line.move` asks the room's `line` gate
+	// even for the actor's own entry; no gate is wired here, so the line is open.
 	const { state, deps } = harness('s1');
 	handleQueueCommand(addCmd('a', 'm1', 's1'), deps); // s1
 	handleQueueCommand(addCmd('x', 'm2', 's2'), { ...deps, actorSingerId: 's2' }); // s2

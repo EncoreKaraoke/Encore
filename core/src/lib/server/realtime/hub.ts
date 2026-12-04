@@ -12,12 +12,14 @@ import type {
 	QueueOp,
 	UpForGrabsSong
 } from '../../contract';
-import { canRetryPlay, singHistoryFrom } from '../../contract';
+import { canRetry, isWaiting, singHistoryFrom } from '../../contract';
 import type { AuthoritativeState } from '../state/store';
-import type { RoomControl } from '../../contract/roles';
+import type { PersonRef, RoomControl } from '../../contract/roles';
+import type { RoomNotice } from '../../contract/socket';
+import type { ErrorCode } from '../../contract/errors';
 import type { RoomGate } from '../rooms/room-gate';
 import { queueEntries } from '../db/schema';
-import { entryPrefsRefusal, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
+import { NOT_YOURS, entryPrefsRefusal, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
 import { forRoomOpRefusal, type ForRoomOp } from './for-room-op';
 import { surpriseOpRefusal, type SurpriseOp } from './surprise-op';
 import { heldOnDeck, stealsHeld } from '../rotation';
@@ -93,12 +95,14 @@ export interface HubDeps {
 	/** Is a TV connected to this room? The hold's fallback starts a song only where one can play it. Absent reads as
 	 *  yes, the only safe default for a caller that cannot know: it never leaves a room paused for good. */
 	tvConnected?: () => boolean;
+	/** A room notice for every phone and the TV (D-04 `notice.line`): someone moved, removed or played next another's turn. */
+	notice?: (n: RoomNotice) => void;
 }
 
 /**
  * Ops that name an EXISTING entry and may be issued by a client — derived from `QueueOp` rather than listed,
  * so a new `{ id }`-bearing op joins this type automatically. `status` and `play-failed` are excluded because they
- * are server-owned and refused outright; the on-deck ops because they are owner-only, with no `-any` capability (on-deck-ops.ts).
+ * are server-owned and refused outright; the on-deck ops because they are owner-only (on-deck-ops.ts).
  */
 type EntryMutatingOp = Exclude<
 	Extract<QueueOp, { id: string }>['op'],
@@ -106,21 +110,47 @@ type EntryMutatingOp = Exclude<
 >;
 
 /**
- * The room control (D-02) each entry op asks for on someone else's entry.
+ * Who may send each entry op (D-04): `others` asks `canRoom(control)` only for someone else's turn, your own being always
+ * yours; `all` asks it for every turn, your own included, since it changes the room's order. No lock reaches `move` of
+ * your own picks among themselves.
  *
  * `satisfies Record<EntryMutatingOp, …>` is the load-bearing part: a new entry-mutating op cannot COMPILE
  * without a gate here.
  */
 const ENTRY_OP_GATE = {
-	remove: 'line',
-	move: 'line',
-	'move-to-index': 'line',
+	'line.remove': { others: 'line' },
+	move: { others: 'line' },
+	'line.move': { all: 'line' },
+	'line.play-next': { all: 'line' },
 	// Swapping someone's song takes their pick away exactly as a remove does, so it asks for the same thing.
-	'replace-media': 'line'
-} as const satisfies Record<EntryMutatingOp, RoomControl>;
+	'line.swap': { others: 'line' }
+} as const satisfies Record<EntryMutatingOp, { all: RoomControl } | { others: RoomControl }>;
+
+/** The ops that tell the room when they touch someone else's turn (D-04 Notices), and what the notice says. */
+const LINE_NOTICE = {
+	'line.move': 'move',
+	'line.remove': 'remove',
+	'line.play-next': 'play-next'
+} as const satisfies Partial<Record<EntryMutatingOp, string>>;
 
 /** What a refused room control says on the old wire (its toast); the D-01 `reject` carries `locked` and the host. */
 export const LOCKED_REFUSAL = 'The host locked this.';
+
+/** The D-01 `reject` code for a hub refusal: the refusal strings are the old wire's, so the new one is read off them. */
+export function rejectCodeOf(reason: string): ErrorCode {
+	if (reason === LOCKED_REFUSAL) return 'locked';
+	if (reason === 'join the room first') return 'not_joined';
+	if (reason === NOT_YOURS || reason === 'only the singer can skip this song') return 'not_yours';
+	if (
+		reason.startsWith('unknown entry:') ||
+		reason.startsWith(`${ON_DECK_HELD}:`) ||
+		reason === 'that song is not waiting' ||
+		reason === 'only a waiting turn can change song' ||
+		reason === 'this turn is not held'
+	)
+		return 'stale';
+	return 'bad_request';
+}
 
 /** Null when the sender may use `control`, else the refusal. */
 export function roomRefusal(deps: Pick<HubDeps, 'roomGate'>, control: RoomControl): string | null {
@@ -133,8 +163,8 @@ export function roomRefusal(deps: Pick<HubDeps, 'roomGate'>, control: RoomContro
  * The one gate for every entry op. Order is the whole contract:
  *  1. unknown entry first, so a ghost id never reports as a permission problem;
  *  2. `toIdx` shape next — a non-integer is refused rather than silently clamped to 0 by `moveToIndex`;
- *  3. OWNERSHIP SHORT-CIRCUITS BEFORE the room control: your own picks are always yours, so a locked `line`
- *     never reaches your own song (03 §1.5).
+ *  3. the room control: an `others` op SHORT-CIRCUITS on ownership, so a locked `line` never reaches your own song
+ *     (03 §1.5); an `all` op (`line.move`, `line.play-next`) changes the room's order and asks for every turn (D-04).
  *  4. ON DECK IS HELD, last, and keyed on the HELD entry's owner, not the moved one's: a reorder by anyone but Theo may
  *     not move Theo's On deck entry or land a row in front of it — Ana's own song included (proposal 14,
  *     `heldOnDeck`). Theo keeps every move he has. Removal is not a reorder and is not held.
@@ -142,36 +172,39 @@ export function roomRefusal(deps: Pick<HubDeps, 'roomGate'>, control: RoomContro
 function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: HubDeps): string | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);
 	if (!target) return `unknown entry: ${op.id}`;
-	if (op.op === 'move-to-index' && !Number.isInteger(op.toIdx)) return `invalid toIdx: ${String(op.toIdx)}`;
-	if (op.op === 'replace-media') {
-		// A HELD turn's swap lifts the hold, so it is the singer's own Pick another, like their Try again (on-deck-ops.ts):
-		// `remove-any` must not let anyone else spend it or push the turn ahead of whoever is On deck (#1047 r2).
-		if (target.playFailed && target.singerId !== deps.actorSingerId) return 'only the singer can change this entry';
+	if (op.op === 'line.move' && !Number.isInteger(op.toIdx)) return `invalid toIdx: ${String(op.toIdx)}`;
+	// Refused rather than a silent no-op, so the D-01 `reject` can say `stale`: only the waiting line reorders.
+	if ((op.op === 'line.move' || op.op === 'line.play-next') && !isWaiting(target)) return 'that song is not waiting';
+	if (op.op === 'line.swap') {
+		// A `picking` turn's swap puts it back in the line, so it is the singer's own pick, like their Try again
+		// (on-deck-ops.ts): nobody else may spend it or push the turn ahead of whoever is On deck (#1047 r2).
+		if (target.status === 'picking' && target.singerId !== deps.actorSingerId) return NOT_YOURS;
 		if (!deps.mediaById.has(op.mediaId)) return `unknown media: ${op.mediaId}`;
 		// `applyOp` would no-op anyway; refused so the phone's optimistic copy is rolled back rather than kept.
-		if (target.status !== 'queued') return 'only a waiting turn can change song';
+		if (!isWaiting(target)) return 'only a waiting turn can change song';
 		// REQUIRED and range-checked like a preset: absent would read as "keep the dead song's key" on apply.
 		if (op.keyShift === undefined) return 'missing keyShift';
 		const prefs = entryPrefsRefusal({ keyShift: op.keyShift, guideLevel: op.guideLevel });
 		if (prefs) return prefs;
-		// A guide preset is the singer's own voice (on-deck-ops.ts), so `remove-any` does not reach it.
-		if (op.guideLevel != null && target.singerId !== deps.actorSingerId) return 'only the singer can change this entry';
-		// The SAME song again is a Try again, not a new chance: it keeps its failure count, so it is held to the same limit.
-		if (op.mediaId === target.mediaId && target.playFailed && !canRetryPlay(target))
+		// A guide preset is the singer's own voice (on-deck-ops.ts), so `canRoom('line')` does not reach it.
+		if (op.guideLevel != null && target.singerId !== deps.actorSingerId) return NOT_YOURS;
+		// The SAME song again is a Try again, not a new chance: it keeps its retry count, so it is held to the same limit.
+		if (op.mediaId === target.mediaId && target.status === 'picking' && !canRetry(target))
 			return 'this song failed twice; pick another';
 	}
-	if (target.singerId !== deps.actorSingerId) {
-		// Removing the playing entry ends the song, so it is a skip and obeys Who can skip (#1571). Nothing else a client
-		// sends reaches the playing entry: reorders index queued rows only, and a swap needs a waiting turn.
-		const ends = op.op === 'remove' && op.id === deps.state.playback.currentEntryId;
-		// D-02/D-31: someone else's skip needs Who can skip: everyone AND an unlocked `skip`; the host gets no bypass.
-		if (ends && deps.getSettings?.().room.whoCanSkip === 'singer') return 'only the singer can skip this song';
-		const refused = roomRefusal(deps, ends ? 'skip' : ENTRY_OP_GATE[op.op]);
-		if (refused) return refused;
-	}
-	// A replace moves no turn, as a remove does not, so the On deck hold (a guard on reorders) does not judge it:
+	const gate = ENTRY_OP_GATE[op.op];
+	const others = target.singerId !== deps.actorSingerId;
+	// Removing the playing entry ends the song, so it is a skip and obeys Who can skip (#1571). Nothing else a client
+	// sends reaches the playing entry: reorders index waiting rows only, and a swap needs a waiting turn.
+	const ends = others && op.op === 'line.remove' && op.id === deps.state.playback.currentEntryId;
+	// D-02/D-31: someone else's skip needs Who can skip: everyone AND an unlocked `skip`; the host gets no bypass.
+	if (ends && deps.getSettings?.().room.whoCanSkip === 'singer') return 'only the singer can skip this song';
+	const control = ends ? 'skip' : 'all' in gate ? gate.all : others ? gate.others : null;
+	const refused = control ? roomRefusal(deps, control) : null;
+	if (refused) return refused;
+	// A swap moves no turn, as a remove does not, so the On deck hold (a guard on reorders) does not judge it:
 	// Pick another keeps the singer's spot. The dead song it replaces was never On deck, since only a playable one is.
-	if (op.op === 'remove' || op.op === 'replace-media') return null;
+	if (op.op === 'line.remove' || op.op === 'line.swap') return null;
 	const ordering = orderingOf(deps);
 	const entries = deps.state.entries as QueueEntry[];
 	const held = heldOnDeck(entries, deps.mediaById, ordering, deps.listAway?.() ?? []);
@@ -191,7 +224,7 @@ export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | nul
 	if (!deps.actorSingerId) return 'join the room first';
 	const { op } = cmd;
 	switch (op.op) {
-		case 'add': {
+		case 'line.add': {
 			if (!op.entry?.id) return 'missing entry id';
 			// singerId is NOT NULL in queue_entries: reject here rather than throw mid-flush.
 			if (!op.entry.singerId) return 'missing singerId';
@@ -202,13 +235,11 @@ export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | nul
 				return `unknown media: ${op.entry.mediaId}`;
 			// applyOp overwrites in place on id match, so an id colliding with a DIFFERENT live entry would
 			// let one phone hijack another's turn and orphan the displaced media's process. Re-adding the
-			// SAME identity onto a still-'queued' row IS allowed (optimistic echo, idempotent redelivery).
+			// SAME identity onto a still-waiting row IS allowed (optimistic echo, idempotent redelivery).
 			const existing = deps.state.entries.find((e) => e.id === op.entry.id);
 			if (
 				existing &&
-				(existing.singerId !== op.entry.singerId ||
-					existing.mediaId !== op.entry.mediaId ||
-					existing.status !== 'queued')
+				(existing.singerId !== op.entry.singerId || existing.mediaId !== op.entry.mediaId || !isWaiting(existing))
 			)
 				return `entry id already taken: ${op.entry.id}`;
 			// Only `status` reaches the queue verbatim from the client. `addedAt` is re-stamped from the
@@ -222,16 +253,17 @@ export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | nul
 			}
 			return entryPrefsRefusal(op.entry);
 		}
-		case 'remove':
+		case 'line.remove':
 		case 'move':
-		case 'move-to-index':
-		case 'replace-media':
+		case 'line.move':
+		case 'line.play-next':
+		case 'line.swap':
 			return entryOpRefusal(op, deps);
-		case 'set-entry-prefs':
-		case 'not-yet':
-		case 'retry-play':
+		case 'turn.prefs':
+		case 'line.let-others-first':
+		case 'turn.retry':
 			return onDeckOpRefusal(op, deps);
-		case 'for-room':
+		case 'turn.for-room':
 			return forRoomOpRefusal(op, deps);
 		case 'surprise':
 			return surpriseOpRefusal(op, deps);
@@ -274,7 +306,7 @@ export function handleQueueCommand(
 	// A song in a new turn that isn't ready any more is made now, or the add is refused with why (#1162). Not for a
 	// resend already applied, and before `seenOp`, so a refused add never enters the ledger.
 	const addedMediaId =
-		cmd.op.op === 'add' ? cmd.op.entry.mediaId : cmd.op.op === 'replace-media' ? cmd.op.mediaId : null;
+		cmd.op.op === 'line.add' ? cmd.op.entry.mediaId : cmd.op.op === 'line.swap' ? cmd.op.mediaId : null;
 	if (addedMediaId && deps.prepareAdd && !deps.hasOp?.(cmd.clientOpId)) {
 		const refused = deps.prepareAdd(addedMediaId, deps.actorSingerId!);
 		if (refused) {
@@ -290,33 +322,31 @@ export function handleQueueCommand(
 		return null;
 	}
 
-	if (cmd.op.op === 'add') deps.recordAdd?.(cmd.op.entry.mediaId); // popularity shortcut tracking
+	if (cmd.op.op === 'line.add') deps.recordAdd?.(cmd.op.entry.mediaId); // popularity shortcut tracking
 
 	// Captured BEFORE applying: afterwards it is gone from state, and cancellation needs to know which
 	// media just lost a claim.
-	// A replace takes the OLD song's claim away just as a remove does.
-	const removedMediaId =
-		cmd.op.op === 'remove' || cmd.op.op === 'replace-media'
-			? (deps.state.entries.find((e) => e.id === (cmd.op as { id: string }).id)?.mediaId ?? null)
-			: null;
+	// A swap takes the OLD song's claim away just as a remove does.
+	const target = 'id' in cmd.op ? deps.state.entries.find((e) => e.id === (cmd.op as { id: string }).id) : undefined;
+	const removedMediaId = cmd.op.op === 'line.remove' || cmd.op.op === 'line.swap' ? (target?.mediaId ?? null) : null;
 
 	// Re-stamp addedAt from the room's monotonic clock: every queue-order policy ranks singers by it, so
 	// a client-supplied stamp could jump the queue. `deferred` ("Not yet" spent) is server-owned the same way: a
 	// client-minted one is dropped rather than trusted, and a re-add of a live id (the optimistic echo) keeps the
-	// server's own value, so re-sending an add cannot buy a spent "Not yet" back. `playFailed` and `playFailures` are the
-	// TV's verdict, kept by the same rule: a re-sent add can neither lift a held turn, mint one, nor buy back a Try again.
+	// server's own value, so re-sending an add cannot buy a spent "Not yet" back. A `picking` status and `retries` are
+	// the TV's verdict, kept by the same rule: a re-sent add can neither lift a picking turn nor buy back a Try again.
 	let op: QueueOp = cmd.op;
-	if (op.op === 'add') {
+	if (op.op === 'line.add') {
 		const { entry } = op;
 		const existing = deps.state.entries.find((e) => e.id === entry.id);
 		op = {
-			op: 'add',
+			op: 'line.add',
 			entry: {
 				...entry,
+				status: existing?.status ?? entry.status,
 				deferred: existing?.deferred,
-				playFailed: existing?.playFailed,
-				playFailures: existing?.playFailures,
-				// Only `for-room` sets the label: an add can neither mint it nor, re-sent, clear it.
+				retries: existing?.retries,
+				// Only `turn.for-room` sets the label: an add can neither mint it nor, re-sent, clear it.
 				forRoom: existing?.forRoom,
 				// The singer may add a song as a surprise, so not even the add's frame shows it; a re-add keeps the server's.
 				surprise: existing ? existing.surprise : entry.surprise === true || undefined,
@@ -327,7 +357,7 @@ export function handleQueueCommand(
 
 	// An add lands behind a held On deck entry under every queue order (proposal 14, `insertEntry`).
 	const held =
-		op.op === 'add'
+		op.op === 'line.add'
 			? heldOnDeck(deps.state.entries as QueueEntry[], deps.mediaById, orderingOf(deps), deps.listAway?.() ?? [])
 			: null;
 	const { rev, canonicalOps, entries } = deps.state.applyQueueOp(op, { heldId: held?.id ?? null });
@@ -335,10 +365,10 @@ export function handleQueueCommand(
 	// AFTER applying, so the hook sees the post-remove queue and can decide whether to cancel.
 	if (removedMediaId) deps.onEntryRemoved?.(removedMediaId, entries);
 
-	// AFTER applying, so `entries` carries the new row; only on `add` and `replace-media` (a new song in a turn), so
+	// AFTER applying, so `entries` carries the new row; only on `line.add` and `line.swap` (a new song in a turn), so
 	// move/remove/status never re-prioritize a process.
-	if (cmd.op.op === 'add') deps.onEntryAdded?.(cmd.op.entry.mediaId, entries);
-	if (cmd.op.op === 'replace-media') deps.onEntryAdded?.(cmd.op.mediaId, entries);
+	if (cmd.op.op === 'line.add') deps.onEntryAdded?.(cmd.op.entry.mediaId, entries);
+	if (cmd.op.op === 'line.swap') deps.onEntryAdded?.(cmd.op.mediaId, entries);
 
 	// ONE broadcast: pruned, reseq'd entries plus referenced media inline, so clients adopt server
 	// rotationSeq without a second full queue:sync per mutation.
@@ -347,6 +377,15 @@ export function handleQueueCommand(
 		patch: { rev, ops: canonicalOps, causedBy: cmd.clientOpId, entries, media: mediaFor(entries, deps) }
 	};
 	deps.publish(patch);
+	const what = LINE_NOTICE[cmd.op.op as keyof typeof LINE_NOTICE];
+	if (what && target && target.singerId !== deps.actorSingerId)
+		deps.notice?.({
+			key: 'notice.line',
+			by: { singerId: deps.actorSingerId! } satisfies PersonRef,
+			what,
+			turnId: target.id,
+			at: new Date().toISOString()
+		});
 	return patch;
 }
 

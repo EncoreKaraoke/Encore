@@ -76,7 +76,7 @@ function harness() {
 
 const add = (entryId: string, mediaId: string, clientOpId: string): ClientCommand => ({
 	clientOpId,
-	op: { op: 'add', entry: entry(entryId, 'ana', Number(clientOpId) || 1, mediaId) }
+	op: { op: 'line.add', entry: entry(entryId, 'ana', Number(clientOpId) || 1, mediaId) }
 });
 
 // ── Site A: play tracking (server.ts onNowPlaying → app.plays.onNowPlaying, fed at
@@ -84,7 +84,7 @@ const add = (entryId: string, mediaId: string, clientOpId: string): ClientComman
 
 test('play tracking: starting a song feeds the current entry through HubDeps.onNowPlaying', () => {
 	const h = harness();
-	h.state.applyQueueOp({ op: 'add', entry: entry('q1', 'ana', 1, 'm1') });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'ana', 1, 'm1') });
 	// The real player command runs beginSinging + emitNowPlaying, which calls deps.onNowPlaying.
 	handlePlayerCommand({ cmd: 'play' }, h.deps);
 	// Mutating player.ts to `deps.onNowPlaying?.(null)` clears the tracker instead: playsLogged stays
@@ -95,8 +95,8 @@ test('play tracking: starting a song feeds the current entry through HubDeps.onN
 
 test('play tracking: advancing to the next song feeds the new entry, and only genuine changes count', () => {
 	const h = harness();
-	h.state.applyQueueOp({ op: 'add', entry: entry('q1', 'ana', 1, 'm1') });
-	h.state.applyQueueOp({ op: 'add', entry: entry('q2', 'ana', 2, 'm2') });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'ana', 1, 'm1') });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'ana', 2, 'm2') });
 	handlePlayerCommand({ cmd: 'play' }, h.deps); // starts q1
 	handlePlayerCommand({ cmd: 'skip', entryId: 'q1' }, h.deps); // advances to q2
 	// Two distinct entries → two logged plays fed through the hook. A no-op'd hook logs nothing.

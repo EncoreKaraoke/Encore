@@ -712,7 +712,7 @@ The `spotlight` probe holds these on the same story:
   and `aria-controls`. It opens `src/lib/ui/GuideMore.svelte` in the host's own flow, below the Guide row: never a
   sheet or a popover over the page (the vaul lesson below). The panel holds a native range slider, named "Guide" with
   value text "Guide 45%", and a Room default chip that sends `null`. A drag sends at most every 150 ms, and the release
-  always sends. The card sends it as the turn's preset (`set-entry-prefs`), the flood as the live `guide` command.
+  always sends. The card sends it as the turn's preset (`turn.prefs`), the flood as the live `guide` command.
   Escape closes it and hands focus back to More; a tap outside closes it too. The flood counts the panel as a
   control, so a tap beside the slider doesn't drop it. The panel loads on first open, and like the segments it has no
   `<style>` block. The `guide-more` probe drives both hosts.
@@ -1069,7 +1069,7 @@ reason; all three of those rules live in `queue-drag.ts`, and the route keeps on
 Arrow Up/Down on the grip is the single-pointer alternative (SC 2.5.7 / 2.1.1).
 
 **BOTH ROW KINDS TAKE THE GRIP, and the cooking one is the row a guest most wants to move.** A song that is still
-processing holds its turn, so it is a queued entry like any other: the server's `move-to-index` gate consults
+processing holds its turn, so it is a queued entry like any other: the server's `line.move` gate consults
 identity, an integer index and ownership, never readiness. The handle is gated on `ProcessingCard`'s `grip` prop —
 not on `reorderable`, which only widens the actions cluster — and a route that passes one where the component
 reads the other leaves the cooking card with no handle and no keyboard path beside neighbours that have both,
@@ -1285,11 +1285,11 @@ card turns "Making karaoke…", a row shorter, for about a frame, then fails aga
 ### Everyone's up: the Queue row
 
 Proposal 41, PR 1 (#1418). On the guest's own waiting row (`QueueRow`, a ready song, not a held turn) a line under the
-title holds one toggle chip, **Everyone** (#1468). A tap sends the absolute `for-room` op through the queue store
+title holds one toggle chip, **Everyone** (#1468). A tap sends the absolute `turn.for-room` op through the queue store
 (`setForRoom`), so the row changes this frame and rolls back on a refusal. The name line then reads **Everyone** with
 the room's gold dot, and the chip shows pressed, filled with the accent, until the song starts. Every other phone's row reads
 **Everyone · from Theo**, because it is still Theo's turn, and offers no toggle. A host's phone does not offer one
-either: the host's reach is the server's (docs/SERVER.md, the for-room op), not a button, in this PR. Nothing reaches
+either: the label is the singer's alone (docs/SERVER.md, the for-room op; DL-OWN-05). Nothing reaches
 Sing (`/`).
 
 - **Its own line, not a third control beside the ✕.** At 320 px the title keeps its width. The line is there in both
@@ -1299,7 +1299,7 @@ Sing (`/`).
   its name is `forRoomName` (`$lib/phrasing/for-room`): the word, then the song. It is one element in both states, so
   focus stays on it. The word lives in its own module, not `row-action-names`, because that one is a chunk `/` loads
   and every export in it ships there.
-- **What reaches `/` anyway:** the reducer's `for-room` case (`applyOp`, the same code on both ends) and the store's
+- **What reaches `/` anyway:** the reducer's `turn.for-room` case (`applyOp`, the same code on both ends) and the store's
   `setForRoom`, which sit in chunks every phone page shares: +36 B gz on `/` at #1418.
 - **The gold is the TV's `--reel-room`** (#ffdf7a), written in QueueRow's own style rather than as an `app.css` token,
   which `/` would load and pay for. `row-action-names.test.ts` holds the two hexes equal. It overrides `background`,

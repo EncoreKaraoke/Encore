@@ -26,7 +26,7 @@ test('optimistic add renders immediately, BEFORE any server broadcast', () => {
 	expect(store.entries.map((e) => e.id)).toEqual([id]); // rendered this frame
 	expect(store.pendingCount).toBe(1);
 	expect(sent).toHaveLength(1);
-	expect(sent[0]!.op.op).toBe('add');
+	expect(sent[0]!.op.op).toBe('line.add');
 	expect(store.rev).toBe(0); // server hasn't responded yet
 });
 
@@ -217,7 +217,7 @@ test('observer applies a remote add (no pending, just inserts)', () => {
 		rotationSeq: 0,
 		addedAt: 1
 	};
-	store.onServerEvent({ type: 'queue:patch', patch: { rev: 1, ops: [{ op: 'add', entry: remote }] } });
+	store.onServerEvent({ type: 'queue:patch', patch: { rev: 1, ops: [{ op: 'line.add', entry: remote }] } });
 	expect(store.entries.map((e) => e.id)).toEqual(['other']);
 });
 
@@ -331,9 +331,9 @@ test('a lower-rev queue:patch does NOT rewind rev, and the next real patch still
 	expect(store.entries.map((e) => e.id)).toEqual(['z']);
 });
 
-// moveToIndex emits a `move-to-index` op (a GLOBAL queued index, crossing singers) and applies it
+// moveToIndex emits a `line.move` op (a GLOBAL queued index, crossing singers) and applies it
 // optimistically through the same applyAndReseq reducer the server runs.
-test('moveToIndex emits move-to-index and pulls the entry to the global index this frame', () => {
+test('moveToIndex emits line.move and pulls the entry to the global index this frame', () => {
 	const { store, sent } = makeStore();
 	store.onServerEvent({
 		type: 'queue:sync',
@@ -346,8 +346,8 @@ test('moveToIndex emits move-to-index and pulls the entry to the global index th
 	// A cross-singer reorder, which `move` cannot express.
 	store.moveToIndex('b1', 0);
 	const last = sent.at(-1)!;
-	expect(last.op.op).toBe('move-to-index');
-	expect(last.op).toMatchObject({ op: 'move-to-index', id: 'b1', toIdx: 0 });
+	expect(last.op.op).toBe('line.move');
+	expect(last.op).toMatchObject({ op: 'line.move', id: 'b1', toIdx: 0 });
 	expect(store.entries[0]!.id).toBe('b1'); // landed at the front optimistically this frame
 	expect(store.pendingKindById.get('b1')).toBe('move'); // shown as a pending reorder, not an add
 });
@@ -355,7 +355,7 @@ test('moveToIndex emits move-to-index and pulls the entry to the global index th
 test('addSong carries a key and guide on the add itself, so a turn that starts at once still has them', () => {
 	const { store, sent } = makeStore();
 	store.addSong('m1', -2, 0.3);
-	expect(sent.at(-1)!.op).toMatchObject({ op: 'add', entry: { mediaId: 'm1', keyShift: -2, guideLevel: 0.3 } });
+	expect(sent.at(-1)!.op).toMatchObject({ op: 'line.add', entry: { mediaId: 'm1', keyShift: -2, guideLevel: 0.3 } });
 	store.addSong('m2');
 	expect((sent.at(-1)!.op as { entry: object }).entry).not.toHaveProperty('guideLevel');
 });
@@ -368,7 +368,7 @@ test('replaceMedia swaps the song this frame and shows the row as a pending add'
 		entries: [{ id: 'a1', mediaId: 'dead', singerId: 'me', status: 'queued', rotationSeq: 0, addedAt: 1 }]
 	});
 	store.replaceMedia('a1', 'fresh', 2);
-	expect(sent.at(-1)!.op).toEqual({ op: 'replace-media', id: 'a1', mediaId: 'fresh', keyShift: 2 });
+	expect(sent.at(-1)!.op).toEqual({ op: 'line.swap', id: 'a1', mediaId: 'fresh', keyShift: 2 });
 	expect(store.entries[0]).toMatchObject({ id: 'a1', mediaId: 'fresh' });
 	// A new song in the turn is waiting on the server to take it, exactly as an add is.
 	expect(store.pendingKindById.get('a1')).toBe('add');

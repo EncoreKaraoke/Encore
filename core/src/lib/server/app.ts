@@ -958,6 +958,11 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		// Read per call from the room's stored host (D-02), so a host who stopped is a guest from the next frame.
 		roomGate: (control) => roomGate(app, perFrame.actorSingerId, control),
 		seenOp: perFrame.seenOp,
-		hasOp: perFrame.hasOp
+		hasOp: perFrame.hasOp,
+		// The actor's kept person rides along, as on every PersonRef, and the room's clock stamps it.
+		notice: (n) => {
+			const personId = app.singers?.byId(n.by.singerId)?.personId;
+			app.roomChanged?.({ ...n, by: personId ? { ...n.by, personId } : n.by, at: new Date(app.now()).toISOString() });
+		}
 	};
 }

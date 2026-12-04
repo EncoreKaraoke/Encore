@@ -79,7 +79,7 @@ test('a surprise taken out before it played is not named by a replay from before
 	}
 	const [onStage, secret] = media as [string, string];
 	const entry = (id: string, mediaId: string, surprise?: true) => ({
-		op: 'add',
+		op: 'line.add',
 		entry: { id, singerId: maya.id, mediaId, addedAt: Date.now(), status: 'queued', ...(surprise && { surprise }) }
 	});
 	// One song on stage, so the surprise waits in the line, hidden.
@@ -95,7 +95,7 @@ test('a surprise taken out before it played is not named by a replay from before
 
 	mayaWs.ws.send(command(entry('e-secret', secret, true), 'op-secret'));
 	await sleep(400);
-	mayaWs.ws.send(command({ op: 'remove', id: 'e-secret' }, 'op-gone'));
+	mayaWs.ws.send(command({ op: 'line.remove', id: 'e-secret' }, 'op-gone'));
 	await sleep(400);
 
 	// The guest comes back naming the rev from before the surprise.

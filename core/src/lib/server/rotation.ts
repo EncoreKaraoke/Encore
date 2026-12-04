@@ -4,6 +4,7 @@ import {
 	applyAndReseq,
 	assignSeqs,
 	heldEntryId,
+	isWaiting,
 	readyToSing,
 	type Ordering,
 	type QueueEntry,
@@ -29,10 +30,10 @@ export function nextPlayable(
 	mediaById: Map<string, Media>,
 	ordering: Ordering = {}
 ): { next: QueueEntry | null; held: QueueEntry[] } {
-	const ordered = reseq(entries, ordering).filter((e) => e.status === 'queued');
+	const ordered = reseq(entries, ordering).filter(isWaiting);
 	const held: QueueEntry[] = [];
 	for (const e of ordered) {
-		if (!e.playFailed && isEntryReady(e, mediaById)) return { next: e, held };
+		if (e.status === 'queued' && isEntryReady(e, mediaById)) return { next: e, held };
 		held.push(e); // processing, or its song failed on the TV — hold its slot, try the next singer
 	}
 	return { next: null, held };
@@ -52,12 +53,12 @@ export function heldOnDeck(
 }
 
 /** Would `op` move the held entry, or put an entry in front of it that was not there before? Judged on the list the op
- *  would COMMIT, so `move` and `move-to-index` answer through the one shared arithmetic. Moving a row from in front of
+ *  would COMMIT, so `move`, `line.move` and `line.play-next` answer through the one shared arithmetic. Moving a row from in front of
  *  it to behind it, or among the rows behind it, steals nothing. */
 export function stealsHeld(entries: QueueEntry[], op: QueueOp, held: QueueEntry, ordering: Ordering): boolean {
 	if ('id' in op && op.id === held.id) return true;
 	const ahead = (list: QueueEntry[]) => {
-		const queued = reseq(list, ordering).filter((e) => e.status === 'queued');
+		const queued = reseq(list, ordering).filter(isWaiting);
 		const at = queued.findIndex((e) => e.id === held.id);
 		return new Set(queued.slice(0, Math.max(0, at)).map((e) => e.id));
 	};
@@ -73,5 +74,5 @@ export function upNextAfter(
 	ordering: Ordering = {}
 ): QueueEntry | null {
 	const ordered = reseq(entries, ordering).filter((e) => e.status === 'queued' && e.id !== currentId);
-	return ordered.find((e) => !e.playFailed && isEntryReady(e, mediaById)) ?? null;
+	return ordered.find((e) => isEntryReady(e, mediaById)) ?? null;
 }

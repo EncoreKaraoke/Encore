@@ -120,7 +120,7 @@ test('a song that fails mid-song and comes back by Try again, with nothing betwe
 	handleTelemetry({ entryId: 'maya', positionSec: 40, failed: true }, deps);
 	expect(state.playback.currentEntryId).toBeNull();
 	expect(state.playback.startedId).toBeNull();
-	handleQueueCommand({ clientOpId: 'c1', op: { op: 'retry-play', id: 'maya' } }, deps);
+	handleQueueCommand({ clientOpId: 'c1', op: { op: 'turn.retry', id: 'maya' } }, deps);
 	reconcileOnReady(deps);
 	expect(state.playback).toMatchObject({ currentEntryId: 'maya', isPlaying: true, startedId: null });
 	handleTelemetry({ entryId: 'maya', positionSec: 0, started: true }, deps);

@@ -131,7 +131,7 @@ export function deleteMediaEntirely(mediaId: string, deps: DeleteMediaDeps): Del
 	// currentEntryId goes DANGLING and reconcileOnReady skips to the next playable singer.
 	const doomed = hub.state.entries.filter((e: QueueEntry) => e.mediaId === mediaId);
 	const wasPlaying = doomed.some((e: QueueEntry) => e.id === hub.state.playback.currentEntryId);
-	for (const e of doomed) hub.state.applyQueueOp({ op: 'remove', id: e.id });
+	for (const e of doomed) hub.state.applyQueueOp({ op: 'line.remove', id: e.id });
 	if (wasPlaying) reconcileOnReady(hub);
 	// applyQueueOp publishes nothing on its own. Queue FIRST, since nowplaying:changed names an entry the
 	// client should already hold.

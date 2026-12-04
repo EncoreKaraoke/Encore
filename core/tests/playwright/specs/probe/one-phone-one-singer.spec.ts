@@ -244,7 +244,7 @@ const add = (singerId: string, mediaId: string) => ({
 	command: {
 		clientOpId: `op-${Math.random().toString(36).slice(2)}`,
 		op: {
-			op: 'add',
+			op: 'line.add',
 			entry: {
 				id: `e-${Math.random().toString(36).slice(2)}`,
 				mediaId,

@@ -1,0 +1,112 @@
+// The D-01 `cmd` line RoomOps (D-04, D-11), translated onto the old `queue:command` path so both wires share one
+// validator and one reducer (hub.ts `handleQueueCommand`). See docs/SERVER.md#the-socket-protocol.
+
+import { isWaiting, type QueueEntry, type QueueOp, type ServerEvent } from '../../contract';
+import type { ErrorCode } from '../../contract/errors';
+import type { RoomOp } from '../../contract/ops';
+import { notYetTarget } from '../../on-deck';
+import { isEntryReady, reseq } from '../rotation';
+import { handleQueueCommand, orderingOf, rejectCodeOf, type HubDeps } from './hub';
+
+/** "Not yet" with nobody behind to let through: the hub's index refusal, which the D-01 wire calls `stale`. */
+const NOBODY_BEHIND = -1;
+
+export const LINE_OPS = [
+	'line.add',
+	'line.move',
+	'line.remove',
+	'line.play-next',
+	'line.let-others-first',
+	'line.swap',
+	'turn.prefs',
+	'turn.retry',
+	'turn.for-room',
+	'turn.surprise'
+] as const satisfies readonly RoomOp['op'][];
+export type LineOp = Extract<RoomOp, { op: (typeof LINE_OPS)[number] }>;
+
+export function isLineOp(op: RoomOp): op is LineOp {
+	return (LINE_OPS as readonly string[]).includes(op.op);
+}
+
+export interface LineCmdFacts {
+	now: number;
+	/** The key this singer last finished the song in, as the old phone's Your songs row reads it; 0 when none. */
+	rememberedKey?: (singerId: string, songId: string) => number;
+}
+
+type Translated = { ok: true; op: QueueOp } | { ok: false; code: ErrorCode };
+
+/** The QueueOp a line RoomOp means, or the code it is refused with before it reaches the hub. */
+export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Translated {
+	const actor = deps.actorSingerId;
+	switch (op.op) {
+		case 'line.add':
+			if (!actor) return { ok: false, code: 'not_joined' };
+			return {
+				ok: true,
+				op: {
+					op: 'line.add',
+					entry: {
+						id: op.turnId,
+						mediaId: op.songId,
+						singerId: actor,
+						status: 'queued',
+						addedAt: facts.now,
+						rotationSeq: 0,
+						...(op.keyShift !== undefined ? { keyShift: op.keyShift } : {}),
+						...(op.guideLevel !== undefined ? { guideLevel: op.guideLevel } : {})
+					}
+				}
+			};
+		case 'line.move':
+			return { ok: true, op: { op: 'line.move', id: op.turnId, toIdx: op.toIndex } };
+		case 'line.remove':
+			return { ok: true, op: { op: 'line.remove', id: op.turnId } };
+		case 'line.play-next':
+			return { ok: true, op: { op: 'line.play-next', id: op.turnId } };
+		case 'line.let-others-first': {
+			// Where the old phone's "Not yet" sends it: behind the next someone else's turn that can play.
+			const waiting = reseq(deps.state.entries as QueueEntry[], orderingOf(deps)).filter(isWaiting);
+			const target = notYetTarget(waiting, op.turnId, (e) => e.status === 'queued' && isEntryReady(e, deps.mediaById));
+			// With no target the hub still judges it, so an unknown turn or someone else's reads as such.
+			return { ok: true, op: { op: 'line.let-others-first', id: op.turnId, toIdx: target?.toIdx ?? NOBODY_BEHIND } };
+		}
+		case 'line.swap': {
+			const singer = deps.state.entries.find((e) => e.id === op.turnId)?.singerId ?? actor ?? '';
+			const keyShift = facts.rememberedKey?.(singer, op.songId) ?? 0;
+			return { ok: true, op: { op: 'line.swap', id: op.turnId, mediaId: op.songId, keyShift, guideLevel: null } };
+		}
+		case 'turn.prefs':
+			return {
+				ok: true,
+				op: { op: 'turn.prefs', id: op.turnId, keyShift: op.keyShift, guideLevel: op.guideLevel }
+			};
+		case 'turn.retry':
+			return { ok: true, op: { op: 'turn.retry', id: op.turnId } };
+		case 'turn.for-room':
+			return { ok: true, op: { op: 'turn.for-room', id: op.turnId, on: op.on } };
+		case 'turn.surprise':
+			return { ok: true, op: { op: 'surprise', id: op.turnId, on: op.on } };
+	}
+}
+
+/** One line `cmd`: applied through the hub, or refused with its D-01 code. `opId` is the hub's `clientOpId`, so a
+ *  resend is re-acked exactly as on the old wire. */
+export function runLineCmd(
+	opId: string,
+	op: LineOp,
+	deps: HubDeps,
+	facts: LineCmdFacts
+): { ok: true } | { ok: false; code: ErrorCode } {
+	const translated = toQueueOp(op, deps, facts);
+	if (!translated.ok) return translated;
+	const refused: { reason?: string } = {};
+	const onReject = (e: ServerEvent) => {
+		if (e.type === 'op:reject') refused.reason = e.reason;
+	};
+	handleQueueCommand({ clientOpId: opId, op: translated.op }, deps, onReject);
+	if (refused.reason === undefined) return { ok: true };
+	if (refused.reason === `invalid toIdx: ${NOBODY_BEHIND}`) return { ok: false, code: 'stale' };
+	return { ok: false, code: rejectCodeOf(refused.reason) };
+}

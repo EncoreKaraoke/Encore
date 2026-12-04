@@ -175,13 +175,13 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   queue is a no-op and switching the room's algorithm re-sorts nothing already queued.
 - **The queued rows are permuted among the slots they already occupy.** A playing or terminal entry keeps its
   slot and never occupies a queued index, so an insert can never displace the song on stage.
-- **`move` counts the singer's OWN queued picks; `move-to-index` counts every queued entry.** `move` permutes
+- **`move` counts the singer's OWN queued picks; `line.move` counts every waiting entry.** `move` permutes
   one singer's songs among slots that singer already holds, so it can never jump another singer — a
-  cross-singer move must be `move-to-index`, gated on the `line` room control. Counting a playing entry in
-  either index space makes every index one short.
+  cross-singer move must be `line.move`, gated on the `line` room control. `line.play-next` is a `line.move` to
+  index 0, first after the song on stage. Counting a playing entry in either index space makes every index one short.
 - **A song the TV cannot play is not sung.** `tv:telemetry` with `status: 'failed'` advances the room exactly
-  as `ended` does, under the same entryId rule, but the server-owned `play-failed` op puts the entry back to
-  `queued` with `playFailed` in the slot it already held. `nextPlayable` and `upNextAfter` skip it — the same
+  as `ended` does, under the same entryId rule, but the server-owned `play-failed` op sets the turn `picking`
+  (03 D-11) in the slot it already held. `nextPlayable` and `upNextAfter` skip it — the same
   held-slot rule as a song still processing — and the phone's `nextPlayableEntryId` mirrors that, so no screen
   crowns a turn the TV will pass over. Nothing moves it, which is the whole of "a failed song keeps its spot". The next
   song starts PAUSED behind the TV's Skipped notice; the TV's `resume` telemetry, naming that song, starts it, and a
@@ -196,26 +196,25 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   singing" card silent for up to ~2 s:** only the TV that raised the notice sends `resume`, so the returning one waits
   out the fallback, by design. Each timer is keyed by a hold NUMBER, not the entry: Try again lets one entry be held
   twice inside one fallback window, and the first timer must not start the second hold early.
-- **The singer's way back from a held turn is owner-only.** `retry-play` ("Try again") is one of the owner ops in
+- **The singer's way back from a `picking` turn is owner-only.** `turn.retry` ("Try again") is one of the owner ops in
   `on-deck-ops.ts`, with no `-any` capability: another singer, the TV and a socket with no session are refused. It
-  clears `playFailed` and moves nothing, so the turn plays straight after the current song, ahead of whoever is On
-  deck (who gets #14's "going first" line), or at once in an idle room, through `reconcileOnReady`. `play-failed`
-  counts `playFailures`; at `MAX_PLAY_FAILURES` (2) the hub refuses `retry-play` and the phone offers only Pick
-  another. Its `replace-media` lifts the hold and starts the count again for a DIFFERENT song; the same song keeps
-  its count and is refused past the limit, like a Try again. On a HELD turn `replace-media` is owner-only too: its
-  `line` gate on someone else's turn applies only to a turn that is not held. Its optional `guideLevel` (the new song's, from Your
-  songs; absent is the room default) is a preset, so it is checked like one and only the singer may send it. Those two ops are the only client ops that clear
-  `playFailed`. Both fields are server-owned: a re-sent `add` keeps the server's values.
-- **The for-room op: "Everyone's up" is a label, not a second singer (proposal 41).** `{ op: 'for-room'; id; on }`
+  sets the turn `queued` and moves nothing, so the turn plays straight after the current song, ahead of whoever is On
+  deck (who gets #14's "going first" line), or at once in an idle room, through `reconcileOnReady`. `turn.retry`
+  counts `retries` (the retries spent); at `MAX_RETRIES` (2) the hub refuses it and the phone offers only Pick
+  another, so a dead song plays at most three times. `line.swap` sets it `queued` and starts the count again for a
+  DIFFERENT song; the same song keeps its count and is refused past the limit, like a Try again. On a `picking` turn
+  `line.swap` is owner-only too: its `line` gate on someone else's turn applies only to a `queued` one. Its optional
+  `guideLevel` (the new song's, from Your songs; absent is the room default) is a preset, so it is checked like one
+  and only the singer may send it. Those two ops are the only client ops that leave `picking`. Both `status` and
+  `retries` are server-owned: a re-sent `line.add` keeps the server's values. The old screens read a `picking` turn
+  as `queued` with `playFailed` through `legacyEntry` in `ws/legacy-adapter.ts` (DL-BLD-38).
+- **The for-room op: "Everyone's up" is a label, not a second singer (proposal 41).** `{ op: 'turn.for-room'; id; on }`
   sets `QueueEntry.forRoom` (column `queue_entries.for_room`, default false). It is ABSOLUTE, like
-  `set-entry-prefs`, so a resend is a no-op rather than a toggle, and the reducer touches a `queued` entry only.
-  `for-room-op.ts` gates it, in this order: an unknown entry; then the OWNER or the HOST, with ownership checked
-  first so a host's own song never depends on the host session; then `queued` only, so nobody, the host included,
-  flips the song on stage; then `on` must be a boolean, rejected rather than coerced. **Host-only means verified now:**
-  the hub asks `HubDeps.actorIsHost()`, which `buildHubDeps` wires to `HostKey.isHost` on the socket's `encore_admin`
-  token at THAT frame, so a host who signed out, or whose session lapsed while the socket stayed open, is a guest for
-  the next frame; an absent hook (a caller that cannot verify) is never the host. There is no `-any` capability:
-  another guest can neither make your song the room's nor take it back. Nothing else changes: `singerId` stays the
+  `turn.prefs`, so a resend is a no-op rather than a toggle, and the reducer touches a waiting entry only.
+  `for-room-op.ts` gates it, in this order: an unknown entry; then the turn's singer ONLY, refused `only the singer
+  can change this entry` for anyone else, the host and an admin session included (03 D-04, DL-OWN-05); then waiting
+  only, so nobody flips the song on stage; then `on` must be a boolean, rejected rather than coerced. There is no
+  `-any` capability: another guest can neither make your song the room's nor take it back. Nothing else changes: `singerId` stays the
   guest who added it, so rotation (nothing in it reads the flag), the per-singer cap, cancel, Not yet, and key and
   guide ownership work as before, and `for-room.test.ts` plays one night under every queue order with and without the
   label and asserts the same order. The field is server-owned through every other door: the hub strips it from a
@@ -537,14 +536,21 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   the room gate ([The room host](#the-room-host)): `roomRefusal(deps, control)` asks `canRoom()` for the actor
   against the room's opt-in host and its locks. With no host, or no lock on that control, every joined singer
   may; an unjoined socket never may. An admin session grants nothing here (API-07), and a socket never carries one.
-- **Ownership comes first.** A singer may remove or move their own entry unconditionally; touching somebody
-  else's is the `line` room control (`remove`, `move`, `move-to-index`, `replace-media`; `ENTRY_OP_GATE`), and
-  removing the one playing is `skip`. `move` can never cross singers by construction — it permutes one singer's
-  picks among slots that singer already holds — so a cross-singer move must be `move-to-index`.
+- **Who may change the line (03 D-04, `ENTRY_OP_GATE`).** `line.move` and `line.play-next` ask the `line` room
+  control for EVERY turn, your own included: reordering the line is the line's to lock. `line.remove` and
+  `line.swap` of your own turn ask nothing; of someone else's they ask `line`, and removing the one playing is
+  `skip`. `move` (your own picks among your own slots) asks nothing and can never cross singers by construction.
+  When a `line.move`, `line.remove` or `line.play-next` touches someone else's turn, the hub emits one
+  `notice.line` (`HubDeps.notice`, wired to `app.roomChanged`); your own turns emit nothing.
+- **The new socket's line `cmd`s** (`line.add`, `line.move`, `line.remove`, `line.play-next`,
+  `line.let-others-first`, `line.swap`, `turn.prefs`, `turn.retry`, `turn.for-room`, `turn.surprise`) are
+  translated in `realtime/line-cmd.ts` onto the same `handleQueueCommand` path and answered `ack` or `reject`
+  (`locked`, `not_yours`, `stale`, else `bad_request`; `rejectCodeOf` in `hub.ts`). Every other RoomOp still
+  answers `bad_request`.
 - **On deck is held (proposal 14).** While its On deck card shows — someone else sings and it plays next — the
   room's next playable entry keeps its turn. Which entry that is has ONE rule, `heldEntryId`
   (contract/queue/on-deck-hold.ts), read by the server, the phone's pinned row and both sides' add placement:
-  - a `move` or `move-to-index` by anyone but ITS owner that would move it, or put a row in front of it, is
+  - a `move`, `line.move` or `line.play-next` by anyone but ITS owner that would move it, or put a row in front of it, is
     refused with `on deck is held: <id>` — the moved row's owner included (last check in `entryOpRefusal`);
   - an `add` lands no higher than just after it under every queue order: `insertEntry` clamps the policy's index
     through `Ordering.heldId`, which the hub supplies and the phone predicts from the same rule;
@@ -554,11 +560,11 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
     host remove (`remove` is never held), and when they leave (`doLeave` removes their queued songs).
   Changing the room's queue order mid-song re-places only future adds, never existing rows, so it cannot reorder
   past the hold; a later "re-sort on change" would have to respect it.
-- **The room gate covers only CROSS-ACTOR operations.** Removing or reordering your own entry asks no room
-  control; the `line` control gates acting on someone else's. Routing a singer's own move through the gate
-  would let a host's lock take a guest's own song from them.
-- **The actor identity is resolved from the session cookie at WS upgrade and is never client-supplied.** An
-  `add` op's `singerId` must MATCH it, or any socket could queue songs as anybody.
+- **A lock never takes your own song from you.** Removing your own turn, swapping its song and `move` among your
+  own picks ask no room control, so a host's `line` lock cannot take a guest's song away; only moving a turn in the
+  whole line (`line.move`, `line.play-next`) is the line's.
+- **The actor identity is resolved from the session cookie at WS upgrade and is never client-supplied.** A
+  `line.add` op's `singerId` must MATCH it, or any socket could queue songs as anybody.
 - **`status` is never accepted from the wire.** Only `src/lib/server/realtime/player.ts` applies a status
   change directly. Admitting one from a client lets it forge a second `playing` entry, write an
   off-vocabulary string, or retire a song whose process is still running.
@@ -579,7 +585,7 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   some sites and missed at one leaks the previous singer's choice into the next turn and the type checker
   cannot see it. Adding a field means one edit to that object; the two nullable fields reset to `null`
   (INHERIT), never to a concrete value. A song START spreads `songStart(entry)`, which is that reset with the
-  entry's on-deck preset (`QueueEntry.keyShift` / `guideLevel`, set by the owner-only `set-entry-prefs` op) in
+  entry's on-deck preset (`QueueEntry.keyShift` / `guideLevel`, set by the owner-only `turn.prefs` op) in
   place of the key and guide; an entry with no preset starts exactly reset.
 - **`state.reorder()` returns null when the order is unchanged** and then touches nothing, which is what
   makes it safe to call from the playback path as well as from a settings write.
@@ -1496,7 +1502,7 @@ waiting song. Rotation never reads it.
   viewer (`redactFor`). For everyone but the singer (other phones, the host and every TV), a hidden turn's `mediaId`
   becomes its own stub id (`surprise:<entryId>`), and the stub `Media` beside it is titled "Surprise song". It carries the
   song's readiness (the stems and lyrics gates, so rotation, On deck and "making" read right) and no title, artist,
-  art, source, length or file ref. `queue:patch` (entries, media and its `add` and `replace-media` ops), `queue:sync`,
+  art, source, length or file ref. `queue:patch` (entries, media and its `line.add` and `line.swap` ops), `queue:sync`,
   `nowplaying:changed` and `media:status` all pass through it. A song's live status goes out under each hidden turn's stub,
   and not under the song's own id when only hidden turns name it.
 - **Where it is applied.** The room channel (`server/ws/room.ts`) builds each socket's room from the queue as that
@@ -2244,7 +2250,7 @@ writes from a guest and from another site.
   words such as Official and Karaoke), the same artist when both have one, and lengths within 5 s
   (`SAME_SONG_SECONDS`). The title is the parsed one, or the raw one after an uploader's `Artist - ` prefix. Every
   script is kept, so 東京 and Tokyo never pair.
-- **The merge keeps the history.** `drop`'s queued turns become `keep`'s through `replace-media`, in their places and
+- **The merge keeps the history.** `drop`'s queued turns become `keep`'s through `line.swap`, in their places and
   with their key and guide. Its plays and recaps (`plays`, `performances`) move to `keep` in one transaction, and so
   do its playlist items (`playlist_items`, by origin); a playlist holding both keeps one. `keep`'s sidecar takes the play counts
   summed, the earlier added date, the later last play, Keep if either had it, and both songs' "They're different".
@@ -2405,7 +2411,7 @@ and its `fetch` job dying 120 s later for want of a connected worker.
 - **The per-singer cap counts live process JOBS, never queue entries.** The entry rides the WebSocket and
   the process rides HTTP, and only the entry is droppable — a phone tapping Sing while its socket
   reconnects files a process with no entry to count, so an entry-derived cap admits every tap.
-- **A queue add never books a turn nothing will make** (#1162). An `add` or a Pick another (`replace-media`) runs
+- **A queue add never books a turn nothing will make** (#1162). A `line.add` or a Pick another (`line.swap`) runs
   the hub's `prepareAdd` (`jobs/start-process.ts` `prepareTurn`) before the op enters the `clientOpId` ledger, since a
   phone's stale Library row can still offer "+" on a song that isn't ready any more:
   - **Ready by the Sing tab's rule (`readyToSing`):** booked. Its stems are then checked in the store, and a song

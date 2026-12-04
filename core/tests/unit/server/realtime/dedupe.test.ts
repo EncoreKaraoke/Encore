@@ -39,7 +39,7 @@ function harness() {
 const addCmd = (clientOpId: string, entryId: string): ClientCommand => ({
 	clientOpId,
 	op: {
-		op: 'add',
+		op: 'line.add',
 		entry: { id: entryId, mediaId: 'm1', singerId: 's1', status: 'queued', rotationSeq: -1, addedAt: 1 }
 	}
 });
@@ -89,7 +89,7 @@ test('distinct clientOpIds both apply', () => {
 // `op:reject` — a false error banner for an action that actually succeeded; the ledger's re-ack is
 // never reached because validateCommand rejects first.
 
-const removeCmd = (clientOpId: string, id: string): ClientCommand => ({ clientOpId, op: { op: 'remove', id } });
+const removeCmd = (clientOpId: string, id: string): ClientCommand => ({ clientOpId, op: { op: 'line.remove', id } });
 
 test('Finding 1: a resent already-applied REMOVE is re-acked, not rejected (its entry is now pruned)', () => {
 	const { published, state, deps } = harness();

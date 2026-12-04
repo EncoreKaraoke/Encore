@@ -91,9 +91,9 @@ const EXPECTED = [
 	'MAX_LYRICS_SCALE_PCT',
 	'MAX_MEASURABLE_LUFS',
 	'MAX_PHONES_CEILING',
-	'MAX_PLAY_FAILURES',
 	'MAX_PRESENCE_GRACE_MINUTES',
 	'MAX_PROCESSES_PER_SINGER_CEILING',
+	'MAX_RETRIES',
 	'MAX_SONG_INTRO_MS',
 	'MAX_STAGE_DIM',
 	'MEDIA_STAGES',
@@ -163,7 +163,7 @@ const EXPECTED = [
 	// names, so the palette's copies are gone and `colors.ts` — which already owns hex parsing and hue maths —
 	// exports the survivors. `canonicalHex` also replaced four hand-inlined parse-then-re-emit sites inside
 	// colors.ts itself, so nothing spells that pair out any more.
-	'canRetryPlay',
+	'canRetry',
 	'canRoom',
 	'canonicalHex',
 	'capText',
@@ -232,6 +232,7 @@ const EXPECTED = [
 	'isWorkerReportedModel',
 	'isValidSyncMode',
 	'isVoiceBandId',
+	'isWaiting',
 	'keyLabel',
 	'libraryLoudnessMedian',
 	'loudnessNormalizationGain',

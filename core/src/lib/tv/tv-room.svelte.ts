@@ -8,13 +8,13 @@ import {
 	type ClientEvent,
 	type Media,
 	type PublicSinger,
-	type QueueEntry,
 	type ServerEvent,
 	type TvBackgroundStyle,
 	type TvShow,
 	type UpForGrabsSong
 } from '$lib/contract';
 import { WsClient, type MinimalSocket } from '$lib/ws/client';
+import { legacyEntry, type LegacyEntry } from '$lib/ws/legacy-adapter';
 import { ClockOffset, clientNow, type TvClock } from './copy-clock';
 import { mergeCatalog, pruneLiveStatus, seedLiveStatus, syncLoudnessLevels } from './catalog';
 import { tvScreenId } from './screen-id';
@@ -32,7 +32,7 @@ const PING_EVERY_MS = 30_000;
 export function tvRoom(ctl: Pick<GaplessController, 'isBehind' | 'isCatchingUp'>) {
 	// ONE `$state` object, not a class: its fields are the page's reads, with no accessor pair each (CLAIM 13's /tv).
 	const room = $state({
-		entries: [] as QueueEntry[],
+		entries: [] as LegacyEntry[], // shim: legacy-adapter
 		// The Maps are only ever replaced whole, and the assignment is what publishes them (see `apply`).
 		/* eslint-disable svelte/prefer-svelte-reactivity */
 		singers: new Map() as Map<string, PublicSinger>,
@@ -206,7 +206,7 @@ export function tvRoom(ctl: Pick<GaplessController, 'isBehind' | 'isCatchingUp'>
 				room.seatNext = e.next;
 			}
 			if (e.type === 'queue:sync') {
-				room.entries = e.entries;
+				room.entries = e.entries.map(legacyEntry); // shim: legacy-adapter
 				room.liveStatus = pruneLiveStatus(room.liveStatus, e.entries);
 				// eslint-disable-next-line svelte/prefer-svelte-reactivity
 				if (e.singers) room.singers = new Map(e.singers.map((s) => [s.id, s]));

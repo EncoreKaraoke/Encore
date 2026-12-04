@@ -78,7 +78,7 @@
 // off-thread or splitting the transaction gives this reader a real false-positive window.
 
 import type { Media, QueueEntry } from '../../contract';
-import { readyToSing } from '../../contract';
+import { isWaiting, readyToSing } from '../../contract';
 
 /** One queued turn the rotation can never play. Per ENTRY, not per media: a media can hold many turns (one
  *  holds ten on the owner's copy), and the holder is what a notice or an operator line needs to name. */
@@ -119,7 +119,7 @@ export function deadTurns(
 		// 'playing' is being sung right now and 'done' is pruned on the next op, so neither is a turn the
 		// rotation is still holding. Written as the positive test rather than `!isTerminal(e)`, which admits
 		// 'playing': the claim is about what the rotation WILL play.
-		if (entry.status !== 'queued') continue;
+		if (!isWaiting(entry)) continue;
 		const media = mediaById.get(entry.mediaId);
 		// A media missing from the catalog cannot be ASKED whether it is singable, so it is not provably
 		// dead — the same reasoning `queueCardKind`'s no-media arm gives. The hub validates every add against
