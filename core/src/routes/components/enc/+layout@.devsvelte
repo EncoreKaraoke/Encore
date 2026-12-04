@@ -3,10 +3,13 @@
 	// phone.css: the app frames' glows (DS-23). useEncUi: the Encore component set, as a new screen's root sets it.
 	import '../../../phone.css';
 	import { useEncUi } from '$lib/design/ui';
+	import FontPreload from '$lib/design/FontPreload.svelte';
 
 	let { children } = $props();
 	useEncUi();
 </script>
+
+<FontPreload />
 
 <div data-ui="enc" class="enc-gallery">
 	{@render children()}

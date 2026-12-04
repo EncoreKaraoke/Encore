@@ -11,6 +11,7 @@
 @import './lib/design/theme.css';
 @import './lib/design/base.css' layer(base);
 @import './lib/design/motion.css';
+@import './lib/design/fonts.css';
 /* END NEW DESIGN SYSTEM IMPORTS */
 
 /* The design's breakpoints as variants, so no raw length appears in a media query (DS-01). */

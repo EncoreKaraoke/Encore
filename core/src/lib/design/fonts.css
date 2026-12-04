@@ -1,0 +1,62 @@
+/* The phone faces (02 §3, DS-19): three subset WOFF2 files in static/fonts, built and licensed as its README says.
+   `optional`, not `swap`: a face that misses the first paint is never swapped in, so text never moves (gate
+   claim 11); the service worker precaches static/, so later loads always have it. Each fallback is Arial (or a
+   metric twin) scaled to its face's width over the app's copy and given its vertical metrics. */
+@font-face {
+	font-family: 'Encore Sign';
+	src: url('/fonts/asap-condensed-700.woff2') format('woff2');
+	font-weight: 700;
+	font-display: optional;
+	unicode-range: U+0000-024F, U+2013-2014, U+2018-201F, U+2022, U+2026, U+20AC;
+	ascent-override: 93.4%;
+	descent-override: 21.2%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: 'Encore Body';
+	src: url('/fonts/inter-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: optional;
+	unicode-range: U+0000-024F, U+2013-2014, U+2018-201F, U+2022, U+2026, U+20AC;
+	ascent-override: 96.88%;
+	descent-override: 24.12%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: 'Encore Body';
+	src: url('/fonts/inter-600.woff2') format('woff2');
+	font-weight: 600;
+	font-display: optional;
+	unicode-range: U+0000-024F, U+2013-2014, U+2018-201F, U+2022, U+2026, U+20AC;
+	ascent-override: 96.88%;
+	descent-override: 24.12%;
+	line-gap-override: 0%;
+}
+/* shortcut: Roboto (Android) borrows Arial's overrides, about 5% off in width; give it its own alias if that shows. */
+@font-face {
+	font-family: 'Encore Sign Fallback';
+	src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold');
+	font-weight: 700;
+	size-adjust: 74.06%;
+	ascent-override: 126.11%;
+	descent-override: 28.62%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: 'Encore Body Fallback';
+	src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Roboto');
+	font-weight: 400;
+	size-adjust: 106.33%;
+	ascent-override: 91.11%;
+	descent-override: 22.69%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: 'Encore Body Fallback';
+	src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold');
+	font-weight: 600;
+	size-adjust: 100.81%;
+	ascent-override: 96.09%;
+	descent-override: 23.93%;
+	line-gap-override: 0%;
+}
