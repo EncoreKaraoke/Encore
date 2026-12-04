@@ -68,13 +68,15 @@ The global scope is the box settings below, admin only. The model settings are t
 
 ### Box settings
 
-D-46 (`src/lib/server/admin/box-settings.ts`, `storage.ts`): each admin page reads and writes its own shape, and
-every route answers `401 not_joined` without the admin session (D-03; the spec's `403 admin_only` for a guest is
-not split out yet). A body with a key the route doesn't take, or a value out of range, is a `400` and writes nothing.
+D-46 (`src/lib/server/admin/box-settings.ts`, `storage.ts`): each admin page reads and writes its own shape. Without
+the admin session every route answers `401 not_joined`, or `403 admin_only` to a joined guest (D-03). A body with a
+key the route doesn't take, or a value out of range, is a `400` and writes nothing.
 
 - **Rules** (A-16). `GET /api/admin/rules` -> `Rules`: `perSinger` (0 = no cap, up to 20), `maxPhones` (0 or 4–40,
   the env cap while `maxPhonesFromEnv`), `upgrade` (the profile's `stems.autoUpgrade`) and `upgradeModel`. `PUT`
-  takes any of `perSinger`, `maxPhones`, `upgrade` and answers `Rules`; `upgrade` saves through the profile.
+  takes any of `perSinger`, `maxPhones`, `upgrade` and answers `Rules`; `upgrade` saves through the profile. The
+  profile and the global settings are two saves, so it is all or nothing: if either fails, both go back as they
+  were and the answer is `500 internal`.
 - **Network** (A-14). `GET /api/admin/network` -> `NetworkInfo`: the join address, the addresses on offer (a saved
   one that is neither `ENCORE_PUBLIC_ORIGIN` nor the box's own reads as `proxy`), and the last check.
   `PUT { joinOrigin }` saves it (`''` is the default) and answers `NetworkInfo`; Undo is a second `PUT`.
@@ -89,7 +91,8 @@ not split out yet). A body with a key the route doesn't take, or a value out of 
   or one in the line, through the retention pass's own eviction, plus the thumbnail cache. A local song's original
   and `meta/` stay; a fetched song's cached download goes with its made files, as eviction does. `expectBytes`
   more than 10 % off the server's figure is `409 stale` with the fresh `{ gb, songs, bytes }` in `detail`.
-  `stopGb` reads 0 until the fetch path has a floor.
+  `stopGb` reads 0 until the fetch path has a floor. The volume is walked asynchronously, so a large library never
+  blocks playback or the sockets while the page reads it.
 
 The old Server page (`shim: legacy-adapter`, `src/lib/settings-writes.svelte.ts`) writes `network` and `rules`
 through these routes until its switch PR.

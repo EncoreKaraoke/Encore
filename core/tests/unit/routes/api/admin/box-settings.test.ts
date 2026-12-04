@@ -25,6 +25,7 @@ import { POST as clearRoute } from '$routes/api/admin/storage/clear/+server';
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
 const T0 = 1_700_000_000_000;
+const GUEST_TOKEN = 'a-joined-guest';
 const NOW = T0 + CLEAR_AFTER_MS + 86_400_000;
 
 let root: string;
@@ -68,6 +69,8 @@ function install(songs: Media[] = []) {
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-box'),
 		settings: new SettingsRepository(db),
 		people: { byDevice: () => null, adminName: () => null },
+		// One joined guest, for the 403 `admin_only` case.
+		singers: { bySessionToken: (t?: string) => (t === GUEST_TOKEN ? { id: 'guest-1', roomId: 'room-1' } : null) },
 		savedWorkers,
 		workers: { get: () => null, list: () => [] },
 		workerHub: { workers: () => online, configure: async () => ({ ok: true }) },
@@ -101,22 +104,32 @@ function event(path: string, values: Record<string, string>, method = 'GET', bod
 }
 const data = async <T>(r: Response) => ((await r.json()) as { data: T }).data;
 
+/** Every box route once, as `values` sends it. */
+const everyRoute = async (values: Record<string, string>) => [
+	await rules.GET(event('/api/admin/rules', values)),
+	await rules.PUT(event('/api/admin/rules', values, 'PUT', { perSinger: 2 })),
+	await network.GET(event('/api/admin/network', values)),
+	await network.PUT(event('/api/admin/network', values, 'PUT', { joinOrigin: ORIGIN })),
+	await checkRoute(event('/api/admin/network/check', values, 'POST')),
+	await sourcesRoute(event('/api/admin/sources', values)),
+	await storageRoute(event('/api/admin/storage', values)),
+	await clearRoute(event('/api/admin/storage/clear', values, 'POST', { expectBytes: 0 }))
+];
+const answer = async (r: Response) => [r.status, ((await r.json()) as { code: string }).code];
+
 test('every box route is the admin’s only: 401 not_joined without a session, a forged one included', async () => {
 	install();
 	const sessions: Record<string, string>[] = [{}, { [ADMIN_COOKIE]: 'forged' }];
-	for (const values of sessions) {
-		const res = [
-			await rules.GET(event('/api/admin/rules', values)),
-			await rules.PUT(event('/api/admin/rules', values, 'PUT', { perSinger: 2 })),
-			await network.GET(event('/api/admin/network', values)),
-			await network.PUT(event('/api/admin/network', values, 'PUT', { joinOrigin: ORIGIN })),
-			await checkRoute(event('/api/admin/network/check', values, 'POST')),
-			await sourcesRoute(event('/api/admin/sources', values)),
-			await storageRoute(event('/api/admin/storage', values)),
-			await clearRoute(event('/api/admin/storage/clear', values, 'POST', { expectBytes: 0 }))
-		];
-		for (const r of res) expect([r.status, ((await r.json()) as { code: string }).code]).toEqual([401, 'not_joined']);
-	}
+	for (const values of sessions)
+		for (const r of await everyRoute(values)) expect(await answer(r)).toEqual([401, 'not_joined']);
+});
+
+test('#2575: a joined guest gets 403 admin_only on every box route, and nothing is written', async () => {
+	const { app } = install();
+	const before = { global: app.settings.getGlobal(), profile: app.settings.getProfile() };
+	for (const r of await everyRoute({ encore_singer: GUEST_TOKEN }))
+		expect(await answer(r)).toEqual([403, 'admin_only']);
+	expect({ global: app.settings.getGlobal(), profile: app.settings.getProfile() }).toEqual(before);
 });
 
 test('rules: GET is Rules; `upgrade` is the profile’s stems.autoUpgrade, saved through the profile', async () => {
@@ -132,6 +145,37 @@ test('rules: GET is Rules; `upgrade` is the profile’s stems.autoUpgrade, saved
 	expect(await data(res)).toMatchObject({ upgrade: true, perSinger: 0 });
 	expect(app.settings.getProfile().stems.autoUpgrade).toBe(true);
 	expect(app.settings.getGlobal().maxProcessesPerSinger).toBe(0);
+});
+
+test('#2575: the rules save is all or nothing; a failing profile or global save puts both back and answers 500', async () => {
+	const { app, admin } = install();
+	const settings = app.settings;
+	const before = { global: settings.getGlobal(), profile: settings.getProfile() };
+	const failOnce = <K extends 'setProfile' | 'setGlobal'>(name: K) => {
+		const real = settings[name].bind(settings) as (input: never) => unknown;
+		let failed = false;
+		(settings as unknown as Record<K, (input: never) => unknown>)[name] = (input: never) => {
+			if (failed) return real(input);
+			failed = true;
+			throw new Error(`disk full (${name})`);
+		};
+	};
+	const put = () => rules.PUT(event('/api/admin/rules', admin, 'PUT', { upgrade: true, perSinger: 0, maxPhones: 12 }));
+
+	// The profile file can't be written: the global settings were not touched either.
+	failOnce('setProfile');
+	expect(await answer(await put())).toEqual([500, 'internal']);
+	expect({ global: settings.getGlobal(), profile: settings.getProfile() }).toEqual(before);
+
+	// The profile saved, then the global save failed: the profile goes back too.
+	failOnce('setGlobal');
+	expect(await answer(await put())).toEqual([500, 'internal']);
+	expect({ global: settings.getGlobal(), profile: settings.getProfile() }).toEqual(before);
+
+	// With both working, the same request saves both.
+	expect((await put()).status).toBe(200);
+	expect(settings.getProfile().stems.autoUpgrade).toBe(true);
+	expect(settings.getGlobal()).toMatchObject({ maxProcessesPerSinger: 0, maxPhones: 12 });
 });
 
 test('network: the saved address is offered as the proxy one; PUT answers NetworkInfo; the check is kept as lastCheck', async () => {
