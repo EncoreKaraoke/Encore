@@ -725,8 +725,8 @@ export const en = {
 			openBody: (host: string) => `Anyone can change this now. ${host} hasn't locked it.`,
 			openNobody: 'Anyone can change this now. Nobody is the host.',
 			plateLead: (host: string) => `${host} is the host`,
-			plateBody: (host: string, label: string) =>
-				`${host} locked ${label.toLowerCase()}. You can look, not change. Ask ${host}.`,
+			// `what` as it reads mid-sentence ("turns", "TV look"), so a name keeps its capitals.
+			plateBody: (host: string, what: string) => `${host} locked ${what}. You can look, not change. Ask ${host}.`,
 			plateQuiet: (host: string, label: string, n: number) =>
 				`${host}'s phone is quiet. ${label} opens to everyone in ${n} min.`,
 			allPlate: (host: string) =>

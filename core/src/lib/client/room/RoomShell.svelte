@@ -25,13 +25,16 @@
 		back: string;
 		/** The lock that gates this page (03 §1.5); null for a page no lock closes (C-01, R4B-07). */
 		control: RoomControl | null;
+		/** What the C-24 plate says is locked, mid-sentence: the page's own area, as the prototype names it (C-02
+		 *  passes "turns"). Defaults to the control's ("turns, TV look and sound"). */
+		lockWhat?: string;
 		/** The screen ID for data-screen (DS-13), e.g. 'C-04'. */
 		screen: string;
 		/** Drawn after the h1 in the title row, e.g. C-23's HOST badge. */
 		tag?: Snippet;
 		children: Snippet;
 	}
-	let { title, titleSplit, back, control, screen, tag, children }: Props = $props();
+	let { title, titleSplit, back, control, lockWhat, screen, tag, children }: Props = $props();
 
 	const online = $derived(party.connection === 'online');
 	const hostId = $derived(party.room?.host?.by.singerId ?? null);
@@ -71,7 +74,7 @@
 					<LockPlate
 						lock={host ? { by: host } : null}
 						title={t.host.locked.plateLead(host?.firstName ?? t.singer.host)}
-						body={t.host.locked.plateBody(host?.firstName ?? t.singer.host, t.host.control[control].label)}
+						body={t.host.locked.plateBody(host?.firstName ?? t.singer.host, lockWhat ?? t.room.hostCard.what(control))}
 					/>
 				{/if}
 				<fieldset class="contents" disabled={locked || !online}>
