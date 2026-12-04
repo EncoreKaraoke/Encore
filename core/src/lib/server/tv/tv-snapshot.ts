@@ -52,6 +52,8 @@ export interface TvFacts {
 	payload?: Omit<PayloadFacts, 'phase' | 'recap'>;
 	/** The address the QR opens, by IP (#1791). */
 	joinOrigin: string;
+	/** D-19: the code before the last rotation, while T-01 still shows it struck (`previousCodeOf`). */
+	previousCode?: string;
 	/** The address people type: the mDNS name once it resolves to that IP, else the origin (`typedOrigin`). */
 	typed: (origin: string) => string;
 	/** The files the stage plays for a song. */
@@ -83,6 +85,14 @@ export function qrSvg(url: string): string {
 	const { size, d } = qrShape(url);
 	const side = size + 2 * QUIET_ZONE;
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-QUIET_ZONE} ${-QUIET_ZONE} ${side} ${side}" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
+}
+
+/** D-19: the old code while its `PREVIOUS_CODE_MS` (10 minutes) last, else nothing. */
+export function previousCodeOf(
+	state: { previousCode: string | null; previousCodeUntil: number | null },
+	now: number
+): string | undefined {
+	return state.previousCode && (state.previousCodeUntil ?? 0) > now ? state.previousCode : undefined;
 }
 
 /** D-39 via D-47: the turn the night ends after carries `lastSong`, so T-02 and T-13 mark its row "Last song". */
@@ -155,6 +165,7 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		screen: facts.screen,
 		room: {
 			code: r.code,
+			...(facts.previousCode && { previousCode: facts.previousCode }),
 			qrSvg: qrSvg(joinUrl),
 			joinUrl,
 			address: facts.typed(facts.joinOrigin),

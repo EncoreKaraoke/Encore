@@ -1344,8 +1344,10 @@ never by the code (D-19, `src/lib/server/rooms/code.ts`).
   and rotates the code once it passes. End the night (D-23) calls the same `rotateRoomCode` once its Undo
   window closes ([End the night](#end-the-night)).
 - **The old code.** It is kept as `rooms.previous_code`. A join or a room preview with it answers `410 code_expired`
-  with no `detail`, so the new code never leaks; any other unknown code is still a 404. The TV may show it struck
-  until `previous_code_until`, 10 minutes after the rotation.
+  with no `detail`, so the new code never leaks; any other unknown code is still a 404. The TV snapshot carries it as
+  `room.previousCode` until `previous_code_until`, 10 minutes after the rotation, for T-01 to show struck. The
+  rotation's broadcast sends the new code, QR and old code in one `tv.patch`; the room hub's 20-second sweep sends
+  the patch that drops it, so a quiet room loses it at most 20 s late.
 - **The old TV.** It renders its QR server-side, so a rotation publishes `room:code` (no payload) and the TV reloads
   its page data (a marked shim until its switch PR).
 

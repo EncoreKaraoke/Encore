@@ -4,7 +4,6 @@ import { test, expect, afterEach } from 'bun:test';
 import { POST as join } from '$routes/api/join/+server';
 import { GET as me } from '$routes/api/me/+server';
 import { GET as preview } from '$routes/api/join/[code]/+server';
-import { joinBody } from '$test';
 import { POST as rotate } from '$routes/api/admin/rooms/[roomId]/code/+server';
 import { RoomRepository, CODE_IDLE_MS, PREVIOUS_CODE_MS } from '$lib/server/rooms/repository';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
@@ -14,7 +13,11 @@ import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { rotateRoomCode, sweepRoomCode } from '$lib/server/rooms/code';
 import { migratedDb } from '$lib/server/db/test-db';
-import type { ApiError, ApiOk, ServerEvent } from '$lib/contract';
+import { buildTvSnapshot, previousCodeOf, type TvFacts } from '$lib/server/tv/tv-snapshot';
+import { diffTv } from '$lib/server/tv/tv-diff';
+import type { ApiError, ApiOk, RoomSnapshot, ServerEvent } from '$lib/contract';
+import { at, joinBody, read } from '$test';
+import { readFileSync } from 'node:fs';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -134,3 +137,71 @@ test('the code expires after 12 h with nobody here, and anyone here keeps it (OD
 	expect(app.rooms.codeState(room.id).previousCode).toBe(room.code);
 	expect(published.some((e) => e.type === 'room:code')).toBe(true);
 });
+
+// #2325 (D-19, T-01): the TV's half of a rotation, through the real repository and the TV snapshot and its deltas.
+const tvRoom = (code: string): RoomSnapshot => {
+	const r = JSON.parse(readFileSync(at('tests/fixtures/party/theo.json'), 'utf8')).snapshot as RoomSnapshot;
+	return { ...r, room: { ...r.room, code } };
+};
+const tvFacts = (now: number, previousCode?: string): TvFacts => ({
+	now,
+	screen: { id: 'tv-1', role: 'main', status: 'ok', name: null, limit: 4, audioBlocked: false },
+	joinOrigin: ORIGIN,
+	typed: (o) => o,
+	stage: (songId) => ({ stemsUrl: `/media/${songId}.flac`, lyricsUrl: '' }),
+	...(previousCode && { previousCode })
+});
+const tvAt = (app: ReturnType<typeof installApp>['app'], roomId: string, now: number) => {
+	const code = app.rooms.byId(roomId)!.code;
+	return buildTvSnapshot(tvRoom(code), tvFacts(now, previousCodeOf(app.rooms.codeState(roomId), now)));
+};
+
+test('after a rotation the TV snapshot carries the old code for 10 minutes, then drops it', () => {
+	const { app, room, clock } = installApp();
+	expect(tvAt(app, room.id, clock.now).room.previousCode).toBeUndefined();
+
+	clock.now = T0 + 5_000;
+	const fresh = rotateRoomCode(app as never, room.id)!;
+	const rotated = clock.now;
+	const during = tvAt(app, room.id, rotated);
+	expect(during.room.code).toBe(fresh.code);
+	expect(during.room.previousCode).toBe(room.code);
+	// The QR carries the new code only.
+	expect(during.room.joinUrl).toBe(`${ORIGIN}/?room=${fresh.code}`);
+	expect(during.room.joinUrl).not.toContain(room.code);
+
+	expect(tvAt(app, room.id, rotated + PREVIOUS_CODE_MS - 1).room.previousCode).toBe(room.code);
+	expect(tvAt(app, room.id, rotated + PREVIOUS_CODE_MS).room.previousCode).toBeUndefined();
+});
+
+test('the rotation reaches a TV as one room patch with the new code, the QR and the struck old one; the drop as another', () => {
+	const { app, room, clock } = installApp();
+	const before = tvAt(app, room.id, clock.now);
+	rotateRoomCode(app as never, room.id);
+	const during = tvAt(app, room.id, clock.now);
+	const rotate = diffTv(before, during).find((d) => d.type === 'tv.patch');
+	expect(rotate).toMatchObject({ patch: { room: { code: during.room.code, previousCode: room.code } } });
+	expect((rotate as { patch: TvSnapshotPatch }).patch.room!.qrSvg).not.toBe(before.room.qrSvg);
+
+	// `room` goes whole, so the patch that drops the old code carries no `previousCode` key at all.
+	const after = tvAt(app, room.id, clock.now + PREVIOUS_CODE_MS);
+	const drop = diffTv(during, after).find((d) => d.type === 'tv.patch') as { patch: TvSnapshotPatch } | undefined;
+	expect(drop?.patch.room).toBeDefined();
+	expect('previousCode' in drop!.patch.room!).toBe(false);
+	// Nothing moves inside the window.
+	expect(diffTv(during, tvAt(app, room.id, clock.now + 60_000))).toEqual([]);
+});
+
+test('no old code, or none with a deadline, is nothing to show', () => {
+	expect(previousCodeOf({ previousCode: null, previousCodeUntil: T0 + 1 }, T0)).toBeUndefined();
+	expect(previousCodeOf({ previousCode: 'OLD999', previousCodeUntil: null }, T0)).toBeUndefined();
+});
+
+test('the room hub fills previousCode on every TV snapshot, and its sweep takes it off a quiet room', () => {
+	const hub = read('src/lib/server/ws/room.ts');
+	const tvSnapshotOf = hub.split('function tvSnapshotOf(')[1]!.split('\n\t}\n')[0]!;
+	expect(tvSnapshotOf).toContain('previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now())');
+	expect(hub).toContain('setInterval(dropPreviousCode, MEMBERSHIP_SWEEP_MS)');
+});
+
+type TvSnapshotPatch = Partial<ReturnType<typeof buildTvSnapshot>>;

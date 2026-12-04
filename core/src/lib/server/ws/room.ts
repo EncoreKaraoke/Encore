@@ -40,7 +40,7 @@ import { phoneCap } from '../singers/join';
 import { featureForPhase } from '../crates/featured';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { typedOrigin } from '../public-origin';
-import { buildTvSnapshot, stageMediaOf } from '../tv/tv-snapshot';
+import { buildTvSnapshot, previousCodeOf, stageMediaOf } from '../tv/tv-snapshot';
 import { tvFeaturedCrate } from '../tv/featured';
 import { diffTv } from '../tv/tv-diff';
 import { createTvNotices } from '../tv/tv-notices';
@@ -290,8 +290,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	function tvSnapshotOf(ws: Ws, room: RoomSnapshot): TvSnapshot {
 		const screen = tv.screenState(ws);
 		const featuredCrate = tvFeaturedCrate(app);
+		const previousCode = previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now());
 		return buildTvSnapshot(room, {
 			now: app.now(),
+			...(previousCode && { previousCode }),
 			notices: tvNotices.live(),
 			screen,
 			...(featuredCrate && { featuredCrate }),
@@ -420,6 +422,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			queueMicrotask(phaseTick);
 		}
 	}
+	/** D-19: once the struck old code's 10 minutes end, one broadcast takes it off the TVs, even in a quiet room. */
+	function dropPreviousCode(): void {
+		if (previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now())) return;
+		if ([...roomSockets].some((ws) => ws.data.tv?.room.previousCode)) broadcast(null);
+	}
 	/** A TV's screen from the room it is sent now: the `tv.*` deltas from the screen it last had. */
 	function tvDeltas(ws: Ws, room: RoomSnapshot): Delta[] {
 		const next = tvSnapshotOf(ws, room);
@@ -529,6 +536,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// D-47: a screen's own state moved (`tv:audio`): its `tv.status`, and the room's TV's scene, go out.
 			tv.onScreenChange(() => broadcast(null));
 			setInterval(refreshMembership, MEMBERSHIP_SWEEP_MS).unref?.();
+			setInterval(dropPreviousCode, MEMBERSHIP_SWEEP_MS).unref?.();
 			setInterval(phaseTick, PHASE_TICK_MS).unref?.();
 			// The checks keep running all night (D-13); each rebuild pushes only what changed.
 			const checkNow = () => void app.checks.refresh(app).catch(() => {});
