@@ -12,7 +12,8 @@ export function returningData(code: string): Record<string, unknown> {
 	return { code, opId: randomUUID(), returning: true };
 }
 
-/** Join the active room over HTTP as `name`: the singer's id and the `encore_singer` cookie as a browser sends it. */
+/** Join the active room over HTTP as `name`: the singer's id and the `encore_singer` cookie as a browser sends it.
+ *  Then Start the party (D-39), as both phone apps do as they connect until H-03's screen; a second is `409 stale`. */
 export async function joinOverHttp(baseURL: string, name: string, slot = 1): Promise<{ id: string; cookie: string }> {
 	const r = await fetch(`${baseURL}/api/join`, {
 		method: 'POST',
@@ -21,7 +22,14 @@ export async function joinOverHttp(baseURL: string, name: string, slot = 1): Pro
 	});
 	if (!r.ok) throw new Error(`join failed for ${name}: ${r.status} ${await r.text()}`);
 	const body = (await r.json()) as { data: { me: { singerId: string } } };
-	return { id: body.data.me.singerId, cookie: (r.headers.get('set-cookie') ?? '').split(';')[0]! };
+	const cookie = (r.headers.get('set-cookie') ?? '').split(';')[0]!;
+	const started = await fetch(`${baseURL}/api/room/start`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', cookie },
+		body: '{}'
+	});
+	if (!started.ok && started.status !== 409) throw new Error(`start failed for ${name}: ${started.status}`);
+	return { id: body.data.me.singerId, cookie };
 }
 
 /** The active room's join code, read from the QR address `/tv` serves (`…/?room=CODE`). */

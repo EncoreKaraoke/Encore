@@ -264,8 +264,8 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   `stale` with nobody to let through, and once the song plays. Its ack carries an Undo (kind `move`) that puts the
   turn back on stage in its intro, and the one let through back at the front, while that turn is still in its intro;
   after that, or from anyone but its sender, `undo_expired`. `play.resume` of a song already playing is `stale` for a
-  caller who may send it (the second of two Starts), and before the party has started it is `starting`
-  (`partyStarted`; nothing sets it until D-39). While the night is ending (`stageHeld`, D-23) the countdown starts
+  caller who may send it (the second of two Starts), and before the party has started every playback op is
+  `starting` (`partyStarted`, D-39). While the night is ending (`stageHeld`, D-23) the countdown starts
   nothing; it looks again each second, so an Undo of End the night still lets the song start.
 - **Remembered per song (D-37).** A D-01 `line.add` with no `keyShift`/`guideLevel` gets the ones from this person's
   newest finished performance of the song (`performances`, `performances_song_person_idx`); none leaves 0 and the room's
@@ -969,7 +969,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   guests get no metrics (D-16). HOST-ONLY (403): the `/metrics/[mediaId]` and `/admin` pages; the song page offers the
   lyrics re-pick to the host alone. ROOM CONTROLS (D-02, [The room host](#the-room-host)): every field of
   `PUT /api/room/settings` (`settings`), `/api/room/screens/{id}…` (`screens`), `POST /api/room/night/show` and
-  `POST|DELETE /api/room/night/end` (`night`) and
+  `POST /api/room/night/end` (`night`; its `DELETE` is also the ender's) and
   `POST /api/room/people/{id}/remove` and `…/restore` (`people`) are any joined singer's, `401 not_joined` without a session in
   the active room and `403 locked` when the room's host locked that control; an admin session alone is not joined.
   `POST|DELETE /api/room/host` and `PUT /api/room/host/locks` are the room host's own. Everything that mutates a caller's own record or queues work is
@@ -1818,12 +1818,36 @@ Proposal 29, PR 4. "Show the night" plays the room's night on the TV (`src/lib/s
 
 ### End the night
 
-D-23 (H-09 End the night, S-07 Party's over; `src/lib/server/nights/night-end.ts`).
+D-23 (H-09 End the night, S-07 Party's over) and D-39's party lifecycle (H-03 Start the party, One more song then
+end, who ended it, a cold `/ended`): `src/lib/server/nights/night-end.ts`, the types in `src/lib/contract/night.ts`.
 
-- **The route.** `POST /api/room/night/end` → `ApiOk<{ undoUntil }>`, a minute after the end; `DELETE` is its
-  Undo, `ApiOk<{}>`. Both are the `night` room control (`401 not_joined`, `403 locked`). A second end while one is
-  open is `409 stale` with `detail.reason: ended`. An Undo after the window, or with nothing to undo, is
-  `410 undo_expired`.
+- **Start the party.** `POST /api/room/start {}` → `ApiOk<{ startedAt }>` writes `rooms.started_at` and the room hears
+  `room.patch { started: true }`. Joined only, not a room control, so the checklist stays open under every lock. A
+  second start is `409 stale` (the client takes it as done); one while the night is ended is `410 room_ended`. There
+  is no Stop the party.
+- **The start gate.** Before the start nothing plays: no turn starts (`HubDeps.stageHeld`), every playback op is
+  `starting`, and the TV stays on `attract`. People still join and add; the first turn in line starts once the party
+  does. shortcut: the old phone has no Start, so a joined old phone starts the party as it connects
+  (`legacyStartParty`, `shim: legacy-adapter`); H-03's switch PR deletes it. shortcut: `started_at` stays set past
+  End the night's close, so a room's next night needs no second Start, until H-03 asks for one.
+- **The route.** `POST /api/room/night/end { when? }` (`'now'` when absent) → `ApiOk<EndNightResult>`, the `night`
+  room control (`401 not_joined`, `403 locked`). `now` answers `{ when, at, undoUntil, by }`. A second end while one is
+  open is `410 room_ended`: the first wins, and the second phone lands on Party's over. `DELETE {}` is its Undo,
+  `ApiOk<{}>`, for the person who ended it or anyone with `canRoom('night')` (`403 forbidden` otherwise). An Undo after
+  the window, or with nothing to undo, is `410 undo_expired`.
+- **One more song, then end.** `when: 'after-next'` marks the first waiting turn in line (never the one on stage) as
+  the last song: `rooms.end_after_*`, `RoomView.endAfter { turnId, by, at }` and the TV's `lastSong` row. When that
+  turn leaves the stage nothing new starts, and the night ends with `by` = who asked. Taken out of the line before
+  its turn, the turn after it is the last song; with nothing left, the night ends at once. `409 stale` when one is
+  already pending (`reason: ending`) or nothing waits (`reason: nothing-waiting`). `DELETE` cancels it
+  (`room.patch { endAfter: null }`), and the night goes on.
+- **Who ended it** is `rooms.ended_by_singer_id` / `_person_id` while the window is open, so a restart still names
+  them, and `nights.ended_by_*` once it closes.
+- **Cold `/ended`.** `GET /api/room/ended` → `ApiOk<EndedView>` (`cache-control: private, no-store`). Inside the
+  window it is the live end, with `undoUntil`, so a reload may still Undo. After it, it reads the night record: the
+  most recent night End the night closed in the last 12 h that this `encore_singer` or `encore_device` took part in
+  (sang in, or was in the room before it closed), with its recap, the caller's own songs, `byMe`, `byFirstName` and
+  `kept`. Anything else is `404 not_found` (S-03).
 - **The end.** It writes `rooms.ended_at` and the room hears `room.ended { at, undoUntil, by }` at once (`by` is the
   ender's PersonRef); `RoomView.ended` carries the same while the window is open, and `room.patch { ended: null }`
   clears it. A song on stage with under 30 s left finishes; any other is paused where it is. Nothing new starts
@@ -1836,7 +1860,6 @@ D-23 (H-09 End the night, S-07 Party's over; `src/lib/server/nights/night-end.ts
   the song on stage ends as skipped, the night is closed (`nights.ended_at`; a turn that starts after the end
   begins a new night) and the code rotates ([Join codes](#join-codes)), so the old code answers `410 code_expired`.
   The recap reads tonight's turns, so it still shows.
-- shortcut: who ended it is kept in memory until D-39's `ended_by_*` columns, so a restart mid-window names nobody.
 - The night's close is `nights.closed_at` (#2486), read back when the night log starts. After a restart, then, a turn
   within 6 hours still starts a new night, Leave still answers `410 room_ended` for a singer of the closed night, and a
   Delete history's drop at boot (#2481) still sees that night as ended.
@@ -1999,8 +2022,8 @@ so the room gets `room.patch { checks, boxWarnings }`; a rebuild that only moves
     lyrics played tonight, and its recheck reads that again.
   - `screens`: shortcut: always ready with one TV, until D-41 (ENC-API-141).
 - **Schema.** `room_check_state (room_id, check_id, hidden_by, hidden_at, asked_by, asked_at)`, keyed by room and
-  check; `*_by` is a JSON PersonRef. `rooms.started_at` comes with D-13 and is written by D-39's Start the party;
-  until then `room.started` stays `true`.
+  check; `*_by` is a JSON PersonRef. `rooms.started_at` comes with D-13 and is written by D-39's Start the party
+  ([End the night](#end-the-night)).
 - **The old page.** `/settings/ready` reads these routes through `legacyReadyRows()` and the fetch helpers in
   `ws/legacy-adapter.ts` (`// shim: legacy-adapter`), one row per check, until H-04's switch PR.
 - **Worker notes.** `worker:hello` carries `warnings: [{ code, text, detail? }]`, the lines the worker prints at

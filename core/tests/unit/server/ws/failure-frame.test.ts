@@ -44,6 +44,8 @@ const frames: Frame[] = [];
 
 beforeAll(async () => {
 	const app = getApp();
+	// D-39: a song starts only once the party has.
+	app.rooms.start(app.activeRoomId, app.now());
 	const tvChannel = createTvChannel(app);
 	room = createRoomChannel(app, tvChannel);
 	server = Bun.serve<SocketData>({

@@ -42,6 +42,8 @@ function installApp() {
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(T0);
+	// D-39: a song starts only once the party has.
+	rooms.start(room.id, T0);
 	const clock = { now: T0 };
 	const published: ServerEvent[] = [];
 	const notices: RoomNotice[] = [];

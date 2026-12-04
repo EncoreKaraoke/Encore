@@ -5,7 +5,7 @@ import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { hostAsks, hostInvites, rooms } from '../db/schema';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
-import { ROOM_CONTROLS, type HostState, type RoomControl } from '../../contract/roles';
+import { ROOM_CONTROLS, type HostState, type PersonRef, type RoomControl } from '../../contract/roles';
 import type { Phase } from '../../contract/state';
 
 // The join-code vocabulary lives in $lib/contract/room-code, so the phone's six-segment entry rejects exactly the characters this server rejects, with no second copy to drift.
@@ -339,9 +339,65 @@ export class RoomRepository {
 		return this.#db.select({ at: rooms.endedAt }).from(rooms).where(eq(rooms.id, id)).all()[0]?.at ?? null;
 	}
 
-	setEndedAt(id: string, at: number | null): void {
-		this.#db.update(rooms).set({ endedAt: at }).where(eq(rooms.id, id)).run();
+	/** Sets or clears the open end and who ended it (D-39: kept with it, so a restart still names them). */
+	setEndedAt(id: string, at: number | null, by: PersonRef | null = null): void {
+		this.#db
+			.update(rooms)
+			.set({ endedAt: at, endedBySingerId: by?.singerId ?? null, endedByPersonId: by?.personId ?? null })
+			.where(eq(rooms.id, id))
+			.run();
 	}
+
+	/** D-39: who ended the night, while its Undo is open. */
+	endedBy(id: string): PersonRef | null {
+		const r = this.#db
+			.select({ s: rooms.endedBySingerId, p: rooms.endedByPersonId })
+			.from(rooms)
+			.where(eq(rooms.id, id))
+			.all()[0];
+		return r?.s ? { singerId: r.s, ...(r.p && { personId: r.p }) } : null;
+	}
+
+	/** D-39: when Start the party was pressed; null until then. */
+	startedAt(id: string): number | null {
+		return this.#db.select({ at: rooms.startedAt }).from(rooms).where(eq(rooms.id, id)).all()[0]?.at ?? null;
+	}
+
+	/** D-39 Start the party, once: false when the room had already started (a second press is `409 stale`). */
+	start(id: string, now: number): boolean {
+		const r = this.#db
+			.update(rooms)
+			.set({ startedAt: now })
+			.where(and(eq(rooms.id, id), isNull(rooms.startedAt)))
+			.returning({ id: rooms.id })
+			.all();
+		return r.length > 0;
+	}
+
+	/** D-39 One more song, then end: the last song's turn, who asked and when; null when none is pending. */
+	endAfter(id: string): StoredEndAfter | null {
+		const r = this.#db
+			.select({ turnId: rooms.endAfterTurnId, by: rooms.endAfterBySingerId, at: rooms.endAfterAt })
+			.from(rooms)
+			.where(eq(rooms.id, id))
+			.all()[0];
+		return r?.turnId && r.by && r.at !== null ? { turnId: r.turnId, bySingerId: r.by, at: r.at } : null;
+	}
+
+	setEndAfter(id: string, e: StoredEndAfter | null): void {
+		this.#db
+			.update(rooms)
+			.set({ endAfterTurnId: e?.turnId ?? null, endAfterBySingerId: e?.bySingerId ?? null, endAfterAt: e?.at ?? null })
+			.where(eq(rooms.id, id))
+			.run();
+	}
+}
+
+/** `rooms.end_after_*` (D-39). */
+export interface StoredEndAfter {
+	turnId: string;
+	bySingerId: string;
+	at: number;
 }
 
 export interface StoredPhase {

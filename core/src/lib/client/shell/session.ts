@@ -6,6 +6,7 @@ import { openParty, type PartyClient } from '$lib/party/client';
 import { createCoalescer } from '$lib/party/coalesce';
 import { OpQueue } from '$lib/party/ops';
 import { party } from '$lib/party/store.svelte';
+import { api } from '$lib/party/api';
 import { buzzYouUp } from '$lib/client/turn/buzz.svelte';
 import { setUndoSender, toast } from '$lib/components/enc/toast/toast';
 import { ownerToastOf } from '$lib/client/notices/ownerToast';
@@ -23,6 +24,12 @@ const COALESCE_MS = 250;
 
 let queue: OpQueue | null = null;
 
+/** shortcut: H-03's Start the party screen is not built, so a joined phone starts the party once its snapshot says it
+ *  has not (D-39); H-03's switch PR deletes this. A second start is `409 stale`, and nothing waits on it. */
+function startIfWaiting(): void {
+	if (party.me && party.room && !party.room.started) void api.post('/api/room/start', {});
+}
+
 /** `holdOffline`: dev fixtures' `?offline=1` (01 §7.1); the page reads offline, so nothing waiting replays. */
 export function connectParty(holdOffline = false): PartyClient {
 	const client = openParty({
@@ -33,7 +40,10 @@ export function connectParty(holdOffline = false): PartyClient {
 		onYouUp: buzzYouUp,
 		onRemovedYou: removedYou,
 		onFrame: (f) => void queue?.onFrame(f),
-		onSnapshot: () => party.connection === 'online' && queue?.replay(),
+		onSnapshot: () => {
+			startIfWaiting();
+			if (party.connection === 'online') void queue?.replay();
+		},
 		// A short drop gets the missed deltas, not a snapshot (AR-20), so what waited offline goes on the open too.
 		onOpen: () => party.connection === 'online' && queue?.resume(),
 		onNotice: ownerToast

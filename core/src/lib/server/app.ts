@@ -78,6 +78,7 @@ import { RoomChecks } from './checks/service';
 import { SavedWorkers } from './jobs/saved-workers';
 import { liveConfigFor } from './jobs/model-settings';
 import { dailyNightSweep, recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
+import { partyStarted, stageHeld } from './nights/night-end';
 import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
 import { SurpriseHolds } from './realtime/surprise';
 import { createPhases, minutesIn, phaseZone, roomPhoneZone, type PhaseStep, type Phases } from './realtime/phases';
@@ -707,7 +708,7 @@ export function getApp(): EncoreApp {
 				getSettings: () => app.settings.getEffective(app.activeRoomId),
 				onNowPlaying: (e) => app.plays.onNowPlaying(e),
 				onSang: (singerId) => app.singers.markSang(singerId, app.now()),
-				stageHeld: () => app.rooms.endedAt(app.activeRoomId) !== null
+				stageHeld: () => stageHeld(app)
 			});
 		},
 		// The maker verdict moved (a worker joined, or the last one has been gone the grace): every screen re-reads it,
@@ -979,8 +980,9 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		listOnline: perFrame.listOnline,
 		listAway: perFrame.listAway,
 		tvConnected: perFrame.tvConnected,
-		// End the night's row (D-23): held from the end until its Undo or its close clears it.
-		stageHeld: () => app.rooms.endedAt(app.activeRoomId) !== null,
+		// D-39: nothing starts before Start the party, inside End the night's Undo (D-23), or after the last song.
+		stageHeld: () => stageHeld(app),
+		partyStarted: () => partyStarted(app),
 		showsStart: (ids) => app.showsStart?.(ids) ?? false,
 		getSettings: () => app.settings.getEffective(app.activeRoomId),
 		canMake: () => app.workerHub.canMake(),

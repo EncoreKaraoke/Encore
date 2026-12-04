@@ -20,6 +20,7 @@ import type { DB } from '../db/index';
 import { nightDiscards, nightOptOuts, nights, performanceCheers, performances } from '../db/schema';
 import { ulid } from '../../contract';
 import { TONIGHT_NIGHT_ID } from '../../contract/nights';
+import type { PersonRef } from '../../contract/roles';
 
 /** A room's night ends after this long with no turn; the next turn starts a new one. */
 export const NIGHT_GAP_MS = 6 * 3_600_000;
@@ -646,8 +647,9 @@ export class NightLog {
 		return at - last.endedAt < NIGHT_GAP_MS;
 	}
 
-	/** D-23: End the night closes the room's night at `at` (`nights.ended_at`); the next turn starts a new one. */
-	close(roomId: string, at: number): void {
+	/** D-23: End the night closes the room's night at `at` (`nights.ended_at`); the next turn starts a new one. D-39:
+	 *  `by`, who ended it, goes with it for a cold /ended. */
+	close(roomId: string, at: number, by: PersonRef | null = null): void {
 		this.#version++;
 		this.#closedAt.set(roomId, at);
 		this.#next.delete(roomId);
@@ -655,11 +657,46 @@ export class NightLog {
 		if (id)
 			this.#db
 				.update(nights)
-				.set({ endedAt: sql`max(${nights.endedAt}, ${at})`, closedAt: at })
+				.set({
+					endedAt: sql`max(${nights.endedAt}, ${at})`,
+					closedAt: at,
+					endedBySingerId: by?.singerId ?? null,
+					endedByPersonId: by?.personId ?? null
+				})
 				.where(eq(nights.id, id))
 				.run();
 		// What Delete history or Keep off kept only for tonight goes now (D-35).
 		this.#settle(at);
+	}
+
+	/** D-39 cold /ended: the most recent night End the night closed at or after `since` that this owner took part in,
+	 *  by a turn of theirs (D-17's scope) or, for `joined`, by being in its room before it closed. */
+	lastClosed(owner: Partial<HistoryOwner>, joined: { roomId: string; at: number } | null, since: number): Night | null {
+		const theirs = owner.singerId
+			? this.#sings({ singerId: owner.singerId, personId: owner.personId ?? null })
+			: owner.personId
+				? or(eq(performances.personId, owner.personId), eq(performances.partnerPersonId, owner.personId))
+				: undefined;
+		const ids = theirs
+			? this.#db
+					.select({ id: performances.nightId })
+					.from(performances)
+					.where(theirs)
+					.all()
+					.map((r) => r.id)
+			: [];
+		const inRoom = joined && and(eq(nights.roomId, joined.roomId), gte(nights.closedAt, joined.at));
+		const scope = [ids.length ? inArray(nights.id, ids) : undefined, inRoom || undefined].filter((c) => !!c);
+		if (!scope.length) return null;
+		return (
+			this.#db
+				.select()
+				.from(nights)
+				.where(and(isNotNull(nights.closedAt), gte(nights.endedAt, since), or(...scope)))
+				.orderBy(desc(nights.endedAt))
+				.limit(1)
+				.all()[0] ?? null
+		);
 	}
 
 	/** When End the night last closed this room's night (D-23), or null. */

@@ -151,6 +151,14 @@ export function legacyScreenRows(screens: readonly Screen[], prev: readonly Scre
 		});
 }
 
+// shim: legacy-adapter — D-39: nothing plays before Start the party, and the old phone has no Start (H-03). A joined
+// old phone starts it as it connects, so a room plays as soon as it has a song, as it always has. A second start is
+// `409 stale`, and nothing is waited on. H-03's switch PR deletes it.
+export function legacyStartParty(): void {
+	const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' };
+	void fetch('/api/room/start', init).catch(() => {});
+}
+
 // shim: legacy-adapter — the old Screens page's actions as D-28's `/api/room/screens/{id}…` routes (its
 // `POST /api/screens { action }` is gone). The Room switch PR calls them from the new page instead.
 export type LegacyScreenAction = 'rename' | 'remove' | 'undo-remove' | 'tv' | 'show';

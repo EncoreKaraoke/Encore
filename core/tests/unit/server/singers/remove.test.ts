@@ -29,6 +29,9 @@ const T0 = 1_700_000_000_000;
 function harness() {
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
+	const roomId = rooms.ensureActive(T0).id;
+	// D-39: a song starts only once the party has.
+	rooms.start(roomId, T0);
 	let now = T0;
 	/** Every side effect, in the order it happened: the removed phone must hear first. */
 	const log: string[] = [];
@@ -37,7 +40,7 @@ function harness() {
 		state: new AuthoritativeState(),
 		singers: new SingerRepository(db),
 		rooms,
-		activeRoomId: rooms.ensureActive(T0).id,
+		activeRoomId: roomId,
 		presence: new PresenceTracker(),
 		plays: new PlayTracker(() => {}),
 		settings: new SettingsRepository(db),

@@ -64,6 +64,8 @@ async function connect(who: 'ana' | 'ben'): Promise<Phone> {
 
 beforeAll(async () => {
 	const app = getApp();
+	// D-39: a song starts only once the party has.
+	app.rooms.start(app.activeRoomId, app.now());
 	const tv = createTvChannel(app);
 	room = createRoomChannel(app, tv);
 	phone = createPhoneChannel(app, room);

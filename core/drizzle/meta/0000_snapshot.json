@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "64b2c76b-e983-42c6-8b80-5c4f998a5a61",
+  "id": "05189aae-7b1a-492e-9f93-a2372e4707cf",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -1480,6 +1480,20 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "ended_by_singer_id": {
+          "name": "ended_by_singer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ended_by_person_id": {
+          "name": "ended_by_person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -1487,6 +1501,13 @@
           "name": "nights_room_idx",
           "columns": [
             "room_id",
+            "ended_at"
+          ],
+          "isUnique": false
+        },
+        "nights_ended_idx": {
+          "name": "nights_ended_idx",
+          "columns": [
             "ended_at"
           ],
           "isUnique": false
@@ -2830,6 +2851,41 @@
         },
         "ended_at": {
           "name": "ended_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ended_by_singer_id": {
+          "name": "ended_by_singer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ended_by_person_id": {
+          "name": "ended_by_person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "end_after_turn_id": {
+          "name": "end_after_turn_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "end_after_by_singer_id": {
+          "name": "end_after_by_singer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "end_after_at": {
+          "name": "end_after_at",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

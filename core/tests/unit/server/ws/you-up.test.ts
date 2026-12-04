@@ -43,6 +43,8 @@ const media = (id: string): Media => ({
 
 beforeAll(async () => {
 	const app = getApp();
+	// D-39: a song starts only once the party has.
+	app.rooms.start(app.activeRoomId, app.now());
 	const tv = createTvChannel(app);
 	room = createRoomChannel(app, tv);
 	singers.ana = app.singers.create('Ana', 1, app.now(), app.activeRoomId);

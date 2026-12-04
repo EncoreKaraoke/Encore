@@ -103,13 +103,13 @@ export interface HubDeps {
 	/** Is a TV connected to this room? The hold's fallback starts a song only where one can play it. Absent reads as
 	 *  yes, the only safe default for a caller that cannot know: it never leaves a room paused for good. */
 	tvConnected?: () => boolean;
-	/** The night is ending (D-23, inside End the night's Undo): no song starts. Absent reads as no. */
+	/** No song starts: before Start the party (D-39), inside End the night's Undo (D-23), after the last song. Absent
+	 *  reads as no. */
 	stageHeld?: () => boolean;
 	/** D-37: does one of these singers have a phone that shows Start? Then a song of theirs waits in its intro for it.
 	 *  Absent reads as no: the song starts at once, as it always has. */
 	showsStart?: (singerIds: string[]) => boolean;
-	/** D-39: has the party started? Before it has, Start is refused `starting`. Absent reads as started.
-	 *  shortcut: nothing sets it until D-39's Start the party (ENC-API-139); a room plays as soon as it has a song. */
+	/** D-39: has the party started? Before it has, every playback op is refused `starting`. Absent reads as started. */
 	partyStarted?: () => boolean;
 	/** A room notice for every phone and the TV (D-04 `notice.line`): someone moved, removed or played next another's turn. */
 	notice?: (n: RoomNotice) => void;

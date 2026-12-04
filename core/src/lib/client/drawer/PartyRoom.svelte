@@ -8,6 +8,7 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { api } from '$lib/party/api';
+	import type { EndNightNow } from '$lib/contract/night';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { closeRoomSheet, leaveDrawer, openRoomSheet, roomSheetTo } from '$lib/client/shell/history.svelte';
 	import { toFixOf } from '$lib/client/nowbar/from-party';
@@ -29,7 +30,7 @@
 	const open = $derived(page.state.sheet === 'room');
 
 	async function endNight(): Promise<void> {
-		const res = await api.post<{ undoUntil: string }>('/api/room/night/end');
+		const res = await api.post<EndNightNow>('/api/room/night/end', { when: 'now' });
 		if (!res.ok) throw { code: res.code };
 		const myName = (meId && party.people.get(meId)?.firstName) || t.state.someone;
 		toast.undo(

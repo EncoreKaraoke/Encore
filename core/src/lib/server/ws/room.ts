@@ -49,7 +49,7 @@ import { hostLocksOpen, hostNow } from '../rooms/room-gate';
 import { inviteViews } from '../rooms/handover';
 import { boxWarnings, forGuest } from '../checks/build';
 import { recapNow } from '../nights/recap';
-import { endedView, resumeNightEnd } from '../nights/night-end';
+import { checkEndAfter, endAfterView, endedView, partyStarted, resumeNightEnd } from '../nights/night-end';
 import { CHECKS_EVERY_MS } from '../checks/service';
 import type { SocketData, Ws } from './socket-data';
 import type { TvChannel } from './tv';
@@ -157,7 +157,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			checks: forGuest(app.checks.list()),
 			boxWarnings: boxWarnings(app.checks.list()),
 			ended: endedView(app),
-			account: (id) => accountOf(app, id)
+			account: (id) => accountOf(app, id),
+			started: partyStarted(app),
+			endAfter: endAfterView(app)
 		});
 	}
 
@@ -421,6 +423,14 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			stageSeen = state.playback.currentEntryId;
 			queueMicrotask(phaseTick);
 		}
+		// D-39 One more song, then end: after the burst, so the last song leaving the stage or the line is seen once.
+		if (!endAfterQueued) {
+			endAfterQueued = true;
+			queueMicrotask(() => {
+				endAfterQueued = false;
+				checkEndAfter(app);
+			});
+		}
 	}
 	/** D-19: once the struck old code's 10 minutes end, one broadcast takes it off the TVs, even in a quiet room. */
 	function dropPreviousCode(): void {
@@ -464,6 +474,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// The clock's turn every 10 s, and at once when the stage changes: a due switch waits for the song to end.
 	const phaseTick = () => phaseChanged(app.phases.tick());
 	let stageSeen = state.playback.currentEntryId;
+	let endAfterQueued = false;
 
 	/** The TV topic, NEVER `broadcast`: phones are not subscribed to it. */
 	const publishToTv = (e: ServerEvent) => server?.publish(roomTvTopic(app.activeRoomId), JSON.stringify(e));

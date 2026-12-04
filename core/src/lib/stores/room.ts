@@ -31,7 +31,13 @@ import { onDeckHeldNote } from '$lib/phrasing/turn-phrasing';
 import { nextPlayableEntryId, waitingTurns, type MakerVerdicts } from '$lib/readiness';
 import { activeScars, clearScar, recordScar } from '$lib/stores/process-scars';
 import { RECONNECT_BACKOFF_MS, WsClient } from '$lib/ws/client';
-import { legacyPlayback, legacyPlaybackRefusal, legacyReact, type LegacyEntry } from '$lib/ws/legacy-adapter';
+import {
+	legacyPlayback,
+	legacyPlaybackRefusal,
+	legacyReact,
+	legacyStartParty,
+	type LegacyEntry
+} from '$lib/ws/legacy-adapter';
 import { phoneZone } from '$lib/phone-zone';
 import { en } from '$lib/copy/en';
 
@@ -266,6 +272,7 @@ export class RoomLink {
 		}
 		this.me = me;
 		this.status = 'joined';
+		legacyStartParty(); // shim: legacy-adapter
 
 		this.queue = new QueueStore({
 			singerId: this.me.id,

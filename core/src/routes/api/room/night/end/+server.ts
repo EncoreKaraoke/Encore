@@ -1,27 +1,33 @@
-// D-23: POST /api/room/night/end -> ApiOk<{ undoUntil }>, End the night (H-09), and DELETE, its Undo inside the
-// minute. The `night` room control (D-02). A second end while one is open is 409 stale; an Undo after the window is
-// 410 undo_expired. See docs/SERVER.md#end-the-night.
+// D-23, D-39: POST /api/room/night/end { when? } -> ApiOk<EndNightResult>, End now or One more song then end (H-09);
+// DELETE, its Undo inside the minute, or the cancel of a pending One more song. POST is the `night` room control
+// (D-02); DELETE is also theirs who asked for it. See docs/SERVER.md#end-the-night.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { apiError, joinedSingerId } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
+import { readOptionalBody } from '$lib/server/http/json-body';
 import { callerOf } from '$lib/server/checks/http';
-import { endNight, undoEnd } from '$lib/server/nights/night-end';
+import { endNight, undoEnd, type Refusal } from '$lib/server/nights/night-end';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
+import { isEmptyRequest, isEndNightRequest } from '$lib/contract/night';
 
-export const POST: RequestHandler = async ({ cookies }) => {
+const refusal = (r: Refusal) => apiError(r.status, r.code, r.detail);
+
+export const POST: RequestHandler = async ({ cookies, request }) => {
 	const app = getApp();
+	const body = await readOptionalBody(request);
+	if (!isEndNightRequest(body)) return apiError(400, 'bad_request');
 	const gate = roomGate(app, joinedSingerId(cookies), 'night');
 	if (!gate.ok) return roomGateRefusal(gate);
-	const ended = endNight(app, callerOf(app, cookies)!);
-	if (!ended.ok) return apiError(409, 'stale', { reason: 'ended' });
-	return apiOk({ undoUntil: ended.undoUntil });
+	const ended = endNight(app, callerOf(app, cookies)!, body.when ?? 'now');
+	return ended.ok ? apiOk(ended.result) : refusal(ended);
 };
 
-export const DELETE: RequestHandler = async ({ cookies }) => {
+export const DELETE: RequestHandler = async ({ cookies, request }) => {
 	const app = getApp();
-	const gate = roomGate(app, joinedSingerId(cookies), 'night');
-	if (!gate.ok) return roomGateRefusal(gate);
-	if (!undoEnd(app)) return apiError(410, 'undo_expired');
-	return apiOk({});
+	if (!isEmptyRequest(await readOptionalBody(request))) return apiError(400, 'bad_request');
+	const caller = callerOf(app, cookies);
+	if (!caller) return apiError(401, 'not_joined');
+	const undone = undoEnd(app, caller, roomGate(app, caller.singerId, 'night').ok);
+	return undone.ok ? apiOk({}) : refusal(undone);
 };
