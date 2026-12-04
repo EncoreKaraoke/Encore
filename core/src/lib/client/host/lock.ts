@@ -17,8 +17,8 @@ export function lockViewOf(
 }
 
 /** The room control a `locked` reject was about (the server's op gates, `lib/server/realtime/hub.ts`), for C-24's
- *  sheet. */
-export function controlOfOp(op: RoomOp): RoomControl | null {
+ *  sheet. `onStage`: the turn playing now, since removing it ends the song and so is gated on `skip` (hub.ts `ends`). */
+export function controlOfOp(op: RoomOp, onStage: string | null = null): RoomControl | null {
 	switch (op.op) {
 		case 'play.skip':
 			return 'skip';
@@ -27,10 +27,9 @@ export function controlOfOp(op: RoomOp): RoomControl | null {
 		case 'play.restart':
 		case 'play.seek':
 			return 'playback';
-		// `line.remove` of someone else's *playing* entry is gated on `skip` on the server (hub.ts `ends`); no phone UI
-		// sends that, so it reads as the line here.
-		case 'line.move':
 		case 'line.remove':
+			return op.turnId === onStage ? 'skip' : 'line';
+		case 'line.move':
 		case 'line.play-next':
 		case 'line.swap':
 		case 'line.undo':

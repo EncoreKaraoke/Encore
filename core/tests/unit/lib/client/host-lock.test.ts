@@ -54,4 +54,8 @@ describe('controlOfOp', () => {
 			if (c) expect(ROOM_CONTROLS).toContain(c);
 		}
 	});
+	test('removing the turn on stage ends the song, so it is the skip lock (hub.ts `ends`)', () => {
+		expect(controlOfOp({ op: 'line.remove', turnId: 't-on' }, 't-on')).toBe('skip');
+		expect(controlOfOp({ op: 'line.remove', turnId: 't-next' }, 't-on')).toBe('line');
+	});
 });

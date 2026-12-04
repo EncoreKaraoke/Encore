@@ -69,7 +69,7 @@ export function connectParty(holdOffline = false): PartyClient {
 			inverse: (message, run, o) => toast.undo(message, { kind: 'local', run }, o),
 			// C-24: a control locked under the op opens its sheet, once the op has rolled back.
 			locked: (op) => {
-				const control = controlOfOp(op);
+				const control = controlOfOp(op, party.now?.turnId ?? null);
 				if (control) openLocked(control);
 				return !!control;
 			},
