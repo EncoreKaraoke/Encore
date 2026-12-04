@@ -9,14 +9,17 @@
 		resting: boolean;
 		sent?: boolean;
 		pulse?: boolean;
+		/** Cooling down or offline (G-27 §5): shown, not pressable. */
+		disabled?: boolean;
 		onclick: () => void;
 	}
 
-	let { name, resting, sent = false, pulse = false, onclick }: CheerButtonProps = $props();
+	let { name, resting, sent = false, pulse = false, disabled = false, onclick }: CheerButtonProps = $props();
 </script>
 
 <button
 	type="button"
+	disabled={disabled}
 	class="rx clap"
 	data-rx="clap"
 	data-sent={sent || undefined}
@@ -53,6 +56,11 @@
 		height: var(--enc-size-icon-sm);
 		flex: none;
 		color: var(--enc-color-accent-cheer);
+	}
+	/* Cooling down or offline: the border goes dashed, as the pill's resting Clap does (G-27 §5). */
+	.rx:disabled {
+		border-style: dashed;
+		cursor: default;
 	}
 	.rx span {
 		white-space: nowrap;

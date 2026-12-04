@@ -16,6 +16,8 @@
 		hint: 'none' | 'line' | 'playing';
 		/** Seconds into the song, for the progress line; the caller ticks it. */
 		elapsedSec?: number;
+		/** The room's reactions switch (`tvOnScreen.cheers`): off, no Clap at all (G-27 §11, 03 D-06). */
+		reactions?: boolean;
 		onopen: (part: 'song' | 'line') => void;
 		oncheer: () => void;
 		/** Get ready, on "You're next": the caller opens On deck; the bar never goes there itself. */
@@ -24,7 +26,6 @@
 </script>
 
 <script lang="ts">
-	import { onDestroy } from 'svelte';
 	import { t } from '$lib/copy';
 	import { progressFraction } from '$lib/clock';
 	import { Button } from '$lib/components/ui/button';
@@ -48,13 +49,14 @@
 		newReason,
 		hint,
 		elapsedSec = 0,
+		reactions = true,
 		onopen,
 		oncheer,
 		onready
 	}: NowPillProps = $props();
 
 	const n = t.nowbar;
-	const p = $derived(pill({ now, me, room, paused, connection, tv }));
+	const p = $derived(pill({ now, me, room, paused, connection, tv, reactions }));
 	const frac = $derived(now && room.started ? progressFraction(elapsedSec, now.durationSec) : null);
 	// The beat ring is for the room, not the singer's own phone (C-NOW-04).
 	const beating = $derived(!!now && !paused && me.kind !== 'singing' && connection !== 'reconnecting');
@@ -67,7 +69,6 @@
 		oncheer();
 		said = cooldown.resting ? t.cheer.niceSr : t.cheer.sent(t.cheer.clap);
 	}
-	onDestroy(() => cooldown.stop());
 </script>
 
 <div class="nbpill" data-pill={p.tone ?? 'calm'}>

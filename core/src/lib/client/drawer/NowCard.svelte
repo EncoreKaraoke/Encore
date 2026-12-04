@@ -2,7 +2,7 @@
   and the playback row (C1d). While you sing, the room's cheers arrive as a ripple instead of reactions, and Skip is
   End song (the caller confirms). Nothing playing says so once, with one way forward. Client-only (AR-06). -->
 <script lang="ts">
-	import { onDestroy, type ComponentProps } from 'svelte';
+	import type { ComponentProps } from 'svelte';
 	import type { NowView } from '$lib/party/types';
 	import { t } from '$lib/copy';
 	import { formatClock, formatRemaining, progressFraction } from '$lib/clock';
@@ -40,6 +40,8 @@
 		cheers?: { count: number; names: string };
 		/** The accordion's +4, bindable so the caller can keep it for the session. */
 		rxOpen?: boolean;
+		/** G-27: `off` when the room turned reactions off (no reaction control at all); `offline` keeps them, disabled. */
+		reactions?: 'on' | 'off' | 'offline';
 		roomReaction?: Reaction | null;
 		playback: Playback;
 		onreact: (r: Reaction) => void;
@@ -59,6 +61,7 @@
 		compact = false,
 		cheers,
 		rxOpen = $bindable(false),
+		reactions = 'on',
 		roomReaction = null,
 		playback,
 		onreact,
@@ -80,7 +83,6 @@
 		onreact('clap');
 		said = cooldown.resting ? t.cheer.niceSr : t.cheer.sent(t.cheer.clap);
 	}
-	onDestroy(() => cooldown.stop());
 </script>
 
 <section
@@ -110,11 +112,19 @@
 			</span>
 			<div class="tx">
 				<h3>{now.song.title}</h3>
-				<p>{d.byline(names, now.song.artist)}</p>
+				<!-- A song with no artist (an untagged file) is just the names, never "Zed ·". -->
+				<p>{now.song.artist ? d.byline(names, now.song.artist) : names}</p>
 			</div>
 			{#if compact}
-				{#if !mine}
-					<span class="cmp-clap"><CheerButton name={singer} resting={cooldown.resting} onclick={clap} /></span>
+				{#if !mine && reactions !== 'off'}
+					<span class="cmp-clap"
+						><CheerButton
+							name={singer}
+							resting={cooldown.resting}
+							disabled={reactions === 'offline' || cooldown.resting}
+							onclick={clap}
+						/></span
+					>
 					<p class="vh" role="status">{said}</p>
 				{/if}
 				<button type="button" class="more" aria-label={d.cardMoreAria} onclick={onexpand}>
@@ -133,7 +143,8 @@
 				<ReactionsAccordion
 					bind:open={rxOpen}
 					roomReaction={roomReaction}
-					disabled={false}
+					disabled={reactions === 'off'}
+					off={reactions === 'offline'}
 					name={singer}
 					onreact={onreact}
 				/>

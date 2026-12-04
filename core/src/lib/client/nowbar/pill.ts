@@ -11,6 +11,8 @@ export interface PillInput {
 	paused: boolean;
 	connection: 'online' | 'reconnecting' | 'back';
 	tv: 'ok' | 'reconnecting';
+	/** The room's reactions switch; off means no Clap (G-27 §11). Default on. */
+	reactions?: boolean;
 }
 
 /** A line split where the prototype bolds it: `strong` first, then `rest`. */
@@ -80,7 +82,7 @@ export function pill(p: PillInput): Pill {
 			? null
 			: me.kind === 'next'
 				? 'ready'
-				: now && now.state !== 'failed'
+				: now && now.state !== 'failed' && p.reactions !== false
 					? 'clap'
 					: null;
 	const status = text(line2);

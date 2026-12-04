@@ -1,7 +1,7 @@
 <!-- (client) (01 §3, AR-09): the shell, the shared PartyClient, the banner slot, the Toaster, the Now bar (G-18) with
-  the app navigation (G-19), and the drawer shell it opens. shortcut: the drawer's parts are placeholders until H-05
-  (the song card and its playback row, which also waits on #1916's playback ops), G-27 and G-20 fill them; the wide
-  strip, rail and side panel are phase 5. -->
+  the app navigation (G-19), and the drawer it opens with the song card and its reactions (G-27). shortcut: the line
+  part is a placeholder until G-20; the card's playback row waits on #1916's ops and H-05; the wide strip, rail and
+  side panel are phase 5. -->
 <script lang="ts">
 	import '../../phone.css';
 	import { page } from '$app/state';
@@ -9,6 +9,7 @@
 	import EncShell from '$lib/client/shell/EncShell.svelte';
 	import PartyNowBar from '$lib/client/nowbar/PartyNowBar.svelte';
 	import NowDrawer from '$lib/client/drawer/NowDrawer.svelte';
+	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
 	import { closeOverlay } from '$lib/client/shell/history.svelte';
 	import { currentPlace } from '$lib/client/nav/place';
 
@@ -27,7 +28,7 @@
 	<div class="page">{@render children()}</div>
 	<div class="dock" data-region="nowbar"><PartyNowBar tab={current} /></div>
 	<NowDrawer open={!!page.state.drawer} at={page.state.drawer ?? 'song'} onclose={closeOverlay}>
-		{#snippet card()}<p>{t.drawer.nothingOn}</p>{/snippet}
+		{#snippet card()}<div data-region="song-card"><PartyNowCard /></div>{/snippet}
 		{#snippet line()}<h3 id="ds-line" tabindex="-1">{t.line.title}</h3>{/snippet}
 	</NowDrawer>
 </EncShell>
