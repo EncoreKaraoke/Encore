@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from encore_worker.host.config import Config
+from encore_worker.host.config import Config, ConfigError
 
 
 def _on_machine(monkeypatch: pytest.MonkeyPatch, hostname: str, mac: int) -> None:
@@ -59,6 +59,20 @@ def test_the_default_id_never_carries_the_hostname(monkeypatch: pytest.MonkeyPat
 def test_an_explicit_id_wins(monkeypatch: pytest.MonkeyPatch) -> None:
     _on_machine(monkeypatch, "gpu-box", 0x0242AC110002)
     assert Config.from_env({"ENCORE_WORKER_ID": " stage-left "}).worker_id == "stage-left"
+
+
+def test_an_explicit_id_core_would_refuse_fails_at_startup() -> None:
+    """Core refuses an id over 64 UTF-16 units or a control character (DL-BLD-35): fail before connecting."""
+    assert Config.from_env({"ENCORE_WORKER_ID": "w" * 64}).worker_id == "w" * 64
+    with pytest.raises(ConfigError, match="longer than 64"):
+        Config.from_env({"ENCORE_WORKER_ID": "w" * 65})
+    # 32 emoji are 64 UTF-16 units, as core counts them; one more is over.
+    assert Config.from_env({"ENCORE_WORKER_ID": "🎤" * 32}).worker_id == "🎤" * 32
+    with pytest.raises(ConfigError, match="longer than 64"):
+        Config.from_env({"ENCORE_WORKER_ID": "🎤" * 33})
+    for bad in ("stage\nleft", "stage\x1bleft", "stage\x7fleft"):
+        with pytest.raises(ConfigError, match="control character"):
+            Config.from_env({"ENCORE_WORKER_ID": bad})
 
 
 def test_compose_leaves_the_id_to_the_worker() -> None:
