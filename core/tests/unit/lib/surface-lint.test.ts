@@ -85,6 +85,20 @@ describe('TV-29 one rAF scheduler', () => {
 		expect(ids('src/lib/tv/frame.ts', code)).toEqual([]);
 		expect(ids('src/lib/client/foo.ts', code)).toEqual([]);
 	});
+	test('TVS-25: requestIdleCallback too, in the new TV route, its components and the stage', () => {
+		const idle = '<script lang="ts">requestIdleCallback(() => {});\nself.requestAnimationFrame(() => {});</script>';
+		for (const file of ['src/routes/tv/next/+page.svelte', 'src/lib/tv/TvApp.svelte', 'src/lib/tv/stage/X.svelte'])
+			expect(ids(file, idle), file).toEqual(['no-restricted-globals:2', 'no-restricted-properties:2']);
+	});
+	test('the old TV loops are allow-listed until the switch PR; setTimeout holds pass', () => {
+		expect(ids('src/lib/tv/LyricsOverlay.svelte', `<script>${code}</script>`)).toEqual([]);
+		expect(ids('src/lib/tv/rotation-clock.ts', 'setTimeout(() => {}, 6000);')).toEqual([]);
+	});
+	test('no-restricted-globals is an error in the repo config for the new TV', async () => {
+		const eslint = new ESLint({ cwd: core });
+		const cfg = await eslint.calculateConfigForFile(resolve(core, 'src/lib/tv/TvApp.svelte'));
+		expect(cfg.rules['no-restricted-globals'][0]).toBe(2);
+	});
 });
 
 describe('AR-36 no literal UI strings', () => {

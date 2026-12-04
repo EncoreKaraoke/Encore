@@ -2839,6 +2839,15 @@ chunk and the old `/tv` page's bundle doesn't grow; that route sends anyone not 
 - **Which screen (TVS-06):** `screenOf(snapshot, local)` in `screen-of.ts`, in the table's order: offline over 3 s and
   not mid-song is T-16, then shut out (T-15), blocked sound on the main screen (T-07), a copy's board or words role
   (T-13, T-14), then the scene. It is on the scene as `data-screen`.
+- **One loop, one clock (TV-29–31, TVS-25/26, ENC-TVF-003):** `frame.ts` owns the page's one `requestAnimationFrame`
+  chain. Register with `onFrame(fn, { fps?, once? })` (it returns the unsubscribe); a lower `fps` is throttled off that
+  chain, and the chain stops when nothing is registered, so an idle screen requests no frames. A callback writes the
+  DOM, a canvas or a WAAPI `currentTime`, never `$state`. Everything else timed is `rotation-clock.ts`'s `tvClock`:
+  one 6 s `setTimeout` chain advancing one rotator a tick, alternating slot `a` (ideas, Up for grabs, crate) and `b`
+  (the ticker), plus deadline holds (`holdUntil(expiresAt)` for a notice, `hold(TV_HOLD_MS.codeRefresh)` and the
+  rest). `lifecycle.ts` stops both on hidden or `pagehide` and restarts them on visible, holds to their own deadlines.
+  ESLint (`config/eslint-surfaces.mjs`) rejects `requestAnimationFrame`, `setInterval` and `requestIdleCallback`
+  under `src/lib/tv/**` and `src/routes/tv/**` except in `frame.ts` and the old TV's files, which the switch PR deletes.
 - shortcut: the T- screens, the band, the cheer lane and the host chip mount in the frame as their tasks land; the
   page's sound is unknown until the audio clock (ENC-TVF-004); `?ui=next` goes with the TV switch PR, which deletes
   the old page.
