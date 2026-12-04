@@ -141,7 +141,7 @@ export function reconcileOnReady(deps: HubDeps): void {
  * TV's watchdog does not count it, and keyed on the ROOM's state so two rooms never share one. Lifted by the TV's
  * `resume` telemetry, or by anyone's play/pause/skip, which outranks it.
  */
-const heldForNotice = new WeakMap<object, { id: string; hold: number }>();
+const heldForNotice = new WeakMap<object, { id: string; hold: number; failedId: string }>();
 /** Numbers every hold, so a fallback timer only ever starts the hold that armed it. Keyed by entry it could not: Try
  *  again lets the SAME entry be held twice inside one fallback window, and the first timer would start the second early. */
 let holdCount = 0;
@@ -179,6 +179,25 @@ export function onTvHello(deps: HubDeps): void {
 	if (held && fallbackDue.has(deps.state)) startHeld(deps, held.id);
 }
 
+/** D-11: the failed turn's singer swapped to a ready song while the room is still held for that failure's notice. The
+ *  turn is still the one on stage, so its new song plays at once, and the held song, not started yet, goes back to the
+ *  line in its own place. A Try again does not come here: it plays after the held song, as before.
+ *  shortcut: the stage is held for the notice (`HOLD_FALLBACK_MS`), not the On-deck window D-11 names; and the held
+ *  singer keeps the `lastSungAt` stamp their start wrote, as `advance` notes. */
+export function playSwapped(deps: HubDeps, id: string): void {
+	const { state } = deps;
+	const held = heldForNotice.get(state);
+	const turn = state.entries.find((e) => e.id === id);
+	if (held?.failedId !== id || turn?.status !== 'queued' || !isEntryReady(turn, deps.mediaById)) return;
+	heldForNotice.delete(state);
+	fallbackDue.delete(state);
+	if (state.playback.currentEntryId === held.id) state.applyQueueOp({ op: 'status', id: held.id, status: 'queued' });
+	beginSinging(deps, turn);
+	state.setPlayback({ ...songStart(turn), currentEntryId: turn.id, isPlaying: true });
+	publishQueue(deps);
+	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
+}
+
 /** Advance to the next playable entry (held-slot aware). Returns the new current (or null). A FAILED song is not
  *  sung: its entry goes `picking` in the slot it already holds, and `nextPlayable` skips it from there. */
 function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
@@ -199,7 +218,7 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 	fallbackDue.delete(state);
 	if (hold) {
 		const n = ++holdCount;
-		heldForNotice.set(state, { id: next.id, hold: n });
+		heldForNotice.set(state, { id: next.id, hold: n, failedId: cur! });
 		setTimeout(() => fallBack(deps, n), HOLD_FALLBACK_MS);
 	}
 	state.setPlayback({

@@ -208,6 +208,11 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   and only the singer may send it. Those two ops are the only client ops that leave `picking`. Both `status` and
   `retries` are server-owned: a re-sent `line.add` keeps the server's values. The old screens read a `picking` turn
   as `queued` with `playFailed` through `legacyEntry` in `ws/legacy-adapter.ts` (DL-BLD-38).
+- **Pick another plays in the same turn (D-11).** While the room is still held for a failure's notice, the failed turn
+  is the one on stage: a `line.swap` of it to a ready song (either wire) runs `playSwapped`, which plays the new song
+  at once and sets the held song, never started, back to `queued` in its own place. Once the held song has started,
+  a swap waits in the turn's place like any other. A Try again never takes the stage this way. `nextUpOf`
+  (`party/derive.ts`) never names a `picking` turn, so the TV's Next up passes over it while its row keeps its place.
 - **The for-room op: "Everyone's up" is a label, not a second singer (proposal 41).** `{ op: 'turn.for-room'; id; on }`
   sets `QueueEntry.forRoom` (column `queue_entries.for_room`, default false). It is ABSOLUTE, like
   `turn.prefs`, so a resend is a no-op rather than a toggle, and the reducer touches a waiting entry only.

@@ -61,12 +61,13 @@ export function state(song: Pick<Song, 'id' | 'state'>, failedTonight: ReadonlyS
 	return failedTonight.has(song.id) ? 'cant' : song.state;
 }
 
-type LineTurn = Pick<Turn, 'singer' | 'partner' | 'songId'>;
+type LineTurn = Pick<Turn, 'singer' | 'partner' | 'songId'> & Partial<Pick<Turn, 'status'>>;
 type Stage = Pick<Now, 'turnId' | 'singer' | 'partner' | 'songId'>;
 
 /**
  * The turn the TV names as next: never the turn or song on stage, and never anyone singing now (R4C-19).
- * When only such turns are left, the first of them comes back with `again`.
+ * When only such turns are left, the first of them comes back with `again`. A `picking` turn is never named: its
+ * song failed and it keeps its place until its singer picks another (D-11).
  */
 export function nextUpOf(
 	lineOrder: readonly TurnId[],
@@ -76,7 +77,7 @@ export function nextUpOf(
 	const onStage = new Set(now ? [now.singer.singerId, now.partner?.singerId] : []);
 	const rest = lineOrder.filter((id) => {
 		const t = turns.get(id);
-		return t && id !== now?.turnId && t.songId !== now?.songId;
+		return t && t.status !== 'picking' && id !== now?.turnId && t.songId !== now?.songId;
 	});
 	const free = rest.find((id) => {
 		const t = turns.get(id)!;
