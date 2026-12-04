@@ -51,6 +51,10 @@
 		onsettle: (i) => (snap = i)
 	});
 	const behavior = $derived(busy ? 'ignore' : 'close');
+	// A toast over the sheet (S-05 §3: Undo above the drawer, H-05) is tapped, not an outside tap that closes it.
+	function keepForToast(e: PointerEvent): void {
+		if ((e.target as Element | null)?.closest?.('[data-sonner-toaster]')) e.preventDefault();
+	}
 	const dragStyle = $derived(
 		reveal !== null
 			? `height: ${reveal}px`
@@ -101,6 +105,7 @@
 			style={style}
 			escapeKeydownBehavior={behavior}
 			interactOutsideBehavior={behavior}
+			onInteractOutside={keepForToast}
 			onOpenAutoFocus={onOpenAutoFocus}
 			{...rest}
 		>

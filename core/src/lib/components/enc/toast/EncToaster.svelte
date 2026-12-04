@@ -49,6 +49,10 @@
 {/if}
 
 <style>
+	/* An open sheet makes the page under it inert to taps (pointer-events on body); the toast's Undo stays tappable. */
+	.enc-toaster :global([data-sonner-toast][data-front='true'][data-removed='false']) {
+		pointer-events: auto;
+	}
 	/* S-05 §3: the tablet's toast is centred, at most 1.3 phone columns wide; the phone's spans the gutters. */
 	@media (min-width: 37.5em) {
 		.enc-toaster :global([data-sonner-toaster]) {

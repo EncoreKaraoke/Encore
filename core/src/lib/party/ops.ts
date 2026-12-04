@@ -12,13 +12,18 @@ import type { PartyStore } from './store.svelte';
 /** Where a finished op tells the phone (the layout wires these to C9's toasts). */
 export interface OpSink {
 	/** It landed and can be undone: the toast with Undo. */
-	undo(message: string, token: UndoToken): void;
+	undo(message: string, token: UndoToken, o?: ToastLine): void;
 	/** It was refused, or could not be sent: the toast in the code's own words. */
 	fail(message: string): void;
 	/** It waits on this phone until the socket is back. */
-	saved(message: string): void;
+	saved(message: string, o?: ToastLine): void;
 	/** It landed and its Undo is an op of the phone's own (an Add's is removing that turn): the toast with Undo. */
-	inverse?(message: string, run: () => void): void;
+	inverse?(message: string, run: () => void, o?: ToastLine): void;
+}
+
+/** A landed op's second toast line: what the TV says about it (H-05 §6, `toast.onTv`). */
+export interface ToastLine {
+	tv?: string;
 }
 
 export interface Sender {
@@ -44,6 +49,10 @@ export interface RunOptions {
 	message?: string | (() => string);
 	/** The op that takes it back when the server signs no token for it (G-05: an Add's Undo removes its turn). */
 	inverse?: RoomOp;
+	/** The inverse runs only while this is still true when Undo is tapped (H-05: the song on stage is unchanged). */
+	inverseWhile?: () => boolean;
+	/** The TV's line under the toast's sentence. */
+	tv?: string;
 }
 
 export const QUEUE_KEY = 'enc-ops';
@@ -52,6 +61,8 @@ interface Pending {
 	rollback: () => void;
 	message?: string | (() => string);
 	inverse?: RoomOp;
+	inverseWhile?: () => boolean;
+	tv?: string;
 	/** A queued replay: a refusal of a turn that is already gone says nothing (AR-23). */
 	replayed?: boolean;
 	settle?: (r: { ok: true } | { ok: false; code: ErrorCode }) => void;
@@ -101,7 +112,13 @@ export class OpQueue {
 			return opId;
 		}
 		const rollback = o.apply?.() ?? (() => {});
-		this.#pending.set(opId, { rollback, message: o.message, inverse: o.inverse });
+		this.#pending.set(opId, {
+			rollback,
+			message: o.message,
+			inverse: o.inverse,
+			inverseWhile: o.inverseWhile,
+			tv: o.tv
+		});
 		if (!this.#client.send({ t: 'cmd', opId, op })) this.#settle(opId, 'network');
 		return opId;
 	}
@@ -156,10 +173,19 @@ export class OpQueue {
 			const show = () => {
 				const message = typeof p.message === 'function' ? p.message() : p.message;
 				if (!message) return;
-				const inverse = p.inverse;
-				if (f.undo) this.#sink.undo(message, f.undo);
-				else if (inverse && this.#sink.inverse) this.#sink.inverse(message, () => void this.run(inverse));
-				else this.#sink.saved(message);
+				const { inverse, inverseWhile } = p;
+				const line = p.tv ? { tv: p.tv } : undefined;
+				if (f.undo) this.#sink.undo(message, f.undo, line);
+				else if (inverse && this.#sink.inverse)
+					this.#sink.inverse(
+						message,
+						() => {
+							// A late inverse would act on another song: it does nothing (H-05 §7).
+							if (!inverseWhile || inverseWhile()) void this.run(inverse);
+						},
+						line
+					);
+				else this.#sink.saved(message, line);
 			};
 			// A sentence read from the store waits one coalescing window, so the deltas that came with the ack are in.
 			if (typeof p.message === 'function' && this.#settleMs > 0) setTimeout(show, this.#settleMs);

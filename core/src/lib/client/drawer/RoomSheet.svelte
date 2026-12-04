@@ -32,7 +32,8 @@
 		onback: () => void;
 		onclose: () => void;
 		onendnight: () => Promise<void>;
-		onlastsong: () => Promise<void>;
+		/** "One more song, then end" (H-09); without it the confirm offers only End now. */
+		onlastsong?: () => Promise<void>;
 		/** Opens C-24 for the locked End the night. */
 		onlocked: () => void;
 		/** Lets the screen route the rows' links (/room, /room/host) itself. */
@@ -70,7 +71,7 @@
 		body: t.confirm.endNight.body(waiting),
 		confirmLabel: t.confirm.endNight.yes,
 		icon: Moon,
-		alt: waiting > 0 ? { label: t.confirm.endNight.alt, icon: Mic, onselect: onlastsong } : undefined,
+		alt: waiting > 0 && onlastsong ? { label: t.confirm.endNight.alt, icon: Mic, onselect: onlastsong } : undefined,
 		onconfirm: onendnight
 	});
 </script>

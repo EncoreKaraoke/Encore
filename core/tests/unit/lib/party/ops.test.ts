@@ -114,6 +114,36 @@ test('G-05 §6: an op with an inverse and no token gets Undo that sends the inve
 	expect(h.sent.at(-1)).toEqual({ t: 'cmd', opId: 'x-2', op: { op: 'line.remove', turnId: 't-new' } });
 });
 
+test('H-05 §6-§7: a playback toast carries the TV line, and its inverse Undo sends nothing once the song changed', () => {
+	const h = harness();
+	const inverses: { message: string; run: () => void; tv?: string }[] = [];
+	let n = 0;
+	const q = new OpQueue({
+		client: { send: (f: object) => (h.sent.push(f as never), true) },
+		store: h.store,
+		sink: {
+			undo: () => {},
+			fail: () => {},
+			saved: () => {},
+			inverse: (message, run, o) => inverses.push({ message, run, tv: o?.tv })
+		},
+		newId: () => `p-${++n}`
+	});
+	let onStage = 't-on';
+	const opId = q.run(
+		{ op: 'play.pause' },
+		{ message: 'Paused.', tv: 'Paused by Sam', inverse: { op: 'play.resume' }, inverseWhile: () => onStage === 't-on' }
+	)!;
+	q.onFrame(ack(opId));
+	expect(inverses.map(({ message, tv }) => ({ message, tv }))).toEqual([{ message: 'Paused.', tv: 'Paused by Sam' }]);
+	onStage = 't-next';
+	inverses[0]!.run();
+	expect(h.sent).toHaveLength(1);
+	onStage = 't-on';
+	inverses[0]!.run();
+	expect(h.sent.at(-1)).toEqual({ t: 'cmd', opId: 'p-2', op: { op: 'play.resume' } });
+});
+
 test('a reject `locked` rolls back and shows the C-24 copy, naming the host', () => {
 	const h = harness();
 	h.store.room = { id: 'r1', nightId: 'n1', host: { by: { singerId: 's-alex' } } } as never;

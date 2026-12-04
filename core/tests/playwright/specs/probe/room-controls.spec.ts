@@ -1,0 +1,261 @@
+// ENC-NOW-305 (H-05; D-02, D-05, D-31, D-38): the drawer's room controls on a real build, previewed (DL-BLD-58), in a
+// real room: Zed's song on stage, Ana waiting behind it, Fay with no turn (so her Skip carries Undo: her own turn
+// doesn't start next). The fixture song is short, so each test pauses it first to hold it on stage.
+// shortcut: no fixtures run in this build, so AT-02's quality matrix, AT-04's parity, AT-05's §5 rows, AT-07 (the
+// fixture's `next`) and AT-13 (wide, phase 5) land with the fixture-backed screens; AT-01 runs at 320 × t100.
+import type { Page } from '@playwright/test';
+import { test, expect } from '../../world/fixtures';
+import { withTurn } from '../../world/turns';
+import { queueReady, readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
+
+const BAR = '[data-region="nowbar"]';
+// The toast showing now, not the one on its way out (C-TST-01: one at a time).
+const TOAST = '[data-sonner-toast][data-removed="false"]';
+const card = (page: Page) => page.locator('[data-region="song-card"]');
+const pb = (page: Page, name: string | RegExp) =>
+	card(page).getByRole('group', { name: 'Playback' }).getByRole('button', { name });
+
+/** Opens the drawer from the pill (at the song card: nobody here is in the line but Ana). */
+async function openDrawer(page: Page): Promise<void> {
+	await page.locator(`${BAR} .open`).click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+}
+
+/** The song on stage, paused by `page` so the short fixture song stays put; its toast goes before the test's own. */
+async function holdSong(page: Page): Promise<string> {
+	await expect(pb(page, 'Pause')).toBeEnabled({ timeout: 20_000 });
+	const title = (await card(page).locator('h3').first().textContent())!.trim();
+	await pb(page, 'Pause').click();
+	await expect(pb(page, 'Resume')).toBeVisible();
+	await page.locator(TOAST).getByRole('button', { name: 'Undo' }).waitFor();
+	return title;
+}
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('H-05-AT-08, AT-06: Pause → "Paused." with the TV line and Undo; Skip → "You skipped Zed’s …", Undo puts it back', async ({
+		world
+	}) => {
+		test.setTimeout(120_000);
+		const { worker } = await withTurn(world, 'Ana');
+		const fay = await world.openPhone('Fay');
+		await fay.goto('/search');
+		await world.openTv();
+		await openDrawer(fay);
+		const title = await holdSong(fay);
+		const toast = fay.locator(TOAST);
+		await expect(toast).toContainText('Paused.');
+		await expect(toast).toContainText('On the TV: Paused by Fay');
+		// DS-06: icon and word swap; Undo is the inverse op.
+		await toast.getByRole('button', { name: 'Undo' }).click();
+		await expect(pb(fay, 'Pause')).toBeVisible();
+		await pb(fay, 'Pause').click();
+		await expect(pb(fay, 'Resume')).toBeVisible();
+
+		await pb(fay, 'Skip').click();
+		await expect(toast).toContainText(`You skipped Zed's ${title}.`);
+		await expect(toast).toContainText('On the TV: Fay skipped the song');
+		await toast.getByRole('button', { name: 'Undo' }).click();
+		await expect(card(fay).locator('h3').first()).toHaveText(title);
+		await expect(card(fay)).toContainText('Zed');
+		await worker.stop();
+	});
+
+	test('H-05-AT-10: your own song’s third button is End song; it asks first; Cancel returns focus to End song', async ({
+		world
+	}) => {
+		test.setTimeout(120_000);
+		const worker = await startFakeWorker(world);
+		const zed = await world.openPhone('Zed');
+		await readySong(world, zed, 'caroline');
+		await queueReady(zed, 'caroline');
+		await zed.goto('/search');
+		await world.openTv();
+		await openDrawer(zed);
+		await holdSong(zed);
+		const end = pb(zed, 'End song');
+		await expect(end).toBeVisible();
+		await end.click();
+		const confirm = zed.getByRole('alertdialog', { name: 'End your song early?' });
+		await expect(confirm).toBeVisible();
+		await confirm.getByRole('button', { name: 'Cancel' }).click();
+		await expect(confirm).toHaveCount(0);
+		await expect(end).toBeFocused();
+		await worker.stop();
+	});
+
+	test('H-05-AT-11: under "Only the singer", Skip says the rule with Turns, and sends nothing', async ({ world }) => {
+		test.setTimeout(120_000);
+		const { worker } = await withTurn(world, 'Ana');
+		const fay = await world.openPhone('Fay');
+		const set = await fay.request.put('/api/room/settings', { data: { patch: { whoCanSkip: 'singer' } } });
+		expect(set.ok(), `PUT /api/room/settings answered ${set.status()}`).toBe(true);
+		await fay.goto('/search');
+		await world.openTv();
+		await openDrawer(fay);
+		const title = await holdSong(fay);
+		await pb(fay, 'Skip').click();
+		const toast = fay.locator(TOAST);
+		await expect(toast).toContainText(
+			'Tonight only the singer can skip their song. Change it in Room settings › Turns.'
+		);
+		await expect(toast.getByRole('button', { name: 'Turns' })).toBeVisible();
+		await expect(card(fay).locator('h3').first()).toHaveText(title);
+		await worker.stop();
+	});
+
+	test('H-05-AT-09: Skip locked by the host reads its lock, opens "Skip is locked"; Pause still works', async ({
+		world
+	}) => {
+		test.setTimeout(120_000);
+		const { worker } = await withTurn(world, 'Ana');
+		const hana = await world.openPhone('Hana');
+		expect((await hana.request.post('/api/room/host')).status()).toBe(200);
+		const locked = await hana.request.put('/api/room/host/locks', { data: { locks: ['skip'], all: false } });
+		expect(locked.ok(), `PUT /api/room/host/locks answered ${locked.status()}`).toBe(true);
+		const fay = await world.openPhone('Fay');
+		await fay.goto('/search');
+		await world.openTv();
+		await openDrawer(fay);
+		await holdSong(fay);
+		await expect(fay.locator(TOAST)).toContainText('Paused.');
+		const skip = pb(fay, 'Skip: locked by Hana. Ask Hana');
+		await expect(skip).toBeVisible();
+		await skip.click();
+		await expect(fay.getByRole('dialog', { name: 'Skip is locked' })).toBeVisible();
+		await worker.stop();
+	});
+
+	test('H-05-AT-03, AT-12: Room › opens the sheet, focus on Room; Escape back to Room ›; ‹ then Back leaves no drawer', async ({
+		world
+	}) => {
+		test.setTimeout(120_000);
+		const fay = await world.openPhone('Fay');
+		await fay.setViewportSize({ width: 390, height: 844 });
+		await fay.goto('/search');
+		await openDrawer(fay);
+		const row = fay.locator('[data-region="room-row"]').getByRole('button', { name: /^Room/ });
+		await row.focus();
+		await fay.keyboard.press('Enter');
+		await expect(fay).toHaveURL(/\/now$/);
+		const sheet = fay.getByRole('dialog', { name: 'Room', exact: true });
+		await expect(sheet).toBeVisible();
+		await expect(sheet.getByRole('heading', { name: 'Room' })).toBeFocused();
+		await expect(sheet).toContainText('Take host');
+		await fay.keyboard.press('Escape');
+		await expect(sheet).toHaveCount(0);
+		await expect(row).toBeFocused();
+
+		// AT-03: ‹ back to the drawer, then Back closes it; Forward reopens the drawer, not the sheet.
+		await row.click();
+		await sheet.getByRole('button', { name: 'Back to the drawer' }).click();
+		await expect(sheet).toHaveCount(0);
+		await expect(fay.getByRole('dialog')).toBeVisible();
+		await fay.goBack();
+		await expect(fay).toHaveURL(/\/search$/);
+		await expect(fay.getByRole('dialog')).toHaveCount(0);
+		await fay.goForward();
+		await expect(fay.getByRole('dialog')).toHaveCount(1);
+		await expect(sheet).toHaveCount(0);
+	});
+
+	test('H-05: a cold /now?room=1 opens the Room sheet over the drawer; ‹ leaves the drawer', async ({ world }) => {
+		const fay = await world.openPhone('Fay');
+		await fay.goto('/now?room=1');
+		const sheet = fay.getByRole('dialog', { name: 'Room', exact: true });
+		await expect(sheet).toBeVisible();
+		await sheet.getByRole('button', { name: 'Back to the drawer' }).click();
+		await expect(sheet).toHaveCount(0);
+		await expect(fay.locator('[data-region="room-row"]')).toBeVisible();
+	});
+
+	test('H-05-AT-14: under reduced motion, opening the Room sheet runs no animation over 1 ms', async ({ world }) => {
+		const fay = await world.openPhone('Fay');
+		await fay.emulateMedia({ reducedMotion: 'reduce' });
+		await fay.goto('/search');
+		await openDrawer(fay);
+		await fay.locator('[data-region="room-row"]').getByRole('button').click();
+		const ms = await fay.evaluate(() =>
+			document
+				.getAnimations()
+				.map((a) => a.effect?.getTiming())
+				.filter((x) => x && x.iterations !== Infinity)
+				.map((x) => Number(x!.duration) + Number(x!.delay ?? 0))
+		);
+		expect(ms.filter((m) => m > 1)).toEqual([]);
+	});
+
+	// The PR's frames and GIF: ROOM_SHOTS=<dir> writes them; any other run skips this.
+	test('frames and motion: the song card, Pause with Undo, a locked Skip, the Room sheet, at 390 and 320', async ({
+		world,
+		browser
+	}) => {
+		const dir = process.env.ROOM_SHOTS;
+		test.skip(!dir, 'ROOM_SHOTS not set');
+		test.setTimeout(180_000);
+		const worker = await startFakeWorker(world);
+		const zed = await world.openPhone('Zed');
+		await readySong(world, zed, 'caroline');
+		await queueReady(zed, 'caroline');
+		const hana = await world.openPhone('Hana');
+		expect((await hana.request.post('/api/room/host')).status()).toBe(200);
+		await hana.request.put('/api/room/host/locks', { data: { locks: ['skip'], all: false } });
+		const ctx = await browser.newContext({
+			baseURL: world.baseURL,
+			viewport: { width: 390, height: 760 },
+			recordVideo: { dir: dir!, size: { width: 390, height: 760 } }
+		});
+		const fay = await ctx.newPage();
+		await world.joinAs(fay, 'Fay');
+		await fay.goto('/search');
+		await world.openTv();
+		await openDrawer(fay);
+		await holdSong(fay);
+		await fay.waitForTimeout(600);
+		await fay.screenshot({ path: `${dir}/paused-toast-390.png` });
+		await fay.locator(TOAST).getByRole('button', { name: 'Undo' }).click();
+		await expect(pb(fay, 'Pause')).toBeVisible();
+		await fay.waitForTimeout(600);
+		await pb(fay, 'Pause').click();
+		await expect(pb(fay, 'Resume')).toBeVisible();
+		await fay.waitForTimeout(400);
+		await pb(fay, /^Skip: locked/).click();
+		await expect(fay.getByRole('dialog', { name: 'Skip is locked' })).toBeVisible();
+		await fay.waitForTimeout(700);
+		await fay.screenshot({ path: `${dir}/locked-390.png` });
+		await fay.keyboard.press('Escape');
+		await fay.waitForTimeout(500);
+		await fay.locator('[data-region="room-row"]').getByRole('button').click();
+		await expect(fay.getByRole('dialog', { name: 'Room', exact: true })).toBeVisible();
+		await fay.waitForTimeout(700);
+		await fay.screenshot({ path: `${dir}/room-sheet-390.png` });
+		await fay.keyboard.press('Escape');
+		await fay.waitForTimeout(500);
+		await fay.setViewportSize({ width: 320, height: 640 });
+		await fay.waitForTimeout(500);
+		await fay.screenshot({ path: `${dir}/card-320.png` });
+		await fay.locator('[data-region="room-row"]').getByRole('button').click();
+		await fay.waitForTimeout(700);
+		await fay.screenshot({ path: `${dir}/room-sheet-320.png` });
+		await fay.keyboard.press('Escape');
+		await fay.waitForTimeout(500);
+		await ctx.close();
+		await worker.stop();
+	});
+
+	test('H-05-AT-01: the host at 320 lands on the song card with Pause and Skip on screen', async ({ world }) => {
+		test.setTimeout(120_000);
+		const { worker } = await withTurn(world, 'Ana');
+		const sam = await world.openPhone('Sam');
+		expect((await sam.request.post('/api/room/host')).status()).toBe(200);
+		await sam.setViewportSize({ width: 320, height: 640 });
+		await sam.goto('/playlists');
+		await world.openTv();
+		await openDrawer(sam);
+		await expect(pb(sam, 'Pause')).toBeInViewport({ ratio: 1, timeout: 20_000 });
+		await expect(pb(sam, 'Skip')).toBeInViewport({ ratio: 1 });
+		await worker.stop();
+	});
+});

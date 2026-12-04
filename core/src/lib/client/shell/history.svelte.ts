@@ -50,6 +50,26 @@ export function openDrawerCold(at: 'song' | 'line'): void {
 	replaceState('', { drawer: at, cold: true });
 }
 
+/** H-05 §6: the Room sheet over the drawer, a shallow `/now` entry of its own. A cold drawer has nothing under it, so
+ *  the sheet takes its entry instead of pushing one (`/now?room=1` cold-loads this way too). */
+export function openRoomSheet(): void {
+	const drawer = page.state.drawer ?? 'song';
+	if (page.state.cold) replaceState('', { drawer, sheet: 'room', cold: true });
+	else pushState('/now', { drawer, sheet: 'room' });
+}
+
+/** H-05 §6: ‹, and on phone ×, the scrim and Escape too: back to the drawer beneath (H-05-AT-12).
+ *  shortcut: §6 has × and the scrim close the drawer as well; AT-12 wants Escape back on Room ›, and the sheet can't
+ *  tell them apart, so all three go back to the drawer until the spec settles. */
+export function closeRoomSheet(): void {
+	if (page.state.cold) replaceState('', { drawer: page.state.drawer ?? 'song', cold: true });
+	else if (page.state.sheet === 'room') history.back();
+}
+
+/** H-05 §6: a row of the Room sheet or a card button leaving for a page: the shallow entry is replaced, so Back lands
+ *  on the page under the drawer, never on the drawer again. */
+export const leaveDrawer = (href: string): Promise<void> => goto(href, { replaceState: true });
+
 /** G-19 §6: a tab to one of the three places. A sheet or the drawer over the page closes as it goes: its shallow
  *  entry is replaced, so Back returns to the page beneath and never re-opens the overlay. On that exact path already,
  *  nothing happens. Resolves whether it moved. */
