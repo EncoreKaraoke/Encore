@@ -3191,8 +3191,9 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
   computes a text-shadow (TV-70).
 - **`notices/HostChip`** (TVS-19): nothing with no host; the house, avatar, name and "is host", a padlock when any
   control is locked, and with `sayLocks` the locks in words ("Skip, Line locked", or "Everything is locked").
-- shortcut: the arriving and catching flickers are the `glow-flicker` extra's; NeonWord's halo is a gradient on
-  `::before`, whose opacity `hum` breathes, until the glow atlas's sprite lands (ENC-TVF-012), so it requests no image.
+- shortcut: the arriving and catching flickers are the `glow-flicker` extra's; NeonWord's halo is its
+  `::before`, whose opacity `hum` breathes, left unpainted (no gradient or blur on the TV) until the glow atlas's
+  sprite lands (ENC-TVF-012), so it requests no image.
 
 ### The measured fit (ENC-TVF-005)
 

@@ -1,9 +1,9 @@
 <!-- A neon word (SHARED §3, 04 §4.1): the text glow is one static 4 px text-shadow, and only at `sign` or `heading`
   size off the lyric stage (`stage`: T-04 and T-14). At `lyric` size, and anywhere on the stage, it has no text-shadow
   and no filter (TV-70, DL-BLD-20), so a line that repaints mid-song never repaints a glow. `dim` is the sign's off
-  colour (R4C-04: no halo, no hum). The halo is one soft light on ::before; `hum` breathes its opacity over
-  --enc-phase-hum, a compositor loop (TVS-10b, TVS-27).
-  shortcut: the halo is a gradient, no image, until the glow atlas's sprite lands (ENC-TVF-012). -->
+  colour (R4C-04: no halo, no hum). The halo is ::before, the box the atlas's sprite will fill; `hum` breathes its
+  opacity over --enc-phase-hum, a compositor loop (TVS-10b, TVS-27).
+  shortcut: the box is unpainted until the glow atlas lands (ENC-TVF-012), so the static text glow is all that shows. -->
 <script lang="ts">
 	import type { Slot } from '$lib/contract';
 	import { slotColour } from '$lib/components/enc/singer/singer';
@@ -74,11 +74,7 @@
 		inset: -0.25em -0.35em;
 		z-index: -1;
 		border-radius: var(--enc-radius-tv-row);
-		background: radial-gradient(
-			closest-side,
-			color-mix(in srgb, var(--enc-glow-color) calc(35% * var(--enc-phase-glow-strength, 1)), transparent),
-			transparent
-		);
+		/* shortcut: unpainted until the glow atlas's halo sprite lands (ENC-TVF-012): no gradient or blur on the TV. */
 		pointer-events: none;
 	}
 	[data-halo='pill']::before,
