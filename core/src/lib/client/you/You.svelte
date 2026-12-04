@@ -44,7 +44,8 @@
 	const accountValue = $derived(
 		party.me?.hasLogin ? h.accountLogin : party.me?.kept ? h.accountKept : h.accountTonight
 	);
-	const canLogOut = $derived(!!(party.me?.kept || party.me?.hasLogin));
+	// D-35's session and history routes are a kept phone's (403 otherwise), so both rows need it.
+	const kept = $derived(!!party.me?.kept);
 
 	// D-35: the nights count, the page's one fetch; "–" until it answers, and if it fails (no error for a count).
 	let nights = $state<number | null>(null);
@@ -188,7 +189,7 @@
 					}}
 				/>
 			</div>
-			{#if canLogOut}
+			{#if kept}
 				<div data-row="logout">
 					<SettingsRow
 						label={h.logout}
@@ -198,19 +199,19 @@
 						control={{ kind: 'destructive', confirm: { ...confirmOf(t.confirm.logout), onconfirm: logOut } }}
 					/>
 				</div>
+				<div data-row="delhist">
+					<SettingsRow
+						label={h.delhist}
+						helper={h.delhistHint}
+						icon={Close}
+						disabledReason={nights === 0 ? h.noHistory : offlineReason}
+						control={{
+							kind: 'destructive',
+							confirm: { ...confirmOf(t.confirm.delhist), onconfirm: deleteHistory }
+						}}
+					/>
+				</div>
 			{/if}
-			<div data-row="delhist">
-				<SettingsRow
-					label={h.delhist}
-					helper={h.delhistHint}
-					icon={Close}
-					disabledReason={nights === 0 ? h.noHistory : offlineReason}
-					control={{
-						kind: 'destructive',
-						confirm: { ...confirmOf(t.confirm.delhist), onconfirm: deleteHistory }
-					}}
-				/>
-			</div>
 		</SettingsGroup>
 	</div>
 </main>

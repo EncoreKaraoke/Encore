@@ -52,6 +52,7 @@ test.describe('previewed', () => {
 		await expect(roomRow(page)).toContainText(h.roomNoHost);
 		await expect(about(page)).toContainText(h.accountTonight);
 		await expect(leave(page).getByText(h.logout)).toHaveCount(0);
+		await expect(leave(page).getByText(h.delhist)).toHaveCount(0);
 		await shot(page, 'you-390-default');
 
 		// You take host: the line says so, and the chip shows Host.
@@ -66,11 +67,14 @@ test.describe('previewed', () => {
 		await expect(roomRow(page)).toContainText(h.roomOtherHost('Bo', 0));
 		await expect(roomRow(page)).not.toContainText('locked');
 
-		// Kept on this phone: Account says Kept and Log out shows.
+		// Kept on this phone: Account says Kept, Log out shows, and Delete history waits at 0 nights.
 		expect((await page.request.post('/api/me/keep', { data: {} })).ok()).toBe(true);
 		await page.reload();
 		await expect(about(page)).toContainText(h.accountKept);
 		await expect(leave(page).getByText(h.logout)).toBeVisible();
+		const delhist = leave(page).locator('[data-row="delhist"]');
+		await expect(delhist).toContainText(h.noHistory);
+		await expect(delhist.getByRole('button')).toBeDisabled();
 	});
 
 	test('G-29-AT-06: Bigger text sets data-text 130 and says Saved; a reload keeps it', async ({ world }) => {

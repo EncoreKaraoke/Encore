@@ -2918,8 +2918,8 @@ cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename 
   count left out at 0) and whose tag counts the setup checks to fix. **About you:** Name and colour, Account (Tonight,
   Kept or Login set, from `MeView.kept` and `hasLogin`), Your nights and Your playlists with their counts. **This
   phone:** Bigger text (the phone's own, `device.textSize`, ✓ Saved), Phone settings, Help and about. **Leave:**
-  G-37's three confirms as danger rows: Leave the room, Log out on this phone (only when kept or a login is set), and
-  Delete your history (disabled with "Nothing to delete yet" at 0 nights).
+  G-37's three confirms as danger rows: Leave the room, then, on a kept phone only (D-35's routes need it), Log out on
+  this phone and Delete your history (disabled with "Nothing to delete yet" at 0 nights).
 - **Reads:** all from the party store, except the nights count (`GET /api/me/nights`, D-35), "–" until it answers or
   when it fails, and the playlists count from the playlists module.
 - **Offline:** the links and Bigger text still work; the three Leave rows wait with "Changes wait until you're
