@@ -4,7 +4,7 @@
 
 import { qrShape, QUIET_ZONE } from '../../components/enc/qr/qr';
 import { guidePath, playbackRef, type Media, type PersonRef } from '../../contract';
-import type { RoomSnapshot, Turn, TvSnapshot, TvTurn } from '../../contract/state';
+import type { RoomSnapshot, Turn, TvNotice, TvSnapshot, TvTurn } from '../../contract/state';
 import { nextUpOf } from '../../party/derive';
 import { scene, type SceneInput } from './scene';
 
@@ -30,6 +30,8 @@ export interface TvFacts {
 	typed: (origin: string) => string;
 	/** The files the stage plays for a song. */
 	stage: (songId: string) => StageMedia;
+	/** The server-held notices still live, newest first (`tv-notices.ts`). */
+	notices?: TvNotice[];
 	/** Scene facts today's room does not hold yet; each defaults to its "not built" value. */
 	scene?: Partial<Pick<SceneInput, 'boxReady' | 'ended' | 'audioBlocked' | 'testing' | 'hold'>> & {
 		introEndsAt?: number | null;
@@ -143,8 +145,7 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		ideas: [],
 		// shortcut: the ticker reads D-17's recap (ENC-API-055); none until then.
 		ticker: [],
-		// shortcut: server-held notices are ENC-API-061; none until then.
-		notices: [],
+		notices: facts.notices ?? [],
 		boxWarnings: r.boxWarnings,
 		...(sceneOf === 'so-far' || sceneOf === 'finale' ? { recap: room.recap } : {}),
 		// shortcut: the T-05 making card reads D-16's jobs, and `extras` is D-48 (ENC-TVX-005); both empty until then.

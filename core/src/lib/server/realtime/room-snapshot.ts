@@ -47,8 +47,8 @@ export interface RoomFacts {
 	code: string;
 	/** The socket's singer; undefined for a TV or a spectator. */
 	viewer: string | undefined;
-	/** The room's TV has a live seat. */
-	tvOnline: boolean;
+	/** The room's TV seat, as phones read it (`TvSeats.status`). */
+	tvStatus: TvStatus;
 	/** Wall clock, ms: the anchor for `Now.positionSec`. */
 	now: number;
 	/** The song on now's cheers, counted in people (D-06, `realtime/cheers.ts`). */
@@ -285,7 +285,6 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 		);
 	// Every song a turn or the stage names, and only those (03 D-01).
 	const named = new Set([...turns.map((t) => t.songId), ...(now ? [now.songId] : [])]);
-	const tv: TvStatus = facts.tvOnline ? 'ok' : 'none';
 	return {
 		room: roomOf(sync, facts),
 		me: meOf(sync, facts),
@@ -294,7 +293,7 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 		now,
 		songs: [...songs.values()].filter((s) => named.has(s.id)),
 		cheers: facts.cheers,
-		tv: { status: tv },
+		tv: { status: facts.tvStatus },
 		// shortcut: the recap is D-17 (ENC-API-055).
 		recap: EMPTY_RECAP
 	};

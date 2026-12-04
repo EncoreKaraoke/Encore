@@ -111,6 +111,41 @@ describe('the per-socket frame coalescer (API-06)', () => {
 		expect(h.frames[0]!.d).toEqual([{ type: 'room.patch', patch: { name: 'b', cap: 10 } }]);
 	});
 
+	test('ENC-API-061 (D-21): 30 TV changes in 1 s leave as at most 4 TV updates, ending on the final line', () => {
+		const h = harness();
+		for (let i = 0; i < 30; i++) {
+			h.advance(Math.round((i * 1000) / 30));
+			const line = {
+				turns: [{ id: 't1', singer: { singerId: 's1' }, partner: null, songId: 'm1', place: i + 1 }],
+				more: 0
+			};
+			h.c.push(i + 1, [
+				{ type: 'tv.patch', patch: { people: { s1: { firstName: `A${i}`, slot: 1 } } } },
+				{ type: 'tv.line', line, nextUp: null },
+				{ type: 'tv.scene', scene: i % 2 ? 'lobby' : 'attract' }
+			]);
+		}
+		h.advance(2000);
+		expect(h.frames.length).toBeLessThanOrEqual(4);
+		expect(h.frames.at(-1)!.rev).toBe(30);
+		const last = h.frames.at(-1)!.d.find((x) => x.type === 'tv.line');
+		expect(last?.type === 'tv.line' && last.line.turns[0]!.place).toBe(30);
+		for (let i = 1; i < h.frames.length; i++)
+			expect(h.frames[i]!.at - h.frames[i - 1]!.at).toBeGreaterThanOrEqual(COALESCE_MS);
+	});
+
+	test("ENC-API-061: tv.now is the TV's playback and leaves at once; tv.patch merges and keeps a drop", () => {
+		const h = harness();
+		h.c.push(1, [{ type: 'tv.patch', patch: { ticker: [] }, drop: ['recap'] }]);
+		h.c.push(2, [{ type: 'tv.patch', patch: { boxWarnings: [] } }]);
+		h.c.push(3, [{ type: 'tv.now', now: null }]);
+		expect(h.frames).toHaveLength(1);
+		expect(h.frames[0]!.d).toEqual([
+			{ type: 'tv.patch', patch: { ticker: [], boxWarnings: [] }, drop: ['recap'] },
+			{ type: 'tv.now', now: null }
+		]);
+	});
+
 	test('a rev with no delta for this socket still moves the frame, and clear() drops what waits', () => {
 		const h = harness();
 		h.c.push(1, []);

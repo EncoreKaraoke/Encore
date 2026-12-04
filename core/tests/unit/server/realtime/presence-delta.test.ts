@@ -36,7 +36,7 @@ function roomAt(p: PresenceTracker, now: number) {
 		roomId: 'r1',
 		code: 'ABC123',
 		viewer: undefined,
-		tvOnline: false,
+		tvStatus: 'none',
 		now,
 		cheers: EMPTY_CHEERS,
 		awaySince: (id) => p.awaySinceOf(id)

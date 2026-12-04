@@ -243,7 +243,19 @@ export type Delta =
 	| { type: 'recap'; recap: RecapTotals }
 	| { type: 'turn.you-up'; turnId: string }
 	| { type: 'room.removed-you'; by: PersonRef }
-	| ({ type: 'room.ended' } & EndedState);
+	| ({ type: 'room.ended' } & EndedState)
+	| TvDelta;
+
+/** The TV channel's deltas (D-21): one per TvSnapshot part, each the part's whole new value; `tv.patch` carries the
+ *  rest, and `drop` the optional parts that went away. */
+export type TvDelta =
+	| { type: 'tv.scene'; scene: TvScene }
+	| { type: 'tv.line'; line: TvSnapshot['line']; nextUp: TvTurn | null }
+	| { type: 'tv.here'; here: TvSnapshot['here'] }
+	| { type: 'tv.now'; now: TvSnapshot['now'] }
+	| { type: 'tv.notice'; notices: TvNotice[] }
+	| { type: 'tv.ideas'; ideas: Song[] }
+	| { type: 'tv.patch'; patch: Partial<TvSnapshot>; drop?: (keyof TvSnapshot)[] };
 
 export type TvExtraKey = 'beat-visualizer' | 'glow-flicker' | 'dense-cheers' | 'phase-crossfade' | 'music-video-bg';
 

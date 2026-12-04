@@ -15,7 +15,7 @@ import type { HubDeps } from '../realtime/hub';
 import { handleTelemetry, onTvHello } from '../realtime/player';
 import { clockFrame, pongFrame, serverNow } from '../realtime/tv-clock';
 import { TvScreens } from '../rooms/tv-screens';
-import { TvSeats, type SeatNotice } from '../rooms/tv-seat';
+import { TV_RECONNECTING_MS, TvSeats, type SeatNotice } from '../rooms/tv-seat';
 import type { Ws } from './socket-data';
 
 type TvEvent = Extract<ClientEvent, { type: `tv:${string}` }>;
@@ -36,7 +36,10 @@ export function createTvChannel(app: EncoreApp) {
 	});
 	const tvSockets = new Map<number, Ws>();
 	let nextTvKey = 0;
+	// The room channel's hook: the seat moved, or its screen's gone window ran out, so phones' `tv.status` may have.
+	let statusMayHaveMoved = () => {};
 	function announceSeat(notices: SeatNotice[]): void {
+		statusMayHaveMoved();
 		for (const n of notices) {
 			const e = { type: 'tv:seat', mine: n.mine, tvOnline: n.tvOnline, next: n.next } satisfies ServerEvent;
 			const ws = tvSockets.get(n.key);
@@ -122,6 +125,10 @@ export function createTvChannel(app: EncoreApp) {
 		seated,
 		/** THE TV, not any copy: a copy's frames are dropped, so it could neither fail a song nor release a hold. */
 		connected: () => tvSeats.hasLiveHolder(app.activeRoomId),
+		status: () => tvSeats.status(app.activeRoomId),
+		onStatus(run: () => void): void {
+			statusMayHaveMoved = run;
+		},
 
 		/** One cookieless screen too many is turned away before it hears anything. A screen with a cookie never is
 		 *  (tv-screens.ts `isFull`). */
@@ -220,6 +227,8 @@ export function createTvChannel(app: EncoreApp) {
 			tvSockets.delete(ws.data.tvKey);
 			announceSeat(tvSeats.disconnect(ws.data.roomId!, ws.data.tvKey));
 			tvScreens.disconnect(ws.data.roomId!, ws.data.tvKey);
+			// No socket edge marks the gone window's end, so look again just after it.
+			setTimeout(() => statusMayHaveMoved(), TV_RECONNECTING_MS + 50).unref?.();
 		},
 
 		/** Called on every room broadcast: at a song boundary, a room's TV that came back mid-song takes its seat. */

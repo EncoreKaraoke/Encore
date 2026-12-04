@@ -161,7 +161,14 @@ test('forGuest drops details and nothing else', () => {
 test('D-01: the snapshot carries the checks and box warnings, and a change is a room.patch', () => {
 	const sync = { type: 'queue:sync', entries: [], rev: 0 } as never;
 	const playback = { currentEntryId: null, isPlaying: false, positionSec: 0, keyShift: 0, guideLevel: 0 } as never;
-	const base = { roomId: 'r', code: 'ABCDEF', viewer: undefined, tvOnline: true, now: T0, cheers: {} as never };
+	const base = {
+		roomId: 'r',
+		code: 'ABCDEF',
+		viewer: undefined,
+		tvStatus: 'ok' as const,
+		now: T0,
+		cheers: {} as never
+	};
 	const ready = forGuest(buildChecks(facts(), new Map()));
 	const before = buildRoomSnapshot(sync, playback, { ...base, checks: ready, boxWarnings: [] });
 	expect(before.room.checks).toEqual(ready);

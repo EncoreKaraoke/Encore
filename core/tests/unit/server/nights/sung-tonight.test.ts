@@ -67,7 +67,7 @@ test("D-20, D-18: the snapshot carries each person's sungTonight and the room's 
 		roomId: 'r1',
 		code: 'ABC123',
 		viewer: undefined,
-		tvOnline: false,
+		tvStatus: 'none',
 		now: T0,
 		cheers: EMPTY_CHEERS,
 		sungTonight: () => 3,

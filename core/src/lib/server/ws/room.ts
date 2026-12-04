@@ -27,6 +27,8 @@ import { featureForPhase } from '../crates/featured';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { typedOrigin } from '../public-origin';
 import { buildTvSnapshot, stageMediaOf } from '../tv/tv-snapshot';
+import { diffTv } from '../tv/tv-diff';
+import { createTvNotices } from '../tv/tv-notices';
 import { sweepRoomCode } from '../rooms/code';
 import { hostLocksOpen, hostNow } from '../rooms/room-gate';
 import { inviteViews } from '../rooms/handover';
@@ -57,6 +59,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 	// Every room broadcast, logged under one room-global rev for replay (D-01).
 	const ring = new DeltaRing<Logged>();
+	// What the TV shows of each notice, for 5 s and across a reload (D-21).
+	const tvNotices = createTvNotices(() => app.now());
 
 	// A Leave reaches every socket of the leaver, not just the tab that asked (src/lib/server/realtime/singer-sockets.ts).
 	const singerSockets = new SingerSockets<Ws>();
@@ -86,7 +90,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			roomId: app.activeRoomId,
 			code: app.rooms.byId(app.activeRoomId)?.code ?? '',
 			viewer,
-			tvOnline: tv.connected(),
+			tvStatus: tv.status(),
 			now: app.now(),
 			cheers: cheersNow(),
 			awaySince: (id) => app.presence.awaySinceOf(id, app.now()),
@@ -168,15 +172,15 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const room = viewOf(ws.data.singerId, sync);
 		ws.data.frames?.clear();
 		ws.data.view = room;
-		// A TV is sent the D-21 TvSnapshot, built with no viewer: a browser that also joined as a guest must not put
-		// that guest's own surprise on the shared screen. shortcut: its deltas stay the room's until ENC-API-061.
-		const sent = ws.data.role === 'tv' ? tvSnapshotOf(ws, viewOf(undefined, sync)) : room;
-		send(ws, { t: 'snapshot', epoch: ring.epoch, rev: ring.rev, room: sent, legacy });
+		// A TV is sent the D-21 TvSnapshot, built with no viewer (#2320): a TV socket carries no singer.
+		if (ws.data.role === 'tv') ws.data.tv = tvSnapshotOf(ws, room);
+		send(ws, { t: 'snapshot', epoch: ring.epoch, rev: ring.rev, room: ws.data.tv ?? room, legacy });
 	}
 
 	function tvSnapshotOf(ws: Ws, room: RoomSnapshot): TvSnapshot {
 		return buildTvSnapshot(room, {
 			now: app.now(),
+			notices: tvNotices.live(),
 			// shortcut: a screen's role and status are D-41 (ENC-API-141); every seated screen is the main one until then.
 			screen: { id: ws.data.tvId ?? '', role: 'main', status: 'ok' },
 			joinOrigin: ws.data.joinOrigin ?? '',
@@ -248,7 +252,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		for (const ws of roomSockets) {
 			if (!ws.isSubscribed(topic) || !ws.data.view || !ws.data.frames) continue;
 			const next = viewOf(ws.data.singerId, sync);
-			const d = diffSnapshots(ws.data.view, next);
+			const d = ws.data.tv ? tvDeltas(ws, next) : diffSnapshots(ws.data.view, next);
 			ws.data.view = next;
 			ws.data.frames.push(entry.rev, d, legacyFor(ws, e));
 			// The old TV plays, pauses and seeks on `playback:state`, and a seek moves no delta (positions are not
@@ -266,13 +270,22 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			queueMicrotask(phaseTick);
 		}
 	}
-	/** A room change only the D-01 wire carries (the opt-in host, D-02): its deltas once, then each notice to every phone
-	 *  and the TV. A notice is an `event` frame, which bumps no rev. */
+	/** A TV's screen from the room it is sent now: the `tv.*` deltas from the screen it last had. */
+	function tvDeltas(ws: Ws, room: RoomSnapshot): Delta[] {
+		const next = tvSnapshotOf(ws, room);
+		const d = diffTv(ws.data.tv!, next);
+		ws.data.tv = next;
+		return d;
+	}
+	/** A room change only the D-01 wire carries (the opt-in host, D-02): its deltas once, then each notice to every
+	 *  phone as an `event` frame, which bumps no rev. The TV's are held, and reach it as `tv.notice` in those deltas. */
 	function roomChanged(...notices: RoomNotice[]): void {
+		for (const notice of notices) tvNotices.add(notice);
 		broadcast(null);
 		const topic = broadcastTopicFor(app.activeRoomId);
 		for (const notice of notices)
-			for (const ws of roomSockets) if (ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
+			for (const ws of roomSockets)
+				if (ws.data.role !== 'tv' && ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
 	}
 	app.roomChanged = roomChanged;
 
@@ -342,6 +355,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// The ring's deltas count from the room as it is now, so a replay across the first broadcast is whole.
 			tvView = viewOf(undefined, syncNow());
 			setPublish(broadcast, publishToTv);
+			// Phones' `tv.status` (D-21): one broadcast when the seat's answer moved, none for a seat edge that moved nothing.
+			tv.onStatus(() => {
+				if (tvView && tvView.tv.status !== tv.status()) broadcast(null);
+			});
 			setInterval(refreshMembership, MEMBERSHIP_SWEEP_MS).unref?.();
 			setInterval(phaseTick, PHASE_TICK_MS).unref?.();
 			// The checks keep running all night (D-13); each rebuild pushes only what changed.
@@ -397,9 +414,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				case 'hello':
 					pace(() => {
 						const answer = ring.answer(frame.epoch, frame.rev);
-						if (answer.kind === 'snapshot') snapshotTo(ws, deps);
-						if (answer.kind === 'replay') replayTo(ws, answer.missed, deps);
-						if (answer.kind === 'none') ws.data.view = viewOf(ws.data.singerId, syncEvent(state, deps));
+						// The ring logs the phones' deltas, so a TV behind is rebuilt whole (TV-44).
+						if (answer.kind === 'snapshot' || (answer.kind === 'replay' && ws.data.role === 'tv')) snapshotTo(ws, deps);
+						else if (answer.kind === 'replay') replayTo(ws, answer.missed, deps);
+						if (answer.kind === 'none') {
+							ws.data.view = viewOf(ws.data.singerId, syncEvent(state, deps));
+							if (ws.data.role === 'tv') ws.data.tv = tvSnapshotOf(ws, ws.data.view);
+						}
 					});
 					break;
 				case 'resync':

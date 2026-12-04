@@ -5,8 +5,12 @@
 // links a new cookie to the screen it replaced. See docs/SERVER.md#the-tv-seat.
 
 import { createHash } from 'node:crypto';
+import type { TvStatus } from '../../contract/state';
 
 export const TV_COOKIE = 'encore_tv';
+
+/** How long the seat's screen may be gone before phones read `tv.status: reconnecting` (D-21, R4C-17). */
+export const TV_RECONNECTING_MS = 5_000;
 
 /** How long a seat waits for its screen after that screen's last socket closes (a reload, a wifi blip, a reboot). */
 export const TV_SEAT_GRACE_MS = 15_000;
@@ -397,5 +401,14 @@ export class TvSeats {
 	 *  A copy alone does not count, since its frames are dropped and it could never report a song that won't play. */
 	hasLiveHolder(roomId: string): boolean {
 		return (this.#rooms.get(roomId)?.holderSocket ?? null) !== null;
+	}
+
+	/** What phones are told (D-21): `reconnecting` once the seat's screen has been gone past {@link TV_RECONNECTING_MS},
+	 *  `none` with nobody in the seat. A reload inside the window still reads `ok`. */
+	status(roomId: string): TvStatus {
+		const s = this.#rooms.get(roomId);
+		if (!s?.holder) return 'none';
+		if (s.holderSocket !== null || s.goneSince === null) return 'ok';
+		return this.#store.now() - s.goneSince > TV_RECONNECTING_MS ? 'reconnecting' : 'ok';
 	}
 }

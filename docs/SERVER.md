@@ -644,7 +644,18 @@ queue and playback state was actually lost.
   every TV screen from that one frame (TV-44). `tv/tv-snapshot.ts` builds it from the room as a TV sees it, and
   `tv/scene.ts` decides the scene as a pure function of room state. The QR opens the address this TV's own request
   reached the box at, by IP; the address printed beside it is the mDNS name once it resolves (`typedOrigin`, #1791).
-  A TV's deltas are still the room's until the `tv.*` deltas land (ENC-API-061).
+- **A TV's deltas (D-21).** A TV keeps the `TvSnapshot` it last had, and each broadcast sends it `tv/tv-diff.ts`'s
+  `tv.*` deltas from that: `tv.scene`, `tv.line` (with `nextUp`), `tv.here`, `tv.now`, `tv.notice`, `tv.ideas`, and
+  `tv.patch` first for everything else (`people`, `room`, ...; `drop` names a part that went away). They coalesce like
+  a phone's, and `tv.now` is the TV's `playback`, sent at once. The ring logs the phones' deltas, so a TV that is
+  behind gets a snapshot, never a replay. `tv:clock` still reaches the copies, and `tv:telemetry`, `tv:audio` are read
+  as before.
+- **Notices on the TV.** A room notice reaches phones as an `event`; the TV's copy is held by the server
+  (`tv/tv-notices.ts`) for 5 s and rides in the snapshot and `tv.notice`, so a reload inside those 5 s shows it again
+  with its own `expiresAt`. The TV hides an expired one itself.
+- **`tv.status` to phones.** `TvSeats.status`: `ok` while the seat's screen is live or gone 5 s or less, then
+  `reconnecting`, and `none` with no screen in the seat. A seat change, and a look just after a drop's 5 s, broadcast
+  only when the answer moved.
 - **Per socket.** Each socket keeps the room it last had (`view`). A broadcast builds each socket's next room and
   sends the difference, so `Turn.mine`, `me` and surprise redaction are that socket's own. A socket has no deltas
   before its first snapshot.
