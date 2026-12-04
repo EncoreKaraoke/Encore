@@ -47,8 +47,9 @@
 
 <div class="menu" role="menu" aria-label={label} tabindex="-1" bind:this={menu} onkeydown={onkeydown}>
 	{#if note}<p class="note"><Lock aria-hidden="true" /><span>{note}</span></p>{/if}
-	{#each items as item (item.label)}
-		{#if item.apart}<hr />{/if}
+	{#each items as item, i (item.label)}
+		<!-- H-07 §5: the divider sits only between groups, never above a lone item. -->
+		{#if item.apart && i > 0}<hr />{/if}
 		<button
 			type="button"
 			role="menuitem"

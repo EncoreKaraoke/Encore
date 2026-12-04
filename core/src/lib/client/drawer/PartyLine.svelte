@@ -27,6 +27,8 @@
 	import { firstInvite } from '$lib/client/duet/duet';
 	import { startSwap } from '$lib/client/songs/swap.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
+	import { api } from '$lib/party/api';
+	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import TheLine from './TheLine.svelte';
 	import { heldEntryId } from '$lib/contract/queue/on-deck-hold';
 	import { canFor, canMine, everyoneIdsOf, isOut, mineIdsOf, mineSubOf, movedLine, someoneBehind } from './line';
@@ -183,6 +185,41 @@
 				: [])
 		];
 
+	// H-07 §6: Remove {name} from the room… opens S-06's confirm, which has no history entry (AR-34) and loads on the
+	// tap (AR-08). On someone else's row only, when `people` is open to you (canFor).
+	const confirm = lazySheet('remove-person', () => import('$lib/components/enc/sheet/Confirm.svelte'));
+	let rmPerson = $state<{ id: string; name: string } | null>(null);
+	let rmOpen = $state(false);
+	const personMenu = (turn: TurnView): RowMenuItem[] => [
+		{
+			label: t.line.menuRemovePerson(turn.singer.firstName),
+			icon: People,
+			apart: true,
+			onselect: () => {
+				rmPerson = { id: turn.singer.id, name: turn.singer.firstName };
+				void confirm.load().then((c) => c && (rmOpen = true));
+			}
+		}
+	];
+
+	/** D-24: their songs leave the line at once; the toast's Undo restores the person and their songs. A refusal puts
+	 *  the songs back and is the confirm's to answer (C-24 for `locked`, closing for one already gone). */
+	async function removePerson(): Promise<void> {
+		const who = rmPerson;
+		if (!who) return;
+		const rollback = reorderTo(party.lineOrder.filter((id) => party.turns.get(id)?.singer.singerId !== who.id))();
+		const res = await api.post<{ undo: string }>(`/api/room/people/${encodeURIComponent(who.id)}/remove`);
+		if (!res.ok) {
+			rollback();
+			throw { code: res.code };
+		}
+		toast.undo(
+			t.toast.removedPerson(who.name),
+			{ kind: 'person', id: who.id, undo: res.data.undo },
+			{ tv: t.notice.person({ by: myName, name: who.name }) }
+		);
+	}
+
 	function stepIn(): void {
 		ops()?.run(
 			{ op: 'line.step-in' },
@@ -234,6 +271,7 @@
 								onmove={move}
 								onremove={(id) => remove(id, 'everyone')}
 								onplaynext={playNext}
+								onmenu={personMenu}
 							/>
 						</li>
 					{/each}
@@ -283,6 +321,19 @@
 		{/if}
 	</Loading>
 </TheLine>
+
+{#if confirm.component && rmPerson}
+	<confirm.component
+		bind:open={rmOpen}
+		title={t.line.rmPersonTitle(rmPerson.name)}
+		body={t.line.rmPersonBody(rmPerson.name)}
+		confirmLabel={t.line.rmPersonYes}
+		offline={!online}
+		onconfirm={removePerson}
+		oncancel={() => (rmOpen = false)}
+		onlocked={() => openLocked('people')}
+	/>
+{/if}
 
 <style>
 	/* A swiped row's Remove is clipped at the list's edge, with room for its glow (G-20 §3). */
