@@ -40,7 +40,7 @@
 		const name = party.people.get(host.by.singerId)?.firstName ?? t.state.someone;
 		return h.roomOtherHost(name, host.locks.length);
 	});
-	const toFix = $derived(toFixOf(party.room));
+	const toFix = $derived(toFixOf(party.room, device.hiddenOn(party.room?.nightId)));
 	const accountValue = $derived(
 		party.me?.hasLogin ? h.accountLogin : party.me?.kept ? h.accountKept : h.accountTonight
 	);

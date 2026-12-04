@@ -2592,10 +2592,29 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
   - A locked area reads "Locked" and still opens. End the night asks first (H-09), or opens C-24 when it's locked.
   - The split view hides this list; `RoomAreas` is the list there.
 - shortcut:
-  - The next step and the Ready for tonight checklist are H-03 and H-04's (#2068, #2069).
+  - The next step before the party is H-03's (#2068).
   - Feature a crate waits for H-10, and The box's Server admin row for G-36. That row's label also trips the
     no-"server" rule for guest copy.
   - Crates has no count yet.
+
+### Ready for tonight (H-04)
+
+C-01's checklist, between the host card and the area list (`ReadyTonight`). It stays open under every lock.
+`checks.ts` holds the rules, unit-tested.
+
+- **Rows:** the six phone checks in a fixed order (never `screens`), as C12 rows. `toView` adds to the server's
+  sentence: Skipped for tonight, Hidden on your phone, Asked {admin} at 21:40, Last checked offline, and a dropped TV.
+  A box check's fix is Ask {admin}, with its "box's job" line. The TV and sound rows link to Screens and Sound.
+- **Actions:** recheck, the test sound and "Yes, I heard it" wait for the server and show Checking meanwhile. Skip
+  for tonight is optimistic with Undo, only for the host or an admin on a box check, never on tv or join. Hide on my
+  phone is the device's own list per night (`device.hideCheck` / `showCheck`), with Undo, and sends nothing.
+- **"N to fix":** `toFixOf` leaves out checks skipped for the room and hidden on this phone, so the Now bar, the
+  drawer, You and the hub agree. Once the party is on, the amber button scrolls to the first fix and focuses it; at 0
+  it's the "party's on" plate.
+- **Offline:** rows go dashed and the server actions wait with the reason; Hide and Show still work. So C-01 passes
+  `ownOffline` to the shell and keeps only the host card and the area list in an offline fieldset.
+- **Split view:** problems first, the ready rows in a "N ready" fold, and no amber button (the left list says it).
+- shortcut: before the party the rows show with no next step until H-03 (#2068).
 
 ### The line (G-20)
 

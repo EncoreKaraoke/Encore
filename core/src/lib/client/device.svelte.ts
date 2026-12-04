@@ -3,10 +3,9 @@
 import { browser } from '$app/environment';
 import { SvelteSet } from 'svelte/reactivity';
 import { readDevice, savePrefs, prefsFrom, writeDevice, type TextSize } from '$lib/design/prefs';
+import type { CheckId } from '$lib/contract/checks';
 
 export type HintKey = 'pill-hint' | 'pill-hint-again' | 'drawer-opened' | 'swipe-peek';
-// shortcut: plain string until the contract's CheckId lands (#2188), then narrow it.
-type CheckId = string;
 
 const store = () => (browser ? localStorage : undefined);
 
@@ -63,8 +62,19 @@ class Device {
 		this.hiddenChecks = { [nightId]: [...ids, id] };
 		this.#save({ hiddenChecks: this.hiddenChecks });
 	}
+	/** "Show it again". */
+	showCheck(nightId: string, id: CheckId) {
+		const ids = this.hiddenChecks[nightId] ?? [];
+		if (!ids.includes(id)) return;
+		this.hiddenChecks = { [nightId]: ids.filter((x) => x !== id) };
+		this.#save({ hiddenChecks: this.hiddenChecks });
+	}
 	isHidden(nightId: string, id: CheckId): boolean {
 		return this.hiddenChecks[nightId]?.includes(id) ?? false;
+	}
+	/** The checks this phone hid tonight, as `toFixOf`'s filter. */
+	hiddenOn(nightId: string | undefined): (id: CheckId) => boolean {
+		return (id) => (nightId ? this.isHidden(nightId, id) : false);
 	}
 
 	#savePrefs() {

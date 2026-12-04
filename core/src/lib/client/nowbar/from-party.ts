@@ -1,7 +1,7 @@
 // G-18 §4, §7: what the Now bar reads off the party store, as pure functions so each rule is tested once. The bar
 // itself reads no store field; `PartyNowBar` hands these to it.
 import { t } from '$lib/copy';
-import type { HostState, RoomView } from '$lib/contract';
+import type { CheckId, HostState, RoomView } from '$lib/contract';
 import type { MyStatus, NowView, PersonView, SongView } from '$lib/party/types';
 import type { Now } from '$lib/contract';
 
@@ -35,9 +35,14 @@ export function nowViewOf(
 	};
 }
 
-/** Setup checks still to fix before the party starts ("Setup: 2 to fix"). */
-export const toFixOf = (room: Pick<RoomView, 'checks'> | null): number =>
-	room?.checks.filter((c) => c.state === 'not-ready' || c.state === 'needs-you').length ?? 0;
+/** Setup checks still to fix ("Setup: 2 to fix"): not ready or needing you, and neither skipped for the room nor
+ *  hidden on this phone (`hidden`, the device's list; C-01 §7). */
+export const toFixOf = (
+	room: Pick<RoomView, 'checks'> | null,
+	hidden: (id: CheckId) => boolean = () => false
+): number =>
+	room?.checks.filter((c) => (c.state === 'not-ready' || c.state === 'needs-you') && !c.hiddenForRoom && !hidden(c.id))
+		.length ?? 0;
 
 /** Seconds into the song now, for the progress line: frozen while paused, anchored on the server's `positionAt`. */
 export function elapsedOf(now: Pick<Now, 'state' | 'positionSec' | 'positionAt'> | null, nowMs: number): number {

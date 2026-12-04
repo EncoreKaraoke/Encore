@@ -187,7 +187,7 @@
 		elapsedSec={elapsedOf(party.now, nowMs)}
 		mine={mine}
 		pre={party.room?.started === false}
-		toFix={toFixOf(party.room)}
+		toFix={toFixOf(party.room, device.hiddenOn(party.room?.nightId))}
 		upNext={upNext}
 		compact={compact}
 		cheers={cheers}

@@ -565,6 +565,18 @@ export const en = {
 			saved: 'Saved',
 			saveFailed: "Couldn't save"
 		},
+		// H-04 §8: C-01's next step once the party is on, and the Ready for tonight section around the check rows.
+		next: {
+			toFix: (n: number) => `Ready for tonight: ${n} to fix`,
+			onToFixSub: 'The party is on. Fix these when you can.',
+			allOkTitle: "The party's on.",
+			allOkBody: ' Every check is ready.'
+		},
+		checks: {
+			heading: 'Ready for tonight',
+			subStarted: 'Checks keep running all night',
+			readyFold: (n: number) => `${n} ready`
+		},
 		// C12 CheckRow: the words every check row shares, then each check's own (H-04 §8). The server composes a check's
 		// `line` from these (D-13), so the phone, the TV and the admin read one sentence.
 		check: {
@@ -621,6 +633,7 @@ export const en = {
 			playAgain: 'No, play it again',
 			ask: (who: string) => `Ask ${who}`,
 			asked: (who: string, at: string) => ` Asked ${who} at ${at}.`,
+			askedAnon: (at: string) => ` Asked the box's admin at ${at}.`,
 			hiddenMine: 'Hidden on your phone. ',
 			skippedLine: (not: string) => `Skipped for tonight. ${not}`,
 			lastChecked: (at: string) => ` Last checked ${at}.`,
