@@ -112,9 +112,10 @@ export interface ScreenBudget {
 	sampleMs?: number;
 }
 
-/** Promoted layers now: layers with a compositing reason other than being the root (CDP LayerTree). */
-/** The document's own layers, which every page has: the root and Chrome's viewport and root scroller. They are the
- *  page root in 04 §8's count, never one of its 4 (seen on the bare TV frame). */
+/** Reasons that don't make a layer count: the document's own layers, which every page has (the root, Chrome's
+ *  viewport and root scroller; seen on the bare TV frame), and `OverflowScrolling`, a scroller's container layer.
+ *  So the page root counts as none of 04 §8's 4, and an inner scroller counts once (its scrolled contents layer), as
+ *  the one element it is on screen. */
 const ROOT_REASONS = new Set(['root', 'Root', 'Viewport', 'RootScroller', 'OverflowScrolling']);
 
 /** Promoted layers now, each as its size and compositing reasons, for a message that says why. */

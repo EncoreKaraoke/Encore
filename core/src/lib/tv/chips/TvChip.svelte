@@ -1,20 +1,31 @@
-<!-- shortcut: stands in for the TV chip (02 C7 TvChipProps; src/lib/tv/chips/TvChip.svelte, not built yet). These are
-     the props the stage passes, typed exactly as TvChipProps types them, so swapping the import is the whole change. -->
+<!-- C7 on the TV (SHARED §3, TV-09): first name only, each name its own <bdi> capped at 7.5 em then "…", never
+  clipped; a duet is two overlapped avatars and "&". `lit` is the Ring in the singer colour, dimmed by the phase
+  (TV-19); `arriving` is the Ring at full strength. shortcut: the arriving flicker (`flicker-tv`) is the `glow-flicker`
+  extra's (TVS-10b), so at base the chip is simply lit and still. -->
 <script lang="ts">
 	import type { PersonView } from '$lib/party/types';
+	import { t } from '$lib/copy/en-tv';
 	import { personInitial, slotColour } from '$lib/components/enc/singer/singer';
 
 	interface TvChipProps {
 		person: PersonView;
 		size: 'sm' | 'md' | 'lg';
 		partner?: PersonView;
+		showHost?: boolean;
 		lit?: boolean;
+		arriving?: boolean;
 	}
 
-	let { person, partner, size, lit = false }: TvChipProps = $props();
+	let { person, partner, size, showHost = false, lit = false, arriving = false }: TvChipProps = $props();
 </script>
 
-<span class="chip" data-size={size} data-lit={lit ? '' : undefined} style:--chip={slotColour(person.slot)}>
+<span
+	class="chip"
+	data-size={size}
+	data-lit={lit || arriving ? '' : undefined}
+	data-arriving={arriving ? '' : undefined}
+	style:--chip={slotColour(person.slot)}
+>
 	<!-- The avatars sit directly in the chip, beside the names their colours belong to (DS-06). -->
 	<span class="avatar" aria-hidden="true" style:--a={slotColour(person.slot)}>{personInitial(person)}</span>
 	{#if partner}
@@ -22,14 +33,17 @@
 	{/if}
 	<bdi class="name">{person.firstName}</bdi>
 	{#if partner}
-		<span class="amp" aria-hidden="true">{'&'}</span>
+		<span class="amp" aria-hidden="true">{t.tv.chip.and}</span>
 		<bdi class="name">{partner.firstName}</bdi>
 	{/if}
+	{#if showHost && person.isHost}<span class="host">{t.tv.chip.host}</span>{/if}
 </span>
 
 <style>
 	.chip {
+		--strength: var(--enc-phase-glow-strength, 1);
 		display: inline-flex;
+		flex: none;
 		align-items: center;
 		gap: var(--enc-space-xs);
 		min-width: 0;
@@ -44,11 +58,18 @@
 		line-height: 1.2;
 		white-space: nowrap;
 	}
-	/* The Ring (04 §4.1): no blur, dimmed per phase by opacity of the outline only. */
+	[data-size='lg'] {
+		font-size: var(--enc-font-size-tv960-heading);
+	}
+	/* The Ring (04 §4.1): no blur; the phase dims the outline only, so the name stays at full contrast (TV-19). */
 	.chip[data-lit] {
 		border: var(--enc-border-tv-tube) solid var(--chip);
-		outline: var(--enc-border-tv-hairline) solid color-mix(in srgb, var(--chip) 40%, transparent);
+		outline: var(--enc-border-tv-hairline) solid
+			color-mix(in srgb, var(--chip) calc(40% * var(--strength)), transparent);
 		outline-offset: var(--enc-border-tv-tube);
+	}
+	.chip[data-arriving] {
+		--strength: 1;
 	}
 	.avatar {
 		flex: none;
@@ -71,6 +92,11 @@
 		inline-size: 1.75rem;
 		block-size: 1.75rem;
 	}
+	[data-size='lg'] .avatar {
+		inline-size: 2.5rem;
+		block-size: 2.5rem;
+	}
+	/* TV-09: 7.5 em of the name's own size (180 px on a 24 px chip), then "…"; never clipped mid-glyph. */
 	.name {
 		min-width: 0;
 		max-width: 7.5em;
@@ -79,5 +105,14 @@
 	}
 	.amp {
 		color: var(--enc-color-text-secondary);
+	}
+	.host {
+		flex: none;
+		padding: 0 var(--enc-space-xs);
+		border-radius: var(--enc-radius-tv-pill);
+		background: var(--enc-color-accent-cheer);
+		color: var(--enc-color-text-on-neon);
+		font-size: var(--enc-font-size-tv960-secondary);
+		font-weight: var(--enc-font-weight-black);
 	}
 </style>

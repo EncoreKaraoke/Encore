@@ -5,7 +5,7 @@
 	import type { PersonView, SongView, TvNoticeView } from '$lib/party/types';
 	import { tvClock } from '../rotation-clock';
 	import { liveNotices, nextExpiryIn } from './notices';
-	import StageChip from './StageChip.svelte';
+	import TvChip from '../chips/TvChip.svelte';
 	import type { StageCheers } from './types';
 
 	let {
@@ -63,7 +63,7 @@
 </script>
 
 <header class="band" bind:this={band}>
-	<StageChip person={singer} partner={partner ?? undefined} size="md" lit />
+	<TvChip person={singer} partner={partner ?? undefined} size="md" lit />
 	{#if notice}
 		<p class="notice">{notice}</p>
 	{:else}

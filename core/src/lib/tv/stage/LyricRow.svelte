@@ -4,7 +4,7 @@
 	import { t } from '$lib/copy/en-tv';
 	import Duet from '$lib/components/enc/icons/Duet.svelte';
 	import type { PersonView } from '$lib/party/types';
-	import StageChip from './StageChip.svelte';
+	import TvChip from '../chips/TvChip.svelte';
 	import type { BuiltLine, LineRole } from './types';
 
 	let {
@@ -32,7 +32,7 @@
 	{#if line.part === 'both'}
 		<span class="label both"><Duet /><span>{t.tv.t04.both}</span></span>
 	{:else if by}
-		<span class="label"><StageChip person={by} size="sm" /></span>
+		<span class="label"><TvChip person={by} size="sm" /></span>
 	{/if}
 	<span class="text">
 		{#each line.rows as row, i (i)}
