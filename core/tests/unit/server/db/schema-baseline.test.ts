@@ -88,6 +88,25 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'host_invites.expires_at': 'integer, not null, -',
 			'host_invites.status': "text, not null, 'pending'"
 		}
+	},
+	{
+		d: 'D-09',
+		columns: {
+			'crates.id': 'text, not null, -',
+			'crates.room_id': 'text, not null, -',
+			'crates.name': 'text, not null, -',
+			'crates.phase': 'text, null, -',
+			'crates.hidden': 'integer, not null, false',
+			'crates.position': 'integer, not null, -',
+			'crates.created_by': 'text, null, -',
+			'crates.created_at': 'integer, not null, -',
+			'crates.updated_at': 'integer, not null, -',
+			'crates.deleted_at': 'integer, null, -',
+			'crate_items.id': 'text, not null, -',
+			'crate_items.crate_id': 'text, not null, -',
+			'crate_items.media_id': 'text, not null, -',
+			'crate_items.position': 'integer, not null, -'
+		}
 	}
 ];
 

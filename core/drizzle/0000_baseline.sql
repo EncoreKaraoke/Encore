@@ -4,6 +4,28 @@ CREATE TABLE `admin_sessions` (
 	`expires_at` integer NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE `crate_items` (
+	`id` text PRIMARY KEY NOT NULL,
+	`crate_id` text NOT NULL,
+	`media_id` text NOT NULL,
+	`position` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `crate_items_song_idx` ON `crate_items` (`crate_id`,`media_id`);--> statement-breakpoint
+CREATE TABLE `crates` (
+	`id` text PRIMARY KEY NOT NULL,
+	`room_id` text NOT NULL,
+	`name` text NOT NULL,
+	`phase` text,
+	`hidden` integer DEFAULT false NOT NULL,
+	`position` integer NOT NULL,
+	`created_by` text,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL,
+	`deleted_at` integer
+);
+--> statement-breakpoint
+CREATE INDEX `crates_room_live_idx` ON `crates` (`room_id`,`deleted_at`);--> statement-breakpoint
 CREATE TABLE `global_settings` (
 	`id` text PRIMARY KEY DEFAULT 'singleton' NOT NULL,
 	`default_engine` text DEFAULT 'demucs' NOT NULL,

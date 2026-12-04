@@ -136,4 +136,10 @@ export function sweepGuestNights(app: EncoreApp): void {
 	} catch (err) {
 		console.warn(`[core] guest playlists sweep skipped: ${(err as Error).message}`);
 	}
+	// D-09: a deleted crate is kept only for its Undo; the daily sweep takes those deleted over a day ago.
+	try {
+		app.crates.purgeDeleted(app.now() - 86_400_000);
+	} catch (err) {
+		console.warn(`[core] deleted crates sweep skipped: ${(err as Error).message}`);
+	}
 }

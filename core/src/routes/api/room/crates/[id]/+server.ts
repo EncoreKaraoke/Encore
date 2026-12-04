@@ -1,0 +1,64 @@
+// D-09 GET    /api/room/crates/{id} -> ApiOk<Crate>. Joined; someone who may not edit crates gets 404 for a hidden
+//        crate or one under 3 ready, so G-08 shows S-03.
+// D-09 PATCH  /api/room/crates/{id} { name?, phase?, hidden?, order? } -> ApiOk<CrateSummary>. canRoom('crates').
+// D-09 DELETE /api/room/crates/{id} -> ApiOk<{ undo }>: back within 10 s through …/restore. canRoom('crates').
+import type { RequestHandler } from '@sveltejs/kit';
+import { apiFail, apiOk } from '$lib/server/http/api';
+import { readJsonBody } from '$lib/server/http/json-body';
+import { asJoined } from '$lib/server/crates/http';
+import { browsable, byOf, crateOf, deleteCrate, isPhase, summaryOf } from '$lib/server/crates/service';
+import type { CratePatch } from '$lib/server/crates/repository';
+import { playlistName } from '$lib/server/playlists/service';
+
+export const GET: RequestHandler = (event) =>
+	asJoined(event, 'read', (app, _singerId, canEdit) => {
+		const row = app.crates.get(app.activeRoomId, event.params.id ?? '');
+		const crate = row && crateOf(app, row);
+		return crate && (canEdit || browsable(crate)) ? apiOk(crate) : apiFail(404, 'not_found');
+	});
+
+/** The patch a body asks for, or null when any field is malformed. */
+function patchOf(body: Record<string, unknown>): CratePatch | null {
+	const p: CratePatch = {};
+	if (body.name !== undefined) {
+		const name = playlistName(body.name);
+		if (name === null) return null;
+		p.name = name;
+	}
+	if (body.phase !== undefined) {
+		if (body.phase !== null && !isPhase(body.phase)) return null;
+		p.phase = body.phase;
+	}
+	if (body.hidden !== undefined) {
+		if (typeof body.hidden !== 'boolean') return null;
+		p.hidden = body.hidden;
+	}
+	if (body.order !== undefined) {
+		if (!Number.isInteger(body.order) || (body.order as number) < 0) return null;
+		p.order = body.order as number;
+	}
+	return p;
+}
+
+export const PATCH: RequestHandler = (event) =>
+	asJoined(event, 'write', async (app) => {
+		const patch = patchOf(await readJsonBody(event.request));
+		if (!patch) return apiFail(400, 'bad_request');
+		const row = app.crates.patch(app.activeRoomId, event.params.id ?? '', patch, app.now());
+		return row ? apiOk(summaryOf(app, row.id)) : apiFail(404, 'not_found');
+	});
+
+export const DELETE: RequestHandler = (event) =>
+	asJoined(event, 'write', (app, singerId) => {
+		const gone = deleteCrate(app, event.params.id ?? '');
+		if (!gone) return apiFail(404, 'not_found');
+		const by = byOf(app, singerId)!;
+		app.roomChanged?.({
+			key: 'notice.crate',
+			by,
+			what: 'delete',
+			name: gone.row.name,
+			at: new Date(app.now()).toISOString()
+		});
+		return apiOk({ undo: gone.undo });
+	});

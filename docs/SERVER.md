@@ -1489,6 +1489,28 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   and the old Your songs list shows sung songs only, rebuilt on the phone from `/api/me/nights` through
   `src/lib/ws/legacy-adapter.ts`, with no Keep songs chip.
 
+### Crates
+
+03 D-09 (ENC-API-045). Crates are the room's own song lists. They belong to the box and are scoped by `room_id`, so
+they outlast a night. `src/lib/server/crates/` owns them. Featuring a crate and the starter suggestions are
+ENC-API-046's; `?all=1`, `add-many`, spending an item `undo` and `cratesRev` are D-42's (ENC-API-142).
+
+- **Two tables.** `crates` (room, name, an optional phase, hidden, position, who made it, times, `deleted_at`) and
+  `crate_items` (crate, `media_id`, position, unique per crate and song). Every read skips a crate whose
+  `deleted_at` is set. An item whose song left the library drops out of the crate's reads.
+- **Who sees which.** `GET /api/room/crates` is Discover's list: crates that are not hidden and have at least 3
+  songs that are not `cant`. `?for=feature` is H-10's sheet: every non-hidden crate, for a caller whose
+  `canRoom('crates')` is yes; anyone else gets Discover's list. `GET …/{id}` answers `404` to a caller who may not
+  edit crates when the crate is hidden or under 3 ready, so G-08 shows S-03.
+- **Writes.** `POST`, `PATCH …/{id}` (`name`, `phase`, `hidden`, `order`), `DELETE …/{id}`, `POST …/{id}/restore`
+  and `PUT …/{id}/items` (`add`, `remove`, `move`) need `canRoom('crates')`. A locked caller gets `403 locked` naming
+  the host, and nobody joined gets `401 not_joined`. A name is 1–24 UTF-16 code units, as for playlists. A second
+  `add` of the same song is `409 duplicate`. A `move` outside the list is `400`.
+- **Undo.** `DELETE` answers `{ undo }`, a [signed token](#signed-tokens) that brings the crate back, with its items
+  and its place, within 10 s, and tells the room with `notice.crate` (`what: 'delete'`). Each item op answers the
+  list and an `undo` for its inverse, which D-42's `{ op: 'undo' }` spends. The daily sweep deletes crates deleted
+  over a day ago.
+
 ### Signed tokens
 
 `src/lib/server/signed-token.ts` is the one signer for short-lived server tokens: the playlist restore (D-08) now,
