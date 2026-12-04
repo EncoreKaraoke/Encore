@@ -41,7 +41,9 @@ export const STATES = {
 	'locked-all': 'lock-all',
 	lockall: 'lock-all',
 	/** S-02: the page's `load` fails with a 500 (01 §7.1), so the error page renders in its place. */
-	error: 'error'
+	error: 'error',
+	/** S-04: every page's HTTP-loaded data stays on the way (01 §7.1), so its skeleton and, after 5 s, the slow line show. */
+	loading: 'loading'
 } as const;
 
 export const isMoment = (v: unknown): v is Moment =>
