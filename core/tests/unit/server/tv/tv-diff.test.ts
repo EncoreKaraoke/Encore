@@ -53,6 +53,20 @@ describe('diffTv (D-21)', () => {
 		expect(diffTv(prev, next).map((x) => x.type)).toEqual(['tv.patch', 'tv.scene']);
 	});
 
+	test('a new turn in the line brings its song first, in the same tv.patch as its singer', () => {
+		const prev = tv('jo');
+		const turn = { id: 't-new', singer: { singerId: 'sNew' }, partner: null, songId: 'song-new', place: 99 };
+		const next: TvSnapshot = {
+			...prev,
+			people: { ...prev.people, sNew: { firstName: 'Nia', slot: 3 } },
+			songs: { ...prev.songs, 'song-new': { title: 'Dancing Queen', artist: 'ABBA' } },
+			line: { ...prev.line, turns: [...prev.line.turns, turn] }
+		};
+		const d = diffTv(prev, next);
+		expect(d.map((x) => x.type)).toEqual(['tv.patch', 'tv.line']);
+		expect(d[0]).toMatchObject({ patch: { songs: { 'song-new': { title: 'Dancing Queen' } } } });
+	});
+
 	test('a TV look change reaches the TV as room.patch { settings } alone (D-44)', () => {
 		const prev = tv('jo');
 		const settings = { ...prev.room.settings, tvBehind: 'viz' as const };

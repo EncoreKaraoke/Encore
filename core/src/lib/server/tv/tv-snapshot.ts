@@ -158,6 +158,10 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	const shown = new Set(refs.filter((p): p is PersonRef => !!p).map((p) => p.singerId));
 	const people: TvSnapshot['people'] = {};
 	for (const p of room.people) if (shown.has(p.singerId)) people[p.singerId] = { firstName: p.firstName, slot: p.slot };
+	// Only the songs those turns sing: the line, next up and the stage.
+	const named = new Set([...line, ...(nextUp ? [nextUp] : [])].map((t) => t.songId).concat(now ? [now.songId] : []));
+	const songs: TvSnapshot['songs'] = {};
+	for (const s of room.songs) if (named.has(s.id)) songs[s.id] = { title: s.title, artist: s.artist };
 
 	// As the old /tv page builds it: no code, no `?room=`.
 	const joinUrl = r.code ? `${facts.joinOrigin}/?room=${encodeURIComponent(r.code)}` : `${facts.joinOrigin}/`;
@@ -187,6 +191,7 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 			...(r.host ? { host: { by: r.host.by, locks: r.host.locks } } : {})
 		},
 		people,
+		songs,
 		line: { turns: line, more: Math.max(0, waiting.length - line.length) },
 		now:
 			now && media

@@ -755,9 +755,11 @@ queue and playback state was actually lost.
   every TV screen from that one frame (TV-44). `tv/tv-snapshot.ts` builds it from the room as a TV sees it, and
   `tv/scene.ts` decides the scene as a pure function of room state. The QR opens the address this TV's own request
   reached the box at, by IP; the address printed beside it is the mDNS name once it resolves (`typedOrigin`, #1791).
+  As `people` names the singers it shows, `songs` gives the title and artist of every song a turn it shows sings (the
+  line, next up, the stage) and no other, so a screen never looks a title up elsewhere.
 - **A TV's deltas (D-21).** A TV keeps the `TvSnapshot` it last had, and each broadcast sends it `tv/tv-diff.ts`'s
   `tv.*` deltas from that: `tv.scene`, `tv.line` (with `nextUp`), `tv.here`, `tv.now`, `tv.notice`, `tv.ideas`, and
-  `tv.patch` first for everything else (`people`, `room`, ...; `drop` names a part that went away). They coalesce like
+  `tv.patch` first for everything else (`people`, `songs`, `room`, ...; `drop` names a part that went away). They coalesce like
   a phone's, and `tv.now` is the TV's `playback`, sent at once. The ring logs the phones' deltas, so a TV that is
   behind gets a snapshot, never a replay. `tv:clock` still reaches the copies, and `tv:telemetry` is read as before.
 - **The TV feed additions (D-47).** The snapshot also carries:

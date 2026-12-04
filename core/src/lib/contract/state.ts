@@ -433,6 +433,8 @@ export interface TvSnapshot {
 	here: { count: number; newest: PersonRef[]; host?: { by: PersonRef; locks: RoomControl[] } };
 	/** Only people the TV shows. */
 	people: Record<string, { firstName: string; slot: Slot }>;
+	/** The song of each turn the TV names (the line, next up, the stage), by id, as `people` is for its singers. */
+	songs: Record<string, { title: string; artist: string }>;
 	line: { turns: TvTurn[]; more: number };
 	now: (Now & { lyricsUrl: string; audio: { stemsUrl: string; guideUrl?: string }; beat?: BeatData }) | null;
 	nextUp: TvTurn | null;

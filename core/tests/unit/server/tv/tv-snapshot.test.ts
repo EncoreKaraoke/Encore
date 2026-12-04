@@ -51,6 +51,7 @@ const FIELDS = [
 	'scene',
 	'scenePayload',
 	'screen',
+	'songs',
 	'ticker',
 	'timings'
 ];
@@ -94,6 +95,18 @@ describe('TvSnapshot at every party.js moment', () => {
 		for (const p of named) expect(tv.people[p.singerId], p.singerId).toBeDefined();
 		expect(tv.here.count).toBe(room(moment).people.filter((p) => p.here).length);
 		expect(tv.here.newest.length).toBeLessThanOrEqual(8);
+	});
+
+	test.each(MOMENTS)('%s: every turn the TV names has its song in `songs`, and no other song is there', (moment) => {
+		const r = room(moment);
+		const tv = buildTvSnapshot(r, facts());
+		const ids = new Set([...tv.line.turns, ...(tv.nextUp ? [tv.nextUp] : [])].map((t) => t.songId));
+		if (tv.now) ids.add(tv.now.songId);
+		expect(Object.keys(tv.songs).sort()).toEqual([...ids].sort());
+		for (const id of ids) {
+			const s = r.songs.find((x) => x.id === id)!;
+			expect(tv.songs[id]).toEqual({ title: s.title, artist: s.artist });
+		}
 	});
 
 	test('the stage carries what the TV plays: the stems, the guide mix when there is one, the lyrics', () => {
