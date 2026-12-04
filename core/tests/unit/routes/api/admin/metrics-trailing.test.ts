@@ -103,6 +103,26 @@ test('the song log: newest attempt first, sung count, and the failure A-24 names
 	expect([gone.status, ((await gone.json()) as { code: string }).code]).toEqual([404, 'not_found']);
 });
 
+test('the song log is 404 for a waiting surprise, the same as a song not there, and back once it is no secret', async () => {
+	const { app, finish } = install();
+	finish('m1', 1);
+	const turn = { id: 't-s', mediaId: 'm1', singerId: 's-theo', status: 'queued', addedAt: NOW, rotationSeq: 0 };
+	const log = () => songRoute(event('/api/admin/metrics/songs/m1', true, { mediaId: 'm1' }));
+	// Theo's surprise is waiting: the metrics never name it, so its log is not found, word for word.
+	app.state.entries = [{ ...turn, surprise: true }] as never;
+	const hidden = await log();
+	expect([hidden.status, await hidden.json()]).toEqual([404, { ok: false, code: 'not_found', retryable: false }]);
+	// Someone else's open turn names the same song, so it is no secret.
+	app.state.entries = [
+		{ ...turn, surprise: true },
+		{ ...turn, id: 't-open', singerId: 's-ana' }
+	] as never;
+	expect((await log()).status).toBe(200);
+	// The surprise is on stage (no longer waiting): the log is back.
+	app.state.entries = [{ ...turn, surprise: true, status: 'playing' }] as never;
+	expect((await log()).status).toBe(200);
+});
+
 test('every route is the admin’s only: 401 without a session', async () => {
 	install();
 	expect((await csvRoute(event('/api/admin/metrics.csv', false))).status).toBe(401);
