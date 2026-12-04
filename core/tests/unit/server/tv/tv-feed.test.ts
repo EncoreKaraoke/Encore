@@ -1,0 +1,279 @@
+// ENC-API-147 (03 D-47): the TV feed additions as pure functions. Scene payloads are server times, never a TV guess;
+// the finale's cards drop what has nothing true to say; the screen goes out whole; the last song is marked; the
+// featured crate is filtered on the server; each lyric line carries this turn's duet part.
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
+import type { RecapTotals, RoomSnapshot, TvSnapshot } from '$lib/contract/state';
+import { migratedDb } from '$lib/server/db/test-db';
+import { Crates } from '$lib/server/crates/repository';
+import { RoomRepository } from '$lib/server/rooms/repository';
+import { SingerRepository } from '$lib/server/singers/repository';
+import { PendingDeletes } from '$lib/server/media/library-manage';
+import { maxScreens, PENDING_RELOAD_MS, TvScreens } from '$lib/server/rooms/tv-screens';
+import { finaleCards, scenePayload, type SceneInput } from '$lib/server/tv/scene';
+import { tvFeaturedCrate, TV_CRATE_SONGS } from '$lib/server/tv/featured';
+import { lyricDocFor } from '$lib/server/tv/lyric-doc';
+import { diffTv } from '$lib/server/tv/tv-diff';
+import { buildTvSnapshot, TV_TIMINGS, type TvFacts } from '$lib/server/tv/tv-snapshot';
+import type { EncoreApp } from '$lib/server/app';
+import { at } from '$test';
+
+const T0 = Date.parse('2026-12-05T22:41:00Z');
+const iso = (ms: number) => new Date(ms).toISOString();
+const input = (over: Partial<SceneInput> = {}): SceneInput => ({
+	now: T0,
+	here: 3,
+	started: true,
+	boxReady: true,
+	ended: false,
+	audioBlocked: false,
+	testing: false,
+	stage: null,
+	hold: null,
+	...over
+});
+const recap = (over: Partial<RecapTotals> = {}): RecapTotals => ({
+	songs: 0,
+	singers: 0,
+	people: 0,
+	cheers: 0,
+	loud: null,
+	duets: [],
+	firsts: [],
+	privateCount: 0,
+	...over
+});
+
+describe('scene payloads (D-47)', () => {
+	test('every hold is a server time, so a reload mid-hold resumes at the right second', () => {
+		const intro = input({ stage: { introEndsAt: T0 + 4000, songReady: true } });
+		expect(scenePayload('intro', intro, { phase: 'peak' })).toEqual({ scene: 'intro', introEndsAt: iso(T0 + 4000) });
+		const featured = input({ hold: { kind: 'featured', endsAt: T0 + 10_000 } });
+		expect(scenePayload('featured', featured, { phase: 'peak' })).toEqual({
+			scene: 'featured',
+			endsAt: iso(T0 + 10_000)
+		});
+		const phase = input({ hold: { kind: 'phase', endsAt: T0 + 8000, from: 'peak', to: 'late' } });
+		expect(scenePayload('phase', phase, { phase: 'late' })).toEqual({
+			scene: 'phase',
+			endsAt: iso(T0 + 8000),
+			from: 'peak',
+			to: 'late'
+		});
+		expect(scenePayload('finale', input(), { phase: 'late', reelStartedAt: T0 - 3000 })).toMatchObject({
+			scene: 'finale',
+			reelStartedAt: iso(T0 - 3000)
+		});
+	});
+
+	test('a scene with nothing timed carries only its name; the lobby names the song that just ended', () => {
+		for (const sc of ['singing', 'attract', 'waiting', 'test', 'tap-for-sound'] as const)
+			expect(scenePayload(sc, input(), { phase: 'peak' })).toEqual({ scene: sc });
+		const last = {
+			turnId: 't1',
+			songId: 'm1',
+			singer: { singerId: 'theo' },
+			skipped: false,
+			endedAt: iso(T0 - 1000)
+		};
+		expect(scenePayload('lobby', input(), { phase: 'peak', last })).toEqual({ scene: 'lobby', last });
+		expect(scenePayload('lobby', input(), { phase: 'peak' })).toEqual({ scene: 'lobby' });
+	});
+
+	test("the finale's cards drop every card with nothing true to say, so the TV's '2 of 6' is the server's", () => {
+		expect(finaleCards(recap())).toEqual(['thanks']);
+		expect(finaleCards(undefined)).toEqual(['thanks']);
+		const full = recap({
+			songs: 9,
+			cheers: 40,
+			loud: { turnId: 't', songId: 'm', singer: { singerId: 'a' }, cheers: 7 },
+			duets: [{ turnId: 'd', songId: 'm', singer: { singerId: 'a' }, partner: { singerId: 'b' }, cheers: 3 }],
+			firsts: [{ singerId: 'sam' }]
+		} as unknown as Partial<RecapTotals>);
+		expect(finaleCards(full)).toEqual(['songs', 'loud', 'duet', 'firsts', 'cheers', 'thanks']);
+	});
+});
+
+const DIR = at('tests/fixtures/party');
+const room = (moment: string): RoomSnapshot =>
+	JSON.parse(readFileSync(join(DIR, `${moment}.json`), 'utf8')).snapshot as RoomSnapshot;
+const facts = (over: Partial<TvFacts> = {}): TvFacts => ({
+	now: T0,
+	screen: { id: 'tv-1', role: 'main', status: 'ok', name: null, limit: 4, audioBlocked: false },
+	joinOrigin: 'http://192.168.1.20:3000',
+	typed: (o) => o,
+	stage: () => ({ stemsUrl: '/media/s.flac', lyricsUrl: '/media/l.json' }),
+	...over
+});
+
+describe('the TV snapshot and its deltas (D-47)', () => {
+	test('the snapshot carries the timings and a payload that matches its scene', () => {
+		const tv = buildTvSnapshot(room('jo'), facts());
+		expect(tv.timings).toEqual(TV_TIMINGS);
+		expect(tv.scenePayload.scene).toBe(tv.scene);
+	});
+
+	test('the turn the night ends after is marked lastSong, and the room names it (D-39)', () => {
+		const r = room('jo');
+		const last = r.turns.filter((t) => t.place !== null).at(-1)!;
+		r.room.endAfter = { turnId: last.id, by: { singerId: 'alex' }, at: iso(T0) };
+		const tv = buildTvSnapshot(r, facts());
+		expect(tv.room.endAfterTurnId).toBe(last.id);
+		const rows = [...tv.line.turns, ...(tv.nextUp ? [tv.nextUp] : [])];
+		expect(rows.filter((t) => t.lastSong).map((t) => t.id)).toEqual(
+			rows.filter((t) => t.id === last.id).map((t) => t.id)
+		);
+		expect(buildTvSnapshot(room('jo'), facts()).line.turns.some((t) => t.lastSong)).toBe(false);
+	});
+
+	test('the screen goes out whole as tv.status; a payload that moved resends the scene; a crate that went is null', () => {
+		const prev = buildTvSnapshot(room('jo'), facts());
+		const screen = { ...prev.screen, audioBlocked: true };
+		expect(diffTv(prev, { ...prev, screen })).toEqual([{ type: 'tv.status', screen }]);
+
+		const held = { ...prev, scenePayload: { scene: 'lobby' as const, last: undefined } };
+		const moved: TvSnapshot = {
+			...prev,
+			scene: 'lobby',
+			scenePayload: {
+				scene: 'lobby',
+				last: { turnId: 't', songId: 'm', singer: { singerId: 'a' }, skipped: true, endedAt: iso(T0) }
+			}
+		};
+		expect(diffTv({ ...held, scene: 'lobby' }, moved)).toEqual([
+			{ type: 'tv.scene', scene: 'lobby', payload: moved.scenePayload }
+		]);
+
+		const crate = { id: 'c1', name: 'Duets', songs: [] };
+		expect(diffTv({ ...prev, featuredCrate: crate }, prev)).toEqual([{ type: 'tv.ideas', featuredCrate: null }]);
+		expect(diffTv(prev, { ...prev, featuredCrate: crate })).toEqual([{ type: 'tv.ideas', featuredCrate: crate }]);
+	});
+});
+
+describe('screens (D-47)', () => {
+	test('limit is ENCORE_MAX_SCREENS, default 4, 0 = no cap; junk reads as the default', () => {
+		expect(maxScreens(undefined)).toBe(4);
+		expect(maxScreens('')).toBe(4);
+		expect(maxScreens('0')).toBe(0);
+		expect(maxScreens('6')).toBe(6);
+		expect(maxScreens('-1')).toBe(4);
+		expect(maxScreens('lots')).toBe(4);
+	});
+
+	test('one queued reload per screen, the newest; taken once; dropped after 10 minutes', () => {
+		let now = T0;
+		const s = new TvScreens(() => now);
+		s.connect('r', 1, 'tvA');
+		s.disconnect('r', 1);
+		expect(s.known('r', 'tvA')).toBe(true);
+		s.queueReload('r', 'tvA', { id: 'x1', at: iso(now), by: { singerId: 'alex' } });
+		s.queueReload('r', 'tvA', { id: 'x2', at: iso(now), by: { singerId: 'mina' } });
+		expect(s.takeReload('r', 'tvA')?.id).toBe('x2');
+		expect(s.takeReload('r', 'tvA')).toBeNull();
+		s.queueReload('r', 'tvA', { id: 'x3', at: iso(now), by: { singerId: 'alex' } });
+		now += PENDING_RELOAD_MS + 1;
+		expect(s.takeReload('r', 'tvA')).toBeNull();
+	});
+
+	test("a screen's sound report is its own, and only a change says so", () => {
+		const s = new TvScreens(() => T0);
+		s.connect('r', 1, 'tvA');
+		s.connect('r', 2, 'tvB');
+		expect(s.setAudioBlocked('r', 'tvB', true)).toBe(true);
+		expect(s.setAudioBlocked('r', 'tvB', true)).toBe(false);
+		expect(s.audioBlocked('r', 'tvB')).toBe(true);
+		expect(s.audioBlocked('r', 'tvA')).toBe(false);
+	});
+});
+
+describe('the featured crate on the TV (D-47)', () => {
+	const song = (id: string, ready = true): Media =>
+		({
+			id,
+			source: 'youtube',
+			sourceRef: `ref-${id}`,
+			title: `Song ${id}`,
+			artist: 'Artist',
+			durationSec: 200,
+			stemStatus: ready ? 'ready' : 'queued',
+			lyricsStatus: 'ready',
+			...(ready && { instrumentalRef: `derived/stems/${id}.flac` }),
+			songProfile: EMPTY_SONG_PROFILE
+		}) as Media;
+
+	function appWith(sungTonight: string[]) {
+		const db = migratedDb();
+		const rooms = new RoomRepository(db);
+		const room = rooms.ensureActive(T0);
+		const singers = new SingerRepository(db);
+		const app = {
+			rooms,
+			activeRoomId: room.id,
+			singers,
+			crates: new Crates(db),
+			mediaById: new Map<string, Media>(['m1', 'm2', 'm3', 'm4', 'm5'].map((id) => [id, song(id, id !== 'm2')])),
+			pendingDeletes: new PendingDeletes(() => {}),
+			nights: { currentNight: () => 'n1', nightSongs: () => sungTonight },
+			now: () => T0
+		};
+		return { app: app as unknown as EncoreApp, raw: app };
+	}
+
+	test('at most 3 songs, each ready and not sung tonight; by is who featured it, else the maker', () => {
+		const { app, raw } = appWith(['m3']);
+		const maker = raw.singers.create('Ruth', 2, T0, raw.activeRoomId);
+		const crate = raw.crates.create(raw.activeRoomId, 'Duets', null, maker.id, T0);
+		for (const id of ['m1', 'm2', 'm3', 'm4', 'm5']) raw.crates.addItem(crate.id, id, T0);
+		raw.rooms.setFeatured(raw.activeRoomId, crate.id, null, T0);
+
+		const tv = tvFeaturedCrate(app)!;
+		expect(tv.songs.map((s) => s.id)).toEqual(['m1', 'm4', 'm5']);
+		expect(tv.songs.length).toBeLessThanOrEqual(TV_CRATE_SONGS);
+		// Featured by its phase: no actor, so the kicker names the crate's maker.
+		expect(tv.by).toEqual({ singerId: maker.id });
+
+		const alex = raw.singers.create('Alex', 1, T0, raw.activeRoomId);
+		raw.rooms.setFeatured(raw.activeRoomId, crate.id, alex.id, T0);
+		expect(tvFeaturedCrate(app)!.by).toEqual({ singerId: alex.id });
+
+		raw.rooms.setFeatured(raw.activeRoomId, null, null, T0);
+		expect(tvFeaturedCrate(app)).toBeUndefined();
+	});
+});
+
+describe('the lyric document for a turn (D-47)', () => {
+	const file = {
+		lines: [
+			{ start: 1, end: 2, text: 'one', words: [{ word: 'one', start: 1, end: 2 }] },
+			{ start: 2, end: 3, text: 'two', words: [{ word: 'two', start: 2, end: 3 }] },
+			{ start: 3, end: 4, text: 'three', words: [{ word: 'three', start: 3, end: 4 }] },
+			{ start: 4, end: 5, text: 'four', part: 'both', words: [{ word: 'four', start: 4, end: 5 }] }
+		]
+	};
+	const song = { id: 'm1', version: 7 };
+
+	test('a solo turn carries null on every line; times are ms, with the song offset', () => {
+		const doc = lyricDocFor(file, { singer: { singerId: 'theo' }, partner: null }, { ...song, offsetMs: 250 })!;
+		expect(doc.lines.map((l) => l.part)).toEqual([null, null, null, null]);
+		expect(doc.lines[0]).toEqual({
+			startMs: 1250,
+			endMs: 2250,
+			text: 'one',
+			words: [{ startMs: 1250, endMs: 2250, text: 'one' }],
+			part: null
+		});
+		expect(doc).toMatchObject({ songId: 'm1', version: 7 });
+	});
+
+	test("a duet turn stamps 'a', 'b' or 'both' per line: the line's own part, else the duet pattern", () => {
+		const doc = lyricDocFor(file, { singer: { singerId: 'jo' }, partner: { singerId: 'priya' } }, song)!;
+		expect(doc.lines.map((l) => l.part)).toEqual(['a', 'b', 'both', 'both']);
+	});
+
+	test('nothing to show is null', () => {
+		expect(lyricDocFor({}, { singer: { singerId: 'theo' }, partner: null }, song)).toBeNull();
+		expect(lyricDocFor('nope', { singer: { singerId: 'theo' }, partner: null }, song)).toBeNull();
+	});
+});

@@ -439,11 +439,17 @@ test("a script's claim names the room's TV until the host locks screens; then it
 	const locked = await screenAct(guest, 'remove', grabbed.id);
 	expect(locked.status()).toBe(403);
 	expect(await locked.json()).toMatchObject({ ok: false, code: 'locked' });
-	// The host removes it from the Screens page: the script is closed as removed, and the room's TV plays again.
+	// The host removes it from the Screens page: the script is told it was removed (its socket stays open, D-47), and
+	// the room's TV plays again.
 	await host.goto('/settings/screens');
-	const scriptClosed = new Promise<number>((r) => script.ws.on('close', (code) => r(code)));
+	const scriptTold = new Promise<string | undefined>((r) =>
+		script.ws.on('message', (raw) => {
+			const f = JSON.parse(String(raw)) as { t?: string; room?: { screen?: { status?: string } } };
+			if (f.t === 'snapshot' && f.room?.screen?.status === 'removed') r(f.room.screen.status);
+		})
+	);
 	await host.locator('section', { hasText: grabbed.name }).first().getByRole('button', { name: 'Remove' }).click();
-	expect(await scriptClosed).toBe(4002);
+	expect(await scriptTold).toBe('removed');
 	await expect.poll(async () => (await tvRow(host))?.id).toBe(roomTv);
 	await expect(tv.locator('.copy-chip')).toHaveCount(0);
 });

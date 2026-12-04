@@ -55,7 +55,7 @@ let waiting: HTMLElement | null = null;
 /** Rings, and tells the server how it went (`tv:audio`). Locked: shows the tap hint, rings on the next tap or key,
  *  and reports that too. */
 export async function chime(ws: WsClient | undefined): Promise<void> {
-	const report = (audio: TvAudio) => ws?.send({ type: 'tv:audio', audio });
+	const report = (audio: TvAudio) => ws?.send({ type: 'tv:audio', blocked: audio === 'locked' });
 	const audio = await ring();
 	report(audio);
 	if (audio === 'ok' || waiting) return;

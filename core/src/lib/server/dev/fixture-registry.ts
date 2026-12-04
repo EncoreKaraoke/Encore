@@ -28,10 +28,23 @@ export const OVERRIDES = {
 	people: ['0', '1', '8', '50'],
 	line: ['0', '1', '10', '200'],
 	names: ['short1', 'long63', 'emoji', 'rtl', 'combining'],
-	reactions: ['0', '30']
+	reactions: ['0', '30'],
+	// D-47 `TvOverrides`: what the screen is (T-13, T-15).
+	// shortcut: validated and kept with the request; the TV snapshot reads them once the TV channel serves fixtures.
+	role: ['board', 'words'],
+	screen: ['removed', 'too-many']
 } as const;
-export type OverrideKey = keyof typeof OVERRIDES;
-export type Overrides = { [K in OverrideKey]?: (typeof OVERRIDES)[K][number] };
+export type OverrideKey = keyof typeof OVERRIDES | 'drift';
+export type Overrides = { [K in keyof typeof OVERRIDES]?: (typeof OVERRIDES)[K][number] } & {
+	/** D-47: T-14's sync chip, ms (a whole number, as a string on the wire). */
+	drift?: string;
+};
+
+/** Whether `value` is one `key` takes. */
+export function isOverrideValue(key: OverrideKey, value: unknown): boolean {
+	if (key === 'drift') return typeof value === 'string' && /^-?\d{1,6}$/.test(value);
+	return (OVERRIDES[key] as readonly unknown[]).includes(value);
+}
 
 /** `?state=` names; spellings the specs use for one state map to the same name. */
 export const STATES = {
@@ -52,5 +65,5 @@ export const STATES = {
 
 export const isMoment = (v: unknown): v is Moment =>
 	typeof v === 'string' && (MOMENTS as readonly string[]).includes(v);
-export const isOverrideKey = (k: string): k is OverrideKey => Object.hasOwn(OVERRIDES, k);
+export const isOverrideKey = (k: string): k is OverrideKey => k === 'drift' || Object.hasOwn(OVERRIDES, k);
 export const isStateName = (v: string): v is keyof typeof STATES => Object.hasOwn(STATES, v);

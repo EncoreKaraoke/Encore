@@ -8,6 +8,7 @@ import {
 	REMEMBER_MS,
 	TvScreens,
 	cleanScreenName,
+	maxScreens,
 	parseTvShow
 } from '$lib/server/rooms/tv-screens';
 
@@ -115,6 +116,24 @@ it('only cookieless sockets are capped; a screen with a cookie is never turned a
 	expect(s.isFull(R, undefined)).toBe(false);
 });
 
+// D-47 (#2473 review): the cap is ENCORE_MAX_SCREENS, the same number the screen is told (`limit`); 0 is no cap.
+it('the cap is ENCORE_MAX_SCREENS: 8 lets eight cookieless screens in, 0 never refuses one', () => {
+	const eight = new TvScreens(clock().now, maxScreens('8'));
+	expect(eight.limit).toBe(8);
+	for (let i = 0; i < 7; i++) eight.connect(R, i + 1, undefined);
+	expect(eight.isFull(R, undefined)).toBe(false);
+	eight.connect(R, 8, undefined);
+	expect(eight.isFull(R, undefined)).toBe(true);
+
+	const open = new TvScreens(clock().now, maxScreens('0'));
+	expect(open.limit).toBe(0);
+	for (let i = 0; i < 50; i++) open.connect(R, i + 1, undefined);
+	expect(open.isFull(R, undefined)).toBe(false);
+
+	// Unset is the default, 4.
+	expect(new TvScreens(clock().now, maxScreens(undefined)).limit).toBe(MAX_COOKIELESS_SCREENS);
+});
+
 it('closed screens are remembered for a day and at most REMEMBER_MAX of them; numbers stay small', () => {
 	const c = clock();
 	const s = new TvScreens(c.now);
@@ -171,12 +190,12 @@ it('server.ts turns a screen too many away at open and takes drift from copies o
 	const drift = src.split("case 'tv:drift':")[1]!.split('break;')[0]!;
 	expect(drift).toContain('!seated(ws)');
 	expect(src).toContain('if (ws.data.refused) return;');
-	// Remove refuses only the room's TV, and hands the seat of a screen standing in for it back before it closes; the
-	// screen is told it was removed, and by whom, before the close (D-28, T-15).
+	// Remove refuses only the room's TV, and hands the seat of a screen standing in for it back first; the screen is
+	// told it was removed, and by whom, and its socket stays open (D-28, D-47, T-15).
 	const remove = src.split('remove: (id, by) => {')[1]!.split("return 'ok';")[0]!;
 	expect(remove).toContain("if (id === tvSeats.roomTv(app.activeRoomId)) return 'is-tv';");
-	expect(remove.indexOf('tvSeats.release(')).toBeLessThan(remove.indexOf('.close(TV_REMOVED_CLOSE_CODE'));
-	expect(remove.indexOf('tellShutOut(ws)')).toBeLessThan(remove.indexOf('.close(TV_REMOVED_CLOSE_CODE'));
+	expect(remove.indexOf('tvSeats.release(')).toBeLessThan(remove.indexOf('tellShutOut(ws)'));
+	expect(remove).not.toContain('.close(');
 	// D-28, DL-BLD-32: one screen too many is told `too-many` in a snapshot, never closed with 4003.
 	const refuse = src.split('refuseAtOpen(ws: Ws): boolean {')[1]!.split('open(ws')[0]!;
 	expect(refuse).toContain("ws.data.shutOut = { status: 'too-many' };");

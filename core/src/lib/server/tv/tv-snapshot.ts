@@ -4,10 +4,31 @@
 
 import { qrShape, QUIET_ZONE } from '../../components/enc/qr/qr';
 import { guidePath, playbackRef, type Media, type PersonRef } from '../../contract';
-import type { RoomSnapshot, Turn, TvNotice, TvSnapshot, TvTurn } from '../../contract/state';
+import type {
+	RoomSnapshot,
+	Turn,
+	TvFeaturedCrate,
+	TvNotice,
+	TvScreenState,
+	TvSnapshot,
+	TvTimings,
+	TvTurn
+} from '../../contract/state';
 import { nextUpOf } from '../../party/derive';
 import { lyricsUrlOf } from '../realtime/room-snapshot';
-import { scene, type SceneInput } from './scene';
+import { scene, scenePayload, type PayloadFacts, type SceneInput } from './scene';
+import { TV_NOTICE_MS } from './tv-notices';
+
+/** D-47: the holds the TV shows, as server constants in the snapshot (OD-19 changes two numbers here). */
+export const TV_TIMINGS: TvTimings = {
+	songIntroMs: 5_000,
+	noticeMs: TV_NOTICE_MS,
+	bandMs: 5_000,
+	featuredMs: 10_000,
+	soFarMs: 10_000,
+	phaseMs: 8_000,
+	reelCardMs: 5_000
+};
 
 /** The first 6 turns; the TV's screens show fewer (ATV §5.1, R5). */
 export const TV_LINE = 6;
@@ -24,7 +45,11 @@ export interface StageMedia {
 export interface TvFacts {
 	/** Wall clock, ms. */
 	now: number;
-	screen: TvSnapshot['screen'];
+	screen: TvScreenState;
+	/** The featured crate as the TV shows it (`tv/featured.ts`); absent with none. */
+	featuredCrate?: TvFeaturedCrate;
+	/** What the scene's payload reads that the room does not hold yet (D-47). */
+	payload?: Omit<PayloadFacts, 'phase' | 'recap'>;
 	/** The address the QR opens, by IP (#1791). */
 	joinOrigin: string;
 	/** The address people type: the mDNS name once it resolves to that IP, else the origin (`typedOrigin`). */
@@ -50,6 +75,9 @@ export function stageMediaOf(m: Media | undefined): StageMedia {
 	};
 }
 
+/** D-47: where the TV reads a turn's `LyricDoc` (routes/api/tv/turns/[turnId]/lyrics). */
+export const tvLyricsUrl = (turnId: string) => `/api/tv/turns/${encodeURIComponent(turnId)}/lyrics`;
+
 /** One `<svg>` with one `<path>` (T-04 §8): no per-module rects, and no QR library on the TV (AR-06). */
 export function qrSvg(url: string): string {
 	const { size, d } = qrShape(url);
@@ -57,12 +85,14 @@ export function qrSvg(url: string): string {
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-QUIET_ZONE} ${-QUIET_ZONE} ${side} ${side}" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
 }
 
-const tvTurn = (t: Turn): TvTurn => ({
+/** D-39 via D-47: the turn the night ends after carries `lastSong`, so T-02 and T-13 mark its row "Last song". */
+const tvTurn = (t: Turn, endAfter: string | undefined): TvTurn => ({
 	id: t.id,
 	singer: t.singer,
 	partner: t.partner,
 	songId: t.songId,
-	place: t.place
+	place: t.place,
+	...(t.id === endAfter && { lastSong: true })
 });
 
 export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot {
@@ -81,11 +111,12 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	);
 	// Never a turn with someone singing now (R4C-19): when only those are left, nobody is named.
 	const nextTurn = next && !next.again ? waiting.find((t) => t.id === next.turnId) : undefined;
-	const nextUp = nextTurn ? tvTurn(nextTurn) : null;
-	const line = waiting.slice(0, TV_LINE).map(tvTurn);
+	const endAfter = r.endAfter?.turnId;
+	const nextUp = nextTurn ? tvTurn(nextTurn, endAfter) : null;
+	const line = waiting.slice(0, TV_LINE).map((t) => tvTurn(t, endAfter));
 	const songOnStage = now ? room.songs.find((s) => s.id === now.songId) : undefined;
 
-	const sceneOf = scene({
+	const input: SceneInput = {
 		now: facts.now,
 		here: here.length,
 		started: r.started,
@@ -96,8 +127,10 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		testing: facts.scene?.testing ?? false,
 		stage: now ? { introEndsAt: facts.scene?.introEndsAt ?? null, songReady: songOnStage?.state === 'ready' } : null,
 		hold: facts.scene?.hold ?? null
-	});
+	};
+	const sceneOf = scene(input);
 	const recap = sceneOf === 'so-far' || sceneOf === 'finale' ? room.recap : undefined;
+	const payload = scenePayload(sceneOf, input, { ...facts.payload, phase: r.phase, recap });
 
 	// Only the people the TV shows: who's here (newest), the stage, the line, next up, and whom the recap names
 	// (never anyone who opted out: recapOf() leaves them unnamed).
@@ -129,9 +162,12 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 			lastCall: r.lastCall,
 			started: r.started,
 			full: here.length >= r.cap,
-			cap: r.cap
+			cap: r.cap,
+			endAfterTurnId: r.endAfter?.turnId ?? null
 		},
 		scene: sceneOf,
+		scenePayload: payload,
+		timings: TV_TIMINGS,
 		here: {
 			count: here.length,
 			newest: newest.map((p) => ({ singerId: p.singerId })),
@@ -143,13 +179,15 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 			now && media
 				? {
 						...now,
-						lyricsUrl: media.lyricsUrl,
+						// D-47: per turn, so each line carries its duet part for this turn.
+						lyricsUrl: media.lyricsUrl ? tvLyricsUrl(now.turnId) : '',
 						audio: { stemsUrl: media.stemsUrl, ...(media.guideUrl ? { guideUrl: media.guideUrl } : {}) }
 					}
 				: null,
 		nextUp,
-		// shortcut: Up for grabs and the featured crate read the crates of D-09, which today's room has none of.
+		// shortcut: Up for grabs (T-02's ideas) is D-10's shelves on the TV, not built yet.
 		ideas: [],
+		...(facts.featuredCrate && { featuredCrate: facts.featuredCrate }),
 		// shortcut: the ticker reads D-17's recap (ENC-API-055); none until then.
 		ticker: [],
 		notices: facts.notices ?? [],

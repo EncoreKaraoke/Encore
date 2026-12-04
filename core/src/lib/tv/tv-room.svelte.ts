@@ -174,8 +174,10 @@ export function tvRoom(ctl: Pick<GaplessController, 'isBehind' | 'isCatchingUp'>
 				// reload a screen (`tv.reload`); neither rides in the `legacy` events.
 				onFrame: (f) => {
 					const frame = f as { t?: string; room?: { screen?: { status?: string } }; e?: { kind?: string } };
-					if (frame.t === 'snapshot' && frame.room?.screen?.status === 'too-many' && !room.shutOut) {
-						room.shutOut = 'full';
+					// A removed screen's socket stays open (D-47): its snapshot says so, and this page stops and says who.
+					const status = frame.t === 'snapshot' ? frame.room?.screen?.status : undefined;
+					if ((status === 'too-many' || status === 'removed') && !room.shutOut) {
+						room.shutOut = status === 'removed' ? 'removed' : 'full';
 						onShutOut();
 						ws?.close();
 					}

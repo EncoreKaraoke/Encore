@@ -45,7 +45,7 @@ function installApp() {
 			list = list.filter((s) => s.id !== id);
 			return 'ok';
 		},
-		reload: (id) => (log.push(`reload ${id}`), list.some((s) => s.id === id)),
+		reload: (id) => (log.push(`reload ${id}`), list.some((s) => s.id === id) ? 'sent' : 'unknown'),
 		makeTv: (id) => (log.push(`tv ${id}`), 'ok'),
 		setShow: (id, show) => (log.push(`show ${id} ${show}`), 'ok'),
 		audio: () => null,

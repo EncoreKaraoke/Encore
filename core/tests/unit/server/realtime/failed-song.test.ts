@@ -17,7 +17,7 @@ const duet = (): RoomSnapshot =>
 	JSON.parse(readFileSync(join(at('tests/fixtures/party'), 'duet.json'), 'utf8')).snapshot as RoomSnapshot;
 const facts: TvFacts = {
 	now: Date.parse('2026-12-05T22:41:00Z'),
-	screen: { id: 'tv-1', role: 'main', status: 'ok' },
+	screen: { id: 'tv-1', role: 'main', status: 'ok', name: null, limit: 4, audioBlocked: false },
 	joinOrigin: 'http://192.168.1.20:3000',
 	typed: (o) => o,
 	stage: (songId) => ({ stemsUrl: `/media/${songId}.flac`, lyricsUrl: '' })
