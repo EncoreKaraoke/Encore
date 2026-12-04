@@ -76,6 +76,18 @@ test('AR-21, AR-22: an op applies at once, is sent with its opId, and its ack sh
 	expect(h.q.onFrame(ack('elsewhere'))).toBe(false);
 });
 
+test('G-24 §6: onSettled hears the ack as true and a refusal as false, once each, and the refusal still toasts', () => {
+	const h = harness();
+	const heard: boolean[] = [];
+	const landed = h.q.run({ op: 'play.resume' }, { onSettled: (ok) => heard.push(ok) })!;
+	h.q.onFrame(ack(landed));
+	const refused = h.q.run({ op: 'line.let-others-first', turnId: 't-mine' }, { onSettled: (ok) => heard.push(ok) })!;
+	h.q.onFrame(reject(refused, 'stale'));
+	h.q.onFrame(reject(refused, 'stale'));
+	expect(heard).toEqual([true, false]);
+	expect(h.toasts.filter((x) => x.startsWith('fail:'))).toHaveLength(1);
+});
+
 test('G-05 §7: a message function is read on the ack; with no undo token the toast is a plain one', () => {
 	const h = harness();
 	let place = 0;

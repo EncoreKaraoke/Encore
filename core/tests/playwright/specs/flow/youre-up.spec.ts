@@ -93,6 +93,17 @@ test('G-24-AT-08: partner not ready asks Sing it solo or Move us later, with no 
 	await expect(screen.locator('[data-region="turn-bloom"]')).toHaveCount(0);
 });
 
+test('G-24 §6: Move us later is not optimistic: refused (the real room has no such turn), the plate stays and Sam stays on /turn', async ({
+	room
+}) => {
+	const page = await turn(room, 'partner-missing');
+	await page.locator('[data-turn-screen="partner"]').getByRole('button', { name: 'Move us later' }).click();
+	await expect(page.getByText('Moved your duet back one turn. You keep it together.')).toHaveCount(0);
+	await page.waitForTimeout(1_000);
+	expect(new URL(page.url()).pathname).toBe('/turn');
+	await expect(page.getByText('Moved your duet back one turn. You keep it together.')).toHaveCount(0);
+});
+
 test('G-24-AT-11: with reduced motion nothing on You’re up is running', async ({ room }) => {
 	const page = await turn(room, 'youre-up', (p) => p.emulateMedia({ reducedMotion: 'reduce' }));
 	await expect(page.locator(UP)).toBeVisible();

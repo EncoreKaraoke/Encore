@@ -60,6 +60,9 @@ export interface RunOptions {
 	tv?: string;
 	/** The song's title, for the banned-song popup when the server refuses it (D-49). */
 	title?: string;
+	/** Told once the op lands (true) or is refused (false), after which the usual toast still shows: for a screen
+	 *  that waits on the answer before it moves (G-24's Start and Move us later). */
+	onSettled?: (ok: boolean) => void;
 }
 
 export const QUEUE_KEY = 'enc-ops';
@@ -76,6 +79,7 @@ interface Pending {
 	op?: RoomOp;
 	title?: string;
 	settle?: (r: { ok: true } | { ok: false; code: ErrorCode }) => void;
+	onSettled?: (ok: boolean) => void;
 }
 
 export class OpQueue {
@@ -129,7 +133,8 @@ export class OpQueue {
 			inverseWhile: o.inverseWhile,
 			tv: o.tv,
 			op,
-			title: o.title
+			title: o.title,
+			onSettled: o.onSettled
 		});
 		if (!this.#client.send({ t: 'cmd', opId, op })) this.#settle(opId, 'network');
 		return opId;
@@ -182,6 +187,7 @@ export class OpQueue {
 			this.#pending.delete(f.opId);
 			this.#unqueue(f.opId);
 			p.settle?.({ ok: true });
+			p.onSettled?.(true);
 			const show = () => {
 				const message = typeof p.message === 'function' ? p.message() : p.message;
 				if (!message) return;
@@ -272,6 +278,7 @@ export class OpQueue {
 		if (!p) return;
 		this.#pending.delete(opId);
 		p.rollback();
+		p.onSettled?.(false);
 		if (p.settle) return p.settle({ ok: false, code: code === 'network' ? 'internal' : code });
 		if (p.replayed) {
 			this.#unqueue(opId);

@@ -54,20 +54,35 @@
 		return () => clearInterval(id);
 	});
 
-	/** §6: Start, by tap or at 0. Not optimistic: Singing comes with the `playback` delta. */
+	/** §6: Start, by tap or at 0. Not optimistic: Singing comes with the `playback` delta, and a refusal (its toast is
+	 *  the queue's) gives the button back, so it can be tapped again. */
 	function start(): void {
 		if (starting || offline) return;
 		starting = true;
-		ops()?.run({ op: 'play.resume' });
+		const sent = ops()?.run({ op: 'play.resume' }, { onSettled: (ok) => void (ok || (starting = false)) });
+		if (!sent) starting = false;
 	}
 	function solo(): void {
 		if (now) ops()?.run({ op: 'duet.leave', turnId: now.turnId });
 	}
+	/** §6: Move us later is not optimistic either: the toast and home come with the ack. A refusal (`stale`: nobody
+	 *  waits behind) keeps the plate, with the queue's own toast. */
+	let moving = false;
 	function later(): void {
-		if (!now) return;
-		ops()?.run({ op: 'line.let-others-first', turnId: now.turnId });
-		toast.info(t.toast.duetLater);
-		void goto(resolve('/'), { replaceState: true });
+		if (!now || moving) return;
+		moving = true;
+		const sent = ops()?.run(
+			{ op: 'line.let-others-first', turnId: now.turnId },
+			{
+				onSettled: (ok) => {
+					moving = false;
+					if (!ok) return;
+					toast.info(t.toast.duetLater);
+					void goto(resolve('/'), { replaceState: true });
+				}
+			}
+		);
+		if (!sent) moving = false;
 	}
 </script>
 

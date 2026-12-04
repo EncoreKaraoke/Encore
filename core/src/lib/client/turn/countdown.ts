@@ -34,6 +34,7 @@ export class TurnCountdown {
 	}
 }
 
+// shortcut: one small object per turn seen, kept for the page's life; prune it if a session ever sees hundreds.
 const counts = new Map<string, TurnCountdown>();
 
 /** The count for a turn, from `seconds` the first time; `null` when the room starts nothing by itself (0). */

@@ -60,14 +60,17 @@
 	const count = $derived(left === null ? null : t.turn.up.countdown(left));
 
 	let heading = $state<HTMLElement | null>(null);
-	// §9: the ignition once per turn per phone (sessionStorage), and never under reduced motion.
+	// §9: the ignition once per turn per phone (sessionStorage), and never under reduced motion. The partner plate has
+	// none (R4A-13) and doesn't use it up, so a partner back in time gets You're up with its ignition.
 	let ignite = $state(false);
-	onMount(() => {
+	$effect(() => {
+		if (partnerMissing) return;
 		const key = `enc-ignited:${turnId}`;
-		if (!partnerMissing && !motion.reduced && !sessionStorage.getItem(key)) ignite = true;
+		if (sessionStorage.getItem(key)) return;
 		sessionStorage.setItem(key, '1');
-		heading?.focus({ preventScroll: true });
+		if (!motion.reduced) ignite = true;
 	});
+	onMount(() => heading?.focus({ preventScroll: true }));
 </script>
 
 <main
