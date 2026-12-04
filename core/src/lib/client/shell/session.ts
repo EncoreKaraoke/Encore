@@ -10,6 +10,7 @@ import { buzzYouUp } from '$lib/client/turn/buzz.svelte';
 import { setUndoSender, toast } from '$lib/components/enc/toast/toast';
 import { ownerToastOf } from '$lib/client/notices/ownerToast';
 import { undoSender } from './undo-sender';
+import { keepRemoved } from '$lib/client/moment/restored';
 import { t } from '$lib/copy';
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
@@ -75,6 +76,8 @@ function ownerToast(n: RoomNotice, mine: ReadonlyMap<string, string>): void {
 function removedYou(by: PersonRef): void {
 	const name = party.people.get(by.singerId)?.firstName;
 	const removed = { name, code: party.room?.code, singerId: party.me?.singerId };
+	// Kept past a reload of /removed, so the remover's Undo is still recognised inside its window (#2471 review).
+	if (removed.singerId) keepRemoved(sessionStorage, removed.singerId, Date.now());
 	void goto(resolve('/removed'), { replaceState: true, state: { removed } });
 }
 
