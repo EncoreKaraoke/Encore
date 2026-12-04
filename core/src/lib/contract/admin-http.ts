@@ -4,6 +4,15 @@ import type { JobType, Slot } from './state';
 import type { ModelOverrides, ModelProfile } from './core/model-profile';
 import type { WorkerCatalogue } from './core/events';
 
+/** How a remake runs (D-15 B9): the profile's, the best model a worker reported, only one worker, or one stems pair. */
+export type RemakeUsing = 'default' | 'best' | { workerId: string } | { engine: string; model: string };
+
+/** `POST /api/admin/library/{mediaId}/remake`'s answer; `held` = no connected worker can take it yet. */
+export interface RemakeAnswer {
+	jobId: string;
+	held: boolean;
+}
+
 /** One profile field across the saved workers (D-15 B2): `changed` of `of` override it, `using` run the profile's. */
 export interface ProfileUsage {
 	using: number;

@@ -247,6 +247,11 @@ export interface Job {
 	etaSec: number | null;
 	error: string | null; // last failure message; shown on the phone with the fallback offer
 	leaseExpiresAt: number | null; // epoch ms; ack-lease or progress-lease deadline
+	/** A remake pinned by the admin (D-15 B9): only this worker takes it, and it runs this stems pair, or for a lyrics
+	 *  remake this aligner (`pinModel`). Absent or null: the profile's, on whichever worker routing picks. */
+	pinWorkerId?: string | null;
+	pinEngine?: string | null;
+	pinModel?: string | null;
 	createdAt: number;
 	updatedAt: number;
 }

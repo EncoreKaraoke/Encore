@@ -14,6 +14,7 @@ import {
 	fetcherFor,
 	isQualityUpgrade,
 	isWaiting,
+	processSettingsOf,
 	SEPARATOR_ENGINES,
 	sourceUriFor
 } from '../../contract';
@@ -250,7 +251,28 @@ export function isWorkerModel(token: string): boolean {
 }
 
 /** Defaults to the job's own type, for callers that do not care about engine routing. */
-export type CapabilityFor = (job: Pick<Job, 'jobType'>) => string;
+export type CapabilityFor = (job: Pick<Job, 'jobType' | 'pinEngine' | 'pinModel'>) => string;
+
+/**
+ * The settings one job is dispatched with: the profile's, with a pinned remake's own stems pair or aligner on top
+ * (D-15 B9). A pinned pair moves the routing capability, the job's params and the quality it is ranked at, so every
+ * per-job reader goes through this.
+ */
+export function settingsFor(
+	settings: ProcessSettings | undefined,
+	job: Pick<Job, 'jobType' | 'pinEngine' | 'pinModel'>
+): ProcessSettings | undefined {
+	if (!job.pinModel) return settings;
+	const base = settings ?? processSettingsOf(DEFAULT_MODEL_PROFILE);
+	if (job.jobType === 'align-remake' || job.jobType === 'align') return { ...base, aligner: job.pinModel };
+	return job.pinEngine
+		? { ...base, defaultEngine: job.pinEngine as ProcessSettings['defaultEngine'], defaultModel: job.pinModel }
+		: settings;
+}
+
+/** Whether `w` may take `job`: a remake pinned to a worker goes to that one alone (D-15 B9). */
+export const pinAllows = (job: Pick<Job, 'pinWorkerId'>, w: Pick<WorkerSession, 'workerId'>): boolean =>
+	!job.pinWorkerId || job.pinWorkerId === w.workerId;
 const defaultCapabilityFor: CapabilityFor = (job) => job.jobType;
 
 /** D-15 B6: what routing reads beyond capability and free slots. Without it, a job goes to the most free slots. */
@@ -262,7 +284,7 @@ export interface RouteFacts {
 	off: (w: WorkerSession, jobType: JobType) => boolean;
 	/** The rank of the model this job names in the worker's catalogue (B4); 0 when it names none or the worker did
 	 *  not list it; null when the worker listed it as not downloaded. */
-	rank: (w: WorkerSession, job: Pick<Job, 'jobType'>) => number | null;
+	rank: (w: WorkerSession, job: Pick<Job, 'jobType' | 'pinEngine' | 'pinModel'>) => number | null;
 	/** The profile's `preferGpuForStems`, for the job types it covers. */
 	preferGpu: (jobType: JobType) => boolean;
 	/** The profile's `cpuFallbackAfterSec`, in ms. */
@@ -277,9 +299,12 @@ export function routeFactsFor(d: {
 	profile: Pick<ModelProfile, 'preferGpuForStems' | 'cpuFallbackAfterSec'>;
 	off: (workerId: string) => readonly JobType[];
 }): RouteFacts {
-	const { settings } = d;
-	// The model a job names, and which catalogue list holds it.
-	const modelOf = (t: JobType): { list: 'stems' | 'aligners'; id: string } | null => {
+	// The model a job names, and which catalogue list holds it: a pinned remake's own (B9), else the dispatched one.
+	const modelOf = (
+		job: Pick<Job, 'jobType' | 'pinEngine' | 'pinModel'>
+	): { list: 'stems' | 'aligners'; id: string } | null => {
+		const settings = settingsFor(d.settings, job)!;
+		const t = job.jobType;
 		if (publishesInstrumental(t))
 			return t === 'stems-upgrade'
 				? { list: 'stems', id: settings.upgradeModel || settings.upgradeEngine }
@@ -292,7 +317,7 @@ export function routeFactsFor(d: {
 		gpu: (w) => isGpuAccelerator(w.host?.accelerator),
 		off: (w, t) => d.off(w.workerId).includes(kindOf(t)),
 		rank: (w, job) => {
-			const want = modelOf(job.jobType);
+			const want = modelOf(job);
 			const info = want && w.catalogue?.[want.list].find((m) => m.id === want.id);
 			if (!info) return 0;
 			return info.downloaded ? info.rank : null;
@@ -333,7 +358,8 @@ export function planAssignments(
 		const cap = capabilityFor(job);
 		const lane = laneOf(job.jobType);
 		const capable = workers.filter(
-			(w) => w.capabilities.includes(cap) && !refused(job.id, w.workerId) && !route?.off(w, job.jobType)
+			(w) =>
+				pinAllows(job, w) && w.capabilities.includes(cap) && !refused(job.id, w.workerId) && !route?.off(w, job.jobType)
 		);
 		const ranks = new Map(capable.map((w) => [w.workerId, route ? route.rank(w, job) : 0]));
 		// Downloaded is required only where some capable worker has it; otherwise any capable worker fetches it.
@@ -372,5 +398,5 @@ export function hasCapableWorker(
 	route?: Pick<RouteFacts, 'off'>
 ): boolean {
 	const cap = capabilityFor(job);
-	return workers.some((w) => w.capabilities.includes(cap) && !route?.off(w, job.jobType));
+	return workers.some((w) => pinAllows(job, w) && w.capabilities.includes(cap) && !route?.off(w, job.jobType));
 }

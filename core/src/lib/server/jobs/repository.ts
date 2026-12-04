@@ -17,6 +17,13 @@ import {
 import { assertEvent } from './transitions';
 import type { AttemptLedger, AttemptFacts } from './attempts';
 
+/** How the admin pinned a remake (D-15 B9): the worker that must take it, and the stems pair or aligner it runs. */
+export interface JobPin {
+	workerId?: string;
+	engine?: string;
+	model?: string;
+}
+
 // A (mediaId, jobType) is "taken" by any job NOT failed/canceled — the same set the partial unique index
 // `jobs_live_media_type_idx` enforces. A `ready` job STILL occupies the slot; only failed/canceled frees it.
 const SLOT_FREEING_STATUSES: JobStatus[] = ['failed', 'canceled'];
@@ -86,7 +93,8 @@ export class JobRepository {
 		priority: number,
 		now: number,
 		processingId?: string,
-		singerId?: string
+		singerId?: string,
+		pin: JobPin = {}
 	): Job {
 		const existing = this.findLive(mediaId, jobType);
 		if (existing) return existing;
@@ -107,6 +115,9 @@ export class JobRepository {
 			etaSec: null,
 			error: null,
 			leaseExpiresAt: null,
+			pinWorkerId: pin.workerId ?? null,
+			pinEngine: pin.engine ?? null,
+			pinModel: pin.model ?? null,
 			createdAt: now,
 			updatedAt: now
 		};

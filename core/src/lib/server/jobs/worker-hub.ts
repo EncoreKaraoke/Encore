@@ -48,6 +48,7 @@ import {
 	inTurn,
 	inheritsProcess,
 	hasCapableWorker,
+	settingsFor,
 	type CapabilityFor
 } from './dispatch';
 import {
@@ -660,6 +661,15 @@ export class WorkerHub {
 		return this.#d.registry.list();
 	}
 
+	/** Whether no connected worker can take `job` now (a remake's `held`, D-15 B9): the worker it is pinned to is
+	 *  offline, or nothing connected has its capability with its kind on. */
+	held(job: Job): boolean {
+		const settings = this.#processSettings();
+		const capabilityFor: CapabilityFor = (j) => requiredCapability(j.jobType, settingsFor(settings, j));
+		const route = this.#routeFacts(settings, this.#d.now());
+		return !hasCapableWorker(job, this.#d.registry.list(), capabilityFor, route);
+	}
+
 	/** The host tapped Check again: every connected worker runs its lyrics check and answers `worker:warnings`. */
 	recheck(): number {
 		const workers = this.#d.registry.list();
@@ -922,7 +932,7 @@ export class WorkerHub {
 		// A worker older than core refuses an action it does not know, and would get it back every dispatch tick (one
 		// attempt row each). It goes to a worker that has not refused it; with none left, the job ends saying what to do.
 		const refusedBy = this.#unknownTo.get(msg.jobId) ?? new Set<string>();
-		const cap = requiredCapability(job.jobType, this.#processSettings());
+		const cap = requiredCapability(job.jobType, settingsFor(this.#processSettings(), job));
 		if (msg.reason.startsWith('unknown action')) this.#unknownTo.set(msg.jobId, refusedBy.add(msg.workerId));
 		const another = this.#d.registry.list().some((w) => !refusedBy.has(w.workerId) && w.capabilities.includes(cap));
 		if (msg.reason.startsWith('unknown action') && !another) {
@@ -1223,7 +1233,7 @@ export class WorkerHub {
 		msg: Extract<WorkerMessage, { type: 'job:complete' }>,
 		settings: ProcessSettings | undefined
 	): void {
-		const separator = separatorFor(job.jobType, settings);
+		const separator = separatorFor(job.jobType, settingsFor(settings, job));
 		let replaced: string[] = [];
 		let lost = false;
 		if (publishesInstrumental(job.jobType)) {
@@ -1388,7 +1398,7 @@ export class WorkerHub {
 		// Routed by the SETTINGS-resolved capability (e.g. stems:roformer), not the bare job type, so a
 		// room-lowered process quality reaches a matching worker.
 		const settings = this.#processSettings();
-		const capabilityFor = (j: { jobType: JobType }) => requiredCapability(j.jobType, settings);
+		const capabilityFor: CapabilityFor = (j) => requiredCapability(j.jobType, settingsFor(settings, j));
 
 		const route = this.#routeFacts(settings, now);
 		this.#sweepUnservable(queued, workers, capabilityFor, now, route);
@@ -1407,7 +1417,7 @@ export class WorkerHub {
 			const pending = this.#d.jobs.byId(jobId);
 			if (!pending) continue; // vanished between planning and dispatch
 			const media = this.#d.mediaById.get(pending.mediaId);
-			const params = assignParams(pending.jobType, media, settings, pending.id);
+			const params = assignParams(pending.jobType, media, settingsFor(settings, pending), pending.id);
 			// The REQUEST, not the truth: a worker's own resolved model overwrites these via reportFacts. The
 			// worker's profile is stamped HERE so a failed or abandoned attempt still says what it ran on.
 			const profile = this.#d.registry.get(workerId)?.profile ?? {};

@@ -99,10 +99,13 @@
 	}
 
 	async function remake(what: 'sound' | 'lyrics') {
-		const out = await post('remake', { what });
+		// shim: legacy-adapter. D-15 B9 moved it to /api/admin/library/{mediaId}/remake, answering ApiOk<{ jobId, held }>;
+		// `held` is the old "after its turn" line's nearest. The A-11 switch PR replaces this sheet.
+		const out = await post(`${encodeURIComponent(media.id)}/remake`, { what });
 		if (!out) return;
 		onchanged(); // a last failure's line goes: this remake is now the latest
-		toast(out.afterTurn ? `Making the ${what} again after its turn` : `Making the ${what} again`, {
+		const held = (out.data as { held?: boolean } | undefined)?.held;
+		toast(held ? `Making the ${what} again once a worker is free` : `Making the ${what} again`, {
 			duration: 4000,
 			description:
 				what === 'sound'

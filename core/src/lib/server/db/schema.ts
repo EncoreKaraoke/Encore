@@ -412,6 +412,11 @@ export const jobs = sqliteTable(
 		etaSec: integer('eta_sec'),
 		error: text('error'), // last failure message; surfaced to the singer's phone on terminal failure (§10)
 		leaseExpiresAt: integer('lease_expires_at'),
+		// A remake the admin asked to run a given way (D-15 B9): only on this worker, and on this stems pair or
+		// aligner. NULL is the profile's, on whichever worker routing picks.
+		pinWorkerId: text('pin_worker_id'),
+		pinEngine: text('pin_engine'),
+		pinModel: text('pin_model'),
 		createdAt: integer('created_at').notNull(),
 		updatedAt: integer('updated_at').notNull()
 	},
