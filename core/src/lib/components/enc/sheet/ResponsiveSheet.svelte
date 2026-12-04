@@ -54,6 +54,21 @@
 		if (open) toast.dismiss();
 	});
 
+	// A body that scrolls (320 at 130 %, C-SHT-01) takes focus so the keyboard can scroll it (SC 2.1.1); one that fits
+	// stays out of the tab order.
+	let body = $state<HTMLElement | null>(null);
+	let scrolls = $state(false);
+	$effect(() => {
+		const el = body;
+		if (!el) return;
+		const measure = () => (scrolls = el.scrollHeight > el.clientHeight + 1);
+		const ro = new ResizeObserver(measure);
+		ro.observe(el);
+		for (const child of el.children) ro.observe(child);
+		measure();
+		return () => ro.disconnect();
+	});
+
 	function close(): void {
 		if (busy) return;
 		open = false;
@@ -75,7 +90,10 @@
 		<Prim.Close class="x" aria-label={t.state.close} disabled={busy}><Close aria-hidden="true" /></Prim.Close>
 	</header>
 	{#if subtitle}<Prim.Description class="sub">{subtitle}</Prim.Description>{/if}
-	<div class="body" data-region="sheet-body">{@render children()}</div>
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+	<div class="body" data-region="sheet-body" bind:this={body} tabindex={scrolls ? 0 : undefined}>
+		{@render children()}
+	</div>
 	{#if footer}<footer class="foot" data-region="sheet-foot">{@render footer()}</footer>{/if}
 {/snippet}
 

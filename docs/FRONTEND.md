@@ -2527,6 +2527,23 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
 - shortcut: the card opens G-10 once it exists; Discover, G-07 and G-08 move onto `songAdder` in a follow-up; the wide
   dialog polish is phase 5.
 
+### C-22 Take host
+
+`src/lib/client/host/TakeHostSheet.svelte` (ENC-HOST-422) on C9's `ResponsiveSheet`; the views and writes are
+`take-host.ts`, and C17's `SumRows` and `LockPlate` sit beside it for C-23 to C-25.
+
+- **Three views:** no host (Take host?), someone else (`{host} is the host`, the lock plate and Ask), and you (Open
+  Host controls). A host away past grace is still the other view.
+- **Not optimistic:** Take host shows loading until the server answers. A 409 `host_taken` re-renders the sheet as
+  the winner's view with no toast. A win closes the sheet, toasts with Undo (the `DELETE`), and the screen routes to
+  `/room/host` after the close, at once under reduced motion. Offline, Take host is disabled with the reconnecting line.
+- **The Room sheet's host row** opens it through `ontakehost` when you're not the host; as the host it goes to
+  `/room/host`.
+- **A sheet body that scrolls** (320 at 130 %) takes focus so the keyboard can scroll it; one that fits stays out of
+  the tab order (`ResponsiveSheet`).
+- shortcut: no screen mounts it until C-01 (`/room`) and C-23 (`/room/host`) land, so the gallery section is where it
+  runs, and its route tests (C-22-AT-03, AT-04) come with them.
+
 ### C8 buttons on new screens
 
 A new screen's root calls `useEncUi()` (`src/lib/design/ui.ts`), and `ui/button` then renders its Encore set

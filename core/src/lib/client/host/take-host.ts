@@ -1,0 +1,49 @@
+// C-22 Take host: which of its three views shows, and its three writes (D-02, D-40) as outcomes the sheet acts on.
+// Not optimistic: the server decides who wins (D-02 "first wins"). See docs/FRONTEND.md#c-22-take-host.
+import { api, type ApiResult } from '$lib/party/api';
+import { ROOM_CONTROLS, type HostState } from '$lib/contract/roles';
+
+export type TakeHostView = 'none' | 'other' | 'you';
+
+/** No host, someone else, or you. A host away past grace is still the host (D-02), so still `other`. */
+export function takeHostView(host: HostState | null, meId: string | null): TakeHostView {
+	if (!host) return 'none';
+	return meId && host.by.singerId === meId ? 'you' : 'other';
+}
+
+/** The locks as C-22 counts them: Lock everything is every room control, else the single locks. */
+export const lockCount = (host: HostState): number => (host.all ? ROOM_CONTROLS.length : host.locks.length);
+
+/** HH:MM, the phone's local time (C-22 §8 `youBody`). */
+export function sinceTime(iso: string): string {
+	const d = new Date(iso);
+	return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+export type TakeOutcome =
+	| { kind: 'took'; host: HostState }
+	/** Someone took it first (409): the sheet re-renders as their view, no toast. */
+	| { kind: 'taken'; hostId: string }
+	| { kind: 'failed' };
+
+type Post = <T>(path: string, body?: unknown) => Promise<ApiResult<T>>;
+
+export async function takeHost(post: Post = api.post): Promise<TakeOutcome> {
+	const res = await post<{ host: HostState }>('/api/room/host', {});
+	if (res.ok) return { kind: 'took', host: res.data.host };
+	const hostId = res.code === 'host_taken' && 'detail' in res ? res.detail?.host : undefined;
+	if (hostId) return { kind: 'taken', hostId };
+	return { kind: 'failed' };
+}
+
+/** Ask the host to hand over (D-40 `control: 'host'`). A second ask inside 2 min is `429 cooldown`, which the sheet
+ *  shows as the same toast without resending. */
+export async function askHost(post: Post = api.post): Promise<'asked' | 'failed'> {
+	const res = await post('/api/room/host/ask', { control: 'host' });
+	return res.ok || res.code === 'cooldown' ? 'asked' : 'failed';
+}
+
+/** The toast's Undo: stop being host again. */
+export async function undoTakeHost(del: Post = api.delete): Promise<boolean> {
+	return (await del('/api/room/host', {})).ok;
+}
