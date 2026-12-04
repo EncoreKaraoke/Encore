@@ -12,6 +12,13 @@ import { workerDoes } from './saved-workers';
 /** In pipeline order; `stems-upgrade` and the remakes are the same work as these. */
 export const TEST_JOBS: readonly JobType[] = ['fetch', 'stems', 'align'];
 export const TEST_SAMPLE_SEC = 20;
+/** The sample's words, written for it: four lines over its 20 s. */
+export const TEST_LYRICS = [
+	'Testing one two three',
+	'Every song comes through',
+	'Sing it back to me',
+	'Encore is ready for you'
+].join('\n');
 /** A step the worker never answers fails at this, so a test cannot hold the worker's slot forever. */
 export const TEST_STEP_TIMEOUT_MS = 10 * 60_000;
 const PREFIX = 'enc-test-';
@@ -151,6 +158,9 @@ export class WorkerTests {
 			durationSec: TEST_SAMPLE_SEC,
 			stemStatus: 'none',
 			lyricsStatus: 'none',
+			// As a host's pasted fix: the align step re-times these words and asks no provider for any.
+			lyricsOverrideRef: `derived/lyrics/${mediaId}-manual-word.json`,
+			lyricsOverrideText: TEST_LYRICS,
 			songProfile: EMPTY_SONG_PROFILE
 		};
 		const run: Running = {
@@ -219,6 +229,8 @@ export class WorkerTests {
 		);
 		timer.unref?.();
 		run.current = { job, jobId, startedAt: this.#d.now(), timer };
+		// No artist or title: a fetch would otherwise guess one from "Encore test" and ask MusicBrainz about it.
+		const { artist: _a, track: _t, artistCredit: _c, ...params } = this.#d.params(job, run.media, jobId);
 		this.#d.toWorker(run.workerId, {
 			type: 'job:assign',
 			jobId,
@@ -227,7 +239,7 @@ export class WorkerTests {
 			jobType: job,
 			// Every step reads the sample itself, so one failed step does not fail the ones after it.
 			sourceUri: run.media.sourceRef,
-			params: this.#d.params(job, run.media, jobId)
+			params
 		});
 	}
 

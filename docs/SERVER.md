@@ -2818,14 +2818,17 @@ error?, restarting? }` (`WorkerHub.configure`, `src/lib/server/jobs/model-settin
   so the repo carries no audio file). A failed or refused step says why, and the next one still runs. A step the
   worker never answers fails after 10 minutes. A worker that leaves fails the running step and every one after it at
   once, and the test ends.
+- **Lyrics:** the align step carries the sample's own four lines (`TEST_LYRICS`) the way a host's pasted fix does
+  (`pinnedRef` + `pinnedText`), so the worker re-times them and asks no lyrics provider: a test needs no network for
+  its words and never looks a song up.
 - **Never published:** a test's frames are taken before any hub handler, so no job row, attempt row, media row,
   sidecar or `media:status` is written, and the line is untouched. When it ends, core deletes the sample and every
   file the worker reported whose name starts with the test's media id (no other name, so a worker cannot point
   core at another song's files). A test a restart cut short is cleaned at boot: every `enc-test-…` file in the
   folders a test writes to.
 - **Not yet:** progress is polled; the `admin.test` socket deltas wait for the admin socket (ENC-API-092). The
-  align step has no lyrics to align, so its outcome is the worker's honest answer for a song with none. A test's
-  step takes a worker slot routing does not know about.
+  sample's tune is not sung, so the align step proves the aligner runs end to end, not that its timing is good. A
+  test's step takes a worker slot routing does not know about.
 
 ### What the worker is told
 
