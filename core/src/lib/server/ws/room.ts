@@ -26,6 +26,7 @@ import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { typedOrigin } from '../public-origin';
 import { buildTvSnapshot, stageMediaOf } from '../tv/tv-snapshot';
 import { sweepRoomCode } from '../rooms/code';
+import { hostLocksOpen, hostNow } from '../rooms/room-gate';
 import type { SocketData, Ws } from './socket-data';
 import type { TvChannel } from './tv';
 
@@ -55,6 +56,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// A Leave reaches every socket of the leaver, not just the tab that asked (src/lib/server/realtime/singer-sockets.ts).
 	const singerSockets = new SingerSockets<Ws>();
 	app.releaseSinger = (singerId) => singerSockets.release(singerId);
+	// An event for one person's phones only, such as a host invite (D-02).
+	app.toSinger = (singerId, frame) => {
+		for (const ws of singerSockets.of(singerId)) send(ws, frame);
+	};
 
 	// Every phone and TV socket, so each gets the room as its viewer may see it (#1463).
 	const roomSockets = new Set<Ws>();
@@ -83,7 +88,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// shortcut: a turn's row is written just after its handoff frame, so the count shows on the next broadcast.
 			sungTonight: (id) => app.nights.finishedBy(id, () => app.singers.byId(id)?.personId ?? null),
 			cap: phoneCap(app),
-			host: app.rooms.host(app.activeRoomId),
+			host: hostNow(app),
 			phase: app.phases.view()
 		});
 	}
@@ -177,6 +182,21 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		// Published only to the served room's topic, so another party never sees this roster. The new client reads
 		// the `person.upsert` deltas; the event rides along for the old stores. shim: legacy-adapter
 		if (!same) broadcast({ type: 'singer:presence', online: next.here, away: next.away });
+		hostAwaySweep();
+	}
+
+	// D-02: the quiet host's locks lift at `opensAt` and come back with their phone. Both edges are a time or a return,
+	// not an op, so the sweep and the socket edges look. shortcut: up to one sweep (20 s) late at `opensAt`.
+	let locksOpen = false;
+	function hostAwaySweep(): void {
+		const host = hostNow(app);
+		const open = hostLocksOpen(host, app.now());
+		if (open === locksOpen) return;
+		locksOpen = open;
+		// The TV says "Room controls are open again." only when something was locked.
+		const locked = !!host && (host.all || host.locks.length > 0);
+		if (open && locked) roomChanged({ key: 'notice.open', by: host.by, at: new Date(app.now()).toISOString() });
+		else roomChanged();
 	}
 
 	// A hook for the same reason app.toWorker is one: the SvelteKit route bundle shares the app INSTANCE via

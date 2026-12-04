@@ -100,7 +100,7 @@ import { deleteMediaEntirely, type DeleteMediaResult } from './media/delete';
 import { mergeSongs, moveHistory } from './media/same-song';
 import { slicer } from './slice';
 import { type ServerEvent, type Media, type WorkerCommand, type QueueEntry, type UpForGrabsSong } from '../contract';
-import type { RoomNotice } from '../contract/socket';
+import type { RoomNotice, ServerFrame } from '../contract/socket';
 
 export interface EncoreApp {
 	db: DB;
@@ -169,6 +169,8 @@ export interface EncoreApp {
 	/** Unbinds and closes every socket of a singer who left (src/lib/server/realtime/singer-sockets.ts). Assigned
 	 *  by server.ts, which owns the sockets; OPTIONAL for the same reason as {@link refreshMembership}. */
 	releaseSinger?: (singerId: string) => void;
+	/** A D-01 frame to one singer's phones only (a host invite, D-02). Assigned by server.ts; OPTIONAL as above. */
+	toSinger?: (singerId: string, frame: ServerFrame) => void;
 	/** Delete me mid-song: the song on now's cheers stop naming these person keys at once (D-06,
 	 *  `realtime/cheers.ts`). Assigned by server.ts, which owns the tally; OPTIONAL as above. */
 	forgetCheerer?: (keys: string[]) => void;

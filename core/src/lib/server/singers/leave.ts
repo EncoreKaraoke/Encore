@@ -37,6 +37,8 @@ export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
 		app.rooms.releaseHost(app.activeRoomId);
 		app.roomChanged?.({ key: 'notice.release', by: host.by, at: new Date(app.now()).toISOString() });
 	}
+	// An invite to or from someone who left is void (D-02).
+	app.rooms.endInvites(app.activeRoomId, 'expired', singerId);
 	// One side effect worth naming, since it is the only way this is observable beyond the roster: refreshing re-runs `presence.evaluate`, which starts the grace clock for ANY singer sitting socket-less with nothing queued — up to 20s earlier than the sweep would have. That is the documented intent (the clock starts on an empty queue, not on the socket drop) and is what the queue:command arm already does. It is NOT affected by where this sits relative to the removals above: those remove only the leaver's own entries, and the leaver is forgotten by the time `evaluate` runs, so no remaining singer's pending set can differ either side of them.
 
 	// Leaving un-queues songs that can change who plays next (the departed singer's queued pick may have been the advertised upNext). Each remove above published only queue:patch, so nowplaying:changed was never re-derived — re-broadcast the true next once, after the removals, only when something was actually removed. Deps mirror the authoritative reconcileOnReady bag in app.ts so upNextAfter ranks by the room's real ordering.

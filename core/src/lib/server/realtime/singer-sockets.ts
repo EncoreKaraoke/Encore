@@ -37,6 +37,11 @@ export class SingerSockets<S extends BoundSocket> {
 		if (set?.size === 0) this.#bySinger.delete(id);
 	}
 
+	/** Every open socket of this singer. */
+	of(singerId: string): S[] {
+		return [...(this.#bySinger.get(singerId) ?? [])];
+	}
+
 	/** The singer left: every socket of theirs stops acting as them AT ONCE, so a frame already on the wire is refused
 	 *  as "join the room first", and every phone socket is closed so its tab re-asks who it is. A TV socket keeps its
 	 *  connection, since closing it would drop the room's screen, and becomes a spectator. */

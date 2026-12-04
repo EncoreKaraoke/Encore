@@ -53,7 +53,7 @@ function installApp() {
 		presence: new PresenceTracker(),
 		activeRoomId: 'room-1',
 		// No room row: no opt-in host, so every room control is any joined singer's (D-02).
-		rooms: { host: () => null },
+		rooms: { host: () => null, endInvites: () => {} },
 		mediaById: new Map<string, unknown>(),
 		attempts: new AttemptLedger(db),
 		media: new MediaRepository(db),

@@ -1,9 +1,9 @@
 // Room repository: a party is named by an `id` (the internal handle the rest of the rooms chain scopes playback/queue/singers to) and a `code` (short, human-typeable join code, phone/QR). Deliberately minimal and foundational — creates a room and looks one up by code; per-room playback/queue/singer scoping builds ON this table being real. Kept out of $lib/contract on purpose: the wire contract carries no Room today, and room work is scoped not to cross the shared package boundary.
 
 import { randomBytes } from 'node:crypto';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { rooms } from '../db/schema';
+import { hostInvites, rooms } from '../db/schema';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
 import { ROOM_CONTROLS, type HostState, type RoomControl } from '../../contract/roles';
 import type { Phase } from '../../contract/state';
@@ -145,7 +145,8 @@ export class RoomRepository {
 		return row ?? { codeExpiresAt: null, previousCode: null, previousCodeUntil: null };
 	}
 
-	/** The room's opt-in host (D-02), or null when the room has none. shortcut: `all` and `away` land with D-40/D-20. */
+	/** The room's stored opt-in host (D-02), or null when the room has none. `away` is not stored: `hostNow()`
+	 *  (room-gate.ts) adds it from presence. shortcut: `all` lands with D-40. */
 	host(id: string): HostState | null {
 		const row = this.#db
 			.select({ singerId: rooms.hostSingerId, since: rooms.hostSince, locks: rooms.hostLocks })
@@ -185,6 +186,8 @@ export class RoomRepository {
 	/** No host, and its locks go with it. */
 	releaseHost(id: string): void {
 		this.#db.update(rooms).set({ hostSingerId: null, hostSince: null, hostLocks: '[]' }).where(eq(rooms.id, id)).run();
+		// Every pending hand-over goes with the host (D-02).
+		this.endInvites(id, 'cancelled');
 	}
 
 	/** The room's stored phase (D-22). `since` is ms; a room that never switched reads its creation. */
@@ -217,6 +220,52 @@ export class RoomRepository {
 			.where(eq(rooms.id, id))
 			.run();
 	}
+
+	/** Hand host to `singerId` (an accepted invite): `since` restarts, and the room's locks stay as they were. */
+	handHost(id: string, singerId: string, now: number): HostState {
+		this.#db.update(rooms).set({ hostSingerId: singerId, hostSince: now }).where(eq(rooms.id, id)).run();
+		return this.host(id)!;
+	}
+
+	/** A new hand-over invite. One per room: a pending one is replaced (it becomes `cancelled`). `from` is null when
+	 *  the room had no host, a plain invite to take it. */
+	invite(roomId: string, from: string | null, to: string, now: number): InviteRow {
+		this.endInvites(roomId, 'cancelled');
+		const row: InviteRow = {
+			id: ulid(now),
+			roomId,
+			fromSingerId: from,
+			toSingerId: to,
+			createdAt: now,
+			expiresAt: now + HOST_INVITE_MS,
+			status: 'pending'
+		};
+		this.#db.insert(hostInvites).values(row).run();
+		return row;
+	}
+
+	inviteById(id: string): InviteRow | null {
+		return (this.#db.select().from(hostInvites).where(eq(hostInvites.id, id)).all()[0] as InviteRow) ?? null;
+	}
+
+	/** Settle one invite; only a pending one moves. @returns whether it was pending. The read and the write are one
+	 *  synchronous step on bun:sqlite, so two answers cannot both see it pending. */
+	settleInvite(id: string, status: Exclude<InviteStatus, 'pending'>): boolean {
+		if (this.inviteById(id)?.status !== 'pending') return false;
+		this.#db.update(hostInvites).set({ status }).where(eq(hostInvites.id, id)).run();
+		return true;
+	}
+
+	/** End a room's pending invites, or only those to or from `singerId` (who left). */
+	endInvites(roomId: string, status: 'cancelled' | 'expired', singerId?: string): void {
+		const pending = and(eq(hostInvites.roomId, roomId), eq(hostInvites.status, 'pending'));
+		const who = singerId ? or(eq(hostInvites.toSingerId, singerId), eq(hostInvites.fromSingerId, singerId)) : undefined;
+		this.#db
+			.update(hostInvites)
+			.set({ status })
+			.where(who ? and(pending, who) : pending)
+			.run();
+	}
 }
 
 export interface StoredPhase {
@@ -224,6 +273,22 @@ export interface StoredPhase {
 	mode: 'auto' | 'manual';
 	lastCall: boolean;
 	since: number;
+}
+
+/** D-02: a hand-over invite is answered within 2 minutes (R12), or it expires. */
+export const HOST_INVITE_MS = 2 * 60_000;
+
+export type InviteStatus = 'pending' | 'accepted' | 'declined' | 'expired' | 'cancelled';
+
+/** A `host_invites` row. */
+export interface InviteRow {
+	id: string;
+	roomId: string;
+	fromSingerId: string | null;
+	toSingerId: string;
+	createdAt: number;
+	expiresAt: number;
+	status: InviteStatus;
 }
 
 /** A stored lock list, keeping only real controls, so a hand-edited row can't lock something that doesn't exist. */
