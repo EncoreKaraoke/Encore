@@ -6,13 +6,14 @@ import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { WORKER_NAME_MAX } from '$lib/server/jobs/saved-workers';
+import { codePoints } from '$lib/server/secret-text';
 
 export const PATCH: RequestHandler = async ({ request, cookies, params }) => {
 	const notAdmin = requireAdmin(cookies);
 	if (notAdmin) return notAdmin;
 	const { name } = await readJsonBody(request);
 	const trimmed = typeof name === 'string' ? name.trim() : '';
-	if (!trimmed || trimmed.length > WORKER_NAME_MAX) return apiFail(400, 'bad_request');
+	if (!trimmed || codePoints(trimmed) > WORKER_NAME_MAX) return apiFail(400, 'bad_request');
 	return getApp().savedWorkers.rename(params.id ?? '', trimmed) ? apiOk({ name: trimmed }) : apiFail(404, 'not_found');
 };
 

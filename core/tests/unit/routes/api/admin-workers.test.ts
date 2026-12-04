@@ -1,5 +1,5 @@
 // ENC-API-080 (D-15 B1, DL-OWN-09): saved workers through the real hub hello and the admin handlers.
-import { test, expect, afterEach } from 'bun:test';
+import { test, expect, afterEach, spyOn } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -161,4 +161,45 @@ test('a second hello keeps the saved name and first-seen time', async () => {
 	hub.handle({ ...(hello('w1') as object), version: '1.2.4' } as WorkerMessage);
 	expect(app.savedWorkers.get('w1')).toMatchObject({ name: 'Stage', firstSeen: T0 });
 	expect((await workers(admin))[0]!.version).toBe('1.2.4');
+});
+
+test('the 24-character name limit counts code points, so emoji are one each', async () => {
+	const db = migratedDb();
+	const { hub, admin } = boot(db);
+	hub.handle(hello('w1'));
+	const name = '🎤'.repeat(24); // 48 UTF-16 units
+	const ok = await rename(event(admin, { id: 'w1' }, { name }, 'PATCH'));
+	expect(((await ok.json()) as ApiOk<{ name: string }>).data).toEqual({ name });
+	expect((await rename(event(admin, { id: 'w1' }, { name: name + '🎤' }, 'PATCH'))).status).toBe(400);
+});
+
+test('a database error saving the worker is logged and the handshake still completes', () => {
+	const db = migratedDb();
+	const registry = new WorkerRegistry();
+	const attempts = new AttemptLedger(db);
+	const sent: string[] = [];
+	const warn = spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		const hub = new WorkerHub({
+			jobs: new JobRepository(db, attempts),
+			attempts,
+			registry,
+			savedWorkers: {
+				seen: () => {
+					throw new Error('SQLITE_BUSY: database is locked');
+				}
+			},
+			mediaById: new Map(),
+			toWorker: (_id, cmd) => sent.push(cmd.type),
+			broadcast: () => {},
+			now: () => T0,
+			queueEntries: () => []
+		});
+		hub.handle(hello('w1'));
+		expect(sent).toContain('worker:welcome');
+		expect(registry.get('w1')).not.toBeNull();
+		expect(warn.mock.calls.flat().join(' ')).toContain('could not save worker w1: SQLITE_BUSY');
+	} finally {
+		warn.mockRestore();
+	}
 });
