@@ -126,7 +126,27 @@ export const t = {
 		common: {
 			draftRestored: 'Your unsaved changes are back',
 			notFound: "That doesn't exist",
-			error: 'Something broke'
+			error: 'Something broke',
+			// A-23 §8 `admin.common.dur.*` (admin.js:37-44): a duration as the admin reads it.
+			dur: {
+				s: (s: number) => `${s} s`,
+				m: (m: number) => `${m} min`,
+				ms: (m: number, s: number) => `${m} min ${s} s`,
+				hm: (h: number, m: number) => `${h} h ${m} min`,
+				none: '–'
+			}
+		},
+		// A-23 §8: the words the metrics parts use (ENC-ADMA-004); A-23's own PR adds the screen's keys.
+		metrics: {
+			legend: { wait: 'Waiting (striped)', fetch: 'Download', stems: 'Stems', lyrics: 'Lyrics' },
+			part: { wait: 'Waiting', fetch: 'Download', stems: 'Stems', lyrics: 'Lyrics' },
+			trend: {
+				title: 'Songs made per day',
+				made: 'Made',
+				notMade: 'Not made (striped)',
+				day: (d: string, a: number, b: number) => `${d}: ${a} made, ${b} not`
+			},
+			spark: { open: 'Open the chart' }
 		},
 		// A-05 §8. The {code} and {b} parts are split out, so the page sets them in <code> and <b>.
 		keyHelp: {
