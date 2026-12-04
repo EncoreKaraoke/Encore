@@ -95,15 +95,22 @@ export function previousCodeOf(
 	return state.previousCode && (state.previousCodeUntil ?? 0) > now ? state.previousCode : undefined;
 }
 
-/** D-39 via D-47: the turn the night ends after carries `lastSong`, so T-02 and T-13 mark its row "Last song". */
-const tvTurn = (t: Turn, endAfter: string | undefined): TvTurn => ({
-	id: t.id,
-	singer: t.singer,
-	partner: t.partner,
-	songId: t.songId,
-	place: t.place,
-	...(t.id === endAfter && { lastSong: true })
-});
+/** D-39 via D-47: the turn the night ends after carries `lastSong`, so T-02 and T-13 mark its row "Last song". The song
+ *  and the row's state are T-02's line (SHARED LineRow). */
+function tvTurn(t: Turn, endAfter: string | undefined, songs: RoomSnapshot['songs']): TvTurn {
+	const song = songs.find((s) => s.id === t.songId);
+	return {
+		id: t.id,
+		singer: t.singer,
+		partner: t.partner,
+		songId: t.songId,
+		place: t.place,
+		...(t.id === endAfter && { lastSong: true }),
+		...(song && { song: { title: song.title, artist: song.artist } }),
+		...((t.status === 'picking' || t.status === 'held') && { status: t.status }),
+		...(t.duet?.state === 'open' && { openDuet: true })
+	};
+}
 
 export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot {
 	const r = room.room;
@@ -122,8 +129,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	// Never a turn with someone singing now (R4C-19): when only those are left, nobody is named.
 	const nextTurn = next && !next.again ? waiting.find((t) => t.id === next.turnId) : undefined;
 	const endAfter = r.endAfter?.turnId;
-	const nextUp = nextTurn ? tvTurn(nextTurn, endAfter) : null;
-	const line = waiting.slice(0, TV_LINE).map((t) => tvTurn(t, endAfter));
+	const nextUp = nextTurn ? tvTurn(nextTurn, endAfter, room.songs) : null;
+	const line = waiting.slice(0, TV_LINE).map((t) => tvTurn(t, endAfter, room.songs));
 	const songOnStage = now ? room.songs.find((s) => s.id === now.songId) : undefined;
 
 	const input: SceneInput = {
@@ -204,7 +211,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		// shortcut: the ticker reads D-17's recap (ENC-API-055); none until then.
 		ticker: [],
 		notices: facts.notices ?? [],
-		boxWarnings: r.boxWarnings,
+		// Always a list: a fixture room may carry none (D-32), and T-02 reads it whole.
+		boxWarnings: r.boxWarnings ?? [],
 		...(recap ? { recap } : {}),
 		// shortcut: the T-05 making card reads D-16's jobs, and `extras` is D-48 (ENC-TVX-005); both empty until then.
 		extras: {}

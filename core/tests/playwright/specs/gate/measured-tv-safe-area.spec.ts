@@ -81,7 +81,7 @@ test.describe('the new TV', () => {
 		try {
 			const tv = await ctx.newPage();
 			await tv.goto('/tv?ui=next');
-			await expect(tv.locator('[data-tv-code]')).toHaveText(world.code);
+			await expect(tv.locator('[data-tv-code]')).toHaveAttribute('data-tv-code', world.code);
 			const read = () =>
 				tv.evaluate(() => {
 					const out: string[] = [];

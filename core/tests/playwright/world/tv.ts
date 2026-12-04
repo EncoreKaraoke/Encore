@@ -71,6 +71,8 @@ export async function tvQuality(page: Page): Promise<string[]> {
 				if (cs.visibility === 'hidden' || cs.display === 'none') continue;
 				const r = el.getBoundingClientRect();
 				if (!r.width || !r.height) continue;
+				// Screen-reader-only on purpose (a 1 px clipped box, TvBubbles' names) is not shown, as quality() reads it.
+				if (r.width <= 1 && r.height <= 1 && cs.overflow !== 'visible') continue;
 				texts.push({ el, r });
 				const px = parseFloat(cs.fontSize);
 				const min = el.closest('[data-tv-text="body"]') ? floor.body : floor.any;
@@ -87,6 +89,9 @@ export async function tvQuality(page: Page): Promise<string[]> {
 					const a = texts[i]!;
 					const b = texts[j]!;
 					if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+					// Two decorative siblings drawn over each other on purpose: a duet chip's overlapped avatars (C7).
+					const deco = (el: Element) => el.getAttribute('aria-hidden') === 'true';
+					if (deco(a.el) && deco(b.el) && a.el.parentElement === b.el.parentElement) continue;
 					const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
 					const y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
 					if (x > 8 && y > 8)

@@ -1,0 +1,67 @@
+// T-02 Lobby / between songs: what the screen shows, from its TvSnapshot alone. Pure, so every section 5 state is a unit
+// test; the components only lay it out.
+import type { Phase, PersonRef, TvLastSong, TvSnapshot, TvTurn } from '$lib/contract';
+import { t } from '$lib/copy/en-tv';
+
+/** T-02 section 3 "Phase looks": last call is late's own look. */
+export type LobbyLook = 'warmup' | 'peak' | 'late' | 'last-call';
+
+export const lookOf = (phase: Phase, lastCall: boolean): LobbyLook =>
+	phase === 'late' ? (lastCall ? 'last-call' : 'late') : phase;
+
+/** Section 5 "Signs": warm-up and peak say UP NEXT with someone next, else OPEN; late says nothing until LAST CALL. */
+export function signOf(look: LobbyLook, nextUp: TvTurn | null): 'up-next' | 'open' | 'last-call' | null {
+	if (look === 'last-call') return 'last-call';
+	if (look === 'late') return null;
+	return nextUp ? 'up-next' : 'open';
+}
+
+/** The line card's title: late counts down what is left of the night. */
+export function lineTitle(look: LobbyLook, total: number): string {
+	if (look === 'peak' || look === 'warmup') return t.tv.t02.theLine;
+	return total === 1 ? t.tv.t02.lastSongTitle : t.tv.t02.songsLeft;
+}
+
+/** A turn's people, as the hero and the rows name them: "Priya & Mina". Unknown people read as nothing. */
+export function namesOf(turn: Pick<TvTurn, 'singer' | 'partner'>, people: TvSnapshot['people']): string {
+	const name = (p: PersonRef | null) => (p ? (people[p.singerId]?.firstName ?? '') : '');
+	const a = name(turn.singer);
+	const b = name(turn.partner);
+	return a && b ? `${a} ${t.tv.chip.and} ${b}` : a || b;
+}
+
+/** "Nice one, {who}" only after a song that ended normally (R4C-11); null after a skip or with no last song. */
+export function niceOneOf(last: TvLastSong | undefined, people: TvSnapshot['people']): string | null {
+	if (!last || last.skipped) return null;
+	const who = namesOf({ singer: last.singer, partner: last.partner ?? null }, people);
+	return who ? t.tv.t02.niceOne(who) : null;
+}
+
+/** The waiting turn that asked anyone to sing with them (D-07), the right column's Open duet card; never at last call. */
+export const openDuetOf = (line: readonly TvTurn[], look: LobbyLook): TvTurn | null =>
+	look === 'last-call' ? null : (line.find((x) => x.openDuet) ?? null);
+
+/** How many turns are left in all: the rows the TV was sent and the rest. */
+export const lineTotal = (line: TvSnapshot['line']): number => line.turns.length + line.more;
+
+/** The left column's phase card at warm-up and late, in its two parts (the first bold); null at peak (the ticker). */
+export function phaseCardOf(look: LobbyLook, here: number, total: number): readonly [string, string] | null {
+	if (look === 'warmup') return t.tv.t02.warmCard(here);
+	if (look === 'late') return t.tv.t02.late.coming(total);
+	if (look === 'last-call') return t.tv.t02.late.lastCall(total);
+	return null;
+}
+
+/** The box line (R4C-03): the first box warning this build has words for; the maker's comes first. */
+export function boxLineOf(warnings: TvSnapshot['boxWarnings']): { key: 'maker' | 'storage'; text: string } | null {
+	for (const key of ['maker', 'storage'] as const)
+		if (warnings.some((w) => w.key === `box.${key}` || w.key === key)) return { key, text: t.tv.box[key] };
+	return null;
+}
+
+/** Up for grabs shows the ideas in groups of 3 (section 3 "Empty room"); the busy right column shows one at a time. */
+export function groupsOf<T>(items: readonly T[], size: number): T[][] {
+	const out: T[][] = [];
+	for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+	return out;
+}

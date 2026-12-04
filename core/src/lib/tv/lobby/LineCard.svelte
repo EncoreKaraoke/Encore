@@ -1,0 +1,116 @@
+<!-- SHARED LineCard + LineRow (C6 on the TV, read-only): the title, then up to `maxRows` rows keyed by turn (a reorder
+  moves rows, AR-14), each its number, the chip (a duet shows both) and the song, one line then "...", dropping under
+  the chip below 8 em; "Picking another song" for a picking turn and the quiet On hold tag for a held one. The column
+  fit (T-02's right column) folds rows from the bottom into "+ n more in the line". -->
+<script lang="ts">
+	import type { TvSnapshot, TvTurn } from '$lib/contract';
+	import { t } from '$lib/copy/en-tv';
+	import TvChip from '../chips/TvChip.svelte';
+	import { personOf } from '../notices/queue';
+
+	let {
+		turns,
+		more,
+		title,
+		maxRows,
+		people
+	}: { turns: readonly TvTurn[]; more: number; title: string; maxRows: number; people: TvSnapshot['people'] } =
+		$props();
+
+	const rows = $derived(turns.slice(0, maxRows));
+	const rest = $derived(turns.length - rows.length + more);
+</script>
+
+<section class="card" data-line-card>
+	<h2 class="title">{title}</h2>
+	<ol class="rows">
+		{#each rows as turn, i (turn.id)}
+			{@const singer = personOf(turn.singer.singerId, people)}
+			{@const partner = turn.partner ? personOf(turn.partner.singerId, people) : undefined}
+			<li class="row" data-line-row data-status={turn.status}>
+				<span class="n" aria-hidden="true">{i + 1}</span>
+				{#if singer}<TvChip person={singer} partner={partner} size="sm" />{/if}
+				<span class="song">
+					{#if turn.status === 'picking'}
+						<em>{t.tv.line.picking}</em>
+					{:else}
+						<bdi>{turn.song?.title ?? ''}</bdi>
+					{/if}
+					{#if turn.status === 'held'}<span class="held" data-held>{t.tv.line.onHold}</span>{/if}
+				</span>
+			</li>
+		{/each}
+	</ol>
+	<p class="more" data-line-more hidden={rest <= 0}>{rest > 0 ? t.tv.t02.moreInLine(rest) : ''}</p>
+</section>
+
+<style>
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-2xs);
+		padding: var(--enc-space-sm) var(--enc-space-lg);
+		border-radius: var(--enc-radius-tv-row);
+		background: var(--enc-color-surface-base);
+		box-shadow: inset 0 0 0 0.0625rem var(--enc-color-border-subtle);
+		contain: layout paint;
+	}
+	.title {
+		margin: 0;
+		font-size: var(--enc-font-size-tv960-name);
+		font-weight: 700;
+	}
+	.rows {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-2xs);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 var(--enc-space-md);
+		min-width: 0;
+	}
+	.n {
+		width: 1.625rem;
+		text-align: end;
+		font-size: var(--enc-font-size-tv960-heading);
+		font-variant-numeric: tabular-nums;
+		color: var(--enc-color-text-secondary);
+	}
+	.song {
+		display: flex;
+		flex: 1 1 8em;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		min-width: 8em;
+		overflow: hidden;
+		font-size: var(--enc-font-size-tv960-body);
+		color: var(--enc-color-text-secondary);
+	}
+	.song bdi,
+	.song em {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.held {
+		flex: none;
+		padding: 0 var(--enc-space-xs);
+		border-radius: var(--enc-radius-tv-xs);
+		background: var(--enc-color-surface-raised);
+		font-size: var(--enc-font-size-tv960-secondary);
+	}
+	.more {
+		margin: 0;
+		font-size: var(--enc-font-size-tv960-secondary);
+		color: var(--enc-color-text-secondary);
+	}
+	.more[hidden] {
+		display: none;
+	}
+</style>

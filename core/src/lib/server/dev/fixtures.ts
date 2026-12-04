@@ -231,6 +231,30 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 		setPeople(s, Number(s.room.cap));
 		for (const p of s.people) p.here = true;
 	}
+	if (typeof name === 'string' && name.startsWith('T-02')) betweenSongs(room, name, nowMs);
+}
+
+/** T-02's states (ENC-TVL-602): the song on stage has just ended, so the room is between songs. `T-02/open` asks
+ *  anyone to sing the next waiting turn with them, `T-02/join` brings a newcomer in, `T-02/held` holds the next song. */
+function betweenSongs(room: FixtureRoom, name: string, nowMs: number): void {
+	const s = room.snapshot;
+	s.room.started = true;
+	if (s.now) {
+		room.tv.last = {
+			turnId: s.now.turnId,
+			songId: s.now.songId,
+			singer: s.now.singer,
+			...(s.now.partner && { partner: s.now.partner }),
+			skipped: false,
+			endedAt: new Date(nowMs).toISOString()
+		};
+		s.turns = s.turns.filter((t) => t.id !== s.now!.turnId);
+		s.now = null;
+	}
+	const waiting = s.turns.filter((t) => t.place !== null).sort((a, b) => a.place! - b.place!);
+	if (name === 'T-02/open' && waiting[1]) waiting[1].duet = { state: 'open' };
+	if (name === 'T-02/join') addNewcomer(s, nowMs);
+	if (name === 'T-02/held' && waiting[0]) waiting[0].status = 'held';
 }
 
 /** `T-01/joined`: Theo (else a guest) comes in now, after everyone else (the moments are dated on the party's night,

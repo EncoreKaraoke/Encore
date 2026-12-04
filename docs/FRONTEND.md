@@ -3272,6 +3272,30 @@ doesn't grow; that route sends anyone not previewing back to `/tv`. Its page ren
   page's sound is unknown until the audio clock (ENC-TVF-004); `?ui=next` goes with the TV switch PR, which deletes
   the old page.
 
+### T-02 Lobby / between songs (ENC-TVL-602)
+
+`src/lib/tv/lobby/`: who's here, who's next, a song idea and the night's facts, between songs. `T02Lobby.svelte` lays
+it out at 960 × 540 in rem; every rule it shows by is a pure function of the `TvSnapshot` in `lobby.ts` (unit-tested):
+the phase look (warm-up, peak, late, last call), the sign (UP NEXT with someone next, else OPEN; late none; LAST CALL),
+"Nice one" only after a song that ended normally (R4C-11), the line card's title, the phase card, the box line and the
+open duet.
+
+- **Two columns over Who's here,** in a `minmax(0, 1fr)` row so they never push it out of the safe frame. Each fits by
+  its own overflow once per change on `frame.ts` (`watchFit`): the left drops "Nice one", then the "Next up" label;
+  the right folds line rows from the bottom into "+ n more in the line", one row kept. Text clamped at two lines
+  (the hero, the song line) is clamped on its own box, so a hidden line never reads as cut or overlapping.
+- **The parts:** `LineCard` (C6 on the TV, keyed rows, "Picking another song" and the quiet On hold tag), `IdeaCard`,
+  `Rotator` (one child at a time on `tvClock`'s slot, a 420 ms opacity fade, a swap under reduced motion) and
+  `WhosHere` (1-4 chips, 5-8 `fitRow`'s fit, 9 and up the bubbles and "n here"; the host chip last; a newcomer lit for
+  the join flourish; a live notice takes the row, TVS-17).
+- **The snapshot's turns** carry their song, a `picking` or `held` state and an open duet (`TvTurn`), and
+  `boxWarnings` is always a list.
+- **Fixtures:** `?state=T-02` puts any moment between songs (the song on stage just ended, so "Nice one" names it);
+  `T-02/open`, `T-02/join` and `T-02/held` add an open duet, a newcomer and a held next song.
+- shortcut: the ticker (Rotator b) and the ideas wait for their feeds, which the server sends empty today (D-17's
+  recap, D-10's shelves); with none the screen is section 12's "Ideas empty" row. Room notices are the server's live
+  queue, so `T-02/notice` isn't a fixture yet.
+
 ### TV component variants (ENC-TVF-008)
 
 The TV's own versions of the shared parts, under `src/lib/tv/`, with TV copy from `en-tv.ts` (never the phone

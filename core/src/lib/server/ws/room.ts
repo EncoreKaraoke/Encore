@@ -321,6 +321,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 				audioBlocked: tv.seated(ws) && screen.audioBlocked,
 				...(fixture?.boxReady === false && { boxReady: false })
 			},
+			...(fixture?.last && { payload: { last: fixture.last } }),
 			joinOrigin: ws.data.joinOrigin ?? '',
 			typed: typedOrigin,
 			stage: (songId) => stageMediaOf(app.mediaById.get(songId))

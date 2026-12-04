@@ -307,6 +307,12 @@ export interface TvTurn {
 	songId: string;
 	place: number | null;
 	lastSong?: boolean;
+	/** T-02's song line and line rows (SHARED LineRow); absent when the song isn't in the room's list. */
+	song?: { title: string; artist: string };
+	/** T-02/T-13 rows: "Picking another song" (D-11) or the quiet "On hold" tag (D-12); absent is waiting. */
+	status?: 'picking' | 'held';
+	/** T-02's Open duet card (D-07): someone asked anyone to sing with them. */
+	openDuet?: boolean;
 }
 export interface TvTicker {
 	key: string;
