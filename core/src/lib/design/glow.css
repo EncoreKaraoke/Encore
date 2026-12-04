@@ -1,0 +1,66 @@
+/* Glow on the phone, tablet, wide and admin (02 §6, DS-23): light thrown behind a sign, in the element's own
+   --enc-glow-color. /tv never loads this file; src/lib/tv/glow-tv.css redefines the same names for the TV. An
+   animated glow animates the opacity of the pseudo-element that holds it, never box-shadow (DS-24). */
+
+@utility glow-sm {
+	box-shadow: var(--enc-glow-sm);
+}
+
+@utility glow-md {
+	box-shadow: var(--enc-glow-md);
+}
+
+/* The hero glow sits on a ::after, so a hum can fade it without repainting the shadow. */
+@utility glow-lg {
+	position: relative;
+	isolation: isolate;
+	&::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		border-radius: inherit;
+		box-shadow: var(--enc-glow-lg);
+		opacity: var(--enc-phase-glow-strength);
+		pointer-events: none;
+	}
+}
+
+@utility glow-lift {
+	box-shadow: var(--enc-glow-lift);
+	@media (hover: hover) {
+		&:hover {
+			box-shadow: var(--enc-glow-lift-hover);
+		}
+	}
+	&:active {
+		box-shadow: var(--enc-glow-press);
+	}
+}
+
+@utility glow-press {
+	box-shadow: var(--enc-glow-press);
+}
+
+/* A blurred copy of the word behind it; the element carries the word again in data-t. */
+@utility neon-text {
+	position: relative;
+	isolation: isolate;
+	&::before {
+		content: attr(data-t);
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		color: var(--enc-glow-color);
+		filter: blur(var(--enc-glow-blur-text));
+		opacity: var(--enc-glow-opacity-text);
+		pointer-events: none;
+	}
+}
+
+/* The fill alone is opaque enough where backdrop-filter is missing. */
+@utility glass {
+	background: var(--enc-color-surface-glass);
+	-webkit-backdrop-filter: blur(var(--enc-glow-blur-glass));
+	backdrop-filter: blur(var(--enc-glow-blur-glass));
+}

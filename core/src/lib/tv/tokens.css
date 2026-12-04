@@ -1,4 +1,4 @@
-/* The TV's tokens and root. screens.css imports it, so the dockless surfaces have it and phone routes don't (#1648). */
+/* The TV's tokens and root. tv.css and screens.css import it, so the dockless surfaces have it and phone routes don't (#1648). */
 
 :root {
 	/* The TV's stacking ladder; app.css holds the phone's. Sharing a tier is legal only where the layers are mutually

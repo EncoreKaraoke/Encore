@@ -1,5 +1,5 @@
 <script lang="ts">
-	import '../../screens.css';
+	import '../../tv.css';
 
 	let { children } = $props();
 </script>
