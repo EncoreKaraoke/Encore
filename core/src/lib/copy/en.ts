@@ -1046,6 +1046,20 @@ export const en = {
 			partnerTitle: (mate: string) => `${mate} isn't ready.`,
 			partnerBody: "Their phone hasn't answered. Sing it solo now, or move your duet later and keep it together.",
 			moveLater: 'Move us later'
+		},
+		// G-24 Singing (End song, Restart and the report reuse room.playback, confirm.endSong and song.report)
+		singing: {
+			label: 'Singing',
+			tag: "You're singing",
+			paused: (name: string) => `Paused by ${name}`,
+			restartAsk: (title: string) => `Start ${title} again from the top?`,
+			keepGoing: 'Keep going',
+			onTv: 'On the TV now',
+			both: 'Both',
+			partPrefix: (name: string) => `${name}: `,
+			cheersEmpty: 'Cheers show here as they come in',
+			noLyrics: 'No lyrics for this one. Sing your heart out',
+			instrumental: (left: string) => `♪ Instrumental · ${left}`
 		}
 	},
 	duet: {

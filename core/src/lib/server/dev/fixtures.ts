@@ -202,6 +202,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	}
 	if (name === 'youre-up') myTurnOnStage(s, nowMs, null);
 	if (name === 'youre-up-duet') myTurnOnStage(s, nowMs, 'priya');
+	if (name === 'singing') myTurnOnStage(s, nowMs, null, true);
 	if (name === 'partner-missing') {
 		myTurnOnStage(s, nowMs, 'priya');
 		const p = s.people.find((x) => x.singerId === 'priya');
@@ -218,9 +219,9 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	}
 }
 
-/** G-24: the phone's first turn in the line takes the stage in its intro, the song before it gone; with `partner`, a
- *  joined duet. A moment with no turn of the phone's is left as it is. */
-function myTurnOnStage(s: FixtureSnapshot, nowMs: number, partner: string | null): void {
+/** G-24: the phone's first turn in the line takes the stage in its intro (or `singing`, a minute in), the song before
+ *  it gone; with `partner`, a joined duet. A moment with no turn of the phone's is left as it is. */
+function myTurnOnStage(s: FixtureSnapshot, nowMs: number, partner: string | null, singing = false): void {
 	const me = s.me?.singerId;
 	const t = s.turns.find((x) => x.mine && x.singer.singerId === me);
 	if (!t) return;
@@ -231,9 +232,9 @@ function myTurnOnStage(s: FixtureSnapshot, nowMs: number, partner: string | null
 		singer: t.singer,
 		partner: partner ? { singerId: partner } : null,
 		songId: t.songId,
-		state: 'intro',
-		startedAt: null,
-		positionSec: 0,
+		state: singing ? 'playing' : 'intro',
+		startedAt: singing ? new Date(nowMs - 60_000).toISOString() : null,
+		positionSec: singing ? 60 : 0,
 		positionAt: at,
 		durationSec: song?.durationSec ?? 0,
 		keyShift: t.keyShift,

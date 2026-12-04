@@ -10,7 +10,7 @@
 	import { IGNITION_CHIP_MS, IGNITION_SIGN_MS, motion } from '$lib/design/motion';
 	import { Button } from '$lib/components/ui/button';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
-	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
+	import TurnSong from './TurnSong.svelte';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import { guideName } from './turnState';
@@ -98,15 +98,7 @@
 				<h1 class="sign" tabindex="-1" bind:this={heading}>{title}</h1>
 			</div>
 
-			<div class="song" data-region="turn-song">
-				<SongArt song={song} />
-				<div class="words">
-					<p class="title">{song.title}</p>
-					<p class="artist">
-						{song.artist}{#if mate}{t.turn.up.withMate(mate.firstName)}{/if}
-					</p>
-				</div>
-			</div>
+			<TurnSong song={song} mate={mate} />
 
 			{#if partnerMissing && mate}
 				<div class="plate" data-region="turn-partner" role="status">
@@ -224,26 +216,6 @@
 	:global(html[data-text='130']) .sign {
 		font-size: var(--enc-font-size-phone-heading);
 	}
-	.song {
-		display: flex;
-		align-items: center;
-		gap: var(--enc-space-md);
-		padding: var(--enc-space-md);
-		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
-		border-radius: var(--enc-radius-md);
-		background: var(--enc-color-surface-base);
-	}
-	.words {
-		min-width: 0;
-	}
-	.title {
-		margin: 0;
-		font-family: var(--enc-font-family-sign);
-		font-weight: var(--enc-font-weight-bold);
-		font-size: var(--enc-font-size-phone-title);
-		line-height: var(--enc-font-line-height-snug);
-	}
-	.artist,
 	.setnow {
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);

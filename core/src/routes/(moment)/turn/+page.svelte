@@ -1,19 +1,23 @@
 <!-- /turn (G-24 §1.2): one route for the turn screens; which shows is state, never the URL (01 §6.3), from
-  `resolveTurnScreen`. You're up (and its partner-not-ready form) is G-24's own; Start, or the room's count reaching 0,
-  sends `play.resume` once, and the screen changes on the server's `playback` delta. Ending your song is a finished
-  moment: it replaces this entry (AR-30).
-  shortcut: Singing, after-song (G-24 slices 2 and 3), Waiting, On deck and Song didn't play (G-22, G-23, G-25) are
-  still the stand-in below (DL-BLD-58) until their tasks land. -->
+  `resolveTurnScreen`. You're up (and its partner-not-ready form) and Singing are G-24's own; Start, or the room's
+  count reaching 0, sends `play.resume` once, and the screen changes on the server's `playback` delta. End song asks
+  first (no history entry, AR-34); Report a lyrics problem is a shallow sheet over `/turn`.
+  shortcut: the after-song (G-24 slice 3), Waiting, On deck and Song didn't play (G-22, G-23, G-25) are still the
+  stand-in below (DL-BLD-58) until their tasks land. -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { finishMoment } from '$lib/client/shell/history.svelte';
+	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
+	import { closeOverlay, finishMoment, openReportHere } from '$lib/client/shell/history.svelte';
+	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { ops } from '$lib/client/shell/session';
 	import YoureUp from '$lib/client/turn/YoureUp.svelte';
+	import Singing from '$lib/client/turn/Singing.svelte';
 	import { countdownFor } from '$lib/client/turn/countdown';
 	import { resolveTurnScreen } from '$lib/client/turn/turnState';
 
@@ -84,6 +88,23 @@
 		);
 		if (!sent) moving = false;
 	}
+
+	// §3.3 Singing: who paused it, End song's confirm, Restart, and the report sheet over /turn.
+	const pausedBy = $derived(now?.state === 'paused' && now.pausedBy ? party.personView(now.pausedBy.singerId) : null);
+	let endOpen = $state(false);
+	async function endMine(): Promise<void> {
+		endOpen = false;
+		if (now) ops()?.run({ op: 'play.end-mine', turnId: now.turnId });
+	}
+	function restart(): void {
+		ops()?.run({ op: 'play.restart' });
+		if (song) toast.info(t.toast.restarted(song.title));
+	}
+	const reportSheet = lazySheet('report', () => import('$lib/client/song/ReportSheet.svelte'));
+	const reportId = $derived(page.state.sheet === 'report' ? page.state.song : undefined);
+	$effect(() => {
+		if (reportId) void reportSheet.load();
+	});
 </script>
 
 {#if up && now && singer && song}
@@ -104,6 +125,31 @@
 			onlater={later}
 		/>
 	{/key}
+{:else if screen === 'singing' && now && singer && song}
+	<Singing
+		turnId={now.turnId}
+		now={now}
+		singer={singer}
+		partner={partner}
+		song={song}
+		pausedBy={pausedBy}
+		cheers={party.cheers}
+		onend={() => (endOpen = true)}
+		onrestart={restart}
+		onreport={() => openReportHere(now.songId)}
+	/>
+	<Confirm
+		bind:open={endOpen}
+		title={t.confirm.endSong.title}
+		body={t.confirm.endSong.body}
+		confirmLabel={t.confirm.endSong.yes}
+		offline={offline}
+		onconfirm={endMine}
+		oncancel={() => (endOpen = false)}
+	/>
+	{#if reportSheet.component && reportId}
+		{#key reportId}<reportSheet.component id={reportId} onclose={closeOverlay} />{/key}
+	{/if}
 {:else}
 	<main data-stand-in="turn">
 		<h1>{t.nowbar.youreNext}</h1>
