@@ -8,14 +8,14 @@ import { PeopleRepository, DEVICE_COOKIE } from '$lib/server/people/repository';
 import { NightLog } from '$lib/server/nights/repository';
 import { SavedSongs } from '$lib/server/songs/repository';
 import type { Media } from '$lib/contract';
-import { HostKey, HOST_COOKIE } from '$lib/server/host-key';
+import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { people, personDevices } from '$lib/server/db/schema';
 import { handle } from '$routes/../hooks.server';
-import { POST as hostPost } from '$routes/api/host/+server';
+import { POST as hostPost } from '$routes/api/admin/session/+server';
 import { POST as reset } from '$routes/api/host/people/reset/+server';
 import { POST as joinPost } from '$routes/api/join/+server';
 
@@ -75,7 +75,7 @@ function event(path: string, cookies: ReturnType<typeof jar>, body?: unknown, he
 
 async function hostJar() {
 	const cookies = jar();
-	expect((await hostPost(event('/api/host', cookies, { key: KEY }))).status).toBe(200);
+	expect((await hostPost(event('/api/admin/session', cookies, { key: KEY }))).status).toBe(200);
 	return cookies;
 }
 
@@ -194,7 +194,7 @@ test('Reset phones refuses a guest, the kept person themselves, the TV and a cal
 		guest: jar({ [SESSION_COOKIE]: app.singers.create('Bo', '#ff0000', T0, app.activeRoomId).sessionToken }),
 		self: jar({ [SESSION_COOKIE]: night.sessionToken, [DEVICE_COOKIE]: theo.token }),
 		tv: jar({ encore_tv: 'some-screen' }),
-		wrongHostCookie: jar({ [HOST_COOKIE]: 'not-a-host-session-token-at-all-0000000000' }),
+		wrongHostCookie: jar({ [ADMIN_COOKIE]: 'not-a-host-session-token-at-all-0000000000' }),
 		cookieless: jar()
 	};
 	for (const [who, cookies] of Object.entries(callers)) {

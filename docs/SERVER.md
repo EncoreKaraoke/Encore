@@ -191,7 +191,7 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   `for-room-op.ts` gates it, in this order: an unknown entry; then the OWNER or the HOST, with ownership checked
   first so a host's own song never depends on the host session; then `queued` only, so nobody, the host included,
   flips the song on stage; then `on` must be a boolean, rejected rather than coerced. **Host-only means verified now:**
-  the hub asks `HubDeps.actorIsHost()`, which `buildHubDeps` wires to `HostKey.isHost` on the socket's `encore_host`
+  the hub asks `HubDeps.actorIsHost()`, which `buildHubDeps` wires to `HostKey.isHost` on the socket's `encore_admin`
   token at THAT frame, so a host who signed out, or whose session lapsed while the socket stayed open, is a guest for
   the next frame; an absent hook (a caller that cannot verify) is never the host. There is no `-any` capability:
   another guest can neither make your song the room's nor take it back. Nothing else changes: `singerId` stays the
@@ -648,13 +648,13 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   conflict the caller can resolve (a taken name, a song that is not processable); `404` is an unknown media
   or room; `400` is malformed input. Substituting one for another changes what the phone tells a guest.
 - **Route auth posture, per method.** `POST /api/join` is necessarily ungated, since it is how a session is
-  acquired, and `POST /api/host` is how the host's is. `GET` on `/api/library`, `/api/search`, `/api/stats`,
-  `/api/thumb`, `/api/room-preview`, `/api/settings` and `/api/host` is ungated; `GET /api/audit/[mediaId]`
+  acquired, and `POST /api/admin/session` is how the host's is. `GET` on `/api/library`, `/api/search`, `/api/stats`,
+  `/api/thumb`, `/api/room-preview`, `/api/settings` and `/api/admin/session` is ungated; `GET /api/audit/[mediaId]`
   answers anyone with the song's catalog row and the host with its history. `GET /api/metrics` and the `/metrics`
   page answer anyone (#1586), but a non-host's reading (`forGuest`) has no raw error text, no machine facts, worker
   ids as "Machine N" and no song or job ids, and its CSV is the host's. HOST-ONLY: `PUT /api/settings`,
   `PUT /api/settings/room`, `GET /api/metrics?format=csv`, `POST /api/delete-media`, `POST /api/lyrics-reselect`,
-  the three [lyrics-fix](#lyrics-fixes) routes, `DELETE /api/host`, `POST /api/host/people/reset`, and the
+  the three [lyrics-fix](#lyrics-fixes) routes, `DELETE /api/admin/sessions`, `POST /api/host/people/reset`, and the
   `/metrics/[mediaId]` and `/admin` pages; the song page offers the
   lyrics re-pick to the host alone. Everything that mutates a caller's own record or queues work is
   session-gated: `POST /api/process` stays a singer's, because picking a song to sing is the party.
@@ -686,7 +686,7 @@ copy. `src/lib/server/rooms/tv-seat.ts` owns the rules; `server.ts` only feeds i
 | The core restarts | `rooms.tv_seat` kept the holder, so it gets the seat back when it reconnects, and a copy that reconnects first is not promoted for 60 s (`TV_SEAT_SLOW_BOOT_MS`): a TV boots slower than a phone tab |
 | The holder is gone for 15 s (`TV_SEAT_GRACE_MS`), e.g. its cookie was cleared | The newest copy with a cookie stands in; with none, the seat goes free and the next screen stands in. Never while the holder's cookie connected within the last 60 s, so a TV that flaps while it boots keeps its seat |
 | The room's TV comes back while a screen stands in for it | Between songs, it takes the seat back at once, and the stand-in becomes a copy (told first, so two screens never play). Mid-song it waits: a screen becomes the TV mid-song only when tapped (owner ruling), so the stand-in keeps the sound and the TV hears `next: true` ("TV again after this song"). It takes the seat at the next song boundary (`boundary`, run on every broadcast that moves the current song), at a tap, or at once if the stand-in closes |
-| A copy sends `tv:claim` ("Make this the TV") | It takes the seat at once, and the old holder becomes a copy. It becomes the room's TV only when the tap is the host's: the socket's `encore_host` cookie names a live host session at that moment. Anyone else's tap makes a stand-in (#1249), which keeps the seat until the host removes it, the room's TV is tapped, or the stand-in closes |
+| A copy sends `tv:claim` ("Make this the TV") | It takes the seat at once, and the old holder becomes a copy. It becomes the room's TV only when the tap is the host's: the socket's `encore_admin` cookie names a live host session at that moment. Anyone else's tap makes a stand-in (#1249), which keeps the seat until the host removes it, the room's TV is tapped, or the stand-in closes |
 | The host's **Make this the TV** on the Screens page | The same move, and the screen becomes the room's TV |
 | A socket with no cookie | Never holds the seat and cannot claim it |
 
@@ -812,22 +812,32 @@ joined singer. A room write carrying `maxQualityRank` needs `settings:write-proc
 
 - **Where the key comes from.** With `ENCORE_ADMIN_TOKEN` set, that is the key. Unset, core mints a 256-bit
   key at every start (`HostKey`, `src/lib/server/host-key.ts`) and prints it once, as
-  `[core] Host link: <address>/host#k=<key>`; `docker compose logs core` shows it. Only its SHA-256 is kept
+  `[core] Admin link: <address>/admin#k=<key>` (D-03, `adminLinkLine`); `docker compose logs core` shows it. Only its SHA-256 is kept
   in memory after that line, and it is never written to the DB. The address is the bound one when `HOST` is
   a specific address and no join address is declared; otherwise the same pick as the TV's QR
   (`startupAddress`), falling back to `localhost`.
 - **One tap.** The key rides in the URL FRAGMENT, which no browser sends to a server, so it never reaches a
-  request log, a proxy or a `Referer`. `/host` reads it, strips it from the address bar and history before
-  anything else, and `POST`s it to `/api/host`, which swaps it for an `encore_host` session and lands on
-  `/settings`. A host need not have joined. `/host` with no fragment says where the link is and takes a
-  pasted key, for the `ENCORE_ADMIN_TOKEN` case and for a link that lost its fragment.
-- **The session.** `encore_host` is 256 random bits, `httpOnly`, `sameSite: 'strict'`, `path: '/'`,
-  `secure` as `encore_singer`, 30 days, and expires on the server too (`host_sessions.expires_at`). Only its
+  request log, a proxy or a `Referer`. Until the new sign-in page (A-04) lands, `/admin` signed out sends the
+  browser to `/host` (a redirect keeps the fragment), and signed in drops the fragment. `/host` reads it, strips
+  it from the address bar and history before anything else, and `POST`s it to `/api/admin/session`, which swaps
+  it for an `encore_admin` session and lands on `/settings`. A host need not have joined. `/host` with no
+  fragment says where the link is and takes a pasted key, for the `ENCORE_ADMIN_TOKEN` case and for a link that
+  lost its fragment.
+- **The session.** `encore_admin` is 256 random bits, `httpOnly`, `sameSite: 'strict'`, `path: '/'`,
+  `secure` as `encore_singer`, 30 days, and expires on the server too (`admin_sessions.expires_at`). Only its
   SHA-256 is stored. Every unlock mints a fresh one, so a value planted from another port on this machine
-  (cookies are not port-scoped) is never promoted. "Sign out every host phone" on `/host` deletes every row.
+  (cookies are not port-scoped) is never promoted. The old name, `encore_host`, is never read: a browser
+  holding one signs in again, and an `/api/admin/*` 401 clears it.
+- **The door's endpoints (D-03).** `POST /api/admin/session { key }` → `ApiOk<{ until, via: 'key' }>` and the
+  cookie (`400 bad_request` empty, `401 forbidden` wrong key, never a lockout). `GET /api/admin/session` →
+  `{ signedIn, until?, via: 'key' | 'login' }`. `DELETE /api/admin/session` signs out this browser only
+  (`409 stale`, `detail.via: 'login'`, for a login, which has no row); `DELETE /api/admin/sessions` deletes
+  every row ("Sign out every host phone" on `/host`). Every other `/api/admin/*` route needs a session:
+  `hooks.server.ts` refuses by matched route id (`needsAdmin`) and each handler calls `requireAdmin()` too,
+  both answering `401 admin_only`.
 - **An admin login.** A login can carry `person_logins.admin`, so the owner
   unlocks Server by being logged in rather than pasting the key. `hostByTokens` (`src/lib/server/host-check.ts`)
-  is the one check: a live `encore_host` session, or a device cookie (`__Host-encore_device`, else
+  is the one check: a live `encore_admin` session, or a device cookie (`__Host-encore_device`, else
   `encore_device`) that resolves to a kept device whose person's login has the flag. `isHost` runs it for every
   HTTP host gate, and the socket runs it too, at the same frames it checks the host cookie (`seek`, `for-room`,
   a skip past "Who can skip: The singer", and `tv:claim`), from the device cookie stored unverified at upgrade.
@@ -837,7 +847,7 @@ joined singer. A room write carrying `maxQualityRank` needs `settings:write-proc
   does: the flag follows the person, so without that a phone kept before the login existed would be the host
   too. From then on, only this phone and phones that log in afterwards count.
   The You page shows its switch, "Unlock Server with this login", to the key holder and to a login that has it.
-  A stolen device cookie of an admin login is a host session, as a stolen `encore_host` is; logging out,
+  A stolen device cookie of an admin login is a host session, as a stolen `encore_admin` is; logging out,
   "Sign out the other phones" and a reset code all end it, and the flag goes with the login.
 - **What a guest sees.** The Party pages (`/settings`, `/settings/behind`, `/settings/ready`,
   `/settings/screens`, `/settings/people`) open for anyone joined, through `partyGate`; the one Server control on
@@ -851,7 +861,7 @@ exposure to the internet. What each attack gets:
 
 | Attack | Outcome |
 | --- | --- |
-| A guest elevates to host | Refused. The host capabilities read only `encore_host`, or the device cookie of a login the key holder made admin; a singer cookie presented as either resolves to no session, and only the key's own session turns the admin flag on. |
+| A guest elevates to host | Refused. The host capabilities read only `encore_admin`, or the device cookie of a login the key holder made admin; a singer cookie presented as either resolves to no session, and only the key's own session turns the admin flag on. |
 | A guest retargets the QR (`joinOrigin`) to a phishing page | Refused (403); this was the most direct path to stealing a session. |
 | The TV, or a cookieless socket or request | Holds no capability: no singer, no host. A socket never carries a host capability. Its host and device cookies are kept UNVERIFIED and asked about only at the frames a host may act on: a `/tv` socket's `tv:claim` (does it name the room's TV), and a phone's `for-room` on someone else's song ([The for-room op](#queue-ordering-and-rotation)), `seek`, and a skip past "Who can skip: The singer". Each checks them at that frame (`hostByTokens`: the live host sessions, or an admin login's live device), so a forged, copied-after-sign-out or expired one counts as a guest's. |
 | A guest's script claiming the TV seat | It moves the sound (the no-lockout rule), but only stands in: the host removes it from the Screens page and the room's TV plays again. Only the host's choice, or the first screen into an empty room, names the room's TV (#1249): the seat's holder can end songs, so a guest who could seat their own tab would get around "Who can skip". The settings split keeps "make this the TV" with the host (`screens:remove`). A Remove never leaves a free seat while another screen is open. |
@@ -872,7 +882,7 @@ exposure to the internet. What each attack gets:
 | A rogue worker | `role=worker` needs core's token (constant-time compare). See [The worker token](#the-worker-token) (#1196). Like `ENCORE_ADMIN_TOKEN`, a set `ENCORE_WORKER_TOKEN` under 24 characters stops core from starting. The Origin check passes the worker, which sends no Origin. The token rides in the `ws://` query, so it stops "connect to the port", not someone sniffing the Wi-Fi. |
 
 **A lost key.** Restart core and open the new link; or set `ENCORE_ADMIN_TOKEN` and open
-`<address>/host#k=<that value>`. Existing host sessions survive a restart.
+`<address>/admin#k=<that value>`. Existing admin sessions survive a restart.
 
 ### Kept people
 
@@ -1322,7 +1332,7 @@ client can percent-encode it (`/%61pi/leave`) and SvelteKit still routes it.
   `requireJsonType`). A cross-site `<form>` can only send urlencoded, multipart or text/plain, and a no-cors
   `fetch` with a `Blob` body sends no type at all. An empty body (`POST /api/leave`) is not a body of the
   wrong type; the Origin check is what guards it.
-- `encore_host` is also `SameSite=Strict`, so no other SITE's request carries it. Another port on this
+- `encore_admin` is also `SameSite=Strict`, so no other SITE's request carries it. Another port on this
   machine is the same site and does carry it, which is why the Origin check, not the cookie, is the guard.
 - "The request's own host" is safe to trust only because the host allowlist below has already checked it.
 

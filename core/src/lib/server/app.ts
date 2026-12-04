@@ -831,7 +831,7 @@ export interface HubDepsPerFrame {
 	/** Broadcast to the whole room (Bun pub/sub); the one sink hoisted at boot in server.ts. */
 	broadcast: Publish;
 	actorSingerId: string | undefined;
-	/** The socket's `encore_host` cookie, UNVERIFIED: only `actorIsHost` reads it, checking the live sessions each call. */
+	/** The socket's `encore_admin` cookie, UNVERIFIED: only `actorIsHost` reads it, checking the live sessions each call. */
 	actorHostToken?: string;
 	/** The socket's device cookie, UNVERIFIED too: `actorIsHost` checks it for an admin login each call. */
 	actorDeviceToken?: string;

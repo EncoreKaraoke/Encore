@@ -96,12 +96,12 @@ const hostCookies = new Map<string, string>();
 async function hostCookie(baseURL: string): Promise<string> {
 	const known = hostCookies.get(baseURL);
 	if (known) return known;
-	const res = await fetch(`${baseURL}/api/host`, {
+	const res = await fetch(`${baseURL}/api/admin/session`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({ key: TEST_HOST_KEY })
 	});
-	if (!res.ok) throw new Error(`POST /api/host → ${res.status} ${await res.text()}`);
+	if (!res.ok) throw new Error(`POST /api/admin/session → ${res.status} ${await res.text()}`);
 	const cookie = (res.headers.get('set-cookie') ?? '').split(';')[0]!;
 	hostCookies.set(baseURL, cookie);
 	return cookie;

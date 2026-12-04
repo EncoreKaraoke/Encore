@@ -79,7 +79,7 @@ test('the key holder lets their login unlock Server; that phone is then the host
 
 		// The same phone without the key's session: its device cookie alone unlocks Server.
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 390, height: 844 } });
-		await ctx.addCookies((await owner.context().cookies()).filter((c) => c.name !== 'encore_host'));
+		await ctx.addCookies((await owner.context().cookies()).filter((c) => c.name !== 'encore_admin'));
 		const phone = await ctx.newPage();
 		await phone.goto('/settings/server');
 		await expect(phone.getByText('Only the host can change these')).toHaveCount(0);

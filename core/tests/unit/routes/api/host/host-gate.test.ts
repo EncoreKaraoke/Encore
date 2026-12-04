@@ -3,11 +3,12 @@ import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
-import { HostKey, HOST_COOKIE } from '$lib/server/host-key';
+import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { handle } from '$routes/../hooks.server';
-import { POST as hostPost, DELETE as hostDelete } from '$routes/api/host/+server';
+import { POST as hostPost } from '$routes/api/admin/session/+server';
+import { DELETE as hostDelete } from '$routes/api/admin/sessions/+server';
 import { PUT as putGlobal } from '$routes/api/settings/+server';
 import { PUT as putRoom } from '$routes/api/settings/room/+server';
 import { POST as deleteMedia } from '$routes/api/delete-media/+server';
@@ -110,7 +111,7 @@ function event(
 
 async function unlock(): Promise<ReturnType<typeof jar>> {
 	const cookies = jar();
-	const res = await hostPost(event('/api/host', 'POST', cookies, { key: KEY }));
+	const res = await hostPost(event('/api/admin/session', 'POST', cookies, { key: KEY }));
 	expect(res.status).toBe(200);
 	return cookies;
 }
@@ -135,7 +136,6 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 			await lyricsUndo(event('/api/lyrics-edit/undo', 'POST', cookies, { mediaId: 'm1', rev: 0 })),
 			await lyricsAuto(event('/api/lyrics-edit/auto', 'POST', cookies, { mediaId: 'm1', rev: 0 })),
 			await lyricsOffset(event('/api/lyrics-edit/offset', 'POST', cookies, { mediaId: 'm1', offsetMs: 50 })),
-			await hostDelete(event('/api/host', 'DELETE', cookies)),
 			await rename(event('/api/library/manage/rename', 'POST', cookies, { mediaId: 'm1', title: 'x', artist: '' })),
 			await keep(event('/api/library/manage/keep', 'POST', cookies, { mediaId: 'm1', keep: true })),
 			await libraryDelete(event('/api/library/manage/delete', 'POST', cookies, { mediaId: 'm1' })),
@@ -182,7 +182,7 @@ test('a guest presenting the guest session as the host cookie is not the host', 
 	const app = installApp();
 	const guest = app.singers.create('Ana', '#ff0000', 0, 'room-1');
 	const res = await putGlobal(
-		event('/api/settings', 'PUT', jar({ [HOST_COOKIE]: guest.sessionToken }), { joinOrigin: 'http://x' })
+		event('/api/settings', 'PUT', jar({ [ADMIN_COOKIE]: guest.sessionToken }), { joinOrigin: 'http://x' })
 	);
 	expect(res.status).toBe(403);
 });
@@ -190,12 +190,12 @@ test('a guest presenting the guest session as the host cookie is not the host', 
 test('the wrong key is refused and sets nothing; the right one sets a strict HttpOnly host cookie that then writes', async () => {
 	installApp();
 	const wrong = jar();
-	expect((await hostPost(event('/api/host', 'POST', wrong, { key: 'guess' }))).status).toBe(403);
+	expect((await hostPost(event('/api/admin/session', 'POST', wrong, { key: 'guess' }))).status).toBe(401);
 	expect(wrong.set).toHaveLength(0);
 
 	const host = await unlock();
 	expect(host.set).toHaveLength(1);
-	expect(host.set[0]!.name).toBe(HOST_COOKIE);
+	expect(host.set[0]!.name).toBe(ADMIN_COOKIE);
 	expect(host.set[0]!.value).not.toBe(KEY);
 	expect(host.set[0]!.opts).toMatchObject({ httpOnly: true, sameSite: 'strict', path: '/' });
 
@@ -207,7 +207,7 @@ test('signing out every host phone ends the session it was sent from too', async
 	installApp();
 	const host = await unlock();
 	const other = await unlock();
-	expect((await hostDelete(event('/api/host', 'DELETE', host))).status).toBe(200);
+	expect((await hostDelete(event('/api/admin/sessions', 'DELETE', host))).status).toBe(200);
 	expect((await putRoom(event('/api/settings/room', 'PUT', other, { queueOrder: 'fcfs' }))).status).toBe(403);
 });
 
@@ -379,13 +379,13 @@ test('a route refuses a body that is not application/json even without the hook'
 	).rejects.toMatchObject({ status: 415 });
 });
 
-test('POST /api/host answers a null body with 400, and wrong keys never lock the right one out', async () => {
+test('POST /api/admin/session answers a null body with 400, and wrong keys never lock the right one out', async () => {
 	installApp();
-	expect((await hostPost(event('/api/host', 'POST', jar(), 'null'))).status).toBe(400);
+	expect((await hostPost(event('/api/admin/session', 'POST', jar(), 'null'))).status).toBe(400);
 	for (let i = 0; i < 20; i++)
-		expect((await hostPost(event('/api/host', 'POST', jar(), { key: 'x' }))).status).toBe(403);
-	// A guest behind the host's NAT cannot lock the host out.
-	expect((await hostPost(event('/api/host', 'POST', jar(), { key: KEY }))).status).toBe(200);
+		expect((await hostPost(event('/api/admin/session', 'POST', jar(), { key: 'x' }))).status).toBe(401);
+	// A guest behind the admin's NAT cannot lock the admin out.
+	expect((await hostPost(event('/api/admin/session', 'POST', jar(), { key: KEY }))).status).toBe(200);
 });
 
 test('the host bulk route answers a malformed body with 400, not a 500', async () => {

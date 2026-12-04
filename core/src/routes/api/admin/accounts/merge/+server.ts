@@ -3,8 +3,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { can } from '$lib/server/capabilities';
-import { isHost } from '$lib/server/host-gate';
+import { requireAdmin } from '$lib/server/host-gate';
 import { readJsonBody, requiredString } from '$lib/server/http/json-body';
 import { mergeAccounts } from '$lib/server/people/admin';
 
@@ -15,8 +14,8 @@ const REFUSED = {
 } as const;
 
 export const POST: RequestHandler = async ({ request, cookies }) => {
-	if (!can({ host: isHost(cookies) }, 'people:reset'))
-		return json({ error: 'only the host can merge accounts' }, { status: 403 });
+	const notAdmin = requireAdmin(cookies);
+	if (notAdmin) return notAdmin;
 	const body = await readJsonBody(request);
 	const from = requiredString(body, 'from');
 	const into = requiredString(body, 'into');

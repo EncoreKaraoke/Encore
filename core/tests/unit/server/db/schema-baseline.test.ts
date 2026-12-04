@@ -24,7 +24,17 @@ const SNAPSHOT = JSON.parse(readFileSync(join(DRIZZLE, 'meta', '0000_snapshot.js
 
 /** 03 §3, row by row: what each D-item puts in the baseline (`table.column` -> `type, NOT NULL?, default`) and what it
  *  deletes (a table or a `table.column`). Each API item adds its row in the PR that changes the schema. */
-const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[] = [];
+const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[] = [
+	{
+		d: 'D-03',
+		columns: {
+			'admin_sessions.token_hash': 'text, not null, -',
+			'admin_sessions.created_at': 'integer, not null, -',
+			'admin_sessions.expires_at': 'integer, not null, -'
+		},
+		deleted: ['host_sessions']
+	}
+];
 
 const dirs: string[] = [];
 afterEach(() => {

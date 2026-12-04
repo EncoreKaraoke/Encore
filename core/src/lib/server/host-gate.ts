@@ -1,8 +1,9 @@
 // The host check every host-only route and page runs. See docs/SERVER.md#the-host-key.
 import { redirect, type Cookies } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { HOST_COOKIE } from '$lib/server/host-key';
+import { ADMIN_COOKIE, OLD_HOST_COOKIE } from '$lib/server/host-key';
 import type { Actor } from '$lib/server/capabilities';
+import type { ApiError } from '$lib/contract';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '$lib/server/people/repository';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { hostByTokens } from '$lib/server/host-check';
@@ -10,7 +11,7 @@ import { hostByTokens } from '$lib/server/host-check';
 /** The admin key's own session, without the admin-account path: only a key holder may turn that flag on. */
 export function holdsHostKey(cookies: Pick<Cookies, 'get'>): boolean {
 	const app = getApp();
-	return app.hostKey.isHost(cookies.get(HOST_COOKIE), app.now());
+	return app.hostKey.isHost(cookies.get(ADMIN_COOKIE), app.now());
 }
 
 /**
@@ -19,12 +20,38 @@ export function holdsHostKey(cookies: Pick<Cookies, 'get'>): boolean {
  */
 export function isHost(cookies: Pick<Cookies, 'get'>): boolean {
 	const device = cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE);
-	return hostByTokens(getApp(), cookies.get(HOST_COOKIE), device);
+	return hostByTokens(getApp(), cookies.get(ADMIN_COOKIE), device);
 }
 
 /** Who is asking, for `can()`: the host, and the singer joined on this phone. */
 export function actorOf(cookies: Pick<Cookies, 'get'>): Actor {
 	return { host: isHost(cookies), singerId: getApp().singers.bySessionToken(cookies.get(SESSION_COOKIE))?.id };
+}
+
+/** How this browser is an admin (D-03 `via`), or null when it is not one. The key's own session wins. */
+export function adminVia(cookies: Pick<Cookies, 'get'>): 'key' | 'login' | null {
+	if (holdsHostKey(cookies)) return 'key';
+	return isHost(cookies) ? 'login' : null;
+}
+
+/** D-03's 401 for `/api/admin/*`, clearing a leftover `encore_host` (never read) so it does not linger. */
+export function adminRefused(cookies: Pick<Cookies, 'get'>): Response {
+	const headers = new Headers({ 'content-type': 'application/json' });
+	if (cookies.get(OLD_HOST_COOKIE) !== undefined)
+		headers.append('set-cookie', `${OLD_HOST_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict`);
+	const body: ApiError = { ok: false, code: 'admin_only', retryable: false };
+	return new Response(JSON.stringify(body), { status: 401, headers });
+}
+
+/** D-03's prefix rule: every matched `/api/admin/*` route needs an admin session, except the door (sign in, am I in). */
+export function needsAdmin(routeId: string | null, method: string): boolean {
+	if (routeId !== '/api/admin' && !routeId?.startsWith('/api/admin/')) return false;
+	return !(routeId === '/api/admin/session' && ['GET', 'HEAD', 'POST'].includes(method));
+}
+
+/** Every `/api/admin/*` handler's own check, behind the hooks prefix rule: null when admin, else the 401. */
+export function requireAdmin(cookies: Pick<Cookies, 'get'>): Response | null {
+	return isHost(cookies) ? null : adminRefused(cookies);
 }
 
 /** For a host-only PAGE load: anyone else goes to /host, which says how to unlock, and comes back after. */

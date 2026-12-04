@@ -2,7 +2,7 @@
 // that phone is being the host. Only the key turns it on; only the host turns it off; only ever your own account.
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { HostKey, HOST_COOKIE } from '$lib/server/host-key';
+import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, PeopleRepository } from '$lib/server/people/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { isHost } from '$lib/server/host-gate';
@@ -40,7 +40,7 @@ function loggedIn(app: App, name: string, key = false) {
 	const { person, token } = app.people.create(name, '#a796ff', T0);
 	app.people.setLogin(person.id, name.toLowerCase(), '$argon2id$stub', T0);
 	const values: Record<string, string> = { [DEVICE_COOKIE]: token };
-	if (key) values[HOST_COOKIE] = app.hostKey.open(T0);
+	if (key) values[ADMIN_COOKIE] = app.hostKey.open(T0);
 	return { person, token, cookies: jar(values) };
 }
 
@@ -78,9 +78,9 @@ test('without the key it can not be turned on, and with no login there is nothin
 	expect((await put(theo.cookies, true)).status).toBe(403);
 	expect(app.people.loginOf(theo.person.id)?.admin).toBe(false);
 	const { token } = app.people.create('Maya', '#ff5cae', T0);
-	const keyOnly = jar({ [DEVICE_COOKIE]: token, [HOST_COOKIE]: app.hostKey.open(T0) });
+	const keyOnly = jar({ [DEVICE_COOKIE]: token, [ADMIN_COOKIE]: app.hostKey.open(T0) });
 	expect((await put(keyOnly, true)).status).toBe(409);
-	expect((await put(jar({ [HOST_COOKIE]: app.hostKey.open(T0) }), true)).status).toBe(409);
+	expect((await put(jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) }), true)).status).toBe(409);
 	expect((await put(theo.cookies, 'yes')).status).toBe(400);
 });
 

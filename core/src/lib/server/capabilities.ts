@@ -1,5 +1,5 @@
 // Capabilities — the ONE place that answers "is this actor allowed to do that?". A joined singer runs the party;
-// the host, holding an `encore_host` session, runs the machine. See docs/SERVER.md#the-host-key.
+// the host, holding an `encore_admin` session, runs the machine. See docs/SERVER.md#the-host-key.
 
 export type Capability =
 	/** Pause, resume, skip, restart, seek the current song. Not its key or guide: those are its singer's alone, an
@@ -53,7 +53,7 @@ const HOST_ONLY: ReadonlySet<Capability> = new Set([
 export interface Actor {
 	/** Resolved from the session cookie at WS upgrade, or from the cookie on an HTTP request. */
 	singerId?: string;
-	/** True only when the request carries a live `encore_host` session. Never set on a socket. */
+	/** True only when the request carries a live `encore_admin` session. Never set on a socket. */
 	host?: boolean;
 }
 

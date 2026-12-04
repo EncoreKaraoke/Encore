@@ -1,3 +1,9 @@
+CREATE TABLE `admin_sessions` (
+	`token_hash` text PRIMARY KEY NOT NULL,
+	`created_at` integer NOT NULL,
+	`expires_at` integer NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE `global_settings` (
 	`id` text PRIMARY KEY DEFAULT 'singleton' NOT NULL,
 	`default_engine` text DEFAULT 'demucs' NOT NULL,
@@ -18,12 +24,6 @@ CREATE TABLE `held_completions` (
 	`media_id` text NOT NULL,
 	`message` text NOT NULL,
 	`held_at` integer NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE `host_sessions` (
-	`token_hash` text PRIMARY KEY NOT NULL,
-	`created_at` integer NOT NULL,
-	`expires_at` integer NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE `job_attempts` (

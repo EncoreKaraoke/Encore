@@ -5,7 +5,7 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { accountDeletes } from '$lib/server/people/admin';
-import { HostKey, HOST_COOKIE } from '$lib/server/host-key';
+import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { NightLog } from '$lib/server/nights/repository';
 import { SavedSongs } from '$lib/server/songs/repository';
@@ -51,7 +51,7 @@ function installApp() {
 		now: () => T0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
-	const host = jar({ [HOST_COOKIE]: app.hostKey.open(T0) });
+	const host = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
 	return { app, room, host };
 }
 type App = ReturnType<typeof installApp>['app'];
@@ -115,16 +115,16 @@ function person(app: App, name: string, song: string, login?: string) {
 }
 
 const guest = jar();
-const fakeHost = jar({ [HOST_COOKIE]: 'not-a-host-session-token-at-all-0000000000' });
+const fakeHost = jar({ [ADMIN_COOKIE]: 'not-a-host-session-token-at-all-0000000000' });
 
-test('every route is host only', async () => {
+test('every route is admin only (D-03: 401 without a session)', async () => {
 	const { app } = installApp();
 	const theo = person(app, 'Theo', 'a');
 	const maya = person(app, 'Maya', 'b');
 	for (const cookies of [guest, fakeHost]) {
-		expect((await deleteAccount(event('/x', cookies, { personId: theo.id }))).status).toBe(403);
-		expect((await undoDelete(event('/x', cookies, { personId: theo.id }))).status).toBe(403);
-		expect((await mergePost(event('/x', cookies, {}, { from: theo.id, into: maya.id }))).status).toBe(403);
+		expect((await deleteAccount(event('/x', cookies, { personId: theo.id }))).status).toBe(401);
+		expect((await undoDelete(event('/x', cookies, { personId: theo.id }))).status).toBe(401);
+		expect((await mergePost(event('/x', cookies, {}, { from: theo.id, into: maya.id }))).status).toBe(401);
 	}
 	expect(app.people.list()).toHaveLength(2);
 	expect(accountDeletes(app as never).has(theo.id)).toBe(false);

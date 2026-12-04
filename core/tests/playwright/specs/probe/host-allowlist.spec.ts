@@ -90,7 +90,7 @@ test('a foreign Host reaches nothing; every name a real setup uses still works',
 	const unlock = await send(
 		world.baseURL,
 		'POST',
-		'/api/host',
+		'/api/admin/session',
 		{ host: `127.0.0.1:${port}`, 'content-type': 'application/json' },
 		JSON.stringify({ key: TEST_HOST_KEY })
 	);

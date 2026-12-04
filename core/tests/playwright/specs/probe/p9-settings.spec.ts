@@ -80,8 +80,8 @@ async function api(baseURL: string, method: string, path: string, opts: ApiOptio
 /** The host session, from the key the test core boots with. Every settings write needs it; section 1 is about
  *  who is refused without it. */
 async function hostCookie(baseURL: string): Promise<string> {
-	const r = await api(baseURL, 'POST', '/api/host', { body: { key: TEST_HOST_KEY } });
-	if (r.status !== 200) throw new Error(`POST /api/host: HTTP ${r.status} ${r.text}`);
+	const r = await api(baseURL, 'POST', '/api/admin/session', { body: { key: TEST_HOST_KEY } });
+	if (r.status !== 200) throw new Error(`POST /api/admin/session: HTTP ${r.status} ${r.text}`);
 	return (r.setCookie ?? '').split(';')[0]!.trim();
 }
 
@@ -707,7 +707,7 @@ test('no spelling of a mutating path lets another site, or a no-cors post, act w
 		['POST', '/api/join', '{"displayName":"Evil","color":"#ff0000"}'],
 		['PUT', '/api/settings', '{"joinOrigin":"http://evil.example"}'],
 		['PUT', '/api/settings/room', '{"queueOrder":"fcfs"}'],
-		['DELETE', '/api/host', ''],
+		['DELETE', '/api/admin/sessions', ''],
 		['PATCH', '/api/me', '{"displayName":"Evil"}']
 	];
 	for (const [method, path, body] of routes) {
@@ -759,9 +759,32 @@ const HOST_ONLY_WRITES: [string, string, (mediaId: string) => string][] = [
 	['POST', '/api/library/manage/different', (id) => JSON.stringify({ mediaIds: [id, 'other'] })],
 	['POST', '/api/host/people/reset', () => '{"personId":"anyone"}'],
 	['POST', '/api/library/manage/bulk', (id) => JSON.stringify({ action: 'delete', mediaIds: [id] })],
-	['POST', '/api/library/manage/bulk', (id) => JSON.stringify({ action: 'keep', mediaIds: [id] })],
-	['DELETE', '/api/host', () => '']
+	['POST', '/api/library/manage/bulk', (id) => JSON.stringify({ action: 'keep', mediaIds: [id] })]
 ];
+
+// D-03: `/api/admin/*` answers 401 (not 403) without an admin session, and the router's decoding is what matches.
+test('every /api/admin/* write refuses a guest and a cookieless caller with 401, in every spelling', async ({
+	world
+}) => {
+	const guest = await joinAs(world.baseURL, 'AdminDoorProbe');
+	for (const [method, path, body] of [
+		['DELETE', '/api/admin/sessions', undefined],
+		['DELETE', '/api/admin/session', undefined],
+		['POST', '/api/admin/accounts/merge', '{"from":"a","into":"b"}']
+	] as const) {
+		for (const p of [path, path.replace('/api/', '/%61pi/'), `/x/..${path}`]) {
+			for (const [who, cookie] of [
+				['cookieless', ''],
+				['a guest', guest]
+			] as const) {
+				const headers: Record<string, string> = { origin: world.baseURL, 'content-type': 'application/json' };
+				if (cookie) headers.cookie = cookie;
+				const r = await rawRequest(world.baseURL, method, p, headers, body);
+				expect(r.status, `${who} ${method} ${p} — ${r.text.slice(0, 80)}`).toBe(401);
+			}
+		}
+	}
+});
 
 test('every host-only write refuses a guest and a cookieless caller, in every spelling', async ({ world }) => {
 	const guest = await joinAs(world.baseURL, 'HostOnlyProbe');

@@ -890,7 +890,7 @@ Keep these intact:
 - `/media`: per-root path-containment checks through `safeMediaPath`.
 - Session tokens: stored as SHA-256 under a unique index; singer identity comes from the cookie, not client
   claims.
-- The host key: settings, the operator pages and song deletes need an `encore_host` session, from the link
+- The host key: settings, the operator pages and song deletes need an `encore_admin` session, from the link
   core prints at boot or `ENCORE_ADMIN_TOKEN` (`docs/SERVER.md#the-host-key`, with the threat model).
 - Kept people: "Welcome back" and every `/api/me/person` write read the person from this phone's device cookie,
   never a name, the URL or a body; device tokens are stored as SHA-256 and expire on the server after 180 days
