@@ -90,6 +90,8 @@ test('Later rows are flat, shift nothing as they load, and reorder by touch and 
 		await expect.poll(() => titles(ana)).toEqual(['livin-on-a-prayer', 'dont-stop-believin', 'bohemian-rhapsody']);
 
 		// Keyboard: the same row back down with its grip's ArrowDown, and the grip keeps focus.
+		// A row the server has not confirmed yet declines a nudge by design (QueueRow's `pending`): wait for the drag's ack.
+		await expect(rows.nth(1).locator(SEL.queueGrip)).not.toHaveAttribute('aria-disabled', 'true');
 		await rows.nth(1).locator(SEL.queueGrip).focus();
 		await ana.keyboard.press('ArrowDown');
 		await expect.poll(() => titles(ana)).toEqual(['livin-on-a-prayer', 'bohemian-rhapsody', 'dont-stop-believin']);

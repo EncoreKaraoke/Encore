@@ -16,6 +16,8 @@ const ON_DECK = 'section[aria-label="On deck"]';
 
 const SECS = 60;
 test.use({
+	// D-20 reads a phone with no socket as away only after 60 s (`AWAY_AFTER_MS`); the away test needs it sooner.
+	coreEnv: { ENCORE_AWAY_AFTER_MS: '2000' },
 	demoLibrary: [
 		[
 			...DEMO_LIBRARY.map((t) => ({ ...t, seconds: SECS })),
