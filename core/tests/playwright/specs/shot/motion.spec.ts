@@ -1779,7 +1779,9 @@ const SCENARIOS: Record<string, Make> = {
 					const res = await phone.request.post('/api/admin/library/lyrics-edit', { data: { mediaId, rev, lines } });
 					expect(res.status(), await res.text()).toBe(200);
 					// Off by default (#1513): the host turns it on.
-					expect((await phone.request.put('/api/settings/room', { data: { tvChorus: true } })).ok()).toBe(true);
+					expect((await phone.request.put('/api/room/settings', { data: { patch: { tvChorus: true } } })).ok()).toBe(
+						true
+					);
 				}
 				if (!(await phone.locator(SEL.npStripTitle).count())) await queueReady(phone, 'room-screen');
 				await tv?.close();

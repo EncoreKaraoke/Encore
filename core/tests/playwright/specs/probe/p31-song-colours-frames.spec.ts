@@ -104,7 +104,7 @@ test('P31 · Song colours drop no more lyric frames than Black at 1920, and the 
 	for (let p = 0; p < PAIRS; p++) {
 		for (const style of p % 2 ? (['song', 'off'] as const) : (['off', 'song'] as const)) {
 			if (style !== current) {
-				await phone.request.put('/api/settings/room', { data: { tvBackgroundStyle: style } });
+				await phone.request.put('/api/room/settings', { data: { patch: { tvBackgroundStyle: style } } });
 				await expect(tv.locator('.stage-bg canvas')).toHaveCount(style === 'song' ? 1 : 0);
 				if (style === 'song' && !readRecord) {
 					expect((await visual).status(), 'the TV reads the song record').toBe(200);

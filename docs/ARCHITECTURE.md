@@ -265,7 +265,7 @@ Three things make this work, and all three are load-bearing:
   phone holds `EffectiveSettings` (seeded from `queue:sync`, kept live by `settings:changed`) and hands
   the store a _getter_, so a mid-party change needs no re-wiring.
 - **Changing it must reseq the live queue.** Unlike every other room setting, this one is not a
-  render-time choice: `rotationSeq` is stored per entry, so `PUT /api/settings/room` calls
+  render-time choice: `rotationSeq` is stored per entry, so `PUT /api/room/settings` calls
   `state.reorder()` and broadcasts a `queue:patch`. `reorder()` returns null when the order is
   unchanged and then touches nothing, which is what makes it safe to call from the playback path too.
   It never interrupts the current song — ordering ranks only `queued` entries.

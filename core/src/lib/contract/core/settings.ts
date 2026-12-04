@@ -236,6 +236,8 @@ export interface RoomSettings {
 	upForGrabs: boolean;
 	/** Who can skip the song on stage (#1571): anyone in the room, the default, or only its singer. */
 	whoCanSkip: WhoCanSkip;
+	/** The You're-up countdown in seconds (OD-08, D-31); 0 = tap only. The phone sends the start; the server never does. */
+	autoStartSec: number;
 }
 
 export type WhoCanSkip = 'everyone' | 'singer';
@@ -244,6 +246,9 @@ const isWhoCanSkip = (v: unknown): v is WhoCanSkip => v === 'everyone' || v === 
 export const MIN_SONG_INTRO_MS = 500;
 export const MAX_SONG_INTRO_MS = 10_000;
 export const SONG_INTRO_STEP_MS = 500;
+
+const DEFAULT_AUTO_START_SEC = 5;
+const MAX_AUTO_START_SEC = 30;
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
 	queueOrder: DEFAULT_QUEUE_ORDER,
@@ -270,7 +275,8 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
 	tvReactions: true,
 	tvChorus: false,
 	upForGrabs: true,
-	whoCanSkip: 'everyone'
+	whoCanSkip: 'everyone',
+	autoStartSec: DEFAULT_AUTO_START_SEC
 };
 
 /** The hold the TV applies: 0 when the intro is off, which the controller's hard-cut branch handles. */
@@ -312,7 +318,8 @@ const ROOM_FIELD_RULES: FieldRules<RoomSettings> = {
 	tvReactions: keptBoolean,
 	tvChorus: keptBoolean,
 	upForGrabs: keptBoolean,
-	whoCanSkip: admitted(isWhoCanSkip)
+	whoCanSkip: admitted(isWhoCanSkip),
+	autoStartSec: clampedInt(0, MAX_AUTO_START_SEC)
 };
 
 /** Coerce a partial/untrusted object to valid RoomSettings, falling back per-field. */

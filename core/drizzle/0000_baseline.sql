@@ -347,7 +347,8 @@ CREATE TABLE `room_settings` (
 	`tv_reactions` integer DEFAULT true NOT NULL,
 	`tv_chorus` integer DEFAULT false NOT NULL,
 	`up_for_grabs` integer DEFAULT true NOT NULL,
-	`who_can_skip` text DEFAULT 'everyone' NOT NULL
+	`who_can_skip` text DEFAULT 'everyone' NOT NULL,
+	`auto_start_sec` integer DEFAULT 5 NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE `rooms` (

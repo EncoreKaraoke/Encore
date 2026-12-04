@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "de1215e3-ce1d-4255-b07d-a5880e78f86b",
+  "id": "83d1c2bf-2814-4101-90af-5cd7057ababa",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -2263,6 +2263,14 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'everyone'"
+        },
+        "auto_start_sec": {
+          "name": "auto_start_sec",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 5
         }
       },
       "indexes": {},

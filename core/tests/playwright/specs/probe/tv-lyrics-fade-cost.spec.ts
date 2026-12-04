@@ -58,7 +58,7 @@ test('#1068 · the lyrics edge fade drops no frames in software rendering, and t
 		await tv.locator(SEL.tvConnected).waitFor({ state: 'attached', timeout: 15_000 });
 		const ana = await world.openPhone('Ana');
 		await world.becomeHost(ana);
-		await ana.request.put('/api/settings/room', { data: { lyricsHighlight: 'word', lyricsBall: 'bounce' } });
+		await ana.request.put('/api/room/settings', { data: { patch: { lyricsHighlight: 'word', lyricsBall: 'bounce' } } });
 		await readySong(world, ana, 'caroline');
 		await queueReady(ana, 'caroline');
 		await expect(tv.locator(SEL.lyricsRowCurrent)).toBeVisible({ timeout: 30_000 });

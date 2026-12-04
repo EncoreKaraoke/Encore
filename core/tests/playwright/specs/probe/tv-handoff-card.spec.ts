@@ -103,7 +103,7 @@ for (const intro of [
 			for (const t of Object.values(song)) await processTrack(maya, world.baseURL, t);
 			if (!intro.on) {
 				await world.becomeHost(maya);
-				const res = await maya.request.put('/api/settings/room', { data: { songIntroEnabled: false } });
+				const res = await maya.request.put('/api/room/settings', { data: { patch: { songIntroEnabled: false } } });
 				expect(res.ok(), `could not turn the intro off: ${res.status()}`).toBe(true);
 			}
 
