@@ -1,0 +1,119 @@
+<!-- G-11 Surprise me: one random ready song for a guest with no idea, with Add and Another, in C9's sheet over Discover.
+  The pick is the server's (D-36); offline, Another picks from Discover's cached Ready tonight shelf under the same
+  rules. Add stays in the sheet, which then offers "Added · see the line". Another keeps focus and the card announces
+  the new title. Loaded only when it opens (AR-08).
+  shortcut: the card opens G-10's sheet once it exists; the wide dialog is C9's own (phase 5 polish). -->
+<script lang="ts">
+	import { t } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
+	import type { Song } from '$lib/contract';
+	import { Button } from '$lib/components/ui/button';
+	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import Loading from '$lib/components/enc/loading/Loading.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Plus from '$lib/components/enc/icons/Plus.svelte';
+	import Restart from '$lib/components/enc/icons/Restart.svelte';
+	import { rowViewOf } from '$lib/client/discover/see-all';
+	import { songAdder } from '$lib/client/discover/add.svelte';
+	import { sheetToDrawer } from '$lib/client/shell/history.svelte';
+	import SurpriseCard from './SurpriseCard.svelte';
+	import { fetchPick, pickOffline } from './surprise';
+
+	interface Props {
+		open: boolean;
+		/** Discover's Ready tonight songs, for an offline Another (§7). */
+		cached: Song[];
+		/** Songs sung tonight, which an offline pick leaves out too. */
+		sung: string[];
+		onclose: () => void;
+	}
+	let { open, cached, sung, onclose }: Props = $props();
+
+	type State = { song: Song } | { empty: true } | { error: true } | null;
+	let pick = $state<State>(null);
+	let ctl: AbortController | null = null;
+	const shown = $derived(pick && 'song' in pick ? pick.song : null);
+	const view = $derived(shown ? rowViewOf(shown, 0) : null);
+	const adder = songAdder();
+	// Added (§5): the pick is in your songs, or, in a room that was idle, already on stage as yours.
+	const isAdded = (id: string) =>
+		adder.mine.has(id) ||
+		(party.now?.songId === id && [party.now.singer, party.now.partner].some((p) => p?.singerId === party.me?.singerId));
+
+	/** Busy songs for the offline pick: on stage, in the line, yours, sung tonight (F14). */
+	function busy(): Set<string> {
+		const ids = new Set(sung);
+		if (party.now) ids.add(party.now.songId);
+		for (const id of party.lineOrder) {
+			const s = party.turns.get(id)?.songId;
+			if (s) ids.add(s);
+		}
+		for (const s of adder.mine) ids.add(s);
+		return ids;
+	}
+
+	/** A new pick, never the one showing; a newer ask replaces an older one still on the way (§11). */
+	async function next(): Promise<void> {
+		const not = shown?.id ?? null;
+		ctl?.abort();
+		if (party.connection !== 'online') {
+			const song = pickOffline(cached, busy(), not);
+			pick = song ? { song } : { empty: true };
+			return;
+		}
+		const mine = (ctl = new AbortController());
+		const got = await fetchPick(not, mine.signal);
+		if (ctl === mine) pick = got;
+	}
+	$effect(() => {
+		if (open && pick === null) void next();
+	});
+</script>
+
+<ResponsiveSheet
+	open={open}
+	title={t.surprise.title}
+	size="auto"
+	aria-label={t.surprise.label}
+	data-ui="enc"
+	data-region="surprise"
+	onclose={onclose}
+>
+	<Loading pending={pick === null} label={t.state.loading.generic} shape="shelf" count={1} sub={false}>
+		{#if pick && 'empty' in pick}
+			<p class="line">{t.surprise.empty}</p>
+		{:else if pick && 'error' in pick}
+			<p class="line" role="alert">{t.surprise.error}</p>
+		{:else if view}
+			<!-- shortcut: the card opens G-10's song sheet once it exists. -->
+			<SurpriseCard song={view} onopen={() => {}} />
+		{/if}
+	</Loading>
+	{#snippet footer()}
+		{#if pick && 'empty' in pick}
+			<Button variant="quiet" size="tap" block onclick={onclose}>{t.browse.empty.back}</Button>
+		{:else if pick && 'error' in pick}
+			<Button variant="secondary" size="tap" block onclick={() => void next()}>{t.state.tryAgain}</Button>
+		{:else if view}
+			{#if isAdded(view.id)}
+				<Button variant="secondary" size="action" block onclick={() => sheetToDrawer('line')}
+					><Check aria-hidden="true" />{t.surprise.added}</Button
+				>
+			{:else}
+				<Button variant="primary" size="action" block onclick={() => adder.add(view)}
+					><Plus aria-hidden="true" />{t.surprise.add}</Button
+				>
+			{/if}
+			<Button variant="quiet" size="tap" block onclick={() => void next()}
+				><Restart aria-hidden="true" />{t.surprise.another}</Button
+			>
+		{/if}
+	{/snippet}
+</ResponsiveSheet>
+
+<style>
+	.line {
+		margin: 0;
+		color: var(--enc-color-text-secondary);
+	}
+</style>

@@ -33,6 +33,18 @@ export function closeOverlay(): void {
 	else if (page.state.drawer || page.state.sheet) history.back();
 }
 
+/** A cold load of a sheet's own URL (G-11's `/surprise`): the page beneath renders and the sheet opens in place, on
+ *  this same entry, so closing it replaces the entry with home (as a cold drawer does). */
+export function openSheetCold(sheet: string): void {
+	replaceState('', { sheet, cold: true });
+}
+
+/** A sheet hands over to the drawer at its part, on the sheet's own entry (G-11's "Added · see the line"), so Back
+ *  still returns to the page beneath. */
+export function sheetToDrawer(at: 'song' | 'line'): void {
+	replaceState(at === 'line' ? '/line' : '/now', { drawer: at, ...(page.state.cold ? { cold: true } : {}) });
+}
+
 /** A cold load of `/now` or `/line` (G-18): the drawer opens in place, on this same entry. */
 export function openDrawerCold(at: 'song' | 'line'): void {
 	replaceState('', { drawer: at, cold: true });

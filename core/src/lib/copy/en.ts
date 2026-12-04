@@ -662,7 +662,20 @@ export const en = {
 		playlistCount: (n: number) => plural(n, 'song', 'songs'),
 		hintLead: 'Keep songs you love for next time: open a song and tap ',
 		hintBold: 'Save to playlist',
-		hintEnd: '.'
+		hintEnd: '.',
+		surprise: 'Surprise me',
+		surpriseLabel: 'No idea? Surprise me'
+	},
+	// ── G-11 Surprise me (§8) ──
+	surprise: {
+		label: 'Surprise me',
+		title: 'How about this?',
+		meta: (artist: string, year?: number) => (year ? `${artist} · ${year}` : artist),
+		add: 'Add',
+		another: 'Another',
+		added: 'Added · see the line',
+		empty: 'Not enough songs for a surprise yet.',
+		error: "Couldn't pick one."
 	},
 	// Server-keyed (D-10): a shelf's `title` and `caption` are `shelf.<id>.title` and `shelf.<id>.caption`.
 	shelf: {

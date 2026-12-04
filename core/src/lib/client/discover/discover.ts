@@ -9,6 +9,8 @@ export interface DiscoverLists {
 	shelves: Shelf[] | null;
 	crates: CrateSummary[] | null;
 	playlists: PlaylistSummary[] | null;
+	/** G-11: false when D-36 says fewer than 3 songs qualify for Surprise me, which then hides. */
+	surprise?: boolean;
 }
 
 /** G-05 §8 `discover.status`: "8 here · Theo is singing", "you're" on your own song, both names for a duet. */

@@ -2,13 +2,17 @@
   status line, the last-call line, then the server's shelves in its order, the host's crates and your playlists, or a
   first-time hint. The lists stream in under S-04's Loading. Add is one `line.add` through the ops queue (D-04), so it
   queues offline (AR-23) and its toast names your place once the server has it.
-  shortcut: no song sheet (G-10), Surprise me (G-11), crate menu (H-10) or swap plates (G-21, G-25) yet; See all links
+  Surprise me in the heading row opens G-11's sheet.
+  shortcut: no song sheet (G-10), crate menu (H-10) or swap plates (G-21, G-25) yet; See all links
   to G-07 and G-09, crate tiles to G-08's route; playlist cards are the name and count until G-12's card; the wide layout
   is phase 5. -->
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { tick } from 'svelte';
+	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
+	import { closeOverlay, openSheetCold } from '$lib/client/shell/history.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { t } from '$lib/copy';
 	import { durations } from '$lib/design/tokens';
@@ -40,7 +44,15 @@
 		type DiscoverLists
 	} from './discover';
 
-	let { lists }: { lists: Promise<DiscoverLists> } = $props();
+	// `cold`: the page was loaded at a sheet's own URL (`/surprise`), so that sheet opens over it in place (AR-32).
+	let { lists, cold }: { lists: Promise<DiscoverLists>; cold?: 'surprise' } = $props();
+
+	// G-11 Surprise me, loaded only when it opens (AR-08).
+	const surprise = lazySheet('surprise', () => import('$lib/client/surprise/SurpriseSheet.svelte'));
+	$effect(() => {
+		if (cold) void surprise.load().then(() => openSheetCold(cold));
+	});
+	const surpriseOpen = $derived(page.state.sheet === 'surprise');
 
 	// The streamed lists: S-04's Loading shows the skeletons while they're on the way.
 	let loaded = $state<DiscoverLists | null>(null);
@@ -176,7 +188,21 @@
 
 	<div class="bd">
 		<div class="head" data-region="discover-head">
-			<h2 tabindex="-1">{d.titleLead}<span class="nm">{d.titleName(name)}</span>{d.titleEnd}</h2>
+			<!-- R4A-03: one heading row with Surprise me in it, so the first shelf stays above the fold. -->
+			<div class="top">
+				<h2 tabindex="-1">{d.titleLead}<span class="nm">{d.titleName(name)}</span>{d.titleEnd}</h2>
+				<!-- Shown once the lists say enough songs qualify (D-36), so it never flashes and goes. -->
+				{#if loaded && loaded.surprise !== false}
+					<Button
+						variant="quiet"
+						size="tap"
+						class="surp"
+						aria-label={d.surpriseLabel}
+						onclick={() => void surprise.open('/surprise')}
+						><Star aria-hidden="true" /><span class="surp-word">{d.surprise}</span></Button
+					>
+				{/if}
+			</div>
 			<p class="status">
 				<span class="sign" data-phase={phase}>{d.sign[phase]}</span>
 				<span class="live"><i aria-hidden="true"></i>{status}</span>
@@ -267,6 +293,15 @@
 	</div>
 </main>
 
+{#if surprise.component && surpriseOpen}
+	<surprise.component
+		open
+		cached={loaded?.shelves?.find((s) => s.id === 'ready-tonight')?.songs ?? []}
+		sung={loaded?.shelves?.find((s) => s.id === 'sung-tonight')?.songs.map((s) => s.id) ?? []}
+		onclose={closeOverlay}
+	/>
+{/if}
+
 <style>
 	.discover {
 		display: grid;
@@ -304,6 +339,27 @@
 	.head {
 		display: grid;
 		gap: var(--enc-space-2xs);
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+	}
+	.top h2 {
+		flex: 1;
+		min-width: 0;
+	}
+	/* Surprise me: quiet, mini, right-aligned, its star in the cheer accent (G-05 §3.3). */
+	.top :global(.surp) {
+		flex: none;
+		min-height: var(--enc-size-tap-min);
+		padding: 0 var(--enc-space-md);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.top :global(.surp svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-accent-cheer);
 	}
 	h2 {
 		margin: 0;
@@ -419,11 +475,17 @@
 	/* 320 and 130 %: the name folds away from the heading, as does the status line (G-05 §3). */
 	@media (width <= 22.5em) {
 		.nm,
-		.status {
+		.status,
+		.surp-word {
 			display: none;
 		}
 		h2 {
 			font-size: var(--enc-font-size-phone-title);
+		}
+		/* Surprise me goes icon-only, a tap-min square; its aria-label stays. */
+		.top :global(.surp) {
+			width: var(--enc-size-tap-min);
+			padding: 0;
 		}
 	}
 </style>

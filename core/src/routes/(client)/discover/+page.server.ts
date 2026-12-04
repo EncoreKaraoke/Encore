@@ -22,12 +22,17 @@ export const load: PageServerLoad = async ({ fetch, locals, parent }) => {
 	};
 	// shortcut: no `?phase=` yet, so the lead crate is the server's default until a phase change refetches it (D-09).
 	const lists = heldUnlessFixture(locals, async (): Promise<DiscoverLists> => {
-		const [shelves, crates, playlists] = await Promise.all([
+		const [shelves, crates, playlists, surprise] = await Promise.all([
 			get<Shelf[]>('/api/room/shelves'),
 			get<CrateSummary[]>('/api/room/crates'),
-			get<PlaylistSummary[]>('/api/me/playlists')
+			get<PlaylistSummary[]>('/api/me/playlists'),
+			// G-11: Surprise me hides on D-36's 404 (fewer than 3 qualify); any other answer keeps it.
+			fetch('/api/room/surprise').then(
+				(r) => r.status !== 404,
+				() => true
+			)
 		]);
-		return { shelves, crates, playlists };
+		return { shelves, crates, playlists, surprise };
 	});
 	return { lists };
 };
