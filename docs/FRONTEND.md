@@ -3191,8 +3191,8 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
   computes a text-shadow (TV-70).
 - **`notices/HostChip`** (TVS-19): nothing with no host; the house, avatar, name and "is host", a padlock when any
   control is locked, and with `sayLocks` the locks in words ("Skip, Line locked", or "Everything is locked").
-- shortcut: the arriving and catching flickers are the `glow-flicker` extra's; NeonWord's halo and hum wait for the
-  glow atlas (ENC-TVF-012), so they are data attributes and request no image yet.
+- shortcut: the arriving and catching flickers are the `glow-flicker` extra's; NeonWord's halo is a gradient on
+  `::before`, whose opacity `hum` breathes, until the glow atlas's sprite lands (ENC-TVF-012), so it requests no image.
 
 ### The measured fit (ENC-TVF-005)
 
@@ -3201,9 +3201,10 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
 - **`fitRow` / `fitCol`** show every item that fits and hide whole items from the oldest end, at least one and never
   the `keep` (the host chip, last), writing "+ n more" into `more`. Text is never shrunk. A pass reads every size
   first and writes after, so it forces no layout between them. A hidden item keeps the size it was last shown at.
-- **Once per change (TVS-15):** `watchFit(row, pass)` runs `pass` on the next frame through `frame.ts` (`once`), and
-  again when the row's parent resizes, the visual viewport resizes (font scale) or the faces load; membership and
-  name changes call its `refit`. Nothing runs while nothing changes.
+- **Once per change (TVS-15):** `watchFit(row, pass)` runs `pass` once just after the next frame (`frame.ts`
+  `once`, then a 0 ms timeout, so its reads never force a layout inside rAF), and again when the row's parent
+  resizes, the root font size or the visual viewport moves (font scale) or the faces load; membership and name
+  changes call its `refit`. Nothing runs while nothing changes. The parent must be sized by the frame, not by the row.
 - **Text measured once (TVS-15a):** `textWidth(text, font)` measures on one offscreen canvas and keeps up to 500
   widths. `clearMeasured()` (faces, font scale) also marks element sizes stale, so the next pass shows and measures
   the hidden items again: one layout then, never on an ordinary pass.
@@ -3234,6 +3235,25 @@ The rules are pure, in `src/lib/tv/notices/queue.ts`, and the screens read them 
 - **In the gallery:** `TV-notices` shows each form. `tests/component/tv-notices.spec.ts` checks them, the expiry and
   the budget; `specs/tv-perf/notices.perf.ts` runs the throttled trace at both CPU rates.
 - shortcut: no screen mounts `RoomNotice` or draws a band yet; each T- screen's task and T-06 (ENC-TVS-606) use them.
+
+### T-01 Attract (ENC-TVL-601)
+
+`src/lib/tv/screens/T01Attract.svelte` on `/tv?ui=next` for scenes `attract` and `waiting`; its states and words are
+`screens/attract.ts`, pure.
+
+- **Layout:** the 288 px QR plate (a frame box, `min(18rem, 30vw)`) and the copy column 48 px apart, centred in the
+  safe frame; the host chip in its bottom-right corner, with the column kept clear of it.
+- **States:** the box starting (`waiting`) wins, then the room full, then a code change (the old code struck for 4 s),
+  then a newcomer ("Joined" and their chip for 2 s, restarted by the next). Both holds are timeouts started by a
+  change while T-01 is up, never by the first paint. The OPEN sign is lit and the hero's halo hums only while the
+  door is open (default, joined); otherwise the hero takes the dim cyan and the live row a spinner. AT-03,
+  self-ruled: the hum follows §4/§5, so it runs only while the door is open, not in every state as AT-03's text says.
+- **Fit (TVS-14):** `fitCol` on the column drops the live row, then the address, then the sign; the hero, the code,
+  the newcomer chip and the QR stay.
+- **Fixtures:** `?state=T-01` makes any moment the doors (not started, nothing on stage), so every state runs at every
+  crowd (`TV_SCREENS`); `T-01/joined` may repeat, one more newcomer each time.
+- **Notices:** a live room notice takes the live row's place (`RoomNotice`, row mode).
+- shortcut: the `glow-flicker` extra's flicker on the plate and chip comes with that extra (at base both simply show).
 
 ### The stage and its stacking order
 

@@ -79,6 +79,8 @@ export const STATES = {
 	waking: 'waking',
 	/** S-10: any `(client)` page with Can't make songs open over it; the layout opens it on load (with `maker=off`). */
 	cantmake: 'cantmake',
+	/** T-01 at any moment: the party not started and nothing on stage, so the TV shows Attract (T-01 §2's crowds). */
+	'T-01': 'T-01',
 	/** T-01 (#2587): a newcomer just in; the box still starting; a new code with the old one struck; the room at its cap. */
 	'T-01/joined': 'T-01/joined',
 	'T-01/waiting': 'T-01/waiting',

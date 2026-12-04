@@ -111,6 +111,35 @@ export const t = {
 		// R8 allowlist: the one TV string that names the app (T-09).
 		phase: { peak: { word: 'Encore!' } },
 
+		// -- T-01 attract (T-01 section 9); the overlay words are tv.qr's --
+		t01: {
+			hero: 'Scan to sing',
+			waiting: {
+				hero: 'Almost ready',
+				address: <A>(addr: A) => ['In a moment, go to ', addr, ' and enter'] as const,
+				live: 'Starting up. Scan in a moment.'
+			},
+			expired: {
+				hero: 'New code coming',
+				address: <A>(addr: A) => ['Soon: go to ', addr, ' and enter'] as const,
+				live: 'Getting a fresh one. Phones already in stay in.'
+			},
+			full: {
+				hero: 'The party is full',
+				address: <A>(addr: A) => ['When a spot opens, go to ', addr, ' and enter'] as const,
+				live: (cap: number) => `${cap} phones are in. A spot opens when someone leaves.`
+			},
+			address: <A>(addr: A) => ['Or go to ', addr, ' and enter'] as const,
+			live: {
+				none: 'Be the first in.',
+				one: (a: string) => `${a} is setting up. Be the first in.`,
+				singing: (n: number, who: string, duet: boolean) =>
+					`${n} people are here - ${who} ${duet ? 'are' : 'is'} singing`,
+				first: (n: number, who: string) => `${n} people are here - ${who} sings first`,
+				pick: (n: number) => `${n} people are here - pick a song on your phone`
+			}
+		},
+
 		// -- T-02 lobby keys other screens read --
 		t02: {
 			joinAt: (addr: string) => `Join at ${addr}`,

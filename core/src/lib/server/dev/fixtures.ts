@@ -189,6 +189,10 @@ export const ROTATED_CODE = 'FERN17';
 /** T-01's states (#2587), each the room or the TV facts that make it. */
 function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STATES], nowMs: number): void {
 	const s = room.snapshot;
+	if (name === 'T-01') {
+		s.room.started = false;
+		s.now = null;
+	}
 	if (name === 'T-01/joined') addNewcomer(s, nowMs);
 	if (name === 'T-01/waiting') room.tv.boxReady = false;
 	if (name === 'T-01/expired') {

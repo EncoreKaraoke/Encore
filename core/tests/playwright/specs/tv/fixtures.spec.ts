@@ -3,7 +3,7 @@
 import { test, expect } from '../../world/flow-room';
 
 const scene = (html: string) => /data-scene="([^"]+)"/.exec(html)?.[1];
-const code = (html: string) => /data-tv-code[^>]*>([^<]+)</.exec(html)?.[1];
+const code = (html: string) => /data-tv-code="([^"]+)"/.exec(html)?.[1];
 
 test('#2587: /tv?ui=next&at= paints the fixture TvSnapshot first, its state included', async ({ world }) => {
 	const page = async (q: string) => (await fetch(`${world.baseURL}/tv?ui=next&at=doors${q}`)).text();
@@ -25,7 +25,7 @@ test('#2587: a fixture load reaches an open new TV as its TvSnapshot', async ({ 
 	await expect(root).toHaveAttribute('data-scene', 'waiting');
 	await room.load('doors', 'T-01/expired');
 	await expect(root).toHaveAttribute('data-scene', 'attract');
-	await expect(tv.page.locator('[data-tv-code]')).toHaveText('FERN17');
+	await expect(tv.page.locator('[data-tv-code]')).toHaveAttribute('data-tv-code', 'FERN17');
 	await room.load('theo');
 	await expect(root).toHaveAttribute('data-scene', /^(lobby|intro|singing|making)$/);
 });
