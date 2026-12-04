@@ -3110,6 +3110,26 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
 - shortcut: the arriving and catching flickers are the `glow-flicker` extra's; NeonWord's halo and hum wait for the
   glow atlas (ENC-TVF-012), so they are data attributes and request no image yet.
 
+### The TV's audio clock (TVF-004)
+
+`createClock()` (`src/lib/tv/clock.ts`) is the new TV's one AudioContext and the song clock (04 §5). The page makes
+one and keeps it. It keeps `playhead-sync`'s jump rule, `audio-latency`'s hint and delay, and `wake-lock` behind one
+module, and it is unit-tested against a fake context, lock and timer (`clock.test.ts`).
+
+- **One context (TV-32):** made on the first song (or T-07's tap) with `latencyHint: 'playback'`, unless
+  `?audioLatency=` asks for another. It is resumed when suspended and never remade per song; only a context someone
+  closed is made again, and a song playing then carries its position over to the new one. UI sounds play through
+  `context()` (TV-35).
+- **The clock (TV-33):** `songSec()` is what the room hears: the song's position at `play(fromSec)` or `sync()`, plus
+  the context's raw `currentTime` since then, less `outputLatency` and `baseLatency` (a missing one counts as 0). It
+  holds at `fromSec` until the room hears the start, then stays that delay behind the context. `pause()` holds it and
+  `play()` goes on from there. `sync(reported)` moves it only on a real jump or a restart to 0 (`seekPlan`).
+- **The key (TV-34):** `setKey()` changes what the screen shows at once; the audio graph follows on its own.
+- **Wake lock (TV-45):** held while a song plays, released a minute into a pause (`PAUSE_RELEASE_MS`) and at once by
+  `stop()`. A hidden page loses it, and `keepScreenAwake` takes it again when visible while still held.
+- shortcut: nothing reads it yet. The new TV's player and lyrics (T-04) read `songSec()` instead of an `<audio>`
+  element's `currentTime` when they land; until then the old TV keeps its own contexts (`chime.ts`, `pitch-shift.ts`).
+
 ### The measured fit (ENC-TVF-005)
 
 `src/lib/tv/fit.ts` (TV-10, SHARED §5); the gallery's `TV-fit` section shows a Who's here row of 20.
