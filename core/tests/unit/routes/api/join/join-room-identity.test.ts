@@ -62,7 +62,9 @@ function cookieJar(initial: Record<string, string> = {}) {
 
 let n = 0;
 const opId = () => `op-${++n}`;
-function post(body: unknown, jar = cookieJar().jar, address = '10.1.0.1') {
+/** One join, from its own address unless one is named: the per-address limit has its own test (rate-limit.test.ts).
+ *  A replay test names the address, since a replay is bound to its caller's. */
+function post(body: unknown, jar = cookieJar().jar, address = `10.1.0.${++n}`) {
 	const url = new URL('http://x/api/join');
 	const request = new Request(url, {
 		method: 'POST',
@@ -71,6 +73,7 @@ function post(body: unknown, jar = cookieJar().jar, address = '10.1.0.1') {
 	});
 	return POST({ request, cookies: jar, url, getClientAddress: () => address } as never);
 }
+const MAYA = '10.1.1.1';
 const ok = async (r: Response) => ((await r.json()) as { data: JoinResult }).data;
 const err = async (r: Response) => (await r.json()) as ApiError;
 
@@ -92,26 +95,38 @@ test('a first-time join lands in the room its code names, returns `me`, and sets
 test('a repeat of the same opId within 10 min returns the same result and makes no second singer (D-20)', async () => {
 	const { app, active } = installApp();
 	const id = opId();
-	const first = await ok(await post({ code: active.code, opId: id, name: 'Maya', slot: 1 }));
-	const again = await post({ code: active.code, opId: id, name: 'Maya', slot: 1 });
+	const first = await ok(await post({ code: active.code, opId: id, name: 'Maya', slot: 1 }, undefined, MAYA));
+	const again = await post({ code: active.code, opId: id, name: 'Maya', slot: 1 }, undefined, MAYA);
 	expect(again.status).toBe(200);
 	expect(await ok(again)).toEqual(first);
+	expect(app.singers.listPublic(active.id)).toHaveLength(1);
+});
+
+test('a retry whose Set-Cookie landed but whose body was lost already holds the token: it gets the first answer', async () => {
+	const { app, active } = installApp();
+	const { jar, set } = cookieJar();
+	const first = await ok(await post({ code: active.code, opId: 'lost-body', name: 'Maya', slot: 1 }, jar, MAYA));
+	// The jar now carries the new encore_singer, so the request no longer hashes as the first one did.
+	const again = await post({ code: active.code, opId: 'lost-body', name: 'Maya', slot: 1 }, jar, MAYA);
+	expect(again.status).toBe(200);
+	expect(await ok(again)).toEqual(first);
+	expect(app.singers.bySessionToken(set[SESSION_COOKIE])?.id).toBe(first.me.singerId);
 	expect(app.singers.listPublic(active.id)).toHaveLength(1);
 });
 
 test("a known opId is no credential: another phone, body or address replaying it never gets the first phone's token", async () => {
 	const { app, active } = installApp();
 	const a = cookieJar();
-	await post({ code: active.code, opId: 'shared-op', name: 'Maya', slot: 1 }, a.jar);
+	await post({ code: active.code, opId: 'shared-op', name: 'Maya', slot: 1 }, a.jar, MAYA);
 	const mayaToken = a.set[SESSION_COOKIE];
-	// Phone B, no cookies, claims a returning join: no proof, so 401 and no cookie.
+	// Phone B on the same address, no cookies, claims a returning join: no proof, so 401 and no cookie.
 	const b = cookieJar();
-	const fromB = await post({ code: active.code, opId: 'shared-op', returning: true }, b.jar);
+	const fromB = await post({ code: active.code, opId: 'shared-op', returning: true }, b.jar, MAYA);
 	expect(fromB.status).toBe(401);
 	expect(b.set[SESSION_COOKIE]).toBeUndefined();
-	// Phone C, another name: a fresh join of its own.
+	// Phone C on the same address, another name: a fresh join of its own.
 	const c = cookieJar();
-	const fromC = await post({ code: active.code, opId: 'shared-op', name: 'Eve', slot: 2 }, c.jar);
+	const fromC = await post({ code: active.code, opId: 'shared-op', name: 'Eve', slot: 2 }, c.jar, MAYA);
 	expect(fromC.status).toBe(200);
 	expect(c.set[SESSION_COOKIE]).not.toBe(mayaToken);
 	expect((await ok(fromC)).me.name).toBe('Eve');
@@ -122,7 +137,7 @@ test("a known opId is no credential: another phone, body or address replaying it
 	expect(d.set[SESSION_COOKIE]).toBeUndefined();
 	// Maya's own retry still gets her first answer.
 	const retry = cookieJar();
-	await post({ code: active.code, opId: 'shared-op', name: 'Maya', slot: 1 }, retry.jar);
+	await post({ code: active.code, opId: 'shared-op', name: 'Maya', slot: 1 }, retry.jar, MAYA);
 	expect(retry.set[SESSION_COOKIE]).toBe(mayaToken);
 	expect(app.singers.listPublic(active.id).map((s) => s.displayName)).toEqual(['Maya', 'Eve']);
 });

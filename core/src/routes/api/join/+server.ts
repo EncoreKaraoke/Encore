@@ -1,21 +1,28 @@
 // D-33: POST /api/join (G-01 "I'm in", G-03 "Start singing", G-04 after login, S-11 Try again). `JoinRequest` ->
 // `ApiOk<JoinResult>`, and sets `encore_singer`. `returning: true` is proved by this phone's cookies only (R1).
-// Idempotent by `opId` for 10 min (D-20). See docs/SERVER.md#joining.
-// shortcut: the per-address rate limit is ENC-API-150 (#2257).
+// Idempotent by `opId` for 10 min (D-20). Rate-limited per address, before the body is read (DL-BLD-35).
+// See docs/SERVER.md#joining.
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { parseJoinRequest } from '$lib/contract/join';
-import { join } from '$lib/server/singers/join-request';
+import { join, joinRateLimit } from '$lib/server/singers/join-request';
 import { setSessionCookie } from '$lib/server/singers/session-cookie';
 import { requireJsonType } from '$lib/server/http/json-body';
 import type { ApiError } from '$lib/contract';
 
 export const POST: RequestHandler = async ({ request, cookies, url, getClientAddress }) => {
 	requireJsonType(request);
+	const app = getApp();
+	const limited = joinRateLimit(app, getClientAddress(), request);
+	if (limited)
+		return json({ ok: false, code: 'rate_limited', retryable: true } satisfies ApiError, {
+			status: 429,
+			headers: { 'retry-after': String(limited.retryAfter) }
+		});
 	const body = parseJoinRequest(await request.json().catch(() => null));
 	if (!body) return json({ ok: false, code: 'bad_request', retryable: false } satisfies ApiError, { status: 400 });
-	const r = join(getApp(), body, cookies, { request, url }, getClientAddress());
+	const r = join(app, body, cookies, { request, url }, getClientAddress());
 	if (!r.ok) {
 		const retryable = r.code === 'room_full';
 		const error: ApiError = { ok: false, code: r.code, retryable, ...(r.detail && { detail: r.detail }) };
