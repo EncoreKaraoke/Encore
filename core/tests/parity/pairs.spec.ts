@@ -1,8 +1,8 @@
 // ENC-FND-007: every pair in pairs.ts, prototype side (QA-04, QA-05) and app side once its new screen exists.
 import { test as base, expect, type Page } from '@playwright/test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { startCore, type Core } from '../playwright/world/core';
 import {
 	APP_TV_VIEWPORT,
@@ -16,6 +16,7 @@ import {
 } from './harness';
 import { PAIRS } from './pairs';
 import { attachSemantic, attachShots, labelPair } from './report/attach';
+import { matchShot } from './match';
 
 const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 
@@ -85,12 +86,8 @@ for (const pair of PAIRS) {
 			if (pair.mode === 'visual') {
 				// The prototype's screenshot, taken in this run, is the expected file (QA-04).
 				const base = `${pair.screen}-${pair.name.replace(/\W+/g, '-')}-${vp}`;
-				const match = (name: string, expected: Buffer, actual: Buffer, maxDiffPixelRatio: number) => {
-					const path = info.snapshotPath(name);
-					mkdirSync(dirname(path), { recursive: true });
-					writeFileSync(path, expected);
-					expect(actual).toMatchSnapshot(name, { maxDiffPixelRatio, threshold: 0.1 });
-				};
+				const match = (name: string, expected: Buffer, actual: Buffer, max: number) =>
+					matchShot(info, name, expected, actual, max);
 				const mask = (pair.mask ?? []).map((s) => page.locator(s));
 				const [protoShot, appShot] = [await proto.screenshot(), await page.screenshot({ mask })];
 				await attachShots(info, protoShot, appShot);
