@@ -150,6 +150,8 @@ export interface EndedState {
 
 export interface RoomView {
 	id: string;
+	/** D-20: this night's `nights.id`, new every night (a box keeps one `id` for good). The ops queue scopes by it. */
+	nightId: string;
 	code: string;
 	name: string;
 	phase: Phase;

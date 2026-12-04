@@ -67,6 +67,9 @@ export class NightLog {
 	#tally = new Map<string, TurnCounts>();
 	/** `finishedBy`, read once per singer: every snapshot of every socket asks. */
 	#finished = new Map<string, number>();
+	/** Per room, the id its next night takes when that night's first turn is recorded (`nightOf`).
+	 *  shortcut: in memory, so a restart before that turn ends mints another; persist it if that ever matters. */
+	#next = new Map<string, string>();
 
 	constructor(db: DB) {
 		this.#db = db;
@@ -118,7 +121,9 @@ export class NightLog {
 					.where(eq(nights.id, nightId))
 					.run();
 			} else {
-				nightId = ulid(turn.startedAt);
+				// The id the snapshot already named for this night, if it named one (`nightOf`).
+				nightId = this.#next.get(turn.roomId) ?? ulid(turn.startedAt);
+				this.#next.delete(turn.roomId);
 				tx.insert(nights)
 					.values({ id: nightId, roomId: turn.roomId, startedAt: turn.startedAt, endedAt: turn.endedAt })
 					.run();
@@ -305,6 +310,16 @@ export class NightLog {
 			.limit(1)
 			.all()[0];
 		return last && now - last.endedAt < NIGHT_GAP_MS ? last.id : null;
+	}
+
+	/** D-20 `RoomView.nightId`: the night still going, else the id the next one will take, so a night has one id from
+	 *  its first snapshot on and every night a new one. It is `nights.id` (D-39's `EndedView.nightId`). */
+	nightOf(roomId: string, now: number): string {
+		const current = this.currentNight(roomId, now);
+		if (current) return current;
+		let next = this.#next.get(roomId);
+		if (!next) this.#next.set(roomId, (next = ulid(now)));
+		return next;
 	}
 
 	/** DL-BLD-59: finished, or skipped (End song included) after SUNG_MIN_PLAY_MS. A failed turn never counts.

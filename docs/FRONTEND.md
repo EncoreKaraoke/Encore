@@ -2295,8 +2295,8 @@ frame's size, with toggles.
 - **Offline** (AR-23, AR-23c): only your own ops are kept: your Add, removing your own pick, and your playlist edits
   (`write(method, path, body)`, sent with `Idempotency-Key: <opId>`). They go in `localStorage` (`enc-ops`) with
   "Saved on this phone. Changes wait until you're back." Anything else returns null, since its control is disabled
-  offline. Each op is kept with the room it was made in, and ops from another room are dropped unsent, so an Add left
-  from an earlier night never lands in the next one.
+  offline. Each op is kept with the night it was made on (`room.nightId`, D-20; a box keeps one room id for good),
+  and ops from another night are dropped unsent, so an Add left from an earlier night never lands in the next one.
 - **Replay:** after the reconnect's snapshot (`PartyClient`'s `onSnapshot`), one pass at a time, one op at a time, in
   order, each with its original `opId`, which the server dedupes; a snapshot during a pass starts no second one. A
   network failure stops the pass and keeps the rest for the next snapshot. A refused replay is dropped with its own
