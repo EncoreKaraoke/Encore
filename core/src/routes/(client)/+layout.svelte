@@ -37,6 +37,12 @@
 	$effect(() => {
 		if (reportId) void reportSheet.load();
 	});
+	// G-14: New playlist or Rename, a sheet on the page's own URL, loaded the first time it opens (AR-08).
+	const nameSheet = lazySheet('playlist-name', () => import('$lib/client/playlists/PlaylistNameSheet.svelte'));
+	const naming = $derived(page.state.sheet === 'playlist-name');
+	$effect(() => {
+		if (naming) void nameSheet.load();
+	});
 
 	// S-10: a full page over this one, a shallow state of its URL (AR-33), loaded the first time it opens (AR-08).
 	// D-32's `?state=cantmake` opens it on load. shortcut: the line's "Held" link pushes it once G-20 builds The line.
@@ -123,6 +129,9 @@
 	{/if}
 	{#if reportSheet.component && reportId}
 		{#key reportId}<reportSheet.component id={reportId} onclose={closeOverlay} />{/key}
+	{/if}
+	{#if nameSheet.component && naming}
+		<nameSheet.component id={page.state.playlist} onclose={closeOverlay} />
 	{/if}
 </EncShell>
 

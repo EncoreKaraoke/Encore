@@ -1,0 +1,216 @@
+<!-- G-14 New or rename playlist (D-08): a sheet on the page's own URL. Name it (four ideas fill the field), then Create
+  playlist, which opens the new list in the sheet's place, or Save name for a rename. An empty name is the error plate;
+  a failed save keeps the sheet and the name. The draft of a new one is kept for the session. Never locked: the list
+  is yours.
+  shortcut: offline, Save name waits like Create rather than queueing (AR-23c's rename queue comes with the shared
+  own-edit queue); song mode (`/save/[mediaId]`) comes with G-15 (#2016); tablet and wide are phase 5. -->
+<script lang="ts" module>
+	/** The new playlist's draft, kept while the phone keeps this page (§6: closing keeps it). */
+	let draft = '';
+</script>
+
+<script lang="ts">
+	import { tick } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
+	import type { ApiError, ApiOk, Playlist, PlaylistSummary } from '$lib/contract';
+	import { Button } from '$lib/components/ui/button';
+	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
+	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import IdeaChips from './IdeaChips.svelte';
+	import { NAME_MAX, nameOf } from './name';
+
+	/** `id`: the list to rename; none for a new one. */
+	let { id, onclose }: { id?: string; onclose: () => void } = $props();
+	const n = t.playlist.name;
+	// The layout mounts the sheet afresh for each opening, so its list never changes while it is open.
+	// svelte-ignore state_referenced_locally
+	const listId = id;
+	const renaming = !!listId;
+
+	let name = $state(renaming ? '' : draft);
+	let empty = $state(false);
+	let saving = $state(false);
+	let field = $state<HTMLInputElement | null>(null);
+	const online = $derived(party.connection === 'online');
+
+	// Rename starts from the list's current name.
+	if (listId)
+		void fetch(`/api/me/playlists/${encodeURIComponent(listId)}`)
+			.then((r) => r.json() as Promise<ApiOk<Playlist> | ApiError>)
+			.then((b) => {
+				if (b.ok && !name) name = b.data.name;
+			})
+			.catch(() => {});
+
+	$effect(() => {
+		if (!renaming) draft = name;
+	});
+
+	function pick(idea: string): void {
+		name = idea;
+		empty = false;
+		field?.focus();
+	}
+
+	async function submit(): Promise<void> {
+		if (saving) return;
+		const sent = nameOf(name);
+		if (!sent) {
+			empty = true;
+			await tick();
+			field?.focus();
+			return;
+		}
+		saving = true;
+		try {
+			const res = await fetch(listId ? `/api/me/playlists/${encodeURIComponent(listId)}` : '/api/me/playlists', {
+				method: listId ? 'PATCH' : 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ name: sent })
+			});
+			const body = (await res.json()) as ApiOk<PlaylistSummary> | ApiError;
+			if (!body.ok) {
+				// Deleted on another phone: close, and the page shows its gone state.
+				if (renaming && body.code === 'not_found') return onclose();
+				toast.fail(body.code === 'rate_limited' ? t.errors.rate_limited : t.state.couldntSave);
+				return;
+			}
+			if (renaming) {
+				toast.info(t.playlist.toast.renamed(body.data.name), { icon: Check });
+				onclose();
+			} else {
+				draft = '';
+				toast.info(t.playlist.toast.made(body.data.name), { icon: Heart });
+				// In the sheet's place, so Back goes to the page under it, never to the sheet (AT-03): the sheet's shallow
+				// entry is taken back first, then the list is a real navigation from that page. (A `replaceState` goto over
+				// the shallow entry left SvelteKit showing the list when Back popped it.)
+				const closed = new Promise<void>((done) => addEventListener('popstate', () => done(), { once: true }));
+				onclose();
+				await closed;
+				await goto(resolve('/(client)/playlists/[id]', { id: body.data.id }));
+			}
+		} catch {
+			toast.fail(t.state.couldntSave);
+		} finally {
+			saving = false;
+		}
+	}
+</script>
+
+<ResponsiveSheet
+	open={true}
+	title={renaming ? n.titleRename : n.titleNew}
+	size="auto"
+	data-ui="enc"
+	data-screen="G-14"
+	data-region="sheet"
+	onclose={onclose}
+>
+	<form
+		id="plname-form"
+		class="form"
+		novalidate
+		onsubmit={(e) => {
+			e.preventDefault();
+			void submit();
+		}}
+	>
+		<div class="field">
+			<label for="plname">{n.label}</label>
+			<input
+				id="plname"
+				bind:this={field}
+				bind:value={name}
+				maxlength={NAME_MAX}
+				autocomplete="off"
+				enterkeyhint="done"
+				placeholder={n.placeholder}
+				aria-invalid={empty || undefined}
+				aria-describedby={empty ? 'plErr' : 'plHelp'}
+				readonly={saving}
+				oninput={() => (empty = false)}
+			/>
+			{#if empty}
+				<Alert variant="error" role="alert" id="plErr" data-plate="error"
+					><AlertIcon aria-hidden="true" />
+					<AlertTitle>{n.errTitle}</AlertTitle>
+					<AlertDescription>{n.errBody}</AlertDescription>
+				</Alert>
+			{:else}
+				<p id="plHelp" class="help">{n.help}</p>
+			{/if}
+		</div>
+		{#if !renaming}
+			<div class="field">
+				<span class="ctlab">{n.ideas}</span>
+				<IdeaChips ideas={n.ideaChips} onpick={pick} />
+			</div>
+		{/if}
+	</form>
+	{#snippet footer()}
+		<Button
+			type="submit"
+			form="plname-form"
+			variant="primary"
+			size="action"
+			block
+			loading={saving}
+			loadingLabel={n.saving}
+			disabled={!online || saving}
+			disabledReason={online ? undefined : t.state.conn.wait}
+			><Check aria-hidden="true" />{renaming ? n.saveName : n.create}</Button
+		>
+	{/snippet}
+</ResponsiveSheet>
+
+<style>
+	.form {
+		display: grid;
+		gap: var(--enc-space-base);
+	}
+	.field {
+		display: grid;
+		gap: var(--enc-space-xs);
+	}
+	label,
+	.ctlab {
+		font-weight: var(--enc-font-weight-bold);
+		color: var(--enc-color-text-primary);
+	}
+	/* §3: 56 high, 24 px semibold (≥ 16 px, so iOS doesn't zoom), the focus edge and halo; invalid, the error edge. */
+	input {
+		box-sizing: border-box;
+		width: 100%;
+		min-height: var(--enc-size-action);
+		padding-inline: var(--enc-space-base);
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+		color: var(--enc-color-text-primary);
+		font: inherit;
+		font-weight: var(--enc-font-weight-semibold);
+		font-size: var(--enc-font-size-phone-title);
+	}
+	input::placeholder {
+		color: var(--enc-color-text-secondary);
+	}
+	input:focus-visible {
+		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus-halo);
+		border-color: var(--enc-color-accent-focus);
+	}
+	input[aria-invalid='true'] {
+		border-color: var(--enc-color-status-error-fg);
+	}
+	.help {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+</style>

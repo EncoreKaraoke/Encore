@@ -2,7 +2,7 @@
   playlist, then a line saying whether they last (kept with your account, or tonight only) with Keep them for next
   time when they don't. Loading shows S-04's rows; a failed read is one line and Try again, or the lists saved on
   this phone. Offline, New playlist waits (a list needs a server id, AR-23c). The lists are yours, never locked.
-  shortcut: New playlist opens G-14's sheet once #2015 builds it; Keep them goes to `/you` until G-31's
+  New playlist opens G-14's sheet. shortcut: Keep them goes to `/you` until G-31's
   `/you/account`; the tablet and wide layouts are phase 5. -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
@@ -16,6 +16,7 @@
 	import PlaylistLine from './PlaylistLine.svelte';
 	import { playlists } from './playlists.svelte';
 	import { ownerOf } from './cache';
+	import { openPlaylistName } from '$lib/client/shell/history.svelte';
 
 	const p = t.playlist.list;
 	const online = $derived(party.connection === 'online');
@@ -41,8 +42,8 @@
 		wasOnline = now;
 	});
 
-	// shortcut: G-14's sheet (#2015) is what New playlist opens; until then it does nothing.
-	const newPlaylist = () => {};
+	// G-14's sheet, on this page's own URL.
+	const newPlaylist = () => openPlaylistName();
 </script>
 
 <main data-ui="enc" data-screen="G-12" class="g12">

@@ -15,6 +15,8 @@ declare global {
 			sheet?: string;
 			/** G-10: the song whose sheet is open (`sheet: 'song'`), its `mediaId`. */
 			song?: string;
+			/** G-14: the playlist being renamed (`sheet: 'playlist-name'`); absent for a new one. */
+			playlist?: string;
 			/** The drawer is open at this part (01 §6.2, AR-33): a shallow `/now` or `/line` entry. */
 			drawer?: 'song' | 'line';
 			/** The drawer came from a cold load of `/now` or `/line` (G-18 AT-04): nothing of the app's under it to go back to. */

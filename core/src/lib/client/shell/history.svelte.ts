@@ -17,6 +17,11 @@ export const finishMoment = (url: string): Promise<void> => goto(url, { replaceS
 /** AR-32: a sheet over this page; `path` is its own URL, or '' for one with none. Back closes it. */
 export const openSheet = (path: string, sheet: string): void => pushState(path, { sheet });
 
+/** G-14: New playlist, or Rename for list `id`, a sheet on this page's own URL. Back closes it; a cold load never
+ *  reopens it. */
+export const openPlaylistName = (id?: string): void =>
+	pushState('', { sheet: 'playlist-name', ...(id ? { playlist: id } : {}) });
+
 /** AR-32: a sheet that takes the open sheet's place (G-10 → Report), so Done or Back returns to the page beneath. It
  *  keeps the song it is about, and a cold load's mark. */
 export const swapSheet = (path: string, sheet: string, song?: string): void =>
