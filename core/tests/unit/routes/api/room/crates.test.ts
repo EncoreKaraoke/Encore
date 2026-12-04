@@ -278,7 +278,7 @@ function roomView(app: App) {
 		roomId: app.activeRoomId,
 		code: 'ABC123',
 		viewer: undefined,
-		tvOnline: false,
+		tvStatus: 'none',
 		now: app.now(),
 		cheers: EMPTY_CHEERS,
 		featuredCrateId: featuredId(app)

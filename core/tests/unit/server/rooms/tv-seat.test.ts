@@ -6,6 +6,7 @@ import {
 	TV_SEAT_GRACE_MS,
 	TV_SEAT_SLOW_BOOT_MS,
 	TV_SCREENS_KEPT,
+	TV_RECONNECTING_MS,
 	readTvCookie,
 	readTvScreen,
 	tvIdOf,
@@ -52,6 +53,21 @@ function world(persisted: string | null = null, early = 0) {
 		mine: (key: number) => seats.holds(ROOM, key)
 	};
 }
+
+test('ENC-API-061 (D-21): phones read reconnecting once the TV has been gone over 5 s, none with no seat', () => {
+	const w = world();
+	expect(w.seats.status(ROOM)).toBe('none');
+	w.seats.connect(ROOM, 1, 'tvA');
+	expect(w.seats.status(ROOM)).toBe('ok');
+	w.advance(ON_A_WHILE);
+	w.seats.disconnect(ROOM, 1);
+	w.advance(TV_RECONNECTING_MS);
+	expect(w.seats.status(ROOM), 'a reload inside the window').toBe('ok');
+	w.advance(1_000);
+	expect(w.seats.status(ROOM), 'dropped 6 s').toBe('reconnecting');
+	w.seats.connect(ROOM, 2, 'tvA');
+	expect(w.seats.status(ROOM)).toBe('ok');
+});
 
 test('the first screen takes a free seat; a second is a copy, and each is told', () => {
 	const w = world();

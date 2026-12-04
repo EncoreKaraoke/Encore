@@ -1,0 +1,102 @@
+// ENC-API-061 (03 D-21, TV-44): one TV screen's snapshot to the next as `tv.*` deltas, and the server-held notices a
+// reload shows again with their remaining time.
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { RoomSnapshot, TvDelta, TvSnapshot } from '$lib/contract/state';
+import { diffTv } from '$lib/server/tv/tv-diff';
+import { createTvNotices, TV_NOTICE_MS } from '$lib/server/tv/tv-notices';
+import { buildTvSnapshot, type TvFacts } from '$lib/server/tv/tv-snapshot';
+import { at } from '$test';
+
+const room = (moment: string): RoomSnapshot =>
+	JSON.parse(readFileSync(join(at('tests/fixtures/party'), `${moment}.json`), 'utf8')).snapshot as RoomSnapshot;
+const facts = (over: Partial<TvFacts> = {}): TvFacts => ({
+	now: Date.parse('2026-12-05T22:41:00Z'),
+	screen: { id: 'tv-1', role: 'main', status: 'ok' },
+	joinOrigin: 'http://192.168.1.20:3000',
+	typed: (o) => o,
+	stage: (songId) => ({ stemsUrl: `/media/${songId}.flac`, lyricsUrl: `/media/${songId}.json` }),
+	...over
+});
+const tv = (moment: string, over?: Partial<TvFacts>) => buildTvSnapshot(room(moment), facts(over));
+
+/** What a TV holds after applying `d` to `prev`, the way its store would. */
+function apply(prev: TvSnapshot, d: TvDelta[]): TvSnapshot {
+	const s = structuredClone(prev) as unknown as Record<string, unknown>;
+	for (const x of d) {
+		if (x.type === 'tv.patch') {
+			Object.assign(s, x.patch);
+			for (const k of x.drop ?? []) delete s[k];
+		} else if (x.type === 'tv.line') Object.assign(s, { line: x.line, nextUp: x.nextUp });
+		else if (x.type === 'tv.notice') s.notices = x.notices;
+		else {
+			const { type, ...rest } = x;
+			Object.assign(s, rest);
+			void type;
+		}
+	}
+	return s as unknown as TvSnapshot;
+}
+
+describe('diffTv (D-21)', () => {
+	test('the same screen moves no delta', () => {
+		expect(diffTv(tv('jo'), tv('jo'))).toEqual([]);
+	});
+
+	test('applying the deltas between any two moments gives the next screen', () => {
+		const moments = ['doors', 'arrive', 'theo', 'jo', 'duet', 'late', 'finale', 'packed'];
+		for (let i = 1; i < moments.length; i++) {
+			const prev = tv(moments[i - 1]!);
+			const next = tv(moments[i]!);
+			expect(apply(prev, diffTv(prev, next)), `${moments[i - 1]} -> ${moments[i]}`).toEqual(next);
+		}
+	});
+
+	test('tv.patch comes first, so the people a line names are there', () => {
+		const prev = tv('jo');
+		const next: TvSnapshot = {
+			...prev,
+			people: { ...prev.people, sNew: { firstName: 'Nia', slot: 3 } },
+			scene: prev.scene === 'lobby' ? 'attract' : 'lobby'
+		};
+		expect(diffTv(prev, next).map((x) => x.type)).toEqual(['tv.patch', 'tv.scene']);
+	});
+
+	test('the playhead alone moves no tv.now', () => {
+		const prev = tv('jo');
+		if (!prev.now) throw new Error('jo has someone singing');
+		const next = { ...prev, now: { ...prev.now, positionSec: prev.now.positionSec + 9, positionAt: 'later' } };
+		expect(diffTv(prev, next)).toEqual([]);
+	});
+});
+
+describe('server-held TV notices (D-21, R23)', () => {
+	test('a TV reload mid-notice shows the same notice with its remaining time', () => {
+		let now = Date.parse('2026-12-05T22:41:00Z');
+		const notices = createTvNotices(() => now);
+		notices.add({ key: 'notice.host', by: { singerId: 's1' }, at: new Date(now).toISOString() });
+		const first = tv('jo', { notices: notices.live() });
+		now += 2_000;
+		const reloaded = tv('jo', { notices: notices.live() });
+		expect(reloaded.notices).toEqual(first.notices);
+		const n = reloaded.notices[0]!;
+		expect(n.key).toBe('notice.host');
+		expect(Date.parse(n.expiresAt) - Date.parse(n.at)).toBe(TV_NOTICE_MS);
+		expect(Date.parse(n.expiresAt) - now, 'its remaining time').toBe(3_000);
+		now += 3_000;
+		expect(tv('jo', { notices: notices.live() }).notices).toEqual([]);
+	});
+
+	test('newest first, each with its own id', () => {
+		let now = 0;
+		const notices = createTvNotices(() => now);
+		notices.add({ key: 'notice.host', by: { singerId: 's1' }, at: '' });
+		now += 1_000;
+		notices.add({ key: 'notice.lock', by: { singerId: 's1' }, what: 'skip', at: '' });
+		const live = notices.live();
+		expect(live.map((n) => n.key)).toEqual(['notice.lock', 'notice.host']);
+		expect(new Set(live.map((n) => n.id)).size).toBe(2);
+		expect(live[0]!.what).toBe('skip');
+	});
+});

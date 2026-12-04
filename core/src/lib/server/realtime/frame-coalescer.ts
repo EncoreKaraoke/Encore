@@ -7,7 +7,14 @@ import type { Delta } from '../../contract/state';
 
 export const COALESCE_MS = 250;
 
-const IMMEDIATE: ReadonlySet<Delta['type']> = new Set(['playback', 'turn.you-up', 'room.removed-you', 'room.ended']);
+// `tv.now` is the TV channel's `playback` (D-21).
+const IMMEDIATE: ReadonlySet<Delta['type']> = new Set([
+	'playback',
+	'tv.now',
+	'turn.you-up',
+	'room.removed-you',
+	'room.ended'
+]);
 
 /** Deltas about the same row share a key, so the later one replaces the earlier within a window. */
 function keyOf(d: Delta): string {
@@ -30,6 +37,12 @@ function keyOf(d: Delta): string {
 function merge(prev: Delta | undefined, d: Delta): Delta {
 	if (prev?.type === 'room.patch' && d.type === 'room.patch') return { ...d, patch: { ...prev.patch, ...d.patch } };
 	if (prev?.type === 'me.patch' && d.type === 'me.patch') return { ...d, patch: { ...prev.patch, ...d.patch } };
+	if (prev?.type === 'tv.patch' && d.type === 'tv.patch') {
+		const patch = { ...prev.patch, ...d.patch };
+		for (const k of d.drop ?? []) delete patch[k];
+		const drop = [...new Set([...(prev.drop ?? []), ...(d.drop ?? [])])].filter((k) => !(k in d.patch));
+		return { type: 'tv.patch', patch, ...(drop.length ? { drop } : {}) };
+	}
 	return d;
 }
 

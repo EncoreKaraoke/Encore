@@ -36,7 +36,7 @@ const facts = (viewer: string | undefined, host: HostState | null): RoomFacts =>
 	roomId: 'r1',
 	code: 'ABC123',
 	viewer,
-	tvOnline: true,
+	tvStatus: 'ok',
 	now: T0,
 	cheers: EMPTY_CHEERS,
 	host

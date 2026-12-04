@@ -129,7 +129,7 @@ const facts = (viewer: string | undefined, now: number): RoomFacts => ({
 	roomId: 'r1',
 	code: 'ABC123',
 	viewer,
-	tvOnline: true,
+	tvStatus: 'ok',
 	now,
 	cheers: EMPTY_CHEERS
 });

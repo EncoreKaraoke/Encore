@@ -3,7 +3,7 @@
 
 import type { ServerWebSocket } from 'bun';
 import type { ServerEvent, TvShow } from '../../contract';
-import type { RoomSnapshot } from '../../contract/state';
+import type { RoomSnapshot, TvSnapshot } from '../../contract/state';
 import type { createFrameCoalescer } from '../realtime/frame-coalescer';
 import type { SnapshotPacer } from '../realtime/ring';
 
@@ -36,6 +36,8 @@ export type SocketData = {
 	pacer?: SnapshotPacer;
 	/** The room as this socket last had it: each broadcast is sent as the deltas from it. None before its snapshot. */
 	view?: RoomSnapshot;
+	/** A TV's screen as it last had it: its broadcasts are the `tv.*` deltas from this (D-21). */
+	tv?: TvSnapshot;
 	/** This socket's outgoing deltas, at most one frame per window (API-06); today's events ride along. */
 	frames?: ReturnType<typeof createFrameCoalescer<ServerEvent>>;
 };
