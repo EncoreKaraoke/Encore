@@ -2749,8 +2749,10 @@ scrim. The shell (`EncShell`) mounts it only while `shamePopup` (`shame.svelte.t
   - **A refused Add:** a `line.add` or `line.swap` rejected `song_banned`. The ops queue rolls the tick back and calls
     its sink's `banned` instead of any toast, an offline-queued Add included. The title comes from the op's
     `RunOptions.title`, else the store's copy of the song.
-  - **A settled search:** a search whose top row is banned calls `shamePopup.show` itself. `QueryShame` keeps that to
-    once per query.
+  - **A settled search:** G-06 Search opens it when a query settles (600 ms after the last key, Enter, or `?q=` on
+    arrival) on a banned top row (`topRow`: the first row drawn, ready, then online, then can't). `QueryShame` keeps
+    that to once per query; settling on another query and back reopens it. The banned row then leaves that query's
+    results, and `{n} found` drops by one.
   - **Not covered:** without a `banned` sink, the old phone, `song_banned` is the plain "Couldn't save" toast.
 - **Headline:**
   - **Built in:** `shame.builtin.headline` and the struck-through "BA BA BAA".
@@ -2759,16 +2761,17 @@ scrim. The shell (`EncShell`) mounts it only while `shamePopup` (`shame.svelte.t
     and tries again next time. The body is `shame.body`, with the title in `<i>`.
 - **Closing:**
   - **Pick something else:** runs the asker's `onPick`; a search clears `q` and focuses its field.
-  - **Fine..., Esc or a scrim tap:** close, and focus goes back to what had it when the popup opened, the Add.
+  - **Fine..., Esc or a scrim tap:** close, and focus goes back to what had it when the popup opened, the Add, or the
+    asker's `returnTo` (Search's field, which Enter blurs).
   - Focus opens on Pick something else and stays inside until then.
 - **Look:**
   - **Size and edge:** centred, at most 320 wide, a cheer-orange tube edge with its glow, a flat scrim.
   - **Motion:** a 360 ms flicker while it scales from 0.96; with reduced motion a plain fade.
 - **Wired:** the Adds of G-05 Discover, G-07 See all and the G-08 crate pass `title`, so a banned song's reject opens
-  the popup there (`tests/playwright/specs/probe/shame-crate.spec.ts`); the crate keeps listing the song.
-- shortcut: G-06 search and the G-10 sheet aren't built, so the gallery's ShamePopup section stands in for them
-  (`tests/component/shame.spec.ts`). The sheet passes `title` with its Add, and G-06 calls `QueryShame`, when each
-  ships.
+  the popup there (`tests/playwright/specs/probe/shame-crate.spec.ts`); the crate keeps listing the song. Search's
+  trigger is `tests/playwright/specs/probe/shame-search.spec.ts`.
+- shortcut: the G-10 sheet isn't built, so the gallery's ShamePopup section stands in for it
+  (`tests/component/shame.spec.ts`); the sheet passes `title` with its Add when it ships.
 
 ### Room is waking up (S-09)
 
