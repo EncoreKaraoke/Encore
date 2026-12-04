@@ -324,6 +324,16 @@ describe('client and admin overrides and states', () => {
 		expect(r.offline).toBe(true);
 	});
 
+	test('S-04: ?state=loading holds every load open and leaves the room as it is', () => {
+		const r = parseFixtureRequest('theo', 'loading', undefined);
+		expect(r.ok).toBe(true);
+		if (!r.ok) return;
+		const held = buildFixture(r.value, T);
+		expect(held.holdLoads).toBe(true);
+		expect(held.snapshot).toEqual(buildFixture(req({ at: 'theo' }), T).snapshot);
+		expect(buildFixture(req({ at: 'theo' }), T).holdLoads).toBe(false);
+	});
+
 	test('paused and idle', () => {
 		const paused = buildFixture(req({ at: 'theo', states: ['paused'] }), T).snapshot;
 		expect(paused.now).toMatchObject({ state: 'paused', pausedBy: { singerId: 'alex' } });

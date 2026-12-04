@@ -1,15 +1,18 @@
 <script lang="ts">
 	// S-04: still loading after 5 s says so, once, calmly; before that only the screen's loading words are read.
+	// Offline it never says so: the S-01 banner already says why (S-04 §5).
 	import { t } from '$lib/copy';
-	import Alert from '../icons/Alert.svelte';
+	import Clock from '../icons/Clock.svelte';
 
 	interface SlowLineProps {
 		label: string;
 		/** When loading began (ms, Date.now()). */
 		since: number;
+		/** The phone is not online (`party.connection !== 'online'`). */
+		offline?: boolean;
 	}
 
-	let { label, since }: SlowLineProps = $props();
+	let { label, since, offline = false }: SlowLineProps = $props();
 
 	const SLOW_MS = 5_000;
 	let slow = $state(false);
@@ -25,9 +28,9 @@
 	});
 </script>
 
-{#if slow}
+{#if slow && !offline}
 	<p class="slow" role="status">
-		<Alert aria-hidden="true" />
+		<Clock aria-hidden="true" />
 		<span><b>{t.state.slow.title}</b> {t.state.slow.body}</span>
 	</p>
 {:else}

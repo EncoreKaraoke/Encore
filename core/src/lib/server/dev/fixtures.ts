@@ -45,6 +45,9 @@ export interface FixtureRoom {
 	/** Cheer bursts per second the server generates for the run (TVS-40 `reactions=`). */
 	reactionsPerSec: number;
 	offline: boolean;
+	/** `?state=loading` (S-04): a page's streamed `load` never settles while this room is served.
+	 *  shortcut: no page streams its lists yet; the first one (G-05 Discover) reads this. */
+	holdLoads: boolean;
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; field: string };
@@ -111,9 +114,11 @@ function withLastSong(
 }
 
 export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
-	const room: FixtureRoom = { snapshot: readMoment(req.at), reactionsPerSec: 0, offline: false };
+	const room: FixtureRoom = { snapshot: readMoment(req.at), reactionsPerSec: 0, offline: false, holdLoads: false };
 	const s = room.snapshot;
 	for (const name of req.states) applyState(s, STATES[name], nowMs);
+	// Not a change to the room: party data is always there after the snapshot (S-04 §7), only HTTP lists wait.
+	if (req.states.some((n) => STATES[n] === 'loading')) room.holdLoads = true;
 	const o = req.overrides;
 	if (o.phase) s.room.phase = o.phase;
 	if (o.people) setPeople(s, Number(o.people));

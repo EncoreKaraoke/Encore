@@ -5,14 +5,15 @@
 	interface SkeletonGroupProps {
 		count?: number;
 		sub?: boolean;
-		label?: string;
+		/** The screen's loading words, read out once; null when a `Loading` around it reads them. */
+		label?: string | null;
 	}
 
 	let { count = 4, sub = true, label = t.state.loading.generic }: SkeletonGroupProps = $props();
 </script>
 
-<div class="group">
-	<p class="vh" role="status">{label}</p>
+<div class="group" data-skeleton="rows">
+	{#if label}<p class="vh" role="status">{label}</p>{/if}
 	<ul aria-hidden="true">
 		{#each { length: count }, i (i)}
 			<li>
@@ -34,10 +35,15 @@
 		padding: 0;
 		list-style: none;
 	}
+	/* The real C2 row's box, so nothing shifts when the songs land (S-04 §3). */
 	li {
 		display: flex;
 		align-items: center;
 		gap: var(--enc-space-sm);
+		min-height: calc(var(--enc-size-row) + var(--enc-space-2xs));
+		padding: var(--enc-space-xs);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-surface-base);
 	}
 	.lines {
 		flex: 1;

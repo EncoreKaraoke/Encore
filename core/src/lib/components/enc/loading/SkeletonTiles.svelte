@@ -4,14 +4,15 @@
 
 	interface SkeletonGroupProps {
 		count?: number;
-		label?: string;
+		/** The screen's loading words, read out once; null when a `Loading` around it reads them. */
+		label?: string | null;
 	}
 
 	let { count = 4, label = t.state.loading.generic }: SkeletonGroupProps = $props();
 </script>
 
-<div class="group">
-	<p class="vh" role="status">{label}</p>
+<div class="group" data-skeleton="tiles">
+	{#if label}<p class="vh" role="status">{label}</p>{/if}
 	<div class="grid" aria-hidden="true">
 		{#each { length: count }, i (i)}
 			<span class="sk sk-tile"></span>
