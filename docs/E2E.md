@@ -357,15 +357,18 @@ and the spec says so. A socket that connects after a load is sent the real room,
 ### Screen coverage
 
 `bun scripts/screen-coverage.mjs <report.json>...` (QA-17, 05 §4.6) reads Playwright JSON reports of the `parity`
-and `flow` projects (`PLAYWRIGHT_JSON_OUTPUT_NAME=<file> bun x playwright test --project=parity --reporter=json`).
-For each surface it prints how many of the 107 P0 + P1 screens have a passing parity test and a passing behaviour
-path, then lists the missing ones by ID. A-25 TV extras sits outside the 107, so it has its own row, behaviour path
-only.
+and `flow` projects. Setting `PLAYWRIGHT_JSON_OUTPUT_NAME=<file>` adds the JSON reporter to a run
+(`playwright.config.ts`). For each surface it prints how many of the 107 P0 + P1 screens have a passing parity test
+and a passing behaviour path, then lists the missing ones by ID. A-25 TV extras sits outside the 107, so it has its
+own row, behaviour path only.
 
 - **Parity:** the `app …` side of one of the screen's pairs passed, and no side of any pair failed.
 - **Behaviour:** a test that called `expectScreen` for the screen (its `flow-screen` annotation) passed, and none
   failed.
-- Skipped and flaky tests count for neither.
+- A flaky result fails the screen, as a failure does. A skipped one counts for nothing.
+
+The nightly job runs it after the `parity` and `flow` projects and writes its table to the job summary. Pull
+requests don't run it.
 
 The 107 screens are `tests/parity/screens.json`, generated from the pinned handoff's `docs/screens.md` with
 `--screens <EncoreUI-Assets checkout>`.

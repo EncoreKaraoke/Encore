@@ -49,12 +49,13 @@ jobs:
           fi
 
   playwright:
-    name: playwright · gate + flow + probe
+    name: playwright · gate + flow + probe, then parity and screen coverage
     needs: moved
     if: needs.moved.outputs.run == 'true'
     runs-on: ubuntu-latest
-    # The full suite takes ~45 min on 2 workers (328 tests, Nov 2026); 40 cut it off before the report.
-    timeout-minutes: 75
+    # The full suite takes ~45 min on 2 workers (328 tests, Nov 2026); 40 cut it off before the report. Parity adds
+    # about 10 (2602 tests, mostly skipped until the app sides switch).
+    timeout-minutes: 90
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
       options: --ipc=host
@@ -81,18 +82,39 @@ jobs:
       - name: gate + flow + probe, random fuzz seed
         env:
           FUZZ_RANDOM: '1'
+          # The JSON report the screen coverage step reads (playwright.config.ts adds the reporter).
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results-flow.json
         # shell: bash runs with -eo pipefail, so tee can't hide a failure.
         run: |
           bun x playwright test --project=gate --project=flow --project=probe --retries=0 2>&1 | tee playwright.log
       - name: fuzz seed
         if: always()
         run: grep -m1 -E '^ *fuzz replay:' playwright.log | tee -a "$GITHUB_STEP_SUMMARY" || true
+      # Its own run, after a failing one too: the coverage report needs both projects' results.
+      - name: parity
+        if: always()
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results-parity.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-parity
+        # Its own output dir: a run empties its outputDir first, which would drop the run above's artifacts.
+        run: |
+          bun x playwright test --project=parity --retries=0 --output=tests/playwright/.artifacts-parity 2>&1 \
+            | tee playwright-parity.log
+      # QA-17 (05 §4.6): per surface, the P0 + P1 screens with passing parity and behaviour, and the missing ones.
+      - name: screen coverage
+        if: always()
+        run: |
+          reports=$(ls results-flow.json results-parity.json 2>/dev/null || true)
+          { echo '### Screen coverage'; echo '```'; bun scripts/screen-coverage.mjs $reports; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-artifacts
           path: |
             core/playwright.log
+            core/playwright-parity.log
             core/playwright-report/
+            core/playwright-report-parity/
             core/tests/playwright/.artifacts/
+            core/tests/playwright/.artifacts-parity/
           retention-days: 3
