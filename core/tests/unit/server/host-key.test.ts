@@ -1,31 +1,11 @@
 // The admin key: what unlocks it, what it stores, and what ends it. docs/SERVER.md#the-host-key
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { HostKey, ADMIN_SESSION_MS, adminLinkLine, adminTokenProblem, readAdminToken } from '$lib/server/host-key';
+import { HostKey, ADMIN_SESSION_MS, adminLinkLine, adminTokenProblem } from '$lib/server/host-key';
 import { adminSessions } from '$lib/server/db/schema';
 
 const NOW = 1_700_000_000_000;
 const LONG = 'a-fixed-host-key-of-plenty-length';
-
-// #1249: a /tv socket's admin cookie, read from the upgrade's header, means something only to a live session.
-test('readAdminToken finds encore_admin in a Cookie header, and only a live session makes it the admin', () => {
-	expect(readAdminToken(null)).toBeUndefined();
-	expect(readAdminToken('encore_tv=abc; other=1')).toBeUndefined();
-	expect(readAdminToken('encore_admin=')).toBeUndefined();
-	const key = new HostKey(migratedDb(), LONG);
-	const token = key.open(NOW);
-	expect(readAdminToken(`encore_tv=abc; encore_admin=${token}`)).toBe(token);
-	expect(key.isHost(readAdminToken(`encore_admin=${token}`), NOW)).toBe(true);
-	expect(key.isHost(readAdminToken(`encore_admin=${'x'.repeat(43)}`), NOW)).toBe(false);
-	expect(key.isHost(readAdminToken(`encore_admin=${token}`), NOW + ADMIN_SESSION_MS)).toBe(false);
-});
-
-// D-03: the old name is never read, so a live token under it unlocks nothing.
-test('readAdminToken ignores encore_host, even holding a live token', () => {
-	const key = new HostKey(migratedDb(), LONG);
-	const token = key.open(NOW);
-	expect(readAdminToken(`encore_host=${token}`)).toBeUndefined();
-});
 
 test('D-03 the boot log prints the Admin link, with the minted key or the env-var placeholder', () => {
 	expect(adminLinkLine('http://192.168.1.20:3000', 'k3y')).toBe(

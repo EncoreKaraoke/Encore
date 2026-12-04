@@ -1,12 +1,13 @@
 // GET /api/screens -> the room's screens; POST { action: 'rename' | 'remove' | 'undo-remove' | 'tv' | 'show', id,
 // name?, show? } acts on one. A remove waits out the Undo window (screen-removals.ts).
-// Anyone joined; removing a screen and making one the TV are the host's (docs/SERVER.md#screens). A screen becomes the TV mid-song only when
+// Reading is anyone joined; every action is the `screens` room control (D-02, docs/SERVER.md#screens). A screen becomes the TV mid-song only when
 // tapped on it, so 'tv' waits for no song to be current (owner ruling, proposal 34).
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { can } from '$lib/server/capabilities';
-import { actorOf } from '$lib/server/host-gate';
+import { actorOf, joinedSingerId } from '$lib/server/host-gate';
+import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 import { readJsonBody, requiredString } from '$lib/server/http/json-body';
 import { cleanScreenName, parseTvShow } from '$lib/server/rooms/tv-screens';
 import { screenRemovals, visibleScreens } from '$lib/server/rooms/screen-removals';
@@ -21,17 +22,17 @@ export const GET: RequestHandler = ({ cookies }) => {
 };
 
 export const POST: RequestHandler = async ({ request, cookies }) => {
-	const actor = actorOf(cookies);
-	if (!can(actor, 'screens:manage')) return forbidden();
-	const screens = getApp().screens;
+	const app = getApp();
+	// Every action is the `screens` room control (D-02): anyone joined, unless the room's host locked it. An admin
+	// session alone grants nothing here (API-07).
+	const gate = roomGate(app, joinedSingerId(cookies), 'screens');
+	if (!gate.ok) return roomGateRefusal(gate);
+	const screens = app.screens;
 	if (!screens) return json({ error: 'screens are not served here' }, { status: 503 });
 	const body = await readJsonBody(request);
 	const id = requiredString(body, 'id');
 	if (!id) return json({ error: 'id required' }, { status: 400 });
 	const action = requiredString(body, 'action');
-	// The seat is the host's to give (#1249): a guest who seats their own tab could end songs past "Who can skip".
-	if ((action === 'remove' || action === 'undo-remove' || action === 'tv') && !can(actor, 'screens:remove'))
-		return json({ error: 'only the host can remove a screen or make one the TV' }, { status: 403 });
 
 	switch (action) {
 		case 'rename': {

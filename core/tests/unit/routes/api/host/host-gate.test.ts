@@ -52,6 +52,8 @@ function installApp() {
 		state: new AuthoritativeState(),
 		presence: new PresenceTracker(),
 		activeRoomId: 'room-1',
+		// No room row: no opt-in host, so every room control is any joined singer's (D-02).
+		rooms: { host: () => null },
 		mediaById: new Map<string, unknown>(),
 		attempts: new AttemptLedger(db),
 		media: new MediaRepository(db),
@@ -176,7 +178,8 @@ test('the Party writes are any joined singer’s; the TV and a cookieless caller
 			await recheckReady(event('/api/host/ready/recheck', 'POST', cookies)),
 			await chimeReady(event('/api/host/ready/chime', 'POST', cookies))
 		];
-		expect(results.map((r) => r.status)).toEqual(results.map(() => 403));
+		// The two room controls answer an unjoined caller 401 `not_joined` (D-02); the ready board is still the host's.
+		expect(results.map((r) => r.status)).toEqual([401, 401, 403, 403, 403]);
 	}
 	const res = await putRoom(event('/api/settings/room', 'PUT', guest, { queueOrder: 'fcfs' }));
 	expect(res.status).toBe(200);
@@ -213,7 +216,18 @@ test('signing out every host phone ends the session it was sent from too', async
 	const host = await unlock();
 	const other = await unlock();
 	expect((await hostDelete(event('/api/admin/sessions', 'DELETE', host))).status).toBe(200);
-	expect((await putRoom(event('/api/settings/room', 'PUT', other, { queueOrder: 'fcfs' }))).status).toBe(403);
+	const res = await putGlobal(event('/api/admin/network', 'PUT', other, { joinOrigin: 'http://192.168.1.20:3000' }));
+	expect(res.status).toBe(401);
+});
+
+// API-07: an admin session grants nothing in room controls. Unjoined, the key's session is a stranger to the room.
+test('an admin session grants nothing in room controls: unjoined it is 401 not_joined', async () => {
+	installApp();
+	const admin = await unlock();
+	const res = await putRoom(event('/api/settings/room', 'PUT', admin, { queueOrder: 'fcfs' }));
+	expect(res.status).toBe(401);
+	expect(await res.json()).toMatchObject({ ok: false, code: 'not_joined' });
+	expect((await showNight(event('/api/host/tonight', 'POST', admin))).status).toBe(401);
 });
 
 test('Leave revokes the token on the server, so a copied cookie stops resolving', async () => {

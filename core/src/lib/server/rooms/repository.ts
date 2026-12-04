@@ -1,10 +1,11 @@
 // Room repository: a party is named by an `id` (the internal handle the rest of the rooms chain scopes playback/queue/singers to) and a `code` (short, human-typeable join code, phone/QR). Deliberately minimal and foundational — creates a room and looks one up by code; per-room playback/queue/singer scoping builds ON this table being real. Kept out of $lib/contract on purpose: the wire contract carries no Room today, and room work is scoped not to cross the shared package boundary.
 
 import { randomBytes } from 'node:crypto';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { rooms } from '../db/schema';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
+import { ROOM_CONTROLS, type HostState, type RoomControl } from '../../contract/roles';
 
 // The join-code vocabulary lives in $lib/contract/room-code, so the phone's six-segment entry rejects exactly the characters this server rejects, with no second copy to drift.
 
@@ -141,6 +142,58 @@ export class RoomRepository {
 			.where(eq(rooms.id, id))
 			.all()[0];
 		return row ?? { codeExpiresAt: null, previousCode: null, previousCodeUntil: null };
+	}
+
+	/** The room's opt-in host (D-02), or null when the room has none. shortcut: `all` and `away` land with D-40/D-20. */
+	host(id: string): HostState | null {
+		const row = this.#db
+			.select({ singerId: rooms.hostSingerId, since: rooms.hostSince, locks: rooms.hostLocks })
+			.from(rooms)
+			.where(eq(rooms.id, id))
+			.all()[0];
+		if (!row?.singerId) return null;
+		return {
+			by: { singerId: row.singerId },
+			since: new Date(row.since ?? 0).toISOString(),
+			locks: locksOf(row.locks),
+			all: false
+		};
+	}
+
+	/** Take host for `singerId`. One host per room: the UPDATE only lands on a room with none, so two at once can't both
+	 *  win. The current host taking it again is a no-op that keeps `since`. */
+	takeHost(id: string, singerId: string, now: number): { host: HostState; taken: boolean } {
+		this.#db
+			.update(rooms)
+			.set({ hostSingerId: singerId, hostSince: now, hostLocks: '[]' })
+			.where(and(eq(rooms.id, id), isNull(rooms.hostSingerId)))
+			.run();
+		const host = this.host(id)!;
+		return { host, taken: host.by.singerId !== singerId };
+	}
+
+	/** Lock exactly these controls; taking host locked none. */
+	setHostLocks(id: string, locks: readonly RoomControl[]): void {
+		this.#db
+			.update(rooms)
+			.set({ hostLocks: JSON.stringify(locks) })
+			.where(eq(rooms.id, id))
+			.run();
+	}
+
+	/** No host, and its locks go with it. */
+	releaseHost(id: string): void {
+		this.#db.update(rooms).set({ hostSingerId: null, hostSince: null, hostLocks: '[]' }).where(eq(rooms.id, id)).run();
+	}
+}
+
+/** A stored lock list, keeping only real controls, so a hand-edited row can't lock something that doesn't exist. */
+function locksOf(raw: string): RoomControl[] {
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		return Array.isArray(parsed) ? ROOM_CONTROLS.filter((c) => parsed.includes(c)) : [];
+	} catch {
+		return [];
 	}
 }
 

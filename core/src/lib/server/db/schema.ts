@@ -16,9 +16,29 @@ export const rooms = sqliteTable(
 		codeExpiresAt: integer('code_expires_at'),
 		// The code a rotation replaced: a join with it is `410 code_expired`, and the TV shows it struck until `_until`.
 		previousCode: text('previous_code'),
-		previousCodeUntil: integer('previous_code_until')
+		previousCodeUntil: integer('previous_code_until'),
+		// D-02: the opt-in host is the singer session (the phone) that took it; null = no host.
+		hostSingerId: text('host_singer_id'),
+		hostSince: integer('host_since'),
+		// JSON RoomControl[]; taking host locks nothing.
+		hostLocks: text('host_locks').notNull().default('[]')
 	},
 	(t) => ({ codeIdx: uniqueIndex('rooms_code_idx').on(t.code) })
+);
+
+// D-02 (the table D-40's hand-over uses): an invite to take over as host. status: pending|accepted|declined|expired|cancelled.
+export const hostInvites = sqliteTable(
+	'host_invites',
+	{
+		id: text('id').primaryKey(),
+		roomId: text('room_id').notNull(),
+		fromSingerId: text('from_singer_id'),
+		toSingerId: text('to_singer_id').notNull(),
+		createdAt: integer('created_at').notNull(),
+		expiresAt: integer('expires_at').notNull(),
+		status: text('status').notNull().default('pending')
+	},
+	(t) => ({ roomIdx: index('host_invites_room_idx').on(t.roomId, t.status) })
 );
 
 export const singers = sqliteTable(

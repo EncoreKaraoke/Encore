@@ -117,12 +117,10 @@ test("the new song's guide rides on the swap (Your songs); a bad one, or one on 
 });
 
 test("swapping someone else's song asks for what removing it asks for", () => {
-	// A source pin: `can` grants every joined singer everything today and a caller with no session is refused
-	// earlier, so no command can tell the capabilities apart yet. The day `can` narrows, this is the line that matters.
+	// A source pin: both are the `line` room control (D-02), so a locked line refuses a swap exactly as a remove.
 	const hub = readFileSync(at('src/lib/server/realtime/hub.ts'), 'utf8');
-	expect(hub).toContain(
-		"'replace-media': { capability: 'queue:remove-any', refusal: 'not allowed to change this entry' }"
-	);
+	expect(hub).toContain("remove: 'line',");
+	expect(hub).toContain("'replace-media': 'line'");
 });
 
 test('the shared reducer itself never swaps the song under a PLAYING turn', () => {

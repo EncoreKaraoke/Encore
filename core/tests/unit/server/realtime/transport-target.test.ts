@@ -36,9 +36,7 @@ function room() {
 	const deps: HubDeps = {
 		state,
 		publish: (e) => published.push(e),
-		mediaById: new Map(['m1', 'm2', 'm3'].map((id) => [id, media(id)])),
-		// The host's socket, so the seek below is refused for being stale, not for being a guest's (#1495).
-		actorIsHost: () => true
+		mediaById: new Map(['m1', 'm2', 'm3'].map((id) => [id, media(id)]))
 	};
 	state.applyQueueOp({ op: 'add', entry: entry('alice', 'm1', 'sA') });
 	state.applyQueueOp({ op: 'add', entry: entry('bob', 'm2', 'sB') });

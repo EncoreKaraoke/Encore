@@ -73,6 +73,21 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'rooms.previous_code': 'text, null, -',
 			'rooms.previous_code_until': 'integer, null, -'
 		}
+	},
+	{
+		d: 'D-02',
+		columns: {
+			'rooms.host_singer_id': 'text, null, -',
+			'rooms.host_since': 'integer, null, -',
+			'rooms.host_locks': "text, not null, '[]'",
+			'host_invites.id': 'text, not null, -',
+			'host_invites.room_id': 'text, not null, -',
+			'host_invites.from_singer_id': 'text, null, -',
+			'host_invites.to_singer_id': 'text, not null, -',
+			'host_invites.created_at': 'integer, not null, -',
+			'host_invites.expires_at': 'integer, not null, -',
+			'host_invites.status': "text, not null, 'pending'"
+		}
 	}
 ];
 

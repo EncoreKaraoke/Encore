@@ -193,9 +193,14 @@ test('the machine scope and the quality ceiling refuse a guest; the party scope 
 		const ceiling = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie, body: { maxQualityRank: 1 } });
 		expect(ceiling.status, `${who} may not set the quality ceiling — routes/api/settings/room/+server.ts`).toBe(403);
 	}
-	// The party settings since the settings split (proposal 30 v2): anyone joined, nobody unjoined.
+	// The party settings are the `settings` room control (D-02): anyone joined, nobody unjoined (401 not_joined).
 	const anon = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie: null, body: { queueOrder: 'fcfs' } });
-	expect(anon.status).toBe(403);
+	expect(anon.status).toBe(401);
+	const admin = await api(world.baseURL, 'PUT', '/api/settings/room', {
+		cookie: await hostCookie(world.baseURL),
+		body: { queueOrder: 'fcfs' }
+	});
+	expect(admin.status, 'an admin session alone grants nothing in room controls (API-07)').toBe(401);
 	const party = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie: guest, body: { queueOrder: 'fcfs' } });
 	expect(party.status).toBe(200);
 });
@@ -263,7 +268,9 @@ test('every settings control round-trips, and a follow-up GET proves SQLite rath
 	const patch2 = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, body: { syncMode: 'lines' } });
 	expect(patch2.body?.global?.syncMode, '#sync-mode must persist via PUT /api/admin/profile').toBe('lines');
 
-	const written = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie, body: ROOM_WRITE });
+	// The room scope is a joined singer's (D-02), never the admin session's.
+	const joined = await joinAs(world.baseURL, 'RoomProbe');
+	const written = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie: joined, body: ROOM_WRITE });
 	const room = (written.body?.room ?? {}) as Partial<RoomSettings>;
 	for (const [field, want] of Object.entries(ROOM_WRITE) as [keyof typeof ROOM_WRITE, string][]) {
 		expect(room[field], `#${ROOM_ID_BY_FIELD[field]} must persist via PUT /api/settings/room`).toBe(want);
@@ -288,6 +295,7 @@ test('every settings control round-trips, and a follow-up GET proves SQLite rath
 // before any of them ran. Each case names itself in its own message.
 test('garbage in a settings write degrades to the current value, per field', async ({ world }) => {
 	const cookie = await hostCookie(world.baseURL);
+	const joined = await joinAs(world.baseURL, 'GarbageProbe');
 	const baseline = await getSettings(world.baseURL);
 
 	const cases: { scope: 'global' | 'room'; body: Record<string, unknown>; field: string; expected: unknown }[] = [
@@ -329,7 +337,7 @@ test('garbage in a settings write degrades to the current value, per field', asy
 		// D-03: a global field is written through its own group's route.
 		const group = c.field === 'joinOrigin' ? 'network' : 'profile';
 		const path = c.scope === 'global' ? `/api/admin/${group}` : '/api/settings/room';
-		const r = await api(world.baseURL, 'PUT', path, { cookie, body: c.body });
+		const r = await api(world.baseURL, 'PUT', path, { cookie: c.scope === 'global' ? cookie : joined, body: c.body });
 		const bucket = (c.scope === 'global' ? r.body?.global : r.body?.room) as Record<string, unknown> | undefined;
 		expect(
 			bucket?.[c.field],
@@ -390,8 +398,7 @@ test('a room-scope write fans out to every connected phone, carrying the same ef
 	const alice = await openPhoneWs(world.baseURL, aliceCookie);
 	const bob = await openPhoneWs(world.baseURL, bobCookie);
 	try {
-		const host = await hostCookie(world.baseURL);
-		await api(world.baseURL, 'PUT', '/api/settings/room', { cookie: host, body: { tvProgressStyle: 'off' } });
+		await api(world.baseURL, 'PUT', '/api/settings/room', { cookie: aliceCookie, body: { tvProgressStyle: 'off' } });
 
 		const aliceFrame = await awaitFrame(alice, 'settings:changed', 'alice (the writer)');
 		const bobFrame = await awaitFrame(bob, 'settings:changed', 'bob (the other phone)');
@@ -436,8 +443,7 @@ test('a room house-rule change fans out', async ({ world }) => {
 		// broadcast queue:patch — without it every client stays on the old order until a song is added or
 		// removed. An EMPTY queue makes reorder() return null and no queue:patch fires: correct, not a defect,
 		// which is why only settings:changed is asserted and the other is reported.
-		const host = await hostCookie(world.baseURL);
-		await api(world.baseURL, 'PUT', '/api/settings/room', { cookie: host, body: { queueOrder: 'shuffle' } });
+		await api(world.baseURL, 'PUT', '/api/settings/room', { cookie, body: { queueOrder: 'shuffle' } });
 		await awaitFrame(alice, 'settings:changed', 'alice');
 		const alsoQueuePatch = alice.events.some((e) => e?.type === 'queue:patch');
 		expect(

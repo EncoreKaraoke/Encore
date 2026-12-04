@@ -649,6 +649,8 @@ export class RoomLink {
 			this.playbackSynced = true;
 		}
 		if (e.type === 'player:stale') for (const fn of this.#staleHandlers) fn(e.cmd, e.singerOnly === true);
+		// shim: legacy-adapter. A locked room control (D-02) on the old wire; the switch PRs read the D-01 `reject`.
+		if (e.type === 'player:locked') this.#fail('The host locked this.', 'info');
 		// The WHOLE event, not four unpacked fields: the failure arm needs `requestedBy` as well, and a fifth
 		// positional argument on a five-line signature is how the next one gets dropped on the way in.
 		if (e.type === 'media:status') this.#onMediaStatus(e);

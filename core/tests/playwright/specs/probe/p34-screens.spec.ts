@@ -1,6 +1,7 @@
 // P34 PR 3: the host's Screens page lists every /tv open in the room, the TV first. The host names a screen, makes
 // one the TV between songs (mid-song a screen becomes the TV only when tapped on it), and removes one, which then says
-// so and can be opened again. A copy's row says how far it runs from the TV. Guests get 403. Only cookieless screens
+// so and can be opened again. A copy's row says how far it runs from the TV. Guests may too, unless the room's host
+// locked screens (D-02). Only cookieless screens
 // are capped, and the room's TV always gets back in and takes its seat back. `SHOT_DIR=<dir>` writes the page at 390
 // and 320 and a removed screen at 1920.
 import { randomBytes } from 'node:crypto';
@@ -51,17 +52,16 @@ test('the host sees, names, swaps and removes the screens; a guest sees them but
 		const host = await world.openPhone('Host');
 		await world.becomeHost(host);
 
-		// A Party page since the settings split: a guest reads the list, but making a screen the TV and removing one stay
-		// the host's (the seat can end songs past "Who can skip"), on the page and on the server.
+		// D-02: with no room host, every Screens action is any joined guest's, on the page and on the server.
 		expect((await guest.request.get('/api/screens')).status()).toBe(200);
 		for (const action of ['remove', 'tv']) {
-			const denied = await guest.request.post('/api/screens', { data: { action, id: 'x' } });
-			expect(denied.status(), action).toBe(403);
+			const unknown = await guest.request.post('/api/screens', { data: { action, id: 'x' } });
+			expect(unknown.status(), action).toBe(404);
 		}
 		await guest.goto('/settings/screens');
 		await expect(guest.locator('h2', { hasText: 'Screen' })).toHaveCount(3, { timeout: 10_000 });
-		await expect(guest.getByRole('button', { name: 'Remove' })).toHaveCount(0);
-		await expect(guest.getByRole('button', { name: /Make .*the TV/ })).toHaveCount(0);
+		await expect(guest.getByRole('button', { name: 'Remove' })).toHaveCount(2);
+		await expect(guest.getByRole('button', { name: /Make .*the TV/ })).toHaveCount(2);
 
 		await host.goto('/settings/screens');
 		await expect(host.locator('h2', { hasText: 'Screen' })).toHaveCount(3, { timeout: 10_000 });
@@ -394,25 +394,44 @@ test('the Screens page arrives with its list: no layout shift on 8 cold loads', 
 	for (const r of runs) expect(r.cls, `CLS on a cold load at ${r.cpu}x: ${r.shifts.join('; ')}`).toBe(0);
 });
 
-// #1249: only the host's choice names the room's TV. A guest's script that claims the seat only stands in, so the host
-// can remove it and the room's TV plays again; a tap on a screen carrying the host's cookie is the host's choice.
-test("a guest script's claim is a stand-in the host removes; a tap on the host's own screen names the room's TV", async ({
+// #1249 under D-02: naming the room's TV is the `screens` room control. With no room host, any tap names it, a guest
+// script's included. Once the room's host locks `screens`, a script's claim only stands in, so the host can remove it
+// and the room's TV plays again, and a guest is refused 403 locked.
+test("a script's claim names the room's TV until the host locks screens; then it is a stand-in the host removes", async ({
 	browser,
 	world
 }) => {
 	test.setTimeout(120_000);
 	const tv = await openScreen(browser, world, true);
 	const host = await world.openPhone('Host');
-	await world.becomeHost(host);
+	const guest = await world.openPhone('Bo');
 	const roomTv = (await tvRow(host))!.id;
 	// The script: a minted cookie and a raw socket that claims the seat, as any guest's laptop could.
+	const first = rawTv(world, true);
+	expect(await first.outcome).toBe('open');
+	first.ws.send(JSON.stringify({ type: 'tv:claim' }));
+	await expect.poll(async () => (await tvRow(host))?.id).not.toBe(roomTv);
+	const named = (await tvRow(host))!;
+	expect(named.canRemove, 'with screens open, the tap names the room TV').toBe(false);
+	expect((await host.request.post('/api/screens', { data: { action: 'remove', id: named.id } })).status()).toBe(409);
+	// A tap on the old TV, now a copy, names it again.
+	await tv.locator('.copy-claim').click();
+	await expect.poll(async () => (await tvRow(host))?.id).toBe(roomTv);
+	first.ws.close();
+
+	// The room's host locks screens: a script's claim only stands in now.
+	expect((await host.request.post('/api/room/host')).status()).toBe(200);
+	expect((await host.request.put('/api/room/host/locks', { data: { locks: ['screens'] } })).status()).toBe(200);
 	const script = rawTv(world, true);
 	expect(await script.outcome).toBe('open');
 	script.ws.send(JSON.stringify({ type: 'tv:claim' }));
 	await expect.poll(async () => (await tvRow(host))?.id).not.toBe(roomTv);
 	const grabbed = (await tvRow(host))!;
-	expect(grabbed.canRemove, 'a guest-claimed TV is a stand-in').toBe(true);
+	expect(grabbed.canRemove, 'a claim past the lock is a stand-in').toBe(true);
 	await expect(tv.locator('.copy-chip')).toBeAttached();
+	const locked = await guest.request.post('/api/screens', { data: { action: 'remove', id: grabbed.id } });
+	expect(locked.status()).toBe(403);
+	expect(await locked.json()).toMatchObject({ ok: false, code: 'locked' });
 	// The host removes it from the Screens page: the script is closed as removed, and the room's TV plays again.
 	await host.goto('/settings/screens');
 	const scriptClosed = new Promise<number>((r) => script.ws.on('close', (code) => r(code)));
@@ -420,22 +439,4 @@ test("a guest script's claim is a stand-in the host removes; a tap on the host's
 	expect(await scriptClosed).toBe(4002);
 	await expect.poll(async () => (await tvRow(host))?.id).toBe(roomTv);
 	await expect(tv.locator('.copy-chip')).toHaveCount(0);
-	// A screen opened in the host's own browser carries the host's cookie: its tap is the host's choice.
-	const hostScreen = await host.context().newPage();
-	await hostScreen.setViewportSize({ width: 1920, height: 1080 });
-	await hostScreen.goto(`/tv?room=${encodeURIComponent(world.code)}`);
-	await hostScreen.locator('.status.on').waitFor({ state: 'attached', timeout: 15_000 });
-	await hostScreen.waitForTimeout(1_000);
-	await hostScreen.locator('.copy-claim').click();
-	await expect.poll(async () => (await tvRow(host))?.id).not.toBe(roomTv);
-	const named = (await tvRow(host))!;
-	expect(named.canRemove, "the host's choice is the room's TV").toBe(false);
-	const refused = await host.request.post('/api/screens', { data: { action: 'remove', id: named.id } });
-	expect(refused.status()).toBe(409);
-	// The old TV is a copy now, and reloading does not take back a seat the host gave away.
-	await tv.reload();
-	await tv.locator('.status.on').waitFor({ state: 'attached', timeout: 15_000 });
-	await tv.waitForTimeout(1_500);
-	expect((await tvRow(host))!.id).toBe(named.id);
-	script.ws.close();
 });

@@ -129,7 +129,8 @@ test('the singer hides and shows their own waiting song; the flag is absolute', 
 test('nobody else may: not another guest, and not the host either', () => {
 	const h = harness([entry('a', 'theo')], 'maya');
 	expect(validateCommand(cmd(surprise('a', true)), h.deps)).toBe('only the singer can change this');
-	h.deps.actorIsHost = () => true;
+	// Even with every room control open to them: a surprise is the singer's own (03 §1.5).
+	h.deps.roomGate = () => ({ ok: true });
 	expect(validateCommand(cmd(surprise('a', true)), h.deps)).toBe('only the singer can change this');
 });
 
@@ -154,9 +155,9 @@ test('the singer may add a song as a surprise, and a re-sent add keeps the serve
 	expect(h.state.entries[0]?.surprise).toBe(true);
 });
 
-test('the host can still remove a surprise song they cannot see', () => {
+test('anyone the `line` control lets in can still remove a surprise song they cannot see', () => {
 	const h = room('maya');
-	h.deps.actorIsHost = () => true;
+	h.deps.roomGate = () => ({ ok: true });
 	expect(handleQueueCommand(cmd({ op: 'remove', id: 'theo1' }), h.deps)).not.toBeNull();
 	expect(h.state.entries.map((e) => e.id)).toEqual(['maya1']);
 });

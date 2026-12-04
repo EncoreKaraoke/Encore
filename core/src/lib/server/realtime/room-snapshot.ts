@@ -4,7 +4,7 @@
 // Relative imports only: server.ts reaches this.
 
 import { isPlayable, type Media, type PlaybackState, type QueueEntry, type ServerEvent } from '../../contract';
-import { ROOM_CONTROLS, type RoomControl } from '../../contract/roles';
+import { ROOM_CONTROLS, canRoom, type HostState, type RoomControl } from '../../contract/roles';
 import type {
 	Cheers,
 	MeView,
@@ -38,6 +38,8 @@ export interface RoomFacts {
 	sungTonight?: (singerId: string) => number;
 	/** Most phones in the party, 0 = no cap (D-18); 20, the default, when not given. */
 	cap?: number;
+	/** The room's opt-in host (D-02); absent or null is no host. */
+	host?: HostState | null;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -101,8 +103,7 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		phaseSince: iso(0),
 		lastCall: false,
 		settings: settingsOf(sync.settings),
-		// shortcut: the opt-in host is D-02 (ENC-API-010).
-		host: null,
+		host: facts.host ?? null,
 		cap: facts.cap ?? 20,
 		boxWarnings: [],
 		checks: [],
@@ -116,15 +117,20 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 	};
 }
 
-function meOf(sync: Sync, viewer: string | undefined): MeView {
+function meOf(sync: Sync, facts: RoomFacts): MeView {
+	const viewer = facts.viewer;
 	const singer = viewer ? sync.singers?.find((s) => s.id === viewer) : undefined;
-	const capabilities = Object.fromEntries(ROOM_CONTROLS.map((c) => [c, 'yes'])) as Record<RoomControl, 'yes'>;
+	const room = { host: facts.host ?? null };
+	// The same canRoom() the server decides with (D-02), so a locked control reads as locked before it is tried.
+	const capabilities = Object.fromEntries(
+		ROOM_CONTROLS.map((c) => [c, canRoom({ singerId: singer?.id ?? '' }, room, c, facts.now)])
+	) as Record<RoomControl, 'yes' | 'locked'>;
 	// shortcut: a TV or spectator has no seat; it gets an empty `me` until TvSnapshot (ENC-API-060).
 	return {
 		singerId: singer?.id ?? '',
 		name: singer?.displayName ?? '',
 		slot: singer?.slot ?? 1,
-		isHost: false,
+		isHost: !!singer && room.host?.by.singerId === singer.id,
 		isAdmin: false,
 		capabilities,
 		kept: false,
@@ -138,7 +144,8 @@ function personOf(
 	here: boolean,
 	away: boolean,
 	awayAt: number | undefined,
-	sungTonight: number
+	sungTonight: number,
+	hostId: string | undefined
 ): Person {
 	return {
 		...(away && awayAt !== undefined && { awaySince: iso(awayAt) }),
@@ -148,7 +155,7 @@ function personOf(
 		slot: s.slot,
 		here,
 		away,
-		isHost: false,
+		isHost: s.id === hostId,
 		joinedAt: iso(s.joinedAt),
 		sungTonight
 	};
@@ -207,13 +214,22 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 	const away = new Set(sync.away ?? []);
 	const people = (sync.singers ?? [])
 		.filter((s) => here.has(s.id) || away.has(s.id))
-		.map((s) => personOf(s, here.has(s.id), away.has(s.id), facts.awaySince?.(s.id), facts.sungTonight?.(s.id) ?? 0));
+		.map((s) =>
+			personOf(
+				s,
+				here.has(s.id),
+				away.has(s.id),
+				facts.awaySince?.(s.id),
+				facts.sungTonight?.(s.id) ?? 0,
+				facts.host?.by.singerId
+			)
+		);
 	// Every song a turn or the stage names, and only those (03 D-01).
 	const named = new Set([...turns.map((t) => t.songId), ...(now ? [now.songId] : [])]);
 	const tv: TvStatus = facts.tvOnline ? 'ok' : 'none';
 	return {
 		room: roomOf(sync, facts),
-		me: meOf(sync, facts.viewer),
+		me: meOf(sync, facts),
 		people,
 		turns,
 		now,

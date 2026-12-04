@@ -177,42 +177,38 @@ it('server.ts turns a screen too many away at open and takes drift from copies o
 	expect(remove.indexOf('tvSeats.release(')).toBeLessThan(remove.indexOf('.close(TV_REMOVED_CLOSE_CODE'));
 	// The seat knows a song is on, and every broadcast that moves the current song is a boundary for it.
 	expect(src).toContain('midSong: () => state.playback.currentEntryId !== null');
-	const pub = src.split('function broadcast(e: ServerEvent): void {')[1]!.split('\n\t}')[0]!;
+	const pub = src.split('function broadcast(e: ServerEvent | null): void {')[1]!.split('\n\t}')[0]!;
 	expect(pub).toContain('tv.boundary();');
 	expect(src.split('boundary(): void {')[1]!.split('\n\t\t}')[0]).toContain(
 		'announceSeat(tvSeats.boundary(app.activeRoomId));'
 	);
 });
 
-it('/api/screens is anyone joined, removing one is the host only, and a mid-song "make this the TV" is refused', () => {
+it('/api/screens is read by anyone joined, every action is the `screens` room control, and a mid-song "make this the TV" is refused', () => {
 	const route = read('src/routes/api/screens/+server.ts');
-	expect(route.match(/can\(actorOf\(cookies\), 'screens:manage'\)|can\(actor, 'screens:manage'\)/g)?.length).toBe(2);
-	expect(route).toContain("can(actor, 'screens:remove')");
-	// Making a screen the TV stays the host's (#1249): the seat's holder can end songs past "Who can skip".
-	expect(route).toContain("action === 'tv') && !can(actor, 'screens:remove')");
-	expect(read('src/lib/server/capabilities.ts')).toMatch(/HOST_ONLY[\s\S]*'screens:remove'/);
+	expect(route).toContain("can(actorOf(cookies), 'screens:manage')");
+	// D-02: one gate before any action, so rename, remove, undo, make-the-TV and show are all the host's to lock.
+	const post = route.split('export const POST')[1]!;
+	expect(post.indexOf("roomGate(app, joinedSingerId(cookies), 'screens')")).toBeLessThan(
+		post.indexOf('switch (action)')
+	);
 	const server = socketSource();
 	expect(server.split('makeTv: (id) => {')[1]!.split('}')[0]).toContain(
 		"if (app.screens!.midSong()) return 'mid-song';"
 	);
 });
 
-// #1249: only the host's choice names the room's TV. Pinned at the two claim sites and the one place the cookie is read.
-it('the Screens page claims as the host; a tap on a /tv claims as the host only with a live host session', () => {
+// D-02: naming the room's TV is the `screens` room control. Pinned at the two claim sites; no admin cookie is read.
+it('the Screens page names the TV; a tap on a /tv names it unless the room host locked screens', () => {
 	const server = socketSource();
 	expect(server.split('makeTv: (id) => {')[1]!.split("return 'ok';")[0]).toContain(
 		'tvSeats.claim(app.activeRoomId, key, true)'
 	);
 	const tap = server.split("case 'tv:claim':")[1]!.split('break;')[0]!;
-	// The host as HTTP sees it (#1730): the key's session or an admin login's device, both checked at this frame.
-	expect(tap).toContain('const byHost = hostByTokens(app, ws.data.hostToken, ws.data.deviceToken);');
-	expect(tap).toContain('tvSeats.claim(ws.data.roomId!, ws.data.tvKey, byHost)');
-	// Read for every socket since proposal 41 (a phone's `for-room` on someone else's song asks too), and still only READ
-	// there: the tokens are verified, live, at each frame that asks, never trusted at the upgrade.
-	expect(server).toContain("const hostToken = readAdminToken(req.headers.get('cookie'));");
-	expect(server).toContain("const deviceToken = readDeviceToken(req.headers.get('cookie'));");
-	expect(server.match(/hostKey\.isHost\(/g)).toBeNull();
-	expect(server.match(/hostByTokens\(/g)?.length).toBe(1);
+	expect(tap).toContain("canRoom({ singerId: '' }, { host }, 'screens', app.now()) === 'yes'");
+	expect(tap).toContain('tvSeats.claim(ws.data.roomId!, ws.data.tvKey, names)');
+	// API-07: an admin session grants nothing in room controls, so the socket never reads one.
+	expect(server.match(/hostByTokens\(|readAdminToken\(|hostToken/g)).toBeNull();
 	expect(server.match(/tvSeats\.claim\(/g)?.length).toBe(2);
 });
 

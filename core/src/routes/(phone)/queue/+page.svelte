@@ -63,7 +63,6 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Empty from '$lib/components/ui/empty';
 	import { toast } from '$lib/ui/toast';
-	import { isHostPhone } from '$lib/stores/host';
 
 	/* Mirrored from the link, and ONLY the fields this page renders — the documented rule, because a component that
 	   mirrors more than it renders re-runs on changes that cannot affect it. The phone layout mirrors a strictly
@@ -117,10 +116,8 @@
 	   owns its own optimistic add/remove/move bookkeeping (`pendingKind` above is the store's). */
 	let store = $state<QueueStore | undefined>(undefined);
 
-	/** The host's "Show the night", offered only once nothing is on or queued. The server checks both again. */
-	let host = $state(false);
+	/** "Show the night", offered only once nothing is on or queued. The server checks both again. */
 	let showingNight = $state(false);
-	onMount(() => void isHostPhone().then((yes) => (host = yes)));
 	async function showNight() {
 		showingNight = true;
 		try {
@@ -926,8 +923,8 @@
 								</ul>
 							{/if}
 							<Button href="/" size="block" variant={grabs.length && me ? 'ghost' : undefined}>Find a song</Button>
-							<!-- A Party control since the settings split: anyone joined, or the host. -->
-							{#if (host || me) && !nowEntry}
+							<!-- shim: legacy-adapter. The `night` room control (D-02): anyone joined; an admin session alone is not. -->
+							{#if me && !nowEntry}
 								<Button
 									variant="ghost"
 									size="block"

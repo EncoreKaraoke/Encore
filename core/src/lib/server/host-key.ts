@@ -12,16 +12,6 @@ export const ADMIN_COOKIE = 'encore_admin';
 export const OLD_HOST_COOKIE = 'encore_host';
 export const ADMIN_SESSION_MS = 30 * 86_400_000;
 
-/** The `encore_admin` cookie's value out of a Cookie header, or undefined. Only {@link HostKey.isHost} gives it meaning. */
-export function readAdminToken(cookieHeader: string | null): string | undefined {
-	if (!cookieHeader) return undefined;
-	for (const part of cookieHeader.split(';')) {
-		const [k, v] = part.trim().split('=');
-		if (k === ADMIN_COOKIE) return v || undefined;
-	}
-	return undefined;
-}
-
 /** D-03's boot log line. The key rides in the fragment, which no browser sends to a server. */
 export function adminLinkLine(origin: string, bootKey: string | null): string {
 	const link = `${origin}/admin#k=`;

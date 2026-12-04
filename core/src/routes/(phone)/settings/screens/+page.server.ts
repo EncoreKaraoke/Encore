@@ -1,20 +1,25 @@
-// The Screens page: a Party page, anyone joined; only the host removes a screen. The first list comes with the page,
-// so it paints whole; the page polls /api/screens for changes after that.
+// The Screens page: a Party page, anyone joined; acting on a screen is the `screens` room control (D-02). The first
+// list comes with the page, so it paints whole; the page polls /api/screens for changes after that.
 import type { PageServerLoad } from './$types';
 import QRCode from 'qrcode';
 import { getApp } from '$lib/server/app';
+import { joinedSingerId } from '$lib/server/host-gate';
+import { roomGate } from '$lib/server/rooms/room-gate';
 import { partyGate } from '$lib/server/settings-gate';
 import { joinOrigin, typedOrigin } from '$lib/server/public-origin';
 import { visibleScreens } from '$lib/server/rooms/screen-removals';
 import { joinAddressLabel } from '$lib/tv/join-address';
 
 export const load: PageServerLoad = async (event) => {
-	const { host } = partyGate(event);
-	const screens = getApp().screens;
+	partyGate(event);
+	const app = getApp();
+	const screens = app.screens;
 	// Where another screen opens the TV, as the TV's own QR advertises its join address.
 	const origin = joinOrigin(event.request, event.url);
 	return {
-		host,
+		// shim: legacy-adapter. The old page asks the same room gate the server answers with, so a phone the host
+		// locked out (or not joined) is not offered what it would be refused; the redesign reads `me.capabilities`.
+		canAct: roomGate(app, joinedSingerId(event.cookies), 'screens').ok,
 		screens: screens ? visibleScreens(screens) : [],
 		midSong: screens?.midSong() ?? false,
 		tvAddress: `${joinAddressLabel(typedOrigin(origin))}/tv`,

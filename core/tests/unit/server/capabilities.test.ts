@@ -1,27 +1,18 @@
-// The capability gate, split as proposal 30 v2 does Settings: a joined singer runs the Party; only the host runs the
-// Server (processing, the library, accounts, the network).
+// The capability gate, split as proposal 30 v2 does Settings: a joined singer reads the Party; only the admin runs the
+// Server (processing, the library, accounts, the network). The room's own controls are canRoom()'s (D-02), pinned in
+// tests/unit/routes/api/room/host.test.ts and the routes that ask it.
 import { test, expect } from 'bun:test';
+import { read } from '$test';
 import { can, type Capability } from '$lib/server/capabilities';
 
-const PARTY: Capability[] = [
-	'player:control',
-	'queue:remove-any',
-	'queue:reorder-any',
-	'people:remove-away',
-	'settings:write-room',
-	'screens:manage',
-	'ready:check',
-	'night:show'
-];
+const PARTY: Capability[] = ['player:control', 'screens:manage', 'ready:check'];
 const HOST: Capability[] = [
 	'settings:write-processing',
 	'settings:write-global',
-	'screens:remove',
 	'operator:read',
 	'media:delete',
 	'media:edit',
-	'people:reset',
-	'people:remove-any'
+	'people:reset'
 ];
 const ALL = [...PARTY, ...HOST];
 
@@ -55,28 +46,17 @@ test('a missing or empty actor is refused rather than treated as trusted', () =>
 	}
 });
 
-// The party rulings are each "any joined singer may". Pinning each to the capability that enforces it means narrowing
-// one reds the test naming it. Queue-depth caps are a validateCommand concern and are guarded in the queue add-arm tests.
-const anySinger = { singerId: 'guest-1' };
-
-test('Q1 — skip stays open to any joined singer (player:control)', () => {
-	expect(can(anySinger, 'player:control')).toBe(true);
-});
-
-test('Q2 — live guide/pitch/range controls stay open to anyone (player:control)', () => {
-	expect(can(anySinger, 'player:control')).toBe(true);
-});
-
-test('Q3 — Party settings are any joined singer’s; the quality ceiling and the machine are the host’s', () => {
-	expect(can(anySinger, 'settings:write-room')).toBe(true);
-	expect(can(anySinger, 'settings:write-processing')).toBe(false);
-	expect(can(anySinger, 'settings:write-global')).toBe(false);
-});
-
-test('Q4 — cross-singer reorder stays open to everyone (queue:reorder-any)', () => {
-	expect(can(anySinger, 'queue:reorder-any')).toBe(true);
-});
-
-test('— queue:remove-any (unchanged by the rulings) stays open to any joined singer', () => {
-	expect(can(anySinger, 'queue:remove-any')).toBe(true);
+// API-07: the room controls left can() for canRoom(), so no capability names one and no admin bypass reaches them.
+test('no capability names a room control any more', () => {
+	const src = read('src/lib/server/capabilities.ts');
+	for (const gone of [
+		'queue:remove-any',
+		'queue:reorder-any',
+		'settings:write-room',
+		'screens:remove',
+		'night:show',
+		'people:remove-away',
+		'people:remove-any'
+	])
+		expect(src).not.toContain(`'${gone}'`);
 });

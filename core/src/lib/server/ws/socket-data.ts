@@ -21,11 +21,6 @@ export type SocketData = {
 	/** The TV page's storage id (`screen=`), which links a changed cookie to its old screen (tv-seat.ts). */
 	tvScreen?: string;
 	tvKey?: number;
-	/** The socket's `encore_admin` cookie, checked against the live host sessions at a `/tv`'s `tv:claim` and at a phone's
-	 *  `for-room` op and `seek` (HubDeps.actorIsHost), and nowhere else. */
-	hostToken?: string;
-	/** The socket's device cookie, read with `hostToken` at the same frames, for a login with the admin flag. */
-	deviceToken?: string;
 	/** A `/tv`'s `?show=`, which seeds what a screen with no layout yet shows. */
 	show?: TvShow | null;
 	/** A `/tv`'s join address (`joinOrigin` at its upgrade): what its snapshot's QR opens (03 D-21, #1791). */

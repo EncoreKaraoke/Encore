@@ -1,5 +1,5 @@
 // "Who can skip" (#1571): the host's two chips on The party. With "The singer", a guest's Queue sheet has no Skip and
-// the server refuses a guest's skip anyway; the singer and the host still skip. `SHOT_DIR=<dir>` writes the frames.
+// the server refuses a guest's skip anyway, the admin's too (D-02); the singer still skips. `SHOT_DIR=<dir>` writes the frames.
 import { test, expect } from '../../world/fixtures';
 import { openSheet, queueReady, readySong } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
@@ -24,9 +24,7 @@ const skipRaw = (page: Page, entryId: string) =>
 		entryId
 	);
 
-test('#1571 · Who can skip: the host picks The singer, and only the singer and the host can skip', async ({
-	world
-}) => {
+test('#1571 · Who can skip: the host picks The singer, and only the singer can skip', async ({ world }) => {
 	test.setTimeout(150_000);
 	await startFakeWorker(world, { slowMs: 100 });
 	const host = await world.openPhone('Hana');
@@ -64,9 +62,13 @@ test('#1571 · Who can skip: the host picks The singer, and only the singer and 
 	await skipRaw(theo, current);
 	expect((await serverPlayback(world.baseURL)).state.currentEntryId).toBe(current);
 
-	// The host's sheet still has Skip, and it skips.
+	// An admin session is no bypass (D-02, API-07): the admin's sheet has no Skip, and its raw skip is refused too.
 	await host.goto('/');
 	await openSheet(host);
-	await host.locator(SEL.queueSheet).getByRole('button', { name: 'Skip' }).click();
+	await expect(host.locator(SEL.queueSheet).getByRole('button', { name: 'Skip' })).toHaveCount(0);
+	await skipRaw(host, current);
+	expect((await serverPlayback(world.baseURL)).state.currentEntryId).toBe(current);
+	// The singer skips their own song.
+	await skipRaw(maya, current);
 	await expect.poll(async () => (await serverPlayback(world.baseURL)).state.currentEntryId).not.toBe(current);
 });

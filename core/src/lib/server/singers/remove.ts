@@ -1,10 +1,11 @@
-// Removing someone from the room, on the People page (proposal 50). Anyone joined may remove someone who is away; the
-// host may remove anyone. The removal waits out the Undo window, then ends the night as a leave does.
-// See docs/SERVER.md#removing-people.
+// Removing someone from the room, on the People page (proposal 50). The `people` room control (D-02): anyone joined
+// may remove anyone but themselves, unless the room's host locked it; an admin session alone grants nothing (API-07).
+// The removal waits out the Undo window, then ends the night as a leave does. See docs/SERVER.md#removing-people.
 
 import { REMOVE_UNDO_MS, type RoomPerson } from '../../contract';
 import type { EncoreApp } from '../app';
-import { can, type Actor } from '../capabilities';
+import type { Actor } from '../capabilities';
+import { roomGate } from '../rooms/room-gate';
 import { roomMembership } from './join';
 import { doLeave, removableOnLeave } from './leave';
 
@@ -23,39 +24,32 @@ function heldOf(app: EncoreApp): Map<string, Held> {
 	return held;
 }
 
-function mayRemove(actor: Actor, targetId: string, here: boolean): boolean {
+function mayRemove(app: EncoreApp, actor: Actor, targetId: string): boolean {
 	if (actor.singerId === targetId) return false;
-	return can(actor, 'people:remove-any') || (!here && can(actor, 'people:remove-away'));
+	return roomGate(app, actor.singerId, 'people').ok;
 }
 
 /** The room's members as the People page lists them, minus anyone whose removal is waiting out its Undo. */
 export function listPeople(app: EncoreApp, roomId: string, actor: Actor): { here: RoomPerson[]; away: RoomPerson[] } {
 	const held = heldOf(app);
 	const { here, away } = roomMembership(app, roomId);
-	// Someone back during a guest's removal is here now: drop the hold at once, so no list hides them (#1614).
-	for (const s of here) {
-		const h = held.get(s.id);
-		if (h && !can(h.by, 'people:remove-any')) {
-			clearTimeout(h.timer);
-			held.delete(s.id);
-		}
-	}
-	const row = (isHere: boolean) => (s: (typeof here)[number]) => ({
+	const row = (s: (typeof here)[number]) => ({
 		id: s.id,
 		displayName: s.displayName,
 		color: s.color,
 		songs: removableOnLeave(app, s.id).length,
-		canRemove: mayRemove(actor, s.id, isHere)
+		canRemove: mayRemove(app, actor, s.id)
 	});
 	return {
-		here: here.filter((s) => !held.has(s.id)).map(row(true)),
-		away: away.filter((s) => !held.has(s.id)).map(row(false))
+		here: here.filter((s) => !held.has(s.id)).map(row),
+		away: away.filter((s) => !held.has(s.id)).map(row)
 	};
 }
 
-export type RemoveRefusal = 'unknown' | 'self' | 'here';
+/** `locked` is the `people` control refused: not joined, or the room's host locked it. */
+export type RemoveRefusal = 'unknown' | 'self' | 'locked';
 
-/** Starts the Undo window for removing `targetId` from `roomId`. Whether they are here is read now, on the server. */
+/** Starts the Undo window for removing `targetId` from `roomId`, here or away. Membership is read now, on the server. */
 export function requestRemove(
 	app: EncoreApp,
 	roomId: string,
@@ -67,7 +61,7 @@ export function requestRemove(
 	const isHere = here.some((s) => s.id === targetId);
 	if (!isHere && !away.some((s) => s.id === targetId)) return { refused: 'unknown' };
 	if (actor.singerId === targetId) return { refused: 'self' };
-	if (!mayRemove(actor, targetId, isHere)) return { refused: 'here' };
+	if (!mayRemove(app, actor, targetId)) return { refused: 'locked' };
 
 	const held = heldOf(app);
 	if (!held.has(targetId)) {
@@ -77,13 +71,13 @@ export function requestRemove(
 	return { held: true };
 }
 
-/** Cancels a removal still in its window. Only whoever asked for it, or the host, may. */
+/** Cancels a removal still in its window: whoever asked for it, or anyone the `people` control lets in. */
 export function undoRemove(app: EncoreApp, actor: Actor, targetId: string): 'undone' | 'gone' | 'forbidden' {
 	const held = heldOf(app);
 	const h = held.get(targetId);
 	if (!h) return 'gone';
 	const asker = Boolean(actor.singerId) && h.by.singerId === actor.singerId;
-	if (!asker && !can(actor, 'people:remove-any')) return 'forbidden';
+	if (!asker && !roomGate(app, actor.singerId, 'people').ok) return 'forbidden';
 	clearTimeout(h.timer);
 	held.delete(targetId);
 	return 'undone';
@@ -92,8 +86,7 @@ export function undoRemove(app: EncoreApp, actor: Actor, targetId: string): 'und
 function finishRemove(app: EncoreApp, targetId: string): void {
 	const h = heldOf(app).get(targetId);
 	heldOf(app).delete(targetId);
-	// Someone who came back during the window is here now, and only the host removes someone who is here.
-	if (!h || (!can(h.by, 'people:remove-any') && app.presence.online().includes(targetId))) return;
+	if (!h) return;
 	doLeave(app, targetId);
 	app.singers.endSession(targetId);
 	app.releaseSinger?.(targetId);

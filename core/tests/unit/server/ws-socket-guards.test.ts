@@ -79,9 +79,8 @@ test('tv:telemetry is honoured only from the TV seat: not a phone, not a cookiel
 		{ type: 'tv:seat', mine: true, tvOnline: true, next: false }
 	]);
 
-	// "Make this the TV": the copy takes the seat, the old holder is told, and only the new seat is honoured. Its
-	// `encore_admin` cookie names no live session, so the claim is a guest's: the host's is checked, not detected.
-	const copy = await open('tv', `${screen('B')}; encore_admin=${'h'.repeat(43)}`);
+	// "Make this the TV": the copy takes the seat, the old holder is told, and only the new seat is honoured.
+	const copy = await open('tv', screen('B'));
 	copy.ws.send(JSON.stringify({ type: 'tv:claim' }));
 	await settle();
 	expect(copy.frames.filter((f) => f.type === 'tv:seat')).toEqual([
@@ -95,10 +94,10 @@ test('tv:telemetry is honoured only from the TV seat: not a phone, not a cookiel
 	copy.ws.send(JSON.stringify({ ...frame, positionSec: 9 }));
 	await settle();
 	expect(await syncedPosition()).toBe(9);
-	// B's claim carried no host session, so B only stood in (#1249). Its tab closes: the room's TV, still open, is the
-	// TV again at once, told on the wire as exactly these four fields.
+	// D-02: the room has no host, so nothing is locked and B's tap named it the room's TV. Its tab closes: the room has
+	// no TV on line now, and A, a copy, does not take the seat back by itself; told on the wire as exactly these fields.
 	copy.ws.close();
 	await settle();
-	expect(seat.frames.at(-1)).toEqual({ type: 'tv:seat', mine: true, tvOnline: true, next: false });
+	expect(seat.frames.at(-1)).toEqual({ type: 'tv:seat', mine: false, tvOnline: false, next: false });
 	seat.ws.close();
 }, 20_000);

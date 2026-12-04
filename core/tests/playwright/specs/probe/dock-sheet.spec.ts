@@ -1,7 +1,7 @@
 // THE DOCK AND ITS QUEUE SHEET (#1475, #1558): with the keyboard up the dock is a hairline; the dock is a mini-player
 // card, and a tap on its now-line or a swipe up on it opens the Queue sheet (what is playing, the clock and the
-// transport, then the Queue); a swipe down or Back closes it. A drag on the page opens nothing. The host's sheet can
-// seek; a guest's bar is read-only.
+// transport, then the Queue); a swipe down or Back closes it. A drag on the page opens nothing. Any phone's sheet
+// seeks someone else's song (D-02 `playback`, open while no room host locked it).
 import { test, expect } from '../../world/fixtures';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { SEL } from '../../world/selectors';
@@ -92,8 +92,8 @@ test('keyboard up: a hairline; the card opens the Queue sheet, a drag on the pag
 		await expect(sheet).toBeVisible();
 		await expect(sheet.locator('.head')).toContainText('Maya');
 		await expect(theo.locator(SEL.queueElapsed)).toBeVisible();
-		await expect(sheet.locator('input[type=range]'), 'a guest has no seek').toHaveCount(0);
-		await expect(sheet.locator('.bar')).toHaveCount(1);
+		await expect(sheet.locator('input[type=range]'), 'a guest seeks too (D-02)').toHaveCount(1);
+		await expect(sheet.locator('.bar')).toHaveCount(0);
 		await expect(sheet.getByRole('button', { name: 'Skip', exact: true })).toBeVisible();
 		await expect(sheet.locator(SEL.queueMyCard), 'your turn is in the sheet').toBeVisible();
 		expect(await dockH(theo), 'the sheet floats; the dock does not grow').toBe(full);

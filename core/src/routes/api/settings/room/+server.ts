@@ -3,7 +3,8 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp, roomSyncOf } from '$lib/server/app';
 import { can } from '$lib/server/capabilities';
-import { actorOf } from '$lib/server/host-gate';
+import { actorOf, joinedSingerId } from '$lib/server/host-gate';
+import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 import { requireJsonType } from '$lib/server/http/json-body';
 import { mediaFor } from '$lib/server/realtime/hub';
 import { emitNowPlaying } from '$lib/server/realtime/player';
@@ -11,8 +12,6 @@ import type { RoomSettings } from '$lib/contract';
 
 export const PUT: RequestHandler = async ({ request, cookies, url }) => {
 	const app = getApp();
-	const actor = actorOf(cookies);
-	if (!can(actor, 'settings:write-room')) return json({ error: 'join the room to change these' }, { status: 403 });
 	requireJsonType(request);
 
 	// `?roomId=` names the room explicitly; an omitted param falls back to the LIVE room (app.activeRoomId), never a literal default — a param-less client (the phone settings page fetches this bare) would otherwise write to a room no reader is looking at. Read from the query string, not the body, so the JSON payload stays a pure Partial<RoomSettings> for the normalizer.
@@ -24,9 +23,17 @@ export const PUT: RequestHandler = async ({ request, cookies, url }) => {
 	} catch {
 		return json({ error: 'invalid json' }, { status: 400 });
 	}
-	// The quality ceiling is processing, so it stays on the Server side of the split.
-	if (body && typeof body === 'object' && 'maxQualityRank' in body && !can(actor, 'settings:write-processing'))
+	if (!body || typeof body !== 'object' || Array.isArray(body))
+		return json({ error: 'send an object' }, { status: 400 });
+	// The quality ceiling is processing, so it stays on the Server side of the split (an admin's, joined or not).
+	if ('maxQualityRank' in body && !can(actorOf(cookies), 'settings:write-processing'))
 		return json({ error: 'only the host can change the quality ceiling' }, { status: 403 });
+	// Every other field is the room's `settings` control (D-02): anyone joined, unless the room's host locked it. An
+	// admin session alone grants nothing here (API-07).
+	if (Object.keys(body).some((field) => field !== 'maxQualityRank')) {
+		const gate = roomGate(app, joinedSingerId(cookies), 'settings');
+		if (!gate.ok) return roomGateRefusal(gate);
+	}
 
 	app.settings.setRoom(body, roomId);
 	const settings = app.settings.getEffective(roomId);

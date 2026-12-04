@@ -14,7 +14,8 @@ import type {
 } from '../../contract';
 import { canRetryPlay, singHistoryFrom } from '../../contract';
 import type { AuthoritativeState } from '../state/store';
-import { can, type Capability } from '../capabilities';
+import type { RoomControl } from '../../contract/roles';
+import type { RoomGate } from '../rooms/room-gate';
 import { queueEntries } from '../db/schema';
 import { entryPrefsRefusal, onDeckOpRefusal, type OnDeckOp } from './on-deck-ops';
 import { forRoomOpRefusal, type ForRoomOp } from './for-room-op';
@@ -86,9 +87,9 @@ export interface HubDeps {
 	/** Resolved from the session cookie at WS upgrade; `undefined` for a socket that never joined. `add`
 	 *  MUST carry THIS id, never one the client picks, or any socket could queue songs as anybody. */
 	actorSingerId?: string;
-	/** Is the sender the host, verified now against the live host sessions? `for-room` and `seek` ask. Absent is no: a
-	 *  caller that cannot verify must not grant it. */
-	actorIsHost?: () => boolean;
+	/** May the sender use this room control (D-02 `canRoom()`, against the room's opt-in host and its locks)? Asked only
+	 *  for someone else's song or turn: your own are always yours. Absent reads as a room with no host. */
+	roomGate?: (control: RoomControl) => RoomGate;
 	/** Is a TV connected to this room? The hold's fallback starts a song only where one can play it. Absent reads as
 	 *  yes, the only safe default for a caller that cannot know: it never leaves a room paused for good. */
 	tvConnected?: () => boolean;
@@ -105,29 +106,35 @@ type EntryMutatingOp = Exclude<
 >;
 
 /**
- * The capability each entry op asks for, and what it says when refused.
+ * The room control (D-02) each entry op asks for on someone else's entry.
  *
  * `satisfies Record<EntryMutatingOp, …>` is the load-bearing part: a new entry-mutating op cannot COMPILE
- * without a gate here. The previous shape — one hand-written `if (!can(…))` per switch arm — could only be
- * policed by a guard grepping the three arms it knew about, so a fourth arm added with a copy-pasted
- * capability was both legal and invisible.
+ * without a gate here.
  */
 const ENTRY_OP_GATE = {
-	remove: { capability: 'queue:remove-any', refusal: 'not allowed to remove this entry' },
-	move: { capability: 'queue:reorder-any', refusal: 'not allowed to reorder this entry' },
-	'move-to-index': { capability: 'queue:reorder-any', refusal: 'not allowed to reorder this entry' },
+	remove: 'line',
+	move: 'line',
+	'move-to-index': 'line',
 	// Swapping someone's song takes their pick away exactly as a remove does, so it asks for the same thing.
-	'replace-media': { capability: 'queue:remove-any', refusal: 'not allowed to change this entry' }
-} as const satisfies Record<EntryMutatingOp, { capability: Capability; refusal: string }>;
+	'replace-media': 'line'
+} as const satisfies Record<EntryMutatingOp, RoomControl>;
+
+/** What a refused room control says on the old wire (its toast); the D-01 `reject` carries `locked` and the host. */
+export const LOCKED_REFUSAL = 'The host locked this.';
+
+/** Null when the sender may use `control`, else the refusal. */
+export function roomRefusal(deps: Pick<HubDeps, 'roomGate'>, control: RoomControl): string | null {
+	const gate = deps.roomGate?.(control);
+	if (!gate || gate.ok) return null;
+	return gate.code === 'locked' ? LOCKED_REFUSAL : 'join the room first';
+}
 
 /**
  * The one gate for every entry op. Order is the whole contract:
  *  1. unknown entry first, so a ghost id never reports as a permission problem;
  *  2. `toIdx` shape next — a non-integer is refused rather than silently clamped to 0 by `moveToIndex`;
- *  3. OWNERSHIP SHORT-CIRCUITS BEFORE `can()`. The `-any` capabilities mean "someone else's entry", so
- *     asking for one on your own song would refuse a singer their own turn the moment `can()` narrows to a
- *     host role. Every queue capability resolves the same for a singer today, so the ORDER is what carries
- *     the rule, not a test of behaviour.
+ *  3. OWNERSHIP SHORT-CIRCUITS BEFORE the room control: your own picks are always yours, so a locked `line`
+ *     never reaches your own song (03 §1.5).
  *  4. ON DECK IS HELD, last, and keyed on the HELD entry's owner, not the moved one's: a reorder by anyone but Theo may
  *     not move Theo's On deck entry or land a row in front of it — Ana's own song included (proposal 14,
  *     `heldOnDeck`). Theo keeps every move he has. Removal is not a reorder and is not held.
@@ -157,10 +164,10 @@ function entryOpRefusal(op: Extract<QueueOp, { op: EntryMutatingOp }>, deps: Hub
 		// Removing the playing entry ends the song, so it is a skip and obeys Who can skip (#1571). Nothing else a client
 		// sends reaches the playing entry: reorders index queued rows only, and a swap needs a waiting turn.
 		const ends = op.op === 'remove' && op.id === deps.state.playback.currentEntryId;
-		if (ends && deps.getSettings?.().room.whoCanSkip === 'singer' && !deps.actorIsHost?.())
-			return 'only the singer can skip this song';
-		const gate = ENTRY_OP_GATE[op.op];
-		if (!can({ singerId: deps.actorSingerId }, gate.capability)) return gate.refusal;
+		// D-02/D-31: someone else's skip needs Who can skip: everyone AND an unlocked `skip`; the host gets no bypass.
+		if (ends && deps.getSettings?.().room.whoCanSkip === 'singer') return 'only the singer can skip this song';
+		const refused = roomRefusal(deps, ends ? 'skip' : ENTRY_OP_GATE[op.op]);
+		if (refused) return refused;
 	}
 	// A replace moves no turn, as a remove does not, so the On deck hold (a guard on reorders) does not judge it:
 	// Pick another keeps the singer's spot. The dead song it replaces was never On deck, since only a playable one is.

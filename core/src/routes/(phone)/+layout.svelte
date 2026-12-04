@@ -33,7 +33,6 @@
 	   lazy `import()` would only add a fetch before the dock can paint. */
 	import NowPlayingStrip from '$lib/ui/NowPlayingStrip.svelte';
 	import { watchKeyboard } from '$lib/keyboard';
-	import { isHostPhone } from '$lib/stores/host';
 	import type { Toaster as ToasterComponent } from '$lib/components/ui/sonner';
 	import toasterUrl from 'virtual:toaster-url';
 
@@ -76,7 +75,8 @@
 
 	// The song on stage is this phone's: the Queue sheet's head gives way to your card, which holds the transport.
 	let ownSong = $state(false);
-	// "Who can skip" (#1571): with the singer only, the sheet's Skip is for the singer and the host.
+	// shim: legacy-adapter. "Who can skip" (#1571): with the singer only, the sheet's Skip is the singer's alone (D-02:
+	// no admin bypass), and its seek bar is everyone's `playback`; a host's lock answers with `player:locked`.
 	let everyoneSkips = $state(true);
 
 	/* "YOU'RE UP" LIVES HERE, not on /queue, because it is the one turn signal that must reach the guest on ANY tab:
@@ -100,8 +100,6 @@
 	   the now-line a beat later, a layout shift. Said by the live region below. */
 	const cueOnLip = $derived(onDeckHere && hasSong && !!deckTitle);
 	const turnHere = $derived(cueOnLip || (ownSong && page.url.pathname !== '/queue'));
-	// The host's sheet has a seek bar (#1475); a guest's is read-only.
-	let host = $state(false);
 	/* THE KEYBOARD (#1475): while it is up, the dock is a hairline, so search results keep the screen. */
 	let keyboard = $state(false);
 	onMount(() => watchKeyboard((up) => (keyboard = up)));
@@ -121,8 +119,6 @@
 			() => null
 		);
 		if (!sheetParts) return void goto(resolve('/queue'));
-		// Asked at the open, not at mount: the answer is cached for the page's life, and /host forgets it on an unlock.
-		host = await isHostPhone();
 		pushState('', { queueSheet: true });
 	}
 	const closeSheet = () => page.state.queueSheet && history.back();
@@ -428,7 +424,7 @@
 		const entryId = tapTarget();
 		if (entryId) transport({ cmd, entryId });
 	}
-	// The host's seek from the Queue sheet (#1475), named like skip so a seek on a song that went is dropped.
+	// The seek from the Queue sheet (#1475), named like skip so a seek on a song that went is dropped.
 	function seek(positionSec: number): void {
 		const entryId = tapTarget();
 		if (entryId) transport({ cmd: 'seek', positionSec, entryId });
@@ -658,10 +654,10 @@
 			elapsedSec={livePos}
 			durationSec={durationSec}
 			isPlaying={isPlaying}
-			onseek={host ? seek : undefined}
+			onseek={ownSong && page.url.pathname !== '/queue' ? undefined : seek}
 			own={ownSong && page.url.pathname !== '/queue'}
 			ontoggle={() => transport({ cmd: isPlaying ? 'pause' : 'play' })}
-			onskip={everyoneSkips || ownSong || host ? () => targeted('skip') : undefined}
+			onskip={everyoneSkips || ownSong ? () => targeted('skip') : undefined}
 			onclose={closeSheet}
 		>
 			{#if page.url.pathname !== '/queue'}<Queue />{/if}

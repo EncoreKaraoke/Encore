@@ -75,16 +75,14 @@ for (const [who, actor] of [
 	});
 }
 
-test('the transport stays with everyone: another guest pauses, restarts and skips; a seek is the host’s', () => {
+test('the transport stays with everyone while nothing is locked: another guest pauses, restarts, seeks and skips', () => {
 	const { state, deps, toOrigin, send } = room('theo');
 	handlePlayerCommand({ cmd: 'pause' }, deps, send);
 	expect(state.playback.isPlaying).toBe(false);
 	handlePlayerCommand({ cmd: 'restart', entryId: 'maya-song' }, deps, send);
 	expect(state.playback.isPlaying).toBe(true);
-	// A guest's seek is ignored (#1495); the same guest as host seeks.
+	// D-02: a seek is the `playback` control too, open to everyone while the room's host has not locked it.
 	handlePlayerCommand({ cmd: 'seek', positionSec: 42, entryId: 'maya-song' }, deps, send);
-	expect(state.playback.positionSec).toBe(0);
-	handlePlayerCommand({ cmd: 'seek', positionSec: 42, entryId: 'maya-song' }, { ...deps, actorIsHost: () => true });
 	expect(state.playback.positionSec).toBe(42);
 	handlePlayerCommand({ cmd: 'skip', entryId: 'maya-song' }, deps, send);
 	expect(state.playback.currentEntryId).toBe('theo-song');

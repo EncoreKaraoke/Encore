@@ -1,5 +1,5 @@
-<!-- THE SCREENS PAGE (proposal 34): every /tv open in this room, the TV first. The host names a screen, makes one the
-	TV, or removes one. Its door is on the room scope. docs/FRONTEND.md#the-screens-page -->
+<!-- THE SCREENS PAGE (proposal 34): every /tv open in this room, the TV first. Anyone joined names a screen, makes one
+	the TV, or removes one, unless the room's host locked screens (D-02). Its door is on the room scope. docs/FRONTEND.md#the-screens-page -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import SettingsScope from '$lib/ui/SettingsScope.svelte';
@@ -15,7 +15,7 @@
 	import { toast } from '$lib/ui/toast';
 	import { DELETE_UNDO_MS, type TvShow } from '$lib/contract';
 
-	let { data }: { data: { host: boolean; screens: ScreenRow[]; midSong: boolean; tvAddress: string; tvQr: string } } =
+	let { data }: { data: { canAct: boolean; screens: ScreenRow[]; midSong: boolean; tvAddress: string; tvQr: string } } =
 		$props();
 	let adding = $state(false);
 
@@ -122,9 +122,9 @@
 		</form>
 	{:else}
 		<div class="links">
-			<!-- The host's: the seat's holder can end songs. While a song is on, a screen becomes the TV only when tapped
-				there (proposal 34): locked here. -->
-			{#if !s.isTv && s.canBeTv && data.host}
+			<!-- shim: legacy-adapter. The `screens` room control (D-02): offered unless the room's host locked it. While a
+				song is on, a screen becomes the TV only when tapped there (proposal 34): locked here. -->
+			{#if !s.isTv && s.canBeTv && data.canAct}
 				<Button
 					variant="ghost"
 					size="tap"
@@ -136,8 +136,10 @@
 					{#if midSong}<Icon name="lock" />{/if}Make this the TV
 				</Button>
 			{/if}
-			<Button variant="ghost" size="tap" disabled={busy === s.id} onclick={() => startRename(s)}>Rename</Button>
-			{#if s.canRemove && data.host}
+			{#if data.canAct}
+				<Button variant="ghost" size="tap" disabled={busy === s.id} onclick={() => startRename(s)}>Rename</Button>
+			{/if}
+			{#if s.canRemove && data.canAct}
 				<Button variant="ghost" size="tap" disabled={busy === s.id} onclick={() => act('remove', s)}>Remove</Button>
 			{/if}
 		</div>

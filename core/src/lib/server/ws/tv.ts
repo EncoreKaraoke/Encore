@@ -10,7 +10,7 @@ import {
 	type ServerEvent
 } from '../../contract';
 import type { EncoreApp } from '../app';
-import { hostByTokens } from '../host-check';
+import { canRoom } from '../../contract/roles';
 import type { HubDeps } from '../realtime/hub';
 import { handleTelemetry, onTvHello } from '../realtime/player';
 import { clockFrame, pongFrame, serverNow } from '../realtime/tv-clock';
@@ -202,10 +202,12 @@ export function createTvChannel(app: EncoreApp) {
 						seatAudio = { key: ws.data.tvKey!, audio: evt.audio };
 					break;
 				case 'tv:claim':
-					// A tap on a screen carrying a live host session is the host's choice; any other tap makes a stand-in.
+					// Naming the room's TV is the `screens` room control (D-02): open to anyone at a screen unless the room's
+					// host locked it, and then the tap makes a stand-in. A screen is no singer, so it is never the host.
 					if (ws.data.tvKey !== undefined) {
-						const byHost = hostByTokens(app, ws.data.hostToken, ws.data.deviceToken);
-						announceSeat(tvSeats.claim(ws.data.roomId!, ws.data.tvKey, byHost));
+						const host = app.rooms.host(ws.data.roomId!);
+						const names = canRoom({ singerId: '' }, { host }, 'screens', app.now()) === 'yes';
+						announceSeat(tvSeats.claim(ws.data.roomId!, ws.data.tvKey, names));
 					}
 					// The new seat is the TV now: a hold left waiting for one starts here, as on the seat's hello.
 					if (seated(ws)) onTvHello(deps);

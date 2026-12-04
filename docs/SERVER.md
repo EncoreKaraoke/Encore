@@ -161,7 +161,7 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   slot and never occupies a queued index, so an insert can never displace the song on stage.
 - **`move` counts the singer's OWN queued picks; `move-to-index` counts every queued entry.** `move` permutes
   one singer's songs among slots that singer already holds, so it can never jump another singer — a
-  cross-singer move must be `move-to-index`, gated on `queue:reorder-any`. Counting a playing entry in
+  cross-singer move must be `move-to-index`, gated on the `line` room control. Counting a playing entry in
   either index space makes every index one short.
 - **A song the TV cannot play is not sung.** `tv:telemetry` with `status: 'failed'` advances the room exactly
   as `ended` does, under the same entryId rule, but the server-owned `play-failed` op puts the entry back to
@@ -187,7 +187,7 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   counts `playFailures`; at `MAX_PLAY_FAILURES` (2) the hub refuses `retry-play` and the phone offers only Pick
   another. Its `replace-media` lifts the hold and starts the count again for a DIFFERENT song; the same song keeps
   its count and is refused past the limit, like a Try again. On a HELD turn `replace-media` is owner-only too: its
-  `remove-any` gate applies only to a turn that is not held. Its optional `guideLevel` (the new song's, from Your
+  `line` gate on someone else's turn applies only to a turn that is not held. Its optional `guideLevel` (the new song's, from Your
   songs; absent is the room default) is a preset, so it is checked like one and only the singer may send it. Those two ops are the only client ops that clear
   `playFailed`. Both fields are server-owned: a re-sent `add` keeps the server's values.
 - **The for-room op: "Everyone's up" is a label, not a second singer (proposal 41).** `{ op: 'for-room'; id; on }`
@@ -518,15 +518,13 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
   topic and no other, and the id comes from the internal `rooms.id`. Publishing anywhere else is how one
   room's event reaches another room's clients.
 - **Every command is gated in ONE place**, `validateCommand` in `src/lib/server/realtime/hub.ts`, against
-  `can()` in `src/lib/server/capabilities.ts`. There is exactly one auth axis: anonymous versus a singer
-  holding a session cookie. `can()` grants EVERY capability to any singer with a non-empty id and none to
-  anyone else — including `player:control`, `settings:write-global`, `settings:write-room`,
-  `queue:reorder-any` and `queue:remove-any`. A capability check is therefore a LIVENESS check and not an
-  authorization one; treat any new capability as open to every phone on the LAN.
-- **Ownership is the only finer-grained gate that exists.** A singer may remove their own entry
-  unconditionally; touching somebody else's needs `queue:reorder-any` / `queue:remove-any`, which every
-  joined singer also has. `move` can never cross singers by construction — it permutes one singer's picks
-  among slots that singer already holds — so a cross-singer move must be `move-to-index`.
+  the room gate ([The room host](#the-room-host)): `roomRefusal(deps, control)` asks `canRoom()` for the actor
+  against the room's opt-in host and its locks. With no host, or no lock on that control, every joined singer
+  may; an unjoined socket never may. An admin session grants nothing here (API-07), and a socket never carries one.
+- **Ownership comes first.** A singer may remove or move their own entry unconditionally; touching somebody
+  else's is the `line` room control (`remove`, `move`, `move-to-index`, `replace-media`; `ENTRY_OP_GATE`), and
+  removing the one playing is `skip`. `move` can never cross singers by construction — it permutes one singer's
+  picks among slots that singer already holds — so a cross-singer move must be `move-to-index`.
 - **On deck is held (proposal 14).** While its On deck card shows — someone else sings and it plays next — the
   room's next playable entry keeps its turn. Which entry that is has ONE rule, `heldEntryId`
   (contract/queue/on-deck-hold.ts), read by the server, the phone's pinned row and both sides' add placement:
@@ -540,9 +538,9 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
     host remove (`remove` is never held), and when they leave (`doLeave` removes their queued songs).
   Changing the room's queue order mid-song re-places only future adds, never existing rows, so it cannot reorder
   past the hold; a later "re-sort on change" would have to respect it.
-- **`can()` gates only CROSS-ACTOR operations.** Removing or reordering your own entry needs no capability;
-  `queue:remove-any` / `queue:reorder-any` gate acting on someone else's. Routing a singer's own move
-  through a capability check blocks their own song the moment `can()` starts enforcing a host role.
+- **The room gate covers only CROSS-ACTOR operations.** Removing or reordering your own entry asks no room
+  control; the `line` control gates acting on someone else's. Routing a singer's own move through the gate
+  would let a host's lock take a guest's own song from them.
 - **The actor identity is resolved from the session cookie at WS upgrade and is never client-supplied.** An
   `add` op's `singerId` must MATCH it, or any socket could queue songs as anybody.
 - **`status` is never accepted from the wire.** Only `src/lib/server/realtime/player.ts` applies a status
@@ -731,7 +729,11 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   every `/api/admin/*` route but the door, which since D-03 holds the accounts, library, lyrics-fix and global
   settings writes. HOST-ONLY (403): the quality ceiling on `PUT /api/settings/room`, `GET /api/metrics?format=csv`,
   and the `/metrics/[mediaId]` and `/admin` pages; the song page offers the
-  lyrics re-pick to the host alone. Everything that mutates a caller's own record or queues work is
+  lyrics re-pick to the host alone. ROOM CONTROLS (D-02, [The room host](#the-room-host)): every other field of
+  `PUT /api/settings/room` (`settings`), `POST /api/screens` (`screens`), `POST /api/host/tonight` (`night`) and
+  `POST|DELETE /api/people/:id/remove` (`people`) are any joined singer's, `401 not_joined` without a session in
+  the active room and `403 locked` when the room's host locked that control; an admin session alone is not joined.
+  `POST|DELETE /api/room/host` and `PUT /api/room/host/locks` are the room host's own. Everything that mutates a caller's own record or queues work is
   session-gated: `POST /api/process` stays a singer's, because picking a song to sing is the party.
   KEPT-ONLY: `DELETE /api/me/person` and `DELETE /api/me/person/others` need the singer cookie AND this
   phone's device cookie, naming the same person ([Kept people](#kept-people)). `/api/me/nights`, `/api/me/playlists`
@@ -761,8 +763,8 @@ copy. `src/lib/server/rooms/tv-seat.ts` owns the rules; `server.ts` only feeds i
 | The core restarts | `rooms.tv_seat` kept the holder, so it gets the seat back when it reconnects, and a copy that reconnects first is not promoted for 60 s (`TV_SEAT_SLOW_BOOT_MS`): a TV boots slower than a phone tab |
 | The holder is gone for 15 s (`TV_SEAT_GRACE_MS`), e.g. its cookie was cleared | The newest copy with a cookie stands in; with none, the seat goes free and the next screen stands in. Never while the holder's cookie connected within the last 60 s, so a TV that flaps while it boots keeps its seat |
 | The room's TV comes back while a screen stands in for it | Between songs, it takes the seat back at once, and the stand-in becomes a copy (told first, so two screens never play). Mid-song it waits: a screen becomes the TV mid-song only when tapped (owner ruling), so the stand-in keeps the sound and the TV hears `next: true` ("TV again after this song"). It takes the seat at the next song boundary (`boundary`, run on every broadcast that moves the current song), at a tap, or at once if the stand-in closes |
-| A copy sends `tv:claim` ("Make this the TV") | It takes the seat at once, and the old holder becomes a copy. It becomes the room's TV only when the tap is the host's: the socket's `encore_admin` cookie names a live host session at that moment. Anyone else's tap makes a stand-in (#1249), which keeps the seat until the host removes it, the room's TV is tapped, or the stand-in closes |
-| The host's **Make this the TV** on the Screens page | The same move, and the screen becomes the room's TV |
+| A copy sends `tv:claim` ("Make this the TV") | It takes the seat at once, and the old holder becomes a copy. It becomes the room's TV unless the room's host locked `screens` (D-02, `canRoom`): then the tap makes a stand-in (#1249), which keeps the seat until someone allowed removes it, the room's TV is tapped, or the stand-in closes. A `/tv` carries no singer, so it is never the host |
+| **Make this the TV** on the Screens page | The same move, and the screen becomes the room's TV. The `screens` room control |
 | A socket with no cookie | Never holds the seat and cannot claim it |
 
 Each TV socket hears `tv:seat { mine, tvOnline, next }` on connect and whenever any of them changes. `tvOnline` is
@@ -770,21 +772,20 @@ whether the seat's screen has a live socket, so while the TV is gone a copy says
 instead of "This screen is quiet". It is one boolean and changes nothing about who may hold or claim the
 seat. `rooms.tv_seat` stores a SHA-256 of the cookie, never the cookie itself.
 
-**The room's TV** is the screen the host chose, or, while none is named, the first screen into an empty room: a free
-seat with no other `/tv` open, cookieless ones included (#1249).
-The host chooses with **Make this the TV**, on the Screens page or tapped on a screen carrying the host's cookie. Any
-other screen holding the seat only stands in: one promoted because the holder was gone, or one a guest tapped. So a
-guest's script that claims the seat, or stood in while the TV was off, cannot keep it from the room's TV, and the host
-can remove it (#1204's review, R1).
+**The room's TV** is the screen last named with **Make this the TV**, or, while none is named, the first screen into an
+empty room: a free seat with no other `/tv` open, cookieless ones included (#1249).
+Naming it is the `screens` room control: on the Screens page, or tapped on a `/tv`, anyone may unless the room's host
+locked it. Any other screen holding the seat only stands in: one promoted because the holder was gone, or one tapped
+while `screens` is locked. So with `screens` locked, a guest's script that claims the seat cannot keep it from the
+room's TV, and the host can remove it (#1204's review, R1).
 shortcut: the room's TV is kept in memory, and after a core restart none is named: the saved holder gets its seat back
-but is a stand-in until the host chooses a screen or one enters an empty room. Removing a stand-in then hands the
+but is a stand-in until a screen is named or one enters an empty room. Removing a stand-in then hands the
 seat to the newest other open screen with a cookie, as a stand-in, and frees it only when none is open, so a removed
 script that redials never finds a free seat to be named in (#1254's review, M1). Persist it next to `rooms.tv_seat`
 if hosts mind.
 
-The host's cookie on a `/tv` socket is read at the upgrade and checked against the live host sessions at each
-`tv:claim`, and nowhere else: it names the room's TV and unlocks nothing on `/ws`. A forged or expired cookie is a
-guest's tap.
+No admin cookie is read on `/ws` at all (API-07): a `tv:claim` asks the room's host and its locks at that moment,
+never who the tapping browser is.
 
 **The seat is an identity, not an auth gate.** Only the cookie's shape is checked, so a planted or known
 `encore_tv` value (cookies are not port-scoped) counts as the same screen as its holder. That buys nothing a
@@ -827,9 +828,10 @@ skipped first is never confirmed, and its fallback cannot confirm the next one. 
 ### Screens
 
 The Screens page (`docs/FRONTEND.md#the-screens-page`) lists every `/tv` open in the served room. It reads
-`GET /api/screens` and acts through `POST /api/screens { action, id, name? }`. Both are anyone joined
-(`screens:manage`, a Party capability since the settings split); `remove`, `undo-remove` and `tv` are the host's
-(`screens:remove`), because the TV's seat can end songs, and a POST must be JSON. `src/lib/server/rooms/tv-screens.ts` keeps the list. `server.ts` feeds
+`GET /api/screens` and acts through `POST /api/screens { action, id, name? }`. Reading is anyone joined
+(`screens:manage`); every action is the `screens` room control ([The room host](#the-room-host)), one gate before
+the switch, so a room's host who locks `screens` locks renaming, layouts, removing and making the TV together. A
+POST must be JSON. `src/lib/server/rooms/tv-screens.ts` keeps the list. `server.ts` feeds
 it socket edges and wires the actions to the sockets and the seat (`app.screens`).
 
 - **A screen** is its `tvId`, the hash the seat uses. A cookieless `/tv` is one socket, and it can never be the TV.
@@ -870,20 +872,63 @@ it socket edges and wires the actions to the sockets and the seat (`app.screens`
     hold back a script, only refuse the room's own TV (#1204's review). Memory stays bounded by `REMEMBER_MAX` and
     `REMEMBER_MS`, and no other socket kind is capped either.
 
-None of this is on `/ws` for the host: a socket never carries a host capability. A copy can report its drift and
-nothing else here (a `?show=` only seeds its own layout, as above); the one host check on `/ws` is whose `tv:claim` names the room's TV ([The TV seat](#the-tv-seat)).
+None of this is on `/ws` for an admin: a socket never carries an admin session. A copy can report its drift and
+nothing else here (a `?show=` only seeds its own layout, as above); the one room check on `/ws` is whether a
+`tv:claim` names the room's TV ([The TV seat](#the-tv-seat)).
+
+### The room host
+
+D-02 (ENC-API-010, #1909). A room has at most one **host**: the phone that tapped Take host. Hosting is opt-in and
+locks nothing by itself; the host then locks room controls one by one. The machine's admin
+([The host key](#the-host-key)) is a different role, and an admin session grants nothing in the room (API-07).
+
+- **On disk.** `rooms.host_singer_id` and `rooms.host_since` (null: no host) and `rooms.host_locks`, a JSON array of
+  room controls (default `[]`). `host_invites` is the table "Pass hosting" (D-40) will use; nothing writes it yet.
+  `RoomRepository.host(id)` reads them back as the contract's `HostState { by: { singerId }, since, locks, all }`,
+  keeping only real controls, in `ROOM_CONTROLS` order.
+- **The nine room controls** (`ROOM_CONTROLS`, `src/lib/contract/roles.ts`): `playback`, `skip`, `line`, `people`,
+  `screens`, `settings`, `crates`, `phases`, `night`. `canRoom(actor, room, control, now)` is the one rule, shared
+  by the server and the snapshot: no host, yes; the host, yes; otherwise `locked` when `all` or the control is in
+  `locks`. The server asks it through `roomGate(app, singerId, control)` (`src/lib/server/rooms/room-gate.ts`), which
+  first needs a singer joined to the active room (`joinedSingerId`); its HTTP refusals are `401 not_joined` and
+  `403 locked` with `detail.host`, the host's singer id. On `/ws` a locked queue op is an `op:reject` with reason
+  `The host locked this.`, and a locked player command is `player:locked { cmd }` to that phone only.
+- **Where each control is asked.** `playback`: play, pause, restart and seek on someone else's song. `skip`: a skip
+  or removing the song playing, on someone else's song. `line`: removing, moving or swapping someone else's turn.
+  `people`: removing someone, and undoing a removal someone else asked for. `screens`: every Screens page action and
+  a tap on a `/tv`. `settings`: every Party field of `PUT /api/settings/room`. `night`: Show the night. A singer's
+  own song and turn ask nothing: key and guide stay the singer's alone, and "Who can skip: The singer" still keeps a
+  skip with the singer whoever is host.
+- **Another phone of the host's own kept person is not the host** (DL-OWN-05): hosting is a singer, not a person, so
+  that phone gets `locked` like any guest.
+- **`POST /api/room/host`** (Take host): `401 not_joined`, or `409 host_taken` with `detail.host` when someone else
+  holds it. Two at once: the UPDATE is conditional on no host, so the first wins and the second gets the 409.
+  Taking it again is a no-op. **`DELETE /api/room/host`** (Stop being host): the host only, else `403 forbidden`; it
+  clears the locks too. **`PUT /api/room/host/locks { locks, all? }`**: the host only; `locks` must be an array of
+  room controls (`400 bad_request` otherwise), and `all` may only be `false` (`400`, `detail.all: 'D-40'`).
+  shortcut: Lock everything (`all`), the Undo of Stop being host (`restore`) and Pass hosting are D-40
+  (ENC-API-140).
+- **Hosting ends with the host.** When the host leaves or is removed (`doLeave`), the room is open again.
+- **What every phone hears.** Each change runs `app.roomChanged(notice)`: the room's snapshot is diffed, so phones get
+  a `room.patch` with the new `host` and a `me.patch` with their `capabilities` and `isHost`, and an `event` frame
+  with the notice (`notice.host`, `notice.lock` with `what: 'locked:<controls>' | 'open:<controls>'`, or
+  `notice.release`).
+- **The TV seat follows it.** With `screens` open, a tap on any `/tv` names the room's TV, so a guest can seat their
+  own tab, and the seat can end songs; a room that wants "Who can skip: The singer" kept from every guest locks
+  `screens` too.
 
 ### The host key
 
-Proposal 30, PR 1 (#1080, #1119), and its v2 settings split. Settings come in two halves. **Party** is anyone
-joined: turns, sound, the TV, lyrics, Ready for tonight, Show the night, the Screens page (naming a screen and what
-a copy shows) and People. **Server** is the host's: processing (the room's quality ceiling included), the library,
-accounts, the join address, the operator pages, and making a screen the TV or removing one. A singer still runs the queue (skip, reorder, remove, pick a song); the TV only displays.
-`can()` (`src/lib/server/capabilities.ts`) is the one place that says so: `settings:write-processing`,
-`settings:write-global`, `operator:read`, `media:delete`, `media:edit`, `people:reset`, `people:remove-any` and
-`screens:remove` need `actor.host`; the host may do everything else too, joined or not; anyone else needs a
-joined singer. A room write carrying `maxQualityRank` needs `settings:write-processing` on top of
-`settings:write-room`.
+Proposal 30, PR 1 (#1080, #1119), and its v2 settings split. Settings come in two halves. **Party** is the room's:
+turns, sound, the TV, lyrics, Ready for tonight, Show the night, the Screens page and People, each anyone joined
+unless the room's host locked it ([The room host](#the-room-host)). **Server** is the admin's: processing (the room's
+quality ceiling included), the library, accounts, the join address and the operator pages. A singer still runs the
+queue (skip, reorder, remove, pick a song); the TV only displays.
+`can()` (`src/lib/server/capabilities.ts`) says what the machine lets an actor do: `settings:write-processing`,
+`settings:write-global`, `operator:read`, `media:delete`, `media:edit` and `people:reset` need `actor.host` (an admin);
+`player:control`, `screens:manage` and `ready:check` need a joined singer or an admin. A room write carrying
+`maxQualityRank` needs `settings:write-processing`. No room control is a capability, so an admin session alone
+changes nothing in the room (API-07).
 
 - **Where the key comes from.** With `ENCORE_ADMIN_TOKEN` set, that is the key. Unset, core mints a 256-bit
   key at every start (`HostKey`, `src/lib/server/host-key.ts`) and prints it once, as
@@ -919,8 +964,7 @@ joined singer. A room write carrying `maxQualityRank` needs `settings:write-proc
   unlocks Server by being logged in rather than pasting the key. `hostByTokens` (`src/lib/server/host-check.ts`)
   is the one check: a live `encore_admin` session, or a device cookie (`__Host-encore_device`, else
   `encore_device`) that resolves to a kept device whose person's login has the flag. `isHost` runs it for every
-  HTTP host gate, and the socket runs it too, at the same frames it checks the host cookie (`seek`, `for-room`,
-  a skip past "Who can skip: The singer", and `tv:claim`), from the device cookie stored unverified at upgrade.
+  HTTP admin gate. The socket never runs it, and reads neither cookie (API-07).
   `PUT /api/admin/session/login { use }` (D-30) sets it on the caller's own login only: turning it on needs the
   key's own session (`holdsHostKey`, else 403), turning it off needs an admin; 409 with no login on this phone.
   **Turning it on signs out the person's other phones** and re-keys this one, as "Sign out the other phones"
@@ -931,8 +975,8 @@ joined singer. A room write carrying `maxQualityRank` needs `settings:write-proc
   "Sign out the other phones" and a reset code all end it, and the flag goes with the login.
 - **What a guest sees.** The Party pages (`/settings`, `/settings/behind`, `/settings/ready`,
   `/settings/screens`, `/settings/people`) open for anyone joined, through `partyGate`; the one Server control on
-  them, Quality, is disabled with a lock for anyone but the host, and the Screens page offers Remove to the host
-  only. `/settings/server` loads for a joined guest with the panel `inert` and one card, "Only the host can
+  them, Quality, is disabled with a lock for anyone but the admin, and the Screens page offers its actions only while
+  the `screens` room control is open to this phone. `/settings/server` loads for a joined guest with the panel `inert` and one card, "Only the host can
   change these", naming what the host link looks like. The operator pages send anyone else to `/host`. The
   server refuses a write either way, with 403.
 
@@ -943,8 +987,8 @@ exposure to the internet. What each attack gets:
 | --- | --- |
 | A guest elevates to host | Refused. The host capabilities read only `encore_admin`, or the device cookie of a login the key holder made admin; a singer cookie presented as either resolves to no session, and only the key's own session turns the admin flag on. |
 | A guest retargets the QR (`joinOrigin`) to a phishing page | Refused (403); this was the most direct path to stealing a session. |
-| The TV, or a cookieless socket or request | Holds no capability: no singer, no host. A socket never carries a host capability. Its host and device cookies are kept UNVERIFIED and asked about only at the frames a host may act on: a `/tv` socket's `tv:claim` (does it name the room's TV), and a phone's `for-room` on someone else's song ([The for-room op](#queue-ordering-and-rotation)), `seek`, and a skip past "Who can skip: The singer". Each checks them at that frame (`hostByTokens`: the live host sessions, or an admin login's live device), so a forged, copied-after-sign-out or expired one counts as a guest's. |
-| A guest's script claiming the TV seat | It moves the sound (the no-lockout rule), but only stands in: the host removes it from the Screens page and the room's TV plays again. Only the host's choice, or the first screen into an empty room, names the room's TV (#1249): the seat's holder can end songs, so a guest who could seat their own tab would get around "Who can skip". The settings split keeps "make this the TV" with the host (`screens:remove`). A Remove never leaves a free seat while another screen is open. |
+| The TV, or a cookieless socket or request | Holds no capability: no singer, no admin. A socket never carries an admin session and reads no admin or device cookie (API-07); every room check on `/ws` is `canRoom()` against the room's host and locks ([The room host](#the-room-host)). |
+| A guest's script claiming the TV seat | It moves the sound (the no-lockout rule). With `screens` open it names the room's TV, as any guest's tap may (D-02); the seat's holder can end songs, so a room that keeps "Who can skip: The singer" from guests locks `screens`. Then the script only stands in, and the host removes it from the Screens page and the room's TV plays again (#1249). A Remove never leaves a free seat while another screen is open. |
 | Brute-forcing the key | Infeasible, because of key length alone: a minted key is 256 bits, and core refuses to start with an `ENCORE_ADMIN_TOKEN` under 24 characters. Characters are code points, counted after control and invisible format characters (U+200B, a BOM) are dropped and the ends trimmed; `ENCORE_WORKER_TOKEN` is read the same way, by core and the worker alike (#1197). There is no wrong-key lockout (#1173): a per-address one cannot slow guessing while the right key is still accepted, and a lock the right key obeys would let a guest behind the host's NAT, or anyone flooding, lock the host out. At a rate the LAN allows, say 10,000 guesses a second, a 256-bit key outlasts the universe, and so does a 24-character `ENCORE_ADMIN_TOKEN` if it is random; one built from a word or a pattern is the operator's risk, so use a password manager's random string. The comparison hashes both sides to 32 bytes and uses `timingSafeEqual`, so neither length nor content leaks. |
 | A guest behind the host's address (NAT, a proxy, Docker Desktop) locking the host out with wrong keys | Can't. Wrong keys are not counted, so the correct key always unlocks, which is safe because a random key of at least 24 characters cannot be guessed. |
 | A percent-encoded or otherwise re-spelled path (`/%61pi/metrics`, `/api/%6Detrics`, `..`) | Gets nothing. The Origin and JSON checks run on every unsafe method on every path, matched or not. The host gates live in each route and page load, which SvelteKit reaches only after decoding, and the hook's second layer keys on `event.route.id`, never the raw path. p9 sends each spelling raw. |
@@ -958,7 +1002,7 @@ exposure to the internet. What each attack gets:
 | DNS rebinding | Refused (421) before any route, `/ws` included: a rebinding page sends its own name as `Host`, and core answers only to IP addresses, the loopback names, the join address and `ENCORE_ALLOWED_HOSTS`. `X-Forwarded-Host` counts only with `ENCORE_TRUST_PROXY=1`. See [The host allowlist](#the-host-allowlist) (#1144). |
 | A copy or a cookieless `role=tv` socket feeding the TV clock, or flooding `tv:ping` | Can't feed it: `tv:clock` is built only from the seat's telemetry ([The TV clock relay](#the-tv-clock-relay)). A ping is unthrottled but answered 1:1 to its sender only, with a 54 B pong. A socket's `hello` and `resync` together get at most one answer (a replay or a snapshot) a second ([The socket protocol](#the-socket-protocol)). |
 | A `/tv` socket lying in `tv:drift`, or opening screens to fill the room | A drift report sets one number on its own row of the host's Screens page, clamped, and moves nothing. A room takes [at most 4 cookieless screens](#screens), which can never hold the seat. Screens with a cookie are not capped (a cookie is free to mint, so a cap would only refuse the real TV); the room's TV always gets back in and takes its seat back from a stand-in (at the next song, if one is playing), and the host can remove any screen but the room's TV. Screen memory is bounded (64 closed screens, a day). |
-| A guest renaming, promoting, removing or relaying out screens | Renaming and relaying out are allowed since the settings split, as Party settings. Promoting one to the TV and removing one are refused (403, `screens:remove`); a cookieless caller or the TV gets nothing, and nothing on `/ws` does any of it. A `/tv?show=` only seeds the layout of its own screen, and only one with none yet; a value core does not know is dropped, never stored or echoed. |
+| A guest renaming, promoting, removing or relaying out screens | Allowed, as the `screens` room control, unless the room's host locked it (`403 locked`); a cookieless caller or the TV gets `401 not_joined`, and nothing on `/ws` but a tap on a `/tv` does any of it. A `/tv?show=` only seeds the layout of its own screen, and only one with none yet; a value core does not know is dropped, never stored or echoed. |
 | A rogue worker | `role=worker` needs core's token (constant-time compare); with no usable token core refuses every worker. See [The worker token](#the-worker-token) (#1196). Like `ENCORE_ADMIN_TOKEN`, a set `ENCORE_WORKER_TOKEN` under 24 characters stops core from starting. The Origin check passes the worker, which sends no Origin. The token rides in the `ws://` query, so it stops "connect to the port", not someone sniffing the Wi-Fi. |
 
 **A lost key.** Restart core and open the new link (a signed-in admin can also make a new key); or set `ENCORE_ADMIN_TOKEN` and open
@@ -1179,34 +1223,32 @@ rules and `PeopleRepository` the rows.
 Proposal 50, PR 4 (#1109). A guest whose phone is gone, or who rejoined under another name, can be removed from the
 room on Settings → People, so their name is free and their turns stop waiting. `src/lib/server/singers/remove.ts`.
 
-- **Who.** Anyone joined may remove someone **away** (`people:remove-away`): a member with no live socket, in the
-  grace window or holding a turn (`roomMembership`). The host may remove anyone, someone here
-  included (`people:remove-any`). Nobody removes themselves; that is Leave. Who asks is read from the cookies alone
-  (`peopleActor`): the singer cookie and its room, or the host session in the active room. Whether the target is
-  here or away is read on the server when the request lands, never taken from the phone.
+- **Who.** The `people` room control ([The room host](#the-room-host)): anyone joined may remove any member, here or
+  away (`roomMembership`), unless the room's host locked it; then only the host may. An admin session alone may
+  not (API-07). Nobody removes themselves; that is Leave. Who asks is read from the cookies alone (`peopleActor`).
+  Membership is read on the server when the request lands, never taken from the phone. Removing the host ends the
+  hosting.
 - **`GET /api/people`** answers `{ here, away }`, each row `{ id, displayName, color, songs, canRemove }`, for the
   asker's room only. `songs` counts the turns a removal would take off the queue. 401 for anyone not joined and
   not the host.
 - **`POST /api/people/:singerId/remove`** starts a hold of 10 seconds (`REMOVE_UNDO_MS`, the toast's length) plus
   2 seconds of grace, and answers `{ pending, undoMs }`. The person leaves the list at once and keeps everything
-  until the hold ends. Refused: 404 when the id is not a member of the asker's room, 409 for yourself, 403 for a
-  guest asking about someone here. A second request for someone already held is a no-op.
-- **`DELETE /api/people/:singerId/remove`** cancels a hold: by whoever asked for it, or the host (403 otherwise),
-  and 409 once the hold has ended.
+  until the hold ends. Refused: 404 when the id is not a member of the asker's room, 409 for yourself, `403 locked`
+  (or `401 not_joined`) from the room gate. A second request for someone already held is a no-op.
+- **`DELETE /api/people/:singerId/remove`** cancels a hold: by whoever asked for it, or anyone the `people` control
+  lets in (the room gate's refusal otherwise), and 409 once the hold has ended.
 - **When the hold ends**, the night ends as a Leave does: `doLeave` takes their queued turns off the queue (a
   playing one is left to finish) and forgets their presence, `endSession` replaces the token, their sockets are
   released and `singer:left` is broadcast. The name is free at once. A kept person's devices and history are
-  untouched, so they can come back with Welcome back. A guest removed by another guest who reconnected during the
-  hold is here again, so the removal is dropped; the host's removal goes ahead. The drop happens at the next
-  `GET /api/people`, not at the hold's end, so every People list shows them again within one poll (2 s), and the
-  asker's Undo then answers 409 (#1614).
+  untouched, so they can come back with Welcome back. Reconnecting during the hold no longer drops it (#1614's
+  rule is gone with D-02: being here is no longer what keeps a guest's removal from you); an Undo is the way back.
 - **In memory.** A hold does not survive a restart; a restart cancels it.
 
 | Attack | Outcome |
 | --- | --- |
-| A guest removing someone holding their phone | 403. Here or away is the server's own reading. |
+| A guest removing someone holding their phone | Allowed while `people` is open (D-02), with the 10-second Undo; a room's host who minds locks `people`, and the guest then gets `403 locked`. |
 | A guest removing someone in another room, or an id that isn't a member | 404. The asker's room comes from their own cookie. |
-| A guest cancelling someone else's removal | 403, unless they are the host. |
+| A guest cancelling someone else's removal | Allowed while `people` is open; `403 locked` once the room's host locked it, unless they are the host. |
 | A cookieless request, or the TV | 401: it names no singer and no host session. |
 | A prank removal of someone away | They leave the list, but their night ends only after the 10-second Undo. Anyone can rejoin afterwards, a kept person with Welcome back. |
 | CSRF from another site | The Origin check refuses every write ([Requests from other sites](#requests-from-other-sites)). |
@@ -1273,8 +1315,8 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
 
 Proposal 29, PR 4. The host's "Show the night" plays the room's night on the TV (`src/lib/server/nights/tonight.ts`).
 
-- **The route.** `POST /api/host/tonight` needs `night:show`, a Party capability (the host or anyone joined), and
-  is refused with 403 before anything is read. It answers 409 `busy` while a song is current or any turn is waiting, so it never plays
+- **The route.** `POST /api/host/tonight` is the `night` room control ([The room host](#the-room-host)): anyone
+  joined unless the room's host locked it, refused (`401 not_joined`, `403 locked`) before anything is read. It answers 409 `busy` while a song is current or any turn is waiting, so it never plays
   over a song. It answers 404 `empty` when there is no night to show. Otherwise it publishes one
   `tv:tonight` frame on `roomTvTopic`, which phones never subscribe to. Nothing plays it on its own.
 - **What the room saw.** Tonight is the latest run of `plays` with no 6-hour gap, ending within 6 hours of now

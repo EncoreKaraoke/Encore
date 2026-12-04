@@ -1,4 +1,4 @@
-// "Everyone's up" (proposal 41, PR 1): the `for-room` label. Who may set it (the owner, or the host verified NOW), on
+// "Everyone's up" (proposal 41, PR 1): the `for-room` label. Who may set it (the owner alone, D-04), on
 // what (a waiting song, never the one playing), that it is absolute, that an add can neither mint nor clear it, that it
 // survives a reboot, and that it is ONLY a label: the rotation is identical with and without it, under every order.
 import { test, expect } from 'bun:test';
@@ -10,9 +10,7 @@ import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
 import { migratedDb } from '$lib/server/db/test-db';
 import { sqlitePersistence } from '$lib/server/state/persistence';
-import { HostKey, ADMIN_SESSION_MS } from '$lib/server/host-key';
-import { readDeviceToken } from '$lib/server/host-check';
-import { PeopleRepository } from '$lib/server/people/repository';
+import { RoomRepository } from '$lib/server/rooms/repository';
 import { QueueStore } from '$lib/stores/queue';
 import {
 	EMPTY_SONG_PROFILE,
@@ -47,15 +45,14 @@ const entry = (id: string, singerId: string, over: Partial<QueueEntry> = {}): Qu
 	...over
 });
 
-function harness(entries: QueueEntry[], actorSingerId = 'theo', actorIsHost?: () => boolean) {
+function harness(entries: QueueEntry[], actorSingerId = 'theo') {
 	const state = new AuthoritativeState();
 	state.hydrate(entries, null);
 	const deps: HubDeps = {
 		state,
 		publish: () => {},
 		mediaById: new Map([['m1', media('m1')]]),
-		actorSingerId,
-		actorIsHost
+		actorSingerId
 	};
 	return { state, deps };
 }
@@ -84,28 +81,19 @@ test('absolute: a second `on: true` (a resend under a new id) leaves it on rathe
 
 test('another guest cannot mark or unmark someone else’s song', () => {
 	const { state, deps } = harness([entry('a', 'theo'), entry('b', 'maya', { forRoom: true })], 'maya');
-	expect(validateCommand(cmd(forRoom('a', true)), deps)).toBe('only the singer or the host can change this');
+	expect(validateCommand(cmd(forRoom('a', true)), deps)).toBe('only the singer can change this');
 	expect(flagOf(state, 'a')).toBeUndefined();
 	// Nor take the room's song back from Theo when Theo marked it.
 	const theo = harness([entry('a', 'theo', { forRoom: true })], 'maya');
-	expect(validateCommand(cmd(forRoom('a', false)), theo.deps)).toBe('only the singer or the host can change this');
+	expect(validateCommand(cmd(forRoom('a', false)), theo.deps)).toBe('only the singer can change this');
 	// Their own song is still theirs.
 	expect(validateCommand(cmd(forRoom('b', false)), deps)).toBeNull();
 });
 
-test('the host may mark or unmark anyone’s waiting song, but only when the host session verifies NOW', () => {
-	let live = true;
-	const { state, deps } = harness([entry('a', 'theo')], 'host-phone', () => live);
-	expect(handleQueueCommand(cmd(forRoom('a', true)), deps)).not.toBeNull();
-	expect(flagOf(state, 'a')).toBe(true);
-	live = false; // signed out, or the session lapsed after the socket opened
-	expect(validateCommand(cmd(forRoom('a', false)), deps)).toBe('only the singer or the host can change this');
-});
-
-test('no `actorIsHost` hook is never the host: a caller that cannot verify cannot grant it', () => {
-	const { deps } = harness([entry('a', 'theo')], 'maya');
-	expect(deps.actorIsHost).toBeUndefined();
-	expect(validateCommand(cmd(forRoom('a', true)), deps)).toBe('only the singer or the host can change this');
+test('the room’s host gets no extra right: someone else’s song stays theirs (03 D-04, DL-OWN-05)', () => {
+	const { deps } = harness([entry('a', 'theo')], 'ana');
+	deps.roomGate = () => ({ ok: true });
+	expect(validateCommand(cmd(forRoom('a', true)), deps)).toBe('only the singer can change this');
 });
 
 test('never the playing song', () => {
@@ -113,9 +101,6 @@ test('never the playing song', () => {
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	expect(state.playback.currentEntryId).toBe('a');
 	expect(validateCommand(cmd(forRoom('a', true)), deps)).toBe('that song is not waiting');
-	// Not even the host can flip the one on stage.
-	const host = { ...deps, actorSingerId: 'host-phone', actorIsHost: () => true };
-	expect(validateCommand(cmd(forRoom('a', false)), host)).toBe('that song is not waiting');
 	expect(validateCommand(cmd(forRoom('b', true)), deps)).toBeNull();
 });
 
@@ -257,74 +242,38 @@ test('an older phone ignores the field: an entry carrying it passes through a st
 	expect(store.entries[0]).toMatchObject({ id: 'a', singerId: 'theo', forRoom: true });
 });
 
-// ---- the host, verified against the live sessions ----------------------------------------------------------------
+// ---- the room's host and its locks, read on every frame (D-02) ----------------------------------------------------
 
-test('buildHubDeps: `actorIsHost` checks the socket’s token against the live host sessions on every call', () => {
+test('buildHubDeps: `roomGate` reads the room’s stored host on every call, and an admin socket counts for nothing', () => {
 	const db = migratedDb();
-	const hostKey = new HostKey(db, 'a-fixed-host-key-of-plenty-length');
-	let now = 1_700_000_000_000;
-	const token = hostKey.open(now);
+	const rooms = new RoomRepository(db);
+	const room = rooms.ensureActive(1_700_000_000_000);
 	const app = {
 		state: new AuthoritativeState(),
 		mediaById: new Map(),
-		hostKey,
-		now: () => now
+		rooms,
+		activeRoomId: room.id,
+		now: () => 1_700_000_000_000
 	} as unknown as EncoreApp;
 	const perFrame = {
 		broadcast: () => {},
-		actorSingerId: 'host-phone',
 		listOnline: () => [],
 		listAway: () => [],
 		seenOp: () => false,
 		hasOp: () => false
 	};
-	expect(buildHubDeps(app, { ...perFrame, actorHostToken: token }).actorIsHost?.()).toBe(true);
-	expect(buildHubDeps(app, { ...perFrame, actorHostToken: 'forged' }).actorIsHost?.()).toBe(false);
-	expect(buildHubDeps(app, perFrame).actorIsHost?.()).toBe(false);
-	const deps = buildHubDeps(app, { ...perFrame, actorHostToken: token });
-	now += ADMIN_SESSION_MS; // the session lapses while the socket stays open
-	expect(deps.actorIsHost?.()).toBe(false);
-	hostKey.revokeAll();
-	expect(buildHubDeps(app, { ...perFrame, actorHostToken: token }).actorIsHost?.()).toBe(false);
-});
-
-test('buildHubDeps: a socket from a phone kept by an admin login is the host, as over HTTP (#1730)', () => {
-	const db = migratedDb();
-	const people = new PeopleRepository(db);
-	const now = 1_700_000_000_000;
-	const app = {
-		state: new AuthoritativeState(),
-		mediaById: new Map(),
-		hostKey: new HostKey(db, 'a-fixed-host-key-of-plenty-length'),
-		people,
-		now: () => now
-	} as unknown as EncoreApp;
-	const perFrame = {
-		broadcast: () => {},
-		actorSingerId: 'admin-phone',
-		listOnline: () => [],
-		listAway: () => [],
-		seenOp: () => false,
-		hasOp: () => false
-	};
-	const { person, token } = people.create('Dana', 1, now);
-	people.setLogin(person.id, 'dana', '$argon2id$stub', now);
-	const asHost = () => buildHubDeps(app, { ...perFrame, actorDeviceToken: token }).actorIsHost?.();
-	// A login without the flag is a guest, as any kept phone is.
-	expect(asHost()).toBe(false);
-	people.setAdmin(person.id, true, now);
-	// Checked at each frame: the flag on, then off again, with the same socket.
-	expect(asHost()).toBe(true);
-	expect(buildHubDeps(app, { ...perFrame, actorDeviceToken: 'planted-token-matching-no-device' }).actorIsHost?.()).toBe(
-		false
-	);
-	people.setAdmin(person.id, false, now);
-	expect(asHost()).toBe(false);
-});
-
-test('readDeviceToken takes the device cookie from a raw Cookie header, the __Host- one first', () => {
-	expect(readDeviceToken(null)).toBeUndefined();
-	expect(readDeviceToken('encore_singer=s; encore_device=d1')).toBe('d1');
-	expect(readDeviceToken('encore_device=d1; __Host-encore_device=d2')).toBe('d2');
-	expect(readDeviceToken('encore_host=h')).toBeUndefined();
+	const as = (actorSingerId: string | undefined) => buildHubDeps(app, { ...perFrame, actorSingerId });
+	// No host: every control is everyone's who joined; a socket with no singer is never let in.
+	expect(as('maya').roomGate?.('line')).toEqual({ ok: true });
+	expect(as(undefined).roomGate?.('line')).toEqual({ ok: false, code: 'not_joined' });
+	// Taking host locks nothing; locking `line` keeps the host in and everyone else out, from the same socket's next frame.
+	rooms.takeHost(room.id, 'ana', 1_700_000_000_000);
+	const maya = as('maya');
+	expect(maya.roomGate?.('line')).toEqual({ ok: true });
+	rooms.setHostLocks(room.id, ['line']);
+	expect(maya.roomGate?.('line')).toMatchObject({ ok: false, code: 'locked', host: { by: { singerId: 'ana' } } });
+	expect(maya.roomGate?.('skip')).toEqual({ ok: true });
+	expect(as('ana').roomGate?.('line')).toEqual({ ok: true });
+	rooms.releaseHost(room.id);
+	expect(maya.roomGate?.('line')).toEqual({ ok: true });
 });

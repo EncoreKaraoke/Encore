@@ -4,7 +4,7 @@
 import type { Server } from 'bun';
 import { graceMsOf, roomTvTopic, type ServerEvent } from '../../contract';
 import type { ReactOp } from '../../contract/ops';
-import { parseClientFrame, type ServerFrame } from '../../contract/socket';
+import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type { Cheers, Delta, RoomSnapshot, TvSnapshot } from '../../contract/state';
 import type { LegacyFrame } from '../../ws/legacy-frame';
 import { buildHubDeps, setPublish, type EncoreApp } from '../app';
@@ -31,10 +31,11 @@ import type { TvChannel } from './tv';
 // membership as surely as a socket closing. 20s balances timeliness against a per-tick scan.
 const MEMBERSHIP_SWEEP_MS = 20_000;
 
-/** One logged broadcast: the room-wide deltas (as a TV sees them, `me` left out) and the event it was. */
+/** One logged broadcast: the room-wide deltas (as a TV sees them, `me` left out) and the event it was. A change the
+ *  old wire has no event for (the opt-in host, D-02) logs none. */
 interface Logged {
 	d: Delta[];
-	event: ServerEvent;
+	event: ServerEvent | null;
 }
 
 export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
@@ -53,7 +54,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 	// Every phone and TV socket, so each gets the room as its viewer may see it (#1463).
 	const roomSockets = new Set<Ws>();
-	function redactedFor(ws: Ws, e: ServerEvent): ServerEvent[] {
+	function redactedFor(ws: Ws, e: ServerEvent | null): ServerEvent[] {
+		if (!e) return [];
 		return redactFor(e, state.entries, ws.data.singerId, app.mediaById, app.surpriseHolds.live(app.now()));
 	}
 	/** To one socket, as its viewer may see it: the only way a queue or song frame reaches a single client. */
@@ -76,7 +78,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			awaySince: (id) => app.presence.awaySinceOf(id, app.now()),
 			// shortcut: a turn's row is written just after its handoff frame, so the count shows on the next broadcast.
 			sungTonight: (id) => app.nights.finishedBy(id, () => app.singers.byId(id)?.personId ?? null),
-			cap: phoneCap(app)
+			cap: phoneCap(app),
+			host: app.rooms.host(app.activeRoomId)
 		});
 	}
 
@@ -114,8 +117,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		return { key: s.personId ?? s.id, by, firstName: s.displayName.split(/\s+/)[0] ?? s.displayName };
 	}
 	/** A phone never hears the old TV-only frame, as before D-06. */
-	const legacyFor = (ws: Ws, e: ServerEvent): ServerEvent[] =>
-		e.type === 'room:reacted' && ws.data.role !== 'tv' ? [] : redactedFor(ws, e);
+	const legacyFor = (ws: Ws, e: ServerEvent | null): ServerEvent[] =>
+		e?.type === 'room:reacted' && ws.data.role !== 'tv' ? [] : redactedFor(ws, e);
 	// The hooks a room-wide sync reads; nobody's per-socket values are in it.
 	let roomDeps: HubDeps | null = null;
 	const syncNow = (): Sync => syncEvent(state, (roomDeps ??= depsOf(undefined)));
@@ -184,7 +187,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 	/** Every room event, as one logged rev: each socket gets the deltas from the room it last had, coalesced, with
 	 *  the event riding along for the old stores. */
-	function broadcast(e: ServerEvent): void {
+	function broadcast(e: ServerEvent | null): void {
 		const topic = broadcastTopicFor(app.activeRoomId);
 		const secret = hiddenFrom(state.entries, undefined).length > 0 || app.surpriseHolds.live(app.now()).size > 0;
 		const sync = syncNow();
@@ -201,6 +204,16 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		}
 		tv.boundary();
 	}
+	/** A room change only the D-01 wire carries (the opt-in host, D-02): its deltas, and a notice for every phone and the
+	 *  TV when there is one. The notice is an `event` frame, which bumps no rev. */
+	function roomChanged(notice?: RoomNotice): void {
+		broadcast(null);
+		if (!notice) return;
+		const topic = broadcastTopicFor(app.activeRoomId);
+		for (const ws of roomSockets) if (ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
+	}
+	app.roomChanged = roomChanged;
+
 	/** The TV topic, NEVER `broadcast`: phones are not subscribed to it. */
 	const publishToTv = (e: ServerEvent) => server?.publish(roomTvTopic(app.activeRoomId), JSON.stringify(e));
 
@@ -209,11 +222,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		return buildHubDeps(app, {
 			broadcast,
 			actorSingerId: ws?.data.singerId,
-			actorHostToken: ws?.data.hostToken,
-			actorDeviceToken: ws?.data.deviceToken,
 			listOnline: () => membership.here,
 			listAway: () => membership.away,
-			seenOp: (id) => ops.record(id, ws?.data.singerId ?? ws?.data.hostToken ?? ws?.data.deviceToken ?? ''),
+			seenOp: (id) => ops.record(id, ws?.data.singerId ?? ''),
 			// NON-recording, for the validation-failure re-ack path: a rejected op must not enter the
 			// ledger, or its own resend would falsely re-ack.
 			hasOp: (id) => ops.has(id),
