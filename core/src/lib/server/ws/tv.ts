@@ -128,15 +128,15 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 			if (!tvScreens.known(room, id)) return 'unknown';
 			// The room's TV only: a screen standing in for it can go (#1249), and the seat waits for the TV again.
 			if (id === tvSeats.roomTv(room)) return 'is-tv';
-			// A screen standing in for the room's TV: the seat waits for that TV again before it closes.
-			announceSeat(tvSeats.release(room, id));
 			// D-41: the row stays, naming who, so "Taken out tonight" lists it, and a reconnect is shut out again.
 			tvScreens.markRemoved(room, id, by);
 			statusMayHaveMoved();
-			// The screen itself is told once the toast's Undo has passed, so an Undo leaves it untouched (the old /tv
-			// closes itself on that snapshot). A reconnect in the meantime is shut out at once (`open`).
+			// The screen itself is told once the toast's Undo has passed, so an Undo leaves it untouched, seat included
+			// (the old /tv closes itself on that snapshot). A reconnect in the meantime is shut out at once (`open`).
 			setTimeout(() => {
 				if (!tvScreens.isRemoved(room, id)) return;
+				// A screen standing in for the room's TV: the seat waits for that TV again before it closes.
+				announceSeat(tvSeats.release(room, id));
 				for (const k of tvScreens.socketsOf(room, id)) {
 					const ws = tvSockets.get(k);
 					if (ws && !ws.data.shutOut) shutOut(ws, tvScreens.removedBy(room, id));

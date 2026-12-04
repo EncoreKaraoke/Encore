@@ -257,6 +257,11 @@ it('server.ts turns a screen too many away at open and takes drift from copies o
 	const remove = src.split('remove: (id, by) => {')[1]!.split("return 'ok';")[0]!;
 	expect(remove).toContain("if (id === tvSeats.roomTv(room)) return 'is-tv';");
 	expect(remove.indexOf('tvSeats.release(')).toBeLessThan(remove.indexOf('shutOut(ws,'));
+	// The #2532 review: a stand-in keeps the seat through the Undo window, so an Undo leaves it holding it.
+	expect(remove.indexOf('tvSeats.release(')).toBeGreaterThan(
+		remove.indexOf('if (!tvScreens.isRemoved(room, id)) return;')
+	);
+	expect(remove.indexOf('if (!tvScreens.isRemoved(room, id)) return;')).toBeGreaterThan(remove.indexOf('setTimeout('));
 	expect(remove).toContain('tvScreens.markRemoved(room, id, by);');
 	expect(remove).not.toContain('.close(');
 	expect(remove).not.toContain('forget(');
