@@ -1,6 +1,21 @@
 // Your night: each singer's own turns, grouped into nights, for their recap. See docs/SERVER.md#your-night.
 
-import { and, desc, eq, gte, inArray, isNull, lt, lte, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
+import {
+	and,
+	desc,
+	eq,
+	gte,
+	inArray,
+	isNotNull,
+	isNull,
+	lt,
+	lte,
+	ne,
+	notInArray,
+	or,
+	sql,
+	type SQL
+} from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { nightDiscards, nightOptOuts, nights, performanceCheers, performances } from '../db/schema';
 import { ulid } from '../../contract';
@@ -109,8 +124,8 @@ export class NightLog {
 	/** Per room, the id its next night takes when that night's first turn is recorded (`nightOf`).
 	 *  shortcut: in memory, so a restart before that turn ends mints another; persist it if that ever matters. */
 	#next = new Map<string, string>();
-	/** Per room, when End the night closed its night (D-23): a turn that starts after it begins the next night.
-	 *  shortcut: in memory, so a restart after the close lets a turn inside NIGHT_GAP_MS rejoin the closed night. */
+	/** Per room, when End the night closed its night (D-23): a turn that starts after it begins the next night. Read
+	 *  back from `nights.closed_at` at start (#2486), so a restart inside NIGHT_GAP_MS still knows. */
 	#closedAt = new Map<string, number>();
 	/** Tonight's turns of people who opted out, so the recap counts them (OD-12). In memory only, never written:
 	 *  a restart forgets them, which under-counts rather than keeps what they asked not to be kept. */
@@ -136,6 +151,14 @@ export class NightLog {
 				sangBefore: r.sangBefore,
 				...(r.settledAt === null ? {} : { settledAt: r.settledAt })
 			}));
+		// Each room's latest close (#2486).
+		for (const r of db
+			.select({ roomId: nights.roomId, at: sql<number>`max(${nights.closedAt})` })
+			.from(nights)
+			.where(isNotNull(nights.closedAt))
+			.groupBy(nights.roomId)
+			.all())
+			this.#closedAt.set(r.roomId, Number(r.at));
 	}
 
 	/** At boot (#2481): drop what a Delete history or Keep off asked for, for each night that ended while we were down. */
@@ -628,7 +651,7 @@ export class NightLog {
 		if (id)
 			this.#db
 				.update(nights)
-				.set({ endedAt: sql`max(${nights.endedAt}, ${at})` })
+				.set({ endedAt: sql`max(${nights.endedAt}, ${at})`, closedAt: at })
 				.where(eq(nights.id, id))
 				.run();
 		// What Delete history or Keep off kept only for tonight goes now (D-35).

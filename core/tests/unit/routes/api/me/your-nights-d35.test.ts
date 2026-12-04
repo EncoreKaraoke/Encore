@@ -483,6 +483,52 @@ test('#2481: a night that ended while the server was down is dropped at boot', a
 	expect(theosRows(app)).toEqual([]);
 });
 
+/** A restart: the app's night log is rebuilt from the database, as at boot. */
+const restart = (app: App) => void (app.nights = new NightLog(app.db));
+
+test('#2486: after a restart, End the night’s close still holds: the next turn inside 6 h starts a new night', async () => {
+	const app = installApp();
+	const theo = await kept(app, 'Theo');
+	sing(app, theo.id, 'm1');
+	const closed = app.nights.currentNight(app.activeRoomId, app.clock);
+	app.nights.close(app.activeRoomId, app.clock);
+	restart(app);
+	expect(app.nights.closedAt(app.activeRoomId)).toBe(app.clock);
+	expect(app.nights.currentNight(app.activeRoomId, app.clock + 60_000)).toBeNull();
+	app.clock += 60_000;
+	sing(app, theo.id, 'm2');
+	expect(app.nights.currentNight(app.activeRoomId, app.clock)).not.toBe(closed);
+});
+
+test('#2486: after a restart, Leave still answers 410 room_ended for a singer of the closed night', async () => {
+	const app = installApp();
+	const theo = await kept(app, 'Theo');
+	sing(app, theo.id, 'm1');
+	app.nights.close(app.activeRoomId, app.clock);
+	restart(app);
+	await refused(await leave(event('/api/room/leave', 'POST', theo.p, {})), 410, 'room_ended');
+});
+
+test('#2486: after a restart, the turn End the night stopped, written after the close, is dropped at boot', async () => {
+	const app = installApp();
+	const theo = await kept(app, 'Theo');
+	// Maya sang too, so the night itself stays when Theo's rows go.
+	sing(app, guest(app, 'Maya').id, 'm2');
+	sing(app, theo.id, 'm1');
+	expect(await data(await history(theo.p, {}))).toEqual({ deleted: 0 });
+	const closeAt = app.clock;
+	app.nights.close(app.activeRoomId, closeAt);
+	expect(theosRows(app)).toEqual([]);
+	// The song on stage started before the close; its row is written just after it (recordTurn defers the write).
+	app.clock = closeAt - 100_000;
+	sing(app, theo.id, 'm1', { playMs: 100_001 });
+	expect(theosRows(app)).toHaveLength(1);
+	// The server restarts inside the 6 h gap: the boot settle still sees the night as ended, and drops it.
+	restart(app);
+	app.nights.settlePending(app.clock);
+	expect(theosRows(app)).toEqual([]);
+});
+
 // Each row's auth, one contract test per refused role.
 
 test('every endpoint is 401 not_joined with no singer session, or a forged one', async () => {

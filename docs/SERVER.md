@@ -1706,8 +1706,10 @@ D-23 (H-09 End the night, S-07 Party's over; `src/lib/server/nights/night-end.ts
   the song on stage ends as skipped, the night is closed (`nights.ended_at`; a turn that starts after the end
   begins a new night) and the code rotates ([Join codes](#join-codes)), so the old code answers `410 code_expired`.
   The recap reads tonight's turns, so it still shows.
-- shortcut: who ended it is kept in memory until D-39's `ended_by_*` columns, so a restart mid-window names nobody;
-  the night's close is in memory too, so a restart after it lets a turn within 6 hours rejoin the closed night.
+- shortcut: who ended it is kept in memory until D-39's `ended_by_*` columns, so a restart mid-window names nobody.
+- The night's close is `nights.closed_at` (#2486), read back when the night log starts. After a restart, then, a turn
+  within 6 hours still starts a new night, Leave still answers `410 room_ended` for a singer of the closed night, and a
+  Delete history's drop at boot (#2481) still sees that night as ended.
 
 ### History shelves
 

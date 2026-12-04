@@ -205,7 +205,9 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'night_discards.sang_before': 'integer, not null, false',
 			'night_discards.settled_at': 'integer, null, -'
 		}
-	}
+	},
+	// #2486: End the night's close, kept across a restart.
+	{ d: 'D-23 #2486', columns: { 'nights.closed_at': 'integer, null, -' } }
 ];
 
 const dirs: string[] = [];
