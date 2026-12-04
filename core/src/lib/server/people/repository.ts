@@ -254,6 +254,19 @@ export class PeopleRepository {
 		this.#db.delete(personDevices).where(eq(personDevices.id, deviceId)).run();
 	}
 
+	/** D-14: the name "Asked Ruth at 21:40" shows, the oldest admin login's person; null when nobody has one. */
+	adminName(): string | null {
+		const row = this.#db
+			.select({ name: people.displayName })
+			.from(personLogins)
+			.innerJoin(people, eq(people.id, personLogins.personId))
+			.where(eq(personLogins.admin, true))
+			.orderBy(personLogins.createdAt)
+			.limit(1)
+			.all()[0];
+		return row?.name ?? null;
+	}
+
 	loginOf(personId: string): Login | null {
 		return this.#db.select().from(personLogins).where(eq(personLogins.personId, personId)).all()[0] ?? null;
 	}

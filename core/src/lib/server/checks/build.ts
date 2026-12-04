@@ -36,6 +36,8 @@ export interface CheckFacts {
 	/** null when the volume could not be measured in time. */
 	space: { freeBytes: number; songs: number } | null;
 	lastPlayed: { title: string } | null;
+	/** D-14: who an ask goes to, by name; null when no admin login exists. */
+	adminName: string | null;
 }
 
 /** Below this many songs of room, the space check is not ready. */
@@ -124,7 +126,7 @@ export function buildChecks(f: CheckFacts, marks: Map<CheckId, CheckMarks>): Che
 			...body,
 			box: isBoxCheck(id),
 			...(m?.hidden && { hiddenForRoom: { by: m.hidden.by, at: iso(m.hidden.at) } }),
-			...(m?.asked && { askedAdmin: { by: m.asked.by, at: iso(m.asked.at) } }),
+			...(m?.asked && { askedAdmin: { by: m.asked.by, at: iso(m.asked.at), admin: f.adminName } }),
 			lastChecked: iso(f.now)
 		};
 	});

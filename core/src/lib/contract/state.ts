@@ -99,7 +99,8 @@ export interface Check {
 	};
 	box: boolean;
 	hiddenForRoom?: { by: PersonRef; at: string };
-	askedAdmin?: { by: PersonRef; at: string };
+	/** D-14, DL-BLD-57: `by` asked; `admin` is the admin's display name, null when no admin login exists. */
+	askedAdmin?: { by: PersonRef; at: string; admin: string | null };
 	lastChecked: string;
 }
 
