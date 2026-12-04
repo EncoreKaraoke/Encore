@@ -57,13 +57,13 @@ test.describe('previewed', () => {
 				.toBe(0);
 			await page.emulateMedia({ reducedMotion: null });
 
-			// AT-05: featuring Duets (H-10's room control) moves it first, starred, with the featured sentence; the room's
+			// AT-05: featuring Duets (H-10's room control) moves it first, starred, and the sub line stays as it was; the room's
 			// `featuredCrateId` reorders the tiles in place, with no refetch.
 			const put = await page.request.put('/api/room/featured-crate', { data: { crateId: ids.Duets } });
 			expect(put.ok()).toBe(true);
 			await expect(tiles(page).first()).toContainText('Duets');
 			await expect(tiles(page).first()).toContainText('3 ready · Featured');
-			await expect(sub(page)).toHaveText('Hand-picked by Sam for tonight. The featured one is first.');
+			await expect(sub(page)).toHaveText('Hand-picked by Sam for tonight.');
 			await page.screenshot({ path: testInfo.outputPath('g09-featured-390.png') });
 
 			// AT-07: Back → tiles in reading order (the title is the arrival target, not a tab stop); Enter opens one.

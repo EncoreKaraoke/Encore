@@ -696,7 +696,6 @@ export const en = {
 	crates: {
 		title: 'All crates',
 		sub: (name: string) => `Hand-picked by ${name} for tonight.`,
-		subFeatured: (name: string) => `Hand-picked by ${name} for tonight. The featured one is first.`,
 		subNone: 'Hand-picked for tonight.',
 		featuredSuffix: '· Featured',
 		empty: {

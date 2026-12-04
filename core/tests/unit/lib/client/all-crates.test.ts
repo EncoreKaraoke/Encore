@@ -31,13 +31,14 @@ test('G-09-AT-05: the phase crate leads (Belters at peak, Last call late), then 
 	expect(names(crateOrder(SERVER, null))).toEqual(names(SERVER));
 });
 
-test('G-09-AT-05: a featured crate leads over the phase one, marked with " · Featured", and the sub line says so', () => {
+test('G-09-AT-05: a featured crate leads over the phase one, marked with " · Featured"; the sub line does not repeat it', () => {
 	const live = withFeatured(SERVER, 'duets');
 	const order = crateOrder(live, 'peak');
 	expect(names(order)).toEqual(['Duets', 'Belters', 'Warm-up', 'Last call']);
 	expect(crateCaption(order[0]!)).toBe('4 ready · Featured');
 	expect(crateCaption(order[1]!)).toBe('4 ready');
-	expect(cratesSub(order, nameOf)).toBe('Hand-picked by Alex for tonight. The featured one is first.');
+	// The star and caption say it; the sub line doesn't repeat it.
+	expect(cratesSub(order, nameOf)).toBe('Hand-picked by Alex for tonight.');
 	// The room's live featuredCrateId wins over the list's own flags; null unfeatures; unknown keeps the server's.
 	const served = [{ ...DUETS, featured: true }, BELTERS];
 	expect(withFeatured(served, null).some((c) => c.featured)).toBe(false);
