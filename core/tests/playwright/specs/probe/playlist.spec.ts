@@ -129,16 +129,33 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		const { page, titles } = await roadTrip(world, 'Ivy');
-		await page.getByRole('button', { name: `More for ${titles[0]}` }).click();
-		await page.getByRole('menuitem', { name: 'Move down' }).click();
+		const africa = await page.locator(ROWS).first().locator('.grip').getAttribute('data-grip');
+		// Still on Africa's grip once the server's answer has redrawn the list, never on <body> (#2591 review).
+		const stays = async (at: number) => {
+			await expect(page.locator(ROWS).nth(at).locator('.grip')).toBeFocused();
+			await page.waitForTimeout(300);
+			expect(await page.evaluate(() => document.activeElement?.getAttribute('data-grip') ?? null)).toBe(africa);
+		};
+		const move = async (label: 'Move down' | 'Move up') => {
+			await page.getByRole('button', { name: `More for ${titles[0]}` }).click();
+			const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/items'));
+			await page.getByRole('menuitem', { name: label }).click();
+			await saved;
+		};
+		await move('Move down');
 		await expect.poll(() => order(page)).toEqual([titles[1], titles[0], titles[2], titles[3]]);
-		await expect(page.locator(ROWS).nth(1).locator('.grip')).toBeFocused();
+		await stays(1);
 		await expect(page.locator('main [aria-live]').last()).toHaveText(`Moved ${titles[0]} to 2nd`);
 		await expect(page.locator(TOAST)).toHaveCount(0);
-		await page.getByRole('button', { name: `More for ${titles[0]}` }).click();
-		await page.getByRole('menuitem', { name: 'Move up' }).click();
+		await move('Move down');
+		await expect.poll(() => order(page)).toEqual([titles[1], titles[2], titles[0], titles[3]]);
+		await stays(2);
+		await move('Move up');
+		await expect.poll(() => order(page)).toEqual([titles[1], titles[0], titles[2], titles[3]]);
+		await stays(1);
+		await move('Move up');
 		await expect.poll(() => order(page)).toEqual(titles);
-		await expect(page.locator(ROWS).first().locator('.grip')).toBeFocused();
+		await stays(0);
 	});
 
 	test('G-13-AT-07, AT-09: a touch swipe past 60 % removes with Undo; a diagonal drag removes nothing; reduced motion rests still', async ({
