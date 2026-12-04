@@ -12,8 +12,11 @@
 	import { closeRoomSheet, leaveDrawer, openRoomSheet, roomSheetTo } from '$lib/client/shell/history.svelte';
 	import { toFixOf } from '$lib/client/nowbar/from-party';
 	import { hostStateOf } from './controls';
+	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import RoomRow from './RoomRow.svelte';
-	import RoomSheet from './RoomSheet.svelte';
+
+	// AR-08: the sheet's module loads the first time it opens, so the layout's chunk doesn't carry it.
+	const roomSheet = lazySheet('room', () => import('./RoomSheet.svelte'));
 
 	const meId = $derived(party.me?.singerId);
 	const host = $derived(party.room?.host ?? null);
@@ -27,6 +30,9 @@
 		return by ? { by } : null;
 	});
 	const open = $derived(page.state.sheet === 'room');
+	$effect(() => {
+		if (open) void roomSheet.load();
+	});
 
 	async function endNight(): Promise<void> {
 		const res = await api.post<{ undoUntil: string }>('/api/room/night/end');
@@ -50,17 +56,19 @@
 	<RoomRow isHost={who.kind === 'me'} warnCount={warnCount} onopen={openRoomSheet} />
 </div>
 
-<RoomSheet
-	open={open}
-	host={who}
-	locks={locks}
-	warnCount={warnCount}
-	endLock={endLock}
-	waiting={party.lineOrder.length}
-	onback={closeRoomSheet}
-	onclose={closeRoomSheet}
-	onendnight={endNight}
-	onlocked={() => toast.fail(t.host.locked.body(hostName))}
-	onnavigate={navigate}
-	ontakehost={() => roomSheetTo('take-host')}
-/>
+{#if roomSheet.component}
+	<roomSheet.component
+		open={open}
+		host={who}
+		locks={locks}
+		warnCount={warnCount}
+		endLock={endLock}
+		waiting={party.lineOrder.length}
+		onback={closeRoomSheet}
+		onclose={closeRoomSheet}
+		onendnight={endNight}
+		onlocked={() => toast.fail(t.host.locked.body(hostName))}
+		onnavigate={navigate}
+		ontakehost={() => roomSheetTo('take-host')}
+	/>
+{/if}

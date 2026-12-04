@@ -19,8 +19,7 @@
 	import { device } from '$lib/client/device.svelte';
 	import { layout } from '$lib/client/layout.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
-	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { elapsedOf, nowViewOf, toFixOf } from '$lib/client/nowbar/from-party';
 	import type { Reaction } from '$lib/client/cheer/ReactionsAccordion.svelte';
 	import { capOf, cardCompact, opensInMin, skipActionOf } from './controls';
@@ -156,12 +155,16 @@
 		else play({ op: 'play.pause' }, t.toast.paused, t.notice.pause({ by: myName }), { op: 'play.resume' });
 	}
 
+	// AR-08: both sheets load on the tap that opens them; event sheets, no history entry (AR-34).
+	const endSheet = lazySheet('end-song', () => import('$lib/components/enc/sheet/Confirm.svelte'));
+	const lockedSheet = lazySheet('locked', () => import('$lib/components/enc/sheet/ResponsiveSheet.svelte'));
+
 	let endOpen = $state(false);
 	function skip() {
 		const n = party.now;
 		if (!n) return;
 		const action = skipActionOf({ mine, whoCanSkip: party.room?.settings.whoCanSkip, isHost });
-		if (action === 'end') endOpen = true;
+		if (action === 'end') void endSheet.load().then(() => (endOpen = true));
 		else if (action === 'rule')
 			toast.action(t.toast.skipRule, {
 				label: t.toast.skipRuleAction,
@@ -214,7 +217,7 @@
 			onrestart: restart,
 			ontogglepause: togglePause,
 			onskip: skip,
-			onlocked: (c) => (lockedLabel = LABEL[c])
+			onlocked: (c) => void lockedSheet.load().then(() => (lockedLabel = LABEL[c]))
 		}}
 		onreact={react}
 		onfind={() => void goto(resolve('/search'))}
@@ -223,25 +226,29 @@
 	/>
 </div>
 
-<Confirm
-	bind:open={endOpen}
-	title={t.confirm.endSong.title}
-	body={t.confirm.endSong.body}
-	confirmLabel={t.confirm.endSong.yes}
-	offline={!online}
-	onconfirm={endMine}
-	oncancel={() => (endOpen = false)}
-/>
+{#if endSheet.component}
+	<endSheet.component
+		bind:open={endOpen}
+		title={t.confirm.endSong.title}
+		body={t.confirm.endSong.body}
+		confirmLabel={t.confirm.endSong.yes}
+		offline={!online}
+		onconfirm={endMine}
+		oncancel={() => (endOpen = false)}
+	/>
+{/if}
 
-<ResponsiveSheet
-	open={lockedLabel !== null}
-	title={lockedLabel ? t.host.locked.title(lockedLabel) : ''}
-	size="auto"
-	onclose={() => (lockedLabel = null)}
-	data-region="locked"
->
-	<p>{lockedBody}</p>
-</ResponsiveSheet>
+{#if lockedSheet.component}
+	<lockedSheet.component
+		open={lockedLabel !== null}
+		title={lockedLabel ? t.host.locked.title(lockedLabel) : ''}
+		size="auto"
+		onclose={() => (lockedLabel = null)}
+		data-region="locked"
+	>
+		<p>{lockedBody}</p>
+	</lockedSheet.component>
+{/if}
 
 <style>
 	.wrap {
