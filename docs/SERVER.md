@@ -2499,8 +2499,8 @@ holds the shape and its normalizers; `src/lib/server/jobs/model-settings.ts` dec
 - **Jobs read the profile** through `processSettingsOf` (`ProcessSettings`, dispatch's field names), with the quality
   ceiling resolved into the stems pair by `resolveProcessSeparator`. An align `job:assign` carries `aligner`, the
   profile's English bundle (B5); `job_attempts.aligner` records it at assignment, and the worker's completion facts
-  overwrite it with the bundle it ran (its own when set by hand). Another language routes to its own bundle, which the
-  attempt's trail notes.
+  overwrite it with the bundle it ran (its own when set by hand), or clear it to null when they name none (the device
+  default ran). Another language routes to its own bundle, which the attempt's trail notes.
 - **Not yet:** routing does not read the overrides or `does` (B6, ENC-API-083), and a save does not ask the worker to
   load the model and roll back on its error (B7 `worker:config`).
 

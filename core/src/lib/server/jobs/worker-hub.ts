@@ -279,13 +279,19 @@ export function workerProfile(
  *  runs none; both held to hello's `PROFILE_NAME`. `threads` and `demucsJobs` from a stems job only: its
  *  separator's share. `vadThreads` from an align job only: the count its voice detection ran at. */
 export function resolvedFacts(facts: unknown, jobType: JobType): AttemptFacts {
-	if (!facts || typeof facts !== 'object' || Array.isArray(facts)) return {};
+	// An align job's English bundle is what the worker SAYS it ran (D-15 B5): one that names none ran the device
+	// default, so the bundle asked for at assignment is cleared rather than kept as though it had run.
+	const aligning = jobType === 'align' || jobType === 'align-remake';
+	if (!facts || typeof facts !== 'object' || Array.isArray(facts)) return aligning ? { aligner: null } : {};
 	const f = facts as Record<string, unknown>;
 	const out: AttemptFacts = {};
-	for (const k of ['engine', 'model', 'asrModel', 'syncMode', 'aligner'] as const) {
+	for (const k of ['engine', 'model', 'asrModel', 'syncMode'] as const) {
 		const v = f[k];
 		if (typeof v === 'string' && v.length > 0 && v.length <= FACT_MAX) out[k] = v;
 	}
+	if (aligning)
+		out.aligner =
+			typeof f.aligner === 'string' && f.aligner.length > 0 && f.aligner.length <= FACT_MAX ? f.aligner : null;
 	if (jobType !== 'fetch') {
 		for (const k of ['backend', 'device'] as const) {
 			const v = f[k];

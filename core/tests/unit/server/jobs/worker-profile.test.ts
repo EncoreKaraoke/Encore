@@ -115,33 +115,40 @@ test("a stems job's own -j and threads are kept, within hello's bounds (#1330)",
 	expect(resolvedFacts({ threads: '32', demucsJobs: 5000 }, 'stems')).toEqual({});
 });
 
+/** An align completion naming no bundle clears the requested one (D-15 B5), so every align expectation carries it. */
+const NO_ALIGNER = { aligner: null };
+
 test("an align job's own voice-detection threads are kept, within hello's bounds; no other job's (#1417)", () => {
-	expect(resolvedFacts({ vadThreads: 16 }, 'align')).toEqual({ vadThreads: 16 });
-	expect(resolvedFacts({ vadThreads: 8 }, 'align-remake')).toEqual({ vadThreads: 8 });
-	for (const vadThreads of [0, 1.5, '16', 5000]) expect(resolvedFacts({ vadThreads }, 'align')).toEqual({});
+	expect(resolvedFacts({ vadThreads: 16 }, 'align')).toEqual({ vadThreads: 16, ...NO_ALIGNER });
+	expect(resolvedFacts({ vadThreads: 8 }, 'align-remake')).toEqual({ vadThreads: 8, ...NO_ALIGNER });
+	for (const vadThreads of [0, 1.5, '16', 5000]) expect(resolvedFacts({ vadThreads }, 'align')).toEqual(NO_ALIGNER);
 	expect(resolvedFacts({ vadThreads: 16 }, 'stems')).toEqual({});
 	expect(resolvedFacts({ vadThreads: 16 }, 'fetch')).toEqual({});
 });
 
 test('a lyrics note is kept only when it is a known reason: it reaches the song page (#1221, #1288)', () => {
-	expect(resolvedFacts({ lyricsNote: 'asr-offline' }, 'align')).toEqual({ lyricsNote: 'asr-offline' });
-	expect(resolvedFacts({ lyricsNote: 'asr-babble' }, 'align')).toEqual({ lyricsNote: 'asr-babble' });
+	expect(resolvedFacts({ lyricsNote: 'asr-offline' }, 'align')).toEqual({ lyricsNote: 'asr-offline', ...NO_ALIGNER });
+	expect(resolvedFacts({ lyricsNote: 'asr-babble' }, 'align')).toEqual({ lyricsNote: 'asr-babble', ...NO_ALIGNER });
 	for (const lyricsNote of ['<b>hi</b>', 'ASR-OFFLINE', '', 1, null])
-		expect(resolvedFacts({ lyricsNote }, 'align')).toEqual({});
+		expect(resolvedFacts({ lyricsNote }, 'align')).toEqual(NO_ALIGNER);
 });
 
 test('a completion backend or device is held to the same names hello is', () => {
-	expect(resolvedFacts({ device: 'cpu', backend: 'mlx' }, 'align')).toEqual({ device: 'cpu', backend: 'mlx' });
-	expect(resolvedFacts({ device: '/home/someone/.venv', backend: '<script>x</script>' }, 'align')).toEqual({});
-	expect(resolvedFacts({ device: 'box.local lan', backend: 'x'.repeat(40) }, 'align')).toEqual({});
+	expect(resolvedFacts({ device: 'cpu', backend: 'mlx' }, 'align')).toEqual({
+		device: 'cpu',
+		backend: 'mlx',
+		...NO_ALIGNER
+	});
+	expect(resolvedFacts({ device: '/home/someone/.venv', backend: '<script>x</script>' }, 'align')).toEqual(NO_ALIGNER);
+	expect(resolvedFacts({ device: 'box.local lan', backend: 'x'.repeat(40) }, 'align')).toEqual(NO_ALIGNER);
 });
 
 test('each override comes only from a job kind that runs it (#1113)', () => {
 	const sent = { device: 'cpu', backend: 'mlx', threads: 16, demucsJobs: 2 };
 	const where = { device: 'cpu', backend: 'mlx' };
 	// A model may run off the process's device; the separator's share is a stems job's; a fetch runs neither.
-	expect(resolvedFacts(sent, 'align')).toEqual(where);
-	expect(resolvedFacts(sent, 'align-remake')).toEqual(where);
+	expect(resolvedFacts(sent, 'align')).toEqual({ ...where, ...NO_ALIGNER });
+	expect(resolvedFacts(sent, 'align-remake')).toEqual({ ...where, ...NO_ALIGNER });
 	expect(resolvedFacts(sent, 'stems')).toEqual({ ...where, threads: 16, demucsJobs: 2 });
 	expect(resolvedFacts(sent, 'stems-remake')).toEqual({ ...where, threads: 16, demucsJobs: 2 });
 	expect(resolvedFacts(sent, 'fetch')).toEqual({});
@@ -203,6 +210,23 @@ test('an align attempt records the aligner it was sent, then the one the worker 
 		facts: { aligner: 'WAV2VEC2_ASR_BASE_960H' }
 	} as never);
 	expect(attempts.byMedia('m1')[0]?.aligner).toBe('WAV2VEC2_ASR_BASE_960H');
+});
+
+test('an align completion that names no bundle records the aligner as null, not the one it was sent', () => {
+	for (const facts of [{ asrModel: 'small' }, { aligner: '' }, undefined]) {
+		const sent: unknown[] = [];
+		const { hub, jobs, attempts } = harness(sent);
+		jobs.enqueue('m1', 'align', 0, T0);
+		hub.handle(hello({ capabilities: ['align'] }));
+		expect(attempts.byMedia('m1')[0]?.aligner).toBe('HUBERT_ASR_LARGE');
+		const jobId = jobs.listByStatus('assigned')[0].id;
+		hub.handle({ type: 'job:accept', workerId: 'w1', jobId });
+		hub.handle({ type: 'job:complete', workerId: 'w1', jobId, mediaUri: '', facts } as never);
+		expect(attempts.byMedia('m1')[0]?.aligner, JSON.stringify(facts)).toBeNull();
+	}
+	// Only an align job's: a stems completion leaves the column alone.
+	expect(resolvedFacts({ aligner: 'HUBERT_ASR_LARGE' }, 'stems')).toEqual({});
+	expect(resolvedFacts(undefined, 'stems')).toEqual({});
 });
 
 test('demucsJobs is a count like threads', () => {
