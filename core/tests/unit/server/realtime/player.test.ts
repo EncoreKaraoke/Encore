@@ -1,4 +1,4 @@
-// player:command mutates playback state + broadcasts playback:state.
+// The playback engine (`handlePlayerCommand`, under D-05's ops) mutates playback state + broadcasts playback:state.
 import { test, expect } from 'bun:test';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { AuthoritativeState } from '$lib/server/state/store';

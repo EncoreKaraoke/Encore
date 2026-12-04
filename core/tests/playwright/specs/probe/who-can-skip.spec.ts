@@ -16,7 +16,7 @@ const skipRaw = (page: Page, entryId: string) =>
 			new Promise<void>((resolve, reject) => {
 				const ws = new WebSocket(`ws://${location.host}/ws`);
 				ws.onopen = () => {
-					ws.send(JSON.stringify({ type: 'player:command', command: { cmd: 'skip', entryId: id } }));
+					ws.send(JSON.stringify({ t: 'cmd', opId: crypto.randomUUID(), op: { op: 'play.skip', turnId: id } }));
 					setTimeout(() => (ws.close(), resolve()), 400);
 				};
 				ws.onerror = () => reject(new Error('socket failed'));

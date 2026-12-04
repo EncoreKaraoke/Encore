@@ -232,7 +232,10 @@ test("P21 · a missed preload raises song 2's card with its audio, not a round t
 	}
 });
 
-// #1001. Any phone command (a background change, a guide drag, a reorder) makes the server re-send its OLD pair, and the
+/** Alice's guide on her own song, left as it is: a command that changes nothing and still re-sends the playback state. */
+const NUDGE = { cmd: 'guide', level: null };
+
+// #1001. Any phone command (a guide drag, a reorder) makes the server re-send its OLD pair, and the
 // old song's playback state, while it has not yet processed the TV's `ended`. The TV has moved past that entry, so the
 // frame must neither reload song 1 nor seek song 2. The server's own advance frame then lands: song 2 at 0 is the
 // start the TV already made, not a restart, so it must not seek song 2 back by a round trip either.
@@ -254,10 +257,10 @@ for (const window of ['missed', 'warmed'] as const) {
 					holdMs,
 					window === 'missed' ? withheld : undefined,
 					// Opens the phone's command socket now, so the command after song 1's end goes out at once.
-					(a) => sendPlayerCommand(a, { cmd: 'background', style: null })
+					(a) => sendPlayerCommand(a, NUDGE)
 				);
 				release();
-				await sendPlayerCommand(alice, { cmd: 'background', style: null });
+				await sendPlayerCommand(alice, NUDGE);
 				// Done once song 2 plays and the server's advance onto it has landed, which closes the window: a stale frame
 				// can only arrive before that. Waiting on the signal, not a time, keeps a slow runner from reading early (#1226).
 				const advanced = (l: Awaited<ReturnType<typeof readMediaLog>>) => {
@@ -349,7 +352,7 @@ for (const shape of ['dead', 'remove', 'reconnect'] as const) {
 				world,
 				holdMs,
 				shape === 'dead' ? dead : undefined,
-				(a) => sendPlayerCommand(a, { cmd: 'background', style: null }),
+				(a) => sendPlayerCommand(a, NUDGE),
 				shape === 'remove',
 				shape === 'reconnect' ? 'drop' : 'untilFrame'
 			);
@@ -360,7 +363,7 @@ for (const shape of ['dead', 'remove', 'reconnect'] as const) {
 			const s1Entry = pairBefore.match(/^entryId=(\S+)/)?.[1];
 			const s2Entry = pairBefore.match(/ next=(\S+)/)?.[1];
 			expect(s1Entry && s2Entry, `no pair before song 1 ended: ${pairBefore}`).toBeTruthy();
-			if (shape === 'dead') await sendPlayerCommand(alice, { cmd: 'background', style: null });
+			if (shape === 'dead') await sendPlayerCommand(alice, NUDGE);
 			if (shape === 'remove') await queueOp(bob, { op: 'line.remove', id: s2Entry });
 			if (shape === 'dead') {
 				// The notice names song 2's singer, and has no "Up next" line: in this window `upNext` IS the skipped song.

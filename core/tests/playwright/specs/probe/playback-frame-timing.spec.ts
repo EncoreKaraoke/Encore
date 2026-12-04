@@ -56,7 +56,11 @@ test('a pause and each seek reach the TV in under 250 ms, and two seeks sent tog
 		const w = window as unknown as { probeWs: WebSocket; probeCurrent: string };
 		for (const positionSec of [40, 45])
 			w.probeWs.send(
-				JSON.stringify({ type: 'player:command', command: { cmd: 'seek', positionSec, entryId: w.probeCurrent } })
+				JSON.stringify({
+					t: 'cmd',
+					opId: crypto.randomUUID(),
+					op: { op: 'play.seek', turnId: w.probeCurrent, toSec: positionSec }
+				})
 			);
 	});
 	const frameOf = (sec: number) => heard.find((h) => h.state.positionSec === sec)?.frame;

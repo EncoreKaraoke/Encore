@@ -253,7 +253,7 @@ test('T2a/T2b · a seek lands on the target and playback continues from there', 
 	const { worker, phones, tv } = await stage(world);
 	const phone = phones[0]!;
 	try {
-		// NO SEEK CONTROL EXISTS on the phone, so the command goes over a raw `player:command` — the same server
+		// NO SEEK CONTROL EXISTS on the phone, so the command goes over a raw `play.seek` op — the same server
 		// path a control would use, plus the TV's jump-when-delta>1.5s handler.
 		const seekTarget = 4;
 		await sendPlayerCommand(phone, { cmd: 'seek', positionSec: seekTarget });

@@ -132,6 +132,19 @@ test('ENC-API-021: line.undo reaches the undo path; a spectator is not_joined, a
 	]);
 });
 
+test('ENC-API-025: a playback op reaches the playback path (a spectator is not_joined); a bad one is bad_request', async () => {
+	expect(await hello({ t: 'cmd', opId: 'op-8', op: { op: 'play.skip', turnId: 't1' } })).toEqual([
+		{ t: 'reject', opId: 'op-8', code: 'not_joined' }
+	]);
+	expect(await hello({ t: 'cmd', opId: 'op-9', op: { op: 'play.seek', turnId: 't1', toSec: -1 } })).toEqual([
+		{ t: 'reject', opId: 'op-9', code: 'bad_request' }
+	]);
+});
+
+test('the old `player:command` frame is gone: it changes nothing and gets no answer', async () => {
+	expect(await hello({ type: 'player:command', command: { cmd: 'pause' } })).toEqual([]);
+});
+
 test('the old `room:react` frame is gone: it changes nothing and gets no answer', async () => {
 	expect(await hello({ type: 'room:react', kind: 'clap' })).toEqual([]);
 });

@@ -239,7 +239,7 @@ async function driveToDrainedLobby(world: World): Promise<DrainedRoom> {
 	const blocked = await readScrim(tv);
 
 	// The skip at the last entry — the drain, and the second of the two inputs that reach this state. The
-	// real transport button, because a `player:command` from an unjoined origin is refused and a synthetic
+	// real transport button, because a playback op from an unjoined origin is refused and a synthetic
 	// click is not an input.
 	await transportTap(phone, 'skip');
 	await expect
