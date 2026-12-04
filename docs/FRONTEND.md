@@ -2250,8 +2250,27 @@ is admin or TV code.
 
 **Until each screen's switch PR (DL-BLD-58)**, both groups are in every build but answer 404 unless it is a dev build or
 the box was started with `ENCORE_PREVIEW_UI=1`, read once at start. Old screens keep `/` and `/song/*`, so the groups use
-only URLs the old UI doesn't. `/search` and `/turn` are stand-ins the shell is tested through. Each switch PR replaces its
-stand-in and drops the guard for its routes, and G-05's moves Discover onto `/` when it deletes the old `(phone)` root.
+only URLs the old UI doesn't. `/search`, `/turn` and `/join` are stand-ins the shell is tested through. Each switch PR
+replaces its stand-in and drops the guard for its routes, and G-05's moves Discover onto `/` when it deletes the old
+`(phone)` root.
+
+**History (01 §6, ENC-SHELL-002).** Screens move through `src/lib/client/shell/history.svelte.ts` and never call
+`pushState` or `goto` for an overlay themselves:
+
+- `finishMoment(url)`: a finished moment (join done, the song ended, left, removed, the night over) replaces its entry,
+  so Back never reaches it (AR-30).
+- `openSheet` pushes a sheet's shallow entry, and `swapSheet` replaces the open one (AR-32).
+- `openDrawer(at)` pushes `/now` or `/line` (AR-33). `closeOverlay()` takes the entry back.
+- A confirm or event sheet is no entry at all. Its host calls `closeOnBack(isOpen, close)`, so Back closes it and the URL
+  stays (AR-34). Only a Back within the app can be held: on a page opened cold, Back leaves as the browser does.
+
+`lazySheet` loads a sheet's module with `load()` (a confirm) or `open(path)` (a sheet with an entry).
+
+Both groups' loads run `guardLoad` (`src/lib/server/route-guard.ts`), which reads the URL, so it runs on every move, Back
+and Forward included. Its pure `guardRoute` sends a finished moment's URL where it belongs (AR-31): `/join` while joined
+goes to `/`; `/turn` with no turn of yours goes to `/`; a room route (AR-31a) after you left goes to `/join` (the old join
+at `/` until G-02), and after the night ended to `/ended`; `/removed` in the room and `/ended` with the night on go to
+`/`. The `/you/*` routes are yours, so they stay reachable. shortcut: the night never ends until D-39.
 
 ### The /components/enc gallery (A-03)
 

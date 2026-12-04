@@ -82,6 +82,8 @@ test('DL-BLD-58: the groups answer 404 unless the box is a dev build or started 
 		expect((e as { status?: number }).status).toBe(404);
 	}
 	expect(() => requirePreviewUi(true)).not.toThrow();
+	// Both loads go through guardLoad, which calls requirePreviewUi() before AR-31's guard (ENC-SHELL-002).
 	for (const g of GROUPS)
-		expect(readFileSync(join(repoRoot, g, '+layout.server.ts'), 'utf8')).toContain('requirePreviewUi()');
+		expect(readFileSync(join(repoRoot, g, '+layout.server.ts'), 'utf8')).toContain('guardLoad(event)');
+	expect(readFileSync(join(repoRoot, 'src/lib/server/route-guard.ts'), 'utf8')).toContain('requirePreviewUi();');
 });

@@ -8,6 +8,8 @@ declare global {
 			queueSheet?: boolean;
 			/** A new screen's shallow sheet (01 §6.2, AR-08): which one is open over the page. */
 			sheet?: string;
+			/** The drawer is open at this part (01 §6.2, AR-33): a shallow `/now` or `/line` entry. */
+			drawer?: 'song' | 'line';
 		}
 		// interface Platform {}
 	}
