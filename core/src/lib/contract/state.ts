@@ -8,6 +8,7 @@ import type { HostState, MyHostInvite, PersonRef, RoomControl } from './roles';
 import type { RoomSettings } from './settings';
 import type { BanShame } from './banned';
 import type { Screen } from './screens';
+import type { TvExtraDef, TvExtraKey, TvExtraState } from './tv-extras';
 
 export type { RoomSettings, TvLyricsSettings, TvOnScreenSettings } from './settings';
 
@@ -280,8 +281,6 @@ export type TvDelta =
 	| { type: 'room.patch'; patch: { settings: RoomSettings } }
 	| { type: 'tv.patch'; patch: Partial<TvSnapshot>; drop?: (keyof TvSnapshot)[] };
 
-export type TvExtraKey = 'beat-visualizer' | 'glow-flicker' | 'dense-cheers' | 'phase-crossfade' | 'music-video-bg';
-
 export type TvScene =
 	| 'attract'
 	| 'waiting'
@@ -524,7 +523,6 @@ export interface LastTest {
 	testId: string;
 }
 
-// shortcut: the TV-extras catalogue (D-48) is typed by its own item.
 export interface AdminSnapshot {
 	session: { until: string; via: 'key' | 'login'; name?: string };
 	box: { version: string; joinUrl: string; https: boolean; adminName: string };
@@ -559,11 +557,12 @@ export interface AdminSnapshot {
 		host: HostState | null;
 		hostName?: string;
 	} | null;
-	tvExtras: { defs: unknown[]; state: unknown[] };
+	/** D-48: the catalogue and the box's state, as A-25 reads them. */
+	tvExtras: { defs: TvExtraDef[]; state: TvExtraState[] };
 }
 
 /** D-45: the admin channel's deltas. `admin.needs-you` always carries the whole list, in server order.
- *  shortcut: `admin.test` and `admin.tv-extras` are typed here for the client and sent once D-15 B8 and D-48 land. */
+ *  shortcut: `admin.test` is typed here for the client and sent once D-15 B8 lands. */
 export type AdminDelta =
 	| { type: 'admin.worker'; worker: Worker }
 	| { type: 'admin.worker-remove'; id: string }
@@ -574,5 +573,5 @@ export type AdminDelta =
 			testId: string;
 			step: { job: JobType; state: 'running' | 'ok' | 'fail'; ms?: number; error?: string };
 	  }
-	| { type: 'admin.tv-extras'; defs: unknown[]; state: unknown[] }
+	| { type: 'admin.tv-extras'; defs: TvExtraDef[]; state: TvExtraState[] }
 	| { type: 'admin.patch'; patch: Partial<Omit<AdminSnapshot, 'workers' | 'queue' | 'needsYou' | 'tvExtras'>> };

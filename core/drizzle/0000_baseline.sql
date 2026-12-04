@@ -44,7 +44,8 @@ CREATE TABLE `global_settings` (
 	`max_phones` integer DEFAULT 20 NOT NULL,
 	`save_music_videos` integer DEFAULT false NOT NULL,
 	`banned_songs` text,
-	`shame_phrases` text
+	`shame_phrases` text,
+	`tv_extras` text
 );
 --> statement-breakpoint
 CREATE TABLE `held_completions` (

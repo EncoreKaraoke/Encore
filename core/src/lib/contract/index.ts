@@ -51,6 +51,7 @@ export type * from './crates';
 export type * from './songs';
 export type * from './nights';
 export * from './banned';
+export * from './tv-extras';
 export { REACTIONS } from './core/events';
 export type { RoomSettings } from './core/settings';
 export type { JobType } from './core/types';

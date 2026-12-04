@@ -334,7 +334,9 @@ export const globalSettings = sqliteTable('global_settings', {
 	// D-49: JSON `BannedSong[]`, the admin's bans only (the built-in one is a constant); null = [].
 	bannedSongs: text('banned_songs'),
 	// D-49: JSON `string[]`, the headline pool; null = DEFAULT_SHAME_PHRASES.
-	shamePhrases: text('shame_phrases')
+	shamePhrases: text('shame_phrases'),
+	// D-48: JSON `TvExtraState[]`, the box's TV extras; null, or a key missing from it, = that extra off.
+	tvExtras: text('tv_extras')
 });
 
 // Keyed by room, so multi-room is a row rather than a migration. The quality ceiling moved to `model_profile` (D-31).

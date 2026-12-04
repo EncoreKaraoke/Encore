@@ -16,6 +16,7 @@ import { runMigrations, hydrate } from './db/migrate';
 import { entryOfRow, sqlitePersistence } from './state/persistence';
 import { SettingsRepository } from './state/settings-repository';
 import { BanList } from './banned';
+import { TvExtras } from './tv-extras';
 import { LocalLibrary, rememberedProbe, scanLibrary } from './media/local';
 import { ffmpegMediaProbe } from './media/duration';
 import { YouTubeResolver } from './media/youtube';
@@ -142,6 +143,8 @@ export interface EncoreApp {
 	/** D-49: the built-in ban, the admin's bans and the headline pool (`banned.ts`). OPTIONAL: an app a test builds by
 	 *  hand has none, which reads as nothing banned; `createApp` always sets it. */
 	bans?: BanList;
+	/** D-48: the box's TV extras and each screen's auto-offs (`tv-extras.ts`). OPTIONAL as `bans`. */
+	tvExtras?: TvExtras;
 	reaper: JobReaper;
 	workers: WorkerRegistry;
 	/** Every worker that has said hello (D-15 B1), online or not. */
@@ -796,6 +799,7 @@ export function getApp(): EncoreApp {
 		checks: new RoomChecks(db),
 		settings,
 		bans: new BanList(settings),
+		tvExtras: new TvExtras(settings),
 		reaper,
 		workers,
 		savedWorkers,
