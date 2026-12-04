@@ -20,6 +20,18 @@ const UNLOWERABLE = [
 	['nested &', /&/g]
 ];
 
+// Old-UI uses of an unlowerable feature that may ship until their screen is replaced. Each names its rule, the
+// selector it sits on (built file names are hashed) and the PR that deletes it. Anything else still fails.
+const EXCEPTIONS = [
+	{
+		rule: 'field-sizing',
+		selector: /\.pick \[data-slot=native-select\]\s*\{\s*$/,
+		// 2026-12-03 (ENC-QA-030): old SettingsScope.svelte; its row already wraps where field-sizing is unsupported.
+		// Deleted by the Phase 6 Room settings switch PR.
+		why: 'old SettingsScope select, until the Room settings switch PR'
+	}
+];
+
 // The compositor-only properties the TV may move (TV-13). translate/scale/rotate are transform's own longhands.
 const MOTION_OK = new Set(['transform', 'opacity', 'translate', 'scale', 'rotate', 'none']);
 const EASING =
@@ -113,8 +125,11 @@ function baselineFindings(file, css) {
 	const masked = mask(css).replace(/@supports[^{]*/g, (s) => ' '.repeat(s.length));
 	const hits = [];
 	for (const [rule, re] of UNLOWERABLE)
-		for (const m of masked.matchAll(re))
-			hits.push({ file, ...lineCol(css, m.index), rule, text: snippet(css, m.index) });
+		for (const m of masked.matchAll(re)) {
+			const before = masked.slice(Math.max(0, m.index - 120), m.index);
+			const excepted = EXCEPTIONS.find((x) => x.rule === rule && x.selector.test(before))?.why;
+			hits.push({ file, ...lineCol(css, m.index), rule, text: snippet(css, m.index), excepted });
+		}
 	try {
 		return [...hits, ...lowered(file, css)];
 	} catch (e) {
@@ -237,9 +252,13 @@ function tvCssFiles(clientDir) {
 function main(argv) {
 	let dir = '.svelte-kit/output/client';
 	const tv = [];
+	// --css111: only the Chrome 111 check decides the exit (the `gates` leg, ENC-QA-030); the TV denylist is still
+	// printed, and becomes a gate with the TV legs in phase 8.
+	let css111 = false;
 	for (let i = 0; i < argv.length; i++) {
 		if (argv[i] === '--dir') dir = argv[++i];
 		else if (argv[i] === '--tv') tv.push(argv[++i]);
+		else if (argv[i] === '--css111') css111 = true;
 		else throw new Error(`css-baseline: unknown argument ${argv[i]}`);
 	}
 	if (!existsSync(dir)) {
@@ -249,7 +268,9 @@ function main(argv) {
 	const files = walk(dir).filter((f) => f.endsWith('.css'));
 	const tvFiles = tv.length ? tv : tvCssFiles(dir);
 	const read = (f) => readFileSync(f, 'utf8');
-	const base = files.flatMap((f) => baselineFindings(f, read(f)));
+	const all = files.flatMap((f) => baselineFindings(f, read(f)));
+	const base = all.filter((h) => !h.excepted);
+	const excepted = all.filter((h) => h.excepted);
 	const tvHits = tvFiles.flatMap((f) => tvFindings(f, read(f)));
 	const at = (h) => (h.line ? `${h.line}:${h.col}` : '?');
 	const path = (f) => (relative(process.cwd(), f).startsWith('..') ? f : relative(process.cwd(), f));
@@ -257,13 +278,14 @@ function main(argv) {
 	const lines = [
 		`CSS Chrome 111 (04 §9): ${base.length} finding(s) in ${files.length} file(s)`,
 		...base.map(show),
+		...(excepted.length ? [`  excepted (${excepted.length}):`, ...excepted.map((h) => `${show(h)}  [${h.excepted}]`)] : []),
 		`TV CSS denylist (04 §9, TV-13/TV-14): ${tvHits.length} finding(s) in ${tvFiles.length} /tv file(s)`,
 		...tvHits.map(show)
 	];
 	console.log(lines.join('\n'));
 	if (process.env.GITHUB_STEP_SUMMARY)
 		appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### css-baseline\n\n\`\`\`\n${lines.join('\n')}\n\`\`\`\n`);
-	return base.length || tvHits.length ? 1 : 0;
+	return base.length || (!css111 && tvHits.length) ? 1 : 0;
 }
 
 if (import.meta.main) process.exit(main(process.argv.slice(2)));

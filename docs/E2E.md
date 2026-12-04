@@ -11,7 +11,7 @@ Four kinds of artifact; the gate's timing half runs as its own project:
 
 | Project      | Must it fail a build?                                    | What it holds                                                                                                                  |
 | ------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `gate`       | **Yes** — leg 8 of `bun run gates`, and a step in CI     | CLAIM 1-8 and 15 on real resolved geometry, plus the register's own shape                                                      |
+| `gate`       | **Yes** — leg 9 of `bun run gates`, and a step in CI     | CLAIM 1-8 and 15 on real resolved geometry, plus the register's own shape                                                      |
 | `gate-speed` | **Yes** — the rest of `gate:measured`                    | the speed budget, CLAIM 9-14 (`measured-speed-*`): one worker, after `gate`, so the timings do not race the gate's own workers |
 | `flow`       | `fuzz.spec.ts` runs in CI on its known seeds (see below) | long multi-client scenarios: party, playback, lobby, fuzz                                                                      |
 | `probe`      | no — advisory `probes` check on every PR; nightly in CI  | one subject per spec                                                                                                           |
