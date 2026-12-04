@@ -8,7 +8,7 @@ import { broadcastTopicFor } from '$lib/server/realtime/room-scope';
 import { getApp } from '$lib/server/app';
 import { buildFixture, parseFixtureRequest, reactionBursts, type FixtureRoom } from './fixtures';
 import { isOverrideKey } from './fixture-registry';
-import { markFixtureFault } from '$lib/server/fixture-fault';
+import { markFixtureFault, markFixtureHold } from '$lib/server/fixture-fault';
 import { markFixtureRemoved } from '$lib/server/fixture-removed';
 
 export const FIXTURE_PATH = '/api/dev/fixture';
@@ -37,6 +37,11 @@ export function isLoopbackHost(hostname: string): boolean {
 	return h === 'localhost' || h === '[::1]' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
 }
 
+/** A caller on this machine, asking by this machine's name. The Host check stops DNS rebinding: a page on another
+ *  name that resolves to 127.0.0.1 sends its own Host. */
+const localCaller = (event: RequestEvent): boolean =>
+	isLoopbackAddress(event.getClientAddress()) && isLoopbackHost(event.url.hostname);
+
 const refuse = (status: number, code: ErrorCode, detail?: Record<string, string>) =>
 	json({ ok: false, code, retryable: false, ...(detail ? { detail } : {}) } satisfies ApiError, { status });
 
@@ -45,14 +50,20 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	const { url, request } = event;
 	const endpoint = url.pathname === FIXTURE_PATH;
 	const q = url.searchParams;
-	if (!endpoint && !(request.method === 'GET' && (q.has('at') || q.has('state')))) return null;
+	if (!endpoint && !(request.method === 'GET' && (q.has('at') || q.has('state')))) {
+		// S-04: a served `?state=loading` room keeps every page's lists on the way, later navigations included.
+		if (request.method === 'GET' && current?.holdLoads && fixturesOn() && localCaller(event))
+			markFixtureHold(event.locals);
+		return null;
+	}
 	if (!fixturesOn()) return endpoint ? refuse(404, 'not_found') : null;
-	// The Host check stops DNS rebinding: a page on another name that resolves to 127.0.0.1 sends its own Host.
-	const local = isLoopbackAddress(event.getClientAddress()) && isLoopbackHost(url.hostname);
-	if (!local) return endpoint ? refuse(403, 'forbidden') : null;
-	// `?state=error` alone (S-02-AT-08's `/join/PINE42?state=error`) fails the page and loads no room.
+	if (!localCaller(event)) return endpoint ? refuse(403, 'forbidden') : null;
+	// `?state=error` alone (S-02-AT-08's `/join/PINE42?state=error`) fails the page and loads no room; `?state=loading`
+	// alone holds this page's lists.
 	if (!endpoint && !q.has('at')) {
-		if (q.getAll('state').some((s) => s.split(',').includes('error'))) markFixtureFault(event.locals);
+		const states = q.getAll('state').flatMap((s) => s.split(','));
+		if (states.includes('error')) markFixtureFault(event.locals);
+		if (states.includes('loading')) markFixtureHold(event.locals);
 		return null;
 	}
 
@@ -73,6 +84,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	const room = buildFixture(parsed.value, Date.now());
 	if (!endpoint && room.removed) markFixtureRemoved(event.locals, room.removed);
 	load(room, (event.platform as { server?: Publisher } | undefined)?.server);
+	if (!endpoint && room.holdLoads) markFixtureHold(event.locals);
 	// The epoch lets a test tell the fixture's snapshot from the real room's, whose revs count on their own.
 	return endpoint ? json({ ok: true, rev, data: { epoch: EPOCH } } satisfies ApiOk<{ epoch: string }>) : null;
 }

@@ -1,8 +1,9 @@
-// S-02 (01 §7.1): the dev fixture door's `?state=error` makes a page's `load` fail, so the error page renders in its
-// place. Only a fixture build ever marks a request (dev/fixture-route.ts).
+// S-02 and S-04 (01 §7.1): the dev fixture door's `?state=error` makes a page's `load` fail, so the error page renders
+// in its place, and `?state=loading` keeps a page's streamed lists on the way. Only a fixture build ever marks a
+// request (dev/fixture-route.ts), so in every other build these are no-ops.
 import { error } from '@sveltejs/kit';
 
-type FaultLocals = { fixtureFault?: boolean };
+type FaultLocals = { fixtureFault?: boolean; fixtureHold?: boolean };
 
 export function markFixtureFault(locals: object): void {
 	(locals as FaultLocals).fixtureFault = true;
@@ -10,4 +11,15 @@ export function markFixtureFault(locals: object): void {
 
 export function failOnFixtureFault(locals: object): void {
 	if ((locals as FaultLocals).fixtureFault) error(500, 'internal');
+}
+
+/** S-04: the served fixture room holds loads (`?state=loading`), on this request and every later one. */
+export function markFixtureHold(locals: object): void {
+	(locals as FaultLocals).fixtureHold = true;
+}
+
+/** A page's streamed list: `load()` as usual, or, while a fixture room holds loads, a promise that never settles, so
+ *  the page shows its skeleton and, after 5 s, the slow line (S-04 §5). */
+export function heldUnlessFixture<T>(locals: object, load: () => Promise<T>): Promise<T> {
+	return (locals as FaultLocals).fixtureHold ? new Promise<T>(() => {}) : load();
 }

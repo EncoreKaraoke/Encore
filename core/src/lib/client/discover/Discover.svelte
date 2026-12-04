@@ -1,0 +1,370 @@
+<!-- G-05 Discover (home): songs before anyone types. The pin (search door, your chip), the heading and the night's
+  status line, the last-call line, then the server's shelves in its order, the host's crates and your playlists, or a
+  first-time hint. The lists stream in under S-04's Loading. Add is one `line.add` through the ops queue (D-04), so it
+  queues offline (AR-23) and its toast names your place once the server has it.
+  shortcut: no song sheet (G-10), Surprise me (G-11), crate menu (H-10) or swap plates (G-21, G-25) yet; See all and
+  crate tiles link to G-07 and G-08's routes; playlist cards are the name and count until G-12's card; the wide layout
+  is phase 5. -->
+<script lang="ts">
+	import { goto, invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { t } from '$lib/copy';
+	import { durations } from '$lib/design/tokens';
+	import { party } from '$lib/party/store.svelte';
+	import type { SongView } from '$lib/party/types';
+	import type { ShelfId } from '$lib/contract';
+	import { ops } from '$lib/client/shell/session';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import { Button } from '$lib/components/ui/button';
+	import Loading from '$lib/components/enc/loading/Loading.svelte';
+	import SearchField from '$lib/components/enc/search/SearchField.svelte';
+	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
+	import Shelf from '$lib/components/enc/shelf/Shelf.svelte';
+	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
+	import BrowseTile from '$lib/components/enc/browse-tile/BrowseTile.svelte';
+	import Clap from '$lib/components/enc/icons/Clap.svelte';
+	import Host from '$lib/components/enc/icons/Host.svelte';
+	import Moon from '$lib/components/enc/icons/Moon.svelte';
+	import Star from '$lib/components/enc/icons/Star.svelte';
+	import {
+		isFirstTimer,
+		moreCratesTitle,
+		songShelves,
+		songsLeft,
+		songViewOf,
+		statusLine,
+		type DiscoverLists
+	} from './discover';
+
+	let { lists }: { lists: Promise<DiscoverLists> } = $props();
+
+	// The streamed lists: S-04's Loading shows the skeletons while they're on the way.
+	let loaded = $state<DiscoverLists | null>(null);
+	$effect(() => {
+		const p = lists;
+		loaded = null;
+		void p.then((l) => {
+			if (p === lists) loaded = l;
+		});
+	});
+
+	const d = t.discover;
+	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
+	const name = $derived(me?.firstName || d.friend);
+	const singers = $derived(
+		party.now
+			? [party.now.singer, party.now.partner]
+					.filter((p) => !!p)
+					.map((p) => ({ id: p.singerId, firstName: party.people.get(p.singerId)?.firstName ?? '' }))
+			: []
+	);
+	const status = $derived(statusLine({ here: party.here.length, singers, meId: party.me?.singerId ?? null }));
+	const phase = $derived(party.room?.phase ?? 'peak');
+	const left = $derived(songsLeft(party.lineOrder.length, !!party.now));
+
+	// C2 `mine`: songs already in your turns; `added`: the 2 s tick after a tap (motion.duration.done).
+	const mine = $derived(
+		new Set(party.myTurns.map((id) => party.turns.get(id)?.songId).filter((x): x is string => !!x))
+	);
+	const added = new SvelteSet<string>();
+
+	function add(song: SongView) {
+		if (mine.has(song.id)) return dup();
+		const turnId = crypto.randomUUID();
+		added.add(song.id);
+		const untick = setTimeout(() => added.delete(song.id), durations.done);
+		ops()?.run(
+			{ op: 'line.add', turnId, songId: song.id },
+			{
+				apply: () => () => {
+					clearTimeout(untick);
+					added.delete(song.id);
+				},
+				// G-05 §6: Undo removes the new turn (the server signs no token for an Add).
+				inverse: { op: 'line.remove', turnId },
+				// Read on the ack: the server's turn.upsert has given the place and eta by then (G-05 §7).
+				message: () => {
+					const turn = party.turns.get(turnId);
+					if (song.state === 'prep') return t.toast.add.prep(song.title);
+					if (turn?.place && turn.etaMin != null && party.myTurns[0] === turnId)
+						return t.toast.add.placed(song.title, turn.place, turn.etaMin);
+					return t.toast.add.later(song.title);
+				}
+			}
+		);
+	}
+	const dup = () => toast.info(t.toast.add.dup);
+
+	const seeAll: Partial<Record<ShelfId, string>> = {
+		'room-loves': '/browse/room',
+		'sung-tonight': '/browse/tonight',
+		'you-sang-last-time': '/browse/last'
+	};
+	const shelfCopy = t.shelf as Record<string, { title: string; caption?: string } | undefined>;
+	const TILE_COLOURS = ['cheer', 'primary', 'add', 'late'] as const;
+</script>
+
+<main class="discover" data-region="discover">
+	<div class="pin" data-region="discover-pin">
+		<div class="door">
+			<SearchField
+				value=""
+				mode="door"
+				placeholder={d.door}
+				oninput={() => {}}
+				onclear={() => {}}
+				ondoor={() => void goto(resolve('/search'))}
+			/>
+		</div>
+		{#if me}
+			<a class="you" href={resolve('/you')} aria-label={d.youChip(me.firstName)}>
+				<SingerChip person={me} size="md" />
+			</a>
+		{/if}
+	</div>
+
+	<div class="bd">
+		<div class="head" data-region="discover-head">
+			<h2 tabindex="-1">{d.titleLead}<span class="nm">{d.titleName(name)}</span>{d.titleEnd}</h2>
+			<p class="status">
+				<span class="sign" data-phase={phase}>{d.sign[phase]}</span>
+				<span class="live"><i aria-hidden="true"></i>{status}</span>
+			</p>
+		</div>
+
+		{#if party.room?.lastCall}
+			<div data-region="discover-plates">
+				<p class="lastcall">
+					<Moon aria-hidden="true" /><b>{d.lastCallLead}</b>{d.lastCall(left)}<span class="lcx"
+						>{d.lastCallTonight}</span
+					>
+				</p>
+			</div>
+		{/if}
+
+		<Loading pending={!loaded} label={t.state.loading.ideas} shape="shelf" groups={3}>
+			{#if loaded}
+				{#if !loaded.shelves}
+					<div class="error" role="alert">
+						<p><b>{d.error}</b></p>
+						<p>{d.errorNote}</p>
+						<span
+							><Button variant="secondary" size="tap" onclick={() => void invalidateAll()}>{t.state.tryAgain}</Button
+							></span
+						>
+					</div>
+				{:else}
+					{#each songShelves(loaded.shelves) as shelf (shelf.id)}
+						{@const copy = shelfCopy[shelf.id]}
+						<Shelf
+							id={shelf.id}
+							title={copy?.title ?? shelf.title}
+							caption={copy?.caption ?? shelf.caption}
+							captionIcon={shelf.id === 'room-loves' ? Clap : shelf.id === 'featured-crate' ? Star : undefined}
+							songs={shelf.songs.map(songViewOf)}
+							seeAllHref={shelf.seeAll ? seeAll[shelf.id] : undefined}
+							layout="rail"
+						>
+							{#snippet card(song)}
+								<!-- shortcut: the card's body opens G-10's sheet once it exists. -->
+								<SongCard
+									song={song}
+									layout="tile"
+									added={added.has(song.id)}
+									mine={mine.has(song.id)}
+									onopen={() => {}}
+									onadd={() => add(song)}
+									onmine={dup}
+								/>
+							{/snippet}
+						</Shelf>
+					{/each}
+				{/if}
+
+				{#if loaded.crates?.length}
+					<section class="crates" data-region="crate-tiles">
+						<h3>{moreCratesTitle(loaded.crates, (id) => party.people.get(id)?.firstName)}</h3>
+						<ul>
+							{#each loaded.crates as crate, i (crate.id)}
+								<li>
+									<BrowseTile
+										href={`/crates/${crate.id}`}
+										label={crate.name}
+										caption={d.crateReady(crate.readyCount)}
+										icon={crate.featured ? Star : Host}
+										colour={TILE_COLOURS[i % TILE_COLOURS.length]!}
+									/>
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
+
+				{#if loaded.playlists?.length}
+					<section class="playlists" data-region="playlists">
+						<h3>{d.playlists}</h3>
+						<ul>
+							{#each loaded.playlists.slice(0, 3) as pl (pl.id)}
+								<li>
+									<!-- shortcut: /playlists/[id] isn't a route until G-13, so resolve() can't type it yet. -->
+									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+									<a href={`/playlists/${pl.id}`}><b>{pl.name}</b><span>{d.playlistCount(pl.count)}</span></a>
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
+
+				{#if isFirstTimer(loaded)}
+					<p class="hint" data-region="discover-hint">{d.hintLead}<b>{d.hintBold}</b>{d.hintEnd}</p>
+				{/if}
+			{/if}
+		</Loading>
+	</div>
+</main>
+
+<style>
+	.discover {
+		display: grid;
+	}
+	/* The pin stays while the page scrolls under it (G-05 §3). */
+	.pin {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-sm);
+		border-bottom: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		background: var(--enc-color-surface-glass);
+		backdrop-filter: blur(var(--enc-glow-blur-glass));
+	}
+	.door {
+		flex: 1;
+		min-width: 0;
+	}
+	.you {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--enc-size-tap);
+		text-decoration: none;
+		color: inherit;
+	}
+	.bd {
+		display: grid;
+		gap: var(--enc-space-lg);
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+		min-width: 0;
+	}
+	.head {
+		display: grid;
+		gap: var(--enc-space-2xs);
+	}
+	h2 {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-size: calc(var(--enc-font-size-phone-title) * 1.25);
+		line-height: var(--enc-font-line-height-tight);
+		text-wrap: balance;
+		outline: none;
+	}
+	.status {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* The night's word in a tube of the phase accent (G-05 §3.4). */
+	.sign {
+		padding: var(--enc-space-3xs) var(--enc-space-xs);
+		border: var(--enc-border-tube) solid var(--enc-phase-accent);
+		border-radius: var(--enc-radius-sm);
+		font-family: var(--enc-font-family-sign);
+		text-transform: uppercase;
+		color: var(--enc-color-text-primary);
+	}
+	.live {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+	}
+	.live i {
+		width: var(--enc-space-xs);
+		height: var(--enc-space-xs);
+		border-radius: 50%;
+		background: var(--enc-color-accent-cheer);
+	}
+	.lastcall {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.lastcall :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-accent-late);
+	}
+	.error p {
+		margin: 0 0 var(--enc-space-2xs);
+	}
+	h3 {
+		margin: 0 0 var(--enc-space-sm);
+		font-size: var(--enc-font-size-phone-title);
+	}
+	.crates ul,
+	.playlists ul {
+		display: flex;
+		gap: var(--enc-space-md);
+		margin: 0 calc(var(--enc-space-base) * -1);
+		padding: 0 var(--enc-space-base);
+		list-style: none;
+		overflow-x: auto;
+		scroll-snap-type: x proximity;
+		scrollbar-width: none;
+	}
+	.crates li {
+		flex: none;
+		width: calc(var(--enc-size-tile-rail) * 1.1);
+		scroll-snap-align: start;
+	}
+	.playlists a {
+		display: grid;
+		gap: var(--enc-space-3xs);
+		min-width: var(--enc-size-tile-rail);
+		min-height: var(--enc-size-tap);
+		padding: var(--enc-space-sm);
+		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-row);
+		color: var(--enc-color-text-primary);
+		text-decoration: none;
+	}
+	.playlists span {
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.hint {
+		margin: 0;
+		padding: var(--enc-space-md);
+		border: var(--enc-border-line) dashed var(--enc-color-border-strong);
+		border-radius: var(--enc-radius-row);
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	/* 320 and 130 %: the name folds away from the heading, as does the status line (G-05 §3). */
+	@media (width <= 22.5em) {
+		.nm,
+		.status {
+			display: none;
+		}
+		h2 {
+			font-size: var(--enc-font-size-phone-title);
+		}
+	}
+</style>

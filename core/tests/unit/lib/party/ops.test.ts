@@ -76,6 +76,44 @@ test('AR-21, AR-22: an op applies at once, is sent with its opId, and its ack sh
 	expect(h.q.onFrame(ack('elsewhere'))).toBe(false);
 });
 
+test('G-05 §7: a message function is read on the ack; with no undo token the toast is a plain one', () => {
+	const h = harness();
+	let place = 0;
+	const opId = h.q.run({ op: 'line.add', turnId: 't-new', songId: 'm1' }, { message: () => `You're ${place}` })!;
+	// The server's turn.upsert lands before its ack: the sentence names the place it gave.
+	place = 3;
+	h.q.onFrame(ack(opId));
+	expect(h.toasts).toEqual(["saved:You're 3"]);
+	expect(h.undos).toEqual([]);
+});
+
+test('G-05 §6: an op with an inverse and no token gets Undo that sends the inverse', () => {
+	const h = harness();
+	const inverses: { message: string; run: () => void }[] = [];
+	const q = new OpQueue({
+		client: { send: (f: object) => (h.sent.push(f as never), true) },
+		store: h.store,
+		sink: {
+			undo: () => {},
+			fail: () => {},
+			saved: () => {},
+			inverse: (message, run) => inverses.push({ message, run })
+		},
+		newId: (() => {
+			let n = 0;
+			return () => `x-${++n}`;
+		})()
+	});
+	const opId = q.run(
+		{ op: 'line.add', turnId: 't-new', songId: 'm1' },
+		{ message: 'Added Valerie', inverse: { op: 'line.remove', turnId: 't-new' } }
+	)!;
+	q.onFrame(ack(opId));
+	expect(inverses.map((i) => i.message)).toEqual(['Added Valerie']);
+	inverses[0]!.run();
+	expect(h.sent.at(-1)).toEqual({ t: 'cmd', opId: 'x-2', op: { op: 'line.remove', turnId: 't-new' } });
+});
+
 test('a reject `locked` rolls back and shows the C-24 copy, naming the host', () => {
 	const h = harness();
 	h.store.room = { id: 'r1', nightId: 'n1', host: { by: { singerId: 's-alex' } } } as never;
@@ -97,6 +135,23 @@ test('AR-27: any other reject rolls back in the code’s own words, and an unkno
 	h.q.onFrame(reject(a, 'stale'));
 	h.q.onFrame(reject(b, 'internal'));
 	expect(h.toasts).toEqual([`fail:${en.errors.stale}`, `fail:${en.state.couldntSave}`]);
+});
+
+test('AR-23: a short drop (deltas, no snapshot) replays on the open; its snapshot then sends nothing twice', async () => {
+	const h = harness('reconnecting');
+	h.q.run({ op: 'line.add', turnId: 't-new', songId: 'm1' });
+	h.store.connection = 'online';
+	await h.q.resume();
+	expect(h.sent.map((f) => f.opId)).toEqual(['op-1']);
+	// The same socket's snapshot finds it already on its way.
+	await h.q.replay();
+	expect(h.sent).toHaveLength(1);
+	// The socket drops before the ack: the next open sends it again, with its own opId.
+	await h.q.resume();
+	expect(h.sent.map((f) => f.opId)).toEqual(['op-1', 'op-1']);
+	h.q.onFrame(ack('op-1'));
+	await h.q.resume();
+	expect(h.sent).toHaveLength(2);
 });
 
 test('AR-23: an offline own-song removal is kept on this phone and sent once on reconnect with its original opId', async () => {

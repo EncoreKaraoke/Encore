@@ -17,6 +17,8 @@ export interface OpSink {
 	fail(message: string): void;
 	/** It waits on this phone until the socket is back. */
 	saved(message: string): void;
+	/** It landed and its Undo is an op of the phone's own (an Add's is removing that turn): the toast with Undo. */
+	inverse?(message: string, run: () => void): void;
 }
 
 export interface Sender {
@@ -37,15 +39,19 @@ type HttpOp = Extract<QueuedOp, { kind: 'http' }>;
 export interface RunOptions {
 	/** Apply at once; return how to take it back. */
 	apply?: () => () => void;
-	/** The Undo toast's sentence once it lands (an ack with a token). */
-	message?: string;
+	/** The toast's sentence once it lands: with Undo when the ack carries a token, else a plain one. A function is read
+	 *  on the ack, so it can name what the server just said (G-05's "You're 3rd, about 10 min"). */
+	message?: string | (() => string);
+	/** The op that takes it back when the server signs no token for it (G-05: an Add's Undo removes its turn). */
+	inverse?: RoomOp;
 }
 
 export const QUEUE_KEY = 'enc-ops';
 
 interface Pending {
 	rollback: () => void;
-	message?: string;
+	message?: string | (() => string);
+	inverse?: RoomOp;
 	/** A queued replay: a refusal of a turn that is already gone says nothing (AR-23). */
 	replayed?: boolean;
 	settle?: (r: { ok: true } | { ok: false; code: ErrorCode }) => void;
@@ -59,13 +65,23 @@ export class OpQueue {
 	#newId: () => OpId;
 	#pending = new Map<OpId, Pending>();
 	#replaying = false;
+	#settleMs: number;
 
-	constructor(o: { client: Sender; store: PartyStore; sink: OpSink; storage?: Store | null; newId?: () => OpId }) {
+	/** `settleMs`: the store's coalescing window (01 §4.4); a deferred toast sentence is read that long after its ack. */
+	constructor(o: {
+		client: Sender;
+		store: PartyStore;
+		sink: OpSink;
+		storage?: Store | null;
+		newId?: () => OpId;
+		settleMs?: number;
+	}) {
 		this.#client = o.client;
 		this.#store = o.store;
 		this.#sink = o.sink;
 		this.#storage = o.storage ?? null;
 		this.#newId = o.newId ?? (() => crypto.randomUUID());
+		this.#settleMs = o.settleMs ?? 0;
 	}
 
 	get online(): boolean {
@@ -85,7 +101,7 @@ export class OpQueue {
 			return opId;
 		}
 		const rollback = o.apply?.() ?? (() => {});
-		this.#pending.set(opId, { rollback, message: o.message });
+		this.#pending.set(opId, { rollback, message: o.message, inverse: o.inverse });
 		if (!this.#client.send({ t: 'cmd', opId, op })) this.#settle(opId, 'network');
 		return opId;
 	}
@@ -137,7 +153,17 @@ export class OpQueue {
 			this.#pending.delete(f.opId);
 			this.#unqueue(f.opId);
 			p.settle?.({ ok: true });
-			if (p.message && f.undo) this.#sink.undo(p.message, f.undo);
+			const show = () => {
+				const message = typeof p.message === 'function' ? p.message() : p.message;
+				if (!message) return;
+				const inverse = p.inverse;
+				if (f.undo) this.#sink.undo(message, f.undo);
+				else if (inverse && this.#sink.inverse) this.#sink.inverse(message, () => void this.run(inverse));
+				else this.#sink.saved(message);
+			};
+			// A sentence read from the store waits one coalescing window, so the deltas that came with the ack are in.
+			if (typeof p.message === 'function' && this.#settleMs > 0) setTimeout(show, this.#settleMs);
+			else show();
 			return true;
 		}
 		if (f.t === 'reject') {
@@ -148,9 +174,16 @@ export class OpQueue {
 		return false;
 	}
 
-	/** After the reconnect's snapshot (PartyClient `onSnapshot`): the queue in order, one op at a time, each with its
-	 *  own opId. Ops made on another night are dropped first. One pass at a time: a snapshot during a pass starts
-	 *  none. A network failure stops the pass and keeps that op and the rest for the next snapshot. */
+	/** A socket opened (PartyClient `onOpen`). A short drop is answered with the missed deltas, not a snapshot, so the
+	 *  queue replays now; replays sent on the dropped socket may never have landed, so they go again. */
+	resume(): Promise<void> {
+		for (const [opId, p] of this.#pending) if (p.replayed) this.#pending.delete(opId);
+		return this.replay();
+	}
+
+	/** After the socket opens and after each snapshot: the queue in order, one op at a time, each with its own opId,
+	 *  skipping one already on its way on this socket. Ops made on another night are dropped first. One pass at a
+	 *  time. A network failure stops the pass and keeps that op and the rest for the next one. */
 	async replay(): Promise<void> {
 		if (this.#replaying) return;
 		this.#replaying = true;
@@ -162,6 +195,8 @@ export class OpQueue {
 			if (here.length !== all.length) this.#save(here);
 			for (const q of here) {
 				if (q.kind === 'cmd') {
+					// Already sent on this socket (the open's pass, then its snapshot's): its ack settles it.
+					if (this.#pending.has(q.opId)) continue;
 					// Socket sends keep their order; the ack or reject settles it (a resend reuses the opId).
 					this.#pending.set(q.opId, { rollback: () => {}, replayed: true });
 					if (!this.#client.send({ t: 'cmd', opId: q.opId, op: q.op })) {

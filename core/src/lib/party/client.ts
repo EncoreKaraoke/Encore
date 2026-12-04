@@ -43,6 +43,9 @@ export interface PartyClientOptions {
 	onNotice?: (notice: RoomNotice, mine: ReadonlyMap<string, string>) => void;
 	/** After a snapshot is applied: the offline queue replays here (AR-23). */
 	onSnapshot?: () => void;
+	/** The socket is open and `hello` is sent. A short drop is answered with the missed deltas, not a snapshot, so the
+	 *  offline queue replays here too (AR-23). */
+	onOpen?: () => void;
 	/** TV channel: the page's screen id, sent as `screen=`; `fresh` mints a new one. The TV page passes
 	 *  `(fresh) => tvScreenId(undefined, fresh)` ($lib/party may not import $lib/tv). */
 	screenId?: (fresh: boolean) => string;
@@ -78,7 +81,7 @@ const TERMINAL: Record<PartyClientOptions['role'], Partial<Record<number, Connec
 	tv: { [TV_REMOVED_CLOSE_CODE]: 'removed' }
 };
 
-type OptionalHook = 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onNotice' | 'onSnapshot' | 'screenId';
+type OptionalHook = 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onNotice' | 'onSnapshot' | 'onOpen' | 'screenId';
 
 export class PartyClient {
 	#o: Required<Omit<PartyClientOptions, OptionalHook>> & Pick<PartyClientOptions, OptionalHook>;
@@ -175,6 +178,7 @@ export class PartyClient {
 			this.send(this.#epoch ? { t: 'hello', epoch: this.#epoch, rev: this.#rev } : { t: 'hello' });
 			this.#setConnection('online');
 			this.#beat();
+			this.#o.onOpen?.();
 		};
 		sock.onmessage = (ev) => this.#onMessage(ev.data);
 		sock.onclose = (ev) => {
