@@ -21,8 +21,12 @@ function declaredSurfaces(): Map<string, string[]> {
 	return out;
 }
 const SURFACES = declaredSurfaces();
+// The gallery's own order (`buildSections`): DUE first, then every other section file by id, read off the files so a
+// new section can't drift from this list (#2640: C-22, C-25 and ShamePopup were missing).
+const dueIds = new Set(DUE.map((d) => d.id));
+const extraIds = [...SURFACES.keys()].filter((id) => !dueIds.has(id)).sort((a, b) => a.localeCompare(b));
 const shownIn = (frame: FrameName) =>
-	DUE.map((d) => d.id).filter((id) => SURFACES.get(id)?.includes(FRAMES[frame].surface) ?? true);
+	[...DUE.map((d) => d.id), ...extraIds].filter((id) => SURFACES.get(id)?.includes(FRAMES[frame].surface) ?? true);
 
 test.describe.configure({ mode: 'serial' });
 
