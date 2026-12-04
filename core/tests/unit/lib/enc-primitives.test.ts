@@ -15,24 +15,40 @@ const walk = (dir: string): string[] =>
 		return statSync(p).isDirectory() ? walk(p) : [p];
 	});
 const patchedFiles = PATCHED.flatMap((d) => walk(join(ui, d)));
+// Comments name the rules they follow ("an opacity transition"), so the scans read code only.
+const code = (text: string) => text.replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+
+const BANNED: [string, RegExp][] = [
+	['tw-animate classes', /\b(animate-(in|out)|fade-(in|out)|zoom-(in|out)|slide-(in|out)|animate-caret)/],
+	['backdrop blur', /backdrop-blur/],
+	['shadows', /\bshadow-/],
+	['ring offsets', /ring-offset/],
+	["shadcn's focus ring", /focus-visible:ring|\bring-\d|\bring-\[|:ring-/],
+	// Deviation 1 allows opacity/translate transitions; their duration comes from motion.ms(), never a literal.
+	['transition utilities beyond opacity and translate', /\btransition-(?!opacity\b|\[opacity,translate\]|duration:)/],
+	['a bare transition class', /(?<![\w-])transition(?![\w-])/],
+	['a transition duration not from motion.ms()', /transition-duration:(?!\s*\$\{motion\.ms\()/],
+	['Tailwind durations', /\bduration-(\d|\[)/],
+	['forced-mounted overlays', /forceMount/],
+	['raw Tailwind font sizes', /\btext-(xs|sm|base|lg|xl)\b/],
+	['dark-scheme variants', /\bdark:/]
+];
+const banned = (name: string) => BANNED.find(([n]) => n === name)![1];
 
 describe('the patched primitives carry the 02 §7 deviations', () => {
-	const BANNED: [string, RegExp][] = [
-		['tw-animate classes', /\b(animate-(in|out)|fade-(in|out)|zoom-(in|out)|slide-(in|out)|animate-caret)/],
-		['backdrop blur', /backdrop-blur/],
-		['shadows', /\bshadow-/],
-		['ring offsets', /ring-offset/],
-		["shadcn's focus ring", /focus-visible:ring|\bring-\d|\bring-\[|:ring-/],
-		// Deviation 1 allows opacity/translate transitions; their duration comes from motion.ms(), never a utility.
-		['transition utilities beyond opacity and translate', /\btransition-(?!opacity\b|\[opacity,translate\]|duration:)/],
-		['Tailwind durations', /\bduration-\d/],
-		['forced-mounted overlays', /forceMount/],
-		['raw Tailwind font sizes', /\btext-(xs|sm|base|lg|xl)\b/],
-		['dark-scheme variants', /\bdark:/]
-	];
 	test.each(BANNED)('no %s', (_, re) => {
-		const hits = patchedFiles.filter((f) => re.test(readFileSync(f, 'utf8'))).map((f) => relative(core, f));
+		const hits = patchedFiles.filter((f) => re.test(code(readFileSync(f, 'utf8')))).map((f) => relative(core, f));
 		expect(hits).toEqual([]);
+	});
+
+	test('the motion bans catch a hard-coded duration, a bare transition and an arbitrary duration', () => {
+		const duration = banned('a transition duration not from motion.ms()');
+		expect(duration.test('style="transition-duration: 320ms"')).toBe(true);
+		expect(duration.test("style={`transition-duration: ${motion.ms('ui')}ms`}")).toBe(false);
+		expect(banned('a bare transition class').test("class={cn('fixed transition inset-0')}")).toBe(true);
+		expect(banned('a bare transition class').test("'transition-opacity ease-enc-out'")).toBe(false);
+		expect(banned('Tailwind durations').test("'duration-[320ms]'")).toBe(true);
+		expect(banned('Tailwind durations').test("'duration-300'")).toBe(true);
 	});
 
 	test('every edited .svelte file records its edits in a top comment', () => {
