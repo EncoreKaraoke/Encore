@@ -2339,6 +2339,29 @@ none (ENC-NOW-119).
 - shortcut: until G-18 the bar has no pill (`NowBar`'s `pill` is optional); the wide rail is phase 5; `/playlists` and
   `/you` are stand-ins for G-12 and G-29, and Discover's `/` is the old phone until G-05's switch PR.
 
+### The Now bar pill (G-18)
+
+`PartyNowBar` (`src/lib/client/nowbar/`) wires the pill to the party store for the `(client)` layout; `NowBar` and
+`NowPill` read no store field themselves (ENC-NOW-118). The pure parts are in `from-party.ts` and `derive.ts`:
+
+- **`myStatusOf`** (`derive.ts`): singing (lead or partner, with time left) beats next (1st in the line) beats in
+  line beats out (every turn stepped out) beats browsing. Place and eta are the server's (D-25); a later round's turn,
+  which has no place, uses its index. "You're next" with nobody on stage isn't pink (`pill.ts`).
+- **The rest:** `nowViewOf` resolves the song on stage, `toFixOf` counts setup checks to fix, `elapsedOf` runs the
+  progress from `positionAt` (frozen while paused), and the connection is S-01's banner state (`pillConnection`), so
+  the pill and the banner change together.
+- **The handle's dot** (`dotOf`): someone else's locks ("Alex locked 1 room control"), else setup checks to fix when
+  nobody else hosts; none while you sing or once a host's away time opened the controls. Opening the drawer marks it
+  seen for the session (`sessionStorage` `enc-dot-seen`).
+- **Actions:** tapping the pill, the handle or ↑ on the handle opens the drawer at `opensAt` (the host at the song
+  card, C-DRW-01; in the line at the line, whose heading `#ds-line` takes focus). Clap is one `react` op through the
+  ops queue; Get ready goes to `/turn`.
+- **The drawer shell** is the layout's now, at `/now` or `/line` (shallow, AR-33).
+- shortcut: the drawer's parts are placeholders until H-05 (the song card and its playback row, which also wait on
+  ENC-API-025's playback ops), G-27 and G-20; the beat ring keeps its default tempo until beat data reaches phones
+  (ENC-API-068); no first-time hint yet; the "moved up" and duet-invite dots come with G-20 and G-23; a cold load of
+  `/line` or `/now` has no route yet; the wide strip and side panel are phase 5.
+
 ### C8 buttons on new screens
 
 A new screen's root calls `useEncUi()` (`src/lib/design/ui.ts`), and `ui/button` then renders its Encore set

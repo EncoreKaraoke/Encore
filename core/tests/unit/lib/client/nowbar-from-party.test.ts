@@ -1,0 +1,122 @@
+import { expect, test } from 'bun:test';
+import { myStatusOf } from '$lib/party/derive';
+import { dotOf, elapsedOf, nowViewOf, opensAt, toFixOf } from '$lib/client/nowbar/from-party';
+import { pill } from '$lib/client/nowbar/pill';
+import { t } from '$lib/copy';
+import type { Now, Turn } from '$lib/contract';
+
+// ENC-NOW-118 (G-18 §4, §5, §7): what the Now bar reads off the party store.
+
+const T0 = Date.parse('2026-12-04T21:00:00Z');
+const now = (over: Partial<Now> = {}): Now => ({
+	turnId: 't-on',
+	singer: { singerId: 's-theo' },
+	partner: null,
+	songId: 'm1',
+	state: 'playing',
+	startedAt: '2026-12-04T20:58:00Z',
+	positionSec: 30,
+	positionAt: '2026-12-04T21:00:00Z',
+	durationSec: 200,
+	keyShift: 0,
+	guideLevel: null,
+	lyricsUrl: null,
+	canKey: false,
+	...over
+});
+const turn = (over: Partial<Turn>): Pick<Turn, 'mine' | 'out' | 'place' | 'etaMin'> => ({
+	mine: false,
+	out: false,
+	place: null,
+	etaMin: null,
+	...over
+});
+const me = { singerId: 's-me' };
+
+test('myStatusOf: in line with the server’s place and eta; 1st is next; a later round’s turn uses its index', () => {
+	const turns = new Map([
+		['a', turn({ place: 1 })],
+		['b', turn({ place: 2 })],
+		['c', turn({ mine: true, place: 3, etaMin: 10 })]
+	]);
+	expect(myStatusOf({ me, now: now(), turns, lineOrder: ['a', 'b', 'c'] }, T0)).toEqual({
+		kind: 'in-line',
+		place: 3,
+		etaMin: 10
+	});
+	const first = new Map([['c', turn({ mine: true, place: 1, etaMin: 3 })]]);
+	expect(myStatusOf({ me, now: now(), turns: first, lineOrder: ['c'] }, T0).kind).toBe('next');
+	const later = new Map([
+		['a', turn({ place: 1 })],
+		['c', turn({ mine: true, place: null })]
+	]);
+	expect(myStatusOf({ me, now: now(), turns: later, lineOrder: ['a', 'c'] }, T0)).toMatchObject({ place: 2 });
+});
+
+test('myStatusOf: singing as lead or partner, with time left; out when every turn stepped out; else browsing', () => {
+	const none = new Map<string, ReturnType<typeof turn>>();
+	const lead = myStatusOf({ me, now: now({ singer: me }), turns: none, lineOrder: [] }, T0 + 10_000);
+	expect(lead).toEqual({ kind: 'singing', leftSec: 160 });
+	const partner = myStatusOf(
+		{ me, now: now({ partner: me, state: 'paused' }), turns: none, lineOrder: [] },
+		T0 + 99_000
+	);
+	// Paused: the clock holds.
+	expect(partner).toEqual({ kind: 'singing', leftSec: 170 });
+	// A failed song on stage isn't yours to sing (D-11).
+	expect(myStatusOf({ me, now: now({ singer: me, state: 'failed' }), turns: none, lineOrder: [] }, T0).kind).toBe(
+		'browsing'
+	);
+	const out = new Map([['c', turn({ mine: true, out: true })]]);
+	expect(myStatusOf({ me, now: now(), turns: out, lineOrder: [] }, T0).kind).toBe('out');
+	expect(myStatusOf({ me: null, now: now(), turns: out, lineOrder: [] }, T0).kind).toBe('browsing');
+});
+
+test('G-18 §5: next with nobody on stage is not pink, and still reads "You\'re next"', () => {
+	const base = { room: { started: true, toFix: 0 }, paused: false, connection: 'online', tv: 'ok' } as const;
+	const p = pill({ ...base, now: null, me: { kind: 'next', place: 1 } });
+	expect(p.tone).toBeNull();
+	expect(p.line2.strong).toBe(t.nowbar.youreNext);
+});
+
+test('nowViewOf resolves the singer, partner and song, and waits for rows that have not arrived', () => {
+	const person = (id: string) => (id === 'missing' ? null : ({ id, firstName: id } as never));
+	const song = (id: string) => ({ id, title: 'Mr Brightside' }) as never;
+	const v = nowViewOf(now({ partner: { singerId: 's-mina' } }), { person, song })!;
+	expect([v.singer.id, v.partner?.id, v.song.title, v.turnId]).toEqual(['s-theo', 's-mina', 'Mr Brightside', 't-on']);
+	expect(nowViewOf(now({ partner: { singerId: 'missing' } }), { person, song })).toBeNull();
+	expect(nowViewOf(null, { person, song })).toBeNull();
+});
+
+test('toFixOf counts checks not ready or needing you; elapsedOf runs from positionAt and holds when paused', () => {
+	const checks = ['ready', 'not-ready', 'needs-you', 'checking'].map((state) => ({ state })) as never;
+	expect(toFixOf({ checks })).toBe(2);
+	expect(toFixOf(null)).toBe(0);
+	expect(elapsedOf(now(), T0 + 5_000)).toBe(35);
+	expect(elapsedOf(now({ state: 'paused' }), T0 + 5_000)).toBe(30);
+});
+
+test('dotOf: someone else’s locks, else setup to fix with no other host; never while singing or once a lock lapsed', () => {
+	const host = (over = {}) =>
+		({ by: { singerId: 's-alex' }, since: '', locks: ['skip'], all: false, ...over }) as never;
+	const base = { meId: 's-me', hostName: 'Alex', toFix: 0, started: true, singing: false, nowMs: T0 };
+	expect(dotOf({ ...base, host: host() })).toEqual({ key: 'lock:s-alex:skip', reason: 'Alex locked 1 room control' });
+	expect(dotOf({ ...base, host: host({ all: true }) })?.reason).toBe('Alex locked every room control');
+	expect(dotOf({ ...base, host: host(), singing: true })).toBeNull();
+	// Host away past opensAt: the locks no longer apply.
+	expect(dotOf({ ...base, host: host({ away: { since: '', opensAt: '2026-12-04T20:00:00Z' } }) })).toBeNull();
+	// Your own locks are no news.
+	expect(dotOf({ ...base, host: host({ by: { singerId: 's-me' } }) })).toBeNull();
+	expect(dotOf({ ...base, host: null, started: false, toFix: 2 })).toEqual({
+		key: 'setup:2',
+		reason: '2 setup checks to fix'
+	});
+	expect(dotOf({ ...base, host: null, started: true, toFix: 2 })).toBeNull();
+});
+
+test('C-DRW-01: the host opens at the song card; in the line, at the line; else the song', () => {
+	expect(opensAt({ kind: 'in-line', place: 3 }, true)).toBe('song');
+	expect(opensAt({ kind: 'in-line', place: 3 }, false)).toBe('line');
+	expect(opensAt({ kind: 'next', place: 1 }, false)).toBe('line');
+	expect(opensAt({ kind: 'browsing' }, false)).toBe('song');
+});

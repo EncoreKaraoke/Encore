@@ -88,7 +88,8 @@ export function pill(p: PillInput): Pill {
 		line1,
 		line2,
 		signLine2,
-		tone: offline ? 'offline' : me.kind === 'next' && !tvDown ? 'next' : null,
+		// G-18 §5: next with nobody on stage isn't pink: there's no song to be next after.
+		tone: offline ? 'offline' : me.kind === 'next' && !tvDown && !!now ? 'next' : null,
 		action,
 		singer: now?.singer.firstName ?? '',
 		aria: now ? n.pillAria(who, song, status) : n.pillAriaNobody(status),
