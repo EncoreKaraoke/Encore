@@ -1,0 +1,176 @@
+<!-- C9's one sheet (02 C9): BottomSheet on phone and tablet, the shadcn Dialog at ≥ 64em (C-SHT-03). Labelled by its
+  own title (C-SHT-06), which takes focus on open (C-SHT-02); bits-ui traps focus and returns it to the opener. -->
+<script lang="ts">
+	import { Dialog as Prim } from 'bits-ui';
+	import type { Snippet } from 'svelte';
+	import * as Dialog from '$lib/components/ui/dialog';
+	import Close from '$lib/components/enc/icons/Close.svelte';
+	import { layout } from '$lib/client/layout.svelte';
+	import { t } from '$lib/copy';
+	import BottomSheet from './BottomSheet.svelte';
+
+	interface Props {
+		open: boolean;
+		title: string;
+		subtitle?: string;
+		size?: 'auto' | 'half' | 'tall';
+		role?: 'dialog' | 'alertdialog';
+		lead?: Snippet;
+		footer?: Snippet;
+		children: Snippet;
+		onclose?: () => void;
+		/** Confirm's working state: closing is blocked and × is disabled (S-06 §5). */
+		busy?: boolean;
+		/** Passed to the dialog element, e.g. `aria-describedby`, `aria-description`, `data-region`. */
+		[attr: string]: unknown;
+	}
+	let {
+		open = $bindable(),
+		title,
+		subtitle,
+		size = 'auto',
+		role = 'dialog',
+		lead,
+		footer,
+		children,
+		onclose,
+		busy = false,
+		...rest
+	}: Props = $props();
+
+	const wide = $derived(layout.size === 'wide');
+	const titleId = $props.id();
+	let heading = $state<HTMLElement | null>(null);
+	let content = $state<HTMLElement | null>(null);
+
+	// bits-ui's Content writes role="dialog" over a passed role, so a Confirm's alertdialog is set once it mounts.
+	$effect(() => content?.setAttribute('role', role));
+
+	function close(): void {
+		if (busy) return;
+		open = false;
+		onclose?.();
+	}
+	function focusTitle(e: Event): void {
+		e.preventDefault();
+		heading?.focus();
+	}
+</script>
+
+{#snippet inner(withLead: boolean)}
+	<header class="head" data-region="sheet-head">
+		{#if withLead && lead}{@render lead()}{/if}
+		<Prim.Title bind:ref={heading} id={titleId} level={2} tabindex={-1} class="title">{title}</Prim.Title>
+		<Prim.Close class="x" aria-label={t.state.close} disabled={busy}><Close aria-hidden="true" /></Prim.Close>
+	</header>
+	{#if subtitle}<Prim.Description class="sub">{subtitle}</Prim.Description>{/if}
+	<div class="body" data-region="sheet-body">{@render children()}</div>
+	{#if footer}<footer class="foot" data-region="sheet-foot">{@render footer()}</footer>{/if}
+{/snippet}
+
+{#if wide}
+	<Dialog.Root bind:open={open} onOpenChange={(o) => !o && close()}>
+		<Dialog.Content
+			bind:ref={content}
+			showCloseButton={false}
+			data-enc-sheet="wide"
+			data-region="sheet"
+			aria-labelledby={titleId}
+			escapeKeydownBehavior={busy ? 'ignore' : 'close'}
+			interactOutsideBehavior={busy ? 'ignore' : 'close'}
+			onOpenAutoFocus={focusTitle}
+			{...rest}
+		>
+			{@render inner(false)}
+		</Dialog.Content>
+	</Dialog.Root>
+{:else}
+	<BottomSheet
+		bind:open={open}
+		bind:ref={content}
+		size={size}
+		busy={busy}
+		onOpenAutoFocus={focusTitle}
+		onclose={close}
+		aria-labelledby={titleId}
+		{...rest}
+	>
+		{@render inner(true)}
+	</BottomSheet>
+{/if}
+
+<style>
+	/* The wide dialog: 546 px, all corners round, footer clipped to them (C-SHT-03, S-06 §3). Unlayered, so it wins
+	   over the vendored content's utilities. */
+	:global([data-enc-sheet='wide']) {
+		display: flex;
+		flex-direction: column;
+		gap: 0;
+		width: calc(var(--enc-size-phone) * 1.4);
+		max-width: calc(100% - 2 * var(--enc-space-base));
+		max-height: 94dvh;
+		padding: 0;
+		overflow: hidden;
+		border-radius: var(--enc-radius-sheet);
+		animation: enc-fade var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	.head {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--enc-space-sm);
+		padding: 0 var(--enc-space-base) var(--enc-space-sm);
+		flex: none;
+	}
+	:global([data-enc-sheet='wide']) .head {
+		padding-top: var(--enc-space-base);
+	}
+	.head :global(.title) {
+		flex: 1;
+		min-width: 0;
+		padding-top: var(--enc-space-2xs);
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-title);
+		line-height: 1.2;
+		overflow-wrap: anywhere;
+	}
+	/* The title takes focus on open so a screen reader starts there; it is not a control, so it draws no ring. */
+	.head :global(.title:focus-visible) {
+		outline: none;
+	}
+	.head :global(.x) {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: var(--enc-size-tap-min);
+		height: var(--enc-size-tap-min);
+		border: 0;
+		border-radius: var(--enc-radius-pill);
+		background: transparent;
+		color: var(--enc-color-text-secondary);
+	}
+	.head :global(.x svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	.head :global(.x:disabled) {
+		opacity: 0.5;
+	}
+	:global(.sub) {
+		padding: 0 var(--enc-space-base) var(--enc-space-sm);
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+	}
+	.body {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		padding: 0 var(--enc-space-base) var(--enc-space-sm);
+		color: var(--enc-color-text-secondary);
+	}
+	.foot {
+		display: grid;
+		gap: var(--enc-space-sm);
+		flex: none;
+		padding: var(--enc-space-sm) var(--enc-space-base) var(--enc-space-base);
+	}
+</style>

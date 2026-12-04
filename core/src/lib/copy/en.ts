@@ -704,6 +704,53 @@ export const en = {
 		night: { picFailed: "Couldn't save the picture · Try again" }
 	},
 
+	// ── C9 · Confirm (S-06 §8.1): the confirms no screen section holds yet. delpl, rmperson and signout are
+	// playlist.delete, line.rmPerson* and you.account.signOutConfirm. ──
+	confirm: {
+		leave: {
+			title: 'Leave the room?',
+			body: 'Your songs come out of the line, and the TV stops showing your name. Your playlists stay on this phone.',
+			yes: 'Leave the room'
+		},
+		logout: {
+			title: 'Log out on this phone?',
+			body: 'This phone forgets you. Your playlists and nights stay with your account, so log in again to get them back.',
+			yes: 'Log out'
+		},
+		delhist: {
+			title: 'Delete your history?',
+			body: "Your past nights and “You sang last time” are deleted for good. Playlists stay. This can't be undone.",
+			yes: 'Delete my history'
+		},
+		endSong: {
+			title: 'End your song early?',
+			body: 'The next singer starts. Your cheers so far still count.',
+			yes: 'End my song'
+		},
+		endNight: {
+			title: 'End the night for everyone?',
+			body: (waiting: number) =>
+				`${waiting > 0 ? `${plural(waiting, 'song is', 'songs are')} still waiting. ` : ''}The TV plays the night's highlights and every phone gets its own recap. You can undo for 1 minute.`,
+			yes: 'End now',
+			alt: 'One more song, then end'
+		},
+		delCrate: {
+			title: (name: string) => `Delete ${name}?`,
+			titleGeneric: 'Delete this crate?',
+			body: 'Guests stop seeing it on Discover. The songs stay in the library. You can undo for 5 seconds.',
+			yes: 'Delete crate'
+		},
+		rmGuest: {
+			body: (name: string) =>
+				`${name}'s songs come out of the line and their phone says you took them out. They can join again. The TV says you did it. Undo for 5 seconds.`
+		},
+		stopHost: {
+			title: 'Stop being host?',
+			body: 'Every lock lifts and room controls open to everyone again. The TV says so. Undo for 5 seconds.',
+			yes: 'Stop being host'
+		}
+	},
+
 	// ── C13 · Settings row ──
 	settings: {
 		less: (label: string) => `Less ${label}`,

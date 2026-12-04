@@ -1,0 +1,61 @@
+// The one toast API (02 C9, C-TST-02, DL-00-17): undo / info / action / fail, one toast at a time. Built on
+// $lib/ui/toast's lazy svelte-sonner, so a layout still loads its Toaster only when the first toast is wanted.
+import type { Component } from 'svelte';
+import { toast as sonner } from '$lib/ui/toast';
+import { durations } from '$lib/design/tokens';
+import EncToast from './EncToast.svelte';
+import type { UndoOp } from './undo';
+
+export { setUndoSender, type UndoOp, type UndoResult, type UndoSender } from './undo';
+
+// Deviation: `icon` is the icon component, as ConfirmProps.icon is; the enc icons have no name registry.
+export type ToastOpts = { icon?: Component; tv?: string; durationMs?: number };
+
+export type ToastKind = 'undo' | 'info' | 'action' | 'fail';
+export interface ToastContent {
+	kind: ToastKind;
+	message: string;
+	opts: ToastOpts;
+	op?: UndoOp;
+	label?: string;
+	onaction?: () => void;
+	onretry?: () => void;
+}
+
+const MAX_MS = 120_000;
+
+function show(content: ToastContent, durationMs = content.opts.durationMs ?? durations.toast): void {
+	// One at a time (C-TST-01): the old one leaves the DOM, not just the view.
+	sonner.dismiss();
+	const id = crypto.randomUUID();
+	sonner.custom(EncToast, {
+		id,
+		duration: Math.min(durationMs, MAX_MS),
+		unstyled: true,
+		componentProps: { id, content }
+	});
+}
+
+/** Swaps a toast's content in place, e.g. to "Too late to undo", for `durationMs`. */
+export function replace(id: string, content: ToastContent, durationMs: number): void {
+	sonner.custom(EncToast, { id, duration: durationMs, unstyled: true, componentProps: { id, content } });
+}
+
+export const dismiss = (id: string): void => void sonner.dismiss(id);
+
+export const toast = {
+	undo(message: string, op: UndoOp, o: ToastOpts = {}): void {
+		show({ kind: 'undo', message, opts: o, op });
+	},
+	info(message: string, o: ToastOpts = {}): void {
+		show({ kind: 'info', message, opts: o });
+	},
+	action(message: string, o: ToastOpts & { label: string; onaction: () => void }): void {
+		const { label, onaction, ...opts } = o;
+		show({ kind: 'action', message, opts, label, onaction });
+	},
+	fail(message: string, o: ToastOpts & { onretry?: () => void } = {}): void {
+		const { onretry, ...opts } = o;
+		show({ kind: 'fail', message, opts, onretry });
+	}
+};

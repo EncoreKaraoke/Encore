@@ -1,0 +1,224 @@
+// C9 on the gallery (02 C9, S-05, S-06; QA-08, QA-09): every sheet and confirm state at 390 and 1280, 100 % and 130 %,
+// under quality(page) and axe; its keyboard path; touch drag-to-close; Confirm's working state; and the toast's Undo.
+import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { startGallery, type Gallery } from '../playwright/world/gallery';
+import { quality, watchQuality, formatFailures } from '../parity/quality';
+import { PHASES, frameQuery, type FrameParams } from '$lib/gallery/enc/registry';
+import { en } from '$lib/copy/en';
+
+const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const SHEETS = ['sheet-auto', 'sheet-half', 'sheet-tall', 'sheet-lead', 'sheet-long'];
+const CONFIRMS = ['leave', 'logout', 'delhist', 'delpl', 'endsong', 'endnight', 'delcrate', 'rmperson', 'rmguest']
+	.concat(['signout', 'stophost', 'working', 'failed'])
+	.map((k) => `confirm-${k}`);
+const SIZES = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } } as const;
+
+test.describe.configure({ mode: 'default' });
+
+let gallery: Gallery;
+test.beforeAll(async ({ browser }) => {
+	test.setTimeout(120_000);
+	gallery = await startGallery('/components/enc/frame');
+	const context = await browser.newContext();
+	await gallery.open(await context.newPage(), '/components/enc/frame?section=C9', '[data-c9]');
+	await context.close();
+});
+test.afterAll(async () => gallery?.stop());
+test.afterEach(async ({ page }, info) => {
+	if (info.status === info.expectedStatus) return;
+	await info.attach('vite.log', { body: gallery?.log() ?? '' });
+	await info.attach('page.txt', { body: page.url() });
+});
+
+async function openC9(page: Page, p: Partial<FrameParams> & { state?: string } = {}): Promise<void> {
+	const frame = p.frame ?? 'phone';
+	await page.setViewportSize(SIZES[frame === 'wide' ? 'wide' : 'phone']);
+	await page.emulateMedia({ reducedMotion: p.reduceMotion ? 'reduce' : 'no-preference' });
+	await watchQuality(page);
+	const q = frameQuery({
+		frame,
+		text: p.text ?? 100,
+		phase: p.phase ?? 'peak',
+		reduceMotion: !!p.reduceMotion,
+		section: 'C9'
+	});
+	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}${p.state ? `&c9=${p.state}` : ''}`, {
+		waitUntil: 'networkidle'
+	});
+	await page.locator('[data-c9]').waitFor();
+}
+
+const dialog = (page: Page) => page.locator('[role=dialog], [role=alertdialog]');
+
+async function check(page: Page, frame: 'phone' | 'wide'): Promise<string[]> {
+	const q = await quality(page, { surface: frame });
+	const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+	return [
+		...(q.length ? [formatFailures(q)] : []),
+		...axe.violations.map((v) => `[axe ${v.id}] ${v.help}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+	];
+}
+
+for (const frame of ['phone', 'wide'] as const)
+	for (const text of [100, 130] as const)
+		test(`QA-08, QA-09: every C9 sheet and confirm passes quality and axe at ${frame}, text ${text}`, async ({
+			page
+		}) => {
+			test.setTimeout(300_000);
+			const found: string[] = [];
+			for (const state of [...SHEETS, ...CONFIRMS]) {
+				await openC9(page, { frame, text, state });
+				await expect(dialog(page), state).toBeVisible();
+				for (const f of await check(page, frame)) found.push(`${state}: ${f}`);
+			}
+			expect(found, found.join('\n')).toEqual([]);
+		});
+
+test('QA-08: the leave confirm passes in every phase with reduced motion on and off', async ({ page }) => {
+	const found: string[] = [];
+	for (const phase of PHASES)
+		for (const reduceMotion of [false, true]) {
+			await openC9(page, { phase, reduceMotion, state: 'confirm-leave' });
+			for (const f of await check(page, 'phone')) found.push(`${phase} ${reduceMotion}: ${f}`);
+		}
+	expect(found, found.join('\n')).toEqual([]);
+});
+
+test('C-SHT-02, S-06-AT-06/08: the sheet focuses its title, traps focus, and returns it to the opener', async ({
+	page
+}) => {
+	await openC9(page);
+	const opener = page.locator('[data-open="confirm-leave"]');
+	await opener.click();
+	const d = dialog(page);
+	await expect(d).toHaveAttribute('role', 'alertdialog');
+	const title = d.getByRole('heading', { level: 2 });
+	await expect(title).toBeFocused();
+	await expect(title).toHaveText(en.confirm.leave.title);
+	expect(await d.getAttribute('aria-labelledby')).toBe(await title.getAttribute('id'));
+	const describedBy = (await d.getAttribute('aria-describedby'))!;
+	await expect(page.locator(`[id="${describedBy}"]`)).toHaveText(en.confirm.leave.body);
+	// Enter on the heading confirms nothing.
+	await page.keyboard.press('Enter');
+	await expect(d).toBeVisible();
+	const order: string[] = [];
+	for (let i = 0; i < 5; i++) {
+		await page.keyboard.press('Tab');
+		order.push(
+			await page.evaluate(
+				() => (document.activeElement as HTMLElement).innerText || document.activeElement!.getAttribute('aria-label')!
+			)
+		);
+	}
+	expect(order).toEqual([en.state.close, en.confirm.leave.yes, en.state.cancel, en.state.close, en.confirm.leave.yes]);
+	await page.keyboard.press('Escape');
+	await expect(d).toHaveCount(0);
+	await expect(opener).toBeFocused();
+});
+
+test('C-SHT-04: a touch drag past half the sheet closes it; a mouse drag does not', async ({ page }) => {
+	await openC9(page, { state: 'sheet-half' });
+	const d = dialog(page);
+	await expect(d).toBeVisible();
+	const grab = d.locator('.grab');
+	// A slow drag, 30 steps 30 ms apart: synthetic events take their timeStamp from the clock, so the pacing is real.
+	const drag = (pointerType: string, dy: number) =>
+		grab.evaluate(
+			async (el, [type, dist]) => {
+				const r = el.getBoundingClientRect();
+				const at = (name: string, y: number) =>
+					el.dispatchEvent(
+						new PointerEvent(name, { pointerId: 7, pointerType: type as string, clientY: y, bubbles: true })
+					);
+				const y0 = r.top + r.height / 2;
+				at('pointerdown', y0);
+				for (let i = 1; i <= 30; i++) {
+					await new Promise((done) => setTimeout(done, 30));
+					at('pointermove', y0 + ((dist as number) * i) / 30);
+				}
+				at('pointerup', y0 + (dist as number));
+			},
+			[pointerType, dy] as const
+		);
+	const height = (await d.boundingBox())!.height;
+	await drag('mouse', height);
+	await expect(d).toBeVisible();
+	await drag('touch', height * 0.3);
+	await expect(d).toBeVisible();
+	await drag('touch', height * 0.6);
+	await expect(d).toHaveCount(0);
+});
+
+test('S-06 §5: a working confirm blocks Cancel, × and Escape; a failure shows the plate and re-enables confirm', async ({
+	page
+}) => {
+	await openC9(page, { state: 'confirm-working' });
+	const d = dialog(page);
+	await d.locator('[data-confirm]').click();
+	// aria-disabled, not disabled: C-BTN-02 gives every disabled Button a visible reason, and working has none.
+	await expect(d.locator('[data-cancel]')).toHaveAttribute('aria-disabled', 'true');
+	await expect(d.locator('[data-confirm]')).toHaveAttribute('aria-disabled', 'true');
+	await expect(d.getByRole('button', { name: en.state.close })).toBeDisabled();
+	// Playwright waits on aria-disabled; force the tap to show it does nothing.
+	await d.locator('[data-cancel]').click({ force: true });
+	await page.keyboard.press('Escape');
+	await expect(d).toBeVisible();
+
+	await openC9(page, { state: 'confirm-failed' });
+	await dialog(page).locator('[data-confirm]').click();
+	await expect(dialog(page).getByRole('alert')).toHaveText(en.state.couldntSave);
+	await expect(dialog(page).locator('[data-confirm]')).toHaveAttribute('aria-disabled', 'false');
+});
+
+test('S-06 §1: the end-the-night confirm stacks confirm, alt, Cancel in view at 320 × 640, 130 %', async ({ page }) => {
+	await openC9(page, { text: 130, state: 'confirm-endnight' });
+	await page.setViewportSize({ width: 320, height: 640 });
+	for (const sel of ['[data-confirm]', '[data-alt]', '[data-cancel]'])
+		await expect(dialog(page).locator(sel)).toBeInViewport({ ratio: 1 });
+});
+
+test('C-TST-01/02, S-05-AT-07: Undo is reachable by keyboard, the toast holds 5 s, and Enter undoes', async ({
+	page
+}) => {
+	await openC9(page);
+	const opener = page.locator('[data-open="toast-undo"]');
+	await opener.click();
+	const toast = page.locator('[data-region="toast"]');
+	await expect(toast).toContainText(en.toast.mineRemoved('Valerie'));
+	await expect(opener).toBeFocused(); // a toast never takes focus
+	await page.waitForTimeout(4_500);
+	await expect(toast).toBeVisible();
+	await page.waitForTimeout(1_500);
+	await expect(toast).toHaveCount(0);
+
+	await opener.click();
+	await expect(toast).toBeVisible();
+	const undo = toast.getByRole('button', { name: en.toast.undo });
+	for (let i = 0; i < 80 && !(await undo.evaluate((el) => el === document.activeElement)); i++)
+		await page.keyboard.press('Tab');
+	await expect(undo).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(toast).toHaveCount(0);
+});
+
+test('S-05 §5: a stale Undo turns into Too late for 2.5 s; one toast at a time; a failure is an alert', async ({
+	page
+}) => {
+	await openC9(page);
+	await page.locator('[data-open="toast-late"]').click();
+	const toast = page.locator('[data-region="toast"]');
+	await toast.getByRole('button', { name: en.toast.undo }).click();
+	// Off the toast: hovering pauses its hold (S-05 §5).
+	await page.mouse.move(0, 0);
+	await expect(toast).toHaveText(en.toast.tooLate(en.toast.why.songChanged));
+	await expect(toast.getByRole('button')).toHaveCount(0);
+	await page.waitForTimeout(3_000);
+	await expect(toast).toHaveCount(0);
+
+	await page.locator('[data-open="toast-info"]').click();
+	await page.locator('[data-open="toast-fail"]').click();
+	await expect(toast).toHaveCount(1);
+	await expect(toast).toHaveAttribute('role', 'alert');
+	await expect(toast).toContainText(en.state.couldntSave);
+});
