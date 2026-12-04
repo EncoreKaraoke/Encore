@@ -313,8 +313,7 @@ CREATE TABLE `queue_entries` (
 	`key_shift` integer DEFAULT 0 NOT NULL,
 	`guide_level` real,
 	`deferred` integer DEFAULT false NOT NULL,
-	`play_failed` integer DEFAULT false NOT NULL,
-	`play_failures` integer DEFAULT 0 NOT NULL,
+	`retries` integer DEFAULT 0 NOT NULL,
 	`for_room` integer DEFAULT false NOT NULL,
 	`surprise` integer DEFAULT false NOT NULL,
 	`room_id` text NOT NULL

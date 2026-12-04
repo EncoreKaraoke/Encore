@@ -54,8 +54,8 @@ function singing(whoCanSkip: WhoCanSkip, actor: string | undefined, locked = fal
 		actorSingerId: actor,
 		roomGate: gate(locked, actor)
 	};
-	state.applyQueueOp({ op: 'add', entry: entry('maya-song', 'm1', 'maya') });
-	state.applyQueueOp({ op: 'add', entry: entry('theo-song', 'm2', 'theo') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('maya-song', 'm1', 'maya') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('theo-song', 'm2', 'theo') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	return deps;
 }
@@ -71,7 +71,7 @@ function skip(whoCanSkip: WhoCanSkip, actor: string | undefined, locked = false)
 function removePlaying(whoCanSkip: WhoCanSkip, actor: string, locked = false) {
 	const toOrigin: ServerEvent[] = [];
 	const deps = singing(whoCanSkip, actor, locked);
-	handleQueueCommand({ clientOpId: 'op-1', op: { op: 'remove', id: 'maya-song' } }, deps, (e) => toOrigin.push(e));
+	handleQueueCommand({ clientOpId: 'op-1', op: { op: 'line.remove', id: 'maya-song' } }, deps, (e) => toOrigin.push(e));
 	return { kept: deps.state.entries.some((e) => e.id === 'maya-song'), toOrigin };
 }
 

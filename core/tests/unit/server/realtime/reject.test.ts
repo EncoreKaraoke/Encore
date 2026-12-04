@@ -35,7 +35,7 @@ const cmd = (op: ClientCommand['op']): ClientCommand => ({ clientOpId: ulid(), o
 test('add with unknown media -> reject to origin, NO broadcast', () => {
 	const { published, toOrigin, deps } = harness();
 	const c = cmd({
-		op: 'add',
+		op: 'line.add',
 		entry: { id: 'q1', mediaId: 'DOES_NOT_EXIST', singerId: 's1', status: 'queued', rotationSeq: -1, addedAt: 1 }
 	});
 	const result = handleQueueCommand(c, deps, (e) => toOrigin.push(e));
@@ -53,7 +53,7 @@ test('add of a song waiting out its delete Undo window -> rejected as gone, noth
 	const { published, toOrigin, state, deps } = harness();
 	deps.isDeleting = (id) => id === 'm1';
 	const c = cmd({
-		op: 'add',
+		op: 'line.add',
 		entry: { id: 'q1', mediaId: 'm1', singerId: 's1', status: 'queued', rotationSeq: -1, addedAt: 1 }
 	});
 	handleQueueCommand(c, deps, (e) => toOrigin.push(e));
@@ -64,7 +64,7 @@ test('add of a song waiting out its delete Undo window -> rejected as gone, noth
 
 test('remove of unknown entry -> reject, no state change, no broadcast', () => {
 	const { published, toOrigin, state, deps } = harness();
-	const c = cmd({ op: 'remove', id: 'ghost' });
+	const c = cmd({ op: 'line.remove', id: 'ghost' });
 	handleQueueCommand(c, deps, (e) => toOrigin.push(e));
 	expect(toOrigin[0]!.type).toBe('op:reject');
 	expect(published).toHaveLength(0);
@@ -85,7 +85,7 @@ test('validateCommand returns precise reasons', () => {
 	expect(
 		validateCommand(
 			cmd({
-				op: 'add',
+				op: 'line.add',
 				entry: { id: 'q', mediaId: 'm1', singerId: 's1', status: 'queued', rotationSeq: -1, addedAt: 1 }
 			}),
 			deps
@@ -95,7 +95,7 @@ test('validateCommand returns precise reasons', () => {
 
 test('reject is targeted: with no sendToOrigin sink, nothing is broadcast either', () => {
 	const { published, deps } = harness();
-	const result = handleQueueCommand(cmd({ op: 'remove', id: 'ghost' }), deps); // no origin sink
+	const result = handleQueueCommand(cmd({ op: 'line.remove', id: 'ghost' }), deps); // no origin sink
 	expect(result).toBeNull();
 	expect(published).toHaveLength(0);
 });
@@ -106,7 +106,7 @@ test('reject is targeted: with no sendToOrigin sink, nothing is broadcast either
 test('add with a missing singerId is rejected, not crashed on', () => {
 	const { published, toOrigin, state, deps } = harness();
 	const c = cmd({
-		op: 'add',
+		op: 'line.add',
 		// exactly what a client with a bad "who am I" lookup sends
 		entry: {
 			id: 'q1',
@@ -130,7 +130,10 @@ test('add with a missing singerId is rejected, not crashed on', () => {
 test('add with an empty-string singerId is rejected too', () => {
 	const { toOrigin, deps } = harness();
 	const reason = validateCommand(
-		cmd({ op: 'add', entry: { id: 'q2', mediaId: 'm1', singerId: '', status: 'queued', rotationSeq: -1, addedAt: 1 } }),
+		cmd({
+			op: 'line.add',
+			entry: { id: 'q2', mediaId: 'm1', singerId: '', status: 'queued', rotationSeq: -1, addedAt: 1 }
+		}),
 		deps
 	);
 	expect(reason).toContain('singerId');

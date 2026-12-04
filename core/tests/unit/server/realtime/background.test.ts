@@ -100,8 +100,8 @@ test('a malformed frame does not throw', () => {
 
 test('reset path 1 — an explicit skip clears the override', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 'm2') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	handlePlayerCommand({ cmd: 'background', style: 'singer' }, deps);
 	expect(state.playback.background).toBe('singer');
@@ -115,8 +115,8 @@ test('reset path 2 — a song ending on the TV clears the override', () => {
 	// advance() is also reached by TV `ended` telemetry, not just an explicit skip. Same reset, but a
 	// different caller, so it gets its own test.
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 'm2') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	handlePlayerCommand({ cmd: 'background', style: 'solid' }, deps);
 
@@ -131,7 +131,7 @@ test('reset path 3 — play-from-idle starts on the room default', () => {
 	handlePlayerCommand({ cmd: 'background', style: 'gradient' }, deps);
 	expect(state.playback.background).toBe('gradient');
 
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	expect(state.playback.currentEntryId).toBe('q1');
 	expect(state.playback.background).toBeNull();
@@ -141,7 +141,7 @@ test('reset path 4 — reconcileOnReady starts a fresh song on the room default'
 	// The autostart path: a song becomes playable while the room is idle.
 	const { state, deps } = harness();
 	handlePlayerCommand({ cmd: 'background', style: 'singer' }, deps);
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	reconcileOnReady(deps);
 	expect(state.playback.currentEntryId).toBe('q1');
 	expect(state.playback.background).toBeNull();
@@ -150,7 +150,7 @@ test('reset path 4 — reconcileOnReady starts a fresh song on the room default'
 test('the override survives pause, resume, restart and seek — only a SONG change clears it', () => {
 	// The point of the feature: it lasts for the song. If a pause cleared it, it would be useless.
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	handlePlayerCommand({ cmd: 'background', style: 'solid' }, deps);
 	for (const cmd of [

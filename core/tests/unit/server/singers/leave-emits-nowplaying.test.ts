@@ -98,7 +98,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; mediaById: Ma
 function seed(app: EncoreApp, mediaById: Map<string, Media>, id: string, mediaId: string, singerId: string) {
 	mediaById.set(mediaId, readyMedia(mediaId));
 	app.state.applyQueueOp({
-		op: 'add',
+		op: 'line.add',
 		entry: { id, mediaId, singerId, status: 'queued', rotationSeq: -1, addedAt: 1 } as QueueEntry
 	});
 }

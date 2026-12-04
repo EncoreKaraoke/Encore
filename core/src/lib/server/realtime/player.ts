@@ -177,7 +177,7 @@ export function onTvHello(deps: HubDeps): void {
 }
 
 /** Advance to the next playable entry (held-slot aware). Returns the new current (or null). A FAILED song is not
- *  sung: its entry goes back to `queued` in the slot it already holds, and `nextPlayable` skips it from there. */
+ *  sung: its entry goes `picking` in the slot it already holds, and `nextPlayable` skips it from there. */
 function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 	const { state } = deps;
 	const cur = state.playback.currentEntryId;

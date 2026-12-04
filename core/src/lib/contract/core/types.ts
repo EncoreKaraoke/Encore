@@ -139,7 +139,14 @@ export interface Singer {
 	lastSungAt?: number | null;
 }
 
-export type EntryStatus = 'queued' | 'playing' | 'done';
+/** `picking`: the turn's song failed and its singer picks another (D-11); it keeps its place and is passed over for
+ *  next up. `held` and `failed` are D-12's, schema only for now. */
+export type EntryStatus = 'queued' | 'playing' | 'done' | 'held' | 'failed' | 'picking';
+
+/** Still in the waiting line, holding its place: a `picking` turn keeps its slot as a queued one does. */
+export function isWaiting(e: { status: string }): boolean {
+	return e.status === 'queued' || e.status === 'picking';
+}
 
 export interface QueueEntry {
 	id: string; // client-minted ULID (zero-flicker reconcile — see docs/ARCHITECTURE.md §3)
@@ -154,13 +161,10 @@ export interface QueueEntry {
 	guideLevel?: number | null;
 	/** "Not yet" has been spent on this entry — it is allowed once. */
 	deferred?: boolean;
-	/** The TV could not play this turn's song. The entry is back to `queued` and HOLDS its slot: the rotation skips it
-	 *  until the singer acts, so a machine failure costs nobody their place. Server-owned. */
-	playFailed?: boolean;
-	/** How many times the TV has failed THIS song in this turn. At two, Try again is refused and only Pick another is
-	 *  offered: a dead file tried a third time helps nobody. A new song (`replace-media`) starts again at 0. Server-owned. */
-	playFailures?: number;
-	/** "Everyone's up" (proposal 41): a label only, the turn is still `singerId`'s. Server-owned, set by `for-room`;
+	/** How many `turn.retry` this turn has spent on its song (D-11). At `MAX_RETRIES` only another song is offered. A new
+	 *  song (`line.swap`) starts again at 0. Server-owned. */
+	retries?: number;
+	/** "Everyone's up" (proposal 41): a label only, the turn is still `singerId`'s. Server-owned, set by `turn.for-room`;
 	 *  absent is false, so an older phone just shows the singer. */
 	forRoom?: boolean;
 	/** "Surprise song" (#1463): until it starts, every viewer but its singer is sent a stand-in for the song

@@ -361,7 +361,7 @@ for (const shape of ['dead', 'remove', 'reconnect'] as const) {
 			const s2Entry = pairBefore.match(/ next=(\S+)/)?.[1];
 			expect(s1Entry && s2Entry, `no pair before song 1 ended: ${pairBefore}`).toBeTruthy();
 			if (shape === 'dead') await sendPlayerCommand(alice, { cmd: 'background', style: null });
-			if (shape === 'remove') await queueOp(bob, { op: 'remove', id: s2Entry });
+			if (shape === 'remove') await queueOp(bob, { op: 'line.remove', id: s2Entry });
 			if (shape === 'dead') {
 				// The notice names song 2's singer, and has no "Up next" line: in this window `upNext` IS the skipped song.
 				const n = tv.locator(SEL.stateError);

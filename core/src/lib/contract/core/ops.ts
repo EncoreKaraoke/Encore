@@ -1,45 +1,46 @@
 // Imported by BOTH the client's optimistic apply and the server's authoritative one: the same code on both
 // ends is what makes the client's prediction unable to diverge from what the server commits.
 
-import type { QueueEntry, EntryStatus, Media } from './types';
+import { isWaiting, type QueueEntry, type EntryStatus, type Media } from './types';
 
 export type QueueOp =
-	| { op: 'add'; entry: QueueEntry } // entry.id is the client-minted ULID
-	| { op: 'remove'; id: string }
-	| { op: 'move'; id: string; toSeq: number } // toSeq = target index into the singer's own QUEUED picks (reorderWithinSinger indexes queued entries only; a playing/terminal entry never occupies a slot), NOT a rotationSeq
-	// CROSSES SINGERS: `toIdx` indexes the WHOLE queued list, which `move` cannot express, since it only
+	| { op: 'line.add'; entry: QueueEntry } // entry.id is the client-minted ULID
+	| { op: 'line.remove'; id: string }
+	| { op: 'move'; id: string; toSeq: number } // toSeq = target index into the singer's own WAITING picks (reorderWithinSinger indexes waiting entries only; a playing/terminal entry never occupies a slot), NOT a rotationSeq
+	// CROSSES SINGERS: `toIdx` indexes the WHOLE waiting list, which `move` cannot express, since it only
 	// permutes one singer's picks among the slots that singer already holds. Both sides rewrite the stored
 	// list through `moveToIndex`, so the two cannot diverge.
-	| { op: 'move-to-index'; id: string; toIdx: number } // toIdx = target index into the whole QUEUED list (a playing/terminal entry keeps its slot and never occupies one)
+	| { op: 'line.move'; id: string; toIdx: number } // toIdx = target index into the whole WAITING list (a playing/terminal entry keeps its slot and never occupies one)
+	// Play next (D-04): a `line.move` to index 0 of the waiting line, i.e. first after the turn on stage.
+	| { op: 'line.play-next'; id: string }
 	// OWNER ONLY, both. ABSOLUTE values, like the `key` player command, so a resend is a no-op rather than a drift.
-	| { op: 'set-entry-prefs'; id: string; keyShift: number; guideLevel: number | null }
-	// "Not yet": a `move-to-index` that also spends the entry's one deferral, in ONE op so the two cannot split.
-	| { op: 'not-yet'; id: string; toIdx: number }
-	// "Everyone's up" (proposal 41): label MY queued song as the room's, or take it back. OWNER OR HOST. ABSOLUTE, like
-	// `set-entry-prefs`, so a resend is a no-op rather than a toggle. Moves nothing: rotation never reads the flag.
-	| { op: 'for-room'; id: string; on: boolean }
-	// "Surprise song" (#1463): hide MY queued song from everyone else until it starts, or show it again. OWNER ONLY,
-	// not the host. ABSOLUTE, like `for-room`.
+	| { op: 'turn.prefs'; id: string; keyShift: number; guideLevel: number | null }
+	// "Not yet": a `line.move` that also spends the entry's one deferral, in ONE op so the two cannot split.
+	| { op: 'line.let-others-first'; id: string; toIdx: number }
+	// "Everyone's up" (proposal 41): label MY waiting song as the room's, or take it back. OWNER ONLY (DL-OWN-05).
+	// ABSOLUTE, like `turn.prefs`, so a resend is a no-op rather than a toggle. Moves nothing: rotation never reads it.
+	| { op: 'turn.for-room'; id: string; on: boolean }
+	// "Surprise song" (#1463): hide MY waiting song from everyone else until it starts, or show it again. OWNER ONLY,
+	// not the host. ABSOLUTE, like `turn.for-room`.
 	| { op: 'surprise'; id: string; on: boolean }
-	// SAME TURN, ANOTHER SONG: "Pick another, keep your spot" for a song that could not be made. id, singer,
-	// addedAt, rotationSeq and `deferred` stay, so the turn holds the place the held-slot rule kept for it. The
-	// PREFS do not: `keyShift` is the NEW song's remembered key (absolute, as in `set-entry-prefs`) and the guide is
-	// the NEW song's (its last finished turn, from Your songs) or else the room default, never the dead one's.
-	| { op: 'replace-media'; id: string; mediaId: string; keyShift: number; guideLevel?: number | null }
-	// SERVER-OWNED, like `status`: the TV reported the playing song failed. Back to `queued` in the SAME slot, held.
+	// SAME TURN, ANOTHER SONG: "Pick another, keep your spot", also the failed-song pick (D-11). id, singer, addedAt,
+	// rotationSeq and `deferred` stay, so the turn keeps its place. The PREFS do not: `keyShift` is the NEW song's
+	// remembered key (absolute, as in `turn.prefs`) and the guide is the NEW song's or else the room default.
+	| { op: 'line.swap'; id: string; mediaId: string; keyShift: number; guideLevel?: number | null }
+	// SERVER-OWNED, like `status`: the TV reported the playing song failed. The turn goes `picking` in the SAME slot.
 	| { op: 'play-failed'; id: string }
-	// "Try again" (OWNER ONLY): lift a held turn so its song plays next. Nothing moves: the turn's slot is already
-	// earlier than anyone waiting, which is why it was held there.
-	| { op: 'retry-play'; id: string }
+	// "Try again" (OWNER ONLY): a `picking` turn's same song, back in the line. Nothing moves: the turn's slot is
+	// already earlier than anyone waiting, which is why it kept it.
+	| { op: 'turn.retry'; id: string }
 	| { op: 'status'; id: string; status: EntryStatus };
 
-/** A song the TV failed this many times in one turn gets no Try again: only Pick another. SHARED so the phone offers
+/** A turn that has spent this many `turn.retry` gets no Try again: only another song. SHARED so the phone offers
  *  exactly what the hub accepts. */
-export const MAX_PLAY_FAILURES = 2;
+export const MAX_RETRIES = 2;
 
-/** Can the singer Try again on this turn? Only a held one, and only until its song has failed `MAX_PLAY_FAILURES` times. */
-export function canRetryPlay(e: Pick<QueueEntry, 'playFailed' | 'playFailures'>): boolean {
-	return !!e.playFailed && (e.playFailures ?? 0) < MAX_PLAY_FAILURES;
+/** Can the singer Try again on this turn? Only a `picking` one, and only until it has spent `MAX_RETRIES`. */
+export function canRetry(e: Pick<QueueEntry, 'status' | 'retries'>): boolean {
+	return e.status === 'picking' && (e.retries ?? 0) < MAX_RETRIES;
 }
 
 export interface ClientCommand {
@@ -63,36 +64,40 @@ export interface ServerPatch {
 export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 	let next: QueueEntry[];
 	switch (op.op) {
-		case 'add':
+		case 'line.add':
 			// Match by id updates in place (the originator already had the optimistic row); else insert.
 			next = entries.some((e) => e.id === op.entry.id)
 				? entries.map((e) => (e.id === op.entry.id ? op.entry : e))
 				: [...entries, op.entry];
 			break;
-		case 'remove':
+		case 'line.remove':
 			next = entries.filter((e) => e.id !== op.id);
 			break;
 		case 'move':
 			next = entries.map((e) => (e.id === op.id ? { ...e, rotationSeq: op.toSeq } : e));
 			break;
-		case 'move-to-index':
+		case 'line.move':
 			// A raw-seq fallback: the real path is `applyAndReseq` -> `moveToIndex`, so a direct caller here
 			// gets a raw index the next renumber overwrites.
 			next = entries.map((e) => (e.id === op.id ? { ...e, rotationSeq: op.toIdx } : e));
 			break;
-		case 'replace-media':
-			// A QUEUED turn only: the playing song's media is what the TV is decoding. A new song is a new chance, so a
-			// turn held for a song the TV could not play is lifted and its failure count starts again. The SAME song is not
-			// a new chance: it keeps its count, so picking it again is a Try again under the same limit (the hub's rule).
+		case 'line.play-next':
+			// Same raw-seq fallback as `line.move`, to the front of the waiting line.
+			next = entries.map((e) => (e.id === op.id ? { ...e, rotationSeq: -1 } : e));
+			break;
+		case 'line.swap':
+			// A WAITING turn only: the playing song's media is what the TV is decoding. A new song is a new chance, so a
+			// `picking` turn goes back in the line and its retry count starts again. The SAME song is not a new chance:
+			// on a `picking` turn it spends a retry, exactly as a Try again would, under the same limit (the hub's rule).
 			next = entries.map((e) =>
-				e.id === op.id && e.status === 'queued'
+				e.id === op.id && isWaiting(e)
 					? {
 							...e,
+							status: 'queued' as const,
 							mediaId: op.mediaId,
 							keyShift: op.keyShift,
 							guideLevel: op.guideLevel ?? null,
-							playFailed: false,
-							playFailures: op.mediaId === e.mediaId ? e.playFailures : 0
+							retries: op.mediaId !== e.mediaId ? 0 : e.status === 'picking' ? (e.retries ?? 0) + 1 : e.retries
 						}
 					: e
 			);
@@ -101,28 +106,28 @@ export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 			next = entries.map((e) => (e.id === op.id ? { ...e, status: op.status } : e));
 			break;
 		case 'play-failed':
+			next = entries.map((e) => (e.id === op.id ? { ...e, status: 'picking' as const } : e));
+			break;
+		case 'turn.retry':
 			next = entries.map((e) =>
-				e.id === op.id
-					? { ...e, status: 'queued' as const, playFailed: true, playFailures: (e.playFailures ?? 0) + 1 }
+				e.id === op.id && e.status === 'picking'
+					? { ...e, status: 'queued' as const, retries: (e.retries ?? 0) + 1 }
 					: e
 			);
 			break;
-		case 'retry-play':
-			next = entries.map((e) => (e.id === op.id ? { ...e, playFailed: false } : e));
-			break;
-		case 'set-entry-prefs':
+		case 'turn.prefs':
 			next = entries.map((e) => (e.id === op.id ? { ...e, keyShift: op.keyShift, guideLevel: op.guideLevel } : e));
 			break;
-		case 'for-room':
-			// A QUEUED turn only, as the hub rules: once the song starts, who it is for is what the TV already showed.
-			next = entries.map((e) => (e.id === op.id && e.status === 'queued' ? { ...e, forRoom: op.on } : e));
+		case 'turn.for-room':
+			// A WAITING turn only, as the hub rules: once the song starts, who it is for is what the TV already showed.
+			next = entries.map((e) => (e.id === op.id && isWaiting(e) ? { ...e, forRoom: op.on } : e));
 			break;
 		case 'surprise':
-			// A QUEUED turn only: a song that has started is no surprise any more.
-			next = entries.map((e) => (e.id === op.id && e.status === 'queued' ? { ...e, surprise: op.on } : e));
+			// A WAITING turn only: a song that has started is no surprise any more.
+			next = entries.map((e) => (e.id === op.id && isWaiting(e) ? { ...e, surprise: op.on } : e));
 			break;
-		case 'not-yet':
-			// Same raw-seq fallback as `move-to-index`; the real path is `applyAndReseq`.
+		case 'line.let-others-first':
+			// Same raw-seq fallback as `line.move`; the real path is `applyAndReseq`.
 			next = entries.map((e) => (e.id === op.id ? { ...e, rotationSeq: op.toIdx, deferred: true } : e));
 			break;
 	}

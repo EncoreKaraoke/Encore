@@ -161,7 +161,7 @@
 				"partner": null,
 				"duet": null,
 				"songId": "livin-prayer",
-				"status": "preparing",
+				"status": "picking",
 				"place": 2,
 				"etaMin": null,
 				"mine": false,
@@ -405,15 +405,5 @@
 			}
 		}
 	],
-	"making": [
-		{
-			"songId": "livin-prayer",
-			"for": {
-				"singerId": "kai"
-			},
-			"job": "stems",
-			"pct": 90,
-			"worker": "stage-gpu"
-		}
-	]
+	"making": []
 }

@@ -13,20 +13,20 @@
 	import { navigating } from '$app/state';
 	import {
 		SINGER_COLORS,
-		canRetryPlay,
 		isSurpriseStub,
 		songDisplay,
 		isPlayable,
 		hasGuidingTrack,
 		effectiveGuideLevel,
 		soundingKeyLabel,
-		type QueueEntry,
 		type Media,
 		type PublicSinger,
 		type PlaybackState,
 		type MediaStatus,
 		type UpForGrabsSong
 	} from '$lib/contract';
+	// shim: legacy-adapter
+	import { legacyCanRetry as canRetryPlay, type LegacyEntry as QueueEntry } from '$lib/ws/legacy-adapter';
 	import { room } from '$lib/stores/room';
 	import { PENDING_GRACE_MS } from '$lib/stores/room';
 	import type { RoomStatus } from '$lib/stores/room';

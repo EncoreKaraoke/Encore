@@ -67,7 +67,7 @@ test('the verdict is a property of the SONG, not of room state', () => {
 	// one it can never leave: reported as 'playing', a caller reads a transient refusal and retries forever.
 	const d = deps();
 	d.mediaById.set('sp1', spotifyMedia());
-	d.state.applyQueueOp({ op: 'add', entry: entry('q1', 'sp1') });
+	d.state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'sp1') });
 	d.state.playback.currentEntryId = 'q1';
 	expect(processState('sp1', d)).toBe('not-processable');
 });
@@ -90,7 +90,7 @@ function sing(d: ReturnType<typeof deps>, entryId: string, mediaId: string): Pro
 		mediaId,
 		inFlight: new Set(),
 		process: async () => requestProcess(mediaId, d) !== null,
-		queue: () => void d.state.applyQueueOp({ op: 'add', entry: entry(entryId, mediaId) })
+		queue: () => void d.state.applyQueueOp({ op: 'line.add', entry: entry(entryId, mediaId) })
 	});
 }
 

@@ -50,7 +50,7 @@ function harness() {
 			songProfile: EMPTY_SONG_PROFILE
 		});
 		app.state.applyQueueOp({
-			op: 'add',
+			op: 'line.add',
 			entry: { id, mediaId: id, singerId, status: 'queued', rotationSeq: -1, addedAt: 1 } as QueueEntry
 		});
 	};

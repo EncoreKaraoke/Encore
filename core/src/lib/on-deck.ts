@@ -8,7 +8,7 @@ export const HEADS_UP_SEC = 30;
 export const HEADS_UP_BUZZ = [60, 40, 60];
 
 /**
- * Where "Not yet" moves `id` (an index into the whole QUEUED list, for `not-yet`), and who goes first instead —
+ * Where "Not yet" moves `id` (an index into the whole QUEUED list, for `line.let-others-first`), and who goes first instead —
  * or null, which HIDES the button. The singer let through is the next one whose song can actually play: stepping
  * behind a song still cooking would leave this entry next anyway. The op (`letThroughTo`) moves this entry AND my
  * picks between it and the target behind the target, so my next pick cannot slide into the turn instead.

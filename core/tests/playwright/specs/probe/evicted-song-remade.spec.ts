@@ -113,7 +113,7 @@ test('evict, then a stale "+": the add makes the song and its turn plays', async
 						ws.send(
 							JSON.stringify({
 								type: 'queue:command',
-								command: { clientOpId: crypto.randomUUID(), op: { op: 'add', entry } }
+								command: { clientOpId: crypto.randomUUID(), op: { op: 'line.add', entry } }
 							})
 						);
 						setTimeout(() => (ws.close(), resolve()), 500);

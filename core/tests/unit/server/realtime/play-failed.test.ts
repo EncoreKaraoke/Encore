@@ -1,6 +1,6 @@
 // Proposal 11: a song the TV cannot play moves the room on, and the turn KEEPS ITS SPOT. `failed` telemetry advances
-// exactly as `ended` does, under the same entryId rule, but the entry goes back to `queued` with `playFailed` in the
-// slot it already held, and the rotation skips it from there.
+// exactly as `ended` does, under the same entryId rule, but the entry goes `picking` (D-11) in the slot it already
+// held, and the rotation skips it from there.
 import { test, expect, jest } from 'bun:test';
 import { read, socketSource } from '$test';
 import { HOLD_FALLBACK_MS, handlePlayerCommand, handleTelemetry, onTvHello } from '$lib/server/realtime/player';
@@ -11,7 +11,8 @@ import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
 import { sqlitePersistence } from '$lib/server/state/persistence';
 import { nextPlayableEntryId } from '$lib/readiness';
-import { EMPTY_SONG_PROFILE, type Media, type QueueEntry, type ServerEvent } from '$lib/contract';
+import { EMPTY_SONG_PROFILE, isWaiting, type Media, type QueueEntry, type ServerEvent } from '$lib/contract';
+import { legacyEntry } from '$lib/ws/legacy-adapter';
 
 const media = (id: string): Media => ({
 	id,
@@ -62,11 +63,12 @@ test('failed moves the room on to the next singer, once', () => {
 	expect(state.playback.currentEntryId).toBe('ana');
 });
 
-test('a failed turn is not sung: it stays queued, marked, in the slot it held', () => {
+test('a TV failure sets the turn `picking` in its place: not sung, nothing moved', () => {
 	const { state, deps } = room();
 	const before = order(state);
 	handleTelemetry({ entryId: 'theo', positionSec: 0, failed: true }, deps);
-	expect(theo(state)).toMatchObject({ status: 'queued', playFailed: true });
+	expect(theo(state)).toMatchObject({ status: 'picking' });
+	expect(theo(state)).not.toHaveProperty('playFailed');
 	// Nothing moved it: Theo is still ahead of everyone who was waiting behind him.
 	expect(order(state)).toEqual(before);
 });
@@ -77,11 +79,21 @@ test('the rotation holds a failed turn: never next, never up next, on the server
 	expect(upNextAfter('ana', state.entries, mediaById)?.id).toBe('maya2');
 	expect(nextPlayable(state.entries, mediaById).next?.id).toBe('maya2');
 	expect(nextPlayable(state.entries, mediaById).held.map((e) => e.id)).toEqual(['theo']);
-	// The phone's mirror must agree, or /queue crowns a turn the TV will skip.
-	const queued = state.entries.filter((e) => e.status === 'queued');
+	// The phone's mirror must agree, or /queue crowns a turn the TV will skip: on the new shape, and on the old
+	// screens' shimmed rows, where the `picking` turn reads `queued` with `playFailed`.
+	const waiting = state.entries.filter(isWaiting);
 	expect(
 		nextPlayableEntryId(
-			queued,
+			waiting,
+			(id) => mediaById.get(id),
+			() => undefined
+		)
+	).toBe('maya2');
+	const legacy = waiting.map(legacyEntry);
+	expect(legacy.find((e) => e.id === 'theo')).toMatchObject({ status: 'queued', playFailed: true, playFailures: 0 });
+	expect(
+		nextPlayableEntryId(
+			legacy,
 			(id) => mediaById.get(id),
 			() => undefined
 		)
@@ -94,8 +106,8 @@ test('the rotation holds a failed turn: never next, never up next, on the server
 test('once the hold is lifted the turn plays straight after the current song, from the spot it kept', () => {
 	const { state, deps, mediaById } = room();
 	handleTelemetry({ entryId: 'theo', positionSec: 0, failed: true }, deps);
-	// PR 2's "Try again" clears the flag; the slot it kept is ahead of Maya's second song.
-	const lifted = state.entries.map((e) => (e.id === 'theo' ? { ...e, playFailed: false } : e));
+	// "Try again" puts it back `queued`; the slot it kept is ahead of Maya's second song.
+	const lifted = state.entries.map((e) => (e.id === 'theo' ? { ...e, status: 'queued' as const } : e));
 	expect(nextPlayable(lifted, mediaById).next?.id).toBe('theo');
 });
 
@@ -116,7 +128,7 @@ test('a failure on the last song settles the room idle, with the turn still held
 	handleTelemetry({ entryId: 'solo', positionSec: 0, failed: true }, deps);
 	expect(state.playback.currentEntryId).toBeNull();
 	expect(state.playback.isPlaying).toBe(false);
-	expect(state.entries).toMatchObject([{ id: 'solo', status: 'queued', playFailed: true }]);
+	expect(state.entries).toMatchObject([{ id: 'solo', status: 'picking' }]);
 });
 
 test('only the TV may fail a song: a phone sending play-failed is refused', () => {
@@ -126,31 +138,38 @@ test('only the TV may fail a song: a phone sending play-failed is refused', () =
 	);
 });
 
-test('a phone re-sending its add can neither lift a held turn nor mint one', () => {
-	// From the code review of #994: the hub lets a still-queued id be re-added (the optimistic echo), and it spread the
+test('a phone re-sending its add can neither lift a picking turn, buy back a retry, nor mint either', () => {
+	// From the code review of #994: the hub lets a still-waiting id be re-added (the optimistic echo), and it spread the
 	// client's entry as-is, so the re-send was a "Try again" with no button.
 	const { state, deps } = room();
 	handleTelemetry({ entryId: 'theo', positionSec: 0, failed: true }, deps);
+	state.hydrate(
+		state.entries.map((e) => (e.id === 'theo' ? { ...e, retries: 1 } : e)),
+		state.playback
+	);
 	const held = state.entries.find((e) => e.id === 'theo')!;
-	const { playFailed: _drop, ...echo } = held;
-	handleQueueCommand({ clientOpId: 'c-echo', op: { op: 'add', entry: { ...echo, playFailed: false } } }, deps);
-	expect(state.entries.find((e) => e.id === 'theo')?.playFailed).toBe(true);
-	handleQueueCommand({ clientOpId: 'c-bare', op: { op: 'add', entry: echo } }, deps);
-	expect(state.entries.find((e) => e.id === 'theo')?.playFailed).toBe(true);
-	const fresh = entry('theo2', 'theo', { playFailed: true });
-	handleQueueCommand({ clientOpId: 'c-mint', op: { op: 'add', entry: fresh } }, deps);
-	expect(state.entries.find((e) => e.id === 'theo2')?.playFailed).toBeUndefined();
+	const echo = { ...held, status: 'queued' as const, retries: 0 };
+	handleQueueCommand({ clientOpId: 'c-echo', op: { op: 'line.add', entry: echo } }, deps);
+	expect(state.entries.find((e) => e.id === 'theo')).toMatchObject({ status: 'picking', retries: 1 });
+	const fresh = entry('theo2', 'theo', { retries: 2 });
+	handleQueueCommand({ clientOpId: 'c-mint', op: { op: 'line.add', entry: fresh } }, deps);
+	expect(state.entries.find((e) => e.id === 'theo2')?.retries).toBeUndefined();
+	const picking = entry('theo3', 'theo', { status: 'picking' });
+	expect(validateCommand({ clientOpId: 'c-pick', op: { op: 'line.add', entry: picking } }, deps)).toStartWith(
+		'invalid status: picking (server-owned'
+	);
 });
 
-test('a held failed turn survives a reboot', () => {
+test('a picking turn and its retries survive a reboot', () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
 	const state = new AuthoritativeState(sqlitePersistence(db, 'room1'));
-	state.hydrate([entry('a', 'theo', { playFailed: true }), entry('b', 'ana')], null);
+	state.hydrate([entry('a', 'theo', { status: 'picking', retries: 1 }), entry('b', 'ana')], null);
 	state.flushNow();
 	const rows = hydrate(db, 'room1').entries;
-	expect(rows.find((e) => e.id === 'a')).toMatchObject({ status: 'queued', playFailed: true });
-	expect(rows.find((e) => e.id === 'b')).toMatchObject({ playFailed: false });
+	expect(rows.find((e) => e.id === 'a')).toMatchObject({ status: 'picking', retries: 1 });
+	expect(rows.find((e) => e.id === 'b')).toMatchObject({ status: 'queued', retries: 0 });
+	expect(rows[0]).not.toHaveProperty('playFailed');
 });
 
 test('the wire carries it: the TV socket maps status "failed" to the failed telemetry, and the TV sends it', () => {

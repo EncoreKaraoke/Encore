@@ -3,7 +3,7 @@
 // and defaults to fair, so a caller with no settings to hand still inserts sensibly.
 // Rules: docs/SERVER.md#queue-ordering-and-rotation. Narrative: docs/ARCHITECTURE.md §4.
 
-import type { QueueEntry } from '../core/types';
+import { isWaiting, type QueueEntry } from '../core/types';
 import { applyOp, type QueueOp } from '../core/ops';
 import { insertIndexFor, type Ordering } from './queue-order';
 
@@ -41,21 +41,23 @@ export function isTerminal(e: QueueEntry): boolean {
  *  predicts the EXACT list the server commits. `ordering` MUST match on both sides and matters for `add`
  *  alone. See docs/SERVER.md#queue-ordering-and-rotation. */
 export function applyAndReseq(entries: QueueEntry[], op: QueueOp, ordering: Ordering = {}): QueueEntry[] {
-	if (op.op === 'add') {
+	if (op.op === 'line.add') {
 		return insertEntry(entries, op.entry, ordering).filter((e) => !isTerminal(e));
 	}
 	const applied =
 		op.op === 'move'
 			? reorderWithinSinger(entries, op.id, op.toSeq)
-			: op.op === 'move-to-index'
+			: op.op === 'line.move'
 				? moveToIndex(entries, op.id, op.toIdx)
-				: op.op === 'not-yet'
-					? letThroughTo(
-							entries.map((e) => (e.id === op.id ? { ...e, deferred: true } : e)),
-							op.id,
-							op.toIdx
-						)
-					: applyOp(entries, op);
+				: op.op === 'line.play-next'
+					? moveToIndex(entries, op.id, 0)
+					: op.op === 'line.let-others-first'
+						? letThroughTo(
+								entries.map((e) => (e.id === op.id ? { ...e, deferred: true } : e)),
+								op.id,
+								op.toIdx
+							)
+						: applyOp(entries, op);
 	return assignSeqs(
 		applied.filter((e) => !isTerminal(e)),
 		ordering
@@ -120,12 +122,12 @@ function letThroughTo(entries: QueueEntry[], id: string, toIdx: number): QueueEn
 	return renumber(weave(stored, slots, nextQueued));
 }
 
-/** The queued rows and the slots they occupy in the stored list. Everything else holds its slot. */
+/** The waiting rows (`isWaiting`) and the slots they occupy in the stored list. Everything else holds its slot. */
 function splitQueued(stored: QueueEntry[]): { slots: number[]; queued: QueueEntry[] } {
 	const slots: number[] = [];
 	const queued: QueueEntry[] = [];
 	stored.forEach((e, i) => {
-		if (e.status === 'queued') {
+		if (isWaiting(e)) {
 			slots.push(i);
 			queued.push(e);
 		}

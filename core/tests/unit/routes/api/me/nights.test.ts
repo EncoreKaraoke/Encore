@@ -113,7 +113,7 @@ function guest(app: App, name: string) {
 let seq = 0;
 function queue(app: App, singerId: string, mediaId: string): QueueEntry {
 	const entry: QueueEntry = { id: `e${++seq}`, mediaId, singerId, status: 'queued', rotationSeq: -1, addedAt: seq };
-	app.state.applyQueueOp({ op: 'add', entry });
+	app.state.applyQueueOp({ op: 'line.add', entry });
 	return entry;
 }
 

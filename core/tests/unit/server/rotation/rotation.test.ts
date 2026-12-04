@@ -30,7 +30,7 @@ const m = (id: string, over: Partial<Media> = {}): Media => ({
 // only renumbers it. So these drive real adds through the shared reducer and assert the resulting
 // stored list, rather than handing `reseq` a pile of entries and expecting it to sort them.
 const insertAll = (adds: QueueEntry[], order: 'fair' | 'fcfs' = 'fair') =>
-	adds.reduce<QueueEntry[]>((q, entry) => applyAndReseq(q, { op: 'add', entry }, { order }), []);
+	adds.reduce<QueueEntry[]>((q, entry) => applyAndReseq(q, { op: 'line.add', entry }, { order }), []);
 
 test('three singers interleave fairly as they are added', () => {
 	const entries = [e('a1', 'a', 1), e('a2', 'a', 2), e('b1', 'b', 3), e('c1', 'c', 4), e('b2', 'b', 5)];

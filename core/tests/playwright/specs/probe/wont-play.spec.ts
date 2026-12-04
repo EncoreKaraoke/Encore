@@ -234,11 +234,12 @@ async function expectMovedOn(
 		.toBeDefined();
 	const noticeAt = (await seen(r.tv)).notice!.at;
 	const failedAfterMs = noticeAt - t0;
-	await expect.poll(async () => (await serverQueue(world.baseURL)).find((e) => e.id === theoId)?.status).toBe('queued');
+	await expect
+		.poll(async () => (await serverQueue(world.baseURL)).find((e) => e.id === theoId)?.status)
+		.toBe('picking');
 	const q = await serverQueue(world.baseURL);
 	const theoEntry = q.find((e) => e.id === theoId)!;
 	const anaEntry = q.find((e) => e.singerId !== theoEntry.singerId && e.status === 'playing');
-	expect(theoEntry.playFailed).toBe(true);
 	// HIS SPOT: still ahead of Ana's, who is singing now.
 	expect(anaEntry).toBeDefined();
 	expect(theoEntry.rotationSeq).toBeLessThan(anaEntry!.rotationSeq);
@@ -312,9 +313,7 @@ function serverUpNext(baseURL: string): Promise<string | null> {
 async function tryAgain(world: World, r: Awaited<ReturnType<typeof room>>, theoId: string) {
 	await r.theo.getByTestId('didnt-play-retry').click();
 	await expect(r.theo.getByTestId('song-didnt-play')).toBeHidden();
-	await expect
-		.poll(async () => (await serverQueue(world.baseURL)).find((e) => e.id === theoId)?.playFailed)
-		.toBe(false);
+	await expect.poll(async () => (await serverQueue(world.baseURL)).find((e) => e.id === theoId)?.status).toBe('queued');
 	await expect.poll(() => serverUpNext(world.baseURL), { message: 'Theo’s song is up next' }).toBe(theoId);
 	// His queue tab agrees: his row is numbered again, and crowned next.
 	await openQueue(r.theo);
@@ -340,10 +339,18 @@ test('a dead file: the TV says whose song it was at once, and Theo keeps his spo
 		expect((await seen(r.tv)).cardTheo?.frames ?? 0, 'frames of "Now singing · Theo" for a dead file').toBe(0);
 		// Nor of "You're up" on his phone: the TV never started it (#1078).
 		expect((await seen(r.theo)).youreUp?.frames ?? 0, 'frames of "You\'re up" for a dead file').toBe(0);
-		// Try again plays it next; the file is still dead, so it fails a second time, and now only Pick another is left.
+		// Try again plays it next; the file is still dead, so it fails again. Two retries spent (MAX_RETRIES, D-11), and
+		// now only Pick another is left.
 		await tryAgain(world, r, theoId);
 		await expect(r.tv.locator(SEL.stateError)).toContainText("Theo's song wouldn't play", { timeout: 12_000 });
-		await expect.poll(async () => (await theoEntry(world.baseURL))?.playFailures).toBe(2);
+		await expect.poll(async () => (await theoEntry(world.baseURL))?.retries).toBe(1);
+		// Ana's song was cut short, so the room is idle: the second Try again starts his song at once, and the dead
+		// file fails at once, so no read ever sees the turn `queued` in between.
+		await expect(r.theo.getByTestId('song-didnt-play')).toBeVisible();
+		await r.theo.getByTestId('didnt-play-retry').click();
+		await expect.poll(async () => (await theoEntry(world.baseURL))?.retries).toBe(2);
+		await expect.poll(async () => (await theoEntry(world.baseURL))?.status).toBe('picking');
+		await expect(r.tv.locator(SEL.stateError)).toContainText("Theo's song wouldn't play", { timeout: 12_000 });
 		const sheet = r.theo.getByTestId('song-didnt-play');
 		await expect(sheet).toBeVisible();
 		await expect(sheet.getByTestId('didnt-play-retry')).toHaveCount(0);
@@ -369,14 +376,14 @@ test('a dead file: the TV says whose song it was at once, and Theo keeps his spo
 		// The ready one: its row's action is the plain add, which in replace mode swaps the turn's song.
 		await r.theo.locator(SEL.addTurn).first().click();
 		await r.theo.waitForURL((u) => u.pathname === '/queue');
+		// The room is idle, so the swapped turn may start at once: back in the line means no longer `picking`.
 		await expect
 			.poll(async () => {
 				const e = await theoEntry(world.baseURL);
-				return (
-					e && { id: e.id, playFailed: e.playFailed, playFailures: e.playFailures, changed: e.mediaId !== r.theoMedia }
-				);
+				const picking = e?.status === 'picking';
+				return e && { id: e.id, picking, retries: e.retries ?? 0, changed: e.mediaId !== r.theoMedia };
 			})
-			.toEqual({ id: theoId, playFailed: false, playFailures: 0, changed: true });
+			.toEqual({ id: theoId, picking: false, retries: 0, changed: true });
 	} finally {
 		await worker.stop();
 	}
@@ -536,7 +543,7 @@ test('never while the TV waits for a tap: the song is not skipped and the room k
 		await tv.waitForTimeout(12_000); // past the watchdog's 8 s, with the TV silent the whole time
 		expect(await current(world)).toBe(first);
 		await expect(tv.locator(SEL.stateError)).toBeHidden();
-		expect((await serverQueue(world.baseURL)).some((e) => e.playFailed)).toBe(false);
+		expect((await serverQueue(world.baseURL)).some((e) => e.status === 'picking')).toBe(false);
 	} finally {
 		await worker.stop();
 	}
@@ -558,7 +565,7 @@ test('a failure on the last song gives way to the lobby, with the turn still hel
 		await expect(tv.locator(SEL.lobby)).toBeVisible({ timeout: 10_000 });
 		await expect(tv.locator(SEL.stateError)).toBeHidden();
 		expect(await current(world)).toBeNull();
-		expect(await serverQueue(world.baseURL)).toMatchObject([{ status: 'queued', playFailed: true }]);
+		expect(await serverQueue(world.baseURL)).toMatchObject([{ status: 'picking' }]);
 		// Nothing is being made and nothing can start, so Theo's dock says neither.
 		await expect(theo.getByText(/Making karaoke|Ready when you are/)).toHaveCount(0);
 		// His queue says what the TV did: "Didn't play", with no place number promising a turn that is not coming.
@@ -680,7 +687,7 @@ test('three dead files in a row: every one moves the room on, so a reused slot n
 		for (const who of ['Theo', 'Ana', 'Bo'])
 			await expect(tv.locator(SEL.stateError)).toContainText(`${who}'s song wouldn't play`, { timeout: 8_000 });
 		await expect.poll(() => current(world), { timeout: 10_000 }).toBeNull();
-		expect((await serverQueue(world.baseURL)).filter((e) => e.playFailed)).toHaveLength(3);
+		expect((await serverQueue(world.baseURL)).filter((e) => e.status === 'picking')).toHaveLength(3);
 	} finally {
 		await worker.stop();
 	}
@@ -968,8 +975,7 @@ test('a second failure after a song that played out: also within 8 s of its song
 	}
 });
 
-type ProbeOp =
-	{ op: 'retry-play'; id: string } | { op: 'replace-media'; id: string; mediaId: string; keyShift: number };
+type ProbeOp = { op: 'turn.retry'; id: string } | { op: 'line.swap'; id: string; mediaId: string; keyShift: number };
 /** One queue op over a fresh socket opened IN `page`, so its cookies go with it: what the server answered. */
 function opFrom(page: Page, wsPath: string, op: ProbeOp): Promise<string> {
 	return page.evaluate(
@@ -1016,8 +1022,8 @@ function opCookieless(baseURL: string, op: ProbeOp): Promise<string> {
 test('only Theo can lift his hold: Try again and Pick another from Ana, the TV or a cookieless socket are refused', async ({
 	world
 }) => {
-	// The #1047 reviews measured Ana lifting Theo's hold twice: by `retry-play` (r1), then by "picking" his own dead song
-	// for him with `replace-media` (r2). Both asked for a capability every singer has. Folds in reviews/pr-1047-r2-sec.
+	// The #1047 reviews measured Ana lifting Theo's hold twice: by Try again (r1), then by "picking" his own dead song
+	// for him with Pick another (r2). Both asked for a capability every singer has. Folds in reviews/pr-1047-r2-sec.
 	const worker = await startFakeWorker(world);
 	try {
 		const r = await room(world, (tv, id) =>
@@ -1025,21 +1031,24 @@ test('only Theo can lift his hold: Try again and Pick another from Ana, the TV o
 		);
 		const { theoId } = await skipMaya(world, r);
 		await expect(r.tv.locator(SEL.stateError)).toContainText("Theo's song wouldn't play", { timeout: 12_000 });
-		await expect.poll(async () => (await theoEntry(world.baseURL))?.playFailed).toBe(true);
-		const retry: ProbeOp = { op: 'retry-play', id: theoId };
-		const sameSong: ProbeOp = { op: 'replace-media', id: theoId, mediaId: r.theoMedia, keyShift: 0 };
+		await expect.poll(async () => (await theoEntry(world.baseURL))?.status).toBe('picking');
+		const retry: ProbeOp = { op: 'turn.retry', id: theoId };
+		const sameSong: ProbeOp = { op: 'line.swap', id: theoId, mediaId: r.theoMedia, keyShift: 0 };
 		const anaSong = (await serverQueue(world.baseURL)).find((e) => e.status === 'playing')!.mediaId;
-		const otherSong: ProbeOp = { op: 'replace-media', id: theoId, mediaId: anaSong, keyShift: 0 };
+		const otherSong: ProbeOp = { op: 'line.swap', id: theoId, mediaId: anaSong, keyShift: 0 };
 		for (const op of [retry, sameSong, otherSong]) {
 			expect(await opFrom(r.ana, '/ws', op), `Ana's ${op.op}`).toBe('reject: only the singer can change this entry');
 			expect(await opFrom(r.tv, '/ws?role=tv', op), `the TV's ${op.op}`).toBe('reject: join the room first');
 			expect(await opCookieless(world.baseURL, op), `a cookieless ${op.op}`).toBe('reject: join the room first');
 		}
-		expect(await theoEntry(world.baseURL)).toMatchObject({ mediaId: r.theoMedia, playFailed: true, playFailures: 1 });
+		// `retries` is optional on the wire until a retry or swap writes it: absent is none spent.
+		const held = await theoEntry(world.baseURL);
+		expect(held).toMatchObject({ mediaId: r.theoMedia, status: 'picking' });
+		expect(held?.retries ?? 0).toBe(0);
 		await expect(r.theo.getByTestId('song-didnt-play')).toBeVisible();
 		// Theo's own is the one that lands.
 		expect(await opFrom(r.theo, '/ws', retry)).toBe('applied');
-		await expect.poll(async () => (await theoEntry(world.baseURL))?.playFailed).toBe(false);
+		await expect.poll(async () => (await theoEntry(world.baseURL))?.status).toBe('queued');
 	} finally {
 		await worker.stop();
 	}

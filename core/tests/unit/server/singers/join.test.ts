@@ -341,7 +341,7 @@ function keptTheoWithTurns(statuses: QueueEntry['status'][]) {
 	const first = doJoin(h.app, { displayName: 'Theo', color: SINGER_COLORS[0], personId: person.id }).singer;
 	statuses.forEach((status, i) =>
 		h.app.state.applyQueueOp({
-			op: 'add',
+			op: 'line.add',
 			entry: { id: `e${i}`, mediaId: `m${i}`, singerId: first.id, status, rotationSeq: -1, addedAt: i + 1 }
 		})
 	);
@@ -383,7 +383,7 @@ test("someone else holding the name still refuses a proven return, and nobody's 
 	const { app, person } = keptTheoWithTurns([]);
 	const other = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[1] }).singer;
 	app.state.applyQueueOp({
-		op: 'add',
+		op: 'line.add',
 		entry: { id: 'd0', mediaId: 'md', singerId: other.id, status: 'queued', rotationSeq: -1, addedAt: 9 }
 	});
 	expect(() => doJoin(app, { displayName: 'Dana', personId: person.id, rotating: true })).toThrow(NameTakenError);

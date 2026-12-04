@@ -84,8 +84,8 @@ function maskEntry(e: QueueEntry, v: View): QueueEntry {
 }
 
 function maskOp(op: QueueOp, v: View): QueueOp {
-	if (op.op === 'add') return { ...op, entry: maskEntry(op.entry, v) };
-	if (op.op === 'replace-media' && v.hidden.has(op.id)) return { ...op, mediaId: surpriseStubId(op.id) };
+	if (op.op === 'line.add') return { ...op, entry: maskEntry(op.entry, v) };
+	if (op.op === 'line.swap' && v.hidden.has(op.id)) return { ...op, mediaId: surpriseStubId(op.id) };
 	return op;
 }
 

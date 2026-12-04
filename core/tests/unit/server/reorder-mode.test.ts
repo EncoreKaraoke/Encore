@@ -48,7 +48,7 @@ test('a grip renders when two or more songs are queued under a reordering policy
 });
 
 test('the grip renders on ANY queued row, not only the guest\u2019s own', () => {
-	// Under `move-to-index` any queued row can be dragged to any global slot (the server gates a non-owner on
+	// Under `line.move` any queued row can be dragged to any global slot (the server gates a non-owner on
 	// `queue:reorder-any`), so `gripVisible` takes no `mine` argument at all.
 	expect(gripVisible({ queuedCount: 2, reorderMeaningful: true })).toBe(true);
 });

@@ -150,7 +150,7 @@ test('the phone`s optimistic add lands where the server commits it: behind On de
 	const { link, lastCommand } = await zoesPhone(ROOM);
 	link.queue!.addSong('ready');
 	const cmd = lastCommand();
-	const zoe = cmd.op.op === 'add' ? cmd.op.entry.id : '';
+	const zoe = cmd.op.op === 'line.add' ? cmd.op.entry.id : '';
 	const predicted = queuedIds(link.entries);
 	expect(predicted).toEqual(commit(ROOM, cmd));
 	// The cooking song keeps its place in front; Zoe lands right behind Theo, never ahead of him.
@@ -169,7 +169,7 @@ test('a pending add is re-placed against the NEW list`s hold when a patch moves 
 		entry('believin', 'theo', 3, { deferred: true })
 	];
 	deliver({ type: 'queue:patch', patch: { rev: 3, ops: [], entries: after } });
-	const zoe = cmd.op.op === 'add' ? cmd.op.entry.id : '';
+	const zoe = cmd.op.op === 'line.add' ? cmd.op.entry.id : '';
 	expect(queuedIds(link.entries)).toEqual(commit(after, cmd));
 	expect(queuedIds(link.entries)).toEqual(['ana-cook', 'prayer', zoe, 'believin']);
 });
@@ -188,7 +188,7 @@ test('the current singer is read off the LIST, as the server does: a song-change
 	deliver({ type: 'queue:patch', patch: { rev: 3, ops: [], entries: after } });
 	expect(link.playback.currentEntryId).toBe('caroline');
 	expect(link.heldId).toBe('prayer');
-	const zoe = cmd.op.op === 'add' ? cmd.op.entry.id : '';
+	const zoe = cmd.op.op === 'line.add' ? cmd.op.entry.id : '';
 	expect(queuedIds(link.entries)).toEqual(commit(after, cmd));
 	expect(queuedIds(link.entries)).toEqual(['ana-cook', 'prayer', zoe]);
 });

@@ -255,7 +255,7 @@ export const queueEntries = sqliteTable(
 		mediaId: text('media_id').notNull(),
 		singerId: text('singer_id').notNull(),
 		status: text('status', {
-			enum: ['queued', 'playing', 'done']
+			enum: ['queued', 'playing', 'done', 'held', 'failed', 'picking']
 		})
 			.notNull()
 			.default('queued'),
@@ -266,10 +266,8 @@ export const queueEntries = sqliteTable(
 		keyShift: integer('key_shift').notNull().default(0),
 		guideLevel: real('guide_level'),
 		deferred: integer('deferred', { mode: 'boolean' }).notNull().default(false),
-		// QueueEntry.playFailed: the TV could not play this turn, which holds its slot until the singer acts.
-		playFailed: integer('play_failed', { mode: 'boolean' }).notNull().default(false),
-		// QueueEntry.playFailures: two failures of one song and Try again is gone, across a restart too.
-		playFailures: integer('play_failures').notNull().default(0),
+		// QueueEntry.retries (D-11): at the limit Try again is gone, across a restart too.
+		retries: integer('retries').notNull().default(0),
 		// QueueEntry.forRoom ("Everyone's up", proposal 41): a label on a singer's own turn, kept across a restart.
 		forRoom: integer('for_room', { mode: 'boolean' }).notNull().default(false),
 		// QueueEntry.surprise (#1463): the song stays hidden from the room across a restart too.

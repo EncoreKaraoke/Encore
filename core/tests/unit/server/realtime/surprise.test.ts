@@ -128,10 +128,10 @@ test('the singer hides and shows their own waiting song; the flag is absolute', 
 
 test('nobody else may: not another guest, and not the host either', () => {
 	const h = harness([entry('a', 'theo')], 'maya');
-	expect(validateCommand(cmd(surprise('a', true)), h.deps)).toBe('only the singer can change this');
+	expect(validateCommand(cmd(surprise('a', true)), h.deps)).toBe('only the singer can change this entry');
 	// Even with every room control open to them: a surprise is the singer's own (03 §1.5).
 	h.deps.roomGate = () => ({ ok: true });
-	expect(validateCommand(cmd(surprise('a', true)), h.deps)).toBe('only the singer can change this');
+	expect(validateCommand(cmd(surprise('a', true)), h.deps)).toBe('only the singer can change this entry');
 });
 
 test('only a waiting song, only a boolean, and only a known entry', () => {
@@ -148,7 +148,7 @@ test('only a waiting song, only a boolean, and only a known entry', () => {
 test('the singer may add a song as a surprise, and a re-sent add keeps the server’s flag', () => {
 	const h = harness([]);
 	const add = (over: Partial<QueueEntry>) =>
-		cmd({ op: 'add', entry: entry('a', 'theo', { mediaId: 'm-secret', ...over }) });
+		cmd({ op: 'line.add', entry: entry('a', 'theo', { mediaId: 'm-secret', ...over }) });
 	handleQueueCommand(add({ surprise: true }), h.deps);
 	expect(h.state.entries[0]?.surprise).toBe(true);
 	handleQueueCommand(add({ surprise: false }), h.deps);
@@ -158,7 +158,7 @@ test('the singer may add a song as a surprise, and a re-sent add keeps the serve
 test('anyone the `line` control lets in can still remove a surprise song they cannot see', () => {
 	const h = room('maya');
 	h.deps.roomGate = () => ({ ok: true });
-	expect(handleQueueCommand(cmd({ op: 'remove', id: 'theo1' }), h.deps)).not.toBeNull();
+	expect(handleQueueCommand(cmd({ op: 'line.remove', id: 'theo1' }), h.deps)).not.toBeNull();
 	expect(h.state.entries.map((e) => e.id)).toEqual(['maya1']);
 });
 
@@ -193,15 +193,12 @@ test('queue:patch: another phone gets the stand-in, with no trace of the song; t
 test('queue:patch ops: an add or a Pick another of a hidden turn names only the stub', () => {
 	const h = harness([entry('maya1', 'maya')]);
 	const added = handleQueueCommand(
-		cmd({ op: 'add', entry: entry('theo1', 'theo', { mediaId: 'm-secret', surprise: true }) }),
+		cmd({ op: 'line.add', entry: entry('theo1', 'theo', { mediaId: 'm-secret', surprise: true }) }),
 		h.deps
 	)!;
 	expect(leaks(view(h, added, 'maya'))).toEqual([]);
 	h.mediaById.set('m-other', { ...SECRET, id: 'm-other' });
-	const swapped = handleQueueCommand(
-		cmd({ op: 'replace-media', id: 'theo1', mediaId: 'm-other', keyShift: 0 }),
-		h.deps
-	)!;
+	const swapped = handleQueueCommand(cmd({ op: 'line.swap', id: 'theo1', mediaId: 'm-other', keyShift: 0 }), h.deps)!;
 	expect(JSON.stringify(view(h, swapped, 'maya'))).not.toContain('m-other');
 	expect(leaks(view(h, swapped, 'maya'))).toEqual([]);
 });

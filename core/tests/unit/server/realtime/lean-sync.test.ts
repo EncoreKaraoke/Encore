@@ -31,7 +31,7 @@ function room(catalog: Media[], queued: string[]) {
 			rotationSeq: -1,
 			addedAt: i + 1
 		};
-		state.applyQueueOp({ op: 'add', entry });
+		state.applyQueueOp({ op: 'line.add', entry });
 	});
 	return { state, mediaById: new Map(catalog.map((m) => [m.id, m])) };
 }

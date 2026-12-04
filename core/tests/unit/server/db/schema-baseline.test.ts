@@ -152,7 +152,12 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 		}
 	},
 	// ENC-API-082: the English bundle an align attempt was sent, then ran.
-	{ d: 'D-15 B5', columns: { 'job_attempts.aligner': 'text, null, -' } }
+	{ d: 'D-15 B5', columns: { 'job_attempts.aligner': 'text, null, -' } },
+	{
+		d: 'D-11',
+		columns: { 'queue_entries.retries': 'integer, not null, 0' },
+		deleted: ['queue_entries.play_failed', 'queue_entries.play_failures']
+	}
 ];
 
 const dirs: string[] = [];

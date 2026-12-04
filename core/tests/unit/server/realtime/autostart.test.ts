@@ -24,7 +24,7 @@ let _s = 0;
 const addCmd = (id: string, mediaId: string): ClientCommand => ({
 	clientOpId: 'op-' + id,
 	op: {
-		op: 'add',
+		op: 'line.add',
 		entry: { id, mediaId, singerId: 's1', status: 'queued', rotationSeq: -1, addedAt: ++_s } as QueueEntry
 	}
 });

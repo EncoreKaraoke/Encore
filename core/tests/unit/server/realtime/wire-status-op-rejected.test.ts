@@ -37,11 +37,11 @@ function harness(opts: { onEntryRemoved?: HubDeps['onEntryRemoved'] } = {}) {
 	const state = new AuthoritativeState();
 	// Seed the two entries via the SERVER's own paths, the way real playback does.
 	state.applyQueueOp({
-		op: 'add',
+		op: 'line.add',
 		entry: { id: 'q1', mediaId: 'm1', singerId: 'alice', status: 'queued', rotationSeq: -1, addedAt: 1 }
 	});
 	state.applyQueueOp({
-		op: 'add',
+		op: 'line.add',
 		entry: { id: 'q2', mediaId: 'm2', singerId: 'bob', status: 'queued', rotationSeq: -1, addedAt: 2 }
 	});
 	state.applyQueueOp({ op: 'status', id: 'q1', status: 'playing' }); // server-driven, like player.beginSinging
@@ -127,7 +127,7 @@ test('the fix is behaviour-preserving: remove/move/add on the same entry still w
 	// DOES fire onEntryRemoved — proving the rejection is scoped to `status`, not the whole handler.
 	const removed: string[] = [];
 	const { state, deps } = harness({ onEntryRemoved: (mediaId) => removed.push(mediaId) });
-	const patch = handleQueueCommand({ clientOpId: ulid(), op: { op: 'remove', id: 'q2' } }, deps);
+	const patch = handleQueueCommand({ clientOpId: ulid(), op: { op: 'line.remove', id: 'q2' } }, deps);
 	expect(patch).not.toBeNull();
 	expect(state.entries.map((e) => e.id)).toEqual(['q1']);
 	expect(removed).toEqual(['m2']);

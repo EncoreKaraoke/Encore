@@ -1308,7 +1308,7 @@ async function driveInput(input: InputName, world: Room): Promise<Step> {
 			const candidates = (world.srv.entries ?? []).filter((e) => e.status === 'queued' || e.status === 'playing');
 			if (candidates.length === 0) return { who, input, detail: 'no-op (nothing in the queue)', noop: true };
 			const target = pick(candidates);
-			const r = await wireQueueOp(page, { op: 'remove', id: target.id }, fuzzId());
+			const r = await wireQueueOp(page, { op: 'line.remove', id: target.id }, fuzzId());
 			return {
 				who,
 				input,

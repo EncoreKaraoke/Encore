@@ -75,9 +75,9 @@ test('the room setting reaches the authoritative state', () => {
 	const fcfs = harness('fcfs');
 	// Ana queues two, Ben queues one in between.
 	for (const h of [fair, fcfs]) {
-		h.state.applyQueueOp({ op: 'add', entry: entry('a1', 'ana', 1) });
-		h.state.applyQueueOp({ op: 'add', entry: entry('a2', 'ana', 2) });
-		h.state.applyQueueOp({ op: 'add', entry: entry('b1', 'ben', 3) });
+		h.state.applyQueueOp({ op: 'line.add', entry: entry('a1', 'ana', 1) });
+		h.state.applyQueueOp({ op: 'line.add', entry: entry('a2', 'ana', 2) });
+		h.state.applyQueueOp({ op: 'line.add', entry: entry('b1', 'ben', 3) });
 	}
 	expect(ids(fair.state.entries)).toEqual(['a1', 'b1', 'a2']);
 	expect(ids(fcfs.state.entries)).toEqual(['a1', 'a2', 'b1']);
@@ -101,9 +101,9 @@ test('changing the algorithm leaves the standing queue alone — only later adds
 	// no longer re-sort songs already queued: that would throw away every reorder anyone had made.
 	// The new rule takes effect at the next INSERT.
 	const h = harness('fair');
-	h.state.applyQueueOp({ op: 'add', entry: entry('a1', 'ana', 1) });
-	h.state.applyQueueOp({ op: 'add', entry: entry('a2', 'ana', 2) });
-	h.state.applyQueueOp({ op: 'add', entry: entry('b1', 'ben', 3) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('a1', 'ana', 1) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('a2', 'ana', 2) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('b1', 'ben', 3) });
 	expect(ids(h.state.entries)).toEqual(['a1', 'b1', 'a2']);
 
 	const revBefore = h.state.rev;
@@ -114,15 +114,15 @@ test('changing the algorithm leaves the standing queue alone — only later adds
 	expect(ids(h.state.entries)).toEqual(['a1', 'b1', 'a2']);
 
 	// but the NEXT add follows fcfs — it appends instead of interleaving into ana's round
-	h.state.applyQueueOp({ op: 'add', entry: entry('b2', 'ben', 4) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('b2', 'ben', 4) });
 	expect(ids(h.state.entries)).toEqual(['a1', 'b1', 'a2', 'b2']);
 	expect(h.state.entries.map((e) => e.rotationSeq)).toEqual([0, 1, 2, 3]);
 });
 
 test('reorder() is a true no-op when the order is unchanged — no rev bump, nothing to publish', () => {
 	const h = harness('fair');
-	h.state.applyQueueOp({ op: 'add', entry: entry('a1', 'ana', 1) });
-	h.state.applyQueueOp({ op: 'add', entry: entry('b1', 'ben', 2) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('a1', 'ana', 1) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('b1', 'ben', 2) });
 	const rev = h.state.rev;
 	// re-picking the algorithm already in force changes nothing
 	h.settings.setRoom({ queueOrder: 'fair' }, 'main');
@@ -132,9 +132,9 @@ test('reorder() is a true no-op when the order is unchanged — no rev bump, not
 
 test('a mid-party flip does not touch the song already playing', () => {
 	const h = harness('fair');
-	h.state.applyQueueOp({ op: 'add', entry: entry('a1', 'ana', 1) });
-	h.state.applyQueueOp({ op: 'add', entry: entry('a2', 'ana', 2) });
-	h.state.applyQueueOp({ op: 'add', entry: entry('b1', 'ben', 3) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('a1', 'ana', 1) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('a2', 'ana', 2) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('b1', 'ben', 3) });
 	handlePlayerCommand({ cmd: 'play' }, h.deps);
 	const singing = h.state.playback.currentEntryId;
 	expect(singing).toBe('a1');
@@ -153,10 +153,10 @@ test('starting a song stamps the singer, and the stamp steers the NEXT add, not 
 	const ana = h.singers.create('Ana', 1, 1, ROOM);
 	const ben = h.singers.create('Ben', 2, 2, ROOM);
 	// Two songs EACH — with one song for Ben the two orderings agree, and the test proves nothing.
-	h.state.applyQueueOp({ op: 'add', entry: entry('a1', ana.id, 1) });
-	h.state.applyQueueOp({ op: 'add', entry: entry('a2', ana.id, 2) });
-	h.state.applyQueueOp({ op: 'add', entry: entry('b1', ben.id, 3) });
-	h.state.applyQueueOp({ op: 'add', entry: entry('b2', ben.id, 4) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('a1', ana.id, 1) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('a2', ana.id, 2) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('b1', ben.id, 3) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('b2', ben.id, 4) });
 	// Nobody has sung yet, so this starts as fair: Ana leads each round.
 	expect(ids(h.state.entries)).toEqual(['a1', 'b1', 'a2', 'b2']);
 
@@ -177,8 +177,8 @@ test('a singer who has not sung is ordered ahead of one who has', () => {
 	const ben = h.singers.create('Ben', 2, 2, ROOM);
 	h.singers.markSang(ana.id, 500); // Ana sang earlier tonight; Ben has not sung at all
 
-	h.state.applyQueueOp({ op: 'add', entry: entry('ana1', ana.id, 1) });
-	h.state.applyQueueOp({ op: 'add', entry: entry('ben1', ben.id, 9) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('ana1', ana.id, 1) });
+	h.state.applyQueueOp({ op: 'line.add', entry: entry('ben1', ben.id, 9) });
 	// Ana queued FIRST, which is what fair orders by; sing history reverses it.
 	expect(ids(h.state.entries)).toEqual(['ben1', 'ana1']);
 });

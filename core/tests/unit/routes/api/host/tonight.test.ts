@@ -140,7 +140,7 @@ test('never over a song or ahead of one waiting, and nothing to show is a 404', 
 	const maya = app.singers.create('Maya', 1, T0, app.activeRoomId);
 	sing(app, maya.id, 'e1', 'm1', T0 - 600_000);
 	app.state.applyQueueOp({
-		op: 'add',
+		op: 'line.add',
 		entry: { id: 'q1', mediaId: 'm2', singerId: maya.id, status: 'queued', rotationSeq: -1, addedAt: 1 }
 	});
 	const busy = await showNight(event(cookies));

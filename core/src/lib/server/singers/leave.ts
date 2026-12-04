@@ -23,7 +23,7 @@ export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
 
 	// One op per entry through the authoritative path, so every client converges the same way it would on a hand-tapped remove, rather than needing a bespoke bulk-event branch.
 	for (const entry of doomed) {
-		const { rev, canonicalOps, entries } = app.state.applyQueueOp({ op: 'remove', id: entry.id });
+		const { rev, canonicalOps, entries } = app.state.applyQueueOp({ op: 'line.remove', id: entry.id });
 		app.publish({ type: 'queue:patch', patch: { rev, ops: canonicalOps, entries } } satisfies ServerEvent);
 	}
 

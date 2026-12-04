@@ -16,7 +16,7 @@ import type {
 	WorkerConfig,
 	WorkerProfile
 } from '../../contract';
-import { capText, workerCatalogue, workerNotes } from '../../contract';
+import { capText, isWaiting, workerCatalogue, workerNotes } from '../../contract';
 import { publishStemFormat, toRelativeKey, stemOutputTag, stemTagOf, lyricsTagOf } from '../media/paths';
 import { queueSidecarTask } from '../media/sidecar';
 import {
@@ -175,7 +175,7 @@ export function noMakerMedia(
 	deps: { mediaById: Map<string, Media>; jobs: Pick<JobRepository, 'lastChainJob'>; settings?: ProcessSettings },
 	offered: ReadonlySet<string>
 ): string[] {
-	return [...new Set(entries.filter((e) => e.status === 'queued').map((e) => e.mediaId))].filter((id) => {
+	return [...new Set(entries.filter(isWaiting).map((e) => e.mediaId))].filter((id) => {
 		const m = deps.mediaById.get(id);
 		if (!m || readinessOf(m) !== 'unacquired') return false;
 		const last = deps.jobs.lastChainJob(id);

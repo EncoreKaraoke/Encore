@@ -54,6 +54,8 @@ export type RoomOp =
 	| { op: 'turn.ready'; turnId: string; ready: boolean }
 	| { op: 'line.step-out' }
 	| { op: 'line.step-in' }
+	| { op: 'turn.for-room'; turnId: string; on: boolean }
+	| { op: 'turn.surprise'; turnId: string; on: boolean }
 	| PlaybackOp
 	| ReactOp
 	| DuetOp;
@@ -142,6 +144,8 @@ const OP_SHAPES: Record<RoomOp['op'], Shape> = {
 	'turn.ready': { ...turn, ready: { parse: bool } },
 	'line.step-out': {},
 	'line.step-in': {},
+	'turn.for-room': { ...turn, on: { parse: bool } },
+	'turn.surprise': { ...turn, on: { parse: bool } },
 	'play.pause': {},
 	'play.resume': {},
 	'play.restart': {},

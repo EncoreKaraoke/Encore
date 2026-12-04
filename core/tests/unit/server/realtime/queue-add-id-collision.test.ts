@@ -34,8 +34,8 @@ function harness(actorSingerId = 's2') {
 	const removedCalls: Array<[string, string[]]> = [];
 	const addedCalls: Array<[string, string[]]> = [];
 	const state = new AuthoritativeState();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 's1', 'm1') });
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 's2', 'm2') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 's1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 's2', 'm2') });
 	const deps = {
 		state,
 		mediaById: new Map([
@@ -56,7 +56,7 @@ function harness(actorSingerId = 's2') {
 const overwriteQ1 = (mediaId = 'm2'): ClientCommand => ({
 	clientOpId: 'c1',
 	op: {
-		op: 'add',
+		op: 'line.add',
 		entry: { id: 'q1', mediaId, singerId: 's2', status: 'queued', rotationSeq: -1, addedAt: 1 } as QueueEntry
 	}
 });
@@ -73,7 +73,7 @@ test('validateCommand rejects a same-singer re-point to a different mediaId (orp
 	const selfRepoint: ClientCommand = {
 		clientOpId: 'c2',
 		op: {
-			op: 'add',
+			op: 'line.add',
 			entry: { id: 'q1', mediaId: 'm2', singerId: 's1', status: 'queued', rotationSeq: -1, addedAt: 1 } as QueueEntry
 		}
 	};
@@ -86,7 +86,7 @@ test('the identical-identity re-add is still allowed (originator optimistic row 
 	const identicalReadd: ClientCommand = {
 		clientOpId: 'c3',
 		op: {
-			op: 'add',
+			op: 'line.add',
 			entry: { id: 'q1', mediaId: 'm1', singerId: 's1', status: 'queued', rotationSeq: -1, addedAt: 1 } as QueueEntry
 		}
 	};
@@ -98,7 +98,7 @@ test('a first-time add of a genuinely free id still validates (guard is not over
 	const freshAdd: ClientCommand = {
 		clientOpId: 'c4',
 		op: {
-			op: 'add',
+			op: 'line.add',
 			entry: { id: 'q3', mediaId: 'm2', singerId: 's2', status: 'queued', rotationSeq: -1, addedAt: 1 } as QueueEntry
 		}
 	};
@@ -132,7 +132,7 @@ test('END-TO-END: the overwrite add is NOT applied, NOT broadcast, yields op:rej
 test('CONTROL: a legitimate remove of q1 still fires onEntryRemoved (the process-cancel seam works — the add path simply was not on it)', () => {
 	// Non-vacuity: the seam an overwrite bypasses is real and reachable.
 	const { removedCalls, deps } = harness('s1');
-	const remove: ClientCommand = { clientOpId: 'c5', op: { op: 'remove', id: 'q1' } };
+	const remove: ClientCommand = { clientOpId: 'c5', op: { op: 'line.remove', id: 'q1' } };
 	const patch = handleQueueCommand(remove, deps);
 	expect(patch).not.toBeNull();
 	expect(removedCalls).toHaveLength(1);
@@ -178,7 +178,7 @@ import type { EncoreApp } from '$lib/server/app';
 const readdLiveQ1: ClientCommand = {
 	clientOpId: 'c6', // fresh — seenOps never fires
 	op: {
-		op: 'add',
+		op: 'line.add',
 		entry: { id: 'q1', mediaId: 'm1', singerId: 's1', status: 'queued', rotationSeq: -1, addedAt: 1 } as QueueEntry
 	}
 };

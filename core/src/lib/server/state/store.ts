@@ -4,6 +4,7 @@ import {
 	applyAndReseq,
 	assignSeqs,
 	isTerminal,
+	isWaiting,
 	type Ordering,
 	type QueueOp,
 	type QueueEntry,
@@ -110,7 +111,7 @@ export class AuthoritativeState {
 	handOverQueued(from: ReadonlySet<string>, to: string): number {
 		let moved = 0;
 		this.#entries = this.#entries.map((e) => {
-			if (e.status !== 'queued' || !from.has(e.singerId)) return e;
+			if (!isWaiting(e) || !from.has(e.singerId)) return e;
 			moved++;
 			return { ...e, singerId: to };
 		});

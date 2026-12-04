@@ -225,13 +225,13 @@ const media = (id: string): Media => ({
 const addCmd = (id: string, mediaId: string, singerId: string): ClientCommand => ({
 	clientOpId: 'add-' + id,
 	op: {
-		op: 'add',
+		op: 'line.add',
 		entry: { id, mediaId, singerId, status: 'queued', rotationSeq: -1, addedAt: Date.now() } as QueueEntry
 	}
 });
 const removeCmd = (id: string, _singerId: string): ClientCommand => ({
 	clientOpId: 'rm-' + id,
-	op: { op: 'remove', id }
+	op: { op: 'line.remove', id }
 });
 
 function hubHarness(jobs: JobRepository, actorSingerId: string) {

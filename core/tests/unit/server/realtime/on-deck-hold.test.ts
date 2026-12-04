@@ -63,53 +63,45 @@ const queuedIds = (state: AuthoritativeState) => state.entries.filter((e) => e.s
 
 test('the repro: Maya cannot drag Ana`s second song in front of Theo`s On deck', () => {
 	const { state, deps } = room();
-	expect(validateCommand(cmd({ op: 'move-to-index', id: 'brightside', toIdx: 0 }), deps)).toBe(
-		'on deck is held: believin'
-	);
-	expect(handleQueueCommand(cmd({ op: 'move-to-index', id: 'brightside', toIdx: 0 }), deps)).toBeNull();
+	expect(validateCommand(cmd({ op: 'line.move', id: 'brightside', toIdx: 0 }), deps)).toBe('on deck is held: believin');
+	expect(handleQueueCommand(cmd({ op: 'line.move', id: 'brightside', toIdx: 0 }), deps)).toBeNull();
 	expect(queuedIds(state)).toEqual(['believin', 'prayer', 'brightside']);
 });
 
 test('nobody else may move the held entry itself, down or anywhere', () => {
 	const { deps } = room();
-	expect(validateCommand(cmd({ op: 'move-to-index', id: 'believin', toIdx: 2 }), deps)).toBe(
-		'on deck is held: believin'
-	);
+	expect(validateCommand(cmd({ op: 'line.move', id: 'believin', toIdx: 2 }), deps)).toBe('on deck is held: believin');
 	expect(validateCommand(cmd({ op: 'move', id: 'believin', toSeq: 0 }), deps)).toBe('on deck is held: believin');
 });
 
 test('its owner keeps every move: Theo may move his own song down', () => {
 	const { deps } = room({ actor: 'theo' });
-	expect(validateCommand(cmd({ op: 'move-to-index', id: 'believin', toIdx: 2 }), deps)).toBeNull();
+	expect(validateCommand(cmd({ op: 'line.move', id: 'believin', toIdx: 2 }), deps)).toBeNull();
 });
 
 test('owning the MOVED row is no exemption: Ana`s drag of her own song in front of Theo is refused', () => {
 	const { deps } = room({ actor: 'ana' });
-	expect(validateCommand(cmd({ op: 'move-to-index', id: 'brightside', toIdx: 0 }), deps)).toBe(
-		'on deck is held: believin'
-	);
+	expect(validateCommand(cmd({ op: 'line.move', id: 'brightside', toIdx: 0 }), deps)).toBe('on deck is held: believin');
 	// ...and her own reorder within her picks, behind Theo, still passes.
 	expect(validateCommand(cmd({ op: 'move', id: 'brightside', toSeq: 0 }), deps)).toBeNull();
 });
 
 test('moves among the rows behind it pass', () => {
 	const { state, deps } = room();
-	handleQueueCommand(cmd({ op: 'move-to-index', id: 'brightside', toIdx: 1 }), deps);
+	handleQueueCommand(cmd({ op: 'line.move', id: 'brightside', toIdx: 1 }), deps);
 	expect(queuedIds(state)).toEqual(['believin', 'brightside', 'prayer']);
 });
 
 test('the same drag with nothing playing passes: an idle room holds nothing', () => {
 	const { deps } = room({ playing: false });
-	expect(validateCommand(cmd({ op: 'move-to-index', id: 'brightside', toIdx: 0 }), deps)).toBeNull();
+	expect(validateCommand(cmd({ op: 'line.move', id: 'brightside', toIdx: 0 }), deps)).toBeNull();
 });
 
 // The owner's ruling: the hold STAYS while Theo's phone is locked or away. Every way it must still end is pinned below
 // WITH Theo away, so none of them leans on an away lift.
 test('the same drag while Theo`s phone is away is refused: the hold stays', () => {
 	const { deps } = room({ away: ['theo'] });
-	expect(validateCommand(cmd({ op: 'move-to-index', id: 'brightside', toIdx: 0 }), deps)).toBe(
-		'on deck is held: believin'
-	);
+	expect(validateCommand(cmd({ op: 'line.move', id: 'brightside', toIdx: 0 }), deps)).toBe('on deck is held: believin');
 });
 
 /** `room()` with Maya's song really on: playback names it, so a skip has a song to skip. */
@@ -128,9 +120,7 @@ test('away, the hold still ends when Theo`s turn starts: nothing of his is held 
 	handlePlayerCommand({ cmd: 'skip', entryId: 'caroline' }, deps);
 	expect(state.entries.find((e) => e.id === 'believin')?.status).toBe('playing');
 	expect(heldOnDeck(state.entries as QueueEntry[], deps.mediaById, {}, ['theo'])?.id).toBe('prayer');
-	expect(validateCommand(cmd({ op: 'move-to-index', id: 'brightside', toIdx: 0 }), deps)).toBe(
-		'on deck is held: prayer'
-	);
+	expect(validateCommand(cmd({ op: 'line.move', id: 'brightside', toIdx: 0 }), deps)).toBe('on deck is held: prayer');
 });
 
 test('away, the host can still skip Theo once his turn starts', () => {
@@ -142,7 +132,7 @@ test('away, the host can still skip Theo once his turn starts', () => {
 
 test('away, Theo`s own Not yet still moves it: an owner op, never refused by the hold', () => {
 	const { state, deps } = room({ actor: 'theo', away: ['theo'] });
-	handleQueueCommand(cmd({ op: 'not-yet', id: 'believin', toIdx: 1 }), deps);
+	handleQueueCommand(cmd({ op: 'line.let-others-first', id: 'believin', toIdx: 1 }), deps);
 	expect(queuedIds(state)).toEqual(['prayer', 'believin', 'brightside']);
 	expect(heldOnDeck(state.entries as QueueEntry[], deps.mediaById, {}, ['theo'])?.id).toBe('prayer');
 });
@@ -150,17 +140,15 @@ test('away, Theo`s own Not yet still moves it: an owner op, never refused by the
 test('away, leaving the room ends it: the leave removes his queued songs, so On deck passes on', () => {
 	const { state, deps } = room({ away: ['theo'] });
 	// `doLeave`'s own selection of what a leave removes, applied the way it applies it.
-	for (const e of removableOnLeave({ state } as EncoreApp, 'theo')) state.applyQueueOp({ op: 'remove', id: e.id });
+	for (const e of removableOnLeave({ state } as EncoreApp, 'theo')) state.applyQueueOp({ op: 'line.remove', id: e.id });
 	expect(heldOnDeck(state.entries as QueueEntry[], deps.mediaById, {}, ['theo'])?.id).toBe('prayer');
 });
 
 test('a cooking song in front of the held one is skipped by the hold, and may move behind it', () => {
 	const { state, deps } = room({ cookingFirst: true });
 	// `cooking` is first in rotation but not ready, so On deck is Theo's `believin` (index 1).
-	expect(validateCommand(cmd({ op: 'move-to-index', id: 'brightside', toIdx: 1 }), deps)).toBe(
-		'on deck is held: believin'
-	);
-	handleQueueCommand(cmd({ op: 'move-to-index', id: 'cooking', toIdx: 3 }), deps);
+	expect(validateCommand(cmd({ op: 'line.move', id: 'brightside', toIdx: 1 }), deps)).toBe('on deck is held: believin');
+	handleQueueCommand(cmd({ op: 'line.move', id: 'cooking', toIdx: 3 }), deps);
 	expect(queuedIds(state)).toEqual(['believin', 'prayer', 'brightside', 'cooking']);
 });
 
@@ -172,7 +160,7 @@ test('a swap that keeps the count ahead still steals: Ana`s ready song trading s
 
 test('removing someone else`s held entry is not a reorder and is not held', () => {
 	const { deps } = room();
-	expect(validateCommand(cmd({ op: 'remove', id: 'believin' }), deps)).toBeNull();
+	expect(validateCommand(cmd({ op: 'line.remove', id: 'believin' }), deps)).toBeNull();
 });
 
 test('back to back is not held: while Theo sings, his own next song shows no card, so Maya may put Ana first', () => {
@@ -184,7 +172,7 @@ test('back to back is not held: while Theo sings, his own next song shows no car
 		mediaById: new Map([['ready', media('ready')]]),
 		actorSingerId: 'maya'
 	};
-	expect(validateCommand(cmd({ op: 'move-to-index', id: 'ana-1', toIdx: 0 }), deps)).toBeNull();
+	expect(validateCommand(cmd({ op: 'line.move', id: 'ana-1', toIdx: 0 }), deps)).toBeNull();
 });
 
 test('an add cannot take On deck either: a never-sung guest under "longest ago" lands right behind Theo', () => {
@@ -204,6 +192,6 @@ test('an add cannot take On deck either: a never-sung guest under "longest ago" 
 		mediaById: new Map([['ready', media('ready')]]),
 		actorSingerId: 'zoe'
 	};
-	handleQueueCommand(cmd({ op: 'add', entry: entry('zoe-1', 'zoe') }), deps);
+	handleQueueCommand(cmd({ op: 'line.add', entry: entry('zoe-1', 'zoe') }), deps);
 	expect(queuedIds(state)).toEqual(['believin', 'zoe-1', 'prayer']);
 });

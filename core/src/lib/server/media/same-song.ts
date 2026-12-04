@@ -4,7 +4,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { performances, playlistItems, plays } from '../db/schema';
-import type { Media, QueueEntry, QueueOp } from '../../contract';
+import { isWaiting, type Media, type QueueEntry, type QueueOp } from '../../contract';
 import { librarySong, type PendingDeletes } from './library-manage';
 import { readSidecarInOrder, updateSidecar, type MediaSidecar } from './sidecar';
 
@@ -137,10 +137,10 @@ export async function mergeSongs(
 	if (!keep || !drop) return { refused: 'unknown' };
 	if (deps.state.entries.some((e) => e.mediaId === dropId && e.status === 'playing')) return { refused: 'playing' };
 
-	const turns = deps.state.entries.filter((e) => e.mediaId === dropId && e.status === 'queued');
+	const turns = deps.state.entries.filter((e) => e.mediaId === dropId && isWaiting(e));
 	for (const e of turns) {
 		deps.state.applyQueueOp({
-			op: 'replace-media',
+			op: 'line.swap',
 			id: e.id,
 			mediaId: keepId,
 			keyShift: e.keyShift ?? 0,

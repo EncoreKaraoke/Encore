@@ -55,7 +55,7 @@ function harness() {
 const add = (overrides: Partial<QueueEntry>): ClientCommand => ({
 	clientOpId: 'c1',
 	op: {
-		op: 'add',
+		op: 'line.add',
 		entry: {
 			id: 'e1',
 			mediaId: 'm1',

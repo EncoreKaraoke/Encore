@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2403b5d1-0ca2-431c-a2d5-50c97d41e7f6",
+  "id": "ecf0cdf2-da67-430b-95e4-924d6264896d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -2001,16 +2001,8 @@
           "autoincrement": false,
           "default": false
         },
-        "play_failed": {
-          "name": "play_failed",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "play_failures": {
-          "name": "play_failures",
+        "retries": {
+          "name": "retries",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

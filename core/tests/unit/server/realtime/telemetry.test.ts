@@ -45,8 +45,8 @@ function harness() {
 
 test('ended telemetry marks current done and advances to next by seq', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 'm2') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
 	handlePlayerCommand({ cmd: 'play' }, deps); // q1 playing
 	expect(state.playback.currentEntryId).toBe('q1');
 
@@ -59,7 +59,7 @@ test('ended telemetry marks current done and advances to next by seq', () => {
 
 test('ended on the last entry goes to no-current (attract)', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	handleTelemetry({ entryId: 'q1', positionSec: 100, ended: true }, deps);
 	expect(state.playback.currentEntryId).toBeNull();
@@ -68,8 +68,8 @@ test('ended on the last entry goes to no-current (attract)', () => {
 
 test('nowplaying:changed carries current + soonest-ready upNext', () => {
 	const { state, deps, published } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 'm2') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
 	handlePlayerCommand({ cmd: 'play' }, deps); // emits nowplaying
 	const np = published.filter((e) => e.type === 'nowplaying:changed').at(-1) as Extract<
 		ServerEvent,
@@ -81,7 +81,7 @@ test('nowplaying:changed carries current + soonest-ready upNext', () => {
 
 test('position-only telemetry updates position without advancing', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	handleTelemetry({ positionSec: 42.7 }, deps);
 	expect(state.playback.currentEntryId).toBe('q1'); // unchanged
@@ -92,9 +92,9 @@ test('held-slot: ended skips a not-ready file entry, plays the ready one', () =>
 	const { state, deps } = harness();
 	// q1 ready iframe (playing), q2 is a processing file, q3 ready
 	deps.mediaById.set('m2', { ...media('m2'), stemStatus: 'queued' });
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 'm2') });
-	state.applyQueueOp({ op: 'add', entry: entry('q3', 'm3') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q3', 'm3') });
 	handlePlayerCommand({ cmd: 'play' }, deps); // q1
 	handleTelemetry({ entryId: 'q1', positionSec: 100, ended: true }, deps);
 	// q2 not ready -> held -> advance picks q3
@@ -105,7 +105,7 @@ test('reconcileOnReady: room idled while processing → the freshly-ready song s
 	const { state, deps, published } = harness();
 	// the only queued song is a processing file — nothing plays yet (room idle)
 	deps.mediaById.set('m1', { ...media('m1'), stemStatus: 'queued' });
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	expect(state.playback.currentEntryId).toBeNull();
 
 	// stems finish → media ready → reconcile starts it
@@ -124,9 +124,9 @@ test('reconcileOnReady: room idled while processing → the freshly-ready song s
 
 test('reconcileOnReady: something already playing → only re-emits nowplaying (no preemption)', () => {
 	const { state, deps, published } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') }); // ready iframe
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') }); // ready iframe
 	deps.mediaById.set('m2', { ...media('m2'), stemStatus: 'queued' });
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 'm2') }); // processing
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') }); // processing
 	handlePlayerCommand({ cmd: 'play' }, deps); // q1 playing
 	const before = state.playback.currentEntryId;
 	published.length = 0;
@@ -149,9 +149,9 @@ test('two ended frames do not double-advance: the stale ended for a no-longer-cu
 	// consume Bob's turn too.
 	const { state, deps } = harness();
 	deps.mediaById.set('m3', media('m3'));
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') }); // Alice
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 'm2') }); // Bob
-	state.applyQueueOp({ op: 'add', entry: entry('q3', 'm3') }); // Cara
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') }); // Alice
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') }); // Bob
+	state.applyQueueOp({ op: 'line.add', entry: entry('q3', 'm3') }); // Cara
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	expect(state.playback.currentEntryId).toBe('q1');
 
@@ -168,8 +168,8 @@ test('two ended frames do not double-advance: the stale ended for a no-longer-cu
 
 test('a genuine ended whose id matches the current entry advances as before', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 'm2') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	handleTelemetry({ entryId: 'q1', positionSec: 100, ended: true }, deps);
 	expect(state.playback.currentEntryId).toBe('q2');
@@ -179,8 +179,8 @@ test('an ended with no entry id is ignored: it cannot skip the singer without na
 	// An id-less `ended` was a free skip for any frame that reached handleTelemetry (BE-07). The TV stamps every
 	// frame (src/lib/tv/telemetry.ts), so only a frame that names nobody loses its effect.
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 'm2') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	handleTelemetry({ positionSec: 100, ended: true }, deps);
 	expect(state.playback.currentEntryId).toBe('q1');
@@ -192,8 +192,8 @@ test('a stale position frame naming the outgoing entry after an advance does NOT
 	// frame naming an entry that is no longer current. Written unconditionally it lands on q2 (positionSec=87)
 	// and is fed back to the TV as a seek target, starting the next singer 87s in.
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
-	state.applyQueueOp({ op: 'add', entry: entry('q2', 'm2') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q2', 'm2') });
 	handlePlayerCommand({ cmd: 'play' }, deps); // q1 playing
 	handleTelemetry({ entryId: 'q1', positionSec: 87.4 }, deps);
 	expect(state.playback.positionSec).toBe(87.4); // a live frame for the current entry still tracks (sub-second kept)
@@ -211,7 +211,7 @@ test('a stale position frame naming the outgoing entry after an advance does NOT
 
 test('a position frame for the current entry still updates position (guard hoist does not break the live path)', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	handleTelemetry({ entryId: 'q1', positionSec: 42.7 }, deps);
 	expect(state.playback.positionSec).toBe(42.7); // broadcast position keeps sub-second precision
@@ -219,7 +219,7 @@ test('a position frame for the current entry still updates position (guard hoist
 
 test('an id-less position frame keeps legacy behaviour (older TV unaffected)', () => {
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	handleTelemetry({ positionSec: 33.3 }, deps);
 	expect(state.playback.positionSec).toBe(33.3); // no id -> still applied (sub-second kept)
@@ -258,7 +258,7 @@ test('a dropped id-less ended warns once per process, not once per frame', async
 		`../../../../src/lib/server/realtime/player.ts?warn-once=${Date.now()}`
 	);
 	const { state, deps } = harness();
-	state.applyQueueOp({ op: 'add', entry: entry('q1', 'm1') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('q1', 'm1') });
 	fresh.handlePlayerCommand({ cmd: 'play' }, deps);
 	const warned: unknown[] = [];
 	const warn = spyOn(console, 'warn').mockImplementation((...args: unknown[]) => void warned.push(args));

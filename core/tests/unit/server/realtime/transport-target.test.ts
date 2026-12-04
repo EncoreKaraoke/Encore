@@ -38,9 +38,9 @@ function room() {
 		publish: (e) => published.push(e),
 		mediaById: new Map(['m1', 'm2', 'm3'].map((id) => [id, media(id)]))
 	};
-	state.applyQueueOp({ op: 'add', entry: entry('alice', 'm1', 'sA') });
-	state.applyQueueOp({ op: 'add', entry: entry('bob', 'm2', 'sB') });
-	state.applyQueueOp({ op: 'add', entry: entry('cara', 'm3', 'sC') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('alice', 'm1', 'sA') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('bob', 'm2', 'sB') });
+	state.applyQueueOp({ op: 'line.add', entry: entry('cara', 'm3', 'sC') });
 	handlePlayerCommand({ cmd: 'play' }, deps);
 	const send = (e: ServerEvent) => toOrigin.push(e);
 	return { state, deps, published, toOrigin, send };
@@ -98,7 +98,7 @@ test('a late key or guide tap does not land on the next singer’s song or their
 	const { state, send, toOrigin } = room0;
 	// Bob's own phone, so what refuses the late tap is the stale rule, not the singer-only one.
 	const deps = { ...room0.deps, actorSingerId: 'sB' };
-	state.applyQueueOp({ op: 'set-entry-prefs', id: 'bob', keyShift: -2, guideLevel: 0.2 });
+	state.applyQueueOp({ op: 'turn.prefs', id: 'bob', keyShift: -2, guideLevel: 0.2 });
 	handlePlayerCommand({ cmd: 'skip', entryId: 'alice' }, deps);
 	const bobStart = { keyShift: state.playback.keyShift, guideLevel: state.playback.guideLevel };
 	expect(bobStart).toEqual({ keyShift: -2, guideLevel: 0.2 });
