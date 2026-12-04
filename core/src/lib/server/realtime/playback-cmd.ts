@@ -15,7 +15,8 @@ export const SKIP_UNDO_USE = 'skip-undo';
 export const SKIP_UNDO_MS = 10 * 60_000;
 
 export type PlaybackResult =
-	{ ok: true; notice?: { key: NoticeWireKey; turnId: string }; undo?: UndoToken } | { ok: false; code: ErrorCode };
+	| { ok: true; notice?: { key: NoticeWireKey; turnId: string }; undo?: UndoToken }
+	| { ok: false; code: ErrorCode; detail?: Record<string, string> };
 
 const NOTICE: Partial<Record<PlaybackOp['op'], NoticeWireKey>> = {
 	'play.pause': 'notice.pause',
@@ -57,14 +58,14 @@ export function createPlayback(signer: Signer, now: () => number) {
 		run(op: PlaybackOp, deps: HubDeps): PlaybackResult {
 			const actor = deps.actorSingerId;
 			if (!actor) return { ok: false, code: 'not_joined' };
+			// D-39: nothing plays before the party starts; every playback op waits (ruling R24: retryable `starting`).
+			if (deps.partyStarted?.() === false) return { ok: false, code: 'starting', detail: { reason: 'not-started' } };
 			const stage = deps.state.playback.currentEntryId;
 			const turn = deps.state.entries.find((e) => e.id === stage);
 			if ('turnId' in op && op.turnId !== stage) return { ok: false, code: 'stale' };
 			// End song is your own song's alone; the old engine checks key and guide the same way.
 			if (op.op === 'play.end-mine' && !isMine(turn, actor)) return { ok: false, code: 'not_yours' };
 			if (op.op === 'play.resume') {
-				// D-39 via D-37: nothing starts before the party does (ruling R24, retryable).
-				if (deps.partyStarted?.() === false) return { ok: false, code: 'starting' };
 				// D-37: a resume of a song already playing resumes nothing, so the second of two Starts (both singers of a
 				// duet, or two phones) reads stale. The old phone's `play` ignores a stale (legacy-adapter).
 				// Only for a caller who may send it: a locked one still hears `locked`.

@@ -233,7 +233,11 @@ test('Start before the party has started is `starting`; a second Start of the sa
 	withFakeTimers(() => {
 		const early = room({ start: ['theo'], partyStarted: false });
 		handlePlayerCommand({ cmd: 'play' }, early.as('theo'));
-		expect(early.playback.run({ op: 'play.resume' }, early.as('theo'))).toEqual({ ok: false, code: 'starting' });
+		expect(early.playback.run({ op: 'play.resume' }, early.as('theo'))).toEqual({
+			ok: false,
+			code: 'starting',
+			detail: { reason: 'not-started' }
+		});
 
 		// Theo and Ana's duet: Theo's Start wins, Ana's arrives second and reads stale.
 		const r = room({ start: ['theo'] });

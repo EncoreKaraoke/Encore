@@ -1,0 +1,337 @@
+// ENC-API-139 (D-39): the party lifecycle. Start the party (H-03) and its hold on playback, One more song then end
+// (H-09), Undo and cancel by their maker or `night`, who ended it on the room's row and the night's, and a cold
+// GET /api/room/ended (S-07) from the night record.
+import { test, expect, afterEach } from 'bun:test';
+import { migratedDb } from '$lib/server/db/test-db';
+import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
+import { PeopleRepository } from '$lib/server/people/repository';
+import { PresenceTracker } from '$lib/server/realtime/presence';
+import { SettingsRepository } from '$lib/server/state/settings-repository';
+import { RoomRepository } from '$lib/server/rooms/repository';
+import { AuthoritativeState } from '$lib/server/state/store';
+import { PlayLog } from '$lib/server/media/play-log';
+import { NightLog } from '$lib/server/nights/repository';
+import { serverHub } from '$lib/server/app';
+import { handlePlayerCommand, handleTelemetry, reconcileOnReady } from '$lib/server/realtime/player';
+import { createPlayback } from '$lib/server/realtime/playback-cmd';
+import { createSigner } from '$lib/server/signed-token';
+import {
+	END_UNDO_MS,
+	HOLD_UNTIL_STARTED,
+	endAfterView,
+	endedView,
+	partyStarted,
+	settleEndAfter,
+	settleNightEnd,
+	stageHeld
+} from '$lib/server/nights/night-end';
+import { ENDED_FOR_MS } from '$lib/server/nights/ended-view';
+import { POST as start } from '$routes/api/room/start/+server';
+import { DELETE as undo, POST as end } from '$routes/api/room/night/end/+server';
+import { GET as ended } from '$routes/api/room/ended/+server';
+import { EMPTY_SONG_PROFILE, type ApiError, type ApiOk, type Media, type QueueEntry } from '$lib/contract';
+import type { EndedView } from '$lib/contract/night';
+import type { Slot } from '$lib/contract/state';
+
+const APP_KEY = Symbol.for('encore.app');
+const ORIGIN = 'http://192.168.1.20:3000';
+const T0 = 1_700_000_000_000;
+const iso = (ms: number) => new Date(ms).toISOString();
+
+afterEach(() => {
+	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+});
+
+const media = (id: string): Media => ({
+	id,
+	source: 'youtube',
+	sourceRef: 'x',
+	title: `Song ${id}`,
+	durationSec: 200,
+	stemStatus: 'ready',
+	lyricsStatus: 'ready',
+	instrumentalRef: `derived/stems/${id}-instrumental.flac`,
+	songProfile: EMPTY_SONG_PROFILE
+});
+
+function installApp(db = migratedDb()) {
+	const rooms = new RoomRepository(db);
+	const room = rooms.ensureActive(T0);
+	const clock = { now: T0 };
+	const app = {
+		db,
+		rooms,
+		activeRoomId: room.id,
+		singers: new SingerRepository(db),
+		people: new PeopleRepository(db),
+		presence: new PresenceTracker(),
+		settings: new SettingsRepository(db),
+		state: new AuthoritativeState(),
+		playLog: new PlayLog(db),
+		nights: new NightLog(db),
+		plays: { onNowPlaying: () => {} },
+		mediaById: new Map(['m1', 'm2', 'm3'].map((id) => [id, media(id)])),
+		publish: () => {},
+		roomChanged: () => {},
+		now: () => clock.now
+	};
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
+	return { app, room, clock };
+}
+type App = ReturnType<typeof installApp>['app'];
+
+function jar(token?: string) {
+	const values = new Map<string, string>(token ? [[SESSION_COOKIE, token]] : []);
+	return {
+		get: (name: string) => values.get(name),
+		set: (name: string, value: string) => void values.set(name, value),
+		delete: (name: string) => void values.delete(name)
+	};
+}
+function event(cookies: ReturnType<typeof jar>, method: string, path: string, body?: unknown) {
+	const url = new URL(path, ORIGIN);
+	const request = new Request(url, {
+		method,
+		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
+		body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
+	});
+	return { request, url, params: {}, route: { id: null }, getClientAddress: () => '192.168.1.50', cookies } as never;
+}
+function joined(app: App, name: string, slot: Slot = 1) {
+	const s = app.singers.create(name, slot, T0, app.activeRoomId);
+	return { id: s.id, cookies: jar(s.sessionToken) };
+}
+const hub = (app: App) => serverHub(app as never);
+async function ok<T>(res: Response): Promise<T> {
+	expect(res.status).toBe(200);
+	return ((await res.json()) as ApiOk<T>).data;
+}
+const refusal = async (res: Response) => [res.status, ((await res.json()) as ApiError).code];
+
+/** Three turns waiting, one per singer. */
+function line(app: App) {
+	const people = [joined(app, 'Maya', 1), joined(app, 'Theo', 2), joined(app, 'Ana', 3)];
+	app.state.hydrate(
+		people.map((s, i): QueueEntry => ({
+			id: `e-${i}`,
+			mediaId: `m${i + 1}`,
+			singerId: s.id,
+			status: 'queued',
+			rotationSeq: i,
+			addedAt: i + 1
+		})),
+		null
+	);
+	return people;
+}
+const ending = '/api/room/night/end';
+
+test('POST /api/room/start: joined only, {} or no body, once; a second is 409 stale and changes nothing', async () => {
+	const { app, room } = installApp();
+	const ana = joined(app, 'Ana');
+	expect(await refusal(await start(event(jar(), 'POST', '/api/room/start', {})))).toEqual([401, 'not_joined']);
+	for (const bad of [{ now: true }, [], 'null', '{'])
+		expect(await refusal(await start(event(ana.cookies, 'POST', '/api/room/start', bad)))).toEqual([
+			400,
+			'bad_request'
+		]);
+	expect(app.rooms.startedAt(room.id)).toBeNull();
+	expect(await ok(await start(event(ana.cookies, 'POST', '/api/room/start')))).toEqual({ startedAt: iso(T0) });
+	expect(partyStarted(app as never, true)).toBe(true);
+	app.now = () => T0 + 5;
+	expect(await refusal(await start(event(ana.cookies, 'POST', '/api/room/start', {})))).toEqual([409, 'stale']);
+	expect(app.rooms.startedAt(room.id)).toBe(T0);
+});
+
+test('the start gate: before Start the party nothing goes on stage and every playback op is starting/not-started', async () => {
+	const { app, room } = installApp();
+	const [maya] = line(app);
+	// With the hold on, as H-03 will turn it.
+	const held = {
+		...hub(app),
+		stageHeld: () => stageHeld(app as never, true),
+		partyStarted: () => partyStarted(app as never, true)
+	};
+	reconcileOnReady(held);
+	expect(app.state.playback.currentEntryId).toBeNull();
+	const playback = createPlayback(createSigner(), () => T0);
+	const ops = [
+		{ op: 'play.pause' },
+		{ op: 'play.resume' },
+		{ op: 'play.restart', turnId: 'e-0' },
+		{ op: 'play.seek', turnId: 'e-0', toSec: 10 },
+		{ op: 'play.skip', turnId: 'e-0' },
+		{ op: 'play.end-mine', turnId: 'e-0' }
+	] as const;
+	for (const op of ops)
+		expect(playback.run(op as never, { ...held, actorSingerId: maya!.id }), op.op).toEqual({
+			ok: false,
+			code: 'starting',
+			detail: { reason: 'not-started' }
+		});
+	// Start the party: the first turn starts under the normal rules, and the ops are the turn's again.
+	await ok(await start(event(maya!.cookies, 'POST', '/api/room/start')));
+	expect(app.rooms.startedAt(room.id)).toBe(T0);
+	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: true });
+	expect(playback.run({ op: 'play.pause' }, { ...held, actorSingerId: maya!.id })).toMatchObject({ ok: true });
+	// Until H-03 turns the hold on, every room counts as started, as before D-39.
+	app.rooms.clearStarted(room.id);
+	expect(HOLD_UNTIL_STARTED).toBe(false);
+	expect(partyStarted(app as never)).toBe(true);
+	expect(partyStarted(app as never, true)).toBe(false);
+});
+
+test('One more song: endAfter is the first waiting turn, never the one on stage; nothing waiting is 409 stale', async () => {
+	const { app } = installApp();
+	const [maya] = line(app);
+	handlePlayerCommand({ cmd: 'play' }, hub(app));
+	expect(app.state.playback.currentEntryId).toBe('e-0');
+	const data = await ok<unknown>(await end(event(maya!.cookies, 'POST', ending, { when: 'after-next' })));
+	const endAfter = { turnId: 'e-1', by: { singerId: maya!.id }, at: iso(T0) };
+	expect(data).toEqual({ when: 'after-next', endAfter });
+	expect(endAfterView(app as never)).toEqual(endAfter);
+	expect(endedView(app as never)).toBeNull();
+	// Already ending after the next song: stale.
+	expect(await refusal(await end(event(maya!.cookies, 'POST', ending, { when: 'after-next' })))).toEqual([
+		409,
+		'stale'
+	]);
+
+	const { app: empty } = installApp();
+	const jo = joined(empty, 'Jo');
+	expect(await refusal(await end(event(jo.cookies, 'POST', ending, { when: 'after-next' })))).toEqual([409, 'stale']);
+});
+
+test('One more song: when its turn finishes the night ends by itself, named for who asked, and nothing else starts', async () => {
+	const { app, room } = installApp();
+	const [maya, theo] = line(app);
+	handlePlayerCommand({ cmd: 'play' }, hub(app));
+	await ok(await end(event(theo!.cookies, 'POST', ending, { when: 'after-next' })));
+	// Maya's song ends: Theo's (the last song) starts.
+	handleTelemetry({ entryId: 'e-0', positionSec: 200, ended: true }, hub(app));
+	expect(app.state.playback.currentEntryId).toBe('e-1');
+	expect(endedView(app as never)).toBeNull();
+	// Theo's ends: Ana's waits, and the night is ended by Theo.
+	handleTelemetry({ entryId: 'e-1', positionSec: 200, ended: true }, hub(app));
+	expect(app.state.playback.currentEntryId).toBeNull();
+	expect(endedView(app as never)).toEqual({
+		at: iso(T0),
+		undoUntil: iso(T0 + END_UNDO_MS),
+		by: { singerId: theo!.id }
+	});
+	expect(app.rooms.endAfter(room.id)).toBeNull();
+	expect(app.state.entries.find((e) => e.id === 'e-2')?.status).toBe('queued');
+	// Theo asked, so Maya (not the asker, no lock) may still take it back.
+	expect(await ok(await undo(event(maya!.cookies, 'DELETE', ending)))).toEqual({});
+});
+
+test('One more song: its turn removed moves it to the next; the line emptied ends the night at once', async () => {
+	const { app, room } = installApp();
+	const [maya] = line(app);
+	handlePlayerCommand({ cmd: 'play' }, hub(app));
+	await ok(await end(event(maya!.cookies, 'POST', ending, { when: 'after-next' })));
+	app.state.applyQueueOp({ op: 'line.remove', id: 'e-1' });
+	settleEndAfter(app as never);
+	expect(app.rooms.endAfter(room.id)?.turnId).toBe('e-2');
+	app.state.applyQueueOp({ op: 'line.remove', id: 'e-2' });
+	settleEndAfter(app as never);
+	expect(app.rooms.endAfter(room.id)).toBeNull();
+	expect(endedView(app as never)?.by).toEqual({ singerId: maya!.id });
+});
+
+test('DELETE: cancels a pending One more song and the night goes on; its maker or `night` only, else 403', async () => {
+	const { app, room } = installApp();
+	const [maya, theo] = line(app);
+	await ok(await end(event(maya!.cookies, 'POST', ending, { when: 'after-next' })));
+	app.rooms.takeHost(room.id, maya!.id, T0);
+	app.rooms.setHostLocks(room.id, ['night']);
+	expect(await refusal(await undo(event(theo!.cookies, 'DELETE', ending)))).toEqual([403, 'forbidden']);
+	expect(await refusal(await undo(event(maya!.cookies, 'DELETE', ending, { x: 1 })))).toEqual([400, 'bad_request']);
+	expect(await ok(await undo(event(maya!.cookies, 'DELETE', ending)))).toEqual({});
+	expect(app.rooms.endAfter(room.id)).toBeNull();
+	expect(endedView(app as never)).toBeNull();
+	// Nothing left to undo or cancel.
+	expect(await refusal(await undo(event(maya!.cookies, 'DELETE', ending)))).toEqual([410, 'undo_expired']);
+});
+
+test('POST /night/end refuses a body that is not { when?: now | after-next } with 400 and ends nothing', async () => {
+	const { app, room } = installApp();
+	const ana = joined(app, 'Ana');
+	for (const bad of [{ when: 'later' }, { when: 'now', x: 1 }, [], '"now"'])
+		expect(await refusal(await end(event(ana.cookies, 'POST', ending, bad))), JSON.stringify(bad)).toEqual([
+			400,
+			'bad_request'
+		]);
+	expect(app.rooms.endedAt(room.id)).toBeNull();
+	await ok(await end(event(ana.cookies, 'POST', ending, { when: 'now' })));
+});
+
+test('Start inside End the night’s window is 410 room_ended; the close clears started_at for the next party', async () => {
+	const { app, room, clock } = installApp();
+	const ana = joined(app, 'Ana');
+	await ok(await start(event(ana.cookies, 'POST', '/api/room/start')));
+	await ok(await end(event(ana.cookies, 'POST', ending)));
+	expect(await refusal(await start(event(ana.cookies, 'POST', '/api/room/start')))).toEqual([410, 'room_ended']);
+	clock.now = T0 + END_UNDO_MS;
+	settleNightEnd(app as never);
+	expect(app.rooms.startedAt(room.id)).toBeNull();
+});
+
+function sang(app: App, roomId: string, singerId: string, entryId: string, at: number) {
+	app.nights.record(
+		{
+			roomId,
+			singerId,
+			personId: null,
+			mediaId: 'm1',
+			entryId,
+			startedAt: at,
+			endedAt: at + 200_000,
+			end: 'finished',
+			keyShift: 0,
+			guideLevel: null
+		},
+		{ keyChanges: 0, cheerers: new Map() }
+	);
+}
+
+test('GET /api/room/ended: inside the window with undoUntil, then from the night record, after a restart too', async () => {
+	const { app, room, clock } = installApp();
+	const maya = joined(app, 'Maya Lee', 1);
+	const theo = joined(app, 'Theo', 2);
+	sang(app, room.id, theo.id, 'earlier', T0 - 600_000);
+	expect(await refusal(await ended(event(jar(), 'GET', '/api/room/ended')))).toEqual([404, 'not_found']);
+	await ok(await end(event(maya.cookies, 'POST', ending)));
+
+	const mine = await ok<EndedView>(await ended(event(maya.cookies, 'GET', '/api/room/ended')));
+	expect(mine).toMatchObject({ at: iso(T0), undoUntil: iso(T0 + END_UNDO_MS), byMe: true, byFirstName: 'Maya' });
+	const theirs = await ok<EndedView>(await ended(event(theo.cookies, 'GET', '/api/room/ended')));
+	expect(theirs).toMatchObject({ byMe: false, by: { singerId: maya.id }, kept: false });
+	expect(theirs.tonight).toHaveLength(1);
+
+	// The window passes and the night closes; a new process over the same database still answers.
+	clock.now = T0 + END_UNDO_MS + 1;
+	settleNightEnd(app as never);
+	const { app: after } = installApp(app.db);
+	(after as { now: () => number }).now = () => clock.now;
+	const cold = await ok<EndedView>(await ended(event(theo.cookies, 'GET', '/api/room/ended')));
+	expect(cold).toMatchObject({
+		at: iso(T0),
+		undoUntil: null,
+		by: { singerId: maya.id },
+		byMe: false,
+		byFirstName: 'Maya'
+	});
+	expect(cold.recap).toMatchObject({ songs: 1, singers: 1 });
+	expect(cold.tonight.map((t) => t.songId)).toEqual(['m1']);
+	expect(after.nights.lastClosed(room.id, 0)?.by).toEqual({ singerId: maya.id });
+
+	// Someone who joined after it ended was not in it; and 12 h on it is gone.
+	const late = after.singers.create('Jo', 4, clock.now, room.id);
+	expect(await refusal(await ended(event(jar(late.sessionToken), 'GET', '/api/room/ended')))).toEqual([
+		404,
+		'not_found'
+	]);
+	(after as { now: () => number }).now = () => T0 + ENDED_FOR_MS + 1;
+	expect(await refusal(await ended(event(theo.cookies, 'GET', '/api/room/ended')))).toEqual([404, 'not_found']);
+});

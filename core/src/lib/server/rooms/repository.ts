@@ -5,7 +5,7 @@ import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { hostAsks, hostInvites, rooms } from '../db/schema';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
-import { ROOM_CONTROLS, type HostState, type RoomControl } from '../../contract/roles';
+import { ROOM_CONTROLS, type HostState, type PersonRef, type RoomControl } from '../../contract/roles';
 import type { Phase } from '../../contract/state';
 
 // The join-code vocabulary lives in $lib/contract/room-code, so the phone's six-segment entry rejects exactly the characters this server rejects, with no second copy to drift.
@@ -339,8 +339,60 @@ export class RoomRepository {
 		return this.#db.select({ at: rooms.endedAt }).from(rooms).where(eq(rooms.id, id)).all()[0]?.at ?? null;
 	}
 
-	setEndedAt(id: string, at: number | null): void {
-		this.#db.update(rooms).set({ endedAt: at }).where(eq(rooms.id, id)).run();
+	/** D-23/D-39: the end and who ended it, or null with nobody. */
+	setEndedAt(id: string, at: number | null, by: PersonRef | null = null): void {
+		const who = at === null ? null : by;
+		this.#db
+			.update(rooms)
+			.set({ endedAt: at, endedBySingerId: who?.singerId ?? null, endedByPersonId: who?.personId ?? null })
+			.where(eq(rooms.id, id))
+			.run();
+	}
+
+	/** D-39: the ended row's `by`, kept with `ended_at`. */
+	endedBy(id: string): PersonRef | null {
+		const r = this.#db
+			.select({ s: rooms.endedBySingerId, p: rooms.endedByPersonId })
+			.from(rooms)
+			.where(eq(rooms.id, id))
+			.all()[0];
+		return r?.s ? { singerId: r.s, ...(r.p ? { personId: r.p } : {}) } : null;
+	}
+
+	/** D-39: when Start the party was pressed, or null. */
+	startedAt(id: string): number | null {
+		return this.#db.select({ at: rooms.startedAt }).from(rooms).where(eq(rooms.id, id)).all()[0]?.at ?? null;
+	}
+
+	/** Sets `started_at` once; false when it was set already (two Starts at once: the second is stale). The read and
+	 *  the write are one synchronous step on bun:sqlite, as `settleInvite`'s are. */
+	start(id: string, at: number): boolean {
+		if (this.startedAt(id) !== null) return false;
+		this.#db.update(rooms).set({ startedAt: at }).where(eq(rooms.id, id)).run();
+		return true;
+	}
+
+	/** The close: the next night starts with Start the party again. */
+	clearStarted(id: string): void {
+		this.#db.update(rooms).set({ startedAt: null }).where(eq(rooms.id, id)).run();
+	}
+
+	/** D-39 "One more song, then end": the turn, who asked (a singer) and when; null when none. */
+	endAfter(id: string): { turnId: string; bySingerId: string; at: number } | null {
+		const r = this.#db
+			.select({ t: rooms.endAfterTurnId, by: rooms.endAfterBySingerId, at: rooms.endAfterAt })
+			.from(rooms)
+			.where(eq(rooms.id, id))
+			.all()[0];
+		return r?.t && r.by && r.at !== null ? { turnId: r.t, bySingerId: r.by, at: r.at } : null;
+	}
+
+	setEndAfter(id: string, v: { turnId: string; bySingerId: string; at: number } | null): void {
+		this.#db
+			.update(rooms)
+			.set({ endAfterTurnId: v?.turnId ?? null, endAfterBySingerId: v?.bySingerId ?? null, endAfterAt: v?.at ?? null })
+			.where(eq(rooms.id, id))
+			.run();
 	}
 }
 

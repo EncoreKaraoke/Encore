@@ -78,6 +78,7 @@ import { RoomChecks } from './checks/service';
 import { SavedWorkers } from './jobs/saved-workers';
 import { liveConfigFor } from './jobs/model-settings';
 import { dailyNightSweep, recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
+import { onStaged, partyStarted, settleEndAfter, stageHeld } from './nights/night-end';
 import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
 import { SurpriseHolds } from './realtime/surprise';
 import { createPhases, minutesIn, phaseZone, roomPhoneZone, type PhaseStep, type Phases } from './realtime/phases';
@@ -705,9 +706,12 @@ export function getApp(): EncoreApp {
 				mediaById,
 				listSingers: () => app.singers.listPublic(app.activeRoomId),
 				getSettings: () => app.settings.getEffective(app.activeRoomId),
-				onNowPlaying: (e) => app.plays.onNowPlaying(e),
+				onNowPlaying: (e) => {
+					app.plays.onNowPlaying(e);
+					onStaged(app, e?.id ?? null);
+				},
 				onSang: (singerId) => app.singers.markSang(singerId, app.now()),
-				stageHeld: () => app.rooms.endedAt(app.activeRoomId) !== null
+				stageHeld: () => stageHeld(app)
 			});
 		},
 		// The maker verdict moved (a worker joined, or the last one has been gone the grace): every screen re-reads it,
@@ -979,14 +983,18 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		listOnline: perFrame.listOnline,
 		listAway: perFrame.listAway,
 		tvConnected: perFrame.tvConnected,
-		// End the night's row (D-23): held from the end until its Undo or its close clears it.
-		stageHeld: () => app.rooms.endedAt(app.activeRoomId) !== null,
+		// Held before Start the party (D-39), from End the night until its Undo or close (D-23), and after One more song.
+		stageHeld: () => stageHeld(app),
+		partyStarted: () => partyStarted(app),
 		showsStart: (ids) => app.showsStart?.(ids) ?? false,
 		getSettings: () => app.settings.getEffective(app.activeRoomId),
 		canMake: () => app.workerHub.canMake(),
 		canFetch: () => app.workerHub.canFetch(),
 		upForGrabs: () => app.upForGrabs?.(),
-		onNowPlaying: (e) => app.plays.onNowPlaying(e),
+		onNowPlaying: (e) => {
+			app.plays.onNowPlaying(e);
+			onStaged(app, e?.id ?? null);
+		},
 		onSang: (singerId) => app.singers.markSang(singerId, app.now()),
 		recordAdd: (mediaId) => app.popularity.recordAdd(mediaId, app.now()),
 		// Stops the process, settles the media back to un-processed, tells the room. No-ops when a shared process is still needed by another entry.
@@ -1010,7 +1018,11 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 				dispatch: () => app.workerHub.dispatch()
 			}),
 		onKeyChanged: (entryId) => app.nights.keyChanged(entryId),
-		onTurnEnded: (entry, end, endedWith) => recordTurn(app, entry, end, endedWith),
+		onTurnEnded: (entry, end, endedWith) => {
+			recordTurn(app, entry, end, endedWith);
+			// D-39: One more song's turn just ended, so the night ends now.
+			settleEndAfter(app);
+		},
 		isDeleting: (mediaId) => app.pendingDeletes.has(mediaId),
 		bannedShame: (mediaId) => {
 			const m = app.mediaById.get(mediaId);

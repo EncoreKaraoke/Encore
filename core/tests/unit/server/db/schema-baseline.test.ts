@@ -153,6 +153,18 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 	},
 	// ENC-API-066: End the night's 1-minute Undo window.
 	{ d: 'D-23', columns: { 'rooms.ended_at': 'integer, null, -' } },
+	{
+		d: 'D-39',
+		columns: {
+			'rooms.ended_by_singer_id': 'text, null, -',
+			'rooms.ended_by_person_id': 'text, null, -',
+			'rooms.end_after_turn_id': 'text, null, -',
+			'rooms.end_after_by_singer_id': 'text, null, -',
+			'rooms.end_after_at': 'integer, null, -',
+			'nights.ended_by_singer_id': 'text, null, -',
+			'nights.ended_by_person_id': 'text, null, -'
+		}
+	},
 	// ENC-API-082: the English bundle an align attempt was sent, then ran.
 	{ d: 'D-15 B5', columns: { 'job_attempts.aligner': 'text, null, -' } },
 	{
@@ -382,7 +394,7 @@ test('a db:reset database has exactly the tables and columns of the baseline, wi
 	}
 });
 
-test("D-35's nights_place_idx (room_id, ended_at) is the baseline's one index on those columns", () => {
+test("D-35's nights_place_idx (room_id, ended_at) is one index on those columns; D-39 adds nights_ended_idx", () => {
 	const dir = tempDir();
 	expect(dbReset(dir).status).toBe(0);
 	const sqlite = new Database(join(dir, 'encore.sqlite'), { readonly: true });
@@ -395,7 +407,10 @@ test("D-35's nights_place_idx (room_id, ended_at) is the baseline's one index on
 	]);
 	sqlite.close();
 	// 03 D-35: "drop it if nights_room_idx already covers it", so one index, never two on the same columns.
-	expect(cols).toEqual([['nights_room_idx', ['room_id', 'ended_at']]]);
+	expect(cols.sort()).toEqual([
+		['nights_ended_idx', ['ended_at']],
+		['nights_room_idx', ['room_id', 'ended_at']]
+	]);
 });
 
 test("D-46's account_merges_person_idx is on (person_id, status)", () => {

@@ -42,7 +42,14 @@ export const rooms = sqliteTable(
 		// D-13/D-39: when Start the party was pressed; null = not started. Written by D-39 (ENC-API-139).
 		startedAt: integer('started_at'),
 		// D-23 End the night: when it was ended, set only while its 1-minute Undo is open; the close clears it.
-		endedAt: integer('ended_at')
+		endedAt: integer('ended_at'),
+		// D-39: who ended it (`RoomView.ended.by`), kept with `ended_at` so a restart inside the window still names them.
+		endedBySingerId: text('ended_by_singer_id'),
+		endedByPersonId: text('ended_by_person_id'),
+		// D-39 "One more song, then end": the turn the night ends after, who asked and when.
+		endAfterTurnId: text('end_after_turn_id'),
+		endAfterBySingerId: text('end_after_by_singer_id'),
+		endAfterAt: integer('end_after_at')
 	},
 	(t) => ({ codeIdx: uniqueIndex('rooms_code_idx').on(t.code) })
 );
@@ -575,10 +582,16 @@ export const nights = sqliteTable(
 		// D-35: the room's name as it was that night, so a renamed or deleted room never rewrites history.
 		place: text('place'),
 		// D-23 (#2486): when End the night closed it, so a restart still knows the next turn starts a new night.
-		closedAt: integer('closed_at')
+		closedAt: integer('closed_at'),
+		// D-39: who ended it, for a cold /ended's `byMe` and `byFirstName`.
+		endedBySingerId: text('ended_by_singer_id'),
+		endedByPersonId: text('ended_by_person_id')
 	},
 	// D-35's `nights_place_idx (room_id, ended_at)` is this index already, so it is not made twice (03 D-35).
-	(t) => ({ byRoom: index('nights_room_idx').on(t.roomId, t.endedAt) })
+	(t) => ({
+		byRoom: index('nights_room_idx').on(t.roomId, t.endedAt),
+		byEnded: index('nights_ended_idx').on(t.endedAt)
+	})
 );
 
 // One finished, skipped or failed turn, for that singer's own recap. `cheers` counts people (D-06): the rows of

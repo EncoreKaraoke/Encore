@@ -20,6 +20,7 @@ import type { DB } from '../db/index';
 import { nightDiscards, nightOptOuts, nights, performanceCheers, performances } from '../db/schema';
 import { ulid } from '../../contract';
 import { TONIGHT_NIGHT_ID } from '../../contract/nights';
+import type { PersonRef } from '../../contract/roles';
 
 /** A room's night ends after this long with no turn; the next turn starts a new one. */
 export const NIGHT_GAP_MS = 6 * 3_600_000;
@@ -127,6 +128,8 @@ export class NightLog {
 	/** Per room, when End the night closed its night (D-23): a turn that starts after it begins the next night. Read
 	 *  back from `nights.closed_at` at start (#2486), so a restart inside NIGHT_GAP_MS still knows. */
 	#closedAt = new Map<string, number>();
+	/** Per room, who ended that close (D-39), for a night whose first row is written after it. */
+	#closedBy = new Map<string, PersonRef | null>();
 	/** Tonight's turns of people who opted out, so the recap counts them (OD-12). In memory only, never written:
 	 *  a restart forgets them, which under-counts rather than keeps what they asked not to be kept. */
 	#unkept: RecapTurn[] = [];
@@ -159,6 +162,7 @@ export class NightLog {
 			.groupBy(nights.roomId)
 			.all())
 			this.#closedAt.set(r.roomId, Number(r.at));
+		for (const [roomId, at] of this.#closedAt) this.#closedBy.set(roomId, this.lastClosed(roomId, at)?.by ?? null);
 	}
 
 	/** At boot (#2481): drop what a Delete history or Keep off asked for, for each night that ended while we were down. */
@@ -239,6 +243,8 @@ export class NightLog {
 				// The night's very first song, stopped by End the night: the close came before this row existed, so it is
 				// stored here, or a restart would forget it (#2486).
 				const closed = this.#closedAt.get(turn.roomId);
+				const closes = closed !== undefined && turn.startedAt < closed;
+				const by = closes ? this.#closedBy.get(turn.roomId) : null;
 				tx.insert(nights)
 					.values({
 						id: nightId,
@@ -247,7 +253,9 @@ export class NightLog {
 						endedAt: turn.endedAt,
 						cheersUnit: 'people',
 						place: turn.place ?? null,
-						closedAt: closed !== undefined && turn.startedAt < closed ? closed : null
+						closedAt: closes ? closed : null,
+						endedBySingerId: by?.singerId ?? null,
+						endedByPersonId: by?.personId ?? null
 					})
 					.run();
 			}
@@ -646,20 +654,46 @@ export class NightLog {
 		return at - last.endedAt < NIGHT_GAP_MS;
 	}
 
-	/** D-23: End the night closes the room's night at `at` (`nights.ended_at`); the next turn starts a new one. */
-	close(roomId: string, at: number): void {
+	/** D-23: End the night closes the room's night at `at` (`nights.ended_at`); the next turn starts a new one. `by`
+	 *  is who ended it (D-39, `nights.ended_by_*`). */
+	close(roomId: string, at: number, by: PersonRef | null = null): void {
 		this.#version++;
 		this.#closedAt.set(roomId, at);
+		this.#closedBy.set(roomId, by);
 		this.#next.delete(roomId);
 		const id = this.currentNight(roomId, at - 1);
 		if (id)
 			this.#db
 				.update(nights)
-				.set({ endedAt: sql`max(${nights.endedAt}, ${at})`, closedAt: at })
+				.set({
+					endedAt: sql`max(${nights.endedAt}, ${at})`,
+					closedAt: at,
+					endedBySingerId: by?.singerId ?? null,
+					endedByPersonId: by?.personId ?? null
+				})
 				.where(eq(nights.id, id))
 				.run();
 		// What Delete history or Keep off kept only for tonight goes now (D-35).
 		this.#settle(at);
+	}
+
+	/** D-39 cold /ended: the room's latest night End the night closed at or after `since`, with who ended it. */
+	lastClosed(
+		roomId: string,
+		since: number
+	): { id: string; startedAt: number; closedAt: number; by: PersonRef | null } | null {
+		const r = this.#db
+			.select()
+			.from(nights)
+			.where(and(eq(nights.roomId, roomId), gte(nights.closedAt, since)))
+			.orderBy(desc(nights.closedAt))
+			.limit(1)
+			.all()[0];
+		if (!r || r.closedAt === null) return null;
+		const by = r.endedBySingerId
+			? { singerId: r.endedBySingerId, ...(r.endedByPersonId ? { personId: r.endedByPersonId } : {}) }
+			: null;
+		return { id: r.id, startedAt: r.startedAt, closedAt: r.closedAt, by };
 	}
 
 	/** When End the night last closed this room's night (D-23), or null. */

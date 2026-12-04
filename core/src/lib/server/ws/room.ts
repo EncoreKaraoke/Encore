@@ -49,7 +49,7 @@ import { hostLocksOpen, hostNow } from '../rooms/room-gate';
 import { inviteViews } from '../rooms/handover';
 import { boxWarnings, forGuest } from '../checks/build';
 import { recapNow } from '../nights/recap';
-import { endedView, resumeNightEnd } from '../nights/night-end';
+import { endAfterView, endedView, partyStarted, resumeNightEnd, settleEndAfter } from '../nights/night-end';
 import { CHECKS_EVERY_MS } from '../checks/service';
 import type { SocketData, Ws } from './socket-data';
 import type { TvChannel } from './tv';
@@ -157,7 +157,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			checks: forGuest(app.checks.list()),
 			boxWarnings: boxWarnings(app.checks.list()),
 			ended: endedView(app),
-			account: (id) => accountOf(app, id)
+			account: (id) => accountOf(app, id),
+			started: partyStarted(app),
+			endAfter: endAfterView(app)
 		});
 	}
 
@@ -240,7 +242,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	function playbackCmd(ws: Ws, opId: string, op: PlaybackOp, deps: HubDeps): void {
 		if (deps.hasOp?.(opId)) return void send(ws, { t: 'ack', opId, rev: ring.rev });
 		const result = playback.run(op, deps);
-		if (!result.ok) return void send(ws, { t: 'reject', opId, code: result.code });
+		if (!result.ok)
+			return void send(ws, {
+				t: 'reject',
+				opId,
+				code: result.code,
+				...(result.detail ? { detail: result.detail } : {})
+			});
 		deps.seenOp?.(opId);
 		const by = app.singers.byId(ws.data.singerId!);
 		if (result.notice && by) {
@@ -366,6 +374,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** Every room event, as one logged rev: each socket gets the deltas from the room it last had, coalesced, with
 	 *  the event riding along for the old stores. */
 	function broadcast(e: ServerEvent | null): void {
+		// D-39: One more song's turn sung or gone moves the night on before anyone is told the line changed.
+		settleEndAfter(app);
 		const topic = broadcastTopicFor(app.activeRoomId);
 		const secret = hiddenFrom(state.entries, undefined).length > 0 || app.surpriseHolds.live(app.now()).size > 0;
 		const sync = syncNow();
