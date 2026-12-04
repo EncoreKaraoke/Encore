@@ -616,6 +616,48 @@ export const en = {
 			beingHost: 'being the host'
 		},
 		badge: 'HOST',
+		// C-23 Host controls. A plate whose start is bold is its lead and the rest.
+		ctl: {
+			title: 'Host controls',
+			youAre: (time: string) => ({ lead: "You're the host.", text: ` Since ${time}.` }),
+			nLocked: (n: number, total: number) =>
+				` ${n} of ${total} room controls locked: only you can change ${n === 1 ? 'it' : 'them'}.`,
+			nothingLocked: ' Nothing is locked: everyone can change everything.',
+			pending: (name: string) => ({
+				lead: `Waiting for ${name} to accept.`,
+				text: ' The invite expires in 2 min. You stay the host until they say yes.'
+			}),
+			groupHost: 'Host',
+			handLabel: 'Hand over host',
+			handHint: 'They get an invite to accept or decline',
+			handWaiting: 'An invite is waiting for an answer',
+			stopLabel: 'Stop being host',
+			stopHint: 'Every lock lifts and room controls open to everyone',
+			groupLocks: 'Lock room controls',
+			allLabel: 'Lock everything',
+			allHint: 'Every room control below, in one go',
+			byAll: 'Locked by Lock everything',
+			locksNote: (me: string) =>
+				`Guests still see a locked control, with a lock and “Ask ${me}”. It's a friendly “please don't touch”, not a password.`,
+			groupLine: 'The line',
+			lineLabel: 'The line',
+			lineHint: 'Move, play next or remove songs',
+			waiting: (n: number) => `${n} waiting`,
+			announceLocked: (label: string) => `Locked ${label}`,
+			announceUnlocked: (label: string) => `Unlocked ${label}`,
+			nobody: {
+				lead: 'Nobody is the host.',
+				text: ' Everyone can change every room control. Take host to lock some of them.'
+			},
+			otherBody: (host: string) => `Only the host sees these switches. ${host} can hand host to you.`
+		},
+		// C-23's Hand over host sheet
+		hand: {
+			title: 'Hand over host',
+			sub: 'Your locks stay as they are',
+			body: 'They get an invite on their phone. Nothing changes until they accept, and it expires after 2 min.',
+			here: 'here'
+		},
 		control: {
 			skip: { label: 'Skip', hint: "Skip anyone's song" },
 			playback: { label: 'Pause and restart', hint: "The song that's playing" },
@@ -980,7 +1022,16 @@ export const en = {
 			youAreNow: (name: string) => `You're the host now. ${name}'s locks stayed; change them on Host controls.`,
 			controls: 'Host controls',
 			toldNo: (name: string) => `Told ${name}: no thanks. ${name} is still the host.`,
-			inviteExpired: (name: string) => `${name}'s host invite expired.`
+			inviteExpired: (name: string) => `${name}'s host invite expired.`,
+			// C-23
+			allOn: (me: string) => `Everything is locked. Guests see a lock and “Ask ${me}”.`,
+			allOff: 'Lock everything is off. Your single locks are back as they were.',
+			inviteSent: (name: string) => `Invite sent to ${name}. You're the host until they accept.`,
+			inviteCancelled: (name: string) => `Invite to ${name} cancelled.`,
+			accepted: (name: string) => `${name} accepted and is the host now. Your locks stayed.`,
+			declined: (name: string) => `${name} said no thanks. You're still the host.`,
+			askElse: 'Ask someone else',
+			stopped: "You're not the host any more. Room controls are open to everyone."
 		},
 		check: {
 			ready: (name: string) => `${name}: ready`,

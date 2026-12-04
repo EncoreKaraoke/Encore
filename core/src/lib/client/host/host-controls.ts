@@ -1,0 +1,59 @@
+// C-23 Host controls: the nine switches in their order, what a switch sends, and the page's writes (D-02, D-40) as
+// outcomes the page acts on. The switches are optimistic (C-SET-01); hand over and stop are not. Nothing is queued
+// offline. See docs/FRONTEND.md#c-23-host-controls.
+import { api, type ApiResult } from '$lib/party/api';
+import {
+	ROOM_CONTROLS,
+	type HostInvite,
+	type HostRestore,
+	type HostState,
+	type RoomControl
+} from '$lib/contract/roles';
+
+/** C-23 §3: the switches as the page lists them (03's `ROOM_CONTROLS` is in another order). */
+export const LOCK_ORDER = [
+	'skip',
+	'playback',
+	'line',
+	'settings',
+	'phases',
+	'crates',
+	'screens',
+	'people',
+	'night'
+] as const satisfies readonly RoomControl[];
+
+/** The single locks with `c` turned on or off, in 03's order; Lock everything keeps them underneath (D-40). */
+export function withLock(locks: readonly RoomControl[], c: RoomControl, on: boolean): RoomControl[] {
+	return ROOM_CONTROLS.filter((x) => (x === c ? on : locks.includes(x)));
+}
+
+type Send = <T>(path: string, body?: unknown) => Promise<ApiResult<T>>;
+
+/** Every tap sends the whole state; the PUT is idempotent, so the last answer wins (C-23 §11). Throws on a refusal,
+ *  so the row rolls back and says Couldn't save. */
+export async function putLocks(locks: RoomControl[], all: boolean, put: Send = api.put): Promise<HostState> {
+	const res = await put<{ host: HostState }>('/api/room/host/locks', { locks, all });
+	if (!res.ok) throw res;
+	return res.data.host;
+}
+
+/** Hand over to one person here; the server replaces an older invite (D-02). */
+export async function handOver(to: string, post: Send = api.post): Promise<HostInvite | null> {
+	const res = await post<{ invite: HostInvite }>('/api/room/host/handover', { to });
+	return res.ok ? res.data.invite : null;
+}
+
+export async function cancelInvite(id: string, del: Send = api.delete): Promise<boolean> {
+	return (await del(`/api/room/host/handover/${encodeURIComponent(id)}`)).ok;
+}
+
+/** Stop being host. Its toast's Undo sends back what it was, inside 5 s (`410 undo_expired` after, D-40). */
+export async function stopHost(host: HostState, del: Send = api.delete): Promise<HostRestore | null> {
+	const res = await del('/api/room/host');
+	return res.ok ? { locks: host.locks, all: host.all, since: host.since } : null;
+}
+
+export async function restoreHost(restore: HostRestore, post: Send = api.post): Promise<boolean> {
+	return (await post('/api/room/host', { restore })).ok;
+}

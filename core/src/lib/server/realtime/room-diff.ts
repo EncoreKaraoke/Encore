@@ -53,13 +53,19 @@ export function diffSnapshots(prev: RoomSnapshot, next: RoomSnapshot): Delta[] {
 	return d;
 }
 
-/** The top-level fields that differ, or null. The builder keeps one key set, so nothing is ever dropped. */
+/** The top-level fields that differ, or null. A field that went away (`MeView.hostInvite` once the invite is settled)
+ *  goes as null: JSON carries no undefined, and a patch that left it out would keep the old value on the phone. */
 function changed<T extends object>(prev: T, next: T): Partial<T> | null {
 	const out: Partial<T> = {};
 	let any = false;
 	for (const k of Object.keys(next) as (keyof T)[])
 		if (!same(prev[k], next[k])) {
 			out[k] = next[k];
+			any = true;
+		}
+	for (const k of Object.keys(prev) as (keyof T)[])
+		if (!(k in next) && prev[k] != null) {
+			out[k] = null as T[keyof T];
 			any = true;
 		}
 	return any ? out : null;

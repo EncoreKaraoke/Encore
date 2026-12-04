@@ -192,4 +192,19 @@ describe('applying the deltas to the previous snapshot equals the next snapshot 
 		const b = buildRoomSnapshot(syncOf({ ...w, playback: pb, seq: 0 }), { ...pb, positionSec: 42 }, facts('s0', 9000));
 		expect(diffSnapshots(a, b)).toEqual([]);
 	});
+
+	test('#2066: a field that goes away (the invitee’s hostInvite, cancelled) reaches the phone as null', () => {
+		const w = { media: MEDIA, entries: [] as QueueEntry[], here: ['s0'], away: [] };
+		const base = buildRoomSnapshot(syncOf({ ...w, playback: IDLE, seq: 0 }), IDLE, facts('s0', 0));
+		const invite = { id: 'i1', from: { singerId: 's1' }, expiresAt: '2026-12-05T22:40:00.000Z' };
+		const asked = { ...base, me: { ...base.me!, hostInvite: invite } };
+		const store = new PartyStore();
+		store.applySnapshot(asked);
+		expect(store.me?.hostInvite).toEqual(invite);
+		const d = diffSnapshots(asked, base);
+		// The wire's `Partial<MeView>` has no null for an optional field; null is how its removal travels.
+		expect(d as unknown[]).toEqual([{ type: 'me.patch', patch: { hostInvite: null } }]);
+		store.applyDeltas(JSON.parse(JSON.stringify(d)));
+		expect(store.me?.hostInvite ?? null).toBeNull();
+	});
 });

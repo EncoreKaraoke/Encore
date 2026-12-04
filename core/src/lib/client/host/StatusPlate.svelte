@@ -1,0 +1,65 @@
+<!-- C17 status plate (02 §7, C-23 §3, §5): an ok plate (solid edge), a warn plate (dashed), or a quiet hint (dashed,
+  no fill), with an icon, a bold lead and the rest of the line, and an optional action. -->
+<script lang="ts">
+	import type { Component, Snippet } from 'svelte';
+
+	interface Props {
+		tone: 'ok' | 'warn' | 'hint';
+		icon: Component;
+		lead: string;
+		text: string;
+		action?: Snippet;
+		[attr: string]: unknown;
+	}
+	let { tone, icon: Icon, lead, text, action, ...rest }: Props = $props();
+</script>
+
+<div class="plate" data-tone={tone} {...rest}>
+	<Icon aria-hidden="true" />
+	<p><b>{lead}</b>{text}</p>
+	{#if action}{@render action()}{/if}
+</div>
+
+<style>
+	.plate {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: var(--enc-space-sm);
+		padding: var(--enc-space-md);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-status-ok-plate);
+		border: var(--enc-border-line) solid var(--enc-color-status-ok-fg);
+	}
+	.plate[data-tone='warn'] {
+		background: var(--enc-color-status-warn-plate);
+		border-style: dashed;
+		border-color: var(--enc-color-status-warn-fg);
+	}
+	.plate > :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-status-ok-fg);
+	}
+	.plate[data-tone='warn'] > :global(svg) {
+		color: var(--enc-color-status-warn-fg);
+	}
+	.plate[data-tone='hint'] {
+		background: transparent;
+		border-style: dashed;
+		border-color: var(--enc-color-border-subtle);
+	}
+	.plate[data-tone='hint'] > :global(svg) {
+		color: var(--enc-color-text-secondary);
+	}
+	p {
+		flex: 1;
+		min-width: 0;
+		margin: 0;
+		color: var(--enc-color-text-secondary);
+	}
+	b {
+		color: var(--enc-color-text-primary);
+	}
+</style>
