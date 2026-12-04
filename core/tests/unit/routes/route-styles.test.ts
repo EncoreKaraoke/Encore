@@ -30,7 +30,8 @@ test('each page gets phone.css, tv.css or screens.css from its surface layout', 
 	expect(pages.length).toBeGreaterThan(10);
 	for (const page of pages) {
 		const rel = relative(routes, page);
-		const want = rel.startsWith('(phone)') ? 'phone' : rel.startsWith('tv/') ? 'tv' : 'screens';
+		// (client) and (moment) are the redesigned phone (ENC-SHELL-001).
+		const want = /^\((phone|client|moment)\)/.test(rel) ? 'phone' : rel.startsWith('tv/') ? 'tv' : 'screens';
 		expect(styledBy(page), relative(routes, page)).toBe(want);
 	}
 });

@@ -204,7 +204,10 @@ export const surfaceRules = [
 		ignores: NOT_SERVER,
 		rules: { 'no-restricted-imports': ['error', TV_IMPORTS] }
 	},
-	{ files: ['src/lib/client/**'], rules: { 'no-restricted-imports': ['error', CLIENT_IMPORTS] } },
+	{
+		files: ['src/lib/client/**', 'src/routes/(client)/**', 'src/routes/(moment)/**'],
+		rules: { 'no-restricted-imports': ['error', CLIENT_IMPORTS] }
+	},
 	{ files: ['src/lib/admin/**'], rules: { 'no-restricted-imports': ['error', ADMIN_IMPORTS] } },
 	{ files: ['src/lib/party/**'], rules: { 'no-restricted-imports': ['error', PARTY_IMPORTS] } },
 	{

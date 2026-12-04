@@ -144,9 +144,10 @@ const RUNTIME_ENV = ['TZ'];
 // `const { X, Y } = process.env`. Worker: every quoted NAME in host/config.py (the one place it parses the env),
 // `os.environ.get("X")` / `os.environ["X"]` / `os.getenv("X")` anywhere, and any quoted `ENCORE_*` key.
 // shortcut: a key built at runtime (env[name] outside dirFromEnv) or an env bag renamed before it is read is
-// invisible to both; widen the regex when such a read lands.
+// invisible to both; widen the regex when such a read lands. `import.meta.env.DEV` is Vite's build-time flag, not the
+// container's environment, so it is not a read.
 const CORE_READ =
-	/\benv\??\.([A-Z][A-Z0-9_]+)|\benv(?:\?\.)?\[\s*['"`]([A-Z][A-Z0-9_]+)|dirFromEnv\(\s*['"`]([A-Z][A-Z0-9_]+)|\{([^}]*)\}\s*=\s*(?:process\.)?env\b/g;
+	/(?<!meta\.)\benv\??\.([A-Z][A-Z0-9_]+)|\benv(?:\?\.)?\[\s*['"`]([A-Z][A-Z0-9_]+)|dirFromEnv\(\s*['"`]([A-Z][A-Z0-9_]+)|\{([^}]*)\}\s*=\s*(?:process\.)?env\b/g;
 const WORKER_CONFIG_READ = /["']([A-Z][A-Z0-9_]+)["']/g;
 const WORKER_READ = /os\.(?:environ\.get\(|environ\[|getenv\()\s*["']([A-Z][A-Z0-9_]+)|["'](ENCORE_[A-Z0-9_]+)["']/g;
 
