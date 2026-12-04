@@ -6,8 +6,8 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { PeopleRepository, DEVICE_COOKIE } from '$lib/server/people/repository';
 import { NightLog } from '$lib/server/nights/repository';
-import { SavedSongs } from '$lib/server/songs/repository';
-import type { Media } from '$lib/contract';
+import { Playlists } from '$lib/server/playlists/repository';
+import { createSigner } from '$lib/server/signed-token';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
@@ -38,7 +38,8 @@ function installApp() {
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
 		nights: new NightLog(db),
-		savedSongs: new SavedSongs(db),
+		playlists: new Playlists(db),
+		signer: createSigner(),
 		hostKey: new HostKey(db, KEY),
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
@@ -177,18 +178,17 @@ test("Reset phones deletes the person's recorded nights, tonight's included, and
 	const theosOwner = { singerId: night.id, personId: theo.person.id };
 	const bosOwner = { singerId: bo.id, personId: null };
 	expect(app.nights.nightsFor(theosOwner).length).toBeGreaterThan(0);
-	// Saved songs go with the person too.
-	const song = { source: 'youtube', sourceRef: 'r1', title: 'Song', artist: null } as unknown as Media;
-	app.savedSongs.save(theosOwner, song, T0);
-	app.savedSongs.save(bosOwner, song, T0);
+	// Playlists go with the person too.
+	app.playlists.create(theosOwner, 'Mine', T0);
+	app.playlists.create(bosOwner, 'Bo', T0);
 
 	const host = await hostJar();
 	expect((await reset(event(RESET, host, { personId: theo.person.id }))).status).toBe(200);
 	expect(app.nights.nightsFor(theosOwner)).toEqual([]);
 	expect(app.nights.nightsFor({ singerId: past.id, personId: null })).toEqual([]);
 	expect(app.nights.nightsFor(bosOwner)).toHaveLength(1);
-	expect(app.savedSongs.listFor(theosOwner)).toEqual([]);
-	expect(app.savedSongs.listFor(bosOwner)).toHaveLength(1);
+	expect(app.playlists.listFor(theosOwner)).toEqual([]);
+	expect(app.playlists.listFor(bosOwner)).toHaveLength(1);
 });
 
 test('Reset phones refuses a guest, the kept person themselves, the TV and a caller with no key', async () => {

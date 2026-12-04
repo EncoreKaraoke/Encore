@@ -496,23 +496,36 @@ export const nightOptOuts = sqliteTable('night_opt_outs', {
 	createdAt: integer('created_at').notNull()
 });
 
-// A song someone saved to sing later, keyed on its origin so it outlives a library delete. See docs/SERVER.md#your-songs.
-export const savedSongs = sqliteTable(
-	'saved_songs',
+// Playlists (03 D-08): a guest's are their singer row's for the night; Keep me moves them to the person. See
+// docs/SERVER.md#playlists.
+export const playlists = sqliteTable(
+	'playlists',
 	{
 		id: text('id').primaryKey(),
-		// A guest's saves are their singer row's; Keep me moves them to the person.
 		ownerKind: text('owner_kind', { enum: ['singer', 'person'] }).notNull(),
 		ownerId: text('owner_id').notNull(),
-		source: text('source', { enum: ['youtube', 'local', 'spotify'] }).notNull(),
-		sourceRef: text('source_ref').notNull(),
-		// A snapshot, so the row still reads after the song leaves the library.
+		name: text('name').notNull(),
+		createdAt: integer('created_at').notNull(),
+		updatedAt: integer('updated_at').notNull()
+	},
+	(t) => ({ byOwner: index('playlists_owner_idx').on(t.ownerKind, t.ownerId) })
+);
+
+// Keyed on the song's origin, with a title/artist snapshot, so an item outlives a library delete (DL-E-08).
+export const playlistItems = sqliteTable(
+	'playlist_items',
+	{
+		id: text('id').primaryKey(),
+		playlistId: text('playlist_id').notNull(),
+		mediaRefSource: text('media_ref_source', { enum: ['youtube', 'local', 'spotify'] }).notNull(),
+		mediaRef: text('media_ref').notNull(),
 		title: text('title').notNull(),
 		artist: text('artist'),
-		savedAt: integer('saved_at').notNull()
+		position: integer('position').notNull(),
+		addedAt: integer('added_at').notNull()
 	},
 	(t) => ({
-		uniq: uniqueIndex('saved_songs_owner_song_idx').on(t.ownerKind, t.ownerId, t.source, t.sourceRef)
+		uniq: uniqueIndex('playlist_items_song_idx').on(t.playlistId, t.mediaRefSource, t.mediaRef)
 	})
 );
 

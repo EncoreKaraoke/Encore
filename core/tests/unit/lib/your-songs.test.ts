@@ -16,9 +16,24 @@ afterEach(() => {
 	globalThis.fetch = realFetch;
 	forgetYourSongs();
 });
-const answer = (songs: YourSongs) => {
-	globalThis.fetch = (async () => new Response(JSON.stringify(songs))) as unknown as typeof fetch;
+// The list is rebuilt from the nights routes (DL-BLD-53): `/api/me/nights` names the nights, each gives its turns.
+const turn = {
+	mediaId: 'm1',
+	title: "Alice's song",
+	artist: null,
+	endedAt: 1,
+	end: 'finished',
+	keyShift: -2,
+	guideLevel: null
 };
+const ALICE_NIGHTS = { nights: [{ id: 'n1' }] };
+const json = (v: unknown) => new Response(JSON.stringify(v));
+/** `nights` answers the list (a Response, or a promise the test resolves); n1 is three of Alice's turns. */
+const serve = (nights: Response | Promise<Response>) => {
+	globalThis.fetch = (async (url: string) =>
+		url === '/api/me/nights' ? nights : json({ turns: [turn, turn, turn] })) as unknown as typeof fetch;
+};
+const answer = () => serve(json(ALICE_NIGHTS));
 const alices: YourSongs = {
 	songs: [
 		{
@@ -37,7 +52,7 @@ const alices: YourSongs = {
 };
 
 test("Alice, then Leave, then Bob on the same phone: Bob's cache holds nothing of Alice's", async () => {
-	answer(alices);
+	answer();
 	expect(await loadYourSongs('alice')).toEqual(alices);
 	expect(cachedYourSongs('alice')).toEqual(alices);
 	// Another singer never reads it, left or not.
@@ -58,22 +73,25 @@ test('no singer, no request', async () => {
 
 test('an answer that lands after a Leave, or after a later load for someone else, is not kept', async () => {
 	let land = (_: Response) => {};
-	globalThis.fetch = (() => new Promise<Response>((r) => (land = r))) as unknown as typeof fetch;
+	const pending = () => serve(new Promise<Response>((r) => (land = r)));
+	pending();
 	const late = loadYourSongs('alice');
 	forgetYourSongs();
-	land(new Response(JSON.stringify(alices)));
+	land(json(ALICE_NIGHTS));
 	await late;
 	expect(cachedYourSongs('alice')).toBeNull();
 
+	pending();
 	const alicesLoad = loadYourSongs('alice');
 	const aliceLands = land;
+	pending();
 	const bobsLoad = loadYourSongs('bob');
-	aliceLands(new Response(JSON.stringify(alices)));
+	aliceLands(json(ALICE_NIGHTS));
 	await alicesLoad;
 	expect(cachedYourSongs('alice')).toBeNull();
-	land(new Response(JSON.stringify({ songs: [], canKeep: true })));
+	land(json({ nights: [] }));
 	await bobsLoad;
-	expect(cachedYourSongs('bob')).toEqual({ songs: [], canKeep: true });
+	expect(cachedYourSongs('bob')).toEqual({ songs: [], canKeep: false });
 });
 
 // The chips as a screen reader hears them, and as they show.

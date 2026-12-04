@@ -1,0 +1,19 @@
+// D-08 GET /api/me/playlists?songId= -> ApiOk<PlaylistSummary[]>: the caller's playlists, newest change first.
+// D-08 POST /api/me/playlists { name } -> ApiOk<PlaylistSummary>: a new empty playlist (G-14).
+import type { RequestHandler } from '@sveltejs/kit';
+import { apiFail, apiOk } from '$lib/server/http/api';
+import { readJsonBody } from '$lib/server/http/json-body';
+import { asCaller } from '$lib/server/playlists/http';
+import { playlistName, summaries } from '$lib/server/playlists/service';
+
+export const GET: RequestHandler = (event) =>
+	asCaller(event, 'read', (app, owner) =>
+		apiOk(summaries(app, app.playlists.listFor(owner), event.url.searchParams.get('songId') ?? undefined))
+	);
+
+export const POST: RequestHandler = (event) =>
+	asCaller(event, 'write', async (app, owner) => {
+		const name = playlistName((await readJsonBody(event.request)).name);
+		if (name === null) return apiFail(400, 'bad_request');
+		return apiOk(summaries(app, [app.playlists.create(owner, name, app.now())])[0]);
+	});

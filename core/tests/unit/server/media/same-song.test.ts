@@ -8,7 +8,7 @@ import type { Media, QueueEntry, QueueOp } from '$lib/contract';
 import { readSidecar, sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
 import { likelyPairs, markDifferent, mergeSongs, moveHistory, songKey } from '$lib/server/media/same-song';
 import { migratedDb } from '$lib/server/db/test-db';
-import { performances, plays, savedSongs } from '$lib/server/db/schema';
+import { performances, playlistItems, plays } from '$lib/server/db/schema';
 
 const NOW = 1_788_400_000_000;
 const song = (id: string, over: Partial<Media> = {}): Media => ({
@@ -160,33 +160,46 @@ describe('moveHistory', () => {
 				end: 'finished'
 			})
 			.run();
-		const save = (id: string, ownerId: string, sourceRef: string) =>
+		const add = (id: string, playlistId: string, mediaRef: string) =>
 			db
-				.insert(savedSongs)
-				.values({ id, ownerKind: 'singer', ownerId, source: 'youtube', sourceRef, title: 't', savedAt: NOW })
+				.insert(playlistItems)
+				.values({ id, playlistId, mediaRefSource: 'youtube', mediaRef, title: 't', position: 0, addedAt: NOW })
 				.run();
-		save('v1', 's1', 'yt-drop');
-		save('v2', 's2', 'yt-drop');
-		save('v3', 's2', 'yt-keep');
+		add('v1', 'l1', 'yt-drop');
+		add('v2', 'l2', 'yt-drop');
+		add('v3', 'l2', 'yt-keep');
 		moveHistory(db, keep, drop);
 		const ids = (rows: { mediaId: string }[]) => rows.map((r) => r.mediaId);
 		expect(ids(db.select().from(plays).all())).toEqual(['keep']);
 		expect(ids(db.select().from(performances).all())).toEqual(['keep']);
-		const saves = db.select().from(savedSongs).all();
-		expect(saves.map((s) => [s.ownerId, s.sourceRef]).sort()).toEqual([
-			['s1', 'yt-keep'],
-			['s2', 'yt-keep']
+		const items = db.select().from(playlistItems).all();
+		// A playlist holding both versions keeps one item.
+		expect(items.map((s) => [s.playlistId, s.mediaRef]).sort()).toEqual([
+			['l1', 'yt-keep'],
+			['l2', 'yt-keep']
 		]);
-		expect(db.select().from(savedSongs).where(eq(savedSongs.id, 'v1')).get()?.title).toBe('Mr. Brightside');
+		expect(db.select().from(playlistItems).where(eq(playlistItems.id, 'v1')).get()?.title).toBe('Mr. Brightside');
 	});
-	it("keeps the kept song's saves when both versions share one origin", () => {
+	it("keeps the kept song's items when both versions share one origin", () => {
 		const db = migratedDb();
-		const row = { ownerKind: 'singer', ownerId: 's1', source: 'youtube', sourceRef: 'yt-1', title: 't' } as const;
-		db.insert(savedSongs)
-			.values({ ...row, id: 'v1', savedAt: NOW })
+		db.insert(playlistItems)
+			.values({
+				id: 'v1',
+				playlistId: 'l1',
+				mediaRefSource: 'youtube',
+				mediaRef: 'yt-1',
+				title: 't',
+				position: 0,
+				addedAt: NOW
+			})
 			.run();
 		moveHistory(db, song('keep', { sourceRef: 'yt-1' }), song('drop', { sourceRef: 'yt-1' }));
-		const saves = db.select().from(savedSongs).all();
-		expect(saves.map((s) => s.id)).toEqual(['v1']);
+		expect(
+			db
+				.select()
+				.from(playlistItems)
+				.all()
+				.map((s) => s.id)
+		).toEqual(['v1']);
 	});
 });

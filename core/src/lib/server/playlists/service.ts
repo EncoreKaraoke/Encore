@@ -1,0 +1,107 @@
+// Playlists as the wire sees them (03 D-08): PlaylistSummary and Playlist, built from the rows and the library.
+import type { EncoreApp } from '../app';
+import type { Media, Playlist, PlaylistItem, PlaylistSummary, Song } from '../../contract';
+import { songOf } from '../realtime/room-snapshot';
+import type { HistoryOwner } from '../nights/repository';
+import type { Deleted, PlaylistItemRow, PlaylistRow } from './repository';
+
+export const NAME_MAX = 24;
+/** D-08: delete, then Undo while the toast is up. */
+export const RESTORE_MS = 10_000;
+export const RESTORE_USE = 'playlist.restore';
+
+/** 1–24 UTF-16 code units after trimming, the count the input's `maxlength` applies; null when outside. */
+export function playlistName(raw: unknown): string | null {
+	if (typeof raw !== 'string') return null;
+	const name = raw.trim();
+	return name.length >= 1 && name.length <= NAME_MAX ? name : null;
+}
+
+const origin = (source: string, ref: string) => `${source}\u0000${ref}`;
+
+/** The library by origin, so an item finds its song again when it is made again under a new id. */
+function library(app: EncoreApp): Map<string, Media> {
+	const byOrigin = new Map<string, Media>();
+	for (const m of app.mediaById.values())
+		if (!app.pendingDeletes.has(m.id)) byOrigin.set(origin(m.source, m.sourceRef), m);
+	return byOrigin;
+}
+
+function build(row: PlaylistRow, items: PlaylistItemRow[], lib: Map<string, Media>) {
+	const songs: Song[] = [];
+	const out: PlaylistItem[] = items.map((it) => {
+		const media = lib.get(origin(it.mediaRefSource, it.mediaRef));
+		if (!media)
+			return {
+				id: it.id,
+				songId: '',
+				addedAt: new Date(it.addedAt).toISOString(),
+				state: 'cant',
+				gone: { title: it.title, artist: it.artist ?? '' }
+			};
+		const song = songOf(media);
+		songs.push(song);
+		return { id: it.id, songId: song.id, addedAt: new Date(it.addedAt).toISOString(), state: song.state };
+	});
+	const summary: PlaylistSummary = {
+		id: row.id,
+		name: row.name,
+		count: out.length,
+		readyCount: out.filter((i) => !i.gone && i.state === 'ready').length,
+		updatedAt: new Date(row.updatedAt).toISOString(),
+		preview: songs.slice(0, 3)
+	};
+	return { summary, items: out, songs };
+}
+
+export function summaries(app: EncoreApp, rows: PlaylistRow[], songId?: string): PlaylistSummary[] {
+	const lib = library(app);
+	const all = app.playlists.itemsOf(rows.map((r) => r.id));
+	return rows.map((row) => {
+		const items = all.filter((i) => i.playlistId === row.id);
+		const { summary, items: built } = build(row, items, lib);
+		if (songId === undefined) return summary;
+		const hit = built.find((i) => i.songId === songId);
+		return hit ? { ...summary, containsItemId: hit.id } : summary;
+	});
+}
+
+/** Deleted playlists waiting out their Undo window, in this process only, like the signer's key. */
+const deleted = new WeakMap<EncoreApp, Map<string, { d: Deleted; until: number }>>();
+
+function pending(app: EncoreApp) {
+	let map = deleted.get(app);
+	if (!map) deleted.set(app, (map = new Map()));
+	const now = app.now();
+	for (const [id, p] of map) if (p.until <= now) map.delete(id);
+	return map;
+}
+
+const owns = (owner: HistoryOwner, row: PlaylistRow) =>
+	row.ownerKind === 'person' ? row.ownerId === owner.personId : row.ownerId === owner.singerId;
+
+/** Delete the caller's playlist; the token puts it back within RESTORE_MS. Null when it is not theirs. */
+export function deletePlaylist(app: EncoreApp, owner: HistoryOwner, id: string): string | null {
+	const d = app.playlists.remove(owner, id);
+	if (!d) return null;
+	pending(app).set(id, { d, until: app.now() + RESTORE_MS });
+	return app.signer.sign(RESTORE_USE, { id }, RESTORE_MS);
+}
+
+/** Put back the caller's own deleted playlist. Null for an expired, used, forged or someone else's token. */
+export function restorePlaylist(app: EncoreApp, owner: HistoryOwner, id: string, token: unknown): PlaylistRow | null {
+	const map = pending(app);
+	const hit = app.signer.take<{ id: string }>(token, RESTORE_USE, (t) => {
+		const p = map.get(t.id);
+		return t.id === id && !!p && owns(owner, p.d.playlist);
+	});
+	if (!hit) return null;
+	const { d } = map.get(id)!;
+	map.delete(id);
+	return app.playlists.restore(owner, d);
+}
+
+export function playlistOf(app: EncoreApp, row: PlaylistRow): Playlist {
+	const { summary, items, songs } = build(row, app.playlists.itemsOf([row.id]), library(app));
+	return { ...summary, items, songs };
+}

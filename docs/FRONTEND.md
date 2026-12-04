@@ -548,16 +548,11 @@ width, or 150 px on a short screen (a URL bar folding away is ~60). A focused fi
 window made shorter by hand or a split screen, leave the dock alone. The strip and the tabs hide in place, so they keep their state, `--dock-h`
 follows the line's height, and the search box above does not move (`probe/dock-sheet.spec.ts`).
 
-**The heart (proposal 36)** sits at the end of the line, before the Cheer key, while someone else sings: one tap
-saves the song to Your songs (`PUT /api/me/songs/:mediaId`), a second takes it out (`DELETE`). `$lib/now-line-saves.ts`
-holds the saved set: read once per singer from `GET /api/me/songs`, emptied first on any change of singer so a Leave
-never hands one guest's saves to the next, and flipped on the tap, so the mark fills in the same frame. Each song's
-requests go out one at a time in tap order, so a double tap during a slow save ends where the guest left it. Only the
-last tap rolls back and toasts if the server refuses, and a `DELETE` answered 404 counts as already out. The filled
-heart is the whole answer (#1468): the line keeps saying who sings what, and `aria-pressed` carries the state for a
-screen reader. The heart's few rules are in the root stylesheet, so `/tv` carries them too: a lazily imported component's CSS
-is still listed on the importing node, and as its own file it cost more than it saved (measured, +239 B gz a route). On your own song, or offline, the heart rests hidden and inert in its slot, as the Cheer key does, so
-nothing moves at the handoff (`now-line-heart` probe; `phone-heart-save` in `ui:review`, a cut, CLS 0).
+**The heart (proposal 36) rests, hidden until switch.** D-08 (ENC-API-040) deleted saves, so the layout passes
+`saveResting` always and the heart keeps its slot at the end of the line, hidden and inert, as the Cheer key does on
+your own song, so nothing moves (DL-BLD-53, `now-line-heart` probe). The G-12..G-17 switch PRs bring saving back as
+playlists. The heart's few rules are in the root stylesheet, so `/tv` carries them too: a lazily imported component's
+CSS is still listed on the importing node, and as its own file it cost more than it saved (measured, +239 B gz a route).
 
 **Sing knows when you're On deck (redesign T5, #1431).** While your song plays next (the layout's `deckMemo`, the
 same rule as the Queue tab's card), the now-line on Sing reads `You're next <singer> · <song>`, with the singer's
@@ -1389,26 +1384,20 @@ is no minimum hold, because holding content behind an indicator is a new wait (#
 has no spinner of its own (#1126). The zero-state speaks only for the text a search has answered (`answeredFor`), so
 text still waiting on the 150 ms debounce never reads "Nothing matches" (#1192).
 
-**Your songs (proposal 36) are the `Your songs` chip's list**: every `SongRow flat` row from `GET /api/me/songs`
-(`$lib/your-songs.ts`). Each row's chips say what is not zero (`yourSongBadges`, #1468): `−2`, a mic with `Low`, `×3`,
-each with its words ("2 keys down", "guide low", "sung 3 times") for a screen reader. A saved row carries the
-now-line's filled heart before its action, named `Saved: remove <title> from your songs`: a tap removes the save at
-once (`DELETE /api/me/songs/saved/:id`) and puts that one song back if the server refuses (`withSaveBack`), so
-another removal still in flight stays removed (#1541). It goes back before the first song that followed it in the
-last list loaded from the server, so refused removals keep the list's order in any tap order (#1570). A row you also sang stays, unsaved.
-Its `+` queues the song in the key and guide of your last
-finished turn of it, ahead of this phone's remembered key; a song not made yet carries the usual ✦. A guest Keep me is
-offered to gets a phone chip, `Keep songs`, beside the heading, named `Keep songs: on this phone only. Keep <name> to
-have them on any phone`. Someone with
+**Your songs (proposal 36) are the `Your songs` chip's list**: the songs you sang, as `SongRow flat` rows
+(`$lib/your-songs.ts`). Until the G-12..G-17 switch PRs the list is rebuilt on the phone from `/api/me/nights` through
+`legacyYourSongs` in `$lib/ws/legacy-adapter.ts`, because D-08 (ENC-API-040) deleted `/api/me/songs` and saves: no
+row is saved, no heart shows on a row, and there is no `Keep songs` chip (DL-BLD-53). Each row's chips say what is not
+zero (`yourSongBadges`, #1468): `−2`, a mic with `Low`, `×3`, each with its words ("2 keys down", "guide low", "sung 3
+times") for a screen reader. Its `+` queues the song in the key and guide of your last finished turn of it, ahead of
+this phone's remembered key; a song not made yet carries the usual ✦. Someone with
 nothing yet sees the box exactly as before, with no heading and no explainer. The list is its own chunk,
 `YourSongs.svelte`, loaded with the chip's first show like the Ready shelf, so a phone that never opens it pays no bytes
 for it. It is fetched then and cached for the tab under that singer's id (like the kept search), so a return paints it
 at once, and a Leave forgets the cache so the next join never shows the last singer's list. Nothing shows until the
 first answer, and it is the last thing on the idle screen, so arriving moves nothing (`your-songs` probe, CLS 0 at 390 and 320). A search kept across a trip to Queue (#1259) comes back
 with its results, so Your songs waits until the box is cleared. Rows are drawn from the room's catalog only, so a song
-the room refuses as deleted (`#songGone`) leaves the list with its one notice. A save whose song left the library stays
-as `Needs making` with its heart, and its action is a search key (`Find <title>`): it puts the title and artist in the
-box, and making the song from the results binds the save to it again by its origin.
+the room refuses as deleted (`#songGone`) leaves the list with its one notice.
 
 `searchActive` (a non-empty query) is still the SOLE switch, between the empty box (with Your songs) and the results. There is
 still no browse mode on this column, no `?browse=1` and no history entry for a search, so Back always means leave the

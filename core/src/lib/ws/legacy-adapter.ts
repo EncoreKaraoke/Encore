@@ -15,6 +15,7 @@ import {
 import { singerSlots as SINGER_SLOTS } from '../design/tokens';
 import type { ClientFrame, ServerFrame } from '$lib/contract/socket';
 import type { LegacyFrame } from './legacy-frame';
+import type { YourSong } from '$lib/your-songs';
 
 export interface Unwrapped {
 	events: ServerEvent[];
@@ -86,4 +87,54 @@ export function slotOfLegacyColor(hex: string): Slot {
 // switch PR sends it from PartyClient instead.
 export function legacyReact(turnId: string, kind: ReactionKind): ClientFrame {
 	return { t: 'cmd', opId: crypto.randomUUID(), op: { op: 'react', turnId, kind } };
+}
+
+interface NightTurn {
+	mediaId: string;
+	title: string | null;
+	artist: string | null;
+	endedAt: number;
+	end: string;
+	keyShift: number;
+	guideLevel: number | null;
+}
+
+/** shim: legacy-adapter — D-08 (ENC-API-040, DL-BLD-53) deleted /api/me/songs and saves: the old Your songs list's
+ *  sung half, rebuilt from your nights; no saves until the G-12..G-17 switch PRs. Most sung first, then most recent. */
+export async function legacyYourSongs(): Promise<YourSong[] | null> {
+	const list = await fetch('/api/me/nights');
+	if (!list.ok) return null;
+	const { nights } = (await list.json()) as { nights: { id: string }[] };
+	const turns = (
+		await Promise.all(
+			nights.map(async (n) => {
+				const r = await fetch(`/api/me/nights/${encodeURIComponent(n.id)}`);
+				return r.ok ? ((await r.json()) as { turns: NightTurn[] }).turns : [];
+			})
+		)
+	)
+		.flat()
+		.sort((a, b) => a.endedAt - b.endedAt);
+	const songs = new Map<string, YourSong>();
+	for (const t of turns) {
+		const s = songs.get(t.mediaId) ?? {
+			mediaId: t.mediaId,
+			title: t.title ?? '',
+			artist: t.artist,
+			sung: 0,
+			lastSungAt: null,
+			keyShift: null,
+			guideLevel: null,
+			saved: null,
+			media: null
+		};
+		s.sung++;
+		s.lastSungAt = t.endedAt;
+		if (t.end === 'finished') {
+			s.keyShift = t.keyShift;
+			s.guideLevel = t.guideLevel;
+		}
+		songs.set(t.mediaId, s);
+	}
+	return [...songs.values()].sort((a, b) => b.sung - a.sung || (b.lastSungAt ?? 0) - (a.lastSungAt ?? 0));
 }

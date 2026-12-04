@@ -1,5 +1,5 @@
-// YOUR SONGS' SURFACES (proposal 36, PR 2): the empty Sing box for someone new, a guest's list with the Keep me line,
-// and a kept person's list. `YOURS_SHOTS_OUT=<dir>` writes the PNGs there.
+// YOUR SONGS' SURFACES (proposal 36, PR 2): the empty Sing box for someone new, a guest's list and a kept person's
+// list. `YOURS_SHOTS_OUT=<dir>` writes the PNGs there.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { openQueue, pickShelf, readySong, singOnce } from '../../world/actors';
@@ -45,23 +45,12 @@ test('your songs: the empty box, a guest, and a kept person', async ({ world }, 
 			await expect(theo.locator(SEL.keyLabel).first()).toHaveText(want);
 		}
 		await expect(theo.locator(SEL.npStripTitle)).toHaveCount(0, { timeout: 30_000 });
-		for (const q of ['prayer', 'bohemian']) {
-			const track = await world.awaitDemoTrack(q);
-			expect((await theo.request.put(`/api/me/songs/${track.id}`)).ok()).toBe(true);
-		}
-		// Your songs is Songs' third chip (#1475).
+		// Your songs is Songs' third chip (#1475). Saves and the Keep songs chip are hidden until switch (DL-BLD-53).
 		const list = async () => {
 			await pickShelf(theo, 'Your songs');
 			await expect(theo.locator(SEL.songRow).first()).toBeVisible();
 		};
-		await both(
-			theo,
-			async () => {
-				await list();
-				await expect(theo.getByRole('link', { name: 'Keep Theo' })).toBeVisible();
-			},
-			'sing-yours-guest'
-		);
+		await both(theo, list, 'sing-yours-guest');
 
 		await theo.goto('/settings/you');
 		await theo.getByRole('switch', { name: 'Keep on this phone' }).click();

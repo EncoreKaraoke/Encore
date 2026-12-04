@@ -1,8 +1,9 @@
 // "Your songs" under the empty Sing box: the wire shape, the row's sub-line, and a per-tab cache so coming back to Sing
-// paints the list at once. The rules are server-side; see docs/SERVER.md#your-songs and docs/FRONTEND.md#your-songs.
+// paints the list at once. See docs/FRONTEND.md#your-songs and docs/SERVER.md#playlists.
 
 import { GUIDE_PRESETS, guidePresetOf } from '$lib/guide-preset';
 import type { Media } from '$lib/contract';
+import { legacyYourSongs } from '$lib/ws/legacy-adapter';
 
 export interface YourSong {
 	mediaId: string | null;
@@ -96,21 +97,13 @@ export async function loadYourSongs(singer: string | undefined): Promise<YourSon
 	if (!singer) return null;
 	asking = singer;
 	try {
-		const res = await fetch('/api/me/songs');
-		if (!res.ok) return null;
-		const songs = (await res.json()) as YourSongs;
+		const sung = await legacyYourSongs(); // shim: legacy-adapter (DL-BLD-53)
+		if (!sung) return null;
+		// shim: legacy-adapter — the Keep songs chip spoke for saves, which are hidden (DL-BLD-53).
+		const songs: YourSongs = { songs: sung, canKeep: false };
 		if (asking === singer) cached = { singer, songs };
 		return songs;
 	} catch {
 		return null;
-	}
-}
-
-/** Remove one save by its id. True when the server took it. */
-export async function removeYourSong(savedId: string): Promise<boolean> {
-	try {
-		return (await fetch(`/api/me/songs/saved/${encodeURIComponent(savedId)}`, { method: 'DELETE' })).ok;
-	} catch {
-		return false;
 	}
 }

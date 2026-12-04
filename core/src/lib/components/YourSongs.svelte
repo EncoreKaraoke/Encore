@@ -10,16 +10,7 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import * as Empty from '$lib/components/ui/empty';
 	import Icon from '$lib/ui/Icon.svelte';
-	import {
-		cachedYourSongs,
-		loadYourSongs,
-		removeYourSong,
-		withSaveBack,
-		withoutSave,
-		yourSongBadges,
-		type YourSong,
-		type YourSongs
-	} from '$lib/your-songs';
+	import { cachedYourSongs, loadYourSongs, yourSongBadges, type YourSong, type YourSongs } from '$lib/your-songs';
 
 	let {
 		meId,
@@ -40,15 +31,13 @@
 
 	// The cache paints at once on a return; the fetch refreshes it.
 	let yours = $state<YourSongs | null>(untrack(() => cachedYourSongs(meId)));
-	// The last list from the server, before any removal in flight: where a refused one goes back (#1570).
-	let loaded = untrack(() => yours);
 	function refresh() {
 		const id = meId;
 		void loadYourSongs(id).then((r) => {
 			// Dropped if the singer changed while it was in the air.
 			if (!r || meId !== id) return;
 			room.mergeMedia(r.songs.flatMap((s) => (s.media ? [s.media] : [])));
-			yours = loaded = r;
+			yours = r;
 		});
 	}
 	$effect(() => {
@@ -72,15 +61,6 @@
 			return media || s.saved ? [{ song: s, media, key: media?.id ?? s.saved!.id }] : [];
 		})
 	);
-
-	/** Remove a save: gone from the list at once, and only that song back if the server refuses. */
-	async function unsave(song: YourSong) {
-		if (!yours || !song.saved) return;
-		const base = loaded ?? yours;
-		yours = withoutSave(yours, song);
-		if (!(await removeYourSong(song.saved.id))) yours = yours && withSaveBack(yours, song, base);
-		else refresh();
-	}
 </script>
 
 <div class="yours-head">
@@ -118,7 +98,6 @@
 					}}
 			flat
 			extra={badges}
-			onunsave={song.saved ? () => unsave(song) : undefined}
 		/>
 	{:else}
 		<Empty.Root>
