@@ -17,15 +17,19 @@ export class TvHolds {
 	constructor(private readonly timings: TvTimings) {}
 
 	/** A card the room asked for. A new phase change replaces the phase card on show or waiting (an Undo within the
-	 *  minute shows the way back, D-22); any other kind waits its turn, once. */
+	 *  minute shows the way back, D-22) and goes ahead of every waiting card, since the crate it features follows it;
+	 *  any other kind waits its turn, once. */
 	ask(card: Ask): void {
-		if (card.kind === 'phase' && this.#shown?.kind === 'phase') {
-			this.#shown = null;
-			this.#waiting = this.#waiting.filter((a) => a.kind !== 'phase');
-			this.#waiting.unshift(card);
-			return;
-		}
-		this.#waiting = [...this.#waiting.filter((a) => a.kind !== card.kind), card];
+		const rest = this.#waiting.filter((a) => a.kind !== card.kind);
+		if (card.kind !== 'phase') return void (this.#waiting = [...rest, card]);
+		if (this.#shown?.kind === 'phase') this.#shown = null;
+		this.#waiting = [card, ...rest];
+	}
+
+	/** The night closed: nothing it asked for shows in the next party (D-23). */
+	clear(): void {
+		this.#shown = null;
+		this.#waiting = [];
 	}
 
 	/** The card a featured crate's end takes with it (D-09: deleted or unfeatured while T-10 shows). */
