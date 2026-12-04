@@ -64,6 +64,9 @@ test('an 8-song night at 320: every setlist row can be read, and Save stays abov
 	try {
 		const theo = await world.openPhone('Theo');
 		const maya = await world.openPhone('Maya');
+		// Eight waiting at once is past the room's default songs per guest (D-43, 3): no limit for this night.
+		const limit = await theo.request.put('/api/room/settings', { data: { patch: { songsPerGuest: null } } });
+		expect(limit.ok(), `songsPerGuest: ${limit.status()}`).toBe(true);
 		for (const t of NIGHT) await readyId(world, theo, t.q);
 		const tv = await world.openTv();
 		// Lower case: queueReady reads the now-line lower-cased, while the scan's own match is the file name's case.
