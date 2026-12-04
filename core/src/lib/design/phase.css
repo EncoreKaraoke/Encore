@@ -1,0 +1,32 @@
+/* The night phase on the phone (01 AR-40): its colours are registered so they interpolate, and a new screen's <html>
+   fades them over `ui` when data-phase changes; reduced motion swaps at once. Phone only: the TV cuts (04 TV-26). */
+@property --enc-phase-accent {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: transparent;
+}
+@property --enc-phase-room-glow {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: transparent;
+}
+@property --enc-phase-bg {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: transparent;
+}
+
+html:has([data-ui='enc']) {
+	transition:
+		--enc-phase-accent var(--enc-motion-duration-ui) var(--enc-motion-easing-out),
+		--enc-phase-room-glow var(--enc-motion-duration-ui) var(--enc-motion-easing-out),
+		--enc-phase-bg var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+}
+@media (prefers-reduced-motion: reduce) {
+	html:has([data-ui='enc']) {
+		transition: none;
+	}
+}
+html[data-motion='reduce']:has([data-ui='enc']) {
+	transition: none;
+}
