@@ -71,6 +71,8 @@
 	const songOnly = $derived(context === 'playlist' || context === 'crate');
 	const tv = $derived('singer' in turn ? turn : null);
 	const failed = $derived(tv?.status === 'failed');
+	// H-06 §5: someone else's turn that is picking another song yields its place: no grip and no Play next (D-11).
+	const picking = $derived(tv?.status === 'picking');
 	const mine = $derived(tv?.mine ?? songOnly);
 	const names = $derived(tv ? [tv.singer, tv.partner].filter((p) => p !== null).map((p) => p.firstName) : []);
 	const label = $derived(songOnly ? turn.song.title : t.line.rowLabel(turn.song.title, names.join(' + ')));
@@ -92,7 +94,7 @@
 		});
 		if (!gone) out.push(...lead);
 		if (context === 'everyone' || context === 'host') {
-			if (yes(can.playNext) && onplaynext)
+			if (yes(can.playNext) && onplaynext && !picking)
 				out.push({ label: t.line.menuPlayNext, icon: Play, disabled: index === 0, onselect: () => onplaynext(id) });
 			if (yes(can.remove))
 				out.push({ label: t.line.menuRemoveFromLine, icon: Minus, danger: true, onselect: () => onremove(id) });
@@ -115,7 +117,7 @@
 		return out;
 	});
 	const hasMenu = $derived(!failed && items.length > 0);
-	const gripOn = $derived(!failed && yes(can.reorder));
+	const gripOn = $derived(!failed && !picking && yes(can.reorder));
 	const swipeOn = $derived(!failed && yes(can.remove));
 	const lockNote = $derived(
 		mine && can.reorder === 'locked' && lock ? t.line.menuLockedOwn(lock.by.firstName) : undefined
@@ -206,6 +208,7 @@
 						{/if}
 						{#if tv.mine}<span class="you">{t.singer.you}</span>{/if}
 					</span>
+					{#if picking}<span class="line2">{t.line.picking}</span>{/if}
 				{/if}
 			</div>
 		{/if}
