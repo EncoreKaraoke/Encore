@@ -5,6 +5,7 @@ import {
 	isTvBackgroundStyle,
 	clampGuideLevel,
 	hasGuidingTrack,
+	inLine,
 	type PlayerCommand,
 	type QueueEntry,
 	type PlaybackState,
@@ -29,7 +30,9 @@ const EPHEMERAL_RESET = {
 	background: null,
 	guideLevel: null,
 	// Null, not absent: setPlayback drops undefined. A Try again of the same entry must wait for the TV again.
-	startedId: null
+	startedId: null,
+	introUntil: null,
+	startedAt: null
 } as const satisfies Partial<PlaybackState>;
 
 /** What a song START writes: the reset, with the singer's on-deck preset IN PLACE of its key and guide. Every
@@ -129,6 +132,7 @@ export function reconcileOnReady(deps: HubDeps): void {
 			beginSinging(deps, next);
 			// A partial reset leaks the previous singer's settings into a song that started while idle.
 			state.setPlayback({ ...songStart(next), currentEntryId: next.id, isPlaying: true });
+			beginIntro(deps, next);
 			publishQueue(deps); // the entry left `queued` — tell clients now, not on the next resync
 			deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 		} else if (state.playback.currentEntryId !== null) {
@@ -168,7 +172,7 @@ function startHeld(deps: HubDeps, id: string): void {
 	if (deps.stageHeld?.()) return;
 	heldForNotice.delete(state);
 	fallbackDue.delete(state);
-	state.setPlayback({ isPlaying: true });
+	state.setPlayback(playing(deps));
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 	awaitStart(deps);
 }
@@ -179,6 +183,87 @@ function fallBack(deps: HubDeps, hold: number): void {
 	if (held?.hold !== hold) return;
 	if (deps.tvConnected?.() === false) fallbackDue.add(deps.state);
 	else startHeld(deps, held.id);
+}
+
+/**
+ * D-37, the intro. A song whose singer or joined partner holds a phone that shows Start (its `hello` said so) waits,
+ * paused at 0, for their Start (`play.resume`). At the end of the countdown (`autoStartSec`, or `TAP_ONLY_START_SEC`
+ * when the room says "tap only") the server starts it itself, so a phone asleep in a pocket never stalls the room (the
+ * conductor's default while EncoreUI rules on it; D-37 has the phone send it). Every other song starts at once, as it
+ * always has, so the old TV and phones see no change. One intro per room state, numbered like the failure hold.
+ */
+const introFor = new WeakMap<object, { id: string; n: number }>();
+let introCount = 0;
+/** "Tap only" still never stalls the room: the server starts the song after the longest countdown the room may set. */
+export const TAP_ONLY_START_SEC = 30;
+const nowMs = (deps: HubDeps) => deps.now?.() ?? Date.now();
+
+/** Is the song on stage `id` still in its intro? */
+export function inIntro(deps: Pick<HubDeps, 'state'>, id: string | null): boolean {
+	return !!id && introFor.get(deps.state)?.id === id && deps.state.playback.currentEntryId === id;
+}
+
+/** Right after a song becomes the one on stage: its intro when a phone of its singers shows Start, else it plays now.
+ *  The caller publishes. */
+function beginIntro(deps: HubDeps, entry: QueueEntry): void {
+	const { state } = deps;
+	introFor.delete(state);
+	const singers = [entry.singerId, ...(entry.partnerId ? [entry.partnerId] : [])];
+	if (!state.playback.isPlaying || !deps.showsStart?.(singers)) {
+		if (state.playback.isPlaying) state.setPlayback({ startedAt: nowMs(deps) });
+		return;
+	}
+	const sec = deps.getSettings?.().room.autoStartSec ?? 0;
+	const ms = (sec > 0 ? sec : TAP_ONLY_START_SEC) * 1000;
+	const n = ++introCount;
+	introFor.set(state, { id: entry.id, n });
+	state.setPlayback({ isPlaying: false, introUntil: nowMs(deps) + ms });
+	setTimeout(() => {
+		if (introFor.get(state)?.n !== n || !inIntro(deps, entry.id)) return;
+		leaveIntro(deps);
+		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
+		emitNowPlaying(deps);
+	}, ms);
+}
+
+/** The intro ends: the song plays from now. */
+function leaveIntro(deps: HubDeps): void {
+	introFor.delete(deps.state);
+	deps.state.setPlayback({ isPlaying: true, introUntil: null, startedAt: nowMs(deps) });
+}
+
+/** What a start of the song ALREADY on stage writes (a failure hold's release, a play or restart after a pause):
+ *  playing, with `startedAt` stamped now unless this song already had one. A new song (Pick another, an Undo of a
+ *  skip) stamps now itself: this reads the state before the new song's reset lands. */
+function playing(deps: HubDeps): Partial<PlaybackState> {
+	return { isPlaying: true, startedAt: deps.state.playback.startedAt ?? nowMs(deps) };
+}
+
+/** Ends an intro some other way (a pause, a skip, a restart): nothing is waiting any more. */
+function dropIntro(deps: HubDeps): void {
+	if (!introFor.has(deps.state)) return;
+	introFor.delete(deps.state);
+	deps.state.setPlayback({ introUntil: null });
+}
+
+/** D-37 "Move us later": the turn in its intro goes back one place, behind the next waiting turn that can play, and
+ *  that turn's intro begins. `stale` with nobody to let through; the caller has checked who may send it. */
+export function introLater(deps: HubDeps, id: string): 'ok' | 'stale' {
+	const { state } = deps;
+	if (!inIntro(deps, id)) return 'stale';
+	const { next } = nextPlayable(state.entries, deps.mediaById, orderingOf(deps));
+	if (!next) return 'stale';
+	introFor.delete(state);
+	state.applyQueueOp({ op: 'status', id, status: 'queued' });
+	const line = (state.entries as QueueEntry[]).filter(inLine).sort((a, b) => a.rotationSeq - b.rotationSeq);
+	state.applyQueueOp({ op: 'line.move', id, toIdx: line.findIndex((e) => e.id === next.id) }, { heldId: null });
+	beginSinging(deps, next);
+	state.setPlayback({ ...songStart(next), currentEntryId: next.id, isPlaying: true });
+	beginIntro(deps, next);
+	publishQueue(deps);
+	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
+	emitNowPlaying(deps);
+	return 'ok';
 }
 
 /** A TV said hello. If the hold outlived its fallback with no TV to play it, this TV is the one: start it now. */
@@ -201,7 +286,7 @@ export function playSwapped(deps: HubDeps, id: string): void {
 	fallbackDue.delete(state);
 	if (state.playback.currentEntryId === held.id) state.applyQueueOp({ op: 'status', id: held.id, status: 'queued' });
 	beginSinging(deps, turn);
-	state.setPlayback({ ...songStart(turn), currentEntryId: turn.id, isPlaying: true });
+	state.setPlayback({ ...songStart(turn), currentEntryId: turn.id, isPlaying: true, startedAt: nowMs(deps) });
 	publishQueue(deps);
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 }
@@ -234,6 +319,9 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 		currentEntryId: next?.id ?? null,
 		isPlaying: !!next && !hold
 	});
+	// A song held for a failure's notice is not in an intro: the notice is its wait (beginIntro reads `isPlaying`).
+	introFor.delete(state);
+	if (next && !hold) beginIntro(deps, next);
 	// Only when something ACTUALLY changed — an unchanged snapshot just makes clients redo work.
 	if (cur || next) publishQueue(deps);
 	if (ended) deps.onTurnEnded?.(ended, outcome, endedWith);
@@ -253,7 +341,7 @@ export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string |
 		state.applyQueueOp({ op: 'line.move', id: successorId, toIdx: 0 }, { heldId: null });
 	}
 	state.applyQueueOp({ op: 'status', id: skipped.id, status: 'playing' });
-	state.setPlayback({ ...songStart(skipped), currentEntryId: skipped.id, isPlaying: true });
+	state.setPlayback({ ...songStart(skipped), currentEntryId: skipped.id, isPlaying: true, startedAt: nowMs(deps) });
 	publishQueue(deps);
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 	emitNowPlaying(deps);
@@ -318,6 +406,7 @@ export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOri
 				if (next) {
 					beginSinging(deps, next);
 					state.setPlayback({ ...songStart(next), currentEntryId: next.id, isPlaying: true });
+					beginIntro(deps, next);
 					publishQueue(deps); // it just left `queued`
 					break;
 				}
@@ -326,15 +415,20 @@ export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOri
 				state.setPlayback({ isPlaying: false });
 				break;
 			}
-			state.setPlayback({ isPlaying: true });
+			// Start (D-37): play on a song in its intro ends the intro and stamps when the song began.
+			if (inIntro(deps, state.playback.currentEntryId)) leaveIntro(deps);
+			else state.setPlayback(playing(deps));
 			break;
 		}
 		case 'pause':
+			dropIntro(deps);
 			state.setPlayback({ isPlaying: false });
 			break;
 		case 'restart':
-			// Mirrors `play`'s idle-room guard: settle stopped rather than latch (null, true).
-			state.setPlayback({ positionSec: 0, isPlaying: !!state.playback.currentEntryId });
+			// Mirrors `play`'s idle-room guard: settle stopped rather than latch (null, true). A restart starts it now.
+			dropIntro(deps);
+			if (state.playback.currentEntryId) state.setPlayback({ positionSec: 0, ...playing(deps) });
+			else state.setPlayback({ positionSec: 0, isPlaying: false });
 			break;
 		case 'seek':
 			// Math.max(0, NaN) is NaN, and a NaN reaching the NOT NULL position_sec column throws out of the

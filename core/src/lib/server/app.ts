@@ -194,6 +194,9 @@ export interface EncoreApp {
 	/** D-42: bumped by every crate change, sent as `room.cratesRev` so an open crate editor refetches. In memory: a
 	 *  restart starts again at 0, and a phone refetches on its new snapshot anyway. */
 	cratesRev?: number;
+	/** D-37: does one of these singers have a phone that shows Start (its `hello` said so)? Assigned by server.ts,
+	 *  which owns the sockets; OPTIONAL as above, and absent reads as no, so a song starts as it always has. */
+	showsStart?: (singerIds: string[]) => boolean;
 	/** The room changed in a way only the D-01 wire carries (the opt-in host, D-02): send the deltas once, then each
 	 *  notice. Assigned by server.ts; OPTIONAL for the same reason as {@link refreshMembership}. */
 	roomChanged?: (...notices: RoomNotice[]) => void;
@@ -961,6 +964,7 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		tvConnected: perFrame.tvConnected,
 		// End the night's row (D-23): held from the end until its Undo or its close clears it.
 		stageHeld: () => app.rooms.endedAt(app.activeRoomId) !== null,
+		showsStart: (ids) => app.showsStart?.(ids) ?? false,
 		getSettings: () => app.settings.getEffective(app.activeRoomId),
 		canMake: () => app.workerHub.canMake(),
 		canFetch: () => app.workerHub.canFetch(),

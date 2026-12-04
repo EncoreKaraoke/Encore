@@ -1,0 +1,245 @@
+// ENC-API-137 (D-37), part 2: the intro. A song whose singer holds a phone that shows Start waits for it; Start
+// (`play.resume`) plays it, the server starts it at the end of the countdown, and "Move us later" lets the next turn
+// through. With no such phone a song starts at once, as before. Plus remembered per song and `now.canKey`.
+import { expect, jest, test } from 'bun:test';
+import { EMPTY_SONG_PROFILE, parseClientFrame, type Media, type QueueEntry } from '$lib/contract';
+import type { HubDeps } from '$lib/server/realtime/hub';
+import { runLineCmd } from '$lib/server/realtime/line-cmd';
+import { createPlayback } from '$lib/server/realtime/playback-cmd';
+import {
+	HOLD_FALLBACK_MS,
+	handlePlayerCommand,
+	handleTelemetry,
+	inIntro,
+	TAP_ONLY_START_SEC
+} from '$lib/server/realtime/player';
+import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
+import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
+import type { RoomGate } from '$lib/server/rooms/room-gate';
+import { createSigner } from '$lib/server/signed-token';
+import { AuthoritativeState } from '$lib/server/state/store';
+
+const media = (id: string): Media => ({
+	id,
+	source: 'youtube',
+	sourceRef: 'x',
+	title: id,
+	durationSec: 120,
+	stemStatus: 'ready',
+	lyricsStatus: 'ready',
+	instrumentalRef: `derived/stems/${id}-instrumental.flac`,
+	songProfile: EMPTY_SONG_PROFILE
+});
+
+const LOCKED = {
+	ok: false,
+	code: 'locked',
+	host: { by: { singerId: 'alex' }, since: '2026-12-05T22:00:00.000Z', locks: ['playback'], all: false }
+} as RoomGate;
+
+/** Theo (Ana joined as his partner), then Jo, then Bo. `start` is who holds a phone that shows Start. */
+function room(opts: { start?: string[]; autoStartSec?: number; locked?: boolean } = {}) {
+	const state = new AuthoritativeState();
+	const e = (id: string, singerId: string, i: number, over: Partial<QueueEntry> = {}): QueueEntry => ({
+		id,
+		mediaId: 'm1',
+		singerId,
+		status: 'queued',
+		rotationSeq: i,
+		addedAt: i + 1,
+		...over
+	});
+	state.hydrate(
+		[e('theo', 'theo', 0, { partnerId: 'ana', duet: { state: 'joined' } }), e('jo', 'jo', 1), e('bo', 'bo', 2)],
+		null
+	);
+	const mediaById = new Map([['m1', media('m1')]]);
+	let now = 1_000_000;
+	const as = (actorSingerId: string): HubDeps => ({
+		state,
+		publish: () => {},
+		mediaById,
+		actorSingerId,
+		now: () => now,
+		showsStart: (ids) => ids.some((id) => (opts.start ?? []).includes(id)),
+		roomGate: (control) => (opts.locked && control === 'playback' ? LOCKED : { ok: true }),
+		getSettings: () =>
+			({ room: { autoStartSec: opts.autoStartSec ?? 5 } }) as ReturnType<NonNullable<HubDeps['getSettings']>>
+	});
+	const playback = createPlayback(
+		createSigner(undefined, () => now),
+		() => now
+	);
+	const snap = () => {
+		const sync: Sync = {
+			type: 'queue:sync',
+			rev: state.rev,
+			entries: [...state.entries],
+			media: [...mediaById.values()]
+		};
+		return buildRoomSnapshot(sync, state.playback, {
+			roomId: 'r1',
+			code: 'ABC123',
+			viewer: undefined,
+			tvStatus: 'ok',
+			now,
+			cheers: EMPTY_CHEERS
+		});
+	};
+	const tick = (ms: number) => {
+		now += ms;
+		jest.advanceTimersByTime(ms);
+	};
+	return { state, as, playback, snap, tick };
+}
+
+/** Run `body` on a fake clock, restoring the real one whatever happens. */
+function withFakeTimers(body: () => void): void {
+	jest.useFakeTimers();
+	try {
+		body();
+	} finally {
+		jest.useRealTimers();
+	}
+}
+
+test('with no phone that shows Start, a song starts at once, as it always has', () => {
+	const r = room();
+	handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
+	expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: true, introUntil: null });
+	expect(r.snap().now?.state).toBe('playing');
+});
+
+test('a singer with a Start phone gets an intro; Start plays it, stamps startedAt and sends no notice', () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('jo'));
+		expect(r.state.playback).toMatchObject({ currentEntryId: 'theo', isPlaying: false, introUntil: 1_005_000 });
+		expect(r.snap().now).toMatchObject({ state: 'intro', startedAt: null });
+		r.tick(1_000);
+		// Ana is his joined partner, so Start is hers to send too.
+		expect(r.playback.run({ op: 'play.resume' }, r.as('ana'))).toEqual({ ok: true });
+		expect(r.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_001_000 });
+		expect(r.snap().now).toMatchObject({ state: 'playing', startedAt: new Date(1_001_000).toISOString() });
+		// The countdown's own timer finds nothing to start.
+		r.tick(10_000);
+		expect(r.state.playback.isPlaying).toBe(true);
+	}));
+
+test('at the end of the countdown the server starts the song itself; "tap only" waits the longest countdown', () =>
+	withFakeTimers(() => {
+		const five = room({ start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, five.as('jo'));
+		five.tick(4_999);
+		expect(inIntro(five.as('jo'), 'theo')).toBe(true);
+		five.tick(1);
+		expect(five.state.playback).toMatchObject({ isPlaying: true, introUntil: null });
+
+		const tap = room({ start: ['theo'], autoStartSec: 0 });
+		handlePlayerCommand({ cmd: 'play' }, tap.as('jo'));
+		tap.tick(TAP_ONLY_START_SEC * 1000 - 1);
+		expect(tap.state.playback.isPlaying).toBe(false);
+		tap.tick(1);
+		expect(tap.state.playback.isPlaying).toBe(true);
+	}));
+
+test('Start on someone else’s song asks for the playback control', () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'], locked: true });
+		handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
+		expect(r.playback.run({ op: 'play.resume' }, r.as('jo'))).toEqual({ ok: false, code: 'locked' });
+		expect(r.playback.run({ op: 'play.resume' }, r.as('theo'))).toEqual({ ok: true });
+	}));
+
+test('Move us later: the turn in its intro goes behind the next one, whose intro begins', () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo', 'jo'] });
+		handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
+		expect(runLineCmd('m1', { op: 'line.let-others-first', turnId: 'theo' }, r.as('bo'), { now: 0 })).toEqual({
+			ok: false,
+			code: 'not_yours'
+		});
+		expect(runLineCmd('m2', { op: 'line.let-others-first', turnId: 'theo' }, r.as('ana'), { now: 0 })).toEqual({
+			ok: true
+		});
+		expect(r.state.playback.currentEntryId).toBe('jo');
+		expect(r.snap().now?.state).toBe('intro');
+		expect(r.snap().turns.map((t) => t.id)).toEqual(['theo', 'bo']);
+		// Once the song plays, it is no longer an intro to move.
+		r.playback.run({ op: 'play.resume' }, r.as('jo'));
+		expect(runLineCmd('m3', { op: 'line.let-others-first', turnId: 'jo' }, r.as('jo'), { now: 0 }).ok).toBe(false);
+	}));
+
+test('Move us later with nobody behind to let through is stale, and nothing moves', () =>
+	withFakeTimers(() => {
+		const r = room({ start: ['theo'] });
+		r.state.hydrate([r.state.entries.find((e) => e.id === 'theo')!], null);
+		handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
+		expect(runLineCmd('m1', { op: 'line.let-others-first', turnId: 'theo' }, r.as('theo'), { now: 0 })).toEqual({
+			ok: false,
+			code: 'stale'
+		});
+		expect(inIntro(r.as('theo'), 'theo')).toBe(true);
+	}));
+
+test('now.startedAt is stamped on every start: the song after a failure (TV resume or timer), and a play after a pause', () =>
+	withFakeTimers(() => {
+		// Theo's song fails: Jo's waits for the notice, not started yet.
+		const r = room();
+		handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
+		handleTelemetry({ entryId: 'theo', positionSec: 0, failed: true }, r.as('theo'));
+		expect(r.state.playback).toMatchObject({ currentEntryId: 'jo', isPlaying: false, startedAt: null });
+		r.tick(500);
+		handleTelemetry({ entryId: 'jo', positionSec: 0, resume: true }, r.as('jo'));
+		expect(r.state.playback).toMatchObject({ isPlaying: true, startedAt: 1_000_500 });
+		expect(r.snap().now?.startedAt).toBe(new Date(1_000_500).toISOString());
+
+		// The same, released by the timer when the TV never says resume.
+		const t = room();
+		handlePlayerCommand({ cmd: 'play' }, t.as('theo'));
+		handleTelemetry({ entryId: 'theo', positionSec: 0, failed: true }, t.as('theo'));
+		t.tick(HOLD_FALLBACK_MS);
+		expect(t.state.playback).toMatchObject({
+			currentEntryId: 'jo',
+			isPlaying: true,
+			startedAt: 1_000_000 + HOLD_FALLBACK_MS
+		});
+
+		// A pause in the intro ends it; the play after it starts the song and stamps it.
+		const p = room({ start: ['theo'] });
+		handlePlayerCommand({ cmd: 'play' }, p.as('jo'));
+		handlePlayerCommand({ cmd: 'pause' }, p.as('theo'));
+		p.tick(2_000);
+		handlePlayerCommand({ cmd: 'play' }, p.as('theo'));
+		expect(p.state.playback).toMatchObject({ isPlaying: true, introUntil: null, startedAt: 1_002_000 });
+		// A later pause and play keep the first start.
+		handlePlayerCommand({ cmd: 'pause' }, p.as('theo'));
+		p.tick(1_000);
+		handlePlayerCommand({ cmd: 'play' }, p.as('theo'));
+		expect(p.state.playback.startedAt).toBe(1_002_000);
+	}));
+
+test('remembered per song: an add with no key or guide gets the ones you last sang it with', () => {
+	const r = room();
+	const facts = {
+		now: 0,
+		rememberedKey: (singer: string, song: string) => (singer === 'jo' && song === 'm1' ? -2 : 0),
+		rememberedGuide: (singer: string, song: string) => (singer === 'jo' && song === 'm1' ? 0.5 : null)
+	};
+	expect(runLineCmd('a1', { op: 'line.add', turnId: 'j2', songId: 'm1' }, r.as('jo'), facts)).toEqual({ ok: true });
+	expect(r.state.entries.find((e) => e.id === 'j2')).toMatchObject({ keyShift: -2, guideLevel: 0.5 });
+	// What the phone sends wins over the memory.
+	runLineCmd('a2', { op: 'line.add', turnId: 'j3', songId: 'm1', keyShift: 1, guideLevel: 0 }, r.as('jo'), facts);
+	expect(r.state.entries.find((e) => e.id === 'j3')).toMatchObject({ keyShift: 1, guideLevel: 0 });
+});
+
+test('now.canKey follows the room’s TV; a hello may say the phone shows Start, and nothing else', () => {
+	const r = room();
+	handlePlayerCommand({ cmd: 'play' }, r.as('theo'));
+	const sync: Sync = { type: 'queue:sync', rev: 1, entries: [...r.state.entries], media: [media('m1')] };
+	const facts = { roomId: 'r1', code: 'C', viewer: undefined, tvStatus: 'ok' as const, now: 0, cheers: EMPTY_CHEERS };
+	expect(buildRoomSnapshot(sync, r.state.playback, facts).now?.canKey).toBe(true);
+	expect(buildRoomSnapshot(sync, r.state.playback, { ...facts, canKey: false }).now?.canKey).toBe(false);
+	expect(parseClientFrame({ t: 'hello', start: true })).toEqual({ ok: true, frame: { t: 'hello', start: true } });
+	expect(parseClientFrame({ t: 'hello', start: 'yes' })).toEqual({ ok: false, code: 'bad_request' });
+});

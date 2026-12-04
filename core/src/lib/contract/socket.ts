@@ -16,7 +16,11 @@ export const RING_SIZE = 500;
 export const ADMIN_REFUSED_CLOSE_CODE = 4401;
 
 export type ClientFrame =
-	{ t: 'hello'; epoch?: string; rev?: number } | { t: 'hb' } | { t: 'resync' } | { t: 'cmd'; opId: OpId; op: RoomOp };
+	// `start`: this screen shows the turn moment's Start (D-37), so its singer's songs wait in their intro for it.
+	| { t: 'hello'; epoch?: string; rev?: number; start?: boolean }
+	| { t: 'hb' }
+	| { t: 'resync' }
+	| { t: 'cmd'; opId: OpId; op: RoomOp };
 
 export interface RoomNotice {
 	/** Each surface renders its own sentence from its catalogue (DL-BLD-25). */
@@ -69,9 +73,11 @@ export function parseClientFrame(v: unknown): ParsedClientFrame {
 		case 'hello': {
 			if (v.epoch !== undefined && !(typeof v.epoch === 'string' && v.epoch.length <= EPOCH_MAX)) return bad;
 			if (v.rev !== undefined && !(Number.isInteger(v.rev) && (v.rev as number) >= 0)) return bad;
+			if (v.start !== undefined && typeof v.start !== 'boolean') return bad;
 			const frame: Extract<ClientFrame, { t: 'hello' }> = { t: 'hello' };
 			if (v.epoch !== undefined) frame.epoch = v.epoch as string;
 			if (v.rev !== undefined) frame.rev = v.rev as number;
+			if (v.start === true) frame.start = true;
 			return { ok: true, frame };
 		}
 		case 'hb':

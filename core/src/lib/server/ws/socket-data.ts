@@ -41,6 +41,8 @@ export type SocketData = {
 	view?: RoomSnapshot;
 	/** A TV's screen as it last had it: its broadcasts are the `tv.*` deltas from this (D-21). */
 	tv?: TvSnapshot;
+	/** D-37: this phone said in its `hello` that it shows the turn moment's Start. */
+	showsStart?: boolean;
 	/** This socket's outgoing deltas, at most one frame per window (API-06); today's events ride along. */
 	frames?: ReturnType<typeof createFrameCoalescer<ServerEvent>>;
 };

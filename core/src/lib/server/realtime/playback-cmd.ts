@@ -8,7 +8,7 @@ import type { NoticeWireKey } from '../../contract/notices';
 import type { PlaybackOp, UndoToken } from '../../contract/ops';
 import type { Signer } from '../signed-token';
 import { roomRefusal, type HubDeps } from './hub';
-import { handlePlayerCommand, unskip } from './player';
+import { handlePlayerCommand, inIntro, unskip } from './player';
 
 export const SKIP_UNDO_USE = 'skip-undo';
 /** The server's cap (D-38); the phone offers Undo while its 5 s toast is up. */
@@ -64,12 +64,15 @@ export function createPlayback(signer: Signer, now: () => number) {
 			if (op.op === 'play.end-mine' && !isMine(turn, actor)) return { ok: false, code: 'not_yours' };
 			// The old engine reads a joined partner as someone else; on a duet both singers' song is theirs (D-07).
 			const asOwner = turn && isMine(turn, actor) ? { ...deps, actorSingerId: turn.singerId } : deps;
+			// D-37 Start: `play.resume` on a song in its intro. The singer's own moment, so no notice goes with it.
+			const start = op.op === 'play.resume' && inIntro(deps, stage);
 			let refused: ErrorCode | null = null;
 			handlePlayerCommand(commandOf(op, stage ?? ''), asOwner, (e: ServerEvent) => {
 				if (e.type === 'player:stale') refused = e.singerOnly ? 'not_yours' : 'stale';
 				else if (e.type === 'player:locked') refused = 'locked';
 			});
 			if (refused) return { ok: false, code: refused };
+			if (start) return { ok: true };
 			const key = NOTICE[op.op];
 			const notice = key && stage ? { key, turnId: stage } : undefined;
 			if (op.op !== 'play.skip' || !turn || isMine(turn, actor)) return { ok: true, ...(notice ? { notice } : {}) };

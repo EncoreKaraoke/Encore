@@ -67,6 +67,8 @@ export interface RoomFacts {
 	sungTonight?: (singerId: string) => number;
 	/** Most phones in the party, 0 = no cap (D-18); 20, the default, when not given. */
 	cap?: number;
+	/** D-37: can the room's TV change the key (its `tv:caps`)? Absent is yes. */
+	canKey?: boolean;
 	/** The room's opt-in host (D-02); absent or null is no host. */
 	host?: HostState | null;
 	/** The pending hand-over (D-40): `invite` goes on the host's own `host`, `mine` on the invitee's `me` (`to`). */
@@ -248,9 +250,9 @@ function nowOf(sync: Sync, playback: PlaybackState, songs: Map<string, Song>, fa
 		singer: { singerId: entry.singerId },
 		partner: partnerOf(entry),
 		songId: entry.mediaId,
-		state: playback.isPlaying ? 'playing' : 'paused',
-		// shortcut: today's playback keeps no start time; the Start ops of D-37 (ENC-API-137) stamp one.
-		startedAt: null,
+		// D-37: a song waiting for its singer's Start is in its intro.
+		state: playback.introUntil ? 'intro' : playback.isPlaying ? 'playing' : 'paused',
+		startedAt: playback.startedAt ? iso(playback.startedAt) : null,
 		positionSec: playback.positionSec,
 		positionAt: iso(facts.now),
 		durationSec: songs.get(entry.mediaId)?.durationSec ?? 0,
@@ -258,8 +260,8 @@ function nowOf(sync: Sync, playback: PlaybackState, songs: Map<string, Song>, fa
 		guideLevel: playback.guideLevel,
 		// D-37: the same alignment document the TV fetches (D-21, `stageMediaOf`), on the same origin; null = no lyrics.
 		lyricsUrl: lyricsUrlOf(sync.media?.find((m) => m.id === entry.mediaId)),
-		// shortcut: `canKey` is true until the TV reports whether it can re-pitch (no AudioWorklet off a secure context).
-		canKey: true
+		// The room's TV says whether it can re-pitch (`tv:caps`); until it says, it can (today's TVs try, and fall back).
+		canKey: facts.canKey ?? true
 	};
 }
 

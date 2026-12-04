@@ -208,6 +208,11 @@ export interface PlaybackState {
 	/** The current entry once the TV was seen playing it, or once core stopped waiting: phones say "You're up" only
 	 *  for it. Null again at every song change. Never persisted. See docs/SERVER.md#the-tv-confirms-a-start. */
 	startedId?: string | null;
+	/** D-37: the song on stage waits in its intro for its singer's Start until this time (ms), when the server starts it
+	 *  itself. Null when not in an intro. Only a turn whose singer has a phone that shows Start gets one. Never persisted. */
+	introUntil?: number | null;
+	/** D-37: when the song on stage left its intro (or started without one), ms. Null before. Never persisted. */
+	startedAt?: number | null;
 }
 
 // A perfect fifth either way, which covers most voices.

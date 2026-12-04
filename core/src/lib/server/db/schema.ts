@@ -570,7 +570,9 @@ export const performances = sqliteTable(
 		byNight: index('performances_night_idx').on(t.nightId),
 		byEnded: index('performances_ended_idx').on(t.endedAt),
 		// D-10's room-loves window, and Surprise's "sung tonight" exclusion.
-		byRoomEnded: index('performances_room_ended_idx').on(t.roomId, t.endedAt)
+		byRoomEnded: index('performances_room_ended_idx').on(t.roomId, t.endedAt),
+		// D-37's "remembered per song": a person's newest performance of a song.
+		bySongPerson: index('performances_song_person_idx').on(t.personId, t.mediaId, t.endedAt)
 	})
 );
 
