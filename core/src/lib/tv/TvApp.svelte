@@ -123,6 +123,11 @@
 		/* The root is absolute, so the page must never get a scroll range to move it in. */
 		overflow: hidden;
 	}
+	/* SvelteKit's live announcer comes after the frame; painted after a running wipe it would be promoted for
+	   overlap (T-04 §8, ≤ 4 layers), so it paints under the frame. It is screen-reader text only. */
+	:global(html:has([data-tv-root]) #svelte-announcer) {
+		z-index: -1;
+	}
 	.frame {
 		position: absolute;
 		inset: 0;

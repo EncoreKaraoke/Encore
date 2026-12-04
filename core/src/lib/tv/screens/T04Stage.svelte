@@ -20,10 +20,11 @@
 	// A pause, a resume or a seek: the progress animation is re-created then and only then (TV-69).
 	const segment = $derived(tv.now ? `${tv.now.state}@${tv.now.positionAt}:${tv.now.positionSec}` : '');
 
-	let lines = $state<BuiltLine[] | null>(null);
+	// Raw: the engine matches the rows' lines by identity, so they must not be proxied.
+	let lines = $state.raw<BuiltLine[] | null>(null);
 	let current = $state(0);
 	let count = $state<number | null>(null);
-	let engine = $state<LyricsEngine | null>(null);
+	let engine = $state.raw<LyricsEngine | null>(null);
 
 	// Once per turn: read its LyricDoc, build its lines, start its engine. The previous turn's go with it (TVS-42).
 	const turnId = $derived(tv.now?.turnId ?? null);

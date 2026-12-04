@@ -203,6 +203,13 @@
 		grid-row: 1;
 		grid-template-columns: minmax(0, 1fr);
 	}
+	/* Painted last, above the lane and the bands: nothing is painted after the running wipe, so the compositor
+	   promotes nothing else for overlap (T-04 §8, ≤ 4 layers). */
+	.middle,
+	.lyrics {
+		position: relative;
+		z-index: 1;
+	}
 	.lyrics {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);

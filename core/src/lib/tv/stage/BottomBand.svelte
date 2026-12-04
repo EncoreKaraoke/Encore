@@ -130,13 +130,18 @@
 		gap: var(--enc-space-sm);
 		contain: layout paint;
 	}
+	/* Painted above the row, so the running progress promotes nothing after it for overlap (T-04 §8). */
 	.track {
+		position: relative;
+		z-index: 1;
 		block-size: var(--enc-space-2xs);
 		border-radius: var(--enc-radius-tv-pill);
 		background: var(--enc-color-border-subtle);
 		overflow: hidden;
 	}
+	/* TV-69: the WAAPI scaleX only, never a transition. */
 	.fill {
+		transition: none;
 		block-size: 100%;
 		background: var(--enc-color-accent-add);
 		transform-origin: left center;

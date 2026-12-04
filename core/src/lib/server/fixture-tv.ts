@@ -22,6 +22,11 @@ export interface FixtureTvFacts {
 	role?: 'board' | 'words';
 	/** `screen=removed|too-many` (D-47): the screen shut out (T-15), and who took it out. */
 	shutOut?: Pick<TvScreenState, 'status' | 'removedBy'>;
+	/** T-04: when the fixture loaded (ms). The song on stage plays on from it, so the stage moves; the moment's own
+	 *  `positionAt` is on the party's night, which may be later than the clock. */
+	loadedAt?: number;
+	/** T-04: the song on stage has lyrics (the door serves them, `fixtureLyricDoc`); false for `T-04/nolyrics`. */
+	lyrics?: boolean;
 }
 
 export interface FixtureTv {

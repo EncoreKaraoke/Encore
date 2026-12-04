@@ -195,6 +195,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		...[...line, ...(nextUp ? [nextUp] : [])].flatMap((t) => [t.singer, t.partner]),
 		now?.singer,
 		now?.partner,
+		// T-04's band "Paused by {name}".
+		now?.pausedBy,
 		r.host?.by
 	];
 	const shown = new Set(refs.filter((p): p is PersonRef => !!p).map((p) => p.singerId));

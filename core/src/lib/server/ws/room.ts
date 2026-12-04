@@ -337,7 +337,12 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			: previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now());
 		// A fixture room brings its own card and crate (T-09's and T-10's states); a real one asks the hub's.
 		const hold = fixture ? (fixture.hold ?? null) : holdNow(room, !!featuredCrate);
-		return buildTvSnapshot(room, {
+		// A fixture's song on stage plays on from when the fixture loaded (T-04).
+		const staged =
+			fixture?.loadedAt && room.now
+				? { ...room, now: { ...room.now, positionAt: new Date(fixture.loadedAt).toISOString() } }
+				: room;
+		return buildTvSnapshot(staged, {
 			now: app.now(),
 			...(previousCode && { previousCode }),
 			notices: tvNotices.live(),
@@ -352,7 +357,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			...(fixture?.last && { payload: { last: fixture.last } }),
 			joinOrigin: ws.data.joinOrigin ?? '',
 			typed: typedOrigin,
-			stage: (songId) => stageMediaOf(app.mediaById.get(songId)),
+			// A fixture's songs aren't the box's media; the door serves their lyrics (`fixtureLyricDoc`).
+			stage: fixture
+				? () => ({ stemsUrl: '', lyricsUrl: fixture.lyrics === false ? '' : 'fixture' })
+				: (songId) => stageMediaOf(app.mediaById.get(songId)),
 			// T-05 reads the box's own jobs; a fixture room brings its own steps (`?state=T-05`), and without them no T-05.
 			...(fixture ? fixture.making && { making: () => fixture.making! } : { making: makingFacts })
 		});
