@@ -29,6 +29,7 @@ import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { PlayLog } from '$lib/server/media/play-log';
 import { NightLog } from '$lib/server/nights/repository';
 import { Playlists } from '$lib/server/playlists/repository';
+import { Crates } from '$lib/server/crates/repository';
 import { createSigner } from '$lib/server/signed-token';
 import { SurpriseHolds } from '$lib/server/realtime/surprise';
 
@@ -58,6 +59,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRe
 		playLog: new PlayLog(db),
 		nights: new NightLog(db),
 		playlists: new Playlists(db),
+		crates: new Crates(db),
 		signer: createSigner(),
 		settings: new SettingsRepository(db),
 		reaper: new JobReaper(jobs),

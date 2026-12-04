@@ -68,6 +68,7 @@ import { ATTEMPT_PRUNE_EVERY_MS, ATTEMPT_RETENTION_MS, AttemptLedger } from './j
 import { PlayLog } from './media/play-log';
 import { NightLog } from './nights/repository';
 import { Playlists } from './playlists/repository';
+import { Crates } from './crates/repository';
 import { createSigner, type Signer } from './signed-token';
 import { SavedWorkers } from './jobs/saved-workers';
 import { dailyNightSweep, recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
@@ -110,6 +111,8 @@ export interface EncoreApp {
 	nights: NightLog;
 	/** Each singer's or kept person's playlists (D-08); read only by their owner. */
 	playlists: Playlists;
+	/** The box's crates (D-09), per room; they outlast a night. */
+	crates: Crates;
 	/** The one signer for short-lived tokens (playlist restore, line undo). Its key never leaves this process. */
 	signer: Signer;
 	settings: SettingsRepository;
@@ -255,6 +258,7 @@ export function getApp(): EncoreApp {
 	const attempts = new AttemptLedger(db);
 	const playLog = new PlayLog(db);
 	const playlists = new Playlists(db);
+	const crates = new Crates(db);
 	const jobs = new JobRepository(db, attempts);
 	// First boot ONLY: writing it every boot would stomp whatever the room later chose on the phone.
 	const introEnv = process.env.ENCORE_SONG_INTRO_MS ?? process.env.INTERSTITIAL_MS;
@@ -711,6 +715,7 @@ export function getApp(): EncoreApp {
 		playLog,
 		nights: new NightLog(db),
 		playlists,
+		crates,
 		signer: createSigner(),
 		settings,
 		reaper,

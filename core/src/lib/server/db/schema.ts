@@ -549,6 +549,37 @@ export const playlistItems = sqliteTable(
 	})
 );
 
+// D-09: crates belong to the box, scoped by room so they outlast a night. `deleted_at` set = deleted: held for the
+// 10 s Undo, then swept.
+export const crates = sqliteTable(
+	'crates',
+	{
+		id: text('id').primaryKey(),
+		roomId: text('room_id').notNull(),
+		name: text('name').notNull(),
+		phase: text('phase', { enum: ['warmup', 'peak', 'late'] }),
+		hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
+		position: integer('position').notNull(),
+		/** The singer who made it, for `CrateSummary.by`. */
+		createdBy: text('created_by'),
+		createdAt: integer('created_at').notNull(),
+		updatedAt: integer('updated_at').notNull(),
+		deletedAt: integer('deleted_at')
+	},
+	(t) => ({ byRoomLive: index('crates_room_live_idx').on(t.roomId, t.deletedAt) })
+);
+
+export const crateItems = sqliteTable(
+	'crate_items',
+	{
+		id: text('id').primaryKey(),
+		crateId: text('crate_id').notNull(),
+		mediaId: text('media_id').notNull(),
+		position: integer('position').notNull()
+	},
+	(t) => ({ uniq: uniqueIndex('crate_items_song_idx').on(t.crateId, t.mediaId) })
+);
+
 /** The sidecar's `library.playCount` stays the authoritative total and drives LRU retention; this answers WHEN, which a counter cannot and `queue_entries` cannot either, being wiped every flush. Deliberately no `singer_id`. */
 export const plays = sqliteTable(
 	'plays',
