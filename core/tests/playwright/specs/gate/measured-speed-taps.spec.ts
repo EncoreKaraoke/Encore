@@ -6,12 +6,22 @@ import { SEL } from '../../world/selectors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { openQueue, queueReady, readySong } from '../../world/actors';
-import { best, flashes, instrument, readState, report, tapToChange, throttle, type Anim } from './speed-measure';
+import {
+	best,
+	flashes,
+	instrument,
+	MOTION_MAX_MS,
+	readState,
+	report,
+	tapToChange,
+	throttle,
+	tooLong,
+	type Anim
+} from './speed-measure';
 
 const BUDGET_MS = 100;
 const REPS = 5;
 const ON_DECK = 'section[aria-label="On deck"]';
-const MOTION_MAX_MS = 400;
 
 /** The labels name the song, as on-deck-hold matches them. */
 const keyName = (i: number) => (i % 2 ? /^Raise .+ by one semitone$/ : /^Lower .+ by one semitone$/);
@@ -48,9 +58,6 @@ async function measure(
 	}
 }
 
-/** Loops are indicators, and the strip's fill moves on --motion-tick by design: neither is tenet 3 motion. */
-const ruled = (a: Anim) => a.iterations === Infinity || /^DIV\.fill /.test(a.what);
-const tooLong = (anims: Anim[]) => anims.filter((a) => !ruled(a) && a.duration + a.delay > MOTION_MAX_MS);
 /** The Now card's `arrive` is gated in its own known-break test. */
 const notNowCard = (a: Anim) => !/arrive/.test(a.name);
 

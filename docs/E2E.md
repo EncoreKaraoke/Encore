@@ -137,7 +137,10 @@ by the reviewer's A/B run (main and branch, same box).
   MutationObserver, because an opacity step fires no mutation. One still on screen when the watch ends is not a flash.
 - _Motion:_ every animation and transition `document.getAnimations()` reports, by its declared timing, so a loaded host
   reads the same numbers. Loops (a spinner, a shimmer) are indicators, and the strip's progress fill moves on
-  `--motion-tick` by design; neither counts.
+  `--motion-tick` by design; neither counts. Nor do the two named phone exceptions, matched by attribute on the
+  element or an ancestor: `data-motion-exception="youre-up"` and `"flicker-on"` (any other value still counts).
+  `measured-motion.spec.ts` (`gate`) pins that rule and shows Reduce motion stopping motion on new screens, from the OS
+  setting or `html[data-motion=reduce]` (`src/lib/design/motion.css`).
 - _Bytes:_ each `stylesheet` and `script` response from the server, gzipped in the test, so the number is the build's
   and not the server's choice of encoding. A budget only ratchets down; raising one needs the owner's ruling.
 - _TV safe area:_ every visible text-bearing element, image, button and icon under `.tv`. The backdrop, the visualiser
