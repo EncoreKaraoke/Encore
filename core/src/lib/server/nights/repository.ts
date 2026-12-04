@@ -94,6 +94,9 @@ export class NightLog {
 	/** Tonight's turns of people who opted out, so the recap counts them (OD-12). In memory only, never written:
 	 *  a restart forgets them, which under-counts rather than keeps what they asked not to be kept. */
 	#unkept: RecapTurn[] = [];
+	/** By entry: the partner of a KEPT duet row who opted out, never written to the row (#2434), held so tonight's
+	 *  recap still counts them. Same in-memory rule as `#unkept`. */
+	#unkeptPartners = new Map<string, { partnerSingerId: string; partnerPersonId: string | null; endedAt: number }>();
 	#version = 0;
 
 	constructor(db: DB) {
@@ -136,6 +139,11 @@ export class NightLog {
 	record(turn: Turn, counts: TurnCounts): void {
 		this.#version++;
 		this.#finished.delete(turn.singerId);
+		// The lead keeps their nights, the partner did not: the row is the lead's alone (OD-12, #2434).
+		if (turn.partnerSingerId && !this.isRecording([turn.partnerSingerId, turn.partnerPersonId ?? null])) {
+			this.#holdPartner(turn.entryId, turn.partnerSingerId, turn.partnerPersonId ?? null, turn.endedAt);
+			turn = { ...turn, partnerSingerId: null, partnerPersonId: null };
+		} else this.#unkeptPartners.delete(turn.entryId);
 		this.#db.transaction((tx) => {
 			const last = tx
 				.select()
@@ -301,6 +309,12 @@ export class NightLog {
 		return this.#db.select().from(performances).where(inArray(performances.entryId, entryIds)).all();
 	}
 
+	#holdPartner(entryId: string, partnerSingerId: string, partnerPersonId: string | null, endedAt: number): void {
+		for (const [id, p] of this.#unkeptPartners)
+			if (p.endedAt <= endedAt - UNKEPT_HOLD_MS) this.#unkeptPartners.delete(id);
+		this.#unkeptPartners.set(entryId, { partnerSingerId, partnerPersonId, endedAt });
+	}
+
 	/** The turn of someone who opted out, held for the recap instead of written. Try again replaces it, as a row. */
 	holdUnkept(turn: Turn, counts: TurnCounts): void {
 		this.#version++;
@@ -336,8 +350,8 @@ export class NightLog {
 				entryId: p.entryId,
 				singerId: p.singerId,
 				personId: p.personId,
-				partnerSingerId: p.partnerSingerId,
-				partnerPersonId: p.partnerPersonId,
+				partnerSingerId: p.partnerSingerId ?? this.#unkeptPartners.get(p.entryId)?.partnerSingerId ?? null,
+				partnerPersonId: p.partnerPersonId ?? this.#unkeptPartners.get(p.entryId)?.partnerPersonId ?? null,
 				mediaId: p.mediaId,
 				startedAt: p.startedAt,
 				endedAt: p.endedAt,
@@ -485,6 +499,7 @@ export class NightLog {
 			if (t.singerId === singerId) t.personId = personId;
 			if (t.partnerSingerId === singerId) t.partnerPersonId = personId;
 		}
+		for (const p of this.#unkeptPartners.values()) if (p.partnerSingerId === singerId) p.partnerPersonId = personId;
 		this.#finished.delete(singerId);
 		this.#db.transaction((tx) => {
 			tx.update(performances).set({ personId }).where(eq(performances.singerId, singerId)).run();
@@ -504,6 +519,8 @@ export class NightLog {
 		this.#unkept = this.#unkept.filter((t) => !theirs(t.singerId, t.personId));
 		for (const t of this.#unkept)
 			if (theirs(t.partnerSingerId, t.partnerPersonId)) t.partnerSingerId = t.partnerPersonId = null;
+		for (const [id, p] of this.#unkeptPartners)
+			if (theirs(p.partnerSingerId, p.partnerPersonId)) this.#unkeptPartners.delete(id);
 		this.#db.transaction((tx) => {
 			tx.delete(performanceCheers).where(inArray(performanceCheers.personKey, keys)).run();
 			this.#drop(
@@ -534,8 +551,20 @@ export class NightLog {
 			this.#db.delete(nightOptOuts).where(inArray(nightOptOuts.subjectId, subjects)).run();
 			return;
 		}
-		for (const subjectId of subjects)
-			this.#db.insert(nightOptOuts).values({ subjectId, createdAt: now }).onConflictDoNothing().run();
+		this.#db.transaction((tx) => {
+			for (const subjectId of subjects)
+				tx.insert(nightOptOuts).values({ subjectId, createdAt: now }).onConflictDoNothing().run();
+			// Their part in someone else's kept duet goes too (#2434), moved to the in-memory hold so tonight's recap still
+			// counts them; the row stays the lead's.
+			const asPartner = or(
+				inArray(performances.partnerSingerId, subjects),
+				inArray(performances.partnerPersonId, subjects)
+			);
+			for (const p of tx.select().from(performances).where(asPartner).all())
+				if (p.partnerSingerId && p.endedAt > now - UNKEPT_HOLD_MS)
+					this.#holdPartner(p.entryId, p.partnerSingerId, p.partnerPersonId, p.endedAt);
+			tx.update(performances).set({ partnerSingerId: null, partnerPersonId: null }).where(asPartner).run();
+		});
 	}
 
 	/** Daily: guests' turns past the retention window. The night rows stay (a room id and times, no one's data): a

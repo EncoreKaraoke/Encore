@@ -241,7 +241,9 @@ can change this entry` for anyone else, the host and an admin session included (
   `notice.duetDeclined`, no reason; a partner dropping out tells the room `notice.duetSolo`, and the singer's Sing
   it solo over a joined partner sends that partner alone `notice.duetSolo`. Rotation
   reads only `singerId`, so the partner's own turns keep their place. A joined duet's performance row records
-  `partner_singer_id`/`partner_person_id`, cleared by the partner's Delete me.
+  `partner_singer_id`/`partner_person_id`, cleared by the partner's Delete me. A partner who said "Don't keep my
+  nights" is never written there (#2434), and opting out clears them from rows already written; tonight's recap
+  still counts them from an in-memory hold (`NightLog`, the same rule as an opted-out singer's turns).
 - **`DEFAULT_QUEUE_ORDER` is what an unconfigured room does**, so changing it re-orders every existing room
   that never chose. An unknown or de-whitelisted id degrades to it rather than throwing.
 
