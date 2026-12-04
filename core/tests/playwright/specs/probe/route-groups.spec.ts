@@ -7,6 +7,8 @@
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
 import { joinData } from '../../world/join';
+import { readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
 import type { Page } from '@playwright/test';
 
 const YOU = '[data-screen="G-29"]';
@@ -70,34 +72,34 @@ test.describe('previewed', () => {
 		world,
 		browser
 	}) => {
+		test.setTimeout(180_000);
 		// Its own context with no service worker, which would serve the chunks past the route.
 		const ctx = await browser.newContext({ baseURL: world.baseURL, serviceWorkers: 'block' });
 		const page = await ctx.newPage();
 		const headers = { origin: world.baseURL };
 		expect((await page.request.post('/api/join', { data: joinData(world.code, 'Cal'), headers })).ok()).toBe(true);
-		// The drawer's Room sheet is the lazy sheet here (H-05).
-		await page.goto('/you');
+		// The toaster is a lazy chunk too, and may share chunks with the sheet (#2644): a real toast loads it first, so
+		// this tests the sheet's failure and not how the bundle happens to be split.
+		const worker = await startFakeWorker(world);
+		for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, page, q);
+		await page.goto('/discover');
+		await page.locator('[data-shelf="ready-tonight"]').getByRole('button', { name: /^Add / }).first().click();
+		await expect(page.locator('[data-sonner-toast]')).toBeVisible({ timeout: 10_000 });
+		// Discover's You chip, a client-side move, so the toaster stays loaded; the drawer's Room sheet is the lazy sheet.
+		await page.getByRole('link', { name: /^You: / }).click();
+		await expect(page.locator(YOU)).toBeVisible();
 		await page.locator('[data-region="nowbar"] .open').click();
 		const room = page.locator('[data-room-row]');
 		await expect(room).toBeVisible();
 		await page.waitForLoadState('networkidle');
-		// The sheet's chunks are refused, as a dropped connection would; from the toaster's entry (lazy, asked for once
-		// they failed) on, chunks load, so the toast can show.
-		let refusing = true;
-		await ctx.route(
-			(u) => u.pathname.startsWith('/_app/immutable/') && u.pathname.endsWith('.js'),
-			async (route) => {
-				const res = await route.fetch();
-				const body = await res.text();
-				if (body.includes('as Toaster}')) refusing = false;
-				if (refusing) return route.abort();
-				return route.fulfill({ response: res, body });
-			}
-		);
+		// From here every chunk is refused, as a dropped connection would.
+		const chunk = (u: URL) => u.pathname.startsWith('/_app/immutable/') && u.pathname.endsWith('.js');
+		await ctx.route(chunk, (route) => route.abort());
 		await room.click();
 		const fail = page.getByRole('alert').filter({ hasText: "Couldn't load this" });
 		await expect(fail).toBeVisible();
 		await expect(page.locator('[data-room-sheet]')).toHaveCount(0);
+		await ctx.unroute(chunk);
 		// The browser keeps the failed import for the page's life, so Try again reloads (the drawer's own entry, opened
 		// cold), and the tap then opens it.
 		await Promise.all([page.waitForEvent('load'), fail.getByRole('button', { name: 'Try again' }).click()]);
@@ -105,6 +107,7 @@ test.describe('previewed', () => {
 		await room.click();
 		await expect(page.locator('[data-room-sheet]')).toBeVisible();
 		await ctx.close();
+		await worker.stop();
 	});
 });
 
