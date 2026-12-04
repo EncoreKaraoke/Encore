@@ -68,6 +68,24 @@ test.describe('previewed', () => {
 		expect(await ana.evaluate(() => history.length)).toBe(length);
 	});
 
+	// The shell's offline fieldset (C-04 §3.1; the #2595 review): room actions wait, the area rows still open.
+	test('C-01 offline: Take host and End the night are disabled; the area rows still navigate', async ({ world }) => {
+		const page = await world.openPhone('Ed');
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto('/room');
+		const take = page.locator(CARD).getByRole('button', { name: en.room.hostCard.take });
+		await expect(take).toBeEnabled();
+		await page.waitForLoadState('networkidle');
+		await page.context().setOffline(true);
+		await expect(take).toBeDisabled({ timeout: 6_000 });
+		await expect(
+			page.locator(HUB).getByRole('button', { name: new RegExp(`^${en.room.areas.endNight}`) })
+		).toBeDisabled();
+		await expect(row(page, en.room.areas.turns)).toHaveAttribute('href', '/room/turns');
+		await page.context().setOffline(false);
+		await expect(take).toBeEnabled({ timeout: 10_000 });
+	});
+
 	test('C-01: Take host opens C-22 over the hub, and Not now comes back to it', async ({ world }) => {
 		const page = await world.openPhone('Cy');
 		await page.setViewportSize({ width: 390, height: 844 });
