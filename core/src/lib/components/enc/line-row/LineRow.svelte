@@ -100,7 +100,7 @@
 	);
 
 	let menuOpen = $state(false);
-	let moreBtn: HTMLButtonElement;
+	let moreBtn = $state<HTMLButtonElement>();
 	const reorder = new Reorder(
 		() => ({ index, count, title: turn.song.title }),
 		(to) => onmove(turn.id, to)
@@ -126,6 +126,7 @@
 <div class="wrap">
 	<div
 		class="row"
+		role="group"
 		class:mine={mine && !songOnly}
 		class:drag={reorder.lifted}
 		class:err={failed}
