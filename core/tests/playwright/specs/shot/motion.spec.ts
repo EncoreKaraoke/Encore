@@ -109,15 +109,10 @@ const LIBRARY: Record<string, typeof DEMO_LIBRARY> = {
 /** How long a fan's reaction bucket takes to refill after a burst (the reaction probe's wait), so every run's burst
  *  sends as many as the first one did. */
 const BUCKET_REFILL_MS = 3_200;
-/** Rows that boot their core with extra env: a 3 s unservable TTL, so each run taps a song the TTL just killed. */
-const CORE_ENV: Record<string, Record<string, string>> = {
-	'phone-stalled-retry-after-ttl': { ENCORE_UNSERVABLE_TTL_MS: '3000' }
-};
 /** What a hold row's page read at each sample (`HOLD_SAMPLES`). */
 const HELD_LINE = { at250: 'Trying again…', at1000: 'Trying again…', settled: "Can't make this one right now" };
 const HELD: Record<string, typeof HELD_LINE> = {
-	'phone-stalled-retry': HELD_LINE,
-	'phone-stalled-retry-after-ttl': HELD_LINE
+	'phone-stalled-retry': HELD_LINE
 };
 
 let joins = 0;
@@ -409,6 +404,20 @@ async function mayaThenTheo(phones: { maya: Page; theo: Page; ana: Page }): Prom
 	await ana.waitForTimeout(3_000);
 }
 
+/** Theo's dead turn off with the queue's ✕: after a skip onto his dead file he keeps his spot (proposal 11), so the
+ *  next run can queue the song again. `dead` waits for the row first, because the route's heading paints before the
+ *  line's rows: a bare count raced the render and left the turn in, and the next add read as already queued. */
+async function dropDeadTurn(theo: Page, dead: boolean): Promise<void> {
+	await openQueue(theo);
+	const remove = theo.locator(SEL.queueRemove);
+	if (dead) await remove.first().waitFor({ state: 'visible', timeout: 10_000 });
+	while ((await remove.count()) > 0) {
+		await remove.first().click();
+		await theo.waitForTimeout(300);
+	}
+	await theo.goto('/');
+}
+
 /** The dock's box and what its strip is showing, for every dock row's `observe`. */
 const readDock = (page: Page) =>
 	page.evaluate(() => {
@@ -659,14 +668,14 @@ function queueYourSong(width: number): Make {
  *  own pacing cannot move them. The spec asserts all three (`HELD`). */
 const HOLD_SAMPLES = { at250: 250, at1000: 1000, settled: 2200 };
 
-function stalledRetryRow(browser: Browser, world: World, afterTtl: boolean): MotionScenario {
+function stalledRetryRow(browser: Browser, world: World): MotionScenario {
 	let maya: Page | undefined;
-	// Before the tap: no worker, so the dead card follows the room's verdict either side of the TTL (ruling 38), and a
-	// Try again that changes nothing ends on the words it started from.
+	// Before the tap: no worker, so the dead card follows the room's verdict (ruling 38), and a Try again that changes
+	// nothing ends on the words it started from.
 	const before = "Can't make this one right now";
 	return {
-		name: afterTtl ? 'phone-stalled-retry-after-ttl' : 'phone-stalled-retry',
-		what: `Phone 390x844, no worker${afterTtl ? ', after the TTL' : ''}: Try again on a dead card — the line pops to "Trying again…" (pop, --motion-base), holds 1.5 s, then the stalled line`,
+		name: 'phone-stalled-retry',
+		what: `Phone 390x844, no worker: Try again on a dead card — the line pops to "Trying again…" (pop, --motion-base), holds 1.5 s, then the stalled line`,
 		stepMs: 16,
 		scale: 1,
 		columns: 6,
@@ -683,19 +692,6 @@ function stalledRetryRow(browser: Browser, world: World, afterTtl: boolean): Mot
 				await maya.locator(SEL.songRow).first().locator(SEL.singAction).click();
 			}
 			const page = await asSinger(browser, world, opts, maya);
-			// AFTER THE TTL MEANS AFTER IT: wait for the server to call the song dead for want of a maker, with no job in
-			// flight. A run that opened inside the previous run's 3 s window tapped a job the TTL then killed mid-hold, and
-			// that verdict rightly cut the hold short.
-			if (afterTtl)
-				await expect
-					.poll(
-						async () => {
-							const lib = await (await page.request.get(`${world.baseURL}/api/library`)).json();
-							return (lib.noMakerFailed?.length ?? 0) > 0 && !(lib.processing?.length ?? 0);
-						},
-						{ timeout: 20_000, message: 'the TTL never killed the job' }
-					)
-					.toBe(true);
 			await page.goto('/');
 			await openQueue(page);
 			await expect(page.locator(SEL.processing).first()).toContainText(before, { timeout: 20_000 });
@@ -850,7 +846,9 @@ function songFailed(toCard: boolean): Make {
 	return (browser, world, cleanup) => {
 		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
 		let theoMedia = '';
+		let dead = false;
 		const skipToNotice = async (page: Page) => {
+			dead = true;
 			await transportTap(ph!.maya, 'skip');
 			await expect(page.locator(SEL.stateError)).toBeVisible({ timeout: 5_000 });
 		};
@@ -875,13 +873,7 @@ function songFailed(toCard: boolean): Make {
 					for (const q of ['caroline', 'believin', 'prayer']) await readySong(world, ph.maya, q);
 					theoMedia = (await world.awaitDemoTrack('believin')).id;
 				}
-				await openQueue(ph.theo);
-				const held = ph.theo.locator(SEL.queueRemove);
-				while ((await held.count()) > 0) {
-					await held.first().click();
-					await ph.theo.waitForTimeout(300);
-				}
-				await ph.theo.goto('/');
+				await dropDeadTurn(ph.theo, dead);
 				const ctx = await browser.newContext({
 					...opts,
 					viewport: { width: 1920, height: 1080 },
@@ -931,6 +923,7 @@ function songFailed(toCard: boolean): Make {
 function songDidntPlay(width: number): Make {
 	return (browser, world, cleanup) => {
 		let ph: { maya: Page; theo: Page; ana: Page } | undefined;
+		let dead = false;
 		return {
 			name: `phone-song-didnt-play-${width}`,
 			what: `Phone ${width}x844: "Your song didn’t play" rising over the dock on the Library tab as the TV fails Theo’s song, with Try again and Pick another (rise-in, --motion-base). The 0 ms frame is a seek artefact: in real time the sheet mounts once and starts at opacity 0 (rAF probe, #1047)`,
@@ -958,13 +951,7 @@ function songDidntPlay(width: number): Make {
 					await tv.route(`**/*${theoMedia}*`, (r) => r.fulfill({ status: 404, body: '' }));
 					await tv.goto(`/tv?room=${encodeURIComponent(world.code)}`);
 				}
-				await openQueue(ph.theo);
-				const held = ph.theo.locator(SEL.queueRemove);
-				while ((await held.count()) > 0) {
-					await held.first().click();
-					await ph.theo.waitForTimeout(300);
-				}
-				await ph.theo.goto('/');
+				await dropDeadTurn(ph.theo, dead);
 				await mayaThenTheo(ph);
 				const page = await asSinger(browser, world, opts, ph.theo, width);
 				await page.goto('/');
@@ -973,6 +960,7 @@ function songDidntPlay(width: number): Make {
 				return page;
 			},
 			trigger: async (page) => {
+				dead = true;
 				await transportTap(ph!.ana, 'skip');
 				await page.locator('.didnt-play').waitFor({ state: 'attached', timeout: 5_000 });
 			},
@@ -1430,11 +1418,8 @@ const SCENARIOS: Record<string, Make> = {
 	 *  (`pop` at --motion-base) and HOLDS a flat 1.5 s, then the card shows the room's latest word (stalled).
 	 *  ONE singer and ONE turn for every run: once the song is cooking its Sing row has no sing action, so each run
 	 *  reopens /queue as that singer and waits for the hold from the previous run's tap to lapse. */
-	'phone-stalled-retry': (browser, world) => stalledRetryRow(browser, world, false),
-
-	/** The same tap AFTER the TTL killed the job: a NEW job, whose first frame is a stage the server synthesised. Round
-	 *  5's hold ended on it at ~100 ms. The core's TTL is shortened (`CORE_ENV`) so every run taps a freshly dead song. */
-	'phone-stalled-retry-after-ttl': (browser, world) => stalledRetryRow(browser, world, true),
+	'phone-stalled-retry': (browser, world) => stalledRetryRow(browser, world),
+	// No "after the TTL" row: with no maker the TTL no longer kills the job (D-12, #2385), so that state is gone.
 
 	/** The leave confirm opening: bits-ui AlertDialog, encore-alert-in (scale .96→1 + fade) over encore-scrim-in. */
 	'phone-leave-dialog': (browser, world) => ({
@@ -2078,7 +2063,6 @@ function register(name: string, make: Make) {
 	test.describe(() => {
 		// The tuple form: Playwright reads any array whose second item is an object as `[value, options]`.
 		if (LIBRARY[name]) test.use({ demoLibrary: [LIBRARY[name], { scope: 'test' }] });
-		if (CORE_ENV[name]) test.use({ coreEnv: CORE_ENV[name] });
 		test(`motion ${name}`, async ({ browser, world }, testInfo) => {
 			test.setTimeout(180_000);
 			const cleanups: (() => Promise<unknown>)[] = [];
