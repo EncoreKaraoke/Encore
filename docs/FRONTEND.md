@@ -2742,6 +2742,11 @@ replaces the stand-in; the real join is still the old one at `/` until switch gr
   takes any colour (D-27), and Back returns focus to Change colour.
 - **I'm in** posts `/api/join` with one `opId` per page, redials the socket with the new cookie, waits for the
   snapshot's `me` (5 s at most), and replaces the entry with Discover (AR-30). No toast.
+- **S-11, the party is full** (ENC-PROB-211), in place with no history entry: from the preview's `full` flag (it
+  answers 200 with the cap and the name), or from a join refused `409 room_full` after the form was sent. "{cap}
+  phones are in {party}…" with the server's cap; Try again re-reads the preview, or re-sends a sent form with its
+  `opId`, and a spot opening shows the form with the typed name kept; Back to the start replaces the entry with
+  `/join`. Offline, Try again waits with its reason.
 - shortcut: That's me refused opens G-04 once #1991 builds it; a starting box is S-09's (#1998); no Finding / Still
   looking view, no sign flicker-on; home is `/discover` until G-05's switch PR.
 

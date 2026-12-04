@@ -277,11 +277,11 @@ export const en = {
 			needBoth: 'Type your name and password.',
 			done: (n: string) => `Logged in as ${n}. Your playlists are here.`
 		},
-		// S-11 Party is full. `n` is always the server's cap (R7).
+		// S-11 Party is full. `n` is always the server's cap (R7); a room with no name reads "this party".
 		full: {
 			title: 'This party is full',
 			body: (n: number, p: string) =>
-				`${n} phones are in ${p}, as many as the box takes. Ask someone to leave, or wait a minute and try again.`,
+				`${n} phones are in ${p || 'this party'}, as many as the box takes. Ask someone to leave, or wait a minute and try again.`,
 			retry: 'Try again',
 			start: 'Back to the start'
 		}
