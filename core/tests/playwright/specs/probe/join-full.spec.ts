@@ -29,7 +29,7 @@ test.describe('previewed, a box that takes one phone', () => {
 		await page.goto(`/join/${world.code}`);
 		const screen = page.locator('[data-screen="S-11"]');
 		await expect(screen.getByRole('heading', { name: 'This party is full' })).toBeVisible();
-		await expect(screen).toContainText('1 phones are in');
+		await expect(screen).toContainText('1 phone is in this party');
 		await expect(screen).toContainText('as many as the box takes');
 		const retry = page.locator(actions).getByRole('button', { name: 'Try again' });
 		const start = page.locator(actions).getByRole('button', { name: 'Back to the start' });
@@ -50,7 +50,8 @@ test.describe('previewed, a box that takes one phone', () => {
 		await expect
 			.poll(
 				async () => {
-					await retry.click().catch(() => {});
+					// Only while S-11 still shows: once the form is back there is no Try again to wait for.
+					if (await retry.isVisible()) await retry.click();
 					return page.locator('[data-screen="G-01"]').count();
 				},
 				{ timeout: 20_000 }
