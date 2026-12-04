@@ -1,11 +1,13 @@
 <!-- C11 TopBand (T-04 §3): who's singing, the song, and the cheer pill. A room notice takes the title's place. -->
 <script lang="ts">
-	import { t, renderTvNotice } from '$lib/copy/en-tv';
+	import { t } from '$lib/copy/en-tv';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
 	import type { PersonView, SongView, TvNoticeView } from '$lib/party/types';
 	import { tvClock } from '../rotation-clock';
-	import { liveNotices, nextExpiryIn } from './notices';
+	import { nextExpiryIn } from './notices';
+	import { noticeAt } from '../notices/queue';
 	import TvChip from '../chips/TvChip.svelte';
+	import NoticeSentence from '../notices/NoticeSentence.svelte';
 	import type { StageCheers } from './types';
 
 	let {
@@ -33,10 +35,10 @@
 		if (ms === null) return;
 		return tvClock.hold(ms, () => (clock = Date.now()));
 	});
+	// SHARED TVS-17 top mode: the newest live notice only, no "+N more"; skip and pause are T-06's bands, not this.
 	const notice = $derived.by(() => {
 		void clock;
-		const n = liveNotices(notices, Date.now())[0];
-		return n ? renderTvNotice(n.key, { by: n.by?.firstName ?? '', what: n.what }) : null;
+		return noticeAt(notices, Date.now())?.notice ?? null;
 	});
 	const more = $derived(Math.max(0, cheers.people - cheers.recent.length));
 
@@ -65,7 +67,7 @@
 <header class="band" bind:this={band}>
 	<TvChip person={singer} partner={partner ?? undefined} size="md" lit />
 	{#if notice}
-		<p class="notice">{notice}</p>
+		<p class="notice"><NoticeSentence notice={notice} size="sm" /></p>
 	{:else}
 		<p class="title">
 			<span class="song">{song.title}</span><span class="artist">{t.tv.t04.titleArtist('', song.artist)}</span>

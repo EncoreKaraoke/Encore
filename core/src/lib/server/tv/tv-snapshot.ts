@@ -142,9 +142,10 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	const recap = sceneOf === 'so-far' || sceneOf === 'finale' ? room.recap : undefined;
 	const payload = scenePayload(sceneOf, input, { ...facts.payload, phase: r.phase, recap });
 
-	// Only the people the TV shows: who's here (newest), the stage, the line, next up, and whom the recap names
-	// (never anyone who opted out: recapOf() leaves them unnamed).
+	// Only the people the TV shows: who's here (newest), the stage, the line, next up, whom the recap names (never
+	// anyone who opted out: recapOf() leaves them unnamed), and who did each live notice (its chip, SHARED TVS-18).
 	const refs: (PersonRef | null | undefined)[] = [
+		...(facts.notices ?? []).map((n) => n.by),
 		...(recap
 			? [recap.loud?.singer, recap.loud?.partner, ...recap.duets.flatMap((d) => [d.singer, d.partner]), ...recap.firsts]
 			: []),

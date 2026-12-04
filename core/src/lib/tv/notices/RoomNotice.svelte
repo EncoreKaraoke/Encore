@@ -1,0 +1,55 @@
+<!-- SHARED TVS-17 row mode: a notice takes over the screen's own bottom row (Who's here, Then, Up next, the live line,
+  …), the newest live one plus "+{n} more" for the others, so two never overlap. Each leaves at its own `expiresAt`:
+  one hold on the TV's clock (TVS-25) wakes at the next expiry, and the server's next delta confirms. With no live
+  notice it renders the screen's row (`children`). T-04's top mode is TopBand's. -->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import { t } from '$lib/copy/en-tv';
+	import type { TvNoticeView } from '$lib/party/types';
+	import { tvClock } from '../rotation-clock';
+	import { nextExpiryIn } from '../stage/notices';
+	import { noticeAt } from './queue';
+	import NoticeSentence from './NoticeSentence.svelte';
+
+	let { notices, children }: { notices: readonly TvNoticeView[]; children?: Snippet } = $props();
+
+	let clock = $state(0);
+	$effect(() => {
+		void clock;
+		const ms = nextExpiryIn(notices, Date.now());
+		if (ms === null) return;
+		return tvClock.hold(ms, () => (clock = Date.now()));
+	});
+	const shown = $derived.by(() => {
+		void clock;
+		return noticeAt(notices, Date.now());
+	});
+</script>
+
+{#if shown}
+	<p class="row" data-region="notice" aria-live="polite">
+		<NoticeSentence notice={shown.notice} size="md" />
+		{#if shown.more}<span class="more">{t.tv.t02.more(shown.more)}</span>{/if}
+	</p>
+{:else}
+	{@render children?.()}
+{/if}
+
+<style>
+	.row {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-md);
+		min-width: 0;
+		margin: 0;
+		font-family: var(--enc-font-family-body);
+		font-size: var(--enc-font-size-tv960-name);
+		font-weight: var(--enc-font-weight-semibold);
+		color: var(--enc-color-text-primary);
+	}
+	.more {
+		flex: none;
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-tv960-secondary);
+	}
+</style>

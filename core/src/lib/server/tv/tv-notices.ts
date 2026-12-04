@@ -18,6 +18,7 @@ export function createTvNotices(now: () => number) {
 				key: n.key,
 				by: n.by,
 				...(n.what !== undefined ? { what: n.what } : {}),
+				...(n.name !== undefined ? { name: n.name } : {}),
 				at: new Date(at).toISOString(),
 				expiresAt: new Date(at + TV_NOTICE_MS).toISOString()
 			};

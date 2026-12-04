@@ -97,4 +97,18 @@ describe('server-held TV notices (D-21, R23)', () => {
 		expect(new Set(live.map((n) => n.id)).size).toBe(2);
 		expect(live[0]!.what).toBe('skip');
 	});
+
+	test('ENC-TVF-009: a notice keeps {b} (`name`), and its actor is in `people` so the TV can draw their chip', () => {
+		const now = Date.parse('2026-12-05T22:41:00Z');
+		// Someone in the room who is away and in no turn, so the TV shows them nowhere else.
+		const r = room('jo');
+		const quiet = { ...r.people[0]!, singerId: 's-quiet', firstName: 'Quinn', here: false };
+		const withQuiet: RoomSnapshot = { ...r, people: [...r.people, quiet] };
+		expect(buildTvSnapshot(withQuiet, facts()).people['s-quiet']).toBeUndefined();
+		const notices = createTvNotices(() => now);
+		notices.add({ key: 'notice.line', by: { singerId: 's-quiet' }, what: 'remove', name: 'Jo', at: '' });
+		const withNotice = buildTvSnapshot(withQuiet, facts({ notices: notices.live() }));
+		expect(withNotice.notices[0]).toMatchObject({ key: 'notice.line', what: 'remove', name: 'Jo' });
+		expect(withNotice.people['s-quiet']).toEqual({ firstName: 'Quinn', slot: quiet.slot });
+	});
 });

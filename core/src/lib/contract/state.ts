@@ -289,6 +289,8 @@ export interface TvNotice {
 	key: NoticeWireKey;
 	by?: PersonRef;
 	what?: string;
+	/** `{b}` (SHARED TVS-18): the first name of the person it was done to, as `RoomNotice.name`. */
+	name?: string;
 	at: string;
 	expiresAt: string;
 }

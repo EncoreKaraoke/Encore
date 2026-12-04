@@ -3009,6 +3009,28 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
 - shortcut: `fitLys` (the lyric stack's fold) comes with the lyric engine (ENC-TVF-010); the screens wire their rows
   as they land.
 
+### TV room notices and the band (ENC-TVF-009)
+
+The server holds the TV's notices (`server/tv/tv-notices.ts`, D-21), so a reload inside a notice's 5 s shows it again
+until its `expiresAt`. Each carries `name` (`{b}`), and the snapshot's `people` carries every live notice's actor.
+The rules are pure, in `src/lib/tv/notices/queue.ts`, and the screens read them rather than keeping their own queue.
+
+- **Where:** `noticeSlot`: T-04 shows it in its top band, in the title's place. T-07, T-08 and T-13 to T-16 show none.
+  Every other screen shows it in its own bottom row.
+- **What:** `noticeAt` gives the newest live notice and how many others are live. Two never overlap: the row shows
+  "+n more", and the top band shows the newest only. Skip, pause and `fail.tv` are bands, never notices.
+- **The sentence** (`NoticeSentence`): the actor's `TvChip` inside it (`sm` on top, `md` in a row), `{b}` as a plain
+  `<bdi>`, from the `en-tv.ts` sentence split where the nodes go. `release` and `open` lead with the host icon and
+  name the actor on a second line.
+- **Leaving:** `RoomNotice` (a row) and `TopBand` each hold the TV's one clock to the next `expiresAt`, so a notice
+  leaves on time with no frame from the server, and the hold stops while the page is hidden.
+- **The band** (`bandAt`, for T-06): one at a time. Paused holds until the pause ends; otherwise the newest live
+  timed band wins, and Couldn't play > Skipped > Last call > Connected again breaks a tie. None shows on T-07, T-08,
+  T-13 to T-16.
+- **In the gallery:** `TV-notices` shows each form. `tests/component/tv-notices.spec.ts` checks them, the expiry and
+  the budget; `specs/tv-perf/notices.perf.ts` runs the throttled trace at both CPU rates.
+- shortcut: no screen mounts `RoomNotice` or draws a band yet; each T- screen's task and T-06 (ENC-TVS-606) use them.
+
 ### The stage and its stacking order
 
 `src/routes/tv/+page.svelte` owns one monotonic z-scale, higher = closer to the viewer. Two unrelated

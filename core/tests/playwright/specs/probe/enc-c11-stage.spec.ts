@@ -2,7 +2,7 @@
 // font scale 1.0 and 1.3, three phases, reduced motion on and off. No overflow, TV text floors (TV-06), contrast,
 // nothing focusable (T-04 §6), no blur (TV-14, TV-70), transform/opacity motion only (TV-13), reduced motion.
 // shortcut: axe-core is ENC-DS-010's harness (#1885); these checks are the QA-08 floor until it lands.
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { startGallery, type Gallery } from '../../world/gallery';
 import { FRAMES, PHASES, TEXT_SIZES, frameQuery } from '$lib/gallery/enc/registry';
 import { t } from '$lib/copy/en-tv';
@@ -259,6 +259,12 @@ test('C11 motion recording for review', async ({ browser }, info) => {
 
 // #2411 (03 D-21, R23): the TV drops a notice at its own `expiresAt`, with no frame from the server, and the song's
 // title comes back in its place. `C11_SHOTS=1` films it for review.
+/** "Priya joined the party" in the title's place, Priya as her chip inside the sentence (SHARED TVS-18). */
+async function expectJoined(stage: Locator): Promise<void> {
+	await expect(stage.locator('.notice [data-notice] .name')).toHaveText('Priya');
+	await expect(stage.locator('.notice')).toContainText(t.tv.notice.join({ by: '' }));
+}
+
 // #2465 review: a notice that arrives after the stage sat idle is timed from now, not from the last wake; one already
 // expired when it arrives never shows. The gallery hands both in 6 min after load.
 test('C11 a notice arriving after an idle stretch leaves at its own expiry; one already expired never shows', async ({
@@ -271,7 +277,7 @@ test('C11 a notice arriving after an idle stretch leaves at its own expiry; one 
 	const stale = page.locator('[data-case="room-notice-stale"]');
 	await expect(late.locator('.notice')).toHaveCount(0);
 	await page.clock.fastForward(6 * 60_000);
-	await expect(late.locator('.notice')).toHaveText(t.tv.notice.join({ by: 'Priya' }));
+	await expectJoined(late);
 	await expect(stale.locator('.notice'), 'expired before it arrived').toHaveCount(0);
 	await expect(stale.locator('.title')).toHaveText('Mr Brightside - The Killers');
 	await page.clock.fastForward(4_000);
@@ -290,7 +296,7 @@ test('C11 a room notice leaves at its expiry, and the title takes its place agai
 	await page.goto(url(100, 'peak', true), { waitUntil: 'networkidle' });
 	const ends = page.locator('[data-case="room-notice-ends"]');
 	await ends.scrollIntoViewIfNeeded();
-	await expect(ends.locator('.notice')).toHaveText(t.tv.notice.join({ by: 'Priya' }));
+	await expectJoined(ends);
 	// A jump, not a run: the stage's own animation timers would replay five minutes of ticks.
 	await page.clock.fastForward(5 * 60_000 - 1_000);
 	await expect(ends.locator('.notice'), 'still up a second before it ends').toHaveCount(1);
@@ -315,7 +321,7 @@ test('C11 states: the copy each state shows', async ({ page }) => {
 	await expect(s('no-lyrics')).toContainText('No lyrics for this one.');
 	await expect(s('slow-network').locator('.tag')).toHaveText('Catching up');
 	await expect(s('reconnecting').locator('.tag')).toHaveText('Reconnecting...');
-	await expect(s('room-notice').locator('.notice')).toHaveText(t.tv.notice.join({ by: 'Priya' }));
+	await expectJoined(s('room-notice'));
 	await expect(s('room-notice').locator('.title')).toHaveCount(0);
 	await expect(s('nobody-next').locator('.next')).toHaveText('Next up: nobody yet. Pick a song on your phone.');
 	await expect(s('nobody-next').locator('.pill')).toHaveText('Cheer on your phone');
