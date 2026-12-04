@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from encore_worker import __main__ as main
-from encore_worker.host import overrides
+from encore_worker.host import hardware, overrides
 from encore_worker.host.config import Config
 from encore_worker.protocol import frames as f
 from encore_worker.steps.align_steps import Adapters
@@ -147,6 +147,39 @@ async def test_a_restart_is_refused_while_a_job_runs_or_when_the_worker_cannot_r
         await _until(lambda: "worker:config-ack" in socket2.types())
         gate.set()
     assert "job(s) are running" in str(_ack(socket2)["error"])
+
+
+CPU_BOX = hardware.Report(machine="x86_64", python="3.12", platform="Linux")
+
+
+async def test_a_device_this_box_does_not_have_is_refused_and_nothing_is_saved() -> None:
+    socket = FakeSocket([_config(device="cuda")])
+    c = client(socket)
+    c.device = "cpu"
+    saved: list[dict[str, str]] = []
+    c.restart_with = saved.append
+    c.has_device = lambda device: hardware.has_device(device, CPU_BOX)
+    async with Session(c, socket):
+        await _until(lambda: "worker:config-ack" in socket.types())
+    assert _ack(socket)["ok"] is False and _ack(socket)["error"] == "this box has no cuda device"
+    assert saved == []
+
+
+def test_has_device_takes_the_cpu_and_the_probed_accelerator_only() -> None:
+    gpu = hardware.Report(machine="x86_64", python="3.12", platform="Linux", accelerator="cuda")
+    assert hardware.has_device("cpu", CPU_BOX) and not hardware.has_device("cuda", CPU_BOX)
+    assert hardware.has_device("cuda:1", gpu) and not hardware.has_device("mps", gpu)
+
+
+def test_a_saved_device_the_box_lacks_is_dropped_at_boot_and_its_own_pick_stands(tmp_path: Path) -> None:
+    env = {"XDG_CACHE_HOME": str(tmp_path)}
+    overrides.write(env, {"ENCORE_DEVICE": "cuda", "ENCORE_THREADS": "6"})
+    config = main.saved_device_checked(Config.from_env(overrides.environment(env)), CPU_BOX, env)
+    assert config.device is None and hardware.device_for(config.device, CPU_BOX) == "cpu"
+    assert overrides.read(env) == {"ENCORE_THREADS": "6"}, "only the bad device is forgotten"
+    # A device set by hand is the operator's, never dropped.
+    by_hand = {**env, "ENCORE_DEVICE": "cuda"}
+    assert main.saved_device_checked(Config.from_env(by_hand), CPU_BOX, by_hand).device == "cuda"
 
 
 def test_saved_boot_settings_fill_only_what_the_environment_leaves_unset(tmp_path: Path) -> None:

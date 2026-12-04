@@ -54,6 +54,19 @@ def environment(src: Mapping[str, str]) -> dict[str, str]:
     return out
 
 
+def drop(src: Mapping[str, str], key: str) -> None:
+    """Forget one saved value. Raises `OSError` when the file cannot be rewritten."""
+    saved = read(src)
+    if key not in saved:
+        return
+    del saved[key]
+    target = path(src)
+    tmp = f"{target}.tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(saved, fh)
+    os.replace(tmp, target)
+
+
 def clear(src: Mapping[str, str]) -> None:
     """Forget every saved value (a test, or an operator starting over)."""
     with contextlib.suppress(FileNotFoundError):

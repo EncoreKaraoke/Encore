@@ -121,6 +121,9 @@ class Client:
     #: Saves a boot-time setting (`host.overrides.write`) and ends the process for its supervisor to restart.
     #: None refuses a device or threads change, which only a restart can take.
     restart_with: Callable[[dict[str, str]], None] | None = None
+    #: Whether this box has a torch device (`hardware.has_device` on the boot probe), so a device it cannot
+    #: run on is refused before it is saved and reloaded on every boot. None takes any device (a test).
+    has_device: Callable[[str], bool] | None = None
     #: The compute slots core set live (`worker:config`), None for the boot pick (`Config.concurrency`).
     live_concurrency: int | None = None
     _socket: Socket | None = field(default=None, init=False)
@@ -414,6 +417,9 @@ class Client:
         """Why this change cannot be applied as asked, or None."""
         if (cfg.aligner or cfg.asr_model) and self.load_model is None:
             return "this worker cannot load models"
+        device = restart.get("ENCORE_DEVICE")
+        if device is not None and self.has_device is not None and not self.has_device(device):
+            return f"this box has no {device} device"
         if restart and self.restart_with is None:
             return "changing the device or threads needs a restart, which this worker cannot do itself"
         if restart and self._running:

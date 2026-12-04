@@ -130,9 +130,17 @@ async function confirm(d: ModelSettingsDeps, asks: Ask[]): Promise<Refusal | nul
 	);
 	const failed = answers.findIndex((a) => !a.ok);
 	if (failed < 0) return null;
-	asks.forEach((ask, i) => {
-		if (answers[i]?.ok && ask.change.concurrency !== undefined)
-			void configure(ask.workerId, { concurrency: ask.before.stems.concurrency }, CONFIG_TIMEOUT_MS);
+	// Waited for, so a worker left on the refused count is named in the log rather than silent until its next hello.
+	const putBack = asks.filter((ask, i) => answers[i]?.ok && ask.change.concurrency !== undefined);
+	const backs = await Promise.all(
+		putBack.map((ask) => configure(ask.workerId, { concurrency: ask.before.stems.concurrency }, CONFIG_TIMEOUT_MS))
+	);
+	backs.forEach((back, i) => {
+		if (!back.ok)
+			console.warn(
+				`[settings] worker ${putBack[i]!.workerId} did not go back to ${putBack[i]!.before.stems.concurrency} ` +
+					`jobs at once after a refused save: ${back.error ?? 'no answer'}`
+			);
 	});
 	const { workerId, change } = asks[failed]!;
 	const model = change.aligner ? 'align.aligner' : change.asrModel ? 'align.asrModel' : null;

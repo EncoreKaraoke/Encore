@@ -14,7 +14,7 @@ import asyncio
 import contextlib
 import os
 import time
-from collections.abc import Callable, Coroutine, Sequence
+from collections.abc import Callable, Coroutine, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, TypeVar
 
@@ -153,6 +153,22 @@ def restart_with(updates: dict[str, str]) -> None:
     os._exit(EXIT_RESTART)
 
 
+def saved_device_checked(config: Config, report: hardware.Report, env: Mapping[str, str]) -> Config:
+    """`config` without a device the admin saved from core that this box does not have, dropped from the
+    file so it is not reloaded on every boot; the box's own pick then stands. One set by hand stays."""
+    saved = overrides.read(env).get("ENCORE_DEVICE")
+    if config.device is None or env.get("ENCORE_DEVICE", "").strip() or config.device != saved:
+        return config
+    if hardware.has_device(config.device, report):
+        return config
+    try:
+        overrides.drop(env, "ENCORE_DEVICE")
+    except OSError as failed:
+        print(f"[worker] WARNING: could not forget the saved device {saved!r}: {failed}", flush=True)
+    print(f"[worker] WARNING: dropped the saved device {saved!r}, which this box does not have", flush=True)
+    return replace(config, device=None)
+
+
 def adapters_for(adapters: Adapters, job: JobRef, config: Config) -> Adapters:
     """`adapters` with the aligner on this job's English bundle (D-15 B5), or unchanged when the job names
     none this box takes (`steps.api.aligner_of`)."""
@@ -218,6 +234,7 @@ def _routes_described(config: Config) -> str:
 async def main() -> None:
     config = Config.from_env()
     report = hardware.probe()
+    config = saved_device_checked(config, report, os.environ)
     backend = hardware.resolve_backend(config.backend, report=report, mlx_bin=config.mlx_bin)
     device = hardware.device_for(config.device, report)
     ram_gb, free_ram_gb = hardware.memory_gb()
@@ -358,6 +375,7 @@ async def main() -> None:
         # D-15 B7: `worker:config` asks for a model to be loaded now, and a device or threads change restarts.
         load_model=lambda kind, model: load_model(adapters, config, kind, model),
         restart_with=restart_with,
+        has_device=lambda device: hardware.has_device(device, report),
     )
 
     # ONE registration, before any job: `DBOS.workflow` mutates a global registry. The steps are supplied as

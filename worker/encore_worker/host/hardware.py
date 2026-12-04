@@ -161,6 +161,13 @@ def device_for(configured: str | None, report: Report) -> str:
     return {"cuda": "cuda", "mps": "mps"}.get(report.accelerator, "cpu")
 
 
+def has_device(device: str, report: Report) -> bool:
+    """Whether this box can run on the torch device `device` (`cuda:1` counts as `cuda`): the CPU always, else
+    only the accelerator the probe found."""
+    kind = device.strip().split(":", 1)[0]
+    return kind == "cpu" or kind == report.accelerator
+
+
 def auto_asr_compute(device: str) -> str:
     """The transcriber's compute type when none is set. float16 is an optimisation on CUDA alone; elsewhere it
     reads as a bad transcription, not a dtype error. int8 is never picked: it is unmeasured against the
