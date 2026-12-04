@@ -180,6 +180,9 @@ export interface EncoreApp {
 	releaseSinger?: (singerId: string) => void;
 	/** A D-01 frame to one singer's phones only (a host invite, D-02). Assigned by server.ts; OPTIONAL as above. */
 	toSinger?: (singerId: string, frame: ServerFrame) => void;
+	/** `room.removed-you {by}` to a removed singer's phones, at once and ahead of the removal's own deltas (D-24).
+	 *  Assigned by server.ts; OPTIONAL as above. */
+	removedYou?: (singerId: string, by: PersonRef) => void;
 	/** Delete me mid-song: the song on now's cheers stop naming these person keys at once (D-06,
 	 *  `realtime/cheers.ts`). Assigned by server.ts, which owns the tally; OPTIONAL as above. */
 	forgetCheerer?: (keys: string[]) => void;

@@ -1,27 +1,37 @@
-// Removing someone from the room, on the People page (proposal 50). The `people` room control (D-02): anyone joined
-// may remove anyone but themselves, unless the room's host locked it; an admin session alone grants nothing (API-07).
-// The removal waits out the Undo window, then ends the night as a leave does. See docs/SERVER.md#removing-people.
+// Removing someone from the room (D-24, proposal 50). The `people` room control (D-02): anyone joined may remove anyone
+// but themselves, unless the room's host locked it; an admin session alone grants nothing (API-07). The removal is at
+// once, and its Undo (`restore`) puts the person and their turns back inside REMOVE_UNDO_MS. See
+// docs/SERVER.md#removing-people.
 
-import { REMOVE_UNDO_MS, type RoomPerson } from '../../contract';
+import { REMOVE_UNDO_MS, type QueueEntry, type RoomPerson, type ServerEvent } from '../../contract';
 import type { EncoreApp } from '../app';
+import { serverHub } from '../app';
 import type { Actor } from '../capabilities';
+import { handlePlayerCommand } from '../realtime/player';
+import { neighboursOf, undoIndex } from '../realtime/line-undo';
+import { storedOrder } from '../../contract/queue/rotation';
+import { isWaiting } from '../../contract';
 import { roomGate } from '../rooms/room-gate';
 import { roomMembership } from './join';
 import { doLeave, removableOnLeave } from './leave';
 
+export const RESTORE_USE = 'person-restore';
 // A little past the phone's toast, so an Undo tapped as it closes still lands.
 const UNDO_GRACE_MS = 2_000;
 
-interface Held {
-	timer: ReturnType<typeof setTimeout>;
-	by: Actor;
+/** What a restore puts back, kept on the server for the token's life: the token itself carries ids only. */
+interface Removed {
+	session: string | null;
+	turns: { entry: QueueEntry; before: { prevId: string | null; nextId: string | null } }[];
+	until: number;
 }
 
-const heldByApp = new WeakMap<EncoreApp, Map<string, Held>>();
-function heldOf(app: EncoreApp): Map<string, Held> {
-	let held = heldByApp.get(app);
-	if (!held) heldByApp.set(app, (held = new Map()));
-	return held;
+const removedByApp = new WeakMap<EncoreApp, Map<string, Removed>>();
+function removedOf(app: EncoreApp): Map<string, Removed> {
+	let m = removedByApp.get(app);
+	if (!m) removedByApp.set(app, (m = new Map()));
+	for (const [id, r] of m) if (r.until <= app.now()) m.delete(id);
+	return m;
 }
 
 function mayRemove(app: EncoreApp, actor: Actor, targetId: string): boolean {
@@ -29,9 +39,8 @@ function mayRemove(app: EncoreApp, actor: Actor, targetId: string): boolean {
 	return roomGate(app, actor.singerId, 'people').ok;
 }
 
-/** The room's members as the People page lists them, minus anyone whose removal is waiting out its Undo. */
+/** The room's members as the People page lists them. */
 export function listPeople(app: EncoreApp, roomId: string, actor: Actor): { here: RoomPerson[]; away: RoomPerson[] } {
-	const held = heldOf(app);
 	const { here, away } = roomMembership(app, roomId);
 	const row = (s: (typeof here)[number]) => ({
 		id: s.id,
@@ -40,55 +49,93 @@ export function listPeople(app: EncoreApp, roomId: string, actor: Actor): { here
 		songs: removableOnLeave(app, s.id).length,
 		canRemove: mayRemove(app, actor, s.id)
 	});
-	return {
-		here: here.filter((s) => !held.has(s.id)).map(row),
-		away: away.filter((s) => !held.has(s.id)).map(row)
-	};
+	return { here: here.map(row), away: away.map(row) };
 }
 
-/** `locked` is the `people` control refused: not joined, or the room's host locked it. */
-export type RemoveRefusal = 'unknown' | 'self' | 'locked';
+/** `locked` is the `people` control refused (not joined, or locked by the host), or the skip of their song is. */
+export type RemoveRefusal = 'unknown' | 'self' | 'locked' | 'not_yours';
 
-/** Starts the Undo window for removing `targetId` from `roomId`, here or away. Membership is read now, on the server. */
-export function requestRemove(
+/** Removes `targetId` from `roomId` now, here or away, and returns the restore token. Membership is read on the server.
+ *  The singer on stage is skipped first, under D-05's rules for a skip. */
+export function removePerson(
 	app: EncoreApp,
 	roomId: string,
 	actor: Actor,
-	targetId: string,
-	holdMs = REMOVE_UNDO_MS + UNDO_GRACE_MS
-): { refused: RemoveRefusal } | { held: true } {
+	targetId: string
+): { refused: RemoveRefusal } | { undo: string } {
 	const { here, away } = roomMembership(app, roomId);
-	const isHere = here.some((s) => s.id === targetId);
-	if (!isHere && !away.some((s) => s.id === targetId)) return { refused: 'unknown' };
+	const target = [...here, ...away].find((s) => s.id === targetId);
+	if (!target) return { refused: 'unknown' };
 	if (actor.singerId === targetId) return { refused: 'self' };
 	if (!mayRemove(app, actor, targetId)) return { refused: 'locked' };
 
-	const held = heldOf(app);
-	if (!held.has(targetId)) {
-		const timer = setTimeout(() => finishRemove(app, targetId), holdMs);
-		held.set(targetId, { timer, by: { singerId: actor.singerId, host: actor.host } });
+	const stage = app.state.entries.find((e) => e.id === app.state.playback.currentEntryId);
+	if (stage?.singerId === targetId) {
+		let refused: RemoveRefusal | null = null;
+		handlePlayerCommand({ cmd: 'skip', entryId: stage.id }, serverHub(app, actor.singerId), (e: ServerEvent) => {
+			if (e.type === 'player:stale' && e.singerOnly) refused = 'not_yours';
+			else if (e.type === 'player:locked') refused = 'locked';
+		});
+		if (refused) return { refused };
 	}
-	return { held: true };
-}
 
-/** Cancels a removal still in its window: whoever asked for it, or anyone the `people` control lets in. */
-export function undoRemove(app: EncoreApp, actor: Actor, targetId: string): 'undone' | 'gone' | 'forbidden' {
-	const held = heldOf(app);
-	const h = held.get(targetId);
-	if (!h) return 'gone';
-	const asker = Boolean(actor.singerId) && h.by.singerId === actor.singerId;
-	if (!asker && !roomGate(app, actor.singerId, 'people').ok) return 'forbidden';
-	clearTimeout(h.timer);
-	held.delete(targetId);
-	return 'undone';
-}
-
-function finishRemove(app: EncoreApp, targetId: string): void {
-	const h = heldOf(app).get(targetId);
-	heldOf(app).delete(targetId);
-	if (!h) return;
+	const turns = storedOrder(removableOnLeave(app, targetId))
+		.filter(isWaiting)
+		.map((entry) => ({ entry, before: neighboursOf(app.state.entries, entry.id) }));
+	const by = { singerId: actor.singerId! };
+	app.removedYou?.(targetId, by);
 	doLeave(app, targetId);
-	app.singers.endSession(targetId);
+	const session = app.singers.endSession(targetId);
 	app.releaseSinger?.(targetId);
 	app.publish({ type: 'singer:left', singerId: targetId });
+	app.roomChanged?.({ key: 'notice.person', by, name: target.displayName, at: new Date(app.now()).toISOString() });
+
+	const ttl = REMOVE_UNDO_MS + UNDO_GRACE_MS;
+	removedOf(app).set(targetId, { session, turns, until: app.now() + ttl });
+	return { undo: app.signer.sign(RESTORE_USE, { singerId: targetId, by: actor.singerId }, ttl) };
+}
+
+/** Undo of a removal inside its window: whoever removed them, or anyone the `people` control lets in. Their session
+ *  comes back, so the same phone is in again, and each turn goes back beside its old neighbour. `expired` covers a
+ *  forged, spent or late token. shortcut: a host cleared by the removal stays cleared, and a skipped song stays skipped. */
+export function restorePerson(
+	app: EncoreApp,
+	actor: Actor,
+	token: unknown,
+	targetId: string
+): 'restored' | 'expired' | 'forbidden' {
+	const removed = removedOf(app);
+	let refused: 'expired' | 'forbidden' = 'expired';
+	const data = app.signer.take<{ singerId: string; by: string }>(token, RESTORE_USE, (d) => {
+		if (d.singerId !== targetId || !removed.has(d.singerId)) return false;
+		if (!(actor.singerId && d.by === actor.singerId) && !roomGate(app, actor.singerId, 'people').ok) {
+			refused = 'forbidden';
+			return false;
+		}
+		return true;
+	});
+	if (!data) return refused;
+	const r = removed.get(data.singerId)!;
+	removed.delete(data.singerId);
+	if (r.session) app.singers.restoreSession(data.singerId, r.session);
+	// In the room again, as away until their phone, closed by the removal, reconnects.
+	app.presence.connect(data.singerId, app.now());
+	app.presence.disconnect(data.singerId, app.now());
+	const hub = serverHub(app, actor.singerId);
+	for (const { entry, before } of r.turns) {
+		// A song deleted from the library since is not booked again.
+		if (!app.mediaById.has(entry.mediaId) || app.state.entries.some((e) => e.id === entry.id)) continue;
+		app.state.applyQueueOp({ op: 'line.add', entry }, { heldId: null });
+		const others = storedOrder(app.state.entries as QueueEntry[])
+			.filter((e) => isWaiting(e) && e.id !== entry.id)
+			.map((e) => e.id);
+		const { rev, canonicalOps, entries } = app.state.applyQueueOp(
+			{ op: 'line.move', id: entry.id, toIdx: undoIndex(others, before) },
+			{ heldId: null }
+		);
+		hub.onEntryAdded?.(entry.mediaId, entries);
+		app.publish({ type: 'queue:patch', patch: { rev, ops: canonicalOps, entries } });
+	}
+	app.refreshMembership?.();
+	return 'restored';
 }

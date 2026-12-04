@@ -74,6 +74,16 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	app.toSinger = (singerId, frame) => {
 		for (const ws of singerSockets.of(singerId)) send(ws, frame);
 	};
+	// D-24: a removed singer's phones hear `room.removed-you` in a broadcast of its own, before the removal applies.
+	const removing = new Map<string, PersonRef>();
+	app.removedYou = (singerId, by) => {
+		removing.set(singerId, by);
+		try {
+			broadcast(null);
+		} finally {
+			removing.delete(singerId);
+		}
+	};
 
 	// Every phone and TV socket, so each gets the room as its viewer may see it (#1463).
 	const roomSockets = new Set<Ws>();
@@ -295,6 +305,12 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			const next = viewOf(ws.data.singerId, sync);
 			const d = ws.data.tv ? tvDeltas(ws, next) : diffSnapshots(ws.data.view, next);
 			ws.data.view = next;
+			const by = ws.data.singerId ? removing.get(ws.data.singerId) : undefined;
+			if (by) {
+				// What was waiting is from before the removal; the removal's own frame leads with it, and goes now.
+				ws.data.frames.flush();
+				d.unshift({ type: 'room.removed-you', by });
+			}
 			ws.data.frames.push(entry.rev, d, legacyFor(ws, e));
 			// The old TV plays, pauses and seeks on `playback:state`, and a seek moves no delta (positions are not
 			// compared), so it must not wait out the window or share a frame with the next command. Flushed after the
