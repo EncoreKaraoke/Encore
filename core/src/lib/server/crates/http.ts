@@ -1,7 +1,7 @@
 // What every /api/room/crates handler shares (03 D-09, §1.3): a joined caller from the session; for a write,
 // `canRoom('crates')`; and a 500 that names no detail.
-// shortcut: no per-singer write cap yet. 03's usual 10 a minute would stop an editor sorting a crate item by item;
-// add one sized for C-13 if a phone ever floods it.
+// Edits are not capped: 03's usual 10 a minute would stop an editor sorting a crate item by item. Only creation is
+// (`createRefusal` in service.ts).
 import { isHttpError, type Cookies } from '@sveltejs/kit';
 import { getApp, type EncoreApp } from '../app';
 import { apiFail } from '../http/api';

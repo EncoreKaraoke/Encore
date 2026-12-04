@@ -1506,6 +1506,9 @@ ENC-API-046's; `?all=1`, `add-many`, spending an item `undo` and `cratesRev` are
   and `PUT …/{id}/items` (`add`, `remove`, `move`) need `canRoom('crates')`. A locked caller gets `403 locked` naming
   the host, and nobody joined gets `401 not_joined`. A name is 1–24 UTF-16 code units, as for playlists. A second
   `add` of the same song is `409 duplicate`. A `move` outside the list is `400`.
+- **Limits on creating.** With no host every guest may make crates, so creation alone is capped: 60 a minute per
+  singer (`429 rate_limited`, `Retry-After: 60`) and 200 per room (`403 forbidden`, `detail.limit`), deleted crates
+  counted until the daily sweep. Edits and reorders are not capped, so an editor can sort a crate item by item.
 - **Undo.** `DELETE` answers `{ undo }`, a [signed token](#signed-tokens) that brings the crate back, with its items
   and its place, within 10 s, and tells the room with `notice.crate` (`what: 'delete'`). Each item op answers the
   list and an `undo` for its inverse, which D-42's `{ op: 'undo' }` spends. The daily sweep deletes crates deleted

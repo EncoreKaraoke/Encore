@@ -12,6 +12,24 @@ const UNDO_MS = 10_000;
 const RESTORE_USE = 'crate.restore';
 const ITEMS_UNDO_USE = 'crate.items.undo';
 
+/** With no host every guest may make crates, so creation alone is capped: per singer, and per room. Edits are not. */
+const CREATES_PER_MINUTE = 60;
+export const ROOM_CRATE_CEILING = 200;
+const recentCreates = new Map<string, number[]>();
+
+/** Why this singer may not make a crate now, or null when they may. Counts the create when it is allowed. */
+export function createRefusal(app: EncoreApp, singerId: string): 'rate_limited' | 'ceiling' | null {
+	const now = app.now();
+	const recent = (recentCreates.get(singerId) ?? []).filter((t) => now - t < 60_000);
+	if (recent.length) recentCreates.set(singerId, recent);
+	else recentCreates.delete(singerId);
+	if (recent.length >= CREATES_PER_MINUTE) return 'rate_limited';
+	// Deleted crates count until the daily sweep, so create-then-delete cannot grow the table past it either.
+	if (app.crates.countAll(app.activeRoomId) >= ROOM_CRATE_CEILING) return 'ceiling';
+	recentCreates.set(singerId, [...recent, now]);
+	return null;
+}
+
 const PHASES: readonly Phase[] = ['warmup', 'peak', 'late'];
 export const isPhase = (p: unknown): p is Phase => PHASES.includes(p as Phase);
 

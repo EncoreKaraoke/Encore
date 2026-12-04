@@ -1,5 +1,5 @@
 // Crates (03 D-09): the rows, always scoped to one room and to live (not deleted) crates. See docs/SERVER.md#crates.
-import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { crateItems, crates } from '../db/schema';
 import { ulid, type Phase } from '../../contract';
@@ -34,6 +34,15 @@ export class Crates {
 	/** The room's live crates in their order. */
 	list(roomId: string): CrateRow[] {
 		return this.#db.select().from(crates).where(this.#live(roomId)).orderBy(asc(crates.position)).all();
+	}
+
+	/** Every row the room holds, deleted ones awaiting the sweep included: what the room's ceiling counts. */
+	countAll(roomId: string): number {
+		return this.#db
+			.select({ n: sql<number>`count(*)` })
+			.from(crates)
+			.where(eq(crates.roomId, roomId))
+			.get()!.n;
 	}
 
 	get(roomId: string, id: string): CrateRow | null {

@@ -216,3 +216,35 @@ test('D-09: delete tells the room, and Undo within 10 s brings the crate back wi
 	expect(app.crates.purgeDeleted(app.clock)).toBe(1);
 	expect(app.crates.itemsOf([id])).toEqual([]);
 });
+
+test('D-09: one phone makes at most 60 crates a minute; edits and reorders are not capped', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const other = person(app, 'Gus');
+	let id = '';
+	for (let i = 0; i < 60; i++) {
+		const r = await create(me, { name: `C${i}` });
+		expect(r.status, `create ${i}`).toBe(200);
+		id = (await json(r)).data.id;
+	}
+	const refused = await create(me, { name: 'One more' });
+	expect(refused.status).toBe(429);
+	expect(refused.headers.get('retry-after')).toBe('60');
+	expect((await create(other, { name: 'Mine' })).status).toBe(200);
+	for (let i = 0; i < 30; i++) expect((await patch(me, id, { order: i % 2 })).status).toBe(200);
+	app.clock += 60_000;
+	expect((await create(me, { name: 'Next minute' })).status).toBe(200);
+});
+
+test('D-09: a room holds at most 200 crates, deleted ones counted until the sweep', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	for (let i = 0; i < 199; i++) app.crates.create(app.activeRoomId, `C${i}`, null, 'seed', T0);
+	const last = (await json(await create(me, { name: 'Last' }))).data.id as string;
+	expect((await remove(me, last)).status).toBe(200);
+	const full = await create(me, { name: 'Over' });
+	expect(full.status).toBe(403);
+	expect(await json(full)).toMatchObject({ code: 'forbidden', detail: { limit: '200' } });
+	app.crates.purgeDeleted(app.clock);
+	expect((await create(me, { name: 'Room again' })).status).toBe(200);
+});
