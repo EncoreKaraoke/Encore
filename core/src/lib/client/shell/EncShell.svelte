@@ -1,6 +1,11 @@
 <!-- What both phone route groups put around a new screen (01 §3, AR-09, DS-13): the Encore component set, the phone
   faces (each layout imports phone.css itself, the surface rule), the page's one PartyClient, the S-01 connection banner's slot, and in (client) the Toaster. The
   night's phase rides on <html> (AR-40), so the tokens follow it and phase.css fades them. -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import type { Phase } from '$lib/contract/state';
@@ -10,7 +15,8 @@
 	import FontPreload from '$lib/design/FontPreload.svelte';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
 	import ConnectionBanner from '$lib/client/state/ConnectionBanner.svelte';
-	import { useConnectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
+	import { isTrouble, useConnectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
+	import { page } from '$app/state';
 	import { party } from '$lib/party/store.svelte';
 	import { connectParty } from './session';
 	import { useBuzz } from '$lib/client/turn/buzz.svelte';
@@ -23,18 +29,24 @@
 	useSheetHost();
 	// The buzz lives outside the page, so it fires wherever you are (01 §6.3, OD-10).
 	useBuzz();
+	// 01 §7.1: a fixture build's `?offline=1` holds the page offline, already past S-01's 3 s.
+	const held =
+		typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__ && page.url.searchParams.get('offline') === '1';
 	// Not closed on unmount: the other group's layout takes the same client over (AR-09).
 	let client = $state<PartyClient | null>(null);
 	onMount(() => {
-		client = connectParty();
+		client = connectParty(held);
 	});
-	const banner = useConnectionBanner(() => party.connection !== 'online');
-	const inLine = $derived(party.lineOrder.some((id) => party.turns.get(id)?.mine));
+	const banner = useConnectionBanner(() => isTrouble(party.connection), held);
 
 	// AR-40: the room's phase, held on the singer's own phone until the song ends. Left on <html> when the shell
 	// unmounts: the other group's shell takes it over, and the old screens read no --enc-phase-* token.
 	const singing = $derived(
 		!!party.me && !!party.now && [party.now.singer.singerId, party.now.partner?.singerId].includes(party.me.singerId)
+	);
+	// S-01 §5: "Your place is kept" once you're in the line or on stage, never on Join (R4C-07).
+	const inLine = $derived(
+		!page.route.id?.startsWith('/(moment)/join') && (singing || party.lineOrder.some((id) => party.turns.get(id)?.mine))
 	);
 	let shown = $state<Phase | null>(null);
 	$effect(() => {
@@ -53,6 +65,7 @@
 <FontPreload />
 
 <div data-ui="enc" class="enc-root">
+	<!-- shortcut: one slot above every page; each screen's switch PR moves it under its own title row (S-01 §3). -->
 	<div data-region="banner">
 		<ConnectionBanner
 			connection={party.connection}
@@ -72,5 +85,11 @@
 		background:
 			radial-gradient(ellipse 90% 45% at 80% -8%, var(--enc-phase-room-glow) 0, transparent 70%), var(--enc-phase-bg);
 		color: var(--enc-color-text-primary);
+	}
+	/* S-01 §3: the plate takes the column's width, inside the page's gutter; nothing when it isn't shown. */
+	[data-region='banner']:not(:empty) {
+		max-width: var(--enc-size-phone);
+		margin-inline: auto;
+		padding: var(--enc-space-md) var(--enc-space-md) 0;
 	}
 </style>

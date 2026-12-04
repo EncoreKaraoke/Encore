@@ -2305,6 +2305,23 @@ frame's size, with toggles.
   resolves with the reason alone ("the song has changed"; the toast adds "Too late to undo:"); any other failure
   rejects, so the toast shows its failed state. The server side of the token is ENC-API-021.
 
+### The connection banner (S-01)
+
+The `(client)` and `(moment)` shell shows one `ConnectionBanner` (`data-region="conn-banner"`, `role="status"`) in
+flow above the page, the same words everywhere (ENC-PROB-201).
+
+- **When:** after 3 s of `connecting`, `reconnecting` or `offline`; a shorter blip shows nothing. Back online it says
+  "Connected" for 2 s, and a new drop during those 2 s goes straight back to "Reconnecting…". `left`, `removed` and
+  `full` never show it: their screen says why. The timer is one per page (`connectionBanner`), like the socket, so
+  moving between the groups keeps its count; the Now bar reads the same state through `pillConnection()`.
+- **What:** "Reconnecting…", then "Your place is kept." only when one of your songs is in the line or you're on
+  stage, never on Join, then "Changes wait until you're back.".
+- **Try again** calls `reconnectNow()` and is busy for one backoff step; taps meanwhile do nothing. If it had focus
+  when the plate goes, focus moves to the page's heading.
+- **`?offline=1`** (dev and fixture builds, 01 §7.1) holds the page offline from the start, banner already shown,
+  while the socket still applies the fixture's snapshot; nothing queued replays. Probes use `context.setOffline`.
+- shortcut: the slot sits above every page; each screen's switch PR moves it under its own title row (S-01 §3).
+
 ### C8 buttons on new screens
 
 A new screen's root calls `useEncUi()` (`src/lib/design/ui.ts`), and `ui/button` then renders its Encore set

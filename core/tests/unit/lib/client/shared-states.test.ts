@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 
 // ENC-DS-120 (02 C16, 01 AR-25): S-01's banner timing and S-09's retry schedule.
 
-const { ConnectionBannerTimer, SHOW_AFTER_MS, CONNECTED_MS } =
+const { ConnectionBannerTimer, SHOW_AFTER_MS, CONNECTED_MS, isTrouble, pillConnection } =
 	await import('$lib/client/state/useConnectionBanner.svelte');
 const { retryDelayMs, RetryLoop } = await import('$lib/client/state/useRetry.svelte');
 
@@ -37,16 +37,38 @@ describe('S-01 banner timing (AR-25)', () => {
 		b.stop();
 	});
 
-	test('trouble again while "Connected" shows drops it and waits the 3 s again', () => {
+	test('S-01 §11 flapping: a new drop while "Connected" shows goes straight back to Reconnecting…, no second 3 s', () => {
 		const b = new ConnectionBannerTimer();
 		b.set(true);
 		jest.advanceTimersByTime(SHOW_AFTER_MS);
 		b.set(false);
+		expect(b.showFor).toBe('back');
 		b.set(true);
-		expect(b.showFor).toBe('none');
-		jest.advanceTimersByTime(SHOW_AFTER_MS);
+		expect(b.showFor).toBe('offline');
+		// The Connected hold it interrupted never fires.
+		jest.advanceTimersByTime(CONNECTED_MS);
 		expect(b.showFor).toBe('offline');
 		b.stop();
+	});
+
+	test('01 §7.1 ?offline=1: held trouble shows at once', () => {
+		const b = new ConnectionBannerTimer();
+		b.set(true, true);
+		expect(b.showFor).toBe('offline');
+		b.stop();
+	});
+
+	test('connecting, reconnecting and offline are trouble; online and the terminal closes are not (#2265)', () => {
+		expect((['connecting', 'reconnecting', 'offline'] as const).every(isTrouble)).toBe(true);
+		expect((['online', 'left', 'removed', 'full'] as const).some(isTrouble)).toBe(false);
+	});
+
+	test('02 C1: the pill follows the banner: Reconnecting… while it shows, Connected while it holds', () => {
+		expect([pillConnection('offline'), pillConnection('back'), pillConnection('none')]).toEqual([
+			'reconnecting',
+			'back',
+			'online'
+		]);
 	});
 });
 

@@ -14,14 +14,16 @@ const COALESCE_MS = 250;
 
 let queue: OpQueue | null = null;
 
-export function connectParty(): PartyClient {
+/** `holdOffline`: dev fixtures' `?offline=1` (01 §7.1); the page reads offline, so nothing waiting replays. */
+export function connectParty(holdOffline = false): PartyClient {
 	const client = openParty({
 		role: 'phone',
 		store: party,
+		holdOffline,
 		coalesce: (apply) => createCoalescer(COALESCE_MS, apply),
 		onYouUp: buzzYouUp,
 		onFrame: (f) => void queue?.onFrame(f),
-		onSnapshot: () => queue?.replay()
+		onSnapshot: () => party.connection === 'online' && queue?.replay()
 	});
 	queue ??= new OpQueue({
 		client,

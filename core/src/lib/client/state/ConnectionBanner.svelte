@@ -5,6 +5,7 @@
 	import Button from '$lib/components/ui/button/button.svelte';
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
+	import { BACKOFF_MS } from '$lib/party/client';
 	import type { Connection } from '$lib/party/store.svelte';
 	import type { BannerShow } from './useConnectionBanner.svelte';
 
@@ -16,20 +17,55 @@
 	}
 
 	let { connection, showFor, inLine, onretry }: ConnectionBannerProps = $props();
+
+	// S-01 §5, §11: Try again is busy for one backoff step, and taps meanwhile are ignored.
+	let retrying = $state(false);
+	let retryTimer: ReturnType<typeof setTimeout> | undefined;
+	function retry() {
+		if (retrying) return;
+		retrying = true;
+		onretry();
+		retryTimer = setTimeout(() => (retrying = false), BACKOFF_MS[0]);
+	}
+	$effect(() => () => clearTimeout(retryTimer));
+
+	// S-01 §6: focus on Try again when the plate goes moves to the column's heading, not to the page's top.
+	// Removing the focused button blurs it with no relatedTarget, so only a move to another element clears this.
+	let hadFocus = false;
+	const focusIn = () => (hadFocus = true);
+	const focusOut = (e: FocusEvent) => void (e.relatedTarget && (hadFocus = false));
+	$effect(() => {
+		if (showFor === 'offline') return;
+		retrying = false;
+		if (!hadFocus) return;
+		hadFocus = false;
+		if (document.activeElement && document.activeElement !== document.body) return;
+		const heading = document.querySelector<HTMLElement>('[data-ui="enc"] h1');
+		if (!heading) return;
+		if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+		heading.focus({ preventScroll: true });
+	});
 </script>
 
 {#if showFor === 'offline'}
-	<div class="plate warn" role="status" data-region="connection-banner" data-connection={connection}>
+	<div
+		class="plate warn"
+		role="status"
+		data-region="conn-banner"
+		data-connection={connection}
+		onfocusin={focusIn}
+		onfocusout={focusOut}
+	>
 		<Wifi aria-hidden="true" />
 		<p>
 			<b>{t.nowbar.reconnecting}</b>
 			{#if inLine}{t.state.conn.placeKept}{/if}
 			{t.state.conn.wait}
 		</p>
-		<Button variant="quiet" size="tap" onclick={onretry}>{t.state.tryAgain}</Button>
+		<Button variant="quiet" size="tap" loading={retrying} onclick={retry}>{t.state.tryAgain}</Button>
 	</div>
 {:else if showFor === 'back'}
-	<div class="plate ok" role="status" data-region="connection-banner">
+	<div class="plate ok" role="status" data-region="conn-banner">
 		<Check aria-hidden="true" />
 		<p><b>{t.state.conn.connected}</b></p>
 	</div>
