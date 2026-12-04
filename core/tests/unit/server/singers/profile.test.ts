@@ -141,9 +141,11 @@ test('updateProfile trims, caps at 32 chars, and refuses a blank name', () => {
 test('a name longer than the cap is taken when its capped form is held (#1783)', () => {
 	const { app } = appHarness();
 	const held = 'x'.repeat(32);
-	const dana = doJoin(app, { displayName: held, color: SINGER_COLORS[0] }).singer;
+	// A 32-character name from before D-34's 16-unit join limit (a kept person's), stored as it was.
+	const dana = app.singers.create(held, 1, app.now(), app.activeRoomId);
+	app.presence.connect(dana.id);
 	expect(dana.displayName).toBe(held);
-	expect(() => doJoin(app, { displayName: `${held}yz`, color: SINGER_COLORS[1] })).toThrow(NameTakenError);
+	expect(() => assertNameFree(app, app.activeRoomId, `${held}yz`)).toThrow(NameTakenError);
 	const maya = doJoin(app, { displayName: 'Maya', color: SINGER_COLORS[1] }).singer;
 	expect(() => assertNameFree(app, app.activeRoomId, `${held.toUpperCase()}more`, maya.id)).toThrow(NameTakenError);
 	expect(() => assertNameFree(app, app.activeRoomId, `${held}more`, dana.id)).not.toThrow();

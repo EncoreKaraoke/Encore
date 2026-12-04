@@ -7,6 +7,7 @@ import {
 	nearestPaletteStop,
 	paletteStopAt,
 	type Check,
+	type MePatch,
 	type PlayerCommand,
 	type ProcessSettings,
 	type ProfilePatch,
@@ -35,6 +36,17 @@ export function legacySlotColor(slot: Slot): string {
 export function slotOfLegacyColor(hex: string): Slot {
 	const index = PALETTE_STOPS.indexOf(nearestPaletteStop(hex));
 	return ((Math.round(index / SLOT_STEP) % SINGER_SLOTS) + 1) as Slot;
+}
+
+// shim: legacy-adapter — the old You page's rename as D-34's `PATCH /api/me` body, and its one refusal line back
+// from the ApiError (a taken name, or the generic one). Deleted by ENC-YOU-090.
+export function legacyMePatch(displayName: string, color: string): MePatch {
+	return { name: displayName, slot: slotOfLegacyColor(color) };
+}
+export function legacyMeRefusal(body: unknown): string {
+	return (body as { code?: unknown } | null)?.code === 'duplicate'
+		? 'That name is taken — try another.'
+		: 'Could not save that';
 }
 
 // The failed-turn shim lives in legacy-entry.ts, so /tv can read it without this file.

@@ -199,8 +199,12 @@ export interface MeView {
 	isHost: boolean;
 	isAdmin: boolean;
 	capabilities: Record<RoomControl, 'yes' | 'locked'>;
+	/** This phone holds the person's `encore_device` cookie (D-34). */
 	kept: boolean;
+	/** The person has a login (D-34). */
 	hasLogin: boolean;
+	/** The login's username, present when `hasLogin` (G-32, DL-BLD-42). */
+	username?: string;
 	hostInvite?: MyHostInvite;
 	tonight: MyPerformanceTonight[];
 }

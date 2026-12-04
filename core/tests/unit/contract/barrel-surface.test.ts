@@ -108,6 +108,13 @@ const EXPECTED = [
 	'MIN_SONG_INTRO_MS',
 	'MIN_STAGE_DIM',
 	'MIN_TOKENS_TO_COMPARE',
+	// D-34 account and me: the name, password and username limits (contract/me.ts).
+	'NAME_MAX',
+	'PASSWORD_MIN',
+	'PASSWORD_MAX',
+	'USERNAME_MIN',
+	'USERNAME_MAX',
+	'USERNAME_RE',
 	// The server's notice keys (DL-BLD-25); each surface renders its own sentence from them.
 	'NOTICE_KEYS',
 	// The 48-stop player palette, read through presentation/player-palette.ts — the join screen's colour

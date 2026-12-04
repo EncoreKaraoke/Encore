@@ -1,6 +1,7 @@
 // A pure-ish handler so it unit-tests without HTTP; the route is a thin wrapper around it.
 
 import { canonicalHex, graceMsOf, isWaiting, type Singer, type Slot } from '../../contract';
+import { NAME_MAX } from '../../contract/join';
 import { singerSlots } from '../../design/tokens';
 import { slotOfLegacyColor } from '../../ws/legacy-adapter';
 import type { EncoreApp } from '../app';
@@ -26,6 +27,14 @@ export interface JoinResult {
 	singer: Singer;
 	/** The room this join landed in — the room identity the session then carries. */
 	roomId: string;
+}
+
+/** A new name over `NAME_MAX` (UTF-16 code units, D-34): the join's own limit, held here as well as in the request
+ *  parser, so no caller can mint a singer the rename would refuse. */
+export class NameTooLongError extends Error {
+	constructor() {
+		super(`display name over ${NAME_MAX} characters`);
+	}
 }
 
 /** Thrown when the requested display name is already held by someone still in the room. The message IS guest copy — `/api/join` returns it as `error` and JoinLanding renders it verbatim into `.err[role=alert]`, so it must read as a sentence with a next step, not developer text. `takenName` stays for callers and logs. */
@@ -220,6 +229,8 @@ export function doJoin(app: EncoreApp, input: JoinInput): JoinResult {
 
 	const name = (input.displayName ?? '').trim();
 	if (!name) throw new Error('display name required');
+	// A returning person keeps the name they already have; only a new name is held to the limit.
+	if (!input.personId && name.length > NAME_MAX) throw new NameTooLongError();
 	const { full, cap } = roomFull(app, room.id, input.personId);
 	if (full) throw new RoomFullError(cap);
 	// On the current token every earlier night ends, a copied singer cookie's included. A grace retry only replaces

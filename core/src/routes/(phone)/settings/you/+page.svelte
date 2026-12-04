@@ -21,6 +21,9 @@
 	import Icon from '$lib/ui/Icon.svelte';
 	import SettingsMark from '$lib/ui/SettingsMark.svelte';
 	import { resolve } from '$app/paths';
+	import { legacyMePatch, legacyMeRefusal } from '$lib/ws/legacy-adapter';
+	// shim: legacy-adapter. The server's D-34 name limit, so the old field stops where PATCH /api/me does.
+	import { NAME_MAX } from '$lib/contract/join';
 
 	interface KeepState {
 		kept: boolean;
@@ -122,11 +125,12 @@
 			const res = await fetch('/api/me', {
 				method: 'PATCH',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(patchBody)
+				// shim: legacy-adapter (D-34's MePatch)
+				body: JSON.stringify(legacyMePatch(patchBody.displayName, patchBody.color))
 			});
 			const body = await res.json().catch(() => ({}));
 			if (!res.ok) {
-				profileRefusal = { ...submitted, message: body.error ?? 'Could not save that' };
+				profileRefusal = { ...submitted, message: legacyMeRefusal(body) };
 				return;
 			}
 			savedName = patchBody.displayName;
@@ -469,7 +473,7 @@
 					id="profile-name"
 					variant="comfortable"
 					type="text"
-					maxlength={32}
+					maxlength={NAME_MAX}
 					autocomplete="off"
 					placeholder="e.g. Dana"
 					bind:value={name}
