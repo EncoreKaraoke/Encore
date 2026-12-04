@@ -1,0 +1,468 @@
+// The TV acceptance harness (ENC-TVP-001; SHARED §12, TVS-35 to TVS-40; 04 §8, §9). Every TV number is proved on a
+// desktop Chromium at 960 × 540, DPR 2, by script: `tvQuality` (text fit), `tvBudget` (DOM, promoted layers,
+// animations), `tvPerf` (a throttled trace: long tasks, frame gaps, layout in rAF), `tvDamage` (no paint outside the
+// exempt boxes between lyric lines) and `paintGuards` (TV-75, TV-76). Each returns its failures as readable lines, so
+// a spec can `expect(...).toEqual([])` and read every one. The perf ones run once per rate in `TV_RATES` (TVS-35a).
+import { expect, type CDPSession, type Page, type TestInfo } from '@playwright/test';
+import { formatFailures, quality, type Failure } from '../../parity/quality';
+
+/** 04 TV-01: the set's viewport, and its DPR. */
+export const TV_VIEWPORT = { width: 960, height: 540 } as const;
+export const TV_DPR = 2;
+/** TVS-35a: two throttled passes, both of which must pass. */
+export const TV_RATES = [6, 4] as const;
+/** 04 §8 / SHARED §12.1: the base budgets every screen is held to. */
+export const TV_BUDGET = { dom: 800, layers: 4, frameGapMs: 50, longTaskMs: 50, medianFps: 60, p5Fps: 55 } as const;
+/** 04 TV-05: text and controls sit inside 48 px left/right and 27 px top/bottom. */
+export const TV_SAFE = { x: 48, y: 27 } as const;
+/** 04 TV-06: no text under 20 px; sentences (`data-tv-text="body"`) not under 24. */
+export const TV_FLOOR = { any: 20, body: 24 } as const;
+
+/** TVS-35: each screen spec runs every state over this matrix. */
+export const TV_CROWDS = ['crowd3', 'crowd8', 'crowd13', 'crowd20'] as const;
+export const TV_HOSTS = ['none', 'alex'] as const;
+export const TV_SCALES = [1, 1.3] as const;
+export interface TvCase {
+	crowd: (typeof TV_CROWDS)[number];
+	host: (typeof TV_HOSTS)[number];
+	scale: (typeof TV_SCALES)[number];
+}
+/** Every crowd × host × font scale, in a stable order, for a screen spec's `for (const c of tvMatrix())`. */
+export const tvMatrix = (): TvCase[] =>
+	TV_CROWDS.flatMap((crowd) => TV_HOSTS.flatMap((host) => TV_SCALES.map((scale) => ({ crowd, host, scale }))));
+/** A case as a test title part, e.g. `crowd8 host=alex ×1.3`. */
+export const caseName = (c: TvCase): string => `${c.crowd} host=${c.host} ×${c.scale}`;
+
+/** TVS-35: Android font scale reaches the page as a larger root size (04 TV-02, TV-04). */
+export async function setTvScale(page: Page, scale: number): Promise<void> {
+	if (scale === 1) return;
+	await page.addStyleTag({ content: `html{font-size:calc(min(100vw / 60, 100vh / 33.75) * ${scale})}` });
+}
+
+const expectNone = (what: string, failures: string[]) =>
+	expect(failures.length, `${what} found:\n${failures.join('\n')}`).toBe(0);
+
+// ── TVS-36 tvQuality ────────────────────────────────────────────────────────────────────────────────────────────
+
+/** TVS-36: `quality(page)`'s errors and clipped text at the TV's sizes, plus overflow, the safe frame, overlapping
+ *  text and the type floor. Call `watchQuality(page)` before the page loads. */
+export async function tvQuality(page: Page): Promise<string[]> {
+	const base: Failure[] = await quality(page, {
+		surface: 'tv',
+		// The TV has no focus order but T-07's (TVS-44 times it), no phone copy rules and no main action.
+		skip: ['focus', 'copy', 'main-action', 'tap-target', 'colour-name', 'contrast', 'word-split']
+	});
+	const own = await page.evaluate(
+		({ safe, floor }) => {
+			const out: string[] = [];
+			const name = (el: Element) => {
+				const id = el.id ? `#${el.id}` : '';
+				const region = el.closest('[data-region]')?.getAttribute('data-region');
+				return `<${el.tagName.toLowerCase()}${id}>${region ? ` in [data-region=${region}]` : ''} "${(el.textContent ?? '').trim().slice(0, 40)}"`;
+			};
+			const W = innerWidth;
+			const H = innerHeight;
+			const texts: { el: Element; r: DOMRect }[] = [];
+			for (const el of document.body.querySelectorAll('*')) {
+				const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
+				if (!own) continue;
+				const cs = getComputedStyle(el);
+				if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+				const r = el.getBoundingClientRect();
+				if (!r.width || !r.height) continue;
+				texts.push({ el, r });
+				const px = parseFloat(cs.fontSize);
+				const min = el.closest('[data-tv-text="body"]') ? floor.body : floor.any;
+				if (px < min) out.push(`type floor: ${name(el)} is ${px} px, under ${min} px`);
+				if (cs.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 1 && cs.overflowX !== 'visible')
+					out.push(`overflow: ${name(el)} is ${el.scrollWidth} px wide in a ${el.clientWidth} px box`);
+				if (r.left < safe.x - 0.5 || r.top < safe.y - 0.5 || r.right > W - safe.x + 0.5 || r.bottom > H - safe.y + 0.5)
+					out.push(
+						`safe frame: ${name(el)} at ${Math.round(r.left)},${Math.round(r.top)}–${Math.round(r.right)},${Math.round(r.bottom)} is outside ${safe.x}/${safe.y} px`
+					);
+			}
+			for (let i = 0; i < texts.length; i++)
+				for (let j = i + 1; j < texts.length; j++) {
+					const a = texts[i]!;
+					const b = texts[j]!;
+					if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+					const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+					const y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+					if (x > 8 && y > 8)
+						out.push(`overlap: ${name(a.el)} and ${name(b.el)} overlap ${Math.round(x)} × ${Math.round(y)} px`);
+				}
+			return out;
+		},
+		{ safe: TV_SAFE, floor: TV_FLOOR }
+	);
+	return [...formatFailures(base).split('\n').filter(Boolean), ...own];
+}
+
+// ── TVS-37 tvBudget ─────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface ScreenBudget {
+	/** §12.1a `max DOM`; the global < 800 holds on top. */
+	maxDom?: number;
+	/** §12.1a `max layers`; never above 4. */
+	maxLayers?: number;
+	/** §12.1a `max animations` (running). */
+	maxAnimations?: number;
+	/** How long to sample the layer tree, ms. */
+	sampleMs?: number;
+}
+
+/** Promoted layers now: layers with a compositing reason other than being the root (CDP LayerTree). */
+async function promotedLayers(cdp: CDPSession, layers: { layerId: string; parentLayerId?: string }[]): Promise<number> {
+	let n = 0;
+	for (const l of layers) {
+		if (!l.parentLayerId) continue;
+		const { compositingReasonIds = [] } = (await cdp
+			.send('LayerTree.compositingReasons', { layerId: l.layerId })
+			.catch(() => ({ compositingReasonIds: [] }))) as { compositingReasonIds?: string[] };
+		if (compositingReasonIds.some((r) => r !== 'root')) n++;
+	}
+	return n;
+}
+
+/** TVS-37: DOM < 800 and ≤ the screen's row; promoted layers ≤ 4 and ≤ the row at every layer-tree change while it
+ *  samples; running animations ≤ the row, and none animating anything but transform and opacity. */
+export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<string[]> {
+	const out: string[] = [];
+	const maxDom = Math.min(TV_BUDGET.dom - 1, budget.maxDom ?? Infinity);
+	const maxLayers = Math.min(TV_BUDGET.layers, budget.maxLayers ?? Infinity);
+	const dom = await page.evaluate(() => document.querySelectorAll('*').length);
+	if (dom > maxDom) out.push(`DOM: ${dom} nodes, over ${maxDom}`);
+
+	const cdp = await page.context().newCDPSession(page);
+	let peak = 0;
+	const counts: Promise<void>[] = [];
+	cdp.on('LayerTree.layerTreeDidChange', ({ layers }) => {
+		if (!layers) return;
+		counts.push(promotedLayers(cdp, layers).then((n) => void (peak = Math.max(peak, n))));
+	});
+	await cdp.send('LayerTree.enable');
+	// One forced change so a still page reports its tree too.
+	await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+	await page.waitForTimeout(budget.sampleMs ?? 500);
+	await Promise.all(counts);
+	await cdp.send('LayerTree.disable').catch(() => {});
+	await cdp.detach().catch(() => {});
+	if (peak > maxLayers) out.push(`layers: ${peak} promoted layers at once, over ${maxLayers}`);
+
+	const anims = await page.evaluate(() =>
+		document.getAnimations().map((a) => {
+			const fx = a.effect as KeyframeEffect | null;
+			const el = fx?.target as Element | null;
+			const props = [
+				...new Set(
+					(fx?.getKeyframes() ?? []).flatMap((k) =>
+						Object.keys(k).filter((p) => !['offset', 'easing', 'composite', 'computedOffset'].includes(p))
+					)
+				)
+			];
+			return {
+				running: a.playState === 'running',
+				props,
+				who: el ? `<${el.tagName.toLowerCase()}${el.className ? `.${String(el.className).split(' ')[0]}` : ''}>` : '?'
+			};
+		})
+	);
+	const running = anims.filter((a) => a.running).length;
+	if (budget.maxAnimations !== undefined && running > budget.maxAnimations)
+		out.push(`animations: ${running} running, over ${budget.maxAnimations}`);
+	for (const a of anims) {
+		const bad = a.props.filter((p) => p !== 'transform' && p !== 'opacity');
+		if (bad.length) out.push(`animations: ${a.who} animates ${bad.join(', ')}; only transform and opacity may move`);
+	}
+	return out;
+}
+
+// ── Tracing, shared by tvPerf and tvDamage ──────────────────────────────────────────────────────────────────────
+
+export interface TraceEvent {
+	name: string;
+	cat: string;
+	ph: string;
+	ts: number;
+	dur?: number;
+	pid: number;
+	tid: number;
+	args?: { data?: Record<string, unknown> } & Record<string, unknown>;
+}
+
+/** Throttles the CPU by `rate`, records a Chrome trace of `categories` while `during` runs, and returns it. */
+async function traced(
+	page: Page,
+	rate: number,
+	categories: string[],
+	during: () => Promise<void>
+): Promise<TraceEvent[]> {
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+	const events: TraceEvent[] = [];
+	cdp.on('Tracing.dataCollected', ({ value }) => events.push(...(value as unknown as TraceEvent[])));
+	const done = new Promise<void>((r) => cdp.once('Tracing.tracingComplete', () => r()));
+	await cdp.send('Tracing.start', { traceConfig: { includedCategories: categories }, transferMode: 'ReportEvents' });
+	try {
+		await during();
+	} finally {
+		await cdp.send('Tracing.end');
+		await done;
+		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+		await cdp.detach().catch(() => {});
+	}
+	return events;
+}
+
+/** The renderer main thread's events: the thread that ran the page's `FireAnimationFrame`s, else the busiest. */
+function mainThread(events: TraceEvent[]): TraceEvent[] {
+	const named = events.find((e) => e.name === 'thread_name' && e.args?.name === 'CrRendererMain');
+	if (named) return events.filter((e) => e.pid === named.pid && e.tid === named.tid);
+	return events;
+}
+
+const quantile = (xs: number[], q: number) => {
+	if (!xs.length) return NaN;
+	const s = [...xs].sort((a, b) => a - b);
+	return s[Math.min(s.length - 1, Math.max(0, Math.floor(q * (s.length - 1))))]!;
+};
+
+// ── TVS-38 tvPerf ───────────────────────────────────────────────────────────────────────────────────────────────
+
+/** How long a trace runs before tvPerf starts counting, ms. */
+const SETTLE_MS = 500;
+
+export interface PerfOptions {
+	seconds: number;
+	rate: number;
+	/** For the artifacts and the messages. */
+	state: string;
+	/** Attach `trace.json` and `frames.json` here when anything fails. */
+	testInfo?: TestInfo;
+}
+
+/** TVS-38: over `seconds` at `rate`× CPU, 0 long tasks, 0 frame gaps over 50 ms, median ≥ 60 fps and p5 ≥ 55 fps,
+ *  and no Layout or style recalc inside a FireAnimationFrame. On failure, `trace.json` and `frames.json` are
+ *  attached. shortcut: frame times come from a harness rAF tap until `$lib/tv/frame.ts` (TV-29) exposes its own. */
+export async function tvPerf(page: Page, o: PerfOptions): Promise<string[]> {
+	await page.evaluate(() => {
+		const w = window as unknown as { __tvFrames: number[]; __tvLong: { start: number; ms: number; who: string }[] };
+		w.__tvFrames = [];
+		w.__tvLong = [];
+		new PerformanceObserver((l) => {
+			for (const e of l.getEntries())
+				w.__tvLong.push({
+					start: e.startTime,
+					ms: e.duration,
+					who: (e as PerformanceEntry & { attribution?: { name: string }[] }).attribution?.[0]?.name ?? ''
+				});
+		}).observe({ type: 'longtask' });
+		const tap = (t: number) => {
+			w.__tvFrames.push(t);
+			requestAnimationFrame(tap);
+		};
+		requestAnimationFrame(tap);
+	});
+	const events = await traced(page, o.rate, ['devtools.timeline'], async () => {
+		// Starting the trace and the throttle costs the page a task or two: count from after they settle.
+		await page.waitForTimeout(SETTLE_MS);
+		await page.evaluate(() => {
+			const w = window as unknown as { __tvFrames: number[]; __tvLong: unknown[] };
+			w.__tvFrames.length = 0;
+			w.__tvLong.length = 0;
+		});
+		await page.waitForTimeout(o.seconds * 1000);
+	});
+	const { frames, long } = await page.evaluate(() => {
+		const w = window as unknown as { __tvFrames: number[]; __tvLong: { start: number; ms: number; who: string }[] };
+		return { frames: w.__tvFrames.slice(), long: w.__tvLong.slice() };
+	});
+	const gaps = frames.slice(1).map((t, i) => t - frames[i]!);
+	const fps = gaps.map((g) => 1000 / g);
+	const median = quantile(fps, 0.5);
+	const p5 = quantile(fps, 0.05);
+	const out: string[] = [];
+	const at = `${o.state} at ${o.rate}× CPU`;
+	for (const t of long.filter((x) => x.ms > TV_BUDGET.longTaskMs))
+		out.push(`long task: ${Math.round(t.ms)} ms at ${Math.round(t.start)} ms${t.who ? ` (${t.who})` : ''}, ${at}`);
+	const slow = gaps.filter((g) => g > TV_BUDGET.frameGapMs);
+	if (slow.length)
+		out.push(
+			`frames: ${slow.length} gaps over ${TV_BUDGET.frameGapMs} ms (worst ${Math.round(Math.max(...slow))} ms), ${at}`
+		);
+	if (!(median >= TV_BUDGET.medianFps - 0.5))
+		out.push(`fps: median ${median.toFixed(1)}, under ${TV_BUDGET.medianFps}, ${at}`);
+	if (!(p5 >= TV_BUDGET.p5Fps)) out.push(`fps: p5 ${p5.toFixed(1)}, under ${TV_BUDGET.p5Fps}, ${at}`);
+	// Layout in rAF: a Layout or UpdateLayoutTree that starts inside a FireAnimationFrame on the same thread.
+	const main = mainThread(events);
+	const fires = main.filter((e) => e.name === 'FireAnimationFrame' && e.dur);
+	const nested = main.filter(
+		(e) =>
+			(e.name === 'Layout' || e.name === 'UpdateLayoutTree') && fires.some((f) => e.ts >= f.ts && e.ts < f.ts + f.dur!)
+	);
+	if (nested.length)
+		out.push(`layout in rAF: ${nested.length} Layout/UpdateLayoutTree inside requestAnimationFrame, ${at}`);
+	if (out.length && o.testInfo) {
+		await o.testInfo.attach(`trace-${o.state}-${o.rate}x.json`, {
+			body: JSON.stringify({ traceEvents: events }),
+			contentType: 'application/json'
+		});
+		await o.testInfo.attach(`frames-${o.state}-${o.rate}x.json`, {
+			body: JSON.stringify({ frames, gaps, medianFps: median, p5Fps: p5, longTasks: long }, null, 1),
+			contentType: 'application/json'
+		});
+	}
+	return out;
+}
+
+// ── TVS-38a tvDamage ────────────────────────────────────────────────────────────────────────────────────────────
+
+/** `[data-damage-exempt]` kinds and their paint rate caps per second (TV-74); undefined is unlimited. */
+const EXEMPT_CAP: Record<string, number | undefined> = {
+	beat: undefined,
+	time: 1,
+	'instrumental-time': 1,
+	'cheer-lane': undefined
+};
+
+export type DamageOptions = PerfOptions;
+/** What is left out at each end of a damage trace, µs (see `steady`). */
+const EDGE_US = 300_000;
+
+interface Rect {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+}
+const inside = (a: Rect, b: Rect) =>
+	a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.w <= b.x + b.w + 1 && a.y + a.h <= b.y + b.h + 1;
+/** A Paint event's clip quad (8 numbers, CSS px at DPR 1 page coordinates) as a rect. */
+function clipRect(e: TraceEvent): Rect | null {
+	const q = e.args?.data?.clip as number[] | undefined;
+	if (!q || q.length < 8) return null;
+	const xs = [q[0]!, q[2]!, q[4]!, q[6]!];
+	const ys = [q[1]!, q[3]!, q[5]!, q[7]!];
+	return {
+		x: Math.min(...xs),
+		y: Math.min(...ys),
+		w: Math.max(...xs) - Math.min(...xs),
+		h: Math.max(...ys) - Math.min(...ys)
+	};
+}
+
+/** TVS-38a: over `seconds` of steady state at `rate`× CPU, every paint between `ly:line` marks falls in a
+ *  `[data-damage-exempt]` box (each within its rate cap), and no Layout, UpdateLayoutTree or style recalc runs more
+ *  than one frame from a line change. Writes the damage per frame (px², by layer) to `damage.json`.
+ *  shortcut: paints are resolved by their `Paint` clip and `layerId`; RasterTask tiles are not mapped to rects. */
+export async function tvDamage(page: Page, o: DamageOptions): Promise<string[]> {
+	const exempt = await page.evaluate(() =>
+		[...document.querySelectorAll('[data-damage-exempt]')].map((el) => {
+			const r = el.getBoundingClientRect();
+			return { kind: el.getAttribute('data-damage-exempt') ?? '', r: { x: r.x, y: r.y, w: r.width, h: r.height } };
+		})
+	);
+	const events = await traced(
+		page,
+		o.rate,
+		['devtools.timeline', 'disabled-by-default-devtools.timeline.invalidationTracking', 'blink.user_timing'],
+		() => page.waitForTimeout(o.seconds * 1000)
+	);
+	const main = mainThread(events);
+	const lines = events.filter((e) => e.name === 'ly:line' && e.cat.includes('user_timing')).map((e) => e.ts);
+	const draws = main
+		.filter((e) => e.name === 'FireAnimationFrame' || e.name === 'BeginMainThreadFrame')
+		.map((e) => e.ts);
+	const frameUs = Math.max(
+		16_667,
+		quantile(
+			draws
+				.slice(1)
+				.map((t, i) => t - draws[i]!)
+				.filter((g) => g > 0),
+			0.5
+		) || 16_667
+	);
+	// "Within 1 frame of a line change": the frame that renders it (which, throttled, can start most of a frame after
+	// the mark) and the one after it.
+	const nearLine = (ts: number) => lines.some((l) => ts >= l - frameUs && ts <= l + frameUs * 2.5);
+	// Timed events only: metadata (`ph: 'M'`) carries ts 0.
+	const timed = main.filter((e) => e.ph !== 'M' && e.ts > 0).map((e) => e.ts);
+	const start = Math.min(...timed);
+	const end = Math.max(...timed);
+	// The steady window: starting the trace and the throttle, and ending them, each restyle the page once.
+	const steady = main.filter((e) => e.ts > start + EDGE_US && e.ts < end - EDGE_US);
+	const out: string[] = [];
+	const at = `${o.state} at ${o.rate}× CPU`;
+	const perBox = new Map<number, number>();
+	const damage: { frame: number; layer: string; px2: number }[] = [];
+	for (const e of steady.filter((x) => x.name === 'Paint')) {
+		const r = clipRect(e);
+		if (!r || !r.w || !r.h) continue;
+		const frame = Math.floor((e.ts - start) / frameUs);
+		damage.push({ frame, layer: String(e.args?.data?.layerId ?? ''), px2: Math.round(r.w * r.h) });
+		if (nearLine(e.ts)) continue;
+		const box = exempt.findIndex((b) => inside(r, b.r));
+		if (box < 0) {
+			out.push(
+				`paint outside the exempt boxes between lines: ${Math.round(r.w)} × ${Math.round(r.h)} at ${Math.round(r.x)},${Math.round(r.y)} (layer ${e.args?.data?.layerId ?? '?'}), ${at}`
+			);
+			continue;
+		}
+		perBox.set(box, (perBox.get(box) ?? 0) + 1);
+	}
+	for (const [i, n] of perBox) {
+		const cap = EXEMPT_CAP[exempt[i]!.kind];
+		if (cap !== undefined && n / o.seconds > cap + 0.5)
+			out.push(
+				`exempt box [data-damage-exempt=${exempt[i]!.kind}] painted ${(n / o.seconds).toFixed(1)}/s, over ${cap}/s, ${at}`
+			);
+	}
+	const relayout = steady.filter(
+		(e) => ['Layout', 'UpdateLayoutTree', 'RecalculateStyles'].includes(e.name) && !nearLine(e.ts)
+	);
+	if (relayout.length) {
+		const away = (ts: number) =>
+			lines.length ? `${Math.round(Math.min(...lines.map((l) => Math.abs(ts - l))) / 1000)} ms` : 'no line';
+		out.push(
+			`layout or style recalc between lines: ${relayout.length} (${[...new Set(relayout.map((e) => e.name))].join(', ')}; from the nearest line: ${relayout
+				.slice(0, 5)
+				.map((e) => away(e.ts))
+				.join(', ')}), ${at}`
+		);
+	}
+	if (o.testInfo)
+		await o.testInfo.attach(`damage-${o.state}-${o.rate}x.json`, {
+			body: JSON.stringify(damage),
+			contentType: 'application/json'
+		});
+	return out;
+}
+
+// ── TV-75, TV-76 paintGuards ────────────────────────────────────────────────────────────────────────────────────
+
+/** TV-75, TV-76, DL-BLD-45: no element with both a text stroke and a text shadow, and none transitioning `all` or
+ *  anything but transform and opacity. */
+export async function paintGuards(page: Page): Promise<string[]> {
+	return page.evaluate(() => {
+		const out: string[] = [];
+		const name = (el: Element) =>
+			`<${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${el.className && typeof el.className === 'string' ? `.${el.className.split(' ')[0]}` : ''}>`;
+		for (const el of document.querySelectorAll('*')) {
+			const cs = getComputedStyle(el);
+			const stroke = cs.getPropertyValue('-webkit-text-stroke-width');
+			if (stroke && stroke !== '0px' && cs.textShadow !== 'none')
+				out.push(`TV-75: ${name(el)} has a text stroke (${stroke}) and a text shadow`);
+			const dur = cs.transitionDuration.split(',').map((d) => parseFloat(d));
+			const props = cs.transitionProperty.split(',').map((p) => p.trim());
+			props.forEach((p, i) => {
+				const d = dur[i % dur.length] ?? 0;
+				if (!d) return;
+				if (p === 'all') out.push(`TV-76: ${name(el)} transitions all`);
+				else if (p !== 'transform' && p !== 'opacity' && p !== 'none') out.push(`TV-76: ${name(el)} transitions ${p}`);
+			});
+		}
+		return out;
+	});
+}
+export const expectPaintGuards = async (page: Page) => expectNone('paintGuards(page)', await paintGuards(page));
