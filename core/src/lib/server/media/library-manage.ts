@@ -4,6 +4,7 @@ import { DELETE_UNDO_MS, readinessOf, type LibrarySizes, type Media, type QueueE
 import type { MediaStore } from './store';
 import { candidateAudioRefs } from './paths';
 import { derivedRefsOf } from './retention';
+import { slicer } from '../slice';
 import {
 	readSidecar,
 	readSidecarInOrder,
@@ -145,15 +146,17 @@ export async function librarySizes(
 	read: (id: string) => Promise<MediaSidecar | null> = readSidecar
 ): Promise<LibrarySizes> {
 	const out: LibrarySizes = { songs: {}, totalBytes: 0, keptBytes: 0, capBytes };
-	await Promise.all(
-		ready.map(async (m) => {
-			const [bytes, side] = await Promise.all([songBytes(m, store), read(m.id)]);
-			const kept = side?.library.keep === true;
-			out.songs[m.id] = { bytes, plays: side?.library.playCount ?? 0, kept };
-			out.totalBytes += bytes;
-			if (kept) out.keptBytes += bytes;
-		})
-	);
+	// A song at a time, giving the event loop back every slice: `size` is a stat per file, and the whole library at
+	// once (about 40 files a song) held it for 40 s on 3,000 songs, under the setup checks' 15 s refresh.
+	const letIn = slicer();
+	for (const m of ready) {
+		const [bytes, side] = await Promise.all([songBytes(m, store), read(m.id)]);
+		const kept = side?.library.keep === true;
+		out.songs[m.id] = { bytes, plays: side?.library.playCount ?? 0, kept };
+		out.totalBytes += bytes;
+		if (kept) out.keptBytes += bytes;
+		await letIn();
+	}
 	return out;
 }
 
