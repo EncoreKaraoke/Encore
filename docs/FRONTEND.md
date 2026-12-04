@@ -2792,8 +2792,10 @@ scrim. The shell (`EncShell`) mounts it only while `shamePopup` (`shame.svelte.t
 - **Wired:** the Adds of G-05 Discover, G-07 See all and the G-08 crate pass `title`, so a banned song's reject opens
   the popup there (`tests/playwright/specs/probe/shame-crate.spec.ts`); the crate keeps listing the song. Search's
   trigger is `tests/playwright/specs/probe/shame-search.spec.ts`.
-- shortcut: the G-10 sheet isn't built, so the gallery's ShamePopup section stands in for it
-  (`tests/component/shame.spec.ts`); the sheet passes `title` with its Add when it ships.
+- **From the G-10 sheet:** its Add closes the sheet, except for a banned song. That sheet stays open, so the popup
+  opens over it and closes back to its Add. `shame-frames.spec.ts` covers this, G-06-AT-15, and `quality(page)` on
+  Search and over the sheet at p320/p390 × 100/130 %.
+- G-16 Add all shows no popup (it counts the skip); that is #2017's.
 
 ### Room is waking up (S-09)
 

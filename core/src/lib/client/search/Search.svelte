@@ -364,8 +364,12 @@
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
 	}
+	/* Links in a line of text, each still a full tap target. */
 	.try a,
 	.foot a {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--enc-size-tap-min);
 		color: var(--enc-color-text-primary);
 	}
 	/* The crate links run on one line with a dot between them (G-06 §3). */
