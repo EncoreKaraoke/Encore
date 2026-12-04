@@ -151,8 +151,15 @@ test('C11 motion: transform and opacity only, Get ready brightens once within 1.
 	page
 }) => {
 	await open(page, 100, 'peak', false);
-	const motion = await page.evaluate(() =>
-		document.getAnimations().map((a) => {
+	const motion = await page.evaluate(() => {
+		// The brighten runs once for 1.2 s from first paint, and a finished animation leaves getAnimations(): on a page
+		// that takes longer than that to settle it was already gone. Replay it, so it is read while it runs.
+		for (const el of document.querySelectorAll<HTMLElement>('[data-case="get-ready"] .next[data-soon] .overlay')) {
+			el.style.animation = 'none';
+			void el.offsetWidth;
+			el.style.animation = '';
+		}
+		return document.getAnimations().map((a) => {
 			const effect = a.effect as KeyframeEffect;
 			const props = new Set(effect.getKeyframes().flatMap((k) => Object.keys(k)));
 			for (const k of ['offset', 'easing', 'composite', 'computedOffset']) props.delete(k);
@@ -163,8 +170,8 @@ test('C11 motion: transform and opacity only, Get ready brightens once within 1.
 				iterations: timing.iterations,
 				ms: Number(timing.duration)
 			};
-		})
-	);
+		});
+	});
 	expect(motion.length).toBeGreaterThan(0);
 	for (const m of motion)
 		expect(
