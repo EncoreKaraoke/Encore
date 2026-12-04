@@ -18,6 +18,7 @@ const config: KnipConfig = {
 		'src/app.html',
 		'src/routes/**/+page.{svelte,ts}',
 		'src/routes/**/+page.server.ts',
+		'src/routes/**/+layout.server.ts',
 		'src/routes/**/+layout.{svelte,ts}',
 		'src/routes/**/+error.svelte',
 		'src/routes/**/+server.ts',
@@ -48,9 +49,7 @@ const config: KnipConfig = {
 		// shortcut: C12's list is built ahead of its screen (H-04); the Room setup switch PR (#2128) mounts it.
 		'src/lib/components/enc/checks/CheckList.svelte',
 		// shortcut: the DS-20 icon set ships whole before any screen uses it; drop once the switch PRs import them.
-		'src/lib/components/enc/icons/**',
-		// shortcut: only the gallery's `.devsvelte` layout mounts FontPreload; drop once a real new layout does.
-		'src/lib/design/FontPreload.svelte'
+		'src/lib/components/enc/icons/**'
 	],
 	// Both are real and neither is ever imported: `shadcn-svelte` is the re-vendoring CLI, and
 	// `svelte-check` is invoked through `bun --bun`, which knip cannot see. `node:sqlite` is a Node built-in, not a

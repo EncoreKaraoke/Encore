@@ -33,8 +33,7 @@ export class ConnectionBannerTimer {
 	}
 }
 
-/** `trouble`: the socket isn't online (`party.connection !== 'online'`), or, before joining, the page's own check.
- *  @knipignore Built ahead (C16, S-01): the first caller is the shared-states switch PR, #2000. */
+/** `trouble`: the socket isn't online (`party.connection !== 'online'`), or, before joining, the page's own check. */
 export function useConnectionBanner(trouble: () => boolean): { readonly showFor: BannerShow } {
 	const timer = new ConnectionBannerTimer();
 	$effect(() => timer.set(trouble()));
