@@ -71,6 +71,26 @@ test('QA-15: every leaf is a non-empty string, a string list or a function', () 
 	expect(bad).toEqual([]);
 });
 
+test('S-01-AT-09 (R4C-07, AR-38): no "Reconnect to", "Offline:" or "server" in guest copy', () => {
+	const words: string[] = [];
+	const walk = (node: unknown) => {
+		if (typeof node === 'string') return void words.push(node);
+		if (Array.isArray(node)) return void node.forEach(walk);
+		// A sentence builder: its text with sample arguments (a number reads as a count, a place or minutes).
+		if (typeof node === 'function') {
+			try {
+				return walk(node(...Array.from({ length: node.length }, () => 2)));
+			} catch {
+				return;
+			}
+		}
+		if (node && typeof node === 'object') Object.values(node).forEach(walk);
+	};
+	walk(t);
+	expect(words.length).toBeGreaterThan(500);
+	expect(words.filter((w) => /Reconnect to|Offline:|\bserver\b/i.test(w))).toEqual([]);
+});
+
 test('AR-39 / DL-BLD-25: every wire notice key has a sentence on the phone and the TV, and nothing else does', () => {
 	expect(Object.keys(t.notice).sort()).toEqual([...NOTICE_KEYS, 'phone'].sort());
 	expect(Object.keys(tvCopy.tv.notice).sort()).toEqual([...NOTICE_KEYS].sort());

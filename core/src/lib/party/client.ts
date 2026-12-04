@@ -44,6 +44,9 @@ export interface PartyClientOptions {
 	/** TV channel: the page's screen id, sent as `screen=`; `fresh` mints a new one. The TV page passes
 	 *  `(fresh) => tvScreenId(undefined, fresh)` ($lib/party may not import $lib/tv). */
 	screenId?: (fresh: boolean) => string;
+	/** Dev fixtures' `?offline=1` (01 §7.1): the socket still runs, so the fixture's snapshot lands, but the page
+	 *  reads `offline` throughout. Terminal closes still win. */
+	holdOffline?: boolean;
 	/** Bind visibility/online/offline listeners. No-op outside a browser. */
 	bindLifecycle?: boolean;
 	isVisible?: () => boolean;
@@ -91,6 +94,7 @@ export class PartyClient {
 		this.#o = {
 			connect: (url) => new WebSocket(url) as unknown as PartySocket,
 			bindLifecycle: true,
+			holdOffline: false,
 			isVisible: () => !hasDocument() || document.visibilityState === 'visible',
 			isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
 			random: Math.random,
@@ -263,6 +267,7 @@ export class PartyClient {
 	}
 
 	#setConnection(next: Connection): void {
+		if (this.#o.holdOffline && (next === 'online' || next === 'reconnecting')) next = 'offline';
 		if (this.#o.store.connection !== next) this.#o.store.connection = next;
 	}
 

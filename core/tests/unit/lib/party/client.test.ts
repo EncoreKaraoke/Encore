@@ -136,6 +136,31 @@ test('AR-23: onSnapshot runs after each snapshot is applied, so the offline queu
 	expect(seen).toEqual([7, 9]);
 });
 
+test('01 §7.1 ?offline=1: holdOffline keeps the page offline while the snapshot still lands; a terminal close wins', () => {
+	const store = new PartyStore();
+	const c = clock();
+	const sockets: FakeSocket[] = [];
+	const client = new PartyClient({
+		role: 'phone',
+		store,
+		holdOffline: true,
+		connect: (u) => (sockets.push(new FakeSocket(u)), sockets.at(-1)!),
+		bindLifecycle: false,
+		setTimeoutFn: c.set,
+		clearTimeoutFn: c.clear
+	});
+	client.open();
+	sockets[0]!.open();
+	expect(store.connection).toBe('offline');
+	sockets[0]!.frame({ t: 'snapshot', epoch: EPOCH, rev: 4, room: S });
+	expect(store.rev).toBe(4);
+	sockets[0]!.drop();
+	expect(store.connection).toBe('offline');
+	c.advance(c.nextIn());
+	sockets[1]!.drop(LEFT_CLOSE_CODE);
+	expect(store.connection).toBe('left');
+});
+
 test('AR-20: a skipped rev triggers one resync, and the next snapshot replaces the state', () => {
 	const { client, last, store } = setup();
 	client.open();
