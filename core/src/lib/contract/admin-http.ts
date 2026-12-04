@@ -2,7 +2,7 @@
 import type { PersonRef } from './roles';
 import type { JobKind, JobType, Slot, Song } from './state';
 import type { ModelOverrides, ModelProfile } from './core/model-profile';
-import type { WorkerCatalogue } from './core/events';
+import type { ModelInfo, WorkerCatalogue } from './core/events';
 
 /** How a remake runs (D-15 B9): the profile's, the best model a worker reported, only one worker, or one stems pair.
  *  @knipignore The request's contract shape: the server reads `using` as unknown (jobs/remake-using.ts), and the
@@ -26,6 +26,54 @@ export interface ProfileUsage {
 export interface ProfileView {
 	profile: ModelProfile;
 	usage: Record<string, ProfileUsage>;
+}
+
+/** `GET /api/admin/storage` (A-13, D-46). Sizes in GB; `clearPreview.bytes` is what `POST /storage/clear` expects. */
+export interface StorageInfo {
+	capGb: number | null;
+	usedGb: number;
+	freeGb: number;
+	songsRoom: number;
+	diskFreeGb: number;
+	stopGb: number;
+	low: boolean;
+	parts: { id: 'audio' | 'derived' | 'meta' | 'thumbs'; gb: number; clearableGb?: number; keep: boolean }[];
+	clearPreview: { gb: number; songs: number; bytes: number };
+}
+
+/** `GET /api/admin/network` (A-14, D-46): the join address, the ones on offer, and the box's last check of it. */
+export interface NetworkInfo {
+	joinOrigin: string;
+	options: { origin: string; kind: 'proxy' | 'lan' | 'env' }[];
+	https: boolean;
+	/** `serverOk`: the box reached its own join address (A-14's split-DNS line). */
+	lastCheck?: { ok: boolean; at: string; error?: string; serverOk?: boolean };
+}
+
+/** `GET /api/admin/sources` (A-15, D-46): where songs and lyrics come from, and the settings each worker runs with. */
+export interface SourcesInfo {
+	audio: { id: 'ytdlp'; label: string }[];
+	checks: {
+		youtube: { ok: boolean; by: string[]; lastRefusalAt?: string; warning?: { worker: string; line: string } };
+		lyrics: { ok: boolean; providers: string[] };
+	};
+	env: {
+		key: 'ENCORE_ANNOTATE' | 'ENCORE_OFFLINE' | 'ENCORE_LRCMUX_URL' | 'ENCORE_LRCLIB_URL';
+		perWorker: Record<string, string | null>;
+	}[];
+}
+
+/** `GET /api/admin/rules` (A-16, D-46). */
+export interface Rules {
+	/** `max_processes_per_singer`: 0 = no limit, else 1–20. */
+	perSinger: number;
+	/** The room cap (D-18): 0 = no limit, else 4–40 (R7). */
+	maxPhones: number;
+	/** `ENCORE_MAX_PHONES` is set: the row is read-only. */
+	maxPhonesFromEnv: boolean;
+	/** = `ModelProfile.stems.autoUpgrade`, one field shared with A-09. */
+	upgrade: boolean;
+	upgradeModel: ModelInfo;
 }
 
 /** `GET /api/admin/workers/{id}/settings` (A-08): what it runs, what it changes, the job types it does (B3) and what

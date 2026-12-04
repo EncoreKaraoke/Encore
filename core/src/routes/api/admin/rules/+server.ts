@@ -1,6 +1,39 @@
-// PUT /api/admin/rules { maxProcessesPerSinger, maxPhones } (D-03, was part of PUT /api/settings). Admin only.
-// See $lib/server/admin-settings.
+// D-46 (A-16): GET /api/admin/rules -> ApiOk<Rules>; PUT Partial<{ perSinger, maxPhones, upgrade }> -> ApiOk<Rules>.
+// Admin only. A body with any other key, or a value out of its range, is 400; `maxPhones` while ENCORE_MAX_PHONES sets
+// it is 403 forbidden (R7). `upgrade` is the model profile's `stems.autoUpgrade`, saved through the profile's own
+// rules. See docs/SERVER.md#box-settings.
 import type { RequestHandler } from '@sveltejs/kit';
-import { putGlobalGroup } from '$lib/server/admin-settings';
+import { getApp } from '$lib/server/app';
+import { requireAdmin } from '$lib/server/host-gate';
+import { apiFail, apiOk } from '$lib/server/http/api';
+import { readJsonPatch } from '$lib/server/http/json-body';
+import { parseRulesPatch, rulesOf } from '$lib/server/admin/box-settings';
+import { maxPhonesFromEnv } from '$lib/server/singers/join';
+import { depsOf, isRefusal, putProfile, refusalDetail } from '$lib/server/jobs/model-settings';
 
-export const PUT: RequestHandler = (event) => putGlobalGroup('rules', event);
+export const GET: RequestHandler = async ({ cookies }) => {
+	const refused = requireAdmin(cookies);
+	if (refused) return refused;
+	return apiOk(rulesOf(getApp()));
+};
+
+export const PUT: RequestHandler = async ({ request, cookies }) => {
+	const refused = requireAdmin(cookies);
+	if (refused) return refused;
+	const patch = parseRulesPatch(await readJsonPatch(request));
+	if (!patch) return apiFail(400, 'bad_request');
+	if (patch.maxPhones !== undefined && maxPhonesFromEnv() !== null)
+		return apiFail(403, 'forbidden', false, undefined, { env: 'ENCORE_MAX_PHONES' });
+	const app = getApp();
+	if (patch.upgrade !== undefined) {
+		const saved = await putProfile(depsOf(app), { stems: { autoUpgrade: patch.upgrade } });
+		if (isRefusal(saved)) return apiFail(saved.status, saved.code, false, undefined, refusalDetail(saved));
+	}
+	if (patch.perSinger !== undefined || patch.maxPhones !== undefined)
+		app.settings.setGlobal({
+			...(patch.perSinger !== undefined ? { maxProcessesPerSinger: patch.perSinger } : {}),
+			...(patch.maxPhones !== undefined ? { maxPhones: patch.maxPhones } : {})
+		});
+	app.publish({ type: 'settings:changed', settings: app.settings.getEffective(app.activeRoomId) });
+	return apiOk(rulesOf(app));
+};

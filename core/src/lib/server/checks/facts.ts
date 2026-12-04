@@ -34,7 +34,7 @@ async function bounded<T>(work: () => Promise<T>, fallback: T): Promise<T> {
 }
 
 /** What is free (under the library cap, when one is set), and how many of the library's median song fit in it. */
-async function space(app: EncoreApp): Promise<CheckFacts['space']> {
+export async function space(app: EncoreApp): Promise<CheckFacts['space']> {
 	const cap = retentionCapBytes();
 	const sizes = await librarySizes(app.media.listReady(), app.mediaStore, cap);
 	const bytes = Object.values(sizes.songs)

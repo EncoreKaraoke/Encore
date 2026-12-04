@@ -8,7 +8,7 @@ import { readdir, rm, stat, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 
 // The thumb cache is DERIVED — regenerable, and therefore the first thing safe to evict.
-const THUMB_DIR = () => join(derivedDir(), 'thumbs');
+export const THUMB_DIR = () => join(derivedDir(), 'thumbs');
 
 /** The cache's cap, in bytes: `ENCORE_THUMB_CACHE_MB` (default 200). Images of songs nobody picked fill it, so it
  *  is always bounded; a value that is not a positive number falls back to the default. */

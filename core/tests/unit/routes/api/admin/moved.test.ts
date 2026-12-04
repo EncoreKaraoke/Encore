@@ -25,6 +25,7 @@ function installApp() {
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-moved'),
 		settings: new SettingsRepository(db),
 		people: { byDevice: () => null },
+		workerHub: { workers: () => [] },
 		mediaById: new Map(),
 		activeRoomId: 'room-1',
 		publish: (e: unknown) => void published.push(e),
@@ -74,32 +75,51 @@ test('D-03 every global setting belongs to exactly one /api/admin/{group}', () =
 	expect(new Set(fields).size).toBe(fields.length);
 });
 
-test('D-03 each group route writes its own fields, broadcasts, and returns the effective settings', async () => {
+test('D-46 each route writes its own fields, broadcasts, and answers its own shape (NetworkInfo, Rules)', async () => {
 	const { app, published, admin } = installApp();
 	const net = await putNetwork(event('/api/admin/network', admin, { joinOrigin: 'http://192.168.1.20:3000' }));
 	expect(net.status).toBe(200);
-	expect(((await net.json()) as { global: { joinOrigin: string } }).global.joinOrigin).toBe('http://192.168.1.20:3000');
-	expect((await putRules(event('/api/admin/rules', admin, { maxProcessesPerSinger: 3 }))).status).toBe(200);
-	expect(app.settings.getGlobal()).toMatchObject({
-		joinOrigin: 'http://192.168.1.20:3000',
-		maxProcessesPerSinger: 3
+	const info = ((await net.json()) as { data: { joinOrigin: string; options: { origin: string; kind: string }[] } })
+		.data;
+	expect(info.joinOrigin).toBe('http://192.168.1.20:3000');
+	expect(info.options).toContainEqual(
+		expect.objectContaining({ origin: 'http://192.168.1.20:3000', kind: expect.any(String) })
+	);
+	const rules = await putRules(event('/api/admin/rules', admin, { perSinger: 3 }));
+	expect(rules.status).toBe(200);
+	expect(((await rules.json()) as { data: unknown }).data).toMatchObject({
+		perSinger: 3,
+		maxPhones: 20,
+		maxPhonesFromEnv: false,
+		upgrade: false
 	});
+	expect(app.settings.getGlobal()).toMatchObject({ joinOrigin: 'http://192.168.1.20:3000', maxProcessesPerSinger: 3 });
 	expect(published).toHaveLength(2);
 	expect(published.every((e) => (e as { type: string }).type === 'settings:changed')).toBe(true);
 });
 
-test("D-03 a group route refuses another group's field, a non-object body and bad JSON, writing nothing", async () => {
+test("D-46 a route refuses another route's field, an old name, a value out of range, a non-object body and bad JSON, writing nothing", async () => {
 	const { app, admin } = installApp();
-	const stray = await putRules(event('/api/admin/rules', admin, { maxProcessesPerSinger: 3, joinOrigin: 'http://x' }));
-	expect(stray.status).toBe(400);
-	expect(await stray.json()).toEqual({
-		ok: false,
-		code: 'bad_request',
-		retryable: false,
-		detail: { message: 'not a rules setting: joinOrigin' }
-	});
+	for (const body of [
+		{ perSinger: 3, joinOrigin: 'http://x' },
+		{ maxProcessesPerSinger: 3 },
+		{ perSinger: 21 },
+		{ perSinger: 1.5 },
+		{ maxPhones: 3 },
+		{ maxPhones: 41 },
+		{ upgrade: 'yes' },
+		{}
+	]) {
+		const res = await putRules(event('/api/admin/rules', admin, body));
+		expect([res.status, await res.json()], JSON.stringify(body)).toEqual([
+			400,
+			{ ok: false, code: 'bad_request', retryable: false }
+		]);
+	}
 	for (const body of ['null', '[1,2]', 'not-json'])
 		expect((await putRules(event('/api/admin/rules', admin, body))).status, body).toBe(400);
+	for (const body of [{ joinOrigin: 'not a url' }, { joinOrigin: 5 }, { joinOrigin: 'http://x', more: 1 }])
+		expect((await putNetwork(event('/api/admin/network', admin, body))).status, JSON.stringify(body)).toBe(400);
 	expect(app.settings.getGlobal()).toEqual(DEFAULT_GLOBAL_SETTINGS);
 });
 
@@ -124,7 +144,8 @@ test('D-46, R7: with ENCORE_MAX_PHONES set, maxPhones is read-only (403 forbidde
 		expect(refused.status).toBe(403);
 		expect(await refused.json()).toMatchObject({ code: 'forbidden', detail: { env: 'ENCORE_MAX_PHONES' } });
 		expect(app.settings.getGlobal().maxPhones).toBe(20);
-		expect((await putRules(event('/api/admin/rules', admin, { maxProcessesPerSinger: 2 }))).status).toBe(200);
+		const other = await putRules(event('/api/admin/rules', admin, { perSinger: 2 }));
+		expect(((await other.json()) as { data: unknown }).data).toMatchObject({ maxPhones: 12, maxPhonesFromEnv: true });
 		delete process.env.ENCORE_MAX_PHONES;
 		expect((await putRules(event('/api/admin/rules', admin, { maxPhones: 8 }))).status).toBe(200);
 		expect(app.settings.getGlobal().maxPhones).toBe(8);
