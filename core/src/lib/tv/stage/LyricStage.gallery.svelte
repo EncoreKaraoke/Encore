@@ -1,0 +1,160 @@
+<!-- C11 gallery section (DS-25): every C11 state, TV frame only (DL-BLD-08). -->
+<script module lang="ts">
+	import type { SectionMeta } from '$lib/gallery/enc/registry';
+
+	export const meta: SectionMeta = { id: 'C11', title: 'TV lyric stage', surfaces: ['tv'] };
+</script>
+
+<script lang="ts">
+	import type { ComponentProps } from 'svelte';
+	import { page } from '$app/state';
+	import { parseFrameParams } from '$lib/gallery/enc/registry';
+	import type { Slot } from '$lib/contract';
+	import type { NowView, PersonView, SongView, TvNoticeView, TvTurnView } from '$lib/party/types';
+	import LyricStage from './LyricStage.svelte';
+	import type { BuiltLine } from './types';
+
+	const person = (id: string, firstName: string, slot: Slot): PersonView => ({
+		id,
+		name: firstName,
+		firstName,
+		slot,
+		here: true,
+		away: false,
+		isHost: false,
+		joinedAt: '2026-12-04T20:00:00Z',
+		sungTonight: 1
+	});
+	const theo = person('p-theo', 'Theo', 2);
+	const jo = person('p-jo', 'Jo', 3);
+	const priya = person('p-priya', 'Priya', 5);
+	const sam = person('p-sam', 'Sam', 8);
+
+	const song = (id: string, title: string, artist: string, durationSec: number): SongView => ({
+		id,
+		title,
+		artist,
+		durationSec,
+		state: 'ready',
+		duet: false,
+		signColour: 'pink',
+		tags: []
+	});
+	const brightside = song('s-1', 'Mr Brightside', 'The Killers', 222);
+	const queen = song('s-2', 'Dancing Queen', 'ABBA', 231);
+
+	const now = (over: Partial<NowView> = {}): NowView => ({
+		turnId: 't-1',
+		singer: theo,
+		partner: null,
+		song: brightside,
+		state: 'playing',
+		startedAt: '2026-12-04T21:00:00Z',
+		positionSec: 83,
+		positionAt: '2026-12-04T21:01:23Z',
+		durationSec: 222,
+		keyShift: 0,
+		guideLevel: null,
+		lyricsUrl: '/lyrics/s-1',
+		canKey: true,
+		...over
+	});
+
+	const line = (id: string, part: BuiltLine['part'], ...rows: [string] | [string, string]): BuiltLine => ({
+		id,
+		rows,
+		part
+	});
+	const solo = [
+		line('l1', null, 'Coming out of my cage'),
+		line('l2', null, 'And I have been doing just fine'),
+		line('l3', null, 'Gotta gotta be down', 'because I want it all'),
+		line('l4', null, 'It started out with a kiss'),
+		line('l5', null, 'How did it end up like this')
+	];
+	const duet = [
+		line('d1', 'a', 'Coming out of my cage'),
+		line('d2', 'b', 'And I have been doing just fine'),
+		line('d3', 'both', 'Gotta gotta be down'),
+		line('d4', 'a', 'It started out with a kiss')
+	];
+
+	const next: TvTurnView = { id: 'n-1', singer: jo, partner: null, song: queen, place: 1 };
+	const notice: TvNoticeView = {
+		id: 'nt-1',
+		key: 'notice.join',
+		by: priya,
+		at: '2026-12-04T21:01:20Z',
+		expiresAt: '2026-12-04T21:01:25Z'
+	};
+
+	// A fixed 21-module pattern with the three finder squares, as one path (the server's QR is one path too).
+	const qrSize = 21;
+	const qrPath = (() => {
+		const on = (x: number, y: number) => {
+			const finder = (fx: number, fy: number) => {
+				const dx = x - fx;
+				const dy = y - fy;
+				if (dx < 0 || dy < 0 || dx > 6 || dy > 6) return null;
+				const ring = Math.max(Math.abs(dx - 3), Math.abs(dy - 3));
+				return ring !== 2;
+			};
+			const f = finder(0, 0) ?? finder(14, 0) ?? finder(0, 14);
+			return f ?? (x * 7 + y * 13 + x * y) % 3 === 0;
+		};
+		let d = '';
+		for (let y = 0; y < qrSize; y++) for (let x = 0; x < qrSize; x++) if (on(x, y)) d += `M${x} ${y}h1v1h-1z`;
+		return d;
+	})();
+	const room = { code: 'PINE42', qrPath, qrSize };
+
+	const cheers = { people: 7, recent: [jo, priya], wave: false };
+	const base = { now: now(), lines: solo, current: 1, sung: 0.45, phase: 'peak', cheers, nextUp: next, room } as const;
+
+	// The frame's phase toggle drives the stage's own phase rules (beat dots off at late night).
+	const phase = $derived(parseFrameParams(page.url.searchParams).phase);
+
+	const states: { name: string; props: ComponentProps<typeof LyricStage> }[] = [
+		{ name: 'singing', props: base },
+		{
+			name: 'duet',
+			props: { ...base, now: now({ partner: sam, song: { ...brightside, duet: true } }), lines: duet, current: 2 }
+		},
+		{ name: 'get-ready', props: { ...base, now: now({ positionSec: 207 }) } },
+		{ name: 'cheer-wave', props: { ...base, cheers: { ...cheers, people: 12, wave: true } } },
+		{ name: 'paused', props: { ...base, now: now({ state: 'paused', pausedBy: sam }) } },
+		{ name: 'instrumental', props: { ...base, now: now({ state: 'instrumental' }), current: 2, instrumentalSec: 14 } },
+		{ name: 'no-lyrics', props: { ...base, now: now({ lyricsUrl: null }), lines: null } },
+		{ name: 'slow-network', props: { ...base, slow: true } },
+		{ name: 'reconnecting', props: { ...base, reconnecting: true } },
+		{ name: 'room-notice', props: { ...base, notices: [notice] } },
+		{ name: 'nobody-next', props: { ...base, nextUp: null, cheers: { people: 0, recent: [], wave: false } } },
+		{ name: 'last-song', props: { ...base, nextUp: null, lastCall: true } },
+		{ name: 'words-only', props: { ...base, variant: 'words' } },
+		{ name: 'words-duet', props: { ...base, variant: 'words', now: now({ partner: sam }), lines: duet, current: 2 } }
+	];
+</script>
+
+<div class="states">
+	{#each states as s (s.name)}
+		<figure class="screen" data-case={s.name}>
+			<LyricStage {...s.props} phase={phase} />
+		</figure>
+	{/each}
+</div>
+
+<style>
+	.states {
+		display: grid;
+		gap: var(--enc-space-base);
+	}
+	/* One full-bleed TV screen per state, the frame's whole 960 x 540 (a frame box, TV-01), with the safe area (TV-05). */
+	.screen {
+		inline-size: 100vw;
+		block-size: 56.25vw;
+		margin: 0 0 0 calc(50% - 50vw);
+		padding: var(--enc-size-tv-safe-y) var(--enc-size-tv-safe-x);
+		box-sizing: border-box;
+		background: var(--enc-color-bg);
+	}
+</style>

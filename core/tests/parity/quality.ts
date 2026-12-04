@@ -217,7 +217,8 @@ function scan(opts: Resolved): Failure[] {
 	};
 	for (const t of texts) {
 		const rects = rectsOf(t);
-		if (!rects.length) continue;
+		// A box marked data-clip-ok cuts its text on purpose (the TV lyric wipe's sung duplicate, TV-21).
+		if (!rects.length || t.parentElement!.closest('[data-clip-ok]')) continue;
 		for (let a: Element | null = t.parentElement; a && a !== document.body; a = a.parentElement) {
 			const s = getComputedStyle(a);
 			if ([s.overflowX, s.overflowY].some((o) => o === 'auto' || o === 'scroll')) break;

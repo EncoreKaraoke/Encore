@@ -1,0 +1,274 @@
+// C11 TV lyric stage in the gallery (ENC-DS-115; QA-08, QA-09, DS-25, DL-BLD-08): every state, 960 x 540 only, at
+// font scale 1.0 and 1.3, three phases, reduced motion on and off. No overflow, TV text floors (TV-06), contrast,
+// nothing focusable (T-04 §6), no blur (TV-14, TV-70), transform/opacity motion only (TV-13), reduced motion.
+// shortcut: axe-core is ENC-DS-010's harness (#1885); these checks are the QA-08 floor until it lands.
+import { test, expect, type Page } from '@playwright/test';
+import { startGallery, type Gallery } from '../../world/gallery';
+import { FRAMES, PHASES, TEXT_SIZES, frameQuery } from '$lib/gallery/enc/registry';
+import { t } from '$lib/copy/en-tv';
+
+const STATES = [
+	'singing',
+	'duet',
+	'get-ready',
+	'cheer-wave',
+	'paused',
+	'instrumental',
+	'no-lyrics',
+	'slow-network',
+	'reconnecting',
+	'room-notice',
+	'nobody-next',
+	'last-song',
+	'words-only',
+	'words-duet'
+];
+
+test.describe.configure({ mode: 'serial' });
+
+let gallery: Gallery;
+test.beforeAll(async () => {
+	test.setTimeout(90_000);
+	gallery = await startGallery('/components/enc');
+});
+test.afterAll(async () => gallery?.stop());
+
+const url = (text: 100 | 130, phase: (typeof PHASES)[number], reduceMotion: boolean) =>
+	`${gallery.baseURL}/components/enc/frame?${frameQuery({ frame: 'tv', text, phase, reduceMotion, section: 'C11' })}`;
+
+async function open(page: Page, text: 100 | 130, phase: (typeof PHASES)[number], reduceMotion: boolean) {
+	await page.setViewportSize({ width: FRAMES.tv.width, height: FRAMES.tv.height });
+	await page.goto(url(text, phase, reduceMotion), { waitUntil: 'networkidle' });
+	await page.locator('[data-section="C11"] [data-case="words-duet"]').waitFor();
+	if (text === 130) await expect(page.locator('html')).toHaveAttribute('data-text', '130');
+}
+
+/** Every QA-08 finding on the page, as strings: an empty list passes. */
+function findings(page: Page) {
+	return page.evaluate(() => {
+		const out: string[] = [];
+		const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+		const lum = ([r, g, b]: number[]) => {
+			const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+			return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+		};
+		const bgOf = (el: Element | null): number[] => {
+			for (; el; el = el.parentElement) {
+				const c = rgb(getComputedStyle(el).backgroundColor);
+				if (c.length >= 3 && (c[3] ?? 1) === 1) return c;
+			}
+			return [0, 0, 0];
+		};
+		if (document.documentElement.scrollWidth > document.documentElement.clientWidth)
+			out.push(`page scrolls sideways: ${document.documentElement.scrollWidth}`);
+		for (const screen of document.querySelectorAll<HTMLElement>('[data-section="C11"] [data-case]')) {
+			const name = screen.dataset.case;
+			const cs = getComputedStyle(screen);
+			const box = screen.getBoundingClientRect();
+			const safe = {
+				l: box.left + parseFloat(cs.paddingLeft) - 1,
+				r: box.right - parseFloat(cs.paddingRight) + 1,
+				t: box.top + parseFloat(cs.paddingTop) - 1,
+				b: box.bottom - parseFloat(cs.paddingBottom) + 1
+			};
+			if (Math.round(box.width) !== 960 || Math.round(box.height) !== 540)
+				out.push(`${name}: screen ${box.width}x${box.height}`);
+			const walker = document.createTreeWalker(screen, NodeFilter.SHOW_TEXT);
+			for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+				const el = n.parentElement!;
+				if (!n.textContent?.trim() || el.closest('[aria-hidden="true"]')) continue;
+				const s = getComputedStyle(el);
+				if (s.display === 'none' || s.visibility === 'hidden' || el.closest('[data-fit="hidden"]')) continue;
+				const range = document.createRange();
+				range.selectNodeContents(n);
+				// An ellipsised box shows only its own box; the cut text is not on screen.
+				let clip: Element | null = el;
+				while (clip && clip !== screen && getComputedStyle(clip).textOverflow !== 'ellipsis') clip = clip.parentElement;
+				const rects = clip && clip !== screen ? [clip.getBoundingClientRect()] : [...range.getClientRects()];
+				for (const r of rects) {
+					if (r.left < safe.l || r.right > safe.r || r.top < safe.t || r.bottom > safe.b)
+						out.push(`${name}: "${n.textContent.trim().slice(0, 30)}" outside the safe area`);
+				}
+				const size = parseFloat(s.fontSize);
+				const sentence = /[.!?]$/.test(n.textContent.trim()) && n.textContent.trim().includes(' ');
+				if (size < 20 || (sentence && size < 24)) out.push(`${name}: "${n.textContent.trim()}" at ${size}px`);
+				// Clipped text: a box narrower than its text that does not end in an ellipsis.
+				if (el.scrollWidth > el.clientWidth + 1 && s.textOverflow !== 'ellipsis' && s.overflow === 'hidden')
+					out.push(`${name}: "${n.textContent.trim().slice(0, 30)}" clipped`);
+				const fg = rgb(s.color);
+				const [hi, lo] = [lum(fg), lum(bgOf(el))].sort((a, b) => b - a);
+				const ratio = (hi + 0.05) / (lo + 0.05);
+				const large = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700);
+				if (ratio < (large ? 3 : 4.5)) out.push(`${name}: "${n.textContent.trim()}" contrast ${ratio.toFixed(2)}`);
+			}
+			for (const el of screen.querySelectorAll<HTMLElement>('*')) {
+				const s = getComputedStyle(el);
+				if (s.filter !== 'none' || s.backdropFilter !== 'none') out.push(`${name}: filter on ${el.className}`);
+				if (s.boxShadow !== 'none') out.push(`${name}: box-shadow on ${el.className}`);
+				if (el.closest('.ly') && s.textShadow !== 'none') out.push(`${name}: text-shadow on lyric ${el.className}`);
+				if (el.tabIndex >= 0 || el.matches('a[href], button, input, select, textarea'))
+					out.push(`${name}: focusable ${el.tagName}`);
+			}
+		}
+		return out;
+	});
+}
+
+for (const text of TEXT_SIZES)
+	for (const phase of PHASES)
+		for (const reduceMotion of [false, true])
+			test(`C11 at ${text === 100 ? '1.0' : '1.3'}, ${phase}, motion ${reduceMotion ? 'reduced' : 'on'}: every state fits and reads`, async ({
+				page
+			}) => {
+				await open(page, text, phase, reduceMotion);
+				const shown = await page
+					.locator('[data-section="C11"] [data-case]')
+					.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.case));
+				expect(shown).toEqual(STATES);
+				expect(await findings(page)).toEqual([]);
+				// The current and next lines are never hidden by the fit (T-04 §3).
+				// The song title asks for 12 em (04 §3, checked at 1.0); under it, the cheer names have given way first.
+				for (const name of ['singing', 'duet', 'cheer-wave']) {
+					const screen = page.locator(`[data-case="${name}"]`);
+					const [w, em] = await screen
+						.locator('.title')
+						.evaluate((e) => [e.getBoundingClientRect().width, parseFloat(getComputedStyle(e).fontSize)]);
+					if (text === 100) expect(w, `${name} title width`).toBeGreaterThanOrEqual(12 * em - 1);
+					else if (w < 12 * em - 1) await expect(screen.locator('.names'), `${name} names gave way`).toBeHidden();
+					expect(w, `${name} title is still readable`).toBeGreaterThanOrEqual(6 * em);
+				}
+				for (const name of ['singing', 'duet', 'words-only']) {
+					const screen = page.locator(`[data-case="${name}"]`);
+					await expect(screen.locator('.ly[data-role="cur"]')).toBeVisible();
+					await expect(screen.locator('.ly[data-role="next"]')).toBeVisible();
+				}
+				const beat = page.locator('[data-case="singing"] .beat');
+				if (reduceMotion || phase === 'late') await expect(beat).toHaveCount(phase === 'late' ? 0 : 1);
+				if (reduceMotion) await expect(beat).toBeHidden();
+			});
+
+test('C11 motion: transform and opacity only, Get ready brightens once within 1.5 s, reduced motion runs nothing', async ({
+	page
+}) => {
+	await open(page, 100, 'peak', false);
+	const motion = await page.evaluate(() =>
+		document.getAnimations().map((a) => {
+			const effect = a.effect as KeyframeEffect;
+			const props = new Set(effect.getKeyframes().flatMap((k) => Object.keys(k)));
+			for (const k of ['offset', 'easing', 'composite', 'computedOffset']) props.delete(k);
+			const timing = effect.getComputedTiming();
+			return {
+				name: (a as CSSAnimation).animationName,
+				props: [...props],
+				iterations: timing.iterations,
+				ms: Number(timing.duration)
+			};
+		})
+	);
+	expect(motion.length).toBeGreaterThan(0);
+	for (const m of motion)
+		expect(
+			m.props.every((p) => p === 'transform' || p === 'opacity'),
+			JSON.stringify(m)
+		).toBe(true);
+	const brighten = motion.filter((m) => m.name.includes('brighten'));
+	expect(brighten.length).toBe(1);
+	expect(brighten[0].iterations).toBe(1);
+	expect(brighten[0].ms).toBeLessThanOrEqual(1500);
+	// The ready look is pre-rendered beside the next look and switched by opacity only (T-04 §5).
+	const pill = page.locator('[data-case="get-ready"] .next');
+	await expect(pill.locator('[data-look="ready"]')).toHaveCSS('opacity', '1');
+	await expect(pill.locator('[data-look="next"]')).toHaveCSS('opacity', '0');
+
+	await open(page, 100, 'peak', true);
+	const running = await page.evaluate(
+		() =>
+			document
+				.getAnimations()
+				.filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().duration) > 0).length
+	);
+	expect(running).toBe(0);
+});
+
+test('C11 lyric rows: the TV-20 DOM, duet labels and the sung colour per part', async ({ page }) => {
+	await open(page, 100, 'peak', false);
+	const cur = page.locator('[data-case="singing"] .ly[data-role="cur"]');
+	await expect(cur).toHaveCSS('font-size', '48px');
+	await expect(page.locator('[data-case="singing"] .ly[data-role="next"]')).toHaveCSS('font-size', '32px');
+	await expect(cur.locator('.ly-base')).toHaveCount(1);
+	await expect(cur.locator('.ly-wipe[aria-hidden="true"] .ly-fill')).toHaveCount(1);
+	const twoRow = page.locator('[data-case="singing"] .ly[data-role="next"] .ly-base');
+	await expect(twoRow).toHaveCount(2);
+	const duet = page.locator('[data-case="duet"]');
+	await expect(duet.locator('.ly[data-part="both"] .label')).toHaveText('Both');
+	await expect(duet.locator('.ly[data-part="a"] .label')).toContainText('Theo');
+	await expect(duet.locator('.ly[data-part="b"] .label')).toContainText('Sam');
+	const sung = await duet.locator('.ly[data-role="cur"] .ly-fill').evaluate((e) => getComputedStyle(e).color);
+	const pink = await page.evaluate(() => {
+		const probe = document.createElement('span');
+		probe.style.color = 'var(--enc-color-accent-primary)';
+		document.querySelector('[data-ui="enc"]')!.append(probe);
+		const c = getComputedStyle(probe).color;
+		probe.remove();
+		return c;
+	});
+	expect(sung, 'a "both" line wipes in the main pink').toBe(pink);
+});
+
+// PR evidence, not a check: `C11_SHOTS=1` saves every state at 1.0 and 1.3 into the test's output folder.
+test('C11 frames for review', async ({ page }, info) => {
+	test.skip(!process.env.C11_SHOTS, 'set C11_SHOTS=1 to save the frames');
+	for (const text of TEXT_SIZES) {
+		await open(page, text, 'peak', true);
+		for (const name of STATES) {
+			const shot = page.locator(`[data-case="${name}"]`);
+			await shot.screenshot({ path: info.outputPath(`c11-${name}-${text === 100 ? '1.0' : '1.3'}.png`) });
+		}
+	}
+});
+
+// PR evidence: `C11_SHOTS=1` also films the Get ready brighten (replayed twice), the beat dots and the spinner.
+test('C11 motion recording for review', async ({ browser }, info) => {
+	test.skip(!process.env.C11_SHOTS, 'set C11_SHOTS=1 to film the motion');
+	const size = { width: FRAMES.tv.width, height: FRAMES.tv.height };
+	const context = await browser.newContext({ viewport: size, recordVideo: { dir: info.outputPath('video'), size } });
+	const page = await context.newPage();
+	await page.goto(url(100, 'peak', false), { waitUntil: 'networkidle' });
+	const pill = page.locator('[data-case="get-ready"] .next');
+	await pill.scrollIntoViewIfNeeded();
+	for (let i = 0; i < 2; i++) {
+		await pill.evaluate((e) => e.removeAttribute('data-soon'));
+		await page.waitForTimeout(800);
+		await pill.evaluate((e) => e.setAttribute('data-soon', ''));
+		await page.waitForTimeout(1800);
+	}
+	await page.locator('[data-case="slow-network"] .tag').scrollIntoViewIfNeeded();
+	await page.waitForTimeout(1500);
+	await context.close();
+});
+
+test('C11 states: the copy each state shows', async ({ page }) => {
+	await open(page, 100, 'peak', false);
+	const s = (name: string) => page.locator(`[data-case="${name}"]`);
+	await expect(s('instrumental').locator('.instrumental')).toHaveText('Instrumental - 0:14');
+	await expect(s('paused').locator('.notice-band')).toContainText('Paused by');
+	await expect(s('paused').locator('.notice-band')).toContainText('Sam');
+	await expect(s('paused').locator('.beat')).toHaveCount(0);
+	await expect(s('no-lyrics')).toContainText('Sing your heart out');
+	await expect(s('no-lyrics')).toContainText('No lyrics for this one.');
+	await expect(s('slow-network').locator('.tag')).toHaveText('Catching up');
+	await expect(s('reconnecting').locator('.tag')).toHaveText('Reconnecting...');
+	await expect(s('room-notice').locator('.notice')).toHaveText(t.tv.notice.join({ by: 'Priya' }));
+	await expect(s('room-notice').locator('.title')).toHaveCount(0);
+	await expect(s('nobody-next').locator('.next')).toHaveText('Next up: nobody yet. Pick a song on your phone.');
+	await expect(s('nobody-next').locator('.pill')).toHaveText('Cheer on your phone');
+	await expect(s('last-song').locator('.next')).toHaveText('Last song of the night');
+	await expect(s('singing').locator('.title')).toHaveText('Mr Brightside - The Killers');
+	await expect(s('singing').locator('.pill')).toHaveText('7 cheered - Jo, Priya and 5 more');
+	await expect(s('singing').locator('.time')).toHaveText('1:23 / 3:42');
+	await expect(s('singing').locator('.join')).toContainText('PINE 42');
+	for (const words of ['words-only', 'words-duet']) {
+		await expect(s(words).locator('header, footer')).toHaveCount(0);
+		await expect(s(words).locator('.ly[data-role="far"]')).toHaveCount(0);
+	}
+});
