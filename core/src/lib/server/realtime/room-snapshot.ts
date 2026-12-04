@@ -49,7 +49,7 @@ export const EMPTY_RECAP: RecapTotals = {
 	privateCount: 0
 };
 
-function songOf(m: Media): Song {
+export function songOf(m: Media): Song {
 	const song: Song = {
 		id: m.id,
 		title: m.title,

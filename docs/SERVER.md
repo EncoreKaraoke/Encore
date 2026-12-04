@@ -1257,6 +1257,29 @@ Proposal 29, PR 4. The host's "Show the night" plays the room's night on the TV 
 - **No rankings.** The recap has room totals, the first and last song, and who sang in the order they first
   sang. There is no per-singer or per-song count, and no "most" of anything.
 
+### History shelves
+
+D-10 (G-05 Discover, G-07 See all; `src/lib/server/shelves/`). Both routes need a joined caller.
+
+- **`GET /api/room/shelves?phase=`** sends Discover's shelves in the order it renders them. An empty shelf is
+  not sent.
+  - **The room loves:** songs sung here in the last 90 days, most sung, then most cheered, then latest.
+  - **Sung tonight:** the room's night still going, newest first, sent from three songs.
+  - **You sang last time:** a kept person's latest night before tonight, in the order sung. It is sent only when
+    the phone's device cookie proves the person, never to tonight's guest alone.
+  - **Ready tonight:** ready songs, most played first. It is sent only when there is no other shelf.
+  - A shelf shows 20 songs. A song may sit on more than one shelf; the client hides repeats on wide screens.
+  - `phase` is checked (`warmup`, `peak` or `late`), but nothing reads it until the crate shelves arrive with
+    D-08 and D-09, along with `featured-crate`, `crates` and `your-playlists`.
+- **`GET /api/room/shelves/{id}?cursor=&f=ready`** pages one of those four lists 50 at a time.
+  - `total` and `readyCount` count the whole list, for the chips.
+  - `next` is the offset of the next page.
+  - Any other `f` is 400 `bad_request`. Any other shelf id, and the crate and playlist shelves, are 404 `not_found`.
+- **Privacy.** The lists read `performances`, so a singer who doesn't keep their nights adds nothing. A song
+  failed tonight is not "sung". Shelves carry songs only: no names and no counts.
+- Titles are copy keys, `shelf.<id>.title` and `shelf.<id>.caption`. `performances_room_ended_idx`
+  `(room_id, ended_at)` serves the room-loves window.
+
 ### Up for grabs
 
 Proposal 42, PR 1. When nobody's queued, the TV lobby offers three songs the box has already made, so a pick

@@ -585,6 +585,13 @@ export const en = {
 		error: "Some ideas didn't load.",
 		errorNote: "Search and the host's crates still work."
 	},
+	// Server-keyed (D-10): a shelf's `title` and `caption` are `shelf.<id>.title` and `shelf.<id>.caption`.
+	shelf: {
+		'room-loves': { title: 'The room loves', caption: 'Most sung and cheered' },
+		'sung-tonight': { title: 'Sung tonight' },
+		'you-sang-last-time': { title: 'You sang last time' },
+		'ready-tonight': { title: 'Ready tonight' }
+	},
 
 	// ── C5 · Search field and its result groups (G-06 §8) ──
 	search: {

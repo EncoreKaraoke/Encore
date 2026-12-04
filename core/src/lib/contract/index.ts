@@ -40,6 +40,7 @@ export * from './notices';
 export * from './roles';
 export * from './ops';
 export * from './state';
+export * from './shelves';
 export * from './socket';
 export type * from './admin-http';
 export { REACTIONS } from './core/events';

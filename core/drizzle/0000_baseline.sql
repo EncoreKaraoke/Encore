@@ -193,6 +193,7 @@ CREATE INDEX `performances_singer_idx` ON `performances` (`singer_id`);--> state
 CREATE INDEX `performances_person_idx` ON `performances` (`person_id`);--> statement-breakpoint
 CREATE INDEX `performances_night_idx` ON `performances` (`night_id`);--> statement-breakpoint
 CREATE INDEX `performances_ended_idx` ON `performances` (`ended_at`);--> statement-breakpoint
+CREATE INDEX `performances_room_ended_idx` ON `performances` (`room_id`,`ended_at`);--> statement-breakpoint
 CREATE TABLE `person_devices` (
 	`id` text PRIMARY KEY NOT NULL,
 	`person_id` text NOT NULL,
