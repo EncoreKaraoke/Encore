@@ -2,7 +2,8 @@
 // gap by. The new payload (`room`, `d`) is the new client's and never reaches the old stores.
 import type { Check, ServerEvent } from '$lib/contract';
 import type { Delta } from '$lib/contract/state';
-import { LegacyAdapter, legacyReadyRows } from '$lib/ws/legacy-adapter';
+import { legacyReadyRows } from '$lib/ws/legacy-adapter';
+import { LegacyAdapter } from '$lib/ws/legacy-socket';
 import { expect, test } from 'bun:test';
 
 const sync: ServerEvent = { type: 'queue:sync', rev: 2, entries: [] };

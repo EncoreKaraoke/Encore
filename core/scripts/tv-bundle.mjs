@@ -15,7 +15,9 @@ const DENY = [
 	[/^qrcode(\/|$)/, 'qrcode'],
 	[/^@lucide\/svelte$/, '@lucide/svelte barrel'],
 	// DS-23: tv.css brings glow-tv.css instead; the walk follows CSS @import chains to see it.
-	[/^src\/lib\/design\/glow\.css$/, 'phone glow.css']
+	[/^src\/lib\/design\/glow\.css$/, 'phone glow.css'],
+	// The TV's words are en-tv.ts; the phone catalogue is about 12 KB gz the TV never shows (#1931).
+	[/^src\/lib\/copy\/(en|index)\.ts$/, 'phone copy catalogue']
 ];
 // The /tv route's layout chain and page, as SvelteKit's generated nodes name them.
 const ROUTE_FILE = /^src\/routes\/(tv\/)?\+layout\.(svelte|ts|js)$|^src\/routes\/tv\/\+page\.(svelte|ts|js)$/;

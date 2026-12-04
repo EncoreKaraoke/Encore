@@ -5,7 +5,7 @@
 
 import type { ServerEvent, ClientEvent } from '$lib/contract';
 import type { ClientFrame } from '$lib/contract/socket';
-import { LegacyAdapter } from './legacy-adapter';
+import { LegacyAdapter } from './legacy-socket';
 import { trySend } from './send';
 
 export interface MinimalSocket {
