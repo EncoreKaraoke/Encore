@@ -18,11 +18,8 @@ import { POST as leave } from '$routes/api/room/leave/+server';
 import { NightLog } from '$lib/server/nights/repository';
 import { GET as getAudit } from '$routes/api/audit/[mediaId]/+server';
 import { GET as getMetrics } from '$routes/api/metrics/+server';
-import { POST as reselect } from '$routes/api/admin/library/lyrics-reselect/+server';
-import { POST as lyricsEdit } from '$routes/api/admin/library/lyrics-edit/+server';
-import { POST as lyricsUndo } from '$routes/api/admin/library/lyrics-edit/undo/+server';
-import { POST as lyricsAuto } from '$routes/api/admin/library/lyrics-edit/auto/+server';
-import { POST as lyricsOffset } from '$routes/api/admin/library/lyrics-edit/offset/+server';
+import { PUT as saveLyrics } from '$routes/api/admin/library/[mediaId]/lyrics/+server';
+import { POST as undoLyrics } from '$routes/api/admin/library/[mediaId]/lyrics/undo/+server';
 import { GET as libraryList } from '$routes/api/admin/library/+server';
 import { DELETE as libraryDelete, PATCH as rename } from '$routes/api/admin/library/[mediaId]/+server';
 import { PUT as keep } from '$routes/api/admin/library/[mediaId]/keep/+server';
@@ -155,15 +152,14 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 				...(event('/api/admin/workers/w1/settings/stems.model', 'DELETE', cookies) as object),
 				...worker
 			} as never),
-			await reselect(event('/api/admin/library/lyrics-reselect', 'POST', cookies, { mediaId: 'm1', text: 'x' })),
-			await lyricsEdit(
-				event('/api/admin/library/lyrics-edit', 'POST', cookies, { mediaId: 'm1', rev: 0, lines: [{ text: 'x' }] })
-			),
-			await lyricsUndo(event('/api/admin/library/lyrics-edit/undo', 'POST', cookies, { mediaId: 'm1', rev: 0 })),
-			await lyricsAuto(event('/api/admin/library/lyrics-edit/auto', 'POST', cookies, { mediaId: 'm1', rev: 0 })),
-			await lyricsOffset(
-				event('/api/admin/library/lyrics-edit/offset', 'POST', cookies, { mediaId: 'm1', offsetMs: 50 })
-			),
+			await saveLyrics({
+				...(event('/api/admin/library/m1/lyrics', 'PUT', cookies, { lines: [{ index: 0, text: 'x' }] }) as object),
+				...m1
+			} as never),
+			await undoLyrics({
+				...(event('/api/admin/library/m1/lyrics/undo', 'POST', cookies, { undo: 'x' }) as object),
+				...m1
+			} as never),
 			await libraryList(event('/api/admin/library', 'GET', cookies)),
 			await rename({ ...(event('/api/admin/library/m1', 'PATCH', cookies, { title: 'x' }) as object), ...m1 } as never),
 			await keep({
@@ -283,88 +279,17 @@ test('a song history is the host only; a guest gets the catalog row the song pag
 	]);
 });
 
-test('a stale rev is refused on every lyrics write, bad lines are a 400, and unknown media is a 404', async () => {
-	const app = installApp();
-	// No vocals stem, so nothing here starts a re-time.
-	app.mediaById.set('m1', {
-		id: 'm1',
-		source: 'youtube',
-		sourceRef: 'vid',
-		title: 'Caroline',
-		durationSec: 200,
-		stemStatus: 'ready'
-	});
-	const host = await unlock();
-	const auto = (rev: number) =>
-		lyricsAuto(event('/api/admin/library/lyrics-edit/auto', 'POST', host, { mediaId: 'm1', rev }));
-	const ok = await auto(0);
-	expect(ok.status).toBe(200);
-	expect(await ok.json()).toEqual({ rev: 1 });
-	expect(app.mediaById.get('m1')).toMatchObject({ lyricsEditRev: 1 });
-	// A second host still on rev 0 cannot silently overwrite the first, on any of the four writes.
-	expect((await auto(0)).status).toBe(409);
-	const edit = (body: object) => lyricsEdit(event('/api/admin/library/lyrics-edit', 'POST', host, body));
-	expect((await edit({ mediaId: 'm1', rev: 0, lines: [{ text: 'x' }] })).status).toBe(409);
-	expect(
-		(await reselect(event('/api/admin/library/lyrics-reselect', 'POST', host, { mediaId: 'm1', text: 'x', rev: 0 })))
-			.status
-	).toBe(409);
-	expect((await edit({ mediaId: 'm1', rev: 1, lines: 'not a list' })).status).toBe(400);
-	expect((await edit({ mediaId: 'nope', rev: 0, lines: [{ text: 'x' }] })).status).toBe(404);
-	// Nothing kept yet, so Undo has nothing to put back.
-	expect(
-		(await lyricsUndo(event('/api/admin/library/lyrics-edit/undo', 'POST', host, { mediaId: 'm1', rev: 1 }))).status
-	).toBe(409);
-});
-
-test('the nudge is stored on the step grid and in range, in the index, and leaves the words alone', async () => {
-	const app = installApp();
-	const sent: string[] = [];
-	Object.assign(app, { syncRoom: () => sent.push('sync') });
-	const song = {
-		id: 'm1',
-		source: 'youtube',
-		sourceRef: 'vid',
-		title: 'Caroline',
-		durationSec: 200,
-		stemStatus: 'ready'
-	};
-	app.mediaById.set('m1', { ...song, lyricsEditRev: 2, lyricsRef: 'derived/lyrics/m1-asr-word.json' });
-	// A song with no timed words has nothing for a nudge to move.
-	app.mediaById.set('m2', { ...song, id: 'm2' });
-	const host = await unlock();
-	const nudge = (body: object) => lyricsOffset(event('/api/admin/library/lyrics-edit/offset', 'POST', host, body));
-	const bare = await nudge({ mediaId: 'm2', offsetMs: 50 });
-	expect(await bare.json()).toEqual({
-		ok: false,
-		code: 'stale',
-		retryable: false,
-		detail: { reason: 'no-lyrics', message: 'that song has no timed lyrics to move yet' }
-	});
-	expect(bare.status).toBe(409);
-	expect(app.mediaById.get('m2')).not.toHaveProperty('lyricsOffsetMs');
-
-	const res = await nudge({ mediaId: 'm1', offsetMs: -230 });
-	expect(await res.json()).toEqual({ offsetMs: -250 });
-	expect(app.mediaById.get('m1')).toMatchObject({ lyricsOffsetMs: -250, lyricsEditRev: 2 });
-	expect(app.media.byId('m1')?.lyricsOffsetMs).toBe(-250);
-	expect(sent).toEqual(['sync']);
-	expect(await (await nudge({ mediaId: 'm1', offsetMs: 99_999 })).json()).toEqual({ offsetMs: 3000 });
-	expect((await nudge({ mediaId: 'm1', offsetMs: '50' })).status).toBe(400);
-	expect((await nudge({ mediaId: 'nope', offsetMs: 50 })).status).toBe(404);
-});
-
 test('the lyrics-fix routes take JSON only, even without the hook', async () => {
 	installApp();
 	const host = await unlock();
-	for (const [route, path] of [
-		[lyricsEdit, '/api/admin/library/lyrics-edit'],
-		[lyricsUndo, '/api/admin/library/lyrics-edit/undo'],
-		[lyricsAuto, '/api/admin/library/lyrics-edit/auto'],
-		[lyricsOffset, '/api/admin/library/lyrics-edit/offset']
+	for (const [route, path, method] of [
+		[saveLyrics, '/api/admin/library/m1/lyrics', 'PUT'],
+		[undoLyrics, '/api/admin/library/m1/lyrics/undo', 'POST']
 	] as const) {
-		const req = event(path, 'POST', host, '{"mediaId":"m1","rev":0}', { 'content-type': 'text/plain' });
-		await expect(route(req)).rejects.toMatchObject({ status: 415 });
+		const req = event(path, method, host, '{"undo":"x"}', { 'content-type': 'text/plain' });
+		await expect(route({ ...(req as object), params: { mediaId: 'm1' } } as never)).rejects.toMatchObject({
+			status: 415
+		});
 	}
 });
 

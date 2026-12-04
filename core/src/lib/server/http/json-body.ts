@@ -50,9 +50,3 @@ export function requiredString(body: Record<string, unknown>, field: string): st
 	const value = body[field];
 	return typeof value === 'string' ? value : '';
 }
-
-/** A string field, or `undefined` when absent or of another type — for a genuinely optional one. */
-export function optionalString(body: Record<string, unknown>, field: string): string | undefined {
-	const value = body[field];
-	return typeof value === 'string' ? value : undefined;
-}

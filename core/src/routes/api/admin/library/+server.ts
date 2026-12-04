@@ -4,33 +4,8 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
-import { metricsContext } from '$lib/server/jobs/admin-metrics-request';
-import { LIBRARY_SHOWS, libraryPage, offsetOf, type AdminLibraryDeps } from '$lib/server/media/admin-library';
-import { songBytes } from '$lib/server/media/library-manage';
-import { readSidecar } from '$lib/server/media/sidecar';
-import { LyricsReports } from '$lib/server/songs/lyrics-reports';
-
-function deps(app: ReturnType<typeof getApp>): AdminLibraryDeps {
-	const openReports = new Map<string, number>();
-	for (const r of new LyricsReports(app.db).listOpen())
-		openReports.set(r.mediaId, (openReports.get(r.mediaId) ?? 0) + 1);
-	const ctx = metricsContext(app);
-	return {
-		media: app.mediaById.values(),
-		pending: (id) => app.pendingDeletes.has(id),
-		hidden: ctx.hidden,
-		asked: app.jobs.mediaWithChainJob(),
-		outstanding: app.jobs.mediaWithOutstandingJob(),
-		outstandingJob: (id) => app.jobs.findOutstandingForMedia(id),
-		lastChainJob: (id) => app.jobs.lastChainJob(id),
-		held: (job) => app.workerHub.held(job),
-		attempts: (id) => app.attempts.byMedia(id),
-		workerName: ctx.nameOf,
-		openReports,
-		kept: async (id) => (await readSidecar(id))?.library.keep === true,
-		bytes: (m) => songBytes(m, app.mediaStore)
-	};
-}
+import { LIBRARY_SHOWS, libraryPage, offsetOf } from '$lib/server/media/admin-library';
+import { adminLibraryDeps } from '$lib/server/media/admin-library-app';
 
 export const GET: RequestHandler = async ({ cookies, url }) => {
 	const refused = requireAdmin(cookies);
@@ -38,5 +13,5 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
 	const show = LIBRARY_SHOWS.find((s) => s === (url.searchParams.get('show') ?? 'all'));
 	const offset = offsetOf(url.searchParams.get('cursor'));
 	if (!show || offset === null) return apiFail(400, 'bad_request');
-	return apiOk(await libraryPage(deps(getApp()), { q: url.searchParams.get('q') ?? '', show, offset }));
+	return apiOk(await libraryPage(adminLibraryDeps(getApp()), { q: url.searchParams.get('q') ?? '', show, offset }));
 };

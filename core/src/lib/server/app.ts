@@ -73,6 +73,7 @@ import { NightLog } from './nights/repository';
 import { Playlists } from './playlists/repository';
 import { Crates } from './crates/repository';
 import { SearchLog } from './songs/search-log';
+import { LyricsReports } from './songs/lyrics-reports';
 import { createSigner, type Signer } from './signed-token';
 import { RoomChecks } from './checks/service';
 import { SavedWorkers } from './jobs/saved-workers';
@@ -820,7 +821,11 @@ export function getApp(): EncoreApp {
 		mediaStoreConfig,
 		pendingDeletes: new PendingDeletes((mediaId) =>
 			finishDelete(mediaId, {
-				remove: (id) => deleteSongNow(app, id),
+				remove: (id) => {
+					deleteSongNow(app, id);
+					// D-46: a deleted song's open lyrics reports close with it.
+					new LyricsReports(app.db).closeForMedia(id, 'fixed', 'admin:delete', app.now());
+				},
 				// Kept inside the window: back on every screen, as an Undo would bring it.
 				restore: (id) => {
 					console.log(`[core] library: ${id} was kept during its Undo window, so it was not deleted`);

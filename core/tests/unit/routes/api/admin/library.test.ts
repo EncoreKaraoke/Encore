@@ -228,7 +228,7 @@ describe('the A-11 and A-12 library writes (D-46)', () => {
 		const { admin, published, upserts } = boot();
 		const at = '/api/admin/library/m1';
 		expect(
-			await data(await call(rename, 'PATCH', at, admin, { mediaId: 'm1' }, { title: '  Valerie (Live)  ' }))
+			await data(await call(rename, 'PATCH', at, admin, { mediaId: 'm1' }, { title: '  Valerie \u0007 \n (Live)  ' }))
 		).toEqual({ title: 'Valerie (Live)', was: 'Valerie' });
 		expect(upserts.at(-1)).toMatchObject({ titleCanonical: 'Valerie (Live)', artistCanonical: 'Amy' });
 		expect((await readSidecar('m1'))?.canonical.title).toBe('Valerie (Live)');

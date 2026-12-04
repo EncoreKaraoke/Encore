@@ -16,6 +16,7 @@ import { SEL } from '../../world/selectors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady } from '../../world/actors';
+import { saveWords } from '../../world/lyrics';
 import type { Page } from '@playwright/test';
 
 const SECONDS = 90;
@@ -81,9 +82,7 @@ async function stage(world: World) {
 	// A line every 0.8 s for the whole song, so the reel moves through every window.
 	const rev = (await (await phone.request.get(`/api/audit/${track.id}`)).json()).media?.lyricsEditRev ?? 0;
 	const lines = Array.from({ length: (SECONDS / 0.8) | 0 }, (_, i) => ({ text: `line ${i} of the song` }));
-	expect(
-		(await phone.request.post('/api/admin/library/lyrics-edit', { data: { mediaId: track.id, rev, lines } })).ok()
-	).toBe(true);
+	expect((await saveWords(phone.request, track.id, lines, rev)).ok()).toBe(true);
 	writeVisual(world, track.id);
 	await queueReady(phone, track.title);
 	const tv = await world.openTv();

@@ -1,5 +1,17 @@
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
+/** A name as it is stored: control characters dropped, whitespace runs folded to one space, trimmed, NFC. */
+export function foldText(raw: string): string {
+	return (
+		raw
+			// eslint-disable-next-line no-control-regex -- stripping control characters is the point
+			.replace(/[\u0000-\u001f\u007f]/g, '')
+			.replace(/\s+/g, ' ')
+			.trim()
+			.normalize('NFC')
+	);
+}
+
 /** The longest run of whole grapheme clusters from the start of `s` that fits in `max` UTF-16 units, so a cap
  *  never splits a surrogate pair, a ZWJ emoji or a flag. The unit budget also bounds one giant cluster. */
 export function capText(s: string, max: number): string {

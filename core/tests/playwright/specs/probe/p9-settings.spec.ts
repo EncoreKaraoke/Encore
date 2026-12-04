@@ -746,10 +746,8 @@ test('no spelling of a mutating path lets another site, or a no-cors post, act w
 		// No body, like the `DELETE /api/admin/sessions` row: a bare chunked DELETE body is refused below the hooks.
 		['DELETE', '/api/me/session', ''],
 		['DELETE', '/api/me/history', ''],
-		['POST', '/api/admin/library/lyrics-reselect', '{"mediaId":"nope","text":"x"}'],
-		['POST', '/api/admin/library/lyrics-edit', '{"mediaId":"nope","rev":0,"lines":[{"text":"x"}]}'],
-		['POST', '/api/admin/library/lyrics-edit/undo', '{"mediaId":"nope","rev":0}'],
-		['POST', '/api/admin/library/lyrics-edit/auto', '{"mediaId":"nope","rev":0}'],
+		['PUT', '/api/admin/library/nope/lyrics', '{"lines":[{"index":0,"text":"x"}]}'],
+		['POST', '/api/admin/library/nope/lyrics/undo', '{"undo":"x"}'],
 		['PATCH', '/api/admin/library/nope', '{"title":"x"}'],
 		['PUT', '/api/admin/library/nope/keep', '{"kept":true}'],
 		['DELETE', '/api/admin/library/nope', ''],
@@ -801,15 +799,10 @@ const HOST_ONLY_WRITES: [string, string, (mediaId: string) => string][] = [
 	// The model profile, the quality ceiling included (D-15, D-31), and one worker's overrides.
 	['PUT', '/api/admin/profile', () => '{"maxQualityRank":1}'],
 	['PUT', '/api/admin/workers/w1/settings', () => '{"stems":{"engine":"roformer","model":"bs-roformer-1297"}}'],
-	['POST', '/api/admin/library/lyrics-reselect', (id) => JSON.stringify({ mediaId: id, text: 'not the words' })],
-	[
-		'POST',
-		'/api/admin/library/lyrics-edit',
-		(id) => JSON.stringify({ mediaId: id, rev: 0, lines: [{ text: 'not the words' }] })
-	],
-	['POST', '/api/admin/library/lyrics-edit/undo', (id) => JSON.stringify({ mediaId: id, rev: 0 })],
-	['POST', '/api/admin/library/lyrics-edit/auto', (id) => JSON.stringify({ mediaId: id, rev: 0 })],
 	// D-46: the song is in the path; `{id}` is filled in below.
+	['PUT', '/api/admin/library/{id}/lyrics', () => JSON.stringify({ lines: [{ index: 0, text: 'not the words' }] })],
+	['PUT', '/api/admin/library/{id}/lyrics', () => JSON.stringify({ source: null })],
+	['POST', '/api/admin/library/{id}/lyrics/undo', () => JSON.stringify({ undo: 'x' })],
 	['PATCH', '/api/admin/library/{id}', () => JSON.stringify({ title: 'Hijacked' })],
 	['PUT', '/api/admin/library/{id}/keep', () => JSON.stringify({ kept: true })],
 	['DELETE', '/api/admin/library/{id}', () => ''],
@@ -865,6 +858,8 @@ test('every old admin path answers 404', async ({ world }) => {
 		['POST', '/api/library/manage/rename'],
 		// D-46: the song moved into the path, so these now match `[mediaId]` with no POST there (405).
 		['POST', '/api/admin/library/rename'],
+		['POST', '/api/admin/library/lyrics-reselect'],
+		['POST', '/api/admin/library/lyrics-edit'],
 		['POST', '/api/admin/library/keep'],
 		['POST', '/api/admin/library/delete'],
 		['POST', '/api/admin/library/undo'],
