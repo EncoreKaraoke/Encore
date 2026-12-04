@@ -18,6 +18,7 @@ const STATES = [
 	'slow-network',
 	'reconnecting',
 	'room-notice',
+	'room-notice-ends',
 	'nobody-next',
 	'last-song',
 	'words-only',
@@ -251,6 +252,31 @@ test('C11 motion recording for review', async ({ browser }, info) => {
 	}
 	await page.locator('[data-case="slow-network"] .tag').scrollIntoViewIfNeeded();
 	await page.waitForTimeout(1500);
+	await context.close();
+});
+
+// #2411 (03 D-21, R23): the TV drops a notice at its own `expiresAt`, with no frame from the server, and the song's
+// title comes back in its place. `C11_SHOTS=1` films it for review.
+test('C11 a room notice leaves at its expiry, and the title takes its place again', async ({ browser }, info) => {
+	const size = { width: FRAMES.tv.width, height: FRAMES.tv.height };
+	const film = process.env.C11_SHOTS ? { recordVideo: { dir: info.outputPath('video'), size } } : {};
+	const context = await browser.newContext({ viewport: size, ...film });
+	const page = await context.newPage();
+	await page.clock.install();
+	await page.goto(url(100, 'peak', true), { waitUntil: 'networkidle' });
+	const ends = page.locator('[data-case="room-notice-ends"]');
+	await ends.scrollIntoViewIfNeeded();
+	await expect(ends.locator('.notice')).toHaveText(t.tv.notice.join({ by: 'Priya' }));
+	// A jump, not a run: the stage's own animation timers would replay five minutes of ticks.
+	await page.clock.fastForward(5 * 60_000 - 1_000);
+	await expect(ends.locator('.notice'), 'still up a second before it ends').toHaveCount(1);
+	if (film.recordVideo) await page.waitForTimeout(1_000);
+	await page.clock.fastForward(1_000);
+	await expect(ends.locator('.notice')).toHaveCount(0);
+	await expect(ends.locator('.title')).toHaveText('Mr Brightside - The Killers');
+	// The one that has not ended stays.
+	await expect(page.locator('[data-case="room-notice"] .notice')).toHaveCount(1);
+	if (film.recordVideo) await page.waitForTimeout(1_000);
 	await context.close();
 });
 

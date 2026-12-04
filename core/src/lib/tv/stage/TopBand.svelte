@@ -3,6 +3,7 @@
 	import { t, renderTvNotice } from '$lib/copy/en-tv';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
 	import type { PersonView, SongView, TvNoticeView } from '$lib/party/types';
+	import { liveNotices, MAX_TIMER_MS, nextExpiryIn } from './notices';
 	import StageChip from './StageChip.svelte';
 	import type { StageCheers } from './types';
 
@@ -20,8 +21,16 @@
 		notices?: TvNoticeView[];
 	} = $props();
 
+	// The clock moves only at the next notice's `expiresAt`, so an expired notice leaves on time (#2411).
+	let clock = $state(Date.now());
+	$effect(() => {
+		const ms = nextExpiryIn(notices, clock);
+		if (ms === null) return;
+		const timer = setTimeout(() => (clock = Date.now()), Math.min(ms, MAX_TIMER_MS));
+		return () => clearTimeout(timer);
+	});
 	const notice = $derived.by(() => {
-		const n = notices[0];
+		const n = liveNotices(notices, clock)[0];
 		return n ? renderTvNotice(n.key, { by: n.by?.firstName ?? '', what: n.what }) : null;
 	});
 	const more = $derived(Math.max(0, cheers.people - cheers.recent.length));
