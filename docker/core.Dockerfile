@@ -45,7 +45,8 @@ ENV PORT=3000 \
 	HOST=0.0.0.0 \
 	DATA_DIR=/app/data \
 	MEDIA_DIR=/app/media \
-	MEDIA_STORE=local
+	MEDIA_STORE=local \
+	ENCORE_IMAGE=core
 EXPOSE 3000
 
 # Run as the non-root `bun` user shipped by the base image: the app never needs root. Own the writable

@@ -45,7 +45,8 @@ export function preResetMessage(dbFile: string | null, inContainer: boolean): st
 			: 'the data folder';
 	return (
 		`This database was made from an older Encore schema, so this version can't open it. ` +
-		`Delete the data folder (${folder}) and start Encore again to begin fresh.`
+		`Delete the data folder (${folder}) and start Encore again to begin fresh. ` +
+		'From a dev checkout, run `bun run db:reset` in core/ instead.'
 	);
 }
 

@@ -146,4 +146,5 @@ test('in a container the message names the host folder, not the container path',
 		'the data path ./dev.sh compose prints (.encore/data in your Encore checkout, or $ENCORE_DATA_VOLUME if you set it)'
 	);
 	expect(preResetMessage('/srv/encore/data/encore.sqlite', false)).toContain('(/srv/encore/data)');
+	expect(inDocker).toContain('run `bun run db:reset` in core/');
 });

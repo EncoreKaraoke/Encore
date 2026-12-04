@@ -251,6 +251,7 @@ test('db:reset remakes an existing dev database, old schema or current, and keep
 
 for (const [why, extra] of [
 	['NODE_ENV=production', { env: { NODE_ENV: 'production' } }],
+	['inside the Encore image', { env: { ENCORE_IMAGE: 'core' } }],
 	['a target that is not the dev database', { args: ['elsewhere/encore.sqlite'] }]
 ] as const) {
 	test(`db:reset refuses ${why}, exits non-zero and touches nothing`, () => {
