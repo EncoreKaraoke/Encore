@@ -50,9 +50,10 @@ describe('the old UI is unchanged', () => {
 	});
 
 	test('no file outside the new design system imports a patched primitive', () => {
-		// The new design system: the primitives themselves, Encore components, and the dev stories that show them.
+		// The new design system: the primitives themselves, Encore components (enc/ and the new client tree, 01 §3),
+		// and the dev stories that show them.
 		const NEW = new RegExp(
-			`^src/(lib/components/(ui/(${PATCHED.join('|')})/|enc/)|lib/gallery/PrimitivesStory\\.svelte$|routes/components/enc/)`
+			`^src/(lib/components/(ui/(${PATCHED.join('|')})/|enc/)|lib/client/|lib/gallery/PrimitivesStory\\.svelte$|routes/components/enc/)`
 		);
 		const IMPORT = new RegExp(`components/ui/(${PATCHED.join('|')})['/]`);
 		const hits = walk(join(core, 'src'))

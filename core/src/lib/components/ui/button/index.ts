@@ -3,7 +3,10 @@ import Root, {
 	type ButtonPress,
 	type ButtonSize,
 	type ButtonVariant,
-	buttonVariants
+	type EncButtonSize,
+	type EncButtonVariant,
+	buttonVariants,
+	encButtonVariants
 } from './button.svelte';
 
 export {
@@ -12,8 +15,11 @@ export {
 	//
 	Root as Button,
 	buttonVariants,
+	encButtonVariants,
 	type ButtonProps,
 	type ButtonPress,
 	type ButtonSize,
-	type ButtonVariant
+	type ButtonVariant,
+	type EncButtonSize,
+	type EncButtonVariant
 };

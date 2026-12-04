@@ -16,6 +16,8 @@ A **token** is one named design decision: a colour, a size, a timing. Every scre
 
 Until phase 9 the new design system sits beside the old one. `src/app.css` imports `src/lib/design/{tokens,theme,base}.css` in one marked block; a new design file (fonts, glow) adds one `@import` line at the end of it. Everything those files style is scoped to a `[data-ui='enc']` root, so old screens render as before. Inside that root the focus ring is the 3px cyan ring at a 3px offset; the old 2px ring stops at its edge.
 
+A new screen's root layout also calls `useEncUi()` (`src/lib/design/ui.ts`). Shared primitives read it to pick their Encore set: `ui/button` renders `primary`, `secondary`, `quiet`, `add`, `ok` and `danger` there, and its old variants everywhere else. Lint holds new-screen files to the Encore names (`config/eslint-surfaces.mjs`).
+
 ## Names that end in `enc-`
 
 Until the old screens are gone, a Tailwind name the old app already uses (or Tailwind ships) gets an `enc-` in front of its last part, so both can live side by side: `p-enc-md`, `rounded-enc-pill`, `text-tv-enc-body`. Names nobody else uses ship plain: `p-base`, `rounded-tv-row`, `text-phone-page`. `build.mjs` works this out from `src/app.css`, `src/tokens.css` and Tailwind's own theme each time it runs.

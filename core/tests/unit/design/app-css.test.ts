@@ -19,11 +19,23 @@ const svelteFiles = (dir: string): string[] =>
 	readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
 		e.isDirectory() ? svelteFiles(join(dir, e.name)) : e.name.endsWith('.svelte') ? [join(dir, e.name)] : []
 	);
+const words = (text: string) => text.split(/[\s"'`{}<>=]+/);
 // ENC-DS-008's primitives are new-UI only: no old screen renders them (enc-primitives.test.ts).
 const NEW_UI = /[\\/]components[\\/]ui[\\/](dialog|toggle|toggle-group|input-otp)[\\/]/;
-const OLD_WORDS = svelteFiles(join(SRC, 'lib/components/ui'))
-	.filter((f) => !NEW_UI.test(f))
-	.flatMap((f) => readFileSync(f, 'utf8').split(/[\s"'`{}<>=]+/));
+// A shared primitive's Encore set (02 C8, DL-BLD-03) renders only under useEncUi(), and a gallery file only in
+// the gallery, so neither is old-screen markup. ENC_WORDS are those regions' class words.
+const ENC_REGIONS = [
+	/export const encButtonVariants = tv\(\{[\s\S]*?\n\t\}\);/,
+	/\{#snippet encLabel\(\)\}[\s\S]*?\{:else if href\}/
+];
+const UI_FILES = svelteFiles(join(SRC, 'lib/components/ui')).filter((f) => !NEW_UI.test(f));
+const OLD_WORDS = UI_FILES.filter((f) => !f.endsWith('.gallery.svelte')).flatMap((f) =>
+	words(ENC_REGIONS.reduce((text, r) => text.replace(r, ''), readFileSync(f, 'utf8')))
+);
+const ENC_WORDS = UI_FILES.flatMap((f) => {
+	const text = readFileSync(f, 'utf8');
+	return f.endsWith('.gallery.svelte') ? words(text) : ENC_REGIONS.flatMap((r) => words(text.match(r)?.[0] ?? ''));
+});
 const css = async (src: string, words: string[] = OLD_WORDS, patch: Patch = (_, text) => text) =>
 	(await compile(src, { base: SRC, loadStylesheet: loader(patch) })).build([...new Set(words)]);
 
@@ -77,6 +89,14 @@ test('app.css imports the new design files in one marked, append-only block', ()
 		"@import './lib/design/base.css' layer(base);"
 	]);
 	for (const line of lines) expect(line).toMatch(/^@import '\.\/lib\/design\/[\w-]+\.css'( layer\(\w+\))?;$/);
+});
+
+test('DL-BLD-03: the Encore button set is cut out of the old-screen words, and only that', () => {
+	expect(ENC_WORDS).toContain('bg-accent-primary');
+	expect(ENC_WORDS).toContain('size-enc-tap');
+	expect(OLD_WORDS).not.toContain('bg-accent-primary');
+	// The old set's own classes are still read: the cut is the Encore regions, not the whole file.
+	for (const old of ['bg-primary', 'size-tap', 'rounded-md', 'min-h-tap']) expect(OLD_WORDS).toContain(old);
 });
 
 test('DS-13: an old screen renders unchanged with the new design system imported', async () => {

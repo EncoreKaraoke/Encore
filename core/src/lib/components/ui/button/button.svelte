@@ -120,39 +120,156 @@
 		}
 	});
 
+	/* THE ENCORE SET (02 C8, DL-BLD-03): a second config BESIDE the one above, which stays byte-identical for the old
+	   screens until phase 9. A new screen's root layout calls useEncUi() ($lib/design/ui.ts) and this file renders
+	   from encButtonVariants there, so `secondary` and `icon`, the names both sets have, look new only on new screens.
+	   Names carry the `enc-` infix where the old bridge or Tailwind owns the plain one (DS-10). */
+	export const encButtonVariants = tv({
+		base: 'inline-flex items-center justify-center gap-enc-2xs rounded-enc-pill font-sign font-enc-bold font-stretch-condensed text-[length:var(--enc-font-size-phone-label)] leading-[1.1] text-center whitespace-normal [overflow-wrap:anywhere] min-h-action px-xl py-enc-xs appearance-none border-0 cursor-pointer select-none no-underline transition-transform duration-tap ease-enc-out [&_svg]:size-icon [&_svg]:shrink-0 aria-disabled:cursor-not-allowed aria-disabled:bg-surface-base aria-disabled:text-text-dim aria-disabled:shadow-none aria-disabled:scale-100 aria-disabled:[border:var(--enc-border-line)_dashed_var(--enc-color-border-strong)] [&:is(a)[aria-disabled=true]]:pointer-events-none',
+		variants: {
+			variant: {
+				primary:
+					'bg-accent-primary text-text-on-neon glow-lift [--enc-glow-color:var(--enc-color-accent-primary)] enabled:active:scale-96',
+				secondary:
+					'bg-surface-raised text-text-primary [border:var(--enc-border-line)_solid_var(--enc-color-border-strong)] enabled:active:scale-96',
+				quiet:
+					'bg-transparent text-text-primary [border:var(--enc-border-line)_solid_var(--enc-color-border-subtle)] enabled:active:scale-96',
+				add: 'bg-accent-add text-text-on-neon glow-lift [--enc-glow-color:var(--enc-color-accent-add)] enabled:active:scale-96',
+				ok: 'bg-status-ok-fg text-text-on-neon',
+				danger:
+					'bg-surface-raised text-text-primary [border:var(--enc-border-line)_solid_var(--enc-color-status-error-fg)] [&_svg]:text-status-error-fg enabled:active:scale-96'
+			},
+			size: {
+				action: 'min-h-action',
+				// The length form, because tailwind-merge reads the named type size as a colour and drops the variant's.
+				tall: 'min-h-action-lg text-[length:var(--enc-font-size-phone-title)]',
+				tap: 'min-h-enc-tap px-enc-md',
+				icon: 'size-enc-tap p-0'
+			},
+			block: { true: 'w-full' }
+		},
+		defaultVariants: { variant: 'primary', size: 'action' }
+	});
+
 	export type ButtonVariant = VariantProps<typeof buttonVariants>['variant'];
 	export type ButtonSize = VariantProps<typeof buttonVariants>['size'];
+	export type EncButtonVariant = NonNullable<VariantProps<typeof encButtonVariants>['variant']>;
+	export type EncButtonSize = NonNullable<VariantProps<typeof encButtonVariants>['size']>;
 	export type ButtonPress = 'none' | 'ink' | 'accent2' | 'grab';
 
+	/* The union of both sets until phase 9, so no old call site's typecheck changes. C-BTN-02 (a disabled Encore
+	   button carries its reason) is the lint rule's to enforce on new screens: config/eslint-surfaces.mjs. */
 	export type ButtonProps = WithElementRef<HTMLButtonAttributes> &
 		WithElementRef<HTMLAnchorAttributes> & {
-			variant?: ButtonVariant;
+			variant?: ButtonVariant | EncButtonVariant;
 			press?: ButtonPress;
-			size?: ButtonSize;
+			size?: ButtonSize | EncButtonSize;
+			block?: boolean;
+			/** Shows `loadingLabel` ("Adding…") in the label's place; the button keeps its width. */
+			loading?: boolean;
+			loadingLabel?: string;
+			/** Shows ✓ `doneLabel` ("Added") in the label's place, for motion.done. */
+			done?: boolean;
+			doneLabel?: string;
+			/** Why it is disabled, rendered beside it and linked by aria-describedby. */
+			disabledReason?: string;
 		};
 </script>
 
 <script lang="ts">
+	import { isEncUi } from '$lib/design/ui';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+
 	let {
 		class: className,
-		variant = 'default',
+		variant,
 		press = 'none',
-		size = 'default',
+		size,
 		ref = $bindable(null),
 		href = undefined,
 		type = 'button',
 		disabled,
+		block,
+		loading,
+		loadingLabel,
+		done,
+		doneLabel,
+		disabledReason,
 		children,
 		...restProps
 	}: ButtonProps = $props();
+
+	const enc = isEncUi();
+	const reasonId = $props.id();
+	const encClass = $derived(
+		encButtonVariants({
+			variant: (variant ?? 'primary') as EncButtonVariant,
+			size: (size ?? 'action') as EncButtonSize,
+			block
+		})
+	);
+	const describedBy = $derived(
+		[restProps['aria-describedby'], disabled && disabledReason ? reasonId : null].filter(Boolean).join(' ') || undefined
+	);
+	const oldClass = $derived(
+		buttonVariants({ variant: (variant ?? 'default') as ButtonVariant, size: (size ?? 'default') as ButtonSize })
+	);
+	const swapped = $derived(Boolean((loading && loadingLabel) || (done && doneLabel)));
 </script>
 
-{#if href}
+{#snippet encLabel()}
+	<!-- One grid cell for the label and its stand-in, so the button keeps the label's width while it swaps. -->
+	<span class="grid place-items-center">
+		<span class="inline-flex items-center gap-enc-2xs [grid-area:1/1]" class:invisible={swapped}>
+			{@render children?.()}
+		</span>
+		{#if loading && loadingLabel}
+			<span class="[grid-area:1/1]">{loadingLabel}</span>
+		{:else if done && doneLabel}
+			<span class="inline-flex items-center gap-enc-2xs [grid-area:1/1]"><Check />{doneLabel}</span>
+		{/if}
+	</span>
+{/snippet}
+
+{#if enc}
+	{#if href}
+		<a
+			bind:this={ref}
+			data-slot="button"
+			class={cn(encClass, className)}
+			href={disabled ? undefined : href}
+			aria-disabled={disabled}
+			role={disabled ? 'link' : undefined}
+			tabindex={disabled ? -1 : undefined}
+			{...restProps}
+			aria-describedby={describedBy}
+		>
+			{@render encLabel()}
+		</a>
+	{:else}
+		<button
+			bind:this={ref}
+			data-slot="button"
+			class={cn(encClass, className)}
+			type={type}
+			disabled={disabled}
+			aria-disabled={disabled || undefined}
+			aria-busy={loading || undefined}
+			{...restProps}
+			aria-describedby={describedBy}
+		>
+			{@render encLabel()}
+		</button>
+	{/if}
+	{#if disabled && disabledReason}
+		<span id={reasonId} class="text-phone-small text-text-secondary">{disabledReason}</span>
+	{/if}
+{:else if href}
 	<a
 		bind:this={ref}
 		data-slot="button"
 		data-press={press}
-		class={cn(buttonVariants({ variant, size }), className)}
+		class={cn(oldClass, className)}
 		href={disabled ? undefined : href}
 		aria-disabled={disabled}
 		role={disabled ? 'link' : undefined}
@@ -166,7 +283,7 @@
 		bind:this={ref}
 		data-slot="button"
 		data-press={press}
-		class={cn(buttonVariants({ variant, size }), className)}
+		class={cn(oldClass, className)}
 		type={type}
 		disabled={disabled}
 		{...restProps}

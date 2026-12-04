@@ -1,8 +1,11 @@
 <!-- The A-03 gallery (DS-25). `@` resets to the root layout, so the old /components shell and screens.css stay out. -->
 <script lang="ts">
-	import '../../../app.css';
+	// phone.css: the app frames' glows (DS-23). useEncUi: the Encore component set, as a new screen's root sets it.
+	import '../../../phone.css';
+	import { useEncUi } from '$lib/design/ui';
 
 	let { children } = $props();
+	useEncUi();
 </script>
 
 <div data-ui="enc" class="enc-gallery">
