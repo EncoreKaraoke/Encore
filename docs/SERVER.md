@@ -55,6 +55,9 @@ change, answering `ApiOk<RoomSettings>`:
 
 - **Who.** The phase times (`phasePeakAt`, `phaseLateAt`) need `canRoom('phases')` (C-07); every other key
   `canRoom('settings')`. Not joined is `401 not_joined`, a lock `403 locked` with `detail.host`.
+- **How often.** Each phone gets 60 writes at once and one back a second (an `AddressBucket` per singer, D-44), far
+  above anyone moving sliders, so one phone can't flood the room and the TV with deltas. Past it is `429
+  rate_limited` with `Retry-After`, and nothing is written.
 - **What.** `patchError` checks each key against D-43's table (`WRITABLE`): an unknown key, the read-only
   `queueOrder` (OD-07), `maxQualityRank` (the profile's) or a value out of range is `400 bad_request` with
   `detail.field`, and nothing is written. `phaseLateAt` must be after `phasePeakAt`, the stored one counting.

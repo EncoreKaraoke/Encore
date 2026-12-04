@@ -251,3 +251,29 @@ test('PUT: the old Settings pages still write their TV and lyrics fields (shim: 
 	expect((await put({ patch: { tvChorus: true, lyricsLeadMs: 0 } })).status).toBe(200);
 	expect(settings.getRoom(ROOM)).toMatchObject({ tvChorus: true, lyricsLeadMs: 0 });
 });
+
+test('PUT: one phone gets 60 writes at once, then 429 rate_limited with Retry-After, one back a second; others are not held', async () => {
+	const { settings } = installApp();
+	const app = (globalThis as Record<PropertyKey, unknown>)[APP_KEY] as {
+		now: () => number;
+		singers: { bySessionToken: () => { id: string; roomId: string } };
+	};
+	let clock = 0;
+	let me = 's1';
+	app.now = () => clock;
+	app.singers.bySessionToken = () => ({ id: me, roomId: ROOM });
+	for (let i = 0; i < 60; i++) expect((await put({ patch: { tvDimLate: i % 2 === 0 } })).status).toBe(200);
+	const held = await put({ patch: { tvDimLate: true } });
+	expect(held.status).toBe(429);
+	expect(await held.json()).toEqual({ ok: false, code: 'rate_limited', retryable: true });
+	expect(held.headers.get('retry-after')).toBe('1');
+	// Nothing was written by the refused one.
+	expect(settings.getRoom(ROOM).tvDimLate).toBe(false);
+	// Another phone has its own bucket; this one gets a write back a second later.
+	me = 's2';
+	expect((await put({ patch: { tvDimLate: true } })).status).toBe(200);
+	me = 's1';
+	clock = 1_000;
+	expect((await put({ patch: { tvDimLate: false } })).status).toBe(200);
+	expect((await put({ patch: { tvDimLate: false } })).status).toBe(429);
+});
