@@ -4,7 +4,7 @@
 	import type { Component, Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '$lib/copy';
-	import type { ShelfId } from '$lib/contract/shelves';
+	import type { ShelfId } from '$lib/contract';
 	import type { SongId, SongView } from '$lib/party/types';
 	import Tag from '../tag/Tag.svelte';
 	import SkeletonShelf from '../loading/SkeletonShelf.svelte';
@@ -76,7 +76,8 @@
 
 {#if loading}
 	<SkeletonShelf count={layout === 'rail' ? 4 : 6} layout={layout} />
-{:else if songs.length}
+{:else if shown.includes(true)}
+	<!-- Empty, or on wide every song a repeat from above: no shelf, not a heading over nothing. -->
 	<section class="shelf" aria-labelledby="{uid}-h" data-shelf={id}>
 		<div class="head">
 			<h3 id="{uid}-h">{title}</h3>
