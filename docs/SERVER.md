@@ -2501,8 +2501,17 @@ holds the shape and its normalizers; `src/lib/server/jobs/model-settings.ts` dec
   profile's English bundle (B5); `job_attempts.aligner` records it at assignment, and the worker's completion facts
   overwrite it with the bundle it ran (its own when set by hand), or clear it to null when they name none (the device
   default ran). Another language routes to its own bundle, which the attempt's trail notes.
-- **Not yet:** routing does not read the overrides or `does` (B6, ENC-API-083), and a save does not ask the worker to
-  load the model and roll back on its error (B7 `worker:config`).
+- **Routing** (B6, ENC-API-083, `planAssignments` and `routeFactsFor` in `jobs/dispatch.ts`). A job goes to the eligible
+  worker with the best score. Eligible: it has the job's capability, the job's kind is not turned off for it (`does`;
+  a re-separation is a stems job, a lyrics remake an align one), and its catalogue does not list the job's model as
+  not downloaded; when no capable worker has that model downloaded, any capable one may take it and fetch it, so a
+  fresh box still works. Score: 100 when the profile's `preferGpuForStems` covers the job (the stems kinds) and the
+  worker is a GPU box, plus 10 × the model's rank in that worker's catalogue (0 unlisted), plus its free slots. A job
+  that prefers a GPU waits while every eligible GPU is busy, and goes to a CPU worker only once it has been queued
+  longer than `cpuFallbackAfterSec` (default 60). The model a job names is the stems model (or engine) it is
+  dispatched with, or for an align job the profile's aligner.
+- **Not yet:** a save does not ask the worker to load the model and roll back on its error (B7 `worker:config`), and
+  routing reads the profile, not a worker's own overrides of it.
 
 ### What the worker is told
 

@@ -188,7 +188,8 @@ test('a database error saving the worker is logged and the handshake still compl
 				seen: () => {
 					throw new Error('SQLITE_BUSY: database is locked');
 				},
-				catalogued: () => {}
+				catalogued: () => {},
+				settings: () => null
 			},
 			mediaById: new Map(),
 			toWorker: (_id, cmd) => sent.push(cmd.type),

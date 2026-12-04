@@ -1,7 +1,7 @@
 // Pure dispatch policy — no DB, no IO, no sockets. Capability match, least-loaded selection, and
 // need-order (priority = the rotationSeq of the soonest entry needing this media; lower = sooner).
 
-import type { Job, JobParams, JobType, Media, ProcessSettings, QueueEntry } from '../../contract';
+import type { Job, JobParams, JobType, Media, ModelProfile, ProcessSettings, QueueEntry } from '../../contract';
 import {
 	DEFAULT_ENGINE,
 	DEFAULT_MODEL,
@@ -17,6 +17,7 @@ import {
 	sourceUriFor
 } from '../../contract';
 import { freeFor, laneOf, type WorkerSession } from './registry';
+import { isGpuAccelerator } from './saved-workers';
 import { parseTrackTitle } from '../media/track-title';
 import { stemOutputTag } from '../media/paths';
 
@@ -251,15 +252,70 @@ export function isWorkerModel(token: string): boolean {
 export type CapabilityFor = (job: Pick<Job, 'jobType'>) => string;
 const defaultCapabilityFor: CapabilityFor = (job) => job.jobType;
 
-/** PURE and greedy: highest-priority queued job (priority ASC, createdAt ASC) to the least-loaded
- *  eligible worker (most free slots in the job's lane), decrement locally, repeat. No eligible worker
- *  leaves it queued. A worker without lanes has one count every job draws on, as before #1176. */
+/** D-15 B6: what routing reads beyond capability and free slots. Without it, a job goes to the most free slots. */
+export interface RouteFacts {
+	now: number;
+	/** A GPU box (its accelerator is not the CPU). */
+	gpu: (w: WorkerSession) => boolean;
+	/** The job type turned off on this worker (B3 `does`). */
+	off: (w: WorkerSession, jobType: JobType) => boolean;
+	/** The rank of the model this job names in the worker's catalogue (B4); 0 when it names none or the worker did
+	 *  not list it; null when the worker listed it as not downloaded. */
+	rank: (w: WorkerSession, job: Pick<Job, 'jobType'>) => number | null;
+	/** The profile's `preferGpuForStems`, for the job types it covers. */
+	preferGpu: (jobType: JobType) => boolean;
+	/** The profile's `cpuFallbackAfterSec`, in ms. */
+	cpuFallbackAfterMs: number;
+}
+
+/** B6's facts from the model profile, the dispatched settings and each worker's job types turned off (A-08's switches,
+ *  per kind: a re-separation is a stems job, a lyrics remake an align one). */
+export function routeFactsFor(d: {
+	now: number;
+	settings: ProcessSettings;
+	profile: Pick<ModelProfile, 'preferGpuForStems' | 'cpuFallbackAfterSec'>;
+	off: (workerId: string) => readonly JobType[];
+}): RouteFacts {
+	const { settings } = d;
+	// The model a job names, and which catalogue list holds it.
+	const modelOf = (t: JobType): { list: 'stems' | 'aligners'; id: string } | null => {
+		if (publishesInstrumental(t))
+			return t === 'stems-upgrade'
+				? { list: 'stems', id: settings.upgradeModel || settings.upgradeEngine }
+				: { list: 'stems', id: settings.defaultModel || settings.defaultEngine };
+		return t === 'align' || t === 'align-remake' ? { list: 'aligners', id: settings.aligner } : null;
+	};
+	const kindOf = (t: JobType): JobType => (publishesInstrumental(t) ? 'stems' : t === 'align-remake' ? 'align' : t);
+	return {
+		now: d.now,
+		gpu: (w) => isGpuAccelerator(w.host?.accelerator),
+		off: (w, t) => d.off(w.workerId).includes(kindOf(t)),
+		rank: (w, job) => {
+			const want = modelOf(job.jobType);
+			const info = want && w.catalogue?.[want.list].find((m) => m.id === want.id);
+			if (!info) return 0;
+			return info.downloaded ? info.rank : null;
+		},
+		preferGpu: (t) => d.profile.preferGpuForStems && publishesInstrumental(t),
+		cpuFallbackAfterMs: d.profile.cpuFallbackAfterSec * 1000
+	};
+}
+
+/** PURE and greedy: highest-priority queued job (priority ASC, createdAt ASC) to the best eligible worker, decrement
+ *  locally, repeat. No eligible worker leaves it queued. A worker without lanes has one count every job draws on, as
+ *  before #1176.
+ *
+ *  D-15 B6, with `route`: eligible = capable, the job type on, and the job's model downloaded (unless no capable
+ *  worker has it downloaded, so a fresh box can still fetch it); score = (preferGpu ∧ gpu)·100 + rank·10 + free slots.
+ *  A job that prefers a GPU waits for a busy eligible GPU, and goes to an eligible CPU worker only once it has waited
+ *  past `cpuFallbackAfterMs`. */
 export function planAssignments(
 	queued: Job[],
 	workers: WorkerSession[],
 	capabilityFor: CapabilityFor = defaultCapabilityFor,
 	/** A worker that already refused this job as an action it does not know. */
-	refused: (jobId: string, workerId: string) => boolean = () => false
+	refused: (jobId: string, workerId: string) => boolean = () => false,
+	route?: RouteFacts
 ): Assignment[] {
 	// Local slot view, so one planning pass cannot over-assign.
 	const slots = new Map(
@@ -275,12 +331,26 @@ export function planAssignments(
 	for (const job of jobs) {
 		const cap = capabilityFor(job);
 		const lane = laneOf(job.jobType);
+		const capable = workers.filter(
+			(w) => w.capabilities.includes(cap) && !refused(job.id, w.workerId) && !route?.off(w, job.jobType)
+		);
+		const ranks = new Map(capable.map((w) => [w.workerId, route ? route.rank(w, job) : 0]));
+		// Downloaded is required only where some capable worker has it; otherwise any capable worker fetches it.
+		const anyHas = capable.some((w) => ranks.get(w.workerId) !== null);
+		const eligible = anyHas ? capable.filter((w) => ranks.get(w.workerId) !== null) : capable;
+		const prefer = !!route?.preferGpu(job.jobType);
+		const gpus = prefer ? eligible.filter((w) => route!.gpu(w)) : [];
+		// A busy GPU holds a job that prefers one, until it has waited past the fallback.
+		const holdForGpu =
+			gpus.length > 0 &&
+			gpus.every((w) => freeFor(slots.get(w.workerId)!, lane) <= 0) &&
+			route!.now - job.updatedAt <= route!.cpuFallbackAfterMs;
+		const score = (w: WorkerSession) =>
+			(prefer && route!.gpu(w) ? 100 : 0) + (ranks.get(w.workerId) ?? 0) * 10 + freeFor(slots.get(w.workerId)!, lane);
 		let best: WorkerSession | null = null;
-		for (const w of workers) {
-			if (!w.capabilities.includes(cap) || refused(job.id, w.workerId)) continue;
-			const free = freeFor(slots.get(w.workerId)!, lane);
-			if (free <= 0) continue;
-			if (!best || free > freeFor(slots.get(best.workerId)!, lane)) best = w;
+		for (const w of holdForGpu ? [] : eligible) {
+			if (freeFor(slots.get(w.workerId)!, lane) <= 0) continue;
+			if (!best || score(w) > score(best)) best = w;
 		}
 		if (!best) continue; // no eligible worker with capacity — leave queued
 		assignments.push({ jobId: job.id, workerId: best.workerId });

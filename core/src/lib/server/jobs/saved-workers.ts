@@ -36,6 +36,8 @@ export const WORKER_NAME_MAX = 24;
 export const WORKER_ROWS_MAX = 64;
 const JOB_TYPES: readonly JobType[] = ['fetch', 'stems', 'align'];
 const GPU = new Set(['cuda', 'rocm', 'xpu', 'mps']);
+/** A worker whose accelerator is a GPU (A-07's device badge, D-15 B6's routing). */
+export const isGpuAccelerator = (a: string | undefined) => a !== undefined && GPU.has(a);
 
 const str = (v: unknown, max = 128) => (typeof v === 'string' && v.length <= max ? v : undefined);
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
@@ -98,7 +100,7 @@ export function workerView(row: typeof workers.$inferSelect, session: WorkerSess
 	const hello = JSON.parse(row.lastHello) as SavedHello;
 	const caps = session?.capabilities ?? hello.capabilities;
 	const platform = [hello.host.platform, hello.host.machine].filter(Boolean).join(' ') || 'unknown';
-	const gpu = hello.host.accelerator !== undefined && GPU.has(hello.host.accelerator);
+	const gpu = isGpuAccelerator(hello.host.accelerator);
 	return {
 		id: row.id,
 		name: row.name,
