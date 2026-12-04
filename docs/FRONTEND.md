@@ -415,7 +415,8 @@ Every route has to work on Chrome 111, the Android TV WebView floor. After `bun 
 - **TV denylist**, over the CSS that `/tv` loads (the root layout and the tv nodes, from the build manifest):
   `backdrop-filter`, `filter` (except `none`), a `box-shadow` or `--*shadow*` with a non-zero blur, and a
   transition or `@keyframes` that moves anything other than `transform`, `opacity`, `translate`, `scale` or
-  `rotate`. CSS that a component injects from JS isn't seen.
+  `rotate`, and a `radial-`, `linear-` or `conic-gradient` (or its `repeating-` form) in any property, since TV glow
+  comes from the one atlas (RoT §3.2.3, TV-54). CSS that a component injects from JS isn't seen.
 
 `--css111` makes only the Chrome 111 findings fail; the TV denylist is still printed. That form is leg 8 of
 `bun run gates` and the `css-baseline` job, which is part of `core-gate` (ENC-QA-030). The TV denylist becomes a gate

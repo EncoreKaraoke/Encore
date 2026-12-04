@@ -115,6 +115,27 @@ test('the TV denylist: filter, blurred shadows and motion of anything but transf
 	expect(r.out).toContain('6 finding(s) in 1 /tv file(s)');
 });
 
+test('the TV denylist: a radial, linear, conic or repeating gradient in any property (RoT §3.2.3)', () => {
+	const css = [
+		'.a{background:radial-gradient(closest-side,red,transparent)}',
+		'.b{mask-image:linear-gradient(to left,transparent,#000)}',
+		'.c{background-image:conic-gradient(red,blue)}',
+		'.d{--halo:repeating-linear-gradient(90deg,red 0 2px,blue 2px 4px)}',
+		'.e{background:url(a.png),RADIAL-GRADIENT(red,blue)}'
+	].join('\n');
+	const r = run({ 'tv.css': css }, ['tv.css']);
+	expect(r.out).toContain('tv.css:1:4  radial-gradient');
+	expect(r.out).toContain('tv.css:2:4  linear-gradient');
+	expect(r.out).toContain('tv.css:3:4  conic-gradient');
+	expect(r.out).toContain('tv.css:4:4  linear-gradient');
+	expect(r.out).toContain('tv.css:5:4  radial-gradient');
+	expect(r.out).toContain('5 finding(s) in 1 /tv file(s)');
+	// Off the TV, a gradient is no finding; nor is the word in a string or a comment.
+	expect(run({ 'phone.css': css }).status).toBe(0);
+	const quiet = run({ 'tv.css': '.q:after{content:"linear-gradient(x)"}\n/* radial-gradient( */\n' }, ['tv.css']);
+	expect(quiet.out).toContain('0 finding(s) in 1 /tv file(s)');
+});
+
 test('the TV allows a ring, filter:none, and transform/opacity motion', () => {
 	const css = [
 		'.a{box-shadow:0 0 0 3px var(--ring),inset 0 0 0 1px #fff}',
