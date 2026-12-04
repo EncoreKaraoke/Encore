@@ -14,7 +14,7 @@ import {
 	needsFetch,
 	sourceUriFor
 } from '$lib/contract/process/fetchers';
-import { normalizeGlobalSettings, DEFAULT_GLOBAL_SETTINGS } from '$lib/contract/core/settings';
+import { normalizeModelProfile, DEFAULT_MODEL_PROFILE } from '$lib/contract/core/model-profile';
 
 test('every fetcher carries a label, and only real downloaders carry a capability', () => {
 	for (const f of FETCHERS) {
@@ -52,9 +52,10 @@ test('a garbage or `local` default degrades to the real default instead of disab
 	expect(fetcherFor('youtube', 'nonsense')).toBe(DEFAULT_FETCHER);
 	// accepting `local` as the DEFAULT would mean "never download anything, ever"
 	expect(fetcherFor('youtube', 'local')).toBe(DEFAULT_FETCHER);
-	expect(normalizeGlobalSettings({ defaultFetcher: 'local' as never }).defaultFetcher).toBe(DEFAULT_FETCHER);
-	expect(normalizeGlobalSettings({ defaultFetcher: 'nope' as never }).defaultFetcher).toBe(DEFAULT_FETCHER);
-	expect(normalizeGlobalSettings(null).defaultFetcher).toBe(DEFAULT_GLOBAL_SETTINGS.defaultFetcher);
+	// The profile's fetcher (D-15) holds the same line.
+	expect(normalizeModelProfile({ fetch: { source: 'local' } }).fetch.source).toBe(DEFAULT_FETCHER);
+	expect(normalizeModelProfile({ fetch: { source: 'nope' } }).fetch.source).toBe(DEFAULT_FETCHER);
+	expect(normalizeModelProfile(null).fetch.source).toBe(DEFAULT_MODEL_PROFILE.fetch.source);
 });
 
 test('sourceUriFor replaces the core-side source conditional', () => {

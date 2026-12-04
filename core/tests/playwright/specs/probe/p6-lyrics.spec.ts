@@ -126,8 +126,9 @@ async function putRoom(page: Page, body: Record<string, unknown>): Promise<void>
 	const res = await page.request.put('/api/settings/room', { data: body });
 	if (!res.ok()) throw new Error(`PUT /api/settings/room ${JSON.stringify(body)} -> ${res.status()}`);
 }
-async function putGlobal(page: Page, body: Record<string, unknown>): Promise<void> {
-	// Only syncMode is written here: a profile field (D-03).
+async function putGlobal(page: Page, { syncMode }: { syncMode: 'forced' | 'lines' }): Promise<void> {
+	// The sync mode is the model profile's aligning mode (D-15): forced = word, lines = line.
+	const body = { align: { mode: syncMode === 'forced' ? 'word' : 'line' } };
 	const res = await page.request.put('/api/admin/profile', { data: body });
 	if (!res.ok()) throw new Error(`PUT /api/admin/profile ${JSON.stringify(body)} -> ${res.status()}`);
 }

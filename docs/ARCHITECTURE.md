@@ -752,10 +752,11 @@ choose a downloader its workers cannot run. `local` is never a legal default —
 bytes, so storing it would mean "never download anything" — and the normalizer degrades it on **read**
 as well as write, which is also what a de-whitelisted value needs.
 
-The room layer is keyed by room id, so multi-room is a row per room rather than a migration. A room
-may only cap process quality **downward** (`maxQualityRank`): the global choice is already bounded by
-what the fleet can run, so letting a room raise it would name an engine no worker advertises and the
-job would sit queued forever. `resolveProcessSeparator` applies that rule.
+The room layer is keyed by room id, so multi-room is a row per room rather than a migration. The quality
+ceiling (`maxQualityRank`) moved from the room to the model profile (D-31) and caps process quality only
+**downward**: the profile's stems pick is already bounded by what the fleet can run, so raising it would
+name an engine no worker advertises and the job would sit queued forever. `resolveProcessSeparator`
+applies that rule.
 
 Both layers are authoritative server state. A write to either broadcasts `settings:changed` carrying
 the combined payload, and `queue:sync` includes both for mid-party joiners — a client never merges

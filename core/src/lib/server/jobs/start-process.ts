@@ -54,7 +54,7 @@ export function processRefusal(
 	if (state === 'playing') return { error: 'that song is playing right now', status: 409 };
 	if (state === 'over-limit')
 		return {
-			error: `you already have ${maxProcessesPerSinger({ getSettings: () => app.settings.getGlobal() })} songs processing — wait for one to finish`,
+			error: `you already have ${maxProcessesPerSinger({ getSettings: () => app.settings.getJobSettings() })} songs processing — wait for one to finish`,
 			reason: 'over-limit',
 			status: 429
 		};
@@ -72,7 +72,7 @@ export async function startProcess(
 	singerId: string,
 	present: boolean
 ): Promise<Job | null> {
-	const getSettings = () => app.settings.getGlobal();
+	const getSettings = () => app.settings.getJobSettings();
 	const stemsOnDisk = () => present;
 	const media = app.mediaById.get(mediaId);
 	const missing = !!media && stemsMissing(media, { jobs: app.jobs, stemsOnDisk });
@@ -135,7 +135,7 @@ export function prepareTurn(app: EncoreApp, mediaId: string, singerId: string): 
 	}
 	const state = processState(
 		mediaId,
-		{ mediaById: app.mediaById, state: app.state, jobs: app.jobs, getSettings: () => app.settings.getGlobal() },
+		{ mediaById: app.mediaById, state: app.state, jobs: app.jobs, getSettings: () => app.settings.getJobSettings() },
 		singerId
 	);
 	// Stems made, or a live job has it: the song is on its way (the lyrics step follows the stems by itself). The song

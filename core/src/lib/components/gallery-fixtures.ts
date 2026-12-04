@@ -5,13 +5,7 @@
 // building its own near-copy — which is the failure this move is really about, not the line count.
 //
 // STILL DEV-ONLY: the gallery is a `.devsvelte` route the build never sees, and nothing in the product imports this.
-import {
-	DEFAULT_GLOBAL_SETTINGS,
-	DEFAULT_ROOM_SETTINGS,
-	SINGER_COLORS,
-	type LyricsCandidate,
-	type SongProfile
-} from '$lib/contract';
+import { DEFAULT_EFFECTIVE_SETTINGS, SINGER_COLORS, type LyricsCandidate, type SongProfile } from '$lib/contract';
 import type { ComponentProps } from 'svelte';
 import type LyricsOverlay from '$lib/tv/LyricsOverlay.svelte';
 import type { LyricsDoc } from '$lib/tv/lyrics';
@@ -347,7 +341,7 @@ export const lineOnlyCandidate: LyricsCandidate = {
 	createdAt: 0
 };
 // Held as the DEFAULTS, not literals, so the card keeps showing what a fresh install actually does.
-export const wordLevelDeployment = { global: DEFAULT_GLOBAL_SETTINGS, room: DEFAULT_ROOM_SETTINGS };
+export const wordLevelDeployment = DEFAULT_EFFECTIVE_SETTINGS;
 
 /* Two words a line, for the row-count cards only: the real demo lines wrap at gallery width, which doubles a row's
    height and makes "how many rows are showing" unreadable off a frame. */

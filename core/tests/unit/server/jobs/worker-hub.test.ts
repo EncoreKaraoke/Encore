@@ -14,12 +14,24 @@ import {
 	realtimeFactor,
 	DEFAULT_EFFECTIVE_SETTINGS,
 	type EffectiveSettings,
+	type ModelProfile,
 	type WorkerCommand,
 	type ServerEvent,
 	type Media
 } from '$lib/contract';
 
 const T0 = 1_700_000_000_000;
+
+/** The effective settings with the model profile's stems pick and quality ceiling set (D-15, D-31). */
+const withStems = (stems: Partial<ModelProfile['stems']>, maxQualityRank: number | null = null): EffectiveSettings => ({
+	...DEFAULT_EFFECTIVE_SETTINGS,
+	profile: {
+		...DEFAULT_EFFECTIVE_SETTINGS.profile,
+		stems: { ...DEFAULT_EFFECTIVE_SETTINGS.profile.stems, ...stems },
+		maxQualityRank
+	}
+});
+const ROFORMER = { engine: 'roformer', model: 'bs-roformer-1297' } as const;
 
 const media = (id: string, over: Partial<Media> = {}): Media => ({
 	id,
@@ -690,10 +702,7 @@ test('a catalogue that withdraws the capability re-tells "no maker" too', () => 
 });
 
 test("the verdict reads the room's model: a plain stems worker cannot make a roformer process", () => {
-	const effective: EffectiveSettings = {
-		global: { ...DEFAULT_EFFECTIVE_SETTINGS.global, defaultEngine: 'roformer', defaultModel: 'bs-roformer-1297' },
-		room: { ...DEFAULT_EFFECTIVE_SETTINGS.room, maxQualityRank: null }
-	};
+	const effective = withStems(ROFORMER);
 	const db = migratedDb();
 	const jobs = new JobRepository(db);
 	const registry = new WorkerRegistry();
@@ -717,10 +726,7 @@ test("the verdict reads the room's model: a plain stems worker cannot make a rof
 
 test('a catalogue that SWAPS one capability for another is a change of the fleet, and re-tells', () => {
 	// Same count before and after, so only comparing the sets (not their sizes) sees it.
-	const effective: EffectiveSettings = {
-		global: { ...DEFAULT_EFFECTIVE_SETTINGS.global, defaultEngine: 'roformer', defaultModel: 'bs-roformer-1297' },
-		room: { ...DEFAULT_EFFECTIVE_SETTINGS.room, maxQualityRank: null }
-	};
+	const effective = withStems(ROFORMER);
 	const jobs = new JobRepository(migratedDb());
 	const broadcasts: ServerEvent[] = [];
 	const hub = new WorkerHub({
@@ -1026,11 +1032,9 @@ const assignOf = (sent: { cmd: WorkerCommand }[]) =>
 		{ type: 'job:assign' }
 	>;
 
-test('a room quality ceiling LOWERS the stems engine, model, and routing capability', () => {
-	const effective: EffectiveSettings = {
-		global: { ...DEFAULT_EFFECTIVE_SETTINGS.global, defaultEngine: 'roformer', defaultModel: 'bs-roformer-1297' }, // rank 35
-		room: { ...DEFAULT_EFFECTIVE_SETTINGS.room, maxQualityRank: 10 } // cap at the demucs:htdemucs tier
-	};
+test('a quality ceiling LOWERS the stems engine, model, and routing capability', () => {
+	// roformer ranks 35; the cap sits at the demucs:htdemucs tier.
+	const effective = withStems(ROFORMER, 10);
 	const { hub, jobs, sent } = hubWithSettings(() => effective);
 	jobs.enqueue('m1', 'stems', 0, T0);
 	// A demucs-only worker could NOT serve a roformer process, so it getting the job proves the capability was lowered to
@@ -1043,11 +1047,8 @@ test('a room quality ceiling LOWERS the stems engine, model, and routing capabil
 	expect(assign.params.model).toBe('htdemucs'); // model lowered to the capped tier
 });
 
-test('with NO room cap, dispatch uses the global default unchanged (ceiling is downward-only)', () => {
-	const effective: EffectiveSettings = {
-		global: { ...DEFAULT_EFFECTIVE_SETTINGS.global, defaultEngine: 'roformer', defaultModel: 'bs-roformer-1297' },
-		room: { ...DEFAULT_EFFECTIVE_SETTINGS.room, maxQualityRank: null } // no cap
-	};
+test('with NO cap, dispatch uses the profile default unchanged (ceiling is downward-only)', () => {
+	const effective = withStems(ROFORMER, null);
 	const { hub, jobs, sent } = hubWithSettings(() => effective);
 	jobs.enqueue('m1', 'stems', 0, T0);
 	hub.handle({
@@ -1427,10 +1428,7 @@ test("during the fetch, the card's later stems step reads the room's engine, as 
 });
 
 test("the make time reads the room's separator now, not a minute-old one", () => {
-	let effective: EffectiveSettings = {
-		...DEFAULT_EFFECTIVE_SETTINGS,
-		global: { ...DEFAULT_EFFECTIVE_SETTINGS.global, defaultEngine: 'demucs', defaultModel: 'htdemucs' }
-	};
+	let effective = withStems({ engine: 'demucs', model: 'htdemucs' });
 	const db = migratedDb();
 	const attempts = new AttemptLedger(db);
 	const hub = new WorkerHub({
@@ -1455,10 +1453,7 @@ test("the make time reads the room's separator now, not a minute-old one", () =>
 	seed('a', 'align', 10, null, null); // 0.1 s/s
 	expect(hub.makeSecPerAudioSec('local')).toBeCloseTo(0.6, 6);
 	// The host switches separator: the next search reads the new engine's runs at once, not the cached rate.
-	effective = {
-		...effective,
-		global: { ...effective.global, defaultEngine: 'roformer', defaultModel: 'bs-roformer-1297' }
-	};
+	effective = withStems(ROFORMER);
 	expect(hub.makeSecPerAudioSec('local')).toBeCloseTo(0.2, 6);
 });
 

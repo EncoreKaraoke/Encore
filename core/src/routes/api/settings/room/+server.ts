@@ -1,9 +1,8 @@
-// PUT /api/settings/room — update THIS room's own policy (house rule, pacing, quality ceiling). Split from the global endpoint so a room write can never accidentally change deployment-wide separator policy: global answers "what can this deployment do", room "how does this party run".
+// PUT /api/settings/room — update THIS room's own policy (house rule, pacing; the quality ceiling is the model profile's, D-31). Split from the global endpoint so a room write can never accidentally change deployment-wide separator policy: global answers "what can this deployment do", room "how does this party run".
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp, roomSyncOf } from '$lib/server/app';
-import { can } from '$lib/server/capabilities';
-import { actorOf, joinedSingerId } from '$lib/server/host-gate';
+import { joinedSingerId } from '$lib/server/host-gate';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 import { requireJsonType } from '$lib/server/http/json-body';
 import { mediaFor } from '$lib/server/realtime/hub';
@@ -25,15 +24,10 @@ export const PUT: RequestHandler = async ({ request, cookies, url }) => {
 	}
 	if (!body || typeof body !== 'object' || Array.isArray(body))
 		return json({ error: 'send an object' }, { status: 400 });
-	// The quality ceiling is processing, so it stays on the Server side of the split (an admin's, joined or not).
-	if ('maxQualityRank' in body && !can(actorOf(cookies), 'settings:write-processing'))
-		return json({ error: 'only the host can change the quality ceiling' }, { status: 403 });
-	// Every other field is the room's `settings` control (D-02): anyone joined, unless the room's host locked it. An
-	// admin session alone grants nothing here (API-07).
-	if (Object.keys(body).some((field) => field !== 'maxQualityRank')) {
-		const gate = roomGate(app, joinedSingerId(cookies), 'settings');
-		if (!gate.ok) return roomGateRefusal(gate);
-	}
+	// Every field is the room's `settings` control (D-02): anyone joined, unless the room's host locked it. An admin
+	// session alone grants nothing here (API-07). The quality ceiling is the model profile's (D-31, /api/admin/profile).
+	const gate = roomGate(app, joinedSingerId(cookies), 'settings');
+	if (!gate.ok) return roomGateRefusal(gate);
 
 	app.settings.setRoom(body, roomId);
 	const settings = app.settings.getEffective(roomId);

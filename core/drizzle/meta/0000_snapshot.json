@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "23db61cc-0338-44b4-af61-300533bdceb0",
+  "id": "0877104a-9037-48e1-baef-3da71b3c3ef7",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -182,70 +182,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'singleton'"
-        },
-        "default_engine": {
-          "name": "default_engine",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'demucs'"
-        },
-        "default_model": {
-          "name": "default_model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'htdemucs'"
-        },
-        "enqueue_upgrade": {
-          "name": "enqueue_upgrade",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "upgrade_engine": {
-          "name": "upgrade_engine",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'roformer'"
-        },
-        "upgrade_model": {
-          "name": "upgrade_model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'bs-roformer-1297'"
-        },
-        "default_fetcher": {
-          "name": "default_fetcher",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'ytdlp'"
-        },
-        "asr_model": {
-          "name": "asr_model",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'base'"
-        },
-        "sync_mode": {
-          "name": "sync_mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'forced'"
         },
         "join_origin": {
           "name": "join_origin",
@@ -1166,6 +1102,31 @@
           "isUnique": true
         }
       },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "model_profile": {
+      "name": "model_profile",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'default'"
+        },
+        "profile": {
+          "name": "profile",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -2106,13 +2067,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": 2500
-        },
-        "max_quality_rank": {
-          "name": "max_quality_rank",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         },
         "lyrics_ball": {
           "name": "lyrics_ball",

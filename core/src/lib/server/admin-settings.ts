@@ -1,4 +1,4 @@
-// D-03: `PUT /api/admin/{network,rules,profile}`, today's `PUT /api/settings` split in place by field group.
+// D-03: `PUT /api/admin/{network,rules}`, today's `PUT /api/settings` split in place by field group.
 // Admin only. A field outside the route's group is a 400, so one route can never write another's settings.
 // See docs/SERVER.md#settings-scopes.
 import { json, type Cookies } from '@sveltejs/kit';

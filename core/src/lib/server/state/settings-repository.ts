@@ -1,19 +1,25 @@
-// Settings persistence across two scopes: GLOBAL is a singleton (separator/process policy belongs to the deployment and its worker fleet); ROOM is keyed by room id (pacing and a downward-only quality ceiling belong to one party). Both are read/written whole through shared normalizers, so an untrusted payload degrades to valid values per-field instead of persisting garbage; reads re-normalize too, since a stale stored pairing must degrade rather than be served.
+// Settings persistence across three scopes: GLOBAL is a singleton (box-wide limits); the MODEL PROFILE is one row (D-15: what every worker runs, and the quality ceiling, D-31); ROOM is keyed by room id (what one party sees). Both are read/written whole through shared normalizers, so an untrusted payload degrades to valid values per-field instead of persisting garbage; reads re-normalize too, since a stale stored pairing must degrade rather than be served.
 
 import { eq } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { globalSettings, roomSettings } from '../db/schema';
+import { globalSettings, modelProfile, roomSettings } from '../db/schema';
 import {
 	type GlobalSettings,
 	type RoomSettings,
 	type EffectiveSettings,
+	type ModelProfile,
+	type ProcessSettings,
+	processSettingsOf,
 	DEFAULT_GLOBAL_SETTINGS,
+	DEFAULT_MODEL_PROFILE,
 	DEFAULT_ROOM_SETTINGS,
 	normalizeGlobalSettings,
+	normalizeModelProfile,
 	normalizeRoomSettings
 } from '../../contract';
 
 const SINGLETON = 'singleton';
+const PROFILE_ID = 'default';
 
 export class SettingsRepository {
 	constructor(private readonly db: DB) {}
@@ -22,14 +28,6 @@ export class SettingsRepository {
 		const row = this.db.select().from(globalSettings).where(eq(globalSettings.id, SINGLETON)).all()[0];
 		if (!row) return { ...DEFAULT_GLOBAL_SETTINGS };
 		return normalizeGlobalSettings({
-			defaultEngine: row.defaultEngine as GlobalSettings['defaultEngine'],
-			defaultModel: row.defaultModel,
-			enqueueUpgrade: row.enqueueUpgrade,
-			upgradeEngine: row.upgradeEngine as GlobalSettings['upgradeEngine'],
-			upgradeModel: row.upgradeModel,
-			defaultFetcher: row.defaultFetcher as GlobalSettings['defaultFetcher'],
-			asrModel: row.asrModel as GlobalSettings['asrModel'],
-			syncMode: row.syncMode as GlobalSettings['syncMode'],
 			joinOrigin: row.joinOrigin,
 			maxProcessesPerSinger: row.maxProcessesPerSinger,
 			maxPhones: row.maxPhones
@@ -60,7 +58,6 @@ export class SettingsRepository {
 			tvVisualizer: row.tvVisualizer,
 			songIntroEnabled: row.songIntroEnabled,
 			songIntroMs: row.songIntroMs,
-			maxQualityRank: row.maxQualityRank,
 			lyricsBall: row.lyricsBall,
 			lyricsHighlight: row.lyricsHighlight,
 			lyricsLeadMs: row.lyricsLeadMs,
@@ -97,8 +94,48 @@ export class SettingsRepository {
 		return this.db.select().from(roomSettings).where(eq(roomSettings.roomId, roomId)).all().length > 0;
 	}
 
-	/** Both layers — what `queue:sync` carries and what a client renders. */
+	/** The model profile (D-15 B2). A missing or unreadable row reads as the defaults, never as an error. */
+	getProfile(): ModelProfile {
+		const row = this.db.select().from(modelProfile).where(eq(modelProfile.id, PROFILE_ID)).all()[0];
+		if (!row) return normalizeModelProfile(DEFAULT_MODEL_PROFILE);
+		let stored: unknown = null;
+		try {
+			stored = JSON.parse(row.profile);
+		} catch {
+			// An unreadable row degrades to the defaults, per field, like every other settings read.
+		}
+		return normalizeModelProfile(stored, DEFAULT_MODEL_PROFILE);
+	}
+
+	/** A partial patch over the current profile; an invalid field keeps its current value. */
+	setProfile(input: unknown): ModelProfile {
+		const current = this.getProfile();
+		const patch = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+		const merged = {
+			...current,
+			...patch,
+			stems: { ...current.stems, ...(patch.stems as object | undefined) },
+			align: { ...current.align, ...(patch.align as object | undefined) },
+			fetch: { ...current.fetch, ...(patch.fetch as object | undefined) },
+			quality: { ...current.quality, ...(patch.quality as object | undefined) }
+		};
+		const next = normalizeModelProfile(merged, current);
+		const profile = JSON.stringify(next);
+		this.db
+			.insert(modelProfile)
+			.values({ id: PROFILE_ID, profile })
+			.onConflictDoUpdate({ target: modelProfile.id, set: { profile } })
+			.run();
+		return next;
+	}
+
+	/** The box settings with the profile's job settings beside them: what starting a process reads. */
+	getJobSettings(): GlobalSettings & ProcessSettings {
+		return { ...this.getGlobal(), ...processSettingsOf(this.getProfile()) };
+	}
+
+	/** Every layer — what `queue:sync` carries and what a client renders. */
 	getEffective(roomId: string): EffectiveSettings {
-		return { global: this.getGlobal(), room: this.getRoom(roomId) };
+		return { global: this.getGlobal(), room: this.getRoom(roomId), profile: this.getProfile() };
 	}
 }

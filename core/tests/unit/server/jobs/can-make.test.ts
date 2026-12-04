@@ -151,11 +151,12 @@ test('a worker missing a step every song needs does not count', () =>
 		expect(alignOnly.hub.canMake()).toBe(false);
 	}));
 
-test("a worker that cannot run the room's quality does not count", () =>
+test("a worker that cannot run the profile's quality does not count", () =>
 	withFakeTimers(() => {
+		const { profile } = DEFAULT_EFFECTIVE_SETTINGS;
 		const roformer: EffectiveSettings = {
-			global: { ...DEFAULT_EFFECTIVE_SETTINGS.global, defaultEngine: 'roformer', defaultModel: 'bs-roformer-1297' },
-			room: { ...DEFAULT_EFFECTIVE_SETTINGS.room, maxQualityRank: null }
+			...DEFAULT_EFFECTIVE_SETTINGS,
+			profile: { ...profile, stems: { ...profile.stems, engine: 'roformer', model: 'bs-roformer-1297' } }
 		};
 		const demucsOnly = fleet(roformer);
 		demucsOnly.join('w1', ['stems', 'align']);

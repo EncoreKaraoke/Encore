@@ -38,8 +38,9 @@ test('a guest changes the party settings; the quality ceiling and Server stay th
 	// The one Server control here is locked, in the page and on the server.
 	const quality = guest.getByLabel(/Quality/);
 	await expect(quality).toBeDisabled();
-	const put = await guest.request.put('/api/settings/room', { data: { maxQualityRank: 1 } });
-	expect(put.status()).toBe(403);
+	// The quality ceiling is the model profile's (D-31), so its write is an admin route's 401.
+	const put = await guest.request.put('/api/admin/profile', { data: { maxQualityRank: 1 } });
+	expect(put.status()).toBe(401);
 	await frames(guest, 'party-guest-quality', shot, quality);
 	// The Server door wears the lock, and Server itself is still the host's.
 	await frames(guest, 'party-guest-doors', shot, guest.locator('a.door', { hasText: 'This machine' }));
@@ -83,9 +84,39 @@ test('the key holder lets their login unlock Server; that phone is then the host
 		const phone = await ctx.newPage();
 		await phone.goto('/settings/server');
 		await expect(phone.getByText('Only the host can change these')).toHaveCount(0);
-		expect((await phone.request.put('/api/settings/room', { data: { maxQualityRank: null } })).status()).toBe(200);
+		expect((await phone.request.put('/api/admin/profile', { data: { maxQualityRank: null } })).status()).toBe(200);
 		await ctx.close();
 	} finally {
 		await worker.stop();
 	}
+});
+
+// ENC-API-081 shim: the old pages keep working on the model profile (D-15, D-31) until the A-09 switch PR.
+test('the old Server and Settings pages write the model profile, and the choice holds across a reload', async ({
+	world
+}) => {
+	const host = await world.openPhone('Hana');
+	await world.becomeHost(host);
+	const profile = async () =>
+		((await (await host.request.get('/api/settings')).json()) as { profile: { align: { asrModel: string } } }).profile;
+
+	await host.goto('/settings/server');
+	await host.locator('#asr-model').selectOption('small');
+	await expect.poll(async () => (await profile()).align.asrModel).toBe('small');
+	await host.reload();
+	await expect(host.locator('#asr-model')).toHaveValue('small');
+
+	await host.goto('/settings');
+	const ceiling = host.locator('#quality-ceiling');
+	const rank = await ceiling.locator('option').nth(1).getAttribute('value');
+	await ceiling.selectOption(rank!);
+	await expect
+		.poll(async () => ((await profile()) as unknown as { maxQualityRank: number | null }).maxQualityRank)
+		.toBe(Number(rank));
+	await host.reload();
+	await expect(host.locator('#quality-ceiling')).toHaveValue(rank!);
+	await ceiling.selectOption('');
+	await expect
+		.poll(async () => ((await profile()) as unknown as { maxQualityRank: number | null }).maxQualityRank)
+		.toBeNull();
 });

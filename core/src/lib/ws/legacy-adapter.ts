@@ -8,6 +8,8 @@ import {
 	PALETTE_STOPS,
 	nearestPaletteStop,
 	paletteStopAt,
+	type ProcessSettings,
+	type ProfilePatch,
 	type ReactionKind,
 	type ServerEvent,
 	type Slot
@@ -137,4 +139,24 @@ export async function legacyYourSongs(): Promise<YourSong[] | null> {
 		songs.set(t.mediaId, s);
 	}
 	return [...songs.values()].sort((a, b) => b.sung - a.sung || (b.lastSungAt ?? 0) - (a.lastSungAt ?? 0));
+}
+
+// shim: legacy-adapter — D-15 moved the model settings into the model profile. The old Server page reads them as
+// `processSettingsOf(settings.profile)` and writes today's flat names through this, onto `PUT /api/admin/profile`.
+// The A-09 switch PR deletes it.
+export function legacyProfilePatch(body: Partial<ProcessSettings>): ProfilePatch {
+	const stems: NonNullable<ProfilePatch['stems']> = {};
+	const align: NonNullable<ProfilePatch['align']> = {};
+	if (body.defaultEngine !== undefined) stems.engine = body.defaultEngine;
+	if (body.defaultModel !== undefined) stems.model = body.defaultModel;
+	if (body.enqueueUpgrade !== undefined) stems.autoUpgrade = body.enqueueUpgrade;
+	if (body.upgradeEngine !== undefined) stems.upgradeEngine = body.upgradeEngine;
+	if (body.upgradeModel !== undefined) stems.upgradeModel = body.upgradeModel;
+	if (body.asrModel !== undefined) align.asrModel = body.asrModel;
+	if (body.syncMode !== undefined) align.mode = body.syncMode === 'forced' ? 'word' : 'line';
+	return {
+		...(Object.keys(stems).length ? { stems } : {}),
+		...(Object.keys(align).length ? { align } : {}),
+		...(body.defaultFetcher !== undefined ? { fetch: { source: body.defaultFetcher } } : {})
+	};
 }

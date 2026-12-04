@@ -8,8 +8,8 @@ import {
 	getSyncMode,
 	isValidAsrModel,
 	isValidSyncMode,
-	DEFAULT_GLOBAL_SETTINGS,
-	normalizeGlobalSettings
+	DEFAULT_MODEL_PROFILE,
+	normalizeModelProfile
 } from '$lib/contract/index';
 
 describe('ASR model registry', () => {
@@ -57,32 +57,39 @@ describe('sync mode registry', () => {
 	});
 });
 
-describe('normalizeGlobalSettings with lyrics engines', () => {
+// The aligning settings are the model profile's (D-15): `align.mode` is today's sync mode, word = forced.
+describe('normalizeModelProfile with lyrics engines', () => {
+	const align = (a: Record<string, unknown>, base = DEFAULT_MODEL_PROFILE) =>
+		normalizeModelProfile({ align: a }, base).align;
+
 	it('carries a valid model and mode through', () => {
-		const out = normalizeGlobalSettings({ asrModel: 'small', syncMode: 'lines' });
+		const out = align({ asrModel: 'small', mode: 'line' });
 		expect(out.asrModel).toBe('small');
-		expect(out.syncMode).toBe('lines');
+		expect(out.mode).toBe('line');
 	});
 
 	it('degrades a de-whitelisted value to the base instead of persisting it', () => {
 		// A checkpoint can be removed between releases; a stored value must then read as the default
 		// rather than being served to a worker that would fail on it.
-		const out = normalizeGlobalSettings({ asrModel: 'gone', syncMode: 'gone' } as never);
+		const out = align({ asrModel: 'gone', mode: 'gone' });
 		expect(out.asrModel).toBe(DEFAULT_ASR_MODEL);
-		expect(out.syncMode).toBe(DEFAULT_SYNC_MODE);
+		expect(out.mode).toBe(DEFAULT_SYNC_MODE === 'forced' ? 'word' : 'line');
 	});
 
 	it('rejecting one bad field cannot wipe the other valid choice', () => {
 		// The whole reason normalize takes a `base`: a partial PUT is a patch, so an invalid model must
 		// not silently reset a sync mode the operator set on a previous save.
-		const current = { ...DEFAULT_GLOBAL_SETTINGS, asrModel: 'medium' as const, syncMode: 'lines' as const };
-		const out = normalizeGlobalSettings({ asrModel: 'bogus' } as never, current);
+		const current = {
+			...DEFAULT_MODEL_PROFILE,
+			align: { ...DEFAULT_MODEL_PROFILE.align, asrModel: 'medium' as const, mode: 'line' as const }
+		};
+		const out = align({ asrModel: 'bogus' }, current);
 		expect(out.asrModel).toBe('medium'); // fell back to CURRENT, not to the hardcoded default
-		expect(out.syncMode).toBe('lines'); // untouched field survives
+		expect(out.mode).toBe('line'); // untouched field survives
 	});
 
 	it('an absent field keeps the current value, so a patch of one setting is safe', () => {
-		const current = { ...DEFAULT_GLOBAL_SETTINGS, asrModel: 'small' as const };
-		expect(normalizeGlobalSettings({ enqueueUpgrade: true }, current).asrModel).toBe('small');
+		const current = { ...DEFAULT_MODEL_PROFILE, align: { ...DEFAULT_MODEL_PROFILE.align, asrModel: 'small' as const } };
+		expect(normalizeModelProfile({ stems: { autoUpgrade: true } }, current).align.asrModel).toBe('small');
 	});
 });

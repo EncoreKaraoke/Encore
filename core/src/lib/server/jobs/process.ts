@@ -1,6 +1,6 @@
 // Marks a media PROCESSING so rotation HOLDS its slot until stems exist. See docs/ARCHITECTURE.md §6, §7.
 
-import type { Job, JobType, Media, QueueEntry, GlobalSettings } from '../../contract';
+import type { Job, JobType, Media, QueueEntry, GlobalSettings, ProcessSettings } from '../../contract';
 import {
 	mergeLyricsCandidate,
 	parseLyricsCandidates,
@@ -22,13 +22,17 @@ import { mediaStatusFor, shouldBroadcastProcess } from './media-status';
 import { cleanJobWork } from '../media/migrate-layout';
 import type { ServerEvent } from '../../contract';
 
+/** What starting a process reads: the box's per-singer cap, and the profile's fetcher (`SettingsRepository.getJobSettings`). */
+export type ProcessCapSettings = Pick<GlobalSettings, 'maxProcessesPerSinger'> &
+	Partial<Pick<ProcessSettings, 'defaultFetcher'>>;
+
 export interface ProcessDeps {
 	jobs: JobRepository;
 	mediaById: Map<string, Media>;
 	state: AuthoritativeState;
 	now: () => number;
 	/** Must be threaded to BOTH `processState` and `requestProcess` — see docs/SERVER.md#idempotency-and-the-process-cap. */
-	getSettings?: () => GlobalSettings;
+	getSettings?: () => ProcessCapSettings;
 	/** Whether the instrumental is in the media store. Omitted means "trust the status". */
 	stemsOnDisk?: (ref: string) => boolean;
 }

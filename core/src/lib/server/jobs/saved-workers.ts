@@ -3,7 +3,14 @@
 import { count, eq } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { workers } from '../db/schema';
-import type { JobType, Worker, WorkerHost, WorkerProfile } from '../../contract';
+import {
+	overrideCount,
+	type JobType,
+	type ModelOverrides,
+	type Worker,
+	type WorkerHost,
+	type WorkerProfile
+} from '../../contract';
 import type { WorkerSession } from './registry';
 
 /** What a hello leaves in `workers.last_hello`: named fields only, so no hostname can ride in (DL-OWN-09). */
@@ -46,6 +53,36 @@ export function savedHello(session: WorkerSession): SavedHello {
 	};
 }
 
+/** `workers.settings`: its overrides of the model profile (D-15 B2) and the job types turned off for it (B3, which
+ *  routing honours from ENC-API-083). Stored as `{ stems?, align?, fetch?, off? }`. */
+export interface StoredWorkerSettings {
+	overrides: ModelOverrides;
+	off: JobType[];
+}
+
+export function storedSettings(json: string): StoredWorkerSettings {
+	let parsed: unknown = null;
+	try {
+		parsed = JSON.parse(json);
+	} catch {
+		// An unreadable row is no settings at all, never an error.
+	}
+	const raw = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+	const { off, ...overrides } = raw;
+	return {
+		overrides: overrides as ModelOverrides,
+		off: Array.isArray(off) ? JOB_TYPES.filter((t) => off.includes(t)) : []
+	};
+}
+
+/** What it can do (it said so in its hello) and was not turned off for. */
+export function workerDoes(capabilities: readonly string[], off: readonly JobType[]): Record<JobType, boolean> {
+	return Object.fromEntries(JOB_TYPES.map((t) => [t, capabilities.includes(t) && !off.includes(t)])) as Record<
+		JobType,
+		boolean
+	>;
+}
+
 const gb = (bytes: number | null | undefined) => (bytes ? Math.round(bytes / 1e8) / 10 : null);
 
 /** One A-07 row. `session` is the live registry entry, null when the worker is offline. */
@@ -67,8 +104,8 @@ export function workerView(row: typeof workers.$inferSelect, session: WorkerSess
 			: { kind: 'cpu' },
 		status: !session ? 'offline' : busy ? 'working' : 'idle',
 		lastSeen: new Date(session?.lastSeen ?? row.lastSeen).toISOString(),
-		does: Object.fromEntries(JOB_TYPES.map((t) => [t, caps.includes(t)])) as Record<JobType, boolean>,
-		differs: Object.keys(JSON.parse(row.settings) as object).length,
+		does: workerDoes(caps, storedSettings(row.settings).off),
+		differs: overrideCount(storedSettings(row.settings).overrides),
 		version: session?.version ?? hello.version
 	};
 }
@@ -121,6 +158,21 @@ export class SavedWorkers {
 
 	rename(workerId: string, name: string): boolean {
 		const hit = this.#db.update(workers).set({ name }).where(eq(workers.id, workerId));
+		return hit.returning({ id: workers.id }).all().length > 0;
+	}
+
+	/** Its own settings as stored, or null for a worker never saved. Read the overrides through `normalizeOverrides`
+	 *  against the current profile: a profile change can make a stored field match it. */
+	settings(workerId: string): StoredWorkerSettings | null {
+		const row = this.get(workerId);
+		return row ? storedSettings(row.settings) : null;
+	}
+
+	/** Replaces its own settings; false for a worker never saved. */
+	setSettings(workerId: string, settings: StoredWorkerSettings): boolean {
+		const { overrides, off } = settings;
+		const stored = JSON.stringify({ ...overrides, ...(off.length ? { off } : {}) });
+		const hit = this.#db.update(workers).set({ settings: stored }).where(eq(workers.id, workerId));
 		return hit.returning({ id: workers.id }).all().length > 0;
 	}
 

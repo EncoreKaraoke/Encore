@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { at, repoRoot } from '$test';
 import { fixtureDb } from '$lib/server/db/fixture-db';
+import { DEFAULT_MODEL_PROFILE } from '$lib/contract';
 
 const DRIZZLE = at('drizzle');
 const BASELINE = readFileSync(join(DRIZZLE, '0000_baseline.sql'), 'utf8');
@@ -107,6 +108,22 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'crate_items.media_id': 'text, not null, -',
 			'crate_items.position': 'integer, not null, -'
 		}
+	},
+	{
+		// ENC-API-081: the model profile replaces the global model columns and the room quality ceiling (DL-BLD-32).
+		d: 'D-15 B2, D-31',
+		columns: { 'model_profile.id': "text, not null, 'default'", 'model_profile.profile': 'text, not null, -' },
+		deleted: [
+			'global_settings.default_engine',
+			'global_settings.default_model',
+			'global_settings.enqueue_upgrade',
+			'global_settings.upgrade_engine',
+			'global_settings.upgrade_model',
+			'global_settings.default_fetcher',
+			'global_settings.asr_model',
+			'global_settings.sync_mode',
+			'room_settings.max_quality_rank'
+		]
 	}
 ];
 
@@ -186,6 +203,17 @@ test('db:reset builds a working dev database from no database', () => {
 	expect(hashes.map((h) => h.hash)).toEqual(readMigrationFiles({ migrationsFolder: DRIZZLE }).map((m) => m.hash));
 	sqlite.exec("INSERT INTO rooms (id, code, created_at) VALUES ('r1', 'ABCD', 1)");
 	sqlite.close();
+});
+
+test('db:reset seeds model_profile with the ModelProfile defaults, not with any old setting (D-15 B2, DL-BLD-37)', () => {
+	const dir = tempDir();
+	const run = dbReset(dir);
+	expect(run.status, run.stderr).toBe(0);
+	const sqlite = new Database(join(dir, 'encore.sqlite'));
+	const rows = sqlite.query('SELECT id, profile FROM model_profile').all() as { id: string; profile: string }[];
+	sqlite.close();
+	expect(rows.map((r) => r.id)).toEqual(['default']);
+	expect(JSON.parse(rows[0]!.profile)).toEqual(DEFAULT_MODEL_PROFILE);
 });
 
 test('db:reset remakes an existing dev database, old schema or current, and keeps nothing', () => {

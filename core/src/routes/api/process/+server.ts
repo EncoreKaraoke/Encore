@@ -18,8 +18,8 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	// A surprise being made before its turn lands (#1463): from this first frame, its progress is the singer's alone.
 	if (body.surprise === true) app.surpriseHolds.hold(mediaId, singer.id, app.now());
 
-	// With a durable catalog, "already processed" is the common happy path (a song separated on a previous night), not an error — answer 200 so the phone shows "ready" instead of a red toast. getSettings is passed to BOTH processState (the over-limit check, against the configured cap) and requestProcess (to choose the fetcher via needsFetch) — one dependency, so neither path can drift from the deployment's actual settings. getGlobal(), not getEffective(): this is typed `() => GlobalSettings`, and effective settings are `{ global, room }`, which type-checks nowhere useful.
-	const getSettings = () => app.settings.getGlobal();
+	// With a durable catalog, "already processed" is the common happy path (a song separated on a previous night), not an error — answer 200 so the phone shows "ready" instead of a red toast. getSettings is passed to BOTH processState (the over-limit check, against the configured cap) and requestProcess (to choose the fetcher via needsFetch) — one dependency, so neither path can drift from the deployment's actual settings. getJobSettings() carries both: the cap is the box's, the fetcher the model profile's.
+	const getSettings = () => app.settings.getJobSettings();
 	// Checked once here because the store is async: a `ready` song whose stems were evicted must be made again.
 	const present = await stemsPresent(app, mediaId);
 	const state = processState(

@@ -38,19 +38,20 @@ copy would drift.
 
 ### Settings scopes
 
-Two persistent layers plus one ephemeral lifetime. Both persistent layers are authoritative server state,
-broadcast whole on `settings:changed` and included in `queue:sync`; a client never merges two events to
-learn the effective state. The scope narrative is in `docs/ARCHITECTURE.md` §7.
+Three persistent layers plus one ephemeral lifetime. Every persistent layer is authoritative server state,
+broadcast whole on `settings:changed` and included in `queue:sync` (`EffectiveSettings { global, room, profile }`);
+a client never merges two events to learn the effective state. The scope narrative is in `docs/ARCHITECTURE.md` §7.
 
-| Scope      | Belongs to             | The test for membership                                           |
-| ---------- | ---------------------- | ----------------------------------------------------------------- |
-| **global** | the deployment + fleet | costs model weights, binaries, credentials or hardware capability |
-| **room**   | one party              | two rooms on one core could genuinely want different values       |
+| Scope       | Belongs to       | The test for membership                                                                         |
+| ----------- | ---------------- | ----------------------------------------------------------------------------------------------- |
+| **global**  | the deployment   | a box-wide limit or address: the join origin, the per-singer and phone caps                     |
+| **profile** | the worker fleet | costs model weights, binaries or hardware capability ([the model profile](#the-model-profile)) |
+| **room**    | one party        | two rooms on one core could genuinely want different values                                     |
 
-Both are read whole from `GET /api/settings`. A room is written with `PUT /api/settings/room`. The global
-scope is written by group, admin only (D-03, `GLOBAL_SETTINGS_GROUPS` in `src/lib/settings-groups.ts`): `PUT /api/admin/network { joinOrigin }`,
-`PUT /api/admin/rules { maxProcessesPerSinger }` and `PUT /api/admin/profile` for the engine, model, upgrade,
-fetcher, ASR and sync fields. A field of another group is a `400`, and each answers the effective settings.
+All are read whole from `GET /api/settings`. A room is written with `PUT /api/settings/room`. The global
+scope is written by group, admin only (D-03, `GLOBAL_SETTINGS_GROUPS` in `src/lib/settings-groups.ts`): `PUT /api/admin/network { joinOrigin }`
+and `PUT /api/admin/rules { maxProcessesPerSinger, maxPhones }`. A field of another group is a `400`, and each
+answers the effective settings. The model settings are the profile's own route, `PUT /api/admin/profile`.
 
 The sentinels are where an innocent edit does damage:
 
@@ -60,21 +61,21 @@ The sentinels are where an innocent edit does damage:
   cannot persist as a de-facto uncapped limit that still reads like a limit. Uncapped is spelled `0`.
   `normalizeMaxProcesses` therefore REJECTS a negative rather than clamping it to `0`, and floors rather
   than rounds.
-- **`RoomSettings.maxQualityRank` is the one deliberate exception to fall-back-to-base**: an absent or
-  invalid ceiling means NO ceiling, because falling back to the room's current cap makes the cap
-  unremovable. It also lowers only — a room raising it would name an engine no worker advertises and the
-  job would sit queued forever.
+- **`ModelProfile.maxQualityRank` is the one deliberate exception to fall-back-to-base** (D-31, it moved off the
+  room): a `null` or invalid ceiling means NO ceiling, because falling back to the current cap makes the cap
+  unremovable; only an absent field keeps it. It also lowers only — raising it would name an engine no worker
+  advertises and the job would sit queued forever.
 - **`joinOrigin: ''` means "not declared"** and is returned as `''`, so a caller can tell cleared from
   rejected; clearing it must fall through to the env var, not be refused.
 - **`null` means INHERIT for every ephemeral field**, never zero. `keyShift` rests at `0`; `background`
   and `guideLevel` rest at `null`, so a room wanting a permanent faint guide does not lose it at each song
   boundary. Read them through `effectiveGuideLevel` / the room fallback, never raw.
-- **`local` is never a legal `defaultFetcher`** — it describes one media's bytes, so storing it means
+- **`local` is never a legal profile `fetch.source`** — it describes one media's bytes, so storing it means
   "download nothing, ever". It degrades on read as well as write.
 - **`songIntroMs` has no `0`**: the `songIntroEnabled` boolean owns "off", and a zero sentinel would
   destroy the dialled-in duration on toggle.
 - **`lyricsBall` and `lyricsHighlight` must be read through `resolveLyricsPresentation`** and never off
-  the room. It clamps downward against TWO independent bounds — the fleet's `syncMode` and the playing
+  the room. It clamps downward against TWO independent bounds — the profile's `align.mode` and the playing
   song's own `timing` — and answering the per-song question from the global alone paints the word
   treatment over an empty `words[]`, so the current line loses its accent. Unknown song timing does NOT
   clamp. The reel's size, font, case and row counts are read straight off the room, because routing them
@@ -727,7 +728,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   page answer anyone (#1586), but a non-host's reading (`forGuest`) has no raw error text, no machine facts, worker
   ids as "Machine N" and no song or job ids, and its CSV is the host's. ADMIN-ONLY (401 without a session, D-03):
   every `/api/admin/*` route but the door, which since D-03 holds the accounts, library, lyrics-fix and global
-  settings writes. HOST-ONLY (403): the quality ceiling on `PUT /api/settings/room`, `GET /api/metrics?format=csv`,
+  settings writes, the model profile and its quality ceiling included (D-15, D-31). HOST-ONLY (403): `GET /api/metrics?format=csv`,
   and the `/metrics/[mediaId]` and `/admin` pages; the song page offers the
   lyrics re-pick to the host alone. ROOM CONTROLS (D-02, [The room host](#the-room-host)): every other field of
   `PUT /api/settings/room` (`settings`), `POST /api/screens` (`screens`), `POST /api/host/tonight` (`night`) and
@@ -963,13 +964,13 @@ every 10 s and whenever the stage changes.
 
 Proposal 30, PR 1 (#1080, #1119), and its v2 settings split. Settings come in two halves. **Party** is the room's:
 turns, sound, the TV, lyrics, Ready for tonight, Show the night, the Screens page and People, each anyone joined
-unless the room's host locked it ([The room host](#the-room-host)). **Server** is the admin's: processing (the room's
+unless the room's host locked it ([The room host](#the-room-host)). **Server** is the admin's: processing (the
 quality ceiling included), the library, accounts, the join address and the operator pages. A singer still runs the
 queue (skip, reorder, remove, pick a song); the TV only displays.
 `can()` (`src/lib/server/capabilities.ts`) says what the machine lets an actor do: `settings:write-processing`,
 `settings:write-global`, `operator:read`, `media:delete`, `media:edit` and `people:reset` need `actor.host` (an admin);
-`player:control`, `screens:manage` and `ready:check` need a joined singer or an admin. A room write carrying
-`maxQualityRank` needs `settings:write-processing`. No room control is a capability, so an admin session alone
+`player:control`, `screens:manage` and `ready:check` need a joined singer or an admin. The quality ceiling is the
+model profile's (D-31), on the admin-only `PUT /api/admin/profile`. No room control is a capability, so an admin session alone
 changes nothing in the room (API-07).
 
 - **Where the key comes from.** With `ENCORE_ADMIN_TOKEN` set, that is the key. Unset, core mints a 256-bit
@@ -2359,6 +2360,34 @@ still sees it offline after a restart. Routing still reads only the live registr
 
   The table keeps at most 64 workers. A 65th new one still connects and works, but it is not saved, and that is
   logged.
+
+### The model profile
+
+What every worker runs unless its own overrides change it (D-15 B2, B3; D-31). `src/lib/contract/core/model-profile.ts`
+holds the shape and its normalizers; `src/lib/server/jobs/model-settings.ts` decides each write.
+
+- **One row**, `model_profile` (`id = 'default'`, `profile` JSON), seeded from `DEFAULT_MODEL_PROFILE` when the database
+  is made, never copied from older settings (DL-BLD-37). It replaced the `global_settings` model columns and
+  `room_settings.max_quality_rank`. A missing or unreadable row reads as the defaults, field by field.
+- **`GET /api/admin/profile`** answers `{ profile, usage }`; `usage['stems.model']` is how many saved workers run the
+  profile's value and how many override it. **`PUT`** takes a partial patch. A field that cannot be saved as sent is
+  `400` with `detail.field`, and nothing is saved: the profile refuses rather than quietly keeping the old value, so
+  the admin is never told "saved" for a typo.
+- **Only reported stems models are pickable.** A changed stems pick (the pair or the upgrade pair) must be one a
+  connected worker reported, by the capability dispatch routes it by (`stems:<engine>`, or `stems:model:<token>` for a
+  model a worker announced). Otherwise it is `422 model_missing` with `detail.field`. An unchanged pick is never
+  checked, so a worker leaving does not lock the rest of the form.
+- **Per-worker overrides** live in `workers.settings`: `GET /api/admin/workers/<id>/settings` answers
+  `{ effective, overrides, does }`, `PUT` patches them (`{ stems?, align?, fetch?, does? }`), and
+  `DELETE …/settings/<jobType>.<field>` is Reset. A field set to the profile's value is no override at all, so Reset
+  and setting it by hand end the same way, and a Reset field follows the profile when it changes. A stems override
+  must be one THAT worker reported (live, or in its last hello when offline). `does` turns a job type off for one
+  worker (B3); A-07's `differs` counts the override fields.
+- **Jobs read the profile** through `processSettingsOf` (`ProcessSettings`, dispatch's field names), with the quality
+  ceiling resolved into the stems pair by `resolveProcessSeparator`.
+- **Not yet:** routing does not read the overrides or `does` (B6, ENC-API-083); a save does not ask the worker to load
+  the model and roll back on its error (B7 `worker:config`), and the aligner and speech-to-text picks are not checked
+  against a worker's catalogue (B4) — both ENC-API-082.
 
 ### What the worker is told
 

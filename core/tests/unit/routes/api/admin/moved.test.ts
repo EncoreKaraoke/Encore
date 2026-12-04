@@ -11,7 +11,6 @@ import { GLOBAL_SETTINGS_GROUPS } from '$lib/settings-groups';
 import * as settingsRoute from '$routes/api/settings/+server';
 import { PUT as putNetwork } from '$routes/api/admin/network/+server';
 import { PUT as putRules } from '$routes/api/admin/rules/+server';
-import { PUT as putProfile } from '$routes/api/admin/profile/+server';
 import { POST as keep } from '$routes/api/admin/library/keep/+server';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -81,13 +80,11 @@ test('D-03 each group route writes its own fields, broadcasts, and returns the e
 	expect(net.status).toBe(200);
 	expect(((await net.json()) as { global: { joinOrigin: string } }).global.joinOrigin).toBe('http://192.168.1.20:3000');
 	expect((await putRules(event('/api/admin/rules', admin, { maxProcessesPerSinger: 3 }))).status).toBe(200);
-	expect((await putProfile(event('/api/admin/profile', admin, { syncMode: 'lines' }))).status).toBe(200);
 	expect(app.settings.getGlobal()).toMatchObject({
 		joinOrigin: 'http://192.168.1.20:3000',
-		maxProcessesPerSinger: 3,
-		syncMode: 'lines'
+		maxProcessesPerSinger: 3
 	});
-	expect(published).toHaveLength(3);
+	expect(published).toHaveLength(2);
 	expect(published.every((e) => (e as { type: string }).type === 'settings:changed')).toBe(true);
 });
 
@@ -102,7 +99,7 @@ test("D-03 a group route refuses another group's field, a non-object body and ba
 		detail: { message: 'not a rules setting: joinOrigin' }
 	});
 	for (const body of ['null', '[1,2]', 'not-json'])
-		expect((await putProfile(event('/api/admin/profile', admin, body))).status, body).toBe(400);
+		expect((await putRules(event('/api/admin/rules', admin, body))).status, body).toBe(400);
 	expect(app.settings.getGlobal()).toEqual(DEFAULT_GLOBAL_SETTINGS);
 });
 

@@ -1,6 +1,27 @@
 // The admin HTTP shapes (03 D-46), split by surface. Types only. Each admin API item adds its own here.
 import type { PersonRef } from './roles';
-import type { Slot } from './state';
+import type { JobType, Slot } from './state';
+import type { ModelOverrides, ModelProfile } from './core/model-profile';
+
+/** One profile field across the saved workers (D-15 B2): `changed` of `of` override it, `using` run the profile's. */
+export interface ProfileUsage {
+	using: number;
+	of: number;
+	changed: number;
+}
+
+/** `GET /api/admin/profile` (A-09). `usage` is keyed by field path, `stems.model`. */
+export interface ProfileView {
+	profile: ModelProfile;
+	usage: Record<string, ProfileUsage>;
+}
+
+/** `GET /api/admin/workers/{id}/settings` (A-08): what it runs, what it changes, and the job types it does (B3). */
+export interface WorkerSettings {
+	effective: ModelProfile;
+	overrides: ModelOverrides;
+	does: Record<JobType, boolean>;
+}
 
 /** What a guest says is wrong with a song's lyrics (D-29). */
 export type LyricsReportKind = 'timing' | 'words' | 'wrong-song' | 'other';

@@ -1,11 +1,11 @@
 // Pure dispatch policy — no DB, no IO, no sockets. Capability match, least-loaded selection, and
 // need-order (priority = the rotationSeq of the soonest entry needing this media; lower = sooner).
 
-import type { Job, JobParams, JobType, Media, GlobalSettings, QueueEntry } from '../../contract';
+import type { Job, JobParams, JobType, Media, ProcessSettings, QueueEntry } from '../../contract';
 import {
 	DEFAULT_ENGINE,
 	DEFAULT_MODEL,
-	DEFAULT_GLOBAL_SETTINGS,
+	DEFAULT_MODEL_PROFILE,
 	DEFAULT_FETCHER,
 	DEFAULT_ASR_MODEL,
 	DEFAULT_SYNC_MODE,
@@ -21,7 +21,7 @@ import { parseTrackTitle } from '../media/track-title';
 import { stemOutputTag } from '../media/paths';
 
 /** PURE. Follow-ups CHAIN and are never enqueued together — see docs/SERVER.md#idempotency-and-the-process-cap. */
-export function followUps(jobType: JobType, settings?: GlobalSettings): JobType[] {
+export function followUps(jobType: JobType, settings?: ProcessSettings): JobType[] {
 	if (jobType === 'fetch') return ['stems'];
 	if (jobType !== 'stems') return [];
 	const next: JobType[] = ['align'];
@@ -45,7 +45,7 @@ export function followUps(jobType: JobType, settings?: GlobalSettings): JobType[
 export function assignParams(
 	jobType: JobType,
 	media: Media | undefined,
-	settings?: GlobalSettings,
+	settings?: ProcessSettings,
 	jobId?: string
 ): JobParams {
 	const fetcher = media ? fetcherFor(media.source, settings?.defaultFetcher) : DEFAULT_FETCHER;
@@ -173,7 +173,7 @@ export function inheritsProcess(next: JobType): boolean {
 /** For `markMediaReady`'s quality comparison. Non-separation jobs return undefined. */
 export function separatorFor(
 	jobType: JobType,
-	settings?: GlobalSettings
+	settings?: ProcessSettings
 ): { engine: string; model: string } | undefined {
 	// A remake is "make it again", so it uses tonight's settings, as a first separation would.
 	if (jobType === 'stems' || jobType === 'stems-remake') {
@@ -181,8 +181,8 @@ export function separatorFor(
 	}
 	if (jobType === 'stems-upgrade') {
 		return {
-			engine: settings?.upgradeEngine ?? DEFAULT_GLOBAL_SETTINGS.upgradeEngine,
-			model: settings?.upgradeModel ?? DEFAULT_GLOBAL_SETTINGS.upgradeModel
+			engine: settings?.upgradeEngine ?? DEFAULT_MODEL_PROFILE.stems.upgradeEngine,
+			model: settings?.upgradeModel ?? DEFAULT_MODEL_PROFILE.stems.upgradeModel
 		};
 	}
 	return undefined;
@@ -205,14 +205,14 @@ export interface Assignment {
  * `htdemucs`, `bs-roformer-1297` — are resolved by the engine's own allowlist on the worker and must keep
  * routing on the engine capability, or every existing job would suddenly require a token no worker sends.
  */
-export function requiredCapability(jobType: JobType, settings?: GlobalSettings): string {
+export function requiredCapability(jobType: JobType, settings?: ProcessSettings): string {
 	if (jobType === 'fetch') {
 		return getFetcher(settings?.defaultFetcher ?? DEFAULT_FETCHER)?.capability ?? `fetch:${DEFAULT_FETCHER}`;
 	}
 	if (publishesInstrumental(jobType)) {
 		const upgrade = jobType === 'stems-upgrade';
 		const engineId = upgrade
-			? (settings?.upgradeEngine ?? DEFAULT_GLOBAL_SETTINGS.upgradeEngine)
+			? (settings?.upgradeEngine ?? DEFAULT_MODEL_PROFILE.stems.upgradeEngine)
 			: (settings?.defaultEngine ?? DEFAULT_ENGINE);
 		const model = upgrade ? settings?.upgradeModel : settings?.defaultModel;
 		const engineCapability = getEngine(engineId)?.capability ?? 'stems';

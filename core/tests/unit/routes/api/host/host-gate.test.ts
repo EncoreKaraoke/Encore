@@ -10,6 +10,9 @@ import { handle } from '$routes/../hooks.server';
 import { POST as hostPost } from '$routes/api/admin/session/+server';
 import { DELETE as hostDelete } from '$routes/api/admin/sessions/+server';
 import { PUT as putGlobal } from '$routes/api/admin/network/+server';
+import { GET as getProfile, PUT as putProfile } from '$routes/api/admin/profile/+server';
+import { GET as getWorkerSettings, PUT as putWorkerSettings } from '$routes/api/admin/workers/[id]/settings/+server';
+import { DELETE as resetWorkerField } from '$routes/api/admin/workers/[id]/settings/[key]/+server';
 import { PUT as putRoom } from '$routes/api/settings/room/+server';
 import { POST as deleteMedia } from '$routes/api/admin/library/delete-media/+server';
 import { POST as leave } from '$routes/api/leave/+server';
@@ -128,11 +131,25 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 		cookieless: jar()
 	};
 	for (const [who, cookies] of Object.entries(callers)) {
-		// The room's one Server setting, the quality ceiling, is still a room route's 403.
-		expect((await putRoom(event('/api/settings/room', 'PUT', cookies, { maxQualityRank: 1 }))).status, who).toBe(403);
-		// Every /api/admin/* route (D-03): 401 without an admin session.
+		// Every /api/admin/* route (D-03): 401 without an admin session. The quality ceiling is the model profile's now
+		// (D-31), so it is one of them.
+		const worker = { params: { id: 'w1', key: 'stems.model' } };
 		const results = [
 			await putGlobal(event('/api/admin/network', 'PUT', cookies, { joinOrigin: 'http://evil.example' })),
+			await getProfile(event('/api/admin/profile', 'GET', cookies)),
+			await putProfile(event('/api/admin/profile', 'PUT', cookies, { maxQualityRank: 1 })),
+			await getWorkerSettings({
+				...(event('/api/admin/workers/w1/settings', 'GET', cookies) as object),
+				...worker
+			} as never),
+			await putWorkerSettings({
+				...(event('/api/admin/workers/w1/settings', 'PUT', cookies, { stems: {} }) as object),
+				...worker
+			} as never),
+			await resetWorkerField({
+				...(event('/api/admin/workers/w1/settings/stems.model', 'DELETE', cookies) as object),
+				...worker
+			} as never),
 			await deleteMedia(event('/api/admin/library/delete-media', 'POST', cookies, { mediaId: 'm1' })),
 			await reselect(event('/api/admin/library/lyrics-reselect', 'POST', cookies, { mediaId: 'm1', text: 'x' })),
 			await lyricsEdit(
@@ -164,7 +181,7 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 		).toEqual(results.map(() => 401));
 	}
 	expect(app.settings.getGlobal().joinOrigin).toBe('');
-	expect(app.settings.getRoom('room-1').maxQualityRank).toBeNull();
+	expect(app.settings.getProfile().maxQualityRank).toBeNull();
 });
 
 test('the Party writes are any joined singer’s; the TV and a cookieless caller are still refused', async () => {
