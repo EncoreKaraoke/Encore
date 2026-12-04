@@ -5,7 +5,7 @@ import { test, expect } from 'bun:test';
 import { read } from '$test';
 import { can, type Capability } from '$lib/server/capabilities';
 
-const PARTY: Capability[] = ['player:control', 'screens:manage'];
+const PARTY: Capability[] = ['screens:manage'];
 const HOST: Capability[] = [
 	'settings:write-processing',
 	'settings:write-global',
@@ -32,7 +32,6 @@ test('the host holds every capability, joined or not', () => {
 });
 
 test('a socket that never joined holds none', () => {
-	// The real change: player:command had NO gate — any socket on the LAN could pause, skip or seek the music.
 	for (const cap of ALL) expect(can({ singerId: undefined }, cap)).toBe(false);
 });
 
