@@ -1,6 +1,5 @@
 // C11 lyric stage shapes (02 C11, T-04 §4). The static shell takes lines already built; the live engine
 // (ENC-TVF-010, lyricsEngine.ts) builds them from the LyricDoc and drives them from the SongClock.
-import type { PersonView } from '$lib/party/types';
 import type { RowTiming } from './lyricsEngine';
 
 export type LineRole = 'prev' | 'cur' | 'next' | 'far';

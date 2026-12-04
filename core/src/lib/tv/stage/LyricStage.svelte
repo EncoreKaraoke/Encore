@@ -124,36 +124,36 @@
 		{/if}
 	{/if}
 	<div class="middle">
-	<div class="lyrics" bind:this={region}>
-		{#if !lines}
-			<div class="none">
-				<p class="none-title">{now.song.title}</p>
-				{#if !words}<p class="none-sing">{t.tv.t04.singOut}</p>{/if}
-				<p class="none-line">{t.tv.t04.noLyrics}</p>
-			</div>
-		{:else}
-			{#each shown as s (s.line.id)}
-				{#if instrumental && s.role === 'next'}
-					<p class="ly instrumental" data-role="cur">
-						<Music />
-						<span>{instrumentalText.slice(0, -time.length)}</span><span
-							class="count"
-							data-damage-exempt="instrumental-time">{time}</span
-						>
-					</p>
-				{/if}
-				<LyricRow
-					line={s.line}
-					role={s.role}
-					singer={now.singer}
-					partner={now.partner}
-					sung={s.role === 'cur' ? sung : 0}
-					engine={engine}
-				/>
-			{/each}
-		{/if}
-	</div>
-	{#if !words}<CheerLayer />{/if}
+		<div class="lyrics" bind:this={region}>
+			{#if !lines}
+				<div class="none">
+					<p class="none-title">{now.song.title}</p>
+					{#if !words}<p class="none-sing">{t.tv.t04.singOut}</p>{/if}
+					<p class="none-line">{t.tv.t04.noLyrics}</p>
+				</div>
+			{:else}
+				{#each shown as s (s.line.id)}
+					{#if instrumental && s.role === 'next'}
+						<p class="ly instrumental" data-role="cur">
+							<Music />
+							<span>{instrumentalText.slice(0, -time.length)}</span><span
+								class="count"
+								data-damage-exempt="instrumental-time">{time}</span
+							>
+						</p>
+					{/if}
+					<LyricRow
+						line={s.line}
+						role={s.role}
+						singer={now.singer}
+						partner={now.partner}
+						sung={s.role === 'cur' ? sung : 0}
+						engine={engine}
+					/>
+				{/each}
+			{/if}
+		</div>
+		{#if !words}<CheerLayer />{/if}
 	</div>
 	{#if !words}
 		<BottomBand

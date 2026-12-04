@@ -54,10 +54,13 @@ test('T-04-AT-01: at theo the bands, the lane and the rows sit where the layout 
 		expect(await dim.evaluate((el) => getComputedStyle(el).fontSize)).toBe('32px');
 		await expect(page.locator(`${STAGE} .ly`)).toHaveCount(4);
 		// TVS-36: every text box inside the safe frame (not the wipe's sung copy, which moves under the row's clip).
-		const out = await page.evaluate(() =>
-			[...document.querySelectorAll('[data-screen="T-04"] :is(p, span):not([aria-hidden="true"] *, [aria-hidden="true"])')]
-				.map((el) => el.getBoundingClientRect())
-				.filter((r) => r.width > 0 && (r.left < 47.5 || r.right > 912.5 || r.top < 26.5 || r.bottom > 513.5)).length
+		const SHOWN = '[data-screen="T-04"] :is(p, span):not([aria-hidden="true"] *, [aria-hidden="true"])';
+		const out = await page.evaluate(
+			(sel) =>
+				[...document.querySelectorAll(sel)]
+					.map((el) => el.getBoundingClientRect())
+					.filter((r) => r.width > 0 && (r.left < 47.5 || r.right > 912.5 || r.top < 26.5 || r.bottom > 513.5)).length,
+			SHOWN
 		);
 		expect(out).toBe(0);
 	} finally {
@@ -72,7 +75,9 @@ test('T-04-AT-03: a line over 28 characters is two rows, never three; the lane s
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
 		await expect(cur(page).locator('.row')).toHaveCount(2);
-		const rows = await page.locator(`${STAGE} .ly`).evaluateAll((ps) => ps.map((p) => p.querySelectorAll('.row').length));
+		const rows = await page
+			.locator(`${STAGE} .ly`)
+			.evaluateAll((ps) => ps.map((p) => p.querySelectorAll('.row').length));
 		expect(rows.every((n) => n >= 1 && n <= 2)).toBe(true);
 		await expect(page.locator(`${STAGE} .lane .foot svg`)).toHaveCount(1);
 		expect(await page.locator(`${STAGE} .lane`).evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
@@ -260,7 +265,7 @@ test('T-04-AT-09: budgets while each row of a two-row line wipes: DOM under 250,
 		await expect(cur(page).locator('.row')).toHaveCount(2);
 		// The first line's rows sing 0-2 s and 2-4 s from the load.
 		for (const at of [1000, 3000]) {
-			await page.waitForTimeout(Math.max(0, at - (await page.evaluate(() => performance.now())) % 4500));
+			await page.waitForTimeout(Math.max(0, at - ((await page.evaluate(() => performance.now())) % 4500)));
 			expect(await page.evaluate(() => document.querySelectorAll('*').length)).toBeLessThanOrEqual(250);
 			expect(await tvBudget(page), `${at} ms`).toEqual([]);
 		}
