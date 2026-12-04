@@ -117,7 +117,7 @@
 					<span class="cmp-clap"><CheerButton name={singer} resting={cooldown.resting} onclick={clap} /></span>
 					<p class="vh" role="status">{said}</p>
 				{/if}
-				<button type="button" class="more" aria-expanded="false" aria-label={d.cardMoreAria} onclick={onexpand}>
+				<button type="button" class="more" aria-label={d.cardMoreAria} onclick={onexpand}>
 					<Back aria-hidden="true" />
 				</button>
 			{/if}
@@ -329,13 +329,5 @@
 	.time :global(svg) {
 		width: var(--enc-size-icon-xs);
 		height: var(--enc-size-icon-xs);
-	}
-	.vh {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
 	}
 </style>
