@@ -221,6 +221,19 @@ describe('cached views (DL-BLD-26)', () => {
 		reader.stop();
 	});
 
+	test('the same snapshot again (a reconnect) keeps every view as the same object', () => {
+		const s = loaded('theo');
+		const views = () => [
+			...s.lineOrder.map((id) => s.turnView(id)),
+			...[...s.people.keys()].map((id) => s.personView(id)),
+			...[...s.songs.keys()].map((id) => s.songView(id))
+		];
+		const before = views();
+		expect(before.every(Boolean)).toBe(true);
+		s.applySnapshot(snap('theo'));
+		views().forEach((v, i) => expect(v).toBe(before[i]!));
+	});
+
 	test('a view of a row that is gone is null', () => {
 		const s = loaded('theo');
 		const id = s.lineOrder[0]!;

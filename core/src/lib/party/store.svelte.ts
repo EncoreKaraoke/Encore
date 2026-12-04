@@ -64,7 +64,7 @@ export class PartyStore {
 	/** One counter per row (`turn:id`, `person:id`, `song:id`), bumped when the row changes: what a view caches on. */
 	#rev = new SvelteMap<string, number>();
 	/* eslint-disable svelte/prefer-svelte-reactivity -- plain bookkeeping, never rendered; #rev is what readers track */
-	#views = new Map<string, { key: string; view: unknown }>();
+	#views = new Map<string, { version: number; a: unknown; b: unknown; c: unknown; view: unknown }>();
 	/** How many turns, `now` and mounted shelves use each song; a song at 0 goes after the batch (DL-BLD-27). */
 	#songRefs = new Map<SongId, number>();
 	#held = new Map<SongId, number>();
@@ -118,7 +118,7 @@ export class PartyStore {
 	personView(id: PersonId): PersonView | null {
 		const p = this.people.get(id);
 		if (!p) return null;
-		return this.#cached(`person:${id}`, this.#version(`person:${id}`), () => ({
+		return this.#cached(`person:${id}`, this.#version(`person:${id}`), null, null, null, () => ({
 			id: p.singerId,
 			name: p.name,
 			firstName: p.firstName,
@@ -135,7 +135,7 @@ export class PartyStore {
 	songView(id: SongId): SongView | null {
 		const s = this.songs.get(id);
 		if (!s) return null;
-		return this.#cached(`song:${id}`, this.#version(`song:${id}`), () => ({
+		return this.#cached(`song:${id}`, this.#version(`song:${id}`), null, null, null, () => ({
 			id: s.id,
 			title: s.title,
 			artist: s.artist,
@@ -156,8 +156,8 @@ export class PartyStore {
 		const partner = t.partner ? this.personView(t.partner.singerId) : null;
 		const song = this.songView(t.songId);
 		if (!singer || !song || (t.partner && !partner)) return null;
-		const key = `${this.#version(`turn:${id}`)}${this.#depKey(t)}`;
-		return this.#cached(`turn:${id}`, key, () => ({
+		// The person and song views are themselves cached, so their identity stands in for their versions.
+		return this.#cached(`turn:${id}`, this.#version(`turn:${id}`), singer, partner, song, () => ({
 			id: t.id,
 			place: t.place,
 			singer,
@@ -169,11 +169,6 @@ export class PartyStore {
 		}));
 	}
 
-	#depKey(t: Turn) {
-		const people = [t.singer.singerId, t.partner?.singerId].map((p) => (p ? this.#version(`person:${p}`) : ''));
-		return `|${people.join()}|${this.#version(`song:${t.songId}`)}`;
-	}
-
 	#version(key: string) {
 		return this.#rev.get(key) ?? 0;
 	}
@@ -182,12 +177,12 @@ export class PartyStore {
 		this.#rev.set(key, this.#version(key) + 1);
 	}
 
-	#cached<V>(id: string, key: string | number, build: () => V): V {
-		const k = String(key);
+	/** A hit compares a number and up to three references, so it allocates nothing. */
+	#cached<V>(id: string, version: number, a: unknown, b: unknown, c: unknown, build: () => V): V {
 		const hit = this.#views.get(id);
-		if (hit?.key === k) return hit.view as V;
+		if (hit && hit.version === version && hit.a === a && hit.b === b && hit.c === c) return hit.view as V;
 		const view = build();
-		this.#views.set(id, { key: k, view });
+		this.#views.set(id, { version, a, b, c, view });
 		return view;
 	}
 
