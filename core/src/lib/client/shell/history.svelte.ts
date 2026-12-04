@@ -22,6 +22,18 @@ export const openSheet = (path: string, sheet: string): void => pushState(path, 
 export const openPlaylistName = (id?: string): void =>
 	pushState('', { sheet: 'playlist-name', ...(id ? { playlist: id } : {}) });
 
+/** G-14 in song mode, from G-15's New playlist: the new list gets `song` first. `saveCold` says G-15 came from a cold
+ *  load, so there is no song sheet under it to go back to. */
+export const openPlaylistNameFor = (song: string, saveCold: boolean): void =>
+	pushState('', { sheet: 'playlist-name', song, ...(saveCold ? { saveCold: true } : {}) });
+
+/** G-15: Save to playlist for `song`, at its shallow `/save/[mediaId]` over the song sheet. Back returns to it. */
+export const openSaveSheet = (song: string): void =>
+	pushState(`/save/${encodeURIComponent(song)}`, { sheet: 'save', song });
+
+/** G-15: a cold load of `/save/[mediaId]`: the sheet opens on this same entry over Discover (AR-32). */
+export const openSaveSheetCold = (song: string): void => replaceState('', { sheet: 'save', song, cold: true });
+
 /** AR-32: a sheet that takes the open sheet's place (G-10 → Report), so Done or Back returns to the page beneath. It
  *  keeps the song it is about, and a cold load's mark. */
 export const swapSheet = (path: string, sheet: string, song?: string): void =>

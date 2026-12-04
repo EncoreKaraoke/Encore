@@ -3,8 +3,9 @@
   alternatives; the footer's place line and one primary: Add (the sheet closes, the toast follows), See it in the
   line for your own pick, Add anyway at last call, or a disabled Can't add tonight with its reason. The song follows
   the store live (`song.upsert`). Report a lyrics problem takes the sheet's place. Loaded only when it opens (AR-08).
-  In G-21's swap mode the footer says whose place it takes and the primary is Swap it in.
-  shortcut: Save to playlist (G-15), Sing together (G-28) and G-25's turn swap come with their screens; the centred dialog polish is phase 5. -->
+  In G-21's swap mode the footer says whose place it takes and the primary is Swap it in. Save to playlist opens G-15
+  over it.
+  shortcut: Save as the last-call primary (R4A-11), Sing together (G-28) and G-25's turn swap come with their screens; the centred dialog polish is phase 5. -->
 <script lang="ts">
 	import { t, mmss } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -26,7 +27,9 @@
 	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { swapIn, swapping } from '$lib/client/songs/swap.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
-	import { openSongSheet, sheetToDrawer, swapSheet } from '$lib/client/shell/history.svelte';
+	import { openSaveSheet, openSongSheet, sheetToDrawer, swapSheet } from '$lib/client/shell/history.svelte';
+	import Check from '$lib/components/enc/icons/Check.svelte';
+	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import { placeLine, primaryOf } from './song';
 
 	let { id, onclose }: { id: string; onclose: () => void } = $props();
@@ -196,6 +199,18 @@
 		{:else if primary === 'cant'}
 			<Button variant="primary" size="action" block disabled disabledReason={t.song.cantReason}>{t.song.cantAdd}</Button
 			>
+		{/if}
+		{#if !swapFor && song}
+			<!-- G-15: Save to playlist, or "Saved" once it is in one of your lists (D-36's savedIn). -->
+			{#if detail?.savedIn.length}
+				<Button variant="quiet" size="tap" block aria-label={t.song.savedAria} onclick={() => openSaveSheet(id)}
+					><Check aria-hidden="true" />{t.song.saved}</Button
+				>
+			{:else}
+				<Button variant="quiet" size="tap" block onclick={() => openSaveSheet(id)}
+					><Heart aria-hidden="true" />{t.song.saveTo}</Button
+				>
+			{/if}
 		{/if}
 	{/snippet}
 </ResponsiveSheet>

@@ -3,7 +3,7 @@
   a failed save keeps the sheet and the name. The draft of a new one is kept for the session. Never locked: the list
   is yours.
   shortcut: offline, Save name waits like Create rather than queueing (AR-23c's rename queue comes with the shared
-  own-edit queue); song mode (`/save/[mediaId]`) comes with G-15 (#2016); tablet and wide are phase 5. -->
+  own-edit queue); song mode's card has no art yet; tablet and wide are phase 5. -->
 <script lang="ts" module>
 	/** The new playlist's draft, kept while the phone keeps this page (§6: closing keeps it). */
 	let draft = '';
@@ -16,7 +16,7 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import type { ApiError, ApiOk, Playlist, PlaylistSummary } from '$lib/contract';
+	import type { ApiError, ApiOk, Playlist, PlaylistSummary, SongDetail } from '$lib/contract';
 	import { Button } from '$lib/components/ui/button';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
@@ -29,13 +29,31 @@
 	import { offlineNow, phoneOwner, readCache } from './cache';
 	import { readList } from './playlist';
 
-	/** `id`: the list to rename; none for a new one. */
-	let { id, onclose }: { id?: string; onclose: () => void } = $props();
+	/** `id`: the list to rename; none for a new one. `song`: song mode, from G-15 (the new list gets it first);
+	 *  `saveCold`: that G-15 came from a cold load, so there's no song sheet under it. */
+	let {
+		id,
+		song,
+		saveCold = false,
+		onclose
+	}: { id?: string; song?: string; saveCold?: boolean; onclose: () => void } = $props();
 	const n = t.playlist.name;
-	// The layout mounts the sheet afresh for each opening, so its list never changes while it is open.
+	// The layout mounts the sheet afresh for each opening, so its list and song never change while it is open.
 	// svelte-ignore state_referenced_locally
 	const listId = id;
+	// svelte-ignore state_referenced_locally
+	const songId = listId ? undefined : song;
 	const renaming = !!listId;
+	// Song mode's card: the store's copy when it has one, else the detail's (D-36).
+	const knownTitle = songId ? (party.songs.get(songId)?.title ?? '') : '';
+	let songTitle = $state(knownTitle);
+	if (songId && !knownTitle)
+		void fetch(`/api/songs/${encodeURIComponent(songId)}`)
+			.then((r) => r.json() as Promise<ApiOk<SongDetail> | ApiError>)
+			.then((b) => {
+				if (b.ok) songTitle = b.data.song.title;
+			})
+			.catch(() => {});
 
 	// Rename starts from the list's current name: the phone's copy at once (so a failed read still fills it, the #2632
 	// review), then the server's, unless the guest has already typed.
@@ -94,6 +112,27 @@
 			if (renaming) {
 				toast.info(t.playlist.toast.renamed(body.data.name), { icon: Check });
 				onclose();
+			} else if (songId) {
+				// Song mode (G-15): the song goes in first, then back to the song sheet (§6), two entries down; over a
+				// cold G-15 there is none, so back to G-15, which shows the new list ticked.
+				draft = '';
+				const put = await fetch(`/api/me/playlists/${encodeURIComponent(body.data.id)}/items`, {
+					method: 'PUT',
+					headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+					body: JSON.stringify({ op: 'add', songId })
+				}).then((r) => r.json() as Promise<ApiOk<unknown> | ApiError>);
+				const say = () =>
+					put.ok
+						? toast.info(t.playlist.toast.savedNew(songTitle, body.data.name), { icon: Heart })
+						: toast.fail(t.state.couldntSave);
+				if (page.state.sheet !== 'playlist-name') return say();
+				// The toast once the way back has landed: shown on the way, it was lost with the entry.
+				const back = new Promise<void>((done) => addEventListener('popstate', () => done(), { once: true }));
+				if (saveCold) history.back();
+				else history.go(-2);
+				await back;
+				await tick();
+				say();
 			} else {
 				draft = '';
 				toast.info(t.playlist.toast.made(body.data.name), { icon: Heart });
@@ -165,6 +204,12 @@
 				<IdeaChips ideas={n.ideaChips} onpick={pick} />
 			</div>
 		{/if}
+		{#if songId}
+			<p class="songcard" data-region="song">
+				<span class="help">{n.goesIn}</span>
+				<b>{songTitle}</b>
+			</p>
+		{/if}
 	</form>
 	{#snippet footer()}
 		<Button
@@ -224,5 +269,17 @@
 		margin: 0;
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+	}
+	/* Song mode's card (§3): "Goes in first" over the title in the sign face. */
+	.songcard {
+		display: grid;
+		gap: var(--enc-space-3xs);
+		margin: 0;
+	}
+	.songcard b {
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-size: var(--enc-font-size-phone-title);
+		overflow-wrap: anywhere;
 	}
 </style>

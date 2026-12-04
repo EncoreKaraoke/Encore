@@ -13,10 +13,13 @@ declare global {
 			queueSheet?: boolean;
 			/** A new screen's shallow sheet (01 §6.2, AR-08): which one is open over the page. */
 			sheet?: string;
-			/** G-10: the song whose sheet is open (`sheet: 'song'`), its `mediaId`. */
+			/** G-10: the song whose sheet is open (`sheet: 'song'`), its `mediaId`; also G-15's song (`sheet: 'save'`) and
+			 *  G-14's in song mode. */
 			song?: string;
 			/** G-14: the playlist being renamed (`sheet: 'playlist-name'`); absent for a new one. */
 			playlist?: string;
+			/** G-14 in song mode over a G-15 that a cold load opened: no song sheet under it to go back to. */
+			saveCold?: boolean;
 			/** The drawer is open at this part (01 §6.2, AR-33): a shallow `/now` or `/line` entry. */
 			drawer?: 'song' | 'line';
 			/** The drawer came from a cold load of `/now` or `/line` (G-18 AT-04): nothing of the app's under it to go back to. */

@@ -43,6 +43,12 @@
 	$effect(() => {
 		if (naming) void nameSheet.load();
 	});
+	// G-15: Save to playlist at its shallow `/save/[mediaId]`, over the song sheet or, cold, over Discover.
+	const saveSheet = lazySheet('save', () => import('$lib/client/playlists/SaveSheet.svelte'));
+	const saving = $derived(page.state.sheet === 'save' ? page.state.song : undefined);
+	$effect(() => {
+		if (saving) void saveSheet.load();
+	});
 
 	// S-10: a full page over this one, a shallow state of its URL (AR-33), loaded the first time it opens (AR-08).
 	// D-32's `?state=cantmake` opens it on load. shortcut: the line's "Held" link pushes it once G-20 builds The line.
@@ -131,7 +137,15 @@
 		{#key reportId}<reportSheet.component id={reportId} onclose={closeOverlay} />{/key}
 	{/if}
 	{#if nameSheet.component && naming}
-		<nameSheet.component id={page.state.playlist} onclose={closeOverlay} />
+		<nameSheet.component
+			id={page.state.playlist}
+			song={page.state.song}
+			saveCold={!!page.state.saveCold}
+			onclose={closeOverlay}
+		/>
+	{/if}
+	{#if saveSheet.component && saving}
+		{#key saving}<saveSheet.component id={saving} onclose={closeOverlay} />{/key}
 	{/if}
 </EncShell>
 
