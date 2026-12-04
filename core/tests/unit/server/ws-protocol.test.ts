@@ -115,6 +115,23 @@ test('ENC-API-020: a line cmd reaches the hub (a spectator is not_joined); an op
 	]);
 });
 
+test('ENC-API-021: line.undo reaches the undo path; a spectator is not_joined, a malformed token bad_request', async () => {
+	const undo = {
+		id: 'forged',
+		kind: 'remove',
+		turnId: 't1',
+		before: { prevId: null, nextId: null },
+		epochNowTurnId: null,
+		expiresAt: '2099-01-01T00:00:00.000Z'
+	};
+	expect(await hello({ t: 'cmd', opId: 'op-6', op: { op: 'line.undo', undo } })).toEqual([
+		{ t: 'reject', opId: 'op-6', code: 'not_joined' }
+	]);
+	expect(await hello({ t: 'cmd', opId: 'op-7', op: { op: 'line.undo', undo: { ...undo, kind: 'nope' } } })).toEqual([
+		{ t: 'reject', opId: 'op-7', code: 'bad_request' }
+	]);
+});
+
 test('the old `room:react` frame is gone: it changes nothing and gets no answer', async () => {
 	expect(await hello({ type: 'room:react', kind: 'clap' })).toEqual([]);
 });

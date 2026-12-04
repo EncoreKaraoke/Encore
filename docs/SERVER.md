@@ -689,6 +689,15 @@ queue and playback state was actually lost.
   (`broadcast`, presence included) is logged under one room-global rev. A frame to one socket (`player:stale`,
   `op:reject`, `tv:seat`, `tv:show`, `tv:pong`, and a `cmd`'s `ack` or `reject`) and a TV-topic frame (`tv:clock`,
   `tv:tonight`, `tv:chime`) bump nothing and are not in the ring.
+- **Line Undo (D-04, `realtime/line-undo.ts`).** The `ack` of a `line.move`, `line.remove` or `line.play-next` of a
+  waiting turn carries an `UndoToken`. Its `id` is signed by the app's one signer (`signed-token.ts`, HMAC-SHA256,
+  10 min, single use) over ids only: the turn, its waiting neighbours before the op, the turn on stage and who made
+  it. The fields beside `id` are for the phone and are not trusted. A removed turn's row is kept in memory for the
+  token's life. `line.undo` puts the turn back against the line as it is now: after its old previous neighbour if that
+  is still waiting, else before its old next one, else at the end. It is `undo_expired` when the token is forged,
+  spent or past 10 min, when the turn on stage changed, or when the turn played, was removed or (for a remove) is back
+  already. The one who made the change may always undo it; anyone else needs `canRoom('line')` (`locked`). A restart
+  voids every token.
 - **Reactions (D-06, `realtime/cheers.ts`).** A `react` cmd names the turn on stage and one of the five kinds
   (`clap`, `love`, `fire`, `star`, `again`); any other kind is `bad_request` at the guard. It is refused `not_joined`
   without a singer, `forbidden` when nothing is on (a paused song is on: the old phone cheers through a pause), the

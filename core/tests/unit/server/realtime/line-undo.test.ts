@@ -1,0 +1,284 @@
+// ENC-API-021 (D-04, QA-15): the signed UndoToken on a move/remove/Play next ack, and `line.undo` applied as the
+// inverse against the line as it is now.
+import { describe, expect, test } from 'bun:test';
+import { handlePlayerCommand } from '$lib/server/realtime/player';
+import type { HubDeps } from '$lib/server/realtime/hub';
+import { runLineCmd, type LineOp } from '$lib/server/realtime/line-cmd';
+import { createLineUndo, LINE_UNDO_MS, undoIndex, type UndoableOp } from '$lib/server/realtime/line-undo';
+import { createSigner } from '$lib/server/signed-token';
+import { AuthoritativeState } from '$lib/server/state/store';
+import type { RoomGate } from '$lib/server/rooms/room-gate';
+import type { UndoToken } from '$lib/contract/ops';
+import { EMPTY_SONG_PROFILE, isWaiting, type Media, type QueueEntry } from '$lib/contract';
+
+const media = (id: string): Media => ({
+	id,
+	source: 'youtube',
+	sourceRef: 'x',
+	title: id,
+	durationSec: 100,
+	stemStatus: 'ready',
+	lyricsStatus: 'ready',
+	instrumentalRef: `derived/stems/${id}-instrumental.flac`,
+	songProfile: EMPTY_SONG_PROFILE
+});
+
+let seq = 0;
+const entry = (id: string, singerId: string): QueueEntry => ({
+	id,
+	mediaId: id === 'ana' ? 'm2' : 'm1',
+	singerId,
+	status: 'queued',
+	rotationSeq: seq,
+	addedAt: ++seq,
+	keyShift: id === 'ana' ? 3 : 0
+});
+
+const LOCKED = {
+	ok: false,
+	code: 'locked',
+	host: { by: { singerId: 'alex' }, since: '2026-12-05T22:00:00.000Z', locks: ['line'], all: false }
+} as RoomGate;
+
+/** Maya sings; Theo, Ana, Jo and Bo wait. */
+function room() {
+	const state = new AuthoritativeState();
+	state.hydrate(
+		[entry('maya', 'maya'), entry('theo', 'theo'), entry('ana', 'ana'), entry('jo', 'jo'), entry('bo', 'bo')],
+		null
+	);
+	const gate = { locked: false, songsPerGuest: null as 3 | 5 | null };
+	const published: unknown[] = [];
+	const added: string[] = [];
+	const mediaById = new Map([
+		['m1', media('m1')],
+		['m2', media('m2')]
+	]);
+	const base: Omit<HubDeps, 'actorSingerId'> = {
+		state,
+		publish: (e) => void published.push(e),
+		mediaById,
+		roomGate: (control) => (gate.locked && control === 'line' ? LOCKED : { ok: true }),
+		onEntryAdded: (id) => void added.push(id),
+		getSettings: () =>
+			({ room: { songsPerGuest: gate.songsPerGuest } }) as ReturnType<NonNullable<HubDeps['getSettings']>>
+	};
+	const as = (actorSingerId: string): HubDeps => ({ ...base, actorSingerId });
+	handlePlayerCommand({ cmd: 'play' }, as('maya'));
+	let now = 1_000_000;
+	const clock = { advance: (ms: number) => (now += ms) };
+	const undo = createLineUndo(
+		createSigner(undefined, () => now),
+		() => now
+	);
+	let op = 0;
+	/** One op by `who`, as room.ts runs it: the line before, the op, then its token. */
+	const act = (who: string, o: Extract<LineOp, { op: UndoableOp }>): UndoToken => {
+		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId };
+		expect(runLineCmd(`op-${++op}`, o, as(who), { now })).toEqual({ ok: true });
+		return undo.tokenFor(o.op, o.turnId, was, who)!;
+	};
+	const back = (who: string, t: UndoToken) => undo.undo(t, `undo-${++op}`, as(who));
+	const line = () =>
+		state.entries
+			.filter(isWaiting)
+			.sort((a, b) => a.rotationSeq - b.rotationSeq)
+			.map((e) => e.id);
+	return { state, gate, mediaById, published, added, as, act, back, line, clock, run: runLineCmd, now: () => now };
+}
+
+describe('the inverse lands against the line as it is now (QA-15)', () => {
+	test('remove: back after its old neighbour, with its key, and the song claimed again', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.remove', turnId: 'ana' });
+		expect(r.line()).toEqual(['theo', 'jo', 'bo']);
+		expect(r.back('theo', t)).toEqual({ ok: true });
+		expect(r.line()).toEqual(['theo', 'ana', 'jo', 'bo']);
+		expect(r.state.entries.find((e) => e.id === 'ana')!.keyShift).toBe(3);
+		expect(r.added).toEqual(['m2']);
+	});
+
+	test('remove x neighbour moved: back after the same neighbour, wherever it went', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.remove', turnId: 'ana' });
+		// Theo's own move: he is On deck, so nobody else may move him.
+		r.act('theo', { op: 'line.move', turnId: 'theo', toIndex: 2 });
+		expect(r.line()).toEqual(['jo', 'bo', 'theo']);
+		r.back('theo', t);
+		expect(r.line()).toEqual(['jo', 'bo', 'theo', 'ana']);
+	});
+
+	test('remove x previous neighbour removed: before the next one', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.remove', turnId: 'ana' });
+		r.act('theo', { op: 'line.remove', turnId: 'theo' });
+		r.back('theo', t);
+		expect(r.line()).toEqual(['ana', 'jo', 'bo']);
+	});
+
+	test('remove x both neighbours gone: at the end', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.remove', turnId: 'ana' });
+		r.act('theo', { op: 'line.remove', turnId: 'theo' });
+		r.act('jo', { op: 'line.remove', turnId: 'jo' });
+		r.back('theo', t);
+		expect(r.line()).toEqual(['bo', 'ana']);
+	});
+
+	test('move: back beside the same neighbour', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.move', turnId: 'bo', toIndex: 0 });
+		expect(r.line()).toEqual(['bo', 'theo', 'ana', 'jo']);
+		r.back('theo', t);
+		expect(r.line()).toEqual(['theo', 'ana', 'jo', 'bo']);
+	});
+
+	test('move x neighbour moved: back after it, where it is now', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.move', turnId: 'ana', toIndex: 3 });
+		r.act('theo', { op: 'line.move', turnId: 'theo', toIndex: 2 });
+		expect(r.line()).toEqual(['jo', 'bo', 'theo', 'ana']);
+		r.back('theo', t);
+		expect(r.line()).toEqual(['jo', 'bo', 'theo', 'ana']);
+	});
+
+	test('move x previous neighbour removed: before the next one', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.move', turnId: 'jo', toIndex: 0 });
+		r.act('ana', { op: 'line.remove', turnId: 'ana' });
+		r.back('theo', t);
+		expect(r.line()).toEqual(['theo', 'jo', 'bo']);
+	});
+
+	test('play-next: back after its old neighbour', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.play-next', turnId: 'bo' });
+		expect(r.line()[0]).toBe('bo');
+		r.back('theo', t);
+		expect(r.line()).toEqual(['theo', 'ana', 'jo', 'bo']);
+	});
+
+	test('play-next x neighbour removed: at the end when it had no next', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.play-next', turnId: 'bo' });
+		r.act('jo', { op: 'line.remove', turnId: 'jo' });
+		r.back('theo', t);
+		expect(r.line()).toEqual(['theo', 'ana', 'bo']);
+	});
+
+	// A neighbour that played changed the stage, so it is this case too.
+	for (const kind of ['line.remove', 'line.move', 'line.play-next'] as const)
+		test(`${kind} x song changed: undo_expired`, () => {
+			const r = room();
+			const o = kind === 'line.move' ? { op: kind, turnId: 'bo', toIndex: 0 } : { op: kind, turnId: 'jo' };
+			const t = r.act('theo', o as Extract<LineOp, { op: UndoableOp }>);
+			handlePlayerCommand({ cmd: 'skip', entryId: 'maya' }, r.as('maya'));
+			expect(r.state.playback.currentEntryId).not.toBe('maya');
+			expect(r.back('theo', t)).toEqual({ ok: false, code: 'undo_expired' });
+		});
+
+	test('move x the turn removed by someone else: undo_expired', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.move', turnId: 'theo', toIndex: 1 });
+		r.act('ana', { op: 'line.remove', turnId: 'theo' });
+		expect(r.back('theo', t)).toEqual({ ok: false, code: 'undo_expired' });
+	});
+});
+
+describe('a removed turn back is a turn again (#2418 review)', () => {
+	test('its song deleted from the library since: undo_expired, nothing restored', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.remove', turnId: 'ana' });
+		r.mediaById.delete('m2');
+		expect(r.back('theo', t)).toEqual({ ok: false, code: 'undo_expired' });
+		expect(r.line()).toEqual(['theo', 'jo', 'bo']);
+		expect(r.added).toEqual([]);
+	});
+
+	test('remove, then add, then undo cannot leave a singer past songs per guest', () => {
+		const r = room();
+		r.gate.songsPerGuest = 3;
+		const add = (id: string) =>
+			expect(r.run(`add-${id}`, { op: 'line.add', turnId: id, songId: 'm1' }, r.as('theo'), { now: r.now() })).toEqual({
+				ok: true
+			});
+		add('theo2');
+		add('theo3');
+		const t = r.act('theo', { op: 'line.remove', turnId: 'theo2' });
+		add('theo4');
+		expect(r.back('theo', t)).toEqual({ ok: false, code: 'pick_limit' });
+		expect(r.line().filter((id) => id.startsWith('theo'))).toEqual(['theo', 'theo3', 'theo4']);
+		// Under the limit again, the same token still works: a refusal does not spend it.
+		r.act('theo', { op: 'line.remove', turnId: 'theo4' });
+		expect(r.back('theo', t)).toEqual({ ok: true });
+		expect(r.line().filter((id) => id.startsWith('theo'))).toHaveLength(3);
+	});
+});
+
+describe('the token', () => {
+	test('a forged token is rejected, and so is one edited after signing', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.remove', turnId: 'ana' });
+		const other = createSigner().sign('line-undo', { kind: 'remove', turnId: 'ana' }, LINE_UNDO_MS);
+		expect(r.back('theo', { ...t, id: other })).toEqual({ ok: false, code: 'undo_expired' });
+		expect(r.back('theo', { ...t, id: `${t.id}x` })).toEqual({ ok: false, code: 'undo_expired' });
+		expect(r.line()).toEqual(['theo', 'jo', 'bo']);
+		// The fields beside `id` are not trusted: only what was signed is applied.
+		expect(r.back('theo', { ...t, turnId: 'jo', before: { prevId: null, nextId: null } })).toEqual({ ok: true });
+		expect(r.line()).toEqual(['theo', 'ana', 'jo', 'bo']);
+	});
+
+	test('single use, and gone after 10 min', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.move', turnId: 'bo', toIndex: 0 });
+		expect(r.back('theo', t)).toEqual({ ok: true });
+		expect(r.back('theo', t)).toEqual({ ok: false, code: 'undo_expired' });
+		const late = r.act('theo', { op: 'line.move', turnId: 'bo', toIndex: 0 });
+		r.clock.advance(LINE_UNDO_MS);
+		expect(r.back('theo', late)).toEqual({ ok: false, code: 'undo_expired' });
+	});
+
+	test('carries ids only, and expires 10 min out', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.remove', turnId: 'ana' });
+		expect(t).toMatchObject({
+			kind: 'remove',
+			turnId: 'ana',
+			before: { prevId: 'theo', nextId: 'jo' },
+			epochNowTurnId: 'maya'
+		});
+		const body = JSON.parse(Buffer.from(t.id.split('.')[0]!, 'base64url').toString('utf8'));
+		expect(body.data).toEqual({
+			kind: 'remove',
+			turnId: 'ana',
+			before: { prevId: 'theo', nextId: 'jo' },
+			epochNowTurnId: 'maya',
+			by: 'theo'
+		});
+		expect(Date.parse(t.expiresAt) - 1_000_000).toBe(LINE_UNDO_MS);
+	});
+
+	test('the one who made it may undo under a locked line; anyone else needs the line', () => {
+		const r = room();
+		const t = r.act('theo', { op: 'line.move', turnId: 'bo', toIndex: 0 });
+		r.gate.locked = true;
+		expect(r.back('jo', t)).toEqual({ ok: false, code: 'locked' });
+		expect(r.back('theo', t)).toEqual({ ok: true });
+		r.gate.locked = false;
+		const t2 = r.act('theo', { op: 'line.move', turnId: 'bo', toIndex: 0 });
+		expect(r.back('jo', t2)).toEqual({ ok: true });
+	});
+
+	test('no token for the turn on stage: removing it is a skip (D-05)', () => {
+		const r = room();
+		const was = { entries: [...r.state.entries], nowTurnId: 'maya' };
+		expect(createLineUndo(createSigner(), Date.now).tokenFor('line.remove', 'maya', was, 'maya')).toBeUndefined();
+	});
+});
+
+test('undoIndex: after prev, else before next, else the end', () => {
+	expect(undoIndex(['a', 'b', 'c'], { prevId: 'b', nextId: 'a' })).toBe(2);
+	expect(undoIndex(['a', 'b', 'c'], { prevId: 'x', nextId: 'b' })).toBe(1);
+	expect(undoIndex(['a', 'b', 'c'], { prevId: 'x', nextId: 'y' })).toBe(3);
+	expect(undoIndex([], { prevId: null, nextId: null })).toBe(0);
+});
