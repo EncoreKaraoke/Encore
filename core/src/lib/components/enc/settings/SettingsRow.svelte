@@ -86,21 +86,23 @@
 	let status = $state<'idle' | 'saving' | 'saved' | 'error'>('idle');
 	let retry: (() => void) | null = null;
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	// Only the latest save settles the row, so an earlier one landing mid-burst never flashes its older value.
+	let latest = 0;
 	function save<T>(v: T, run: (v: T) => Promise<void>) {
 		clearTimeout(timer);
+		const mine = ++latest;
 		optimistic = { v };
 		status = 'saving';
 		retry = () => save(v, run);
+		const settle = (ok: boolean) => {
+			if (mine !== latest) return;
+			optimistic = null;
+			status = ok ? 'saved' : 'error';
+			if (ok) timer = setTimeout(() => (status = 'idle'), 2000);
+		};
 		run(v).then(
-			() => {
-				optimistic = null;
-				status = 'saved';
-				timer = setTimeout(() => (status = 'idle'), 2000);
-			},
-			() => {
-				optimistic = null;
-				status = 'error';
-			}
+			() => settle(true),
+			() => settle(false)
 		);
 	}
 	$effect(() => () => clearTimeout(timer));
@@ -151,11 +153,14 @@
 	<span class="end"><span class="saving"><span class="spin" aria-hidden="true"></span>{t.state.saving}</span></span>
 {/snippet}
 
-{#if lock}
+{#if lock && onlocked}
 	<!-- Named by everything it shows, the label and who to ask (SC 2.5.3). -->
-	<button type="button" class="setr lock" onclick={() => onlocked?.()}>
+	<button type="button" class="setr lock" onclick={() => onlocked()}>
 		{@render lead()}{@render text(true)}
 	</button>
+{:else if lock}
+	<!-- No C-24 to open: the row only reads, so it isn't a control at all. -->
+	<div class="setr lock">{@render lead()}{@render text()}</div>
 {:else if control.kind === 'navigate'}
 	{@const c = control}
 	<a
