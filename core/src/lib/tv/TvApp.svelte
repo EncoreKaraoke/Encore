@@ -14,6 +14,7 @@
 	import { TvStore, type TvFirstPaint } from './tv-store.svelte';
 	import { OFFLINE_SCREEN_MS, screenOf } from './screen-of';
 	import T01Attract from './screens/T01Attract.svelte';
+	import { focusPlanOf, mountFocus } from './focus';
 
 	let { first }: { first: TvFirstPaint | null } = $props();
 
@@ -33,6 +34,13 @@
 	});
 	// shortcut: the page's sound is 'unknown' until the audio clock (ENC-TVF-004) reports it.
 	const screen = $derived(tv ? screenOf(tv, { offlineMs, audio: 'unknown' }) : null);
+
+	// TVS-30: the one focus rule, on the scene, following whichever screen is up.
+	let scene = $state<HTMLElement | null>(null);
+	$effect(() => {
+		if (!scene) return;
+		return mountFocus(document, scene, () => focusPlanOf(screen));
+	});
 
 	onMount(() => {
 		shell = tvEnv().shell;
@@ -58,6 +66,7 @@
 	<div class="frame" data-tv-root data-phase={tv.room.phase}>
 		<div class="backdrop" aria-hidden="true"></div>
 		<main
+			bind:this={scene}
 			class="scene"
 			data-ui="enc-tv"
 			data-screen={screen}
@@ -101,6 +110,12 @@
 	.scene {
 		position: absolute;
 		inset: var(--enc-size-tv-safe-y) var(--enc-size-tv-safe-x);
+	}
+	/* TV-39: the rice ring, in rem on purpose so it scales with the root (about 3 px at 960 × 540, 6 px at 1080p) and
+	   stays visible from the sofa (DL-BLD-70). Only .frame clips, and the safe frame keeps it well clear. */
+	.scene :global(:focus-visible) {
+		outline: 0.1875rem solid var(--enc-color-accent-focus-tv);
+		outline-offset: 0.1875rem;
 	}
 	.code {
 		margin: 0;

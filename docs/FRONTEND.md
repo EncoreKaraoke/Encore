@@ -3209,6 +3209,13 @@ doesn't grow; that route sends anyone not previewing back to `/tv`. Its page ren
   rest). `lifecycle.ts` stops both on hidden or `pagehide` and restarts them on visible, holds to their own deadlines.
   ESLint (`config/eslint-surfaces.mjs`) rejects `requestAnimationFrame`, `setInterval` and `requestIdleCallback`
   under `src/lib/tv/**` and `src/routes/tv/**` except in `frame.ts` and the old TV's files, which the switch PR deletes.
+- **D-pad, focus and Back (TV-37–40, TVS-30–33, ENC-TVF-006):** `focus.ts` is mounted once by `TvApp` on the scene.
+  `focusPlanOf(screen)` is each screen's `{ primary, fallback }`; only T-07 has a primary, its button
+  (`[data-tv-primary]`). The first arrow or Enter with nothing focused focuses that primary; a focused node that
+  leaves the scene hands focus to `body`. Back, Escape and media keys are never handled (no `history.back()`, no
+  `preventDefault()`), and a screen with no control has no focusable element (TVS-33). The ring is
+  `0.1875rem solid var(--enc-color-accent-focus-tv)` with the same offset, in rem so it scales with the root
+  (DL-BLD-70).
 - shortcut: the T- screens, the band, the cheer lane and the host chip mount in the frame as their tasks land; the
   page's sound is unknown until the audio clock (ENC-TVF-004); `?ui=next` goes with the TV switch PR, which deletes
   the old page.
