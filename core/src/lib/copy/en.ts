@@ -718,7 +718,9 @@ export const en = {
 		added: 'Added',
 		making: 'Making a code…',
 		expired: 'Code expired',
-		newCode: 'Show a new code'
+		newCode: 'Show a new code',
+		alt: (code: string) => `QR code for ${code}`,
+		expiredCode: (code: string) => `${code}, expired`
 	},
 
 	// ── E5 · Playlists (G-12 to G-17) ──
