@@ -1,6 +1,6 @@
 // Room repository: a party is named by an `id` (the internal handle the rest of the rooms chain scopes playback/queue/singers to) and a `code` (short, human-typeable join code, phone/QR). Deliberately minimal and foundational — creates a room and looks one up by code; per-room playback/queue/singer scoping builds ON this table being real. Kept out of $lib/contract on purpose: the wire contract carries no Room today, and room work is scoped not to cross the shared package boundary.
 
-import { randomBytes } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { hostAsks, hostInvites, rooms } from '../db/schema';
@@ -17,12 +17,16 @@ export interface Room {
 	createdAt: number;
 }
 
-/** Mint a random join code over {@link CODE_ALPHABET}. */
+const CODE_LETTERS = CODE_ALPHABET.replace(/[0-9]/g, '');
+const CODE_DIGITS = CODE_ALPHABET.replace(/[A-Z]/g, '');
+const CODE_LETTER_COUNT = 4;
+
+/** Mint a random join code in D-19's shape: 4 letters then 2 digits, all from CODE_ALPHABET (no O, I, L, 0 or 1). */
 export function mintRoomCode(): string {
-	const bytes = randomBytes(CODE_LENGTH);
 	let code = '';
 	for (let i = 0; i < CODE_LENGTH; i++) {
-		code += CODE_ALPHABET[bytes[i]! % CODE_ALPHABET.length];
+		const from = i < CODE_LETTER_COUNT ? CODE_LETTERS : CODE_DIGITS;
+		code += from[randomInt(from.length)];
 	}
 	return code;
 }

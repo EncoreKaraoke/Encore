@@ -1278,6 +1278,10 @@ exposure to the internet. What each attack gets:
 A room's join code rotates; the people already in the room stay in, since sessions are keyed by their own cookie,
 never by the code (D-19, `src/lib/server/rooms/code.ts`).
 
+- **Its shape.** 4 letters then 2 digits ("MANE42"), minted by `mintRoomCode` from `CODE_ALPHABET`
+  (`contract/core/room-code.ts`), which leaves out O, I, L, 0 and 1 so a code read off the TV can't be mistyped into
+  another valid one. Phones and the API accept any of that alphabet and any case (`normalizeRoomCodeInput`).
+
 - **When it rotates.** On the admin's `POST /api/admin/rooms/<roomId>/code` (A-14, admin only, no Undo), and after
   12 h with nobody in the room (OD-15): the membership sweep pushes `rooms.code_expires_at` on while anyone is here
   and rotates the code once it passes. End the night (D-23) calls the same `rotateRoomCode` once its Undo

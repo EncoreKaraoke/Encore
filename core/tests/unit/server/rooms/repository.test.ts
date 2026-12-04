@@ -7,6 +7,9 @@ import { openDb } from '$lib/server/db/index';
 import { runMigrations } from '$lib/server/db/migrate';
 import { rooms } from '$lib/server/db/schema';
 import { RoomRepository, mintRoomCode } from '$lib/server/rooms/repository';
+import { isRoomCodeChar, normalizeRoomCodeInput } from '$lib/contract';
+import { parseJoinRequest } from '$lib/contract/join';
+import { CODE_PATTERN } from '$lib/client/join/code';
 
 function freshRepo() {
 	const { db } = openDb(':memory:');
@@ -90,12 +93,29 @@ test('create throws once every attempt collides', () => {
 	);
 });
 
-test('mintRoomCode yields a code over the unambiguous alphabet only', () => {
+test('#2502, D-19: mintRoomCode yields 4 letters then 2 digits, over the unambiguous alphabet only', () => {
+	const seen = new Set<string>();
+	for (let i = 0; i < 500; i++) {
+		const c = mintRoomCode();
+		seen.add(c);
+		// no confusable characters: 0/O/1/I/L are excluded
+		expect(c).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ]{4}[23456789]{2}$/);
+	}
+	// Random, not a fixed code: 23^4 * 8^2 is about 18 million codes.
+	expect(seen.size).toBeGreaterThan(490);
+});
+
+test('#2502 coexistence: a minted code is one the old phone, the join API and the new boxes all take unchanged', () => {
+	const boxes = new RegExp(CODE_PATTERN);
 	for (let i = 0; i < 200; i++) {
 		const c = mintRoomCode();
-		expect(c).toHaveLength(6);
-		// no confusable characters: 0/O/1/I/L are excluded
-		expect(c).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/);
+		// The old phone's CodeEntry admits each character and its paste keeps the code as is; the API's parse too.
+		expect([...c].every(isRoomCodeChar)).toBe(true);
+		expect(normalizeRoomCodeInput(c)).toBe(c);
+		expect(normalizeRoomCodeInput(c.toLowerCase())).toBe(c);
+		expect(parseJoinRequest({ code: c, opId: crypto.randomUUID(), name: 'Sam', slot: 1 })?.code).toBe(c);
+		// G-02's boxes (C5): 4 letters then 2 digits.
+		expect(boxes.test(c)).toBe(true);
 	}
 });
 
