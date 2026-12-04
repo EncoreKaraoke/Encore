@@ -2,9 +2,10 @@
   button. Change colour is a shallow state of this URL (Back returns to the name). A name already here tonight asks
   "Is that you?" first. I'm in joins, connects, and replaces this entry with Discover (AR-30), with no toast.
   The load decides the view: a changed code, an ended party, a full one or a wrong code shows in place. A phone the
-  preview recognises is welcomed back first (G-03), with Start singing and I'm someone else.
-  shortcut: a changed or wrong code shows its plate with a way to G-02 rather than G-02's boxes in place; a full party
-  is S-11's (#1999) title and buttons without its count; "That's me" refused opens G-04 once #1991 builds it (until
+  preview recognises is welcomed back first (G-03), with Start singing and I'm someone else. A full party is S-11 in
+  place: its cap and name, Try again (a sent form goes again with its opId) and Back to the start.
+  shortcut: a changed or wrong code shows its plate with a way to G-02 rather than G-02's boxes in place; "That's me"
+  refused opens G-04 once #1991 builds it (until
   then it says the name is taken); no Finding / Still looking view (the load waits instead); no `?state=` fixtures
   yet; no sign flicker-on; home is `/discover` until G-05's switch PR. -->
 <script lang="ts">
@@ -29,6 +30,8 @@
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
+	import People from '$lib/components/enc/icons/People.svelte';
+	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import { clashOf, joinedAs, returnFallsToName, someoneElse } from '$lib/client/join/name';
 
 	let { data } = $props();
@@ -133,12 +136,18 @@
 			ok?: boolean;
 			code?: string;
 			data?: { me?: { name: string } };
+			detail?: { cap?: string };
 		} | null;
 		if (!out?.ok) {
 			joining = false;
 			const code = out?.code;
-			// A join that can't happen any more: the load says which view (ended, changed, full) on a fresh read.
-			if (code === 'room_ended' || code === 'code_expired' || code === 'room_full' || code === 'not_found')
+			// S-11: full between the preview and the tap. The typed name stays, and Try again sends it again (same opId).
+			if (code === 'room_full') {
+				fullAt = { cap: Number(out?.detail?.cap) || preview?.cap || 0, returning };
+				return;
+			}
+			// A join that can't happen any more: the load says which view (ended, changed) on a fresh read.
+			if (code === 'room_ended' || code === 'code_expired' || code === 'not_found')
 				return void goto(page.url.pathname, { replaceState: true, invalidateAll: true });
 			// G-03 §5: Welcome back that can't come back as itself is the name view, name and colour kept.
 			if (back && returnFallsToName(code)) {
@@ -190,6 +199,23 @@
 	function toCode(): void {
 		void goto(resolve('/join'), { replaceState: true });
 	}
+
+	// S-11, the party is full: from the preview (`full`), or from a join refused `409 room_full` after the form was sent.
+	let fullAt = $state<{ cap: number; returning: boolean } | null>(null);
+	const full = $derived(data.view === 'full' || !!fullAt);
+	const cap = $derived(fullAt?.cap || preview?.cap || 0);
+	let retrying = $state(false);
+	/** Try again (§6): a sent form is sent again with its opId; otherwise the preview is read again. No toast. */
+	async function retry(): Promise<void> {
+		if (retrying || offline) return;
+		retrying = true;
+		const sent = fullAt;
+		if (sent) {
+			fullAt = null;
+			await join(sent.returning);
+		} else await invalidateAll();
+		retrying = false;
+	}
 </script>
 
 {#if data.view === 'ended'}
@@ -199,17 +225,26 @@
 			<Button variant="quiet" size="tap" block onclick={toCode}>{t.join.ended.typeCode}</Button>
 		{/snippet}
 	</MomentShell>
-{:else if data.view === 'full'}
-	<MomentShell screen="S-11" icon={AlertIcon} title={t.join.full.title}>
+{:else if full}
+	<MomentShell
+		screen="S-11"
+		icon={People}
+		tone="late"
+		title={t.join.full.title}
+		text={preview ? t.join.full.body(cap, preview.party || t.join.full.noName) : undefined}
+	>
 		{#snippet actions()}
 			<Button
 				variant="primary"
 				size="action"
 				block
-				onclick={() => void goto(page.url.pathname, { replaceState: true, invalidateAll: true })}
-				>{t.join.full.retry}</Button
+				loading={retrying}
+				loadingLabel={t.join.full.retry}
+				disabled={offline || retrying}
+				disabledReason={offline ? t.state.conn.wait : undefined}
+				onclick={() => void retry()}><Restart aria-hidden="true" />{t.join.full.retry}</Button
 			>
-			<Button variant="quiet" size="tap" block onclick={toCode}>{t.join.full.start}</Button>
+			<Button variant="quiet" size="action" block onclick={toCode}>{t.join.full.start}</Button>
 		{/snippet}
 	</MomentShell>
 {:else if data.view !== 'name' || !preview}

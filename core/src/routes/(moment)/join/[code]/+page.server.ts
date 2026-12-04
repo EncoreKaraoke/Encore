@@ -15,7 +15,7 @@ export const load: PageServerLoad = async ({ fetch, params, parent, locals }) =>
 	const code = params.code;
 	const res = await fetch(`/api/join/${encodeURIComponent(code)}`);
 	const body = (await res.json().catch(() => null)) as (ApiOk<JoinPreview> | ApiError) | null;
-	const view = viewOf(res.status, body && !body.ok ? body.code : undefined);
+	const view = viewOf(res.status, body && !body.ok ? body.code : undefined, !!(body?.ok && body.data.full));
 	if (view === 'error') error(res.status >= 500 ? res.status : 500, 'internal');
 	const preview = body?.ok ? body.data : null;
 	// D-32 `?state=returning`: a fixture build's stand-in for a phone the preview recognises (fixture-returning.ts).

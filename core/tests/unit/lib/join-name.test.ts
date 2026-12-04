@@ -6,6 +6,13 @@ import { t } from '$lib/copy';
 
 test('G-01 §1: the preview’s answer picks the view', () => {
 	expect(viewOf(200, undefined)).toBe('name');
+	// S-11: the preview answers 200 with `full` for a party at its cap.
+	expect(viewOf(200, undefined, true)).toBe('full');
+	expect(t.join.full.body(20, "Alex's living room")).toBe(
+		"20 phones are in Alex's living room, as many as the box takes. Ask someone to leave, or wait a minute and try again."
+	);
+	expect(t.join.full.body(20, t.join.full.noName)).toContain('20 phones are in this party,');
+	expect(t.join.full.body(1, t.join.full.noName)).toContain('1 phone is in this party,');
 	expect(viewOf(410, 'code_expired')).toBe('expired');
 	expect(viewOf(410, 'room_ended')).toBe('ended');
 	expect(viewOf(409, 'room_full')).toBe('full');

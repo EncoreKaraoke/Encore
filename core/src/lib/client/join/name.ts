@@ -5,8 +5,9 @@ import { NAME_MAX } from '$lib/contract/join';
 /** What `/join/[code]` shows, from the preview's answer (D-33, G-01 §1). */
 export type JoinView = 'name' | 'expired' | 'ended' | 'full' | 'wrong' | 'rate';
 
-export function viewOf(status: number, code: string | undefined): JoinView | 'error' {
-	if (status >= 200 && status < 300) return 'name';
+/** `full`: the preview's own flag (D-18, S-11): it answers 200 for a full party, so its cap and name come with it. */
+export function viewOf(status: number, code: string | undefined, full = false): JoinView | 'error' {
+	if (status >= 200 && status < 300) return full ? 'full' : 'name';
 	if (status === 410) return code === 'code_expired' ? 'expired' : 'ended';
 	if (status === 409) return 'full';
 	if (status === 404 || status === 400) return 'wrong';
