@@ -8,7 +8,7 @@ import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { SavedWorkers } from '$lib/server/jobs/saved-workers';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
-import { sampleWav } from '$lib/server/jobs/worker-test';
+import { leftoverTestRefs, sampleWav } from '$lib/server/jobs/worker-test';
 import { POST as start } from '$routes/api/admin/workers/[id]/test/+server';
 import { GET as read } from '$routes/api/admin/workers/[id]/test/[testId]/+server';
 import type { ApiOk, Media, WorkerCommand, WorkerMessage, WorkerTest } from '$lib/contract';
@@ -143,6 +143,53 @@ test('B8: a failed or refused step says why and the next one still runs; a dropp
 	const end = ((await (await read(event(h.admin, { id: 'w1', testId }))).json()) as ApiOk<WorkerTest>).data;
 	expect(end.running).toBeNull();
 	expect(end.result.steps[2]).toEqual({ job: 'align', ms: 1500, ok: false, error: 'worker disconnected' });
+});
+
+test('B8: a worker dropping during the first step fails every step at once, ends the test and cleans up', async () => {
+	const h = boot(() => null);
+	h.join('w1');
+	const { testId } = ((await (await start(event(h.admin, { id: 'w1' }))).json()) as ApiOk<{ testId: string }>).data;
+	h.hub.workerLeft(() => h.registry.remove('w1'), 'w1');
+	const end = ((await (await read(event(h.admin, { id: 'w1', testId }))).json()) as ApiOk<WorkerTest>).data;
+	expect(end.running).toBeNull();
+	expect(end.result.steps).toEqual([
+		{ job: 'fetch', ms: 1500, ok: false, error: 'worker disconnected' },
+		{ job: 'stems', ms: 0, ok: false, error: 'worker disconnected' },
+		{ job: 'align', ms: 0, ok: false, error: 'worker disconnected' }
+	]);
+	// Nothing more was sent to the gone worker, and the sample went.
+	expect(h.sent.filter((c) => c.type === 'job:assign')).toHaveLength(1);
+	expect(h.deleted).toEqual(h.written);
+	// A worker that comes back can be tested again.
+	h.join('w1');
+	expect((await start(event(h.admin, { id: 'w1' }))).status).toBe(200);
+});
+
+test('B8: a worker making a song for the room is not tested (409, retryable, reason busy)', async () => {
+	const h = boot();
+	h.join('w1');
+	const job = h.jobs.enqueue('m1', 'stems', 0, T0);
+	h.jobs.assign(job.id, 'w1', T0 + 60_000, T0);
+	const res = await start(event(h.admin, { id: 'w1' }));
+	expect(res.status).toBe(409);
+	expect(await res.json()).toMatchObject({ code: 'stale', retryable: true, detail: { reason: 'busy' } });
+});
+
+test('B8: at boot, only files named for a test are found as leftovers', () => {
+	const store: Record<string, string[]> = {
+		test: ['enc-test-a.wav'],
+		audio: ['enc-test-a.m4a', 'm1.m4a'],
+		'derived/stems': ['enc-test-a-instrumental.flac', 'm1-instrumental.flac'],
+		'derived/captions/auto-captions': ['enc-test-a.captions.vtt']
+	};
+	expect(leftoverTestRefs((dir) => store[dir] ?? []).sort()).toEqual(
+		[
+			'test/enc-test-a.wav',
+			'audio/enc-test-a.m4a',
+			'derived/stems/enc-test-a-instrumental.flac',
+			'derived/captions/auto-captions/enc-test-a.captions.vtt'
+		].sort()
+	);
 });
 
 test('B8: a second test while one runs is 409 stale; an offline worker 404; no admin 401; another worker’s test 404', async () => {

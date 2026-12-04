@@ -470,6 +470,7 @@ export class WorkerHub {
 			toWorker: (workerId, cmd) => deps.toWorker(workerId, cmd),
 			capabilities: (workerId) => deps.registry.get(workerId)?.capabilities ?? null,
 			off: (workerId) => deps.savedWorkers?.settings(workerId)?.off ?? [],
+			busy: (workerId) => deps.jobs.listByStatus('assigned', 'running').some((j) => j.workerId === workerId),
 			params: (jobType, media, jobId) => assignParams(jobType, media, this.#processSettings(), jobId),
 			writeRef: (ref, bytes) => deps.writeRef?.(ref, bytes),
 			deleteRefs: (refs) => deps.deleteRefs?.(refs),

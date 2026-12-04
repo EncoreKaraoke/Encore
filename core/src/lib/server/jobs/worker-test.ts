@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { EMPTY_SONG_PROFILE, type Media, type TestResult, type WorkerTest } from '../../contract';
 import type { JobType } from '../../contract/state';
 import type { JobParams, WorkerCommand, WorkerMessage } from '../../contract/core/events';
-import { toRelativeKey } from '../media/paths';
+import { CAPTION_KINDS, toRelativeKey } from '../media/paths';
 import { workerDoes } from './saved-workers';
 
 /** In pipeline order; `stems-upgrade` and the remakes are the same work as these. */
@@ -14,6 +14,25 @@ export const TEST_SAMPLE_SEC = 20;
 /** A step the worker never answers fails at this, so a test cannot hold the worker's slot forever. */
 export const TEST_STEP_TIMEOUT_MS = 10 * 60_000;
 const PREFIX = 'enc-test-';
+/** Where a test's files can land: the sample, and the worker's outputs, all named `enc-test-…`. */
+const TEST_DIRS = [
+	'test',
+	'audio',
+	'derived/stems',
+	'derived/lyrics',
+	'derived/video',
+	'derived/visual',
+	...CAPTION_KINDS.map((k) => `derived/captions/${k}`)
+];
+
+/** At boot: the files of a test a restart cut short. `list` names a store folder's entries, empty when it is absent. */
+export function leftoverTestRefs(list: (dir: string) => string[]): string[] {
+	return TEST_DIRS.flatMap((dir) =>
+		list(dir)
+			.filter((n) => n.startsWith(PREFIX))
+			.map((n) => `${dir}/${n}`)
+	);
+}
 
 export interface WorkerTestDeps {
 	toWorker: (workerId: string, cmd: WorkerCommand) => void;
@@ -21,6 +40,8 @@ export interface WorkerTestDeps {
 	capabilities: (workerId: string) => readonly string[] | null;
 	/** The job types the admin turned off on it (D-15 B3). */
 	off: (workerId: string) => Parameters<typeof workerDoes>[1];
+	/** True while the worker has a party job assigned or running: a test waits for the room's songs. */
+	busy: (workerId: string) => boolean;
 	params: (jobType: JobType, media: Media, jobId: string) => JobParams;
 	writeRef: (ref: string, bytes: Uint8Array) => void;
 	deleteRefs: (refs: string[]) => void;
@@ -87,11 +108,13 @@ export class WorkerTests {
 		return TEST_JOBS.filter((j) => does[j]);
 	}
 
-	/** Starts a test, or says why not: the worker is not connected, or one is already running on it. */
-	start(workerId: string): { testId: string } | 'offline' | 'running' {
+	/** Starts a test, or says why not: the worker is not connected, a test is already running on it, or it is
+	 *  making a song for the room. */
+	start(workerId: string): { testId: string } | 'offline' | 'running' | 'busy' {
 		const jobs = this.jobsFor(workerId);
 		if (!jobs) return 'offline';
 		if (this.#byWorker.has(workerId)) return 'running';
+		if (this.#d.busy(workerId)) return 'busy';
 		const testId = randomUUID();
 		const mediaId = `${PREFIX}${testId}`;
 		const sample = `test/${mediaId}.wav`;
@@ -142,10 +165,18 @@ export class WorkerTests {
 		return true;
 	}
 
-	/** The worker went away: its running test fails now rather than at the step timeout. */
+	/** The worker went away: the running step and every one after it fail now, and the test ends. */
 	dropped(workerId: string): void {
 		const run = this.#byWorker.get(workerId);
-		if (run?.current) this.#finish(run, false, 'worker disconnected');
+		if (!run) return;
+		const error = 'worker disconnected';
+		if (run.current) {
+			clearTimeout(run.current.timer);
+			run.result.steps.push({ job: run.current.job, ms: this.#d.now() - run.current.startedAt, ok: false, error });
+			run.current = null;
+		}
+		for (const job of run.todo.splice(0)) run.result.steps.push({ job, ms: 0, ok: false, error });
+		this.#end(run);
 	}
 
 	/** Only a file named for this test's own media is deleted, so a worker cannot point core at another song's. */
