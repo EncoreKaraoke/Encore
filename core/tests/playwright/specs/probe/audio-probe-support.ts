@@ -418,7 +418,7 @@ export async function sendPlayerCommand(phone: Page, command: Record<string, unk
 		await new Promise<void>((resolve, reject) => {
 			ws.onmessage = (ev) => {
 				const f = JSON.parse(String(ev.data));
-				for (const e of f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]) {
+				for (const e of f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) {
 					if (e.type !== 'playback:state') continue;
 					w.probeCurrent = e.state.currentEntryId;
 					resolve();

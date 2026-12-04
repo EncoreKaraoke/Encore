@@ -682,7 +682,7 @@ async function openWire(page: Page): Promise<void> {
 				s.onmessage = (ev) => {
 					try {
 						const f = JSON.parse(String(ev.data));
-						for (const e of f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]) {
+						for (const e of f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) {
 							if (e.type === 'queue:sync') w.__fzRev = e.rev;
 							else if (e.type === 'queue:patch') w.__fzRev = e.patch.rev;
 							else if (e.type === 'op:reject') w.__fzRejects?.push(e.reason);

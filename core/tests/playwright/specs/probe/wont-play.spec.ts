@@ -985,7 +985,7 @@ function opFrom(page: Page, wsPath: string, op: ProbeOp): Promise<string> {
 				ws.onmessage = (ev) => {
 					const f = JSON.parse(String(ev.data));
 					const done = (s: string) => (clearTimeout(t), ws.close(), resolve(s));
-					for (const e of f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]) {
+					for (const e of f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) {
 						if (e.type === 'op:reject' && e.clientOpId === clientOpId) done(`reject: ${e.reason}`);
 						if (e.type === 'queue:patch' && e.patch?.causedBy === clientOpId) done('applied');
 					}

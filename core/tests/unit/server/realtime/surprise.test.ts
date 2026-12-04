@@ -8,7 +8,6 @@ import { nowPlayingEvent, reconcileOnReady } from '$lib/server/realtime/player';
 import {
 	SURPRISE_HOLD_MS,
 	SurpriseHolds,
-	fanOut,
 	maskLibrary,
 	redactFor,
 	secretMediaFor,
@@ -274,20 +273,6 @@ test('the reveal: once it starts, every frame names it, to everyone', () => {
 	const patch = h.sent.find((e) => e.type === 'queue:patch')!;
 	expect(view(h, patch, 'maya')).toEqual([patch]);
 	expect(view(h, nowPlayingEvent(h.deps), undefined)[0]).toMatchObject({ current: { mediaId: 'm-secret' } });
-});
-
-test('fanOut: each socket gets its own view, serialised once per view, the TV with the guests', () => {
-	const h = room();
-	const got = new Map<string, string[]>();
-	const sock = (name: string, viewer: string | undefined) => ({
-		viewer,
-		send: (f: string) => got.set(name, [...(got.get(name) ?? []), f])
-	});
-	const sync = syncEvent(h.state, h.deps);
-	fanOut(sync, h.state.entries, h.mediaById, [sock('theo', 'theo'), sock('maya', 'maya'), sock('tv', undefined)]);
-	expect(leaks(got.get('theo')!)).not.toEqual([]);
-	expect(leaks(got.get('maya')!)).toEqual([]);
-	expect(got.get('tv')).toEqual(got.get('maya'));
 });
 
 // ---- the HTTP routes ----------------------------------------------------------------------------------------------

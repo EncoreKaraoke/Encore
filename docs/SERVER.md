@@ -593,27 +593,48 @@ queue and playback state was actually lost.
 | `resync`, on a gap | One `snapshot`. |
 | `cmd` | `reject bad_request` until each `RoomOp` lands with its D-item. |
 
+- **The payload.** A snapshot's `room` is the D-01 `RoomSnapshot` and a delta's `d` is `Delta[]`.
+  `realtime/room-snapshot.ts` builds a socket's room from today's state, filling the fields later D-items own with
+  their "not built yet" value, each named with a `shortcut:` comment. `realtime/room-diff.ts` turns one room into the
+  next (`room-delta.test.ts` checks that the real client store, given those deltas, lands on the next room).
+- **Per socket.** Each socket keeps the room it last had (`view`). A broadcast builds each socket's next room and
+  sends the difference, so `Turn.mine`, `me` and surprise redaction are that socket's own. A socket has no deltas
+  before its first snapshot.
+- **Coalescing (API-06).** `realtime/frame-coalescer.ts` holds a socket's deltas for 250 ms and merges the ones about
+  the same row, so a socket gets at most 4 frames a second. `playback`, `turn.you-up`, `room.removed-you` and
+  `room.ended` flush at once, with whatever was waiting. A frame covers every rev it gathered (`from..rev`).
 - **Epoch and rev.** `server.ts` mints one epoch per start (`DeltaRing`, `realtime/ring.ts`). Every room broadcast
-  (`broadcast`, presence included) is logged under one room-global rev and goes out as a `delta {from, rev}` frame.
-  A frame to one socket (`player:stale`, `op:reject`, `tv:seat`, `tv:show`, `tv:pong`) and a TV-topic frame
-  (`tv:clock`, `room:reacted`, `tv:tonight`, `tv:chime`) bump nothing and are not in the ring.
-- **Redaction.** The ring keeps each delta unredacted. A socket's copy is redacted (`redactFor`, [Surprise song](#surprise-song))
-  when it is broadcast and again when it is replayed. A copy that leaves this viewer nothing is still sent with an
-  empty `d`, so every socket's revs stay contiguous. A delta logged while a surprise was hidden or held is flagged,
-  and a replay that would include one is answered with a snapshot instead: redacting it against today's queue could
-  name a song whose hidden turn has since gone.
+  (`broadcast`, presence included) is logged under one room-global rev. A frame to one socket (`player:stale`,
+  `op:reject`, `tv:seat`, `tv:show`, `tv:pong`) and a TV-topic frame (`tv:clock`, `room:reacted`, `tv:tonight`,
+  `tv:chime`) bump nothing and are not in the ring.
+- **Replay.** The ring keeps each broadcast's room-wide deltas, as a TV sees them, and the event it was. A replay
+  sends one frame per missed rev, with `Turn.mine` set for the viewer, the event redacted for it, and this socket's
+  `me` at the end. A delta logged while a surprise was hidden or held is flagged, and a replay that would include
+  one is answered with a snapshot instead: redacting it against today's queue could name a song whose hidden turn
+  has since gone.
 - **Pacing.** A `hello` (up to 500 deltas, or a snapshot) and a `resync` each cost a whole room, so each socket gets
   at most one answer per second (`SnapshotPacer`). Asks inside the window get one trailing answer, to the latest ask,
   worked out when it is sent.
 - **`role=admin`** is closed with 4401 at open until the admin channel exists (D-45, ENC-API-092). A worker keeps
   its own dial-home frames.
-- **Today's payloads ride inside it** until ENC-API-002. A snapshot's `room` is `{legacy: [queue:sync,
-  playback:state, nowplaying:changed]}` and a delta's `d` is today's broadcast events. The client's
-  `src/lib/ws/legacy-adapter.ts` unwraps them for the old stores, and says a bare `hello` on every connect: those
-  stores rebuild on a reconnect's `queue:sync` (it resends their offline ops), so replay waits for PartyClient
-  (ENC-ST-004). A gap seen before that snapshot lands asks for no `resync`. Client→server frames other than `hello` keep
-  today's shape until their D-items: `queue:command` (ENC-API-020), `player:command` (025), `room:react` (030),
-  and the `tv:*` frames (061).
+- **The old screens: `legacy` (DL-BLD-38).** A snapshot or delta frame also carries `legacy?: ServerEvent[]`, today's
+  events for the old stores, on the same frame and rev, redacted alike and coalesced with the deltas. It is typed in
+  `src/lib/ws/legacy-frame.ts`, not the contract, and its one reader is `src/lib/ws/legacy-adapter.ts`
+  (`legacy-one-reader.test.ts`). The adapter says a bare `hello` on every connect: the old stores rebuild on a
+  reconnect's `queue:sync` (it resends their offline ops), so replay is PartyClient's (ENC-ST-004). A gap seen
+  before that snapshot lands asks for no `resync`. Each switch PR stops the events only its screens read; phase 9
+  deletes the field, the emitter and the adapter (ENC-CLN-001).
+
+  | `legacy` event | Read by (old screens) |
+  |---|---|
+  | `queue:sync`, `queue:patch` | phone `stores/queue.ts` and `stores/room.ts` (Home, Queue tab, Now playing strip, Song page); TV `tv/tv-room.svelte.ts` (lobby, stage) |
+  | `playback:state`, `nowplaying:changed` | phone `stores/room.ts` (Queue tab, Now playing strip, On deck); TV `tv/tv-room.svelte.ts`, `routes/tv/+page.svelte` |
+  | `media:status` | phone `stores/room.ts` (making cards, failure notices); TV `routes/tv/+page.svelte` (lobby "being made", won't play) |
+  | `singer:joined`, `singer:updated`, `singer:left`, `singer:presence` | phone `stores/room.ts` (people, away); TV `tv/tv-room.svelte.ts` (roster) |
+  | `settings:changed` | phone `stores/room.ts` (Settings, layout); TV `routes/tv/+page.svelte` (look, join address) |
+
+  Client→server frames other than `hello` keep today's shape until their D-items: `queue:command` (ENC-API-020),
+  `player:command` (025), `room:react` (030), and the `tv:*` frames (061).
 
 ### Sessions and cookies
 
@@ -1231,8 +1252,8 @@ waiting song. Rotation never reads it.
   art, source, length or file ref. `queue:patch` (entries, media and its `add` and `replace-media` ops), `queue:sync`,
   `nowplaying:changed` and `media:status` all pass through it. A song's live status goes out under each hidden turn's stub,
   and not under the song's own id when only hidden turns name it.
-- **Where it is applied.** `server.ts`'s `broadcast` sends one frame to the room while nothing is hidden. With a
-  surprise waiting, it sends each socket its own view (`fanOut`, one serialisation per distinct view). A snapshot,
+- **Where it is applied.** The room channel (`server/ws/room.ts`) builds each socket's room from the queue as that
+  socket's viewer may see it, so its deltas and the `legacy` events riding with them are redacted alike. A snapshot,
   a replayed delta, and every reply to one socket are redacted for that socket (`redactedFor`).
 - **Over HTTP.** `/api/library` (`maskLibrary`) leaves the song out of the ready catalog and lists it in flight only
   under its stubs, except to its singer's cookie. The empty search's recent and popular picks leave it out

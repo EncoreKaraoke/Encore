@@ -326,17 +326,6 @@ test('a delta queued when a snapshot lands is dropped, and the ones after it sti
 	expect(store.rev).toBe(6);
 });
 
-test('a snapshot still in the old shape is tracked for rev but not applied (until ENC-API-002)', () => {
-	const { client, last, store } = setup();
-	client.open();
-	last().open();
-	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 4, room: { legacy: [] } });
-	last().frame({ t: 'delta', epoch: EPOCH, from: 5, rev: 5, d: [] });
-	expect(store.rev).toBe(5);
-	expect(store.room).toBeNull();
-	expect(last().sent.some((f) => (f as { t: string }).t === 'resync')).toBe(false);
-});
-
 test('DL-BLD-34: the TV channel takes a fresh screen id on close 4004 and redials at once, never with the old id or an error', () => {
 	const kept = new Map<string, string>();
 	const storage = {

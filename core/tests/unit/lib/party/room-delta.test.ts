@@ -1,0 +1,192 @@
+import './svelte-module';
+import { describe, expect, test } from 'bun:test';
+import type { Media, PlaybackState, PublicSinger, QueueEntry } from '$lib/contract';
+import type { RoomSnapshot } from '$lib/party/types';
+import { buildRoomSnapshot, type RoomFacts, type Sync } from '$lib/server/realtime/room-snapshot';
+import { diffSnapshots } from '$lib/server/realtime/room-diff';
+
+// ENC-API-002 AC3 (D-01): the deltas the server emits, applied by the real client store to the previous snapshot, give
+// the next snapshot. A seeded random walk over today's room state: songs made, singers coming and going, turns added,
+// moved, sung and removed, the stage changing.
+
+const { PartyStore } = await import('$lib/party/store.svelte');
+type Store = InstanceType<typeof PartyStore>;
+
+function rng(seed: number) {
+	let s = seed >>> 0;
+	return () => {
+		s = (s * 1664525 + 1013904223) >>> 0;
+		return s / 2 ** 32;
+	};
+}
+
+const MEDIA: Media[] = Array.from({ length: 8 }, (_, i) => ({
+	id: `m${i}`,
+	source: 'youtube',
+	sourceRef: `r${i}`,
+	title: `Song ${i}`,
+	artist: `Artist ${i}`,
+	durationSec: 180 + i,
+	stemStatus: 'queued'
+}));
+const SINGERS: PublicSinger[] = ['Ana', 'Ben Ode', 'Cy', 'Dee'].map((n, i) => ({
+	id: `s${i}`,
+	displayName: n,
+	color: '#e5484d',
+	joinedAt: 1_000 + i
+}));
+
+const IDLE: PlaybackState = {
+	currentEntryId: null,
+	positionSec: 0,
+	isPlaying: false,
+	keyShift: 0,
+	background: null,
+	guideLevel: null
+};
+
+interface World {
+	media: Media[];
+	entries: QueueEntry[];
+	here: string[];
+	away: string[];
+	playback: PlaybackState;
+	seq: number;
+}
+
+function step(w: World, r: () => number): void {
+	const pick = <T>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)]!;
+	const queued = w.entries.filter((e) => e.status === 'queued');
+	switch (Math.floor(r() * 7)) {
+		case 0: {
+			const singer = pick(SINGERS).id;
+			if (!w.here.includes(singer)) w.here = [...w.here.filter((s) => s !== singer), singer];
+			w.away = w.away.filter((s) => s !== singer);
+			const id = `e${w.seq++}`;
+			w.entries.push({
+				id,
+				mediaId: pick(w.media).id,
+				singerId: singer,
+				status: 'queued',
+				rotationSeq: w.seq,
+				addedAt: 0
+			});
+			break;
+		}
+		case 1:
+			if (queued.length) w.entries = w.entries.filter((e) => e !== pick(queued));
+			break;
+		case 2:
+			if (queued.length > 1) {
+				const a = pick(queued);
+				const b = pick(queued);
+				[a.rotationSeq, b.rotationSeq] = [b.rotationSeq, a.rotationSeq];
+			}
+			break;
+		case 3: {
+			const m = pick(w.media);
+			w.media = w.media.map((x) => (x.id === m.id ? { ...x, stemStatus: 'ready', instrumentalRef: `i/${x.id}` } : x));
+			break;
+		}
+		case 4: {
+			const cur = w.entries.find((e) => e.id === w.playback.currentEntryId);
+			if (cur) cur.status = 'done';
+			const next = queued.sort((a, b) => a.rotationSeq - b.rotationSeq)[0];
+			if (next) next.status = 'playing';
+			w.playback = { ...w.playback, currentEntryId: next?.id ?? null, isPlaying: !!next, positionSec: 0 };
+			break;
+		}
+		case 5: {
+			const s = pick(SINGERS).id;
+			if (w.here.includes(s)) {
+				w.here = w.here.filter((x) => x !== s);
+				w.away = [...w.away, s];
+			} else w.away = w.away.filter((x) => x !== s);
+			break;
+		}
+		case 6:
+			w.playback = { ...w.playback, isPlaying: !w.playback.isPlaying, positionSec: r() * 100 };
+			break;
+	}
+}
+
+function syncOf(w: World): Sync {
+	const named = new Set(w.entries.filter((e) => e.status !== 'done').map((e) => e.mediaId));
+	return {
+		type: 'queue:sync',
+		rev: w.seq,
+		entries: w.entries.map((e) => ({ ...e })),
+		singers: SINGERS,
+		media: w.media.filter((m) => named.has(m.id)),
+		online: w.here,
+		away: w.away
+	};
+}
+
+const facts = (viewer: string | undefined, now: number): RoomFacts => ({
+	roomId: 'r1',
+	code: 'ABC123',
+	viewer,
+	tvOnline: true,
+	now
+});
+
+/** What the store holds, in the snapshot's own shape and order. The playhead is the TV clock's, not a delta's. */
+function held(s: Store): unknown {
+	const stage = s.now && { ...s.now, positionSec: 0, positionAt: '' };
+	return {
+		room: s.room,
+		me: s.me,
+		people: [...s.people.values()].sort((a, b) => a.singerId.localeCompare(b.singerId)),
+		turns: s.lineOrder.map((id) => s.turns.get(id)),
+		now: stage,
+		songs: [...s.songs.values()].sort((a, b) => a.id.localeCompare(b.id)),
+		cheers: s.cheers,
+		tv: { status: s.tv },
+		recap: s.recap
+	};
+}
+function expected(snap: RoomSnapshot): unknown {
+	return JSON.parse(
+		JSON.stringify({
+			...snap,
+			people: [...snap.people].sort((a, b) => a.singerId.localeCompare(b.singerId)),
+			now: snap.now && { ...snap.now, positionSec: 0, positionAt: '' },
+			songs: [...snap.songs].sort((a, b) => a.id.localeCompare(b.id))
+		})
+	);
+}
+
+describe('applying the deltas to the previous snapshot equals the next snapshot (ENC-API-002 AC3)', () => {
+	for (const viewer of ['s0', undefined])
+		for (const seed of [1, 7, 42, 2024, 99991])
+			test(`seed ${seed}, viewer ${viewer ?? 'a TV'}`, () => {
+				const r = rng(seed);
+				const w: World = {
+					media: MEDIA,
+					entries: [],
+					here: [],
+					away: [],
+					playback: IDLE,
+					seq: 0
+				};
+				let prev = buildRoomSnapshot(syncOf(w), w.playback, facts(viewer, 0));
+				const store = new PartyStore();
+				store.applySnapshot(prev);
+				for (let i = 1; i <= 200; i++) {
+					step(w, r);
+					const next = buildRoomSnapshot(syncOf(w), w.playback, facts(viewer, i * 1000));
+					store.applyDeltas(diffSnapshots(prev, next));
+					expect(JSON.parse(JSON.stringify(held(store)))).toEqual(expected(next));
+					prev = next;
+				}
+			});
+
+	test('a snapshot that did not change gives no deltas', () => {
+		const w = { media: MEDIA, entries: [] as QueueEntry[], here: ['s0'], away: [] };
+		const pb = IDLE;
+		const a = buildRoomSnapshot(syncOf({ ...w, playback: pb, seq: 0 }), pb, facts('s0', 0));
+		const b = buildRoomSnapshot(syncOf({ ...w, playback: pb, seq: 0 }), { ...pb, positionSec: 42 }, facts('s0', 9000));
+		expect(diffSnapshots(a, b)).toEqual([]);
+	});
+});

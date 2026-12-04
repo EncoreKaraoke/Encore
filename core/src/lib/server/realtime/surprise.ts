@@ -50,13 +50,6 @@ export class SurpriseHolds {
 	}
 }
 
-/** Who sees what differs only by whose surprise it is, so this is the key a broadcast can share a frame under. */
-export function viewKey(entries: readonly QueueEntry[], viewer: string | undefined, holds?: Holds): string {
-	if (!viewer) return '';
-	const mine = entries.some((e) => isHiddenSurprise(e) && e.singerId === viewer);
-	return mine || [...(holds?.values() ?? [])].includes(viewer) ? viewer : '';
-}
-
 /** The stand-in for one hidden turn: the song's readiness, with every field that could name it left out. */
 export function surpriseStub(entry: Pick<QueueEntry, 'id'>, media: Media | undefined): Media {
 	const [stems, lyrics] = GATES.map((g) => !!media && g.done(media));
@@ -161,28 +154,6 @@ export function redactFor(
 		}
 		default:
 			return [event];
-	}
-}
-
-/** One room frame to many sockets, each as its viewer may see it, serialised once per distinct view. `pack` turns a
- *  view's events into the frames sent (server.ts wraps them in one D-01 delta, so an empty view still has its rev). */
-export function fanOut(
-	event: ServerEvent,
-	entries: readonly QueueEntry[],
-	mediaById: ReadonlyMap<string, Media>,
-	sockets: Iterable<{ viewer: string | undefined; send: (frame: string) => void }>,
-	holds?: Holds,
-	pack: (events: ServerEvent[]) => string[] = (events) => events.map((f) => JSON.stringify(f))
-): void {
-	const byView = new Map<string, string[]>();
-	for (const s of sockets) {
-		const key = viewKey(entries, s.viewer, holds);
-		let frames = byView.get(key);
-		if (!frames) {
-			frames = pack(redactFor(event, entries, key || undefined, mediaById, holds));
-			byView.set(key, frames);
-		}
-		for (const f of frames) s.send(f);
 	}
 }
 

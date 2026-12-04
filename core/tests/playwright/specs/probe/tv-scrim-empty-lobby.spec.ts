@@ -156,7 +156,7 @@ async function observeServerPlayback(phone: Page): Promise<void> {
 			let events: Ev[];
 			try {
 				const f = JSON.parse(ev.data);
-				events = f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f];
+				events = f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f];
 			} catch {
 				return;
 			}
@@ -169,6 +169,8 @@ async function observeServerPlayback(phone: Page): Promise<void> {
 			ws.onopen = () => resolve();
 			ws.onerror = () => reject(new Error('the phone-side observer socket never opened'));
 		});
+		// A socket hears the room only after its hello is answered (D-01).
+		ws.send(JSON.stringify({ t: 'hello' }));
 		w.__srvWs = ws;
 	});
 }

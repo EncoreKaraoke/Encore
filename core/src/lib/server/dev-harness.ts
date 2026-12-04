@@ -33,21 +33,24 @@ const who = new URLSearchParams(location.search).get('who')||'me';
 document.getElementById('who').textContent = 'Connected as '+who;
 // minimal client-minted ULID
 const ulid=()=>{const E='0123456789ABCDEFGHJKMNPQRSTVWXYZ';let t=Date.now(),s='';for(let i=9;i>=0;i--){s=E[t%32]+s;t=Math.floor(t/32)}for(let i=0;i<16;i++)s+=E[Math.floor(Math.random()*32)];return s};
-let entries=[],rev=0;
+let turns=new Map(),order=[],rev=0;
 const ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/ws?role=phone');
 ws.onopen=()=>ws.send(JSON.stringify({t:'hello'}));
-// The D-01 envelope: a snapshot or delta carries today's events (src/lib/ws/legacy-adapter.ts).
+// The D-01 payload: a RoomSnapshot, then deltas (03 D-01).
 ws.onmessage=ev=>{const f=JSON.parse(ev.data);
- for(const e of f.t==='snapshot'?f.room.legacy:f.t==='delta'?f.d:f.t?[]:[f]){
- if(e.type==='queue:sync'){entries=e.entries;rev=e.rev}
- if(e.type==='queue:patch'){rev=e.patch.rev}}
+ if(f.t==='snapshot'){turns=new Map(f.room.turns.map(t=>[t.id,t]));order=f.room.turns.map(t=>t.id);rev=f.rev}
+ if(f.t==='delta'){rev=f.rev;for(const d of f.d){
+  if(d.type==='turn.upsert')turns.set(d.turn.id,d.turn);
+  if(d.type==='turn.remove')turns.delete(d.id);
+  if(d.type==='line.order')order=d.ids}}
  render()};
 function add(mediaId){const id=ulid();const entry={id,mediaId,singerId:who,status:'queued',rotationSeq:9e15,addedAt:Date.now()};
  // optimistic
- entries=[...entries,entry];render();
+ turns.set(id,{id,songId:mediaId,singer:{singerId:who},place:null});order=[...order,id];render();
  ws.send(JSON.stringify({type:'queue:command',command:{clientOpId:ulid(),op:{op:'add',entry}}}));}
-function render(){document.getElementById('q').innerHTML=entries.map(e=>'<li>#'+e.rotationSeq+' · '+e.mediaId+' <span class=who>('+e.singerId+')</span></li>').join('');
- document.getElementById('raw').textContent='rev='+rev+'  entries='+entries.length;}
+function render(){const rows=order.map(id=>turns.get(id)).filter(Boolean);
+ document.getElementById('q').innerHTML=rows.map(t=>'<li>#'+t.place+' · '+t.songId+' <span class=who>('+t.singer.singerId+')</span></li>').join('');
+ document.getElementById('raw').textContent='rev='+rev+'  turns='+rows.length;}
 // One button per song this box can actually queue. These were three hardcoded ids that server.ts seeded into
 // every catalog on boot; with that seed gone a fixed id would add an entry the hub refuses as unknown media.
 // Built with createElement rather than innerHTML because a title is third-party text, and wired through a

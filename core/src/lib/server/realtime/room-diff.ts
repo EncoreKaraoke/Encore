@@ -1,0 +1,68 @@
+// The deltas that take one `RoomSnapshot` to the next (03 D-01, ENC-API-002). The server emits them from the same
+// broadcast point today's events leave from, and applying them to the previous snapshot gives the next one
+// (tests/unit/server/realtime/room-diff.test.ts). Relative imports only: server.ts reaches this.
+
+import type { Delta, Now, RoomSnapshot } from '../../contract/state';
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+// The playhead moves between broadcasts without one (the TV clock carries it), so it is no reason for a delta.
+const stage = (n: Now | null) => n && { ...n, positionSec: 0, positionAt: '' };
+
+function byId<T>(rows: readonly T[], id: (r: T) => string): Map<string, T> {
+	return new Map(rows.map((r) => [id(r), r]));
+}
+
+/** Rows a reader needs before the rows that name them: songs and people, then turns, then the order and stage. */
+export function diffSnapshots(prev: RoomSnapshot, next: RoomSnapshot): Delta[] {
+	const d: Delta[] = [];
+
+	const songsWere = byId(prev.songs, (s) => s.id);
+	for (const song of next.songs) if (!same(songsWere.get(song.id), song)) d.push({ type: 'song.upsert', song });
+
+	const peopleWere = byId(prev.people, (p) => p.singerId);
+	const peopleNow = byId(next.people, (p) => p.singerId);
+	for (const person of next.people)
+		if (!same(peopleWere.get(person.singerId), person)) d.push({ type: 'person.upsert', person });
+	for (const id of peopleWere.keys()) if (!peopleNow.has(id)) d.push({ type: 'person.remove', id });
+
+	const turnsWere = byId(prev.turns, (t) => t.id);
+	const turnsNow = byId(next.turns, (t) => t.id);
+	for (const turn of next.turns) if (!same(turnsWere.get(turn.id), turn)) d.push({ type: 'turn.upsert', turn });
+	for (const id of turnsWere.keys()) if (!turnsNow.has(id)) d.push({ type: 'turn.remove', id });
+	const order = next.turns.map((t) => t.id);
+	const orderWas = prev.turns.map((t) => t.id);
+	if (!same(orderWas, order)) d.push({ type: 'line.order', ids: order });
+
+	if (!same(stage(prev.now), stage(next.now))) d.push({ type: 'playback', now: next.now });
+	if (!same(prev.cheers, next.cheers)) d.push({ type: 'cheers', ...next.cheers });
+	if (prev.tv.status !== next.tv.status) d.push({ type: 'tv.status', status: next.tv.status });
+	if (!same(prev.recap, next.recap)) d.push({ type: 'recap', recap: next.recap });
+
+	const room = changed(prev.room, next.room);
+	if (room) d.push({ type: 'room.patch', patch: room });
+	const me = changed(prev.me, next.me);
+	if (me) d.push({ type: 'me.patch', patch: me });
+	return d;
+}
+
+/** The top-level fields that differ, or null. The builder keeps one key set, so nothing is ever dropped. */
+function changed<T extends object>(prev: T, next: T): Partial<T> | null {
+	const out: Partial<T> = {};
+	let any = false;
+	for (const k of Object.keys(next) as (keyof T)[])
+		if (!same(prev[k], next[k])) {
+			out[k] = next[k];
+			any = true;
+		}
+	return any ? out : null;
+}
+
+/** A room-wide delta as one viewer reads it: only `Turn.mine` differs between viewers once nothing is hidden. */
+export function deltasFor(d: readonly Delta[], viewer: string | undefined): Delta[] {
+	return d.map((x) => {
+		if (x.type !== 'turn.upsert') return x;
+		const mine = x.turn.singer.singerId === viewer;
+		return x.turn.mine === mine ? x : { ...x, turn: { ...x.turn, mine } };
+	});
+}

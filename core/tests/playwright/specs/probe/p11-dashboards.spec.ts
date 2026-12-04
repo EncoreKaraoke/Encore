@@ -41,7 +41,7 @@ import type { Page } from '@playwright/test';
 import { SETTLE_MS } from '$lib/transport-target';
 // `ws`, not Node's global, for the reason world/presence.ts gives: one WebSocket implementation per suite.
 import { WebSocket } from 'ws';
-import { legacyEvents } from '../../world/frames';
+import { HELLO, legacyEvents } from '../../world/frames';
 
 /** Long enough for a 30s progress lease plus a 3s reaper tick plus a whole retry chain, on top of a core boot. */
 const DRIVE_TIMEOUT_MS = 240_000;
@@ -141,6 +141,8 @@ async function watchStatus(baseURL: string, mediaId: string): Promise<StatusWatc
 		ws.once('open', () => resolve());
 		ws.once('error', (err) => reject(new Error(`media:status socket refused: ${err.message}`)));
 	});
+	// A socket hears the room only after its hello is answered (D-01).
+	ws.send(HELLO);
 	ws.on('message', (raw: Buffer | string) => {
 		try {
 			for (const m of legacyEvents(raw) as { type?: string; mediaId?: string; status?: string; pct?: number }[]) {
@@ -171,6 +173,7 @@ async function watchNowPlaying(baseURL: string): Promise<{ entryIds: string[]; c
 		ws.once('open', () => resolve());
 		ws.once('error', (err) => reject(new Error(`nowplaying socket refused: ${err.message}`)));
 	});
+	ws.send(HELLO);
 	ws.on('message', (raw: Buffer | string) => {
 		try {
 			for (const m of legacyEvents(raw) as { type?: string; current?: { id?: string } | null }[]) {

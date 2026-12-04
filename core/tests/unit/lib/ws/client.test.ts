@@ -1,6 +1,8 @@
 import type { ClientEvent, ServerEvent } from '$lib/contract';
 import type { ClientFrame, ServerFrame } from '$lib/contract/socket';
+import type { RoomSnapshot } from '$lib/contract/state';
 import { QueueStore } from '$lib/stores/queue';
+import type { LegacyFrame } from '$lib/ws/legacy-frame';
 import { WsClient, type MinimalSocket } from '$lib/ws/client';
 import { redial } from '$lib/ws/redial';
 import { WS_OPEN } from '$lib/ws/send';
@@ -9,12 +11,15 @@ import { expect, test } from 'bun:test';
 
 type Sent = ClientEvent | ClientFrame;
 const kind = (m: Sent) => ('t' in m ? m.t : m.type);
-const snapshot = (rev: number, legacy: ServerEvent[] = [], epoch = 'e1'): ServerFrame => ({
+// The old stores read only the frame's `legacy` (DL-BLD-38); the room itself is the new client's.
+const snapshot = (rev: number, legacy: ServerEvent[] = [], epoch = 'e1'): LegacyFrame => ({
 	t: 'snapshot',
 	epoch,
 	rev,
-	room: { legacy }
+	room: {} as RoomSnapshot,
+	legacy
 });
+type Inbound = ServerEvent | ServerFrame | LegacyFrame;
 
 // A controllable fake socket: capture sends, drive open/message/close from the test.
 class FakeSocket implements MinimalSocket {
@@ -39,7 +44,7 @@ class FakeSocket implements MinimalSocket {
 	fireOpen() {
 		this.onopen?.();
 	}
-	deliver(e: ServerEvent | ServerFrame) {
+	deliver(e: Inbound) {
 		this.onmessage?.({ data: JSON.stringify(e) });
 	}
 }
@@ -108,7 +113,7 @@ test('a delta that skips a rev asks for a resync and is not applied', () => {
 	h.sockets[0]!.deliver(snapshot(3, [{ type: 'queue:sync', rev: 3, entries: [] }]));
 	h.sockets[0]!.deliver({ t: 'hb' }); // the hello is answered: from here a gap is a gap
 	const patch: ServerEvent = { type: 'queue:patch', patch: { rev: 4, ops: [] } };
-	h.sockets[0]!.deliver({ t: 'delta', epoch: 'e1', from: 5, rev: 5, d: [patch] });
+	h.sockets[0]!.deliver({ t: 'delta', epoch: 'e1', from: 5, rev: 5, d: [], legacy: [patch] });
 	expect(h.getResyncCalls()).toBe(1);
 	expect(h.getRev()).toBe(3);
 	expect(h.sockets[0]!.sent.at(-1)).toEqual({ t: 'resync' });
@@ -145,6 +150,19 @@ test('contiguous patch (rev+1) IS applied', () => {
 	expect(h.getResyncCalls()).toBe(0);
 });
 
+test('a gapped patch in a coalesced frame waits for the snapshot; the frame’s other events still apply', () => {
+	const h = makeClient();
+	h.client.open();
+	h.sockets[0]!.fireOpen();
+	h.sockets[0]!.deliver(snapshot(3, [{ type: 'queue:sync', rev: 3, entries: [] }]));
+	const gapped: ServerEvent = { type: 'queue:patch', patch: { rev: 9, ops: [] } };
+	const failed: ServerEvent = { type: 'media:status', mediaId: 'm1', status: 'failed', pct: 0 };
+	h.sockets[0]!.deliver({ t: 'delta', epoch: 'e1', from: 4, rev: 5, d: [], legacy: [gapped, gapped, failed] });
+	expect(h.applied.map((e) => e.type)).toEqual(['queue:sync', 'media:status']);
+	expect(h.getRev()).toBe(3);
+	expect(h.sockets[0]!.sent.filter((m) => kind(m) === 'resync')).toHaveLength(1);
+});
+
 test('KILL + RESTORE: reconnects and resyncs to authoritative rev', () => {
 	const h = makeClient({ backoff: [10] });
 	h.client.open();
@@ -163,7 +181,7 @@ test('KILL + RESTORE: reconnects and resyncs to authoritative rev', () => {
 	expect(h.sockets[1]!.sent[0]).toEqual({ t: 'hello' });
 	// The room's own presence edge for this socket can beat the snapshot: a gap then is no reason to resync.
 	const presence: ServerEvent = { type: 'singer:presence', online: ['me'], away: [] };
-	h.sockets[1]!.deliver({ t: 'delta', epoch: 'e1', from: 9, rev: 9, d: [presence] });
+	h.sockets[1]!.deliver({ t: 'delta', epoch: 'e1', from: 9, rev: 9, d: [], legacy: [presence] });
 	expect(h.getResyncCalls()).toBe(0);
 
 	h.sockets[1]!.deliver(snapshot(9, [{ type: 'queue:sync', rev: 9, entries: [] }]));
@@ -375,7 +393,7 @@ class FakeSocket_Liveness implements MinimalSocket {
 	fireOpen() {
 		this.onopen?.();
 	}
-	deliver(e: ServerEvent | ServerFrame) {
+	deliver(e: Inbound) {
 		this.onmessage?.({ data: JSON.stringify(e) });
 	}
 }

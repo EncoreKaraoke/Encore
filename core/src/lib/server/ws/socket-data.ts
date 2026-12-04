@@ -2,7 +2,9 @@
 // server.ts loads this, and `$lib` does not resolve in the runtime image.
 
 import type { ServerWebSocket } from 'bun';
-import type { TvShow } from '../../contract';
+import type { ServerEvent, TvShow } from '../../contract';
+import type { RoomSnapshot } from '../../contract/state';
+import type { createFrameCoalescer } from '../realtime/frame-coalescer';
 import type { SnapshotPacer } from '../realtime/ring';
 
 // SocketData.roomId/singerId resolve at WS upgrade from the session cookie, NEVER a client claim; a
@@ -30,6 +32,10 @@ export type SocketData = {
 	refused?: boolean;
 	/** Paces this socket's snapshots (`hello`, `resync`). */
 	pacer?: SnapshotPacer;
+	/** The room as this socket last had it: each broadcast is sent as the deltas from it. None before its snapshot. */
+	view?: RoomSnapshot;
+	/** This socket's outgoing deltas, at most one frame per window (API-06); today's events ride along. */
+	frames?: ReturnType<typeof createFrameCoalescer<ServerEvent>>;
 };
 
 export type Ws = ServerWebSocket<SocketData>;

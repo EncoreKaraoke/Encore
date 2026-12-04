@@ -32,7 +32,7 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker, startObservingWorker } from '../../world/workers';
 import { startCore, TEST_HOST_KEY } from '../../world/core';
 import { WebSocket } from 'ws';
-import { legacyEvents } from '../../world/frames';
+import { HELLO, legacyEvents } from '../../world/frames';
 import { request as httpRequest } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -130,6 +130,8 @@ async function openPhoneWs(baseURL: string, cookie: string): Promise<PhoneSocket
 		ws.once('open', () => resolve());
 		ws.once('error', (err: Error) => reject(new Error(`phone socket refused: ${err.message}`)));
 	});
+	// A socket hears the room only after its hello is answered (D-01).
+	ws.send(HELLO);
 	return { events, close: () => ws.close() };
 }
 

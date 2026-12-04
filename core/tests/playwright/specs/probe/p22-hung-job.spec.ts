@@ -11,7 +11,7 @@ import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome, openQueue } from '../../world/actors';
 import { WebSocket } from 'ws';
-import { legacyEvents } from '../../world/frames';
+import { HELLO, legacyEvents } from '../../world/frames';
 
 /** 3 attempts × (30s lease + 3s reaper tick), the redispatches between them, and margin for a loaded box. */
 const FAILED_WITHIN_MS = 150_000;
@@ -28,6 +28,8 @@ test('a worker that goes quiet mid-separation leaves a failed song, not an endle
 		ws.once('open', () => resolve());
 		ws.once('error', (err) => reject(err));
 	});
+	// A socket hears the room only after its hello is answered (D-01).
+	ws.send(HELLO);
 	ws.on('message', (raw: Buffer | string) => {
 		for (const m of legacyEvents(raw) as { type?: string; status?: string }[])
 			if (m.type === 'media:status') statuses.push(String(m.status));
