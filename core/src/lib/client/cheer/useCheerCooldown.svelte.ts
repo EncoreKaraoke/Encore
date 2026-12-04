@@ -32,6 +32,10 @@ export class CheerCooldown {
 	}
 }
 
+/** G-27 §4: one counter per page, so taps on the pill's Clap and the card's reactions count together. Its rest
+ *  timer ends on its own in 2 s, so no caller stops it: one leaving the page must not end another's rest. */
+const page = new CheerCooldown();
+
 export function useCheerCooldown(): CheerCooldown {
-	return new CheerCooldown();
+	return page;
 }

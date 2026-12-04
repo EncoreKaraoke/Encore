@@ -82,6 +82,8 @@
 					newDot: !!dot && !seen.has(dot.key),
 					...(dot ? { newReason: dot.reason } : {}),
 					hint: 'none',
+					// G-27 §11: the room turned reactions off, so there's no Clap to show.
+					reactions: party.room?.settings.tvOnScreen.cheers !== false,
 					elapsedSec: elapsedOf(party.now, nowMs),
 					onopen: () => openDrawer(opensAt(me, !!party.me?.isHost)),
 					// D-06: one Clap op; the cooldown and "Nice!" are the button's, the count the server's.

@@ -9,20 +9,26 @@
 		resting: boolean;
 		sent?: boolean;
 		pulse?: boolean;
+		/** Offline (G-27 §5): shown, not pressable. Resting is `aria-disabled` instead, so keyboard focus stays. */
+		disabled?: boolean;
 		onclick: () => void;
 	}
 
-	let { name, resting, sent = false, pulse = false, onclick }: CheerButtonProps = $props();
+	let { name, resting, sent = false, pulse = false, disabled = false, onclick }: CheerButtonProps = $props();
 </script>
 
 <button
 	type="button"
+	disabled={disabled}
+	aria-disabled={resting || undefined}
 	class="rx clap"
 	data-rx="clap"
 	data-sent={sent || undefined}
 	data-pulse={pulse || undefined}
 	aria-label={resting ? t.cheer.niceAria : t.cheer.clapFor(name)}
-	onclick={onclick}
+	onclick={() => {
+		if (!resting) onclick();
+	}}
 >
 	<Clap aria-hidden="true" />
 	<span>{resting ? t.cheer.nice : t.cheer.clap}</span>
@@ -53,6 +59,12 @@
 		height: var(--enc-size-icon-sm);
 		flex: none;
 		color: var(--enc-color-accent-cheer);
+	}
+	/* Resting or offline: the border goes dashed (G-27 §5). */
+	.rx:disabled,
+	.rx[aria-disabled='true'] {
+		border-style: dashed;
+		cursor: default;
 	}
 	.rx span {
 		white-space: nowrap;

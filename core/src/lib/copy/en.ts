@@ -449,8 +449,9 @@ export const en = {
 		nice: 'Nice!',
 		niceSr: 'Nice! Give it a second, then cheer again.',
 		niceAria: 'Nice! Clap again in a moment',
-		ripple: (count: number, names: string) => `${people(count)} cheered · ${names} just now`,
-		none: 'Cheers show here as they come in',
+		// With no names to give (they lag the count), just the count: never "cheered ·  just now".
+		ripple: (count: number, names: string) =>
+			names ? `${people(count)} cheered · ${names} just now` : `${people(count)} cheered`,
 		names: (a: string, b?: string, more?: number) => (more ? `${a}, ${b} and ${more} more` : b ? `${a} and ${b}` : a)
 	},
 

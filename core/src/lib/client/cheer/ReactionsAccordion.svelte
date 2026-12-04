@@ -20,12 +20,21 @@
 		open: boolean;
 		roomReaction: Reaction | null;
 		disabled: boolean;
+		/** Offline (G-27 §5): the buttons stay, disabled; the card says why. */
+		off?: boolean;
 		/** The singer's first name, for the buttons' names. */
 		name: string;
 		onreact: (r: Reaction) => void;
 	}
 
-	let { open = $bindable(false), roomReaction, disabled, name, onreact }: ReactionsAccordionProps = $props();
+	let {
+		open = $bindable(false),
+		roomReaction,
+		disabled,
+		off = false,
+		name,
+		onreact
+	}: ReactionsAccordionProps = $props();
 
 	const MORE: { id: Exclude<Reaction, 'clap'>; label: string; icon: Component }[] = [
 		{ id: 'love', label: t.cheer.love, icon: Heart },
@@ -69,7 +78,6 @@
 	});
 
 	onDestroy(() => {
-		cooldown.stop();
 		for (const id of timers) clearTimeout(id);
 	});
 
@@ -77,12 +85,13 @@
 </script>
 
 {#if !disabled}
-	<div class="rxrow" role="group" aria-label={t.cheer.groupAria(name)}>
+	<div class="rxrow" role="group" aria-label={t.cheer.groupAria(name)} data-region="reactions">
 		<CheerButton
 			name={name}
 			resting={cooldown.resting}
 			sent={sent === 'clap'}
 			pulse={pulse === 'clap'}
+			disabled={off}
 			onclick={() => react('clap')}
 		/>
 		<button
@@ -105,6 +114,8 @@
 						data-sent={sent === m.id || undefined}
 						data-pulse={pulse === m.id || undefined}
 						aria-label={t.cheer.forAria(m.label, name)}
+						disabled={off}
+						aria-disabled={cooldown.resting || undefined}
 						onclick={() => react(m.id)}
 					>
 						<m.icon aria-hidden="true" />
@@ -182,6 +193,11 @@
 	}
 	.rx span {
 		white-space: nowrap;
+	}
+	.rx:disabled,
+	.rx[aria-disabled='true'] {
+		border-style: dashed;
+		cursor: default;
 	}
 	/* Sent and the room pulse animate only a pseudo-element's opacity (DS-24), never box-shadow. */
 	.rx::before,

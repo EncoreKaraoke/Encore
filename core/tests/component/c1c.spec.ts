@@ -92,7 +92,9 @@ test('C1c while you sing: no reactions, the ripple counts people, and Skip is En
 		await expect(s.getByRole('group', { name: /^Reactions for/ })).toHaveCount(0);
 		await expect(s.getByRole('button', { name: en.room.playback.endSong })).toBeVisible();
 	}
-	await expect(state(page, 'mine-quiet')).toContainText(en.cheer.none);
+	// No cheers yet: no ripple at all (the owner's less-text rule), only its empty live region.
+	await expect(state(page, 'mine-quiet').locator('.rip')).toHaveCount(0);
+	await expect(state(page, 'mine-quiet')).not.toContainText('cheered');
 	await expect(state(page, 'mine-cheered')).toContainText(en.cheer.ripple(4, en.cheer.names('Jo', 'Priya')));
 });
 

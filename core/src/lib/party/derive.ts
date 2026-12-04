@@ -6,6 +6,7 @@ import type {
 	Now,
 	PersonId,
 	PersonRef,
+	ReactionBurst,
 	RecapTotals,
 	Song,
 	SongId,
@@ -187,4 +188,28 @@ export function myStatusOf(
 	}
 	for (const t of p.turns.values()) if (t.mine && t.out) return { kind: 'out' };
 	return { kind: 'browsing' };
+}
+
+/** How far back the room's reaction looks (G-27 §4). */
+export const ROOM_REACTION_MS = 10_000;
+
+/**
+ * The room's reaction (G-27 §4, 03 D-06): the most frequent kind in the cheer bursts of the last 10 s, so the phone
+ * can pulse it. The server sends no such field. A tie goes to the kind heard most recently; none in the window is null.
+ */
+export function roomReactionOf(
+	recent: readonly Pick<ReactionBurst, 'kind' | 'at'>[],
+	nowMs: number
+): ReactionBurst['kind'] | null {
+	const count = new Map<ReactionBurst['kind'], { n: number; last: number }>();
+	for (const b of recent) {
+		const at = Date.parse(b.at);
+		if (!(nowMs - at <= ROOM_REACTION_MS && at <= nowMs)) continue;
+		const c = count.get(b.kind) ?? { n: 0, last: 0 };
+		count.set(b.kind, { n: c.n + 1, last: Math.max(c.last, at) });
+	}
+	let best: ReactionBurst['kind'] | null = null;
+	let top = { n: 0, last: 0 };
+	for (const [kind, c] of count) if (c.n > top.n || (c.n === top.n && c.last > top.last)) [best, top] = [kind, c];
+	return best;
 }
