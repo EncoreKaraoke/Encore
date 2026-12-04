@@ -12,10 +12,16 @@ import { memberState, shouldStartClock, shouldClearClock, type MemberFacts, type
 export const AWAY_AFTER_MS =
 	Number(process.env.ENCORE_AWAY_AFTER_MS) > 0 ? Number(process.env.ENCORE_AWAY_AFTER_MS) : 60_000;
 
+/** D-20: an open socket that sends nothing this long reads away too (a locked phone's socket can stay open). Not
+ *  shortened by `ENCORE_AWAY_AFTER_MS`: phones beat every 15 s, so a shorter quiet limit would flap. */
+export const QUIET_AFTER_MS = 60_000;
+
 /** One singer's socket count plus the timestamps `memberState` derives membership from. */
 interface SingerPresence {
 	sockets: number;
 	awaySince?: number;
+	/** The last frame any of their sockets sent. */
+	lastBeat?: number;
 	clockStartedAt?: number;
 	/** The session was ended on the server: nobody can come back as them, so the name is held only by a turn. */
 	ended?: boolean;
@@ -43,14 +49,32 @@ export class PresenceTracker {
 	}
 
 	/** @returns true when this made them newly here, i.e. worth broadcasting. */
-	connect(singerId: string): boolean {
+	connect(singerId: string, now?: number): boolean {
 		const r = this.#get(singerId);
 		const was = r.sockets;
+		// A new tab beside a quiet one brings them back too.
+		const wasQuiet = now !== undefined && this.#quiet(r, now, QUIET_AFTER_MS);
 		r.sockets = was + 1;
 		// CANCELS the clock rather than pausing it: a stale start would expire them early on the next drop.
 		r.awaySince = undefined;
 		r.clockStartedAt = undefined;
-		return was === 0;
+		if (now !== undefined) r.lastBeat = now;
+		return was === 0 || wasQuiet;
+	}
+
+	/** Any frame from one of their sockets. @returns true when it ends a quiet spell, i.e. worth re-evaluating. */
+	beat(singerId: string, now: number, quietAfterMs = QUIET_AFTER_MS): boolean {
+		const r = this.#rec.get(singerId);
+		if (r?.lastBeat === undefined) return false;
+		const wasQuiet = this.#quiet(r, now, quietAfterMs);
+		r.lastBeat = now;
+		if (wasQuiet) r.clockStartedAt = undefined;
+		return wasQuiet;
+	}
+
+	/** `lastBeat` is only set while a socket is open, so a closed phone is never "quiet", just away. */
+	#quiet(r: SingerPresence, now: number, quietAfterMs: number): boolean {
+		return r.lastBeat !== undefined && now - r.lastBeat >= quietAfterMs;
 	}
 
 	/** @returns true when this took them from here to away. */
@@ -60,6 +84,7 @@ export class PresenceTracker {
 		r.sockets -= 1;
 		if (r.sockets > 0) return false;
 		r.awaySince = now;
+		r.lastBeat = undefined;
 		// NOT started here: it starts on the first sweep finding them with no pending songs.
 		return true;
 	}
@@ -69,10 +94,12 @@ export class PresenceTracker {
 		return [...this.#rec.entries()].filter(([, r]) => r.sockets > 0).map(([id]) => id);
 	}
 
-	/** When their last socket closed, while they have none. */
-	awaySinceOf(singerId: string): number | undefined {
+	/** When their last socket closed, while they have none; or, with `now`, their last beat while they are quiet. */
+	awaySinceOf(singerId: string, now?: number, quietAfterMs = QUIET_AFTER_MS): number | undefined {
 		const r = this.#rec.get(singerId);
-		return r && r.sockets === 0 ? r.awaySince : undefined;
+		if (!r) return undefined;
+		if (r.sockets === 0) return r.awaySince;
+		return now !== undefined && this.#quiet(r, now, quietAfterMs) ? r.lastBeat : undefined;
 	}
 
 	/** Exposed for the ref-count assertions in tests. */
@@ -94,6 +121,7 @@ export class PresenceTracker {
 		if (!r) return;
 		r.sockets = 0;
 		r.awaySince ??= now;
+		r.lastBeat = undefined;
 		r.ended = true;
 	}
 
@@ -110,14 +138,21 @@ export class PresenceTracker {
 		graceMs: number;
 		hasPendingSongs: (singerId: string) => boolean;
 		awayAfterMs?: number;
+		quietAfterMs?: number;
 	}): MembershipSnapshot {
-		const { now, graceMs, hasPendingSongs, awayAfterMs = AWAY_AFTER_MS } = opts;
+		const { now, graceMs, hasPendingSongs, awayAfterMs = AWAY_AFTER_MS, quietAfterMs = QUIET_AFTER_MS } = opts;
 		const here: string[] = [];
 		const away: string[] = [];
 		const gone: string[] = [];
 
 		for (const [id, r] of [...this.#rec]) {
-			const facts: MemberFacts = { ...r, hasPendingSongs: hasPendingSongs(id) };
+			// A quiet socket counts as none, away since its last beat; the grace clock runs from there as after a close.
+			const quiet = this.#quiet(r, now, quietAfterMs);
+			const facts: MemberFacts = {
+				...r,
+				...(quiet && { sockets: 0, awaySince: r.lastBeat }),
+				hasPendingSongs: hasPendingSongs(id)
+			};
 			if (r.ended && !facts.hasPendingSongs) {
 				gone.push(id);
 				this.#rec.delete(id);
@@ -140,6 +175,12 @@ export class PresenceTracker {
 					else away.push(id);
 					break;
 				case 'gone':
+					// An open socket keeps the record, so its next beat can bring them back; the close that follows
+					// finds the clock already run out and lets them go on the next sweep.
+					if (quiet) {
+						away.push(id);
+						break;
+					}
 					gone.push(id);
 					this.#rec.delete(id);
 					break;

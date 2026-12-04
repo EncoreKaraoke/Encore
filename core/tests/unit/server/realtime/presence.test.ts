@@ -30,6 +30,37 @@ it('D-20: a dropped phone stays here for 60 s, then reads away with its drop tim
 	expect(p.awaySinceOf('s1')).toBeUndefined();
 });
 
+it('D-20: an open socket quiet for 60 s reads away since its last beat, and its next frame brings them back', () => {
+	const p = new PresenceTracker();
+	const at = (now: number) => p.evaluate({ now, graceMs: GRACE, hasPendingSongs: noSongs, quietAfterMs: 60_000 });
+	p.connect('s1', NOW);
+	expect(p.beat('s1', NOW + 15_000)).toBe(false);
+	expect(at(NOW + 74_999)).toEqual({ here: ['s1'], away: [], gone: [] });
+	expect(at(NOW + 75_000)).toEqual({ here: [], away: ['s1'], gone: [] });
+	expect(p.awaySinceOf('s1', NOW + 75_000)).toBe(NOW + 15_000);
+	expect(p.beat('s1', NOW + 80_000)).toBe(true);
+	expect(at(NOW + 80_000)).toEqual({ here: ['s1'], away: [], gone: [] });
+	expect(p.awaySinceOf('s1', NOW + 80_000)).toBeUndefined();
+});
+
+it('D-20: a quiet phone past the grace stays away while its socket is open, and goes once it closes', () => {
+	const p = new PresenceTracker();
+	const graceMs = 5 * 60_000;
+	const at = (now: number) => p.evaluate({ now, graceMs, hasPendingSongs: noSongs, quietAfterMs: 60_000 });
+	p.connect('s1', NOW);
+	at(NOW + 60_000); // quiet: the grace clock starts
+	expect(at(NOW + 60_000 + graceMs)).toEqual({ here: [], away: ['s1'], gone: [] });
+	p.disconnect('s1', NOW + 60_000 + graceMs);
+	expect(at(NOW + 60_001 + graceMs).gone).toEqual(['s1']);
+});
+
+it('D-20: a new tab beside a quiet one reports them back', () => {
+	const p = new PresenceTracker();
+	p.connect('s1', NOW);
+	expect(p.connect('s1', NOW + 60_000)).toBe(true);
+	expect(p.connect('s1', NOW + 61_000)).toBe(false);
+});
+
 it('PresenceTracker sockets: a singer becomes here on their first socket and away on their last', () => {
 	const p = new PresenceTracker();
 	expect(p.online()).toEqual([]);
@@ -282,8 +313,10 @@ it('membership: the discredited socket-count predicate stays deleted — exposes
 	// Add a name here ONLY after deciding it belongs on the presence surface: a `sockets > 0` membership
 	// boolean under any name (isHere, present, active, …) reds this by construction.
 	// `awaySinceOf` is a timestamp for Person.awaySince (D-20), not a membership answer.
+	// `beat` records a frame and reports a change, like `connect`.
 	const ALLOWED = [
 		'awaySinceOf',
+		'beat',
 		'connect',
 		'disconnect',
 		'endSession',
@@ -319,7 +352,8 @@ it('membership: the discredited socket-count predicate stays deleted — only th
 	// instead: only connect/disconnect/forget legitimately hand back a boolean ("did this change" / "was it
 	// there"). Any new boolean returner reds this regardless of body spelling or modifier. evaluate's
 	// `=> boolean` sits inside its PARAMETER object and `[^)]*` stops at the first `)`, so it never matches.
-	const BOOL_RETURNERS = ['connect', 'disconnect', 'forget'];
+	// `beat` reports "this ended a quiet spell" (D-20), a change like connect's.
+	const BOOL_RETURNERS = ['beat', 'connect', 'disconnect', 'forget'];
 	const boolReturners = [
 		...classBody.matchAll(/\n\t(?:[a-z]+\s+)*([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*:\s*(?:Promise<\s*)?boolean/g)
 	]

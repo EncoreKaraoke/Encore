@@ -74,9 +74,26 @@ export class RoomFullError extends Error {
 
 /** Most phones in one party: `ENCORE_MAX_PHONES` when set, else the admin's setting. 0 = no cap (D-18, R7). */
 export function phoneCap(app: EncoreApp): number {
+	return maxPhonesFromEnv() ?? app.settings.getGlobal().maxPhones;
+}
+
+/** `ENCORE_MAX_PHONES` when it holds a whole number; the admin's setting is then read-only (R7). */
+export function maxPhonesFromEnv(): number | null {
 	const env = process.env.ENCORE_MAX_PHONES?.trim();
-	if (env && /^\d+$/.test(env)) return Number(env);
-	return app.settings.getGlobal().maxPhones;
+	return env && /^\d+$/.test(env) ? Number(env) : null;
+}
+
+/**
+ * Whether a join would be refused, for `POST /api/join` and the preview alike (D-18). Everyone not gone holds a spot;
+ * a kept person coming back to a seat they still hold is never refused.
+ */
+export function roomFull(app: EncoreApp, roomId: string, personId?: string): { full: boolean; cap: number } {
+	const cap = phoneCap(app);
+	if (cap === 0) return { full: false, cap };
+	const { here, away } = roomMembership(app, roomId);
+	const held = new Set([...here, ...away].map((s) => s.id));
+	const holdsSeat = !!personId && app.singers.byPerson(personId).some((s) => s.roomId === roomId && held.has(s.id));
+	return { full: !holdsSeat && held.size >= cap, cap };
 }
 
 /** Case- and whitespace-insensitive, because "dana" and "Dana " are the same person to everyone else. */
@@ -211,15 +228,8 @@ export function doJoin(app: EncoreApp, input: JoinInput): JoinResult {
 
 	const name = (input.displayName ?? '').trim();
 	if (!name) throw new Error('display name required');
-	// Everyone not gone holds a spot; a kept person coming back to a seat they hold is never refused (D-18).
-	const cap = phoneCap(app);
-	if (cap > 0) {
-		const { here, away } = roomMembership(app, room.id);
-		const held = new Set([...here, ...away].map((s) => s.id));
-		const holdsSeat =
-			!!input.personId && app.singers.byPerson(input.personId).some((s) => s.roomId === room.id && held.has(s.id));
-		if (!holdsSeat && held.size >= cap) throw new RoomFullError(cap);
-	}
+	const { full, cap } = roomFull(app, room.id, input.personId);
+	if (full) throw new RoomFullError(cap);
 	// On the current token every earlier night ends, a copied singer cookie's included. A grace retry only replaces
 	// its own night that never got going (no socket, no turn), so a stale copy cannot sign the owner out.
 	if (input.personId && input.rotating) {

@@ -5,6 +5,7 @@ import { json, type Cookies } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { adminError, requireAdmin } from '$lib/server/host-gate';
 import { requireJsonType } from '$lib/server/http/json-body';
+import { maxPhonesFromEnv } from '$lib/server/singers/join';
 import type { GlobalSettings } from '$lib/contract';
 import { GLOBAL_SETTINGS_GROUPS, type GlobalSettingsGroup } from '$lib/settings-groups';
 
@@ -25,6 +26,9 @@ export async function putGlobalGroup(
 	const allowed: readonly string[] = GLOBAL_SETTINGS_GROUPS[group];
 	const stray = Object.keys(body).filter((field) => !allowed.includes(field));
 	if (stray.length) return adminError(400, `not a ${group} setting: ${stray.join(', ')}`);
+	// R7: the box's own setting wins, so the admin's row is read-only while it is set.
+	if ('maxPhones' in body && maxPhonesFromEnv() !== null)
+		return adminError(403, "The box's settings set the party size.", { env: 'ENCORE_MAX_PHONES' });
 
 	const app = getApp();
 	// setGlobal re-normalizes over current values, so a partial body is a valid patch and an invalid engine/model

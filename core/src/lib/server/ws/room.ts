@@ -19,6 +19,7 @@ import { deltasFor, diffSnapshots } from '../realtime/room-diff';
 import { buildRoomSnapshot, type Sync } from '../realtime/room-snapshot';
 import { broadcastTopicFor, subscribeTopicFor, tvTopicFor } from '../realtime/room-scope';
 import { SingerSockets } from '../realtime/singer-sockets';
+import { phoneCap } from '../singers/join';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { typedOrigin } from '../public-origin';
 import { buildTvSnapshot, stageMediaOf } from '../tv/tv-snapshot';
@@ -72,7 +73,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			tvOnline: tv.connected(),
 			now: app.now(),
 			cheers: cheersNow(),
-			awaySince: (id) => app.presence.awaySinceOf(id)
+			awaySince: (id) => app.presence.awaySinceOf(id, app.now()),
+			// shortcut: a turn's row is written just after its handoff frame, so the count shows on the next broadcast.
+			sungTonight: (id) => app.nights.finishedBy(id, () => app.singers.byId(id)?.personId ?? null),
+			cap: phoneCap(app)
 		});
 	}
 
@@ -270,13 +274,15 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 		/** After the role's own open: announce only on the 0→1 transition, so a second tab does not spam the roster. */
 		present(ws: Ws): void {
-			if (ws.data.singerId && app.presence.connect(ws.data.singerId)) refreshMembership();
+			if (ws.data.singerId && app.presence.connect(ws.data.singerId, app.now())) refreshMembership();
 		},
 
 		depsFor: (ws: Ws) => depsOf(ws),
 
 		/** The D-01 envelope (`t`), guarded before any field is read (API-02). False for a frame that is not one. */
 		envelope(ws: Ws, decoded: unknown, deps: HubDeps): boolean {
+			// Any frame is a beat (D-20): a phone quiet for 60 s on an open socket read away, and this brings it back.
+			if (ws.data.singerId && app.presence.beat(ws.data.singerId, app.now())) refreshMembership();
 			if (decoded === null || typeof decoded !== 'object' || !('t' in decoded)) return false;
 			const parsed = parseClientFrame(decoded);
 			if (!parsed.ok) {

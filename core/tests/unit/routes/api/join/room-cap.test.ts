@@ -9,7 +9,8 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
-import { doJoin, phoneCap, RoomFullError } from '$lib/server/singers/join';
+import { GET as previewGET } from '$routes/api/room-preview/+server';
+import { doJoin, phoneCap, RoomFullError, roomFull } from '$lib/server/singers/join';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -122,4 +123,25 @@ test('D-18: the setting defaults to 20 and holds 0 or 4..40', () => {
 		app.settings.setGlobal({ maxPhones: asked });
 		expect(app.settings.getGlobal().maxPhones, String(asked)).toBe(kept);
 	}
+});
+
+test('D-18, D-33: the room preview says full and the cap, as a join would answer this phone', async () => {
+	delete process.env.ENCORE_MAX_PHONES;
+	const app = installApp(4);
+	const code = app.rooms.byId(app.activeRoomId)!.code;
+	const preview = async () => {
+		const url = new URL(`http://x/api/room-preview?code=${code}`);
+		const cookies = { get: () => undefined };
+		return (await previewGET({ url, cookies, request: new Request(url) } as never)).json();
+	};
+	const { person } = app.people.create('Jo', 1, T0);
+	doJoin(app as never, { displayName: 'Jo', personId: person.id });
+	for (const name of ['Ana', 'Ben']) doJoin(app as never, { displayName: name });
+	expect(await preview()).toMatchObject({ full: false, cap: 4 });
+	doJoin(app as never, { displayName: 'Cy' });
+	expect(await preview()).toMatchObject({ full: true, cap: 4 });
+	// Jo still holds a seat, so Jo's phone is not shown the full room.
+	expect(roomFull(app as never, app.activeRoomId, person.id)).toEqual({ full: false, cap: 4 });
+	process.env.ENCORE_MAX_PHONES = '0';
+	expect(await preview()).toMatchObject({ full: false, cap: 0 });
 });

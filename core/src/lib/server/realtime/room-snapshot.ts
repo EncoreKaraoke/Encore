@@ -34,6 +34,10 @@ export interface RoomFacts {
 	cheers: Cheers;
 	/** When an away person's last socket closed (D-20); undefined while they hold one. */
 	awaySince?: (singerId: string) => number | undefined;
+	/** Songs this singer finished tonight (D-20); 0 when not given. */
+	sungTonight?: (singerId: string) => number;
+	/** Most phones in the party, 0 = no cap (D-18); 20, the default, when not given. */
+	cap?: number;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -99,8 +103,7 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		settings: settingsOf(sync.settings),
 		// shortcut: the opt-in host is D-02 (ENC-API-010).
 		host: null,
-		// shortcut: the room cap is D-18 (ENC-API-056).
-		cap: 20,
+		cap: facts.cap ?? 20,
 		boxWarnings: [],
 		checks: [],
 		featuredCrateId: null,
@@ -130,7 +133,13 @@ function meOf(sync: Sync, viewer: string | undefined): MeView {
 	};
 }
 
-function personOf(s: NonNullable<Sync['singers']>[number], here: boolean, away: boolean, awayAt?: number): Person {
+function personOf(
+	s: NonNullable<Sync['singers']>[number],
+	here: boolean,
+	away: boolean,
+	awayAt: number | undefined,
+	sungTonight: number
+): Person {
 	return {
 		...(away && awayAt !== undefined && { awaySince: iso(awayAt) }),
 		singerId: s.id,
@@ -141,7 +150,7 @@ function personOf(s: NonNullable<Sync['singers']>[number], here: boolean, away: 
 		away,
 		isHost: false,
 		joinedAt: iso(s.joinedAt),
-		sungTonight: 0
+		sungTonight
 	};
 }
 
@@ -198,7 +207,7 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 	const away = new Set(sync.away ?? []);
 	const people = (sync.singers ?? [])
 		.filter((s) => here.has(s.id) || away.has(s.id))
-		.map((s) => personOf(s, here.has(s.id), away.has(s.id), facts.awaySince?.(s.id)));
+		.map((s) => personOf(s, here.has(s.id), away.has(s.id), facts.awaySince?.(s.id), facts.sungTonight?.(s.id) ?? 0));
 	// Every song a turn or the stage names, and only those (03 D-01).
 	const named = new Set([...turns.map((t) => t.songId), ...(now ? [now.songId] : [])]);
 	const tv: TvStatus = facts.tvOnline ? 'ok' : 'none';
