@@ -321,6 +321,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		holdTimer.unref?.();
 	}
 	app.tvHold = (card) => holds.ask(card);
+	app.tvHoldsClear = () => holds.clear();
 
 	/** `fixture`: a D-32 fixture room's own TV facts, which stand in for the box's (its code rotation, its start-up). */
 	function tvSnapshotOf(ws: Ws, room: RoomSnapshot, fixture?: FixtureTvFacts): TvSnapshot {

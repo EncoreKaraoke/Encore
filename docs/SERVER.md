@@ -763,9 +763,9 @@ queue and playback state was actually lost.
 - **The between-songs cards (D-21, #2672).** `tv/holds.ts` holds the scene for `phase` (T-09) when the night's phase
   switches, `featured` (T-10) when a crate becomes featured by hand or by its phase starting, and `so-far` (T-11) on
   `POST /api/room/night/show`, each for its `TvTimings` length. One shows at a time in the order asked, never over a
-  song (one asked mid-song starts when the stage clears); a new phase change replaces a phase card; a featured card
-  ends with its crate. The hub sets one timer for the card's end, whose broadcast returns the TV to the lobby or the
-  next card.
+  song (one asked mid-song starts when the stage clears); a new phase change replaces a phase card and goes ahead of
+  every waiting card; a featured card ends with its crate; the night's close clears them all. The hub sets one timer
+  for the card's end, whose broadcast returns the TV to the lobby or the next card.
 - **The TV feed additions (D-47).** The snapshot also carries:
   - `screen`, the whole `TvScreenState`: name, `limit` (`ENCORE_MAX_SCREENS`, default 4, 0 = no cap) and
     `audioBlocked`. It goes out whole as `tv.status` whenever it moves; a TV never merges a half state.

@@ -59,6 +59,29 @@ describe('TvHolds', () => {
 		expect(h.at(T + 1, true)).toBeNull();
 	});
 
+	test('a second phase change while cards wait goes ahead of them, replacing the first (the #2677 review)', () => {
+		const h = new TvHolds(TV_TIMINGS);
+		h.ask(phaseAsk('warmup', 'peak'));
+		h.ask({ kind: 'featured' });
+		// Mid-song, so nothing shows yet.
+		expect(h.at(T, false)).toBeNull();
+		h.ask(phaseAsk('peak', 'late'));
+		expect(h.at(T + 1, true)).toMatchObject({ kind: 'phase', from: 'peak', to: 'late' });
+		expect(h.at(T + 1 + phaseMs, true)?.kind).toBe('featured');
+		expect(h.at(T + 1 + phaseMs + featuredMs, true)).toBeNull();
+	});
+
+	test('the night closing clears the card on show and every waiting one', () => {
+		const h = new TvHolds(TV_TIMINGS);
+		h.ask(phaseAsk('peak', 'late'));
+		h.ask({ kind: 'so-far' });
+		expect(h.at(T, true)?.kind).toBe('phase');
+		h.clear();
+		expect(h.at(T + 1, true)).toBeNull();
+		expect(h.at(T + phaseMs + 1, true)).toBeNull();
+		expect(h.endsAt()).toBeNull();
+	});
+
 	test("the card is the server's scene between songs in a started room", () => {
 		const h = new TvHolds(TV_TIMINGS);
 		h.ask(phaseAsk('warmup', 'peak'));

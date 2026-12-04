@@ -278,9 +278,13 @@ test('Start inside End the night’s window is 410 room_ended; the close clears 
 	await ok(await start(event(ana.cookies, 'POST', '/api/room/start')));
 	await ok(await end(event(ana.cookies, 'POST', ending)));
 	expect(await refusal(await start(event(ana.cookies, 'POST', '/api/room/start')))).toEqual([410, 'room_ended']);
+	let cleared = 0;
+	(app as { tvHoldsClear?: () => void }).tvHoldsClear = () => void cleared++;
 	clock.now = T0 + END_UNDO_MS;
 	settleNightEnd(app as never);
 	expect(app.rooms.startedAt(room.id)).toBeNull();
+	// The TV's waiting cards go with the night (the #2677 review).
+	expect(cleared).toBe(1);
 });
 
 function sang(app: App, roomId: string, singerId: string, entryId: string, at: number) {

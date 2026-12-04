@@ -240,5 +240,7 @@ function closeNight(app: EncoreApp, at: number): void {
 	app.nights.close(app.activeRoomId, at, by.singerId ? by : null);
 	app.rooms.clearStarted(app.activeRoomId);
 	rotateRoomCode(app, app.activeRoomId);
+	// A TV card still waiting from this night never shows in the next party's lobby (#2677).
+	app.tvHoldsClear?.();
 	app.roomChanged?.();
 }
