@@ -1,0 +1,5 @@
+<script>
+	import Index from '$lib/gallery/enc/Index.svelte';
+</script>
+
+<Index />

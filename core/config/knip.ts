@@ -23,6 +23,9 @@ const config: KnipConfig = {
 		'src/routes/**/+server.ts',
 		// The dev-only /components stories, mounted by `+page.devsvelte` routes knip does not parse (#1143).
 		'src/lib/gallery/*.svelte',
+		// The /components/enc gallery (DS-25) and the section files it finds with `import.meta.glob`.
+		'src/lib/gallery/enc/*.svelte',
+		'src/lib/**/*.gallery.svelte',
 		'tests/**/*.test.ts',
 		// Playwright discovers specs by its own `testDir`, so nothing imports them either. `world/**` IS imported
 		// by the specs, so the graph covers it from here. `playwright.config.ts` is auto-detected by knip's

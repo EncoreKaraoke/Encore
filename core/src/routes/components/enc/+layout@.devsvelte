@@ -1,0 +1,16 @@
+<!-- The A-03 gallery (DS-25). `@` resets to the root layout, so the old /components shell and screens.css stay out. -->
+<script lang="ts">
+	import '../../../app.css';
+
+	let { children } = $props();
+</script>
+
+<div data-ui="enc" class="enc-gallery">
+	{@render children()}
+</div>
+
+<style>
+	.enc-gallery {
+		min-height: 100dvh;
+	}
+</style>
