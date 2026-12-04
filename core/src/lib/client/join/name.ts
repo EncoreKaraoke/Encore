@@ -28,5 +28,12 @@ export function clashOf(typed: string, names: readonly string[]): string | null 
  *  device no longer proves the person (401), or someone else took the name tonight (409, the clash plate asks). */
 export const returnFallsToName = (code: string | undefined): boolean => code === 'not_joined' || code === 'duplicate';
 
+/** "That's me" joined as `me` (the server's answer, from this phone's cookies): its name when that isn't the one on
+ *  the plate, so the toast can say who you're in as; null when they match (case and spaces aside) or nothing came. */
+export function joinedAs(me: string | undefined, plate: string | null): string | null {
+	if (!me || (plate && key(me) === key(plate))) return null;
+	return me;
+}
+
 /** "I'm someone else": the name plus " B", cut so it still fits the field (app.js:2202, `maxlength` 16). */
 export const someoneElse = (name: string): string => `${name.trim().slice(0, NAME_MAX - 2)} B`;

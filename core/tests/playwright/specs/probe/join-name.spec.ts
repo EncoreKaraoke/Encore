@@ -68,6 +68,26 @@ test.describe('previewed', () => {
 		await page.context().close();
 	});
 
+	test('"That’s me" from a phone that isn’t Priya’s is refused (401): the page stays, says how to log in, and holds no session', async ({
+		world,
+		browser
+	}) => {
+		await world.openPhone('Priya');
+		const { page, posts } = await open(world, browser);
+		const refused = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/join');
+		await field(page).fill('Priya');
+		await page.getByRole('button', { name: "That's me" }).click();
+		expect((await refused).status()).toBe(401);
+		expect(JSON.parse(posts[0]!)).toMatchObject({ returning: true });
+		expect(JSON.parse(posts[0]!)).not.toHaveProperty('name');
+		await expect(page.getByText('Use the name and password you set on your other phone.')).toBeVisible();
+		await expect(page).toHaveURL(new RegExp(`/join/${world.code}$`));
+		await expect(page.locator('[data-screen="G-01"]')).toBeVisible();
+		const cookies = await page.context().cookies();
+		expect(cookies.map((c) => c.name)).not.toContain('encore_singer');
+		await page.context().close();
+	});
+
 	test('the colour view: a shallow state of this URL; its title takes focus; a pick shows in the preview; Back returns to Change colour', async ({
 		world,
 		browser

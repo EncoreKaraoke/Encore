@@ -216,7 +216,9 @@ export const en = {
 			clashBody: (n: string) => `Someone called ${n} is already here tonight.`,
 			clashMe: "That's me",
 			clashOther: "I'm someone else",
-			clashAdded: 'Added a letter so people can tell you apart. Change it if you like.'
+			clashAdded: 'Added a letter so people can tell you apart. Change it if you like.',
+			// "That's me" on a phone kept as someone else joins as them (the #2521 review): new string, no prototype text.
+			joinedAs: (n: string) => `You're in as ${n}`
 		},
 		colour: {
 			title: (n: string) => `Change colour, ${n}`,
