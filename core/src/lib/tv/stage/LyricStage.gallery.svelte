@@ -85,8 +85,21 @@
 		key: 'notice.join',
 		by: priya,
 		at: '2026-12-04T21:01:20Z',
-		expiresAt: '2026-12-04T21:01:25Z'
+		// The stage drops a notice at its expiry (#2411), so the gallery's stays up.
+		expiresAt: '2099-01-01T00:00:00Z'
 	};
+	// One that ends 5 min after the page loads: a probe moves the clock past it.
+	const loaded = Date.now();
+	const ending: TvNoticeView = { ...notice, id: 'nt-2', expiresAt: new Date(loaded + 5 * 60_000).toISOString() };
+	// Two that arrive 6 min after load, once the stage has sat idle: one for 5 s, one already expired.
+	const ARRIVE_MS = 6 * 60_000;
+	let late = $state<TvNoticeView[]>([]);
+	let stale = $state<TvNoticeView[]>([]);
+	setTimeout(() => {
+		const at = Date.now();
+		late = [{ ...notice, id: 'nt-3', at: new Date(at).toISOString(), expiresAt: new Date(at + 5_000).toISOString() }];
+		stale = [{ ...notice, id: 'nt-4', expiresAt: new Date(loaded + 60_000).toISOString() }];
+	}, ARRIVE_MS);
 
 	// A fixed 21-module pattern with the three finder squares, as one path (the server's QR is one path too).
 	const qrSize = 21;
@@ -128,6 +141,25 @@
 		{ name: 'slow-network', props: { ...base, slow: true } },
 		{ name: 'reconnecting', props: { ...base, reconnecting: true } },
 		{ name: 'room-notice', props: { ...base, notices: [notice] } },
+		{ name: 'room-notice-ends', props: { ...base, notices: [ending] } },
+		{
+			name: 'room-notice-late',
+			props: {
+				...base,
+				get notices() {
+					return late;
+				}
+			}
+		},
+		{
+			name: 'room-notice-stale',
+			props: {
+				...base,
+				get notices() {
+					return stale;
+				}
+			}
+		},
 		{ name: 'nobody-next', props: { ...base, nextUp: null, cheers: { people: 0, recent: [], wave: false } } },
 		{ name: 'last-song', props: { ...base, nextUp: null, lastCall: true } },
 		{ name: 'words-only', props: { ...base, variant: 'words' } },
