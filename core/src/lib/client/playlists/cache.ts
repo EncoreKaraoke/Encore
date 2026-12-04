@@ -12,6 +12,22 @@ export const ownerOf = (me: Pick<MeView, 'singerId' | 'personId'> | null | undef
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined;
 
+/** Who this phone last was, so a cold load offline, before the first snapshot names `me`, still reads its own lists.
+ *  An `enc.playlist…` key with an `owner` like the rest, so forgetPlaylists clears it for anyone else. */
+export const OWNER_KEY = 'enc.playlist.owner.v1';
+
+/** `me`'s owner when the phone knows it, else the one it last knew; null when it never has. */
+export function phoneOwner(me: Parameters<typeof ownerOf>[0], storage: Store): string | null {
+	const known = ownerOf(me);
+	if (known) return known;
+	try {
+		const v = JSON.parse(storage?.getItem(OWNER_KEY) ?? 'null') as { owner?: unknown } | null;
+		return typeof v?.owner === 'string' ? v.owner : null;
+	} catch {
+		return null;
+	}
+}
+
 /** The cached lists when they are `owner`'s, else null; a copy that is someone else's, or broken, is removed. */
 export function readCache(storage: Store, owner: string | null): PlaylistSummary[] | null {
 	if (!owner) return null;
@@ -42,10 +58,12 @@ export function writeCache(storage: Store, owner: string | null, lists: Playlist
 
 /** Every playlist copy on this phone (`enc.playlist…`: these lists, and G-13's lists and waiting edits) that isn't
  *  `owner`'s goes, at the next snapshot after I'm someone else, Sign out phones or Delete me, and at once on a removal
- *  (`owner` null: all of them). Any future `enc.playlist*` key must carry an `owner`, or this removes it as no one's. */
+ *  (`owner` null: all of them). Any future `enc.playlist*` key must carry an `owner`, or this removes it as no one's.
+ *  Then it remembers `owner` as who this phone is (OWNER_KEY). */
 export function forgetPlaylists(storage: Storage | undefined, owner: string | null): void {
 	if (!storage) return;
 	try {
+		if (owner) storage.setItem(OWNER_KEY, JSON.stringify({ owner }));
 		const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(
 			(k): k is string => !!k?.startsWith('enc.playlist')
 		);
