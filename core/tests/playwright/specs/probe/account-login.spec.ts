@@ -67,11 +67,11 @@ test('Theo adds a login, logs in on another phone, and logs that phone out', asy
 		await frames(other, 'login-sheet', shot);
 		// A preview that doesn't bring Theo back after the login says so, instead of doing nothing (#1631).
 		await other.route(
-			'**/api/room-preview**',
+			'**/api/join/*',
 			async (route) => {
 				const res = await route.fetch();
-				const body = (await res.json()) as Record<string, unknown>;
-				delete body.returning;
+				const body = (await res.json()) as { data: Record<string, unknown> };
+				delete body.data.you;
 				await route.fulfill({ response: res, json: body });
 			},
 			{ times: 1 }

@@ -20,6 +20,8 @@ import { singerSlots as SINGER_SLOTS } from '../design/tokens';
 import type { ClientFrame, ServerFrame } from '$lib/contract/socket';
 import type { LegacyFrame } from './legacy-frame';
 import type { YourSong } from '$lib/your-songs';
+import type { JoinPreview, JoinRequest, JoinResult } from '$lib/contract/join';
+import type { RoomPreview } from '$lib/phrasing/room-presence-sentence';
 
 export interface Unwrapped {
 	events: ServerEvent[];
@@ -233,4 +235,69 @@ export async function legacyHeard(): Promise<void> {
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({ heard: true })
 	}).catch(() => null);
+}
+
+// shim: legacy-adapter — D-33 (ENC-API-133) replaced /api/room-preview and the old `POST /api/join` body. The old join
+// screen (JoinLanding) reads the preview and joins through these two; the G-01..G-04 switch PR deletes them.
+
+/** The old screens' sentence for each D-33 refusal, which JoinLanding shows verbatim. */
+const LEGACY_JOIN_ERRORS: Record<string, string> = {
+	bad_request: "That code or name didn't work. Check it and try again.",
+	not_found: 'No room is using that code.',
+	code_expired: 'That code has changed. Scan the TV again, or type the code it shows now.',
+	room_ended: 'This party has ended.',
+	duplicate: 'That name is taken — try another.',
+	room_full: 'This party is full.',
+	not_joined: "This phone isn't kept any more. Join with your name.",
+	rate_limited: 'Too many tries. Wait a minute.',
+	starting: 'Encore is starting. Try again in a moment.'
+};
+const legacyJoinError = (code: unknown) =>
+	LEGACY_JOIN_ERRORS[typeof code === 'string' ? code : ''] ?? "Couldn't join. Try again.";
+
+/** `GET /api/join/{code}` as the old preview: counts, names, colours and the kept phone's welcome. */
+export async function legacyRoomPreview(
+	code: string
+): Promise<{ ok: true; preview: RoomPreview } | { ok: false; error: string }> {
+	const res = await fetch(`/api/join/${encodeURIComponent(code)}`);
+	const body = (await res.json().catch(() => null)) as { data?: JoinPreview; code?: string } | null;
+	const p = res.ok ? body?.data : undefined;
+	if (!p) return { ok: false, error: legacyJoinError(body?.code) };
+	// The old ring's pips: one colour per held slot, which is all D-33 says about who holds what.
+	const colors = (Object.keys(p.taken).map(Number) as Slot[]).map(legacySlotColor);
+	return {
+		ok: true,
+		preview: {
+			code,
+			presentCount: p.names.length,
+			names: p.names,
+			colors,
+			taken: p.taken,
+			suggestedSlot: p.suggestedSlot,
+			awayCount: Math.max(0, p.names.length - p.here - (p.you ? 1 : 0)),
+			returning: p.you ? { displayName: p.you.name, slot: p.you.slot, color: legacySlotColor(p.you.slot) } : null
+		}
+	};
+}
+
+/** `POST /api/join` from the old screen. A kept phone joins as `returning` (its cookies prove it); renaming a kept phone
+ *  whose name someone holds is a first-time join under the new name, since D-33 never takes a name on a return. */
+export async function legacyJoin(args: {
+	code: string;
+	opId: string;
+	returning: boolean;
+	name: string;
+	slot: Slot;
+}): Promise<{ ok: true; singerId: string } | { ok: false; status: number; error: string }> {
+	const request: JoinRequest = args.returning
+		? { code: args.code, opId: args.opId, returning: true }
+		: { code: args.code, opId: args.opId, name: args.name, slot: args.slot };
+	const res = await fetch('/api/join', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify(request)
+	});
+	const body = (await res.json().catch(() => null)) as { data?: JoinResult; code?: string } | null;
+	if (res.ok && body?.data) return { ok: true, singerId: body.data.me.singerId };
+	return { ok: false, status: res.status, error: legacyJoinError(body?.code) };
 }

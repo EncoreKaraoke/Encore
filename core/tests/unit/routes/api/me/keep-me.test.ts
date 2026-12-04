@@ -24,9 +24,10 @@ import { handle } from '$routes/../hooks.server';
 import { POST as keepPost, DELETE as deleteMe } from '$routes/api/me/person/+server';
 import { DELETE as signOutOthers } from '$routes/api/me/person/others/+server';
 import { POST as joinPost } from '$routes/api/join/+server';
-import { GET as preview } from '$routes/api/room-preview/+server';
+import { GET as preview } from '$routes/api/join/[code]/+server';
 import type { ServerEvent } from '$lib/contract';
-import { legacySlotColor } from '$lib/ws/legacy-adapter';
+import type { JoinPreview } from '$lib/contract/join';
+import { joinBody } from '$test';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -97,6 +98,13 @@ function event(path: string, method: string, p: Phone, body?: unknown, headers: 
 	return { request, url, cookies: p.cookies, route: { id: path }, getClientAddress: () => '192.168.1.50' } as never;
 }
 
+/** `GET /api/join/{code}` as this phone sees it (D-33); `you` is who its cookies say it is. */
+async function previewOf(code: string, p: Phone): Promise<JoinPreview> {
+	const ev = event(`/api/join/${code}`, 'GET', p) as unknown as Record<string, unknown>;
+	const res = await preview({ ...ev, params: { code } } as never);
+	return ((await res.json()) as { data: JoinPreview }).data;
+}
+
 /** A guest who has sung, holding tonight's singer cookie. */
 function sungGuest(app: ReturnType<typeof installApp>['app'], name = 'Theo') {
 	const s = app.singers.create(name, 1, app.now(), app.activeRoomId);
@@ -161,14 +169,13 @@ test('a kept phone is welcomed back and joins in one tap as its person', async (
 	// Last night's singer is gone from the room, so the name is free again.
 	app.presence = new PresenceTracker();
 
-	const seen = await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', p))).json();
-	expect(seen.returning).toEqual({ displayName: 'Theo', slot: 1, color: legacySlotColor(1) });
+	expect((await previewOf(room.code, p)).you).toEqual({ name: 'Theo', slot: 1 });
 
-	const res = await joinPost(event('/api/join', 'POST', p, { returning: true, code: room.code }));
+	const res = await joinPost(event('/api/join', 'POST', p, joinBody(room.code, { returning: true })));
 	expect(res.status).toBe(200);
-	const body = await res.json();
-	expect(body.singer.displayName).toBe('Theo');
-	expect(body.singer).not.toHaveProperty('personId');
+	const { me } = ((await res.json()) as { data: { me: { name: string; personId?: string; kept: boolean } } }).data;
+	// The phone's own `me` names its person; nothing of the person reaches the room.
+	expect(me).toMatchObject({ name: 'Theo', kept: true });
 	const tonight = app.singers.bySessionToken(p.values.get(SESSION_COOKIE))!;
 	const [person] = app.db.select().from(people).all();
 	expect(tonight.personId).toBe(person!.id);
@@ -181,22 +188,23 @@ test('the name is never a credential: a phone without the device cookie is not w
 	const { app, room } = installApp();
 	await keptPhone(app);
 	const stranger = phone();
-	const seen = await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', stranger))).json();
-	expect(seen.returning).toBeNull();
-	const res = await joinPost(event('/api/join', 'POST', stranger, { returning: true, displayName: 'Theo' }));
+	expect((await previewOf(room.code, stranger)).you).toBeUndefined();
+	// D-33 never reads a name on a return, so a typed name cannot claim the person.
+	const named = { ...joinBody(room.code, { returning: true }), name: 'Theo', slot: 1 };
+	const res = await joinPost(event('/api/join', 'POST', stranger, named));
 	expect(res.status).toBe(401);
 	const forged = phone({ [DEVICE_COOKIE]: 'not-a-real-device-token-at-all-000000000' });
-	expect((await joinPost(event('/api/join', 'POST', forged, { returning: true }))).status).toBe(401);
+	expect((await joinPost(event('/api/join', 'POST', forged, joinBody(room.code, { returning: true })))).status).toBe(
+		401
+	);
 });
 
 test('a device unused for 180 days is signed out on the server and pruned with its person', async () => {
 	const { app, room } = installApp();
 	const p = await keptPhone(app);
 	app.clock = T0 + DEVICE_IDLE_MS;
-	expect((await joinPost(event('/api/join', 'POST', p, { returning: true, code: room.code }))).status).toBe(401);
-	expect(await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', p))).json()).toMatchObject({
-		returning: null
-	});
+	expect((await joinPost(event('/api/join', 'POST', p, joinBody(room.code, { returning: true })))).status).toBe(401);
+	expect((await previewOf(room.code, p)).you).toBeUndefined();
 
 	pruneIdlePeople(app as never);
 	expect(app.db.select().from(people).all()).toEqual([]);
@@ -224,7 +232,9 @@ test("a returning join rotates the device token, so a thief's copy dies once the
 	const thief = phone({ [DEVICE_COOKIE]: owner.values.get(DEVICE_COOKIE)! });
 	const before = owner.values.get(DEVICE_COOKIE)!;
 
-	expect((await joinPost(event('/api/join', 'POST', owner, { returning: true, code: room.code }))).status).toBe(200);
+	expect((await joinPost(event('/api/join', 'POST', owner, joinBody(room.code, { returning: true })))).status).toBe(
+		200
+	);
 	const after = owner.values.get(DEVICE_COOKIE)!;
 	expect(after).not.toBe(before);
 	expect(owner.sets.find((c) => c.name === DEVICE_COOKIE && c.value === after)?.opts).toMatchObject({
@@ -233,12 +243,8 @@ test("a returning join rotates the device token, so a thief's copy dies once the
 	});
 
 	app.clock = T0 + ROTATION_GRACE_MS;
-	expect(
-		(await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', thief))).json()).returning
-	).toBeNull();
-	const res = await joinPost(
-		event('/api/join', 'POST', thief, { returning: true, code: room.code, displayName: 'T2' })
-	);
+	expect((await previewOf(room.code, thief)).you).toBeUndefined();
+	const res = await joinPost(event('/api/join', 'POST', thief, joinBody(room.code, { returning: true })));
 	expect(res.status).toBe(401);
 });
 
@@ -251,14 +257,14 @@ test('a join whose response is lost: the retry inside the grace gets the current
 	const owner = await keptPhone(app);
 	app.presence = new PresenceTracker();
 	const lost = lostResponse(owner);
-	expect((await joinPost(event('/api/join', 'POST', lost, { returning: true, code: room.code }))).status).toBe(200);
+	expect((await joinPost(event('/api/join', 'POST', lost, joinBody(room.code, { returning: true })))).status).toBe(200);
 	const rotated = lost.values.get(DEVICE_COOKIE)!;
 	const hashAfterRotation = deviceRow(app).tokenHash;
 
 	app.clock = T0 + ROTATION_GRACE_MS - 1;
-	const retry = await joinPost(event('/api/join', 'POST', owner, { returning: true, code: room.code }));
+	const retry = await joinPost(event('/api/join', 'POST', owner, joinBody(room.code, { returning: true })));
 	expect(retry.status).toBe(200);
-	expect((await retry.json()).singer.displayName).toBe('Theo');
+	expect(((await retry.json()) as { data: { me: { name: string } } }).data.me.name).toBe('Theo');
 	// The retry is answered with the token the lost response carried, and nothing rotates again.
 	expect(owner.values.get(DEVICE_COOKIE)).toBe(rotated);
 	expect(deviceRow(app).tokenHash).toBe(hashAfterRotation);
@@ -266,16 +272,34 @@ test('a join whose response is lost: the retry inside the grace gets the current
 	expect(app.singers.bySessionToken(owner.values.get(SESSION_COOKIE))?.personId).toBe(deviceRow(app).personId);
 });
 
+test('a lost response retried with the SAME opId gets the first answer and still the current device token', async () => {
+	const { app, room } = installApp();
+	const owner = await keptPhone(app);
+	app.presence = new PresenceTracker();
+	const body = joinBody(room.code, { returning: true });
+	const lost = lostResponse(owner);
+	const first = await joinPost(event('/api/join', 'POST', lost, body));
+	const rotated = lost.values.get(DEVICE_COOKIE)!;
+	const firstMe = ((await first.json()) as { data: { me: { singerId: string } } }).data.me;
+	// D-20: the same opId replays the first result, so no second night is made, and inside the grace the replay
+	// re-sends the device token the lost response carried.
+	const retry = await joinPost(event('/api/join', 'POST', owner, body));
+	expect(retry.status).toBe(200);
+	expect(((await retry.json()) as { data: { me: { singerId: string } } }).data.me.singerId).toBe(firstMe.singerId);
+	expect(owner.values.get(DEVICE_COOKIE)).toBe(rotated);
+	expect(app.singers.bySessionToken(owner.values.get(SESSION_COOKIE))?.id).toBe(firstMe.singerId);
+});
+
 test('the previous token is refused once the grace has passed', async () => {
 	const { app, room } = installApp();
 	const owner = await keptPhone(app);
 	app.presence = new PresenceTracker();
-	await joinPost(event('/api/join', 'POST', lostResponse(owner), { returning: true, code: room.code }));
+	await joinPost(event('/api/join', 'POST', lostResponse(owner), joinBody(room.code, { returning: true })));
 	app.clock = T0 + ROTATION_GRACE_MS;
-	expect((await joinPost(event('/api/join', 'POST', owner, { returning: true, code: room.code }))).status).toBe(401);
-	expect(
-		(await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', owner))).json()).returning
-	).toBeNull();
+	expect((await joinPost(event('/api/join', 'POST', owner, joinBody(room.code, { returning: true })))).status).toBe(
+		401
+	);
+	expect((await previewOf(room.code, owner)).you).toBeUndefined();
 });
 
 test("the first use of the new token ends the grace: a thief's copy is refused after the owner's next use", async () => {
@@ -283,18 +307,16 @@ test("the first use of the new token ends the grace: a thief's copy is refused a
 	const owner = await keptPhone(app);
 	app.presence = new PresenceTracker();
 	const thief = phone({ [DEVICE_COOKIE]: owner.values.get(DEVICE_COOKIE)! });
-	expect((await joinPost(event('/api/join', 'POST', owner, { returning: true, code: room.code }))).status).toBe(200);
+	expect((await joinPost(event('/api/join', 'POST', owner, joinBody(room.code, { returning: true })))).status).toBe(
+		200
+	);
 	// The owner's phone uses its new token once (the next scan, or the You tab), still inside the 10 minutes.
-	expect(
-		(await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', owner))).json()).returning?.displayName
-	).toBe('Theo');
+	expect((await previewOf(room.code, owner)).you?.name).toBe('Theo');
 	expect(deviceRow(app).prevTokenHash).toBeNull();
-	expect(
-		(await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', thief))).json()).returning
-	).toBeNull();
-	expect(
-		(await joinPost(event('/api/join', 'POST', thief, { returning: true, code: room.code, displayName: 'T2' }))).status
-	).toBe(401);
+	expect((await previewOf(room.code, thief)).you).toBeUndefined();
+	expect((await joinPost(event('/api/join', 'POST', thief, joinBody(room.code, { returning: true })))).status).toBe(
+		401
+	);
 });
 
 test('two tabs joining on the same token end on one token and one person', async () => {
@@ -303,16 +325,14 @@ test('two tabs joining on the same token end on one token and one person', async
 	app.presence = new PresenceTracker();
 	const [tabA, tabB] = [lostResponse(owner), lostResponse(owner)];
 	const [a, b] = await Promise.all([
-		joinPost(event('/api/join', 'POST', tabA, { returning: true, code: room.code })),
-		joinPost(event('/api/join', 'POST', tabB, { returning: true, code: room.code }))
+		joinPost(event('/api/join', 'POST', tabA, joinBody(room.code, { returning: true }))),
+		joinPost(event('/api/join', 'POST', tabB, joinBody(room.code, { returning: true })))
 	]);
 	expect([a.status, b.status]).toEqual([200, 200]);
 	expect(tabA.values.get(DEVICE_COOKIE)).toBe(tabB.values.get(DEVICE_COOKIE));
 	expect(app.db.select().from(people).all()).toHaveLength(1);
 	expect(app.db.select().from(personDevices).all()).toHaveLength(1);
-	expect(
-		(await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', tabB))).json()).returning?.displayName
-	).toBe('Theo');
+	expect((await previewOf(room.code, tabB)).you?.name).toBe('Theo');
 });
 
 test("the phone's /ws upgrade with the new token ends the grace, so a copy is refused a second after the join", async () => {
@@ -320,16 +340,16 @@ test("the phone's /ws upgrade with the new token ends the grace, so a copy is re
 	const owner = await keptPhone(app);
 	app.presence = new PresenceTracker();
 	const thief = phone({ [DEVICE_COOKIE]: owner.values.get(DEVICE_COOKIE)! });
-	await joinPost(event('/api/join', 'POST', owner, { returning: true, code: room.code }));
+	await joinPost(event('/api/join', 'POST', owner, joinBody(room.code, { returning: true })));
 
 	// The old token on a socket does not end anything; the new one does.
 	app.people.seenOnSocket(`${DEVICE_COOKIE}=${thief.values.get(DEVICE_COOKIE)}`, app.now());
 	expect(deviceRow(app).prevTokenHash).not.toBeNull();
 	app.people.seenOnSocket(`encore_singer=x; ${DEVICE_COOKIE}=${owner.values.get(DEVICE_COOKIE)}`, app.now());
 	expect(deviceRow(app)).toMatchObject({ prevTokenHash: null, prevValidUntil: null, rotationSalt: null });
-	expect(
-		(await joinPost(event('/api/join', 'POST', thief, { returning: true, code: room.code, displayName: 'T2' }))).status
-	).toBe(401);
+	expect((await joinPost(event('/api/join', 'POST', thief, joinBody(room.code, { returning: true })))).status).toBe(
+		401
+	);
 });
 
 test('a grace that runs out unused leaves nothing that, with an old cookie, derives the live token', async () => {
@@ -337,7 +357,7 @@ test('a grace that runs out unused leaves nothing that, with an old cookie, deri
 	const owner = await keptPhone(app);
 	app.presence = new PresenceTracker();
 	const old = owner.values.get(DEVICE_COOKIE)!;
-	await joinPost(event('/api/join', 'POST', lostResponse(owner), { returning: true, code: room.code }));
+	await joinPost(event('/api/join', 'POST', lostResponse(owner), joinBody(room.code, { returning: true })));
 	expect(deviceRow(app).rotationSalt).not.toBeNull();
 
 	// On the reaper tick.
@@ -357,9 +377,11 @@ test('an expired grace is also cleared the moment its old cookie is presented', 
 	const { app, room } = installApp();
 	const owner = await keptPhone(app);
 	app.presence = new PresenceTracker();
-	await joinPost(event('/api/join', 'POST', lostResponse(owner), { returning: true, code: room.code }));
+	await joinPost(event('/api/join', 'POST', lostResponse(owner), joinBody(room.code, { returning: true })));
 	app.clock = T0 + ROTATION_GRACE_MS;
-	expect((await joinPost(event('/api/join', 'POST', owner, { returning: true, code: room.code }))).status).toBe(401);
+	expect((await joinPost(event('/api/join', 'POST', owner, joinBody(room.code, { returning: true })))).status).toBe(
+		401
+	);
 	expect(deviceRow(app)).toMatchObject({ prevTokenHash: null, prevValidUntil: null, rotationSalt: null });
 });
 
@@ -382,7 +404,9 @@ test("a returning join that rotates ends every night of its person, online or ho
 	app.state.hydrate([entry('e1', queued.id, 'queued'), entry('e2', playing.id, 'playing')], null);
 	app.presence.connect(online.id);
 
-	expect((await joinPost(event('/api/join', 'POST', owner, { returning: true, code: room.code }))).status).toBe(200);
+	expect((await joinPost(event('/api/join', 'POST', owner, joinBody(room.code, { returning: true })))).status).toBe(
+		200
+	);
 	const alive = (s: { sessionToken: string }) => app.singers.bySessionToken(s.sessionToken) !== null;
 	expect([queued, playing, online, idle].map(alive)).toEqual([false, false, false, false]);
 	// Their sockets are closed, not only their cookies refused.
@@ -398,14 +422,16 @@ test("a grace use by itself ends only its own idle night, not the owner's live o
 	const owner = await keptPhone(app);
 	app.presence = new PresenceTracker();
 	const stale = lostResponse(owner);
-	expect((await joinPost(event('/api/join', 'POST', owner, { returning: true, code: room.code }))).status).toBe(200);
+	expect((await joinPost(event('/api/join', 'POST', owner, joinBody(room.code, { returning: true })))).status).toBe(
+		200
+	);
 	const tonight = app.singers.bySessionToken(owner.values.get(SESSION_COOKIE))!;
 	app.presence.connect(tonight.id);
-	// A copy of the token from before the rotation, inside its grace, joins under another name.
-	const res = await joinPost(
-		event('/api/join', 'POST', stale, { returning: true, code: room.code, displayName: 'T2' })
-	);
-	expect(res.status).toBe(200);
+	// A copy of the token from before the rotation, inside its grace, returns. D-33 takes no name on a return, so it
+	// meets the owner's live night holding "Theo" and is refused, and the owner's night is untouched.
+	const res = await joinPost(event('/api/join', 'POST', stale, joinBody(room.code, { returning: true })));
+	expect(res.status).toBe(409);
+	expect(((await res.json()) as { code: string }).code).toBe('duplicate');
 	expect(app.singers.bySessionToken(owner.values.get(SESSION_COOKIE))?.id).toBe(tonight.id);
 });
 
@@ -423,17 +449,18 @@ test("an owner's return takes back the turn a copied cookie's night holds, and r
 	);
 	const before = owner.values.get(DEVICE_COOKIE)!;
 
-	const back = await joinPost(event('/api/join', 'POST', owner, { returning: true, code: room.code }));
+	const back = await joinPost(event('/api/join', 'POST', owner, joinBody(room.code, { returning: true })));
 	expect(back.status).toBe(200);
 	expect(owner.values.get(DEVICE_COOKIE)).not.toBe(before);
 	expect(app.singers.bySessionToken(stolen.sessionToken)).toBeNull();
-	const { singer } = (await back.json()) as { singer: { id: string } };
+	const singer = { id: ((await back.json()) as { data: { me: { singerId: string } } }).data.me.singerId };
 	expect(app.state.entries.map((e) => e.singerId)).toEqual([singer.id]);
 
 	// Past the grace the copy proves no one, even under another name.
 	app.clock = T0 + ROTATION_GRACE_MS;
-	const copy = { returning: true, code: room.code, displayName: 'Theo 2' };
-	expect((await joinPost(event('/api/join', 'POST', thief, copy))).status).toBe(401);
+	expect((await joinPost(event('/api/join', 'POST', thief, joinBody(room.code, { returning: true })))).status).toBe(
+		401
+	);
 });
 
 test("sign out other phones also kills an unused copy of this phone's own cookie", async () => {
@@ -444,25 +471,21 @@ test("sign out other phones also kills an unused copy of this phone's own cookie
 	expect((await signOutOthers(event('/api/me/person/others', 'DELETE', p))).status).toBe(200);
 	expect(p.values.get(DEVICE_COOKIE)).not.toBe(thief.values.get(DEVICE_COOKIE));
 	app.clock = T0 + ROTATION_GRACE_MS;
-	expect((await joinPost(event('/api/join', 'POST', thief, { returning: true, code: room.code }))).status).toBe(401);
-	expect((await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', p))).json()).returning).toEqual({
-		displayName: 'Theo',
-		slot: 1,
-		color: legacySlotColor(1)
-	});
+	expect((await joinPost(event('/api/join', 'POST', thief, joinBody(room.code, { returning: true })))).status).toBe(
+		401
+	);
+	expect((await previewOf(room.code, p)).you).toEqual({ name: 'Theo', slot: 1 });
 });
 
 test('a copy used first rotates the owner out once the grace has passed, which is how a theft shows', async () => {
 	const { app, room } = installApp();
 	const owner = await keptPhone(app);
 	const thief = phone({ [DEVICE_COOKIE]: owner.values.get(DEVICE_COOKIE)! });
-	expect(
-		(await joinPost(event('/api/join', 'POST', thief, { returning: true, code: room.code, displayName: 'T2' }))).status
-	).toBe(200);
+	expect((await joinPost(event('/api/join', 'POST', thief, joinBody(room.code, { returning: true })))).status).toBe(
+		200
+	);
 	app.clock = T0 + ROTATION_GRACE_MS;
-	expect(
-		(await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', owner))).json()).returning
-	).toBeNull();
+	expect((await previewOf(room.code, owner)).you).toBeUndefined();
 });
 
 test('a device used within 180 days stays', async () => {
@@ -490,9 +513,9 @@ test('sign out other phones revokes them on the server and ends their nights', a
 	expect(await res.json()).toMatchObject({ kept: true, otherPhones: 0 });
 	expect(app.singers.bySessionToken(otherNight.sessionToken)).toBeNull();
 	expect(released).toContain(otherNight.id);
-	expect((await joinPost(event('/api/join', 'POST', otherPhone, { returning: true, code: room.code }))).status).toBe(
-		401
-	);
+	expect(
+		(await joinPost(event('/api/join', 'POST', otherPhone, joinBody(room.code, { returning: true })))).status
+	).toBe(401);
 	// This phone is untouched.
 	expect(app.singers.bySessionToken(p.values.get(SESSION_COOKIE))?.id).toBe(singer.id);
 });

@@ -1,0 +1,198 @@
+// D-33: the join preview and the join write, behind `GET /api/join/{code}` and `POST /api/join`. The routes are thin;
+// this is where who you are is read (from cookies only), and where a repeated `opId` gets its first answer back.
+// See docs/SERVER.md#joining. shortcut: `410 room_ended` waits for the night to have an end (D-39, ENC-API-139).
+
+import type { Cookies } from '@sveltejs/kit';
+import type { ErrorCode, Slot } from '../../contract';
+import type { JoinPreview, JoinRequest, JoinResult } from '../../contract/join';
+import type { EncoreApp } from '../app';
+import { AddressBucket } from '../people/accounts';
+import { readDevice, rotateDevice } from '../people/keep';
+import { meViewOf } from '../realtime/room-snapshot';
+import { hostNow } from '../rooms/room-gate';
+import type { Room } from '../rooms/repository';
+import { SESSION_COOKIE, type StoredSinger } from './repository';
+import {
+	CodeExpiredError,
+	doJoin,
+	NameTakenError,
+	RoomFullError,
+	roomFull,
+	roomMembership,
+	suggestSlot,
+	takenSlots
+} from './join';
+
+type Req = { request: Request; url: URL };
+type Jar = Pick<Cookies, 'get' | 'set'>;
+
+/** A refusal: the status, the D-01 code, and the detail D-33 names for it. */
+export interface JoinRefusal {
+	status: number;
+	code: ErrorCode;
+	detail?: Record<string, string>;
+	retryAfter?: number;
+}
+
+/** The room a code names, or the refusal: `404 not_found`, or `410 code_expired` for a rotated-away code (D-19). */
+function roomOf(app: EncoreApp, code: string): Room | JoinRefusal {
+	const room = app.rooms.byCode(code);
+	if (room) return room;
+	if (app.rooms.byPreviousCode(code)) return { status: 410, code: 'code_expired' };
+	return { status: 404, code: 'not_found' };
+}
+const refused = (r: Room | JoinRefusal): r is JoinRefusal => 'status' in r;
+
+/** This phone's own singer of tonight in this room (still here or away, not gone), from its `encore_singer` cookie
+ *  alone, or null. A cookie naming last night's singer is not tonight's. */
+function cookieSinger(app: EncoreApp, cookies: Jar, roomId: string): StoredSinger | null {
+	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
+	if (!me || me.roomId !== roomId) return null;
+	const { here, away } = roomMembership(app, roomId);
+	return [...here, ...away].some((s) => s.id === me.id) ? me : null;
+}
+
+/** D-33: 30 previews a minute per address (DL-BLD-35), one back every 2 s. */
+export const PREVIEW_PER_MINUTE = 30;
+const previewBuckets = new WeakMap<EncoreApp, AddressBucket>();
+function previewBucket(app: EncoreApp): AddressBucket {
+	let b = previewBuckets.get(app);
+	if (!b) previewBuckets.set(app, (b = new AddressBucket(PREVIEW_PER_MINUTE, 60_000 / PREVIEW_PER_MINUTE)));
+	return b;
+}
+
+/** `GET /api/join/{code}`. `you` comes only from this request's cookies; nothing the client sends can produce it. */
+export function joinPreview(
+	app: EncoreApp,
+	code: string,
+	address: string,
+	cookies: Jar,
+	req: Req
+): JoinPreview | JoinRefusal {
+	const bucket = previewBucket(app);
+	if (!bucket.take(address, app.now()))
+		return { status: 429, code: 'rate_limited', retryAfter: bucket.retryAfter(address, app.now()) };
+	const room = roomOf(app, code);
+	if (refused(room)) return room;
+	const { here, away } = roomMembership(app, room.id);
+	const members = [...here, ...away];
+	const device = readDevice(app, cookies, req);
+	const mine = cookieSinger(app, cookies, room.id);
+	const you = device
+		? { name: device.person.displayName, slot: device.person.slot }
+		: mine
+			? { name: mine.displayName, slot: mine.slot }
+			: undefined;
+	const ownIds = new Set([
+		...(mine ? [mine.id] : []),
+		...(device ? app.singers.byPerson(device.person.id).map((s) => s.id) : [])
+	]);
+	const { full, cap } = roomFull(app, room.id, device?.person.id ?? mine?.personId ?? undefined);
+	const onStage = app.state.entries.find((e) => e.id === app.state.playback.currentEntryId);
+	const singing = room.id === app.activeRoomId && onStage ? app.singers.byId(onStage.singerId) : null;
+	return {
+		// shortcut: rooms have no name yet (ENC-API-135 adds `rooms.name`).
+		party: '',
+		here: here.filter((s) => !ownIds.has(s.id)).length,
+		...(singing && { now: { firstName: singing.displayName.split(/\s+/)[0] ?? singing.displayName } }),
+		names: members.map((s) => s.displayName),
+		taken: takenSlots(members),
+		suggestedSlot: suggestSlot(members.map((s) => s.slot)),
+		...(you && { you }),
+		full: full && !mine,
+		cap
+	};
+}
+
+/** 10 min, as D-20's op ledger: a retry after a lost response gets the first answer and makes no second singer. */
+export const JOIN_OP_MS = 10 * 60_000;
+const JOIN_OPS_MAX = 2_000;
+interface Answered {
+	at: number;
+	token: string;
+	result: JoinResult;
+}
+const answeredByApp = new WeakMap<EncoreApp, Map<string, Answered>>();
+function answered(app: EncoreApp): Map<string, Answered> {
+	let m = answeredByApp.get(app);
+	if (!m) answeredByApp.set(app, (m = new Map()));
+	const now = app.now();
+	// Insertion order is time order: drop the expired from the front, and the oldest past the cap.
+	for (const [id, a] of m) {
+		if (now - a.at < JOIN_OP_MS && m.size <= JOIN_OPS_MAX) break;
+		m.delete(id);
+	}
+	return m;
+}
+
+/** What a join hands back: the result, and the session token the route sets as `encore_singer`. */
+export type Joined = { ok: true; result: JoinResult; token: string } | ({ ok: false } & JoinRefusal);
+
+function meOfSinger(app: EncoreApp, singer: { id: string; displayName: string; slot: Slot; personId?: string | null }) {
+	const me = meViewOf(singer, hostNow(app), app.now());
+	return singer.personId ? { ...me, personId: singer.personId, kept: true } : me;
+}
+
+/** `POST /api/join`. A first-time join mints a singer; a returning one is proved by this phone's cookies only (R1). */
+export function join(app: EncoreApp, body: JoinRequest, cookies: Jar, req: Req): Joined {
+	const seen = answered(app).get(body.opId);
+	if (seen) {
+		// A retry after a lost response: a kept phone still holds the device token the first answer rotated away, and
+		// reading it inside its grace re-sends the current one, as the lost response would have.
+		if (body.returning) readDevice(app, cookies, req);
+		return { ok: true, result: seen.result, token: seen.token };
+	}
+	const room = roomOf(app, body.code);
+	if (refused(room)) return { ok: false, ...room };
+
+	let joined: { result: JoinResult; token: string };
+	if (body.returning) {
+		// The kept person first: their return rotates the device and ends a copied night. Only a phone that is no kept
+		// device, but already one of tonight's singers here, keeps its seat as it is.
+		const device = readDevice(app, cookies, req);
+		const mine = device ? null : cookieSinger(app, cookies, room.id);
+		if (mine) {
+			joined = { result: { me: meOfSinger(app, mine) }, token: cookies.get(SESSION_COOKIE)! };
+		} else if (device) {
+			const r = tryJoin(app, {
+				displayName: device.person.displayName,
+				slot: device.person.slot,
+				code: body.code,
+				personId: device.person.id,
+				rotating: !device.viaGrace
+			});
+			// A fresh device token on every return, so a copied cookie works only until the owner's next join.
+			rotateDevice(app, cookies, device, req);
+			if (!r.ok) return r;
+			joined = {
+				result: { me: meOfSinger(app, { ...r.singer, personId: device.person.id }) },
+				token: r.singer.sessionToken
+			};
+		} else {
+			return { ok: false, status: 401, code: 'not_joined' };
+		}
+	} else {
+		const r = tryJoin(app, { displayName: body.name!, slot: body.slot!, code: body.code });
+		if (!r.ok) return r;
+		joined = { result: { me: meOfSinger(app, r.singer) }, token: r.singer.sessionToken };
+	}
+	answered(app).set(body.opId, { at: app.now(), ...joined });
+	return { ok: true, ...joined };
+}
+
+/** `doJoin`, its throws turned into D-33's refusals. */
+function tryJoin(
+	app: EncoreApp,
+	input: Parameters<typeof doJoin>[1]
+): { ok: true; singer: ReturnType<typeof doJoin>['singer'] } | ({ ok: false } & JoinRefusal) {
+	try {
+		return { ok: true, singer: doJoin(app, input).singer };
+	} catch (e) {
+		if (e instanceof NameTakenError)
+			return { ok: false, status: 409, code: 'duplicate', detail: { name: e.takenName } };
+		if (e instanceof RoomFullError)
+			return { ok: false, status: 409, code: 'room_full', detail: { cap: String(e.cap) } };
+		if (e instanceof CodeExpiredError) return { ok: false, status: 410, code: 'code_expired' };
+		throw e;
+	}
+}

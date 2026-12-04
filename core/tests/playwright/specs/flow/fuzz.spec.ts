@@ -77,6 +77,7 @@ import { startFakeWorker, type FakeWorkerFaults } from '../../world/workers';
 import type { World } from '../../world/fixtures';
 import { DEFAULT_LYRICS_LEAD_MS } from '$lib/contract';
 import { KNOWN_SEEDS, type InvariantId, type KnownSeed } from './fuzz-seeds';
+import { joinData } from '../../world/join';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Seed and knobs.
@@ -468,7 +469,7 @@ async function processSongs(world: World, want: number): Promise<Media[]> {
 	const joinRes = await fetch(`${base}/api/join`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ displayName: 'FuzzProcessor', color: '#ff5cae' })
+		body: JSON.stringify(joinData(world.code, 'FuzzProcessor'))
 	});
 	if (!joinRes.ok) {
 		throw new Error(`could not join to process a song (${joinRes.status}).\n\n${world.core.log()}`);

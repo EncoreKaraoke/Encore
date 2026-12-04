@@ -4,6 +4,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { queueReady, readySong, singOnce } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { joinData, returningData } from '../../world/join';
 import type { Page } from '@playwright/test';
 
 /** The one Keep toggle on You (#1468): offered unchecked after a first song, checked once kept. */
@@ -106,17 +107,17 @@ test('Keep me after the first song, back in one tap, and gone after Delete me', 
 			.poll(
 				async () =>
 					(
-						(await thief.request.get(`/api/room-preview?code=${world.code}`).then((r) => r.json())) as {
-							returning: unknown;
+						(await thief.request.get(`/api/join/${world.code}`).then((r) => r.json())) as {
+							data: { you?: unknown };
 						}
-					).returning,
+					).data.you,
 				{ message: "the thief's copy was still welcomed after Theo's socket opened" }
 			)
-			.toBeNull();
+			.toBeUndefined();
 		await thief.reload();
 		await expect(thief.locator(SEL.nameInput)).toBeVisible();
 		await expect(thief.getByText('Welcome back')).toHaveCount(0);
-		const stolen = await thief.request.post('/api/join', { data: { returning: true, code: world.code } });
+		const stolen = await thief.request.post('/api/join', { data: returningData(world.code) });
 		expect(stolen.status()).toBe(401);
 		await thief.context().close();
 
@@ -179,7 +180,7 @@ test('after a reset, a turn still queued under the name keeps the name until it 
 		await expect(host.getByRole('button', { name: "Reset Theo's phones" })).toHaveCount(0);
 
 		const stranger = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
-		const tryTheo = () => stranger.request.post('/api/join', { data: { displayName: 'Theo', code: world.code } });
+		const tryTheo = () => stranger.request.post('/api/join', { data: joinData(world.code, 'Theo') });
 		expect((await tryTheo()).status(), "a new guest took the name Theo's queued turn waits under").toBe(409);
 
 		// Both songs play out (8 s each); once Theo's turn is done, the name is free with no grace window.
@@ -231,8 +232,8 @@ test("the host's Reset phones signs out every phone of a kept person, and they c
 
 		// Neither the phone nor the copy is welcomed back; Theo's night ended, so the phone is back at the join.
 		for (const page of [theo, copy]) {
-			const preview = await page.request.get(`/api/room-preview?code=${world.code}`).then((r) => r.json());
-			expect(preview.returning).toBeNull();
+			const preview = await page.request.get(`/api/join/${world.code}`).then((r) => r.json());
+			expect(preview.data.you).toBeUndefined();
 		}
 		await expect.poll(async () => (await theo.request.get('/api/me')).status()).toBe(401);
 
@@ -318,8 +319,8 @@ test('"I\'m someone else" on a kept phone joins as a new guest and leaves the ph
 		// A borrowed kept phone offers nothing about Keep me, and Ana is still kept on it.
 		await ana.goto('/settings/you');
 		await expect(keepSwitch(ana)).toHaveCount(0);
-		const preview = await ana.request.get(`/api/room-preview?code=${world.code}`).then((r) => r.json());
-		expect(preview.returning?.displayName).toBe('Ana');
+		const preview = await ana.request.get(`/api/join/${world.code}`).then((r) => r.json());
+		expect(preview.data.you?.name).toBe('Ana');
 	} finally {
 		await worker.stop();
 	}

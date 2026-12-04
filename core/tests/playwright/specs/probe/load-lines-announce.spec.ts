@@ -46,7 +46,7 @@ for (const [width, height] of [
 			const page = await ctx.newPage();
 			await page.addInitScript(watch, { sel: 'p.confirm[role="status"]', want: 'Finding the room…' });
 			// A slow room lookup, so the line has to show.
-			await page.route('**/api/room-preview**', async (route) => {
+			await page.route('**/api/join/*', async (route) => {
 				await new Promise((r) => setTimeout(r, 1_500));
 				await route.continue();
 			});

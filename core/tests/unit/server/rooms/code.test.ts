@@ -3,7 +3,8 @@
 import { test, expect, afterEach } from 'bun:test';
 import { POST as join } from '$routes/api/join/+server';
 import { GET as me } from '$routes/api/me/+server';
-import { GET as preview } from '$routes/api/room-preview/+server';
+import { GET as preview } from '$routes/api/join/[code]/+server';
+import { joinBody } from '$test';
 import { POST as rotate } from '$routes/api/admin/rooms/[roomId]/code/+server';
 import { RoomRepository, CODE_IDLE_MS, PREVIOUS_CODE_MS } from '$lib/server/rooms/repository';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
@@ -62,7 +63,7 @@ function event(cookies: ReturnType<typeof jar>, path: string, body?: unknown, pa
 		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
-	return { request, url, cookies, params, route: { id: path } } as never;
+	return { request, url, cookies, params, route: { id: path }, getClientAddress: () => '192.168.1.50' } as never;
 }
 
 test('joining with an old code returns 410 code_expired and no detail, never the new code', async () => {
@@ -70,26 +71,26 @@ test('joining with an old code returns 410 code_expired and no detail, never the
 	const fresh = rotateRoomCode(app as never, room.id)!;
 	expect(fresh.code).not.toBe(room.code);
 
-	const res = await join(event(jar(), '/api/join', { displayName: 'Jo', code: room.code }));
+	const res = await join(event(jar(), '/api/join', joinBody(room.code, { name: 'Jo' })));
 	expect(res.status).toBe(410);
-	const body = (await res.json()) as ApiError & { error: string };
+	const body = (await res.json()) as ApiError;
 	expect(body).toMatchObject({ ok: false, code: 'code_expired', retryable: false });
 	expect(body.detail).toBeUndefined();
 	expect(JSON.stringify(body)).not.toContain(fresh.code);
 
-	const peek = await preview(event(jar(), `/api/room-preview?code=${room.code}`));
+	const peek = await preview(event(jar(), `/api/join/${room.code}`, undefined, { code: room.code }));
 	expect(peek.status).toBe(410);
 	expect(JSON.stringify(await peek.json())).not.toContain(fresh.code);
 
 	// A code nobody ever used is still a plain 404, and the new code joins.
-	expect((await join(event(jar(), '/api/join', { displayName: 'Jo', code: 'ZZZZ99' }))).status).toBe(404);
-	expect((await join(event(jar(), '/api/join', { displayName: 'Jo', code: fresh.code }))).status).toBe(200);
+	expect((await join(event(jar(), '/api/join', joinBody('ZZZZ99', { name: 'Jo' })))).status).toBe(404);
+	expect((await join(event(jar(), '/api/join', joinBody(fresh.code, { name: 'Jo' })))).status).toBe(200);
 });
 
 test('phones in the room keep their session after rotation', async () => {
 	const { app, room, published } = installApp();
 	const phone = jar();
-	await join(event(phone, '/api/join', { displayName: 'Sam', code: room.code }));
+	await join(event(phone, '/api/join', joinBody(room.code, { name: 'Sam' })));
 	const before = ((await (await me(event(phone, '/api/me'))).json()) as { singer: { id: string } }).singer.id;
 	rotateRoomCode(app as never, room.id);
 	expect(phone.get(SESSION_COOKIE)).toBeDefined();

@@ -2,7 +2,7 @@
 // holds, since a name always shows beside it; with none chosen the server suggests a free one.
 import { test, expect, afterEach } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { GET as preview } from '$routes/api/room-preview/+server';
+import { GET as preview } from '$routes/api/join/[code]/+server';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
@@ -45,9 +45,17 @@ function installApp() {
 }
 
 async function previewOf(code: string) {
-	const url = new URL(`http://x/api/room-preview?code=${code}`);
-	const res = await preview({ url, request: new Request(url), cookies: { get: () => undefined } } as never);
-	return (await res.json()) as { names: string[]; taken: Partial<Record<Slot, string>>; suggestedSlot: Slot };
+	const url = new URL(`http://x/api/join/${code}`);
+	const res = await preview({
+		url,
+		params: { code },
+		request: new Request(url),
+		cookies: { get: () => undefined },
+		getClientAddress: () => '10.0.0.1'
+	} as never);
+	return (
+		(await res.json()) as { data: { names: string[]; taken: Partial<Record<Slot, string>>; suggestedSlot: Slot } }
+	).data;
 }
 
 test('the server suggests the lowest free slot, and the least-used one once all ten are held', () => {

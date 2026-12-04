@@ -1,6 +1,6 @@
 // A pure-ish handler so it unit-tests without HTTP; the route is a thin wrapper around it.
 
-import { canonicalHex, graceMsOf, type ApiError, type Singer, type Slot } from '../../contract';
+import { canonicalHex, graceMsOf, type Singer, type Slot } from '../../contract';
 import { singerSlots } from '../../design/tokens';
 import { slotOfLegacyColor } from '../../ws/legacy-adapter';
 import type { EncoreApp } from '../app';
@@ -38,23 +38,15 @@ export class NameTakenError extends Error {
 	}
 }
 
-/** D-19: the code named a room that has since rotated it. The message never names the new code; it is the old
- *  screens' copy (shim: legacy-adapter), and new clients read the `code_expired` error code. */
+/** D-19: the code named a room that has since rotated it. `POST /api/join` answers `410 code_expired`, never the new
+ *  code. */
 export class CodeExpiredError extends Error {
 	constructor() {
-		super('That code has changed. Scan the TV again, or type the code it shows now.');
+		super('That code has changed.');
 	}
 }
 
-/** D-19's `410 code_expired`, with no `detail`, so the new code never leaks; `error` is the old screens' line. */
-export function codeExpired(e: CodeExpiredError): Response {
-	const body = { ok: false, code: 'code_expired', retryable: false, error: e.message } satisfies ApiError & {
-		error: string;
-	};
-	return Response.json(body, { status: 410 });
-}
-
-/** Thrown when a join names a room code that resolves to no room. Same wording as `/api/room-preview`'s 404 (both shown verbatim to a guest on the same screen) so there's one sentence for one failure, not two spellings of it. */
+/** Thrown when a join names a room code that resolves to no room (`404 not_found`). */
 export class RoomNotFoundError extends Error {
 	readonly code: string;
 	constructor(code: string) {

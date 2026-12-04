@@ -16,6 +16,7 @@ import { SEL } from '../../world/selectors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { joinData } from '../../world/join';
 
 const LOST = 'Signed out';
 // Media for the PR, only when asked for: `P20_SHOTS=/dir`.
@@ -181,7 +182,7 @@ test('a tab that heard nothing catches up on a reconnect and when it comes to th
 	// The server closed A's socket, so A reconnected, asked, and was told no.
 	await expect(a.getByText(LOST)).toBeVisible({ timeout: 2_000 });
 
-	const join = await context.request.post('/api/join', { data: { displayName: 'Theo', code: world.code } });
+	const join = await context.request.post('/api/join', { data: joinData(world.code, 'Theo') });
 	expect(join.status()).toBe(200);
 	await a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 	await expect(meName(a)).toHaveText('Theo', { timeout: 1_000 });

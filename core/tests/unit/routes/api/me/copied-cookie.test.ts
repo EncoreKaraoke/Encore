@@ -13,6 +13,7 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { keptCaller } from '$lib/server/people/keep';
 import { POST as joinPost } from '$routes/api/join/+server';
+import { joinBody } from '$test';
 import { GET as listNights, DELETE as deleteNights } from '$routes/api/me/nights/+server';
 import { GET as listPlaylists, POST as createPlaylist } from '$routes/api/me/playlists/+server';
 import { DELETE as deletePlaylist } from '$routes/api/me/playlists/[id]/+server';
@@ -86,13 +87,15 @@ test("a copied singer cookie, kept online, reaches none of the person's nights o
 	const app = installApp();
 	const theo = app.people.create('Theo', 1, T0);
 	const owner = jar({ [DEVICE_COOKIE]: theo.token });
-	expect((await joinPost(ev('POST', '/api/join', owner, { returning: true }))).status).toBe(200);
+	const code = app.rooms.byId(app.activeRoomId)!.code;
+	expect((await joinPost(ev('POST', '/api/join', owner, joinBody(code, { returning: true })))).status).toBe(200);
 	const thief = jar(Object.fromEntries(owner.values));
 	const copied = app.singers.bySessionToken(thief.get(SESSION_COOKIE))!;
 	// The thief holds a live socket on the copied night; the owner's rotating return ends it anyway (#1250).
 	app.presence.connect(copied.id);
 	owner.delete(SESSION_COOKIE);
-	const back = await joinPost(ev('POST', '/api/join', owner, { returning: true, displayName: 'Theo 2' }));
+	// D-33: a return carries no name; the person comes from the device cookie alone.
+	const back = await joinPost(ev('POST', '/api/join', owner, joinBody(code, { returning: true })));
 	expect(back.status).toBe(200);
 	const tonight = app.singers.bySessionToken(owner.get(SESSION_COOKIE))!;
 	app.clock += 3 * 60_000;

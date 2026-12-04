@@ -33,6 +33,7 @@ import { sendPlayerCommand } from '../probe/audio-probe-support';
 import { join } from 'node:path';
 import { SETTLE_MS } from '$lib/transport-target';
 import { MAX_LYRICS_SCALE_PCT } from '$lib/contract';
+import { joinData } from '../../world/join';
 
 /** `cleanup` runs after the capture, pass or fail: a row that starts a fake worker stops it there. */
 type Make = (browser: Browser, world: World, cleanup: (fn: () => Promise<unknown>) => void) => MotionScenario;
@@ -153,7 +154,7 @@ function otherTab(kind: 'left' | 'adopted', width: number): Make {
 			const request = page.context().request;
 			if (kind === 'left') await request.post('/api/leave');
 			else {
-				await request.post('/api/join', { data: { displayName: `Theo${++joins}`, code: world.code } });
+				await request.post('/api/join', { data: joinData(world.code, `Theo${++joins}`) });
 				// The tab reloads as them, by design: wait for the new page so the capture reads it, not a torn-down one.
 				const loaded = page.waitForEvent('load');
 				await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

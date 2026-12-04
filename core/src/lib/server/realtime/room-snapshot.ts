@@ -15,6 +15,7 @@ import type {
 	RoomSettings,
 	RoomSnapshot,
 	RoomView,
+	Slot,
 	Song,
 	TvStatus,
 	Turn
@@ -130,10 +131,19 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 function meOf(sync: Sync, facts: RoomFacts): MeView {
 	const viewer = facts.viewer;
 	const singer = viewer ? sync.singers?.find((s) => s.id === viewer) : undefined;
-	const room = { host: facts.host ?? null };
+	return meViewOf(singer, facts.host ?? null, facts.now);
+}
+
+/** One singer's `me`, as the snapshot and `POST /api/join` both hand it out. No singer is a TV or spectator's. */
+export function meViewOf(
+	singer: { id: string; displayName: string; slot: Slot } | undefined,
+	host: HostState | null,
+	now: number
+): MeView {
+	const room = { host };
 	// The same canRoom() the server decides with (D-02), so a locked control reads as locked before it is tried.
 	const capabilities = Object.fromEntries(
-		ROOM_CONTROLS.map((c) => [c, canRoom({ singerId: singer?.id ?? '' }, room, c, facts.now)])
+		ROOM_CONTROLS.map((c) => [c, canRoom({ singerId: singer?.id ?? '' }, room, c, now)])
 	) as Record<RoomControl, 'yes' | 'locked'>;
 	// shortcut: a TV or spectator has no seat; it gets an empty `me` until TvSnapshot (ENC-API-060).
 	return {

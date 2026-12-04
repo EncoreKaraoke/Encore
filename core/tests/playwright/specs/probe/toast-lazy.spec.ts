@@ -3,6 +3,7 @@
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong, goOffline, openQueue } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
+import { joinData } from '../../world/join';
 import type { Browser, Page } from '@playwright/test';
 
 const TRACKS = ['caroline', 'bohemian', 'prayer'];
@@ -37,9 +38,7 @@ async function firstVisitHost(world: World, browser: Browser, times: number) {
 	});
 	const host = await ctx.newPage();
 	const headers = { origin: world.baseURL };
-	expect(
-		(await host.request.post('/api/join', { data: { displayName: 'Host', color: '#ff8800' }, headers })).ok()
-	).toBe(true);
+	expect((await host.request.post('/api/join', { data: joinData(world.code, 'Host'), headers })).ok()).toBe(true);
 	expect(
 		(await host.request.post('/api/admin/session', { data: { key: 'playwright-host-key-not-a-secret' }, headers })).ok()
 	).toBe(true);

@@ -9,12 +9,10 @@
 // anonymous and the roster would stay empty with nothing to explain why. Bun's global does support headers,
 // which is why the old .mjs driver got away with it.
 import { WebSocket } from 'ws';
+import { activeRoomCode, joinData } from './join';
 
-/** 32 characters is the ceiling `SingerRepository` admits (`displayName.trim().slice(0, 32)`). */
-const MAX_DISPLAY_NAME = 32;
-
-/** The eight singer hues, in palette order. */
-const HUES = ['#8b5cf6', '#ec4899', '#22c55e', '#f59e0b', '#3b82f6', '#f43f5e', '#a855f7', '#10b981'];
+/** 16 UTF-16 units is the most a join takes (D-33, `NAME_MAX`). */
+const MAX_DISPLAY_NAME = 16;
 
 /**
  * Long enough to wrap the roster onto several rows at 720p, and UNIQUE per caller: the singers table is
@@ -35,12 +33,14 @@ export interface Roster {
 export async function seedRoster(baseURL: string, names: string[]): Promise<Roster> {
 	const sockets: WebSocket[] = [];
 	const wsBase = baseURL.replace(/^http/, 'ws');
+	const code = await activeRoomCode(baseURL);
 
 	for (const [i, displayName] of names.entries()) {
 		const res = await fetch(`${baseURL}/api/join`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ displayName, color: HUES[i % HUES.length] })
+			// The eight hues the old seed used, as slots 1..8.
+			body: JSON.stringify(joinData(code, displayName, (i % 8) + 1))
 		});
 		if (!res.ok) {
 			throw new Error(`join failed for ${displayName}: ${res.status} ${await res.text()}`);

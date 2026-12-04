@@ -1679,7 +1679,7 @@ no state can show an identity pane for a room that was never confirmed. Step 1 i
 reached only by a guest with no code in the URL or whose scanned code did not resolve. Step 2 is the IDENTITY
 pane — the room confirmed IN WORDS, the name field, the colour, the CTA — and the only pane a guest who
 scanned the television's QR ever sees. The room has no NAME in the schema, so "confirmed in words" is who is
-here, from the room-preview endpoint. While that lookup is out, its `role="status"` line is in the accessibility tree
+here, from the join preview (`GET /api/join/{code}`, through the `legacyRoomPreview` shim). While that lookup is out, its `role="status"` line is in the accessibility tree
 from the first frame, holding the sentence's box with an unseen spinner, and "Finding the room…" is written into it
 only past `PENDING_GRACE_MS` (300 ms). So a quick room never flickers it, a slow one still says so, and a screen
 reader hears the words as an addition to a region it already knows (#1089, #1328). The sentence that replaces it is

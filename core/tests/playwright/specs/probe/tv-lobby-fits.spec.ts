@@ -45,7 +45,8 @@ test('the lobby holds still as the roster wraps from one row to two', async ({ w
 	const worker = await startFakeWorker(world, { seconds: 60 });
 	try {
 		const tv = await world.openTv();
-		await world.openPhone('Bartholomew Featherstonehaugh');
+		// The longest name a join takes (16 UTF-16 units, D-33).
+		await world.openPhone('Bartholomew Feat');
 		await expect(tv.locator('.lobby h1')).toHaveText('Pick a song');
 		const tops = async () => {
 			const out: number[] = [];

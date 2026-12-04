@@ -33,6 +33,7 @@ import { startFakeWorker, startObservingWorker } from '../../world/workers';
 import { startCore, TEST_HOST_KEY } from '../../world/core';
 import { WebSocket } from 'ws';
 import { HELLO, legacyEvents } from '../../world/frames';
+import { activeRoomCode, joinData } from '../../world/join';
 import { request as httpRequest } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -87,7 +88,9 @@ async function hostCookie(baseURL: string): Promise<string> {
 
 /** Join over HTTP and keep the session cookie: a singer's socket hears the room, and /api/process needs one. */
 async function joinAs(baseURL: string, displayName: string): Promise<string> {
-	const r = await api(baseURL, 'POST', '/api/join', { body: { displayName, color: '#7c5cff' } });
+	const r = await api(baseURL, 'POST', '/api/join', {
+		body: joinData(await activeRoomCode(baseURL), displayName)
+	});
 	if (r.status !== 200) throw new Error(`join failed for ${displayName}: HTTP ${r.status} ${r.text}`);
 	const cookie = (r.setCookie ?? '').split(';')[0]?.trim();
 	if (!cookie) throw new Error(`no cookie back from /api/join for ${displayName}`);

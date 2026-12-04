@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startCore, type Core } from '../../world/core';
 import { HELLO } from '../../world/frames';
+import { joinOverHttp } from '../../world/join';
 
 let core: Core;
 let mediaDir: string;
@@ -56,13 +57,9 @@ test('a reconnect at the current epoch gets only the missed deltas; another epoc
 	const { epoch, rev } = first as { epoch: string; rev: number };
 
 	// While that client is away, Ana joins and her phone connects: the roster moves, which is a delta.
-	const r = await fetch(`${core.baseURL}/api/join`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ displayName: 'Ana', color: '#e5484d' })
-	});
-	const ana = ((await r.json()) as { singer: { id: string } }).singer.id;
-	const phone = await open((r.headers.get('set-cookie') ?? '').split(';')[0]);
+	const anaJoin = await joinOverHttp(core.baseURL, 'Ana');
+	const ana = anaJoin.id;
+	const phone = await open(anaJoin.cookie);
 	phone.ws.send(HELLO);
 	await sleep(400);
 
