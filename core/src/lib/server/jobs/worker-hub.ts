@@ -1329,7 +1329,9 @@ export class WorkerHub {
 			const cap = capabilityFor(job);
 			const since = this.#unservableSince.get(job.id);
 			if (since !== undefined) {
-				if (now - since < UNSERVABLE_TTL_MS) continue;
+				// D-12: with no maker in the room the song is held, not failed, and its clock restarts until one is back.
+				if (!this.#verdict.canMake) this.#unservableSince.set(job.id, now);
+				if (!this.#verdict.canMake || now - since < UNSERVABLE_TTL_MS) continue;
 				const updated = this.#d.jobs.fail(job.id, `${UNSERVABLE_ERROR_PREFIX} '${cap}' within ${ttlSec}s`, now);
 				this.#unservableSince.delete(job.id);
 				reportTerminalFailure(updated, 'unservable', this.#failureSinks());
@@ -1391,7 +1393,12 @@ export class WorkerHub {
 
 		const entries = this.#d.queueEntries();
 		const current = this.#d.currentEntryId?.() ?? null;
-		const runnable = queued.filter((j) => !waitsForTurn(j, entries, current));
+		// In line order as it stands now (D-12): a job's priority is its turn's place when it was filed, and turns held
+		// while no maker was here may have moved since.
+		const place = (mediaId: string) => entries.findIndex((e) => e.mediaId === mediaId && isWaiting(e));
+		const runnable = queued
+			.filter((j) => !waitsForTurn(j, entries, current))
+			.map((j) => (place(j.mediaId) >= 0 ? { ...j, priority: place(j.mediaId) } : j));
 		const refused = (jobId: string, workerId: string) => this.#unknownTo.get(jobId)?.has(workerId) === true;
 		for (const { jobId, workerId } of planAssignments(runnable, workers, capabilityFor, refused, route)) {
 			this.#unservableSince.delete(jobId); // it found a worker; a later stall is a fresh event

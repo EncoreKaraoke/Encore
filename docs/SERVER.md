@@ -2486,6 +2486,12 @@ and its `fetch` job dying 120 s later for want of a connected worker.
 - **A job whose capability no connected worker advertises is flagged `unservable`** on `media:status`, and
   only when the song is not already playable — a stalled `align` follow-up on a published song is left
   alone, because missing lyrics is not missing audio.
+- **Held songs (D-12).** While the room's `canMake` verdict is false, an unservable job is never failed at the
+  120 s TTL: it waits, and its clock restarts until a maker is back. The snapshot reads every song still to be
+  made as `held` (`Song.state`) and every turn on one as `held` (`Turn.status`), in its place; ready songs still
+  play. A capable worker joining flips `canMake` at once, the room re-reads its turns as `preparing`, the checks
+  are rebuilt so the `maker` box warning clears, and dispatch orders jobs by their turns' places in the line as
+  it stands then, not as it stood when the jobs were filed.
 
 ### Saved workers
 
