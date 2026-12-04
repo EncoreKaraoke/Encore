@@ -4,7 +4,7 @@
 // their original opId, which the server dedupes (D-20). Undo is `line.undo` with the ack's token (AR-24). UI-free: the
 // layout hands in the toasts. See docs/FRONTEND.md#the-ops-queue.
 import { en } from '../copy/en';
-import type { ErrorCode, OpId, RoomOp, UndoToken } from '../contract';
+import type { BanShame, ErrorCode, OpId, RoomOp, UndoToken } from '../contract';
 import type { ServerFrame } from '../contract/socket';
 import { request } from './api';
 import type { PartyStore } from './store.svelte';
@@ -19,6 +19,8 @@ export interface OpSink {
 	saved(message: string, o?: ToastLine): void;
 	/** It landed and its Undo is an op of the phone's own (an Add's is removing that turn): the toast with Undo. */
 	inverse?(message: string, run: () => void, o?: ToastLine): void;
+	/** D-49: the song is banned. The popup says so instead of any toast (G-06 §12); `songId` is the song it tried. */
+	banned?(shame: BanShame, songId: string, title: string | undefined): void;
 }
 
 /** A landed op's second toast line: what the TV says about it (H-05 §6, `toast.onTv`). */
@@ -35,9 +37,10 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** An own op kept on this phone while offline: a socket command, or a playlist write over HTTP. `nightId` is the night
  *  it was made in (`RoomView.nightId`, D-20): it replays only then, so an Add left from an earlier night never lands in
- *  the next one, though a box keeps one room for good. */
+ *  the next one, though a box keeps one room for good. A command's `title` is its song's, so a replayed Add refused
+ *  `song_banned` can still name it after a reload (D-49). */
 export type QueuedOp = { opId: OpId; nightId: string } & (
-	{ kind: 'cmd'; op: RoomOp } | { kind: 'http'; method: 'PUT' | 'PATCH'; path: string; body: unknown }
+	{ kind: 'cmd'; op: RoomOp; title?: string } | { kind: 'http'; method: 'PUT' | 'PATCH'; path: string; body: unknown }
 );
 type HttpOp = Extract<QueuedOp, { kind: 'http' }>;
 
@@ -53,6 +56,8 @@ export interface RunOptions {
 	inverseWhile?: () => boolean;
 	/** The TV's line under the toast's sentence. */
 	tv?: string;
+	/** The song's title, for the banned-song popup when the server refuses it (D-49). */
+	title?: string;
 }
 
 export const QUEUE_KEY = 'enc-ops';
@@ -65,6 +70,9 @@ interface Pending {
 	tv?: string;
 	/** A queued replay: a refusal of a turn that is already gone says nothing (AR-23). */
 	replayed?: boolean;
+	/** The op as sent, and its song's title: a `song_banned` reject names the song it tried (D-49). */
+	op?: RoomOp;
+	title?: string;
 	settle?: (r: { ok: true } | { ok: false; code: ErrorCode }) => void;
 }
 
@@ -107,7 +115,7 @@ export class OpQueue {
 			const nightId = this.#nightId();
 			if (!nightId || !this.#ownQueueable(op)) return null;
 			o.apply?.();
-			this.#enqueue({ kind: 'cmd', opId, nightId, op });
+			this.#enqueue({ kind: 'cmd', opId, nightId, op, ...(o.title !== undefined && { title: o.title }) });
 			this.#sink.saved(en.line.offlineMine);
 			return opId;
 		}
@@ -117,7 +125,9 @@ export class OpQueue {
 			message: o.message,
 			inverse: o.inverse,
 			inverseWhile: o.inverseWhile,
-			tv: o.tv
+			tv: o.tv,
+			op,
+			title: o.title
 		});
 		if (!this.#client.send({ t: 'cmd', opId, op })) this.#settle(opId, 'network');
 		return opId;
@@ -193,7 +203,19 @@ export class OpQueue {
 			return true;
 		}
 		if (f.t === 'reject') {
-			if (!this.#pending.has(f.opId)) return false;
+			const p = this.#pending.get(f.opId);
+			if (!p) return false;
+			const songId = p.op && 'songId' in p.op ? p.op.songId : undefined;
+			const shame = f.detail?.shame;
+			if (f.code === 'song_banned' && songId && (shame === 'builtin' || shame === 'custom') && this.#sink.banned) {
+				// The tick rolls back with no toast, a replayed Add included: the popup is the whole answer (G-06 §12).
+				this.#pending.delete(f.opId);
+				this.#unqueue(f.opId);
+				p.rollback();
+				p.settle?.({ ok: false, code: f.code });
+				this.#sink.banned(shame, songId, p.title);
+				return true;
+			}
 			this.#settle(f.opId, f.code);
 			return true;
 		}
@@ -224,7 +246,7 @@ export class OpQueue {
 					// Already sent on this socket (the open's pass, then its snapshot's): its ack settles it.
 					if (this.#pending.has(q.opId)) continue;
 					// Socket sends keep their order; the ack or reject settles it (a resend reuses the opId).
-					this.#pending.set(q.opId, { rollback: () => {}, replayed: true });
+					this.#pending.set(q.opId, { rollback: () => {}, replayed: true, op: q.op, title: q.title });
 					if (!this.#client.send({ t: 'cmd', opId: q.opId, op: q.op })) {
 						this.#pending.delete(q.opId);
 						return;

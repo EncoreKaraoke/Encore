@@ -802,6 +802,15 @@ export const en = {
 		onlineError: "Can't search online right now. Showing songs here only."
 	},
 
+	// ── G-06 §12 · The banned-song popup (D-49); a custom ban's headline is the server's pool, not copy ──
+	shame: {
+		builtin: { headline: 'Good times never seemed so... no.', gag: 'BA BA BAA' },
+		body: (song: string) => `${song} is on the do-not-sing list.`,
+		pick: 'Pick something else',
+		fine: 'Fine...',
+		custom: { fallback: 'Are you sure about this?' }
+	},
+
 	// ── C7 · Singer chip and colour slots ──
 	// shortcut: C7 names these words but no spec gives them keys; ENC-DS (C7) may rename them in this group.
 	singer: {
