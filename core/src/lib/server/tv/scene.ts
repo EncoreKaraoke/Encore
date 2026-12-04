@@ -31,6 +31,8 @@ export interface SceneInput {
 	/** A between-songs card on show (phase change, featured crate, the night so far) and when it ends. A phase card
 	 *  names the change. */
 	hold: { kind: 'phase' | 'featured' | 'so-far'; endsAt: number; from?: Phase; to?: Phase } | null;
+	/** T-05: nothing on stage, and the first turn in line is being made (or its making failed under 3 s ago). */
+	making?: boolean;
 }
 
 /** What a scene's payload is built from, beyond `SceneInput` (D-47). Each is absent until its D-item feeds it. */
@@ -71,8 +73,11 @@ export function scenePayload(sc: TvScene, s: SceneInput, f: PayloadFacts): TvSce
 		case 'lobby':
 			return { scene: 'lobby', ...(f.last && { last: f.last }) };
 		case 'making':
-			// shortcut: the step rows read D-16's jobs (ENC-API-090); until then the card has no steps and no estimate.
-			return { scene: 'making', making: f.making ?? { songId: '', for: { singerId: '' }, steps: [], pct: 0 } };
+			// With no jobs read (a fixture room), the card has no steps and no estimate.
+			return {
+				scene: 'making',
+				making: f.making ?? { songId: '', title: '', artist: '', for: { singerId: '' }, steps: [], pct: 0 }
+			};
 		case 'featured':
 		case 'so-far':
 			return { scene: sc, endsAt: iso(s.hold?.endsAt ?? s.now) };
@@ -104,5 +109,6 @@ export function scene(s: SceneInput): TvScene {
 	}
 	if (!s.started || s.here === 0) return 'attract';
 	if (s.hold && s.now < s.hold.endsAt) return s.hold.kind;
+	if (s.making) return 'making';
 	return 'lobby';
 }

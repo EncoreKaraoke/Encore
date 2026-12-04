@@ -5,7 +5,7 @@ import type { Server } from 'bun';
 import { graceMsOf, inLine, isWaiting, roomTvTopic, type ServerEvent } from '../../contract';
 import type { PlaybackOp, ReactOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
-import type { Cheers, Delta, RoomSnapshot, TvSnapshot } from '../../contract/state';
+import type { Cheers, Delta, JobType as StepJob, RoomSnapshot, TvSnapshot } from '../../contract/state';
 import type { LegacyFrame } from '../../ws/legacy-frame';
 import { buildHubDeps, setPublish, type EncoreApp } from '../app';
 import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
@@ -42,6 +42,9 @@ import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { typedOrigin } from '../public-origin';
 import { buildTvSnapshot, previousCodeOf, stageMediaOf, TV_TIMINGS } from '../tv/tv-snapshot';
 import { phaseAsk, TvHolds } from '../tv/holds';
+import { FAILED_HOLD_MS, makingSteps, type MakingFacts } from '../tv/making';
+import { typicalMinutes } from '../checks/facts';
+import type { JobStatus } from '../../contract/core/types';
 import type { FixtureTv, FixtureTvFacts } from '../fixture-tv';
 import { tvFeaturedCrate } from '../tv/featured';
 import { diffTv } from '../tv/tv-diff';
@@ -346,8 +349,48 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			...(fixture?.last && { payload: { last: fixture.last } }),
 			joinOrigin: ws.data.joinOrigin ?? '',
 			typed: typedOrigin,
-			stage: (songId) => stageMediaOf(app.mediaById.get(songId))
+			stage: (songId) => stageMediaOf(app.mediaById.get(songId)),
+			// T-05 reads the box's own jobs; a fixture room brings its own steps (`?state=T-05`), and without them no T-05.
+			...(fixture ? fixture.making && { making: () => fixture.making! } : { making: makingFacts })
 		});
+	}
+
+	/** T-05's step rows from the song's jobs (each step's live job, and the one that failed last), D-16's time, and when
+	 *  the making failed. A failure still inside T-05's hold schedules the one republish that moves the TVs on. */
+	function makingFacts(songId: string): MakingFacts {
+		const live: Partial<Record<StepJob, JobStatus>> = {};
+		for (const job of ['fetch', 'stems', 'align'] as const) {
+			const status = app.jobs.findLive(songId, job)?.status;
+			if (status) live[job] = status;
+		}
+		// `lastChainJob` reads only the three readiness steps; a step queued again is no longer failed.
+		const last = app.jobs.lastChainJob(songId);
+		const failed = last?.status === 'failed' && !live[last.jobType as StepJob] ? (last.jobType as StepJob) : null;
+		if (failed) holdEnds(last!.updatedAt + FAILED_HOLD_MS);
+		const usuallyMin = typicalNow();
+		return {
+			steps: makingSteps(live, failed),
+			...(usuallyMin !== null && { usuallyMin }),
+			...(failed && { failedAt: last!.updatedAt })
+		};
+	}
+	/** One republish when a failed step's hold ends, so the TVs leave T-05 for the lobby with nothing else moving. */
+	const failedHolds = new Set<number>();
+	function holdEnds(at: number): void {
+		const ms = at - app.now();
+		if (ms <= 0 || failedHolds.has(at)) return;
+		failedHolds.add(at);
+		setTimeout(() => {
+			failedHolds.delete(at);
+			broadcast(null);
+		}, ms + 50).unref?.();
+	}
+	/** D-16's typical time reads the attempt ledger; a TV snapshot is rebuilt on every change, so it is read once a
+	 *  minute. */
+	let typical: { at: number; min: number | null } | null = null;
+	function typicalNow(): number | null {
+		if (!typical || app.now() - typical.at >= 60_000) typical = { at: app.now(), min: typicalMinutes(app) };
+		return typical.min;
 	}
 
 	// TV-41: `/tv`'s first paint is the snapshot this screen's socket would be sent, built the same way with no socket
