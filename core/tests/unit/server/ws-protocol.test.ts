@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ADMIN_REFUSED_CLOSE_CODE, type ServerFrame } from '$lib/contract/socket';
+import type { LegacyFrame } from '$lib/ws/legacy-frame';
 import { startCore, type Core } from '../../playwright/world/core';
 
 let core: Core;
@@ -42,13 +43,17 @@ async function hello(frame: object) {
 	return s.frames;
 }
 
-test("a first hello gets one snapshot carrying today's room body", async () => {
-	const frames = await hello({ t: 'hello' });
+test("a first hello gets one RoomSnapshot, with today's room body riding in `legacy`", async () => {
+	const frames = (await hello({ t: 'hello' })) as LegacyFrame[];
 	expect(frames).toHaveLength(1);
 	const snap = frames[0]!;
-	if (snap.t !== 'snapshot' || !('legacy' in snap.room)) throw new Error(`not a snapshot: ${JSON.stringify(snap)}`);
+	if (snap.t !== 'snapshot' || !('me' in snap.room)) throw new Error(`not a RoomSnapshot: ${JSON.stringify(snap)}`);
 	expect(snap.epoch).toMatch(/^[0-9a-f-]{36}$/);
-	expect(snap.room.legacy.map((e) => e.type)).toEqual(['queue:sync', 'playback:state', 'nowplaying:changed']);
+	expect(Object.keys(snap.room).sort()).toEqual(
+		['cheers', 'me', 'now', 'people', 'recap', 'room', 'songs', 'turns', 'tv'].sort()
+	);
+	expect(snap.room.me.singerId).toBe('');
+	expect((snap.legacy ?? []).map((e) => e.type)).toEqual(['queue:sync', 'playback:state', 'nowplaying:changed']);
 });
 
 test('AC2: an old epoch gets a whole snapshot; the current epoch and rev get nothing', async () => {

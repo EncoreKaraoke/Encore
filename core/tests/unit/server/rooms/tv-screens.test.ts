@@ -255,7 +255,7 @@ it('parseTvShow takes the three layouts and nothing else', () => {
 it('server.ts tells a screen its layout, keeps the TV on everything, and the API takes only a valid layout', () => {
 	const server = socketSource();
 	// A screen that takes the seat shows the whole stage, from every seat move.
-	const seat = server.split('function announceSeat(')[1]!.split('\n}')[0]!;
+	const seat = server.split('function announceSeat(')[1]!.split('\n\t}')[0]!;
 	expect(seat).toContain('if (ws && n.mine) showEverythingOnSeat(ws.data.roomId!, n.key);');
 	// The host cannot set the seat's screen to words only.
 	const set = server.split('setShow: (id, show) => {')[1]!.split("return 'ok';")[0]!;

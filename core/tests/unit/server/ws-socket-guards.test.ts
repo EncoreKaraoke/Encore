@@ -55,8 +55,8 @@ async function syncedPosition(): Promise<number> {
 	ws.send(JSON.stringify({ t: 'hello' }));
 	await settle();
 	ws.close();
-	// The snapshot carries today's room body (D-01, $lib/ws/legacy-adapter.ts).
-	const legacy = frames.flatMap((f) => (f as { room?: { legacy?: Frame[] } }).room?.legacy ?? []);
+	// Today's room body rides the snapshot's `legacy` (DL-BLD-38, $lib/ws/legacy-adapter.ts).
+	const legacy = frames.flatMap((f) => (f as { legacy?: Frame[] }).legacy ?? []);
 	const pb = legacy.find((f) => f.type === 'playback:state');
 	if (!pb?.state) throw new Error(`no playback:state on hello; got ${frames.map((f) => f.type).join(',')}`);
 	return pb.state.positionSec;

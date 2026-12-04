@@ -26,7 +26,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 // `ws`, not Node's global, for the reason world/presence.ts gives: one WebSocket implementation per suite.
 import { WebSocket } from 'ws';
-import { legacyEvents } from '../../world/frames';
+import { HELLO, legacyEvents } from '../../world/frames';
 import type { Page } from '@playwright/test';
 
 /** A 16-bit PCM WAV's header is 44 documented bytes; everything past it is samples. */
@@ -119,6 +119,8 @@ async function watchStatus(baseURL: string, mediaId: string): Promise<StatusWatc
 		ws.once('open', () => resolve());
 		ws.once('error', (err) => reject(new Error(`media:status socket refused: ${err.message}`)));
 	});
+	// A socket hears the room only after its hello is answered (D-01).
+	ws.send(HELLO);
 	ws.on('message', (raw: Buffer | string) => {
 		try {
 			for (const m of legacyEvents(raw) as {

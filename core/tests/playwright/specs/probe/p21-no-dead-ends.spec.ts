@@ -16,7 +16,7 @@ import { stripReadsWhole } from '../gate/strip-measure';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { legacyEvents } from '../../world/frames';
+import { HELLO, legacyEvents } from '../../world/frames';
 import type { Page } from '@playwright/test';
 
 const AGREE_MS = 5_000;
@@ -31,6 +31,8 @@ async function awaitStatus(
 		ws.once('open', () => resolve());
 		ws.once('error', (err) => reject(err));
 	});
+	// A socket hears the room only after its hello is answered (D-01).
+	ws.send(HELLO);
 	const wait = new Promise<void>((resolve) => {
 		ws.on('message', (raw: Buffer | string) => {
 			for (const m of legacyEvents(raw) as { type?: string; mediaId?: string; status?: string; unservable?: boolean }[])

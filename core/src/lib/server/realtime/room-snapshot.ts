@@ -1,0 +1,215 @@
+// The D-01 `RoomSnapshot` one socket sees, built from today's room state (03 D-01, ENC-API-002). Pure: the input is
+// the viewer's already-redacted `queue:sync` (surprise.ts), so a hidden song is a stub here exactly as on the old
+// wire. Fields owned by later D-items are filled with their "not built yet" value, named per field.
+// Relative imports only: server.ts reaches this.
+
+import { isPlayable, type Media, type PlaybackState, type QueueEntry, type ServerEvent } from '../../contract';
+import { ROOM_CONTROLS, type RoomControl } from '../../contract/roles';
+import type {
+	MeView,
+	Now,
+	Person,
+	RecapTotals,
+	RoomSettings,
+	RoomSnapshot,
+	RoomView,
+	Song,
+	TvStatus,
+	Turn
+} from '../../contract/state';
+
+export type Sync = Extract<ServerEvent, { type: 'queue:sync' }>;
+
+export interface RoomFacts {
+	roomId: string;
+	code: string;
+	/** The socket's singer; undefined for a TV or a spectator. */
+	viewer: string | undefined;
+	/** The room's TV has a live seat. */
+	tvOnline: boolean;
+	/** Wall clock, ms: the anchor for `Now.positionSec`. */
+	now: number;
+}
+
+const iso = (ms: number) => new Date(ms).toISOString();
+
+// shortcut: today's slot is a colour, not one of 10 slots (D-27, ENC-API-069); every person reads as slot 1 until then.
+const SLOT = 1 as const;
+
+export const EMPTY_RECAP: RecapTotals = {
+	songs: 0,
+	singers: 0,
+	people: 0,
+	cheers: 0,
+	loud: null,
+	duets: [],
+	firsts: [],
+	privateCount: 0
+};
+
+function songOf(m: Media): Song {
+	const song: Song = {
+		id: m.id,
+		title: m.title,
+		artist: m.artist ?? '',
+		durationSec: m.durationSec,
+		// shortcut: `cant` and `held` are D-11/D-12 (ENC-API-035/036); a song is ready or still being made until then.
+		state: isPlayable(m) ? 'ready' : 'prep',
+		// shortcut: duets are D-07 (ENC-API-031); no song is a duet song until then.
+		duet: false,
+		hasGuide: !!m.vocalsRef
+	};
+	return song;
+}
+
+function settingsOf(room: Sync['settings']): RoomSettings {
+	const r = room?.room;
+	// shortcut: only the fields today's room settings already hold are read; the rest are D-43/D-44's defaults
+	// (ENC-API-143, ENC-API-144) until those items move them.
+	return {
+		queueOrder: r?.queueOrder ?? 'fair',
+		whoCanSkip: r?.whoCanSkip === 'singer' ? 'singer' : 'everyone',
+		songsPerGuest: null,
+		presenceGraceMinutes: r?.presenceGraceMinutes ?? 90,
+		audioOutput: 'tv',
+		guideLevelDefault: r?.guideLevelDefault ?? 0.35,
+		songIntro: 'short',
+		phasePeakAt: 22,
+		phaseLateAt: 24,
+		autoStartSec: 0,
+		tvLyrics: { style: 'fill', size: 'big', font: 'sign', caps: 'as', lines: '1', nudge: 0 },
+		tvBehind: 'beat',
+		tvDimLate: false,
+		tvOnScreen: { progress: true, next: 'end', cheers: true, qr: 'between', code: true }
+	};
+}
+
+function roomOf(sync: Sync, facts: RoomFacts): RoomView {
+	return {
+		id: facts.roomId,
+		code: facts.code,
+		// shortcut: rooms have no name yet (ENC-API-133/135 add `rooms.name`).
+		name: '',
+		// shortcut: night phases are D-22 (ENC-API-065).
+		phase: 'warmup',
+		phaseSince: iso(0),
+		lastCall: false,
+		settings: settingsOf(sync.settings),
+		// shortcut: the opt-in host is D-02 (ENC-API-010).
+		host: null,
+		// shortcut: the room cap is D-18 (ENC-API-056).
+		cap: 20,
+		boxWarnings: [],
+		checks: [],
+		featuredCrateId: null,
+		cratesRev: 0,
+		screens: [],
+		// shortcut: Start the party is D-39 (ENC-API-139); a room plays as soon as it has a song today.
+		started: true,
+		phasePending: null,
+		endAfter: null
+	};
+}
+
+function meOf(sync: Sync, viewer: string | undefined): MeView {
+	const singer = viewer ? sync.singers?.find((s) => s.id === viewer) : undefined;
+	const capabilities = Object.fromEntries(ROOM_CONTROLS.map((c) => [c, 'yes'])) as Record<RoomControl, 'yes'>;
+	// shortcut: a TV or spectator has no seat; it gets an empty `me` until TvSnapshot (ENC-API-060).
+	return {
+		singerId: singer?.id ?? '',
+		name: singer?.displayName ?? '',
+		slot: SLOT,
+		isHost: false,
+		isAdmin: false,
+		capabilities,
+		kept: false,
+		hasLogin: false,
+		tonight: []
+	};
+}
+
+function personOf(s: NonNullable<Sync['singers']>[number], here: boolean, away: boolean): Person {
+	return {
+		singerId: s.id,
+		name: s.displayName,
+		firstName: s.displayName.split(/\s+/)[0] ?? s.displayName,
+		slot: SLOT,
+		here,
+		away,
+		isHost: false,
+		joinedAt: iso(s.joinedAt),
+		sungTonight: 0
+	};
+}
+
+function turnOf(e: QueueEntry, place: number, viewer: string | undefined, song: Song | undefined, guide: number): Turn {
+	return {
+		id: e.id,
+		singer: { singerId: e.singerId },
+		partner: null,
+		duet: null,
+		songId: e.mediaId,
+		status: song && song.state !== 'ready' ? 'preparing' : 'queued',
+		place,
+		// shortcut: place and time estimates are D-25 (ENC-API-027).
+		etaMin: null,
+		mine: e.singerId === viewer,
+		keyShift: e.keyShift ?? 0,
+		guideLevel: e.guideLevel ?? guide,
+		ready: false,
+		retries: e.playFailures ?? 0,
+		out: false,
+		round: 1
+	};
+}
+
+function nowOf(sync: Sync, playback: PlaybackState, songs: Map<string, Song>, facts: RoomFacts): Now | null {
+	const entry = sync.entries.find((e) => e.id === playback.currentEntryId);
+	if (!entry) return null;
+	return {
+		turnId: entry.id,
+		singer: { singerId: entry.singerId },
+		partner: null,
+		songId: entry.mediaId,
+		state: playback.isPlaying ? 'playing' : 'paused',
+		// shortcut: today's playback keeps no start time; the Start ops of D-37 (ENC-API-137) stamp one.
+		startedAt: null,
+		positionSec: playback.positionSec,
+		positionAt: iso(facts.now),
+		durationSec: songs.get(entry.mediaId)?.durationSec ?? 0,
+		keyShift: playback.keyShift,
+		guideLevel: playback.guideLevel,
+		lyricsUrl: null,
+		canKey: true
+	};
+}
+
+/** The whole room as one viewer sees it. `sync` must already be redacted for `facts.viewer`. */
+export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: RoomFacts): RoomSnapshot {
+	const songs = new Map((sync.media ?? []).map((m) => [m.id, songOf(m)]));
+	const settings = settingsOf(sync.settings);
+	const queued = sync.entries.filter((e) => e.status === 'queued').sort((a, b) => a.rotationSeq - b.rotationSeq);
+	const turns = queued.map((e, i) => turnOf(e, i + 1, facts.viewer, songs.get(e.mediaId), settings.guideLevelDefault));
+	const now = nowOf(sync, playback, songs, facts);
+	const here = new Set(sync.online ?? []);
+	const away = new Set(sync.away ?? []);
+	const people = (sync.singers ?? [])
+		.filter((s) => here.has(s.id) || away.has(s.id))
+		.map((s) => personOf(s, here.has(s.id), away.has(s.id)));
+	// Every song a turn or the stage names, and only those (03 D-01).
+	const named = new Set([...turns.map((t) => t.songId), ...(now ? [now.songId] : [])]);
+	const tv: TvStatus = facts.tvOnline ? 'ok' : 'none';
+	return {
+		room: roomOf(sync, facts),
+		me: meOf(sync, facts.viewer),
+		people,
+		turns,
+		now,
+		songs: [...songs.values()].filter((s) => named.has(s.id)),
+		// shortcut: cheers counted in people are D-06 (ENC-API-030).
+		cheers: { people: 0, cheering: [], recent: [] },
+		tv: { status: tv },
+		// shortcut: the recap is D-17 (ENC-API-055).
+		recap: EMPTY_RECAP
+	};
+}

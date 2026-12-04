@@ -26,10 +26,10 @@ async function dropReady(page: Page, mediaId: string) {
 			const events = legacyEvents(m) as Ev[];
 			if (!events.some(isReady)) return ws.send(m);
 			seen.dropped++;
-			const f = JSON.parse(String(m)) as { t?: string; d?: Ev[] };
-			// A raw frame is dropped whole; a delta keeps its other events (the sync with it) and its rev, so only the
-			// ready frame goes missing, as on a flaky link that lost that one event.
-			if (f.t === 'delta') ws.send(JSON.stringify({ ...f, d: f.d!.filter((e) => !isReady(e)) }));
+			const f = JSON.parse(String(m)) as { t?: string; legacy?: Ev[] };
+			// A raw frame is dropped whole; a delta keeps its other events (the sync with it), its deltas and its rev, so
+			// only the ready frame goes missing, as on a flaky link that lost that one event.
+			if (f.t === 'delta') ws.send(JSON.stringify({ ...f, legacy: f.legacy!.filter((e) => !isReady(e)) }));
 		});
 	});
 	return seen;

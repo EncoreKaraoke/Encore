@@ -76,7 +76,7 @@ async function holdEnded(tv: Page, ms: number, mode?: 'drop' | 'untilFrame') {
 						}[];
 						try {
 							const f = JSON.parse(String(m.data));
-							events = f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f];
+							events = f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f];
 						} catch {
 							return;
 						}

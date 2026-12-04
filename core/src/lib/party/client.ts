@@ -78,8 +78,6 @@ export class PartyClient {
 	#rev = 0;
 	#resyncing = false;
 	#coalescer: Coalescer;
-	/** A snapshot body still in today's shape (until ENC-API-002): tracked for rev, not applied. */
-	#legacy = false;
 	#attempt = 0;
 	#closed = true;
 	#awaitingHb = false;
@@ -211,12 +209,9 @@ export class PartyClient {
 		this.#resyncing = false;
 		// Deltas still queued were sent before this snapshot, which already holds them.
 		this.#coalescer.clear();
-		this.#legacy = 'legacy' in f.room;
-		if (!this.#legacy) {
-			if (this.#o.role === 'phone') this.#o.store.applySnapshot(f.room as RoomSnapshot);
-			// shortcut: the rest of TvSnapshot belongs to the TV screens' own store; this client keeps the extras only.
-			else this.#o.store.tvExtras = (f.room as TvSnapshot).extras ?? {};
-		}
+		if (this.#o.role === 'phone') this.#o.store.applySnapshot(f.room as RoomSnapshot);
+		// shortcut: the rest of TvSnapshot belongs to the TV screens' own store; this client keeps the extras only.
+		else this.#o.store.tvExtras = (f.room as TvSnapshot).extras ?? {};
 		this.#o.store.rev = f.rev;
 	}
 
@@ -230,8 +225,7 @@ export class PartyClient {
 			return;
 		}
 		this.#rev = f.rev;
-		if (this.#legacy) return void (this.#o.store.rev = f.rev);
-		for (const d of f.d as Delta[]) this.#coalescer.push(d);
+		for (const d of f.d) this.#coalescer.push(d);
 	}
 
 	#notice(n: RoomNotice): void {

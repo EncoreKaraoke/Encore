@@ -1,22 +1,33 @@
 // What every phone and TV socket shares: the D-01 envelope (hello, hb, resync, cmd), the delta ring, the room
-// broadcast with per-viewer surprise redaction, and presence. See docs/SERVER.md#the-socket-protocol.
+// broadcast as per-socket deltas with surprise redaction, and presence. See docs/SERVER.md#the-socket-protocol.
 
 import type { Server } from 'bun';
 import { graceMsOf, roomTvTopic, type ServerEvent } from '../../contract';
 import { parseClientFrame, type ServerFrame } from '../../contract/socket';
+import type { Delta, RoomSnapshot } from '../../contract/state';
+import type { LegacyFrame } from '../../ws/legacy-frame';
 import { buildHubDeps, setPublish, type EncoreApp } from '../app';
+import { createFrameCoalescer } from '../realtime/frame-coalescer';
 import { syncEvent, type HubDeps } from '../realtime/hub';
 import { nowPlayingEvent } from '../realtime/player';
-import { DeltaRing, SnapshotPacer, type Logged } from '../realtime/ring';
+import { DeltaRing, SnapshotPacer } from '../realtime/ring';
+import { deltasFor, diffSnapshots } from '../realtime/room-diff';
+import { buildRoomSnapshot, type Sync } from '../realtime/room-snapshot';
 import { broadcastTopicFor, subscribeTopicFor, tvTopicFor } from '../realtime/room-scope';
 import { SingerSockets } from '../realtime/singer-sockets';
-import { fanOut, hiddenFrom, redactFor } from '../realtime/surprise';
+import { hiddenFrom, redactFor } from '../realtime/surprise';
 import type { SocketData, Ws } from './socket-data';
 import type { TvChannel } from './tv';
 
 // The grace clock starts when a singer's last pending song leaves the queue, so a queue change moves
 // membership as surely as a socket closing. 20s balances timeliness against a per-tick scan.
 const MEMBERSHIP_SWEEP_MS = 20_000;
+
+/** One logged broadcast: the room-wide deltas (as a TV sees them, `me` left out) and the event it was. */
+interface Logged {
+	d: Delta[];
+	event: ServerEvent;
+}
 
 export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const state = app.state;
@@ -26,13 +37,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const seenOps = new Set<string>();
 
 	// Every room broadcast, logged under one room-global rev for replay (D-01).
-	const ring = new DeltaRing<ServerEvent>();
+	const ring = new DeltaRing<Logged>();
 
 	// A Leave reaches every socket of the leaver, not just the tab that asked (src/lib/server/realtime/singer-sockets.ts).
 	const singerSockets = new SingerSockets<Ws>();
 	app.releaseSinger = (singerId) => singerSockets.release(singerId);
 
-	// Every phone and TV socket, so a frame naming a surprise song (#1463) can go to each as its viewer may see it.
+	// Every phone and TV socket, so each gets the room as its viewer may see it (#1463).
 	const roomSockets = new Set<Ws>();
 	function redactedFor(ws: Ws, e: ServerEvent): ServerEvent[] {
 		return redactFor(e, state.entries, ws.data.singerId, app.mediaById, app.surpriseHolds.live(app.now()));
@@ -41,20 +52,35 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	function sendTo(ws: Ws, e: ServerEvent): void {
 		for (const f of redactedFor(ws, e)) ws.send(JSON.stringify(f));
 	}
-	const send = (ws: Ws, f: ServerFrame) => ws.send(JSON.stringify(f));
-	/** One logged delta as one frame, so a socket's revs stay contiguous even when its redacted copy is empty. */
-	const deltaFrame = (entry: Logged<ServerEvent>, d: ServerEvent[]): ServerFrame => ({
-		t: 'delta',
-		epoch: ring.epoch,
-		from: entry.rev,
-		rev: entry.rev,
-		d
-	});
-	/** The whole room, as this socket's viewer may see it. */
+	const send = (ws: Ws, f: ServerFrame | LegacyFrame) => ws.send(JSON.stringify(f));
+
+	/** The room as `viewer` may see it: today's state through the same redaction the old wire uses. */
+	function viewOf(viewer: string | undefined, sync: Sync): RoomSnapshot {
+		const holds = app.surpriseHolds.live(app.now());
+		const seen = redactFor(sync, state.entries, viewer, app.mediaById, holds)[0] as Sync;
+		return buildRoomSnapshot(seen, state.playback, {
+			roomId: app.activeRoomId,
+			code: app.rooms.byId(app.activeRoomId)?.code ?? '',
+			viewer,
+			tvOnline: tv.connected(),
+			now: app.now()
+		});
+	}
+	// The hooks a room-wide sync reads; nobody's per-socket values are in it.
+	let roomDeps: HubDeps | null = null;
+	const syncNow = (): Sync => syncEvent(state, (roomDeps ??= depsOf(undefined)));
+	// The room as a TV sees it after the last broadcast: what the ring's deltas are taken from.
+	let tvView: RoomSnapshot | null = null;
+
+	/** The whole room, as this socket's viewer may see it; its deltas count from here. */
 	function snapshotTo(ws: Ws, deps: HubDeps): void {
+		const sync = syncEvent(state, deps);
 		const playback = { type: 'playback:state', state: state.playback, rev: state.rev } satisfies ServerEvent;
-		const legacy = [syncEvent(state, deps), playback, nowPlayingEvent(deps)].flatMap((e) => redactedFor(ws, e));
-		send(ws, { t: 'snapshot', epoch: ring.epoch, rev: ring.rev, room: { legacy } });
+		const legacy = [sync, playback, nowPlayingEvent(deps)].flatMap((e) => redactedFor(ws, e));
+		const room = viewOf(ws.data.singerId, sync);
+		ws.data.frames?.clear();
+		ws.data.view = room;
+		send(ws, { t: 'snapshot', epoch: ring.epoch, rev: ring.rev, room, legacy });
 	}
 
 	// `here` holds a socket; `away` is in the room but unreachable, and is still counted.
@@ -85,29 +111,62 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// say so, or the next hello reply is built from a cache that still lists them.
 	app.refreshMembership = refreshMembership;
 
-	/** Every room event, to every socket of the room, as one logged delta (D-01). */
+	/** Every room event, as one logged rev: each socket gets the deltas from the room it last had, coalesced, with
+	 *  the event riding along for the old stores. */
 	function broadcast(e: ServerEvent): void {
 		const topic = broadcastTopicFor(app.activeRoomId);
-		// One frame for the room while nothing is hidden; with a surprise waiting, each socket gets its own view of it.
-		const holds = app.surpriseHolds.live(app.now());
-		const secret = hiddenFrom(state.entries, undefined).length > 0 || holds.size > 0;
-		const entry = ring.append(e, secret);
-		if (!secret) server?.publish(topic, JSON.stringify(deltaFrame(entry, [e])));
-		else
-			fanOut(
-				e,
-				state.entries,
-				app.mediaById,
-				[...roomSockets]
-					.filter((ws) => ws.isSubscribed(topic))
-					.map((ws) => ({ viewer: ws.data.singerId, send: (f: string) => ws.send(f) })),
-				holds,
-				(d) => [JSON.stringify(deltaFrame(entry, d))]
-			);
+		const secret = hiddenFrom(state.entries, undefined).length > 0 || app.surpriseHolds.live(app.now()).size > 0;
+		const sync = syncNow();
+		const nextTv = viewOf(undefined, sync);
+		const roomWide = diffSnapshots(tvView ?? nextTv, nextTv).filter((x) => x.type !== 'me.patch');
+		tvView = nextTv;
+		const entry = ring.append({ d: roomWide, event: e }, secret);
+		for (const ws of roomSockets) {
+			if (!ws.isSubscribed(topic) || !ws.data.view || !ws.data.frames) continue;
+			const next = viewOf(ws.data.singerId, sync);
+			const d = diffSnapshots(ws.data.view, next);
+			ws.data.view = next;
+			ws.data.frames.push(entry.rev, d, redactedFor(ws, e));
+		}
 		tv.boundary();
 	}
 	/** The TV topic, NEVER `broadcast`: phones are not subscribed to it. */
 	const publishToTv = (e: ServerEvent) => server?.publish(roomTvTopic(app.activeRoomId), JSON.stringify(e));
+
+	/** buildHubDeps (app.ts) wires every app-derived hook; only per-socket values are supplied here. */
+	function depsOf(ws: Ws | undefined): HubDeps {
+		return buildHubDeps(app, {
+			broadcast,
+			actorSingerId: ws?.data.singerId,
+			actorHostToken: ws?.data.hostToken,
+			actorDeviceToken: ws?.data.deviceToken,
+			listOnline: () => membership.here,
+			listAway: () => membership.away,
+			seenOp: (id) => {
+				if (seenOps.has(id)) return true;
+				seenOps.add(id);
+				if (seenOps.size > 4096) seenOps.delete(seenOps.values().next().value!);
+				return false;
+			},
+			// NON-recording, for the validation-failure re-ack path: a rejected op must not enter the
+			// ledger, or its own resend would falsely re-ack.
+			hasOp: (id) => seenOps.has(id),
+			tvConnected: tv.connected
+		});
+	}
+
+	/** The missed revs, one frame each, as this viewer reads them; the last also carries this socket's `me`. */
+	function replayTo(ws: Ws, missed: { rev: number; d: Logged }[], deps: HubDeps): void {
+		const now = viewOf(ws.data.singerId, syncEvent(state, deps));
+		missed.forEach((entry, i) => {
+			const d = deltasFor(entry.d.d, ws.data.singerId);
+			if (i === missed.length - 1) d.push({ type: 'me.patch', patch: now.me });
+			const legacy = redactedFor(ws, entry.d.event);
+			send(ws, { t: 'delta', epoch: ring.epoch, from: entry.rev, rev: entry.rev, d, legacy });
+		});
+		ws.data.frames?.clear();
+		ws.data.view = now;
+	}
 
 	return {
 		broadcast,
@@ -118,6 +177,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		/** Wired once the listener exists, so app-driven publishes route through the same instance `deps` uses. */
 		bind(s: Server<SocketData>): void {
 			server = s;
+			// The ring's deltas count from the room as it is now, so a replay across the first broadcast is whole.
+			tvView = viewOf(undefined, syncNow());
 			setPublish(broadcast, publishToTv);
 			setInterval(refreshMembership, MEMBERSHIP_SWEEP_MS).unref?.();
 		},
@@ -126,6 +187,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			ws.data.pacer = new SnapshotPacer(
 				() => app.now(),
 				(ms, run) => setTimeout(run, ms)
+			);
+			ws.data.frames = createFrameCoalescer<ServerEvent>((b) =>
+				send(ws, { t: 'delta', epoch: ring.epoch, from: b.from, rev: b.rev, d: b.d, legacy: b.extra })
 			);
 		},
 
@@ -147,27 +211,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			if (ws.data.singerId && app.presence.connect(ws.data.singerId)) refreshMembership();
 		},
 
-		/** buildHubDeps (app.ts) wires every app-derived hook; only per-socket values are supplied here. */
-		depsFor(ws: Ws): HubDeps {
-			return buildHubDeps(app, {
-				broadcast,
-				actorSingerId: ws.data.singerId,
-				actorHostToken: ws.data.hostToken,
-				actorDeviceToken: ws.data.deviceToken,
-				listOnline: () => membership.here,
-				listAway: () => membership.away,
-				seenOp: (id) => {
-					if (seenOps.has(id)) return true;
-					seenOps.add(id);
-					if (seenOps.size > 4096) seenOps.delete(seenOps.values().next().value!);
-					return false;
-				},
-				// NON-recording, for the validation-failure re-ack path: a rejected op must not enter the
-				// ledger, or its own resend would falsely re-ack.
-				hasOp: (id) => seenOps.has(id),
-				tvConnected: tv.connected
-			});
-		},
+		depsFor: (ws: Ws) => depsOf(ws),
 
 		/** The D-01 envelope (`t`), guarded before any field is read (API-02). False for a frame that is not one. */
 		envelope(ws: Ws, decoded: unknown, deps: HubDeps): boolean {
@@ -185,8 +229,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					pace(() => {
 						const answer = ring.answer(frame.epoch, frame.rev);
 						if (answer.kind === 'snapshot') snapshotTo(ws, deps);
-						if (answer.kind === 'replay')
-							for (const entry of answer.missed) send(ws, deltaFrame(entry, redactedFor(ws, entry.d)));
+						if (answer.kind === 'replay') replayTo(ws, answer.missed, deps);
+						if (answer.kind === 'none') ws.data.view = viewOf(ws.data.singerId, syncEvent(state, deps));
 					});
 					break;
 				case 'resync':
@@ -206,6 +250,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		},
 
 		close(ws: Ws): void {
+			ws.data.frames?.clear();
 			singerSockets.remove(ws);
 			roomSockets.delete(ws);
 			// The last socket closing marks AWAY, not gone: chip, place and songs are kept. Expiry to

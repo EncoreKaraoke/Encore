@@ -98,7 +98,7 @@ function instrumentSockets(): void {
 		s.addEventListener('message', (ev: MessageEvent) => {
 			try {
 				const f = JSON.parse(String(ev.data));
-				for (const e of (f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]) as {
+				for (const e of (f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) as {
 					type?: string;
 				}[])
 					if (e?.type === 'queue:sync') probe.syncCount++;

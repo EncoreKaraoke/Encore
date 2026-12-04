@@ -46,7 +46,7 @@ export function helloSync(page: Page) {
 				ws.onerror = () => reject(new Error('the probe socket would not open'));
 				ws.onmessage = (e: MessageEvent<string>) => {
 					const f = JSON.parse(e.data);
-					for (const m of (f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]) as {
+					for (const m of (f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) as {
 						type: string;
 					}[]) {
 						if (m.type !== 'queue:sync') continue;

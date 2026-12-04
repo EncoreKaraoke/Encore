@@ -224,9 +224,11 @@ async function rawSocket(ctx: BrowserContext, frames: unknown[]) {
 		const got: { type: string; reason?: string; isPlaying?: boolean }[] = [];
 		ws.onmessage = (e) => {
 			const f = JSON.parse(String(e.data));
-			got.push(...(f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]));
+			got.push(...(f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]));
 		};
 		await new Promise((r) => (ws.onopen = r));
+		// A socket hears the room only after its hello is answered (D-01).
+		ws.send(JSON.stringify({ t: 'hello' }));
 		for (const f of frames) ws.send(JSON.stringify(f));
 		await new Promise((r) => setTimeout(r, 1_500));
 		ws.close();

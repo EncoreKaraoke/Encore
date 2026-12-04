@@ -168,12 +168,17 @@ export class WsClient {
 			this.#opt.onResyncNeeded?.();
 			this.send(reply);
 		}
+		let asked = false;
 		for (const e of events) {
-			// gap detection: a patch that jumps more than one rev past the store means it missed something.
+			// gap detection: a patch that jumps more than one rev past the store means it missed something. Only the patch
+			// waits for the snapshot: a coalesced frame carries other events (a failure, a status) that still apply.
 			if (e.type === 'queue:patch' && e.patch.rev > this.#opt.getLastRev() + 1) {
-				this.#opt.onResyncNeeded?.();
-				this.send({ t: 'resync' });
-				return; // wait for the snapshot rather than applying a gapped patch
+				if (!asked) {
+					this.#opt.onResyncNeeded?.();
+					this.send({ t: 'resync' });
+				}
+				asked = true;
+				continue;
 			}
 			this.#opt.onEvent(e);
 		}

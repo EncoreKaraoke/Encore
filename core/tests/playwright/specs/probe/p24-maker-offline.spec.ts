@@ -44,7 +44,7 @@ async function firstSync(phone: Page): Promise<Record<string, unknown>> {
 				ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
 				ws.onmessage = (ev: MessageEvent<string>) => {
 					const f = JSON.parse(ev.data);
-					for (const m of (f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]) as Record<
+					for (const m of (f.t === 'snapshot' || f.t === 'delta' ? (f.legacy ?? []) : f.t ? [] : [f]) as Record<
 						string,
 						unknown
 					>[]) {

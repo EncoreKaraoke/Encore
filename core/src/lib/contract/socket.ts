@@ -1,7 +1,6 @@
 // The one socket protocol: hello, snapshot, deltas, commands and acks (03 §1.2, D-01), and the inbound guard
 // every client frame passes (API-02). See docs/SERVER.md#the-socket-protocol.
 
-import type { ServerEvent } from './core/events';
 import type { ErrorCode } from './errors';
 import type { NoticeWireKey } from './notices';
 import { parseRoomOp, type RoomOp, type UndoToken } from './ops';
@@ -15,12 +14,6 @@ export const RING_SIZE = 500;
 
 /** `role=admin` is refused until the admin channel exists (D-45, ENC-API-092). */
 export const ADMIN_REFUSED_CLOSE_CODE = 4401;
-
-// shortcut: old-UI shim for D-01, deleted by ENC-API-002. Today's room body and events ride the envelope until
-// 002 swaps in RoomSnapshot and Delta; `$lib/ws/legacy-adapter.ts` unwraps them for the old stores.
-export interface LegacyRoomBody {
-	legacy: ServerEvent[];
-}
 
 export type ClientFrame =
 	{ t: 'hello'; epoch?: string; rev?: number } | { t: 'hb' } | { t: 'resync' } | { t: 'cmd'; opId: OpId; op: RoomOp };
@@ -47,8 +40,8 @@ export type RoomEvent =
 /** One room-global `rev` (DL batch 3): a delta frame covers `from..rev`, and a client applies it when
  *  `from <= its rev + 1`. A frame addressed to one socket bumps nothing. */
 export type ServerFrame =
-	| { t: 'snapshot'; epoch: string; rev: number; room: RoomSnapshot | TvSnapshot | AdminSnapshot | LegacyRoomBody }
-	| { t: 'delta'; epoch: string; from: number; rev: number; d: Delta[] | ServerEvent[] }
+	| { t: 'snapshot'; epoch: string; rev: number; room: RoomSnapshot | TvSnapshot | AdminSnapshot }
+	| { t: 'delta'; epoch: string; from: number; rev: number; d: Delta[] }
 	| { t: 'event'; e: RoomEvent }
 	| { t: 'ack'; opId: OpId; rev: number; undo?: UndoToken }
 	| { t: 'reject'; opId: OpId; code: ErrorCode; detail?: Record<string, string> }

@@ -21,7 +21,14 @@ test.afterAll(async () => {
 	rmSync(mediaDir, { recursive: true, force: true });
 });
 
-type Frame = { t: string; epoch?: string; from?: number; rev?: number; d?: { type: string; online?: string[] }[] };
+type Frame = {
+	t: string;
+	epoch?: string;
+	from?: number;
+	rev?: number;
+	d?: { type: string; person?: { singerId: string; here: boolean } }[];
+	legacy?: { type: string; online?: string[] }[];
+};
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function open(cookie?: string): Promise<{ ws: WebSocket; frames: Frame[] }> {
@@ -68,8 +75,13 @@ test('a reconnect at the current epoch gets only the missed deltas; another epoc
 	expect(deltas.length).toBeGreaterThan(0);
 	expect(deltas.map((f) => f.from)).toEqual(deltas.map((_, i) => rev + 1 + i));
 	expect(deltas.every((f) => f.epoch === epoch && f.from === f.rev)).toBe(true);
-	const presence = deltas.flatMap((f) => f.d ?? []).filter((e) => e.type === 'singer:presence');
+	// The roster change as a D-01 delta, and as today's event riding along for the old stores (DL-BLD-38).
+	const joined = deltas.flatMap((f) => f.d ?? []).filter((e) => e.type === 'person.upsert');
+	expect(joined.at(-1)?.person).toMatchObject({ singerId: ana, here: true });
+	const presence = deltas.flatMap((f) => f.legacy ?? []).filter((e) => e.type === 'singer:presence');
 	expect(presence.at(-1)?.online).toContain(ana);
+	// The replay ends with this socket's own `me`.
+	expect(deltas.at(-1)!.d!.at(-1)?.type).toBe('me.patch');
 
 	// Up to date: nothing. Another run's epoch: one whole snapshot.
 	const now = deltas.at(-1)!.rev!;

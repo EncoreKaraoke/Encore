@@ -1,44 +1,56 @@
-// D-01 old-UI shim: the envelope in, today's events out, with the epoch and rev it spots a gap by.
+// D-01 old-UI shim (DL-BLD-38): the envelope in, the frame's `legacy` events out, with the epoch and rev it spots a
+// gap by. The new payload (`room`, `d`) is the new client's and never reaches the old stores.
 import type { ServerEvent } from '$lib/contract';
+import type { Delta } from '$lib/contract/state';
 import { LegacyAdapter } from '$lib/ws/legacy-adapter';
 import { expect, test } from 'bun:test';
 
 const sync: ServerEvent = { type: 'queue:sync', rev: 2, entries: [] };
 const patch: ServerEvent = { type: 'queue:patch', patch: { rev: 3, ops: [] } };
-const delta = (rev: number, d: ServerEvent[] = [patch], epoch = 'e1') => ({ t: 'delta', epoch, from: rev, rev, d });
+const order: Delta = { type: 'line.order', ids: [] };
+const snapshot = (rev: number, legacy: ServerEvent[] = []) => ({ t: 'snapshot', epoch: 'e1', rev, room: {}, legacy });
+const delta = (rev: number, legacy: ServerEvent[] = [patch], epoch = 'e1') => ({
+	t: 'delta',
+	epoch,
+	from: rev,
+	rev,
+	d: [order],
+	legacy
+});
 
 test("a snapshot hands over its legacy events; every hello, a reconnect's too, asks for a snapshot", () => {
 	const a = new LegacyAdapter();
 	expect(a.hello()).toEqual({ t: 'hello' });
-	expect(a.read({ t: 'snapshot', epoch: 'e1', rev: 9, room: { legacy: [sync] } })).toEqual({ events: [sync] });
+	expect(a.read(snapshot(9, [sync]))).toEqual({ events: [sync] });
 	expect(a.hello()).toEqual({ t: 'hello' });
 });
 
-test('contiguous deltas are applied and move the rev; a repeat is dropped', () => {
+test('contiguous deltas hand over their legacy events and move the rev; a repeat is dropped; `d` never leaks', () => {
 	const a = new LegacyAdapter();
-	a.read({ t: 'snapshot', epoch: 'e1', rev: 9, room: { legacy: [] } });
+	a.read(snapshot(9));
 	expect(a.read(delta(10))).toEqual({ events: [patch] });
 	expect(a.read(delta(10))).toEqual({ events: [] });
-	// A redacted copy with nothing left for this viewer still moves the rev.
+	// A frame with no legacy events for this viewer still moves the rev.
 	expect(a.read(delta(11, []))).toEqual({ events: [] });
-	expect(a.read(delta(12))).toEqual({ events: [patch] });
+	expect(a.read({ t: 'delta', epoch: 'e1', from: 12, rev: 12, d: [order] })).toEqual({ events: [] });
+	expect(a.read(delta(13))).toEqual({ events: [patch] });
 });
 
 test('a gap or another epoch asks for a resync, and deltas wait for the snapshot', () => {
 	const a = new LegacyAdapter();
-	a.read({ t: 'snapshot', epoch: 'e1', rev: 9, room: { legacy: [] } });
+	a.read(snapshot(9));
 	expect(a.read(delta(12))).toEqual({ events: [], reply: { t: 'resync' } });
 	expect(a.read(delta(10))).toEqual({ events: [] });
-	a.read({ t: 'snapshot', epoch: 'e1', rev: 12, room: { legacy: [] } });
+	a.read(snapshot(12));
 	expect(a.read(delta(13, [patch], 'e2'))).toEqual({ events: [], reply: { t: 'resync' } });
 });
 
 test('a gapped delta that beats the hello answer is dropped without a resync; the snapshot covers it', () => {
 	const a = new LegacyAdapter();
-	a.read({ t: 'snapshot', epoch: 'e1', rev: 9, room: { legacy: [] } });
+	a.read(snapshot(9));
 	a.hello(); // a reconnect at rev 9; the server's presence edge (rev 12) lands first
 	expect(a.read(delta(12))).toEqual({ events: [] });
-	expect(a.read({ t: 'snapshot', epoch: 'e1', rev: 12, room: { legacy: [sync] } })).toEqual({ events: [sync] });
+	expect(a.read(snapshot(12, [sync]))).toEqual({ events: [sync] });
 	a.read({ t: 'hb' });
 	expect(a.read(delta(14))).toEqual({ events: [], reply: { t: 'resync' } });
 });
