@@ -292,8 +292,14 @@ test('Keep me links tonight to the person, the opt-out follows, and Delete me re
 	sweepGuestNights(app as never);
 	expect(rows(app)).toHaveLength(2);
 
+	// The live cheers forget every key of theirs too (D-06), so no screen names them until the song ends.
+	const forgot: string[][] = [];
+	Object.assign(app, { forgetCheerer: (keys: string[]) => void forgot.push(keys) });
 	expect((await deleteMe(event('/api/me/person', 'DELETE', laterPhone))).status).toBe(200);
 	expect(rows(app)).toEqual([]);
+	expect(forgot).toHaveLength(1);
+	expect(forgot[0]![0]).toBe(personId);
+	expect(forgot[0]).toEqual(expect.arrayContaining([personId, singer.id, later.id]));
 });
 
 test('a Delete me landing between a turn ending and its row being written leaves no row', async () => {

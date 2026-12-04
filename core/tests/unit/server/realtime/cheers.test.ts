@@ -62,10 +62,27 @@ describe('counted in people', () => {
 		expect(recent.at(-1)!.by).toEqual({ singerId: 's11' });
 	});
 
+	test('Delete me mid-song: the person leaves the count, the names and the bursts at once', () => {
+		const { clock, cheers } = tally();
+		const kept: Cheerer = { key: 'p-maya', by: { singerId: 's-maya', personId: 'p-maya' }, firstName: 'Maya' };
+		cheers.react('t1', fan(1), 'clap');
+		clock.now += 10;
+		cheers.react('t1', kept, 'love');
+		expect(cheers.view('t1', 10).cheering).toEqual(['Maya', 'Fan1']);
+		expect(cheers.forget(['p-maya', 's-maya'])).toBe(true);
+		const after = cheers.view('t1', 10);
+		expect(after.people).toBe(1);
+		expect(after.cheering).toEqual(['Fan1']);
+		expect(after.recent.map((b) => b.by.singerId)).toEqual(['s1']);
+		// Nothing of theirs is left, so a second forget changes nothing and broadcasts nothing.
+		expect(cheers.forget(['p-maya', 's-maya'])).toBe(false);
+	});
+
 	test('a new turn starts from nothing; an old turn reads as nothing', () => {
 		const { cheers } = tally();
 		cheers.react('t1', fan(1), 'clap');
 		cheers.react('t2', fan(2), 'clap');
+		expect(cheers.forget(['s1'])).toBe(false);
 		expect(cheers.view('t1', 10)).toEqual({ people: 0, cheering: [], recent: [] });
 		expect(cheers.view('t2', 10).people).toBe(1);
 		expect(cheers.view(null, 10).people).toBe(0);
