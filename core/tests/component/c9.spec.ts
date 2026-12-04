@@ -175,6 +175,32 @@ test('S-06 §5: a working confirm blocks Cancel, × and Escape; a failure shows 
 	await expect(dialog(page).locator('[data-confirm]')).toHaveAttribute('aria-disabled', 'false');
 });
 
+test('AR-34, S-06 §5 (#2390): Back while a confirm is working stays on the page and closes nothing', async ({
+	page
+}) => {
+	await openC9(page);
+	// An entry of the app's own under the page, so Back is the app's: a link SvelteKit routes, to the same frame.
+	await page.evaluate(() => {
+		const a = document.createElement('a');
+		a.href = `${location.pathname}${location.search}&back=1`;
+		a.dataset.testBack = '';
+		a.textContent = 'next';
+		document.body.append(a);
+	});
+	await page.locator('[data-test-back]').click();
+	await expect(page).toHaveURL(/back=1/);
+	const url = page.url();
+
+	await page.locator('[data-open="confirm-working"]').click();
+	const d = dialog(page);
+	await d.locator('[data-confirm]').click();
+	await expect(d.locator('[data-confirm]')).toHaveAttribute('aria-busy', 'true');
+	await page.goBack();
+	await expect(d).toBeVisible();
+	await expect(d.locator('[data-confirm]')).toHaveAttribute('aria-busy', 'true');
+	expect(page.url()).toBe(url);
+});
+
 test('S-06 §1: the end-the-night confirm stacks confirm, alt, Cancel in view at 320 × 640, 130 %', async ({ page }) => {
 	await openC9(page, { text: 130, state: 'confirm-endnight' });
 	await page.setViewportSize({ width: 320, height: 640 });
