@@ -58,10 +58,10 @@ test('the TV pulls a loud outlier down against the library median carried on a l
 	await openBrowseFromHome(phone);
 
 	await world.becomeHost(phone);
-	const res = await phone.request.put(`${world.baseURL}/api/settings/room`, {
-		data: { loudnessNormalization: true }
+	const res = await phone.request.put(`${world.baseURL}/api/room/settings`, {
+		data: { patch: { loudnessNormalization: true } }
 	});
-	expect(res.ok(), `PUT /api/settings/room answered ${res.status()}`).toBe(true);
+	expect(res.ok(), `PUT /api/room/settings answered ${res.status()}`).toBe(true);
 
 	// Two workers, one at a time, because the fake worker reports ONE level for every stems job: the quiet nine
 	// through the first, the outlier through the second. Processed, NOT queued — the subject is a library the

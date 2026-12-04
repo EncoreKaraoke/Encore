@@ -123,8 +123,8 @@ async function lyricsStage(world: World): Promise<Stage> {
 
 async function putRoom(page: Page, body: Record<string, unknown>): Promise<void> {
 	// Through the PHONE's request context, which holds the host session the stage unlocked.
-	const res = await page.request.put('/api/settings/room', { data: body });
-	if (!res.ok()) throw new Error(`PUT /api/settings/room ${JSON.stringify(body)} -> ${res.status()}`);
+	const res = await page.request.put('/api/room/settings', { data: { patch: body } });
+	if (!res.ok()) throw new Error(`PUT /api/room/settings ${JSON.stringify(body)} -> ${res.status()}`);
 }
 async function putGlobal(page: Page, { syncMode }: { syncMode: 'forced' | 'lines' }): Promise<void> {
 	// The sync mode is the model profile's aligning mode (D-15): forced = word, lines = line.

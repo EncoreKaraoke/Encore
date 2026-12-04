@@ -297,10 +297,10 @@ test('[MOVED] the room default applies to a fresh song with no override', async 
 	try {
 		await awaitMixSrc(tv, media[0]!);
 		await world.becomeHost(phone);
-		const res = await phone.request.put(`${world.baseURL}/api/settings/room`, {
-			data: { guideLevelDefault: ROOM_DEFAULT_ON }
+		const res = await phone.request.put(`${world.baseURL}/api/room/settings`, {
+			data: { patch: { guideLevelDefault: ROOM_DEFAULT_ON } }
 		});
-		expect(res.ok(), `PUT /api/settings/room answered ${res.status()}`).toBe(true);
+		expect(res.ok(), `PUT /api/room/settings answered ${res.status()}`).toBe(true);
 		// settings:changed must land BEFORE the skip: lose that race and the fresh slot mounts with the
 		// pre-broadcast default of 0 — a different failure than the one under test.
 		await awaitGuideGain(tv, ROOM_DEFAULT_ON, 'the room default never reached the TV, so the skip would race it');

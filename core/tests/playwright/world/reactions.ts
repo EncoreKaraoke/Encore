@@ -73,8 +73,8 @@ function recordReacted(page: Page): string[] {
 export async function putRoom(page: Page, body: Record<string, unknown>): Promise<void> {
 	const host = await page.request.post('/api/admin/session', { data: { key: TEST_HOST_KEY } });
 	if (!host.ok()) throw new Error(`POST /api/admin/session -> ${host.status()}`);
-	const res = await page.request.put('/api/settings/room', { data: body });
-	if (!res.ok()) throw new Error(`PUT /api/settings/room ${JSON.stringify(body)} -> ${res.status()}`);
+	const res = await page.request.put('/api/room/settings', { data: { patch: body } });
+	if (!res.ok()) throw new Error(`PUT /api/room/settings ${JSON.stringify(body)} -> ${res.status()}`);
 }
 
 /**

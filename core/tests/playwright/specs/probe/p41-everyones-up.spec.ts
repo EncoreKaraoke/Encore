@@ -62,7 +62,9 @@ test('the TV says Everyone’s up, from Theo, lights every row and keeps Theo’
 		const maya = await world.openPhone('Maya');
 		const theo = await world.openPhone('Theo');
 		await world.becomeHost(maya);
-		await maya.request.put('/api/settings/room', { data: { lyricsHighlight: 'word', lyricsBall: 'bounce' } });
+		await maya.request.put('/api/room/settings', {
+			data: { patch: { lyricsHighlight: 'word', lyricsBall: 'bounce' } }
+		});
 		await readySong(world, maya, 'caroline');
 		await readySong(world, theo, 'believin');
 		await queueReady(maya, 'caroline');

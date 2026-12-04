@@ -43,8 +43,8 @@ test('the unreachable-address notice is on the host phone, and never on the TV',
 
 		// TIME LEFT IN THE NOW-SINGING CARD is ASCII too: `-0:02`, never the phone's typographic `−0:02`.
 		await world.becomeHost(phone);
-		const set = await phone.request.put('/api/settings/room', { data: { tvProgressStyle: 'card' } });
-		expect(set.ok(), `PUT /api/settings/room -> ${set.status()}`).toBe(true);
+		const set = await phone.request.put('/api/room/settings', { data: { patch: { tvProgressStyle: 'card' } } });
+		expect(set.ok(), `PUT /api/room/settings -> ${set.status()}`).toBe(true);
 		const left = tv.locator(`${SEL.lowerThird} .card-row .t`).last();
 		await expect(left, 'time left in the card is not an ASCII -m:ss').toHaveText(/^-\d+:\d\d$/, { timeout: 20_000 });
 

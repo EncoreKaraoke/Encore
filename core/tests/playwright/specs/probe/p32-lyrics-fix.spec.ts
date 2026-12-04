@@ -152,7 +152,7 @@ async function stage(world: World) {
 			timeout: 60_000
 		})
 		.not.toBeNull();
-	await phone.request.put('/api/settings/room', { data: { lyricsHighlight: 'word', lyricsLeadMs: 0 } });
+	await phone.request.put('/api/room/settings', { data: { patch: { lyricsHighlight: 'word', lyricsLeadMs: 0 } } });
 	await queueReady(phone, track.title);
 	const tv = await world.openTv();
 	// When each nudge reached the TV page, on the sampler's clock. openTv's socket opened before this, so reload.

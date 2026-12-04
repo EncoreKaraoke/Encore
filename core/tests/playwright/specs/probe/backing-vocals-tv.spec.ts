@@ -64,7 +64,7 @@ async function stage(world: World) {
 	const doc = JSON.parse(readFileSync(file, 'utf8')) as { lines: Line[] };
 	label(doc);
 	writeFileSync(file, JSON.stringify(doc));
-	await phone.request.put('/api/settings/room', { data: { lyricsHighlight: 'word', lyricsLeadMs: 0 } });
+	await phone.request.put('/api/room/settings', { data: { patch: { lyricsHighlight: 'word', lyricsLeadMs: 0 } } });
 	await queueReady(phone, track.title);
 	const tv = await world.openTv();
 	await tv.locator(SEL.tvConnected).waitFor({ state: 'attached' });
@@ -117,7 +117,7 @@ test('P48 · on /tv the sung aside is lit, smaller and dimmer, and a current ech
 	}
 
 	// Line mode keeps plain text as today: the echo row is the current line at full size and full opacity.
-	await phone.request.put('/api/settings/room', { data: { lyricsHighlight: 'line' } });
+	await phone.request.put('/api/room/settings', { data: { patch: { lyricsHighlight: 'line' } } });
 	await expect(tv.locator('.lyrics.hl-line')).toBeVisible({ timeout: 10_000 });
 	await seek(phone, (echo.start + echo.end) / 2);
 	const row = tv.locator('.lyrics .row.current');

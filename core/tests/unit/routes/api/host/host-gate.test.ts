@@ -13,7 +13,7 @@ import { PUT as putGlobal } from '$routes/api/admin/network/+server';
 import { GET as getProfile, PUT as putProfile } from '$routes/api/admin/profile/+server';
 import { GET as getWorkerSettings, PUT as putWorkerSettings } from '$routes/api/admin/workers/[id]/settings/+server';
 import { DELETE as resetWorkerField } from '$routes/api/admin/workers/[id]/settings/[key]/+server';
-import { PUT as putRoom } from '$routes/api/settings/room/+server';
+import { PUT as putRoom } from '$routes/api/room/settings/+server';
 import { POST as deleteMedia } from '$routes/api/admin/library/delete-media/+server';
 import { POST as leave } from '$routes/api/leave/+server';
 import { GET as getAudit } from '$routes/api/audit/[mediaId]/+server';
@@ -131,6 +131,9 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 		cookieless: jar()
 	};
 	for (const [who, cookies] of Object.entries(callers)) {
+		// No room write takes the quality ceiling (D-31): refused for a guest, unjoined for the TV and a stranger.
+		const ceiling = await putRoom(event('/api/room/settings', 'PUT', cookies, { patch: { maxQualityRank: 1 } }));
+		expect(ceiling.status, who).toBe(who === 'guest' ? 400 : 401);
 		// Every /api/admin/* route (D-03): 401 without an admin session. The quality ceiling is the model profile's now
 		// (D-31), so it is one of them.
 		const worker = { params: { id: 'w1', key: 'stems.model' } };
@@ -189,7 +192,7 @@ test('the Party writes are any joined singer’s; the TV and a cookieless caller
 	const guest = jar({ [SESSION_COOKIE]: app.singers.create('Ana', 1, 0, 'room-1').sessionToken });
 	for (const cookies of [jar({ encore_tv: 'some-screen' }), jar()]) {
 		const results = [
-			await putRoom(event('/api/settings/room', 'PUT', cookies, { queueOrder: 'fcfs' })),
+			await putRoom(event('/api/room/settings', 'PUT', cookies, { patch: { queueOrder: 'fcfs' } })),
 			await showNight(event('/api/host/tonight', 'POST', cookies)),
 			await getChecks(event('/api/room/checks', 'GET', cookies)),
 			await recheck(event('/api/room/checks/tv/recheck', 'POST', cookies)),
@@ -198,7 +201,7 @@ test('the Party writes are any joined singer’s; the TV and a cookieless caller
 		// The room controls and the setup checks (D-13) answer an unjoined caller 401 `not_joined` (D-02).
 		expect(results.map((r) => r.status)).toEqual([401, 401, 401, 401, 401]);
 	}
-	const res = await putRoom(event('/api/settings/room', 'PUT', guest, { queueOrder: 'fcfs' }));
+	const res = await putRoom(event('/api/room/settings', 'PUT', guest, { patch: { queueOrder: 'fcfs' } }));
 	expect(res.status).toBe(200);
 	expect(app.settings.getRoom(app.activeRoomId).queueOrder).toBe('fcfs');
 });
@@ -241,7 +244,7 @@ test('signing out every host phone ends the session it was sent from too', async
 test('an admin session grants nothing in room controls: unjoined it is 401 not_joined', async () => {
 	installApp();
 	const admin = await unlock();
-	const res = await putRoom(event('/api/settings/room', 'PUT', admin, { queueOrder: 'fcfs' }));
+	const res = await putRoom(event('/api/room/settings', 'PUT', admin, { patch: { queueOrder: 'fcfs' } }));
 	expect(res.status).toBe(401);
 	expect(await res.json()).toMatchObject({ ok: false, code: 'not_joined' });
 	expect((await showNight(event('/api/host/tonight', 'POST', admin))).status).toBe(401);

@@ -74,7 +74,8 @@ export class SettingsRepository {
 			tvReactions: row.tvReactions,
 			tvChorus: row.tvChorus,
 			upForGrabs: row.upForGrabs,
-			whoCanSkip: row.whoCanSkip
+			whoCanSkip: row.whoCanSkip,
+			autoStartSec: row.autoStartSec
 		});
 	}
 

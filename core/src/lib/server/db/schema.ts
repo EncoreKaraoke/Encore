@@ -355,7 +355,9 @@ export const roomSettings = sqliteTable('room_settings', {
 	// NOT NULL default 'everyone' (#1571): anyone in the room can skip, as before the setting existed.
 	whoCanSkip: text('who_can_skip', { enum: ['everyone', 'singer'] })
 		.notNull()
-		.default('everyone')
+		.default('everyone'),
+	// The You're-up countdown (D-31, OD-08); 0 = tap only.
+	autoStartSec: integer('auto_start_sec').notNull().default(5)
 });
 
 export const jobs = sqliteTable(

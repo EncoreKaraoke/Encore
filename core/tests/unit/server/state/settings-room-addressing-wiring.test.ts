@@ -116,14 +116,12 @@ test('assertNameFree reads presence grace from the ACTIVE room, not \u0027main\u
 	expect(() => assertNameFree(app, active.id, 'Maya')).not.toThrow();
 });
 
-import { PUT as putRoomHandler } from '$routes/api/settings/room/+server';
+import { PUT as putRoomHandler } from '$routes/api/room/settings/+server';
 
-test('writer->reader seam: a param-less PUT lands where buildHubDeps().getSettings() reads', async () => {
-	// The regression the readers-only fix opened: the phone settings page fetches /api/settings/room
-	// with NO ?roomId=. This drives the REAL PUT handler that bare way, then reads through the REAL
-	// buildHubDeps().getSettings() path — the two must agree on the room. BASE-RED: with the writer
-	// falling back to 'main' while readers read the active room, getSettings() sees the default, not
-	// the written value.
+test('writer->reader seam: a room settings PUT lands where buildHubDeps().getSettings() reads', async () => {
+	// The writer and the readers must agree on the room: PUT /api/room/settings writes the ACTIVE room, which is
+	// the one buildHubDeps().getSettings() reads. A writer on the literal 'main' would leave getSettings() on the
+	// default, not the written value.
 	const db = migratedDb();
 	const active = new RoomRepository(db).ensureActive(1);
 	const app = installApp(db, active.id);
@@ -133,12 +131,11 @@ test('writer->reader seam: a param-less PUT lands where buildHubDeps().getSettin
 	};
 	(app as unknown as { state: { reorder: () => null } }).state = { reorder: () => null };
 
-	// PUT with NO ?roomId= — exactly what the phone page sends
-	const url = new URL('http://x/api/settings/room');
+	const url = new URL('http://x/api/room/settings');
 	const request = new Request(url, {
 		method: 'PUT',
 		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ songIntroMs: 6789 })
+		body: JSON.stringify({ patch: { songIntroMs: 6789 } })
 	});
 	const res = await putRoomHandler({ request, cookies: { get: () => 'tok' }, url } as never);
 	expect(res.status).toBe(200);

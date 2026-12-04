@@ -94,7 +94,7 @@ function settingsOf(room: Sync['settings']): RoomSettings {
 		// D-22's defaults, minutes after local midnight; C-07 edits them with D-43.
 		phasePeakAt: PEAK_AT,
 		phaseLateAt: LATE_AT,
-		autoStartSec: 0,
+		autoStartSec: r?.autoStartSec ?? 5,
 		tvLyrics: { style: 'fill', size: 'big', font: 'sign', caps: 'as', lines: '1', nudge: 0 },
 		tvBehind: 'beat',
 		tvDimLate: false,

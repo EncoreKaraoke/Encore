@@ -9,6 +9,7 @@
  */
 import {
 	mergeProfile,
+	type ApiOk,
 	type EffectiveSettings,
 	type GlobalSettings,
 	type ModelProfile,
@@ -45,14 +46,17 @@ function withFields(
 
 const PATHS: Record<Scope, (body: Record<string, unknown>) => string> = {
 	global: globalPath,
-	room: () => '/api/settings/room',
+	// shim: legacy-adapter. D-31 moved the room write to PUT /api/room/settings { patch } → ApiOk<RoomSettings>.
+	room: () => '/api/room/settings',
 	profile: () => '/api/admin/profile'
 };
 
-/** The scope's half of the server's answer: the effective settings, or the profile route's `ApiOk<{ profile }>`. */
+/** The scope's half of the server's answer: the effective settings, the room route's `ApiOk<RoomSettings>`, or the
+ *  profile route's `ApiOk<{ profile }>`. */
 async function confirmedOf(scope: Scope, res: Response): Promise<object> {
 	if (scope === 'profile') return ((await res.json()) as { data: { profile: ModelProfile } }).data.profile;
-	return ((await res.json()) as EffectiveSettings)[scope];
+	if (scope === 'room') return ((await res.json()) as ApiOk<RoomSettings>).data;
+	return ((await res.json()) as EffectiveSettings).global;
 }
 
 export interface SettingsWrites {
@@ -95,7 +99,7 @@ export function createSettingsWrites(read: () => EffectiveSettings): SettingsWri
 			const res = await fetch(PATHS[scope](body), {
 				method: 'PUT',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(body)
+				body: JSON.stringify(scope === 'room' ? { patch: body } : body)
 			});
 			if (!res.ok) throw new Error('rejected');
 			/* PER-FIELD ON SUCCESS TOO, and the reason is the one written on the failure path below — this path had

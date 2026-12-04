@@ -62,7 +62,8 @@ for (const [width, height] of [
 			const box = await dock.boundingBox();
 			const skip = (p: Page) => transportTap(p, 'skip');
 			await world.becomeHost(ana);
-			const reactions = (on: boolean) => ana.request.put('/api/settings/room', { data: { tvReactions: on } });
+			const reactions = (on: boolean) =>
+				ana.request.put('/api/room/settings', { data: { patch: { tvReactions: on } } });
 
 			const across = async (name: string, act: () => Promise<unknown>, settled: () => Promise<unknown>) => {
 				await watch(theo);

@@ -56,7 +56,7 @@ async function stage(world: World, chorus = true, lines = LINES) {
 	expect(pasted.status(), await pasted.text()).toBe(200);
 	await expect.poll(async () => (await audit(phone, track.id)).lyricsRef, { timeout: 30_000 }).not.toBe(auto);
 	const room = { lyricsHighlight: 'word', lyricsLeadMs: 0, ...(chorus ? { tvChorus: true } : {}) };
-	expect((await phone.request.put('/api/settings/room', { data: room })).ok()).toBe(true);
+	expect((await phone.request.put('/api/room/settings', { data: { patch: room } })).ok()).toBe(true);
 	await queueReady(phone, track.title);
 	return { phone, track };
 }

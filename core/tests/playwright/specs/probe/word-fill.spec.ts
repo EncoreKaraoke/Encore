@@ -47,7 +47,7 @@ async function stage(world: World, reducedMotion: 'reduce' | 'no-preference') {
 	});
 	expect(pasted.status(), await pasted.text()).toBe(200);
 	await expect.poll(async () => (await audit(phone, track.id)).lyricsRef, { timeout: 30_000 }).not.toBe(auto);
-	await phone.request.put('/api/settings/room', { data: { lyricsHighlight: 'word', lyricsLeadMs: 0 } });
+	await phone.request.put('/api/room/settings', { data: { patch: { lyricsHighlight: 'word', lyricsLeadMs: 0 } } });
 	await queueReady(phone, track.title);
 	const tv = await world.openTv();
 	await tv.emulateMedia({ reducedMotion });
@@ -307,7 +307,8 @@ for (const { mode, parts } of DUETS) {
 				await route.fulfill({ response: res, json: body });
 			}
 		);
-		if (mode === 'line') await phone.request.put('/api/settings/room', { data: { lyricsHighlight: 'line' } });
+		if (mode === 'line')
+			await phone.request.put('/api/room/settings', { data: { patch: { lyricsHighlight: 'line' } } });
 		// The TV keeps its lyrics offline, so the reload has to miss its caches to reach the route.
 		await tv.evaluate(async () => {
 			for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();

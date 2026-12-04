@@ -48,7 +48,9 @@ a client never merges two events to learn the effective state. The scope narrati
 | **profile** | the worker fleet | costs model weights, binaries or hardware capability ([the model profile](#the-model-profile)) |
 | **room**    | one party        | two rooms on one core could genuinely want different values                                     |
 
-All are read whole from `GET /api/settings`. A room is written with `PUT /api/settings/room`. The global
+All are read whole from `GET /api/settings`. A room is written with `PUT /api/room/settings { patch }` (D-31), which
+answers `ApiOk<RoomSettings>` and refuses an unknown key, `maxQualityRank` included (it is the profile's), with
+`400 bad_request` (`detail.field`). The global
 scope is written by group, admin only (D-03, `GLOBAL_SETTINGS_GROUPS` in `src/lib/settings-groups.ts`): `PUT /api/admin/network { joinOrigin }`
 and `PUT /api/admin/rules { maxProcessesPerSinger, maxPhones }`. A field of another group is a `400`, and each
 answers the effective settings. The model settings are the profile's own route, `PUT /api/admin/profile`.
@@ -730,8 +732,8 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   every `/api/admin/*` route but the door, which since D-03 holds the accounts, library, lyrics-fix and global
   settings writes, the model profile and its quality ceiling included (D-15, D-31). HOST-ONLY (403): `GET /api/metrics?format=csv`,
   and the `/metrics/[mediaId]` and `/admin` pages; the song page offers the
-  lyrics re-pick to the host alone. ROOM CONTROLS (D-02, [The room host](#the-room-host)): every other field of
-  `PUT /api/settings/room` (`settings`), `POST /api/screens` (`screens`), `POST /api/host/tonight` (`night`) and
+  lyrics re-pick to the host alone. ROOM CONTROLS (D-02, [The room host](#the-room-host)): every field of
+  `PUT /api/room/settings` (`settings`), `POST /api/screens` (`screens`), `POST /api/host/tonight` (`night`) and
   `POST|DELETE /api/people/:id/remove` (`people`) are any joined singer's, `401 not_joined` without a session in
   the active room and `403 locked` when the room's host locked that control; an admin session alone is not joined.
   `POST|DELETE /api/room/host` and `PUT /api/room/host/locks` are the room host's own. Everything that mutates a caller's own record or queues work is
@@ -899,7 +901,7 @@ room (API-07).
 - **Where each control is asked.** `playback`: play, pause, restart and seek on someone else's song. `skip`: a skip
   or removing the song playing, on someone else's song. `line`: removing, moving or swapping someone else's turn.
   `people`: removing someone, and undoing a removal someone else asked for. `screens`: every Screens page action and
-  a tap on a `/tv`. `settings`: every Party field of `PUT /api/settings/room`. `night`: Show the night. A singer's
+  a tap on a `/tv`. `settings`: every field of `PUT /api/room/settings`. `night`: Show the night. A singer's
   own song and turn ask nothing: key and guide stay the singer's alone, and "Who can skip: The singer" still keeps a
   skip with the singer whoever is host.
 - **Another phone of the host's own kept person is not the host** (DL-OWN-05): hosting is a singer, not a person, so

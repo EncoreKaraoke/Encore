@@ -104,7 +104,7 @@ test('the lobby with Up for grabs, and with the switch off', async ({ world }, t
 		['Pick a song', 'Up for grabs', 'Song 1', address(world), world.code]
 	);
 
-	expect((await host.request.put('/api/settings/room', { data: { upForGrabs: false } })).ok()).toBe(true);
+	expect((await host.request.put('/api/room/settings', { data: { patch: { upForGrabs: false } } })).ok()).toBe(true);
 	await expect(tv.locator(GRABS)).toHaveCount(0, { timeout: 10_000 });
 	await pin(
 		tv,

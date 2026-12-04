@@ -12,7 +12,7 @@
 //
 // Expected next is HARD-CODED, never re-derived with the projection the code runs (the re-derivation trap).
 import { test, expect, afterEach } from 'bun:test';
-import { PUT } from '$routes/api/settings/room/+server';
+import { PUT } from '$routes/api/room/settings/+server';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PlayTracker } from '$lib/server/media/plays';
@@ -77,11 +77,11 @@ function seed(state: AuthoritativeState, mediaById: Map<string, Media>, id: stri
 }
 
 function putQueueOrder(order: string) {
-	const url = new URL(`http://x/api/settings/room?roomId=${ROOM}`);
+	const url = new URL('http://x/api/room/settings');
 	const request = new Request(url, {
 		method: 'PUT',
 		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ queueOrder: order })
+		body: JSON.stringify({ patch: { queueOrder: order } })
 	});
 	return PUT({ request, cookies: { get: () => 'ignored' }, url } as never);
 }

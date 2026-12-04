@@ -180,7 +180,7 @@ async function rawLocalSong(world: World, query: string): Promise<SongRow> {
 
 // ── 1. the auth boundary ─────────────────────────────────────────────────────────────────────────────────
 
-test('the machine scope and the quality ceiling refuse a guest; the party scope refuses only the unjoined', async ({
+test('the machine scope refuses a guest; the party scope refuses only the unjoined, and never takes the ceiling', async ({
 	world
 }) => {
 	const guest = await joinAs(world.baseURL, 'GuestProbe');
@@ -197,15 +197,23 @@ test('the machine scope and the quality ceiling refuse a guest; the party scope 
 		const ceiling = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, body: { maxQualityRank: 1 } });
 		expect(ceiling.status, `${who} may not set the quality ceiling — routes/api/admin/profile/+server.ts`).toBe(401);
 	}
+	// …and no room write takes it (D-31): a joined guest's patch naming it is bad_request.
+	const roomCeiling = await api(world.baseURL, 'PUT', '/api/room/settings', {
+		cookie: guest,
+		body: { patch: { maxQualityRank: 1 } }
+	});
+	expect(roomCeiling.status, 'routes/api/room/settings/+server.ts').toBe(400);
+	expect(roomCeiling.body?.code).toBe('bad_request');
 	// The party settings are the `settings` room control (D-02): anyone joined, nobody unjoined (401 not_joined).
-	const anon = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie: null, body: { queueOrder: 'fcfs' } });
+	const fcfs = { patch: { queueOrder: 'fcfs' } };
+	const anon = await api(world.baseURL, 'PUT', '/api/room/settings', { cookie: null, body: fcfs });
 	expect(anon.status).toBe(401);
-	const admin = await api(world.baseURL, 'PUT', '/api/settings/room', {
+	const admin = await api(world.baseURL, 'PUT', '/api/room/settings', {
 		cookie: await hostCookie(world.baseURL),
-		body: { queueOrder: 'fcfs' }
+		body: fcfs
 	});
 	expect(admin.status, 'an admin session alone grants nothing in room controls (API-07)').toBe(401);
-	const party = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie: guest, body: { queueOrder: 'fcfs' } });
+	const party = await api(world.baseURL, 'PUT', '/api/room/settings', { cookie: guest, body: fcfs });
 	expect(party.status).toBe(200);
 });
 
@@ -275,10 +283,13 @@ test('every settings control round-trips, and a follow-up GET proves SQLite rath
 
 	// The room scope is a joined singer's (D-02), never the admin session's.
 	const joined = await joinAs(world.baseURL, 'RoomProbe');
-	const written = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie: joined, body: ROOM_WRITE });
-	const room = (written.body?.room ?? {}) as Partial<RoomSettings>;
+	const written = await api(world.baseURL, 'PUT', '/api/room/settings', {
+		cookie: joined,
+		body: { patch: ROOM_WRITE }
+	});
+	const room = (written.body?.data ?? {}) as Partial<RoomSettings>;
 	for (const [field, want] of Object.entries(ROOM_WRITE) as [keyof typeof ROOM_WRITE, string][]) {
-		expect(room[field], `#${ROOM_ID_BY_FIELD[field]} must persist via PUT /api/settings/room`).toBe(want);
+		expect(room[field], `#${ROOM_ID_BY_FIELD[field]} must persist via PUT /api/room/settings`).toBe(want);
 	}
 
 	// A follow-up GET, because the write endpoint's own reply could be in-memory only.
@@ -345,9 +356,13 @@ test('garbage in a settings write degrades to the current value, per field', asy
 
 	for (const c of cases) {
 		// D-03: a global field is written through its own group's route.
-		const path = c.scope === 'global' ? '/api/admin/network' : '/api/settings/room';
-		const r = await api(world.baseURL, 'PUT', path, { cookie: c.scope === 'global' ? cookie : joined, body: c.body });
-		const bucket = (c.scope === 'global' ? r.body?.global : r.body?.room) as Record<string, unknown> | undefined;
+		const global = c.scope === 'global';
+		const path = global ? '/api/admin/network' : '/api/room/settings';
+		const r = await api(world.baseURL, 'PUT', path, {
+			cookie: global ? cookie : joined,
+			body: global ? c.body : { patch: c.body }
+		});
+		const bucket = (global ? r.body?.global : r.body?.data) as Record<string, unknown> | undefined;
 		expect(
 			bucket?.[c.field],
 			`${c.scope}.${c.field}: garbage ${JSON.stringify(c.body[c.field])} must degrade to ` +
@@ -407,7 +422,10 @@ test('a room-scope write fans out to every connected phone, carrying the same ef
 	const alice = await openPhoneWs(world.baseURL, aliceCookie);
 	const bob = await openPhoneWs(world.baseURL, bobCookie);
 	try {
-		await api(world.baseURL, 'PUT', '/api/settings/room', { cookie: aliceCookie, body: { tvProgressStyle: 'off' } });
+		await api(world.baseURL, 'PUT', '/api/room/settings', {
+			cookie: aliceCookie,
+			body: { patch: { tvProgressStyle: 'off' } }
+		});
 
 		const aliceFrame = await awaitFrame(alice, 'settings:changed', 'alice (the writer)');
 		const bobFrame = await awaitFrame(bob, 'settings:changed', 'bob (the other phone)');
@@ -415,7 +433,7 @@ test('a room-scope write fans out to every connected phone, carrying the same ef
 		// the effective state would show a different room from its neighbour.
 		expect(
 			[aliceFrame?.settings?.room?.tvProgressStyle, bobFrame?.settings?.room?.tvProgressStyle],
-			'both phones must see the written value in the frame — routes/api/settings/room/+server.ts'
+			'both phones must see the written value in the frame — routes/api/room/settings/+server.ts'
 		).toEqual(['off', 'off']);
 	} finally {
 		alice.close();
@@ -452,7 +470,7 @@ test('a room house-rule change fans out', async ({ world }) => {
 		// broadcast queue:patch — without it every client stays on the old order until a song is added or
 		// removed. An EMPTY queue makes reorder() return null and no queue:patch fires: correct, not a defect,
 		// which is why only settings:changed is asserted and the other is reported.
-		await api(world.baseURL, 'PUT', '/api/settings/room', { cookie, body: { queueOrder: 'shuffle' } });
+		await api(world.baseURL, 'PUT', '/api/room/settings', { cookie, body: { patch: { queueOrder: 'shuffle' } } });
 		await awaitFrame(alice, 'settings:changed', 'alice');
 		const alsoQueuePatch = alice.events.some((e) => e?.type === 'queue:patch');
 		expect(
@@ -734,7 +752,7 @@ test('no spelling of a mutating path lets another site, or a no-cors post, act w
 		['POST', '/api/admin/library/different', '{"mediaIds":["nope","nope2"]}'],
 		['POST', '/api/join', '{"displayName":"Evil","color":"#ff0000"}'],
 		['PUT', '/api/admin/network', '{"joinOrigin":"http://evil.example"}'],
-		['PUT', '/api/settings/room', '{"queueOrder":"fcfs"}'],
+		['PUT', '/api/room/settings', '{"patch":{"queueOrder":"fcfs"}}'],
 		['DELETE', '/api/admin/sessions', ''],
 		['PATCH', '/api/me', '{"displayName":"Evil"}']
 	];
