@@ -9,6 +9,7 @@ import { NightLog } from '$lib/server/nights/repository';
 import { POST as hostPost } from '$routes/api/admin/session/+server';
 import { POST as showNight } from '$routes/api/host/tonight/+server';
 import type { ServerEvent } from '$lib/contract';
+import { legacySlotColor } from '$lib/ws/legacy-adapter';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple';
@@ -95,7 +96,7 @@ function sing(
 
 test('the host shows the night: the recap goes to the TV only, never the room broadcast', async () => {
 	const { app, room, tv } = installApp();
-	const maya = app.singers.create('Maya', '#ff7a7a', T0, 'room-1');
+	const maya = app.singers.create('Maya', 1, T0, 'room-1');
 	sing(app, maya.id, 'e1', 'm1', T0 - 600_000);
 	const res = await showNight(event('/api/host/tonight', 'POST', await host()));
 	expect(res.status).toBe(200);
@@ -107,9 +108,9 @@ test('the host shows the night: the recap goes to the TV only, never the room br
 				songs: 1,
 				singers: 1,
 				cheers: 7,
-				first: { title: 'Fly Away', singer: { name: 'Maya', color: '#ff7a7a' } },
+				first: { title: 'Fly Away', singer: { name: 'Maya', color: legacySlotColor(1) } },
 				last: undefined,
-				everyone: [{ name: 'Maya', color: '#ff7a7a' }]
+				everyone: [{ name: 'Maya', color: legacySlotColor(1) }]
 			}
 		}
 	]);
@@ -117,15 +118,15 @@ test('the host shows the night: the recap goes to the TV only, never the room br
 
 test('with an opted-out singer in the night, the TV gets songs only and never their name or colour', async () => {
 	const { app, tv } = installApp();
-	const maya = app.singers.create('Maya', '#ff7a7a', T0, 'room-1');
-	const ana = app.singers.create('Ana', '#6fd3c1', T0, 'room-1');
+	const maya = app.singers.create('Maya', 1, T0, 'room-1');
+	const ana = app.singers.create('Ana', 2, T0, 'room-1');
 	app.nights.setRecording([ana.id], false, T0);
 	sing(app, maya.id, 'e1', 'm1', T0 - 900_000);
 	sing(app, ana.id, 'e2', 'm2', T0 - 600_000);
 	expect((await showNight(event('/api/host/tonight', 'POST', await host()))).status).toBe(200);
 	const sent = JSON.stringify(tv);
 	expect(sent).not.toContain('Ana');
-	expect(sent).not.toContain('#6fd3c1');
+	expect(sent).not.toContain(legacySlotColor(2));
 	expect(sent).not.toContain('Mayday');
 	const tonight = (tv[0] as Extract<ServerEvent, { type: 'tv:tonight' }>).tonight;
 	expect(tonight.songs).toBe(2);
@@ -137,7 +138,7 @@ test('never over a song or ahead of one waiting, and nothing to show is a 404', 
 	const { app, tv } = installApp();
 	const cookies = await host();
 	expect((await showNight(event('/api/host/tonight', 'POST', cookies))).status).toBe(404);
-	const maya = app.singers.create('Maya', '#ff7a7a', T0, 'room-1');
+	const maya = app.singers.create('Maya', 1, T0, 'room-1');
 	sing(app, maya.id, 'e1', 'm1', T0 - 600_000);
 	app.state.applyQueueOp({
 		op: 'add',

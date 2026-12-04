@@ -21,7 +21,13 @@ const song = (id: string): Media => ({
 	instrumentalRef: `derived/stems/${id}-instrumental.flac`,
 	songProfile: EMPTY_SONG_PROFILE
 });
-const singer = (id: string, displayName: string): PublicSinger => ({ id, displayName, color: '#f80', joinedAt: 1 });
+const singer = (id: string, displayName: string): PublicSinger => ({
+	id,
+	displayName,
+	slot: 1,
+	color: '#f80',
+	joinedAt: 1
+});
 const entry = (id: string, singerId: string, rotationSeq: number, status: QueueEntry['status'] = 'queued') =>
 	({ id, mediaId: 'm', singerId, status, rotationSeq, addedAt: rotationSeq + 1 }) as QueueEntry;
 

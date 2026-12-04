@@ -27,6 +27,7 @@ const APP_KEY = Symbol.for('encore.app');
 const PUBLIC_SINGER_KEYS: readonly string[] = Object.keys({
 	id: 'x',
 	displayName: 'x',
+	slot: 1,
 	color: '#ffffff',
 	joinedAt: 0,
 	lastSungAt: null
@@ -75,7 +76,7 @@ test('F2 non-vacuous: the STORED row really carries roomId, so there is somethin
 	// the column at all, which is a different (and worse) tree than the one being pinned.
 	const db = migratedDb();
 	const { room, singers } = installApp(db);
-	const created = singers.create('Maya', '#ff5cae', 1_700_000_000_000, room.id);
+	const created = singers.create('Maya', 1, 1_700_000_000_000, room.id);
 	const stored = singers.byId(created.id)!;
 	expect(stored.roomId).toBe(room.id);
 	expect(Object.keys(stored)).toContain('roomId');
@@ -87,7 +88,7 @@ test('F2 non-vacuous: the STORED row really carries roomId, so there is somethin
 test('F2 GET /api/me returns the wire shape — no roomId, no sessionToken', async () => {
 	const db = migratedDb();
 	const { room, singers } = installApp(db);
-	const created = singers.create('Maya', '#ff5cae', 1_700_000_000_000, room.id);
+	const created = singers.create('Maya', 1, 1_700_000_000_000, room.id);
 
 	const res = await GET({ cookies: jarFor(created.sessionToken) } as never);
 	expect(res.status).toBe(200);
@@ -98,7 +99,7 @@ test('F2 GET /api/me returns the wire shape — no roomId, no sessionToken', asy
 test('F2 PATCH /api/me returns the wire shape — no roomId, no sessionToken', async () => {
 	const db = migratedDb();
 	const { room, singers } = installApp(db);
-	const created = singers.create('Maya', '#ff5cae', 1_700_000_000_000, room.id);
+	const created = singers.create('Maya', 1, 1_700_000_000_000, room.id);
 
 	const res = await patch({ displayName: 'Maya B' }, created.sessionToken);
 	expect(res.status).toBe(200);
@@ -113,9 +114,9 @@ test('F2 the broadcast singer:updated frame matches PublicSinger', async () => {
 	// going to notice the widening.
 	const db = migratedDb();
 	const { room, singers, published } = installApp(db);
-	const created = singers.create('Maya', '#ff5cae', 1_700_000_000_000, room.id);
+	const created = singers.create('Maya', 1, 1_700_000_000_000, room.id);
 
-	const res = await patch({ color: '#00aaff' }, created.sessionToken);
+	const res = await patch({ slot: 4 }, created.sessionToken);
 	expect(res.status).toBe(200);
 
 	const frames = published.filter((e) => e.type === 'singer:updated');

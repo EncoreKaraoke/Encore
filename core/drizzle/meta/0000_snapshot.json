@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3eb55260-988b-4994-af7a-617e3766a812",
+  "id": "d93d9d80-bc8e-4f78-a375-33de62857daf",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -1045,9 +1045,9 @@
           "notNull": true,
           "autoincrement": false
         },
-        "color": {
-          "name": "color",
-          "type": "text",
+        "slot": {
+          "name": "slot",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -1064,7 +1064,12 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "people_slot_range": {
+          "name": "people_slot_range",
+          "value": "\"people\".\"slot\" BETWEEN 1 AND 10"
+        }
+      }
     },
     "performances": {
       "name": "performances",
@@ -1994,9 +1999,9 @@
           "notNull": true,
           "autoincrement": false
         },
-        "color": {
-          "name": "color",
-          "type": "text",
+        "slot": {
+          "name": "slot",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -2063,7 +2068,12 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "singers_slot_range": {
+          "name": "singers_slot_range",
+          "value": "\"singers\".\"slot\" BETWEEN 1 AND 10"
+        }
+      }
     },
     "workers": {
       "name": "workers",

@@ -150,8 +150,8 @@ test('starting a song stamps the singer, and the stamp steers the NEXT add, not 
 	const h = harness('least-recently-sung');
 	// Real singer rows, because the stamp is written BY ID: entries carrying a literal singerId would
 	// update no row and this test would pass on fair rotation alone.
-	const ana = h.singers.create('Ana', '#f00', 1, ROOM);
-	const ben = h.singers.create('Ben', '#0f0', 2, ROOM);
+	const ana = h.singers.create('Ana', 1, 1, ROOM);
+	const ben = h.singers.create('Ben', 2, 2, ROOM);
 	// Two songs EACH — with one song for Ben the two orderings agree, and the test proves nothing.
 	h.state.applyQueueOp({ op: 'add', entry: entry('a1', ana.id, 1) });
 	h.state.applyQueueOp({ op: 'add', entry: entry('a2', ana.id, 2) });
@@ -173,8 +173,8 @@ test('starting a song stamps the singer, and the stamp steers the NEXT add, not 
 
 test('a singer who has not sung is ordered ahead of one who has', () => {
 	const h = harness('least-recently-sung');
-	const ana = h.singers.create('Ana', '#f00', 1, ROOM);
-	const ben = h.singers.create('Ben', '#0f0', 2, ROOM);
+	const ana = h.singers.create('Ana', 1, 1, ROOM);
+	const ben = h.singers.create('Ben', 2, 2, ROOM);
 	h.singers.markSang(ana.id, 500); // Ana sang earlier tonight; Ben has not sung at all
 
 	h.state.applyQueueOp({ op: 'add', entry: entry('ana1', ana.id, 1) });
@@ -185,7 +185,7 @@ test('a singer who has not sung is ordered ahead of one who has', () => {
 
 test('orderingOf carries both halves — the algorithm and the sing history', () => {
 	const h = harness('least-recently-sung');
-	const ana = h.singers.create('Ana', '#f00', 1, ROOM);
+	const ana = h.singers.create('Ana', 1, 1, ROOM);
 	h.singers.markSang(ana.id, 777);
 	const ordering = orderingOf(h.deps);
 	expect(ordering.order).toBe('least-recently-sung');
@@ -197,7 +197,7 @@ test('the stamp records only THAT a singer sang, never what', () => {
 	// signal lives on the singer as a bare timestamp. If a media/entry id ever appears here, the
 	// rotation has started keeping a per-singer song history nobody agreed to.
 	const h = harness('least-recently-sung');
-	const ana = h.singers.create('Ana', '#f00', 1, ROOM);
+	const ana = h.singers.create('Ana', 1, 1, ROOM);
 	h.singers.markSang(ana.id, 777);
 	const row = h.singers.byId(ana.id)!;
 	expect(row.lastSungAt).toBe(777);
@@ -211,13 +211,14 @@ test('the stamp records only THAT a singer sang, never what', () => {
 		'lastSungAt',
 		'personId',
 		'roomId',
-		'sessionToken'
+		'sessionToken',
+		'slot'
 	]);
 });
 
 test('a fresh singer has no stamp — absent, not zero', () => {
 	const h = harness();
-	const ana = h.singers.create('Ana', '#f00', 1, ROOM);
+	const ana = h.singers.create('Ana', 1, 1, ROOM);
 	expect(h.singers.byId(ana.id)!.lastSungAt ?? null).toBeNull();
 	expect(singHistoryFrom(h.singers.listPublic(ROOM)).has(ana.id)).toBe(false);
 });

@@ -57,7 +57,7 @@ function jar(initial: Record<string, string> = {}) {
 }
 
 function guest(app: App, name: string, personId: string | null = null) {
-	return jar({ [SESSION_COOKIE]: app.singers.create(name, '#a796ff', T0, app.activeRoomId, personId).sessionToken });
+	return jar({ [SESSION_COOKIE]: app.singers.create(name, 1, T0, app.activeRoomId, personId).sessionToken });
 }
 
 function event(cookies: ReturnType<typeof jar>, params: Record<string, string>, body?: unknown, method = 'POST') {
@@ -91,7 +91,7 @@ test('D-29: a joined guest reports a song, and a second open report by the same 
 
 test('D-29: a kept person is one reporter across their nights', async () => {
 	const { app } = installApp();
-	const { person } = app.people.create('Jo', '#a796ff', T0);
+	const { person } = app.people.create('Jo', 1, T0);
 	expect((await report(event(guest(app, 'Jo', person.id), { mediaId: 'm1' }, { kind: 'timing' }))).status).toBe(200);
 	const nextNight = guest(app, 'Jo', person.id);
 	expect((await report(event(nextNight, { mediaId: 'm1' }, { kind: 'timing' }))).status).toBe(409);

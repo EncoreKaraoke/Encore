@@ -116,13 +116,14 @@ test('a name taken in another room does not collide — uniqueness is per-party'
 	expect(() => assertNameFree(app, roomB.id, 'Dana')).toThrow(NameTakenError);
 });
 
-test('updateProfile changes name and colour and keeps the session token', () => {
+test('updateProfile changes name and colour slot and keeps the session token', () => {
 	// The token must survive: renaming is not re-joining, so the phone keeps its cookie and its place.
 	const { app } = appHarness();
-	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
-	const updated = app.singers.updateProfile(dana.id, 'Dana B', SINGER_COLORS[3]);
+	const dana = doJoin(app, { displayName: 'Dana', slot: 1 }).singer;
+	const updated = app.singers.updateProfile(dana.id, 'Dana B', 4);
 	expect(updated?.displayName).toBe('Dana B');
-	expect(updated?.color).toBe(SINGER_COLORS[3]);
+	expect(updated?.slot).toBe(4);
+	expect(app.singers.byId(dana.id)?.slot).toBe(4);
 	expect(app.singers.bySessionToken(dana.sessionToken)?.id).toBe(dana.id);
 	expect(app.singers.bySessionToken(dana.sessionToken)?.displayName).toBe('Dana B');
 });
@@ -130,9 +131,9 @@ test('updateProfile changes name and colour and keeps the session token', () => 
 test('updateProfile trims, caps at 32 chars, and refuses a blank name', () => {
 	const { app } = appHarness();
 	const dana = doJoin(app, { displayName: 'Dana', color: SINGER_COLORS[0] }).singer;
-	expect(app.singers.updateProfile(dana.id, '  Dana  ', dana.color)?.displayName).toBe('Dana');
-	expect(app.singers.updateProfile(dana.id, 'x'.repeat(60), dana.color)?.displayName).toHaveLength(32);
-	expect(app.singers.updateProfile(dana.id, '   ', dana.color)).toBeNull();
+	expect(app.singers.updateProfile(dana.id, '  Dana  ', dana.slot)?.displayName).toBe('Dana');
+	expect(app.singers.updateProfile(dana.id, 'x'.repeat(60), dana.slot)?.displayName).toHaveLength(32);
+	expect(app.singers.updateProfile(dana.id, '   ', dana.slot)).toBeNull();
 	// ...and the refusal left the old name in place rather than half-applying.
 	expect(app.singers.byId(dana.id)?.displayName).toHaveLength(32);
 });

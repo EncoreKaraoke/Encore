@@ -158,6 +158,6 @@ test('someone in another room is unknown here', () => {
 	const { app, join, room } = harness();
 	const maya = join('Maya', true);
 	const other = app.rooms.create(NOW);
-	const away = app.singers.create('Far', SINGER_COLORS[1], NOW, other.id);
+	const away = app.singers.create('Far', 2, NOW, other.id);
 	expect(requestRemove(app, room, { singerId: maya.id }, away.id)).toEqual({ refused: 'unknown' });
 });

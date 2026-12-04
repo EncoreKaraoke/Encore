@@ -1,9 +1,10 @@
-// POST /api/join — { displayName, color } -> creates a singer, sets session cookie, returns it.
+// POST /api/join — { displayName, slot } -> creates a singer, sets session cookie, returns it. The old screens still
+// send `color` (shim: legacy-adapter), mapped to a slot.
 // { returning: true } joins as the person this phone is kept for; see docs/SERVER.md#kept-people.
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { doJoin, NameTakenError, RoomNotFoundError } from '$lib/server/singers/join';
+import { doJoin, isSlot, NameTakenError, RoomNotFoundError } from '$lib/server/singers/join';
 import { publicSinger } from '$lib/server/singers/repository';
 import { setSessionCookie } from '$lib/server/singers/session-cookie';
 import { readDevice, rotateDevice } from '$lib/server/people/keep';
@@ -22,7 +23,9 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
 			// A returning phone may still send a name, when someone in the room already holds its own.
 			displayName:
 				optionalString(body, 'displayName') ?? device?.person.displayName ?? requiredString(body, 'displayName'),
-			color: device ? device.person.color : optionalString(body, 'color'),
+			...(device
+				? { slot: device.person.slot }
+				: { slot: isSlot(body.slot) ? body.slot : undefined, color: optionalString(body, 'color') }),
 			code: optionalString(body, 'code'),
 			personId: device?.person.id,
 			rotating: device ? !device.viaGrace : false

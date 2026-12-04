@@ -34,8 +34,8 @@ function room() {
 		publish: (_e: ServerEvent) => {},
 		releaseSinger: (id: string) => released.push(id)
 	};
-	const maya = singers.create('Maya', '#a78bfa', NOW, active.id);
-	const theo = singers.create('Theo', '#ff5cae', NOW, active.id);
+	const maya = singers.create('Maya', 1, NOW, active.id);
+	const theo = singers.create('Theo', 2, NOW, active.id);
 	return { singers, maya, theo, released };
 }
 

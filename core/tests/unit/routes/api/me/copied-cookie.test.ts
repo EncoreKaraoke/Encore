@@ -81,7 +81,7 @@ const ev = (method: string, path: string, cookies: ReturnType<typeof jar>, body?
 
 test("a copied singer cookie, kept online, reaches none of the person's nights or saves after the owner returns", async () => {
 	const app = installApp();
-	const theo = app.people.create('Theo', '#a796ff', T0);
+	const theo = app.people.create('Theo', 1, T0);
 	const owner = jar({ [DEVICE_COOKIE]: theo.token });
 	expect((await joinPost(ev('POST', '/api/join', owner, { returning: true }))).status).toBe(200);
 	const thief = jar(Object.fromEntries(owner.values));

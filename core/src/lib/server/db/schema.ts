@@ -1,6 +1,6 @@
 // The write-behind durability layer: the hot path reads in-memory authoritative state, hydrated on boot and persisted async. See docs/SERVER.md#schema-and-migrations.
 
-import { sqliteTable, text, integer, real, uniqueIndex, index } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real, uniqueIndex, index, check } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 
 export const rooms = sqliteTable(
@@ -21,7 +21,8 @@ export const singers = sqliteTable(
 	{
 		id: text('id').primaryKey(),
 		displayName: text('display_name').notNull(),
-		color: text('color').notNull(),
+		// The singer's colour, one of the 10 slots (D-27). Anyone may share one: a name always shows beside it (R9).
+		slot: integer('slot').notNull(),
 		// SHA-256 hex of the `encore_singer` cookie, never the cookie itself: a copied DB file must not be a set of logins.
 		sessionToken: text('session_token').notNull(),
 		joinedAt: integer('joined_at').notNull(),
@@ -36,17 +37,22 @@ export const singers = sqliteTable(
 		// The auth lookup key on every authed request. UNIQUE prevents a token collision mapping two singers to one session.
 		sessionTokenIdx: uniqueIndex('singers_session_token_idx').on(t.sessionToken),
 		roomIdx: index('singers_room_idx').on(t.roomId),
-		personIdx: index('singers_person_idx').on(t.personId)
+		personIdx: index('singers_person_idx').on(t.personId),
+		slotRange: check('singers_slot_range', sql`${t.slot} BETWEEN 1 AND 10`)
 	})
 );
 
 // Someone who tapped Keep me. See docs/SERVER.md#kept-people.
-export const people = sqliteTable('people', {
-	id: text('id').primaryKey(),
-	displayName: text('display_name').notNull(),
-	color: text('color').notNull(),
-	createdAt: integer('created_at').notNull()
-});
+export const people = sqliteTable(
+	'people',
+	{
+		id: text('id').primaryKey(),
+		displayName: text('display_name').notNull(),
+		slot: integer('slot').notNull(),
+		createdAt: integer('created_at').notNull()
+	},
+	(t) => ({ slotRange: check('people_slot_range', sql`${t.slot} BETWEEN 1 AND 10`) })
+);
 
 // A phone a person is kept on, keyed by the SHA-256 hex of its `encore_device` cookie.
 export const personDevices = sqliteTable(

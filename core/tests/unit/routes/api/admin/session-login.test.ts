@@ -37,7 +37,7 @@ const jar = (values: Record<string, string>) => ({
 
 /** A kept phone with a login; `key` adds the admin key's session cookie to the same phone. */
 function loggedIn(app: App, name: string, key = false) {
-	const { person, token } = app.people.create(name, '#a796ff', T0);
+	const { person, token } = app.people.create(name, 1, T0);
 	app.people.setLogin(person.id, name.toLowerCase(), '$argon2id$stub', T0);
 	const values: Record<string, string> = { [DEVICE_COOKIE]: token };
 	if (key) values[ADMIN_COOKIE] = app.hostKey.open(T0);
@@ -78,7 +78,7 @@ test('without the key it can not be turned on, and with no login there is nothin
 	// Not an admin at all: the /api/admin/* 401.
 	expect((await put(theo.cookies, true)).status).toBe(401);
 	expect(app.people.loginOf(theo.person.id)?.admin).toBe(false);
-	const { token } = app.people.create('Maya', '#ff5cae', T0);
+	const { token } = app.people.create('Maya', 2, T0);
 	const keyOnly = jar({ [DEVICE_COOKIE]: token, [ADMIN_COOKIE]: app.hostKey.open(T0) });
 	expect((await put(keyOnly, true)).status).toBe(409);
 	expect((await put(jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) }), true)).status).toBe(409);

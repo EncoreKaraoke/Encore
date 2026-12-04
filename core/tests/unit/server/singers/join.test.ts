@@ -6,16 +6,8 @@ import { SingerRepository } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { HostKey } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';
-import {
-	PALETTE_STOP_ARC_DEG,
-	SINGER_COLORS,
-	SINGER_HUES,
-	hueDistance,
-	hueToHex,
-	nearestPaletteStop,
-	type QueueEntry,
-	type ServerEvent
-} from '$lib/contract';
+import { SINGER_COLORS, type QueueEntry, type ServerEvent } from '$lib/contract';
+import { legacySlotColor, slotOfLegacyColor } from '$lib/ws/legacy-adapter';
 import { LocalLibrary } from '$lib/server/media/local';
 import { YouTubeResolver } from '$lib/server/media/youtube';
 import { SpotifyResolver } from '$lib/server/media/spotify-resolver';
@@ -102,9 +94,11 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRe
 
 test('valid join creates a singer and broadcasts singer:joined', () => {
 	const { app, published } = appHarness();
-	const { singer } = doJoin(app, { displayName: 'Maya', color: '#ff5cae' });
+	const { singer } = doJoin(app, { displayName: 'Maya', slot: 3 });
 	expect(singer.displayName).toBe('Maya');
-	expect(singer.color).toBe('#ff5cae');
+	expect(singer.slot).toBe(3);
+	// shim: legacy-adapter. The old screens' colour is drawn from the slot.
+	expect(singer.color).toBe(legacySlotColor(3));
 	expect(app.singers.bySessionToken(singer.sessionToken)?.id).toBe(singer.id);
 
 	expect(published).toHaveLength(1);
@@ -119,7 +113,7 @@ test('the singer:joined broadcast carries NO session token', () => {
 	// singer. Serialised exactly as server.ts does — a raw JSON.stringify, no further redaction — so both
 	// halves of the strip (the runtime one and the PublicSinger type) are load-bearing here.
 	const { app, published } = appHarness();
-	const { singer } = doJoin(app, { displayName: 'Dana', color: '#ff5cae' });
+	const { singer } = doJoin(app, { displayName: 'Dana', slot: 3 });
 
 	// Non-vacuity: a token really was minted, so the exclusion below is not passing because minting stopped.
 	expect(singer.sessionToken.length).toBeGreaterThan(20);
@@ -134,71 +128,63 @@ test('the singer:joined broadcast carries NO session token', () => {
 	expect((ev.singer as Record<string, unknown>).sessionToken).toBeUndefined();
 });
 
-/* A guest who never touched the ring sends NO colour, and the room picks one at join time. Guests scan the TV
-   together, so every phone read the same room preview: a client-side default gave all four the same violet. */
-const stopOf = (hex: string) => nearestPaletteStop(hex);
+/* A guest who never touched the picker sends NO slot, and the room suggests one at join time (D-27). Guests scan the
+   TV together, so every phone read the same room preview: a client-side default gave all four the same colour. */
 
-test('an unusable colour gets the same free pick as no colour, not the first preset', () => {
-	// Maya holds the first preset's stop, so falling back to the first preset would hand Sam and Kai her colour.
-	for (const bad of ['#nonsense', '#000000']) {
+test('an unusable slot or colour gets the same suggested slot as none, not slot 1', () => {
+	// Maya holds slot 1, so falling back to slot 1 would hand Sam her colour.
+	for (const bad of [{ slot: 0 }, { slot: 11 }, { slot: 2.5 }, { slot: '3' }, { color: '#nonsense' }]) {
 		const { app } = appHarness();
 		doJoin(app, { displayName: 'Maya' });
 		const untouched = appHarness().app;
 		doJoin(untouched, { displayName: 'Maya' });
-		const expected = doJoin(untouched, { displayName: 'Sam' }).singer.color;
-		const got = doJoin(app, { displayName: 'Sam', color: bad }).singer.color;
-		expect(got, bad).toBe(expected);
-		expect(stopOf(got).i, bad).not.toBe(stopOf(SINGER_COLORS[0]).i);
+		const expected = doJoin(untouched, { displayName: 'Sam' }).singer.slot;
+		const got = doJoin(app, { displayName: 'Sam', ...(bad as object) }).singer.slot;
+		const label = JSON.stringify(bad);
+		expect(got, label).toBe(expected);
+		expect(got, label).toBe(2);
 	}
 });
 
-test('four guests who opened the join screen together and never touched the ring get four colours', () => {
+test('four guests who opened the join screen together and never touched the picker get four slots', () => {
 	const { app } = appHarness();
-	const colours = ['Sim1', 'Sim2', 'Sim3', 'Sim4'].map((n) => doJoin(app, { displayName: n }).singer.color);
-	expect(new Set(colours.map((c) => stopOf(c).i)).size).toBe(4);
-	// The first default is still the first preset, snapped to the ring.
-	expect(colours[0]).toBe(stopOf(SINGER_COLORS[0]).fill);
+	const slots = ['Sim1', 'Sim2', 'Sim3', 'Sim4'].map((n) => doJoin(app, { displayName: n }).singer.slot);
+	// The lowest free slot each time, so the first default is slot 1.
+	expect(slots).toEqual([1, 2, 3, 4]);
 });
 
-test('twenty default joins spread round the wheel instead of walking one arc', () => {
+test('twenty default joins fill every slot, then the least-used one, the lower on a tie', () => {
 	const { app } = appHarness();
-	const hues = Array.from({ length: 20 }, (_, k) => stopOf(doJoin(app, { displayName: `G${k}` }).singer.color).hue);
-	const minGap = (hs: number[]) => Math.min(...hs.flatMap((a, i) => hs.slice(i + 1).map((b) => hueDistance(a, b))));
-	// Sixteen defaults sit at least two stops apart (48 stops, so ~22° spacing is the best possible)...
-	expect(minGap(hues.slice(0, 16))).toBeGreaterThanOrEqual(2 * PALETTE_STOP_ARC_DEG - 1);
-	// ...and twenty still share no stop.
-	expect(new Set(hues).size).toBe(20);
-	expect(minGap(hues)).toBeGreaterThan(PALETTE_STOP_ARC_DEG / 2);
+	const slots = Array.from({ length: 20 }, (_, k) => doJoin(app, { displayName: `G${k}` }).singer.slot);
+	// Ten free slots go first, lowest first; once all are held each is used once, so the next is the lowest again.
+	expect(slots).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 });
 
-test('a colour the guest picked is kept even when someone already holds it', () => {
+test('a slot the guest picked is kept even when someone already holds it', () => {
 	const { app } = appHarness();
-	doJoin(app, { displayName: 'Maya', color: '#ff5cae' });
-	expect(doJoin(app, { displayName: 'Theo', color: '#ff5cae' }).singer.color).toBe('#ff5cae');
+	doJoin(app, { displayName: 'Maya', slot: 4 });
+	expect(doJoin(app, { displayName: 'Theo', slot: 4 }).singer.slot).toBe(4);
 });
 
-test('a wheel hue is KEPT, not rewritten to a preset', () => {
-	// Not an allowlist of the eight presets: under one, a guest who picked any other hue joined as violet
-	// with nothing said, which makes a colour wheel impossible.
+test('a legacy hex colour from the old ring is mapped to its slot, even one someone holds (shim)', () => {
 	const { app } = appHarness();
-	const picked = hueToHex(SINGER_HUES[7]!);
-	const { singer } = doJoin(app, { displayName: 'Ada', color: picked });
-	expect(singer.color).toBe(picked);
-	expect(singer.color).not.toBe(SINGER_COLORS[0]);
+	const held = doJoin(app, { displayName: 'Maya', slot: 7 }).singer;
+	const { singer } = doJoin(app, { displayName: 'Ada', color: legacySlotColor(7) });
+	expect(singer.slot).toBe(7);
+	expect(singer.color).toBe(held.color);
+	// Any legible hex maps to the nearest slot, the dark one included: there is no hex left to refuse.
+	expect(doJoin(app, { displayName: 'Kai', color: '#000000' }).singer.slot).toBe(slotOfLegacyColor('#000000'));
 });
 
-test('a colour whose dot would vanish on the dark surfaces is refused', () => {
-	const { app } = appHarness();
-	const { singer } = doJoin(app, { displayName: 'Kai', color: '#000000' });
-	// An empty room's free pick: the first preset, snapped to the ring.
-	expect(singer.color).toBe(stopOf(SINGER_COLORS[0]).fill);
-});
-
-test('shorthand hex is canonicalised on the way in', () => {
-	// Everything downstream interpolates this straight into CSS, so the shape is enforced here.
+test('shorthand hex maps to the same slot as its long form', () => {
 	const { app } = appHarness();
 	const { singer } = doJoin(app, { displayName: 'Ren', color: '#0AF' });
-	expect(singer.color).toBe('#00aaff');
+	expect(singer.slot).toBe(slotOfLegacyColor('#00aaff'));
+});
+
+test('a slot beats a colour when a client sends both', () => {
+	const { app } = appHarness();
+	expect(doJoin(app, { displayName: 'Ren', slot: 9, color: legacySlotColor(2) }).singer.slot).toBe(9);
 });
 
 test('blank display name is rejected', () => {
@@ -251,7 +237,7 @@ test('a rehydrated singer that never reconnected does not block a join', () => {
 	// definition, so the append-only table must not hold their name hostage. Written through the repository
 	// directly, bypassing the join-time presence seed.
 	const { app } = appHarness();
-	const ghost = app.singers.create('Ghost', SINGER_COLORS[0], app.now(), app.activeRoomId);
+	const ghost = app.singers.create('Ghost', 1, app.now(), app.activeRoomId);
 	expect(app.presence.stateOf(ghost.id, app.now(), 999_999, false)).toBe('gone');
 	expect(() => doJoin(app, { displayName: 'Ghost', color: SINGER_COLORS[1] })).not.toThrow();
 });
@@ -336,7 +322,7 @@ test('a bad code fails BEFORE a singer is created, leaving no orphaned row or cl
 /** Theo is kept, and his first night holds turns in the queue: the setup for a proven return. */
 function keptTheoWithTurns(statuses: QueueEntry['status'][]) {
 	const h = appHarness();
-	const { person } = h.app.people.create('Theo', SINGER_COLORS[0], 1);
+	const { person } = h.app.people.create('Theo', 1, 1);
 	const first = doJoin(h.app, { displayName: 'Theo', color: SINGER_COLORS[0], personId: person.id }).singer;
 	statuses.forEach((status, i) =>
 		h.app.state.applyQueueOp({

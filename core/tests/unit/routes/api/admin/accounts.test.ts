@@ -81,8 +81,8 @@ function event(path: string, cookies: ReturnType<typeof jar>, params: Record<str
 
 /** A kept person with a phone, a night, a saved song and (optionally) a login. */
 function person(app: App, name: string, song: string, login?: string) {
-	const { person } = app.people.create(name, '#a796ff', T0);
-	const s = app.singers.create(name, '#a796ff', T0, app.activeRoomId, person.id);
+	const { person } = app.people.create(name, 1, T0);
+	const s = app.singers.create(name, 1, T0, app.activeRoomId, person.id);
 	app.db
 		.insert(performances)
 		.values({

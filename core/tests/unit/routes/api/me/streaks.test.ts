@@ -102,8 +102,8 @@ const nightIds = (app: App) =>
 
 test("a streak counts this room's nights in a row you sang in, and a night you missed ends it", () => {
 	const app = installApp();
-	const theo = app.singers.create('Theo', '#a796ff', T0, 'room-1');
-	const maya = app.singers.create('Maya', '#ff7a7a', T0, 'room-1');
+	const theo = app.singers.create('Theo', 1, T0, 'room-1');
+	const maya = app.singers.create('Maya', 2, T0, 'room-1');
 	expect(DAY).toBeGreaterThan(NIGHT_GAP_MS);
 	sing(app, theo.id, 0);
 	sing(app, maya.id, 1); // Theo missed night 2
@@ -124,8 +124,8 @@ test("a streak counts this room's nights in a row you sang in, and a night you m
 
 test('a night you opted out of never counts, and ends the streak (through the real opt-out path)', () => {
 	const app = installApp();
-	const theo = app.singers.create('Theo', '#a796ff', T0, 'room-1');
-	const maya = app.singers.create('Maya', '#ff7a7a', T0, 'room-1');
+	const theo = app.singers.create('Theo', 1, T0, 'room-1');
+	const maya = app.singers.create('Maya', 2, T0, 'room-1');
 	singForReal(app, theo.id, 0);
 	// Night 2: Theo said "Don't keep my nights" and sang anyway; Maya sang too.
 	app.nights.setRecording([theo.id], false, app.now());
@@ -144,8 +144,8 @@ test('a night you opted out of never counts, and ends the streak (through the re
 
 test('a night you deleted or only failed in never counts, and another room is not this streak', () => {
 	const app = installApp();
-	const theo = app.singers.create('Theo', '#a796ff', T0, 'room-1');
-	const maya = app.singers.create('Maya', '#ff7a7a', T0, 'room-1');
+	const theo = app.singers.create('Theo', 1, T0, 'room-1');
+	const maya = app.singers.create('Maya', 2, T0, 'room-1');
 	sing(app, theo.id, 0);
 	// Night 2: Theo's only song wouldn't play.
 	sing(app, theo.id, 1, 'm1', 'failed');
@@ -164,8 +164,8 @@ test('a night you deleted or only failed in never counts, and another room is no
 
 test("the guest sweep keeps the night rows, so a night a guest alone sang never joins a kept person's streak", () => {
 	const app = installApp();
-	const theo = app.singers.create('Theo', '#a796ff', T0, 'room-1');
-	const ana = app.singers.create('Ana', '#6fd3c1', T0, 'room-1');
+	const theo = app.singers.create('Theo', 1, T0, 'room-1');
+	const ana = app.singers.create('Ana', 3, T0, 'room-1');
 	// Theo is kept, so his rows outlive the guest sweep; night 2 was Ana's alone.
 	singAt(app, theo.id, T0, { personId: 'p1' });
 	singAt(app, ana.id, T0 + DAY);
@@ -181,8 +181,8 @@ test("the guest sweep keeps the night rows, so a night a guest alone sang never 
 
 test('your year counts your nights and songs that played, and your most-sung song only against your own', () => {
 	const app = installApp();
-	const theo = app.singers.create('Theo', '#a796ff', T0, 'room-1');
-	const maya = app.singers.create('Maya', '#ff7a7a', T0, 'room-1');
+	const theo = app.singers.create('Theo', 1, T0, 'room-1');
+	const maya = app.singers.create('Maya', 2, T0, 'room-1');
 	sing(app, theo.id, 0, 'm1');
 	sing(app, theo.id, 1, 'm2');
 	sing(app, theo.id, 2, 'm2');
@@ -197,7 +197,7 @@ test('your year counts your nights and songs that played, and your most-sung son
 		mostSung: { mediaId: 'm2', times: 2 }
 	});
 	// No song twice: no "most sung" at all.
-	const ana = app.singers.create('Ana', '#6fd3c1', T0, 'room-1');
+	const ana = app.singers.create('Ana', 3, T0, 'room-1');
 	sing(app, ana.id, 0, 'm1');
 	expect(app.nights.yearFor({ singerId: ana.id, personId: null }, from, to).mostSung).toBeNull();
 	// Last year's turns are not this year's.
@@ -206,8 +206,8 @@ test('your year counts your nights and songs that played, and your most-sung son
 
 test("a kept person's streak spans their phones", () => {
 	const app = installApp();
-	const phoneA = app.singers.create('Theo', '#a796ff', T0, 'room-1');
-	const phoneB = app.singers.create('Theo', '#a796ff', T0, 'room-1');
+	const phoneA = app.singers.create('Theo', 1, T0, 'room-1');
+	const phoneB = app.singers.create('Theo', 1, T0, 'room-1');
 	sing(app, phoneA.id, 0);
 	sing(app, phoneB.id, 1);
 	app.nights.linkPerson(phoneA.id, 'p1', T0);
@@ -220,8 +220,8 @@ test("a kept person's streak spans their phones", () => {
 
 test('the routes serve your own streak and year only', async () => {
 	const app = installApp();
-	const theo = app.singers.create('Theo', '#a796ff', T0, 'room-1');
-	const maya = app.singers.create('Maya', '#ff7a7a', T0, 'room-1');
+	const theo = app.singers.create('Theo', 1, T0, 'room-1');
+	const maya = app.singers.create('Maya', 2, T0, 'room-1');
 	sing(app, theo.id, 5, 'm2');
 	sing(app, theo.id, 6, 'm2');
 	sing(app, maya.id, 6, 'm1');
@@ -268,7 +268,7 @@ test("this year's bounds are the phone's zone's, and an unknown zone falls back 
 
 test('GET /api/me/nights?tz= puts a night near midnight on Dec 31 in the year of the phone that asks', async () => {
 	const app = installApp();
-	const theo = app.singers.create('Theo', '#a796ff', T0, 'room-1');
+	const theo = app.singers.create('Theo', 1, T0, 'room-1');
 	// 23:30 UTC on Dec 31: 18:30 in New York (2026) and 08:30 on Jan 1 in Tokyo (2027).
 	singAt(app, theo.id, Date.parse('2026-12-31T23:30:00Z'));
 	app.clock = Date.parse('2027-01-01T03:00:00Z');
@@ -286,7 +286,7 @@ test('GET /api/me/nights?tz= puts a night near midnight on Dec 31 in the year of
 
 test('a night that crosses midnight on Dec 31 counts, with every song of it, in the year it started', () => {
 	const app = installApp();
-	const theo = app.singers.create('Theo', '#a796ff', T0, 'room-1');
+	const theo = app.singers.create('Theo', 1, T0, 'room-1');
 	singAt(app, theo.id, Date.parse('2026-12-31T23:10:00Z'));
 	singAt(app, theo.id, Date.parse('2027-01-01T00:20:00Z'), { mediaId: 'm2' });
 	expect(nightIds(app)).toHaveLength(1);

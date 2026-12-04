@@ -1,6 +1,8 @@
 // The scanned-guest confirmation, in words. Pure and DOM-free, because the sentence IS the requirement. Rooms have no
 // name, so "confirmed in words" means WHO IS HERE, never the code. The COUNT is authoritative; names are a courtesy.
 
+import type { Slot } from '$lib/contract';
+
 /** Shape of GET /api/room-preview's success body. */
 export interface RoomPreview {
 	code: string;
@@ -9,6 +11,8 @@ export interface RoomPreview {
 	/** The present singers' identity colours, in the same order as `names` — the colour ring's "already taken" pips.
 	 * OPTIONAL: only the count is authoritative, and an absent list is an empty ring, which the picker already renders. */
 	colors?: string[];
+	/** The slot the server would give a guest who picks none (D-27). */
+	suggestedSlot?: Slot;
 	/** How many of `presentCount` are AWAY rather than reachable. They are still COUNTED — the grace window holds their
 	 * names — and this is what lets the sentence avoid claiming they are in front of you. Absent reads as 0. */
 	awayCount?: number;

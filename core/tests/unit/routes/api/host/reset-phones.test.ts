@@ -85,17 +85,17 @@ async function hostJar() {
 
 /** Theo kept on two phones (his and a thief's copy), with tonight's night signed in; Ana kept too. */
 function keptTheo(app: ReturnType<typeof installApp>['app']) {
-	const theo = app.people.create('Theo', '#a796ff', T0);
+	const theo = app.people.create('Theo', 1, T0);
 	// A second device row for Theo, as a copied cookie or a paired phone would be.
-	const second = app.people.create('x', '#000000', T0);
+	const second = app.people.create('x', 3, T0);
 	app.db
 		.update(personDevices)
 		.set({ personId: theo.person.id })
 		.where(eq(personDevices.personId, second.person.id))
 		.run();
 	app.db.delete(people).where(eq(people.id, second.person.id)).run();
-	const night = app.singers.create('Theo', '#a796ff', T0, app.activeRoomId, theo.person.id);
-	const ana = app.people.create('Ana', '#00ff00', T0);
+	const night = app.singers.create('Theo', 1, T0, app.activeRoomId, theo.person.id);
+	const ana = app.people.create('Ana', 2, T0);
 	return { theo, copy: second.token, night, ana };
 }
 
@@ -127,7 +127,7 @@ test('a reset night still holding a turn keeps its name until the turn is gone; 
 	app.presence.disconnect(night.id, T0);
 	const ana = app.singers.create(
 		'Ana',
-		'#00ff00',
+		2,
 		T0,
 		app.activeRoomId,
 		app.people.list().find((p) => p.displayName === 'Ana')!.id
@@ -153,8 +153,8 @@ test('a reset night still holding a turn keeps its name until the turn is gone; 
 test("Reset phones deletes the person's recorded nights, tonight's included, and nobody else's", async () => {
 	const { app } = installApp();
 	const { theo, night } = keptTheo(app);
-	const past = app.singers.create('Theo', '#a796ff', T0 - 7 * 86_400_000, app.activeRoomId, theo.person.id);
-	const bo = app.singers.create('Bo', '#ff0000', T0, app.activeRoomId);
+	const past = app.singers.create('Theo', 1, T0 - 7 * 86_400_000, app.activeRoomId, theo.person.id);
+	const bo = app.singers.create('Bo', 3, T0, app.activeRoomId);
 	const turn = (singerId: string, personId: string | null, entryId: string, at: number) =>
 		app.nights.record(
 			{
@@ -195,7 +195,7 @@ test('Reset phones refuses a guest, the kept person themselves, the TV and a cal
 	const { app } = installApp();
 	const { theo, night } = keptTheo(app);
 	const callers = {
-		guest: jar({ [SESSION_COOKIE]: app.singers.create('Bo', '#ff0000', T0, app.activeRoomId).sessionToken }),
+		guest: jar({ [SESSION_COOKIE]: app.singers.create('Bo', 3, T0, app.activeRoomId).sessionToken }),
 		self: jar({ [SESSION_COOKIE]: night.sessionToken, [DEVICE_COOKIE]: theo.token }),
 		tv: jar({ encore_tv: 'some-screen' }),
 		wrongHostCookie: jar({ [ADMIN_COOKIE]: 'not-a-host-session-token-at-all-0000000000' }),

@@ -4,6 +4,7 @@
 import { pickBestLyrics, type LyricsCandidate } from '../lyrics/lyrics';
 import type { SongProfile } from '../process/song-profile';
 import type { TvBackgroundStyle } from '../presentation/tv-background';
+import type { Slot } from '../state';
 
 /** Where a song's ORIGIN metadata came from. `youtube` and `local` are ACQUIRABLE; `spotify` is search and
  *  metadata ONLY, and `isProcessableSource` is the one authority that refuses it. See
@@ -127,7 +128,10 @@ export function isPlayable(m: Pick<Media, 'stemStatus' | 'instrumentalRef'>): bo
 export interface Singer {
 	id: string;
 	displayName: string;
-	color: string; // hex; the per-singer accent used across both surfaces
+	/** The singer's colour slot 1-10 (D-27). */
+	slot: Slot;
+	// shim: legacy-adapter. `legacySlotColor(slot)`, for the old screens until their switch PRs.
+	color: string;
 	sessionToken: string;
 	joinedAt: number;
 	/** When this singer last STARTED a song; absent/null = has not sung. See

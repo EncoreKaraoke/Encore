@@ -104,7 +104,7 @@ function event(path: string, method: string, p: Phone, body?: unknown, extra: Re
 }
 
 function guest(app: App, name: string) {
-	const s = app.singers.create(name, '#a796ff', app.now(), app.activeRoomId);
+	const s = app.singers.create(name, 1, app.now(), app.activeRoomId);
 	return { singer: s, p: phone({ [SESSION_COOKIE]: s.sessionToken }) };
 }
 
@@ -273,7 +273,7 @@ test('Keep me links tonight to the person, the opt-out follows, and Delete me re
 	expect(rows(app)[0]!.personId).toBe(personId);
 
 	// A later night on the same phone: a new singer row for the same person.
-	const later = app.singers.create('Theo', '#a796ff', app.now(), app.activeRoomId, personId);
+	const later = app.singers.create('Theo', 1, app.now(), app.activeRoomId, personId);
 	const b = queue(app, later.id, 'm2');
 	app.clock += NIGHT_GAP_MS + 1;
 	play(deps);
@@ -326,7 +326,7 @@ test("a guest's opt-out carries to the person they keep", async () => {
 	await setRecording(event('/api/me/nights', 'PATCH', p, { recording: false }));
 	await keepPost(event('/api/me/person', 'POST', p));
 	const personId = app.singers.bySessionToken(p.values.get(SESSION_COOKIE))!.personId!;
-	const nextNight = app.singers.create('Theo', '#a796ff', app.now(), app.activeRoomId, personId);
+	const nextNight = app.singers.create('Theo', 1, app.now(), app.activeRoomId, personId);
 	expect(app.nights.isRecording([nextNight.id, personId])).toBe(false);
 });
 

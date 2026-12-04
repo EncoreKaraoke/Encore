@@ -33,9 +33,6 @@ export interface RoomFacts {
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
-// shortcut: today's slot is a colour, not one of 10 slots (D-27, ENC-API-069); every person reads as slot 1 until then.
-const SLOT = 1 as const;
-
 export const EMPTY_RECAP: RecapTotals = {
 	songs: 0,
 	singers: 0,
@@ -118,7 +115,7 @@ function meOf(sync: Sync, viewer: string | undefined): MeView {
 	return {
 		singerId: singer?.id ?? '',
 		name: singer?.displayName ?? '',
-		slot: SLOT,
+		slot: singer?.slot ?? 1,
 		isHost: false,
 		isAdmin: false,
 		capabilities,
@@ -133,7 +130,7 @@ function personOf(s: NonNullable<Sync['singers']>[number], here: boolean, away: 
 		singerId: s.id,
 		name: s.displayName,
 		firstName: s.displayName.split(/\s+/)[0] ?? s.displayName,
-		slot: SLOT,
+		slot: s.slot,
 		here,
 		away,
 		isHost: false,

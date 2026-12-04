@@ -23,7 +23,7 @@ test('migrations create all tables and every entity round-trips', () => {
 
 	db.insert(rooms).values({ id: 'room1', code: 'PARTY', createdAt: now }).run();
 	db.insert(singers)
-		.values({ id: 's1', displayName: 'Maya', color: '#ff5cae', sessionToken: 'tok', joinedAt: now, roomId: 'room1' })
+		.values({ id: 's1', displayName: 'Maya', slot: 1, sessionToken: 'tok', joinedAt: now, roomId: 'room1' })
 		.run();
 	db.insert(media)
 		.values({

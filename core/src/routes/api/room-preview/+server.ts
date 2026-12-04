@@ -8,7 +8,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { roomMembership } from '$lib/server/singers/join';
+import { roomMembership, suggestSlot, takenSlots } from '$lib/server/singers/join';
 import { readDevice } from '$lib/server/people/keep';
 import { normalizeRoomCodeInput, CODE_LENGTH } from '$lib/contract';
 
@@ -41,8 +41,14 @@ export const GET: RequestHandler = async ({ url, cookies, request }) => {
 			presentCount: members.length,
 			awayCount: away.length,
 			names: members.map((s) => s.displayName),
+			// D-27: all ten slots are offered; `taken` names who holds each, and the server suggests a free one.
+			taken: takenSlots(members),
+			suggestedSlot: suggestSlot(members.map((s) => s.slot)),
+			// shim: legacy-adapter. The old join ring reads hex colours.
 			colors: members.map((s) => s.color),
-			returning: device ? { displayName: device.person.displayName, color: device.person.color } : null
+			returning: device
+				? { displayName: device.person.displayName, slot: device.person.slot, color: device.person.color }
+				: null
 		},
 		{ headers: { 'cache-control': 'private, no-store' } }
 	);

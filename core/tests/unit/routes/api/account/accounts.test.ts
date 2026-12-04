@@ -1,6 +1,7 @@
 // Saved accounts (proposal 30 v2, PR 2): one test per security rule in docs/SERVER.md#saved-accounts.
 import { test, expect, afterEach, spyOn } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
+import { legacySlotColor } from '$lib/ws/legacy-adapter';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, DEVICE_IDLE_MS, PeopleRepository } from '$lib/server/people/repository';
 import { pruneIdlePeople } from '$lib/server/people/keep';
@@ -93,7 +94,7 @@ function event(path: string, method: string, p: Phone, body?: unknown, address =
 
 /** A guest who sang and tapped Keep me: tonight's singer cookie and the device cookie. */
 async function keptTheo(app: App) {
-	const s = app.singers.create('Theo', '#a796ff', app.now(), app.activeRoomId);
+	const s = app.singers.create('Theo', 1, app.now(), app.activeRoomId);
 	app.singers.markSang(s.id, app.now());
 	const p = phone({ [SESSION_COOKIE]: s.sessionToken });
 	expect((await keepPost(event('/api/me/person', 'POST', p))).status).toBe(200);
@@ -151,7 +152,7 @@ test('usernames are 3-24 of a-z 0-9 . _ -, case-insensitive and unique', async (
 	expect(spaced.status).toBe(200);
 	expect(app.db.select().from(personLogins).all()[0]!.username).toBe('theo.k');
 
-	const other = app.singers.create('Maya', '#ff5cae', app.now(), app.activeRoomId);
+	const other = app.singers.create('Maya', 2, app.now(), app.activeRoomId);
 	app.singers.markSang(other.id, app.now());
 	const maya = phone({ [SESSION_COOKIE]: other.sessionToken });
 	await keepPost(event('/api/me/person', 'POST', maya));
@@ -179,14 +180,14 @@ test('a login keeps the new phone with its own HttpOnly, Lax, hashed device cook
 	const fresh = phone();
 	const res = await login({ username: 'Theo', password: PASSWORD }, fresh);
 	expect(res.status).toBe(200);
-	expect(await res.json()).toEqual({ person: { displayName: 'Theo', color: '#a796ff' } });
+	expect(await res.json()).toEqual({ person: { displayName: 'Theo', color: legacySlotColor(1) } });
 	const cookie = fresh.sets.find((c) => c.name === DEVICE_COOKIE)!;
 	expect(cookie.opts).toMatchObject({ httpOnly: true, sameSite: 'lax', secure: false, path: '/' });
 	const rows = app.db.select().from(personDevices).all();
 	expect(rows).toHaveLength(2);
 	expect(rows.map((r) => r.tokenHash)).not.toContain(cookie.value);
 	const seen = await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', fresh))).json();
-	expect(seen.returning).toEqual({ displayName: 'Theo', color: '#a796ff' });
+	expect(seen.returning).toEqual({ displayName: 'Theo', slot: 1, color: legacySlotColor(1) });
 });
 
 test('over HTTPS the login cookie is __Host- and Secure', async () => {
@@ -392,7 +393,7 @@ test('log out forgets this phone only; the account and its login stay', async ()
 test('a login on a phone kept for someone else replaces that keeping', async () => {
 	const { app } = installApp();
 	await withLogin(app);
-	const s = app.singers.create('Maya', '#ff5cae', app.now(), app.activeRoomId);
+	const s = app.singers.create('Maya', 2, app.now(), app.activeRoomId);
 	app.singers.markSang(s.id, app.now());
 	const maya = phone({ [SESSION_COOKIE]: s.sessionToken });
 	await keepPost(event('/api/me/person', 'POST', maya));
@@ -406,7 +407,7 @@ test('a login on a phone kept for someone else replaces that keeping', async () 
 test('the idle prune keeps a person with a login, and still forgets one without', async () => {
 	const { app } = installApp();
 	await withLogin(app);
-	const s = app.singers.create('Maya', '#ff5cae', app.now(), app.activeRoomId);
+	const s = app.singers.create('Maya', 2, app.now(), app.activeRoomId);
 	app.singers.markSang(s.id, app.now());
 	await keepPost(event('/api/me/person', 'POST', phone({ [SESSION_COOKIE]: s.sessionToken })));
 	app.clock += DEVICE_IDLE_MS + 1;

@@ -292,7 +292,7 @@ test('a TV cookie and no cookie are refused every ready route', async () => {
 
 test('Ready for tonight is a Party page: a joined guest reads it and can check again', async () => {
 	const { app, sent } = installApp();
-	const guest = jar({ [SESSION_COOKIE]: app.singers.create('Ana', '#ff0000', 0, 'room-1').sessionToken });
+	const guest = jar({ [SESSION_COOKIE]: app.singers.create('Ana', 1, 0, 'room-1').sessionToken });
 	expect((await getReady(event('/api/host/ready', 'GET', guest))).status).toBe(200);
 	expect((await recheckReady(event('/api/host/ready/recheck', 'POST', guest))).status).toBe(200);
 	expect(sent).toEqual([['w1', { type: 'worker:recheck' }]]);

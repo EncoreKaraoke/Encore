@@ -1,12 +1,12 @@
 // GET   /api/me — resolve the current singer from the session cookie (for the phone remote to know
 //                 "who am I"). 401 if not joined.
-// PATCH /api/me — change your own name and colour, reusing the join-time validators so a rename cannot
-//                 reach a name or a colour that joining could not.
+// PATCH /api/me — change your own name and colour slot ({ slot }, or the old screens' { color }), reusing the
+//                 join-time validators so a rename cannot reach a name or a slot that joining could not.
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { publicSinger, SESSION_COOKIE } from '$lib/server/singers/repository';
-import { assertNameFree, NameTakenError, resolveSingerColor } from '$lib/server/singers/join';
+import { assertNameFree, isSlot, NameTakenError, resolveSingerSlot } from '$lib/server/singers/join';
 import { optionalString, readJsonBody } from '$lib/server/http/json-body';
 
 export const GET: RequestHandler = async ({ cookies }) => {
@@ -27,9 +27,10 @@ export const PATCH: RequestHandler = async ({ request, cookies }) => {
 	const requestedName = optionalString(body, 'displayName');
 	const displayName = requestedName === undefined ? me.displayName : requestedName.trim();
 	if (!displayName) return json({ error: 'display name required' }, { status: 400 });
-	const requestedColor = optionalString(body, 'color');
-	// The join's own resolver: an unusable colour gets the farthest free one in the room, not the first preset.
-	const color = requestedColor === undefined ? me.color : resolveSingerColor(app, me.roomId, requestedColor, me.id);
+	// The join's own resolver, so a held slot is never refused (R9). Neither `slot` nor the old `color` keeps yours.
+	if (body.slot !== undefined && !isSlot(body.slot)) return json({ error: 'slot must be 1 to 10' }, { status: 400 });
+	const changing = body.slot !== undefined || typeof body.color === 'string';
+	const slot = changing ? resolveSingerSlot(app, me.roomId, { slot: body.slot, color: body.color }, me.id) : me.slot;
 
 	try {
 		// Scope to `me.roomId` (uniqueness is per-party) and except `me.id`, or changing your own capitalisation would collide with yourself.
@@ -39,11 +40,11 @@ export const PATCH: RequestHandler = async ({ request, cookies }) => {
 		return json({ error: (e as Error).message }, { status });
 	}
 
-	const updated = app.singers.updateProfile(me.id, displayName, color);
+	const updated = app.singers.updateProfile(me.id, displayName, slot);
 	if (!updated) return json({ error: 'could not update profile' }, { status: 400 });
 
 	// A kept person carries the new name and colour to the next night.
-	if (updated.personId) app.people.update(updated.personId, updated.displayName, updated.color);
+	if (updated.personId) app.people.update(updated.personId, updated.displayName, updated.slot);
 	// Broadcast, or the TV's roster chip and "Now singing" lower-third keep the old name until the next full sync.
 	const safe = publicSinger(updated);
 	app.publish({ type: 'singer:updated', singer: safe });

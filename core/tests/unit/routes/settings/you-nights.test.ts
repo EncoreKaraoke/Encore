@@ -59,7 +59,7 @@ function event(path: string, cookies: ReturnType<typeof jar>, params: Record<str
 	return { url, request: new Request(url), cookies, params, route: { id: path } } as never;
 }
 function guest(app: App, name: string) {
-	const s = app.singers.create(name, '#a796ff', T0, app.activeRoomId);
+	const s = app.singers.create(name, 1, T0, app.activeRoomId);
 	return { singer: s, cookies: jar({ [SESSION_COOKIE]: s.sessionToken }) };
 }
 let seq = 0;

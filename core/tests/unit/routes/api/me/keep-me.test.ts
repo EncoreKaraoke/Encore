@@ -25,6 +25,7 @@ import { DELETE as signOutOthers } from '$routes/api/me/person/others/+server';
 import { POST as joinPost } from '$routes/api/join/+server';
 import { GET as preview } from '$routes/api/room-preview/+server';
 import type { ServerEvent } from '$lib/contract';
+import { legacySlotColor } from '$lib/ws/legacy-adapter';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -96,14 +97,14 @@ function event(path: string, method: string, p: Phone, body?: unknown, headers: 
 
 /** A guest who has sung, holding tonight's singer cookie. */
 function sungGuest(app: ReturnType<typeof installApp>['app'], name = 'Theo') {
-	const s = app.singers.create(name, '#a796ff', app.now(), app.activeRoomId);
+	const s = app.singers.create(name, 1, app.now(), app.activeRoomId);
 	app.singers.markSang(s.id, app.now());
 	return { singer: s, p: phone({ [SESSION_COOKIE]: s.sessionToken }) };
 }
 
 test('Keep me is refused before the first song', async () => {
 	const { app } = installApp();
-	const s = app.singers.create('Ana', '#ff0000', T0, app.activeRoomId);
+	const s = app.singers.create('Ana', 3, T0, app.activeRoomId);
 	const res = await keepPost(event('/api/me/person', 'POST', phone({ [SESSION_COOKIE]: s.sessionToken })));
 	expect(res.status).toBe(409);
 	expect(app.db.select().from(people).all()).toEqual([]);
@@ -159,7 +160,7 @@ test('a kept phone is welcomed back and joins in one tap as its person', async (
 	app.presence = new PresenceTracker();
 
 	const seen = await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', p))).json();
-	expect(seen.returning).toEqual({ displayName: 'Theo', color: '#a796ff' });
+	expect(seen.returning).toEqual({ displayName: 'Theo', slot: 1, color: legacySlotColor(1) });
 
 	const res = await joinPost(event('/api/join', 'POST', p, { returning: true, code: room.code }));
 	expect(res.status).toBe(200);
@@ -366,12 +367,12 @@ test("a returning join that rotates ends every night of its person, online or ho
 	app.presence = new PresenceTracker();
 	const personId = deviceRow(app).personId;
 	const night = (name: string, pid: string | null = personId) =>
-		app.singers.create(name, '#a796ff', app.now(), app.activeRoomId, pid);
+		app.singers.create(name, 1, app.now(), app.activeRoomId, pid);
 	const queued = night('Theo q');
 	const playing = night('Theo p');
 	const online = night('Theo o');
 	const idle = night('Theo i');
-	const otherPerson = app.people.create('Ana', '#00ff00', app.now()).person.id;
+	const otherPerson = app.people.create('Ana', 2, app.now()).person.id;
 	const anaIdle = night('Ana', otherPerson);
 	const guestIdle = night('Bo', null);
 	const entry = (id: string, singerId: string, status: 'queued' | 'playing') =>
@@ -412,7 +413,7 @@ test("an owner's return takes back the turn a copied cookie's night holds, and r
 	app.presence = new PresenceTracker();
 	const thief = phone({ [DEVICE_COOKIE]: owner.values.get(DEVICE_COOKIE)! });
 	// The thief's night is in the room as Theo, with a queued turn holding the name.
-	const stolen = app.singers.create('Theo', '#a796ff', app.now(), app.activeRoomId, deviceRow(app).personId);
+	const stolen = app.singers.create('Theo', 1, app.now(), app.activeRoomId, deviceRow(app).personId);
 	app.presence.connect(stolen.id);
 	app.state.hydrate(
 		[{ id: 'e1', mediaId: 'm1', singerId: stolen.id, status: 'queued', rotationSeq: 1, addedAt: 1 } as never],
@@ -444,7 +445,8 @@ test("sign out other phones also kills an unused copy of this phone's own cookie
 	expect((await joinPost(event('/api/join', 'POST', thief, { returning: true, code: room.code }))).status).toBe(401);
 	expect((await (await preview(event(`/api/room-preview?code=${room.code}`, 'GET', p))).json()).returning).toEqual({
 		displayName: 'Theo',
-		color: '#a796ff'
+		slot: 1,
+		color: legacySlotColor(1)
 	});
 });
 
@@ -475,11 +477,11 @@ test('sign out other phones revokes them on the server and ends their nights', a
 	await keepPost(event('/api/me/person', 'POST', p));
 	const personId = app.singers.byId(singer.id)!.personId!;
 	// Another phone of Theo's, kept and in the room, as pairing (PR 3) will add one.
-	const other = app.people.create('Theo', '#a796ff', app.now());
+	const other = app.people.create('Theo', 1, app.now());
 	app.db.update(personDevices).set({ personId }).where(eq(personDevices.personId, other.person.id)).run();
 	app.db.delete(people).where(eq(people.id, other.person.id)).run();
 	const otherPhone = phone({ [DEVICE_COOKIE]: other.token });
-	const otherNight = app.singers.create('Theo 2', '#a796ff', app.now(), app.activeRoomId, personId);
+	const otherNight = app.singers.create('Theo 2', 1, app.now(), app.activeRoomId, personId);
 
 	const res = await signOutOthers(event('/api/me/person/others', 'DELETE', p));
 	expect(res.status).toBe(200);
@@ -498,8 +500,8 @@ test('delete me removes the person, every device and past nights; tonight stays 
 	const { singer, p } = sungGuest(app);
 	await keepPost(event('/api/me/person', 'POST', p));
 	const personId = app.singers.byId(singer.id)!.personId!;
-	const lastWeek = app.singers.create('Theo', '#a796ff', T0 - 7 * 86_400_000, app.activeRoomId, personId);
-	const guest = app.singers.create('Ana', '#00ff00', T0, app.activeRoomId);
+	const lastWeek = app.singers.create('Theo', 1, T0 - 7 * 86_400_000, app.activeRoomId, personId);
+	const guest = app.singers.create('Ana', 2, T0, app.activeRoomId);
 
 	const res = await deleteMe(event('/api/me/person', 'DELETE', p));
 	expect(res.status).toBe(200);
