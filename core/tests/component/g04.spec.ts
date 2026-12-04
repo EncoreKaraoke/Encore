@@ -118,6 +118,17 @@ test('G-04 (G-01 §6): a refused That’s me opens the sheet with the typed name
 	await expect(sheet.locator('#login-name')).toHaveValue('Robin');
 });
 
+test('G-04: a login that gets no answer at all says it couldn’t save, and Log in can go again', async ({ page }) => {
+	await page.route('**/api/account/login', (r) => r.abort('connectionreset'));
+	await welcome(page);
+	await loginButton(page).click();
+	const sheet = page.locator(SHEET);
+	await sheet.locator('#login-pw').fill('lantern-maple-42');
+	await sheet.getByRole('button', { name: 'Log in' }).click();
+	await expect(sheet.locator('[data-plate="error"]')).toHaveText("Couldn't save · Try again");
+	await expect(sheet.getByRole('button', { name: 'Log in' })).toBeEnabled();
+});
+
 test('G-04-AT-07: with reduced motion the sheet is in place on its first frame', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await welcome(page);
