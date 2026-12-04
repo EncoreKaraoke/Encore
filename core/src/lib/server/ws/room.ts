@@ -5,7 +5,7 @@ import type { Server } from 'bun';
 import { graceMsOf, roomTvTopic, type ServerEvent } from '../../contract';
 import type { ReactOp } from '../../contract/ops';
 import { parseClientFrame, type ServerFrame } from '../../contract/socket';
-import type { Cheers, Delta, RoomSnapshot } from '../../contract/state';
+import type { Cheers, Delta, RoomSnapshot, TvSnapshot } from '../../contract/state';
 import type { LegacyFrame } from '../../ws/legacy-frame';
 import { buildHubDeps, setPublish, type EncoreApp } from '../app';
 import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
@@ -18,6 +18,8 @@ import { buildRoomSnapshot, type Sync } from '../realtime/room-snapshot';
 import { broadcastTopicFor, subscribeTopicFor, tvTopicFor } from '../realtime/room-scope';
 import { SingerSockets } from '../realtime/singer-sockets';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
+import { typedOrigin } from '../public-origin';
+import { buildTvSnapshot, stageMediaOf } from '../tv/tv-snapshot';
 import type { SocketData, Ws } from './socket-data';
 import type { TvChannel } from './tv';
 
@@ -120,7 +122,21 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const room = viewOf(ws.data.singerId, sync);
 		ws.data.frames?.clear();
 		ws.data.view = room;
-		send(ws, { t: 'snapshot', epoch: ring.epoch, rev: ring.rev, room, legacy });
+		// A TV is sent the D-21 TvSnapshot, built with no viewer: a browser that also joined as a guest must not put
+		// that guest's own surprise on the shared screen. shortcut: its deltas stay the room's until ENC-API-061.
+		const sent = ws.data.role === 'tv' ? tvSnapshotOf(ws, viewOf(undefined, sync)) : room;
+		send(ws, { t: 'snapshot', epoch: ring.epoch, rev: ring.rev, room: sent, legacy });
+	}
+
+	function tvSnapshotOf(ws: Ws, room: RoomSnapshot): TvSnapshot {
+		return buildTvSnapshot(room, {
+			now: app.now(),
+			// shortcut: a screen's role and status are D-41 (ENC-API-141); every seated screen is the main one until then.
+			screen: { id: ws.data.tvId ?? '', role: 'main', status: 'ok' },
+			joinOrigin: ws.data.joinOrigin ?? '',
+			typed: typedOrigin,
+			stage: (songId) => stageMediaOf(app.mediaById.get(songId))
+		});
 	}
 
 	// `here` holds a socket; `away` is in the room but unreachable, and is still counted.

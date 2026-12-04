@@ -28,6 +28,8 @@ export type SocketData = {
 	deviceToken?: string;
 	/** A `/tv`'s `?show=`, which seeds what a screen with no layout yet shows. */
 	show?: TvShow | null;
+	/** A `/tv`'s join address (`joinOrigin` at its upgrade): what its snapshot's QR opens (03 D-21, #1791). */
+	joinOrigin?: string;
 	/** A `/tv` turned away at open (the room's screen cap), or a `role=admin`: its close has nothing to undo. */
 	refused?: boolean;
 	/** Paces this socket's snapshots (`hello`, `resync`). */

@@ -1,0 +1,54 @@
+// ENC-API-060 (03 D-21, TV-44, #1791) over a built core: a /ws?role=tv hello gets the TvSnapshot, with the server's
+// scene, the QR as one SVG path and the join address from the TV's own request; a phone still gets the RoomSnapshot.
+import { test, expect } from '@playwright/test';
+import { WebSocket } from 'ws';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startCore, type Core } from '../../world/core';
+import { HELLO } from '../../world/frames';
+
+let core: Core;
+let mediaDir: string;
+
+test.beforeAll(async () => {
+	mediaDir = mkdtempSync(join(tmpdir(), 'enc-media-'));
+	core = await startCore({ mediaDir });
+});
+
+test.afterAll(async () => {
+	await core?.stop();
+	rmSync(mediaDir, { recursive: true, force: true });
+});
+
+type Snapshot = { t: string; room: Record<string, unknown> & { room?: Record<string, unknown> } };
+
+async function snapshotOf(role: string): Promise<Snapshot> {
+	const ws = new WebSocket(`${core.baseURL.replace(/^http/, 'ws')}/ws?role=${role}`);
+	const frames: Snapshot[] = [];
+	ws.on('message', (m) => frames.push(JSON.parse(String(m))));
+	await new Promise((res, rej) => (ws.once('open', res), ws.once('error', rej)));
+	ws.send(HELLO);
+	await expect.poll(() => frames.some((f) => f.t === 'snapshot'), { timeout: 5_000 }).toBe(true);
+	ws.close();
+	return frames.find((f) => f.t === 'snapshot')!;
+}
+
+test('a TV hello gets the TvSnapshot; a phone hello still gets the RoomSnapshot', async () => {
+	const tv = (await snapshotOf('tv')).room;
+	for (const key of ['screen', 'room', 'scene', 'here', 'people', 'line', 'now', 'nextUp', 'notices', 'extras'])
+		expect(tv, key).toHaveProperty(key);
+	expect(tv).not.toHaveProperty('me');
+	// An empty room: nobody here, so the TV invites people in.
+	expect(tv.scene).toBe('attract');
+	const room = tv.room as { joinUrl: string; address: string; qrSvg: string; code: string };
+	// The QR opens the address this TV reached the box at, with the room's code.
+	expect(room.joinUrl).toBe(`${core.baseURL}/?room=${encodeURIComponent(room.code)}`);
+	expect(room.address).toBe(core.baseURL);
+	expect(room.qrSvg.match(/<svg/g)?.length).toBe(1);
+	expect(room.qrSvg.match(/<path/g)?.length).toBe(1);
+
+	const phone = (await snapshotOf('phone')).room;
+	expect(phone).toHaveProperty('me');
+	expect(phone).not.toHaveProperty('scene');
+});

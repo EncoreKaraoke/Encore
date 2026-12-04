@@ -195,7 +195,8 @@ function momentFixture(src, at) {
 				name: P.party,
 				phase: m.phase,
 				lastCall: !!m.lastCall,
-				started: true,
+				// Doors is the moment before the host starts the night (DL-BLD-52): the TV shows attract.
+				started: at !== 'doors',
 				cap: P.box.maxPhones,
 				host,
 				boxAdmin: { firstName: firstName(P.admin) }

@@ -1,0 +1,153 @@
+// The D-21 `TvSnapshot`: every TV screen rebuilt from one frame after a reload (TV-44), so nothing is TV-local. Built
+// from the room as a TV sees it (`buildRoomSnapshot` with no viewer). Pure. Fields owned by later D-items carry their
+// "not built yet" value, named per field. Relative imports only: server.ts reaches this.
+
+import { qrShape, QUIET_ZONE } from '../../components/enc/qr/qr';
+import { guidePath, playbackRef, type Media, type PersonRef } from '../../contract';
+import type { RoomSnapshot, Turn, TvSnapshot, TvTurn } from '../../contract/state';
+import { nextUpOf } from '../../party/derive';
+import { scene, type SceneInput } from './scene';
+
+/** The first 6 turns; the TV's screens show fewer (ATV §5.1, R5). */
+export const TV_LINE = 6;
+/** Who's here: the 8 newest arrivals (04 §3). */
+export const TV_NEWEST = 8;
+
+export interface StageMedia {
+	stemsUrl: string;
+	guideUrl?: string;
+	/** Empty when the song has no lyrics. */
+	lyricsUrl: string;
+}
+
+export interface TvFacts {
+	/** Wall clock, ms. */
+	now: number;
+	screen: TvSnapshot['screen'];
+	/** The address the QR opens, by IP (#1791). */
+	joinOrigin: string;
+	/** The address people type: the mDNS name once it resolves to that IP, else the origin (`typedOrigin`). */
+	typed: (origin: string) => string;
+	/** The files the stage plays for a song. */
+	stage: (songId: string) => StageMedia;
+	/** Scene facts today's room does not hold yet; each defaults to its "not built" value. */
+	scene?: Partial<Pick<SceneInput, 'boxReady' | 'ended' | 'audioBlocked' | 'testing' | 'hold'>> & {
+		introEndsAt?: number | null;
+	};
+}
+
+/** The URLs the stage plays, as today's TV builds them: the instrumental, the guide mix when there is one, the lyrics. */
+export function stageMediaOf(m: Media | undefined): StageMedia {
+	const stems = m ? playbackRef(m) : '';
+	const guide = m ? guidePath(m) : { kind: 'none' as const };
+	return {
+		stemsUrl: stems ? `/media/${stems}` : '',
+		...(guide.kind === 'mix' ? { guideUrl: `/media/${guide.ref}` } : {}),
+		lyricsUrl: m?.lyricsRef ? `/media/${m.lyricsRef}` : ''
+	};
+}
+
+/** One `<svg>` with one `<path>` (T-04 §8): no per-module rects, and no QR library on the TV (AR-06). */
+export function qrSvg(url: string): string {
+	const { size, d } = qrShape(url);
+	const side = size + 2 * QUIET_ZONE;
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-QUIET_ZONE} ${-QUIET_ZONE} ${side} ${side}" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
+}
+
+const tvTurn = (t: Turn): TvTurn => ({
+	id: t.id,
+	singer: t.singer,
+	partner: t.partner,
+	songId: t.songId,
+	place: t.place
+});
+
+export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot {
+	const r = room.room;
+	const now = room.now;
+	const here = room.people.filter((p) => p.here);
+	const newest = [...here].sort((a, b) => b.joinedAt.localeCompare(a.joinedAt)).slice(0, TV_NEWEST);
+
+	const waiting = room.turns
+		.filter((t) => t.id !== now?.turnId && t.place !== null)
+		.sort((a, b) => a.place! - b.place!);
+	const next = nextUpOf(
+		waiting.map((t) => t.id),
+		new Map(waiting.map((t) => [t.id, t])),
+		now
+	);
+	// Never a turn with someone singing now (R4C-19): when only those are left, nobody is named.
+	const nextTurn = next && !next.again ? waiting.find((t) => t.id === next.turnId) : undefined;
+	const nextUp = nextTurn ? tvTurn(nextTurn) : null;
+	const line = waiting.slice(0, TV_LINE).map(tvTurn);
+
+	// Only the people the TV shows: who's here (newest), the stage, the line and next up.
+	const refs: (PersonRef | null | undefined)[] = [
+		...newest,
+		...[...line, ...(nextUp ? [nextUp] : [])].flatMap((t) => [t.singer, t.partner]),
+		now?.singer,
+		now?.partner,
+		r.host?.by
+	];
+	const shown = new Set(refs.filter((p): p is PersonRef => !!p).map((p) => p.singerId));
+	const people: TvSnapshot['people'] = {};
+	for (const p of room.people) if (shown.has(p.singerId)) people[p.singerId] = { firstName: p.firstName, slot: p.slot };
+
+	const song = now ? room.songs.find((s) => s.id === now.songId) : undefined;
+	const sceneOf = scene({
+		now: facts.now,
+		here: here.length,
+		started: r.started,
+		boxReady: facts.scene?.boxReady ?? true,
+		ended: facts.scene?.ended ?? false,
+		audioBlocked: facts.scene?.audioBlocked ?? false,
+		testing: facts.scene?.testing ?? false,
+		stage: now ? { introEndsAt: facts.scene?.introEndsAt ?? null, songReady: song?.state === 'ready' } : null,
+		hold: facts.scene?.hold ?? null
+	});
+
+	// As the old /tv page builds it: no code, no `?room=`.
+	const joinUrl = r.code ? `${facts.joinOrigin}/?room=${encodeURIComponent(r.code)}` : `${facts.joinOrigin}/`;
+	const media = now ? facts.stage(now.songId) : null;
+	return {
+		screen: facts.screen,
+		room: {
+			code: r.code,
+			qrSvg: qrSvg(joinUrl),
+			joinUrl,
+			address: facts.typed(facts.joinOrigin),
+			phase: r.phase,
+			lastCall: r.lastCall,
+			started: r.started,
+			full: here.length >= r.cap,
+			cap: r.cap
+		},
+		scene: sceneOf,
+		here: {
+			count: here.length,
+			newest: newest.map((p) => ({ singerId: p.singerId })),
+			...(r.host ? { host: { by: r.host.by, locks: r.host.locks } } : {})
+		},
+		people,
+		line: { turns: line, more: Math.max(0, waiting.length - line.length) },
+		now:
+			now && media
+				? {
+						...now,
+						lyricsUrl: media.lyricsUrl,
+						audio: { stemsUrl: media.stemsUrl, ...(media.guideUrl ? { guideUrl: media.guideUrl } : {}) }
+					}
+				: null,
+		nextUp,
+		// shortcut: Up for grabs and the featured crate read the crates of D-09, which today's room has none of.
+		ideas: [],
+		// shortcut: the ticker reads D-17's recap (ENC-API-055); none until then.
+		ticker: [],
+		// shortcut: server-held notices are ENC-API-061; none until then.
+		notices: [],
+		boxWarnings: r.boxWarnings,
+		...(sceneOf === 'so-far' || sceneOf === 'finale' ? { recap: room.recap } : {}),
+		// shortcut: the T-05 making card reads D-16's jobs, and `extras` is D-48 (ENC-TVX-005); both empty until then.
+		extras: {}
+	};
+}
