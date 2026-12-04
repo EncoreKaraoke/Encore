@@ -2,8 +2,8 @@
   in three groups: Ready tonight, Not ready yet (the online part, from 3 characters) and Can't make tonight, or the
   no-match card with the crates. Each settled query replaces the entry's URL (`?q=`), so typing adds no history and Back
   leaves Search. Add is G-05's (the tick, the toast with your place, Undo).
-  A row's body opens G-10's sheet.
-  shortcut: no banned-song popup (D-49, §12) yet; the wide layout is phase 5. -->
+  A row's body opens G-10's sheet. A query settled on a banned top row opens the banned-song popup once (D-49, §12).
+  shortcut: the wide layout is phase 5. -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { browser } from '$app/environment';
@@ -27,7 +27,8 @@
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
-	import { Q_MAX, SearchRun, cleanQ, noMatch } from './query.svelte';
+	import { QueryShame, shamePopup } from '$lib/client/shame/shame.svelte';
+	import { Q_MAX, SearchRun, cleanQ, noMatch, topRow } from './query.svelte';
 
 	const s = t.search;
 	const online = () => party.connection === 'online';
@@ -58,9 +59,33 @@
 		else void goto(resolve('/discover'), { replaceState: true });
 	}
 
+	// G-06 §12: a query counts as settled for the banned-song popup 600 ms after the last key (the field reports 150 ms
+	// after it), or at once on Enter or from the URL. Once per query; the banned row then leaves this query's results.
+	const SHAME_AFTER_MS = 600 - 150;
+	const shame = new QueryShame();
+	let settled = $state(value);
+	let shameTimer: ReturnType<typeof setTimeout> | undefined;
+	let hidden = $state<{ q: string; id: string } | null>(null);
+	const field = () => root?.querySelector<HTMLInputElement>('[data-region="search-bar"] input') ?? null;
+	$effect(() => () => clearTimeout(shameTimer));
+	$effect(() => {
+		const q = run.q;
+		const top = topRow(run);
+		// Every settled query reaches QueryShame, an empty one included, so settling back on the banned one reopens it.
+		if (settled !== q || !shame.settle(q, top ?? undefined) || !top?.shame) return;
+		hidden = { q, id: top.id };
+		void shamePopup.show({ shame: top.shame, title: top.title, returnTo: field(), onPick: () => void pick('') });
+	});
+	const gone = (x: { id: string }) => hidden?.q === run.q && hidden.id === x.id;
+	const shown = <T extends { id: string }>(list: T[]) => list.filter((x) => !gone(x));
+
 	/** A settled query: run it, and write it to this entry's URL (no new entry, G-06 §6). */
 	function settle(raw: string) {
 		const q = cleanQ(raw);
+		clearTimeout(shameTimer);
+		shameTimer = setTimeout(() => (settled = q), SHAME_AFTER_MS);
+		// Enter may have run it already.
+		if (q === run.q) return;
 		void run.set(q);
 		const url = here();
 		if (q) url.searchParams.set('q', q);
@@ -80,7 +105,13 @@
 	function onkeydown(e: KeyboardEvent) {
 		// G-06 §6: Escape in an empty field goes back; Enter blurs (the keyboard goes down, the results stay).
 		if (e.key === 'Escape' && !value) back();
-		if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.target.blur();
+		if (e.key === 'Enter' && e.target instanceof HTMLInputElement) {
+			// Enter settles at once, before the field's own report.
+			settle(value);
+			clearTimeout(shameTimer);
+			settled = cleanQ(value);
+			e.target.blur();
+		}
 	}
 
 	// Offline, the online part says it waits and the library rows stay; back online, the query runs again.
@@ -169,20 +200,22 @@
 					</div>
 				{:else}
 					<div class="results" data-region="search-results">
-						{#if run.library.status === 'ok' && run.library.data.ready.length}
+						{#if run.library.status === 'ok' && shown(run.library.data.ready).length}
+							{@const lib = run.library.data}
+							{@const gonePart = [...lib.ready, ...lib.cant].some(gone) ? 1 : 0}
 							<section data-group="ready">
-								<h2 class="grp">{s.group.ready} <small>{s.group.found(run.library.data.total)}</small></h2>
-								{@render rows(views(run.library.data.ready))}
+								<h2 class="grp">{s.group.ready} <small>{s.group.found(lib.total - gonePart)}</small></h2>
+								{@render rows(views(shown(lib.ready)))}
 							</section>
 						{/if}
 						<!-- The group is there while it looks, offline, on error, or with songs; an empty answer leaves no head. -->
-						{#if run.online.status !== 'idle' && !(run.online.status === 'ok' && !run.online.data.online.length)}
+						{#if run.online.status !== 'idle' && !(run.online.status === 'ok' && !shown(run.online.data.online).length)}
 							<section data-group="online">
 								<h2 class="grp">
 									{s.group.online}
 									{#if run.online.status === 'loading'}
 										<Spinner aria-hidden="true" role="presentation" /><small>{s.looking}</small>
-									{:else if run.online.status === 'ok' && run.online.data.online.length}
+									{:else if run.online.status === 'ok' && shown(run.online.data.online).length}
 										<small>{s.group.onlineEach}</small>
 									{/if}
 								</h2>
@@ -191,14 +224,14 @@
 								{:else if run.online.status === 'error'}
 									<p class="note">{s.onlineError}</p>
 								{:else if run.online.status === 'ok'}
-									{@render rows(views(run.online.data.online))}
+									{@render rows(views(shown(run.online.data.online)))}
 								{/if}
 							</section>
 						{/if}
-						{#if run.library.status === 'ok' && run.library.data.cant.length}
+						{#if run.library.status === 'ok' && shown(run.library.data.cant).length}
 							<section data-group="cant">
 								<h2 class="grp">{s.group.cant} <small>{s.group.cantNote}</small></h2>
-								{@render rows(views(run.library.data.cant))}
+								{@render rows(views(shown(run.library.data.cant)))}
 							</section>
 						{/if}
 						{#if run.library.status === 'ok' || run.library.status === 'offline'}

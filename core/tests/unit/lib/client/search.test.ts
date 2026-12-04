@@ -4,7 +4,7 @@ import type { ApiResult } from '$lib/party/api';
 
 // ENC-DISC-106 (G-06 §7, D-36): the search runner's two parts, aborting older queries, and the offline cache.
 
-const { SearchRun, cleanQ, noMatch, Q_MAX } = await import('$lib/client/search/query.svelte');
+const { SearchRun, cleanQ, noMatch, topRow, Q_MAX } = await import('$lib/client/search/query.svelte');
 
 const song = (id: string) => ({
 	id,
@@ -138,4 +138,17 @@ test('G-06 §5: no match is every group empty with nothing still on its way; an 
 	void run.set('');
 	expect(s.calls.at(-1)!.path).toBe('/api/songs/search?q=');
 	expect(run.library.status).toBe('idle');
+});
+
+test("G-06 §12: the top row is the first drawn, ready then online then can't, and unknown while it may still change", () => {
+	const lib = (ready: string[], cant: string[]) =>
+		({ status: 'ok', data: { ready: ready.map(song), cant: cant.map(song), total: 0 } }) as never;
+	const onl = (ids: string[]) => ({ status: 'ok', data: { online: ids.map(song) } }) as never;
+	const loading = { status: 'loading' } as never;
+	expect(topRow({ library: loading, online: loading })).toBeUndefined();
+	expect(topRow({ library: lib(['a'], ['c']), online: loading })?.id).toBe('a');
+	expect(topRow({ library: lib([], ['c']), online: loading })).toBeUndefined();
+	expect(topRow({ library: lib([], ['c']), online: onl(['o']) })?.id).toBe('o');
+	expect(topRow({ library: lib([], ['c']), online: { status: 'idle' } })?.id).toBe('c');
+	expect(topRow({ library: lib([], []), online: onl([]) })).toBeNull();
 });

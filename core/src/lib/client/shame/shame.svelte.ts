@@ -40,6 +40,8 @@ export interface ShameAsk {
 	title: string;
 	/** Pick something else: the search clears `q` and focuses its field. Absent: focus goes back where it was. */
 	onPick?: () => void;
+	/** Where Fine... sends focus; absent, what had it when it opened. Search names its field, which Enter blurs. */
+	returnTo?: HTMLElement | null;
 }
 
 export interface OpenShame extends ShameAsk {
@@ -65,7 +67,7 @@ export class ShamePopup {
 	}
 
 	async show(ask: ShameAsk): Promise<void> {
-		const returnTo = this.#deps.focused();
+		const returnTo = ask.returnTo ?? this.#deps.focused();
 		const headline = ask.shame === 'builtin' ? t.shame.builtin.headline : await this.#customHeadline();
 		// A song in no store and passed no title still reads as a sentence.
 		this.open = { ...ask, title: ask.title || t.shame.thatSong, headline, returnTo };

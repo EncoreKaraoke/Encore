@@ -2,7 +2,7 @@
 // waits for the online one; the online part runs from 3 characters, online only. A newer query aborts the older one, so
 // only the latest renders. Offline the library part shows the last answer for the same query, if any (G-06 §7).
 import type { ClientErrorCode, ApiResult } from '$lib/party/api';
-import type { SearchLibraryResult, SearchOnlineResult, SearchSuggestions } from '$lib/contract';
+import type { SearchLibraryResult, SearchOnlineResult, SearchSuggestions, Song } from '$lib/contract';
 
 /** D-36's limits: `q` over 100 characters is refused, and online search needs 3. */
 export const Q_MAX = 100;
@@ -126,6 +126,16 @@ export class SearchRun {
 		if (!live()) return;
 		this.suggest = r.ok ? { status: 'ok', data: r.data } : { status: 'error', code: r.code };
 	}
+}
+
+/** The first row Search draws, in group order (ready, online, can't): what a settled query's banned-song popup asks
+ *  about (G-06 §12). Undefined while that row isn't known yet; null when there are no rows. */
+export function topRow(s: Pick<SearchRun, 'library' | 'online'>): Song | null | undefined {
+	if (s.library.status !== 'ok') return undefined;
+	if (s.library.data.ready[0]) return s.library.data.ready[0];
+	if (s.online.status === 'loading') return undefined;
+	if (s.online.status === 'ok' && s.online.data.online[0]) return s.online.data.online[0];
+	return s.library.data.cant[0] ?? null;
 }
 
 /** "No match": every group empty and nothing still on its way (an offline phone says so in the online group instead). */
