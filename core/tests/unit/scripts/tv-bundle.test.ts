@@ -125,6 +125,25 @@ test('phone-only paths and the lucide barrel are caught; icons, types and lazy i
 	expect(clean.code).toBe(0);
 });
 
+test('DS-23: the phone glow.css reached through a CSS @import chain fails; the TV glow does not', () => {
+	const css = {
+		'src/tv.css': "/* @import './lib/design/glow.css'; is the phone's */\n@import './lib/tv/glow-tv.css';",
+		'src/phone.css': "@import './app.css';\n@import url('./lib/design/glow.css');",
+		'src/app.css': 'body{}',
+		'src/lib/tv/glow-tv.css': '@utility glow-sm {}',
+		'src/lib/design/glow.css': '@utility glow-sm {}'
+	};
+	const clean = run(core("import '../../tv.css';\nexport const a = 1;", { extra: css }));
+	expect(clean.err).toBe('');
+	expect(clean.code).toBe(0);
+
+	const caught = run(core("import '../../phone.css';\nexport const a = 1;", { extra: css }));
+	expect(caught.code).toBe(1);
+	expect(caught.err).toContain(
+		'denylisted module src/lib/design/glow.css (phone glow.css) reached: src/routes/tv/+page.svelte -> src/lib/tv/a.ts -> src/phone.css -> src/lib/design/glow.css'
+	);
+});
+
 test('fails over the 100 KB gz JS budget', () => {
 	const r = run(core('export const a = 1;', { tvPageBytes: randomBytes(100_000).toString('latin1') }));
 	expect(r.code).toBe(1);
