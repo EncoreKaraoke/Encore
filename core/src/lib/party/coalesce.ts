@@ -4,7 +4,7 @@ import type { Delta } from './types';
 
 const IMMEDIATE: ReadonlySet<Delta['type']> = new Set(['playback', 'turn.you-up', 'room.removed-you', 'room.ended']);
 
-/** The most reaction floats one batch carries (03 D-06: `recent` holds at most 8 bursts). */
+/** The most reaction floats one batch carries (03 D-06: `recent` is oldest first, at most 8 bursts). */
 export const MAX_FLOATS = 8;
 
 /** Deltas about the same thing share a key, so the later one replaces the earlier within a batch. */
@@ -28,7 +28,7 @@ function keyOf(d: Delta): string {
 function merge(prev: Delta | undefined, d: Delta): Delta {
 	if (prev?.type === 'room.patch' && d.type === 'room.patch') return { ...d, patch: { ...prev.patch, ...d.patch } };
 	if (prev?.type === 'me.patch' && d.type === 'me.patch') return { ...d, patch: { ...prev.patch, ...d.patch } };
-	if (d.type === 'cheers') return { ...d, recent: d.recent.slice(0, MAX_FLOATS) };
+	if (d.type === 'cheers') return { ...d, recent: d.recent.slice(-MAX_FLOATS) };
 	return d;
 }
 
@@ -58,6 +58,12 @@ export function createCoalescer(flushMs: number, apply: (batch: Delta[]) => void
 			queue.delete(key);
 			queue.set(key, next);
 			timer ??= setTimeout(flush, flushMs);
+		},
+		/** Drops what is waiting without applying it: a resync's snapshot replaces it (ST-004). */
+		clear() {
+			if (timer) clearTimeout(timer);
+			timer = null;
+			queue.clear();
 		}
 	};
 }

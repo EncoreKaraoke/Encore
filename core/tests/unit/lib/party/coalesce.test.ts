@@ -26,7 +26,7 @@ describe('batches (AR-16)', () => {
 		const { batches, c } = recorder();
 		const bursts: ReactionBurst[] = [];
 		for (let i = 0; i < 30; i++) {
-			bursts.unshift(burst(i));
+			bursts.push(burst(i));
 			c.push({ type: 'cheers', people: i + 1, cheering: [`guest-${i}`], recent: [...bursts] });
 			jest.advanceTimersByTime(33);
 		}
@@ -42,7 +42,19 @@ describe('batches (AR-16)', () => {
 		}
 		const last = batches.at(-1)![0] as Extract<Delta, { type: 'cheers' }>;
 		expect(last.people).toBe(30);
-		expect(last.recent).toEqual(bursts.slice(0, MAX_FLOATS));
+		// Bursts arrive oldest first, so the newest 8 are the last 8.
+		expect(last.recent).toEqual(bursts.slice(-MAX_FLOATS));
+	});
+
+	test('clear drops what is waiting, and nothing applies at the old flush time', () => {
+		const { batches, c } = recorder();
+		c.push({ type: 'turn.upsert', turn: turn('a', 'queued') });
+		c.clear();
+		jest.runAllTimers();
+		expect(batches).toHaveLength(0);
+		c.push({ type: 'tv.status', status: 'ok' });
+		jest.runAllTimers();
+		expect(batches).toEqual([[{ type: 'tv.status', status: 'ok' }]]);
 	});
 
 	test('nothing applies before the flush interval, then one batch', () => {
