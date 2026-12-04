@@ -2321,6 +2321,21 @@ the scroll and an open sheet.
   (`failedToday.newest` is untyped until D-46 fills it) and no AdminLinkRow (A-20's part); the More hub's Accounts
   line has no count. Each lands with its source. Page heads and back links (ADM-SH-07, -09) are AdminPage's.
 
+#### Admin metrics parts
+
+**The parts A-23 and A-24 build on (ENC-ADMA-004, 00-shell §6),** in `src/lib/admin/parts/`, hand-built from tokens
+as the prototype draws them. The `/components/enc` gallery shows them in its AdminCharts section.
+
+- **`StackBar`:** one song's time split, against a shared `scale` so bars compare. It is one `role="img"` named with
+  every part. A part's own words show inside it only while they fit (measured, never at 130 % text).
+- **`SparkRow`:** a phone chart row, one button with a decorative sparkline. Its name is the title, the now line,
+  the series in words (`words`, which the screen sets for its units), then "Open the chart".
+- **`TrendColumns`:** songs per day, made solid and not made striped, with a legend word for each. One `role="img"`
+  names every day.
+- **`MetricsTable`:** a table on a laptop. At 44em and under each row is label and value pairs (`data-l`, the header
+  kept for screen readers), and at 30em and under two pairs to a row.
+- `dur()` (`src/lib/admin/format.ts`) writes a duration as `admin.common.dur` says.
+
 ### The /components gallery
 
 `/components` renders every shared component in every state it must survive, side by side, so a state that
