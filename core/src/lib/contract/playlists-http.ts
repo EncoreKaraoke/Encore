@@ -27,3 +27,21 @@ export interface Playlist extends PlaylistSummary {
 	/** Omits any item with `gone`. */
 	songs: Song[];
 }
+
+/** `PUT /api/me/playlists/{id}/items`, with `Idempotency-Key: <opId>`. `undo` is the token a previous reply carried. */
+export type PlaylistItemOp =
+	| { op: 'add'; songId: string }
+	| { op: 'remove'; itemId: string }
+	| { op: 'move'; itemId: string; toIndex: number }
+	| { op: 'undo'; undo: string };
+
+/** G-16's counts. The first five partition the list; Add all adds `ready + needPrep - dontFit` of them. */
+export interface AddAllReport {
+	ready: number;
+	needPrep: number;
+	cantMake: number;
+	already: number;
+	dontFit: number;
+	/** The turns `POST …/add-all` added. */
+	added?: string[];
+}

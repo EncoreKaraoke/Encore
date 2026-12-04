@@ -17,10 +17,10 @@ export function playlistName(raw: unknown): string | null {
 	return name.length >= 1 && name.length <= NAME_MAX ? name : null;
 }
 
-const origin = (source: string, ref: string) => `${source}\u0000${ref}`;
+export const origin = (source: string, ref: string) => `${source}\u0000${ref}`;
 
 /** The library by origin, so an item finds its song again when it is made again under a new id. */
-function library(app: EncoreApp): Map<string, Media> {
+export function library(app: EncoreApp): Map<string, Media> {
 	const byOrigin = new Map<string, Media>();
 	for (const m of app.mediaById.values())
 		if (!app.pendingDeletes.has(m.id)) byOrigin.set(origin(m.source, m.sourceRef), m);

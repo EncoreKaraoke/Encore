@@ -1,0 +1,236 @@
+// ENC-API-041 (03 D-08): a playlist's items (add, remove, move, Undo, replayed per Idempotency-Key) and Add all
+// (preview + add) into the caller's picks, the owner's only (DL-OWN-07).
+import { test, expect, afterEach } from 'bun:test';
+import { migratedDb } from '$lib/server/db/test-db';
+import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
+import { PeopleRepository } from '$lib/server/people/repository';
+import { RoomRepository } from '$lib/server/rooms/repository';
+import { SettingsRepository } from '$lib/server/state/settings-repository';
+import { AuthoritativeState } from '$lib/server/state/store';
+import { PresenceTracker } from '$lib/server/realtime/presence';
+import { NightLog } from '$lib/server/nights/repository';
+import { PendingDeletes } from '$lib/server/media/library-manage';
+import { Playlists } from '$lib/server/playlists/repository';
+import { JobRepository } from '$lib/server/jobs/repository';
+import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { createSigner } from '$lib/server/signed-token';
+import { playlistItems } from '$lib/server/db/schema';
+import { addAll } from '$lib/server/playlists/add-all';
+import { POST as createRoute } from '$routes/api/me/playlists/+server';
+import { PUT as itemsRoute } from '$routes/api/me/playlists/[id]/items/+server';
+import { POST as previewRoute } from '$routes/api/me/playlists/[id]/add-all/preview/+server';
+import { POST as addAllRoute } from '$routes/api/me/playlists/[id]/add-all/+server';
+import { EMPTY_SONG_PROFILE, type Media, type MediaSource } from '$lib/contract';
+import type { EncoreApp } from '$lib/server/app';
+
+const APP_KEY = Symbol.for('encore.app');
+const ORIGIN = 'http://192.168.1.20:3000';
+const T0 = 1_700_000_000_000;
+
+const song = (id: string, ready = true, source: MediaSource = 'youtube'): Media => ({
+	id,
+	source,
+	sourceRef: `ref-${id}`,
+	title: `Song ${id}`,
+	artist: `Artist ${id}`,
+	durationSec: 200,
+	stemStatus: ready ? 'ready' : 'none',
+	lyricsStatus: ready ? 'ready' : undefined,
+	instrumentalRef: ready ? `derived/stems/${id}-instrumental.flac` : undefined,
+	songProfile: EMPTY_SONG_PROFILE
+});
+
+function installApp() {
+	const db = migratedDb();
+	const rooms = new RoomRepository(db);
+	const room = rooms.ensureActive(T0);
+	const app = {
+		db,
+		rooms,
+		activeRoomId: room.id,
+		singers: new SingerRepository(db),
+		people: new PeopleRepository(db),
+		nights: new NightLog(db),
+		playlists: new Playlists(db),
+		settings: new SettingsRepository(db),
+		jobs: new JobRepository(db, new AttemptLedger(db)),
+		state: new AuthoritativeState(),
+		presence: new PresenceTracker(),
+		mediaById: new Map<string, Media>([
+			['ready1', song('ready1')],
+			['ready2', song('ready2')],
+			['unmade1', song('unmade1', false)],
+			['unmade2', song('unmade2', false)],
+			['meta', song('meta', false, 'spotify')]
+		]),
+		pendingDeletes: new PendingDeletes(() => {}),
+		publish: () => {},
+		now: (): number => clock.at
+	};
+	const clock = { at: T0 };
+	const full = { ...app, clock, signer: createSigner(undefined, app.now) };
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = full;
+	return full;
+}
+type App = ReturnType<typeof installApp>;
+afterEach(() => void delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY]);
+
+const jar = (token: string) => ({
+	get: (n: string) => (n === SESSION_COOKIE ? token : undefined),
+	set: () => {},
+	delete: () => {}
+});
+function event(
+	path: string,
+	method: string,
+	token: string,
+	params: Record<string, string>,
+	body?: unknown,
+	opId?: string
+) {
+	const url = new URL(path, ORIGIN);
+	const headers: Record<string, string> = { host: '192.168.1.20:3000' };
+	if (body !== undefined) headers['content-type'] = 'application/json';
+	if (opId) headers['idempotency-key'] = opId;
+	const request = new Request(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+	return { request, url, cookies: jar(token), route: { id: path }, params } as never;
+}
+const guest = (app: App, name: string) => app.singers.create(name, 1, app.now(), app.activeRoomId);
+type Json = { ok: boolean; code?: string; data?: any };
+const json = async (r: Response): Promise<Json> => (await r.json()) as Json;
+
+async function playlist(app: App, token: string): Promise<string> {
+	return (await json(await createRoute(event('/api/me/playlists', 'POST', token, {}, { name: 'Belters' })))).data.id;
+}
+let n = 0;
+const put = (token: string, id: string, op: unknown, opId = `op-${++n}`) =>
+	itemsRoute(event(`/api/me/playlists/${id}/items`, 'PUT', token, { id }, op, opId));
+const songIds = (r: Json) => (r.data.items as { songId: string }[]).map((i) => i.songId);
+
+test('PUT items: add, move and remove, each with an undo; Undo puts it back and returns no new token', async () => {
+	const app = installApp();
+	const theo = guest(app, 'Theo');
+	const id = await playlist(app, theo.sessionToken);
+	await put(theo.sessionToken, id, { op: 'add', songId: 'ready1' });
+	await put(theo.sessionToken, id, { op: 'add', songId: 'ready2' });
+	const added = await json(await put(theo.sessionToken, id, { op: 'add', songId: 'unmade1' }));
+	expect(added.ok).toBe(true);
+	expect(songIds(added)).toEqual(['ready1', 'ready2', 'unmade1']);
+	expect(typeof added.data.undo).toBe('string');
+
+	const third = added.data.items[2].id as string;
+	const moved = await json(await put(theo.sessionToken, id, { op: 'move', itemId: third, toIndex: 0 }));
+	expect(songIds(moved)).toEqual(['unmade1', 'ready1', 'ready2']);
+	const back = await json(await put(theo.sessionToken, id, { op: 'undo', undo: moved.data.undo }));
+	expect(songIds(back)).toEqual(['ready1', 'ready2', 'unmade1']);
+	expect(back.data.undo).toBeUndefined();
+
+	const first = back.data.items[0].id as string;
+	const removed = await json(await put(theo.sessionToken, id, { op: 'remove', itemId: first }));
+	expect(songIds(removed)).toEqual(['ready2', 'unmade1']);
+	const restored = await json(await put(theo.sessionToken, id, { op: 'undo', undo: removed.data.undo }));
+	expect(songIds(restored)).toEqual(['ready1', 'ready2', 'unmade1']);
+	// A token is used once.
+	const again = await put(theo.sessionToken, id, { op: 'undo', undo: removed.data.undo });
+	expect([again.status, (await json(again)).code]).toEqual([410, 'undo_expired']);
+});
+
+test('AC3: a duplicate add returns 409 duplicate', async () => {
+	const app = installApp();
+	const theo = guest(app, 'Theo');
+	const id = await playlist(app, theo.sessionToken);
+	await put(theo.sessionToken, id, { op: 'add', songId: 'ready1' });
+	const dup = await put(theo.sessionToken, id, { op: 'add', songId: 'ready1' });
+	expect([dup.status, (await json(dup)).code]).toEqual([409, 'duplicate']);
+});
+
+test('the same Idempotency-Key gets the first reply back and applies once; an Undo past 10 min is 410', async () => {
+	const app = installApp();
+	const theo = guest(app, 'Theo');
+	const id = await playlist(app, theo.sessionToken);
+	const first = await json(await put(theo.sessionToken, id, { op: 'add', songId: 'ready1' }, 'same'));
+	const resent = await json(await put(theo.sessionToken, id, { op: 'add', songId: 'ready1' }, 'same'));
+	expect(resent).toEqual(first);
+	expect(app.db.select().from(playlistItems).all()).toHaveLength(1);
+	app.clock.at += 10 * 60_000 + 1;
+	const late = await put(theo.sessionToken, id, { op: 'undo', undo: first.data.undo });
+	expect([late.status, (await json(late)).code]).toEqual([410, 'undo_expired']);
+});
+
+test('PUT items refuses a bad op, a missing Idempotency-Key, an unknown song or item, and someone else’s list', async () => {
+	const app = installApp();
+	const theo = guest(app, 'Theo');
+	const maya = guest(app, 'Maya');
+	const id = await playlist(app, theo.sessionToken);
+	for (const bad of [{ op: 'drop' }, { op: 'add' }, { op: 'move', itemId: 'x', toIndex: -1 }, { op: 'undo' }])
+		expect((await put(theo.sessionToken, id, bad)).status).toBe(400);
+	const add = { op: 'add', songId: 'ready1' };
+	const noKey = await itemsRoute(event(`/api/me/playlists/${id}/items`, 'PUT', theo.sessionToken, { id }, add));
+	expect(noKey.status).toBe(400);
+	expect((await put(theo.sessionToken, id, { op: 'add', songId: 'nope' })).status).toBe(404);
+	expect((await put(theo.sessionToken, id, { op: 'remove', itemId: 'nope' })).status).toBe(404);
+	expect((await put(maya.sessionToken, id, { op: 'add', songId: 'ready1' })).status).toBe(404);
+});
+
+/** Theo's list: two ready, two unmade, one that can't be made (a metadata-only source), one gone from the library, and
+ *  one already in his picks. */
+async function fixture(app: App) {
+	const theo = guest(app, 'Theo');
+	const id = await playlist(app, theo.sessionToken);
+	for (const songId of ['ready1', 'ready2', 'unmade1', 'unmade2', 'meta'])
+		await put(theo.sessionToken, id, { op: 'add', songId });
+	app.mediaById.set('gone', song('gone'));
+	await put(theo.sessionToken, id, { op: 'add', songId: 'gone' });
+	app.mediaById.delete('gone');
+	app.state.applyQueueOp({
+		op: 'line.add',
+		entry: { id: 't-mine', mediaId: 'ready2', singerId: theo.id, status: 'queued', addedAt: T0, rotationSeq: 0 }
+	});
+	return { theo, id };
+}
+const preview = (token: string, id: string) =>
+	previewRoute(event(`/api/me/playlists/${id}/add-all/preview`, 'POST', token, { id }));
+
+test('AC1: the preview counts match the fixture: ready, unmade, cant (and gone), already', async () => {
+	const app = installApp();
+	const { theo, id } = await fixture(app);
+	const r = await json(await preview(theo.sessionToken, id));
+	expect(r).toEqual({ ok: true, data: { ready: 1, needPrep: 2, cantMake: 2, already: 1, dontFit: 0 } });
+});
+
+test('AC2: Add all never exceeds the pick limit and reports dontFit; it adds only what fits, in list order', async () => {
+	const app = installApp();
+	const { theo, id } = await fixture(app);
+	app.settings.setGlobal({ maxProcessesPerSinger: 1 });
+	expect((await json(await preview(theo.sessionToken, id))).data).toEqual({
+		ready: 1,
+		needPrep: 2,
+		cantMake: 2,
+		already: 1,
+		dontFit: 1
+	});
+	const row = app.playlists.get({ singerId: theo.id, personId: null }, id)!;
+	const asked: string[] = [];
+	const report = addAll(app as unknown as EncoreApp, row, theo.id, (m) => {
+		asked.push(m);
+		return `turn-${m}`;
+	});
+	expect(asked).toEqual(['ready1', 'unmade1']);
+	expect(report).toMatchObject({ dontFit: 1, added: ['turn-ready1', 'turn-unmade1'] });
+	// A song the line refuses when it runs counts as not fitting.
+	const refused = addAll(app as unknown as EncoreApp, row, theo.id, () => null);
+	expect(refused).toMatchObject({ dontFit: 3, added: [] });
+});
+
+test('AC4: Add all, preview and add, is the owner’s only; anyone else gets 404 not_found; the add needs confirm', async () => {
+	const app = installApp();
+	const { theo, id } = await fixture(app);
+	const maya = guest(app, 'Maya');
+	const other = await preview(maya.sessionToken, id);
+	expect([other.status, (await json(other)).code]).toEqual([404, 'not_found']);
+	const add = (token: string, b: unknown) =>
+		addAllRoute(event(`/api/me/playlists/${id}/add-all`, 'POST', token, { id }, b));
+	const othersAdd = await add(maya.sessionToken, { confirm: true });
+	expect([othersAdd.status, (await json(othersAdd)).code]).toEqual([404, 'not_found']);
+	expect((await add(theo.sessionToken, {})).status).toBe(400);
+});

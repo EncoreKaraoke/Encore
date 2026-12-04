@@ -1,0 +1,99 @@
+// Add all (03 D-08, G-16): a playlist's songs into the caller's picks, up to the pick limit; fair order still decides
+// when each plays. The preview counts beforehand; the add counts again when it runs. See docs/SERVER.md#playlists.
+import { PROCESSES_UNCAPPED, isWaiting, ulid, type AddAllReport, type Media, type ServerEvent } from '../../contract';
+import { serverHub, type EncoreApp } from '../app';
+import { countInFlightProcesses, maxProcessesPerSinger, processState } from '../jobs/process';
+import { handleQueueCommand } from '../realtime/hub';
+import type { PlaylistRow } from './repository';
+import { library, origin } from './service';
+
+interface Plan {
+	report: AddAllReport;
+	/** The songs that fit, in list order. */
+	fits: string[];
+}
+
+/** Each item sorted into the five counts. A song already being made needs prep but no new process, so it always fits;
+ *  one needing a new process takes a slot of the singer's cap (`max_processes_per_singer`). shortcut: the line has no
+ *  per-singer limit for ready songs yet (D-43 `songsPerGuest`), so ready ones always fit; D-11's "failed tonight" counts
+ *  as `cantMake` once ENC-API-035 marks it. */
+function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
+	const lib = library(app);
+	const mine = new Set(app.state.entries.filter((e) => e.singerId === singerId && isWaiting(e)).map((e) => e.mediaId));
+	const deps = {
+		mediaById: app.mediaById,
+		state: app.state,
+		jobs: app.jobs,
+		getSettings: () => app.settings.getJobSettings()
+	};
+	const cap = maxProcessesPerSinger(deps);
+	let slots = cap === PROCESSES_UNCAPPED ? Infinity : Math.max(0, cap - countInFlightProcesses(singerId, deps));
+	const report: AddAllReport = { ready: 0, needPrep: 0, cantMake: 0, already: 0, dontFit: 0 };
+	const fits: string[] = [];
+	const seen = new Set<string>();
+	for (const item of app.playlists.itemsOf([row.id])) {
+		const media: Media | undefined = lib.get(origin(item.mediaRefSource, item.mediaRef));
+		if (!media) {
+			report.cantMake++;
+			continue;
+		}
+		if (mine.has(media.id) || seen.has(media.id)) {
+			report.already++;
+			continue;
+		}
+		const state = processState(media.id, deps);
+		if (state === 'unknown' || state === 'not-processable') {
+			report.cantMake++;
+			continue;
+		}
+		seen.add(media.id);
+		if (state === 'ready' || state === 'playing') {
+			report.ready++;
+			fits.push(media.id);
+			continue;
+		}
+		report.needPrep++;
+		if (state === 'processing') fits.push(media.id);
+		else if (slots > 0) {
+			slots--;
+			fits.push(media.id);
+		} else report.dontFit++;
+	}
+	return { report, fits };
+}
+
+export const addAllPreview = (app: EncoreApp, row: PlaylistRow, singerId: string): AddAllReport =>
+	plan(app, row, singerId).report;
+
+/** One song into `singerId`'s picks through the line's own gate (hub.ts), broadcast as line deltas: the new turn's id,
+ *  or null when the line refused it. */
+export function addTurn(app: EncoreApp, singerId: string, mediaId: string): string | null {
+	const id = ulid(app.now());
+	let refused = false;
+	const onReject = (e: ServerEvent) => void (refused ||= e.type === 'op:reject');
+	const entry = { id, mediaId, singerId, status: 'queued' as const, addedAt: app.now(), rotationSeq: 0 };
+	handleQueueCommand(
+		{ clientOpId: ulid(app.now()), op: { op: 'line.add', entry } },
+		serverHub(app, singerId),
+		onReject
+	);
+	return refused ? null : id;
+}
+
+/** Counts again and adds what fits now; a song the line refuses at that moment counts as `dontFit`, so `added` may be
+ *  smaller than the preview. */
+export function addAll(
+	app: EncoreApp,
+	row: PlaylistRow,
+	singerId: string,
+	add: (mediaId: string) => string | null = (m) => addTurn(app, singerId, m)
+): AddAllReport {
+	const { report, fits } = plan(app, row, singerId);
+	const added: string[] = [];
+	for (const mediaId of fits) {
+		const turnId = add(mediaId);
+		if (turnId) added.push(turnId);
+		else report.dontFit++;
+	}
+	return { ...report, added };
+}
