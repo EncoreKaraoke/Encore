@@ -9,8 +9,11 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { handle } from '$routes/../hooks.server';
-import { load as gate } from '$routes/admin/+layout.server';
+import { load as unpreviewedGate } from '$routes/admin/+layout.server';
 import { load as signInLoad } from '$routes/admin/sign-in/+page.server';
+import { load as accountsLoad } from '$routes/admin/+page.server';
+import { adminGate, signInOnward } from '$lib/server/admin-gate';
+import { isHost } from '$lib/server/host-gate';
 import { load as notBuilt } from '$routes/admin/[...rest]/+page.server';
 import { ADMIN_DOORS, safeAdminNext, signInHref } from '$lib/admin/next';
 
@@ -35,6 +38,13 @@ const cookiesOf = (values: Record<string, string> = {}) => ({ get: (n: string) =
 
 function pageEvent(path: string, cookies = cookiesOf()) {
 	return { cookies, url: new URL(path, ORIGIN) } as never;
+}
+
+/** The layout gate on a PREVIEWED box (ENCORE_PREVIEW_UI=1); the unit tests' own box is not previewed. */
+function gate(event: { cookies: ReturnType<typeof cookiesOf>; url: URL }) {
+	const signedIn = isHost(event.cookies as never);
+	adminGate(signedIn, event.url, true);
+	return { admin: { signedIn } };
 }
 
 /** What a load threw: the redirect's status and location, or 'none' when it returned. */
@@ -123,14 +133,46 @@ test('A-04 §1: signed in, sign-in goes on to a safe `next` under /admin, else A
 		expect(safeAdminNext(next), String(next)).toBe(to);
 		const url = new URL('/admin/sign-in', ORIGIN);
 		if (next !== null) url.searchParams.set('next', next);
-		const signedIn = { url, parent: async () => ({ admin: { signedIn: true } }) } as never;
-		expect(await outcome(() => signInLoad(signedIn)), String(next)).toEqual({ status: 303, location: to });
+		expect(await outcome(() => signInOnward(true, url, true)), String(next)).toEqual({ status: 303, location: to });
 	}
-	const signedOut = {
-		url: new URL('/admin/sign-in?next=%2Fadmin', ORIGIN),
-		parent: async () => ({ admin: { signedIn: false } })
-	} as never;
-	expect(await outcome(() => signInLoad(signedOut))).toBe('none');
+	expect(await outcome(() => signInOnward(false, new URL('/admin/sign-in?next=%2Fadmin', ORIGIN), true))).toBe('none');
+});
+
+test('ADM-SH-13: `next` is resolved as the browser would before the /admin test, so a dot segment cannot leave it', () => {
+	expect(safeAdminNext('/admin/../host')).toBe('/admin');
+	expect(safeAdminNext('/admin/./storage')).toBe('/admin/storage');
+	expect(safeAdminNext('/admin/library/../storage?x=1')).toBe('/admin/storage?x=1');
+});
+
+/** What a load threw as an HTTP error's status, or 0 when it returned. */
+async function httpStatus(run: () => unknown): Promise<number> {
+	try {
+		await run();
+		return 0;
+	} catch (e) {
+		if (isHttpError(e)) return e.status;
+		throw e;
+	}
+}
+
+test('not previewed (DL-BLD-58): the old flow stands, /admin goes to /host?next=, and the new doors are a 404', async () => {
+	installApp();
+	// The gate lets every admin URL through on an unpreviewed box, signed out included.
+	for (const path of GATED)
+		expect(await unpreviewedGate(pageEvent(path)), path).toEqual({ admin: { signedIn: false } });
+	// The old Accounts page's requireHost sends a signed-out browser to /host, as main does (a 303 keeps `#k=`).
+	const accounts = { ...(pageEvent('/admin?at=theo') as object), parent: async () => ({}) } as never;
+	expect(await outcome(() => accountsLoad(accounts))).toEqual({
+		status: 303,
+		location: `/host?next=${encodeURIComponent('/admin?at=theo')}`
+	});
+	// /admin/sign-in is a 404, signed in or out, and an unbuilt admin URL is a 404 as on main.
+	for (const signedIn of [false, true]) {
+		const event = { url: new URL('/admin/sign-in', ORIGIN), parent: async () => ({ admin: { signedIn } }) } as never;
+		expect(await httpStatus(() => signInLoad(event)), String(signedIn)).toBe(404);
+	}
+	const unbuilt = { parent: () => unpreviewedGate(pageEvent('/admin/storage')) } as never;
+	expect(await httpStatus(() => notBuilt(unbuilt))).toBe(404);
 });
 
 test('ADM-SH-10: an admin URL with no screen yet is gated like the rest, then a 404 once signed in', async () => {

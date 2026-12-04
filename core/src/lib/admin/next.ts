@@ -13,8 +13,10 @@ export function signInHref(pathname: string, search: string): string {
 	return `/admin/sign-in?next=${encodeURIComponent(pathname + search)}`;
 }
 
-/** `?next=` after sign-in: a same-origin path under `/admin` only, anything else `/admin` (ADM-SH-13). */
+/** `?next=` after sign-in: a same-origin path under `/admin` only, anything else `/admin` (ADM-SH-13). Dot segments
+ *  are resolved first, as the browser would, so `/admin/../host` is not under `/admin`. */
 export function safeAdminNext(next: string | null | undefined): string {
-	const path = safeNextPath(next, '/admin');
+	const u = new URL(safeNextPath(next, '/admin'), 'http://encore.invalid');
+	const path = `${u.pathname}${u.search}${u.hash}`;
 	return /^\/admin(?:[/?#]|$)/.test(path) ? path : '/admin';
 }

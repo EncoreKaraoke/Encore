@@ -1232,9 +1232,10 @@ changes nothing in the room (API-07).
   a specific address and no join address is declared; otherwise the same pick as the TV's QR
   (`startupAddress`), falling back to `localhost`.
 - **One tap.** The key rides in the URL FRAGMENT, which no browser sends to a server, so it never reaches a
-  request log, a proxy or a `Referer`. The admin gate (`src/routes/admin/+layout.server.ts`, ADM-SH-10) sends
-  every signed-out `/admin/*` URL but `/admin/sign-in` and `/admin/key` to `/admin/sign-in?next=<path+query>`
-  with a 303, which keeps the fragment; an admin URL with no screen yet is gated by the `[...rest]` route, then
+  request log, a proxy or a `Referer`. The admin gate (`src/lib/server/admin-gate.ts`, ADM-SH-10) sends, on a
+  previewed box (DL-BLD-58), every signed-out `/admin/*` URL but `/admin/sign-in` and `/admin/key` to
+  `/admin/sign-in?next=<path+query>` with a 303, which keeps the fragment (not previewed, `requireHost` sends
+  `/admin` to `/host?next=…` as before, and `/admin/sign-in` is a 404); an admin URL with no screen yet is gated by the `[...rest]` route, then
   404s. The admin layout's script, the first admin code to run, reads `#k=` once and strips it with
   `replaceState` before the page makes any request (ADM-SH-14); signed in it drops the key and sends nothing,
   signed out the sign-in page `POST`s it to `/api/admin/session` and replaces itself with `next` (a same-origin

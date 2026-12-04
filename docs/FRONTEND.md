@@ -2212,8 +2212,10 @@ library's Undo window: the page drops the row at once and shows "Deleted X." wit
 **The admin route group (ENC-ADMA-001).** Everything under `src/routes/admin/` is one SvelteKit layout, so it ships
 in its own chunks and nothing in the phone or TV groups imports it (the route-group walk and `tv-bundle` already
 deny `src/lib/admin/**` and `en-admin`; `config/eslint-surfaces.mjs` holds `src/routes/admin/**` to ADM-SH-01).
-`+layout.server.ts` is the session gate: signed out, only `/admin/sign-in` and `/admin/key` render, and every other
-URL, a not-yet-built one included (`[...rest]`), is a 303 to `/admin/sign-in?next=…`. `+layout.svelte` takes the
+`+layout.server.ts` is the session gate (`adminGate`), on a PREVIEWED box only (DL-BLD-58): signed out, only
+`/admin/sign-in` and `/admin/key` render, and every other URL, a not-yet-built one included (`[...rest]`), is a 303 to
+`/admin/sign-in?next=…`. Not previewed, the old flow stands until A-04's switch PR: `requireHost` sends `/admin` to
+`/host?next=…`, and `/admin/sign-in` and unbuilt admin URLs are 404s. `+layout.svelte` takes the
 log link's `#k=` off the URL at component init (ADM-SH-14) and hands it to the sign-in page once through context.
 `/admin/sign-in` is a placeholder until A-04 (#2076); a lost session's unsaved form goes through
 `src/lib/admin/draft.ts` ([The host key](SERVER.md#the-host-key)). Lands-on-A-06 means today's `/admin` until A-06

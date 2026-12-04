@@ -212,9 +212,9 @@ test("the host's Reset phones signs out every phone of a kept person, and they c
 		const copy = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
 		await copy.context().addCookies([{ ...device, sameSite: 'Lax' }]);
 
-		// A guest has no Reset control (/admin sends them to sign in, ADM-SH-10) and the route refuses them.
+		// A guest has no Reset control (/admin sends them to unlock) and the route refuses them.
 		await theo.goto('/admin');
-		await expect(theo).toHaveURL(/\/admin\/sign-in\?next=%2Fadmin$/);
+		await expect(theo).toHaveURL(/\/host\?next=/);
 		await expect(theo.getByRole('button', { name: "Reset Theo's phones" })).toHaveCount(0);
 		const refused = await theo.request.post('/api/admin/accounts/anyone/sign-out-phones', { data: {} });
 		expect(refused.status()).toBe(401);

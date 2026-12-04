@@ -5,6 +5,9 @@ import { test, expect } from '../../world/fixtures';
 import { TEST_HOST_KEY } from '../../world/core';
 import type { Browser, Page } from '@playwright/test';
 
+// The new door is a previewed box's until A-04's switch PR (DL-BLD-58); keep-me.spec.ts holds the old /host flow.
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
 // The admin URLs of 01 §2.2 a signed-out browser may not see; unbuilt ones are gated by the catch-all route.
 const GATED = ['/admin', '/admin?at=theo', '/admin/workers', '/admin/library/m-1', '/admin/storage', '/admin/access'];
 

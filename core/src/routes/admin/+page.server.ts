@@ -4,7 +4,8 @@ import { requireHost } from '$lib/server/host-gate';
 
 // Host only: the kept people, with a saved account's username, for Accounts. Never a hash, a code or a device.
 export const load: PageServerLoad = async (event) => {
-	// shim: legacy-adapter. The layout gate first, so signed out lands on /admin/sign-in (ADM-SH-10), not /host.
+	// shim: legacy-adapter. The layout gate first: a previewed box sends signed out to /admin/sign-in (ADM-SH-10);
+	// otherwise requireHost below sends it to /host, as before A-04's switch PR.
 	await event.parent();
 	requireHost(event);
 	const app = getApp();
