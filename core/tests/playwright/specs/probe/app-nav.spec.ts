@@ -1,7 +1,8 @@
 // ENC-NOW-119 (G-19; C-NOW-03, C-NOW-05, AR-33): the phone's app navigation on a real build, previewed (DL-BLD-58).
-// shortcut: /search, /playlists and /you are stand-ins (G-06, G-12, G-29) and Discover's own `/` is still the old
-// phone until G-05's switch PR, so Discover is tested from /search. The wide rail is phase 5: AT-06's rail, AT-08 and
-// AT-09 land with it. AT-04's parity pairs (pairs.ts) run once the switch PRs serve these routes unpreviewed.
+// shortcut: /playlists and /you are stand-ins (G-12, G-29) and Discover's own `/` is still the old phone until G-05's
+// switch PR, so Discover is tested at /discover; the keyboard hide is tested on Search (G-06), whose field takes focus
+// on arrival. The wide rail is phase 5: AT-06's rail, AT-08 and AT-09 land with it. AT-04's parity pairs (pairs.ts) run
+// once the switch PRs serve these routes unpreviewed.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
@@ -22,7 +23,7 @@ test.describe('previewed', () => {
 		const page = await world.openPhone('Ana');
 		for (const width of [320, 390])
 			for (const big of [false, true])
-				for (const path of ['/search', '/playlists', '/you']) {
+				for (const path of ['/discover', '/playlists', '/you']) {
 					await page.setViewportSize({ width, height: 700 });
 					await page.goto(path);
 					await expect(page.locator(NAV)).toBeVisible();
@@ -56,7 +57,7 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		const page = await world.openPhone('Bo');
-		await page.goto('/search');
+		await page.goto('/discover');
 		await expect(tab(page, 'Discover')).toHaveAttribute('aria-current', 'page');
 		await tab(page, 'Playlists').click();
 		await expect(page).toHaveURL(/\/playlists$/);
@@ -72,21 +73,21 @@ test.describe('previewed', () => {
 		await page.goBack();
 		await expect(page).toHaveURL(/\/playlists$/);
 		await page.goBack();
-		await expect(page).toHaveURL(/\/search$/);
+		await expect(page).toHaveURL(/\/discover$/);
 		await page.goForward();
 		await expect(page).toHaveURL(/\/playlists$/);
 
-		// The drawer at /line over Discover: the lit place is still Discover (AT-05), and You replaces the drawer.
-		await page.goto('/search');
-		await page.getByRole('button', { name: 'Line and controls' }).click();
-		await expect(page).toHaveURL(/\/line$/);
+		// The drawer over Discover: the lit place is still Discover (AT-05), and You replaces the drawer.
+		await page.goto('/discover');
+		await page.locator('[data-region="nowbar"] .open').click();
+		await expect(page).toHaveURL(/\/(now|line)$/);
 		await expect(tab(page, 'Discover')).toHaveAttribute('aria-current', 'page');
 		// The drawer covers the bar on a phone (G-19 §5), so the tap goes to the link itself.
 		await tab(page, 'You').evaluate((a: HTMLElement) => a.click());
 		await expect(page).toHaveURL(/\/you$/);
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 		await page.goBack();
-		await expect(page).toHaveURL(/\/search$/);
+		await expect(page).toHaveURL(/\/discover$/);
 	});
 
 	test('G-19-AT-06, AT-10: the search field hides the bar at p390, instantly under reduced motion; AT-07 keyboard', async ({
@@ -96,8 +97,12 @@ test.describe('previewed', () => {
 		await page.setViewportSize({ width: 390, height: 700 });
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await page.goto('/search');
+		const field = page.getByRole('textbox', { name: 'Song or artist' });
+		// Search's field takes focus on arrival, so the bar starts hidden; away from it, the bar is back.
+		await expect(field).toBeFocused();
+		await expect(page.locator(NAV)).toBeHidden();
+		await field.blur();
 		await expect(page.locator(NAV)).toBeVisible();
-		const field = page.getByRole('searchbox');
 		await field.focus();
 		// AT-10: no transition runs on the nav while it hides.
 		expect(
@@ -173,7 +178,7 @@ test.describe('previewed', () => {
 		for (const width of [390, 320]) {
 			await page.setViewportSize({ width, height: 640 });
 			for (const [path, name] of [
-				['/search', 'discover'],
+				['/discover', 'discover'],
 				['/playlists', 'playlists'],
 				['/you', 'you']
 			]) {
@@ -189,7 +194,7 @@ test.describe('previewed', () => {
 		});
 		const rec = await ctx.newPage();
 		await world.joinAs(rec, 'Eve');
-		await rec.goto('/search');
+		await rec.goto('/discover');
 		await expect(rec.locator(NAV)).toBeVisible();
 		await rec.waitForTimeout(600);
 		await tab(rec, 'Playlists').click();
@@ -200,11 +205,12 @@ test.describe('previewed', () => {
 		await rec.goBack();
 		await rec.waitForTimeout(600);
 		await rec.goBack();
-		await expect(rec).toHaveURL(/\/search$/);
+		await expect(rec).toHaveURL(/\/discover$/);
 		await rec.waitForTimeout(600);
-		await rec.getByRole('searchbox').focus();
+		// The door opens Search, whose field takes focus: the bar hides; away from the field it is back.
+		await rec.locator('[data-region="discover"] a.door').click();
 		await rec.waitForTimeout(800);
-		await rec.getByRole('searchbox').blur();
+		await rec.getByRole('textbox', { name: 'Song or artist' }).blur();
 		await rec.waitForTimeout(900);
 		const video = rec.video()!;
 		await ctx.close();

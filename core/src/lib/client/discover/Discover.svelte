@@ -13,14 +13,10 @@
 	import { tick } from 'svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { closeOverlay, openSheetCold } from '$lib/client/shell/history.svelte';
-	import { SvelteSet } from 'svelte/reactivity';
 	import { t } from '$lib/copy';
-	import { durations } from '$lib/design/tokens';
 	import { party } from '$lib/party/store.svelte';
-	import type { SongView } from '$lib/party/types';
 	import type { CrateSummary, ShelfId } from '$lib/contract';
-	import { ops } from '$lib/client/shell/session';
-	import { toast } from '$lib/components/enc/toast/toast';
+	import { AddSong } from '$lib/client/songs/add.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
@@ -103,38 +99,8 @@
 	const lead = $derived(loaded ? leadOf(loaded, phase) : undefined);
 	const moreCrates = $derived(moreCratesOf(loaded?.crates ?? [], lead));
 
-	// C2 `mine`: songs already in your turns; `added`: the 2 s tick after a tap (motion.duration.done).
-	const mine = $derived(
-		new Set(party.myTurns.map((id) => party.turns.get(id)?.songId).filter((x): x is string => !!x))
-	);
-	const added = new SvelteSet<string>();
-
-	function add(song: SongView) {
-		if (mine.has(song.id)) return dup();
-		const turnId = crypto.randomUUID();
-		added.add(song.id);
-		const untick = setTimeout(() => added.delete(song.id), durations.done);
-		ops()?.run(
-			{ op: 'line.add', turnId, songId: song.id },
-			{
-				apply: () => () => {
-					clearTimeout(untick);
-					added.delete(song.id);
-				},
-				// G-05 §6: Undo removes the new turn (the server signs no token for an Add).
-				inverse: { op: 'line.remove', turnId },
-				// Read on the ack: the server's turn.upsert has given the place and eta by then (G-05 §7).
-				message: () => {
-					const turn = party.turns.get(turnId);
-					if (song.state === 'prep') return t.toast.add.prep(song.title);
-					if (turn?.place && turn.etaMin != null && party.myTurns[0] === turnId)
-						return t.toast.add.placed(song.title, turn.place, turn.etaMin);
-					return t.toast.add.later(song.title);
-				}
-			}
-		);
-	}
-	const dup = () => toast.info(t.toast.add.dup);
+	// G-05 §7: the shared Add (the tick, the toast with your place, Undo).
+	const songs = new AddSong();
 
 	const seeAll: Partial<Record<ShelfId, string>> = {
 		'room-loves': '/browse/room',
@@ -259,11 +225,11 @@
 								<SongCard
 									song={song}
 									layout="tile"
-									added={added.has(song.id)}
-									mine={mine.has(song.id)}
+									added={songs.added.has(song.id)}
+									mine={songs.mine.has(song.id)}
 									onopen={() => {}}
-									onadd={() => add(song)}
-									onmine={dup}
+									onadd={() => songs.add(song)}
+									onmine={() => songs.dup()}
 								/>
 							{/snippet}
 						</Shelf>

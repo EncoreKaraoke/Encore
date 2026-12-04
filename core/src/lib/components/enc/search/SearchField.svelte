@@ -1,6 +1,7 @@
 <script lang="ts">
 	// C5 search field (02 C5): the door on Discover is a link that looks like the field; the field reports what is
 	// typed 150 ms after the last key, and its clear × empties it at once.
+	import { resolve } from '$app/paths';
 	import { Input } from '$lib/components/ui/input';
 	import { t } from '$lib/copy';
 	import Close from '../icons/Close.svelte';
@@ -53,9 +54,7 @@
 </script>
 
 {#if mode === 'door'}
-	<!-- shortcut: no /search route yet, so resolve() cannot type it; switch to resolve('/search') when G-06 lands. -->
-	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-	<a class="field door" href="/search" onclick={ondoor}>
+	<a class="field door" href={resolve('/search')} onclick={ondoor}>
 		<span class="icon" aria-hidden="true"><Search /></span>
 		<span class="door-text">{placeholder}</span>
 	</a>

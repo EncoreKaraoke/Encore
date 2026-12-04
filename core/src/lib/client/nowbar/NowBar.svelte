@@ -35,6 +35,8 @@
 	$effect(() => {
 		const onIn = (e: FocusEvent) => (focused = isField(e.target));
 		const onOut = (e: FocusEvent) => (focused = isField(e.relatedTarget));
+		// A page mounts before its layout, so a field it focuses on arrival (G-06) is focused before these listen.
+		focused = isField(document.activeElement);
 		document.addEventListener('focusin', onIn);
 		document.addEventListener('focusout', onOut);
 		const vv = window.visualViewport;

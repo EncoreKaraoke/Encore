@@ -1,12 +1,15 @@
-<!-- shortcut: a stand-in for G-29 (DL-BLD-58), so G-19's You tab has a (client) page to land on; G-29's PR replaces
-  it. It carries G-37's Leave the room with its S-06 confirm, the one confirm a (client) page can open today. -->
+<!-- shortcut: a stand-in for G-29 (DL-BLD-58), so G-19's You tab has a (client) page to land on, and the page the shell
+  is tested from now that /search is G-06's real screen; G-29's PR replaces it. It carries G-37's Leave the room with
+  its S-06 confirm, the one confirm a (client) page can open today, and two shell controls: a link into a (moment) page
+  (AR-09) and the layout's drawer as a shallow entry Back closes (AR-33). -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { api } from '$lib/party/api';
 	import { party } from '$lib/party/store.svelte';
-	import { finishMoment } from '$lib/client/shell/history.svelte';
+	import { finishMoment, openDrawer } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import Close from '$lib/components/enc/icons/Close.svelte';
@@ -22,7 +25,8 @@
 	}
 
 	async function leave(): Promise<void> {
-		const res = await api.post('/api/leave');
+		// D-35 Leave; the old /api/leave is gone.
+		const res = await api.post('/api/room/leave');
 		if (!res.ok) throw res;
 		// AR-30: the room is behind them; Back never reaches /you with it again (the guard sends it to /join).
 		await finishMoment('/join');
@@ -36,6 +40,8 @@
 
 <main data-stand-in="you">
 	<h1>{t.nav.you}</h1>
+	<a href={resolve('/turn')}>{t.nowbar.youreNext}</a>
+	<Button variant="secondary" size="tap" onclick={() => openDrawer('line')}>{t.nowbar.lineAndControls}</Button>
 	<Button variant="quiet" size="action" onclick={ask} data-open="leave">{t.you.home.leave}</Button>
 </main>
 

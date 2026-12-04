@@ -1,0 +1,197 @@
+// ENC-DISC-106 (G-06; D-36, AR-30, C-SONG-03): Search on a real build, previewed (DL-BLD-58), in a real room with
+// three made songs (their titles are the demo files' names: "sweet-caroline", "livin-on-a-prayer", "bohemian-rhapsody").
+// shortcut: no fixtures run in this build, so the `?at=` and `?state=` cases (AT-01, AT-02, AT-05, AT-06, AT-07, AT-08)
+// land with the fixture-backed probes and phase 5; AT-04 waits on the song sheet (G-10). AT-12's keyboard hide is
+// now-bar.spec.ts's and app-nav.spec.ts's, on this page.
+import type { Page } from '@playwright/test';
+import { test, expect, type World } from '../../world/fixtures';
+import { readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
+import { en } from '$lib/copy/en';
+
+const READY = '[data-group="ready"]';
+const ONLINE = '[data-group="online"]';
+const field = (page: Page) => page.getByRole('textbox', { name: en.search.placeholder });
+const door = (page: Page) => page.locator('[data-region="discover-pin"]').getByRole('link', { name: en.discover.door });
+
+/** Sam joined with three songs made, on Discover; `open` goes through the door to Search. */
+async function room(world: World, name = 'Sam') {
+	const worker = await startFakeWorker(world);
+	const page = await world.openPhone(name);
+	for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, page, q);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/discover');
+	await expect(door(page)).toBeVisible({ timeout: 15_000 });
+	const open = async () => {
+		await door(page).click();
+		await expect(page).toHaveURL(/\/search$/);
+		await expect(field(page)).toBeFocused();
+	};
+	return { worker, page, open };
+}
+
+/** Types `q` a key at a time, each key past the field's 150 ms settle, as a person types. */
+const typeSlowly = (page: Page, q: string) => field(page).pressSequentially(q, { delay: 250 });
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('G-06-AT-03, AT-14: typing adds no history and Back leaves Search; Forward brings the query back; the match is one <mark>', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page, open } = await room(world);
+		await open();
+		const entries = await page.evaluate(() => history.length);
+		await typeSlowly(page, 'car');
+		await expect(page).toHaveURL(/\/search\?q=car$/);
+		const row = page.locator(READY).locator('li', { hasText: 'sweet-caroline' });
+		await expect(row).toBeVisible({ timeout: 10_000 });
+		await expect(page.locator(`${READY} h2`)).toContainText(en.search.group.found(1));
+		// AT-14: the matched letters in one <mark>, in the title.
+		await expect(row.locator('b mark')).toHaveCount(1);
+		await expect(row.locator('b mark')).toHaveText('car');
+		expect(await page.evaluate(() => history.length), 'each settled query replaced the entry').toBe(entries);
+		await page.goBack();
+		await expect(page).toHaveURL(/\/discover$/);
+		await page.goForward();
+		await expect(page).toHaveURL(/\/search\?q=car$/);
+		await expect(field(page)).toHaveValue('car');
+		await expect(row).toBeVisible({ timeout: 10_000 });
+		await worker.stop();
+	});
+
+	test('G-06-AT-11: focus starts in the field; Tab reaches Clear, the first row, its Add; Escape in an empty field goes back', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page, open } = await room(world, 'Ana');
+		await open();
+		await typeSlowly(page, 'car');
+		const first = page.locator(READY).locator('li').first();
+		await expect(first).toBeVisible({ timeout: 10_000 });
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('button', { name: en.search.clear })).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(first.locator('button.open')).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(first.getByRole('button', { name: /^Add / })).toBeFocused();
+		// Clear empties the field and keeps focus there; Escape in the empty field goes back to Discover.
+		await page.getByRole('button', { name: en.search.clear }).click();
+		await expect(field(page)).toHaveValue('');
+		await expect(field(page)).toBeFocused();
+		await expect(page).toHaveURL(/\/search$/);
+		await page.keyboard.press('Escape');
+		await expect(page).toHaveURL(/\/discover$/);
+		await worker.stop();
+	});
+
+	test('G-06-AT-09: no match says so, with one chip per crate the guest can open', async ({ world }) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await room(world, 'Bo');
+		await page.goto('/search?q=zzpop');
+		await expect(page.getByText(en.search.empty.title('zzpop'))).toBeVisible({ timeout: 10_000 });
+		const crates = ((await (await page.request.get('/api/room/crates')).json()) as { data: { name: string }[] }).data;
+		const chips = page.locator('[data-region="search-empty"] a.chip');
+		await expect(chips).toHaveText(crates.map((c) => c.name));
+		await expect(page.locator(READY)).toHaveCount(0);
+		await worker.stop();
+	});
+
+	test('G-06-AT-10 (offline): the online group says it waits, and the library rows stay', async ({ world }) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await room(world, 'Cy');
+		await page.goto('/search?q=car');
+		await expect(page.locator(READY).locator('li', { hasText: 'sweet-caroline' })).toBeVisible({ timeout: 10_000 });
+		await expect(page.locator(`${ONLINE} [role="status"]`)).toHaveCount(0);
+		await page.waitForLoadState('networkidle');
+		await page.context().setOffline(true);
+		await expect(page.locator(ONLINE).getByRole('status')).toHaveText(en.search.offlineOnline, { timeout: 8_000 });
+		await expect(page.locator(READY).locator('li', { hasText: 'sweet-caroline' })).toBeVisible();
+		await page.context().setOffline(false);
+		await expect(page.locator(`${ONLINE} [role="status"]`)).toHaveCount(0, { timeout: 15_000 });
+		await worker.stop();
+	});
+
+	test('G-06-AT-13: under reduced motion nothing runs once the online part has answered', async ({ world }) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await room(world, 'Di');
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto('/search?q=car');
+		await expect(page.locator(READY).locator('li').first()).toBeVisible({ timeout: 10_000 });
+		await expect(page.locator(`${ONLINE} [data-slot="spinner"]`)).toHaveCount(0, { timeout: 15_000 });
+		await page.waitForTimeout(100);
+		const running = await page.evaluate(
+			() =>
+				document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getTiming().duration) > 1)
+					.length
+		);
+		expect(running).toBe(0);
+		await worker.stop();
+	});
+
+	// The PR's frames and GIF: SEARCH_SHOTS=<dir> writes them; any other run skips this.
+	test('frames and motion: Search before typing, results, no match and offline at 390 and 320, and a GIF', async ({
+		world,
+		browser
+	}) => {
+		const dir = process.env.SEARCH_SHOTS;
+		test.skip(!dir, 'SEARCH_SHOTS not set');
+		test.setTimeout(240_000);
+		const { worker, page } = await room(world, 'Sam');
+		for (const width of [390, 320]) {
+			await page.setViewportSize({ width, height: 700 });
+			await page.goto('/search');
+			await expect(field(page)).toBeFocused();
+			await page.waitForLoadState('networkidle');
+			await page.screenshot({ path: `${dir}/start-${width}.png` });
+			await page.goto('/search?q=car');
+			await expect(page.locator(READY).locator('li').first()).toBeVisible({ timeout: 10_000 });
+			await page.waitForLoadState('networkidle');
+			await field(page).blur();
+			await page.waitForTimeout(300);
+			await page.screenshot({ path: `${dir}/results-${width}.png` });
+			await page.goto('/search?q=zzpop');
+			await expect(page.getByText(en.search.empty.title('zzpop'))).toBeVisible({ timeout: 10_000 });
+			await field(page).blur();
+			await page.waitForTimeout(300);
+			await page.screenshot({ path: `${dir}/nomatch-${width}.png` });
+			await page.goto('/search?q=car');
+			await expect(page.locator(READY).locator('li').first()).toBeVisible({ timeout: 10_000 });
+			await page.waitForLoadState('networkidle');
+			await page.context().setOffline(true);
+			await expect(page.locator(ONLINE).getByRole('status')).toBeVisible({ timeout: 8_000 });
+			await field(page).blur();
+			await page.waitForTimeout(300);
+			await page.screenshot({ path: `${dir}/offline-${width}.png` });
+			await page.context().setOffline(false);
+			await expect(page.locator('[data-region="conn-banner"]')).toHaveCount(0, { timeout: 15_000 });
+		}
+		// Jo joins off camera; the recording starts on Discover.
+		const joining = await browser.newContext({ baseURL: world.baseURL });
+		await world.joinAs(await joining.newPage(), 'Jo');
+		const storageState = await joining.storageState();
+		await joining.close();
+		const ctx = await browser.newContext({
+			baseURL: world.baseURL,
+			storageState,
+			viewport: { width: 390, height: 700 },
+			recordVideo: { dir: dir!, size: { width: 390, height: 700 } }
+		});
+		const rec = await ctx.newPage();
+		await rec.goto('/discover');
+		await expect(door(rec)).toBeVisible({ timeout: 15_000 });
+		await rec.waitForTimeout(800);
+		await door(rec).click();
+		await rec.waitForTimeout(600);
+		await field(rec).pressSequentially('caro', { delay: 320 });
+		await expect(rec.locator(READY).locator('li').first()).toBeVisible({ timeout: 10_000 });
+		await rec.waitForTimeout(900);
+		await rec.locator(READY).getByRole('button', { name: /^Add / }).first().click();
+		await rec.waitForTimeout(2_600);
+		const video = rec.video()!;
+		await ctx.close();
+		await video.saveAs(`${dir}/search.webm`);
+		await worker.stop();
+	});
+});

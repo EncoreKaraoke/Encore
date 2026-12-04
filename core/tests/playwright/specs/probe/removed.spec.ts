@@ -35,7 +35,7 @@ test('S-08-AT-03 (QA-11): removed on /search, the phone is on /removed in its pl
 	const alex = await world.openPhone('Alex');
 	await sam.goto('/');
 	await sam.goto('/search');
-	await expect(sam.locator('[data-stand-in="search"]')).toBeVisible();
+	await expect(sam.locator('[data-region="search"]')).toBeVisible();
 	const before = await sam.evaluate(() => history.length);
 	await remove(alex, 'Sam');
 	await expect(sam).toHaveURL(/\/removed$/);
@@ -54,7 +54,7 @@ test('S-08-AT-04: the remover’s Undo within 10 s brings the phone back home wi
 	const sam = await world.openPhone('Sam');
 	const alex = await world.openPhone('Alex');
 	await sam.goto('/search');
-	await expect(sam.locator('[data-stand-in="search"]')).toBeVisible();
+	await expect(sam.locator('[data-region="search"]')).toBeVisible();
 	const { id, undo } = await remove(alex, 'Sam');
 	await expect(sam.locator(S08)).toBeVisible();
 	expect((await alex.request.post(`/api/room/people/${id}/restore`, { data: { undo } })).status()).toBe(200);
@@ -67,7 +67,7 @@ test('#2471: a rejoin as someone else in another tab during the window is not th
 	const sam = await world.openPhone('Sam');
 	const alex = await world.openPhone('Alex');
 	await sam.goto('/search');
-	await expect(sam.locator('[data-stand-in="search"]')).toBeVisible();
+	await expect(sam.locator('[data-region="search"]')).toBeVisible();
 	await remove(alex, 'Sam');
 	await expect(sam.locator(S08)).toBeVisible();
 	// Another tab of the same phone joins as a new name: the cookie is now a joined session, but not Sam's.

@@ -2,7 +2,7 @@
 //   * Previewed (ENCORE_PREVIEW_UI=1): a (client) page → /turn → back never reconnects the socket, both roots are
 //     data-ui="enc", and a sheet's module loads only when its shallow route opens.
 //   * Not previewed, as every box runs today: both groups answer 404, and the old screens are untouched.
-// shortcut: /search and /turn are stand-ins until G-06 and the turn screens switch; Discover moves to `/` with G-05.
+// shortcut: /you and /turn are stand-ins until G-29 and the turn screens switch; Discover moves to `/` with G-05.
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
 
@@ -17,17 +17,17 @@ test.describe('previewed', () => {
 		page.on('websocket', (ws) => {
 			if (ws.url().includes('role=phone')) sockets.push(ws.url());
 		});
-		await page.goto('/search');
-		await expect(page.locator('[data-stand-in="search"]')).toBeVisible();
+		await page.goto('/you');
+		await expect(page.locator('[data-stand-in="you"]')).toBeVisible();
 		await expect.poll(() => sockets.length).toBe(1);
 		await expect(page.locator('[data-ui="enc"]')).toHaveCount(1);
 
-		await page.locator('[data-stand-in="search"] a').click();
+		await page.locator('[data-stand-in="you"] a').click();
 		await expect(page).toHaveURL(/\/turn$/);
 		await expect(page.locator('[data-stand-in="turn"]')).toBeVisible();
 		await expect(page.locator('[data-ui="enc"]')).toHaveCount(1);
 		await page.locator('[data-stand-in="turn"] a').click();
-		await expect(page).toHaveURL(/\/search$/);
+		await expect(page).toHaveURL(/\/you$/);
 		await page.goBack();
 		await expect(page).toHaveURL(/\/turn$/);
 		// Still the first socket: the moves never dialled again.
@@ -38,15 +38,15 @@ test.describe('previewed', () => {
 
 	test('AR-08: a sheet module loads only when it opens', async ({ world }) => {
 		const page = await world.openPhone('Bo');
-		await page.goto('/search');
-		await expect(page.locator('[data-stand-in="search"]')).toBeVisible();
+		await page.goto('/you');
+		await expect(page.locator('[data-stand-in="you"]')).toBeVisible();
 		await page.waitForLoadState('networkidle');
 		const later: string[] = [];
 		page.on('request', (r) => {
 			if (r.resourceType() === 'script') later.push(r.url());
 		});
 		const url = page.url();
-		await page.locator('[data-stand-in="search"]').getByRole('button', { name: 'Leave the room' }).click();
+		await page.locator('[data-stand-in="you"]').getByRole('button', { name: 'Leave the room' }).click();
 		// The stand-in's sheet is the S-06 confirm, an alertdialog.
 		await expect(page.getByRole('alertdialog')).toBeVisible();
 		// The sheet came in its own chunk, fetched on open; the URL stays.
