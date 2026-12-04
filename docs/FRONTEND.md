@@ -2451,7 +2451,9 @@ ENC-DISC-105). The pure parts are `discover.ts`.
 
 - **One endpoint, two parts (D-36).** Each settled query (the field's 150 ms) asks for the library part and, from 3
   characters, the online part. The library rows never wait for the online part. A newer query aborts the older one.
-  An empty query asks for your recent and tonight's searches, drawn as chips.
+  An empty query asks for your recent and tonight's searches, drawn as chips. A query feeds those chips only once
+  the person settles on it: it found something and stayed for 2 s, or they added a result. That sends one
+  `log=1` request; the requests typing sends are never logged (#2498).
 - **The URL keeps the query without adding history.** Each settled query is written to `?q=` with `replaceState`, so
   typing adds no entries, Back leaves Search, and Forward brings the query back.
 - **Focus starts in the field.** On a phone this brings the keyboard up, so the Now bar and the tabs start hidden on

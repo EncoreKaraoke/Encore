@@ -99,6 +99,32 @@ test('G-06-AT-10: the connection drops under a query: the online part waits, the
 	expect(run.library.status).toBe('offline');
 });
 
+test('#2498: only a query that stayed, or one acted on, is sent with log=1, once; typing sends none', async () => {
+	const s = server();
+	const run = new SearchRun({ get: s.get, isOnline: () => true, logAfterMs: 20 });
+	const logs = () => s.calls.filter((c) => c.path.endsWith('&log=1')).map((c) => c.path);
+	const found = (q: string) => ({ ok: true, data: { part: 'library', q, ready: [song('v1')], cant: [], total: 1 } });
+	void run.set('va');
+	s.answer('q=va&part=library', found('va') as never);
+	await Promise.resolve();
+	// The next key comes before the query stays: nothing is logged for "va".
+	void run.set('valer');
+	const libOf = (q: string) => s.calls.filter((c) => c.path.includes(`q=${q}&part=library`)).at(-1)!;
+	libOf('valer').answer(found('valer') as never);
+	await Bun.sleep(40);
+	expect(logs()).toEqual(['/api/songs/search?q=valer&part=library&log=1']);
+	// Acting on it again (Add) sends nothing more for the same query.
+	run.keep();
+	expect(logs()).toHaveLength(1);
+	// A query that found nothing is never kept.
+	void run.set('zzpop');
+	libOf('zzpop').answer({ ok: true, data: { part: 'library', q: 'zzpop', ready: [], cant: [], total: 0 } });
+	await Promise.resolve();
+	run.keep();
+	await Bun.sleep(40);
+	expect(logs()).toHaveLength(1);
+});
+
 test('G-06 §5: no match is every group empty with nothing still on its way; an empty query asks for the chips', async () => {
 	const s = server();
 	const run = new SearchRun({ get: s.get, isOnline: () => true });

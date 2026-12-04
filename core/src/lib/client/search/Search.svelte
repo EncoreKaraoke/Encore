@@ -228,7 +228,10 @@
 					added={c.added}
 					mine={c.mine}
 					onopen={() => {}}
-					onadd={() => songs.add(song)}
+					onadd={() => {
+						songs.add(song);
+						run.keep();
+					}}
 					onmine={() => songs.dup()}
 				/>
 			</li>

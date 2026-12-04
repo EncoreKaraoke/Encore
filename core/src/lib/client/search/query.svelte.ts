@@ -7,6 +7,8 @@ import type { SearchLibraryResult, SearchOnlineResult, SearchSuggestions } from 
 /** D-36's limits: `q` over 100 characters is refused, and online search needs 3. */
 export const Q_MAX = 100;
 export const ONLINE_MIN = 3;
+/** A query that stays this long is one the person settled on, so it may feed their recent searches (#2498). */
+export const LOG_AFTER_MS = 2_000;
 
 /** The query as matched and as written to `?q=`: trimmed, at most 100 characters. */
 export const cleanQ = (raw: string): string => raw.trim().slice(0, Q_MAX);
@@ -33,16 +35,21 @@ export class SearchRun {
 	// Read only inside set(), never in a template or effect, so a plain Map: nothing needs to rerun when it changes.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	#cache = new Map<string, SearchLibraryResult>();
+	#logAfterMs: number;
+	#logTimer: ReturnType<typeof setTimeout> | undefined;
+	#logged = '';
 
-	constructor(o: { get: Get; isOnline: () => boolean }) {
+	constructor(o: { get: Get; isOnline: () => boolean; logAfterMs?: number }) {
 		this.#get = o.get;
 		this.#isOnline = o.isOnline;
+		this.#logAfterMs = o.logAfterMs ?? LOG_AFTER_MS;
 	}
 
 	/** Run `raw` (already debounced by the field). Resolves when both parts have answered. */
 	async set(raw: string): Promise<void> {
 		const q = cleanQ(raw);
 		this.q = q;
+		clearTimeout(this.#logTimer);
 		this.#ctl?.abort();
 		const ctl = new AbortController();
 		this.#ctl = ctl;
@@ -65,6 +72,7 @@ export class SearchRun {
 			if (!live()) return;
 			if (r.ok) this.#cache.set(q, r.data);
 			this.library = r.ok ? { status: 'ok', data: r.data } : { status: 'error', code: r.code };
+			if (r.ok && r.data.total > 0) this.#logTimer = setTimeout(() => this.keep(), this.#logAfterMs);
 		});
 		const onl =
 			q.length >= ONLINE_MIN
@@ -94,7 +102,19 @@ export class SearchRun {
 		this.online = { status: 'offline' };
 	}
 
+	/** The person settled on this query (it stayed, or they added a result): tell the server once, so it may feed their
+	 *  recent searches. The requests typing sends are never logged (D-36, #2498). */
+	keep(): void {
+		clearTimeout(this.#logTimer);
+		const lib = this.library;
+		if (!this.q || this.#logged === this.q || lib.status !== 'ok' || !lib.data.total || !this.#isOnline()) return;
+		this.#logged = this.q;
+		const path = `/api/songs/search?q=${encodeURIComponent(this.q)}&part=library&log=1`;
+		void this.#get(path, new AbortController().signal);
+	}
+
 	stop(): void {
+		clearTimeout(this.#logTimer);
 		this.#ctl?.abort();
 		this.#ctl = null;
 	}
