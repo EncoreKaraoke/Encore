@@ -324,6 +324,21 @@ test('D-09: with crates locked, a guest cannot feature; hiding or deleting the f
 	expect(featuredId(app)).toBeNull();
 });
 
+test('D-09: a hidden crate cannot be featured, since guests would never see it', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const id = await crateWith(me, 'Belters', ['m1', 'm2', 'm3']);
+	await patch(me, id, { hidden: true });
+	app.notices.length = 0;
+	const refused = await feature(me, id);
+	expect(refused.status).toBe(400);
+	expect(await json(refused)).toMatchObject({ code: 'bad_request', detail: { reason: 'hidden' } });
+	expect(featuredId(app)).toBeNull();
+	expect(app.notices).toEqual([]);
+	await patch(me, id, { hidden: false });
+	expect((await feature(me, id)).status).toBe(200);
+});
+
 test('D-09: a phase change features the linked crate unless a crate is featured by hand (DL-BLD-56)', async () => {
 	const app = installApp();
 	const me = person(app, 'Hana');

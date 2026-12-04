@@ -1557,8 +1557,8 @@ and `cratesRev` are D-42's (ENC-API-142).
   list and an `undo` for its inverse, which D-42's `{ op: 'undo' }` spends. The daily sweep deletes crates deleted
   over a day ago.
 - **The featured crate** (`crates/featured.ts`, DL-BLD-56). One at a time, in `rooms.featured_crate_id`, first in
-  every list and `featured: true`. `PUT /api/room/featured-crate { crateId }` features one by hand (a hidden crate
-  too, from C-13) or stops with `null`; it needs `canRoom('crates')`, records the singer in `featured_by`, and sends
+  every list and `featured: true`. `PUT /api/room/featured-crate { crateId }` features one by hand (not a hidden
+  one: `400`, `detail.reason: 'hidden'`, since guests' Discover never shows it) or stops with `null`; it needs `canRoom('crates')`, records the singer in `featured_by`, and sends
   every phone and the TV `room.patch { featuredCrateId }` with `notice.crate` (`feature` or `unfeature`).
   - **Phases.** When a phase starts, its linked crate (the first visible one with that `phase`) is featured, or the
     slot empties if it has none, unless a crate is featured by hand: a hand pick stays through every phase change.
