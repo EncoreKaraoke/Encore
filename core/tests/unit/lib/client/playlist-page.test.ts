@@ -111,6 +111,9 @@ test('G-13 §7 (#2579 review): someone else on the phone never sees a list or it
 		{ opId: 'a', owner: 'p-sam', playlistId: 'road', op: { op: 'remove', itemId: 'i-africa' } },
 		{ opId: 'b', owner: 'p-bo', playlistId: 'mine', op: { op: 'remove', itemId: 'i-x' } }
 	]);
+	// Opened before the phone knows who it is: nothing read, and nothing waiting is removed (#2591 review).
+	expect(readPending(s, null)).toEqual([]);
+	expect(JSON.parse(s.getItem('enc.playlist.pending.v1')!).map((p: { opId: string }) => p.opId)).toEqual(['a', 'b']);
 	expect(readPending(s, 'p-bo').map((p) => p.opId)).toEqual(['b']);
 	expect(readPending(s, 'p-sam')).toEqual([]);
 	expect(readPending(s, null)).toEqual([]);

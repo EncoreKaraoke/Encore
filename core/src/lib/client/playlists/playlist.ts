@@ -110,10 +110,11 @@ export const writeList = (storage: Store, owner: string | null, id: string, pl: 
 	if (owner) write(storage, listKey(id), pl ? { owner, pl } : null);
 };
 
-/** `owner`'s waiting edits, in order; anyone else's are removed. */
+/** `owner`'s waiting edits, in order; anyone else's are removed. No one known yet reads none and removes none. */
 export function readPending(storage: Store, owner: string | null): PendingOp[] {
+	if (!owner) return [];
 	const all = read<PendingOp[]>(storage, PENDING_KEY, Array.isArray) ?? [];
-	const mine = all.filter((p) => owner && p.owner === owner);
+	const mine = all.filter((p) => p.owner === owner);
 	if (mine.length !== all.length) writePending(storage, mine);
 	return mine;
 }
