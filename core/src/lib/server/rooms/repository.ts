@@ -248,13 +248,14 @@ export class RoomRepository {
 	}
 
 	/** A new hand-over invite. One per room: a pending one is replaced (it becomes `cancelled`). `from` is null when
-	 *  the room had no host, a plain invite to take it. */
-	invite(roomId: string, from: string | null, to: string, now: number): InviteRow {
+	 *  the room had no host, a plain invite to take it; `askedBy` is who sent it either way. */
+	invite(roomId: string, from: string | null, askedBy: string, to: string, now: number): InviteRow {
 		this.endInvites(roomId, 'cancelled');
 		const row: InviteRow = {
 			id: ulid(now),
 			roomId,
 			fromSingerId: from,
+			askedBy,
 			toSingerId: to,
 			createdAt: now,
 			expiresAt: now + HOST_INVITE_MS,
@@ -302,7 +303,8 @@ export class RoomRepository {
 	/** End a room's pending invites, or only those to or from `singerId` (who left). */
 	endInvites(roomId: string, status: 'cancelled' | 'expired', singerId?: string): void {
 		const pending = and(eq(hostInvites.roomId, roomId), eq(hostInvites.status, 'pending'));
-		const who = singerId ? or(eq(hostInvites.toSingerId, singerId), eq(hostInvites.fromSingerId, singerId)) : undefined;
+		// `asked_by` covers `from_singer_id`: a host's hand-over is asked by that host.
+		const who = singerId ? or(eq(hostInvites.toSingerId, singerId), eq(hostInvites.askedBy, singerId)) : undefined;
 		this.#db
 			.update(hostInvites)
 			.set({ status })
@@ -346,6 +348,7 @@ export interface InviteRow {
 	id: string;
 	roomId: string;
 	fromSingerId: string | null;
+	askedBy: string;
 	toSingerId: string;
 	createdAt: number;
 	expiresAt: number;

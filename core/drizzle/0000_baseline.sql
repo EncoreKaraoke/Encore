@@ -53,6 +53,7 @@ CREATE TABLE `host_invites` (
 	`id` text PRIMARY KEY NOT NULL,
 	`room_id` text NOT NULL,
 	`from_singer_id` text,
+	`asked_by` text NOT NULL,
 	`to_singer_id` text NOT NULL,
 	`created_at` integer NOT NULL,
 	`expires_at` integer NOT NULL,
