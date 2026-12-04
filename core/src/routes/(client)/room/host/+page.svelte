@@ -54,29 +54,45 @@
 
 	// The switches: each tap sends the whole state built on the last one sent, so quick taps on two rows both count
 	// before the room.patch comes back (C-23 §11).
+	// A save's answer stands in for the room until its room.patch lands, so a tap in between (Lock everything) builds
+	// on it rather than on locks that are still stale (#2676).
 	let sent = $state<RoomControl[] | null>(null);
 	let seq = 0;
+	let inFlight = 0;
 	let announce = $state('');
+	$effect(() => {
+		void host?.locks;
+		untrack(() => {
+			if (inFlight === 0) sent = null;
+		});
+	});
 	async function setLock(c: RoomControl, on: boolean): Promise<void> {
 		if (!host) return;
 		const mine = ++seq;
 		const next = withLock(sent ?? host.locks, c, on);
 		sent = next;
+		inFlight++;
 		try {
-			await putLocks(next, host.all);
+			const saved = await putLocks(next, host.all);
+			if (mine === seq) sent = saved.locks;
 			const label = t.host.control[c].label;
 			announce = on ? k.announceLocked(label) : k.announceUnlocked(label);
-		} finally {
+		} catch (e) {
 			if (mine === seq) sent = null;
+			throw e;
+		} finally {
+			inFlight--;
 		}
 	}
 	async function setAll(on: boolean): Promise<void> {
 		if (!host) return;
-		const was = { locks: host.locks, all: host.all };
-		await putLocks(sent ?? host.locks, on);
+		const wasAll = host.all;
+		// Undo flips only Lock everything back, over the single locks this save kept underneath (D-40): `host.locks`
+		// can still lack a single lock whose save or room.patch hasn't landed yet (#2676).
+		const saved = await putLocks(sent ?? host.locks, on);
 		toast.undo(on ? t.toast.host.allOn(me) : t.toast.host.allOff, {
 			kind: 'local',
-			run: () => void putLocks(was.locks, was.all).catch(fail)
+			run: () => void putLocks(saved.locks, wasAll).catch(fail)
 		});
 	}
 	const locked = (c: RoomControl) => !!host && (host.all || (sent ?? host.locks).includes(c));
