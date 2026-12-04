@@ -8,7 +8,7 @@
 	import type { NowView, TvNoticeView, TvTurnView } from '$lib/party/types';
 	import BottomBand from './BottomBand.svelte';
 	import LyricRow from './LyricRow.svelte';
-	import StageChip from './StageChip.svelte';
+	import TvChip from '../chips/TvChip.svelte';
 	import TopBand from './TopBand.svelte';
 	import type { BuiltLine, LineRole, StageCheers, StageRoom } from './types';
 
@@ -110,7 +110,7 @@
 		{#if paused && now.pausedBy}
 			<p class="notice-band">
 				{#each pausedParts as part, i (i)}
-					{#if part === true}<StageChip person={now.pausedBy} size="sm" />{:else}{part}{/if}
+					{#if part === true}<TvChip person={now.pausedBy} size="sm" />{:else}{part}{/if}
 				{/each}
 			</p>
 		{/if}

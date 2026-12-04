@@ -74,4 +74,13 @@ test('tvBudget: a lean screen passes; over 800 nodes, more than 4 layers or anim
 	// The screen's own row is a lower ceiling than the base budget.
 	await openTvFixture(page, `${'<i></i>'.repeat(130)}`);
 	expect((await tvBudget(page, { maxDom: 120 })).join('\n')).toMatch(/DOM: \d+ nodes, over 120/);
+	// An inner scroller still counts, once: its container layer is left out, its scrolled contents are not.
+	await openTvFixture(
+		page,
+		`<div class="sc">${'<p>row</p>'.repeat(60)}</div>`,
+		'.sc{position:absolute;top:0;width:10rem;height:20rem;overflow-y:auto}'
+	);
+	const one = (await tvBudget(page, { maxLayers: 0 })).join('\n');
+	expect(one).toMatch(/layers: 1 promoted layers at once, over 0: /);
+	expect(await tvBudget(page, { maxLayers: 1 })).toEqual([]);
 });

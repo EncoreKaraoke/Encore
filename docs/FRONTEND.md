@@ -2863,7 +2863,8 @@ chunk and the old `/tv` page's bundle doesn't grow; that route sends anyone not 
   `font.size.tv960.*` tokens, never under 20 px (24 px for sentences, TV-06).
 - **Which screen (TVS-06):** `screenOf(snapshot, local)` in `screen-of.ts`, in the table's order: offline over 3 s and
   not mid-song is T-16, then shut out (T-15), blocked sound on the main screen (T-07), a copy's board or words role
-  (T-13, T-14), then the scene. It is on the scene as `data-screen`.
+  (T-13, T-14), then the scene. It is on the scene as `data-screen`. TVS-06 names the file `$lib/tv/screen.ts`;
+  that is still the old TV's chooser until the switch PR, so the new one is `screen-of.ts`.
 - **One loop, one clock (TV-29–31, TVS-25/26, ENC-TVF-003):** `frame.ts` owns the page's one `requestAnimationFrame`
   chain. Register with `onFrame(fn, { fps?, once? })` (it returns the unsubscribe); a lower `fps` is throttled off that
   chain, and the chain stops when nothing is registered, so an idle screen requests no frames. A callback writes the
@@ -2876,6 +2877,27 @@ chunk and the old `/tv` page's bundle doesn't grow; that route sends anyone not 
 - shortcut: the T- screens, the band, the cheer lane and the host chip mount in the frame as their tasks land; the
   page's sound is unknown until the audio clock (ENC-TVF-004); `?ui=next` goes with the TV switch PR, which deletes
   the old page.
+
+### TV component variants (ENC-TVF-008)
+
+The TV's own versions of the shared parts, under `src/lib/tv/`, with TV copy from `en-tv.ts` (never the phone
+catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` section, at 960 × 540.
+
+- **`chips/TvChip`** (C7): first name only, each name a `<bdi>` capped at 7.5 em then "…" (180 px on a 24 px chip,
+  TV-09); a duet is two avatars and "&"; `showHost` adds HOST; `lit` is the Ring in the singer colour, dimmed by the
+  phase (TV-19); `arriving` is the Ring at full strength. The stage uses it in place of its old stand-in.
+- **`chips/TvBubbles`**: up to 8 newest, 40 px, overlapped 12 %; one image labelled with the count, each colour with
+  its name beside it for the colour-name rule; a newcomer is Ringed and named.
+- **`qr/TvQr`** (C14): draws `snapshot.room.qrSvg` by reading its viewBox and path back (`tv-qr.ts`), on a cyan-Ringed
+  plate whose squares never glow (TV-18); the attract, mid and corner sizes are frame boxes; overlays for success,
+  expired, waiting and full.
+- **`signs/SignPlate`** and **`signs/NeonWord`**: a lit sign is the Ring in its colour, an unlit one its dim border.
+  NeonWord's static 4 px text glow is only at `sign` or `heading` size and never with `stage` (T-04, T-14), so no lyric
+  computes a text-shadow (TV-70).
+- **`notices/HostChip`** (TVS-19): nothing with no host; the house, avatar, name and "is host", a padlock when any
+  control is locked, and with `sayLocks` the locks in words ("Skip, Line locked", or "Everything is locked").
+- shortcut: the arriving and catching flickers are the `glow-flicker` extra's; NeonWord's halo and hum wait for the
+  glow atlas (ENC-TVF-012), so they are data attributes and request no image yet.
 
 ### The stage and its stacking order
 

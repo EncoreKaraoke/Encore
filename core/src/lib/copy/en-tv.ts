@@ -31,8 +31,23 @@ export const t = {
 		host: {
 			is: (a: string) => [a, ' is host'] as const,
 			locks: (list: string[]) => `${list.join(', ')} locked`,
-			lockAll: 'Everything is locked'
+			lockAll: 'Everything is locked',
+			// The controls as the lock line names them, in a list ("Skip, Line locked", SHARED TVS-19).
+			control: {
+				skip: 'Skip',
+				playback: 'Playback',
+				line: 'Line',
+				settings: 'Settings',
+				phases: 'Phases',
+				crates: 'Crates',
+				screens: 'Screens',
+				people: 'People',
+				night: 'End the night'
+			} satisfies Record<RoomControl, string>
 		},
+		// -- C7 TV chip and bubbles (SHARED section 3) --
+		chip: { host: 'HOST', and: '&' },
+		here: { label: (n: number) => `${plural(n, 'person', 'people')} here` },
 		// DL-BLD-25: one entry per 03 D-01 wire key. Skip and pause render as bands (tv.band), never as notices.
 		notice: {
 			join: (n: NoticeArgs) => `${n.by} joined the party`,

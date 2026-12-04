@@ -390,7 +390,8 @@ page that passes it and one that fails it (`world/tv-fixture-page.ts`).
 - **`tvBudget`** fails on DOM over 800 or the screen's row; more than 4 promoted layers (CDP `LayerTree`, sampled at
   each tree change) or the row; more running animations than the row; and any animation of a property other than
   transform and opacity. Chrome's document layers (root, viewport, root scroller) are the page root and don't
-  count. The message lists each counted layer's size and compositing reasons.
+  count, and neither does a scroller's container layer (`OverflowScrolling`), so an inner scroller counts once, as
+  its scrolled contents. The message lists each counted layer's size and compositing reasons.
 - **`tvPerf`** fails on long tasks over 50 ms, frame gaps over 50 ms, a median under 60 fps or p5 under 55, and
   Layout or style recalc inside `requestAnimationFrame`. On failure it attaches `trace.json` and `frames.json`.
 - **`tvDamage`** fails on a paint outside the `[data-damage-exempt]` boxes between `ly:line` marks, an exempt box over

@@ -4,7 +4,7 @@
 	import type { Phase } from '$lib/contract';
 	import type { TvTurnView } from '$lib/party/types';
 	import LyricJoin from './LyricJoin.svelte';
-	import StageChip from './StageChip.svelte';
+	import TvChip from '../chips/TvChip.svelte';
 	import type { StageRoom } from './types';
 
 	let {
@@ -50,7 +50,7 @@
 					<span class="label" data-look="next">{t.tv.t04.nextUp}</span>
 					<span class="label" data-look="ready">{t.tv.t04.getReady}</span>
 				</span>
-				<StageChip person={nextUp.singer} partner={nextUp.partner ?? undefined} size="sm" />
+				<TvChip person={nextUp.singer} partner={nextUp.partner ?? undefined} size="sm" />
 				<span class="song">{nextUp.song.title}</span>
 			</p>
 		{:else}
