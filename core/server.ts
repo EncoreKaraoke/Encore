@@ -25,7 +25,8 @@ import { createWorkerChannel } from './src/lib/server/ws/worker';
 import { createTvChannel } from './src/lib/server/ws/tv';
 import { createRoomChannel } from './src/lib/server/ws/room';
 import { createPhoneChannel } from './src/lib/server/ws/phone';
-import { refuseAdmin } from './src/lib/server/ws/admin';
+import { createAdminChannel } from './src/lib/server/ws/admin';
+import { adminSessionOf, adminTokens } from './src/lib/server/admin/session';
 import {
 	joinOrigin,
 	lanAddresses,
@@ -77,6 +78,7 @@ const workers = createWorkerChannel(app);
 const tv = createTvChannel(app);
 const room = createRoomChannel(app, tv);
 const phone = createPhoneChannel(app, room);
+const admin = createAdminChannel(app);
 
 // Runs AFTER getApp()'s boot recovery has already reconciled. See docs/SERVER.md#the-attempt-ledger.
 app.reaper.start();
@@ -113,6 +115,13 @@ const server = Bun.serve<SocketData>({
 			// role=worker carries dispatch authority: refuse with 401 rather than upgrading it.
 			if (role === 'worker' && !workerTokenMatches(url.searchParams.get('token'), WORKER_TOKEN)) {
 				return new Response('unauthorized worker', { status: 401 });
+			}
+			// D-45: the admin session is checked at the upgrade; none, no upgrade.
+			if (role === 'admin') {
+				const tokens = adminTokens(req.headers.get('cookie'));
+				if (!adminSessionOf(app, tokens)) return new Response('admin session required', { status: 401 });
+				if (server.upgrade(req, { data: { role, admin: tokens } })) return undefined as unknown as Response;
+				return new Response('ws upgrade failed', { status: 400 });
 			}
 			// Resolved from the session cookie at upgrade, NEVER a client claim; no singerId is an anonymous
 			// spectator. A TV binds via its join code instead. Mutations stay gated per command either way.
@@ -168,7 +177,7 @@ const server = Bun.serve<SocketData>({
 	websocket: {
 		open(ws) {
 			if (ws.data.role === 'worker') return;
-			if (ws.data.role === 'admin') return refuseAdmin(ws);
+			if (ws.data.role === 'admin') return admin.open(ws, ws.data.admin ?? {});
 			room.open(ws);
 			if (tv.refuseAtOpen(ws)) return;
 			room.join(ws);
@@ -177,6 +186,7 @@ const server = Bun.serve<SocketData>({
 		},
 		message(ws, raw) {
 			if (ws.data.role === 'worker') return workers.message(ws, raw);
+			if (ws.data.role === 'admin') return admin.message(ws, raw);
 			if (ws.data.refused) return;
 			let decoded: unknown;
 			try {
@@ -196,6 +206,7 @@ const server = Bun.serve<SocketData>({
 		},
 		close(ws) {
 			if (ws.data.role === 'worker') return workers.close(ws);
+			if (ws.data.role === 'admin') return admin.close(ws);
 			// A screen turned away at open never joined anything, so it has nothing to leave.
 			if (ws.data.refused) return;
 			tv.close(ws);

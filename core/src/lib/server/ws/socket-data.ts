@@ -31,8 +31,10 @@ export type SocketData = {
 	show?: TvShow | null;
 	/** A `/tv`'s join address (`joinOrigin` at its upgrade): what its snapshot's QR opens (03 D-21, #1791). */
 	joinOrigin?: string;
-	/** A `/tv` turned away at open (the room's screen cap), or a `role=admin`: its close has nothing to undo. */
+	/** A `/tv` turned away at open (the room's screen cap): its close has nothing to undo. */
 	refused?: boolean;
+	/** A `role=admin`'s tokens, checked at the upgrade and re-checked each window (D-45). */
+	admin?: { key?: string; device?: string };
 	/** A `/tv` shut out (T-15): one screen too many, or removed, and by whom. Its snapshot says so. */
 	shutOut?: { status: 'removed' | 'too-many'; by?: PersonRef };
 	/** Paces this socket's snapshots (`hello`, `resync`). */

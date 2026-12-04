@@ -561,3 +561,18 @@ export interface AdminSnapshot {
 	} | null;
 	tvExtras: { defs: unknown[]; state: unknown[] };
 }
+
+/** D-45: the admin channel's deltas. `admin.needs-you` always carries the whole list, in server order.
+ *  shortcut: `admin.test` and `admin.tv-extras` are typed here for the client and sent once D-15 B8 and D-48 land. */
+export type AdminDelta =
+	| { type: 'admin.worker'; worker: Worker }
+	| { type: 'admin.worker-remove'; id: string }
+	| { type: 'admin.queue'; queue: AdminSnapshot['queue'] }
+	| { type: 'admin.needs-you'; items: NeedsYouItem[] }
+	| {
+			type: 'admin.test';
+			testId: string;
+			step: { job: JobType; state: 'running' | 'ok' | 'fail'; ms?: number; error?: string };
+	  }
+	| { type: 'admin.tv-extras'; defs: unknown[]; state: unknown[] }
+	| { type: 'admin.patch'; patch: Partial<Omit<AdminSnapshot, 'workers' | 'queue' | 'needsYou' | 'tvExtras'>> };

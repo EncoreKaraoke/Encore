@@ -5,15 +5,20 @@ import type { ErrorCode } from './errors';
 import type { NoticeWireKey } from './notices';
 import { parseRoomOp, type RoomOp, type UndoToken } from './ops';
 import type { HostAnswer, AskTarget, PersonRef } from './roles';
-import type { AdminSnapshot, Delta, Phase, RoomSnapshot, TvReload, TvSnapshot } from './state';
+import type { AdminDelta, AdminSnapshot, Delta, Phase, RoomSnapshot, TvReload, TvSnapshot } from './state';
 
 export type OpId = string;
 
 /** The deltas a client can still be sent instead of a snapshot (API-04). */
 export const RING_SIZE = 500;
 
-/** `role=admin` is refused until the admin channel exists (D-45, ENC-API-092). */
+/** D-45: the admin channel closes with this when its session ends or is revoked, and for nothing else. */
 export const ADMIN_REFUSED_CLOSE_CODE = 4401;
+
+/** The admin channel's frames (D-45). Its `rev` counts this channel's frames; `epoch` is the boot id. */
+export type AdminFrame =
+	| { t: 'snapshot'; epoch: string; rev: number; room: AdminSnapshot }
+	| { t: 'delta'; epoch: string; from: number; rev: number; d: AdminDelta[] };
 
 export type ClientFrame =
 	// `start`: this screen shows the turn moment's Start (D-37), so its singer's songs wait in their intro for it.
