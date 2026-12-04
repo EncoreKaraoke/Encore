@@ -4,8 +4,8 @@
   queues offline (AR-23) and its toast names your place once the server has it.
   Surprise me in the heading row opens G-11's sheet; a card's body opens G-10's.
   shortcut: no crate menu (H-10) or swap plates (G-21, G-25) yet; See all links
-  to G-07 and G-09, crate tiles to G-08's route; playlist cards are the name and count until G-12's card; the wide layout
-  is phase 5. -->
+  to G-07 and G-09, crate tiles to G-08's route; playlist cards are the name and count until G-12's card. Wide, each
+  shelf is one row and a song shows once (ENC-WIDE-004). -->
 <script lang="ts">
 	import { goto, invalidate, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -22,6 +22,8 @@
 	import SearchField from '$lib/components/enc/search/SearchField.svelte';
 	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
 	import Shelf from '$lib/components/enc/shelf/Shelf.svelte';
+	import { seenAbove } from '$lib/components/enc/shelf/seen';
+	import { layout } from '$lib/client/layout.svelte';
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import BrowseTile from '$lib/components/enc/browse-tile/BrowseTile.svelte';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
@@ -117,6 +119,15 @@
 
 	// G-05 §7: the shared Add (the tick, the toast with your place, Undo).
 	const songs = new AddSong();
+
+	// WIDE.md R2-11 (ENC-WIDE-004): on wide each shelf is one row of the same cards, with no sideways scroll, and a
+	// song an earlier shelf showed is left out (C-SHELF-03); See all has the rest.
+	const shelfLayout = $derived(layout.size === 'wide' ? 'grid-one-row' : 'rail');
+	const seenBy = $derived.by(() => {
+		const shelves = loaded?.shelves ?? [];
+		const sets = seenAbove(shelves);
+		return new Map(shelves.map((s, i) => [s.id, sets[i]!]));
+	});
 
 	const seeAll: Partial<Record<ShelfId, string>> = {
 		'room-loves': '/browse/room',
@@ -234,7 +245,8 @@
 									: undefined}
 							songs={shelf.songs.map(songViewOf)}
 							seeAllHref={!shelf.seeAll ? undefined : isLead ? lead && `/crates/${lead.id}` : seeAll[shelf.id]}
-							layout="rail"
+							layout={shelfLayout}
+							seen={seenBy.get(shelf.id)}
 						>
 							{#snippet card(song)}
 								<SongCard

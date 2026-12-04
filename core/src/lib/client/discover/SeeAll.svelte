@@ -257,6 +257,14 @@
 		padding: 0;
 		list-style: none;
 	}
+	/* Wider than a phone, song lists go two-up (WIDE.md, ENC-WIDE-004). */
+	@media (width > 37.5em) {
+		.rows {
+			grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-phone) * 0.9)), 1fr));
+			gap: var(--enc-space-2xs) var(--enc-space-md);
+			min-width: 0;
+		}
+	}
 	.error p {
 		margin: 0 0 var(--enc-space-2xs);
 	}
