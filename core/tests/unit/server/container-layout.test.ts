@@ -136,6 +136,9 @@ const BUN_S3_ENV = ['ACCESS_KEY_ID', 'SECRET_ACCESS_KEY', 'SESSION_TOKEN', 'REGI
 	`AWS_${k}`
 ]);
 
+// Read by the JS runtime itself: `TZ` sets the zone every local `Date` is in, which night phases switch on (D-22).
+const RUNTIME_ENV = ['TZ'];
+
 // What the scans see. Core: `env.X` / `env?.X`, `env['X']` / env[`X`], `dirFromEnv('X')` and
 // `const { X, Y } = process.env`. Worker: every quoted NAME in host/config.py (the one place it parses the env),
 // `os.environ.get("X")` / `os.environ["X"]` / `os.getenv("X")` anywhere, and any quoted `ENCORE_*` key.
@@ -169,7 +172,7 @@ test('compose forwards every setting each service reads from docker/.env', () =>
 		services: Record<string, { environment: string[] }>;
 	};
 	const coreReads = envReads(CORE, ['server.ts', 'src/**/*.ts', 'src/**/*.js', 'src/**/*.svelte'], CORE_READ);
-	for (const name of BUN_S3_ENV) coreReads.add(name);
+	for (const name of [...BUN_S3_ENV, ...RUNTIME_ENV]) coreReads.add(name);
 	const worker = join(CORE, '../worker');
 	const workerReads = envReads(worker, ['encore_worker/**/*.py'], WORKER_READ);
 	for (const name of envReads(worker, ['encore_worker/host/config.py'], WORKER_CONFIG_READ)) workerReads.add(name);
