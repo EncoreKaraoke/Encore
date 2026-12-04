@@ -123,7 +123,8 @@ test.describe('previewed', () => {
 		await openTurns(sam);
 		const plate = sam.locator(`${PAGE} [data-region="lock-plate"]`);
 		await expect(plate).toContainText('Alex is the host');
-		await expect(plate).toContainText('You can look, not change. Ask Alex.');
+		// C-02 §3: the plate names the page's own area (`lockWhat`), not the whole `settings` control.
+		await expect(plate).toContainText('Alex locked turns. You can look, not change. Ask Alex.');
 		for (const [row, picked] of [
 			['Who can skip a song', 'Anyone'],
 			['Songs per guest', '3'],
