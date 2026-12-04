@@ -3162,7 +3162,8 @@ The rules are pure, in `src/lib/tv/notices/queue.ts`, and the screens read them 
 - **States:** the box starting (`waiting`) wins, then the room full, then a code change (the old code struck for 4 s),
   then a newcomer ("Joined" and their chip for 2 s, restarted by the next). Both holds are timeouts started by a
   change while T-01 is up, never by the first paint. The OPEN sign is lit and the hero's halo hums only while the
-  door is open (default, joined); otherwise the hero takes the dim cyan and the live row a spinner.
+  door is open (default, joined); otherwise the hero takes the dim cyan and the live row a spinner. AT-03,
+  self-ruled: the hum follows §4/§5, so it runs only while the door is open, not in every state as AT-03's text says.
 - **Fit (TVS-14):** `fitCol` on the column drops the live row, then the address, then the sign; the hero, the code,
   the newcomer chip and the QR stay.
 - **Fixtures:** `?state=T-01` makes any moment the doors (not started, nothing on stage), so every state runs at every
