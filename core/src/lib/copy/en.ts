@@ -693,6 +693,15 @@ export const en = {
 		error: "This list didn't load."
 	},
 
+	// ── G-08 Crate (§8); its top row, chips and lines are G-07's `browse` and `chips.filter` ──
+	crate: {
+		byline: 'made this crate for tonight',
+		// No maker known (`CrateSummary.by` absent): owner DL-00-32.
+		bylineNone: 'Made for tonight',
+		edit: 'Edit crate',
+		editLocked: (host: string) => `Edit crate: locked by ${host}. Ask ${host}`
+	},
+
 	// ── C5 · Search field and its result groups (G-06 §8) ──
 	search: {
 		placeholder: 'Song or artist',
