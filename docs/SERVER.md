@@ -760,6 +760,12 @@ queue and playback state was actually lost.
   `tv.patch` first for everything else (`people`, `room`, ...; `drop` names a part that went away). They coalesce like
   a phone's, and `tv.now` is the TV's `playback`, sent at once. The ring logs the phones' deltas, so a TV that is
   behind gets a snapshot, never a replay. `tv:clock` still reaches the copies, and `tv:telemetry` is read as before.
+- **The between-songs cards (D-21, #2672).** `tv/holds.ts` holds the scene for `phase` (T-09) when the night's phase
+  switches, `featured` (T-10) when a crate becomes featured by hand or by its phase starting, and `so-far` (T-11) on
+  `POST /api/room/night/show`, each for its `TvTimings` length. One shows at a time in the order asked, never over a
+  song (one asked mid-song starts when the stage clears); a new phase change replaces a phase card; a featured card
+  ends with its crate. The hub sets one timer for the card's end, whose broadcast returns the TV to the lobby or the
+  next card.
 - **The TV feed additions (D-47).** The snapshot also carries:
   - `screen`, the whole `TvScreenState`: name, `limit` (`ENCORE_MAX_SCREENS`, default 4, 0 = no cap) and
     `audioBlocked`. It goes out whole as `tv.status` whenever it moves; a TV never merges a half state.

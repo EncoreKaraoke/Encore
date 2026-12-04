@@ -1,0 +1,69 @@
+// #2672 (D-21, D-22, D-09, D-17): the TV's between-songs cards: each for its `TvTimings` hold, one at a time in the
+// order asked, never over a song, a phase change replacing a phase card, a featured card ending with its crate.
+import { describe, expect, test } from 'bun:test';
+import { phaseAsk, TvHolds } from '$lib/server/tv/holds';
+import { scene } from '$lib/server/tv/scene';
+import { TV_TIMINGS } from '$lib/server/tv/tv-snapshot';
+
+const T = 1_000_000;
+const { phaseMs, featuredMs, soFarMs } = TV_TIMINGS;
+
+describe('TvHolds', () => {
+	test('a phase change shows for phaseMs, then nothing', () => {
+		const h = new TvHolds(TV_TIMINGS);
+		h.ask(phaseAsk('warmup', 'peak'));
+		expect(h.at(T, true)).toEqual({ kind: 'phase', from: 'warmup', to: 'peak', endsAt: T + phaseMs });
+		expect(h.endsAt()).toBe(T + phaseMs);
+		expect(h.at(T + phaseMs - 1, true)?.kind).toBe('phase');
+		expect(h.at(T + phaseMs, true)).toBeNull();
+		expect(h.endsAt()).toBeNull();
+	});
+
+	test('over a song nothing shows, and a card asked mid-song starts when the stage clears (AR-40)', () => {
+		const h = new TvHolds(TV_TIMINGS);
+		h.ask({ kind: 'featured' });
+		expect(h.at(T, false)).toBeNull();
+		expect(h.at(T + 60_000, true)).toEqual({ kind: 'featured', endsAt: T + 60_000 + featuredMs });
+	});
+
+	test('one at a time, in the order asked: the phase card, then the crate it featured, then the night so far', () => {
+		const h = new TvHolds(TV_TIMINGS);
+		h.ask(phaseAsk('peak', 'late'));
+		h.ask({ kind: 'featured' });
+		h.ask({ kind: 'so-far' });
+		expect(h.at(T, true)?.kind).toBe('phase');
+		const f = T + phaseMs;
+		expect(h.at(f, true)).toEqual({ kind: 'featured', endsAt: f + featuredMs });
+		const s = f + featuredMs;
+		expect(h.at(s, true)).toEqual({ kind: 'so-far', endsAt: s + soFarMs });
+		expect(h.at(s + soFarMs, true)).toBeNull();
+	});
+
+	test('the same kind asked twice waits once; a new phase change replaces the phase card on show (D-22 Undo)', () => {
+		const h = new TvHolds(TV_TIMINGS);
+		h.ask({ kind: 'so-far' });
+		h.ask({ kind: 'so-far' });
+		expect(h.at(T, true)?.kind).toBe('so-far');
+		expect(h.at(T + soFarMs, true)).toBeNull();
+		h.ask(phaseAsk('peak', 'late'));
+		expect(h.at(T, true)).toMatchObject({ kind: 'phase', to: 'late' });
+		h.ask(phaseAsk('late', 'peak'));
+		expect(h.at(T + 20_000, true)).toEqual({ kind: 'phase', from: 'late', to: 'peak', endsAt: T + 20_000 + phaseMs });
+	});
+
+	test('a featured card ends with its crate (D-09)', () => {
+		const h = new TvHolds(TV_TIMINGS);
+		h.ask({ kind: 'featured' });
+		expect(h.at(T, true)?.kind).toBe('featured');
+		h.drop('featured');
+		expect(h.at(T + 1, true)).toBeNull();
+	});
+
+	test("the card is the server's scene between songs in a started room", () => {
+		const h = new TvHolds(TV_TIMINGS);
+		h.ask(phaseAsk('warmup', 'peak'));
+		const base = { now: T, here: 3, started: true, boxReady: true, ended: false, audioBlocked: false, testing: false };
+		expect(scene({ ...base, stage: null, hold: h.at(T, true) })).toBe('phase');
+		expect(scene({ ...base, stage: null, hold: h.at(T + phaseMs, true) })).toBe('lobby');
+	});
+});

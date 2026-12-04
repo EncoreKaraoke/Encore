@@ -21,5 +21,8 @@ export const POST: RequestHandler = async ({ cookies }) => {
 	// shim: legacy-adapter. The old TV plays its own `Tonight` story; the T-11 switch PR shows the recap instead.
 	const tonight = tonightFor(app);
 	if (tonight) app.publishTv({ type: 'tv:tonight', tonight });
+	// D-21: the new TV shows T-11 for `soFarMs`; this broadcast carries the scene.
+	app.tvHold?.({ kind: 'so-far' });
+	app.roomChanged?.();
 	return apiOk({ recap });
 };
