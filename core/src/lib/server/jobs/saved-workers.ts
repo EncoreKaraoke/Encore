@@ -1,6 +1,6 @@
 // Saved workers (D-15 B1): every worker that said hello, kept so A-07 lists it offline after a restart. The live
 // registry stays the routing truth; this table is what the admin reads and renames. See docs/SERVER.md#saved-workers.
-import { eq } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { workers } from '../db/schema';
 import type { JobType, Worker, WorkerHost, WorkerProfile } from '../../contract';
@@ -18,6 +18,7 @@ export interface SavedHello {
 }
 
 export const WORKER_NAME_MAX = 24;
+export const WORKER_ROWS_MAX = 64;
 const JOB_TYPES: readonly JobType[] = ['fetch', 'stems', 'align'];
 const GPU = new Set(['cuda', 'rocm', 'xpu', 'mps']);
 
@@ -87,20 +88,22 @@ export class SavedWorkers {
 		this.#db = db;
 	}
 
-	/** A hello: the first one names the worker after its id; later ones refresh what it said and when. */
-	seen(session: WorkerSession, now: number): void {
+	/** A hello: the first one names the worker after its id; later ones refresh what it said and when. A new worker
+	 *  past `WORKER_ROWS_MAX` saved ones is not saved (DL-BLD-35): false, and it still works, just unlisted. */
+	seen(session: WorkerSession, now: number): boolean {
 		const lastHello = JSON.stringify(savedHello(session));
-		this.#db
-			.insert(workers)
-			.values({
-				id: session.workerId,
-				name: session.workerId.slice(0, WORKER_NAME_MAX),
-				firstSeen: now,
-				lastSeen: now,
-				lastHello
-			})
-			.onConflictDoUpdate({ target: workers.id, set: { lastSeen: now, lastHello } })
-			.run();
+		return this.#db.transaction((tx) => {
+			const known = tx.select({ id: workers.id }).from(workers).where(eq(workers.id, session.workerId)).get();
+			if (known) {
+				tx.update(workers).set({ lastSeen: now, lastHello }).where(eq(workers.id, session.workerId)).run();
+				return true;
+			}
+			const n = tx.select({ n: count() }).from(workers).get()?.n ?? 0;
+			if (n >= WORKER_ROWS_MAX) return false;
+			const name = [...session.workerId].slice(0, WORKER_NAME_MAX).join('');
+			tx.insert(workers).values({ id: session.workerId, name, firstSeen: now, lastSeen: now, lastHello }).run();
+			return true;
+		});
 	}
 
 	/** Its socket closed: the time A-07 shows as "last seen". */
