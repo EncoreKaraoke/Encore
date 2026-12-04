@@ -43,20 +43,27 @@ async function discover(world: World, name = 'Sam', busy = false) {
 const adds = <T extends { op: { op: string } }>(cmds: T[]) => cmds.filter((c) => c.op.op === 'line.add');
 const firstAdd = (page: Page) => page.locator(SHELF).getByRole('button', { name: /^Add / }).first();
 
-/** Sam makes a crate of the three songs and features it, then Discover reloads: the lead shelf is that crate. */
-async function featuredCrate(world: World, page: Page): Promise<void> {
+/** Sam makes a crate of the three songs; returns its id. */
+async function makeCrate(world: World, page: Page, name: string): Promise<string> {
 	const songIds = await Promise.all(
 		['caroline', 'prayer', 'bohemian'].map(async (q) => (await world.awaitDemoTrack(q)).id)
 	);
-	const made = await page.request.post('/api/room/crates', { data: { name: 'Bangers' } });
+	const made = await page.request.post('/api/room/crates', { data: { name } });
 	expect(made.ok(), `POST /api/room/crates -> ${made.status()}`).toBe(true);
 	const { id } = ((await made.json()) as { data: { id: string } }).data;
 	const items = await page.request.put(`/api/room/crates/${id}/items`, { data: { op: 'add-many', songIds } });
 	expect(items.ok(), `PUT items -> ${items.status()}`).toBe(true);
+	return id;
+}
+
+/** Sam makes "Bangers" and features it, then Discover reloads: the lead shelf is that crate. */
+async function featuredCrate(world: World, page: Page): Promise<string> {
+	const id = await makeCrate(world, page, 'Bangers');
 	const featured = await page.request.put('/api/room/featured-crate', { data: { crateId: id } });
 	expect(featured.ok(), `PUT /api/room/featured-crate -> ${featured.status()}`).toBe(true);
 	await page.reload();
 	await expect(page.locator('[data-shelf="featured-crate"]')).toBeVisible({ timeout: 15_000 });
+	return id;
 }
 
 test.describe('previewed', () => {
@@ -146,15 +153,22 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-05 §4, §7: the lead crate says who picked it, and its tiles follow at the crates marker', async ({
+	test('G-05 §4, §7: the lead crate says who picked it, and the other crates follow at the crates marker', async ({
 		world
 	}) => {
 		test.setTimeout(180_000);
 		const { worker, page } = await discover(world, 'Sam');
-		await featuredCrate(world, page);
+		await makeCrate(world, page, 'Duets');
+		const leadId = await featuredCrate(world, page);
 		const lead = page.locator('[data-shelf="featured-crate"]');
 		await expect(lead.getByRole('heading', { name: 'Bangers' })).toBeVisible();
 		await expect(lead).toContainText('Picked by Sam');
+		// The lead crate isn't a tile too (the default on a pending design answer).
+		const tiles = page.locator('[data-region="crate-tiles"]');
+		await expect(tiles.getByRole('link', { name: /Duets/ })).toBeVisible();
+		await expect(tiles.getByRole('link', { name: /Bangers/ })).toHaveCount(0);
+		// G-08-AT-03's way in: the lead shelf's See all opens that crate's page.
+		await expect(lead.getByRole('link', { name: 'See all' })).toHaveAttribute('href', `/crates/${leadId}`);
 		// The server's order, featured-crate then crates (#2480), with no song shelf between them in this room.
 		const order = await page
 			.locator('[data-shelf], [data-region="crate-tiles"]')

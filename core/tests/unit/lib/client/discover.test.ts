@@ -4,6 +4,8 @@ import {
 	discoverBlocks,
 	isFirstTimer,
 	leadCrateOf,
+	leadOf,
+	moreCratesOf,
 	moreCratesTitle,
 	songsLeft,
 	songViewOf,
@@ -65,6 +67,24 @@ test('G-05 §4: the lead shelf’s crate is the featured one, else the phase’s
 	expect(leadCrateOf(lead('Warm up'), [crates[0]!], 'warmup')?.id).toBe('Warm up');
 	// The server's lead is not in the browse list (under 3 ready): no crate, so no "Picked by".
 	expect(leadCrateOf(lead('Late ones'), crates, 'late')).toBeUndefined();
+});
+
+test('G-05 §4: "More crates" leaves out the lead crate, and with only the lead the row goes', () => {
+	const crate = (id: string, over: Partial<CrateSummary> = {}) =>
+		({ id, name: id, phase: null, featured: false, ...over }) as CrateSummary;
+	const bangers = crate('Bangers', { featured: true });
+	const duets = crate('Duets');
+	const lists = (shelves: Shelf[], crates: CrateSummary[]) => ({ shelves, crates, playlists: [] });
+	const leadShelf = { ...shelf('featured-crate', 3), title: 'Bangers' };
+	const lead = leadOf(lists([leadShelf], [bangers, duets]), 'peak');
+	expect(lead?.id).toBe('Bangers');
+	expect(moreCratesOf([bangers, duets], lead).map((c) => c.id)).toEqual(['Duets']);
+	const alone = moreCratesOf([bangers], lead);
+	expect(alone).toEqual([]);
+	expect(blockIds(discoverBlocks([leadShelf, shelf('crates', 0)], alone.length > 0))).toEqual(['featured-crate']);
+	// No lead shelf showing (no songs, or none sent): every crate is a tile.
+	expect(leadOf(lists([{ ...leadShelf, songs: [] }], [bangers]), 'peak')).toBeUndefined();
+	expect(moreCratesOf([bangers, duets], undefined)).toHaveLength(2);
 });
 
 test('G-05-AT-09: a first-time guest has no playlists and no last night', () => {

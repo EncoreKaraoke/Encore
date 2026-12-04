@@ -30,7 +30,8 @@
 	import {
 		discoverBlocks,
 		isFirstTimer,
-		leadCrateOf,
+		leadOf,
+		moreCratesOf,
 		moreCratesTitle,
 		songsLeft,
 		songViewOf,
@@ -63,6 +64,9 @@
 	const status = $derived(statusLine({ here: party.here.length, singers, meId: party.me?.singerId ?? null }));
 	const phase = $derived(party.room?.phase ?? 'peak');
 	const left = $derived(songsLeft(party.lineOrder.length, !!party.now));
+	// The crate leading Discover, and the rest for "More crates" (the lead one isn't shown twice).
+	const lead = $derived(loaded ? leadOf(loaded, phase) : undefined);
+	const moreCrates = $derived(moreCratesOf(loaded?.crates ?? [], lead));
 
 	// C2 `mine`: songs already in your turns; `added`: the 2 s tick after a tap (motion.duration.done).
 	const mine = $derived(
@@ -178,27 +182,27 @@
 						>
 					</div>
 				{/if}
-				{#each discoverBlocks(loaded.shelves ?? [], !!loaded.crates?.length) as block (block.kind === 'shelf' ? block.shelf.id : 'crates')}
+				{#each discoverBlocks(loaded.shelves ?? [], moreCrates.length > 0) as block (block.kind === 'shelf' ? block.shelf.id : 'crates')}
 					{#if block.kind === 'crates'}
-						{@render crateTiles(loaded.crates ?? [])}
+						{@render crateTiles(moreCrates)}
 					{:else}
 						{@const shelf = block.shelf}
 						{@const copy = shelfCopy[shelf.id]}
-						{@const lead = shelf.id === 'featured-crate' ? leadCrateOf(shelf, loaded.crates ?? [], phase) : undefined}
-						{@const by = lead?.by && party.people.get(lead.by.singerId)?.firstName}
+						{@const isLead = shelf.id === 'featured-crate'}
+						{@const by = isLead && lead?.by && party.people.get(lead.by.singerId)?.firstName}
 						<Shelf
 							id={shelf.id}
 							title={copy?.title ?? shelf.title}
 							caption={by ? t.chips.tag.pickedBy(by) : (copy?.caption ?? shelf.caption)}
 							captionIcon={shelf.id === 'room-loves'
 								? Clap
-								: shelf.id === 'featured-crate'
+								: isLead
 									? lead && !lead.featured
 										? Host
 										: Star
 									: undefined}
 							songs={shelf.songs.map(songViewOf)}
-							seeAllHref={shelf.seeAll ? seeAll[shelf.id] : undefined}
+							seeAllHref={!shelf.seeAll ? undefined : isLead ? lead && `/crates/${lead.id}` : seeAll[shelf.id]}
 							layout="rail"
 						>
 							{#snippet card(song)}

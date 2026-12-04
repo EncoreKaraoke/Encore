@@ -2430,6 +2430,8 @@ ENC-DISC-105). The pure parts are `discover.ts`.
   build marks anything.
 - **Shelves render in the server's order**; the `crates` and `your-playlists` markers carry no songs and their rails
   come from the other two lists. A shelf's title and caption are its `shelf.<id>` copy.
+- **The lead crate** (`featured-crate`, matched to its crate by name) shows once: its See all opens `/crates/{id}`,
+  and "More crates" leaves it out, dropping the row when nothing is left (the default on a pending design answer).
 - **Add** is one `line.add` through the ops queue with a client-minted `turnId`: the tick at once, then a toast that
   names your place ("Added Valerie. You're 3rd, about 10 min."), the prep sentence, or "Added … to your songs", with
   Undo removing that turn. Tapping a song that's already yours says "Already in your songs" and sends nothing.
