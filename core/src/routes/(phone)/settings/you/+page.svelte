@@ -49,6 +49,8 @@
 			username: string | null;
 			/** Whether this login unlocks Server, shown only to the admin key's holder or to a login that already does. */
 			admin: boolean | null;
+			/** An admin session: only it gets the Processing stats door (D-16). */
+			host: boolean;
 			nights: NightsState;
 		};
 	}
@@ -636,9 +638,12 @@
 			<a class="door" href={resolve('/stats')}>
 				<Icon name="sparkle" /><span>Party stats</span><Icon name="chevron-right" />
 			</a>
-			<a class="door" href={resolve('/metrics')}>
-				<Icon name="clock" /><span>Processing stats</span><Icon name="chevron-right" />
-			</a>
+			<!-- shim: legacy-adapter. Guests get no metrics (D-16); the You switch PR drops the door. -->
+			{#if data.host}
+				<a class="door" href={resolve('/metrics')}>
+					<Icon name="clock" /><span>Processing stats</span><Icon name="chevron-right" />
+				</a>
+			{/if}
 		</div>
 	{/snippet}
 	{#if accountOpen && AccountSheet}

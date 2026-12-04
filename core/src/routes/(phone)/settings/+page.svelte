@@ -496,9 +496,12 @@
 			<a class="door" href={resolve('/stats')}>
 				<Icon name="sparkle" /><span>Party stats</span><Icon name="chevron-right" />
 			</a>
-			<a class="door" href={resolve('/metrics')}>
-				<Icon name="clock" /><span>Processing stats</span><Icon name="chevron-right" />
-			</a>
+			<!-- shim: legacy-adapter. Guests get no metrics (D-16); the room switch PR drops the door. -->
+			{#if data.host}
+				<a class="door" href={resolve('/metrics')}>
+					<Icon name="clock" /><span>Processing stats</span><Icon name="chevron-right" />
+				</a>
+			{/if}
 			<a class="door" href={resolve(SETTINGS_SCOPES.server.href)}>
 				<Icon name={data.host ? 'gear' : 'lock'} /><span>{SETTINGS_SCOPES.server.label}</span><Icon
 					name="chevron-right"

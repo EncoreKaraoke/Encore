@@ -10,8 +10,7 @@ export type Capability =
 	| 'settings:write-processing'
 	/** Change deployment-wide separator and process policy, and the join address. */
 	| 'settings:write-global'
-	/** Read /api/metrics in full (its CSV and the details a guest's view withholds), a song's history on /metrics/*
-	 *  and /api/audit/*, /api/admin/library/sizes, and /admin. */
+	/** Read a song's history on /metrics/* and /api/audit/*, /api/admin/library/sizes, and /admin. */
 	| 'operator:read'
 	/** Delete a song from the library entirely, or undo that within its window. */
 	| 'media:delete'

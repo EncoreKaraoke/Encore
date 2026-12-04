@@ -5,7 +5,7 @@
 import type { PageServerLoad } from './$types';
 import { getApp } from '$lib/server/app';
 import { settingsSinger } from '$lib/server/settings-gate';
-import { holdsHostKey } from '$lib/server/host-gate';
+import { holdsHostKey, isHost } from '$lib/server/host-gate';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { keepState, readDevice } from '$lib/server/people/keep';
 import { historyOwner, yourYear } from '$lib/server/nights/service';
@@ -33,6 +33,8 @@ export const load: PageServerLoad = (event) => {
 		username: login?.username ?? null,
 		// The admin switch: for the key holder, or a login that already unlocks Server (so it can be turned off).
 		admin: login && (login.admin || holdsHostKey(event.cookies)) ? login.admin : null,
+		// Processing stats are the admin's (D-16), so only an admin session gets that door.
+		host: isHost(event.cookies),
 		nights: {
 			recording: app.nights.isRecording([caller.me.id, caller.me.personId]),
 			// The same list GET /api/me/nights serves: sung songs only, newest first.

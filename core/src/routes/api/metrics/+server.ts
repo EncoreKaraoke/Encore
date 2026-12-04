@@ -1,10 +1,10 @@
-// GET /api/metrics — processing metrics: per-step durations, end-to-end, per-model cost. Any phone may read it; a
-// non-host's reading withholds the host's details, and the CSV is the host's (docs/SERVER.md#the-host-key).
+// GET /api/metrics — the old /metrics page's reading (per-step durations, end-to-end, per-model cost) and its CSV.
+// Admin only: guests get no metrics (D-16). A-23's switch deletes it for /api/admin/metrics, and ENC-API-091 moves the
+// CSV to /api/admin/metrics.csv.
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { can } from '$lib/server/capabilities';
-import { isHost } from '$lib/server/host-gate';
+import { requireAdmin } from '$lib/server/host-gate';
 import { clampDays, songDisplay } from '$lib/contract';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { hiddenFrom, secretMediaFor } from '$lib/server/realtime/surprise';
@@ -12,7 +12,6 @@ import {
 	attemptsCsv,
 	e2e,
 	failures,
-	forGuest,
 	isAnecdote,
 	perAsrModel,
 	perDevice,
@@ -36,10 +35,8 @@ function clampLimit(raw: string | null): number {
 }
 
 export const GET: RequestHandler = async ({ url, cookies }) => {
-	// Any phone may read this (#1586); only the host gets the export and the details `forGuest` withholds.
-	const host = can({ host: isHost(cookies) }, 'operator:read');
-	if (!host && url.searchParams.get('format') === 'csv')
-		return json({ error: 'only the host can open this' }, { status: 403 });
+	const refused = requireAdmin(cookies);
+	if (refused) return refused;
 	const app = getApp();
 	const limit = clampLimit(url.searchParams.get('limit'));
 	const windowDays = clampDays(url.searchParams.get('days'), { fallback: DEFAULT_WINDOW_DAYS, max: MAX_WINDOW_DAYS });
@@ -114,5 +111,5 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 			profile: w.profile ?? null
 		}))
 	};
-	return json(host ? { host, ...reading } : { host, ...forGuest(reading) });
+	return json({ host: true, ...reading });
 };

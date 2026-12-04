@@ -379,7 +379,7 @@ test('the hook gates an /api/admin/* ROUTE however its path is spelled', async (
 	}
 });
 
-test('/api/metrics answers a guest with the guest reading, and keeps its CSV for the host (#1586)', async () => {
+test('/api/metrics and its CSV are the admin’s: a guest gets no metrics (D-16)', async () => {
 	const app = installApp() as Record<string, unknown>;
 	app.workers = { list: () => [] };
 	const resolve = async () => new Response('route ran');
@@ -388,10 +388,8 @@ test('/api/metrics answers a guest with the guest reading, and keeps its CSV for
 	expect(await (await run(event('/api/metrics', 'GET', jar(), undefined, {}, '/api/metrics'))).text()).toBe(
 		'route ran'
 	);
-	const guest = await getMetrics(event('/api/metrics', 'GET', jar()));
-	expect(guest.status).toBe(200);
-	expect(((await guest.json()) as { host: boolean }).host).toBe(false);
-	expect((await getMetrics(event('/api/metrics?format=csv', 'GET', jar()))).status).toBe(403);
+	expect((await getMetrics(event('/api/metrics', 'GET', jar()))).status).toBe(401);
+	expect((await getMetrics(event('/api/metrics?format=csv', 'GET', jar()))).status).toBe(401);
 	const host = await unlock();
 	expect((await getMetrics(event('/api/metrics', 'GET', host))).status).toBe(200);
 	expect((await getMetrics(event('/api/metrics?format=csv', 'GET', host))).status).toBe(200);

@@ -1,0 +1,220 @@
+// ENC-API-090 (D-16, A-23): GET /api/admin/metrics and /api/admin/metrics/failures over a real attempt ledger.
+import { test, expect, afterEach } from 'bun:test';
+import { migratedDb } from '$lib/server/db/test-db';
+import { jobAttempts } from '$lib/server/db/schema';
+import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { AttemptLedger } from '$lib/server/jobs/attempts';
+import { SavedWorkers } from '$lib/server/jobs/saved-workers';
+import { GET as metricsGET } from '$routes/api/admin/metrics/+server';
+import { GET as failuresGET } from '$routes/api/admin/metrics/failures/+server';
+import { GET as oldMetricsGET } from '$routes/api/metrics/+server';
+import type { ApiOk, FailurePage, Metrics } from '$lib/contract';
+
+const APP_KEY = Symbol.for('encore.app');
+const KEY = 'correct-horse-battery-staple-metrics';
+const ORIGIN = 'http://192.168.1.20:3000';
+const T0 = 1_700_000_000_000;
+const MIN = 60_000;
+
+afterEach(() => {
+	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+});
+
+type Row = typeof jobAttempts.$inferInsert;
+let seq = 0;
+/** One sealed attempt, `ago` minutes before T0, that took `took` minutes of work on a `audioSec` song. */
+function row(over: Partial<Row> & Pick<Row, 'processingId' | 'jobType' | 'workerId'>, ago: number, took = 1): Row {
+	seq++;
+	const finishedAt = T0 - ago * MIN;
+	return {
+		id: `a${String(seq).padStart(3, '0')}`,
+		jobId: `j${seq}`,
+		mediaId: `m-${over.processingId}`,
+		attempt: 1,
+		enqueuedAt: finishedAt - took * MIN - MIN,
+		assignedAt: finishedAt - took * MIN - MIN / 2,
+		startedAt: finishedAt - took * MIN,
+		finishedAt,
+		outcome: 'ready',
+		audioSec: 200,
+		...over
+	};
+}
+
+function boot(rows: Row[]) {
+	const db = migratedDb();
+	if (rows.length) db.insert(jobAttempts).values(rows).run();
+	const hostKey = new HostKey(db, KEY);
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
+		db,
+		attempts: new AttemptLedger(db),
+		savedWorkers: new SavedWorkers(db),
+		mediaById: new Map(),
+		media: { byId: () => undefined, all: () => [] },
+		state: { entries: [] },
+		workers: { list: () => [] },
+		singers: { bySessionToken: () => undefined },
+		hostKey,
+		now: () => T0
+	};
+	return { get: (n: string) => (n === ADMIN_COOKIE ? hostKey.open(T0) : undefined), set() {} };
+}
+
+const guest = { get: () => undefined, set() {} };
+
+function call(handler: typeof metricsGET, cookies: unknown, path: string) {
+	const url = new URL(path, ORIGIN);
+	return handler({ url, cookies, request: new Request(url) } as never) as Promise<Response>;
+}
+async function data<T>(res: Response): Promise<T> {
+	expect(res.status).toBe(200);
+	return ((await res.json()) as ApiOk<T>).data;
+}
+
+/** p1 on the GPU box and p2 on the CPU box both reach ready; p3 fails out of memory on the CPU box. p2's align is
+ *  from before the aligner column. */
+const LEDGER = (): Row[] => [
+	row(
+		{ processingId: 'p1', jobType: 'stems', workerId: 'gpu1', device: 'cuda', engine: 'demucs', model: 'htdemucs' },
+		30,
+		1
+	),
+	row(
+		{
+			processingId: 'p1',
+			jobType: 'align',
+			workerId: 'gpu1',
+			device: 'cuda',
+			asrModel: 'small',
+			aligner: 'HUBERT_ASR_LARGE'
+		},
+		28
+	),
+	row(
+		{ processingId: 'p2', jobType: 'stems', workerId: 'cpu1', device: 'cpu', engine: 'demucs', model: 'htdemucs' },
+		20,
+		4
+	),
+	row({ processingId: 'p2', jobType: 'align', workerId: 'cpu1', device: 'cpu', asrModel: 'small', aligner: null }, 15),
+	row(
+		{
+			processingId: 'p3',
+			jobType: 'stems',
+			workerId: 'cpu1',
+			device: 'cpu',
+			model: 'htdemucs',
+			outcome: 'failed',
+			error: 'CUDA out of memory'
+		},
+		10
+	)
+];
+
+test('filtering by worker changes n and every breakdown to that worker’s rows', async () => {
+	const cookies = boot(LEDGER());
+	const all = await data<Metrics>(await call(metricsGET, cookies, '/api/admin/metrics?days=1'));
+	expect(all.n).toBe(5);
+	expect(all.byWorker.map((w) => w.workerId).sort()).toEqual(['cpu1', 'gpu1']);
+	expect(all.byModel).toMatchObject([{ model: 'htdemucs', label: 'HT-Demucs', runs: 2 }]);
+	expect(all.overview).toMatchObject({ okPct: 67, failedPct: 33 });
+	expect(all.failuresByCause).toEqual([{ cause: 'out-of-memory', count: 1, newestError: 'CUDA out of memory' }]);
+	expect(all.gpuVsCpu.gpu).toBeLessThan(all.gpuVsCpu.cpu);
+
+	const gpu = await data<Metrics>(await call(metricsGET, cookies, '/api/admin/metrics?days=1&worker=gpu1'));
+	expect(gpu.n).toBe(2);
+	expect(gpu.byWorker).toMatchObject([{ workerId: 'gpu1', device: 'gpu', jobs: 2, failed: 0 }]);
+	expect(gpu.byModel).toMatchObject([{ model: 'htdemucs', runs: 1, on: ['gpu1'] }]);
+	expect(gpu.byAsr).toMatchObject([{ model: 'small', aligner: 'HUBERT_ASR_LARGE', runs: 1 }]);
+	expect(gpu.overview).toMatchObject({ okPct: 100, failedPct: 0 });
+	expect(gpu.failuresByCause).toEqual([]);
+	expect(gpu.timeSplit.last8.map((s) => s.mediaId)).toEqual(['m-p1']);
+	expect(gpu.gpuVsCpu.cpu).toBe(0);
+
+	const cpu = await data<Metrics>(await call(metricsGET, cookies, '/api/admin/metrics?days=1&worker=cpu1'));
+	expect(cpu.n).toBe(3);
+	expect(cpu.byWorker).toMatchObject([{ workerId: 'cpu1', device: 'cpu', jobs: 3, failed: 1 }]);
+	expect(cpu.overview).toMatchObject({ okPct: 50, failedPct: 50 });
+	expect(cpu.failuresByCause).toHaveLength(1);
+	expect(cpu.timeSplit.last8.map((s) => s.mediaId)).toEqual(['m-p2']);
+});
+
+test('rows from before the aligner column read null ("Not recorded"); other steps carry no aligner', async () => {
+	const cookies = boot([
+		...LEDGER(),
+		row(
+			{
+				processingId: 'p4',
+				jobType: 'align',
+				workerId: 'cpu1',
+				asrModel: 'small',
+				aligner: null,
+				outcome: 'failed',
+				error: 'x'
+			},
+			5
+		)
+	]);
+	const m = await data<Metrics>(await call(metricsGET, cookies, '/api/admin/metrics?days=1&worker=cpu1'));
+	expect(m.byAsr).toMatchObject([{ model: 'small', aligner: null, runs: 1 }]);
+	const page = await data<FailurePage>(await call(failuresGET, cookies, '/api/admin/metrics/failures?days=1'));
+	const [align, stems] = page.items;
+	expect(align).toMatchObject({ kind: 'align', jobType: 'align', aligner: null, outcome: 'failed', reason: 'other' });
+	expect(stems).toMatchObject({ kind: 'stems', jobType: 'stems', reason: 'out-of-memory', device: 'cpu' });
+	expect(stems).not.toHaveProperty('aligner');
+	expect(page.next).toBeUndefined();
+});
+
+test('the trend has one row per local day in the range, with that day’s made, failed and median', async () => {
+	const cookies = boot(LEDGER());
+	const m = await data<Metrics>(await call(metricsGET, cookies, '/api/admin/metrics?days=3'));
+	expect(m.daily.length).toBeGreaterThanOrEqual(3);
+	expect(m.daily.reduce((s, d) => s + d.made, 0)).toBe(2);
+	expect(m.daily.reduce((s, d) => s + d.failed, 0)).toBe(1);
+	expect(m.daily.filter((d) => d.made === 0).every((d) => d.p50ReadySec === null)).toBe(true);
+	expect(m.tooFew).toBe(true);
+	expect(m.overview.madeWeek).toBe(2);
+});
+
+test('the failure list pages 50 at a time behind an opaque cursor', async () => {
+	const rows = Array.from({ length: 53 }, (_, i) =>
+		row(
+			{
+				processingId: `f${i}`,
+				jobType: 'stems',
+				workerId: 'cpu1',
+				outcome: i % 2 ? 'failed' : 'abandoned',
+				error: 'boom'
+			},
+			i + 1
+		)
+	);
+	const cookies = boot(rows);
+	const first = await data<FailurePage>(await call(failuresGET, cookies, '/api/admin/metrics/failures?days=1'));
+	expect(first.items).toHaveLength(50);
+	expect(first.items[0]).toMatchObject({ outcome: 'retried', mediaId: 'm-f0' });
+	const second = await data<FailurePage>(
+		await call(failuresGET, cookies, `/api/admin/metrics/failures?days=1&cursor=${first.next}`)
+	);
+	expect(second.items.map((r) => r.mediaId)).toEqual(['m-f50', 'm-f51', 'm-f52']);
+	expect(second.next).toBeUndefined();
+	expect((await call(failuresGET, cookies, '/api/admin/metrics/failures?cursor=nonsense')).status).toBe(400);
+});
+
+test('a bad filter is a 400', async () => {
+	const cookies = boot([]);
+	for (const q of ['jobType=video', 'from=2026-12-04', 'from=2026-12-05&to=2026-12-04', `worker=${'w'.repeat(129)}`])
+		expect((await call(metricsGET, cookies, `/api/admin/metrics?${q}`)).status, q).toBe(400);
+	const range = await data<Metrics>(
+		await call(metricsGET, cookies, '/api/admin/metrics?from=2026-12-01&to=2026-12-03')
+	);
+	expect(range.range).toEqual({ from: '2026-12-01', to: '2026-12-03' });
+	expect(range.daily.map((d) => d.date)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
+	expect(range).toMatchObject({ n: 0, tooFew: true, byWorker: [], failuresByCause: [] });
+});
+
+test('guests get no metrics at all', async () => {
+	boot(LEDGER());
+	expect((await call(metricsGET, guest, '/api/admin/metrics')).status).toBe(401);
+	expect((await call(failuresGET, guest, '/api/admin/metrics/failures')).status).toBe(401);
+	expect((await call(oldMetricsGET, guest, '/api/metrics')).status).toBe(401);
+});

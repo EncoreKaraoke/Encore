@@ -40,6 +40,7 @@ function installApp() {
 		people: new PeopleRepository(db),
 		nights: new NightLog(db),
 		mediaById: new Map([song('m1', 'Mayday'), song('m2', 'Fly Away'), song('m3', 'Gone')].map((m) => [m.id, m])),
+		hostKey: { isHost: () => false },
 		now: () => T0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

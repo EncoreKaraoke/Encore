@@ -3,7 +3,7 @@
 // only supported way to touch a row — calling `transition` directly leaves no trace here.
 // See docs/SERVER.md#the-attempt-ledger.
 
-import { and, asc, desc, eq, gte, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { jobAttempts } from '../db/schema';
 import { ulid, type AttemptOutcome, type Job, type JobAttempt } from '../../contract';
@@ -143,6 +143,31 @@ export class AttemptLedger {
 			.select()
 			.from(jobAttempts)
 			.where(and(isNotNull(jobAttempts.outcome), gte(jobAttempts.finishedAt, sinceMs)))
+			.orderBy(desc(jobAttempts.finishedAt))
+			.limit(limit)
+			.all();
+	}
+
+	/** Sealed attempts finished in `[fromMs, toMs)`, narrowed to one worker, one model (stems, speech or aligner) and
+	 *  one job type (D-16), newest first. */
+	finishedIn(
+		f: { fromMs: number; toMs: number; workerId?: string; model?: string; jobType?: JobAttempt['jobType'] },
+		limit = 20_000
+	): JobAttempt[] {
+		const m = f.model;
+		return this.#db
+			.select()
+			.from(jobAttempts)
+			.where(
+				and(
+					isNotNull(jobAttempts.outcome),
+					gte(jobAttempts.finishedAt, f.fromMs),
+					lt(jobAttempts.finishedAt, f.toMs),
+					f.workerId ? eq(jobAttempts.workerId, f.workerId) : undefined,
+					f.jobType ? eq(jobAttempts.jobType, f.jobType) : undefined,
+					m ? or(eq(jobAttempts.model, m), eq(jobAttempts.asrModel, m), eq(jobAttempts.aligner, m)) : undefined
+				)
+			)
 			.orderBy(desc(jobAttempts.finishedAt))
 			.limit(limit)
 			.all();

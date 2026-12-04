@@ -1,6 +1,6 @@
 // The admin HTTP shapes (03 D-46), split by surface. Types only. Each admin API item adds its own here.
 import type { PersonRef } from './roles';
-import type { JobType, Slot } from './state';
+import type { JobKind, JobType, Slot } from './state';
 import type { ModelOverrides, ModelProfile } from './core/model-profile';
 import type { WorkerCatalogue } from './core/events';
 
@@ -33,6 +33,99 @@ export interface WorkerSettings {
 	overrides: ModelOverrides;
 	does: Record<JobType, boolean>;
 	catalogue: WorkerCatalogue | null;
+}
+
+/** One job attempt as the admin reads it (D-46, A-23's failures, A-24's log). Times are ISO. `aligner` is null on an
+ *  align attempt from before the column (A-23 "Not recorded") and absent on any other step. */
+export interface AttemptRow {
+	id: string;
+	jobId: string;
+	processingId: string;
+	mediaId: string;
+	title: string;
+	jobType: JobType;
+	kind: JobKind;
+	attempt: number;
+	workerId: string | null;
+	workerName: string;
+	device: 'gpu' | 'cpu';
+	threads: number | null;
+	model?: string;
+	modelLabel?: string;
+	aligner?: string | null;
+	asrModel?: string | null;
+	syncMode?: 'word' | 'line' | null;
+	enqueuedAt: string;
+	assignedAt?: string;
+	startedAt?: string;
+	finishedAt?: string;
+	waitedSec: number | null;
+	tookSec: number | null;
+	outcome: 'ready' | 'failed' | 'retried';
+	error?: string;
+	reason?: 'out-of-memory' | 'hung' | 'worker-lost' | 'rate-limited' | 'removed' | 'silent' | 'other';
+	stages?: { name: string; ms: number }[];
+}
+
+/** Where one song's pick-to-ready went, in seconds: waiting (queue, gaps, failed tries), download, stems, lyrics. */
+export interface StageSplit {
+	waitSec: number;
+	downloadSec: number;
+	stemsSec: number;
+	lyricsSec: number;
+}
+
+/** One worker's rows in the filter (A-23 "By worker"): mean seconds per step, stems speed as a multiple of the song. */
+export interface WorkerStat {
+	workerId: string;
+	name: string;
+	device: 'gpu' | 'cpu';
+	jobs: number;
+	downloadSec: number | null;
+	stemsSec: number | null;
+	lyricsSec: number | null;
+	stemsSpeed: number | null;
+	failed: number;
+}
+
+/** One stems model, or one speech model and aligner (`byAsr`; `aligner` null = run before B5, "Not recorded"). */
+export interface ModelStat {
+	model: string;
+	label: string;
+	aligner?: string | null;
+	runs: number;
+	avgSec: number | null;
+	speed: number | null;
+	on: string[];
+}
+
+/** `GET /api/admin/metrics` (D-16, A-23). `n` counts the attempts in the filter; `tooFew` = under 10 songs made. */
+export interface Metrics {
+	range: { from: string; to: string };
+	n: number;
+	tooFew: boolean;
+	overview: {
+		madeToday: number;
+		madeWeek: number;
+		p50ReadySec: number;
+		p90ReadySec: number;
+		okPct: number;
+		failedPct: number;
+	};
+	timeSplit: { typical: StageSplit; last8: (StageSplit & { mediaId: string; title: string })[] };
+	byWorker: WorkerStat[];
+	byModel: ModelStat[];
+	byAsr: ModelStat[];
+	/** Mean stems speed (seconds of work per second of song) on GPU and on CPU workers; 0 when none ran there. */
+	gpuVsCpu: { gpu: number; cpu: number };
+	daily: { date: string; made: number; failed: number; p50ReadySec: number | null }[];
+	failuresByCause: { cause: string; count: number; newestError: string }[];
+}
+
+/** `GET /api/admin/metrics/failures`: failed and retried attempts, newest first, 50 a page. */
+export interface FailurePage {
+	items: AttemptRow[];
+	next?: string;
 }
 
 /** What a guest says is wrong with a song's lyrics (D-29). */

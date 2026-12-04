@@ -384,7 +384,7 @@ export interface Worker {
 	catalogue?: WorkerCatalogue;
 }
 
-// shortcut: AttemptRow (D-46) and the TV-extras catalogue (D-48) are typed by their own items.
+// shortcut: the TV-extras catalogue (D-48) is typed by its own item.
 export interface AdminSnapshot {
 	session: { until: string; via: 'key' | 'login'; name?: string };
 	box: { version: string; joinUrl: string; https: boolean; adminName: string };

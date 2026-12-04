@@ -25,5 +25,7 @@ export const DELETE: RequestHandler = async ({ cookies, params }) => {
 	if (!app.savedWorkers.get(id)) return apiFail(404, 'not_found');
 	if (app.workers.get(id)) return apiFail(409, 'stale');
 	app.savedWorkers.forget(id);
+	// Its held remakes go to whichever worker routing picks, rather than wait for a worker that is gone (D-15 B9).
+	if (app.jobs.unpinWorker(id) > 0) app.workerHub.dispatch();
 	return apiOk({});
 };

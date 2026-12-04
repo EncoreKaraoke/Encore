@@ -778,12 +778,10 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
 - **Route auth posture, per method.** `POST /api/join` is necessarily ungated, since it is how a session is
   acquired, and `POST /api/admin/session` is how the host's is. `GET` on `/api/library`, `/api/search`, `/api/stats`,
   `/api/thumb`, `/api/join/{code}` (rate-limited per address), `/api/settings` and `/api/admin/session` is ungated; `GET /api/audit/[mediaId]`
-  answers anyone with the song's catalog row and the host with its history. `GET /api/metrics` and the `/metrics`
-  page answer anyone (#1586), but a non-host's reading (`forGuest`) has no raw error text, no machine facts, worker
-  ids as "Machine N" and no song or job ids, and its CSV is the host's. ADMIN-ONLY (401 without a session, D-03):
-  every `/api/admin/*` route but the door, which since D-03 holds the accounts, library, lyrics-fix and global
-  settings writes, the model profile and its quality ceiling included (D-15, D-31). HOST-ONLY (403): `GET /api/metrics?format=csv`,
-  and the `/metrics/[mediaId]` and `/admin` pages; the song page offers the
+  answers anyone with the song's catalog row and the host with its history. ADMIN-ONLY (401 without a session,
+  D-03): every `/api/admin/*` route but the door, which since D-03 holds the accounts, library, lyrics-fix and global
+  settings writes, the model profile and its quality ceiling included (D-15, D-31), and `GET /api/metrics`, since
+  guests get no metrics (D-16). HOST-ONLY (403): the `/metrics/[mediaId]` and `/admin` pages; the song page offers the
   lyrics re-pick to the host alone. ROOM CONTROLS (D-02, [The room host](#the-room-host)): every field of
   `PUT /api/room/settings` (`settings`), `POST /api/screens` (`screens`), `POST /api/host/tonight` (`night`) and
   `POST|DELETE /api/people/:id/remove` (`people`) are any joined singer's, `401 not_joined` without a session in
@@ -2164,6 +2162,9 @@ handler), and a refusal is an `ApiError` carrying the old sentence in `detail.me
 | `POST /api/admin/library/{mediaId}/remake` | `{ what?, using? }`          | Make it again (PR 3, D-15 B9), answering `ApiOk<{ jobId, held }>`: `what: 'sound'` (the default, and `'auto'` for now) queues a `stems-remake`, `'lyrics'` an `align-remake`; 409 for lyrics on a song with no vocals stem. `using` is `'default'` (the profile's, on any worker), `'best'` (the highest-ranked stems model or aligner a connected worker reported, downloaded first), `{ workerId }` (only that saved worker takes it; 404 for one never seen) or `{ engine, model }` (that stems pair, sound only; 400 for one this server does not know). The pin is kept on the job (`jobs.pin_worker_id`, `pin_engine`, `pin_model`), so routing, the job's params and its quality ranking all read it, after a restart too. `held` is true when no connected worker can take it yet. A sound remake still waits for the song's turn; one already under way is returned as it is. |
 
 Rename, Keep, delete and remake act only on a ready song outside an Undo window (`librarySong`); anything else is 404.
+A remake pinned to a saved worker that is offline waits for it, off the unservable clock. Forgetting that worker
+(`DELETE /api/admin/workers/{id}`) sends its queued remakes to default routing (`JobRepository.unpinWorker`); a
+stems pair or aligner pin stays.
 
 - **New files in `library/` are found without a restart** (PR 5, `media/library-watch.ts`). Boot, the host's Look
   for new files and a folder watch all run one scan, one at a time: a scan asked for during one runs once more
@@ -2391,8 +2392,31 @@ is the history. The narrative is in `docs/ARCHITECTURE.md` §7; these are the in
   JSON columns left out. A cell starting with `=`, `+`, `-` or `@` gets a leading `'`, since error text comes
   from tools we don't control and a spreadsheet would run it as a formula. It shares the page's row
   backstop (`limit`, 2,000 by default), newest first. When the cap is hit, the file is named
-  `encore-attempts-<days>d-newest-<limit>.csv`. This export is the host's (proposal 30's host key); `/metrics`
-  itself is open to every phone, with the details above withheld from a guest (#1586).
+  `encore-attempts-<days>d-newest-<limit>.csv`. The page, its reading and the export are the admin's: guests get
+  no metrics (D-16), and the phone's Settings shows the Processing stats door to the admin only.
+
+### Processing metrics
+
+A-23's numbers (D-16), from the same rollups over a filtered set of attempts
+(`core/src/lib/server/jobs/admin-metrics.ts`). Both routes are admin only.
+
+- **The filter** (`admin-metrics-request.ts`): `from` and `to` as local `YYYY-MM-DD`, `to` inclusive, or `days`
+  (default 7, at most 180, the ledger's retention) back from now; `worker` (a worker id), `model` (a stems model,
+  speech model or aligner) and `jobType` (one of the six). It reads sealed attempts by `finishedAt` in SQL
+  (`AttemptLedger.finishedIn`). Anything else is a 400.
+- **`GET /api/admin/metrics`** answers `Metrics`. `n` is the attempts in the filter, so a worker filter changes it
+  and every breakdown. `tooFew` is fewer than 10 songs made, the averages' sample. The overview's p50 and p90 are
+  pick to ready over the songs that reached ready (`pickReachedReady`), leaving out one that began before the
+  window. `okPct` is those songs over every process with an attempt in the filter. `madeToday` (since local
+  midnight) and `madeWeek` ignore the filter. `timeSplit` is `readySongs`' split: the median song, and the newest
+  8 without a waiting surprise. `daily` has one row per local day in the range: songs made, attempts failed or
+  retried, and that day's median, null on a day nothing was made. `byAsr` groups by speech model and aligner; an
+  aligner of null is a row from before B5's column, which A-23 reads as "Not recorded".
+- **`GET /api/admin/metrics/failures`** answers `{ items: AttemptRow[]; next? }`: the filter's failed and retried
+  attempts, newest first, 50 a page, `next` an opaque cursor (an unknown one is a 400). An align row's `aligner` is
+  null when not recorded; other steps have none.
+- **Shortcut:** the old `/metrics` page still reads `GET /api/metrics`, now admin only, until A-23's switch deletes
+  both. Its CSV moves to `/api/admin/metrics.csv` with ENC-API-091, which also adds the queue and per-song log.
 
 ### The dead turn
 
