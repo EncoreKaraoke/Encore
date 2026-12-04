@@ -47,7 +47,9 @@ const config: KnipConfig = {
 		'src/lib/client/layout.svelte.ts',
 		'src/lib/party/types.ts',
 		// shortcut: the DS-20 icon set ships whole before any screen uses it; drop once the switch PRs import them.
-		'src/lib/components/enc/icons/**'
+		'src/lib/components/enc/icons/**',
+		// shortcut: only the gallery's `.devsvelte` layout mounts FontPreload; drop once a real new layout does.
+		'src/lib/design/FontPreload.svelte'
 	],
 	// Both are real and neither is ever imported: `shadcn-svelte` is the re-vendoring CLI, and
 	// `svelte-check` is invoked through `bun --bun`, which knip cannot see. `node:sqlite` is a Node built-in, not a
