@@ -85,6 +85,8 @@ test('output 3: tokens.ts carries breakpoints in px, durations in ms, cheer and 
 	expect(durations['toast-expired']).toBe(2500);
 	expect(durations['tv-max']).toBe(1500);
 	expect(durations['phone-max']).toBe(400);
+	expect(durations.shimmer).toBe(1400);
+	expect(durations.spin).toBe(800);
 	expect(coalesceMs).toBe(250);
 	expect(cheer['cooldown-taps']).toBe(5);
 	expect(singerSlots).toBe(10);

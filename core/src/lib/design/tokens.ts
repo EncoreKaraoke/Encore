@@ -15,6 +15,8 @@ export const durations = {
 	"flicker-tv": 1200,
 	"flicker": 1600,
 	"hum": 3200,
+	"shimmer": 1400,
+	"spin": 800,
 	"phase": 8000,
 	"done": 2000,
 	"toast": 5000,
