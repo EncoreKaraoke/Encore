@@ -143,12 +143,14 @@ function warnIfShared(dir: string, notes: string[]): void {
 
 const errno = (err: unknown) => (err as NodeJS.ErrnoException).code;
 
-// Fails open, as before #1196: an older image whose auth volume came up root-owned must still boot.
+// Core still boots, but with no token every role=worker upgrade is refused (DL-BLD-35).
 const unusable = (file: string, err: unknown): WorkerToken => ({
 	token: null,
 	note: `could not read or make the worker token at ${file} (${errno(err) ?? String(err)})`
 });
 
-export function workerTokenMatches(presented: string | null, expected: string): boolean {
+/** The role=worker gate. Fails closed: with no expected token, nothing matches. */
+export function workerTokenMatches(presented: string | null, expected: string | null): boolean {
+	if (!expected) return false;
 	return presented !== null && timingSafeEqual(digest(presented), digest(expected));
 }

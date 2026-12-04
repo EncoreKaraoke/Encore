@@ -869,7 +869,7 @@ exposure to the internet. What each attack gets:
 | A copy or a cookieless `role=tv` socket feeding the TV clock, or flooding `tv:ping` | Can't feed it: `tv:clock` is built only from the seat's telemetry ([The TV clock relay](#the-tv-clock-relay)). A ping is unthrottled but answered 1:1 to its sender only, with a 54 B pong. A socket's `hello` and `resync` together get at most one answer (a replay or a snapshot) a second ([The socket protocol](#the-socket-protocol)). |
 | A `/tv` socket lying in `tv:drift`, or opening screens to fill the room | A drift report sets one number on its own row of the host's Screens page, clamped, and moves nothing. A room takes [at most 4 cookieless screens](#screens), which can never hold the seat. Screens with a cookie are not capped (a cookie is free to mint, so a cap would only refuse the real TV); the room's TV always gets back in and takes its seat back from a stand-in (at the next song, if one is playing), and the host can remove any screen but the room's TV. Screen memory is bounded (64 closed screens, a day). |
 | A guest renaming, promoting, removing or relaying out screens | Renaming and relaying out are allowed since the settings split, as Party settings. Promoting one to the TV and removing one are refused (403, `screens:remove`); a cookieless caller or the TV gets nothing, and nothing on `/ws` does any of it. A `/tv?show=` only seeds the layout of its own screen, and only one with none yet; a value core does not know is dropped, never stored or echoed. |
-| A rogue worker | `role=worker` needs core's token (constant-time compare). See [The worker token](#the-worker-token) (#1196). Like `ENCORE_ADMIN_TOKEN`, a set `ENCORE_WORKER_TOKEN` under 24 characters stops core from starting. The Origin check passes the worker, which sends no Origin. The token rides in the `ws://` query, so it stops "connect to the port", not someone sniffing the Wi-Fi. |
+| A rogue worker | `role=worker` needs core's token (constant-time compare); with no usable token core refuses every worker. See [The worker token](#the-worker-token) (#1196). Like `ENCORE_ADMIN_TOKEN`, a set `ENCORE_WORKER_TOKEN` under 24 characters stops core from starting. The Origin check passes the worker, which sends no Origin. The token rides in the `ws://` query, so it stops "connect to the port", not someone sniffing the Wi-Fi. |
 
 **A lost key.** Restart core and open the new link; or set `ENCORE_ADMIN_TOKEN` and open
 `<address>/host#k=<that value>`. Existing host sessions survive a restart.
@@ -1520,9 +1520,9 @@ a guest phone on the Wi-Fi must not be able to open one. There is always a token
   written the file. Until then it gets `401` and retries.
 - **A worker on another machine** needs the value copied into its `ENCORE_WORKER_TOKEN`. Core logs the file's path
   at boot, never the token.
-- **Fails open, loudly.** If core can neither read nor write the file (say, an image older than this change on a
-  root-owned volume), it boots without a token, as before #1196, and logs the warning. An existing install
-  therefore keeps working after the upgrade: the first `up` creates `worker-auth`, and core fills it.
+- **Fails closed, loudly** (DL-BLD-35). If core can neither read nor write the file (say, a root-owned volume), it
+  still boots, logs one line naming the file and the error, and refuses every `role=worker` upgrade with `401`
+  until it restarts with a usable token. No path accepts a worker socket without one.
 - **The caveat.** The token rides in the `ws://` query, so it stops a device that merely reaches the port. It does
   not stop someone who can sniff the Wi-Fi.
 - `probe/p9-settings.spec.ts` dials with no token (401), a wrong one (401) and core's (opens), and checks core's log

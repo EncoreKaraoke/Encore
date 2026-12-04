@@ -45,6 +45,14 @@ test('only the exact token matches, whatever the lengths', () => {
 	expect(workerTokenMatches(null, 's3 cr&t=/')).toBe(false);
 });
 
+// DL-BLD-35: with no token core still boots, and the gate refuses every worker instead of opening.
+test('fails closed: with no expected token, no presented token matches', () => {
+	for (const presented of [null, '', 'null', 'undefined', 'x'.repeat(43)]) {
+		expect(workerTokenMatches(presented, null), String(presented)).toBe(false);
+		expect(workerTokenMatches(presented, ''), String(presented)).toBe(false);
+	}
+});
+
 const CORE = resolve(import.meta.dir, '../../../..');
 
 /** Runs `fn` with these env vars set, then puts back what was there. */
@@ -97,7 +105,7 @@ describe('resolveWorkerToken', () => {
 		expect(existsSync(file)).toBe(false);
 	});
 
-	test('an empty or short file is replaced whole, never left half-written; an unusable path fails open', () => {
+	test('an empty or short file is replaced whole, never left half-written; an unwritable path gives no token', () => {
 		const file = join(dir, 'worker-token');
 		for (const junk of ['', '   \n', 'short\n']) {
 			writeFileSync(file, junk);
@@ -107,9 +115,30 @@ describe('resolveWorkerToken', () => {
 			expect(got.note).toContain('replaced an unusable token');
 		}
 		expect(readdirSync(dir)).toEqual(['worker-token']); // no temp file left behind
-		const open = resolveWorkerToken(undefined, join(file, 'nested'), false); // its parent is a file
-		expect(open.token).toBeNull();
-		expect(open.note).toContain('could not read or make');
+		const none = resolveWorkerToken(undefined, join(file, 'nested'), false); // its parent is a file
+		expect(none.token).toBeNull();
+		expect(none.note).toContain('could not read or make');
+		expect(workerTokenMatches(null, none.token)).toBe(false);
+	});
+
+	test('an unreadable existing token file gives no token, is left as it was, and the gate refuses', () => {
+		const asDir = join(dir, 'worker-token'); // EISDIR: unreadable even as root
+		mkdirSync(asDir);
+		const got = resolveWorkerToken(undefined, asDir, false);
+		expect(got.token).toBeNull();
+		expect(got.note).toContain('could not read or make');
+		expect(got.note).toContain('EISDIR');
+		expect(statSync(asDir).isDirectory()).toBe(true);
+		if (process.getuid?.() === 0) return; // root reads a 0000 file
+		const locked = join(dir, 'locked-token');
+		writeFileSync(locked, `${'k'.repeat(43)}\n`);
+		chmodSync(locked, 0o000);
+		const denied = resolveWorkerToken(undefined, locked, false);
+		expect(denied.token).toBeNull();
+		expect(denied.note).toContain('EACCES');
+		chmodSync(locked, 0o600);
+		expect(readFileSync(locked, 'utf8')).toBe(`${'k'.repeat(43)}\n`); // never overwritten
+		expect(workerTokenMatches('k'.repeat(43), denied.token)).toBe(false);
 	});
 
 	test("the token's own auth/ dir and the file are set back to their modes; in a container, opened to 0640/0750", () =>
@@ -209,4 +238,8 @@ test('server.ts gates the upgrade through it, not a plain string compare', () =>
 	const server = readFileSync(join(CORE, 'server.ts'), 'utf8');
 	expect(server).toContain("!workerTokenMatches(url.searchParams.get('token'), WORKER_TOKEN)");
 	expect(server).not.toMatch(/get\('token'\)\s*!==/);
+	// The old fail-open branch let any socket through when WORKER_TOKEN was null.
+	expect(server).toContain("if (role === 'worker' && !workerTokenMatches(");
+	expect(server).not.toMatch(/role === 'worker' && WORKER_TOKEN &&/);
+	expect(server).not.toContain('UNAUTHENTICATED');
 });
