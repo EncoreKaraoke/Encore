@@ -834,6 +834,10 @@ export const en = {
 		adding: 'Adding…',
 		seeLine: 'See it in the line',
 		addAnyway: 'Add anyway',
+		// G-15's way in from the footer (app.js:657).
+		saveTo: 'Save to playlist',
+		saved: 'Saved',
+		savedAria: 'Saved to a playlist. Change',
 		cant: {
 			title: "This one can't be made tonight",
 			body: (kind: 'crate' | 'shelf') =>

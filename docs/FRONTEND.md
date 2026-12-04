@@ -2999,8 +2999,31 @@ cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename 
 - **Failures:** the sheet stays open with the name, and the toast is Couldn't save, or the rate-limit line. Offline,
   the footer waits with "Changes wait until you're back."
 - The draft of a new one is kept for the session.
+- **Song mode** (G-15's New playlist, `openPlaylistNameFor`): "Goes in first" and the song under the chips. Create
+  makes the list, puts the song in (`PUT …/items { op: 'add' }`), and goes back two entries to the song sheet, or one
+  to G-15 when a cold load opened it (`saveCold`), then toasts "Saved {title} to {name}".
 - shortcut: offline, Save name waits like Create rather than queueing (AR-23c's rename queue comes with the shared
-  own-edit queue); song mode (`/save/[mediaId]`) comes with G-15 (#2016); the tablet and wide layouts are phase 5.
+  own-edit queue); song mode's card has no art yet; the tablet and wide layouts are phase 5.
+
+### Add to playlist (G-15)
+
+`src/lib/client/playlists/SaveSheet.svelte` (ENC-PL-115), at the shallow `/save/[mediaId]`, mounted by the `(client)`
+layout when `page.state.sheet` is `save`. The song sheet's Save to playlist (or "Saved", once it's in a list, from
+D-36's `savedIn`) pushes it with `openSaveSheet`, so Back returns to the song sheet. A cold load of `/save/[mediaId]`
+renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes home.
+
+- **The sheet:** "Save to playlist" and "{title} · {artist}", then one `PlaylistTickRow` per list in `GET
+  /api/me/playlists?songId=` order. Each row is a pressed button named "{name}, {count}", in a group "Your playlists",
+  and `containsItemId` says whether it is ticked. With no lists: "No playlists yet". Then New playlist (G-14 in song
+  mode), the note, and Done.
+- **Ticks:** each one shows at once (`ticked` in `save.ts`, unit-tested), then goes as `PUT …/items` `add` or
+  `remove`. The answer settles the item id, and a failure puts the tick back with Couldn't save. `duplicate`
+  (already in it from another phone) reads the lists again. Each toasts with Undo: "Saved to {name}" (Undo removes the
+  new item) or "Removed from {name}" (Undo is `op: 'undo'`, back at its old place). A tap while that list's last one
+  is on its way is ignored.
+- shortcut: offline, the ticks and New playlist wait with their reason rather than queueing (AR-23c's queue comes with
+  the shared own-edit queue); G-21 Mine's ⋯ › Save to playlist and Save as the last-call primary come later; the
+  tablet and wide layouts are phase 5.
 
 ### You (G-29)
 
