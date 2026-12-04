@@ -147,14 +147,15 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 function meOf(sync: Sync, facts: RoomFacts): MeView {
 	const viewer = facts.viewer;
 	const singer = viewer ? sync.singers?.find((s) => s.id === viewer) : undefined;
-	return meViewOf(singer, facts.host ?? null, facts.now);
+	return meViewOf(singer, facts.host ?? null, facts.now, facts.handover);
 }
 
 /** One singer's `me`, as the snapshot and `POST /api/join` both hand it out. No singer is a TV or spectator's. */
 export function meViewOf(
 	singer: { id: string; displayName: string; slot: Slot } | undefined,
 	host: HostState | null,
-	now: number
+	now: number,
+	handover: RoomFacts['handover']
 ): MeView {
 	const room = { host };
 	// The same canRoom() the server decides with (D-02), so a locked control reads as locked before it is tried.
@@ -173,7 +174,7 @@ export function meViewOf(
 		hasLogin: false,
 		tonight: [],
 		// D-40: a reload rebuilds C-25's sheet from this (AR-04).
-		...(singer && facts.handover?.to === singer.id && facts.handover.mine && { hostInvite: facts.handover.mine })
+		...(singer && handover?.to === singer.id && handover.mine && { hostInvite: handover.mine })
 	};
 }
 
