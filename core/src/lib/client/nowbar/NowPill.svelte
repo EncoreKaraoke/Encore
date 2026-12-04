@@ -1,6 +1,8 @@
 <!-- C1 NowPill (02 C1, C-NOW-01, C-NOW-04, C-NOW-05): the phone/tablet mini-player. A handle and one open button
   (who's singing, your status) open the drawer; Clap or Get ready sits on the right; a thin progress line runs along
-  the bottom edge. What it says comes from pill() so the precedence is tested once. -->
+  the bottom edge. What it says comes from pill() so the precedence is tested once. Wide (ENC-WIDE-001) the same
+  element is the docked strip by CSS alone: no handle or hint, the progress line on top, and three zones, now · next
+  and time left · Clap and Line and controls (WIDE.md). -->
 <script lang="ts" module>
 	import type { MyStatus, NowView } from '$lib/party/types';
 
@@ -24,17 +26,21 @@
 		onready?: () => void;
 		/** D-26: one beat of the song on stage, ms, for the beat ring; absent keeps `motion.beat.default`. */
 		beatMs?: number | null;
+		/** The wide strip's middle zone (WIDE.md R2-06): the party's name (icon rail only), who's next, time left. */
+		party?: string;
+		nextName?: string;
 	}
 </script>
 
 <script lang="ts">
 	import { t } from '$lib/copy';
-	import { progressFraction } from '$lib/clock';
+	import { formatClock, progressFraction } from '$lib/clock';
 	import { Button } from '$lib/components/ui/button';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import Up from '$lib/components/enc/icons/Up.svelte';
+	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import SingerBubble from '$lib/components/enc/singer/SingerBubble.svelte';
 	import CheerButton from '$lib/client/cheer/CheerButton.svelte';
 	import { useCheerCooldown } from '$lib/client/cheer/useCheerCooldown.svelte';
@@ -55,7 +61,9 @@
 		onopen,
 		oncheer,
 		onready,
-		beatMs = null
+		beatMs = null,
+		party = '',
+		nextName = ''
 	}: NowPillProps = $props();
 
 	const n = t.nowbar;
@@ -64,6 +72,9 @@
 	// The beat ring is for the room, not the singer's own phone (C-NOW-04).
 	const beating = $derived(!!now && !paused && me.kind !== 'singing' && connection !== 'reconnecting');
 	const dot = $derived(newDot && me.kind !== 'singing');
+	// The strip's middle zone: who's next (not when it's you, the strip says so), and the song's time left.
+	const leftSec = $derived(now && room.started ? Math.max(0, now.durationSec - elapsedSec) : null);
+	const showNext = $derived(!!nextName && room.started && p.tone !== 'next');
 
 	const cooldown = useCheerCooldown();
 	let said = $state('');
@@ -119,12 +130,22 @@
 					>
 				</span>
 			</button>
+			<span class="mid">
+				{#if party}<span class="party">{party}</span>{/if}
+				{#if showNext}<span>{n.next('')}<b>{nextName}</b></span>{/if}
+				{#if leftSec !== null}<span class="num">{n.left(formatClock(leftSec))}</span>{/if}
+			</span>
 			{#if p.action === 'ready'}
 				<span class="ready"><Button variant="primary" size="tap" onclick={onready}><Mic />{n.getReady}</Button></span>
 			{:else if p.action === 'clap'}
 				<span class="clap"><CheerButton name={p.singer} resting={cooldown.resting} onclick={clap} /></span>
 				<p class="vh" role="status">{said}</p>
 			{/if}
+			<span class="side">
+				<Button variant="quiet" size="tap" onclick={() => onopen(p.opens)}>
+					<Queue aria-hidden="true" /><span>{n.lineAndControls}</span>
+				</Button>
+			</span>
 		</div>
 		{#if frac !== null}
 			<span class="prog" aria-hidden="true"><i style:--p={frac.toFixed(3)}></i></span>
@@ -389,5 +410,98 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 		color: var(--enc-color-accent-add);
+	}
+
+	/* The strip's middle zone and its Line and controls are wide-only. */
+	.mid,
+	.side {
+		display: none;
+	}
+	/* Wide: the docked strip along the bottom of the page column (WIDE.md decision 3). No handle, no pull-up, no hint;
+	   the progress line on its top edge; its zones held to the content column. Only in the (client) layout's dock, so a
+	   gallery's pills stay pills at any window width. */
+	@media (width >= 64em) {
+		:global([data-region='nowbar']) .nbpill {
+			padding: 0;
+		}
+		:global([data-region='nowbar']) .pill {
+			padding: var(--enc-space-sm) max(var(--enc-space-xl), (100% - var(--enc-size-content)) / 2);
+			border: 0;
+			border-top: var(--enc-border-hairline) solid var(--enc-color-border-strong);
+			border-radius: 0;
+			box-shadow: none;
+		}
+		/* You're next: a pink tube along the top edge, with Get ready. */
+		:global([data-region='nowbar']) .pill.next {
+			border: 0;
+			border-top: var(--enc-border-tube) solid var(--enc-color-accent-primary);
+			box-shadow: var(--enc-glow-sm);
+		}
+		:global([data-region='nowbar']) .pill.offline {
+			border-top-color: var(--enc-color-status-warn-fg);
+		}
+		:global([data-region='nowbar']) .handle,
+		:global([data-region='nowbar']) .hint {
+			display: none;
+		}
+		:global([data-region='nowbar']) .prog {
+			left: 0;
+			right: 0;
+			top: 0;
+			bottom: auto;
+			border-radius: 0;
+		}
+		:global([data-region='nowbar']) .mid {
+			display: flex;
+			flex: 0 1 auto;
+			flex-wrap: wrap;
+			justify-content: center;
+			align-items: center;
+			gap: 0 var(--enc-space-md);
+			min-width: 0;
+			font-size: var(--enc-font-size-phone-small);
+			color: var(--enc-color-text-secondary);
+		}
+		.mid > span {
+			white-space: nowrap;
+		}
+		.mid b {
+			color: var(--enc-color-text-primary);
+		}
+		.num {
+			font-variant-numeric: tabular-nums;
+		}
+		.party {
+			display: none;
+		}
+		:global([data-region='nowbar']) .side {
+			display: flex;
+			flex: none;
+		}
+	}
+	/* 64–80em: the icon rail has no brand, so the strip names the party. */
+	@media (width >= 64em) and (width < 80em) {
+		:global([data-region='nowbar']) .party {
+			display: inline;
+			font-weight: var(--enc-font-weight-semibold);
+			color: var(--enc-color-text-primary);
+		}
+		/* 130 % text: the progress line carries the time, and Line and controls is a 48 px icon (its name stays). */
+		:global(html[data-text='130']) .mid .num {
+			display: none;
+		}
+		:global(html[data-text='130']) .side :global(button) {
+			width: var(--enc-size-tap);
+			padding: 0;
+			border-radius: 50%;
+		}
+		:global(html[data-text='130']) .side :global(button span) {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
 	}
 </style>

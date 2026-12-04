@@ -1,5 +1,6 @@
-<!-- C1 NowBar (02 C1, C-NOW-02, C-NOW-03): the pill over the tab bar on phone and tablet; the wide strip and rail
-  come in phase 5 (ENC-WIDE-001). It publishes its height as --dock-h and hides while an on-screen keyboard is up. -->
+<!-- C1 NowBar (02 C1, C-NOW-02, C-NOW-03): the pill over the tab bar on phone and tablet; wide, the same two are the
+  docked strip and the rail (ENC-WIDE-001, by CSS in each). It publishes its height as --dock-h (the rail is fixed, so
+  it adds none) and hides while an on-screen keyboard is up; wide, only the strip hides and the rail stays. -->
 <script lang="ts">
 	import { layout } from '$lib/client/layout.svelte';
 	import TabBar, { type TabBarProps } from '$lib/client/nav/TabBar.svelte';
@@ -14,8 +15,10 @@
 		dock?: boolean;
 		/** Only fields inside this raise the keyboard; unset, any field on the page does. The gallery sets it. */
 		fieldsIn?: HTMLElement;
+		/** The party's name, for the rail's brand line. */
+		party?: string;
 	};
-	let { tab, pill, dock = true, fieldsIn }: Props = $props();
+	let { tab, pill, dock = true, fieldsIn, party = '' }: Props = $props();
 
 	let bar: HTMLDivElement | undefined = $state();
 	let focused = $state(false);
@@ -89,7 +92,7 @@
 	data-keyboard={keyboardUp || undefined}
 >
 	{#if pill}<NowPill {...pill} />{/if}
-	{#if tabs}<TabBar current={tab} />{/if}
+	{#if tabs}<TabBar current={tab} party={party} />{/if}
 </div>
 
 <style>
@@ -113,5 +116,19 @@
 			opacity var(--enc-motion-duration-tap) var(--enc-motion-easing-in),
 			transform var(--enc-motion-duration-tap) var(--enc-motion-easing-in),
 			visibility 0s linear var(--enc-motion-duration-tap);
+	}
+	/* Wide with touch: only the strip hides; the rail takes no height, so it stays (C-NOW-03). */
+	@media (width >= 64em) {
+		:global([data-region='nowbar']) .nb.kb {
+			position: static;
+			opacity: 1;
+			transform: none;
+			visibility: visible;
+			pointer-events: auto;
+			transition: none;
+		}
+		:global([data-region='nowbar']) .nb.kb > :global(.nbpill) {
+			display: none;
+		}
 	}
 </style>
