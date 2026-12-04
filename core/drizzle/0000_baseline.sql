@@ -312,4 +312,12 @@ CREATE TABLE `singers` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `singers_session_token_idx` ON `singers` (`session_token`);--> statement-breakpoint
 CREATE INDEX `singers_room_idx` ON `singers` (`room_id`);--> statement-breakpoint
-CREATE INDEX `singers_person_idx` ON `singers` (`person_id`);
+CREATE INDEX `singers_person_idx` ON `singers` (`person_id`);--> statement-breakpoint
+CREATE TABLE `workers` (
+	`id` text PRIMARY KEY NOT NULL,
+	`name` text NOT NULL,
+	`first_seen` integer NOT NULL,
+	`last_seen` integer NOT NULL,
+	`last_hello` text NOT NULL,
+	`settings` text DEFAULT '{}' NOT NULL
+);

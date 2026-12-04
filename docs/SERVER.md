@@ -2097,6 +2097,21 @@ and its `fetch` job dying 120 s later for want of a connected worker.
   only when the song is not already playable — a stalled `align` follow-up on a published song is left
   alone, because missing lyrics is not missing audio.
 
+### Saved workers
+
+Every worker that says hello gets a `workers` row (D-15 B1, `src/lib/server/jobs/saved-workers.ts`), so the admin
+still sees it offline after a restart. Routing still reads only the live registry.
+
+- The first hello names the worker after its id. Later hellos refresh `last_hello` and `last_seen` and keep the
+  name, and a socket close stamps `last_seen`.
+- `last_hello` keeps named fields only: capabilities, version, the shape-checked profile, and the host's
+  platform, architecture, cores, memory and accelerator. The OS hostname is never stored, and `machine.host` is
+  the platform string (DL-OWN-09).
+- `GET /api/admin/workers` lists every saved worker as `working`, `idle` or `offline`.
+  `PATCH /api/admin/workers/<id> {name}` renames it (1–24 characters, trimmed).
+  `DELETE /api/admin/workers/<id>` forgets it, and answers `409 stale` while the worker is online. All three are
+  admin only. Forget's Undo is D-46's.
+
 ### What the worker is told
 
 The boundary runs one way: **the core decides what a process produces; the worker decides how its own box

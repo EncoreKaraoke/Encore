@@ -384,11 +384,27 @@ export interface NeedsYouItem {
 	seen?: boolean;
 }
 
-// shortcut: Worker (D-15), AttemptRow (D-46) and the TV-extras catalogue (D-48) are typed by their own items.
+/** A saved worker (D-15 B1), online or not. */
+export interface Worker {
+	id: string;
+	name: string;
+	/** `host` is the platform string, never the OS hostname (DL-OWN-09). */
+	machine: { host: string; platform: string; cpus: number | null; memGb: number | null };
+	device: { kind: 'gpu' | 'cpu'; gpu?: string; gpuMemGb?: number };
+	status: 'working' | 'idle' | 'offline' | 'problem';
+	lastSeen: string;
+	now?: JobBrief;
+	does: Record<JobType, boolean>;
+	differs: number;
+	problem?: string;
+	version: string;
+}
+
+// shortcut: AttemptRow (D-46) and the TV-extras catalogue (D-48) are typed by their own items.
 export interface AdminSnapshot {
 	session: { until: string; via: 'key' | 'login'; name?: string };
 	box: { version: string; joinUrl: string; https: boolean; adminName: string };
-	workers: unknown[];
+	workers: Worker[];
 	blocked: JobType[];
 	queue: { running: JobBrief[]; waiting: WaitingJob[] };
 	needsYou: NeedsYouItem[];
