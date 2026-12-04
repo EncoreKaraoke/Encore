@@ -35,12 +35,16 @@ export interface Pair {
 
 /** Why a pair's app side can't be compared yet, or null once its new screen serves (QA-01: skipped, not failed).
  *  Only a missing route or an old screen skips: any other error response throws, so a broken new screen fails. */
-export async function appSkipReason(page: Page, url: string): Promise<string | null> {
+export async function appSkipReason(page: Page, url: string, screen?: string): Promise<string | null> {
 	const res = await page.goto(url);
-	if (res?.status() === 404) return `app route 404: ${url}`;
-	// S-02's pair asks for the failure (`state=error`), so its 500 is the screen under test.
-	const askedToFail = res?.status() === 500 && new URL(url).searchParams.get('state') === 'error';
-	if (res && !res.ok() && !askedToFail) throw new Error(`app route ${url} answered ${res.status()}`);
+	// A 404 is S-03's own screen; for any other pair it is a route not served yet, which may draw S-03 too.
+	if (res?.status() === 404 && screen !== 'S-03') return `app route 404: ${url}`;
+	// S-03's 404 and S-02's asked-for 500 (`state=error`) are the screen under test, so they go on to the new-screen
+	// check: until switch group 1 (#2000) a built box still draws the old page for them, and the pair skips.
+	const asked =
+		(res?.status() === 404 && screen === 'S-03') ||
+		(res?.status() === 500 && new URL(url).searchParams.get('state') === 'error');
+	if (res && !res.ok() && !asked) throw new Error(`app route ${url} answered ${res.status()}`);
 	if ((await page.locator('[data-ui="enc"]').count()) === 0) return `not the new screen yet: ${url}`;
 	return null;
 }
