@@ -156,6 +156,30 @@ describe("the room's screens on the phone socket (D-41)", () => {
 		back.ws.close();
 	});
 
+	// The #2532 review: a removed stand-in keeps the seat through the Undo window, so an Undo leaves it holding it, and
+	// it gives the seat up only once the window closes with it still removed.
+	test('a removed stand-in keeps the TV seat until the Undo window closes, and an Undo keeps it there', async () => {
+		const room = app.activeRoomId;
+		// With `screens` locked, a tap's claim makes a stand-in, not the room's TV (D-02, #1249).
+		app.rooms.takeHost(room, maya.id, app.now());
+		app.rooms.setHostLocks(room, ['screens']);
+		const seat = (c: Client) => c.frames.filter((f) => f.type === 'tv:seat').at(-1)?.mine;
+		const stand = await connect('tv=tvStand');
+		stand.ws.send(JSON.stringify({ type: 'tv:claim' }));
+		await until(() => seat(stand) === true);
+
+		expect(app.screens!.remove('tvStand', { singerId: maya.id })).toBe('ok');
+		expect(app.screens!.restore('tvStand')).toBe('ok');
+		await Bun.sleep(200);
+		expect(seat(stand), 'an Undo inside the window leaves the stand-in on the seat').toBe(true);
+
+		expect(app.screens!.remove('tvStand', { singerId: maya.id })).toBe('ok');
+		expect(seat(stand), 'still the seat during the window').toBe(true);
+		await until(() => seat(stand) === false);
+		stand.ws.close();
+		app.rooms.releaseHost(room);
+	});
+
 	test("a copy's drift reaches the phone only when its card changes", async () => {
 		const tv = await connect('tv=tvMain');
 		const copy = await connect('tv=tvDen');
