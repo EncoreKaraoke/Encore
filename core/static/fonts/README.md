@@ -23,3 +23,20 @@ fonttools subset <face>.ttf --flavor=woff2 --no-hinting --desubroutinize \
 The fallback overrides in `fonts.css` come from the hhea metrics of each face and its total advance over the
 strings in `src/lib/copy/en.ts`, against Liberation Sans (Arial's metric twin), Bold for the 600 and 700 faces. Rebuild both if a face changes. The three files must stay at
 90 KB or less in total (`tests/unit/design/fonts.test.ts`).
+
+**One modification.** After subsetting, Asap Condensed Bold's space and no-break space were widened from 137 to 210
+units per 1000 em. At 137, two-word sign text read as one word ("Server admin", "Ready tonight"). Every other glyph
+and table is unchanged. The font declares no Reserved Font Name (its copyright line and name table name none), so the
+modified file keeps the name "Asap Condensed", as the OFL allows. With fontTools:
+
+```py
+f = TTFont('asap-condensed-700.woff2')
+for cp in (0x20, 0xA0):
+    g = f.getBestCmap()[cp]
+    f['hmtx'][g] = (210, f['hmtx'][g][1])
+f.flavor = 'woff2'
+f.save('asap-condensed-700.woff2')
+```
+
+The wider space adds 2.96 % to the face's total advance over `en.ts`'s strings, so the sign fallback's `size-adjust`
+went from 74.06 % to 76.25 %, and its ascent and descent overrides were divided by the same factor.
