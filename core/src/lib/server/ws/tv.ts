@@ -11,6 +11,7 @@ import {
 } from '../../contract';
 import type { EncoreApp } from '../app';
 import { canRoom } from '../../contract/roles';
+import { hostNow } from '../rooms/room-gate';
 import type { HubDeps } from '../realtime/hub';
 import { handleTelemetry, onTvHello } from '../realtime/player';
 import { clockFrame, pongFrame, serverNow } from '../realtime/tv-clock';
@@ -205,7 +206,7 @@ export function createTvChannel(app: EncoreApp) {
 					// Naming the room's TV is the `screens` room control (D-02): open to anyone at a screen unless the room's
 					// host locked it, and then the tap makes a stand-in. A screen is no singer, so it is never the host.
 					if (ws.data.tvKey !== undefined) {
-						const host = app.rooms.host(ws.data.roomId!);
+						const host = hostNow(app, ws.data.roomId!);
 						const names = canRoom({ singerId: '' }, { host }, 'screens', app.now()) === 'yes';
 						announceSeat(tvSeats.claim(ws.data.roomId!, ws.data.tvKey, names));
 					}
