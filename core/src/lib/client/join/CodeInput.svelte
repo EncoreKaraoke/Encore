@@ -8,7 +8,8 @@
 		value: string;
 		invalid: boolean;
 		describedBy?: string;
-		placeholder: string;
+		/** The dim hint over empty boxes; none when the screen's own text already says it (G-02). */
+		placeholder?: string;
 		oncomplete: (code: string) => void;
 	}
 
@@ -51,7 +52,7 @@
 			</InputOTP.Group>
 		{/snippet}
 	</InputOTP.Root>
-	{#if !value}<span class="placeholder" aria-hidden="true">{placeholder}</span>{/if}
+	{#if placeholder && !value}<span class="placeholder" aria-hidden="true">{placeholder}</span>{/if}
 </div>
 
 <style>

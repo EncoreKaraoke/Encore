@@ -2542,6 +2542,9 @@ replaces the stand-in; the real join is still the old one at `/` until switch gr
   you're back"). Completing the code never submits; Enter does.
 - **The plate** is an alert linked to the boxes. Focus goes back into them, and the next edit clears it.
 - **Focus** starts in the boxes. Back shows only after an in-app navigation (`afterNavigate`'s `from`).
+- **Less text** (owner's rule): no visible "Room code" over the boxes, which the heading already says (it stays their
+  accessible name), and no "4 letters, 2 numbers" hint in them, which the intro already says. Pending EncoreUI's
+  answer; G-02 §3 and §8 still list both.
 - **Dev fixtures:** `?state=code-wrong` and `?state=code-expired` show the plates with no request, the expired one with
   empty boxes.
 - **Not yet:** the server still mints codes from a mixed alphabet (`contract/core/room-code.ts`), not D-19's 4
