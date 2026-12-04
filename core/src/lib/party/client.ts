@@ -1,0 +1,311 @@
+// The redesign's one socket per page (01 §5.1-§5.4, AR-18, AR-20, AR-25, AR-26): hello with epoch and rev, a
+// resync on a rev gap or a new epoch, backoff 0.5/1/2/4 s then 8 s ±20 % forever, and `hb` every 15 s while
+// visible. It is the only writer of the store's connection, rev and notices. The old UI keeps `$lib/ws/client`.
+import { TV_RESCREEN_CLOSE_CODE, type RoomSnapshot, type TvSnapshot } from '$lib/contract';
+import type { Connection, PartyStore } from './store.svelte';
+import type { Delta, PersonRef, RoomNotice, ServerFrame } from './types';
+
+export interface PartySocket {
+	send(data: string): void;
+	close(): void;
+	onopen: (() => void) | null;
+	onclose: ((ev?: { code?: number }) => void) | null;
+	onmessage: ((ev: { data: string }) => void) | null;
+	readyState?: number;
+}
+
+/** ST-003's coalescer as this client uses it: `push` each delta, batches come back through `apply`;
+ *  `clear` drops what is still queued, because a resync's snapshot replaces it (01 §4.4). */
+export interface Coalescer {
+	push(d: Delta): void;
+	clear(): void;
+}
+
+export interface PartyClientOptions {
+	role: 'phone' | 'tv';
+	store: PartyStore;
+	connect?: (url: string) => PartySocket;
+	/** Builds the coalescer around `apply`: ST-003's `(apply) => createCoalescer(250, apply)`. */
+	coalesce?: (apply: (batch: Delta[]) => void) => Coalescer;
+	onYouUp?: (turnId: string) => void;
+	onRemovedYou?: (by: PersonRef) => void;
+	/** Frames this client does not consume itself: ack, reject, error, and events other than notices. */
+	onFrame?: (frame: ServerFrame) => void;
+	/** TV channel: the page's screen id, sent as `screen=`; `fresh` mints a new one. The TV page passes
+	 *  `(fresh) => tvScreenId(undefined, fresh)` ($lib/party may not import $lib/tv). */
+	screenId?: (fresh: boolean) => string;
+	/** Bind visibility/online/offline listeners. No-op outside a browser. */
+	bindLifecycle?: boolean;
+	isVisible?: () => boolean;
+	isOnline?: () => boolean;
+	random?: () => number;
+	setTimeoutFn?: (fn: () => void, ms: number) => unknown;
+	clearTimeoutFn?: (id: unknown) => void;
+}
+
+/** AR-25: the delays between tries; the last repeats forever. Each is jittered by ±20 %. */
+export const BACKOFF_MS = [500, 1000, 2000, 4000, 8000];
+export const HEARTBEAT_MS = 15_000;
+/** The server answers every `hb`; silence this long after one means the socket is gone without a close. */
+export const LIVENESS_MS = 10_000;
+/** R23: a notice shows for 5 s. */
+export const NOTICE_MS = 5_000;
+
+// shortcut: until ST-003 (#2247) is wired in, batches apply as they arrive; pass `coalesce` to batch them.
+const passThrough = (apply: (batch: Delta[]) => void): Coalescer => ({ push: (d) => apply([d]), clear() {} });
+
+const hasDocument = () => typeof document !== 'undefined';
+
+export class PartyClient {
+	#o: Required<Omit<PartyClientOptions, 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'screenId'>> &
+		Pick<PartyClientOptions, 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'screenId'>;
+	#sock: PartySocket | null = null;
+	#epoch: string | null = null;
+	#rev = 0;
+	#resyncing = false;
+	#coalescer: Coalescer;
+	/** A snapshot body still in today's shape (until ENC-API-002): tracked for rev, not applied. */
+	#legacy = false;
+	#attempt = 0;
+	#closed = true;
+	#awaitingHb = false;
+	#timers = { retry: null as unknown, hb: null as unknown, live: null as unknown };
+	#bound = false;
+
+	constructor(o: PartyClientOptions) {
+		this.#o = {
+			connect: (url) => new WebSocket(url) as unknown as PartySocket,
+			bindLifecycle: true,
+			isVisible: () => !hasDocument() || document.visibilityState === 'visible',
+			isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+			random: Math.random,
+			// Wrapped: a bare `setTimeout` called as a method throws "Illegal invocation" in browsers.
+			setTimeoutFn: (fn, ms) => setTimeout(fn, ms),
+			clearTimeoutFn: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
+			...o,
+			// After the spread: an explicit `coalesce: undefined` must not undo the default.
+			coalesce: o.coalesce ?? passThrough
+		};
+		this.#coalescer = this.#o.coalesce((batch) => {
+			for (const d of batch) this.#applyOne(d);
+			this.#o.store.rev = this.#rev;
+		});
+	}
+
+	get url(): string {
+		const screen = this.#o.role === 'tv' ? this.#o.screenId?.(false) : '';
+		return `/ws?role=${this.#o.role}${screen ? `&screen=${encodeURIComponent(screen)}` : ''}`;
+	}
+
+	open(): void {
+		if (!this.#closed) return;
+		this.#closed = false;
+		this.#bind();
+		this.#dial();
+	}
+
+	close(): void {
+		this.#closed = true;
+		this.#unbind();
+		this.#clearTimers();
+		this.#discard();
+	}
+
+	/** AR-25a: drop any pending socket, reset the backoff and connect at once. S-01's Try again calls this. */
+	reconnectNow(): void {
+		if (this.#closed) return;
+		this.#attempt = 0;
+		this.#clearTimers();
+		this.#discard();
+		// Only a page's first dial is "connecting"; a redial reads as a reconnect.
+		if (this.#o.store.connection === 'online') this.#setConnection('reconnecting');
+		this.#dial();
+	}
+
+	send(frame: object): boolean {
+		const s = this.#sock;
+		if (!s || (s.readyState !== undefined && s.readyState !== 1)) return false;
+		try {
+			s.send(JSON.stringify(frame));
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	#applyOne(d: Delta): void {
+		if (d.type === 'turn.you-up') this.#o.onYouUp?.(d.turnId);
+		else if (d.type === 'room.removed-you') this.#o.onRemovedYou?.(d.by);
+		this.#o.store.applyDelta(d);
+	}
+
+	#dial(): void {
+		const sock = this.#o.connect(this.url);
+		this.#sock = sock;
+		sock.onopen = () => {
+			this.#attempt = 0;
+			this.#resyncing = false;
+			this.send(this.#epoch ? { t: 'hello', epoch: this.#epoch, rev: this.#rev } : { t: 'hello' });
+			this.#setConnection('online');
+			this.#beat();
+		};
+		sock.onmessage = (ev) => this.#onMessage(ev.data);
+		sock.onclose = (ev) => {
+			// DL-BLD-34: another device sent this screen id. Take a new one and redial at once, with no error shown.
+			if (this.#o.role === 'tv' && ev?.code === TV_RESCREEN_CLOSE_CODE && this.#o.screenId) {
+				this.#o.screenId(true);
+				this.#clearTimers();
+				this.#discard();
+				return this.#dial();
+			}
+			this.#dropped();
+		};
+	}
+
+	#onMessage(data: string): void {
+		this.#awaitingHb = false;
+		let f: ServerFrame;
+		try {
+			f = JSON.parse(data) as ServerFrame;
+		} catch {
+			return;
+		}
+		switch (f.t) {
+			case 'snapshot':
+				return this.#snapshot(f);
+			case 'delta':
+				return this.#delta(f);
+			case 'event':
+				if (f.e.kind === 'notice') return this.#notice(f.e.notice);
+				return this.#o.onFrame?.(f);
+			case 'hb':
+				return;
+			default:
+				return this.#o.onFrame?.(f);
+		}
+	}
+
+	#snapshot(f: Extract<ServerFrame, { t: 'snapshot' }>): void {
+		this.#epoch = f.epoch;
+		this.#rev = f.rev;
+		this.#resyncing = false;
+		// Deltas still queued were sent before this snapshot, which already holds them.
+		this.#coalescer.clear();
+		this.#legacy = 'legacy' in f.room;
+		if (!this.#legacy) {
+			if (this.#o.role === 'phone') this.#o.store.applySnapshot(f.room as RoomSnapshot);
+			// shortcut: the rest of TvSnapshot belongs to the TV screens' own store; this client keeps the extras only.
+			else this.#o.store.tvExtras = (f.room as TvSnapshot).extras ?? {};
+		}
+		this.#o.store.rev = f.rev;
+	}
+
+	#delta(f: Extract<ServerFrame, { t: 'delta' }>): void {
+		if (this.#resyncing || f.rev <= this.#rev) return;
+		// AR-20: a new epoch or a skipped rev means this state can't be patched forward.
+		if (f.epoch !== this.#epoch || f.from > this.#rev + 1) {
+			this.#resyncing = true;
+			this.#coalescer.clear();
+			this.send({ t: 'resync' });
+			return;
+		}
+		this.#rev = f.rev;
+		if (this.#legacy) return void (this.#o.store.rev = f.rev);
+		for (const d of f.d as Delta[]) this.#coalescer.push(d);
+	}
+
+	#notice(n: RoomNotice): void {
+		const store = this.#o.store;
+		store.notices = [n, ...store.notices];
+		// Every notice lives the same 5 s and the list is newest first, so the one expiring is always the last.
+		this.#o.setTimeoutFn(() => (store.notices = store.notices.slice(0, -1)), NOTICE_MS);
+	}
+
+	/** One heartbeat while the page is visible; the next is always scheduled. */
+	#beat(): void {
+		if (this.#o.isVisible() && this.send({ t: 'hb' })) {
+			this.#awaitingHb = true;
+			this.#arm('live', LIVENESS_MS, () => {
+				if (this.#awaitingHb) this.#dropped();
+			});
+		}
+		this.#arm('hb', HEARTBEAT_MS, () => this.#beat());
+	}
+
+	#dropped(): void {
+		this.#clearTimers();
+		this.#discard();
+		if (this.#closed) return;
+		this.#setConnection(this.#o.isOnline() ? 'reconnecting' : 'offline');
+		const base = BACKOFF_MS[Math.min(this.#attempt, BACKOFF_MS.length - 1)]!;
+		this.#attempt++;
+		this.#arm('retry', base * (0.8 + 0.4 * this.#o.random()), () => this.#dial());
+	}
+
+	#setConnection(next: Connection): void {
+		if (this.#o.store.connection !== next) this.#o.store.connection = next;
+	}
+
+	/** Handlers off first, so the old socket's own close can't run this client's drop logic. */
+	#discard(): void {
+		const s = this.#sock;
+		this.#sock = null;
+		if (!s) return;
+		s.onopen = s.onclose = s.onmessage = null;
+		try {
+			s.close();
+		} catch {
+			// already gone
+		}
+	}
+
+	#arm(which: 'retry' | 'hb' | 'live', ms: number, fn: () => void): void {
+		if (this.#timers[which] !== null) this.#o.clearTimeoutFn(this.#timers[which]);
+		this.#timers[which] = this.#o.setTimeoutFn(fn, ms);
+	}
+
+	#clearTimers(): void {
+		for (const k of ['retry', 'hb', 'live'] as const) {
+			if (this.#timers[k] !== null) this.#o.clearTimeoutFn(this.#timers[k]);
+			this.#timers[k] = null;
+		}
+		this.#awaitingHb = false;
+	}
+
+	#onOnline = () => this.reconnectNow();
+	#onOffline = () => {
+		if (this.#closed) return;
+		this.#dropped();
+		this.#setConnection('offline');
+	};
+	#onVisible = () => {
+		if (!this.#o.isVisible()) return;
+		if (this.#o.store.connection === 'online') this.#beat();
+		else this.reconnectNow();
+	};
+
+	#bind(): void {
+		if (!this.#o.bindLifecycle || this.#bound || !hasDocument() || typeof window === 'undefined') return;
+		document.addEventListener('visibilitychange', this.#onVisible);
+		window.addEventListener('online', this.#onOnline);
+		window.addEventListener('offline', this.#onOffline);
+		this.#bound = true;
+	}
+
+	#unbind(): void {
+		if (!this.#bound) return;
+		document.removeEventListener('visibilitychange', this.#onVisible);
+		window.removeEventListener('online', this.#onOnline);
+		window.removeEventListener('offline', this.#onOffline);
+		this.#bound = false;
+	}
+}
+
+let current: PartyClient | null = null;
+
+/** AR-18: one PartyClient per page. A second call returns the first, already open. */
+export function openParty(o: PartyClientOptions): PartyClient {
+	current ??= new PartyClient(o);
+	current.open();
+	return current;
+}

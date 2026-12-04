@@ -1,0 +1,397 @@
+import './svelte-module';
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import type { Delta, RoomSnapshot, ServerFrame } from '$lib/party/types';
+import type { PartySocket } from '$lib/party/client';
+import { TV_RESCREEN_CLOSE_CODE } from '$lib/contract';
+import { tvScreenId } from '$lib/tv/screen-id';
+import { at } from '$test';
+
+// ENC-ST-004 (AR-18, AR-20, AR-25, AR-26): PartyClient against a scripted socket and a manual clock.
+
+const { PartyStore } = await import('$lib/party/store.svelte');
+const { PartyClient, BACKOFF_MS, HEARTBEAT_MS, LIVENESS_MS, NOTICE_MS, openParty } = await import('$lib/party/client');
+
+const snap = (m: string): RoomSnapshot =>
+	JSON.parse(readFileSync(at(`tests/fixtures/party/${m}.json`), 'utf8')).snapshot;
+
+class FakeSocket implements PartySocket {
+	sent: unknown[] = [];
+	closed = false;
+	readyState = 0;
+	onopen: (() => void) | null = null;
+	onclose: ((ev?: { code?: number }) => void) | null = null;
+	onmessage: ((ev: { data: string }) => void) | null = null;
+	constructor(readonly url: string) {}
+	send(data: string) {
+		this.sent.push(JSON.parse(data));
+	}
+	close() {
+		this.closed = true;
+	}
+	open() {
+		this.readyState = 1;
+		this.onopen?.();
+	}
+	frame(f: ServerFrame) {
+		this.onmessage?.({ data: JSON.stringify(f) });
+	}
+	drop(code?: number) {
+		this.readyState = 3;
+		this.onclose?.({ code });
+	}
+}
+
+/** A clock that only moves when the test says so. */
+function clock() {
+	let now = 0;
+	let seq = 0;
+	const timers = new Map<number, { at: number; fn: () => void }>();
+	return {
+		set: (fn: () => void, ms: number) => (timers.set(++seq, { at: now + ms, fn }), seq),
+		clear: (id: unknown) => void timers.delete(id as number),
+		advance(ms: number) {
+			const until = now + ms;
+			for (;;) {
+				const next = [...timers.entries()].filter(([, t]) => t.at <= until).sort((a, b) => a[1].at - b[1].at)[0];
+				if (!next) break;
+				timers.delete(next[0]);
+				now = next[1].at;
+				next[1].fn();
+			}
+			now = until;
+		},
+		/** The delay of the one pending timer due soonest. */
+		nextIn: () => Math.min(...[...timers.values()].map((t) => t.at - now))
+	};
+}
+
+function setup(
+	o: { online?: () => boolean; coalesce?: ConstructorParameters<typeof PartyClient>[0]['coalesce'] } = {}
+) {
+	const store = new PartyStore();
+	const sockets: FakeSocket[] = [];
+	const c = clock();
+	const youUp: string[] = [];
+	const removed: unknown[] = [];
+	const client = new PartyClient({
+		role: 'phone',
+		store,
+		connect: (url) => {
+			const s = new FakeSocket(url);
+			sockets.push(s);
+			return s;
+		},
+		coalesce: o.coalesce,
+		onYouUp: (id) => youUp.push(id),
+		onRemovedYou: (by) => removed.push(by),
+		bindLifecycle: false,
+		isVisible: () => true,
+		isOnline: o.online ?? (() => true),
+		random: () => 0.5, // no jitter: 0.8 + 0.4 * 0.5 = 1
+		setTimeoutFn: c.set,
+		clearTimeoutFn: c.clear
+	});
+	const last = () => sockets.at(-1)!;
+	return { store, sockets, c, client, youUp, removed, last };
+}
+
+const S = snap('arrive');
+const EPOCH = 'e1';
+const delta = (from: number, rev: number, d: Delta[], epoch = EPOCH): ServerFrame => ({
+	t: 'delta',
+	epoch,
+	from,
+	rev,
+	d
+});
+const playback = (now: RoomSnapshot['now']): Delta => ({ type: 'playback', now });
+
+test('AR-18/AR-20: a relative /ws URL for the page channel, a bare hello first, then the snapshot is applied', () => {
+	const { client, last, store } = setup();
+	client.open();
+	expect(last().url).toBe('/ws?role=phone');
+	expect(store.connection).toBe('connecting');
+	last().open();
+	expect(last().sent[0]).toEqual({ t: 'hello' });
+	expect(store.connection).toBe('online');
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 7, room: S });
+	expect(store.rev).toBe(7);
+	expect(store.lineOrder).toEqual(S.turns.map((t) => t.id));
+});
+
+test('AR-20: a skipped rev triggers one resync, and the next snapshot replaces the state', () => {
+	const { client, last, store } = setup();
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 7, room: S });
+	last().frame(delta(8, 8, [{ type: 'tv.status', status: 'reconnecting' }]));
+	expect(store.tv).toBe('reconnecting');
+	// rev 9 never came: 10 cannot be applied on top of 8.
+	last().frame(delta(10, 10, [{ type: 'tv.status', status: 'ok' }]));
+	last().frame(delta(11, 11, [{ type: 'tv.status', status: 'ok' }]));
+	expect(last().sent.filter((f) => (f as { t: string }).t === 'resync')).toEqual([{ t: 'resync' }]);
+	expect(store.tv).toBe('reconnecting');
+	expect(store.rev).toBe(8);
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 11, room: S });
+	expect(store.rev).toBe(11);
+	expect(store.tv).toBe(S.tv.status);
+	// Patching forward works again after the snapshot.
+	last().frame(delta(12, 12, [{ type: 'tv.status', status: 'none' }]));
+	expect(store.tv).toBe('none');
+});
+
+test('AR-20: a new epoch is a resync too, and a repeated or older delta is ignored', () => {
+	const { client, last, store } = setup();
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 3, room: S });
+	last().frame(delta(3, 3, [{ type: 'tv.status', status: 'none' }]));
+	expect(store.tv).toBe(S.tv.status);
+	last().frame(delta(4, 4, [{ type: 'tv.status', status: 'none' }], 'e2'));
+	expect(last().sent.at(-1)).toEqual({ t: 'resync' });
+	expect(store.tv).toBe(S.tv.status);
+});
+
+test('AR-25: offline then online reconnects within the backoff, says hello with epoch and rev, and applies the missed deltas', () => {
+	let online = true;
+	const { client, last, store, c, sockets } = setup({ online: () => online });
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 5, room: S });
+	online = false;
+	last().drop();
+	expect(store.connection).toBe('offline');
+	// 0.5 s, then 1 s, 2 s, 4 s, then 8 s forever.
+	const seen: number[] = [];
+	for (let i = 0; i < 6; i++) {
+		seen.push(c.nextIn());
+		c.advance(c.nextIn());
+		last().drop();
+	}
+	expect(seen).toEqual([...BACKOFF_MS, 8000]);
+	online = true;
+	c.advance(c.nextIn());
+	const back = last();
+	back.open();
+	expect(back.sent[0]).toEqual({ t: 'hello', epoch: EPOCH, rev: 5 });
+	expect(store.connection).toBe('online');
+	// The server replays what was missed.
+	back.frame(delta(6, 7, [{ type: 'tv.status', status: 'none' }, playback(null)]));
+	expect(store.rev).toBe(7);
+	expect(store.tv).toBe('none');
+	expect(store.now).toBeNull();
+	expect(sockets.length).toBe(8);
+});
+
+test('AR-25: the jitter is ±20 % around each step', () => {
+	for (const [r, want] of [
+		[0, 400],
+		[1, 600]
+	] as const) {
+		const store = new PartyStore();
+		const c = clock();
+		const socks: FakeSocket[] = [];
+		const client = new PartyClient({
+			role: 'phone',
+			store,
+			connect: (u) => (socks.push(new FakeSocket(u)), socks.at(-1)!),
+			bindLifecycle: false,
+			random: () => r,
+			setTimeoutFn: c.set,
+			clearTimeoutFn: c.clear
+		});
+		client.open();
+		socks.at(-1)!.drop();
+		expect(c.nextIn()).toBeCloseTo(want, 6);
+	}
+});
+
+test('AR-25a: reconnectNow drops the pending try, resets the backoff and dials at once', () => {
+	const { client, last, c, sockets, store } = setup();
+	client.open();
+	last().drop();
+	c.advance(c.nextIn());
+	last().drop();
+	c.advance(c.nextIn());
+	last().drop();
+	expect(c.nextIn()).toBe(2000);
+	const before = sockets.length;
+	client.reconnectNow();
+	expect(sockets.length).toBe(before + 1);
+	last().drop();
+	expect(c.nextIn()).toBe(500);
+	expect(store.connection).toBe('reconnecting');
+});
+
+test('AR-26: hb every 15 s while visible; an unanswered hb drops the socket into a reconnect', () => {
+	const { client, last, c, store } = setup();
+	client.open();
+	last().open();
+	const hbs = () => last().sent.filter((f) => (f as { t: string }).t === 'hb').length;
+	expect(hbs()).toBe(1);
+	last().frame({ t: 'hb' });
+	c.advance(HEARTBEAT_MS);
+	expect(hbs()).toBe(2);
+	c.advance(LIVENESS_MS);
+	expect(store.connection).toBe('reconnecting');
+});
+
+test('the connection state drives connection: online, reconnecting and offline', () => {
+	let online = true;
+	const { client, last, store, c } = setup({ online: () => online });
+	const states: string[] = [store.connection];
+	const note = () => states.at(-1) !== store.connection && states.push(store.connection);
+	client.open();
+	last().open();
+	note();
+	last().drop();
+	note();
+	online = false;
+	c.advance(c.nextIn());
+	last().drop();
+	note();
+	online = true;
+	c.advance(c.nextIn());
+	last().open();
+	note();
+	expect(states).toEqual(['connecting', 'online', 'reconnecting', 'offline', 'online']);
+});
+
+test('turn.you-up and room.removed-you are routed to the screens, and a notice stays 5 s', () => {
+	const { client, last, youUp, removed, store, c } = setup();
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
+	last().frame(
+		delta(2, 3, [
+			{ type: 'turn.you-up', turnId: 't-9' },
+			{ type: 'room.removed-you', by: { singerId: 's-1' } }
+		])
+	);
+	expect(youUp).toEqual(['t-9']);
+	expect(removed).toEqual([{ singerId: 's-1' }]);
+	const notice = { key: 'notice.skip', by: { singerId: 's-1' }, at: '2026-12-03T20:00:00Z' } as const;
+	last().frame({ t: 'event', e: { kind: 'notice', notice } });
+	expect(store.notices).toEqual([notice]);
+	c.advance(2000);
+	const second = { ...notice, key: 'notice.play' } as const;
+	last().frame({ t: 'event', e: { kind: 'notice', notice: second } });
+	expect(store.notices).toEqual([second, notice]);
+	c.advance(NOTICE_MS - 2000);
+	expect(store.notices).toEqual([second]);
+	c.advance(2000);
+	expect(store.notices).toEqual([]);
+});
+
+/** A coalescer with ST-003's shape that holds every delta until the test flushes it. */
+function holdingCoalescer() {
+	const queue: Delta[] = [];
+	let apply: (b: Delta[]) => void = () => {};
+	return {
+		coalesce: (a: (b: Delta[]) => void) => {
+			apply = a;
+			return { push: (d: Delta) => void queue.push(d), clear: () => void queue.splice(0) };
+		},
+		flush: () => apply(queue.splice(0))
+	};
+}
+
+test('01 §4.4: on a gap, deltas queued under the old rev are cleared and never land on the new snapshot', () => {
+	const h = holdingCoalescer();
+	const { client, last, store } = setup({ coalesce: h.coalesce });
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
+	last().frame(delta(2, 2, [{ type: 'tv.status', status: 'none' }]));
+	last().frame(delta(4, 4, [{ type: 'tv.status', status: 'none' }]));
+	expect(last().sent.at(-1)).toEqual({ t: 'resync' });
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 5, room: S });
+	h.flush();
+	expect(store.tv).toBe(S.tv.status);
+	expect(store.rev).toBe(5);
+});
+
+test('a delta queued when a snapshot lands is dropped, and the ones after it still apply', () => {
+	const h = holdingCoalescer();
+	const { client, last, store } = setup({ coalesce: h.coalesce });
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
+	last().frame(delta(2, 2, [{ type: 'tv.status', status: 'none' }]));
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 5, room: S });
+	last().frame(delta(6, 6, [{ type: 'tv.status', status: 'reconnecting' }]));
+	h.flush();
+	expect(store.tv).toBe('reconnecting');
+	expect(store.rev).toBe(6);
+});
+
+test('a snapshot still in the old shape is tracked for rev but not applied (until ENC-API-002)', () => {
+	const { client, last, store } = setup();
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 4, room: { legacy: [] } });
+	last().frame({ t: 'delta', epoch: EPOCH, from: 5, rev: 5, d: [] });
+	expect(store.rev).toBe(5);
+	expect(store.room).toBeNull();
+	expect(last().sent.some((f) => (f as { t: string }).t === 'resync')).toBe(false);
+});
+
+test('DL-BLD-34: the TV channel takes a fresh screen id on close 4004 and redials at once, never with the old id or an error', () => {
+	const kept = new Map<string, string>();
+	const storage = {
+		getItem: (k: string) => kept.get(k) ?? null,
+		setItem: (k: string, v: string) => void kept.set(k, v)
+	} as unknown as Storage;
+	const store = new PartyStore();
+	const c = clock();
+	const sockets: FakeSocket[] = [];
+	const client = new PartyClient({
+		role: 'tv',
+		store,
+		connect: (u) => (sockets.push(new FakeSocket(u)), sockets.at(-1)!),
+		screenId: (fresh) => tvScreenId(storage, fresh),
+		bindLifecycle: false,
+		isVisible: () => true,
+		setTimeoutFn: c.set,
+		clearTimeoutFn: c.clear
+	});
+	client.open();
+	const first = new URL(sockets[0]!.url, 'http://box').searchParams.get('screen');
+	expect(first).toMatch(/^[A-Za-z0-9_-]{22}$/);
+	sockets[0]!.open();
+	sockets[0]!.drop(TV_RESCREEN_CLOSE_CODE);
+	// Redialled at once, not after a backoff, and the page never left "online".
+	expect(sockets).toHaveLength(2);
+	const second = new URL(sockets[1]!.url, 'http://box').searchParams.get('screen');
+	expect(second).toMatch(/^[A-Za-z0-9_-]{22}$/);
+	expect(second).not.toBe(first);
+	expect(store.connection).toBe('online');
+	// Any other close is a normal drop, and keeps the new id.
+	sockets[1]!.open();
+	sockets[1]!.drop(1006);
+	expect(store.connection).toBe('reconnecting');
+	c.advance(c.nextIn());
+	expect(new URL(sockets[2]!.url, 'http://box').searchParams.get('screen')).toBe(second);
+	client.close();
+});
+
+test('AR-18: one PartyClient per page: a second openParty returns the first and opens no second socket', () => {
+	const sockets: FakeSocket[] = [];
+	const c = clock();
+	const o = {
+		role: 'phone' as const,
+		store: new PartyStore(),
+		connect: (u: string) => (sockets.push(new FakeSocket(u)), sockets.at(-1)!),
+		bindLifecycle: false,
+		setTimeoutFn: c.set,
+		clearTimeoutFn: c.clear
+	};
+	// The singleton is module state, so a repeated run of this file may already hold one: count from here.
+	const a = openParty(o);
+	const opened = sockets.length;
+	const b = openParty({ ...o, store: new PartyStore() });
+	expect(b).toBe(a);
+	expect(sockets.length).toBe(opened);
+	a.close();
+});
