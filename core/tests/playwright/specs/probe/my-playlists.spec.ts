@@ -121,6 +121,63 @@ test.describe('previewed', () => {
 		expect(await page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).not.toContain("Sam's songs");
 	});
 
+	test('G-12 §7: before the phone knows who it is (no snapshot yet), offline, the lists saved on it still show', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Flo');
+		await make(page, 'Road trip');
+		await page.goto('/playlists');
+		await expect(page.locator(`${LIST} a`)).toHaveCount(1);
+		await expect.poll(() => page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toContain('Road trip');
+		// Next load, as a cold load offline: the browser says offline, the socket never answers (so no snapshot names
+		// `me`), and the read fails.
+		await page.routeWebSocket(/\/ws/, () => {});
+		await page.route(/\/api\/me\/playlists(\?|$)/, (r) => r.abort());
+		await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => false }));
+		await page.reload();
+		await expect(page.locator(`${LIST} a`)).toHaveAccessibleName('Road trip, 0 songs');
+		await expect(page.getByText("Your playlists didn't load")).toHaveCount(0);
+	});
+
+	test("G-12 §7 (#2645 review): Jo leaves, Kit joins on the same phone; before Kit's first snapshot, offline, none of Jo's lists show", async ({
+		world
+	}) => {
+		const page = await world.openPhone('Jo');
+		await make(page, 'Jo secret');
+		await page.goto('/playlists');
+		await expect(page.locator(`${LIST} a`)).toHaveCount(1);
+		await expect.poll(() => page.evaluate(() => localStorage.getItem('enc.playlist.owner.v1'))).not.toBeNull();
+		await expect.poll(() => page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toContain('Jo secret');
+		expect((await page.request.post('/api/room/leave')).ok()).toBe(true);
+		await page.context().clearCookies();
+		// Kit joins on the same page; the join itself forgets Jo's copies and who the phone was.
+		await world.joinAs(page, 'Kit');
+		expect(await page.evaluate(() => localStorage.getItem('enc.playlist.owner.v1'))).toBeNull();
+		expect(await page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toBeNull();
+		// Then a cold load offline before any snapshot: the socket held, the read failing, the browser offline.
+		await page.routeWebSocket(/\/ws/, () => {});
+		await page.route(/\/api\/me\/playlists(\?|$)/, (r) => r.abort());
+		await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => false }));
+		await page.goto('/playlists');
+		await expect(page.getByText("Your playlists didn't load")).toBeVisible();
+		await expect(page.getByText('Jo secret')).toHaveCount(0);
+	});
+
+	test('G-12 §7 (#2645 review): online, before the first snapshot, the last owner is not guessed at', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Gwen');
+		await make(page, 'Road trip');
+		await page.goto('/playlists');
+		await expect.poll(() => page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toContain('Road trip');
+		// Online, the socket never answers and the read fails: the phone doesn't know who it is, so it shows nothing saved.
+		await page.routeWebSocket(/\/ws/, () => {});
+		await page.route(/\/api\/me\/playlists(\?|$)/, (r) => r.abort());
+		await page.reload();
+		await expect(page.getByText("Your playlists didn't load")).toBeVisible();
+		await expect(page.locator(`${LIST} a`)).toHaveCount(0);
+	});
+
 	test('G-12 §7: the lists are read again when the page shows again', async ({ world }) => {
 		const page = await world.openPhone('Eve');
 		await page.goto('/playlists');

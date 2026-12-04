@@ -284,6 +284,31 @@ test.describe('previewed', () => {
 		expect(await page.evaluate((k) => localStorage.getItem(k), `enc.playlist.v1.${id}`)).toBeNull();
 	});
 
+	test('G-13 §7: before the phone knows who it is (no snapshot yet), the list shows and a removal waits on the phone', async ({
+		world
+	}) => {
+		const { page, id, titles } = await roadTrip(world, 'Gil');
+		await expect
+			.poll(() => page.evaluate((k) => localStorage.getItem(k), `enc.playlist.v1.${id}`))
+			.toContain('Road trip');
+		// Next load: the socket never answers, so no snapshot names `me`; then the phone goes offline.
+		await page.routeWebSocket(/\/ws/, () => {});
+		await page.reload();
+		await expect(page.locator(ROWS)).toHaveCount(4);
+		await page.context().setOffline(true);
+		await expect(page.getByRole('button', { name: 'Add all' })).toBeDisabled({ timeout: 6_000 });
+		const puts: string[] = [];
+		page.on('request', (r) => {
+			if (r.method() === 'PUT' && r.url().includes('/items')) puts.push(r.url());
+		});
+		await page.getByRole('button', { name: `More for ${titles[1]}` }).click();
+		await page.getByRole('menuitem', { name: 'Remove from Road trip' }).click();
+		await expect(page.locator(TOAST)).toContainText("Saved on this phone. Changes wait until you're back.");
+		await expect(page.locator(ROWS)).toHaveCount(3);
+		expect(puts).toEqual([]);
+		expect(await page.evaluate(() => localStorage.getItem('enc.playlist.pending.v1'))).toContain('remove');
+	});
+
 	// The PR's frames: PLAYLIST_SHOTS=<dir> writes them; any other run skips this.
 	test('frames: the list at 390 and 320, ⋯ open, and the empty and gone states', async ({ world }) => {
 		const dir = process.env.PLAYLIST_SHOTS;

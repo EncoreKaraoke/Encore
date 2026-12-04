@@ -6,6 +6,7 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
+	import { forgetThisPhone } from '$lib/client/playlists/cache';
 	import {
 		legacyDeleteHistory,
 		legacyLeave,
@@ -217,6 +218,8 @@
 				leaving = false;
 				return;
 			}
+			// Their playlist copies go with them, before the next guest on this phone can read them (#2645 review).
+			forgetThisPhone();
 		} catch {
 			undoLeave();
 			leaveRefusal = LEAVE_REFUSAL;

@@ -119,6 +119,43 @@ test.describe('previewed', () => {
 		await expect(page.getByRole('link', { name: 'Road trip 2, 0 songs' })).toBeVisible();
 	});
 
+	test('G-14 §6 (#2632 review): Back while Create saves stays where Back went; the list is made, nothing navigates later', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Fay');
+		await openNew(page);
+		// Hold the create long enough to press Back first.
+		await page.route('**/api/me/playlists', async (r) => {
+			if (r.request().method() !== 'POST') return r.continue();
+			await new Promise((done) => setTimeout(done, 1_500));
+			await r.continue();
+		});
+		await page.getByRole('textbox', { name: 'Name' }).fill('Duets');
+		const made = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/me/playlists'));
+		await page.getByRole('button', { name: 'Create playlist' }).click();
+		await page.goBack();
+		await expect(page.locator(SHEET)).toHaveCount(0);
+		await made;
+		await expect(page.locator(TOAST)).toContainText('Made Duets');
+		await page.waitForTimeout(500);
+		await expect(page).toHaveURL(/\/playlists$/);
+		// Nothing left waiting for a later Back: the next one is the page before, not the new list.
+		await page.goBack();
+		await expect(page).not.toHaveURL(/\/playlists\/[^/]+$/);
+	});
+
+	test('G-14 §7 (#2632 review): Rename still starts from the name when reading the list fails', async ({ world }) => {
+		const page = await world.openPhone('Gus');
+		const made = (await page.request
+			.post('/api/me/playlists', { data: { name: 'Road trip' } })
+			.then((r) => r.json())) as { data: { id: string } };
+		await page.goto(`/playlists/${made.data.id}`);
+		await expect(page.getByRole('heading', { level: 1, name: 'Road trip' })).toBeVisible();
+		await page.route(`**/api/me/playlists/${made.data.id}`, (r) => r.abort());
+		await page.getByRole('button', { name: 'Rename' }).click();
+		await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Road trip');
+	});
+
 	test('G-14 §5: offline, Create waits with its reason', async ({ world }) => {
 		const page = await world.openPhone('Ed');
 		await openNew(page);

@@ -7,6 +7,7 @@
 	import { SINGER_COLORS, freeSingerColor, nearestPaletteStop } from '$lib/contract';
 	import { normalizeRoomCodeInput, CODE_LENGTH } from '$lib/contract';
 	import { legacyJoin, legacyRoomPreview, legacySlotColor, slotOfLegacyColor } from '$lib/ws/legacy-adapter';
+	import { forgetThisPhone } from '$lib/client/playlists/cache';
 	import { NAME_MAX } from '$lib/contract/join';
 	import ColourRing from '$lib/components/ColourRing.svelte';
 	import CodeEntry from '$lib/components/CodeEntry.svelte';
@@ -181,6 +182,8 @@
 				submitting = false;
 				return;
 			}
+			// The last guest's playlist copies go before anything can read them (#2645 review).
+			forgetThisPhone();
 			// The cookie is this browser's, so its other tabs are this singer now too.
 			room.sessionChanged(r.singerId);
 			// `safeNextPath` is what keeps `?next=` from becoming an open redirect.
