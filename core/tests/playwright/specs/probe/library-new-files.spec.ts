@@ -60,7 +60,7 @@ test('a file copied in mid-party is found by Look for new files, and by the fold
 	expect(await found(host, 'zephyr-tune')).toBe(1);
 
 	const guest = await world.openPhone('Ana');
-	expect((await guest.request.post('/api/admin/library/rescan')).status()).toBe(401);
+	expect((await guest.request.post('/api/admin/library/rescan')).status()).toBe(403);
 
 	// The watch: no tap at all.
 	copyIn(world, 'quokka-song.wav', 350);

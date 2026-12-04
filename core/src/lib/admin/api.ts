@@ -27,7 +27,7 @@ export async function adminRequest<T>(
 	fetchFn: typeof fetch = fetch
 ): Promise<ApiResult<T>> {
 	const res = await request<T>(path, init, fetchFn);
-	// 401 not_joined on /api/admin/* means the admin session is missing (03 §1.3).
-	if (!res.ok && res.code === 'not_joined') onExpired(expiredSignInHref(next));
+	// No admin session: 401 not_joined with no session at all, 403 admin_only from a joined phone (03 §1.3, D-46).
+	if (!res.ok && (res.code === 'not_joined' || res.code === 'admin_only')) onExpired(expiredSignInHref(next));
 	return res;
 }

@@ -10,6 +10,9 @@ import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import type { DB } from '$lib/server/db/index';
 import { GET as list } from '$routes/api/admin/workers/+server';
 import { PATCH as rename, DELETE as forget } from '$routes/api/admin/workers/[id]/+server';
+import { POST as restore } from '$routes/api/admin/workers/[id]/restore/+server';
+import { GET as jobsOf } from '$routes/api/admin/workers/[id]/jobs/+server';
+import { createSigner } from '$lib/server/signed-token';
 import type { ApiError, ApiOk, Worker, WorkerMessage } from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -39,10 +42,23 @@ function boot(db: DB) {
 		now: () => T0,
 		queueEntries: () => []
 	});
-	const app = { db, workers, savedWorkers, jobs, hostKey: new HostKey(db, KEY), now: () => T0 };
+	let clock = T0;
+	const app = {
+		db,
+		workers,
+		savedWorkers,
+		jobs,
+		attempts,
+		hostKey: new HostKey(db, KEY),
+		signer: createSigner(undefined, () => clock),
+		now: () => clock,
+		// The job-list route reads names, titles and hidden songs through these (metricsContext).
+		mediaById: new Map(),
+		media: { byId: () => null }
+	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	const admin = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
-	return { app, hub, admin };
+	return { app, hub, admin, at: (ms: number) => (clock = ms) };
 }
 
 function jar(initial: Record<string, string> = {}) {
@@ -118,6 +134,82 @@ test('Forget on an online worker is refused; offline it is forgotten', async () 
 	expect((await forget(event(later.admin, { id: 'w1' }, undefined, 'DELETE'))).status).toBe(200);
 	expect(await workers(later.admin)).toEqual([]);
 	expect((await forget(event(later.admin, { id: 'w1' }, undefined, 'DELETE'))).status).toBe(404);
+});
+
+test('D-46 Forget answers a 10 s Undo: Restore brings it back with its name and settings; later it is 410', async () => {
+	const db = migratedDb();
+	boot(db).hub.handle(hello('w1'));
+	const b = boot(db);
+	await rename(event(b.admin, { id: 'w1' }, { name: 'Stage GPU' }, 'PATCH'));
+	b.app.savedWorkers.setSettings('w1', { overrides: {}, off: ['fetch'] });
+	const res = await forget(event(b.admin, { id: 'w1' }, undefined, 'DELETE'));
+	const { undo, undoMs } = ((await res.json()) as ApiOk<{ undo: string; undoMs: number }>).data;
+	expect(undoMs).toBe(10_000);
+	expect(await workers(b.admin)).toEqual([]);
+
+	// Not this worker's token, no token, a non-admin: refused.
+	expect((await restore(event(b.admin, { id: 'w2' }, { undo }, 'POST'))).status).toBe(410);
+	expect((await restore(event(b.admin, { id: 'w1' }, {}, 'POST'))).status).toBe(400);
+	expect((await restore(event(jar(), { id: 'w1' }, { undo }, 'POST'))).status).toBe(401);
+
+	b.at(T0 + 9_000);
+	const back = await restore(event(b.admin, { id: 'w1' }, { undo }, 'POST'));
+	expect(back.status).toBe(200);
+	const { worker } = ((await back.json()) as ApiOk<{ worker: Worker }>).data;
+	expect([worker.id, worker.name, worker.does.fetch]).toEqual(['w1', 'Stage GPU', false]);
+	// A token is good once.
+	expect((await restore(event(b.admin, { id: 'w1' }, { undo }, 'POST'))).status).toBe(410);
+
+	const again = await forget(event(b.admin, { id: 'w1' }, undefined, 'DELETE'));
+	const late = ((await again.json()) as ApiOk<{ undo: string }>).data.undo;
+	b.at(T0 + 9_000 + 10_001);
+	expect(((await (await restore(event(b.admin, { id: 'w1' }, { undo: late }, 'POST'))).json()) as ApiError).code).toBe(
+		'undo_expired'
+	);
+	// The window's end deletes the row; a restart does too, for a timer it cut short.
+	b.app.savedWorkers.purge(T0 + 9_000);
+	expect(b.app.savedWorkers.restore('w1')).toBe(false);
+});
+
+test('D-46 a forgotten worker that says hello again is back, settings and all', async () => {
+	const db = migratedDb();
+	const b = boot(db);
+	b.hub.handle(hello('w1'));
+	b.app.savedWorkers.setSettings('w1', { overrides: {}, off: ['stems'] });
+	b.app.savedWorkers.forget('w1', T0);
+	expect(b.app.savedWorkers.get('w1')).toBeNull();
+	boot(db).hub.handle(hello('w1'));
+	expect(b.app.savedWorkers.settings('w1')?.off).toEqual(['stems']);
+});
+
+test('D-46 a worker’s jobs: newest first, every outcome, ?limit up to 50; 404 for an unknown worker', async () => {
+	const db = migratedDb();
+	const b = boot(db);
+	b.hub.handle(hello('w1'));
+	const job = (id: string, at: number, outcome: 'ready' | 'failed' | 'abandoned') => {
+		b.app.attempts.open({ id, mediaId: `m-${id}`, processingId: `p-${id}`, jobType: 'stems:demucs' } as never, at);
+		b.app.attempts.assigned(id, 'w1', { device: 'cuda' }, at + 1);
+		b.app.attempts.closed(id, outcome, at + 2, outcome === 'failed' ? 'CUDA out of memory' : null);
+	};
+	job('j1', T0, 'ready');
+	job('j2', T0 + 10, 'failed');
+	job('j3', T0 + 20, 'abandoned');
+	const items = async (q = '') => {
+		const res = await jobsOf({ ...(event(b.admin, { id: 'w1' }) as object), url: new URL(`/x${q}`, ORIGIN) } as never);
+		return res.status === 200
+			? ((await res.json()) as ApiOk<{ items: { jobId: string; outcome: string }[] }>).data.items
+			: res.status;
+	};
+	expect(((await items()) as { jobId: string; outcome: string }[]).map((i) => [i.jobId, i.outcome])).toEqual([
+		['j3', 'retried'],
+		['j2', 'failed'],
+		['j1', 'ready']
+	]);
+	expect(((await items('?limit=1')) as unknown[]).length).toBe(1);
+	expect(await items('?limit=51')).toBe(400);
+	expect(await items('?limit=0')).toBe(400);
+	expect((await jobsOf(event(b.admin, { id: 'nope' }))).status).toBe(404);
+	expect((await jobsOf(event(jar(), { id: 'w1' }))).status).toBe(401);
 });
 
 test('machine.host is the platform string and no OS hostname is stored in last_hello (DL-OWN-09)', async () => {

@@ -19,7 +19,8 @@ import { POST as soundTest } from '$routes/api/room/checks/sound/test/+server';
 import { POST as soundHeard } from '$routes/api/room/checks/sound/heard/+server';
 import { PUT as adminHide } from '$routes/api/admin/box-warnings/[id]/hidden/+server';
 import { POST as ask } from '$routes/api/room/checks/[id]/ask/+server';
-import { POST as seen } from '$routes/api/admin/needs-you/[id]/seen/+server';
+import { POST as seen, DELETE as unsee } from '$routes/api/admin/needs-you/[id]/seen/+server';
+import { seenIds } from '$lib/server/admin/needs-you-seen';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -338,7 +339,9 @@ test('admin box-warnings: an expired restore is undo_expired; only box checks; a
 	expect(await body(late)).toEqual({ ok: false, code: 'undo_expired', retryable: false });
 	expect((await adminHide(ev(admin, 'PUT', { id: 'sound' }, { hidden: true }))).status).toBe(404);
 	expect((await adminHide(ev(admin, 'PUT', { id: 'make' }, {}))).status).toBe(400);
-	expect((await adminHide(ev(host.cookies, 'PUT', { id: 'make' }, { hidden: true }))).status).toBe(401);
+	// A joined phone, the host's included, is 403 admin_only (D-46); no session at all is 401.
+	expect((await adminHide(ev(host.cookies, 'PUT', { id: 'make' }, { hidden: true }))).status).toBe(403);
+	expect((await adminHide(ev(jar({}), 'PUT', { id: 'make' }, { hidden: true }))).status).toBe(401);
 	// An admin's own skip, with no phone in the room, is stored and shown.
 	expect((await adminHide(ev(admin, 'PUT', { id: 'make' }, { hidden: true }))).status).toBe(200);
 	expect(app.checks.marks.marks(app.activeRoomId).get('make')?.hidden?.at).toBe(app.clock);
@@ -400,24 +403,39 @@ test('D-14 ask: joined only, box checks only, and nothing to ask on a ready chec
 	expect(app.checks.marks.marks(app.activeRoomId).size).toBe(0);
 });
 
-test('D-14 seen: the admin marks an ask seen and it is gone; a check that turns Ready clears it by itself', async () => {
+test('D-14/D-46 seen: marked seen, the ask stays (flag set) and the phone keeps "Asked"; Undo within 10 s; Ready clears both', async () => {
 	const { app, facts } = installApp();
 	facts.workers = [];
 	const maya = joined(app, 'Maya');
 	await ask(ev(maya.cookies, 'POST', { id: 'make' }));
 	// Admin only, and only an ask that exists.
-	expect((await seen(ev(maya.cookies, 'POST', { id: 'ask-make' }))).status).toBe(401);
+	expect((await seen(ev(maya.cookies, 'POST', { id: 'ask-make' }))).status).toBe(403);
 	expect((await seen(ev(adminOf(app), 'POST', { id: 'ask-space' }))).status).toBe(404);
 	expect((await seen(ev(adminOf(app), 'POST', { id: 'make' }))).status).toBe(404);
 	expect((await seen(ev(adminOf(app), 'POST', { id: 'ask-make' }))).status).toBe(200);
-	expect((await checkOf(maya.cookies, 'make')).askedAdmin).toBeUndefined();
-
-	app.clock = T0 + 5_000;
-	await ask(ev(maya.cookies, 'POST', { id: 'make' }));
+	expect(seenIds(app.db)).toEqual(new Set(['ask-make']));
 	expect((await checkOf(maya.cookies, 'make')).askedAdmin).toBeDefined();
+
+	// Undo: inside 10 s it is unseen; not marked, it is 404; past 10 s, 410 and the mark stays.
+	app.clock = T0 + 9_000;
+	expect((await unsee(ev(maya.cookies, 'DELETE', { id: 'ask-make' }))).status).toBe(403);
+	expect((await unsee(ev(adminOf(app), 'DELETE', { id: 'ask-make' }))).status).toBe(200);
+	expect(seenIds(app.db).size).toBe(0);
+	expect((await unsee(ev(adminOf(app), 'DELETE', { id: 'ask-make' }))).status).toBe(404);
+	await seen(ev(adminOf(app), 'POST', { id: 'ask-make' }));
+	app.clock = T0 + 9_000 + 10_001;
+	const late = await unsee(ev(adminOf(app), 'DELETE', { id: 'ask-make' }));
+	expect([late.status, (await body(late)).code]).toEqual([410, 'undo_expired']);
+	expect(seenIds(app.db).size).toBe(1);
+
+	// Asking again is news: unseen. A check that turns Ready clears the ask and the flag.
+	await ask(ev(maya.cookies, 'POST', { id: 'make' }));
+	expect(seenIds(app.db).size).toBe(0);
+	await seen(ev(adminOf(app), 'POST', { id: 'ask-make' }));
 	facts.workers = allReady().workers;
 	expect((await checkOf(maya.cookies, 'make')).state).toBe('ready');
 	expect(app.checks.marks.marks(app.activeRoomId).get('make')).toBeUndefined();
+	expect(seenIds(app.db).size).toBe(0);
 });
 
 test('D-14 ask: with no admin login the check names nobody, so the client says "the box\'s admin"', async () => {

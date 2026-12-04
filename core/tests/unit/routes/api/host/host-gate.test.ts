@@ -183,7 +183,8 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 		expect(
 			results.map((r) => r.status),
 			who
-		).toEqual(results.map(() => 401));
+			// D-46: a joined guest is 403 admin_only; the TV and a cookieless caller have no session, 401.
+		).toEqual(results.map(() => (who === 'guest' ? 403 : 401)));
 	}
 	expect(app.settings.getGlobal().joinOrigin).toBe('');
 	expect(app.settings.getProfile().maxQualityRank).toBeNull();

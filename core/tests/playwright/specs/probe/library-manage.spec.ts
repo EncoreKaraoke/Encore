@@ -36,7 +36,7 @@ test('a guest sees no Manage; the host renames, keeps, deletes and undoes', asyn
 		await expect(guest.getByText('Caroline', { exact: false }).first()).toBeVisible();
 		await expect(guest.getByRole('button', { name: 'Manage' })).toHaveCount(0);
 		await expect(guest.locator('[data-testid="manage-row"], [data-testid="song-size"]')).toHaveCount(0);
-		expect((await guest.request.get('/api/admin/library/sizes')).status()).toBe(401);
+		expect((await guest.request.get('/api/admin/library/sizes')).status()).toBe(403);
 		await frame(guest, testInfo, 'guest');
 
 		// THE HOST.

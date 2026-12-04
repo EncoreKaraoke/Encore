@@ -27,8 +27,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (fixture) return fixture;
 	// D-03's prefix rule, keyed on the MATCHED route id, never the raw path, which a client can percent-encode past a
 	// prefix test. Each handler runs requireAdmin() too.
-	if (needsAdmin(event.route.id, request.method) && !isHost(event.cookies))
-		return adminRefused(event.cookies, event.route.id);
+	if (needsAdmin(event.route.id, request.method) && !isHost(event.cookies)) return adminRefused(event.cookies);
 	return resolve(event, { transformPageChunk: withErrorPageStyles });
 };
 

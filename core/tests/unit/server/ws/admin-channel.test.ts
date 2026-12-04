@@ -6,6 +6,7 @@ import type { EncoreApp } from '$lib/server/app';
 import { needsYouOf } from '$lib/server/admin/snapshot';
 import { ADMIN_WINDOW_MS, adminDeltas, createAdminChannel, seenOf } from '$lib/server/ws/admin';
 import { cookieOf } from '$lib/server/admin/session';
+import { migratedDb } from '$lib/server/db/test-db';
 import type { Ws } from '$lib/server/ws/socket-data';
 
 const T0 = 1_700_000_000_000;
@@ -16,6 +17,7 @@ function harness() {
 	let keyAlive = true;
 	let checks: Check[] = [];
 	const app = {
+		db: migratedDb(),
 		now: () => now,
 		activeRoomId: 'r1',
 		hostKey: { isHost: (t?: string | null) => keyAlive && t === KEY, until: () => T0 + 3_600_000 },
@@ -157,6 +159,13 @@ test('Needs you keeps A-06’s order; three or more offline workers are one item
 		at
 	);
 	expect(all.map((i) => i.kind)).toEqual(['blocked', 'worker-offline', 'storage-low', 'plain-http', 'ask']);
+	// D-46: an item marked seen stays, with `seen` set; the rest carry no flag.
+	const seen = needsYouOf(
+		{ workers: [], blocked: [], online: 1, checks: [ask], https: true, seen: new Set(['ask-make']) },
+		at
+	);
+	expect(seen.map((i) => [i.id, i.seen])).toEqual([['ask-make', true]]);
+	expect(all.every((i) => i.seen === undefined)).toBe(true);
 	// No worker online at all is one `no-worker`, never `blocked` too.
 	expect(
 		needsYouOf({ ...base, online: 0, blocked: ['fetch', 'stems', 'align'], workers: [] }, at).map((i) => i.kind)

@@ -6,6 +6,7 @@ import type { EncoreApp } from '../app';
 import { ADMIN_SESSION_MS } from '../host-key';
 import { requiredCapability } from '../jobs/dispatch';
 import { listWorkers } from '../jobs/saved-workers';
+import { seenIds } from './needs-you-seen';
 import { roomMembership } from '../singers/join';
 import { startupAddress } from '../public-origin';
 
@@ -60,7 +61,8 @@ export function adminQueue(app: EncoreApp): AdminSnapshot['queue'] {
 /**
  * Needs you, in A-06's fixed order: no maker (or a blocked job type), offline workers (one item for three or more),
  * low storage, plain http, then the asks. shortcut: `model-missing` (D-15 catalogue), `failed-song` (D-46's attempt
- * rows), `tv-extra-off` (D-48) and `reports` (D-29) join as their sources land; an ask's `seen` waits on D-46.
+ * rows), `tv-extra-off` (D-48) and `reports` (D-29) join as their sources land. An item the admin marked seen
+ * (`needs_you_seen`, D-46) stays, with `seen` set.
  */
 export function needsYouOf(
 	f: {
@@ -69,12 +71,14 @@ export function needsYouOf(
 		online: number;
 		checks: Pick<Check, 'id' | 'state' | 'askedAdmin'>[];
 		https: boolean;
+		seen?: ReadonlySet<string>;
 	},
 	/** When a cause was first seen: stable while it lasts, so an unchanged list sends no delta. */
 	since: (id: string) => string
 ): NeedsYouItem[] {
 	const out: NeedsYouItem[] = [];
-	const add = (i: Omit<NeedsYouItem, 'at'> & { at?: string }) => out.push({ ...i, at: i.at ?? since(i.id) });
+	const add = (i: Omit<NeedsYouItem, 'at'> & { at?: string }) =>
+		out.push({ ...i, at: i.at ?? since(i.id), ...(f.seen?.has(i.id) ? { seen: true } : {}) });
 	if (f.online === 0) add({ id: 'no-worker', level: 'no', kind: 'no-worker', checkId: 'make', params: {} });
 	else if (f.blocked.length)
 		add({ id: 'blocked', level: 'no', kind: 'blocked', params: { jobs: f.blocked.join(', ') } });
@@ -149,7 +153,10 @@ export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnaps
 		blocked,
 		queue: adminQueue(app),
 		needsYou: stamped(app, (since) =>
-			needsYouOf({ workers, blocked, online: app.workerHub.workers().length, checks, https }, since)
+			needsYouOf(
+				{ workers, blocked, online: app.workerHub.workers().length, checks, https, seen: seenIds(app.db) },
+				since
+			)
 		),
 		hidden: checks.flatMap((c) =>
 			c.hiddenForRoom && (c.id === 'make' || c.id === 'space' || c.id === 'join')

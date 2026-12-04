@@ -4,6 +4,10 @@ import { and, eq } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { roomCheckState } from '../db/schema';
 import type { CheckId, PersonRef } from '../../contract';
+import { clearSeen } from '../admin/needs-you-seen';
+
+/** An ask's Needs-you item id (A-06). */
+export const askItemId = (checkId: CheckId) => `ask-${checkId}`;
 
 export interface Stamp {
 	by: PersonRef;
@@ -51,7 +55,7 @@ export class CheckState {
 			.run();
 	}
 
-	/** D-14: one ask per check per night; asking again moves who and when. */
+	/** D-14: one ask per check per night; asking again moves who and when, and is news to the admin again. */
 	ask(roomId: string, checkId: CheckId, s: Stamp): void {
 		const set = { askedBy: JSON.stringify(s.by), askedAt: s.at };
 		this.#db
@@ -59,22 +63,15 @@ export class CheckState {
 			.values({ roomId, checkId, ...set })
 			.onConflictDoUpdate({ target: [roomCheckState.roomId, roomCheckState.checkId], set })
 			.run();
+		clearSeen(this.#db, askItemId(checkId));
 	}
 
-	/** D-14: the admin marked the ask seen. */
-	unask(roomId: string, checkId: CheckId): void {
-		this.#db
-			.update(roomCheckState)
-			.set({ askedBy: null, askedAt: null })
-			.where(and(eq(roomCheckState.roomId, roomId), eq(roomCheckState.checkId, checkId)))
-			.run();
-	}
-
-	/** A check that reports ready forgets who hid it and who asked about it. */
+	/** A check that reports ready forgets who hid it, who asked about it, and that the admin saw the ask. */
 	clear(roomId: string, checkId: CheckId): void {
 		this.#db
 			.delete(roomCheckState)
 			.where(and(eq(roomCheckState.roomId, roomId), eq(roomCheckState.checkId, checkId)))
 			.run();
+		clearSeen(this.#db, askItemId(checkId));
 	}
 }

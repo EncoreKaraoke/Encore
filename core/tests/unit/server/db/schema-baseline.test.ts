@@ -207,7 +207,17 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 		}
 	},
 	// #2486: End the night's close, kept across a restart.
-	{ d: 'D-23 #2486', columns: { 'nights.closed_at': 'integer, null, -' } }
+	{ d: 'D-23 #2486', columns: { 'nights.closed_at': 'integer, null, -' } },
+	// D-46: Forget's 10 s window, and the Needs-you items marked seen.
+	{
+		d: 'D-46',
+		columns: {
+			'workers.forgotten_at': 'integer, null, -',
+			'needs_you_seen.item_id': 'text, not null, -',
+			'needs_you_seen.seen_at': 'integer, not null, -',
+			'needs_you_seen.seen_by': 'text, null, -'
+		}
+	}
 ];
 
 const dirs: string[] = [];

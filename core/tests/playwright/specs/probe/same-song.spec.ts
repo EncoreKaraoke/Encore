@@ -53,7 +53,7 @@ test('the host merges a pair in three taps and its queued turn moves to the kept
 	await queueReady(guest, 'caroline');
 	await queueReady(guest, 'Karaoke');
 
-	expect((await guest.request.get('/api/admin/library/same-song')).status()).toBe(401);
+	expect((await guest.request.get('/api/admin/library/same-song')).status()).toBe(403);
 	await guest.goto('/library');
 	await expect(guest.locator('[data-testid="same-song-toggle"], [data-testid="same-song"]')).toHaveCount(0);
 
