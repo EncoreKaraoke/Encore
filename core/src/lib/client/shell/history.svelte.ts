@@ -70,12 +70,18 @@ export function openRoomSheet(): void {
 	else pushState('/now', { drawer, sheet: 'room' });
 }
 
-/** H-05 §6: ‹, and on phone ×, the scrim and Escape too: back to the drawer beneath (H-05-AT-12).
+/** C-22 §1: a sheet that takes the Room sheet's place on its entry, still over the drawer. */
+export function roomSheetTo(sheet: string): void {
+	replaceState('', { drawer: page.state.drawer ?? 'song', sheet, ...(page.state.cold ? { cold: true } : {}) });
+}
+
+/** H-05 §6: ‹, and on phone ×, the scrim and Escape too: back to the drawer beneath (H-05-AT-12); the same for a
+ *  sheet that took the Room sheet's place (`roomSheetTo`).
  *  shortcut: §6 has × and the scrim close the drawer as well; AT-12 wants Escape back on Room ›, and the sheet can't
  *  tell them apart, so all three go back to the drawer until the spec settles. */
 export function closeRoomSheet(): void {
 	if (page.state.cold) replaceState('', { drawer: page.state.drawer ?? 'song', cold: true });
-	else if (page.state.sheet === 'room') history.back();
+	else if (page.state.drawer && page.state.sheet) history.back();
 }
 
 /** H-05 §6: a row of the Room sheet or a card button leaving for a page: the shallow entry is replaced, so Back lands

@@ -1,6 +1,7 @@
 <!-- H-05 §3-§6: the drawer's Room › row and the Room sheet over the drawer, wired to the party store. The sheet is a
   shallow `/now` entry (`page.state.sheet === 'room'`); its rows leave for /room and /room/host, replacing the
-  drawer's entry; End the night is H-09's confirm and its 1-minute Undo.
+  drawer's entry; End the night is H-09's confirm and its 1-minute Undo. The host row, when you're not the host,
+  puts C-22 Take host in the sheet's place on its entry (C-22 §1); `PartyTakeHost` in the layout shows it.
   shortcut: /room and /room/host are H-04's and C-22/C-23's screens; until they land the rows lead nowhere new. -->
 <script lang="ts">
 	import { page } from '$app/state';
@@ -8,7 +9,7 @@
 	import { party } from '$lib/party/store.svelte';
 	import { api } from '$lib/party/api';
 	import { toast } from '$lib/components/enc/toast/toast';
-	import { closeRoomSheet, leaveDrawer, openRoomSheet } from '$lib/client/shell/history.svelte';
+	import { closeRoomSheet, leaveDrawer, openRoomSheet, roomSheetTo } from '$lib/client/shell/history.svelte';
 	import { toFixOf } from '$lib/client/nowbar/from-party';
 	import { hostStateOf } from './controls';
 	import RoomRow from './RoomRow.svelte';
@@ -61,4 +62,5 @@
 	onendnight={endNight}
 	onlocked={() => toast.fail(t.host.locked.body(hostName))}
 	onnavigate={navigate}
+	ontakehost={() => roomSheetTo('take-host')}
 />

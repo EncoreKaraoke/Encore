@@ -12,6 +12,7 @@
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
 	import PartyBecomeHost from '$lib/client/host/PartyBecomeHost.svelte';
+	import PartyTakeHost from '$lib/client/host/PartyTakeHost.svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { closeOverlay, openSheetCold } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
@@ -71,6 +72,7 @@
 			{#key songId}<songSheet.component id={songId} onclose={closeOverlay} />{/key}
 		{/if}
 		<PartyBecomeHost />
+		<PartyTakeHost />
 		{#if cantMake.component && cantMakeOpen}<cantMake.component onclose={closeOverlay} />{/if}
 	{/if}
 	{#if reportSheet.component && reportId}
