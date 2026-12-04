@@ -1,4 +1,4 @@
-// ENC-PROB-206 (S-06 Confirm, AR-34, QA-11) on a real build: You's Leave the room on the (client) stand-in (DL-BLD-58).
+// ENC-PROB-206 (S-06 Confirm, AR-34, QA-11) on a real build: You's Leave the room on G-29 (DL-BLD-58).
 // A confirm is no history entry: opening and cancelling leave history.length as it was, and Back closes it in place.
 // Leave is a finished moment (AR-30): it replaces /you with /join, and Back never reaches /you with the room again.
 // At 320 px the confirm and Cancel are in view, and while offline the confirm waits, saying why.
@@ -8,11 +8,12 @@ import type { Page } from '@playwright/test';
 
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
+const YOU = '[data-screen="G-29"]';
 const length = (page: Page) => page.evaluate(() => history.length);
 const confirmSheet = (page: Page) => page.getByRole('alertdialog');
 
 async function openLeave(page: Page): Promise<void> {
-	await page.locator('[data-stand-in="you"] [data-open="leave"]').click();
+	await page.locator(`${YOU} [data-row="leave"]`).getByRole('button', { name: en.you.home.leave }).click();
 	await expect(confirmSheet(page)).toBeVisible();
 	await expect(confirmSheet(page).getByRole('heading', { name: en.confirm.leave.title })).toBeFocused();
 }
@@ -24,7 +25,7 @@ test('S-06-AT-03 (QA-11): opening and cancelling add no history entry; Back clos
 	// Reached in the app (the You tab), so the entry under it is the app's and Back is the app's to hold.
 	await page.goto('/discover');
 	await page.locator('[data-region="nowbar"]').getByRole('link', { name: en.nav.you, exact: true }).first().click();
-	await expect(page.locator('[data-stand-in="you"]')).toBeVisible();
+	await expect(page.locator(YOU)).toBeVisible();
 	const before = await length(page);
 	const url = page.url();
 
@@ -38,7 +39,7 @@ test('S-06-AT-03 (QA-11): opening and cancelling add no history entry; Back clos
 	await page.goBack();
 	await expect(confirmSheet(page)).toHaveCount(0);
 	expect(page.url()).toBe(url);
-	await expect(page.locator('[data-stand-in="you"]')).toBeVisible();
+	await expect(page.locator(YOU)).toBeVisible();
 });
 
 test('S-06-AT-03, AR-30: Leave the room goes to /join, and Back does not return to /you with the room', async ({
@@ -52,7 +53,7 @@ test('S-06-AT-03, AR-30: Leave the room goes to /join, and Back does not return 
 	await expect(page).toHaveURL(/\/join$/);
 	await page.goBack();
 	// The guard: not joined any more, so the room's pages send them to the join (AR-31).
-	await expect(page.locator('[data-stand-in="you"]')).toHaveCount(0);
+	await expect(page.locator(YOU)).toHaveCount(0);
 });
 
 test('S-06-AT-01: at 320 the confirm and Cancel are in view; offline, the confirm waits and says why', async ({

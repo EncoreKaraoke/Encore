@@ -1270,7 +1270,8 @@ export const en = {
 			roomSettings: 'Room settings',
 			roomNoHost: 'Turns, the TV, phases, people, crates',
 			roomYouHost: "You're the host",
-			roomOtherHost: (name: string, n: number) => `${name} is the host · ${n} locked`,
+			// " · n locked" only when something is (G-29 §8).
+			roomOtherHost: (name: string, n: number) => (n ? `${name} is the host · ${n} locked` : `${name} is the host`),
 			toFix: (n: number) => `${n} to fix`,
 			name: 'Name and colour',
 			nameHint: 'Shows on the TV when you sing',

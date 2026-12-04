@@ -2435,8 +2435,7 @@ none (ENC-NOW-119).
 - **Hidden** while an on-screen keyboard is up (NowBar's own rule, `--dock-h` 0), while you sing (the pill alone),
   and under the drawer on phone and tablet, which covers it. The page ends at `--dock-h`.
 - shortcut: until G-18 the bar has no pill (`NowBar`'s `pill` is optional); wide, the tab bar is the rail
-  ([The wide shell](#the-wide-shell-c1)); `/playlists` and
-  `/you` are stand-ins for G-12 and G-29, and Discover's `/` is the old phone until G-05's switch PR.
+  ([The wide shell](#the-wide-shell-c1)); Discover's `/` is the old phone until G-05's switch PR.
 
 ### The Now bar pill (G-18)
 
@@ -2847,6 +2846,25 @@ and the countdown and answers are `become-host.ts`.
   Can't add tonight. A song gone from the library is struck through, with only Remove.
 - shortcut: Add all, Rename and Delete open G-16 (#2017), G-14 (#2015) and G-17 (#2018) once those sheets exist;
   songs refresh on show and reconnect, not on `song.upsert`; the tablet and wide layouts are phase 5.
+
+### You (G-29)
+
+`src/lib/client/you/You.svelte` at `/you` (ENC-YOU-129), replacing the stand-in.
+
+- **The page:** "You" (focused on arrival), your large chip (your name, never "You"; Host when you are), then four C13
+  groups. **Tonight's room:** Room settings, whose line is who holds the room ("Alex is the host · 1 locked", the
+  count left out at 0) and whose tag counts the setup checks to fix. **About you:** Name and colour, Account (Tonight,
+  Kept or Login set, from `MeView.kept` and `hasLogin`), Your nights and Your playlists with their counts. **This
+  phone:** Bigger text (the phone's own, `device.textSize`, ✓ Saved), Phone settings, Help and about. **Leave:**
+  G-37's three confirms as danger rows: Leave the room, Log out on this phone (only when kept or a login is set), and
+  Delete your history (disabled with "Nothing to delete yet" at 0 nights).
+- **Reads:** all from the party store, except the nights count (`GET /api/me/nights`, D-35), "–" until it answers or
+  when it fails, and the playlists count from the playlists module.
+- **Offline:** the links and Bigger text still work; the three Leave rows wait with "Changes wait until you're
+  back.", and a confirm already open waits too (S-06).
+- **Wide:** the column at the content column's left edge, 1.8 phones; the chip is unlit (R2-31).
+- shortcut: Name and colour, Account, Your nights, Phone settings and Help link to G-30, G-31, G-33, G-35 and G-36,
+  which their own PRs build; the three confirms call D-35's routes, and their toasts (`toast.you.*`) come with G-37.
 
 ### C8 buttons on new screens
 

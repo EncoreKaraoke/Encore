@@ -1,8 +1,9 @@
-// ENC-SHELL-002 (01 §6; AR-30, AR-31, AR-33, AR-34; QA-11): the phone's history rules on a real build, through the
-// (client) and (moment) stand-ins (DL-BLD-58): /you, since /search is G-06's real screen, and /turn.
+// ENC-SHELL-002 (01 §6; AR-30, AR-31, AR-33, AR-34; QA-11): the phone's history rules on a real build, from G-29 You
+// (DL-BLD-58) and the (moment) stand-in /turn.
 //   * Join and End your song are finished moments: Back and Forward never show them again.
 //   * The drawer is a shallow entry: opening it then Back closes it.
 //   * A confirm is no entry: history.length does not move, and Back closes it where it is.
+// No (client) screen links into /turn yet outside a turn's own moments, so the test puts a plain link on the page.
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
 import { en } from '$lib/copy/en';
@@ -11,19 +12,31 @@ import type { Page } from '@playwright/test';
 test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
 const standIn = (page: Page, name: string) => page.locator(`[data-stand-in="${name}"]`);
+const you = (page: Page) => page.locator('[data-screen="G-29"]');
 const length = (page: Page) => page.evaluate(() => history.length);
+/** A plain in-app link to `href`, clicked: the app's router takes it, as it does any link on the page. */
+async function follow(page: Page, href: string): Promise<void> {
+	await page.evaluate((to) => {
+		const a = Object.assign(document.createElement('a'), { href: to, textContent: to });
+		a.dataset.testLink = '';
+		document.querySelector('main')!.append(a);
+	}, href);
+	await page.locator('a[data-test-link]').click();
+}
+const leaveRow = (page: Page) =>
+	you(page).locator('[data-row="leave"]').getByRole('button', { name: en.you.home.leave });
 
 test('QA-11, AR-31: a joined phone that goes to /join is sent home, and Back and Forward never show it', async ({
 	world
 }) => {
 	const page = await world.openPhone('Ana');
 	await page.goto('/you');
-	await expect(standIn(page, 'you')).toBeVisible();
+	await expect(you(page)).toBeVisible();
 	await page.goto('/join');
 	await expect(page).not.toHaveURL(/\/join/);
 	await expect(standIn(page, 'join')).toHaveCount(0);
 	await page.goBack();
-	await expect(standIn(page, 'you')).toBeVisible();
+	await expect(you(page)).toBeVisible();
 	await page.goForward();
 	await expect(page).not.toHaveURL(/\/join/);
 	await expect(standIn(page, 'join')).toHaveCount(0);
@@ -34,7 +47,7 @@ test('QA-11, AR-30: End your song replaces /turn, so Back and Forward never re-o
 	const { page, worker } = await withTurn(world, 'Bo');
 	try {
 		await page.goto('/you');
-		await standIn(page, 'you').getByRole('link', { name: en.nowbar.youreNext }).click();
+		await follow(page, '/turn');
 		await expect(standIn(page, 'turn')).toBeVisible();
 		const before = await length(page);
 		await standIn(page, 'turn').getByRole('button', { name: en.room.playback.endSong }).click();
@@ -42,22 +55,23 @@ test('QA-11, AR-30: End your song replaces /turn, so Back and Forward never re-o
 		// Replaced, not pushed: the turn's entry is now this one.
 		expect(await length(page)).toBe(before);
 		await page.goBack();
-		await expect(standIn(page, 'you')).toBeVisible();
+		await expect(you(page)).toBeVisible();
 		await expect(standIn(page, 'turn')).toHaveCount(0);
 		await page.goForward();
-		await expect(standIn(page, 'you')).toBeVisible();
+		await expect(you(page)).toBeVisible();
 		await expect(standIn(page, 'turn')).toHaveCount(0);
 	} finally {
 		await worker.stop();
 	}
 });
 
-test('AR-33: opening the drawer pushes /line, and Back closes it', async ({ world }) => {
+test('AR-33: opening the drawer pushes its entry, and Back closes it', async ({ world }) => {
 	const page = await world.openPhone('Cy');
 	await page.goto('/you');
-	await expect(standIn(page, 'you')).toBeVisible();
-	await standIn(page, 'you').getByRole('button', { name: en.nowbar.lineAndControls }).click();
-	await expect(page).toHaveURL(/\/line$/);
+	await expect(you(page)).toBeVisible();
+	// The Now bar's pill opens the drawer at its part (/now, or /line when you're in it).
+	await page.locator('[data-region="nowbar"] .open').click();
+	await expect(page).toHaveURL(/\/(now|line)$/);
 	await expect(page.getByRole('dialog', { name: en.drawer.label })).toBeVisible();
 	await page.goBack();
 	await expect(page).toHaveURL(/\/you$/);
@@ -69,20 +83,20 @@ test('AR-34: a confirm adds no history entry, and Back closes it without leaving
 	const { page, worker } = await withTurn(world, 'Di');
 	// Reached in the app, as a phone reaches any page: the entry under it is the app's own, so Back is the app's.
 	await page.goto('/you');
-	await standIn(page, 'you').getByRole('link', { name: en.nowbar.youreNext }).click();
+	await follow(page, '/turn');
 	await standIn(page, 'turn').getByRole('link', { name: en.nav.you }).click();
-	await expect(standIn(page, 'you')).toBeVisible();
+	await expect(you(page)).toBeVisible();
 	await worker.stop();
 	const url = page.url();
 	const before = await length(page);
-	await standIn(page, 'you').getByRole('button', { name: en.confirm.leave.yes }).click();
+	await leaveRow(page).click();
 	await expect(page.getByRole('alertdialog')).toBeVisible();
 	expect(await length(page)).toBe(before);
 	await page.goBack();
 	await expect(page.getByRole('alertdialog')).toHaveCount(0);
 	expect(page.url()).toBe(url);
-	await expect(standIn(page, 'you')).toBeVisible();
-	await standIn(page, 'you').getByRole('button', { name: en.confirm.leave.yes }).click();
+	await expect(you(page)).toBeVisible();
+	await leaveRow(page).click();
 	await expect(page.getByRole('alertdialog')).toBeVisible();
 	await page.getByRole('alertdialog').getByRole('button', { name: en.state.cancel, exact: true }).click();
 	await expect(page.getByRole('alertdialog')).toHaveCount(0);
