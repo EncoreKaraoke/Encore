@@ -89,7 +89,7 @@
 			type="button"
 			class="rxmore"
 			aria-expanded={open}
-			aria-label={open ? t.cheer.fewerAria : t.cheer.moreAria}
+			aria-label={open ? t.cheer.fewerAria : `${t.cheer.moreGlyph} · ${t.cheer.moreAria}`}
 			data-pulse={folded || undefined}
 			onclick={() => (open = !open)}
 		>
@@ -122,6 +122,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--enc-space-2xs);
+		container: rxrow / inline-size;
 	}
 	.rxmore,
 	.rx {
@@ -149,15 +150,20 @@
 		font-weight: var(--enc-font-weight-bold);
 		font-size: var(--enc-font-size-phone-small);
 	}
-	/* The other four: a second row under Clap (2 × 2 when there is no room for 4); labels are never cut. */
+	/* The other four: a second row under Clap, 4 across or 2 × 2, never 3 + 1 (G-27); labels are never cut. The
+	   query is in em, so 130 % text reaches 2 × 2 at the width where four whole labels stop fitting. */
 	.rxmore-row {
 		flex: 1 1 100%;
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(4, minmax(min-content, 1fr));
 		gap: var(--enc-space-2xs);
 	}
+	@container rxrow (width < 22em) {
+		.rxmore-row {
+			grid-template-columns: repeat(2, minmax(min-content, 1fr));
+		}
+	}
 	.rx {
-		flex: 1 1 calc(var(--enc-size-tap) * 1.4);
 		min-width: min-content;
 		min-height: var(--enc-size-row);
 		display: inline-flex;
@@ -166,7 +172,7 @@
 		justify-content: center;
 		padding: 0 var(--enc-space-2xs);
 		border-radius: var(--enc-radius-row);
-		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border: var(--enc-border-line) solid var(--enc-color-border-subtle);
 		font-size: var(--enc-font-size-phone-min);
 	}
 	.rxmore :global(svg),

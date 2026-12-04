@@ -41,7 +41,7 @@
 		padding: 0 var(--enc-space-2xs);
 		border-radius: var(--enc-radius-pill);
 		border: var(--enc-border-line) solid var(--enc-color-accent-cheer);
-		background: var(--enc-color-surface-raised);
+		background: var(--enc-color-surface-base);
 		color: var(--enc-color-text-primary);
 		font: inherit;
 		font-size: var(--enc-font-size-phone-small);
@@ -52,6 +52,7 @@
 		width: var(--enc-size-icon-sm);
 		height: var(--enc-size-icon-sm);
 		flex: none;
+		color: var(--enc-color-accent-cheer);
 	}
 	.rx span {
 		white-space: nowrap;

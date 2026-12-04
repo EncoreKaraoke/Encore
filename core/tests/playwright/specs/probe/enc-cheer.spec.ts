@@ -69,6 +69,31 @@ test('QA-08: every C10 state at 390 and 1280, 100 and 130 %, three phases, motio
 	expect(seen).toEqual([]);
 });
 
+/** How many of the open second row's buttons sit on each line, top to bottom. */
+async function rowShape(page: Page): Promise<number[]> {
+	const tops = await state(page, 'open')
+		.locator('.rxmore-row .rx')
+		.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+	const lines = new Map<number, number>();
+	for (const t of tops) lines.set(t, (lines.get(t) ?? 0) + 1);
+	return [...lines.entries()].sort((a, b) => a[0] - b[0]).map(([, n]) => n);
+}
+
+test('G-27: the second row is 4 across or 2 × 2, never 3 + 1; at 320 px and 130 % it is 2 × 2', async ({ page }) => {
+	for (const [w, text] of [
+		[390, 100],
+		[390, 130],
+		[320, 100],
+		[320, 130]
+	] as const) {
+		await page.setViewportSize({ width: w, height: 844 });
+		await openC10(page, { frame: 'phone', text, phase: 'peak', reduceMotion: false, section: 'C10' });
+		const shape = await rowShape(page);
+		expect([[4], [2, 2]], `${w} px, ${text} %: ${shape.join(' + ')}`).toContainEqual(shape);
+		if (w === 320 && text === 130) expect(shape).toEqual([2, 2]);
+	}
+});
+
 test('02 C10: the room pulse lands on Clap, and on +4 while the reaction is folded away', async ({ page }) => {
 	// The pulse lasts motion.duration.ui, so record every element that ever carries it.
 	await page.addInitScript(() => {
