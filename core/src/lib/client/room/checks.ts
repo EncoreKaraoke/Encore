@@ -1,11 +1,12 @@
 // Ready for tonight (H-03, H-04): the wire `Check` (03 D-13) as C12's `CheckView`, the six the phone lists in their
-// order, what still needs fixing on this phone, and which next step H-03 shows. Pure, so unit-tested.
-import { HARD_CHECKS, type Check } from '$lib/contract';
+// order, what still needs fixing on this phone, who may skip one for the room, and which next step H-03 shows. Pure,
+// so unit-tested.
+import { HARD_CHECKS, isBoxCheck, type Check, type CheckId } from '$lib/contract';
 import type { CheckView } from '$lib/party/types';
 import { t } from '$lib/copy';
 
 /** H-04 §3: the phone's order; `screens` is the admin's and the TV's, never listed here (G18 → D-13). */
-export const CHECK_ORDER = ['tv', 'sound', 'join', 'make', 'space', 'test'] as const;
+export const CHECK_ORDER = ['tv', 'sound', 'join', 'make', 'space', 'test'] as const satisfies readonly CheckId[];
 
 /** 24 h, the phone's clock ("21:40"). */
 export function hhmm(iso: string): string {
@@ -15,11 +16,12 @@ export function hhmm(iso: string): string {
 
 export interface CheckContext {
 	/** On this phone's "Hide on my phone" list for tonight. */
-	hiddenMine: (id: Check['id']) => boolean;
+	hiddenMine: (id: CheckId) => boolean;
 	tvDown: boolean;
 	offline: boolean;
 	/** First name of whoever asked (`askedAdmin.by`). */
 	nameOf: (singerId: string) => string;
+	/** `party.room.boxAdmin?.firstName`: who a box check's Ask goes to. */
 	boxAdmin?: string;
 }
 
@@ -27,24 +29,31 @@ export interface CheckContext {
 export function toView(c: Check, x: CheckContext): CheckView {
 	const p = t.room.check;
 	const notReady = c.state === 'not-ready';
-	const mine = notReady && x.hiddenMine(c.id);
-	let line = c.hiddenForRoom ? p.skippedLine(c.line) : c.line;
-	if (c.id === 'tv' && x.tvDown) line = p.tv.down;
+	const mine = notReady && !c.hiddenForRoom && x.hiddenMine(c.id);
+	const down = c.id === 'tv' && x.tvDown;
+	let line = down ? p.tv.down : c.hiddenForRoom ? p.skippedLine(c.line) : c.line;
 	if (c.askedAdmin && notReady)
 		line += c.askedAdmin.admin
 			? p.asked(c.askedAdmin.admin, hhmm(c.askedAdmin.at))
 			: p.askedAnon(hhmm(c.askedAdmin.at));
 	if (mine) line = p.hiddenMine + line;
 	if (x.offline) line += p.lastChecked(hhmm(c.lastChecked));
-	const details = c.box && notReady ? p.boxJob(t.room.adminWho(x.boxAdmin)) : c.details;
+	const who = x.boxAdmin ? `${t.box.adminWho(x.boxAdmin)},` : t.box.adminWho();
+	const details = c.state === 'ready' ? undefined : c.box ? p.boxJob(who) : c.details;
+	// A box check's one fix is asking its admin (R4B-08); a dropped TV's is the Open Screens link (H-04 §5).
+	const fix = down
+		? undefined
+		: c.box && notReady
+			? { label: p.ask(x.boxAdmin ?? t.box.adminWho()), action: 'admin.ask' }
+			: c.fix;
 	return {
 		id: c.id,
 		// H-04 §4: the phone's own name for the check (the wire's `name` is its copy key).
 		name: c.id === 'screens' ? c.name : p[c.id].name,
-		state: c.id === 'tv' && x.tvDown ? 'not-ready' : c.state,
+		state: down ? 'not-ready' : c.state,
 		line,
 		...(details && { details }),
-		...(c.fix && { fix: c.fix }),
+		...(fix && { fix }),
 		...(c.askedAdmin && { askedAdmin: { by: x.nameOf(c.askedAdmin.by.singerId), at: hhmm(c.askedAdmin.at) } }),
 		...(c.hiddenForRoom ? { hiddenFor: 'room' as const } : mine ? { hiddenFor: 'me' as const } : {}),
 		lastChecked: hhmm(c.lastChecked)
@@ -64,9 +73,9 @@ export const toFix = (views: readonly CheckView[]): CheckView[] =>
 export const hardOk = (views: readonly CheckView[]): boolean =>
 	HARD_CHECKS.every((id) => views.find((v) => v.id === id)?.state === 'ready');
 
-/** H-04 §4: never a hard check; a box check for the host or an admin; any other for anyone. */
-export const canHideForRoom = (c: Pick<Check, 'id' | 'box'>, me: { isHost: boolean; isAdmin: boolean }): boolean =>
-	!(HARD_CHECKS as readonly string[]).includes(c.id) && (!c.box || me.isHost || me.isAdmin);
+/** Skip for tonight (D-13, G7): never a hard check; a box check needs the host or an admin; any other, anyone. */
+export const canHideForRoom = (id: CheckId, me: { isHost: boolean; isAdmin: boolean } | null): boolean =>
+	!(HARD_CHECKS as readonly CheckId[]).includes(id) && (!isBoxCheck(id) || (!!me && (me.isHost || me.isAdmin)));
 
 /** H-03 §3: which next step shows before the party starts. */
 export type NextStep = { kind: 'blocked'; n: number } | { kind: 'soft'; n: number } | { kind: 'ready' };

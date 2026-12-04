@@ -5,6 +5,7 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { toFixOf } from '$lib/client/nowbar/from-party';
+	import { device } from '$lib/client/device.svelte';
 	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
 	import { areaGroups } from './areas';
@@ -17,7 +18,7 @@
 	let { current }: Props = $props();
 
 	const groups = areaGroups(true);
-	const toFix = $derived(toFixOf(party.room));
+	const toFix = $derived(toFixOf(party.room, device.hiddenOn(party.room?.nightId)));
 	const locked = (control: string | null) =>
 		control !== null && party.me?.capabilities[control as keyof typeof party.me.capabilities] === 'locked';
 </script>

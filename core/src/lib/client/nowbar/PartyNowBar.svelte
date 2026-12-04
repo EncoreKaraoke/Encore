@@ -36,7 +36,7 @@
 	const now = $derived(
 		nowViewOf(party.now, { person: (id) => party.personView(id), song: (id) => party.songView(id) })
 	);
-	const toFix = $derived(toFixOf(party.room));
+	const toFix = $derived(toFixOf(party.room, device.hiddenOn(party.room?.nightId)));
 	const host = $derived(party.room?.host ?? null);
 	const dot = $derived(
 		dotOf({

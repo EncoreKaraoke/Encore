@@ -649,10 +649,11 @@ export const en = {
 			showAgain: 'Show it again',
 			open: (area: string) => `Open ${area}`
 		},
-		/** The box's admin by name when one is known (D-14, DL-BLD-57). */
-		adminWho: (first: string | undefined) => (first ? `${first}, the box's admin` : "the box's admin"),
-		// H-03 / H-04: the next step above the checks
+		// H-03 / H-04 §8: the next step above the checks, before the party and once it's on
 		next: {
+			onToFixSub: 'The party is on. Fix these when you can.',
+			allOkTitle: "The party's on.",
+			allOkBody: ' Every check is ready.',
 			toFix: (n: number) => `Ready for tonight: ${n} to fix`,
 			blockedReason: { before: 'The TV and ', after: ' must be ready before guests can come in.' },
 			startAnyway: 'Start the party anyway',
@@ -664,6 +665,7 @@ export const en = {
 		checks: {
 			heading: 'Ready for tonight',
 			subBefore: 'Only the TV and joining must be ready',
+			subStarted: 'Checks keep running all night',
 			readyFold: (n: number) => `${n} ready`
 		}
 	},

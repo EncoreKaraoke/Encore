@@ -36,6 +36,12 @@ test.describe('previewed, blocked', () => {
 		const first = sam.locator(`${CHECKS} [data-look="not-ready"], ${CHECKS} [data-look="needs-you"]`).first();
 		await expect(first.locator('button, a[href]').first()).toBeFocused();
 		await expect(sam.locator(`${CHECKS} [data-region="ready-fold"] summary`)).toContainText(/^\d ready$/);
+		// The PR's frames at 320 and in the split view, after the checks above.
+		for (const width of shots ? [320, 1280] : []) {
+			await sam.setViewportSize({ width, height: width === 320 ? 568 : 800 });
+			await sam.waitForTimeout(300);
+			await sam.screenshot({ path: `${shots}/h03-blocked-${width}.png`, fullPage: true });
+		}
 	});
 
 	test('H-03-AT-09, AT-10: offline, Start is off with the line; Lock everything closes none of the checklist', async ({
@@ -95,7 +101,8 @@ test.describe('previewed, guests can come in', () => {
 		await sam.goBack();
 		await expect(sam).toHaveURL(/\/room$/);
 		await expect(sam.locator(`${CHECKS}`)).toBeVisible();
-		await expect(sam.locator(NEXT)).toHaveCount(0);
+		await expect(sam.locator(`${NEXT}[data-step]`)).toHaveCount(0);
+		await expect(sam.getByRole('button', { name: /Start the party/ })).toHaveCount(0);
 		await sam.goForward();
 		await expect(sam).toHaveURL(/\/discover$/);
 	});
@@ -110,7 +117,10 @@ test.describe('previewed, guests can come in', () => {
 			.getByRole('button', { name: /Start the party/ })
 			.first()
 			.click();
-		await expect(sam.locator(NEXT)).toHaveCount(0);
+		// H-04: the party-on next step takes the place of H-03's, with no Start.
+		await expect(sam.locator(`${NEXT}[data-step]`)).toHaveCount(0);
+		await expect(sam.locator(NEXT)).toBeVisible();
+		await expect(sam.getByRole('button', { name: /Start the party/ })).toHaveCount(0);
 		await expect(sam).toHaveURL(/\/room$/);
 	});
 

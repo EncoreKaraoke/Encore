@@ -61,6 +61,12 @@
 			: { label: p.hideMine, scope: 'me' as const };
 	});
 	const wait = $derived(offline ? t.state.conn.wait : undefined);
+	// H-04 §3: the TV and sound checks link to the page that fixes them, while they are not ready or skipped.
+	const OPEN: Partial<Record<CheckView['id'], { href: string; area: string }>> = {
+		tv: { href: SCREENS, area: t.room.areas.screens },
+		sound: { href: '/room/sound', area: t.room.areas.sound }
+	};
+	const more = $derived(look === 'ready' || look === 'checking' ? undefined : OPEN[check.id]);
 </script>
 
 <li class="chk" data-check={check.id} data-look={look} data-dashed={offline || mine ? '' : undefined}>
@@ -99,7 +105,14 @@
 				>
 			{/if}
 			{#if hide}
-				<Button variant="quiet" size="tap" onclick={() => onhide(hide.scope)}>{hide.label}</Button>
+				<!-- Skip for tonight is the room's, a server write, so it waits offline; Hide and Show are this phone's. -->
+				<Button
+					variant="quiet"
+					size="tap"
+					disabled={offline && hide.scope === 'room'}
+					disabledReason={hide.scope === 'room' ? wait : undefined}
+					onclick={() => onhide(hide.scope)}>{hide.label}</Button
+				>
 			{/if}
 		</div>
 	{/if}
@@ -112,6 +125,10 @@
 				<p>{check.details}</p>
 			</details>
 		{/if}
+	{/if}
+	{#if more}
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a fixed Room settings route. -->
+		<a class="more" href={more.href}>{p.open(more.area)}</a>
 	{/if}
 </li>
 
@@ -182,6 +199,14 @@
 		flex: none;
 		inline-size: var(--enc-size-icon-sm);
 		block-size: var(--enc-size-icon-sm);
+	}
+	.more {
+		display: flex;
+		align-items: center;
+		min-block-size: var(--enc-size-tap-min);
+		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-semibold);
+		color: var(--enc-color-text-primary);
 	}
 	.details summary {
 		display: flex;

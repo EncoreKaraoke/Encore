@@ -1,6 +1,6 @@
 // C-01 Room settings on a real build, previewed (DL-BLD-58): the host card's three variants (AT-05), locked area rows
 // that still open (AT-07), End the night locked (AT-08), the split nav's "Ready for tonight" row, and Take host opening
-// C-22 over the hub. shortcut: the next step and the checklist (AT-01, AT-11 to AT-13) land with H-03 and H-04.
+// C-22 over the hub. The checklist is h04-checklist.spec; shortcut: the pre-party next step (AT-01) lands with H-03.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { en } from '$lib/copy/en';

@@ -101,6 +101,13 @@ test('toFixOf counts checks not ready or needing you; elapsedOf runs from positi
 	const checks = ['ready', 'not-ready', 'needs-you', 'checking'].map((state) => ({ state })) as never;
 	expect(toFixOf({ checks })).toBe(2);
 	expect(toFixOf(null)).toBe(0);
+	// Skipped for the room, or hidden on this phone: not counted (C-01 §7).
+	const marked = [
+		{ id: 'make', state: 'not-ready', hiddenForRoom: { by: { singerId: 's-a' }, at: '' } },
+		{ id: 'space', state: 'not-ready' },
+		{ id: 'test', state: 'not-ready' }
+	] as never;
+	expect(toFixOf({ checks: marked }, (id) => id === 'space')).toBe(1);
 	expect(elapsedOf(now(), T0 + 5_000)).toBe(35);
 	expect(elapsedOf(now({ state: 'paused' }), T0 + 5_000)).toBe(30);
 });

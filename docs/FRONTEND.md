@@ -2624,34 +2624,41 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
   - A locked area reads "Locked" and still opens. End the night asks first (H-09), or opens C-24 when it's locked.
   - The split view hides this list; `RoomAreas` is the list there.
 - shortcut:
-  - The next step before the party and the checklist are H-03's (below); H-04's party-on next step is #2069's.
+  - The next step and the checklist are H-03 and H-04's (below).
   - Feature a crate waits for H-10, and The box's Server admin row for G-36. That row's label also trips the
     no-"server" rule for guest copy.
   - Crates has no count yet.
 
-### First-run setup and Ready for tonight (H-03)
+### First-run setup and Ready for tonight (H-03, H-04)
 
-Before the party starts (`room.started === false`), `/room` puts a next step and the checks between the host card and
-the area list. `client/room/checks.ts` holds the rules (unit-tested), `check-actions.ts` the writes.
+`ReadyTonight` puts the next step and the checks between the host card and the area list on `/room`. It stays open
+under every lock. `client/room/checks.ts` holds the rules (unit-tested), `check-actions.ts` the requests.
 
-- **Next step** (`NextStep`): with a hard check (`HARD_CHECKS`: the TV, Phones can join) not Ready, the one primary
+- **Next step before the party** (`NextStep`, `room.started === false`): with a hard check (`HARD_CHECKS`: the TV, Phones can join) not Ready, the one primary
   "Ready for tonight: N to fix" and why guests can't come in; with only soft problems, that and a quiet "Start the
   party anyway"; with none, "Start the party". The primary scrolls to the first problem and focuses its first
   button, as a fresh arrival does (once the snapshot's checks are in; Back and Forward keep the title's focus).
 - **Start the party** (`POST /api/room/start`): not optimistic, one request however fast the taps; `409 stale` (it
   was already started) counts as started. Then the toast and Discover. Another phone's start takes this page to
-  party-on in place. Joined only, so Lock everything closes none of it (R4B-07); offline it waits.
-- **The checks** (`ReadyChecks`, C12 rows): the six in the phone's order, never `screens`. Before the party the
-  problems come first and the Ready rows fold into "{n} ready". `toView` builds each row from the wire `Check` (H-04
-  §4): the phone's name, the server's line, then Skipped for tonight, the TV dropped, Asked {admin} at {time} (or
-  the box's admin), Hidden on your phone and, offline, Last checked.
-- **Row actions** (H-04 §6): a fix is its check's request (the TV and the test song recheck; Sound plays the chime,
-  then Yes, I heard it); Ask the box's admin; Skip for tonight with Undo (never a hard check; a box check for the
-  host or an admin); Hide on my phone with Undo, and Show it again (`device.hiddenChecks`, per night).
+  party-on in place. Joined only, so Lock everything closes none of it (R4B-07); offline it waits. A `410
+  room_ended` goes to S-07's `/ended`.
+- **Next step once it's on** (H-04): the amber "Ready for tonight: N to fix" scrolls to the first fix and focuses
+  it; at 0 it's the "party's on" plate. `toFixOf` leaves out checks skipped for the room and hidden on this phone, so
+  the Now bar, the drawer, You and the hub agree.
+- **The checks** (C12 rows): the six in the phone's order, never `screens`. Before the party the problems come first
+  and the Ready rows fold into "{n} ready". `toView` builds each row from the wire `Check` (H-04 §4): the phone's
+  name, the server's line, then Skipped for tonight, the TV dropped, Asked {admin} at {time} (or the box's admin),
+  Hidden on your phone and, offline, Last checked. A box check's one fix is Ask {admin}, with its "box's job" line;
+  the TV and sound rows link to Screens and Sound.
+- **Row actions** (H-04 §6): recheck, the test sound and "Yes, I heard it" wait for the server and show Checking
+  meanwhile. Skip for tonight is optimistic with Undo (never a hard check; a box check for the host or an admin).
+  Hide on my phone is the device's own list per night (`device.hideCheck` / `showCheck`), with Undo, and sends
+  nothing.
+- **Offline:** rows go dashed and the server actions wait with the reason; Hide and Show still work. So C-01 passes
+  `ownOffline` to the shell and keeps only the host card and the area list in an offline fieldset.
+- **Split view:** problems first in a two-column grid, the ready rows in a "N ready" fold, and no amber button (the
+  left list says it).
 - **The start hold** is on only with the preview flag (docs/SERVER.md › Party lifecycle).
-- shortcut: H-04's party-on next step, the split view's two-column grid, and Hide on my phone while offline (the
-  shell's fieldset turns every control off) are #2069's.
-- A `410 room_ended` on Start goes to S-07's `/ended`.
 
 ### C-02 Turns
 

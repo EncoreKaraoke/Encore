@@ -52,8 +52,6 @@ const config: KnipConfig = {
 		'tests/parity/design/**',
 		'src/lib/client/device.svelte.ts',
 		'src/lib/party/types.ts',
-		// shortcut: C12's list is built ahead of its screen (H-04); the Room setup switch PR (#2128) mounts it.
-		'src/lib/components/enc/checks/CheckList.svelte',
 		// shortcut: the DS-20 icon set ships whole before any screen uses it; drop once the switch PRs import them.
 		'src/lib/components/enc/icons/**'
 	],

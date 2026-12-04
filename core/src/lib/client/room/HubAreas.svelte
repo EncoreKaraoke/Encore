@@ -7,6 +7,7 @@
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { toFixOf } from '$lib/client/nowbar/from-party';
+	import { device } from '$lib/client/device.svelte';
 	import { hostStateOf } from '$lib/client/drawer/controls';
 	import { openSheet } from '$lib/client/shell/history.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
@@ -29,7 +30,11 @@
 	const hostName = $derived((host && party.people.get(host.by.singerId)?.firstName) || t.singer.host);
 	const who = $derived(hostStateOf(host, meId, () => hostName));
 	const locks = $derived(locksOf(host).length);
-	const values = $derived(party.room ? areaValues(party.room, [...party.people.values()], toFixOf(party.room)) : {});
+	const values = $derived(
+		party.room
+			? areaValues(party.room, [...party.people.values()], toFixOf(party.room, device.hiddenOn(party.room.nightId)))
+			: {}
+	);
 	const locked = (control: string | null) =>
 		control !== null && party.me?.capabilities[control as keyof typeof party.me.capabilities] === 'locked';
 	const hostRow = $derived(
