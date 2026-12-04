@@ -17,12 +17,11 @@ export function crateOrder(crates: CrateSummary[], phase: Phase | null): CrateSu
 		.map(({ c }) => c);
 }
 
-/** G-09 §8: "Hand-picked by Alex for tonight." when one person made every crate (+ the featured sentence when one is
- *  featured), else "Hand-picked for tonight." (DL-00-32). */
+/** G-09 §8: "Hand-picked by Alex for tonight." when one person made every crate, else "Hand-picked for tonight."
+ *  (DL-00-32). No featured sentence: the tile's star and "· Featured" already say it (owner rule on repeated copy). */
 export function cratesSub(crates: CrateSummary[], nameOf: (id: string) => string | undefined): string {
 	const name = onlyMaker(crates, nameOf);
-	if (!name) return t.crates.subNone;
-	return crates.some((c) => c.featured) ? t.crates.subFeatured(name) : t.crates.sub(name);
+	return name ? t.crates.sub(name) : t.crates.subNone;
 }
 
 /** "4 ready", or "4 ready · Featured" on the featured tile. */
