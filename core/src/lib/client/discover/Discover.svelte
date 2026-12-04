@@ -130,6 +130,7 @@
 	});
 
 	const seeAll: Partial<Record<ShelfId, string>> = {
+		'ready-tonight': '/browse/ready',
 		'room-loves': '/browse/room',
 		'sung-tonight': '/browse/tonight',
 		'you-sang-last-time': '/browse/last'
