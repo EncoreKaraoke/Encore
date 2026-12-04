@@ -2567,8 +2567,6 @@ replaces the stand-in; the real join is still the old one at `/` until switch gr
   answer; G-02 §3 and §8 still list both.
 - **Dev fixtures:** `?state=code-wrong` and `?state=code-expired` show the plates with no request, the expired one with
   empty boxes.
-- **Not yet:** the server still mints codes from a mixed alphabet (`contract/core/room-code.ts`), not D-19's 4
-  letters and 2 digits, so a real room's code can't be typed in these boxes until the minting follows D-19.
 
 ### Removed from the room (S-08)
 
