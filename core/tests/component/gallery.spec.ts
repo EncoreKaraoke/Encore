@@ -1,0 +1,95 @@
+// The `component` project (05 §4.2, QA-08, QA-09): every /components/enc section, in every frame, text size, phase
+// and motion setting, passes quality(page) and axe-core WCAG 2.2 AA. The section list is read from the frame page,
+// which builds it from the gallery's own import.meta.glob (DS-25), so a new section file is tested with no edit here.
+import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { startGallery, type Gallery } from '../playwright/world/gallery';
+import { quality, watchQuality, formatFailures, type QualityOptions } from '../parity/quality';
+import {
+	DUE,
+	FRAMES,
+	PHASES,
+	TEXT_SIZES,
+	frameQuery,
+	type FrameName,
+	type FrameParams
+} from '$lib/gallery/enc/registry';
+
+const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const SURFACE: Record<FrameName, QualityOptions['surface']> = { phone: 'phone', wide: 'wide', tv: 'tv' };
+
+// In order, in one worker: parallel workers would each boot a `vite dev` racing on the shared .svelte-kit output.
+test.describe.configure({ mode: 'default' });
+
+let gallery: Gallery;
+test.beforeAll(async ({ browser }) => {
+	test.setTimeout(120_000);
+	gallery = await startGallery('/components/enc/frame');
+	// Past vite's one dependency-optimizer reload, so no test's page is reloaded under it.
+	const context = await browser.newContext();
+	await gallery.open(await context.newPage(), '/components/enc/frame', 'section#C1');
+	await context.close();
+});
+test.afterAll(async () => gallery?.stop());
+test.afterEach(async ({ page }, info) => {
+	if (info.status === info.expectedStatus) return;
+	await info.attach('vite.log', { body: gallery?.log() ?? '' });
+	await info.attach('page.txt', { body: page.url() });
+});
+
+/** Loads one frame on the test's own fresh page, so quality(page)'s error log belongs to this load alone. */
+async function openFrame(page: Page, p: FrameParams): Promise<void> {
+	await page.setViewportSize({ width: FRAMES[p.frame].width, height: FRAMES[p.frame].height });
+	await page.emulateMedia({ reducedMotion: p.reduceMotion ? 'reduce' : 'no-preference' });
+	await watchQuality(page);
+	await page.goto(`${gallery.baseURL}/components/enc/frame?${frameQuery(p)}`, { waitUntil: 'networkidle' });
+	await page.locator('[data-section]').first().waitFor();
+}
+
+for (const frame of Object.keys(FRAMES) as FrameName[])
+	for (const text of TEXT_SIZES)
+		for (const phase of PHASES)
+			for (const reduceMotion of [false, true]) {
+				const label = `${frame} ${FRAMES[frame].width}×${FRAMES[frame].height}, text ${text}, ${phase}, motion ${reduceMotion ? 'reduce' : 'on'}`;
+				// One load per combination with every section of the frame on it: per-section loads cost 31× the time,
+				// and each failure already names its element (axe's target sits under a `section#<id>`).
+				test(`QA-08, QA-09: every section passes quality and axe at ${label}`, async ({ page }) => {
+					await openFrame(page, { frame, text, phase, reduceMotion, section: null });
+					expect(await page.locator('[data-section]').count()).toBeGreaterThan(0);
+					const q = await quality(page, { surface: SURFACE[frame] });
+					const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+					const found = [
+						...(q.length ? [formatFailures(q)] : []),
+						...axe.violations.map(
+							(v) => `[axe ${v.id}] ${v.help}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`
+						)
+					];
+					expect(found, found.join('\n')).toEqual([]);
+				});
+			}
+
+test('QA-08: the project tests every part due at GATE-2, read from the gallery page', async ({ page }) => {
+	await openFrame(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: null });
+	const ids = await page.locator('[data-section]').evaluateAll((els) => els.map((e) => e.id));
+	for (const d of DUE) expect(ids).toContain(d.id);
+});
+
+test('QA-09: an injected button with no name fails axe', async ({ page }) => {
+	await openFrame(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'C8' });
+	await page.evaluate(() => document.querySelector('[data-section="C8"]')!.append(document.createElement('button')));
+	const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+	expect(axe.violations.map((v) => v.id)).toContain('button-name');
+});
+
+test('QA-08: an injected 40 px button fails the tap-target check', async ({ page }) => {
+	await openFrame(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'C8' });
+	await page.evaluate(() => {
+		const b = Object.assign(document.createElement('button'), { textContent: 'Go' });
+		b.style.cssText = 'width:40px;height:40px;padding:0';
+		document.querySelector('[data-section="C8"]')!.append(b);
+	});
+	const failures = await quality(page, { surface: 'phone' });
+	expect(failures.filter((f) => f.check === 'tap-target').map((f) => f.message)).toEqual([
+		expect.stringContaining('40 × 40 px, under 44 × 44')
+	]);
+});

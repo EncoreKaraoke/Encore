@@ -55,6 +55,7 @@
 		"tailwind-variants": "^3.3.0"
 	},
 	"devDependencies": {
+		"@axe-core/playwright": "4.14.1",
 		"@eslint/js": "^10.0.1",
 		"@playwright/test": "1.56.1",
 		"@sveltejs/kit": "^2.63.0",

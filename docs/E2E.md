@@ -17,6 +17,7 @@ Four kinds of artifact; the gate's timing half runs as its own project:
 | `probe`      | no — advisory `probes` check on every PR; nightly in CI  | one subject per spec                                                                                                           |
 | `shot`       | **cannot** — a screenshot cannot fail a build            | frames, each driven INTO its state                                                                                             |
 | `parity`     | **Yes** — `--project=parity`, a step in the `core` job   | prototype-vs-app parity (`core/tests/parity/`): the pinned prototypes, served on loopback; see below                           |
+| `component`  | **Yes** — its own `core-component` job                   | /components/enc in every frame and toggle, under `quality(page)` and axe-core WCAG 2.2 AA (QA-08, QA-09)                       |
 
 CI is `.github/workflows/ci.yml` (`gate:measured` in the `core` job, `--project=flow fuzz.spec.ts` in its own
 `core-fuzz` job beside it) on every pull request

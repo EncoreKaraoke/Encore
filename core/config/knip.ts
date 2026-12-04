@@ -31,7 +31,8 @@ const config: KnipConfig = {
 		// by the specs, so the graph covers it from here. `playwright.config.ts` is auto-detected by knip's
 		// Playwright plugin, like the configs above.
 		'tests/playwright/**/*.spec.ts',
-		'tests/parity/**/*.spec.ts'
+		'tests/parity/**/*.spec.ts',
+		'tests/component/**/*.spec.ts'
 	],
 	project: ['src/**/*.{ts,svelte}', 'tests/**/*.{ts,mjs}'],
 	// shadcn-generated: the library exposes its whole surface on purpose and `shadcn-svelte add <name>`

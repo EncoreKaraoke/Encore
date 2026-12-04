@@ -4,7 +4,8 @@
 #
 # Actions are pinned by commit SHA (the tag is the comment beside it). No secrets: the token is read-only.
 #
-# A PR runs only the fast jobs: core (unit, typecheck, format, build), core-lint and css-baseline. gate:measured,
+# A PR runs only the fast jobs: core (unit, typecheck, format, build), core-lint, css-baseline and core-component
+# (the gallery's QA-08 / QA-09 checks, about 2 minutes, which 05 §4.8 requires on PRs). gate:measured,
 # the parity specs, core-fuzz and tv-bundle run on every push to main (nightly.yml re-checks main each night).
 #
 # `core-gate` runs on every PR and passes when its jobs passed or were skipped, so a skipped PR never waits on
@@ -141,6 +142,40 @@ jobs:
         env:
           URL: ${{ steps.parity-report.outputs.artifact-url }}
         run: echo "[Parity report]($URL) (download, then open index.html)" >> "$GITHUB_STEP_SUMMARY"
+
+  # The /components/enc gallery under quality(page) and axe-core (05 §4.2, QA-08, QA-09). Its own check, made
+  # required on PRs in branch protection rather than through core-gate.
+  core-component:
+    name: core-component
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install -g bun@${{ env.BUN_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
+      - run: bun install --frozen-lockfile
+      # The suite's global setup requires a build, though the gallery itself is served by `vite dev`.
+      - run: bun run build
+      - run: bun x playwright test --project=component
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-artifacts-component
+          path: core/tests/playwright/.artifacts/
+          retention-days: 3
 
   core-lint:
     name: core-lint
