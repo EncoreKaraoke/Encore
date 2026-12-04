@@ -2257,6 +2257,14 @@ sections for one frame (`?frame=phone|wide|tv&text=100|130&phase=…&motion=redu
 390 / 1280, TV parts only at 960 × 540 (DL-BLD-08). `/components/enc` puts that page in an iframe of the
 frame's size, with toggles.
 
+### C8 buttons on new screens
+
+A new screen's root calls `useEncUi()` (`src/lib/design/ui.ts`), and `ui/button` then renders its Encore set
+beside the old one (DL-BLD-03). A disabled C8 button is a native `disabled` button, so Tab skips it; its
+`disabledReason` sits beside it, linked by `aria-describedby` (C-BTN-02). A disabled C4 browse tile is the
+opposite on purpose: it keeps `aria-disabled` and stays focusable, so its caption, the reason, can still be
+reached (02 C4).
+
 ## The television surface
 
 The TV is a ten-foot, gesture-poor, unattended surface. It is not a wide phone, and the rules below are

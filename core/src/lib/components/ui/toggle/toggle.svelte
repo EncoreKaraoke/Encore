@@ -9,7 +9,8 @@
 		base: "group/toggle inline-flex min-h-enc-tap min-w-enc-tap items-center justify-center gap-enc-xs rounded-enc-pill px-enc-base font-enc-semibold whitespace-nowrap disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-status-error-fg aria-pressed:bg-surface-pressed data-[state=on]:bg-surface-pressed [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-icon-sm",
 		variants: {
 			variant: {
-				default: 'bg-transparent',
+				// border-0: Preflight is off, so a <button> keeps the UA's outset border unless the variant clears it.
+				default: 'border-0 bg-transparent',
 				outline: 'border-hairline border-border-strong bg-transparent'
 			},
 			size: {

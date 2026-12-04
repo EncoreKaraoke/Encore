@@ -123,11 +123,25 @@ const noLiteralUiStrings = {
 // 02 C8 deviation (DL-BLD-03): new-screen code uses only the Encore button set, and C-BTN-02's disabled-with-reason.
 const ENC_VARIANTS = ['primary', 'secondary', 'quiet', 'add', 'ok', 'danger'];
 const ENC_SIZES = ['action', 'tall', 'tap', 'icon'];
-const literalOf = (attr) => {
-	if (attr.value.length === 1 && attr.value[0].type === 'SvelteLiteral') return attr.value[0].value;
-	const expr = attr.value.length === 1 && attr.value[0].type === 'SvelteMustacheTag' ? attr.value[0].expression : null;
-	return expr?.type === 'Literal' && typeof expr.value === 'string' ? expr.value : null;
+const BUTTON_MODULE = /(^|\/)components\/ui\/button(\/index(\.js)?|\/button\.svelte)?$/;
+
+/** Every string an expression can evaluate to, where that is knowable: `a ? 'x' : 'y'`, `a && 'x'`, `a ?? 'x'`. */
+function stringsOf(expr) {
+	if (!expr) return [];
+	if (expr.type === 'Literal') return typeof expr.value === 'string' ? [expr.value] : [];
+	if (expr.type === 'TemplateLiteral' && expr.expressions.length === 0) return [expr.quasis[0].value.cooked];
+	if (expr.type === 'ConditionalExpression') return [...stringsOf(expr.consequent), ...stringsOf(expr.alternate)];
+	if (expr.type === 'LogicalExpression') return [...stringsOf(expr.left), ...stringsOf(expr.right)];
+	return [];
+}
+const valuesOf = (attr) => {
+	if (attr.type !== 'SvelteAttribute' || attr.value.length !== 1) return [];
+	const [v] = attr.value;
+	return v.type === 'SvelteLiteral' ? [v.value] : v.type === 'SvelteMustacheTag' ? stringsOf(v.expression) : [];
 };
+/** `Button`, `B.Root` and the like, as the element tag spells it. */
+const tagName = (n) =>
+	n.type === 'Identifier' ? n.name : n.type === 'SvelteMemberExpressionName' ? `${tagName(n.object)}.${n.property.name}` : '';
 
 const encButtonProps = {
 	meta: {
@@ -141,25 +155,42 @@ const encButtonProps = {
 		}
 	},
 	create(context) {
-		return {
-			SvelteElement(node) {
-				if (node.kind !== 'component' || node.name.type !== 'Identifier' || node.name.name !== 'Button') return;
-				const attrs = node.startTag.attributes.filter((a) => a.key && a.type !== 'SvelteSpreadAttribute');
-				const named = (k) => attrs.find((a) => a.key.name === k);
-				for (const [key, allowed] of [
-					['variant', ENC_VARIANTS],
-					['size', ENC_SIZES]
-				]) {
-					const attr = named(key);
-					const v = attr && attr.type === 'SvelteAttribute' ? literalOf(attr) : null;
-					if (v !== null && !allowed.includes(v))
+		// The tags that render ui/button: `Button` always, plus whatever the file imports it as (`{ Button as B }`,
+		// `{ Root }`, the default of button.svelte, or `* as B` used as `B.Button` / `B.Root`).
+		const tags = new Set(['Button']);
+		const elements = [];
+		const check = (node) => {
+			const attrs = node.startTag.attributes.filter((a) => a.key && a.type !== 'SvelteSpreadAttribute');
+			const named = (k) => attrs.find((a) => a.key.name === k);
+			for (const [key, allowed] of [
+				['variant', ENC_VARIANTS],
+				['size', ENC_SIZES]
+			]) {
+				const attr = named(key);
+				for (const v of attr ? valuesOf(attr) : [])
+					if (!allowed.includes(v))
 						context.report({ node: attr, messageId: key, data: { v, allowed: allowed.join('|') } });
+			}
+			const disabled = named('disabled');
+			const value = disabled?.type === 'SvelteAttribute' ? disabled.value : [];
+			const isFalse = value.length === 1 && value[0].expression?.type === 'Literal' && value[0].expression.value === false;
+			if (disabled && !isFalse && !named('disabledReason')) context.report({ node: disabled, messageId: 'reason' });
+		};
+		return {
+			ImportDeclaration(node) {
+				if (!BUTTON_MODULE.test(node.source.value)) return;
+				for (const s of node.specifiers) {
+					if (s.type === 'ImportNamespaceSpecifier') ['Button', 'Root'].forEach((m) => tags.add(`${s.local.name}.${m}`));
+					else if (s.type === 'ImportDefaultSpecifier') tags.add(s.local.name);
+					else if (['Button', 'Root'].includes(s.imported.name)) tags.add(s.local.name);
 				}
-				const disabled = named('disabled');
-				const value = disabled?.type === 'SvelteAttribute' ? disabled.value : [];
-				const isFalse = value.length === 1 && value[0].expression?.type === 'Literal' && value[0].expression.value === false;
-				const off = disabled && !isFalse;
-				if (off && !named('disabledReason')) context.report({ node: disabled, messageId: 'reason' });
+			},
+			SvelteElement(node) {
+				if (node.kind === 'component') elements.push(node);
+			},
+			// Imports may follow the markup in source order, so tags are matched once the file is read.
+			'Program:exit'() {
+				for (const node of elements) if (tags.has(tagName(node.name))) check(node);
 			}
 		};
 	}
