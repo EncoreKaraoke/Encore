@@ -157,9 +157,9 @@ async function httpStatus(run: () => unknown): Promise<number> {
 
 test('not previewed (DL-BLD-58): the old flow stands, /admin goes to /host?next=, and the new doors are a 404', async () => {
 	installApp();
-	// The gate lets every admin URL through on an unpreviewed box, signed out included.
+	// The gate lets every admin URL through on an unpreviewed box, signed out included, and opens no admin channel.
 	for (const path of GATED)
-		expect(await unpreviewedGate(pageEvent(path)), path).toEqual({ admin: { signedIn: false } });
+		expect(await unpreviewedGate(pageEvent(path)), path).toEqual({ admin: { signedIn: false, preview: false } });
 	// The old Accounts page's requireHost sends a signed-out browser to /host, as main does (a 303 keeps `#k=`).
 	const accounts = { ...(pageEvent('/admin?at=theo') as object), parent: async () => ({}) } as never;
 	expect(await outcome(() => accountsLoad(accounts))).toEqual({
