@@ -170,7 +170,10 @@ export const loginGuard = (app: EncoreApp): LoginGuard => {
 	return g;
 };
 
-export type Refusal = { ok: false; status: 400 | 401 | 409 | 429; error: string };
+/** `retryAfter`: whole seconds until a locked login takes a try again; absent for the address bucket's 429. */
+export type Refusal = { ok: false; status: 400 | 401 | 409 | 429; error: string; retryAfter?: number };
+
+const secondsLeft = (s: Strikes, now: number) => Math.max(1, Math.ceil((s.until! - now) / 1000));
 
 /**
  * A login. Every failure answers WRONG with 401: an unknown username, a wrong password and a locked account read
@@ -203,7 +206,9 @@ export async function logIn(
 		}
 		// A locked account is not struck again, so guessing can't stretch the lock past its cap. D-34: a lock reads as
 		// the address bucket does (429), and an unknown name locks the same way, so neither says whether it exists.
-		if (locked) return { ok: false as const, status: 429 as const, error: TOO_MANY };
+		// Its Retry-After is the time left on the lock (#2555); an unknown name's lock counts down the same way.
+		if (locked)
+			return { ok: false as const, status: 429 as const, error: TOO_MANY, retryAfter: secondsLeft(strikes, now) };
 		const next = afterFailure(strikes, now);
 		if (login) app.people.setLoginFailures(login.personId, next.failed, next.until);
 		else guard.setUnknown(key, next);
