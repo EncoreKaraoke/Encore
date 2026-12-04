@@ -89,6 +89,27 @@ test('QA-09: an injected button with no name fails axe', async ({ page }) => {
 	expect(axe.violations.map((v) => v.id)).toContain('button-name');
 });
 
+// The frame loads its surface's own stylesheet: tv.css on the TV frame, so a TV part shows TV-39's rice ring.
+for (const [frame, token] of [
+	['phone', '--enc-color-accent-focus'],
+	['tv', '--enc-color-accent-focus-tv']
+] as const)
+	test(`TV-39: the ${frame} frame draws its surface's ring (${token})`, async ({ page }) => {
+		await openFrame(page, { frame, text: 100, phase: 'peak', reduceMotion: false, section: null });
+		const ring = await page.evaluate((token) => {
+			const b = Object.assign(document.createElement('button'), { textContent: 'Ring' });
+			document.querySelector('[data-section]')!.append(b);
+			b.focus();
+			const probe = document.createElement('span');
+			probe.style.color = `var(${token})`;
+			b.after(probe);
+			const r = { visible: b.matches(':focus-visible'), got: getComputedStyle(b).outlineColor };
+			return { ...r, want: getComputedStyle(probe).color };
+		}, token);
+		expect(ring.visible).toBe(true);
+		expect(ring.got).toBe(ring.want);
+	});
+
 test('QA-08: an injected 40 px button fails the tap-target check', async ({ page }) => {
 	await openFrame(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'C8' });
 	await page.evaluate(() => {
