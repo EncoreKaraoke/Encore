@@ -48,6 +48,7 @@ export * from './socket';
 export type * from './admin-http';
 export type * from './playlists-http';
 export type * from './crates';
+export type * from './songs';
 export { REACTIONS } from './core/events';
 export type { RoomSettings } from './core/settings';
 export type { JobType } from './core/types';

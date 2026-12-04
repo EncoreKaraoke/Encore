@@ -156,7 +156,7 @@ export class QueueStore {
 	}
 	/** "Surprise song" on one of MY waiting songs (#1463). Absolute; moves nothing. */
 	setSurprise(id: string, on: boolean): void {
-		this.#optimistic({ op: 'surprise', id, on });
+		this.#optimistic({ op: 'turn.surprise', id, on });
 	}
 	/** "Not yet": move MY entry back to `toIdx` (a whole-queued-list index), spending its one deferral. */
 	notYet(id: string, toIdx: number): void {

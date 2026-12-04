@@ -328,7 +328,7 @@ export function validateCommand(cmd: ClientCommand, deps: HubDeps): string | nul
 			return onDeckOpRefusal(op, deps);
 		case 'turn.for-room':
 			return forRoomOpRefusal(op, deps);
-		case 'surprise':
+		case 'turn.surprise':
 			return surpriseOpRefusal(op, deps);
 		case 'status':
 			// SERVER-OWNED: only player.ts calls applyQueueOp directly for a status change. From a client it

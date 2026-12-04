@@ -69,6 +69,7 @@ import { PlayLog } from './media/play-log';
 import { NightLog } from './nights/repository';
 import { Playlists } from './playlists/repository';
 import { Crates } from './crates/repository';
+import { SearchLog } from './songs/search-log';
 import { createSigner, type Signer } from './signed-token';
 import { RoomChecks } from './checks/service';
 import { SavedWorkers } from './jobs/saved-workers';
@@ -126,6 +127,8 @@ export interface EncoreApp {
 	playlists: Playlists;
 	/** The box's crates (D-09), per room; they outlast a night. */
 	crates: Crates;
+	/** Settled song searches, for the search door's chips (D-36). */
+	searchLog: SearchLog;
 	/** The one signer for short-lived tokens (playlist restore, line undo). Its key never leaves this process. */
 	signer: Signer;
 	/** The served room's setup checks (D-13), kept built for every snapshot. */
@@ -752,6 +755,7 @@ export function getApp(): EncoreApp {
 		nights: new NightLog(db),
 		playlists,
 		crates,
+		searchLog: new SearchLog(db),
 		signer: createSigner(),
 		checks: new RoomChecks(db),
 		settings,

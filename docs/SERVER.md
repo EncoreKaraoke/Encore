@@ -1834,6 +1834,39 @@ and `cratesRev` are D-42's (ENC-API-142).
 - **Starters.** `GET /api/room/crates/suggestions` returns the names Belters, Duets, Warm-up and Last call, less any
   the room already has; a chip is a plain `POST`. Names from library tags and history wait for a tag source.
 
+### Song search
+
+03 D-36 (ENC-API-136). Three joined, read-only endpoints in `src/lib/server/songs/catalog.ts`, each answering `Song`
+(D-01) so a result renders with the song card and is added with `line.add`. Every answer is `private, no-store`, and
+nobody joined to the room on now gets `401 not_joined`. The types are `src/lib/contract/songs.ts`.
+
+- **`GET /api/songs/search?q=&part=library|online&limit=`** (R15: one endpoint, two parts). `q` is trimmed and at most
+  100 characters; `limit` is 1–50 (default 50); anything else is `400 bad_request`.
+  - **No `q`:** the door's chips, `{ part: 'suggest', recent, tonight }`. `recent` is this person's last 6 distinct
+    queries (their singer's, and their kept person's on any phone); `tonight` is the room's queries of the last
+    6 hours that at least two people used.
+  - **`part=library`:** the catalog only, no network. Today's matching: a case-insensitive substring of title or
+    artist. `ready` lists ready songs first (most played, then by title), then songs still to make (`held` while
+    nothing can make songs, D-12); `cant` is its own list; `total` counts before `limit`. A query that matched
+    something is written to `search_log` (lower-cased), except for someone who chose "Don't keep my nights".
+    Rows over 7 days old go on each write and in the daily sweep; Delete me takes the person's rows and their
+    singer rows'.
+  - **`part=online`:** the online sources only (`media/online-search.ts`, shared with the old `GET /api/search`).
+    `q` needs 3 characters. Each hit is materialised as a `media` row, so it can be added like any song. A hit the
+    library part already lists is left out, each title keeps at most 3 versions with a karaoke one first, and
+    `clipped` says more existed. Every source failing is `503 offline_worker`.
+  - More than 20 searches in 10 s from one singer is `429 rate_limited` with `Retry-After: 1`.
+- **`GET /api/songs/{mediaId}`** (G-10): the song whatever its state, `savedIn` (the caller's own playlists that hold
+  it, by the song's origin), and for a song that can't be made three ready alternatives from its crate, else from the
+  room-loves shelf (fewer than 3 and the field is left out). `404 not_found` for no such song.
+- **`GET /api/room/surprise?not=`** (G-11): one ready song, uniformly at random, not on stage, not in the line, not
+  sung tonight and not `not`. Fewer than 3 qualifying is `404 not_found`. `seed` makes the pick repeatable for the
+  parity suite, and is `400` unless `ENCORE_FIXTURES=1` and the caller is on loopback (as the fixture route).
+- **The surprise op is `turn.surprise`** (DL-BLD-33): the old queue op `surprise` is renamed in place in the one
+  reducer, the hub's gate and the old store.
+- **Not yet:** banned songs (D-49) are not left out of Surprise, the query `duets` matches no song until lyrics carry
+  duet parts, and there is no `503 starting` (nothing marks the box as still starting).
+
 ### Signed tokens
 
 `src/lib/server/signed-token.ts` is the one signer for short-lived server tokens: the playlist restore (D-08) and the

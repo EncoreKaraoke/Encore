@@ -7,6 +7,7 @@ import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository
 import { PeopleRepository, DEVICE_COOKIE } from '$lib/server/people/repository';
 import { NightLog } from '$lib/server/nights/repository';
 import { Playlists } from '$lib/server/playlists/repository';
+import { SearchLog } from '$lib/server/songs/search-log';
 import { createSigner } from '$lib/server/signed-token';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';
@@ -40,6 +41,7 @@ function installApp() {
 		people: new PeopleRepository(db),
 		nights: new NightLog(db),
 		playlists: new Playlists(db),
+		searchLog: new SearchLog(db),
 		signer: createSigner(),
 		hostKey: new HostKey(db, KEY),
 		settings: new SettingsRepository(db),
