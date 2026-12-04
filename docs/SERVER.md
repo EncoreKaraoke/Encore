@@ -1416,13 +1416,14 @@ as the same person. There is no email, no password and no signup screen.
   [night](#your-night) and [playlist](#playlists) of the person, except tonight's playlists (made since tonight's
   join), which go back to tonight's singer so the night keeps working. Anything else later keyed on a singer or
   a person must be deleted there too. It answers the caller's `MeView`, now `kept: false`.
-- **Reset phones** (`/admin` → Accounts; `POST /api/admin/accounts/{personId}/sign-out-phones`, admin only) is the host's way to
-  clear a kept person when their own phone can't: it does what Delete me does with no night kept (every device
-  revoked, every signed-in night ended and its sockets released, the person and every recorded night removed,
-  through the same `forgetPerson`), so no old
-  device cookie is welcomed back and the owner joins fresh and can tap Keep me again. The `/host` page lists the
-  kept people (name, colour, phone count) to the host alone; an unknown id is 404. Nothing is broadcast: guests
-  see only that person's own nights leave, as on any session end.
+- **Sign out phones** (`/admin` → Accounts, "Reset phones" on the old page; `POST
+  /api/admin/accounts/{personId}/sign-out-phones`, admin only, #2547) is the admin's way to end a kept person's
+  phones when their own phone can't: every device is revoked and every signed-in night ended with its sockets
+  released (`signOutPhones` in `people/keep.ts`), so no old device cookie is welcomed back. The account stays:
+  its login, recorded nights and playlists are untouched, and the owner logs in again (or joins fresh and taps
+  Keep me). A person left with no login and no phone can't come back, so the daily prune forgets them. It answers
+  `{ signedOut }`; an unknown id is 404. Nothing is broadcast: guests see only that person's own nights leave, as
+  on any session end.
 - **An ended night's name** (a rotating returning join, Reset phones, Sign out other phones, Delete me): the night's sockets stop counting
   (`PresenceTracker.endSession`), and its name stays held while it has a queued or playing turn, so a new guest
   cannot join under the name that turn waits under. Once the turn has played or been removed, the name is free
@@ -1443,7 +1444,7 @@ as the same person. There is no email, no password and no signup screen.
 | A forged device cookie, or another phone's after Sign out other phones           | 401: it resolves to no row.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | A copy of this phone's own cookie (sniffed over HTTP)                            | It shares this phone's row, so it works only until the token rotates (the owner's one-tap join or Sign out other phones) and the owner's phone then presents the new one (its `/ws` upgrade, about a second later), or 2 minutes pass; after that it gets 401. Inside that window the copy is answered with the current token, as the owner's own retry would be.                                                                                                                                                                                                                                                              |
 | A copy of both cookies, device and singer, kept in the room with its socket open | The owner's one-tap return ends that night: its session is refused and its socket closed, so the copy can no longer queue or skip as them (#1250).                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| The thief uses the copy first                                                    | The rotation goes the other way. Once the grace ends, the owner's phone is no longer welcomed back, which is how the theft shows, and it can no longer sign out, rename or delete the person. The thief, holding the only live token and a linked night, CAN rename the person and Delete me them, history included. The recovery is the host's Reset phones on `/host`: it signs out every phone kept as that person, the thief's included, and forgets the person, so the owner joins fresh and keeps themselves again. This sits inside the plain-HTTP Wi-Fi sniffing risk below: an HTTPS proxy is what prevents the copy. |
+| The thief uses the copy first                                                    | The rotation goes the other way. Once the grace ends, the owner's phone is no longer welcomed back, which is how the theft shows, and it can no longer sign out, rename or delete the person. The thief, holding the only live token and a linked night, CAN rename the person and Delete me them, history included. The recovery is the admin's Sign out phones: it signs out every phone kept as that person, the thief's included, and keeps the account, so the owner logs in again (or joins fresh and keeps themselves again). This sits inside the plain-HTTP Wi-Fi sniffing risk below: an HTTPS proxy is what prevents the copy. |
 | A phone lost or sold                                                             | Sign out other phones from the phone you have, or Delete me, or ask the host to Reset phones. Or wait: 180 days unused and it is signed out.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | A guest resetting someone's phones                                               | 403: Reset phones needs the host session; a guest's or the TV's cookie holds no host capability, and a cross-site request is refused by the Origin check first.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | A device cookie planted from another port on this host (plain HTTP only)         | The victim sees "Welcome back" with the planter's name and taps "I'm someone else"; the planter gains nothing from it, but the plant blocks the victim's own Keep me (409). `__Host-` closes it over HTTPS.                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -1526,7 +1527,8 @@ rules and `PeopleRepository` the rows.
     with an opaque `next`. `lastSeen` is their newest phone's, else when they were kept; `nightsKept` counts their
     nights; `isHostNow` is the room's host right now. `GET /api/admin/accounts/{personId}` adds `username`, `isMe`
     (the caller's own kept person) and `lastAdminLogin` (theirs is the box's only admin login); `404` for nobody.
-  - `POST …/sign-out-phones` answers `{ signedOut }`, the phones it signed out (Reset phones above).
+  - `POST …/sign-out-phones` answers `{ signedOut }`, the phones it signed out, and keeps the account (Sign out
+    phones above).
     `POST …/reset-code` answers `{ code, expiresAt }`, the time as ISO.
   - `PUT …/admin { on }` gives or takes a login's admin power. Giving it needs the key's own session (`via: 'key'`):
     a login session gets `403 forbidden` with `detail.need: 'key'`. It then signs out every phone the person is kept
@@ -1539,7 +1541,7 @@ rules and `PeopleRepository` the rows.
   undo_expired` after, or for a token that isn't this person's). While either side of a delete or merge waits, a
   second merge or a delete of either is `409 stale`.
   - `DELETE /api/admin/accounts/:personId` holds the delete for the library's Undo window (`PendingDeletes`), then
-    runs `forgetPerson`, as Reset phones does. An unknown id is 404. A delete still waiting when core stops is
+    runs `forgetPerson`, as Delete me does. An unknown id is 404. A delete still waiting when core stops is
     dropped, so nothing is deleted.
   - `POST /api/admin/accounts/{from}/merge { into }` waits out the same window, recorded in `account_merges`
     (pending, then applied or undone; a row a restart left pending is applied at boot, `settleMerges`). Then it

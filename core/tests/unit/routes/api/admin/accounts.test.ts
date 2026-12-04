@@ -183,6 +183,8 @@ test('Undo inside the window keeps the account; after it, Undo is refused', asyn
 	expect((await undoDelete(event('/x', host, { personId: theo.id }, {}))).status).toBe(400);
 	expect((await undoDelete(event('/x', host, { personId: maya.id }, { undo }))).status).toBe(410);
 	expect((await undoDelete(event('/x', host, { personId: theo.id }, { undo }))).status).toBe(200);
+	// A token is good once: replayed after its Undo worked, even inside the window, it is 410.
+	expect((await undoDelete(event('/x', host, { personId: theo.id }, { undo }))).status).toBe(410);
 	await accountDeletes(app as never).flush();
 	expect(app.people.exists(theo.id)).toBe(true);
 	const again = await undoOf(await deleteAccount(event('/x', host, { personId: theo.id })));
@@ -397,7 +399,12 @@ test('D-46 sign-out-phones answers how many; sessions/count is a count, the call
 	const theo = person(app, 'Theo', 'a', 'theo');
 	app.people.addDevice(theo.id, T0);
 	expect(await data(await signOutPhones(event('/x', host, { personId: theo.id })))).toEqual({ signedOut: 2 });
-	expect((await signOutPhones(event('/x', host, { personId: theo.id }))).status).toBe(404);
+	// #2547: the account stays, with no phones, its login and playlist kept; a second sign-out finds none.
+	const d = await data<AccountDetail>(await getAccount(event('/x', host, { personId: theo.id })));
+	expect([d.phones, d.username, d.nightsKept]).toEqual([0, 'theo', 1]);
+	expect(app.db.select().from(playlists).where(eq(playlists.ownerId, theo.id)).all()).toHaveLength(1);
+	expect(await data(await signOutPhones(event('/x', host, { personId: theo.id })))).toEqual({ signedOut: 0 });
+	expect((await signOutPhones(event('/x', host, { personId: 'nobody' }))).status).toBe(404);
 
 	expect(await data(await sessionsCount(event('/x', host)))).toEqual({ open: 1 });
 	app.hostKey.open(T0);

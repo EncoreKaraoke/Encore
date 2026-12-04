@@ -42,8 +42,6 @@ export function adminVia(cookies: Pick<Cookies, 'get'>): 'key' | 'login' | null 
 	return isHost(cookies) ? 'login' : null;
 }
 
-/** The admin routes whose own errors (D-49) answer a joined guest or host `403 admin_only`.
- *  shortcut: every other admin route keeps the 401 until D-46 gives each its own codes. */
 /** D-03's refusal for `/api/admin/*`, clearing a leftover `encore_host` (never read) so it does not linger. */
 export function adminRefused(cookies: Pick<Cookies, 'get'>): Response {
 	const headers = new Headers({ 'content-type': 'application/json' });

@@ -181,7 +181,9 @@ test('after a reset, a turn still queued under the name keeps the name until it 
 		await host.goto('/admin');
 		await openReset(host, 'Theo');
 		await host.getByRole('button', { name: 'Yes, reset' }).click();
-		await expect(host.getByRole('button', { name: "Reset Theo's phones" })).toHaveCount(0);
+		// #2547: the account stays listed, with no phones.
+		await expect(host.getByRole('button', { name: "Reset Theo's phones" })).toBeVisible();
+		await expect(host.getByText('0 phones')).toBeVisible();
 
 		const stranger = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
 		const tryTheo = () => stranger.request.post('/api/join', { data: joinData(world.code, 'Theo') });
@@ -231,9 +233,10 @@ test("the host's Reset phones signs out every phone of a kept person, and they c
 		await host.goto('/admin');
 		await expect(host.getByRole('heading', { name: 'Accounts' })).toBeVisible();
 		await openReset(host, 'Theo');
-		await expect(host.locator('[role="alertdialog"]')).toContainText('Sign out and forget Theo?');
+		await expect(host.locator('[role="alertdialog"]')).toContainText("Sign out Theo's phones?");
 		await host.getByRole('button', { name: 'Yes, reset' }).click();
-		await expect(host.getByRole('button', { name: "Reset Theo's phones" })).toHaveCount(0);
+		// #2547: the account stays listed; only its phones went.
+		await expect(host.getByRole('button', { name: "Reset Theo's phones" })).toBeVisible();
 
 		// Neither the phone nor the copy is welcomed back; Theo's night ended, so the phone is back at the join.
 		for (const page of [theo, copy]) {

@@ -99,6 +99,16 @@ export function signOutOtherPhones(app: EncoreApp, device: KeptDevice, singerId:
 	endOtherSessions(app, device.person.id, singerId);
 }
 
+/** The admin's Sign out phones (A-18, #2547): every phone the person is kept on is signed out and its room session
+ *  ends; the account, its login, nights and playlists stay. Answers how many phones that was. A person with no login
+ *  and no phone left can't come back, so the next daily prune forgets them, as it does any idle person. */
+export function signOutPhones(app: EncoreApp, personId: string): number {
+	const n = app.people.devicesOf(personId).length;
+	app.people.signOutOthers(personId, '');
+	endOtherSessions(app, personId, '');
+	return n;
+}
+
 export const PERSON_PRUNE_EVERY_MS = 86_400_000;
 
 /** Delete every person whose phones have all gone idle; they can never come back. */

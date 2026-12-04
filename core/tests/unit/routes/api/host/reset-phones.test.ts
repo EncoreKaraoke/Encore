@@ -103,14 +103,16 @@ function keptTheo(app: ReturnType<typeof installApp>['app']) {
 	return { theo, copy: second.token, night, ana };
 }
 
-test('the host resets a person: every phone of theirs is signed out and they are forgotten; nobody else is', async () => {
+test('Sign out phones: every phone of theirs is signed out and its session ends; the account stays; nobody else changes', async () => {
 	const { app, room, released } = installApp();
 	const { theo, copy, night, ana } = keptTheo(app);
 	const host = await hostJar();
 
 	const res = await reset(event(RESET, host, { personId: theo.person.id }));
 	expect(res.status).toBe(200);
-	expect(app.people.exists(theo.person.id)).toBe(false);
+	expect(((await res.json()) as { data: { signedOut: number } }).data.signedOut).toBe(2);
+	// #2547: the account is kept; only its phones go.
+	expect(app.people.exists(theo.person.id)).toBe(true);
 	expect(app.db.select().from(personDevices).where(eq(personDevices.personId, theo.person.id)).all()).toEqual([]);
 	expect(app.singers.bySessionToken(night.sessionToken)).toBeNull();
 	expect(released).toContain(night.id);
@@ -154,7 +156,7 @@ test('a reset night still holding a turn keeps its name until the turn is gone; 
 	expect((await joinPost(event('/api/join', jar(), joinBody(room.code, { name: 'Ana' })))).status).toBe(200);
 });
 
-test("Reset phones deletes the person's recorded nights, tonight's included, and nobody else's", async () => {
+test("Sign out phones keeps the person's recorded nights and playlists, tonight's included (#2547)", async () => {
 	const { app } = installApp();
 	const { theo, night } = keptTheo(app);
 	const past = app.singers.create('Theo', 1, T0 - 7 * 86_400_000, app.activeRoomId, theo.person.id);
@@ -186,11 +188,11 @@ test("Reset phones deletes the person's recorded nights, tonight's included, and
 	app.playlists.create(bosOwner, 'Bo', T0);
 
 	const host = await hostJar();
+	const before = app.nights.nightsFor(theosOwner);
 	expect((await reset(event(RESET, host, { personId: theo.person.id }))).status).toBe(200);
-	expect(app.nights.nightsFor(theosOwner)).toEqual([]);
-	expect(app.nights.nightsFor({ singerId: past.id, personId: null })).toEqual([]);
+	expect(app.nights.nightsFor(theosOwner)).toEqual(before);
 	expect(app.nights.nightsFor(bosOwner)).toHaveLength(1);
-	expect(app.playlists.listFor(theosOwner)).toEqual([]);
+	expect(app.playlists.listFor(theosOwner)).toHaveLength(1);
 	expect(app.playlists.listFor(bosOwner)).toHaveLength(1);
 });
 
