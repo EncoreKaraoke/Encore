@@ -13,16 +13,18 @@ Four kinds of artifact; the gate's timing half runs as its own project:
 | ------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `gate`       | **Yes** — leg 9 of `bun run gates`, and a step in CI     | CLAIM 1-8 and 15 on real resolved geometry, plus the register's own shape                                                      |
 | `gate-speed` | **Yes** — the rest of `gate:measured`                    | the speed budget, CLAIM 9-14 (`measured-speed-*`): one worker, after `gate`, so the timings do not race the gate's own workers |
-| `flow`       | `fuzz.spec.ts` runs in CI on its known seeds (see below) | long multi-client scenarios: party, playback, lobby, fuzz                                                                      |
+| `flow`       | **Yes** for `fuzz.spec.ts` and the behaviour suites      | long multi-client scenarios: party, playback, lobby, fuzz, the behaviour suites (see below)                                    |
 | `probe`      | no — advisory `probes` check on every PR; nightly in CI  | one subject per spec                                                                                                           |
 | `shot`       | **cannot** — a screenshot cannot fail a build            | frames, each driven INTO its state                                                                                             |
 | `parity`     | **Yes** — `--project=parity`, the `core-parity` job      | prototype-vs-app parity (`core/tests/parity/`): the pinned prototypes, served on loopback; see below                           |
 | `component`  | **Yes** — its own `core-component` job                   | /components/enc in every frame and toggle, under `quality(page)` and axe-core WCAG 2.2 AA (QA-08, QA-09)                       |
 
-CI is `.github/workflows/ci.yml` (`gate:measured` in the `core` job, `--project=flow fuzz.spec.ts` in its own
-`core-fuzz` job beside it) on every pull request
+CI is `.github/workflows/ci.yml` (`gate:measured` in the `core` job; `fuzz.spec.ts` on its known seeds and the
+behaviour suites in its own `core-fuzz` job beside it, on an `ENCORE_FIXTURES=1` build) on every pull request
 that touches more than `worker/**` and the worker/nightly/ml workflow files (its `changes` path filter), and
-`.github/workflows/nightly.yml` (`--project=gate --project=flow --project=probe`).
+`.github/workflows/nightly.yml` (`--project=gate --project=flow --project=probe`). On a pull request `core-fuzz` runs
+only when its `flow` filter matches: `core/**` outside the design system, design tokens, gallery, CSS, component and
+parity tests and Markdown, or `ci.yml` itself. A push to main runs it always.
 
 ### Probes on GitHub
 
@@ -338,6 +340,19 @@ Typed options: `silentInstrumental`, `silentVocals`, `skipWrite`, `noProfile`, `
 `guideMix`. Each reaches a specific real state. Two to know: `noVocals` is a real state rather than a fault (a
 worker that could not encode vocals reports none and the song stays playable), and `guideMix` is the ONLY way to
 reach the ENABLED arm of the guiding-track slider.
+
+## Behaviour suites
+
+The redesign's flows (05 §4.3, QA-10) run in the `flow` project from `world/flow-room.ts`. Its `room` fixture boots
+core with `ENCORE_FIXTURES=1` and `ENCORE_PREVIEW_UI=1`. `room.open(at, { guest, host, tv })` joins a guest phone
+and a host phone and seats a TV, each on its own context, opens each at its path with `?at=<moment>`, then loads
+the moment through `POST /api/dev/fixture` and waits until every socket holds it; `room.load()` loads the next one.
+`expectScreen(page, 'G-06')` asserts the screen a flow diagram names: `[data-screen="<id>"]`, or today's stand-in
+for an id whose screen has not switched yet. `specs/flow/harness.spec.ts` is the sample: two phones and a TV at
+`?at=arrive`.
+
+It needs a build with the fixture door, `ENCORE_FIXTURES=1 bun run build`; on a default build the load answers 404
+and the spec says so. A socket that connects after a load is sent the real room, so open the surfaces first.
 
 ## Fuzzing the room
 
