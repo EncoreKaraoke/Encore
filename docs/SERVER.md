@@ -652,8 +652,8 @@ queue and playback state was actually lost.
   its own dial-home frames.
 - **The old screens: `legacy` (DL-BLD-38).** A snapshot or delta frame also carries `legacy?: ServerEvent[]`, today's
   events for the old stores, on the same frame and rev, redacted alike and coalesced with the deltas. It is typed in
-  `src/lib/ws/legacy-frame.ts`, not the contract, and its one reader is `src/lib/ws/legacy-adapter.ts`
-  (`legacy-one-reader.test.ts`). The adapter says a bare `hello` on every connect: the old stores rebuild on a
+  `src/lib/ws/legacy-frame.ts`, not the contract, and its one reader is `src/lib/ws/legacy-socket.ts`
+  (`legacy-one-reader.test.ts`), kept apart from the phone shims in `legacy-adapter.ts` so `/tv` loads none of them. The adapter says a bare `hello` on every connect: the old stores rebuild on a
   reconnect's `queue:sync` (it resends their offline ops), so replay is PartyClient's (ENC-ST-004). A gap seen
   before that snapshot lands asks for no `resync`. Each switch PR stops the events only its screens read; phase 9
   deletes the field, the emitter and the adapter (ENC-CLN-001).
