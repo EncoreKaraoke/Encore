@@ -22,6 +22,8 @@
 		oncheer: () => void;
 		/** Get ready, on "You're next": the caller opens On deck; the bar never goes there itself. */
 		onready?: () => void;
+		/** D-26: one beat of the song on stage, ms, for the beat ring; absent keeps `motion.beat.default`. */
+		beatMs?: number | null;
 	}
 </script>
 
@@ -52,7 +54,8 @@
 		reactions = true,
 		onopen,
 		oncheer,
-		onready
+		onready,
+		beatMs = null
 	}: NowPillProps = $props();
 
 	const n = t.nowbar;
@@ -77,7 +80,13 @@
 			<Up aria-hidden="true" />{hint === 'line' ? n.hintLine : n.hintPlaying}
 		</button>
 	{/if}
-	<div class="pill" class:next={p.tone === 'next'} class:offline={p.tone === 'offline'} class:beat={beating}>
+	<div
+		class="pill"
+		class:next={p.tone === 'next'}
+		class:offline={p.tone === 'offline'}
+		class:beat={beating}
+		style:--enc-motion-beat-default={beatMs ? `${beatMs}ms` : undefined}
+	>
 		<button
 			type="button"
 			class="handle"
@@ -367,6 +376,14 @@
 		font-size: var(--enc-font-size-phone-small);
 		white-space: nowrap;
 		cursor: pointer;
+		/* G-18 §8: the hint row rises in (ui, out); reduce motion makes it instant (motion.css). */
+		animation: hint-rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out) both;
+	}
+	@keyframes hint-rise {
+		from {
+			opacity: 0;
+			transform: translateY(var(--enc-space-sm));
+		}
 	}
 	.hint :global(svg) {
 		width: var(--enc-size-icon-sm);

@@ -1,6 +1,15 @@
 import { expect, test } from 'bun:test';
 import { myStatusOf } from '$lib/party/derive';
-import { dotOf, elapsedOf, nowViewOf, opensAt, toFixOf } from '$lib/client/nowbar/from-party';
+import {
+	beatMsOf,
+	dotOf,
+	elapsedOf,
+	hintOf,
+	hintPage,
+	nowViewOf,
+	opensAt,
+	toFixOf
+} from '$lib/client/nowbar/from-party';
 import { pill } from '$lib/client/nowbar/pill';
 import { t } from '$lib/copy';
 import type { Now, Turn } from '$lib/contract';
@@ -119,4 +128,42 @@ test('C-DRW-01: the host opens at the song card; in the line, at the line; else 
 	expect(opensAt({ kind: 'in-line', place: 3 }, false)).toBe('line');
 	expect(opensAt({ kind: 'next', place: 1 }, false)).toBe('line');
 	expect(opensAt({ kind: 'browsing' }, false)).toBe('song');
+});
+
+test('G-18 §5 hint: after your first Add, on a browsing page, once per phone; again once 3 songs later if unopened', () => {
+	const base = {
+		me: { kind: 'in-line', place: 3 } as const,
+		hasPick: true,
+		path: '/discover',
+		drawerOpen: false,
+		seen: new Set<string>(),
+		songs: 4,
+		hintSongsAt: null
+	};
+	expect(hintOf(base)).toEqual({ kind: 'line', key: 'pill-hint' });
+	expect(hintOf({ ...base, me: { kind: 'browsing' } })).toEqual({ kind: 'playing', key: 'pill-hint' });
+	// Not before an Add, not off the browsing pages, not while singing, not with the drawer open.
+	expect(hintOf({ ...base, hasPick: false })).toBeNull();
+	expect(hintOf({ ...base, path: '/playlists' })).toBeNull();
+	expect(hintOf({ ...base, me: { kind: 'singing', leftSec: 90 } })).toBeNull();
+	expect(hintOf({ ...base, drawerOpen: true })).toBeNull();
+	// Shown once (AT-17): then only the "again" one, 3 songs on and only while the drawer was never opened.
+	const once = { ...base, seen: new Set(['pill-hint']), hintSongsAt: 4 };
+	expect(hintOf(once)).toBeNull();
+	expect(hintOf({ ...once, songs: 6 })).toBeNull();
+	expect(hintOf({ ...once, songs: 7 })).toEqual({ kind: 'line', key: 'pill-hint-again' });
+	expect(hintOf({ ...once, songs: 7, seen: new Set(['pill-hint', 'drawer-opened']) })).toBeNull();
+	expect(hintOf({ ...once, songs: 9, seen: new Set(['pill-hint', 'pill-hint-again']) })).toBeNull();
+	expect(['/', '/search', '/crates', '/browse/rock'].every(hintPage)).toBe(true);
+});
+
+test('D-26 beat ring tempo: one beat of the song, held to a range a ring can read; none without a tempo', () => {
+	expect(beatMsOf(120)).toBe(500);
+	expect(beatMsOf(90)).toBe(667);
+	// Very fast: every other beat. Very slow: twice a beat.
+	expect(beatMsOf(240)).toBe(500);
+	expect(beatMsOf(40)).toBe(750);
+	expect(beatMsOf(null)).toBeNull();
+	expect(beatMsOf(0)).toBeNull();
+	expect(beatMsOf(Number.NaN)).toBeNull();
 });

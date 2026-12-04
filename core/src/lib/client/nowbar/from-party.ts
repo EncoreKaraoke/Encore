@@ -82,6 +82,48 @@ export function dotOf(p: {
 	return null;
 }
 
+/** G-18 §5's hint: the pages it may show on. shortcut: `/discover` is home until the switch PR makes Discover `/`. */
+const HINT_PAGES = ['/', '/discover', '/search', '/crates'];
+export const hintPage = (path: string): boolean => HINT_PAGES.includes(path) || path.startsWith('/browse/');
+
+/** The songs after the first hint that bring it back once, while the drawer has never been opened (G-18 §5). */
+export const HINT_AGAIN_AFTER = 3;
+
+/**
+ * G-18 §5: the first-time hint, and which one. After your first Add, on a browsing page, once per phone ("Pull up for
+ * the line" while you're in it, else "Pull up for what's playing"); again once if the drawer is still unopened 3 songs
+ * later. Never while you sing, nor with the drawer open. `key` is what the phone remembers having shown.
+ */
+export function hintOf(p: {
+	me: MyStatus;
+	hasPick: boolean;
+	path: string;
+	drawerOpen: boolean;
+	seen: ReadonlySet<string>;
+	songs: number;
+	hintSongsAt: number | null;
+}): { kind: 'line' | 'playing'; key: 'pill-hint' | 'pill-hint-again' } | null {
+	if (p.drawerOpen || p.me.kind === 'singing' || !p.hasPick || !hintPage(p.path)) return null;
+	const kind = p.me.kind === 'in-line' || p.me.kind === 'next' ? 'line' : 'playing';
+	if (!p.seen.has('pill-hint')) return { kind, key: 'pill-hint' };
+	const again =
+		!p.seen.has('pill-hint-again') &&
+		!p.seen.has('drawer-opened') &&
+		p.hintSongsAt !== null &&
+		p.songs - p.hintSongsAt >= HINT_AGAIN_AFTER;
+	return again ? { kind, key: 'pill-hint-again' } : null;
+}
+
+/** D-26: one beat of the song on stage in ms, for the beat ring; null without a tempo (the token's default then). Held
+ *  to a range a ring can read: very fast songs pulse on every other beat, very slow ones twice a beat. */
+export function beatMsOf(bpm: number | null | undefined): number | null {
+	if (!bpm || !Number.isFinite(bpm) || bpm <= 0) return null;
+	let ms = 60_000 / bpm;
+	while (ms < 300) ms *= 2;
+	while (ms > 1200) ms /= 2;
+	return Math.round(ms);
+}
+
 /** C-DRW-01: where opening lands. The host opens at the song card (Pause and Skip in two taps); in the line, the
  *  line; else the song. */
 export const opensAt = (me: MyStatus, isHost: boolean): 'song' | 'line' =>

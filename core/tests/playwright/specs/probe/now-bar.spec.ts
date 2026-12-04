@@ -6,6 +6,8 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
+import { queueReady, readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
 
 const BAR = '[data-region="nowbar"]';
 const handle = (page: Page) => page.locator(BAR).getByRole('button', { name: /^Pull up/ });
@@ -49,6 +51,53 @@ test.describe('previewed', () => {
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 		await expect(page).toHaveURL(/\/playlists$/);
 		await expect(handle(page)).toBeFocused();
+		await worker.stop();
+	});
+
+	test('G-18-AT-04: a cold /line opens the drawer at the line; closing replaces it with home, no extra Back entry', async ({
+		world
+	}) => {
+		test.setTimeout(120_000);
+		const { page, worker } = await withTurn(world, 'Ana');
+		await page.setViewportSize({ width: 390, height: 760 });
+		await page.goto('/playlists');
+		await page.goto('/line');
+		await expect(page.getByRole('dialog')).toBeVisible();
+		await expect(page.locator('#ds-line')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page).toHaveURL(/\/discover$/);
+		// The cold /line entry was replaced: Back goes to the page before it, not to the drawer.
+		await page.goBack();
+		await expect(page).toHaveURL(/\/playlists$/);
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await worker.stop();
+	});
+
+	test('G-18-AT-17: after your first Add the hint shows once on Discover; a reload never shows it again', async ({
+		world
+	}, testInfo) => {
+		test.setTimeout(120_000);
+		const { page, worker } = await withTurn(world, 'Ana');
+		await world.openTv();
+		const hint = page.locator(BAR).getByRole('button', { name: 'Pull up for the line' });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto('/discover');
+		await expect(hint).toBeVisible();
+		await page.locator(BAR).screenshot({ path: testInfo.outputPath('hint-390.png') });
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.locator(BAR).screenshot({ path: testInfo.outputPath('hint-320.png') });
+		const seen = await page.evaluate(
+			() => (JSON.parse(localStorage.getItem('enc-device') ?? '{}') as { seenHints?: string[] }).seenHints
+		);
+		expect(seen).toContain('pill-hint');
+		// Tapping it opens the drawer as the pill does.
+		await hint.click();
+		await expect(page).toHaveURL(/\/line$/);
+		await page.goBack();
+		await page.reload();
+		await expect(page.locator(BAR)).toContainText(/You're (2nd|next)/);
+		await expect(hint).toHaveCount(0);
 		await worker.stop();
 	});
 
@@ -139,6 +188,52 @@ test.describe('previewed', () => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		const still = [...(await motion(() => body(page).click())), ...(await motion(() => page.keyboard.press('Escape')))];
 		expect(still.filter((ms) => ms > 1)).toEqual([]);
+	});
+
+	// The PR's frames and GIF for the hint: BAR_SHOTS=<dir> writes them; any other run skips this.
+	test('frames and motion: the first-time hint at 390 and 320, tapping it, and a cold /line', async ({
+		world,
+		browser
+	}) => {
+		const dir = process.env.BAR_SHOTS;
+		test.skip(!dir, 'BAR_SHOTS not set');
+		test.setTimeout(180_000);
+		const worker = await startFakeWorker(world);
+		const zed = await world.openPhone('Zed');
+		await readySong(world, zed, 'caroline');
+		await queueReady(zed, 'caroline');
+		await world.openTv();
+		const ctx = await browser.newContext({
+			baseURL: world.baseURL,
+			viewport: { width: 390, height: 760 },
+			recordVideo: { dir: dir!, size: { width: 390, height: 760 } }
+		});
+		const rec = await ctx.newPage();
+		await world.joinAs(rec, 'Hal');
+		await queueReady(rec, 'caroline');
+		await rec.goto('/discover');
+		const hint = rec.locator(BAR).getByRole('button', { name: 'Pull up for the line' });
+		await expect(hint).toBeVisible();
+		await rec.waitForTimeout(900);
+		await rec.screenshot({ path: `${dir}/hint-390.png` });
+		await rec.setViewportSize({ width: 320, height: 640 });
+		await rec.waitForTimeout(300);
+		await rec.screenshot({ path: `${dir}/hint-320.png` });
+		await rec.setViewportSize({ width: 390, height: 760 });
+		await rec.waitForTimeout(500);
+		await hint.click();
+		await expect(rec.getByRole('dialog')).toBeVisible();
+		await rec.waitForTimeout(700);
+		await rec.keyboard.press('Escape');
+		await rec.waitForTimeout(600);
+		await rec.goto('/line');
+		await expect(rec.getByRole('dialog')).toBeVisible();
+		await rec.waitForTimeout(700);
+		await rec.screenshot({ path: `${dir}/cold-line-390.png` });
+		await rec.keyboard.press('Escape');
+		await rec.waitForTimeout(700);
+		await ctx.close();
+		await worker.stop();
 	});
 
 	// The PR's frames: BAR_SHOTS=<dir> writes them; any other run skips this.

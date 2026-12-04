@@ -2366,11 +2366,18 @@ none (ENC-NOW-119).
 - **Actions:** tapping the pill, the handle or ↑ on the handle opens the drawer at `opensAt` (the host at the song
   card, C-DRW-01; in the line at the line, whose heading `#ds-line` takes focus). Clap is one `react` op through the
   ops queue; Get ready goes to `/turn`.
-- **The drawer shell** is the layout's now, at `/now` or `/line` (shallow, AR-33).
-- shortcut: the drawer's parts are placeholders until H-05 (the song card and its playback row, which also wait on
-  ENC-API-025's playback ops), G-27 and G-20; the beat ring keeps its default tempo until beat data reaches phones
-  (ENC-API-068); no first-time hint yet; the "moved up" and duet-invite dots come with G-20 and G-23; a cold load of
-  `/line` or `/now` has no route yet; the wide strip and side panel are phase 5.
+- **The drawer shell** is the layout's now, at `/now` or `/line` (shallow, AR-33). A cold load of either opens the
+  drawer on that same entry (`ColdDrawer`, `openDrawerCold`), and its close replaces the page with home, so Back gets
+  no extra entry (AT-04).
+- **The first-time hint** (`hintOf`): after your first Add, on a browsing page (home, search, crates, a shelf), once
+  per phone, "Pull up for the line" while you're in it, else "Pull up for what's playing"; again once if the drawer
+  is still unopened 3 songs later. It is remembered in `device.seenHints` the moment it shows (AT-17), stays up 8 s,
+  rises in (`ui`, out), and opening the drawer takes it down and stops the "again" one.
+- **The beat ring** follows the song's tempo (`beatMsOf`, D-26's `beat.bpm`), held between 300 and 1200 ms a pulse.
+- shortcut: the drawer's parts are placeholders until H-05 and G-20; the "moved up" and duet-invite dots come with
+  G-20 and G-23; home is `/discover`, not `/`, until the switch PR; the hint keeps its own row at 320 and t130 too
+  (the spec puts it in line 2 there); its "again" count reads the recap's songs, which stay 0 until D-17; the wide
+  strip and side panel are phase 5.
 
 ### Cheering (G-27)
 

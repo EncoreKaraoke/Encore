@@ -15,6 +15,8 @@ declare global {
 			sheet?: string;
 			/** The drawer is open at this part (01 §6.2, AR-33): a shallow `/now` or `/line` entry. */
 			drawer?: 'song' | 'line';
+			/** The drawer came from a cold load of `/now` or `/line` (G-18 AT-04): nothing of the app's under it to go back to. */
+			cold?: boolean;
 			/** S-08: who took you out of the room, its code, and who you were, read as `room.removed-you` arrived (D-24). */
 			removed?: { name?: string; code?: string; singerId?: string };
 		}

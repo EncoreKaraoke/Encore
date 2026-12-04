@@ -1,13 +1,15 @@
 <!-- G-18 (02 C1, C-NOW-01 to C-NOW-05, C-DRW-01): the Now bar wired to the party store. The bar reads no store field
   itself: this derives its props (myStatusOf, nowViewOf, the S-01 banner state, the handle's dot) and its actions
-  (open the drawer, Clap, Get ready). It renders the tab bar alone until `party.me` arrives.
-  shortcut: no first-time hint yet (G-18 §5's device.seenHints, AT-17); the beat ring keeps its default tempo until
-  beat data reaches phones (#1940). -->
+  (open the drawer, Clap, Get ready). It renders the tab bar alone until `party.me` arrives. The first-time hint
+  (hintOf) shows once per phone for 8 s, remembered in `device.seenHints`; the beat ring keeps the song's tempo (D-26).
+  shortcut: the room's song count for "again after 3 songs" is the recap's, which stays 0 until D-17 (ENC-API-055). -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { device } from '$lib/client/device.svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { myStatusOf } from '$lib/party/derive';
@@ -17,7 +19,7 @@
 	import type { TabBarProps } from '$lib/client/nav/TabBar.svelte';
 	import NowBar from './NowBar.svelte';
 	import type { NowPillProps } from './NowPill.svelte';
-	import { dotOf, elapsedOf, nowViewOf, opensAt, toFixOf } from './from-party';
+	import { beatMsOf, dotOf, elapsedOf, hintOf, hintPage, nowViewOf, opensAt, toFixOf } from './from-party';
 
 	let { tab }: { tab: TabBarProps['current'] } = $props();
 
@@ -70,6 +72,43 @@
 		}
 	});
 
+	// G-18 §5: the first-time hint. Remembered the moment it shows, so a reload never shows it again (AT-17); it stays
+	// up for HINT_MS, and opening the drawer both takes it down and stops the "again" one.
+	const HINT_MS = 8000;
+	const songs = $derived(party.recap?.songs ?? 0);
+	const hintDue = $derived(
+		hintOf({
+			me,
+			hasPick: party.myTurns.length > 0,
+			path: page.url.pathname,
+			drawerOpen: !!page.state.drawer,
+			seen: device.seenHints,
+			songs,
+			hintSongsAt: device.hintSongsAt
+		})
+	);
+	let hintShown = $state<'line' | 'playing' | null>(null);
+	$effect(() => {
+		const due = hintDue;
+		if (!due) return;
+		untrack(() => {
+			device.seeHint(due.key, songs);
+			hintShown = due.kind;
+		});
+	});
+	$effect(() => {
+		if (!hintShown) return;
+		const id = setTimeout(() => (hintShown = null), HINT_MS);
+		return () => clearTimeout(id);
+	});
+	$effect(() => {
+		if (!page.state.drawer) return;
+		untrack(() => {
+			hintShown = null;
+			if (!device.seenHints.has('drawer-opened')) device.seeHint('drawer-opened');
+		});
+	});
+
 	const pill = $derived<NowPillProps | undefined>(
 		party.me
 			? {
@@ -81,7 +120,8 @@
 					tv: party.tv === 'reconnecting' ? 'reconnecting' : 'ok',
 					newDot: !!dot && !seen.has(dot.key),
 					...(dot ? { newReason: dot.reason } : {}),
-					hint: 'none',
+					hint: hintShown && hintPage(page.url.pathname) ? hintShown : 'none',
+					beatMs: beatMsOf(party.now?.beat?.bpm),
 					// G-27 §11: the room turned reactions off, so there's no Clap to show.
 					reactions: party.room?.settings.tvOnScreen.cheers !== false,
 					elapsedSec: elapsedOf(party.now, nowMs),
