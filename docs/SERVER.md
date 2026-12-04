@@ -1234,7 +1234,7 @@ room (API-07).
 
 ### Night phases
 
-D-22 (ENC-API-065). The room is in warm-up, peak or late (`rooms.phase`, default `peak`), `auto` or `manual`
+D-22 (ENC-API-065). The room is in warm-up, peak or late (`rooms.phase`, default `warmup`, DL-BLD-66), `auto` or `manual`
 (`rooms.phase_mode`), with a Last call flag; `RoomView.phase`, `phaseSince`, `phaseMode`, `lastCall` and
 `phasePending` carry it, and every change is one `room.patch`. `realtime/phases.ts` decides; `ws/room.ts` ticks it
 every 10 s and whenever the stage changes.
@@ -1243,12 +1243,14 @@ every 10 s and whenever the stage changes.
   minutes after local midnight; before 06:00 counts as the night before). "Local" is `TZ` when the core has one
   (`docker/.env`, e.g. `TZ=America/Chicago`); without it, the zone the host's phone reported on its socket
   (`?tz=`, #2346), else the latest joined phone's; before any phone has, the core's own clock, which is UTC in a container. A due phase asks the host, else whoever
-  last turned auto on, with `event phase.prompt` to that person only and `phasePending` for everyone; with nobody to
+  last turned auto on, with `event phase.prompt` to that person only and `phasePending` (`to`, `askedAt`,
+  `switchesAt`, never whom it asks) for everyone; the asked person's `MeView.phasePrompt` adds `askedOf`, so a reload
+  rebuilds their prompt (DL-BLD-67); with nobody to
   ask it just switches. No answer in 1 min switches. "Not yet" (`POST /api/room/phase/pending/not-yet`) holds it
   20 min. shortcut: the clock alone suggests; D-22's energy signal and C-07's own times (D-43) come later.
 - **Never mid-song (OPEN-P1).** A song on stage, paused or not, holds every switch until it ends: a due one, a
   prompt's minute running out, `switch`, and a pick. A pick (`PUT /api/room/phase { phase }`) turns auto off at once and
-  shows as `phasePending` with `askedOf` the picker until the song ends.
+  shows as `phasePending` until the song ends, and as the picker's own `MeView.phasePrompt`.
 - **Who.** `PUT /api/room/phase { phase?, mode?, lastCall? }` is `canRoom('phases')`. The pending answers are the asked
   person's, or `canRoom('phases')`; nothing pending is `409 stale`. A switch by hand sends `notice.phase`; an auto
   one sends none.

@@ -137,7 +137,7 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		code: facts.code,
 		// shortcut: rooms have no name yet (no 03 §3 item adds `rooms.name`; D-35's `nights.place` falls back to copy).
 		name: '',
-		phase: facts.phase?.phase ?? 'peak',
+		phase: facts.phase?.phase ?? 'warmup',
 		phaseSince: iso(facts.phase?.since ?? 0),
 		phaseMode: facts.phase?.mode ?? 'auto',
 		lastCall: facts.phase?.lastCall ?? false,
@@ -150,10 +150,15 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		cratesRev: facts.cratesRev ?? 0,
 		screens: facts.screens ?? [],
 		started: facts.started ?? true,
-		phasePending: facts.phase?.pending ?? null,
+		phasePending: pendingForRoom(facts.phase?.pending),
 		ended: facts.ended ?? null,
 		endAfter: facts.endAfter ?? null
 	};
+}
+
+/** DL-BLD-67: the room's copy of a phase prompt, without the person it asks. */
+function pendingForRoom(p: PhaseView['pending'] | undefined): RoomView['phasePending'] {
+	return p ? { to: p.to, askedAt: p.askedAt, switchesAt: p.switchesAt } : null;
 }
 
 function meOf(sync: Sync, facts: RoomFacts): MeView {
@@ -161,6 +166,9 @@ function meOf(sync: Sync, facts: RoomFacts): MeView {
 	const singer = viewer ? sync.singers?.find((s) => s.id === viewer) : undefined;
 	const tonight = singer ? (facts.tonight?.(singer.id) ?? []) : [];
 	const me = meViewOf(singer, facts.host ?? null, facts.now, facts.handover, tonight);
+	// D-22: the asked person's own prompt, so a reload rebuilds it (DL-BLD-67).
+	const ask = facts.phase?.pending;
+	if (singer && ask?.askedOf.singerId === singer.id) me.phasePrompt = { ...ask };
 	// D-34: a session's singer is kept when it is linked (Keep re-mints the session on the phone that kept it).
 	const account = singer ? facts.account?.(singer.id) : undefined;
 	return account ? { ...me, ...account } : me;

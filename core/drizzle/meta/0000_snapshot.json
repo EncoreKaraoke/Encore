@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3447930d-e5ba-42ee-9efe-9b06fb37322e",
+  "id": "33bfd241-9518-468c-a6ac-09ba874baee8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account_merges": {
@@ -2796,7 +2796,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'peak'"
+          "default": "'warmup'"
         },
         "phase_mode": {
           "name": "phase_mode",

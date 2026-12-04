@@ -154,7 +154,8 @@ export interface RoomView {
 	screens: Screen[];
 	boxAdmin?: { firstName: string };
 	started: boolean;
-	phasePending?: PhasePending | null;
+	/** DL-BLD-67: every phone sees a prompt is out, never whom it asks; that person's `MeView.phasePrompt` has it. */
+	phasePending?: Omit<PhasePending, 'askedOf'> | null;
 	/** D-23: set by `room.ended` while End the night's Undo is open; `room.patch { ended: null }` clears it. */
 	ended?: EndedState | null;
 	endAfter?: EndAfterState | null;
@@ -192,6 +193,8 @@ export interface MeView {
 	/** The login's username, present when `hasLogin` (G-32, DL-BLD-42). */
 	username?: string;
 	hostInvite?: MyHostInvite;
+	/** D-22, DL-BLD-67: the phase prompt asking this person, so a reload rebuilds it; absent on everyone else's. */
+	phasePrompt?: PhasePending;
 	tonight: MyPerformanceTonight[];
 }
 
