@@ -173,6 +173,12 @@ CREATE TABLE `model_profile` (
 	`profile` text NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE `needs_you_seen` (
+	`item_id` text PRIMARY KEY NOT NULL,
+	`seen_at` integer NOT NULL,
+	`seen_by` text
+);
+--> statement-breakpoint
 CREATE TABLE `night_opt_outs` (
 	`subject_id` text PRIMARY KEY NOT NULL,
 	`created_at` integer NOT NULL

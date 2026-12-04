@@ -18,6 +18,8 @@ import { PUT as hide } from '$routes/api/room/checks/[id]/hidden/+server';
 import { POST as soundTest } from '$routes/api/room/checks/sound/test/+server';
 import { POST as soundHeard } from '$routes/api/room/checks/sound/heard/+server';
 import { PUT as adminHide } from '$routes/api/admin/box-warnings/[id]/hidden/+server';
+import { POST as ask } from '$routes/api/room/checks/[id]/ask/+server';
+import { POST as seenPost, DELETE as seenDelete } from '$routes/api/admin/needs-you/[id]/seen/+server';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -339,4 +341,111 @@ test('admin box-warnings: an expired restore is undo_expired; only box checks; a
 	// An admin's own skip, with no phone in the room, is stored and shown.
 	expect((await adminHide(ev(admin, 'PUT', { id: 'make' }, { hidden: true }))).status).toBe(200);
 	expect(app.checks.marks.marks(app.activeRoomId).get('make')?.hidden?.at).toBe(app.clock);
+});
+
+// ENC-API-051 (03 D-14): Ask the admin.
+const askAbout = (cookies: unknown, id: string) => ask(ev(cookies, 'POST', { id }));
+const markSeen = (cookies: unknown, id: string, method = 'POST') =>
+	(method === 'POST' ? seenPost : seenDelete)(ev(cookies, method, { id }));
+
+test('D-14: an ask keeps the check Not ready with askedAdmin, under a host lock; asking again replaces who and when', async () => {
+	const { app, facts } = installApp();
+	facts.workers = [];
+	const host = joined(app, 'Maya');
+	app.rooms.takeHost(app.activeRoomId, host.id, T0);
+	app.rooms.setHostLocks(app.activeRoomId, ['settings', 'line', 'people', 'screens', 'playback', 'skip', 'night']);
+	const sam = joined(app, 'Sam');
+	const res = await askAbout(sam.cookies, 'make');
+	expect(res.status).toBe(200);
+	expect(await body(res)).toEqual({ ok: true, data: { askedAt: new Date(T0).toISOString() } });
+	const make = byId(await checksOf(sam.cookies)).get('make')!;
+	expect(make.state).toBe('not-ready');
+	expect(make.askedAdmin).toEqual({ by: { singerId: sam.id }, at: new Date(T0).toISOString() });
+
+	app.clock += 60_000;
+	const ana = joined(app, 'Ana');
+	await askAbout(ana.cookies, 'make');
+	expect(byId(app.checks.list()).get('make')?.askedAdmin).toEqual({
+		by: { singerId: ana.id },
+		at: new Date(app.clock).toISOString()
+	});
+	expect(app.checks.needsYou(app as never)).toHaveLength(1);
+});
+
+test('D-14: only a box problem can be asked about; a ready one is stale; not joined is 401', async () => {
+	const { app, facts } = installApp();
+	const sam = joined(app, 'Sam');
+	expect((await askAbout(sam.cookies, 'sound')).status).toBe(400);
+	expect((await askAbout(sam.cookies, 'nope')).status).toBe(404);
+	expect((await askAbout(jar({}), 'make')).status).toBe(401);
+	// Every check ready: nothing to ask about, and nothing is left stored.
+	const ready = await askAbout(sam.cookies, 'make');
+	expect(ready.status).toBe(409);
+	expect((await body(ready)).code).toBe('stale');
+	expect(app.checks.needsYou(app as never)).toEqual([]);
+	facts.workers = [];
+	expect((await askAbout(sam.cookies, 'make')).status).toBe(200);
+});
+
+test('D-14: the ask is a Needs you item; Mark as seen removes it, its Undo within 10 s brings it back', async () => {
+	const { app, facts } = installApp();
+	facts.workers = [];
+	const sam = joined(app, 'Sam');
+	await askAbout(sam.cookies, 'make');
+	expect(app.checks.needsYou(app as never)).toEqual([
+		{
+			id: 'ask-make',
+			level: 'info',
+			kind: 'ask',
+			checkId: 'make',
+			params: { name: 'Sam', check: 'make' },
+			at: new Date(T0).toISOString()
+		}
+	]);
+	const admin = adminOf(app);
+	expect((await markSeen(sam.cookies, 'ask-make')).status).toBe(401);
+	expect((await markSeen(admin, 'ask-space')).status).toBe(404);
+	expect((await markSeen(admin, 'ask-make')).status).toBe(200);
+	expect(app.checks.needsYou(app as never)).toEqual([]);
+
+	app.clock += 9_000;
+	expect((await markSeen(admin, 'ask-make', 'DELETE')).status).toBe(200);
+	expect(app.checks.needsYou(app as never)).toHaveLength(1);
+
+	await markSeen(admin, 'ask-make');
+	app.clock += 10_001;
+	const late = await markSeen(admin, 'ask-make', 'DELETE');
+	expect(late.status).toBe(410);
+	expect((await body(late)).code).toBe('undo_expired');
+	expect(app.checks.needsYou(app as never)).toEqual([]);
+
+	// Asking again is a new ask: it is back under Needs you.
+	await askAbout(sam.cookies, 'make');
+	expect(app.checks.needsYou(app as never)).toHaveLength(1);
+});
+
+test('D-14: a check that turns Ready clears its ask, its askedAdmin and its Needs you item', async () => {
+	const { app, facts } = installApp();
+	facts.workers = [];
+	const sam = joined(app, 'Sam');
+	await askAbout(sam.cookies, 'make');
+	await markSeen(adminOf(app), 'ask-make');
+	facts.workers = allReady().workers;
+	const make = byId(await app.checks.refresh(app as never)).get('make')!;
+	expect(make.state).toBe('ready');
+	expect(make.askedAdmin).toBeUndefined();
+	expect(app.checks.needsYou(app as never)).toEqual([]);
+	expect(app.checks.seen.seenAt('ask-make')).toBeUndefined();
+	// The problem coming back is not asked about until someone asks again.
+	facts.workers = [];
+	expect(byId(await app.checks.refresh(app as never)).get('make')?.askedAdmin).toBeUndefined();
+});
+
+test('D-14: with no admin signed in, the ask is stored, and an admin who signs in later finds it', async () => {
+	const { app, facts } = installApp();
+	facts.workers = [];
+	expect((await askAbout(joined(app, 'Sam').cookies, 'make')).status).toBe(200);
+	// A fresh service over the same database, as after a restart: the ask is still there.
+	const later = new RoomChecks(app.db, async () => ({ ...facts, sound: 'untested', recheckAt: null, now: T0 }));
+	expect(later.needsYou(app as never).map((i) => i.id)).toEqual(['ask-make']);
 });

@@ -58,6 +58,13 @@ export const roomCheckState = sqliteTable(
 	(t) => ({ pk: primaryKey({ columns: [t.roomId, t.checkId] }) })
 );
 
+// D-14/D-46: an admin's "Mark as seen" on a Needs you item, by the item's id (stable per cause).
+export const needsYouSeen = sqliteTable('needs_you_seen', {
+	itemId: text('item_id').primaryKey(),
+	seenAt: integer('seen_at').notNull(),
+	seenBy: text('seen_by')
+});
+
 // D-02 (the table D-40's hand-over uses): an invite to take over as host. status: pending|accepted|declined|expired|cancelled.
 export const hostInvites = sqliteTable(
 	'host_invites',

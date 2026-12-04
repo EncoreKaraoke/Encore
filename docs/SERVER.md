@@ -1471,6 +1471,9 @@ so the room gets `room.patch { checks, boxWarnings }`; a rebuild that only moves
 | `POST /api/room/checks/sound/heard { heard }` | `ApiOk<{}>`; `true` is ready, `false` is not ready | joined |
 | `PUT /api/room/checks/{id}/hidden { hidden }` | `ApiOk<{}>`: Skip for tonight, for the room | see below |
 | `PUT /api/admin/box-warnings/{checkId}/hidden { hidden, restore? }` | `ApiOk<{}>`, or `{ restore: { by, at, sig } }` when it showed a hidden one | admin |
+| `POST /api/room/checks/{id}/ask` | `ApiOk<{ askedAt }>`: Ask the admin (D-14). 400 for a check that is not a box check; 409 `stale` when it is ready | joined |
+| `POST /api/admin/needs-you/{id}/seen` | `ApiOk<{}>`: Mark as seen. 404 for an item that is not an open ask | admin |
+| `DELETE /api/admin/needs-you/{id}/seen` | `ApiOk<{}>`: its Undo; `410 undo_expired` past 10 s | admin |
 
 - **Under every lock.** Ready for tonight stays open under any lock (R4B-07): reading, rechecking, the test sound and
   "Did you hear it?" need only a joined singer. Nothing here asks `canRoom()`.
@@ -1481,6 +1484,13 @@ so the room gets `room.patch { checks, boxWarnings }`; a rebuild that only moves
 - **A skip lasts until the problem clears.** `room_check_state` keeps who hid each check and when, plus D-14's ask.
   There is no `skip` state: a hidden check stays `not-ready`, with `hiddenForRoom`. When a check reports ready, its
   row is deleted, so a problem that comes back shows again for everyone.
+- **Ask the admin (D-14).** Anyone joined may ask about a box problem, under every lock. The ask is stored in the
+  check's `room_check_state` row (`asked_by`, `asked_at`); asking again replaces who and when. The check stays
+  `not-ready` and carries `askedAdmin { by, at }`. `app.checks.needsYou()` turns the room's asks into Needs you
+  items (`kind: 'ask'`, id `ask-{checkId}`, `params { name, check }`). No admin socket hears of it yet: the admin
+  channel (ENC-API-092) reads that list, so an ask made with no admin signed in is found at the next sign-in. Mark as
+  seen writes `needs_you_seen` by item id and the item leaves the list; asking again brings it back. A check that
+  turns ready clears its ask and its seen row with it.
 - **The admin's Undo keeps the original author.** Showing a hidden box check from Admin answers `restore`: `by` and
   `at` from the stored row, and `sig`, a token from [the shared signer](#signed-tokens) over `{ checkId, by, at }`
   (use `box-warning.restore`, 10 s, single use). Re-hiding with that `restore` puts the same `by` and `at` back. An

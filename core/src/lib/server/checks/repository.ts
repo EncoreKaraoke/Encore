@@ -51,6 +51,16 @@ export class CheckState {
 			.run();
 	}
 
+	/** Ask the admin (D-14): one ask per check, so a second one replaces who and when. */
+	ask(roomId: string, checkId: CheckId, s: Stamp): void {
+		const set = { askedBy: JSON.stringify(s.by), askedAt: s.at };
+		this.#db
+			.insert(roomCheckState)
+			.values({ roomId, checkId, ...set })
+			.onConflictDoUpdate({ target: [roomCheckState.roomId, roomCheckState.checkId], set })
+			.run();
+	}
+
 	/** A check that reports ready forgets who hid it and who asked about it. */
 	clear(roomId: string, checkId: CheckId): void {
 		this.#db

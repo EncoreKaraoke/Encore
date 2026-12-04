@@ -3,9 +3,10 @@
 // docs/SERVER.md#setup-checks.
 import type { EncoreApp } from '../app';
 import type { DB } from '../db/index';
-import type { Check, CheckId } from '../../contract';
+import type { Check, CheckId, NeedsYouItem } from '../../contract';
 import { buildChecks, type SoundState } from './build';
 import { gatherFacts } from './facts';
+import { askItemId, askItems, NeedsYouSeen } from './needs-you';
 import { CheckState } from './repository';
 
 /** "Checks keep running all night" (H-04): how often they are rebuilt with nobody asking. */
@@ -15,6 +16,7 @@ export const RECHECK_EVERY_MS = 5_000;
 
 export class RoomChecks {
 	readonly marks: CheckState;
+	readonly seen: NeedsYouSeen;
 	#list: Check[] = [];
 	#sound: SoundState = 'untested';
 	#recheckAt: number | null = null;
@@ -24,7 +26,14 @@ export class RoomChecks {
 	/** `gather` is for tests: the live facts read the disk, the workers and the TV. */
 	constructor(db: DB, gather: typeof gatherFacts = gatherFacts) {
 		this.marks = new CheckState(db);
+		this.seen = new NeedsYouSeen(db);
 		this.#gather = gather;
+	}
+
+	/** The served room's open asks for the admin's Needs you (D-14). */
+	needsYou(app: EncoreApp): NeedsYouItem[] {
+		const nameOf = (singerId: string) => app.singers.byId(singerId)?.displayName ?? '';
+		return askItems(this.marks.marks(app.activeRoomId), this.seen, nameOf);
 	}
 
 	/** The last built list, with the admin's details; empty until the first refresh. */
@@ -32,13 +41,18 @@ export class RoomChecks {
 		return this.#list;
 	}
 
-	/** Rebuilds the list; a check that reports ready forgets who hid it. Pushes the change, if any, to the room. */
+	/** Rebuilds the list; a check that reports ready forgets who hid it and who asked, so its Needs you item clears
+	 *  itself. Pushes the change, if any, to the room. */
 	async refresh(app: EncoreApp): Promise<Check[]> {
 		const facts = await this.#gather(app, this.#sound, this.#recheckAt);
 		const roomId = app.activeRoomId;
 		const marks = this.marks.marks(roomId);
 		const next = buildChecks(facts, marks);
-		for (const ch of next) if (ch.state === 'ready' && marks.has(ch.id)) this.marks.clear(roomId, ch.id);
+		for (const ch of next)
+			if (ch.state === 'ready' && marks.has(ch.id)) {
+				this.marks.clear(roomId, ch.id);
+				this.seen.unsee(askItemId(ch.id));
+			}
 		// lastChecked moves on every build; alone it is no reason to tell the room, nor to ride on its next broadcast.
 		// shortcut: so it reads when the list last changed; if H-04's "Last checked" must be fresher, push it on its own.
 		if (JSON.stringify(next.map(still)) === JSON.stringify(this.#list.map(still))) return this.#list;
