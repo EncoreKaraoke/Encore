@@ -10,6 +10,11 @@ export const t = {
 			back: 'Connected',
 			disabled: 'Reconnecting… Changes are off until the box is back.'
 		},
-		copy: { label: 'Copy', done: 'Copied' }
+		copy: { label: 'Copy', done: 'Copied' },
+		// A-04 §8: the banner after a session runs out (AR-29). The rest of A-04's keys land with A-04.
+		signIn: {
+			expiredTitle: 'You were signed out',
+			expiredLine: 'Your admin session ran out. Paste the key again, or open the admin link from the log.'
+		}
 	}
 } as const;
