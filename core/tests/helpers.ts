@@ -9,7 +9,7 @@
 // tolerates an absent subject asserts nothing, and anything gating on `existsSync` reads no file, finds no
 // violations and passes GREEN.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /**
@@ -45,6 +45,16 @@ export function read(...parts: string[]): string {
 		);
 	}
 	return readFileSync(abs, 'utf8');
+}
+
+/** The socket handlers' source: `server.ts` and its per-role modules under `src/lib/server/ws/`, for the tests that
+ *  read what a frame handler does. */
+export function socketSource(): string {
+	const ws = 'src/lib/server/ws';
+	const modules = readdirSync(at(ws))
+		.filter((f) => f.endsWith('.ts'))
+		.sort();
+	return [read('server.ts'), ...modules.map((f) => read(ws, f))].join('\n');
 }
 
 /** How much of a comment a caller wants gone. Every flag DEFAULTS OFF, so the bare call is the code-comment case. */

@@ -2,7 +2,7 @@
 // exactly as `ended` does, under the same entryId rule, but the entry goes back to `queued` with `playFailed` in the
 // slot it already held, and the rotation skips it from there.
 import { test, expect, jest } from 'bun:test';
-import { read } from '$test';
+import { read, socketSource } from '$test';
 import { HOLD_FALLBACK_MS, handlePlayerCommand, handleTelemetry, onTvHello } from '$lib/server/realtime/player';
 import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
 import { nextPlayable, upNextAfter } from '$lib/server/rotation';
@@ -154,11 +154,12 @@ test('a held failed turn survives a reboot', () => {
 });
 
 test('the wire carries it: the TV socket maps status "failed" to the failed telemetry, and the TV sends it', () => {
-	expect(read('server.ts')).toContain("failed: evt.status === 'failed'");
-	expect(read('server.ts')).toContain("resume: evt.status === 'resume'");
+	expect(socketSource()).toContain("failed: evt.status === 'failed'");
+	expect(socketSource()).toContain("resume: evt.status === 'resume'");
 	// THE TV only (#990's seat): a copy's frames, hello and presence never fail, release or start a held song.
-	const server = read('server.ts');
-	expect(server).toContain('tvConnected: () => tvSeats.hasLiveHolder(app.activeRoomId)');
+	const server = socketSource();
+	expect(server).toContain('tvConnected: tv.connected');
+	expect(server).toContain('connected: () => tvSeats.hasLiveHolder(app.activeRoomId)');
 	expect(server.match(/if \(seated\(ws\)\) onTvHello\(deps\);/g)).toHaveLength(2); // the seat's hello, and a claim
 	const telemetry = server.split("case 'tv:telemetry':")[1]?.split('handleTelemetry(')[0] ?? '';
 	expect(telemetry).toContain('if (!seated(ws)) break;');

@@ -156,14 +156,14 @@ test('without the else, a mid-song queue mutation leaves the advertised next nam
 // Pinned below: after a queue:command needing no recovery, exactly one nowplaying:changed is published, by
 // the unconditional `reconcileOnReady(deps)` whose single tail emit sits OUTSIDE `if (!currentResolves)`.
 import { readFileSync } from 'node:fs';
-import { at } from '$test';
+import { at, socketSource } from '$test';
 
 function stripComments(src: string): string {
 	const blank = (m: string) => m.replace(/[^\n]/g, ' ');
 	return src.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/\/\/[^\n]*/g, blank);
 }
 
-const SERVER = stripComments(readFileSync(at('server.ts'), 'utf8'));
+const SERVER = stripComments(socketSource());
 const PLAYER = stripComments(readFileSync(at('src/lib/server/realtime/player.ts'), 'utf8'));
 
 test('server.ts re-emits nowplaying after a queue:command that did NOT need recovery', () => {

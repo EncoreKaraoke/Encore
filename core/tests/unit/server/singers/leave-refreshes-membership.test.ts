@@ -229,14 +229,14 @@ test('doLeave still works where no refresh hook is wired at all', () => {
 // Pinned below: the hook really is assigned there, and doLeave really calls it — the two ends of the wire
 // the behavioural tests transcribe.
 import { readFileSync } from 'node:fs';
-import { at } from '$test';
+import { at, socketSource } from '$test';
 
 function stripComments(src: string): string {
 	const blank = (m: string) => m.replace(/[^\n]/g, ' ');
 	return src.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/\/\/[^\n]*/g, blank);
 }
 
-const SERVER = stripComments(readFileSync(at('server.ts'), 'utf8'));
+const SERVER = stripComments(socketSource());
 const LEAVE = stripComments(readFileSync(at('src/lib/server/singers/leave.ts'), 'utf8'));
 
 test('server.ts assigns the refreshMembership hook, after the function it hands over', () => {
