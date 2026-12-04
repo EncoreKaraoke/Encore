@@ -174,6 +174,9 @@ test('Theo’s streak on his cover and his year on the You tab, his alone, in hi
 			await far.close();
 		}
 
+		// Delete my history is a kept phone's (D-35): Theo keeps himself, so the phones below carry his device cookie.
+		expect((await theo.request.post('/api/me/person')).ok()).toBe(true);
+
 		// A refused Delete my history rolls back to the PHONE's year, even when its `?tz=` answer came in while the
 		// delete was out. A fresh phone in Kiritimati, so the zone is not remembered yet and the answer is needed.
 		const refused = await browser.newContext({
@@ -242,8 +245,7 @@ test('Theo’s streak on his cover and his year on the You tab, his alone, in hi
 		expect(api.data).toMatchObject({ count: 0, nights: [] });
 		expect(api.data).not.toHaveProperty('year');
 
-		// Delete my history takes the year with the list. It is a kept phone's (D-35), so Theo keeps himself first.
-		expect((await theo.request.post('/api/me/person')).ok()).toBe(true);
+		// Delete my history takes the year with the list (Theo is kept, above).
 		await theo.goto('/settings/you');
 		await card.getByRole('button', { name: 'Delete my history' }).click();
 		await theo.getByRole('button', { name: 'Yes, delete it' }).click();

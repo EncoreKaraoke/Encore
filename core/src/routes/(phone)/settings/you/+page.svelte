@@ -568,7 +568,8 @@
 					<Switch id="keep-nights" checked={nights.recording} onCheckedChange={setRecording} />
 				</label>
 			</div>
-			{#if nights.list.length}
+			<!-- shim: legacy-adapter — D-35's Delete my history is a kept phone's; a guest's only history is tonight. -->
+			{#if nights.list.length && keep.kept}
 				<AlertDialog.Root bind:open={confirmingForget}>
 					<AlertDialog.Trigger>
 						{#snippet child({ props })}

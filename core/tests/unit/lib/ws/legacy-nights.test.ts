@@ -10,6 +10,7 @@ import {
 	legacyLogOut,
 	legacyPhoneZone,
 	legacySetRecording,
+	legacyYourSongs,
 	type LegacyEntry
 } from '$lib/ws/legacy-adapter';
 
@@ -29,6 +30,18 @@ function record(reply: (url: string) => unknown = () => ({ ok: true, data: {} })
 
 const entry = (id: string, singerId: string, status: LegacyEntry['status']) =>
 	({ id, singerId, status, mediaId: 'm', rotationSeq: 0, addedAt: 0 }) as LegacyEntry;
+
+test('the old Your songs list takes each song’s last key and guide from the page load’s prefs (#2476)', async () => {
+	const song = (id: string) => ({ id, title: id, artist: 'A', signColour: 'pink' });
+	record((url) =>
+		url.endsWith('/tonight')
+			? { ok: true, data: { mine: [{ song: song('m1') }, { song: song('m2') }] } }
+			: { ok: true, data: { keep: true, count: 0, nights: [] } }
+	);
+	const songs = await legacyYourSongs({ m1: { keyShift: -2, guideLevel: 0.5 } });
+	expect(songs?.find((s) => s.mediaId === 'm1')).toMatchObject({ keyShift: -2, guideLevel: 0.5 });
+	expect(songs?.find((s) => s.mediaId === 'm2')).toMatchObject({ keyShift: null, guideLevel: null });
+});
 
 test('the leave cost is removableOnLeave’s count from the line the phone holds; no singer is unknown', () => {
 	const line = [

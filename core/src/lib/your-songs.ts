@@ -18,6 +18,12 @@ export interface YourSong {
 	media: Media | null;
 }
 
+/** shim: legacy-adapter — each song's key and guide from its newest finished turn, which D-35's night shapes do not
+ *  carry; the home page's server load (`(phone)/+page.server.ts`) supplies it. Deleted by the G-12..G-17 switch PR. */
+export type YourSongPrefs = Record<string, { keyShift: number; guideLevel: number | null }>;
+/** The dependency `YourSongs.svelte` invalidates before each refresh, so a song just sung brings its key. */
+export const YOUR_SONG_PREFS = 'encore:your-song-prefs';
+
 export interface YourSongs {
 	songs: YourSong[];
 	/** A guest who could tap Keep me: the list is on this phone only until they do. */
@@ -93,11 +99,11 @@ export function forgetYourSongs(): void {
 }
 
 /** Null with no singer, or when the request failed: the box then stays as it is with no list. */
-export async function loadYourSongs(singer: string | undefined): Promise<YourSongs | null> {
+export async function loadYourSongs(singer: string | undefined, prefs: YourSongPrefs = {}): Promise<YourSongs | null> {
 	if (!singer) return null;
 	asking = singer;
 	try {
-		const sung = await legacyYourSongs(); // shim: legacy-adapter (DL-BLD-53)
+		const sung = await legacyYourSongs(prefs); // shim: legacy-adapter (DL-BLD-53)
 		if (!sung) return null;
 		// shim: legacy-adapter — the Keep songs chip spoke for saves, which are hidden (DL-BLD-53).
 		const songs: YourSongs = { songs: sung, canKeep: false };

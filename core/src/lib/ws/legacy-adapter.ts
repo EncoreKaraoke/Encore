@@ -136,8 +136,11 @@ const dataOf = async <T>(r: Response): Promise<T> => ((await r.json()) as ApiOk<
 
 /** shim: legacy-adapter — D-08 (ENC-API-040, DL-BLD-53) deleted /api/me/songs and saves, and D-35 (ENC-API-135) the
  *  turn-by-turn nights: the old Your songs list's sung half, from tonight's songs and your ended nights' (titles and
- *  counts; no key or guide is on the wire). No saves until the G-12..G-17 switch PRs. Most sung, then most recent. */
-export async function legacyYourSongs(): Promise<YourSong[] | null> {
+ *  counts; the key and guide come from the page load's `prefs`, not the wire). No saves until the G-12..G-17 switch
+ *  PRs. Most sung, then most recent. */
+export async function legacyYourSongs(
+	prefs: Record<string, { keyShift: number; guideLevel: number | null }> = {}
+): Promise<YourSong[] | null> {
 	const [list, tonight] = await Promise.all([fetch('/api/me/nights'), fetch('/api/me/nights/tonight')]);
 	if (!list.ok) return null;
 	const { nights } = await dataOf<MeNights>(list);
@@ -158,8 +161,8 @@ export async function legacyYourSongs(): Promise<YourSong[] | null> {
 			artist: t.artist || null,
 			sung: 0,
 			lastSungAt: null,
-			keyShift: null,
-			guideLevel: null,
+			keyShift: prefs[t.id]?.keyShift ?? null,
+			guideLevel: prefs[t.id]?.guideLevel ?? null,
 			saved: null,
 			media: null
 		};
