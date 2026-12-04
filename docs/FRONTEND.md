@@ -2835,6 +2835,25 @@ and offers Back to the start (`/join`) and a quiet Join again (`/join/{code}`). 
   else Alex, and the moment's code. Its parity pairs are `/removed?at=theo&state=removed` and `?at=duet`.
 - shortcut: `/join/{code}` is G-03's route, so until it ships Join again with a code lands on S-03.
 
+### Can't make songs right now (S-10)
+
+`src/lib/client/cantmake/CantMake.svelte`, the pure parts in `cantmake.ts`. A full page over whichever `(client)` page
+it was opened on, as a shallow state of that URL (`page.state.sheet === 'cantmake'`, AR-33), so Back or Escape pops
+it and leaves the page as it was. The `(client)` layout mounts it, loaded the first time it opens (AR-08), and makes
+the page beneath `inert` while it shows. The Now bar stays above it.
+
+- **It reads only the party store.** The box can't make songs while `room.boxWarnings` carries the maker warning: the
+  server's `make` check arrives as `{ id: 'make', key: 'maker' }`, and the fixture door's `maker=off` sends the same.
+  The rows are the line's `held` turns, in line order, "Your song" or "{name}'s song" (both
+  names for a duet). When the warning clears it turns to Made again in place: the ok plate, "Being made" over the
+  turns now being prepared, and no admin note.
+- **The admin note** names `room.boxAdmin` when the box has an admin account, else "The box's admin was told."
+- **See songs that are ready** goes to `/browse/room?f=ready` (G-07 with Ready now).
+- **`?state=cantmake`** (D-32) opens it on a page's first load, on that same entry; its close then replaces the page
+  with Discover, as a cold drawer does.
+- shortcut: The line's "Held: songs can't be made right now" link (G-20) opens it with `lazySheet('cantmake').open()`
+  once The line is built. The wide layout is phase 5.
+
 ## The television surface
 
 The TV is a ten-foot, gesture-poor, unattended surface. It is not a wide phone, and the rules below are

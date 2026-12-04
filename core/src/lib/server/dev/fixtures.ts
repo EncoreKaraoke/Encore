@@ -130,7 +130,8 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (o.line) setLine(s, Number(o.line));
 	if (o.host) setHost(s, o.host === 'none' ? null : o.host === 'me' ? (s.me?.singerId ?? null) : 'alex', nowMs);
 	if (o.maker) holdMaker(s);
-	if (o.storage) addWarning(s, { id: 'storage', key: 'box.storage' });
+	// The server's own form for a box warning: the check's id under its key (checks/build.ts `boxWarnings`).
+	if (o.storage) addWarning(s, { id: 'space', key: 'storage' });
 	if (o.offline) room.offline = true;
 	if (o.reactions) {
 		room.reactionsPerSec = Number(o.reactions);
@@ -263,7 +264,7 @@ function addWarning(s: FixtureSnapshot, w: { id: string; key: string }): void {
 
 /** `maker=off`: new songs can't be made, so turns still being prepared are held (D-12). */
 function holdMaker(s: FixtureSnapshot): void {
-	addWarning(s, { id: 'maker', key: 'box.maker' });
+	addWarning(s, { id: 'make', key: 'maker' });
 	for (const t of s.turns) if (t.status === 'preparing') t.status = 'held';
 }
 
