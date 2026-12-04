@@ -200,6 +200,13 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		};
 		if (name === 'ended-kept' && s.me) s.me.kept = true;
 	}
+	if (name === 'youre-up') myTurnOnStage(s, nowMs, null);
+	if (name === 'youre-up-duet') myTurnOnStage(s, nowMs, 'priya');
+	if (name === 'partner-missing') {
+		myTurnOnStage(s, nowMs, 'priya');
+		const p = s.people.find((x) => x.singerId === 'priya');
+		if (p) Object.assign(p, { away: true, awaySince: new Date(nowMs - 60_000).toISOString() });
+	}
 	if (name === 'handover-pending') {
 		const h = s.room.host;
 		const invite = {
@@ -210,6 +217,40 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		setHost(s, h?.by.singerId ?? 'alex', nowMs, { locks: h?.locks ?? [], all: h?.all ?? false, invite });
 	}
 }
+
+/** G-24: the phone's first turn in the line takes the stage in its intro, the song before it gone; with `partner`, a
+ *  joined duet. A moment with no turn of the phone's is left as it is. */
+function myTurnOnStage(s: FixtureSnapshot, nowMs: number, partner: string | null): void {
+	const me = s.me?.singerId;
+	const t = s.turns.find((x) => x.mine && x.singer.singerId === me);
+	if (!t) return;
+	const song = s.songs.find((x) => x.id === t.songId);
+	const at = new Date(nowMs).toISOString();
+	s.now = {
+		turnId: t.id,
+		singer: t.singer,
+		partner: partner ? { singerId: partner } : null,
+		songId: t.songId,
+		state: 'intro',
+		startedAt: null,
+		positionSec: 0,
+		positionAt: at,
+		durationSec: song?.durationSec ?? 0,
+		keyShift: t.keyShift,
+		guideLevel: t.guideLevel,
+		lyricsUrl: null,
+		canKey: true
+	};
+	s.turns = s.turns.filter((x) => x.id !== t.id);
+}
+
+/** A phone with a turn queued or on stage (AR-31's `hasTurn`), as this fixture room has it. */
+export const fixtureMeHasTurn = (s: FixtureSnapshot): boolean => {
+	const me = s.me?.singerId;
+	if (!me) return false;
+	const onStage = s.now && (s.now.singer.singerId === me || s.now.partner?.singerId === me);
+	return !!onStage || s.turns.some((x) => x.mine);
+};
 
 /** T-01's code after a rotation (D-19), in the room code's form. */
 export const ROTATED_CODE = 'FERN17';

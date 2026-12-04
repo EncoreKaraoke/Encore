@@ -1030,7 +1030,23 @@ export const en = {
 		imReady: "I'm ready",
 		notReady: "I'm not ready after all",
 		outTitle: "You're out of the line",
-		outKept: 'Your songs are kept. Jump back in and you go to the end of the line.'
+		outKept: 'Your songs are kept. Jump back in and you go to the end of the line.',
+		// G-24 You're up
+		up: {
+			label: "You're up",
+			title: (name: string) => `You're up, ${name}!`,
+			titleDuet: (name: string, mate: string) => `You're up, ${name} and ${mate}!`,
+			withMate: (mate: string) => ` · with ${mate}`,
+			setNow: (key: string, keyName: string, guide: string) => `Key ${key} (${keyName}) · guide ${guide}`,
+			start: 'Start',
+			// The number is its own node (bold, tabular), so the sentence comes back in parts around it.
+			countdown: (n: number) => ['Starts by itself in ', String(n), n === 1 ? ' second' : ' seconds'] as const,
+			waitingConn: 'Waiting for the connection…',
+			offlineReason: 'Start comes back when the phone does.',
+			partnerTitle: (mate: string) => `${mate} isn't ready.`,
+			partnerBody: "Their phone hasn't answered. Sing it solo now, or move your duet later and keep it together.",
+			moveLater: 'Move us later'
+		}
 	},
 	duet: {
 		soloNote: 'If nobody says yes, you can still sing it solo.',
@@ -1055,6 +1071,7 @@ export const en = {
 		mineSwapPick: 'Pick a song to swap in',
 		mineSwapped: (title: string) => `Swapped in ${title}`,
 		mineLater: (n: number) => `Moved back one turn. You're ${ord(n)}.`,
+		duetLater: 'Moved your duet back one turn. You keep it together.',
 		mineLaterNobody: 'Nobody is behind you yet. You keep your place.',
 		mineBack: (n: number) => `Back in the line. You're ${ord(n)}.`,
 		playNext: (title: string) => `${title} plays next.`,

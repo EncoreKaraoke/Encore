@@ -1,0 +1,46 @@
+// G-24 §7.2 (OPEN-Q6): You're up's "Starts by itself in n seconds". Kept per turn, so Back and Forward find the same
+// count; a reload starts again from the room's `autoStartSec`. It holds while the phone is offline, hidden, or the
+// duet partner isn't ready, and starts again from 3 once the connection is back (AR-25). At 0 it asks once.
+
+/** AR-25: what's left after the connection comes back. */
+export const AFTER_RECONNECT = 3;
+
+export class TurnCountdown {
+	left: number;
+	/** Asked for its Start at 0, once. */
+	fired = false;
+	#wasHeldOffline = false;
+
+	constructor(seconds: number) {
+		this.left = Math.max(0, seconds);
+	}
+
+	/** One second has passed. True the one time it reaches 0 (the caller sends Start). */
+	step(held: { offline: boolean; other: boolean }): boolean {
+		if (held.offline) {
+			this.#wasHeldOffline = true;
+			return false;
+		}
+		if (this.#wasHeldOffline) {
+			this.#wasHeldOffline = false;
+			this.left = AFTER_RECONNECT;
+			return false;
+		}
+		if (held.other || this.fired || this.left <= 0) return false;
+		this.left -= 1;
+		if (this.left > 0) return false;
+		this.fired = true;
+		return true;
+	}
+}
+
+// shortcut: one small object per turn seen, kept for the page's life; prune it if a session ever sees hundreds.
+const counts = new Map<string, TurnCountdown>();
+
+/** The count for a turn, from `seconds` the first time; `null` when the room starts nothing by itself (0). */
+export function countdownFor(turnId: string, seconds: number): TurnCountdown | null {
+	if (seconds <= 0) return null;
+	let c = counts.get(turnId);
+	if (!c) counts.set(turnId, (c = new TurnCountdown(seconds)));
+	return c;
+}

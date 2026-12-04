@@ -82,6 +82,11 @@ export const STATES = {
 	'login-locked': 'login-locked',
 	/** S-09: the client layouts answer as a box still starting, so S-09 shows at the requested URL. */
 	waking: 'waking',
+	/** G-24: the phone's next turn is on stage in its intro (You're up); `-duet` with Priya joined; `partner-missing`
+	 *  with her phone away. */
+	'youre-up': 'youre-up',
+	'youre-up-duet': 'youre-up-duet',
+	'partner-missing': 'partner-missing',
 	/** S-10: any `(client)` page with Can't make songs open over it; the layout opens it on load (with `maker=off`). */
 	cantmake: 'cantmake',
 	/** T-01 at any moment: the party not started and nothing on stage, so the TV shows Attract (T-01 §2's crowds). */

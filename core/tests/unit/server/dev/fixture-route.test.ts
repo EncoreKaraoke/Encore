@@ -13,6 +13,7 @@ import { fixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
 import { getApp } from '$lib/server/app';
 import {
 	buildFixture,
+	fixtureMeHasTurn,
 	LONG63,
 	parseFixtureRequest,
 	reactionBursts,
@@ -292,6 +293,24 @@ describe('TVS-40 stress overrides', () => {
 		expect(s.turns.slice(0, moment('theo').turns.length)).toEqual(moment('theo').turns);
 		expect(buildFixture(req({ at: 'doors', overrides: { line: '10' } }), T).snapshot.turns).toHaveLength(10);
 		expect(buildFixture(req({ at: 'theo', overrides: { line: '0' } }), T).snapshot.turns).toEqual([]);
+	});
+
+	test("G-24: youre-up puts Sam's turn on stage in its intro; -duet joins Priya; partner-missing sends her away", () => {
+		const up = buildFixture(req({ at: 'theo', states: ['youre-up'] }), T).snapshot;
+		expect(up.now).toMatchObject({
+			turnId: 'turn-sam-valerie',
+			singer: { singerId: 'sam' },
+			partner: null,
+			state: 'intro'
+		});
+		expect(up.turns.map((t) => t.id)).not.toContain('turn-sam-valerie');
+		expect(fixtureMeHasTurn(up)).toBe(true);
+		const duet = buildFixture(req({ at: 'theo', states: ['youre-up-duet'] }), T).snapshot;
+		expect(duet.now?.partner).toEqual({ singerId: 'priya' });
+		const gone = buildFixture(req({ at: 'theo', states: ['partner-missing'] }), T).snapshot;
+		expect(gone.people.find((p) => p.singerId === 'priya')?.away).toBe(true);
+		// Before joining nobody is "me", so no turn keeps /turn open.
+		expect(fixtureMeHasTurn(buildFixture(req({ at: 'arrive' }), T).snapshot)).toBe(false);
 	});
 
 	test('reactions=30: 30 bursts a second from people here who are not singing, spread over the second', () => {

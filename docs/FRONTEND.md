@@ -3178,6 +3178,34 @@ minute. The words come from `endedCopy` (`src/lib/client/moment/ended.ts`); ever
 - shortcut: See your night is G-34's `/you/nights/tonight`, which until it ships lands on S-03. A cold load knows no
   name of yours, so with no live room it reads "Thanks for coming".
 
+### The turn: You're up (G-24)
+
+`/turn` (`(moment)`) is one route for every turn screen. Which one shows is state, never the URL:
+`resolveTurnScreen` (`src/lib/client/turn/turnState.ts`) reads the store in G-24 §1.2's order. The first rule that
+holds wins: your song failed, your song in its intro (You're up, or partner not ready), your song playing (Singing),
+the after-song, a yielded turn, On deck, Waiting, else none.
+
+- **Getting there:** `turn.you-up` reaches only the turn's singer and joined partner (D-37). `connectParty`'s
+  `onYouUp` buzzes and replaces the current entry with `/turn`, from any page, an open sheet or the drawer included
+  (AR-30). AR-31's guard keeps `/turn` only for a phone with a turn queued or on stage.
+- **You're up** (`YoureUp.svelte`): the bloom, your chip (and a joined partner's), "You're up, Sam!", the song, and
+  what's set ("Key 0 (original) · guide low"). Start sends `play.resume` and shows as loading until the `playback`
+  delta changes the screen. Focus starts on the sign.
+- **The count** (`countdown.ts`): the room's `autoStartSec` (5 unless set, 0 for none), kept per turn so Back and
+  Forward find it. It holds while offline, hidden or asking, comes back at 3 after a reconnect (AR-25), and at 0
+  sends Start once.
+- **Partner not ready:** a duet whose other phone is away or gone. A warn plate asks Sing it solo (`duet.leave`) or
+  Move us later (`line.let-others-first`, then home with the toast). Nothing starts by itself, and there's no bloom.
+- **Offline:** Start is disabled with "Waiting for the connection…" and its reason.
+- **Motion:** the ignition (bloom, chip, sign flicker-on, Start rising) runs under the one `youre-up` motion
+  exception, once per turn per phone (`sessionStorage` `enc-ignited:<turnId>`), never on a return, a reload or
+  with reduced motion. At 64em and up Start never rises.
+- **Dev fixtures:** `?state=youre-up`, `youre-up-duet` and `partner-missing` put the phone's next turn on stage in
+  its intro (the last with Priya's phone away). The fixture door also tells the guard the phone has a turn
+  (`server/fixture-turn.ts`). `tests/playwright/specs/flow/youre-up.spec.ts` runs them on a fixture build.
+- shortcut: Singing and the after-song (G-24's next two slices), Waiting, On deck and Song didn't play (G-22, G-23,
+  G-25) are still the stand-in; the Key and guide sheet is G-26's.
+
 ### Removed from the room (S-08)
 
 `/removed` (`(moment)`) says who took you out of the room, that your songs left the line and your playlists stayed,
