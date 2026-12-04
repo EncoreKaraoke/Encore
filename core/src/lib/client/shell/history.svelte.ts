@@ -84,8 +84,8 @@ export function closeRoomSheet(): void {
 	else if (page.state.drawer && page.state.sheet) history.back();
 }
 
-/** H-05 §6: a row of the Room sheet or a card button leaving for a page: the shallow entry is replaced, so Back lands
- *  on the page under the drawer, never on the drawer again. */
+/** H-05 §6: a row of the Room sheet or a card button leaving for a page: the top shallow entry is replaced, so Back
+ *  from a sheet's row (Host controls) lands on the drawer, and from the drawer's own button on the page under it. */
 export const leaveDrawer = (href: string): Promise<void> => goto(href, { replaceState: true });
 
 /** G-19 §6: a tab to one of the three places. A sheet or the drawer over the page closes as it goes: its shallow
