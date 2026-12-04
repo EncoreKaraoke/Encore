@@ -58,7 +58,8 @@ test('S-05-AT-09/AT-01: the toast sits just above the dock, across the gutters; 
 	const small = (await toastOf(page).boundingBox())!;
 	expect(small.height, 'toast height at 320, 130 %').toBeLessThanOrEqual(160);
 	const undo = (await toastOf(page).getByRole('button', { name: en.toast.undo }).boundingBox())!;
-	expect(undo.height, 'Undo target').toBeGreaterThanOrEqual(44);
+	// 44 px, less sub-pixel rounding: at 130 % the box measures 43.99997 (as toast-lazy's floor allows).
+	expect(undo.height, 'Undo target').toBeGreaterThanOrEqual(43.9);
 });
 
 test('S-05-AT-07: Escape inside the toast closes it and gives focus back to where it was', async ({ page }) => {
