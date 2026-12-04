@@ -36,7 +36,7 @@ export function lineTime(start: number | null): string {
 	return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** The box back as `/api/admin/library/lyrics-edit`'s lines: one per row, blank rows dropped. */
+/** The box back as the words to save: one per row, blank rows dropped. */
 export function draftLines(draft: string): { text: string }[] {
 	return draft.split('\n').flatMap((l) => (l.trim() ? [{ text: l.trim() }] : []));
 }

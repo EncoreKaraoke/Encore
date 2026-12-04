@@ -7,8 +7,10 @@
 
 import {
 	DEFAULT_EFFECTIVE_SETTINGS,
+	DELETE_UNDO_MS,
 	LEFT_CLOSE_CODE,
 	bannedShameOf,
+	clampLyricsOffsetMs,
 	heldEntryId,
 	mediaStagePosition,
 	singHistoryFrom,
@@ -16,6 +18,7 @@ import {
 	type ServerEvent,
 	type ClientCommand,
 	type EffectiveSettings,
+	type LibraryDetail,
 	type Media,
 	type MediaStatus,
 	type PlaybackState,
@@ -56,6 +59,22 @@ export interface LiveMediaStatus {
  * the song it names has just left the queue — and nothing else on screen. */
 export function failureNoticeId(mediaId: string): string {
 	return `fail:${mediaId}`;
+}
+
+// shim: legacy-adapter. D-46's lyrics refusals carry `detail.reason`; the old song page says these sentences.
+const LYRICS_REFUSAL: Record<string, string> = {
+	stale: 'these lyrics changed since you opened them — reload to see the newer version',
+	'not-processed': 'that song is not processed yet — there is nothing to re-time',
+	'no-lyrics': 'that song has no timed lyrics to move yet',
+	'unknown-candidate': 'that lyrics option is no longer available',
+	'no-text': 'type some lyrics first',
+	'bad-lines': 'up to 400 lines, each up to 300 characters'
+};
+
+function lyricsRefusal(reply: { detail?: { reason?: unknown; message?: unknown } }, fallback: string): string {
+	const reason = reply?.detail?.reason;
+	const said = typeof reason === 'string' ? LYRICS_REFUSAL[reason] : undefined;
+	return said ?? (typeof reply?.detail?.message === 'string' ? reply.detail.message : fallback);
 }
 
 export class RoomLink {
@@ -523,71 +542,117 @@ export class RoomLink {
 	 * RESOLVES TRUE ONLY WHEN THE WRITE LANDED, because the caller has to tell a landed write from a refused one:
 	 * a refusal's only trace is `#fail` on a channel this method cannot see, and the page has to re-read itself
 	 * after a 200 and release its own pending flag after anything else. */
-	async reselectLyrics(mediaId: string, choice: { ref?: string; text?: string; rev?: number }): Promise<boolean> {
-		try {
-			// shim: legacy-adapter. D-03 moved the lyrics fixes to /api/admin/library/*; the error text is in `detail.message`.
-			const res = await fetch('/api/admin/library/lyrics-reselect', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ mediaId, ...choice })
-			});
-			const body = await res.json().catch(() => ({}));
-			if (!res.ok) {
-				this.#fail(body.detail?.message ?? 'Could not re-time the lyrics');
-				return false;
-			}
-			return true;
-		} catch {
-			this.#fail('Could not re-time the lyrics — check your connection');
-			return false;
-		}
+	async reselectLyrics(mediaId: string, choice: { source?: string; text?: string; rev?: number }): Promise<boolean> {
+		const { rev, source, text } = choice;
+		return this.#saveLyrics(
+			mediaId,
+			async () => ({
+				rev,
+				...(text !== undefined ? { lines: await this.#wholeText(mediaId, text.split('\n')) } : { source })
+			}),
+			'Could not re-time the lyrics'
+		);
 	}
 
-	/** The host's lyrics fixes (docs/SERVER.md#lyrics-fixes): `edit` saves words, `undo` puts back the last state,
+	/** The host's lyrics fixes (docs/SERVER.md#lyrics-fixes): `edit` saves words, `undo` puts back the last save,
 	 * `auto` goes back to automatic lyrics. Every one names the `rev` it was made from. TRUE only when it landed, as
 	 * with `reselectLyrics`. */
 	async changeLyrics(
 		action: 'edit' | 'undo' | 'auto',
 		body: { mediaId: string; rev: number; lines?: { text: string }[] }
 	): Promise<boolean> {
-		const path = action === 'edit' ? '/api/admin/library/lyrics-edit' : `/api/admin/library/lyrics-edit/${action}`;
+		const { mediaId, rev } = body;
+		if (action !== 'undo')
+			return this.#saveLyrics(
+				mediaId,
+				async () =>
+					action === 'auto'
+						? { rev, source: null }
+						: {
+								rev,
+								lines: await this.#wholeText(
+									mediaId,
+									(body.lines ?? []).map((l) => l.text)
+								)
+							},
+				'Could not change the lyrics'
+			);
+		const undo = this.#lyricsUndo.get(mediaId);
+		this.#lyricsUndo.delete(mediaId);
+		if (!undo) {
+			this.#fail('The time to undo has passed');
+			return false;
+		}
 		try {
-			const res = await fetch(path, {
+			const res = await fetch(`/api/admin/library/${encodeURIComponent(mediaId)}/lyrics/undo`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(body)
+				body: JSON.stringify({ undo: undo.token })
 			});
+			if (res.ok) return true;
 			const reply = await res.json().catch(() => ({}));
-			if (!res.ok) {
-				this.#fail(reply.detail?.message ?? 'Could not change the lyrics');
-				return false;
-			}
-			return true;
+			this.#fail(
+				res.status === 410 ? 'The time to undo has passed' : lyricsRefusal(reply, 'Could not change the lyrics')
+			);
+			return false;
 		} catch {
 			this.#fail('Could not change the lyrics — check your connection');
 			return false;
 		}
 	}
 
+	/** Whether this song's last lyrics save can still be undone (D-46: within 10 s of it). */
+	canUndoLyrics(mediaId: string): boolean {
+		const undo = this.#lyricsUndo.get(mediaId);
+		// D-46: a lyrics save's undo has the same 10 s window as a delete's.
+		return !!undo && Date.now() - undo.at < DELETE_UNDO_MS;
+	}
+
 	/** The host's whole-song nudge for a song's words, in ms (negative is earlier). The nudge as stored, or null
 	 *  when it did not land. */
 	async nudgeLyrics(mediaId: string, offsetMs: number): Promise<number | null> {
+		const stored = clampLyricsOffsetMs(offsetMs);
+		const ok = await this.#saveLyrics(mediaId, async () => ({ offsetMs: stored }), 'Could not move the words', false);
+		return ok ? stored : null;
+	}
+
+	// shim: legacy-adapter. D-46's one lyrics save; the old page's edits, pastes, picks and nudges all go through it.
+	// The A-12 switch PR deletes these.
+	#lyricsUndo = new Map<string, { token: string; at: number }>();
+
+	async #saveLyrics(
+		mediaId: string,
+		body: () => Promise<Record<string, unknown>>,
+		fallback: string,
+		keepUndo = true
+	): Promise<boolean> {
 		try {
-			const res = await fetch('/api/admin/library/lyrics-edit/offset', {
-				method: 'POST',
+			const res = await fetch(`/api/admin/library/${encodeURIComponent(mediaId)}/lyrics`, {
+				method: 'PUT',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ mediaId, offsetMs })
+				body: JSON.stringify(await body())
 			});
 			const reply = await res.json().catch(() => ({}));
-			if (!res.ok || typeof reply.offsetMs !== 'number') {
-				this.#fail(reply.detail?.message ?? 'Could not move the words');
-				return null;
+			if (!res.ok) {
+				this.#fail(lyricsRefusal(reply, fallback));
+				return false;
 			}
-			return reply.offsetMs;
+			if (keepUndo && typeof reply.data?.undo === 'string')
+				this.#lyricsUndo.set(mediaId, { token: reply.data.undo, at: Date.now() });
+			return true;
 		} catch {
-			this.#fail('Could not move the words — check your connection');
-			return null;
+			this.#fail(`${fallback} — check your connection`);
+			return false;
 		}
+	}
+
+	/** The old page's whole text as D-46's line edits: every line by index, and the rest of the shown ones emptied. */
+	async #wholeText(mediaId: string, lines: string[]): Promise<{ index: number; text: string }[]> {
+		const res = await fetch(`/api/admin/library/${encodeURIComponent(mediaId)}?lines=all`);
+		const shown = res.ok ? (((await res.json()) as { data?: LibraryDetail }).data?.lyrics.lineCount ?? 0) : 0;
+		const edits = lines.map((text, index) => ({ index, text }));
+		for (let index = lines.length; index < shown; index++) edits.push({ index, text: '' });
+		return edits;
 	}
 
 	/** Send a player command (play/pause/skip/key/guide/seek). No-op before the socket is up. */

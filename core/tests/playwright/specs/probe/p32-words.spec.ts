@@ -104,10 +104,13 @@ test('P32 · the host edits a line in place, Save re-times it, and a refusal kee
 	const fixed = ['fixed first line', ...auto.slice(1)];
 	await box.fill(fixed.join('\n'));
 	const stale = { ok: false, code: 'stale', retryable: false, detail: { reason: 'stale', message: 'stale' } };
-	await host.route('**/api/admin/library/lyrics-edit', (r) => r.fulfill({ status: 409, json: stale }));
+	await host.route('**/api/admin/library/*/lyrics', (r) => r.fulfill({ status: 409, json: stale }));
+	// D-46's save reads the shown lines first, so the refused PUT is a beat after the click: wait for it.
+	const refused = host.waitForResponse((r) => r.url().endsWith('/lyrics') && r.request().method() === 'PUT');
 	await host.getByRole('button', { name: 'Save' }).click();
+	await refused;
 	await expect(box).toHaveValue(fixed.join('\n'));
-	await host.unroute('**/api/admin/library/lyrics-edit');
+	await host.unroute('**/api/admin/library/*/lyrics');
 
 	// Saved: the box closes, the rev moves, and the re-timed document carries the fixed line.
 	await host.getByRole('button', { name: 'Save' }).click();

@@ -75,15 +75,6 @@ export async function keptCount(mediaId: string): Promise<number> {
 	return (await readSidecar(mediaId))?.artifacts.lyricsEditHistory?.length ?? 0;
 }
 
-/** Keep `replaced` for Undo. Call in the same tick as the change, after the media row is persisted. */
-export function keepReplaced(mediaId: string, replaced: LyricsEditSnapshot): Promise<unknown> {
-	return updateSidecar(mediaId, (s) =>
-		s
-			? { ...s, artifacts: { ...s.artifacts, lyricsEditHistory: pushHistory(s.artifacts.lyricsEditHistory, replaced) } }
-			: null
-	);
-}
-
 /** Forget `restored`, which Undo just put back. Call in the same tick as the undo. */
 export function dropRestored(mediaId: string, restored: LyricsEditSnapshot): Promise<unknown> {
 	return updateSidecar(mediaId, (s) => {

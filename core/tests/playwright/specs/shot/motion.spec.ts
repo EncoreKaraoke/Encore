@@ -35,6 +35,7 @@ import { SETTLE_MS } from '$lib/transport-target';
 import { MAX_LYRICS_SCALE_PCT } from '$lib/contract';
 import { joinData } from '../../world/join';
 import { screenAct, screenRows } from '../../world/screens';
+import { saveWords } from '../../world/lyrics';
 
 /** `cleanup` runs after the capture, pass or fail: a row that starts a fake worker stops it there. */
 type Make = (browser: Browser, world: World, cleanup: (fn: () => Promise<unknown>) => void) => MotionScenario;
@@ -1668,7 +1669,7 @@ const SCENARIOS: Record<string, Make> = {
 			const audit = await (await phone!.request.get(`/api/audit/${mediaId}`)).json();
 			const rev = (audit.media?.lyricsEditRev ?? 0) as number;
 			const lines = Array.from({ length: 40 }, (_, i) => ({ text: text(i) }));
-			const res = await phone!.request.post('/api/admin/library/lyrics-edit', { data: { mediaId, rev, lines } });
+			const res = await saveWords(phone!.request, mediaId, lines, rev);
 			expect(res.status(), await res.text()).toBe(200);
 		};
 		return {
@@ -1761,7 +1762,7 @@ const SCENARIOS: Record<string, Make> = {
 					}));
 					const audit = await (await phone.request.get(`/api/audit/${mediaId}`)).json();
 					const rev = (audit.media?.lyricsEditRev ?? 0) as number;
-					const res = await phone.request.post('/api/admin/library/lyrics-edit', { data: { mediaId, rev, lines } });
+					const res = await saveWords(phone.request, mediaId, lines, rev);
 					expect(res.status(), await res.text()).toBe(200);
 					// Off by default (#1513): the host turns it on.
 					expect((await phone.request.put('/api/room/settings', { data: { patch: { tvChorus: true } } })).ok()).toBe(

@@ -1,4 +1,5 @@
 // D-46 /api/admin/library/{mediaId} (A-11, A-12). Admin only (D-03). See docs/SERVER.md#managing-the-library.
+// GET (?lines=all) -> ApiOk<LibraryDetail>: the song, its lyrics as shown now, open reports and remake options.
 // PATCH { title } -> ApiOk<{ title, was }>: the admin's name for the song, which no later parse overwrites; Undo is a
 //   second PATCH with `was`.
 // DELETE -> ApiOk<{ undo, undoMs }>: the song leaves Library now and its files go when the window closes; `restore`
@@ -8,17 +9,32 @@ import { getApp, roomSyncOf } from '$lib/server/app';
 import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
+import { metricsContext } from '$lib/server/jobs/admin-metrics-request';
 import { LIBRARY_RESTORE_USE, LIBRARY_TITLE_MAX } from '$lib/server/media/admin-library';
+import { libraryDetailOf } from '$lib/server/media/admin-library-app';
 import { readinessOf } from '$lib/server/media/readiness';
 import { renameSong, requestDelete } from '$lib/server/media/library-manage';
-import { DELETE_UNDO_MS, songDisplay, type LibraryDeleteAnswer } from '$lib/contract';
+import { DELETE_UNDO_MS, foldText, songDisplay, type LibraryDeleteAnswer } from '$lib/contract';
+
+export const GET: RequestHandler = async ({ cookies, params, url }) => {
+	const refused = requireAdmin(cookies);
+	if (refused) return refused;
+	const app = getApp();
+	const mediaId = params.mediaId ?? '';
+	const m = app.mediaById.get(mediaId);
+	// A waiting surprise is no admin's to see either (D-16's metrics never name one).
+	if (!m || app.pendingDeletes.has(mediaId) || metricsContext(app).hidden.has(mediaId))
+		return apiFail(404, 'not_found');
+	return apiOk(await libraryDetailOf(app, m, url.searchParams.get('lines') === 'all'));
+};
 
 export const PATCH: RequestHandler = async ({ request, cookies, params }) => {
 	const refused = requireAdmin(cookies);
 	if (refused) return refused;
 	const app = getApp();
 	const body = await readJsonBody(request);
-	const title = typeof body.title === 'string' ? body.title.trim() : '';
+	// Folded as a screen name is: no control characters, one space between words (the #2549 review).
+	const title = typeof body.title === 'string' ? foldText(body.title) : '';
 	if (!title || title.length > LIBRARY_TITLE_MAX) return apiFail(400, 'bad_request');
 	const mediaId = params.mediaId ?? '';
 	const m = app.mediaById.get(mediaId);

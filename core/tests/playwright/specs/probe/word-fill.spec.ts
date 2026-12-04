@@ -12,6 +12,7 @@ import { SEL } from '../../world/selectors';
 import { DEMO_LIBRARY } from '../../world/seed';
 import { startFakeWorker } from '../../world/workers';
 import { queueReady } from '../../world/actors';
+import { saveWords } from '../../world/lyrics';
 import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
@@ -42,9 +43,7 @@ async function stage(world: World, reducedMotion: 'reduce' | 'no-preference') {
 	await expect.poll(async () => (await audit(phone, track.id))?.lyricsRef ?? null, { timeout: 60_000 }).not.toBeNull();
 	const auto = (await audit(phone, track.id)).lyricsRef;
 	const rev = (await audit(phone, track.id)).lyricsEditRev ?? 0;
-	const pasted = await phone.request.post('/api/admin/library/lyrics-edit', {
-		data: { mediaId: track.id, rev, lines: LINES }
-	});
+	const pasted = await saveWords(phone.request, track.id, LINES, rev);
 	expect(pasted.status(), await pasted.text()).toBe(200);
 	await expect.poll(async () => (await audit(phone, track.id)).lyricsRef, { timeout: 30_000 }).not.toBe(auto);
 	await phone.request.put('/api/room/settings', { data: { patch: { lyricsHighlight: 'word', lyricsLeadMs: 0 } } });

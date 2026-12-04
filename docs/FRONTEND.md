@@ -2116,7 +2116,7 @@ sounding. The voice band ("Tenor") labels the range bar between its ends. A sing
 rather than an empty strip. Lyrics here are quick-select among the ranker's candidates, a paste, **Undo** and
 **Back to automatic lyrics**, and only for the host: a re-pick changes the song for every room, so a guest is not
 offered it ([the host key](SERVER.md#the-host-key), [lyrics fixes](SERVER.md#lyrics-fixes)). Only the fix on screen
-is listed; Undo walks back through the rest. The Lyrics toggle ends in a badge, **Auto** or **Pinned** (with a dot when
+is listed; Undo takes back this phone's last change, for 10 s after it (D-46). The Lyrics toggle ends in a badge, **Auto** or **Pinned** (with a dot when
 a better match is waiting), or **Re-timing…** while a pick re-times; each candidate's timing is a **Word** or **Line**
 badge. With none, a **No lyrics** badge and an (i) whose name is why (#1468). The (i) is `ui/InfoTip`, a native
 disclosure that opens its sentence in place, the one info mark this slice uses where a row has room to open.
@@ -2129,7 +2129,8 @@ For the host and a song with timed words, **Words** (`LyricsWords.svelte`, propo
 names the old document until a re-time lands, else the document showing now, read fresh from `/media/<lyricsRef>`.
 Its raw lines are used, not the TV's re-split rows (`editableLines`), so an untouched line keeps its old slot.
 Changing a row fixes a line; a new row adds one, and an emptied row deletes it. **Save** sends the rows
-(`POST /api/admin/library/lyrics-edit`), and the worker re-times them from the old line timings. While that runs, Save is
+(D-46's `PUT /api/admin/library/{id}/lyrics`, as line edits over the shown lines), and the worker re-times them
+from the old line timings. While that runs, Save is
 disabled and the Lyrics badge reads **Re-timing…**. A refusal keeps the box and its edits. Undo is the Lyrics
 section's. If the words can't be read, the box stays closed and a toast says so, because an empty box, once saved,
 would replace every line.

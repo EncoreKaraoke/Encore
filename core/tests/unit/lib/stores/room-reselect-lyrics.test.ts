@@ -9,8 +9,8 @@ import { RoomLink } from '$lib/stores/room';
  * return: nothing re-read the page's own write (so the peek described the state before the tap until a reload),
  * nothing released the local `justPicked` flag on a refusal (the server broadcasts no `media:status` for one, so
  * the control stayed `disabled` + `aria-busy` until the guest reloaded), and the pasted draft was discarded
- * whatever the server said. The server's own refusal wording already exists for this — `/api/admin/library/lyrics-reselect`
- * answers 401/409/400 with sentences its comment says are phrased "so the phone can say why nothing happened".
+ * whatever the server said. D-46's `PUT /api/admin/library/{mediaId}/lyrics` refuses with a `detail.reason`, which the
+ * store turns into the old page's sentences "so the phone can say why nothing happened".
  *
  * `RoomLink` is exported beside the singleton so a test can build an isolated one, and `reselectLyrics` touches
  * only `fetch` and the `onError` channel — no socket, no window — so these are the real code paths.
@@ -26,7 +26,7 @@ const jsonRes = (body: unknown, status: number) =>
 /** Swap `fetch` for one call, collect whatever reached the error channel, and always put the real one back. */
 async function pick(
 	impl: () => Promise<Response>,
-	choice: { ref?: string; text?: string } = { ref: 'derived/lyrics/x.json' }
+	choice: { source?: string; text?: string } = { source: 'lrclib' }
 ): Promise<{ ok: boolean; said: string[] }> {
 	const real = globalThis.fetch;
 	globalThis.fetch = asFetch(impl);
@@ -43,7 +43,7 @@ async function pick(
 
 test('a 200 resolves true and says nothing', async () => {
 	// The body the endpoint really returns on success, so the shape this reads is the shape it gets.
-	const { ok, said } = await pick(() => jsonRes({ job: { id: 'j1' }, ref: 'derived/lyrics/m1-manual-word.json' }, 200));
+	const { ok, said } = await pick(() => jsonRes({ ok: true, data: { undo: 'u', lineCount: 3, rev: 1 } }, 200));
 	expect(ok).toBe(true);
 	// A landed write is reported by the page re-reading itself, NOT by an error-channel message.
 	expect(said).toEqual([]);
@@ -83,7 +83,7 @@ test('with nobody listening a refusal is still FALSE — the boolean is not the 
 	const real = globalThis.fetch;
 	globalThis.fetch = asFetch(() => jsonRes({ error: 'that lyrics option is no longer available' }, 409));
 	try {
-		expect(await new RoomLink().reselectLyrics('m1', { ref: 'gone.json' })).toBe(false);
+		expect(await new RoomLink().reselectLyrics('m1', { source: 'captions' })).toBe(false);
 	} finally {
 		globalThis.fetch = real;
 	}

@@ -87,4 +87,14 @@ export class LyricsReports {
 			.all();
 		return closed.length ? 'ok' : 'not_found';
 	}
+
+	/** Close every open report on one song (D-46: its lyrics were saved, or the song was deleted). How many closed. */
+	closeForMedia(mediaId: string, reason: 'fixed' | 'not-a-problem', by: string, now: number): number {
+		return this.#db
+			.update(lyricsReports)
+			.set({ closedAt: now, closedBy: by, closedReason: reason })
+			.where(and(eq(lyricsReports.mediaId, mediaId), isNull(lyricsReports.closedAt)))
+			.returning({ id: lyricsReports.id })
+			.all().length;
+	}
 }

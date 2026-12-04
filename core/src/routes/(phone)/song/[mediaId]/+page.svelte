@@ -4,7 +4,13 @@
 	   cannot know. See docs/FRONTEND.md#the-song-page. */
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { songDisplay, chosenCandidate, hasNewerCandidateThanOverride, type Media } from '$lib/contract';
+	import {
+		DELETE_UNDO_MS,
+		songDisplay,
+		chosenCandidate,
+		hasNewerCandidateThanOverride,
+		type Media
+	} from '$lib/contract';
 	import { room } from '$lib/stores/room';
 	import { songFacts } from '$lib/song-facts';
 	import PageHeader from '$lib/ui/PageHeader.svelte';
@@ -25,6 +31,7 @@
 	let media = $state<Media | null>(null);
 	/** How many lyrics changes Undo can go back through; the audit row tells the host only. */
 	let lyricsUndo = $state(0);
+	let undoTimer: ReturnType<typeof setTimeout> | undefined;
 	/** Why the song has no lyrics, when the worker said (LYRICS_NOTES); the audit row tells the host only. */
 	let lyricsNote = $state<string | null>(null);
 	let loading = $state(true);
@@ -104,7 +111,12 @@
 			if (res.ok) {
 				const body = await res.json();
 				row = body.media ?? null;
-				undo = typeof body.lyricsUndo === 'number' ? body.lyricsUndo : 0;
+				// shim: legacy-adapter. D-46's lyrics Undo is this phone's last save, within 10 s of it.
+				undo = room.canUndoLyrics(id) ? 1 : 0;
+				if (undo) {
+					clearTimeout(undoTimer);
+					undoTimer = setTimeout(() => (lyricsUndo = 0), DELETE_UNDO_MS);
+				}
 				note = typeof body.lyricsNote === 'string' ? body.lyricsNote : null;
 			} else if (res.status !== 404) throw new Error(`HTTP ${res.status}`);
 		} catch {
@@ -278,7 +290,10 @@
 							   `media:status`, which carries no override field, and this row comes from the audit endpoint
 							   rather than the room catalog. On a refusal the server never broadcasts anything, so clearing
 							   `justPicked` here is the only thing that can release the control. */
-							if (await room.reselectLyrics(songId, { ref, rev: media?.lyricsEditRev ?? 0 })) await load(songId, true);
+							// shim: legacy-adapter. D-46 picks by where the words came from, not by the stored file.
+							const source = media?.lyricsCandidates?.find((c) => c.ref === ref)?.textSource;
+							if (await room.reselectLyrics(songId, { source, rev: media?.lyricsEditRev ?? 0 }))
+								await load(songId, true);
 							else justPicked = false;
 						}}
 						onpaste={async (text) => {

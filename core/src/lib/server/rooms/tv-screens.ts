@@ -1,7 +1,7 @@
 // The room's screens, for the host's Screens page (proposal 34): every `/tv` open in a room, its name, whether it is
 // the TV, and how far a copy runs from the TV's clock. See docs/SERVER.md#screens.
 
-import { capText, TV_SHOWS, type TvShow } from '../../contract';
+import { capText, foldText, TV_SHOWS, type TvShow } from '../../contract';
 import type { PersonRef } from '../../contract/roles';
 import { SCREEN_NAME_MAX, type Screen } from '../../contract/screens';
 import type { TvReload } from '../../contract/state';
@@ -61,24 +61,13 @@ export function maxScreens(env: string | undefined = process.env.ENCORE_MAX_SCRE
 /** Trim, fold whitespace and drop control characters; null when nothing is left. */
 export function cleanScreenName(raw: unknown): string | null {
 	if (typeof raw !== 'string') return null;
-	const name = capText(fold(raw), SCREEN_NAME_MAX).trim();
+	const name = capText(foldText(raw), SCREEN_NAME_MAX).trim();
 	return name || null;
 }
 
 /** D-41: whether a requested name is longer than a screen name may be, once folded the way it is stored. */
 export function screenNameTooLong(raw: string): boolean {
-	return fold(raw).length > SCREEN_NAME_MAX;
-}
-
-function fold(raw: string): string {
-	return (
-		raw
-			// eslint-disable-next-line no-control-regex -- stripping control characters is the point
-			.replace(/[\u0000-\u001f\u007f]/g, '')
-			.replace(/\s+/g, ' ')
-			.trim()
-			.normalize('NFC')
-	);
+	return foldText(raw).length > SCREEN_NAME_MAX;
 }
 
 /** A layout from a URL or a request body, or null when it is not one. */

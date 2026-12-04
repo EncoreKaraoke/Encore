@@ -51,9 +51,9 @@ test('a refusal releases the pending flag, since nothing is broadcast for one', 
 	// the control would stay disabled + aria-busy until a reload.
 	expect(songPage.match(/else justPicked = false;/g)).toHaveLength(3);
 	// Both callbacks await the boolean. `onpaste` additionally hands it on, for the draft the control keeps.
-	expect(songPage).toContain(
-		'if (await room.reselectLyrics(songId, { ref, rev: media?.lyricsEditRev ?? 0 })) await load(songId, true);'
-	);
+	// D-46 picks by source; the shim names the picked candidate's.
+	expect(songPage).toContain('if (await room.reselectLyrics(songId, { source, rev: media?.lyricsEditRev ?? 0 }))');
+	expect(songPage).toContain('await load(songId, true);');
 	expect(songPage).toContain('const ok = await room.reselectLyrics(songId, { text, rev: media?.lyricsEditRev ?? 0 });');
 	expect(songPage).toContain('return ok;');
 });

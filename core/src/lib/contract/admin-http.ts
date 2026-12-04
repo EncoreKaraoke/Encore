@@ -38,6 +38,40 @@ export interface LibraryPage {
 	next?: string;
 }
 
+/** Where a song's words came from (A-12 "Which lyrics"). */
+export type LyricsSource = 'lrclib' | 'captions' | 'asr';
+
+/** `GET /api/admin/library/{mediaId}` (A-12): the song, its lyrics as shown now, its open reports and the remakes
+ *  it can ask for. `lyrics.lines` is the first 200; `?lines=all` for the rest. */
+export interface LibraryDetail {
+	song: Song;
+	state: SongAdminState;
+	sizeMb: number;
+	kept: boolean;
+	madeWith: MadeWith | null;
+	sung: number;
+	lyrics: {
+		/** null for the admin's own words, or no lyrics. */
+		source: LyricsSource | null;
+		candidates: LyricsSource[];
+		offsetMs: number;
+		lineCount: number;
+		lines: { index: number; text: string; startMs: number; endMs: number }[];
+		/** shortcut: not in D-46; the save names it so a second admin's save is `409 stale`. */
+		rev: number;
+	};
+	reports: LyricsReportRow[];
+	/** Online workers only. */
+	remakeOptions: { id: string; label: string }[];
+}
+
+/** `PUT /api/admin/library/{mediaId}/lyrics`'s answer: the `undo` for `…/lyrics/undo`, the lines now, the new rev. */
+export interface LyricsSaveAnswer {
+	undo: string;
+	lineCount: number;
+	rev?: number;
+}
+
 /** `DELETE /api/admin/library/{mediaId}`: the song is out now and its files go when `undoMs` closes. */
 export interface LibraryDeleteAnswer {
 	undo: string;

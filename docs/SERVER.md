@@ -451,19 +451,30 @@ into a worker's file, so it survives eviction and a remake (`src/lib/server/jobs
   hands that listing to every song's count and eviction; one listing per song was quadratic in the library.
 - **Every change keeps the state it replaced** (pin, words, rev) in the sidecar's `lyricsEditHistory`,
   the newest 20, never on the wire. Undo puts the newest back. If its document is still stored, it shows at once;
-  if eviction took it, the words are timed again. A pick or paste through `/api/admin/library/lyrics-reselect` is kept the same
-  way, so a paste can be undone.
+  if eviction took it, the words are timed again. A source pick is kept the same way, so it can be undone.
 - **Back to automatic** clears the pin and words and shows the ranked choice. Ranking skips `manual`
   documents, because every fix stays in the candidate set and the newest would otherwise win again. With nothing
   automatic stored, the words are timed again with no pin.
-- **Stale saves are refused.** Every change names the rev it was made from; another rev answers 409, so two hosts
-  can't overwrite each other. `/api/admin/library/lyrics-reselect` checks a `rev` when the page sends one, as the song page does.
-- **Routes**, all host-only (`media:edit`), JSON-only and same-origin like every write:
-  `POST /api/admin/library/lyrics-edit {mediaId, rev, lines: {text}[]}` (up to 400 lines of 300 characters),
-  `POST /api/admin/library/lyrics-edit/undo {mediaId, rev}` and `POST /api/admin/library/lyrics-edit/auto {mediaId, rev}`. Each answers
-  `{rev, job?}` and sends a room `queue:sync`, so the TV picks up the new ref at once. `GET /api/audit/<id>` tells the host `lyricsUndo`, how many changes Undo can go back through.
-  `POST /api/admin/library/lyrics-edit/offset {mediaId, offsetMs}` sets the nudge, answers `{offsetMs}` as stored, and sends the
-  same sync. A song with no timed words (`lyricsRef` unset) answers 409 `no-lyrics`, since there is nothing to move.
+- **Stale saves are refused.** A save names the `rev` it was made from (`LibraryDetail.lyrics.rev`); another rev
+  answers `409 stale`, so two admins can't overwrite each other. shortcut: `rev` is not in D-46's request; it is
+  optional, and a save without it is not checked.
+- **Routes** (D-46), admin only, JSON-only and same-origin like every write
+  (`src/lib/server/media/admin-lyrics.ts`):
+  - `GET /api/admin/library/{id}` answers `LibraryDetail`: the song, its state, size, Keep, "made with", plays, open
+    reports, remake options and its lyrics: the shown lines (200, or all with `?lines=all`), their source, the
+    sources it has, the nudge and the rev.
+  - `PUT /api/admin/library/{id}/lyrics { source?, offsetMs?, lines?: {index, text}[], rev? }` answers
+    `{ undo, lineCount, rev }` and sends a room `queue:sync`, so the TV picks up the new ref at once. `source`
+    (`lrclib`, `captions`, `asr`) re-times that stored candidate; `null` is Back to automatic (shortcut: not in
+    D-46, for the old song page). `lines` edits the shown lines by index: one past the end adds a line, an empty one
+    drops it (up to 400 of 300 characters), and the whole text is re-timed. A source and line edits in one save are
+    `400`. `offsetMs` (within ±5 s, stored on the 50 ms grid within ±3 s) moves every word with no re-time; a song
+    with no timed words answers `409 no-lyrics`. A save that changes the words closes the song's open reports
+    (`fixed`, D-29).
+  - `POST /api/admin/library/{id}/lyrics/undo { undo }` puts back what that one save changed, words and nudge, within
+    10 s (D-46 kind (b)); `410 undo_expired` after, `409 stale` when the lyrics changed again since. The old song page
+    offers Undo only during those 10 s after its own save.
+  - A deleted song's open reports close when its delete finishes.
 
 ### Lyrics problem reports
 
