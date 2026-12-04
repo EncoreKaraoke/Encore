@@ -4,10 +4,11 @@
 // an owner-added screen outside the 107, so it is its own row, behaviour path only.
 //
 //   bun scripts/screen-coverage.mjs <report.json>...
-//     Reports from `PLAYWRIGHT_JSON_OUTPUT_NAME=<file> bun x playwright test --project=parity --project=flow
-//     --reporter=json`. A screen's parity passes when the app side of one of its pairs (the `parity-pair` annotation)
-//     passed and no side of any failed; its behaviour path passes when a test that asserted it (`expectScreen`, the `flow-screen` annotation)
-//     passed and none failed. Skipped and flaky tests count for neither.
+//     Reports from `PLAYWRIGHT_JSON_OUTPUT_NAME=<file> bun x playwright test --project=parity --project=flow` (the
+//     config adds the JSON reporter when that is set). A screen's parity passes when the app side of one of its pairs
+//     (the `parity-pair` annotation) passed and no side of any failed; its behaviour path passes when a test that
+//     asserted it (`expectScreen`, the `flow-screen` annotation) passed and none failed. A flaky result fails the
+//     screen; a skipped one counts for nothing.
 //   bun scripts/screen-coverage.mjs --screens <EncoreUI-Assets checkout>
 //     Rewrites tests/parity/screens.json from that checkout's docs/screens.md (check out handoff-ids.json's commit).
 import { readFileSync, writeFileSync } from 'node:fs';

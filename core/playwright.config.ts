@@ -30,6 +30,8 @@ export default defineConfig({
 	reporter: [
 		['list'],
 		...(process.env.CI ? [['html', { open: 'never' }] as const] : []),
+		// The JSON report scripts/screen-coverage.mjs reads (QA-17), only when a run names its file.
+		...(process.env.PLAYWRIGHT_JSON_OUTPUT_NAME ? [['json'] as const] : []),
 		['./tests/parity/report/reporter.ts']
 	],
 	outputDir: './tests/playwright/.artifacts',
