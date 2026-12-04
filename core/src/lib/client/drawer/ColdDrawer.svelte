@@ -4,11 +4,14 @@
 <script lang="ts">
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { openDrawerCold } from '$lib/client/shell/history.svelte';
+	import { openDrawerCold, openRoomSheet } from '$lib/client/shell/history.svelte';
 
 	let { at }: { at: 'song' | 'line' } = $props();
 
 	afterNavigate(() => {
-		if (!page.state.drawer) openDrawerCold(at);
+		if (page.state.drawer) return;
+		openDrawerCold(at);
+		// H-05: `/now?room=1` is the Room sheet over the drawer.
+		if (page.url.searchParams.get('room') === '1') openRoomSheet();
 	});
 </script>

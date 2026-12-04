@@ -44,10 +44,10 @@ export function connectParty(holdOffline = false): PartyClient {
 		// server's per socket (D-02, 250 ms) and this page's (250 ms). The tick shows at once; the toast follows.
 		settleMs: 2 * COALESCE_MS + 200,
 		sink: {
-			undo: (message, token) => toast.undo(message, { kind: 'line', token, onStage: party.now?.turnId ?? null }),
+			undo: (message, token, o) => toast.undo(message, { kind: 'line', token, onStage: party.now?.turnId ?? null }, o),
 			fail: (message) => toast.fail(message),
-			saved: (message) => toast.info(message),
-			inverse: (message, run) => toast.undo(message, { kind: 'local', run })
+			saved: (message, o) => toast.info(message, o),
+			inverse: (message, run, o) => toast.undo(message, { kind: 'local', run }, o)
 		}
 	});
 	setUndoSender(

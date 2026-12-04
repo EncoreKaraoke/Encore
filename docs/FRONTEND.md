@@ -2416,6 +2416,34 @@ Clap is G-18's (ENC-NOW-127).
 - **+4** stays open or closed for the session (`sessionStorage` `enc-drawer-rx`).
 - shortcut: the card's End song confirm, the locked sheet and the setup button are H-05's.
 
+### Room controls on the Now bar (H-05)
+
+The song card's playback row and the drawer's Room › row with its sheet, in `src/lib/client/drawer/`: `PartyNowCard`
+(the row) and `PartyRoom` (the row and sheet), with the pure rules in `controls.ts`.
+
+- **Who may press what** is `capOf`: offline first, then nothing to control (nothing on, or the party not started:
+  the row is disabled with "Pause and Skip start working once the party does."), then the server's `canRoom` (D-02).
+  Your own song's Restart and Pause are always yours, and its Skip is **End song**, behind S-06's "End your song
+  early?" (`play.end-mine`).
+- **No optimism** for playback (AR-22's exception): the state comes from the `playback` delta, the toast on the ack.
+  Pause, Resume and Restart toast with Undo as their inverse op (`play.resume`, `play.pause`, `play.seek` to where the
+  song was), offered only while the same song is on stage (`inverseWhile`). Skip's Undo is `line.undo` with the ack's
+  token, so when your own turn starts next there is none. Each toast carries the TV's line (`tv`, through the ops
+  queue's sink).
+- **"Only the singer"** (`whoCanSkip`, D-31): anyone but the host gets the rule toast with Turns, and no op is sent.
+- **Locked:** a locked button reads "Skip: locked by Alex. Ask Alex" and opens a sheet titled "Skip is locked".
+- **Compact** (C-DRW-05): opened at The line on a screen under 720 px tall or at 130 % text, the card is one row
+  until ▾, which focuses the first playback button; a fresh open is compact again.
+- **The Room sheet** is a shallow `/now` entry (`openRoomSheet`, `page.state.sheet === 'room'`); `/now?room=1` cold-loads
+  it over the drawer on one entry. ‹, ×, the scrim and Escape all go back to the drawer (`closeRoomSheet`), with focus
+  on Room ›. Its rows leave with `leaveDrawer` (replacing the entry); End the night is H-09's confirm with a 1-minute
+  Undo (`DELETE /api/room/night/end`).
+- **A toast over an open sheet** stays tappable: `BottomSheet` doesn't count a tap in the toaster as outside, and the
+  toast takes pointer events under the modal.
+- shortcut: the locked sheet is the title and C-24's sentence; Ask and the plate are C-24's (#2051), as is opening
+  it from a `locked` reject (the toast says it). "One more song, then end" waits on H-09. /room and /room/host are
+  H-04's and C-23's screens. Buttons don't hold while an op is in flight.
+
 ### Discover (G-05)
 
 `src/lib/client/discover/Discover.svelte`, at `/discover` until G-05's switch PR moves it to `/` (DL-BLD-58,

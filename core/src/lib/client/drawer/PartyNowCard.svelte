@@ -1,20 +1,28 @@
-<!-- G-27 (02 C10, D-06) in the drawer's song card: NowCard wired to the party store. Reactions for everyone but the
-  singers (Clap, +4 for Love, On fire, Star, Again!), one react op per tap through the ops queue; the singer's ripple
-  ("4 people cheered · Jo and Priya just now"); none of it when the room turned reactions off; disabled offline.
-  shortcut: the playback row's End song confirm, the locked sheet and the setup button are H-05's (#2006). -->
+<!-- G-27 and H-05 in the drawer's song card: NowCard wired to the party store. Reactions for everyone but the singers,
+  one react op per tap; the singer's ripple; none of it when the room turned reactions off. The playback row (H-05):
+  Pause/Resume, Restart and Skip as room capabilities with their toasts and Undo, End song on your own song behind
+  its confirm, the "Only the singer" rule, a locked control's sheet, and the compact card at The line.
+  shortcut: the locked sheet is the title and the sentence; C-24's Ask and plate are #2051's. A `locked` reject
+  shows the toast only; C-24 opening from it lands with #2051. -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { myStatusOf, roomReactionOf } from '$lib/party/derive';
-	import type { Capability } from '$lib/party/types';
-	import type { RoomControl } from '$lib/contract';
+	import type { LockView } from '$lib/party/types';
+	import type { RoomControl, RoomOp } from '$lib/contract';
 	import { ops } from '$lib/client/shell/session';
+	import { leaveDrawer } from '$lib/client/shell/history.svelte';
+	import { device } from '$lib/client/device.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
+	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
+	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
 	import { elapsedOf, nowViewOf, toFixOf } from '$lib/client/nowbar/from-party';
 	import type { Reaction } from '$lib/client/cheer/ReactionsAccordion.svelte';
+	import { capOf, cardCompact, opensInMin, skipActionOf } from './controls';
 	import NowCard from './NowCard.svelte';
 
 	// One clock tick a second while visible, for the progress and the room's reaction window.
@@ -30,12 +38,14 @@
 		nowViewOf(party.now, { person: (id) => party.personView(id), song: (id) => party.songView(id) })
 	);
 	const mine = $derived(myStatusOf(party, nowMs).kind === 'singing');
+	const meId = $derived(party.me?.singerId);
+	const myName = $derived((meId && party.people.get(meId)?.firstName) || t.state.someone);
+	const isHost = $derived(!!meId && party.room?.host?.by.singerId === meId);
 	const names = $derived.by(() => {
 		if (!now) return '';
-		const me = party.me?.singerId;
-		const lead = now.singer.id === me ? t.singer.you : now.singer.firstName;
+		const lead = now.singer.id === meId ? t.singer.you : now.singer.firstName;
 		if (!now.partner) return lead;
-		return t.nowbar.duet(lead, now.partner.id === me ? t.singer.you : now.partner.firstName);
+		return t.nowbar.duet(lead, now.partner.id === meId ? t.singer.you : now.partner.firstName);
 	});
 	const upNext = $derived.by(() => {
 		const next = party.nextUp ? party.turns.get(party.nextUp.turnId) : null;
@@ -49,6 +59,7 @@
 		names: party.cheers.cheering.length ? t.cheer.names(party.cheers.cheering[0]!, party.cheers.cheering[1]) : ''
 	});
 	const online = $derived(party.connection === 'online');
+	const started = $derived(party.room?.started !== false);
 	const reactions = $derived<'on' | 'off' | 'offline'>(
 		party.room?.settings.tvOnScreen.cheers === false ? 'off' : online ? 'on' : 'offline'
 	);
@@ -73,43 +84,161 @@
 		}
 	});
 
-	const cap = (control: RoomControl): Capability => (!online ? 'offline' : (party.me?.capabilities[control] ?? 'none'));
+	// C-DRW-05: compact at The line on a short or large-text screen; ▾ opens it for this drawer only.
+	let expanded = $state(false);
+	let innerHeight = $state(typeof window === 'undefined' ? 800 : window.innerHeight);
+	let wrap = $state<HTMLElement | null>(null);
+	$effect(() => {
+		if (!page.state.drawer) expanded = false;
+	});
+	const compact = $derived(
+		cardCompact({ at: page.state.drawer ?? 'song', expanded, innerHeight, textSize: device.textSize })
+	);
+	async function expand() {
+		expanded = true;
+		await tick();
+		// §6: focus the first playback button.
+		wrap?.querySelector<HTMLElement>('.pbb:not(:disabled)')?.focus();
+	}
+
+	const cap = (control: RoomControl) =>
+		capOf(control, {
+			online,
+			playing: !!party.now,
+			started,
+			mine,
+			caps: party.me?.capabilities ?? {}
+		});
+
+	const host = $derived(party.room?.host ?? null);
+	const hostName = $derived((host && party.people.get(host.by.singerId)?.firstName) || t.singer.host);
+	// Without the host's row yet, the locked name reads "locked by the host" (DL-BLD-49).
+	const lock = $derived.by<LockView | null>(() => {
+		const by = host && party.personView(host.by.singerId);
+		if (!by) return null;
+		return host.away ? { by, away: { opensInMin: opensInMin(host.away, nowMs) ?? 1 } } : { by };
+	});
 
 	function react(kind: Reaction) {
 		// D-06: one op per tap; the count is the server's, never bumped here.
 		if (party.now) ops()?.run({ op: 'react', turnId: party.now.turnId, kind });
 	}
-	const send = (op: Parameters<NonNullable<ReturnType<typeof ops>>['run']>[0]) => void ops()?.run(op);
-	const hostName = $derived(
-		(party.room?.host && party.people.get(party.room.host.by.singerId)?.firstName) || t.singer.host
+
+	/** §6: a playback op whose toast lands on the ack, with the TV's line and its Undo while the song is unchanged. */
+	function play(op: RoomOp, message: string, tv: string, inverse?: RoomOp) {
+		const turnId = party.now?.turnId;
+		ops()?.run(op, {
+			message,
+			tv,
+			inverse,
+			inverseWhile: () => !!turnId && party.now?.turnId === turnId
+		});
+	}
+	function restart() {
+		const n = party.now;
+		if (!n) return;
+		const at = Math.floor(elapsedOf(n, Date.now()));
+		play({ op: 'play.restart' }, t.toast.restarted(now?.song.title ?? ''), t.notice.restart({ by: myName }), {
+			op: 'play.seek',
+			turnId: n.turnId,
+			toSec: at
+		});
+	}
+	function togglePause() {
+		if (party.now?.state === 'paused')
+			play({ op: 'play.resume' }, t.toast.playing, t.notice.play({ by: myName }), { op: 'play.pause' });
+		else play({ op: 'play.pause' }, t.toast.paused, t.notice.pause({ by: myName }), { op: 'play.resume' });
+	}
+
+	let endOpen = $state(false);
+	function skip() {
+		const n = party.now;
+		if (!n) return;
+		const action = skipActionOf({ mine, whoCanSkip: party.room?.settings.whoCanSkip, isHost });
+		if (action === 'end') endOpen = true;
+		else if (action === 'rule')
+			toast.action(t.toast.skipRule, {
+				label: t.toast.skipRuleAction,
+				onaction: () => void leaveDrawer('/room/turns')
+			});
+		// The Undo token comes with the ack (D-38); when your own turn starts next there is none, and no Undo.
+		else
+			ops()?.run(
+				{ op: 'play.skip', turnId: n.turnId },
+				{
+					message: t.toast.skipped(now?.singer.firstName ?? '', now?.song.title ?? ''),
+					tv: t.notice.skip({ by: myName })
+				}
+			);
+	}
+	async function endMine() {
+		if (party.now) ops()?.run({ op: 'play.end-mine', turnId: party.now.turnId });
+	}
+
+	// C-24 for a locked control: what is locked and by whom; a quiet host's locks lift in n minutes.
+	let lockedLabel = $state<string | null>(null);
+	const LABEL = { restart: t.room.playback.restart, pause: t.room.playback.pause, skip: t.room.playback.skip };
+	const lockedBody = $derived(
+		host?.away ? t.host.locked.quiet(hostName, opensInMin(host.away, nowMs) ?? 1) : t.host.locked.body(hostName)
 	);
 </script>
 
-<NowCard
-	now={now}
-	names={names}
-	elapsedSec={elapsedOf(party.now, nowMs)}
-	mine={mine}
-	pre={party.room?.started === false}
-	toFix={toFixOf(party.room)}
-	upNext={upNext}
-	cheers={cheers}
-	bind:rxOpen={rxOpen}
-	reactions={reactions}
-	roomReaction={roomReaction}
-	playback={{
-		canRestart: cap('playback'),
-		canPause: cap('playback'),
-		canSkip: cap('skip'),
-		...(online ? {} : { disabledReason: t.state.offlineLine }),
-		onrestart: () => send({ op: 'play.restart' }),
-		ontogglepause: () => send({ op: party.now?.state === 'paused' ? 'play.resume' : 'play.pause' }),
-		onskip: () => {
-			// shortcut: ending your own song asks first (H-05); until then the card's Skip is only for others' songs.
-			if (!mine && party.now) send({ op: 'play.skip', turnId: party.now.turnId });
-		},
-		onlocked: () => toast.fail(t.host.locked.body(hostName))
-	}}
-	onreact={react}
-	onfind={() => void goto(resolve('/search'))}
+<svelte:window bind:innerHeight={innerHeight} />
+
+<div class="wrap" bind:this={wrap}>
+	<NowCard
+		now={now}
+		names={names}
+		elapsedSec={elapsedOf(party.now, nowMs)}
+		mine={mine}
+		pre={party.room?.started === false}
+		toFix={toFixOf(party.room)}
+		upNext={upNext}
+		compact={compact}
+		cheers={cheers}
+		bind:rxOpen={rxOpen}
+		reactions={reactions}
+		roomReaction={roomReaction}
+		playback={{
+			canRestart: cap('playback'),
+			canPause: cap('playback'),
+			canSkip: mine ? 'yes' : cap('skip'),
+			lock,
+			...(!online ? { disabledReason: t.line.offlineNote } : !started ? { disabledReason: t.drawer.preBody } : {}),
+			onrestart: restart,
+			ontogglepause: togglePause,
+			onskip: skip,
+			onlocked: (c) => (lockedLabel = LABEL[c])
+		}}
+		onreact={react}
+		onfind={() => void goto(resolve('/search'))}
+		onsetup={() => void leaveDrawer('/room')}
+		onexpand={expand}
+	/>
+</div>
+
+<Confirm
+	bind:open={endOpen}
+	title={t.confirm.endSong.title}
+	body={t.confirm.endSong.body}
+	confirmLabel={t.confirm.endSong.yes}
+	offline={!online}
+	onconfirm={endMine}
+	oncancel={() => (endOpen = false)}
 />
+
+<ResponsiveSheet
+	open={lockedLabel !== null}
+	title={lockedLabel ? t.host.locked.title(lockedLabel) : ''}
+	size="auto"
+	onclose={() => (lockedLabel = null)}
+	data-region="locked"
+>
+	<p>{lockedBody}</p>
+</ResponsiveSheet>
+
+<style>
+	.wrap {
+		display: contents;
+	}
+</style>
