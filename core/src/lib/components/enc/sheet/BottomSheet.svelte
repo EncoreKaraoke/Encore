@@ -1,5 +1,6 @@
 <!-- C9's phone and tablet sheet (02 C9, C-SHT-01/04): bits-ui Dialog primitives (portal, focus trap, Escape,
-  aria-modal) plus SheetDrag; no vaul. Closed, it is unmounted. Its own data-ui="enc": the portal leaves the page's. -->
+  aria-modal) plus SheetDrag; no vaul. Closed, it is unmounted. Its own data-ui="enc": the portal leaves the page's.
+  With `snaps` (the drawer, C-DRW-02) its height is a snap of the screen and the drag moves its top edge. -->
 <script lang="ts">
 	import { Dialog } from 'bits-ui';
 	import type { Snippet } from 'svelte';
@@ -9,6 +10,14 @@
 		open: boolean;
 		ref?: HTMLElement | null;
 		size: 'auto' | 'half' | 'tall';
+		/** Screen fractions to snap to, lowest first, e.g. [0.5, 0.88]. */
+		snaps?: readonly number[];
+		/** The current snap's index; bindable. */
+		snap?: number;
+		/** Px shown while a pull-up is under way (C-SHT-05), else null. */
+		reveal?: number | null;
+		/** Makes the grab a close button with this name. */
+		grabLabel?: string;
 		/** While true, Escape, the scrim and the drag do nothing (a Confirm that is working). */
 		busy: boolean;
 		onOpenAutoFocus: (e: Event) => void;
@@ -20,6 +29,10 @@
 		open = $bindable(),
 		ref = $bindable(null),
 		size,
+		snaps,
+		snap = $bindable(0),
+		reveal = null,
+		grabLabel,
 		busy,
 		onOpenAutoFocus,
 		onclose,
@@ -27,9 +40,26 @@
 		...rest
 	}: Props = $props();
 
-	const drag = new SheetDrag(() => !busy && onclose());
+	const drag = new SheetDrag(() => !busy && onclose(), {
+		snaps: () => snaps ?? [],
+		index: () => snap,
+		onsettle: (i) => (snap = i)
+	});
 	const behavior = $derived(busy ? 'ignore' : 'close');
+	const style = $derived(
+		reveal !== null
+			? `height: ${reveal}px`
+			: snaps
+				? `height: calc(${snaps[snap]} * 100dvh - ${drag.offset}px)`
+				: drag.offset
+					? `transform: translateY(${drag.offset}px)`
+					: undefined
+	);
 </script>
+
+{#snippet grab()}
+	<span class="handle"></span>
+{/snippet}
 
 <Dialog.Root bind:open={open} onOpenChange={(o) => !o && onclose()}>
 	<Dialog.Portal>
@@ -38,25 +68,40 @@
 			bind:ref={ref}
 			data-ui="enc"
 			data-sheet={size}
+			data-snaps={snaps ? '' : undefined}
 			data-region="sheet"
-			data-dragging={drag.dragging ? '' : undefined}
+			data-dragging={drag.dragging || reveal !== null ? '' : undefined}
+			data-pulled={reveal !== null ? '' : undefined}
 			class="enc-sheet"
-			style={drag.offset ? `transform: translateY(${drag.offset}px)` : undefined}
+			style={style}
 			escapeKeydownBehavior={behavior}
 			interactOutsideBehavior={behavior}
 			onOpenAutoFocus={onOpenAutoFocus}
 			{...rest}
 		>
-			<div
-				class="grab"
-				aria-hidden="true"
-				onpointerdown={drag.down}
-				onpointermove={drag.move}
-				onpointerup={drag.up}
-				onpointercancel={drag.up}
-			>
-				<span class="handle"></span>
-			</div>
+			{#if grabLabel}
+				<button
+					type="button"
+					class="grab"
+					aria-label={grabLabel}
+					onclick={() => !drag.consumeDrag() && !busy && onclose()}
+					onpointerdown={drag.down}
+					onpointermove={drag.move}
+					onpointerup={drag.up}
+					onpointercancel={drag.up}>{@render grab()}</button
+				>
+			{:else}
+				<div
+					class="grab"
+					aria-hidden="true"
+					onpointerdown={drag.down}
+					onpointermove={drag.move}
+					onpointerup={drag.up}
+					onpointercancel={drag.up}
+				>
+					{@render grab()}
+				</div>
+			{/if}
 			{@render children()}
 		</Dialog.Content>
 	</Dialog.Portal>
@@ -92,9 +137,15 @@
 	:global(.enc-sheet[data-sheet='tall']) {
 		height: 92dvh;
 	}
-	/* Follows the finger 1:1; the spring back on release is the one ui-length move. */
+	/* A pull-up already shows the sheet under the finger, so it does not rise again. */
+	:global(.enc-sheet[data-pulled]) {
+		animation: none;
+	}
+	/* Follows the finger 1:1; the spring back or the move to a snap on release is the one ui-length move. */
 	:global(.enc-sheet:not([data-dragging])) {
-		transition: transform var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+		transition:
+			transform var(--enc-motion-duration-ui) var(--enc-motion-easing-out),
+			height var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
 	}
 	@media (width > 37.5em) {
 		:global(.enc-sheet) {
@@ -104,8 +155,12 @@
 	.grab {
 		display: grid;
 		place-items: center;
+		width: 100%;
 		min-height: var(--enc-size-tap-min);
 		flex: none;
+		padding: 0;
+		border: 0;
+		background: transparent;
 		touch-action: none;
 	}
 	.handle {
