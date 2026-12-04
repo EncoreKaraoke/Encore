@@ -1,0 +1,156 @@
+<script lang="ts">
+	// C5 search field (02 C5): the door on Discover is a link that looks like the field; the field reports what is
+	// typed 150 ms after the last key, and its clear × empties it at once.
+	import { Input } from '$lib/components/ui/input';
+	import { t } from '$lib/copy';
+	import Close from '../icons/Close.svelte';
+	import Search from '../icons/Search.svelte';
+
+	interface SearchFieldProps {
+		value: string;
+		mode: 'door' | 'field';
+		placeholder?: string;
+		label?: string;
+		type?: 'text' | 'password';
+		clearable?: boolean;
+		invalid?: boolean;
+		describedBy?: string;
+		oninput: (q: string) => void;
+		onclear: () => void;
+		ondoor?: () => void;
+	}
+
+	let {
+		value = $bindable(''),
+		mode,
+		placeholder = t.search.placeholder,
+		label,
+		type = 'text',
+		clearable = true,
+		invalid = false,
+		describedBy,
+		oninput,
+		onclear,
+		ondoor
+	}: SearchFieldProps = $props();
+
+	const DEBOUNCE_MS = 150;
+	const id = $props.id();
+	let ref = $state<HTMLInputElement | null>(null);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+
+	function typed() {
+		clearTimeout(timer);
+		timer = setTimeout(() => oninput(value), DEBOUNCE_MS);
+	}
+	function clear() {
+		clearTimeout(timer);
+		value = '';
+		onclear();
+		ref?.focus();
+	}
+	$effect(() => () => clearTimeout(timer));
+</script>
+
+{#if mode === 'door'}
+	<!-- shortcut: no /search route yet, so resolve() cannot type it; switch to resolve('/search') when G-06 lands. -->
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+	<a class="field door" href="/search" onclick={ondoor}>
+		<span class="icon" aria-hidden="true"><Search /></span>
+		<span class="door-text">{placeholder}</span>
+	</a>
+{:else}
+	{#if label}<label class="label" for={id}>{label}</label>{/if}
+	<div class="field" class:clears={clearable && value} class:key={type === 'password'}>
+		{#if type === 'text'}<span class="icon" aria-hidden="true"><Search /></span>{/if}
+		<Input
+			variant="enc"
+			bind:ref={ref}
+			bind:value={value}
+			id={id}
+			type={type}
+			placeholder={placeholder}
+			aria-label={label ? undefined : placeholder}
+			aria-invalid={invalid || undefined}
+			aria-describedby={describedBy}
+			autocomplete="off"
+			spellcheck={type === 'password' ? false : undefined}
+			enterkeyhint={type === 'text' ? 'search' : undefined}
+			oninput={typed}
+		/>
+		{#if clearable && value}
+			<button type="button" class="clear" aria-label={t.search.clear} onclick={clear}><Close /></button>
+		{/if}
+	</div>
+{/if}
+
+<style>
+	.label {
+		display: block;
+		margin-bottom: var(--enc-space-xs);
+		color: var(--enc-color-text-primary);
+		font-size: var(--enc-font-size-phone-label);
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	.field {
+		position: relative;
+		display: flex;
+		align-items: center;
+		width: 100%;
+		color: var(--enc-color-text-secondary);
+	}
+	.icon {
+		position: absolute;
+		left: var(--enc-space-base);
+		display: grid;
+		pointer-events: none;
+	}
+	.icon :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	/* `input.encore-field` outranks Input's own variant rule, which sets the padding these replace. */
+	.field :global(input.encore-field) {
+		padding-left: calc(var(--enc-space-base) + var(--enc-size-icon-sm) + var(--enc-space-sm));
+	}
+	.key :global(input.encore-field) {
+		padding-left: var(--enc-space-base);
+	}
+	.clears :global(input.encore-field) {
+		padding-right: calc(var(--enc-size-tap-min) + var(--enc-space-xs) * 2);
+	}
+	.clear {
+		position: absolute;
+		right: var(--enc-space-2xs);
+		display: grid;
+		place-items: center;
+		width: var(--enc-size-tap-min);
+		height: var(--enc-size-tap-min);
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: var(--enc-color-surface-raised);
+		color: var(--enc-color-text-primary);
+		cursor: pointer;
+	}
+	.clear :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	.door {
+		box-sizing: border-box;
+		min-height: calc(var(--enc-size-tap) + var(--enc-space-2xs));
+		padding: 0 var(--enc-space-base) 0 calc(var(--enc-space-base) + var(--enc-size-icon-sm) + var(--enc-space-sm));
+		border-radius: var(--enc-radius-pill);
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		background: var(--enc-color-surface-base);
+		font-size: var(--enc-font-size-phone-body);
+		text-decoration: none;
+	}
+	.door-text {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+</style>

@@ -21,7 +21,7 @@
 		class: className,
 		'data-slot': dataSlot = 'input',
 		...restProps
-	}: Props & { variant?: 'field' | 'comfortable' | 'mono' | 'join' } = $props();
+	}: Props & { variant?: 'field' | 'comfortable' | 'mono' | 'join' | 'enc' } = $props();
 </script>
 
 {#if type === 'file'}
@@ -89,9 +89,27 @@
 	.encore-field[aria-invalid='true'] {
 		border-color: var(--danger);
 	}
-	.encore-field:focus-visible {
+	.encore-field:not([data-variant='enc']):focus-visible {
 		outline: 2px solid var(--focus);
 		outline-offset: 2px;
+	}
+	/* The redesign's field (02 C5): a token pill, 17px text, and no ring of its own: base.css's global ring draws it. */
+	.encore-field[data-variant='enc'] {
+		min-height: calc(var(--enc-size-tap) + var(--enc-space-2xs));
+		padding: 0 var(--enc-space-base);
+		border-radius: var(--enc-radius-pill);
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		background: var(--enc-color-surface-base);
+		color: var(--enc-color-text-primary);
+		font: inherit;
+		font-size: var(--enc-font-size-phone-body);
+	}
+	.encore-field[data-variant='enc']::placeholder {
+		color: var(--enc-color-text-secondary);
+		opacity: 1;
+	}
+	.encore-field[data-variant='enc'][aria-invalid='true'] {
+		border-color: var(--enc-color-status-error-fg);
 	}
 	.encore-field:disabled {
 		cursor: not-allowed;
