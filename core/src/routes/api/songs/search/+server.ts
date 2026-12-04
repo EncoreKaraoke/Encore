@@ -1,4 +1,4 @@
-// D-36 GET /api/songs/search?q=&part=library|online&limit= -> ApiOk<SearchResult>. Joined. An empty `q` answers the
+// D-36 GET /api/songs/search?q=&part=library|online&limit=&log= -> ApiOk<SearchResult>. Joined. An empty `q` answers the
 // door's chips; `part=library` never touches the network and `part=online` never scans the library (R15). See
 // docs/SERVER.md#song-search.
 import type { RequestHandler } from '@sveltejs/kit';
@@ -19,10 +19,11 @@ export const GET: RequestHandler = (event) =>
 		if (!takeSearch(app, caller.singerId)) return fail(429, 'rate_limited', { 'Retry-After': '1' });
 		if (part === 'library') {
 			const result = searchLibrary(app, q, limit);
-			// A settled query that found something feeds the chips; the library part is the one every query sends. Not
-			// for someone who chose "Don't keep my nights".
+			// `log=1`: the person settled on this query (it stayed, or they acted on a result), so if it found something it
+			// feeds the chips. The requests typing sends leave no trace (#2498). Not for "Don't keep my nights".
 			const keeps = app.nights.isRecording([caller.owner.singerId, caller.owner.personId]);
-			if (result.total > 0 && keeps) app.searchLog.log(app.activeRoomId, caller.owner, q.toLowerCase(), app.now());
+			if (params.get('log') === '1' && result.total > 0 && keeps)
+				app.searchLog.log(app.activeRoomId, caller.owner, q.toLowerCase(), app.now());
 			return ok(result);
 		}
 		const online = await searchOnlineSongs(app, q, limit);
