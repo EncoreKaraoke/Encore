@@ -47,7 +47,7 @@ function installApp() {
 	app.media.upsert(song('m2', 'Shallow'));
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	const admin = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
-	return { app, admin, tick: () => (now += 1000) };
+	return { app, admin, tick: (ms = 1000) => (now += ms) };
 }
 type App = ReturnType<typeof installApp>['app'];
 
@@ -111,6 +111,34 @@ test('D-29: the request is checked: joined, a known kind, a note of 140 characte
 	expect(await code(theo, { mediaId: 'nope' }, { kind: 'timing' })).toEqual([404, 'not_found']);
 	// 140 after trimming is allowed.
 	expect(await code(theo, { mediaId: 'm1' }, { kind: 'timing', note: ` ${'x'.repeat(140)} ` })).toEqual([200, 'ok']);
+});
+
+test('D-29: the 140-character note limit counts code points, so an emoji is one character', async () => {
+	const { app } = installApp();
+	const status = async (mediaId: string, note: string) =>
+		(await report(event(guest(app, 'Theo'), { mediaId }, { kind: 'other', note }))).status;
+	// 140 microphones are 280 UTF-16 units but 140 characters.
+	expect(await status('m1', '🎤'.repeat(140))).toBe(200);
+	expect(await status('m2', '🎤'.repeat(141))).toBe(400);
+});
+
+test('D-29: a singer may write 10 reports a minute; the 11th is 429 rate_limited with Retry-After, one back every 6 s', async () => {
+	const { app, tick } = installApp();
+	const theo = guest(app, 'Theo');
+	const send = () => report(event(theo, { mediaId: 'm1' }, { kind: 'timing' }));
+	// Every attempt counts, a duplicate included: the first lands, the next nine are 409.
+	const statuses: number[] = [];
+	for (let i = 0; i < 10; i++) statuses.push((await send()).status);
+	expect(statuses).toEqual([200, ...Array(9).fill(409)]);
+	const limited = await send();
+	expect(limited.status).toBe(429);
+	expect(limited.headers.get('retry-after')).toBe('6');
+	expect(await limited.json()).toEqual({ ok: false, code: 'rate_limited', retryable: true });
+	// Another singer has their own bucket.
+	expect((await report(event(guest(app, 'Maya'), { mediaId: 'm2' }, { kind: 'timing' }))).status).toBe(200);
+	tick(6_000);
+	expect((await send()).status).toBe(409);
+	expect((await send()).status).toBe(429);
 });
 
 test('D-29: admin list and close require an admin session (401 not_joined otherwise)', async () => {

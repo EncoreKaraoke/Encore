@@ -7,17 +7,25 @@ import { readJsonBody } from '$lib/server/http/json-body';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
 import { LYRICS_REPORT_KINDS, LyricsReports, NOTE_MAX } from '$lib/server/songs/lyrics-reports';
 import type { LyricsReportKind } from '$lib/contract';
+import { BUCKET_REFILL_MS, LoginGuard } from '$lib/server/people/accounts';
+import { codePoints } from '$lib/server/secret-text';
+
+// The login bucket (10, one back every 6 s), keyed by singer id: one per process, shared by every phone.
+const reportWrites = new LoginGuard();
 
 export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const app = getApp();
 	const singer = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
 	if (!singer) return apiFail(401, 'not_joined');
+	// 03's usual write cap: 10 a minute per singer, one back every 6 s.
+	if (!reportWrites.take(singer.id, app.now()))
+		return apiFail(429, 'rate_limited', true, { 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
 	const body = await readJsonBody(request);
 	const kind = body.kind as LyricsReportKind;
 	if (!LYRICS_REPORT_KINDS.includes(kind)) return apiFail(400, 'bad_request');
 	if (body.note !== undefined && typeof body.note !== 'string') return apiFail(400, 'bad_request');
 	const note = (body.note ?? '').trim();
-	if (note.length > NOTE_MAX) return apiFail(400, 'bad_request');
+	if (codePoints(note) > NOTE_MAX) return apiFail(400, 'bad_request');
 	const mediaId = params.mediaId ?? '';
 	if (!app.media.byId(mediaId)) return apiFail(404, 'not_found');
 	const by = { singerId: singer.id, personId: singer.personId };
