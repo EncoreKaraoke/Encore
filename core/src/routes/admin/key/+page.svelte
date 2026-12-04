@@ -1,0 +1,140 @@
+<!-- A-05 Where's my admin key?: where the log line is, a restart for a new key, and a fixed key. Static help, signed
+  out (the door) or signed in (the shell, under More). It never shows a key: signed in it asks /api/admin/link only
+  whether the key is fixed, and keeps nothing else of the answer. -->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
+	import { useEncUi } from '$lib/design/ui';
+	import { t } from '$lib/copy/en-admin';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import CommandBlock from '$lib/admin/parts/CommandBlock.svelte';
+
+	let { data } = $props();
+
+	useEncUi();
+	const k = t.admin.keyHelp;
+	let fixed = $state(false);
+	// §5: step 2's sentence gains the fixed-key note, as one more sentence.
+	const s2End = $derived(fixed ? [k.s2.line[2], k.fixedNote].join(' ') : k.s2.line[2]);
+
+	onMount(() => {
+		if (!data.admin.signedIn) return;
+		// §5: a failed check just leaves the note off.
+		void fetch(resolve('/api/admin/link'), { credentials: 'same-origin' })
+			.then((r) => (r.ok ? (r.json() as Promise<{ data?: { fixed?: boolean } }>) : null))
+			.then((b) => (fixed = b?.data?.fixed === true))
+			.catch(() => {});
+	});
+</script>
+
+<svelte:head><title>{k.docTitle}</title></svelte:head>
+
+<div class="page" data-ui="enc" data-region="admin-key-help">
+	<header>
+		{#if data.admin.signedIn}
+			<a class="back" href={resolve('/admin/[...rest]', { rest: 'access' })}
+				><Back aria-hidden="true" />{k.backSignedIn}</a
+			>
+		{:else}
+			<a class="back" href={resolve('/admin/sign-in')}><Back aria-hidden="true" />{k.backSignedOut}</a>
+		{/if}
+		<h1 tabindex="-1">{k.title}</h1>
+		<p class="intro">{k.sub[0]}<code>{k.sub[1]}</code>{k.sub[2]}</p>
+	</header>
+
+	<section aria-labelledby="key-s1">
+		<h2 id="key-s1">{k.s1.title}</h2>
+		<p>{k.s1.line[0]}<code>{k.s1.line[1]}</code>{k.s1.line[2]}</p>
+		<CommandBlock id="key-c1" text={k.s1.cmd} />
+		<p>{k.s1.looks}</p>
+		<CommandBlock id="key-sample" text={k.s1.sample} copy={false} />
+	</section>
+
+	<section aria-labelledby="key-s2">
+		<h2 id="key-s2">{k.s2.title}</h2>
+		<CommandBlock id="key-c2" text={k.s2.cmd} />
+		<p>
+			{k.s2.line[0]}<b>{k.s2.line[1]}</b>{s2End}
+		</p>
+	</section>
+
+	<section aria-labelledby="key-s3">
+		<h2 id="key-s3">{k.s3.title}</h2>
+		<p>
+			{k.s3.line[0]}<code>{k.s3.line[1]}</code>{k.s3.line[2]}<code>{k.s3.line[3]}</code>{k.s3.line[4]}
+		</p>
+		<CommandBlock id="key-c3" text={k.s3.cmd} />
+	</section>
+</div>
+
+<style>
+	/* A-05 §3: the head, then three step cards; the page column ≤ 897 px on a laptop. */
+	.page {
+		display: grid;
+		gap: var(--enc-space-lg);
+		width: 100%;
+		max-width: calc(var(--enc-size-phone) * 2.3);
+		min-width: 0;
+	}
+	header {
+		display: grid;
+		gap: var(--enc-space-2xs);
+	}
+	.back {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		justify-self: start;
+		min-height: var(--enc-size-tap-min);
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-semibold);
+		text-decoration: none;
+	}
+	.back :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	h1 {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-size: var(--enc-font-size-phone-heading);
+		line-height: var(--enc-font-line-height-snug);
+	}
+	h2 {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-label);
+	}
+	p {
+		margin: 0;
+	}
+	.intro {
+		color: var(--enc-color-text-secondary);
+	}
+	section {
+		display: grid;
+		gap: var(--enc-space-sm);
+		min-width: 0;
+		padding: var(--enc-space-base);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+	}
+	/* On a phone the steps sit closer, so the first command's Copy is in view at 320 × 640 and 130 % (AT-04). */
+	@media (width < 60em) {
+		.page {
+			gap: var(--enc-space-md);
+		}
+		section {
+			padding: var(--enc-space-sm);
+		}
+		.intro {
+			font-size: var(--enc-font-size-phone-small);
+		}
+	}
+	p code {
+		font-family: var(--enc-font-family-mono);
+		font-size: 0.9em;
+		overflow-wrap: anywhere;
+	}
+</style>

@@ -26,12 +26,12 @@ test('ADM-SH-01 gate: signed out, admin URLs land on /admin/sign-in?next=… and
 		await expect(page, path).toHaveURL(`${world.baseURL}/admin/sign-in?next=${encodeURIComponent(path)}`);
 		await expect(page.getByRole('heading', { name: 'Server admin' }), path).toBeVisible();
 	}
-	// The doors render signed out (A-05 /admin/key is not built yet: a 404, but never a redirect).
+	// The doors render signed out, never a redirect.
 	await page.goto('/admin/sign-in');
 	await expect(page).toHaveURL(`${world.baseURL}/admin/sign-in`);
 	const key = await page.goto('/admin/key');
 	expect(page.url()).toBe(`${world.baseURL}/admin/key`);
-	expect(key?.status()).toBe(404);
+	expect(key?.status()).toBe(200);
 	// The unit test walks every route file (tests/unit/routes/admin/gate.test.ts); these are the live ones.
 	for (const api of ['/api/admin/workers', '/api/admin/profile', '/api/admin/link', '/api/admin/metrics']) {
 		const res = await page.request.get(api);

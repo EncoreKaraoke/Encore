@@ -2241,6 +2241,18 @@ nav, no dock, no "Signed in until", no socket), centred on a laptop and full wid
 - shortcut: no "This browser didn't keep the sign-in" line (A-04 §11's blocked-cookie case), and no parity run
   against the prototype (AT-10); `probe/a04-sign-in.spec.ts` runs `quality(page)` at the 7 sizes instead.
 
+**A-05 Where's my admin key? (`/admin/key`, ENC-ADMA-505).** Static help in three step cards: read the link from
+the log, restart for a new key, or set a fixed key. Signed out it is a door (back to "Admin sign-in"); signed in it
+is a page of the shell under More (back to "Admin access"). It never shows a key: signed in it asks
+`GET /api/admin/link` only whether the key is fixed, which adds "This box uses a fixed key, so a restart keeps the
+same one." to step 2, and keeps nothing else of the answer.
+
+- **CommandBlock** (`src/lib/admin/parts/CommandBlock.svelte`, 00-shell §6): a mono command that wraps anywhere, with
+  Copy at the end of its row (ADM-SH-22: the clipboard on a secure page, else the text is selected; "Copied" for
+  2 s). The sample log line has no Copy.
+- shortcut: the sample shows the placeholder host, not the box's own join URL (§7's MAY), and there is no parity run
+  against the prototype (AT-06); `probe/a05-key-help.spec.ts` runs `quality(page)` at the 7 sizes, signed in and out.
+
 - **Accounts** (proposal 30 v2, PR 5b): each kept person, with their username (or "No login") and phone count.
   **Delete** confirms in a dialog, then holds for the Undo window before the person and everything theirs go.
   **Merge** (with two or more) picks the person to keep in a dialog; one account is left. No Undo: a merge is one

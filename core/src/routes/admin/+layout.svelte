@@ -20,8 +20,9 @@
 
 	// ADM-SH-07/18: the admin channel, signed in only (a refused socket would read as "offline" on sign-in), and on a
 	// previewed box only until the switch PRs. A 4401 close goes back through sign-in (ADM-SH-13).
-	// A-04 §7 / A-05: the doors open no socket, signed in or not (the guest panel shows signed in).
-	const door = $derived(isAdminDoor(page.url.pathname));
+	// The doors open no socket and get the top bar only: A-04 always (its guest panel shows signed in too, §7), A-05
+	// signed out; signed in, A-05 is a page of the shell under More (A-05 §3).
+	const door = $derived(isAdminDoor(page.url.pathname) && !(data.admin.signedIn && page.url.pathname === '/admin/key'));
 	const live = $derived(data.admin.preview && data.admin.signedIn && !door);
 	$effect(() => {
 		if (!live) return;
