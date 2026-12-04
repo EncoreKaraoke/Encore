@@ -38,6 +38,11 @@ export function recordTurn(
 	const counts = app.nights.take(entry.id);
 	const endedAt = app.now();
 	const personAtEnd = app.singers.byId(entry.singerId)?.personId ?? null;
+	// A joined duet's partner, read at the end like the singer (D-07); an ask nobody took is a solo.
+	const partnerId = entry.duet?.state === 'joined' ? (entry.partnerId ?? null) : null;
+	const partner = partnerId
+		? { partnerSingerId: partnerId, partnerPersonId: app.singers.byId(partnerId)?.personId ?? null }
+		: {};
 	defer(() => {
 		try {
 			const singer = app.singers.byId(entry.singerId);
@@ -54,7 +59,8 @@ export function recordTurn(
 					startedAt: app.playLog.startedAt(entry.id) ?? endedAt,
 					endedAt,
 					end,
-					...endedWith
+					...endedWith,
+					...partner
 				},
 				counts
 			);

@@ -1,7 +1,7 @@
 // Leaving the room, on purpose: un-queues the leaver's songs (the same carve-out as tapping remove, not the grace timer's decision), forgets them immediately so their name returns to the pool, and the caller clears the session cookie so the phone lands back on /join rather than rehydrating as the same singer. Deliberately does NOT stop the music: a playing entry is left alone (yanking it out from under a watching room is worse than letting it finish; anyone can skip), and an in-flight process runs to completion, since its output is a durable, reusable library asset.
 
 import type { EncoreApp } from '../app';
-import type { QueueEntry, ServerEvent } from '../../contract';
+import type { QueueEntry, QueueOp, ServerEvent } from '../../contract';
 import { isTerminal } from '../../contract';
 import { emitNowPlaying } from '../realtime/player';
 
@@ -17,9 +17,38 @@ export function removableOnLeave(app: EncoreApp, singerId: string): QueueEntry[]
 	return app.state.entries.filter((e) => e.singerId === singerId && e.status !== 'playing' && !isTerminal(e));
 }
 
+/** Someone else's turns the leaver was part of (D-07): as joined partner (the turn goes solo, `notice.duetSolo` to the
+ *  room) or as invitee (the inviter hears the same "said not this time" as a decline, so nobody learns who left). */
+export function duetsOnLeave(entries: readonly QueueEntry[], singerId: string): DuetOnLeave[] {
+	return entries.flatMap((e): DuetOnLeave[] => {
+		if (e.singerId === singerId || isTerminal(e)) return [];
+		if (e.duet?.state === 'joined' && e.partnerId === singerId)
+			return [{ op: { op: 'duet.leave', id: e.id, by: singerId }, entry: e, notice: 'solo' }];
+		if (e.duet?.state === 'invited' && e.duet.to === singerId)
+			return [{ op: { op: 'duet.expire', id: e.id }, entry: e, notice: 'declined' }];
+		return [];
+	});
+}
+
+type DuetOnLeave = { op: QueueOp; entry: QueueEntry; notice: 'solo' | 'declined' };
+
 export function doLeave(app: EncoreApp, singerId: string): LeaveResult {
 	const doomed = removableOnLeave(app, singerId);
 	const playing = app.state.entries.find((e) => e.singerId === singerId && e.status === 'playing');
+
+	// Before their own turns go: a duet they were in stays someone else's turn, solo now.
+	for (const { op, entry, notice } of duetsOnLeave(app.state.entries, singerId)) {
+		const { rev, canonicalOps, entries } = app.state.applyQueueOp(op);
+		app.publish({ type: 'queue:patch', patch: { rev, ops: canonicalOps, entries } } satisfies ServerEvent);
+		const at = new Date(app.now()).toISOString();
+		if (notice === 'solo')
+			app.roomChanged?.({ key: 'notice.duetSolo', by: { singerId: entry.singerId }, turnId: entry.id, at });
+		else
+			app.toSinger?.(entry.singerId, {
+				t: 'event',
+				e: { kind: 'notice', notice: { key: 'notice.duetDeclined', by: { singerId }, turnId: entry.id, at } }
+			});
+	}
 
 	// One op per entry through the authoritative path, so every client converges the same way it would on a hand-tapped remove, rather than needing a bespoke bulk-event branch.
 	for (const entry of doomed) {

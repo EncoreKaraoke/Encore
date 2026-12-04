@@ -12,7 +12,7 @@ import { PresenceTracker } from './realtime/presence';
 import { PlayTracker, bumpPlay } from './media/plays';
 import { openDb, defaultDbPath, dataDir, type DB } from './db/index';
 import { runMigrations, hydrate } from './db/migrate';
-import { sqlitePersistence } from './state/persistence';
+import { entryOfRow, sqlitePersistence } from './state/persistence';
 import { SettingsRepository } from './state/settings-repository';
 import { LocalLibrary, rememberedProbe, scanLibrary } from './media/local';
 import { ffmpegMediaProbe } from './media/duration';
@@ -279,7 +279,7 @@ export function getApp(): EncoreApp {
 		})
 	);
 	const { entries, playback } = hydrate(db, activeRoomId);
-	state.hydrate(entries, playback);
+	state.hydrate(entries.map(entryOfRow), playback);
 
 	// Jobs' historical half: `jobs` overwrites one row in place, so every past duration would otherwise be lost.
 	const attempts = new AttemptLedger(db);
@@ -967,6 +967,9 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		notice: (n) => {
 			const personId = app.singers?.byId(n.by.singerId)?.personId;
 			app.roomChanged?.({ ...n, by: personId ? { ...n.by, personId } : n.by, at: new Date(app.now()).toISOString() });
-		}
+		},
+		// One person's phones only (D-07's "said not this time" goes to the inviter alone).
+		noticeTo: (singerId, n) => app.toSinger?.(singerId, { t: 'event', e: { kind: 'notice', notice: n } }),
+		now: () => app.now()
 	};
 }

@@ -6,6 +6,7 @@
 
 import { MAX_KEY_SHIFT, canRetry, clampGuideLevel, isWaiting, type QueueOp } from '../../contract';
 import type { HubDeps } from './hub';
+import { turnRight, turnRole } from './duet-op';
 
 export type OnDeckOp = Extract<QueueOp, { op: 'turn.prefs' | 'line.let-others-first' | 'turn.retry' }>;
 
@@ -29,7 +30,11 @@ export function entryPrefsRefusal(p: { keyShift?: unknown; guideLevel?: unknown 
 export function onDeckOpRefusal(op: OnDeckOp, deps: HubDeps): string | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);
 	if (!target) return `unknown entry: ${op.id}`;
-	if (target.singerId !== deps.actorSingerId) return NOT_YOURS;
+	// A joined duet partner sets their own guide here, never the key (D-07): the turn's one guideLevel, unchanged key.
+	const role = turnRole(target, deps.actorSingerId);
+	const keyKept = op.op === 'turn.prefs' && op.keyShift === (target.keyShift ?? 0);
+	const partnerGuide = op.op === 'turn.prefs' && turnRight('guide', role) && (keyKept || turnRight('key', role));
+	if (role !== 'singer' && !partnerGuide) return NOT_YOURS;
 	// A playing song's key is the `key` player command's; a preset on it would never apply.
 	if (!isWaiting(target)) return 'that song is not waiting';
 	if (op.op === 'turn.prefs') {

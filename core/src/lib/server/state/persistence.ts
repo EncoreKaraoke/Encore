@@ -6,6 +6,34 @@ import { queueEntries, playbackState } from '../db/schema';
 import type { StatePersistence } from './store';
 import type { QueueEntry, PlaybackState } from '../../contract';
 
+type EntryRow = typeof queueEntries.$inferSelect;
+
+/** QueueEntry.partnerId/duet as their D-07 columns; the expiry is stored as ms. */
+export function duetColumnsOf(
+	e: Pick<QueueEntry, 'partnerId' | 'duet'>
+): Pick<EntryRow, 'partnerSingerId' | 'duetState' | 'duetTo' | 'duetExpiresAt'> {
+	const expires = e.duet?.expiresAt ? Date.parse(e.duet.expiresAt) : NaN;
+	return {
+		partnerSingerId: e.partnerId ?? null,
+		duetState: e.duet?.state ?? null,
+		duetTo: e.duet?.to ?? null,
+		duetExpiresAt: Number.isFinite(expires) ? expires : null
+	};
+}
+
+/** A hydrated row as the QueueEntry it was saved from: the four D-07 columns back into `partnerId` and `duet`. */
+export function entryOfRow(row: EntryRow): QueueEntry {
+	const { partnerSingerId, duetState, duetTo, duetExpiresAt, ...rest } = row;
+	const duet = duetState
+		? {
+				state: duetState,
+				...(duetTo ? { to: duetTo } : {}),
+				...(duetExpiresAt != null ? { expiresAt: new Date(duetExpiresAt).toISOString() } : {})
+			}
+		: null;
+	return { ...rest, partnerId: partnerSingerId, duet };
+}
+
 // `roomId` binds this sink to ONE room: both tables are keyed by room_id, so the queue replace and the playback upsert scope to this room and never touch another room's rows.
 export function sqlitePersistence(db: DB, roomId: string): StatePersistence {
 	return {
@@ -29,6 +57,7 @@ export function sqlitePersistence(db: DB, roomId: string): StatePersistence {
 								retries: e.retries ?? 0,
 								forRoom: e.forRoom ?? false,
 								surprise: e.surprise ?? false,
+								...duetColumnsOf(e),
 								roomId // stamped from the sink's bound room — in-memory entries carry no room field
 							}))
 						)

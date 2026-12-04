@@ -21,7 +21,12 @@ export const LINE_OPS = [
 	'turn.prefs',
 	'turn.retry',
 	'turn.for-room',
-	'turn.surprise'
+	'turn.surprise',
+	'duet.invite',
+	'duet.open',
+	'duet.accept',
+	'duet.decline',
+	'duet.leave'
 ] as const satisfies readonly RoomOp['op'][];
 export type LineOp = Extract<RoomOp, { op: (typeof LINE_OPS)[number] }>;
 
@@ -55,7 +60,11 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 						addedAt: facts.now,
 						rotationSeq: 0,
 						...(op.keyShift !== undefined ? { keyShift: op.keyShift } : {}),
-						...(op.guideLevel !== undefined ? { guideLevel: op.guideLevel } : {})
+						...(op.guideLevel !== undefined ? { guideLevel: op.guideLevel } : {}),
+						// D-07: the hub judges the ask as it judges `duet.invite`, and stamps the invite's expiry.
+						...(op.partner
+							? { duet: op.partner.kind === 'invite' ? { state: 'invited', to: op.partner.to } : { state: 'open' } }
+							: {})
 					}
 				}
 			};
@@ -88,6 +97,17 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 			return { ok: true, op: { op: 'turn.for-room', id: op.turnId, on: op.on } };
 		case 'turn.surprise':
 			return { ok: true, op: { op: 'surprise', id: op.turnId, on: op.on } };
+		// `expiresAt` and `by` are placeholders here: the hub writes its own clock's and the session's.
+		case 'duet.invite':
+			return { ok: true, op: { op: 'duet.invite', id: op.turnId, to: op.to, expiresAt: '' } };
+		case 'duet.open':
+			return { ok: true, op: { op: 'duet.open', id: op.turnId } };
+		case 'duet.accept':
+			return { ok: true, op: { op: 'duet.accept', id: op.turnId, by: actor ?? '' } };
+		case 'duet.decline':
+			return { ok: true, op: { op: 'duet.decline', id: op.turnId } };
+		case 'duet.leave':
+			return { ok: true, op: { op: 'duet.leave', id: op.turnId, by: actor ?? '' } };
 	}
 }
 

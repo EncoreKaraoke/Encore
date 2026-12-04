@@ -228,7 +228,9 @@ CREATE TABLE `performances` (
 	`key_shift` integer DEFAULT 0 NOT NULL,
 	`key_changes` integer DEFAULT 0 NOT NULL,
 	`guide_level` real,
-	`cheers` integer DEFAULT 0 NOT NULL
+	`cheers` integer DEFAULT 0 NOT NULL,
+	`partner_singer_id` text,
+	`partner_person_id` text
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `performances_entry_idx` ON `performances` (`entry_id`);--> statement-breakpoint
@@ -319,6 +321,10 @@ CREATE TABLE `queue_entries` (
 	`retries` integer DEFAULT 0 NOT NULL,
 	`for_room` integer DEFAULT false NOT NULL,
 	`surprise` integer DEFAULT false NOT NULL,
+	`partner_singer_id` text,
+	`duet_state` text,
+	`duet_to` text,
+	`duet_expires_at` integer,
 	`room_id` text NOT NULL
 );
 --> statement-breakpoint

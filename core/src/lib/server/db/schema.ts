@@ -272,6 +272,11 @@ export const queueEntries = sqliteTable(
 		forRoom: integer('for_room', { mode: 'boolean' }).notNull().default(false),
 		// QueueEntry.surprise (#1463): the song stays hidden from the room across a restart too.
 		surprise: integer('surprise', { mode: 'boolean' }).notNull().default(false),
+		// QueueEntry.partnerId and .duet (D-07): who sings it with the singer, and the ask still open for one.
+		partnerSingerId: text('partner_singer_id'),
+		duetState: text('duet_state', { enum: ['invited', 'open', 'joined'] }),
+		duetTo: text('duet_to'),
+		duetExpiresAt: integer('duet_expires_at'),
 		// Scopes the queue and its rotation to a room, so the write-behind sink and boot-hydrate both touch only THIS room's rows and two rooms hold independent queues.
 		roomId: text('room_id').notNull()
 	},
@@ -547,7 +552,10 @@ export const performances = sqliteTable(
 		keyShift: integer('key_shift').notNull().default(0),
 		keyChanges: integer('key_changes').notNull().default(0),
 		guideLevel: real('guide_level'),
-		cheers: integer('cheers').notNull().default(0)
+		cheers: integer('cheers').notNull().default(0),
+		// A joined duet's partner (D-07), for the recap's best duet (T-12); null for a solo.
+		partnerSingerId: text('partner_singer_id'),
+		partnerPersonId: text('partner_person_id')
 	},
 	(t) => ({
 		uniqEntry: uniqueIndex('performances_entry_idx').on(t.entryId),

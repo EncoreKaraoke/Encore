@@ -1,0 +1,520 @@
+// ENC-API-031 (D-07, OPEN-Q7, DL-OWN-11): duets and partners on the D-01 `cmd` path. Every DuetOp gets an accept and a
+// reject, the auth table one reject per row, and the two expiries (2 min, R12; On deck) a turn that plays solo.
+import { test, expect } from 'bun:test';
+import { eq } from 'drizzle-orm';
+import { emitNowPlaying, handlePlayerCommand, handleTelemetry, reconcileOnReady } from '$lib/server/realtime/player';
+import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { isLineOp, runLineCmd, type LineOp } from '$lib/server/realtime/line-cmd';
+import { DUET_INVITE_MS, turnRight, turnRole } from '$lib/server/realtime/duet-op';
+import { expireDuets } from '$lib/server/realtime/duet-expiry';
+import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
+import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
+import { AuthoritativeState } from '$lib/server/state/store';
+import { entryOfRow, sqlitePersistence } from '$lib/server/state/persistence';
+import { hydrate } from '$lib/server/db/migrate';
+import { migratedDb } from '$lib/server/db/test-db';
+import { performances } from '$lib/server/db/schema';
+import { NightLog } from '$lib/server/nights/repository';
+import { doLeave, duetsOnLeave } from '$lib/server/singers/leave';
+import type { EncoreApp } from '$lib/server/app';
+import type { RoomNotice, ServerFrame } from '$lib/contract/socket';
+import { parseRoomOp } from '$lib/contract/ops';
+import { EMPTY_SONG_PROFILE, applyOp, isWaiting, type Media, type PublicSinger, type QueueEntry } from '$lib/contract';
+
+const T0 = 1_800_000_000_000;
+const PEOPLE = ['maya', 'theo', 'ana', 'bo', 'kai'];
+
+const media = (id: string): Media => ({
+	id,
+	source: 'youtube',
+	sourceRef: 'x',
+	title: id,
+	durationSec: 100,
+	stemStatus: 'ready',
+	lyricsStatus: 'ready',
+	instrumentalRef: `derived/stems/${id}-instrumental.flac`,
+	songProfile: EMPTY_SONG_PROFILE
+});
+
+let _seq = 0;
+const entry = (id: string, singerId: string, over: Partial<QueueEntry> = {}): QueueEntry => ({
+	id,
+	mediaId: 'm1',
+	singerId,
+	status: 'queued',
+	rotationSeq: _seq,
+	addedAt: ++_seq,
+	...over
+});
+
+/** Maya sings; Theo (On deck), Ana, Theo's second and Bo wait. Theo's phone sends unless `as` says otherwise. */
+function room() {
+	const clock = { t: T0 };
+	const state = new AuthoritativeState();
+	state.hydrate(
+		[entry('maya', 'maya'), entry('theo', 'theo'), entry('ana', 'ana'), entry('theo2', 'theo'), entry('bo', 'bo')],
+		null
+	);
+	const notices: RoomNotice[] = [];
+	const told: { to: string; notice: RoomNotice }[] = [];
+	const timers: { ms: number; run: () => void }[] = [];
+	const base: Omit<HubDeps, 'actorSingerId'> = {
+		state,
+		publish: () => {},
+		mediaById: new Map([['m1', media('m1')]]),
+		listOnline: () => PEOPLE,
+		listAway: () => [],
+		notice: (n) => notices.push(n),
+		noticeTo: (to, notice) => told.push({ to, notice }),
+		now: () => clock.t,
+		setTimer: (ms, run) => timers.push({ ms, run })
+	};
+	const as = (actorSingerId: string | undefined): HubDeps => ({ ...base, actorSingerId });
+	handlePlayerCommand({ cmd: 'play' }, as('maya'));
+	return { state, clock, notices, told, timers, as, theo: as('theo') };
+}
+
+let _op = 0;
+/** One cmd as room.ts runs it: applied, then the follow-up every cmd gets (the sweep rides `emitNowPlaying`). */
+function run(op: LineOp, deps: HubDeps) {
+	const r = runLineCmd(`op-${++_op}`, op, deps, { now: deps.now!() });
+	if (r.ok) emitNowPlaying(deps);
+	return r;
+}
+const byId = (state: AuthoritativeState, id: string) => state.entries.find((e) => e.id === id)!;
+const waiting = (state: AuthoritativeState) => state.entries.filter(isWaiting).map((e) => e.id);
+const OK = { ok: true } as const;
+const NOT_YOURS = { ok: false, code: 'not_yours' } as const;
+const STALE = { ok: false, code: 'stale' } as const;
+
+// ---- line.add { partner } ---------------------------------------------------------------------------------------------
+
+test('line.add { partner: invite } creates the turn invited, expiring in 2 min; { open } creates it open', () => {
+	const { state, theo } = room();
+	expect(run({ op: 'line.add', turnId: 't-inv', songId: 'm1', partner: { kind: 'invite', to: 'ana' } }, theo)).toEqual(
+		OK
+	);
+	expect(byId(state, 't-inv').duet).toEqual({
+		state: 'invited',
+		to: 'ana',
+		expiresAt: new Date(T0 + DUET_INVITE_MS).toISOString()
+	});
+	expect(byId(state, 't-inv').partnerId).toBeUndefined();
+	expect(run({ op: 'line.add', turnId: 't-open', songId: 'm1', partner: { kind: 'open' } }, theo)).toEqual(OK);
+	expect(byId(state, 't-open').duet).toEqual({ state: 'open' });
+});
+
+test('line.add { partner } is judged as duet.invite is: not yourself, not someone who is not here', () => {
+	const { theo } = room();
+	const ask = (to: string): LineOp => ({
+		op: 'line.add',
+		turnId: `t-${to}`,
+		songId: 'm1',
+		partner: { kind: 'invite', to }
+	});
+	expect(run(ask('theo'), theo)).toEqual({ ok: false, code: 'bad_request' });
+	expect(run(ask('ghost'), theo)).toEqual({ ok: false, code: 'bad_request' });
+});
+
+test('a re-sent add keeps the server’s duet; an add cannot mint a joined partner', () => {
+	const { state, theo } = room();
+	run({ op: 'line.add', turnId: 't1', songId: 'm1', partner: { kind: 'open' } }, theo);
+	run({ op: 'duet.accept', turnId: 't1' }, { ...theo, actorSingerId: 'ana' });
+	expect(run({ op: 'line.add', turnId: 't1', songId: 'm1' }, theo)).toEqual(OK);
+	expect(byId(state, 't1')).toMatchObject({ duet: { state: 'joined' }, partnerId: 'ana' });
+	const forged = entry('t2', 'theo', { duet: { state: 'joined' }, partnerId: 'bo' });
+	expect(validateCommand({ clientOpId: 'forged', op: { op: 'line.add', entry: forged } }, theo)).toBe(
+		'invalid duet: joined'
+	);
+});
+
+// ---- every DuetOp: an accept and a reject through the cmd path; the auth table one reject per row -----------------
+
+test('duet.invite: the singer’s, on a waiting turn; anyone else not_yours', () => {
+	const { state, theo, as } = room();
+	expect(run({ op: 'duet.invite', turnId: 'theo2', to: 'ana' }, as('ana'))).toEqual(NOT_YOURS);
+	expect(run({ op: 'duet.invite', turnId: 'theo2', to: 'ana' }, theo)).toEqual(OK);
+	expect(byId(state, 'theo2').duet).toMatchObject({ state: 'invited', to: 'ana' });
+	expect(run({ op: 'duet.invite', turnId: 'maya', to: 'ana' }, as('maya'))).toEqual(STALE);
+});
+
+test('duet.open: the singer’s; anyone else not_yours', () => {
+	const { state, theo, as } = room();
+	expect(run({ op: 'duet.open', turnId: 'theo2' }, as('bo'))).toEqual(NOT_YOURS);
+	expect(run({ op: 'duet.open', turnId: 'theo2' }, theo)).toEqual(OK);
+	expect(byId(state, 'theo2').duet).toEqual({ state: 'open' });
+});
+
+test('duet.accept on an invite: only duet.to; anyone else not_yours', () => {
+	const { state, theo, as } = room();
+	run({ op: 'duet.invite', turnId: 'theo2', to: 'ana' }, theo);
+	expect(run({ op: 'duet.accept', turnId: 'theo2' }, as('bo'))).toEqual(NOT_YOURS);
+	expect(run({ op: 'duet.accept', turnId: 'theo2' }, as('ana'))).toEqual(OK);
+	expect(byId(state, 'theo2')).toMatchObject({ duet: { state: 'joined' }, partnerId: 'ana' });
+});
+
+test('duet.decline on an invite: only duet.to; the inviter alone hears “said not this time”, with no reason', () => {
+	const { state, theo, as, told, notices } = room();
+	run({ op: 'duet.invite', turnId: 'theo2', to: 'ana' }, theo);
+	expect(run({ op: 'duet.decline', turnId: 'theo2' }, as('bo'))).toEqual(NOT_YOURS);
+	expect(run({ op: 'duet.decline', turnId: 'theo2' }, as('ana'))).toEqual(OK);
+	expect(byId(state, 'theo2').duet).toBeNull();
+	expect(told.map(({ to, notice }) => ({ to, key: notice.key, by: notice.by, what: notice.what }))).toEqual([
+		{ to: 'theo', key: 'notice.duetDeclined', by: { singerId: 'ana' }, what: undefined }
+	]);
+	expect(notices).toEqual([]);
+	// Answered is over: a second decline is stale.
+	expect(run({ op: 'duet.decline', turnId: 'theo2' }, as('ana'))).toEqual({ ok: false, code: 'stale' });
+});
+
+test('duet.leave as “Sing it solo”: the singer on an invite; anyone else not_yours', () => {
+	const { state, theo, as } = room();
+	run({ op: 'duet.invite', turnId: 'theo2', to: 'ana' }, theo);
+	expect(run({ op: 'duet.leave', turnId: 'theo2' }, as('bo'))).toEqual(NOT_YOURS);
+	expect(run({ op: 'duet.leave', turnId: 'theo2' }, theo)).toEqual(OK);
+	expect(byId(state, 'theo2')).toMatchObject({ duet: null, partnerId: null, status: 'queued' });
+	expect(run({ op: 'duet.leave', turnId: 'theo2' }, theo)).toEqual(STALE);
+});
+
+test('duet.leave as “I drop out”: the joined partner; the turn goes solo and the room hears duetSolo', () => {
+	const { state, theo, as, notices } = room();
+	run({ op: 'duet.open', turnId: 'theo2' }, theo);
+	run({ op: 'duet.accept', turnId: 'theo2' }, as('ana'));
+	expect(run({ op: 'duet.leave', turnId: 'theo2' }, as('ana'))).toEqual(OK);
+	expect(byId(state, 'theo2')).toMatchObject({ duet: null, partnerId: null });
+	expect(notices.map((n) => ({ key: n.key, by: n.by }))).toEqual([
+		{ key: 'notice.duetSolo', by: { singerId: 'theo' } }
+	]);
+});
+
+test('“Sing it solo” over a joined partner: the turn goes solo and the dropped partner alone is told', () => {
+	const { state, theo, as, notices, told } = room();
+	run({ op: 'duet.open', turnId: 'theo2' }, theo);
+	run({ op: 'duet.accept', turnId: 'theo2' }, as('ana'));
+	expect(run({ op: 'duet.leave', turnId: 'theo2' }, theo)).toEqual(OK);
+	expect(byId(state, 'theo2')).toMatchObject({ duet: null, partnerId: null });
+	expect(told).toEqual([
+		{ to: 'ana', notice: expect.objectContaining({ key: 'notice.duetSolo', by: { singerId: 'theo' } }) }
+	]);
+	expect(notices).toEqual([]);
+});
+
+test('two accepts on an open duet: the first wins, the second gets stale; the singer’s own is not_yours', () => {
+	const { state, theo, as } = room();
+	run({ op: 'duet.open', turnId: 'theo2' }, theo);
+	expect(run({ op: 'duet.accept', turnId: 'theo2' }, theo)).toEqual(NOT_YOURS);
+	expect(run({ op: 'duet.accept', turnId: 'theo2' }, as('ana'))).toEqual(OK);
+	expect(run({ op: 'duet.accept', turnId: 'theo2' }, as('bo'))).toEqual(STALE);
+	expect(byId(state, 'theo2')).toMatchObject({ duet: { state: 'joined' }, partnerId: 'ana' });
+});
+
+test('`by` and `expiresAt` are the server’s: a forged value on the old wire is overwritten', () => {
+	const { state, clock, as } = room();
+	clock.t = T0 + 5_000;
+	const theo = as('theo');
+	handleQueueCommand(
+		{ clientOpId: 'inv', op: { op: 'duet.invite', id: 'theo2', to: 'ana', expiresAt: '2099-01-01T00:00:00.000Z' } },
+		theo
+	);
+	expect(byId(state, 'theo2').duet?.expiresAt).toBe(new Date(T0 + 5_000 + DUET_INVITE_MS).toISOString());
+	handleQueueCommand({ clientOpId: 'acc', op: { op: 'duet.accept', id: 'theo2', by: 'kai' } }, as('ana'));
+	expect(byId(state, 'theo2').partnerId).toBe('ana');
+	expect(validateCommand({ clientOpId: 'exp', op: { op: 'duet.expire', id: 'theo2' } }, theo)).toBe(
+		'duet.expire is server-owned'
+	);
+});
+
+test('the cmd guard and router know every DuetOp', () => {
+	for (const op of ['duet.open', 'duet.accept', 'duet.decline', 'duet.leave'] as const) {
+		expect(parseRoomOp({ op, turnId: 't' })).toEqual({ op, turnId: 't' });
+		expect(isLineOp({ op, turnId: 't' })).toBe(true);
+	}
+	expect(parseRoomOp({ op: 'duet.invite', turnId: 't' })).toBeNull();
+	expect(isLineOp({ op: 'duet.invite', turnId: 't', to: 'ana' })).toBe(true);
+});
+
+// ---- a joined partner's rights (D-07 / D-37) --------------------------------------------------------------------------
+
+test('a joined partner’s turn.prefs: a changed keyShift is not_yours; only the guide changed is accepted', () => {
+	const { state, theo, as } = room();
+	run({ op: 'turn.prefs', turnId: 'theo2', keyShift: 2, guideLevel: null }, theo);
+	run({ op: 'duet.invite', turnId: 'theo2', to: 'ana' }, theo);
+	const ana = as('ana');
+	// Invited is not joined: no rights yet.
+	expect(run({ op: 'turn.prefs', turnId: 'theo2', keyShift: 2, guideLevel: 0.5 }, ana)).toEqual(NOT_YOURS);
+	run({ op: 'duet.accept', turnId: 'theo2' }, ana);
+	expect(run({ op: 'turn.prefs', turnId: 'theo2', keyShift: 3, guideLevel: 0.5 }, ana)).toEqual(NOT_YOURS);
+	expect(run({ op: 'turn.prefs', turnId: 'theo2', keyShift: 2, guideLevel: 0.5 }, ana)).toEqual(OK);
+	expect(byId(state, 'theo2')).toMatchObject({ keyShift: 2, guideLevel: 0.5 });
+	expect(run({ op: 'turn.prefs', turnId: 'theo2', keyShift: 2, guideLevel: 0.5 }, as('bo'))).toEqual(NOT_YOURS);
+});
+
+test('turnRight: the partner row has Start, I’m ready and the guide, not the key or End song', () => {
+	expect(turnRight('key', 'partner')).toBe(false);
+	expect(turnRight('end', 'partner')).toBe(false);
+	expect(turnRight('ready', 'partner')).toBe(true);
+	expect(turnRight('start', 'partner')).toBe(true);
+	expect(turnRight('guide', 'partner')).toBe(true);
+	for (const k of ['key', 'end', 'ready', 'start', 'guide'] as const) {
+		expect(turnRight(k, 'singer')).toBe(true);
+		expect(turnRight(k, null)).toBe(false);
+	}
+	const e = entry('x', 'theo', { duet: { state: 'invited', to: 'ana' } });
+	expect(turnRole(e, 'theo')).toBe('singer');
+	expect(turnRole(e, 'ana')).toBeNull();
+	expect(turnRole({ ...e, duet: { state: 'joined' }, partnerId: 'ana' }, 'ana')).toBe('partner');
+});
+
+// ---- expiry: 2 min (R12) or On deck, whichever is first ----------------------------------------------------------------
+
+test('an invite still pending when its turn reaches On deck expires, the inviter is told, and the turn plays solo', () => {
+	const { state, as, told } = room();
+	const ana = as('ana');
+	expect(run({ op: 'duet.invite', turnId: 'ana', to: 'bo' }, ana)).toEqual(OK);
+	// Maya ends, Theo sings, and Ana's turn is On deck.
+	handleTelemetry({ entryId: 'maya', positionSec: 100, ended: true }, ana);
+	expect(state.playback.currentEntryId).toBe('theo');
+	expect(byId(state, 'ana')).toMatchObject({ duet: null, partnerId: null });
+	expect(told).toEqual([
+		{ to: 'ana', notice: expect.objectContaining({ key: 'notice.duetDeclined', by: { singerId: 'bo' } }) }
+	]);
+	handleTelemetry({ entryId: 'theo', positionSec: 100, ended: true }, ana);
+	expect(state.playback.currentEntryId).toBe('ana');
+	expect(buildRoomSnapshot(syncOf(state), state.playback, factsOf('ana')).now?.partner).toBeNull();
+});
+
+test('an invite nobody answers in 2 minutes expires on its timer (fake clock), and the turn plays solo', () => {
+	const { state, clock, theo, as, timers, told } = room();
+	expect(run({ op: 'duet.invite', turnId: 'theo2', to: 'ana' }, theo)).toEqual(OK);
+	expect(timers.map((t) => t.ms)).toEqual([DUET_INVITE_MS + 1]);
+	clock.t = T0 + DUET_INVITE_MS - 1;
+	expect(expireDuets(state.entries, clock.t, null)).toEqual([]);
+	clock.t = T0 + DUET_INVITE_MS + 1;
+	timers[0]!.run();
+	expect(byId(state, 'theo2')).toMatchObject({ duet: null, partnerId: null, status: 'queued' });
+	expect(told.map((t) => t.to)).toEqual(['theo']);
+	// Too late to say yes now.
+	expect(run({ op: 'duet.accept', turnId: 'theo2' }, as('ana'))).toEqual(STALE);
+});
+
+test('an invite made on a turn that lands On deck stays live, and its start drops the ask with no notice (#2395)', () => {
+	const { state, clock, as, theo, told } = room();
+	// One song in the room: Maya sings, nobody waits.
+	state.hydrate([entry('maya', 'maya')], null);
+	handlePlayerCommand({ cmd: 'play' }, as('maya'));
+	expect(run({ op: 'line.add', turnId: 'next', songId: 'm1', partner: { kind: 'invite', to: 'ana' } }, theo)).toEqual(
+		OK
+	);
+	// It is On deck at once, and the invite is still Ana's to answer: nobody was told she declined.
+	expect(byId(state, 'next').duet).toMatchObject({ state: 'invited', to: 'ana' });
+	clock.t = T0 + DUET_INVITE_MS - 1;
+	emitNowPlaying(theo);
+	expect(byId(state, 'next').duet?.state).toBe('invited');
+	expect(told).toEqual([]);
+	// Maya ends before Ana answers: Theo sings solo, and still nobody is told "said not this time".
+	handleTelemetry({ entryId: 'maya', positionSec: 100, ended: true }, theo);
+	expect(byId(state, 'next')).toMatchObject({ status: 'playing', duet: null, partnerId: null });
+	expect(told).toEqual([]);
+});
+
+test('an invite On deck from the start still ends at its 2 minutes, with the one sentence', () => {
+	const { state, clock, as, theo, told, timers } = room();
+	state.hydrate([entry('maya', 'maya')], null);
+	handlePlayerCommand({ cmd: 'play' }, as('maya'));
+	run({ op: 'line.add', turnId: 'next', songId: 'm1', partner: { kind: 'invite', to: 'ana' } }, theo);
+	clock.t = T0 + DUET_INVITE_MS + 1;
+	timers.at(-1)!.run();
+	expect(byId(state, 'next').duet).toBeNull();
+	expect(told).toEqual([
+		{ to: 'theo', notice: expect.objectContaining({ key: 'notice.duetDeclined', by: { singerId: 'ana' } }) }
+	]);
+});
+
+test('a turn that starts at once (an idle room) drops its unanswered invite silently', () => {
+	const { state, theo, told } = room();
+	state.hydrate([], null);
+	expect(run({ op: 'line.add', turnId: 'solo', songId: 'm1', partner: { kind: 'invite', to: 'ana' } }, theo)).toEqual(
+		OK
+	);
+	// The idle room starts the ready song at once (what the server runs after an add).
+	reconcileOnReady(theo);
+	expect(byId(state, 'solo')).toMatchObject({ status: 'playing', duet: null, partnerId: null });
+	expect(told).toEqual([]);
+});
+
+test('expireDuets: On deck ends only an invite that waited off it first', () => {
+	const inv = entry('i', 'ana', { duet: { state: 'invited', to: 'bo', expiresAt: new Date(T0 + 1).toISOString() } });
+	expect(expireDuets([inv], T0, 'i')).toEqual([]);
+	expect(expireDuets([inv], T0, 'i', new Set([`i|${inv.duet!.expiresAt}`]))).toEqual([{ op: 'duet.expire', id: 'i' }]);
+	// A later invite on the same turn (a new expiry) is a new one: the old sighting does not count for it.
+	expect(expireDuets([inv], T0, 'i', new Set(['i|earlier']))).toEqual([]);
+});
+
+test('expireDuets: only an invite expires; an open call stays open until the turn starts, then it is solo', () => {
+	const open = entry('o', 'theo', { duet: { state: 'open' } });
+	const late = entry('l', 'ana', { duet: { state: 'invited', to: 'bo', expiresAt: new Date(T0).toISOString() } });
+	expect(expireDuets([open, late], T0, 'o')).toEqual([{ op: 'duet.expire', id: 'l' }]);
+	const started = applyOp([open], { op: 'status', id: 'o', status: 'playing' });
+	expect(started[0]).toMatchObject({ status: 'playing', duet: null, partnerId: null });
+	const joined = { ...open, duet: { state: 'joined' as const }, partnerId: 'ana' };
+	expect(applyOp([joined], { op: 'status', id: 'o', status: 'playing' })[0]).toMatchObject({ partnerId: 'ana' });
+});
+
+// ---- OPEN-Q7: it is the inviter's turn ----------------------------------------------------------------------------------
+
+test('OPEN-Q7: the partner’s own next turn keeps its place, under the default queue order', () => {
+	const { state, theo, as } = room();
+	const before = waiting(state);
+	run({ op: 'duet.invite', turnId: 'theo2', to: 'bo' }, theo);
+	run({ op: 'duet.accept', turnId: 'theo2' }, as('bo'));
+	expect(waiting(state)).toEqual(before);
+	// The duet turn is Theo's: it plays where Theo's second turn was, and Bo's own still comes after it.
+	const order: string[] = [];
+	for (let i = 0; i < 4; i++) {
+		handleTelemetry({ entryId: state.playback.currentEntryId!, positionSec: 100, ended: true }, theo);
+		order.push(state.playback.currentEntryId!);
+	}
+	expect(order).toEqual(['theo', 'ana', 'theo2', 'bo']);
+});
+
+// ---- snapshots ------------------------------------------------------------------------------------------------------------
+
+const SINGERS: PublicSinger[] = PEOPLE.map((id, i) => ({
+	id,
+	displayName: id,
+	slot: 1,
+	color: '#e5484d',
+	joinedAt: 1_000 + i
+}));
+const syncOf = (state: AuthoritativeState): Sync => ({
+	type: 'queue:sync',
+	rev: state.rev,
+	entries: state.entries,
+	singers: SINGERS,
+	media: [media('m1')],
+	online: PEOPLE,
+	away: []
+});
+const factsOf = (viewer: string | undefined) => ({
+	roomId: 'r1',
+	code: 'ABC123',
+	viewer,
+	tvOnline: true,
+	now: T0,
+	cheers: EMPTY_CHEERS
+});
+
+test('the snapshot: partner and duet on the turn; mine for the singer and a joined partner, not an invited one', () => {
+	const { state, theo, as } = room();
+	run({ op: 'duet.invite', turnId: 'theo2', to: 'ana' }, theo);
+	const turn = (viewer: string) =>
+		buildRoomSnapshot(syncOf(state), state.playback, factsOf(viewer)).turns.find((t) => t.id === 'theo2')!;
+	expect(turn('ana')).toMatchObject({ partner: null, duet: { state: 'invited', to: 'ana' }, mine: false });
+	run({ op: 'duet.accept', turnId: 'theo2' }, as('ana'));
+	expect(turn('ana')).toMatchObject({ partner: { singerId: 'ana' }, duet: { state: 'joined' }, mine: true });
+	expect(turn('theo').mine).toBe(true);
+	expect(turn('bo').mine).toBe(false);
+});
+
+// ---- the partner or the invitee leaves the room -------------------------------------------------------------------------
+
+test('duetsOnLeave: a joined partner’s duets go solo, an invitee’s invites end; the leaver’s own turns are not here', () => {
+	const joined = entry('j', 'theo', { duet: { state: 'joined' }, partnerId: 'ana' });
+	const invited = entry('i', 'bo', { duet: { state: 'invited', to: 'ana' } });
+	const own = entry('o', 'ana', { duet: { state: 'open' } });
+	expect(duetsOnLeave([joined, invited, own], 'ana').map(({ op, notice }) => ({ op, notice }))).toEqual([
+		{ op: { op: 'duet.leave', id: 'j', by: 'ana' }, notice: 'solo' },
+		{ op: { op: 'duet.expire', id: 'i' }, notice: 'declined' }
+	]);
+});
+
+test('the partner leaves the room: the turn goes solo with duetSolo; the inviter of an invitee who left hears a decline', () => {
+	const state = new AuthoritativeState();
+	state.hydrate(
+		[
+			entry('j', 'theo', { duet: { state: 'joined' }, partnerId: 'ana' }),
+			entry('i', 'bo', { duet: { state: 'invited', to: 'ana', expiresAt: new Date(T0 + 60_000).toISOString() } })
+		],
+		null
+	);
+	const room: RoomNotice[] = [];
+	const toOne: { to: string; frame: ServerFrame }[] = [];
+	const app = {
+		state,
+		activeRoomId: 'r1',
+		now: () => T0,
+		publish: () => {},
+		presence: { forget: () => {} },
+		rooms: { host: () => null, endInvites: () => {} },
+		roomChanged: (n?: RoomNotice) => n && room.push(n),
+		toSinger: (to: string, frame: ServerFrame) => toOne.push({ to, frame })
+	} as unknown as EncoreApp;
+	doLeave(app, 'ana');
+	expect(state.entries.map((e) => ({ id: e.id, duet: e.duet, partnerId: e.partnerId }))).toEqual([
+		{ id: 'j', duet: null, partnerId: null },
+		{ id: 'i', duet: null, partnerId: null }
+	]);
+	expect(room.map((n) => ({ key: n.key, by: n.by, turnId: n.turnId }))).toEqual([
+		{ key: 'notice.duetSolo', by: { singerId: 'theo' }, turnId: 'j' }
+	]);
+	expect(toOne).toEqual([
+		{
+			to: 'bo',
+			frame: {
+				t: 'event',
+				e: {
+					kind: 'notice',
+					notice: { key: 'notice.duetDeclined', by: { singerId: 'ana' }, turnId: 'i', at: new Date(T0).toISOString() }
+				}
+			}
+		}
+	]);
+});
+
+// ---- persistence -------------------------------------------------------------------------------------------------------
+
+test('the duet and partner survive a reboot through their D-07 columns', () => {
+	const db = migratedDb();
+	const state = new AuthoritativeState(sqlitePersistence(db, 'room1'));
+	const expiresAt = new Date(T0 + DUET_INVITE_MS).toISOString();
+	state.hydrate(
+		[
+			entry('a', 'theo', { duet: { state: 'joined' }, partnerId: 'ana' }),
+			entry('b', 'bo', { duet: { state: 'invited', to: 'kai', expiresAt } }),
+			entry('c', 'maya')
+		],
+		null
+	);
+	state.flushNow();
+	const back = hydrate(db, 'room1').entries.map(entryOfRow);
+	expect(back.find((e) => e.id === 'a')).toMatchObject({ duet: { state: 'joined' }, partnerId: 'ana' });
+	expect(back.find((e) => e.id === 'b')).toMatchObject({ duet: { state: 'invited', to: 'kai', expiresAt } });
+	expect(back.find((e) => e.id === 'c')).toMatchObject({ duet: null, partnerId: null });
+});
+
+test('a joined duet’s performance row names its partner', () => {
+	const db = migratedDb();
+	const log = new NightLog(db);
+	const turn = {
+		roomId: 'r1',
+		singerId: 'theo',
+		personId: null,
+		mediaId: 'm1',
+		entryId: 'e1',
+		startedAt: T0,
+		endedAt: T0 + 1000,
+		end: 'finished' as const,
+		keyShift: 0,
+		guideLevel: null
+	};
+	log.record({ ...turn, partnerSingerId: 'ana', partnerPersonId: 'p-ana' }, { keyChanges: 0, cheerers: new Map() });
+	log.record({ ...turn, entryId: 'e2' }, { keyChanges: 0, cheerers: new Map() });
+	const rows = db.select().from(performances).where(eq(performances.roomId, 'r1')).all();
+	expect(rows.map((r) => [r.entryId, r.partnerSingerId, r.partnerPersonId])).toEqual([
+		['e1', 'ana', 'p-ana'],
+		['e2', null, null]
+	]);
+	log.forgetPerson('p-ana', ['ana']);
+	const partners = db.select({ p: performances.partnerSingerId }).from(performances).all();
+	expect(partners.map((r) => r.p)).toEqual([null, null]);
+});

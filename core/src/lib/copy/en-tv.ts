@@ -56,6 +56,8 @@ export const t = {
 			open: () => 'Room controls are open again',
 			'box-hidden': (n: NoticeArgs) => `${n.by} hid the box notice for the room`,
 			duetSolo: (n: NoticeArgs) => `${n.by} is singing this one solo`,
+			// Sent to the inviter's phone only; the TV never shows it, but every key has a sentence (DL-BLD-25).
+			duetDeclined: (n: NoticeArgs) => `${n.by} said not this time`,
 			phase: (n: NoticeArgs) => `${n.by} switched to ${PHASE[n.what as Phase] ?? n.what}`,
 			screen: (n: NoticeArgs) =>
 				n.what === 'restore' ? `${n.by} let ${n.name} back in` : `${n.by} took ${n.name} out`,

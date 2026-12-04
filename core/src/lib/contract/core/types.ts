@@ -170,6 +170,17 @@ export interface QueueEntry {
 	/** "Surprise song" (#1463): until it starts, every viewer but its singer is sent a stand-in for the song
 	 *  (`server/realtime/surprise.ts`). Set by the singer only, at the add or by `surprise`; absent is false. */
 	surprise?: boolean;
+	/** The joined duet partner's singer id (D-07); set only by `duet.accept`. Server-owned; absent is a solo. */
+	partnerId?: string | null;
+	/** The duet ask on this turn (D-07). Server-owned: a client add sets it only through its `partner` ask. */
+	duet?: EntryDuet | null;
+}
+
+/** `to` is the invited singer; `expiresAt` (ISO) is when an unanswered invite lapses (R12, 2 min). */
+export interface EntryDuet {
+	state: 'invited' | 'open' | 'joined';
+	to?: string;
+	expiresAt?: string;
 }
 
 export interface PlaybackState {

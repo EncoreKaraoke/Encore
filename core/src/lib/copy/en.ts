@@ -180,6 +180,8 @@ export const en = {
 		open: () => 'Room controls are open again',
 		'box-hidden': (n: NoticeArgs) => `${n.by} hid the box notice for the room`,
 		duetSolo: (n: NoticeArgs) => `${n.by} is singing solo now`,
+		// G-28 `toast.declined`: a decline, an expiry and an invitee who left read the same (D-07).
+		duetDeclined: (n: NoticeArgs) => `${n.by} said not this time.`,
 		phase: (n: NoticeArgs) => `${n.by} switched to ${PHASE[n.what as Phase] ?? n.what}`,
 		screen: (n: NoticeArgs) => (n.what === 'restore' ? `${n.by} let ${n.name} back in` : `${n.by} took ${n.name} out`),
 		person: (n: NoticeArgs) => `${n.by} removed ${n.name}`,
