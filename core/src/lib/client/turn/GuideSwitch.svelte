@@ -29,10 +29,9 @@
 		if (!v) shown = value;
 		else if (v !== value) onchange(v as Guide);
 	}
-	// border-0: Preflight is off, so a <button> keeps the UA's outset border unless something clears it.
 	// Disabled swaps surfaces rather than fading (as C8 does): opacity drops the pressed label under 3 : 1.
 	const item =
-		'min-w-0 border-0 font-sign font-enc-bold font-stretch-condensed text-text-secondary data-[state=on]:bg-accent-late data-[state=on]:text-text-on-neon data-[state=on]:glow-press data-[state=on]:[--enc-glow-color:var(--enc-color-accent-late)] disabled:opacity-100 disabled:text-text-dim data-[state=on]:disabled:bg-surface-pressed data-[state=on]:disabled:text-text-secondary data-[state=on]:disabled:shadow-none';
+		'min-w-0 font-sign font-enc-bold font-stretch-condensed text-text-secondary data-[state=on]:bg-accent-late data-[state=on]:text-text-on-neon data-[state=on]:glow-press data-[state=on]:[--enc-glow-color:var(--enc-color-accent-late)] disabled:opacity-100 disabled:text-text-dim data-[state=on]:disabled:bg-surface-pressed data-[state=on]:disabled:text-text-secondary data-[state=on]:disabled:shadow-none';
 </script>
 
 <div class="grid gap-enc-2xs">

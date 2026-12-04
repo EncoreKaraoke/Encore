@@ -18,8 +18,10 @@
 	let { value, min, max, onchange, disabled = false, disabledReason }: Props = $props();
 
 	const reasonId = $props.id();
+	// The names run "much lower" … "original" … "much higher" around the middle entry, whatever min and max are.
 	const names = t.turn.key.name;
-	const name = $derived(names[Math.max(0, Math.min(names.length - 1, value + 4))]);
+	const middle = Math.floor(names.length / 2);
+	const name = $derived(names[Math.max(0, Math.min(names.length - 1, middle + value))]);
 	const step = (d: number) => onchange(Math.max(min, Math.min(max, value + d)));
 	const btn =
 		'grid size-avatar-lg shrink-0 cursor-pointer place-items-center rounded-row bg-surface-raised p-0 text-text-primary [border:var(--enc-border-line)_solid_var(--enc-color-border-strong)] transition-transform duration-tap ease-enc-out enabled:active:scale-92 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-text-dim disabled:border-dashed [&_svg]:size-icon-sm';

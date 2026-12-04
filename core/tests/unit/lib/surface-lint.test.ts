@@ -118,4 +118,28 @@ describe('02 C8: new screens use the Encore button set (DL-BLD-03)', () => {
 		expect(c8('src/lib/components/SongRow.svelte', 'variant="ghost" disabled')).toEqual([]);
 		expect(c8('src/routes/(phone)/+page.svelte', 'variant="ghost" size="sm"')).toEqual([]);
 	});
+	test('every literal a conditional or fallback can yield is checked; an unknowable value is left to the types', () => {
+		const file = 'src/lib/client/X.svelte';
+		expect(c8(file, "variant={on ? 'primary' : 'ghost'}")).toEqual(['encore-c8/enc-button-props:2']);
+		expect(c8(file, "variant={on ? 'primary' : 'quiet'}")).toEqual([]);
+		expect(c8(file, "size={big && 'lg'}")).toEqual(['encore-c8/enc-button-props:2']);
+		expect(c8(file, "size={s ?? 'tap'}")).toEqual([]);
+		expect(c8(file, 'variant={`outline`}')).toEqual(['encore-c8/enc-button-props:2']);
+		expect(c8(file, 'variant={v}')).toEqual([]);
+	});
+	test('an aliased, Root or namespace import of ui/button is held to the same set', () => {
+		const file = 'src/lib/client/X.svelte';
+		const withImport = (imp: string, tag: string) =>
+			ids(file, `<script>\n\timport ${imp};\n</script>\n<${tag} variant="ghost">{t.x}</${tag}>`).filter((id) =>
+				id.startsWith('encore-c8/')
+			);
+		const wrong = ['encore-c8/enc-button-props:2'];
+		expect(withImport("{ Button as Cta } from '$lib/components/ui/button'", 'Cta')).toEqual(wrong);
+		expect(withImport("{ Root } from '$lib/components/ui/button/index.js'", 'Root')).toEqual(wrong);
+		expect(withImport("Btn from '$lib/components/ui/button/button.svelte'", 'Btn')).toEqual(wrong);
+		expect(withImport("* as B from '$lib/components/ui/button'", 'B.Button')).toEqual(wrong);
+		expect(withImport("* as B from '$lib/components/ui/button'", 'B.Root')).toEqual(wrong);
+		// Another component that happens to take a `variant` is not a Button.
+		expect(withImport("Chip from '$lib/components/enc/Chip.svelte'", 'Chip')).toEqual([]);
+	});
 });

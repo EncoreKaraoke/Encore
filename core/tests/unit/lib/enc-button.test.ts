@@ -128,6 +128,21 @@ describe('KeyStepper (02 C8)', () => {
 		expect(stepper(-3)).toContain('−3');
 	});
 
+	test('the key name does not assume a ±4 range: 0 is "original", and a wider range clamps to the ends', () => {
+		const wide = (value: number) =>
+			strip(render(KeyStepper, { props: { value, min: -6, max: 6, onchange: () => {} } }).body);
+		const nameOf = (out: string) => out.match(/<\/b>\s*([^<]+)<\/p>/)?.[1]?.trim();
+		expect([-6, -4, -1, 0, 1, 4, 6].map((v) => nameOf(wide(v)))).toEqual([
+			'much lower',
+			'much lower',
+			'a bit lower',
+			'original',
+			'a bit higher',
+			'much higher',
+			'much higher'
+		]);
+	});
+
 	test('C-BTN-02: disabled carries its reason, linked from the group', () => {
 		const out = stepper(0, { disabled: true, disabledReason: 'Why not' });
 		const id = out.match(/role="group"[^>]*aria-describedby="([^"]+)"/)?.[1];
