@@ -57,6 +57,14 @@ export function hostNow(app: RoomGateDeps, roomId = app.activeRoomId): HostState
 	};
 }
 
+/** Does a tap on a `/tv` name the room's TV? The seat can end songs, so naming it asks both `screens` and `skip`
+ *  (D-02): with either locked the tap only makes a stand-in. A screen is no singer, so it is never the host.
+ *  shortcut: option A while the design answer is pending; revisit when EncoreUI rules. */
+export function tapNamesTv(host: HostState | null, now: number): boolean {
+	const open = (control: RoomControl) => canRoom({ singerId: '' }, { host }, control, now) === 'yes';
+	return open('screens') && open('skip');
+}
+
 /** The quiet host's locks have lifted: away, and past `opensAt`. */
 export function hostLocksOpen(host: HostState | null, now: number): boolean {
 	return !!host?.away && now >= Date.parse(host.away.opensAt);

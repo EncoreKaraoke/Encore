@@ -198,14 +198,15 @@ it('/api/screens is read by anyone joined, every action is the `screens` room co
 	);
 });
 
-// D-02: naming the room's TV is the `screens` room control. Pinned at the two claim sites; no admin cookie is read.
-it('the Screens page names the TV; a tap on a /tv names it unless the room host locked screens', () => {
+// D-02: naming the room's TV is the `screens` room control, and a tap also asks `skip`. Pinned at the two claim
+// sites; no admin cookie is read.
+it('the Screens page names the TV; a tap on a /tv names it unless the room host locked screens or skip', () => {
 	const server = socketSource();
 	expect(server.split('makeTv: (id) => {')[1]!.split("return 'ok';")[0]).toContain(
 		'tvSeats.claim(app.activeRoomId, key, true)'
 	);
 	const tap = server.split("case 'tv:claim':")[1]!.split('break;')[0]!;
-	expect(tap).toContain("canRoom({ singerId: '' }, { host }, 'screens', app.now()) === 'yes'");
+	expect(tap).toContain('const names = tapNamesTv(hostNow(app, ws.data.roomId!), app.now());');
 	expect(tap).toContain('tvSeats.claim(ws.data.roomId!, ws.data.tvKey, names)');
 	// API-07: an admin session grants nothing in room controls, so the socket never reads one.
 	expect(server.match(/hostByTokens\(|readAdminToken\(|hostToken/g)).toBeNull();
