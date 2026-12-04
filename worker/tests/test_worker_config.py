@@ -177,9 +177,12 @@ def test_a_saved_device_the_box_lacks_is_dropped_at_boot_and_its_own_pick_stands
     config = main.saved_device_checked(Config.from_env(overrides.environment(env)), CPU_BOX, env)
     assert config.device is None and hardware.device_for(config.device, CPU_BOX) == "cpu"
     assert overrides.read(env) == {"ENCORE_THREADS": "6"}, "only the bad device is forgotten"
-    # A device set by hand is the operator's, never dropped.
+    # A device set by hand is the operator's, never dropped, and wins over a saved one, which is kept.
+    overrides.write(env, {"ENCORE_DEVICE": "mps"})
     by_hand = {**env, "ENCORE_DEVICE": "cuda"}
-    assert main.saved_device_checked(Config.from_env(by_hand), CPU_BOX, by_hand).device == "cuda"
+    checked = main.saved_device_checked(Config.from_env(overrides.environment(by_hand)), CPU_BOX, by_hand)
+    assert checked.device == "cuda"
+    assert overrides.read(env)["ENCORE_DEVICE"] == "mps"
 
 
 def test_saved_boot_settings_fill_only_what_the_environment_leaves_unset(tmp_path: Path) -> None:
@@ -189,6 +192,8 @@ def test_saved_boot_settings_fill_only_what_the_environment_leaves_unset(tmp_pat
     assert overrides.read(env) == {"ENCORE_DEVICE": "cpu", "ENCORE_THREADS": "6"}
     merged = overrides.environment({**env, "ENCORE_THREADS": "4"})
     assert (merged["ENCORE_DEVICE"], merged["ENCORE_THREADS"]) == ("cpu", "4"), "set by hand wins"
+    merged = overrides.environment({**env, "ENCORE_DEVICE": "mps"})
+    assert (merged["ENCORE_DEVICE"], merged["ENCORE_THREADS"]) == ("mps", "6"), "a hand-set device wins too"
     assert "PATH" not in merged or merged.get("PATH") != "/evil"
     (tmp_path / "encore-worker" / "config-overrides.json").write_text("not json")
     assert overrides.read(env) == {}
