@@ -63,6 +63,20 @@ test('S-08-AT-04: the remover’s Undo within 10 s brings the phone back home wi
 	expect((await sam.request.get('/api/me')).status()).toBe(200);
 });
 
+test('a reload of /removed inside the window still recognises the remover’s Undo', async ({ world }) => {
+	const sam = await world.openPhone('Sam');
+	const alex = await world.openPhone('Alex');
+	await sam.goto('/search');
+	await expect(sam.locator('[data-region="search"]')).toBeVisible();
+	const { id, undo } = await remove(alex, 'Sam');
+	await expect(sam.locator(S08)).toBeVisible();
+	await sam.reload();
+	await expect(sam.locator(S08)).toBeVisible();
+	expect((await alex.request.post(`/api/room/people/${id}/restore`, { data: { undo } })).status()).toBe(200);
+	await expect(sam).toHaveURL(/\/$/, { timeout: 5_000 });
+	await expect(sam.getByText(en.toast.restored)).toBeVisible();
+});
+
 test('#2471: a rejoin as someone else in another tab during the window is not the Undo', async ({ world }) => {
 	const sam = await world.openPhone('Sam');
 	const alex = await world.openPhone('Alex');

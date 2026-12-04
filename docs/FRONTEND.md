@@ -2631,7 +2631,8 @@ and offers Back to the start (`/join`) and a quiet Join again (`/join/{code}`). 
 - The removal closes the phone's socket for good. For the remover's 10-second Undo (D-24, plus the server's 2 s grace),
   the page asks `/api/me` once a second (`restoreCheck`, `src/lib/client/moment/restored.ts`). Only your own singer id
   back is the Undo: it toasts "You're back in the room." and replaces itself with `/`. A joined answer for someone
-  else (a rejoin in another tab, #2471) stops the asking and says nothing. shortcut: `/` is the old home until switch group 1 (#2000), so its toaster shows that toast; a push
+  else (a rejoin in another tab, #2471) stops the asking and says nothing. Who was removed, and until when, are kept
+  in `sessionStorage` (`enc.removed`) from the removal itself, so a reload inside the window still asks. shortcut: `/` is the old home until switch group 1 (#2000), so its toaster shows that toast; a push
   replaces the polling once a removed phone keeps a socket.
 - The dev fixture door's `?state=removed` stands in for `page.state` (`src/lib/server/fixture-removed.ts`): the host,
   else Alex, and the moment's code. Its parity pairs are `/removed?at=theo&state=removed` and `?at=duet`.
