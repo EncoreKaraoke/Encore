@@ -1,0 +1,40 @@
+// The phone's history rules (01 §6): a finished moment replaces its entry (AR-30); a sheet and the drawer are shallow
+// entries that Back closes (AR-32, AR-33); a confirm or event sheet is no entry at all, and Back closes it in place
+// (AR-34). Screens call these and never `pushState` or `goto` for an overlay themselves. See
+// docs/FRONTEND.md#route-groups.
+import { beforeNavigate, goto, pushState, replaceState } from '$app/navigation';
+import { page } from '$app/state';
+
+// These wrap SvelteKit's navigation for the screens: a caller passes a path it already resolved, and the drawer's
+// `/now` and `/line` are shallow URLs with no route yet, so resolve() cannot type them (G-18's switch PR adds both).
+/* eslint-disable svelte/no-navigation-without-resolve */
+
+/** AR-30: join done, the song ended, left, removed, the night over. Back never reaches the moment again. */
+export const finishMoment = (url: string): Promise<void> => goto(url, { replaceState: true });
+
+/** AR-32: a sheet over this page; `path` is its own URL, or '' for one with none. Back closes it. */
+export const openSheet = (path: string, sheet: string): void => pushState(path, { sheet });
+
+/** AR-32: a sheet that takes the open sheet's place (G-10 → Report), so Done or Back returns to the page beneath. */
+export const swapSheet = (path: string, sheet: string): void => replaceState(path, { sheet });
+
+/** AR-33: the drawer at its part, on phone and tablet; its URL is `/now` or `/line`, and Back closes it. */
+export function openDrawer(at: 'song' | 'line'): void {
+	pushState(at === 'line' ? '/line' : '/now', { drawer: at });
+}
+
+/** Close the open drawer or sheet by taking its entry back, so Forward cannot re-open it either. */
+export function closeOverlay(): void {
+	if (page.state.drawer || page.state.sheet) history.back();
+}
+
+/** AR-34: call from the component that hosts a confirm or event sheet. While `isOpen()`, Back closes it in place and
+ *  the URL stays, because it never had an entry of its own. shortcut: only a Back within the app can be held; on a
+ *  page opened cold, with nothing of the app's under it, Back leaves as the browser does. */
+export function closeOnBack(isOpen: () => boolean, close: () => void): void {
+	beforeNavigate((nav) => {
+		if (nav.type !== 'popstate' || !isOpen()) return;
+		nav.cancel();
+		close();
+	});
+}

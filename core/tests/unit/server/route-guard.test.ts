@@ -1,0 +1,66 @@
+// ENC-SHELL-002 (01 §6.1, AR-31, AR-31a): where a finished moment's URL belongs. A room route needs a live room; the
+// `/you/*` routes are yours and stay reachable after the night ends.
+import { expect, test } from 'bun:test';
+import { guardRoute, isRoomRoute, type RouteFacts } from '$lib/server/route-guard';
+
+const joined: RouteFacts = { joined: true, hasTurn: false, ended: false };
+const out: RouteFacts = { joined: false, hasTurn: false, ended: false };
+const over: RouteFacts = { joined: true, hasTurn: false, ended: true };
+
+test('AR-31a: the room routes, and the routes that are yours', () => {
+	const room = [
+		'/',
+		'/search',
+		'/browse/room',
+		'/crates',
+		'/crates/c1',
+		'/song/m1',
+		'/surprise',
+		'/playlists',
+		'/playlists/p1'
+	];
+	const more = ['/save/m1', '/line', '/now', '/turn', '/duet/m1', '/room', '/room/screens'];
+	for (const p of [...room, ...more]) expect(isRoomRoute(p), p).toBe(true);
+	for (const p of [
+		'/you',
+		'/you/name',
+		'/you/nights/n1',
+		'/you/help',
+		'/ended',
+		'/join',
+		'/join/ABCDEF',
+		'/removed',
+		'/searching'
+	])
+		expect(isRoomRoute(p), p).toBe(false);
+});
+
+test('AR-31: /join while joined goes home; not joined, it renders', () => {
+	expect(guardRoute('/join', joined)).toBe('/');
+	expect(guardRoute('/join/ABCDEF', joined)).toBe('/');
+	expect(guardRoute('/join', out)).toBeNull();
+});
+
+test('AR-31: /turn with no turn of yours goes home; with one it renders', () => {
+	expect(guardRoute('/turn', joined)).toBe('/');
+	expect(guardRoute('/turn', { ...joined, hasTurn: true })).toBeNull();
+});
+
+test('AR-31: a room route after you left goes to /join; after the night ended, to /ended', () => {
+	for (const p of ['/', '/search', '/turn', '/room']) {
+		expect(guardRoute(p, out), p).toBe('/join');
+		expect(guardRoute(p, over), p).toBe('/ended');
+	}
+	// Yours, not the room's: still there after the night, and after you leave.
+	for (const p of ['/you', '/you/nights/n1']) {
+		expect(guardRoute(p, over), p).toBeNull();
+		expect(guardRoute(p, out), p).toBeNull();
+	}
+});
+
+test('AR-31: /removed while in the room goes home; /ended while the night is on goes home', () => {
+	expect(guardRoute('/removed', joined)).toBe('/');
+	expect(guardRoute('/removed', out)).toBeNull();
+	expect(guardRoute('/ended', joined)).toBe('/');
+	expect(guardRoute('/ended', over)).toBeNull();
+});
