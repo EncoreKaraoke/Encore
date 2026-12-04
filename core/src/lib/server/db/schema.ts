@@ -540,7 +540,9 @@ export const nights = sqliteTable(
 			.notNull()
 			.default('people'),
 		// D-35: the room's name as it was that night, so a renamed or deleted room never rewrites history.
-		place: text('place')
+		place: text('place'),
+		// D-23 (#2486): when End the night closed it, so a restart still knows the next turn starts a new night.
+		closedAt: integer('closed_at')
 	},
 	// D-35's `nights_place_idx (room_id, ended_at)` is this index already, so it is not made twice (03 D-35).
 	(t) => ({ byRoom: index('nights_room_idx').on(t.roomId, t.endedAt) })
