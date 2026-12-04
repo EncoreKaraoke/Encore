@@ -2,7 +2,8 @@
   in three groups: Ready tonight, Not ready yet (the online part, from 3 characters) and Can't make tonight, or the
   no-match card with the crates. Each settled query replaces the entry's URL (`?q=`), so typing adds no history and Back
   leaves Search. Add is G-05's (the tick, the toast with your place, Undo).
-  shortcut: no song sheet (G-10) or banned-song popup (D-49, §12) yet; the wide layout is phase 5. -->
+  A row's body opens G-10's sheet.
+  shortcut: no banned-song popup (D-49, §12) yet; the wide layout is phase 5. -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { browser } from '$app/environment';
@@ -15,6 +16,7 @@
 	import { request } from '$lib/party/api';
 	import type { SongView } from '$lib/party/types';
 	import { AddSong } from '$lib/client/songs/add.svelte';
+	import { openSongSheet } from '$lib/client/shell/history.svelte';
 	import { songViewOf } from '$lib/client/discover/discover';
 	import { Button } from '$lib/components/ui/button';
 	import { Spinner } from '$lib/components/ui/spinner';
@@ -223,7 +225,6 @@
 		{#each list as song (song.id)}
 			{@const c = card(song)}
 			<li>
-				<!-- shortcut: a row's body opens G-10's sheet once it exists. -->
 				<SongCard
 					song={c.song}
 					layout="row"
@@ -231,7 +232,7 @@
 					query={run.q}
 					added={c.added}
 					mine={c.mine}
-					onopen={() => {}}
+					onopen={(id) => openSongSheet(id)}
 					onadd={() => {
 						songs.add(song);
 						run.keep();

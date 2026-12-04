@@ -2524,8 +2524,28 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
   picks from Discover's cached Ready tonight shelf under the same rules (`pickOffline`).
 - **Add** stays in the sheet (`songAdder`, `discover/add.svelte.ts`); once the song is yours (or on stage as yours)
   the footer is "Added · see the line", which hands the sheet's entry to the drawer at The line (`sheetToDrawer`).
-- shortcut: the card opens G-10 once it exists; Discover, G-07 and G-08 move onto `songAdder` in a follow-up; the wide
-  dialog polish is phase 5.
+- The card opens G-10's sheet in the surprise's place (one Back still returns to Discover).
+- shortcut: G-11 moves onto the shared `AddSong` in a follow-up; the wide dialog polish is phase 5.
+
+### Song sheet (G-10)
+
+`src/lib/client/song/SongSheet.svelte` (ENC-SONG-110, part 1); the pure parts are `song.ts`.
+
+- **Opening:** a song card's body anywhere in `(client)` (Discover, Search, See all, a crate, Surprise me's card) calls
+  `openSongSheet(id)`, a shallow `/song/{id}` entry with `page.state.song` (AR-32); the `(client)` layout mounts the
+  sheet, loading its module the first time (AR-08). An alternative inside it, and the Surprise me card, replace the
+  open sheet's entry, so one Back returns to the page beneath.
+- **The song** is the detail's (`GET /api/songs/{id}`, D-36: saved-in, alternatives) with the store's live state over
+  it (`party.hold`): a song that fails tonight turns into its can't-make view in place. A failed read shows the error
+  line and Try again.
+- **The footer:** the place line, then one primary (`primaryOf`): Add (the sheet closes, the toast follows); See it in
+  the line for your own pick (the sheet's entry becomes the drawer at The line); at last call with a turn already,
+  Add anyway; for a song the box can't make, a disabled Can't add tonight with its reason, and the plate with 3 ready
+  alternatives above. The place line (`placeLine`) is your pick's server place and eta, else a preview from the
+  shared `etaOf` (AR-12a).
+- shortcut: Save to playlist (G-15), Sing together (G-28), Report a lyrics problem (part 2) and the swap modes (G-21,
+  G-25) come with their screens; the preview counts no intro card (the phone has no intro length); a cold `/song/…`
+  is the old phone's page until G-05's switch PR; the wide dialog polish is phase 5.
 
 ### C8 buttons on new screens
 

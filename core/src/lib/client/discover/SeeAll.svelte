@@ -2,7 +2,8 @@
   line, the All / Ready now chips counted over the full list (D-10), then the rows, 50 a page, the next page asked for
   as the end comes near. The first page streams in under S-04's Loading. A chip replaces the URL, never pushes (AT-03).
   Add is G-05's: one `line.add` through the ops queue (D-04), so it queues offline (AR-23).
-  shortcut: no song sheet (G-10) yet, so a row's body opens nothing; Back with no in-app entry goes to /discover until
+  A row's body opens G-10's sheet.
+  shortcut: Back with no in-app entry goes to /discover until
   G-05's switch PR (#2010) moves Discover to /; the tablet and wide layouts are phase 5. -->
 <script lang="ts">
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
@@ -25,6 +26,7 @@
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Search from '$lib/components/enc/icons/Search.svelte';
 	import Music from '$lib/components/enc/icons/Music.svelte';
+	import { openSongSheet } from '$lib/client/shell/history.svelte';
 	import { joinPages, rowViewOf, type SeeAllFilter } from './see-all';
 
 	let { shelf, f, first }: { shelf: SeeAllShelfId; f: SeeAllFilter; first: Promise<ShelfPage | null> } = $props();
@@ -180,14 +182,13 @@
 				<ul class="rows" data-region="browse-list">
 					{#each views as song (song.id)}
 						<li>
-							<!-- shortcut: the row's body opens G-10's sheet once it exists. -->
 							<SongCard
 								song={song}
 								layout="row"
 								showYear
 								added={added.has(song.id)}
 								mine={mine.has(song.id)}
-								onopen={() => {}}
+								onopen={(id) => openSongSheet(id)}
 								onadd={() => add(song)}
 								onmine={dup}
 							/>
