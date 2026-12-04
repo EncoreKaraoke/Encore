@@ -99,7 +99,8 @@ function playbackOpOf(c: PlayerCommand): PlaybackOp | null {
 		case 'pause':
 			return { op: 'play.pause' };
 		case 'restart':
-			return { op: 'play.restart' };
+			// The song the card showed, so a restart of one that already ended reads stale (#2637).
+			return { op: 'play.restart', turnId: c.entryId };
 		case 'skip':
 			return { op: 'play.skip', turnId: c.entryId };
 		case 'seek':

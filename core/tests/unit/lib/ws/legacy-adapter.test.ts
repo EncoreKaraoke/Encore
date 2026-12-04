@@ -106,6 +106,8 @@ test('ENC-API-025: the old transport goes out as playback ops, and their rejects
 	expect(op(legacyPlayback({ cmd: 'pause' }))).toEqual({ op: 'play.pause' });
 	expect(op(legacyPlayback({ cmd: 'play' }))).toEqual({ op: 'play.resume' });
 	expect(op(legacyPlayback({ cmd: 'skip', entryId: 't1' }))).toEqual({ op: 'play.skip', turnId: 't1' });
+	// #2637: the song the card showed, so a restart of one that already ended reads stale.
+	expect(op(legacyPlayback({ cmd: 'restart', entryId: 't1' }))).toEqual({ op: 'play.restart', turnId: 't1' });
 	expect(op(legacyPlayback({ cmd: 'seek', entryId: 't1', positionSec: 12 }))).toEqual({
 		op: 'play.seek',
 		turnId: 't1',

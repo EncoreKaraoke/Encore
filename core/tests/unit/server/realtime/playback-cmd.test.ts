@@ -160,6 +160,16 @@ describe('who may send each op (D-05)', () => {
 		expect(r.state.playback.positionSec).toBe(30);
 	});
 
+	test("#2637: the old phone's restart names its song, so one of a song that already ended is stale", () => {
+		const r = room();
+		expect(r.run('maya', { op: 'play.restart', turnId: 'gone' })).toEqual({ ok: false, code: 'stale' });
+		expect(r.state.playback.currentEntryId).toBe('maya');
+		expect(r.run('maya', { op: 'play.restart', turnId: 'maya' })).toEqual({
+			ok: true,
+			notice: { key: 'notice.restart', turnId: 'maya' }
+		});
+	});
+
 	test('skip is the skip control and whoCanSkip; your own skip has no Undo', () => {
 		const r = room();
 		r.gate.whoCanSkip = 'singer';
