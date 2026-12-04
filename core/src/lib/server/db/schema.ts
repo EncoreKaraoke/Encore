@@ -25,10 +25,10 @@ export const rooms = sqliteTable(
 		// D-40 Lock everything, a flag: `host_locks` keeps the single locks under it.
 		hostLockAll: integer('host_lock_all', { mode: 'boolean' }).notNull().default(false),
 		// D-22 night phases: the phase on now, auto (the clock suggests) or manual, Last call, and when it last changed
-		// (null = never: the room's created_at).
+		// (null = never: the room's created_at). A night starts at warm-up, the prototype's "doors" (DL-BLD-66).
 		phase: text('phase', { enum: ['warmup', 'peak', 'late'] })
 			.notNull()
-			.default('peak'),
+			.default('warmup'),
 		phaseMode: text('phase_mode', { enum: ['auto', 'manual'] })
 			.notNull()
 			.default('auto'),

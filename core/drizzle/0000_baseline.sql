@@ -428,7 +428,7 @@ CREATE TABLE `rooms` (
 	`host_since` integer,
 	`host_locks` text DEFAULT '[]' NOT NULL,
 	`host_lock_all` integer DEFAULT false NOT NULL,
-	`phase` text DEFAULT 'peak' NOT NULL,
+	`phase` text DEFAULT 'warmup' NOT NULL,
 	`phase_mode` text DEFAULT 'auto' NOT NULL,
 	`last_call` integer DEFAULT false NOT NULL,
 	`phase_since` integer,

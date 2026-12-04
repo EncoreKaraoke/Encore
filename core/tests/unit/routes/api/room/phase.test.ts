@@ -79,15 +79,20 @@ test('PUT a phase during a song holds the pick until the song ends', async () =>
 	const maya = joined(app, 'Maya');
 	clock.song = true;
 	const body = await (await put(maya.cookies, { phase: 'late' })).json();
-	expect(body.data).toMatchObject({ phase: 'peak', mode: 'manual', pending: { to: 'late' } });
-	expect(app.rooms.phase(app.activeRoomId).phase).toBe('peak');
+	expect(body.data).toMatchObject({ phase: 'warmup', mode: 'manual', pending: { to: 'late' } });
+	expect(app.rooms.phase(app.activeRoomId).phase).toBe('warmup');
+});
+
+test('DL-BLD-66: a new room starts at warm-up', () => {
+	const { app } = installApp();
+	expect(app.rooms.phase(app.activeRoomId)).toMatchObject({ phase: 'warmup', mode: 'auto' });
 });
 
 test('PUT mode and lastCall; a wrong value or an empty body is bad_request; not joined is 401', async () => {
 	const { app } = installApp();
 	const maya = joined(app, 'Maya');
 	expect((await (await put(maya.cookies, { mode: 'manual', lastCall: true })).json()).data).toEqual({
-		phase: 'peak',
+		phase: 'warmup',
 		mode: 'manual',
 		lastCall: true
 	});

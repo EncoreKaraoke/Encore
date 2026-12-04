@@ -227,7 +227,7 @@ export class RoomRepository {
 			.from(rooms)
 			.where(eq(rooms.id, id))
 			.all()[0];
-		if (!row) return { phase: 'peak', mode: 'auto', lastCall: false, since: 0 };
+		if (!row) return { phase: 'warmup', mode: 'auto', lastCall: false, since: 0 };
 		return { phase: row.phase, mode: row.mode, lastCall: row.lastCall, since: row.since ?? row.createdAt };
 	}
 
