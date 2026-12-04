@@ -236,5 +236,6 @@ test("S-05 §5 (#2296 review): an Undo whose send throws keeps the toast, says C
 	const undo = toast.getByRole('button', { name: en.toast.undo });
 	await undo.click();
 	await expect(toast).toContainText(en.state.couldntSave);
+	await expect(toast).toHaveAttribute('role', 'alert');
 	await expect(undo).toBeEnabled();
 });

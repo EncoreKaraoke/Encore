@@ -48,7 +48,7 @@
 	data-ui="enc"
 	data-region="toast"
 	data-kind={content.kind}
-	role={content.kind === 'fail' ? 'alert' : 'status'}
+	role={content.kind === 'fail' || failed ? 'alert' : 'status'}
 	onkeydown={(e) => e.key === 'Escape' && dismiss(id)}
 >
 	<p class="msg">
