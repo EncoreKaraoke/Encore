@@ -20,6 +20,20 @@ async function openJoin(page: Page, q = '', size = { width: 390, height: 844 }) 
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
+	test('less text: "Room code" is said once, as the heading, and names the boxes; no hint repeats the intro', async ({
+		world,
+		browser
+	}) => {
+		const page = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
+		await openJoin(page);
+		const screen = page.locator('[data-screen="G-02"]');
+		await expect(screen.getByText('Room code', { exact: true })).toHaveCount(1);
+		await expect(screen.getByRole('heading', { name: 'Room code' })).toBeVisible();
+		await expect(form(page).getByRole('group', { name: 'Room code' })).toBeVisible();
+		await expect(form(page).getByText('4 letters, 2 numbers')).toHaveCount(0);
+		await page.context().close();
+	});
+
 	test('G-02-AT-06, AT-09, AT-01: focus starts in the boxes, a short code says why Find waits, Enter asks the server', async ({
 		world,
 		browser

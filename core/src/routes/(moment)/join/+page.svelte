@@ -84,13 +84,13 @@
 			<p class="intro">{t.join.code.body}</p>
 		</div>
 
+		<!-- Less text (owner): no visible "Room code" over the boxes, which the heading already says, and no hint in them
+		  that repeats the intro's "4 letters, 2 numbers"; the boxes keep "Room code" as their accessible name. -->
 		<div class="field" data-region="code-form" bind:this={field}>
-			<span class="label" aria-hidden="true">{t.join.code.label}</span>
 			<CodeInput
 				bind:value={value}
 				invalid={!!shown}
 				describedBy={shown ? 'code-err' : undefined}
-				placeholder={t.join.code.placeholder}
 				oncomplete={() => {}}
 			/>
 			{#if shown}
@@ -174,9 +174,6 @@
 	.field {
 		display: grid;
 		gap: var(--enc-space-sm);
-	}
-	.label {
-		font-weight: 700;
 	}
 	.go {
 		margin-top: auto;
