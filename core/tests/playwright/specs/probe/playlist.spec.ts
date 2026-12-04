@@ -252,6 +252,21 @@ test.describe('previewed', () => {
 		expect(await page.evaluate(() => localStorage.getItem('enc.playlist.v1.pl-x'))).toBeNull();
 	});
 
+	test("G-13 §7: someone else on the same phone never sees the last guest's copy of a list", async ({ world }) => {
+		const { page, id } = await roadTrip(world, 'Jo');
+		// Saved as Jo's once the phone knows who it is (`me` can land after the first read).
+		await expect
+			.poll(() => page.evaluate((k) => localStorage.getItem(k), `enc.playlist.v1.${id}`))
+			.toContain('Road trip');
+		await page.context().clearCookies();
+		await world.joinAs(page, 'Kit');
+		await page.goto(`/playlists/${id}`);
+		// Jo's list is a 404 for Kit (D-08), and the phone's copy of it never shows.
+		await expect(page.getByText('That playlist is gone')).toBeVisible();
+		await expect(page.locator(ROWS)).toHaveCount(0);
+		expect(await page.evaluate((k) => localStorage.getItem(k), `enc.playlist.v1.${id}`)).toBeNull();
+	});
+
 	// The PR's frames: PLAYLIST_SHOTS=<dir> writes them; any other run skips this.
 	test('frames: the list at 390 and 320, ⋯ open, and the empty and gone states', async ({ world }) => {
 		const dir = process.env.PLAYLIST_SHOTS;
