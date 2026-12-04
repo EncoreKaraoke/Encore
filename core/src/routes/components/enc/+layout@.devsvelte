@@ -9,9 +9,12 @@
 	import { parseFrameParams } from '$lib/gallery/enc/registry';
 	import { useEncUi } from '$lib/design/ui';
 	import FontPreload from '$lib/design/FontPreload.svelte';
+	import { useSheetHost } from '$lib/client/shell/history.svelte';
 
 	let { children } = $props();
 	useEncUi();
+	// AR-34, as the shell has it: Back closes an open confirm in place, so C9's confirms behave as on a screen.
+	useSheetHost();
 	const css = $derived(parseFrameParams(page.url.searchParams).frame === 'tv' ? tvCss : phoneCss);
 </script>
 
