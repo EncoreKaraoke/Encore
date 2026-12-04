@@ -4,8 +4,8 @@
 // pair; `held` = no connected worker can take it yet. Admin only. See docs/SERVER.md#managing-the-library.
 import type { RequestHandler } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { adminError, requireAdmin } from '$lib/server/host-gate';
-import { apiOk } from '$lib/server/http/api';
+import { requireAdmin } from '$lib/server/host-gate';
+import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { librarySong } from '$lib/server/media/library-manage';
 import { requestRemake } from '$lib/server/jobs/process';
@@ -17,21 +17,19 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	if (refused) return refused;
 	const app = getApp();
 	const body = await readJsonBody(request);
-	// shortcut: 'auto' remakes the sound; let it choose sound or lyrics from what the song needs once the A-11 sheet
-	// says which it means.
 	const asked = body.what ?? 'sound';
-	if (asked !== 'sound' && asked !== 'lyrics' && asked !== 'auto')
-		return adminError(400, "what must be 'sound', 'lyrics' or 'auto'");
-	const what = asked === 'lyrics' ? 'lyrics' : 'sound';
+	if (asked !== 'sound' && asked !== 'lyrics' && asked !== 'auto') return apiFail(400, 'bad_request');
 	const m = librarySong(app, params.mediaId ?? '');
-	if (!m) return adminError(404, 'unknown media');
+	if (!m) return apiFail(404, 'not_found');
+	// 'auto' is what the song needs: its words when it has a vocals stem and no timed lyrics, else its sound.
+	const what = asked === 'lyrics' || (asked === 'auto' && !!m.vocalsRef && !m.lyricsRef) ? 'lyrics' : 'sound';
 	// The aligner times words against the vocals stem; a song with none has nothing to time them on.
-	if (what === 'lyrics' && !m.vocalsRef) return adminError(409, 'this song has no vocals to time lyrics against');
+	if (what === 'lyrics' && !m.vocalsRef) return apiFail(409, 'stale', false, undefined, { reason: 'no-vocals' });
 	const pin = pinFor(body.using, what, {
 		workers: app.workers.list(),
 		isSaved: (workerId) => !!app.savedWorkers.get(workerId)
 	});
-	if (isUsingRefusal(pin)) return adminError(pin.status, pin.message);
+	if (isUsingRefusal(pin)) return apiFail(pin.status, pin.status === 404 ? 'not_found' : 'bad_request');
 
 	const job = requestRemake(
 		m,

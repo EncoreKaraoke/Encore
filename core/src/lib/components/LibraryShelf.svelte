@@ -129,7 +129,8 @@
 		const res = await fetch('/api/admin/library/rescan', { method: 'POST' }).catch(() => null);
 		looking = false;
 		if (!res?.ok) return void toast.error("Couldn't look for new files", { duration: 4000 });
-		const { added } = (await res.json()) as { added: number };
+		// shim: legacy-adapter. D-46 answers ApiOk<{ found }>; the A-11 switch PR replaces this shelf.
+		const added = ((await res.json()) as { data?: { found?: number } }).data?.found ?? 0;
 		toast(added ? `${added} new ${added === 1 ? 'file' : 'files'}` : 'No new files', { duration: 4000 });
 	}
 	/** Resolves once the rows and sizes are re-read, so a caller can act on the redrawn list. */

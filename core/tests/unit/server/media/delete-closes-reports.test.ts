@@ -13,8 +13,11 @@ process.env.MEDIA_DIR = join(root, 'media');
 
 const { getApp } = await import('$lib/server/app');
 const { LyricsReports } = await import('$lib/server/songs/lyrics-reports');
+const APP_KEY = Symbol.for('encore.app');
+let restore = () => {};
 
 afterAll(() => {
+	restore();
 	for (const [key, value] of [
 		['DATA_DIR', saved.data],
 		['MEDIA_DIR', saved.media]
@@ -35,7 +38,16 @@ const song = (id: string): Media => ({
 });
 
 test("a finished delete closes the song's open reports, and only that song's", async () => {
+	// The app is a process-wide singleton: one an earlier file built would carry its own data folder, so this test
+	// builds its own over the temp one and puts the earlier one back after.
+	const g = globalThis as Record<PropertyKey, unknown>;
+	const before = g[APP_KEY];
+	delete g[APP_KEY];
 	const app = getApp();
+	restore = () => {
+		if (before === undefined) delete g[APP_KEY];
+		else g[APP_KEY] = before;
+	};
 	for (const id of ['gone', 'kept']) {
 		const m = song(id);
 		app.media.upsert(m);

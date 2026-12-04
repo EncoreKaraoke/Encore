@@ -9,6 +9,7 @@ import { LyricsReports } from '../songs/lyrics-reports';
 import { madeWithOf, stateOf, type AdminLibraryDeps } from './admin-library';
 import { DETAIL_LINES, candidatesOf, shownLines, sourceOf, type ReadRef } from './admin-lyrics';
 import { songBytes } from './library-manage';
+import { olderModelGroups } from './remake-bulk';
 import { readSidecar, updateSidecar } from './sidecar';
 
 type App = ReturnType<typeof getApp>;
@@ -94,6 +95,20 @@ export async function settleLyrics(app: App, m: Media, words: LyricsEditResult |
 	if (words) new LyricsReports(app.db).closeForMedia(m.id, 'fixed', by, app.now());
 	// The TV reads lyricsRef and the nudge off its catalog, which a sync replaces.
 	app.syncRoom?.();
+}
+
+/** The bulk remake's groups (D-46): older than the profile's upgrade model, which the remake then uses. */
+export function bulkRemakeGroups(app: App) {
+	const { upgradeEngine, upgradeModel } = app.settings.getProfile().stems;
+	const workers = app.workers.list();
+	return olderModelGroups(
+		app.mediaById.values(),
+		{ engine: upgradeEngine, model: upgradeModel },
+		{
+			pending: (id) => app.pendingDeletes.has(id),
+			downloaded: (model) => workers.some((w) => w.catalogue?.stems.some((s) => s.id === model && s.downloaded))
+		}
+	);
 }
 
 /** A stored file as JSON, or null when it is gone or not JSON. */

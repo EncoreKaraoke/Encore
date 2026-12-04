@@ -78,6 +78,18 @@ export interface LibraryDeleteAnswer {
 	undoMs: number;
 }
 
+/** `GET /api/admin/library/remake-bulk/preview`: the songs made with one older stems model. */
+export interface RemakeGroup {
+	oldModel: ModelInfo;
+	count: number;
+}
+
+/** `POST /api/admin/library/remake-bulk`'s answer: one batch, `queued` remakes behind the songs people picked. */
+export interface RemakeBulkAnswer {
+	batchId: string;
+	queued: number;
+}
+
 /** `POST /api/admin/library/{mediaId}/remake`'s answer; `held` = no connected worker can take it yet. */
 export interface RemakeAnswer {
 	jobId: string;
