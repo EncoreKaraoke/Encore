@@ -93,11 +93,12 @@
 	const primary = $derived(facts ? primaryOf(facts) : null);
 	const place = $derived(facts ? placeLine(facts) : null);
 
-	/** Add closes the sheet first; the toast follows on the ack (§6). */
+	/** Add closes the sheet first; the toast follows on the ack (§6). A banned song's stays open: its refusal's popup
+	 *  opens over the sheet and closes back to this Add (D-49, G-06 §12). */
 	function add(): void {
 		if (!view) return;
 		adder.add(view);
-		onclose();
+		if (!song?.banned) onclose();
 	}
 </script>
 
