@@ -33,6 +33,44 @@ test('a closed Dialog leaves no node in the DOM, before opening and after closin
 	await expect(page.locator(DIALOG_NODES)).toHaveCount(0);
 });
 
+// #2272 (02 §7 deviation 1): the dialog and its overlay fade at motion.ms('ui'), opacity and translate only, and
+// the close keeps the node until that transition ends. Under reduced motion both are instant.
+const motionOf = (page: import('@playwright/test').Page) =>
+	page.locator('[data-slot="dialog-content"], [data-slot="dialog-overlay"]').evaluateAll((els) =>
+		els.map((el) => {
+			const s = getComputedStyle(el);
+			return { slot: el.getAttribute('data-slot'), duration: s.transitionDuration, props: s.transitionProperty };
+		})
+	);
+
+test('the Dialog fades in and out at motion.ms(ui), opacity and translate only', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await gallery.open(page, '/components/primitives', '[data-testid="dialog-open"]');
+	await page.getByTestId('dialog-open').click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+	expect((await motionOf(page)).sort((a, b) => a.slot!.localeCompare(b.slot!))).toEqual([
+		{ slot: 'dialog-content', duration: '0.32s', props: 'opacity, translate' },
+		{ slot: 'dialog-overlay', duration: '0.32s', props: 'opacity' }
+	]);
+	await expect(page.locator('[data-slot="dialog-content"]')).not.toHaveAttribute('data-starting-style');
+
+	await page.keyboard.press('Escape');
+	// Mid-close: still mounted, marked as ending, so the fade-out is visible.
+	await expect(page.locator('[data-slot="dialog-content"][data-ending-style]')).toHaveCount(1);
+	await expect(page.locator(DIALOG_NODES)).toHaveCount(0);
+});
+
+test('with reduced motion the Dialog opens and closes instantly and leaves no node', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await gallery.open(page, '/components/primitives', '[data-testid="dialog-open"]');
+	await page.getByTestId('dialog-open').click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+	for (const m of await motionOf(page)) expect(m.duration, m.slot ?? '').toBe('0s');
+
+	await page.keyboard.press('Escape');
+	await expect(page.locator(DIALOG_NODES)).toHaveCount(0);
+});
+
 test('the patched primitives paint no shadow and run no animation', async ({ page }) => {
 	await gallery.open(page, '/components/primitives', '[data-testid="dialog-open"]');
 	await page.getByTestId('dialog-open').click();
