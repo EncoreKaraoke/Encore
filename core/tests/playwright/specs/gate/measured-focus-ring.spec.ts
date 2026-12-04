@@ -8,6 +8,7 @@
  */
 import { test, expect } from '../../world/fixtures';
 import { CONTROL_SELECTOR, FLOORS, FOCUS_VISIBLE, INERT_SELECTOR } from './measured-design-register';
+import type { Page } from '@playwright/test';
 
 interface FocusReading {
 	what: string;
@@ -140,10 +141,101 @@ test('CLAIM 4 every focusable control draws a >=2px outline in the resolved --fo
 });
 
 /*
- * DS-13, DL-BLD-02: inside a [data-ui='enc'] root the ring is the design's 3px cyan tube at a 3px offset; outside it,
- * on the same page, an old control keeps its 2px / 2px ring. No new screen ships yet, so the arm mounts a
- * [data-ui='enc'] root on an old screen: the stylesheet is global, and the root is what scopes it.
+ * DS-13, DL-BLD-02, DL-00-01 (was OPEN-G1): inside a [data-ui='enc'] root the ring is 3px at a 3px offset, cyan on
+ * the phone and rice on the TV (04 TV-39); outside it, on the same page, an old control keeps its 2px / 2px ring.
+ * The arm mounts a [data-ui='enc'] root on a served screen: the stylesheet is global, and the root is what scopes it.
+ * A root that forces a 2px ring is measured the same way and must FAIL, so the claim can tell 2px from 3px.
  */
+type Ring = { what: string; visible: boolean; style: string; width: string; offset: string; color: string };
+type Want = { color: string; width: string; offset: string };
+
+/** What is wrong with each ring against `want`; empty when every one is the solid ring wanted. */
+function ringFailures(rings: Ring[], want: Want): string[] {
+	return rings.flatMap((r) => {
+		const got = { visible: r.visible, style: r.style, width: r.width, offset: r.offset, color: r.color };
+		const ok = { visible: true, style: 'solid', width: want.width, offset: want.offset, color: want.color };
+		const same = (Object.keys(ok) as (keyof typeof ok)[]).every((k) => got[k] === ok[k]);
+		return same ? [] : [`${r.what}: ${JSON.stringify(got)}, wanted ${JSON.stringify(ok)}`];
+	});
+}
+
+/** The ring tokens of one surface: the phone's, or the TV's, whose rem is scaled for the room. */
+type RingVars = { color: string; width: string; offset: string };
+const PHONE_RING: RingVars = {
+	color: '--enc-color-accent-focus',
+	width: '--enc-border-tube-pressed',
+	offset: '--enc-border-focus-offset'
+};
+const TV_RING: RingVars = {
+	color: '--enc-color-accent-focus-tv',
+	width: '--enc-border-tv-tube-pressed',
+	offset: '--enc-border-tv-focus-offset'
+};
+
+/** Mounts a [data-ui=enc] root (and one forcing a 2px ring), focuses each control, and reads the paint. */
+async function measureEncRings(page: Page, vars: RingVars) {
+	return page.evaluate(
+		({ focusVisible, vars }) => {
+			const mount = (twoPx: boolean) => {
+				const root = document.createElement('div');
+				root.dataset.ui = 'enc';
+				if (twoPx) root.dataset.probe = '2px';
+				root.innerHTML =
+					'<button type="button">Probe</button><a href="#probe">Probe link</a><input aria-label="Probe">';
+				document.body.appendChild(root);
+				return root;
+			};
+			const style = document.createElement('style');
+			style.textContent = "[data-probe='2px'] :focus-visible { outline-width: 2px; outline-offset: 2px; }";
+			document.head.appendChild(style);
+			// Resolved as an OUTLINE, so a width is snapped to the device pixel the way the ring's own is.
+			const resolve = (on: Element, color: string, width = '2px', offset = '2px') => {
+				const probe = document.createElement('span');
+				probe.style.outline = `${width} solid ${color}`;
+				probe.style.outlineOffset = offset;
+				on.appendChild(probe);
+				const cs = getComputedStyle(probe);
+				const out = { color: cs.outlineColor, width: cs.outlineWidth, offset: cs.outlineOffset };
+				probe.remove();
+				return out;
+			};
+			const read = (el: HTMLElement) => {
+				el.focus({ preventScroll: true });
+				const cs = getComputedStyle(el);
+				const r = {
+					what: el.textContent || el.getAttribute('aria-label') || el.tagName,
+					visible: el.matches(focusVisible),
+					style: cs.outlineStyle,
+					width: cs.outlineWidth,
+					offset: cs.outlineOffset,
+					color: cs.outlineColor
+				};
+				el.blur();
+				return r;
+			};
+			const root = mount(false);
+			const twoPx = mount(true);
+			const controls = (r: Element) => [...r.querySelectorAll<HTMLElement>('button, a, input')];
+			const old = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+				(b) => !b.closest('[data-ui]') && !b.disabled && b.getBoundingClientRect().height > 0
+			);
+			return {
+				enc: controls(root).map(read),
+				twoPx: controls(twoPx).map(read),
+				old: old ? read(old) : null,
+				want: {
+					enc: resolve(root, `var(${vars.color})`, `var(${vars.width})`, `var(${vars.offset})`),
+					old: resolve(document.body, 'var(--focus)')
+				},
+				// The phone's ring at the rem it is designed at: 3px / 3px is what DL-00-01 decided.
+				phonePx: resolve(root, 'red', 'var(--enc-border-tube-pressed)', 'var(--enc-border-focus-offset)'),
+				cyan: resolve(root, 'var(--enc-color-accent-focus)').color
+			};
+		},
+		{ focusVisible: FOCUS_VISIBLE, vars }
+	);
+}
+
 test('CLAIM 4 a [data-ui=enc] control draws the 3px / 3px cyan ring; an old control keeps 2px / 2px', async ({
 	world
 }) => {
@@ -151,61 +243,24 @@ test('CLAIM 4 a [data-ui=enc] control draws the 3px / 3px cyan ring; an old cont
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/');
 	await page.waitForTimeout(600);
-	const readings = await page.evaluate((focusVisible) => {
-		const root = document.createElement('div');
-		root.dataset.ui = 'enc';
-		root.innerHTML = '<button type="button">Probe</button><a href="#probe">Probe link</a><input aria-label="Probe">';
-		document.body.appendChild(root);
-		const resolve = (prop: 'color' | 'width', value: string, on: Element) => {
-			const probe = document.createElement('span');
-			probe.style.setProperty(prop, value);
-			on.appendChild(probe);
-			const out = getComputedStyle(probe)[prop];
-			probe.remove();
-			return out;
-		};
-		const read = (el: HTMLElement) => {
-			el.focus({ preventScroll: true });
-			const cs = getComputedStyle(el);
-			const r = {
-				what: el.textContent || el.getAttribute('aria-label') || el.tagName,
-				visible: el.matches(focusVisible),
-				style: cs.outlineStyle,
-				width: cs.outlineWidth,
-				offset: cs.outlineOffset,
-				color: cs.outlineColor
-			};
-			el.blur();
-			return r;
-		};
-		const old = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
-			(b) => !root.contains(b) && !b.disabled && b.getBoundingClientRect().height > 0
-		);
-		return {
-			enc: [...root.querySelectorAll<HTMLElement>('button, a, input')].map(read),
-			old: old ? read(old) : null,
-			want: {
-				enc: { color: resolve('color', 'var(--enc-color-accent-focus)', root), width: '3px', offset: '3px' },
-				old: { color: resolve('color', 'var(--focus)', document.body), width: '2px', offset: '2px' }
-			},
-			tube: resolve('width', 'var(--enc-border-tube-pressed)', root)
-		};
-	}, FOCUS_VISIBLE);
+	const m = await measureEncRings(page, PHONE_RING);
 
-	expect(readings.tube, 'the ring width token resolves to 3px').toBe('3px');
-	expect(readings.enc).toHaveLength(3);
-	for (const r of readings.enc)
-		expect({ ...r, what: undefined }, `new-screen ${r.what}`).toEqual({
-			what: undefined,
-			visible: true,
-			style: 'solid',
-			...readings.want.enc
-		});
-	expect(readings.old, 'an old button to measure on the same page').not.toBeNull();
-	expect({ ...readings.old, what: undefined }, `old ${readings.old?.what}`).toEqual({
-		what: undefined,
-		visible: true,
-		style: 'solid',
-		...readings.want.old
-	});
+	expect([m.phonePx.width, m.phonePx.offset], 'the phone ring tokens resolve to 3px / 3px').toEqual(['3px', '3px']);
+	expect(m.enc).toHaveLength(3);
+	expect(ringFailures(m.enc, m.want.enc), 'CLAIM 4 the new-screen ring').toEqual([]);
+	expect(ringFailures(m.twoPx, m.want.enc), 'CLAIM 4 rejects a 2px ring').toHaveLength(3);
+	expect(m.old, 'an old button to measure on the same page').not.toBeNull();
+	expect(ringFailures([m.old!], m.want.old), 'an old control keeps 2px / 2px').toEqual([]);
+});
+
+test('CLAIM 4 on the TV a [data-ui=enc] control draws the 3px / 3px rice ring (TV-39)', async ({ world }) => {
+	const tv = await world.openTv();
+	await tv.waitForTimeout(600);
+	const m = await measureEncRings(tv, TV_RING);
+
+	// 0.1875rem, the phone's 3px, at the TV's room-scaled rem: what TV-39 names "3 px" on a 1080p screen.
+	expect(m.enc).toHaveLength(3);
+	expect(m.want.enc.color, 'the TV ring is rice, not the phone cyan').not.toBe(m.cyan);
+	expect(ringFailures(m.enc, m.want.enc), 'CLAIM 4 the TV ring').toEqual([]);
+	expect(ringFailures(m.twoPx, m.want.enc), 'CLAIM 4 rejects a 2px ring on the TV').toHaveLength(3);
 });

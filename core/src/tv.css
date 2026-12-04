@@ -2,3 +2,9 @@
 @import './app.css';
 @import './lib/tv/tokens.css';
 @import './lib/tv/glow-tv.css';
+
+/* The TV's ring (04 TV-39): the 3px rice ring at a 3px offset, in place of the phone's cyan one. */
+[data-ui='enc'] :focus-visible {
+	outline: var(--enc-border-tv-tube-pressed) solid var(--enc-color-accent-focus-tv);
+	outline-offset: var(--enc-border-tv-focus-offset);
+}

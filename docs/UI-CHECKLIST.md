@@ -170,7 +170,8 @@ already checks the line; `gate:measured` CLAIM n is a spec in `core/tests/playwr
 ### Access
 
 - **A1.** Tap targets are at least 44 px, focus shows a ring of at least 2 px, and a live region is mounted before
-  its text arrives. Automated for the tap floor and the ring (`gate:measured` CLAIM 1 and CLAIM 4); the live-region
+  its text arrives. On a new screen (`[data-ui='enc']`) the ring is the design's: 3 px cyan at a 3 px offset on the
+  phone, and the 3 px rice ring on the TV (TV-39, at the TV's scaled rem); a 2 px ring there fails. Automated for the tap floor and the ring (`gate:measured` CLAIM 1 and CLAIM 4); the live-region
   order is not automated yet and is a gate candidate.
 
 ## Docs
