@@ -1,9 +1,16 @@
 <!-- /turn (G-24 §1.2): one route for the turn screens; which shows is state, never the URL (01 §6.3), from
   `resolveTurnScreen`. You're up (and its partner-not-ready form) and Singing are G-24's own; Start, or the room's
   count reaching 0, sends `play.resume` once, and the screen changes on the server's `playback` delta. End song asks
-  first (no history entry, AR-34); Report a lyrics problem is a shallow sheet over `/turn`.
-  shortcut: the after-song (G-24 slice 3), Waiting, On deck and Song didn't play (G-22, G-23, G-25) are still the
-  stand-in below (DL-BLD-58) until their tasks land. -->
+  first (no history entry, AR-34); Report a lyrics problem is a shallow sheet over `/turn`. When your song leaves the
+  stage while this page watches, the after-song shows (§7.4): page memory only, so Back, Forward or a reload never
+  reopens it.
+  shortcut: Waiting, On deck and Song didn't play (G-22, G-23, G-25) are still the stand-in below (DL-BLD-58) until
+  their tasks land. -->
+<script module lang="ts">
+	// vite.config.ts `define`: true in dev and fixture builds only.
+	declare const __ENCORE_FIXTURES__: boolean | undefined;
+</script>
+
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -18,8 +25,15 @@
 	import { ops } from '$lib/client/shell/session';
 	import YoureUp from '$lib/client/turn/YoureUp.svelte';
 	import Singing from '$lib/client/turn/Singing.svelte';
+	import AfterSong from '$lib/client/turn/AfterSong.svelte';
 	import { countdownFor } from '$lib/client/turn/countdown';
 	import { resolveTurnScreen } from '$lib/client/turn/turnState';
+	import { afterView, nextTurnOf, watchSong, type AfterSong as AfterMemo, type Sung } from '$lib/client/turn/afterSong';
+
+	// §7.4: the after-song memo, and what this page last saw of your song while it played.
+	let after = $state<AfterMemo | null>(null);
+	let sung: Sung | null = null;
+	let endedMine: string | null = null;
 
 	const screen = $derived(
 		resolveTurnScreen({
@@ -30,7 +44,7 @@
 			people: party.people,
 			nextUp: party.nextUp,
 			myTurns: party.myTurns,
-			afterSong: false
+			afterSong: !!after
 		})
 	);
 	const up = $derived(screen === 'up' || screen === 'partner');
@@ -94,8 +108,54 @@
 	let endOpen = $state(false);
 	async function endMine(): Promise<void> {
 		endOpen = false;
-		if (now) ops()?.run({ op: 'play.end-mine', turnId: now.turnId });
+		if (!now) return;
+		// The after-song says "ended early" (§5); the `playback` delta may come before the ack, so it's marked on send.
+		const id = (endedMine = now.turnId);
+		ops()?.run(
+			{ op: 'play.end-mine', turnId: id },
+			{ onSettled: (ok) => void (ok || endedMine !== id || (endedMine = null)) }
+		);
 	}
+
+	$effect(() => {
+		const seen = watchSong(
+			sung,
+			{ singing: screen === 'singing', now, title: song?.title ?? '', cheers: party.cheers },
+			endedMine
+		);
+		sung = seen.sung;
+		if (seen.after) after = seen.after;
+		// Your next song on stage closes the old one's after-song.
+		else if (screen === 'up' || screen === 'partner' || screen === 'singing') after = null;
+	});
+	// D-32 `?state=after-song` (01 §7.1): a fixture build's cold load opens it on your newest song tonight.
+	let fixtureAfter =
+		typeof __ENCORE_FIXTURES__ !== 'undefined' &&
+		__ENCORE_FIXTURES__ &&
+		/^after-song/.test(page.url.searchParams.get('state') ?? '');
+	$effect(() => {
+		const last = party.me?.tonight[0];
+		if (!fixtureAfter || !last) return;
+		fixtureAfter = false;
+		const { people, cheering } = party.cheers;
+		after = {
+			turnId: '',
+			songId: last.songId,
+			title: last.song.title,
+			people,
+			names: cheering.slice(0, 2),
+			early: false
+		};
+	});
+	const shown = $derived(after ? afterView(after, party.me?.tonight) : null);
+	const nextMine = $derived.by(() => {
+		const n = nextTurnOf(party.lineOrder, party.turns);
+		const s = n && party.songView(n.songId);
+		return n && s ? { song: s, place: n.place } : null;
+	});
+	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
+	/** §6: leaving the after-song never comes back to it (replace). */
+	const leaveAfter = (path: '/' | '/line'): void => void finishMoment(resolve(path));
 	function restart(): void {
 		// The toast is the ack's, as the drawer's: a refusal shows only the queue's own.
 		ops()?.run({ op: 'play.restart' }, { message: t.toast.restarted(song?.title ?? '') });
@@ -150,6 +210,18 @@
 	{#if reportSheet.component && reportId}
 		{#key reportId}<reportSheet.component id={reportId} onclose={closeOverlay} />{/key}
 	{/if}
+{:else if screen === 'after' && after && shown && me}
+	<AfterSong
+		singer={me}
+		title={shown.title}
+		people={shown.people}
+		names={shown.names}
+		more={shown.more}
+		early={after.early}
+		next={nextMine}
+		onfind={() => leaveAfter('/')}
+		onseeline={() => leaveAfter('/line')}
+	/>
 {:else}
 	<main data-stand-in="turn">
 		<h1>{t.nowbar.youreNext}</h1>

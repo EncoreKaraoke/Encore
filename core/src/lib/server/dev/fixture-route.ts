@@ -91,7 +91,8 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	const room = buildFixture(parsed.value, Date.now());
 	if (!endpoint && room.removed) markFixtureRemoved(event.locals, room.removed);
 	if (!endpoint && room.ended) markFixtureEnded(event.locals, room.ended);
-	if (!endpoint && fixtureMeHasTurn(room.snapshot)) markFixtureTurn(event.locals);
+	// G-24's after-song cold load keeps `/turn` too, with the song gone.
+	if (!endpoint && (fixtureMeHasTurn(room.snapshot) || room.afterSong)) markFixtureTurn(event.locals);
 	load(room, (event.platform as { server?: Publisher } | undefined)?.server);
 	// The new TV's page paints this room first (#2587).
 	if (!endpoint) markFixtureTv(event.locals, tvFrame(room));

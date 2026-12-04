@@ -7,6 +7,8 @@ import { runInNewContext } from 'node:vm';
 import type { RequestEvent } from '@sveltejs/kit';
 import { at } from '$test';
 import type { Person } from '$lib/contract';
+import { toRoomSettings } from '$lib/contract/settings';
+import { DEFAULT_ROOM_SETTINGS } from '$lib/contract/core/settings';
 import { currentFixture, handleFixture, isLoopbackAddress, isLoopbackHost } from '$lib/server/dev/fixture-route';
 import { heldUnlessFixture } from '$lib/server/fixture-fault';
 import { fixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
@@ -24,7 +26,15 @@ import {
 
 const FIXTURES = at('tests/fixtures/party');
 const T = Date.parse('2026-12-05T22:40:00Z');
-const moment = (name: string) => JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8')).snapshot;
+/** A moment's file as the loader serves it: with the wire's `room.checks`, `room.settings` and `me.tonight`, which the
+ *  files leave out. */
+function moment(name: string) {
+	const s = JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), 'utf8')).snapshot;
+	s.room.checks ??= [];
+	s.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
+	if (s.me) s.me.tonight ??= [];
+	return s;
+}
 const req = (r: Partial<FixtureRequest> & Pick<FixtureRequest, 'at'>): FixtureRequest => ({
 	states: [],
 	overrides: {},
@@ -311,6 +321,23 @@ describe('TVS-40 stress overrides', () => {
 		expect(gone.people.find((p) => p.singerId === 'priya')?.away).toBe(true);
 		// Before joining nobody is "me", so no turn keeps /turn open.
 		expect(fixtureMeHasTurn(buildFixture(req({ at: 'arrive' }), T).snapshot)).toBe(false);
+	});
+
+	test("G-24 after-song: Sam's song is gone and newest tonight; cheered names two of the crowd, -none nobody", () => {
+		const fin = buildFixture(req({ at: 'finale', states: ['after-song'] }), T);
+		expect(fin.afterSong).toBe(true);
+		expect(fin.snapshot.now).toBeNull();
+		expect(fin.snapshot.me?.tonight[0]).toMatchObject({ songId: 'valerie', song: { title: 'Valerie' }, cheers: 7 });
+		expect(fin.snapshot.me?.tonight.filter((e) => e.songId === 'valerie')).toHaveLength(1);
+		expect(fin.snapshot.cheers.people).toBe(7);
+		expect(fin.snapshot.cheers.cheering).toHaveLength(2);
+		expect(fin.snapshot.cheers.cheering).not.toContain('Sam');
+		const none = buildFixture(req({ at: 'theo', states: ['after-song-none'] }), T).snapshot;
+		expect(none.now?.singer.singerId).toBe('theo');
+		expect(none.turns.map((t) => t.id)).not.toContain('turn-sam-valerie');
+		expect(none.me?.tonight[0]).toMatchObject({ songId: 'valerie', cheers: 0 });
+		expect(none.cheers).toEqual({ people: 0, cheering: [], recent: [] });
+		expect(buildFixture(req({ at: 'theo', states: ['singing'] }), T).afterSong).toBeUndefined();
 	});
 
 	test('reactions=30: 30 bursts a second from people here who are not singing, spread over the second', () => {

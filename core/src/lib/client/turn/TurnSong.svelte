@@ -5,12 +5,14 @@
 	import type { PersonView, SongView } from '$lib/party/types';
 	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
 
-	let { song, mate = null }: { song: SongView; mate?: PersonView | null } = $props();
+	/** `over`: a line above the title (the after-song's "Your next song · you're 3rd", §3.4). */
+	let { song, mate = null, over }: { song: SongView; mate?: PersonView | null; over?: string } = $props();
 </script>
 
 <div class="song" data-region="turn-song">
 	<SongArt song={song} />
 	<div class="words">
+		{#if over}<p class="artist">{over}</p>{/if}
 		<p class="title">{song.title}</p>
 		<p class="artist">
 			{song.artist}{#if mate}{t.turn.up.withMate(mate.firstName)}{/if}

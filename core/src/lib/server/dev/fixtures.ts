@@ -15,6 +15,8 @@ import {
 	type Turn
 } from '$lib/contract';
 import { myTonightOf, recapOf, type SungEntry } from '$lib/party/derive';
+import { toRoomSettings } from '$lib/contract/settings';
+import { DEFAULT_ROOM_SETTINGS } from '$lib/contract/core/settings';
 import {
 	isMoment,
 	isOverrideKey,
@@ -56,6 +58,8 @@ export interface FixtureRoom {
 	ended?: EndedPage;
 	/** What the TV is told beyond the room (T-01's `waiting` and `expired`), #2587. */
 	tv: FixtureTvFacts;
+	/** `?state=after-song` (G-24): the phone's song is done, and `/turn` opens its after-song. */
+	afterSong?: true;
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; field: string };
@@ -89,6 +93,11 @@ export function readMoment(at: Moment): FixtureSnapshot {
 	const snapshot = file.snapshot;
 	// The join screens at `arrive` (G-01 to G-04) are seen before joining, so nobody is "me" yet.
 	if (at === 'arrive') snapshot.me = null;
+	// The wire always carries these; the moments' partial files don't (the (client) Now bar reads `checks` and the
+	// settings, /turn reads `tonight`).
+	snapshot.room.checks ??= [];
+	snapshot.room.settings ??= toRoomSettings(DEFAULT_ROOM_SETTINGS);
+	if (snapshot.me) snapshot.me.tonight ??= [];
 	// T-11, T-12, G-24 and S-07 read the night's end totals, after Valerie (01 §7.1; the fixture holds the 9 so far).
 	if (at === 'finale' && snapshot.now) {
 		const here = snapshot.people.filter((p) => p.here).length;
@@ -133,6 +142,7 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	for (const name of req.states) applyTvState(room, STATES[name], nowMs);
 	// Not a change to the room: party data is always there after the snapshot (S-04 §7), only HTTP lists wait.
 	if (req.states.some((n) => STATES[n] === 'loading')) room.holdLoads = true;
+	if (req.states.some((n) => STATES[n].startsWith('after-song'))) room.afterSong = true;
 	const o = req.overrides;
 	if (o.phase) s.room.phase = o.phase;
 	if (o.people) setPeople(s, Number(o.people));
@@ -203,6 +213,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 	if (name === 'youre-up') myTurnOnStage(s, nowMs, null);
 	if (name === 'youre-up-duet') myTurnOnStage(s, nowMs, 'priya');
 	if (name === 'singing') myTurnOnStage(s, nowMs, null, true);
+	if (name === 'after-song' || name === 'after-song-none') mySongDone(s, name === 'after-song');
 	if (name === 'partner-missing') {
 		myTurnOnStage(s, nowMs, 'priya');
 		const p = s.people.find((x) => x.singerId === 'priya');
@@ -243,6 +254,31 @@ function myTurnOnStage(s: FixtureSnapshot, nowMs: number, partner: string | null
 		canKey: true
 	};
 	s.turns = s.turns.filter((x) => x.id !== t.id);
+}
+
+/** G-24 after-song: the phone's song on stage (else its first turn in the line) is sung and gone, newest in its
+ *  `tonight` (D-17). Cheered: the people here who aren't singing, at most party.js's 7, the two newest named; else none. */
+function mySongDone(s: FixtureSnapshot, cheered: boolean): void {
+	const me = s.me;
+	if (!me) return;
+	const onStage = s.now?.singer.singerId === me.singerId;
+	const turn = onStage ? null : s.turns.find((x) => x.mine && x.singer.singerId === me.singerId);
+	const songId = onStage ? s.now?.songId : turn?.songId;
+	const song = (s.songs as FixtureSong[]).find((x) => x.id === songId);
+	if (!song || (!onStage && !turn)) return;
+	if (onStage) s.now = null;
+	else s.turns = s.turns.filter((x) => x !== turn);
+	const crowd = s.people.filter((p) => p.here && p.singerId !== me.singerId);
+	const people = cheered ? Math.min(FINALE_LAST_SONG_CHEERS, crowd.length) : 0;
+	s.cheers = { people, cheering: crowd.slice(0, Math.min(2, people)).map((p) => p.firstName), recent: [] };
+	me.tonight = [
+		{
+			songId: song.id,
+			song: { id: song.id, title: song.title, artist: song.artist, signColour: song.signColour },
+			cheers: people
+		},
+		...me.tonight.filter((e) => e.songId !== song.id)
+	];
 }
 
 /** A phone with a turn queued or on stage (AR-31's `hasTurn`), as this fixture room has it. */
