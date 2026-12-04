@@ -12,6 +12,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -25,6 +26,8 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import IdeaChips from './IdeaChips.svelte';
 	import { NAME_MAX, nameOf } from './name';
+	import { phoneOwner, readCache } from './cache';
+	import { readList } from './playlist';
 
 	/** `id`: the list to rename; none for a new one. */
 	let { id, onclose }: { id?: string; onclose: () => void } = $props();
@@ -34,18 +37,24 @@
 	const listId = id;
 	const renaming = !!listId;
 
-	let name = $state(renaming ? '' : draft);
+	// Rename starts from the list's current name: the phone's copy at once (so a failed read still fills it, the #2632
+	// review), then the server's, unless the guest has already typed.
+	const store = typeof localStorage === 'undefined' ? undefined : localStorage;
+	const owner = phoneOwner(party.me, store);
+	const kept = listId
+		? (readList(store, owner, listId)?.name ?? readCache(store, owner)?.find((p) => p.id === listId)?.name ?? '')
+		: '';
+	let name = $state(renaming ? kept : draft);
 	let empty = $state(false);
 	let saving = $state(false);
 	let field = $state<HTMLInputElement | null>(null);
 	const online = $derived(party.connection === 'online');
 
-	// Rename starts from the list's current name.
 	if (listId)
 		void fetch(`/api/me/playlists/${encodeURIComponent(listId)}`)
 			.then((r) => r.json() as Promise<ApiOk<Playlist> | ApiError>)
 			.then((b) => {
-				if (b.ok && !name) name = b.data.name;
+				if (b.ok && name === kept) name = b.data.name;
 			})
 			.catch(() => {});
 
@@ -91,6 +100,9 @@
 				// In the sheet's place, so Back goes to the page under it, never to the sheet (AT-03): the sheet's shallow
 				// entry is taken back first, then the list is a real navigation from that page. (A `replaceState` goto over
 				// the shallow entry left SvelteKit showing the list when Back popped it.)
+				// Back pressed while it saved (the #2632 review): the sheet's entry is gone and the guest chose where to be,
+				// so the toast says it was made and nothing navigates or waits.
+				if (page.state.sheet !== 'playlist-name') return;
 				const closed = new Promise<void>((done) => addEventListener('popstate', () => done(), { once: true }));
 				onclose();
 				await closed;
