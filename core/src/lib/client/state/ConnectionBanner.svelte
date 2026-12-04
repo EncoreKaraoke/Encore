@@ -6,6 +6,7 @@
 	import Check from '$lib/components/enc/icons/Check.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
 	import { BACKOFF_MS } from '$lib/party/client';
+	import { focusPageHeading } from '$lib/client/shell/focus';
 	import type { Connection } from '$lib/party/store.svelte';
 	import type { BannerShow } from './useConnectionBanner.svelte';
 
@@ -40,10 +41,7 @@
 		if (!hadFocus) return;
 		hadFocus = false;
 		if (document.activeElement && document.activeElement !== document.body) return;
-		const heading = document.querySelector<HTMLElement>('[data-ui="enc"] h1');
-		if (!heading) return;
-		if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
-		heading.focus({ preventScroll: true });
+		focusPageHeading();
 	});
 </script>
 

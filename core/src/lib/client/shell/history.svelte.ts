@@ -30,6 +30,16 @@ export function closeOverlay(): void {
 	if (page.state.drawer || page.state.sheet) history.back();
 }
 
+/** G-19 §6: a tab to one of the three places. A sheet or the drawer over the page closes as it goes: its shallow
+ *  entry is replaced, so Back returns to the page beneath and never re-opens the overlay. On that exact path already,
+ *  nothing happens. Resolves whether it moved. */
+export async function goToPlace(href: string): Promise<boolean> {
+	const overlay = !!(page.state.drawer || page.state.sheet);
+	if (!overlay && page.url.pathname === href) return false;
+	await goto(href, { replaceState: overlay });
+	return true;
+}
+
 /** AR-34: the layout's sheet host, called once by the shell. While a confirm or event sheet shows (it holds Back
  *  itself, `holdBack`), Back closes the newest in place and the URL stays, because it never had an entry of its own.
  *  shortcut: only a Back within the app can be held; on a page opened cold, with nothing of the app's under it, Back
