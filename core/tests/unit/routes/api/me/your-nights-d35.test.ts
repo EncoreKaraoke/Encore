@@ -509,6 +509,28 @@ test('#2486: after a restart, Leave still answers 410 room_ended for a singer of
 	await refused(await leave(event('/api/room/leave', 'POST', theo.p, {})), 410, 'room_ended');
 });
 
+test('#2486: End the night stops the night’s very first song: the close is stored with the row, and survives a restart', async () => {
+	const app = installApp();
+	const theo = await kept(app, 'Theo');
+	// No night row yet: the first song is on stage when the night is ended.
+	const startedAt = app.clock;
+	const closeAt = startedAt + 100_000;
+	app.nights.close(app.activeRoomId, closeAt);
+	expect(app.db.select().from(nights).all()).toEqual([]);
+	// Its row is written just after the close (recordTurn defers it), and makes the night's row.
+	sing(app, theo.id, 'm1', { playMs: 100_001 });
+	expect(
+		app.db
+			.select()
+			.from(nights)
+			.all()
+			.map((n) => n.closedAt)
+	).toEqual([closeAt]);
+	restart(app);
+	expect(app.nights.closedAt(app.activeRoomId)).toBe(closeAt);
+	await refused(await leave(event('/api/room/leave', 'POST', theo.p, {})), 410, 'room_ended');
+});
+
 test('#2486: after a restart, the turn End the night stopped, written after the close, is dropped at boot', async () => {
 	const app = installApp();
 	const theo = await kept(app, 'Theo');
