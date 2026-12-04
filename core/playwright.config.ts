@@ -71,8 +71,9 @@ export default defineConfig({
 		},
 		{ name: 'flow', testDir: './tests/playwright/specs/flow', timeout: 240_000 },
 		{ name: 'probe', testDir: './tests/playwright/specs/probe' },
-		// The /components/enc gallery under quality(page) and axe-core (05 §4.2, QA-08, QA-09).
-		{ name: 'component', testDir: './tests/component' },
+		// The /components/enc gallery under quality(page) and axe-core (05 §4.2, QA-08, QA-09). One worker: each spec
+		// boots a `vite dev`, and two at once race on the shared .svelte-kit output.
+		{ name: 'component', testDir: './tests/component', workers: 1 },
 		{
 			name: 'shot',
 			testDir: './tests/playwright/specs/shot',
