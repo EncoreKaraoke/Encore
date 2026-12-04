@@ -77,6 +77,8 @@ test('QA-01 an app pair whose route 404s, or that still serves an old screen, is
 		const missing = `${core.baseURL}/no-such-parity-route`;
 		expect(await appSkipReason(page, missing)).toBe(`app route 404: ${missing}`);
 		expect(await appSkipReason(page, `${core.baseURL}/`)).toBe(`not the new screen yet: ${core.baseURL}/`);
+		// S-03's own pair: the 404 is the screen under test, so it is compared, not skipped.
+		expect(await appSkipReason(page, missing, 'S-03')).toBeNull();
 	} finally {
 		await core.stop();
 		rmSync(mediaDir, { recursive: true, force: true });

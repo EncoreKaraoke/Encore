@@ -2348,10 +2348,11 @@ opposite on purpose: it keeps `aria-disabled` and stays focusable, so its captio
 reached (02 C4). The Encore set's weight is written `font-(--enc-font-weight-bold)`: `cn()` is plain tailwind-merge,
 which reads a named `font-enc-bold` as a family and drops `font-sign` for it.
 
-### The error page (S-02)
+### The error page (S-02, S-03)
 
-`src/routes/+error.svelte` renders S-02 for every client route's failure except a 404: C16's `MomentShell` with the
-alert disc, "Something broke", the body, and one C8 Back to the room. It imports no party store, sheet or Now bar, so it
+`src/routes/+error.svelte` renders S-03 for a 404 on a client route and S-02 for every other failure, each as C16's
+`MomentShell` with one C8 Back to the room. S-03 has the search disc and "That doesn't exist"; S-02 has the alert disc and
+"Something broke". Neither page echoes the URL or the thrown message. It imports no party store, sheet or Now bar, so it
 renders when those are what broke. It reads `page.status` and the path only, and the server and client `handleError`
 hooks (`src/lib/error-report.ts`) give it `{ message: 'internal', requestId }`, logging one line under that id. The stack
 and the thrown message stay in the log (AR-27, AR-28).
@@ -2363,8 +2364,10 @@ and the thrown message stay in the log (AR-27, AR-28).
   are `optional`. If the root layout itself fails, SvelteKit sends `src/error.html`, which has the same title and link.
 - The dev fixture door's `?state=error` makes the page's group `load` fail (`src/lib/server/fixture-fault.ts`), with or
   without `?at=`. That is how its parity pair (`/?at=theo&state=error`) and `tests/component/s02.spec.ts` reach it.
-- shortcut: a 404 (S-03), `/tv` and `/admin` keep the old page until S-03 and their own pages ship. With no party store
-  the page cannot read your place, so only `/join` drops the body's "Your place in the line is safe".
+  S-03's pairs are plain 404s (`/no-such-page?at=theo`, `/you/nights/nope?at=theo`). The harness compares a 404 only for
+  S-03's own pairs: any other pair whose route 404s is a screen not served yet, and still skips.
+- shortcut: `/tv` and `/admin` keep the old page until their own pages ship. With no party store the page cannot read
+  your place, so only `/join` drops S-02's "Your place in the line is safe".
 
 ### Loading on new screens (S-04)
 

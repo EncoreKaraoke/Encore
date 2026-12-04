@@ -77,7 +77,7 @@ for (const pair of PAIRS) {
 			labelPair(info, reportLabel);
 			test.skip(!pair.app, 'no app route for this prototype state in 01 §2');
 			await page.setViewportSize(pair.screen.startsWith('T-') ? APP_TV_VIEWPORT : VIEWPORTS[vp]);
-			const skip = await appSkipReason(page, core.baseURL + pair.app);
+			const skip = await appSkipReason(page, core.baseURL + pair.app, pair.screen);
 			test.skip(skip !== null, skip ?? '');
 			if (!pair.proto) return;
 

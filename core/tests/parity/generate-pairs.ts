@@ -13,8 +13,12 @@ const VIEWPORTS: Record<Surface, Pair['viewports']> = {
 	tv: ['tv1080']
 };
 const MODE: Record<Surface, Pair['mode']> = { client: 'visual', admin: 'visual', tv: 'behaviour' };
-/** Client prototype hashes that are an app fixture `state` rather than a route, and the route each renders over. */
-const FIXTURE_STATE_ROUTES: Record<string, string> = { error: '/' };
+/** Client prototype hashes for the error page, which has no route of its own: where each renders on the app (S-02
+ *  §10, S-03 §10). S-02 is a fixture `state` that fails `/`'s load; S-03 is any unmatched path. */
+const ERROR_PAGE_ROUTES: Record<string, { path: string; state?: string }> = {
+	error: { path: '/', state: 'error' },
+	notfound: { path: '/no-such-page' }
+};
 
 /** A prototype reference: optional `index.html`, then a query and/or a hash; nothing elided (`…`). */
 const PROTO_RE = /^(?:index\.html)?(\?[\w=&%.,-]*)?(#[\w/.:=%-]*)?$/;
@@ -98,9 +102,11 @@ function appUrl(surface: Surface, ref: { query: string; hash: string }, routes: 
 		return '/tv' + (keep.length ? '?' + keep.join('&') : '');
 	}
 	const [head, ...rest] = hash.split('/');
-	// A screen with no route of its own is a fixture state on the route it renders over (01 §7.1): S-02 on `/`.
-	const stateRoute = FIXTURE_STATE_ROUTES[hash];
-	if (stateRoute) return stateRoute + '?' + [...keep, `state=${hash}`].join('&');
+	const errorPage = ERROR_PAGE_ROUTES[hash];
+	if (errorPage) {
+		const q = [...keep, ...(errorPage.state ? [`state=${errorPage.state}`] : [])];
+		return errorPage.path + (q.length ? '?' + q.join('&') : '');
+	}
 	let path: string | null = null;
 	const exact = routes.get(ref.hash || ref.query);
 	if (exact && !exact.includes('[')) path = exact;
