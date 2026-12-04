@@ -10,10 +10,11 @@
 	import { whenToastNeeded } from '$lib/ui/toast';
 	import toasterUrl from 'virtual:enc-toaster-url';
 	import { toasterPlace } from './place';
+	import { layout } from '$lib/client/layout.svelte';
 
 	let { at = 'dock' }: { at?: 'dock' | 'top' } = $props();
 
-	const place = $derived(toasterPlace(at, !!page.state.drawer));
+	const place = $derived(toasterPlace(at, !!page.state.drawer, layout.size === 'wide'));
 
 	let Toaster = $state<typeof ToasterComponent>();
 	onMount(() => {

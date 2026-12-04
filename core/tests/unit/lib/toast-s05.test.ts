@@ -1,8 +1,9 @@
 // S-05 Toast with Undo: where each Undo goes (§7), the stale check before tap (R3-01), and where the toast sits (§3).
 import { test, expect } from 'bun:test';
 import { undoSender } from '$lib/client/shell/undo-sender';
-import { toasterPlace } from '$lib/components/enc/toast/place';
+import { toasterPlace, type ToasterPlace } from '$lib/components/enc/toast/place';
 import type { UndoToken } from '$lib/contract/ops';
+import { read } from '$test';
 
 const TOKEN = 'tok' as unknown as UndoToken;
 
@@ -74,4 +75,25 @@ test('S-05-AT-01/AT-09: above the dock, above the drawer’s top edge while it i
 		position: 'top-center',
 		offset: { top: 'var(--enc-size-tap)', left: 'var(--enc-space-sm)', right: 'var(--enc-space-sm)' }
 	});
+});
+
+test('ENC-WIDE-003, C-TST-01: wide puts the toast bottom-left of the page column, above the strip, drawer or not', () => {
+	const wide: ToasterPlace = {
+		position: 'bottom-left',
+		offset: {
+			bottom: 'calc(var(--dock-h, 0px) + var(--enc-space-xs))',
+			left: 'calc(var(--enc-rail-w, 0px) + var(--enc-space-sm))',
+			right: 'var(--enc-space-sm)'
+		}
+	};
+	expect(toasterPlace('dock', false, true)).toEqual(wide);
+	// The drawer is a side panel on wide: the toast stays where it was.
+	expect(toasterPlace('dock', true, true)).toEqual(wide);
+	// A full-screen moment keeps its toast at the top at every size.
+	expect(toasterPlace('top', false, true).position).toBe('top-center');
+	// The toaster sits outside the (client) page, so the layout gives it the rail's width wherever it sets it.
+	const css = read('src/routes/(client)/+layout.svelte').split('<style>')[1]!;
+	const setsRail = css.match(/[^{}]+\{\s*--enc-rail-w:/g)!;
+	expect(setsRail.length).toBe(3);
+	for (const rule of setsRail) expect(rule, rule).toContain('.enc-toaster');
 });
