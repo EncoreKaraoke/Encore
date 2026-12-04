@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test';
-import { read } from '$test';
+import { read, socketSource } from '$test';
 import {
 	DRIFT_FRESH_MS,
 	MAX_COOKIELESS_SCREENS,
@@ -159,10 +159,15 @@ it('cleanScreenName trims, folds space, drops control characters and caps the le
 
 // The host-only surface and the socket side, pinned where they are wired.
 it('server.ts turns a screen too many away at open and takes drift from copies only', () => {
-	const src = read('server.ts');
-	const open = src.split('open(ws) {')[1]!.split('message(ws, raw)')[0]!;
-	expect(open.indexOf('tvScreens.isFull(')).toBeLessThan(open.indexOf('ws.subscribe('));
-	expect(open).toContain('tvScreens.isFull(roomId, tvId)');
+	const src = socketSource();
+	// server.ts's open turns the screen away before the room channel subscribes it.
+	const open = read('server.ts').split('open(ws) {')[1]!.split('message(ws, raw)')[0]!;
+	expect(open.indexOf('tv.refuseAtOpen(ws)')).toBeGreaterThan(-1);
+	expect(open.indexOf('tv.refuseAtOpen(ws)')).toBeLessThan(open.indexOf('room.join(ws)'));
+	expect(src.split('join(ws: Ws): void {')[1]!.split('present(ws')[0]).toContain('ws.subscribe(');
+	expect(src.split('refuseAtOpen(ws: Ws): boolean {')[1]!.split('open(ws')[0]).toContain(
+		'tvScreens.isFull(roomId, tvId)'
+	);
 	const drift = src.split("case 'tv:drift':")[1]!.split('break;')[0]!;
 	expect(drift).toContain('!seated(ws)');
 	expect(src).toContain('if (ws.data.refused) return;');
@@ -172,8 +177,11 @@ it('server.ts turns a screen too many away at open and takes drift from copies o
 	expect(remove.indexOf('tvSeats.release(')).toBeLessThan(remove.indexOf('.close(TV_REMOVED_CLOSE_CODE'));
 	// The seat knows a song is on, and every broadcast that moves the current song is a boundary for it.
 	expect(src).toContain('midSong: () => state.playback.currentEntryId !== null');
-	const pub = src.split('const broadcast = (e: ServerEvent) => {')[1]!.split('};')[0]!;
-	expect(pub).toContain('announceSeat(tvSeats.boundary(app.activeRoomId));');
+	const pub = src.split('function broadcast(e: ServerEvent): void {')[1]!.split('\n\t}')[0]!;
+	expect(pub).toContain('tv.boundary();');
+	expect(src.split('boundary(): void {')[1]!.split('\n\t\t}')[0]).toContain(
+		'announceSeat(tvSeats.boundary(app.activeRoomId));'
+	);
 });
 
 it('/api/screens is anyone joined, removing one is the host only, and a mid-song "make this the TV" is refused', () => {
@@ -183,7 +191,7 @@ it('/api/screens is anyone joined, removing one is the host only, and a mid-song
 	// Making a screen the TV stays the host's (#1249): the seat's holder can end songs past "Who can skip".
 	expect(route).toContain("action === 'tv') && !can(actor, 'screens:remove')");
 	expect(read('src/lib/server/capabilities.ts')).toMatch(/HOST_ONLY[\s\S]*'screens:remove'/);
-	const server = read('server.ts');
+	const server = socketSource();
 	expect(server.split('makeTv: (id) => {')[1]!.split('}')[0]).toContain(
 		"if (app.screens!.midSong()) return 'mid-song';"
 	);
@@ -191,7 +199,7 @@ it('/api/screens is anyone joined, removing one is the host only, and a mid-song
 
 // #1249: only the host's choice names the room's TV. Pinned at the two claim sites and the one place the cookie is read.
 it('the Screens page claims as the host; a tap on a /tv claims as the host only with a live host session', () => {
-	const server = read('server.ts');
+	const server = socketSource();
 	expect(server.split('makeTv: (id) => {')[1]!.split("return 'ok';")[0]).toContain(
 		'tvSeats.claim(app.activeRoomId, key, true)'
 	);
@@ -245,7 +253,7 @@ it('parseTvShow takes the three layouts and nothing else', () => {
 });
 
 it('server.ts tells a screen its layout, keeps the TV on everything, and the API takes only a valid layout', () => {
-	const server = read('server.ts');
+	const server = socketSource();
 	// A screen that takes the seat shows the whole stage, from every seat move.
 	const seat = server.split('function announceSeat(')[1]!.split('\n}')[0]!;
 	expect(seat).toContain('if (ws && n.mine) showEverythingOnSeat(ws.data.roomId!, n.key);');
@@ -254,7 +262,7 @@ it('server.ts tells a screen its layout, keeps the TV on everything, and the API
 	expect(set).toContain("if (keys.includes(tvSeats.holderKey(app.activeRoomId) ?? -1)) return 'is-tv';");
 	// The URL's layout is parsed, never passed through, and every connect is told its layout.
 	expect(server).toContain("const show = role === 'tv' ? parseTvShow(url.searchParams.get('show')) : null;");
-	const open = server.split('open(ws) {')[1]!.split('message(ws, raw)')[0]!;
+	const open = read('src/lib/server/ws/tv.ts').split('\t\topen(ws: Ws): void {')[1]!.split('heard(ws')[0]!;
 	expect(open).toContain('tvScreens.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.show);');
 	expect(open).toContain("type: 'tv:show'");
 	const route = read('src/routes/api/screens/+server.ts');

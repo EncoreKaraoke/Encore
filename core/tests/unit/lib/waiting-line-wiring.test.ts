@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { at } from '$test';
+import { at, socketSource } from '$test';
 
 /*
  * guard: the WIRING between `waitingTurns`/`stuckTurnsLines` (tested as functions in waiting-turns.test.ts) and the
@@ -106,7 +106,7 @@ test('a TV that loads inside the window seeds the verdict the room already heard
 
 test('a worker leaving and a reconnecting TV both reach the verdict a reload would give', () => {
 	// The close path goes through the hub, which re-tells "no maker" when the last capable worker leaves.
-	expect(readFileSync(at('server.ts'), 'utf8')).toContain(
+	expect(socketSource()).toContain(
 		'app.workerHub.workerLeft(() => releaseWorkerSocket(workerSockets, app.workers, workerId, ws));'
 	);
 	// A TV re-seeds from /api/library on a RE-connect, as the phone's link does (room-live-scar.test.ts).

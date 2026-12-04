@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
-import { read } from '$test';
+import { socketSource } from '$test';
 import { RoomLink } from '$lib/stores/room';
 
 /*
@@ -69,6 +69,6 @@ test('a player:stale frame reaches the onStaleTransport handler', async () => {
 
 test('server.ts hands the player-command path its origin, so only the sender hears a stale tap', () => {
 	// The wiring is one argument in the transport switch; `transport-target.test.ts` proves what the handler does with it.
-	const serverTs = read('server.ts');
+	const serverTs = socketSource();
 	expect(serverTs).toContain('handlePlayerCommand(evt.command, deps, sendToOrigin);');
 });
