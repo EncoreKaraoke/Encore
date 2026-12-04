@@ -130,7 +130,7 @@ export interface PhaseState {
 	mode: 'auto' | 'manual';
 	lastCall: boolean;
 	heldUntil?: string;
-	pending?: PhasePending;
+	pending?: Omit<PhasePending, 'askedOf'>;
 }
 
 export interface RoomView {

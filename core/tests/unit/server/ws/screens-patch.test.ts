@@ -214,6 +214,28 @@ describe("the room's screens on the phone socket (D-41)", () => {
 		late.ws.close();
 	});
 
+	// The #2596 review: a change with no broadcast yet (a quiet host's `opensAt`, a lock written straight to the
+	// rooms table), then a new screen: the open screens still hear it at the next broadcast.
+	test('a screen connecting after an unannounced change does not swallow it for the screens already open', async () => {
+		const room = app.activeRoomId;
+		const taps = (c: Client) => c.frames.filter((f) => f.type === 'tv:tap').map((f) => f.canTap);
+		const open = await connect('tv=tvOpen');
+		expect(taps(open)).toEqual([true]);
+		app.rooms.takeHost(room, maya.id, app.now());
+		app.rooms.setHostLocks(room, ['skip']);
+		// Its own connect broadcasts; with the room's answer overwritten, that broadcast would tell the open one nothing.
+		const late = await connect('tv=tvAfter');
+		expect(taps(late).at(-1)).toBe(false);
+		app.roomChanged!();
+		await until(() => taps(open).length === 2);
+		expect(taps(open)).toEqual([true, false]);
+		app.rooms.releaseHost(room);
+		app.roomChanged!();
+		await until(() => taps(open).length === 3);
+		open.ws.close();
+		late.ws.close();
+	});
+
 	test("a copy's drift reaches the phone only when its card changes", async () => {
 		const tv = await connect('tv=tvMain');
 		const copy = await connect('tv=tvDen');

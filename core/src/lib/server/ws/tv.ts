@@ -286,7 +286,8 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 			announceSeat(tvSeats.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.tvScreen));
 			// shim: legacy-adapter. Whether its "Make this the TV" would take the seat (DL-BLD-65).
 			const canTap = tapTakes(ws.data.roomId);
-			tapTold.set(ws.data.roomId, canTap);
+			// Only a room's first screen sets it: a later one must not hide a change the open screens weren't told yet.
+			if (!tapTold.has(ws.data.roomId)) tapTold.set(ws.data.roomId, canTap);
 			ws.send(tapFrame(canTap));
 			tvScreens.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.show);
 			// The screen's layout, told on every connect. A screen opening into the seat shows the whole stage.
