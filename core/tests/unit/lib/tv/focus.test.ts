@@ -81,6 +81,39 @@ test('the plan is read on each press, so it follows the screen', () => {
 	off();
 });
 
+test('the scene is watched only while a control in it holds focus, so a screen with none costs no observer', async () => {
+	const w = win as unknown as { MutationObserver: typeof MutationObserver };
+	const Real = w.MutationObserver;
+	let watching = 0;
+	w.MutationObserver = class extends Real {
+		observe(target: Node, o?: MutationObserverInit) {
+			watching++;
+			super.observe(target, o);
+		}
+		disconnect() {
+			watching = 0;
+			super.disconnect();
+		}
+	};
+	try {
+		const root = scene('<p>Karaoke</p><button data-tv-primary>Tap for sound</button>');
+		const off = mountFocus(doc, root, () => focusPlanOf('T-02'));
+		root.querySelector('p')!.textContent = 'Lobby';
+		press('ArrowDown');
+		expect(watching).toBe(0);
+		off();
+		const off2 = mountFocus(doc, root, () => focusPlanOf('T-07'));
+		press('Enter');
+		expect(watching).toBeGreaterThan(0);
+		// Focus leaves to the body while the button stays: nothing left to watch.
+		(doc.activeElement as HTMLElement).blur();
+		expect(watching).toBe(0);
+		off2();
+	} finally {
+		w.MutationObserver = Real;
+	}
+});
+
 test('the teardown stops listening', () => {
 	const root = scene('<button data-tv-primary>Tap for sound</button>');
 	mountFocus(doc, root, () => focusPlanOf('T-07'))();

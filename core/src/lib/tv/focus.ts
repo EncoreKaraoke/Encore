@@ -29,21 +29,35 @@ export function mountFocus(doc: Document, scene: HTMLElement, plan: () => FocusP
 		target?.focus();
 	};
 	// TVS-30: the focused node left the scene, so focus goes to the fallback, never to whatever the browser picks.
+	// The scene re-renders as the room changes, so it is watched only while a control in it holds focus: on every
+	// screen but T-07 nothing ever does, and the rule costs one idle keydown listener.
 	let focused: Element | null = null;
-	const onFocusIn = (e: FocusEvent) => void (focused = e.target as Element);
 	const observer = new (doc.defaultView as unknown as { MutationObserver: typeof MutationObserver }).MutationObserver(
 		() => {
 			if (!focused || focused.isConnected) return;
-			focused = null;
+			release();
 			(doc.activeElement as HTMLElement | null)?.blur?.();
 		}
 	);
+	const release = () => {
+		focused = null;
+		observer.disconnect();
+	};
+	const onFocusIn = (e: FocusEvent) => {
+		focused = e.target as Element;
+		observer.observe(scene, { childList: true, subtree: true });
+	};
+	// Focus moved on while still in the page (not a removal): nothing to watch.
+	const onFocusOut = (e: FocusEvent) => {
+		if ((e.target as Element).isConnected) release();
+	};
 	doc.addEventListener('keydown', onKey);
 	scene.addEventListener('focusin', onFocusIn);
-	observer.observe(scene, { childList: true, subtree: true });
+	scene.addEventListener('focusout', onFocusOut);
 	return () => {
 		doc.removeEventListener('keydown', onKey);
 		scene.removeEventListener('focusin', onFocusIn);
+		scene.removeEventListener('focusout', onFocusOut);
 		observer.disconnect();
 	};
 }
