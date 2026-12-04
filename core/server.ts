@@ -133,7 +133,11 @@ const server = Bun.serve<SocketData>({
 			const singerId = socketSingerId(role, me?.id);
 			// A joined phone's zone (`?tz=`) is the room's clock for night phases when TZ is unset (#2346).
 			const tz = singerId ? knownZone(url.searchParams.get('tz')) : null;
-			if (tz) app.phoneZone = tz;
+			if (tz && singerId) {
+				app.phoneZone = tz;
+				// shortcut: one entry per singer who ever joined, never pruned; a party is tens of phones.
+				(app.phoneZones ??= new Map()).set(singerId, tz);
+			}
 			const data = { role, singerId, sessionToken, roomId, tvId, tvScreen, show, joinOrigin: join };
 			if (server.upgrade(req, { data })) return undefined as unknown as Response;
 			return new Response('ws upgrade failed', { status: 400 });

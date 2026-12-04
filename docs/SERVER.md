@@ -948,8 +948,8 @@ every 10 s and whenever the stage changes.
 
 - **Auto** follows the clock, forward only: peak from 22:00, late from 00:30 (`PEAK_AT` 1320 and `LATE_AT` 1470,
   minutes after local midnight; before 06:00 counts as the night before). "Local" is `TZ` when the core has one
-  (`docker/.env`, e.g. `TZ=America/Chicago`); without it, the zone the latest joined phone reported on its socket
-  (`?tz=`, #2346); before any phone has, the core's own clock, which is UTC in a container. A due phase asks the host, else whoever
+  (`docker/.env`, e.g. `TZ=America/Chicago`); without it, the zone the host's phone reported on its socket
+  (`?tz=`, #2346), else the latest joined phone's; before any phone has, the core's own clock, which is UTC in a container. A due phase asks the host, else whoever
   last turned auto on, with `event phase.prompt` to that person only and `phasePending` for everyone; with nobody to
   ask it just switches. No answer in 1 min switches. "Not yet" (`POST /api/room/phase/pending/not-yet`) holds it
   20 min. shortcut: the clock alone suggests; D-22's energy signal and C-07's own times (D-43) come later.
