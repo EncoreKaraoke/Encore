@@ -63,6 +63,23 @@ export const FIXTURES: QualityFixture[] = [
 		html: page('<span style="--c:var(--enc-color-singer-1);color:#ff7ac8"><i aria-hidden="true">T</i></span>'),
 		message: /shows a singer colour with no name beside it/
 	},
+	// #2203: a colour a class sets is scanned too.
+	{
+		check: 'colour-name',
+		html: page(
+			'<span class="sc"><i aria-hidden="true">T</i></span>',
+			'<style>.sc{display:inline-block;width:24px;height:24px;color:#101018;background:var(--enc-color-singer-2,#4fe3ff)}</style>'
+		),
+		message: /span\.sc "T" shows a singer colour with no name beside it/
+	},
+	// #2203: a song title in the same row is not the person's name; the name starts with the bubble's initial.
+	{
+		check: 'colour-name',
+		html: page(
+			'<div><b>Dancing Queen</b><span style="--c:var(--enc-color-singer-1);color:#ff7ac8"><i aria-hidden="true">T</i></span></div>'
+		),
+		message: /shows a singer colour with no name beside it/
+	},
 	{
 		check: 'reduced-motion',
 		html: page(
@@ -107,6 +124,23 @@ export const FIXTURES: QualityFixture[] = [
 			'<div style="display:flex;flex-direction:column-reverse"><button>Below</button><button>Above</button></div>'
 		),
 		message: /focus goes from button "Below" back to button "Above", against reading order/
+	},
+	// #2203: a diagonal jump back in a grid, wholly above and wholly left at once.
+	{
+		check: 'focus',
+		html: page(
+			'<div style="position:relative;height:160px"><button style="position:absolute;left:150px;top:100px">Late</button><button style="position:absolute;left:0;top:0">Early</button></div>'
+		),
+		message: /focus goes from button "Late" back to button "Early", against reading order/
+	},
+	// #2203: the walk reaches every stop, past the old 200-stop cap.
+	{
+		check: 'focus',
+		html: page(
+			Array.from({ length: 205 }, (_, i) => `<button>B${i}</button>`).join('') + '<button class="last">Last</button>',
+			'<style>.last:focus-visible{outline:none}</style>'
+		),
+		message: /button "Last" shows no focus ring/
 	},
 	{
 		check: 'focus',
