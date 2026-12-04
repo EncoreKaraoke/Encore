@@ -12,8 +12,8 @@
 // allows at file scope.
 //
 // ═══ THE SHIFT MUST COME FROM A JOINED PHONE ═══
-// A bare `new WebSocket('ws://…/ws?role=phone')` opened from Node carries no session cookie. server.ts gates
-// `player:command` on `can({ singerId }, 'player:control')`, and capabilities.ts's `can` is
+// A bare `new WebSocket('ws://…/ws?role=phone')` opened from Node carries no session cookie. A playback op needs a
+// joined singer (`not_joined` otherwise, realtime/playback-cmd.ts), as the old frame's `can` check did with
 // `Boolean(actor?.singerId)`, so that frame is DROPPED. Both arms would then observe a TV at keyShift 0, where
 // the shifter deliberately builds no graph at all — which guarantees hypothesis 2 every time.
 //

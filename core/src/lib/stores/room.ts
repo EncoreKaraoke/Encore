@@ -30,7 +30,7 @@ import { onDeckHeldNote } from '$lib/phrasing/turn-phrasing';
 import { nextPlayableEntryId, waitingTurns, type MakerVerdicts } from '$lib/readiness';
 import { activeScars, clearScar, recordScar } from '$lib/stores/process-scars';
 import { RECONNECT_BACKOFF_MS, WsClient } from '$lib/ws/client';
-import { legacyReact, type LegacyEntry } from '$lib/ws/legacy-adapter';
+import { legacyPlayback, legacyPlaybackRefusal, legacyReact, type LegacyEntry } from '$lib/ws/legacy-adapter';
 import { phoneZone } from '$lib/phone-zone';
 
 /** The channel this browser's tabs tell each other on when a join or a leave lands. */
@@ -592,7 +592,11 @@ export class RoomLink {
 	 *  so a dropped one is simply lost. Callers that move something optimistically must check this, or they show
 	 *  the guest a state the room does not have. `ws.send()` has always returned this; this method discarded it. */
 	command(command: PlayerCommand): boolean {
-		return this.#ws?.send({ type: 'player:command', command }) ?? false;
+		// shim: legacy-adapter. Sent as a D-05 playback op; its reject comes back as the old stale/locked event.
+		const frame = legacyPlayback(command);
+		if (!frame || frame.t !== 'cmd' || !this.#ws?.send(frame)) return false;
+		this.#ws.onReject(frame.opId, (code) => legacyPlaybackRefusal(command.cmd, code));
+		return true;
 	}
 
 	/** A cheer for whoever is singing. Fire-and-forget: the old phone ignores the `ack` or `reject` (cooldown). */

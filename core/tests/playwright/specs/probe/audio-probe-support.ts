@@ -393,8 +393,8 @@ export async function serverPlayback(
 }
 
 /**
- * Send a `player:command` from the PHONE's page, over a socket opened there: the server rejects a
- * player:command from a socket with no session, and one opened inside the phone's context rides its cookie
+ * Send a transport command, as its D-05 playback op, from the PHONE's page, over a socket opened there: the server
+ * rejects one from a socket with no session, and one opened inside the phone's context rides its cookie
  * so the singerId resolves at upgrade. ONE socket, kept on `window`, because a per-command handshake races
  * the client's own queue:sync.
  *
@@ -429,12 +429,43 @@ export async function sendPlayerCommand(phone: Page, command: Record<string, unk
 		});
 		w.probeWs = ws;
 	});
-	await phone.evaluate((cmd) => {
-		const w = window as unknown as { probeWs: WebSocket; probeCurrent?: string | null };
-		const named = ['skip', 'restart', 'seek', 'key', 'guide'].includes(String(cmd.cmd)) && !('entryId' in cmd);
-		const frame = named ? { ...cmd, entryId: w.probeCurrent } : cmd;
-		w.probeWs.send(JSON.stringify({ type: 'player:command', command: frame }));
-	}, command);
+	const op = playbackOpFor(command);
+	if (!op) return;
+	await phone.evaluate(
+		({ op, current }) => {
+			const w = window as unknown as { probeWs: WebSocket; probeCurrent?: string | null };
+			const named = op.turnId === current ? { ...op, turnId: w.probeCurrent } : op;
+			w.probeWs.send(JSON.stringify({ t: 'cmd', opId: crypto.randomUUID(), op: named }));
+		},
+		{ op, current: CURRENT }
+	);
+}
+
+/** Stands for the song on now, filled in on the page from what the probe socket last heard. */
+const CURRENT = '@current';
+
+/** Today's transport command as D-05's playback op (`legacyPlayback`), naming `CURRENT` where it names no turn. None for
+ *  `background`, which has no op. */
+export function playbackOpFor(c: Record<string, unknown>): Record<string, unknown> | null {
+	const turnId = typeof c.entryId === 'string' ? c.entryId : CURRENT;
+	switch (c.cmd) {
+		case 'play':
+			return { op: 'play.resume' };
+		case 'pause':
+			return { op: 'play.pause' };
+		case 'restart':
+			return { op: 'play.restart' };
+		case 'skip':
+			return { op: 'play.skip', turnId };
+		case 'seek':
+			return { op: 'play.seek', turnId, toSec: c.positionSec };
+		case 'key':
+			return { op: 'play.key', turnId, keyShift: c.semitones };
+		case 'guide':
+			return { op: 'play.guide', turnId, level: c.level };
+		default:
+			return null;
+	}
 }
 
 /* ────────────────────────────────────────────────────────────────────────────────────────────────────────

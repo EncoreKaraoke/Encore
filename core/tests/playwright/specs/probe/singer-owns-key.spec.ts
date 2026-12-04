@@ -5,7 +5,7 @@ import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { readySong, queueReady } from '../../world/actors';
 import { startFakeWorker } from '../../world/workers';
-import { sendPlayerCommand, serverPlayback } from './audio-probe-support';
+import { playbackOpFor, sendPlayerCommand, serverPlayback } from './audio-probe-support';
 
 const OUT = process.env.P22_OUT;
 if (OUT) mkdirSync(OUT, { recursive: true });
@@ -19,7 +19,7 @@ async function cookieless(baseURL: string, command: Record<string, unknown>): Pr
 		ws.onopen = () => resolve();
 		ws.onerror = () => reject(new Error('the cookieless socket would not open'));
 	});
-	ws.send(JSON.stringify({ type: 'player:command', command }));
+	ws.send(JSON.stringify({ t: 'cmd', opId: crypto.randomUUID(), op: playbackOpFor(command) }));
 	await new Promise((r) => setTimeout(r, 500));
 	ws.close();
 }
@@ -42,7 +42,7 @@ test('only the singer changes the playing song key and guide', async ({ world })
 			const server = ws.connectToServer();
 			theoToServer = (m) => server.send(m);
 			server.onMessage((m) => {
-				if (String(m).includes('"player:stale"')) theoHeard.push(String(m));
+				if (String(m).includes('"t":"reject"')) theoHeard.push(String(m));
 				ws.send(m);
 			});
 			ws.onMessage((m) => server.send(m));
@@ -52,8 +52,9 @@ test('only the singer changes the playing song key and guide', async ({ world })
 		await expect(theo.locator(SEL.npStripTitle)).toContainText(/caroline/i, { timeout: 30_000 });
 		const entryId = (await serverPlayback(world.baseURL)).state.currentEntryId as string;
 		expect(entryId).toBeTruthy();
+		let theoOps = 0;
 		const fromTheo = (command: Record<string, unknown>) =>
-			theoToServer!(JSON.stringify({ type: 'player:command', command }));
+			theoToServer!(JSON.stringify({ t: 'cmd', opId: `theo-${++theoOps}`, op: playbackOpFor(command) }));
 
 		// The transport is still everyone's: Theo pauses Maya's song, which also keeps it from ending mid-probe.
 		fromTheo({ cmd: 'pause' });
@@ -72,14 +73,16 @@ test('only the singer changes the playing song key and guide', async ({ world })
 		await raise.click();
 		await expect.poll(async () => (await serverPlayback(world.baseURL)).state.keyShift).toBe(2);
 
-		// Theo's app socket, by hand (an old tab that still shows the keycaps): refused, and only Theo is told whose it is.
+		// Theo's app socket, by hand (an old tab that still shows the keycaps): refused as not his, to Theo alone. The old
+		// app's toast for its own refused tap is legacy-adapter.test.ts's.
 		fromTheo({ cmd: 'key', semitones: 5, entryId });
+		fromTheo({ cmd: 'guide', level: 0.9, entryId });
 		await expect
 			.poll(() => theoHeard.map((m) => JSON.parse(m)))
-			.toEqual([{ type: 'player:stale', cmd: 'key', singerOnly: true }]);
-		await expect(theo.locator('[data-sonner-toast]', { hasText: 'Only Maya can change their key.' })).toBeVisible();
-		fromTheo({ cmd: 'guide', level: 0.9, entryId });
-		await expect(theo.locator('[data-sonner-toast]', { hasText: 'Only Maya can change their guide.' })).toBeVisible();
+			.toEqual([
+				{ t: 'reject', opId: 'theo-2', code: 'not_yours' },
+				{ t: 'reject', opId: 'theo-3', code: 'not_yours' }
+			]);
 		// The TV's socket and a socket with no cookie: refused too.
 		await sendPlayerCommand(tv, { cmd: 'key', semitones: -4, entryId });
 		await sendPlayerCommand(tv, { cmd: 'guide', level: 0.9, entryId });

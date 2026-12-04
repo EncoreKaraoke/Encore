@@ -7,11 +7,15 @@ import {
 	nearestPaletteStop,
 	paletteStopAt,
 	type Check,
+	type PlayerCommand,
 	type ProcessSettings,
 	type ProfilePatch,
 	type ReactionKind,
-	type Slot
+	type ServerEvent,
+	type Slot,
+	type TargetedCommand
 } from '../contract';
+import type { PlaybackOp } from '../contract/ops';
 import { en } from '../copy/en';
 import { singerSlots as SINGER_SLOTS } from '../design/tokens';
 import type { ClientFrame } from '$lib/contract/socket';
@@ -40,6 +44,46 @@ export { legacyCanRetry, legacyEntry, type LegacyEntry } from './legacy-entry';
 // switch PR sends it from PartyClient instead.
 export function legacyReact(turnId: string, kind: ReactionKind): ClientFrame {
 	return { t: 'cmd', opId: crypto.randomUUID(), op: { op: 'react', turnId, kind } };
+}
+
+// shim: legacy-adapter — the old phone's transport as D-05's playback ops (its `player:command` frame is gone), and
+// the op's reject back as the old `player:stale` / `player:locked` it toasts. `background` has no op and sends nothing.
+// The Room switch PR sends the ops from PartyClient instead.
+function playbackOpOf(c: PlayerCommand): PlaybackOp | null {
+	switch (c.cmd) {
+		case 'play':
+			return { op: 'play.resume' };
+		case 'pause':
+			return { op: 'play.pause' };
+		case 'restart':
+			return { op: 'play.restart' };
+		case 'skip':
+			return { op: 'play.skip', turnId: c.entryId };
+		case 'seek':
+			return { op: 'play.seek', turnId: c.entryId, toSec: Math.max(0, c.positionSec) };
+		case 'key':
+			return { op: 'play.key', turnId: c.entryId, keyShift: c.semitones };
+		case 'guide':
+			return { op: 'play.guide', turnId: c.entryId, level: c.level };
+		case 'background':
+			return null;
+	}
+}
+
+export function legacyPlayback(c: PlayerCommand): ClientFrame | null {
+	const op = playbackOpOf(c);
+	return op ? { t: 'cmd', opId: crypto.randomUUID(), op } : null;
+}
+
+const TARGETED = new Set<string>(['skip', 'restart', 'seek', 'key', 'guide']);
+const isTargeted = (cmd: PlayerCommand['cmd']): cmd is TargetedCommand['cmd'] => TARGETED.has(cmd);
+
+export function legacyPlaybackRefusal(cmd: PlayerCommand['cmd'], code: string): ServerEvent | null {
+	if (code === 'locked') return { type: 'player:locked', cmd };
+	if (!isTargeted(cmd)) return null;
+	if (code === 'stale') return { type: 'player:stale', cmd };
+	if (code === 'not_yours') return { type: 'player:stale', cmd, singerOnly: true };
+	return null;
 }
 
 interface NightTurn {

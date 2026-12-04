@@ -1,0 +1,123 @@
+// D-05: the playback ops as room capabilities. Each runs through `handlePlayerCommand`, whose refusals (the turn moved
+// on, the singer's own song, the host's lock) become the op's reject code. A skip of someone else's song mints D-38's
+// `skip` Undo (R3-01). See docs/SERVER.md#playback-ops. Relative imports only: server.ts reaches this.
+
+import type { PlayerCommand, QueueEntry, ServerEvent } from '../../contract';
+import type { ErrorCode } from '../../contract/errors';
+import type { NoticeWireKey } from '../../contract/notices';
+import type { PlaybackOp, UndoToken } from '../../contract/ops';
+import type { Signer } from '../signed-token';
+import { roomRefusal, type HubDeps } from './hub';
+import { handlePlayerCommand, unskip } from './player';
+
+export const SKIP_UNDO_USE = 'skip-undo';
+/** The server's cap (D-38); the phone offers Undo while its 5 s toast is up. */
+export const SKIP_UNDO_MS = 10 * 60_000;
+
+export type PlaybackResult =
+	{ ok: true; notice?: { key: NoticeWireKey; turnId: string }; undo?: UndoToken } | { ok: false; code: ErrorCode };
+
+const NOTICE: Partial<Record<PlaybackOp['op'], NoticeWireKey>> = {
+	'play.pause': 'notice.pause',
+	'play.resume': 'notice.play',
+	'play.restart': 'notice.restart',
+	'play.skip': 'notice.skip'
+};
+
+/** The old engine's command for an op on the turn `now`. */
+function commandOf(op: PlaybackOp, now: string): PlayerCommand {
+	switch (op.op) {
+		case 'play.pause':
+			return { cmd: 'pause' };
+		case 'play.resume':
+			return { cmd: 'play' };
+		case 'play.restart':
+			return { cmd: 'restart', entryId: now };
+		case 'play.skip':
+		case 'play.end-mine':
+			return { cmd: 'skip', entryId: op.turnId };
+		case 'play.seek':
+			return { cmd: 'seek', entryId: op.turnId, positionSec: op.toSec };
+		case 'play.key':
+			return { cmd: 'key', entryId: op.turnId, semitones: op.keyShift };
+		case 'play.guide':
+			return { cmd: 'guide', entryId: op.turnId, level: op.level };
+	}
+}
+
+const isMine = (turn: QueueEntry | undefined, actor: string) =>
+	!!turn && (turn.singerId === actor || (turn.duet?.state === 'joined' && turn.partnerId === actor));
+
+export function createPlayback(signer: Signer, now: () => number) {
+	// One per room (D-38): the skip the Undo can take back, and the turn that started after it.
+	let lastSkip: { undoId: string; skipped: QueueEntry; successorId: string | null; until: number } | null = null;
+
+	return {
+		/** One playback op from `deps.actorSingerId`, applied or refused. */
+		run(op: PlaybackOp, deps: HubDeps): PlaybackResult {
+			const actor = deps.actorSingerId;
+			if (!actor) return { ok: false, code: 'not_joined' };
+			const stage = deps.state.playback.currentEntryId;
+			const turn = deps.state.entries.find((e) => e.id === stage);
+			if ('turnId' in op && op.turnId !== stage) return { ok: false, code: 'stale' };
+			// End song is your own song's alone; the old engine checks key and guide the same way.
+			if (op.op === 'play.end-mine' && !isMine(turn, actor)) return { ok: false, code: 'not_yours' };
+			// The old engine reads a joined partner as someone else; on a duet both singers' song is theirs (D-07).
+			const asOwner = turn && isMine(turn, actor) ? { ...deps, actorSingerId: turn.singerId } : deps;
+			let refused: ErrorCode | null = null;
+			handlePlayerCommand(commandOf(op, stage ?? ''), asOwner, (e: ServerEvent) => {
+				if (e.type === 'player:stale') refused = e.singerOnly ? 'not_yours' : 'stale';
+				else if (e.type === 'player:locked') refused = 'locked';
+			});
+			if (refused) return { ok: false, code: refused };
+			const key = NOTICE[op.op];
+			const notice = key && stage ? { key, turnId: stage } : undefined;
+			if (op.op !== 'play.skip' || !turn || isMine(turn, actor)) return { ok: true, ...(notice ? { notice } : {}) };
+			const at = now();
+			const data = { turnId: turn.id, by: actor };
+			const id = signer.sign(SKIP_UNDO_USE, data, SKIP_UNDO_MS);
+			lastSkip = {
+				undoId: id,
+				skipped: turn,
+				successorId: deps.state.playback.currentEntryId,
+				until: at + SKIP_UNDO_MS
+			};
+			const undo: UndoToken = {
+				id,
+				kind: 'skip',
+				turnId: turn.id,
+				before: { prevId: null, nextId: lastSkip.successorId },
+				epochNowTurnId: turn.id,
+				expiresAt: new Date(at + SKIP_UNDO_MS).toISOString()
+			};
+			return { ok: true, ...(notice ? { notice } : {}), undo };
+		},
+
+		/** `line.undo` of kind `skip`: the skipped turn back on stage while the one after it is still the song on stage. Its
+		 *  maker or anyone who may skip; anything else that changed the stage reads `undo_expired`. */
+		undo(token: UndoToken, opId: string, deps: HubDeps): { ok: true } | { ok: false; code: ErrorCode } {
+			const actor = deps.actorSingerId;
+			if (!actor) return { ok: false, code: 'not_joined' };
+			const last = lastSkip;
+			let refused: ErrorCode = 'undo_expired';
+			const data = signer.take<{ turnId: string; by: string }>(token.id, SKIP_UNDO_USE, (d) => {
+				if (!last || last.undoId !== token.id || last.until <= now()) return false;
+				if (deps.state.playback.currentEntryId !== last.successorId) return false;
+				if (!deps.mediaById.has(last.skipped.mediaId) || deps.isDeleting?.(last.skipped.mediaId)) return false;
+				const skipRefusal = roomRefusal(deps, 'skip');
+				if (d.by !== actor && skipRefusal) {
+					refused = skipRefusal === 'join the room first' ? 'not_joined' : 'locked';
+					return false;
+				}
+				return true;
+			});
+			if (!data || !last) return { ok: false, code: refused };
+			lastSkip = null;
+			deps.seenOp?.(opId);
+			unskip(deps, last.skipped, last.successorId);
+			// The skip gave up the song's claim on the worker, as a remove does (hub.ts `onEntryRemoved`); it takes it back.
+			deps.onEntryAdded?.(last.skipped.mediaId, deps.state.entries as QueueEntry[]);
+			return { ok: true };
+		}
+	};
+}
