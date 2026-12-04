@@ -10,7 +10,10 @@ import { buzzYouUp } from '$lib/client/turn/buzz.svelte';
 import { setUndoSender, toast } from '$lib/components/enc/toast/toast';
 import { ownerToastOf } from '$lib/client/notices/ownerToast';
 import { t } from '$lib/copy';
+import { goto } from '$app/navigation';
+import { resolve } from '$app/paths';
 import type { RoomNotice } from '$lib/contract/socket';
+import type { PersonRef } from '$lib/contract/roles';
 
 /** The coalescer's window (01 §4.4). */
 const COALESCE_MS = 250;
@@ -25,6 +28,7 @@ export function connectParty(holdOffline = false): PartyClient {
 		holdOffline,
 		coalesce: (apply) => createCoalescer(COALESCE_MS, apply),
 		onYouUp: buzzYouUp,
+		onRemovedYou: removedYou,
 		onFrame: (f) => void queue?.onFrame(f),
 		onSnapshot: () => party.connection === 'online' && queue?.replay(),
 		onNotice: ownerToast
@@ -56,6 +60,13 @@ function ownerToast(n: RoomNotice, mine: ReadonlyMap<string, string>): void {
 	const by = party.people.get(n.by.singerId)?.firstName ?? t.state.someone;
 	const title = party.songs.get(mine.get(n.turnId!) ?? '')?.title ?? '';
 	toast.info(kind === 'removedYours' ? t.notice.phone.removedYours(by, title) : t.notice.phone.skippedYours(by));
+}
+
+/** D-24, S-08: someone took you out of the room, from wherever you are, `/turn` included. Who and the room's code are
+ *  read now, while the store still has them; the moment replaces this entry (AR-30). */
+function removedYou(by: PersonRef): void {
+	const name = party.people.get(by.singerId)?.firstName;
+	void goto(resolve('/removed'), { replaceState: true, state: { removed: { name, code: party.room?.code } } });
 }
 
 /** The page's ops queue, once connectParty() has run. */

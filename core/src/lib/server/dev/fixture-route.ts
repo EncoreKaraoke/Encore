@@ -9,6 +9,7 @@ import { getApp } from '$lib/server/app';
 import { buildFixture, parseFixtureRequest, reactionBursts, type FixtureRoom } from './fixtures';
 import { isOverrideKey } from './fixture-registry';
 import { markFixtureFault } from '$lib/server/fixture-fault';
+import { markFixtureRemoved } from '$lib/server/fixture-removed';
 
 export const FIXTURE_PATH = '/api/dev/fixture';
 
@@ -69,7 +70,9 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	if (!parsed.ok) return refuse(400, 'bad_request', { field: parsed.field });
 	if (!endpoint && parsed.value.states.includes('error')) markFixtureFault(event.locals);
 
-	load(buildFixture(parsed.value, Date.now()), (event.platform as { server?: Publisher } | undefined)?.server);
+	const room = buildFixture(parsed.value, Date.now());
+	if (!endpoint && room.removed) markFixtureRemoved(event.locals, room.removed);
+	load(room, (event.platform as { server?: Publisher } | undefined)?.server);
 	// The epoch lets a test tell the fixture's snapshot from the real room's, whose revs count on their own.
 	return endpoint ? json({ ok: true, rev, data: { epoch: EPOCH } } satisfies ApiOk<{ epoch: string }>) : null;
 }

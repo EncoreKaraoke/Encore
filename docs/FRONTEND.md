@@ -2431,6 +2431,23 @@ there after the snapshot. Each skeleton group carries `data-skeleton`, has the r
 doesn't shift, and is `aria-hidden`; one `role=status` line reads the words. `?state=loading` (fixtures) holds every
 page load open. The gallery's Skeletons section times the wait with `?delay=<ms>`.
 
+### Removed from the room (S-08)
+
+`/removed` (`(moment)`) says who took you out of the room, that your songs left the line and your playlists stayed,
+and offers Back to the start (`/join`) and a quiet Join again (`/join/{code}`). Both replace the entry.
+
+- `room.removed-you {by}` reaches the phone from any page, `/turn` included. `connectParty`'s `onRemovedYou` reads
+  the remover's first name and the room code from the store at once, then goes to `/removed` with them in
+  `page.state.removed`, replacing the page it was on (AR-30). A cold load has neither, so it reads "Someone" and Join
+  again goes to `/join`. Opened while joined, the guard sends `/removed` home.
+- The removal closes the phone's socket for good. For the remover's 10-second Undo (D-24, plus the server's 2 s grace),
+  the page asks `/api/me` once a second. When the answer is a singer, it toasts "You're back in the room." and replaces
+  itself with `/`. shortcut: `/` is the old home until switch group 1 (#2000), so its toaster shows that toast; a push
+  replaces the polling once a removed phone keeps a socket.
+- The dev fixture door's `?state=removed` stands in for `page.state` (`src/lib/server/fixture-removed.ts`): the host,
+  else Alex, and the moment's code. Its parity pairs are `/removed?at=theo&state=removed` and `?at=duet`.
+- shortcut: `/join/{code}` is G-03's route, so until it ships Join again with a code lands on S-03.
+
 ## The television surface
 
 The TV is a ten-foot, gesture-poor, unattended surface. It is not a wide phone, and the rules below are

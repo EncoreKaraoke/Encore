@@ -48,6 +48,8 @@ export interface FixtureRoom {
 	/** `?state=loading` (S-04): a page's streamed `load` never settles while this room is served.
 	 *  shortcut: no page streams its lists yet; the first one (G-05 Discover) reads this. */
 	holdLoads: boolean;
+	/** `?state=removed` (S-08): who took this phone out of the room, and the room's code. */
+	removed?: { name: string; code: string };
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; field: string };
@@ -132,7 +134,14 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 		room.reactionsPerSec = Number(o.reactions);
 		s.cheers.recent = reactionBursts(s, room.reactionsPerSec, nowMs).slice(-8);
 	}
+	if (req.states.some((n) => STATES[n] === 'removed')) room.removed = removedBy(s);
 	return room;
+}
+
+/** S-08 §2: the prototype's remover is the host, else Alex. */
+function removedBy(s: FixtureSnapshot): { name: string; code: string } {
+	const by = s.room.host?.by.singerId ?? 'alex';
+	return { name: s.people.find((p) => p.singerId === by)?.firstName ?? 'Alex', code: String(s.room.code) };
 }
 
 function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATES], nowMs: number): void {
