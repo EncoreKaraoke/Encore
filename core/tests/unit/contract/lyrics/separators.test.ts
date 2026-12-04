@@ -295,7 +295,7 @@ describe('room scope', () => {
 		expect(normalizeRoomSettings({ presenceGraceMinutes: -10 }).presenceGraceMinutes).toBe(0);
 		expect(normalizeRoomSettings({ presenceGraceMinutes: 99_999 }).presenceGraceMinutes).toBe(1440);
 		expect(normalizeRoomSettings({ presenceGraceMinutes: 45 }).presenceGraceMinutes).toBe(45);
-		expect(DEFAULT_ROOM_SETTINGS.presenceGraceMinutes).toBe(90);
+		expect(DEFAULT_ROOM_SETTINGS.presenceGraceMinutes).toBe(5);
 	});
 
 	it('the quality ceiling is not a room setting any more (D-31)', () => {

@@ -34,15 +34,12 @@
 		MIN_SONG_INTRO_MS,
 		MAX_SONG_INTRO_MS,
 		SONG_INTRO_STEP_MS,
-		MIN_PRESENCE_GRACE_MINUTES,
-		MAX_PRESENCE_GRACE_MINUTES,
 		QUEUE_ORDERS,
 		type EffectiveSettings,
 		type LyricsBallStyleId,
 		type LyricsCaseId,
 		type LyricsFontId,
 		type LyricsHighlightId,
-		type QueueOrderId,
 		type TvProgressStyle,
 		type WhoCanSkip
 	} from '$lib/contract';
@@ -146,12 +143,13 @@
 			<!-- FIRST, because this is the one room setting changed mid-song: four code sites say so, `queue-order.ts`'s
 				"safe to select mid-party" among them. -->
 			<div class="pick">
+				<!-- shim: legacy-adapter. D-43 makes the order read-only (OD-07, fair), so only the room's own is offered. -->
 				<SelectField
 					id="queue-order"
 					label="Who sings next"
 					value={settings.room.queueOrder}
-					options={QUEUE_ORDERS}
-					pick={(v) => onroom({ queueOrder: v as QueueOrderId })}
+					options={QUEUE_ORDERS.map((o) => ({ ...o, disabled: o.id !== settings.room.queueOrder }))}
+					pick={() => {}}
 				/>
 			</div>
 
@@ -175,13 +173,14 @@
 				<Field.Label for="presence-grace">
 					<span>Skip a quiet phone after</span><span class="value">{graceLabel}</span>
 				</Field.Label>
+				<!-- shim: legacy-adapter. D-43 takes 1–240 minutes, so every position here is one PUT accepts. -->
 				<FieldSlider
 					id="presence-grace"
 					label="Skip a quiet phone after"
 					type="single"
-					min={MIN_PRESENCE_GRACE_MINUTES}
-					max={MAX_PRESENCE_GRACE_MINUTES}
-					step={15}
+					min={5}
+					max={240}
+					step={5}
 					value={settings.room.presenceGraceMinutes}
 					onValueChange={(v) => liveRoom('presenceGraceMinutes', v)}
 					onValueCommit={(v) => onroom({ presenceGraceMinutes: v })}

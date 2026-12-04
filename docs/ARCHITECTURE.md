@@ -264,11 +264,10 @@ Three things make this work, and all three are load-bearing:
   a first-come-first-served room puts every add in the wrong place for a frame and then snaps. The
   phone holds `EffectiveSettings` (seeded from `queue:sync`, kept live by `settings:changed`) and hands
   the store a _getter_, so a mid-party change needs no re-wiring.
-- **Changing it must reseq the live queue.** Unlike every other room setting, this one is not a
-  render-time choice: `rotationSeq` is stored per entry, so `PUT /api/room/settings` calls
-  `state.reorder()` and broadcasts a `queue:patch`. `reorder()` returns null when the order is
-  unchanged and then touches nothing, which is what makes it safe to call from the playback path too.
-  It never interrupts the current song — ordering ranks only `queued` entries.
+- **No page changes it.** Since D-43 (OD-07) the order is read-only on the wire: `PUT /api/room/settings`
+  refuses `queueOrder` with `400 bad_request`, so a room stays on fair rotation unless its row is set by
+  hand. `rotationSeq` is stored per entry, so such a change shows at the next `state.reorder()`;
+  `reorder()` returns null when the order is unchanged and never interrupts the current song.
 
 `least-recently-sung` reads `Singer.lastSungAt`, stamped at song START (their remaining picks should
 drop behind everyone else's the moment their turn begins). It lives on the singer, not in `plays`,

@@ -779,7 +779,12 @@ export function getApp(): EncoreApp {
 			stage: () => stageNow(app),
 			host: () => app.rooms.host(app.activeRoomId)?.by ?? null,
 			load: () => app.rooms.phase(app.activeRoomId),
-			save: (patch) => app.rooms.setPhase(app.activeRoomId, patch)
+			save: (patch) => app.rooms.setPhase(app.activeRoomId, patch),
+			// C-07's times (D-43), so a change reaches the next tick.
+			times: () => {
+				const { phasePeakAt, phaseLateAt } = app.settings.getRoom(app.activeRoomId);
+				return { peakAt: phasePeakAt, lateAt: phaseLateAt };
+			}
 		}),
 		// No-op sinks until server.ts wires Bun.serve; routes and state still work without them.
 		publish: () => {},

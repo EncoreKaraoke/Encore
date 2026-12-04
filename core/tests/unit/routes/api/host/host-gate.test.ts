@@ -192,7 +192,7 @@ test('the Party writes are any joined singer’s; the TV and a cookieless caller
 	const guest = jar({ [SESSION_COOKIE]: app.singers.create('Ana', 1, 0, 'room-1').sessionToken });
 	for (const cookies of [jar({ encore_tv: 'some-screen' }), jar()]) {
 		const results = [
-			await putRoom(event('/api/room/settings', 'PUT', cookies, { patch: { queueOrder: 'fcfs' } })),
+			await putRoom(event('/api/room/settings', 'PUT', cookies, { patch: { whoCanSkip: 'singer' } })),
 			await showNight(event('/api/host/tonight', 'POST', cookies)),
 			await getChecks(event('/api/room/checks', 'GET', cookies)),
 			await recheck(event('/api/room/checks/tv/recheck', 'POST', cookies)),
@@ -201,9 +201,9 @@ test('the Party writes are any joined singer’s; the TV and a cookieless caller
 		// The room controls and the setup checks (D-13) answer an unjoined caller 401 `not_joined` (D-02).
 		expect(results.map((r) => r.status)).toEqual([401, 401, 401, 401, 401]);
 	}
-	const res = await putRoom(event('/api/room/settings', 'PUT', guest, { patch: { queueOrder: 'fcfs' } }));
+	const res = await putRoom(event('/api/room/settings', 'PUT', guest, { patch: { whoCanSkip: 'singer' } }));
 	expect(res.status).toBe(200);
-	expect(app.settings.getRoom(app.activeRoomId).queueOrder).toBe('fcfs');
+	expect(app.settings.getRoom(app.activeRoomId).whoCanSkip).toBe('singer');
 });
 
 test('a guest presenting the guest session as the host cookie is not the host', async () => {
@@ -244,7 +244,7 @@ test('signing out every host phone ends the session it was sent from too', async
 test('an admin session grants nothing in room controls: unjoined it is 401 not_joined', async () => {
 	installApp();
 	const admin = await unlock();
-	const res = await putRoom(event('/api/room/settings', 'PUT', admin, { patch: { queueOrder: 'fcfs' } }));
+	const res = await putRoom(event('/api/room/settings', 'PUT', admin, { patch: { whoCanSkip: 'singer' } }));
 	expect(res.status).toBe(401);
 	expect(await res.json()).toMatchObject({ ok: false, code: 'not_joined' });
 	expect((await showNight(event('/api/host/tonight', 'POST', admin))).status).toBe(401);

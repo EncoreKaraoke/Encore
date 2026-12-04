@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "173e9e30-6ac1-4518-8019-6a7712725c6d",
+  "id": "2403b5d1-0ca2-431c-a2d5-50c97d41e7f6",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -2275,7 +2275,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": 0
+          "default": 0.35
         },
         "loudness_normalization": {
           "name": "loudness_normalization",
@@ -2291,7 +2291,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": 90
+          "default": 5
         },
         "tv_reactions": {
           "name": "tv_reactions",
@@ -2332,6 +2332,46 @@
           "notNull": true,
           "autoincrement": false,
           "default": 5
+        },
+        "songs_per_guest": {
+          "name": "songs_per_guest",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "default": 3
+        },
+        "audio_output": {
+          "name": "audio_output",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'tv'"
+        },
+        "song_intro": {
+          "name": "song_intro",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'short'"
+        },
+        "phase_peak_at": {
+          "name": "phase_peak_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1320
+        },
+        "phase_late_at": {
+          "name": "phase_late_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1470
         }
       },
       "indexes": {},

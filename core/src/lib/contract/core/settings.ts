@@ -238,10 +238,24 @@ export interface RoomSettings {
 	whoCanSkip: WhoCanSkip;
 	/** The You're-up countdown in seconds (OD-08, D-31); 0 = tap only. The phone sends the start; the server never does. */
 	autoStartSec: number;
+	/** D-43: songs a guest may have waiting; null = No limit. */
+	songsPerGuest: 3 | 5 | null;
+	/** D-43: where the box sends the sound. */
+	audioOutput: 'tv' | 'soundbar' | 'box';
+	/** D-43: how much of a song plays before its first words, as the phone offers it. */
+	songIntro: 'short' | 'full';
+	/** D-22's phase times, minutes after local midnight; late may pass 1440 (after midnight) and is after peak. */
+	phasePeakAt: number;
+	phaseLateAt: number;
 }
 
 export type WhoCanSkip = 'everyone' | 'singer';
 const isWhoCanSkip = (v: unknown): v is WhoCanSkip => v === 'everyone' || v === 'singer';
+const isSongsPerGuest = (v: unknown): v is 3 | 5 | null => v === 3 || v === 5 || v === null;
+const isAudioOutput = (v: unknown): v is 'tv' | 'soundbar' | 'box' => v === 'tv' || v === 'soundbar' || v === 'box';
+const isSongIntro = (v: unknown): v is 'short' | 'full' => v === 'short' || v === 'full';
+/** The last minute a phase time may name: 23:59 the next day. */
+const MAX_PHASE_AT = 2879;
 
 export const MIN_SONG_INTRO_MS = 500;
 export const MAX_SONG_INTRO_MS = 10_000;
@@ -269,14 +283,19 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
 	lyricsTranslation: false,
 	lyricsLinesBefore: DEFAULT_LYRICS_LINES_BEFORE,
 	lyricsLinesAfter: DEFAULT_LYRICS_LINES_AFTER,
-	guideLevelDefault: 0,
+	guideLevelDefault: 0.35,
 	loudnessNormalization: false,
 	presenceGraceMinutes: DEFAULT_PRESENCE_GRACE_MINUTES,
 	tvReactions: true,
 	tvChorus: false,
 	upForGrabs: true,
 	whoCanSkip: 'everyone',
-	autoStartSec: DEFAULT_AUTO_START_SEC
+	autoStartSec: DEFAULT_AUTO_START_SEC,
+	songsPerGuest: 3,
+	audioOutput: 'tv',
+	songIntro: 'short',
+	phasePeakAt: 1320,
+	phaseLateAt: 1470
 };
 
 /** The hold the TV applies: 0 when the intro is off, which the controller's hard-cut branch handles. */
@@ -319,7 +338,13 @@ const ROOM_FIELD_RULES: FieldRules<RoomSettings> = {
 	tvChorus: keptBoolean,
 	upForGrabs: keptBoolean,
 	whoCanSkip: admitted(isWhoCanSkip),
-	autoStartSec: clampedInt(0, MAX_AUTO_START_SEC)
+	autoStartSec: clampedInt(0, MAX_AUTO_START_SEC),
+	songsPerGuest: admitted(isSongsPerGuest),
+	audioOutput: admitted(isAudioOutput),
+	songIntro: admitted(isSongIntro),
+	// shortcut: each time is held to its range alone; PUT /api/room/settings refuses a late that is not after peak.
+	phasePeakAt: clampedInt(0, MAX_PHASE_AT),
+	phaseLateAt: clampedInt(0, MAX_PHASE_AT)
 };
 
 /** Coerce a partial/untrusted object to valid RoomSettings, falling back per-field. */

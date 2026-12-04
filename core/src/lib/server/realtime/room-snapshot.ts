@@ -3,7 +3,15 @@
 // wire. Fields owned by later D-items are filled with their "not built yet" value, named per field.
 // Relative imports only: server.ts reaches this.
 
-import { isPlayable, type Media, type PlaybackState, type QueueEntry, type ServerEvent } from '../../contract';
+import {
+	DEFAULT_ROOM_SETTINGS,
+	isPlayable,
+	type Media,
+	type PlaybackState,
+	type QueueEntry,
+	type ServerEvent
+} from '../../contract';
+import { toRoomSettings } from '../../contract/settings';
 import {
 	ROOM_CONTROLS,
 	canRoom,
@@ -27,7 +35,7 @@ import type {
 	TvStatus,
 	Turn
 } from '../../contract/state';
-import { LATE_AT, PEAK_AT, type PhaseView } from './phases';
+import type { PhaseView } from './phases';
 
 export type Sync = Extract<ServerEvent, { type: 'queue:sync' }>;
 
@@ -90,26 +98,7 @@ export function songOf(m: Media): Song {
 }
 
 function settingsOf(room: Sync['settings']): RoomSettings {
-	const r = room?.room;
-	// shortcut: only the fields today's room settings already hold are read; the rest are D-43/D-44's defaults
-	// (ENC-API-143, ENC-API-144) until those items move them.
-	return {
-		queueOrder: r?.queueOrder ?? 'fair',
-		whoCanSkip: r?.whoCanSkip === 'singer' ? 'singer' : 'everyone',
-		songsPerGuest: null,
-		presenceGraceMinutes: r?.presenceGraceMinutes ?? 90,
-		audioOutput: 'tv',
-		guideLevelDefault: r?.guideLevelDefault ?? 0.35,
-		songIntro: 'short',
-		// D-22's defaults, minutes after local midnight; C-07 edits them with D-43.
-		phasePeakAt: PEAK_AT,
-		phaseLateAt: LATE_AT,
-		autoStartSec: r?.autoStartSec ?? 5,
-		tvLyrics: { style: 'fill', size: 'big', font: 'sign', caps: 'as', lines: '1', nudge: 0 },
-		tvBehind: 'beat',
-		tvDimLate: false,
-		tvOnScreen: { progress: true, next: 'end', cheers: r?.tvReactions ?? true, qr: 'between', code: true }
-	};
+	return toRoomSettings({ ...DEFAULT_ROOM_SETTINGS, ...room?.room });
 }
 
 /** The host as this viewer sees it: the pending invite is on the host's own sockets only (D-40). */

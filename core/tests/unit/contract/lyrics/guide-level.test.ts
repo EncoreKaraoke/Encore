@@ -100,8 +100,8 @@ describe('hasGuidingTrack', () => {
 });
 
 describe('normalizeRoomSettings guideLevelDefault', () => {
-	it('ships at 0 — the feature is opt-in and reproduces pure karaoke', () => {
-		expect(DEFAULT_ROOM_SETTINGS.guideLevelDefault).toBe(0);
+	it('ships at 0.35, the guide’s "low" (D-43)', () => {
+		expect(DEFAULT_ROOM_SETTINGS.guideLevelDefault).toBe(0.35);
 	});
 
 	it('accepts and rounds a valid default', () => {

@@ -48,9 +48,22 @@ a client never merges two events to learn the effective state. The scope narrati
 | **profile** | the worker fleet | costs model weights, binaries or hardware capability ([the model profile](#the-model-profile)) |
 | **room**    | one party        | two rooms on one core could genuinely want different values                                     |
 
-All are read whole from `GET /api/settings`. A room is written with `PUT /api/room/settings { patch }` (D-31), which
-answers `ApiOk<RoomSettings>` and refuses an unknown key, `maxQualityRank` included (it is the profile's), with
-`400 bad_request` (`detail.field`). The global
+All are read whole from `GET /api/settings`. A room's D-43 `RoomSettings` (`contract/settings.ts`) is also read on
+its own with `GET /api/room/settings` (joined) and is `RoomSnapshot.room.settings`; `toRoomSettings` is the one
+mapping from the stored row. A room is written with `PUT /api/room/settings { patch }` (D-31, D-43), one row per
+change, answering `ApiOk<RoomSettings>`:
+
+- **Who.** The phase times (`phasePeakAt`, `phaseLateAt`) need `canRoom('phases')` (C-07); every other key
+  `canRoom('settings')`. Not joined is `401 not_joined`, a lock `403 locked` with `detail.host`.
+- **What.** `patchError` checks each key against D-43's table (`WRITABLE`): an unknown key, the read-only
+  `queueOrder` (OD-07), `maxQualityRank` (the profile's) or a value out of range is `400 bad_request` with
+  `detail.field`, and nothing is written. `phaseLateAt` must be after `phasePeakAt`, the stored one counting.
+- **Side effects.** One `settings:changed`, whose rebuild is the D-01 `room.patch { settings }`. A new
+  `audioOutput` sends the sound check back to untested (D-13). The phase engine reads the times on every tick.
+- **The old screens** (`shim: legacy-adapter`) still write today's TV and lyrics fields here, held by the old
+  normalizer, until D-44 (ENC-API-144) moves the TV look onto `RoomSettings`.
+
+The global
 scope is written by group, admin only (D-03, `GLOBAL_SETTINGS_GROUPS` in `src/lib/settings-groups.ts`): `PUT /api/admin/network { joinOrigin }`
 and `PUT /api/admin/rules { maxProcessesPerSinger, maxPhones }`. A field of another group is a `400`, and each
 answers the effective settings. The model settings are the profile's own route, `PUT /api/admin/profile`.

@@ -77,6 +77,11 @@ export class RoomChecks {
 	soundHeard(heard: boolean): void {
 		this.#sound = heard ? 'heard' : 'not-heard';
 	}
+
+	/** A new audio output (D-43): the room tests the sound again. */
+	soundUntested(): void {
+		this.#sound = 'untested';
+	}
 }
 
 const still = ({ lastChecked: _, ...rest }: Check) => rest;

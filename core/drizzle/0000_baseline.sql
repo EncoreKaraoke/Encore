@@ -351,14 +351,19 @@ CREATE TABLE `room_settings` (
 	`lyrics_translation` integer DEFAULT false NOT NULL,
 	`lyrics_lines_before` integer DEFAULT 2 NOT NULL,
 	`lyrics_lines_after` integer DEFAULT 2 NOT NULL,
-	`guide_level_default` real DEFAULT 0 NOT NULL,
+	`guide_level_default` real DEFAULT 0.35 NOT NULL,
 	`loudness_normalization` integer DEFAULT false NOT NULL,
-	`presence_grace_minutes` integer DEFAULT 90 NOT NULL,
+	`presence_grace_minutes` integer DEFAULT 5 NOT NULL,
 	`tv_reactions` integer DEFAULT true NOT NULL,
 	`tv_chorus` integer DEFAULT false NOT NULL,
 	`up_for_grabs` integer DEFAULT true NOT NULL,
 	`who_can_skip` text DEFAULT 'everyone' NOT NULL,
-	`auto_start_sec` integer DEFAULT 5 NOT NULL
+	`auto_start_sec` integer DEFAULT 5 NOT NULL,
+	`songs_per_guest` integer DEFAULT 3,
+	`audio_output` text DEFAULT 'tv' NOT NULL,
+	`song_intro` text DEFAULT 'short' NOT NULL,
+	`phase_peak_at` integer DEFAULT 1320 NOT NULL,
+	`phase_late_at` integer DEFAULT 1470 NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE `rooms` (
