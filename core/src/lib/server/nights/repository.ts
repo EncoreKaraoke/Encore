@@ -267,6 +267,64 @@ export class NightLog {
 		return ids.length;
 	}
 
+	/** The room's night still going at `now` (its last turn under NIGHT_GAP_MS ago), or null. */
+	currentNight(roomId: string, now: number): string | null {
+		const last = this.#db
+			.select({ id: nights.id, endedAt: nights.endedAt })
+			.from(nights)
+			.where(eq(nights.roomId, roomId))
+			.orderBy(desc(nights.endedAt))
+			.limit(1)
+			.all()[0];
+		return last && now - last.endedAt < NIGHT_GAP_MS ? last.id : null;
+	}
+
+	/** D-10 room loves: songs sung in the room since `since`, most sung, then most cheered, then latest. A turn that
+	 *  would not play was not sung. */
+	roomFavourites(roomId: string, since: number): string[] {
+		return this.#db
+			.select({ mediaId: performances.mediaId })
+			.from(performances)
+			.where(and(eq(performances.roomId, roomId), gte(performances.endedAt, since), ne(performances.end, 'failed')))
+			.groupBy(performances.mediaId)
+			.orderBy(desc(sql`count(*)`), desc(sql`sum(${performances.cheers})`), desc(sql`max(${performances.endedAt})`))
+			.all()
+			.map((r) => r.mediaId);
+	}
+
+	/** D-10 sung tonight: the night's songs, newest first, each once. */
+	nightSongs(nightId: string): string[] {
+		return this.#db
+			.select({ mediaId: performances.mediaId })
+			.from(performances)
+			.where(and(eq(performances.nightId, nightId), ne(performances.end, 'failed')))
+			.groupBy(performances.mediaId)
+			.orderBy(desc(sql`max(${performances.endedAt})`))
+			.all()
+			.map((r) => r.mediaId);
+	}
+
+	/** D-10 you sang last time: a kept person's songs from their latest night other than `tonight`, in the order sung. */
+	lastNightSongs(personId: string, tonight: string | null): string[] {
+		const mine = and(eq(performances.personId, personId), ne(performances.end, 'failed'));
+		const last = this.#db
+			.select({ nightId: performances.nightId })
+			.from(performances)
+			.where(tonight ? and(mine, ne(performances.nightId, tonight)) : mine)
+			.orderBy(desc(performances.endedAt))
+			.limit(1)
+			.all()[0];
+		if (!last) return [];
+		return this.#db
+			.select({ mediaId: performances.mediaId })
+			.from(performances)
+			.where(and(mine, eq(performances.nightId, last.nightId)))
+			.groupBy(performances.mediaId)
+			.orderBy(sql`min(${performances.endedAt})`)
+			.all()
+			.map((r) => r.mediaId);
+	}
+
 	/** Delete my history: every row the owner can read. Returns how many went. */
 	deleteFor(owner: HistoryOwner): number {
 		return this.#db.transaction((tx) => this.#drop(tx, this.#owns(owner)));

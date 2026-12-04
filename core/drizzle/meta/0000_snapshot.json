@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f4b957c7-30c6-4424-aca3-cfdc29bbe049",
+  "id": "8d2554d8-6891-4dce-8b56-52421000357c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -1255,6 +1255,14 @@
         "performances_ended_idx": {
           "name": "performances_ended_idx",
           "columns": [
+            "ended_at"
+          ],
+          "isUnique": false
+        },
+        "performances_room_ended_idx": {
+          "name": "performances_room_ended_idx",
+          "columns": [
+            "room_id",
             "ended_at"
           ],
           "isUnique": false

@@ -466,7 +466,9 @@ export const performances = sqliteTable(
 		bySinger: index('performances_singer_idx').on(t.singerId),
 		byPerson: index('performances_person_idx').on(t.personId),
 		byNight: index('performances_night_idx').on(t.nightId),
-		byEnded: index('performances_ended_idx').on(t.endedAt)
+		byEnded: index('performances_ended_idx').on(t.endedAt),
+		// D-10's room-loves window, and Surprise's "sung tonight" exclusion.
+		byRoomEnded: index('performances_room_ended_idx').on(t.roomId, t.endedAt)
 	})
 );
 
