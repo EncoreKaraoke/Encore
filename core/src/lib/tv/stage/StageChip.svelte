@@ -22,7 +22,7 @@
 	{/if}
 	<bdi class="name">{person.firstName}</bdi>
 	{#if partner}
-		<span class="amp" aria-hidden="true">&amp;</span>
+		<span class="amp" aria-hidden="true">{'&'}</span>
 		<bdi class="name">{partner.firstName}</bdi>
 	{/if}
 </span>
