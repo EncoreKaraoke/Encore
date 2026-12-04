@@ -69,6 +69,21 @@ async function slotFit(page: Page): Promise<{ height: number; reserve: number }>
 	}));
 }
 
+/** Leave from the You tab and land on `/`. Leave spends one of the person's writes (D-35), so twenty in a minute
+ *  outrun the bucket: a 429 waits its Retry-After and taps Yes, leave again, as the confirm's alert asks. */
+async function leave(page: Page): Promise<void> {
+	await page.getByRole('button', { name: 'Leave the room' }).click();
+	for (let tries = 0; ; tries++) {
+		expect(tries, 'Leave stayed rate-limited').toBeLessThan(5);
+		const res = page.waitForResponse((r) => r.url().endsWith('/api/room/leave'));
+		await page.getByRole('button', { name: 'Yes, leave' }).click();
+		const r = await res;
+		if (r.status() !== 429) break;
+		await page.waitForTimeout(Number(r.headers()['retry-after'] ?? 6) * 1000);
+	}
+	await page.waitForURL((u) => u.pathname === '/');
+}
+
 test('a kept phone cold-loads the join screen with no layout shift (#1399)', async ({ world, browser }) => {
 	test.setTimeout(300_000);
 	const worker = await startFakeWorker(world);
@@ -84,9 +99,7 @@ test('a kept phone cold-loads the join screen with no layout shift (#1399)', asy
 	const kept = theo.waitForResponse((r) => r.url().endsWith('/api/me/keep') && r.request().method() === 'POST');
 	await theo.getByRole('switch', { name: 'Keep on this phone' }).click();
 	expect((await kept).status()).toBe(200);
-	await theo.getByRole('button', { name: 'Leave the room' }).click();
-	await theo.getByRole('button', { name: 'Yes, leave' }).click();
-	await theo.waitForURL((u) => u.pathname === '/');
+	await leave(theo);
 	expect(
 		(await theo.context().cookies()).some((c) => c.name === 'encore_device'),
 		'Keep me set no device cookie'
@@ -102,9 +115,7 @@ test('a kept phone cold-loads the join screen with no layout shift (#1399)', asy
 		await theo.getByRole('button', { name: SEL.submit }).click();
 		await theo.locator(SEL.search).waitFor();
 		await theo.goto('/settings/you');
-		await theo.getByRole('button', { name: 'Leave the room' }).click();
-		await theo.getByRole('button', { name: 'Yes, leave' }).click();
-		await theo.waitForURL((u) => u.pathname === '/');
+		await leave(theo);
 	}
 
 	// Read after the rejoins above: each one rotates the device token.
