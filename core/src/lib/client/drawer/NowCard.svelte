@@ -1,0 +1,341 @@
+<!-- C1c NowCard (02 C1c, C-DRW-05): the drawer's song card. Who and what, the reactions accordion (C10a), progress
+  and the playback row (C1d). While you sing, the room's cheers arrive as a ripple instead of reactions, and Skip is
+  End song (the caller confirms). Nothing playing says so once, with one way forward. Client-only (AR-06). -->
+<script lang="ts">
+	import { onDestroy, type ComponentProps } from 'svelte';
+	import type { NowView } from '$lib/party/types';
+	import { t } from '$lib/copy';
+	import { formatClock, formatRemaining, progressFraction } from '$lib/clock';
+	import { Button } from '$lib/components/ui/button';
+	import Clap from '$lib/components/enc/icons/Clap.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import Pause from '$lib/components/enc/icons/Pause.svelte';
+	import Search from '$lib/components/enc/icons/Search.svelte';
+	import Settings from '$lib/components/enc/icons/Settings.svelte';
+	import SingerBubble from '$lib/components/enc/singer/SingerBubble.svelte';
+	import CheerButton from '$lib/client/cheer/CheerButton.svelte';
+	import ReactionsAccordion, { type Reaction } from '$lib/client/cheer/ReactionsAccordion.svelte';
+	import { useCheerCooldown } from '$lib/client/cheer/useCheerCooldown.svelte';
+	import PlaybackRow from './PlaybackRow.svelte';
+
+	type Playback = Omit<ComponentProps<typeof PlaybackRow>, 'paused' | 'mySong'>;
+	interface Props {
+		/** The song on stage; null when nothing plays. */
+		now: NowView | null;
+		/** "Theo" or "Theo + Priya", as the line names them ("You" on your own song). */
+		names: string;
+		/** Seconds into the song, ticked by the caller from `positionAt`. */
+		elapsedSec: number;
+		/** You are singing it (or its duet partner): the ripple, not reactions; Skip is End song. */
+		mine: boolean;
+		/** The party hasn't started: the setup button, and the row says why it waits. */
+		pre?: boolean;
+		/** Setup checks still to fix, for the pre-party button. */
+		toFix?: number;
+		/** Nothing plays but someone is next: their names; null when the line is empty too. */
+		upNext?: { names: string; many: boolean } | null;
+		/** C-DRW-05: one row (avatar, title, Clap, ▾), for The line on a short or large-text screen. */
+		compact?: boolean;
+		/** While you sing: who cheered, people not taps. */
+		cheers?: { count: number; names: string };
+		/** The accordion's +4, bindable so the caller can keep it for the session. */
+		rxOpen?: boolean;
+		roomReaction?: Reaction | null;
+		playback: Playback;
+		onreact: (r: Reaction) => void;
+		onfind: () => void;
+		onsetup?: () => void;
+		/** ▾ on the compact card: show the whole card. */
+		onexpand?: () => void;
+	}
+	let {
+		now,
+		names,
+		elapsedSec,
+		mine,
+		pre = false,
+		toFix = 0,
+		upNext = null,
+		compact = false,
+		cheers,
+		rxOpen = $bindable(false),
+		roomReaction = null,
+		playback,
+		onreact,
+		onfind,
+		onsetup,
+		onexpand
+	}: Props = $props();
+
+	const d = t.drawer;
+	const paused = $derived(now?.state === 'paused');
+	const frac = $derived(now ? progressFraction(elapsedSec, now.durationSec) : null);
+	const singer = $derived(now?.singer.firstName ?? '');
+
+	// The compact card's Clap keeps the accordion's cooldown rule.
+	const cooldown = useCheerCooldown();
+	let said = $state('');
+	function clap() {
+		if (!cooldown.tap()) return;
+		onreact('clap');
+		said = cooldown.resting ? t.cheer.niceSr : t.cheer.sent(t.cheer.clap);
+	}
+	onDestroy(() => cooldown.stop());
+</script>
+
+<section
+	class="nowcard"
+	class:compact={compact}
+	data-now-card={now ? (mine ? 'mine' : 'playing') : pre ? 'pre' : 'nothing'}
+>
+	{#if pre}
+		<h3>{d.preParty}</h3>
+		<span class="start">
+			<Button variant="secondary" size="tap" onclick={onsetup}
+				><Settings />{toFix ? d.setupFix(toFix) : d.startParty}</Button
+			>
+		</span>
+		<PlaybackRow {...playback} paused={false} mySong={false} />
+	{:else if !now}
+		<h3>{d.nothingOn}</h3>
+		<p class="sub">{upNext ? d.upNext(upNext.names, upNext.many) : d.beFirst}</p>
+		{#if !upNext}
+			<span class="start"><Button size="tap" onclick={onfind}><Search />{t.line.findSong}</Button></span>
+		{/if}
+	{:else}
+		<div class="head">
+			<span class="av" class:duet={now.partner} aria-hidden="true">
+				<SingerBubble person={now.singer} />
+				{#if now.partner}<SingerBubble person={now.partner} />{/if}
+			</span>
+			<div class="tx">
+				<h3>{now.song.title}</h3>
+				<p>{d.byline(names, now.song.artist)}</p>
+			</div>
+			{#if compact}
+				{#if !mine}
+					<span class="cmp-clap"><CheerButton name={singer} resting={cooldown.resting} onclick={clap} /></span>
+					<p class="vh" role="status">{said}</p>
+				{/if}
+				<button type="button" class="more" aria-expanded="false" aria-label={d.cardMoreAria} onclick={onexpand}>
+					<Back aria-hidden="true" />
+				</button>
+			{/if}
+		</div>
+		{#if !compact}
+			{#if mine}
+				<p class="rip" aria-live="polite">
+					{#if cheers?.count}{#key cheers.count}<span class="ring" aria-hidden="true"></span>{/key}{/if}
+					<Clap aria-hidden="true" />
+					<span>{cheers?.count ? t.cheer.ripple(cheers.count, cheers.names) : t.cheer.none}</span>
+				</p>
+			{:else}
+				<ReactionsAccordion
+					bind:open={rxOpen}
+					roomReaction={roomReaction}
+					disabled={false}
+					name={singer}
+					onreact={onreact}
+				/>
+			{/if}
+			{#if frac !== null}
+				<div
+					class="prog"
+					role="progressbar"
+					aria-label={d.progressAria}
+					aria-valuemin={0}
+					aria-valuemax={100}
+					aria-valuenow={Math.round(frac * 100)}
+				>
+					<i style:--p={frac.toFixed(3)}></i>
+				</div>
+				<div class="time">
+					<span>
+						{#if paused}<Pause aria-hidden="true" />{d.pausedAt(formatClock(elapsedSec))}{:else}{formatClock(
+								elapsedSec
+							)}{/if}
+					</span>
+					<span>{formatRemaining(elapsedSec, now.durationSec)}</span>
+				</div>
+			{/if}
+			<PlaybackRow {...playback} paused={paused} mySong={mine} />
+		{/if}
+	{/if}
+</section>
+
+<style>
+	/* Not `.card`: the app's global .card would box it. */
+	.nowcard {
+		display: grid;
+		gap: var(--enc-space-sm);
+		min-width: 0;
+	}
+	h3 {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-title);
+		line-height: var(--enc-font-line-height-snug);
+		overflow-wrap: anywhere;
+	}
+	.sub,
+	.tx p {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.start {
+		justify-self: start;
+	}
+	.start :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	.head {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-width: 0;
+	}
+	.av {
+		display: flex;
+		flex: none;
+	}
+	/* A duet's second avatar overlaps the first, ringed in the card's colour. */
+	.duet :global(.bubble + .bubble) {
+		margin-left: calc(var(--enc-space-md) * -1);
+		box-shadow: 0 0 0 var(--enc-border-tube) var(--enc-color-surface-base);
+	}
+	.tx {
+		flex: 1;
+		min-width: 0;
+	}
+	.compact h3,
+	.compact .tx p {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		overflow-wrap: normal;
+	}
+	.compact h3 {
+		font-size: var(--enc-font-size-phone-label);
+	}
+	/* The compact Clap is a 48 px circle; its word stays for screen readers in the button's name. */
+	.cmp-clap {
+		display: flex;
+		flex: none;
+	}
+	.cmp-clap :global(.rx) {
+		flex: none;
+		width: var(--enc-size-tap);
+		padding: 0;
+		border-radius: 50%;
+	}
+	.cmp-clap :global(.rx span) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.more {
+		appearance: none;
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: var(--enc-size-tap);
+		height: var(--enc-size-tap);
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: transparent;
+		color: var(--enc-color-text-secondary);
+		cursor: pointer;
+	}
+	/* ▾: the prototype's chevron turned down; the rest of the card opens below. */
+	.more :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		transform: rotate(-90deg);
+	}
+	.more:hover,
+	.more:focus-visible {
+		color: var(--enc-color-text-primary);
+		background: var(--enc-color-surface-raised);
+	}
+
+	.rip {
+		position: relative;
+		justify-self: start;
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		margin: 0;
+		padding: var(--enc-space-xs) var(--enc-space-md);
+		border-radius: var(--enc-radius-pill);
+		background: var(--enc-color-surface-sunken);
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.rip :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		flex: none;
+		color: var(--enc-color-accent-cheer);
+	}
+	/* A new cheer rings the ripple once; only the ring's opacity moves (DS-24). */
+	.ring {
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		pointer-events: none;
+		opacity: 0;
+		box-shadow: 0 0 0 var(--enc-border-tube) var(--enc-color-accent-cheer);
+		animation: ring var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	@keyframes ring {
+		30% {
+			opacity: 1;
+		}
+	}
+
+	.prog {
+		height: var(--enc-space-xs);
+		border-radius: var(--enc-radius-pill);
+		background: var(--enc-color-border-subtle);
+		overflow: hidden;
+	}
+	.prog i {
+		display: block;
+		height: 100%;
+		width: 100%;
+		transform-origin: 0 50%;
+		transform: scaleX(var(--p, 0));
+		background: var(--enc-color-accent-add);
+		--enc-glow-color: var(--enc-color-accent-add);
+		box-shadow: var(--enc-glow-sm);
+		transition: transform var(--enc-motion-duration-ui) linear;
+	}
+	.time {
+		display: flex;
+		justify-content: space-between;
+		font-size: var(--enc-font-size-phone-min);
+		color: var(--enc-color-text-secondary);
+		font-variant-numeric: tabular-nums;
+	}
+	.time span {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--enc-space-3xs);
+	}
+	.time :global(svg) {
+		width: var(--enc-size-icon-xs);
+		height: var(--enc-size-icon-xs);
+	}
+	.vh {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+</style>
