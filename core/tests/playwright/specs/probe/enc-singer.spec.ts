@@ -109,7 +109,7 @@ test('DS-06: every colour disc sits beside a visible name, and every bubble carr
 	const bubbles = page.locator(`${C7} [data-state="bubbles"] .bubble`);
 	await expect(bubbles).toHaveCount(4);
 	await expect(bubbles.locator('[aria-hidden="true"]')).toHaveText(['T', 'J', 'P', 'S']);
-	await expect(bubbles.locator('.sr-only')).toHaveText(['Theo', 'Jo', 'Priya', 'Sam']);
+	await expect(bubbles.locator('.vh')).toHaveText(['Theo', 'Jo', 'Priya', 'Sam']);
 });
 
 test('02 C7: you, host, away, blank, large and a truncated long name', async ({ page }) => {

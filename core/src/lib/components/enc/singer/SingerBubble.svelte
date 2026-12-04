@@ -9,7 +9,7 @@
 
 <span class="bubble {size}" class:away={person.away} style="--c: {slotColour(person.slot)}" data-slot={person.slot}>
 	<span aria-hidden="true">{personInitial(person)}</span>
-	<span class="sr-only">{person.name}</span>
+	<span class="vh">{person.name}</span>
 </span>
 
 <style>
@@ -40,13 +40,5 @@
 		background: var(--enc-color-bg);
 		border: var(--enc-border-tube) solid var(--c);
 		color: var(--c);
-	}
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
 	}
 </style>
