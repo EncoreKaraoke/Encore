@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { clashOf, returnFallsToName, someoneElse, viewOf } from '$lib/client/join/name';
+import { clashOf, joinedAs, returnFallsToName, someoneElse, viewOf } from '$lib/client/join/name';
+import { t } from '$lib/copy';
 
 // ENC-JOIN-101 (G-01 §1, §5, §6): the join screen's pure parts.
 
@@ -35,4 +36,12 @@ test('G-03 §5: a refused device or a name taken tonight drops Welcome back to t
 	expect(returnFallsToName('duplicate')).toBe(true);
 	for (const code of ['room_full', 'code_expired', 'room_ended', 'rate_limited', 'internal', undefined])
 		expect(returnFallsToName(code)).toBe(false);
+});
+
+test('"That’s me" on a phone kept as someone else names who you’re in as; the same person says nothing', () => {
+	expect(joinedAs('Sam', 'Priya')).toBe('Sam');
+	expect(joinedAs('priya', 'Priya')).toBeNull();
+	expect(joinedAs('Anne Marie', 'annemarie')).toBeNull();
+	expect(joinedAs(undefined, 'Priya')).toBeNull();
+	expect(t.join.name.joinedAs('Sam')).toBe("You're in as Sam");
 });

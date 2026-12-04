@@ -29,7 +29,7 @@
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Mic from '$lib/components/enc/icons/Mic.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
-	import { clashOf, returnFallsToName, someoneElse } from '$lib/client/join/name';
+	import { clashOf, joinedAs, returnFallsToName, someoneElse } from '$lib/client/join/name';
 
 	let { data } = $props();
 	const preview = $derived(data.preview);
@@ -129,7 +129,11 @@
 			joining = false;
 			return;
 		}
-		const out = (await res.json().catch(() => null)) as { ok?: boolean; code?: string } | null;
+		const out = (await res.json().catch(() => null)) as {
+			ok?: boolean;
+			code?: string;
+			data?: { me?: { name: string } };
+		} | null;
 		if (!out?.ok) {
 			joining = false;
 			const code = out?.code;
@@ -153,6 +157,10 @@
 							: t.state.error.bodyNoPlace;
 			return;
 		}
+		// "That's me" joins as the person this phone is kept as, which the server decides from its cookies alone: when
+		// that's not the name on the plate, say who you're in as. G-03's Start singing has no plate and says nothing.
+		const as = returning && clash ? joinedAs(out.data?.me?.name, clash) : null;
+		if (as) toast.info(t.join.name.joinedAs(as));
 		// In: the socket redials with the new cookie, and home opens once the snapshot has said who you are.
 		connectParty().reconnectNow();
 		const until = Date.now() + 5_000;
