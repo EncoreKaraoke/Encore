@@ -1,0 +1,124 @@
+// TV-32 to TV-35, TV-45 (04 §5): the new TV's one AudioContext and the song clock that lyrics, progress and the
+// visualizer read, never an `<audio>` element's `currentTime`. It keeps playhead-sync's jump rule, audio-latency's hint
+// and delay and wake-lock's lock behind one module. See docs/FRONTEND.md#the-tvs-audio-clock-tvf-004.
+// shortcut: nothing reads it until the new TV's player (T-04); the old TV keeps its own contexts until its switch.
+import { audioLatencyHint, outputDelaySec } from './audio-latency';
+import { seekPlan } from './playhead-sync';
+import { keepScreenAwake } from './wake-lock';
+
+type Ctx = Pick<AudioContext, 'currentTime' | 'baseLatency' | 'outputLatency' | 'state' | 'resume'>;
+
+export interface ClockDeps {
+	newContext: (o: AudioContextOptions) => Ctx;
+	/** Takes the screen wake lock; returns its release, or nothing where there is no Wake Lock API. */
+	awake: () => (() => void) | undefined;
+	setTimeout: (fn: () => void, ms: number) => unknown;
+	clearTimeout: (id: unknown) => void;
+}
+
+/** TV-45: a pause this long lets the screen sleep again. */
+export const PAUSE_RELEASE_MS = 60_000;
+
+const browser: ClockDeps = {
+	newContext: (o) => new AudioContext(o),
+	awake: keepScreenAwake,
+	setTimeout: (fn, ms) => setTimeout(fn, ms),
+	clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>)
+};
+
+/** TV-32: 'playback' always; `?audioLatency=` (#1768) still wins, for a TV that needs another buffer. */
+function hint(): AudioContextLatencyCategory | number {
+	return audioLatencyHint(globalThis.location?.search ?? '', globalThis.navigator?.userAgent ?? '') ?? 'playback';
+}
+
+/** The page's clock: make one for /tv and keep it, so every song shares its context (TV-32). */
+export function createClock(deps: ClockDeps = browser) {
+	let ctx: Ctx | null = null;
+	// The song was at `at` when the context's raw `currentTime` read `since`; the room hears it `delay` later.
+	let at = 0;
+	let since = 0;
+	let playing = false;
+	let release: (() => void) | undefined;
+	let idle: unknown = null;
+	let key = 0;
+
+	/** The one AudioContext: made on the first song (or T-07's tap), resumed after, never remade per song. UI sounds
+	 *  (the T-08 tone, the chime) play through it too (TV-35). */
+	function context(): Ctx {
+		if (!ctx || ctx.state === 'closed') {
+			// A new context's time starts at 0: a song playing on carries its position over, read off the closed one.
+			if (ctx && playing) at = songSec();
+			ctx = deps.newContext({ latencyHint: hint() });
+			since = ctx.currentTime;
+		}
+		if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+		return ctx;
+	}
+
+	/** TV-33: what the room hears now, `currentTime − outputLatency − baseLatency` (a missing one counts as 0). */
+	const heard = (): number => (ctx ? ctx.currentTime - outputDelaySec(ctx) : 0);
+
+	function stopIdle(): void {
+		if (idle !== null) deps.clearTimeout(idle);
+		idle = null;
+	}
+	function wake(on: boolean): void {
+		stopIdle();
+		if (on) release ??= deps.awake();
+		else {
+			release?.();
+			release = undefined;
+		}
+	}
+
+	/** The song's position in seconds, the one clock the screen reads: it holds at `at` until the room hears the
+	 *  start, then stays the output delay behind the context. */
+	function songSec(): number {
+		return playing ? at + Math.max(0, heard() - since) : at;
+	}
+
+	return {
+		context,
+		songSec,
+		get playing() {
+			return playing;
+		},
+		/** A song plays from `fromSec` (its start, a cold mount mid-song), or on from where it paused. The screen stays
+		 *  awake. */
+		play(fromSec: number = at): void {
+			const c = context();
+			at = Math.max(0, fromSec);
+			since = c.currentTime;
+			playing = true;
+			wake(true);
+		},
+		/** Paused: the clock holds; after a minute the screen may sleep (TV-45). */
+		pause(): void {
+			at = songSec();
+			playing = false;
+			stopIdle();
+			idle = deps.setTimeout(() => wake(false), PAUSE_RELEASE_MS);
+		},
+		/** The song is over (ended, skipped, between songs): the lock goes at once. The context stays. */
+		stop(): void {
+			at = 0;
+			playing = false;
+			wake(false);
+		},
+		/** The room's reported position: the clock jumps only on a real jump or a restart to 0 (playhead-sync).
+		 *  Returns whether it moved. */
+		sync(reportedSec: number): boolean {
+			if (!seekPlan(songSec(), reportedSec)) return false;
+			at = reportedSec;
+			since = context().currentTime;
+			return true;
+		},
+		/** TV-34: the screen shows a new key at once; the audio follows when its graph has it (up to 150 ms). */
+		get key() {
+			return key;
+		},
+		setKey(semitones: number): void {
+			key = semitones;
+		}
+	};
+}

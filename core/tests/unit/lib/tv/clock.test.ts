@@ -1,0 +1,134 @@
+// ENC-TVF-004 (04 §5; TV-32, TV-33, TV-34, TV-45): the TV's audio clock against a fake AudioContext, wake lock and
+// timer, so every rule is driven, not read.
+import { expect, test } from 'bun:test';
+import { createClock, PAUSE_RELEASE_MS, type ClockDeps } from '$lib/tv/clock';
+
+function world(latency = { baseLatency: 0.01, outputLatency: 0.04 }) {
+	const made: AudioContextOptions[] = [];
+	const fake = () => ({ currentTime: 0, state: 'running' as AudioContextState, resume: async () => {}, ...latency });
+	// The first context is this one; one made again after a close is a fresh one, its time starting at 0.
+	const ctx = fake();
+	const later: ReturnType<typeof fake>[] = [];
+	let held = 0;
+	let releases = 0;
+	const timers: { fn: () => void; ms: number }[] = [];
+	const deps: ClockDeps = {
+		newContext: (o) => {
+			made.push(o);
+			if (made.length === 1) return ctx;
+			later.push(fake());
+			return later.at(-1)!;
+		},
+		awake: () => {
+			held++;
+			return () => void releases++;
+		},
+		setTimeout: (fn, ms) => timers.push({ fn, ms }) - 1,
+		clearTimeout: (id) => void (timers[id as number] = { fn: () => {}, ms: -1 })
+	};
+	const fire = () => timers.splice(0).forEach((t) => t.ms >= 0 && t.fn());
+	return { clock: createClock(deps), ctx, later, made, fire, lock: () => ({ held, releases }) };
+}
+
+test('TV-32: three songs in a row share one AudioContext, made with playback latency', () => {
+	const { clock, made } = world();
+	for (const _ of [1, 2, 3]) {
+		clock.play(0);
+		clock.stop();
+	}
+	clock.context();
+	expect(made).toEqual([{ latencyHint: 'playback' }]);
+});
+
+test('TV-32: a context someone closed is made again; a suspended one is resumed, not replaced', () => {
+	const { clock, ctx, made } = world();
+	let resumed = 0;
+	ctx.resume = async () => void resumed++;
+	clock.play(0);
+	ctx.state = 'suspended';
+	clock.play(0);
+	expect([made.length, resumed]).toEqual([1, 1]);
+	ctx.state = 'closed';
+	clock.play(0);
+	expect(made).toHaveLength(2);
+});
+
+test('TV-33: the clock is the heard time, less output and base latency, from where the song started', () => {
+	const { clock, ctx } = world({ baseLatency: 0.01, outputLatency: 0.04 });
+	ctx.currentTime = 10;
+	clock.play(30);
+	expect(clock.songSec()).toBe(30);
+	// Not heard yet: the first 50 ms are still on their way to the speakers, so the clock holds.
+	ctx.currentTime = 10.03;
+	expect(clock.songSec()).toBe(30);
+	// 2.5 s on, the room has heard 2.45 s of it.
+	ctx.currentTime = 12.5;
+	expect(clock.songSec()).toBeCloseTo(32.45, 6);
+	// With no outputLatency (Safari) the base latency alone comes off.
+	const safari = world({ baseLatency: 0.02, outputLatency: undefined as unknown as number });
+	safari.ctx.currentTime = 1;
+	safari.clock.play(0);
+	safari.ctx.currentTime = 3;
+	expect(safari.clock.songSec()).toBeCloseTo(1.98, 6);
+});
+
+test('TV-32: a context closed mid-song and made again carries the song on from where it was', () => {
+	const { clock, ctx, later, made } = world({ baseLatency: 0.01, outputLatency: 0.04 });
+	ctx.currentTime = 100;
+	clock.play(10);
+	ctx.currentTime = 130;
+	ctx.state = 'closed';
+	// A UI sound asks for the context (TV-35): a new one, whose time starts at 0. The song was heard to 39.95.
+	clock.context();
+	expect(made).toHaveLength(2);
+	expect(clock.songSec()).toBeCloseTo(39.95, 6);
+	// It goes on from there on the new context's time, the output delay behind it again.
+	later[0]!.currentTime = 5;
+	expect(clock.songSec()).toBeCloseTo(39.95 + 5 - 0.05, 6);
+});
+
+test('a pause holds the clock; play() goes on from there; sync() jumps only on a real jump or a restart to 0', () => {
+	const { clock, ctx } = world();
+	ctx.currentTime = 0;
+	clock.play(0);
+	ctx.currentTime = 20;
+	clock.pause();
+	const held = clock.songSec();
+	ctx.currentTime = 50;
+	expect(clock.songSec()).toBe(held);
+	expect(held).toBeCloseTo(19.95, 6);
+	clock.play();
+	ctx.currentTime = 52;
+	expect(clock.songSec()).toBeCloseTo(held + 2 - 0.05, 6);
+	// Telemetry close to the clock is not a jump; 1.5 s off is.
+	expect(clock.sync(clock.songSec() + 0.5)).toBe(false);
+	expect(clock.sync(90)).toBe(true);
+	expect(clock.songSec()).toBe(90);
+	expect(clock.sync(0)).toBe(true);
+	expect(clock.songSec()).toBe(0);
+});
+
+test('TV-45: the screen stays awake while a song plays, sleeps a minute into a pause, and at once when it ends', () => {
+	const { clock, fire, lock } = world();
+	clock.play(0);
+	clock.play(5);
+	expect(lock()).toEqual({ held: 1, releases: 0 });
+	clock.pause();
+	clock.play();
+	// Back within the minute: the release never ran, and no second lock was taken.
+	fire();
+	expect(lock()).toEqual({ held: 1, releases: 0 });
+	clock.pause();
+	fire();
+	expect(lock()).toEqual({ held: 1, releases: 1 });
+	clock.play();
+	clock.stop();
+	expect(lock()).toEqual({ held: 2, releases: 2 });
+	expect(PAUSE_RELEASE_MS).toBe(60_000);
+});
+
+test('TV-34: a new key shows at once, before any audio follows', () => {
+	const { clock } = world();
+	clock.setKey(-2);
+	expect(clock.key).toBe(-2);
+});
