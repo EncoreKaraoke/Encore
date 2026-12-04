@@ -696,7 +696,9 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   phones already joined stay joined. Identity is derived from the cookie's token, never from anything the
   client asserts about who it is.
 - **A phone learns its room id from the `/api/join` RESPONSE BODY**, never from a cookie.
-- **A TV carries no singer, and its one cookie names a screen, not a room.** It binds its room from the
+- **A TV carries no singer, and its one cookie names a screen, not a room.** A `/tv` in a browser that also
+  joined as a guest still has no viewer: the upgrade drops the session's singer for `role=tv`, so the TV's
+  snapshot, deltas and old-UI events are the room's, and it never counts that guest as here (#2320). It binds its room from the
   join CODE on the WS URL — the same code the QR encodes — resolved through the rooms table, and falls back
   to the active room for an absent or unknown code. That fallback is a deliberate spectator-safe default,
   not "go dark"; mutations stay gated by the per-command checks however a socket resolved its room.

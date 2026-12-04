@@ -1,6 +1,7 @@
 // The dev fixture door (D-32, TVS-40): POST /api/dev/fixture and the ?at= / ?state= loader.
-import { afterEach, describe, expect, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { afterAll, afterEach, describe, expect, test } from 'bun:test';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import type { RequestEvent } from '@sveltejs/kit';
@@ -45,6 +46,17 @@ function event(path: string, opts: { method?: string; body?: unknown; from?: str
 		platform: opts.sent ? { server } : undefined
 	} as unknown as RequestEvent;
 }
+
+// The door's POST reads the room through getApp(), which opens DATA_DIR: a temp one, never the checkout's ./data, so
+// a database an older schema left there cannot fail this test (#2320).
+const dataDirBefore = process.env.DATA_DIR;
+const dataDir = mkdtempSync(join(tmpdir(), 'enc-door-'));
+process.env.DATA_DIR = dataDir;
+afterAll(() => {
+	if (dataDirBefore === undefined) delete process.env.DATA_DIR;
+	else process.env.DATA_DIR = dataDirBefore;
+	rmSync(dataDir, { recursive: true, force: true });
+});
 
 const env = process.env.ENCORE_FIXTURES;
 afterEach(() => {

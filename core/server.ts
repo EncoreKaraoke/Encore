@@ -133,9 +133,12 @@ const server = Bun.serve<SocketData>({
 			const show = role === 'tv' ? parseTvShow(url.searchParams.get('show')) : null;
 			// The same address the /tv page's QR uses, from this same browser's request (03 D-21).
 			const join = role === 'tv' ? joinOrigin(req, url) : undefined;
+			// A TV has no viewer (#2320): a /tv opened in a browser that also joined as a guest must not get that guest's
+			// unredacted view in its deltas or old-UI events, nor count them as here.
+			const singerId = role === 'tv' ? undefined : me?.id;
 			const data = {
 				role,
-				singerId: me?.id,
+				singerId,
 				sessionToken,
 				roomId,
 				tvId,
