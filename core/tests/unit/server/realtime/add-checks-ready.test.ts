@@ -101,15 +101,17 @@ function room(songs: Media[], entries: QueueEntry[] = []) {
 }
 const turns = (state: AuthoritativeState) => state.entries.map((e) => e.mediaId);
 const stemsJob = (app: EncoreApp, id: string) => app.jobs.findLive(id, 'stems');
-/** Lets the store check and the process it may start settle. */
+/** Lets the store check and the process it may start settle. Only for asserting that nothing happens. */
 const settle = () => new Promise((r) => setTimeout(r, 50));
-/** Polls `cond` on every turn of the event loop, failing by name after 2 s. */
-async function waitFor(cond: () => boolean) {
-	for (const deadline = Date.now() + 2_000; !cond();) {
-		if (Date.now() > deadline) throw new Error('waitFor: condition never held');
+/** Polls `cond` on every turn of the event loop, failing by name after 4 s (under the 5 s test timeout). */
+async function waitFor(cond: () => boolean | Promise<boolean>, what = 'condition') {
+	for (const deadline = Date.now() + 4_000; !(await cond());) {
+		if (Date.now() > deadline) throw new Error(`waitFor: ${what} never held`);
 		await new Promise((r) => setImmediate(r));
 	}
 }
+/** The store check, the remake and the sidecar clear are one async chain (prepareTurn): wait for its last write. */
+const sidecarCleared = async (id: string) => (await readSidecar(id))?.artifacts.instrumental === null;
 
 test('the repro: an evicted song added from a stale Library is made, not booked dead', async () => {
 	const m = song('caroline');
@@ -120,8 +122,10 @@ test('the repro: an evicted song added from a stale Library is made, not booked 
 	expect(m.stemStatus).toBe('queued');
 	// Pulled to the turn's place, not left behind every guest's pick.
 	expect(stemsJob(r.app, 'caroline')?.priority).not.toBe(NO_QUEUE_PRIORITY);
-	await settle();
-	expect(r.events.some((e) => e.type === 'media:status' && e.mediaId === 'caroline')).toBe(true);
+	await waitFor(
+		() => r.events.some((e) => e.type === 'media:status' && e.mediaId === 'caroline'),
+		'the media:status frame'
+	);
 	expect(r.dispatched()).toBeGreaterThan(0);
 });
 
@@ -131,7 +135,7 @@ test('a song still marked ready whose stems are gone from the store is booked, t
 	const r = room([m]);
 	r.add('caroline');
 	expect(turns(r.state)).toEqual(['caroline']);
-	await settle();
+	await waitFor(() => sidecarCleared('caroline'), 'the sidecar clear');
 	expect(m.stemStatus).toBe('queued');
 	expect(stemsJob(r.app, 'caroline')?.status).toBe('queued');
 	expect((await readSidecar('caroline'))!.artifacts.instrumental).toBeNull();
@@ -232,7 +236,8 @@ test('at the cap, a still-ready song whose stems were deleted by hand becomes an
 	r.add('a');
 	r.add('b');
 	r.add('caroline');
-	await settle();
+	// forgetMissing's last step: the `canceled` word after the sidecar clear.
+	await waitFor(() => r.events.some((e) => e.type === 'media:status' && e.status === 'canceled'), 'the canceled word');
 	// Booked (it read as ready), and the refused remake leaves no job behind it.
 	expect(turns(r.state)).toEqual(['a', 'b', 'caroline']);
 	expect(stemsJob(r.app, 'caroline')).toBeNull();
@@ -260,7 +265,8 @@ test('a second singer under the cap adds the same song at once: their job runs, 
 	const { r, m, words } = await capRace();
 	prepareTurn(r.app, 'caroline', 'theo');
 	prepareTurn(r.app, 'caroline', 'ana');
-	await settle();
+	await waitFor(() => stemsJob(r.app, 'caroline')?.status === 'queued' && m.stemStatus === 'queued', "ana's job");
+	await settle(); // then nothing may reset it
 	expect(stemsJob(r.app, 'caroline')?.status).toBe('queued');
 	expect(m.stemStatus).toBe('queued');
 	expect(words().at(-1)).not.toBe('canceled');
@@ -272,7 +278,8 @@ test('a job filed while the reset clears the files keeps the last word (#1345)',
 	// The reset has forgotten the song and is clearing its sidecar: ana's add lands in that window.
 	await waitFor(() => m.stemStatus === 'none');
 	prepareTurn(r.app, 'caroline', 'ana');
-	await settle();
+	await waitFor(() => words().at(-1) === 'separating', 'the separating word');
+	await settle(); // then the reset may not have the last word
 	expect(stemsJob(r.app, 'caroline')?.status).toBe('queued');
 	expect(m.stemStatus).toBe('queued');
 	expect(words().at(-1)).toBe('separating');

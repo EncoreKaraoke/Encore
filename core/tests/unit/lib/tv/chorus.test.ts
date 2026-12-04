@@ -170,7 +170,12 @@ test('instrumental marks break a run, so two of them never make a chorus', () =>
 test('under 1 ms on a 120-line document', () => {
 	const song = lines(...Array.from({ length: 120 }, (_, i) => (i % 20 < 6 ? `chorus ${i % 20}` : `verse ${i}`)));
 	chorusLines(song); // warm
-	const t0 = performance.now();
-	for (let k = 0; k < 20; k++) chorusLines(song);
-	expect((performance.now() - t0) / 20).toBeLessThan(1);
+	// The fastest of 20: a slower algorithm slows every run, while a busy machine only slows the runs it pre-empts (#2237).
+	let best = Infinity;
+	for (let k = 0; k < 20; k++) {
+		const t0 = performance.now();
+		chorusLines(song);
+		best = Math.min(best, performance.now() - t0);
+	}
+	expect(best).toBeLessThan(1);
 });
