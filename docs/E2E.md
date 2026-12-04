@@ -373,6 +373,39 @@ requests don't run it.
 The 107 screens are `tests/parity/screens.json`, generated from the pinned handoff's `docs/screens.md` with
 `--screens <EncoreUI-Assets checkout>`.
 
+## The TV harness
+
+Two projects prove the TV's numbers on a desktop Chromium at 960 × 540, DPR 2, by script (ENC-TVP-001). No TV
+hardware is involved.
+
+- **`tv`** (`specs/tv/`): fit, budget and paint guards, with reduced motion.
+- **`tv-perf`** (`specs/tv-perf/*.perf.ts`, one worker): throttled traces. Every spec loops over `TV_RATES` (6× and
+  4× CPU), and both must pass; a unit test checks every spec does.
+
+The helpers are in `world/tv.ts`. Each returns its failures as readable lines, and each is proved against a fixture
+page that passes it and one that fails it (`world/tv-fixture-page.ts`).
+
+- **`tvQuality`** fails on `quality(page)`'s errors and clipped text, plus overflow, text outside the 48/27 px safe
+  frame, text overlapping more than 8 px, and type under 20 px (24 px for `data-tv-text="body"`).
+- **`tvBudget`** fails on DOM over 800 or the screen's row; more than 4 promoted layers (CDP `LayerTree`, sampled at
+  each tree change) or the row; more running animations than the row; and any animation of a property other than
+  transform and opacity.
+- **`tvPerf`** fails on long tasks over 50 ms, frame gaps over 50 ms, a median under 60 fps or p5 under 55, and
+  Layout or style recalc inside `requestAnimationFrame`. On failure it attaches `trace.json` and `frames.json`.
+- **`tvDamage`** fails on a paint outside the `[data-damage-exempt]` boxes between `ly:line` marks, an exempt box over
+  its rate cap, and Layout or style recalc more than a frame from a line change. It attaches `damage.json` (px² per
+  frame, by layer). The 300 ms at each end of the trace is left out, because starting and stopping the trace restyle
+  the page.
+- **`paintGuards`** fails on TV-75 (a text stroke together with a text shadow) and TV-76 (a transition of `all`, or
+  of anything but transform and opacity).
+
+The screens themselves are listed in `world/tv-screens.ts`. Each T- screen task adds its states and its §12.1a row
+there, and the screen specs run every state over `tvRuns(screen)`: host × font scale, plus every crowd moment for a
+state that names none. CI runs both projects in `core-fuzz`, on the `ENCORE_FIXTURES=1` build.
+
+On a busy shared host the timing helpers can catch someone else's load. If a long task shows up on the idle fixture,
+check `uptime` before reading it as a regression.
+
 ## Fuzzing the room
 
 `specs/flow/fuzz.spec.ts` is a seeded-PRNG loop, not a scenario: it re-evaluates six invariants after

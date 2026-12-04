@@ -291,6 +291,8 @@ jobs:
       - run: bun x playwright test --project=flow tests/playwright/specs/flow/fuzz.spec.ts
       # The behaviour suites: guest phone, host phone and TV on fixture moments (world/flow-room.ts).
       - run: bun x playwright test --project=flow tests/playwright/specs/flow/harness.spec.ts
+      # The TV harness (ENC-TVP-001): its helpers on their fixture pages, and each T- screen over the matrix (TVS-35).
+      - run: bun x playwright test --project=tv --project=tv-perf
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

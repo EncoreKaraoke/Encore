@@ -8,6 +8,7 @@
 //   shot   produces artifacts. CANNOT fail a build, so it is excluded from every gate.
 import { defineConfig, devices } from '@playwright/test';
 import { resolveChromium, BASE_LAUNCH_ARGS } from './tests/playwright/world/chromium';
+import { TV_DPR, TV_VIEWPORT } from './tests/playwright/world/tv';
 
 // The parity prototypes' port: picked once in the runner, inherited by its workers. Random, not fixed, so two
 // runs on one host don't collide; 20000-29999 stays below the kernel's ephemeral range (32768+).
@@ -83,6 +84,23 @@ export default defineConfig({
 			// unreadable in that pipeline. Retries would also silently overwrite a frame under review.
 			use: { deviceScaleFactor: 1 },
 			retries: 0
+		},
+		{
+			// The TV's screens and their fit, budget and paint guards (ENC-TVP-001, SHARED TVS-35): the set's viewport at
+			// DPR 2, reduced motion for fit runs. A screen spec runs its states over `tvMatrix()` (world/tv.ts).
+			name: 'tv',
+			testDir: './tests/playwright/specs/tv',
+			use: { viewport: TV_VIEWPORT, deviceScaleFactor: TV_DPR, contextOptions: { reducedMotion: 'reduce' } }
+		},
+		{
+			// The TV's throttled traces (TVS-38, TVS-38a), each at both rates (TVS-35a). One worker: they time things.
+			name: 'tv-perf',
+			testDir: './tests/playwright/specs/tv-perf',
+			testMatch: /.*\.perf\.ts/,
+			use: { viewport: TV_VIEWPORT, deviceScaleFactor: TV_DPR },
+			workers: 1,
+			retries: 0,
+			timeout: 300_000
 		},
 		{
 			// Prototype-vs-app parity (QA-01..07). Visual mode needs DPR 1 and no mid-animation frames (QA-04).

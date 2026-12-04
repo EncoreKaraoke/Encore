@@ -34,6 +34,8 @@ const config: KnipConfig = {
 		// by the specs, so the graph covers it from here. `playwright.config.ts` is auto-detected by knip's
 		// Playwright plugin, like the configs above.
 		'tests/playwright/**/*.spec.ts',
+		// The tv-perf project's traces (ENC-TVP-001) match `*.perf.ts`.
+		'tests/playwright/specs/tv-perf/**/*.perf.ts',
 		'tests/parity/**/*.spec.ts',
 		'tests/component/**/*.spec.ts'
 	],
