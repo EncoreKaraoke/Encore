@@ -1,0 +1,50 @@
+/* The six skeleton shapes (02 C16, C-SKE-01), as utilities so no component carries a raw size (DS-01). The shimmer
+   is a pseudo-element's transform; it stops under reduced motion (motion.css), and a hidden page paints nothing. */
+@utility sk {
+	display: block;
+	position: relative;
+	overflow: hidden;
+	border-radius: var(--enc-radius-sm);
+	background: var(--enc-color-surface-raised);
+	&::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(90deg, transparent, var(--enc-color-surface-shimmer), transparent);
+		transform: translateX(-100%);
+		animation: enc-shimmer var(--enc-motion-duration-shimmer) var(--enc-motion-easing-hum) infinite;
+	}
+}
+@keyframes enc-shimmer {
+	to {
+		transform: translateX(100%);
+	}
+}
+@utility sk-h {
+	width: 45%;
+	height: var(--enc-font-size-phone-title);
+}
+@utility sk-art {
+	width: 100%;
+	aspect-ratio: 1;
+	border-radius: var(--enc-radius-row);
+}
+@utility sk-t {
+	width: 85%;
+	height: var(--enc-font-size-phone-label);
+	margin-top: var(--enc-space-2xs);
+}
+@utility sk-s {
+	width: 60%;
+	height: var(--enc-font-size-phone-min);
+	margin-top: var(--enc-space-3xs);
+}
+@utility sk-row {
+	width: var(--enc-size-art-row);
+	height: var(--enc-size-art-row);
+	flex: none;
+}
+@utility sk-tile {
+	height: calc(var(--enc-size-row) * 1.45);
+	border-radius: var(--enc-radius-md);
+}

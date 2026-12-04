@@ -3,6 +3,7 @@
 // which builds it from the gallery's own import.meta.glob (DS-25), so a new section file is tested with no edit here.
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { t } from '$lib/copy';
 import { startGallery, type Gallery } from '../playwright/world/gallery';
 import { quality, watchQuality, formatFailures, type QualityOptions } from '../parity/quality';
 import {
@@ -17,8 +18,9 @@ import {
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SURFACE: Record<FrameName, QualityOptions['surface']> = { phone: 'phone', wide: 'wide', tv: 'tv' };
-// The box's own address is data, not copy: C14 shows it beside the QR (02 C14, C-09).
-const ENCORE_ALLOWED = ['encore.local'];
+// The box's own address is data, not copy: C14 shows it beside the QR (02 C14, C-09). The two guest strings allowed
+// to name the app come from the catalogue (R8, OD-20).
+const ENCORE_ALLOWED = ['encore.local', t.state.error.body, t.join.finding.slowBody];
 
 // In order, in one worker: parallel workers would each boot a `vite dev` racing on the shared .svelte-kit output.
 test.describe.configure({ mode: 'default' });

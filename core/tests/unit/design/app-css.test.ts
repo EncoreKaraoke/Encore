@@ -71,7 +71,8 @@ function oldScreenView(text: string): string {
 	for (const line of noFaces.split('\n')) {
 		const opens = line.trimEnd().endsWith('{');
 		if (skip) skip += opens ? 1 : line.trim() === '}' ? -1 : 0;
-		else if (opens && newScreenOnly(line)) skip = 1;
+		// An `enc-` keyframes name is the new design's own: no old rule can name it.
+		else if (opens && (newScreenOnly(line) || /^\s*@keyframes enc-/.test(line))) skip = 1;
 		else if (!/^\s*--enc-[\w-]+:/.test(line)) out.push(line);
 	}
 	// base.css's `:root { color-scheme: dark }` repeats what the old :root already says, so it is no change.
