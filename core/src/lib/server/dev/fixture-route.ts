@@ -6,7 +6,8 @@ import { json, type RequestEvent } from '@sveltejs/kit';
 import type { ApiError, ApiOk, ErrorCode } from '$lib/contract';
 import { broadcastTopicFor } from '$lib/server/realtime/room-scope';
 import { getApp } from '$lib/server/app';
-import { buildFixture, parseFixtureRequest, reactionBursts, type FixtureRoom } from './fixtures';
+import { buildFixture, fixtureMeHasTurn, parseFixtureRequest, reactionBursts, type FixtureRoom } from './fixtures';
+import { markFixtureTurn } from '$lib/server/fixture-turn';
 import { isOverrideKey } from './fixture-registry';
 import { markFixtureEnded, markFixtureFault, markFixtureHold, markFixtureWaking } from '$lib/server/fixture-fault';
 import { markFixtureRemoved } from '$lib/server/fixture-removed';
@@ -90,6 +91,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	const room = buildFixture(parsed.value, Date.now());
 	if (!endpoint && room.removed) markFixtureRemoved(event.locals, room.removed);
 	if (!endpoint && room.ended) markFixtureEnded(event.locals, room.ended);
+	if (!endpoint && fixtureMeHasTurn(room.snapshot)) markFixtureTurn(event.locals);
 	load(room, (event.platform as { server?: Publisher } | undefined)?.server);
 	// The new TV's page paints this room first (#2587).
 	if (!endpoint) markFixtureTv(event.locals, tvFrame(room));

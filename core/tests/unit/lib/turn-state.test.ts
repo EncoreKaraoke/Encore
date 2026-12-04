@@ -1,0 +1,94 @@
+// G-24 §1.2 and §7.2: which `/turn` screen shows, row by row, and You're up's countdown.
+import { expect, test } from 'bun:test';
+import { guideName, resolveTurnScreen, type TurnInput } from '$lib/client/turn/turnState';
+
+test('§3.1: the guide word: none or 0 is off, part way is low, all the way is full', () => {
+	expect([null, 0, 0.35, 0.99, 1].map(guideName)).toEqual(['off', 'off', 'low', 'low', 'full']);
+});
+import { AFTER_RECONNECT, TurnCountdown, countdownFor } from '$lib/client/turn/countdown';
+
+const here = { here: true, away: false };
+const base = (over: Partial<TurnInput> = {}): TurnInput => ({
+	me: 'sam',
+	now: null,
+	turns: new Map(),
+	lineOrder: [],
+	people: new Map([
+		['sam', here],
+		['priya', here]
+	]),
+	nextUp: null,
+	myTurns: [],
+	afterSong: false,
+	...over
+});
+const onStage = (
+	state: 'intro' | 'playing' | 'paused' | 'instrumental' | 'failed',
+	partner?: string,
+	singer = 'sam'
+) => ({
+	turnId: 't1',
+	singer: { singerId: singer },
+	partner: partner ? { singerId: partner } : null,
+	state
+});
+
+test('rows 1-4: your song on stage is Song didn’t play, You’re up (or partner not ready), or Singing', () => {
+	expect(resolveTurnScreen(base({ now: onStage('failed') }))).toBe('failed');
+	expect(
+		resolveTurnScreen(base({ now: onStage('intro'), turns: new Map([['t1', { status: 'picking', mine: true }]]) }))
+	).toBe('failed');
+	expect(resolveTurnScreen(base({ now: onStage('intro') }))).toBe('up');
+	expect(resolveTurnScreen(base({ now: onStage('intro', 'priya') }))).toBe('up');
+	const away = new Map([
+		['sam', here],
+		['priya', { here: true, away: true }]
+	]);
+	expect(resolveTurnScreen(base({ now: onStage('intro', 'priya'), people: away }))).toBe('partner');
+	// As the joined partner: the other singer is Sam.
+	const samGone = new Map([['priya', here]]);
+	expect(resolveTurnScreen(base({ me: 'priya', now: onStage('intro', 'priya'), people: samGone }))).toBe('partner');
+	for (const s of ['playing', 'paused', 'instrumental'] as const)
+		expect(resolveTurnScreen(base({ now: onStage(s) }))).toBe('singing');
+});
+
+test('rows 5-9: someone else on stage leaves after-song, a yielded turn, On deck, Waiting, else none', () => {
+	const theo = onStage('playing', undefined, 'theo');
+	expect(resolveTurnScreen(base({ now: theo, afterSong: true }))).toBe('after');
+	const mine = new Map([['t2', { status: 'picking' as const, mine: true }]]);
+	expect(resolveTurnScreen(base({ now: theo, turns: mine, lineOrder: ['t2'] }))).toBe('failed-off');
+	const queued = new Map([['t2', { status: 'queued' as const, mine: true }]]);
+	expect(resolveTurnScreen(base({ now: theo, turns: queued, lineOrder: ['t2'], nextUp: { turnId: 't2' } }))).toBe(
+		'deck'
+	);
+	expect(resolveTurnScreen(base({ now: theo, turns: queued, lineOrder: ['t2'], myTurns: ['t2'] }))).toBe('waiting');
+	expect(resolveTurnScreen(base({ now: theo }))).toBe('none');
+	expect(resolveTurnScreen(base({ me: undefined, now: onStage('intro') }))).toBe('none');
+});
+
+test('§7.2: the count ticks to 0 and asks once; it holds offline and comes back at 3; a partner hold stops it', () => {
+	const c = new TurnCountdown(5);
+	const on = { offline: false, other: false };
+	expect(c.step(on)).toBe(false);
+	expect(c.left).toBe(4);
+	expect(c.step({ offline: true, other: false })).toBe(false);
+	expect(c.step({ offline: true, other: false })).toBe(false);
+	expect(c.left).toBe(4);
+	expect(c.step(on)).toBe(false);
+	expect(c.left).toBe(AFTER_RECONNECT);
+	expect(c.step({ offline: false, other: true })).toBe(false);
+	expect(c.left).toBe(3);
+	expect(c.step(on)).toBe(false);
+	expect(c.step(on)).toBe(false);
+	expect(c.step(on)).toBe(true);
+	expect(c.left).toBe(0);
+	expect(c.step(on)).toBe(false);
+});
+
+test('§7.2: one count per turn, kept across visits; a room with 0 starts nothing by itself', () => {
+	const a = countdownFor('turn-a', 5)!;
+	a.step({ offline: false, other: false });
+	expect(countdownFor('turn-a', 5)).toBe(a);
+	expect(countdownFor('turn-a', 5)!.left).toBe(4);
+	expect(countdownFor('turn-b', 0)).toBeNull();
+});

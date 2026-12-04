@@ -9,6 +9,7 @@ import { endedViewOf } from './nights/ended-view';
 import { fixtureEnded } from './fixture-fault';
 import { requirePreviewUi } from './preview-ui';
 import { isRoomRoute } from '../room-routes';
+import { fixtureHasTurn } from './fixture-turn';
 
 export interface RouteFacts {
 	joined: boolean;
@@ -59,8 +60,10 @@ export function routeFacts(cookies: Pick<Cookies, 'get'>, path = '', locals?: ob
 	settleNightEnd(app);
 	return {
 		joined: !!me,
+		// D-32: a fixture room's turn for this phone keeps `/turn` open too (fixture-turn.ts).
 		hasTurn:
-			!!me && app.state.entries.some((e) => e.singerId === me && (e.status === 'queued' || e.status === 'playing')),
+			fixtureHasTurn(locals) ||
+			(!!me && app.state.entries.some((e) => e.singerId === me && (e.status === 'queued' || e.status === 'playing'))),
 		// Inside End the night's Undo (D-23); after the close the room goes on with a new code, but `/ended` still
 		// shows a night you were in (D-39's cold /ended), or a fixture's ended room.
 		ended:

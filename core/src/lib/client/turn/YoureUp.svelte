@@ -1,0 +1,343 @@
+<!-- G-24 §3.1–3.2 You're up: the singer's moment. The bloom, your chip (and a joined partner's), "You're up, Sam!",
+  the song, what's set (key and guide), and one Start that also goes by itself after the room's count. A duet whose
+  other phone hasn't answered asks first: Sing it solo, or Move us later, and nothing starts by itself. The ignition
+  (bloom, chip, sign, Start) runs once per turn per phone, never on Back, Forward or a reload, and not with reduced
+  motion. -->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { t } from '$lib/copy';
+	import type { PersonView, SongView } from '$lib/party/types';
+	import { IGNITION_CHIP_MS, IGNITION_SIGN_MS, motion } from '$lib/design/motion';
+	import { Button } from '$lib/components/ui/button';
+	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
+	import SongArt from '$lib/components/enc/song-card/SongArt.svelte';
+	import Mic from '$lib/components/enc/icons/Mic.svelte';
+	import Clock from '$lib/components/enc/icons/Clock.svelte';
+	import { guideName } from './turnState';
+
+	interface Props {
+		turnId: string;
+		singer: PersonView;
+		partner: PersonView | null;
+		song: SongView;
+		keyShift: number;
+		guideLevel: number | null;
+		/** The duet's other phone hasn't answered (§3.2). */
+		partnerMissing: boolean;
+		/** What the count shows, or null when the room starts nothing by itself. */
+		left: number | null;
+		offline: boolean;
+		starting: boolean;
+		onstart: () => void;
+		onsolo: () => void;
+		onlater: () => void;
+	}
+	let {
+		turnId,
+		singer,
+		partner,
+		song,
+		keyShift,
+		guideLevel,
+		partnerMissing,
+		left,
+		offline,
+		starting,
+		onstart,
+		onsolo,
+		onlater
+	}: Props = $props();
+
+	// The duet's other singer, from where this phone stands: the one the headline and the plate name.
+	const mate = $derived(partner);
+	const title = $derived(
+		mate ? t.turn.up.titleDuet(singer.firstName, mate.firstName) : t.turn.up.title(singer.firstName)
+	);
+	const keyName = $derived(t.turn.key.name[Math.max(0, Math.min(8, keyShift + 4))] ?? '');
+	const setNow = $derived(
+		t.turn.up.setNow(t.turn.key.value(keyShift), keyName, t.turn.guide[guideName(guideLevel)].toLowerCase())
+	);
+	const count = $derived(left === null ? null : t.turn.up.countdown(left));
+
+	let heading = $state<HTMLElement | null>(null);
+	// §9: the ignition once per turn per phone (sessionStorage), and never under reduced motion.
+	let ignite = $state(false);
+	onMount(() => {
+		const key = `enc-ignited:${turnId}`;
+		if (!partnerMissing && !motion.reduced && !sessionStorage.getItem(key)) ignite = true;
+		sessionStorage.setItem(key, '1');
+		heading?.focus({ preventScroll: true });
+	});
+</script>
+
+<main
+	data-ui="enc"
+	data-region="turn"
+	data-turn-screen={partnerMissing ? 'partner' : 'up'}
+	data-screen="G-24"
+	aria-label={t.turn.up.label}
+	class="up"
+>
+	<div
+		class="ignition"
+		data-motion-exception="youre-up"
+		class:ignite={ignite}
+		style:--chip-delay={`${IGNITION_CHIP_MS}ms`}
+		style:--sign-delay={`${IGNITION_SIGN_MS}ms`}
+	>
+		{#if !partnerMissing}<div class="bloom" data-region="turn-bloom" aria-hidden="true"></div>{/if}
+		<div class="bd">
+			<div class="hero" data-region="turn-hero">
+				<div class="chips">
+					<SingerChip person={singer} size="lg" />
+					{#if partner}<SingerChip person={partner} size="lg" />{/if}
+				</div>
+				<h1 class="sign" tabindex="-1" bind:this={heading}>{title}</h1>
+			</div>
+
+			<div class="song" data-region="turn-song">
+				<SongArt song={song} />
+				<div class="words">
+					<p class="title">{song.title}</p>
+					<p class="artist">
+						{song.artist}{#if mate}{t.turn.up.withMate(mate.firstName)}{/if}
+					</p>
+				</div>
+			</div>
+
+			{#if partnerMissing && mate}
+				<div class="plate" data-region="turn-partner" role="status">
+					<Clock aria-hidden="true" />
+					<p><b>{t.turn.up.partnerTitle(mate.firstName)}</b> {t.turn.up.partnerBody}</p>
+				</div>
+			{:else}
+				<p class="setnow" data-region="turn-setnow">{setNow}</p>
+			{/if}
+
+			<div class="go" data-region="turn-actions">
+				{#if partnerMissing}
+					<Button
+						variant="primary"
+						size="action"
+						block
+						disabled={offline}
+						disabledReason={offline ? t.turn.up.offlineReason : undefined}
+						onclick={onsolo}>{t.turn.singSolo}</Button
+					>
+					<Button
+						variant="quiet"
+						size="action"
+						block
+						disabled={offline}
+						disabledReason={offline ? t.turn.up.offlineReason : undefined}
+						onclick={onlater}>{t.turn.up.moveLater}</Button
+					>
+				{:else}
+					<Button
+						class="start"
+						variant="primary"
+						size="tall"
+						block
+						loading={starting}
+						loadingLabel={t.turn.up.start}
+						disabled={offline || starting}
+						disabledReason={offline ? t.turn.up.offlineReason : undefined}
+						onclick={onstart}><Mic aria-hidden="true" />{offline ? t.turn.up.waitingConn : t.turn.up.start}</Button
+					>
+					{#if count && !offline}
+						<p class="reason" aria-live="polite">{count[0]}<b>{count[1]}</b>{count[2]}</p>
+					{/if}
+				{/if}
+			</div>
+		</div>
+	</div>
+</main>
+
+<style>
+	.up {
+		box-sizing: border-box;
+		min-height: 100dvh;
+		display: flex;
+		width: 100%;
+	}
+	.ignition {
+		position: relative;
+		display: flex;
+		width: 100%;
+	}
+	/* §3.1 row 0: the bloom behind everything. */
+	.bloom {
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		pointer-events: none;
+		background: radial-gradient(circle at 50% 22%, var(--enc-color-accent-bloom), transparent 60%);
+	}
+	.bd {
+		position: relative;
+		z-index: 1;
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-lg);
+		width: 100%;
+		padding: var(--enc-space-base) var(--enc-space-base) 0;
+	}
+	@media (min-width: 37.5em) {
+		.bd {
+			max-width: calc(var(--enc-size-phone) * 1.3);
+			margin-inline: auto;
+		}
+	}
+	.hero {
+		display: grid;
+		gap: var(--enc-space-md);
+		justify-items: start;
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--enc-space-xs);
+	}
+	.sign {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-black);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-sign);
+		line-height: var(--enc-font-line-height-tight);
+		letter-spacing: var(--enc-font-tracking-display);
+		overflow-wrap: anywhere;
+		--enc-glow-color: var(--enc-color-accent-primary);
+		text-shadow: var(--enc-glow-sm);
+		outline: none;
+	}
+	/* §3.1: 320 wide or 130 % text, the sign steps down one size. */
+	@media (max-width: 22.5em) {
+		.sign {
+			font-size: var(--enc-font-size-phone-heading);
+		}
+	}
+	:global(html[data-text='130']) .sign {
+		font-size: var(--enc-font-size-phone-heading);
+	}
+	.song {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-md);
+		padding: var(--enc-space-md);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+	}
+	.words {
+		min-width: 0;
+	}
+	.title {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-size: var(--enc-font-size-phone-title);
+		line-height: var(--enc-font-line-height-snug);
+	}
+	.artist,
+	.setnow {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.plate {
+		display: flex;
+		gap: var(--enc-space-sm);
+		align-items: flex-start;
+		padding: var(--enc-space-md);
+		border: var(--enc-border-line) dashed var(--enc-color-status-warn-fg);
+		border-radius: var(--enc-radius-row);
+		background: var(--enc-color-status-warn-plate);
+	}
+	.plate :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-status-warn-fg);
+	}
+	.plate p {
+		margin: 0;
+	}
+	/* §3.1 row 6: the actions, pinned at the bottom with a fade into the phase's background. */
+	.go {
+		position: sticky;
+		bottom: 0;
+		margin-top: auto;
+		display: grid;
+		gap: var(--enc-space-sm);
+		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
+		background: linear-gradient(transparent, var(--enc-phase-bg, var(--enc-color-surface-base)) var(--enc-space-lg));
+	}
+	.reason {
+		margin: 0;
+		text-align: center;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.reason b {
+		color: var(--enc-color-text-primary);
+		font-variant-numeric: tabular-nums;
+	}
+	@media (min-width: 64em) {
+		.bd {
+			margin-block: auto;
+			padding-bottom: var(--enc-space-xl);
+		}
+		.go {
+			margin-top: 0;
+		}
+	}
+
+	/* §9 ignition: the bloom opens, the chip rises, the sign flickers on, then Start rises. Once per turn (the page
+	   sets `ignite`), under the one `youre-up` motion exception (DS-21). Reduced motion never sets it. */
+	.ignite .bloom {
+		animation: bloom var(--enc-motion-duration-bloom) var(--enc-motion-easing-out) both;
+	}
+	.ignite .chips {
+		animation: rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out) var(--chip-delay) both;
+	}
+	.ignite .sign {
+		animation: flicker var(--enc-motion-duration-flicker) steps(1) var(--sign-delay) both;
+	}
+	.ignite .go {
+		animation: rise var(--enc-motion-duration-ui) var(--enc-motion-easing-out) var(--enc-motion-duration-flicker) both;
+	}
+	@media (min-width: 64em) {
+		.ignite .go {
+			animation: none;
+		}
+	}
+	@keyframes bloom {
+		from {
+			clip-path: circle(0 at 50% 22%);
+		}
+		to {
+			clip-path: circle(150% at 50% 22%);
+		}
+	}
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(var(--enc-space-base));
+		}
+	}
+	@keyframes flicker {
+		0%,
+		12%,
+		30% {
+			opacity: 0.15;
+		}
+		8%,
+		22%,
+		40%,
+		100% {
+			opacity: 1;
+		}
+	}
+</style>

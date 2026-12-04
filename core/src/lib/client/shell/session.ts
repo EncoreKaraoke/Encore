@@ -40,7 +40,7 @@ export function connectParty(holdOffline = false): PartyClient {
 		store: party,
 		holdOffline,
 		coalesce: (apply) => createCoalescer(COALESCE_MS, apply),
-		onYouUp: buzzYouUp,
+		onYouUp: youUp,
 		onRemovedYou: removedYou,
 		onFrame: (f) => {
 			if (inviteAnswerToast(f, nameOf, askSomeoneElse) || askedToast(f, nameOf)) return;
@@ -104,6 +104,13 @@ const nameOf = (id: string) => party.people.get(id)?.firstName ?? t.state.someon
 async function askSomeoneElse(): Promise<void> {
 	if (page.url.pathname !== HOST_CONTROLS) await goto(resolve(HOST_CONTROLS));
 	openSheet('', HAND_OVER_SHEET);
+}
+
+/** G-24 §1.1: your turn starts (D-37, sent only to its singer and joined partner). The phone buzzes and opens `/turn`
+ *  from wherever it is, in this entry's place, so an open sheet or the drawer goes with it (AR-30). */
+function youUp(turnId: string): void {
+	buzzYouUp(turnId);
+	if (page.url.pathname !== '/turn') void goto(resolve('/turn'), { replaceState: true });
 }
 
 /** D-24, S-08: someone took you out of the room, from wherever you are, `/turn` included. Who, the room's code and
