@@ -80,8 +80,10 @@ requires 0 JS errors. The `app` test is skipped while the app route 404s or stil
 Screen builders: mark each song card `[data-song-card]`, in the same order as the prototype's `.songcard` elements.
 The test then compares them card by card, each at 0.1 % of pixels (DL-BLD-10), and fails when the counts differ.
 CI runs the whole `parity` project (the pairs, the harness, quality and song-card specs) in the `core-parity` job
-(ENC-QA-031, 05 §4.9): on every PR touching `core/src/**` or the harness, and every push to `main`, on an internal
-Docker network with no route out, as `probes.yml` does. A screen over its threshold fails it (`tests/parity/match.ts`;
+(ENC-QA-031, 05 §4.9) on every push to `main`, and on a PR that touches what renders: routes, components, client
+code, design, copy, CSS, `app.html`, `static/`, `package.json` and `bun.lock`, the parity tests, the Playwright config
+and image, or `ci.yml` (the `parity` filter). A server-only PR is caught on the main push instead. It runs on an
+internal Docker network with no route out, as `probes.yml` does. A screen over its threshold fails it (`tests/parity/match.ts`;
 `harness.spec.ts` › "ENC-QA-031 …"). Branch protection requires it from phase 4.
 
 `tests/parity/quality.ts` is the 05 §4.5 quality pass as one helper. Call `watchQuality(page)` before `goto`, then

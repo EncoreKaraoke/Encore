@@ -6,8 +6,8 @@
 #
 # A PR runs only the fast jobs: core (unit, typecheck, format, build), core-lint, css-baseline, tv-bundle and
 # core-component (the gallery's QA-08 / QA-09 checks, about 2 minutes, which 05 §4.8 requires on PRs), plus core-parity
-# when it touches core/src/** (05 §4.9). gate:measured and core-fuzz run on every push to main (nightly.yml re-checks
-# main each night).
+# when it touches what renders (the `parity` filter below, 05 §4.9). gate:measured and core-fuzz run on every push to
+# main (nightly.yml re-checks main each night).
 #
 # `core-gate` runs on every PR and passes when its jobs passed or were skipped, so a skipped PR never waits on
 # "Expected".
@@ -37,7 +37,8 @@ jobs:
     outputs:
       # A push to main always runs everything.
       core: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.core }}
-      # core-parity's trigger (05 §4.9): the app's own source, or the parity harness that judges it.
+      # core-parity's PR trigger (05 §4.9): what renders a pixel the pairs compare, or the harness that judges it. A
+      # server-only change is caught on the main push instead, as probes and gate:measured are.
       parity: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.parity }}
     steps:
       # A change that touches only the worker cannot change core's result. The README and docs/ stay in,
@@ -55,7 +56,16 @@ jobs:
               - '!.github/workflows/nightly.yml'
               - '!.github/workflows/ml.yml'
             parity:
-              - 'core/src/**'
+              - 'core/src/routes/**'
+              - 'core/src/lib/components/**'
+              - 'core/src/lib/client/**'
+              - 'core/src/lib/design/**'
+              - 'core/src/lib/copy/**'
+              - 'core/src/**/*.css'
+              - 'core/src/app.html'
+              - 'core/static/**'
+              - 'core/package.json'
+              - 'core/bun.lock'
               - 'core/tests/parity/**'
               - 'core/playwright.config.ts'
               - 'docker/playwright.Dockerfile'
@@ -109,7 +119,8 @@ jobs:
           retention-days: 3
 
   # The whole parity project (05 §4.9, ENC-QA-031): every prototype-vs-app pair (tests/parity/pairs.ts, 05 §4.1), the
-  # harness and quality specs, and C2's song card (≤ 0.1 %). On every PR touching core/src/**, and every push to main.
+  # harness and quality specs, and C2's song card (≤ 0.1 %). On every PR touching what renders (the `parity` filter),
+  # and every push to main.
   # Its own check, not in core-gate: main's branch protection requires it from phase 4. No network egress: install and
   # build run in the Playwright image, the tests on an internal Docker network with no route out, as probes.yml does.
   core-parity:
