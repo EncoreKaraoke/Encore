@@ -7,7 +7,7 @@ import type { ErrorCode } from '../../contract/errors';
 import type { UndoToken } from '../../contract/ops';
 import { storedOrder } from '../../contract/queue/rotation';
 import type { Signer } from '../signed-token';
-import { mediaFor, roomRefusal, type HubDeps } from './hub';
+import { mediaFor, pickLimitRefusal, roomRefusal, type HubDeps } from './hub';
 
 export const LINE_UNDO_USE = 'line-undo';
 /** The server's cap; the phone offers Undo only while its 5 s toast is up. */
@@ -51,13 +51,6 @@ export function undoIndex(others: readonly string[], before: Signed['before']): 
 	if (prev >= 0) return prev + 1;
 	const next = before.nextId ? others.indexOf(before.nextId) : -1;
 	return next >= 0 ? next : others.length;
-}
-
-// shortcut: the same count as #2413's hub.ts `pickLimitRefusal`, which is not on main yet; call it once #2413 merges.
-function overPickLimit(deps: Pick<HubDeps, 'getSettings' | 'state'>, singerId: string): boolean {
-	const limit = deps.getSettings?.().room.songsPerGuest;
-	if (limit == null) return false;
-	return deps.state.entries.filter((e) => e.singerId === singerId && isWaiting(e)).length >= limit;
 }
 
 export function createLineUndo(signer: Signer, now: () => number) {
@@ -107,7 +100,7 @@ export function createLineUndo(signer: Signer, now: () => number) {
 				// A turn back is a turn again: its song must still be in the library, and it counts for songs per guest.
 				const back = removed.get(d.turnId)!.entry;
 				if (!deps.mediaById.has(back.mediaId) || deps.isDeleting?.(back.mediaId)) return false;
-				if (overPickLimit(deps, back.singerId)) {
+				if (pickLimitRefusal(deps, back)) {
 					refused = 'pick_limit';
 					return false;
 				}
