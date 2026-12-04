@@ -936,5 +936,19 @@ export const en = {
 			bigLyrLabel: 'Bigger lyrics on my phone',
 			bigLyrHint: "The line you're singing gets much larger"
 		}
+	},
+
+	// ── C15 · Chips, tags and filter chips (G-05, G-07) ──
+	chips: {
+		tag: {
+			ready: 'Ready',
+			hidden: 'Hidden',
+			pickedBy: (name: string) => `Picked by ${name}`
+		},
+		filter: {
+			label: 'Show',
+			all: (n: number) => `All ${n}`,
+			ready: (n: number) => `Ready now ${n}`
+		}
 	}
 } as const;
