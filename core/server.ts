@@ -20,7 +20,7 @@ import { tvRoomId } from './src/lib/server/rooms/tv-room';
 import { tvIdOf, readTvScreen } from './src/lib/server/rooms/tv-seat';
 import { parseTvShow } from './src/lib/server/rooms/tv-screens';
 import { harnessHtml, phoneHtml } from './src/lib/server/dev-harness';
-import type { SocketData } from './src/lib/server/ws/socket-data';
+import { socketSingerId, type SocketData } from './src/lib/server/ws/socket-data';
 import { createWorkerChannel } from './src/lib/server/ws/worker';
 import { createTvChannel } from './src/lib/server/ws/tv';
 import { createRoomChannel } from './src/lib/server/ws/room';
@@ -128,9 +128,8 @@ const server = Bun.serve<SocketData>({
 			const show = role === 'tv' ? parseTvShow(url.searchParams.get('show')) : null;
 			// The same address the /tv page's QR uses, from this same browser's request (03 D-21).
 			const join = role === 'tv' ? joinOrigin(req, url) : undefined;
-			// A TV has no viewer (#2320): a /tv opened in a browser that also joined as a guest must not get that guest's
-			// unredacted view in its deltas or old-UI events, nor count them as here.
-			const singerId = role === 'tv' ? undefined : me?.id;
+			// A TV has no viewer (#2320): no guest's unredacted deltas or old-UI events, and nobody counted as here.
+			const singerId = socketSingerId(role, me?.id);
 			const data = { role, singerId, sessionToken, roomId, tvId, tvScreen, show, joinOrigin: join };
 			if (server.upgrade(req, { data })) return undefined as unknown as Response;
 			return new Response('ws upgrade failed', { status: 400 });

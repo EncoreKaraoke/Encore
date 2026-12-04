@@ -7,6 +7,11 @@ import type { RoomSnapshot } from '../../contract/state';
 import type { createFrameCoalescer } from '../realtime/frame-coalescer';
 import type { SnapshotPacer } from '../realtime/ring';
 
+/** The singer a socket stands for, from its cookie's: none for a TV (#2320), so a /tv in a browser that also joined as a
+ *  guest is no viewer and counts nobody as here. */
+export const socketSingerId = (role: string, cookieSinger: string | undefined): string | undefined =>
+	role === 'tv' ? undefined : cookieSinger;
+
 // SocketData.roomId/singerId resolve at WS upgrade from the session cookie, NEVER a client claim; a
 // worker, an unbound TV and a not-yet-joined phone carry neither.
 // A TV also carries `tvId` (its screen, from the `encore_tv` cookie) and `tvKey` (this socket, for the seat).
