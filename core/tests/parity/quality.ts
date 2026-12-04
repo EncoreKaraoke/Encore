@@ -324,18 +324,51 @@ function scan(opts: Resolved): Failure[] {
 			);
 	}
 
-	// Colour with a name: a singer colour is never shown without the person's name in the same chip.
-	const named = (el: Element | null): boolean => {
+	// Colour with a name: a singer colour is never shown without the person's name in the same chip (#2203). Any name
+	// in the coloured element itself (its label or text) counts. In the chip around it, a name counts only if it starts
+	// with the initial the colour shows, so a song title in the same row is not taken for the person.
+	const words = (s: string) => s.match(/\p{Lu}\p{Ll}+/gu) ?? [];
+	const nameIn = (el: Element | null, initial: string): boolean => {
 		if (!el) return false;
-		if (/\p{L}{2,}/u.test(el.getAttribute('aria-label') ?? '')) return true;
 		const clone = el.cloneNode(true) as Element;
 		clone.querySelectorAll('[aria-hidden=true]').forEach((n) => n.remove());
 		// Initials are capitals only; a name has a lower-case letter.
-		return /\p{Lu}\p{Ll}/u.test(clone.textContent ?? '');
+		const found = [...words(el.getAttribute('aria-label') ?? ''), ...words(clone.textContent ?? '')];
+		return found.some((w) => !initial || w.startsWith(initial));
 	};
-	for (const el of document.body.querySelectorAll('[style*="--enc-color-singer-"], [data-singer-colour]')) {
+	// A colour a class sets is found from the stylesheets: every rule that paints with a singer token.
+	const painted: string[] = [];
+	const walk = (rules: CSSRuleList) => {
+		for (const r of rules) {
+			if (r instanceof CSSStyleRule && /:\s*[^;]*var\(--enc-color-singer-/.test(r.style.cssText))
+				painted.push(r.selectorText);
+			if ('cssRules' in r && (r as CSSGroupingRule).cssRules) walk((r as CSSGroupingRule).cssRules);
+		}
+	};
+	for (const sheet of document.styleSheets) {
+		try {
+			walk(sheet.cssRules);
+		} catch {
+			// A cross-origin sheet cannot be read; the app serves none.
+		}
+	}
+	const coloured = new Set(document.body.querySelectorAll('[style*="--enc-color-singer-"], [data-singer-colour]'));
+	for (const sel of painted) {
+		try {
+			for (const el of document.body.querySelectorAll(sel)) coloured.add(el);
+		} catch {
+			// A selector this engine cannot run (a nesting or a pseudo-element) colours nothing it can query.
+		}
+	}
+	for (const el of coloured) {
 		if (!shown(el)) continue;
-		if (!named(el) && !named(el.parentElement))
+		const shownText = (
+			el.getAttribute('aria-hidden') === 'true'
+				? (el.textContent ?? '')
+				: [...el.querySelectorAll('[aria-hidden=true]')].map((n) => n.textContent ?? '').join('')
+		).trim();
+		const initial = /^\p{Lu}$/u.test(shownText) ? shownText : '';
+		if (!nameIn(el, '') && !nameIn(el.parentElement, initial))
 			fail('colour-name', `${describe(el)} shows a singer colour with no name beside it`);
 	}
 
@@ -414,13 +447,16 @@ async function focusWalk(page: Page): Promise<Failure[]> {
 		id: string;
 		what: string;
 		docked: boolean;
+		/** The stop's nearest scrolling box ('page' for none): positions only order stops within one. */
+		scroller: string;
 		ring: boolean;
 		x: number;
 		y: number;
 		w: number;
 		h: number;
 	}[] = [];
-	for (let i = 0; i < Math.min(count, 200) + 1; i++) {
+	// Every stop: the walk ends where focus comes back round (or leaves the page), never at a fixed count (#2203).
+	for (let i = 0; i < count + 1; i++) {
 		await page.keyboard.press('Tab');
 		const stop = await page.evaluate(() => {
 			const el = document.activeElement as HTMLElement | null;
@@ -443,17 +479,23 @@ async function focusWalk(page: Page): Promise<Failure[]> {
 			let x = r.left + scrollX;
 			let y = r.top + scrollY;
 			let docked = false;
+			let scroller: HTMLElement | null = null;
 			for (let a: Element | null = el; a; a = a.parentElement) {
 				x += a === el ? 0 : a.scrollLeft;
 				y += a === el ? 0 : a.scrollTop;
-				docked ||= ['fixed', 'sticky'].includes(getComputedStyle(a).position);
+				const cs = getComputedStyle(a);
+				docked ||= ['fixed', 'sticky'].includes(cs.position);
+				if (!scroller && a !== el && /(auto|scroll)/.test(cs.overflowY) && a.scrollHeight > a.clientHeight)
+					scroller = a as HTMLElement;
 			}
+			if (scroller) scroller.dataset.encQScroll ??= String(document.querySelectorAll('[data-enc-q-scroll]').length);
 			const label = el.getAttribute('aria-label') || el.textContent || '';
 			const text = label.trim().replace(/\s+/g, ' ').slice(0, 40);
 			return {
 				id: el.dataset.encQ,
 				what: `${el.tagName.toLowerCase()}${text ? ` "${text}"` : ''}`,
 				docked,
+				scroller: scroller?.dataset.encQScroll ?? 'page',
 				ring: outline || changed,
 				x,
 				y,
@@ -470,6 +512,7 @@ async function focusWalk(page: Page): Promise<Failure[]> {
 			delete el.dataset.encQOutline;
 			delete el.dataset.encQRest;
 		}
+		for (const el of document.querySelectorAll<HTMLElement>('[data-enc-q-scroll]')) delete el.dataset.encQScroll;
 	});
 	const out: Failure[] = [];
 	for (const s of stops) if (!s.ring) out.push({ check: 'focus', message: `${s.what} shows no focus ring` });
@@ -478,11 +521,15 @@ async function focusWalk(page: Page): Promise<Failure[]> {
 		const [a, b] = [stops[i - 1], stops[i]];
 		// Docked bars (fixed or sticky) sit outside the flow, so their place on screen says nothing of reading order.
 		if (a.docked || b.docked) continue;
+		// Two scrolling regions (a list and the bar under it) have no order by position between them.
+		if (a.scroller !== b.scroller) continue;
 		const sameColumn = b.x < a.x + a.w && a.x < b.x + b.w;
 		const sameRow = b.y < a.y + a.h && a.y < b.y + b.h;
-		// Only a stop wholly above (same column) or wholly left (same row) is out of order; overlapping boxes,
-		// such as a grip on a bar's top edge, have no reading order between them.
-		if ((sameColumn && b.y + b.h <= a.y + tol) || (sameRow && b.x + b.w <= a.x + tol))
+		// A stop wholly above (same column), wholly left (same row), or both at once (a diagonal jump back in a grid)
+		// is out of order; overlapping boxes, such as a grip on a bar's top edge, have no reading order between them.
+		const above = b.y + b.h <= a.y + tol;
+		const left = b.x + b.w <= a.x + tol;
+		if ((sameColumn && above) || (sameRow && left) || (above && left))
 			out.push({ check: 'focus', message: `focus goes from ${a.what} back to ${b.what}, against reading order` });
 	}
 	return out;
