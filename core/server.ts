@@ -26,7 +26,13 @@ import { createTvChannel } from './src/lib/server/ws/tv';
 import { createRoomChannel } from './src/lib/server/ws/room';
 import { createPhoneChannel } from './src/lib/server/ws/phone';
 import { refuseAdmin } from './src/lib/server/ws/admin';
-import { lanAddresses, machineNetwork, refreshDefaultRoute, startupAddress } from './src/lib/server/public-origin';
+import {
+	joinOrigin,
+	lanAddresses,
+	machineNetwork,
+	refreshDefaultRoute,
+	startupAddress
+} from './src/lib/server/public-origin';
 import { fromOurOrigin } from './src/lib/server/http/same-origin';
 import { refuseForeignHost, requestUrl, unreadableHost } from './src/lib/server/http/allowed-host';
 import { adminLinkLine, adminTokenProblem, readAdminToken } from './src/lib/server/host-key';
@@ -125,9 +131,21 @@ const server = Bun.serve<SocketData>({
 			const hostToken = readAdminToken(req.headers.get('cookie'));
 			const deviceToken = readDeviceToken(req.headers.get('cookie'));
 			const show = role === 'tv' ? parseTvShow(url.searchParams.get('show')) : null;
-			const data = { role, singerId: me?.id, sessionToken, roomId, tvId, tvScreen, hostToken, deviceToken, show };
-			if (server.upgrade(req, { data }))
-				return undefined as unknown as Response;
+			// The same address the /tv page's QR uses, from this same browser's request (03 D-21).
+			const join = role === 'tv' ? joinOrigin(req, url) : undefined;
+			const data = {
+				role,
+				singerId: me?.id,
+				sessionToken,
+				roomId,
+				tvId,
+				tvScreen,
+				hostToken,
+				deviceToken,
+				show,
+				joinOrigin: join
+			};
+			if (server.upgrade(req, { data })) return undefined as unknown as Response;
 			return new Response('ws upgrade failed', { status: 400 });
 		}
 		if (url.pathname === '/health') {

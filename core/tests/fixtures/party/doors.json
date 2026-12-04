@@ -7,7 +7,7 @@
 			"name": "Alex's living room",
 			"phase": "warmup",
 			"lastCall": false,
-			"started": true,
+			"started": false,
 			"cap": 20,
 			"host": null,
 			"boxAdmin": {

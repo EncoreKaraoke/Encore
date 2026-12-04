@@ -608,6 +608,11 @@ queue and playback state was actually lost.
   `realtime/room-snapshot.ts` builds a socket's room from today's state, filling the fields later D-items own with
   their "not built yet" value, each named with a `shortcut:` comment. `realtime/room-diff.ts` turns one room into the
   next (`room-delta.test.ts` checks that the real client store, given those deltas, lands on the next room).
+- **A TV's snapshot.** A `/ws?role=tv` snapshot's `room` is the D-21 `TvSnapshot` instead, so a reload rebuilds
+  every TV screen from that one frame (TV-44). `tv/tv-snapshot.ts` builds it from the room as a TV sees it, and
+  `tv/scene.ts` decides the scene as a pure function of room state. The QR opens the address this TV's own request
+  reached the box at, by IP; the address printed beside it is the mDNS name once it resolves (`typedOrigin`, #1791).
+  A TV's deltas are still the room's until the `tv.*` deltas land (ENC-API-061).
 - **Per socket.** Each socket keeps the room it last had (`view`). A broadcast builds each socket's next room and
   sends the difference, so `Turn.mine`, `me` and surprise redaction are that socket's own. A socket has no deltas
   before its first snapshot.
