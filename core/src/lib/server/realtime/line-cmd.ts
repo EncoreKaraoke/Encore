@@ -1,13 +1,13 @@
 // The D-01 `cmd` line RoomOps (D-04, D-11), translated onto the old `queue:command` path so both wires share one
 // validator and one reducer (hub.ts `handleQueueCommand`). See docs/SERVER.md#the-socket-protocol.
 
-import { isWaiting, type QueueEntry, type QueueOp, type ServerEvent } from '../../contract';
+import { bannedShameOf, isWaiting, type QueueEntry, type QueueOp, type ServerEvent } from '../../contract';
 import type { ErrorCode } from '../../contract/errors';
 import type { RoomOp } from '../../contract/ops';
 import { notYetTarget } from '../../on-deck';
 import { storedOrder } from '../../contract/queue/rotation';
 import { isEntryReady, reseq } from '../rotation';
-import { FAILED_TURN, bannedShameOf, handleQueueCommand, orderingOf, rejectCodeOf, type HubDeps } from './hub';
+import { FAILED_TURN, handleQueueCommand, orderingOf, rejectCodeOf, type HubDeps } from './hub';
 import { inIntro, introLater, playSwapped } from './player';
 import { turnRight, turnRole } from './duet-op';
 import { STEP_OUT_ON_STAGE } from './turn-moment-op';

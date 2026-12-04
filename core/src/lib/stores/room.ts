@@ -8,6 +8,7 @@
 import {
 	DEFAULT_EFFECTIVE_SETTINGS,
 	LEFT_CLOSE_CODE,
+	bannedShameOf,
 	heldEntryId,
 	mediaStagePosition,
 	singHistoryFrom,
@@ -32,6 +33,7 @@ import { activeScars, clearScar, recordScar } from '$lib/stores/process-scars';
 import { RECONNECT_BACKOFF_MS, WsClient } from '$lib/ws/client';
 import { legacyPlayback, legacyPlaybackRefusal, legacyReact, type LegacyEntry } from '$lib/ws/legacy-adapter';
 import { phoneZone } from '$lib/phone-zone';
+import { en } from '$lib/copy/en';
 
 /** The channel this browser's tabs tell each other on when a join or a leave lands. */
 const SESSION_CHANNEL = 'encore-session';
@@ -274,6 +276,8 @@ export class RoomLink {
 				// hub.ts `ON_DECK_HELD`: two phones raced, and someone else's On deck kept its turn. Not an error.
 				const held = /^on deck is held: (.+)$/.exec(reason);
 				if (held) this.#fail(this.#heldNote(held[1]!, 'id' in op ? op.id : ''), 'info');
+				// shim: legacy-adapter. D-49: the old phone says its own Couldn't save; the popup is the new screens' (G-06).
+				else if (bannedShameOf(reason)) this.#fail(en.state.couldntSaveShort);
 				else if (gone) {
 					this.#songGone(gone[1]!);
 					// Said for this tap: its process refusal, if still in flight, stays silent.

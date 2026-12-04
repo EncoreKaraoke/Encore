@@ -131,6 +131,14 @@ test('the phone holds the server`s entry: Theo`s On deck while Maya sings, nothi
 	expect(link.heldId).toBeNull();
 });
 
+test('D-49: a banned song refused on the old wire reads as Couldn’t save, never the hub’s own wording', async () => {
+	const { link, notices, socket, deliver } = await connectedAs('ana', 'Ana');
+	link.queue!.moveToIndex('brightside', 0);
+	const { clientOpId } = JSON.parse(socket.sent.filter((s) => s.includes('queue:command')).at(-1)!).command;
+	deliver({ type: 'op:reject', clientOpId, reason: 'that song is banned: builtin' });
+	expect(notices).toEqual([{ message: "Couldn't save", kind: 'error' }]);
+});
+
 test('Ana dragging her own song hears "You"', async () => {
 	const { notices } = await raceAs('ana', 'Ana');
 	expect(notices).toEqual([{ message: 'Theo’s on deck. You go right after.', kind: 'info' }]);
