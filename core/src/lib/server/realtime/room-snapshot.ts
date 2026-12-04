@@ -32,6 +32,8 @@ export interface RoomFacts {
 	now: number;
 	/** The song on now's cheers, counted in people (D-06, `realtime/cheers.ts`). */
 	cheers: Cheers;
+	/** When an away person's last socket closed (D-20); undefined while they hold one. */
+	awaySince?: (singerId: string) => number | undefined;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -128,8 +130,9 @@ function meOf(sync: Sync, viewer: string | undefined): MeView {
 	};
 }
 
-function personOf(s: NonNullable<Sync['singers']>[number], here: boolean, away: boolean): Person {
+function personOf(s: NonNullable<Sync['singers']>[number], here: boolean, away: boolean, awayAt?: number): Person {
 	return {
+		...(away && awayAt !== undefined && { awaySince: iso(awayAt) }),
 		singerId: s.id,
 		name: s.displayName,
 		firstName: s.displayName.split(/\s+/)[0] ?? s.displayName,
@@ -195,7 +198,7 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 	const away = new Set(sync.away ?? []);
 	const people = (sync.singers ?? [])
 		.filter((s) => here.has(s.id) || away.has(s.id))
-		.map((s) => personOf(s, here.has(s.id), away.has(s.id)));
+		.map((s) => personOf(s, here.has(s.id), away.has(s.id), facts.awaySince?.(s.id)));
 	// Every song a turn or the stage names, and only those (03 D-01).
 	const named = new Set([...turns.map((t) => t.songId), ...(now ? [now.songId] : [])]);
 	const tv: TvStatus = facts.tvOnline ? 'ok' : 'none';

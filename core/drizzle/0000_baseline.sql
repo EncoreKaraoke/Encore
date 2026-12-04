@@ -16,6 +16,7 @@ CREATE TABLE `global_settings` (
 	`sync_mode` text DEFAULT 'forced' NOT NULL,
 	`join_origin` text DEFAULT '' NOT NULL,
 	`max_processes_per_singer` integer DEFAULT 3 NOT NULL,
+	`max_phones` integer DEFAULT 20 NOT NULL,
 	`save_music_videos` integer DEFAULT false NOT NULL
 );
 --> statement-breakpoint

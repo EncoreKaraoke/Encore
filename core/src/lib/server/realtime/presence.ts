@@ -7,6 +7,11 @@
 
 import { memberState, shouldStartClock, shouldClearClock, type MemberFacts, type MemberState } from '../../contract';
 
+/** D-20: a phone with no socket stays `here` this long before it reads `away`, so a tunnel or a reload is no blip.
+ *  `ENCORE_AWAY_AFTER_MS` shortens it for a probe that watches the change. */
+export const AWAY_AFTER_MS =
+	Number(process.env.ENCORE_AWAY_AFTER_MS) > 0 ? Number(process.env.ENCORE_AWAY_AFTER_MS) : 60_000;
+
 /** One singer's socket count plus the timestamps `memberState` derives membership from. */
 interface SingerPresence {
 	sockets: number;
@@ -64,6 +69,12 @@ export class PresenceTracker {
 		return [...this.#rec.entries()].filter(([, r]) => r.sockets > 0).map(([id]) => id);
 	}
 
+	/** When their last socket closed, while they have none. */
+	awaySinceOf(singerId: string): number | undefined {
+		const r = this.#rec.get(singerId);
+		return r && r.sockets === 0 ? r.awaySince : undefined;
+	}
+
 	/** Exposed for the ref-count assertions in tests. */
 	sockets(singerId: string): number {
 		return this.#rec.get(singerId)?.sockets ?? 0;
@@ -94,8 +105,13 @@ export class PresenceTracker {
 
 	/** The ONLY thing that starts or clears a grace clock, or moves a singer to `gone`, which is a property
 	 *  of elapsed time rather than a socket event. A gone singer is FORGOTTEN, not kept as a tombstone. */
-	evaluate(opts: { now: number; graceMs: number; hasPendingSongs: (singerId: string) => boolean }): MembershipSnapshot {
-		const { now, graceMs, hasPendingSongs } = opts;
+	evaluate(opts: {
+		now: number;
+		graceMs: number;
+		hasPendingSongs: (singerId: string) => boolean;
+		awayAfterMs?: number;
+	}): MembershipSnapshot {
+		const { now, graceMs, hasPendingSongs, awayAfterMs = AWAY_AFTER_MS } = opts;
 		const here: string[] = [];
 		const away: string[] = [];
 		const gone: string[] = [];
@@ -119,7 +135,9 @@ export class PresenceTracker {
 					here.push(id);
 					break;
 				case 'away':
-					away.push(id);
+					// Not away yet: the phone dropped under a minute ago.
+					if (r.awaySince !== undefined && !r.ended && now - r.awaySince < awayAfterMs) here.push(id);
+					else away.push(id);
 					break;
 				case 'gone':
 					gone.push(id);

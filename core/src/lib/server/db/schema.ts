@@ -238,6 +238,8 @@ export const globalSettings = sqliteTable('global_settings', {
 	joinOrigin: text('join_origin').notNull().default(''),
 	// 0 = uncapped. Global, because the right number is a function of the worker fleet.
 	maxProcessesPerSinger: integer('max_processes_per_singer').notNull().default(3),
+	// D-18: most phones in one party, 0 = no cap; `ENCORE_MAX_PHONES` overrides it.
+	maxPhones: integer('max_phones').notNull().default(20),
 	// Proposal 31's "Save music videos": off, so nobody stores video they didn't ask for. Its switch and the worker's read land in PR 4.
 	saveMusicVideos: integer('save_music_videos', { mode: 'boolean' }).notNull().default(false)
 });

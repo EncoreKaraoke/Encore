@@ -10,6 +10,8 @@ import type { LegacyFrame } from '../../ws/legacy-frame';
 import { buildHubDeps, setPublish, type EncoreApp } from '../app';
 import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
 import { createFrameCoalescer } from '../realtime/frame-coalescer';
+import { OpLedger } from '../realtime/op-ledger';
+import { AWAY_AFTER_MS } from '../realtime/presence';
 import { syncEvent, type HubDeps } from '../realtime/hub';
 import { nowPlayingEvent } from '../realtime/player';
 import { DeltaRing, SnapshotPacer } from '../realtime/ring';
@@ -35,8 +37,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	const state = app.state;
 	let server: Server<SocketData> | null = null;
 
-	// Dedupes resent client ops across reconnects, so a retry never double-applies.
-	const seenOps = new Set<string>();
+	// Dedupes resent client ops across reconnects for 10 min, so a retry never double-applies (D-20).
+	const ops = new OpLedger(() => app.now());
 
 	// Every room broadcast, logged under one room-global rev for replay (D-01).
 	const ring = new DeltaRing<Logged>();
@@ -66,7 +68,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			viewer,
 			tvOnline: tv.connected(),
 			now: app.now(),
-			cheers: cheersNow()
+			cheers: cheersNow(),
+			awaySince: (id) => app.presence.awaySinceOf(id)
 		});
 	}
 
@@ -141,7 +144,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		});
 		const same = next.here.join() === membership.here.join() && next.away.join() === membership.away.join();
 		membership = { here: next.here, away: next.away };
-		// Published only to the served room's topic, so another party never sees this roster. A delta like any other.
+		// Published only to the served room's topic, so another party never sees this roster. The new client reads
+		// the `person.upsert` deltas; the event rides along for the old stores. shim: legacy-adapter
 		if (!same) broadcast({ type: 'singer:presence', online: next.here, away: next.away });
 	}
 
@@ -182,15 +186,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			actorDeviceToken: ws?.data.deviceToken,
 			listOnline: () => membership.here,
 			listAway: () => membership.away,
-			seenOp: (id) => {
-				if (seenOps.has(id)) return true;
-				seenOps.add(id);
-				if (seenOps.size > 4096) seenOps.delete(seenOps.values().next().value!);
-				return false;
-			},
+			seenOp: (id) => ops.record(id, ws?.data.singerId ?? ws?.data.hostToken ?? ws?.data.deviceToken ?? ''),
 			// NON-recording, for the validation-failure re-ack path: a rejected op must not enter the
 			// ledger, or its own resend would falsely re-ack.
-			hasOp: (id) => seenOps.has(id),
+			hasOp: (id) => ops.has(id),
 			tvConnected: tv.connected
 		});
 	}
@@ -294,9 +293,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			ws.data.frames?.clear();
 			singerSockets.remove(ws);
 			roomSockets.delete(ws);
-			// The last socket closing marks AWAY, not gone: chip, place and songs are kept. Expiry to
-			// `gone` is the sweep's job. A socket released by a Leave has no singer by now, so it marks nothing.
-			if (ws.data.singerId && app.presence.disconnect(ws.data.singerId, app.now())) refreshMembership();
+			// The last socket closing marks AWAY after 60 s (D-20), not gone: chip, place and songs are kept. Expiry
+			// to `gone` is the sweep's job. A socket released by a Leave has no singer by now, so it marks nothing.
+			if (ws.data.singerId && app.presence.disconnect(ws.data.singerId, app.now()))
+				setTimeout(refreshMembership, AWAY_AFTER_MS).unref?.();
 		}
 	};
 }

@@ -34,6 +34,7 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 		},
 		deleted: ['host_sessions']
 	},
+	{ d: 'D-18', columns: { 'global_settings.max_phones': 'integer, not null, 20' } },
 	{
 		d: 'D-29',
 		columns: {

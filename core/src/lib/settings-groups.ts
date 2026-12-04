@@ -5,7 +5,7 @@ import type { GlobalSettings } from '$lib/contract';
 
 export const GLOBAL_SETTINGS_GROUPS = {
 	network: ['joinOrigin'],
-	rules: ['maxProcessesPerSinger'],
+	rules: ['maxProcessesPerSinger', 'maxPhones'],
 	profile: [
 		'defaultEngine',
 		'defaultModel',

@@ -14,7 +14,21 @@ const sweep = (
 	now = NOW,
 	hasPendingSongs: (singerId: string) => boolean = noSongs,
 	graceMs = GRACE
-) => p.evaluate({ now, graceMs, hasPendingSongs });
+	// These cases are about the grace clock, so a dropped phone reads away at once; the 60 s is its own test.
+) => p.evaluate({ now, graceMs, hasPendingSongs, awayAfterMs: 0 });
+
+it('D-20: a dropped phone stays here for 60 s, then reads away with its drop time, and back is here at once', () => {
+	const p = new PresenceTracker();
+	const at = (now: number) => p.evaluate({ now, graceMs: GRACE, hasPendingSongs: noSongs, awayAfterMs: 60_000 });
+	p.connect('s1');
+	p.disconnect('s1', NOW);
+	expect(at(NOW + 59_999)).toEqual({ here: ['s1'], away: [], gone: [] });
+	expect(at(NOW + 60_000)).toEqual({ here: [], away: ['s1'], gone: [] });
+	expect(p.awaySinceOf('s1')).toBe(NOW);
+	p.connect('s1');
+	expect(at(NOW + 61_000)).toEqual({ here: ['s1'], away: [], gone: [] });
+	expect(p.awaySinceOf('s1')).toBeUndefined();
+});
 
 it('PresenceTracker sockets: a singer becomes here on their first socket and away on their last', () => {
 	const p = new PresenceTracker();
@@ -267,7 +281,18 @@ const publicMethods = [
 it('membership: the discredited socket-count predicate stays deleted — exposes ONLY the allowlisted public methods (a rename cannot slip a membership predicate in)', () => {
 	// Add a name here ONLY after deciding it belongs on the presence surface: a `sockets > 0` membership
 	// boolean under any name (isHere, present, active, …) reds this by construction.
-	const ALLOWED = ['connect', 'disconnect', 'endSession', 'evaluate', 'forget', 'online', 'sockets', 'stateOf'];
+	// `awaySinceOf` is a timestamp for Person.awaySince (D-20), not a membership answer.
+	const ALLOWED = [
+		'awaySinceOf',
+		'connect',
+		'disconnect',
+		'endSession',
+		'evaluate',
+		'forget',
+		'online',
+		'sockets',
+		'stateOf'
+	];
 	expect([...publicMethods]).toEqual([...ALLOWED].sort());
 });
 
