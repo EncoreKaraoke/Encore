@@ -3,14 +3,12 @@
 
 // Relative, not `$lib`: the server loads this file at runtime for the slot shim below.
 import {
-	MAX_RETRIES,
 	PALETTE_STOPS,
 	nearestPaletteStop,
 	paletteStopAt,
 	type Check,
 	type ProcessSettings,
 	type ProfilePatch,
-	type QueueEntry,
 	type ReactionKind,
 	type Slot
 } from '../contract';
@@ -35,21 +33,8 @@ export function slotOfLegacyColor(hex: string): Slot {
 	return ((Math.round(index / SLOT_STEP) % SINGER_SLOTS) + 1) as Slot;
 }
 
-// shim: legacy-adapter. A turn whose song failed is `picking` now (D-11) and counts `retries`; the old screens read
-// it as a held `queued` turn with `playFailed`/`playFailures`. Applied where the old stores take entries in.
-// Optional, as an optimistic row the phone minted itself carries neither until the server's copy lands.
-export type LegacyEntry = QueueEntry & { playFailed?: boolean; playFailures?: number };
-
-export function legacyEntry(e: QueueEntry): LegacyEntry {
-	return e.status === 'picking'
-		? { ...e, status: 'queued', playFailed: true, playFailures: e.retries ?? 0 }
-		: { ...e, playFailed: false, playFailures: e.retries ?? 0 };
-}
-
-/** The old screens' Try again: a held turn under the limit, read off the shimmed fields. */
-export function legacyCanRetry(e: Pick<LegacyEntry, 'playFailed' | 'playFailures'>): boolean {
-	return !!e.playFailed && (e.playFailures ?? 0) < MAX_RETRIES;
-}
+// The failed-turn shim lives in legacy-entry.ts, so /tv can read it without this file.
+export { legacyCanRetry, legacyEntry, type LegacyEntry } from './legacy-entry';
 
 // shim: legacy-adapter — the old phone's cheer as D-06's `react` cmd (its `room:react` frame is gone). The Room
 // switch PR sends it from PartyClient instead.
