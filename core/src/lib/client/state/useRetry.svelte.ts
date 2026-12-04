@@ -49,6 +49,7 @@ export class RetryLoop {
 	}
 }
 
+/** @knipignore Built ahead (C16, S-09): the first caller is the shared-states switch PR, #2000. */
 export function useRetry(tryOnce: () => Promise<boolean>): { readonly tries: number } {
 	const loop = new RetryLoop(tryOnce);
 	const now = () => {
