@@ -70,6 +70,17 @@ export function leadCrateOf(shelf: Shelf, crates: CrateSummary[], phase: Phase):
 	return crate?.name === shelf.title ? crate : undefined;
 }
 
+/** The lead shelf's crate, when the lead shelf shows (it has songs). */
+export function leadOf(lists: DiscoverLists, phase: Phase): CrateSummary | undefined {
+	const shelf = lists.shelves?.find((s) => s.id === 'featured-crate' && s.songs.length > 0);
+	return shelf ? leadCrateOf(shelf, lists.crates ?? [], phase) : undefined;
+}
+
+/** "More crates" leaves out the crate already leading Discover; with nothing left the row goes.
+ *  shortcut: the default on a pending design answer, until EncoreUI rules. */
+export const moreCratesOf = (crates: CrateSummary[], lead: CrateSummary | undefined): CrateSummary[] =>
+	lead ? crates.filter((c) => c.id !== lead.id) : crates;
+
 /** The first name of the one person who made every listed crate; undefined when several did, or none is known. */
 export function onlyMaker(crates: CrateSummary[], nameOf: (id: string) => string | undefined): string | undefined {
 	const makers = new Set(crates.map((c) => c.by?.singerId));

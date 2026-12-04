@@ -1,8 +1,8 @@
 // ENC-DISC-108 (G-08; D-02, D-04, D-09, AR-23): the crate page on a real build, previewed (DL-BLD-58), in a real room
 // with three made songs in Alex's crate.
 // shortcut: no fixtures run in this build, so the `?at=` cases (AT-01, AT-02, AT-04, AT-05) land with the
-// fixture-backed probes and parity; AT-03 waits on Discover's lead-crate See all (#2480); AT-09's prep row is
-// unit-tested (crate.test.ts) because the fake worker makes every song ready.
+// fixture-backed probes and parity; AT-09's prep row is unit-tested (see-all.test.ts) because the fake worker makes
+// every song ready.
 import type { Page } from '@playwright/test';
 import { test, expect, type World } from '../../world/fixtures';
 import { readySong } from '../../world/actors';
@@ -92,6 +92,48 @@ test.describe('previewed', () => {
 		await expect(by(page).getByRole('link', { name: 'Edit crate' })).toHaveCount(0);
 		await locked.click();
 		await expect(page.getByText('Alex locked it. Your own songs still work.')).toBeVisible();
+		await worker.stop();
+	});
+
+	test('G-08-AT-08: a crate hidden from guests is their S-03 with a 404, and nothing of it shows', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, alex, page, id } = await crate(world, 'Fay');
+		// With crates locked, only the host may still see a hidden crate (D-09).
+		expect((await alex.request.post('/api/room/host')).status()).toBe(200);
+		expect((await alex.request.put('/api/room/host/locks', { data: { locks: ['crates'], all: false } })).ok()).toBe(
+			true
+		);
+		expect((await alex.request.patch(`/api/room/crates/${id}`, { data: { hidden: true } })).ok()).toBe(true);
+		const res = await page.request.get(`/crates/${id}`);
+		expect(res.status()).toBe(404);
+		// Nothing of it in the 404's own body either (its HTML and data): not the name, not a song.
+		const html = await res.text();
+		expect(html).not.toContain('Belters');
+		expect(html).not.toContain('sweet-caroline');
+		await page.goto(`/crates/${id}`);
+		await expect(page.getByRole('heading', { name: "That doesn't exist" })).toBeVisible();
+		await expect(page.getByText('Belters')).toHaveCount(0);
+		await expect(page.locator('[data-song-card]')).toHaveCount(0);
+		await worker.stop();
+	});
+
+	test('G-08-AT-03: Discover → the lead crate’s See all → Back: /discover, focus on that See all', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, alex, page, id } = await crate(world, 'Gus');
+		expect((await alex.request.put('/api/room/featured-crate', { data: { crateId: id } })).ok()).toBe(true);
+		await page.goto('/discover');
+		const seeAll = page.locator('[data-shelf="featured-crate"]').getByRole('link', { name: 'See all' });
+		await expect(seeAll).toBeVisible({ timeout: 15_000 });
+		await seeAll.click();
+		await expect(page).toHaveURL(new RegExp(`/crates/${id}$`));
+		await expect(page.getByRole('heading', { level: 2 })).toHaveText('Belters');
+		await page.getByRole('button', { name: 'Back to Discover' }).click();
+		await expect(page).toHaveURL(/\/discover$/);
+		await expect(seeAll).toBeFocused({ timeout: 10_000 });
 		await worker.stop();
 	});
 

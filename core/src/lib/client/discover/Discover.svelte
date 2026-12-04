@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { t } from '$lib/copy';
 	import { durations } from '$lib/design/tokens';
@@ -30,7 +31,8 @@
 	import {
 		discoverBlocks,
 		isFirstTimer,
-		leadCrateOf,
+		leadOf,
+		moreCratesOf,
 		moreCratesTitle,
 		songsLeft,
 		songViewOf,
@@ -50,6 +52,28 @@
 		});
 	});
 
+	// Back to Discover puts focus on the link that left it (G-08-AT-03), once the lists are in again. The route's
+	// snapshot keeps the link's href across the history entry.
+	let lastLink: string | null = null;
+	let returnTo = $state<string | null>(null);
+	export const capture = (): string | null => lastLink;
+	export function restore(href: string | null): void {
+		returnTo = href;
+	}
+	$effect(() => {
+		const href = returnTo;
+		if (!loaded || !href) return;
+		void tick().then(() => {
+			const links = document.querySelectorAll<HTMLAnchorElement>('[data-region="discover"] a[href]');
+			[...links].find((a) => a.getAttribute('href') === href)?.focus();
+			returnTo = null;
+		});
+	});
+	function noteLink(e: MouseEvent | KeyboardEvent) {
+		const a = (e.target as Element | null)?.closest?.('a[href]');
+		if (a) lastLink = a.getAttribute('href');
+	}
+
 	const d = t.discover;
 	const me = $derived(party.me ? party.personView(party.me.singerId) : null);
 	const name = $derived(me?.firstName || d.friend);
@@ -63,6 +87,9 @@
 	const status = $derived(statusLine({ here: party.here.length, singers, meId: party.me?.singerId ?? null }));
 	const phase = $derived(party.room?.phase ?? 'peak');
 	const left = $derived(songsLeft(party.lineOrder.length, !!party.now));
+	// The crate leading Discover, and the rest for "More crates" (the lead one isn't shown twice).
+	const lead = $derived(loaded ? leadOf(loaded, phase) : undefined);
+	const moreCrates = $derived(moreCratesOf(loaded?.crates ?? [], lead));
 
 	// C2 `mine`: songs already in your turns; `added`: the 2 s tick after a tap (motion.duration.done).
 	const mine = $derived(
@@ -128,7 +155,7 @@
 	</section>
 {/snippet}
 
-<main class="discover" data-region="discover">
+<main class="discover" data-region="discover" onclickcapture={noteLink}>
 	<div class="pin" data-region="discover-pin">
 		<div class="door">
 			<SearchField
@@ -178,27 +205,27 @@
 						>
 					</div>
 				{/if}
-				{#each discoverBlocks(loaded.shelves ?? [], !!loaded.crates?.length) as block (block.kind === 'shelf' ? block.shelf.id : 'crates')}
+				{#each discoverBlocks(loaded.shelves ?? [], moreCrates.length > 0) as block (block.kind === 'shelf' ? block.shelf.id : 'crates')}
 					{#if block.kind === 'crates'}
-						{@render crateTiles(loaded.crates ?? [])}
+						{@render crateTiles(moreCrates)}
 					{:else}
 						{@const shelf = block.shelf}
 						{@const copy = shelfCopy[shelf.id]}
-						{@const lead = shelf.id === 'featured-crate' ? leadCrateOf(shelf, loaded.crates ?? [], phase) : undefined}
-						{@const by = lead?.by && party.people.get(lead.by.singerId)?.firstName}
+						{@const isLead = shelf.id === 'featured-crate'}
+						{@const by = isLead && lead?.by && party.people.get(lead.by.singerId)?.firstName}
 						<Shelf
 							id={shelf.id}
 							title={copy?.title ?? shelf.title}
 							caption={by ? t.chips.tag.pickedBy(by) : (copy?.caption ?? shelf.caption)}
 							captionIcon={shelf.id === 'room-loves'
 								? Clap
-								: shelf.id === 'featured-crate'
+								: isLead
 									? lead && !lead.featured
 										? Host
 										: Star
 									: undefined}
 							songs={shelf.songs.map(songViewOf)}
-							seeAllHref={shelf.seeAll ? seeAll[shelf.id] : undefined}
+							seeAllHref={!shelf.seeAll ? undefined : isLead ? lead && `/crates/${lead.id}` : seeAll[shelf.id]}
 							layout="rail"
 						>
 							{#snippet card(song)}
