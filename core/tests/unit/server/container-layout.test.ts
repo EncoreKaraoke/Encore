@@ -110,6 +110,7 @@ const CONTAINER_OWNED: Record<'core' | 'worker', string[]> = {
 		'ENCORE_FIXTURES', // the dev fixture door (D-32): never compiled into the image, so never forwarded
 		'ENCORE_UNSERVABLE_TTL_MS', // a probe's knob (worker-hub.ts): it shortens the TTL so ui:review can film what follows
 		'ENCORE_TEST_INTERFACES', // a probe's knob (public-origin.ts): a fake interface list for a core with no LAN
+		'ENCORE_AWAY_AFTER_MS', // a probe's knob (presence.ts): shortens D-20's 60 s so p8 sees a phone go away
 		'ENCORE_TEST_BROWSE_SYNC_HOLD', // a probe's knob (app.ts): holds the boot browse sync until a release file appears
 		'ENCORE_FIXTURES', // dev only (fixture-db.ts): the box must never turn fixtures on
 		'NODE_ENV' // db:reset's refusal (reset.ts), a dev command the box never runs

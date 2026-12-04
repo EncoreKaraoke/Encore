@@ -31,7 +31,8 @@ export class SettingsRepository {
 			asrModel: row.asrModel as GlobalSettings['asrModel'],
 			syncMode: row.syncMode as GlobalSettings['syncMode'],
 			joinOrigin: row.joinOrigin,
-			maxProcessesPerSinger: row.maxProcessesPerSinger
+			maxProcessesPerSinger: row.maxProcessesPerSinger,
+			maxPhones: row.maxPhones
 		});
 	}
 

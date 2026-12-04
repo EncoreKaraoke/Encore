@@ -4,7 +4,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { doJoin, isSlot, NameTakenError, RoomNotFoundError } from '$lib/server/singers/join';
+import { doJoin, isSlot, NameTakenError, RoomFullError, RoomNotFoundError } from '$lib/server/singers/join';
 import { publicSinger } from '$lib/server/singers/repository';
 import { setSessionCookie } from '$lib/server/singers/session-cookie';
 import { readDevice, rotateDevice } from '$lib/server/people/keep';
@@ -31,6 +31,12 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
 			rotating: device ? !device.viaGrace : false
 		});
 	} catch (e) {
+		// D-18: 409 room_full with the cap. `error` keeps the old join screen's sentence. shim: legacy-adapter
+		if (e instanceof RoomFullError)
+			return json(
+				{ ok: false, code: 'room_full', retryable: true, detail: { cap: String(e.cap) }, error: e.message },
+				{ status: 409 }
+			);
 		// 409, not 400: the request is well-formed, the name is simply spoken for. The phone shows this verbatim, so it has to read as a sentence about the name rather than a validation failure.
 		const status = e instanceof NameTakenError ? 409 : e instanceof RoomNotFoundError ? 404 : 400;
 		// The person's other nights already ended, so rotate here too, or a copied device cookie could still return.

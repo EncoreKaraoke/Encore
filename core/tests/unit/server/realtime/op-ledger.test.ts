@@ -1,0 +1,34 @@
+// D-20: an op replayed with the same opId applies once, for 10 minutes.
+import { expect, test } from 'bun:test';
+import { MAX_OPS_PER_SENDER, OP_TTL_MS, OpLedger } from '$lib/server/realtime/op-ledger';
+
+test('D-20: the same opId sent twice applies once; checking does not record', () => {
+	let now = 1_000;
+	const ops = new OpLedger(() => now);
+	expect(ops.has('op-1')).toBe(false);
+	expect(ops.has('op-1')).toBe(false);
+	expect(ops.record('op-1')).toBe(false);
+	expect(ops.record('op-1')).toBe(true);
+	now += OP_TTL_MS - 1;
+	expect(ops.record('op-1')).toBe(true);
+});
+
+test('D-20: past 10 minutes the op is forgotten, and newer ones are kept', () => {
+	let now = 1_000;
+	const ops = new OpLedger(() => now);
+	ops.record('old');
+	now += 60_000;
+	ops.record('newer');
+	now += OP_TTL_MS - 60_000;
+	expect(ops.has('old')).toBe(false);
+	expect(ops.has('newer')).toBe(true);
+});
+
+test("D-20: one phone's burst evicts only its own oldest ops, never another phone's", () => {
+	const ops = new OpLedger(() => 1_000);
+	ops.record('ana-1', 'ana');
+	for (let i = 0; i <= MAX_OPS_PER_SENDER; i++) ops.record(`ben-${i}`, 'ben');
+	expect(ops.has('ana-1')).toBe(true);
+	expect(ops.has('ben-0')).toBe(false);
+	expect(ops.has(`ben-${MAX_OPS_PER_SENDER}`)).toBe(true);
+});

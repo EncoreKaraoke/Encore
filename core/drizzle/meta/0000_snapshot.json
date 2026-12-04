@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7e6cf502-2f4c-462b-82be-bc1c88ec5e86",
+  "id": "f4b957c7-30c6-4424-aca3-cfdc29bbe049",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -125,6 +125,14 @@
           "notNull": true,
           "autoincrement": false,
           "default": 3
+        },
+        "max_phones": {
+          "name": "max_phones",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 20
         },
         "save_music_videos": {
           "name": "save_music_videos",

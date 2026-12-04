@@ -432,6 +432,17 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   Pending songs hold a singer at every setting, which is what makes the clock meaningful at all.
 - **Never seen means not a member.** That is what keeps a restarted server's roster empty until phones
   reconnect rather than inventing members it cannot vouch for.
+- **Away starts 60 s after the last socket closes** (D-20, `AWAY_AFTER_MS` in `realtime/presence.ts`), so a
+  reload or a tunnel is no blip. The close schedules one membership refresh for then; the new client hears it as
+  one `person.upsert` carrying `awaySince` (the drop time), and `singer:presence` rides along for the old stores.
+  `ENCORE_AWAY_AFTER_MS` shortens it for p8.
+- **A replayed op applies once for 10 minutes** (D-20, `realtime/op-ledger.ts`): the room's ledger answers a
+  `clientOpId` it has already applied as a re-ack, then forgets it. A sender past 512 entries drops its own
+  oldest, so one phone's burst can't push out another's.
+- **The party is full at the cap** (D-18, `phoneCap` in `singers/join.ts`). Everyone not gone holds a spot, so
+  one opens when someone leaves or passes the grace. At the cap `POST /api/join` answers `409 room_full` with
+  `detail.cap`; a kept person coming back to a seat they still hold is never refused. The cap is `global_settings.max_phones` (default
+  20, 0 or 4–40), and `ENCORE_MAX_PHONES` overrides it (0 = no cap).
 - **The policy map is not the published roster.** `server.ts` holds a module-level `membership` CACHE, and
   that — not `presence` — is what the per-socket replies it builds carry: a snapshot's `queue:sync`,
   via its per-frame `listOnline`/`listAway`, plus the `singer:presence` broadcast. (The one `queue:sync`

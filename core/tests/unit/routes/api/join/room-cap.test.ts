@@ -1,0 +1,125 @@
+// ENC-API-056 (D-18): the party is full. At the cap a new phone gets 409 room_full with the cap; a kept person
+// coming back gets in; ENCORE_MAX_PHONES overrides the setting and 0 means no cap.
+import { test, expect, afterEach } from 'bun:test';
+import { POST } from '$routes/api/join/+server';
+import { RoomRepository } from '$lib/server/rooms/repository';
+import { SingerRepository } from '$lib/server/singers/repository';
+import { PeopleRepository } from '$lib/server/people/repository';
+import { PresenceTracker } from '$lib/server/realtime/presence';
+import { AuthoritativeState } from '$lib/server/state/store';
+import { SettingsRepository } from '$lib/server/state/settings-repository';
+import { migratedDb } from '$lib/server/db/test-db';
+import { doJoin, phoneCap, RoomFullError } from '$lib/server/singers/join';
+
+const APP_KEY = Symbol.for('encore.app');
+const T0 = 1_700_000_000_000;
+const ENV = process.env.ENCORE_MAX_PHONES;
+
+function installApp(maxPhones: number) {
+	const db = migratedDb();
+	const rooms = new RoomRepository(db);
+	const room = rooms.ensureActive(T0);
+	const settings = new SettingsRepository(db);
+	settings.setGlobal({ maxPhones });
+	const app = {
+		db,
+		rooms,
+		activeRoomId: room.id,
+		singers: new SingerRepository(db),
+		people: new PeopleRepository(db),
+		presence: new PresenceTracker(),
+		state: new AuthoritativeState(),
+		settings,
+		now: () => T0,
+		publish: () => {}
+	};
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
+	return app;
+}
+
+afterEach(() => {
+	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+	if (ENV === undefined) delete process.env.ENCORE_MAX_PHONES;
+	else process.env.ENCORE_MAX_PHONES = ENV;
+});
+
+function post(body: unknown) {
+	const url = new URL('http://x/api/join');
+	const request = new Request(url, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', host: 'x' },
+		body: JSON.stringify(body)
+	});
+	const cookies = { get: () => undefined, set: () => {}, delete: () => {} };
+	return POST({ request, cookies, url } as never);
+}
+
+test('D-18: at the cap a new phone gets 409 room_full with the cap; below it, a phone gets in', async () => {
+	delete process.env.ENCORE_MAX_PHONES;
+	installApp(4);
+	for (const name of ['Ana', 'Ben', 'Cy', 'Dee']) expect((await post({ displayName: name })).status).toBe(200);
+	const full = await post({ displayName: 'Eve' });
+	expect(full.status).toBe(409);
+	expect(await full.json()).toEqual({
+		ok: false,
+		code: 'room_full',
+		retryable: true,
+		detail: { cap: '4' },
+		error: 'This party is full.'
+	});
+});
+
+test('D-18: a kept person coming back to a seat they hold gets in at the cap', () => {
+	delete process.env.ENCORE_MAX_PHONES;
+	const app = installApp(4);
+	const { person } = app.people.create('Jo', 1, T0);
+	doJoin(app as never, { displayName: 'Jo', personId: person.id });
+	for (const name of ['Ana', 'Ben', 'Cy']) doJoin(app as never, { displayName: name });
+	expect(() => doJoin(app as never, { displayName: 'Eve' })).toThrow(RoomFullError);
+	expect(doJoin(app as never, { displayName: 'Jo', personId: person.id }).singer.displayName).toBe('Jo');
+});
+
+test('D-18: a kept person with no seat in this room gets room_full at the cap', () => {
+	delete process.env.ENCORE_MAX_PHONES;
+	const app = installApp(4);
+	const { person } = app.people.create('Kim', 2, T0);
+	for (const name of ['Ana', 'Ben', 'Cy', 'Dee']) doJoin(app as never, { displayName: name });
+	expect(() => doJoin(app as never, { displayName: 'Kim', personId: person.id })).toThrow(RoomFullError);
+});
+
+test('D-18: a spot opens when someone leaves', () => {
+	delete process.env.ENCORE_MAX_PHONES;
+	const app = installApp(4);
+	const joined = ['Ana', 'Ben', 'Cy', 'Dee'].map((n) => doJoin(app as never, { displayName: n }).singer);
+	expect(() => doJoin(app as never, { displayName: 'Eve' })).toThrow(RoomFullError);
+	app.presence.forget(joined[0]!.id);
+	expect(doJoin(app as never, { displayName: 'Eve' }).singer.displayName).toBe('Eve');
+});
+
+test('D-18: ENCORE_MAX_PHONES overrides the setting, and 0 means no cap', async () => {
+	const app = installApp(4);
+	process.env.ENCORE_MAX_PHONES = '0';
+	expect(phoneCap(app as never)).toBe(0);
+	for (const name of ['Ana', 'Ben', 'Cy', 'Dee', 'Eve', 'Fay'])
+		expect((await post({ displayName: name })).status).toBe(200);
+	process.env.ENCORE_MAX_PHONES = '6';
+	expect(phoneCap(app as never)).toBe(6);
+	expect((await post({ displayName: 'Gus' })).status).toBe(409);
+});
+
+test('D-18: the setting defaults to 20 and holds 0 or 4..40', () => {
+	delete process.env.ENCORE_MAX_PHONES;
+	const app = installApp(20);
+	expect(phoneCap(app as never)).toBe(20);
+	for (const [asked, kept] of [
+		[0, 0],
+		[4, 4],
+		[40, 40],
+		[3, 40],
+		[41, 40],
+		[5.5, 40]
+	] as const) {
+		app.settings.setGlobal({ maxPhones: asked });
+		expect(app.settings.getGlobal().maxPhones, String(asked)).toBe(kept);
+	}
+});

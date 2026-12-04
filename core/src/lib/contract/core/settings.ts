@@ -76,7 +76,12 @@ export interface GlobalSettings {
 	joinOrigin: string;
 	/** In flight at once — never a lifetime quota. */
 	maxProcessesPerSinger: number;
+	/** Most phones in one party (D-18, R7); 0 = no cap. `ENCORE_MAX_PHONES` overrides it. */
+	maxPhones: number;
 }
+
+/** A-16's stepper bound on the number itself; no cap is spelled 0 (D-18). */
+export const MAX_PHONES_CEILING = 40;
 
 /** No cap, and it INVERTS every ordinary comparison. See docs/SERVER.md#settings-scopes. */
 export const PROCESSES_UNCAPPED = 0;
@@ -93,7 +98,8 @@ export const DEFAULT_GLOBAL_SETTINGS: GlobalSettings = {
 	asrModel: DEFAULT_ASR_MODEL,
 	syncMode: DEFAULT_SYNC_MODE,
 	joinOrigin: '',
-	maxProcessesPerSinger: 3
+	maxProcessesPerSinger: 3,
+	maxPhones: 20
 };
 
 /** `null` when it cannot be an origin; `''` survives as `''`, so a caller can tell cleared from rejected. */
@@ -131,7 +137,12 @@ const GLOBAL_FIELD_RULES: FieldRules<
 	syncMode: admitted(stringId(isValidSyncMode)),
 	// An unusable origin keeps the current one: re-enabling auto-detection puts `localhost` in the QR.
 	joinOrigin: (input, base) => normalizeJoinOrigin(input) ?? base,
-	maxProcessesPerSinger: (input, base) => normalizeMaxProcesses(input) ?? base
+	maxProcessesPerSinger: (input, base) => normalizeMaxProcesses(input) ?? base,
+	// 0 (no cap) or 4..40, the A-16 stepper's range; anything else keeps the current value.
+	maxPhones: (input, base) =>
+		typeof input === 'number' && Number.isInteger(input) && (input === 0 || (input >= 4 && input <= MAX_PHONES_CEILING))
+			? input
+			: base
 };
 
 /** A caller patching existing settings MUST pass the current values as `base`.

@@ -3,9 +3,9 @@
 // PRESENCE IS "HAS AN OPEN SOCKET", AND `away` IS DISTINCT FROM GONE. A singer in the room but unreachable — a
 // locked phone, a pocket — is counted AWAY: greyed on the TV, still holding their place and their songs.
 // Nothing on the wire announces "gone", so departure is decided by a GRACE CLOCK that the 20s membership sweep
-// (server.ts:MEMBERSHIP_SWEEP_MS) advances, while `here`/`away` move on socket EDGES and broadcast at once
-// (server.ts open/close → refreshMembership). Every claim below lives on the edge half, which is why no test
-// here waits out a sweep.
+// (ws/room.ts:MEMBERSHIP_SWEEP_MS) advances. `here` moves on the open edge at once; `away` follows the last close
+// by D-20's 60 s (ws/room.ts close → a timed refreshMembership), shortened to 2 s for this file. No test here
+// waits out a sweep.
 //
 // NO GRACE SETTING IS WRITTEN, AND THAT IS THE POINT. `presenceGraceMinutes` defaults to 90, so a test of the
 // `gone` transition would have to shorten it rather than wait — but p8 never tested `gone`. Its away arm
@@ -56,9 +56,11 @@ const PHONE_NAMES = ['Ada', 'Bea', 'Cai', 'Deb', 'Eve', 'Fin', 'Gio', 'Han', 'Ir
 const SEARCH_TERM = 'bohemian';
 /** 10s covers a full 250ms-backoff cycle plus the hello → queue:sync handshake. */
 const RECONNECT_TIMEOUT = 10_000;
-/** p8's own ceiling for a presence edge to reach the TV. The broadcast is synchronous with the close, so this
- *  is slack, not a duration anything is expected to take. */
+/** p8's own ceiling for a presence edge to reach the TV: the shortened away delay below plus slack. */
 const PRESENCE_TIMEOUT = 15_000;
+
+// D-20 marks a dropped phone away after 60 s; this core marks it after 2 s so the test does not wait a minute.
+test.use({ coreEnv: { ENCORE_AWAY_AFTER_MS: '2000' } });
 
 /** What the init script publishes on `window`. */
 interface SocketProbe {
@@ -459,8 +461,8 @@ test('a severed phone shows as AWAY, keeps its queued song, and returns as here'
 			.poll(() => chipAway(tv, away!.name), {
 				timeout: PRESENCE_TIMEOUT,
 				message:
-					`the TV's roster never marked ${away!.name} as away — presence.disconnect should broadcast ` +
-					`near-instantly on close(3000). src/lib/server/realtime/presence.ts disconnect; server.ts close()`
+					`the TV's roster never marked ${away!.name} as away — the close should schedule a membership ` +
+					`refresh ENCORE_AWAY_AFTER_MS later. src/lib/server/ws/room.ts close(); realtime/presence.ts evaluate`
 			})
 			.toBe(true);
 

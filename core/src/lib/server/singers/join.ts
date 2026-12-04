@@ -47,6 +47,22 @@ export class RoomNotFoundError extends Error {
 	}
 }
 
+/** Thrown when the party already holds its cap of phones (D-18). `cap` is the number every surface shows. */
+export class RoomFullError extends Error {
+	readonly cap: number;
+	constructor(cap: number) {
+		super('This party is full.');
+		this.cap = cap;
+	}
+}
+
+/** Most phones in one party: `ENCORE_MAX_PHONES` when set, else the admin's setting. 0 = no cap (D-18, R7). */
+export function phoneCap(app: EncoreApp): number {
+	const env = process.env.ENCORE_MAX_PHONES?.trim();
+	if (env && /^\d+$/.test(env)) return Number(env);
+	return app.settings.getGlobal().maxPhones;
+}
+
 /** Case- and whitespace-insensitive, because "dana" and "Dana " are the same person to everyone else. */
 const nameKey = (name: string): string => storedDisplayName(name).toLowerCase().replace(/\s+/g, ' ');
 
@@ -177,6 +193,15 @@ export function doJoin(app: EncoreApp, input: JoinInput): JoinResult {
 
 	const name = (input.displayName ?? '').trim();
 	if (!name) throw new Error('display name required');
+	// Everyone not gone holds a spot; a kept person coming back to a seat they hold is never refused (D-18).
+	const cap = phoneCap(app);
+	if (cap > 0) {
+		const { here, away } = roomMembership(app, room.id);
+		const held = new Set([...here, ...away].map((s) => s.id));
+		const holdsSeat =
+			!!input.personId && app.singers.byPerson(input.personId).some((s) => s.roomId === room.id && held.has(s.id));
+		if (!holdsSeat && held.size >= cap) throw new RoomFullError(cap);
+	}
 	// On the current token every earlier night ends, a copied singer cookie's included. A grace retry only replaces
 	// its own night that never got going (no socket, no turn), so a stale copy cannot sign the owner out.
 	if (input.personId && input.rotating) {
