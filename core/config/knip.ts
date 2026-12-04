@@ -22,6 +22,8 @@ const config: KnipConfig = {
 		'src/routes/**/+page.server.ts',
 		'src/routes/**/+layout.server.ts',
 		'src/routes/**/+layout.{svelte,ts}',
+		// A layout reset (`+layout@.svelte`, `+layout@group.svelte`): /tv/next's (#2598).
+		'src/routes/**/+layout@*.svelte',
 		'src/routes/**/+error.svelte',
 		'src/routes/**/+server.ts',
 		// The dev-only /components stories, mounted by `+page.devsvelte` routes knip does not parse (#1143).

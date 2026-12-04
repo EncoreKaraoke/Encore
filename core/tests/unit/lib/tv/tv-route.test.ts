@@ -195,3 +195,14 @@ test('TV-41: /tv?ui=next is its own route, previewed only, painted from the snap
 	expect(room).toContain('epoch: ring.epoch, rev: ring.rev');
 	expect(room).toContain('tvSnapshotOf(screen, fixture.room, fixture.facts)');
 });
+
+test("#2598 (TV-13/TV-14): /tv?ui=next resets past /tv's layout, so it never loads app.css; the old /tv still does", () => {
+	const layout = read('src/routes/tv/next/+layout@.svelte');
+	expect(layout).toContain("import '$lib/tv/next.css';");
+	const css = read('src/lib/tv/next.css');
+	const imports = [...css.matchAll(/@import\s+'([^']+)'/g)].map((m) => m[1]);
+	expect(imports).toEqual(['../design/tokens.css', '../design/fonts.css', './glow-tv.css']);
+	// The old page is unchanged: its layout still brings tv.css, and tv.css app.css.
+	expect(read('src/routes/tv/+layout.svelte')).toContain("import '../../tv.css';");
+	expect(read('src/tv.css')).toContain("@import './app.css';");
+});

@@ -890,7 +890,8 @@ chunk both shared, which a retry of either could never fetch again. Phase 9 dele
 
 The root layout holds only the head and imports no stylesheet. The phone layout imports `phone.css` (`app.css`
 plus the phone glows), so it and the dock ship as one sheet; `/tv` imports `tv.css` (`app.css`, the TV tokens
-and `lib/tv/glow-tv.css`, never the phone glows, DS-23); every other surface's own `+layout.svelte` imports
+and `lib/tv/glow-tv.css`, never the phone glows, DS-23; the new TV at `/tv?ui=next` loads `lib/tv/next.css`
+instead, never `app.css`); every other surface's own `+layout.svelte` imports
 `screens.css` (#1309). A shared `app.css` chunk would split the phone's sheet in two and cost about 480 B gzip;
 `tests/unit/routes/route-styles.test.ts` checks every page has exactly its surface's one.
 
@@ -3076,8 +3077,14 @@ the ones an innocent edit breaks.
 
 The redesign's TV is built beside the old one. In a previewed box (DL-BLD-58), `/tv?ui=next` is the new TV and plain
 `/tv` stays the old one, so a box trying the new phone screens keeps a TV that plays. `src/hooks.ts` reroutes
-`/tv?ui=next` to its own route, `src/routes/tv/next` (under the TV layout, for `tv.css`), so the new TV is its own
-chunk and the old `/tv` page's bundle doesn't grow; that route sends anyone not previewing back to `/tv`. Its page renders `src/lib/tv/TvApp.svelte`.
+`/tv?ui=next` to its own route, `src/routes/tv/next`, so the new TV is its own chunk and the old `/tv` page's bundle
+doesn't grow; that route sends anyone not previewing back to `/tv`. Its page renders `src/lib/tv/TvApp.svelte`.
+
+- **Its own stylesheet (#2598, TV-13/TV-14):** `next/+layout@.svelte` resets past the `/tv` layout, so the new TV
+  never loads `tv.css` or `app.css`, whose global Tailwind rules (blurs, filters, `transition: all`) the TV
+  denylist forbids. It imports `lib/tv/next.css`: the design tokens and faces, `glow-tv.css`, and the base rules it
+  had from `app.css` (no margin on the page, `border-box`, the body face), scoped to `[data-tv-root]`. Its CSS
+  has 0 denylist findings (`css-baseline.mjs --tv` over the files it loads).
 
 - **First paint (TV-41):** the load sets the TV cookie as the old page does and returns `app.tvPageSnapshot`, the `TvSnapshot` this screen's socket would be sent
   (built by the room channel's own `tvSnapshotOf`, with no socket), with the ring's epoch and rev. The right scene
