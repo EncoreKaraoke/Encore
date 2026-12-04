@@ -1,0 +1,183 @@
+// ENC-TVF-010 (TV-08, TV-20..25, TV-68, TV-70, TV-73) in a real browser: the C11 gallery's live case, the engine on a
+// song clock the test drives (`window.encLyricClock`), at 960 × 540.
+import { test, expect, type Page } from '@playwright/test';
+import { startGallery, type Gallery } from '../playwright/world/gallery';
+import { frameQuery } from '$lib/gallery/enc/registry';
+import { tvBudget } from '../playwright/world/tv';
+
+test.describe.configure({ mode: 'default' });
+
+let gallery: Gallery;
+test.beforeAll(async ({ browser }) => {
+	test.setTimeout(120_000);
+	gallery = await startGallery('/components/enc/frame');
+	const context = await browser.newContext();
+	await gallery.open(await context.newPage(), '/components/enc/frame?frame=tv&section=C11', '[data-case="live"]');
+	await context.close();
+});
+test.afterAll(async () => gallery?.stop());
+
+const LIVE = '[data-case="live"]';
+type Clock = { now(): number; seek(s: number): void; drift(ms: number): void; pause(): void; play(): void };
+
+async function open(page: Page): Promise<void> {
+	await page.setViewportSize({ width: 960, height: 540 });
+	const q = frameQuery({ frame: 'tv', text: 100, phase: 'peak', reduceMotion: true, section: 'C11' });
+	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}&case=live`, { waitUntil: 'networkidle' });
+	await page.waitForFunction(() => 'encLyricClock' in window);
+}
+const clock = (page: Page, fn: (c: Clock) => unknown) =>
+	page.evaluate(`(${fn.toString()})(window.encLyricClock)`) as Promise<unknown>;
+const seek = (page: Page, s: number) =>
+	page.evaluate((s) => (window as never as { encLyricClock: Clock }).encLyricClock.seek(s), s);
+const cur = (page: Page) => page.locator(`${LIVE} .ly[data-role="cur"]:not(.instrumental)`);
+
+/** The current line's wipe pairs: each animation's time against the clock's (ms since the line's start). */
+const pairs = (page: Page, lineStart: number) =>
+	page.evaluate((start) => {
+		const c = (window as never as { encLyricClock: Clock }).encLyricClock;
+		const want = (c.now() - start) * 1000;
+		const ly = document.querySelector('[data-case="live"] .ly[data-role="cur"]:not(.instrumental)')!;
+		return [...ly.querySelectorAll('.row')].map((row) => {
+			const parts = [row.querySelector('.ly-wipe')!, row.querySelector('.ly-fill')!];
+			const anims = parts.flatMap((el) => el.getAnimations());
+			return anims.map((a) => ({
+				off: Math.abs(Number(a.currentTime) - want),
+				state: a.playState,
+				timing: (a.effect as KeyframeEffect).getTiming(),
+				offsets: (a.effect as KeyframeEffect).getKeyframes().map((k) => k.computedOffset)
+			}));
+		});
+	}, lineStart);
+
+test('TV-08: the 40-character line is two rows; the 64-letter word steps its row down and never clips', async ({
+	page
+}) => {
+	await open(page);
+	await seek(page, 5);
+	await expect(cur(page).locator('.row')).toHaveCount(2);
+	await expect(cur(page).locator('.row .ly-base').first()).toHaveText('And I have been doing');
+	await seek(page, 19.2);
+	await expect(cur(page)).toHaveAttribute('data-step', /dim|wrap/);
+	const row = cur(page).locator('.row');
+	const clipped = await row.evaluate((r) => r.scrollWidth > r.clientWidth + 0.5);
+	expect(clipped).toBe(false);
+});
+
+test('TV-21: one clip-and-mirror pair per row, offsets from the word times, row 2 started by its delay', async ({
+	page
+}) => {
+	await open(page);
+	await seek(page, 5);
+	await expect(cur(page).locator('.row')).toHaveCount(2);
+	const rows = await pairs(page, 4.5);
+	expect(rows.map((r) => r.length)).toEqual([2, 2]);
+	for (const [wipe, fill] of rows) expect(fill!.offsets).toEqual(wipe!.offsets);
+	expect(rows[0]![0]!.timing.delay).toBe(0);
+	expect(rows[1]![0]!.timing.delay).toBeCloseTo(3000, 0);
+	// Row 1 is "And I have been doing": its second word starts 0.6 s into the row's 2.9 s span.
+	expect(rows[0]![0]!.offsets.some((o) => Math.abs((o ?? -1) - 0.6 / 2.9) < 0.001)).toBe(true);
+	const classes = await cur(page).evaluate((ly) => [...ly.querySelectorAll('*')].flatMap((e) => [...e.classList]));
+	expect(classes.some((c) => /active|done/.test(c))).toBe(false);
+});
+
+test('TV-68: while a line plays, the lyric stack sees no mutation and no custom-property write', async ({ page }) => {
+	await open(page);
+	await seek(page, 4.6);
+	await expect(cur(page).locator('.row')).toHaveCount(2);
+	await page.waitForTimeout(300);
+	const seen = await page.evaluate(async () => {
+		const stack = document.querySelector('[data-case="live"] .lyrics')!;
+		let mutations = 0;
+		let props = 0;
+		const real = CSSStyleDeclaration.prototype.setProperty;
+		CSSStyleDeclaration.prototype.setProperty = function (...a: Parameters<typeof real>) {
+			if (a[0].startsWith('--')) props++;
+			return real.apply(this, a);
+		};
+		const mo = new MutationObserver((r) => (mutations += r.length));
+		mo.observe(stack, { subtree: true, childList: true, attributes: true, characterData: true });
+		// The rest of the line: 4.9 s to 8.9 s, one line, nothing per word.
+		await new Promise((r) => setTimeout(r, 3500));
+		mo.disconnect();
+		CSSStyleDeclaration.prototype.setProperty = real;
+		return { mutations, props };
+	});
+	expect(seen).toEqual({ mutations: 0, props: 0 });
+});
+
+test('TV-22: 120 ms of drift is corrected within one check; 30 ms is left alone', async ({ page }) => {
+	await open(page);
+	await seek(page, 5);
+	await page.waitForTimeout(300);
+	await clock(page, (c) => c.drift(30));
+	await page.waitForTimeout(350);
+	let rows = await pairs(page, 4.5);
+	expect(rows[0]![0]!.off).toBeGreaterThan(15);
+	await clock(page, (c) => c.drift(120));
+	await page.waitForTimeout(250);
+	rows = await pairs(page, 4.5);
+	expect(rows.flat().every((a) => a.off < 50)).toBe(true);
+});
+
+test('TV-22: pause pauses the pair; play resumes it from the clock, the same animations', async ({ page }) => {
+	await open(page);
+	await seek(page, 5);
+	await page.waitForTimeout(300);
+	// Tag the running animation, so the one that plays on after the pause is shown to be the same object.
+	const wipe = cur(page).locator('.ly-wipe').first();
+	await wipe.evaluate((w) => void (w.getAnimations()[0]!.id = 'tagged'));
+	await clock(page, (c) => c.pause());
+	await page.waitForTimeout(250);
+	expect((await pairs(page, 4.5)).flat().every((a) => a.state === 'paused')).toBe(true);
+	await clock(page, (c) => c.play());
+	await page.waitForTimeout(250);
+	const rows = (await pairs(page, 4.5)).flat();
+	expect(rows.every((a) => a.state === 'running' && a.off < 50)).toBe(true);
+	expect(await wipe.evaluate((w) => w.getAnimations().map((a) => a.id))).toEqual(['tagged']);
+});
+
+test('TV-70, TV-73: no blur on any lyric part; no animation fills forwards, and a sung row leaves no layer', async ({
+	page
+}) => {
+	await open(page);
+	await seek(page, 3.6);
+	await page.waitForTimeout(800);
+	const parts = await page.evaluate(() =>
+		[...document.querySelectorAll('[data-case="live"] :is(.ly, .ly-base, .ly-wipe, .ly-fill)')].map((el) => {
+			const s = getComputedStyle(el);
+			return {
+				blur: s.textShadow !== 'none' || s.filter !== 'none',
+				layer: s.willChange !== 'auto',
+				fills: el.getAnimations().map((a) => (a.effect as KeyframeEffect).getTiming().fill)
+			};
+		})
+	);
+	expect(parts.length).toBeGreaterThan(0);
+	expect(parts.some((p) => p.blur)).toBe(false);
+	expect(parts.some((p) => p.layer)).toBe(false);
+	expect(parts.flatMap((p) => p.fills).filter((f) => f === 'forwards' || f === 'both')).toEqual([]);
+});
+
+test('TV-25: between lines the instrumental row counts down once a second', async ({ page }) => {
+	await open(page);
+	await seek(page, 12.5);
+	const count = page.locator(`${LIVE} .instrumental .count`);
+	await expect(count).toHaveText('0:07');
+	await expect(count).toHaveText('0:06', { timeout: 1500 });
+});
+
+// shortcut: the §8 traces (6× and 4× CPU) belong to a build, so they run on /tv once T-04 mounts the engine. On this
+// dev server the stage with no engine at all already traces 179-360 ms long tasks: vite's, not the engine's.
+// 04 §4.2 counts a clip-and-mirror pair as one wipe layer. The raw count here takes each half on its own, so it is
+// checked where one row sings: a one-row line, and the second row of a two-row line once the first has finished.
+test('the live stage keeps the TV budget while a row sings: DOM under 800, at most 4 promoted layers', async ({
+	page
+}) => {
+	await open(page);
+	for (const at of [1.5, 8]) {
+		await seek(page, at);
+		await page.waitForTimeout(300);
+		expect(await tvBudget(page), `at ${at} s`).toEqual([]);
+	}
+});
