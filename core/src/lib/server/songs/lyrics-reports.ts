@@ -6,6 +6,8 @@ import { ulid, type LyricsReportKind, type LyricsReportRow } from '../../contrac
 
 export const LYRICS_REPORT_KINDS: readonly LyricsReportKind[] = ['timing', 'words', 'wrong-song', 'other'];
 export const NOTE_MAX = 140;
+/** A closed report can be reopened this long after its close (D-46, the toast's Undo). */
+export const REOPEN_WINDOW_MS = 10_000;
 
 export interface Reporter {
 	singerId: string;
@@ -86,6 +88,34 @@ export class LyricsReports {
 			.returning({ id: lyricsReports.id })
 			.all();
 		return closed.length ? 'ok' : 'not_found';
+	}
+
+	/** D-46 kind (b): take back a close within `windowMs` of it. 'not_found' for no such closed report, or one whose
+	 *  song is gone; 'expired' past the window. */
+	reopen(
+		id: string,
+		now: number,
+		songExists: (mediaId: string) => boolean,
+		windowMs = REOPEN_WINDOW_MS
+	): 'ok' | 'not_found' | 'expired' | 'stale' {
+		const row = this.#db
+			.select({ mediaId: lyricsReports.mediaId, closedAt: lyricsReports.closedAt })
+			.from(lyricsReports)
+			.where(eq(lyricsReports.id, id))
+			.get();
+		if (!row || row.closedAt === null || !songExists(row.mediaId)) return 'not_found';
+		if (now - row.closedAt > windowMs) return 'expired';
+		try {
+			this.#db
+				.update(lyricsReports)
+				.set({ closedAt: null, closedBy: null, closedReason: null })
+				.where(eq(lyricsReports.id, id))
+				.run();
+		} catch {
+			// One open report per person per song: the same guest reported this song again inside the window.
+			return 'stale';
+		}
+		return 'ok';
 	}
 
 	/** Close every open report on one song (D-46: its lyrics were saved, or the song was deleted). How many closed. */
