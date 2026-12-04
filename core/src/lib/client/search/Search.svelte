@@ -2,8 +2,7 @@
   in three groups: Ready tonight, Not ready yet (the online part, from 3 characters) and Can't make tonight, or the
   no-match card with the crates. Each settled query replaces the entry's URL (`?q=`), so typing adds no history and Back
   leaves Search. Add is G-05's (the tick, the toast with your place, Undo).
-  shortcut: no song sheet (G-10) or banned-song popup (D-49, §12) yet; crate chips link to G-08's route; the wide
-  layout is phase 5. -->
+  shortcut: no song sheet (G-10) or banned-song popup (D-49, §12) yet; the wide layout is phase 5. -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { browser } from '$app/environment';
@@ -26,7 +25,7 @@
 	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
 	import Wifi from '$lib/components/enc/icons/Wifi.svelte';
-	import { SearchRun, cleanQ, noMatch } from './query.svelte';
+	import { Q_MAX, SearchRun, cleanQ, noMatch } from './query.svelte';
 
 	const s = t.search;
 	const online = () => party.connection === 'online';
@@ -77,8 +76,9 @@
 		input?.setSelectionRange(q.length, q.length);
 	}
 	function onkeydown(e: KeyboardEvent) {
-		// G-06 §6: Escape in an empty field goes back.
+		// G-06 §6: Escape in an empty field goes back; Enter blurs (the keyboard goes down, the results stay).
 		if (e.key === 'Escape' && !value) back();
+		if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.target.blur();
 	}
 
 	// Offline, the online part says it waits and the library rows stay; back online, the query runs again.
@@ -107,6 +107,7 @@
 				bind:value={value}
 				mode="field"
 				placeholder={s.placeholder}
+				maxlength={Q_MAX}
 				oninput={settle}
 				onclear={() => settle('')}
 			/>
@@ -137,10 +138,8 @@
 				{#if crates.length}
 					<p class="try">
 						{s.tryCrate}
-						<!-- shortcut: /crates/[id] is G-08's route, not built yet, so resolve() cannot type it. -->
 						{#each crates as c (c.id)}
-							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-							<a href={`/crates/${c.id}`}>{c.name}</a>
+							<a href={resolve(`/crates/${c.id}`)}>{c.name}</a>
 						{/each}
 					</p>
 				{/if}
@@ -160,9 +159,7 @@
 							{#snippet actions()}
 								<ul class="chips">
 									{#each crates as c (c.id)}
-										<!-- shortcut: G-08's route, as above. -->
-										<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-										<li><a class="chip" href={`/crates/${c.id}`}>{c.name}</a></li>
+										<li><a class="chip" href={resolve(`/crates/${c.id}`)}>{c.name}</a></li>
 									{/each}
 								</ul>
 							{/snippet}
@@ -204,7 +201,14 @@
 						{/if}
 						{#if run.library.status === 'ok' || run.library.status === 'offline'}
 							<p class="foot" data-region="search-foot">
-								{s.foot}<a href={resolve('/discover')}>{s.footLink}</a>{s.footEnd}
+								<!-- G-06 §6: it goes back, like Back, so Search leaves no entry behind it. -->
+								{s.foot}<a
+									href={resolve('/discover')}
+									onclick={(e) => {
+										e.preventDefault();
+										back();
+									}}>{s.footLink}</a
+								>{s.footEnd}
 							</p>
 						{/if}
 					</div>

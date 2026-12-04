@@ -16,6 +16,7 @@
 		clearable?: boolean;
 		invalid?: boolean;
 		describedBy?: string;
+		maxlength?: number;
 		oninput: (q: string) => void;
 		onclear: () => void;
 		ondoor?: () => void;
@@ -30,6 +31,7 @@
 		clearable = true,
 		invalid = false,
 		describedBy,
+		maxlength,
 		oninput,
 		onclear,
 		ondoor
@@ -72,6 +74,7 @@
 			aria-label={label ? undefined : placeholder}
 			aria-invalid={invalid || undefined}
 			aria-describedby={describedBy}
+			maxlength={maxlength}
 			autocomplete="off"
 			spellcheck={type === 'password' ? false : undefined}
 			enterkeyhint={type === 'text' ? 'search' : undefined}

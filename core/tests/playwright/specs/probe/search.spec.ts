@@ -86,6 +86,27 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('G-06 §6, §7: Enter puts the keyboard down and keeps the results; the field takes 100; the foot link goes back', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page, open } = await room(world, 'Eve');
+		await open();
+		await expect(field(page)).toHaveAttribute('maxlength', '100');
+		const entries = await page.evaluate(() => history.length);
+		await typeSlowly(page, 'car');
+		const row = page.locator(READY).locator('li', { hasText: 'sweet-caroline' });
+		await expect(row).toBeVisible({ timeout: 10_000 });
+		await page.keyboard.press('Enter');
+		await expect(field(page)).not.toBeFocused();
+		await expect(row).toBeVisible();
+		// "look through the crates" is Back: Discover again, with no entry added.
+		await page.locator('[data-region="search-foot"] a').click();
+		await expect(page).toHaveURL(/\/discover$/);
+		expect(await page.evaluate(() => history.length)).toBe(entries);
+		await worker.stop();
+	});
+
 	test('G-06-AT-09: no match says so, with one chip per crate the guest can open', async ({ world }) => {
 		test.setTimeout(180_000);
 		const { worker, page } = await room(world, 'Bo');
