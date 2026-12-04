@@ -8,7 +8,7 @@ import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { JobRepository } from '$lib/server/jobs/repository';
 import { SavedWorkers } from '$lib/server/jobs/saved-workers';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
-import { clearLeftoverTests, leftoverTestRefs, sampleWav } from '$lib/server/jobs/worker-test';
+import { TEST_LYRICS, clearLeftoverTests, leftoverTestRefs, sampleWav } from '$lib/server/jobs/worker-test';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -115,6 +115,19 @@ test('B8: a test gives one step per job type the worker has on, each on the samp
 	expect(h.deleted.sort()).toEqual(
 		[`audio/${id}.wav`, `derived/stems/${id}-instrumental.flac`, `test/${id}.wav`].sort()
 	);
+});
+
+test('B8: the align step re-times the bundled words as a pasted fix, asks no provider, and its lyrics are deleted', async () => {
+	const lyrics = (a: Assign) => `derived/lyrics/${a.mediaId}-manual-word.json`;
+	const h = boot((a) => done(a, a.jobType === 'align' ? { lyrics: { uri: lyrics(a) } } : {}));
+	h.join('w1', ['align']);
+	expect((await run(h)).view.result.steps).toEqual([{ job: 'align', ms: 1500, ok: true }]);
+	const align = h.sent.find((c): c is Assign => c.type === 'job:assign')!;
+	expect(align.params).toMatchObject({ pinnedRef: lyrics(align), pinnedText: TEST_LYRICS });
+	// No artist or title to look words up by, so no provider is asked.
+	expect(align.params.artist).toBeUndefined();
+	expect(align.params.track).toBeUndefined();
+	expect(h.deleted).toContain(lyrics(align));
 });
 
 test('B8: a job type turned off, or one it cannot do, is not a step', async () => {
