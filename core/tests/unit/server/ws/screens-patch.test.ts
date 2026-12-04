@@ -189,6 +189,31 @@ describe("the room's screens on the phone socket (D-41)", () => {
 		tab.ws.close();
 	});
 
+	// The old /tv hides "Make this the TV" while a tap would be refused: `tv:tap` on connect, and again when it moves.
+	test('tv:tap tells a screen whether its tap would take the seat, on connect and when a lock moves it', async () => {
+		const room = app.activeRoomId;
+		const taps = (c: Client) => c.frames.filter((f) => f.type === 'tv:tap').map((f) => f.canTap);
+		const tab = await connect('tv=tvTap');
+		expect(taps(tab)).toEqual([true]);
+		app.rooms.takeHost(room, maya.id, app.now());
+		app.rooms.setHostLocks(room, ['skip']);
+		app.roomChanged!();
+		await until(() => taps(tab).length === 2);
+		expect(taps(tab)).toEqual([true, false]);
+		// A broadcast that changes nothing tells nothing.
+		app.roomChanged!();
+		await Bun.sleep(100);
+		expect(taps(tab)).toEqual([true, false]);
+		const late = await connect('tv=tvTapLate');
+		expect(taps(late)).toEqual([false]);
+		app.rooms.releaseHost(room);
+		app.roomChanged!();
+		await until(() => taps(tab).length === 3 && taps(late).length === 2);
+		expect([taps(tab).at(-1), taps(late).at(-1)]).toEqual([true, true]);
+		tab.ws.close();
+		late.ws.close();
+	});
+
 	test("a copy's drift reaches the phone only when its card changes", async () => {
 		const tv = await connect('tv=tvMain');
 		const copy = await connect('tv=tvDen');

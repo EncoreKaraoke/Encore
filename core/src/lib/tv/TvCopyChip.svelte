@@ -14,14 +14,16 @@
 	let {
 		onclaim,
 		tvOnline,
-		next = false
-	}: { onclaim: (e: MouseEvent) => void; tvOnline: boolean; next?: boolean } = $props();
+		next = false,
+		canTap = true
+	}: { onclaim: (e: MouseEvent) => void; tvOnline: boolean; next?: boolean; canTap?: boolean } = $props();
 </script>
 
 <div class="copy-chip">
 	<!-- No live region here: the page's own (mounted empty with the page) announces every seat change. -->
 	<span class="copy-line" data-sizer={copyLine(false)}><span>{copyLine(tvOnline, next)}</span></span>
-	<button type="button" class="copy-claim" onclick={onclaim}>Make this the TV</button>
+	<!-- shim: legacy-adapter. No dead button: gone while a tap would be refused (DL-BLD-65, `tv:tap`). -->
+	{#if canTap}<button type="button" class="copy-claim" onclick={onclaim}>Make this the TV</button>{/if}
 </div>
 
 <style>

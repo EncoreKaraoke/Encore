@@ -65,6 +65,8 @@ export function tvRoom(ctl: Pick<GaplessController, 'isBehind' | 'isCatchingUp'>
 		tvOnline: true,
 		// The room's TV, back mid-song: it takes the seat when this song ends (`tv:seat`'s `next`), and its chip says so.
 		seatNext: false,
+		// shim: legacy-adapter. Would "Make this the TV" take the seat (`tv:tap`, DL-BLD-65)? A copy hides it while not.
+		canTap: true,
 		// What this screen shows (`tv:show`), set by the host or a `?show=words` bookmark: the whole stage, or the words
 		// alone, a singer's monitor. Only a copy mid-song shows words only. docs/FRONTEND.md#words-only.
 		show: 'all' as TvShow,
@@ -220,6 +222,7 @@ export function tvRoom(ctl: Pick<GaplessController, 'isBehind' | 'isCatchingUp'>
 				room.offsetMs = clockOffset.offsetMs;
 			}
 			if (e.type === 'tv:show') room.show = e.show;
+			if (e.type === 'tv:tap') room.canTap = e.canTap; // shim: legacy-adapter
 			if (e.type === 'tv:seat') {
 				room.seatMine = e.mine;
 				room.tvOnline = e.tvOnline;

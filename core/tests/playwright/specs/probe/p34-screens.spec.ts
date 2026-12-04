@@ -459,4 +459,11 @@ test("a script's claim names the room's TV until the host locks screens; then it
 	expect(await scriptTold).toBe('removed');
 	await expect.poll(async () => (await tvRow(host))?.id).toBe(roomTv);
 	await expect(tv.locator('.copy-chip')).toHaveCount(0);
+	// No dead button: a copy opened while screens is locked shows its chip with no "Make this the TV" (DL-BLD-65), and
+	// it comes back when the host unlocks.
+	const copy = await openScreen(browser, world);
+	await expect(copy.locator('.copy-chip')).toBeAttached();
+	await expect(copy.locator('.copy-claim')).toHaveCount(0);
+	expect((await host.request.put('/api/room/host/locks', { data: { locks: [], all: false } })).status()).toBe(200);
+	await expect(copy.locator('.copy-claim')).toBeVisible();
 });

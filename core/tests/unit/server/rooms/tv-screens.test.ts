@@ -311,8 +311,12 @@ it('the Screens page names the TV; a tap on a /tv takes the seat only when tapNa
 		'tvSeats.claim(app.activeRoomId, key, true)'
 	);
 	const tap = server.split("case 'tv:claim':")[1]!.split('break;')[0]!;
-	expect(tap).toContain('const names = tapNamesTv(hostNow(app, roomId), app.now(), whoCanSkip);');
-	expect(tap).toContain('if (names) announceSeat(tvSeats.claim(roomId, ws.data.tvKey, true));');
+	expect(tap).toContain('tapTakes(ws.data.roomId!)');
+	expect(tap).toContain('announceSeat(tvSeats.claim(ws.data.roomId!, ws.data.tvKey, true));');
+	// The one rule, read by the claim and by the old /tv's `tv:tap` alike.
+	expect(server.split('function tapTakes(')[1]!.split('}')[0]).toContain(
+		'tapNamesTv(hostNow(app, roomId), app.now(), whoCanSkip)'
+	);
 	// API-07: an admin session grants nothing in room controls, so the socket never reads one.
 	expect(server.match(/hostByTokens\(|readAdminToken\(|hostToken/g)).toBeNull();
 	expect(server.match(/tvSeats\.claim\(/g)?.length).toBe(2);

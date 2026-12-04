@@ -53,6 +53,15 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 	let screenChanged = () => {};
 	const reloadFrame = (r: TvReload) =>
 		JSON.stringify({ t: 'event', e: { kind: 'tv.reload', ...r } } satisfies ServerFrame);
+	/** Would a tap on this room's `/tv` take the seat (DL-BLD-65)? The one rule `tv:claim` and `tv:tap` both read. */
+	function tapTakes(roomId: string): boolean {
+		const whoCanSkip = app.settings?.getRoom(roomId).whoCanSkip ?? 'everyone';
+		return tapNamesTv(hostNow(app, roomId), app.now(), whoCanSkip);
+	}
+	// shim: legacy-adapter. The last `tv:tap` answer the room's screens were told, so a change reaches them all once.
+	// shortcut: re-read on each room broadcast, so a quiet host's locks lifting at `opensAt` show at the next one.
+	const tapTold = new Map<string, boolean>();
+	const tapFrame = (canTap: boolean) => JSON.stringify({ type: 'tv:tap', canTap } satisfies ServerEvent);
 	function announceSeat(notices: SeatNotice[]): void {
 		statusMayHaveMoved();
 		for (const n of notices) {
@@ -275,6 +284,10 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 			ws.data.tvKey = ++nextTvKey;
 			tvSockets.set(ws.data.tvKey, ws);
 			announceSeat(tvSeats.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.tvScreen));
+			// shim: legacy-adapter. Whether its "Make this the TV" would take the seat (DL-BLD-65).
+			const canTap = tapTakes(ws.data.roomId);
+			tapTold.set(ws.data.roomId, canTap);
+			ws.send(tapFrame(canTap));
 			tvScreens.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.show);
 			// The screen's layout, told on every connect. A screen opening into the seat shows the whole stage.
 			if (seated(ws)) showEverythingOnSeat(ws.data.roomId, ws.data.tvKey);
@@ -368,12 +381,8 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 				case 'tv:claim':
 					// A tap takes the seat only with `screens` and `skip` open and anyone allowed to skip (DL-BLD-65,
 					// `tapNamesTv`); otherwise it moves nothing and the tab stays a copy that can end nothing.
-					if (ws.data.tvKey !== undefined) {
-						const roomId = ws.data.roomId!;
-						const whoCanSkip = app.settings?.getRoom(roomId).whoCanSkip ?? 'everyone';
-						const names = tapNamesTv(hostNow(app, roomId), app.now(), whoCanSkip);
-						if (names) announceSeat(tvSeats.claim(roomId, ws.data.tvKey, true));
-					}
+					if (ws.data.tvKey !== undefined && tapTakes(ws.data.roomId!))
+						announceSeat(tvSeats.claim(ws.data.roomId!, ws.data.tvKey, true));
 					// The new seat is the TV now: a hold left waiting for one starts here, as on the seat's hello.
 					if (seated(ws)) onTvHello(deps);
 					break;
@@ -394,6 +403,13 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 
 		/** Called on every room broadcast: at a song boundary, a room's TV that came back mid-song takes its seat. */
 		boundary(): void {
+			// shim: legacy-adapter. A lock or "Who can skip" changed what a tap would do: every screen hears it once.
+			const roomId = app.activeRoomId;
+			const canTap = tapTakes(roomId);
+			if (tapTold.has(roomId) && tapTold.get(roomId) !== canTap) {
+				tapTold.set(roomId, canTap);
+				for (const ws of tvSockets.values()) if (ws.data.roomId === roomId) ws.send(tapFrame(canTap));
+			}
 			if (state.playback.currentEntryId === seatEntryId && seatEntryId !== null) return;
 			seatEntryId = state.playback.currentEntryId;
 			announceSeat(tvSeats.boundary(app.activeRoomId));
