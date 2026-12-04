@@ -10,39 +10,64 @@ export function retryDelayMs(attempt: number, random: () => number = Math.random
 	return Math.round(base * (1 - JITTER + 2 * JITTER * random()));
 }
 
-/** Calls `tryOnce` until it answers true. `tries` counts the calls made so far. */
-export function useRetry(tryOnce: () => Promise<boolean>): { readonly tries: number } {
-	let tries = $state(0);
-	let timer: ReturnType<typeof setTimeout> | null = null;
-	let done = false;
+/** Calls `tryOnce` until it answers true, one call at a time. `tries` counts the calls made so far. */
+export class RetryLoop {
+	tries = $state(0);
+	#timer: ReturnType<typeof setTimeout> | null = null;
+	#done = false;
+	#inFlight = false;
+	#nudged = false;
+	readonly #tryOnce: () => Promise<boolean>;
 
-	const run = async () => {
-		if (done) return;
-		if (timer) clearTimeout(timer);
-		timer = null;
-		const attempt = tries++;
-		const ok = await tryOnce().catch(() => false);
-		if (ok) done = true;
-		else if (!done && !timer) timer = setTimeout(run, retryDelayMs(attempt));
+	constructor(tryOnce: () => Promise<boolean>) {
+		this.#tryOnce = tryOnce;
+	}
+
+	/** Try now. During a try, the nudge is kept: if that try fails, the next one starts at once. */
+	run = async (): Promise<void> => {
+		if (this.#done) return;
+		if (this.#inFlight) {
+			this.#nudged = true;
+			return;
+		}
+		if (this.#timer) clearTimeout(this.#timer);
+		this.#timer = null;
+		this.#inFlight = true;
+		this.#nudged = false;
+		const attempt = this.tries++;
+		const ok = await this.#tryOnce().catch(() => false);
+		this.#inFlight = false;
+		if (ok) this.#done = true;
+		else if (this.#done) return;
+		else if (this.#nudged) void this.run();
+		else this.#timer = setTimeout(this.run, retryDelayMs(attempt));
 	};
+
+	stop(): void {
+		this.#done = true;
+		if (this.#timer) clearTimeout(this.#timer);
+	}
+}
+
+export function useRetry(tryOnce: () => Promise<boolean>): { readonly tries: number } {
+	const loop = new RetryLoop(tryOnce);
 	const now = () => {
-		if (document.visibilityState === 'visible') void run();
+		if (document.visibilityState === 'visible') void loop.run();
 	};
 
 	$effect(() => {
-		void run();
+		void loop.run();
 		addEventListener('online', now);
 		document.addEventListener('visibilitychange', now);
 		return () => {
-			done = true;
-			if (timer) clearTimeout(timer);
+			loop.stop();
 			removeEventListener('online', now);
 			document.removeEventListener('visibilitychange', now);
 		};
 	});
 	return {
 		get tries() {
-			return tries;
+			return loop.tries;
 		}
 	};
 }

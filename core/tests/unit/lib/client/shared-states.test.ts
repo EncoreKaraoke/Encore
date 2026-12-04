@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 
 const { ConnectionBannerTimer, SHOW_AFTER_MS, CONNECTED_MS } =
 	await import('$lib/client/state/useConnectionBanner.svelte');
-const { retryDelayMs } = await import('$lib/client/state/useRetry.svelte');
+const { retryDelayMs, RetryLoop } = await import('$lib/client/state/useRetry.svelte');
 
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
@@ -63,5 +63,55 @@ describe('S-09 retry schedule (AR-25)', () => {
 		expect(retryDelayMs(0, () => 1)).toBe(600);
 		expect(retryDelayMs(9, () => 0)).toBe(6_400);
 		expect(retryDelayMs(9, () => 1)).toBe(9_600);
+	});
+});
+
+describe('S-09 retry loop: one try at a time', () => {
+	/** A tryOnce whose calls each wait for the test to settle them. */
+	function pending() {
+		const settle: ((ok: boolean) => void)[] = [];
+		return { settle, tryOnce: () => new Promise<boolean>((r) => settle.push(r)) };
+	}
+	const flush = () => new Promise<void>((r) => queueMicrotask(r)).then(() => Promise.resolve());
+
+	test('an online or visible nudge during a try starts no second request', async () => {
+		const p = pending();
+		const loop = new RetryLoop(p.tryOnce);
+		void loop.run();
+		void loop.run();
+		void loop.run();
+		expect(p.settle).toHaveLength(1);
+		p.settle[0]!(true);
+		await flush();
+		expect(loop.tries).toBe(1);
+		jest.advanceTimersByTime(60_000);
+		expect(p.settle).toHaveLength(1);
+	});
+
+	test('a nudge kept from a failed try retries at once, not after the back-off', async () => {
+		const p = pending();
+		const loop = new RetryLoop(p.tryOnce);
+		void loop.run();
+		void loop.run();
+		p.settle[0]!(false);
+		await flush();
+		expect(p.settle).toHaveLength(2);
+		p.settle[1]!(false);
+		await flush();
+		expect(p.settle).toHaveLength(2);
+		jest.advanceTimersByTime(retryDelayMs(1, () => 1));
+		expect(p.settle).toHaveLength(3);
+		loop.stop();
+	});
+
+	test('stop during a try schedules nothing after it', async () => {
+		const p = pending();
+		const loop = new RetryLoop(p.tryOnce);
+		void loop.run();
+		loop.stop();
+		p.settle[0]!(false);
+		await flush();
+		jest.advanceTimersByTime(60_000);
+		expect(p.settle).toHaveLength(1);
 	});
 });
