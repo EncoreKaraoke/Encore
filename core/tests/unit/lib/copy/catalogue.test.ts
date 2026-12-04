@@ -145,8 +145,13 @@ test('AR-39: every box warning key renders on the phone, the TV and admin', () =
 	expect(renderTvBox('box.nope')).toBeNull();
 });
 
+// Memoised: AR-37a walks from every guest and TV source, and re-reading each file per walk outgrew the 5 s timeout.
+const importCache = new Map<string, string[]>();
+
 /** Relative and `$lib/` imports of a source file, resolved to repo-relative paths that exist. */
 function importsOf(f: string): string[] {
+	const cached = importCache.get(f);
+	if (cached) return cached;
 	const text = read(f);
 	const out: string[] = [];
 	for (const [, spec] of text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
@@ -161,6 +166,7 @@ function importsOf(f: string): string[] {
 		);
 		if (hit) out.push(hit.replaceAll('\\', '/'));
 	}
+	importCache.set(f, out);
 	return out;
 }
 
