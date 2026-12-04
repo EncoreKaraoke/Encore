@@ -67,6 +67,44 @@ test('A-05-AT-02: each Copy puts its exact command on the clipboard and reads "C
 	}
 });
 
+test('ADM-SH-22: with no clipboard (as on plain http) Copy selects the command and says "Selected", not "Copied"', async ({
+	world,
+	browser
+}) => {
+	const context = await browser.newContext({ baseURL: world.baseURL, viewport: { width: 390, height: 844 } });
+	// 127.0.0.1 is a secure context, so the plain-http case is the clipboard API being absent.
+	await context.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+	const page = await context.newPage();
+	await page.goto('/admin/key', { waitUntil: 'networkidle' });
+	const first = pageOf(page).locator('[data-command="key-c1"]');
+	await first.getByRole('button').click();
+	await expect(first.getByRole('button')).toHaveText(t.admin.copy.selected);
+	expect(await page.evaluate(() => getSelection()?.toString())).toBe(k.s1.cmd);
+});
+
+test.describe('a minted key', () => {
+	// No ENCORE_ADMIN_TOKEN: the box makes its own key at boot and prints it in the log, where a test can read it.
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1', ENCORE_ADMIN_TOKEN: '' } });
+
+	test('A-05 §5: signed in, the page asks no admin API (so never gets the key) and shows no fixed-key note', async ({
+		world,
+		browser
+	}) => {
+		const minted = /Admin link: \S+#k=(\S+)/.exec(world.core.log())?.[1];
+		expect(minted, 'the boot log prints the minted key').toBeTruthy();
+		const page = await fresh(browser, world);
+		expect((await page.request.post('/api/admin/session', { data: { key: minted } })).status()).toBe(200);
+		const asked: string[] = [];
+		page.on('request', (r) => void (new URL(r.url()).pathname.startsWith('/api/admin/') && asked.push(r.url())));
+		await page.goto('/admin/key', { waitUntil: 'networkidle' });
+		await expect(pageOf(page).getByRole('link', { name: k.backSignedIn })).toBeVisible();
+		await expect(pageOf(page)).toContainText(k.s2.line[2]);
+		await expect(pageOf(page)).not.toContainText(k.fixedNote);
+		expect(asked, 'no /api/admin/* request, /api/admin/link included').toEqual([]);
+		expect(await page.content()).not.toContain(minted!);
+	});
+});
+
 test('A-05-AT-04: at 320 × 640 at 130 % nothing scrolls sideways and the first Copy is in view', async ({
 	world,
 	browser

@@ -55,7 +55,8 @@ test('ADM-SH-04 keyboard rule: a focused field hides the dock and --dock-h reads
 	browser
 }) => {
 	const page = await admin(world, browser);
-	await page.goto('/admin/more');
+	// Hydrated first: a field added before then is replaced by hydration and never takes focus.
+	await page.goto('/admin/more', { waitUntil: 'networkidle' });
 	await expect(dock(page)).toBeVisible();
 	// A-11's search isn't built: a plain text field in the page stands in for it.
 	await page.evaluate(() => {

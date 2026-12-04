@@ -1,5 +1,22 @@
 <!-- 00-shell §6 CommandBlock: a mono command that wraps anywhere, with its own Copy (ADM-SH-22). Copy writes with the
-  clipboard API on a secure page, else selects the text for a copy by hand; either way it reads "Copied" for 2 s. -->
+  clipboard API on a secure page and reads "Copied"; with no clipboard (plain http, or a refused write) it selects the
+  text for a copy by hand and reads "Selected". Either lasts 2 s. -->
+<script lang="ts" module>
+	/** Writes `text` to the clipboard when the page may, else selects `el`'s text. Which one happened. */
+	async function copyOrSelect(text: string, el: HTMLElement | null): Promise<'copied' | 'selected'> {
+		if (window.isSecureContext && navigator.clipboard) {
+			try {
+				await navigator.clipboard.writeText(text);
+				return 'copied';
+			} catch {
+				// Refused (no permission, no focus): fall through to a selection.
+			}
+		}
+		if (el) getSelection()?.selectAllChildren(el);
+		return 'selected';
+	}
+</script>
+
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
 	import { durations } from '$lib/design/tokens';
@@ -13,24 +30,25 @@
 	let { id, text, copy = true }: Props = $props();
 
 	let code = $state<HTMLElement | null>(null);
-	let copied = $state(false);
+	let done = $state<'copied' | 'selected' | null>(null);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => () => clearTimeout(timer));
 
 	async function onclick(): Promise<void> {
-		if (window.isSecureContext && navigator.clipboard) await navigator.clipboard.writeText(text).catch(() => {});
-		else if (code) getSelection()?.selectAllChildren(code);
-		copied = true;
+		done = await copyOrSelect(text, code);
 		clearTimeout(timer);
-		timer = setTimeout(() => (copied = false), durations.done);
+		timer = setTimeout(() => (done = null), durations.done);
 	}
+	const label = $derived(
+		done === 'copied' ? t.admin.copy.done : done === 'selected' ? t.admin.copy.selected : t.admin.copy.label
+	);
 </script>
 
 <div class="cmd" data-command={id}>
 	<code id={id} bind:this={code}>{text}</code>
 	{#if copy}
 		<Button variant="quiet" size="tap" aria-describedby={id} onclick={onclick}
-			><span aria-live="polite">{copied ? t.admin.copy.done : t.admin.copy.label}</span></Button
+			><span aria-live="polite">{label}</span></Button
 		>
 	{/if}
 </div>

@@ -1,8 +1,7 @@
 <!-- A-05 Where's my admin key?: where the log line is, a restart for a new key, and a fixed key. Static help, signed
-  out (the door) or signed in (the shell, under More). It never shows a key: signed in it asks /api/admin/link only
-  whether the key is fixed, and keeps nothing else of the answer. -->
+  out (the door) or signed in (the shell, under More). It never has a key: whether the key is fixed comes from its
+  server load, so the browser asks no admin API. -->
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { useEncUi } from '$lib/design/ui';
 	import { t } from '$lib/copy/en-admin';
@@ -13,18 +12,8 @@
 
 	useEncUi();
 	const k = t.admin.keyHelp;
-	let fixed = $state(false);
-	// §5: step 2's sentence gains the fixed-key note, as one more sentence.
-	const s2End = $derived(fixed ? [k.s2.line[2], k.fixedNote].join(' ') : k.s2.line[2]);
-
-	onMount(() => {
-		if (!data.admin.signedIn) return;
-		// §5: a failed check just leaves the note off.
-		void fetch(resolve('/api/admin/link'), { credentials: 'same-origin' })
-			.then((r) => (r.ok ? (r.json() as Promise<{ data?: { fixed?: boolean } }>) : null))
-			.then((b) => (fixed = b?.data?.fixed === true))
-			.catch(() => {});
-	});
+	// §5: on a fixed-key box, step 2's sentence gains the fixed-key note, as one more sentence.
+	const s2End = $derived(data.fixed ? [k.s2.line[2], k.fixedNote].join(' ') : k.s2.line[2]);
 </script>
 
 <svelte:head><title>{k.docTitle}</title></svelte:head>

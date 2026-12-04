@@ -10,7 +10,8 @@ export const t = {
 			back: 'Connected',
 			disabled: 'Reconnecting… Changes are off until the box is back.'
 		},
-		copy: { label: 'Copy', done: 'Copied' },
+		// `selected`: no clipboard (plain http), so the text is selected for a copy by hand.
+		copy: { label: 'Copy', done: 'Copied', selected: 'Selected' },
 		// screens/admin/00-shell.md §2 and §5: the two shells, the pill, the box drawer and the More hub (ENC-ADMA-003).
 		shell: {
 			brand: 'Encore',
