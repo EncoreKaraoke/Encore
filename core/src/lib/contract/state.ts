@@ -170,7 +170,8 @@ export interface RoomView {
 	boxAdmin?: { firstName: string };
 	started: boolean;
 	phasePending?: PhasePending | null;
-	ended?: EndedState;
+	/** D-23: set by `room.ended` while End the night's Undo is open; `room.patch { ended: null }` clears it. */
+	ended?: EndedState | null;
 	endAfter?: EndAfterState | null;
 }
 

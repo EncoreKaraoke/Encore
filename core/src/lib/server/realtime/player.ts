@@ -110,6 +110,12 @@ function beginSinging(deps: HubDeps, entry: QueueEntry): void {
  * pruned the playing entry without touching playback). Idle + playable → start it. Idle + dangling +
  * nothing playable → CLEAR the dangling id, or auto-start stays gated forever.
  */
+/** The turn that would start now: none while End the night's Undo is open (D-23), so nothing new starts then. */
+function nextToStart(deps: HubDeps): QueueEntry | null {
+	if (deps.stageHeld?.()) return null;
+	return nextPlayable(deps.state.entries, deps.mediaById, orderingOf(deps)).next ?? null;
+}
+
 export function reconcileOnReady(deps: HubDeps): void {
 	const { state } = deps;
 	// `entryResolves` (state/store.ts) is the single source of truth for "does currentEntryId name a live
@@ -118,7 +124,7 @@ export function reconcileOnReady(deps: HubDeps): void {
 	// now call this function unconditionally rather than pre-deciding.
 	const currentResolves = entryResolves(state.entries, state.playback.currentEntryId);
 	if (!currentResolves) {
-		const { next } = nextPlayable(state.entries, deps.mediaById, orderingOf(deps));
+		const next = nextToStart(deps);
 		if (next) {
 			beginSinging(deps, next);
 			// A partial reset leaks the previous singer's settings into a song that started while idle.
@@ -211,7 +217,7 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 		state.applyQueueOp(
 			outcome === 'failed' ? { op: 'play-failed', id: cur } : { op: 'status', id: cur, status: 'done' }
 		);
-	const { next } = nextPlayable(state.entries, deps.mediaById, orderingOf(deps));
+	const next = nextToStart(deps);
 	if (next) beginSinging(deps, next);
 	const hold = outcome === 'failed' && !!next;
 	heldForNotice.delete(state);
@@ -248,6 +254,15 @@ export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string |
 	state.setPlayback({ ...songStart(skipped), currentEntryId: skipped.id, isPlaying: true });
 	publishQueue(deps);
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
+	emitNowPlaying(deps);
+}
+
+/** End the night's close (D-23): the song on stage ends as skipped, with no room control asked; the room is told. */
+export function endStage(deps: HubDeps): void {
+	if (!deps.state.playback.currentEntryId) return;
+	heldForNotice.delete(deps.state);
+	advance(deps, 'skipped');
+	deps.publish({ type: 'playback:state', state: deps.state.playback, rev: deps.state.rev });
 	emitNowPlaying(deps);
 }
 
@@ -295,7 +310,7 @@ export function handlePlayerCommand(cmd: PlayerCommand, deps: HubDeps, sendToOri
 	switch (cmd.cmd) {
 		case 'play': {
 			if (!state.playback.currentEntryId) {
-				const { next } = nextPlayable(state.entries, deps.mediaById, orderingOf(deps));
+				const next = nextToStart(deps);
 				if (next) {
 					beginSinging(deps, next);
 					state.setPlayback({ ...songStart(next), currentEntryId: next.id, isPlaying: true });

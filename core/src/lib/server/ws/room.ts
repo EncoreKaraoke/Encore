@@ -47,6 +47,7 @@ import { hostLocksOpen, hostNow } from '../rooms/room-gate';
 import { inviteViews } from '../rooms/handover';
 import { boxWarnings, forGuest } from '../checks/build';
 import { recapNow } from '../nights/recap';
+import { endedView, resumeNightEnd } from '../nights/night-end';
 import { CHECKS_EVERY_MS } from '../checks/service';
 import type { SocketData, Ws } from './socket-data';
 import type { TvChannel } from './tv';
@@ -149,7 +150,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// shortcut: no socket is an admin's until the admin channel (D-45, ENC-API-092), so every socket gets the
 			// guest copy; the admin reads the details from GET /api/room/checks.
 			checks: forGuest(app.checks.list()),
-			boxWarnings: boxWarnings(app.checks.list())
+			boxWarnings: boxWarnings(app.checks.list()),
+			ended: endedView(app)
 		});
 	}
 
@@ -470,6 +472,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// The ring's deltas count from the room as it is now, so a replay across the first broadcast is whole.
 			tvView = viewOf(undefined, syncNow());
 			setPublish(broadcast, publishToTv);
+			// An End the night a restart cut short closes now, or waits out what is left of its Undo (D-23).
+			resumeNightEnd(app);
 			// Phones' `tv.status` (D-21): one broadcast when the seat's answer moved, none for a seat edge that moved nothing.
 			tv.onStatus(() => {
 				if (tvView && tvView.tv.status !== tv.status()) broadcast(null);

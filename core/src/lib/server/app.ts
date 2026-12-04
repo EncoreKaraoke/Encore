@@ -686,7 +686,8 @@ export function getApp(): EncoreApp {
 				listSingers: () => app.singers.listPublic(app.activeRoomId),
 				getSettings: () => app.settings.getEffective(app.activeRoomId),
 				onNowPlaying: (e) => app.plays.onNowPlaying(e),
-				onSang: (singerId) => app.singers.markSang(singerId, app.now())
+				onSang: (singerId) => app.singers.markSang(singerId, app.now()),
+				stageHeld: () => app.rooms.endedAt(app.activeRoomId) !== null
 			});
 		},
 		// The maker verdict moved (a worker joined, or the last one has been gone the grace): every screen re-reads it,
@@ -955,6 +956,8 @@ export function buildHubDeps(app: EncoreApp, perFrame: HubDepsPerFrame): HubDeps
 		listOnline: perFrame.listOnline,
 		listAway: perFrame.listAway,
 		tvConnected: perFrame.tvConnected,
+		// End the night's row (D-23): held from the end until its Undo or its close clears it.
+		stageHeld: () => app.rooms.endedAt(app.activeRoomId) !== null,
 		getSettings: () => app.settings.getEffective(app.activeRoomId),
 		canMake: () => app.workerHub.canMake(),
 		canFetch: () => app.workerHub.canFetch(),

@@ -91,6 +91,9 @@ export class NightLog {
 	/** Per room, the id its next night takes when that night's first turn is recorded (`nightOf`).
 	 *  shortcut: in memory, so a restart before that turn ends mints another; persist it if that ever matters. */
 	#next = new Map<string, string>();
+	/** Per room, when End the night closed its night (D-23): a turn that starts after it begins the next night.
+	 *  shortcut: in memory, so a restart after the close lets a turn inside NIGHT_GAP_MS rejoin the closed night. */
+	#closedAt = new Map<string, number>();
 	/** Tonight's turns of people who opted out, so the recap counts them (OD-12). In memory only, never written:
 	 *  a restart forgets them, which under-counts rather than keeps what they asked not to be kept. */
 	#unkept: RecapTurn[] = [];
@@ -153,7 +156,7 @@ export class NightLog {
 				.limit(1)
 				.all()[0];
 			let nightId: string;
-			if (last && turn.startedAt - last.endedAt < NIGHT_GAP_MS) {
+			if (last && this.#continues(turn.roomId, last, turn.startedAt)) {
 				nightId = last.id;
 				tx.update(nights)
 					.set({ endedAt: Math.max(last.endedAt, turn.endedAt) })
@@ -408,13 +411,35 @@ export class NightLog {
 	/** The room's night still going at `now` (its last turn under NIGHT_GAP_MS ago), or null. */
 	currentNight(roomId: string, now: number): string | null {
 		const last = this.#db
-			.select({ id: nights.id, endedAt: nights.endedAt })
+			.select({ id: nights.id, startedAt: nights.startedAt, endedAt: nights.endedAt })
 			.from(nights)
 			.where(eq(nights.roomId, roomId))
 			.orderBy(desc(nights.endedAt))
 			.limit(1)
 			.all()[0];
-		return last && now - last.endedAt < NIGHT_GAP_MS ? last.id : null;
+		return last && this.#continues(roomId, last, now) ? last.id : null;
+	}
+
+	/** Does a turn at `at` belong to `last`? Under NIGHT_GAP_MS after it, and not past an End the night that closed it.
+	 *  The turn End the night stopped started before the close, so it is still written into the closed night. */
+	#continues(roomId: string, last: { startedAt: number; endedAt: number }, at: number): boolean {
+		const closed = this.#closedAt.get(roomId);
+		if (closed !== undefined && last.startedAt < closed && at >= closed) return false;
+		return at - last.endedAt < NIGHT_GAP_MS;
+	}
+
+	/** D-23: End the night closes the room's night at `at` (`nights.ended_at`); the next turn starts a new one. */
+	close(roomId: string, at: number): void {
+		this.#version++;
+		this.#closedAt.set(roomId, at);
+		this.#next.delete(roomId);
+		const id = this.currentNight(roomId, at - 1);
+		if (id)
+			this.#db
+				.update(nights)
+				.set({ endedAt: sql`max(${nights.endedAt}, ${at})` })
+				.where(eq(nights.id, id))
+				.run();
 	}
 
 	/** D-20 `RoomView.nightId`: the night still going, else the id the next one will take, so a night has one id from
