@@ -1,7 +1,6 @@
 // Saved accounts (proposal 30 v2, PR 2): one test per security rule in docs/SERVER.md#saved-accounts.
 import { test, expect, afterEach, spyOn } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { legacySlotColor } from '$lib/ws/legacy-adapter';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE, DEVICE_IDLE_MS, PeopleRepository } from '$lib/server/people/repository';
 import { pruneIdlePeople } from '$lib/server/people/keep';
@@ -13,8 +12,7 @@ import {
 	LOCK_FIRST_MS,
 	LOCK_MAX_MS,
 	logIn,
-	warmDummyHash,
-	WRONG
+	warmDummyHash
 } from '$lib/server/people/accounts';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { NightLog } from '$lib/server/nights/repository';
@@ -31,6 +29,9 @@ import { POST as loginPost } from '$routes/api/account/login/+server';
 import { DELETE as logoutDelete } from '$routes/api/me/session/+server';
 import { GET as preview } from '$routes/api/join/[code]/+server';
 import type { JoinPreview } from '$lib/contract/join';
+import type { ApiError, ApiOk, MeView, ServerEvent } from '$lib/contract';
+import { PUT as passwordPut } from '$routes/api/me/password/+server';
+import { accountOf } from '$lib/server/singers/me';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -54,7 +55,10 @@ function installApp() {
 		settings: new SettingsRepository(db),
 		state: new AuthoritativeState(),
 		presence: new PresenceTracker(),
-		publish: () => {},
+		mediaById: new Map(),
+		workerHub: { canMake: () => true, canFetch: () => true },
+		published: [] as ServerEvent[],
+		publish: (e: ServerEvent) => void app.published.push(e),
 		releaseSinger: () => {},
 		clock: T0,
 		now: () => app.clock
@@ -191,7 +195,8 @@ test('a login keeps the new phone with its own HttpOnly, Lax, hashed device cook
 	const fresh = phone();
 	const res = await login({ username: 'Theo', password: PASSWORD }, fresh);
 	expect(res.status).toBe(200);
-	expect(await res.json()).toEqual({ person: { displayName: 'Theo', color: legacySlotColor(1) } });
+	// D-34: the display name and slot only; no ids, no counts, no history.
+	expect(await res.json()).toEqual({ ok: true, data: { person: { name: 'Theo', slot: 1 } } });
 	const cookie = fresh.sets.find((c) => c.name === DEVICE_COOKIE)!;
 	expect(cookie.opts).toMatchObject({ httpOnly: true, sameSite: 'lax', secure: false, path: '/' });
 	const rows = app.db.select().from(personDevices).all();
@@ -220,16 +225,19 @@ test('logging in again on the same phone rotates its token instead of adding a r
 	expect(app.db.select().from(personDevices).all()).toHaveLength(2);
 });
 
-test('no enumeration: an unknown username and a wrong password get the same status and body', async () => {
+test('no enumeration (G-04-AT-08): an unknown username and a wrong password get byte-identical answers', async () => {
 	const { app } = installApp();
 	await withLogin(app);
 	const unknown = await login({ username: 'nobody', password: PASSWORD });
 	const wrong = await login({ username: 'theo', password: 'not the password' });
 	const malformed = await login({ username: 'x', password: 7 });
+	const bodies: string[] = [];
 	for (const res of [unknown, wrong, malformed]) {
 		expect(res.status).toBe(401);
-		expect(await res.json()).toEqual({ error: WRONG });
+		bodies.push(await res.text());
 	}
+	expect(JSON.parse(bodies[0]!)).toEqual({ ok: false, code: 'bad_login', retryable: false });
+	expect(new Set(bodies).size).toBe(1);
 });
 
 test('no timing tell: every login runs exactly one password verify, known user or not', async () => {
@@ -257,8 +265,10 @@ test('lockout: five failures lock the account for a minute, even against the rig
 	await withLogin(app);
 	for (let i = 0; i < 5; i++) await login({ username: 'theo', password: `wrong ${i}` }, phone(), `10.0.0.${i}`);
 	const locked = await login({ username: 'theo', password: PASSWORD }, phone(), '10.0.1.1');
-	expect(locked.status).toBe(401);
-	expect(await locked.json()).toEqual({ error: WRONG });
+	// D-34: a lock reads as the address bucket does: 429 rate_limited with Retry-After and no detail (R20).
+	expect(locked.status).toBe(429);
+	expect(locked.headers.get('retry-after')).toBe('6');
+	expect(await locked.json()).toEqual({ ok: false, code: 'rate_limited', retryable: true });
 	app.clock += LOCK_FIRST_MS;
 	expect((await login({ username: 'theo', password: PASSWORD }, phone(), '10.0.1.2')).status).toBe(200);
 	expect(app.db.select().from(personLogins).all()[0]).toMatchObject({ failedCount: 0, lockedUntil: null });
@@ -295,7 +305,8 @@ test('a parallel burst of wrong guesses strikes once per guess, so the right pas
 	);
 	const right = logIn(app as never, { username: 'theo', password: PASSWORD }, '10.4.1.1');
 	const results = await Promise.all([...burst, right]);
-	expect(results.at(-1)).toEqual({ ok: false, status: 401, error: WRONG });
+	// Locked by then: the lock's answer (429), not a verify's.
+	expect(results.at(-1)).toMatchObject({ ok: false, status: 429 });
 	// Five strikes lock it; the five during the lock don't stretch it.
 	expect(app.db.select().from(personLogins).all()[0]).toMatchObject({
 		failedCount: 5,
@@ -325,8 +336,9 @@ test('an unknown username locks like a real one, so the lock says nothing either
 	installApp();
 	for (let i = 0; i < 5; i++) await login({ username: 'ghost', password: 'nope' }, phone(), `10.0.0.${i}`);
 	const res = await login({ username: 'ghost', password: 'nope' }, phone(), '10.0.3.1');
-	expect(res.status).toBe(401);
-	expect(await res.json()).toEqual({ error: WRONG });
+	// The same 429 a real account's lock gives: the lock says nothing about whether the name exists.
+	expect(res.status).toBe(429);
+	expect(await res.json()).toEqual({ ok: false, code: 'rate_limited', retryable: true });
 });
 
 test('rate limit: 10 tries per address across usernames, then 429, one back every 6 s', async () => {
@@ -452,4 +464,116 @@ test('nothing secret reaches the logs', async () => {
 	}
 	const all = lines.join('\n');
 	for (const secret of [PASSWORD, 'typo in it', 'secretname']) expect(all).not.toContain(secret);
+});
+
+// ── D-34 PUT /api/me/password (G-32) ──────────────────────────────────────────────────────────────────────────────
+
+const putPassword = (p: Phone, body: unknown, address?: string) =>
+	passwordPut(event('/api/me/password', 'PUT', p, body, address));
+async function answer(res: Response) {
+	return { status: res.status, body: (await res.json()) as ApiOk<MeView> | ApiError };
+}
+const codeOf = async (res: Response) => {
+	const { status, body } = await answer(res);
+	return [status, body.ok ? 'ok' : body.code];
+};
+
+test('D-34: a first login needs a username and a password; it answers MeView with hasLogin and the username', async () => {
+	const { app } = installApp();
+	const p = await keptTheo(app);
+	expect(await codeOf(await putPassword(p, { password: PASSWORD }))).toEqual([400, 'bad_request']);
+	expect(await codeOf(await putPassword(p, { username: 'theo' }))).toEqual([400, 'bad_request']);
+	const { status, body } = await answer(await putPassword(p, { username: ' Theo_1 ', password: PASSWORD }));
+	expect(status).toBe(200);
+	expect((body as ApiOk<MeView>).data).toMatchObject({ hasLogin: true, username: 'theo_1', kept: true });
+	// The room re-reads once, so this person's phones get `me.patch { hasLogin, username }`.
+	expect(app.published.map((e) => e.type)).toEqual(['queue:sync']);
+	expect(
+		(await loginPost(event('/api/account/login', 'POST', phone(), { username: 'theo_1', password: PASSWORD }))).status
+	).toBe(200);
+});
+
+test('D-34: the username is 3-24 letters, numbers or _ after lower-casing; the password 8-128', async () => {
+	const { app } = installApp();
+	const p = await keptTheo(app);
+	for (const username of ['ab', 'x'.repeat(25), 'theo.x', 'theo-x', 'the o'])
+		expect(await codeOf(await putPassword(p, { username, password: PASSWORD })), username).toEqual([
+			400,
+			'bad_request'
+		]);
+	for (const password of ['short7!', 'p'.repeat(129)])
+		expect(await codeOf(await putPassword(p, { username: 'theo', password }))).toEqual([400, 'bad_request']);
+	expect(await codeOf(await putPassword(p, { username: 'theo', password: 7 }))).toEqual([400, 'bad_request']);
+});
+
+test('D-34: with a login, currentPassword is required; a wrong one is the same 401 bad_login as a log-in', async () => {
+	const { app } = installApp();
+	const p = await withLogin(app);
+	expect(await codeOf(await putPassword(p, { password: 'a new song 2026' }))).toEqual([400, 'bad_request']);
+	const wrong = await putPassword(p, { password: 'a new song 2026', currentPassword: 'not it' });
+	expect(wrong.status).toBe(401);
+	const failedLogin = await loginPost(
+		event('/api/account/login', 'POST', phone(), { username: 'theo', password: 'x' })
+	);
+	expect(await wrong.text()).toBe(await failedLogin.text());
+});
+
+test('D-34: a password change signs out the other phones and rotates this one; the new password logs in', async () => {
+	const { app } = installApp();
+	const p = await withLogin(app);
+	const other = phone();
+	expect(
+		(await loginPost(event('/api/account/login', 'POST', other, { username: 'theo', password: PASSWORD }))).status
+	).toBe(200);
+	const before = p.values.get(DEVICE_COOKIE);
+	const changed = await putPassword(p, { password: 'a new song 2026', currentPassword: PASSWORD });
+	expect(changed.status).toBe(200);
+	expect(p.values.get(DEVICE_COOKIE)).not.toBe(before);
+	expect(app.db.select().from(personDevices).all()).toHaveLength(1);
+	const relog = (password: string) =>
+		loginPost(event('/api/account/login', 'POST', phone(), { username: 'theo', password }, '10.9.0.1'));
+	expect((await relog('a new song 2026')).status).toBe(200);
+});
+
+test('D-34 (DL-BLD-42): a username-only change keeps the password and the other phones', async () => {
+	const { app } = installApp();
+	const p = await withLogin(app);
+	const { status, body } = await answer(await putPassword(p, { username: 'theo_new', currentPassword: PASSWORD }));
+	expect(status).toBe(200);
+	expect((body as ApiOk<MeView>).data.username).toBe('theo_new');
+	const relog = (username: string) =>
+		loginPost(event('/api/account/login', 'POST', phone(), { username, password: PASSWORD }, '10.9.0.2'));
+	expect((await relog('theo_new')).status).toBe(200);
+	expect((await relog('theo')).status).toBe(401);
+});
+
+test('D-34 (DL-BLD-43): a username another login holds is 409 duplicate with its field', async () => {
+	const { app } = installApp();
+	await withLogin(app, 'maya');
+	const s = app.singers.create('Jo', 2, app.now(), app.activeRoomId);
+	const jo = phone({ [SESSION_COOKIE]: s.sessionToken });
+	expect((await keepPost(event('/api/me/keep', 'POST', jo))).status).toBe(200);
+	const { status, body } = await answer(await putPassword(jo, { username: 'MAYA', password: PASSWORD }));
+	expect(status).toBe(409);
+	expect(body).toEqual({ ok: false, code: 'duplicate', retryable: false, detail: { field: 'username' } });
+});
+
+test('D-34: not joined is 401 not_joined; a session not kept on this phone is 403 forbidden', async () => {
+	const { app } = installApp();
+	expect(await codeOf(await putPassword(phone(), { username: 'theo', password: PASSWORD }))).toEqual([
+		401,
+		'not_joined'
+	]);
+	const guest = app.singers.create('Ana', 3, app.now(), app.activeRoomId);
+	const p = phone({ [SESSION_COOKIE]: guest.sessionToken });
+	expect(await codeOf(await putPassword(p, { username: 'ana', password: PASSWORD }))).toEqual([403, 'forbidden']);
+});
+
+test('D-34: the socket `me` carries kept, hasLogin and username, so me.patch can flip them', async () => {
+	const { app } = installApp();
+	const p = await withLogin(app);
+	const singerId = app.singers.bySessionToken(p.values.get(SESSION_COOKIE))!.id;
+	expect(accountOf(app as never, singerId)).toMatchObject({ kept: true, hasLogin: true, username: 'theo' });
+	const guest = app.singers.create('Ana', 3, app.now(), app.activeRoomId);
+	expect(accountOf(app as never, guest.id)).toBeUndefined();
 });

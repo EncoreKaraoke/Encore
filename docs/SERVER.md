@@ -1483,14 +1483,24 @@ rules and `PeopleRepository` the rows.
   - `POST /api/account { username, password, currentPassword? }` adds a login, or changes it; both need the kept caller
     (tonight's singer and the device cookie naming one person, as every `/api/me/*` route). A change proves
     `currentPassword` under the same lockout, then signs out every other phone and rotates this one's token.
-  - `POST /api/account/login { username, password }` keeps THIS phone for that person: a new `person_devices` row
+  - `PUT /api/me/password { username?, password?, currentPassword? }` (D-34, G-32) → `ApiOk<MeView>` is the typed
+    route for the same thing, for a phone kept with this person (`401 not_joined` with no session, `403 forbidden`
+    otherwise). A first login needs both a username and a password; after that it can change the username, the
+    password, or both (DL-BLD-42), and `currentPassword` is required: a wrong one is the same `401 bad_login` a
+    failed log-in gives. A taken username is `409 duplicate` with `detail.field: 'username'` (DL-BLD-43). A new
+    password signs out every other phone and rotates this one's token; a username-only change does neither. 10
+    writes a minute per singer. The answer carries `hasLogin` and `username`, and the room's re-read sends this
+    person's phones `me.patch` with them.
+  - `POST /api/account/login { username, password }` (`LoginRequest`) → `ApiOk<{ person: LoginPerson }>`, the
+    display name and slot only. It keeps THIS phone for that person: a new `person_devices` row
     and the usual `encore_device` cookie (HttpOnly, `SameSite=Lax`, a year, `__Host-` and `Secure` over HTTPS, stored
     as SHA-256, rotated on each returning join). A phone already kept for that person rotates instead; one kept
     for someone else loses that keeping. The phone then joins with `returning: true`.
   - `DELETE /api/me/session` (D-35) logs out a kept phone: this phone's device row and cookie go; the account, its
     other phones and tonight's singer session stay. Leaving tonight's room is `POST /api/room/leave`.
-- **Usernames** are 3-24 of `a-z 0-9 . _ -`, case-insensitive, unique across the server, and separate from the
-  display name. Only the person and the admin see one.
+- **Usernames** are case-insensitive, unique across the server, and separate from the display name. Only the
+  person and the admin see one. One set through `PUT /api/me/password` is 3-24 of `a-z 0-9 _` (`USERNAME_RE`,
+  DL-BLD-42); log-in and the old `POST /api/account` still take `.` and `-`, so a login made before keeps working.
 - **Passwords** are 8-128 characters (NIST SP 800-63B: no composition rules), never the username, and never one of
   the 1,000 most common passwords of 8 or more characters (`common-passwords.ts`, from SecLists' `Pwdb_top-10000`,
   MIT; about 10 KB, server only; shorter common ones already fail the length rule) or a few party words
@@ -1512,10 +1522,12 @@ rules and `PeopleRepository` the rows.
   `1` for one; or `X-Real-IP`). Set it ONLY behind a proxy that writes that header on every request: without one,
   any client can send it and pick its own bucket, and a request missing it fails. Under Docker, add both names to
   core's `environment:` list in `docker/compose.yaml`, which passes only the names it lists.
-- **No enumeration.** Every failed login is 401 "Wrong username or password.": an unknown username, a wrong
-  password, a locked account and a malformed body read the same, and each runs exactly one verify (against a
+- **No enumeration.** Every failed login is the same `401 bad_login` with no detail, byte for byte: an unknown
+  username, a wrong password and a malformed body read the same, and each runs exactly one verify (against a
   random dummy hash when no login matches, made once at boot so the first one costs no extra hash), so neither the
-  body nor the time tells them apart. Adding a login
+  body nor the time tells them apart. A lock answers `429 rate_limited` with `Retry-After`, exactly as the address
+  bucket does (D-34, R20), after the same one verify; an unknown username locks the same way, so a lock says
+  nothing about whether the name exists. Adding a login
   has to say "That username is taken." (409), which needs a kept phone and spends the same bucket.
 - **The idle prune** drops idle devices but keeps a person who has a login.
 - **Nothing secret in logs.** The account code logs nothing, so no password, code or failed username (a password
