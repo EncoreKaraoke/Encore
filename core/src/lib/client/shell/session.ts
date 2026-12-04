@@ -11,6 +11,7 @@ import { setUndoSender, toast } from '$lib/components/enc/toast/toast';
 import { ownerToastOf } from '$lib/client/notices/ownerToast';
 import { undoSender } from './undo-sender';
 import { keepRemoved } from '$lib/client/moment/restored';
+import { forgetPlaylists, ownerOf } from '$lib/client/playlists/cache';
 import { shamePopup } from '$lib/client/shame/shame.svelte';
 import { t } from '$lib/copy';
 import { goto } from '$app/navigation';
@@ -25,6 +26,7 @@ const HOST_CONTROLS = '/room/host';
 
 /** The coalescer's window (01 §4.4). */
 const COALESCE_MS = 250;
+const storage = () => (typeof localStorage === 'undefined' ? undefined : localStorage);
 
 let queue: OpQueue | null = null;
 
@@ -41,7 +43,11 @@ export function connectParty(holdOffline = false): PartyClient {
 			if (inviteAnswerToast(f, nameOf, askSomeoneElse)) return;
 			void queue?.onFrame(f);
 		},
-		onSnapshot: () => party.connection === 'online' && queue?.replay(),
+		onSnapshot: () => {
+			// Whoever this phone is now: anyone else's playlist copies go (G-12, #2579 review).
+			forgetPlaylists(storage(), ownerOf(party.me));
+			if (party.connection === 'online') void queue?.replay();
+		},
 		// A short drop gets the missed deltas, not a snapshot (AR-20), so what waited offline goes on the open too.
 		onOpen: () => party.connection === 'online' && queue?.resume(),
 		onNotice: ownerToast
@@ -94,6 +100,7 @@ async function askSomeoneElse(): Promise<void> {
 /** D-24, S-08: someone took you out of the room, from wherever you are, `/turn` included. Who, the room's code and
  *  who you were are read now, while the store still has them; the moment replaces this entry (AR-30). */
 function removedYou(by: PersonRef): void {
+	forgetPlaylists(storage(), null);
 	const name = party.people.get(by.singerId)?.firstName;
 	const removed = { name, code: party.room?.code, singerId: party.me?.singerId };
 	// Kept past a reload of /removed, so the remover's Undo is still recognised inside its window (#2471 review).

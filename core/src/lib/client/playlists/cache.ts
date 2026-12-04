@@ -39,3 +39,30 @@ export function writeCache(storage: Store, owner: string | null, lists: Playlist
 		// private mode or a full quota: the page still shows what it just read
 	}
 }
+
+/** Every playlist copy on this phone (`enc.playlist…`: these lists, and G-13's lists and waiting edits) that isn't
+ *  `owner`'s goes, at the next snapshot after I'm someone else, Sign out phones or Delete me, and at once on a removal
+ *  (`owner` null: all of them). Any future `enc.playlist*` key must carry an `owner`, or this removes it as no one's. */
+export function forgetPlaylists(storage: Storage | undefined, owner: string | null): void {
+	if (!storage) return;
+	try {
+		const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(
+			(k): k is string => !!k?.startsWith('enc.playlist')
+		);
+		for (const k of keys) {
+			let v: unknown = null;
+			try {
+				v = JSON.parse(storage.getItem(k) ?? 'null');
+			} catch {
+				// broken: removed as no one's
+			}
+			if (Array.isArray(v)) {
+				const mine = v.filter((x: { owner?: unknown }) => owner && x?.owner === owner);
+				if (!mine.length) storage.removeItem(k);
+				else if (mine.length !== v.length) storage.setItem(k, JSON.stringify(mine));
+			} else if (!owner || (v as { owner?: unknown } | null)?.owner !== owner) storage.removeItem(k);
+		}
+	} catch {
+		// private mode: nothing was kept
+	}
+}
