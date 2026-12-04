@@ -48,6 +48,26 @@ async function space(app: EncoreApp): Promise<CheckFacts['space']> {
 	return { freeBytes: free, songs: Math.floor(free / median) };
 }
 
+/** Sizing a large library takes seconds even sliced, so the checks' 15 s refresh reuses the last count. */
+const SPACE_EVERY_MS = 60_000;
+const spaceCounts = new WeakMap<
+	EncoreApp,
+	{ at: number; value: CheckFacts['space']; running: Promise<CheckFacts['space']> | null }
+>();
+
+/** The space fact: one count at a time, a fresh one at most every SPACE_EVERY_MS, and until it lands the last one. */
+function spaceNow(app: EncoreApp): Promise<CheckFacts['space']> {
+	let c = spaceCounts.get(app);
+	if (!c) spaceCounts.set(app, (c = { at: -Infinity, value: null, running: null }));
+	const count = c;
+	if (!count.running && app.now() - count.at >= SPACE_EVERY_MS)
+		count.running = space(app)
+			.then((v) => ((count.at = app.now()), (count.value = v)))
+			.catch(() => count.value)
+			.finally(() => (count.running = null));
+	return count.running ? bounded(() => count.running!, count.value) : Promise.resolve(count.value);
+}
+
 function typicalMinutes(app: EncoreApp): number | null {
 	const since = app.now() - SPEED_WINDOW_MS;
 	const s = speed(readySongs(app.attempts.finishedSince(since, 2_000), since).songs);
@@ -84,7 +104,7 @@ export async function gatherFacts(app: EncoreApp, sound: SoundState, recheckAt: 
 		canMake: app.workerHub.canMake(),
 		typicalMinutes: typicalMinutes(app),
 		recheckAt,
-		space: await bounded(() => space(app), null),
+		space: await spaceNow(app),
 		lastPlayed: lastPlayed(app),
 		adminName: app.people.adminName()
 	};
