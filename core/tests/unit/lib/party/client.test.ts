@@ -67,7 +67,11 @@ function clock() {
 }
 
 function setup(
-	o: { online?: () => boolean; coalesce?: ConstructorParameters<typeof PartyClient>[0]['coalesce'] } = {}
+	o: {
+		online?: () => boolean;
+		coalesce?: ConstructorParameters<typeof PartyClient>[0]['coalesce'];
+		onSnapshot?: () => void;
+	} = {}
 ) {
 	const store = new PartyStore();
 	const sockets: FakeSocket[] = [];
@@ -83,6 +87,7 @@ function setup(
 			return s;
 		},
 		coalesce: o.coalesce,
+		onSnapshot: o.onSnapshot,
 		onYouUp: (id) => youUp.push(id),
 		onRemovedYou: (by) => removed.push(by),
 		bindLifecycle: false,
@@ -119,6 +124,16 @@ test('AR-18/AR-20: a relative /ws URL for the page channel, a bare hello first, 
 	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 7, room: S });
 	expect(store.rev).toBe(7);
 	expect(store.lineOrder).toEqual(S.turns.map((t) => t.id));
+});
+
+test('AR-23: onSnapshot runs after each snapshot is applied, so the offline queue replays on the fresh state', () => {
+	const seen: number[] = [];
+	const { client, last, store } = setup({ onSnapshot: () => seen.push(store.rev) });
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 7, room: S });
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 9, room: S });
+	expect(seen).toEqual([7, 9]);
 });
 
 test('AR-20: a skipped rev triggers one resync, and the next snapshot replaces the state', () => {

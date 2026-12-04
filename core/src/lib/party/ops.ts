@@ -1,0 +1,214 @@
+// The phone's optimistic ops and offline queue (01 §5.3; AR-21 to AR-24, AR-23c). An op applies at once, is sent, and is
+// done on its `ack`; a `reject` rolls it back and says why in the code's own words. Offline, only your own ops queue
+// (your Add, removing your pick, your playlist edits), in localStorage, and replay once after the next snapshot with
+// their original opId, which the server dedupes (D-20). Undo is `line.undo` with the ack's token (AR-24). UI-free: the
+// layout hands in the toasts. See docs/FRONTEND.md#the-ops-queue.
+import { en } from '../copy/en';
+import type { ErrorCode, OpId, RoomOp, UndoToken } from '../contract';
+import type { ServerFrame } from '../contract/socket';
+import { request } from './api';
+import type { PartyStore } from './store.svelte';
+
+/** Where a finished op tells the phone (the layout wires these to C9's toasts). */
+export interface OpSink {
+	/** It landed and can be undone: the toast with Undo. */
+	undo(message: string, token: UndoToken): void;
+	/** It was refused, or could not be sent: the toast in the code's own words. */
+	fail(message: string): void;
+	/** It waits on this phone until the socket is back. */
+	saved(message: string): void;
+}
+
+export interface Sender {
+	/** False when there is no open socket. */
+	send(frame: object): boolean;
+}
+
+type Store = Pick<Storage, 'getItem' | 'setItem'>;
+
+/** An own op kept on this phone while offline: a socket command, or a playlist write over HTTP. */
+export type QueuedOp =
+	| { kind: 'cmd'; opId: OpId; op: RoomOp }
+	| { kind: 'http'; opId: OpId; method: 'PUT' | 'PATCH'; path: string; body: unknown };
+
+export interface RunOptions {
+	/** Apply at once; return how to take it back. */
+	apply?: () => () => void;
+	/** The Undo toast's sentence once it lands (an ack with a token). */
+	message?: string;
+}
+
+export const QUEUE_KEY = 'enc-ops';
+
+interface Pending {
+	rollback: () => void;
+	message?: string;
+	/** A queued replay: a refusal of a turn that is already gone says nothing (AR-23). */
+	replayed?: boolean;
+	settle?: (r: { ok: true } | { ok: false; code: ErrorCode }) => void;
+}
+
+export class OpQueue {
+	#client: Sender;
+	#store: PartyStore;
+	#sink: OpSink;
+	#storage: Store | null;
+	#newId: () => OpId;
+	#pending = new Map<OpId, Pending>();
+
+	constructor(o: { client: Sender; store: PartyStore; sink: OpSink; storage?: Store | null; newId?: () => OpId }) {
+		this.#client = o.client;
+		this.#store = o.store;
+		this.#sink = o.sink;
+		this.#storage = o.storage ?? null;
+		this.#newId = o.newId ?? (() => crypto.randomUUID());
+	}
+
+	get online(): boolean {
+		return this.#store.connection === 'online';
+	}
+
+	/** A socket op. Online: applied, sent, settled by its ack or reject. Offline: queued if it is your own (AR-23),
+	 *  else refused with null (its control is disabled offline anyway). */
+	run(op: RoomOp, o: RunOptions = {}): OpId | null {
+		const opId = this.#newId();
+		if (!this.online) {
+			if (!this.#ownQueueable(op)) return null;
+			o.apply?.();
+			this.#enqueue({ kind: 'cmd', opId, op });
+			this.#sink.saved(en.line.offlineMine);
+			return opId;
+		}
+		const rollback = o.apply?.() ?? (() => {});
+		this.#pending.set(opId, { rollback, message: o.message });
+		if (!this.#client.send({ t: 'cmd', opId, op })) this.#settle(opId, 'network');
+		return opId;
+	}
+
+	/** A playlist write (AR-23c): sent with `Idempotency-Key: <opId>`, or queued offline. Resolves true once it landed
+	 *  or was queued. */
+	async write(method: 'PUT' | 'PATCH', path: string, body: unknown, o: RunOptions = {}): Promise<boolean> {
+		const opId = this.#newId();
+		const rollback = o.apply?.() ?? (() => {});
+		if (!this.online) {
+			this.#enqueue({ kind: 'http', opId, method, path, body });
+			this.#sink.saved(en.line.offlineMine);
+			return true;
+		}
+		const res = await this.#http({ kind: 'http', opId, method, path, body });
+		if (res.ok) return true;
+		rollback();
+		this.#sink.fail(this.#copy(res.code));
+		return false;
+	}
+
+	/** AR-24: Undo is an op against the current line. Resolves for the toast's Undo (C9's UndoSender). */
+	undo(token: UndoToken): Promise<{ ok: true } | { ok: false; why: string }> {
+		return new Promise((resolve) => {
+			const opId = this.#newId();
+			this.#pending.set(opId, {
+				rollback: () => {},
+				settle: (r) => resolve(r.ok ? r : { ok: false, why: this.#copy(r.code) })
+			});
+			if (!this.#client.send({ t: 'cmd', opId, op: { op: 'line.undo', undo: token } })) this.#settle(opId, 'network');
+		});
+	}
+
+	/** The frames PartyClient hands on (`onFrame`): true when this queue consumed it. */
+	onFrame(f: ServerFrame): boolean {
+		if (f.t === 'ack') {
+			const p = this.#pending.get(f.opId);
+			if (!p) return false;
+			this.#pending.delete(f.opId);
+			this.#unqueue(f.opId);
+			p.settle?.({ ok: true });
+			if (p.message && f.undo) this.#sink.undo(p.message, f.undo);
+			return true;
+		}
+		if (f.t === 'reject') {
+			if (!this.#pending.has(f.opId)) return false;
+			this.#settle(f.opId, f.code);
+			return true;
+		}
+		return false;
+	}
+
+	/** After the reconnect's snapshot (PartyClient `onSnapshot`): each queued op once, in order, with its own opId. */
+	replay(): void {
+		const queued = this.#queued();
+		for (const q of queued) {
+			if (q.kind === 'cmd') {
+				this.#pending.set(q.opId, { rollback: () => {}, replayed: true });
+				if (!this.#client.send({ t: 'cmd', opId: q.opId, op: q.op })) this.#pending.delete(q.opId);
+			} else {
+				void this.#http(q).then((res) => {
+					this.#unqueue(q.opId);
+					// AR-23c: a stale or gone list is dropped with Couldn't save.
+					if (!res.ok && res.code !== 'network') this.#sink.fail(en.state.couldntSave);
+				});
+			}
+		}
+	}
+
+	#settle(opId: OpId, code: ErrorCode | 'network'): void {
+		const p = this.#pending.get(opId);
+		if (!p) return;
+		this.#pending.delete(opId);
+		p.rollback();
+		if (p.settle) return p.settle({ ok: false, code: code === 'network' ? 'internal' : code });
+		if (p.replayed) {
+			this.#unqueue(opId);
+			// AR-23: a removal whose turn is already gone (removed from the room, the night over) is dropped quietly.
+			if (code === 'not_found' || code === 'room_ended' || code === 'not_joined') return;
+		}
+		this.#sink.fail(this.#copy(code));
+	}
+
+	/** A code in its own words (AR-27); `locked` is C-24's sentence, naming the host. */
+	#copy(code: ErrorCode | 'network'): string {
+		if (code === 'locked') return en.host.locked.body(this.#hostName());
+		const words = (en.errors as Record<string, unknown>)[code];
+		return typeof words === 'string' ? words : en.state.couldntSave;
+	}
+
+	#hostName(): string {
+		const host = this.#store.room?.host?.by.singerId;
+		return (host && this.#store.people.get(host)?.firstName) || en.singer.host;
+	}
+
+	#ownQueueable(op: RoomOp): boolean {
+		if (op.op === 'line.add') return true;
+		if (op.op === 'line.remove') return this.#store.turns.get(op.turnId)?.mine === true;
+		return false;
+	}
+
+	async #http(q: Extract<QueuedOp, { kind: 'http' }>) {
+		const res = await request(q.path, {
+			method: q.method,
+			headers: { 'idempotency-key': q.opId },
+			body: JSON.stringify(q.body)
+		});
+		if (res.ok) this.#unqueue(q.opId);
+		return res;
+	}
+
+	#queued(): QueuedOp[] {
+		try {
+			const raw = this.#storage?.getItem(QUEUE_KEY);
+			const list: unknown = raw ? JSON.parse(raw) : [];
+			return Array.isArray(list) ? (list as QueuedOp[]) : [];
+		} catch {
+			return [];
+		}
+	}
+
+	#enqueue(q: QueuedOp): void {
+		this.#storage?.setItem(QUEUE_KEY, JSON.stringify([...this.#queued(), q]));
+	}
+
+	#unqueue(opId: OpId): void {
+		const list = this.#queued();
+		const rest = list.filter((q) => q.opId !== opId);
+		if (rest.length !== list.length) this.#storage?.setItem(QUEUE_KEY, JSON.stringify(rest));
+	}
+}

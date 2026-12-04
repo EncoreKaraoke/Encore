@@ -39,6 +39,8 @@ export interface PartyClientOptions {
 	onRemovedYou?: (by: PersonRef) => void;
 	/** Frames this client does not consume itself: ack, reject, error, and events other than notices. */
 	onFrame?: (frame: ServerFrame) => void;
+	/** After a snapshot is applied: the offline queue replays here (AR-23). */
+	onSnapshot?: () => void;
 	/** TV channel: the page's screen id, sent as `screen=`; `fresh` mints a new one. The TV page passes
 	 *  `(fresh) => tvScreenId(undefined, fresh)` ($lib/party may not import $lib/tv). */
 	screenId?: (fresh: boolean) => string;
@@ -72,8 +74,8 @@ const TERMINAL: Record<PartyClientOptions['role'], Partial<Record<number, Connec
 };
 
 export class PartyClient {
-	#o: Required<Omit<PartyClientOptions, 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'screenId'>> &
-		Pick<PartyClientOptions, 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'screenId'>;
+	#o: Required<Omit<PartyClientOptions, 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onSnapshot' | 'screenId'>> &
+		Pick<PartyClientOptions, 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onSnapshot' | 'screenId'>;
 	#sock: PartySocket | null = null;
 	#epoch: string | null = null;
 	#rev = 0;
@@ -216,6 +218,7 @@ export class PartyClient {
 		// shortcut: the rest of TvSnapshot belongs to the TV screens' own store; this client keeps the extras only.
 		else this.#o.store.tvExtras = (f.room as TvSnapshot).extras ?? {};
 		this.#o.store.rev = f.rev;
+		this.#o.onSnapshot?.();
 	}
 
 	#delta(f: Extract<ServerFrame, { t: 'delta' }>): void {
