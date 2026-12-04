@@ -206,7 +206,8 @@ test('Reset phones refuses a guest, the kept person themselves, the TV and a cal
 	};
 	for (const [who, cookies] of Object.entries(callers)) {
 		const res = await reset(event(RESET, cookies, { personId: theo.person.id }));
-		expect(res.status, who).toBe(401);
+		// D-46: a joined phone (a guest, or the person themselves) is 403 admin_only; no session at all is 401.
+		expect(res.status, who).toBe(who === 'guest' || who === 'self' ? 403 : 401);
 	}
 	expect(app.people.exists(theo.person.id)).toBe(true);
 });

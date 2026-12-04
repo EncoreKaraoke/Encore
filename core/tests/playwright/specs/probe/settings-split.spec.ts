@@ -38,13 +38,13 @@ test('a guest changes the party settings; the quality ceiling and Server stay th
 	// The one Server control here is locked, in the page and on the server.
 	const quality = guest.getByLabel(/Quality/);
 	await expect(quality).toBeDisabled();
-	// The quality ceiling is the model profile's (D-31), so its write is an admin route's 401.
+	// The quality ceiling is the model profile's (D-31), so its write is an admin route's 403 to a guest (D-46).
 	const put = await guest.request.put('/api/admin/profile', { data: { maxQualityRank: 1 } });
-	expect(put.status()).toBe(401);
+	expect(put.status()).toBe(403);
 	await frames(guest, 'party-guest-quality', shot, quality);
 	// The Server door wears the lock, and Server itself is still the host's.
 	await frames(guest, 'party-guest-doors', shot, guest.locator('a.door', { hasText: 'This machine' }));
-	expect((await guest.request.put('/api/admin/network', { data: { joinOrigin: 'http://x' } })).status()).toBe(401);
+	expect((await guest.request.put('/api/admin/network', { data: { joinOrigin: 'http://x' } })).status()).toBe(403);
 });
 
 test('the key holder lets their login unlock Server; that phone is then the host without the key', async ({

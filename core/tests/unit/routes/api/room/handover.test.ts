@@ -192,8 +192,8 @@ test('admin release clears the host, its locks and invites, and emits notice.rel
 	const inv = (await body(await invite(maya.cookies, ana.id))).data!.invite as { id: string };
 	const roomId = app.activeRoomId;
 	const call = (cookies: unknown, id = roomId) => release({ cookies, params: { roomId: id } } as never);
-	// A joined phone, even the host's, is not the admin.
-	expect((await call(maya.cookies)).status).toBe(401);
+	// A joined phone, even the host's, is not the admin: 403 admin_only (D-46).
+	expect((await call(maya.cookies)).status).toBe(403);
 	expect(app.rooms.host(roomId)).not.toBeNull();
 	const admin = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
 	expect((await call(admin, 'no-such-room')).status).toBe(404);

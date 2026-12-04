@@ -28,7 +28,7 @@ function answer<T, R>(write: () => BanWrite<T>, wrap: (value: T) => R): Response
 const asAdmin =
 	(fn: (event: RequestEvent) => Response | Promise<Response>) =>
 	(event: RequestEvent): Response | Promise<Response> =>
-		requireAdmin(event.cookies, event.route.id) ?? fn(event);
+		requireAdmin(event.cookies) ?? fn(event);
 
 export const listBans = asAdmin(() => {
 	const bans = bansOf(getApp());

@@ -339,7 +339,9 @@ test('admin box-warnings: an expired restore is undo_expired; only box checks; a
 	expect(await body(late)).toEqual({ ok: false, code: 'undo_expired', retryable: false });
 	expect((await adminHide(ev(admin, 'PUT', { id: 'sound' }, { hidden: true }))).status).toBe(404);
 	expect((await adminHide(ev(admin, 'PUT', { id: 'make' }, {}))).status).toBe(400);
-	expect((await adminHide(ev(host.cookies, 'PUT', { id: 'make' }, { hidden: true }))).status).toBe(401);
+	// A joined phone, the host's included, is 403 admin_only (D-46); no session at all is 401.
+	expect((await adminHide(ev(host.cookies, 'PUT', { id: 'make' }, { hidden: true }))).status).toBe(403);
+	expect((await adminHide(ev(jar({}), 'PUT', { id: 'make' }, { hidden: true }))).status).toBe(401);
 	// An admin's own skip, with no phone in the room, is stored and shown.
 	expect((await adminHide(ev(admin, 'PUT', { id: 'make' }, { hidden: true }))).status).toBe(200);
 	expect(app.checks.marks.marks(app.activeRoomId).get('make')?.hidden?.at).toBe(app.clock);
@@ -407,7 +409,7 @@ test('D-14/D-46 seen: marked seen, the ask stays (flag set) and the phone keeps 
 	const maya = joined(app, 'Maya');
 	await ask(ev(maya.cookies, 'POST', { id: 'make' }));
 	// Admin only, and only an ask that exists.
-	expect((await seen(ev(maya.cookies, 'POST', { id: 'ask-make' }))).status).toBe(401);
+	expect((await seen(ev(maya.cookies, 'POST', { id: 'ask-make' }))).status).toBe(403);
 	expect((await seen(ev(adminOf(app), 'POST', { id: 'ask-space' }))).status).toBe(404);
 	expect((await seen(ev(adminOf(app), 'POST', { id: 'make' }))).status).toBe(404);
 	expect((await seen(ev(adminOf(app), 'POST', { id: 'ask-make' }))).status).toBe(200);
@@ -416,7 +418,7 @@ test('D-14/D-46 seen: marked seen, the ask stays (flag set) and the phone keeps 
 
 	// Undo: inside 10 s it is unseen; not marked, it is 404; past 10 s, 410 and the mark stays.
 	app.clock = T0 + 9_000;
-	expect((await unsee(ev(maya.cookies, 'DELETE', { id: 'ask-make' }))).status).toBe(401);
+	expect((await unsee(ev(maya.cookies, 'DELETE', { id: 'ask-make' }))).status).toBe(403);
 	expect((await unsee(ev(adminOf(app), 'DELETE', { id: 'ask-make' }))).status).toBe(200);
 	expect(seenIds(app.db).size).toBe(0);
 	expect((await unsee(ev(adminOf(app), 'DELETE', { id: 'ask-make' }))).status).toBe(404);

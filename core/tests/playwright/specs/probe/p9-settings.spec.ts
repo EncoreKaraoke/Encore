@@ -195,10 +195,14 @@ test('the machine scope refuses a guest; the party scope refuses only the unjoin
 			cookie,
 			body: { align: { mode: 'line' } }
 		});
-		expect(global.status, `${who} PUT /api/admin/profile must be refused (D-03 401)`).toBe(401);
+		// D-03/D-46: 401 with no session, 403 admin_only for a joined guest.
+		const refusal = cookie ? 403 : 401;
+		expect(global.status, `${who} PUT /api/admin/profile must be refused (D-03, D-46)`).toBe(refusal);
 		// The quality ceiling is the model profile's (D-31), so it is the same admin route.
 		const ceiling = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, body: { maxQualityRank: 1 } });
-		expect(ceiling.status, `${who} may not set the quality ceiling — routes/api/admin/profile/+server.ts`).toBe(401);
+		expect(ceiling.status, `${who} may not set the quality ceiling — routes/api/admin/profile/+server.ts`).toBe(
+			refusal
+		);
 	}
 	// …and no room write takes it (D-31): a joined guest's patch naming it is bad_request.
 	const roomCeiling = await api(world.baseURL, 'PUT', '/api/room/settings', {
@@ -541,14 +545,14 @@ test('a joined guest holds no operator authority over either settings scope', as
 		cookie: guest,
 		body: { align: { asrModel: 'large-v3' } }
 	});
-	expect(model.status, 'a guest cookie cannot set the ASR checkpoint — D-03 requireAdmin').toBe(401);
+	expect(model.status, 'a guest cookie cannot set the ASR checkpoint — D-03 requireAdmin').toBe(403);
 
 	// And "ANY joined singer can retarget the join QR to an attacker origin". Closed: the QR keeps its address.
 	const origin = await api(world.baseURL, 'PUT', '/api/admin/network', {
 		cookie: guest,
 		body: { joinOrigin: 'http://evil.example:80' }
 	});
-	expect(origin.status, 'a guest cookie cannot retarget the join QR').toBe(401);
+	expect(origin.status, 'a guest cookie cannot retarget the join QR').toBe(403);
 	expect((await getSettings(world.baseURL)).global.joinOrigin).toBe('');
 });
 
@@ -577,13 +581,13 @@ test('a page on another site can neither write with the host cookie nor open a s
 test('the operator JSON is the host only, and the worker socket is open by design without a token', async ({
 	world
 }) => {
-	// (a) Metrics are the admin's (D-16): a cookieless caller and a joined guest get 401, CSV and admin routes included;
-	// the admin reads them.
+	// (a) Metrics are the admin's (D-16): a cookieless caller gets 401 and a joined guest 403 (D-46), CSV and admin
+	// routes included; the admin reads them.
 	const guestCookie = await joinAs(world.baseURL, 'MetricsGuest');
 	const adminCookie = await hostCookie(world.baseURL);
 	for (const path of ['/api/metrics', '/api/metrics?format=csv', '/api/admin/metrics', '/api/admin/metrics/failures']) {
 		expect((await api(world.baseURL, 'GET', path)).status, `${path}, no cookie`).toBe(401);
-		expect((await api(world.baseURL, 'GET', path, { cookie: guestCookie })).status, `${path}, a guest`).toBe(401);
+		expect((await api(world.baseURL, 'GET', path, { cookie: guestCookie })).status, `${path}, a guest`).toBe(403);
 		expect((await api(world.baseURL, 'GET', path, { cookie: adminCookie })).status, `${path}, the admin`).toBe(200);
 	}
 	const adminView = (await api(world.baseURL, 'GET', '/api/metrics', { cookie: adminCookie })).body as {
@@ -819,8 +823,9 @@ const HOST_ONLY_WRITES: [string, string, (mediaId: string) => string][] = [
 	['POST', '/api/admin/library/bulk', (id) => JSON.stringify({ action: 'keep', mediaIds: [id] })]
 ];
 
-// D-03: `/api/admin/*` answers 401 (not 403) without an admin session, and the router's decoding is what matches.
-test('every /api/admin/* write refuses a guest and a cookieless caller with 401, in every spelling', async ({
+// D-03/D-46: `/api/admin/*` answers 401 with no session and 403 admin_only to a joined guest, and the router's
+// decoding is what matches.
+test('every /api/admin/* write refuses a cookieless caller with 401 and a guest with 403, in every spelling', async ({
 	world
 }) => {
 	const guest = await joinAs(world.baseURL, 'AdminDoorProbe');
@@ -839,7 +844,7 @@ test('every /api/admin/* write refuses a guest and a cookieless caller with 401,
 				const headers: Record<string, string> = { origin: world.baseURL, 'content-type': 'application/json' };
 				if (cookie) headers.cookie = cookie;
 				const r = await rawRequest(world.baseURL, method, p, headers, body);
-				expect(r.status, `${who} ${method} ${p} — ${r.text.slice(0, 80)}`).toBe(401);
+				expect(r.status, `${who} ${method} ${p} — ${r.text.slice(0, 80)}`).toBe(cookie ? 403 : 401);
 			}
 		}
 	}
@@ -883,8 +888,8 @@ test('every host-only write refuses a guest and a cookieless caller, in every sp
 				const headers: Record<string, string> = { origin: world.baseURL, 'content-type': 'application/json' };
 				if (cookie) headers.cookie = cookie;
 				const r = await rawRequest(world.baseURL, method, p, headers, body(song.id) || undefined);
-				// D-03: an /api/admin/* route is a 401 without an admin session.
-				const refusal = path.startsWith('/api/admin/') ? 401 : 403;
+				// D-03/D-46: an /api/admin/* route is 401 with no session; any other refusal, and a guest's, is 403.
+				const refusal = path.startsWith('/api/admin/') && !cookie ? 401 : 403;
 				expect(r.status, `${who} ${method} ${p} — ${r.text.slice(0, 80)}`).toBe(refusal);
 			}
 		}

@@ -1249,7 +1249,9 @@ changes nothing in the room (API-07).
   (`409 stale`, `detail.via: 'login'`, for a login, which has no row); `DELETE /api/admin/sessions` deletes
   every row ("Sign out every host phone" on `/host`). Every other `/api/admin/*` route needs a session:
   `hooks.server.ts` refuses by matched route id (`needsAdmin`) and each handler calls `requireAdmin()` too,
-  both answering `401 not_joined` (`admin_only` stays the 403).
+  both through `adminRefused`: `401 not_joined` with no session at all, and `403 admin_only` to a joined phone, the
+  room's host included (D-46). The admin UI sends either one to A-04 (`adminRequest`); the old screens read only
+  `ok`, so they treat both alike.
 - **Access (D-30).** `GET /api/admin/link` → `{ link, masked }`, or `{ fixed: true }` with `ENCORE_ADMIN_TOKEN`,
   always `Cache-Control: no-store`. `POST /api/admin/key/rotate` mints a new key, keeps this browser's session,
   signs out every other key session (login sessions have no row and stay, DL-OWN-08), and prints a new Admin

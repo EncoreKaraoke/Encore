@@ -829,7 +829,8 @@ test('a guest reads no metrics, and the /api/audit history stays the host’s', 
 				'/api/admin/metrics',
 				'/api/admin/metrics/failures'
 			])
-				expect((await get(path)).status, `${who}: ${path}`).toBe(401);
+				// D-46: no session is 401; a joined guest's is 403 admin_only.
+				expect((await get(path)).status, `${who}: ${path}`).toBe(who === 'no cookie' ? 401 : 403);
 			const audit = (await (await get(`/api/audit/${caroline.id}`)).json()) as Record<string, unknown>;
 			expect(Object.keys(audit), `${who}: /api/audit — src/routes/api/audit/[mediaId]/+server.ts`).toEqual(['media']);
 		}

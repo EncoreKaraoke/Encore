@@ -126,7 +126,7 @@ test('AR-29: an admin 401 sends the admin to A-04, which says "Paste the key aga
 	expect(hrefs).toEqual(['/admin/sign-in?expired=1&next=%2Fadmin%2Flibrary%3Fq%3Da']);
 	expect(expiredSignInHref('/admin')).toBe('/admin/sign-in?expired=1&next=%2Fadmin');
 	expect(admin.admin.signIn.expiredLine).toContain('Paste the key again');
-	// Any other answer leaves the admin where they are.
+	// D-46: a phone that joined the room is 403 admin_only without its admin session, and signs in the same way.
 	await adminRequest(
 		'/api/admin/x',
 		{},
@@ -134,5 +134,14 @@ test('AR-29: an admin 401 sends the admin to A-04, which says "Paste the key aga
 		'/admin',
 		json(403, { ok: false, code: 'admin_only', retryable: false })
 	);
-	expect(hrefs).toHaveLength(1);
+	expect(hrefs).toHaveLength(2);
+	// Any other answer leaves the admin where they are.
+	await adminRequest(
+		'/api/admin/x',
+		{},
+		(h) => hrefs.push(h),
+		'/admin',
+		json(403, { ok: false, code: 'forbidden', retryable: false })
+	);
+	expect(hrefs).toHaveLength(2);
 });
