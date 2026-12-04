@@ -1,6 +1,6 @@
 // Saved workers (D-15 B1): every worker that said hello, kept so A-07 lists it offline after a restart. The live
 // registry stays the routing truth; this table is what the admin reads and renames. See docs/SERVER.md#saved-workers.
-import { count, eq } from 'drizzle-orm';
+import { and, count, eq, isNotNull, isNull, lte } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { workers } from '../db/schema';
 import {
@@ -33,6 +33,12 @@ export interface SavedModels {
 }
 
 export const WORKER_NAME_MAX = 24;
+/** D-46: Forget's Undo window, and the signed token's use. */
+export const FORGET_UNDO_MS = 10_000;
+export const FORGET_USE = 'worker.forget';
+export interface ForgetUndo {
+	id: string;
+}
 export const WORKER_ROWS_MAX = 64;
 const JOB_TYPES: readonly JobType[] = ['fetch', 'stems', 'align'];
 const GPU = new Set(['cuda', 'rocm', 'xpu', 'mps']);
@@ -143,7 +149,11 @@ export class SavedWorkers {
 		return this.#db.transaction((tx) => {
 			const known = tx.select({ id: workers.id }).from(workers).where(eq(workers.id, session.workerId)).get();
 			if (known) {
-				tx.update(workers).set({ lastSeen: now, lastHello }).where(eq(workers.id, session.workerId)).run();
+				// A forgotten worker that says hello again is back, its settings with it (D-46).
+				tx.update(workers)
+					.set({ lastSeen: now, lastHello, forgottenAt: null })
+					.where(eq(workers.id, session.workerId))
+					.run();
 				return true;
 			}
 			const n = tx.select({ n: count() }).from(workers).get()?.n ?? 0;
@@ -173,12 +183,19 @@ export class SavedWorkers {
 		this.#db.update(workers).set({ lastSeen: now }).where(eq(workers.id, workerId)).run();
 	}
 
+	/** Every saved worker but the forgotten ones, which are gone from A-07 at once (D-46). */
 	all() {
-		return this.#db.select().from(workers).all();
+		return this.#db.select().from(workers).where(isNull(workers.forgottenAt)).all();
 	}
 
 	get(workerId: string) {
-		return this.#db.select().from(workers).where(eq(workers.id, workerId)).get() ?? null;
+		return (
+			this.#db
+				.select()
+				.from(workers)
+				.where(and(eq(workers.id, workerId), isNull(workers.forgottenAt)))
+				.get() ?? null
+		);
 	}
 
 	rename(workerId: string, name: string): boolean {
@@ -201,7 +218,30 @@ export class SavedWorkers {
 		return hit.returning({ id: workers.id }).all().length > 0;
 	}
 
-	forget(workerId: string): boolean {
-		return this.#db.delete(workers).where(eq(workers.id, workerId)).returning({ id: workers.id }).all().length > 0;
+	/** D-46 Forget: hidden now; `purge` deletes the row once the 10 s Undo window is over. */
+	forget(workerId: string, now: number): boolean {
+		const hit = this.#db
+			.update(workers)
+			.set({ forgottenAt: now })
+			.where(and(eq(workers.id, workerId), isNull(workers.forgottenAt)));
+		return hit.returning({ id: workers.id }).all().length > 0;
+	}
+
+	/** D-46 Restore: back as it was, settings and all; false once the row is gone. */
+	restore(workerId: string): boolean {
+		const hit = this.#db
+			.update(workers)
+			.set({ forgottenAt: null })
+			.where(and(eq(workers.id, workerId), isNotNull(workers.forgottenAt)));
+		return hit.returning({ id: workers.id }).all().length > 0;
+	}
+
+	/** Deletes the workers forgotten at or before `before` (each Forget's timer, and boot for a restart in the window). */
+	purge(before: number): number {
+		return this.#db
+			.delete(workers)
+			.where(and(isNotNull(workers.forgottenAt), lte(workers.forgottenAt, before)))
+			.returning({ id: workers.id })
+			.all().length;
 	}
 }

@@ -464,7 +464,16 @@ export const workers = sqliteTable('workers', {
 	// The shape-checked hello (`SavedHello`): never the OS hostname (DL-OWN-09).
 	lastHello: text('last_hello').notNull(),
 	// Per-worker overrides of the model profile (D-15 B2), `ModelOverrides` as JSON.
-	settings: text('settings').notNull().default('{}')
+	settings: text('settings').notNull().default('{}'),
+	// D-46 Forget: hidden at once, the row deleted 10 s later; Restore clears it, keeping the overrides.
+	forgottenAt: integer('forgotten_at')
+});
+
+// D-46: a Needs-you item the admin marked seen (A-06), by item id; Undo deletes the row within 10 s of `seen_at`.
+export const needsYouSeen = sqliteTable('needs_you_seen', {
+	itemId: text('item_id').primaryKey(),
+	seenAt: integer('seen_at').notNull(),
+	seenBy: text('seen_by')
 });
 
 // The model profile (D-15 B2): one row, `id = 'default'`, the `ModelProfile` JSON every worker uses unless its own

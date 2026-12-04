@@ -316,6 +316,8 @@ export function getApp(): EncoreApp {
 	}
 	const workers = new WorkerRegistry();
 	const savedWorkers = new SavedWorkers(db);
+	// A Forget whose 10 s timer a restart cut short is final (D-46).
+	savedWorkers.purge(Date.now());
 	const mediaById = new Map<string, Media>();
 	const { store: mediaStore, config: mediaStoreConfig } = buildMediaStore();
 

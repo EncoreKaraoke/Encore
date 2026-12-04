@@ -10,6 +10,7 @@ import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { POST as remake } from '$routes/api/admin/library/[mediaId]/remake/+server';
 import { DELETE as forget } from '$routes/api/admin/workers/[id]/+server';
+import { createSigner } from '$lib/server/signed-token';
 import type { ApiError, ApiOk, Media, RemakeAnswer, WorkerCommand, WorkerMessage } from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -68,6 +69,7 @@ function boot() {
 		workerHub: hub,
 		state: { entries: [], playback: { currentEntryId: null } },
 		hostKey,
+		signer: createSigner(undefined, () => clock.now),
 		now: () => clock.now
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;

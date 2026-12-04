@@ -30,12 +30,6 @@ export async function askAdmin(app: EncoreApp, id: CheckId, by: PersonRef, at: n
 	await app.checks.refresh(app);
 }
 
-/** D-14: the admin marked an ask seen; it leaves Needs you and the check's line. */
-export async function askSeen(app: EncoreApp, id: CheckId): Promise<void> {
-	app.checks.marks.unask(app.activeRoomId, id);
-	await app.checks.refresh(app);
-}
-
 export async function showForRoom(app: EncoreApp, id: CheckId): Promise<void> {
 	app.checks.marks.unhide(app.activeRoomId, id);
 	await app.checks.refresh(app);

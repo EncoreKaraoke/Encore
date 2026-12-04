@@ -188,6 +188,12 @@ CREATE TABLE `model_profile` (
 	`profile` text NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE `needs_you_seen` (
+	`item_id` text PRIMARY KEY NOT NULL,
+	`seen_at` integer NOT NULL,
+	`seen_by` text
+);
+--> statement-breakpoint
 CREATE TABLE `night_discards` (
 	`room_id` text NOT NULL,
 	`night_id` text NOT NULL,
@@ -451,5 +457,6 @@ CREATE TABLE `workers` (
 	`first_seen` integer NOT NULL,
 	`last_seen` integer NOT NULL,
 	`last_hello` text NOT NULL,
-	`settings` text DEFAULT '{}' NOT NULL
+	`settings` text DEFAULT '{}' NOT NULL,
+	`forgotten_at` integer
 );

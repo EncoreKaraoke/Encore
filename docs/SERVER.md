@@ -1872,8 +1872,10 @@ so the room gets `room.patch { checks, boxWarnings }`; a rebuild that only moves
   with `retry-after`, as a recheck). One ask per check per night: asking again
   moves `asked_by`/`asked_at` in `room_check_state`. The check then carries `askedAdmin { by, at, admin }`, where `by`
   is who asked and `admin` is the oldest admin login's display name, or null when there is none (the client then
-  says "the box's admin", DL-BLD-57). `POST /api/admin/needs-you/ask-{checkId}/seen` (admin only) marks it seen,
-  which clears the ask; a check that reports ready clears it too. An ask reaches a connected admin as an
+  says "the box's admin", DL-BLD-57). `POST /api/admin/needs-you/ask-{checkId}/seen` (admin only) marks it seen
+  (D-46): a `needs_you_seen` row by item id, so the item stays in Needs you with `seen: true` and the phone keeps
+  "Asked …". `DELETE` on the same path is its Undo, within 10 s of the mark (`410 undo_expired` after; `404` when it
+  isn't marked). Asking again, or the check reporting ready, clears the ask and the flag. An ask reaches a connected admin as an
   `admin.needs-you` delta within one 250 ms window ([The admin channel](#the-admin-channel)); otherwise it is stored
   and the admin sees it at their next sign-in.
 - **The details are the admin's.** `details` is the technical line: the device, a worker's own note, the http
@@ -2960,7 +2962,14 @@ still sees it offline after a restart. Routing still reads only the live registr
 - `GET /api/admin/workers` lists every saved worker as `working`, `idle` or `offline`.
   `PATCH /api/admin/workers/<id> {name}` renames it (1–24 characters, trimmed).
   `DELETE /api/admin/workers/<id>` forgets it, and answers `409 stale` while the worker is online. All three are
-  admin only. Forget's Undo is D-46's.
+  admin only.
+- **Forget and its Undo (D-46).** Forget stamps `workers.forgotten_at`: the worker is gone from every read at once,
+  and the answer carries a signed `undo` (`undoMs: 10000`). `POST /api/admin/workers/<id>/restore {undo}` inside the
+  window clears the stamp and answers `{ worker }`, its name and settings as they were; after it, `410
+  undo_expired`. The row is deleted when the window ends, or at the next boot if a restart cut the timer short. A
+  forgotten worker that says hello again is back as it was. Its row still counts toward the 64 until it is deleted.
+- `GET /api/admin/workers/<id>/jobs?limit=10` (max 50) lists its finished attempts as `AttemptRow`s, newest first,
+  every outcome, without a waiting surprise's song (D-46).
 - Limits (DL-BLD-35). A worker socket speaks for one id, the one its first `worker:hello` named
   (`src/lib/server/ws/worker.ts`). Each of these is dropped and logged:
   - a frame before that hello;

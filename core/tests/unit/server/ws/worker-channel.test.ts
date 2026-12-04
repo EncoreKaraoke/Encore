@@ -117,7 +117,10 @@ test('the registry never holds more than 64 workers rows; a 65th new worker is n
 	expect(saved.get('w64')).toBeNull();
 	expect(saved.seen(session('w0'), T0 + 1)).toBe(true);
 	expect(saved.get('w0')!.lastSeen).toBe(T0 + 1);
-	saved.forget('w1');
+	// A forgotten row keeps its place through the Undo window (D-46), and frees it once purged.
+	saved.forget('w1', T0);
+	expect(saved.seen(session('w64'), T0)).toBe(false);
+	saved.purge(T0);
 	expect(saved.seen(session('w64'), T0)).toBe(true);
 	expect(saved.all()).toHaveLength(WORKER_ROWS_MAX);
 });
