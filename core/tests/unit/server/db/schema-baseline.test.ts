@@ -48,6 +48,17 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'lyrics_reports.closed_by': 'text, null, -',
 			'lyrics_reports.closed_reason': 'text, null, -'
 		}
+	},
+	{
+		d: 'D-15',
+		columns: {
+			'workers.id': 'text, not null, -',
+			'workers.name': 'text, not null, -',
+			'workers.first_seen': 'integer, not null, -',
+			'workers.last_seen': 'integer, not null, -',
+			'workers.last_hello': 'text, not null, -',
+			'workers.settings': "text, not null, '{}'"
+		}
 	}
 ];
 

@@ -25,6 +25,7 @@ import { JobRepository } from '$lib/server/jobs/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { JobReaper } from '$lib/server/jobs/reaper';
 import { WorkerRegistry } from '$lib/server/jobs/registry';
+import { SavedWorkers } from '$lib/server/jobs/saved-workers';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import { LocalMediaStore } from '$lib/server/media/store';
 import { PendingDeletes } from '$lib/server/media/library-manage';
@@ -67,6 +68,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRe
 		settings: new SettingsRepository(db),
 		reaper: new JobReaper(jobs),
 		workers,
+		savedWorkers: new SavedWorkers(db),
 		workerHub: new WorkerHub({
 			queueEntries: () => [],
 			jobs,

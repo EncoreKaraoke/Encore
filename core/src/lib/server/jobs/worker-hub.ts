@@ -30,6 +30,7 @@ import { OUTSTANDING_CHAIN, type JobRepository } from './repository';
 import { readinessOf } from '../media/readiness';
 import type { AttemptFacts, AttemptLedger } from './attempts';
 import { WorkerRegistry, laneOf, workerLanes, type WorkerSession } from './registry';
+import type { SavedWorkers } from './saved-workers';
 import {
 	planAssignments,
 	assignParams,
@@ -175,6 +176,8 @@ export interface WorkerHubDeps {
 	/** Per-attempt history. Optional so the hub still unit-tests bare; app.ts wires it. */
 	attempts?: AttemptLedger;
 	registry: WorkerRegistry;
+	/** Saved workers (D-15 B1), written on every hello. Optional so the hub still unit-tests bare. */
+	savedWorkers?: Pick<SavedWorkers, 'seen'>;
 	mediaById: Map<string, Media>;
 	/** Deletes the guide-mix FILE when a completion carries no mix. Without it the stale-but-valid mix
 	 *  survives and the next boot's backfill re-adopts it, pinning the room to superseded stems. */
@@ -764,7 +767,7 @@ export class WorkerHub {
 	#onHello(msg: Extract<WorkerMessage, { type: 'worker:hello' }>): void {
 		const before = this.#offered();
 		const lanes = workerLanes(msg.lanes, 1);
-		this.#d.registry.hello(
+		const session = this.#d.registry.hello(
 			msg.workerId,
 			msg.capabilities,
 			msg.concurrency,
@@ -775,6 +778,7 @@ export class WorkerHub {
 			workerNotes(msg.warnings),
 			lanes
 		);
+		this.#d.savedWorkers?.seen(session, this.#d.now());
 		// `cpuCount` is the worker's EFFECTIVE count; `(contained)` marks a slice of a bigger box.
 		const hw = msg.host
 			? `${msg.host.accelerator ?? (msg.host.cuda ? 'cuda' : 'cpu')}/${msg.host.cpuCount ?? '?'}cpu${msg.host.contained ? ' (contained)' : ''}`

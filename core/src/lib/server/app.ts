@@ -68,6 +68,7 @@ import { ATTEMPT_PRUNE_EVERY_MS, ATTEMPT_RETENTION_MS, AttemptLedger } from './j
 import { PlayLog } from './media/play-log';
 import { NightLog } from './nights/repository';
 import { SavedSongs } from './songs/repository';
+import { SavedWorkers } from './jobs/saved-workers';
 import { dailyNightSweep, recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
 import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
 import { SurpriseHolds } from './realtime/surprise';
@@ -110,6 +111,8 @@ export interface EncoreApp {
 	settings: SettingsRepository;
 	reaper: JobReaper;
 	workers: WorkerRegistry;
+	/** Every worker that has said hello (D-15 B1), online or not. */
+	savedWorkers: SavedWorkers;
 	workerHub: WorkerHub;
 	mediaById: Map<string, Media>;
 	/** Durable media catalog: write-behind store behind `mediaById` + the saved-karaoke library. */
@@ -253,6 +256,7 @@ export function getApp(): EncoreApp {
 		);
 	}
 	const workers = new WorkerRegistry();
+	const savedWorkers = new SavedWorkers(db);
 	const mediaById = new Map<string, Media>();
 	const { store: mediaStore, config: mediaStoreConfig } = buildMediaStore();
 
@@ -559,6 +563,7 @@ export function getApp(): EncoreApp {
 		jobs,
 		attempts,
 		registry: workers,
+		savedWorkers,
 		mediaById,
 		// Three-way on purpose: unmeasurable is NOT silence, so only a POSITIVE reading refuses a completion — no ffmpeg on the host must not become a self-inflicted outage.
 		verifyInstrumental: async (ref) => {
@@ -699,6 +704,7 @@ export function getApp(): EncoreApp {
 		settings,
 		reaper,
 		workers,
+		savedWorkers,
 		workerHub,
 		mediaById,
 		media: mediaRepo,

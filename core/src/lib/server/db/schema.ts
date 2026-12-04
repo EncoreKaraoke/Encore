@@ -351,6 +351,18 @@ export const heldCompletions = sqliteTable('held_completions', {
 	heldAt: integer('held_at').notNull()
 });
 
+// Every worker that has said hello (D-15 B1), so the admin still sees it offline after a restart.
+export const workers = sqliteTable('workers', {
+	id: text('id').primaryKey(),
+	name: text('name').notNull(),
+	firstSeen: integer('first_seen').notNull(),
+	lastSeen: integer('last_seen').notNull(),
+	// The shape-checked hello (`SavedHello`): never the OS hostname (DL-OWN-09).
+	lastHello: text('last_hello').notNull(),
+	// Per-worker overrides of the model profile (B2); `{}` until that item writes them.
+	settings: text('settings').notNull().default('{}')
+});
+
 /** ONE ROW PER ATTEMPT, and deliberately NOT unique on anything but `id`: a second attempt is a second row. See docs/SERVER.md#the-attempt-ledger for why it is a second table. */
 export const jobAttempts = sqliteTable(
 	'job_attempts',

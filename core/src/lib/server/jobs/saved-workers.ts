@@ -1,0 +1,127 @@
+// Saved workers (D-15 B1): every worker that said hello, kept so A-07 lists it offline after a restart. The live
+// registry stays the routing truth; this table is what the admin reads and renames. See docs/SERVER.md#saved-workers.
+import { eq } from 'drizzle-orm';
+import type { DB } from '../db/index';
+import { workers } from '../db/schema';
+import type { JobType, Worker, WorkerHost, WorkerProfile } from '../../contract';
+import type { WorkerSession } from './registry';
+
+/** What a hello leaves in `workers.last_hello`: named fields only, so no hostname can ride in (DL-OWN-09). */
+export interface SavedHello {
+	capabilities: string[];
+	version: string;
+	host: Pick<
+		WorkerHost,
+		'platform' | 'machine' | 'cpuCount' | 'accelerator' | 'deviceName' | 'memoryBytes' | 'vramBytes'
+	>;
+	profile?: WorkerProfile;
+}
+
+export const WORKER_NAME_MAX = 24;
+const JOB_TYPES: readonly JobType[] = ['fetch', 'stems', 'align'];
+const GPU = new Set(['cuda', 'rocm', 'xpu', 'mps']);
+
+const str = (v: unknown, max = 128) => (typeof v === 'string' && v.length <= max ? v : undefined);
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
+
+export function savedHello(session: WorkerSession): SavedHello {
+	const h: Partial<WorkerHost> = session.host ?? {};
+	const host: SavedHello['host'] = {};
+	const platform = str(h.platform);
+	const machine = str(h.machine, 32);
+	const deviceName = str(h.deviceName);
+	if (platform) host.platform = platform;
+	if (machine) host.machine = machine;
+	if (deviceName) host.deviceName = deviceName;
+	if (num(h.cpuCount) !== undefined) host.cpuCount = h.cpuCount;
+	if (num(h.memoryBytes) !== undefined) host.memoryBytes = h.memoryBytes;
+	if (num(h.vramBytes) !== undefined) host.vramBytes = h.vramBytes;
+	if (h.accelerator && (GPU.has(h.accelerator) || h.accelerator === 'cpu')) host.accelerator = h.accelerator;
+	return {
+		capabilities: session.capabilities.slice(0, 64).filter((c) => str(c, 64)),
+		version: str(session.version, 64) ?? '',
+		host,
+		...(session.profile ? { profile: session.profile } : {})
+	};
+}
+
+const gb = (bytes: number | null | undefined) => (bytes ? Math.round(bytes / 1e8) / 10 : null);
+
+/** One A-07 row. `session` is the live registry entry, null when the worker is offline. */
+export function workerView(row: typeof workers.$inferSelect, session: WorkerSession | null, busy: boolean): Worker {
+	const hello = JSON.parse(row.lastHello) as SavedHello;
+	const caps = session?.capabilities ?? hello.capabilities;
+	const platform = [hello.host.platform, hello.host.machine].filter(Boolean).join(' ') || 'unknown';
+	const gpu = hello.host.accelerator !== undefined && GPU.has(hello.host.accelerator);
+	return {
+		id: row.id,
+		name: row.name,
+		machine: { host: platform, platform, cpus: hello.host.cpuCount ?? null, memGb: gb(hello.host.memoryBytes) },
+		device: gpu
+			? {
+					kind: 'gpu',
+					...(hello.host.deviceName ? { gpu: hello.host.deviceName } : {}),
+					...(hello.host.vramBytes ? { gpuMemGb: gb(hello.host.vramBytes)! } : {})
+				}
+			: { kind: 'cpu' },
+		status: !session ? 'offline' : busy ? 'working' : 'idle',
+		lastSeen: new Date(session?.lastSeen ?? row.lastSeen).toISOString(),
+		does: Object.fromEntries(JOB_TYPES.map((t) => [t, caps.includes(t)])) as Record<JobType, boolean>,
+		differs: Object.keys(JSON.parse(row.settings) as object).length,
+		version: session?.version ?? hello.version
+	};
+}
+
+/** Every saved worker as A-07 reads it: live from the registry when connected, from its last hello when not. */
+export function listWorkers(
+	saved: SavedWorkers,
+	registry: { get(id: string): WorkerSession | null },
+	busy: ReadonlySet<string>
+): Worker[] {
+	return saved.all().map((row) => workerView(row, registry.get(row.id), busy.has(row.id)));
+}
+
+export class SavedWorkers {
+	#db: DB;
+	constructor(db: DB) {
+		this.#db = db;
+	}
+
+	/** A hello: the first one names the worker after its id; later ones refresh what it said and when. */
+	seen(session: WorkerSession, now: number): void {
+		const lastHello = JSON.stringify(savedHello(session));
+		this.#db
+			.insert(workers)
+			.values({
+				id: session.workerId,
+				name: session.workerId.slice(0, WORKER_NAME_MAX),
+				firstSeen: now,
+				lastSeen: now,
+				lastHello
+			})
+			.onConflictDoUpdate({ target: workers.id, set: { lastSeen: now, lastHello } })
+			.run();
+	}
+
+	/** Its socket closed: the time A-07 shows as "last seen". */
+	left(workerId: string, now: number): void {
+		this.#db.update(workers).set({ lastSeen: now }).where(eq(workers.id, workerId)).run();
+	}
+
+	all() {
+		return this.#db.select().from(workers).all();
+	}
+
+	get(workerId: string) {
+		return this.#db.select().from(workers).where(eq(workers.id, workerId)).get() ?? null;
+	}
+
+	rename(workerId: string, name: string): boolean {
+		const hit = this.#db.update(workers).set({ name }).where(eq(workers.id, workerId));
+		return hit.returning({ id: workers.id }).all().length > 0;
+	}
+
+	forget(workerId: string): boolean {
+		return this.#db.delete(workers).where(eq(workers.id, workerId)).returning({ id: workers.id }).all().length > 0;
+	}
+}
