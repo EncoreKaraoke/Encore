@@ -32,7 +32,7 @@
 	let name = $state('');
 	let password = $state('');
 	let busy = $state(false);
-	let plate = $state<'wrong' | 'locked' | 'error' | null>(null);
+	let plate = $state<'wrong' | 'locked' | 'error' | 'unsent' | null>(null);
 	let pw = $state<HTMLInputElement | null>(null);
 
 	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
@@ -62,7 +62,9 @@
 				body: JSON.stringify({ username: name.trim(), password })
 			});
 		} catch {
+			// No answer at all (a one-off drop the connection state may not show): say so, and Log in tries again.
 			busy = false;
+			plate = 'unsent';
 			return;
 		}
 		const outcome = loginOutcome(res.status);
@@ -123,7 +125,13 @@
 					<AlertTitle>{t.join.login.errorTitle}</AlertTitle>
 					<AlertDescription>{t.join.login.errorBody}</AlertDescription>
 				{:else}
-					<AlertTitle>{plate === 'locked' ? t.errors.rate_limited : t.state.error.bodyNoPlace}</AlertTitle>
+					<AlertTitle
+						>{plate === 'locked'
+							? t.errors.rate_limited
+							: plate === 'unsent'
+								? t.state.couldntSave
+								: t.state.error.bodyNoPlace}</AlertTitle
+					>
 				{/if}
 			</Alert>
 		{/if}

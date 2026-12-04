@@ -2842,7 +2842,8 @@ that URL renders the join page with the sheet open on the same entry, so closing
 - **The form:** Name (filled in) and Password, with `username` / `current-password` autocomplete and no length rule.
   Log in waits for both, and while offline.
 - **Log in** posts `/api/account/login`. A wrong name or password is one plate ("Wrong name or password"), and the
-  password is cleared and focused. A 429 is "Too many tries. Wait a minute." and Log in stays enabled.
+  password is cleared and focused. A 429 is "Too many tries. Wait a minute." and Log in stays enabled. A request
+  that gets no answer at all is "Couldn't save · Try again".
 - **Logged in:** the sheet's entry goes first (`closeSheetTo`), then the page makes its returning join. The join
   replaces the moment's entry with Discover, with the "Logged in as …" toast, so Back reaches neither. A join that
   can't happen any more (full, changed code, ended) shows that view in place.
