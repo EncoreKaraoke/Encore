@@ -34,6 +34,16 @@ function repo(): MediaRepository {
 	return new MediaRepository(db);
 }
 
+test('#2614: indexRow writes the row without the sidecar write upsert makes', () => {
+	const persisted: string[] = [];
+	const r = new MediaRepository(migratedDb(), (m) => persisted.push(m.id));
+	r.indexRow(processed('restored'));
+	expect(r.byId('restored')?.title).toBe('Song restored');
+	expect(persisted).toEqual([]);
+	r.upsert(processed('changed'));
+	expect(persisted).toEqual(['changed']);
+});
+
 test('upsert → byId round-trips every field, optional ones included', () => {
 	const r = repo();
 	r.upsert(

@@ -445,9 +445,10 @@ export function getApp(): EncoreApp {
 				// Both directions, which is what makes the volume portable: drop it on a new box, or delete the SQLite file, and the library comes back.
 				const restored = await rebuildIndexFromMeta({
 					hasMedia: (id) => mediaById.has(id),
+					// The row only: the song came from its sidecar, and the browse sync below writes its canonicals and tags.
 					upsert: (m) => {
 						mediaById.set(m.id, m);
-						mediaRepo.upsert(m);
+						mediaRepo.indexRow(m);
 					}
 				});
 				if (restored > 0) console.log(`[core] restored ${restored} media from sidecars in meta/`);
@@ -473,6 +474,8 @@ export function getApp(): EncoreApp {
 					const sc = (await readSidecarInOrder(snapshot.id)) ?? snapshot;
 					const canonical = canonicalsOf(sc);
 					mediaRepo.setCanonical(sc.id, canonical);
+					// The tag index too, as a sidecar write does: the restore above writes the row alone (#2614).
+					if (sc.library.tags.length) mediaRepo.setTags(sc.id, 'tag', sc.library.tags);
 					// The RUNTIME map too, not just the index: hydrate ran synchronously while this pass is async, so DB-only mirroring leaves in-memory Media without canonicals for the process's life. Patch ONLY these fields — a wholesale replace undoes an entry that flipped to processing since hydrate.
 					const live = mediaById.get(sc.id);
 					if (live) {
