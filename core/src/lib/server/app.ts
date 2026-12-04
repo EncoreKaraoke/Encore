@@ -110,6 +110,7 @@ import { nextPlayable } from './rotation';
 import { type ServerEvent, type Media, type WorkerCommand, type QueueEntry, type UpForGrabsSong } from '../contract';
 import type { RoomNotice, ServerFrame } from '../contract/socket';
 import type { TvSnapshot } from '../contract/state';
+import type { FixtureTv } from './fixture-tv';
 
 export interface EncoreApp {
 	db: DB;
@@ -208,7 +209,14 @@ export interface EncoreApp {
 	showsStart?: (singerIds: string[]) => boolean;
 	/** TV-41: the `/tv` page's first paint, the `TvSnapshot` this screen's socket would be sent, with its epoch and
 	 *  rev so the socket's own snapshot replaces it only when newer. Assigned by server.ts; OPTIONAL as above. */
-	tvPageSnapshot?: (q: { tvId?: string; joinOrigin: string }) => { epoch: string; rev: number; tv: TvSnapshot };
+	tvPageSnapshot?: (q: { tvId?: string; joinOrigin: string; fixture?: FixtureTv }) => {
+		epoch: string;
+		rev: number;
+		tv: TvSnapshot;
+	};
+	/** D-32: a fixture room to every socket of the served room, each as its channel reads it (a TV its `TvSnapshot`).
+	 *  Assigned by server.ts; OPTIONAL as above. */
+	publishFixture?: (f: FixtureTv) => void;
 	/** The room changed in a way only the D-01 wire carries (the opt-in host, D-02): send the deltas once, then each
 	 *  notice. Assigned by server.ts; OPTIONAL for the same reason as {@link refreshMembership}. */
 	roomChanged?: (...notices: RoomNotice[]) => void;

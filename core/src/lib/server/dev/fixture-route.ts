@@ -11,6 +11,8 @@ import { isOverrideKey } from './fixture-registry';
 import { markFixtureFault, markFixtureHold, markFixtureWaking } from '$lib/server/fixture-fault';
 import { markFixtureRemoved } from '$lib/server/fixture-removed';
 import { markFixtureReturning } from '$lib/server/fixture-returning';
+import { markFixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
+import type { RoomSnapshot } from '$lib/contract/state';
 
 export const FIXTURE_PATH = '/api/dev/fixture';
 
@@ -88,21 +90,31 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	const room = buildFixture(parsed.value, Date.now());
 	if (!endpoint && room.removed) markFixtureRemoved(event.locals, room.removed);
 	load(room, (event.platform as { server?: Publisher } | undefined)?.server);
+	// The new TV's page paints this room first (#2587).
+	if (!endpoint) markFixtureTv(event.locals, tvFrame(room));
 	if (!endpoint && room.holdLoads) markFixtureHold(event.locals);
 	// The epoch lets a test tell the fixture's snapshot from the real room's, whose revs count on their own.
 	return endpoint ? json({ ok: true, rev, data: { epoch: EPOCH } } satisfies ApiOk<{ epoch: string }>) : null;
 }
 
-/** Holds the room and sends its snapshot to every socket of the served room (phones and TVs alike). */
+/** The loaded room as the hub serves it: a phone reads the snapshot, a TV the `TvSnapshot` built from it. */
+const tvFrame = (room: FixtureRoom): FixtureTv => ({
+	epoch: EPOCH,
+	rev,
+	// The moment's partial `room` passes as the wire's (see FixtureSnapshot), as it always has to phones.
+	room: room.snapshot as unknown as RoomSnapshot,
+	facts: room.tv
+});
+
+/** Holds the room and sends its snapshot to every socket of the served room, each as its channel reads it. */
 function load(room: FixtureRoom, server: Publisher | undefined): void {
 	current = room;
 	rev += 1;
 	if (ticker) clearInterval(ticker);
 	ticker = null;
-	if (!server) return;
+	getApp().publishFixture?.(tvFrame(room));
+	if (!server || !room.reactionsPerSec) return;
 	const topic = broadcastTopicFor(getApp().activeRoomId);
-	server.publish(topic, JSON.stringify({ t: 'snapshot', epoch: EPOCH, rev, room: room.snapshot }));
-	if (!room.reactionsPerSec) return;
 	ticker = setInterval(() => {
 		const recent = reactionBursts(room.snapshot, room.reactionsPerSec, Date.now());
 		rev += 1;

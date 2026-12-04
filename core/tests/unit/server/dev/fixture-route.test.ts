@@ -9,11 +9,14 @@ import { at } from '$test';
 import type { Person } from '$lib/contract';
 import { currentFixture, handleFixture, isLoopbackAddress, isLoopbackHost } from '$lib/server/dev/fixture-route';
 import { heldUnlessFixture } from '$lib/server/fixture-fault';
+import { fixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
+import { getApp } from '$lib/server/app';
 import {
 	buildFixture,
 	LONG63,
 	parseFixtureRequest,
 	reactionBursts,
+	ROTATED_CODE,
 	STRESS_NAMES,
 	type FixtureRequest
 } from '$lib/server/dev/fixtures';
@@ -28,24 +31,18 @@ const req = (r: Partial<FixtureRequest> & Pick<FixtureRequest, 'at'>): FixtureRe
 });
 const points = (s: string) => [...s].map((c) => c.codePointAt(0));
 
-interface Sent {
-	topic: string;
-	frame: { t: string; room?: unknown };
-}
-function event(path: string, opts: { method?: string; body?: unknown; from?: string; sent?: Sent[] } = {}) {
+function event(path: string, opts: { method?: string; body?: unknown; from?: string } = {}) {
 	const url = new URL(`http://127.0.0.1:5173${path}`);
 	const request = new Request(url, {
 		method: opts.method ?? 'GET',
 		headers: { 'content-type': 'application/json' },
 		...(opts.body === undefined ? {} : { body: JSON.stringify(opts.body) })
 	});
-	const server = { publish: (topic: string, data: string) => opts.sent?.push({ topic, frame: JSON.parse(data) }) };
 	return {
 		url,
 		request,
 		getClientAddress: () => opts.from ?? '127.0.0.1',
-		locals: {},
-		platform: opts.sent ? { server } : undefined
+		locals: {}
 	} as unknown as RequestEvent;
 }
 
@@ -88,18 +85,33 @@ describe('the door (D-32)', () => {
 		expect(currentFixture()).toBe(before);
 	});
 
-	test('loopback: POST loads the moment and pushes one snapshot to the room topic', async () => {
+	test('loopback: POST loads the moment and hands the hub one frame for every socket of the room', async () => {
 		on();
-		const sent: Sent[] = [];
-		const res = await handleFixture(event('/api/dev/fixture', { method: 'POST', body: { at: 'jo' }, sent }));
-		expect(res?.status).toBe(200);
-		const body = (await res?.json()) as { ok: boolean; rev: number; data: { epoch: string } };
-		expect(body.ok).toBe(true);
-		expect(currentFixture()?.snapshot).toEqual(moment('jo'));
-		expect(sent).toHaveLength(1);
-		expect(sent[0]!.topic).toStartWith('room:');
-		// The answer names the frame it sent, so a test can pick it out from the real room's snapshots.
-		expect(sent[0]!.frame).toMatchObject({ t: 'snapshot', epoch: body.data.epoch, rev: body.rev, room: moment('jo') });
+		const app = getApp();
+		const hub: FixtureTv[] = [];
+		app.publishFixture = (f) => void hub.push(f);
+		try {
+			const res = await handleFixture(event('/api/dev/fixture', { method: 'POST', body: { at: 'jo' } }));
+			expect(res?.status).toBe(200);
+			const body = (await res?.json()) as { ok: boolean; rev: number; data: { epoch: string } };
+			expect(body.ok).toBe(true);
+			expect(currentFixture()?.snapshot).toEqual(moment('jo'));
+			expect(hub).toHaveLength(1);
+			// The answer names the frame it sent, so a test can pick it out from the real room's snapshots.
+			expect(hub[0]).toEqual({ epoch: body.data.epoch, rev: body.rev, room: moment('jo'), facts: {} });
+		} finally {
+			delete app.publishFixture;
+		}
+	});
+
+	test('#2587: a page ?at= marks its request with the room, so /tv?ui=next paints that fixture first', async () => {
+		on();
+		const e = event('/tv?ui=next&at=doors&state=T-01/expired');
+		expect(await handleFixture(e)).toBeNull();
+		const f = fixtureTv(e.locals);
+		expect(f?.room.room.code).toBe(ROTATED_CODE);
+		expect(f?.facts).toEqual({ previousCode: 'PINE42' });
+		expect(fixtureTv(event('/tv?ui=next').locals)).toBeUndefined();
 	});
 
 	test('given ENCORE_FIXTURES=1 on loopback, when /?at=theo loads, then the room matches the theo fixture', async () => {

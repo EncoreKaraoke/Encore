@@ -26,6 +26,7 @@ import {
 	type OverrideKey,
 	type Overrides
 } from './fixture-registry';
+import type { FixtureTvFacts } from '$lib/server/fixture-tv';
 
 // shortcut: tests/fixtures/party (ENC-FND-004) carries a partial `room`; the loader passes it through as written
 // until the snapshot's own D-items fill it in.
@@ -50,6 +51,8 @@ export interface FixtureRoom {
 	holdLoads: boolean;
 	/** `?state=removed` (S-08): who took this phone out of the room, and the room's code. */
 	removed?: { name: string; code: string };
+	/** What the TV is told beyond the room (T-01's `waiting` and `expired`), #2587. */
+	tv: FixtureTvFacts;
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; field: string };
@@ -118,9 +121,16 @@ function withLastSong(
 }
 
 export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
-	const room: FixtureRoom = { snapshot: readMoment(req.at), reactionsPerSec: 0, offline: false, holdLoads: false };
+	const room: FixtureRoom = {
+		snapshot: readMoment(req.at),
+		reactionsPerSec: 0,
+		offline: false,
+		holdLoads: false,
+		tv: {}
+	};
 	const s = room.snapshot;
 	for (const name of req.states) applyState(s, STATES[name], nowMs);
+	for (const name of req.states) applyTvState(room, STATES[name], nowMs);
 	// Not a change to the room: party data is always there after the snapshot (S-04 §7), only HTTP lists wait.
 	if (req.states.some((n) => STATES[n] === 'loading')) room.holdLoads = true;
 	const o = req.overrides;
@@ -154,6 +164,43 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		s.turns = [];
 	}
 	if (name === 'lock-all') setHost(s, 'alex', nowMs, { locks: [...ROOM_CONTROLS], all: true });
+}
+
+/** T-01's code after a rotation (D-19), in the room code's form. */
+export const ROTATED_CODE = 'FERN17';
+
+/** T-01's states (#2587), each the room or the TV facts that make it. */
+function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STATES], nowMs: number): void {
+	const s = room.snapshot;
+	if (name === 'T-01/joined') addNewcomer(s, nowMs);
+	if (name === 'T-01/waiting') room.tv.boxReady = false;
+	if (name === 'T-01/expired') {
+		room.tv.previousCode = String(s.room.code);
+		s.room.code = ROTATED_CODE;
+	}
+	if (name === 'T-01/full') {
+		setPeople(s, Number(s.room.cap));
+		for (const p of s.people) p.here = true;
+	}
+}
+
+/** `T-01/joined`: Theo (else a guest) comes in now, after everyone else (the moments are dated on the party's night,
+ *  which can be later than the clock), so they are the newest here. */
+function addNewcomer(s: FixtureSnapshot, nowMs: number): void {
+	const theo = !s.people.some((p) => p.singerId === 'theo');
+	const n = s.people.length + 1;
+	const last = Math.max(0, ...s.people.map((p) => Date.parse(p.joinedAt)));
+	s.people.push({
+		singerId: theo ? 'theo' : `stress-${n}`,
+		name: theo ? 'Theo' : `Guest ${n}`,
+		firstName: theo ? 'Theo' : `Guest ${n}`,
+		slot: theo ? 3 : ((((n - 1) % 10) + 1) as Person['slot']),
+		here: true,
+		away: false,
+		isHost: false,
+		joinedAt: new Date(Math.max(nowMs, last + 60_000)).toISOString(),
+		sungTonight: 0
+	});
 }
 
 /** TVS-40 `names=`: the stress names, given to the people in order. */

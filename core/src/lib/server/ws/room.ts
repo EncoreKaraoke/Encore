@@ -41,6 +41,7 @@ import { featureForPhase } from '../crates/featured';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { typedOrigin } from '../public-origin';
 import { buildTvSnapshot, previousCodeOf, stageMediaOf } from '../tv/tv-snapshot';
+import type { FixtureTvFacts } from '../fixture-tv';
 import { tvFeaturedCrate } from '../tv/featured';
 import { diffTv } from '../tv/tv-diff';
 import { createTvNotices } from '../tv/tv-notices';
@@ -287,10 +288,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		send(ws, { t: 'snapshot', epoch: ring.epoch, rev: ring.rev, room: ws.data.tv ?? room, legacy });
 	}
 
-	function tvSnapshotOf(ws: Ws, room: RoomSnapshot): TvSnapshot {
+	/** `fixture`: a D-32 fixture room's own TV facts, which stand in for the box's (its code rotation, its start-up). */
+	function tvSnapshotOf(ws: Ws, room: RoomSnapshot, fixture?: FixtureTvFacts): TvSnapshot {
 		const screen = tv.screenState(ws);
 		const featuredCrate = tvFeaturedCrate(app);
-		const previousCode = previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now());
+		const previousCode = fixture
+			? fixture.previousCode
+			: previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now());
 		return buildTvSnapshot(room, {
 			now: app.now(),
 			...(previousCode && { previousCode }),
@@ -298,7 +302,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			screen,
 			...(featuredCrate && { featuredCrate }),
 			// D-47: the T-07 scene mirrors a blocked sound on the room's TV only; a copy is muted anyway.
-			scene: { audioBlocked: tv.seated(ws) && screen.audioBlocked },
+			scene: {
+				audioBlocked: tv.seated(ws) && screen.audioBlocked,
+				...(fixture?.boxReady === false && { boxReady: false })
+			},
 			joinOrigin: ws.data.joinOrigin ?? '',
 			typed: typedOrigin,
 			stage: (songId) => stageMediaOf(app.mediaById.get(songId))
@@ -307,9 +314,21 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 
 	// TV-41: `/tv`'s first paint is the snapshot this screen's socket would be sent, built the same way with no socket
 	// (no key, so not the seat, and no shut-out), with the ring's epoch and rev for the store's newer-only rule.
-	app.tvPageSnapshot = ({ tvId, joinOrigin }) => {
+	// A `?at=` page paints the fixture room the door just loaded, with its epoch and rev (D-32).
+	app.tvPageSnapshot = ({ tvId, joinOrigin, fixture }) => {
 		const screen = { data: { role: 'tv', roomId: app.activeRoomId, tvId, joinOrigin } } as unknown as Ws;
+		if (fixture)
+			return { epoch: fixture.epoch, rev: fixture.rev, tv: tvSnapshotOf(screen, fixture.room, fixture.facts) };
 		return { epoch: ring.epoch, rev: ring.rev, tv: tvSnapshotOf(screen, viewOf(undefined, syncNow())) };
+	};
+
+	// D-32: the fixture door's room to every socket of the served room, a phone its RoomSnapshot and a TV its own
+	// TvSnapshot. Neither socket's view moves: its next real frame is of another epoch, so the client resyncs.
+	app.publishFixture = ({ epoch, rev, room, facts }) => {
+		const topic = broadcastTopicFor(app.activeRoomId);
+		for (const ws of roomSockets)
+			if (ws.isSubscribed(topic))
+				send(ws, { t: 'snapshot', epoch, rev, room: ws.data.role === 'tv' ? tvSnapshotOf(ws, room, facts) : room });
 	};
 
 	// `here` holds a socket; `away` is in the room but unreachable, and is still counted.

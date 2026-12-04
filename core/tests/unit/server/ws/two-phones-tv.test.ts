@@ -10,7 +10,7 @@ import type { Server } from 'bun';
 import type { RequestEvent } from '@sveltejs/kit';
 import { at } from '$test';
 import type { ClientEvent } from '$lib/contract';
-import type { RoomSnapshot } from '$lib/contract/state';
+import type { RoomSnapshot, TvSnapshot } from '$lib/contract/state';
 import type { SocketData, Ws } from '$lib/server/ws/socket-data';
 
 // The door reads the room through getApp(), which opens DATA_DIR: a temp one, never the checkout's ./data.
@@ -24,6 +24,7 @@ const { createTvChannel } = await import('$lib/server/ws/tv');
 const { createRoomChannel } = await import('$lib/server/ws/room');
 const { createPhoneChannel } = await import('$lib/server/ws/phone');
 const { handleFixture } = await import('$lib/server/dev/fixture-route');
+const { ROTATED_CODE } = await import('$lib/server/dev/fixtures');
 const { parseClientFrame } = await import('$lib/contract/socket');
 
 type Frame = { t?: string; rev?: number; room?: RoomSnapshot } & Record<string, unknown>;
@@ -104,12 +105,12 @@ async function connect(query: string): Promise<Client> {
 }
 
 /** Loads a moment through the fixture door, as a loopback caller, publishing over the test's server. */
-async function load(moment: string): Promise<number> {
+async function load(moment: string, state?: string): Promise<number> {
 	const url = new URL('http://127.0.0.1/api/dev/fixture');
 	const request = new Request(url, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ at: moment })
+		body: JSON.stringify({ at: moment, state })
 	});
 	const event = { url, request, getClientAddress: () => '127.0.0.1', platform: { server } } as unknown as RequestEvent;
 	const res = await handleFixture(event);
@@ -119,23 +120,40 @@ async function load(moment: string): Promise<number> {
 
 /** The snapshot a client heard for that fixture load: the first `snapshot` frame at that rev past `from`, the frames
  *  it had before the load (the room's own snapshots count their revs separately, so a rev alone can collide). */
-async function snapshotAt(client: Client, rev: number, from: number): Promise<RoomSnapshot> {
+async function snapshotAt<S = RoomSnapshot>(client: Client, rev: number, from: number): Promise<S> {
 	const deadline = Date.now() + 5_000;
 	for (;;) {
 		const frame = client.frames.slice(from).find((f) => f.t === 'snapshot' && f.rev === rev);
-		if (frame?.room) return frame.room;
+		if (frame?.room) return frame.room as S;
 		if (Date.now() > deadline) throw new Error(`no snapshot at rev ${rev}`);
 		await Bun.sleep(10);
 	}
 }
 
-/** What every screen in the room must agree on (API-01). */
+/** What every phone in the room must agree on (API-01). */
 const agreed = (s: RoomSnapshot) => ({
 	singer: s.now?.singer.singerId ?? null,
 	line: s.turns.map((t) => t.id),
 	headcount: s.people.length,
 	here: s.people.filter((p) => p.here).length,
 	cheers: { people: s.cheers.people, cheering: s.cheers.cheering }
+});
+
+/** The same room as a TV is sent it (D-21, #2587): the singer, the line still to sing (the first 6, by place) and
+ *  who's here. A TV snapshot carries no cheers and only the people it shows. */
+const asTv = (s: RoomSnapshot) => ({
+	singer: s.now?.singer.singerId ?? null,
+	line: s.turns
+		.filter((t) => t.id !== s.now?.turnId && t.place !== null)
+		.sort((a, b) => a.place! - b.place!)
+		.slice(0, 6)
+		.map((t) => t.id),
+	here: s.people.filter((p) => p.here).length
+});
+const agreedTv = (tv: TvSnapshot) => ({
+	singer: tv.now?.singer.singerId ?? null,
+	line: tv.line.turns.map((t) => t.id),
+	here: tv.here.count
 });
 
 beforeAll(async () => {
@@ -161,16 +179,53 @@ describe('API-01: two phones and a TV see one room', () => {
 			const [ana, ben, tv] = await Promise.all([
 				snapshotAt(clients.ana, rev, from.ana),
 				snapshotAt(clients.ben, rev, from.ben),
-				snapshotAt(clients.tv, rev, from.tv)
+				snapshotAt<TvSnapshot>(clients.tv, rev, from.tv)
 			]);
 			expect(agreed(ben)).toEqual(agreed(ana));
-			expect(agreed(tv)).toEqual(agreed(ana));
+			// The TV is sent its own TvSnapshot of the same room (#2587), never the phones' RoomSnapshot.
+			expect(tv.screen.role).toBe('main');
+			expect(agreedTv(tv)).toEqual(asTv(ana));
 			// Not vacuous: what they agree on is the moment itself, as party.js wrote it.
 			const fixture = JSON.parse(readFileSync(at(`tests/fixtures/party/${moment}.json`), 'utf8'))
 				.snapshot as RoomSnapshot;
 			expect(agreed(ana)).toEqual(agreed(fixture));
 			expect(agreed(ana).headcount).toBeGreaterThan(0);
 		});
+});
+
+describe("#2587: T-01's fixture states, as the TV is sent them", () => {
+	/** The TV's and a phone's snapshot of `doors` with that state. */
+	async function doors(state: string) {
+		const from = { ana: clients.ana.frames.length, tv: clients.tv.frames.length };
+		const rev = await load('doors', state);
+		const [ana, tv] = await Promise.all([
+			snapshotAt(clients.ana, rev, from.ana),
+			snapshotAt<TvSnapshot>(clients.tv, rev, from.tv)
+		]);
+		expect(ana.turns, 'a phone still hears its RoomSnapshot').toBeArray();
+		return tv;
+	}
+
+	test('T-01/joined: a newcomer is the newest here, on attract', async () => {
+		const tv = await doors('T-01/joined');
+		expect(tv.scene).toBe('attract');
+		expect(tv.here.newest[0]?.singerId).toBe('theo');
+		expect(tv.people.theo?.firstName).toBe('Theo');
+	});
+	test('T-01/waiting: the box is still starting', async () => {
+		expect((await doors('T-01/waiting')).scene).toBe('waiting');
+	});
+	test('T-01/expired: a new code, the old one as previousCode', async () => {
+		const tv = await doors('T-01/expired');
+		expect(tv.room).toMatchObject({ code: ROTATED_CODE, previousCode: 'PINE42' });
+		expect(tv.room.joinUrl).toContain(ROTATED_CODE);
+	});
+	test('T-01/full: the room at its cap of 20', async () => {
+		const tv = await doors('T-01/full');
+		expect(tv.room).toMatchObject({ full: true, cap: 20 });
+		expect(tv.here.count).toBe(20);
+		expect(tv.scene).toBe('attract');
+	});
 });
 
 describe('one protocol, one API surface (05 phase 3)', () => {
