@@ -19,9 +19,11 @@ const svelteFiles = (dir: string): string[] =>
 	readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
 		e.isDirectory() ? svelteFiles(join(dir, e.name)) : e.name.endsWith('.svelte') ? [join(dir, e.name)] : []
 	);
-const OLD_WORDS = svelteFiles(join(SRC, 'lib/components/ui')).flatMap((f) =>
-	readFileSync(f, 'utf8').split(/[\s"'`{}<>=]+/)
-);
+// ENC-DS-008's primitives are new-UI only: no old screen renders them (enc-primitives.test.ts).
+const NEW_UI = /[\\/]components[\\/]ui[\\/](dialog|toggle|toggle-group|input-otp)[\\/]/;
+const OLD_WORDS = svelteFiles(join(SRC, 'lib/components/ui'))
+	.filter((f) => !NEW_UI.test(f))
+	.flatMap((f) => readFileSync(f, 'utf8').split(/[\s"'`{}<>=]+/));
 const css = async (src: string, words: string[] = OLD_WORDS, patch: Patch = (_, text) => text) =>
 	(await compile(src, { base: SRC, loadStylesheet: loader(patch) })).build([...new Set(words)]);
 

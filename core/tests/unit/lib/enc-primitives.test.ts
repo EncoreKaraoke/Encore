@@ -1,0 +1,64 @@
+import { describe, expect, test } from 'bun:test';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+
+// ENC-DS-008 (02 §7): the three primitives the old UI does not use carry the five global deviations in place, and
+// nothing the old UI renders reaches them. The TV half of the rule is tv-bundle.test.ts and surface-lint.test.ts.
+const core = resolve(import.meta.dir, '../../..');
+const ui = join(core, 'src/lib/components/ui');
+// toggle/ is toggle-group's registry dependency: its variants are the group's look, so it is patched with it.
+const PATCHED = ['dialog', 'toggle-group', 'input-otp', 'toggle'];
+
+const walk = (dir: string): string[] =>
+	readdirSync(dir).flatMap((n) => {
+		const p = join(dir, n);
+		return statSync(p).isDirectory() ? walk(p) : [p];
+	});
+const patchedFiles = PATCHED.flatMap((d) => walk(join(ui, d)));
+
+describe('the patched primitives carry the 02 §7 deviations', () => {
+	const BANNED: [string, RegExp][] = [
+		['tw-animate classes', /\b(animate-(in|out)|fade-(in|out)|zoom-(in|out)|slide-(in|out)|animate-caret)/],
+		['backdrop blur', /backdrop-blur/],
+		['shadows', /\bshadow-/],
+		['ring offsets', /ring-offset/],
+		["shadcn's focus ring", /focus-visible:ring|\bring-\d|\bring-\[|:ring-/],
+		['transition utilities', /\btransition-|\bduration-\d/],
+		['forced-mounted overlays', /forceMount/],
+		['raw Tailwind font sizes', /\btext-(xs|sm|base|lg|xl)\b/],
+		['dark-scheme variants', /\bdark:/]
+	];
+	test.each(BANNED)('no %s', (_, re) => {
+		const hits = patchedFiles.filter((f) => re.test(readFileSync(f, 'utf8'))).map((f) => relative(core, f));
+		expect(hits).toEqual([]);
+	});
+
+	test('every edited .svelte file records its edits in a top comment', () => {
+		const bare = patchedFiles
+			.filter((f) => f.endsWith('.svelte') && /class=/.test(readFileSync(f, 'utf8')))
+			.filter((f) => !readFileSync(f, 'utf8').startsWith('<!-- shadcn-svelte@1.6.1, '))
+			.map((f) => relative(core, f));
+		expect(bare).toEqual([]);
+	});
+});
+
+describe('the old UI is unchanged', () => {
+	test('vaul-svelte and drawer/ stay out', () => {
+		const pkg = JSON.parse(readFileSync(join(core, 'package.json'), 'utf8'));
+		expect({ ...pkg.dependencies, ...pkg.devDependencies }).not.toHaveProperty('vaul-svelte');
+		expect(existsSync(join(ui, 'drawer'))).toBe(false);
+	});
+
+	test('no file outside the new design system imports a patched primitive', () => {
+		// The new design system: the primitives themselves, Encore components, and the dev stories that show them.
+		const NEW = new RegExp(
+			`^src/(lib/components/(ui/(${PATCHED.join('|')})/|enc/)|lib/gallery/PrimitivesStory\\.svelte$|routes/components/enc/)`
+		);
+		const IMPORT = new RegExp(`components/ui/(${PATCHED.join('|')})['/]`);
+		const hits = walk(join(core, 'src'))
+			.map((f) => relative(core, f))
+			.filter((f) => /\.(svelte|ts)$/.test(f) && !NEW.test(f))
+			.filter((f) => IMPORT.test(readFileSync(join(core, f), 'utf8')));
+		expect(hits).toEqual([]);
+	});
+});

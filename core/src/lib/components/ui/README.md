@@ -21,6 +21,11 @@ sentence was describing a tree two changes old while sounding like a rule. The r
 worth keeping, and it is the reason those two were deleted the first time: **"vendored but unwired" reads as
 migrated when it is not**, so vendor a component in the change that USES it, never ahead of one.
 
+The redesign's exception: `dialog`, `toggle-group` (with its dependency `toggle`) and `input-otp` are new-UI primitives
+(ENC-DS-008). They carry the design spec's five deviations in place, no old screen imports them
+(`tests/unit/lib/enc-primitives.test.ts`), and the `/components/primitives` dev story uses them until the new
+screens do.
+
 Unused _parts_ of components we DO use are kept on purpose: a part is the registry's unit, and deleting
 one makes the next `--overwrite` look like a regression. `Card.Action`, `Table.Caption`, `Field.Set` and
 about twenty others are unrendered and staying. **The one exception is a part whose own dependency goes**:

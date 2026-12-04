@@ -1,0 +1,5 @@
+<script>
+	import PrimitivesStory from '$lib/gallery/PrimitivesStory.svelte';
+</script>
+
+<PrimitivesStory />
