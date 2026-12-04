@@ -5,6 +5,7 @@
 // shortcut: /you and /turn are stand-ins until G-29 and the turn screens switch; Discover moves to `/` with G-05.
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
+import { joinData } from '../../world/join';
 
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
@@ -53,6 +54,44 @@ test.describe('previewed', () => {
 		expect(later.length).toBeGreaterThan(0);
 		expect(page.url()).toBe(url);
 		// Back closing it, with no entry of its own, is history-rules.spec.ts's (AR-34).
+	});
+
+	test('AR-08: a sheet whose chunk fails to load says so; Try again reloads, and the tap then opens it', async ({
+		world,
+		browser
+	}) => {
+		// Its own context with no service worker, which would serve the chunks past the route.
+		const ctx = await browser.newContext({ baseURL: world.baseURL, serviceWorkers: 'block' });
+		const page = await ctx.newPage();
+		const headers = { origin: world.baseURL };
+		expect((await page.request.post('/api/join', { data: joinData(world.code, 'Cal'), headers })).ok()).toBe(true);
+		await page.goto('/you');
+		const stand = page.locator('[data-stand-in="you"]');
+		await expect(stand).toBeVisible();
+		await page.waitForLoadState('networkidle');
+		// The sheet's chunks are refused, as a dropped connection would; from the toaster's entry (lazy, asked for once
+		// they failed) on, chunks load, so the toast can show.
+		let refusing = true;
+		await ctx.route(
+			(u) => u.pathname.startsWith('/_app/immutable/') && u.pathname.endsWith('.js'),
+			async (route) => {
+				const res = await route.fetch();
+				const body = await res.text();
+				if (body.includes('as Toaster}')) refusing = false;
+				if (refusing) return route.abort();
+				return route.fulfill({ response: res, body });
+			}
+		);
+		await stand.getByRole('button', { name: 'Leave the room' }).click();
+		const fail = page.getByRole('alert').filter({ hasText: "Couldn't load this" });
+		await expect(fail).toBeVisible();
+		await expect(page.getByRole('alertdialog')).toHaveCount(0);
+		// The browser keeps the failed import for the page's life, so Try again reloads, and the tap then opens it.
+		await Promise.all([page.waitForEvent('load'), fail.getByRole('button', { name: 'Try again' }).click()]);
+		await expect(page).toHaveURL(/\/you$/);
+		await stand.getByRole('button', { name: 'Leave the room' }).click();
+		await expect(page.getByRole('alertdialog')).toBeVisible();
+		await ctx.close();
 	});
 });
 

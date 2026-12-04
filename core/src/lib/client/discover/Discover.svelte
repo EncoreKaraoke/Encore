@@ -48,7 +48,7 @@
 	// G-11 Surprise me, loaded only when it opens (AR-08).
 	const surprise = lazySheet('surprise', () => import('$lib/client/surprise/SurpriseSheet.svelte'));
 	$effect(() => {
-		if (cold) void surprise.load().then(() => openSheetCold(cold));
+		if (cold) void surprise.load().then((c) => c && openSheetCold(cold));
 	});
 	const surpriseOpen = $derived(page.state.sheet === 'surprise');
 

@@ -2283,8 +2283,9 @@ faces and glows, the night's phase, the S-01 banner's slot, and the Toaster (S-0
 page's one `PartyClient` over the `party` store (`src/lib/party/store.svelte.ts`). Both groups call it, and the second
 call gets the first client, so moving between them never redials (AR-09). A page loads each sheet with
 `lazySheet(name, () => import(…))` (`lazy-sheet.svelte.ts`), so the sheet's chunk is fetched when its shallow entry
-opens and not with the page (AR-08). The groups' route files follow the client import rule (AR-06): nothing they reach
-is admin or TV code.
+opens and not with the page (AR-08). A chunk that fails to load shows the fail toast "Couldn't load this". Its Try
+again reloads the page, because a browser keeps a failed `import()` failed for the page's life. The groups' route files
+follow the client import rule (AR-06): nothing they reach is admin or TV code.
 
 **Until each screen's switch PR (DL-BLD-58)**, both groups are in every build but answer 404 unless it is a dev build or
 the box was started with `ENCORE_PREVIEW_UI=1`, read once at start. Old screens keep `/` and `/song/*`, so the groups use

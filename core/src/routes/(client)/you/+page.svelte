@@ -20,8 +20,8 @@
 	let open = $state(false);
 
 	async function ask(): Promise<void> {
-		await sheet.load();
-		open = true;
+		// A chunk that didn't load (null) has shown its toast; the confirm stays shut.
+		if (await sheet.load()) open = true;
 	}
 
 	async function leave(): Promise<void> {
