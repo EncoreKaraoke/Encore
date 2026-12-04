@@ -15,7 +15,8 @@ export const finishMoment = (url: string): Promise<void> => goto(url, { replaceS
 /** AR-32: a sheet over this page; `path` is its own URL, or '' for one with none. Back closes it. */
 export const openSheet = (path: string, sheet: string): void => pushState(path, { sheet });
 
-/** AR-32: a sheet that takes the open sheet's place (G-10 → Report), so Done or Back returns to the page beneath. */
+/** AR-32: a sheet that takes the open sheet's place (G-10 → Report), so Done or Back returns to the page beneath.
+ *  @knipignore Built ahead (ENC-SHELL-002): the first caller is G-10's Report sheet. */
 export const swapSheet = (path: string, sheet: string): void => replaceState(path, { sheet });
 
 /** AR-33: the drawer at its part, on phone and tablet; its URL is `/now` or `/line`, and Back closes it. */
