@@ -37,9 +37,9 @@
 	font-family: 'Encore Sign Fallback';
 	src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold');
 	font-weight: 700;
-	size-adjust: 74.06%;
-	ascent-override: 126.11%;
-	descent-override: 28.62%;
+	size-adjust: 76.25%;
+	ascent-override: 122.49%;
+	descent-override: 27.8%;
 	line-gap-override: 0%;
 }
 @font-face {
