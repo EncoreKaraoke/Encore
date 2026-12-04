@@ -236,6 +236,9 @@ export class NightLog {
 				this.#next.delete(turn.roomId);
 				// D-35: `tonight` is the route's, so a stored night never takes it.
 				if (nightId === TONIGHT_NIGHT_ID) nightId = ulid(turn.startedAt);
+				// The night's very first song, stopped by End the night: the close came before this row existed, so it is
+				// stored here, or a restart would forget it (#2486).
+				const closed = this.#closedAt.get(turn.roomId);
 				tx.insert(nights)
 					.values({
 						id: nightId,
@@ -243,7 +246,8 @@ export class NightLog {
 						startedAt: turn.startedAt,
 						endedAt: turn.endedAt,
 						cheersUnit: 'people',
-						place: turn.place ?? null
+						place: turn.place ?? null,
+						closedAt: closed !== undefined && turn.startedAt < closed ? closed : null
 					})
 					.run();
 			}
