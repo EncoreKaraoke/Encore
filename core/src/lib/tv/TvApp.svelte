@@ -13,6 +13,7 @@
 	import { pauseWhileHidden } from './lifecycle';
 	import { TvStore, type TvFirstPaint } from './tv-store.svelte';
 	import { OFFLINE_SCREEN_MS, screenOf } from './screen-of';
+	import T01Attract from './screens/T01Attract.svelte';
 
 	let { first }: { first: TvFirstPaint | null } = $props();
 
@@ -64,8 +65,12 @@
 			data-shell={shell}
 			data-connection={party.connection}
 		>
-			<!-- shortcut: each T- screen mounts here, chosen by `screen`, as its task lands (ENC-TVL/TVS/TVR/TVC). -->
-			<p class="code" data-tv-code>{tv.room.code}</p>
+			{#if screen === 'T-01'}
+				<T01Attract tv={tv} />
+			{:else}
+				<!-- shortcut: each other T- screen mounts here, chosen by `screen`, as its task lands (ENC-TVL/TVS/TVR/TVC). -->
+				<p class="code" data-tv-code={tv.room.code}>{tv.room.code}</p>
+			{/if}
 		</main>
 		<!-- shortcut: the band (T-06, ENC-TVF-009), cheer lane (T-04) and host chip (§7) slots come with their tasks. -->
 	</div>

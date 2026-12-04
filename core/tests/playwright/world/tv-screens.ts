@@ -21,8 +21,23 @@ export interface TvScreen {
 	budget: Required<Pick<ScreenBudget, 'maxDom' | 'maxLayers' | 'maxAnimations'>>;
 }
 
-// shortcut: empty until the first T- screen lands (ENC-TVF-*); the helpers are proved on fixture pages meanwhile.
-export const TV_SCREENS: TvScreen[] = [];
+export const TV_SCREENS: TvScreen[] = [
+	// T-01 Attract (#2106): `T-01` makes any moment the doors (not started, nothing on stage), so each state runs at
+	// every crowd. "Joined" and "Code expired" are the screen's holds after a change; a run that opens on them shows
+	// the state the room is left in, and T-01.spec.ts drives the change itself.
+	{
+		id: 'T-01',
+		path: '/tv?ui=next',
+		states: [
+			{ name: 'default', state: 'T-01' },
+			{ name: 'joined', state: 'T-01,T-01/joined' },
+			{ name: 'waiting', state: 'T-01,T-01/waiting' },
+			{ name: 'expired', state: 'T-01,T-01/expired' },
+			{ name: 'full', state: 'T-01,T-01/full' }
+		],
+		budget: { maxDom: 120, maxLayers: 3, maxAnimations: 3 }
+	}
+];
 
 /** Every run a screen spec makes: each state over host × font scale, and over the crowds when it names no moment. */
 export function tvRuns(screen: TvScreen): { state: TvScreenState; at: Moment; c: TvCase }[] {

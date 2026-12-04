@@ -70,7 +70,10 @@ describe('the door (D-32)', () => {
 		const res = await handleFixture(event('/api/dev/fixture', { method: 'POST', body: { at: 'theo' } }));
 		expect(res?.status).toBe(404);
 		expect(await res?.json()).toMatchObject({ ok: false, code: 'not_found' });
-		expect(await handleFixture(event('/?at=theo'))).toBeNull();
+		const page = event('/tv?ui=next&at=theo');
+		expect(await handleFixture(page)).toBeNull();
+		// Nor does the new TV's page get a fixture to paint.
+		expect(fixtureTv(page.locals)).toBeUndefined();
 	});
 
 	test('from a non-loopback address the endpoint is 403 and a page ?at= loads nothing', async () => {
@@ -81,8 +84,10 @@ describe('the door (D-32)', () => {
 			expect(await res?.json()).toMatchObject({ ok: false, code: 'forbidden' });
 		}
 		const before = currentFixture();
-		expect(await handleFixture(event('/?at=doors', { from: '192.168.1.20' }))).toBeNull();
+		const page = event('/tv?ui=next&at=doors', { from: '192.168.1.20' });
+		expect(await handleFixture(page)).toBeNull();
 		expect(currentFixture()).toBe(before);
+		expect(fixtureTv(page.locals)).toBeUndefined();
 	});
 
 	test('loopback: POST loads the moment and hands the hub one frame for every socket of the room', async () => {

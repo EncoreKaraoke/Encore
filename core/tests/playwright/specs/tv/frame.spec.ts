@@ -13,6 +13,8 @@ const textBoxes = (page: Page) =>
 	page.evaluate(() =>
 		[...document.querySelectorAll('[data-tv-root] *')]
 			.filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
+			// A box the fit hid (TVS-14) isn't drawn.
+			.filter((el) => el.getClientRects().length > 0)
 			.map((el) => {
 				const r = el.getBoundingClientRect();
 				return { text: el.textContent!.trim(), l: r.left, t: r.top, r: r.right, b: r.bottom };

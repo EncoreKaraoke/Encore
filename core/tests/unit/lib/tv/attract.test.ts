@@ -1,0 +1,83 @@
+import { expect, test } from 'bun:test';
+import type { RoomSnapshot, TvSnapshot } from '$lib/contract';
+import { buildFixture } from '$lib/server/dev/fixtures';
+import type { STATES } from '$lib/server/dev/fixture-registry';
+import { buildTvSnapshot } from '$lib/server/tv/tv-snapshot';
+import { attractCopy, attractState, liveLine, lit, personOf } from '$lib/tv/screens/attract';
+
+// T-01 Attract (§5, §9, §12): each state from the TV snapshot and the screen's two holds, and the live line by
+// headcount. The page half (the holds' timing, layout, budgets) is tests/playwright/specs/tv/T-01.spec.ts.
+
+const NOW = Date.parse('2026-12-05T19:30:00Z');
+const NONE = { newcomer: null, oldCode: null };
+/** A fixture moment and state, as the hub sends it to a TV (#2587). */
+function tvAt(at: 'doors' | 'theo' | 'crowd8', state?: keyof typeof STATES, people?: string): TvSnapshot {
+	const f = buildFixture(
+		{ at, states: state ? [state] : [], overrides: people ? { people: people as '0' | '1' | '8' } : {} },
+		NOW
+	);
+	return buildTvSnapshot(f.snapshot as unknown as RoomSnapshot, {
+		now: NOW,
+		screen: { id: 'tv', role: 'main', status: 'ok', name: null, limit: 4, audioBlocked: false },
+		joinOrigin: 'http://192.168.1.20:3000',
+		typed: () => 'encore.local',
+		stage: () => ({ stemsUrl: '', lyricsUrl: '' }),
+		...(f.tv.previousCode && { previousCode: f.tv.previousCode }),
+		scene: { ...(f.tv.boxReady === false && { boxReady: false }) }
+	});
+}
+
+test('§5: the box starting wins, then full, then a code change, then a newcomer', () => {
+	expect(attractState(tvAt('doors'), NONE)).toBe('default');
+	expect(attractState(tvAt('doors', 'T-01/waiting'), { newcomer: 'theo', oldCode: 'PINE42' })).toBe('waiting');
+	expect(attractState(tvAt('doors', 'T-01/full'), { newcomer: 'theo', oldCode: 'PINE42' })).toBe('full');
+	expect(attractState(tvAt('doors'), { newcomer: 'theo', oldCode: 'PINE42' })).toBe('expired');
+	expect(attractState(tvAt('doors', 'T-01/joined'), { newcomer: 'theo', oldCode: null })).toBe('joined');
+	expect(['default', 'joined'].map((s) => lit(s as 'default'))).toEqual([true, true]);
+	expect(['waiting', 'expired', 'full'].map((s) => lit(s as 'full'))).toEqual([false, false, false]);
+});
+
+test("§9: each state its hero, address and live line; the cap is the server's", () => {
+	const doors = tvAt('doors');
+	expect(attractCopy(doors, 'default')).toEqual({
+		hero: 'Scan to sing',
+		address: ['Or go to ', 'encore.local', ' and enter'],
+		live: 'Alex is setting up. Be the first in.'
+	});
+	expect(attractCopy(tvAt('doors', 'T-01/waiting'), 'waiting')).toMatchObject({
+		hero: 'Almost ready',
+		live: 'Starting up. Scan in a moment.'
+	});
+	expect(attractCopy(doors, 'expired').hero).toBe('New code coming');
+	const full = tvAt('doors', 'T-01/full');
+	expect(attractCopy(full, 'full')).toMatchObject({
+		hero: 'The party is full',
+		address: ['When a spot opens, go to ', 'encore.local', ' and enter'],
+		live: '20 phones are in. A spot opens when someone leaves.'
+	});
+});
+
+test('§5, §12: the live line by headcount, singer, duet and the line', () => {
+	expect(liveLine(tvAt('doors', undefined, '0'))).toBe('Be the first in.');
+	expect(liveLine(tvAt('doors'))).toBe('Alex is setting up. Be the first in.');
+	const theo = tvAt('theo');
+	expect(liveLine(theo)).toBe(`${theo.here.count} people are here - Theo is singing`);
+	const duet = { ...theo, now: { ...theo.now!, partner: { singerId: 'jo' } } };
+	expect(liveLine({ ...duet, people: { ...theo.people, jo: { firstName: 'Jo', slot: 4 } } })).toBe(
+		`${theo.here.count} people are here - Theo & Jo are singing`
+	);
+	const queued = { ...theo, now: null };
+	expect(liveLine(queued)).toBe(
+		`${theo.here.count} people are here - ${personOf(theo, theo.line.turns[0]!.singer.singerId)!.firstName} sings first`
+	);
+	expect(liveLine({ ...queued, line: { turns: [], more: 0 } })).toBe(
+		`${theo.here.count} people are here - pick a song on your phone`
+	);
+});
+
+test('the joined state names the newest arrival, the host chip names the host', () => {
+	const joined = tvAt('doors', 'T-01/joined');
+	expect(personOf(joined, joined.here.newest[0]?.singerId)).toMatchObject({ firstName: 'Theo', slot: 3 });
+	expect(personOf(joined, 'nobody')).toBeNull();
+	expect(personOf(joined, undefined)).toBeNull();
+});

@@ -155,17 +155,23 @@ const textHeight = (font: string) => parseFloat(/(\d+(?:\.\d+)?)px/.exec(font)?.
 // -- TVS-15: once per change ------------------------------------------------------------------------------------
 
 /**
- * Runs `pass` on the next frame, once, now and on every change that can alter what fits `row`: its parent's size, the
+ * Runs `pass` once, just after the next frame, now and on every change that can alter what fits `row`: its parent's size, the
  * visual viewport (a font-scale change), and the faces loading. Membership and name changes call the returned
  * `refit`. Returns the cleanup.
+ * A fitted row needs a parent whose size its content doesn't set (a frame box, a grid track): the parent is what is
+ * watched, and one that grows with the row never reports the change.
  */
 export function watchFit(row: HTMLElement, pass: () => void): { refit: () => void; stop: () => void } {
 	let off: (() => void) | null = null;
+	let after: ReturnType<typeof setTimeout> | undefined;
 	const refit = () => {
 		off ??= onFrame(
 			() => {
-				off = null;
-				pass();
+				// The reads wait until that frame is laid out, so a pass never forces a layout inside rAF (TVS-38).
+				after = setTimeout(() => {
+					off = null;
+					pass();
+				}, 0);
 			},
 			{ once: true }
 		);
@@ -176,6 +182,8 @@ export function watchFit(row: HTMLElement, pass: () => void): { refit: () => voi
 	};
 	const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(remeasure);
 	if (row.parentElement) ro?.observe(row.parentElement);
+	// A parent in frame units keeps its size when the font scale moves the root size: a 1rem probe sees that.
+	if (ro) ro.observe(remProbe());
 	globalThis.visualViewport?.addEventListener('resize', remeasure);
 	void document.fonts?.ready.then(remeasure);
 	refit();
@@ -183,10 +191,22 @@ export function watchFit(row: HTMLElement, pass: () => void): { refit: () => voi
 		refit,
 		stop: () => {
 			off?.();
+			clearTimeout(after);
 			ro?.disconnect();
 			globalThis.visualViewport?.removeEventListener('resize', remeasure);
 		}
 	};
+}
+
+let probe: HTMLElement | null = null;
+/** One invisible 1rem box per page, whose size is the root font size. */
+function remProbe(): HTMLElement {
+	if (probe?.isConnected) return probe;
+	probe = document.createElement('span');
+	probe.setAttribute('aria-hidden', 'true');
+	probe.style.cssText = 'position:fixed;inset:0 auto auto 0;inline-size:1rem;block-size:0;visibility:hidden';
+	document.body.append(probe);
+	return probe;
 }
 
 // -- 04 §3: Who's here tiers ------------------------------------------------------------------------------------
