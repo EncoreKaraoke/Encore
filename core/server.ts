@@ -39,6 +39,7 @@ import { adminLinkLine, adminTokenProblem } from './src/lib/server/host-key';
 import { instanceId, serverName, startDiscovery } from './src/lib/server/discovery';
 import { startMdns } from './src/lib/server/mdns';
 import { dataDir } from './src/lib/server/db/index';
+import { knownZone } from './src/lib/server/nights/year';
 import pkg from './package.json';
 
 /** The /harness pages are a manual debugging tool, not a feature. Read once so the routes below cannot
@@ -130,6 +131,9 @@ const server = Bun.serve<SocketData>({
 			const join = role === 'tv' ? joinOrigin(req, url) : undefined;
 			// A TV has no viewer (#2320): no guest's unredacted deltas or old-UI events, and nobody counted as here.
 			const singerId = socketSingerId(role, me?.id);
+			// A joined phone's zone (`?tz=`) is the room's clock for night phases when TZ is unset (#2346).
+			const tz = singerId ? knownZone(url.searchParams.get('tz')) : null;
+			if (tz) app.phoneZone = tz;
 			const data = { role, singerId, sessionToken, roomId, tvId, tvScreen, show, joinOrigin: join };
 			if (server.upgrade(req, { data })) return undefined as unknown as Response;
 			return new Response('ws upgrade failed', { status: 400 });

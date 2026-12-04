@@ -11,6 +11,7 @@ import {
 } from '$lib/contract';
 import type { Connection, PartyStore } from './store.svelte';
 import type { Delta, PersonRef, RoomNotice, ServerFrame } from './types';
+import { phoneZone } from '../phone-zone';
 
 export interface PartySocket {
 	send(data: string): void;
@@ -106,7 +107,9 @@ export class PartyClient {
 
 	get url(): string {
 		const screen = this.#o.role === 'tv' ? this.#o.screenId?.(false) : '';
-		return `/ws?role=${this.#o.role}${screen ? `&screen=${encodeURIComponent(screen)}` : ''}`;
+		// A phone says its zone, so night phases follow the room's clock when the box has no TZ (#2346).
+		const tz = this.#o.role === 'phone' ? `&tz=${encodeURIComponent(phoneZone())}` : '';
+		return `/ws?role=${this.#o.role}${screen ? `&screen=${encodeURIComponent(screen)}` : ''}${tz}`;
 	}
 
 	open(): void {

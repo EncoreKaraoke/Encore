@@ -3,9 +3,43 @@
 import { describe, expect, test } from 'bun:test';
 import type { PersonRef } from '$lib/contract/roles';
 import type { StoredPhase } from '$lib/server/rooms/repository';
-import { HOLD_MS, PROMPT_MS, clockPhase, createPhases, phaseState } from '$lib/server/realtime/phases';
+import {
+	HOLD_MS,
+	PROMPT_MS,
+	clockPhase,
+	createPhases,
+	minutesIn,
+	phaseState,
+	phaseZone
+} from '$lib/server/realtime/phases';
 
 const T0 = 1_700_000_000_000;
+
+describe('the zone the clock reads (#2346)', () => {
+	// 2026-12-04 04:00 UTC is 22:00 the evening before in Chicago (UTC-6 in winter).
+	const chicagoTen = Date.UTC(2026, 11, 4, 4, 0);
+
+	test('with TZ unset and a phone that reported America/Chicago, peak is due at 22:00 Chicago time', () => {
+		const zone = phaseZone(undefined, 'America/Chicago');
+		expect(zone).toBe('America/Chicago');
+		expect(minutesIn(chicagoTen, zone)).toBe(22 * 60);
+		expect(clockPhase(minutesIn(chicagoTen, zone))).toBe('peak');
+		expect(clockPhase(minutesIn(chicagoTen - 60_000, zone))).toBe('warmup');
+		// UTC would have called it four in the morning: late, the wrong phase.
+		expect(clockPhase(minutesIn(chicagoTen, 'UTC'))).toBe('late');
+	});
+
+	test("with TZ set, the phone's zone is ignored: the core's own local time decides", () => {
+		expect(phaseZone('Europe/Berlin', 'America/Chicago')).toBeUndefined();
+		const d = new Date(chicagoTen);
+		expect(minutesIn(chicagoTen, undefined)).toBe(d.getHours() * 60 + d.getMinutes());
+	});
+
+	test('with neither, the core keeps its own clock', () => {
+		expect(phaseZone(undefined, null)).toBeUndefined();
+		expect(phaseZone('', undefined)).toBeUndefined();
+	});
+});
 const HOST: PersonRef = { singerId: 'host' };
 
 function world(over: { minutes?: number; host?: PersonRef | null; phase?: StoredPhase['phase'] } = {}) {

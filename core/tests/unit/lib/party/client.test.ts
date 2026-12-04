@@ -110,7 +110,8 @@ const playback = (now: RoomSnapshot['now']): Delta => ({ type: 'playback', now }
 test('AR-18/AR-20: a relative /ws URL for the page channel, a bare hello first, then the snapshot is applied', () => {
 	const { client, last, store } = setup();
 	client.open();
-	expect(last().url).toBe('/ws?role=phone');
+	// The phone says its zone, for night phases when the box has no TZ (#2346).
+	expect(last().url).toBe(`/ws?role=phone&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`);
 	expect(store.connection).toBe('connecting');
 	last().open();
 	expect(last().sent[0]).toEqual({ t: 'hello' });

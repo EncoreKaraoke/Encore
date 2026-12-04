@@ -60,8 +60,8 @@ services:
       - ENCORE_PUBLIC_ORIGIN=${ENCORE_PUBLIC_ORIGIN:-}
       # Most phones in one party; overrides the admin's setting. 0 = no cap. Unset = the setting (default 20).
       - ENCORE_MAX_PHONES=${ENCORE_MAX_PHONES:-}
-      # The room's local time zone (IANA, e.g. America/Chicago): night phases switch on its clock (D-22). Unset = UTC
-      # inside the container, so peak would come at 22:00 UTC.
+      # The room's local time zone (IANA, e.g. America/Chicago): night phases switch on its clock (D-22). Unset = the
+      # zone the phones report, and UTC until one has.
       - TZ=${TZ:-}
       # Storage classes, split by REPLACEABILITY (docs/ARCHITECTURE.md §6). Each defaults under
       # MEDIA_DIR — point any one at its own volume to separate the disks.
