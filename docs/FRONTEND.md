@@ -3278,12 +3278,11 @@ at the hold's end. Reduce switched on during a led exit puts the card back in th
 class holds it up in CSS, before the page's `matchMedia` listener has run.
 
 While the layer is up, the card is the whole stage. The scrim is transparent past 62% of its radius, so the stage
-chrome in the corners shows through it: the lower third and the progress line are hidden (`underCard`, from
-`layerShown`), or "Now singing Maya" is on screen twice, and the stage's own corner QR is hidden while `transient`
+chrome in the corners shows through it: the lower third and its progress line are hidden, or "Now singing Maya" is on screen twice, and the stage's own corner QR is hidden while `transient`
 holds the dimmed `.takeover-join` copy, or the two stack at full brightness in one box. Both hide by `visibility`,
 so `--tv-chrome-h` does not move. "Up next" stays: it is a different fact. Both
-cut out as the card comes up. The `corner` progress style fades back in on `--motion-base` from the layer's exit START
-(a cut under reduce); the default `edge` line and `card` row are the singer pill's own and come back with it. The lower
+cut out as the card comes up. The progress line (`edge`, or none: D-44) is the singer pill's own and comes back with
+it. The lower
 third CUTS back in only once the card's exit fade has ENDED (`cardPainted`), or for the fade's first frames it repeats
 the name the card is still showing.
 
@@ -3352,12 +3351,10 @@ colours, and judges the median of what Song colours adds within a pair.
 
 ### Behind the lyrics
 
-`/settings/behind`, a page of the room scope behind a door in "The TV" (proposal 31). Today's styles fold into
-four choices, of which the two that work are offered: Black and Song colours (`$lib/backdrop-choices.ts`); Music
-video and Your pictures join when their PRs land, so the phone never offers a choice the TV can't show. Each
-row is a swatch and a label, with the chosen one lit. Under Song colours: Colours (the song's, or Room glow,
-Singer's colour, One colour, so nothing a room chose before is lost), Shape for the song's own colours, and
-the colour and Darken for One colour.
+`/settings/behind`, a page of the room scope behind a door in "The TV" (proposal 31). Until C-05 replaces it, it
+offers D-44's three `tvBehind` choices, each a swatch and a label: The beat, One colour, Visualizer
+(`$lib/backdrop-choices.ts`). The old TV draws them as its old Black, the stage colour and Song colours' Glow
+(`legacyBackdrop`, `$lib/ws/legacy-tv.ts`). The colour, Darken and Shape controls went with their columns (D-44).
 
 ### Reading a lyrics artifact
 

@@ -1,8 +1,6 @@
-// THIS MUST STAY ITS OWN LEAF MODULE, importing nothing but the registry helper. `TvBackgroundStyle` is
-// referenced from both sides of a layer boundary — `PlaybackState` in types.ts carries a per-song override
-// and `RoomSettings` in settings.ts the room default — so holding the registry in settings.ts makes types.ts
-// import UP and closes a real cycle. Its sibling registries (`TV_VISUALIZERS`) stay in settings.ts, because
-// nothing in the base layer references them.
+// THIS MUST STAY ITS OWN LEAF MODULE, importing nothing but the registry helper: `PlaybackState` in types.ts
+// carries a per-song override, so holding the registry in settings.ts would make types.ts import UP and close a
+// cycle. The room's own background is D-44's `tvBehind`, which the old TV reads through `legacyBackdrop`.
 
 import { makeRegistry } from '../core/registry';
 
@@ -35,7 +33,7 @@ export type TvBackgroundStyle = (typeof TV_BACKGROUND_STYLES)[number]['id'];
 
 const tvBackgroundRegistry = makeRegistry(TV_BACKGROUND_STYLES);
 
-/** The registry's `get` half; pinned as public surface by `tests/unit/contract/barrel-surface.test.ts`. */
+/** @knipignore The registry's `get` half; pinned as public surface by `tests/unit/contract/barrel-surface.test.ts`. */
 export function getTvBackgroundStyle(id: string): (typeof TV_BACKGROUND_STYLES)[number] | undefined {
 	return tvBackgroundRegistry.get(id);
 }

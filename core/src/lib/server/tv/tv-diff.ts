@@ -6,6 +6,7 @@ import type { TvDelta, TvSnapshot } from '../../contract/state';
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 // As `playback` on the phones' channel: the playhead's own ticks move no delta.
 const stage = (n: TvSnapshot['now']) => n && { ...n, positionSec: 0, positionAt: '' };
+const roomOf = (s: TvSnapshot) => ({ ...s.room, settings: null });
 
 /** The parts with a delta of their own; every other part goes in `tv.patch`. */
 const OWN = new Set<keyof TvSnapshot>([
@@ -40,11 +41,18 @@ export function diffTv(prev: TvSnapshot, next: TvSnapshot): TvDelta[] {
 		...(!same(prev.featuredCrate, next.featuredCrate) && { featuredCrate: next.featuredCrate ?? null })
 	};
 	if (Object.keys(ideas).length) d.push({ type: 'tv.ideas', ...ideas });
+	// The TV look reaches the TV as the phones hear it (D-44); a settings change alone moves no `tv.patch`.
+	if (!same(prev.room.settings, next.room.settings))
+		d.push({ type: 'room.patch', patch: { settings: next.room.settings } });
 
 	const patch: Partial<TvSnapshot> = {};
 	const drop: (keyof TvSnapshot)[] = [];
 	const keys = new Set([...Object.keys(prev), ...Object.keys(next)] as (keyof TvSnapshot)[]);
 	for (const k of keys) {
+		if (k === 'room') {
+			if (!same(roomOf(prev), roomOf(next))) patch.room = next.room;
+			continue;
+		}
 		if (OWN.has(k) || same(prev[k], next[k])) continue;
 		if (next[k] === undefined) drop.push(k);
 		else Object.assign(patch, { [k]: next[k] });

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c6408166-a51c-4d66-9743-c6697f41d612",
+  "id": "70970a7a-849c-459e-a3e2-6cafa2fce539",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -2319,37 +2319,45 @@
           "autoincrement": false,
           "default": "'edge'"
         },
-        "tv_background_style": {
-          "name": "tv_background_style",
+        "tv_behind": {
+          "name": "tv_behind",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'off'"
+          "default": "'beat'"
         },
-        "tv_background_color": {
-          "name": "tv_background_color",
+        "tv_dim_late": {
+          "name": "tv_dim_late",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "tv_next_mode": {
+          "name": "tv_next_mode",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'#001d31'"
+          "default": "'end'"
         },
-        "tv_background_dim": {
-          "name": "tv_background_dim",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "tv_visualizer": {
-          "name": "tv_visualizer",
+        "tv_qr_mode": {
+          "name": "tv_qr_mode",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'glow'"
+          "default": "'between'"
+        },
+        "tv_code_shown": {
+          "name": "tv_code_shown",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
         },
         "song_intro_enabled": {
           "name": "song_intro_enabled",

@@ -12,7 +12,6 @@ import { makeRegistry } from './registry';
 import { admitted, clampedInt, keptBoolean, normalizeFields, type FieldRules } from './field-rules';
 import { clampGuideLevel } from '../lyrics/guide-level';
 import { DEFAULT_QUEUE_ORDER, isQueueOrder, type QueueOrderId } from '../queue/queue-order';
-import { DEFAULT_STAGE_COLOR, DEFAULT_STAGE_DIM, normalizeStageColor, normalizeStageDim } from '../presentation/colors';
 import { DEFAULT_MODEL_PROFILE, type ModelProfile } from './model-profile';
 import {
 	DEFAULT_PRESENCE_GRACE_MINUTES,
@@ -32,6 +31,7 @@ import {
 	MAX_LYRICS_LINES_AFTER,
 	MAX_LYRICS_LINES_BEFORE,
 	MAX_LYRICS_SCALE_PCT,
+	MIN_LYRICS_LEAD_MS,
 	MIN_LYRICS_SCALE_PCT,
 	getLyricsBallStyle,
 	getLyricsHighlight,
@@ -116,10 +116,8 @@ export function normalizeGlobalSettings(
 
 // A setting belongs in the ROOM layer only when two rooms on one core could want different values.
 
-/** How the TV shows song progress. */
+/** How the TV shows song progress: D-44's `tvOnScreen.progress`, on or off. */
 export const TV_PROGRESS_STYLES = [
-	{ id: 'card', label: "With the singer's name", note: "Bar and countdown in the singer's pill." },
-	{ id: 'corner', label: 'Minimal corner', note: 'Thin bar along the top with a time remaining pill.' },
 	{ id: 'edge', label: "Under the singer's name", note: "A line under the singer's pill. No numbers." },
 	{ id: 'off', label: 'Off', note: 'No progress on the TV. The phone still shows it.' }
 ] as const;
@@ -139,12 +137,7 @@ export function isTvProgressStyle(v: unknown): v is TvProgressStyle {
 	return tvProgressRegistry.isValid(v);
 }
 
-/**
- * Type, registry and guards live in a leaf module because `PlaybackState` in types.ts also references the
- * type: holding it here makes types.ts import UP from the config layer and closes a cycle. Re-exported AND
- * imported locally, since a re-export binds no name here.
- */
-import { isTvBackgroundStyle, type TvBackgroundStyle } from '../presentation/tv-background';
+/** A song's own background override (`PlaybackState`); the room's is `tvBehind` (D-44). */
 export {
 	TV_BACKGROUND_STYLES,
 	getTvBackgroundStyle,
@@ -152,7 +145,7 @@ export {
 	type TvBackgroundStyle
 } from '../presentation/tv-background';
 
-/** Song colours' shapes. ADMISSION RULE: an entry must be a pure function of the song's position and its
+/** Song colours' shapes, the TV's renderer catalogue. ADMISSION RULE: an entry must be a pure function of the song's position and its
  *  precomputed energy envelope, and must not assert it draws a spectrum, which nothing measures — which is why
  *  bars and a scope are absent. */
 export const TV_VISUALIZERS = [
@@ -189,15 +182,13 @@ export interface RoomSettings {
 	queueOrder: QueueOrderId;
 	/** Which progress treatment the TV renders. */
 	tvProgressStyle: TvProgressStyle;
-	/** What the TV paints behind the song. */
-	tvBackgroundStyle: TvBackgroundStyle;
-	/** Canonical 6-digit lowercase hex, read by `solid` and as Song colours' hue for a song with no palette.
-	 *  Unbounded for brightness, and the canonical shape is load-bearing. See docs/SERVER.md#colour-tiers. */
-	tvBackgroundColor: string;
-	/** 0..1. A LIGHTNESS control on the resolved colour, never an opacity layer over the video. */
-	tvBackgroundDim: number;
-	/** Song colours' shape. Held across a switch away, so trying another background does not forget it. */
-	tvVisualizer: TvVisualizerId;
+	/** D-44: what the TV draws behind the words, and whether it dims at late night. */
+	tvBehind: TvBehind;
+	tvDimLate: boolean;
+	/** D-44's `tvOnScreen.next`, `.qr` and `.code`. */
+	tvNextMode: 'end' | 'always' | 'off';
+	tvQrMode: 'between' | 'always' | 'off';
+	tvCodeShown: boolean;
 	/** A separate boolean and NOT a `songIntroMs === 0` sentinel, which would destroy the dialled-in
 	 *  duration on toggle off. */
 	songIntroEnabled: boolean;
@@ -249,6 +240,11 @@ export interface RoomSettings {
 	phaseLateAt: number;
 }
 
+export type TvBehind = 'beat' | 'one' | 'viz';
+const isTvBehind = (v: unknown): v is TvBehind => v === 'beat' || v === 'one' || v === 'viz';
+const isTvNextMode = (v: unknown): v is RoomSettings['tvNextMode'] => v === 'end' || v === 'always' || v === 'off';
+const isTvQrMode = (v: unknown): v is RoomSettings['tvQrMode'] => v === 'between' || v === 'always' || v === 'off';
+
 export type WhoCanSkip = 'everyone' | 'singer';
 const isWhoCanSkip = (v: unknown): v is WhoCanSkip => v === 'everyone' || v === 'singer';
 const isSongsPerGuest = (v: unknown): v is 3 | 5 | null => v === 3 || v === 5 || v === null;
@@ -267,10 +263,11 @@ const MAX_AUTO_START_SEC = 30;
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
 	queueOrder: DEFAULT_QUEUE_ORDER,
 	tvProgressStyle: 'edge',
-	tvBackgroundStyle: 'off',
-	tvBackgroundColor: DEFAULT_STAGE_COLOR,
-	tvBackgroundDim: DEFAULT_STAGE_DIM,
-	tvVisualizer: 'glow',
+	tvBehind: 'beat',
+	tvDimLate: true,
+	tvNextMode: 'end',
+	tvQrMode: 'between',
+	tvCodeShown: true,
 	songIntroEnabled: true,
 	songIntroMs: 2500,
 	lyricsBall: DEFAULT_LYRICS_BALL,
@@ -308,17 +305,18 @@ const ROOM_FIELD_RULES: FieldRules<RoomSettings> = {
 	// An unlisted algorithm leaves the room on the one it is running, never swapping mid-party.
 	queueOrder: admitted(isQueueOrder),
 	tvProgressStyle: admitted(isTvProgressStyle),
-	tvBackgroundStyle: admitted(isTvBackgroundStyle),
-	tvBackgroundColor: normalizeStageColor,
-	tvBackgroundDim: normalizeStageDim,
-	tvVisualizer: admitted(isTvVisualizer),
+	tvBehind: admitted(isTvBehind),
+	tvDimLate: keptBoolean,
+	tvNextMode: admitted(isTvNextMode),
+	tvQrMode: admitted(isTvQrMode),
+	tvCodeShown: keptBoolean,
 	songIntroEnabled: keptBoolean,
 	// 0 is deliberately BELOW the range: the boolean owns "off".
 	songIntroMs: clampedInt(MIN_SONG_INTRO_MS, MAX_SONG_INTRO_MS),
 	lyricsBall: admitted(isValidLyricsBall),
 	lyricsHighlight: admitted(isValidLyricsHighlight),
-	// A NEGATIVE lead clamps to 0: a highlight BEHIND the audio reads as a broken overlay.
-	lyricsLeadMs: clampedInt(0, MAX_LYRICS_LEAD_MS),
+	// Down to D-44's nudge of +1 s: a room whose TV shows words early may push them later.
+	lyricsLeadMs: clampedInt(MIN_LYRICS_LEAD_MS, MAX_LYRICS_LEAD_MS),
 	lyricsScalePct: clampedInt(MIN_LYRICS_SCALE_PCT, MAX_LYRICS_SCALE_PCT),
 	lyricsFont: admitted(isValidLyricsFont),
 	lyricsCase: admitted(isValidLyricsCase),

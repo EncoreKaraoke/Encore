@@ -41,12 +41,7 @@ test('the unreachable-address notice is on the host phone, and never on the TV',
 		});
 		await expect(tv.locator(SEL.lowerThird), 'the stage names its lyric source').not.toContainText('Auto-transcribed');
 
-		// TIME LEFT IN THE NOW-SINGING CARD is ASCII too: `-0:02`, never the phone's typographic `−0:02`.
 		await world.becomeHost(phone);
-		const set = await phone.request.put('/api/room/settings', { data: { patch: { tvProgressStyle: 'card' } } });
-		expect(set.ok(), `PUT /api/room/settings -> ${set.status()}`).toBe(true);
-		const left = tv.locator(`${SEL.lowerThird} .card-row .t`).last();
-		await expect(left, 'time left in the card is not an ASCII -m:ss').toHaveText(/^-\d+:\d\d$/, { timeout: 20_000 });
 
 		// BACK TO THE LOBBY: the room drained, and the notice stays off the TV.
 		await transportTap(phone, 'skip');

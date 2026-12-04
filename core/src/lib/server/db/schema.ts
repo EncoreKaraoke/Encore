@@ -324,23 +324,23 @@ export const roomSettings = sqliteTable('room_settings', {
 	queueOrder: text('queue_order', { enum: ['fair', 'fcfs', 'shuffle', 'least-recently-sung', 'manual'] })
 		.notNull()
 		.default('fair'),
-	tvProgressStyle: text('tv_progress_style', { enum: ['card', 'corner', 'edge', 'off'] })
+	// D-44's `tvOnScreen.progress`: the bottom bar or none.
+	tvProgressStyle: text('tv_progress_style', { enum: ['edge', 'off'] })
 		.notNull()
 		.default('edge'),
-	tvBackgroundStyle: text('tv_background_style', {
-		enum: ['off', 'song', 'video', 'pictures', 'gradient', 'singer', 'solid']
-	})
+	// D-44: what the TV draws behind the words, and whether it dims at late night.
+	tvBehind: text('tv_behind', { enum: ['beat', 'one', 'viz'] })
 		.notNull()
-		.default('off'),
-	// Canonical 6-digit lowercase hex, read verbatim when the style is `solid` and as Song colours' hue when a song has no palette. The default below is `stageHueToHex(240)`, which a migration depends on.
-	tvBackgroundColor: text('tv_background_color').notNull().default('#001d31'),
-	// REAL for the same reason as guide_level_default. NOT NULL default 0, so an existing room upgrades to no dim. A LIGHTNESS control, not opacity.
-	tvBackgroundDim: real('tv_background_dim').notNull().default(0),
-	// Kept across a switch away, so a room that tries another background does not lose the choice.
-	// Song colours' shape.
-	tvVisualizer: text('tv_visualizer', { enum: ['glow', 'plasma', 'starfield', 'moire', 'lissajous'] })
+		.default('beat'),
+	tvDimLate: integer('tv_dim_late', { mode: 'boolean' }).notNull().default(true),
+	// D-44's `tvOnScreen`: the Next pill, the corner QR and the room code.
+	tvNextMode: text('tv_next_mode', { enum: ['end', 'always', 'off'] })
 		.notNull()
-		.default('glow'),
+		.default('end'),
+	tvQrMode: text('tv_qr_mode', { enum: ['between', 'always', 'off'] })
+		.notNull()
+		.default('between'),
+	tvCodeShown: integer('tv_code_shown', { mode: 'boolean' }).notNull().default(true),
 	songIntroEnabled: integer('song_intro_enabled', { mode: 'boolean' }).notNull().default(true),
 	songIntroMs: integer('song_intro_ms').notNull().default(2500),
 	// Enum-constrained like tv_progress_style, so a hand-edited DB cannot smuggle in a style the renderer has no branch for.
@@ -354,7 +354,9 @@ export const roomSettings = sqliteTable('room_settings', {
 	lyricsLeadMs: integer('lyrics_lead_ms').notNull().default(40),
 	// `lyrics_scale_pct` is a PERCENT of the computed distance-based scale, never a size — see DEFAULT_LYRICS_SCALE_PCT.
 	lyricsScalePct: integer('lyrics_scale_pct').notNull().default(100),
-	lyricsFont: text('lyrics_font', { enum: ['system', 'grotesk', 'serif', 'mono'] })
+	// shortcut: 'system' and 2/2 below stay today's while the old /tv draws the words; ENC-TVC-090 flips them to D-44's
+	// 'sign' and 1/1 (the implementation DECISIONS-LOG).
+	lyricsFont: text('lyrics_font', { enum: ['system', 'grotesk', 'serif', 'mono', 'sign'] })
 		.notNull()
 		.default('system'),
 	lyricsCase: text('lyrics_case', { enum: ['natural', 'upper', 'lower'] })

@@ -858,16 +858,9 @@
 				>
 					{p.label}
 				</div>
-				{#if p.id === 'card'}
-					<!-- This surface carries TEXT, so --accent with --on-accent, never --grad: no stop is contrast-checked. -->
-					<div style="padding:14px 18px;border-radius:16px;background:var(--accent);color:var(--on-accent);">
-						<TvProgress style={p.id} elapsedSec={82} durationSec={358} />
-					</div>
-				{:else}
-					<div style="position:relative;height:150px;border-radius:16px;overflow:hidden;background:{stageBg};">
-						<TvProgress style={p.id} elapsedSec={82} durationSec={358} />
-					</div>
-				{/if}
+				<div style="position:relative;height:150px;border-radius:16px;overflow:hidden;background:{stageBg};">
+					<TvProgress style={p.id} elapsedSec={82} durationSec={358} />
+				</div>
 			</div>
 		{/each}
 	</div>

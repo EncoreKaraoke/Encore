@@ -25,7 +25,6 @@
 		LYRICS_FONTS,
 		LYRICS_CASES,
 		MAX_LYRICS_LEAD_MS,
-		MIN_LYRICS_SCALE_PCT,
 		MAX_LYRICS_SCALE_PCT,
 		MAX_LYRICS_LINES_BEFORE,
 		MAX_LYRICS_LINES_AFTER,
@@ -43,7 +42,12 @@
 		type TvProgressStyle,
 		type WhoCanSkip
 	} from '$lib/contract';
-	import { backdropChoice } from '$lib/backdrop-choices';
+	import { behindLabel } from '$lib/backdrop-choices';
+
+	// shim: legacy-adapter. D-44's sign face is the new C-04's to offer; this page keeps today's four.
+	const OLD_LYRICS_FONTS = LYRICS_FONTS.filter((f) => f.id !== 'sign');
+	// shim: legacy-adapter. The size slider keeps today's 100 % floor; D-44's `big` (80 %) is C-04's to write.
+	const OLD_MIN_LYRICS_SCALE_PCT = 100;
 
 	const WHO_CAN_SKIP: [WhoCanSkip, string][] = [
 		['everyone', 'Everyone'],
@@ -261,10 +265,10 @@
 	<section class="settings-section" id="tv" aria-labelledby="tv-h">
 		<h2 class="grouphead" id="tv-h">The TV</h2>
 		<div class="rows">
-			<!-- Its own page (proposal 31): four choices with swatches, and Song colours' shape and colour under it. -->
+			<!-- Its own page (proposal 31), now D-44's three choices until C-05 replaces it. -->
 			<a class="door" href={resolve('/settings/behind')}>
 				<Icon name="sparkle" /><span>Behind the lyrics</span><span class="value"
-					>{backdropChoice(settings.room.tvBackgroundStyle).label}</span
+					>{behindLabel(settings.room.tvBehind)}</span
 				><Icon name="chevron-right" />
 			</a>
 
@@ -401,7 +405,7 @@
 								id="lyrics-font"
 								label="Font"
 								value={settings.room.lyricsFont}
-								options={LYRICS_FONTS}
+								options={OLD_LYRICS_FONTS}
 								pick={(v) => onroom({ lyricsFont: v as LyricsFontId })}
 							/>
 						</div>
@@ -423,7 +427,7 @@
 								id="lyrics-scale"
 								label="Lyric size on the TV"
 								type="single"
-								min={MIN_LYRICS_SCALE_PCT}
+								min={OLD_MIN_LYRICS_SCALE_PCT}
 								max={MAX_LYRICS_SCALE_PCT}
 								step={5}
 								value={settings.room.lyricsScalePct}

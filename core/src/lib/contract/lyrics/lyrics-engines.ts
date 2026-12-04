@@ -276,6 +276,8 @@ export function isValidLyricsHighlight(id: unknown): id is LyricsHighlightId {
  */
 export const DEFAULT_LYRICS_LEAD_MS = 40;
 export const MAX_LYRICS_LEAD_MS = 1500;
+/** D-44's `nudge` of +1 s (words a second later) is a lead of 40 − 1000 ms. */
+export const MIN_LYRICS_LEAD_MS = -960;
 
 /** The host's whole-song nudge (`Media.lyricsOffsetMs`), which composes with the room's lead: 50 ms a tap,
  *  up to 3 s either way. See docs/SERVER.md#lyrics-fixes. */
@@ -295,7 +297,7 @@ export function clampLyricsOffsetMs(v: unknown): number {
 
 /** Font for the lyric reel. Every stack is LOCALLY AVAILABLE — no webfont, no CDN — because the box may have
  *  no route out, and each ends in a generic family so it degrades rather than failing. */
-export type LyricsFontId = 'system' | 'grotesk' | 'serif' | 'mono';
+export type LyricsFontId = 'system' | 'grotesk' | 'serif' | 'mono' | 'sign';
 
 export interface LyricsFont {
 	id: LyricsFontId;
@@ -329,9 +331,17 @@ export const LYRICS_FONTS: readonly LyricsFont[] = [
 		label: 'Monospace',
 		stack: "ui-monospace, 'Courier New', monospace",
 		note: 'Even letter widths, so a line does not shift as words light up. Fits fewer words per row.'
+	},
+	{
+		id: 'sign',
+		label: 'Sign',
+		stack: "'Encore Sign', 'Encore Sign Fallback', system-ui, sans-serif",
+		note: "The app's own narrow sign face, bundled with it. Written by C-04 only (D-44)."
 	}
 ];
 
+// shortcut: today's look stays the default while the old /tv draws the words; the TV switch PR (ENC-TVC-090) flips
+// the font to D-44's 'sign' and the lines to 1/1, here and in schema.ts (the implementation DECISIONS-LOG).
 export const DEFAULT_LYRICS_FONT: LyricsFontId = 'system';
 
 const lyricsFontRegistry = makeRegistry(LYRICS_FONTS);
@@ -389,11 +399,11 @@ export function isValidLyricsCase(id: unknown): id is LyricsCaseId {
 	return lyricsCaseRegistry.isValid(id);
 }
 
-/** Text size as a PERCENT of the computed scale, never an absolute. MIN equals the neutral point, because the
- *  neutral render IS the legibility floor after the `LYRICS_SCALE_BASE` fold. See
+/** Text size as a PERCENT of the computed scale, never an absolute. See
  *  docs/SERVER.md#registries-and-the-quality-ladder. */
 export const DEFAULT_LYRICS_SCALE_PCT = 100;
-export const MIN_LYRICS_SCALE_PCT = 100;
+/** D-44's `big` is 80 %, the one choice below the neutral point. */
+export const MIN_LYRICS_SCALE_PCT = 80;
 export const MAX_LYRICS_SCALE_PCT = 300;
 
 /** The neutral-point fold: the rendered multiplier is `(scalePct / 100) * LYRICS_SCALE_BASE`. Named rather than

@@ -163,7 +163,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 			started: r.started,
 			full: here.length >= r.cap,
 			cap: r.cap,
-			endAfterTurnId: r.endAfter?.turnId ?? null
+			endAfterTurnId: r.endAfter?.turnId ?? null,
+			settings: r.settings
 		},
 		scene: sceneOf,
 		scenePayload: payload,

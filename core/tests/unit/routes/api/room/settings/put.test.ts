@@ -136,6 +136,116 @@ test('PUT: a new audio output sends the room back to the sound test; the same on
 	expect(sound).toEqual(['untested']);
 });
 
+// D-44 (ENC-API-144): the TV look, four groups over today's columns and five new ones.
+// shortcut: the lyrics read today's defaults (app face, 2/2) until ENC-TVC-090 flips them to D-44's.
+test('GET: a room that never opened C-04 to C-06 reads the whole TV look at its defaults', async () => {
+	installApp();
+	const s = await data(await GET({ cookies } as never));
+	expect(s.tvLyrics).toEqual({ style: 'fill', size: 'bigger', font: 'plain', caps: 'as', lines: '2', nudge: 0 });
+	expect(s.tvBehind).toBe('beat');
+	expect(s.tvDimLate).toBe(true);
+	expect(s.tvOnScreen).toEqual({ progress: true, next: 'end', cheers: true, qr: 'between', code: true });
+});
+
+test('PUT: a group merges shallowly, writing each field to its column', async () => {
+	const { settings } = installApp();
+	const s = await data(await put({ patch: { tvLyrics: { size: 'huge' } } }));
+	expect(s.tvLyrics).toEqual({ style: 'fill', size: 'huge', font: 'plain', caps: 'as', lines: '2', nudge: 0 });
+	await put({ patch: { tvLyrics: { style: 'bounce', font: 'sign', caps: 'caps', lines: '2', nudge: -0.3 } } });
+	expect(settings.getRoom(ROOM)).toMatchObject({
+		lyricsHighlight: 'off',
+		lyricsBall: 'bounce',
+		lyricsScalePct: 125,
+		lyricsFont: 'sign',
+		lyricsCase: 'upper',
+		lyricsLinesBefore: 1,
+		lyricsLinesAfter: 2,
+		lyricsLeadMs: 340
+	});
+	await put({ patch: { tvLyrics: { style: 'line', size: 'big', lines: '0', nudge: 1 } } });
+	expect(settings.getRoom(ROOM)).toMatchObject({
+		lyricsHighlight: 'line',
+		lyricsBall: 'off',
+		lyricsScalePct: 80,
+		lyricsLinesBefore: 0,
+		lyricsLinesAfter: 0,
+		lyricsLeadMs: -960
+	});
+	const back = await data(await GET({ cookies } as never));
+	expect(back.tvLyrics).toEqual({ style: 'line', size: 'big', font: 'sign', caps: 'caps', lines: '0', nudge: 1 });
+});
+
+test('PUT: tvBehind, tvDimLate and tvOnScreen round-trip through their columns', async () => {
+	const { settings, published } = installApp();
+	const s = await data(
+		await put({
+			patch: {
+				tvBehind: 'viz',
+				tvDimLate: false,
+				tvOnScreen: { progress: false, next: 'always', cheers: false, qr: 'off', code: false }
+			}
+		})
+	);
+	expect(s).toMatchObject({
+		tvBehind: 'viz',
+		tvDimLate: false,
+		tvOnScreen: { progress: false, next: 'always', cheers: false, qr: 'off', code: false }
+	});
+	expect(settings.getRoom(ROOM)).toMatchObject({
+		tvBehind: 'viz',
+		tvDimLate: false,
+		tvProgressStyle: 'off',
+		tvNextMode: 'always',
+		tvReactions: false,
+		tvQrMode: 'off',
+		tvCodeShown: false
+	});
+	expect(await data(await put({ patch: { tvOnScreen: { qr: 'always' } } }))).toMatchObject({
+		tvOnScreen: { progress: false, next: 'always', cheers: false, qr: 'always', code: false }
+	});
+	// One settings:changed a write, which the room's broadcast turns into `room.patch { settings }`.
+	expect(published.filter((e) => e.type === 'settings:changed')).toHaveLength(2);
+});
+
+test('PUT: inside a group an unknown key is ignored, and a wrong type or an off-grid nudge is bad_request', async () => {
+	const { settings } = installApp();
+	expect((await put({ patch: { tvLyrics: { size: 'big', sparkle: true } } })).status).toBe(200);
+	expect(settings.getRoom(ROOM).lyricsScalePct).toBe(80);
+	const before = settings.getRoom(ROOM);
+	for (const [patch, field] of [
+		[{ tvLyrics: { size: 'giant' } }, 'tvLyrics.size'],
+		[{ tvLyrics: { nudge: 1.5 } }, 'tvLyrics.nudge'],
+		[{ tvLyrics: { nudge: 0.25 } }, 'tvLyrics.nudge'],
+		[{ tvLyrics: { lines: 2 } }, 'tvLyrics.lines'],
+		[{ tvLyrics: 'huge' }, 'tvLyrics'],
+		[{ tvOnScreen: { cheers: 'yes' } }, 'tvOnScreen.cheers'],
+		[{ tvOnScreen: [] }, 'tvOnScreen'],
+		[{ tvBehind: 'black' }, 'tvBehind'],
+		[{ tvDimLate: 1 }, 'tvDimLate'],
+		[{ tvNextMode: 'off' }, 'tvNextMode']
+	] as const) {
+		const res = await put({ patch });
+		expect(res.status, JSON.stringify(patch)).toBe(400);
+		expect(await fieldOf(res), JSON.stringify(patch)).toBe(field);
+	}
+	expect(settings.getRoom(ROOM)).toEqual(before);
+});
+
+test('PUT: the TV look is the settings control: 401 not joined, 403 locked naming the host', async () => {
+	installApp({ joined: false });
+	expect((await put({ patch: { tvBehind: 'one' } })).status).toBe(401);
+	installApp({ locks: ['settings'] });
+	const res = await put({ patch: { tvLyrics: { size: 'big' } } });
+	expect(res.status).toBe(403);
+	expect(await res.json()).toMatchObject({ code: 'locked', detail: { host: 'h1' } });
+});
+
+test('PUT: two phones on the same field, last write wins', async () => {
+	installApp();
+	await put({ patch: { tvOnScreen: { next: 'off' } } });
+	expect((await data(await put({ patch: { tvOnScreen: { next: 'end' } } }))).tvOnScreen.next).toBe('end');
+});
+
 test('PUT: the old Settings pages still write their TV and lyrics fields (shim: legacy-adapter)', async () => {
 	const { settings } = installApp();
 	expect((await put({ patch: { tvChorus: true, lyricsLeadMs: 0 } })).status).toBe(200);

@@ -1,14 +1,19 @@
-// Song colours and "Save music videos" (proposal 31): a new room starts on Black with Glow ready under Song colours,
-// and saving music videos starts off.
+// The TV look a new room starts on (D-44) and "Save music videos" (proposal 31), which starts off.
 import { test, expect } from 'bun:test';
 import { openDb } from '$lib/server/db/index';
 import { runMigrations } from '$lib/server/db/migrate';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 
-test('a new room starts on Black with Glow ready under Song colours', () => {
+test("a new room starts on the beat, dimmed at late night, with today's lyrics look", () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
-	expect(new SettingsRepository(db).getRoom('new')).toMatchObject({ tvBackgroundStyle: 'off', tvVisualizer: 'glow' });
+	expect(new SettingsRepository(db).getRoom('new')).toMatchObject({
+		tvBehind: 'beat',
+		tvDimLate: true,
+		lyricsFont: 'system',
+		lyricsLinesBefore: 2,
+		lyricsLinesAfter: 2
+	});
 });
 
 test('saving music videos starts off', () => {

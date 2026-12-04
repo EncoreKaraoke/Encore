@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readdirSync } from 'node:fs';
 import { at, read } from '$test';
-import { formatClock, formatRemaining, formatRemainingAscii } from '$lib/clock';
+import { formatRemaining } from '$lib/clock';
 import type { MediaStatus } from '$lib/contract';
 import {
 	OVERDUE_LABEL,
@@ -173,22 +173,11 @@ test('every TV string built outside the TV sources is ASCII for signs too', () =
 	}
 	rendered.push(OVERDUE_LABEL, lobbyLine(true, false) ?? '');
 	for (let s = -12; s <= 12; s++) rendered.push(keyShiftLabel(s) ?? '');
-	// The progress clocks: elapsed, and time left from a fresh song to the last second, past an hour too.
-	for (const [at, of] of [
-		[0, 8],
-		[6, 8],
-		[8, 8],
-		[59, 3725]
-	] as const)
-		rendered.push(formatClock(at), formatRemainingAscii(at, of));
 	expect(rendered.filter((s) => NOT_TV_SAFE.test(s))).toEqual([]);
 	expect(keyShiftLabel(-2)).toBe('Key -2');
-	expect(formatRemainingAscii(6, 8)).toBe('-0:02');
-	// The phone keeps its typographic minus; only the TV's form is ASCII.
+	// The phone's time left keeps its typographic minus, and the TV draws no time left (D-44: a line or nothing).
 	expect(formatRemaining(6, 8)).toBe('−0:02');
-	// The TV reaches the phone's form nowhere: TvProgress draws time left through the ASCII form only.
 	for (const { f, text } of tv) expect(text, f).not.toMatch(/\bformatRemaining\b/);
-	expect(tv.find((t) => t.f === 'src/lib/tv/TvProgress.svelte')!.text).toContain('formatRemainingAscii(');
 	// The same for the stage line: the phone's `Making karaoke…`, the TV's `Making karaoke...`.
 	expect(processStageLabel('queued')).toBe('Making karaoke…');
 	expect(processStageLabelAscii('queued')).toBe('Making karaoke...');

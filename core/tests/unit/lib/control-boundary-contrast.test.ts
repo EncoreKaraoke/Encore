@@ -155,8 +155,9 @@ test('--line is unchanged and still fails 3:1, so the fix cannot have been a glo
 	   strip's top rule moved onto `--role-rule` and the tab bar dropped its own (19 - 2). 15 since Queue became a
 	   Spotlight screen: the Now row lost its card edge and your card is edged in your colour (17 - 2). 14 since the TV
 	   attract became one column: its two-pane divider is gone (15 - 1). 15 since the account sheet (proposal 30 v2):
-	   its grab handle, decoration as the reaction sheet's is (14 + 1). */
-	expect(filesSpelling('var(--line)').length).toBe(15);
+	   its grab handle, decoration as the reaction sheet's is (14 + 1). 14 since D-44 cut the TV's corner progress
+	   pill (15 - 1). */
+	expect(filesSpelling('var(--line)').length).toBe(14);
 
 	/* THE --line FAMILY AS A BORDER UTILITY IS CONFINED TO VENDORED REGISTRY CODE, which is the invariant the count
 	   was standing in for and the one it could not express. A new decorative hairline in this app is authored CSS

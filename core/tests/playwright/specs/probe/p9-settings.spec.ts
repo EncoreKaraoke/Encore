@@ -235,8 +235,7 @@ const COVERED_IDS = new Set([
 	'sync-mode', // global
 	'queue-order', // read-only since D-43: the auth test above checks its refusal
 	'tv-progress',
-	'tv-background',
-	'tv-visualizer', // room, staging
+	'tv-behind', // room, staging
 	'lyrics-highlight',
 	'lyrics-ball',
 	'lyrics-font',
@@ -251,9 +250,8 @@ test('the persistence test covers every setting id the contract names', async ()
 
 /** The two scopes' controls, by their DOM id and the field each writes. */
 const ROOM_WRITE = {
-	tvProgressStyle: 'corner',
-	tvBackgroundStyle: 'solid',
-	tvVisualizer: 'starfield',
+	tvProgressStyle: 'off',
+	tvBehind: 'one',
 	lyricsHighlight: 'line',
 	lyricsBall: 'off',
 	lyricsFont: 'grotesk',
@@ -262,8 +260,7 @@ const ROOM_WRITE = {
 
 const ROOM_ID_BY_FIELD: Record<keyof typeof ROOM_WRITE, string> = {
 	tvProgressStyle: 'tv-progress',
-	tvBackgroundStyle: 'tv-background',
-	tvVisualizer: 'tv-visualizer',
+	tvBehind: 'tv-behind',
 	lyricsHighlight: 'lyrics-highlight',
 	lyricsBall: 'lyrics-ball',
 	lyricsFont: 'lyrics-font',
@@ -310,7 +307,7 @@ test('every settings control round-trips, and a follow-up GET proves SQLite rath
 			joinOrigin: roundtrip.global.joinOrigin
 		},
 		'GET /api/settings must return the values just written'
-	).toEqual({ tvProgressStyle: 'corner', syncMode: 'line', joinOrigin });
+	).toEqual({ tvProgressStyle: 'off', syncMode: 'line', joinOrigin });
 });
 
 // ── 3. validation ────────────────────────────────────────────────────────────────────────────────────────
@@ -337,13 +334,7 @@ test('garbage in a settings write degrades to the current value, per field', asy
 			field: 'tvProgressStyle',
 			expected: baseline.room.tvProgressStyle
 		},
-		{
-			// A colour, not an angle: the interesting junk is an unparseable colour reaching a style attribute.
-			scope: 'room',
-			body: { tvBackgroundColor: 'rebeccapurple' },
-			field: 'tvBackgroundColor',
-			expected: baseline.room.tvBackgroundColor
-		},
+		{ scope: 'room', body: { lyricsFont: 'comic-sans' }, field: 'lyricsFont', expected: baseline.room.lyricsFont },
 		{ scope: 'room', body: { lyricsBall: 'wormhole' }, field: 'lyricsBall', expected: baseline.room.lyricsBall },
 		{ scope: 'room', body: { songIntroMs: -99999 }, field: 'songIntroMs', expected: 500 /* MIN_SONG_INTRO_MS */ },
 		{ scope: 'room', body: { songIntroMs: 99999999 }, field: 'songIntroMs', expected: 10000 /* MAX_SONG_INTRO_MS */ }
