@@ -27,7 +27,7 @@ type TvStatus = RoomSnapshot['tv']['status'];
 // shortcut: the wire Song has no signColour or tags until D-36; they are read off the row when the server sends them.
 type SongRow = Song & Partial<Pick<SongView, 'signColour' | 'tags'>>;
 
-const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+export const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /** Writes only the fields that changed, so a row's other readers don't rerun. True when anything changed. */
 export function patch<T extends object>(row: T, next: Partial<T>, drop = false): boolean {
@@ -47,8 +47,9 @@ export function patch<T extends object>(row: T, next: Partial<T>, drop = false):
 	return changed;
 }
 
-/** `left`, `removed` and `full` are terminal: the server closed the socket on purpose and nothing redials (#2265). */
-export type Connection = 'connecting' | 'online' | 'reconnecting' | 'offline' | 'left' | 'removed' | 'full';
+/** `left`, `removed`, `full` and `expired` are terminal: the server closed the socket on purpose and nothing redials
+ *  (#2265). `expired` is the admin channel's 4401 (D-45). */
+export type Connection = 'connecting' | 'online' | 'reconnecting' | 'offline' | 'left' | 'removed' | 'full' | 'expired';
 
 export class PartyStore {
 	// Written by PartyClient (ST-004), not by snapshots or deltas.
