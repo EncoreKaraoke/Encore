@@ -362,6 +362,17 @@ into a worker's file, so it survives eviction and a remake (`src/lib/server/jobs
   `POST /api/lyrics-edit/offset {mediaId, offsetMs}` sets the nudge, answers `{offsetMs}` as stored, and sends the
   same sync. A song with no timed words (`lyricsRef` unset) answers 409 `no-lyrics`, since there is nothing to move.
 
+### Lyrics problem reports
+
+A guest can say a song's lyrics are wrong; only the admin fixes them (D-29, `src/lib/server/songs/lyrics-reports.ts`).
+
+- `POST /api/songs/<mediaId>/lyrics-report {kind, note?}`, joined. `kind` is `timing`, `words`, `wrong-song` or
+  `other`; `note` is trimmed and at most 140 characters. One open report per person per song: a second answers
+  `409 duplicate` (a kept person counts as one across nights; a unique index on open rows holds it per singer).
+- `GET /api/admin/library/reports` lists the open ones, newest first, and
+  `POST /api/admin/library/reports/<id>/close {reason: 'fixed' | 'not-a-problem'}` closes one. Both are admin only.
+  Reopen (Undo) is D-46's.
+
 ### Registries and the quality ladder
 
 Every flat id-keyed set goes through `makeRegistry`; the two-level separator registry in

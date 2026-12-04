@@ -40,6 +40,7 @@ export * from './roles';
 export * from './ops';
 export * from './state';
 export * from './socket';
+export type * from './admin-http';
 export { REACTIONS, type ReactionKind } from './core/events';
 export type { RoomSettings } from './core/settings';
 export type { JobType } from './core/types';
