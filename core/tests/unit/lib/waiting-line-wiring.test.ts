@@ -107,7 +107,7 @@ test('a TV that loads inside the window seeds the verdict the room already heard
 test('a worker leaving and a reconnecting TV both reach the verdict a reload would give', () => {
 	// The close path goes through the hub, which re-tells "no maker" when the last capable worker leaves.
 	expect(socketSource()).toContain(
-		'app.workerHub.workerLeft(() => releaseWorkerSocket(workerSockets, app.workers, workerId, ws));'
+		'app.workerHub.workerLeft(() => releaseWorkerSocket(workerSockets, app.workers, workerId, ws), workerId);'
 	);
 	// A TV re-seeds from /api/library on a RE-connect, as the phone's link does (room-live-scar.test.ts).
 	expect(tvRoom).toMatch(/if \(c && wasConnected\) \{[\s\S]{0,200}void seedFromLibrary\(true\);/);

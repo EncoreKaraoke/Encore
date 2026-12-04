@@ -37,6 +37,18 @@ export interface WorkerSettings {
 	catalogue: WorkerCatalogue | null;
 }
 
+/** D-15 B8: one step per job type the worker has on, in the order they ran. */
+export interface TestResult {
+	steps: { job: JobType; ms: number; ok: boolean; error?: string }[];
+}
+
+/** `GET /api/admin/workers/{id}/test/{testId}`: the steps so far, and the one running (null once it is over). */
+export interface WorkerTest {
+	testId: string;
+	running: JobType | null;
+	result: TestResult;
+}
+
 /** One job attempt as the admin reads it (D-46, A-23's failures, A-24's log). Times are ISO. `aligner` is null on an
  *  align attempt from before the column (A-23 "Not recorded") and absent on any other step. */
 export interface AttemptRow {

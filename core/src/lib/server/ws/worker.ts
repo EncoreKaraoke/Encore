@@ -62,7 +62,7 @@ export function createWorkerChannel(app: EncoreApp) {
 			if (!ws.data.workerId) return;
 			// Through the hub, so a worker taking the last copy of a capability with it re-tells "no maker".
 			const workerId = ws.data.workerId;
-			app.workerHub.workerLeft(() => releaseWorkerSocket(workerSockets, app.workers, workerId, ws));
+			app.workerHub.workerLeft(() => releaseWorkerSocket(workerSockets, app.workers, workerId, ws), workerId);
 			if (!app.workers.get(workerId)) app.savedWorkers.left(workerId, app.now());
 		}
 	};
