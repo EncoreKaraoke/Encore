@@ -1,0 +1,31 @@
+/* The new TV's stylesheet (#2598, TV-13/TV-14): `/tv?ui=next` loads this and the root layout's, never app.css, whose
+   global Tailwind rules (blurs, filters, `transition: all`) the TV may not ship. The design tokens and faces, the TV's
+   glows, and the few base rules the screen relied on app.css for, scoped to the new TV's page. */
+@import '../design/tokens.css';
+@import '../design/fonts.css';
+@import './glow-tv.css';
+
+html:has([data-tv-root]),
+html:has([data-tv-root]) body {
+	margin: 0;
+	block-size: 100%;
+	background: var(--enc-color-bg);
+}
+
+[data-tv-root],
+[data-tv-root] *,
+[data-tv-root] ::before,
+[data-tv-root] ::after {
+	box-sizing: border-box;
+}
+
+[data-tv-root] {
+	font-family: var(--enc-font-family-body);
+	font-synthesis: none;
+	-webkit-font-smoothing: antialiased;
+}
+
+[data-tv-root] button {
+	font: inherit;
+	color: inherit;
+}
