@@ -134,3 +134,200 @@ test('an old screen renders unchanged with the new outputs imported', async () =
 	expect(added.filter((line) => !allowed.test(line) && !alias.test(line))).toEqual([]);
 	expect(added).toContain("[data-ui='enc'] {");
 });
+
+// ENC-DS-003 (DS-16, DL-BLD-16): check.mjs as tests, plus the raw-value scan over new code.
+
+type Tree = Parameters<typeof collect>[0];
+const aliasesIn = (v: unknown) => (JSON.stringify(v).match(/"\{[^{}"]+\}"/g) ?? []).map((r) => r.slice(2, -2));
+
+/** check.mjs's rules: every alias resolves without a cycle; semantic tokens are described and alias their colours. */
+function tokenErrors(source: Tree): string[] {
+	const all = collect(source);
+	const primitive: string[] = (source as typeof tree).$extensions['enc.tiers'].primitive;
+	const isPrimitive = (k: string) => primitive.some((p) => k === p || k.startsWith(p + '.'));
+	const errors: string[] = [];
+	const resolveKey = (key: string, seen: string[] = []): void => {
+		if (seen.includes(key)) throw new Error(`cycle: ${[...seen, key].join(' -> ')}`);
+		const tok = all.get(key);
+		if (!tok) throw new Error(`missing token {${key}}`);
+		for (const a of aliasesIn(tok.value)) resolveKey(a, [...seen, key]);
+	};
+	for (const [key, tok] of all) {
+		try {
+			resolveKey(key);
+		} catch (e) {
+			errors.push(`${key}: ${(e as Error).message}`);
+		}
+		if (!tok.type) errors.push(`${key}: no $type`);
+		if (isPrimitive(key)) {
+			if (aliasesIn(tok.value).length) errors.push(`${key}: a primitive must not alias another token`);
+			continue;
+		}
+		if (!tok.description) errors.push(`${key}: semantic token without $description`);
+		if (tok.type === 'color' && !aliasesIn(tok.value).length) errors.push(`${key}: semantic colour is a raw value`);
+		if (tok.type === 'shadow' && !aliasesIn(tok.value).length) errors.push(`${key}: shadow colour must alias a token`);
+	}
+	return errors;
+}
+
+/** The generated outputs that no longer match what build.mjs makes. */
+const staleOutputs = (read: (path: string) => string) =>
+	outputs()
+		.filter(([path, text]) => read(path) !== text)
+		.map(([path]) => path.slice(CORE.length + 1));
+
+const edited = (mutate: (t: typeof tree) => void) => {
+	const copy = structuredClone(tree);
+	mutate(copy);
+	return copy;
+};
+
+test('DS-16: tokens.json aliases resolve with no cycles, and semantic tokens are described aliases', () => {
+	expect(tokenErrors(tree)).toEqual([]);
+	const cycle = edited((t) => {
+		t.color.bg.$value = '{color.surface.sunken}';
+		t.color.surface.sunken.$value = '{color.bg}';
+	});
+	expect(tokenErrors(cycle).some((e) => e.includes('cycle'))).toBe(true);
+	const missing = edited((t) => (t.color.bg.$value = '{color.ink.99}'));
+	expect(tokenErrors(missing)).toContain('color.bg: missing token {color.ink.99}');
+	const undescribed = edited((t) => delete t.color.bg.$description);
+	expect(tokenErrors(undescribed)).toContain('color.bg: semantic token without $description');
+	const rawHex = edited((t) => (t.color.bg.$value = '#0c1430'));
+	expect(tokenErrors(rawHex)).toContain('color.bg: semantic colour is a raw value');
+});
+
+test('DS-16: the generated files are current, and a stale one fails', () => {
+	const disk = (path: string) => readFileSync(path, 'utf8');
+	expect(staleOutputs(disk)).toEqual([]);
+	const stale = (path: string) => (path === CSS_PATH ? disk(path).replace('--enc-', '--enc-x-') : disk(path));
+	expect(staleOutputs(stale)).toEqual(['src/lib/design/tokens.css']);
+});
+
+// The scan covers new code only (DL-BLD-16): these trees, plus the /tv files and folders 01 §3 names.
+const SCANNED_DIRS = ['src/lib/components/enc/', 'src/lib/design/', 'src/lib/client/', 'src/lib/admin/'];
+const TV_FILES = ['TvApp.svelte', 'PhaseBackdrop.svelte', 'screen.ts', 'fit.ts', 'frame.ts', 'clock.ts']
+	.concat(['cheers.ts', 'focus.ts', 'glow-tv.css'])
+	.map((f) => `src/lib/tv/${f}`);
+const TV_DIRS = ['chips', 'here', 'ideas', 'line', 'notices', 'qr', 'recap', 'signs', 'stage', 'steps'];
+const GENERATED = [CSS_PATH, THEME_PATH, TS_PATH].map((p) => p.slice(CORE.length + 1));
+const ALLOWLIST_PATH = join(CORE, 'tests/unit/design/raw-value-allowlist.txt');
+// The allowlist may only shrink: these are the paths it held when DS-16 landed, and it is deleted in phase 9.
+const ALLOWLIST_CEILING: string[] = [];
+
+const isScanned = (path: string) =>
+	/\.(svelte|css|ts)$/.test(path) &&
+	!GENERATED.includes(path) &&
+	(SCANNED_DIRS.some((d) => path.startsWith(d)) ||
+		TV_FILES.includes(path) ||
+		TV_DIRS.some((d) => path.startsWith(`src/lib/tv/${d}/`)));
+
+// A CSS named colour as a declaration's value (`color: white`) or a Tailwind palette class (`bg-red-500`, `text-white`).
+// shortcut: the common names, not all 148; extend the list when a review finds another.
+const NAMES = ['white', 'black', 'red', 'green', 'blue', 'yellow', 'orange', 'purple', 'pink', 'gray', 'grey']
+	.concat(['silver', 'maroon', 'navy', 'teal', 'olive', 'lime', 'aqua', 'fuchsia', 'cyan', 'magenta', 'gold'])
+	.concat(['brown', 'violet', 'indigo'])
+	.join('|');
+const PROPS = 'color|background(?:-color)?|fill|stroke|border(?:-[a-z]+)*|outline(?:-color)?|caret-color|box-shadow';
+const UTILS = 'text|bg|border|ring|fill|stroke|outline|shadow|from|via|to|decoration|caret|divide|placeholder';
+const NAMED_COLOUR = new RegExp(
+	`(?:\\b(?:${PROPS})\\s*:\\s*[^;"'{}\\n]*?|\\b(?:${UTILS})-)\\b(${NAMES})\\b(?![\\w-]*\\))`,
+	'gi'
+);
+
+/** Raw colours (hex, colour functions, named) and px other than 0 and 1px, outside comments. Issue numbers such as
+ *  (#1475) live in comments. */
+function rawValues(text: string): string[] {
+	const code = text.replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|(^|[^:'"`\w])\/\/.*$/gm, '$1');
+	const colours = code.match(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(/g) ?? [];
+	const named = [...code.matchAll(NAMED_COLOUR)].map((m) => m[1]!);
+	const px = (code.match(/(?<![\w.]|\w-)\d*\.?\d+px\b/g) ?? []).filter((v) => !/^(0*\.?0+|1)px$/.test(v));
+	return [...colours, ...named, ...px];
+}
+
+const files = (dir: string): string[] =>
+	readdirSync(join(CORE, dir), { withFileTypes: true }).flatMap((e) =>
+		e.isDirectory() ? files(`${dir}/${e.name}`) : [`${dir}/${e.name}`]
+	);
+const allowlist = () =>
+	readFileSync(ALLOWLIST_PATH, 'utf8')
+		.split('\n')
+		.map((l) => l.trim())
+		.filter((l) => l && !l.startsWith('#'));
+
+test('DS-16: no raw colour or px in new code (components/enc, design, client, admin and the new /tv files)', () => {
+	const scanned = files('src/lib').filter(isScanned);
+	expect(scanned).toContain('src/lib/design/prefs.ts');
+	const exempt = new Set(allowlist());
+	const offenders = scanned
+		.filter((f) => !exempt.has(f))
+		.flatMap((f) => rawValues(readFileSync(join(CORE, f), 'utf8')).map((v) => `${f}: ${v}`));
+	expect(offenders).toEqual([]);
+});
+
+test('DS-16: a raw hex in src/lib/components/enc/x.svelte fails the scan', () => {
+	const file = 'src/lib/components/enc/x.svelte';
+	expect(isScanned(file)).toBe(true);
+	expect(rawValues('<div style="color: #ff3d8b"></div>')).toEqual(['#ff3d8b']);
+	const css = '<style>.x { padding: 12px; color: rgb(0 0 0); border: 1px solid; margin: 0px }</style>';
+	expect(rawValues(css)).toEqual(['rgb(', '12px']);
+	// Negative px values are raw too: `-12px` is a margin, not part of a name like `w-12px`.
+	expect(rawValues('<style>.x { margin: -12px; top: -0.5px }</style>')).toEqual(['12px', '0.5px']);
+	expect(rawValues('<div class="gap-2 w-12px-ish">')).toEqual([]);
+	// Named colours, as a declaration value or a Tailwind palette class.
+	expect(rawValues('<div style="color: white; border: 1px solid black"></div>')).toEqual(['white', 'black']);
+	expect(rawValues('<style>.x { background: Red }</style>')).toEqual(['Red']);
+	expect(rawValues('<div class="bg-red-500 text-white"></div>')).toEqual(['red', 'white']);
+	// Tokens, comments and issue numbers are not raw values.
+	expect(rawValues('<!-- #fff -->\n// (#1475) 12px\n<div class="p-[var(--enc-space-4)]">/* #000 */</div>')).toEqual([]);
+	// A token whose name holds a colour word, a quoted TS value and plain prose are not named colours.
+	expect(rawValues('<style>.x { color: var(--enc-color-white); fill: currentColor }</style>')).toEqual([]);
+	expect(rawValues("const slot = { signColour: 'pink' }; // the red one\nconst label = 'Gold star';")).toEqual([]);
+});
+
+test('DS-16, DL-BLD-16: the scan covers new code only', () => {
+	for (const f of [
+		'src/lib/components/enc/row/Row.svelte',
+		'src/lib/design/glow.css',
+		'src/lib/client/nowbar/NowBar.svelte',
+		'src/lib/admin/shell.ts',
+		'src/lib/tv/frame.ts',
+		'src/lib/tv/glow-tv.css',
+		'src/lib/tv/stage/LyricStage.svelte',
+		'src/lib/tv/notices/RoomNotice.svelte'
+	])
+		expect(isScanned(f)).toBe(true);
+	for (const f of [
+		'src/lib/tv/TvLobby.svelte',
+		'src/lib/tv/tokens.css',
+		'src/lib/components/ui/button/button.svelte',
+		'src/lib/components/SongRow.svelte',
+		'src/routes/(phone)/queue/+page.svelte',
+		'src/app.css',
+		'src/lib/design/tokens.css',
+		'src/lib/design/readme.md'
+	])
+		expect(isScanned(f)).toBe(false);
+});
+
+/** Each allowlisted path must be held by the ceiling, be scanned, exist, and still hold a raw value. */
+function allowlistErrors(entries: string[]): string[] {
+	return entries.flatMap((f) => {
+		if (!ALLOWLIST_CEILING.includes(f)) return [`${f}: not on the DS-16 ceiling; a new file is never exempt`];
+		if (!isScanned(f)) return [`${f}: outside the scanned trees`];
+		let text: string;
+		try {
+			text = readFileSync(join(CORE, f), 'utf8');
+		} catch {
+			return [`${f}: no such file; remove it from the allowlist`];
+		}
+		return rawValues(text).length ? [] : [`${f}: holds no raw value any more; remove it from the allowlist`];
+	});
+}
+
+test('DS-16: the raw-value allowlist only shrinks, so a path added to it fails', () => {
+	expect(allowlistErrors(allowlist())).toEqual([]);
+	expect(allowlistErrors(['src/lib/client/nowbar/NowBar.svelte'])).toEqual([
+		'src/lib/client/nowbar/NowBar.svelte: not on the DS-16 ceiling; a new file is never exempt'
+	]);
+});
