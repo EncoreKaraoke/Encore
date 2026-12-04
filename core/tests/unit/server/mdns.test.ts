@@ -1,12 +1,13 @@
 // mDNS (#1781): the DNS-safe name and its -2 suffix, which interfaces are advertised, the on-link private source filter,
 // the rate limit, conflicts and the simultaneous-probe tie, and that off opens nothing.
-import { test, expect, spyOn } from 'bun:test';
+import { afterEach, test, expect, mock, spyOn } from 'bun:test';
 import type { NetworkInterfaceInfo } from 'node:os';
 import type { MdnsPacket, MulticastDns } from 'multicast-dns';
 import { EventEmitter } from 'node:events';
 import { SourceLimiter, RATE_MAX } from '$lib/server/discovery';
 import {
 	MDNS_PORT,
+	RECHECK_MS,
 	candidate,
 	claimFor,
 	conflicts,
@@ -26,6 +27,9 @@ import {
 	tiebreak,
 	type Link
 } from '$lib/server/mdns';
+
+// A spy left by a failed assertion would swallow every later test's warnings (#2197).
+afterEach(() => mock.restore());
 
 const nic = (address: string, extra: Partial<NetworkInterfaceInfo> = {}) =>
 	({
@@ -267,10 +271,11 @@ const goodbyeFor = (ip: string) => (e: Event) =>
 	e.packet.answers!.every((r) => r.ttl === 0) &&
 	e.packet.answers!.some((r) => r.type === 'A' && r.data === ip);
 
-function startStub(net: { ip: string | null }, stub = stubSockets()) {
-	const interfaces = () => ({ lo: IFACES.lo, ...(net.ip ? { eth0: [nic(net.ip)] } : {}) });
+function startStub(net: { ip: string | null; netmask?: string }, stub = stubSockets(), now?: () => number) {
+	const eth0 = () => [nic(net.ip!, net.netmask ? { netmask: net.netmask } : {})];
+	const interfaces = () => ({ lo: IFACES.lo, ...(net.ip ? { eth0: eth0() } : {}) });
 	const opts = { env: {}, hostname: '0.0.0.0', port: 3000, machineName: 'mybox', interfaces, socket: stub.create };
-	return startMdns({ ...opts, primary: () => net.ip });
+	return startMdns({ ...opts, primary: () => net.ip, ...(now && { now }) });
 }
 
 test('a live stop sends one response, every record at TTL 0, before closing; a stop while probing sends none', async () => {
@@ -328,7 +333,8 @@ test('a new address says goodbye for the old one, then claims the name again on 
 test('no LAN address left withdraws the name until one comes back; a socket error joins again (#1823)', async () => {
 	const net = { ip: '192.168.1.20' as string | null };
 	const stub = stubSockets();
-	const m = (await startStub(net, stub))!;
+	const clock = { now: 1_000_000 };
+	const m = (await startStub(net, stub, () => clock.now))!;
 	await until(() => mdnsHost() === 'encore.local');
 	net.ip = null; // Wi-Fi dropped
 	// Between checks the typed address and the allowlist already drop the name; the socket closes at the check.
@@ -354,17 +360,35 @@ test('no LAN address left withdraws the name until one comes back; a socket erro
 	// A datagram that isn't DNS changes nothing.
 	stub.made.at(-1)!.emit('warning', Object.assign(new Error('bad'), { code: 'ERR_OUT_OF_RANGE' }));
 	expect(mdnsHost()).toBe('encore.local');
-	// A second error in a row waits twice as long; a check that finds the socket healthy resets the wait.
+	// A second error in a row waits twice as long.
 	const warn = spyOn(console, 'warn');
 	stub.made.at(-1)!.emit('warning', err);
 	expect(String(warn.mock.calls.at(-1)?.[0])).toContain('joining again in 2 s');
 	await until(() => stub.made.length === 4 && mdnsHost() === 'encore.local', 6000);
+	// A regular check between repeating errors finds the socket healthy but does not reset the wait (#2197).
+	await m.recheck();
+	stub.made.at(-1)!.emit('warning', err);
+	expect(String(warn.mock.calls.at(-1)?.[0])).toContain('joining again in 4 s');
+	await until(() => stub.made.length === 5 && mdnsHost() === 'encore.local', 8000);
+	// A whole RECHECK_MS with no error: the next healthy check resets it.
+	clock.now += RECHECK_MS;
 	await m.recheck();
 	stub.made.at(-1)!.emit('warning', err);
 	expect(String(warn.mock.calls.at(-1)?.[0])).toContain('joining again in 1 s');
-	warn.mockRestore();
 	await m.stop();
-}, 15_000);
+}, 25_000);
+
+test('a netmask change on the same address is caught at the next query, not the next check (#2197)', async () => {
+	const net = { ip: '192.168.1.20' as string | null, netmask: '255.255.255.0' };
+	const stub = stubSockets();
+	const m = (await startStub(net, stub))!;
+	await until(() => mdnsHostFor('192.168.1.20') === 'encore.local');
+	expect(stub.made).toHaveLength(1);
+	net.netmask = '255.255.0.0';
+	stub.made.at(-1)!.emit('query', ask(), from('192.168.1.30'));
+	await until(() => stub.made.length === 2 && mdnsHostFor('192.168.1.20') === 'encore.local');
+	await m.stop();
+}, 10_000);
 
 test('renumbered on the same interface: no reply carries the old address, and the name moves (#2185)', async () => {
 	const net = { ip: '192.168.1.20' as string | null };
