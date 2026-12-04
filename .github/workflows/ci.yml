@@ -197,7 +197,7 @@ jobs:
           path: core/tests/playwright/.artifacts/
           retention-days: 3
 
-  # Advisory, so not in core-gate: the built CSS against Chrome 111 and the TV denylist (ENC-FND-010, docs/FRONTEND.md).
+  # In core-gate: the built CSS against Chrome 111 (ENC-FND-010, ENC-QA-030, docs/FRONTEND.md).
   css-baseline:
     name: css-baseline
     needs: changes
@@ -218,14 +218,13 @@ jobs:
           key: bun-host-${{ runner.os }}-${{ hashFiles('core/bun.lock') }}
       - run: bun install --frozen-lockfile
       - run: bun run build
-      # The report is in the log and the run summary; a finding marks this step, not the PR.
-      - run: bun run css:baseline
-        continue-on-error: true
+      # The `gates` leg (ENC-QA-030): a CSS-111 finding fails the job. The TV denylist is printed, not failed, until phase 8.
+      - run: bun run css:baseline --css111
 
-  # Each of the three passes, or all three were skipped by the path filter.
+  # Each of the four passes, or all four were skipped by the path filter.
   core-gate:
     name: core-gate
-    needs: [changes, core, core-lint, core-fuzz]
+    needs: [changes, core, core-lint, core-fuzz, css-baseline]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -235,10 +234,11 @@ jobs:
           CORE: ${{ needs.core.result }}
           LINT: ${{ needs.core-lint.result }}
           FUZZ: ${{ needs.core-fuzz.result }}
+          CSS111: ${{ needs.css-baseline.result }}
         run: |
-          echo "changes=$CHANGES core=$CORE lint=$LINT fuzz=$FUZZ"
+          echo "changes=$CHANGES core=$CORE lint=$LINT fuzz=$FUZZ css111=$CSS111"
           ok() { [ "$1" = success ] || [ "$1" = skipped ]; }
-          [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ"
+          [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ" && ok "$CSS111"
 
   # Advisory, so not in core-gate: the /tv bundle budgets and phone-only denylist (ENC-FND-009). The table is in the
   # run's summary.

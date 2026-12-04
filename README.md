@@ -444,8 +444,8 @@ bun run check     # svelte-check + types, 0 errors
 bun run typecheck # app, server entry and the test tree
 bun run lint      # eslint; `bun run format:check` is prettier
 bun run check:fast # before you push: changed files only, then typecheck (docs/CONTRIBUTING.md)
-bun run gates     # the full eight-leg release gate (test, worker pytest, worker ruff+mypy, types, lint, format,
-                  # build, gate:measured). The last leg needs a Chromium.
+bun run gates     # the full nine-leg release gate (test, worker pytest, worker ruff+mypy, types, lint, format,
+                  # build, css:baseline --css111, gate:measured). The last leg needs a Chromium.
 bun run deadcode  # knip; a clean run is ZERO findings
 bun run pw        # the whole Chromium suite — needs a built app (`gate:measured`, `pw:flow|probe|shot` for one project)
 bun run ui:review # motion frames + GIFs for a UI change, checked against docs/UI-CHECKLIST.md

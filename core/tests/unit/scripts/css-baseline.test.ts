@@ -12,10 +12,10 @@ beforeAll(() => void (root = mkdtempSync(join(tmpdir(), 'css-baseline-'))));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 /** Runs the report over a client dir holding `files`, with `tv` passed as the /tv CSS. */
-function run(files: Record<string, string>, tv: string[] = []) {
+function run(files: Record<string, string>, tv: string[] = [], extra: string[] = []) {
 	const dir = mkdtempSync(join(root, 'client-'));
 	for (const [name, css] of Object.entries(files)) writeFileSync(join(dir, name), css);
-	const args = [script, '--dir', dir, ...tv.flatMap((f) => ['--tv', join(dir, f)])];
+	const args = [script, '--dir', dir, ...tv.flatMap((f) => ['--tv', join(dir, f)]), ...extra];
 	const r = spawnSync(process.execPath, args, {
 		cwd: dir,
 		encoding: 'utf8',
@@ -123,6 +123,51 @@ test('the TV allows a ring, filter:none, and transform/opacity motion', () => {
 	].join('\n');
 	const r = run({ 'tv.css': css }, ['tv.css']);
 	expect(r.out).toContain('0 finding(s) in 1 /tv file(s)');
+});
+
+// ENC-QA-030: the `gates` leg runs the report with --css111.
+test('--css111: TV denylist findings are printed but do not fail it; a Chrome 111 finding still does', () => {
+	const tvOnly = '.a{color:red}\n.scrim{backdrop-filter:blur(6px)}\n';
+	const r = run({ 'tv.css': tvOnly }, ['tv.css'], ['--css111']);
+	expect(r.out).toContain('1 finding(s) in 1 /tv file(s)');
+	expect(r.status).toBe(0);
+	const both = run({ 'tv.css': `${tvOnly}@starting-style{.a{color:blue}}\n` }, ['tv.css'], ['--css111']);
+	expect(both.out).toContain('@starting-style');
+	expect(both.status).toBe(1);
+});
+
+test('the old SettingsScope field-sizing is excepted and listed; any other field-sizing still fails', () => {
+	// As the build compiles SettingsScope.svelte: Svelte's scoping class, then the component's own selector.
+	const old = '.panel.svelte-1u1do9x .pick [data-slot=native-select]{field-sizing:content;border-color:transparent}\n';
+	const ok = run({ 'old.css': old }, [], ['--css111']);
+	expect(ok.out).toContain('CSS Chrome 111 (04 §9): 0 finding(s) in 1 file(s)');
+	expect(ok.out).toContain('excepted (1):');
+	expect(ok.out).toContain('until the Room settings switch PR');
+	expect(ok.status).toBe(0);
+	const other = run({ 'new.css': '[data-ui=enc] .field{field-sizing:content}\n' }, [], ['--css111']);
+	expect(other.out).toContain('1 finding(s) in 1 file(s)');
+	expect(other.out).toContain('  field-sizing  ');
+	expect(other.status).toBe(1);
+	const both = run({ 'both.css': old + '.x textarea{field-sizing:content}\n' }, [], ['--css111']);
+	expect(both.out).toContain('1 finding(s) in 1 file(s)');
+	expect(both.status).toBe(1);
+});
+
+test('the exception matches the whole selector: a merged list or a longer descendant chain still fails', () => {
+	const sel = '.panel.svelte-1u1do9x .pick [data-slot=native-select]';
+	for (const css of [
+		// The minifier merges rules with identical declarations into one selector list.
+		`.newtv-input,${sel}{field-sizing:content}\n`,
+		`${sel},.newtv-input{field-sizing:content}\n`,
+		// A new rule whose selector only ends like the old one.
+		'.newpanel .pick [data-slot=native-select]{field-sizing:content}\n',
+		`.tv ${sel}{field-sizing:content}\n`
+	]) {
+		const r = run({ 'x.css': css }, [], ['--css111']);
+		expect(r.out, css).toContain('1 finding(s) in 1 file(s)');
+		expect(r.out, css).not.toContain('excepted');
+		expect(r.status, css).toBe(1);
+	}
 });
 
 test('without a build it says so', () => {
