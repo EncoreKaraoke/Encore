@@ -962,7 +962,9 @@ A singer's colour is one of 10 slots, `singers.slot` and `people.slot`, each an 
   and `suggestedSlot`.
 - **The old screens.** They still draw a hex colour from the 48-hue wheel. As a marked shim (`legacySlotColor` and
   `slotOfLegacyColor` in `src/lib/ws/legacy-adapter.ts`), the server derives `color` from the slot, and a `color` the
-  old ring sends is mapped back to a slot. Each screen's switch PR deletes this.
+  old ring sends is mapped back to a slot. So until the switch PRs, the old screens show only 10 of the wheel's 48
+  colours, one per slot: a colour picked on the old ring snaps to the nearest of them, and the ring starts on the
+  server's suggested slot. Each screen's switch PR deletes this.
 
 ### Kept people
 

@@ -11,13 +11,15 @@ export interface RoomPreview {
 	/** The present singers' identity colours, in the same order as `names` — the colour ring's "already taken" pips.
 	 * OPTIONAL: only the count is authoritative, and an absent list is an empty ring, which the picker already renders. */
 	colors?: string[];
+	/** Each held slot with the name of whoever took it first (D-27, R4A-19). */
+	taken?: Partial<Record<Slot, string>>;
 	/** The slot the server would give a guest who picks none (D-27). */
 	suggestedSlot?: Slot;
 	/** How many of `presentCount` are AWAY rather than reachable. They are still COUNTED — the grace window holds their
 	 * names — and this is what lets the sentence avoid claiming they are in front of you. Absent reads as 0. */
 	awayCount?: number;
 	/** The person this phone is kept for, when it holds a live device cookie. */
-	returning?: { displayName: string; color: string } | null;
+	returning?: { displayName: string; slot: Slot; color: string } | null;
 }
 
 /**
