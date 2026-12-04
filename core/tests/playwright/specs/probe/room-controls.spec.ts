@@ -2,7 +2,8 @@
 // real room: Zed's song on stage, Ana waiting behind it, Fay with no turn (so her Skip carries Undo: her own turn
 // doesn't start next). The fixture song is short, so each test pauses it first to hold it on stage.
 // shortcut: no fixtures run in this build, so AT-02's quality matrix, AT-04's parity, AT-05's §5 rows, AT-07 (the
-// fixture's `next`) and AT-13 (wide, phase 5) land with the fixture-backed screens; AT-01 runs at 320 × t100.
+// fixture's `next`) and AT-13 (wide, phase 5) land with the fixture-backed screens; AT-01 runs at 320 × t100. The
+// pages are /discover: Search (G-06) focuses its field on arrival, which hides the pill on a phone.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 import { withTurn } from '../../world/turns';
@@ -41,7 +42,7 @@ test.describe('previewed', () => {
 		test.setTimeout(120_000);
 		const { worker } = await withTurn(world, 'Ana');
 		const fay = await world.openPhone('Fay');
-		await fay.goto('/search');
+		await fay.goto('/discover');
 		await world.openTv();
 		await openDrawer(fay);
 		const title = await holdSong(fay);
@@ -71,7 +72,7 @@ test.describe('previewed', () => {
 		const zed = await world.openPhone('Zed');
 		await readySong(world, zed, 'caroline');
 		await queueReady(zed, 'caroline');
-		await zed.goto('/search');
+		await zed.goto('/discover');
 		await world.openTv();
 		await openDrawer(zed);
 		await holdSong(zed);
@@ -92,7 +93,7 @@ test.describe('previewed', () => {
 		const fay = await world.openPhone('Fay');
 		const set = await fay.request.put('/api/room/settings', { data: { patch: { whoCanSkip: 'singer' } } });
 		expect(set.ok(), `PUT /api/room/settings answered ${set.status()}`).toBe(true);
-		await fay.goto('/search');
+		await fay.goto('/discover');
 		await world.openTv();
 		await openDrawer(fay);
 		const title = await holdSong(fay);
@@ -116,7 +117,7 @@ test.describe('previewed', () => {
 		const locked = await hana.request.put('/api/room/host/locks', { data: { locks: ['skip'], all: false } });
 		expect(locked.ok(), `PUT /api/room/host/locks answered ${locked.status()}`).toBe(true);
 		const fay = await world.openPhone('Fay');
-		await fay.goto('/search');
+		await fay.goto('/discover');
 		await world.openTv();
 		await openDrawer(fay);
 		await holdSong(fay);
@@ -134,7 +135,7 @@ test.describe('previewed', () => {
 		test.setTimeout(120_000);
 		const fay = await world.openPhone('Fay');
 		await fay.setViewportSize({ width: 390, height: 844 });
-		await fay.goto('/search');
+		await fay.goto('/discover');
 		await openDrawer(fay);
 		const row = fay.locator('[data-region="room-row"]').getByRole('button', { name: /^Room/ });
 		await row.focus();
@@ -154,7 +155,7 @@ test.describe('previewed', () => {
 		await expect(sheet).toHaveCount(0);
 		await expect(fay.getByRole('dialog')).toBeVisible();
 		await fay.goBack();
-		await expect(fay).toHaveURL(/\/search$/);
+		await expect(fay).toHaveURL(/\/discover$/);
 		await expect(fay.getByRole('dialog')).toHaveCount(0);
 		await fay.goForward();
 		await expect(fay.getByRole('dialog')).toHaveCount(1);
@@ -174,7 +175,7 @@ test.describe('previewed', () => {
 	test('H-05-AT-14: under reduced motion, opening the Room sheet runs no animation over 1 ms', async ({ world }) => {
 		const fay = await world.openPhone('Fay');
 		await fay.emulateMedia({ reducedMotion: 'reduce' });
-		await fay.goto('/search');
+		await fay.goto('/discover');
 		await openDrawer(fay);
 		await fay.locator('[data-region="room-row"]').getByRole('button').click();
 		const ms = await fay.evaluate(() =>
@@ -209,7 +210,7 @@ test.describe('previewed', () => {
 		});
 		const fay = await ctx.newPage();
 		await world.joinAs(fay, 'Fay');
-		await fay.goto('/search');
+		await fay.goto('/discover');
 		await world.openTv();
 		await openDrawer(fay);
 		await holdSong(fay);
