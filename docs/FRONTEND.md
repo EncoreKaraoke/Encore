@@ -1922,7 +1922,7 @@ machine scope, and two sections on one page cannot both be headed "Sound". That 
 (`capAboveDefault` compares the model profile's `maxQualityRank` against its stems pick, D-31), so the
 **No effect** badge beside the field is now the one place that relation is read. The machine scope runs Making karaoke, Lyrics engine, Joining, Re-processing, then
 the Processing stats door. The You scope runs Keep me (the offer, or the kept section), You, Your nights, Leaving,
-then its doors: The party, Party stats, Processing stats. **Every scope's doors sit outside its inert panel**
+then its doors: The party, Party stats, and for an admin Processing stats. **Every scope's doors sit outside its inert panel**
 (`SettingsScope`'s `doors` snippet), so a guest on a locked scope can still open each one (#1586).
 
 **KEEP ME IS OFFERED, NEVER ASKED.** After a guest's first song (and never before), the You scope opens on a section
@@ -2163,10 +2163,8 @@ behind an `InfoTip` by their section heads, so the (i)'s name is the sentence an
 
 ### Metrics
 
-`/metrics`, titled Processing stats, is the processing dashboard. Any phone can open it from a Processing stats row
-on You, The party and This machine (#1586), but a guest's reading withholds the host's details
-([SERVER.md](SERVER.md#the-host-key)): no error text, no machine facts, no CSV link, worker ids as "Machine N",
-and the slowest songs without links to their host-only history. The TV never links to it. What it promises: durations reported as rates wherever a rate is
+`/metrics`, titled Processing stats, is the processing dashboard. It is the admin's: guests get no metrics (D-16), so
+the Processing stats row on You, The party and This machine shows to an admin session only. The TV never links to it. What it promises: durations reported as rates wherever a rate is
 meaningful (raw seconds do not compare across songs of different lengths), a sample size beside every
 average with small ones labelled, worker state first (with none connected, every timing below is history
 rather than live state), and failed runs excluded from the averages.

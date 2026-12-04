@@ -264,6 +264,17 @@ export class JobRepository {
 		return this.#db.select().from(jobs).where(inArray(jobs.status, statuses)).all();
 	}
 
+	/** A forgotten worker can never take its pinned remakes, so the queued ones fall back to default routing
+	 *  (D-15 B9); a stems pair or aligner pin stays. Returns how many moved. */
+	unpinWorker(workerId: string): number {
+		return this.#db
+			.update(jobs)
+			.set({ pinWorkerId: null })
+			.where(and(eq(jobs.pinWorkerId, workerId), eq(jobs.status, 'queued')))
+			.returning({ id: jobs.id })
+			.all().length;
+	}
+
 	/** The EVENT, not a bare destination status, is the input — the machine can tell a REJECT from a
 	 *  LEASE_EXPIRED even though both land on `queued`. Throws on an illegal event or unknown id. */
 	transition(id: string, event: JobEvent, patch: JobPatch, now: number): Job {

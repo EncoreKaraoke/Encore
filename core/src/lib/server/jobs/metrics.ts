@@ -427,30 +427,6 @@ export function failures(attempts: JobAttempt[]): FailureStats[] {
 		.sort((a, b) => b.songs - a.songs || b.lastSeenAt - a.lastSeenAt);
 }
 
-/** A non-host's /api/metrics reading (#1586): no raw error text (it can hold paths or URLs), no machine facts, worker
- *  ids as "Machine N" (an operator's names), and no song or job ids beyond the titles the room already sees. */
-export function forGuest<
-	R extends {
-		failures: { lastError: string | null }[];
-		devices: { workerId: string | null }[];
-		workers: { workerId: string; host: unknown; profile: unknown }[];
-		slowestProcesses: { mediaId: string; processingId: string }[];
-	}
->(r: R): R {
-	const names = new Map<string, string>();
-	const alias = (id: string) => {
-		if (!names.has(id)) names.set(id, `Machine ${names.size + 1}`);
-		return names.get(id)!;
-	};
-	return {
-		...r,
-		failures: r.failures.map((f) => ({ ...f, lastError: null })),
-		workers: r.workers.map((w) => ({ ...w, workerId: alias(w.workerId), host: null, profile: null })),
-		devices: r.devices.map((d) => ({ ...d, workerId: d.workerId === null ? null : alias(d.workerId) })),
-		slowestProcesses: r.slowestProcesses.map((p, i) => ({ ...p, mediaId: '', processingId: String(i) }))
-	};
-}
-
 const CSV_COLUMNS = [
 	'id',
 	'jobId',

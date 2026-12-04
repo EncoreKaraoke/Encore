@@ -1,0 +1,18 @@
+// GET /api/admin/metrics/failures?<the metrics filter>&cursor -> ApiOk<{ items: AttemptRow[]; next? }> (D-16, A-23
+// "Show all"): the filtered failed and retried attempts, newest first, 50 a page. Admin only.
+import type { RequestHandler } from '@sveltejs/kit';
+import { getApp } from '$lib/server/app';
+import { adminError, requireAdmin } from '$lib/server/host-gate';
+import { apiOk } from '$lib/server/http/api';
+import { failurePage } from '$lib/server/jobs/admin-metrics';
+import { metricsContext, metricsFilter } from '$lib/server/jobs/admin-metrics-request';
+
+export const GET: RequestHandler = async ({ url, cookies }) => {
+	const refused = requireAdmin(cookies);
+	if (refused) return refused;
+	const app = getApp();
+	const filter = metricsFilter(url, app.now());
+	if (typeof filter === 'string') return adminError(400, filter);
+	const page = failurePage(app.attempts.finishedIn(filter), url.searchParams.get('cursor'), metricsContext(app));
+	return page ? apiOk(page) : adminError(400, 'unknown cursor');
+};

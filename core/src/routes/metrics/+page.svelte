@@ -1,5 +1,5 @@
-<!-- Processing dashboard, open to every phone; a guest's view withholds the host's details (#1586). Rates, not raw
-	seconds. docs/FRONTEND.md#metrics -->
+<!-- Processing dashboard, the admin's alone: guests get no metrics (D-16), and `+page.server.ts` refuses them. Rates,
+	not raw seconds. docs/FRONTEND.md#metrics -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
@@ -91,7 +91,7 @@
 		lastError: string | null;
 	}
 	interface Metrics {
-		/** Whether this phone holds the host key: a guest's reading withholds the host's details (#1586). */
+		/** Always true now that the reading is the admin's (D-16). */
 		host: boolean;
 		speed: SpeedRow & { noLength: number; badClock: number };
 		devices: DeviceRow[];
@@ -199,7 +199,7 @@
 
 <section class="metrics">
 	<!-- Keep `title="Processing stats"` a literal here and on <main>: the probes anchor it. Back to You, where the
-		avatar lands and every phone has this door (#1586). -->
+		avatar lands and an admin has this door. -->
 	<PageHeader title="Processing stats" icon="clock" back={{ href: '/settings/you', label: 'Back' }} />
 
 	<main aria-label="Processing stats">

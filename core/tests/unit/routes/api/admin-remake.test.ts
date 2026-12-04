@@ -9,6 +9,7 @@ import { SavedWorkers } from '$lib/server/jobs/saved-workers';
 import { WorkerHub } from '$lib/server/jobs/worker-hub';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { POST as remake } from '$routes/api/admin/library/[mediaId]/remake/+server';
+import { DELETE as forget } from '$routes/api/admin/workers/[id]/+server';
 import type { ApiError, ApiOk, Media, RemakeAnswer, WorkerCommand, WorkerMessage } from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -133,6 +134,19 @@ test('a remake pinned to an away worker is still held after 3 minutes, past the 
 	hub.handle(hello('w9', ['stems']));
 	expect(assigns().map((a) => a.workerId)).toEqual(['w9']);
 	expect(jobs.byId(answer.jobId)).toMatchObject({ workerId: 'w9' });
+});
+
+test('forgetting the pinned worker sends its held remake to default routing', async () => {
+	const { app, hub, cookies, assigns, jobs } = boot();
+	hub.handle(hello('w9', ['stems']));
+	app.workers.remove('w9');
+	hub.handle(hello('w2', ['stems'], 4));
+	const answer = await ok(await post(cookies, 'm1', { using: { workerId: 'w9' } }));
+	expect(assigns()).toEqual([]);
+	const res = (await forget({ cookies, params: { id: 'w9' } } as never)) as Response;
+	expect(res.status).toBe(200);
+	expect(assigns().map((a) => a.workerId)).toEqual(['w2']);
+	expect(jobs.byId(answer.jobId)).toMatchObject({ pinWorkerId: null, workerId: 'w2' });
 });
 
 test('{ engine, model } sends that pair and routes by its capability', async () => {

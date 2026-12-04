@@ -796,11 +796,9 @@ test('/api/stats is aggregate-only — no singer identity in the payload', async
 	}
 });
 
-test('a guest reads /api/metrics without the host details, and the /api/audit history stays the host’s', async ({
-	world
-}) => {
-	// Worker ids, machine facts, per-attempt error strings and the CSV are the host's (#1586); a guest's reading
-	// carries the rest. A guest still gets the song's catalog row from /api/audit, because the song page reads it.
+test('a guest reads no metrics, and the /api/audit history stays the host’s', async ({ world }) => {
+	// Metrics are the admin's (D-16). A guest still gets the song's catalog row from /api/audit, because the song
+	// page reads it.
 	const worker = await startFakeWorker(world, { slowMs: 100 });
 	try {
 		const phone = await world.openPhone('P11-posture-b');
@@ -824,29 +822,14 @@ test('a guest reads /api/metrics without the host details, and the /api/audit hi
 				}
 			]
 		] as const) {
-			const metricsRes = await get('/api/metrics');
-			expect(metricsRes.status, `${who}: /api/metrics`).toBe(200);
-			const view = (await metricsRes.json()) as {
-				host: boolean;
-				workers: { workerId: string; host: unknown; profile: unknown }[];
-				failures: { lastError: string | null }[];
-				slowestProcesses: { mediaId: string }[];
-			};
-			expect(view.host, `${who}: the guest view`).toBe(false);
-			expect(view.workers.length, `${who}: the worker is counted`).toBeGreaterThan(0);
-			for (const w of view.workers) {
-				expect(w.workerId, `${who}: a worker named past its alias`).toMatch(/^Machine \d+$/);
-				expect([w.host, w.profile], `${who}: machine facts`).toEqual([null, null]);
-			}
-			expect(
-				view.failures.every((f) => f.lastError === null),
-				`${who}: error text`
-			).toBe(true);
-			expect(
-				view.slowestProcesses.every((p) => p.mediaId === ''),
-				`${who}: song ids`
-			).toBe(true);
-			expect((await get('/api/metrics?format=csv')).status, `${who}: the CSV`).toBe(403);
+			// Guests get no metrics at all (D-16).
+			for (const path of [
+				'/api/metrics',
+				'/api/metrics?format=csv',
+				'/api/admin/metrics',
+				'/api/admin/metrics/failures'
+			])
+				expect((await get(path)).status, `${who}: ${path}`).toBe(401);
 			const audit = (await (await get(`/api/audit/${caroline.id}`)).json()) as Record<string, unknown>;
 			expect(Object.keys(audit), `${who}: /api/audit — src/routes/api/audit/[mediaId]/+server.ts`).toEqual(['media']);
 		}
