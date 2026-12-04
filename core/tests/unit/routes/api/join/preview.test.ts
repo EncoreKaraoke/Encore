@@ -114,7 +114,7 @@ test('the singer on stage gives the live line its first name', async () => {
 	const maya = singers.create('Maya Lin', 1, 1, room.id);
 	presence.connect(maya.id);
 	app.state.applyQueueOp({
-		op: 'add',
+		op: 'line.add',
 		entry: { id: 'q1', mediaId: 'm1', singerId: maya.id, status: 'queued', rotationSeq: -1, addedAt: 1 }
 	});
 	app.state.applyQueueOp({ op: 'status', id: 'q1', status: 'playing' });

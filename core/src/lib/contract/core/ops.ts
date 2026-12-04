@@ -88,7 +88,7 @@ export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 		case 'line.swap':
 			// A WAITING turn only: the playing song's media is what the TV is decoding. A new song is a new chance, so a
 			// `picking` turn goes back in the line and its retry count starts again. The SAME song is not a new chance:
-			// it keeps its count, so picking it again is a Try again under the same limit (the hub's rule).
+			// on a `picking` turn it spends a retry, exactly as a Try again would, under the same limit (the hub's rule).
 			next = entries.map((e) =>
 				e.id === op.id && isWaiting(e)
 					? {
@@ -97,7 +97,7 @@ export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 							mediaId: op.mediaId,
 							keyShift: op.keyShift,
 							guideLevel: op.guideLevel ?? null,
-							retries: op.mediaId === e.mediaId ? e.retries : 0
+							retries: op.mediaId !== e.mediaId ? 0 : e.status === 'picking' ? (e.retries ?? 0) + 1 : e.retries
 						}
 					: e
 			);

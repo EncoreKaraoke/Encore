@@ -202,7 +202,7 @@ test('Try again passes the singer’s own turn ahead of whoever is On deck: it m
 	expect(nextPlayable(state.entries, deps.mediaById).next?.id).toBe('theo');
 });
 
-test('Pick another with the SAME song keeps the count: it is a Try again, under the same limit', () => {
+test('Pick another with the SAME song spends a retry: it is a Try again, under the same limit', () => {
 	const { state, deps } = room(['maya', 'theo', 'ana']);
 	// Maya sings; Theo's turn is picking, one retry spent.
 	state.hydrate(
@@ -210,10 +210,10 @@ test('Pick another with the SAME song keeps the count: it is a Try again, under 
 		state.playback
 	);
 	send(deps, { op: 'line.swap', id: 'theo', mediaId: 'm1', keyShift: 0 });
-	expect(byId(state, 'theo')).toMatchObject({ status: 'queued', retries: 1 });
-	// At the limit, the same song again is refused, and a different one is a new chance.
+	expect(byId(state, 'theo')).toMatchObject({ status: 'queued', retries: 2 });
+	// It fails again: now at the limit, the same song again is refused, and a different one is a new chance.
 	state.hydrate(
-		state.entries.map((e) => (e.id === 'theo' ? { ...e, status: 'picking' as const, retries: 2 } : e)),
+		state.entries.map((e) => (e.id === 'theo' ? { ...e, status: 'picking' as const } : e)),
 		state.playback
 	);
 	expect(

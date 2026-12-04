@@ -202,7 +202,7 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   deck (who gets #14's "going first" line), or at once in an idle room, through `reconcileOnReady`. `turn.retry`
   counts `retries` (the retries spent); at `MAX_RETRIES` (2) the hub refuses it and the phone offers only Pick
   another, so a dead song plays at most three times. `line.swap` sets it `queued` and starts the count again for a
-  DIFFERENT song; the same song keeps its count and is refused past the limit, like a Try again. On a `picking` turn
+  DIFFERENT song; the same song on a `picking` turn spends a retry and is refused at the limit, exactly like a Try again. On a `picking` turn
   `line.swap` is owner-only too: its `line` gate on someone else's turn applies only to a `queued` one. Its optional
   `guideLevel` (the new song's, from Your songs; absent is the room default) is a preset, so it is checked like one
   and only the singer may send it. Those two ops are the only client ops that leave `picking`. Both `status` and
