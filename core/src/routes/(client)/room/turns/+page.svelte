@@ -1,0 +1,84 @@
+<!-- C-02 Turns (/room/turns): the room's three party rules, each a segmented C13 row that saves on change (C-SET-01):
+  who can skip a song, songs per guest, and how long a quiet phone has before its turn moves later (also when a quiet
+  host's locks lift, D-02). In RoomShell with the `settings` control, so a locked page shows C-24's plate with every
+  control off, and offline the shell's fieldset turns them off too; nothing is queued. See
+  docs/FRONTEND.md#c-02-turns. -->
+<script lang="ts">
+	import { t } from '$lib/copy';
+	import { api } from '$lib/party/api';
+	import { party } from '$lib/party/store.svelte';
+	import type { RoomSettings } from '$lib/contract';
+	import RoomShell from '$lib/client/room/RoomShell.svelte';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import { graceOptions } from '$lib/client/room/turns';
+
+	const k = t.room.turns;
+	const settings = $derived(party.room?.settings ?? null);
+
+	/** One field per change; a refusal throws, so the row rolls back and says Couldn't save (C-SET-01). */
+	async function save(patch: Partial<RoomSettings>): Promise<void> {
+		const res = await api.put('/api/room/settings', { patch });
+		if (!res.ok) throw res;
+	}
+</script>
+
+<RoomShell title={k.title} back="/room" control="settings" screen="C-02">
+	{#if settings}
+		<section class="rows" data-region="turns">
+			<SettingsGroup title={k.group.skipping}>
+				<SettingsRow
+					label={k.skip.label}
+					helper={settings.whoCanSkip === 'singer' ? k.skip.hintSinger : k.skip.hintAll}
+					control={{
+						kind: 'segmented',
+						value: settings.whoCanSkip,
+						options: [
+							{ value: 'everyone', label: t.room.areas.skipAnyone },
+							{ value: 'singer', label: t.room.areas.skipSinger }
+						],
+						onchange: (v) => save({ whoCanSkip: v as RoomSettings['whoCanSkip'] })
+					}}
+				/>
+			</SettingsGroup>
+			<SettingsGroup title={k.group.fair}>
+				<SettingsRow
+					label={k.limit.label}
+					helper={k.limit.hint}
+					control={{
+						kind: 'segmented',
+						value: String(settings.songsPerGuest ?? 'none'),
+						options: [
+							{ value: '3', label: '3' },
+							{ value: '5', label: '5' },
+							{ value: 'none', label: k.limit.none }
+						],
+						onchange: (v) => save({ songsPerGuest: v === 'none' ? null : (Number(v) as 3 | 5) })
+					}}
+				/>
+			</SettingsGroup>
+			<SettingsGroup title={k.group.quiet}>
+				<SettingsRow
+					label={k.grace.label}
+					helper={k.grace.hint}
+					control={{
+						kind: 'segmented',
+						value: String(settings.presenceGraceMinutes),
+						options: graceOptions(settings.presenceGraceMinutes).map((m) => ({
+							value: String(m),
+							label: k.grace.min(m)
+						})),
+						onchange: (v) => save({ presenceGraceMinutes: Number(v) })
+					}}
+				/>
+			</SettingsGroup>
+		</section>
+	{/if}
+</RoomShell>
+
+<style>
+	.rows {
+		display: grid;
+		gap: var(--enc-space-lg);
+	}
+</style>

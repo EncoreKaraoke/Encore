@@ -565,6 +565,22 @@ export const en = {
 			saved: 'Saved',
 			saveFailed: "Couldn't save"
 		},
+		// C-02 Turns; the option words are the area list's (`room.areas.skipAnyone` / `skipSinger`)
+		turns: {
+			title: 'Turns',
+			group: { skipping: 'Skipping', fair: 'Fair turns', quiet: 'Quiet phones' },
+			skip: {
+				label: 'Who can skip a song',
+				hintAll: 'Anyone can skip from their Now bar, with Undo',
+				hintSinger: 'Only the singer can end their own song'
+			},
+			limit: { label: 'Songs per guest', hint: 'How many songs each guest can line up', none: 'No limit' },
+			grace: {
+				label: 'Skip a quiet phone after',
+				hint: "A guest whose phone is quiet this long moves later. A quiet host's locks lift too.",
+				min: (m: number) => `${m} min`
+			}
+		},
 		// C12 CheckRow: the words every check row shares, then each check's own (H-04 §8). The server composes a check's
 		// `line` from these (D-13), so the phone, the TV and the admin read one sentence.
 		check: {
