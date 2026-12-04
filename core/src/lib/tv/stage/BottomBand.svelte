@@ -1,7 +1,11 @@
 <!-- C11 BottomBand (T-04 §3, §5): progress, time, one Next up line, the beat dots and the join mark. -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { t } from '$lib/copy/en-tv';
+	import { mmss } from '$lib/copy/format';
 	import type { Phase } from '$lib/contract';
+	import { onFrame } from '../frame';
+	import type { SongClock } from './lyricsEngine';
 	import type { TvTurnView } from '$lib/party/types';
 	import LyricJoin from './LyricJoin.svelte';
 	import TvChip from '../chips/TvChip.svelte';
@@ -16,7 +20,9 @@
 		slow = false,
 		reconnecting = false,
 		paused = false,
-		room
+		room,
+		clock = null,
+		segment = ''
 	}: {
 		position: number;
 		durationSec: number;
@@ -27,10 +33,51 @@
 		reconnecting?: boolean;
 		paused?: boolean;
 		room: StageRoom;
+		/** T-04 live: the song clock. Progress, time and Get ready then follow it, not `position`. */
+		clock?: SongClock | null;
+		/** Changes only on a pause, resume or seek: the progress animation is re-created then and only then (TV-69). */
+		segment?: string;
 	} = $props();
 
-	const fraction = $derived(durationSec > 0 ? Math.min(1, Math.max(0, position / durationSec)) : 0);
-	const soon = $derived(nextUp !== null && durationSec - position <= 20);
+	const of = (p: number) => (durationSec > 0 ? Math.min(1, Math.max(0, p / durationSec)) : 0);
+	const fraction = $derived(of(position));
+	const soon = $derived(!clock && nextUp !== null && durationSec - position <= 20);
+
+	// TV-69: one linear WAAPI scaleX per segment, from where the song is to 1 over the time left; no transition and
+	// no per-second write.
+	let fill: HTMLElement | undefined = $state();
+	$effect(() => {
+		void segment;
+		const el = fill;
+		if (!clock || !el) return;
+		const at = untrack(() => clock.songSec());
+		const left = Math.max(0, durationSec - at) * 1000;
+		const anim = el.animate([{ transform: `scaleX(${of(at)})` }, { transform: 'scaleX(1)' }], {
+			duration: Math.max(left, 1),
+			easing: 'linear'
+		});
+		if (!untrack(() => clock.playing)) anim.pause();
+		return () => anim.cancel();
+	});
+
+	// The elapsed time and Get ready, once a second off the one loop (T-04 rAF user 2): a text node and one
+	// attribute, each written only when it changes.
+	let elapsed: HTMLElement | undefined = $state();
+	let pill: HTMLElement | undefined = $state();
+	$effect(() => {
+		const el = elapsed;
+		const next = pill;
+		if (!clock || !el) return;
+		let shown = '';
+		const tick = () => {
+			const at = clock.songSec();
+			const text = mmss(at);
+			if (text !== shown) el.textContent = shown = text;
+			if (next) next.toggleAttribute('data-soon', durationSec - at <= 20);
+		};
+		tick();
+		return onFrame(tick, { fps: 1 });
+	});
 	const tag = $derived(reconnecting ? t.tv.t04.reconnecting : slow ? t.tv.t04.catchingUp : null);
 	const beat = $derived(!paused && phase !== 'late');
 	const edge = $derived(nextUp ? `var(--enc-color-singer-${nextUp.singer.slot})` : undefined);
@@ -38,13 +85,20 @@
 
 <footer class="band">
 	<div class="track" aria-hidden="true">
-		<div class="fill" style:transform={`scaleX(${fraction})`}></div>
+		<div class="fill" bind:this={fill} style:transform={clock ? undefined : `scaleX(${fraction})`}></div>
 	</div>
 	<div class="row">
-		<p class="time" data-damage-exempt="time">{t.tv.t04.time(position, durationSec)}</p>
+		{#if clock}
+			<!-- Two text nodes: the 1 Hz tick rewrites only the elapsed one (T-04 §3). -->
+			<p class="time" data-damage-exempt="time">
+				<span bind:this={elapsed}></span>{t.tv.t04.time(0, durationSec).replace(/^[^/]*/, ' ')}
+			</p>
+		{:else}
+			<p class="time" data-damage-exempt="time">{t.tv.t04.time(position, durationSec)}</p>
+		{/if}
 		{#if nextUp}
 			<!-- Both looks are built up front and switched by opacity only (T-04 §5, TV-74). -->
-			<p class="next" data-soon={soon ? '' : undefined} style:--edge={edge}>
+			<p class="next" bind:this={pill} data-soon={soon ? '' : undefined} style:--edge={edge}>
 				<span class="overlay" aria-hidden="true"></span>
 				<span class="labels">
 					<span class="label" data-look="next">{t.tv.t04.nextUp}</span>

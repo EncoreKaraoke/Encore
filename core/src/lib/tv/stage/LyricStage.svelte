@@ -10,8 +10,9 @@
 	import LyricRow from './LyricRow.svelte';
 	import TvChip from '../chips/TvChip.svelte';
 	import TopBand from './TopBand.svelte';
-	import type { BuiltLine, LineRole, StageCheers, StageRoom } from './types';
-	import type { LyricsEngine } from './lyricsEngine';
+	import type { BuiltLine, LineRole, StageRoom } from './types';
+	import type { LyricsEngine, SongClock } from './lyricsEngine';
+	import CheerLayer from './CheerLayer.svelte';
 
 	let {
 		now,
@@ -20,7 +21,6 @@
 		sung = 0,
 		instrumentalSec = 0,
 		variant = 'stage',
-		cheers = { people: 0, recent: [], wave: false },
 		notices = [],
 		nextUp = null,
 		lastCall = false,
@@ -28,7 +28,9 @@
 		slow = false,
 		reconnecting = false,
 		room,
-		engine = null
+		engine = null,
+		clock = null,
+		segment = ''
 	}: {
 		now: NowView;
 		/** null: the song has no lyrics. */
@@ -38,7 +40,6 @@
 		sung?: number;
 		instrumentalSec?: number;
 		variant?: 'stage' | 'words';
-		cheers?: StageCheers;
 		notices?: TvNoticeView[];
 		nextUp?: TvTurnView | null;
 		lastCall?: boolean;
@@ -48,6 +49,9 @@
 		room: StageRoom;
 		/** ENC-TVF-010: the live engine; it wipes the rows and moves `current`. Without it `sung` is a still frame. */
 		engine?: LyricsEngine | null;
+		/** T-04 live: the song clock and its segment, for the bottom band's progress and time (TV-69). */
+		clock?: SongClock | null;
+		segment?: string;
 	} = $props();
 
 	const words = $derived(variant === 'words');
@@ -110,7 +114,7 @@
 
 <div class="stage" data-variant={variant} data-state={now.state}>
 	{#if !words}
-		<TopBand singer={now.singer} partner={now.partner} song={now.song} cheers={cheers} notices={notices} />
+		<TopBand singer={now.singer} partner={now.partner} song={now.song} notices={notices} />
 		{#if paused && now.pausedBy}
 			<p class="notice-band">
 				{#each pausedParts as part, i (i)}
@@ -119,6 +123,7 @@
 			</p>
 		{/if}
 	{/if}
+	<div class="middle">
 	<div class="lyrics" bind:this={region}>
 		{#if !lines}
 			<div class="none">
@@ -148,6 +153,8 @@
 			{/each}
 		{/if}
 	</div>
+	{#if !words}<CheerLayer />{/if}
+	</div>
 	{#if !words}
 		<BottomBand
 			position={now.positionSec}
@@ -159,6 +166,8 @@
 			reconnecting={reconnecting}
 			paused={paused}
 			room={room}
+			clock={clock}
+			segment={segment}
 		/>
 	{/if}
 </div>
@@ -182,8 +191,19 @@
 	.stage[data-variant='words'] {
 		grid-template-rows: minmax(0, 1fr);
 	}
-	.lyrics {
+	/* The lyrics and the cheer lane (DL-BLD-51): 864 less the 150 lane and its 16 gap leaves the lyrics 698. */
+	.middle {
 		grid-row: 3;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 9.375rem;
+		column-gap: var(--enc-space-base);
+		min-block-size: 0;
+	}
+	[data-variant='words'] .middle {
+		grid-row: 1;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.lyrics {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		align-content: center;
@@ -193,7 +213,6 @@
 		contain: layout paint;
 	}
 	[data-variant='words'] .lyrics {
-		grid-row: 1;
 		gap: var(--enc-space-xl);
 		justify-items: center;
 		text-align: center;

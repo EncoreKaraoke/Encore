@@ -18,16 +18,11 @@ export interface BuiltLine {
 	timing?: RowTiming[];
 }
 
-export interface StageCheers {
-	people: number;
-	/** The 2 newest. */
-	recent: PersonView[];
-	wave: boolean;
-}
-
 /** The join mark's data. `qrPath` is the one `<path>` of the server's QR SVG, `qrSize` its module count. */
 export interface StageRoom {
 	code: string;
 	qrPath: string;
 	qrSize: number;
+	/** The server's own viewBox (its quiet zone included), when the path is read off `room.qrSvg`. */
+	viewBox?: string;
 }

@@ -123,8 +123,7 @@
 	})();
 	const room = { code: 'PINE42', qrPath, qrSize };
 
-	const cheers = { people: 7, recent: [jo, priya], wave: false };
-	const base = { now: now(), lines: solo, current: 1, sung: 0.45, phase: 'peak', cheers, nextUp: next, room } as const;
+	const base = { now: now(), lines: solo, current: 1, sung: 0.45, phase: 'peak', nextUp: next, room } as const;
 
 	// ENC-TVF-010's live case: a timed song (a 40-character line, a 64-letter word, a 6 s gap) on a clock the page's
 	// tests drive. `seek`, `pause` and `play` are the room's; `drift` moves the clock without telling the engine.
@@ -181,7 +180,6 @@
 			props: { ...base, now: now({ partner: sam, song: { ...brightside, duet: true } }), lines: duet, current: 2 }
 		},
 		{ name: 'get-ready', props: { ...base, now: now({ positionSec: 207 }) } },
-		{ name: 'cheer-wave', props: { ...base, cheers: { ...cheers, people: 12, wave: true } } },
 		{ name: 'paused', props: { ...base, now: now({ state: 'paused', pausedBy: sam }) } },
 		{ name: 'instrumental', props: { ...base, now: now({ state: 'instrumental' }), current: 2, instrumentalSec: 14 } },
 		{ name: 'no-lyrics', props: { ...base, now: now({ lyricsUrl: null }), lines: null } },
@@ -207,7 +205,7 @@
 				}
 			}
 		},
-		{ name: 'nobody-next', props: { ...base, nextUp: null, cheers: { people: 0, recent: [], wave: false } } },
+		{ name: 'nobody-next', props: { ...base, nextUp: null } },
 		{ name: 'last-song', props: { ...base, nextUp: null, lastCall: true } },
 		{ name: 'words-only', props: { ...base, variant: 'words' } },
 		{ name: 'words-duet', props: { ...base, variant: 'words', now: now({ partner: sam }), lines: duet, current: 2 } }

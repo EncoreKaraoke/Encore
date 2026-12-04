@@ -450,7 +450,7 @@ export interface TvSnapshot {
 				lyricsUrl: string;
 				audio: { stemsUrl: string; guideUrl?: string };
 				beat?: BeatData;
-				/** The song on stage, as `TvTurn.song` (T-09, T-13); absent when it isn't in the room's list. */
+				/** The song on stage, as `TvTurn.song` (T-04, T-09, T-13); absent when it isn't in the room's list. */
 				song?: { title: string; artist: string };
 		  })
 		| null;
