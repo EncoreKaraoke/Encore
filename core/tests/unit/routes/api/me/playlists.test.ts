@@ -22,7 +22,7 @@ import { GET as listRoute, POST as createRoute } from '$routes/api/me/playlists/
 import { GET as getRoute, PATCH as patchRoute, DELETE as deleteRoute } from '$routes/api/me/playlists/[id]/+server';
 import { POST as restoreRoute } from '$routes/api/me/playlists/[id]/restore/+server';
 import { GET as exportMine } from '$routes/api/me/export/+server';
-import { POST as keepPost, DELETE as deleteMe } from '$routes/api/me/person/+server';
+import { POST as keepPost, DELETE as deleteMe } from '$routes/api/me/keep/+server';
 import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
 import { at } from '$test';
 
@@ -300,22 +300,28 @@ test('a failure inside is internal 500 with no detail', async () => {
 
 test('Keep me takes the playlists to the person, the device-less cookie does not reach them, Delete me removes them', async () => {
 	const app = installApp();
-	const { singer, p } = guest(app, 'Theo');
+	const { p } = guest(app, 'Theo');
 	const { id } = await made(p);
 	addItem(app, id, 'm1', 0);
-	// Keep me is offered to someone who has sung tonight.
-	app.singers.markSang(singer.id, app.now());
-	expect((await keepPost(event('/api/me/person', 'POST', p))).status).toBe(200);
+	// Keep me is offered at any time now (D-34), before any song.
+	expect((await keepPost(event('/api/me/keep', 'POST', p))).status).toBe(200);
 	const personId = app.singers.bySessionToken(p.values.get(SESSION_COOKIE))!.personId!;
 	expect(app.db.select().from(playlists).all()).toEqual([
 		expect.objectContaining({ id, ownerKind: 'person', ownerId: personId })
 	]);
+	// The next night, a day later.
+	app.clock += 86_400_000;
 	const later = app.singers.create('Theo', 1, app.now(), app.activeRoomId, personId);
 	const laterPhone = phone({ [SESSION_COOKIE]: later.sessionToken, [DEVICE_COOKIE]: p.values.get(DEVICE_COOKIE)! });
 	expect((await body(await list(laterPhone))).data.map((s: { id: string }) => s.id)).toEqual([id]);
 	expect((await body(await list(phone({ [SESSION_COOKIE]: later.sessionToken })))).data).toEqual([]);
-	expect((await deleteMe(event('/api/me/person', 'DELETE', laterPhone))).status).toBe(200);
-	expect(app.db.select().from(playlists).all()).toEqual([]);
+	const { id: tonight } = await made(laterPhone, 'Tonight');
+	expect((await deleteMe(event('/api/me/keep', 'DELETE', laterPhone))).status).toBe(200);
+	// D-34: last night's playlist goes with the person; tonight's goes back to tonight's singer, so the night keeps
+	// working.
+	expect(app.db.select().from(playlists).all()).toEqual([
+		expect.objectContaining({ id: tonight, ownerKind: 'singer', ownerId: later.id })
+	]);
 	expect(app.db.select().from(playlistItems).all()).toEqual([]);
 });
 

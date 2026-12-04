@@ -21,7 +21,7 @@ import { GET as listNights } from '$routes/api/me/nights/+server';
 import { PUT as putKeep } from '$routes/api/me/nights/keep/+server';
 import { DELETE as deleteHistory } from '$routes/api/me/history/+server';
 import { GET as oneNight } from '$routes/api/me/nights/[id]/+server';
-import { POST as keepPost, DELETE as deleteMe } from '$routes/api/me/person/+server';
+import { POST as keepPost, DELETE as deleteMe } from '$routes/api/me/keep/+server';
 import { EMPTY_SONG_PROFILE, type Media, type QueueEntry, type ServerEvent } from '$lib/contract';
 import type { HubDeps } from '$lib/server/realtime/hub';
 
@@ -282,7 +282,7 @@ test('Keep me links tonight to the person, the opt-out follows, and Delete me re
 	handleTelemetry({ entryId: a.id, positionSec: 200, ended: true }, deps);
 	expect(rows(app)[0]!.personId).toBeNull();
 
-	expect((await keepPost(event('/api/me/person', 'POST', p))).status).toBe(200);
+	expect((await keepPost(event('/api/me/keep', 'POST', p))).status).toBe(200);
 	const personId = app.singers.bySessionToken(p.values.get(SESSION_COOKIE))!.personId!;
 	expect(rows(app)[0]!.personId).toBe(personId);
 
@@ -309,7 +309,7 @@ test('Keep me links tonight to the person, the opt-out follows, and Delete me re
 	// The live cheers forget every key of theirs too (D-06), so no screen names them until the song ends.
 	const forgot: string[][] = [];
 	Object.assign(app, { forgetCheerer: (keys: string[]) => void forgot.push(keys) });
-	expect((await deleteMe(event('/api/me/person', 'DELETE', laterPhone))).status).toBe(200);
+	expect((await deleteMe(event('/api/me/keep', 'DELETE', laterPhone))).status).toBe(200);
 	expect(rows(app)).toEqual([]);
 	expect(forgot).toHaveLength(1);
 	expect(forgot[0]![0]).toBe(personId);
@@ -322,12 +322,12 @@ test('a Delete me landing between a turn ending and its row being written leaves
 	const a = queue(app, singer.id, 'm1');
 	play(deps);
 	handleTelemetry({ entryId: a.id, positionSec: 200, ended: true }, deps);
-	await keepPost(event('/api/me/person', 'POST', p));
+	await keepPost(event('/api/me/keep', 'POST', p));
 	const b = queue(app, singer.id, 'm2');
 	play(deps);
 	held.on = true;
 	handleTelemetry({ entryId: b.id, positionSec: 200, ended: true }, deps);
-	expect((await deleteMe(event('/api/me/person', 'DELETE', p))).status).toBe(200);
+	expect((await deleteMe(event('/api/me/keep', 'DELETE', p))).status).toBe(200);
 	for (const write of held.writes) write();
 	expect(rows(app)).toEqual([]);
 });
@@ -346,7 +346,7 @@ test("a guest's opt-out carries to the person they keep", async () => {
 	const { singer, p } = guest(app, 'Theo');
 	app.singers.markSang(singer.id, app.now());
 	await putKeep(event('/api/me/nights/keep', 'PUT', p, { keep: false }));
-	await keepPost(event('/api/me/person', 'POST', p));
+	await keepPost(event('/api/me/keep', 'POST', p));
 	const personId = app.singers.bySessionToken(p.values.get(SESSION_COOKIE))!.personId!;
 	const nextNight = app.singers.create('Theo', 1, app.now(), app.activeRoomId, personId);
 	expect(app.nights.isRecording([nextNight.id, personId])).toBe(false);

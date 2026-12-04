@@ -892,7 +892,7 @@ Keep these intact:
   claims.
 - The host key: settings, the operator pages and song deletes need an `encore_admin` session, from the link
   core prints at boot or `ENCORE_ADMIN_TOKEN` (`docs/SERVER.md#the-host-key`, with the threat model).
-- Kept people: "Welcome back" and every `/api/me/person` write read the person from this phone's device cookie,
+- Kept people: "Welcome back" and every `/api/me/keep` and `/api/me/sessions/others` write read the person from this phone's device cookie,
   never a name, the URL or a body; device tokens are stored as SHA-256 and expire on the server after 180 days
   unused (`docs/SERVER.md#kept-people`).
 - Requests from other sites: every unsafe-method request, on any path, and the `/ws` upgrade must come from

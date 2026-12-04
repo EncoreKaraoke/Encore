@@ -22,11 +22,11 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { people, personDevices, singers } from '$lib/server/db/schema';
 import { handle } from '$routes/../hooks.server';
-import { POST as keepPost, DELETE as deleteMe } from '$routes/api/me/person/+server';
-import { DELETE as signOutOthers } from '$routes/api/me/person/others/+server';
+import { POST as keepPost, DELETE as deleteMe } from '$routes/api/me/keep/+server';
+import { DELETE as signOutOthers } from '$routes/api/me/sessions/others/+server';
 import { POST as joinPost } from '$routes/api/join/+server';
 import { GET as preview } from '$routes/api/join/[code]/+server';
-import type { ServerEvent } from '$lib/contract';
+import type { MeView, ServerEvent } from '$lib/contract';
 import type { JoinPreview } from '$lib/contract/join';
 import { joinBody } from '$test';
 
@@ -114,20 +114,22 @@ function sungGuest(app: ReturnType<typeof installApp>['app'], name = 'Theo') {
 	return { singer: s, p: phone({ [SESSION_COOKIE]: s.sessionToken }) };
 }
 
-test('Keep me is refused before the first song', async () => {
+test('D-34: Keep me is offered at any time, before any song', async () => {
 	const { app } = installApp();
 	const s = app.singers.create('Ana', 3, T0, app.activeRoomId);
-	const res = await keepPost(event('/api/me/person', 'POST', phone({ [SESSION_COOKIE]: s.sessionToken })));
-	expect(res.status).toBe(409);
-	expect(app.db.select().from(people).all()).toEqual([]);
+	const res = await keepPost(event('/api/me/keep', 'POST', phone({ [SESSION_COOKIE]: s.sessionToken })));
+	expect(res.status).toBe(200);
+	expect(app.db.select().from(people).all()).toHaveLength(1);
 });
 
 test('Keep me sets a hashed, HttpOnly, Lax device cookie and swaps the singer token', async () => {
 	const { app } = installApp();
 	const { singer, p } = sungGuest(app);
-	const res = await keepPost(event('/api/me/person', 'POST', p));
+	const res = await keepPost(event('/api/me/keep', 'POST', p));
 	expect(res.status).toBe(200);
-	expect(await res.json()).toEqual({ kept: true, canKeep: false, otherPhones: 0 });
+	const { ok, data } = (await res.json()) as { ok: boolean; data: MeView };
+	expect(ok).toBe(true);
+	expect(data).toMatchObject({ singerId: singer.id, kept: true, hasLogin: false });
 
 	const device = p.sets.find((c) => c.name === DEVICE_COOKIE)!;
 	expect(device.opts).toMatchObject({
@@ -145,14 +147,38 @@ test('Keep me sets a hashed, HttpOnly, Lax device cookie and swaps the singer to
 	// A copy of the old singer cookie no longer resolves; the new one is the kept person.
 	expect(app.singers.bySessionToken(singer.sessionToken)).toBeNull();
 	expect(app.singers.bySessionToken(p.values.get(SESSION_COOKIE))?.personId).toBe(row!.personId);
-	expect((await keepPost(event('/api/me/person', 'POST', p))).status).toBe(409);
+	expect(data.personId).toBe(row!.personId);
+	// Keep on a phone already kept is a no-op 200 with the current MeView, not an error; no second person.
+	const again = await keepPost(event('/api/me/keep', 'POST', p));
+	expect(again.status).toBe(200);
+	expect(((await again.json()) as { data: MeView }).data).toMatchObject({ kept: true, personId: row!.personId });
+	expect(app.db.select().from(people).all()).toHaveLength(1);
+});
+
+test('D-34: Keep needs no live room session, so it still works after the room has closed (/ended, D-39)', async () => {
+	const { app } = installApp();
+	const ended = app.singers.create('Mo', 4, T0, 'an-earlier-room');
+	const res = await keepPost(event('/api/me/keep', 'POST', phone({ [SESSION_COOKIE]: ended.sessionToken })));
+	expect(res.status).toBe(200);
+	expect(((await res.json()) as { data: MeView }).data).toMatchObject({ singerId: ended.id, kept: true });
+});
+
+test('D-34: Keep is 403 forbidden with no session, or where this phone cannot prove the person', async () => {
+	const { app } = installApp();
+	expect((await keepPost(event('/api/me/keep', 'POST', phone()))).status).toBe(403);
+	// Kept on another phone: this one has the singer cookie but not the device, so Keep would make a second person.
+	const theo = sungGuest(app, 'Theo');
+	await keepPost(event('/api/me/keep', 'POST', theo.p));
+	const elsewhere = phone({ [SESSION_COOKIE]: theo.p.values.get(SESSION_COOKIE)! });
+	expect((await keepPost(event('/api/me/keep', 'POST', elsewhere))).status).toBe(403);
+	expect(app.db.select().from(people).all()).toHaveLength(1);
 });
 
 test('over HTTPS the device cookie is __Host- and Secure', async () => {
 	process.env.ENCORE_PUBLIC_ORIGIN = 'https://karaoke.example';
 	const { app } = installApp();
 	const { p } = sungGuest(app);
-	await keepPost(event('/api/me/person', 'POST', p));
+	await keepPost(event('/api/me/keep', 'POST', p));
 	const device = p.sets.find((c) => c.name === DEVICE_COOKIE_SECURE)!;
 	expect(device.opts).toMatchObject({ secure: true, path: '/' });
 	expect(p.sets.some((c) => c.name === DEVICE_COOKIE)).toBe(false);
@@ -161,7 +187,7 @@ test('over HTTPS the device cookie is __Host- and Secure', async () => {
 /** Keep a guest, then end the night: the phone holds only its device cookie. */
 async function keptPhone(app: ReturnType<typeof installApp>['app'], name = 'Theo') {
 	const { p } = sungGuest(app, name);
-	await keepPost(event('/api/me/person', 'POST', p));
+	await keepPost(event('/api/me/keep', 'POST', p));
 	return phone({ [DEVICE_COOKIE]: p.values.get(DEVICE_COOKIE)! });
 }
 
@@ -467,10 +493,12 @@ test("an owner's return takes back the turn a copied cookie's night holds, and r
 
 test("sign out other phones also kills an unused copy of this phone's own cookie", async () => {
 	const { app, room } = installApp();
-	const { p } = sungGuest(app);
-	await keepPost(event('/api/me/person', 'POST', p));
+	const { singer, p } = sungGuest(app);
+	await keepPost(event('/api/me/keep', 'POST', p));
+	// D-34: signing the others out is for a kept phone with a login.
+	app.people.setLogin(app.singers.byId(singer.id)!.personId!, 'theo', 'hash', app.now());
 	const thief = phone({ [DEVICE_COOKIE]: p.values.get(DEVICE_COOKIE)! });
-	expect((await signOutOthers(event('/api/me/person/others', 'DELETE', p))).status).toBe(200);
+	expect((await signOutOthers(event('/api/me/sessions/others', 'DELETE', p))).status).toBe(200);
 	expect(p.values.get(DEVICE_COOKIE)).not.toBe(thief.values.get(DEVICE_COOKIE));
 	app.clock = T0 + ROTATION_GRACE_MS;
 	expect((await joinPost(event('/api/join', 'POST', thief, joinBody(room.code, { returning: true })))).status).toBe(
@@ -501,8 +529,9 @@ test('a device used within 180 days stays', async () => {
 test('sign out other phones revokes them on the server and ends their nights', async () => {
 	const { app, room, released } = installApp();
 	const { singer, p } = sungGuest(app);
-	await keepPost(event('/api/me/person', 'POST', p));
+	await keepPost(event('/api/me/keep', 'POST', p));
 	const personId = app.singers.byId(singer.id)!.personId!;
+	app.people.setLogin(personId, 'theo', 'hash', app.now());
 	// Another phone of Theo's, kept and in the room, as pairing (PR 3) will add one.
 	const other = app.people.create('Theo', 1, app.now());
 	app.db.update(personDevices).set({ personId }).where(eq(personDevices.personId, other.person.id)).run();
@@ -510,9 +539,9 @@ test('sign out other phones revokes them on the server and ends their nights', a
 	const otherPhone = phone({ [DEVICE_COOKIE]: other.token });
 	const otherNight = app.singers.create('Theo 2', 1, app.now(), app.activeRoomId, personId);
 
-	const res = await signOutOthers(event('/api/me/person/others', 'DELETE', p));
+	const res = await signOutOthers(event('/api/me/sessions/others', 'DELETE', p));
 	expect(res.status).toBe(200);
-	expect(await res.json()).toMatchObject({ kept: true, otherPhones: 0 });
+	expect(await res.json()).toEqual({ ok: true, data: { signedOut: 1 } });
 	expect(app.singers.bySessionToken(otherNight.sessionToken)).toBeNull();
 	expect(released).toContain(otherNight.id);
 	expect(
@@ -525,12 +554,12 @@ test('sign out other phones revokes them on the server and ends their nights', a
 test('delete me removes the person, every device and past nights; tonight stays as a guest', async () => {
 	const { app } = installApp();
 	const { singer, p } = sungGuest(app);
-	await keepPost(event('/api/me/person', 'POST', p));
+	await keepPost(event('/api/me/keep', 'POST', p));
 	const personId = app.singers.byId(singer.id)!.personId!;
 	const lastWeek = app.singers.create('Theo', 1, T0 - 7 * 86_400_000, app.activeRoomId, personId);
 	const guest = app.singers.create('Ana', 2, T0, app.activeRoomId);
 
-	const res = await deleteMe(event('/api/me/person', 'DELETE', p));
+	const res = await deleteMe(event('/api/me/keep', 'DELETE', p));
 	expect(res.status).toBe(200);
 	expect(app.db.select().from(people).all()).toEqual([]);
 	expect(app.db.select().from(personDevices).all()).toEqual([]);
@@ -544,7 +573,7 @@ test('delete me removes the person, every device and past nights; tonight stays 
 test('delete me and sign out others refuse a caller who is not this kept person', async () => {
 	const { app } = installApp();
 	const theo = sungGuest(app, 'Theo');
-	await keepPost(event('/api/me/person', 'POST', theo.p));
+	await keepPost(event('/api/me/keep', 'POST', theo.p));
 	const ana = sungGuest(app, 'Ana');
 	// Ana's singer cookie with Theo's device cookie, and each alone.
 	const mixed = phone({
@@ -552,19 +581,28 @@ test('delete me and sign out others refuse a caller who is not this kept person'
 		[DEVICE_COOKIE]: theo.p.values.get(DEVICE_COOKIE)!
 	});
 	const deviceOnly = phone({ [DEVICE_COOKIE]: theo.p.values.get(DEVICE_COOKIE)! });
-	for (const caller of [mixed, deviceOnly, ana.p, phone()]) {
-		expect((await deleteMe(event('/api/me/person', 'DELETE', caller))).status).toBe(401);
-		expect((await signOutOthers(event('/api/me/person/others', 'DELETE', caller))).status).toBe(401);
-	}
+	// D-34: without the person's own device, forget is 403 forbidden; sign out others is 401 without a session and
+	// 403 with someone else's.
+	for (const caller of [mixed, deviceOnly, ana.p, phone()])
+		expect((await deleteMe(event('/api/me/keep', 'DELETE', caller))).status).toBe(403);
+	for (const [caller, status] of [
+		[mixed, 403],
+		[ana.p, 403],
+		[deviceOnly, 401],
+		[phone(), 401]
+	] as const)
+		expect((await signOutOthers(event('/api/me/sessions/others', 'DELETE', caller))).status).toBe(status);
+	// Kept on this phone but with no login: nothing to sign out of, so 403 too.
+	expect((await signOutOthers(event('/api/me/sessions/others', 'DELETE', theo.p))).status).toBe(403);
 	expect(app.db.select().from(people).all()).toHaveLength(1);
 });
 
 test('the kept-person writes refuse a request from another site', async () => {
 	installApp();
 	for (const [path, method] of [
-		['/api/me/person', 'POST'],
-		['/api/me/person', 'DELETE'],
-		['/api/me/person/others', 'DELETE']
+		['/api/me/keep', 'POST'],
+		['/api/me/keep', 'DELETE'],
+		['/api/me/sessions/others', 'DELETE']
 	] as const) {
 		const res = await handle({
 			event: event(path, method, phone(), undefined, { origin: 'http://evil.example' }),

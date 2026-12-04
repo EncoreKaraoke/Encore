@@ -207,7 +207,7 @@ test('Theo’s night: his songs and cheers, his alone, saved as a picture and de
 		expect(overlapped, 'two keep writes in flight at once').toBe(false);
 
 		// Delete my history is a kept phone's (D-35), so Theo keeps himself first (he has sung).
-		expect((await theo.request.post('/api/me/person')).ok()).toBe(true);
+		expect((await theo.request.post('/api/me/keep')).ok()).toBe(true);
 		await theo.goto('/settings/you');
 		const deleted = theo.waitForResponse(
 			(r) => r.request().method() === 'DELETE' && r.url().endsWith('/api/me/history')

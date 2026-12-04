@@ -59,12 +59,13 @@ export function clearDeviceCookie(cookies: Pick<Cookies, 'delete'>, req: Req): v
 	cookies.delete(cookieName(req), { path: '/', secure: publicOriginIsHttps(req.request, req.url) });
 }
 
-/** What the You tab offers this singer. Never before their first song, and never on a phone kept for someone else. */
+/** What the You tab offers this singer: Keep at any time (D-34 dropped "sing a song first"), never on a phone kept
+ *  for someone else. */
 export function keepState(singer: StoredSinger, device: KeptDevice | null, app: EncoreApp) {
 	const kept = device !== null && singer.personId === device.person.id;
 	return {
 		kept,
-		canKeep: !kept && device === null && singer.personId === null && singer.lastSungAt != null,
+		canKeep: !kept && device === null && singer.personId === null,
 		otherPhones: kept ? app.people.otherDeviceCount(device.person.id, device.deviceId) : 0
 	};
 }
@@ -124,7 +125,13 @@ export function forgetPerson(app: EncoreApp, personId: string, keepSingerId: str
 	const singerIds = theirs.map((s) => s.id);
 	app.nights.forgetPerson(personId, singerIds);
 	app.forgetCheerer?.([personId, ...singerIds]);
-	app.playlists.forgetPerson(personId, singerIds);
+	// D-34: tonight's playlists go back to the singer who stays, so the night keeps working; the rest are deleted.
+	const stays = theirs.find((s) => s.id === keepSingerId);
+	if (stays) app.playlists.handBack(personId, stays.id, stays.joinedAt);
+	app.playlists.forgetPerson(
+		personId,
+		singerIds.filter((id) => id !== keepSingerId)
+	);
 	app.searchLog.forgetPerson(personId, singerIds);
 	for (const s of theirs) {
 		if (s.id === keepSingerId || holding.has(s.id)) app.singers.unlinkPerson(s.id);

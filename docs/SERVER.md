@@ -948,7 +948,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   the active room and `403 locked` when the room's host locked that control; an admin session alone is not joined.
   `POST|DELETE /api/room/host` and `PUT /api/room/host/locks` are the room host's own. Everything that mutates a caller's own record or queues work is
   session-gated: `POST /api/process` stays a singer's, because picking a song to sing is the party.
-  KEPT-ONLY: `DELETE /api/me/person`, `DELETE /api/me/person/others`, `DELETE /api/me/session` and
+  KEPT-ONLY: `DELETE /api/me/keep`, `DELETE /api/me/sessions/others`, `DELETE /api/me/session` and
   `DELETE /api/me/history` need the singer cookie AND this phone's device cookie, naming the same person
   ([Kept people](#kept-people)). `/api/me/nights*`, `POST /api/room/leave`, `/api/me/playlists`
   and `/api/me/export` are the caller's own and session-gated ([Your night](#your-night),
@@ -1347,11 +1347,13 @@ as the same person. There is no email, no password and no signup screen.
 - **Tables.** `people` (name, [colour slot](#singer-colour-slots)) and `person_devices` (one row per phone, keyed by the SHA-256 of its
   cookie, with `last_seen_at`). `singers.person_id` links a night to its person and is NULL for a guest.
   `src/lib/server/people/` owns both.
-- **Keep me** (`POST /api/me/person`) needs tonight's singer cookie and a first song (`last_sung_at`), and is
-  refused (409) on a phone that already holds a live device cookie, so a borrowed phone cannot be taken over.
-  It creates the person from tonight's name and colour, sets the device cookie, and swaps the singer token
-  (`linkPerson`), so a copy of the old singer cookie, one planted from another port say, never becomes the
-  kept person.
+- **Keep me** (`POST /api/me/keep`, D-34) needs only the phone's singer cookie, at any time: no first song, and
+  no live room, so it still works on `/ended` after the room closed. On a phone already kept for this person it
+  is a no-op `200`. It is `403 forbidden` with no session, on a phone that holds someone else's live device
+  cookie (so a borrowed phone cannot be taken over), and for a singer kept on another phone (log in instead).
+  It creates the person from tonight's name and colour, moves tonight's playlists to it, sets the device cookie,
+  and swaps the singer token (`linkPerson`), so a copy of the old singer cookie, one planted from another port
+  say, never becomes the kept person. It answers the caller's `MeView`.
 - **The device cookie.** `encore_device`: 256 random bits, `httpOnly`, `sameSite: 'lax'` (the QR opens the
   app from the camera, a cross-site navigation that must carry it), `path: '/'`, one year. Over HTTPS it is
   `__Host-encore_device` and `secure`, so a plain-HTTP sibling on the same host cannot plant one. Only its
@@ -1373,7 +1375,7 @@ as the same person. There is no email, no password and no signup screen.
 - **A lost response with no retry un-keeps the phone.** If a returning join's response never reaches the phone
   and the phone does not try again within those 2 minutes, its old token is past its grace and the new one never
   arrived: the phone is no longer kept, and joins as a guest. Nothing else is lost (the person stays, with no
-  live phone, until the daily prune or a host Reset phones), and a Keep me after the next song keeps it again.
+  live phone, until the daily prune or a host Reset phones), and a Keep me keeps it again.
 - **A returning join that rotates the token ends every other night of the person** (#1250), in any room, online
   or not, through the same `endOtherSessions` Sign out other phones uses: each session ends and its sockets are
   released. So a thief who copied both cookies loses tonight's singer session too when the owner returns, not
@@ -1392,13 +1394,17 @@ as the same person. There is no email, no password and no signup screen.
   the old screen then joins under a new name as a first-time guest, not as the person. The name is never a
   credential: a phone without the cookie is a new guest, whatever name it types.
 - **A rename** (`PATCH /api/me`) of a kept night renames the person too, so the next night has it.
-- **Sign out other phones** (`DELETE /api/me/person/others`) deletes every other device of the person and ends
-  every other night of theirs still signed in (`endSession` and the socket release a Leave uses).
-- **Delete me** (`DELETE /api/me/person`) deletes the person, every device, and every past night's `singers`
-  row. Tonight's row stays, unlinked, so the guest is still in the room; a night still holding a queue entry is
-  unlinked instead of deleted, so the queue keeps its singer. `forgetPerson` also deletes every
-  [night](#your-night) and [playlist](#playlists) of the person, tonight's included; anything else later keyed on a singer or a person
-  must be deleted there too.
+- **Sign out other phones** (`DELETE /api/me/sessions/others`, D-34) is for a phone kept with a login (`403
+  forbidden` otherwise, `401 not_joined` with no session). It deletes every other device of the person, ends every
+  other night of theirs still signed in (`endSession` and the socket release a Leave uses), rotates this phone's
+  token, and answers `{ signedOut }`, the number of phones it signed out.
+- **Delete me** (`DELETE /api/me/keep`, D-34) needs the person's own device cookie (`403 forbidden` otherwise),
+  and the client confirms first. It deletes the person, every device, its login, and every past night's
+  `singers` row. Tonight's row stays, unlinked, so the guest is still in the room; a night still holding a queue
+  entry is unlinked instead of deleted, so the queue keeps its singer. `forgetPerson` also deletes every
+  [night](#your-night) and [playlist](#playlists) of the person, except tonight's playlists (made since tonight's
+  join), which go back to tonight's singer so the night keeps working. Anything else later keyed on a singer or
+  a person must be deleted there too. It answers the caller's `MeView`, now `kept: false`.
 - **Reset phones** (`/admin` → Accounts; `POST /api/admin/accounts/{personId}/sign-out-phones`, admin only) is the host's way to
   clear a kept person when their own phone can't: it does what Delete me does with no night kept (every device
   revoked, every signed-in night ended and its sockets released, the person and every recorded night removed,

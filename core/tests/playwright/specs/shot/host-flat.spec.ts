@@ -56,7 +56,7 @@ test('the host page is flat: one lit surface, one fill, the same names, no shift
 		await theo.goto('/');
 		await singOnce(theo, 'caroline');
 		await theo.goto('/settings/you');
-		const kept = theo.waitForResponse((r) => r.url().endsWith('/api/me/person') && r.request().method() === 'POST');
+		const kept = theo.waitForResponse((r) => r.url().endsWith('/api/me/keep') && r.request().method() === 'POST');
 		await theo.getByRole('switch', { name: 'Keep on this phone' }).click();
 		expect((await kept).status()).toBe(200);
 

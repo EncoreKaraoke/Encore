@@ -175,7 +175,7 @@ test('Theo’s streak on his cover and his year on the You tab, his alone, in hi
 		}
 
 		// Delete my history is a kept phone's (D-35): Theo keeps himself, so the phones below carry his device cookie.
-		expect((await theo.request.post('/api/me/person')).ok()).toBe(true);
+		expect((await theo.request.post('/api/me/keep')).ok()).toBe(true);
 
 		// A refused Delete my history rolls back to the PHONE's year, even when its `?tz=` answer came in while the
 		// delete was out. A fresh phone in Kiritimati, so the zone is not remembered yet and the answer is needed.

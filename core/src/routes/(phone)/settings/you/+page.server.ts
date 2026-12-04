@@ -1,5 +1,5 @@
 // The YOU scope's load: `me`, what Keep me offers, and your own nights. The controls here patch `/api/me`,
-// `/api/me/person` and D-35's `/api/me/nights/keep`, `/api/me/history`, so no settings object, no join address and no worker catalogue is serialised
+// `/api/me/keep` and D-35's `/api/me/nights/keep`, `/api/me/history`, so no settings object, no join address and no worker catalogue is serialised
 // into this page. See $lib/server/settings-gate for the gate itself and for why each scope route loads for itself
 // rather than through a `+layout.server.ts`.
 import type { PageServerLoad } from './$types';
