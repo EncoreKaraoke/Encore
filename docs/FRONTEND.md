@@ -2883,8 +2883,31 @@ and the countdown and answers are `become-host.ts`.
 - **Rows** are C6 `LineRow` in its `playlist` context: art and words are one button (the song's sheet), the title
   wraps in full, the art drops at 320; ⋯ leads with Add to your songs, In your songs · see the line, or a disabled
   Can't add tonight. A song gone from the library is struck through, with only Remove.
-- shortcut: Add all, Rename and Delete open G-16 (#2017), G-14 (#2015) and G-17 (#2018) once those sheets exist;
-  songs refresh on show and reconnect, not on `song.upsert`; the tablet and wide layouts are phase 5.
+- Rename opens G-14's sheet, and the list is read again when it closes.
+- shortcut: Add all and Delete open G-16 (#2017) and G-17 (#2018) once those sheets exist; songs refresh on show and
+  reconnect, not on `song.upsert`; the tablet and wide layouts are phase 5.
+
+### New or rename playlist (G-14)
+
+`src/lib/client/playlists/PlaylistNameSheet.svelte` (ENC-PL-114), mounted by the `(client)` layout when
+`page.state.sheet` is `playlist-name`. `openPlaylistName(id?)` pushes it on the page's own URL, so Back closes it and a
+cold load never reopens it. G-12's New playlist opens it new, and G-13's Rename opens it for that list.
+
+- **The sheet:** "New playlist" or "Rename playlist", the Name field (24 UTF-16 code units, as `maxlength` and the
+  server count; 24 px, so iOS doesn't zoom), its help line, and for a new one the four Ideas chips (`IdeaChips`, plain
+  buttons that fill the field). One primary in the footer: Create playlist or Save name. Enter submits.
+- **Checks:** `nameOf` in `name.ts` (unit-tested) trims and checks the length. An empty name is the error plate, the
+  field `aria-invalid` and focused; typing clears it.
+- **Create:** `POST /api/me/playlists`, "Made {name}", then the new list. The sheet's entry is taken back first and
+  the list is a plain navigation from the page under it, so Back from the list is that page, never the sheet. A
+  `replaceState` goto over the shallow entry left SvelteKit showing the list when Back popped it.
+- **Rename:** `PATCH /api/me/playlists/{id}`, starting from the current name, "Renamed to {name}", then close. A list
+  deleted elsewhere closes the sheet into G-13's gone state.
+- **Failures:** the sheet stays open with the name, and the toast is Couldn't save, or the rate-limit line. Offline,
+  the footer waits with "Changes wait until you're back."
+- The draft of a new one is kept for the session.
+- shortcut: offline, Save name waits like Create rather than queueing (AR-23c's rename queue comes with the shared
+  own-edit queue); song mode (`/save/[mediaId]`) comes with G-15 (#2016); the tablet and wide layouts are phase 5.
 
 ### You (G-29)
 

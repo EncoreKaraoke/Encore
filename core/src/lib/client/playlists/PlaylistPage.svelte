@@ -2,8 +2,8 @@
   note, the songs as C6 rows (open the song, ⋯, the grip; swipe left to remove), then Rename and Delete playlist. Move
   and remove show at once and toast with Undo; offline they wait on this phone (AR-23c). An unknown or someone
   else's list is the in-page gone state. Never locked: the list is yours.
-  shortcut: Add all opens G-16 (#2017), Rename G-14 (#2015) and Delete G-17 (#2018) once those sheets exist; until
-  then they do nothing. Songs refresh on show and reconnect, not on `song.upsert`. Tablet and wide are phase 5. -->
+  Rename opens G-14's sheet. shortcut: Add all opens G-16 (#2017) and Delete G-17 (#2018) once those sheets exist;
+  until then they do nothing. Songs refresh on show and reconnect, not on `song.upsert`. Tablet and wide are phase 5. -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -23,7 +23,7 @@
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import Queue from '$lib/components/enc/icons/Queue.svelte';
 	import { AddSong } from '$lib/client/songs/add.svelte';
-	import { openDrawer, openSongSheet } from '$lib/client/shell/history.svelte';
+	import { openDrawer, openPlaylistName, openSongSheet } from '$lib/client/shell/history.svelte';
 	import type { PlaylistItemOp } from '$lib/contract';
 	import { rowsOf, type PlaylistRow } from './playlist';
 	import { OnePlaylist } from './playlist.svelte';
@@ -50,6 +50,13 @@
 		const onVisible = () => document.visibilityState === 'visible' && void one.load();
 		document.addEventListener('visibilitychange', onVisible);
 		return () => document.removeEventListener('visibilitychange', onVisible);
+	});
+	// G-14's Rename closing: read the list again for its new name (or its gone state, if deleted elsewhere).
+	let naming = false;
+	$effect(() => {
+		const now = page.state.sheet === 'playlist-name';
+		if (naming && !now) void one.load();
+		naming = now;
 	});
 	// After a reconnect: the edits made offline go, once each, then the list is read again.
 	let wasOnline = true;
@@ -115,9 +122,9 @@
 		return [{ label: p.row.add, icon: Plus, onselect: () => adder.add(row.view.song) }];
 	}
 
-	// shortcut: G-16 (#2017), G-14 (#2015) and G-17 (#2018) are what these open; until then they do nothing.
+	// shortcut: G-16 (#2017) and G-17 (#2018) are what these open; until then they do nothing.
 	const addAll = () => {};
-	const rename = () => {};
+	const rename = () => openPlaylistName(id);
 	const del = () => {};
 </script>
 

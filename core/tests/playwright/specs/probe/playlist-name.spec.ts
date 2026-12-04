@@ -1,0 +1,160 @@
+// ENC-PL-114 (G-14; D-08, AR-32): New playlist and Rename on a real build, previewed (DL-BLD-58).
+// shortcut: no fixtures run in this build, so `?at=theo` parity (AT-02, AT-04) lands with the fixture-backed probes;
+// song mode (AT-07) comes with G-15 (#2016).
+import type { Page } from '@playwright/test';
+import { test, expect } from '../../world/fixtures';
+
+const SHEET = '[data-screen="G-14"]';
+const TOAST = '[data-sonner-toast][data-removed="false"]';
+const openNew = async (page: Page) => {
+	await page.goto('/playlists');
+	await page.getByRole('button', { name: 'New playlist' }).click();
+	await expect(page.locator(SHEET)).toBeVisible();
+};
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('G-14-AT-01, AT-05, AT-11: at 320 and 130 % Create is in view; an empty name is the error plate; 24 is the cap', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.goto('/playlists');
+		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
+		await page.getByRole('button', { name: 'New playlist' }).click();
+		const create = page.getByRole('button', { name: 'Create playlist' });
+		await expect(create).toBeInViewport({ ratio: 1 });
+		const field = page.getByRole('textbox', { name: 'Name' });
+		expect(Number.parseFloat(await field.evaluate((e) => getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
+		await field.fill('   ');
+		await create.click();
+		const plate = page.getByRole('alert');
+		await expect(plate).toContainText('Give it a name');
+		await expect(plate).toContainText("Something you'll recognise later.");
+		await expect(field).toHaveAttribute('aria-invalid', 'true');
+		await expect(field).toBeFocused();
+		// Typing clears the error; a 25th character is refused.
+		await field.pressSequentially('W'.repeat(25));
+		await expect(plate).toHaveCount(0);
+		expect((await field.inputValue()).length).toBe(24);
+	});
+
+	test('G-14-AT-06, AT-03: the Warm-ups chip fills the field; Enter makes it, opens it in the sheet’s place; Back is My playlists', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Bo');
+		await openNew(page);
+		await page.getByRole('button', { name: 'Warm-ups' }).click();
+		const field = page.getByRole('textbox', { name: 'Name' });
+		await expect(field).toHaveValue('Warm-ups');
+		await expect(field).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(page).toHaveURL(/\/playlists\/[^/]+$/);
+		await expect(page.locator(TOAST)).toContainText('Made Warm-ups');
+		await expect(page.getByRole('heading', { level: 1, name: 'Warm-ups' })).toBeVisible();
+		await expect(page.locator(SHEET)).toHaveCount(0);
+		await page.goBack();
+		await expect(page).toHaveURL(/\/playlists$/);
+		await expect(page.locator(SHEET)).toHaveCount(0);
+		await expect(page.getByRole('link', { name: 'Warm-ups, 0 songs' })).toBeVisible();
+	});
+
+	test('G-14-AT-03, AT-09, AT-10: heading focused; Tab order; Esc and Back close it on /playlists, focus back on the opener; still at rest', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Cy');
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await openNew(page);
+		await expect(page.getByRole('heading', { level: 2, name: 'New playlist' })).toBeFocused();
+		const running = await page.evaluate(
+			() =>
+				document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getTiming().duration) > 1)
+					.length
+		);
+		expect(running).toBe(0);
+		const names: string[] = [];
+		for (let i = 0; i < 7; i++) {
+			await page.keyboard.press('Tab');
+			names.push(
+				await page.evaluate(() => {
+					const a = document.activeElement as HTMLElement | null;
+					return a?.getAttribute('aria-label') || a?.id || a?.textContent?.trim() || '';
+				})
+			);
+		}
+		expect(names.slice(1)).toEqual(['plname', 'Go-tos', 'Warm-ups', 'With Priya', 'Big nights', 'Create playlist']);
+		await page.keyboard.press('Escape');
+		await expect(page.locator(SHEET)).toHaveCount(0);
+		await expect(page).toHaveURL(/\/playlists$/);
+		await expect(page.getByRole('button', { name: 'New playlist' })).toBeFocused();
+		// Back closes it too, on the same URL, and Forward doesn't bring a made list's sheet back.
+		await page.getByRole('button', { name: 'New playlist' }).click();
+		await expect(page.locator(SHEET)).toBeVisible();
+		await page.goBack();
+		await expect(page.locator(SHEET)).toHaveCount(0);
+		await expect(page).toHaveURL(/\/playlists$/);
+	});
+
+	test('G-14-AT-08: Rename Road trip to Road trip 2: the toast, the page’s heading, and My playlists', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Di');
+		const made = (await page.request
+			.post('/api/me/playlists', { data: { name: 'Road trip' } })
+			.then((r) => r.json())) as { data: { id: string } };
+		await page.goto(`/playlists/${made.data.id}`);
+		await page.getByRole('button', { name: 'Rename' }).click();
+		await expect(page.getByRole('heading', { level: 2, name: 'Rename playlist' })).toBeVisible();
+		const field = page.getByRole('textbox', { name: 'Name' });
+		await expect(field).toHaveValue('Road trip');
+		await expect(page.getByRole('button', { name: 'Warm-ups' })).toHaveCount(0);
+		await field.fill('Road trip 2');
+		await page.getByRole('button', { name: 'Save name' }).click();
+		await expect(page.locator(TOAST)).toContainText('Renamed to Road trip 2');
+		await expect(page.locator(SHEET)).toHaveCount(0);
+		await expect(page).toHaveURL(new RegExp(`/playlists/${made.data.id}$`));
+		await expect(page.getByRole('heading', { level: 1, name: 'Road trip 2' })).toBeVisible();
+		await page.getByRole('button', { name: 'Back' }).first().click();
+		await expect(page.getByRole('link', { name: 'Road trip 2, 0 songs' })).toBeVisible();
+	});
+
+	test('G-14 §5: offline, Create waits with its reason', async ({ world }) => {
+		const page = await world.openPhone('Ed');
+		await openNew(page);
+		await page.context().setOffline(true);
+		const create = page.getByRole('button', { name: 'Create playlist' });
+		await expect(create).toBeDisabled({ timeout: 6_000 });
+		const reason = await create.getAttribute('aria-describedby');
+		await expect(page.locator(`[id="${reason}"]`)).toHaveText("Changes wait until you're back.");
+		await page.context().setOffline(false);
+		await expect(create).toBeEnabled({ timeout: 15_000 });
+	});
+
+	// The PR's frames: PLAYLIST_SHOTS=<dir> writes them; any other run skips this.
+	test('frames: new, the error plate and rename, at 390 and 320', async ({ world }) => {
+		const dir = process.env.PLAYLIST_SHOTS;
+		test.skip(!dir, 'PLAYLIST_SHOTS not set');
+		const page = await world.openPhone('Sam');
+		await page.setViewportSize({ width: 390, height: 844 });
+		await openNew(page);
+		await page.evaluate(() => document.fonts.load('700 30px "Encore Sign"').then(() => undefined));
+		await page.waitForTimeout(400);
+		await page.screenshot({ path: `${dir}/new-390.png` });
+		await page.getByRole('button', { name: 'Create playlist' }).click();
+		await page.waitForTimeout(300);
+		await page.screenshot({ path: `${dir}/error-390.png` });
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.waitForTimeout(300);
+		await page.screenshot({ path: `${dir}/new-320.png` });
+		await page.setViewportSize({ width: 390, height: 844 });
+		const made = (await page.request
+			.post('/api/me/playlists', { data: { name: 'Road trip' } })
+			.then((r) => r.json())) as { data: { id: string } };
+		await page.goto(`/playlists/${made.data.id}`);
+		await page.getByRole('button', { name: 'Rename' }).click();
+		await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Road trip');
+		await page.waitForTimeout(400);
+		await page.screenshot({ path: `${dir}/rename-390.png` });
+	});
+});
