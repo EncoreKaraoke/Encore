@@ -293,8 +293,11 @@ export async function startMdns(opts: {
 	machineName?: string;
 	/** A test's stand-in for the socket. */
 	socket?: (o: SocketOptions) => MulticastDns;
+	/** A test's clock for the error backoff. */
+	now?: () => number;
 }): Promise<{ stop: () => Promise<void>; recheck: () => Promise<void> } | null> {
 	if (!mdnsConfig(opts.env).enabled) return null;
+	const now = opts.now ?? Date.now;
 	const ifaces = opts.interfaces ?? networkInterfaces;
 	const read = (): Link | null => mdnsLinks(opts.hostname, opts.primary(), ifaces())[0] ?? null;
 	const first = read();
@@ -363,10 +366,13 @@ export async function startMdns(opts: {
 		void stop();
 	};
 	// A socket error (`ENETDOWN`, a failed group join) closes the socket and joins again after 1 s, doubling per repeat
-	// up to RECHECK_MS; a check that finds the socket healthy resets it.
+	// up to RECHECK_MS; a check that finds the socket healthy a whole RECHECK_MS after the last error resets it, so a
+	// regular check between repeating errors does not.
 	let errors = 0;
+	let lastError = -Infinity;
 	const broken = (s: MulticastDns) => (e: Error) => {
 		if (socket !== s) return;
+		lastError = now();
 		const wait = Math.min(WAIT_MS * 2 ** errors++, RECHECK_MS);
 		console.warn(`[mdns] socket error (${e.message}): joining again in ${wait / 1000} s`);
 		void leave().then(() => setTimeout(() => void recheck(), wait).unref?.());
@@ -417,8 +423,9 @@ export async function startMdns(opts: {
 			guard((q: MdnsPacket, from: RemoteInfo) => {
 				const here = links();
 				if (socket !== me || !linkOf(from.address, here)) return;
-				// Renumbered on the same interface: never answer with the old address while the check catches up.
-				if (read()?.v4 !== link?.v4) return void recheck();
+				// Renumbered on the same interface (address, netmask or IPv6): never answer with the old link while the check
+				// catches up.
+				if (!sameLink(read(), link)) return void recheck();
 				if (phase === 'probing') {
 					if (tiebreak(q, claim, here) === -1) lost = true;
 					return;
@@ -483,7 +490,10 @@ export async function startMdns(opts: {
 		(checking ??= (async () => {
 			const next = read();
 			if (stopped) return;
-			if (socket && sameLink(next, link)) return void (errors = 0);
+			if (socket && sameLink(next, link)) {
+				if (now() - lastError >= RECHECK_MS) errors = 0;
+				return;
+			}
 			const had = link;
 			const goodbye = await leave();
 			if (!next) {
