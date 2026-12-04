@@ -253,7 +253,7 @@ class Config:
             core_url=core_url,
             worker_token=clean_token(src.get("ENCORE_WORKER_TOKEN", "")) or None,
             worker_token_file=optional("ENCORE_WORKER_TOKEN_FILE"),
-            worker_id=optional("ENCORE_WORKER_ID") or _default_worker_id(dbos_db),
+            worker_id=_checked_worker_id(optional("ENCORE_WORKER_ID")) or _default_worker_id(dbos_db),
             version=text("ENCORE_WORKER_VERSION", "0.1.0"),
             concurrency=concurrency or 1,
             auto_concurrency=not concurrency,
@@ -290,6 +290,21 @@ class Config:
             align_experiments=_experiments(src, "ENCORE_ALIGN_EXPERIMENTS"),
             align_model=optional("ENCORE_ALIGN_MODEL"),
         )
+
+
+WORKER_ID_MAX = 64  # core's WORKER_ID_MAX (DL-BLD-35), counted as core counts: UTF-16 units
+
+
+def _checked_worker_id(worker_id: str | None) -> str | None:
+    """Core refuses an id over 64 UTF-16 units or with a control character: say so at startup, not as a
+    refused frame."""
+    if worker_id is None:
+        return None
+    if len(worker_id.encode("utf-16-le")) // 2 > WORKER_ID_MAX:
+        raise ConfigError(f"ENCORE_WORKER_ID is longer than {WORKER_ID_MAX} characters; core would refuse it")
+    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in worker_id):
+        raise ConfigError("ENCORE_WORKER_ID contains a control character; core would refuse it")
+    return worker_id
 
 
 def _default_worker_id(dbos_db: str) -> str:
