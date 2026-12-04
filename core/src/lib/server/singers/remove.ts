@@ -12,7 +12,7 @@ import { neighboursOf, undoIndex } from '../realtime/line-undo';
 import { storedOrder } from '../../contract/queue/rotation';
 import { isWaiting } from '../../contract';
 import { roomGate } from '../rooms/room-gate';
-import { roomMembership } from './join';
+import { assertNameFree, NameTakenError, roomMembership } from './join';
 import { doLeave, removableOnLeave } from './leave';
 
 export const RESTORE_USE = 'person-restore';
@@ -21,6 +21,8 @@ const UNDO_GRACE_MS = 2_000;
 
 /** What a restore puts back, kept on the server for the token's life: the token itself carries ids only. */
 interface Removed {
+	roomId: string;
+	displayName: string;
 	session: string | null;
 	turns: { entry: QueueEntry; before: { prevId: string | null; nextId: string | null } }[];
 	until: number;
@@ -91,25 +93,45 @@ export function removePerson(
 	app.roomChanged?.({ key: 'notice.person', by, name: target.displayName, at: new Date(app.now()).toISOString() });
 
 	const ttl = REMOVE_UNDO_MS + UNDO_GRACE_MS;
-	removedOf(app).set(targetId, { session, turns, until: app.now() + ttl });
+	removedOf(app).set(targetId, { roomId, displayName: target.displayName, session, turns, until: app.now() + ttl });
 	return { undo: app.signer.sign(RESTORE_USE, { singerId: targetId, by: actor.singerId }, ttl) };
 }
 
-/** Undo of a removal inside its window: whoever removed them, or anyone the `people` control lets in. Their session
- *  comes back, so the same phone is in again, and each turn goes back beside its old neighbour. `expired` covers a
- *  forged, spent or late token. shortcut: a host cleared by the removal stays cleared, and a skipped song stays skipped. */
+/** Why a restore is refused: `expired` a forged, spent or late token; `not_found` an asker outside the removed person's
+ *  room; `forbidden` the `people` control; `duplicate` their name, held again by someone who joined in the window. */
+export type RestoreRefusal = 'expired' | 'not_found' | 'forbidden' | 'duplicate';
+
+/** Undo of a removal inside its window, from inside their room: whoever removed them, or anyone the `people` control
+ *  lets in. Their session comes back, so the same phone is in again, and each turn goes back beside its old neighbour.
+ *  A refused restore leaves the token for another try in the window. shortcut: a host cleared by the removal stays
+ *  cleared, and a skipped song stays skipped. */
 export function restorePerson(
 	app: EncoreApp,
 	actor: Actor,
 	token: unknown,
 	targetId: string
-): 'restored' | 'expired' | 'forbidden' {
+): 'restored' | RestoreRefusal {
 	const removed = removedOf(app);
-	let refused: 'expired' | 'forbidden' = 'expired';
+	// The asker's room as `peopleActor` reads it: their own, or the active room for a host session alone.
+	const askerRoom = actor.singerId ? app.singers.byId(actor.singerId)?.roomId : app.activeRoomId;
+	let refused: RestoreRefusal = 'expired';
 	const data = app.signer.take<{ singerId: string; by: string }>(token, RESTORE_USE, (d) => {
-		if (d.singerId !== targetId || !removed.has(d.singerId)) return false;
+		const r = d.singerId === targetId ? removed.get(d.singerId) : undefined;
+		if (!r) return false;
+		if (askerRoom !== r.roomId) {
+			refused = 'not_found';
+			return false;
+		}
 		if (!(actor.singerId && d.by === actor.singerId) && !roomGate(app, actor.singerId, 'people').ok) {
 			refused = 'forbidden';
+			return false;
+		}
+		// The name was free at once (D-24): one rejoined under it, so putting this person back would make two of them.
+		try {
+			assertNameFree(app, r.roomId, r.displayName, d.singerId);
+		} catch (e) {
+			if (!(e instanceof NameTakenError)) throw e;
+			refused = 'duplicate';
 			return false;
 		}
 		return true;

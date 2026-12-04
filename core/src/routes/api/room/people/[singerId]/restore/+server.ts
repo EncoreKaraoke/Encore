@@ -18,6 +18,8 @@ export const POST: RequestHandler = async ({ cookies, params, request }) => {
 	const result = restorePerson(app, asker.actor, undo, params.singerId ?? '');
 	if (result === 'restored') return apiOk({});
 	if (result === 'expired') return apiFail(410, 'undo_expired');
+	if (result === 'not_found') return apiFail(404, 'not_found');
+	if (result === 'duplicate') return apiFail(409, 'duplicate');
 	const gate = roomGate(app, joinedSingerId(cookies), 'people');
 	return gate.ok ? apiFail(403, 'locked') : roomGateRefusal(gate);
 };

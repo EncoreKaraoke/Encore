@@ -202,6 +202,39 @@ test('removing the singer on stage skips the song first, under the skip rules', 
 	expect(app.state.playback.currentEntryId).toBe('m1');
 });
 
+test('restore only from inside the removed person’s room: anyone else is not_found, and the token stays good', () => {
+	const { app, join, queue, line, room } = harness();
+	const maya = join('Maya');
+	const theo = join('Theo', false);
+	queue('t1', theo.id);
+	const r = removePerson(app, room, { singerId: maya.id }, theo.id) as { undo: string };
+	const other = app.rooms.create(T0);
+	const far = app.singers.create('Far', 2, T0, other.id);
+	expect(restorePerson(app, { singerId: far.id }, r.undo, theo.id)).toBe('not_found');
+	expect(restorePerson(app, { singerId: 'nobody' }, r.undo, theo.id)).toBe('not_found');
+	expect(line()).toEqual([]);
+	expect(restorePerson(app, { singerId: maya.id }, r.undo, theo.id)).toBe('restored');
+	expect(line()).toEqual(['t1']);
+});
+
+test('restore is refused as a duplicate while someone who joined in the window holds the name; never two Theos', () => {
+	const { app, join, queue, line, room } = harness();
+	const maya = join('Maya');
+	const theo = join('Theo', false);
+	queue('t1', theo.id);
+	const r = removePerson(app, room, { singerId: maya.id }, theo.id) as { undo: string };
+	// The name was free at once: Theo's phone joins again as "theo" inside the 10 s.
+	const again = join('theo');
+	expect(restorePerson(app, { singerId: maya.id }, r.undo, theo.id)).toBe('duplicate');
+	expect(app.singers.bySessionToken(theo.sessionToken)).toBeNull();
+	expect(line()).toEqual([]);
+	expect(listPeople(app, room, { singerId: maya.id }).here.filter((p) => /theo/i.test(p.displayName))).toHaveLength(1);
+	// Not spent: once the name is free again, inside the window, the same Undo still lands.
+	removePerson(app, room, { singerId: maya.id }, again.id);
+	expect(restorePerson(app, { singerId: maya.id }, r.undo, theo.id)).toBe('restored');
+	expect(line()).toEqual(['t1']);
+});
+
 test('someone in another room is unknown here', () => {
 	const { app, join, room } = harness();
 	const maya = join('Maya');
