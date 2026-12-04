@@ -71,9 +71,13 @@ for (const frame of Object.keys(FRAMES) as FrameName[])
 			}
 
 test('QA-08: the project tests every part due at GATE-2, read from the gallery page', async ({ page }) => {
-	await openFrame(page, { frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: null });
-	const ids = await page.locator('[data-section]').evaluateAll((els) => els.map((e) => e.id));
-	for (const d of DUE) expect(ids).toContain(d.id);
+	// A TV-only section shows only in the TV frame (DL-BLD-08), so the parts are counted over the frames together.
+	const ids = new Set<string>();
+	for (const frame of Object.keys(FRAMES) as FrameName[]) {
+		await openFrame(page, { frame, text: 100, phase: 'peak', reduceMotion: false, section: null });
+		for (const id of await page.locator('[data-section]').evaluateAll((els) => els.map((e) => e.id))) ids.add(id);
+	}
+	for (const d of DUE) expect([...ids]).toContain(d.id);
 });
 
 test('QA-09: an injected button with no name fails axe', async ({ page }) => {
