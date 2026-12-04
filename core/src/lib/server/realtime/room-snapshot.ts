@@ -28,6 +28,7 @@ import type {
 	BeatData,
 	Check,
 	Cheers,
+	EndedState,
 	MeView,
 	MyPerformanceTonight,
 	Now,
@@ -83,6 +84,8 @@ export interface RoomFacts {
 	recap?: RecapTotals;
 	/** This singer's own songs tonight, from the same pass as `recap`; absent is none. */
 	tonight?: (singerId: string) => MyPerformanceTonight[];
+	/** End the night's open Undo window (D-23, `nights/night-end.ts`); absent or null is a night still going. */
+	ended?: EndedState | null;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -136,6 +139,7 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		// shortcut: Start the party is D-39 (ENC-API-139); a room plays as soon as it has a song today.
 		started: true,
 		phasePending: facts.phase?.pending ?? null,
+		ended: facts.ended ?? null,
 		endAfter: null
 	};
 }

@@ -396,7 +396,8 @@ CREATE TABLE `rooms` (
 	`featured_crate_id` text,
 	`featured_by` text,
 	`featured_at` integer,
-	`started_at` integer
+	`started_at` integer,
+	`ended_at` integer
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `rooms_code_idx` ON `rooms` (`code`);--> statement-breakpoint

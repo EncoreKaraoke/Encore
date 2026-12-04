@@ -878,7 +878,8 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   settings writes, the model profile and its quality ceiling included (D-15, D-31), and `GET /api/metrics`, since
   guests get no metrics (D-16). HOST-ONLY (403): the `/metrics/[mediaId]` and `/admin` pages; the song page offers the
   lyrics re-pick to the host alone. ROOM CONTROLS (D-02, [The room host](#the-room-host)): every field of
-  `PUT /api/room/settings` (`settings`), `/api/room/screens/{id}…` (`screens`), `POST /api/room/night/show` (`night`) and
+  `PUT /api/room/settings` (`settings`), `/api/room/screens/{id}…` (`screens`), `POST /api/room/night/show` and
+  `POST|DELETE /api/room/night/end` (`night`) and
   `POST /api/room/people/{id}/remove` and `…/restore` (`people`) are any joined singer's, `401 not_joined` without a session in
   the active room and `403 locked` when the room's host locked that control; an admin session alone is not joined.
   `POST|DELETE /api/room/host` and `PUT /api/room/host/locks` are the room host's own. Everything that mutates a caller's own record or queues work is
@@ -1062,7 +1063,7 @@ room (API-07).
 - **Where each control is asked.** `playback`: play, pause, restart and seek on someone else's song. `skip`: a skip
   or removing the song playing, on someone else's song. `line`: removing, moving or swapping someone else's turn.
   `people`: removing someone, and undoing a removal someone else asked for. `screens`: every Screens page action and
-  a tap on a `/tv`. `settings`: every field of `PUT /api/room/settings`. `night`: Show the night. A singer's
+  a tap on a `/tv`. `settings`: every field of `PUT /api/room/settings`. `night`: Show the night, End the night and its Undo. A singer's
   own song and turn ask nothing: key and guide stay the singer's alone, and "Who can skip: The singer" still keeps a
   skip with the singer whoever is host.
 - **Another phone of the host's own kept person is not the host** (DL-OWN-05): hosting is a singer, not a person, so
@@ -1240,7 +1241,8 @@ never by the code (D-19, `src/lib/server/rooms/code.ts`).
 
 - **When it rotates.** On the admin's `POST /api/admin/rooms/<roomId>/code` (A-14, admin only, no Undo), and after
   12 h with nobody in the room (OD-15): the membership sweep pushes `rooms.code_expires_at` on while anyone is here
-  and rotates the code once it passes. End the night (D-23) calls the same `rotateRoomCode` after its Undo.
+  and rotates the code once it passes. End the night (D-23) calls the same `rotateRoomCode` once its Undo
+  window closes ([End the night](#end-the-night)).
 - **The old code.** It is kept as `rooms.previous_code`. A join or a room preview with it answers `410 code_expired`
   with no `detail`, so the new code never leaks; any other unknown code is still a 404. The TV may show it struck
   until `previous_code_until`, 10 minutes after the rotation.
@@ -1597,6 +1599,29 @@ Proposal 29, PR 4. "Show the night" plays the room's night on the TV (`src/lib/s
   really was the night's first or last.
 - **No rankings.** The recap has room totals, the first and last song, and who sang in the order they first
   sang. There is no per-singer or per-song count, and no "most" of anything.
+
+### End the night
+
+D-23 (H-09 End the night, S-07 Party's over; `src/lib/server/nights/night-end.ts`).
+
+- **The route.** `POST /api/room/night/end` → `ApiOk<{ undoUntil }>`, a minute after the end; `DELETE` is its
+  Undo, `ApiOk<{}>`. Both are the `night` room control (`401 not_joined`, `403 locked`). A second end while one is
+  open is `409 stale` with `detail.reason: ended`. An Undo after the window, or with nothing to undo, is
+  `410 undo_expired`.
+- **The end.** It writes `rooms.ended_at` and the room hears `room.ended { at, undoUntil, by }` at once (`by` is the
+  ender's PersonRef); `RoomView.ended` carries the same while the window is open, and `room.patch { ended: null }`
+  clears it. A song on stage with under 30 s left finishes; any other is paused where it is. Nothing new starts
+  while the window is open (`HubDeps.stageHeld`): a song that finishes leaves the stage idle. The TV shows the
+  finale and the phone's room routes go to `/ended`.
+- **Undo.** Inside the minute the line and the code are as they were: a paused song plays on, and an idle stage
+  starts its next turn.
+- **The close.** A timer one minute on, and a check on every end, Undo, join and room-page load (so a restart
+  mid-window still closes it; at boot a window still open gets its timer again): every waiting turn is removed,
+  the song on stage ends as skipped, the night is closed (`nights.ended_at`; a turn that starts after the end
+  begins a new night) and the code rotates ([Join codes](#join-codes)), so the old code answers `410 code_expired`.
+  The recap reads tonight's turns, so it still shows.
+- shortcut: who ended it is kept in memory until D-39's `ended_by_*` columns, so a restart mid-window names nobody;
+  the night's close is in memory too, so a restart after it lets a turn within 6 hours rejoin the closed night.
 
 ### History shelves
 

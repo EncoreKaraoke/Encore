@@ -40,7 +40,9 @@ export const rooms = sqliteTable(
 		featuredBy: text('featured_by'),
 		featuredAt: integer('featured_at'),
 		// D-13/D-39: when Start the party was pressed; null = not started. Written by D-39 (ENC-API-139).
-		startedAt: integer('started_at')
+		startedAt: integer('started_at'),
+		// D-23 End the night: when it was ended, set only while its 1-minute Undo is open; the close clears it.
+		endedAt: integer('ended_at')
 	},
 	(t) => ({ codeIdx: uniqueIndex('rooms_code_idx').on(t.code) })
 );

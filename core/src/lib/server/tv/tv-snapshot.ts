@@ -90,7 +90,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		here: here.length,
 		started: r.started,
 		boxReady: facts.scene?.boxReady ?? true,
-		ended: facts.scene?.ended ?? false,
+		// D-23: the finale plays through End the night's Undo window.
+		ended: facts.scene?.ended ?? !!r.ended,
 		audioBlocked: facts.scene?.audioBlocked ?? false,
 		testing: facts.scene?.testing ?? false,
 		stage: now ? { introEndsAt: facts.scene?.introEndsAt ?? null, songReady: songOnStage?.state === 'ready' } : null,

@@ -100,6 +100,8 @@ export interface HubDeps {
 	/** Is a TV connected to this room? The hold's fallback starts a song only where one can play it. Absent reads as
 	 *  yes, the only safe default for a caller that cannot know: it never leaves a room paused for good. */
 	tvConnected?: () => boolean;
+	/** The night is ending (D-23, inside End the night's Undo): no song starts. Absent reads as no. */
+	stageHeld?: () => boolean;
 	/** A room notice for every phone and the TV (D-04 `notice.line`): someone moved, removed or played next another's turn. */
 	notice?: (n: RoomNotice) => void;
 	/** A notice for one person's phones only: the inviter hearing their duet ask ended (D-07). */

@@ -42,7 +42,12 @@ export function diffSnapshots(prev: RoomSnapshot, next: RoomSnapshot): Delta[] {
 	if (!same(prev.recap, next.recap)) d.push({ type: 'recap', recap: next.recap });
 
 	const room = changed(prev.room, next.room);
-	if (room) d.push({ type: 'room.patch', patch: room });
+	// The night ending is its own delta, sent at once (D-23); only its clearing (an Undo, the close) is a patch.
+	if (room?.ended) {
+		d.push({ type: 'room.ended', ...room.ended });
+		delete room.ended;
+	}
+	if (room && Object.keys(room).length) d.push({ type: 'room.patch', patch: room });
 	const me = changed(prev.me, next.me);
 	if (me) d.push({ type: 'me.patch', patch: me });
 	return d;

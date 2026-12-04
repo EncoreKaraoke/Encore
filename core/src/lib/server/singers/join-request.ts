@@ -15,6 +15,7 @@ import { meViewOf } from '../realtime/room-snapshot';
 import { inviteViews } from '../rooms/handover';
 import { hostNow } from '../rooms/room-gate';
 import type { Room } from '../rooms/repository';
+import { settleNightEnd } from '../nights/night-end';
 import { SESSION_COOKIE, type StoredSinger } from './repository';
 import {
 	CodeExpiredError,
@@ -41,6 +42,8 @@ export interface JoinRefusal {
 
 /** The room a code names, or the refusal: `404 not_found`, or `410 code_expired` for a rotated-away code (D-19). */
 function roomOf(app: EncoreApp, code: string): Room | JoinRefusal {
+	// An End the night whose Undo ran out expires its code now, even if its timer never fired (D-23).
+	settleNightEnd(app);
 	const room = app.rooms.byCode(code);
 	if (room) return room;
 	if (app.rooms.byPreviousCode(code)) return { status: 410, code: 'code_expired' };

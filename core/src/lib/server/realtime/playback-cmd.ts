@@ -98,6 +98,8 @@ export function createPlayback(signer: Signer, now: () => number) {
 		undo(token: UndoToken, opId: string, deps: HubDeps): { ok: true } | { ok: false; code: ErrorCode } {
 			const actor = deps.actorSingerId;
 			if (!actor) return { ok: false, code: 'not_joined' };
+			// The night is ending (D-23): a skip's Undo would put a song back on stage, so it reads as gone.
+			if (deps.stageHeld?.()) return { ok: false, code: 'undo_expired' };
 			const last = lastSkip;
 			let refused: ErrorCode = 'undo_expired';
 			const data = signer.take<{ turnId: string; by: string }>(token.id, SKIP_UNDO_USE, (d) => {

@@ -329,6 +329,15 @@ export class RoomRepository {
 			.where(eq(rooms.id, id))
 			.run();
 	}
+
+	/** D-23: when the night was ended, while its Undo is open; null otherwise. */
+	endedAt(id: string): number | null {
+		return this.#db.select({ at: rooms.endedAt }).from(rooms).where(eq(rooms.id, id)).all()[0]?.at ?? null;
+	}
+
+	setEndedAt(id: string, at: number | null): void {
+		this.#db.update(rooms).set({ endedAt: at }).where(eq(rooms.id, id)).run();
+	}
 }
 
 export interface StoredPhase {

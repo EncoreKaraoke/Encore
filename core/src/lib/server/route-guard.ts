@@ -4,6 +4,7 @@
 import { redirect, type Cookies } from '@sveltejs/kit';
 import { getApp } from './app';
 import { joinedSingerId } from './host-gate';
+import { endedView, settleNightEnd } from './nights/night-end';
 import { requirePreviewUi } from './preview-ui';
 
 export interface RouteFacts {
@@ -48,11 +49,12 @@ export function guardLoad({ cookies, url }: { cookies: Pick<Cookies, 'get'>; url
 export function routeFacts(cookies: Pick<Cookies, 'get'>): RouteFacts {
 	const app = getApp();
 	const me = joinedSingerId(cookies);
+	settleNightEnd(app);
 	return {
 		joined: !!me,
 		hasTurn:
 			!!me && app.state.entries.some((e) => e.singerId === me && (e.status === 'queued' || e.status === 'playing')),
-		// shortcut: the night's end is D-39 (ENC-API-139); until then a night never ends.
-		ended: false
+		// Inside End the night's Undo (D-23); after the close the room goes on with a new code.
+		ended: endedView(app) !== null
 	};
 }

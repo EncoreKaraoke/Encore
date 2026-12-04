@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "aa9546ea-698e-4c46-86fd-adae74aef8c7",
+  "id": "f7aa0ea9-bf2c-48e5-b6f1-6565eb1eee8d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -2594,6 +2594,13 @@
         },
         "started_at": {
           "name": "started_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ended_at": {
+          "name": "ended_at",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

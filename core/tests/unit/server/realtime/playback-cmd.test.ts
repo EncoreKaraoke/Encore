@@ -107,6 +107,15 @@ describe('acceptance (#1916)', () => {
 		expect(r.stage()).toBe('ana');
 	});
 
+	test('while the night is ending (D-23), a skip’s Undo is undo_expired and puts nothing back on stage', () => {
+		const r = room();
+		const skipped = r.run('ana', { op: 'play.skip', turnId: 'maya' });
+		if (!skipped.ok || !skipped.undo) throw new Error('no undo');
+		const ending: HubDeps = { ...r.as('ana'), stageHeld: () => true };
+		expect(r.playback.undo(skipped.undo, 'u1', ending)).toEqual({ ok: false, code: 'undo_expired' });
+		expect(r.stage()).toBe('theo');
+	});
+
 	test('the Undo dies with its window, and only its maker or a skipper may use it', () => {
 		const r = room();
 		const skipped = r.run('ana', { op: 'play.skip', turnId: 'maya' });

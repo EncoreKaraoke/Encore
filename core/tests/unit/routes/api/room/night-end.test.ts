@@ -1,0 +1,316 @@
+// ENC-API-066 (D-23): POST /api/room/night/end -> ApiOk<{ undoUntil }> and DELETE, its Undo within 1 min. The `night`
+// room control (D-02). After the window the night closes, the code expires (D-19) and the line clears; a song on
+// stage with under 30 s left finishes, any other stops.
+import { test, expect, afterEach } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join as joinPath } from 'node:path';
+import { at, joinBody } from '$test';
+import { migratedDb } from '$lib/server/db/test-db';
+import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
+import { PeopleRepository } from '$lib/server/people/repository';
+import { PresenceTracker } from '$lib/server/realtime/presence';
+import { SettingsRepository } from '$lib/server/state/settings-repository';
+import { HostKey } from '$lib/server/host-key';
+import { RoomRepository } from '$lib/server/rooms/repository';
+import { AuthoritativeState } from '$lib/server/state/store';
+import { PlayLog } from '$lib/server/media/play-log';
+import { NightLog } from '$lib/server/nights/repository';
+import { serverHub } from '$lib/server/app';
+import { handlePlayerCommand, handleTelemetry } from '$lib/server/realtime/player';
+import { diffSnapshots } from '$lib/server/realtime/room-diff';
+import { END_UNDO_MS, endNight, endedView, resumeNightEnd, settleNightEnd } from '$lib/server/nights/night-end';
+import { DELETE as undo, POST as end } from '$routes/api/room/night/end/+server';
+import { POST as joinRoom } from '$routes/api/join/+server';
+import { EMPTY_SONG_PROFILE, type ApiError, type ApiOk, type Media, type QueueEntry } from '$lib/contract';
+import type { RoomSnapshot, Slot } from '$lib/contract/state';
+
+const APP_KEY = Symbol.for('encore.app');
+const ORIGIN = 'http://192.168.1.20:3000';
+const T0 = 1_700_000_000_000;
+const iso = (ms: number) => new Date(ms).toISOString();
+
+afterEach(() => {
+	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+});
+
+const media = (id: string, durationSec: number): Media => ({
+	id,
+	source: 'youtube',
+	sourceRef: 'x',
+	title: id,
+	durationSec,
+	stemStatus: 'ready',
+	lyricsStatus: 'ready',
+	instrumentalRef: `derived/stems/${id}-instrumental.flac`,
+	songProfile: EMPTY_SONG_PROFILE
+});
+
+function installApp(db = migratedDb()) {
+	const rooms = new RoomRepository(db);
+	const room = rooms.ensureActive(T0);
+	const clock = { now: T0 };
+	let changes = 0;
+	const app = {
+		db,
+		rooms,
+		activeRoomId: room.id,
+		singers: new SingerRepository(db),
+		people: new PeopleRepository(db),
+		presence: new PresenceTracker(),
+		settings: new SettingsRepository(db),
+		hostKey: new HostKey(db, 'correct-horse-battery-staple-admin'),
+		state: new AuthoritativeState(),
+		playLog: new PlayLog(db),
+		nights: new NightLog(db),
+		plays: { onNowPlaying: () => {} },
+		mediaById: new Map([
+			['m1', media('m1', 200)],
+			['m2', media('m2', 200)]
+		]),
+		publish: () => {},
+		roomChanged: () => void changes++,
+		now: () => clock.now
+	};
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
+	return { app, room, clock, changes: () => changes };
+}
+type App = ReturnType<typeof installApp>['app'];
+
+function jar(token?: string) {
+	const values = new Map<string, string>(token ? [[SESSION_COOKIE, token]] : []);
+	return {
+		get: (name: string) => values.get(name),
+		set: (name: string, value: string) => void values.set(name, value),
+		delete: (name: string) => void values.delete(name)
+	};
+}
+function event(cookies: ReturnType<typeof jar>, method: string, path = '/api/room/night/end', body?: unknown) {
+	const url = new URL(path, ORIGIN);
+	const request = new Request(url, {
+		method,
+		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
+		body: body === undefined ? undefined : JSON.stringify(body)
+	});
+	return { request, url, params: {}, route: { id: null }, getClientAddress: () => '192.168.1.50', cookies } as never;
+}
+function joined(app: App, name: string, slot: Slot = 1) {
+	const s = app.singers.create(name, slot, T0, app.activeRoomId);
+	return { id: s.id, cookies: jar(s.sessionToken) };
+}
+const hub = (app: App) => serverHub(app as never);
+
+/** Maya on stage at `positionSec` of a 200 s song, Theo waiting. */
+function onStage(app: App, positionSec: number) {
+	const maya = joined(app, 'Maya', 1);
+	const theo = joined(app, 'Theo', 2);
+	app.state.hydrate(
+		[maya, theo].map((s, i): QueueEntry => ({
+			id: `e-${i}`,
+			mediaId: `m${i + 1}`,
+			singerId: s.id,
+			status: 'queued',
+			rotationSeq: i,
+			addedAt: i + 1
+		})),
+		null
+	);
+	handlePlayerCommand({ cmd: 'play' }, hub(app));
+	app.state.setPosition(positionSec);
+	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: true });
+	return { maya, theo };
+}
+const waiting = (app: App) => app.state.entries.filter((e) => e.status === 'queued').map((e) => e.id);
+async function ok<T>(res: Response): Promise<T> {
+	expect(res.status).toBe(200);
+	return ((await res.json()) as ApiOk<T>).data;
+}
+
+test('POST ends the night: ApiOk { undoUntil } a minute on, rooms.ended_at set, the room told once', async () => {
+	const { app, room, changes } = installApp();
+	const ana = joined(app, 'Ana');
+	const data = await ok<{ undoUntil: string }>(await end(event(ana.cookies, 'POST')));
+	expect(data).toEqual({ undoUntil: iso(T0 + END_UNDO_MS) });
+	expect(app.rooms.endedAt(room.id)).toBe(T0);
+	expect(endedView(app as never)).toEqual({ at: iso(T0), undoUntil: iso(T0 + END_UNDO_MS), by: { singerId: ana.id } });
+	expect(changes()).toBe(1);
+});
+
+test('a second POST while the Undo is open is 409 stale and moves nothing', async () => {
+	const { app, room, clock } = installApp();
+	const ana = joined(app, 'Ana');
+	await ok(await end(event(ana.cookies, 'POST')));
+	clock.now += 10_000;
+	const res = await end(event(joined(app, 'Theo', 2).cookies, 'POST'));
+	expect(res.status).toBe(409);
+	expect(await res.json()).toMatchObject({ ok: false, code: 'stale', detail: { reason: 'ended' } });
+	expect(app.rooms.endedAt(room.id)).toBe(T0);
+	expect(endedView(app as never)?.by).toEqual({ singerId: ana.id });
+});
+
+test('refused with the night locked (403 locked naming the host) and when not joined (401); the host may', async () => {
+	const { app, room } = installApp();
+	const host = joined(app, 'Hana');
+	app.rooms.takeHost(room.id, host.id, T0);
+	app.rooms.setHostLocks(room.id, ['night']);
+	const guest = joined(app, 'Gus', 2);
+	for (const method of ['POST', 'DELETE']) {
+		const res = await (method === 'POST' ? end : undo)(event(guest.cookies, method));
+		expect(res.status).toBe(403);
+		expect((await res.json()) as ApiError).toMatchObject({ ok: false, code: 'locked', detail: { host: host.id } });
+		expect((await (method === 'POST' ? end : undo)(event(jar(), method))).status).toBe(401);
+	}
+	expect(app.rooms.endedAt(room.id)).toBeNull();
+	await ok(await end(event(host.cookies, 'POST')));
+	await ok(await undo(event(host.cookies, 'DELETE')));
+});
+
+test('Undo within 1 min restores the line and the code: the same code still joins', async () => {
+	const { app, room, clock } = installApp();
+	onStage(app, 80);
+	const ana = joined(app, 'Ana', 3);
+	await ok(await end(event(ana.cookies, 'POST')));
+	// Two minutes left: the song stops where it was, and Theo waits.
+	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: false });
+
+	clock.now += END_UNDO_MS - 1;
+	expect(await ok(await undo(event(ana.cookies, 'DELETE')))).toEqual({});
+	expect(app.rooms.endedAt(room.id)).toBeNull();
+	expect(endedView(app as never)).toBeNull();
+	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: true });
+	expect(waiting(app)).toEqual(['e-1']);
+	expect(app.rooms.byId(room.id)!.code).toBe(room.code);
+	expect((await joinRoom(event(jar(), 'POST', '/api/join', joinBody(room.code, { name: 'Jo', slot: 4 })))).status).toBe(
+		200
+	);
+
+	// Nothing closes later: the undone end's timer finds nothing to do.
+	clock.now += 5 * END_UNDO_MS;
+	settleNightEnd(app as never);
+	expect(app.rooms.byId(room.id)!.code).toBe(room.code);
+	expect(waiting(app)).toEqual(['e-1']);
+});
+
+test('after the window, joining with the old code returns code_expired; the line is cleared and the night closed', async () => {
+	const { app, room, clock } = installApp();
+	const { maya } = onStage(app, 80);
+	// A song sung earlier tonight, so the night has a row to close.
+	app.nights.record(
+		{
+			roomId: room.id,
+			singerId: maya.id,
+			personId: null,
+			mediaId: 'm2',
+			entryId: 'earlier',
+			startedAt: T0 - 600_000,
+			endedAt: T0 - 400_000,
+			end: 'finished',
+			keyShift: 0,
+			guideLevel: null
+		},
+		{ keyChanges: 0, cheerers: new Map() }
+	);
+	const night = app.nights.currentNight(room.id, T0)!;
+	const timers: { ms: number; run: () => void }[] = [];
+	const ended = endNight(app as never, { singerId: maya.id }, (ms, run) => void timers.push({ ms, run }));
+	expect(ended).toEqual({ ok: true, undoUntil: iso(T0 + END_UNDO_MS) });
+	expect(timers.map((t) => t.ms)).toEqual([END_UNDO_MS + 1]);
+
+	clock.now = T0 + END_UNDO_MS + 1;
+	timers[0]!.run();
+	expect(app.rooms.endedAt(room.id)).toBeNull();
+	expect(app.rooms.byId(room.id)!.code).not.toBe(room.code);
+	const res = await joinRoom(event(jar(), 'POST', '/api/join', joinBody(room.code, { name: 'Jo', slot: 4 })));
+	expect(res.status).toBe(410);
+	expect(((await res.json()) as ApiError).code).toBe('code_expired');
+	// Every waiting turn removed, the stopped song done, and a turn from now on starts the next night.
+	expect(app.state.entries.filter((e) => e.status !== 'done')).toEqual([]);
+	expect(app.state.playback.currentEntryId).toBeNull();
+	expect(app.nights.currentNight(room.id, clock.now)).toBeNull();
+	expect(app.nights.nightOf(room.id, clock.now)).not.toBe(night);
+
+	// An Undo after the window is 410 undo_expired.
+	const late = await undo(event(joined(app, 'Ana', 3).cookies, 'DELETE'));
+	expect(late.status).toBe(410);
+	expect(((await late.json()) as ApiError).code).toBe('undo_expired');
+});
+
+test('DELETE after the window is 410 undo_expired even with no timer fired: the read closes the night', async () => {
+	const { app, room, clock } = installApp();
+	onStage(app, 80);
+	const ana = joined(app, 'Ana', 3);
+	endNight(app as never, { singerId: ana.id }, () => {});
+	clock.now = T0 + END_UNDO_MS;
+	expect(endedView(app as never)).toBeNull();
+	const res = await undo(event(ana.cookies, 'DELETE'));
+	expect(res.status).toBe(410);
+	expect((await res.json()) as ApiError).toMatchObject({ ok: false, code: 'undo_expired' });
+	expect(app.rooms.byId(room.id)!.code).not.toBe(room.code);
+	expect(waiting(app)).toEqual([]);
+});
+
+test('the < 30 s rule: a song with 20 s left finishes and nothing starts after it; an Undo starts the next', async () => {
+	const { app } = installApp();
+	const { maya } = onStage(app, 180);
+	endNight(app as never, { singerId: maya.id }, () => {});
+	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: true });
+	handleTelemetry({ entryId: 'e-0', positionSec: 200, ended: true }, hub(app));
+	expect(app.state.playback).toMatchObject({ currentEntryId: null, isPlaying: false });
+	expect(waiting(app)).toEqual(['e-1']);
+	// Play on an idle stage starts nothing either.
+	handlePlayerCommand({ cmd: 'play' }, hub(app));
+	expect(app.state.playback.currentEntryId).toBeNull();
+
+	await ok(await undo(event(maya.cookies, 'DELETE')));
+	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-1', isPlaying: true });
+});
+
+test('the < 30 s rule: a song with 2 min left stops at once', () => {
+	const { app } = installApp();
+	const { maya } = onStage(app, 80);
+	endNight(app as never, { singerId: maya.id }, () => {});
+	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: false, positionSec: 80 });
+	// An old phone's play or restart starts nothing while the night is ending: sent as the song's own singer, whom the
+	// transport would otherwise obey, so only the guard stops it.
+	handlePlayerCommand({ cmd: 'play' }, serverHub(app as never, maya.id));
+	handlePlayerCommand({ cmd: 'restart', entryId: 'e-0' }, serverHub(app as never, maya.id));
+	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: false, positionSec: 80 });
+});
+
+test('a song held after a failure stays held while the night is ending: the TV’s resume starts nothing', () => {
+	const { app } = installApp();
+	const { maya } = onStage(app, 10);
+	// Maya's song fails: Theo's is next, held under the TV's Skipped notice until the TV says resume.
+	handleTelemetry({ entryId: 'e-0', positionSec: 10, failed: true }, hub(app));
+	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-1', isPlaying: false });
+	endNight(app as never, { singerId: maya.id }, () => {});
+	handleTelemetry({ entryId: 'e-1', positionSec: 0, resume: true }, hub(app));
+	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-1', isPlaying: false });
+});
+
+test('a restart mid-window keeps the end: its timer is armed for what is left, and it closes then', () => {
+	const { app, room, clock } = installApp();
+	const ana = joined(app, 'Ana');
+	endNight(app as never, { singerId: ana.id }, () => {});
+	clock.now = T0 + 20_000;
+	// A new process over the same database: only the row remembers the end.
+	const { app: after } = installApp(app.db);
+	(after as { now: () => number }).now = () => clock.now;
+	const timers: { ms: number; run: () => void }[] = [];
+	resumeNightEnd(after as never, (ms, run) => void timers.push({ ms, run }));
+	expect(endedView(after as never)?.undoUntil).toBe(iso(T0 + END_UNDO_MS));
+	expect(timers.map((t) => t.ms)).toEqual([END_UNDO_MS - 20_000 + 1]);
+	clock.now = T0 + END_UNDO_MS + 1;
+	timers[0]!.run();
+	expect(after.rooms.endedAt(room.id)).toBeNull();
+	expect(after.rooms.byId(room.id)!.code).not.toBe(room.code);
+});
+
+test('room.ended goes out at once with at, undoUntil and by; its clearing is room.patch { ended: null }', () => {
+	const snapshot = JSON.parse(readFileSync(joinPath(at('tests/fixtures/party'), 'duet.json'), 'utf8'))
+		.snapshot as RoomSnapshot;
+	const prev: RoomSnapshot = { ...snapshot, room: { ...snapshot.room, ended: null } };
+	const ended = { at: iso(T0), undoUntil: iso(T0 + END_UNDO_MS), by: { singerId: 's-ana' } };
+	const next: RoomSnapshot = { ...prev, room: { ...prev.room, ended } };
+	expect(diffSnapshots(prev, next)).toEqual([{ type: 'room.ended', ...ended }]);
+	expect(diffSnapshots(next, prev)).toEqual([{ type: 'room.patch', patch: { ended: null } }]);
+});
