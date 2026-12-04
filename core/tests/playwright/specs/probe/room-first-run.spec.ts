@@ -95,7 +95,8 @@ test.describe('previewed, guests can come in', () => {
 		await sam.goBack();
 		await expect(sam).toHaveURL(/\/room$/);
 		await expect(sam.locator(`${CHECKS}`)).toBeVisible();
-		await expect(sam.locator(NEXT)).toHaveCount(0);
+		await expect(sam.locator(`${NEXT}[data-step]`)).toHaveCount(0);
+		await expect(sam.getByRole('button', { name: /Start the party/ })).toHaveCount(0);
 		await sam.goForward();
 		await expect(sam).toHaveURL(/\/discover$/);
 	});
@@ -110,7 +111,10 @@ test.describe('previewed, guests can come in', () => {
 			.getByRole('button', { name: /Start the party/ })
 			.first()
 			.click();
-		await expect(sam.locator(NEXT)).toHaveCount(0);
+		// H-04: the party-on next step takes the place of H-03's, with no Start.
+		await expect(sam.locator(`${NEXT}[data-step]`)).toHaveCount(0);
+		await expect(sam.locator(NEXT)).toBeVisible();
+		await expect(sam.getByRole('button', { name: /Start the party/ })).toHaveCount(0);
 		await expect(sam).toHaveURL(/\/room$/);
 	});
 

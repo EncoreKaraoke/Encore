@@ -1,8 +1,9 @@
-// ENC-ROOM-303 (H-03 §3, §7; H-04 §4, §6; D-13, D-14, D-39): Ready for tonight's view of each check, which next step
-// shows before the party starts, and what each row action sends.
+// ENC-ROOM-303, ENC-ROOM-304 (H-03 §3, §7; H-04 §3, §4, §6; D-13, D-14, D-39): Ready for tonight's view of each
+// check, which next step shows before the party starts, who may skip a check, and what Start and each fix send.
 import { expect, test } from 'bun:test';
 import type { Check } from '$lib/contract';
 import type { ApiResult } from '$lib/party/api';
+import { t } from '$lib/copy';
 import {
 	CHECK_ORDER,
 	canHideForRoom,
@@ -13,9 +14,10 @@ import {
 	toView,
 	type CheckContext
 } from '$lib/client/room/checks';
-import { askAdmin, fixRequest, hideForRoom, runFix, startParty } from '$lib/client/room/check-actions';
+import { fixRequest, startParty } from '$lib/client/room/check-actions';
 
 const AT = '2026-12-05T21:40:00';
+const p = t.room.check;
 const check = (id: Check['id'], over: Partial<Check> = {}): Check => ({
 	id,
 	name: id,
@@ -56,18 +58,26 @@ test('H-04 §4 toView: asked (by name, or the box’s admin), hidden here, skipp
 		ctx({ boxAdmin: 'Ruth' })
 	);
 	expect(anon.line).toBe("make line Asked the box's admin at 21:40.");
-	expect(anon.details).toBe("This is the box's job, so Ruth, the box's admin fixes it.");
+	expect(anon.details).toBe("This is the box's job, so Ruth, the box's admin, fixes it.");
 	const mine = toView(check('test', { state: 'not-ready' }), ctx({ hiddenMine: () => true }));
 	expect(mine).toMatchObject({ hiddenFor: 'me', line: 'Hidden on your phone. test line' });
 	const skipped = toView(
 		check('test', { state: 'not-ready', hiddenForRoom: { by: { singerId: 'sam' }, at: AT } }),
-		ctx()
+		ctx({ hiddenMine: () => true })
 	);
+	// Skipped for the room wins over this phone's own hide.
 	expect(skipped).toMatchObject({ hiddenFor: 'room', line: 'Skipped for tonight. test line' });
 	expect(toView(check('sound'), ctx({ offline: true })).line).toBe('sound line Last checked 21:40.');
-	const down = toView(check('tv'), ctx({ tvDown: true }));
-	expect(down.state).toBe('not-ready');
-	expect(down.line).toBe('The TV lost its connection. The line still works; reload the TV from Screens.');
+	const down = toView(check('tv', { fix: { label: 'Pair', action: 'tv.pair' } }), ctx({ tvDown: true }));
+	expect(down).toMatchObject({ state: 'not-ready', line: p.tv.down });
+	expect(down.fix).toBeUndefined();
+});
+
+test('H-04 §4: a box check’s one fix is Ask its admin, by name when known', () => {
+	const make = check('make', { state: 'not-ready', fix: { label: 'Fix', action: 'test.play' } });
+	expect(toView(make, ctx({ boxAdmin: 'Ruth' })).fix).toEqual({ label: 'Ask Ruth', action: 'admin.ask' });
+	expect(toView(make, ctx()).fix).toEqual({ label: "Ask the box's admin", action: 'admin.ask' });
+	expect(toView(check('make'), ctx()).details).toBeUndefined();
 });
 
 test('H-03 §3: a hard blocker shows only the reason; soft problems offer Start anyway; none is Start the party', () => {
@@ -88,12 +98,13 @@ test('H-03 §3: a hard blocker shows only the reason; soft problems offer Start 
 
 test('H-04 §4: Skip for tonight is never a hard check; a box check takes the host or an admin; others anyone', () => {
 	const guest = { isHost: false, isAdmin: false };
-	expect(canHideForRoom({ id: 'join', box: true }, { isHost: true, isAdmin: true })).toBe(false);
-	expect(canHideForRoom({ id: 'tv', box: false }, guest)).toBe(false);
-	expect(canHideForRoom({ id: 'make', box: true }, guest)).toBe(false);
-	expect(canHideForRoom({ id: 'make', box: true }, { isHost: true, isAdmin: false })).toBe(true);
-	expect(canHideForRoom({ id: 'make', box: true }, { isHost: false, isAdmin: true })).toBe(true);
-	expect(canHideForRoom({ id: 'test', box: false }, guest)).toBe(true);
+	expect(canHideForRoom('tv', { isHost: true, isAdmin: true })).toBe(false);
+	expect(canHideForRoom('join', { isHost: true, isAdmin: false })).toBe(false);
+	expect(canHideForRoom('make', guest)).toBe(false);
+	expect(canHideForRoom('make', { isHost: true, isAdmin: false })).toBe(true);
+	expect(canHideForRoom('space', { isHost: false, isAdmin: true })).toBe(true);
+	expect(canHideForRoom('test', guest)).toBe(true);
+	expect(canHideForRoom('sound', null)).toBe(true);
 });
 
 function fake<T>(reply: ApiResult<T>) {
@@ -106,29 +117,15 @@ function fake<T>(reply: ApiResult<T>) {
 }
 const ok = { ok: true as const, data: {} };
 
-test('H-04 §6: each fix is its request; Skip, its Undo and Ask go to the check', async () => {
+test('H-04 §6: each fix is its request; Open Screens is a link, not a request', () => {
 	expect(fixRequest('tv', 'tv.pair')).toEqual({ path: '/api/room/checks/tv/recheck' });
 	expect(fixRequest('test', 'test.play')).toEqual({ path: '/api/room/checks/test/recheck' });
 	expect(fixRequest('sound', 'sound.test')).toEqual({ path: '/api/room/checks/sound/test' });
 	expect(fixRequest('sound', 'sound.heard')).toEqual({ path: '/api/room/checks/sound/heard', body: { heard: true } });
 	expect(fixRequest('tv', 'screens.fix')).toBeNull();
-	const post = fake(ok);
-	expect(await runFix('sound', 'sound.heard', post.send)).toBe(true);
-	expect(post.seen).toEqual([['/api/room/checks/sound/heard', { heard: true }]]);
-	const put = fake(ok);
-	expect(await hideForRoom('make', true, put.send)).toBe(true);
-	expect(await hideForRoom('make', false, put.send)).toBe(true);
-	expect(put.seen).toEqual([
-		['/api/room/checks/make/hidden', { hidden: true }],
-		['/api/room/checks/make/hidden', { hidden: false }]
-	]);
-	const ask = fake(ok);
-	expect(await askAdmin('make', ask.send)).toBe(true);
-	expect(ask.seen).toEqual([['/api/room/checks/make/ask', {}]]);
-	expect(await askAdmin('make', fake({ ok: false, code: 'forbidden', retryable: false }).send)).toBe(false);
 });
 
-test('D-39: Start the party; someone else starting first (409 stale) counts as started', async () => {
+test('D-39: Start the party; someone else starting first (409 stale) counts as started; 410 is /ended', async () => {
 	const post = fake(ok);
 	expect(await startParty(post.send)).toBe('started');
 	expect(post.seen).toEqual([['/api/room/start', {}]]);

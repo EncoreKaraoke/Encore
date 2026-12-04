@@ -1,5 +1,5 @@
-// Ready for tonight's writes (H-04 §6, 03 D-13, D-14, D-39): each check's fix, Skip for tonight and its Undo, Ask
-// the box's admin, and Start the party. Each answers true when the server took it. Nothing is queued offline.
+// Ready for tonight's requests (H-04 §6, 03 D-13, D-39): which request each check's fix sends, and Start the party.
+// Nothing is queued offline.
 import { api, type ApiResult } from '$lib/party/api';
 import type { Check } from '$lib/contract';
 
@@ -12,19 +12,6 @@ export function fixRequest(id: Check['id'], action: string): { path: string; bod
 	if (action === 'sound.heard') return { path: `${at('sound')}/heard`, body: { heard: true } };
 	if (action === 'tv.pair' || action === 'test.play') return { path: `${at(id)}/recheck` };
 	return null;
-}
-
-export async function runFix(id: Check['id'], action: string, post: Send = api.post): Promise<boolean> {
-	const r = fixRequest(id, action);
-	return !!r && (await post(r.path, r.body ?? {})).ok;
-}
-
-export async function hideForRoom(id: Check['id'], hidden: boolean, put: Send = api.put): Promise<boolean> {
-	return (await put(`${at(id)}/hidden`, { hidden })).ok;
-}
-
-export async function askAdmin(id: Check['id'], post: Send = api.post): Promise<boolean> {
-	return (await post(`${at(id)}/ask`, {})).ok;
 }
 
 /** D-39: a second press (`409 stale`, someone started it first) counts as started; `410 room_ended` is S-07's `/ended`

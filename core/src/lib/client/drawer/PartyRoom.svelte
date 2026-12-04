@@ -11,6 +11,7 @@
 	import { endNight as endNightOp } from '$lib/client/room/end-night';
 	import { closeRoomSheet, leaveDrawer, openRoomSheet, roomSheetTo } from '$lib/client/shell/history.svelte';
 	import { toFixOf } from '$lib/client/nowbar/from-party';
+	import { device } from '$lib/client/device.svelte';
 	import { hostStateOf } from './controls';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import RoomRow from './RoomRow.svelte';
@@ -22,7 +23,7 @@
 	const host = $derived(party.room?.host ?? null);
 	const hostName = $derived((host && party.people.get(host.by.singerId)?.firstName) || t.singer.host);
 	const who = $derived(hostStateOf(host, meId, () => hostName));
-	const warnCount = $derived(toFixOf(party.room));
+	const warnCount = $derived(toFixOf(party.room, device.hiddenOn(party.room?.nightId)));
 	const locks = $derived(host ? host.locks.length : 0);
 	const endLock = $derived.by(() => {
 		if (party.me?.capabilities.night !== 'locked' || !host) return null;
