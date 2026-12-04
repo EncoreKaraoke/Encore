@@ -806,6 +806,7 @@ export const en = {
 	shame: {
 		builtin: { headline: 'Good times never seemed so... no.', gag: 'BA BA BAA' },
 		body: (song: string) => `${song} is on the do-not-sing list.`,
+		thatSong: 'That song',
 		pick: 'Pick something else',
 		fine: 'Fine...',
 		custom: { fallback: 'Are you sure about this?' }

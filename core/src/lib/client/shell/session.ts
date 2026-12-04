@@ -52,7 +52,7 @@ export function connectParty(holdOffline = false): PartyClient {
 			inverse: (message, run, o) => toast.undo(message, { kind: 'local', run }, o),
 			// D-49: the popup, never a toast. The title comes with the Add, a replayed one included; else the store's copy.
 			banned: (shame, songId, title) =>
-				void shamePopup.show({ shame, title: title ?? party.songs.get(songId)?.title ?? '' })
+				void shamePopup.show({ shame, title: title || party.songs.get(songId)?.title || '' })
 		}
 	});
 	setUndoSender(

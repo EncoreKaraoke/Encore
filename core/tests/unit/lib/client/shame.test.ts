@@ -57,6 +57,12 @@ test('built in: its own headline, never the pool, never a fetch', async () => {
 	expect(fetches()).toBe(0);
 });
 
+test('no title known: the sentence names "That song", never a blank', async () => {
+	const { p } = popup(['X']);
+	await p.show({ shame: 'builtin', title: '' });
+	expect(p.open?.title).toBe(en.shame.thatSong);
+});
+
 test('G-06-AT-17: custom: a pool line, fetched once a session, a different one each time, the last kept', async () => {
 	const { p, storage, fetches } = popup(['One', 'Two'], () => 0);
 	await p.show({ shame: 'custom', title: 'Wonderwall' });

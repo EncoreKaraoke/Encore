@@ -67,7 +67,8 @@ export class ShamePopup {
 	async show(ask: ShameAsk): Promise<void> {
 		const returnTo = this.#deps.focused();
 		const headline = ask.shame === 'builtin' ? t.shame.builtin.headline : await this.#customHeadline();
-		this.open = { ...ask, headline, returnTo };
+		// A song in no store and passed no title still reads as a sentence.
+		this.open = { ...ask, title: ask.title || t.shame.thatSong, headline, returnTo };
 	}
 
 	/** Pick something else (`pick`), or Fine..., Esc or the scrim. Focus moves once the dialog, and its focus trap, are
