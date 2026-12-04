@@ -41,8 +41,6 @@
 		progressStyle: TvProgressStyle;
 		positionSec: number;
 		durationSec: number;
-		/** A takeover card is up (`layerShown`): the progress line hides, and fades back in as it leaves. */
-		underCard: boolean;
 		/** The card's words are painted at all, its exit fade included: the lower third hides. */
 		cardPainted: boolean;
 		/** The next turn, when it is not the one on stage. */
@@ -63,7 +61,6 @@
 		progressStyle,
 		positionSec,
 		durationSec,
-		underCard,
 		cardPainted,
 		next,
 		oncardsize,
@@ -79,7 +76,7 @@
 	// The pill's fill and its certified ink, from the singer's palette stop.
 	const stop = $derived(nearestPaletteStop(color ?? SINGER_COLORS[0]));
 	// The progress is the pill's underline (redesign step 8): the default `edge` line, drawn inside the safe area.
-	const underline = $derived(progressStyle === 'edge' || progressStyle === 'card');
+	const underline = $derived(progressStyle === 'edge');
 
 	// MEASURED, not predicted: this card grows with its content, so a static sum UNDER-counts and covers the sung line.
 	// The phone's dock is the same finding on the other surface — see the `--dock-h` note in src/routes/(phone)/+layout.svelte,
@@ -122,7 +119,7 @@
 	{@render progress()}
 {/if}
 {#snippet progress()}
-	<TvProgress style={progressStyle} elapsedSec={positionSec} durationSec={durationSec} underCard={underCard} />
+	<TvProgress style={progressStyle} elapsedSec={positionSec} durationSec={durationSec} />
 {/snippet}
 <!-- PERMANENT, because the song-intro card is gone in seconds and someone waiting their turn needs it. Words, not an
 	"UP NEXT" eyebrow. -->

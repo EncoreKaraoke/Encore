@@ -226,7 +226,7 @@ test("the second person marks the singer's own two values, on both surfaces that
 	expect(codeEntry).toMatch(/label = 'Room code'/);
 });
 
-test('the field-label census is 33: 4 possessive, 29 bare, on exactly the two surfaces that edit them', () => {
+test('the field-label census is 29: 4 possessive, 25 bare, on exactly the two surfaces that edit them', () => {
 	// Every label the app renders through either carrier, counted where it is WRITTEN.
 	const census = [
 		...fieldLabelTexts(settings), // every label the three scope routes spell inline
@@ -241,8 +241,9 @@ test('the field-label census is 33: 4 possessive, 29 bare, on exactly the two su
 	// THE TOTAL, re-derived on this tree and unmoved by either the phone rebuild or the settings split: 14 spelled
 	// inline across the three scope routes, 14 more through `SelectField`, GuidingTrack's rail label, and the four
 	// written below. Splitting one route into three moved labels between FILES and added none, which is why the
-	// figure is the same 33 it was before — and why this census reads the three as one surface.
-	expect(census).toHaveLength(33);
+	// figure is the same 33 it was before — and why this census reads the three as one surface. 29 since D-44: Behind
+	// the lyrics keeps only its three choice buttons, and its four field labels went with their columns (33 - 4).
+	expect(census).toHaveLength(29);
 
 	const possessive = census.filter((text) => /^Your\b/.test(text));
 	/* A CLOSED SET rather than a tally: this is 2 values × 2 surfaces, and it says no OTHER label may be possessive,
@@ -258,5 +259,5 @@ test('the field-label census is 33: 4 possessive, 29 bare, on exactly the two su
 	expect(possessive).toEqual(['Your name', 'Your name', 'Your color', 'Your color']);
 	// And the bare remainder, which is also the non-vacuity check: the census has to have found the bare labels too,
 	// or the filter above proves nothing.
-	expect(census.length - possessive.length).toBe(29);
+	expect(census.length - possessive.length).toBe(25);
 });

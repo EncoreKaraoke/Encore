@@ -37,7 +37,8 @@ function apply(prev: TvSnapshot, d: TvDelta[]): TvSnapshot {
 			Object.assign(s, rest);
 			if (featuredCrate === null) delete s.featuredCrate;
 			else if (featuredCrate) s.featuredCrate = featuredCrate;
-		} else {
+		} else if (x.type === 'room.patch') (s.room as TvSnapshot['room']).settings = x.patch.settings;
+		else {
 			const { type, ...rest } = x;
 			Object.assign(s, rest);
 			void type;
@@ -68,6 +69,14 @@ describe('diffTv (D-21)', () => {
 			scene: prev.scene === 'lobby' ? 'attract' : 'lobby'
 		};
 		expect(diffTv(prev, next).map((x) => x.type)).toEqual(['tv.patch', 'tv.scene']);
+	});
+
+	test('a TV look change reaches the TV as room.patch { settings } alone (D-44)', () => {
+		const prev = tv('jo');
+		const settings = { ...prev.room.settings, tvBehind: 'viz' as const };
+		const next: TvSnapshot = { ...prev, room: { ...prev.room, settings } };
+		expect(diffTv(prev, next)).toEqual([{ type: 'room.patch', patch: { settings } }]);
+		expect(apply(prev, diffTv(prev, next))).toEqual(next);
 	});
 
 	test('the playhead alone moves no tv.now', () => {

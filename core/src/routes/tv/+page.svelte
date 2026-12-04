@@ -15,6 +15,7 @@
 	import TvAudioNotice from '$lib/tv/TvAudioNotice.svelte';
 	import { effectiveGuideLevel, hueOfColor, resolveLyricsPresentation, loudnessNormalizationGain } from '$lib/contract';
 	import { stageBackgroundCss } from '$lib/tv/background';
+	import { legacyBackdrop } from '$lib/ws/legacy-tv';
 	import VisualizerStage from '$lib/tv/VisualizerStage.svelte';
 	import TvLobby from '$lib/tv/TvLobby.svelte';
 	import type TvTonightComponent from '$lib/tv/TvTonight.svelte';
@@ -92,14 +93,15 @@
 	// to play while the element does not, and the reel must freeze in exactly those cases.
 	let masterAdvancing = $state(false);
 	const tvProgressStyle = $derived(settings.room.tvProgressStyle);
-	const tvBackgroundStyle = $derived(settings.room.tvBackgroundStyle);
-	const tvBackgroundColor = $derived(settings.room.tvBackgroundColor);
+	const backdrop = $derived(legacyBackdrop(settings.room.tvBehind)); // shim: legacy-adapter
+	const tvBackgroundStyle = $derived(backdrop.style);
+	const tvBackgroundColor = $derived(backdrop.color);
 	// The room's 0..1 stage dimmer — a LIGHTNESS control on the resolved colour, not a layer over video.
-	const tvBackgroundDim = $derived(settings.room.tvBackgroundDim);
+	const tvBackgroundDim = $derived(backdrop.dim);
 	// The visualizers build their palette by hue ARITHMETIC, so they need an ANGLE while the stored value is a
 	// hex. `hueOfColor` is scale-free, so a dark stage colour keeps its hue instead of snapping to a wheel stop.
 	const tvBackgroundHue = $derived(hueOfColor(tvBackgroundColor));
-	const tvVisualizer = $derived(settings.room.tvVisualizer);
+	const tvVisualizer = $derived(backdrop.visualizer);
 	const guideLevel = $derived(effectiveGuideLevel({ guideLevel: room.guideOverride }, settings.room.guideLevelDefault));
 	// ATTENUATE-ONLY: never above 1, so the feature off / below the floor / unmeasured all resolve to unity.
 	function resolveMasterLevel(m: PlaybackSnapshot | null): number {
@@ -635,7 +637,6 @@
 			progressStyle={tvProgressStyle}
 			positionSec={stage.positionSec}
 			durationSec={stage.durationSec}
-			underCard={layerShown}
 			cardPainted={cardPainted}
 			next={upNext && upNext.id !== current?.id
 				? {

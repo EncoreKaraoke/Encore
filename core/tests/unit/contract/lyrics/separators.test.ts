@@ -36,6 +36,7 @@ import {
 	DEFAULT_LYRICS_HIGHLIGHT,
 	DEFAULT_LYRICS_LEAD_MS,
 	MAX_LYRICS_LEAD_MS,
+	MIN_LYRICS_LEAD_MS,
 	LYRICS_FONTS,
 	LYRICS_CASES,
 	DEFAULT_LYRICS_FONT,
@@ -379,8 +380,8 @@ describe('resolveProcessSeparator', () => {
 });
 
 describe('tv progress styles', () => {
-	it('offers Off as the last choice, so the opt-out is not mistaken for a treatment', () => {
-		expect(TV_PROGRESS_STYLES.map((s) => s.id)).toEqual(['card', 'corner', 'edge', 'off']);
+	it('is the line or nothing (D-44), Off last', () => {
+		expect(TV_PROGRESS_STYLES.map((s) => s.id)).toEqual(['edge', 'off']);
 		expect(TV_PROGRESS_STYLES.every((s) => s.label && s.note)).toBe(true);
 	});
 
@@ -473,8 +474,9 @@ describe('normalizeRoomSettings — lyrics presentation', () => {
 		expect(normalizeRoomSettings({ lyricsBall: 'disco' as never }, room).lyricsHighlight).toBe('line');
 	});
 
-	it('clamps the lead rather than rejecting it, and refuses a negative lead', () => {
-		expect(normalizeRoomSettings({ lyricsLeadMs: -200 }).lyricsLeadMs).toBe(0);
+	it('clamps the lead rather than rejecting it, down to D-44 nudge +1 s', () => {
+		expect(normalizeRoomSettings({ lyricsLeadMs: -200 }).lyricsLeadMs).toBe(-200);
+		expect(normalizeRoomSettings({ lyricsLeadMs: -5000 }).lyricsLeadMs).toBe(MIN_LYRICS_LEAD_MS);
 		expect(normalizeRoomSettings({ lyricsLeadMs: 99_999 }).lyricsLeadMs).toBe(MAX_LYRICS_LEAD_MS);
 		expect(normalizeRoomSettings({ lyricsLeadMs: 450 }).lyricsLeadMs).toBe(450);
 		expect(normalizeRoomSettings({ lyricsLeadMs: 450.6 }).lyricsLeadMs).toBe(451);
@@ -682,8 +684,8 @@ describe('lyrics text registries', () => {
 	});
 
 	it('the defaults reproduce the reel that shipped before these settings existed', () => {
-		// The app's own font, unmodified case, and the 2 + current + 2 rows the viewport's 9.5em was built for. Regressing
-		// any of these silently changes every existing room.
+		// The app's own font, unmodified case, and 2 + current + 2 rows: the old /tv keeps its look until ENC-TVC-090
+		// flips the font and lines to D-44's.
 		expect(DEFAULT_LYRICS_SCALE_PCT).toBe(100);
 		expect(DEFAULT_LYRICS_FONT).toBe('system');
 		expect(DEFAULT_LYRICS_CASE).toBe('natural');
@@ -709,10 +711,9 @@ describe('lyrics text registries', () => {
 	});
 
 	it('the neutral point and the widened band', () => {
-		// Neutral stays 100, so the DB default and every stored value keep their integer meaning with no migration; the
-		// floor IS the neutral point, because nothing honest renders below 0.8x.
+		// Neutral stays 100, so every stored value keeps its integer meaning; the floor is D-44's `big`, 80.
 		expect(DEFAULT_LYRICS_SCALE_PCT).toBe(100);
-		expect(MIN_LYRICS_SCALE_PCT).toBe(100);
+		expect(MIN_LYRICS_SCALE_PCT).toBe(80);
 		expect(MAX_LYRICS_SCALE_PCT).toBe(300);
 	});
 });
@@ -770,10 +771,6 @@ describe('tv background styles', () => {
 		expect(TV_BACKGROUND_STYLES.every((s) => s.label && s.note)).toBe(true);
 	});
 
-	it('defaults to off, so an existing box looks identical after the migration', () => {
-		expect(DEFAULT_ROOM_SETTINGS.tvBackgroundStyle).toBe('off');
-	});
-
 	it('guards the type at the boundary', () => {
 		expect(isTvBackgroundStyle('singer')).toBe(true);
 		expect(isTvBackgroundStyle('SINGER')).toBe(false);
@@ -783,72 +780,25 @@ describe('tv background styles', () => {
 		expect(isTvBackgroundStyle(undefined)).toBe(false);
 	});
 
-	it('keeps the room current choice when a write is junk, rather than resetting to the default', () => {
-		expect(normalizeRoomSettings({ tvBackgroundStyle: 'gradient' }).tvBackgroundStyle).toBe('gradient');
-		const room = { ...DEFAULT_ROOM_SETTINGS, tvBackgroundStyle: 'singer' as const };
-		expect(normalizeRoomSettings({ tvBackgroundStyle: 'nope' as never }, room).tvBackgroundStyle).toBe('singer');
-	});
-
-	it('rejecting one field never discards an unrelated choice the room already made', () => {
-		const room = { ...DEFAULT_ROOM_SETTINGS, tvBackgroundStyle: 'solid' as const, tvBackgroundColor: '#123456' };
-		const out = normalizeRoomSettings({ tvBackgroundStyle: 'garbage' as never }, room);
-		expect(out.tvBackgroundStyle).toBe('solid');
-		expect(out.tvBackgroundColor).toBe('#123456');
-	});
-
-	// A stored colour is either parseable or not, so the rule is normalise-or-keep: no wrapping or snapping, which is
-	// what a stored hue ANGLE needed.
-	it('normalises the stage colour to canonical hex rather than storing what was sent', () => {
-		expect(normalizeRoomSettings({ tvBackgroundColor: '#ABC' }).tvBackgroundColor).toBe('#aabbcc');
-		expect(normalizeRoomSettings({ tvBackgroundColor: '#AABBCC' }).tvBackgroundColor).toBe('#aabbcc');
-		expect(normalizeRoomSettings({ tvBackgroundColor: '#001d31' }).tvBackgroundColor).toBe('#001d31');
-	});
-
-	it('accepts a colour the retired hue pin could never have produced', () => {
-		// Brightness is deliberately unbounded here: the lyric reel carries its own stroke.
-		expect(normalizeRoomSettings({ tvBackgroundColor: '#ffffff' }).tvBackgroundColor).toBe('#ffffff');
-		expect(normalizeRoomSettings({ tvBackgroundColor: '#ff0000' }).tvBackgroundColor).toBe('#ff0000');
-	});
-
-	it('falls back on a stage colour that is not a parseable hex', () => {
-		const room = { ...DEFAULT_ROOM_SETTINGS, tvBackgroundColor: '#002215' };
-		for (const junk of ['rebeccapurple', 'rgb(1,2,3)', '#7c5cff30', '#12345', '', 240, NaN, null, undefined, {}]) {
-			expect(normalizeRoomSettings({ tvBackgroundColor: junk as never }, room).tvBackgroundColor).toBe('#002215');
-		}
-	});
-
 	it('the default stage colour is what the old hue-240 default rendered as', () => {
-		// An existing box that never opened Settings must look byte-identical.
-		expect(DEFAULT_ROOM_SETTINGS.tvBackgroundColor).toBe(DEFAULT_STAGE_COLOR);
 		expect(DEFAULT_STAGE_COLOR).toBe(stageHueToHex(240));
 	});
+});
 
-	it('every normalized stage colour is one shape the CSS layer can assume', () => {
-		for (const raw of ['#abc', '#AABBCC', '#12345', '#ffffff', 'junk', '']) {
-			const c = normalizeRoomSettings({ tvBackgroundColor: raw as never }).tvBackgroundColor;
-			expect(c).toMatch(/^#[0-9a-f]{6}$/);
-		}
+// D-44: the room's background is one of three, with the late-night dim beside it.
+describe('tv behind', () => {
+	it('defaults to the beat, dimmed at late night', () => {
+		expect(DEFAULT_ROOM_SETTINGS.tvBehind).toBe('beat');
+		expect(DEFAULT_ROOM_SETTINGS.tvDimLate).toBe(true);
 	});
 
-	// The stage dimmer: a 0..1 fraction, normalised beside the colour it dims.
-	it('the default stage dim is 0 — no dim, today TV exactly', () => {
-		expect(DEFAULT_ROOM_SETTINGS.tvBackgroundDim).toBe(0);
-	});
-
-	it('normalises the stage dim: clamps to 0..1, rounds to a hundredth', () => {
-		expect(normalizeRoomSettings({ tvBackgroundDim: 0 }).tvBackgroundDim).toBe(0);
-		expect(normalizeRoomSettings({ tvBackgroundDim: 1 }).tvBackgroundDim).toBe(1);
-		expect(normalizeRoomSettings({ tvBackgroundDim: 0.5 }).tvBackgroundDim).toBe(0.5);
-		expect(normalizeRoomSettings({ tvBackgroundDim: 0.126 }).tvBackgroundDim).toBe(0.13);
-		expect(normalizeRoomSettings({ tvBackgroundDim: -1 }).tvBackgroundDim).toBe(0);
-		expect(normalizeRoomSettings({ tvBackgroundDim: 5 }).tvBackgroundDim).toBe(1);
-	});
-
-	it('keeps the room current dim on a junk write, like every other field', () => {
-		const room = { ...DEFAULT_ROOM_SETTINGS, tvBackgroundDim: 0.35 };
-		for (const junk of ['0.5', NaN, Infinity, null, undefined, {}]) {
-			expect(normalizeRoomSettings({ tvBackgroundDim: junk as never }, room).tvBackgroundDim).toBe(0.35);
-		}
+	it('keeps the room current choice when a write is junk', () => {
+		expect(normalizeRoomSettings({ tvBehind: 'viz' }).tvBehind).toBe('viz');
+		const room = { ...DEFAULT_ROOM_SETTINGS, tvBehind: 'one' as const, songIntroMs: 7000 };
+		const out = normalizeRoomSettings({ tvBehind: 'song' as never, tvDimLate: 'yes' as never }, room);
+		expect(out.tvBehind).toBe('one');
+		expect(out.tvDimLate).toBe(true);
+		expect(out.songIntroMs).toBe(7000);
 	});
 });
 
@@ -866,12 +816,6 @@ describe('tv visualizers', () => {
 		expect(TV_BACKGROUND_STYLES.some((s) => /visuali[sz]er/i.test(s.label))).toBe(false);
 	});
 
-	it("defaults to Glow, Song colours' own shape", () => {
-		expect(DEFAULT_ROOM_SETTINGS.tvVisualizer).toBe('glow');
-		// The default background stays off, so adding this changes nothing on an existing box.
-		expect(DEFAULT_ROOM_SETTINGS.tvBackgroundStyle).toBe('off');
-	});
-
 	it('guards the type at the boundary', () => {
 		expect(isTvVisualizer('plasma')).toBe(true);
 		expect(isTvVisualizer('PLASMA')).toBe(false);
@@ -879,38 +823,6 @@ describe('tv visualizers', () => {
 		expect(isTvVisualizer(null)).toBe(false);
 		expect(isTvVisualizer(7)).toBe(false);
 		expect(isTvVisualizer(undefined)).toBe(false);
-	});
-
-	it('keeps the room current visualizer when a write is junk', () => {
-		expect(normalizeRoomSettings({ tvVisualizer: 'moire' }).tvVisualizer).toBe('moire');
-		const room = { ...DEFAULT_ROOM_SETTINGS, tvVisualizer: 'starfield' as const };
-		expect(normalizeRoomSettings({ tvVisualizer: 'nope' as never }, room).tvVisualizer).toBe('starfield');
-	});
-
-	it('the variant is remembered while another background is selected', () => {
-		// Switching away and back must not forget the choice, like tvBackgroundColor off `solid`.
-		const room = {
-			...DEFAULT_ROOM_SETTINGS,
-			tvBackgroundStyle: 'song' as const,
-			tvVisualizer: 'lissajous' as const
-		};
-		const away = normalizeRoomSettings({ tvBackgroundStyle: 'off' }, room);
-		expect(away.tvVisualizer).toBe('lissajous');
-		expect(normalizeRoomSettings({ tvBackgroundStyle: 'song' }, away).tvVisualizer).toBe('lissajous');
-		expect(normalizeRoomSettings({ tvBackgroundStyle: 'visualizer' as never }, away).tvBackgroundStyle).toBe('off');
-	});
-
-	it('a bad visualizer write never discards an unrelated choice', () => {
-		const room = {
-			...DEFAULT_ROOM_SETTINGS,
-			tvVisualizer: 'moire' as const,
-			tvBackgroundColor: '#281600',
-			songIntroMs: 7000
-		};
-		const out = normalizeRoomSettings({ tvVisualizer: 'garbage' as never }, room);
-		expect(out.tvVisualizer).toBe('moire');
-		expect(out.tvBackgroundColor).toBe('#281600');
-		expect(out.songIntroMs).toBe(7000);
 	});
 
 	it('every visualizer id is a plausible column value — no spaces or casing surprises', () => {

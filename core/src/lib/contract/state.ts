@@ -282,6 +282,7 @@ export type TvDelta =
 	| { type: 'tv.ideas'; ideas?: Song[]; ticker?: TvTicker[]; featuredCrate?: TvFeaturedCrate | null }
 	/** D-47: this screen's own state, whole. (On a phone's channel `tv.status` is the room's TV seat instead.) */
 	| { type: 'tv.status'; screen: TvScreenState }
+	| { type: 'room.patch'; patch: { settings: RoomSettings } }
 	| { type: 'tv.patch'; patch: Partial<TvSnapshot>; drop?: (keyof TvSnapshot)[] };
 
 export type TvExtraKey = 'beat-visualizer' | 'glow-flicker' | 'dense-cheers' | 'phase-crossfade' | 'music-video-bg';
@@ -435,6 +436,8 @@ export interface TvSnapshot {
 		cap: number;
 		/** D-39 "One more song, then end": the turn the night ends after, which carries `lastSong`. */
 		endAfterTurnId?: string | null;
+		/** The TV look is the room's (D-44): the TV keeps no copy, and reads each `room.patch { settings }`. */
+		settings: RoomSettings;
 	};
 	scene: TvScene;
 	scenePayload: TvScenePayload;

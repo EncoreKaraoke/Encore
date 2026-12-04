@@ -375,9 +375,9 @@ active pink clears 3:1, on all 24 wheel stops) rather than any literal hex.
 and every stage went through `stageHueToHex`, which made the tier an inescapable legibility bound. That
 bound is gone, and the job it was doing moved onto the thing it protected: the lyric reel
 paints its own `-webkit-text-stroke` outline, which holds on any field _and_ over a music video,
-which a bound on the stage colour could never reach. So `RoomSettings.tvBackgroundColor` is a real hex
-rendered verbatim — a room may pick white — while the tier still governs every colour nobody chose by
-hand, because an unasked-for bright field has no explanation. `hueOfColor` recovers an angle from the
+which a bound on the stage colour could never reach. The room no longer stores a colour at all (D-44's
+`tvBehind` is beat, one colour or visualizer), and the tier governs every colour nobody chose by hand,
+because an unasked-for bright field has no explanation. `hueOfColor` recovers an angle from the
 stored hex for Song colours on a song with no palette, built by hue arithmetic.
 
 ## 5. Gapless playback
@@ -774,7 +774,7 @@ neither — they override the room's choice for the **current song only**, with 
   (`realtime/player.ts`, `state.setPlayback({ background: cmd.style })`). The style is whitelisted
   (`isTvBackgroundStyle`), with `null` accepted explicitly as "hand the song back to the room default"
   and any other value ignored rather than rejected, because it is a cosmetic control and a malformed
-  frame must not tear down the socket. The TV resolves `playback.background ?? room.tvBackgroundStyle`.
+  frame must not tear down the socket. The TV resolves `playback.background ?? legacyBackdrop(room.tvBehind).style`.
   Covered by the dedicated `background.test.ts` suite.
 - **`guideLevel`** — the per-song guiding-track (retained-vocals) level, written by the `guide` command
   handler, gated on `hasGuidingTrack` (a song with no vocals stem has nothing to turn up) and clamped,
