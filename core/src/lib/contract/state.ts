@@ -5,6 +5,9 @@ import type { NoticeWireKey } from './notices';
 import type { WorkerCatalogue } from './core/events';
 import type { ReactionKind } from './ops';
 import type { HostState, MyHostInvite, PersonRef, RoomControl } from './roles';
+import type { RoomSettings } from './settings';
+
+export type { RoomSettings, TvLyricsSettings, TvOnScreenSettings } from './settings';
 
 export type Slot = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 export type Phase = 'warmup' | 'peak' | 'late';
@@ -115,40 +118,6 @@ export interface Screen {
 	status: 'ok' | 'reconnecting' | 'not-connected' | 'removed';
 	removedBy?: PersonRef;
 	joinedAt: string;
-}
-
-export interface TvLyricsSettings {
-	style: 'fill' | 'bounce' | 'line';
-	size: 'big' | 'bigger' | 'huge';
-	font: 'sign' | 'plain';
-	caps: 'as' | 'caps';
-	lines: '0' | '1' | '2';
-	nudge: number;
-}
-
-export interface TvOnScreenSettings {
-	progress: boolean;
-	next: 'end' | 'always' | 'off';
-	cheers: boolean;
-	qr: 'between' | 'always' | 'off';
-	code: boolean;
-}
-
-export interface RoomSettings {
-	queueOrder: 'fair' | 'fcfs' | 'shuffle' | 'least-recently-sung' | 'manual';
-	whoCanSkip: 'everyone' | 'singer';
-	songsPerGuest: 3 | 5 | null;
-	presenceGraceMinutes: number;
-	audioOutput: 'tv' | 'soundbar' | 'box';
-	guideLevelDefault: number;
-	songIntro: 'short' | 'full';
-	phasePeakAt: number;
-	phaseLateAt: number;
-	autoStartSec: number;
-	tvLyrics: TvLyricsSettings;
-	tvBehind: 'beat' | 'one' | 'viz';
-	tvDimLate: boolean;
-	tvOnScreen: TvOnScreenSettings;
 }
 
 export interface PhasePending {

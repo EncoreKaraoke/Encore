@@ -7,10 +7,10 @@
 // by D-20's 60 s (ws/room.ts close → a timed refreshMembership), shortened to 2 s for this file. No test here
 // waits out a sweep.
 //
-// NO GRACE SETTING IS WRITTEN, AND THAT IS THE POINT. `presenceGraceMinutes` defaults to 90, so a test of the
-// `gone` transition would have to shorten it rather than wait — but p8 never tested `gone`. Its away arm
+// NO GRACE SETTING IS WRITTEN, AND THAT IS THE POINT. `presenceGraceMinutes` defaults to 5 (D-43), so a test of
+// the `gone` transition would have to shorten it rather than wait — but p8 never tested `gone`. Its away arm
 // deliberately leaves a QUEUED SONG in the room, and the clock does not start while a singer holds pending
-// songs (contract/queue/membership.ts), so the 90 minutes are unreachable by construction and irrelevant to
+// songs (contract/queue/membership.ts), so the 5 minutes are unreachable by construction and irrelevant to
 // what is asserted. Named here so a reader does not go looking for the setting.
 //
 // TEN PHONES AND NOT TWENTY, in the one test that wants a full room: a browser CONTEXT per phone costs memory

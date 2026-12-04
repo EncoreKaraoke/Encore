@@ -70,5 +70,5 @@ test('grace minutes convert to ms and never go negative', () => {
 	expect(graceMsOf(90)).toBe(5_400_000);
 	expect(graceMsOf(0)).toBe(0);
 	expect(graceMsOf(-5)).toBe(0);
-	expect(DEFAULT_PRESENCE_GRACE_MINUTES).toBe(90);
+	expect(DEFAULT_PRESENCE_GRACE_MINUTES).toBe(5);
 });

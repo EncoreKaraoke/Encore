@@ -48,7 +48,9 @@ import {
 import type { Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
-/** The room default at boot. `clampGuideLevel` rounds to whole percent, so these compare exactly. */
+/** The room default at boot (D-43: the guide's "low"), and the level that turns it off. `clampGuideLevel` rounds
+ *  to whole percent; the TV's gain is a float32, so the boot default is compared to two places. */
+const ROOM_DEFAULT_BOOT = 0.35;
 const ROOM_DEFAULT_OFF = 0;
 const PER_SONG_LEVEL = 0.15;
 const ROOM_DEFAULT_ON = 0.3;
@@ -67,7 +69,11 @@ interface Stage {
  * The hook is ARMED rather than installed: a guide-mix song builds its split graph EAGERLY at mount
  * (`wantsEagerGraph`), so a hook applied after load would miss the construction it exists to observe.
  */
-async function stage(world: World, tracks = [TRACKS.caroline, TRACKS.believin]): Promise<Stage> {
+async function stage(
+	world: World,
+	tracks = [TRACKS.caroline, TRACKS.believin],
+	{ roomGuide }: { roomGuide?: number } = {}
+): Promise<Stage> {
 	const worker = await startFakeWorker(world, { guideMix: true });
 	const tv = await world.openTv();
 	await armGraphHook(tv);
@@ -81,6 +87,13 @@ async function stage(world: World, tracks = [TRACKS.caroline, TRACKS.believin]):
 	// `denied`, the song started plain, and an 8 s fixture song ended before the probe saw its mix (#1115).
 	await tapStage(tv);
 	const phone = await world.openPhone('Guide');
+	// The room default is read when a song mounts, so a test about one sets it before any song exists.
+	if (roomGuide !== undefined) {
+		const res = await phone.request.put(`${world.baseURL}/api/room/settings`, {
+			data: { patch: { guideLevelDefault: roomGuide } }
+		});
+		expect(res.ok(), `PUT /api/room/settings answered ${res.status()}`).toBe(true);
+	}
 	await openBrowseFromHome(phone);
 	const media: ReadyMedia[] = [];
 	for (const track of tracks) media.push(await singTrack(phone, world.baseURL, track));
@@ -168,7 +181,8 @@ test('[MOVED] at level 0 the guide is silent while the instrumental plays', asyn
 	// element to count now — the guide rides in the master's own file — so the reading moves to the gain that
 	// decides whether the room hears it. The claim is unchanged: at effectiveGuide 0, nothing of the vocals
 	// reaches the speakers.
-	const { worker, tv, media } = await stage(world, [TRACKS.caroline]);
+	// A new room's guide is "low" (D-43), so the room is set to 0 first: that is the level this test is about.
+	const { worker, tv, media } = await stage(world, [TRACKS.caroline], { roomGuide: ROOM_DEFAULT_OFF });
 	try {
 		await awaitMixSrc(tv, media[0]!);
 		const { master, guide, state } = await guideGains(tv);
@@ -282,9 +296,9 @@ test('[MOVED] a song change clears the per-song override back to the room defaul
 		await expect
 			.poll(async () => (await guideGains(tv)).guide, {
 				timeout: 10_000,
-				message: 'the fresh song must play at the room default (0), not at the previous singer’s override'
+				message: 'the fresh song must play at the room default (0.35), not at the previous singer’s override'
 			})
-			.toBe(ROOM_DEFAULT_OFF);
+			.toBeCloseTo(ROOM_DEFAULT_BOOT, 2);
 	} finally {
 		await worker.stop();
 	}
@@ -302,7 +316,7 @@ test('[MOVED] the room default applies to a fresh song with no override', async 
 		});
 		expect(res.ok(), `PUT /api/room/settings answered ${res.status()}`).toBe(true);
 		// settings:changed must land BEFORE the skip: lose that race and the fresh slot mounts with the
-		// pre-broadcast default of 0 — a different failure than the one under test.
+		// pre-broadcast default — a different failure than the one under test.
 		await awaitGuideGain(tv, ROOM_DEFAULT_ON, 'the room default never reached the TV, so the skip would race it');
 
 		await sendPlayerCommand(phone, { cmd: 'skip' });

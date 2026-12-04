@@ -6,8 +6,8 @@
 // because a queued song is a stake in the room — and a self-liquidating one, so the clock always eventually
 // runs. Pure; the server owns the clock's storage and the sweep that advances it.
 
-/** A room setting, not a constant — this is only the default. */
-export const DEFAULT_PRESENCE_GRACE_MINUTES = 90;
+/** A room setting, not a constant — this is only the default (D-43: 5, the prototype's). */
+export const DEFAULT_PRESENCE_GRACE_MINUTES = 5;
 export const MIN_PRESENCE_GRACE_MINUTES = 0;
 export const MAX_PRESENCE_GRACE_MINUTES = 1440;
 

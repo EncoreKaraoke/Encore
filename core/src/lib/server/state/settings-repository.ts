@@ -75,7 +75,12 @@ export class SettingsRepository {
 			tvChorus: row.tvChorus,
 			upForGrabs: row.upForGrabs,
 			whoCanSkip: row.whoCanSkip,
-			autoStartSec: row.autoStartSec
+			autoStartSec: row.autoStartSec,
+			songsPerGuest: row.songsPerGuest as RoomSettings['songsPerGuest'],
+			audioOutput: row.audioOutput,
+			songIntro: row.songIntro,
+			phasePeakAt: row.phasePeakAt,
+			phaseLateAt: row.phaseLateAt
 		});
 	}
 

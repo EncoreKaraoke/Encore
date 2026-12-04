@@ -1,18 +1,23 @@
-// D-31 (ENC-API-076): PUT /api/room/settings { patch } → ApiOk<RoomSettings>, behind canRoom('settings'), driven
-// through the real handler against a real SettingsRepository.
+// D-43 (ENC-API-143): GET and PUT /api/room/settings over D-43's RoomSettings, behind canRoom('settings') and, for
+// the phase times, canRoom('phases'). Driven through the real handlers against a real SettingsRepository.
 import { test, expect, afterEach } from 'bun:test';
-import { PUT } from '$routes/api/room/settings/+server';
+import { GET, PUT } from '$routes/api/room/settings/+server';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
-import { DEFAULT_ROOM_SETTINGS, type RoomSettings, type ServerEvent } from '$lib/contract';
-import type { HostState } from '$lib/contract/roles';
+import type { ServerEvent } from '$lib/contract';
+import type { RoomSettings } from '$lib/contract/settings';
+import type { HostState, RoomControl } from '$lib/contract/roles';
 
 const APP_KEY = Symbol.for('encore.app');
 const ROOM = 'active-room';
 
-function installApp({ joined = true, host = null as HostState | null } = {}) {
+function installApp({ joined = true, locks = [] as RoomControl[] } = {}) {
 	const settings = new SettingsRepository(migratedDb());
 	const published: ServerEvent[] = [];
+	const sound: string[] = [];
+	const host = locks.length
+		? ({ by: { singerId: 'h1' }, since: new Date(0).toISOString(), locks, all: false } as HostState)
+		: null;
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = {
 		singers: { bySessionToken: () => (joined ? { id: 's1', roomId: ROOM } : null) },
 		rooms: { host: () => host },
@@ -20,16 +25,16 @@ function installApp({ joined = true, host = null as HostState | null } = {}) {
 		settings,
 		activeRoomId: ROOM,
 		publish: (e: ServerEvent) => published.push(e),
-		state: { reorder: () => null },
-		mediaById: new Map()
+		checks: { soundUntested: () => sound.push('untested'), refresh: async () => [] }
 	};
-	return { settings, published };
+	return { settings, published, sound };
 }
 
 afterEach(() => {
 	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
 });
 
+const cookies = { get: () => 'token' };
 function put(body: unknown) {
 	const url = new URL('http://x/api/room/settings');
 	const request = new Request(url, {
@@ -37,80 +42,102 @@ function put(body: unknown) {
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify(body)
 	});
-	return PUT({ request, cookies: { get: () => 'token' }, url } as never);
+	return PUT({ request, cookies, url } as never);
 }
+const data = async (res: Response) => ((await res.json()) as { data: RoomSettings }).data;
+const fieldOf = async (res: Response) => ((await res.json()) as { detail?: { field?: string } }).detail?.field;
 
-test('a patch saves on the served room and answers ApiOk with the new settings', async () => {
-	const { settings, published } = installApp();
-	const res = await put({ patch: { whoCanSkip: 'singer', autoStartSec: 10 } });
-	expect(res.status).toBe(200);
-	const body = (await res.json()) as { ok: true; data: RoomSettings };
-	expect(body.ok).toBe(true);
-	expect(body.data.whoCanSkip).toBe('singer');
-	expect(body.data.autoStartSec).toBe(10);
-	expect(settings.getRoom(ROOM).whoCanSkip).toBe('singer');
-	expect(published.map((e) => e.type)).toContain('settings:changed');
-});
-
-test('one field at a time: a patch leaves every other field as it was', async () => {
-	const { settings } = installApp();
-	await put({ patch: { tvChorus: true } });
-	const res = await put({ patch: { lyricsLeadMs: 0 } });
-	const { data } = (await res.json()) as { data: RoomSettings };
-	expect(data.tvChorus).toBe(true);
-	expect(settings.getRoom(ROOM).lyricsLeadMs).toBe(0);
-});
-
-test('maxQualityRank is refused bad_request, and nothing is written', async () => {
-	const { settings } = installApp();
-	const res = await put({ patch: { maxQualityRank: 1, tvChorus: true } });
-	expect(res.status).toBe(400);
-	expect(await res.json()).toEqual({
-		ok: false,
-		code: 'bad_request',
-		retryable: false,
-		detail: { field: 'maxQualityRank' }
-	});
-	expect(settings.getRoom(ROOM).tvChorus).toBe(false);
-});
-
-test('an unknown key, or a body with no patch object, is bad_request', async () => {
+test('GET: a new room has D-43 defaults; joined only', async () => {
 	installApp();
-	const stray = await put({ patch: { noSuchSetting: 1 } });
-	expect(stray.status).toBe(400);
-	expect(((await stray.json()) as { detail: { field: string } }).detail.field).toBe('noSuchSetting');
-	for (const body of [{ tvChorus: true }, { patch: [] }, { patch: 'x' }])
-		expect((await put(body)).status, JSON.stringify(body)).toBe(400);
-});
-
-test('autoStartSec defaults to 5 (OD-08) and is held to 0–30', async () => {
-	const { settings } = installApp();
-	expect(DEFAULT_ROOM_SETTINGS.autoStartSec).toBe(5);
-	expect(settings.getRoom(ROOM).autoStartSec).toBe(5);
-	await put({ patch: { autoStartSec: 99 } });
-	expect(settings.getRoom(ROOM).autoStartSec).toBe(30);
-	await put({ patch: { autoStartSec: 0 } });
-	expect(settings.getRoom(ROOM).autoStartSec).toBe(0);
-});
-
-test('the queue order a new room starts on is fair (OD-07)', () => {
-	expect(DEFAULT_ROOM_SETTINGS.queueOrder).toBe('fair');
-});
-
-test('not joined is 401 not_joined; a host lock on settings is 403 locked', async () => {
+	const res = await GET({ cookies } as never);
+	expect(res.status).toBe(200);
+	expect(await data(res)).toMatchObject({
+		queueOrder: 'fair',
+		whoCanSkip: 'everyone',
+		songsPerGuest: 3,
+		presenceGraceMinutes: 5,
+		audioOutput: 'tv',
+		guideLevelDefault: 0.35,
+		songIntro: 'short',
+		phasePeakAt: 1320,
+		phaseLateAt: 1470,
+		autoStartSec: 5
+	});
 	installApp({ joined: false });
-	const anon = await put({ patch: { tvChorus: true } });
+	const anon = await GET({ cookies } as never);
 	expect(anon.status).toBe(401);
 	expect(((await anon.json()) as { code: string }).code).toBe('not_joined');
+});
 
-	const host = {
-		by: { singerId: 'h1', name: 'Alex', slot: 1 },
-		since: new Date(0).toISOString(),
-		locks: ['settings'],
-		all: false
-	} as HostState;
-	installApp({ host });
-	const locked = await put({ patch: { tvChorus: true } });
+test('PUT: each row saves on its own and answers the whole settings, with settings:changed for the room', async () => {
+	const { settings, published } = installApp();
+	expect(await data(await put({ patch: { songsPerGuest: null } }))).toMatchObject({ songsPerGuest: null });
+	const res = await put({ patch: { songIntro: 'full' } });
+	expect(res.status).toBe(200);
+	expect(await data(res)).toMatchObject({ songsPerGuest: null, songIntro: 'full' });
+	expect(settings.getRoom(ROOM)).toMatchObject({ songsPerGuest: null, songIntro: 'full' });
+	expect(published.filter((e) => e.type === 'settings:changed')).toHaveLength(2);
+});
+
+test('PUT: an unknown key, a read-only key, the ceiling or an out-of-range value is bad_request, and writes nothing', async () => {
+	const { settings } = installApp();
+	const cases: [Record<string, unknown>, string][] = [
+		[{ noSuchSetting: 1 }, 'noSuchSetting'],
+		[{ queueOrder: 'fcfs' }, 'queueOrder'],
+		[{ maxQualityRank: 1 }, 'maxQualityRank'],
+		[{ songsPerGuest: 4 }, 'songsPerGuest'],
+		[{ presenceGraceMinutes: 0 }, 'presenceGraceMinutes'],
+		[{ presenceGraceMinutes: 241 }, 'presenceGraceMinutes'],
+		[{ guideLevelDefault: 1.5 }, 'guideLevelDefault'],
+		[{ audioOutput: 'hdmi' }, 'audioOutput'],
+		[{ autoStartSec: 31 }, 'autoStartSec'],
+		[{ phasePeakAt: 2880 }, 'phasePeakAt'],
+		[{ whoCanSkip: 'nobody', songIntro: 'full' }, 'whoCanSkip']
+	];
+	for (const [patch, field] of cases) {
+		const res = await put({ patch });
+		expect(res.status, JSON.stringify(patch)).toBe(400);
+		expect(await fieldOf(res), JSON.stringify(patch)).toBe(field);
+	}
+	expect(settings.getRoom(ROOM)).toMatchObject({ queueOrder: 'fair', songIntro: 'short', presenceGraceMinutes: 5 });
+	for (const body of [{ tvChorus: true }, { patch: [] }, { patch: 'x' }]) expect((await put(body)).status).toBe(400);
+});
+
+test('PUT: phaseLateAt must be after phasePeakAt, checked against the stored time too', async () => {
+	const { settings } = installApp();
+	expect(await fieldOf(await put({ patch: { phaseLateAt: 1320 } }))).toBe('phaseLateAt');
+	expect(await fieldOf(await put({ patch: { phasePeakAt: 1500 } }))).toBe('phasePeakAt');
+	expect((await put({ patch: { phasePeakAt: 1260, phaseLateAt: 1500 } })).status).toBe(200);
+	expect(settings.getRoom(ROOM)).toMatchObject({ phasePeakAt: 1260, phaseLateAt: 1500 });
+});
+
+test('PUT: not joined is 401; a lock on settings is 403 locked naming the host; phases need their own control', async () => {
+	installApp({ joined: false });
+	expect((await put({ patch: { songIntro: 'full' } })).status).toBe(401);
+
+	installApp({ locks: ['settings'] });
+	const locked = await put({ patch: { songIntro: 'full' } });
 	expect(locked.status).toBe(403);
 	expect(await locked.json()).toMatchObject({ code: 'locked', detail: { host: 'h1' } });
+	// The phase times are C-07's, the `phases` control: open while only `settings` is locked.
+	expect((await put({ patch: { phasePeakAt: 1260 } })).status).toBe(200);
+
+	installApp({ locks: ['phases'] });
+	expect((await put({ patch: { phaseLateAt: 1500 } })).status).toBe(403);
+	expect((await put({ patch: { songIntro: 'full' } })).status).toBe(200);
+	expect((await put({ patch: { songIntro: 'short', phaseLateAt: 1500 } })).status).toBe(403);
+});
+
+test('PUT: a new audio output sends the room back to the sound test; the same one does not', async () => {
+	const { sound } = installApp();
+	await put({ patch: { audioOutput: 'tv' } });
+	expect(sound).toEqual([]);
+	await put({ patch: { audioOutput: 'soundbar' } });
+	expect(sound).toEqual(['untested']);
+});
+
+test('PUT: the old Settings pages still write their TV and lyrics fields (shim: legacy-adapter)', async () => {
+	const { settings } = installApp();
+	expect((await put({ patch: { tvChorus: true, lyricsLeadMs: 0 } })).status).toBe(200);
+	expect(settings.getRoom(ROOM)).toMatchObject({ tvChorus: true, lyricsLeadMs: 0 });
 });

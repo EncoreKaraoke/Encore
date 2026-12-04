@@ -58,3 +58,19 @@ test('the guard is not vacuous: it compares a real, non-trivial set of fields', 
 	expect(Object.keys(DEFAULT_ROOM_SETTINGS).length).toBeGreaterThanOrEqual(20);
 	expect(columns.lyricsLeadMs?.default).toBe(DEFAULT_ROOM_SETTINGS.lyricsLeadMs);
 });
+
+test("D-43 (03 §3): the baseline carries D-43's columns and its two changed defaults", async () => {
+	const sql = await Bun.file(new URL('../../../../drizzle/0000_baseline.sql', import.meta.url)).text();
+	const table = sql.slice(sql.indexOf('CREATE TABLE `room_settings`'));
+	for (const line of [
+		'`songs_per_guest` integer DEFAULT 3,',
+		"`audio_output` text DEFAULT 'tv' NOT NULL",
+		"`song_intro` text DEFAULT 'short' NOT NULL",
+		'`phase_peak_at` integer DEFAULT 1320 NOT NULL',
+		'`phase_late_at` integer DEFAULT 1470 NOT NULL',
+		'`auto_start_sec` integer DEFAULT 5 NOT NULL',
+		'`presence_grace_minutes` integer DEFAULT 5 NOT NULL',
+		'`guide_level_default` real DEFAULT 0.35 NOT NULL'
+	])
+		expect(table.slice(0, table.indexOf(');')), line).toContain(line);
+});

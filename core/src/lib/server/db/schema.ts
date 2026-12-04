@@ -357,12 +357,12 @@ export const roomSettings = sqliteTable('room_settings', {
 	lyricsTranslation: integer('lyrics_translation', { mode: 'boolean' }).notNull().default(false),
 	lyricsLinesBefore: integer('lyrics_lines_before').notNull().default(2),
 	lyricsLinesAfter: integer('lyrics_lines_after').notNull().default(2),
-	// REAL for the same reason as playback_state's. NOT NULL default 0, so an existing room upgrades to pure karaoke.
-	guideLevelDefault: real('guide_level_default').notNull().default(0),
+	// REAL for the same reason as playback_state's. 0.35 is the guide's "low", the room default D-43 names.
+	guideLevelDefault: real('guide_level_default').notNull().default(0.35),
 	// NOT NULL default false, so an existing room upgrades to every song at unity rather than silently changing levels.
 	loudnessNormalization: integer('loudness_normalization', { mode: 'boolean' }).notNull().default(false),
-	// Applies after the socket drops AND the last pending song leaves the queue. 0 = no grace.
-	presenceGraceMinutes: integer('presence_grace_minutes').notNull().default(90),
+	// Applies after the socket drops AND the last pending song leaves the queue. 0 = no grace. 5 is D-43's default.
+	presenceGraceMinutes: integer('presence_grace_minutes').notNull().default(5),
 	// NOT NULL default true: reactions ship ON, so an existing room upgrades to having them.
 	tvReactions: integer('tv_reactions', { mode: 'boolean' }).notNull().default(true),
 	// NOT NULL default false: the chorus is off until the host turns it on (#1513). 0025 reset every saved room to off.
@@ -374,7 +374,18 @@ export const roomSettings = sqliteTable('room_settings', {
 		.notNull()
 		.default('everyone'),
 	// The You're-up countdown (D-31, OD-08); 0 = tap only.
-	autoStartSec: integer('auto_start_sec').notNull().default(5)
+	autoStartSec: integer('auto_start_sec').notNull().default(5),
+	// D-43: songs a guest may have waiting; null = No limit.
+	songsPerGuest: integer('songs_per_guest').default(3),
+	audioOutput: text('audio_output', { enum: ['tv', 'soundbar', 'box'] })
+		.notNull()
+		.default('tv'),
+	songIntro: text('song_intro', { enum: ['short', 'full'] })
+		.notNull()
+		.default('short'),
+	// D-22's phase times, minutes after local midnight; late may pass 1440 (after midnight). 22:00 and 00:30 (R27).
+	phasePeakAt: integer('phase_peak_at').notNull().default(1320),
+	phaseLateAt: integer('phase_late_at').notNull().default(1470)
 });
 
 export const jobs = sqliteTable(

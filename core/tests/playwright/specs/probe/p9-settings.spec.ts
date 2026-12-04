@@ -208,16 +208,22 @@ test('the machine scope refuses a guest; the party scope refuses only the unjoin
 	expect(roomCeiling.status, 'routes/api/room/settings/+server.ts').toBe(400);
 	expect(roomCeiling.body?.code).toBe('bad_request');
 	// The party settings are the `settings` room control (D-02): anyone joined, nobody unjoined (401 not_joined).
-	const fcfs = { patch: { queueOrder: 'fcfs' } };
-	const anon = await api(world.baseURL, 'PUT', '/api/room/settings', { cookie: null, body: fcfs });
+	const skip = { patch: { whoCanSkip: 'singer' } };
+	const anon = await api(world.baseURL, 'PUT', '/api/room/settings', { cookie: null, body: skip });
 	expect(anon.status).toBe(401);
 	const admin = await api(world.baseURL, 'PUT', '/api/room/settings', {
 		cookie: await hostCookie(world.baseURL),
-		body: fcfs
+		body: skip
 	});
 	expect(admin.status, 'an admin session alone grants nothing in room controls (API-07)').toBe(401);
-	const party = await api(world.baseURL, 'PUT', '/api/room/settings', { cookie: guest, body: fcfs });
+	const party = await api(world.baseURL, 'PUT', '/api/room/settings', { cookie: guest, body: skip });
 	expect(party.status).toBe(200);
+	// The queue order is read-only since D-43 (OD-07): the room stays fair.
+	const order = await api(world.baseURL, 'PUT', '/api/room/settings', {
+		cookie: guest,
+		body: { patch: { queueOrder: 'fcfs' } }
+	});
+	expect([order.status, order.body?.detail?.field]).toEqual([400, 'queueOrder']);
 });
 
 // ── 2. persistence ───────────────────────────────────────────────────────────────────────────────────────
@@ -227,7 +233,7 @@ test('the machine scope refuses a guest; the party scope refuses only the unjoin
 const COVERED_IDS = new Set([
 	'join-origin',
 	'sync-mode', // global
-	'queue-order',
+	'queue-order', // read-only since D-43: the auth test above checks its refusal
 	'tv-progress',
 	'tv-background',
 	'tv-visualizer', // room, staging
@@ -245,7 +251,6 @@ test('the persistence test covers every setting id the contract names', async ()
 
 /** The two scopes' controls, by their DOM id and the field each writes. */
 const ROOM_WRITE = {
-	queueOrder: 'fcfs',
 	tvProgressStyle: 'corner',
 	tvBackgroundStyle: 'solid',
 	tvVisualizer: 'starfield',
@@ -256,7 +261,6 @@ const ROOM_WRITE = {
 } as const satisfies Partial<RoomSettings>;
 
 const ROOM_ID_BY_FIELD: Record<keyof typeof ROOM_WRITE, string> = {
-	queueOrder: 'queue-order',
 	tvProgressStyle: 'tv-progress',
 	tvBackgroundStyle: 'tv-background',
 	tvVisualizer: 'tv-visualizer',
@@ -290,21 +294,23 @@ test('every settings control round-trips, and a follow-up GET proves SQLite rath
 		cookie: joined,
 		body: { patch: ROOM_WRITE }
 	});
-	const room = (written.body?.data ?? {}) as Partial<RoomSettings>;
+	expect(written.status, 'PUT /api/room/settings').toBe(200);
+
+	// A follow-up GET, because the write endpoint's own reply could be in-memory only. The TV and lyrics fields are
+	// today's, read back from GET /api/settings until D-44 puts them on RoomSettings.
+	const roundtrip = await getSettings(world.baseURL);
+	const room = roundtrip.room as Partial<RoomSettings>;
 	for (const [field, want] of Object.entries(ROOM_WRITE) as [keyof typeof ROOM_WRITE, string][]) {
 		expect(room[field], `#${ROOM_ID_BY_FIELD[field]} must persist via PUT /api/room/settings`).toBe(want);
 	}
-
-	// A follow-up GET, because the write endpoint's own reply could be in-memory only.
-	const roundtrip = await getSettings(world.baseURL);
 	expect(
 		{
-			queueOrder: roundtrip.room.queueOrder,
+			tvProgressStyle: roundtrip.room.tvProgressStyle,
 			syncMode: roundtrip.profile.align.mode,
 			joinOrigin: roundtrip.global.joinOrigin
 		},
 		'GET /api/settings must return the values just written'
-	).toEqual({ queueOrder: 'fcfs', syncMode: 'line', joinOrigin });
+	).toEqual({ tvProgressStyle: 'corner', syncMode: 'line', joinOrigin });
 });
 
 // ── 3. validation ────────────────────────────────────────────────────────────────────────────────────────
@@ -325,7 +331,6 @@ test('garbage in a settings write degrades to the current value, per field', asy
 			expected: baseline.global.joinOrigin
 		},
 		{ scope: 'global', body: { joinOrigin: 'not a url' }, field: 'joinOrigin', expected: baseline.global.joinOrigin },
-		{ scope: 'room', body: { queueOrder: 'fifo' }, field: 'queueOrder', expected: baseline.room.queueOrder },
 		{
 			scope: 'room',
 			body: { tvProgressStyle: 'DROP TABLE' },
@@ -365,7 +370,9 @@ test('garbage in a settings write degrades to the current value, per field', asy
 			cookie: global ? cookie : joined,
 			body: global ? c.body : { patch: c.body }
 		});
-		const bucket = (global ? r.body?.global : r.body?.data) as Record<string, unknown> | undefined;
+		// Today's room fields read back from GET /api/settings; the PUT answers D-43's RoomSettings.
+		const bucket = (global ? r.body?.global : (await getSettings(world.baseURL)).room) as
+			Record<string, unknown> | undefined;
 		expect(
 			bucket?.[c.field],
 			`${c.scope}.${c.field}: garbage ${JSON.stringify(c.body[c.field])} must degrade to ` +
@@ -470,17 +477,11 @@ test('a room house-rule change fans out', async ({ world }) => {
 	const cookie = await joinAs(world.baseURL, 'AliceProbe');
 	const alice = await openPhoneWs(world.baseURL, cookie);
 	try {
-		// queueOrder is stored per queue entry as rotationSeq, so the write must ALSO re-derive the queue and
-		// broadcast queue:patch — without it every client stays on the old order until a song is added or
-		// removed. An EMPTY queue makes reorder() return null and no queue:patch fires: correct, not a defect,
-		// which is why only settings:changed is asserted and the other is reported.
-		await api(world.baseURL, 'PUT', '/api/room/settings', { cookie, body: { patch: { queueOrder: 'shuffle' } } });
+		await api(world.baseURL, 'PUT', '/api/room/settings', { cookie, body: { patch: { whoCanSkip: 'singer' } } });
 		await awaitFrame(alice, 'settings:changed', 'alice');
-		const alsoQueuePatch = alice.events.some((e) => e?.type === 'queue:patch');
 		expect(
 			alice.events.filter((e) => e?.type === 'settings:changed').length,
-			`a house-rule change must fan out (queue:patch=${alsoQueuePatch}; it fires only when the order ` +
-				`actually changes, and this room's queue is empty)`
+			'a house-rule change must fan out'
 		).toBeGreaterThan(0);
 	} finally {
 		alice.close();
@@ -756,7 +757,7 @@ test('no spelling of a mutating path lets another site, or a no-cors post, act w
 		['POST', '/api/admin/library/different', '{"mediaIds":["nope","nope2"]}'],
 		['POST', '/api/join', '{"displayName":"Evil","color":"#ff0000"}'],
 		['PUT', '/api/admin/network', '{"joinOrigin":"http://evil.example"}'],
-		['PUT', '/api/room/settings', '{"patch":{"queueOrder":"fcfs"}}'],
+		['PUT', '/api/room/settings', '{"patch":{"whoCanSkip":"singer"}}'],
 		['DELETE', '/api/admin/sessions', ''],
 		['PATCH', '/api/me', '{"displayName":"Evil"}']
 	];
