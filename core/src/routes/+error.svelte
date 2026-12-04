@@ -17,8 +17,11 @@
 	void import('../error-page.css');
 	useEncUi();
 
+	// PH-01: S-02 and S-03 go live with switch group 1 (#2000); until then only a dev build or a previewed route group
+	// (DL-BLD-58, whose own loads 404 unless previewed) draws them. #2000 deletes `fresh`.
+	const fresh = $derived(import.meta.env.DEV || /^\/\((client|moment)\)\//.test(page.route.id ?? ''));
 	// shortcut: /tv and /admin keep the old page until their own ship (04 and the admin specs).
-	const old = $derived(/^\/(tv|admin)(\/|$)/.test(page.url.pathname));
+	const old = $derived(!fresh || /^\/(tv|admin)(\/|$)/.test(page.url.pathname));
 	const notFound = $derived(page.status === 404);
 	// shortcut: with no party store here the page cannot read your place, so only a phone on /join (not joined) drops
 	// "Your place in the line is safe"; read `party.myPlace` once a store outlives the failed route (01 §8.1).

@@ -1,6 +1,6 @@
-// THE TOP BAR ON THE LAST TWO PAGES (#1466): the join landing wears Sing's own PhoneHeader with the name end empty, so
-// joining moves nothing in the header. The phone's 404 is S-03 now, a moment with no top bar: its one way back is its
-// button. Frames at 390x844, 320x568 and 320 with 200% text; `SHOT_OUT=<dir>` writes them there.
+// THE TOP BAR ON THE LAST TWO PAGES (#1466): the error page wears PageHeader with its back arrow, and the join landing
+// wears Sing's own PhoneHeader with the name end empty, so joining moves nothing in the header. Frames at 390x844,
+// 320x568 and 320 with 200% text; `SHOT_OUT=<dir>` writes them there.
 import { test, expect } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import type { Page, TestInfo } from '@playwright/test';
@@ -30,14 +30,14 @@ const headBox = (page: Page) => page.locator('header').first().boundingBox();
 const brandBox = (page: Page) => page.locator('header .brand').first().boundingBox();
 
 for (const s of SIZES) {
-	test(`the 404 page at ${s.tag}: S-03, its heading and its one way back`, async ({ world, browser }, testInfo) => {
+	test(`the 404 page at ${s.tag}: a top bar with its way back, and the link`, async ({ world, browser }, testInfo) => {
 		const ctx = await browser.newContext({ baseURL: world.baseURL, viewport: { width: s.width, height: s.height } });
 		const page = await ctx.newPage();
 		expect((await page.goto('/no-such-page'))?.status()).toBe(404);
 		await expect(page.getByRole('link', { name: 'Back to the room' })).toBeVisible();
 		await shot(page, testInfo, `error-404-${s.tag}`, s.big);
-		await expect.soft(page.locator('[data-screen="S-03"] h2')).toHaveText("That doesn't exist");
-		await expect.soft(page.locator('header')).toHaveCount(0);
+		expect.soft(await page.getByRole('link', { name: 'Back to the room' }).count()).toBeGreaterThan(0);
+		await expect.soft(page.locator('header').getByRole('heading', { level: 1 })).toHaveText('Not found');
 		await ctx.close();
 	});
 
