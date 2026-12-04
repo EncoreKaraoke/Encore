@@ -193,28 +193,33 @@
 		// focus gets placed — measured, as focus falling to `<body>` on the failure path only.
 		try {
 			// The library's own delete: it waits out the Undo window, and refuses a queued or kept song.
-			// shim: legacy-adapter. D-03 paths, error text in `detail.message`; A-11's switch PR replaces this screen.
-			const res = await fetch('/api/admin/library/delete', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ mediaId: song.id })
-			});
+			// shim: legacy-adapter. D-46's DELETE answers an `undo` and refuses with `detail.reason`; A-11's switch PR
+			// replaces this screen.
+			const at = `/api/admin/library/${encodeURIComponent(song.id)}`;
+			const res = await fetch(at, { method: 'DELETE' });
 			if (res.ok) {
+				const undo = ((await res.json().catch(() => ({}))) as { data?: { undo?: string } }).data?.undo;
 				// Drop it locally at once; the broadcast reconciles every other surface.
 				songs = songs.filter((s) => s.id !== song.id);
 				deleted = true;
 				offerUndo(`Deleted "${song.title}".`, async () => {
-					const back = await fetch('/api/admin/library/undo', {
+					const back = await fetch(`${at}/restore`, {
 						method: 'POST',
 						headers: { 'content-type': 'application/json' },
-						body: JSON.stringify({ mediaId: song.id })
+						body: JSON.stringify({ undo })
 					}).catch(() => null);
 					if (back?.ok) songs = [...songs.slice(0, index), song, ...songs.slice(index)];
 					return !!back?.ok;
 				});
 			} else {
 				const body = await res.json().catch(() => ({}));
-				const why = body.detail?.message;
+				const why =
+					(
+						{
+							kept: 'this song is kept; turn Keep off first',
+							queued: "it's in tonight's queue; delete it after its turn"
+						} as Record<string, string>
+					)[body.detail?.reason] ?? body.detail?.message;
 				notice = why ? `Could not delete: ${why}` : 'Could not delete that song.';
 			}
 		} catch {

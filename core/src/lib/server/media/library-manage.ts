@@ -186,6 +186,11 @@ export class PendingDeletes {
 		this.#ms = ms;
 	}
 
+	/** How long a delete waits for its Undo, grace included: the life of its `undo` token. */
+	get windowMs(): number {
+		return this.#ms;
+	}
+
 	has(mediaId: string): boolean {
 		return this.#timers.has(mediaId) || this.#finishing.has(mediaId);
 	}

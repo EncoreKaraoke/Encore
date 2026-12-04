@@ -9,6 +9,41 @@ import type { WorkerCatalogue } from './core/events';
  *  admin library screen that sends it is the first importer. */
 export type RemakeUsing = 'default' | 'best' | { workerId: string } | { engine: string; model: string };
 
+/** A song as A-11 tags it: the phones' state (AR-12), with a song in the queue split by why it isn't ready yet. */
+export type SongAdminState = 'ready' | 'prep' | 'cant' | 'making' | 'waiting' | 'held';
+
+/** What made a song: the newest stems and lyrics attempts that finished. */
+export interface MadeWith {
+	stemsModel?: string;
+	stemsWorker?: string;
+	alignWorker?: string;
+	asrModel?: string;
+	aligner?: string;
+}
+
+/** One row of `GET /api/admin/library` (A-11). `madeWith` is null for a song made before the job log. */
+export interface LibraryRow {
+	song: Song;
+	sizeMb: number;
+	kept: boolean;
+	state: SongAdminState;
+	madeWith: MadeWith | null;
+	openReports: number;
+}
+
+/** `GET /api/admin/library?q=&show=&cursor=`: 50 rows a page, `total` over the whole filter. */
+export interface LibraryPage {
+	items: LibraryRow[];
+	total: number;
+	next?: string;
+}
+
+/** `DELETE /api/admin/library/{mediaId}`: the song is out now and its files go when `undoMs` closes. */
+export interface LibraryDeleteAnswer {
+	undo: string;
+	undoMs: number;
+}
+
 /** `POST /api/admin/library/{mediaId}/remake`'s answer; `held` = no connected worker can take it yet. */
 export interface RemakeAnswer {
 	jobId: string;

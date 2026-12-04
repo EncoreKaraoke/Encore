@@ -28,9 +28,9 @@ async function ready(world: World, phone: Page, query: string): Promise<void> {
 }
 
 /** The demo files are named like `sweet-caroline`; the frames show a song's real title. */
-async function retitle(world: World, host: Page, query: string, title: string, artist: string) {
+async function retitle(world: World, host: Page, query: string, title: string) {
 	const track = await world.awaitDemoTrack(query);
-	const res = await host.request.post('/api/admin/library/rename', { data: { mediaId: track.id, title, artist } });
+	const res = await host.request.patch(`/api/admin/library/${track.id}`, { data: { title } });
 	expect(res.status(), `rename "${query}"`).toBe(200);
 }
 
@@ -144,8 +144,8 @@ test('the host shows the night: totals, the first song, who sang and the last so
 		await world.becomeHost(host);
 		await ready(world, theo, 'caroline');
 		await ready(world, maya, 'believin');
-		await retitle(world, host, 'caroline', 'Sweet Caroline', 'Neil Diamond');
-		await retitle(world, host, 'believin', "Don't Stop Believin'", 'Journey');
+		await retitle(world, host, 'caroline', 'Sweet Caroline');
+		await retitle(world, host, 'believin', "Don't Stop Believin'");
 		const tv = await world.openTv();
 		await turn(world, theo, 'caroline', maya, 3);
 		await turn(world, maya, 'believin', theo, 2);
@@ -237,8 +237,8 @@ test('with a singer who said "Don\'t keep my nights", the TV counts songs only a
 		expect((await ana.request.put('/api/me/nights/keep', { data: { keep: false } })).ok()).toBe(true);
 		await ready(world, theo, 'caroline');
 		await ready(world, ana, 'prayer');
-		await retitle(world, host, 'caroline', 'Sweet Caroline', 'Neil Diamond');
-		await retitle(world, host, 'prayer', 'Livin on a Prayer', 'Bon Jovi');
+		await retitle(world, host, 'caroline', 'Sweet Caroline');
+		await retitle(world, host, 'prayer', 'Livin on a Prayer');
 		const tv = await world.openTv();
 		await turn(world, ana, 'prayer', theo, 4);
 		await turn(world, theo, 'caroline', ana, 1);

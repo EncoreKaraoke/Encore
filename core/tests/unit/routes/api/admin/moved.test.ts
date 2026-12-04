@@ -11,7 +11,7 @@ import { GLOBAL_SETTINGS_GROUPS } from '$lib/settings-groups';
 import * as settingsRoute from '$routes/api/settings/+server';
 import { PUT as putNetwork } from '$routes/api/admin/network/+server';
 import { PUT as putRules } from '$routes/api/admin/rules/+server';
-import { POST as keep } from '$routes/api/admin/library/keep/+server';
+import { POST as merge } from '$routes/api/admin/library/merge/+server';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -105,13 +105,13 @@ test("D-03 a group route refuses another group's field, a non-object body and ba
 
 test("D-03 a moved route's error is an ApiError, keeping the old sentence in detail.message", async () => {
 	const { admin } = installApp();
-	const res = await keep(event('/api/admin/library/keep', admin, { mediaId: 'm1' }));
+	const res = await merge(event('/api/admin/library/merge', admin, { keepId: 'm1' }));
 	expect(res.status).toBe(400);
 	expect(await res.json()).toEqual({
 		ok: false,
 		code: 'bad_request',
 		retryable: false,
-		detail: { message: 'keep must be true or false' }
+		detail: { message: 'keepId and dropId required' }
 	});
 });
 

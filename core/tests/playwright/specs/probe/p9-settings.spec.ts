@@ -746,15 +746,14 @@ test('no spelling of a mutating path lets another site, or a no-cors post, act w
 		// No body, like the `DELETE /api/admin/sessions` row: a bare chunked DELETE body is refused below the hooks.
 		['DELETE', '/api/me/session', ''],
 		['DELETE', '/api/me/history', ''],
-		['POST', '/api/admin/library/delete-media', '{"mediaId":"nope"}'],
 		['POST', '/api/admin/library/lyrics-reselect', '{"mediaId":"nope","text":"x"}'],
 		['POST', '/api/admin/library/lyrics-edit', '{"mediaId":"nope","rev":0,"lines":[{"text":"x"}]}'],
 		['POST', '/api/admin/library/lyrics-edit/undo', '{"mediaId":"nope","rev":0}'],
 		['POST', '/api/admin/library/lyrics-edit/auto', '{"mediaId":"nope","rev":0}'],
-		['POST', '/api/admin/library/rename', '{"mediaId":"nope","title":"x","artist":""}'],
-		['POST', '/api/admin/library/keep', '{"mediaId":"nope","keep":true}'],
-		['POST', '/api/admin/library/delete', '{"mediaId":"nope"}'],
-		['POST', '/api/admin/library/undo', '{"mediaId":"nope"}'],
+		['PATCH', '/api/admin/library/nope', '{"title":"x"}'],
+		['PUT', '/api/admin/library/nope/keep', '{"kept":true}'],
+		['DELETE', '/api/admin/library/nope', ''],
+		['POST', '/api/admin/library/nope/restore', '{"undo":"x"}'],
 		['POST', '/api/admin/library/bulk', '{"action":"delete","mediaIds":["nope"]}'],
 		['POST', '/api/admin/library/nope/remake', '{}'],
 		['POST', '/api/admin/library/rescan', '{}'],
@@ -802,7 +801,6 @@ const HOST_ONLY_WRITES: [string, string, (mediaId: string) => string][] = [
 	// The model profile, the quality ceiling included (D-15, D-31), and one worker's overrides.
 	['PUT', '/api/admin/profile', () => '{"maxQualityRank":1}'],
 	['PUT', '/api/admin/workers/w1/settings', () => '{"stems":{"engine":"roformer","model":"bs-roformer-1297"}}'],
-	['POST', '/api/admin/library/delete-media', (id) => JSON.stringify({ mediaId: id })],
 	['POST', '/api/admin/library/lyrics-reselect', (id) => JSON.stringify({ mediaId: id, text: 'not the words' })],
 	[
 		'POST',
@@ -811,10 +809,11 @@ const HOST_ONLY_WRITES: [string, string, (mediaId: string) => string][] = [
 	],
 	['POST', '/api/admin/library/lyrics-edit/undo', (id) => JSON.stringify({ mediaId: id, rev: 0 })],
 	['POST', '/api/admin/library/lyrics-edit/auto', (id) => JSON.stringify({ mediaId: id, rev: 0 })],
-	['POST', '/api/admin/library/rename', (id) => JSON.stringify({ mediaId: id, title: 'Hijacked', artist: '' })],
-	['POST', '/api/admin/library/keep', (id) => JSON.stringify({ mediaId: id, keep: true })],
-	['POST', '/api/admin/library/delete', (id) => JSON.stringify({ mediaId: id })],
-	['POST', '/api/admin/library/undo', (id) => JSON.stringify({ mediaId: id })],
+	// D-46: the song is in the path; `{id}` is filled in below.
+	['PATCH', '/api/admin/library/{id}', () => JSON.stringify({ title: 'Hijacked' })],
+	['PUT', '/api/admin/library/{id}/keep', () => JSON.stringify({ kept: true })],
+	['DELETE', '/api/admin/library/{id}', () => ''],
+	['POST', '/api/admin/library/{id}/restore', () => JSON.stringify({ undo: 'x' })],
 	// The song is in the path (D-15 B9); the refusal comes before any lookup, so any id shows it.
 	['POST', '/api/admin/library/a-song/remake', () => JSON.stringify({ using: 'best' })],
 	['POST', '/api/admin/library/merge', (id) => JSON.stringify({ keepId: id, dropId: id })],
@@ -864,6 +863,12 @@ test('every old admin path answers 404', async ({ world }) => {
 		['POST', '/api/lyrics-reselect'],
 		['POST', '/api/lyrics-edit'],
 		['POST', '/api/library/manage/rename'],
+		// D-46: the song moved into the path, so these now match `[mediaId]` with no POST there (405).
+		['POST', '/api/admin/library/rename'],
+		['POST', '/api/admin/library/keep'],
+		['POST', '/api/admin/library/delete'],
+		['POST', '/api/admin/library/undo'],
+		['POST', '/api/admin/library/delete-media'],
 		['GET', '/api/library/sizes'],
 		['GET', '/api/library/same-song']
 	] as const) {
@@ -879,7 +884,8 @@ test('every old admin path answers 404', async ({ world }) => {
 test('every host-only write refuses a guest and a cookieless caller, in every spelling', async ({ world }) => {
 	const guest = await joinAs(world.baseURL, 'HostOnlyProbe');
 	const song = await world.awaitDemoTrack('caroline');
-	for (const [method, path, body] of HOST_ONLY_WRITES) {
+	for (const [method, template, body] of HOST_ONLY_WRITES) {
+		const path = template.replace('{id}', song.id);
 		for (const p of [path, path.replace('/api/', '/%61pi/'), `/x/..${path}`]) {
 			for (const [who, cookie] of [
 				['cookieless', ''],
