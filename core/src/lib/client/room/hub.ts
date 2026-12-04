@@ -1,0 +1,97 @@
+// C-01 Room settings: what the host card says (§4 Host card variants) and each area row's value (§4 Area list), read
+// off the party. Pure, so the rules are unit-tested; HostCard and RoomAreas render them.
+import { ROOM_CONTROLS, type HostState, type RoomControl, type RoomView } from '$lib/contract';
+import { t } from '$lib/copy';
+import { opensInMin } from '$lib/client/drawer/controls';
+
+export type HostCardView =
+	| { kind: 'none' }
+	| { kind: 'me'; line: string }
+	| { kind: 'other'; title: string; name: string; quiet: string; line: string; ask: RoomControl | 'host' };
+
+/** The host's locks in ROOM_CONTROLS order; all nine under "Lock everything". */
+export function locksOf(host: Pick<HostState, 'locks' | 'all'> | null): RoomControl[] {
+	if (!host) return [];
+	return ROOM_CONTROLS.filter((c) => host.all || host.locks.includes(c));
+}
+
+export function hostCardOf(
+	host: HostState | null,
+	meId: string | undefined,
+	nameOf: (singerId: string) => string,
+	nowMs: number
+): HostCardView {
+	if (!host) return { kind: 'none' };
+	const locks = locksOf(host);
+	const c = t.room.hostCard;
+	if (host.by.singerId === meId) return { kind: 'me', line: locks.length ? c.meLocked(locks.length) : c.meNone };
+	const name = nameOf(host.by.singerId);
+	const away = opensInMin(host.away, nowMs);
+	return {
+		kind: 'other',
+		title: c.otherTitle(name),
+		name,
+		quiet: away === null ? '' : c.quiet(name, away),
+		line: host.all ? t.host.locked.allPlate(name) : locks.length ? c.lockedSome(locks) : c.nothing,
+		// "Ask Alex" asks about the first lock, else about being the host (D-40 `control`).
+		ask: locks[0] ?? 'host'
+	};
+}
+
+/** A check that isn't ready, as an area row's tag (Sound and output, Screens). */
+export type CheckTag = { variant: 'warn'; label: string } | null;
+
+function checkTag(room: Pick<RoomView, 'checks'>, id: 'tv' | 'sound'): CheckTag {
+	const c = room.checks.find((x) => x.id === id);
+	if (!c || c.state === 'ready' || c.hiddenForRoom) return null;
+	const p = t.room.check.pill;
+	return {
+		variant: 'warn',
+		label: c.state === 'needs-you' ? p.needsYou : c.state === 'checking' ? p.checking : p.notReady
+	};
+}
+
+export interface AreaValue {
+	helper?: string;
+	value?: string;
+	tag?: { variant: 'warn' | 'ok'; label: string };
+}
+
+/** Each area row's helper, value and tag (C-01 §4 Area list), by href. */
+export function areaValues(
+	room: Pick<RoomView, 'settings' | 'phase' | 'phaseMode' | 'checks' | 'screens'>,
+	people: { here: boolean; away: boolean }[],
+	toFix: number
+): Record<string, AreaValue> {
+	const a = t.room.areas;
+	const s = room.settings;
+	const here = people.filter((p) => p.here && !p.away).length;
+	const away = people.filter((p) => p.away).length;
+	const screens = room.screens.filter((x) => x.status !== 'removed');
+	const behind = screens.filter((x) => x.sync === 'behind').length;
+	const tv = checkTag(room, 'tv');
+	const sound = checkTag(room, 'sound');
+	return {
+		'/room': {
+			helper: toFix ? a.readyHintFix : a.readyHintOk,
+			tag: toFix ? { variant: 'warn', label: t.room.sheet.toFix(toFix) } : { variant: 'ok', label: a.readyTag }
+		},
+		'/room/turns': { helper: a.turnsHint, value: s.whoCanSkip === 'singer' ? a.skipSinger : a.skipAnyone },
+		'/room/phases': { helper: room.phaseMode === 'manual' ? a.phasesManual : a.phasesAuto, value: a.phase(room.phase) },
+		'/room/people': { helper: a.peopleHint, value: a.peopleValue(here, away) },
+		// shortcut: no crate count until the crates pages (C-12) cache `GET /api/room/crates`.
+		'/room/crates': { helper: a.cratesHint },
+		'/room/tv/lyrics': { helper: a.lyricsHint },
+		'/room/tv/behind': { helper: a.behindHint, value: a.behindValue[s.tvBehind] },
+		'/room/tv/screen': { helper: a.onScreenHint },
+		'/room/sound': { helper: a.soundHint, ...(sound ? { tag: sound } : { value: a.soundValue[s.audioOutput] }) },
+		'/room/screens': {
+			helper: a.screensHint,
+			...(tv
+				? { tag: tv }
+				: behind
+					? { tag: { variant: 'warn', label: a.outOfSync(behind) } }
+					: { value: String(screens.length) })
+		}
+	};
+}

@@ -51,7 +51,7 @@
 
 <div class="room" data-ui="enc" data-screen={screen}>
 	<div class="split">
-		<RoomAreas current={areaOf(page.url.pathname)} nav />
+		<RoomAreas current={areaOf(page.url.pathname)} />
 		<div class="col" data-region="room-page">
 			<div class="head" data-region="room-head">
 				<span class="back"

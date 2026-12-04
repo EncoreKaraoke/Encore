@@ -1,0 +1,112 @@
+// C-01 §4: the host card's three variants and the area rows' values, as hub.ts reads them off the party.
+import { describe, expect, test } from 'bun:test';
+import type { HostState, RoomView } from '$lib/contract';
+import { areaValues, hostCardOf, locksOf } from '$lib/client/room/hub';
+
+const NOW = Date.parse('2026-12-04T21:40:00Z');
+const host = (o: Partial<HostState> = {}): HostState => ({
+	by: { singerId: 'alex' },
+	since: '2026-12-04T20:00:00Z',
+	locks: [],
+	all: false,
+	...o
+});
+const nameOf = () => 'Alex';
+
+describe('hostCardOf', () => {
+	test('no host, you, someone else', () => {
+		expect(hostCardOf(null, 'me', nameOf, NOW)).toEqual({ kind: 'none' });
+		expect(hostCardOf(host({ by: { singerId: 'me' } }), 'me', nameOf, NOW)).toEqual({
+			kind: 'me',
+			line: 'Nothing locked yet · open Host controls'
+		});
+		expect(hostCardOf(host({ by: { singerId: 'me' }, locks: ['skip', 'line'] }), 'me', nameOf, NOW)).toMatchObject({
+			line: '2 locked · open Host controls'
+		});
+	});
+
+	test('someone else: the locks in ROOM_CONTROLS order, everything, or nothing; Ask asks about the first lock', () => {
+		const some = hostCardOf(host({ locks: ['settings', 'skip'] }), 'me', nameOf, NOW);
+		expect(some).toMatchObject({
+			kind: 'other',
+			title: 'Alex is the host',
+			line: 'Locked: skip, turns, TV look and sound. Everything else is open.',
+			ask: 'skip',
+			quiet: ''
+		});
+		expect(hostCardOf(host(), 'me', nameOf, NOW)).toMatchObject({
+			line: 'Nothing is locked: everyone can still change everything.',
+			ask: 'host'
+		});
+		expect(hostCardOf(host({ all: true }), 'me', nameOf, NOW)).toMatchObject({
+			line: expect.stringContaining('Ready for tonight stays open')
+		});
+	});
+
+	test('a quiet host: whole minutes until the locks lift, counting down', () => {
+		const away = { since: '2026-12-04T21:30:00Z', opensAt: new Date(NOW + 5 * 60_000).toISOString() };
+		expect(hostCardOf(host({ away }), 'me', nameOf, NOW)).toMatchObject({
+			quiet: "Alex's phone is quiet: locks lift in 5 min. "
+		});
+		expect(hostCardOf(host({ away }), 'me', nameOf, NOW + 60_000)).toMatchObject({
+			quiet: "Alex's phone is quiet: locks lift in 4 min. "
+		});
+	});
+
+	test('locksOf: all nine under Lock everything', () => {
+		expect(locksOf(host({ all: true }))).toHaveLength(9);
+		expect(locksOf(null)).toEqual([]);
+	});
+});
+
+describe('areaValues', () => {
+	const room = (o: Partial<RoomView> = {}) =>
+		({
+			settings: { whoCanSkip: 'singer', tvBehind: 'viz', audioOutput: 'soundbar' },
+			phase: 'peak',
+			phaseMode: 'manual',
+			checks: [],
+			screens: [
+				{ id: 'tv', status: 'ok', sync: 'ok' },
+				{ id: 's2', status: 'ok', sync: 'ok' }
+			],
+			...o
+		}) as unknown as RoomView;
+
+	test('values from the settings, the phase and the people', () => {
+		const v = areaValues(
+			room(),
+			[
+				{ here: true, away: false },
+				{ here: true, away: true }
+			],
+			0
+		);
+		expect(v['/room']).toEqual({ helper: 'Every check is ready', tag: { variant: 'ok', label: 'Ready' } });
+		expect(v['/room/turns']!.value).toBe('Only the singer');
+		expect(v['/room/phases']).toEqual({ helper: 'Auto paused: pick one', value: 'Peak' });
+		expect(v['/room/people']!.value).toBe('1 here, 1 away');
+		expect(v['/room/tv/behind']!.value).toBe('Visualizer');
+		expect(v['/room/sound']!.value).toBe('Soundbar');
+		expect(v['/room/screens']!.value).toBe('2');
+	});
+
+	test('a check not ready, or a screen behind, shows as a tag instead of the value', () => {
+		const v = areaValues(
+			room({
+				checks: [{ id: 'sound', state: 'needs-you' }] as RoomView['checks'],
+				screens: [{ id: 's2', status: 'ok', sync: 'behind' }] as RoomView['screens']
+			}),
+			[],
+			2
+		);
+		expect(v['/room']!.tag).toEqual({ variant: 'warn', label: '2 to fix' });
+		expect(v['/room/sound']).toEqual({
+			helper: 'Where sound plays, test sound',
+			tag: { variant: 'warn', label: 'Needs you' }
+		});
+		expect(v['/room/screens']!.tag).toEqual({ variant: 'warn', label: '1 out of sync' });
+		const down = areaValues(room({ checks: [{ id: 'tv', state: 'not-ready' }] as RoomView['checks'] }), [], 1);
+		expect(down['/room/screens']!.tag).toEqual({ variant: 'warn', label: 'Not ready' });
+	});
+});

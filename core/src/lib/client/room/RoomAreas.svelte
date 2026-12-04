@@ -1,63 +1,47 @@
-<!-- The Room settings area list (C-01 §4, C-04 §3.1): the groups of rows that open each Room settings page. In the
-  shell's split view (`nav`) it is the left column, with Tonight's "Ready for tonight" first and the current area
-  marked; a locked area reads "Locked" and still opens. shortcut: label and icon only; C-01 adds the Host row, the
-  sheet rows, the helpers and the values. -->
+<!-- The split view's area list (C-01 §3-§4, C-04 §3.1): the left column of every Room settings page, Tonight's
+  "Ready for tonight" first with its "N to fix" (R2-15), the current area marked; a locked area reads "Locked" and
+  still opens. The hub's own list, with helpers and values, is HubAreas. -->
 <script lang="ts">
-	import type { Component } from 'svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import Bolt from '$lib/components/enc/icons/Bolt.svelte';
-	import Browse from '$lib/components/enc/icons/Browse.svelte';
-	import Check from '$lib/components/enc/icons/Check.svelte';
-	import Guide from '$lib/components/enc/icons/Guide.svelte';
-	import Host from '$lib/components/enc/icons/Host.svelte';
+	import { toFixOf } from '$lib/client/nowbar/from-party';
+	import Tag from '$lib/components/enc/tag/Tag.svelte';
 	import Lock from '$lib/components/enc/icons/Lock.svelte';
-	import Mic from '$lib/components/enc/icons/Mic.svelte';
-	import Moon from '$lib/components/enc/icons/Moon.svelte';
-	import People from '$lib/components/enc/icons/People.svelte';
-	import Qr from '$lib/components/enc/icons/Qr.svelte';
-	import Queue from '$lib/components/enc/icons/Queue.svelte';
-	import { areaGroups, type AreaIcon } from './areas';
+	import { areaGroups } from './areas';
+	import { AREA_ICONS } from './area-icons';
 
 	interface Props {
 		/** The current area's href (a child page passes its parent's, C-13 → /room/crates). */
 		current: string;
-		/** The split view's left column: adds Tonight and `aria-current`. */
-		nav?: boolean;
 	}
-	let { current, nav = false }: Props = $props();
+	let { current }: Props = $props();
 
-	const ICONS: Record<AreaIcon, Component> = {
-		check: Check,
-		queue: Queue,
-		moon: Moon,
-		people: People,
-		host: Host,
-		mic: Mic,
-		bolt: Bolt,
-		qr: Qr,
-		guide: Guide,
-		browse: Browse
-	};
-	const groups = $derived(areaGroups(nav));
+	const groups = areaGroups(true);
+	const toFix = $derived(toFixOf(party.room));
 	const locked = (control: string | null) =>
 		control !== null && party.me?.capabilities[control as keyof typeof party.me.capabilities] === 'locked';
 </script>
 
-{#snippet list()}
+<nav class="areas" aria-label={t.room.shell.areasNav} data-region="room-areas">
+	<h2>{t.room.shell.areasTitle}</h2>
 	{#each groups as g (g.id)}
 		<section class="group">
 			<h3>{g.title}</h3>
 			<ul>
 				{#each g.areas as area (area.href)}
-					{@const Icon = ICONS[area.icon]}
-					{@const here = nav && area.href === current}
+					{@const Icon = AREA_ICONS[area.icon]}
+					{@const here = area.href === current}
 					<li>
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- shortcut: the area pages are C-01 to C-14's routes, not built yet, so resolve() cannot type them. -->
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- shortcut: the area pages are C-02 to C-14's routes, not built yet, so resolve() cannot type them. -->
 						<a class="row" class:cur={here} href={area.href} aria-current={here ? 'page' : undefined}>
 							<Icon aria-hidden="true" class="ic" />
 							<span class="label">{area.label}</span>
-							{#if locked(area.control)}
+							{#if area.href === '/room'}
+								<Tag
+									variant={toFix ? 'warn' : 'ok'}
+									label={toFix ? t.room.sheet.toFix(toFix) : t.room.areas.readyTag}
+								/>
+							{:else if locked(area.control)}
 								<span class="tag"><Lock aria-hidden="true" />{t.room.shell.areaLocked}</span>
 							{/if}
 						</a>
@@ -66,24 +50,13 @@
 			</ul>
 		</section>
 	{/each}
-{/snippet}
-
-{#if nav}
-	<nav class="areas nav" aria-label={t.room.shell.areasNav} data-region="room-areas">
-		<h2>{t.room.shell.areasTitle}</h2>
-		{@render list()}
-	</nav>
-{:else}
-	<div class="areas" data-region="room-hub-areas">{@render list()}</div>
-{/if}
+</nav>
 
 <style>
 	.areas {
 		display: grid;
 		gap: var(--enc-space-lg);
 		min-width: 0;
-	}
-	.nav {
 		padding: var(--enc-space-md) var(--enc-space-base) var(--enc-space-xl);
 	}
 	h2 {

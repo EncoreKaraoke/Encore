@@ -494,24 +494,66 @@ export const en = {
 			endHint: 'Asks first. The TV plays the highlights.',
 			endLocked: (host: string) => `Locked by ${host}`
 		},
-		// C-01 §8: the hub's titles and the area list's labels (ENC-WIDE-005 uses them in the split view's nav; C-01
-		// adds the helpers and values).
+		// C-01 §8: the hub's titles, its host card and its area list. The Host row reuses the Room sheet's words above.
 		hub: {
 			title: 'Room settings',
 			titleSplit: 'Ready for tonight'
 		},
+		hostCard: {
+			noneTitle: 'No host: everyone can change these.',
+			noneBody: ' Every change has Undo, and the TV says who did it.',
+			take: 'Take host',
+			meTitle: "You're the host",
+			meLocked: (n: number) => `${n} locked · open Host controls`,
+			meNone: 'Nothing locked yet · open Host controls',
+			otherTitle: (host: string) => `${host} is the host`,
+			quiet: (host: string, n: number) => `${host}'s phone is quiet: locks lift in ${n} min. `,
+			// `locks` in ROOM_CONTROLS order, joined with ", " as the prototype does (not Intl.ListFormat).
+			lockedSome: (locks: RoomControl[]) =>
+				`Locked: ${locks.map((c) => CONTROL[c]).join(', ')}. Everything else is open.`,
+			what: (c: RoomControl) => CONTROL[c],
+			nothing: 'Nothing is locked: everyone can still change everything.'
+		},
 		areas: {
-			group: { tonight: 'Tonight', party: 'The party', tv: 'The TV' },
+			group: {
+				tonight: 'Tonight',
+				host: 'Host',
+				party: 'The party',
+				tv: 'The TV',
+				moments: "Tonight's moments"
+			},
 			ready: 'Ready for tonight',
+			readyHintFix: 'Each check with its fix',
+			readyHintOk: 'Every check is ready',
+			readyTag: 'Ready',
 			turns: 'Turns',
+			turnsHint: 'Who can skip, songs per guest, quiet phones',
+			skipAnyone: 'Anyone',
+			skipSinger: 'Only the singer',
 			phases: 'Night phases',
+			phasesAuto: 'Switch on their own, with a prompt first',
+			phasesManual: 'Auto paused: pick one',
+			phase: (p: Phase) => PHASE[p],
 			people: 'People in the room',
+			peopleHint: "Who's here and away; remove someone",
+			peopleValue: (n: number, m: number) => `${n} here${m ? `, ${m} away` : ''}`,
 			crates: 'Crates',
+			cratesHint: 'Make, edit and feature collections',
 			lyrics: 'TV look: lyrics',
+			lyricsHint: 'Size, style and timing of the words',
 			behind: 'Behind the lyrics',
+			behindHint: 'What the TV shows behind the words',
+			behindValue: { beat: 'Song colours', one: 'One colour', viz: 'Visualizer' },
 			onScreen: 'On screen',
+			onScreenHint: "Progress, who's next, cheers, join QR",
 			sound: 'Sound and output',
-			screens: 'Screens'
+			soundHint: 'Where sound plays, test sound',
+			soundValue: { tv: 'TV speakers', soundbar: 'Soundbar', box: "Box's speaker" },
+			screens: 'Screens',
+			screensHint: 'The TV and extra screens',
+			outOfSync: (n: number) => `${n} out of sync`,
+			endNight: 'End the night',
+			endNightHint: 'TV finale, then everyone gets their night'
 		},
 		shell: {
 			back: 'Back',

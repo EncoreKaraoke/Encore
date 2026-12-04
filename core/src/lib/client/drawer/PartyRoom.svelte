@@ -7,8 +7,8 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
-	import { api } from '$lib/party/api';
 	import { toast } from '$lib/components/enc/toast/toast';
+	import { endNight as endNightOp } from '$lib/client/room/end-night';
 	import { closeRoomSheet, leaveDrawer, openRoomSheet, roomSheetTo } from '$lib/client/shell/history.svelte';
 	import { toFixOf } from '$lib/client/nowbar/from-party';
 	import { hostStateOf } from './controls';
@@ -34,16 +34,7 @@
 		if (open) void roomSheet.load();
 	});
 
-	async function endNight(): Promise<void> {
-		const res = await api.post<{ undoUntil: string }>('/api/room/night/end');
-		if (!res.ok) throw { code: res.code };
-		const myName = (meId && party.people.get(meId)?.firstName) || t.state.someone;
-		toast.undo(
-			t.toast.endNight,
-			{ kind: 'local', run: () => void api.delete('/api/room/night/end') },
-			{ tv: t.notice.endNight({ by: myName }), durationMs: Date.parse(res.data.undoUntil) - Date.now() }
-		);
-	}
+	const endNight = () => endNightOp((meId && party.people.get(meId)?.firstName) || t.state.someone);
 	function navigate(e: MouseEvent): void {
 		const href = (e.currentTarget as HTMLAnchorElement | null)?.getAttribute('href');
 		if (!href) return;
