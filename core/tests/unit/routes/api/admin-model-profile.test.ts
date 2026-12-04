@@ -1,6 +1,6 @@
 // ENC-API-081 (D-15 B2, B3; D-31): the model profile and per-worker overrides, through the real hub hello and the admin
 // handlers. Load confirmation (B7) and the align/speech-to-text catalogue checks (B4) are ENC-API-082's.
-import { test, expect, afterEach } from 'bun:test';
+import { test, expect, afterEach, spyOn } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
@@ -433,6 +433,25 @@ test('a profile change asks every connected worker it changes, and one refusal p
 		['w2', 3],
 		['w1', 0]
 	]);
+});
+
+test('a worker that refuses the put-back is logged by name with its line, and the save is still refused', async () => {
+	const { app, hub, admin, answers } = boot();
+	hub.handle(hello('w1', ['stems', 'align']));
+	hub.handle(hello('w2', ['stems', 'align']));
+	answers.set('w1', (cmd) => (cmd.concurrency === 0 ? 'stuck on 3' : true));
+	answers.set('w2', (cmd) => (cmd.concurrency === 3 ? 'busy' : true));
+	const warn = spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		await refused(await putProfile(event(admin, {}, { stems: { concurrency: 3 } }, 'PUT')), 422);
+		const lines = warn.mock.calls.map((c) => String(c[0]));
+		expect(lines.filter((l) => l.includes('did not go back'))).toEqual([
+			'[settings] worker w1 did not go back to 0 jobs at once after a refused save: stuck on 3'
+		]);
+	} finally {
+		warn.mockRestore();
+	}
+	expect(app.settings.getProfile().stems.concurrency).toBe(0);
 });
 
 test('a worker that does not answer refuses the change once the wait runs out', async () => {
