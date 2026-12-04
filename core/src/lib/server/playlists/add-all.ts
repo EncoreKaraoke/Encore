@@ -13,8 +13,8 @@ interface Plan {
 	fits: string[];
 }
 
-/** Each item sorted into the five counts. A song already being made needs prep but no new process, so it always fits;
- *  one needing a new process takes a slot of the singer's cap (`max_processes_per_singer`). shortcut: the line has no
+/** Each item sorted into the five counts. A song already being made needs prep but no new process, so it always fits,
+ *  and so does a held one (D-12); one needing a new process takes a slot of the singer's cap (`max_processes_per_singer`). shortcut: the line has no
  *  per-singer limit for ready songs yet (D-43 `songsPerGuest`), so ready ones always fit; D-11's "failed tonight" counts
  *  as `cantMake` once ENC-API-035 marks it. */
 function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
@@ -30,6 +30,7 @@ function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
 	let slots = cap === PROCESSES_UNCAPPED ? Infinity : Math.max(0, cap - countInFlightProcesses(singerId, deps));
 	const report: AddAllReport = { ready: 0, needPrep: 0, cantMake: 0, already: 0, dontFit: 0 };
 	const fits: string[] = [];
+	const held = !app.workerHub.canMake();
 	const seen = new Set<string>();
 	for (const item of app.playlists.itemsOf([row.id])) {
 		const media: Media | undefined = lib.get(origin(item.mediaRefSource, item.mediaRef));
@@ -47,7 +48,8 @@ function plan(app: EncoreApp, row: PlaylistRow, singerId: string): Plan {
 			continue;
 		}
 		seen.add(media.id);
-		if (state === 'ready' || state === 'playing') {
+		// D-12: with no maker in the room a song still to be made is held, and waits in its place like a ready one.
+		if (state === 'ready' || state === 'playing' || held) {
 			report.ready++;
 			fits.push(media.id);
 			continue;

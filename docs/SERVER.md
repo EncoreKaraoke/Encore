@@ -1645,7 +1645,8 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
 - **Add all (`add-all.ts`, G-16).** `POST …/{id}/add-all/preview` sorts every item into the five counts: `ready`,
   `needPrep`, `cantMake` (a song gone from the library, or one no source can fetch), `already` (a waiting turn of yours)
   and `dontFit`. A song already being made always fits; one that needs a new process takes a slot of the singer's
-  `max_processes_per_singer`, and what is left over is `dontFit`. `POST …/{id}/add-all { confirm: true }` counts again
+  `max_processes_per_singer`, and what is left over is `dontFit`. While the room has no maker (D-12), a song still to
+  be made is held, so it counts as `ready` and takes no slot. `POST …/{id}/add-all { confirm: true }` counts again
   and adds what fits, in list order, each through the line's own gate (`handleQueueCommand`), so the line's deltas go
   out and fair order decides when each plays; a song the line refuses then counts as `dontFit`, and `added` lists the
   new turns. Both are the owner's only: anyone else's playlist is `404 not_found` (DL-OWN-07). shortcut: the line has

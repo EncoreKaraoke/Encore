@@ -65,10 +65,12 @@ function installApp() {
 		]),
 		pendingDeletes: new PendingDeletes(() => {}),
 		publish: () => {},
-		now: (): number => clock.at
+		now: (): number => clock.at,
+		workerHub: { canMake: () => maker.on }
 	};
 	const clock = { at: T0 };
-	const full = { ...app, clock, signer: createSigner(undefined, app.now) };
+	const maker = { on: true };
+	const full = { ...app, clock, maker, signer: createSigner(undefined, app.now) };
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = full;
 	return full;
 }
@@ -220,6 +222,18 @@ test('AC2: Add all never exceeds the pick limit and reports dontFit; it adds onl
 	// A song the line refuses when it runs counts as not fitting.
 	const refused = addAll(app as unknown as EncoreApp, row, theo.id, () => null);
 	expect(refused).toMatchObject({ dontFit: 3, added: [] });
+});
+
+test('D-12: with no maker in the room, a held song counts as ready in the preview and the add, past the pick limit', async () => {
+	const app = installApp();
+	const { theo, id } = await fixture(app);
+	app.settings.setGlobal({ maxProcessesPerSinger: 1 });
+	app.maker.on = false;
+	const counts = { ready: 3, needPrep: 0, cantMake: 2, already: 1, dontFit: 0 };
+	expect((await json(await preview(theo.sessionToken, id))).data).toEqual(counts);
+	const row = app.playlists.get({ singerId: theo.id, personId: null }, id)!;
+	const report = addAll(app as unknown as EncoreApp, row, theo.id, (m) => `turn-${m}`);
+	expect(report).toEqual({ ...counts, added: ['turn-ready1', 'turn-unmade1', 'turn-unmade2'] });
 });
 
 test('AC4: Add all, preview and add, is the owner’s only; anyone else gets 404 not_found; the add needs confirm', async () => {
