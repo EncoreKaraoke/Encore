@@ -21,11 +21,12 @@ const UNLOWERABLE = [
 ];
 
 // Old-UI uses of an unlowerable feature that may ship until their screen is replaced. Each names its rule, the
-// selector it sits on (built file names are hashed) and the PR that deletes it. Anything else still fails.
+// whole selector of the rule it sits in (built file names are hashed) and the PR that deletes it. The selector must
+// match end to end, so a rule the minifier merged into the same list, or a longer descendant chain, still fails.
 const EXCEPTIONS = [
 	{
 		rule: 'field-sizing',
-		selector: /\.pick \[data-slot=native-select\]\s*\{\s*$/,
+		selector: /^\.panel\.svelte-[a-z0-9]+ \.pick \[data-slot=native-select\]$/,
 		// 2026-12-03 (ENC-QA-030): old SettingsScope.svelte; its row already wraps where field-sizing is unsupported.
 		// Deleted by the Phase 6 Room settings switch PR.
 		why: 'old SettingsScope select, until the Room settings switch PR'
@@ -120,14 +121,22 @@ function lowered(file, css) {
 	return changed.map((p) => ({ file, ...where(p), rule: 'not lowered', text: p }));
 }
 
+/** The whole selector of the rule whose block holds `at`, trimmed: from the delimiter before the block's `{`. */
+function selectorAt(masked, at) {
+	const open = masked.lastIndexOf('{', at);
+	if (open < 0 || masked.lastIndexOf('}', at) > open) return '';
+	const start = Math.max(...['}', '{', ';'].map((c) => masked.lastIndexOf(c, open - 1))) + 1;
+	return masked.slice(start, open).trim();
+}
+
 function baselineFindings(file, css) {
 	// An @supports condition only asks (Tailwind tests `color:rgb(from red r g b)`), so it is not a use.
 	const masked = mask(css).replace(/@supports[^{]*/g, (s) => ' '.repeat(s.length));
 	const hits = [];
 	for (const [rule, re] of UNLOWERABLE)
 		for (const m of masked.matchAll(re)) {
-			const before = masked.slice(Math.max(0, m.index - 120), m.index);
-			const excepted = EXCEPTIONS.find((x) => x.rule === rule && x.selector.test(before))?.why;
+			const sel = selectorAt(masked, m.index);
+			const excepted = EXCEPTIONS.find((x) => x.rule === rule && x.selector.test(sel))?.why;
 			hits.push({ file, ...lineCol(css, m.index), rule, text: snippet(css, m.index), excepted });
 		}
 	try {

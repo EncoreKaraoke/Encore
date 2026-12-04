@@ -137,7 +137,8 @@ test('--css111: TV denylist findings are printed but do not fail it; a Chrome 11
 });
 
 test('the old SettingsScope field-sizing is excepted and listed; any other field-sizing still fails', () => {
-	const old = '.panel.s-x .pick [data-slot=native-select]{field-sizing:content;border-color:transparent}\n';
+	// As the build compiles SettingsScope.svelte: Svelte's scoping class, then the component's own selector.
+	const old = '.panel.svelte-1u1do9x .pick [data-slot=native-select]{field-sizing:content;border-color:transparent}\n';
 	const ok = run({ 'old.css': old }, [], ['--css111']);
 	expect(ok.out).toContain('CSS Chrome 111 (04 §9): 0 finding(s) in 1 file(s)');
 	expect(ok.out).toContain('excepted (1):');
@@ -150,6 +151,23 @@ test('the old SettingsScope field-sizing is excepted and listed; any other field
 	const both = run({ 'both.css': old + '.x textarea{field-sizing:content}\n' }, [], ['--css111']);
 	expect(both.out).toContain('1 finding(s) in 1 file(s)');
 	expect(both.status).toBe(1);
+});
+
+test('the exception matches the whole selector: a merged list or a longer descendant chain still fails', () => {
+	const sel = '.panel.svelte-1u1do9x .pick [data-slot=native-select]';
+	for (const css of [
+		// The minifier merges rules with identical declarations into one selector list.
+		`.newtv-input,${sel}{field-sizing:content}\n`,
+		`${sel},.newtv-input{field-sizing:content}\n`,
+		// A new rule whose selector only ends like the old one.
+		'.newpanel .pick [data-slot=native-select]{field-sizing:content}\n',
+		`.tv ${sel}{field-sizing:content}\n`
+	]) {
+		const r = run({ 'x.css': css }, [], ['--css111']);
+		expect(r.out, css).toContain('1 finding(s) in 1 file(s)');
+		expect(r.out, css).not.toContain('excepted');
+		expect(r.status, css).toBe(1);
+	}
 });
 
 test('without a build it says so', () => {
