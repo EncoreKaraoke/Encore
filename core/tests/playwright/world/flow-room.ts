@@ -110,8 +110,10 @@ const STAND_INS: Record<string, string> = {
 /** The screen a flow diagram names, by its id (G-xx, H-xx, S-xx, T-xx). */
 export const screenOf = (page: Page, id: string) => page.locator(STAND_INS[id] ?? `[data-screen="${id}"]`).first();
 
+/** Asserts it, and names it on the test (`flow-screen`) for the coverage report, scripts/screen-coverage.mjs. */
 export async function expectScreen(page: Page, id: string): Promise<void> {
 	await expect(screenOf(page, id), `${page.url()} shows ${id}`).toBeVisible();
+	test.info().annotations.push({ type: 'flow-screen', description: id });
 }
 
 export { expect };

@@ -1,0 +1,479 @@
+{
+	"commit": "2f83f6b",
+	"surfaces": [
+		{
+			"name": "Guest phone",
+			"screens": [
+				{
+					"id": "G-01",
+					"priority": "P0"
+				},
+				{
+					"id": "G-02",
+					"priority": "P0"
+				},
+				{
+					"id": "G-03",
+					"priority": "P0"
+				},
+				{
+					"id": "G-04",
+					"priority": "P1"
+				},
+				{
+					"id": "G-05",
+					"priority": "P0"
+				},
+				{
+					"id": "G-06",
+					"priority": "P0"
+				},
+				{
+					"id": "G-07",
+					"priority": "P0"
+				},
+				{
+					"id": "G-08",
+					"priority": "P0"
+				},
+				{
+					"id": "G-09",
+					"priority": "P1"
+				},
+				{
+					"id": "G-10",
+					"priority": "P0"
+				},
+				{
+					"id": "G-11",
+					"priority": "P1"
+				},
+				{
+					"id": "G-12",
+					"priority": "P0"
+				},
+				{
+					"id": "G-13",
+					"priority": "P0"
+				},
+				{
+					"id": "G-14",
+					"priority": "P0"
+				},
+				{
+					"id": "G-15",
+					"priority": "P0"
+				},
+				{
+					"id": "G-16",
+					"priority": "P1"
+				},
+				{
+					"id": "G-17",
+					"priority": "P1"
+				},
+				{
+					"id": "G-18",
+					"priority": "P0"
+				},
+				{
+					"id": "G-19",
+					"priority": "P0"
+				},
+				{
+					"id": "G-20",
+					"priority": "P0"
+				},
+				{
+					"id": "G-21",
+					"priority": "P0"
+				},
+				{
+					"id": "G-22",
+					"priority": "P0"
+				},
+				{
+					"id": "G-23",
+					"priority": "P0"
+				},
+				{
+					"id": "G-24",
+					"priority": "P0"
+				},
+				{
+					"id": "G-25",
+					"priority": "P0"
+				},
+				{
+					"id": "G-26",
+					"priority": "P1"
+				},
+				{
+					"id": "G-27",
+					"priority": "P0"
+				},
+				{
+					"id": "G-28",
+					"priority": "P1"
+				},
+				{
+					"id": "G-29",
+					"priority": "P0"
+				},
+				{
+					"id": "G-30",
+					"priority": "P1"
+				},
+				{
+					"id": "G-31",
+					"priority": "P1"
+				},
+				{
+					"id": "G-32",
+					"priority": "P1"
+				},
+				{
+					"id": "G-33",
+					"priority": "P1"
+				},
+				{
+					"id": "G-34",
+					"priority": "P1"
+				},
+				{
+					"id": "G-35",
+					"priority": "P1"
+				},
+				{
+					"id": "G-36",
+					"priority": "P1"
+				},
+				{
+					"id": "G-37",
+					"priority": "P1"
+				}
+			]
+		},
+		{
+			"name": "Room controls on the phone",
+			"screens": [
+				{
+					"id": "H-03",
+					"priority": "P0"
+				},
+				{
+					"id": "H-04",
+					"priority": "P0"
+				},
+				{
+					"id": "H-05",
+					"priority": "P0"
+				},
+				{
+					"id": "H-06",
+					"priority": "P0"
+				},
+				{
+					"id": "H-07",
+					"priority": "P0"
+				},
+				{
+					"id": "H-08",
+					"priority": "P1"
+				},
+				{
+					"id": "H-09",
+					"priority": "P1"
+				},
+				{
+					"id": "H-10",
+					"priority": "P0"
+				}
+			]
+		},
+		{
+			"name": "Room settings",
+			"screens": [
+				{
+					"id": "C-01",
+					"priority": "P0"
+				},
+				{
+					"id": "C-02",
+					"priority": "P1"
+				},
+				{
+					"id": "C-03",
+					"priority": "P1"
+				},
+				{
+					"id": "C-04",
+					"priority": "P1"
+				},
+				{
+					"id": "C-05",
+					"priority": "P1"
+				},
+				{
+					"id": "C-06",
+					"priority": "P1"
+				},
+				{
+					"id": "C-07",
+					"priority": "P1"
+				},
+				{
+					"id": "C-08",
+					"priority": "P1"
+				},
+				{
+					"id": "C-09",
+					"priority": "P1"
+				},
+				{
+					"id": "C-10",
+					"priority": "P1"
+				},
+				{
+					"id": "C-11",
+					"priority": "P1"
+				},
+				{
+					"id": "C-12",
+					"priority": "P0"
+				},
+				{
+					"id": "C-13",
+					"priority": "P0"
+				},
+				{
+					"id": "C-14",
+					"priority": "P0"
+				},
+				{
+					"id": "C-22",
+					"priority": "P1"
+				},
+				{
+					"id": "C-23",
+					"priority": "P1"
+				},
+				{
+					"id": "C-24",
+					"priority": "P1"
+				},
+				{
+					"id": "C-25",
+					"priority": "P1"
+				}
+			]
+		},
+		{
+			"name": "TV",
+			"screens": [
+				{
+					"id": "T-01",
+					"priority": "P0"
+				},
+				{
+					"id": "T-02",
+					"priority": "P0"
+				},
+				{
+					"id": "T-03",
+					"priority": "P0"
+				},
+				{
+					"id": "T-04",
+					"priority": "P0"
+				},
+				{
+					"id": "T-05",
+					"priority": "P1"
+				},
+				{
+					"id": "T-06",
+					"priority": "P0"
+				},
+				{
+					"id": "T-07",
+					"priority": "P0"
+				},
+				{
+					"id": "T-08",
+					"priority": "P1"
+				},
+				{
+					"id": "T-09",
+					"priority": "P1"
+				},
+				{
+					"id": "T-10",
+					"priority": "P1"
+				},
+				{
+					"id": "T-11",
+					"priority": "P1"
+				},
+				{
+					"id": "T-12",
+					"priority": "P1"
+				},
+				{
+					"id": "T-13",
+					"priority": "P1"
+				},
+				{
+					"id": "T-14",
+					"priority": "P1"
+				},
+				{
+					"id": "T-15",
+					"priority": "P1"
+				},
+				{
+					"id": "T-16",
+					"priority": "P0"
+				}
+			]
+		},
+		{
+			"name": "Server admin",
+			"screens": [
+				{
+					"id": "A-03",
+					"priority": "P2"
+				},
+				{
+					"id": "A-04",
+					"priority": "P1"
+				},
+				{
+					"id": "A-05",
+					"priority": "P1"
+				},
+				{
+					"id": "A-06",
+					"priority": "P1"
+				},
+				{
+					"id": "A-07",
+					"priority": "P1"
+				},
+				{
+					"id": "A-08",
+					"priority": "P1"
+				},
+				{
+					"id": "A-09",
+					"priority": "P1"
+				},
+				{
+					"id": "A-10",
+					"priority": "P1"
+				},
+				{
+					"id": "A-11",
+					"priority": "P1"
+				},
+				{
+					"id": "A-12",
+					"priority": "P1"
+				},
+				{
+					"id": "A-13",
+					"priority": "P1"
+				},
+				{
+					"id": "A-14",
+					"priority": "P1"
+				},
+				{
+					"id": "A-15",
+					"priority": "P1"
+				},
+				{
+					"id": "A-16",
+					"priority": "P1"
+				},
+				{
+					"id": "A-17",
+					"priority": "P1"
+				},
+				{
+					"id": "A-18",
+					"priority": "P1"
+				},
+				{
+					"id": "A-19",
+					"priority": "P2"
+				},
+				{
+					"id": "A-20",
+					"priority": "P1"
+				},
+				{
+					"id": "A-21",
+					"priority": "P2"
+				},
+				{
+					"id": "A-22",
+					"priority": "P2"
+				},
+				{
+					"id": "A-23",
+					"priority": "P1"
+				},
+				{
+					"id": "A-24",
+					"priority": "P1"
+				}
+			]
+		},
+		{
+			"name": "Shared states",
+			"screens": [
+				{
+					"id": "S-01",
+					"priority": "P0"
+				},
+				{
+					"id": "S-02",
+					"priority": "P0"
+				},
+				{
+					"id": "S-03",
+					"priority": "P1"
+				},
+				{
+					"id": "S-04",
+					"priority": "P0"
+				},
+				{
+					"id": "S-05",
+					"priority": "P0"
+				},
+				{
+					"id": "S-06",
+					"priority": "P0"
+				},
+				{
+					"id": "S-07",
+					"priority": "P1"
+				},
+				{
+					"id": "S-08",
+					"priority": "P1"
+				},
+				{
+					"id": "S-09",
+					"priority": "P0"
+				},
+				{
+					"id": "S-10",
+					"priority": "P1"
+				}
+			]
+		}
+	]
+}
