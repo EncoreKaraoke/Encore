@@ -2,7 +2,7 @@
 
 import { and, desc, eq, gte, inArray, isNull, lt, lte, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { nightOptOuts, nights, performanceCheers, performances } from '../db/schema';
+import { nightDiscards, nightOptOuts, nights, performanceCheers, performances } from '../db/schema';
 import { ulid } from '../../contract';
 import { TONIGHT_NIGHT_ID } from '../../contract/nights';
 
@@ -118,12 +118,37 @@ export class NightLog {
 	/** By entry: the partner of a KEPT duet row who opted out, never written to the row (#2434), held so tonight's
 	 *  recap still counts them. Same in-memory rule as `#unkept`. */
 	#unkeptPartners = new Map<string, { partnerSingerId: string; partnerPersonId: string | null; endedAt: number }>();
-	/** shortcut: in memory, so a restart before the night ends keeps tonight's rows a Delete history meant to drop. */
+	/** Mirrors `night_discards` (#2481), so a restart before the night ends still drops what was asked. */
 	#discards: Discard[] = [];
 	#version = 0;
 
 	constructor(db: DB) {
 		this.#db = db;
+		this.#discards = db
+			.select()
+			.from(nightDiscards)
+			.all()
+			.map((r) => ({
+				roomId: r.roomId,
+				nightId: r.nightId,
+				owner: { singerId: r.singerId, personId: r.personId },
+				why: r.why,
+				sangBefore: r.sangBefore,
+				...(r.settledAt === null ? {} : { settledAt: r.settledAt })
+			}));
+	}
+
+	/** At boot (#2481): drop what a Delete history or Keep off asked for, for each night that ended while we were down. */
+	settlePending(now: number): void {
+		this.#settle(now);
+	}
+
+	#discardKey(d: Discard) {
+		return and(
+			eq(nightDiscards.nightId, d.nightId),
+			eq(nightDiscards.singerId, d.owner.singerId),
+			eq(nightDiscards.why, d.why)
+		);
 	}
 
 	/** Bumped by every write, so a cached recap knows to rebuild. */
@@ -287,12 +312,21 @@ export class NightLog {
 
 	/** Drops what a discard marked, for each night that has ended since. */
 	#settle(now: number): void {
-		this.#discards = this.#discards.filter((d) => d.settledAt === undefined || d.settledAt > now - UNKEPT_HOLD_MS);
+		const old = this.#discards.filter((d) => d.settledAt !== undefined && d.settledAt <= now - UNKEPT_HOLD_MS);
+		if (old.length) {
+			this.#discards = this.#discards.filter((d) => !old.includes(d));
+			this.#db.transaction((tx) => {
+				for (const d of old) tx.delete(nightDiscards).where(this.#discardKey(d)).run();
+			});
+		}
 		const due = this.#discards.filter((d) => this.#ended(d.roomId, d.nightId, now));
 		if (!due.length) return;
 		this.#db.transaction((tx) => {
 			for (const d of due) {
-				d.settledAt ??= now;
+				if (d.settledAt === undefined) {
+					d.settledAt = now;
+					tx.update(nightDiscards).set({ settledAt: now }).where(this.#discardKey(d)).run();
+				}
 				this.#dropNights(tx, d.owner, [d.nightId], now);
 			}
 		});
@@ -702,8 +736,20 @@ export class NightLog {
 
 	#discard(d: Discard): void {
 		const same = (o: HistoryOwner) => o.singerId === d.owner.singerId && o.personId === d.owner.personId;
-		if (!this.#discards.some((x) => x.nightId === d.nightId && x.why === d.why && same(x.owner)))
-			this.#discards.push(d);
+		if (this.#discards.some((x) => x.nightId === d.nightId && x.why === d.why && same(x.owner))) return;
+		this.#discards.push(d);
+		this.#db
+			.insert(nightDiscards)
+			.values({
+				roomId: d.roomId,
+				nightId: d.nightId,
+				singerId: d.owner.singerId,
+				personId: d.owner.personId,
+				why: d.why,
+				sangBefore: !!d.sangBefore
+			})
+			.onConflictDoNothing()
+			.run();
 	}
 
 	/** Keep me: tonight's turns so far become the person's, and so does "Don't keep my nights". */
@@ -766,6 +812,10 @@ export class NightLog {
 		this.#settle(now);
 		if (on) {
 			this.#discards = this.#discards.filter((d) => d.why !== 'keep' || !subjects.includes(d.owner.singerId));
+			this.#db
+				.delete(nightDiscards)
+				.where(and(eq(nightDiscards.why, 'keep'), inArray(nightDiscards.singerId, subjects)))
+				.run();
 			this.#db.delete(nightOptOuts).where(inArray(nightOptOuts.subjectId, subjects)).run();
 			return;
 		}

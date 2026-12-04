@@ -192,7 +192,20 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 		}
 	},
 	// ENC-API-135: a night's cheer unit and its place. `nights_place_idx` is nights_room_idx (asserted below).
-	{ d: 'D-35', columns: { 'nights.cheers_unit': "text, not null, 'people'", 'nights.place': 'text, null, -' } }
+	{ d: 'D-35', columns: { 'nights.cheers_unit': "text, not null, 'people'", 'nights.place': 'text, null, -' } },
+	// #2481: Delete history's and Keep off's pending drop of tonight's rows, kept across a restart.
+	{
+		d: 'D-35 #2481',
+		columns: {
+			'night_discards.room_id': 'text, not null, -',
+			'night_discards.night_id': 'text, not null, -',
+			'night_discards.singer_id': 'text, not null, -',
+			'night_discards.person_id': 'text, null, -',
+			'night_discards.why': 'text, not null, -',
+			'night_discards.sang_before': 'integer, not null, false',
+			'night_discards.settled_at': 'integer, null, -'
+		}
+	}
 ];
 
 const dirs: string[] = [];

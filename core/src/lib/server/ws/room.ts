@@ -494,6 +494,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			setPublish(broadcast, publishToTv);
 			// An End the night a restart cut short closes now, or waits out what is left of its Undo (D-23).
 			resumeNightEnd(app);
+			// A Delete history or Keep off whose night ended while the server was down drops its rows now (#2481).
+			app.nights.settlePending(app.now());
 			// Phones' `tv.status` (D-21): one broadcast when the seat's answer moved, none for a seat edge that moved nothing.
 			tv.onStatus(() => {
 				if (tvView && tvView.tv.status !== tv.status()) broadcast(null);

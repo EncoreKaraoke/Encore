@@ -453,6 +453,36 @@ test('Delete history: { deleted } nights; ended nights’ rows go, emptied night
 	expect((await data<MeNights>(await list(theo.p))).count).toBe(0);
 });
 
+const theosRows = (app: App) =>
+	app.db
+		.select()
+		.from(performances)
+		.all()
+		.filter((r) => r.singerId !== null && r.mediaId === 'm1');
+
+test('#2481: a restart between Delete history and the night’s end still drops tonight’s rows (End the night)', async () => {
+	const app = installApp();
+	const theo = await kept(app, 'Theo');
+	sing(app, theo.id, 'm1');
+	expect(await data(await history(theo.p, {}))).toEqual({ deleted: 0 });
+	expect(theosRows(app)).toHaveLength(1);
+	// The server restarts: a fresh night log reads the pending drop back, and End the night applies it.
+	const booted = new NightLog(app.db);
+	booted.close(app.activeRoomId, app.now());
+	expect(theosRows(app)).toEqual([]);
+});
+
+test('#2481: a night that ended while the server was down is dropped at boot', async () => {
+	const app = installApp();
+	const theo = await kept(app, 'Theo');
+	sing(app, theo.id, 'm1');
+	expect(await data(await history(theo.p, {}))).toEqual({ deleted: 0 });
+	// Down past the night's end, then booted: the boot settle drops it, with no read needed first.
+	nextNight(app);
+	new NightLog(app.db).settlePending(app.now());
+	expect(theosRows(app)).toEqual([]);
+});
+
 // Each row's auth, one contract test per refused role.
 
 test('every endpoint is 401 not_joined with no singer session, or a forged one', async () => {
