@@ -765,7 +765,12 @@ queue and playback state was actually lost.
     `audioBlocked`. It goes out whole as `tv.status` whenever it moves; a TV never merges a half state.
   - `scenePayload`, the scene's server times (`introEndsAt`, `endsAt`, `reelStartedAt`) and facts
     (`tv/scene.ts` `scenePayload`), sent with every `tv.scene`, so a reload mid-hold resumes at the right second. The
-    finale's `cards` drop each card with nothing true to say.
+    finale's `cards` drop each card with nothing true to say. `making` (T-05, also at the snapshot's top level) is
+    the song on stage that is still being made: its title, artist and singers, and its step rows from its jobs
+    (`tv/making.ts`). Each step is a live job's status (ready is done, assigned or running is working, otherwise
+    next); a fetch never enqueued isn't listed; the step whose job failed last is `failed`, with nothing after it.
+    `usuallyMin` is D-16's typical making time (`checks/facts.ts` `typicalMinutes`). The jobs are read only while
+    the scene is `making`.
   - `timings`, the holds as server constants (`TV_TIMINGS`).
   - `featuredCrate`: at most 3 songs, each ready and not sung tonight, and `by` (who featured it, else the crate's
     maker), from `tv/featured.ts`. It rides in `tv.ideas`, `null` when it went away.

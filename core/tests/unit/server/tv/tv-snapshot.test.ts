@@ -158,3 +158,37 @@ describe('the join address (#1791, DL-BLD-34)', () => {
 		expect(tv.room.qrSvg).toContain(`d="${qrShape(tv.room.joinUrl).d}"`);
 	});
 });
+
+describe('T-05: the making card (D-47 TvMaking)', () => {
+	// Priya and Mina's duet, its song still being made.
+	const making = (): RoomSnapshot => {
+		const r = room('duet');
+		const id = r.now!.songId;
+		return { ...r, songs: r.songs.map((s) => (s.id === id ? { ...s, state: 'prep' as const } : s)) };
+	};
+	const steps = [{ job: 'stems' as const, name: 'Taking out the vocals', state: 'working' as const }];
+
+	test('carries the song, both singers, the steps and the typical time, read only while making', () => {
+		const r = making();
+		const song = r.songs.find((s) => s.id === r.now!.songId)!;
+		let reads = 0;
+		const tv = buildTvSnapshot(r, facts({ making: () => (reads++, { steps, usuallyMin: 2.2 }) }));
+		expect(tv.scene).toBe('making');
+		const m = tv.scenePayload.scene === 'making' ? tv.scenePayload.making : null;
+		expect(m).toEqual({
+			songId: song.id,
+			title: song.title,
+			artist: song.artist,
+			for: { singerId: 'priya' },
+			partner: { singerId: 'mina' },
+			pct: 0,
+			steps,
+			usuallyMin: 2.2
+		});
+		expect(tv.making).toEqual(m!);
+		expect(reads).toBe(1);
+		// A song on stage that is ready never reads the jobs.
+		buildTvSnapshot(room('duet'), facts({ making: () => (reads++, { steps }) }));
+		expect(reads).toBe(1);
+	});
+});

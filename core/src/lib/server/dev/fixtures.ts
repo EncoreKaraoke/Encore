@@ -186,7 +186,7 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 /** T-01's code after a rotation (D-19), in the room code's form. */
 export const ROTATED_CODE = 'FERN17';
 
-/** T-01's states (#2587), each the room or the TV facts that make it. */
+/** The TV screens' states (T-01 #2587, T-05), each the room or the TV facts that make it. */
 function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STATES], nowMs: number): void {
 	const s = room.snapshot;
 	if (name === 'T-01') {
@@ -202,6 +202,25 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 	if (name === 'T-01/full') {
 		setPeople(s, Number(s.room.cap));
 		for (const p of s.people) p.here = true;
+	}
+	if ((name === 'T-05' || name === 'T-05/error') && s.now) {
+		// The song on stage is still being made: found, its vocals coming out (or failed), its lyrics next.
+		const id = s.now.songId;
+		s.songs = s.songs.map((x) => (x.id === id ? { ...x, state: 'prep' } : x));
+		room.tv.making = {
+			steps:
+				name === 'T-05'
+					? [
+							{ job: 'fetch', name: 'Found the song', state: 'done' },
+							{ job: 'stems', name: 'Taking out the vocals', state: 'working' },
+							{ job: 'align', name: 'Timing the lyrics', state: 'next' }
+						]
+					: [
+							{ job: 'fetch', name: 'Found the song', state: 'done' },
+							{ job: 'stems', name: 'Taking out the vocals', state: 'failed' }
+						],
+			usuallyMin: 2
+		};
 	}
 }
 

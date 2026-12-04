@@ -170,6 +170,18 @@ export const t = {
 			time: (p: number, d: number) => `${mmss(p)} / ${mmss(d)}`
 		},
 
+		// -- T-05 song being made (T-05 section 9) --
+		t05: {
+			hero: (a: string) => `Getting ${a}'s song ready`,
+			errorHero: (a: string) => `${a}'s song couldn't play`,
+			duo: (a: string, b: string) => `${a} & ${b}`,
+			step: { fetch: 'Found the song', stems: 'Taking out the vocals', align: 'Timing the lyrics' },
+			pill: { done: 'Done', working: 'Working', next: 'Next', failed: "Didn't work" },
+			usually: (min: number) => (min < 1.5 ? 'Usually about a minute.' : `Usually about ${Math.round(min)} minutes.`),
+			singsFirst: (who: string) => ` ${who} sings first if it takes longer.`,
+			errorFooter: (a: string) => `${a} keeps their spot and is picking another. The box's admin has been told.`
+		},
+
 		// -- C14 TV QR block overlays --
 		qr: {
 			headline: 'Scan to sing',

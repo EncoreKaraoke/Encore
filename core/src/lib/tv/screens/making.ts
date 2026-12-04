@@ -1,0 +1,37 @@
+// T-05 Song being made (screens/tv/T-05 §5, §9): what the screen says, from the `making` payload. Pure, so every
+// state is unit-tested; T05Making renders it.
+import type { JobType, TvMaking, TvSnapshot } from '$lib/contract';
+import { t } from '$lib/copy/en-tv';
+
+const ORDER: readonly JobType[] = ['fetch', 'stems', 'align'];
+
+export interface MakingView {
+	failed: boolean;
+	hero: string;
+	song: string;
+	steps: TvMaking['steps'];
+	footer: string;
+}
+
+export function makingView(tv: TvSnapshot, m: TvMaking): MakingView {
+	const first = (id: string | undefined) => (id && tv.people[id]?.firstName) || '';
+	const a = first(m.for.singerId);
+	const b = m.partner ? first(m.partner.singerId) : '';
+	const who = b ? t.tv.t05.duo(a, b) : a;
+	// In job order whatever order they came in; nothing after a failed step (R4C-12).
+	const sorted = [...m.steps].sort((x, y) => ORDER.indexOf(x.job) - ORDER.indexOf(y.job));
+	const cut = sorted.findIndex((s) => s.state === 'failed');
+	const steps = cut < 0 ? sorted : sorted.slice(0, cut + 1);
+	const failed = cut >= 0;
+	// The next turn by someone else is named: "Jo sings first if it takes longer."
+	const next = tv.line.turns.find((x) => x.singer.singerId !== m.for.singerId);
+	const nextName = next ? first(next.singer.singerId) : '';
+	const usually = m.usuallyMin === undefined ? '' : t.tv.t05.usually(m.usuallyMin);
+	return {
+		failed,
+		hero: failed ? t.tv.t05.errorHero(who) : t.tv.t05.hero(who),
+		song: m.title ? t.tv.t04.titleArtist(m.title, m.artist) : '',
+		steps,
+		footer: failed ? t.tv.t05.errorFooter(who) : `${usually}${nextName ? t.tv.t05.singsFirst(nextName) : ''}`.trim()
+	};
+}

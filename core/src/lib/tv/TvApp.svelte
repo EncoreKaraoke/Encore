@@ -14,6 +14,7 @@
 	import { TvStore, type TvFirstPaint } from './tv-store.svelte';
 	import { OFFLINE_SCREEN_MS, screenOf } from './screen-of';
 	import T01Attract from './screens/T01Attract.svelte';
+	import T05Making from './screens/T05Making.svelte';
 
 	let { first }: { first: TvFirstPaint | null } = $props();
 
@@ -67,6 +68,8 @@
 		>
 			{#if screen === 'T-01'}
 				<T01Attract tv={tv} />
+			{:else if screen === 'T-05' && tv.scenePayload.scene === 'making'}
+				<T05Making tv={tv} making={tv.scenePayload.making} />
 			{:else}
 				<!-- shortcut: each other T- screen mounts here, chosen by `screen`, as its task lands (ENC-TVL/TVS/TVR/TVC). -->
 				<p class="code" data-tv-code={tv.room.code}>{tv.room.code}</p>

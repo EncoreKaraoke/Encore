@@ -8,6 +8,7 @@ import type {
 	RoomSnapshot,
 	Turn,
 	TvFeaturedCrate,
+	TvMaking,
 	TvNotice,
 	TvScreenState,
 	TvSnapshot,
@@ -50,6 +51,8 @@ export interface TvFacts {
 	featuredCrate?: TvFeaturedCrate;
 	/** What the scene's payload reads that the room does not hold yet (D-47). */
 	payload?: Omit<PayloadFacts, 'phase' | 'recap'>;
+	/** T-05: the stage song's step rows from its jobs, and D-16's typical time; read only while it is being made. */
+	making?: (songId: string) => Pick<TvMaking, 'steps' | 'usuallyMin'>;
 	/** The address the QR opens, by IP (#1791). */
 	joinOrigin: string;
 	/** D-19: the code before the last rotation, while T-01 still shows it struck (`previousCodeOf`). */
@@ -140,7 +143,25 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	};
 	const sceneOf = scene(input);
 	const recap = sceneOf === 'so-far' || sceneOf === 'finale' ? room.recap : undefined;
-	const payload = scenePayload(sceneOf, input, { ...facts.payload, phase: r.phase, recap });
+	// T-05: who and what is being made, with its steps (D-47 `TvMaking`).
+	const making: TvMaking | undefined =
+		sceneOf === 'making' && now && songOnStage && facts.making
+			? {
+					songId: now.songId,
+					title: songOnStage.title,
+					artist: songOnStage.artist,
+					for: now.singer,
+					...(now.partner && { partner: now.partner }),
+					pct: 0,
+					...facts.making(now.songId)
+				}
+			: undefined;
+	const payload = scenePayload(sceneOf, input, {
+		...facts.payload,
+		...(making && { making }),
+		phase: r.phase,
+		recap
+	});
 
 	// Only the people the TV shows: who's here (newest), the stage, the line, next up, whom the recap names (never
 	// anyone who opted out: recapOf() leaves them unnamed), and who did each live notice (its chip, SHARED TVS-18).
@@ -206,7 +227,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		notices: facts.notices ?? [],
 		boxWarnings: r.boxWarnings,
 		...(recap ? { recap } : {}),
-		// shortcut: the T-05 making card reads D-16's jobs, and `extras` is D-48 (ENC-TVX-005); both empty until then.
+		...(making && { making }),
+		// shortcut: `extras` is D-48 (ENC-TVX-005), empty until then.
 		extras: {}
 	};
 }

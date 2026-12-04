@@ -86,6 +86,10 @@ export const STATES = {
 	'T-01/waiting': 'T-01/waiting',
 	'T-01/expired': 'T-01/expired',
 	'T-01/full': 'T-01/full',
+	/** T-05 at any moment with a song on stage: that song is still being made (stems working); `/error`, its vocals
+	 *  step failed. */
+	'T-05': 'T-05',
+	'T-05/error': 'T-05/error',
 	// 00-shell §7 (GAP-A10): the admin block. The admin page builds these itself ($lib/admin/fixtures); here they are
 	// only accepted, so `?at=theo&state=first` loads the room and leaves it as it is.
 	...(Object.fromEntries(ADMIN_STATES.map((s) => [s, s])) as { [S in AdminState]: S })

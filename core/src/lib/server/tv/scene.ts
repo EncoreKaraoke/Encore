@@ -71,8 +71,11 @@ export function scenePayload(sc: TvScene, s: SceneInput, f: PayloadFacts): TvSce
 		case 'lobby':
 			return { scene: 'lobby', ...(f.last && { last: f.last }) };
 		case 'making':
-			// shortcut: the step rows read D-16's jobs (ENC-API-090); until then the card has no steps and no estimate.
-			return { scene: 'making', making: f.making ?? { songId: '', for: { singerId: '' }, steps: [], pct: 0 } };
+			// With no jobs read (a fixture room), the card has no steps and no estimate.
+			return {
+				scene: 'making',
+				making: f.making ?? { songId: '', title: '', artist: '', for: { singerId: '' }, steps: [], pct: 0 }
+			};
 		case 'featured':
 		case 'so-far':
 			return { scene: sc, endsAt: iso(s.hold?.endsAt ?? s.now) };

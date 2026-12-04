@@ -5,7 +5,7 @@ import type { Server } from 'bun';
 import { graceMsOf, inLine, isWaiting, roomTvTopic, type ServerEvent } from '../../contract';
 import type { PlaybackOp, ReactOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
-import type { Cheers, Delta, RoomSnapshot, TvSnapshot } from '../../contract/state';
+import type { Cheers, Delta, JobType as StepJob, RoomSnapshot, TvMaking, TvSnapshot } from '../../contract/state';
 import type { LegacyFrame } from '../../ws/legacy-frame';
 import { buildHubDeps, setPublish, type EncoreApp } from '../app';
 import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
@@ -41,6 +41,9 @@ import { featureForPhase } from '../crates/featured';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { typedOrigin } from '../public-origin';
 import { buildTvSnapshot, previousCodeOf, stageMediaOf } from '../tv/tv-snapshot';
+import { makingSteps } from '../tv/making';
+import { typicalMinutes } from '../checks/facts';
+import type { JobStatus } from '../../contract/core/types';
 import type { FixtureTv, FixtureTvFacts } from '../fixture-tv';
 import { tvFeaturedCrate } from '../tv/featured';
 import { diffTv } from '../tv/tv-diff';
@@ -323,8 +326,24 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			},
 			joinOrigin: ws.data.joinOrigin ?? '',
 			typed: typedOrigin,
-			stage: (songId) => stageMediaOf(app.mediaById.get(songId))
+			stage: (songId) => stageMediaOf(app.mediaById.get(songId)),
+			// T-05 reads the box's own jobs; a fixture room brings its own steps (`?state=T-05`).
+			making: fixture ? () => fixture.making ?? { steps: [] } : makingFacts
 		});
+	}
+
+	/** T-05's step rows from the song's jobs (each step's live job, and the one that failed last), and D-16's time. */
+	function makingFacts(songId: string): Pick<TvMaking, 'steps' | 'usuallyMin'> {
+		const live: Partial<Record<StepJob, JobStatus>> = {};
+		for (const job of ['fetch', 'stems', 'align'] as const) {
+			const status = app.jobs.findLive(songId, job)?.status;
+			if (status) live[job] = status;
+		}
+		// `lastChainJob` reads only the three readiness steps.
+		const last = app.jobs.lastChainJob(songId);
+		const failed = last?.status === 'failed' ? (last.jobType as StepJob) : null;
+		const usuallyMin = typicalMinutes(app);
+		return { steps: makingSteps(live, failed), ...(usuallyMin !== null && { usuallyMin }) };
 	}
 
 	// TV-41: `/tv`'s first paint is the snapshot this screen's socket would be sent, built the same way with no socket
