@@ -569,6 +569,28 @@ export const en = {
 	// ── Host and room-hub shared (C-01 to C-03, C-22 to C-25, H-03 to H-10; C13 lock) ──
 	host: {
 		ask: (host: string) => `Ask ${host}`,
+		// C-22 Take host. The rows' leads are bold, so each row is its lead and the rest.
+		take: {
+			title: 'Take host?',
+			body: 'Being the host locks nothing by itself. On Host controls you lock room controls one at a time, or all at once, so only you can change them.',
+			still: { lead: 'Everyone can still', text: ' pick songs, sing, cheer, and move or skip their own songs.' },
+			choose: { lead: 'You choose what to lock:', text: ' skip, the line, the TV look and more.' },
+			handOver: { lead: 'Hand it over', text: ' or stop being host any time.' },
+			quietLift: (n: number) =>
+				`If your phone goes quiet for ${n} min, your locks lift and everyone can change things again.`,
+			yes: 'Take host',
+			otherTitle: (host: string) => `${host} is the host`,
+			oneHost: 'One host per room',
+			locked: (host: string, n: number) => `${host} locked ${plural(n, 'room control', 'room controls')}`,
+			nothingLocked: 'Nothing is locked',
+			otherBody: (host: string) =>
+				`Everything else is open to everyone. ${host} can hand host to you, or stop being host.`,
+			youTitle: "You're the host",
+			youBody: (time: string) =>
+				`You've been the host since ${time}. Lock controls, hand over or stop on Host controls.`,
+			openControls: 'Open Host controls',
+			beingHost: 'being the host'
+		},
 		badge: 'HOST',
 		control: {
 			skip: { label: 'Skip', hint: "Skip anyone's song" },
@@ -845,6 +867,7 @@ export const en = {
 			dup: 'Already in your songs'
 		},
 		host: {
+			took: "You're the host. Nothing is locked until you choose.",
 			expired: (name: string) => `${name} didn't answer. You're still the host.`,
 			askedYou: (name: string, what: string) => `${name} asked about ${what}.`,
 			asked: (host: string, me: string, what: string) => `Asked ${host}. Their phone shows: ${me} asked about ${what}.`,

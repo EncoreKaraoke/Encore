@@ -1,5 +1,5 @@
 <!-- C1f RoomSheet (02 C1f, H-05 §3-§4) on ResponsiveSheet (C9): Room settings with its "to fix" badge; the host row
-  (Host controls, "{name} is the host" or Take host, each opening C-22/C-23 at /room/host); and, under Tonight, End
+  (Host controls to C-23 at /room/host; "{name} is the host" or Take host to C-22 by `ontakehost`); and, under Tonight, End
   the night with the H-09 confirm. The ‹ back to the drawer shows on phone and tablet only (R3-18). -->
 <script lang="ts">
 	import type { LockView } from '$lib/party/types';
@@ -38,6 +38,8 @@
 		onlocked: () => void;
 		/** Lets the screen route the rows' links (/room, /room/host) itself. */
 		onnavigate?: (e: MouseEvent) => void;
+		/** The host row when you're not the host: C-22 Take host replaces this sheet (C-22 §1). */
+		ontakehost?: () => void;
 	}
 	let {
 		open = $bindable(),
@@ -51,8 +53,15 @@
 		onendnight,
 		onlastsong,
 		onlocked,
-		onnavigate
+		onnavigate,
+		ontakehost
 	}: Props = $props();
+
+	function onHostRow(e: MouseEvent): void {
+		if (host.kind === 'me' || !ontakehost) return onnavigate?.(e);
+		e.preventDefault();
+		ontakehost();
+	}
 
 	const s = t.room.sheet;
 	const hostRow = $derived(
@@ -102,7 +111,7 @@
 				helper={hostRow.helper}
 				icon={hostRow.icon}
 				badge={host.kind === 'me' ? t.room.hostTag : undefined}
-				control={{ kind: 'navigate', href: '/room/host', onnavigate }}
+				control={{ kind: 'navigate', href: '/room/host', onnavigate: onHostRow }}
 			/>
 		</SettingsGroup>
 		<SettingsGroup title={s.tonight}>
