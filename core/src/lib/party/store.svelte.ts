@@ -9,6 +9,7 @@ import type {
 	Person,
 	PersonId,
 	RecapTotals,
+	RoomNotice,
 	RoomSnapshot,
 	RoomView,
 	Song,
@@ -16,6 +17,7 @@ import type {
 	Turn,
 	TurnId
 } from './types';
+import type { TvExtraKey } from '$lib/contract';
 
 type Cheers = RoomSnapshot['cheers'];
 type TvStatus = RoomSnapshot['tv']['status'];
@@ -44,7 +46,18 @@ function sync<T extends object>(rows: SvelteMap<string, T>, list: readonly T[], 
 	for (const row of list) upsert(rows, idOf(row), row);
 }
 
+export type Connection = 'connecting' | 'online' | 'reconnecting' | 'offline';
+
 export class PartyStore {
+	// Written by PartyClient (ST-004), not by snapshots or deltas.
+	connection = $state<Connection>('connecting');
+	/** The last server revision applied (01 §5.2). */
+	rev = $state(0);
+	/** Room-action notices on screen, each for 5 s (R23). */
+	notices = $state<RoomNotice[]>([]);
+	/** `/tv` only: the TV extras on for this screen (03 D-48); `{}` = all off. */
+	tvExtras = $state<Partial<Record<TvExtraKey, boolean>>>({});
+
 	room = $state<RoomView | null>(null);
 	me = $state<MeView | null>(null);
 	people = new SvelteMap<PersonId, Person>();
@@ -112,7 +125,7 @@ export class PartyStore {
 			case 'room.ended':
 				if (this.room) this.room.ended = { at: d.at, undoUntil: d.undoUntil, by: d.by };
 				return;
-			// Moments for the screens, not state: PartyClient (ST-004) routes them.
+			// Moments for the screens, not state: PartyClient routes them.
 			case 'turn.you-up':
 			case 'room.removed-you':
 				return;
