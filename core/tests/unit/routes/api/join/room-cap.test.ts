@@ -10,7 +10,8 @@ import { AuthoritativeState } from '$lib/server/state/store';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { migratedDb } from '$lib/server/db/test-db';
 import { GET as previewGET } from '$routes/api/join/[code]/+server';
-import { doJoin, phoneCap, RoomFullError, roomFull } from '$lib/server/singers/join';
+import { doJoin, NameTooLongError, phoneCap, RoomFullError, roomFull } from '$lib/server/singers/join';
+import { NAME_MAX } from '$lib/contract/join';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
@@ -154,4 +155,18 @@ test('D-18, D-33: the room preview says full and the cap, as a join would answer
 	expect(roomFull(app as never, app.activeRoomId, person.id)).toEqual({ full: false, cap: 4 });
 	process.env.ENCORE_MAX_PHONES = '0';
 	expect(await preview()).toMatchObject({ full: false, cap: 0 });
+});
+
+test('D-34 (#2456 review): a new name is held to NAME_MAX on the server, in the route and in doJoin itself', async () => {
+	const app = installApp(10);
+	expect((await post({ displayName: 'x'.repeat(NAME_MAX) })).status).toBe(200);
+	const long = await post({ displayName: 'y'.repeat(NAME_MAX + 1) });
+	expect(long.status).toBe(400);
+	expect(await long.json()).toMatchObject({ ok: false, code: 'bad_request' });
+	// The shared join refuses it too, so no caller of doJoin can mint a singer the rename would refuse.
+	expect(() => doJoin(app as never, { displayName: 'z'.repeat(NAME_MAX + 1) })).toThrow(NameTooLongError);
+	// A returning person keeps the name they already have.
+	const kept = 'w'.repeat(NAME_MAX + 4);
+	const { person } = app.people.create(kept, 3, T0);
+	expect(doJoin(app as never, { displayName: kept, personId: person.id }).singer.displayName).toBe(kept);
 });

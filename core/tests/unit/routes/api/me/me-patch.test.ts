@@ -126,6 +126,17 @@ test('D-34: a kept person carries the rename to the next night', async () => {
 	expect(people.byId(person.id)).toMatchObject({ displayName: 'Joanne', slot: 9 });
 });
 
+test('D-34 (#2456 review): a colour-only change never re-checks the stored name, even one over NAME_MAX', async () => {
+	const { sam, singers } = room();
+	// A name from before the limit (a kept person's), stored as it was.
+	const old = singers.create('v'.repeat(NAME_MAX + 6), 3, NOW, singers.byId(sam.id)!.roomId);
+	const { status, body } = await answer(await patchMe(old.sessionToken, { slot: 8 }));
+	expect(status).toBe(200);
+	expect((body as ApiOk<MeView>).data).toMatchObject({ name: 'v'.repeat(NAME_MAX + 6), slot: 8 });
+	// Sending that same name back is a new name, and it is held to the limit.
+	expect(await code(await patchMe(old.sessionToken, { name: 'v'.repeat(NAME_MAX + 6) }))).toEqual([400, 'bad_request']);
+});
+
 test('D-34: 10 writes a minute per singer; the 11th is 429 rate_limited with Retry-After', async () => {
 	const { sam } = room();
 	for (let i = 0; i < 10; i++) expect((await patchMe(sam.sessionToken, { slot: (i % 10) + 1 })).status).toBe(200);

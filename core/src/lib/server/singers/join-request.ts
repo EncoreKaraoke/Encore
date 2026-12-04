@@ -20,6 +20,7 @@ import {
 	CodeExpiredError,
 	doJoin,
 	NameTakenError,
+	NameTooLongError,
 	RoomFullError,
 	roomFull,
 	roomMembership,
@@ -237,6 +238,7 @@ function tryJoin(
 		if (e instanceof RoomFullError)
 			return { ok: false, status: 409, code: 'room_full', detail: { cap: String(e.cap) } };
 		if (e instanceof CodeExpiredError) return { ok: false, status: 410, code: 'code_expired' };
+		if (e instanceof NameTooLongError) return { ok: false, status: 400, code: 'bad_request' };
 		throw e;
 	}
 }

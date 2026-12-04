@@ -34,8 +34,9 @@ export const PATCH: RequestHandler = async ({ request, cookies, url }) => {
 	if (body.name !== undefined && typeof body.name !== 'string') return apiFail(400, 'bad_request');
 	if (body.slot !== undefined && !isSlot(body.slot)) return apiFail(400, 'bad_request');
 	// UTF-16 code units, as the input's maxlength counts: `.length`, never `[...name].length` (G-30).
+	// Only a name sent is checked: a colour-only change never re-checks the stored one (a kept name may predate it).
 	const name = body.name === undefined ? me.displayName : body.name.trim();
-	if (name.length < 1 || name.length > NAME_MAX) return apiFail(400, 'bad_request');
+	if (body.name !== undefined && (name.length < 1 || name.length > NAME_MAX)) return apiFail(400, 'bad_request');
 	const slot = (body.slot as Slot | undefined) ?? me.slot;
 	const reply = () => apiOk(meFor(app, app.singers.byId(me.id) ?? me, cookies, { request, url }));
 	if (name === me.displayName && slot === me.slot) return reply();
