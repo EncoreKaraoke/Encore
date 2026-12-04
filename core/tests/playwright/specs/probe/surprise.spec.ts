@@ -123,6 +123,21 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
+	test('exactly 3 songs: Another has no other to offer, so the card showing stays (never the empty line)', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await room(world, 'Fay', ['caroline', 'prayer', 'bohemian']);
+		await openSurprise(page);
+		const first = await pickTitle(page);
+		await page.locator(SHEET).getByRole('button', { name: 'Another' }).click();
+		await page.waitForTimeout(1_000);
+		expect(await pickTitle(page)).toBe(first);
+		await expect(page.locator(SHEET)).not.toContainText('Not enough songs for a surprise yet.');
+		await expect(page.locator(SHEET).getByRole('button', { name: 'Add' })).toBeVisible();
+		await worker.stop();
+	});
+
 	test('G-11-AT-10 (offline): Another still changes the pick; Add is kept on the phone', async ({ world }) => {
 		test.setTimeout(180_000);
 		const { worker, page, cmds } = await room(world, 'Ed');

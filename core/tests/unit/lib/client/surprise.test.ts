@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
 import type { Song } from '$lib/contract';
-import { fetchPick, pickOffline } from '$lib/client/surprise/surprise';
+import { afterAnother, fetchPick, pickOffline } from '$lib/client/surprise/surprise';
 import { t } from '$lib/copy';
 
 // ENC-DISC-111 (G-11 §5, §7, §8): Surprise me's pure parts.
@@ -43,6 +43,16 @@ test('G-11 §7: the pick asks D-36 with `not`; 404 is empty, a failure is an err
 		throw new Error('offline');
 	}) as unknown as typeof fetch;
 	expect(await fetchPick(null)).toEqual({ error: true });
+});
+
+test('Another with no other song keeps the card showing; with nothing showing, too few is the empty line', () => {
+	const shown = { song: song('a') };
+	// Exactly 3 qualify: D-36 counts the showing one out, so Another's 404 means "no other", not "none".
+	expect(afterAnother(shown, { empty: true })).toBe(shown);
+	expect(afterAnother(shown, { song: song('b') })).toEqual({ song: song('b') });
+	expect(afterAnother(shown, { error: true })).toEqual({ error: true });
+	expect(afterAnother(null, { empty: true })).toEqual({ empty: true });
+	expect(afterAnother({ empty: true }, { empty: true })).toEqual({ empty: true });
 });
 
 test('G-11 §8: the copy', () => {

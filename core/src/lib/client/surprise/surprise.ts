@@ -16,6 +16,11 @@ export async function fetchPick(not: string | null, signal?: AbortSignal): Promi
 	}
 }
 
+/** What Another shows: the new pick, except that "too few" while a card shows keeps that card. D-36 counts the
+ *  showing song out of the pool, so in a library of exactly 3 the server's 404 means "no other", not "none". */
+export const afterAnother = (shown: SurprisePick | null, got: SurprisePick): SurprisePick =>
+	'empty' in got && shown && 'song' in shown ? shown : got;
+
 /** Offline (§7): the same rules over the cached ready songs, never `not`. Null when nothing qualifies. */
 export function pickOffline(
 	candidates: Song[],

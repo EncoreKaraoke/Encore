@@ -17,7 +17,7 @@
 	import { songAdder } from '$lib/client/discover/add.svelte';
 	import { sheetToDrawer } from '$lib/client/shell/history.svelte';
 	import SurpriseCard from './SurpriseCard.svelte';
-	import { fetchPick, pickOffline } from './surprise';
+	import { afterAnother, fetchPick, pickOffline, type SurprisePick } from './surprise';
 
 	interface Props {
 		open: boolean;
@@ -29,8 +29,7 @@
 	}
 	let { open, cached, sung, onclose }: Props = $props();
 
-	type State = { song: Song } | { empty: true } | { error: true } | null;
-	let pick = $state<State>(null);
+	let pick = $state<SurprisePick | null>(null);
 	let ctl: AbortController | null = null;
 	const shown = $derived(pick && 'song' in pick ? pick.song : null);
 	const view = $derived(shown ? rowViewOf(shown, 0) : null);
@@ -52,18 +51,19 @@
 		return ids;
 	}
 
-	/** A new pick, never the one showing; a newer ask replaces an older one still on the way (§11). */
+	/** A new pick, never the one showing; a newer ask replaces an older one still on the way (§11). With no other song
+	 *  to offer, the card showing stays (`afterAnother`). */
 	async function next(): Promise<void> {
 		const not = shown?.id ?? null;
 		ctl?.abort();
 		if (party.connection !== 'online') {
 			const song = pickOffline(cached, busy(), not);
-			pick = song ? { song } : { empty: true };
+			pick = afterAnother(pick, song ? { song } : { empty: true });
 			return;
 		}
 		const mine = (ctl = new AbortController());
 		const got = await fetchPick(not, mine.signal);
-		if (ctl === mine) pick = got;
+		if (ctl === mine) pick = afterAnother(pick, got);
 	}
 	$effect(() => {
 		if (open && pick === null) void next();
