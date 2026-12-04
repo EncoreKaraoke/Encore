@@ -107,6 +107,7 @@ import { slicer } from './slice';
 import { nextPlayable } from './rotation';
 import { type ServerEvent, type Media, type WorkerCommand, type QueueEntry, type UpForGrabsSong } from '../contract';
 import type { RoomNotice, ServerFrame } from '../contract/socket';
+import type { TvSnapshot } from '../contract/state';
 
 export interface EncoreApp {
 	db: DB;
@@ -201,6 +202,9 @@ export interface EncoreApp {
 	/** D-37: does one of these singers have a phone that shows Start (its `hello` said so)? Assigned by server.ts,
 	 *  which owns the sockets; OPTIONAL as above, and absent reads as no, so a song starts as it always has. */
 	showsStart?: (singerIds: string[]) => boolean;
+	/** TV-41: the `/tv` page's first paint, the `TvSnapshot` this screen's socket would be sent, with its epoch and
+	 *  rev so the socket's own snapshot replaces it only when newer. Assigned by server.ts; OPTIONAL as above. */
+	tvPageSnapshot?: (q: { tvId?: string; joinOrigin: string }) => { epoch: string; rev: number; tv: TvSnapshot };
 	/** The room changed in a way only the D-01 wire carries (the opt-in host, D-02): send the deltas once, then each
 	 *  notice. Assigned by server.ts; OPTIONAL for the same reason as {@link refreshMembership}. */
 	roomChanged?: (...notices: RoomNotice[]) => void;

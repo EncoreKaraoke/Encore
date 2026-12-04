@@ -7,6 +7,7 @@ import type { RoomSnapshot, TvDelta, TvSnapshot } from '$lib/contract/state';
 import { diffTv } from '$lib/server/tv/tv-diff';
 import { createTvNotices, TV_NOTICE_MS } from '$lib/server/tv/tv-notices';
 import { buildTvSnapshot, type TvFacts } from '$lib/server/tv/tv-snapshot';
+import { applyTvDelta } from '$lib/tv/tv-apply';
 import { at } from '$test';
 
 const room = (moment: string): RoomSnapshot =>
@@ -21,30 +22,11 @@ const facts = (over: Partial<TvFacts> = {}): TvFacts => ({
 });
 const tv = (moment: string, over?: Partial<TvFacts>) => buildTvSnapshot(room(moment), facts(over));
 
-/** What a TV holds after applying `d` to `prev`, the way its store would. */
+/** What a TV holds after applying `d` to `prev`: the TV store's own `applyTvDelta` (ENC-TVF-001). */
 function apply(prev: TvSnapshot, d: TvDelta[]): TvSnapshot {
-	const s = structuredClone(prev) as unknown as Record<string, unknown>;
-	for (const x of d) {
-		if (x.type === 'tv.patch') {
-			Object.assign(s, x.patch);
-			for (const k of x.drop ?? []) delete s[k];
-		} else if (x.type === 'tv.line') Object.assign(s, { line: x.line, nextUp: x.nextUp });
-		else if (x.type === 'tv.notice') s.notices = x.notices;
-		// D-47: a scene and its payload move together; a featured crate that went away is null.
-		else if (x.type === 'tv.scene') Object.assign(s, { scene: x.scene, scenePayload: x.payload });
-		else if (x.type === 'tv.ideas') {
-			const { type: _t, featuredCrate, ...rest } = x;
-			Object.assign(s, rest);
-			if (featuredCrate === null) delete s.featuredCrate;
-			else if (featuredCrate) s.featuredCrate = featuredCrate;
-		} else if (x.type === 'room.patch') (s.room as TvSnapshot['room']).settings = x.patch.settings;
-		else {
-			const { type, ...rest } = x;
-			Object.assign(s, rest);
-			void type;
-		}
-	}
-	return s as unknown as TvSnapshot;
+	const s = structuredClone(prev);
+	for (const x of d) applyTvDelta(s, x);
+	return s;
 }
 
 describe('diffTv (D-21)', () => {

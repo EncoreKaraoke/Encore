@@ -2614,6 +2614,26 @@ and offers Back to the start (`/join`) and a quiet Join again (`/join/{code}`). 
 The TV is a ten-foot, gesture-poor, unattended surface. It is not a wide phone, and the rules below are
 the ones an innocent edit breaks.
 
+### The new TV (ENC-TVF-001)
+
+The redesign's TV is built beside the old one. In a previewed box (DL-BLD-58), `/tv?ui=next` is the new TV and plain
+`/tv` stays the old one, so a box trying the new phone screens keeps a TV that plays. `src/hooks.ts` reroutes
+`/tv?ui=next` to its own route, `src/routes/tv/next` (under the TV layout, for `tv.css`), so the new TV is its own
+chunk and the old `/tv` page's bundle doesn't grow; that route sends anyone not previewing back to `/tv`. Its page renders `src/lib/tv/TvApp.svelte`.
+
+- **First paint (TV-41):** the load sets the TV cookie as the old page does and returns `app.tvPageSnapshot`, the `TvSnapshot` this screen's socket would be sent
+  (built by the room channel's own `tvSnapshotOf`, with no socket), with the ring's epoch and rev. The right scene
+  and the room's real data paint before the socket connects.
+- **The store** (`tv-store.svelte.ts`) holds that snapshot. The socket's snapshot of a newer moment replaces it; one of
+  the same moment writes only the fields that differ (this screen's seat and its own state), so nothing flashes.
+  Deltas apply through `applyTvDelta` (`tv-apply.ts`, the inverse of the server's `diffTv`) after the coalescer:
+  at most 4 batches a second, `tv.now` at once, two `tv.patch` in a batch merged in the first one's place.
+- **The socket** is the page's one PartyClient with `role: 'tv'` and the store as its `tv` sink, dialled at
+  `location.origin` (TV-46).
+- **The shell (TV-47):** `?shell=android` is read once into `tvEnv().shell` (`env.ts`).
+- shortcut: the T- screens render inside the root as their tasks land; `?ui=next` goes with the TV switch PR, which
+  deletes the old page.
+
 ### The stage and its stacking order
 
 `src/routes/tv/+page.svelte` owns one monotonic z-scale, higher = closer to the viewer. Two unrelated
