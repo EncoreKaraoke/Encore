@@ -11,7 +11,13 @@ import { GET as listRoute, POST as createRoute } from '$routes/api/room/crates/+
 import { GET as getRoute, PATCH as patchRoute, DELETE as deleteRoute } from '$routes/api/room/crates/[id]/+server';
 import { PUT as itemsRoute } from '$routes/api/room/crates/[id]/items/+server';
 import { POST as restoreRoute } from '$routes/api/room/crates/[id]/restore/+server';
-import { EMPTY_SONG_PROFILE, type Media, type RoomNotice } from '$lib/contract';
+import { GET as suggestionsRoute } from '$routes/api/room/crates/suggestions/+server';
+import { PUT as featureRoute } from '$routes/api/room/featured-crate/+server';
+import { featureForPhase } from '$lib/server/crates/featured';
+import { buildRoomSnapshot, type Sync } from '$lib/server/realtime/room-snapshot';
+import { diffSnapshots } from '$lib/server/realtime/room-diff';
+import { EMPTY_CHEERS } from '$lib/server/realtime/cheers';
+import { EMPTY_SONG_PROFILE, type Media, type Phase, type PlaybackState, type RoomNotice } from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
 const ORIGIN = 'http://192.168.1.20:3000';
@@ -45,6 +51,9 @@ function installApp() {
 		pendingDeletes: new PendingDeletes(() => {}),
 		roomChanged: (...n: RoomNotice[]) => void notices.push(...n),
 		notices,
+		// The night's phase, as `realtime/phases.ts` reports it; a test moves it by hand.
+		phase: 'peak' as Phase,
+		phases: { view: () => ({ phase: app.phase }) },
 		clock: T0,
 		now: (): number => app.clock
 	};
@@ -247,4 +256,109 @@ test('D-09: a room holds at most 200 crates, deleted ones counted until the swee
 	expect(await json(full)).toMatchObject({ code: 'forbidden', detail: { limit: '200' } });
 	app.crates.purgeDeleted(app.clock);
 	expect((await create(me, { name: 'Room again' })).status).toBe(200);
+});
+
+// ENC-API-046 (D-09, DL-BLD-56): the featured crate.
+const feature = (c: Jar, crateId: string | null) =>
+	featureRoute(event('/api/room/featured-crate', 'PUT', c, {}, { crateId }));
+const featuredId = (app: App) => app.rooms.featured(app.activeRoomId).crateId;
+
+/** The room as a phone sees it, with the featured crate the server holds. */
+function roomView(app: App) {
+	const sync: Sync = { type: 'queue:sync', rev: 1, entries: [], singers: [], media: [], online: [], away: [] };
+	const idle: PlaybackState = {
+		currentEntryId: null,
+		positionSec: 0,
+		isPlaying: false,
+		keyShift: 0,
+		background: null,
+		guideLevel: null
+	};
+	return buildRoomSnapshot(sync, idle, {
+		roomId: app.activeRoomId,
+		code: 'ABC123',
+		viewer: undefined,
+		tvOnline: false,
+		now: app.now(),
+		cheers: EMPTY_CHEERS,
+		featuredCrateId: featuredId(app)
+	});
+}
+
+test('D-09: featuring a crate emits room.patch {featuredCrateId} to phones and the TV, with a notice', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const id = await crateWith(me, 'Belters', ['m1', 'm2', 'm3']);
+	const other = await crateWith(me, 'Duets', ['m1', 'm2', 'm3']);
+	const before = roomView(app);
+	app.notices.length = 0;
+	expect(await json(await feature(me, id))).toEqual({ ok: true, data: {} });
+	// roomChanged sends every socket its deltas, the TV's included; this is the delta it carries.
+	expect(diffSnapshots(before, roomView(app))).toContainEqual({ type: 'room.patch', patch: { featuredCrateId: id } });
+	expect(app.notices).toMatchObject([{ key: 'notice.crate', what: 'feature', name: 'Belters' }]);
+	const listed = (await json(await list(me))).data as { id: string; featured: boolean }[];
+	expect(listed.map((c) => [c.id, c.featured])).toEqual([
+		[id, true],
+		[other, false]
+	]);
+	expect(await json(await feature(me, null))).toEqual({ ok: true, data: {} });
+	expect(featuredId(app)).toBeNull();
+	expect(app.notices.at(-1)).toMatchObject({ what: 'unfeature', name: 'Belters' });
+	expect((await feature(me, 'nope')).status).toBe(404);
+	expect((await feature(me, 7 as never)).status).toBe(400);
+});
+
+test('D-09: with crates locked, a guest cannot feature; hiding or deleting the featured crate stops featuring it', async () => {
+	const app = installApp();
+	const host = person(app, 'Hana');
+	const guest = person(app, 'Gus');
+	const id = await crateWith(host, 'Belters', ['m1', 'm2', 'm3']);
+	const second = await crateWith(host, 'Duets', ['m1', 'm2', 'm3']);
+	lockCrates(app, host);
+	expect((await feature(guest, id)).status).toBe(403);
+	await feature(host, id);
+	expect((await patch(host, id, { hidden: true })).status).toBe(200);
+	expect(featuredId(app)).toBeNull();
+	await feature(host, second);
+	await remove(host, second);
+	expect(featuredId(app)).toBeNull();
+});
+
+test('D-09: a phase change features the linked crate unless a crate is featured by hand (DL-BLD-56)', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const late = await crateWith(me, 'Last call', ['m1', 'm2', 'm3']);
+	await patch(me, late, { phase: 'late' });
+	const mine = await crateWith(me, 'Belters', ['m1', 'm2', 'm3']);
+	// The phase starts with no hand pick: its linked crate is featured, and a phase without one empties the slot.
+	expect(featureForPhase(app as never, 'late')).toBe(true);
+	expect(featuredId(app)).toBe(late);
+	expect(featureForPhase(app as never, 'warmup')).toBe(true);
+	expect(featuredId(app)).toBeNull();
+	// A hand pick stays through every phase change.
+	await feature(me, mine);
+	expect(featureForPhase(app as never, 'late')).toBe(false);
+	expect(featuredId(app)).toBe(mine);
+	// Stopping a hand pick lets the current phase's linked crate take over at once.
+	app.phase = 'late';
+	await feature(me, null);
+	expect(featuredId(app)).toBe(late);
+	// Stopping the phase's own pick leaves the slot empty.
+	await feature(me, null);
+	expect(featuredId(app)).toBeNull();
+});
+
+test('D-09: starter suggestions are four names, none a crate the room already has', async () => {
+	const app = installApp();
+	const me = person(app, 'Hana');
+	const names = async () =>
+		(
+			(await json(await suggestionsRoute(event('/api/room/crates/suggestions', 'GET', me)))).data as {
+				name: string;
+			}[]
+		).map((s) => s.name);
+	expect(await names()).toEqual(['Belters', 'Duets', 'Warm-up', 'Last call']);
+	await create(me, { name: 'duets' });
+	expect(await names()).toEqual(['Belters', 'Warm-up', 'Last call']);
+	expect((await suggestionsRoute(event('/api/room/crates/suggestions', 'GET', jar()))).status).toBe(401);
 });

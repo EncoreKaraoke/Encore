@@ -8,6 +8,7 @@ import { readJsonBody } from '$lib/server/http/json-body';
 import { asJoined } from '$lib/server/crates/http';
 import { browsable, byOf, crateOf, deleteCrate, isPhase, summaryOf } from '$lib/server/crates/service';
 import type { CratePatch } from '$lib/server/crates/repository';
+import { unfeatureIf } from '$lib/server/crates/featured';
 import { playlistName } from '$lib/server/playlists/service';
 
 export const GET: RequestHandler = (event) =>
@@ -45,13 +46,17 @@ export const PATCH: RequestHandler = (event) =>
 		const patch = patchOf(await readJsonBody(event.request));
 		if (!patch) return apiFail(400, 'bad_request');
 		const row = app.crates.patch(app.activeRoomId, event.params.id ?? '', patch, app.now());
-		return row ? apiOk(summaryOf(app, row.id)) : apiFail(404, 'not_found');
+		if (!row) return apiFail(404, 'not_found');
+		// Hiding the featured crate stops featuring it: one room.patch to every phone and the TV.
+		if (row.hidden && unfeatureIf(app, row.id)) app.roomChanged?.();
+		return apiOk(summaryOf(app, row.id));
 	});
 
 export const DELETE: RequestHandler = (event) =>
 	asJoined(event, 'write', (app, singerId) => {
 		const gone = deleteCrate(app, event.params.id ?? '');
 		if (!gone) return apiFail(404, 'not_found');
+		unfeatureIf(app, gone.row.id);
 		const by = byOf(app, singerId)!;
 		app.roomChanged?.({
 			key: 'notice.crate',

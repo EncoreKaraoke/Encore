@@ -1534,9 +1534,9 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
 
 ### Crates
 
-03 D-09 (ENC-API-045). Crates are the room's own song lists. They belong to the box and are scoped by `room_id`, so
-they outlast a night. `src/lib/server/crates/` owns them. Featuring a crate and the starter suggestions are
-ENC-API-046's; `?all=1`, `add-many`, spending an item `undo` and `cratesRev` are D-42's (ENC-API-142).
+03 D-09 (ENC-API-045, ENC-API-046). Crates are the room's own song lists. They belong to the box and are scoped by
+`room_id`, so they outlast a night. `src/lib/server/crates/` owns them. `?all=1`, `add-many`, spending an item `undo`
+and `cratesRev` are D-42's (ENC-API-142).
 
 - **Two tables.** `crates` (room, name, an optional phase, hidden, position, who made it, times, `deleted_at`) and
   `crate_items` (crate, `media_id`, position, unique per crate and song). Every read skips a crate whose
@@ -1556,6 +1556,18 @@ ENC-API-046's; `?all=1`, `add-many`, spending an item `undo` and `cratesRev` are
   and its place, within 10 s, and tells the room with `notice.crate` (`what: 'delete'`). Each item op answers the
   list and an `undo` for its inverse, which D-42's `{ op: 'undo' }` spends. The daily sweep deletes crates deleted
   over a day ago.
+- **The featured crate** (`crates/featured.ts`, DL-BLD-56). One at a time, in `rooms.featured_crate_id`, first in
+  every list and `featured: true`. `PUT /api/room/featured-crate { crateId }` features one by hand (a hidden crate
+  too, from C-13) or stops with `null`; it needs `canRoom('crates')`, records the singer in `featured_by`, and sends
+  every phone and the TV `room.patch { featuredCrateId }` with `notice.crate` (`feature` or `unfeature`).
+  - **Phases.** When a phase starts, its linked crate (the first visible one with that `phase`) is featured, or the
+    slot empties if it has none, unless a crate is featured by hand: a hand pick stays through every phase change.
+    `featured_by` null with a crate set marks a phase's pick.
+  - **Stopping.** Stopping a hand pick lets the current phase's linked crate take over at once; stopping the phase's
+    own pick leaves the slot empty until the next phase starts. Hiding or deleting the featured crate stops featuring
+    it the same way.
+- **Starters.** `GET /api/room/crates/suggestions` returns the names Belters, Duets, Warm-up and Last call, less any
+  the room already has; a chip is a plain `POST`. Names from library tags and history wait for a tag source.
 
 ### Signed tokens
 

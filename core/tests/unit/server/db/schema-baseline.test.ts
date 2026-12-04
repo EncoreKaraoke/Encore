@@ -106,7 +106,10 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'crate_items.id': 'text, not null, -',
 			'crate_items.crate_id': 'text, not null, -',
 			'crate_items.media_id': 'text, not null, -',
-			'crate_items.position': 'integer, not null, -'
+			'crate_items.position': 'integer, not null, -',
+			'rooms.featured_crate_id': 'text, null, -',
+			'rooms.featured_by': 'text, null, -',
+			'rooms.featured_at': 'integer, null, -'
 		}
 	},
 	{

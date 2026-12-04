@@ -59,8 +59,7 @@ function build(app: EncoreApp, row: CrateRow, order: number, rows: CrateItemRow[
 		order,
 		count: items.length,
 		readyCount: songs.filter((s) => s.state !== 'cant').length,
-		// shortcut: featuring is ENC-API-046 (`rooms.featured_crate_id`); no crate is featured until it lands.
-		featured: false,
+		featured: app.rooms.featured(app.activeRoomId).crateId === row.id,
 		...(by && { by })
 	};
 	return { summary, items, songs };
@@ -93,9 +92,11 @@ export const summaryOf = (app: EncoreApp, id: string) => roomCrates(app).find((c
 /** D-09: Discover's list, for everyone who may not edit crates and for `?for=browse`. */
 export const browsable = (c: CrateSummary) => !c.hidden && c.readyCount >= MIN_READY;
 
-/** H-10's sheet (`?for=feature`): every non-hidden crate, for an actor who may edit crates; else the browse list. */
+/** H-10's sheet (`?for=feature`): every non-hidden crate, for an actor who may edit crates; else the browse list.
+ *  The featured crate comes first on both. */
 export function cratesFor(all: CrateSummary[], mode: 'browse' | 'feature', canEdit: boolean): CrateSummary[] {
-	return mode === 'feature' && canEdit ? all.filter((c) => !c.hidden) : all.filter(browsable);
+	const shown = mode === 'feature' && canEdit ? all.filter((c) => !c.hidden) : all.filter(browsable);
+	return [...shown.filter((c) => c.featured), ...shown.filter((c) => !c.featured)];
 }
 
 /** Soft-delete the room's crate; the token brings it back within UNDO_MS. Null when there is no such crate. */
