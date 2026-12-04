@@ -778,7 +778,12 @@ export class WorkerHub {
 			workerNotes(msg.warnings),
 			lanes
 		);
-		this.#d.savedWorkers?.seen(session, this.#d.now());
+		// The saved row is A-07's record, not routing: a write that fails must not cost the worker its handshake.
+		try {
+			this.#d.savedWorkers?.seen(session, this.#d.now());
+		} catch (err) {
+			console.warn(`[hub] could not save worker ${msg.workerId}: ${err instanceof Error ? err.message : String(err)}`);
+		}
 		// `cpuCount` is the worker's EFFECTIVE count; `(contained)` marks a slice of a bigger box.
 		const hw = msg.host
 			? `${msg.host.accelerator ?? (msg.host.cuda ? 'cuda' : 'cpu')}/${msg.host.cpuCount ?? '?'}cpu${msg.host.contained ? ' (contained)' : ''}`
