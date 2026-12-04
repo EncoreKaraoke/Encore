@@ -2349,6 +2349,16 @@ and the thrown message stay in the log (AR-27, AR-28).
 - shortcut: a 404 (S-03), `/tv` and `/admin` keep the old page until S-03 and their own pages ship. With no party store
   the page cannot read your place, so only `/join` drops the body's "Your place in the line is safe".
 
+### Loading on new screens (S-04)
+
+A new page, sheet or list whose data comes over HTTP wraps its content in `Loading`
+(`src/lib/components/enc/loading/`) with its screen's skeleton shape and loading words (S-04 §8.1). The wrapper
+shows nothing for the first 300 ms, then the blocks, and after 5 s the slow line above them. It never shows the slow
+line while the phone isn't online, because the S-01 banner already says why. Party data never waits this way: it is
+there after the snapshot. Each skeleton group carries `data-skeleton`, has the real component's box so the swap
+doesn't shift, and is `aria-hidden`; one `role=status` line reads the words. `?state=loading` (fixtures) holds every
+page load open. The gallery's Skeletons section times the wait with `?delay=<ms>`.
+
 ## The television surface
 
 The TV is a ten-foot, gesture-poor, unattended surface. It is not a wide phone, and the rules below are
