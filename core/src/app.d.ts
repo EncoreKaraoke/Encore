@@ -19,6 +19,8 @@ declare global {
 			cold?: boolean;
 			/** S-08: who took you out of the room, its code, and who you were, read as `room.removed-you` arrived (D-24). */
 			removed?: { name?: string; code?: string; singerId?: string };
+			/** G-01's colour view: a shallow state of `/join/[code]`, so Back returns to the name view. */
+			join?: 'colour';
 		}
 		// interface Platform {}
 	}

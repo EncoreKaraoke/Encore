@@ -1,0 +1,433 @@
+<!-- G-01 Join, name and colour (D-33, D-27): say who you are and step in. One field, a colour picked for you, one
+  button. Change colour is a shallow state of this URL (Back returns to the name). A name already here tonight asks
+  "Is that you?" first. I'm in joins, connects, and replaces this entry with Discover (AR-30), with no toast.
+  The load decides the view: a changed code, an ended party, a full one or a wrong code shows in place.
+  shortcut: a changed or wrong code shows its plate with a way to G-02 rather than G-02's boxes in place; a full party
+  is S-11's (#1999) title and buttons without its count; "That's me" refused opens G-04 once #1991 builds it (until
+  then it says the name is taken); no Finding / Still looking view (the load waits instead); no `?state=` fixtures
+  yet; no sign flicker-on; home is `/discover` until G-05's switch PR. -->
+<script lang="ts">
+	import { onMount, tick, untrack } from 'svelte';
+	import { goto, invalidateAll, pushState } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { t } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
+	import type { Slot } from '$lib/contract';
+	import { NAME_MAX } from '$lib/contract/join';
+	import type { PersonView } from '$lib/party/types';
+	import { connectParty } from '$lib/client/shell/session';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import { Button } from '$lib/components/ui/button';
+	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
+	import MomentShell from '$lib/client/moment/MomentShell.svelte';
+	import SingerChip from '$lib/components/enc/singer/SingerChip.svelte';
+	import SlotPicker from '$lib/components/enc/singer/SlotPicker.svelte';
+	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import Clock from '$lib/components/enc/icons/Clock.svelte';
+	import Mic from '$lib/components/enc/icons/Mic.svelte';
+	import Moon from '$lib/components/enc/icons/Moon.svelte';
+	import { clashOf, someoneElse } from '$lib/client/join/name';
+
+	let { data } = $props();
+	const preview = $derived(data.preview);
+
+	// The form starts from the first preview; a later refetch never overwrites what the guest typed or picked.
+	const first = untrack(() => data.preview);
+	let name = $state(first?.you?.name ?? '');
+	let slot = $state<Slot>(first?.you?.slot ?? first?.suggestedSlot ?? 1);
+	const trimmed = $derived(name.trim());
+	// The clash plate stays until a choice is made; "I'm someone else" changes the name, which clears it.
+	const clash = $derived(preview ? clashOf(trimmed, preview.names) : null);
+	let joining = $state(false);
+	let failed = $state<string | null>(null);
+	// One opId from the first tap, reused on a retry, so a lost answer never makes two singers (D-20).
+	let opId: string | null = null;
+
+	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
+	const colourView = $derived(page.state.join === 'colour');
+	const me = $derived<PersonView>({
+		id: 'pending',
+		name: trimmed,
+		firstName: trimmed,
+		slot,
+		here: true,
+		away: false,
+		isHost: false,
+		joinedAt: '',
+		sungTonight: 0
+	});
+
+	let field = $state<HTMLInputElement | null>(null);
+	let colourLink = $state<HTMLElement | null>(null);
+	let colourHead = $state<HTMLElement | null>(null);
+	// §7: the preview is read again every 15 s while the page shows (headcount, who's singing, taken colours, a night
+	// that ended); there is no socket before joining.
+	$effect(() => {
+		const id = setInterval(() => {
+			if (document.visibilityState === 'visible' && !joining) void invalidateAll();
+		}, 15_000);
+		return () => clearInterval(id);
+	});
+	// The keyboard is the whole task: the field takes focus on arrival, cold or from G-02 (§6).
+	onMount(() => field?.focus({ preventScroll: true }));
+	// The colour view's heading takes focus; Back returns it to Change colour.
+	let wasColour = false;
+	$effect(() => {
+		const now = colourView;
+		void tick().then(() => {
+			if (now) colourHead?.focus();
+			else if (wasColour) colourLink?.focus();
+			wasColour = now;
+		});
+	});
+
+	// While a clash asks, its plate is the reason; a line under the button would only say it twice.
+	const disabledReason = $derived(offline ? t.state.conn.wait : !trimmed ? t.join.name.needName : undefined);
+	const blocked = $derived(!!disabledReason || !!clash);
+
+	async function join(returning = false): Promise<void> {
+		if (joining || offline || (!returning && (!trimmed || clash))) return;
+		joining = true;
+		failed = null;
+		opId ??= crypto.randomUUID();
+		const body = returning
+			? { code: data.code, opId, returning: true }
+			: { code: data.code, opId, name: trimmed.slice(0, NAME_MAX), slot };
+		let res: Response;
+		try {
+			res = await fetch('/api/join', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(body)
+			});
+		} catch {
+			joining = false;
+			return;
+		}
+		const out = (await res.json().catch(() => null)) as { ok?: boolean; code?: string } | null;
+		if (!out?.ok) {
+			joining = false;
+			const code = out?.code;
+			// A join that can't happen any more: the load says which view (ended, changed, full) on a fresh read.
+			if (code === 'room_ended' || code === 'code_expired' || code === 'room_full' || code === 'not_found')
+				return void goto(page.url.pathname, { replaceState: true, invalidateAll: true });
+			// "That's me" from a phone that isn't theirs (401): G-04's log in, once it exists, says how.
+			failed =
+				code === 'rate_limited'
+					? t.errors.rate_limited
+					: code === 'not_joined'
+						? t.join.login.body
+						: code === 'duplicate'
+							? t.join.name.clashBody(trimmed)
+							: t.state.error.bodyNoPlace;
+			return;
+		}
+		// In: the socket redials with the new cookie, and home opens once the snapshot has said who you are.
+		connectParty().reconnectNow();
+		const until = Date.now() + 5_000;
+		while (!party.me && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+		await goto(resolve('/discover'), { replaceState: true });
+	}
+
+	function other(): void {
+		name = someoneElse(name);
+		toast.info(t.join.name.clashAdded);
+		void tick().then(() => {
+			field?.focus();
+			field?.select();
+		});
+	}
+
+	function toCode(): void {
+		void goto(resolve('/join'), { replaceState: true });
+	}
+</script>
+
+{#if data.view === 'ended'}
+	<MomentShell screen="G-01" icon={Moon} tone="late" title={t.join.ended.title} text={t.join.ended.body}>
+		{#snippet actions()}
+			<Button variant="primary" size="action" block onclick={toCode}>{t.join.ended.scan}</Button>
+			<Button variant="quiet" size="tap" block onclick={toCode}>{t.join.ended.typeCode}</Button>
+		{/snippet}
+	</MomentShell>
+{:else if data.view === 'full'}
+	<MomentShell screen="S-11" icon={AlertIcon} title={t.join.full.title}>
+		{#snippet actions()}
+			<Button
+				variant="primary"
+				size="action"
+				block
+				onclick={() => void goto(page.url.pathname, { replaceState: true, invalidateAll: true })}
+				>{t.join.full.retry}</Button
+			>
+			<Button variant="quiet" size="tap" block onclick={toCode}>{t.join.full.start}</Button>
+		{/snippet}
+	</MomentShell>
+{:else if data.view !== 'name' || !preview}
+	{@const expired = data.view === 'expired'}
+	<MomentShell
+		screen="G-01"
+		icon={expired ? Clock : AlertIcon}
+		tone="err"
+		title={expired ? t.join.code.expiredTitle : data.view === 'rate' ? t.errors.rate_limited : t.join.code.wrongTitle}
+		text={expired ? t.join.code.expiredBody : data.view === 'rate' ? undefined : t.join.code.wrongBody}
+	>
+		{#snippet actions()}
+			<Button variant="primary" size="action" block onclick={toCode}>{t.join.ended.typeCode}</Button>
+		{/snippet}
+	</MomentShell>
+{:else}
+	<main data-ui="enc" data-region="moment" data-screen="G-01" class="g01">
+		<form
+			class="col"
+			novalidate
+			onsubmit={(e) => {
+				e.preventDefault();
+				void join();
+			}}
+		>
+			{#if colourView}
+				<div class="top" data-region="moment-head">
+					<Button variant="secondary" size="icon" aria-label={t.join.code.back} onclick={() => history.back()}
+						><Back aria-hidden="true" /></Button
+					>
+					<h2 class="ctitle" tabindex="-1" bind:this={colourHead}>
+						{t.join.colour.title(trimmed || t.singer.you)}
+					</h2>
+				</div>
+				<p class="muted">{t.join.colour.body}</p>
+				<SlotPicker bind:value={slot} taken={preview.taken} initial={trimmed} onchange={() => {}} />
+				<div class="preview">
+					<SingerChip person={me} size="lg" blank={!trimmed} />
+					<p>{t.join.colour.previewText}</p>
+				</div>
+			{:else}
+				<div class="head" data-region="moment-head">
+					<p class="lead">{t.join.name.joining}</p>
+					<h1 class="sign">{preview.party}</h1>
+					<p class="live"><i aria-hidden="true"></i>{t.join.name.here(preview.here, preview.now?.firstName)}</p>
+				</div>
+
+				<div class="form" data-region="join-form">
+					<div class="field">
+						<label for="join-name">{t.join.name.label}</label>
+						<input
+							id="join-name"
+							bind:this={field}
+							bind:value={name}
+							maxlength={NAME_MAX}
+							autocomplete="nickname"
+							autocapitalize="words"
+							enterkeyhint="go"
+							placeholder={t.join.name.placeholder}
+							aria-describedby="join-name-help"
+							readonly={joining}
+						/>
+						<p id="join-name-help" class="help">{t.join.name.help}</p>
+					</div>
+
+					{#if clash}
+						<Alert variant="warn" role="alert" data-plate="clash">
+							<AlertTitle>{t.join.name.clashTitle(clash)}</AlertTitle>
+							<AlertDescription>{t.join.name.clashBody(clash)}</AlertDescription>
+							<div class="twin">
+								<Button variant="secondary" size="tap" onclick={() => void join(true)}>{t.join.name.clashMe}</Button>
+								<Button variant="quiet" size="tap" onclick={other}>{t.join.name.clashOther}</Button>
+							</div>
+						</Alert>
+					{/if}
+					{#if failed}
+						<Alert variant="error" role="alert" data-plate="error"
+							><AlertIcon aria-hidden="true" /><AlertTitle>{failed}</AlertTitle></Alert
+						>
+					{/if}
+
+					<div class="preview">
+						<SingerChip person={me} size="lg" blank={!trimmed} />
+						<p>
+							{t.join.name.previewText}
+							<button type="button" class="lnk" bind:this={colourLink} onclick={() => pushState('', { join: 'colour' })}
+								>{t.join.name.changeColour}</button
+							>
+						</p>
+					</div>
+				</div>
+			{/if}
+
+			<div class="go" data-region="moment-actions">
+				<Button
+					type="submit"
+					variant="primary"
+					size="action"
+					block
+					loading={joining}
+					loadingLabel={t.join.name.cta}
+					disabled={blocked || joining}
+					disabledReason={disabledReason}><Mic aria-hidden="true" />{t.join.name.cta}</Button
+				>
+			</div>
+		</form>
+	</main>
+{/if}
+
+<style>
+	.g01 {
+		box-sizing: border-box;
+		min-height: 100dvh;
+		display: flex;
+		width: 100%;
+	}
+	/* §3: one column; 1.3 phone columns at most from the tablet up, centred both ways from wide. */
+	.col {
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-lg);
+		width: 100%;
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+	}
+	@media (min-width: 37.5em) {
+		.col {
+			max-width: calc(var(--enc-size-phone) * 1.3);
+			margin-inline: auto;
+		}
+	}
+	@media (min-width: 64em) {
+		.col {
+			margin-block: auto;
+		}
+		.go {
+			margin-top: 0;
+		}
+	}
+	.head {
+		display: grid;
+		gap: var(--enc-space-xs);
+	}
+	.lead,
+	.muted {
+		margin: 0;
+		color: var(--enc-color-text-secondary);
+		font-size: var(--enc-font-size-phone-body);
+	}
+	/* The party's name as the neon sign (§3.2): it wraps, never truncates. */
+	.sign {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-black);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-display);
+		letter-spacing: var(--enc-font-tracking-display);
+		line-height: var(--enc-font-line-height-tight);
+		text-wrap: balance;
+		--enc-glow-color: var(--enc-phase-accent, var(--enc-color-accent-primary));
+		text-shadow: var(--enc-glow-sm);
+	}
+	.live {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.live i {
+		width: var(--enc-space-xs);
+		height: var(--enc-space-xs);
+		border-radius: 50%;
+		background: var(--enc-color-accent-cheer);
+		--enc-glow-color: var(--enc-color-accent-cheer);
+		box-shadow: var(--enc-glow-sm);
+	}
+	.form,
+	.field {
+		display: grid;
+		gap: var(--enc-space-sm);
+	}
+	label {
+		font-weight: var(--enc-font-weight-bold);
+	}
+	/* The name field (§3.3): 56 high, text at least 16 px, the focus edge and halo. */
+	input {
+		box-sizing: border-box;
+		width: 100%;
+		min-height: var(--enc-size-action);
+		padding-inline: var(--enc-space-base);
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+		color: var(--enc-color-text-primary);
+		font: inherit;
+		font-size: var(--enc-font-size-phone-title);
+	}
+	input:focus-visible {
+		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus-halo);
+		border-color: var(--enc-color-accent-focus);
+	}
+	.help {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.twin {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--enc-space-sm);
+	}
+	.preview {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-md);
+		padding: var(--enc-space-md);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-sunken);
+	}
+	.preview p {
+		margin: 0;
+		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.2);
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.lnk {
+		appearance: none;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--enc-color-accent-add);
+		font: inherit;
+		font-weight: var(--enc-font-weight-semibold);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+		cursor: pointer;
+		min-height: var(--enc-size-tap-min);
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
+	}
+	.ctitle {
+		margin: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: var(--enc-font-size-phone-title);
+		line-height: var(--enc-font-line-height-tight);
+		outline: none;
+	}
+	/* The action, pinned at the bottom so content scrolls under it (§3.6, R4A-03). */
+	.go {
+		position: sticky;
+		bottom: calc(var(--enc-space-xl) * -1);
+		margin-top: auto;
+		display: grid;
+		gap: var(--enc-space-sm);
+		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
+		background: linear-gradient(transparent, var(--enc-phase-bg, var(--enc-color-surface-base)) var(--enc-space-lg));
+	}
+</style>
