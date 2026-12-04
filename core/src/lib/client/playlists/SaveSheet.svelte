@@ -4,6 +4,7 @@
   shortcut: offline the ticks wait with their reason rather than queueing (AR-23c's queue comes with the shared
   own-edit queue); G-21 Mine's ⋯ › Save to playlist opens it once that menu item is built; tablet and wide are phase 5. -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import { page } from '$app/state';
@@ -25,7 +26,14 @@
 	// The layout mounts the sheet afresh for each song, so its song never changes while it is open.
 	// svelte-ignore state_referenced_locally
 	const songId = id;
-	const reasonId = $props.id();
+	// Offline, the rows point at New playlist's own reason (the Button names it), read once it's drawn, so the sentence
+	// is said once (the #2674 review).
+	let addBtn = $state<HTMLElement | null>(null);
+	let reasonId = $state<string | undefined>();
+	$effect(() => {
+		const off = !online;
+		void tick().then(() => (reasonId = off ? (addBtn?.getAttribute('aria-describedby') ?? undefined) : undefined));
+	});
 
 	let lists = $state<PlaylistSummary[] | null>(null);
 	let failed = $state(false);
@@ -74,7 +82,7 @@
 	}
 
 	/** Set list `pl` to hold the song or not, at once; the server's answer settles it, a failure puts it back. A tap
-	 *  while that list's last one is on its way is ignored. */
+	 *  while any list's last one is on its way is ignored. */
 	async function toggle(pl: PlaylistSummary): Promise<void> {
 		if (!lists || busy) return;
 		const before = lists;
@@ -144,7 +152,7 @@
 							on={!!pl.containsItemId}
 							busy={busy === pl.id}
 							disabled={!online}
-							describedby={online ? undefined : reasonId}
+							describedby={reasonId}
 							ontoggle={() => void toggle(pl)}
 						/>
 					{/each}
@@ -156,8 +164,9 @@
 				</div>
 			{/if}
 		</Loading>
-		{#if !online}<p id={reasonId} class="note">{t.state.conn.wait}</p>{/if}
+		<!-- Offline, New playlist's own reason is the one line saying why; the rows point at it too (the #2674 review). -->
 		<Button
+			bind:ref={addBtn}
 			variant="secondary"
 			size="action"
 			block

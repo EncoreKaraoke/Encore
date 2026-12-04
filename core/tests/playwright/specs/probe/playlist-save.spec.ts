@@ -128,7 +128,11 @@ test.describe('previewed', () => {
 		await expect(road).toBeDisabled({ timeout: 6_000 });
 		const reason = await road.getAttribute('aria-describedby');
 		await expect(page.locator(`[id="${reason}"]`)).toHaveText("Changes wait until you're back.");
-		await expect(page.getByRole('button', { name: 'New playlist' })).toBeDisabled();
+		const add = page.getByRole('button', { name: 'New playlist' });
+		await expect(add).toBeDisabled();
+		// One reason, said once, and New playlist points at it too (the #2674 review).
+		await expect(add).toHaveAttribute('aria-describedby', reason!);
+		await expect(page.locator(SHEET).getByText("Changes wait until you're back.")).toHaveCount(1);
 		await page.context().setOffline(false);
 		await expect(road).toBeEnabled({ timeout: 15_000 });
 	});
