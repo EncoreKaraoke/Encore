@@ -22,6 +22,8 @@ import { nowPlayingEvent, reconcileOnReady } from '../realtime/player';
 import { DeltaRing, SnapshotPacer } from '../realtime/ring';
 import { deltasFor, diffSnapshots } from '../realtime/room-diff';
 import { buildRoomSnapshot, type Sync } from '../realtime/room-snapshot';
+import { BEAT_REFRESH_MS, StageBeat } from '../realtime/beat';
+import { visualKey } from '../media/paths';
 import { broadcastTopicFor, subscribeTopicFor, tvTopicFor } from '../realtime/room-scope';
 import { SingerSockets } from '../realtime/singer-sockets';
 import { phoneCap } from '../singers/join';
@@ -87,8 +89,20 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	}
 	const send = (ws: Ws, f: ServerFrame | LegacyFrame) => ws.send(JSON.stringify(f));
 
+	// D-26: the song on stage's beat, read once per song; it goes out with the next broadcast once it is in.
+	const stageBeat = new StageBeat({
+		read: async (id) => {
+			const body = await app.mediaStore.get(visualKey(id));
+			return body ? new Response(body).json() : null;
+		},
+		persist: (m) => app.media.upsert(m),
+		ready: () => broadcast(null)
+	});
+
 	/** The room as `viewer` may see it: today's state through the same redaction the old wire uses. */
 	function viewOf(viewer: string | undefined, sync: Sync): RoomSnapshot {
+		const onStage = state.entries.find((e) => e.id === state.playback.currentEntryId);
+		stageBeat.load(onStage ? app.mediaById.get(onStage.mediaId) : undefined);
 		const holds = app.surpriseHolds.live(app.now());
 		const seen = redactFor(sync, state.entries, viewer, app.mediaById, holds)[0] as Sync;
 		// One pass per broadcast, shared by every socket: the totals and each phone's own songs (D-17). Away people are
@@ -112,6 +126,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			phase: app.phases.view(),
 			featuredCrateId: app.rooms.featured(app.activeRoomId).crateId,
 			handover: inviteViews(app),
+			beat: (id, positionSec) => stageBeat.of(id, positionSec),
 			// shortcut: no socket is an admin's until the admin channel (D-45, ENC-API-092), so every socket gets the
 			// guest copy; the admin reads the details from GET /api/room/checks.
 			checks: forGuest(app.checks.list()),
@@ -407,6 +422,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			const checkNow = () => void app.checks.refresh(app).catch(() => {});
 			checkNow();
 			setInterval(checkNow, CHECKS_EVERY_MS).unref?.();
+			// D-26: the onset window moves on each minute while a song plays.
+			setInterval(() => {
+				if (state.playback.isPlaying && stageBeat.loaded) broadcast(null);
+			}, BEAT_REFRESH_MS).unref?.();
 		},
 
 		open(ws: Ws): void {
