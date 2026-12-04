@@ -17,6 +17,7 @@
 	import { ops } from '$lib/client/shell/session';
 	import { leaveDrawer } from '$lib/client/shell/history.svelte';
 	import { device } from '$lib/client/device.svelte';
+	import { layout } from '$lib/client/layout.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import Confirm from '$lib/components/enc/sheet/Confirm.svelte';
 	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
@@ -94,6 +95,11 @@
 	const compact = $derived(
 		cardCompact({ at: page.state.drawer ?? 'song', expanded, innerHeight, textSize: device.textSize })
 	);
+	// The line says "Reconnecting…" only while this card is compact and so says nothing itself (G-20).
+	$effect(() => {
+		layout.cardCompact = compact;
+		return () => (layout.cardCompact = false);
+	});
 	async function expand() {
 		expanded = true;
 		await tick();

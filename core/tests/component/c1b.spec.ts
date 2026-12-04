@@ -208,7 +208,8 @@ test('C-DRW-02, C-SHT-02: the grab closes it; Escape closes it and focus returns
 	const opener = page.locator('[data-open="at-line"]');
 	await opener.click();
 	const d = drawer(page);
-	await expect(d.getByRole('heading', { level: 2 })).toBeFocused();
+	// G-18 §6: opened at the line, focus lands on the line's own heading.
+	await expect(d.locator('#ds-line')).toBeFocused();
 	await page.keyboard.press('Escape');
 	await expect(d).toHaveCount(0);
 	await expect(opener).toBeFocused();

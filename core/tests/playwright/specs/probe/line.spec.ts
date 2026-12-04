@@ -1,0 +1,202 @@
+// ENC-LINE-120 (G-20; D-04, D-38, AR-22, AR-23, AR-24, QA-12): The line in the drawer on a real build, previewed
+// (DL-BLD-58), in a real room: Zed sings, then Yan (On deck), Sam and Xi wait, Sam with a second song for the next
+// round. Only Yan may move Yan's On deck row or put a row in front of it (proposal 14), so Sam's moves are below it.
+// shortcut: no fixtures run in this build, so the `?at=` and `?state=` cases (AT-01, AT-02, AT-04, AT-05, AT-09, AT-10)
+// land with the fixture-backed probes; the swipe's thresholds (AT-08, AT-13) are C6's (c6.spec.ts) and the wide panel
+// (AT-12) is phase 5. The first-open peek (AT-14) is C6's own.
+import type { Page } from '@playwright/test';
+import { test, expect, type World } from '../../world/fixtures';
+import { queueReady, readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
+import { en } from '$lib/copy/en';
+
+const LINE = '[data-region="line"]';
+type Cmd = { opId: string; op: { op: string; turnId?: string; toIndex?: number; undo?: unknown } };
+
+/** Zed on stage, Yan 1st, Sam 2nd with a later-round song too, Xi 3rd; Sam's phone records every `cmd` it sends. */
+async function room(world: World) {
+	const worker = await startFakeWorker(world);
+	const sam = await world.openPhone('Sam');
+	for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, sam, q);
+	await queueReady(await world.openPhone('Zed'), 'caroline');
+	await queueReady(await world.openPhone('Yan'), 'bohemian');
+	await queueReady(sam, 'prayer');
+	await queueReady(await world.openPhone('Xi'), 'caroline');
+	await queueReady(sam, 'caroline');
+	const cmds: Cmd[] = [];
+	sam.on('websocket', (ws) => {
+		if (!ws.url().includes('role=phone')) return;
+		ws.on('framesent', (f) => {
+			try {
+				const m = JSON.parse(String(f.payload)) as { t?: string };
+				if (m.t === 'cmd') cmds.push(m as never);
+			} catch {
+				// not JSON
+			}
+		});
+	});
+	await sam.setViewportSize({ width: 390, height: 844 });
+	return { worker, sam, cmds };
+}
+
+const rows = (page: Page) => page.locator(`${LINE} [data-line-row]`);
+const mineBtn = (page: Page) => page.locator(LINE).getByRole('button', { name: en.line.mine(2) });
+const ops = (cmds: Cmd[], op: string) => cmds.filter((c) => c.op.op === op);
+
+/** From Discover, the pill opens the drawer at The line (Sam is in it). */
+async function openLine(page: Page) {
+	await page.goto('/discover');
+	await page.locator('[data-region="nowbar"] .open').click();
+	await expect(page).toHaveURL(/\/line$/);
+	await expect(page.locator(LINE)).toBeVisible();
+}
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('G-20-AT-07, AT-06: the grip by keyboard says each step, sends one line.move on drop, and Undo puts it back', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam, cmds } = await room(world);
+		await openLine(sam);
+		await expect(rows(sam)).toHaveCount(3);
+		// Yan's On deck row is Yan's to move: no grip for Sam.
+		await expect(rows(sam).nth(0).locator('button.grip')).toHaveCount(0);
+		const song = 'livin-on-a-prayer';
+		await expect(rows(sam).nth(1)).toContainText(song);
+		const grip = rows(sam).nth(1).locator('button.grip');
+		await grip.focus();
+		const live = rows(sam).nth(1).locator('[aria-live="polite"]');
+		await sam.keyboard.press('ArrowDown');
+		await expect(live).toHaveText(en.line.sr.pressSpace(song));
+		await sam.keyboard.press('Space');
+		await expect(live).toHaveText(en.line.sr.pickedUp(song, 2, 3));
+		await sam.keyboard.press('ArrowDown');
+		await expect(live).toHaveText(en.line.sr.at(song, 3, 3));
+		await sam.keyboard.press('Space');
+		await expect.poll(() => ops(cmds, 'line.move').length).toBe(1);
+		expect(ops(cmds, 'line.move')[0]!.op).toMatchObject({ toIndex: 2 });
+		await expect(rows(sam).nth(2)).toContainText(song);
+		await expect(sam.getByText(en.toast.lineMoved)).toBeVisible({ timeout: 10_000 });
+		// The toast's Undo takes the tap over the open drawer, which stays open.
+		await sam.getByRole('button', { name: 'Undo' }).click();
+		await expect.poll(() => ops(cmds, 'line.undo').length).toBe(1);
+		await expect(rows(sam).nth(1)).toContainText(song, { timeout: 10_000 });
+		await expect(sam.locator(LINE)).toBeVisible();
+		await worker.stop();
+	});
+
+	test('G-20-AT-03: Mine lists your songs with when each goes; switching views adds no entry, so Back closes the drawer', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam } = await room(world);
+		await openLine(sam);
+		const entries = await sam.evaluate(() => history.length);
+		await mineBtn(sam).click();
+		await expect(mineBtn(sam)).toHaveAttribute('aria-pressed', 'true');
+		await expect(rows(sam)).toHaveCount(2);
+		// Only the next song is numbered; the later one says its round.
+		await expect(rows(sam).nth(0).locator('.pl')).toHaveText('2');
+		await expect(rows(sam).nth(1)).toContainText(/Next round · about \d+ min/);
+		expect(await sam.evaluate(() => history.length)).toBe(entries);
+		await sam.goBack();
+		await expect(sam).toHaveURL(/\/discover$/);
+		await expect(sam.locator(LINE)).toHaveCount(0);
+		await worker.stop();
+	});
+
+	test('G-20-AT-11 (offline): no grips; only your own song comes out, kept on the phone and sent once on reconnect', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam, cmds } = await room(world);
+		// 700 px tall: the song card is compact (C-DRW-05) and says nothing, so the line says "Reconnecting…".
+		await sam.setViewportSize({ width: 390, height: 700 });
+		await openLine(sam);
+		await expect(rows(sam).nth(2).locator('button.grip')).toBeVisible();
+		await sam.waitForLoadState('networkidle');
+		await sam.context().setOffline(true);
+		const note = sam.locator(`${LINE} [data-note="offline"]`);
+		await expect(note).toHaveText(en.line.offlineNote, { timeout: 8_000 });
+		await expect(sam.locator(`${LINE} button.grip`)).toHaveCount(0);
+		// Tall enough for the full card, which has its own note: the line's goes, so it is never said twice.
+		await sam.setViewportSize({ width: 390, height: 900 });
+		await expect(note).toHaveCount(0);
+		await sam.setViewportSize({ width: 390, height: 700 });
+		await expect(note).toBeVisible();
+		// Yan's row: nothing to do offline, so no ⋯.
+		await expect(rows(sam).nth(0).locator('button.more')).toHaveCount(0);
+		await rows(sam).nth(1).locator('button.more').click();
+		await sam.getByRole('menuitem', { name: en.line.menuRemoveFromLine }).click();
+		await expect(sam.getByText(en.line.offlineMine)).toBeVisible();
+		await expect(rows(sam)).toHaveCount(2);
+		expect(ops(cmds, 'line.remove')).toHaveLength(0);
+		await sam.context().setOffline(false);
+		await expect.poll(() => ops(cmds, 'line.remove').length, { timeout: 15_000 }).toBe(1);
+		await sam.waitForTimeout(1_000);
+		expect(ops(cmds, 'line.remove')).toHaveLength(1);
+		await worker.stop();
+	});
+
+	// The PR's frames and GIF: LINE_SHOTS=<dir> writes them; any other run skips this.
+	test('frames and motion: Everyone and Mine at 390 and 320, offline, and a GIF of a keyboard move with Undo', async ({
+		world,
+		browser
+	}) => {
+		const dir = process.env.LINE_SHOTS;
+		test.skip(!dir, 'LINE_SHOTS not set');
+		test.setTimeout(300_000);
+		const { worker, sam } = await room(world);
+		for (const width of [390, 320]) {
+			await sam.setViewportSize({ width, height: 700 });
+			await openLine(sam);
+			await sam.waitForTimeout(600);
+			await sam.screenshot({ path: `${dir}/everyone-${width}.png` });
+			await mineBtn(sam).click();
+			await sam.waitForTimeout(300);
+			await sam.screenshot({ path: `${dir}/mine-${width}.png` });
+			await sam.locator(LINE).getByRole('button', { name: en.line.everyone }).click();
+		}
+		await sam.setViewportSize({ width: 390, height: 700 });
+		await openLine(sam);
+		await sam.waitForLoadState('networkidle');
+		await sam.context().setOffline(true);
+		await expect(sam.locator(`${LINE} [data-note="offline"]`)).toBeVisible({ timeout: 8_000 });
+		await sam.waitForTimeout(300);
+		await sam.screenshot({ path: `${dir}/offline-390.png` });
+		await sam.context().setOffline(false);
+		await expect(sam.locator('[data-region="conn-banner"]')).toHaveCount(0, { timeout: 15_000 });
+
+		const joining = await browser.newContext({ baseURL: world.baseURL });
+		const jo = await joining.newPage();
+		await world.joinAs(jo, 'Jo');
+		await queueReady(jo, 'bohemian');
+		const storageState = await joining.storageState();
+		await joining.close();
+		const ctx = await browser.newContext({
+			baseURL: world.baseURL,
+			storageState,
+			viewport: { width: 390, height: 700 },
+			recordVideo: { dir: dir!, size: { width: 390, height: 700 } }
+		});
+		const rec = await ctx.newPage();
+		await openLine(rec);
+		await rec.waitForTimeout(900);
+		// Jo's own row, last: up one, past Xi (Yan's On deck row stays first).
+		await rows(rec).nth(3).locator('button.grip').focus();
+		for (const key of ['Space', 'ArrowUp', 'Space']) {
+			await rec.keyboard.press(key);
+			await rec.waitForTimeout(500);
+		}
+		await expect(rec.getByText(en.toast.lineMoved)).toBeVisible({ timeout: 10_000 });
+		await rec.waitForTimeout(900);
+		await rec.getByRole('button', { name: 'Undo' }).click();
+		await rec.waitForTimeout(1_600);
+		const video = rec.video()!;
+		await ctx.close();
+		await video.saveAs(`${dir}/line.webm`);
+		await worker.stop();
+	});
+});
