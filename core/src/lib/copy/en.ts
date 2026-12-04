@@ -674,7 +674,35 @@ export const en = {
 		},
 		cantAdd: "Can't add tonight",
 		cantReason: "The box can't make songs right now, and its admin knows. You can still save it for another night.",
-		error: "This song didn't load."
+		error: "This song didn't load.",
+		// ── G-10 Report a lyrics problem (§8) ──
+		report: {
+			open: 'Report a lyrics problem',
+			title: 'Report a lyrics problem',
+			sub: (title: string, artist: string) => [title, artist].filter(Boolean).join(' · '),
+			intro: "The box's admin fixes lyrics, for every room. Say what's off.",
+			group: "What's wrong",
+			reason: {
+				words: 'The words are wrong',
+				timing: 'The words come early or late',
+				version: 'Wrong song or version',
+				other: 'Something else'
+			},
+			noteLabel: 'A note for the admin',
+			noteOptional: 'if you like',
+			notePlaceholder: 'Like: line 2 says hole, not whole',
+			noteHelp: 'Up to 140 letters. The admin sees your name with it.',
+			send: 'Send to the admin',
+			sending: 'Sending…',
+			pickFirst: "Pick what's wrong first.",
+			failTitle: "Couldn't send",
+			failBody: 'Your note is still here. Try again.',
+			sentTitle: 'Sent to the admin',
+			sentLead: "Thanks. It's on the admin's list.",
+			sentPlate: " The box's admin fixes lyrics in the library, so the song is right in every room.",
+			sentNote: 'Tonight it plays as it is.',
+			done: 'Done'
+		}
 	},
 
 	// ── C3 · Shelf (G-05 §8 keys the shelf renders) ──
