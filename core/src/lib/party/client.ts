@@ -1,7 +1,14 @@
 // The redesign's one socket per page (01 §5.1-§5.4, AR-18, AR-20, AR-25, AR-26): hello with epoch and rev, a
 // resync on a rev gap or a new epoch, backoff 0.5/1/2/4 s then 8 s ±20 % forever, and `hb` every 15 s while
 // visible. It is the only writer of the store's connection, rev and notices. The old UI keeps `$lib/ws/client`.
-import { TV_RESCREEN_CLOSE_CODE, type RoomSnapshot, type TvSnapshot } from '$lib/contract';
+import {
+	LEFT_CLOSE_CODE,
+	TV_FULL_CLOSE_CODE,
+	TV_REMOVED_CLOSE_CODE,
+	TV_RESCREEN_CLOSE_CODE,
+	type RoomSnapshot,
+	type TvSnapshot
+} from '$lib/contract';
 import type { Connection, PartyStore } from './store.svelte';
 import type { Delta, PersonRef, RoomNotice, ServerFrame } from './types';
 
@@ -55,6 +62,13 @@ export const NOTICE_MS = 5_000;
 const passThrough = (apply: (batch: Delta[]) => void): Coalescer => ({ push: (d) => apply([d]), clear() {} });
 
 const hasDocument = () => typeof document !== 'undefined';
+
+/** Close codes that end the socket for good, and the state each leaves (#2265). */
+const TERMINAL: Partial<Record<number, Connection>> = {
+	[LEFT_CLOSE_CODE]: 'left',
+	[TV_REMOVED_CLOSE_CODE]: 'removed',
+	[TV_FULL_CLOSE_CODE]: 'full'
+};
 
 export class PartyClient {
 	#o: Required<Omit<PartyClientOptions, 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'screenId'>> &
@@ -157,6 +171,12 @@ export class PartyClient {
 				this.#clearTimers();
 				this.#discard();
 				return this.#dial();
+			}
+			const terminal = ev?.code === undefined ? undefined : TERMINAL[ev.code];
+			if (terminal) {
+				// The server ended this socket on purpose: stop, and let the screen say why.
+				this.close();
+				return this.#setConnection(terminal);
 			}
 			this.#dropped();
 		};
