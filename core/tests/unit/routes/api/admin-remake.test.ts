@@ -42,6 +42,7 @@ function boot() {
 	const settings = new SettingsRepository(db);
 	const mediaById = new Map([['m1', song()]]);
 	const sent: { workerId: string; cmd: WorkerCommand }[] = [];
+	const clock = { now: T0 };
 	const hub = new WorkerHub({
 		jobs,
 		attempts,
@@ -51,7 +52,7 @@ function boot() {
 		toWorker: (workerId, cmd) => void sent.push({ workerId, cmd }),
 		broadcast: () => {},
 		getSettings: () => settings.getEffective('room-1'),
-		now: () => T0,
+		now: () => clock.now,
 		queueEntries: () => []
 	});
 	const hostKey = new HostKey(db, KEY);
@@ -66,12 +67,12 @@ function boot() {
 		workerHub: hub,
 		state: { entries: [], playback: { currentEntryId: null } },
 		hostKey,
-		now: () => T0
+		now: () => clock.now
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	const cookies = { get: (n: string) => (n === ADMIN_COOKIE ? hostKey.open(T0) : undefined), set() {} };
 	const assigns = () => sent.filter((s) => s.cmd.type === 'job:assign');
-	return { app, hub, jobs, cookies, assigns };
+	return { app, hub, jobs, cookies, assigns, clock };
 }
 
 const hello = (workerId: string, capabilities: string[], slots = 2): WorkerMessage =>
@@ -114,6 +115,24 @@ test('a remake pinned to an offline worker is held, and goes to it when it joins
 	hub.handle(hello('w9', ['stems']));
 	expect(assigns().map((a) => a.workerId)).toEqual(['w9']);
 	expect(jobs.byId(answer.jobId)?.workerId).toBe('w9');
+});
+
+test('a remake pinned to an away worker is still held after 3 minutes, past the unservable timeout', async () => {
+	const { app, hub, cookies, assigns, jobs, clock } = boot();
+	hub.handle(hello('w9', ['stems']));
+	app.workers.remove('w9');
+	hub.handle(hello('w2', ['stems'], 4));
+	const answer = await ok(await post(cookies, 'm1', { using: { workerId: 'w9' } }));
+	expect(answer.held).toBe(true);
+	clock.now = T0 + 1_000;
+	hub.dispatch();
+	clock.now = T0 + 180_000;
+	hub.dispatch();
+	expect(jobs.byId(answer.jobId)?.status).toBe('queued');
+	expect(assigns()).toEqual([]);
+	hub.handle(hello('w9', ['stems']));
+	expect(assigns().map((a) => a.workerId)).toEqual(['w9']);
+	expect(jobs.byId(answer.jobId)).toMatchObject({ workerId: 'w9' });
 });
 
 test('{ engine, model } sends that pair and routes by its capability', async () => {

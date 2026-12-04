@@ -105,7 +105,7 @@
 		if (!out) return;
 		onchanged(); // a last failure's line goes: this remake is now the latest
 		const held = (out.data as { held?: boolean } | undefined)?.held;
-		toast(held ? `Making the ${what} again once a worker is free` : `Making the ${what} again`, {
+		toast(held ? `Making the ${what} again when a worker is back` : `Making the ${what} again`, {
 			duration: 4000,
 			description:
 				what === 'sound'

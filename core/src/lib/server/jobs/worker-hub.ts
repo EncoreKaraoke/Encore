@@ -1336,6 +1336,11 @@ export class WorkerHub {
 		const ttlSec = Math.round(UNSERVABLE_TTL_MS / 1000);
 		for (const job of queued) {
 			if (hasCapableWorker(job, workers, capabilityFor, route)) continue;
+			// A remake pinned to a saved worker that is away is held for it, not failed (D-15 B9, D-46).
+			if (job.pinWorkerId && !workers.some((w) => w.workerId === job.pinWorkerId)) {
+				this.#unservableSince.delete(job.id);
+				continue;
+			}
 			const cap = capabilityFor(job);
 			const since = this.#unservableSince.get(job.id);
 			if (since !== undefined) {
