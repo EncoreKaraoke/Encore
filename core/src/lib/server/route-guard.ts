@@ -5,7 +5,10 @@ import { redirect, type Cookies } from '@sveltejs/kit';
 import { getApp } from './app';
 import { joinedSingerId } from './host-gate';
 import { endedView, settleNightEnd } from './nights/night-end';
+import { endedViewOf } from './nights/ended-view';
+import { fixtureEnded } from './fixture-fault';
 import { requirePreviewUi } from './preview-ui';
+import { isRoomRoute } from '../room-routes';
 
 export interface RouteFacts {
 	joined: boolean;
@@ -15,11 +18,7 @@ export interface RouteFacts {
 	ended: boolean;
 }
 
-/** AR-31a: the routes that need a live room. The `/you/*` routes are yours, so they stay reachable. */
-const ROOM =
-	/^\/(|search|surprise|line|now|turn|crates|playlists|room|browse\/[^/]+|song\/.+|save\/.+|duet\/.+)(\/.*)?$/;
-
-export const isRoomRoute = (path: string): boolean => ROOM.test(path);
+export { isRoomRoute };
 
 /** Where `path` belongs, or null when it may render. First rule that holds wins. */
 export function guardRoute(path: string, f: RouteFacts): string | null {
@@ -40,13 +39,21 @@ const JOIN_NOW = '/';
 
 /** Both groups' load: 404 unless previewed (DL-BLD-58), then AR-31. It reads `url`, so it runs on every move, Back
  *  and Forward included. */
-export function guardLoad({ cookies, url }: { cookies: Pick<Cookies, 'get'>; url: URL }): void {
+export function guardLoad({
+	cookies,
+	url,
+	locals
+}: {
+	cookies: Pick<Cookies, 'get'>;
+	url: URL;
+	locals?: object;
+}): void {
 	requirePreviewUi();
-	const to = guardRoute(url.pathname, routeFacts(cookies));
+	const to = guardRoute(url.pathname, routeFacts(cookies, url.pathname, locals));
 	if (to !== null) redirect(303, to === '/join' ? JOIN_NOW : to);
 }
 
-export function routeFacts(cookies: Pick<Cookies, 'get'>): RouteFacts {
+export function routeFacts(cookies: Pick<Cookies, 'get'>, path = '', locals?: object): RouteFacts {
 	const app = getApp();
 	const me = joinedSingerId(cookies);
 	settleNightEnd(app);
@@ -54,7 +61,10 @@ export function routeFacts(cookies: Pick<Cookies, 'get'>): RouteFacts {
 		joined: !!me,
 		hasTurn:
 			!!me && app.state.entries.some((e) => e.singerId === me && (e.status === 'queued' || e.status === 'playing')),
-		// Inside End the night's Undo (D-23); after the close the room goes on with a new code.
-		ended: endedView(app) !== null
+		// Inside End the night's Undo (D-23); after the close the room goes on with a new code, but `/ended` still
+		// shows a night you were in (D-39's cold /ended), or a fixture's ended room.
+		ended:
+			endedView(app) !== null ||
+			(path === '/ended' && ((!!locals && fixtureEnded(locals) !== null) || endedViewOf(app, cookies) !== null))
 	};
 }

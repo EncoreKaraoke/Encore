@@ -18,6 +18,8 @@
 		busyLabel?: string;
 		/** The screen's id on the root, `data-screen` (S-02, S-03…). */
 		screen?: string;
+		/** The sign's neon glow in `accent.late`, humming with the phase (S-07 §3, §9). */
+		glow?: boolean;
 	}
 
 	let {
@@ -31,7 +33,8 @@
 		children,
 		actions,
 		busyLabel,
-		screen
+		screen,
+		glow = false
 	}: MomentShellProps = $props();
 </script>
 
@@ -46,7 +49,7 @@
 				<span class="disc {tone}" aria-hidden="true"><Icon /></span>
 			{/if}
 			{#if sign}
-				<h1 class="sign" tabindex="-1">{sign}</h1>
+				<h1 class={['sign', glow && 'neon-text glow']} data-t={glow ? sign : undefined} tabindex="-1">{sign}</h1>
 			{:else if title}
 				<h2 class="title" tabindex="-1">{title}</h2>
 			{/if}
@@ -126,6 +129,25 @@
 		line-height: 1;
 		color: var(--enc-phase-accent);
 		overflow-wrap: anywhere;
+	}
+	/* The neon behind the sign (glow.css `neon-text`) breathes with the phase's hum, as opacity only (DS-24). */
+	.glow {
+		--enc-glow-color: var(--enc-color-accent-late);
+	}
+	.glow::before {
+		/* The copy is light, not words: an empty alt keeps it out of the heading's name. */
+		content: attr(data-t) / '';
+		animation: moment-hum var(--enc-phase-hum) var(--enc-motion-easing-hum) infinite alternate;
+	}
+	@keyframes moment-hum {
+		to {
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.glow::before {
+			animation: none;
+		}
 	}
 	.title {
 		margin: 0;

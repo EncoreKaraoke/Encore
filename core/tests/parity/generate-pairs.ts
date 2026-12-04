@@ -15,11 +15,14 @@ const VIEWPORTS: Record<Surface, Pair['viewports']> = {
 const MODE: Record<Surface, Pair['mode']> = { client: 'visual', admin: 'visual', tv: 'behaviour' };
 /** Client prototype hashes whose app URL is not the route alone: where each renders on the app. The error page has
  *  no route of its own (S-02 §10, S-03 §10): S-02 is a fixture `state` that fails `/`'s load, S-03 any unmatched
- *  path. S-08 names who removed you only through its fixture `state`, on a moment (`at`, Theo's when none). */
+ *  path. S-08 names who removed you only through its fixture `state`, on a moment (`at`, Theo's when none); S-07's
+ *  night has ended only in its fixture `state` (`/ended` otherwise goes home), at the finale when none. */
 const STATE_ROUTES: Record<string, { path: string; state?: string; at?: string }> = {
 	error: { path: '/', state: 'error' },
 	notfound: { path: '/no-such-page' },
-	removed: { path: '/removed', state: 'removed', at: 'theo' }
+	removed: { path: '/removed', state: 'removed', at: 'theo' },
+	ended: { path: '/ended', state: 'ended', at: 'finale' },
+	'ended/host': { path: '/ended', state: 'ended-by-me', at: 'finale' }
 };
 
 /** A prototype reference: optional `index.html`, then a query and/or a hash; nothing elided (`…`). */

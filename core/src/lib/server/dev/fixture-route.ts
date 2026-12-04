@@ -8,7 +8,7 @@ import { broadcastTopicFor } from '$lib/server/realtime/room-scope';
 import { getApp } from '$lib/server/app';
 import { buildFixture, parseFixtureRequest, reactionBursts, type FixtureRoom } from './fixtures';
 import { isOverrideKey } from './fixture-registry';
-import { markFixtureFault, markFixtureHold, markFixtureWaking } from '$lib/server/fixture-fault';
+import { markFixtureEnded, markFixtureFault, markFixtureHold, markFixtureWaking } from '$lib/server/fixture-fault';
 import { markFixtureRemoved } from '$lib/server/fixture-removed';
 import { markFixtureReturning } from '$lib/server/fixture-returning';
 import { markFixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
@@ -89,6 +89,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 
 	const room = buildFixture(parsed.value, Date.now());
 	if (!endpoint && room.removed) markFixtureRemoved(event.locals, room.removed);
+	if (!endpoint && room.ended) markFixtureEnded(event.locals, room.ended);
 	load(room, (event.platform as { server?: Publisher } | undefined)?.server);
 	// The new TV's page paints this room first (#2587).
 	if (!endpoint) markFixtureTv(event.locals, tvFrame(room));

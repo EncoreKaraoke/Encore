@@ -2,6 +2,7 @@
 // in its place, and `?state=loading` keeps a page's streamed lists on the way. Only a fixture build ever marks a
 // request (dev/fixture-route.ts), so in every other build these are no-ops.
 import { error } from '@sveltejs/kit';
+import type { EndedView } from '$lib/contract/night';
 
 type FaultLocals = { fixtureFault?: boolean; fixtureHold?: boolean };
 
@@ -24,6 +25,22 @@ export function markFixtureWaking(locals: object): void {
  *  boots its room synchronously before it answers anything (app.ts `ensureActive`), so it has no starting window to
  *  report; that changes when the boot does slow work first. */
 export const roomStarting = (locals: object): boolean => !!(locals as WakingLocals).fixtureWaking;
+
+/** `/ended`'s load: the night's view and this phone's first name. */
+export interface EndedPage {
+	ended: EndedView | null;
+	meName: string | null;
+}
+
+type EndedLocals = { fixtureEnded?: EndedPage };
+
+/** S-07: `?state=ended` (and its variants) loads a room whose night has ended, so AR-31 lets `/ended` render, and its
+ *  load serves the fixture's night as a cold load would, with no socket needed. */
+export function markFixtureEnded(locals: object, page: EndedPage): void {
+	(locals as EndedLocals).fixtureEnded = page;
+}
+
+export const fixtureEnded = (locals: object): EndedPage | null => (locals as EndedLocals).fixtureEnded ?? null;
 
 /** S-04: the served fixture room holds loads (`?state=loading`), on this request and every later one. */
 export function markFixtureHold(locals: object): void {

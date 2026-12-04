@@ -1,0 +1,159 @@
+<!-- S-07 Party's over (D-23, D-39): who ended the night, thanks, your night inline, and Keep my songs. The person who
+  ended it sees Night saved, with the minute's Undo. The live room while End the night's window is open; a cold load's
+  night record (`data.ended`) after it. -->
+<script lang="ts">
+	import { onMount, untrack } from 'svelte';
+	import { beforeNavigate } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { isRoomRoute } from '$lib/room-routes';
+	import { t } from '$lib/copy';
+	import { errorCopy } from '$lib/copy/errors';
+	import type { EndedView } from '$lib/contract/night';
+	import { api } from '$lib/party/api';
+	import { party } from '$lib/party/store.svelte';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import { Button } from '$lib/components/ui/button';
+	import Loading from '$lib/components/enc/loading/Loading.svelte';
+	import Heart from '$lib/components/enc/icons/Heart.svelte';
+	import Moon from '$lib/components/enc/icons/Moon.svelte';
+	import MomentShell from '$lib/client/moment/MomentShell.svelte';
+	import EndFacts from '$lib/client/states/EndFacts.svelte';
+	import { endedCopy, liveSource, viewSource } from '$lib/client/moment/ended';
+	import { finishMoment } from '$lib/client/shell/history.svelte';
+
+	let { data } = $props();
+
+	// shortcut: `/you/nights/tonight` is G-34's route; until it ships it is S-03's 404.
+	const NIGHT = `${resolve('/you')}/nights/tonight`;
+
+	/** The night record once the live room's window closed; starts as the cold load's. */
+	let record = $state<EndedView | null>(untrack(() => data.ended));
+	let keptHere = $state(false);
+	let keeping = $state(false);
+	let undoing = $state(false);
+	let now = $state(Date.now());
+
+	const source = $derived(liveSource(party) ?? (record ? viewSource(record, data.meName) : null));
+	const copy = $derived(source && endedCopy(source));
+	const kept = $derived(keptHere || !!source?.kept);
+	const canUndo = $derived(!!copy?.saved && source?.undoUntil != null && now < source.undoUntil);
+	// S-01: while the banner says changes wait, Keep and Undo wait too.
+	const offline = $derived(party.connection === 'offline' || party.connection === 'reconnecting');
+
+	onMount(() => {
+		document.querySelector<HTMLElement>('[data-screen="S-07"] h1')?.focus();
+	});
+
+	// QA-11: while the window is open, Back to a room page stays here (the guard would send it back, but a redirect
+	// on Back leaves the room page's URL in the bar). `/you` and the rest stay reachable.
+	beforeNavigate((nav) => {
+		const until = source?.undoUntil;
+		if (nav.type === 'popstate' && nav.to && isRoomRoute(nav.to.url.pathname) && until != null && Date.now() < until)
+			nav.cancel();
+	});
+
+	// Night saved's Undo goes when its minute does.
+	$effect(() => {
+		const until = source?.undoUntil;
+		if (!copy?.saved || until == null || until <= Date.now()) return;
+		const timer = setTimeout(() => (now = Date.now()), until - Date.now() + 1);
+		return () => clearTimeout(timer);
+	});
+
+	// The live end went away: the window closed (the night record answers) or someone undid it (it doesn't).
+	let wasLive = false;
+	$effect(() => {
+		const live = !!party.room?.ended;
+		const lost = wasLive && !live && !!party.room;
+		wasLive = live;
+		if (lost && !undoing) void untrack(settle);
+	});
+
+	async function settle() {
+		const res = await api.get<EndedView>('/api/room/ended');
+		if (res.ok) {
+			record = res.data;
+			return;
+		}
+		toast.info(t.toast.partyBack);
+		await finishMoment(resolve('/'));
+	}
+
+	async function keep() {
+		if (keeping || offline) return;
+		keeping = true;
+		const res = await api.post('/api/me/keep');
+		keeping = false;
+		if (!res.ok) return toast.fail(t.state.couldntSave, { onretry: keep });
+		keptHere = true;
+		toast.info(t.toast.kept);
+	}
+
+	async function undo() {
+		if (undoing || offline) return;
+		undoing = true;
+		const res = await api.delete('/api/room/night/end', {});
+		if (res.ok) {
+			toast.info(t.toast.partyBack);
+			return finishMoment(resolve('/'));
+		}
+		undoing = false;
+		if (res.code === 'undo_expired' || res.code === 'room_ended') {
+			now = Infinity;
+			return toast.info(t.state.ended.undoGone);
+		}
+		toast.fail(errorCopy(res, (id) => party.people.get(id)?.firstName));
+	}
+</script>
+
+<MomentShell screen="S-07" sign={copy?.sign ?? t.state.ended.title} glow text={copy?.lead}>
+	<Loading pending={!copy} label={t.state.loading.generic} shape="rows" count={3} sub={false}>
+		{#if copy?.facts}<EndFacts facts={copy.facts} />{/if}
+	</Loading>
+	{#snippet actions()}
+		{#if copy?.saved || kept}
+			<Button variant="primary" size="action" block href={NIGHT}><Moon />{t.state.ended.seeNight}</Button>
+			{#if canUndo}
+				<Button
+					variant="quiet"
+					size="action"
+					block
+					loading={undoing}
+					disabled={offline}
+					disabledReason={offline ? t.state.conn.wait : undefined}
+					onclick={undo}>{t.state.ended.undo}</Button
+				>
+				<p class="reason">{t.state.ended.undoReason}</p>
+			{/if}
+		{:else}
+			<Button
+				variant="primary"
+				size="action"
+				block
+				loading={keeping}
+				disabled={offline}
+				disabledReason={offline ? t.state.conn.wait : undefined}
+				onclick={keep}><Heart />{t.state.ended.keep}</Button
+			>
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- NIGHT is resolve('/you') plus G-34's path -->
+			<a class="endlnk" href={NIGHT}>{t.state.ended.seeNight}</a>
+		{/if}
+	{/snippet}
+</MomentShell>
+
+<style>
+	/* The prototype's `.endlnk`: a centred quiet link, a full tap tall. */
+	.endlnk {
+		display: grid;
+		place-items: center;
+		min-height: var(--enc-size-tap-min);
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.reason {
+		margin: 0;
+		text-align: center;
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+</style>

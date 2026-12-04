@@ -11,11 +11,10 @@ import {
 	type Person,
 	type ReactionBurst,
 	type RecapSong,
-	type RecapTotals,
 	type RoomSnapshot,
 	type Turn
 } from '$lib/contract';
-import { recapOf, type SungEntry } from '$lib/party/derive';
+import { myTonightOf, recapOf, type SungEntry } from '$lib/party/derive';
 import {
 	isMoment,
 	isOverrideKey,
@@ -27,6 +26,8 @@ import {
 	type Overrides
 } from './fixture-registry';
 import type { FixtureTvFacts } from '$lib/server/fixture-tv';
+import type { EndedPage } from '$lib/server/fixture-fault';
+import type { EndedState } from '$lib/contract/night';
 
 // shortcut: tests/fixtures/party (ENC-FND-004) carries a partial `room`; the loader passes it through as written
 // until the snapshot's own D-items fill it in.
@@ -51,6 +52,8 @@ export interface FixtureRoom {
 	holdLoads: boolean;
 	/** `?state=removed` (S-08): who took this phone out of the room, and the room's code. */
 	removed?: { name: string; code: string };
+	/** `?state=ended` and its variants (S-07): `/ended`'s load, as the night record would answer it. */
+	ended?: EndedPage;
 	/** What the TV is told beyond the room (T-01's `waiting` and `expired`), #2587. */
 	tv: FixtureTvFacts;
 }
@@ -89,7 +92,11 @@ export function readMoment(at: Moment): FixtureSnapshot {
 	// T-11, T-12, G-24 and S-07 read the night's end totals, after Valerie (01 §7.1; the fixture holds the 9 so far).
 	if (at === 'finale' && snapshot.now) {
 		const here = snapshot.people.filter((p) => p.here).length;
-		snapshot.recap = withLastSong(file.sung, snapshot.songs as FixtureSong[], here, snapshot.now);
+		const sung = [...file.sung, lastSong(snapshot.songs as FixtureSong[], snapshot.now)];
+		// party.js: Sam and Ruth are new this time.
+		snapshot.recap = recapOf(sung, here, (ids) => ['sam', 'ruth'].filter((x) => ids.includes(x)));
+		// D-17: your own songs from the same entries (S-07's "You sang Valerie").
+		if (snapshot.me) snapshot.me.tonight = myTonightOf(sung, snapshot.me.singerId);
 	}
 	return snapshot;
 }
@@ -100,15 +107,10 @@ const FINALE_LAST_SONG_CHEERS = 7;
 /** The fixture's songs carry party.js's sign colour, which the wire Song does not have yet (D-36). */
 type FixtureSong = RoomSnapshot['songs'][number] & { signColour: RecapSong['signColour'] };
 
-/** party.js `recap('finale', now)`: the moment's recap with the song on stage added, by the one `recapOf()`. */
-function withLastSong(
-	sung: SungEntry[],
-	songs: FixtureSong[],
-	here: number,
-	now: NonNullable<FixtureSnapshot['now']>
-): RecapTotals {
+/** party.js `recap('finale', now)`: the song on stage as sung, added to the moment's songs before the one `recapOf()`. */
+function lastSong(songs: FixtureSong[], now: NonNullable<FixtureSnapshot['now']>): SungEntry {
 	const s = songs.find((x) => x.id === now.songId)!;
-	const last: SungEntry = {
+	return {
 		turnId: now.turnId,
 		songId: now.songId,
 		song: { id: s.id, title: s.title, artist: s.artist, signColour: s.signColour },
@@ -116,8 +118,6 @@ function withLastSong(
 		partner: now.partner,
 		cheers: FINALE_LAST_SONG_CHEERS
 	};
-	// party.js: Sam and Ruth are new this time.
-	return recapOf([...sung, last], here, (ids) => ['sam', 'ruth'].filter((x) => ids.includes(x)));
 }
 
 export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
@@ -156,7 +156,26 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 		s.cheers.recent = reactionBursts(s, room.reactionsPerSec, nowMs).slice(-8);
 	}
 	if (req.states.some((n) => STATES[n] === 'removed')) room.removed = removedBy(s);
+	const ended = s.room.ended as EndedState | undefined;
+	if (ended) room.ended = endedPage(s, ended);
 	return room;
+}
+
+/** S-07: the fixture's ended night as `GET /api/room/ended` reads it for this phone (D-39 `EndedView`). */
+function endedPage(s: FixtureSnapshot, ended: EndedState): EndedPage {
+	const first = (id: string | undefined) => s.people.find((p) => p.singerId === id)?.firstName ?? '';
+	return {
+		ended: {
+			nightId: 'fixture',
+			...ended,
+			byMe: ended.by.singerId === s.me?.singerId,
+			byFirstName: first(ended.by.singerId),
+			recap: s.recap,
+			tonight: s.me?.tonight ?? [],
+			kept: s.me?.kept ?? false
+		},
+		meName: first(s.me?.singerId) || null
+	};
 }
 
 /** S-08 §2: the prototype's remover is the host, else Alex. */
@@ -172,6 +191,15 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		s.turns = [];
 	}
 	if (name === 'lock-all') setHost(s, 'alex', nowMs, { locks: [...ROOM_CONTROLS], all: true });
+	if (name === 'ended' || name === 'ended-kept' || name === 'ended-by-me') {
+		const by = name === 'ended-by-me' && s.me ? s.me.singerId : (s.room.host?.by.singerId ?? 'alex');
+		s.room.ended = {
+			at: new Date(nowMs).toISOString(),
+			undoUntil: new Date(nowMs + 60_000).toISOString(),
+			by: { singerId: by }
+		};
+		if (name === 'ended-kept' && s.me) s.me.kept = true;
+	}
 	if (name === 'handover-pending') {
 		const h = s.room.host;
 		const invite = {

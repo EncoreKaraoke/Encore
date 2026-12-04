@@ -26,6 +26,7 @@ import {
 	stageHeld
 } from '$lib/server/nights/night-end';
 import { ENDED_FOR_MS } from '$lib/server/nights/ended-view';
+import { routeFacts } from '$lib/server/route-guard';
 import { POST as start } from '$routes/api/room/start/+server';
 import { DELETE as undo, POST as end } from '$routes/api/room/night/end/+server';
 import { GET as ended } from '$routes/api/room/ended/+server';
@@ -368,4 +369,20 @@ test('GET /api/room/ended: a guest of an earlier party, cookie still held, reads
 		expect([await status(gus.sessionToken), await status(ana.sessionToken)], iso(at)).toEqual([404, 200]);
 		expect(await status(theo.cookies.get(SESSION_COOKIE)!), iso(at)).toBe(200);
 	}
+});
+
+test('AR-31 (S-07): /ended renders after the close for a night you were in; the room routes go on as a new party', async () => {
+	const { app, room, clock } = installApp();
+	const maya = joined(app, 'Maya', 1);
+	const theo = joined(app, 'Theo', 2);
+	sang(app, room.id, theo.id, 'earlier', T0 - 600_000);
+	await ok(await end(event(maya.cookies, 'POST', ending)));
+	expect(routeFacts(theo.cookies, '/search').ended, 'inside the window').toBe(true);
+	clock.now = T0 + END_UNDO_MS + 1;
+	expect(routeFacts(theo.cookies, '/ended').ended, 'closed, and Theo was in it').toBe(true);
+	expect(routeFacts(theo.cookies, '/search').ended, 'the room goes on').toBe(false);
+	const late = app.singers.create('Jo', 4, clock.now, room.id);
+	expect(routeFacts(jar(late.sessionToken), '/ended').ended, 'joined after it closed').toBe(false);
+	const fixture = { fixtureEnded: { ended: null, meName: null } };
+	expect(routeFacts(jar(), '/ended', fixture).ended, "a fixture's ended room").toBe(true);
 });
