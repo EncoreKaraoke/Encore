@@ -358,7 +358,7 @@ into a worker's file, so it survives eviction and a remake (`src/lib/server/jobs
 - **Routes**, all host-only (`media:edit`), JSON-only and same-origin like every write:
   `POST /api/lyrics-edit {mediaId, rev, lines: {text}[]}` (up to 400 lines of 300 characters),
   `POST /api/lyrics-edit/undo {mediaId, rev}` and `POST /api/lyrics-edit/auto {mediaId, rev}`. Each answers
-  `{rev, job?}` and sends a room `queue:sync`, so the TV picks up the new ref without waiting for the heartbeat. `GET /api/audit/<id>` tells the host `lyricsUndo`, how many changes Undo can go back through.
+  `{rev, job?}` and sends a room `queue:sync`, so the TV picks up the new ref at once. `GET /api/audit/<id>` tells the host `lyricsUndo`, how many changes Undo can go back through.
   `POST /api/lyrics-edit/offset {mediaId, offsetMs}` sets the nudge, answers `{offsetMs}` as stored, and sends the
   same sync. A song with no timed words (`lyricsRef` unset) answers 409 `no-lyrics`, since there is nothing to move.
 
@@ -415,14 +415,14 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
 - **Never seen means not a member.** That is what keeps a restarted server's roster empty until phones
   reconnect rather than inventing members it cannot vouch for.
 - **The policy map is not the published roster.** `server.ts` holds a module-level `membership` CACHE, and
-  that — not `presence` — is what the per-socket replies it builds carry: the `hello` reply's `queue:sync`,
+  that — not `presence` — is what the per-socket replies it builds carry: a snapshot's `queue:sync`,
   via its per-frame `listOnline`/`listAway`, plus the `singer:presence` broadcast. (The one `queue:sync`
   built elsewhere, `app.ts`'s `onMediaReady` broadcast, reads `presence.online()` live and omits `away`.) It
   is re-derived on socket edges, on a `queue:command` and on the 20s sweep, so anything that changes who is
   in the room OUTSIDE those must say so by calling `app.refreshMembership?.()`. An explicit leave is the
   live example: `presence.forget` deletes their record, but the leaver's own socket closing cannot refresh the
-  cache (`disconnect` is a no-op for a record already deleted), so without the call the next `hello` — a TV
-  reload, or its 15s heartbeat — re-advertises someone who went home and the television names them as in
+  cache (`disconnect` is a no-op for a record already deleted), so without the call the next snapshot — a TV
+  reload, or its resync after a patch — re-advertises someone who went home and the television names them as in
   the room.
 
 ### Song profile and readiness
@@ -562,6 +562,40 @@ songs while the browse sync runs and requires every rename to survive it.
 **Graceful shutdown** on `SIGTERM`/`SIGINT` flushes the authoritative state, stops the reaper, then stops
 the server — and exits NON-ZERO on a failed flush, so a supervisor is never told a clean stop happened when
 queue and playback state was actually lost.
+
+### The socket protocol
+
+`/ws?role=phone|tv` speaks the D-01 envelope (`src/lib/contract/socket.ts`, 03 §1.2). Every frame with a `t` passes
+`parseClientFrame` before any field is read.
+
+| Client sends | Server answers |
+|---|---|
+| `hello {epoch?, rev?}`, once per connection | The current epoch and a rev within the last 500 deltas: those deltas, in order. The same rev: nothing. Anything else (no epoch, another run's epoch, a rev past the ring): one `snapshot`. |
+| `hb`, every 15 s | `hb`. Nothing else: there is no periodic resync. |
+| `resync`, on a gap | One `snapshot`. |
+| `cmd` | `reject bad_request` until each `RoomOp` lands with its D-item. |
+
+- **Epoch and rev.** `server.ts` mints one epoch per start (`DeltaRing`, `realtime/ring.ts`). Every room broadcast
+  (`broadcast`, presence included) is logged under one room-global rev and goes out as a `delta {from, rev}` frame.
+  A frame to one socket (`player:stale`, `op:reject`, `tv:seat`, `tv:show`, `tv:pong`) and a TV-topic frame
+  (`tv:clock`, `room:reacted`, `tv:tonight`, `tv:chime`) bump nothing and are not in the ring.
+- **Redaction.** The ring keeps each delta unredacted. A socket's copy is redacted (`redactFor`, [Surprise song](#surprise-song))
+  when it is broadcast and again when it is replayed. A copy that leaves this viewer nothing is still sent with an
+  empty `d`, so every socket's revs stay contiguous. A delta logged while a surprise was hidden or held is flagged,
+  and a replay that would include one is answered with a snapshot instead: redacting it against today's queue could
+  name a song whose hidden turn has since gone.
+- **Pacing.** A `hello` (up to 500 deltas, or a snapshot) and a `resync` each cost a whole room, so each socket gets
+  at most one answer per second (`SnapshotPacer`). Asks inside the window get one trailing answer, to the latest ask,
+  worked out when it is sent.
+- **`role=admin`** is closed with 4401 at open until the admin channel exists (D-45, ENC-API-092). A worker keeps
+  its own dial-home frames.
+- **Today's payloads ride inside it** until ENC-API-002. A snapshot's `room` is `{legacy: [queue:sync,
+  playback:state, nowplaying:changed]}` and a delta's `d` is today's broadcast events. The client's
+  `src/lib/ws/legacy-adapter.ts` unwraps them for the old stores, and says a bare `hello` on every connect: those
+  stores rebuild on a reconnect's `queue:sync` (it resends their offline ops), so replay waits for PartyClient
+  (ENC-ST-004). A gap seen before that snapshot lands asks for no `resync`. Client→server frames other than `hello` keep
+  today's shape until their D-items: `queue:command` (ENC-API-020), `player:command` (025), `room:react` (030),
+  and the `tv:*` frames (061).
 
 ### Sessions and cookies
 
@@ -832,7 +866,7 @@ exposure to the internet. What each attack gets:
 | A LAN discovery probe used to amplify, flood or fingerprint | It can't amplify: a reply is sent only to a probe at least as long as it, from a private or link-local source, and at most 5 per source per 10 s. A malformed or oversized probe gets nothing. The reply says only where the HTTP listener is (no room code, token, user name or path). See [LAN discovery](#lan-discovery) (#1691). |
 | An mDNS query used to flood or fingerprint, or a forged answer to take the name | Only queries for Encore's own names get a reply, only from a private IPv4 address on the LAN link's subnet, at most 5 per source per 10 s, and a multicast record set at most once a second. Replies give only the name, address, HTTP port and service type. A forged conflict can only push core to `encore-2` and on, and past `encore-20` mDNS turns off; every QR keeps the IP either way. See [mDNS](#mdns) (#1781). |
 | DNS rebinding | Refused (421) before any route, `/ws` included: a rebinding page sends its own name as `Host`, and core answers only to IP addresses, the loopback names, the join address and `ENCORE_ALLOWED_HOSTS`. `X-Forwarded-Host` counts only with `ENCORE_TRUST_PROXY=1`. See [The host allowlist](#the-host-allowlist) (#1144). |
-| A copy or a cookieless `role=tv` socket feeding the TV clock, or flooding `tv:ping` | Can't feed it: `tv:clock` is built only from the seat's telemetry ([The TV clock relay](#the-tv-clock-relay)). A ping is unthrottled but answered 1:1 to its sender only, with a 54 B pong, less than an unthrottled `hello` returns. |
+| A copy or a cookieless `role=tv` socket feeding the TV clock, or flooding `tv:ping` | Can't feed it: `tv:clock` is built only from the seat's telemetry ([The TV clock relay](#the-tv-clock-relay)). A ping is unthrottled but answered 1:1 to its sender only, with a 54 B pong. A socket's `hello` and `resync` together get at most one answer (a replay or a snapshot) a second ([The socket protocol](#the-socket-protocol)). |
 | A `/tv` socket lying in `tv:drift`, or opening screens to fill the room | A drift report sets one number on its own row of the host's Screens page, clamped, and moves nothing. A room takes [at most 4 cookieless screens](#screens), which can never hold the seat. Screens with a cookie are not capped (a cookie is free to mint, so a cap would only refuse the real TV); the room's TV always gets back in and takes its seat back from a stand-in (at the next song, if one is playing), and the host can remove any screen but the room's TV. Screen memory is bounded (64 closed screens, a day). |
 | A guest renaming, promoting, removing or relaying out screens | Renaming and relaying out are allowed since the settings split, as Party settings. Promoting one to the TV and removing one are refused (403, `screens:remove`); a cookieless caller or the TV gets nothing, and nothing on `/ws` does any of it. A `/tv?show=` only seeds the layout of its own screen, and only one with none yet; a value core does not know is dropped, never stored or echoed. |
 | A rogue worker | `role=worker` needs core's token (constant-time compare). See [The worker token](#the-worker-token) (#1196). Like `ENCORE_ADMIN_TOKEN`, a set `ENCORE_WORKER_TOKEN` under 24 characters stops core from starting. The Origin check passes the worker, which sends no Origin. The token rides in the `ws://` query, so it stops "connect to the port", not someone sniffing the Wi-Fi. |
@@ -1165,8 +1199,8 @@ waiting song. Rotation never reads it.
   `nowplaying:changed` and `media:status` all pass through it. A song's live status goes out under each hidden turn's stub,
   and not under the song's own id when only hidden turns name it.
 - **Where it is applied.** `server.ts`'s `broadcast` sends one frame to the room while nothing is hidden. With a
-  surprise waiting, it sends each socket its own view (`fanOut`, one serialisation per distinct view). A hello's
-  sync and now-playing, and every reply to one socket, go through `sendTo`.
+  surprise waiting, it sends each socket its own view (`fanOut`, one serialisation per distinct view). A snapshot,
+  a replayed delta, and every reply to one socket are redacted for that socket (`redactedFor`).
 - **Over HTTP.** `/api/library` (`maskLibrary`) leaves the song out of the ready catalog and lists it in flight only
   under its stubs, except to its singer's cookie. The empty search's recent and popular picks leave it out
   (`secretMediaFor`). The host's `/api/metrics` leaves it out of the slowest processes. Up for grabs needs an idle

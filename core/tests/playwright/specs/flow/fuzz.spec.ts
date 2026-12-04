@@ -71,6 +71,7 @@ import { errors, type Locator, type Page, type TestInfo } from '@playwright/test
 // legible here rather than an opaque error event.
 import { WebSocket } from 'ws';
 import { SEL } from '../../world/selectors';
+import { HELLO, legacyEvents } from '../../world/frames';
 import { openBrowseFromHome, openQueue } from '../../world/actors';
 import { startFakeWorker, type FakeWorkerFaults } from '../../world/workers';
 import type { World } from '../../world/fixtures';
@@ -538,21 +539,23 @@ function serverSnapshot(timeoutMs = 4_000): Promise<ServerSnapshot> {
 			else resolve(out);
 		};
 		const timer = setTimeout(() => finish(new Error('server snapshot timed out')), timeoutMs);
-		ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', lastRev: 0 })));
+		ws.on('open', () => ws.send(HELLO));
 		ws.on('message', (raw: Buffer | string) => {
-			let e: Frame;
+			let events: Frame[];
 			try {
-				e = JSON.parse(String(raw)) as Frame;
+				events = legacyEvents(raw) as Frame[];
 			} catch {
 				return;
 			}
-			if (e.type === 'queue:sync') {
-				out.rev = e.rev;
-				out.entries = e.entries ?? [];
-				out.media = e.media ?? [];
-				out.settings = e.settings ?? null;
+			for (const e of events) {
+				if (e.type === 'queue:sync') {
+					out.rev = e.rev;
+					out.entries = e.entries ?? [];
+					out.media = e.media ?? [];
+					out.settings = e.settings ?? null;
+				}
+				if (e.type === 'playback:state') out.playback = e.state;
 			}
-			if (e.type === 'playback:state') out.playback = e.state;
 			if (out.entries && out.playback) finish();
 		});
 		ws.on('error', () => finish(new Error('server snapshot socket error')));
@@ -678,21 +681,23 @@ async function openWire(page: Page): Promise<void> {
 				w.__fzRejects = [];
 				s.onmessage = (ev) => {
 					try {
-						const e = JSON.parse(String(ev.data));
-						if (e.type === 'queue:sync') w.__fzRev = e.rev;
-						else if (e.type === 'queue:patch') w.__fzRev = e.patch.rev;
-						else if (e.type === 'op:reject') w.__fzRejects?.push(e.reason);
-						else if (e.type === 'playback:state') {
-							w.__fzCurrent = e.state.currentEntryId;
-							// Ready once the hello is answered, so the first command names the playing entry.
-							w.__fz = s;
-							res('open');
+						const f = JSON.parse(String(ev.data));
+						for (const e of f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]) {
+							if (e.type === 'queue:sync') w.__fzRev = e.rev;
+							else if (e.type === 'queue:patch') w.__fzRev = e.patch.rev;
+							else if (e.type === 'op:reject') w.__fzRejects?.push(e.reason);
+							else if (e.type === 'playback:state') {
+								w.__fzCurrent = e.state.currentEntryId;
+								// Ready once the hello is answered, so the first command names the playing entry.
+								w.__fz = s;
+								res('open');
+							}
 						}
 					} catch {
 						/* a frame this socket does not model */
 					}
 				};
-				s.onopen = () => s.send(JSON.stringify({ type: 'hello', lastRev: 0 }));
+				s.onopen = () => s.send(JSON.stringify({ t: 'hello' }));
 				s.onerror = () => rej(new Error('the fuzz socket would not open'));
 				setTimeout(() => rej(new Error('the fuzz socket timed out')), 5_000);
 			})

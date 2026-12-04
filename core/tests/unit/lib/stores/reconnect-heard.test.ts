@@ -48,7 +48,7 @@ async function connected(library: () => object) {
 		fetch: (req, srv) => (srv.upgrade(req) ? undefined : new Response('no', { status: 404 })),
 		websocket: {
 			message(ws, raw) {
-				if (JSON.parse(String(raw)).type === 'hello') socket = ws;
+				if (JSON.parse(String(raw)).t === 'hello') socket = ws;
 			}
 		}
 	});

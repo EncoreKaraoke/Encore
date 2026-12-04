@@ -20,8 +20,8 @@ test('the waiting bar is the live figure, or hidden, and the title never moves',
 	await tv.routeWebSocket(/\/ws/, (ws) => {
 		sockets.push(ws);
 		ws.onMessage((raw) => {
-			const m = JSON.parse(String(raw)) as { type?: string };
-			if (m.type !== 'hello') return;
+			const m = JSON.parse(String(raw)) as { t?: string };
+			if (m.t !== 'hello') return;
 			const singers = [{ id: 's1', displayName: 'Maya', color: '#ff5cae' }];
 			ws.send(JSON.stringify({ type: 'tv:seat', mine: true, tvOnline: true }));
 			ws.send(JSON.stringify({ type: 'queue:sync', rev: 5, entries: [ENTRY], media: [MEDIA], singers }));

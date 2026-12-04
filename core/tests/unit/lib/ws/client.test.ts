@@ -1,17 +1,27 @@
 import type { ClientEvent, ServerEvent } from '$lib/contract';
+import type { ClientFrame, ServerFrame } from '$lib/contract/socket';
 import { QueueStore } from '$lib/stores/queue';
 import { WsClient, type MinimalSocket } from '$lib/ws/client';
 import { redial } from '$lib/ws/redial';
 import { WS_OPEN } from '$lib/ws/send';
 import { expect, test } from 'bun:test';
-// done-when: kill+restore socket -> client re-syncs to authoritative rev.
+// done-when: kill+restore socket -> client re-syncs to authoritative rev (D-01: hello {epoch, rev}).
+
+type Sent = ClientEvent | ClientFrame;
+const kind = (m: Sent) => ('t' in m ? m.t : m.type);
+const snapshot = (rev: number, legacy: ServerEvent[] = [], epoch = 'e1'): ServerFrame => ({
+	t: 'snapshot',
+	epoch,
+	rev,
+	room: { legacy }
+});
 
 // A controllable fake socket: capture sends, drive open/message/close from the test.
 class FakeSocket implements MinimalSocket {
 	onopen: (() => void) | null = null;
 	onclose: (() => void) | null = null;
 	onmessage: ((ev: { data: string }) => void) | null = null;
-	sent: ClientEvent[] = [];
+	sent: Sent[] = [];
 	closed = false;
 	// A real WebSocket exposes readyState and throws InvalidStateError from send() when not OPEN, so this
 	// models both: OPEN by default, drivable to CONNECTING/CLOSING/CLOSED with send() throwing.
@@ -29,7 +39,7 @@ class FakeSocket implements MinimalSocket {
 	fireOpen() {
 		this.onopen?.();
 	}
-	deliver(e: ServerEvent) {
+	deliver(e: ServerEvent | ServerFrame) {
 		this.onmessage?.({ data: JSON.stringify(e) });
 	}
 }
@@ -75,11 +85,33 @@ function makeClient(opts?: { backoff?: number[] }) {
 	};
 }
 
-test('on open, sends hello{lastRev} (resync handshake)', () => {
+test('on open, sends one hello (no epoch yet) and then a heartbeat', () => {
 	const h = makeClient();
 	h.client.open();
 	h.sockets[0]!.fireOpen();
-	expect(h.sockets[0]!.sent[0]).toEqual({ type: 'hello', lastRev: 0 });
+	expect(h.sockets[0]!.sent).toEqual([{ t: 'hello' }, { t: 'hb' }]);
+});
+
+test('a snapshot hands its legacy events to the store', () => {
+	const h = makeClient();
+	h.client.open();
+	h.sockets[0]!.fireOpen();
+	h.sockets[0]!.deliver(snapshot(12, [{ type: 'queue:sync', rev: 7, entries: [] }]));
+	expect(h.getRev()).toBe(7);
+	expect(h.applied.map((e) => e.type)).toEqual(['queue:sync']);
+});
+
+test('a delta that skips a rev asks for a resync and is not applied', () => {
+	const h = makeClient();
+	h.client.open();
+	h.sockets[0]!.fireOpen();
+	h.sockets[0]!.deliver(snapshot(3, [{ type: 'queue:sync', rev: 3, entries: [] }]));
+	h.sockets[0]!.deliver({ t: 'hb' }); // the hello is answered: from here a gap is a gap
+	const patch: ServerEvent = { type: 'queue:patch', patch: { rev: 4, ops: [] } };
+	h.sockets[0]!.deliver({ t: 'delta', epoch: 'e1', from: 5, rev: 5, d: [patch] });
+	expect(h.getResyncCalls()).toBe(1);
+	expect(h.getRev()).toBe(3);
+	expect(h.sockets[0]!.sent.at(-1)).toEqual({ t: 'resync' });
 });
 
 test('applies queue:sync and tracks rev', () => {
@@ -98,9 +130,9 @@ test('gap detection: a rev-skipping patch triggers resync instead of applying', 
 	// A patch claiming rev 6 while we expected 4 is a gap.
 	h.sockets[0]!.deliver({ type: 'queue:patch', patch: { rev: 6, ops: [] } });
 	expect(h.getResyncCalls()).toBe(1);
-	// The gapped patch is not applied (rev stays 3) and hello is re-sent.
+	// The gapped patch is not applied (rev stays 3) and a resync is asked for.
 	expect(h.getRev()).toBe(3);
-	expect(h.sockets[0]!.sent.filter((m) => m.type === 'hello')).toHaveLength(2);
+	expect(h.sockets[0]!.sent.filter((m) => kind(m) === 'resync')).toHaveLength(1);
 });
 
 test('contiguous patch (rev+1) IS applied', () => {
@@ -117,7 +149,7 @@ test('KILL + RESTORE: reconnects and resyncs to authoritative rev', () => {
 	const h = makeClient({ backoff: [10] });
 	h.client.open();
 	h.sockets[0]!.fireOpen();
-	h.sockets[0]!.deliver({ type: 'queue:sync', rev: 5, entries: [] }); // client at rev 5
+	h.sockets[0]!.deliver(snapshot(5, [{ type: 'queue:sync', rev: 5, entries: [] }])); // client at rev 5
 	expect(h.client.connected).toBe(true);
 
 	h.sockets[0]!.close();
@@ -127,10 +159,14 @@ test('KILL + RESTORE: reconnects and resyncs to authoritative rev', () => {
 	expect(h.sockets).toHaveLength(2);
 	h.sockets[1]!.fireOpen();
 
-	// On reconnect the client names its last rev for the resync.
-	expect(h.sockets[1]!.sent[0]).toEqual({ type: 'hello', lastRev: 5 });
+	// The old stores rebuild on a reconnect's queue:sync (pending resend, fresh baseline), so it asks for a snapshot.
+	expect(h.sockets[1]!.sent[0]).toEqual({ t: 'hello' });
+	// The room's own presence edge for this socket can beat the snapshot: a gap then is no reason to resync.
+	const presence: ServerEvent = { type: 'singer:presence', online: ['me'], away: [] };
+	h.sockets[1]!.deliver({ t: 'delta', epoch: 'e1', from: 9, rev: 9, d: [presence] });
+	expect(h.getResyncCalls()).toBe(0);
 
-	h.sockets[1]!.deliver({ type: 'queue:sync', rev: 9, entries: [] });
+	h.sockets[1]!.deliver(snapshot(9, [{ type: 'queue:sync', rev: 9, entries: [] }]));
 	expect(h.getRev()).toBe(9);
 	expect(h.client.connected).toBe(true);
 });
@@ -187,20 +223,20 @@ test('redial opens the new socket BEFORE retiring the old one, and only on its a
 	// Make before break: until the new socket answers, the old one stays open and still delivers and sends.
 	expect(sockets[0]!.closed).toBe(false);
 	sockets[1]!.fireOpen();
-	expect(sockets[1]!.sent[0]).toEqual({ type: 'hello', lastRev: 0 });
+	expect(sockets[1]!.sent[0]).toEqual({ t: 'hello' });
 	expect(sockets[0]!.closed).toBe(false);
 	sockets[0]!.deliver({ type: 'queue:sync', rev: 1, entries: [] });
-	expect(client.send({ type: 'hello', lastRev: 1 })).toBe(true);
-	expect(sockets[0]!.sent.at(-1)).toEqual({ type: 'hello', lastRev: 1 });
+	expect(client.send({ t: 'hb' })).toBe(true);
+	expect(sockets[0]!.sent.at(-1)).toEqual({ t: 'hb' });
 	// The answer to the hello: the swap. The old socket closes quietly, and the answer itself is applied.
-	sockets[1]!.deliver({ type: 'queue:sync', rev: 2, entries: [] });
+	sockets[1]!.deliver(snapshot(2, [{ type: 'queue:sync', rev: 2, entries: [] }]));
 	expect(sockets[0]!.closed).toBe(true);
 	expect(events.map((e) => e.type === 'queue:sync' && e.rev)).toEqual([1, 2]);
 	// No drop was reported, so the app never showed "Reconnecting…"; sends go to the new socket.
 	expect(changes).toEqual([true]);
 	expect(client.connected).toBe(true);
-	client.send({ type: 'hello', lastRev: 2 });
-	expect(sockets[1]!.sent.at(-1)).toEqual({ type: 'hello', lastRev: 2 });
+	client.send({ t: 'resync' });
+	expect(sockets[1]!.sent.at(-1)).toEqual({ t: 'resync' });
 	// Silenced: a late frame or close on the retired socket does nothing.
 	sockets[0]!.deliver({ type: 'queue:sync', rev: 9, entries: [] });
 	expect(events).toHaveLength(2);
@@ -237,8 +273,8 @@ test('a redial whose new socket fails leaves the old one carrying on, and tries 
 	expect(sockets[0]!.closed).toBe(false);
 	expect(changes).toEqual([true]);
 	expect(client.connected).toBe(true);
-	expect(client.send({ type: 'hello', lastRev: 0 })).toBe(true);
-	expect(sockets[0]!.sent.at(-1)).toEqual({ type: 'hello', lastRev: 0 });
+	expect(client.send({ t: 'hb' })).toBe(true);
+	expect(sockets[0]!.sent.at(-1)).toEqual({ t: 'hb' });
 	// A late answer from the dropped socket swaps nothing.
 	sockets[2]!.deliver({ type: 'queue:sync', rev: 3, entries: [] });
 	expect(sockets[0]!.closed).toBe(false);
@@ -313,7 +349,7 @@ test('send on a non-OPEN socket is guarded, not thrown', () => {
 
 	let result: boolean | undefined;
 	expect(() => {
-		result = h.client.send({ type: 'hello', lastRev: 0 });
+		result = h.client.send({ t: 'hb' });
 	}).not.toThrow();
 	expect(result).toBe(false); // reported not-sent, not swallowed as success
 	expect(sock.sent).toHaveLength(0); // nothing went out
@@ -327,7 +363,7 @@ class FakeSocket_Liveness implements MinimalSocket {
 	onopen: (() => void) | null = null;
 	onclose: (() => void) | null = null;
 	onmessage: ((ev: { data: string }) => void) | null = null;
-	sent: ClientEvent[] = [];
+	sent: Sent[] = [];
 	closed = false;
 	send(data: string) {
 		this.sent.push(JSON.parse(data));
@@ -339,7 +375,7 @@ class FakeSocket_Liveness implements MinimalSocket {
 	fireOpen() {
 		this.onopen?.();
 	}
-	deliver(e: ServerEvent) {
+	deliver(e: ServerEvent | ServerFrame) {
 		this.onmessage?.({ data: JSON.stringify(e) });
 	}
 }
@@ -397,12 +433,12 @@ test('a socket that stops answering is torn down and redialled, even with no clo
 	const h = makeClient_Liveness();
 	h.client.open();
 	h.sockets[0]!.fireOpen();
-	h.sockets[0]!.deliver({ type: 'queue:sync', rev: 4, entries: [] });
+	h.sockets[0]!.deliver(snapshot(4, [{ type: 'queue:sync', rev: 4, entries: [] }]));
 	expect(h.client.connected).toBe(true);
 
 	// The heartbeat goes out and the server never answers: frozen page or dead wifi, socket still "open".
 	h.fire(1000);
-	expect(h.sockets[0]!.sent.filter((m) => m.type === 'hello')).toHaveLength(2);
+	expect(h.sockets[0]!.sent.filter((m) => kind(m) === 'hb')).toHaveLength(2);
 	expect(h.client.connected).toBe(true); // nothing has told us otherwise yet
 
 	h.fire(500); // watchdog
@@ -412,7 +448,7 @@ test('a socket that stops answering is torn down and redialled, even with no clo
 	h.fire(10); // backoff
 	expect(h.sockets).toHaveLength(2);
 	h.sockets[1]!.fireOpen();
-	expect(h.sockets[1]!.sent[0]).toEqual({ type: 'hello', lastRev: 4 }); // resumes at the known rev
+	expect(h.sockets[1]!.sent[0]).toEqual({ t: 'hello' }); // a reconnect starts with a hello again
 });
 
 test('an answered heartbeat does NOT trip the watchdog', () => {
@@ -421,7 +457,7 @@ test('an answered heartbeat does NOT trip the watchdog', () => {
 	h.sockets[0]!.fireOpen();
 
 	h.fire(1000); // beat
-	h.sockets[0]!.deliver({ type: 'queue:sync', rev: 1, entries: [] }); // answered
+	h.sockets[0]!.deliver({ t: 'hb' }); // answered
 	h.fire(500); // watchdog fires but the ack already landed
 
 	expect(h.client.connected).toBe(true);
@@ -540,12 +576,12 @@ test('the surviving socket keeps its heartbeat after a wake-orphaned socket clos
 
 	// The discarded socket's handlers are detached, so a later close from the server must NOT tear down the
 	// live socket's timers or flip us offline.
-	const beatsBefore = h.sockets[2]!.sent.filter((m) => m.type === 'hello').length;
+	const beatsBefore = h.sockets[2]!.sent.filter((m) => kind(m) === 'hb').length;
 	h.sockets[1]!.onclose?.(); // simulate the orphan's late close arriving (no-op if detached)
 
 	expect(h.client.connected).toBe(true); // live socket still considered online
 	h.fire(1000); // the live socket's heartbeat must still be armed
-	const beatsAfter = h.sockets[2]!.sent.filter((m) => m.type === 'hello').length;
+	const beatsAfter = h.sockets[2]!.sent.filter((m) => kind(m) === 'hb').length;
 	expect(beatsAfter).toBeGreaterThan(beatsBefore);
 	expect(h.sockets[2]!.closed).toBe(false);
 });

@@ -97,7 +97,11 @@ function instrumentSockets(): void {
 		});
 		s.addEventListener('message', (ev: MessageEvent) => {
 			try {
-				if ((JSON.parse(String(ev.data)) as { type?: string })?.type === 'queue:sync') probe.syncCount++;
+				const f = JSON.parse(String(ev.data));
+				for (const e of (f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]) as {
+					type?: string;
+				}[])
+					if (e?.type === 'queue:sync') probe.syncCount++;
 			} catch {
 				/* not JSON, or not ours */
 			}

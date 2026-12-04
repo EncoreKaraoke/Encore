@@ -13,6 +13,7 @@
 import { expect, type Page } from '@playwright/test';
 import { SEL } from '../../world/selectors';
 import { TEST_HOST_KEY } from '../../world/core';
+import { HELLO, legacyEvents } from '../../world/frames';
 
 /** One media element as the page sees it. Read as a SET so a compare across a dwell is coherent. */
 export interface MediaRow {
@@ -382,10 +383,10 @@ export async function serverPlayback(
 			() => finish(() => reject(new Error(`no playback:state from ${baseURL} within ${timeoutMs}ms`))),
 			timeoutMs
 		);
-		ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', lastRev: 0 }));
+		ws.onopen = () => ws.send(HELLO);
 		ws.onmessage = (ev: MessageEvent) => {
-			const e = JSON.parse(String(ev.data)) as { type: string; state?: ServerPlayback; rev?: number };
-			if (e.type === 'playback:state' && e.state) finish(() => resolve({ state: e.state!, rev: e.rev ?? 0 }));
+			for (const e of legacyEvents(ev.data) as { type: string; state?: ServerPlayback; rev?: number }[])
+				if (e.type === 'playback:state' && e.state) finish(() => resolve({ state: e.state!, rev: e.rev ?? 0 }));
 		};
 		ws.onerror = () => finish(() => reject(new Error(`websocket error against ${baseURL}`)));
 	});
@@ -416,12 +417,14 @@ export async function sendPlayerCommand(phone: Page, command: Record<string, unk
 		// Resolved on the hello's playback:state, so the first command already knows what is playing.
 		await new Promise<void>((resolve, reject) => {
 			ws.onmessage = (ev) => {
-				const e = JSON.parse(String(ev.data));
-				if (e.type !== 'playback:state') return;
-				w.probeCurrent = e.state.currentEntryId;
-				resolve();
+				const f = JSON.parse(String(ev.data));
+				for (const e of f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]) {
+					if (e.type !== 'playback:state') continue;
+					w.probeCurrent = e.state.currentEntryId;
+					resolve();
+				}
 			};
-			ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', lastRev: 0 }));
+			ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }));
 			ws.onerror = () => reject(new Error('the probe socket would not open from the phone page'));
 		});
 		w.probeWs = ws;

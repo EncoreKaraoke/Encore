@@ -154,8 +154,12 @@ test('an uploads-only worker: a library file keeps Sing, a YouTube result does n
 		w.__canFetch = [];
 		const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
 		ws.onmessage = (ev: MessageEvent<string>) => {
-			const m = JSON.parse(ev.data) as { type?: string; canFetch?: boolean };
-			if (m.type === 'queue:sync' && m.canFetch !== undefined) w.__canFetch.push(m.canFetch);
+			const f = JSON.parse(ev.data);
+			for (const m of (f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]) as {
+				type?: string;
+				canFetch?: boolean;
+			}[])
+				if (m.type === 'queue:sync' && m.canFetch !== undefined) w.__canFetch.push(m.canFetch);
 		};
 		await new Promise((r) => (ws.onopen = r));
 	});

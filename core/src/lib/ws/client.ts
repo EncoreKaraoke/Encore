@@ -1,8 +1,11 @@
-// Client realtime socket: connects to /ws, heartbeats, auto-reconnects with capped backoff, and resyncs on
-// (re)connect via hello{lastRev} -> queue:sync. Gap detection: a queue:patch whose rev skips ahead triggers a full
-// resync. Testable by injecting a WebSocket factory (the `connect` option). See docs/ARCHITECTURE.md.
+// Client realtime socket: connects to /ws, heartbeats (`hb`), auto-reconnects with capped backoff, and says `hello`
+// once per connection (D-01). Frames go through the legacy adapter, so `onEvent` still hears today's events. Gap
+// detection: a delta that skips a rev, or a queue:patch whose rev skips ahead, asks for a `resync`. Testable by
+// injecting a WebSocket factory (the `connect` option). See docs/SERVER.md#the-socket-protocol.
 
 import type { ServerEvent, ClientEvent } from '$lib/contract';
+import type { ClientFrame } from '$lib/contract/socket';
+import { LegacyAdapter } from './legacy-adapter';
 import { trySend } from './send';
 
 export interface MinimalSocket {
@@ -26,8 +29,8 @@ export interface WsClientOptions {
 	 *  carries its close code. */
 	onConnectionChange?: (connected: boolean, closeCode?: number) => void;
 	heartbeatMs?: number;
-	/** How long a heartbeat may go unanswered before this socket is presumed dead. The server answers every `hello`
-	 * with a `queue:sync`, so silence past this window means the socket is gone though it never fired `close`. */
+	/** How long a heartbeat may go unanswered before this socket is presumed dead. The server answers every `hb`
+	 * with an `hb`, so silence past this window means the socket is gone though it never fired `close`. */
 	livenessTimeoutMs?: number;
 	backoff?: number[]; // reconnect delays (ms), last value repeats
 	/** Bind page-lifecycle listeners (visibility/online/pageshow/resume). No-op outside a browser. */
@@ -56,6 +59,8 @@ export class WsClient {
 	/** A beat is out and unanswered. Any inbound frame clears it; the watchdog acts if it doesn't. */
 	#awaitingAck = false;
 	#lifecycleBound = false;
+	/** Kept across reconnects: the epoch and rev a new socket's hello names. */
+	#adapter = new LegacyAdapter();
 	connected = false;
 
 	constructor(opt: WsClientOptions) {
@@ -98,9 +103,9 @@ export class WsClient {
 	 * the one the guest was looking at, so the honest failure is to drop it and say so; the reconnect path resyncs
 	 * authoritative state. `quiet` changes only whether the drop is LOGGED, never whether it is sent.
 	 */
-	send(e: ClientEvent, opts?: { quiet?: boolean }): boolean {
+	send(e: ClientEvent | ClientFrame, opts?: { quiet?: boolean }): boolean {
 		const sent = trySend(this.#sock, JSON.stringify(e));
-		if (!sent && !opts?.quiet) console.warn(`[ws] dropped ${e.type} — socket not open`);
+		if (!sent && !opts?.quiet) console.warn(`[ws] dropped ${'t' in e ? e.t : e.type} — socket not open`);
 		return sent;
 	}
 
@@ -138,7 +143,8 @@ export class WsClient {
 		sock.onopen = () => {
 			this.#setConnected(true);
 			this.#attempt = 0;
-			// resync handshake: tell server our last rev; it replies queue:sync
+			// Once per connection; the server replies with a snapshot (see the legacy adapter's `hello`).
+			this.send(this.#adapter.hello());
 			this.#beat();
 		};
 		sock.onmessage = (ev) => this.#onMessage(ev.data);
@@ -151,28 +157,32 @@ export class WsClient {
 
 	#onMessage(data: string): void {
 		this.#awaitingAck = false; // any inbound frame proves the socket is alive
-		let e: ServerEvent;
+		let frame: unknown;
 		try {
-			e = JSON.parse(data);
+			frame = JSON.parse(data);
 		} catch {
 			return;
 		}
-		// gap detection: a patch that jumps more than one rev past us means we missed something.
-		if (e.type === 'queue:patch') {
-			const expected = this.#opt.getLastRev() + 1;
-			if (e.patch.rev > expected) {
-				this.#opt.onResyncNeeded?.();
-				this.send({ type: 'hello', lastRev: this.#opt.getLastRev() });
-				return; // wait for queue:sync rather than applying a gapped patch
-			}
+		const { events, reply } = this.#adapter.read(frame);
+		if (reply) {
+			this.#opt.onResyncNeeded?.();
+			this.send(reply);
 		}
-		this.#opt.onEvent(e);
+		for (const e of events) {
+			// gap detection: a patch that jumps more than one rev past the store means it missed something.
+			if (e.type === 'queue:patch' && e.patch.rev > this.#opt.getLastRev() + 1) {
+				this.#opt.onResyncNeeded?.();
+				this.send({ t: 'resync' });
+				return; // wait for the snapshot rather than applying a gapped patch
+			}
+			this.#opt.onEvent(e);
+		}
 	}
 
-	/** One heartbeat: hello (doubles as ping), arm the watchdog, schedule the next beat. */
+	/** One heartbeat: hb (the server answers it), arm the watchdog, schedule the next beat. */
 	#beat(): void {
 		this.#awaitingAck = true;
-		this.send({ type: 'hello', lastRev: this.#opt.getLastRev() });
+		this.send({ t: 'hb' });
 		this.#armLiveness();
 		this.#scheduleHeartbeat();
 	}

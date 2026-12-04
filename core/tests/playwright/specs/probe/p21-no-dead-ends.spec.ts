@@ -16,6 +16,7 @@ import { stripReadsWhole } from '../gate/strip-measure';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
+import { legacyEvents } from '../../world/frames';
 import type { Page } from '@playwright/test';
 
 const AGREE_MS = 5_000;
@@ -32,8 +33,8 @@ async function awaitStatus(
 	});
 	const wait = new Promise<void>((resolve) => {
 		ws.on('message', (raw: Buffer | string) => {
-			const m = JSON.parse(String(raw)) as { type?: string; mediaId?: string; status?: string; unservable?: boolean };
-			if (m.type === 'media:status' && done({ status: String(m.status), unservable: m.unservable })) resolve();
+			for (const m of legacyEvents(raw) as { type?: string; mediaId?: string; status?: string; unservable?: boolean }[])
+				if (m.type === 'media:status' && done({ status: String(m.status), unservable: m.unservable })) resolve();
 		});
 	});
 	return { wait, close: () => ws.close() };

@@ -52,10 +52,12 @@ async function sendFrom(role: string, frame: object, cookie?: string): Promise<v
 /** The playhead a fresh client is handed on hello. */
 async function syncedPosition(): Promise<number> {
 	const { ws, frames } = await open('phone');
-	ws.send(JSON.stringify({ type: 'hello' }));
+	ws.send(JSON.stringify({ t: 'hello' }));
 	await settle();
 	ws.close();
-	const pb = frames.find((f) => f.type === 'playback:state');
+	// The snapshot carries today's room body (D-01, $lib/ws/legacy-adapter.ts).
+	const legacy = frames.flatMap((f) => (f as { room?: { legacy?: Frame[] } }).room?.legacy ?? []);
+	const pb = legacy.find((f) => f.type === 'playback:state');
 	if (!pb?.state) throw new Error(`no playback:state on hello; got ${frames.map((f) => f.type).join(',')}`);
 	return pb.state.positionSec;
 }

@@ -54,8 +54,12 @@ test('the TV lobby calls a song "being made" from the tap until it is ready, ali
 			const w = window as unknown as { __stage?: string };
 			const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`);
 			ws.onmessage = (ev: MessageEvent<string>) => {
-				const m = JSON.parse(ev.data) as { type?: string; status?: string };
-				if (m.type === 'media:status' && m.status) w.__stage = m.status;
+				const f = JSON.parse(ev.data);
+				for (const m of (f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]) as {
+					type?: string;
+					status?: string;
+				}[])
+					if (m.type === 'media:status' && m.status) w.__stage = m.status;
 			};
 			await new Promise((r) => (ws.onopen = r));
 		});

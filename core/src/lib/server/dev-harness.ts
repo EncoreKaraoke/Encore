@@ -35,10 +35,12 @@ document.getElementById('who').textContent = 'Connected as '+who;
 const ulid=()=>{const E='0123456789ABCDEFGHJKMNPQRSTVWXYZ';let t=Date.now(),s='';for(let i=9;i>=0;i--){s=E[t%32]+s;t=Math.floor(t/32)}for(let i=0;i<16;i++)s+=E[Math.floor(Math.random()*32)];return s};
 let entries=[],rev=0;
 const ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/ws?role=phone');
-ws.onopen=()=>ws.send(JSON.stringify({type:'hello',lastRev:0}));
-ws.onmessage=ev=>{const e=JSON.parse(ev.data);
+ws.onopen=()=>ws.send(JSON.stringify({t:'hello'}));
+// The D-01 envelope: a snapshot or delta carries today's events (src/lib/ws/legacy-adapter.ts).
+ws.onmessage=ev=>{const f=JSON.parse(ev.data);
+ for(const e of f.t==='snapshot'?f.room.legacy:f.t==='delta'?f.d:f.t?[]:[f]){
  if(e.type==='queue:sync'){entries=e.entries;rev=e.rev}
- if(e.type==='queue:patch'){rev=e.patch.rev}
+ if(e.type==='queue:patch'){rev=e.patch.rev}}
  render()};
 function add(mediaId){const id=ulid();const entry={id,mediaId,singerId:who,status:'queued',rotationSeq:9e15,addedAt:Date.now()};
  // optimistic

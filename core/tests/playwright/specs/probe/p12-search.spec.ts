@@ -50,6 +50,7 @@ import { join } from 'node:path';
 // `ws`, not Node's global: the same reason world/presence.ts gives — the built-in accepts no handshake
 // headers. Nothing here needs a cookie, but one WebSocket implementation per suite beats two.
 import { WebSocket } from 'ws';
+import { legacyEvents } from '../../world/frames';
 import type { World } from '../../world/fixtures';
 import type { Page } from '@playwright/test';
 
@@ -138,9 +139,10 @@ async function subscribeMediaStatus(
 	});
 	ws.on('message', (raw: Buffer | string) => {
 		try {
-			const m = JSON.parse(String(raw)) as { type?: string; mediaId?: string; status?: string; pct?: number };
-			if (m.type === 'media:status' && m.mediaId === mediaId) {
-				events.push({ status: String(m.status), pct: m.pct ?? 0 });
+			for (const m of legacyEvents(raw) as { type?: string; mediaId?: string; status?: string; pct?: number }[]) {
+				if (m.type === 'media:status' && m.mediaId === mediaId) {
+					events.push({ status: String(m.status), pct: m.pct ?? 0 });
+				}
 			}
 		} catch {
 			// a frame this probe is not about

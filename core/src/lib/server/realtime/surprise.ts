@@ -164,20 +164,22 @@ export function redactFor(
 	}
 }
 
-/** One room frame to many sockets, each as its viewer may see it, serialised once per distinct view. */
+/** One room frame to many sockets, each as its viewer may see it, serialised once per distinct view. `pack` turns a
+ *  view's events into the frames sent (server.ts wraps them in one D-01 delta, so an empty view still has its rev). */
 export function fanOut(
 	event: ServerEvent,
 	entries: readonly QueueEntry[],
 	mediaById: ReadonlyMap<string, Media>,
 	sockets: Iterable<{ viewer: string | undefined; send: (frame: string) => void }>,
-	holds?: Holds
+	holds?: Holds,
+	pack: (events: ServerEvent[]) => string[] = (events) => events.map((f) => JSON.stringify(f))
 ): void {
 	const byView = new Map<string, string[]>();
 	for (const s of sockets) {
 		const key = viewKey(entries, s.viewer, holds);
 		let frames = byView.get(key);
 		if (!frames) {
-			frames = redactFor(event, entries, key || undefined, mediaById, holds).map((f) => JSON.stringify(f));
+			frames = pack(redactFor(event, entries, key || undefined, mediaById, holds));
 			byView.set(key, frames);
 		}
 		for (const f of frames) s.send(f);

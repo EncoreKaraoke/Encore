@@ -222,7 +222,10 @@ async function rawSocket(ctx: BrowserContext, frames: unknown[]) {
 	const seen = await page.evaluate(async (frames) => {
 		const ws = new WebSocket(`ws://${location.host}/ws?role=phone`);
 		const got: { type: string; reason?: string; isPlaying?: boolean }[] = [];
-		ws.onmessage = (e) => got.push(JSON.parse(String(e.data)));
+		ws.onmessage = (e) => {
+			const f = JSON.parse(String(e.data));
+			got.push(...(f.t === 'snapshot' ? f.room.legacy : f.t === 'delta' ? f.d : f.t ? [] : [f]));
+		};
 		await new Promise((r) => (ws.onopen = r));
 		for (const f of frames) ws.send(JSON.stringify(f));
 		await new Promise((r) => setTimeout(r, 1_500));

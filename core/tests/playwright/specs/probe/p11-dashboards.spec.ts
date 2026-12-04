@@ -41,6 +41,7 @@ import type { Page } from '@playwright/test';
 import { SETTLE_MS } from '$lib/transport-target';
 // `ws`, not Node's global, for the reason world/presence.ts gives: one WebSocket implementation per suite.
 import { WebSocket } from 'ws';
+import { legacyEvents } from '../../world/frames';
 
 /** Long enough for a 30s progress lease plus a 3s reaper tick plus a whole retry chain, on top of a core boot. */
 const DRIVE_TIMEOUT_MS = 240_000;
@@ -142,9 +143,10 @@ async function watchStatus(baseURL: string, mediaId: string): Promise<StatusWatc
 	});
 	ws.on('message', (raw: Buffer | string) => {
 		try {
-			const m = JSON.parse(String(raw)) as { type?: string; mediaId?: string; status?: string; pct?: number };
-			if (m.type === 'media:status' && m.mediaId === mediaId) {
-				frames.push({ status: String(m.status), pct: m.pct ?? 0 });
+			for (const m of legacyEvents(raw) as { type?: string; mediaId?: string; status?: string; pct?: number }[]) {
+				if (m.type === 'media:status' && m.mediaId === mediaId) {
+					frames.push({ status: String(m.status), pct: m.pct ?? 0 });
+				}
 			}
 		} catch {
 			// a frame this drive is not about
@@ -171,10 +173,11 @@ async function watchNowPlaying(baseURL: string): Promise<{ entryIds: string[]; c
 	});
 	ws.on('message', (raw: Buffer | string) => {
 		try {
-			const m = JSON.parse(String(raw)) as { type?: string; current?: { id?: string } | null };
-			if (m.type !== 'nowplaying:changed') return;
-			const id = m.current?.id;
-			if (id && !entryIds.includes(id)) entryIds.push(id);
+			for (const m of legacyEvents(raw) as { type?: string; current?: { id?: string } | null }[]) {
+				if (m.type !== 'nowplaying:changed') continue;
+				const id = m.current?.id;
+				if (id && !entryIds.includes(id)) entryIds.push(id);
+			}
 		} catch {
 			// a frame this drive is not about
 		}
