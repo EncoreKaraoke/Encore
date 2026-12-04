@@ -323,7 +323,13 @@ export interface TvTicker {
 }
 
 export interface TvSnapshot {
-	screen: { id: string; role: 'main' | 'board' | 'words'; status: 'ok' | 'removed' | 'too-many' };
+	/** `removedBy`: who took it out (T-15), only on `removed`. */
+	screen: {
+		id: string;
+		role: 'main' | 'board' | 'words';
+		status: 'ok' | 'removed' | 'too-many';
+		removedBy?: PersonRef;
+	};
 	room: {
 		code: string;
 		previousCode?: string;

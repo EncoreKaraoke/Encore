@@ -6,6 +6,7 @@ import { WebSocket } from 'ws';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
 import { openBrowseFromHome } from '../../world/actors';
+import { screenRows } from '../../world/screens';
 import { readMaster, serverPlayback, singTrack, tapStage, TRACKS, type ReadyMedia } from './audio-probe-support';
 import type { Page } from '@playwright/test';
 
@@ -61,8 +62,7 @@ for (const cookie of ['kept', 'lost'] as const) {
 			await expect.poll(async () => (await playing(tv))?.muted, { timeout: 5_000 }).toBe(false);
 			await expect(tv.getByText(/This screen is quiet|The TV is reconnecting/)).toHaveCount(0);
 			// The old page's socket, still open, is not listed as a copy of its own (#1786).
-			const { screens } = (await (await phone.request.get('/api/screens')).json()) as { screens: { isTv: boolean }[] };
-			expect(screens.map((s) => s.isTv)).toEqual([true]);
+			expect((await screenRows(phone)).map((s) => s.isTv)).toEqual([true]);
 			expect((await serverPlayback(world.baseURL)).state.currentEntryId, 'the reload ended the song').toBe(firstEntry);
 			await awaitMix(tv, first, 'the song playing through the reload');
 

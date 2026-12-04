@@ -34,6 +34,7 @@ import { join } from 'node:path';
 import { SETTLE_MS } from '$lib/transport-target';
 import { MAX_LYRICS_SCALE_PCT } from '$lib/contract';
 import { joinData } from '../../world/join';
+import { screenAct, screenRows } from '../../world/screens';
 
 /** `cleanup` runs after the capture, pass or fail: a row that starts a fake worker stops it there. */
 type Make = (browser: Browser, world: World, cleanup: (fn: () => Promise<unknown>) => void) => MotionScenario;
@@ -1177,10 +1178,7 @@ function tvLayout(show: 'words' | 'board'): Make {
 				await page.goto(`/tv?room=${encodeURIComponent(world.code)}`);
 				await expect(page.locator('.lower-third')).toContainText(/Ana/, { timeout: 30_000 });
 				await expect(page.locator('.copy-slot.asleep')).toBeAttached({ timeout: 30_000 });
-				const rows = (await (await host.request.get('/api/screens')).json()).screens as {
-					id: string;
-					isNew: boolean;
-				}[];
+				const rows = await screenRows(host);
 				copyId = rows.findLast((r) => r.isNew)?.id;
 				await page.evaluate(() => document.fonts.ready.then(() => true));
 				if (show === 'words') {
@@ -1192,7 +1190,7 @@ function tvLayout(show: 'words' | 'board'): Make {
 				return page;
 			},
 			trigger: async (page) => {
-				await host!.request.post('/api/screens', { data: { action: 'show', id: copyId, show } });
+				await screenAct(host!, 'show', copyId!, { shows: show });
 				await expect(page.locator('.lower-third')).toHaveCount(0);
 			},
 			// What stays on screen through the change: the words, or the board that replaces them.

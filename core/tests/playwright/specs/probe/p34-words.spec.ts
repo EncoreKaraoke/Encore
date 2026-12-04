@@ -5,6 +5,7 @@ import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { readySong, queueReady } from '../../world/actors';
 import { putRoom } from '../../world/reactions';
+import { screenAct, screenRows } from '../../world/screens';
 import { sendPlayerCommand } from './audio-probe-support';
 import type { Browser, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
@@ -26,8 +27,7 @@ async function openScreen(
 const shot = async (page: Page, name: string) => {
 	if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` });
 };
-type Row = { id: string; name: string; isTv: boolean; show: 'everything' | 'words' };
-const rows = async (host: Page): Promise<Row[]> => (await (await host.request.get('/api/screens')).json()).screens;
+const rows = screenRows;
 const lyricPx = (p: Page) =>
 	p.locator('.lyrics .row.current').evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
 
@@ -79,12 +79,12 @@ test('Words only: the host sets it, the copy shows the words alone and who is ne
 		await shot(host, 'screens-words-320');
 
 		// The API refuses words only on the TV, and anything that is not a layout.
-		const onTv = await host.request.post('/api/screens', { data: { action: 'show', id: tvRow!.id, show: 'words' } });
+		const onTv = await screenAct(host, 'show', tvRow!.id, { shows: 'words' });
 		expect(onTv.status()).toBe(409);
-		const bad = await host.request.post('/api/screens', { data: { action: 'show', id: copyRow!.id, show: 'lyrics' } });
+		const bad = await screenAct(host, 'show', copyRow!.id, { shows: 'lyrics' });
 		expect(bad.status()).toBe(400);
 		// A Party setting since the settings split: a joined guest may pick it too.
-		const guest = await ana.request.post('/api/screens', { data: { action: 'show', id: copyRow!.id, show: 'words' } });
+		const guest = await screenAct(ana, 'show', copyRow!.id, { shows: 'words' });
 		expect(guest.status()).toBe(200);
 
 		// A bookmarked `/tv?show=words` opens as Words only.

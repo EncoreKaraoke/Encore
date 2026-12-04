@@ -10,7 +10,7 @@ import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { readySong, queueReady } from '../../world/actors';
 import { sendPlayerCommand } from './audio-probe-support';
-import { TV_FULL_CLOSE_CODE } from '../../../../src/lib/contract';
+import { screenAct, screenRows } from '../../world/screens';
 import { MAX_COOKIELESS_SCREENS } from '../../../../src/lib/server/rooms/tv-screens';
 import type { Browser, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
@@ -33,8 +33,7 @@ const reelBox = (p: Page) =>
 const shot = async (page: Page, name: string) => {
 	if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` });
 };
-type Row = { id: string; name: string; isTv: boolean; isNew: boolean; canBeTv: boolean; canRemove: boolean };
-const rows = async (host: Page): Promise<Row[]> => (await (await host.request.get('/api/screens')).json()).screens;
+const rows = screenRows;
 const row = (host: Page, name: string) => host.locator('section', { hasText: name }).first();
 
 test('the host sees, names, swaps and removes the screens; a guest sees them but cannot remove one', async ({
@@ -53,9 +52,9 @@ test('the host sees, names, swaps and removes the screens; a guest sees them but
 		await world.becomeHost(host);
 
 		// D-02: with no room host, every Screens action is any joined guest's, on the page and on the server.
-		expect((await guest.request.get('/api/screens')).status()).toBe(200);
-		for (const action of ['remove', 'tv']) {
-			const unknown = await guest.request.post('/api/screens', { data: { action, id: 'x' } });
+		expect((await guest.request.get('/api/room/screens')).status()).toBe(200);
+		for (const action of ['remove', 'make-tv'] as const) {
+			const unknown = await screenAct(guest, action, 'x');
 			expect(unknown.status(), action).toBe(404);
 		}
 		await guest.goto('/settings/screens');
@@ -110,9 +109,9 @@ test('the host sees, names, swaps and removes the screens; a guest sees them but
 		await expect(
 			row(host, 'Screen 2').getByRole('button', { name: 'Make Screen 2 the TV, locked while a song is on' })
 		).toBeDisabled();
-		const midSong = await host.request.post('/api/screens', { data: { action: 'tv', id: copies[0]!.id } });
+		const midSong = await screenAct(host, 'make-tv', copies[0]!.id);
 		expect(midSong.status()).toBe(409);
-		expect((await midSong.json()).reason).toBe('mid-song');
+		expect((await midSong.json()).detail.reason).toBe('mid-song');
 		for (const [w, h] of [
 			[390, 844],
 			[320, 568]
@@ -137,7 +136,7 @@ test('the host sees, names, swaps and removes the screens; a guest sees them but
 		}
 
 		// The TV cannot be removed; a copy can, says so, and comes back as a new screen when opened again.
-		const tvRemove = await host.request.post('/api/screens', { data: { action: 'remove', id: first!.id } });
+		const tvRemove = await screenAct(host, 'remove', first!.id);
 		expect(tvRemove.status()).toBe(409);
 		// Removed while its own seat line is still up: that line's 4 s clear must not blank the removal's (#1378).
 		const status = b.locator('p.vh[role="status"]');
@@ -175,17 +174,24 @@ test('the host sees, names, swaps and removes the screens; a guest sees them but
 });
 
 /** A role=tv socket from a script: no Origin, and no cookie unless `minted` (a made-up `encore_tv`, as any script can
- *  have). Resolves with its close code, if any. */
+ *  have). Resolves `too-many` when its snapshot says so (D-28: one too many is told, never closed), else its close
+ *  code, else `open`. */
 function rawTv(world: World, minted = false) {
 	const url = `${world.baseURL.replace(/^http/, 'ws')}/ws?role=tv&room=${encodeURIComponent(world.code)}`;
 	const headers = minted ? { cookie: `encore_tv=${randomBytes(24).toString('base64url')}` } : undefined;
 	const ws = new WebSocket(url, { headers });
-	// A refused socket opens first and is closed at once (the cap runs in the server's `open`), so "open" means it
-	// was still open a second later.
+	// One too many is sent its snapshot at once, unasked; any other screen hears nothing until its hello.
+	const tooMany = new Promise<typeof TOO_MANY>((r) =>
+		ws.on('message', (m) => {
+			const f = JSON.parse(String(m)) as { t?: string; room?: { screen?: { status?: string } } };
+			if (f.t === 'snapshot' && f.room?.screen?.status === TOO_MANY) r(TOO_MANY);
+		})
+	);
 	const opened = new Promise<'open'>((r) => ws.on('open', () => setTimeout(() => r('open'), 1_000)));
 	const closed = new Promise<number>((r) => ws.on('close', (code) => r(code)));
-	return { ws, outcome: Promise.race([opened, closed]) };
+	return { ws, outcome: Promise.race([tooMany, opened, closed]) };
 }
+const TOO_MANY = 'too-many';
 const FLOOD = 8;
 const tvRow = async (host: Page) => (await rows(host)).find((r) => r.isTv);
 
@@ -204,12 +210,12 @@ test('cookieless sockets cannot fill the room against the TV, even after its sea
 	const outcomes = await Promise.all(socks.map((s) => s.outcome));
 	// They fill their own pool and no more: the rest are turned away as one too many.
 	expect(outcomes.filter((o) => o === 'open')).toHaveLength(MAX_COOKIELESS_SCREENS);
-	expect(outcomes.filter((o) => o === TV_FULL_CLOSE_CODE)).toHaveLength(FLOOD - MAX_COOKIELESS_SCREENS);
+	expect(outcomes.filter((o) => o === TOO_MANY)).toHaveLength(FLOOD - MAX_COOKIELESS_SCREENS);
 	await tv.context().close();
 	await host.waitForTimeout(1_000);
 	const topUp = rawTv(world);
 	socks.push(topUp);
-	expect(await topUp.outcome).toBe(TV_FULL_CLOSE_CODE);
+	expect(await topUp.outcome).toBe(TOO_MANY);
 	// Past the seat's wait (TV_SEAT_SLOW_BOOT_MS, 60 s): the seat is free now.
 	await host.waitForTimeout(70_000);
 	const back = await openScreen(browser, world, true);
@@ -244,7 +250,7 @@ test("a script minting cookies cannot keep the room's TV out, and the host can r
 	const standIn = (await tvRow(host))!;
 	expect(standIn.id).not.toBe(roomTv);
 	// The host removes it: the seat waits for the room's TV again, then the next screen stands in.
-	const removed = await host.request.post('/api/screens', { data: { action: 'remove', id: standIn.id } });
+	const removed = await screenAct(host, 'remove', standIn.id);
 	expect(removed.status()).toBe(200);
 	await expect.poll(async () => (await rows(host)).map((r) => r.id)).not.toContain(standIn.id);
 	// The removal waits out the Undo window (#1468) before the seat moves on, so 25 s plus that window.
@@ -255,7 +261,7 @@ test("a script minting cookies cannot keep the room's TV out, and the host can r
 	await expect(back.locator('.shut-out')).toHaveCount(0);
 	await expect.poll(async () => (await tvRow(host))?.id).toBe(roomTv);
 	await expect(back.locator('.copy-chip')).toHaveCount(0);
-	expect((await host.request.post('/api/screens', { data: { action: 'remove', id: roomTv } })).status()).toBe(409);
+	expect((await screenAct(host, 'remove', roomTv)).status()).toBe(409);
 	for (const s of socks) s.ws.close();
 });
 
@@ -413,7 +419,7 @@ test("a script's claim names the room's TV until the host locks screens; then it
 	await expect.poll(async () => (await tvRow(host))?.id).not.toBe(roomTv);
 	const named = (await tvRow(host))!;
 	expect(named.canRemove, 'with screens open, the tap names the room TV').toBe(false);
-	expect((await host.request.post('/api/screens', { data: { action: 'remove', id: named.id } })).status()).toBe(409);
+	expect((await screenAct(host, 'remove', named.id)).status()).toBe(409);
 	// A tap on the old TV, now a copy, names it again.
 	await tv.locator('.copy-claim').click();
 	await expect.poll(async () => (await tvRow(host))?.id).toBe(roomTv);
@@ -430,7 +436,7 @@ test("a script's claim names the room's TV until the host locks screens; then it
 	const grabbed = (await tvRow(host))!;
 	expect(grabbed.canRemove, 'a claim past the lock is a stand-in').toBe(true);
 	await expect(tv.locator('.copy-chip')).toBeAttached();
-	const locked = await guest.request.post('/api/screens', { data: { action: 'remove', id: grabbed.id } });
+	const locked = await screenAct(guest, 'remove', grabbed.id);
 	expect(locked.status()).toBe(403);
 	expect(await locked.json()).toMatchObject({ ok: false, code: 'locked' });
 	// The host removes it from the Screens page: the script is closed as removed, and the room's TV plays again.

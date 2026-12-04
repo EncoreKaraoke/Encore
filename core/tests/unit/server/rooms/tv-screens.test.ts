@@ -171,10 +171,17 @@ it('server.ts turns a screen too many away at open and takes drift from copies o
 	const drift = src.split("case 'tv:drift':")[1]!.split('break;')[0]!;
 	expect(drift).toContain('!seated(ws)');
 	expect(src).toContain('if (ws.data.refused) return;');
-	// Remove refuses only the room's TV, and hands the seat of a screen standing in for it back before it closes.
-	const remove = src.split('remove: (id) => {')[1]!.split("return 'ok';")[0]!;
+	// Remove refuses only the room's TV, and hands the seat of a screen standing in for it back before it closes; the
+	// screen is told it was removed, and by whom, before the close (D-28, T-15).
+	const remove = src.split('remove: (id, by) => {')[1]!.split("return 'ok';")[0]!;
 	expect(remove).toContain("if (id === tvSeats.roomTv(app.activeRoomId)) return 'is-tv';");
 	expect(remove.indexOf('tvSeats.release(')).toBeLessThan(remove.indexOf('.close(TV_REMOVED_CLOSE_CODE'));
+	expect(remove.indexOf('tellShutOut(ws)')).toBeLessThan(remove.indexOf('.close(TV_REMOVED_CLOSE_CODE'));
+	// D-28, DL-BLD-32: one screen too many is told `too-many` in a snapshot, never closed with 4003.
+	const refuse = src.split('refuseAtOpen(ws: Ws): boolean {')[1]!.split('open(ws')[0]!;
+	expect(refuse).toContain("ws.data.shutOut = { status: 'too-many' };");
+	expect(refuse).not.toContain('.close(');
+	expect(src).not.toContain('TV_FULL_CLOSE_CODE');
 	// The seat knows a song is on, and every broadcast that moves the current song is a boundary for it.
 	expect(src).toContain('midSong: () => state.playback.currentEntryId !== null');
 	const pub = src.split('function broadcast(e: ServerEvent | null): void {')[1]!.split('\n\t}')[0]!;
@@ -184,14 +191,20 @@ it('server.ts turns a screen too many away at open and takes drift from copies o
 	);
 });
 
-it('/api/screens is read by anyone joined, every action is the `screens` room control, and a mid-song "make this the TV" is refused', () => {
-	const route = read('src/routes/api/screens/+server.ts');
-	expect(route).toContain("can(actorOf(cookies), 'screens:manage')");
-	// D-02: one gate before any action, so rename, remove, undo, make-the-TV and show are all the host's to lock.
-	const post = route.split('export const POST')[1]!;
-	expect(post.indexOf("roomGate(app, joinedSingerId(cookies), 'screens')")).toBeLessThan(
-		post.indexOf('switch (action)')
-	);
+it('/api/room/screens is read by anyone joined, every change is the `screens` room control, and a mid-song "make this the TV" is refused', () => {
+	expect(read('src/routes/api/room/screens/+server.ts')).toContain("can(actorOf(cookies), 'screens:manage')");
+	// D-02, D-28: one gate first in every change, so rename, show, remove, restore, make-the-TV and reload are all lockable.
+	expect(read('src/lib/server/rooms/screens-http.ts')).toContain("roomGate(app, singerId, 'screens')");
+	for (const path of [
+		'[id]/+server.ts',
+		'[id]/restore/+server.ts',
+		'[id]/make-tv/+server.ts',
+		'[id]/reload/+server.ts'
+	]) {
+		const route = read(`src/routes/api/room/screens/${path}`);
+		for (const handler of route.split(/export const (?:PATCH|DELETE|POST)/).slice(1))
+			expect(handler.trimStart().split('\n')[1], path).toContain('const c = screensControl(cookies);');
+	}
 	const server = socketSource();
 	expect(server.split('makeTv: (id) => {')[1]!.split('}')[0]).toContain(
 		"if (app.screens!.midSong()) return 'mid-song';"
@@ -262,9 +275,10 @@ it('server.ts tells a screen its layout, keeps the TV on everything, and the API
 	const open = read('src/lib/server/ws/tv.ts').split('\t\topen(ws: Ws): void {')[1]!.split('heard(ws')[0]!;
 	expect(open).toContain('tvScreens.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.show);');
 	expect(open).toContain("type: 'tv:show'");
-	const route = read('src/routes/api/screens/+server.ts');
-	const show = route.split("case 'show': {")[1]!.split('default:')[0]!;
-	expect(show).toContain('const show = parseTvShow(body.show);');
-	expect(show).toContain('if (!show) return json(');
-	expect(show).toContain('{ status: 400 }');
+	// D-28's `shows` is mapped through a fixed table, never passed through (screens.test.ts drives the 400).
+	const route = read('src/routes/api/room/screens/[id]/+server.ts');
+	expect(route).toContain(
+		"const SHOWS: Record<string, TvShow> = { all: 'everything', board: 'board', words: 'words' };"
+	);
+	expect(route).toContain('SHOWS[String(body.shows)]');
 });

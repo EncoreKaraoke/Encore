@@ -35,7 +35,9 @@ export type RoomEvent =
 	| { kind: 'host.invite-cancelled'; id: string }
 	| { kind: 'host.invite-answer'; id: string; answer: HostAnswer; by: PersonRef }
 	| { kind: 'host.asked'; by: PersonRef; control: AskTarget }
-	| { kind: 'phase.prompt'; to: Phase; switchesAt: string };
+	| { kind: 'phase.prompt'; to: Phase; switchesAt: string }
+	/** To one screen: reload the page (T-16, D-28). */
+	| { kind: 'tv.reload' };
 
 /** One room-global `rev` (DL batch 3): a delta frame covers `from..rev`, and a client applies it when
  *  `from <= its rev + 1`. A frame addressed to one socket bumps nothing. */

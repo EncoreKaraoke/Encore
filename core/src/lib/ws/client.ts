@@ -25,6 +25,9 @@ export interface WsClientOptions {
 	onEvent: (e: ServerEvent) => void; // server events for the store to apply
 	getLastRev: () => number; // store's current rev (for hello + gap detection)
 	onResyncNeeded?: () => void; // fired when a gap is detected (store may also resync on sync)
+	/** shim: legacy-adapter. Every D-01 frame as it arrives, for what the `legacy` events do not carry (the old TV's
+	 *  shut-out snapshot and `tv.reload`, D-28). */
+	onFrame?: (frame: unknown) => void;
 	/** Fired on every connected-state edge, so the UI can show an offline cue. A drop the server closed on purpose
 	 *  carries its close code. */
 	onConnectionChange?: (connected: boolean, closeCode?: number) => void;
@@ -168,6 +171,7 @@ export class WsClient {
 		} catch {
 			return;
 		}
+		this.#opt.onFrame?.(frame);
 		const { events, reply } = this.#adapter.read(frame);
 		if (reply) {
 			this.#opt.onResyncNeeded?.();

@@ -865,7 +865,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   settings writes, the model profile and its quality ceiling included (D-15, D-31), and `GET /api/metrics`, since
   guests get no metrics (D-16). HOST-ONLY (403): the `/metrics/[mediaId]` and `/admin` pages; the song page offers the
   lyrics re-pick to the host alone. ROOM CONTROLS (D-02, [The room host](#the-room-host)): every field of
-  `PUT /api/room/settings` (`settings`), `POST /api/screens` (`screens`), `POST /api/room/night/show` (`night`) and
+  `PUT /api/room/settings` (`settings`), `/api/room/screens/{id}…` (`screens`), `POST /api/room/night/show` (`night`) and
   `POST /api/room/people/{id}/remove` and `…/restore` (`people`) are any joined singer's, `401 not_joined` without a session in
   the active room and `403 locked` when the room's host locked that control; an admin session alone is not joined.
   `POST|DELETE /api/room/host` and `PUT /api/room/host/locks` are the room host's own. Everything that mutates a caller's own record or queues work is
@@ -963,12 +963,23 @@ skipped first is never confirmed, and its fallback cannot confirm the next one. 
 
 ### Screens
 
-The Screens page (`docs/FRONTEND.md#the-screens-page`) lists every `/tv` open in the served room. It reads
-`GET /api/screens` and acts through `POST /api/screens { action, id, name? }`. Reading is anyone joined
-(`screens:manage`); every action is the `screens` room control ([The room host](#the-room-host)), one gate before
-the switch, so a room's host who locks `screens` locks renaming, layouts, removing and making the TV together. A
-POST must be JSON. `src/lib/server/rooms/tv-screens.ts` keeps the list. `server.ts` feeds
-it socket edges and wires the actions to the sockets and the seat (`app.screens`).
+The Screens page (`docs/FRONTEND.md#the-screens-page`) lists every `/tv` open in the served room. D-28's routes,
+each answering `ApiOk` / `ApiError`:
+
+| Route                                 | Body                                         | Does                                                     |
+| ------------------------------------- | -------------------------------------------- | -------------------------------------------------------- |
+| `GET /api/room/screens`               |                                              | `{ screens, midSong }`; anyone joined (`screens:manage`) |
+| `PATCH /api/room/screens/{id}`        | `{ name?, shows?: 'all'\|'board'\|'words' }` | Renames it, or sets what a copy shows                    |
+| `DELETE /api/room/screens/{id}`       |                                              | Removes it after the Undo window                         |
+| `POST /api/room/screens/{id}/restore` |                                              | Takes a removal back inside the window (`410` after)     |
+| `POST /api/room/screens/{id}/make-tv` |                                              | Makes it the room's TV                                   |
+| `POST /api/room/screens/{id}/reload`  |                                              | Sends it `event tv.reload`; it reloads its page (T-16)   |
+
+Every change is the `screens` room control ([The room host](#the-room-host)), checked first in each handler
+(`rooms/screens-http.ts`), so a room's host who locks `screens` locks all of them together. The old page calls them
+through `legacyScreenRequest` (`// shim: legacy-adapter`). `src/lib/server/rooms/tv-screens.ts` keeps the list.
+`server.ts` feeds it socket edges and wires the changes to the sockets and the seat (`app.screens`).
+shortcut: a reload for a screen that is not connected is `404`; D-47 queues one for its next hello.
 
 - **A screen** is its `tvId`, the hash the seat uses. A cookieless `/tv` is one socket, and it can never be the TV.
   Each screen gets the lowest number no remembered screen has ("Screen 2"), and a name the host gives it replaces
@@ -983,13 +994,15 @@ it socket edges and wires the actions to the sockets and the seat (`app.screens`
 - **Make this the TV** moves the seat at once, as a `tv:claim` would, and makes that screen the room's TV. A screen becomes the TV mid-song only when it
   is tapped there (owner ruling, proposal 34), so the action is refused with `409 mid-song` while a song is current.
   A cookieless screen gets `409 no-cookie`.
-- **Remove waits out the Undo window** (#1468): `{ action: 'remove' }` checks the screen now (`404` unknown, `409
-is-tv`), answers `{ pending: true, undoMs }`, and holds the removal in a `PendingDeletes` with the library's window
-  (`rooms/screen-removals.ts`); `{ action: 'undo-remove' }` cancels it inside the window (`409` after). Meanwhile the
-  screen is left off `GET /api/screens` and the page's load, so the poll does not bring it back. A removal still
-  waiting when core stops is dropped, and the screen stays.
-- **Remove** closes every socket of a copy with `TV_REMOVED_CLOSE_CODE` (4002) and forgets its name and number. The
-  screen stops redialling and says "This screen was removed" with **Open again**; opened again, it is a new screen.
+- **Remove waits out the Undo window** (#1468): `DELETE` checks the screen now (`404` unknown, `409 is-tv`), answers
+  `{ pending: true, undoMs }`, and holds the removal in a `PendingDeletes` with the library's window
+  (`rooms/screen-removals.ts`), with who asked; `…/restore` cancels it inside the window (`410 undo_expired` after).
+  Meanwhile the screen is left off `GET /api/room/screens` and the page's load, so the poll does not bring it back. A
+  removal still waiting when core stops is dropped, and the screen stays.
+- **Remove** sends every socket of a copy one snapshot with `screen.status: 'removed'` and `removedBy` (T-15 names
+  who), then closes it with `TV_REMOVED_CLOSE_CODE` (4002), and forgets its name and number. The screen stops
+  redialling and says "This screen was removed" with **Open again**; opened again, it is a new screen.
+  shortcut: the close stays until D-47 keeps a removed screen's socket open.
   It is not a ban. The [room's TV](#the-tv-seat) cannot be removed (`409 is-tv`). A screen standing in for it can:
   the room's TV takes the seat at once if it is open; otherwise the seat waits the 15 s grace for it, and then the
   next screen stands in.
@@ -1001,9 +1014,10 @@ is-tv`), answers `{ pending: true, undoMs }`, and holds the removal in a `Pendin
   yet, so a bookmark opens as that layout and a later choice of the host's survives its reloads.
   shortcut: layouts live in core's memory, like names, so a core restart puts every screen back on Everything until
   the host picks again or a `?show=` bookmark reconnects. Persist them per room with the names if hosts mind.
-- **Only cookieless screens are capped: `MAX_COOKIELESS_SCREENS` (4) per room.** One more is closed at open with
-  `TV_FULL_CLOSE_CODE` (4003) before it subscribes to anything, and it says so. A cookieless socket can never hold the
-  seat, so it never counts against a screen that can.
+- **Only cookieless screens are capped: `MAX_COOKIELESS_SCREENS` (4) per room.** One more is not closed (4003 is
+  gone, D-28): at open it is sent one snapshot with `screen.status: 'too-many'`, joins nothing, and what it sends is
+  dropped, so T-15 can say so. A cookieless socket can never hold the seat, so it never counts against a screen that
+  can.
   - A screen with a cookie is never turned away. A cookie is free to mint (`GET /tv`), so a cap on those could never
     hold back a script, only refuse the room's own TV (#1204's review). Memory stays bounded by `REMEMBER_MAX` and
     `REMEMBER_MS`, and no other socket kind is capped either.

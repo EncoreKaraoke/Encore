@@ -3,7 +3,6 @@
 
 import {
 	roomTvTopic,
-	TV_FULL_CLOSE_CODE,
 	TV_REMOVED_CLOSE_CODE,
 	TV_RESCREEN_CLOSE_CODE,
 	type ClientEvent,
@@ -38,6 +37,8 @@ export function createTvChannel(app: EncoreApp) {
 	let nextTvKey = 0;
 	// The room channel's hook: the seat moved, or its screen's gone window ran out, so phones' `tv.status` may have.
 	let statusMayHaveMoved = () => {};
+	// The room channel's hook: send a shut-out screen its snapshot (T-15), which says why.
+	let tellShutOut = (_ws: Ws) => {};
 	function announceSeat(notices: SeatNotice[]): void {
 		statusMayHaveMoved();
 		for (const n of notices) {
@@ -83,15 +84,30 @@ export function createTvChannel(app: EncoreApp) {
 		},
 		midSong: () => state.playback.currentEntryId !== null,
 		rename: (id, name) => tvScreens.rename(app.activeRoomId, id, name),
-		remove: (id) => {
+		remove: (id, by) => {
 			const keys = tvScreens.socketsOf(app.activeRoomId, id);
 			if (!keys.length) return 'unknown';
 			if (id === tvSeats.roomTv(app.activeRoomId)) return 'is-tv';
 			// A screen standing in for the room's TV: the seat waits for that TV again before it closes.
 			announceSeat(tvSeats.release(app.activeRoomId, id));
 			tvScreens.forget(app.activeRoomId, id);
-			for (const k of keys) tvSockets.get(k)?.close(TV_REMOVED_CLOSE_CODE, 'removed by the host');
+			for (const k of keys) {
+				const ws = tvSockets.get(k);
+				if (!ws) continue;
+				// T-15 names who, in the snapshot, before the close the old TV reads.
+				// shortcut: the close stays until D-47 keeps a removed screen's socket open (ENC-API-147).
+				ws.data.shutOut = { status: 'removed', ...(by ? { by } : {}) };
+				tellShutOut(ws);
+				ws.close(TV_REMOVED_CLOSE_CODE, 'removed');
+			}
 			return 'ok';
+		},
+		reload: (id) => {
+			const keys = tvScreens.socketsOf(app.activeRoomId, id);
+			if (!keys.length) return false;
+			const frame = JSON.stringify({ t: 'event', e: { kind: 'tv.reload' } });
+			for (const k of keys) tvSockets.get(k)?.send(frame);
+			return true;
 		},
 		makeTv: (id) => {
 			const keys = tvScreens.socketsOf(app.activeRoomId, id);
@@ -129,14 +145,18 @@ export function createTvChannel(app: EncoreApp) {
 		onStatus(run: () => void): void {
 			statusMayHaveMoved = run;
 		},
+		onShutOut(run: (ws: Ws) => void): void {
+			tellShutOut = run;
+		},
 
-		/** One cookieless screen too many is turned away before it hears anything. A screen with a cookie never is
-		 *  (tv-screens.ts `isFull`). */
+		/** One cookieless screen too many joins nothing: it is sent one snapshot saying `too-many` (T-15) and nothing
+		 *  else, and what it sends is dropped. A screen with a cookie never is (tv-screens.ts `isFull`). */
 		refuseAtOpen(ws: Ws): boolean {
 			const { role, roomId, tvId } = ws.data;
 			if (role !== 'tv' || !roomId || !tvScreens.isFull(roomId, tvId)) return false;
 			ws.data.refused = true;
-			ws.close(TV_FULL_CLOSE_CODE, 'this room has its fill of screens');
+			ws.data.shutOut = { status: 'too-many' };
+			tellShutOut(ws);
 			return true;
 		},
 

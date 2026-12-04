@@ -4,6 +4,7 @@
 import type { ServerWebSocket } from 'bun';
 import type { ServerEvent, TvShow } from '../../contract';
 import type { RoomSnapshot, TvSnapshot } from '../../contract/state';
+import type { PersonRef } from '../../contract/roles';
 import type { createFrameCoalescer } from '../realtime/frame-coalescer';
 import type { SnapshotPacer } from '../realtime/ring';
 
@@ -32,6 +33,8 @@ export type SocketData = {
 	joinOrigin?: string;
 	/** A `/tv` turned away at open (the room's screen cap), or a `role=admin`: its close has nothing to undo. */
 	refused?: boolean;
+	/** A `/tv` shut out (T-15): one screen too many, or removed, and by whom. Its snapshot says so. */
+	shutOut?: { status: 'removed' | 'too-many'; by?: PersonRef };
 	/** Paces this socket's snapshots (`hello`, `resync`). */
 	pacer?: SnapshotPacer;
 	/** The room as this socket last had it: each broadcast is sent as the deltas from it. None before its snapshot. */
