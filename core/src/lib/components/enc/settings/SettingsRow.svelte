@@ -1,0 +1,639 @@
+<!-- C13 SettingsRow (02 C13, components.md §13): icon, label, helper and one control, saved on change (C-SET-01).
+  Locked (C-24) replaces the control with the lock and who to ask; disabled says why in the helper. -->
+<script lang="ts" module>
+	import type { Component, ComponentProps } from 'svelte';
+	import type { TagVariant } from '../tag/Tag.svelte';
+	import type Confirm from '../sheet/Confirm.svelte';
+
+	type Save<T> = (v: T) => Promise<void>;
+	export type SettingsControl =
+		| {
+				kind: 'navigate';
+				href: string;
+				value?: string;
+				badge?: string;
+				tag?: { variant: Exclude<TagVariant, 'host'>; icon?: Component; label: string };
+				onnavigate?: (e: MouseEvent) => void;
+		  }
+		| { kind: 'toggle'; checked: boolean; onchange: Save<boolean> }
+		| {
+				kind: 'stepper';
+				value: number;
+				min: number;
+				max: number;
+				step?: number;
+				format?: (n: number) => string;
+				sub?: string;
+				decLabel?: string;
+				incLabel?: string;
+				onchange: Save<number>;
+		  }
+		| { kind: 'segmented'; value: string; options: { value: string; label: string }[]; onchange: Save<string> }
+		| {
+				kind: 'select';
+				value: string;
+				options: { value: string; label: string; hint?: string }[];
+				title: string;
+				onchange: Save<string>;
+		  }
+		| { kind: 'radio'; checked: boolean; group: string; onchange: () => Promise<void> }
+		| { kind: 'destructive'; confirm: Omit<ComponentProps<typeof Confirm>, 'open' | 'oncancel'> }
+		| { kind: 'info'; value: string };
+
+	/** C-SET-04: a value past 20 characters ends in "…"; the full value is on the next page. */
+	const clip = (v: string) => ([...v].length > 20 ? `${[...v].slice(0, 20).join('')}…` : v);
+</script>
+
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import type { LockView } from '$lib/party/types';
+	import { t } from '$lib/copy';
+	import * as ToggleGroup from '$lib/components/ui/toggle-group';
+	import Tag from '../tag/Tag.svelte';
+	import ConfirmSheet from '../sheet/Confirm.svelte';
+	import ResponsiveSheet from '../sheet/ResponsiveSheet.svelte';
+	import SettingsGroup from './SettingsGroup.svelte';
+	import Self from './SettingsRow.svelte';
+	import Alert from '../icons/Alert.svelte';
+	import Back from '../icons/Back.svelte';
+	import Check from '../icons/Check.svelte';
+	import Lock from '../icons/Lock.svelte';
+	import Minus from '../icons/Minus.svelte';
+	import Plus from '../icons/Plus.svelte';
+
+	interface Props {
+		label: string;
+		helper?: string;
+		icon?: Component;
+		badge?: string;
+		/** Drawn before the label (C-10's SingerChip); `label` stays the row's name. */
+		leading?: Snippet;
+		control: SettingsControl;
+		/** C-24; `null` = not locked. */
+		lock?: LockView | null;
+		/** Opens C-24 when a locked row is tapped. */
+		onlocked?: () => void;
+		/** C-BTN-02: shown as the helper while the control is disabled. */
+		disabledReason?: string;
+	}
+	let { label, helper, icon: Icon, badge, leading, control, lock = null, onlocked, disabledReason }: Props = $props();
+
+	const id = $props.id();
+	const disabled = $derived(Boolean(disabledReason));
+
+	// C-SET-01: the value shows at once, the control shows Saving…, then ✓ Saved for 2 s; a failure rolls it back.
+	let optimistic = $state<{ v: unknown } | null>(null);
+	let status = $state<'idle' | 'saving' | 'saved' | 'error'>('idle');
+	let retry: (() => void) | null = null;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	function save<T>(v: T, run: (v: T) => Promise<void>) {
+		clearTimeout(timer);
+		optimistic = { v };
+		status = 'saving';
+		retry = () => save(v, run);
+		run(v).then(
+			() => {
+				optimistic = null;
+				status = 'saved';
+				timer = setTimeout(() => (status = 'idle'), 2000);
+			},
+			() => {
+				optimistic = null;
+				status = 'error';
+			}
+		);
+	}
+	$effect(() => () => clearTimeout(timer));
+	const shown = <T,>(v: T): T => (optimistic ? (optimistic.v as T) : v);
+
+	const host = $derived(lock?.by.firstName ?? '');
+	const lockLine = $derived(
+		lock?.away
+			? t.settings.lockAway(host, lock.away.opensInMin)
+			: `${t.host.locked.plateLead(host)} · ${t.host.ask(host)}`
+	);
+	let sheetOpen = $state(false);
+	const tag = $derived(control.kind === 'navigate' ? control.tag : undefined);
+	const sub = $derived(disabled ? disabledReason : lock ? lockLine : helper);
+</script>
+
+{#snippet text(inButton = false)}
+	<span class="tx">
+		<b id="{id}-l">
+			{#if leading}{@render leading()}{/if}{label}
+			{#if badge}<Tag label={badge} />{/if}
+			{#if tag}<Tag variant={tag.variant} icon={tag.icon} label={tag.label} />{/if}
+		</b>
+		{#if status === 'error' && inButton}
+			<!-- A button row can't hold a second button: tapping the row again is the retry. -->
+			<small role="alert"><Alert aria-hidden="true" />{t.state.couldntSave}</small>
+		{:else if status === 'error'}
+			<small role="alert"
+				><Alert aria-hidden="true" />{t.state.couldntSaveShort}<button
+					type="button"
+					class="lnk"
+					onclick={() => retry?.()}>{t.state.tryAgain}</button
+				></small
+			>
+		{:else if status === 'saved'}
+			<small class="saved" role="status"><Check aria-hidden="true" />{t.state.saved}</small>
+		{:else if sub}
+			<small id="{id}-h">{sub}</small>
+		{/if}
+	</span>
+{/snippet}
+
+{#snippet lead()}
+	{#if lock}<Lock class="si" aria-hidden="true" />{:else if Icon}<Icon class="si" aria-hidden="true" />{/if}
+{/snippet}
+
+{#snippet saving()}
+	<span class="end"><span class="saving"><span class="spin" aria-hidden="true"></span>{t.state.saving}</span></span>
+{/snippet}
+
+{#if lock}
+	<!-- Named by everything it shows, the label and who to ask (SC 2.5.3). -->
+	<button type="button" class="setr lock" onclick={() => onlocked?.()}>
+		{@render lead()}{@render text(true)}
+	</button>
+{:else if control.kind === 'navigate'}
+	{@const c = control}
+	<a
+		class="setr"
+		href={disabled ? undefined : c.href}
+		aria-disabled={disabled || undefined}
+		aria-describedby={sub ? `${id}-h` : undefined}
+		onclick={(e) => c.onnavigate?.(e)}
+	>
+		{@render lead()}{@render text()}
+		<span class="end">
+			{#if c.value}<span class="val">{clip(c.value)}</span>{/if}
+			{#if c.badge}<Tag label={c.badge} />{/if}
+			<Back class="chev" aria-hidden="true" />
+		</span>
+	</a>
+{:else if control.kind === 'toggle'}
+	{@const c = control}
+	{@const on = shown(c.checked)}
+	<button
+		type="button"
+		class="setr"
+		class:err={status === 'error'}
+		role="switch"
+		aria-checked={on}
+		aria-labelledby="{id}-l"
+		aria-busy={status === 'saving' || undefined}
+		aria-describedby={sub ? `${id}-h` : undefined}
+		disabled={disabled}
+		onclick={() => save(!on, c.onchange)}
+	>
+		{@render lead()}{@render text(true)}
+		{#if status === 'saving'}{@render saving()}{:else}
+			<span class="end"><span class="tgl"><i><Check aria-hidden="true" /></i></span></span>
+		{/if}
+	</button>
+{:else if control.kind === 'stepper'}
+	{@const c = control}
+	{@const v = shown(c.value)}
+	{@const step = c.step ?? 1}
+	<div class="setr" class:err={status === 'error'} aria-busy={status === 'saving' || undefined}>
+		{@render lead()}{@render text()}
+		<span class="end mstep" role="group" aria-labelledby="{id}-l" aria-describedby={sub ? `${id}-h` : undefined}>
+			<button
+				type="button"
+				aria-label={c.decLabel ?? t.settings.less(label)}
+				disabled={disabled || v - step < c.min}
+				onclick={() => save(v - step, c.onchange)}><Minus aria-hidden="true" /></button
+			>
+			<span class="out">
+				<output aria-live="polite">{c.format ? c.format(v) : v}</output>
+				{#if c.sub}<small>{c.sub}</small>{/if}
+			</span>
+			<button
+				type="button"
+				aria-label={c.incLabel ?? t.settings.more(label)}
+				disabled={disabled || v + step > c.max}
+				onclick={() => save(v + step, c.onchange)}><Plus aria-hidden="true" /></button
+			>
+		</span>
+	</div>
+{:else if control.kind === 'segmented'}
+	{@const c = control}
+	{@const v = shown(c.value)}
+	<div class="setr stack" class:err={status === 'error'} aria-busy={status === 'saving' || undefined}>
+		{@render lead()}{@render text()}
+		<span class="end">
+			<ToggleGroup.Root
+				type="single"
+				class="seg"
+				disabled={disabled}
+				bind:value={
+					() => v,
+					(next: string) => {
+						if (next && next !== v) save(next, c.onchange);
+					}
+				}
+				aria-labelledby="{id}-l"
+			>
+				{#each c.options as o (o.value)}
+					<ToggleGroup.Item value={o.value}>
+						{#if o.value === v}<Check aria-hidden="true" />{/if}{o.label}
+					</ToggleGroup.Item>
+				{/each}
+			</ToggleGroup.Root>
+		</span>
+	</div>
+{:else if control.kind === 'radio'}
+	{@const c = control}
+	{@const on = shown(c.checked)}
+	<button
+		type="button"
+		class="setr opt"
+		class:err={status === 'error'}
+		role="radio"
+		aria-checked={on}
+		aria-labelledby="{id}-l"
+		tabindex={on ? 0 : -1}
+		aria-describedby={sub ? `${id}-h` : undefined}
+		disabled={disabled}
+		onclick={() => !on && save(true, () => c.onchange())}
+	>
+		{@render lead()}{@render text(true)}
+		<Check class="tick" aria-hidden="true" />
+	</button>
+{:else if control.kind === 'select'}
+	{@const c = control}
+	{@const v = shown(c.value)}
+	<!-- C-SET-02: the current value and a chevron; the picker is a sheet of tick rows. -->
+	<button
+		type="button"
+		class="setr"
+		class:err={status === 'error'}
+		aria-haspopup="dialog"
+		aria-busy={status === 'saving' || undefined}
+		aria-describedby={sub ? `${id}-h` : undefined}
+		disabled={disabled}
+		onclick={() => (sheetOpen = true)}
+	>
+		{@render lead()}{@render text(true)}
+		{#if status === 'saving'}{@render saving()}{:else}
+			<span class="end">
+				<span class="val">{clip(c.options.find((o) => o.value === v)?.label ?? v)}</span>
+				<Back class="chev" aria-hidden="true" />
+			</span>
+		{/if}
+	</button>
+	<ResponsiveSheet open={sheetOpen} title={c.title} onclose={() => (sheetOpen = false)}>
+		<SettingsGroup radiogroup={c.title}>
+			{#each c.options as o (o.value)}
+				<Self
+					label={o.label}
+					helper={o.hint}
+					control={{
+						kind: 'radio',
+						checked: o.value === v,
+						group: c.title,
+						onchange: async () => {
+							sheetOpen = false;
+							save(o.value, c.onchange);
+						}
+					}}
+				/>
+			{/each}
+		</SettingsGroup>
+	</ResponsiveSheet>
+{:else if control.kind === 'destructive'}
+	{@const c = control.confirm}
+	<!-- C-SET-06: always asks first; red only when the confirm itself is a danger. -->
+	<button
+		type="button"
+		class="setr"
+		class:danger={c.danger}
+		aria-haspopup="dialog"
+		aria-describedby={sub ? `${id}-h` : undefined}
+		disabled={disabled}
+		onclick={() => (sheetOpen = true)}
+	>
+		{@render lead()}{@render text(true)}
+		{#if !c.danger}<span class="end"><Back class="chev" aria-hidden="true" /></span>{/if}
+	</button>
+	<ConfirmSheet
+		{...c}
+		open={sheetOpen}
+		oncancel={() => (sheetOpen = false)}
+		onconfirm={async () => {
+			await c.onconfirm();
+			sheetOpen = false;
+		}}
+	/>
+{:else}
+	<div class="setr">
+		{@render lead()}{@render text()}
+		<span class="end"><span class="val">{clip(control.value)}</span></span>
+	</div>
+{/if}
+
+<style>
+	.setr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-2xs) var(--enc-space-md);
+		width: 100%;
+		min-width: 0;
+		min-height: var(--enc-size-row);
+		margin: 0;
+		padding: var(--enc-space-xs) var(--enc-space-base);
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+		color: var(--enc-color-text-primary);
+		font: inherit;
+		text-align: left;
+		text-decoration: none;
+		transition: background-color var(--enc-motion-duration-tap) var(--enc-motion-easing-out);
+	}
+	:is(button, a).setr:not(:disabled, [aria-disabled='true']) {
+		cursor: pointer;
+	}
+	:is(button, a).setr:not(:disabled, [aria-disabled='true']):hover {
+		background: var(--enc-color-surface-raised);
+	}
+	:is(button, a).setr:not(:disabled, [aria-disabled='true']):active {
+		background: var(--enc-color-surface-pressed);
+	}
+	.setr:focus-visible {
+		outline-offset: calc(var(--enc-border-tube-pressed) * -1);
+		border-radius: var(--enc-radius-md);
+	}
+	.setr > :global(.si) {
+		flex: none;
+		width: var(--enc-size-icon);
+		height: var(--enc-size-icon);
+		color: var(--enc-color-text-secondary);
+	}
+	.tx {
+		flex: 1 1 calc(var(--enc-size-tile-rail) * 1.3);
+		min-width: 0;
+		display: grid;
+		gap: var(--enc-space-3xs);
+	}
+	.tx > b {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	.tx > small {
+		font-size: var(--enc-font-size-phone-small);
+		line-height: 1.35;
+		color: var(--enc-color-text-secondary);
+	}
+	.end {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
+		flex: none;
+		max-width: 100%;
+		margin-left: auto;
+		color: var(--enc-color-text-secondary);
+	}
+	.val {
+		font-variant-numeric: tabular-nums;
+		overflow-wrap: anywhere;
+	}
+	.end :global(.chev) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		transform: scaleX(-1);
+	}
+	.stack .end {
+		flex: 1 1 100%;
+		margin-left: 0;
+	}
+
+	/* Toggle: the whole row is the switch; on, the thumb moves, the track fills cyan and a tick shows. */
+	.tgl {
+		position: relative;
+		flex: none;
+		width: var(--enc-size-art-row);
+		height: calc(var(--enc-size-avatar) + var(--enc-space-3xs));
+		border-radius: var(--enc-radius-pill);
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		background: var(--enc-color-surface-bezel);
+		transition: background-color var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	.tgl i {
+		position: absolute;
+		top: 50%;
+		left: var(--enc-space-3xs);
+		display: grid;
+		place-items: center;
+		width: var(--enc-size-icon);
+		height: var(--enc-size-icon);
+		border-radius: 50%;
+		background: var(--enc-color-text-secondary);
+		color: var(--enc-color-accent-add);
+		transform: translateY(-50%);
+		transition: transform var(--enc-motion-duration-ui) var(--enc-motion-easing-out);
+	}
+	.tgl i :global(svg) {
+		width: var(--enc-size-icon-xs);
+		height: var(--enc-size-icon-xs);
+		opacity: 0;
+	}
+	[aria-checked='true'] > .end .tgl {
+		border-color: var(--enc-color-accent-add);
+		background: var(--enc-color-accent-add);
+	}
+	[aria-checked='true'] > .end .tgl i {
+		background: var(--enc-color-text-on-neon);
+		transform: translate(
+			calc(var(--enc-size-art-row) - var(--enc-size-icon) - var(--enc-space-3xs) * 2 - var(--enc-border-line) * 2),
+			-50%
+		);
+	}
+	[aria-checked='true'] > .end .tgl i :global(svg) {
+		opacity: 1;
+	}
+	.setr:disabled .tgl {
+		border-style: dashed;
+		background: transparent;
+	}
+	.setr:disabled .tgl i {
+		background: var(--enc-color-text-dim);
+	}
+
+	/* Stepper: − value + */
+	.mstep {
+		gap: var(--enc-space-2xs);
+	}
+	.mstep button {
+		display: grid;
+		place-items: center;
+		width: var(--enc-size-tap-min);
+		height: var(--enc-size-tap-min);
+		padding: 0;
+		border-radius: var(--enc-radius-row);
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		background: var(--enc-color-surface-raised);
+		color: var(--enc-color-text-primary);
+		cursor: pointer;
+	}
+	.mstep button :global(svg) {
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	.mstep button:disabled {
+		border-style: dashed;
+		background: transparent;
+		color: var(--enc-color-text-dim);
+		cursor: not-allowed;
+	}
+	.out {
+		display: grid;
+		justify-items: center;
+		min-width: var(--enc-size-tap);
+	}
+	.out small {
+		font-size: var(--enc-font-size-phone-min);
+	}
+	output {
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-size: var(--enc-font-size-phone-title);
+		font-stretch: condensed;
+		font-variant-numeric: tabular-nums;
+		color: var(--enc-color-text-primary);
+	}
+
+	/* Segmented: one bar under the label; pressed is late-night pink with a tick. */
+	.end :global(.seg) {
+		display: flex;
+		flex-wrap: wrap;
+		width: 100%;
+		gap: var(--enc-space-3xs);
+		padding: var(--enc-space-3xs);
+		border-radius: var(--enc-radius-md);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		background: var(--enc-color-surface-base);
+	}
+	.end :global(.seg [data-slot='toggle-group-item']) {
+		flex: 1 1 0;
+		min-height: var(--enc-size-tap);
+		border: 0;
+		background: transparent;
+		color: var(--enc-color-text-secondary);
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-size: var(--enc-font-size-phone-small);
+		font-stretch: condensed;
+		gap: var(--enc-space-3xs);
+	}
+	.end :global(.seg [data-slot='toggle-group-item'][data-state='on']) {
+		background: var(--enc-color-accent-late);
+		color: var(--enc-color-text-on-neon);
+	}
+	.end :global(.seg [data-slot='toggle-group-item']:focus-visible) {
+		outline: var(--enc-border-tube-pressed) solid var(--enc-color-accent-focus);
+		outline-offset: var(--enc-border-focus-offset);
+	}
+	.end :global(.seg svg) {
+		width: var(--enc-size-icon-xs);
+		height: var(--enc-size-icon-xs);
+	}
+
+	/* Radio: one option of a choice; the checked one shows the tick. */
+	.setr > :global(.tick) {
+		flex: none;
+		width: var(--enc-size-icon);
+		height: var(--enc-size-icon);
+		margin-left: auto;
+		color: var(--enc-color-accent-add);
+		opacity: 0;
+	}
+	.setr[aria-checked='true'] > :global(.tick) {
+		opacity: 1;
+	}
+	.opt[aria-checked='true'] .tx > b {
+		font-weight: var(--enc-font-weight-black);
+	}
+
+	/* States */
+	.setr:disabled,
+	.setr[aria-disabled='true'] {
+		cursor: not-allowed;
+	}
+	.setr:disabled .tx > b,
+	.setr[aria-disabled='true'] .tx > b {
+		color: var(--enc-color-text-secondary);
+	}
+	.saving,
+	.saved {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	.saving {
+		color: var(--enc-color-text-secondary);
+	}
+	.saved {
+		color: var(--enc-color-status-ok-fg);
+	}
+	.saved :global(svg),
+	.err small :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-xs);
+		height: var(--enc-size-icon-xs);
+	}
+	.spin {
+		width: var(--enc-size-icon-xs);
+		height: var(--enc-size-icon-xs);
+		border-radius: 50%;
+		border: var(--enc-border-line) solid var(--enc-color-border-strong);
+		border-top-color: var(--enc-color-accent-add);
+		animation: spin 0.8s linear infinite;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(1turn);
+		}
+	}
+	.err {
+		background: var(--enc-color-status-error-plate);
+		box-shadow: inset 0 0 0 var(--enc-border-line) var(--enc-color-status-error-fg);
+	}
+	.err .tx > small {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-2xs);
+		color: var(--enc-color-status-error-text);
+	}
+	.lnk {
+		min-height: var(--enc-size-tap-min);
+		margin: calc(var(--enc-space-sm) * -1) 0;
+		padding: 0 var(--enc-space-xs);
+		border: 0;
+		background: transparent;
+		color: var(--enc-color-text-primary);
+		font: inherit;
+		font-weight: var(--enc-font-weight-bold);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+		cursor: pointer;
+	}
+	.danger > :global(.si) {
+		color: var(--enc-color-status-error-fg);
+	}
+	.danger .tx > b {
+		color: var(--enc-color-status-error-text);
+	}
+	.lock > :global(.si) {
+		color: var(--enc-color-accent-cheer);
+	}
+</style>

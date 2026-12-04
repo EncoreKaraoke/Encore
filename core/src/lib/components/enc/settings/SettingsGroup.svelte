@@ -1,0 +1,68 @@
+<!-- C13 SettingsGroup (02 C13): a group header, a section card of rows with hairline dividers, and a footnote. With
+  `radiogroup` the card is a radio group (C-SET-07) and the arrow keys move and pick within it. -->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+
+	interface Props {
+		title?: string;
+		footnote?: string;
+		/** Makes the card a `role="radiogroup"` with this name, for `kind: 'radio'` rows. */
+		radiogroup?: string;
+		children: Snippet;
+	}
+	let { title, footnote, radiogroup, children }: Props = $props();
+
+	const STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+	function onkeydown(e: KeyboardEvent) {
+		const step = STEP[e.key];
+		const card = e.currentTarget as HTMLElement;
+		const radios = [...card.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)')];
+		const at = radios.indexOf(document.activeElement as HTMLButtonElement);
+		if (!step || at < 0) return;
+		e.preventDefault();
+		const next = radios[(at + step + radios.length) % radios.length]!;
+		next.focus();
+		next.click();
+	}
+</script>
+
+<div class="setgrp">
+	{#if title}<h3>{title}</h3>{/if}
+	{#if radiogroup}
+		<!-- svelte-ignore a11y_interactive_supports_focus -->
+		<div class="setcard" role="radiogroup" aria-label={radiogroup} onkeydown={onkeydown}>{@render children()}</div>
+	{:else}
+		<div class="setcard">{@render children()}</div>
+	{/if}
+	{#if footnote}<p class="fn">{footnote}</p>{/if}
+</div>
+
+<style>
+	.setgrp {
+		display: grid;
+		gap: var(--enc-space-xs);
+		min-width: 0;
+	}
+	h3 {
+		margin: var(--enc-space-xs) 0 0;
+		padding: 0 var(--enc-space-base);
+		font-size: var(--enc-font-size-phone-label);
+		color: var(--enc-color-text-secondary);
+	}
+	.fn {
+		margin: 0;
+		padding: 0 var(--enc-space-base);
+		font-size: var(--enc-font-size-phone-small);
+		color: var(--enc-color-text-secondary);
+	}
+	.setcard {
+		min-width: 0;
+		overflow: hidden;
+		border-radius: var(--enc-radius-md);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		background: var(--enc-color-surface-base);
+	}
+	.setcard > :global(* + *) {
+		border-top: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+	}
+</style>
