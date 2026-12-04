@@ -28,6 +28,8 @@ import { typedOrigin } from '../public-origin';
 import { buildTvSnapshot, stageMediaOf } from '../tv/tv-snapshot';
 import { sweepRoomCode } from '../rooms/code';
 import { hostLocksOpen, hostNow } from '../rooms/room-gate';
+import { boxWarnings, forGuest } from '../checks/build';
+import { CHECKS_EVERY_MS } from '../checks/service';
 import type { SocketData, Ws } from './socket-data';
 import type { TvChannel } from './tv';
 
@@ -91,7 +93,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			cap: phoneCap(app),
 			host: hostNow(app),
 			phase: app.phases.view(),
-			featuredCrateId: app.rooms.featured(app.activeRoomId).crateId
+			featuredCrateId: app.rooms.featured(app.activeRoomId).crateId,
+			// shortcut: no socket is an admin's until the admin channel (D-45, ENC-API-092), so every socket gets the
+			// guest copy; the admin reads the details from GET /api/room/checks.
+			checks: forGuest(app.checks.list()),
+			boxWarnings: boxWarnings(app.checks.list())
 		});
 	}
 
@@ -309,6 +315,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			setPublish(broadcast, publishToTv);
 			setInterval(refreshMembership, MEMBERSHIP_SWEEP_MS).unref?.();
 			setInterval(phaseTick, PHASE_TICK_MS).unref?.();
+			// The checks keep running all night (D-13); each rebuild pushes only what changed.
+			const checkNow = () => void app.checks.refresh(app).catch(() => {});
+			checkNow();
+			setInterval(checkNow, CHECKS_EVERY_MS).unref?.();
 		},
 
 		open(ws: Ws): void {

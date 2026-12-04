@@ -42,6 +42,7 @@ export * from './roles';
 export * from './ops';
 export * from './state';
 export * from './shelves';
+export * from './checks';
 export * from './socket';
 export type * from './admin-http';
 export type * from './playlists-http';

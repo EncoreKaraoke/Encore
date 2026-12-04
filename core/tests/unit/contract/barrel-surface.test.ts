@@ -22,6 +22,13 @@ import * as barrel from '$lib/contract/index';
 const EXPECTED = [
 	'ACCENT2',
 	'ADMIN_REFUSED_CLOSE_CODE',
+	// D-13's setup checks (contract/checks.ts): fixed per check id, so constants, not `Check` fields.
+	'BOX_CHECKS',
+	'CHECK_IDS',
+	'HARD_CHECKS',
+	'isBoxCheck',
+	'isCheckId',
+	'isHardCheck',
 	'ASR_COMPUTE_TYPES',
 	'ASR_MODELS',
 	'ATTEMPT_OUTCOMES',

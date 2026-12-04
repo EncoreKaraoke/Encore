@@ -4,8 +4,7 @@
 import type { PageServerLoad } from './$types';
 import { getApp } from '$lib/server/app';
 import { partyGate } from '$lib/server/settings-gate';
-import { readyFacts } from '$lib/server/ready';
-import { readyRows, type ReadyRow } from '$lib/ready';
+import { legacyReadyRows, type LegacyReadyRow } from '$lib/ws/legacy-adapter';
 
 export const load: PageServerLoad = async (event) => {
 	// A Party page: throws the join redirect for a visitor who is neither the host nor joined.
@@ -15,12 +14,12 @@ export const load: PageServerLoad = async (event) => {
 	return {
 		settings: app.settings.getEffective(app.activeRoomId),
 		host,
-		// Ready for tonight's row shows a count (#1468), read from the same rows that page shows.
-		ready: readyCount(readyRows(await readyFacts(app), { machine: host }))
+		// Ready for tonight's row shows a count (#1468), read from the same rows that page shows. shim: legacy-adapter
+		ready: readyCount(legacyReadyRows(await app.checks.refresh(app)))
 	};
 };
 
-function readyCount(rows: ReadyRow[]): { green: number; red: number; total: number } {
+function readyCount(rows: LegacyReadyRow[]): { green: number; red: number; total: number } {
 	return {
 		green: rows.filter((r) => r.state === 'green').length,
 		red: rows.filter((r) => r.state === 'red').length,

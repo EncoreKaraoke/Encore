@@ -70,6 +70,7 @@ import { NightLog } from './nights/repository';
 import { Playlists } from './playlists/repository';
 import { Crates } from './crates/repository';
 import { createSigner, type Signer } from './signed-token';
+import { RoomChecks } from './checks/service';
 import { SavedWorkers } from './jobs/saved-workers';
 import { dailyNightSweep, recordTurn, sweepGuestNights, upForGrabsFor } from './nights/service';
 import { grabsSource, offerable, queueIdle } from './media/up-for-grabs';
@@ -126,6 +127,8 @@ export interface EncoreApp {
 	crates: Crates;
 	/** The one signer for short-lived tokens (playlist restore, line undo). Its key never leaves this process. */
 	signer: Signer;
+	/** The served room's setup checks (D-13), kept built for every snapshot. */
+	checks: RoomChecks;
 	settings: SettingsRepository;
 	reaper: JobReaper;
 	workers: WorkerRegistry;
@@ -740,6 +743,7 @@ export function getApp(): EncoreApp {
 		playlists,
 		crates,
 		signer: createSigner(),
+		checks: new RoomChecks(db),
 		settings,
 		reaper,
 		workers,

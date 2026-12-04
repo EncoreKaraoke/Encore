@@ -5,7 +5,7 @@ import { test, expect } from 'bun:test';
 import { read } from '$test';
 import { can, type Capability } from '$lib/server/capabilities';
 
-const PARTY: Capability[] = ['player:control', 'screens:manage', 'ready:check'];
+const PARTY: Capability[] = ['player:control', 'screens:manage'];
 const HOST: Capability[] = [
 	'settings:write-processing',
 	'settings:write-global',

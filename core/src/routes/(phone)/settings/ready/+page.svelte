@@ -7,7 +7,14 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { SETTINGS_SCOPES, type SettingsScope as SettingsScopeInfo } from '$lib/settings-scopes';
-	import { READY_TIMEOUT_MS, type ReadyRow } from '$lib/ready';
+	import {
+		LEGACY_READY_TIMEOUT_MS,
+		legacyChime,
+		legacyHeard,
+		legacyReadyRead,
+		legacyRecheck,
+		type LegacyReadyRow as ReadyRow
+	} from '$lib/ws/legacy-adapter';
 
 	let { data }: { data: { rows: ReadyRow[]; tvAddress: string } } = $props();
 
@@ -25,14 +32,14 @@
 
 	const POLL_MS = 400;
 	async function read(): Promise<boolean> {
-		const r = await fetch('/api/host/ready').catch(() => null);
-		if (!r?.ok) return false;
-		rows = ((await r.json()) as { rows: ReadyRow[] }).rows;
+		const next = await legacyReadyRead();
+		if (!next) return false;
+		rows = next;
 		return true;
 	}
 	/** Reads until no row is waiting, or a little past the checks' own timeout, so the page never hangs. */
 	async function settle() {
-		const until = Date.now() + READY_TIMEOUT_MS + 1_000;
+		const until = Date.now() + LEGACY_READY_TIMEOUT_MS + 1_000;
 		while (Date.now() < until) {
 			await new Promise((r) => setTimeout(r, POLL_MS));
 			if ((await read()) && !rows.some((row) => row.state === 'wait')) return;
@@ -43,15 +50,18 @@
 		checking = true;
 		note = '';
 		// A 429 means a check ran a moment ago: its answers are still worth reading.
-		await fetch('/api/host/ready/recheck', { method: 'POST' }).catch(() => null);
+		await legacyRecheck();
 		await settle();
 		checking = false;
 	}
+	async function heard() {
+		await legacyHeard();
+		await read();
+	}
 	async function testSound() {
 		note = '';
-		const r = await fetch('/api/host/ready/chime', { method: 'POST' }).catch(() => null);
-		if (!r?.ok) {
-			const reason = r ? ((await r.json().catch(() => ({}))) as { reason?: string }).reason : undefined;
+		const reason = await legacyChime();
+		if (reason !== 'ok') {
 			note =
 				reason === 'mid-song'
 					? 'A song is on. Play the test sound between songs.'
@@ -90,6 +100,9 @@
 					{/if}
 					{#if row.action === 'test-sound'}
 						<Button variant="outline" size="tap" onclick={testSound}>Play a test sound on the TV</Button>
+					{:else if row.action === 'heard'}
+						<!-- shim: legacy-adapter. D-13's "Did you hear it?" answer; H-04's switch PR deletes this. -->
+						<Button variant="outline" size="tap" onclick={heard}>Yes, I heard it</Button>
 					{:else if row.action === 'tv-link' && row.id === 'tv'}
 						{#if showTvLink}
 							<p class="fix">Open <b>{data.tvAddress}</b> on the big screen.</p>

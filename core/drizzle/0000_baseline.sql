@@ -311,6 +311,16 @@ CREATE TABLE `queue_entries` (
 );
 --> statement-breakpoint
 CREATE INDEX `queue_entries_room_idx` ON `queue_entries` (`room_id`);--> statement-breakpoint
+CREATE TABLE `room_check_state` (
+	`room_id` text NOT NULL,
+	`check_id` text NOT NULL,
+	`hidden_by` text,
+	`hidden_at` integer,
+	`asked_by` text,
+	`asked_at` integer,
+	PRIMARY KEY(`room_id`, `check_id`)
+);
+--> statement-breakpoint
 CREATE TABLE `room_settings` (
 	`room_id` text PRIMARY KEY NOT NULL,
 	`queue_order` text DEFAULT 'fair' NOT NULL,
@@ -357,7 +367,8 @@ CREATE TABLE `rooms` (
 	`phase_since` integer,
 	`featured_crate_id` text,
 	`featured_by` text,
-	`featured_at` integer
+	`featured_at` integer,
+	`started_at` integer
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `rooms_code_idx` ON `rooms` (`code`);--> statement-breakpoint

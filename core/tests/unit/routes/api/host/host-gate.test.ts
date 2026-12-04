@@ -34,9 +34,9 @@ import { POST as merge } from '$routes/api/admin/library/merge/+server';
 import { POST as different } from '$routes/api/admin/library/different/+server';
 import { POST as rescan } from '$routes/api/admin/library/rescan/+server';
 import { POST as showNight } from '$routes/api/host/tonight/+server';
-import { GET as getReady } from '$routes/api/host/ready/+server';
-import { POST as recheckReady } from '$routes/api/host/ready/recheck/+server';
-import { POST as chimeReady } from '$routes/api/host/ready/chime/+server';
+import { GET as getChecks } from '$routes/api/room/checks/+server';
+import { POST as recheck } from '$routes/api/room/checks/[id]/recheck/+server';
+import { POST as soundTest } from '$routes/api/room/checks/sound/test/+server';
 import { AttemptLedger } from '$lib/server/jobs/attempts';
 import { MediaRepository } from '$lib/server/media/repository';
 import { PlayLog } from '$lib/server/media/play-log';
@@ -191,12 +191,12 @@ test('the Party writes are any joined singer’s; the TV and a cookieless caller
 		const results = [
 			await putRoom(event('/api/settings/room', 'PUT', cookies, { queueOrder: 'fcfs' })),
 			await showNight(event('/api/host/tonight', 'POST', cookies)),
-			await getReady(event('/api/host/ready', 'GET', cookies)),
-			await recheckReady(event('/api/host/ready/recheck', 'POST', cookies)),
-			await chimeReady(event('/api/host/ready/chime', 'POST', cookies))
+			await getChecks(event('/api/room/checks', 'GET', cookies)),
+			await recheck(event('/api/room/checks/tv/recheck', 'POST', cookies)),
+			await soundTest(event('/api/room/checks/sound/test', 'POST', cookies))
 		];
-		// The two room controls answer an unjoined caller 401 `not_joined` (D-02); the ready board is still the host's.
-		expect(results.map((r) => r.status)).toEqual([401, 401, 403, 403, 403]);
+		// The room controls and the setup checks (D-13) answer an unjoined caller 401 `not_joined` (D-02).
+		expect(results.map((r) => r.status)).toEqual([401, 401, 401, 401, 401]);
 	}
 	const res = await putRoom(event('/api/settings/room', 'PUT', guest, { queueOrder: 'fcfs' }));
 	expect(res.status).toBe(200);

@@ -5,14 +5,15 @@ import { getApp } from '$lib/server/app';
 import { partyGate } from '$lib/server/settings-gate';
 import { joinOrigin, typedOrigin } from '$lib/server/public-origin';
 import { joinAddressLabel } from '$lib/tv/join-address';
-import { readyFacts } from '$lib/server/ready';
-import { readyRows } from '$lib/ready';
+import { forGuest } from '$lib/server/checks/build';
+import { legacyReadyRows } from '$lib/ws/legacy-adapter';
 
 export const load: PageServerLoad = async (event) => {
 	const { host } = partyGate(event);
+	const checks = await getApp().checks.refresh(getApp());
 	return {
-		// The machine facts are the host's; a guest reads the same rows without them.
-		rows: readyRows(await readyFacts(getApp()), { machine: host }),
+		// shim: legacy-adapter. The D-13 checks as the old rows; the technical details are the admin's.
+		rows: legacyReadyRows(host ? checks : forGuest(checks)),
 		tvAddress: `${joinAddressLabel(typedOrigin(joinOrigin(event.request, event.url)))}/tv`
 	};
 };
