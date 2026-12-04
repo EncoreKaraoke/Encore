@@ -323,8 +323,8 @@
   --enc-radius-tv-pill: 9999px; /* TV pills (unchanged; a pill has no px to scale). */
 
   /* font.family */
-  --enc-font-family-sign: "Arial Rounded MT Bold", "Avenir Next Condensed", "Bahnschrift", "DIN Condensed", "Roboto Condensed", "Helvetica Neue", system-ui, sans-serif; /* Rounded, narrow sign face: headings, labels, buttons, lyrics. */
-  --enc-font-family-body: "Avenir Next", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif; /* Clean, open sans for body text and small print. */
+  --enc-font-family-sign: "Encore Sign", "Encore Sign Fallback", system-ui, sans-serif; /* Narrow sign face (Asap Condensed 700, fonts.css): headings, labels, buttons, lyrics. */
+  --enc-font-family-body: "Encore Body", "Encore Body Fallback", system-ui, sans-serif; /* Body face (Inter 400/600, fonts.css) for body text and small print. */
   --enc-font-family-mono: ui-monospace, "SF Mono", "Menlo", monospace; /* Codes and token names only. */
 
   /* font.weight */

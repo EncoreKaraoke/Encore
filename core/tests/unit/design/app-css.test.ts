@@ -66,7 +66,9 @@ function newScreenOnly(opener: string): boolean {
 function oldScreenView(text: string): string {
 	const out: string[] = [];
 	let skip = 0;
-	for (const line of text.split('\n')) {
+	// The Encore faces (fonts.css) load only where a rule names them, and only --enc-font-family-* does.
+	const noFaces = text.replace(/^[ \t]*@font-face \{[^}]*font-family: ["']Encore [^}]*\}\n/gm, '');
+	for (const line of noFaces.split('\n')) {
 		const opens = line.trimEnd().endsWith('{');
 		if (skip) skip += opens ? 1 : line.trim() === '}' ? -1 : 0;
 		else if (opens && newScreenOnly(line)) skip = 1;
