@@ -2456,9 +2456,11 @@ keeps the pill over the tab bar.
   `size.panel` wide, with no scrim, so the page beside it stays usable. It is `layout.panelOpen`, not a history entry
   (AR-33): `openDrawer` toggles it, so Back stays the page's, and it stays open as you move between places. × or Esc
   closes it (`closePanel`), and focus goes back to what opened it. While it is open the page column and the strip
-  end at its edge, and the strip keeps only the singer and the song. A drawer entry that is already there (a cold
-  `/now`, a sheet's See the line) shows as the panel, and closing it takes the entry back. Crossing the breakpoint
-  keeps it open (WIDE decision 9): narrowing pushes the drawer's own entry, and widening shows that entry as the panel.
+  end at its edge, and the strip keeps only the singer and the song. A drawer entry that appears on wide (a cold
+  `/now`), or is up when the window widens, is taken into `layout.panelOpen`, so it too stays open across places, and
+  closing it takes the entry back (taken only on that change, so the entry still there during × does not reopen it).
+  Crossing the breakpoint keeps it open (WIDE decision 9): narrowing pushes the drawer's own entry unless that entry is
+  already the current one, and widening shows it as the panel.
 - **The keyboard rule** (C-NOW-03): wide with touch, only the strip hides; the rail stays.
 - shortcut: rooms have no name yet (`RoomView.name` is ''), so the brand line and the strip's party name are empty
   until one does; centred dialogs (the Room sheet included) and the content column are their own phase 5 items.

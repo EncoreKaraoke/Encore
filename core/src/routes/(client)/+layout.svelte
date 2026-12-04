@@ -13,6 +13,7 @@
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
 	import PartyBecomeHost from '$lib/client/host/PartyBecomeHost.svelte';
 	import PartyTakeHost from '$lib/client/host/PartyTakeHost.svelte';
+	import { untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { closeOverlay, closePanel, openDrawer, openSheetCold } from '$lib/client/shell/history.svelte';
 	import SidePanel from '$lib/client/drawer/SidePanel.svelte';
@@ -56,17 +57,32 @@
 		})
 	);
 
-	// ENC-WIDE-002: wide, the drawer is the side panel, open from layout state (no entry) or from a drawer entry that
-	// was already there (a cold `/now`, a resize with the drawer up), at the same part.
+	// ENC-WIDE-002: wide, the drawer is the side panel, and it is layout state alone, so moving between places (which
+	// replaces an overlay's entry) never closes it, however it opened.
 	const wide = $derived(layout.size === 'wide');
-	const panelAt = $derived(page.state.drawer ?? layout.drawerAt);
-	const sided = $derived(wide && (layout.panelOpen || !!page.state.drawer));
-	// WIDE decision 9: narrowing with the panel open keeps it open as the drawer, on an entry of its own.
+	const sided = $derived(wide && layout.panelOpen);
+	// A drawer entry becomes the panel when it appears on wide (a cold `/now`, a Room sheet's entry) or when the window
+	// widens with one up. Only on that change: while × takes the entry back (`history.back()` is async) the entry is
+	// still there for a moment, and reading it as "open" then would bring the panel straight back.
+	let seen: { wide: boolean; drawer: 'song' | 'line' | undefined } = { wide: false, drawer: undefined };
 	$effect(() => {
-		if (!wide && layout.panelOpen) {
-			layout.panelOpen = false;
-			openDrawer(layout.drawerAt);
-		}
+		const now = { wide, drawer: page.state.drawer };
+		const adopt = now.wide && !!now.drawer && (!seen.wide || !seen.drawer);
+		seen = now;
+		if (adopt)
+			untrack(() => {
+				layout.drawerAt = now.drawer!;
+				layout.panelOpen = true;
+			});
+	});
+	// WIDE decision 9: narrowing with the panel open keeps it open as the drawer, on an entry of its own, unless the
+	// drawer's entry is the one already up (the panel came from it).
+	$effect(() => {
+		if (!wide && layout.panelOpen)
+			untrack(() => {
+				layout.panelOpen = false;
+				if (!page.state.drawer) openDrawer(layout.drawerAt);
+			});
 	});
 </script>
 
@@ -85,7 +101,7 @@
 			<PartyNowBar tab={current} />
 		</div>
 		{#if wide}
-			<SidePanel open={sided} at={panelAt} onclose={closePanel} card={card} line={line} room={room} />
+			<SidePanel open={sided} at={layout.drawerAt} onclose={closePanel} card={card} line={line} room={room} />
 		{:else}
 			<NowDrawer
 				open={!!page.state.drawer}

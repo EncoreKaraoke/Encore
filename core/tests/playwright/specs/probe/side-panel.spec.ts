@@ -84,10 +84,48 @@ test.describe('previewed', () => {
 
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await expect(page.locator(PANEL)).toBeVisible();
-		// Closing the panel that a drawer entry became takes that entry back: the page is Discover again.
+		// Closing the panel that a drawer entry became takes that entry back: the page is Discover again, and the panel
+		// does not come back while that entry goes (the #2602 review's × trap).
 		await page.getByRole('button', { name: 'Close the side panel' }).click();
 		await expect(page.locator(PANEL)).toHaveCount(0);
 		await expect(page).toHaveURL(/\/discover$/);
+		await page.waitForTimeout(500);
+		await expect(page.locator(PANEL)).toHaveCount(0);
+	});
+
+	test('a panel that came from a drawer entry stays open on a rail place: after a widen, and after a cold /now', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Dee');
+		// Open, narrow (the drawer on its entry), widen (the panel), then a place in the rail: still open.
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto('/discover');
+		await lineAndControls(page).click();
+		await page.setViewportSize({ width: 768, height: 1024 });
+		await expect(page).toHaveURL(/\/(now|line)$/);
+		const drawerDepth = await depth(page);
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await expect(page.locator(PANEL)).toBeVisible();
+		// Narrowing again with that entry still up shows it as the drawer, with no second `/now` pushed on top.
+		await page.setViewportSize({ width: 768, height: 1024 });
+		await expect(page.locator('[data-region="song-card"]')).toBeVisible();
+		expect(await depth(page)).toBe(drawerDepth);
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await expect(page.locator(PANEL)).toBeVisible();
+		await page.locator(NAV).getByRole('link', { name: 'Playlists' }).click();
+		await expect(page).toHaveURL(/\/playlists$/);
+		await expect(page.locator(PANEL)).toBeVisible();
+
+		// A cold `/now` at 1280: the panel, and it stays open on Playlists too; × then closes it for good.
+		await page.goto('/now');
+		await expect(page.locator(PANEL)).toBeVisible();
+		await page.locator(NAV).getByRole('link', { name: 'Playlists' }).click();
+		await expect(page).toHaveURL(/\/playlists$/);
+		await expect(page.locator(PANEL)).toBeVisible();
+		await page.getByRole('button', { name: 'Close the side panel' }).click();
+		await page.waitForTimeout(500);
+		await expect(page.locator(PANEL)).toHaveCount(0);
+		await expect(page).toHaveURL(/\/playlists$/);
 	});
 
 	test('a phone still opens the drawer sheet on its own entry (AR-33)', async ({ world }) => {

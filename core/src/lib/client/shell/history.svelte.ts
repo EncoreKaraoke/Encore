@@ -51,16 +51,17 @@ export function openSongSheet(id: string, replace = false): void {
  *  the part it shows, it closes. */
 export function openDrawer(at: 'song' | 'line'): void {
 	if (layout.size === 'wide') {
-		const shut = layout.panelOpen && layout.drawerAt === at;
+		// Closing goes through `closePanel`, so a panel that came from a drawer entry gives that entry back too.
+		if (layout.panelOpen && layout.drawerAt === at) return closePanel();
 		layout.drawerAt = at;
-		layout.panelOpen = !shut;
+		layout.panelOpen = true;
 		return;
 	}
 	pushState(at === 'line' ? '/line' : '/now', { drawer: at });
 }
 
-/** Wide: close the side panel, and the drawer entry under it when it came from one (a cold `/now`, a sheet's hand-over
- *  before a resize). */
+/** Wide: close the side panel, and the drawer entry under it when it came from one (a cold `/now`, a resize with the
+ *  drawer up) and that entry is still the current one. */
 export function closePanel(): void {
 	layout.panelOpen = false;
 	if (page.state.drawer && !page.state.sheet) closeOverlay();
