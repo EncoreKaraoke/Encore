@@ -3,7 +3,7 @@
 // used in CLEAR_AFTER_MS, never a kept song or one in the line, plus the thumbnail cache. A song's own original
 // (`audio/` for a local file) and `meta/` are never touched; a fetched song's cached download goes with its made files,
 // as eviction has always done, since its watch URL brings it back. See docs/SERVER.md#box-settings.
-import { readdirSync, rmSync, statSync, statfsSync } from 'node:fs';
+import { readdir, rm, stat, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Media, StorageInfo } from '../../contract';
 import type { EncoreApp } from '../app';
@@ -28,24 +28,28 @@ const STALE_RATIO = 0.1;
 const GB = 1e9;
 const gb = (bytes: number) => Math.round((bytes / GB) * 10) / 10;
 
-/** Every file under `dir`, with its size; `skip` leaves one subfolder out. A missing folder is empty. */
-function files(dir: string, skip?: string): { path: string; bytes: number }[] {
+/** Every file under `dir`, with its size; `skip` leaves one subfolder out. A missing folder is empty. Async, so a large
+ *  library never blocks playback or the sockets while the admin's page reads it (#2575). */
+async function files(dir: string, skip?: string): Promise<{ path: string; bytes: number }[]> {
 	let names: string[];
 	try {
-		names = readdirSync(dir, { recursive: true, encoding: 'utf8' });
+		names = await readdir(dir, { recursive: true, encoding: 'utf8' });
 	} catch {
 		return [];
 	}
-	return names.flatMap((name) => {
-		const path = join(dir, name);
-		if (skip && (path === skip || path.startsWith(`${skip}/`))) return [];
-		try {
-			const s = statSync(path);
-			return s.isFile() ? [{ path, bytes: s.size }] : [];
-		} catch {
-			return [];
-		}
-	});
+	const found = await Promise.all(
+		names.map(async (name) => {
+			const path = join(dir, name);
+			if (skip && (path === skip || path.startsWith(`${skip}/`))) return null;
+			try {
+				const s = await stat(path);
+				return s.isFile() ? { path, bytes: s.size } : null;
+			} catch {
+				return null;
+			}
+		})
+	);
+	return found.filter((f): f is { path: string; bytes: number } => f !== null);
 }
 const total = (fs: { bytes: number }[]) => fs.reduce((n, f) => n + f.bytes, 0);
 
@@ -70,7 +74,7 @@ async function clearPlan(app: EncoreApp) {
 	const theirs = new Set(
 		songs.flatMap((m) => (m.thumbnail ? [thumbFileOf(thumbRef(m.thumbnail))] : [])).filter((p): p is string => !!p)
 	);
-	const thumbs = files(THUMB_DIR()).filter((f) => !theirs.has(f.path));
+	const thumbs = (await files(THUMB_DIR())).filter((f) => !theirs.has(f.path));
 	const bytes = total(doomed.map((c) => ({ bytes: c.derivedBytes }))) + total(thumbs);
 	return { songs, edits, thumbs, preview: { gb: gb(bytes), songs: songs.length, bytes } };
 }
@@ -79,12 +83,18 @@ export async function storageOf(app: EncoreApp): Promise<StorageInfo> {
 	const cap = retentionCapBytes();
 	const ready = app.media.listReady().filter((m) => !app.pendingDeletes.has(m.id));
 	const used = (await librarySizes(ready, app.mediaStore, cap)).totalBytes;
-	const disk = statfsSync(mediaRoot());
+	const disk = await statfs(mediaRoot());
 	const diskFree = disk.bavail * disk.bsize;
 	const room = await space(app);
 	const plan = await clearPlan(app);
 	const thumbDir = THUMB_DIR();
-	const thumbsAll = total(files(thumbDir));
+	const [thumbFiles, audioFiles, derivedFiles, metaFiles] = await Promise.all([
+		files(thumbDir),
+		files(audioDir()),
+		files(derivedDir(), thumbDir),
+		files(metaDir())
+	]);
+	const thumbsAll = total(thumbFiles);
 	return {
 		capGb: cap === null ? null : gb(cap),
 		usedGb: gb(used),
@@ -95,14 +105,14 @@ export async function storageOf(app: EncoreApp): Promise<StorageInfo> {
 		stopGb: 0,
 		low: app.checks.list().some((c) => c.id === 'space' && c.state !== 'ready'),
 		parts: [
-			{ id: 'audio', gb: gb(total(files(audioDir()))), keep: true },
+			{ id: 'audio', gb: gb(total(audioFiles)), keep: true },
 			{
 				id: 'derived',
-				gb: gb(total(files(derivedDir(), thumbDir))),
+				gb: gb(total(derivedFiles)),
 				clearableGb: gb(plan.preview.bytes - total(plan.thumbs)),
 				keep: false
 			},
-			{ id: 'meta', gb: gb(total(files(metaDir()))), keep: true },
+			{ id: 'meta', gb: gb(total(metaFiles)), keep: true },
 			{ id: 'thumbs', gb: gb(thumbsAll), clearableGb: gb(thumbsAll), keep: false }
 		],
 		clearPreview: plan.preview
@@ -141,7 +151,7 @@ export async function clearStorage(
 	}
 	for (const f of plan.thumbs)
 		try {
-			rmSync(f.path, { force: true });
+			await rm(f.path, { force: true });
 			clearedBytes += f.bytes;
 		} catch {
 			skipped++;
