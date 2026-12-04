@@ -68,7 +68,8 @@ function spaceNow(app: EncoreApp): Promise<CheckFacts['space']> {
 	return count.running ? bounded(() => count.running!, count.value) : Promise.resolve(count.value);
 }
 
-function typicalMinutes(app: EncoreApp): number | null {
+/** D-16: a typical song's making time in minutes (p50), or null with too few songs; the make check and T-05 read it. */
+export function typicalMinutes(app: EncoreApp): number | null {
 	const since = app.now() - SPEED_WINDOW_MS;
 	const s = speed(readySongs(app.attempts.finishedSince(since, 2_000), since).songs);
 	if (s.n < SPEED_MIN_SONGS || s.p50Multiple === null || s.p50AudioSec === null) return null;

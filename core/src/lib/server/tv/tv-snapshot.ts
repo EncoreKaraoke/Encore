@@ -8,6 +8,7 @@ import type {
 	RoomSnapshot,
 	Turn,
 	TvFeaturedCrate,
+	TvMaking,
 	TvNotice,
 	TvScreenState,
 	TvSnapshot,
@@ -17,6 +18,7 @@ import type {
 import { nextUpOf } from '../../party/derive';
 import { lyricsUrlOf } from '../realtime/room-snapshot';
 import { scene, scenePayload, type PayloadFacts, type SceneInput } from './scene';
+import { makingTurnOf, type MakingFacts } from './making';
 import { TV_NOTICE_MS } from './tv-notices';
 
 /** D-47: the holds the TV shows, as server constants in the snapshot (OD-19 changes two numbers here). */
@@ -50,6 +52,9 @@ export interface TvFacts {
 	featuredCrate?: TvFeaturedCrate;
 	/** What the scene's payload reads that the room does not hold yet (D-47). */
 	payload?: Omit<PayloadFacts, 'phase' | 'recap'>;
+	/** T-05: a song's step rows from its jobs, D-16's typical time and when its making failed; read only for the turn
+	 *  T-05 would show (`makingTurnOf`). */
+	making?: (songId: string) => MakingFacts;
 	/** The address the QR opens, by IP (#1791). */
 	joinOrigin: string;
 	/** D-19: the code before the last rotation, while T-01 still shows it struck (`previousCodeOf`). */
@@ -132,6 +137,27 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	const nextUp = nextTurn ? tvTurn(nextTurn, endAfter, room.songs) : null;
 	const line = waiting.slice(0, TV_LINE).map((t) => tvTurn(t, endAfter, room.songs));
 	const songOnStage = now ? room.songs.find((s) => s.id === now.songId) : undefined;
+	const songOf = (id: string) => room.songs.find((s) => s.id === id);
+	// T-05: who and what is being made, with its steps (D-47 `TvMaking`).
+	const mt = facts.making
+		? makingTurnOf<Pick<Turn, 'songId' | 'singer' | 'partner'>>(
+				{ stage: now, front: waiting[0], stateOf: (id) => songOf(id)?.state },
+				facts.making,
+				facts.now
+			)
+		: null;
+	const making: TvMaking | undefined = mt
+		? {
+				songId: mt.turn.songId,
+				title: songOf(mt.turn.songId)?.title ?? '',
+				artist: songOf(mt.turn.songId)?.artist ?? '',
+				for: mt.turn.singer,
+				...(mt.turn.partner && { partner: mt.turn.partner }),
+				pct: 0,
+				steps: mt.facts.steps,
+				...(mt.facts.usuallyMin !== undefined && { usuallyMin: mt.facts.usuallyMin })
+			}
+		: undefined;
 
 	const input: SceneInput = {
 		now: facts.now,
@@ -143,11 +169,18 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		audioBlocked: facts.scene?.audioBlocked ?? false,
 		testing: facts.scene?.testing ?? false,
 		stage: now ? { introEndsAt: facts.scene?.introEndsAt ?? null, songReady: songOnStage?.state === 'ready' } : null,
-		hold: facts.scene?.hold ?? null
+		hold: facts.scene?.hold ?? null,
+		making: !now && !!making
 	};
 	const sceneOf = scene(input);
 	const recap = sceneOf === 'so-far' || sceneOf === 'finale' ? room.recap : undefined;
-	const payload = scenePayload(sceneOf, input, { ...facts.payload, phase: r.phase, recap });
+	const makingShown = sceneOf === 'making' ? making : undefined;
+	const payload = scenePayload(sceneOf, input, {
+		...facts.payload,
+		...(makingShown && { making: makingShown }),
+		phase: r.phase,
+		recap
+	});
 
 	// Only the people the TV shows: who's here (newest), the stage, the line, next up, whom the recap names (never
 	// anyone who opted out: recapOf() leaves them unnamed), and who did each live notice (its chip, SHARED TVS-18).
@@ -214,7 +247,8 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		// Always a list: a fixture room may carry none (D-32), and T-02 reads it whole.
 		boxWarnings: r.boxWarnings ?? [],
 		...(recap ? { recap } : {}),
-		// shortcut: the T-05 making card reads D-16's jobs, and `extras` is D-48 (ENC-TVX-005); both empty until then.
+		...(makingShown && { making: makingShown }),
+		// shortcut: `extras` is D-48 (ENC-TVX-005), empty until then.
 		extras: {}
 	};
 }

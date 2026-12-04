@@ -358,7 +358,12 @@ export interface TvLastSong {
 /** T-05 step rows. `job` is the key the TV maps to its own copy; `name` is the server's label for a step it has none for. */
 export interface TvMaking {
 	songId: string;
+	/** The song's own words for T-05's song line ("Livin' on a Prayer - Bon Jovi"); the TV snapshot has no song map. */
+	title: string;
+	artist: string;
 	for: PersonRef;
+	/** A duet turn's other singer: the chip shows both, the hero names both. */
+	partner?: PersonRef;
 	steps: { job: JobType; name: string; state: 'done' | 'working' | 'next' | 'failed' }[];
 	pct: number;
 	/** p50 from `checks.make.line` (D-16), minutes, for "Usually about {n} minutes."; omitted with too few runs. */
