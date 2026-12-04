@@ -26,7 +26,7 @@
 	import { toast } from '$lib/components/enc/toast/toast';
 	import IdeaChips from './IdeaChips.svelte';
 	import { NAME_MAX, nameOf } from './name';
-	import { phoneOwner, readCache } from './cache';
+	import { offlineNow, phoneOwner, readCache } from './cache';
 	import { readList } from './playlist';
 
 	/** `id`: the list to rename; none for a new one. */
@@ -40,7 +40,7 @@
 	// Rename starts from the list's current name: the phone's copy at once (so a failed read still fills it, the #2632
 	// review), then the server's, unless the guest has already typed.
 	const store = typeof localStorage === 'undefined' ? undefined : localStorage;
-	const owner = phoneOwner(party.me, store);
+	const owner = phoneOwner(party.me, store, offlineNow(party.connection));
 	const kept = listId
 		? (readList(store, owner, listId)?.name ?? readCache(store, owner)?.find((p) => p.id === listId)?.name ?? '')
 		: '';

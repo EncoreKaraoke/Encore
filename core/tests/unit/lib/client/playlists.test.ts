@@ -4,6 +4,7 @@ import {
 	CACHE_KEY,
 	OWNER_KEY,
 	forgetPlaylists,
+	offlineNow,
 	ownerOf,
 	phoneOwner,
 	readCache,
@@ -71,11 +72,11 @@ test("G-12 §7: I'm someone else, Sign out phones, Delete me or a removal: anyon
 	expect(s.getItem('enc.playlist.v1.mine')).not.toBeNull();
 	expect(JSON.parse(s.getItem('enc.playlist.pending.v1')!)).toEqual([{ owner: 'p-bo', opId: 'b' }]);
 	// And the phone now remembers it is Bo.
-	expect(phoneOwner(null, s)).toBe('p-bo');
+	expect(phoneOwner(null, s, true)).toBe('p-bo');
 	// No one is (signed out, deleted, removed): everything goes, the remembered owner too; nothing else is touched.
 	forgetPlaylists(s, null);
 	expect([...m.keys()]).toEqual(['enc.other']);
-	expect(phoneOwner(null, s)).toBeNull();
+	expect(phoneOwner(null, s, true)).toBeNull();
 	forgetPlaylists(undefined, null);
 });
 
@@ -87,16 +88,21 @@ test('G-12 §7: the owner is the person when known, else the singer', () => {
 
 test('G-12 §7: before the first snapshot (a cold load offline) the phone is who it last knew; `me` wins once known', () => {
 	const s = memory();
-	expect(phoneOwner(null, s)).toBeNull();
+	expect(phoneOwner(null, s, true)).toBeNull();
 	s.setItem(OWNER_KEY, JSON.stringify({ owner: 'p-sam' }));
-	expect(phoneOwner(null, s)).toBe('p-sam');
-	expect(phoneOwner({ singerId: 's-bo' }, s)).toBe('s-bo');
+	expect(phoneOwner(null, s, true)).toBe('p-sam');
+	expect(phoneOwner({ singerId: 's-bo' }, s, true)).toBe('s-bo');
+	// Online, a snapshot is on the way to say who this is: the last owner is not guessed at (#2645 review).
+	expect(phoneOwner(null, s, false)).toBeNull();
+	expect(phoneOwner({ singerId: 's-bo' }, s, false)).toBe('s-bo');
 	// So Sam's saved lists still read offline, and nobody else's.
 	writeCache(s, 'p-sam', [pl('road')]);
-	expect(readCache(s, phoneOwner(null, s))?.map((p) => p.id)).toEqual(['road']);
+	expect(readCache(s, phoneOwner(null, s, true))?.map((p) => p.id)).toEqual(['road']);
 	s.setItem(OWNER_KEY, '{not json');
-	expect(phoneOwner(null, s)).toBeNull();
-	expect(phoneOwner(null, undefined)).toBeNull();
+	expect(phoneOwner(null, s, true)).toBeNull();
+	expect(phoneOwner(null, undefined, true)).toBeNull();
+	expect(offlineNow('offline')).toBe(true);
+	expect(offlineNow('reconnecting')).toBe(true);
 });
 
 test('G-12 §7: a broken, old-shape or foreign entry reads as none and is removed', () => {

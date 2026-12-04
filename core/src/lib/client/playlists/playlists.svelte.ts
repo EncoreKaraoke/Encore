@@ -3,7 +3,7 @@
 // push channel: the list is read again when the page shows or reconnects.
 import type { ApiError, ApiOk, PlaylistSummary } from '$lib/contract';
 import { party } from '$lib/party/store.svelte';
-import { phoneOwner, readCache, writeCache } from './cache';
+import { offlineNow, phoneOwner, readCache, writeCache } from './cache';
 
 /** What the page draws: the lists (from the server, else the phone), and whether the last read failed. */
 class Playlists {
@@ -17,7 +17,11 @@ class Playlists {
 	 *  read waits for the one in flight. */
 	load(fetcher: typeof fetch = fetch): Promise<void> {
 		// Before the first snapshot (a cold load offline), the owner this phone last knew.
-		const owner = phoneOwner(party.me, typeof localStorage === 'undefined' ? undefined : localStorage);
+		const owner = phoneOwner(
+			party.me,
+			typeof localStorage === 'undefined' ? undefined : localStorage,
+			offlineNow(party.connection)
+		);
 		if (this.#asking && this.#askingFor === owner) return this.#asking;
 		const read = async () => {
 			const storage = typeof localStorage === 'undefined' ? undefined : localStorage;

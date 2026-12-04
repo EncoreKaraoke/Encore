@@ -16,10 +16,17 @@ type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined;
  *  An `enc.playlist…` key with an `owner` like the rest, so forgetPlaylists clears it for anyone else. */
 export const OWNER_KEY = 'enc.playlist.owner.v1';
 
-/** `me`'s owner when the phone knows it, else the one it last knew; null when it never has. */
-export function phoneOwner(me: Parameters<typeof ownerOf>[0], storage: Store): string | null {
+/** Offline, so no snapshot can name `me` yet: the browser says so, or the socket is down (#2645 review). */
+export const offlineNow = (connection: string): boolean =>
+	connection === 'offline' ||
+	connection === 'reconnecting' ||
+	(typeof navigator !== 'undefined' && navigator.onLine === false);
+
+/** `me`'s owner when the phone knows it; while `offline`, the one it last knew; else null. Online, a snapshot is on the
+ *  way and says who this phone is, so the last one is never guessed at (#2645 review). */
+export function phoneOwner(me: Parameters<typeof ownerOf>[0], storage: Store, offline: boolean): string | null {
 	const known = ownerOf(me);
-	if (known) return known;
+	if (known || !offline) return known;
 	try {
 		const v = JSON.parse(storage?.getItem(OWNER_KEY) ?? 'null') as { owner?: unknown } | null;
 		return typeof v?.owner === 'string' ? v.owner : null;

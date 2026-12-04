@@ -3,7 +3,7 @@
 // and a failure rolls back. Offline they wait on the phone, in order, and are sent once after the reconnect.
 import type { ApiError, ApiOk, Playlist, PlaylistItem, PlaylistItemOp } from '$lib/contract';
 import { party } from '$lib/party/store.svelte';
-import { phoneOwner } from './cache';
+import { offlineNow, phoneOwner } from './cache';
 import { applyOp, readList, readPending, writeList, writePending } from './playlist';
 
 export type PlaylistStatus = 'loading' | 'ready' | 'gone' | 'failed';
@@ -13,7 +13,7 @@ export type OpResult = { ok: true; undo?: string } | { ok: 'queued' } | { ok: fa
 
 const storage = () => (typeof localStorage === 'undefined' ? undefined : localStorage);
 // Before the first snapshot (a cold load offline), the owner this phone last knew, so its list and edits still work.
-const owner = () => phoneOwner(party.me, storage());
+const owner = () => phoneOwner(party.me, storage(), offlineNow(party.connection));
 
 export class OnePlaylist {
 	readonly id: string;
