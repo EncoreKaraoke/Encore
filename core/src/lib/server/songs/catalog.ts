@@ -1,0 +1,181 @@
+// D-36: song search (library and online), song detail and Surprise, for one joined caller. See docs/SERVER.md#song-search.
+import type { Cookies } from '@sveltejs/kit';
+import type { EncoreApp } from '../app';
+import {
+	isPlayable,
+	type Media,
+	type SearchLibraryResult,
+	type SearchOnlineResult,
+	type SearchSuggestions,
+	type Song,
+	type SongDetail
+} from '../../contract';
+import { historyOwner } from '../nights/service';
+import type { HistoryOwner } from '../nights/repository';
+import { matchesQuery } from '../media/readiness';
+import { originKey, searchOnline } from '../media/online-search';
+import { songOf } from '../realtime/room-snapshot';
+import { ROOM_LOVES_WINDOW_MS } from '../shelves/shelves';
+
+export const Q_MAX = 100;
+export const LIMIT_MAX = 50;
+/** `part=online` needs this many characters; the client does not send fewer. */
+export const ONLINE_MIN = 3;
+/** Surprise answers only from this many qualifying songs ("library too small"). */
+export const SURPRISE_MIN = 3;
+/** At most this many versions of one title in the online list. */
+const VERSIONS_PER_TITLE = 3;
+/** shortcut: "tonight" for the room's chips is the last 6 hours (the nights' gap); read the night once D-39 marks it. */
+const TONIGHT_MS = 6 * 3_600_000;
+
+export interface Caller {
+	singerId: string;
+	owner: HistoryOwner;
+}
+
+/** The joined caller of the room on now, from the session (and their kept person when the device proves it), or
+ *  null for no session or one from another room. */
+export function callerOf(
+	app: EncoreApp,
+	cookies: Pick<Cookies, 'get' | 'set'>,
+	req: { request: Request; url: URL }
+): Caller | null {
+	const c = historyOwner(app, cookies, req);
+	return c && c.me.roomId === app.activeRoomId ? { singerId: c.me.id, owner: c.owner } : null;
+}
+
+/** The library as guests may add from it: no song being deleted. */
+const library = (app: EncoreApp): Media[] => [...app.mediaById.values()].filter((m) => !app.pendingDeletes.has(m.id));
+
+/** A song as the room sees it now: still to be made is `held` while nothing can make it (D-12). */
+function songIn(app: EncoreApp, m: Media): Song {
+	const s = songOf(m);
+	return s.state === 'prep' && !app.workerHub.canMake() ? { ...s, state: 'held' } : s;
+}
+
+/** `part=library`: today's matching (a case-insensitive substring of title or artist), `ready` first by plays. */
+export function searchLibrary(app: EncoreApp, q: string, limit: number): SearchLibraryResult {
+	const plays = new Map(app.playLog.topSongs(Number.MAX_SAFE_INTEGER).map((p) => [p.mediaId, p.plays]));
+	const hits = library(app)
+		.filter((m) => matchesQuery(m, q))
+		.map((m) => ({ m, song: songIn(app, m) }));
+	// shortcut: the query `duets` matches duet songs, which none is until lyrics carry parts (`songOf`).
+	const rank = (s: Song) => (s.state === 'ready' ? 0 : 1);
+	const playable = hits
+		.filter((h) => h.song.state !== 'cant')
+		.sort(
+			(a, b) =>
+				rank(a.song) - rank(b.song) ||
+				(plays.get(b.m.id) ?? 0) - (plays.get(a.m.id) ?? 0) ||
+				a.m.title.localeCompare(b.m.title)
+		);
+	const cant = hits.filter((h) => h.song.state === 'cant');
+	return {
+		part: 'library',
+		q,
+		ready: playable.slice(0, limit).map((h) => h.song),
+		cant: cant.slice(0, limit).map((h) => h.song),
+		total: hits.length
+	};
+}
+
+/** `part=online`: the room's sources, each hit materialised as a media row. A hit the library part already lists
+ *  (it matches `q` there) is left out, so no song shows twice. Null when no source could be reached. */
+export async function searchOnlineSongs(app: EncoreApp, q: string, limit: number): Promise<SearchOnlineResult | null> {
+	const before = new Set(
+		library(app)
+			.filter((m) => matchesQuery(m, q))
+			.map((m) => m.id)
+	);
+	const { media, reached } = await searchOnline(app, q, null);
+	if (!reached) return null;
+	// Two sources returning one video are one row already; keep it once.
+	const fresh = [...new Map(media.map((m) => [m.id, m])).values()].filter(
+		(m) => !before.has(m.id) && !app.pendingDeletes.has(m.id)
+	);
+	// At most 3 versions of one title, a karaoke one first; titles keep the sources' order of first appearance.
+	// One title whatever the upload calls its version: "Halo (Karaoke Version)" and "Halo [Live]" are both "halo".
+	const titleOf = (m: Media) =>
+		(m.titleCanonical ?? m.title)
+			.toLowerCase()
+			.replace(/[([].*?[)\]]/g, '')
+			.replace(/\b(karaoke|instrumental)( version)?\b/g, '')
+			.replace(/\s+/g, ' ')
+			.trim();
+	const karaoke = (m: Media) => (/karaoke|instrumental/i.test(m.title) ? 0 : 1);
+	const groups = new Map<string, Media[]>();
+	for (const m of fresh) groups.set(titleOf(m), [...(groups.get(titleOf(m)) ?? []), m]);
+	const kept = [...groups.values()].flatMap((g) =>
+		[...g].sort((a, b) => karaoke(a) - karaoke(b)).slice(0, VERSIONS_PER_TITLE)
+	);
+	return { part: 'online', q, online: kept.slice(0, limit).map((m) => songIn(app, m)), clipped: kept.length > limit };
+}
+
+/** Empty `q`: this person's recent queries and the room's shared ones tonight. */
+export function suggestions(app: EncoreApp, caller: Caller): SearchSuggestions {
+	return {
+		part: 'suggest',
+		recent: app.searchLog.recent(caller.owner),
+		tonight: app.searchLog.tonight(app.activeRoomId, app.now() - TONIGHT_MS)
+	};
+}
+
+/** The media ids of everything in the line (queued, held, on stage), and the caller's own among them. */
+function lineOf(app: EncoreApp, singerId: string): { line: Set<string>; mine: Set<string> } {
+	const live = app.state.entries.filter((e) => e.status !== 'done' && e.status !== 'failed');
+	return {
+		line: new Set(live.map((e) => e.mediaId)),
+		mine: new Set(live.filter((e) => e.singerId === singerId).map((e) => e.mediaId))
+	};
+}
+
+/** `GET /api/songs/{mediaId}`: the song whatever its state, the caller's playlists holding it, and for a song that
+ *  can't be made three ready ones to pick instead. Null for no such song. */
+export function songDetail(app: EncoreApp, caller: Caller, mediaId: string): SongDetail | null {
+	const m = app.mediaById.get(mediaId);
+	if (!m || app.pendingDeletes.has(m.id)) return null;
+	const song = songIn(app, m);
+	const lists = app.playlists.listFor(caller.owner);
+	const origin = originKey(m.source, m.sourceRef);
+	const savedIn = [
+		...new Set(
+			app.playlists
+				.itemsOf(lists.map((l) => l.id))
+				.filter((i) => originKey(i.mediaRefSource, i.mediaRef) === origin)
+				.map((i) => i.playlistId)
+		)
+	];
+	if (song.state !== 'cant') return { song, savedIn };
+	const { mine } = lineOf(app, caller.singerId);
+	const pickable = (id: string) => {
+		const o = app.mediaById.get(id);
+		return !!o && id !== m.id && !mine.has(id) && !app.pendingDeletes.has(id) && songIn(app, o).state === 'ready';
+	};
+	const sameCrate = app.crates
+		.list(app.activeRoomId)
+		.map((c) => app.crates.itemsOf([c.id]).map((i) => i.mediaId))
+		.find((ids) => ids.includes(m.id));
+	const fromCrate = (sameCrate ?? []).filter(pickable);
+	const fromShelf = app.nights.roomFavourites(app.activeRoomId, app.now() - ROOM_LOVES_WINDOW_MS).filter(pickable);
+	const [ids, from] = fromCrate.length >= 3 ? [fromCrate, 'crate' as const] : [fromShelf, 'shelf' as const];
+	if (ids.length < 3) return { song, savedIn };
+	return {
+		song,
+		savedIn,
+		alternatives: ids.slice(0, 3).map((id) => songIn(app, app.mediaById.get(id)!)),
+		alternativesFrom: from
+	};
+}
+
+/** `GET /api/room/surprise`: one ready song, uniformly at random, that is not on stage, not in the line, not sung
+ *  tonight and not `not`. Null when fewer than 3 qualify. shortcut: banned songs (D-49) are not excluded yet. */
+export function surprise(app: EncoreApp, caller: Caller, not: string | null, random: () => number): Song | null {
+	const { line } = lineOf(app, caller.singerId);
+	const night = app.nights.currentNight(app.activeRoomId, app.now());
+	const sung = new Set(night ? app.nights.nightSongs(night) : []);
+	const pool = library(app).filter(
+		(m) => isPlayable(m) && !line.has(m.id) && !sung.has(m.id) && m.id !== not && songIn(app, m).state === 'ready'
+	);
+	if (pool.length < SURPRISE_MIN) return null;
+	return songIn(app, pool[Math.floor(random() * pool.length)]!);
+}

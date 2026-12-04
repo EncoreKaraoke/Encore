@@ -120,7 +120,7 @@ export function toQueueOp(op: LineOp, deps: HubDeps, facts: LineCmdFacts): Trans
 		case 'turn.for-room':
 			return { ok: true, op: { op: 'turn.for-room', id: op.turnId, on: op.on } };
 		case 'turn.surprise':
-			return { ok: true, op: { op: 'surprise', id: op.turnId, on: op.on } };
+			return { ok: true, op: { op: 'turn.surprise', id: op.turnId, on: op.on } };
 		// `expiresAt` and `by` are placeholders here: the hub writes its own clock's and the session's.
 		case 'duet.invite':
 			return { ok: true, op: { op: 'duet.invite', id: op.turnId, to: op.to, expiresAt: '' } };

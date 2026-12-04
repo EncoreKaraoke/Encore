@@ -24,7 +24,7 @@ export type QueueOp =
 	| { op: 'turn.for-room'; id: string; on: boolean }
 	// "Surprise song" (#1463): hide MY waiting song from everyone else until it starts, or show it again. OWNER ONLY,
 	// not the host. ABSOLUTE, like `turn.for-room`.
-	| { op: 'surprise'; id: string; on: boolean }
+	| { op: 'turn.surprise'; id: string; on: boolean }
 	// SAME TURN, ANOTHER SONG: "Pick another, keep your spot", also the failed-song pick (D-11). id, singer, addedAt,
 	// rotationSeq and `deferred` stay, so the turn keeps its place. The PREFS do not: `keyShift` is the NEW song's
 	// remembered key (absolute, as in `turn.prefs`) and the guide is the NEW song's or else the room default.
@@ -165,7 +165,7 @@ export function applyOp(entries: QueueEntry[], op: QueueOp): QueueEntry[] {
 			// A WAITING turn only, as the hub rules: once the song starts, who it is for is what the TV already showed.
 			next = entries.map((e) => (e.id === op.id && isWaiting(e) ? { ...e, forRoom: op.on } : e));
 			break;
-		case 'surprise':
+		case 'turn.surprise':
 			// A WAITING turn only: a song that has started is no surprise any more.
 			next = entries.map((e) => (e.id === op.id && isWaiting(e) ? { ...e, surprise: op.on } : e));
 			break;

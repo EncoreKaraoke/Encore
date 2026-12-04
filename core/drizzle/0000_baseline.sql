@@ -397,6 +397,17 @@ CREATE TABLE `rooms` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `rooms_code_idx` ON `rooms` (`code`);--> statement-breakpoint
+CREATE TABLE `search_log` (
+	`id` text PRIMARY KEY NOT NULL,
+	`room_id` text NOT NULL,
+	`singer_id` text,
+	`person_id` text,
+	`q` text NOT NULL,
+	`at` integer NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX `search_log_room_at_idx` ON `search_log` (`room_id`,`at`);--> statement-breakpoint
+CREATE INDEX `search_log_singer_at_idx` ON `search_log` (`singer_id`,`at`);--> statement-breakpoint
 CREATE TABLE `singers` (
 	`id` text PRIMARY KEY NOT NULL,
 	`display_name` text NOT NULL,

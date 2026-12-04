@@ -5,7 +5,7 @@ import { isWaiting, type QueueOp } from '../../contract';
 import type { HubDeps } from './hub';
 import { NOT_YOURS } from './on-deck-ops';
 
-export type SurpriseOp = Extract<QueueOp, { op: 'surprise' }>;
+export type SurpriseOp = Extract<QueueOp, { op: 'turn.surprise' }>;
 
 export function surpriseOpRefusal(op: SurpriseOp, deps: HubDeps): string | null {
 	const target = deps.state.entries.find((e) => e.id === op.id);

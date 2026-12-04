@@ -1,0 +1,276 @@
+// ENC-API-136 (03 D-36): song search (library and online, one endpoint split by `part`), song detail and Surprise,
+// through the real handlers against real repositories. Each refusal D-36 lists has a case here.
+import { test, expect, afterEach } from 'bun:test';
+import { migratedDb } from '$lib/server/db/test-db';
+import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
+import { PeopleRepository } from '$lib/server/people/repository';
+import { RoomRepository } from '$lib/server/rooms/repository';
+import { PlayLog } from '$lib/server/media/play-log';
+import { NightLog } from '$lib/server/nights/repository';
+import { Playlists } from '$lib/server/playlists/repository';
+import { Crates } from '$lib/server/crates/repository';
+import { SearchLog } from '$lib/server/songs/search-log';
+import { playlistItems } from '$lib/server/db/schema';
+import type { MediaResolver, SearchResult as Hit } from '$lib/server/media/resolver';
+import { GET as search } from '$routes/api/songs/search/+server';
+import { GET as detail } from '$routes/api/songs/[mediaId]/+server';
+import { GET as surprise } from '$routes/api/room/surprise/+server';
+import { EMPTY_SONG_PROFILE, type Media, type SearchLibraryResult, type SearchOnlineResult } from '$lib/contract';
+
+const APP_KEY = Symbol.for('encore.app');
+const T0 = 1_700_000_000_000;
+
+const media = (id: string, title: string, artist = 'Band', ready = true): Media => ({
+	id,
+	source: 'youtube',
+	sourceRef: `ref-${id}`,
+	title,
+	artist,
+	durationSec: 200,
+	stemStatus: ready ? 'ready' : 'none',
+	lyricsStatus: 'ready',
+	...(ready ? { instrumentalRef: `derived/stems/${id}-instrumental.flac` } : {}),
+	songProfile: EMPTY_SONG_PROFILE
+});
+
+/** A source that answers `hits`, or throws when `hits` is an Error (no network). */
+const source = (kind: 'youtube' | 'local' | 'spotify', hits: Hit[] | Error = []): MediaResolver =>
+	({ kind, search: async () => (hits instanceof Error ? Promise.reject(hits) : hits) }) as MediaResolver;
+
+function installApp(songs: Media[] = []) {
+	const db = migratedDb();
+	const room = new RoomRepository(db).ensureActive(T0);
+	const entries: { id: string; singerId: string; mediaId: string; status: string }[] = [];
+	const upserted: string[] = [];
+	const app = {
+		db,
+		activeRoomId: room.id,
+		singers: new SingerRepository(db),
+		people: new PeopleRepository(db),
+		nights: new NightLog(db),
+		playLog: new PlayLog(db),
+		playlists: new Playlists(db),
+		crates: new Crates(db),
+		searchLog: new SearchLog(db),
+		mediaById: new Map(songs.map((m) => [m.id, m])),
+		pendingDeletes: new Set<string>(),
+		state: { entries },
+		canMake: true,
+		workerHub: { canMake: () => app.canMake },
+		media: { upsert: (m: Media) => void upserted.push(m.id) },
+		ytmusic: source('youtube') as MediaResolver | undefined,
+		youtube: undefined as MediaResolver | undefined,
+		localLibrary: source('local') as MediaResolver | undefined,
+		spotify: undefined as MediaResolver | undefined,
+		upserted,
+		clock: T0,
+		now: () => app.clock
+	};
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
+	return app;
+}
+type App = ReturnType<typeof installApp>;
+afterEach(() => {
+	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+	delete process.env.ENCORE_FIXTURES;
+});
+
+const jar = (token?: string) => ({ get: (n: string) => (n === SESSION_COOKIE ? token : undefined), set: () => {} });
+const joined = (app: App, name = 'Theo') => {
+	const s = app.singers.create(name, 1, T0, app.activeRoomId);
+	return { id: s.id, cookies: jar(s.sessionToken) };
+};
+type Who = { cookies: ReturnType<typeof jar> };
+function event(who: Who, path: string, params: Record<string, string> = {}, address = '10.1.0.9') {
+	const url = new URL(path, 'http://192.168.1.20:3000');
+	const request = new Request(url, { headers: { host: url.host } });
+	return { request, url, cookies: who.cookies, params, getClientAddress: () => address, route: { id: path } } as never;
+}
+const json = async (r: Response) => (await r.json()) as { ok: boolean; code?: string; data?: any };
+const find = (who: Who, q: string, extra = '') =>
+	search(event(who, `/api/songs/search?q=${encodeURIComponent(q)}${extra}`));
+
+test('D-36: every endpoint needs a joined singer (401 not_joined) and answers private, no-store', async () => {
+	const app = installApp([media('m1', 'Halo')]);
+	const nobody = { cookies: jar() };
+	for (const r of [
+		await find(nobody, 'halo'),
+		await detail(event(nobody, '/api/songs/m1', { mediaId: 'm1' })),
+		await surprise(event(nobody, '/api/room/surprise'))
+	]) {
+		expect(r.status).toBe(401);
+		expect(await json(r)).toMatchObject({ ok: false, code: 'not_joined' });
+	}
+	const ok = await find(joined(app), 'halo');
+	expect(ok.headers.get('cache-control')).toBe('private, no-store');
+});
+
+test('D-36: part=library matches title or artist, ready first by plays, held while nothing can make songs', async () => {
+	const app = installApp([
+		media('m1', 'Halo', 'Beyonce'),
+		media('m2', 'Halo Theme', 'Choir'),
+		media('m3', 'Crazy in Love', 'Beyonce'),
+		media('m4', 'Halo (live)', 'Band', false)
+	]);
+	app.playLog.record('m2', 'e1', T0 - 1000);
+	const me = joined(app);
+	const r = (await json(await find(me, ' HALO '))).data as SearchLibraryResult;
+	expect(r).toMatchObject({ part: 'library', q: 'HALO', total: 3, cant: [] });
+	expect(r.ready.map((s) => [s.id, s.state])).toEqual([
+		['m2', 'ready'],
+		['m1', 'ready'],
+		['m4', 'prep']
+	]);
+	// Equal plays: by title.
+	expect(((await json(await find(me, 'beyonce'))).data as SearchLibraryResult).ready.map((s) => s.id)).toEqual([
+		'm3',
+		'm1'
+	]);
+	expect(((await json(await find(me, 'halo', '&limit=1'))).data as SearchLibraryResult).ready).toHaveLength(1);
+	app.canMake = false;
+	expect(((await json(await find(me, 'live'))).data as SearchLibraryResult).ready[0]?.state).toBe('held');
+});
+
+test('D-36: a malformed search is 400 bad_request', async () => {
+	const app = installApp();
+	const me = joined(app);
+	for (const bad of [
+		await find(me, 'x'.repeat(101)),
+		await find(me, 'halo', '&part=everything'),
+		await find(me, 'halo', '&limit=0'),
+		await find(me, 'halo', '&limit=51'),
+		await find(me, 'ha', '&part=online')
+	])
+		expect(await json(bad)).toMatchObject({ ok: false, code: 'bad_request' });
+});
+
+test('D-36: the door shows my recent queries and the room’s shared ones; a query that found nothing is not kept', async () => {
+	const app = installApp([media('m1', 'Halo'), media('m2', 'Dancing Queen')]);
+	const theo = joined(app, 'Theo');
+	const maya = joined(app, 'Maya');
+	await find(theo, 'Halo');
+	await find(theo, 'nothing like this');
+	app.clock += 1000;
+	await find(theo, 'queen');
+	await find(maya, 'queen');
+	expect((await json(await find(theo, ''))).data).toEqual({
+		part: 'suggest',
+		recent: ['queen', 'halo'],
+		tonight: ['queen']
+	});
+	expect((await json(await find(maya, ''))).data).toEqual({ part: 'suggest', recent: ['queen'], tonight: ['queen'] });
+});
+
+test('D-36: part=online materialises new hits as prep, leaves library matches out, keeps 3 versions per title', async () => {
+	const app = installApp([media('m1', 'Halo')]);
+	const hit = (ref: string, title: string): Hit => ({ source: 'youtube', sourceRef: ref, title, durationSec: 200 });
+	app.ytmusic = source('youtube', [
+		{ ...hit('ref-m1', 'Halo') },
+		hit('v1', 'Halo'),
+		hit('v2', 'Halo'),
+		hit('v3', 'Halo (Karaoke Version)'),
+		hit('v4', 'Halo'),
+		hit('v5', 'Halo Again')
+	]);
+	const r = (await json(await find(joined(app), 'halo', '&part=online'))).data as SearchOnlineResult;
+	// m1 is the library part's already; "Halo" keeps 3 versions, the karaoke one first; "Halo Again" is its own title.
+	expect(r).toMatchObject({ part: 'online', q: 'halo', clipped: false });
+	expect(r.online.map((s) => s.title)).toEqual(['Halo (Karaoke Version)', 'Halo', 'Halo', 'Halo Again']);
+	expect(r.online.every((s) => s.state === 'prep')).toBe(true);
+	expect(r.online.map((s) => s.id)).not.toContain('m1');
+	expect(app.upserted).toHaveLength(5);
+	// Those hits are the library's now, so a second search lists them there, not here; fresh ones show the limit.
+	app.ytmusic = source('youtube', [hit('w1', 'Dancing Queen'), hit('w2', 'Waterloo')]);
+	const one = (await json(await find(joined(app, 'Bo'), 'abba', '&part=online&limit=1'))).data as SearchOnlineResult;
+	expect(one).toMatchObject({ clipped: true });
+	expect(one.online).toHaveLength(1);
+	// Every source unreachable: 503 offline_worker, the library part unaffected.
+	app.ytmusic = source('youtube', new Error('offline'));
+	app.localLibrary = source('local', new Error('offline'));
+	expect(await json(await find(joined(app, 'Ana'), 'halo', '&part=online'))).toMatchObject({ code: 'offline_worker' });
+});
+
+test('D-36: more than 20 searches in 10 s from one singer is 429 with Retry-After: 1', async () => {
+	const app = installApp([media('m1', 'Halo')]);
+	const me = joined(app);
+	for (let i = 0; i < 20; i++) expect((await find(me, 'halo')).status).toBe(200);
+	const over = await find(me, 'halo');
+	expect(over.status).toBe(429);
+	expect(over.headers.get('retry-after')).toBe('1');
+	app.clock += 10_000;
+	expect((await find(me, 'halo')).status).toBe(200);
+});
+
+test('D-36: song detail answers any library song with the caller’s own playlists that hold it; 404 otherwise', async () => {
+	const app = installApp([media('m1', 'Halo', 'Band', false)]);
+	const theo = joined(app, 'Theo');
+	const maya = joined(app, 'Maya');
+	const mine = app.playlists.create({ singerId: theo.id, personId: null }, 'Belters', T0);
+	const hers = app.playlists.create({ singerId: maya.id, personId: null }, 'Hers', T0);
+	for (const [id, playlistId] of [
+		['i1', mine.id],
+		['i2', hers.id]
+	])
+		app.db
+			.insert(playlistItems)
+			.values({
+				id,
+				playlistId,
+				mediaRefSource: 'youtube',
+				mediaRef: 'ref-m1',
+				title: 'Halo',
+				position: 0,
+				addedAt: T0
+			})
+			.run();
+	const d = (await json(await detail(event(theo, '/api/songs/m1', { mediaId: 'm1' })))).data;
+	expect(d).toEqual({ song: expect.objectContaining({ id: 'm1', state: 'prep' }), savedIn: [mine.id] });
+	expect(await json(await detail(event(theo, '/api/songs/ghost', { mediaId: 'ghost' })))).toMatchObject({
+		code: 'not_found'
+	});
+});
+
+test('D-36: Surprise picks a ready song not in the line, not sung tonight and not the last pick; 404 under 3', async () => {
+	const songs = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => media(id, `Song ${id}`));
+	const app = installApp([...songs, media('p', 'Not made', 'Band', false)]);
+	const me = joined(app);
+	app.state.entries.push({ id: 't1', singerId: me.id, mediaId: 'a', status: 'queued' });
+	app.nights.record(
+		{
+			roomId: app.activeRoomId,
+			singerId: 's9',
+			personId: null,
+			mediaId: 'b',
+			entryId: 'e9',
+			startedAt: T0 - 300_000,
+			endedAt: T0 - 60_000,
+			end: 'finished',
+			keyShift: 0,
+			guideLevel: null
+		},
+		{ keyChanges: 0, cheerers: new Map() }
+	);
+	// a is in the line, b was sung tonight, c is the last pick, p is not made: d, e and f qualify.
+	const picks = new Set<string>();
+	for (let i = 0; i < 60; i++)
+		picks.add((await json(await surprise(event(me, '/api/room/surprise?not=c')))).data.song.id);
+	expect([...picks].sort()).toEqual(['d', 'e', 'f']);
+	// e joins the line: two left is "library too small".
+	app.state.entries.push({ id: 't2', singerId: 'someone', mediaId: 'e', status: 'queued' });
+	expect(await json(await surprise(event(me, '/api/room/surprise?not=c')))).toMatchObject({ code: 'not_found' });
+});
+
+test('D-36: Surprise takes a seed only with ENCORE_FIXTURES=1 from loopback, and the same seed picks the same song', async () => {
+	const app = installApp(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => media(id, `Song ${id}`)));
+	const me = joined(app);
+	const seeded = (address: string) => {
+		const url = new URL('http://127.0.0.1:3000/api/room/surprise?seed=42');
+		const request = new Request(url);
+		return surprise({ request, url, cookies: me.cookies, params: {}, getClientAddress: () => address } as never);
+	};
+	expect(await json(await seeded('127.0.0.1'))).toMatchObject({ code: 'bad_request' });
+	process.env.ENCORE_FIXTURES = '1';
+	expect(await json(await seeded('10.1.0.9'))).toMatchObject({ code: 'bad_request' });
+	const first = (await json(await seeded('127.0.0.1'))).data.song.id;
+	expect((await json(await seeded('127.0.0.1'))).data.song.id).toBe(first);
+});

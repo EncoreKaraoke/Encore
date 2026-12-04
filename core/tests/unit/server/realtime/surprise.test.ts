@@ -105,7 +105,7 @@ function harness(entries: QueueEntry[], actorSingerId = 'theo') {
 
 let _op = 0;
 const cmd = (op: QueueOp): ClientCommand => ({ clientOpId: `c${++_op}`, op });
-const surprise = (id: string, on: boolean): QueueOp => ({ op: 'surprise', id, on });
+const surprise = (id: string, on: boolean): QueueOp => ({ op: 'turn.surprise', id, on });
 
 /** Theo's surprise waits behind Maya's open song. */
 function room(actor = 'theo') {
@@ -139,7 +139,7 @@ test('only a waiting song, only a boolean, and only a known entry', () => {
 	expect(validateCommand(cmd(surprise('a', true)), h.deps)).toBe('that song is not waiting');
 	expect(applyOp(h.state.entries as QueueEntry[], surprise('a', true))[0]?.surprise).toBeUndefined();
 	const q = harness([entry('a', 'theo')]);
-	expect(validateCommand(cmd({ op: 'surprise', id: 'a', on: 'yes' as unknown as boolean }), q.deps)).toBe(
+	expect(validateCommand(cmd({ op: 'turn.surprise', id: 'a', on: 'yes' as unknown as boolean }), q.deps)).toBe(
 		'invalid on: yes'
 	);
 	expect(validateCommand(cmd(surprise('ghost', true)), q.deps)).toBe('unknown entry: ghost');

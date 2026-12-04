@@ -177,6 +177,17 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'performances.partner_singer_id': 'text, null, -',
 			'performances.partner_person_id': 'text, null, -'
 		}
+	},
+	{
+		d: 'D-36',
+		columns: {
+			'search_log.id': 'text, not null, -',
+			'search_log.room_id': 'text, not null, -',
+			'search_log.singer_id': 'text, null, -',
+			'search_log.person_id': 'text, null, -',
+			'search_log.q': 'text, not null, -',
+			'search_log.at': 'integer, not null, -'
+		}
 	}
 ];
 

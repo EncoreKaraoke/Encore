@@ -651,6 +651,24 @@ export const crateItems = sqliteTable(
 	(t) => ({ uniq: uniqueIndex('crate_items_song_idx').on(t.crateId, t.mediaId) })
 );
 
+// D-36: settled song searches that matched something, for the door's chips (`recent` by person, `tonight` by room).
+// `q` is trimmed and lower-cased. Rows older than 7 days go on each write.
+export const searchLog = sqliteTable(
+	'search_log',
+	{
+		id: text('id').primaryKey(),
+		roomId: text('room_id').notNull(),
+		singerId: text('singer_id'),
+		personId: text('person_id'),
+		q: text('q').notNull(),
+		at: integer('at').notNull()
+	},
+	(t) => ({
+		byRoomAt: index('search_log_room_at_idx').on(t.roomId, t.at),
+		bySingerAt: index('search_log_singer_at_idx').on(t.singerId, t.at)
+	})
+);
+
 /** The sidecar's `library.playCount` stays the authoritative total and drives LRU retention; this answers WHEN, which a counter cannot and `queue_entries` cannot either, being wiped every flush. Deliberately no `singer_id`. */
 export const plays = sqliteTable(
 	'plays',
