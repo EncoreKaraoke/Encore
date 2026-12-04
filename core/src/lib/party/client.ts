@@ -14,16 +14,18 @@ export interface PartySocket {
 	readyState?: number;
 }
 
-/** ST-003's coalescer as this client uses it: `push` each delta, batches come back through `apply`. */
+/** ST-003's coalescer as this client uses it: `push` each delta, batches come back through `apply`;
+ *  `clear` drops what is still queued, because a resync's snapshot replaces it (01 §4.4). */
 export interface Coalescer {
 	push(d: Delta): void;
+	clear(): void;
 }
 
 export interface PartyClientOptions {
 	role: 'phone' | 'tv';
 	store: PartyStore;
 	connect?: (url: string) => PartySocket;
-	/** Builds a coalescer around `apply`. One is built per snapshot, so a batch queued before it is dropped. */
+	/** Builds the coalescer around `apply`: ST-003's `(apply) => createCoalescer(250, apply)`. */
 	coalesce?: (apply: (batch: Delta[]) => void) => Coalescer;
 	onYouUp?: (turnId: string) => void;
 	onRemovedYou?: (by: PersonRef) => void;
@@ -47,7 +49,7 @@ export const LIVENESS_MS = 10_000;
 export const NOTICE_MS = 5_000;
 
 // shortcut: until ST-003 (#2247) is wired in, batches apply as they arrive; pass `coalesce` to batch them.
-const passThrough = (apply: (batch: Delta[]) => void): Coalescer => ({ push: (d) => apply([d]) });
+const passThrough = (apply: (batch: Delta[]) => void): Coalescer => ({ push: (d) => apply([d]), clear() {} });
 
 const hasDocument = () => typeof document !== 'undefined';
 
@@ -58,8 +60,6 @@ export class PartyClient {
 	#epoch: string | null = null;
 	#rev = 0;
 	#resyncing = false;
-	/** The snapshot generation; a coalescer built for an older one applies nothing. */
-	#gen = 0;
 	#coalescer: Coalescer;
 	/** A snapshot body still in today's shape (until ENC-API-002): tracked for rev, not applied. */
 	#legacy = false;
@@ -83,7 +83,10 @@ export class PartyClient {
 			// After the spread: an explicit `coalesce: undefined` must not undo the default.
 			coalesce: o.coalesce ?? passThrough
 		};
-		this.#coalescer = this.#newCoalescer();
+		this.#coalescer = this.#o.coalesce((batch) => {
+			for (const d of batch) this.#applyOne(d);
+			this.#o.store.rev = this.#rev;
+		});
 	}
 
 	get url(): string {
@@ -124,15 +127,6 @@ export class PartyClient {
 		} catch {
 			return false;
 		}
-	}
-
-	#newCoalescer(): Coalescer {
-		const gen = this.#gen;
-		return this.#o.coalesce((batch) => {
-			if (gen !== this.#gen) return;
-			for (const d of batch) this.#applyOne(d);
-			this.#o.store.rev = this.#rev;
-		});
 	}
 
 	#applyOne(d: Delta): void {
@@ -182,8 +176,8 @@ export class PartyClient {
 		this.#epoch = f.epoch;
 		this.#rev = f.rev;
 		this.#resyncing = false;
-		this.#gen++;
-		this.#coalescer = this.#newCoalescer();
+		// Deltas still queued were sent before this snapshot, which already holds them.
+		this.#coalescer.clear();
 		this.#legacy = 'legacy' in f.room;
 		if (!this.#legacy) {
 			if (this.#o.role === 'phone') this.#o.store.applySnapshot(f.room as RoomSnapshot);
@@ -198,6 +192,7 @@ export class PartyClient {
 		// AR-20: a new epoch or a skipped rev means this state can't be patched forward.
 		if (f.epoch !== this.#epoch || f.from > this.#rev + 1) {
 			this.#resyncing = true;
+			this.#coalescer.clear();
 			this.send({ t: 'resync' });
 			return;
 		}

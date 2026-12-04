@@ -282,24 +282,46 @@ test('turn.you-up and room.removed-you are routed to the screens, and a notice s
 	expect(store.notices).toEqual([]);
 });
 
-test('a batch the coalescer still holds when a snapshot lands is dropped, not applied over it', () => {
-	const held: { apply: (b: Delta[]) => void; queue: Delta[] }[] = [];
-	const { client, last, store } = setup({
-		coalesce: (apply) => {
-			const c = { apply, queue: [] as Delta[] };
-			held.push(c);
-			return { push: (d) => void c.queue.push(d) };
-		}
-	});
+/** A coalescer with ST-003's shape that holds every delta until the test flushes it. */
+function holdingCoalescer() {
+	const queue: Delta[] = [];
+	let apply: (b: Delta[]) => void = () => {};
+	return {
+		coalesce: (a: (b: Delta[]) => void) => {
+			apply = a;
+			return { push: (d: Delta) => void queue.push(d), clear: () => void queue.splice(0) };
+		},
+		flush: () => apply(queue.splice(0))
+	};
+}
+
+test('01 §4.4: on a gap, deltas queued under the old rev are cleared and never land on the new snapshot', () => {
+	const h = holdingCoalescer();
+	const { client, last, store } = setup({ coalesce: h.coalesce });
 	client.open();
 	last().open();
 	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
 	last().frame(delta(2, 2, [{ type: 'tv.status', status: 'none' }]));
-	const stale = held.at(-1)!;
+	last().frame(delta(4, 4, [{ type: 'tv.status', status: 'none' }]));
+	expect(last().sent.at(-1)).toEqual({ t: 'resync' });
 	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 5, room: S });
-	stale.apply(stale.queue);
+	h.flush();
 	expect(store.tv).toBe(S.tv.status);
 	expect(store.rev).toBe(5);
+});
+
+test('a delta queued when a snapshot lands is dropped, and the ones after it still apply', () => {
+	const h = holdingCoalescer();
+	const { client, last, store } = setup({ coalesce: h.coalesce });
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
+	last().frame(delta(2, 2, [{ type: 'tv.status', status: 'none' }]));
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 5, room: S });
+	last().frame(delta(6, 6, [{ type: 'tv.status', status: 'reconnecting' }]));
+	h.flush();
+	expect(store.tv).toBe('reconnecting');
+	expect(store.rev).toBe(6);
 });
 
 test('a snapshot still in the old shape is tracked for rev but not applied (until ENC-API-002)', () => {
@@ -324,9 +346,11 @@ test('AR-18: one PartyClient per page: a second openParty returns the first and 
 		setTimeoutFn: c.set,
 		clearTimeoutFn: c.clear
 	};
+	// The singleton is module state, so a repeated run of this file may already hold one: count from here.
 	const a = openParty(o);
+	const opened = sockets.length;
 	const b = openParty({ ...o, store: new PartyStore() });
 	expect(b).toBe(a);
-	expect(sockets).toHaveLength(1);
+	expect(sockets.length).toBe(opened);
 	a.close();
 });
