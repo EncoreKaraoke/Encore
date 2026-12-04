@@ -46,7 +46,8 @@
 			toFix,
 			started: party.room?.started ?? true,
 			singing: me.kind === 'singing',
-			nowMs
+			nowMs,
+			invite: party.me?.hostInvite ?? null
 		})
 	);
 
