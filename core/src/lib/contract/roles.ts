@@ -39,7 +39,7 @@ export interface HostState {
 	invite?: HostInvite;
 }
 
-/** @knipignore Contract surface for D-40's Stop-host Undo; no caller until that item lands. */
+/** D-40: what Stop being host's Undo sends back (`POST /api/room/host { restore }`). */
 export interface HostRestore {
 	locks: RoomControl[];
 	all: boolean;

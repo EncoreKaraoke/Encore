@@ -1,0 +1,304 @@
+<!-- C-23 Host controls (/room/host): your host status, Hand over host, Stop being host, Lock everything and the nine
+  room-control switches, and a row into the line. Anyone else who reaches it sees who the host is (Ask), or that
+  nobody is (Take host). Renders from the party store; switches are optimistic (C-SET-01), hand over and stop are not,
+  and nothing is sent offline. A Room settings page: the body sits in RoomShell (head, split view, offline fieldset).
+  See docs/FRONTEND.md#c-23-host-controls.
+  shortcut: the split view's area list has no Host row until C-01 (#2050) adds it, so it lights Ready for tonight. -->
+<script lang="ts">
+	import { onMount, untrack } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import RoomShell from '$lib/client/room/RoomShell.svelte';
+	import { t } from '$lib/copy';
+	import { party } from '$lib/party/store.svelte';
+	import type { RoomControl } from '$lib/contract/roles';
+	import { closeOverlay, openDrawer, openSheet } from '$lib/client/shell/history.svelte';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import { Button } from '$lib/components/ui/button';
+	import Tag from '$lib/components/enc/tag/Tag.svelte';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import ResponsiveSheet from '$lib/components/enc/sheet/ResponsiveSheet.svelte';
+	import Clock from '$lib/components/enc/icons/Clock.svelte';
+	import Close from '$lib/components/enc/icons/Close.svelte';
+	import Host from '$lib/components/enc/icons/Host.svelte';
+	import People from '$lib/components/enc/icons/People.svelte';
+	import Queue from '$lib/components/enc/icons/Queue.svelte';
+	import LockPlate from '$lib/client/host/LockPlate.svelte';
+	import PersonPick from '$lib/client/host/PersonPick.svelte';
+	import StatusPlate from '$lib/client/host/StatusPlate.svelte';
+	import { HAND_OVER_SHEET } from '$lib/client/host/invite-answer';
+	import { askHost, lockCount, sinceTime, takeHostView } from '$lib/client/host/take-host';
+	import {
+		LOCK_ORDER,
+		cancelInvite,
+		handOver,
+		putLocks,
+		restoreHost,
+		stopHost,
+		withLock
+	} from '$lib/client/host/host-controls';
+
+	const k = t.host.ctl;
+	const host = $derived(party.room?.host ?? null);
+	const meId = $derived(party.me?.singerId ?? null);
+	const view = $derived(takeHostView(host, meId));
+	const offline = $derived(party.connection !== 'online');
+	const nameOf = (id: string) => party.people.get(id)?.firstName ?? t.state.someone;
+	const me = $derived(nameOf(meId ?? ''));
+	const hostName = $derived(nameOf(host?.by.singerId ?? ''));
+	const invite = $derived(view === 'you' ? (host?.invite ?? null) : null);
+	const offlineReason = $derived(offline ? t.state.offlineLine : undefined);
+	const fail = () => toast.fail(t.state.couldntSave);
+
+	// The switches: each tap sends the whole state built on the last one sent, so quick taps on two rows both count
+	// before the room.patch comes back (C-23 §11).
+	let sent = $state<RoomControl[] | null>(null);
+	let seq = 0;
+	let announce = $state('');
+	async function setLock(c: RoomControl, on: boolean): Promise<void> {
+		if (!host) return;
+		const mine = ++seq;
+		const next = withLock(sent ?? host.locks, c, on);
+		sent = next;
+		try {
+			await putLocks(next, host.all);
+			const label = t.host.control[c].label;
+			announce = on ? k.announceLocked(label) : k.announceUnlocked(label);
+		} finally {
+			if (mine === seq) sent = null;
+		}
+	}
+	async function setAll(on: boolean): Promise<void> {
+		if (!host) return;
+		const was = { locks: host.locks, all: host.all };
+		await putLocks(sent ?? host.locks, on);
+		toast.undo(on ? t.toast.host.allOn(me) : t.toast.host.allOff, {
+			kind: 'local',
+			run: () => void putLocks(was.locks, was.all).catch(fail)
+		});
+	}
+	const locked = (c: RoomControl) => !!host && (host.all || (sent ?? host.locks).includes(c));
+
+	// Hand over host: a shallow entry with no URL of its own (AR-32); Back closes it.
+	const handOpen = $derived(page.state.sheet === HAND_OVER_SHEET);
+	const candidates = $derived(
+		party.here.filter((p) => p.singerId !== meId).flatMap((p) => party.personView(p.singerId) ?? [])
+	);
+	let picking = $state(false);
+	async function pick(id: string): Promise<void> {
+		if (picking || offline) return;
+		picking = true;
+		const sentTo = await handOver(id);
+		picking = false;
+		if (!sentTo) return fail();
+		toast.info(t.toast.host.inviteSent(nameOf(id)));
+		closeOverlay();
+	}
+	async function cancel(): Promise<void> {
+		if (!invite) return;
+		const name = nameOf(invite.to.singerId);
+		if (await cancelInvite(invite.id)) toast.info(t.toast.host.inviteCancelled(name));
+		else fail();
+	}
+
+	// An invite this phone sent, until the room's host changes: then whether the invitee took it (C-23 §7).
+	let waitingFor = $state<string | null>(null);
+	$effect(() => {
+		const h = host;
+		untrack(() => {
+			if (h && h.by.singerId === meId) waitingFor = h.invite?.to.singerId ?? null;
+			else if (waitingFor && h?.by.singerId === waitingFor) {
+				toast.info(t.toast.host.accepted(nameOf(waitingFor)));
+				waitingFor = null;
+			} else waitingFor = null;
+		});
+	});
+
+	// Stop being host: the confirm's yes, then /room in this entry's place, so Back never reopens Host controls as the
+	// host (C-23 §6). Its Undo puts back the same locks within 5 s (D-40).
+	async function stop(): Promise<void> {
+		if (!host) return;
+		const restore = await stopHost(host);
+		if (!restore) throw new Error('stop');
+		toast.undo(t.toast.host.stopped, {
+			kind: 'local',
+			run: () => void restoreHost(restore).then((ok) => ok || fail())
+		});
+		await goto(resolve('/room'), { replaceState: true });
+	}
+
+	async function ask(): Promise<void> {
+		if ((await askHost()) === 'failed') return fail();
+		toast.info(t.toast.host.asked(hostName, me, t.host.take.beingHost));
+	}
+
+	// D-32 `?state=hand-over` (01 §7.1): the parity pair opens the sheet on load.
+	onMount(() => {
+		if (page.url.searchParams.get('state')?.split(',').includes('hand-over')) openSheet('', HAND_OVER_SHEET);
+	});
+</script>
+
+<RoomShell title={k.title} back="/room" control={null} screen="C-23">
+	{#snippet tag()}{#if view === 'you'}<Tag variant="host" label={t.host.badge} />{/if}{/snippet}
+	{#if view === 'you' && host}
+		<section class="col" data-region="host-status">
+			<StatusPlate
+				tone="ok"
+				icon={Host}
+				lead={k.youAre(sinceTime(host.since)).lead}
+				text={k.youAre(sinceTime(host.since)).text +
+					(lockCount(host) ? k.nLocked(lockCount(host), LOCK_ORDER.length) : k.nothingLocked)}
+			/>
+			{#if invite}
+				<StatusPlate
+					tone="warn"
+					icon={Clock}
+					lead={k.pending(nameOf(invite.to.singerId)).lead}
+					text={k.pending(nameOf(invite.to.singerId)).text}
+					data-region="host-pending"
+				>
+					{#snippet action()}
+						<Button variant="quiet" size="tap" disabled={offline} onclick={cancel} data-cancel-invite>
+							{t.state.cancel}
+						</Button>
+					{/snippet}
+				</StatusPlate>
+			{/if}
+		</section>
+
+		<section data-region="host-actions">
+			<SettingsGroup title={k.groupHost}>
+				<SettingsRow
+					label={k.handLabel}
+					helper={k.handHint}
+					icon={People}
+					control={{
+						kind: 'navigate',
+						href: resolve('/room/host'),
+						onnavigate: (e) => {
+							e.preventDefault();
+							openSheet('', HAND_OVER_SHEET);
+						}
+					}}
+					disabledReason={invite ? k.handWaiting : offlineReason}
+				/>
+				<SettingsRow
+					label={k.stopLabel}
+					helper={k.stopHint}
+					icon={Close}
+					control={{
+						kind: 'destructive',
+						confirm: {
+							title: t.confirm.stopHost.title,
+							body: t.confirm.stopHost.body,
+							confirmLabel: t.confirm.stopHost.yes,
+							icon: Close,
+							danger: true,
+							offline,
+							onconfirm: stop
+						}
+					}}
+					disabledReason={offlineReason}
+				/>
+			</SettingsGroup>
+		</section>
+
+		<section data-region="host-locks">
+			<SettingsGroup title={k.groupLocks} footnote={k.locksNote(me)}>
+				<SettingsRow
+					label={k.allLabel}
+					helper={k.allHint}
+					control={{ kind: 'toggle', checked: host.all, onchange: setAll }}
+					disabledReason={offlineReason}
+				/>
+				{#each LOCK_ORDER as c (c)}
+					<SettingsRow
+						label={t.host.control[c].label}
+						helper={host.all ? k.byAll : t.host.control[c].hint}
+						control={{ kind: 'toggle', checked: locked(c), onchange: (v) => setLock(c, v) }}
+						disabledReason={offlineReason ?? (host.all ? k.byAll : undefined)}
+					/>
+				{/each}
+			</SettingsGroup>
+			<p class="vh" role="status">{announce}</p>
+		</section>
+
+		<section data-region="host-line">
+			<SettingsGroup title={k.groupLine}>
+				<SettingsRow
+					label={k.lineLabel}
+					helper={k.lineHint}
+					icon={Queue}
+					control={{
+						kind: 'navigate',
+						href: '/line',
+						value: k.waiting(party.lineOrder.length),
+						onnavigate: (e) => {
+							e.preventDefault();
+							openDrawer('line');
+						}
+					}}
+				/>
+			</SettingsGroup>
+		</section>
+	{:else if view === 'other'}
+		<section class="col" data-region="host-status">
+			<LockPlate lock={null} title={t.host.take.otherTitle(hostName)} body={k.otherBody(hostName)} />
+			<Button variant="primary" size="action" block disabled={offline} onclick={ask} data-ask>
+				<People aria-hidden="true" />{t.host.ask(hostName)}
+			</Button>
+		</section>
+	{:else}
+		<section class="col" data-region="host-status">
+			<StatusPlate tone="hint" icon={Host} lead={k.nobody.lead} text={k.nobody.text} />
+			<Button
+				variant="primary"
+				size="action"
+				block
+				disabled={offline}
+				disabledReason={offlineReason}
+				onclick={() => openSheet('', 'take-host')}
+				data-take
+			>
+				<Host aria-hidden="true" />{t.host.take.yes}
+			</Button>
+		</section>
+	{/if}
+</RoomShell>
+
+{#if view === 'you'}
+	<ResponsiveSheet
+		open={handOpen}
+		title={t.host.hand.title}
+		subtitle={t.host.hand.sub}
+		size="tall"
+		onclose={closeOverlay}
+		data-region="hand-over"
+	>
+		<p class="note">{t.host.hand.body}</p>
+		<ul class="picks" role="list">
+			{#each candidates as p (p.id)}
+				<li><PersonPick person={p} here={p.here} disabled={picking || offline} onpick={pick} /></li>
+			{/each}
+		</ul>
+	</ResponsiveSheet>
+{/if}
+
+<style>
+	.col {
+		display: grid;
+		gap: var(--enc-space-sm);
+	}
+	.note {
+		margin: 0 0 var(--enc-space-sm);
+	}
+	.picks {
+		display: grid;
+		gap: var(--enc-space-xs);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+</style>

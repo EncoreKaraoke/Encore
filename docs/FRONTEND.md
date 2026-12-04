@@ -2765,6 +2765,31 @@ the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
 - shortcut: no screen mounts it until C-01 (`/room`) and C-23 (`/room/host`) land, so the gallery section is where it
   runs, and its route tests (C-22-AT-03, AT-04) come with them.
 
+### C-23 Host controls
+
+`src/routes/(client)/room/host/+page.svelte` (ENC-HOST-423), a Room settings page in `RoomShell` (Back to `/room`,
+the split view on wide, the HOST badge in its `tag` slot); the switch order and writes are
+`client/host/host-controls.ts`, beside C17's `StatusPlate` (ok, warn, hint) and `PersonPick`.
+
+- **Three views from `room.host`:** you (the status plate, Hand over host, Stop being host, Lock everything, the nine
+  switches in C-23 §3's order, and The line), someone else (`{host} is the host` and Ask), and nobody (the hint plate
+  and Take host, which opens C-22 over the page and closes back to it).
+- **The switches** are C13 toggle rows, so each shows Saving…, then Saved, and rolls back on a refusal. Each tap
+  sends the whole `{ locks, all }`, built on the last one sent, so quick taps on two rows both count. A polite live
+  region says "Locked {label}" or "Unlocked {label}". Lock everything is the `all` flag: it keeps the single locks
+  underneath, disables the nine rows with "Locked by Lock everything", and its toast's Undo puts back what was there.
+- **Hand over host** is a sheet on a shallow entry with no URL (AR-32): pick someone here, the invite goes, and the
+  page shows the pending plate with Cancel, also after a reload (`HostState.invite`). When the invitee accepts, the
+  page turns to their view and toasts it. A decline or expiry reaches the host's phone on any page as `event
+  host.invite-answer` (`client/host/invite-answer.ts`, wired in the shell); Ask someone else reopens the sheet here.
+- **Stop being host** confirms first; yes toasts with Undo, which posts the kept state back inside 5 s (D-40), and
+  `/room` takes the page's entry, so Back never reopens Host controls as the host.
+- **Offline**, every row and switch is disabled with the reconnecting line, and nothing is queued.
+- Dev fixtures: `?state=handover-pending` (an invite to Priya) and `?state=hand-over` (the sheet open on load); with
+  `host=me`, a state's locks and invite stay with this phone.
+- shortcut: the split view's area list has no Host row until C-01 (#2050) adds it, so on wide it lights Ready for
+  tonight instead of Host.
+
 ### C-25 Become host?
 
 `src/lib/client/host/BecomeHostSheet.svelte` (ENC-HOST-425); `PartyBecomeHost.svelte` in the `(client)` layout opens it,

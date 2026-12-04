@@ -55,6 +55,10 @@ export const STATES = {
 	'lock-all': 'lock-all',
 	'locked-all': 'lock-all',
 	lockall: 'lock-all',
+	/** C-23: the host has a hand-over to Priya waiting (`HostState.invite`); with `host=me`, the host is this phone. */
+	'handover-pending': 'handover-pending',
+	/** C-23: `/room/host` with Hand over host open; the page opens it on load, so the room is unchanged. */
+	'hand-over': 'hand-over',
 	/** S-02: the page's `load` fails with a 500 (01 §7.1), so the error page renders in its place. */
 	error: 'error',
 	/** S-04: every page's HTTP-loaded data stays on the way (01 §7.1), so its skeleton and, after 5 s, the slow line show. */

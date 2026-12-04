@@ -138,7 +138,15 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 	if (o.people) setPeople(s, Number(o.people));
 	if (o.names) setNames(s, NAME_SETS[o.names]);
 	if (o.line) setLine(s, Number(o.line));
-	if (o.host) setHost(s, o.host === 'none' ? null : o.host === 'me' ? (s.me?.singerId ?? null) : 'alex', nowMs);
+	// A state's locks and invite stay with whoever `host=` names (C-23: `?state=lock-all&host=me`).
+	const kept = s.room.host && { locks: s.room.host.locks, all: s.room.host.all, invite: s.room.host.invite };
+	if (o.host)
+		setHost(
+			s,
+			o.host === 'none' ? null : o.host === 'me' ? (s.me?.singerId ?? null) : 'alex',
+			nowMs,
+			kept ?? undefined
+		);
 	if (o.maker) holdMaker(s);
 	// The server's own form for a box warning: the check's id under its key (checks/build.ts `boxWarnings`).
 	if (o.storage) addWarning(s, { id: 'space', key: 'storage' });
@@ -164,6 +172,15 @@ function applyState(s: FixtureSnapshot, name: (typeof STATES)[keyof typeof STATE
 		s.turns = [];
 	}
 	if (name === 'lock-all') setHost(s, 'alex', nowMs, { locks: [...ROOM_CONTROLS], all: true });
+	if (name === 'handover-pending') {
+		const h = s.room.host;
+		const invite = {
+			id: 'fx-invite',
+			to: { singerId: 'priya' },
+			expiresAt: new Date(nowMs + 2 * 60_000).toISOString()
+		};
+		setHost(s, h?.by.singerId ?? 'alex', nowMs, { locks: h?.locks ?? [], all: h?.all ?? false, invite });
+	}
 }
 
 /** T-01's code after a rotation (D-19), in the room code's form. */
@@ -291,7 +308,7 @@ function setHost(
 	s: FixtureSnapshot,
 	singerId: string | null,
 	nowMs: number,
-	locks?: Pick<HostState, 'locks' | 'all'>
+	locks?: Pick<HostState, 'locks' | 'all' | 'invite'>
 ): void {
 	s.room.host = singerId
 		? { by: { singerId }, since: '2026-12-05T22:35:00.000Z', locks: [], all: false, ...locks }

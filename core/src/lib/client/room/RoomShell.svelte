@@ -27,9 +27,11 @@
 		control: RoomControl | null;
 		/** The screen ID for data-screen (DS-13), e.g. 'C-04'. */
 		screen: string;
+		/** Drawn after the h1 in the title row, e.g. C-23's HOST badge. */
+		tag?: Snippet;
 		children: Snippet;
 	}
-	let { title, titleSplit, back, control, screen, children }: Props = $props();
+	let { title, titleSplit, back, control, screen, tag, children }: Props = $props();
 
 	const online = $derived(party.connection === 'online');
 	const hostId = $derived(party.room?.host?.by.singerId ?? null);
@@ -62,6 +64,7 @@
 				<h1 tabindex="-1" bind:this={heading} class:two={!!titleSplit}>
 					<span class="t-one">{title}</span>{#if titleSplit}<span class="t-split">{titleSplit}</span>{/if}
 				</h1>
+				{#if tag}<span class="tag">{@render tag()}</span>{/if}
 			</div>
 			<div class="body" data-region="room-body">
 				{#if locked && control}
@@ -110,6 +113,9 @@
 	}
 	h1:focus-visible {
 		outline: none;
+	}
+	.tag {
+		margin-inline-start: auto;
 	}
 	.t-split {
 		display: none;

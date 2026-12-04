@@ -17,6 +17,11 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import type { RoomNotice } from '$lib/contract/socket';
 import type { PersonRef } from '$lib/contract/roles';
+import { page } from '$app/state';
+import { openSheet } from './history.svelte';
+import { HAND_OVER_SHEET, inviteAnswerToast } from '$lib/client/host/invite-answer';
+
+const HOST_CONTROLS = '/room/host';
 
 /** The coalescer's window (01 §4.4). */
 const COALESCE_MS = 250;
@@ -32,7 +37,10 @@ export function connectParty(holdOffline = false): PartyClient {
 		coalesce: (apply) => createCoalescer(COALESCE_MS, apply),
 		onYouUp: buzzYouUp,
 		onRemovedYou: removedYou,
-		onFrame: (f) => void queue?.onFrame(f),
+		onFrame: (f) => {
+			if (inviteAnswerToast(f, nameOf, askSomeoneElse)) return;
+			void queue?.onFrame(f);
+		},
 		onSnapshot: () => party.connection === 'online' && queue?.replay(),
 		// A short drop gets the missed deltas, not a snapshot (AR-20), so what waited offline goes on the open too.
 		onOpen: () => party.connection === 'online' && queue?.resume(),
@@ -73,6 +81,14 @@ function ownerToast(n: RoomNotice, mine: ReadonlyMap<string, string>): void {
 	const by = party.people.get(n.by.singerId)?.firstName ?? t.state.someone;
 	const title = party.songs.get(mine.get(n.turnId!) ?? '')?.title ?? '';
 	toast.info(kind === 'removedYours' ? t.notice.phone.removedYours(by, title) : t.notice.phone.skippedYours(by));
+}
+
+const nameOf = (id: string) => party.people.get(id)?.firstName ?? t.state.someone;
+
+/** C-23 §6: the declined toast's Ask someone else opens Hand over host on Host controls, as a shallow entry. */
+async function askSomeoneElse(): Promise<void> {
+	if (page.url.pathname !== HOST_CONTROLS) await goto(resolve(HOST_CONTROLS));
+	openSheet('', HAND_OVER_SHEET);
 }
 
 /** D-24, S-08: someone took you out of the room, from wherever you are, `/turn` included. Who, the room's code and
