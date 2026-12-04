@@ -106,6 +106,30 @@ export class Playlists {
 		return playlist;
 	}
 
+	/** The list's items in order, after `write` changes them: positions are renumbered 0…n-1 and the list is touched.
+	 *  False from `write` (nothing changed) leaves the list as it was. */
+	editItems(
+		id: string,
+		now: number,
+		write: (items: PlaylistItemRow[]) => PlaylistItemRow[] | false
+	): PlaylistItemRow[] {
+		return this.#db.transaction((tx) => {
+			const items = tx
+				.select()
+				.from(playlistItems)
+				.where(eq(playlistItems.playlistId, id))
+				.orderBy(asc(playlistItems.position))
+				.all();
+			const next = write(items);
+			if (!next) return items;
+			tx.delete(playlistItems).where(eq(playlistItems.playlistId, id)).run();
+			const placed = next.map((it, position) => ({ ...it, position }));
+			if (placed.length) tx.insert(playlistItems).values(placed).run();
+			tx.update(playlists).set({ updatedAt: now }).where(eq(playlists.id, id)).run();
+			return placed;
+		});
+	}
+
 	/** The latest add of each song to anyone's playlist, keyed `source \0 ref`: an add counts as use for eviction. */
 	lastAddedByOrigin(): Map<string, number> {
 		const rows = this.#db

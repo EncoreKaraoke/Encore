@@ -1619,7 +1619,7 @@ so the room gets `room.patch { checks, boxWarnings }`; a rebuild that only moves
 
 03 D-08 (ENC-API-040). Playlists replaced `saved_songs` in place: that table and every `/api/me/songs*` route are
 gone, and no "Saved songs" playlist is made, so a playlist exists only once someone makes one.
-`src/lib/server/playlists/` owns it; adding, removing and moving items, and Add all, are ENC-API-041's.
+`src/lib/server/playlists/` owns it; the item ops and Add all are ENC-API-041's (below).
 
 - **Two tables.** `playlists` (an owner: `singer` for a guest, `person` once kept; a name; created and updated
   times) and `playlist_items` (the song's origin, `media_ref_source` and `media_ref`, a title and artist snapshot,
@@ -1636,6 +1636,21 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
 - **Delete and restore.** `DELETE` answers `{ undo }`, a [signed token](#signed-tokens) that puts the playlist and
   its items back within 10 s. An expired, used, forged or someone else's token is `410 undo_expired`, and a refused
   try does not spend the owner's token. The deleted rows wait in this process only, so a restart ends the window.
+- **Items (`items.ts`).** `PUT …/{id}/items` takes one `PlaylistItemOp`: `add { songId }` (at the end; the same song
+  twice is `409 duplicate`), `remove { itemId }`, `move { itemId, toIndex }` (clamped), or `undo { undo }`. Each answers
+  `{ items, undo }`; `undo` is a signed token that applies the inverse against the list as it is now (a removed item
+  back at its old index, clamped; a moved one back where it was) and answers no new token. It lasts 10 min and works
+  once; else `410 undo_expired`. Every call carries `Idempotency-Key: <opId>`, without it `400`: the reply is kept per
+  playlist and key for 10 min and replayed, so a queued edit sent again applies once. Kept in this process only.
+- **Add all (`add-all.ts`, G-16).** `POST …/{id}/add-all/preview` sorts every item into the five counts: `ready`,
+  `needPrep`, `cantMake` (a song gone from the library, or one no source can fetch), `already` (a waiting turn of yours)
+  and `dontFit`. A song already being made always fits; one that needs a new process takes a slot of the singer's
+  `max_processes_per_singer`, and what is left over is `dontFit`. `POST …/{id}/add-all { confirm: true }` counts again
+  and adds what fits, in list order, each through the line's own gate (`handleQueueCommand`), so the line's deltas go
+  out and fair order decides when each plays; a song the line refuses then counts as `dontFit`, and `added` lists the
+  new turns. Both are the owner's only: anyone else's playlist is `404 not_found` (DL-OWN-07). shortcut: the line has
+  no per-singer limit for ready songs yet (D-43 `songsPerGuest`), and "failed tonight" counts as `cantMake` once
+  ENC-API-035 marks it.
 - **Limits.** Writes share 03's cap, 10 a minute per singer with one back every 6 s; past it, `429 rate_limited`
   with `Retry-After`. A failure inside is `500 internal` with no detail; the log names only the error's kind.
 - **An add counts as use.** The derived-eviction pass takes a song's recency as the later of its last play (else
