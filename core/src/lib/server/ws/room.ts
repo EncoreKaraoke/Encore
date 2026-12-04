@@ -261,6 +261,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// compared), so it must not wait out the window or share a frame with the next command. Flushed after the
 			// burst it belongs to, not inside it: a failed song's `playback:state` (held, paused) and `nowplaying:changed`
 			// are one burst, and split apart the TV starts the next song under the notice (wont-play.spec.ts).
+			// The grouping holds only while each burst publishes with no await in it: an await lets this microtask run.
 			if (e?.type === 'playback:state') {
 				const frames = ws.data.frames;
 				queueMicrotask(() => frames.flush());
