@@ -406,9 +406,9 @@ test('the Screens page arrives with its list: no layout shift on 8 cold loads', 
 });
 
 // #1249 under D-02: naming the room's TV is the `screens` room control. With no room host, any tap names it, a guest
-// script's included. Once the room's host locks `screens`, a script's claim only stands in, so the host can remove it
-// and the room's TV plays again, and a guest is refused 403 locked.
-test("a script's claim names the room's TV until the host locks screens; then it is a stand-in the host removes", async ({
+// script's included. Once the room's host locks `screens`, a script's claim takes nothing (DL-BLD-65): it stays a copy,
+// the room's TV keeps playing, the host can remove the copy, and a guest is refused 403 locked.
+test("a script's claim names the room's TV until the host locks screens; then it stays a copy the host removes", async ({
 	browser,
 	world
 }) => {
@@ -430,22 +430,24 @@ test("a script's claim names the room's TV until the host locks screens; then it
 	await expect.poll(async () => (await tvRow(host))?.id).toBe(roomTv);
 	first.ws.close();
 
-	// The room's host locks screens: a script's claim only stands in now.
+	// The room's host locks screens: a script's claim takes nothing now.
 	expect((await host.request.post('/api/room/host')).status()).toBe(200);
 	const lock = await host.request.put('/api/room/host/locks', { data: { locks: ['screens'], all: false } });
 	expect(lock.status()).toBe(200);
+	const seen = new Set((await rows(host)).map((r) => r.id));
 	const script = rawTv(world, true);
 	expect(await script.outcome).toBe('open');
+	await expect.poll(async () => (await rows(host)).filter((r) => !seen.has(r.id)).length).toBe(1);
+	const grabbed = (await rows(host)).find((r) => !seen.has(r.id))!;
 	script.ws.send(JSON.stringify({ type: 'tv:claim' }));
-	await expect.poll(async () => (await tvRow(host))?.id).not.toBe(roomTv);
-	// A claim past the lock is a stand-in, which the host removes below.
-	const grabbed = (await tvRow(host))!;
-	await expect(tv.locator('.copy-chip')).toBeAttached();
+	await host.waitForTimeout(1_000);
+	expect((await tvRow(host))?.id, 'a locked claim moves no seat').toBe(roomTv);
+	await expect(tv.locator('.copy-chip')).toHaveCount(0);
 	const locked = await screenAct(guest, 'remove', grabbed.id);
 	expect(locked.status()).toBe(403);
 	expect(await locked.json()).toMatchObject({ ok: false, code: 'locked' });
 	// The host removes it from the Screens page: the script is told it was removed (its socket stays open, D-47), and
-	// the room's TV plays again.
+	// the room's TV plays on.
 	await host.goto('/settings/screens');
 	const scriptTold = new Promise<string | undefined>((r) =>
 		script.ws.on('message', (raw) => {

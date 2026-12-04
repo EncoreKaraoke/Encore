@@ -366,11 +366,13 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 					}
 					break;
 				case 'tv:claim':
-					// Naming the room's TV asks `screens` and `skip` (D-02, `tapNamesTv`): with either locked by the room's
-					// host the tap makes a stand-in.
+					// A tap takes the seat only with `screens` and `skip` open and anyone allowed to skip (DL-BLD-65,
+					// `tapNamesTv`); otherwise it moves nothing and the tab stays a copy that can end nothing.
 					if (ws.data.tvKey !== undefined) {
-						const names = tapNamesTv(hostNow(app, ws.data.roomId!), app.now());
-						announceSeat(tvSeats.claim(ws.data.roomId!, ws.data.tvKey, names));
+						const roomId = ws.data.roomId!;
+						const whoCanSkip = app.settings?.getRoom(roomId).whoCanSkip ?? 'everyone';
+						const names = tapNamesTv(hostNow(app, roomId), app.now(), whoCanSkip);
+						if (names) announceSeat(tvSeats.claim(roomId, ws.data.tvKey, true));
 					}
 					// The new seat is the TV now: a hold left waiting for one starts here, as on the seat's hello.
 					if (seated(ws)) onTvHello(deps);
