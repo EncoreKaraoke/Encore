@@ -317,13 +317,17 @@ test('a queued song reaches both phones in one rotation, and skip advances it', 
 			})
 			.toBeGreaterThan(0);
 
-		const mayaQ = await rotationOf(maya);
-		const adaQ = await rotationOf(ada);
-		expect(mayaQ.length, `the rotation left the first phone: maya=${JSON.stringify(mayaQ)}`).toBeGreaterThan(0);
-		expect(
-			adaQ,
-			`the two phones disagree about the rotation: maya=${JSON.stringify(mayaQ)} ada=${JSON.stringify(adaQ)}`
-		).toEqual(mayaQ);
+		// Both phones read in the SAME pass, until they agree on a non-empty rotation: two reads in a row raced the
+		// song moving from processing to playing between them, which reads as a disagreement with both phones right.
+		await expect
+			.poll(
+				async () => {
+					const [m, a] = [await rotationOf(maya), await rotationOf(ada)];
+					return m.length > 0 && JSON.stringify(m) === JSON.stringify(a) ? 'agree' : { maya: m, ada: a };
+				},
+				{ timeout: 30_000, message: 'the two phones never agreed on a non-empty rotation' }
+			)
+			.toBe('agree');
 
 		// THE TV REACTS, driven from the phone. BY ACCESSIBLE NAME, and specifically by `Pause`: the disc's label IS
 		// its state, so waiting for it waits for the room to have STARTED — an idle room auto-starts a song the
@@ -347,9 +351,22 @@ test('a queued song reaches both phones in one rotation, and skip advances it', 
 		await transportTap(maya, 'skip');
 		// One song queued means a skip empties the rotation, so a different song OR an empty stage is correct; the
 		// SAME song still showing means skip did nothing. BOUNDED TIGHTLY on purpose — see SKIP_REACTION_MS.
+		// One DOM read per poll: a count, then a textContent, raced the lower-third leaving, and the textContent then
+		// waited for an element that was gone, past the bound, with the TV already right.
+		const stage = () =>
+			tv.evaluate(
+				([third, song]) => ({
+					third: !!document.querySelector(third),
+					song: document.querySelector(song)?.textContent?.trim() ?? ''
+				}),
+				[SEL.lowerThird, SEL.nowSong] as const
+			);
 		await expect
 			.poll(
-				async () => (await tv.locator(SEL.lowerThird).count()) === 0 || (await text(tv, SEL.nowSong)) !== shownFirst,
+				async () => {
+					const now = await stage();
+					return !now.third || now.song !== shownFirst;
+				},
 				{
 					timeout: SKIP_REACTION_MS,
 					message: `skip did not advance the rotation: the TV still shows "${shownFirst}" on a lower-third`
