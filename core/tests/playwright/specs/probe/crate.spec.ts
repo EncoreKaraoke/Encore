@@ -106,7 +106,12 @@ test.describe('previewed', () => {
 			true
 		);
 		expect((await alex.request.patch(`/api/room/crates/${id}`, { data: { hidden: true } })).ok()).toBe(true);
-		expect((await page.request.get(`/crates/${id}`)).status()).toBe(404);
+		const res = await page.request.get(`/crates/${id}`);
+		expect(res.status()).toBe(404);
+		// Nothing of it in the 404's own body either (its HTML and data): not the name, not a song.
+		const html = await res.text();
+		expect(html).not.toContain('Belters');
+		expect(html).not.toContain('sweet-caroline');
 		await page.goto(`/crates/${id}`);
 		await expect(page.getByRole('heading', { name: "That doesn't exist" })).toBeVisible();
 		await expect(page.getByText('Belters')).toHaveCount(0);
