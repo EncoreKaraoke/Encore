@@ -2597,6 +2597,20 @@ stays open under any lock). `hub.ts` holds the rules, unit-tested.
     no-"server" rule for guest copy.
   - Crates has no count yet.
 
+### C-02 Turns
+
+`src/routes/(client)/room/turns/+page.svelte` (ENC-ROOM-402), in `RoomShell` with `control="settings"`: three C13
+segmented rows that save on change through `PUT /api/room/settings { patch }`, one field each.
+
+- **Who can skip a song** (`whoCanSkip`: Anyone / Only the singer; the helper follows the value), **Songs per
+  guest** (`songsPerGuest`: 3 / 5 / No limit) and **Skip a quiet phone after** (`presenceGraceMinutes`: 2 / 5 /
+  10 min). A room still on another value (today's 90) shows it as a fourth option (`client/room/turns.ts`).
+- Each change shows Saving…, then ✓ Saved in the helper's place for 2 s, and rolls back with Couldn't save on a
+  refusal. Another phone's change moves the pressed option in place (`room.patch { settings }`).
+- **Locked** (`capabilities.settings`, which Lock everything includes): the shell's C-24 plate on top and every option
+  disabled but readable; the server refuses a forced write `403 locked`. The plate lifts in place when the host
+  unlocks. **Offline:** the shell's fieldset disables every option and nothing is sent.
+
 ### The line (G-20)
 
 The drawer's line part is `PartyLine` (`src/lib/client/drawer/`). It draws C6 `LineRow`s inside `TheLine`, which

@@ -119,7 +119,7 @@
 	const sub = $derived(disabled ? disabledReason : lock ? lockLine : helper);
 </script>
 
-{#snippet text(inButton = false)}
+{#snippet text(inButton = false, savingInHelper = false)}
 	<span class="tx">
 		<b id="{id}-l">
 			{#if leading}{@render leading()}{/if}{label}
@@ -139,6 +139,9 @@
 			>
 		{:else if status === 'saved'}
 			<small class="saved" role="status"><Check aria-hidden="true" />{t.state.saved}</small>
+		{:else if status === 'saving' && savingInHelper}
+			<!-- A stacked row (segmented) has no end slot beside its control, so Saving… takes the helper's place. -->
+			<small class="saving" role="status"><span class="spin" aria-hidden="true"></span>{t.state.saving}</small>
 		{:else if sub}
 			<small id="{id}-h">{sub}</small>
 		{/if}
@@ -226,7 +229,7 @@
 	{@const c = control}
 	{@const v = shown(c.value)}
 	<div class="setr stack" class:err={status === 'error'} aria-busy={status === 'saving' || undefined}>
-		{@render lead()}{@render text()}
+		{@render lead()}{@render text(false, true)}
 		<span class="end">
 			<ToggleGroup.Root
 				type="single"
