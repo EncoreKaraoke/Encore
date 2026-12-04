@@ -2479,21 +2479,30 @@ holds the shape and its normalizers; `src/lib/server/jobs/model-settings.ts` dec
   profile's value and how many override it. **`PUT`** takes a partial patch. A field that cannot be saved as sent is
   `400` with `detail.field`, and nothing is saved: the profile refuses rather than quietly keeping the old value, so
   the admin is never told "saved" for a typo.
-- **Only reported stems models are pickable.** A changed stems pick (the pair or the upgrade pair) must be one a
-  connected worker reported, by the capability dispatch routes it by (`stems:<engine>`, or `stems:model:<token>` for a
-  model a worker announced). Otherwise it is `422 model_missing` with `detail.field`. An unchanged pick is never
-  checked, so a worker leaving does not lock the rest of the form.
+- **The catalogue** (D-15 B4). After its hello every worker sends `worker:catalogue` with `stems`, `aligners` and
+  `asr`: `ModelInfo { id, label, downloaded, memGb?, gpuOnly?, rank }` per model it can run, `rank` higher better
+  within a list (`worker/encore_worker/adapters/catalogue.py`). Core keeps each list's well-shaped entries
+  (`workerCatalogue`) on the live session, shows it as `Worker.catalogue` and `WorkerSettings.catalogue` while the
+  worker is connected, and keeps the aligner and speech-to-text ids in `last_hello` for an offline check. A worker
+  set by hand (`ENCORE_ALIGN_MODEL`) lists only its own aligner.
+- **Only reported models are pickable.** A changed stems pick (the pair or the upgrade pair) must be one a connected
+  worker reported, by the capability dispatch routes it by (`stems:<engine>`, or `stems:model:<token>` for a model a
+  worker announced); a changed `align.aligner` or `align.asrModel` must be in a connected worker's catalogue.
+  Otherwise it is `422 model_missing` with `detail.field`. An unchanged pick is never checked, so a worker leaving
+  does not lock the rest of the form.
 - **Per-worker overrides** live in `workers.settings`: `GET /api/admin/workers/<id>/settings` answers
-  `{ effective, overrides, does }`, `PUT` patches them (`{ stems?, align?, fetch?, does? }`), and
+  `{ effective, overrides, does, catalogue }`, `PUT` patches them (`{ stems?, align?, fetch?, does? }`), and
   `DELETE …/settings/<jobType>.<field>` is Reset. A field set to the profile's value is no override at all, so Reset
-  and setting it by hand end the same way, and a Reset field follows the profile when it changes. A stems override
-  must be one THAT worker reported (live, or in its last hello when offline). `does` turns a job type off for one
-  worker (B3); A-07's `differs` counts the override fields.
+  and setting it by hand end the same way, and a Reset field follows the profile when it changes. An override's model
+  must be one THAT worker reported (live, or in its last hello and catalogue when offline). `does` turns a job type
+  off for one worker (B3); A-07's `differs` counts the override fields.
 - **Jobs read the profile** through `processSettingsOf` (`ProcessSettings`, dispatch's field names), with the quality
-  ceiling resolved into the stems pair by `resolveProcessSeparator`.
-- **Not yet:** routing does not read the overrides or `does` (B6, ENC-API-083); a save does not ask the worker to load
-  the model and roll back on its error (B7 `worker:config`), and the aligner and speech-to-text picks are not checked
-  against a worker's catalogue (B4) — both ENC-API-082.
+  ceiling resolved into the stems pair by `resolveProcessSeparator`. An align `job:assign` carries `aligner`, the
+  profile's English bundle (B5); `job_attempts.aligner` records it at assignment, and the worker's completion facts
+  overwrite it with the bundle it ran (its own when set by hand), or clear it to null when they name none (the device
+  default ran). Another language routes to its own bundle, which the attempt's trail notes.
+- **Not yet:** routing does not read the overrides or `does` (B6, ENC-API-083), and a save does not ask the worker to
+  load the model and roll back on its error (B7 `worker:config`).
 
 ### What the worker is told
 

@@ -1015,6 +1015,42 @@ async def test_the_catalogue_repeats_the_base_capabilities_alongside_the_models(
     assert set(capabilities) == {"stems", "align", "stems:model:a-model"}
 
 
+async def test_the_catalogue_carries_the_model_lists_built_from_the_full_capability_set() -> None:
+    """D-15 B4: the list builder sees the zoo's tokens too, so it can list those models."""
+    socket = FakeSocket()
+    c = client(socket, caps=frozenset({"stems", "align"}))
+    seen: list[frozenset[str]] = []
+    info = f.ModelInfo(id="HUBERT_ASR_LARGE", label="HUBERT_ASR_LARGE", downloaded=True, rank=2)
+    c.catalogue = lambda: (frozenset({"stems:model:a-model"}), (_offer("a-model"),))
+
+    def models(caps: frozenset[str]) -> transport.ModelLists:
+        seen.append(caps)
+        return (), (info,), ()
+
+    c.models = models
+    async with Session(c, socket):
+        await _until(lambda: any(s["type"] == "worker:catalogue" for s in socket.sent))
+
+    frame = next(s for s in socket.sent if s["type"] == "worker:catalogue")
+    assert seen == [frozenset({"stems", "align", "stems:model:a-model"})]
+    assert frame["aligners"] == [info.to_wire()]
+    assert frame["stems"] == [] and frame["asr"] == []
+
+
+async def test_a_box_without_the_zoo_still_sends_its_model_lists() -> None:
+    socket = FakeSocket()
+    c = client(socket)
+    info = f.ModelInfo(id="base", label="base", downloaded=False, rank=2)
+    c.models = lambda _caps: ((), (), (info,))
+
+    async with Session(c, socket):
+        await _until(lambda: any(s["type"] == "worker:catalogue" for s in socket.sent))
+
+    frame = next(s for s in socket.sent if s["type"] == "worker:catalogue")
+    assert frame["separators"] == []
+    assert frame["asr"] == [{"id": "base", "label": "base", "downloaded": False, "rank": 2}]
+
+
 async def test_a_box_with_no_catalogue_sends_no_frame() -> None:
     """`catalogue` is None without the `audiosep` extra. An empty frame would tell the core to replace a
     worker's capabilities with nothing."""

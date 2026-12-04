@@ -40,6 +40,7 @@ function attempt(over: Partial<JobAttempt> = {}): JobAttempt {
 		threads: null,
 		asrModel: null,
 		syncMode: null,
+		aligner: null,
 		audioSec: null,
 		stages: null,
 		selection: null,

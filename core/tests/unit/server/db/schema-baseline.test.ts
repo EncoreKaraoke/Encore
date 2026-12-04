@@ -150,7 +150,9 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'room_check_state.asked_by': 'text, null, -',
 			'room_check_state.asked_at': 'integer, null, -'
 		}
-	}
+	},
+	// ENC-API-082: the English bundle an align attempt was sent, then ran.
+	{ d: 'D-15 B5', columns: { 'job_attempts.aligner': 'text, null, -' } }
 ];
 
 const dirs: string[] = [];

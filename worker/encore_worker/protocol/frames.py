@@ -179,18 +179,47 @@ class SeparatorOffer:
 
 
 @dataclass(frozen=True, slots=True)
+class ModelInfo:
+    """One model this box can run, for the admin's per-worker pickers (D-15 B4). `id` is what core names in a
+    setting and a `job:assign`; `downloaded` is whether its weights are on this box now; `rank` orders a list,
+    higher better, and compares within that list only."""
+
+    id: str
+    label: str
+    downloaded: bool
+    rank: int
+    mem_gb: float | None = None
+    gpu_only: bool | None = None
+
+    def to_wire(self) -> dict[str, object]:
+        fields: dict[str, object | None] = {
+            "id": self.id,
+            "label": self.label,
+            "downloaded": self.downloaded,
+            "rank": self.rank,
+            "memGb": self.mem_gb,
+            "gpuOnly": self.gpu_only,
+        }
+        return {k: v for k, v in fields.items() if v is not None}
+
+
+@dataclass(frozen=True, slots=True)
 class Catalogue:
     """The selectable models this box can run, sent AFTER `Hello` rather than inside it, because enumerating
     the zoo is slow enough to delay registration (docs/arch/05-worker.md §7.1).
 
     `capabilities` REPEATS the full set rather than sending a delta, which makes it idempotent: a reconnect
-    or a dropped frame cannot leave core with a half-updated view.
+    or a dropped frame cannot leave core with a half-updated view. `separators` describes the zoo models for
+    the old picker; `stems`, `aligners` and `asr` are D-15 B4's per-kind lists.
     """
 
     TYPE: ClassVar[str] = CATALOGUE
     worker_id: str
     capabilities: tuple[str, ...]
     separators: tuple[SeparatorOffer, ...]
+    stems: tuple[ModelInfo, ...] = ()
+    aligners: tuple[ModelInfo, ...] = ()
+    asr: tuple[ModelInfo, ...] = ()
 
     def to_wire(self) -> dict[str, object]:
         return _wire(
@@ -198,6 +227,9 @@ class Catalogue:
             workerId=self.worker_id,
             capabilities=list(self.capabilities),
             separators=[offer.to_wire() for offer in self.separators],
+            stems=[m.to_wire() for m in self.stems],
+            aligners=[m.to_wire() for m in self.aligners],
+            asr=[m.to_wire() for m in self.asr],
         )
 
 

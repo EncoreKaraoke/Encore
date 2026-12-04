@@ -351,7 +351,7 @@ worker peaked at 8.7 GB at 2 against 7.5 GB at 1.
 | `ENCORE_ASR_COMPUTE` | auto: `float16` on CUDA, else `float32` | whisper's compute type: one of `ASR_COMPUTE_TYPES`. `int8` is faster on CPU but unmeasured against the alignment corpus, so it is never the auto pick |
 | `ENCORE_WARMUP` | auto: on unless under 4 GB of RAM or 5 GB of model-cache disk is free | `0` skips the boot warm-up: nothing is fetched or loaded until a job needs it. `1` runs it whatever is free |
 | `ENCORE_WARM_SEPARATOR` | auto: on a CPU box with 4 GB free plus about 1 GB per demucs `-j` worker | `0` starts torch demucs afresh for every song, as before. `1` keeps it loaded whatever is free. One is kept, while nobody uses it; it is let go after 20 songs, 10 idle minutes, a failure, or under 4 GB free |
-| `ENCORE_ALIGN_MODEL` | `HUBERT_ASR_LARGE` | the English alignment bundle, a torchaudio pipeline name with a calibration row |
+| `ENCORE_ALIGN_MODEL` | `HUBERT_ASR_LARGE` | the English alignment bundle, a torchaudio pipeline name with a calibration row; set, it wins over a job's `aligner` (the admin's model profile) and is the only aligner the worker lists |
 | `ENCORE_ALIGN_EXPERIMENTS` | none | comma-separated names from `ALIGN_EXPERIMENTS`: most switch on an arm, seven switch off a default-on feature (04-alignment.md §14) |
 | `ENCORE_FFMPEG_BIN` | best available | the ffmpeg to run (`host/ffmpeg.py`, 05-worker.md §5) |
 | `ENCORE_YTDLP_BIN` | `yt-dlp` | the yt-dlp to run |

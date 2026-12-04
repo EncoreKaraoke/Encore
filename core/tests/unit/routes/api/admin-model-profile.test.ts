@@ -101,6 +101,24 @@ async function refused(res: Response, status: number): Promise<ApiError> {
 
 const ROFORMER = { engine: 'roformer', model: 'bs-roformer-1297' } as const;
 
+/** A `worker:catalogue` frame (D-15 B4) listing these aligner and speech-to-text ids. */
+const catalogue = (
+	workerId: string,
+	capabilities: string[],
+	{ aligners = [] as string[], asr = [] as string[] } = {}
+): WorkerMessage => {
+	const info = (id: string, rank: number) => ({ id, label: id, downloaded: rank === 1, rank });
+	return {
+		type: 'worker:catalogue',
+		workerId,
+		capabilities,
+		separators: [],
+		stems: [info('htdemucs', 10)],
+		aligners: aligners.map((id, i) => info(id, i + 1)),
+		asr: asr.map((id, i) => info(id, i + 1))
+	};
+};
+
 test('GET /api/admin/profile answers the seeded defaults and how many saved workers use each field', async () => {
 	const { hub, admin } = boot();
 	hub.handle(hello('w1', ['stems', 'align']));
@@ -184,6 +202,7 @@ test('a field that cannot be saved as sent is a 400 naming it, and a bad body is
 test('a worker override changes only that worker, and Reset returns the field to the profile value', async () => {
 	const { app, hub, admin } = boot();
 	hub.handle(hello('w1', ['stems', 'stems:roformer', 'align']));
+	hub.handle(catalogue('w1', ['stems', 'stems:roformer', 'align'], { asr: ['base', 'small'] }));
 	hub.handle(hello('w2', ['stems', 'align']));
 	const set = await ok<WorkerSettings>(
 		await putSettings(event(admin, { id: 'w1' }, { stems: ROFORMER, align: { asrModel: 'small' } }, 'PUT'))
@@ -261,6 +280,71 @@ test('worker settings refuse an unknown worker, an unknown field, a quality fiel
 		await refused(await putSettings(event(admin, { id: 'w1' }, body, 'PUT')), 400);
 	for (const key of ['stems', 'quality.stems', 'stems.nope', 'stems.model.x'])
 		await refused(await reset(event(admin, { id: 'w1', key }, undefined, 'DELETE')), 400);
+});
+
+// ── ENC-API-082 (D-15 B4): the catalogue ─────────────────────────────────────────────────────────────
+
+test('a worker reports its catalogue and it shows in Worker and in its settings, live only', async () => {
+	const db = migratedDb();
+	const { hub, admin } = boot(db);
+	hub.handle(hello('w1', ['stems', 'align']));
+	const before = await ok<Worker[]>(await list(event(admin)));
+	expect(before[0]?.catalogue).toBeUndefined(); // not reported yet: absent, never an empty "can run nothing"
+	const frame = catalogue('w1', ['stems', 'align'], { aligners: ['HUBERT_ASR_LARGE'], asr: ['base', 'small'] });
+	hub.handle({
+		...frame,
+		// Junk entries are dropped, not stored: no id, an unsafe id, a duplicate.
+		asr: [...(frame as { asr: unknown[] }).asr, { label: 'x' }, { id: 'a b', rank: 1 }, { id: 'base', rank: 9 }]
+	} as WorkerMessage);
+	const [row] = await ok<Worker[]>(await list(event(admin)));
+	expect(row?.catalogue).toEqual({
+		stems: [{ id: 'htdemucs', label: 'htdemucs', downloaded: false, rank: 10 }],
+		aligners: [{ id: 'HUBERT_ASR_LARGE', label: 'HUBERT_ASR_LARGE', downloaded: true, rank: 1 }],
+		asr: [
+			{ id: 'base', label: 'base', downloaded: true, rank: 1 },
+			{ id: 'small', label: 'small', downloaded: false, rank: 2 }
+		]
+	});
+	expect((await ok<WorkerSettings>(await getSettings(event(admin, { id: 'w1' })))).catalogue).toEqual(row!.catalogue!);
+	// Offline after a restart: the live catalogue is gone, never a stale one presented as current.
+	const restarted = boot(db);
+	expect((await ok<Worker[]>(await list(event(restarted.admin))))[0]?.catalogue).toBeUndefined();
+	expect((await ok<WorkerSettings>(await getSettings(event(restarted.admin, { id: 'w1' })))).catalogue).toBeNull();
+});
+
+test('an aligner or speech-to-text model no connected worker reported is refused 422, and nothing is saved', async () => {
+	const { app, hub, admin } = boot();
+	hub.handle(hello('w1', ['stems', 'align']));
+	// Before its catalogue lands nothing is reported.
+	const early = await refused(await putProfile(event(admin, {}, { align: { asrModel: 'small' } }, 'PUT')), 422);
+	expect(early).toMatchObject({ code: 'model_missing', detail: { field: 'align.asrModel' } });
+	hub.handle(catalogue('w1', ['stems', 'align'], { aligners: ['HUBERT_ASR_LARGE'], asr: ['base', 'small'] }));
+	const aligner = await refused(
+		await putProfile(event(admin, {}, { align: { aligner: 'HUBERT_ASR_XLARGE' } }, 'PUT')),
+		422
+	);
+	expect(aligner.detail).toEqual({ field: 'align.aligner' });
+	await refused(await putProfile(event(admin, {}, { align: { asrModel: 'large-v3' } }, 'PUT')), 422);
+	expect(app.settings.getProfile().align).toEqual(DEFAULT_MODEL_PROFILE.align);
+	// Reported: it lands, and an unchanged pick is never checked.
+	await ok(await putProfile(event(admin, {}, { align: { asrModel: 'small' } }, 'PUT')));
+	expect(app.settings.getProfile().align.asrModel).toBe('small');
+	await ok(await putProfile(event(admin, {}, { align: { ...app.settings.getProfile().align } }, 'PUT')));
+});
+
+test('a worker override of an aligner is checked against THAT worker, from its last catalogue when offline', async () => {
+	const db = migratedDb();
+	const first = boot(db);
+	first.hub.handle(hello('w1', ['stems', 'align']));
+	first.hub.handle(catalogue('w1', ['stems', 'align'], { aligners: ['HUBERT_ASR_LARGE', 'HUBERT_ASR_XLARGE'] }));
+	first.hub.handle(hello('w2', ['stems', 'align']));
+	first.hub.handle(catalogue('w2', ['stems', 'align'], { aligners: ['HUBERT_ASR_LARGE'] }));
+	const xlarge = { align: { aligner: 'HUBERT_ASR_XLARGE' } };
+	await refused(await putSettings(event(first.admin, { id: 'w2' }, xlarge, 'PUT')), 422);
+	const { admin } = boot(db); // a restart: both offline
+	const view = await ok<WorkerSettings>(await putSettings(event(admin, { id: 'w1' }, xlarge, 'PUT')));
+	expect(view.effective.align.aligner).toBe('HUBERT_ASR_XLARGE');
+	await refused(await putSettings(event(admin, { id: 'w2' }, xlarge, 'PUT')), 422);
 });
 
 test('every profile and worker settings route is admin only', async () => {

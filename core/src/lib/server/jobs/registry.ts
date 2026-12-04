@@ -1,7 +1,7 @@
 // In-memory only, rebuilt from worker reconnects, never persisted. A dropped worker's in-flight
 // jobs are reclaimed by the reaper via lease expiry, not by anything in this file.
 
-import type { JobType, SeparatorOffer, WorkerHost, WorkerNote, WorkerProfile } from '../../contract';
+import type { JobType, SeparatorOffer, WorkerCatalogue, WorkerHost, WorkerNote, WorkerProfile } from '../../contract';
 
 /** A worker's slots split by what the work needs (#1176): a download is network and ffmpeg, so it gets its
  *  own slot instead of waiting behind a separation. Every non-fetch job is compute. */
@@ -41,6 +41,8 @@ export interface WorkerSession {
 	 * list as "not reported", never as "this worker can separate nothing".
 	 */
 	separators?: SeparatorOffer[];
+	/** What it reported it can run, by kind (D-15 B4), from the same frame; absent until it lands. */
+	catalogue?: WorkerCatalogue;
 	/** What the worker knows is broken or off, latest wins (`worker:hello`, then `worker:warnings`). */
 	warnings?: WorkerNote[];
 	/** When this worker's lyrics check last answered (`worker:warnings`); absent until its first one has. */
@@ -102,11 +104,18 @@ export class WorkerRegistry {
 	 * No-op when the worker is not registered — a catalogue arriving after a close is stale, and inventing a
 	 * session from it would resurrect a worker the reaper has already written off.
 	 */
-	catalogue(workerId: string, capabilities: string[], separators: SeparatorOffer[], now: number): boolean {
+	catalogue(
+		workerId: string,
+		capabilities: string[],
+		separators: SeparatorOffer[],
+		now: number,
+		models?: WorkerCatalogue
+	): boolean {
 		const w = this.#workers.get(workerId);
 		if (!w) return false;
 		w.capabilities = [...capabilities];
 		w.separators = [...separators];
+		w.catalogue = models;
 		w.lastSeen = now;
 		return true;
 	}

@@ -296,8 +296,20 @@ test('unknown media and a zero duration do not produce junk params', () => {
 	// The fetcher and the lyrics engines are DECLARATIONS the worker needs, not junk: an align job says
 	// which model reads the words and how they get timestamps, as a stems job says which separator to
 	// run. Only the LOOKUP keys stay absent when unconfident.
-	expect(assignParams('align', undefined)).toEqual({ fetcher: 'ytdlp', asrModel: 'base', syncMode: 'forced' });
+	expect(assignParams('align', undefined)).toEqual({
+		fetcher: 'ytdlp',
+		asrModel: 'base',
+		syncMode: 'forced',
+		aligner: 'HUBERT_ASR_LARGE'
+	});
 	expect(assignParams('align', media({ durationSec: 0 })).durationSec).toBeUndefined();
+});
+
+test('an align job names the profile English bundle (D-15 B5), and a stems job does not', () => {
+	const s = { ...DEFAULT_PROCESS, aligner: 'HUBERT_ASR_XLARGE' };
+	expect(assignParams('align', media(), s).aligner).toBe('HUBERT_ASR_XLARGE');
+	expect(assignParams('align-remake', media(), s, 'j1').aligner).toBe('HUBERT_ASR_XLARGE');
+	expect(assignParams('stems', media(), s).aligner).toBeUndefined();
 });
 
 function job_CapabilityRouting(id: string, jobType: Job['jobType']): Job {

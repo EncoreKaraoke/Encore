@@ -1,9 +1,8 @@
 // The model profile and per-worker overrides (D-15 B2, B3) behind `/api/admin/profile` and
 // `/api/admin/workers/{id}/settings`. The routes only parse and answer; this decides. See docs/SERVER.md#the-model-profile.
 //
-// shortcut: a save that changes a model does not yet ask the worker to load it (B7 `worker:config`, ENC-API-082), and
-// the aligner and speech-to-text picks are not yet checked against a worker's catalogue (B4, ENC-API-082). Overrides
-// and `does` are stored and served; routing reads them from ENC-API-083 (B6).
+// shortcut: a save that changes a model does not yet ask the worker to load it (B7 `worker:config`). Overrides and
+// `does` are stored and served; routing reads them from ENC-API-083 (B6).
 import {
 	PROFILE_JOBS,
 	effectiveProfile,
@@ -20,8 +19,8 @@ import {
 } from '../../contract';
 import type { SettingsRepository } from '../state/settings-repository';
 import type { WorkerSession } from './registry';
-import { storedSettings, workerDoes, type SavedHello, type SavedWorkers } from './saved-workers';
-import { unreportedStems } from './model-offers';
+import { storedSettings, workerDoes, type SavedHello, type SavedModels, type SavedWorkers } from './saved-workers';
+import { unreportedAlign, unreportedStems } from './model-offers';
 
 export interface ModelSettingsDeps {
 	settings: Pick<SettingsRepository, 'getProfile' | 'setProfile'>;
@@ -70,13 +69,31 @@ export function putProfile(d: ModelSettingsDeps, patch: unknown): { profile: Mod
 	const next = normalizeModelProfile(merged, current);
 	const rejected = rejectedField(patch, next);
 	if (rejected) return { status: 400, code: 'bad_request', field: rejected };
-	const missing = unreportedStems(
-		current.stems,
-		next.stems,
-		d.workers.list().map((w) => w.capabilities)
-	);
+	const live = d.workers.list();
+	const missing =
+		unreportedStems(
+			current.stems,
+			next.stems,
+			live.map((w) => w.capabilities)
+		) ?? unreportedAlign(current.align, next.align, live.map(catalogueIds));
 	if (missing) return { status: 422, code: 'model_missing', field: missing };
 	return { profile: d.settings.setProfile(next) };
+}
+
+/** A live worker's aligner and speech-to-text ids; none until its catalogue lands. */
+function catalogueIds(w: WorkerSession): SavedModels {
+	return { aligners: w.catalogue?.aligners.map((m) => m.id) ?? [], asr: w.catalogue?.asr.map((m) => m.id) ?? [] };
+}
+
+/** What a saved worker's catalogue listed: live when it is connected, its last saved one when not. */
+function modelsOf(d: ModelSettingsDeps, workerId: string, lastHello: string): SavedModels {
+	const live = d.workers.get(workerId);
+	if (live) return catalogueIds(live);
+	try {
+		return (JSON.parse(lastHello) as SavedHello).models ?? { aligners: [], asr: [] };
+	} catch {
+		return { aligners: [], asr: [] };
+	}
 }
 
 /** What a saved worker reported: live when it is connected, its last hello when not. */
@@ -99,7 +116,8 @@ export function workerSettings(d: ModelSettingsDeps, workerId: string): WorkerSe
 	return {
 		effective: effectiveProfile(profile, overrides),
 		overrides,
-		does: workerDoes(capabilitiesOf(d, workerId, row.lastHello), off)
+		does: workerDoes(capabilitiesOf(d, workerId, row.lastHello), off),
+		catalogue: d.workers.get(workerId)?.catalogue ?? null
 	};
 }
 
@@ -126,7 +144,9 @@ export function putWorkerSettings(d: ModelSettingsDeps, workerId: string, patch:
 	const after = effectiveProfile(profile, raw as ModelOverrides);
 	const rejected = rejectedField(sent, after);
 	if (rejected) return { status: 400, code: 'bad_request', field: rejected };
-	const missing = unreportedStems(before.stems, after.stems, [capabilitiesOf(d, workerId, row.lastHello)]);
+	const missing =
+		unreportedStems(before.stems, after.stems, [capabilitiesOf(d, workerId, row.lastHello)]) ??
+		unreportedAlign(before.align, after.align, [modelsOf(d, workerId, row.lastHello)]);
 	if (missing) return { status: 422, code: 'model_missing', field: missing };
 
 	let off = stored.off;

@@ -14,6 +14,7 @@ from typing import Any, Protocol
 from encore_worker.adapters import ml
 from encore_worker.artifacts import keys
 from encore_worker.domain.identity import Identified
+from encore_worker.domain.lyrics import lexical
 from encore_worker.host.config import Config
 from encore_worker.protocol import frames as f
 from encore_worker.steps.align_text import Superseded, superseded_candidates
@@ -157,6 +158,16 @@ def _lyrics_artifacts(
     return {"lyrics": lyrics}
 
 
+def aligner_of(job: JobRef, pinned: str | None) -> str | None:
+    """The English bundle this job aligns on (D-15 B5), or None for the device default. A box's own
+    `ENCORE_ALIGN_MODEL` (`pinned`) wins; else the job's `aligner` when calibrated, since an uncalibrated
+    bundle would stand every emission gate down."""
+    if pinned:
+        return pinned
+    asked = job.param_str("aligner")
+    return asked if asked is not None and lexical.is_calibrated(asked) else None
+
+
 def _align_facts(
     job: JobRef, config: Config, outcome: AlignOutcome, *, device: str | None = None, vad_threads: int = 0
 ) -> dict[str, Any]:
@@ -173,6 +184,9 @@ def _align_facts(
         **({"vadThreads": vad_threads} if vad_threads else {}),
         "noLyrics": outcome.no_lyrics,
         "asrModel": asr_model_of(job, config.asr_model),
+        # The English bundle it aligned on (D-15 B5), when it was the job's or this box's own setting rather
+        # than the device default; another language may route to its own bundle, which the trail notes.
+        **({"aligner": bundle} if (bundle := aligner_of(job, config.align_model)) else {}),
         # What RAN: `lines` on a stemless song is aligned (`workflows.align._sync_mode_note`). A record
         # checkpointed before the field existed restores it as None (`restore_appended`): the job's param.
         "syncMode": outcome.sync_mode or sync_mode_of(job).value,
