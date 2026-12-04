@@ -225,7 +225,7 @@ test('S-06-AT-05: a locked reject closes the confirm and opens C-24', async ({ p
 	await openC9(page, { state: 'confirm-locked' });
 	await dialog(page).locator('[data-confirm]').click();
 	await expect(dialog(page)).toHaveCount(0);
-	await expect(page.locator('[data-c24-opened]')).toBeVisible();
+	await expect(page.locator('[data-c24-opened]')).toBeAttached();
 });
 
 test('S-06-AT-09: a double tap on confirm sends one op', async ({ page }) => {

@@ -161,7 +161,7 @@
 		onlocked={() => (lockedShown = true)}
 	/>
 {/each}
-{#if lockedShown}<p data-c24-opened>C-24</p>{/if}
+{#if lockedShown}<span data-c24-opened hidden></span>{/if}
 <output data-ops hidden>{opCount}</output>
 
 <style>
