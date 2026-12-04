@@ -20,9 +20,13 @@ class Playlists {
 		if (this.#asking && this.#askingFor === owner) return this.#asking;
 		const read = async () => {
 			const storage = typeof localStorage === 'undefined' ? undefined : localStorage;
-			// Someone else on this phone now: the last person's lists go before anything is drawn.
-			if (owner !== this.#owner) this.list = null;
-			this.#owner = owner;
+			if (owner !== this.#owner) {
+				// Someone else on this phone now: the last person's lists go before anything is drawn. `me` arriving
+				// after the page is not someone else (the read was this phone's own), so its lists are kept as theirs.
+				if (this.#owner !== null) this.list = null;
+				else if (this.list) writeCache(storage, owner, this.list);
+				this.#owner = owner;
+			}
 			this.list ??= readCache(storage, owner);
 			// Try again shows S-04's rows while it reads.
 			this.failed = false;

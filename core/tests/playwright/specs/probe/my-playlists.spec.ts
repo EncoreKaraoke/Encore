@@ -83,9 +83,7 @@ test.describe('previewed', () => {
 		world
 	}) => {
 		const page = await world.openPhone('Di');
-		await page.goto('/playlists');
-		await expect(page.locator(LIST)).toContainText('Save songs you love for next time');
-		// The last person on this phone left their lists here.
+		// The last person on this phone left their lists here, and this read fails.
 		await page.evaluate(() =>
 			localStorage.setItem(
 				'enc.playlists.v1',
@@ -95,11 +93,32 @@ test.describe('previewed', () => {
 				})
 			)
 		);
-		await page.route('**/api/me/playlists', (r) => r.abort());
-		await page.reload();
+		await page.route(/\/api\/me\/playlists(\?|$)/, (r) => r.abort());
+		await page.goto('/playlists');
 		await expect(page.locator(LIST)).toContainText("Your playlists didn't load");
 		await expect(page.getByText('Not yours')).toHaveCount(0);
 		expect(await page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toBeNull();
+	});
+
+	test("G-12 §7 (#2579 review): someone else on the same phone: the last guest's copy is gone and never shows", async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		await make(page, "Sam's songs");
+		await page.goto('/playlists');
+		await expect(page.locator(`${LIST} a`)).toHaveCount(1);
+		// Saved as Sam's once the phone knows who it is (`me` can land after the first read).
+		await expect.poll(() => page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toContain("Sam's songs");
+		// Another guest on this phone: a fresh session, the same localStorage.
+		await page.context().clearCookies();
+		await world.joinAs(page, 'Bo');
+		// Gone at the first snapshot, on any page, before My playlists is opened.
+		await page.goto('/discover');
+		await expect.poll(() => page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toBeNull();
+		await page.goto('/playlists');
+		await expect(page.locator(LIST)).toContainText('Save songs you love for next time');
+		await expect(page.getByText("Sam's songs")).toHaveCount(0);
+		expect(await page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).not.toContain("Sam's songs");
 	});
 
 	test('G-12 §7: the lists are read again when the page shows again', async ({ world }) => {
