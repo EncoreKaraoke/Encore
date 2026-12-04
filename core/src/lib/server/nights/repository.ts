@@ -60,6 +60,8 @@ export class NightLog {
 	/** Key changes and cheers for each turn on stage, flushed into its row when it ends.
 	 *  shortcut: in memory, so a restart mid-song loses that song's counts; persist them if that ever matters. */
 	#tally = new Map<string, TurnCounts>();
+	/** `finishedBy`, read once per singer: every snapshot of every socket asks. */
+	#finished = new Map<string, number>();
 
 	constructor(db: DB) {
 		this.#db = db;
@@ -94,6 +96,7 @@ export class NightLog {
 
 	/** One row per entry. A failed turn sung again on Try again keeps its row and takes the later outcome. */
 	record(turn: Turn, counts: TurnCounts): void {
+		this.#finished.delete(turn.singerId);
 		this.#db.transaction((tx) => {
 			const last = tx
 				.select()
@@ -255,8 +258,26 @@ export class NightLog {
 		return this.#db.select().from(performances).where(inArray(performances.entryId, entryIds)).all();
 	}
 
+	/** Tonight's singer's songs sung to the end (D-20 `sungTonight`): a failed or skipped turn is not one. A singer
+	 *  is one night, so their rows are tonight's. Someone who doesn't keep their nights is not counted, as on "Tonight". */
+	finishedBy(singerId: string, personOf: () => string | null): number {
+		let n = this.#finished.get(singerId);
+		if (n === undefined) {
+			n = !this.isRecording([singerId, personOf()])
+				? 0
+				: this.#db
+						.select({ n: sql<number>`count(*)` })
+						.from(performances)
+						.where(and(eq(performances.singerId, singerId), eq(performances.end, 'finished')))
+						.get()!.n;
+			this.#finished.set(singerId, n);
+		}
+		return n;
+	}
+
 	/** Deletes the performances `where` picks and who cheered them. Returns how many performances went. */
 	#drop(tx: Pick<DB, 'delete'>, where: SQL | undefined): number {
+		this.#finished.clear();
 		const ids = tx
 			.delete(performances)
 			.where(where)
@@ -332,6 +353,7 @@ export class NightLog {
 
 	/** Keep me: tonight's turns so far become the person's, and so does "Don't keep my nights". */
 	linkPerson(singerId: string, personId: string, now: number): void {
+		this.#finished.delete(singerId);
 		this.#db.transaction((tx) => {
 			tx.update(performances).set({ personId }).where(eq(performances.singerId, singerId)).run();
 			const optedOut = tx.select().from(nightOptOuts).where(eq(nightOptOuts.subjectId, singerId)).all().length > 0;
@@ -364,6 +386,7 @@ export class NightLog {
 	}
 
 	setRecording(subjects: string[], on: boolean, now: number): void {
+		this.#finished.clear();
 		if (on) {
 			this.#db.delete(nightOptOuts).where(inArray(nightOptOuts.subjectId, subjects)).run();
 			return;

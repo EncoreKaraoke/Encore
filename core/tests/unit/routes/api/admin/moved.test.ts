@@ -117,3 +117,22 @@ test("D-03 a moved route's error is an ApiError, keeping the old sentence in det
 		detail: { message: 'keep must be true or false' }
 	});
 });
+
+test('D-46, R7: with ENCORE_MAX_PHONES set, maxPhones is read-only (403 forbidden, detail.env); other rules still write', async () => {
+	const env = process.env.ENCORE_MAX_PHONES;
+	try {
+		const { app, admin } = installApp();
+		process.env.ENCORE_MAX_PHONES = '12';
+		const refused = await putRules(event('/api/admin/rules', admin, { maxPhones: 8 }));
+		expect(refused.status).toBe(403);
+		expect(await refused.json()).toMatchObject({ code: 'forbidden', detail: { env: 'ENCORE_MAX_PHONES' } });
+		expect(app.settings.getGlobal().maxPhones).toBe(20);
+		expect((await putRules(event('/api/admin/rules', admin, { maxProcessesPerSinger: 2 }))).status).toBe(200);
+		delete process.env.ENCORE_MAX_PHONES;
+		expect((await putRules(event('/api/admin/rules', admin, { maxPhones: 8 }))).status).toBe(200);
+		expect(app.settings.getGlobal().maxPhones).toBe(8);
+	} finally {
+		if (env === undefined) delete process.env.ENCORE_MAX_PHONES;
+		else process.env.ENCORE_MAX_PHONES = env;
+	}
+});

@@ -8,7 +8,14 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { codeExpired, CodeExpiredError, roomMembership, suggestSlot, takenSlots } from '$lib/server/singers/join';
+import {
+	codeExpired,
+	CodeExpiredError,
+	roomFull,
+	roomMembership,
+	suggestSlot,
+	takenSlots
+} from '$lib/server/singers/join';
 import { readDevice } from '$lib/server/people/keep';
 import { normalizeRoomCodeInput, CODE_LENGTH } from '$lib/contract';
 
@@ -37,8 +44,12 @@ export const GET: RequestHandler = async ({ url, cookies, request }) => {
 
 	// Only this phone's own person, from its own device cookie: the name alone never welcomes anyone back.
 	const device = readDevice(app, cookies, { request, url });
+	// D-18, D-33: the same answer `POST /api/join` would give this phone, so S-11 can show before anyone taps.
+	const { full, cap } = roomFull(app, room.id, device?.person.id);
 	return json(
 		{
+			full,
+			cap,
 			code,
 			presentCount: members.length,
 			awayCount: away.length,

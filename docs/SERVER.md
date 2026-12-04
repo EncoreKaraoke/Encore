@@ -436,13 +436,21 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   reload or a tunnel is no blip. The close schedules one membership refresh for then; the new client hears it as
   one `person.upsert` carrying `awaySince` (the drop time), and `singer:presence` rides along for the old stores.
   `ENCORE_AWAY_AFTER_MS` shortens it for p8.
+- **A quiet open socket reads away too** (D-20, `QUIET_AFTER_MS`): every frame is a beat, the new client beats
+  only while visible, so a locked phone whose socket stays open reads away 60 s after its last beat (the sweep
+  notices within 20 s), with `awaySince` at that beat. Its next frame brings it back. While the socket is open
+  it never goes past away; once it closes, a grace that has already run out lets it go on the next sweep.
+- **`Person.sungTonight`** counts the singer's turns that finished (not skipped or failed), from the night log
+  (`NightLog.finishedBy`), so someone who doesn't keep their nights reads 0, as on "Tonight".
 - **A replayed op applies once for 10 minutes** (D-20, `realtime/op-ledger.ts`): the room's ledger answers a
   `clientOpId` it has already applied as a re-ack, then forgets it. A sender past 512 entries drops its own
   oldest, so one phone's burst can't push out another's.
 - **The party is full at the cap** (D-18, `phoneCap` in `singers/join.ts`). Everyone not gone holds a spot, so
   one opens when someone leaves or passes the grace. At the cap `POST /api/join` answers `409 room_full` with
   `detail.cap`; a kept person coming back to a seat they still hold is never refused. The cap is `global_settings.max_phones` (default
-  20, 0 or 4–40), and `ENCORE_MAX_PHONES` overrides it (0 = no cap).
+  20, 0 or 4–40), and `ENCORE_MAX_PHONES` overrides it (0 = no cap); while it is set, `PUT /api/admin/rules`
+  refuses `maxPhones` with `403 forbidden` and `detail.env`. `/api/room-preview` carries `full` and `cap`, from
+  the same `roomFull` the join uses, so a phone sees the full room before it taps; the snapshot's `room.cap` too.
 - **The policy map is not the published roster.** `server.ts` holds a module-level `membership` CACHE, and
   that — not `presence` — is what the per-socket replies it builds carry: a snapshot's `queue:sync`,
   via its per-frame `listOnline`/`listAway`, plus the `singer:presence` broadcast. (The one `queue:sync`
