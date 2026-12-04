@@ -2469,6 +2469,8 @@ ENC-DISC-105). The pure parts are `discover.ts`.
 - **Refetch:** a `room.patch` that moves the phase or the featured crate re-runs the load (`depends`, `DISCOVER_LISTS`),
   so the lead crate swaps. The shelves stay on screen until the new lists arrive, so the page never blanks or jumps.
   The load sends no `?phase=`: the server reads the room's phase, the one the page shows.
+- **The first-timer card** (no playlists, no last night) is the heart and "Keep songs you love", with no instruction
+  line: the owner's less-text default while the design answer is pending.
 - **320 and 130 % fold the same:** the name leaves the heading, the status line and the shelves' caption tags go,
   your chip keeps its initial, and Surprise me is icon-only. 130 % sets the heading at `phone.label`, and at 320 with
   130 % the last-call line drops " tonight".

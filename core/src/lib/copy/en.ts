@@ -682,9 +682,7 @@ export const en = {
 		playlists: 'Your playlists',
 		crateReady: (n: number) => `${n} ready`,
 		playlistCount: (n: number) => plural(n, 'song', 'songs'),
-		hintLead: 'Keep songs you love for next time: open a song and tap ',
-		hintBold: 'Save to playlist',
-		hintEnd: '.',
+		hint: 'Keep songs you love',
 		surprise: 'Surprise me',
 		surpriseLabel: 'No idea? Surprise me'
 	},

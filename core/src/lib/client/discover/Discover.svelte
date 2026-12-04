@@ -25,6 +25,7 @@
 	import SongCard from '$lib/components/enc/song-card/SongCard.svelte';
 	import BrowseTile from '$lib/components/enc/browse-tile/BrowseTile.svelte';
 	import Clap from '$lib/components/enc/icons/Clap.svelte';
+	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import Host from '$lib/components/enc/icons/Host.svelte';
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
@@ -267,7 +268,9 @@
 				{/if}
 
 				{#if isFirstTimer(loaded)}
-					<p class="hint" data-region="discover-hint">{d.hintLead}<b>{d.hintBold}</b>{d.hintEnd}</p>
+					<!-- shortcut: the owner's less-text default on a pending design answer: the saving icon and four words, no
+					  instruction line. -->
+					<p class="hint" data-region="discover-hint"><Heart aria-hidden="true" />{d.hint}</p>
 				{/if}
 			{/if}
 		</Loading>
@@ -446,12 +449,21 @@
 		color: var(--enc-color-text-secondary);
 	}
 	.hint {
+		display: flex;
+		align-items: center;
+		gap: var(--enc-space-xs);
 		margin: 0;
 		padding: var(--enc-space-md);
 		border: var(--enc-border-line) dashed var(--enc-color-border-strong);
 		border-radius: var(--enc-radius-row);
 		font-size: var(--enc-font-size-phone-small);
 		color: var(--enc-color-text-secondary);
+	}
+	.hint :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+		color: var(--enc-color-accent-cheer);
 	}
 	/* 320 and 130 % fold the same (G-05 §3): the name leaves the heading, the status line and the shelves' caption tags
 	   go, your chip keeps only its initial (the link's aria-label still names you), and Surprise me goes icon-only, a
