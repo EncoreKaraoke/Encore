@@ -50,8 +50,9 @@ const seen = (page: Page, id: string, line: 'l1' | 'l2') =>
 			return copy.textContent;
 		});
 
-async function check(page: Page, frame: 'phone' | 'wide'): Promise<string[]> {
-	const q = await quality(page, { surface: frame });
+/** `walk`: the focus walk reaches every stop (#2203), so it runs once per frame size, at text 100, peak, motion on. */
+async function check(page: Page, frame: 'phone' | 'wide', walk = false): Promise<string[]> {
+	const q = await quality(page, { surface: frame, ...(walk ? {} : { skip: ['focus'] as const }) });
 	const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
 	return [
 		...(q.length ? [formatFailures(q)] : []),
@@ -64,7 +65,7 @@ for (const frame of ['phone', 'wide'] as const)
 		test(`QA-08, QA-09: every Now bar state passes quality and axe at ${frame}, text ${text}`, async ({ page }) => {
 			await openC1(page, { frame, text });
 			expect(await state(page, 'browsing').count()).toBe(1);
-			const found = await check(page, frame);
+			const found = await check(page, frame, text === 100);
 			expect(found, found.join('\n')).toEqual([]);
 		});
 

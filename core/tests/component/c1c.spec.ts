@@ -40,8 +40,9 @@ async function openC1c(page: Page, p: Partial<FrameParams> = {}): Promise<void> 
 
 const state = (page: Page, id: string) => page.locator(`[data-state-name="${id}"]`);
 
-async function check(page: Page, frame: 'phone' | 'wide'): Promise<string[]> {
-	const q = await quality(page, { surface: frame });
+/** `walk`: the focus walk reaches every stop (#2203), so it runs once per frame size, at text 100, peak, motion on. */
+async function check(page: Page, frame: 'phone' | 'wide', walk = false): Promise<string[]> {
+	const q = await quality(page, { surface: frame, ...(walk ? {} : { skip: ['focus'] as const }) });
 	const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
 	return [
 		...(q.length ? [formatFailures(q)] : []),
@@ -54,7 +55,7 @@ for (const frame of ['phone', 'wide'] as const)
 		test(`QA-08, QA-09: every NowCard state passes quality and axe at ${frame}, text ${text}`, async ({ page }) => {
 			await openC1c(page, { frame, text });
 			expect(await state(page, 'playing').count()).toBe(1);
-			const found = await check(page, frame);
+			const found = await check(page, frame, text === 100);
 			expect(found, found.join('\n')).toEqual([]);
 		});
 
