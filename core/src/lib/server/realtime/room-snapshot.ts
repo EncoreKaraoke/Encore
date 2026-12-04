@@ -90,6 +90,8 @@ export interface RoomFacts {
 	tonight?: (singerId: string) => MyPerformanceTonight[];
 	/** End the night's open Undo window (D-23, `nights/night-end.ts`); absent or null is a night still going. */
 	ended?: EndedState | null;
+	/** D-34: the viewer's account fields for `me`; absent leaves them unkept and with no login. */
+	account?: (singerId: string) => Pick<MeView, 'kept' | 'hasLogin' | 'personId' | 'username'> | undefined;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -152,7 +154,10 @@ function meOf(sync: Sync, facts: RoomFacts): MeView {
 	const viewer = facts.viewer;
 	const singer = viewer ? sync.singers?.find((s) => s.id === viewer) : undefined;
 	const tonight = singer ? (facts.tonight?.(singer.id) ?? []) : [];
-	return meViewOf(singer, facts.host ?? null, facts.now, facts.handover, tonight);
+	const me = meViewOf(singer, facts.host ?? null, facts.now, facts.handover, tonight);
+	// D-34: a session's singer is kept when it is linked (Keep re-mints the session on the phone that kept it).
+	const account = singer ? facts.account?.(singer.id) : undefined;
+	return account ? { ...me, ...account } : me;
 }
 
 /** One singer's `me`, as the snapshot and `POST /api/join` both hand it out. No singer is a TV or spectator's. */

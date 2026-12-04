@@ -55,6 +55,16 @@ export function legacyMeRefusal(body: unknown): string {
 		: 'Could not save that';
 }
 
+// shim: legacy-adapter — the old account sheet's error line when the answer is D-34's envelope (log-in), which carries a
+// code and no sentence. Deleted by ENC-YOU-090 and the G-04 switch.
+export function legacyAccountError(status: number, answer: unknown): string {
+	const said = (answer as { error?: unknown } | null)?.error;
+	if (typeof said === 'string') return said;
+	if (status === 401) return 'Wrong username or password.';
+	if (status === 429) return 'Too many tries. Wait a minute.';
+	return 'Something went wrong — try again.';
+}
+
 // shim: legacy-adapter — the old You page's Keep me / Delete me / sign out others on D-34's `/api/me/keep*` paths,
 // read back as its `{ kept, canKeep, otherPhones }`. Keep is offered at any time now. Deleted by ENC-YOU-090.
 export const LEGACY_KEEP_PATHS = { keep: '/api/me/keep', others: '/api/me/sessions/others' } as const;

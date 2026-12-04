@@ -8,6 +8,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { untrack } from 'svelte';
+	import { legacyAccountError } from '$lib/ws/legacy-adapter';
 
 	type Mode = 'login' | 'save' | 'change';
 	let {
@@ -70,7 +71,7 @@
 			});
 			const answer = await res.json().catch(() => ({}));
 			if (!res.ok) {
-				error = answer.error ?? 'Something went wrong — try again.';
+				error = legacyAccountError(res.status, answer); // shim: legacy-adapter
 				// The server says one sentence for a wrong password and a lock alike, so the hint to wait comes from here,
 				// from the first one: the owner may be on a phone that made none of the wrong tries. A 401 in save mode
 				// means something else.

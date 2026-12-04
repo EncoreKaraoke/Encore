@@ -9,6 +9,17 @@ import { inviteViews } from '../rooms/handover';
 import { hostNow } from '../rooms/room-gate';
 import type { StoredSinger } from './repository';
 
+/** The socket's view of the account fields (D-34 `me.patch`): a linked session is the phone that kept it. */
+export function accountOf(
+	app: EncoreApp,
+	singerId: string
+): Pick<MeView, 'kept' | 'hasLogin' | 'personId' | 'username'> | undefined {
+	const personId = app.singers.byId(singerId)?.personId;
+	if (!personId) return undefined;
+	const login = app.people.loginOf(personId);
+	return { personId, kept: true, hasLogin: !!login, ...(login && { username: login.username }) };
+}
+
 export function meFor(
 	app: EncoreApp,
 	singer: StoredSinger,

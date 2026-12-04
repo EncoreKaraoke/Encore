@@ -6,12 +6,13 @@ import type { EncoreApp } from '../app';
 import { endOtherSessions } from './keep';
 import type { Person } from './repository';
 import { COMMON_PASSWORDS } from './common-passwords';
+import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_RE } from '../../contract/me';
 
 /** OWASP's minimum argon2id setting; about 30 ms a verify on the reference host. The PHC string keeps them. */
 export const ARGON2 = { algorithm: 'argon2id', memoryCost: 19_456, timeCost: 2 } as const;
+// Today's logins may hold `.` and `-` (before DL-BLD-42), so log-in and the old sheet still read them; a username set
+// through D-34's PUT /api/me/password is held to the contract's USERNAME_RE.
 const USERNAME = /^[a-z0-9._-]{3,24}$/;
-export const PASSWORD_MIN = 8;
-export const PASSWORD_MAX = 128;
 export const LOCK_AFTER = 5;
 export const LOCK_FIRST_MS = 60_000;
 export const LOCK_MAX_MS = 15 * 60_000;
@@ -200,8 +201,10 @@ export async function logIn(
 			const person = app.people.byId(login.personId);
 			if (person) return { ok: true as const, person };
 		}
-		// A locked account is not struck again, so guessing can't stretch the lock past its cap.
-		const next = locked ? strikes : afterFailure(strikes, now);
+		// A locked account is not struck again, so guessing can't stretch the lock past its cap. D-34: a lock reads as
+		// the address bucket does (429), and an unknown name locks the same way, so neither says whether it exists.
+		if (locked) return { ok: false as const, status: 429 as const, error: TOO_MANY };
+		const next = afterFailure(strikes, now);
 		if (login) app.people.setLoginFailures(login.personId, next.failed, next.until);
 		else guard.setUnknown(key, next);
 		return { ok: false as const, status: 401 as const, error: WRONG };
@@ -250,6 +253,63 @@ export async function saveLogin(
 	if (taken()) return { ok: false, status: 409, error: 'That username is taken.' };
 	app.people.setLogin(personId, username, hash, app.now());
 	return { ok: true, username, changed: !!existing };
+}
+
+export type LoginChange =
+	| { ok: true; username: string; passwordChanged: boolean }
+	| { ok: false; code: 'bad_request' | 'bad_login' | 'duplicate' | 'rate_limited' };
+
+/**
+ * D-34 PUT /api/me/password: make the kept person's login, or change its username, its password or both. A first
+ * login needs both; a login that exists needs `currentPassword`, proved under the same lockout as log-in, and a wrong
+ * one is `bad_login`. The caller proves the person and signs out the other phones when the password changed.
+ */
+export async function changeLogin(
+	app: EncoreApp,
+	personId: string,
+	input: { username?: unknown; password?: unknown; currentPassword?: unknown },
+	address: string
+): Promise<LoginChange> {
+	const bad = { ok: false, code: 'bad_request' } as const;
+	if (!loginGuard(app).take(address, app.now())) return { ok: false, code: 'rate_limited' };
+	if (input.username === undefined && input.password === undefined) return bad;
+	if (input.username !== undefined && typeof input.username !== 'string') return bad;
+	if (input.password !== undefined && typeof input.password !== 'string') return bad;
+	const existing = app.people.loginOf(personId);
+	const username = input.username === undefined ? existing?.username : input.username.trim().toLowerCase();
+	if (!username || (input.username !== undefined && !USERNAME_RE.test(username))) return bad;
+	if (!existing && input.password === undefined) return bad;
+	if (input.password !== undefined && passwordProblem(input.password, username)) return bad;
+	if (existing) {
+		const given = input.currentPassword;
+		if (typeof given !== 'string' || !given || given.length > 1024) return bad;
+		const proved = await loginGuard(app).serial(existing.username, async () => {
+			const row = app.people.loginOf(personId) ?? existing;
+			const strikes = { failed: row.failedCount, until: row.lockedUntil };
+			const verified = await verifyPassword(given, row.passwordHash);
+			const now = app.now();
+			if (!lockedNow(strikes, now) && verified) return true;
+			app.people.setLoginFailures(personId, ...failuresAfter(strikes, now));
+			return false;
+		});
+		if (!proved) return { ok: false, code: 'bad_login' };
+	}
+	const taken = () => {
+		const holder = app.people.loginByUsername(username);
+		return !!holder && holder.personId !== personId;
+	};
+	if (taken()) return { ok: false, code: 'duplicate' };
+	const hash = input.password === undefined ? existing!.passwordHash : await hashPassword(input.password);
+	// Checked again after the await: another phone may have claimed the name meanwhile, and the index would throw.
+	if (taken()) return { ok: false, code: 'duplicate' };
+	app.people.setLogin(personId, username, hash, app.now());
+	return { ok: true, username, passwordChanged: !!existing && input.password !== undefined };
+}
+
+/** A failed proof's strikes, unless the login is already locked, so guessing can't stretch the lock past its cap. */
+function failuresAfter(strikes: Strikes, now: number): [number, number | null] {
+	const next = lockedNow(strikes, now) ? strikes : afterFailure(strikes, now);
+	return [next.failed, next.until];
 }
 
 /** 8 characters with no 0/O, 1/I/L: about 39 bits, read aloud across a room. */
