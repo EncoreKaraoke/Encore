@@ -294,17 +294,17 @@ can change this entry` for anyone else, the host and an admin session included (
   `QueueEntry.partnerId` and `.duet` (`queue_entries.partner_singer_id`, `duet_state`, `duet_to`, `duet_expires_at`)
   are server-owned like `forRoom`: only `line.add { partner }` (an invite or an open call) and the `duet.*` QueueOps
   in the shared reducer set them, and the hub writes `by` (the session) and `expiresAt` (its clock + 2 min, R12)
-  itself. `duet-op.ts` gates them (DL-OWN-11): invite, open and Sing it solo are the singer's; accept or decline of
+  itself. `duet-op.ts` gates them (DL-OWN-11): invite, open and Sing it solo are the singer's, Sing it solo only
+  while nobody has said yes (a joined duet's is `stale`, DL-BLD-62); accept or decline of
   an invite only `duet.to`'s; an open duet's accept anyone's but the singer's, first accept wins and the second is
   `stale`; the joined partner may `duet.leave` ("I drop out") and set the guide (`turn.prefs` with the key
   unchanged), never the key or End song (`turnRight`). **The partner's guide change sets it for the whole turn**:
   the TV plays one guide track, so there is one `guideLevel` per turn and no per-partner level. An invite expires
   (`duet-expiry.ts`, swept from `emitNowPlaying` and one timer per invite) at 2 min, or when its turn MOVES ONTO On
   deck: an invite made on a turn already On deck (a short line) keeps its 2 minutes. A turn that starts with its
-  invite unanswered, or its open call untaken, drops the ask silently and plays solo. A partner or invitee who
-  leaves the room makes the turn solo. A decline, an expiry and a leave send the inviter alone the same
-  `notice.duetDeclined`, no reason; a partner dropping out tells the room `notice.duetSolo`, and the singer's Sing
-  it solo over a joined partner sends that partner alone `notice.duetSolo`. Rotation
+  invite unanswered ends it (DL-BLD-61); one with its open call untaken plays solo with no notice. A partner or
+  invitee who leaves the room makes the turn solo. A decline, an expiry, a start and a leave send the inviter alone
+  the same `notice.duetDeclined`, no reason; a partner dropping out tells the room `notice.duetSolo`. Rotation
   reads only `singerId`, so the partner's own turns keep their place. A joined duet's performance row records
   `partner_singer_id`/`partner_person_id`, cleared by the partner's Delete me. A partner who said "Don't keep my
   nights" is never written there (#2434), and opting out clears them from rows already written; tonight's recap
