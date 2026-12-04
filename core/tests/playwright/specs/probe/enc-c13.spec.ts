@@ -87,7 +87,7 @@ test('QA-08: every C13 state renders with no overflow, readable contrast, 44 px 
 					await page.goto(url(frame, text, phase, reduceMotion), { waitUntil: 'networkidle' });
 					await expect(page.locator('[data-state-name="error"] [role="alert"]').first()).toBeVisible();
 					const m = await measure(page);
-					expect(m.rows, where).toBe(22);
+					expect(m.rows, where).toBe(24);
 					expect(m, where).toMatchObject({ overflow: false, offscreen: false, lowContrast: [], small: 0, moving: 0 });
 					if (reduceMotion) expect(m.spinning, where).toBe(0);
 				}
@@ -163,6 +163,13 @@ test('C13: select picks in a sheet of tick rows; destructive always asks first, 
 	await expect(confirm).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(confirm).toBeHidden();
+
+	// A confirm whose action fails stays open and says so.
+	await rows.nth(2).click();
+	const failing = page.getByRole('alertdialog', { name: 'Forget you on this phone?' });
+	await failing.getByRole('button', { name: 'Forget me' }).click();
+	await expect(failing.getByRole('alert')).toContainText("Couldn't save");
+	await expect(failing).toBeVisible();
 });
 
 test('C13: saving, error, disabled and locked say what is going on', async ({ page }) => {
@@ -189,10 +196,31 @@ test('C13: saving, error, disabled and locked say what is going on', async ({ pa
 	await expect(off).toBeDisabled();
 	await expect(off).toHaveAccessibleDescription("Needs a connection. You're offline");
 
-	// Locked (C-24): still a focusable button, named by the label and who to ask, drawn with the lock.
+	// Locked (C-24): with `onlocked`, a focusable button named by the label and who to ask; without it, inert text.
 	const rows = state('locked').getByRole('button');
-	await expect(rows).toHaveCount(2);
-	await expect(rows.nth(0)).toHaveAccessibleName('Turns, TV look and sound Alex is the host · Ask Alex');
-	await expect(rows.nth(1)).toHaveAccessibleName("Skip Alex's phone is away, controls open in 2 min");
+	await expect(rows).toHaveCount(1);
+	await expect(rows).toHaveAccessibleName('Turns, TV look and sound Alex is the host · Ask Alex');
+	const inert = state('locked').locator('div.setr.lock');
+	await expect(inert).toHaveCount(1);
+	await expect(inert).toContainText("Alex's phone is away, controls open in 2 min");
 	await expect(state('locked').locator('[role="switch"], .tgl, .chev')).toHaveCount(0);
+});
+
+test('C13: rapid saves never flash an older value while an earlier save lands', async ({ page }) => {
+	await page.goto(url('phone', 100, 'peak', false), { waitUntil: 'networkidle' });
+	const row = page.locator('[data-state-name="rapid"]').getByRole('switch');
+	await expect(row).toHaveAttribute('aria-checked', 'false');
+	await row.click();
+	await row.click();
+	// The first save (on) lands 300 ms in, while the second (off) is still out; the row must keep showing off.
+	const seen = await row.evaluate(
+		(el) =>
+			new Promise<string[]>((done) => {
+				const out: string[] = [];
+				const tick = setInterval(() => out.push(el.getAttribute('aria-checked') ?? ''), 15);
+				setTimeout(() => (clearInterval(tick), done(out)), 800);
+			})
+	);
+	expect(new Set(seen)).toEqual(new Set(['false']));
+	await expect(row.getByRole('status')).toHaveText('Saved');
 });

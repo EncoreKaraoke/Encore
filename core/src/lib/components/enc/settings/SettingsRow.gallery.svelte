@@ -59,6 +59,15 @@
 	const ok = () => Promise.resolve();
 	const never = () => new Promise<void>(() => {});
 	const fail = () => Promise.reject(new Error('gallery'));
+	// A slow save that writes the value back only when it lands, as a real store would.
+	let rapid = $state(false);
+	const slow = (v: boolean) =>
+		new Promise<void>((done) =>
+			setTimeout(() => {
+				rapid = v;
+				done();
+			}, 300)
+		);
 	const at = '#settings';
 
 	let quiet = $state(true);
@@ -243,6 +252,20 @@
 					}
 				}}
 			/>
+			<SettingsRow
+				label={t.you.home.logout}
+				helper={t.you.home.logoutHint}
+				icon={User}
+				control={{
+					kind: 'destructive',
+					confirm: {
+						title: t.you.account.keepOffConfirm.title,
+						body: t.you.account.keepOffConfirm.body,
+						confirmLabel: t.you.account.keepOffConfirm.yes,
+						onconfirm: fail
+					}
+				}}
+			/>
 		</SettingsGroup>
 	</div>
 
@@ -254,6 +277,12 @@
 				disabledReason={s.offline}
 				control={{ kind: 'toggle', checked: false, onchange: ok }}
 			/>
+		</SettingsGroup>
+	</div>
+
+	<div data-state-name="rapid">
+		<SettingsGroup>
+			<SettingsRow label={s.motion} icon={Moon} control={{ kind: 'toggle', checked: rapid, onchange: slow }} />
 		</SettingsGroup>
 	</div>
 
@@ -279,6 +308,7 @@
 			<SettingsRow
 				label={t.host.control.settings.label}
 				lock={lock}
+				onlocked={() => {}}
 				control={{ kind: 'toggle', checked: true, onchange: ok }}
 			/>
 			<SettingsRow
