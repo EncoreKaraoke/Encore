@@ -10,7 +10,7 @@ import { openDb } from '$lib/server/db/index';
 import { runMigrations, hydrate } from '$lib/server/db/migrate';
 import { migratedDb } from '$lib/server/db/test-db';
 import { sqlitePersistence } from '$lib/server/state/persistence';
-import { HostKey, HOST_SESSION_MS } from '$lib/server/host-key';
+import { HostKey, ADMIN_SESSION_MS } from '$lib/server/host-key';
 import { readDeviceToken } from '$lib/server/host-check';
 import { PeopleRepository } from '$lib/server/people/repository';
 import { QueueStore } from '$lib/stores/queue';
@@ -282,7 +282,7 @@ test('buildHubDeps: `actorIsHost` checks the socket’s token against the live h
 	expect(buildHubDeps(app, { ...perFrame, actorHostToken: 'forged' }).actorIsHost?.()).toBe(false);
 	expect(buildHubDeps(app, perFrame).actorIsHost?.()).toBe(false);
 	const deps = buildHubDeps(app, { ...perFrame, actorHostToken: token });
-	now += HOST_SESSION_MS; // the session lapses while the socket stays open
+	now += ADMIN_SESSION_MS; // the session lapses while the socket stays open
 	expect(deps.actorIsHost?.()).toBe(false);
 	hostKey.revokeAll();
 	expect(buildHubDeps(app, { ...perFrame, actorHostToken: token }).actorIsHost?.()).toBe(false);

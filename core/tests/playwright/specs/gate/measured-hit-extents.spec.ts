@@ -143,7 +143,7 @@ test('CLAIM 1 every control reaches the tap floor and CLAIM 2 every field comput
 			(the name field, the colour ring and the destructive confirm) were swept NOWHERE. They are swept here.
 			`/settings` IS the room scope. The host's door is swept as a guest sees it first, then this phone becomes
 			the host, because a guest reads the room and machine scopes inert. */
-		await page.context().clearCookies({ name: 'encore_host' });
+		await page.context().clearCookies({ name: 'encore_admin' });
 		await surface('/host', async () => {
 			await page.goto('/host');
 		});

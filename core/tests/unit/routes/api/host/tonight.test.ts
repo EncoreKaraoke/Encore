@@ -6,7 +6,7 @@ import { HostKey } from '$lib/server/host-key';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PlayLog } from '$lib/server/media/play-log';
 import { NightLog } from '$lib/server/nights/repository';
-import { POST as hostPost } from '$routes/api/host/+server';
+import { POST as hostPost } from '$routes/api/admin/session/+server';
 import { POST as showNight } from '$routes/api/host/tonight/+server';
 import type { ServerEvent } from '$lib/contract';
 
@@ -62,7 +62,7 @@ function event(path: string, method: string, cookies: ReturnType<typeof jar>, bo
 }
 async function host() {
 	const cookies = jar();
-	expect((await hostPost(event('/api/host', 'POST', cookies, { key: KEY }))).status).toBe(200);
+	expect((await hostPost(event('/api/admin/session', 'POST', cookies, { key: KEY }))).status).toBe(200);
 	return cookies;
 }
 

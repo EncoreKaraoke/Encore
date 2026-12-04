@@ -170,20 +170,20 @@ export const test = base.extend<{
 				return page;
 			},
 			becomeHost: async (page) => {
-				const res = await page.request.post('/api/host', { data: { key: TEST_HOST_KEY } });
-				expect(res.status(), `POST /api/host with the test key\n\n${core.log()}`).toBe(200);
+				const res = await page.request.post('/api/admin/session', { data: { key: TEST_HOST_KEY } });
+				expect(res.status(), `POST /api/admin/session with the test key\n\n${core.log()}`).toBe(200);
 				// A phone page asks "am I host?" once per load (Songs' Ready shelf does on mount), and only /host's own
 				// sign-in forgets that answer: a reload is what the API sign-in owes it, as a real host lands fresh.
 				if (page.url().startsWith('http')) await page.reload();
 			},
 			hostGet: async (path) => {
 				if (!hostCookie) {
-					const res = await fetch(`${core.baseURL}/api/host`, {
+					const res = await fetch(`${core.baseURL}/api/admin/session`, {
 						method: 'POST',
 						headers: { 'content-type': 'application/json' },
 						body: JSON.stringify({ key: TEST_HOST_KEY })
 					});
-					expect(res.status, `POST /api/host with the test key\n\n${core.log()}`).toBe(200);
+					expect(res.status, `POST /api/admin/session with the test key\n\n${core.log()}`).toBe(200);
 					hostCookie = (res.headers.get('set-cookie') ?? '').split(';')[0]!;
 				}
 				return fetch(`${core.baseURL}${path}`, { headers: { cookie: hostCookie } });

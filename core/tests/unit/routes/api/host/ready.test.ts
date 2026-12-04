@@ -11,7 +11,7 @@ import { WorkerRegistry } from '$lib/server/jobs/registry';
 import { validateWorkerMessage } from '$lib/server/jobs/worker-hub';
 import { readyRows, roomLabel, READY_TIMEOUT_MS, type ReadyFacts, type ReadyRowId, type ReadyState } from '$lib/ready';
 import { resetReadyForTests } from '$lib/server/ready';
-import { POST as hostPost } from '$routes/api/host/+server';
+import { POST as hostPost } from '$routes/api/admin/session/+server';
 import { GET as getReady } from '$routes/api/host/ready/+server';
 import { POST as recheckReady } from '$routes/api/host/ready/recheck/+server';
 import { POST as chimeReady } from '$routes/api/host/ready/chime/+server';
@@ -257,7 +257,7 @@ function installApp(opts: { midSong?: boolean } = {}) {
 }
 async function host() {
 	const cookies = jar();
-	expect((await hostPost(event('/api/host', 'POST', cookies, { key: KEY }))).status).toBe(200);
+	expect((await hostPost(event('/api/admin/session', 'POST', cookies, { key: KEY }))).status).toBe(200);
 	return cookies;
 }
 

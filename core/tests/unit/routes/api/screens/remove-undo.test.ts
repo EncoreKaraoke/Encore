@@ -1,7 +1,7 @@
 // Removing a screen waits out the Undo window (#1468): held, left off the list, undoable, then removed.
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { HostKey, HOST_COOKIE } from '$lib/server/host-key';
+import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { screenRemovals } from '$lib/server/rooms/screen-removals';
 import type { ScreensControl } from '$lib/server/rooms/tv-screens';
@@ -50,7 +50,7 @@ function installApp() {
 		now: () => T0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
-	const values = new Map([[HOST_COOKIE, app.hostKey.open(T0)]]);
+	const values = new Map([[ADMIN_COOKIE, app.hostKey.open(T0)]]);
 	const cookies = { get: (n: string) => values.get(n), set: () => {}, delete: () => {} };
 	return { app, screens, removed, madeTv, cookies };
 }

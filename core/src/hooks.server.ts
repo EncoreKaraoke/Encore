@@ -1,7 +1,7 @@
 // Every request passes here before its route. See docs/SERVER.md#requests-from-other-sites.
 import { json, type Handle } from '@sveltejs/kit';
 import { fromOurOrigin, isJsonBody } from '$lib/server/http/same-origin';
-import { isHost } from '$lib/server/host-gate';
+import { adminRefused, isHost, needsAdmin } from '$lib/server/host-gate';
 // Server-only, so the string never reaches a client bundle.
 import errorPageCss from './error-page.css?inline';
 
@@ -32,6 +32,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (event.route.id && HOST_ONLY_ROUTES.has(event.route.id) && !isHost(event.cookies)) {
 		return json({ error: 'only the host can open this' }, { status: 403 });
 	}
+	// D-03's prefix rule, on the matched route id like the set above; each handler runs requireAdmin() too.
+	if (needsAdmin(event.route.id, request.method) && !isHost(event.cookies)) return adminRefused(event.cookies);
 	return resolve(event, { transformPageChunk: withErrorPageStyles });
 };
 

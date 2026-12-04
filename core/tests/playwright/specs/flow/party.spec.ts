@@ -97,7 +97,7 @@ async function awaitDemoTrack(baseURL: string, timeout = 30_000): Promise<Search
  * `PUT /api/settings` needs the host key, and the host need not join, so the room stays empty for the attract screen.
  */
 async function declareRoutableJoinOrigin(baseURL: string, origin: string): Promise<void> {
-	const host = await fetch(`${baseURL}/api/host`, {
+	const host = await fetch(`${baseURL}/api/admin/session`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({ key: TEST_HOST_KEY })

@@ -226,8 +226,8 @@ of failed processes on specific videos is not a broken install.
 > ⚠️ **Treat Encore as trusted-LAN-only software.**
 >
 > - Any device that can reach the port can join as a singer. **Settings, `/metrics`, `/admin`, song
->   deletes and a song's lyrics re-pick are the host's**: open the `Host link:` core prints at startup (`docker compose logs core`) on
->   your phone, or set `ENCORE_ADMIN_TOKEN` and open `http://<this machine>:3000/host#k=<that value>`. A new
+>   deletes and a song's lyrics re-pick are the host's**: open the `Admin link:` core prints at startup (`docker compose logs core`) on
+>   your phone, or set `ENCORE_ADMIN_TOKEN` and open `http://<this machine>:3000/admin#k=<that value>`. A new
 >   link is made at every start, so a lost one is a restart away.
 > - It is plain HTTP: anyone watching an open Wi-Fi can copy a cookie, the host's included. Put it behind an
 >   HTTPS reverse proxy when guests aren't trusted.

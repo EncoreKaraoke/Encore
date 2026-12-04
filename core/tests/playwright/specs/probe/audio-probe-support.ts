@@ -404,9 +404,9 @@ export async function serverPlayback(
 export async function sendPlayerCommand(phone: Page, command: Record<string, unknown>): Promise<void> {
 	// A seek is the host's alone (#1495), so the phone takes the host session first. The server reads that cookie at
 	// the socket's upgrade, so a probe socket opened before it is closed here and reopened below.
-	if (command.cmd === 'seek' && !(await phone.context().cookies()).some((c) => c.name === 'encore_host')) {
-		const res = await phone.request.post('/api/host', { data: { key: TEST_HOST_KEY } });
-		expect(res.status(), 'POST /api/host with the test key').toBe(200);
+	if (command.cmd === 'seek' && !(await phone.context().cookies()).some((c) => c.name === 'encore_admin')) {
+		const res = await phone.request.post('/api/admin/session', { data: { key: TEST_HOST_KEY } });
+		expect(res.status(), 'POST /api/admin/session with the test key').toBe(200);
 		await phone.evaluate(() => (window as unknown as { probeWs?: WebSocket }).probeWs?.close());
 	}
 	await phone.evaluate(async () => {

@@ -6,7 +6,7 @@ import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { DEVICE_COOKIE, PeopleRepository } from '$lib/server/people/repository';
 import { ARGON2, BUCKET_SIZE, RESET_CODE_MS, WRONG_CODE } from '$lib/server/people/accounts';
-import { HostKey, HOST_COOKIE } from '$lib/server/host-key';
+import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { NightLog } from '$lib/server/nights/repository';
 import { SavedSongs } from '$lib/server/songs/repository';
@@ -49,7 +49,7 @@ async function installApp() {
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	const { person } = app.people.create('Theo', '#a796ff', T0);
 	app.people.setLogin(person.id, 'theo', await Bun.password.hash(OLD, ARGON2), T0);
-	const host = jar({ [HOST_COOKIE]: app.hostKey.open(T0) });
+	const host = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
 	return { app, person, host };
 }
 type App = Awaited<ReturnType<typeof installApp>>['app'];
@@ -91,7 +91,7 @@ const row = (app: App) => app.db.select().from(personLogins).all()[0]!;
 test('only the host can issue a code, and only for a person with a saved account', async () => {
 	const { app, person, host } = await installApp();
 	const guest = jar();
-	const wrong = jar({ [HOST_COOKIE]: 'not-a-host-session-token-at-all-0000000000' });
+	const wrong = jar({ [ADMIN_COOKIE]: 'not-a-host-session-token-at-all-0000000000' });
 	for (const cookies of [guest, wrong]) {
 		const res = await issuePost(event('/api/host/people/reset-code', cookies, { personId: person.id }));
 		expect(res.status).toBe(403);

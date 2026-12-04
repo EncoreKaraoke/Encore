@@ -201,7 +201,7 @@ it('the Screens page claims as the host; a tap on a /tv claims as the host only 
 	expect(tap).toContain('tvSeats.claim(ws.data.roomId!, ws.data.tvKey, byHost)');
 	// Read for every socket since proposal 41 (a phone's `for-room` on someone else's song asks too), and still only READ
 	// there: the tokens are verified, live, at each frame that asks, never trusted at the upgrade.
-	expect(server).toContain("const hostToken = readHostToken(req.headers.get('cookie'));");
+	expect(server).toContain("const hostToken = readAdminToken(req.headers.get('cookie'));");
 	expect(server).toContain("const deviceToken = readDeviceToken(req.headers.get('cookie'));");
 	expect(server.match(/hostKey\.isHost\(/g)).toBeNull();
 	expect(server.match(/hostByTokens\(/g)?.length).toBe(1);

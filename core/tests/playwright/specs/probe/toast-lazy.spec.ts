@@ -41,7 +41,7 @@ async function firstVisitHost(world: World, browser: Browser, times: number) {
 		(await host.request.post('/api/join', { data: { displayName: 'Host', color: '#ff8800' }, headers })).ok()
 	).toBe(true);
 	expect(
-		(await host.request.post('/api/host', { data: { key: 'playwright-host-key-not-a-secret' }, headers })).ok()
+		(await host.request.post('/api/admin/session', { data: { key: 'playwright-host-key-not-a-secret' }, headers })).ok()
 	).toBe(true);
 	const state: { aborted: number; seen: number; onlineFired?: boolean } = { aborted: 0, seen: 0 };
 	// A predicate, not a glob: the retry's `?retry=N` URL must be counted too.

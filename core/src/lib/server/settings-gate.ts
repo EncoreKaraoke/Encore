@@ -47,5 +47,5 @@ export function partyGate(event: Pick<RequestEvent, 'cookies' | 'url'>): { host:
 export function settingsLock(event: Pick<RequestEvent, 'cookies' | 'url' | 'request'>): { hostLink: string } | null {
 	if (isHost(event.cookies)) return null;
 	settingsSinger(event);
-	return { hostLink: `Host link: ${joinOrigin(event.request, event.url)}/host#…` };
+	return { hostLink: `Admin link: ${joinOrigin(event.request, event.url)}/admin#…` };
 }

@@ -91,8 +91,9 @@ export const personLogins = sqliteTable(
 	(t) => ({ usernameIdx: uniqueIndex('person_logins_username_idx').on(t.username) })
 );
 
-// A phone the host unlocked, keyed by the SHA-256 hex of its `encore_host` cookie. See docs/SERVER.md#the-host-key.
-export const hostSessions = sqliteTable('host_sessions', {
+// A browser signed in with the admin key, keyed by the SHA-256 hex of its `encore_admin` cookie (D-03).
+// See docs/SERVER.md#the-host-key.
+export const adminSessions = sqliteTable('admin_sessions', {
 	tokenHash: text('token_hash').primaryKey(),
 	createdAt: integer('created_at').notNull(),
 	expiresAt: integer('expires_at').notNull()

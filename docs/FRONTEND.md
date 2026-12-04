@@ -1636,7 +1636,7 @@ is unaffected — driven on `/`, a "Needs karaoke" row carries no region and one
 reading "Making karaoke…" — and the one case deliberately given up is a row that mounts already failed, whose
 visible chip still says so.
 
-**Manage is the host's, and a guest sees none of it.** The page asks `/api/host` once per page load
+**Manage is the host's, and a guest sees none of it.** The page asks `/api/admin/session` once per page load
 (`src/lib/stores/host.ts`, which `/host` clears on unlock and sign-out); only a host gets the quiet `Manage`
 control beside the count. Manage swaps each `SongRow` for a `ManageRow`
 (`src/lib/components/ManageRow.svelte`): title, artist (and `Kept`) and the song's size, with no `+`. The count

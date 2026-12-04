@@ -1,6 +1,7 @@
 <!-- The host's door. The boot link opens here with the key in the fragment, which never reaches a server log or a
-	Referer; this page swaps it for an `encore_host` session and moves on. docs/SERVER.md#the-host-key -->
+	Referer; this page swaps it for an `encore_admin` session and moves on. docs/SERVER.md#the-host-key -->
 <script lang="ts">
+	// shortcut: old-UI shim for D-03; deleted by A-04's switch PR (the new /admin sign-in).
 	import { onMount } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
@@ -25,7 +26,7 @@
 	async function unlock(presented: string): Promise<void> {
 		busy = true;
 		error = null;
-		const res = await fetch('/api/host', {
+		const res = await fetch('/api/admin/session', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({ key: presented.trim() })
@@ -45,7 +46,7 @@
 
 	async function signOutAll(): Promise<void> {
 		busy = true;
-		await fetch('/api/host', { method: 'DELETE' }).catch(() => null);
+		await fetch('/api/admin/sessions', { method: 'DELETE' }).catch(() => null);
 		busy = false;
 		forgetHost();
 		await invalidateAll();

@@ -1,23 +1,33 @@
-// The host's key: who may change settings, read the operator pages and delete songs. See docs/SERVER.md#the-host-key.
+// The admin key: who may change settings, read the operator pages and delete songs. See docs/SERVER.md#the-host-key.
 
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { eq, lte } from 'drizzle-orm';
 import type { DB } from './db/index';
-import { hostSessions } from './db/schema';
+import { adminSessions } from './db/schema';
 import { hashToken } from './singers/repository';
 import { cleanToken, codePoints } from './secret-text';
 
-export const HOST_COOKIE = 'encore_host';
-export const HOST_SESSION_MS = 30 * 86_400_000;
+export const ADMIN_COOKIE = 'encore_admin';
+/** Today's name, never read (D-03): a browser holding one is signed out and its 401 clears it. */
+export const OLD_HOST_COOKIE = 'encore_host';
+export const ADMIN_SESSION_MS = 30 * 86_400_000;
 
-/** The `encore_host` cookie's value out of a Cookie header, or undefined. Only {@link HostKey.isHost} gives it meaning. */
-export function readHostToken(cookieHeader: string | null): string | undefined {
+/** The `encore_admin` cookie's value out of a Cookie header, or undefined. Only {@link HostKey.isHost} gives it meaning. */
+export function readAdminToken(cookieHeader: string | null): string | undefined {
 	if (!cookieHeader) return undefined;
 	for (const part of cookieHeader.split(';')) {
 		const [k, v] = part.trim().split('=');
-		if (k === HOST_COOKIE) return v || undefined;
+		if (k === ADMIN_COOKIE) return v || undefined;
 	}
 	return undefined;
+}
+
+/** D-03's boot log line. The key rides in the fragment, which no browser sends to a server. */
+export function adminLinkLine(origin: string, bootKey: string | null): string {
+	const link = `${origin}/admin#k=`;
+	return bootKey
+		? `[core] Admin link: ${link}${bootKey}  (open it to sign in to Admin; a new one is made at every start)`
+		: `[core] Admin link: ${link}<your ENCORE_ADMIN_TOKEN>`;
 }
 
 function digest(value: string): Buffer {
@@ -68,32 +78,46 @@ export class HostKey {
 		return timingSafeEqual(digest(key), this.#key);
 	}
 
-	/** A new host session. The returned token is the cookie value; only its hash is stored. */
+	/** A new admin session. The returned token is the cookie value; only its hash is stored. */
 	open(now: number): string {
 		const token = randomBytes(32).toString('base64url');
 		this.#db
-			.insert(hostSessions)
-			.values({ tokenHash: hashToken(token), createdAt: now, expiresAt: now + HOST_SESSION_MS })
+			.insert(adminSessions)
+			.values({ tokenHash: hashToken(token), createdAt: now, expiresAt: now + ADMIN_SESSION_MS })
 			.run();
 		return token;
 	}
 
-	isHost(token: string | undefined | null, now: number): boolean {
-		if (!token) return false;
+	/** When this live session ends, or null when the token names no live session. */
+	until(token: string | undefined | null, now: number): number | null {
+		if (!token) return null;
 		const row = this.#db
 			.select()
-			.from(hostSessions)
-			.where(eq(hostSessions.tokenHash, hashToken(token)))
+			.from(adminSessions)
+			.where(eq(adminSessions.tokenHash, hashToken(token)))
 			.all()[0];
-		return Boolean(row && row.expiresAt > now);
+		return row && row.expiresAt > now ? row.expiresAt : null;
 	}
 
-	/** Signs out every host phone, this one included. */
+	isHost(token: string | undefined | null, now: number): boolean {
+		return this.until(token, now) !== null;
+	}
+
+	/** Signs out this one session (this browser). */
+	revoke(token: string | undefined | null): void {
+		if (token)
+			this.#db
+				.delete(adminSessions)
+				.where(eq(adminSessions.tokenHash, hashToken(token)))
+				.run();
+	}
+
+	/** Signs out every key session, this one included. */
 	revokeAll(): void {
-		this.#db.delete(hostSessions).run();
+		this.#db.delete(adminSessions).run();
 	}
 
 	pruneExpired(now: number): void {
-		this.#db.delete(hostSessions).where(lte(hostSessions.expiresAt, now)).run();
+		this.#db.delete(adminSessions).where(lte(adminSessions.expiresAt, now)).run();
 	}
 }

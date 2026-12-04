@@ -50,7 +50,7 @@ import { harnessHtml, phoneHtml } from './src/lib/server/dev-harness';
 import { lanAddresses, machineNetwork, refreshDefaultRoute, startupAddress } from './src/lib/server/public-origin';
 import { fromOurOrigin } from './src/lib/server/http/same-origin';
 import { refuseForeignHost, requestUrl, unreadableHost } from './src/lib/server/http/allowed-host';
-import { adminTokenProblem, readHostToken } from './src/lib/server/host-key';
+import { adminLinkLine, adminTokenProblem, readAdminToken } from './src/lib/server/host-key';
 import { hostByTokens, readDeviceToken } from './src/lib/server/host-check';
 import { instanceId, serverName, startDiscovery } from './src/lib/server/discovery';
 import { startMdns } from './src/lib/server/mdns';
@@ -101,7 +101,7 @@ type SocketData = {
 	/** The TV page's storage id (`screen=`), which links a changed cookie to its old screen (tv-seat.ts). */
 	tvScreen?: string;
 	tvKey?: number;
-	/** The socket's `encore_host` cookie, checked against the live host sessions at a `/tv`'s `tv:claim` and at a phone's
+	/** The socket's `encore_admin` cookie, checked against the live host sessions at a `/tv`'s `tv:claim` and at a phone's
 	 *  `for-room` op and `seek` (HubDeps.actorIsHost), and nowhere else. */
 	hostToken?: string;
 	/** The socket's device cookie, read with `hostToken` at the same frames, for a login with the admin flag. */
@@ -334,7 +334,7 @@ const server = Bun.serve<SocketData>({
 			const tvScreen = role === 'tv' ? readTvScreen(url.searchParams.get('screen')) : undefined;
 			// Stored unverified, for `tv:claim` (#1249) and `for-room` (proposal 41) to check against the live host sessions
 			// at that frame, so a lapsed or forged one unlocks nothing.
-			const hostToken = readHostToken(req.headers.get('cookie'));
+			const hostToken = readAdminToken(req.headers.get('cookie'));
 			const deviceToken = readDeviceToken(req.headers.get('cookie'));
 			const show = role === 'tv' ? parseTvShow(url.searchParams.get('show')) : null;
 			const data = { role, singerId: me?.id, sessionToken, roomId, tvId, tvScreen, hostToken, deviceToken, show };
@@ -710,13 +710,8 @@ const boundOrigin = ['0.0.0.0', '::', ''].includes(HOST)
 	? null
 	: `http://${HOST.includes(':') ? `[${HOST}]` : HOST}:${PORT}`;
 const declaredOrigin = app.settings.getGlobal().joinOrigin || process.env.ENCORE_PUBLIC_ORIGIN?.trim();
-const hostLink = `${(boundOrigin && !declaredOrigin ? boundOrigin : startupAddress()) ?? boundOrigin ?? `http://localhost:${PORT}`}/host#k=`;
-const bootKey = app.hostKey.takeBootKey();
-console.log(
-	bootKey
-		? `[core] Host link: ${hostLink}${bootKey}  (open it on the host's phone to unlock Settings; a new one is made at every start)`
-		: `[core] Host link: ${hostLink}<your ENCORE_ADMIN_TOKEN>`
-);
+const linkOrigin = (boundOrigin && !declaredOrigin ? boundOrigin : startupAddress()) ?? boundOrigin;
+console.log(adminLinkLine(linkOrigin ?? `http://localhost:${PORT}`, app.hostKey.takeBootKey()));
 
 // One line either way. With no token every role=worker upgrade gets 401 until the next boot.
 if (!WORKER_TOKEN)
