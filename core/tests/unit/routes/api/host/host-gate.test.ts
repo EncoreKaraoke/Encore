@@ -33,7 +33,7 @@ import { GET as getSameSong } from '$routes/api/admin/library/same-song/+server'
 import { POST as merge } from '$routes/api/admin/library/merge/+server';
 import { POST as different } from '$routes/api/admin/library/different/+server';
 import { POST as rescan } from '$routes/api/admin/library/rescan/+server';
-import { POST as showNight } from '$routes/api/host/tonight/+server';
+import { POST as showNight } from '$routes/api/room/night/show/+server';
 import { GET as getChecks } from '$routes/api/room/checks/+server';
 import { POST as recheck } from '$routes/api/room/checks/[id]/recheck/+server';
 import { POST as soundTest } from '$routes/api/room/checks/sound/test/+server';
@@ -193,7 +193,7 @@ test('the Party writes are any joined singer’s; the TV and a cookieless caller
 	for (const cookies of [jar({ encore_tv: 'some-screen' }), jar()]) {
 		const results = [
 			await putRoom(event('/api/room/settings', 'PUT', cookies, { patch: { whoCanSkip: 'singer' } })),
-			await showNight(event('/api/host/tonight', 'POST', cookies)),
+			await showNight(event('/api/room/night/show', 'POST', cookies)),
 			await getChecks(event('/api/room/checks', 'GET', cookies)),
 			await recheck(event('/api/room/checks/tv/recheck', 'POST', cookies)),
 			await soundTest(event('/api/room/checks/sound/test', 'POST', cookies))
@@ -247,7 +247,7 @@ test('an admin session grants nothing in room controls: unjoined it is 401 not_j
 	const res = await putRoom(event('/api/room/settings', 'PUT', admin, { patch: { whoCanSkip: 'singer' } }));
 	expect(res.status).toBe(401);
 	expect(await res.json()).toMatchObject({ ok: false, code: 'not_joined' });
-	expect((await showNight(event('/api/host/tonight', 'POST', admin))).status).toBe(401);
+	expect((await showNight(event('/api/room/night/show', 'POST', admin))).status).toBe(401);
 });
 
 test('Leave revokes the token on the server, so a copied cookie stops resolving', async () => {

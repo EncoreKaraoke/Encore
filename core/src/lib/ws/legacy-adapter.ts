@@ -191,6 +191,16 @@ export async function legacyChime(): Promise<'ok' | 'mid-song' | 'no-tv' | 'fail
 	return r?.status === 409 ? 'no-tv' : r?.status === 429 ? 'mid-song' : 'failed';
 }
 
+// shim: legacy-adapter — D-17 (ENC-API-055) replaced POST /api/host/tonight with POST /api/room/night/show. The old
+// queue page's Show the night sends it here and gets its old message back (null when sent); T-11's switch PR deletes it.
+export async function legacyShowNight(): Promise<string | null> {
+	const r = await fetch('/api/room/night/show', { method: 'POST' });
+	if (r.ok) return null;
+	const body = (await r.json().catch(() => null)) as { code?: string; detail?: { reason?: string } } | null;
+	if (body?.detail?.reason === 'busy') return 'Show the night once the queue is empty';
+	return body?.code === 'not_found' ? 'No songs tonight yet' : "Couldn't show the night";
+}
+
 export async function legacyHeard(): Promise<void> {
 	await fetch('/api/room/checks/sound/heard', {
 		method: 'POST',

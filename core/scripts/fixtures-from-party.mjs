@@ -85,6 +85,11 @@ function momentFixture(src, at) {
 			tags: []
 		};
 	};
+	// D-17 RecapSong: what a recap carries inline for every song it names (DL-BLD-39).
+	const recapSong = (id) => {
+		const { title, artist, signColour } = song(id);
+		return { id, title, artist, signColour };
+	};
 
 	// The moment a song fails (party.js `failures`) shows its turn picking another, in its place, with nothing making it.
 	const failedNow = (x) => P.failures.some((f) => f.moment === at && f.who === x.for && f.song === x.song);
@@ -130,6 +135,7 @@ function momentFixture(src, at) {
 		singer: ref(e.who),
 		partner: e.with ? ref(e.with) : null,
 		songId: useSong(e.song),
+		song: recapSong(e.song),
 		cheers: e.cheers,
 		...(e.skipped ? { skippedBy: ref(e.skipped) } : {})
 	}));
@@ -151,12 +157,19 @@ function momentFixture(src, at) {
 			? {
 					turnId: turnId(r.loud),
 					songId: r.loud.song,
+					song: recapSong(r.loud.song),
 					singer: ref(r.loud.who),
 					...(r.loud.with ? { partner: ref(r.loud.with) } : {}),
 					cheers: r.loud.cheers
 				}
 			: null,
-		duets: r.duets.map((e) => ({ songId: e.song, singer: ref(e.who), partner: ref(e.with), cheers: e.cheers })),
+		duets: r.duets.map((e) => ({
+			songId: e.song,
+			song: recapSong(e.song),
+			singer: ref(e.who),
+			partner: ref(e.with),
+			cheers: e.cheers
+		})),
 		firsts: r.firsts.map(ref),
 		privateCount: 0
 	};

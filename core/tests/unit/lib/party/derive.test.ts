@@ -3,8 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import type { Now, RecapTotals, Song, Turn } from '$lib/party/types';
-import { cap, etaOf, nextUpOf, parts, recapOf, state } from '$lib/party/derive';
+import type { Now, RecapSong, RecapTotals, Song, Turn } from '$lib/party/types';
+import { cap, etaOf, myTonightOf, nextUpOf, parts, recapOf, state, type SungEntry } from '$lib/party/derive';
 import { at } from '$test';
 
 // ENC-ST-001 (AR-07, AR-12, QA-15): every derivation equals the prototype's value at every party.js moment.
@@ -47,6 +47,7 @@ interface SungFixture {
 	singer: { singerId: string };
 	partner: { singerId: string } | null;
 	songId: string;
+	song: RecapSong;
 	cheers: number;
 }
 interface Fixture {
@@ -114,9 +115,19 @@ describe('recapOf', () => {
 	test('the finale with its own song added: the same totals as party.js recap()', () => {
 		const P = load('finale');
 		const f = fixture('finale');
-		const valerie = { turnId: 'turn-sam-valerie', singer: ref('sam'), partner: null, songId: 'valerie', cheers: 7 };
+		const song = { id: 'valerie', title: 'Valerie', artist: 'Amy Winehouse', signColour: 'orange' as const };
+		const valerie = {
+			turnId: 'turn-sam-valerie',
+			singer: ref('sam'),
+			partner: null,
+			songId: 'valerie',
+			song,
+			cheers: 7
+		};
 		const ours = recapOf([...f.sung, valerie], here(f), firstsOf);
 		const theirs = plain(P.recap('finale', { who: 'sam', song: 'valerie', cheers: 7 }));
+		// ENC-API-055 acceptance: 10 songs, 7 singers, 56 cheers, 8 people.
+		expect(ours).toMatchObject({ songs: 10, singers: 7, cheers: 56, people: 8, privateCount: 0 });
 		expect(ours.songs).toBe(theirs.songs);
 		expect([ours.singers, ours.people, ours.cheers]).toEqual([
 			theirs.singers as number,
@@ -137,6 +148,51 @@ describe('recapOf', () => {
 			duets: [],
 			firsts: [],
 			privateCount: 0
+		});
+	});
+
+	// ENC-API-055 (OD-12, OPEN-Q10): at the finale, Theo (the loudest so far) and Mina (in the duet) opt out.
+	test('opted-out people are counted and never named: loud drops to the loudest song naming neither', () => {
+		const f = fixture('finale');
+		const hidden = new Set(['theo', 'mina']);
+		const r = recapOf(f.sung, here(f), firstsOf, hidden);
+		const open = recapOf(f.sung, here(f), firstsOf);
+		expect([r.songs, r.singers, r.people, r.cheers]).toEqual([open.songs, open.singers, open.people, open.cheers]);
+		expect(r.privateCount).toBe(2);
+		expect(open.loud?.singer).toEqual(ref('theo'));
+		// The next loudest are Mina's take-on-me and Ruth's jolene at 6; the first of them names Mina, so Ruth's.
+		expect(r.loud).toMatchObject({ songId: 'jolene', singer: ref('ruth'), cheers: 6 });
+		expect(r.duets).toEqual([]);
+		const sent = JSON.stringify(r);
+		for (const id of hidden) expect(sent).not.toContain(id);
+	});
+
+	test('a hidden person is never a first; with nobody else to name, loud is null', () => {
+		const solo: SungEntry = { ...fixture('finale').sung[4]!, partner: null };
+		expect(solo.singer).toEqual(ref('ruth'));
+		const r = recapOf([solo], 3, firstsOf, new Set(['ruth']));
+		expect(r).toMatchObject({ songs: 1, singers: 1, loud: null, duets: [], firsts: [], privateCount: 1 });
+		expect(recapOf([solo], 3, firstsOf).firsts).toEqual([ref('ruth')]);
+	});
+});
+
+describe('myTonightOf (MeView.tonight)', () => {
+	const f = fixture('finale');
+
+	test('your songs and duets, newest first, each with its song inline and the other singer as partner', () => {
+		expect(myTonightOf(f.sung, 'mina')).toEqual([
+			{ songId: 'shallow', song: f.sung[7]!.song, cheers: 6, partner: ref('priya') },
+			{ songId: 'take-on-me', song: f.sung[2]!.song, cheers: 6 }
+		]);
+		expect(myTonightOf(f.sung, 'sam')).toEqual([]);
+	});
+
+	test('yours only: an opted-out singer still sees their own songs; an opted-out partner is left off', () => {
+		expect(myTonightOf(f.sung, 'mina', new Set(['mina'])).map((m) => m.songId)).toEqual(['shallow', 'take-on-me']);
+		expect(myTonightOf(f.sung, 'priya', new Set(['mina']))[0]).toEqual({
+			songId: 'shallow',
+			song: f.sung[7]!.song,
+			cheers: 6
 		});
 	});
 });

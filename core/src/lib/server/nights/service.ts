@@ -48,22 +48,23 @@ export function recordTurn(
 			const singer = app.singers.byId(entry.singerId);
 			// A Delete me between the end and this write unlinked the singer; the turn was the person's, so it goes too.
 			if (!singer || (personAtEnd && !app.people.exists(personAtEnd))) return;
-			if (!app.nights.isRecording([singer.id, singer.personId])) return;
-			app.nights.record(
-				{
-					roomId: singer.roomId,
-					singerId: singer.id,
-					personId: singer.personId,
-					mediaId: entry.mediaId,
-					entryId: entry.id,
-					startedAt: app.playLog.startedAt(entry.id) ?? endedAt,
-					endedAt,
-					end,
-					...endedWith,
-					...partner
-				},
-				counts
-			);
+			const turn = {
+				roomId: singer.roomId,
+				singerId: singer.id,
+				personId: singer.personId,
+				mediaId: entry.mediaId,
+				entryId: entry.id,
+				startedAt: app.playLog.startedAt(entry.id) ?? endedAt,
+				endedAt,
+				end,
+				...endedWith,
+				...partner
+			};
+			// "Don't keep my nights": never written, but held so tonight's recap still counts them (D-17, OD-12).
+			if (app.nights.isRecording([singer.id, singer.personId])) app.nights.record(turn, counts);
+			else app.nights.holdUnkept(turn, counts);
+			// The write lands after the handoff's frames, so the recap and `sungTonight` go out in one more broadcast.
+			app.roomChanged?.();
 		} catch (err) {
 			console.warn(`[core] could not record a turn in its night: ${(err as Error).message}`);
 		}

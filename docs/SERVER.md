@@ -821,7 +821,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   settings writes, the model profile and its quality ceiling included (D-15, D-31), and `GET /api/metrics`, since
   guests get no metrics (D-16). HOST-ONLY (403): the `/metrics/[mediaId]` and `/admin` pages; the song page offers the
   lyrics re-pick to the host alone. ROOM CONTROLS (D-02, [The room host](#the-room-host)): every field of
-  `PUT /api/room/settings` (`settings`), `POST /api/screens` (`screens`), `POST /api/host/tonight` (`night`) and
+  `PUT /api/room/settings` (`settings`), `POST /api/screens` (`screens`), `POST /api/room/night/show` (`night`) and
   `POST|DELETE /api/people/:id/remove` (`people`) are any joined singer's, `401 not_joined` without a session in
   the active room and `403 locked` when the room's host locked that control; an admin session alone is not joined.
   `POST|DELETE /api/room/host` and `PUT /api/room/host/locks` are the room host's own. Everything that mutates a caller's own record or queues work is
@@ -1468,16 +1468,50 @@ are PR 3 ([FRONTEND.md](FRONTEND.md#your-night)); the TV's come later. `src/lib/
   kept person's rows stay until Delete me, or until the person is pruned after 180 days with no phone. Both periods
   are constants for now.
 - **Nothing reaches another phone.** No frame carries a performance, and the host has no route to a guest's
-  history: the host cookie is not a singer cookie. The TV gets only the room's recap below.
+  history: the host cookie is not a singer cookie. The room gets only [the recap](#the-recap) below, and your own
+  songs tonight (`me.tonight`) reach only your own phones.
+
+### The recap
+
+D-17 (ENC-API-055; T-11, T-12, G-34, S-07). The room's recap totals are worked out on the server, once per
+broadcast, by the shared `recapOf()` in `src/lib/party/derive.ts` (`src/lib/server/nights/recap.ts`). They go out as
+the snapshot's `recap` (and the `recap` delta), and the same pass fills each phone's own `me.tonight`. Phones and the
+TV never compute it.
+
+- **Tonight's turns.** The room's `performances` rows over the last 48 hours, plus the turns held in memory for
+  people who opted out (below), cut to the latest run with no 6-hour gap (`tonightPlays`).
+- **What counts as sung (DL-BLD-59).** A finished turn, or one skipped or ended with End song after
+  `SUNG_MIN_PLAY_MS` (30 s) of playback (`countsAsSung`, the same rule as the shelves' SQL). A skip under 30 s
+  never counts, and neither does a failed turn. The songs, singers, cheers, the loudest song, duets, firsts and
+  `me.tonight` all use it.
+- **Totals.** `songs`, `singers` (singers and joined duet partners), `cheers` (people, summed per song) and `people`
+  (everyone in the room, here and away, so going away moves no recap). `duets` lists the joined duets. `firsts` are
+  those with no song before tonight: by person once kept, otherwise by singer.
+- **Opted out (OD-12, OPEN-Q10).** "Don't keep my nights" still writes no row. The turn is held in memory only
+  (`NightLog.holdUnkept`), so a restart forgets it. Those people, and a partner or singer whose kept row now
+  belongs to someone who opted out, are counted in every total and in `privateCount`, and never named. A song with
+  one of them on it is never `loud` (the loudest song that names nobody who opted out is) and never a duet, and they
+  are never a first. `me.tonight` is yours alone, so it still lists an opted-out person's own songs. It leaves off a
+  partner who opted out.
+- **Songs inline (DL-BLD-39).** `loud`, `duets` and `me.tonight` carry `RecapSong` (`id`, `title`, `artist`,
+  `signColour`), read from the media row, so a recap renders after the line and the song map are empty. The wire
+  `Song` has no sign colour or art until D-36, so every recap song is the store's default `pink`, with no `artId`.
+- **When it moves.** A turn's row is written just after its handoff frame, so `recordTurn` broadcasts once more
+  when it lands. The pass is cached until a turn is written, someone opts in or out, the headcount moves, or a
+  minute passes.
 
 ### Tonight
 
-Proposal 29, PR 4. The host's "Show the night" plays the room's night on the TV (`src/lib/server/nights/tonight.ts`).
+Proposal 29, PR 4. "Show the night" plays the room's night on the TV (`src/lib/server/nights/tonight.ts`).
 
-- **The route.** `POST /api/host/tonight` is the `night` room control ([The room host](#the-room-host)): anyone
-  joined unless the room's host locked it, refused (`401 not_joined`, `403 locked`) before anything is read. It answers 409 `busy` while a song is current or any turn is waiting, so it never plays
-  over a song. It answers 404 `empty` when there is no night to show. Otherwise it publishes one
-  `tv:tonight` frame on `roomTvTopic`, which phones never subscribe to. Nothing plays it on its own.
+- **The route.** `POST /api/room/night/show` (D-17; it replaced `POST /api/host/tonight`) is the `night` room
+  control ([The room host](#the-room-host)): anyone joined unless the room's host locked it, refused
+  (`401 not_joined`, `403 locked`) before anything is read. It answers `409 stale` with `detail.reason: busy` while
+  a song is current or any turn is waiting, so it never plays over a song. It answers `404 not_found` with
+  `detail.reason: empty` when nothing counts as sung tonight ([The recap](#the-recap)). Otherwise it answers
+  `ApiOk<{ recap }>` and publishes one `tv:tonight` frame on `roomTvTopic`, which phones never subscribe to. Nothing
+  plays it on its own. The old queue page calls it through `legacyShowNight` (legacy-adapter). The old TV's
+  `tv:tonight` story below is still built by `buildTonight`, until T-11's switch PR shows the recap instead.
 - **What the room saw.** Tonight is the latest run of `plays` with no 6-hour gap, ending within 6 hours of now
   (`tonightPlays`, looking back 48 hours). `plays` is singer-free, so a song the room heard counts whoever sang
   it. A turn that wouldn't play (`end: failed`) is not counted.

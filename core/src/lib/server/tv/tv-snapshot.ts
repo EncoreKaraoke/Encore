@@ -82,9 +82,27 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	const nextTurn = next && !next.again ? waiting.find((t) => t.id === next.turnId) : undefined;
 	const nextUp = nextTurn ? tvTurn(nextTurn) : null;
 	const line = waiting.slice(0, TV_LINE).map(tvTurn);
+	const songOnStage = now ? room.songs.find((s) => s.id === now.songId) : undefined;
 
-	// Only the people the TV shows: who's here (newest), the stage, the line and next up.
+	const sceneOf = scene({
+		now: facts.now,
+		here: here.length,
+		started: r.started,
+		boxReady: facts.scene?.boxReady ?? true,
+		ended: facts.scene?.ended ?? false,
+		audioBlocked: facts.scene?.audioBlocked ?? false,
+		testing: facts.scene?.testing ?? false,
+		stage: now ? { introEndsAt: facts.scene?.introEndsAt ?? null, songReady: songOnStage?.state === 'ready' } : null,
+		hold: facts.scene?.hold ?? null
+	});
+	const recap = sceneOf === 'so-far' || sceneOf === 'finale' ? room.recap : undefined;
+
+	// Only the people the TV shows: who's here (newest), the stage, the line, next up, and whom the recap names
+	// (never anyone who opted out: recapOf() leaves them unnamed).
 	const refs: (PersonRef | null | undefined)[] = [
+		...(recap
+			? [recap.loud?.singer, recap.loud?.partner, ...recap.duets.flatMap((d) => [d.singer, d.partner]), ...recap.firsts]
+			: []),
 		...newest,
 		...[...line, ...(nextUp ? [nextUp] : [])].flatMap((t) => [t.singer, t.partner]),
 		now?.singer,
@@ -94,19 +112,6 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	const shown = new Set(refs.filter((p): p is PersonRef => !!p).map((p) => p.singerId));
 	const people: TvSnapshot['people'] = {};
 	for (const p of room.people) if (shown.has(p.singerId)) people[p.singerId] = { firstName: p.firstName, slot: p.slot };
-
-	const song = now ? room.songs.find((s) => s.id === now.songId) : undefined;
-	const sceneOf = scene({
-		now: facts.now,
-		here: here.length,
-		started: r.started,
-		boxReady: facts.scene?.boxReady ?? true,
-		ended: facts.scene?.ended ?? false,
-		audioBlocked: facts.scene?.audioBlocked ?? false,
-		testing: facts.scene?.testing ?? false,
-		stage: now ? { introEndsAt: facts.scene?.introEndsAt ?? null, songReady: song?.state === 'ready' } : null,
-		hold: facts.scene?.hold ?? null
-	});
 
 	// As the old /tv page builds it: no code, no `?room=`.
 	const joinUrl = r.code ? `${facts.joinOrigin}/?room=${encodeURIComponent(r.code)}` : `${facts.joinOrigin}/`;
@@ -147,7 +152,7 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 		ticker: [],
 		notices: facts.notices ?? [],
 		boxWarnings: r.boxWarnings,
-		...(sceneOf === 'so-far' || sceneOf === 'finale' ? { recap: room.recap } : {}),
+		...(recap ? { recap } : {}),
 		// shortcut: the T-05 making card reads D-16's jobs, and `extras` is D-48 (ENC-TVX-005); both empty until then.
 		extras: {}
 	};

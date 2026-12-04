@@ -421,6 +421,12 @@
 			"loud": {
 				"turnId": "turn-bart-jolene",
 				"songId": "jolene",
+				"song": {
+					"id": "jolene",
+					"title": "Jolene",
+					"artist": "Dolly Parton",
+					"signColour": "cyan"
+				},
 				"singer": {
 					"singerId": "bart"
 				},
@@ -439,6 +445,12 @@
 			},
 			"partner": null,
 			"songId": "jolene",
+			"song": {
+				"id": "jolene",
+				"title": "Jolene",
+				"artist": "Dolly Parton",
+				"signColour": "cyan"
+			},
 			"cheers": 7
 		},
 		{
@@ -448,6 +460,12 @@
 			},
 			"partner": null,
 			"songId": "take-on-me",
+			"song": {
+				"id": "take-on-me",
+				"title": "Take On Me",
+				"artist": "a-ha",
+				"signColour": "orange"
+			},
 			"cheers": 7
 		},
 		{
@@ -457,6 +475,12 @@
 			},
 			"partner": null,
 			"songId": "wannabe",
+			"song": {
+				"id": "wannabe",
+				"title": "Wannabe",
+				"artist": "Spice Girls",
+				"signColour": "cyan"
+			},
 			"cheers": 6
 		},
 		{
@@ -466,6 +490,12 @@
 			},
 			"partner": null,
 			"songId": "girls-fun",
+			"song": {
+				"id": "girls-fun",
+				"title": "Girls Just Want to Have Fun",
+				"artist": "Cyndi Lauper",
+				"signColour": "lilac"
+			},
 			"cheers": 5
 		}
 	],
