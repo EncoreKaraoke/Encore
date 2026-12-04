@@ -1,5 +1,5 @@
-// The one party store every surface reads (01 §4.1, AR-10, AR-11, AR-14). Only applySnapshot and applyDelta
-// write it. Rows keep the wire shape, so derive.ts takes them as they are on both server and client.
+// The one party store every surface reads (01 §4.1, AR-10, AR-11, AR-14). Only applySnapshot and applyDeltas
+// write it. Rows keep the wire shape, so derive.ts takes them as they are on both server and client (DL-BLD-26).
 import { SvelteMap } from 'svelte/reactivity';
 import { nextUpOf } from './derive';
 import type {
@@ -8,48 +8,48 @@ import type {
 	Now,
 	Person,
 	PersonId,
+	PersonView,
 	RecapTotals,
 	RoomSnapshot,
 	RoomView,
 	Song,
 	SongId,
+	SongView,
 	Turn,
-	TurnId
+	TurnId,
+	TurnView
 } from './types';
 
 type Cheers = RoomSnapshot['cheers'];
 type TvStatus = RoomSnapshot['tv']['status'];
+// shortcut: the wire Song has no signColour or tags until D-36; they are read off the row when the server sends them.
+type SongRow = Song & Partial<Pick<SongView, 'signColour' | 'tags'>>;
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
-/** Writes only the fields that changed, so a row's other readers don't rerun. */
-function patch<T extends object>(row: T, next: Partial<T>, drop = false) {
+/** Writes only the fields that changed, so a row's other readers don't rerun. True when anything changed. */
+function patch<T extends object>(row: T, next: Partial<T>, drop = false): boolean {
 	const r = row as Record<string, unknown>;
-	for (const [k, v] of Object.entries(next)) if (!same(r[k], v)) r[k] = v;
-	if (drop) for (const k of Object.keys(r)) if (!(k in next)) delete r[k];
-}
-
-function upsert<T extends object>(rows: SvelteMap<string, T>, id: string, next: T) {
-	const row = rows.get(id);
-	if (row) patch(row, next, true);
-	else {
-		const fresh = $state({ ...next });
-		rows.set(id, fresh);
-	}
-}
-
-function sync<T extends object>(rows: SvelteMap<string, T>, list: readonly T[], idOf: (row: T) => string) {
-	const ids = new Set(list.map(idOf));
-	for (const id of rows.keys()) if (!ids.has(id)) rows.delete(id);
-	for (const row of list) upsert(rows, idOf(row), row);
+	let changed = false;
+	for (const [k, v] of Object.entries(next))
+		if (!same(r[k], v)) {
+			r[k] = v;
+			changed = true;
+		}
+	if (drop)
+		for (const k of Object.keys(r))
+			if (!(k in next)) {
+				delete r[k];
+				changed = true;
+			}
+	return changed;
 }
 
 export class PartyStore {
 	room = $state<RoomView | null>(null);
 	me = $state<MeView | null>(null);
 	people = new SvelteMap<PersonId, Person>();
-	/** Songs only accumulate: no delta removes one. */
-	songs = new SvelteMap<SongId, Song>();
+	songs = new SvelteMap<SongId, SongRow>();
 	turns = new SvelteMap<TurnId, Turn>();
 	lineOrder = $state<TurnId[]>([]);
 	now = $state<Now | null>(null);
@@ -61,39 +61,165 @@ export class PartyStore {
 	myTurns = $derived(this.lineOrder.filter((id) => this.turns.get(id)?.mine));
 	nextUp = $derived(nextUpOf(this.lineOrder, this.turns, this.now));
 
+	/** One counter per row (`turn:id`, `person:id`, `song:id`), bumped when the row changes: what a view caches on. */
+	#rev = new SvelteMap<string, number>();
+	/* eslint-disable svelte/prefer-svelte-reactivity -- plain bookkeeping, never rendered; #rev is what readers track */
+	#views = new Map<string, { version: number; a: unknown; b: unknown; c: unknown; view: unknown }>();
+	/** How many turns, `now` and mounted shelves use each song; a song at 0 goes after the batch (DL-BLD-27). */
+	#songRefs = new Map<SongId, number>();
+	#held = new Map<SongId, number>();
+	#unused = new Set<SongId>();
+	/* eslint-enable svelte/prefer-svelte-reactivity */
+
 	applySnapshot(s: RoomSnapshot) {
 		if (this.room) patch(this.room, s.room, true);
 		else this.room = s.room;
 		if (this.me && s.me) patch(this.me, s.me, true);
 		else this.me = s.me;
-		sync(this.people, s.people, (p) => p.singerId);
-		sync(this.songs, s.songs, (x) => x.id);
-		sync(this.turns, s.turns, (t) => t.id);
-		this.setOrder(s.turns.map((t) => t.id));
-		this.setNow(s.now);
+		this.#sync('person', this.people, s.people, (p) => p.singerId);
+		this.#sync('song', this.songs, s.songs, (x) => x.id);
+		this.#sync('turn', this.turns, s.turns, (t) => t.id);
+		this.#setOrder(s.turns.map((t) => t.id));
+		this.#setNow(s.now);
 		this.cheers = s.cheers;
 		this.tv = s.tv.status;
 		this.recap = s.recap;
+		this.#recount();
+	}
+
+	/** Applies one coalesced batch, then drops the songs nothing uses any more. */
+	applyDeltas(batch: readonly Delta[]) {
+		for (const d of batch) this.#apply(d);
+		this.#prune();
 	}
 
 	applyDelta(d: Delta) {
+		this.applyDeltas([d]);
+	}
+
+	/** A mounted shelf keeps its songs in the store until it calls the returned release. */
+	hold(songIds: readonly SongId[]): () => void {
+		for (const id of songIds) {
+			this.#held.set(id, (this.#held.get(id) ?? 0) + 1);
+			this.#ref(id, 1);
+		}
+		return () => {
+			for (const id of songIds) {
+				const n = (this.#held.get(id) ?? 0) - 1;
+				if (n > 0) this.#held.set(id, n);
+				else this.#held.delete(id);
+				this.#ref(id, -1);
+			}
+			this.#prune();
+		};
+	}
+
+	/** The same object until the person's row changes, so a re-render allocates nothing. */
+	personView(id: PersonId): PersonView | null {
+		const p = this.people.get(id);
+		if (!p) return null;
+		return this.#cached(`person:${id}`, this.#version(`person:${id}`), null, null, null, () => ({
+			id: p.singerId,
+			name: p.name,
+			firstName: p.firstName,
+			slot: p.slot,
+			here: p.here,
+			away: p.away,
+			isHost: p.isHost,
+			joinedAt: p.joinedAt,
+			...(p.awaySince !== undefined ? { awaySince: p.awaySince } : {}),
+			sungTonight: p.sungTonight
+		}));
+	}
+
+	songView(id: SongId): SongView | null {
+		const s = this.songs.get(id);
+		if (!s) return null;
+		return this.#cached(`song:${id}`, this.#version(`song:${id}`), null, null, null, () => ({
+			id: s.id,
+			title: s.title,
+			artist: s.artist,
+			...(s.year !== undefined ? { year: s.year } : {}),
+			durationSec: s.durationSec,
+			state: s.state,
+			duet: s.duet,
+			signColour: s.signColour ?? 'pink',
+			tags: s.tags ?? []
+		}));
+	}
+
+	/** The turn with its people and song resolved; new only when the turn, its people or its song change. */
+	turnView(id: TurnId): TurnView | null {
+		const t = this.turns.get(id);
+		if (!t) return null;
+		const singer = this.personView(t.singer.singerId);
+		const partner = t.partner ? this.personView(t.partner.singerId) : null;
+		const song = this.songView(t.songId);
+		if (!singer || !song || (t.partner && !partner)) return null;
+		// The person and song views are themselves cached, so their identity stands in for their versions.
+		return this.#cached(`turn:${id}`, this.#version(`turn:${id}`), singer, partner, song, () => ({
+			id: t.id,
+			place: t.place,
+			singer,
+			partner,
+			song,
+			status: t.status,
+			mine: t.mine,
+			etaMin: t.etaMin
+		}));
+	}
+
+	#version(key: string) {
+		return this.#rev.get(key) ?? 0;
+	}
+
+	#bump(key: string) {
+		this.#rev.set(key, this.#version(key) + 1);
+	}
+
+	/** A hit compares a number and up to three references, so it allocates nothing. */
+	#cached<V>(id: string, version: number, a: unknown, b: unknown, c: unknown, build: () => V): V {
+		const hit = this.#views.get(id);
+		if (hit && hit.version === version && hit.a === a && hit.b === b && hit.c === c) return hit.view as V;
+		const view = build();
+		this.#views.set(id, { version, a, b, c, view });
+		return view;
+	}
+
+	#apply(d: Delta) {
 		switch (d.type) {
-			case 'turn.upsert':
-				return upsert(this.turns, d.turn.id, d.turn);
+			case 'turn.upsert': {
+				const was = this.turns.get(d.turn.id)?.songId;
+				this.#upsert('turn', this.turns, d.turn.id, d.turn);
+				if (was !== d.turn.songId) {
+					if (was) this.#ref(was, -1);
+					this.#ref(d.turn.songId, 1);
+				}
+				return;
+			}
 			case 'turn.remove':
-				this.turns.delete(d.id);
+				this.#remove('turn', this.turns, d.id);
 				if (this.lineOrder.includes(d.id)) this.lineOrder = this.lineOrder.filter((id) => id !== d.id);
 				return;
 			case 'line.order':
-				return this.setOrder(d.ids);
+				return this.#setOrder(d.ids);
 			case 'person.upsert':
-				return upsert(this.people, d.person.singerId, d.person);
+				return this.#upsert('person', this.people, d.person.singerId, d.person);
 			case 'person.remove':
-				return void this.people.delete(d.id);
+				return this.#remove('person', this.people, d.id);
 			case 'song.upsert':
-				return upsert(this.songs, d.song.id, d.song);
-			case 'playback':
-				return this.setNow(d.now);
+				this.#upsert('song', this.songs, d.song.id, d.song);
+				if (!this.#songRefs.has(d.song.id)) this.#unused.add(d.song.id);
+				return;
+			case 'playback': {
+				const was = this.now?.songId;
+				this.#setNow(d.now);
+				if (was !== d.now?.songId) {
+					if (was) this.#ref(was, -1);
+					if (d.now) this.#ref(d.now.songId, 1);
+				}
+				return;
+			}
 			case 'cheers':
 				this.cheers = { people: d.people, cheering: d.cheering, recent: d.recent };
 				return;
@@ -119,11 +245,62 @@ export class PartyStore {
 		}
 	}
 
-	private setOrder(ids: TurnId[]) {
+	#upsert<T extends object>(kind: string, rows: SvelteMap<string, T>, id: string, next: T) {
+		const row = rows.get(id);
+		if (row) {
+			if (patch(row, next, true)) this.#bump(`${kind}:${id}`);
+			return;
+		}
+		const fresh = $state({ ...next });
+		rows.set(id, fresh);
+		this.#bump(`${kind}:${id}`);
+	}
+
+	#remove<T extends object>(kind: string, rows: SvelteMap<string, T>, id: string) {
+		const row = rows.get(id);
+		if (!row) return;
+		if (kind === 'turn') this.#ref((row as Turn).songId, -1);
+		rows.delete(id);
+		this.#views.delete(`${kind}:${id}`);
+		this.#bump(`${kind}:${id}`);
+	}
+
+	#sync<T extends object>(kind: string, rows: SvelteMap<string, T>, list: readonly T[], idOf: (row: T) => string) {
+		const ids = new Set(list.map(idOf)); // eslint-disable-line svelte/prefer-svelte-reactivity -- local lookup
+		for (const id of rows.keys()) if (!ids.has(id)) this.#remove(kind, rows, id);
+		for (const row of list) this.#upsert(kind, rows, idOf(row), row);
+	}
+
+	#ref(id: SongId, by: number) {
+		const n = (this.#songRefs.get(id) ?? 0) + by;
+		if (n > 0) this.#songRefs.set(id, n);
+		else {
+			this.#songRefs.delete(id);
+			this.#unused.add(id);
+		}
+	}
+
+	/** A snapshot is whole, so its counts are rebuilt rather than patched; its songs all stay until a delta. */
+	#recount() {
+		this.#songRefs.clear();
+		this.#unused.clear();
+		for (const [id, n] of this.#held) this.#songRefs.set(id, n);
+		const use = (id: SongId) => this.#songRefs.set(id, (this.#songRefs.get(id) ?? 0) + 1);
+		for (const t of this.turns.values()) use(t.songId);
+		if (this.now) use(this.now.songId);
+		for (const id of this.songs.keys()) if (!this.#songRefs.has(id)) this.#unused.add(id);
+	}
+
+	#prune() {
+		for (const id of this.#unused) if (!this.#songRefs.has(id)) this.#remove('song', this.songs, id);
+		this.#unused.clear();
+	}
+
+	#setOrder(ids: TurnId[]) {
 		if (!same(this.lineOrder, ids)) this.lineOrder = ids;
 	}
 
-	private setNow(now: Now | null) {
+	#setNow(now: Now | null) {
 		if (this.now && now && this.now.turnId === now.turnId) patch(this.now, now, true);
 		else this.now = now;
 	}
