@@ -1,7 +1,7 @@
 // G-05 Discover: the pure parts (the status line, last call, which shelves show, the server's songs as views), so each
 // rule is unit-tested once. The page reads the party store and hands these their inputs.
 import { t } from '$lib/copy';
-import type { CrateSummary, PlaylistSummary, Shelf, Song } from '$lib/contract';
+import type { CrateSummary, Phase, PlaylistSummary, Shelf, Song } from '$lib/contract';
 import type { SongView } from '$lib/party/types';
 
 /** The page's HTTP lists, as its server load hands them over: null for a list that didn't load. */
@@ -49,9 +49,26 @@ export const songViewOf = (s: Song, i: number): SongView => ({
 export const isFirstTimer = (lists: DiscoverLists): boolean =>
 	(lists.playlists?.length ?? 0) === 0 && !lists.shelves?.some((s) => s.id === 'you-sang-last-time');
 
-/** The song shelves, in the server's order (its order is the render order, G-05 §7). The order markers `crates` and
- *  `your-playlists` carry no songs; the page draws their rails from the crate and playlist lists. */
-export const songShelves = (shelves: Shelf[]): Shelf[] => shelves.filter((s) => s.songs.length > 0);
+/** What the page draws, in the server's order (G-05 §7): each song shelf, and the crate tiles where the `crates`
+ *  marker is. With no marker the tiles go after the song shelves. shortcut: the `your-playlists` marker draws nothing;
+ *  the playlists rail stays after the shelves until G-12's cards. */
+export type DiscoverBlock = { kind: 'shelf'; shelf: Shelf } | { kind: 'crates' };
+export function discoverBlocks(shelves: Shelf[], hasCrates: boolean): DiscoverBlock[] {
+	const out: DiscoverBlock[] = [];
+	for (const s of shelves) {
+		if (s.songs.length > 0) out.push({ kind: 'shelf', shelf: s });
+		else if (s.id === 'crates' && hasCrates) out.push({ kind: 'crates' });
+	}
+	if (hasCrates && !out.some((b) => b.kind === 'crates')) out.push({ kind: 'crates' });
+	return out;
+}
+
+/** The crate the lead shelf shows, as the server picks it (the featured crate, else the room phase's first crate),
+ *  and only when its name is the shelf's title: the browse list leaves out a crate under 3 ready songs. */
+export function leadCrateOf(shelf: Shelf, crates: CrateSummary[], phase: Phase): CrateSummary | undefined {
+	const crate = crates.find((c) => c.featured) ?? crates.find((c) => c.phase === phase);
+	return crate?.name === shelf.title ? crate : undefined;
+}
 
 /** "More crates from Alex" when one person made every listed crate, else "More crates" (DL-00-32). */
 export function moreCratesTitle(crates: CrateSummary[], nameOf: (id: string) => string | undefined): string {

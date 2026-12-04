@@ -13,7 +13,7 @@
 	import { durations } from '$lib/design/tokens';
 	import { party } from '$lib/party/store.svelte';
 	import type { SongView } from '$lib/party/types';
-	import type { ShelfId } from '$lib/contract';
+	import type { CrateSummary, ShelfId } from '$lib/contract';
 	import { ops } from '$lib/client/shell/session';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { Button } from '$lib/components/ui/button';
@@ -28,9 +28,10 @@
 	import Moon from '$lib/components/enc/icons/Moon.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
 	import {
+		discoverBlocks,
 		isFirstTimer,
+		leadCrateOf,
 		moreCratesTitle,
-		songShelves,
 		songsLeft,
 		songViewOf,
 		statusLine,
@@ -105,6 +106,25 @@
 	const TILE_COLOURS = ['cheer', 'primary', 'add', 'late'] as const;
 </script>
 
+{#snippet crateTiles(crates: CrateSummary[])}
+	<section class="crates" data-region="crate-tiles">
+		<h3>{moreCratesTitle(crates, (id) => party.people.get(id)?.firstName)}</h3>
+		<ul>
+			{#each crates as crate, i (crate.id)}
+				<li>
+					<BrowseTile
+						href={`/crates/${crate.id}`}
+						label={crate.name}
+						caption={d.crateReady(crate.readyCount)}
+						icon={crate.featured ? Star : Host}
+						colour={TILE_COLOURS[i % TILE_COLOURS.length]!}
+					/>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/snippet}
+
 <main class="discover" data-region="discover">
 	<div class="pin" data-region="discover-pin">
 		<div class="door">
@@ -154,14 +174,26 @@
 							></span
 						>
 					</div>
-				{:else}
-					{#each songShelves(loaded.shelves) as shelf (shelf.id)}
+				{/if}
+				{#each discoverBlocks(loaded.shelves ?? [], !!loaded.crates?.length) as block (block.kind === 'shelf' ? block.shelf.id : 'crates')}
+					{#if block.kind === 'crates'}
+						{@render crateTiles(loaded.crates ?? [])}
+					{:else}
+						{@const shelf = block.shelf}
 						{@const copy = shelfCopy[shelf.id]}
+						{@const lead = shelf.id === 'featured-crate' ? leadCrateOf(shelf, loaded.crates ?? [], phase) : undefined}
+						{@const by = lead?.by && party.people.get(lead.by.singerId)?.firstName}
 						<Shelf
 							id={shelf.id}
 							title={copy?.title ?? shelf.title}
-							caption={copy?.caption ?? shelf.caption}
-							captionIcon={shelf.id === 'room-loves' ? Clap : shelf.id === 'featured-crate' ? Star : undefined}
+							caption={by ? t.chips.tag.pickedBy(by) : (copy?.caption ?? shelf.caption)}
+							captionIcon={shelf.id === 'room-loves'
+								? Clap
+								: shelf.id === 'featured-crate'
+									? lead && !lead.featured
+										? Host
+										: Star
+									: undefined}
 							songs={shelf.songs.map(songViewOf)}
 							seeAllHref={shelf.seeAll ? seeAll[shelf.id] : undefined}
 							layout="rail"
@@ -179,27 +211,8 @@
 								/>
 							{/snippet}
 						</Shelf>
-					{/each}
-				{/if}
-
-				{#if loaded.crates?.length}
-					<section class="crates" data-region="crate-tiles">
-						<h3>{moreCratesTitle(loaded.crates, (id) => party.people.get(id)?.firstName)}</h3>
-						<ul>
-							{#each loaded.crates as crate, i (crate.id)}
-								<li>
-									<BrowseTile
-										href={`/crates/${crate.id}`}
-										label={crate.name}
-										caption={d.crateReady(crate.readyCount)}
-										icon={crate.featured ? Star : Host}
-										colour={TILE_COLOURS[i % TILE_COLOURS.length]!}
-									/>
-								</li>
-							{/each}
-						</ul>
-					</section>
-				{/if}
+					{/if}
+				{/each}
 
 				{#if loaded.playlists?.length}
 					<section class="playlists" data-region="playlists">

@@ -43,6 +43,22 @@ async function discover(world: World, name = 'Sam', busy = false) {
 const adds = <T extends { op: { op: string } }>(cmds: T[]) => cmds.filter((c) => c.op.op === 'line.add');
 const firstAdd = (page: Page) => page.locator(SHELF).getByRole('button', { name: /^Add / }).first();
 
+/** Sam makes a crate of the three songs and features it, then Discover reloads: the lead shelf is that crate. */
+async function featuredCrate(world: World, page: Page): Promise<void> {
+	const songIds = await Promise.all(
+		['caroline', 'prayer', 'bohemian'].map(async (q) => (await world.awaitDemoTrack(q)).id)
+	);
+	const made = await page.request.post('/api/room/crates', { data: { name: 'Bangers' } });
+	expect(made.ok(), `POST /api/room/crates -> ${made.status()}`).toBe(true);
+	const { id } = ((await made.json()) as { data: { id: string } }).data;
+	const items = await page.request.put(`/api/room/crates/${id}/items`, { data: { op: 'add-many', songIds } });
+	expect(items.ok(), `PUT items -> ${items.status()}`).toBe(true);
+	const featured = await page.request.put('/api/room/featured-crate', { data: { crateId: id } });
+	expect(featured.ok(), `PUT /api/room/featured-crate -> ${featured.status()}`).toBe(true);
+	await page.reload();
+	await expect(page.locator('[data-shelf="featured-crate"]')).toBeVisible({ timeout: 15_000 });
+}
+
 test.describe('previewed', () => {
 	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
 
@@ -127,6 +143,31 @@ test.describe('previewed', () => {
 		await expect.poll(() => adds(cmds).length, { timeout: 15_000 }).toBe(1);
 		await page.waitForTimeout(1_000);
 		expect(adds(cmds)).toHaveLength(1);
+		await worker.stop();
+	});
+
+	test('G-05 §4, §7: the lead crate says who picked it, and its tiles follow at the crates marker', async ({
+		world
+	}) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await discover(world, 'Sam');
+		await featuredCrate(world, page);
+		const lead = page.locator('[data-shelf="featured-crate"]');
+		await expect(lead.getByRole('heading', { name: 'Bangers' })).toBeVisible();
+		await expect(lead).toContainText('Picked by Sam');
+		// The server's order, featured-crate then crates (#2480), with no song shelf between them in this room.
+		const order = await page
+			.locator('[data-shelf], [data-region="crate-tiles"]')
+			.evaluateAll((els) => els.map((e) => e.getAttribute('data-shelf') ?? e.getAttribute('data-region')));
+		expect(order).toEqual(['featured-crate', 'crate-tiles']);
+		const dir = process.env.DISCOVER_SHOTS;
+		if (dir) {
+			await page.screenshot({ path: `${dir}/discover-crate-390.png`, fullPage: true });
+			await page.setViewportSize({ width: 320, height: 640 });
+			await page.waitForTimeout(300);
+			// The viewport, not the full page: a full-page shot draws the fixed dock where the 640 px viewport ended.
+			await page.screenshot({ path: `${dir}/discover-crate-320.png` });
+		}
 		await worker.stop();
 	});
 
