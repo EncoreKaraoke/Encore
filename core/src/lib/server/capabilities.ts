@@ -20,9 +20,7 @@ export type Capability =
 	/** Reset a kept person's phones: sign out every one and forget the person (docs/SERVER.md#kept-people). */
 	| 'people:reset'
 	/** See the room's screens on the Screens page. Acting on one is the `screens` room control. */
-	| 'screens:manage'
-	/** Read Ready for tonight, ask the machines to check again, and play its test sound on the TV. */
-	| 'ready:check';
+	| 'screens:manage';
 
 /** The Server side of the settings split (proposal 30 v2): processing, the library, accounts and the network.
  *  Everything else is the Party's, open to anyone joined. */

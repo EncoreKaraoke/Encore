@@ -4,6 +4,7 @@
 	import type { Component } from 'svelte';
 	import { t } from '$lib/copy';
 	import type { CheckView } from '$lib/party/types';
+	import { HARD_CHECKS } from '$lib/contract';
 	import { Button } from '$lib/components/ui/button';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import Tag, { type TagVariant } from '$lib/components/enc/tag/Tag.svelte';
@@ -30,8 +31,7 @@
 		onask: () => void;
 	} = $props();
 
-	// shortcut: D-13's HARD_CHECKS, which nobody can hide; read it from contract/checks.ts once the API PR adds it.
-	const HARD: readonly CheckView['id'][] = ['tv', 'join'];
+	const HARD: readonly CheckView['id'][] = HARD_CHECKS;
 	// shortcut: H-04's Screens route (C-08); the new-design route lands with that screen.
 	const SCREENS = '/room/screens';
 

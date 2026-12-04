@@ -969,7 +969,8 @@ quality ceiling included), the library, accounts, the join address and the opera
 queue (skip, reorder, remove, pick a song); the TV only displays.
 `can()` (`src/lib/server/capabilities.ts`) says what the machine lets an actor do: `settings:write-processing`,
 `settings:write-global`, `operator:read`, `media:delete`, `media:edit` and `people:reset` need `actor.host` (an admin);
-`player:control`, `screens:manage` and `ready:check` need a joined singer or an admin. The quality ceiling is the
+`player:control` and `screens:manage` need a joined singer or an admin; the setup checks ask a joined singer
+directly ([Setup checks](#setup-checks)). The quality ceiling is the
 model profile's (D-31), on the admin-only `PUT /api/admin/profile`. No room control is a capability, so an admin session alone
 changes nothing in the room (API-07).
 
@@ -1449,33 +1450,71 @@ waiting song. Rotation never reads it.
   trace of the song), `surprise-library.test.ts` (the real `/api/library` and `/api/search`), and the
   `surprise-song.spec.ts` probe.
 
-### Ready for tonight
+### Setup checks
 
-Proposal 39. The host's one check before guests arrive: six rows from live state, computed on each read, with no new
-storage (`$lib/ready.ts` for the rows, `src/lib/server/ready.ts` for the facts).
+03 D-13 (ENC-API-050) replaced proposal 39's `/api/host/ready*`. The room's seven checks are `Check[]`
+(`contract/state.ts`), in `CHECK_IDS` order: `tv`, `sound`, `join`, `make`, `space`, `screens` and `test`
+(`contract/checks.ts`). The phone lists six; `screens` is for the admin and the TV. `src/lib/server/checks/` builds
+them: `facts.ts` reads live state, `build.ts` turns it into checks (pure), and `service.ts` (`app.checks`) keeps the
+list built.
 
-| Route | Answers |
-| --- | --- |
-| `GET /api/host/ready` | `{ rows }`: TV, TV sound, karaoke maker, YouTube, lyrics, room for songs |
-| `POST /api/host/ready/recheck` | `{ asked: true }`; every connected worker gets `worker:recheck`. 429 `too-soon` within 5 s of the last |
-| `POST /api/host/ready/chime` | `{ sent: true }`; one `tv:chime` to the room's TV seat only. 409 `no-tv`, or `mid-song` while a song is current |
+The list is rebuilt every 15 s, on every `GET`, and after every check action. A rebuild that changes a check calls `roomChanged`,
+so the room gets `room.patch { checks, boxWarnings }`; a rebuild that only moves `lastChecked` tells nobody, so
+`lastChecked` is when the list last changed. `boxWarnings` are the box checks with a sentence (`make` → `maker`,
+`space` → `storage`) that are not ready and not hidden for the room.
 
-- **Anyone joined.** All three need `ready:check`, a Party capability since the settings split: the host or a
-  joined singer. The TV and a cookieless caller get 403 before anything is read. **The machine facts are the
-  host's**, as `/api/metrics` keeps worker details from a guest: `readyRows(facts, { machine })` leaves the
-  device out of the karaoke maker's status and every row's `detail` off for anyone but the host, so a guest
-  reads the same rows and states without them. No new listener, port or bind. No row carries a path, a host, a token or a worker id; a red row's
-  `detail` is the worker's error class (`lrcmux: DNS`).
-- **Each row says only what it checked.** `green` is a check that passed, `amber` works but slowly (a typical song
-  over 5 min), `red` comes with one fix line, and `wait` is asked but not answered. A lyrics check with no answer 2 s
-  after Check again reads red "Didn't answer", never green. Room for songs is free space on the media volume (under
-  `ENCORE_MEDIA_MAX_GB` when set) ÷ the library's median song, and red if it cannot be read in 2 s.
-- **Where each row comes from.**
-  - TV: the seat's screen (`app.screens.list()`).
-  - Sound: the seat's last `tv:audio`, which only the seated socket may send.
-  - Karaoke maker: the connected workers, `WorkerHub.canMake`, and the speed page's typical pick-to-ready over
-    30 days (3 songs at least).
-  - YouTube and lyrics: the workers' notes.
+| Route | Answers | Who |
+| --- | --- | --- |
+| `GET /api/room/checks` | `ApiOk<Check[]>` | joined, or an admin |
+| `POST /api/room/checks/{id}/recheck` | `ApiOk<Check>`; `make` sends every worker `worker:recheck`. 429 `rate_limited` (`Retry-After: 5`) within 5 s for the same check; 404 for an unknown id | joined |
+| `POST /api/room/checks/sound/test` | `ApiOk<{}>`; one `tv:chime` to the seat, then the sound check needs you. 409 `stale` with no TV seated; 429 `cooldown`, `detail.reason = 'song-playing'`, while a song is current | joined |
+| `POST /api/room/checks/sound/heard { heard }` | `ApiOk<{}>`; `true` is ready, `false` is not ready | joined |
+| `PUT /api/room/checks/{id}/hidden { hidden }` | `ApiOk<{}>`: Skip for tonight, for the room | see below |
+| `PUT /api/admin/box-warnings/{checkId}/hidden { hidden, restore? }` | `ApiOk<{}>`, or `{ restore: { by, at, sig } }` when it showed a hidden one | admin |
+
+- **Under every lock.** Ready for tonight stays open under any lock (R4B-07): reading, rechecking, the test sound and
+  "Did you hear it?" need only a joined singer. Nothing here asks `canRoom()`.
+- **Who may hide one for the room.** A box check (`join`, `make`, `space`, `BOX_CHECKS`) needs the room's host or an
+  admin, whatever the locks. This holds with no host too: then only an admin may (DL-BLD-55). A room check (`sound`,
+  `test`) is anyone joined's. A check in `HARD_CHECKS` (`tv`, `join`) is `403 forbidden` for everyone. Hiding a box
+  check sends `notice.box-hidden { by, what: checkId }`. Hide on my phone sends nothing; it is the phone's own.
+- **A skip lasts until the problem clears.** `room_check_state` keeps who hid each check and when, plus D-14's ask.
+  There is no `skip` state: a hidden check stays `not-ready`, with `hiddenForRoom`. When a check reports ready, its
+  row is deleted, so a problem that comes back shows again for everyone.
+- **The admin's Undo keeps the original author.** Showing a hidden box check from Admin answers `restore`: `by` and
+  `at` from the stored row, and `sig`, a token from [the shared signer](#signed-tokens) over `{ checkId, by, at }`
+  (use `box-warning.restore`, 10 s, single use). Re-hiding with that `restore` puts the same `by` and `at` back. An
+  expired, used or altered one is `410 undo_expired`, and a refused try does not spend it. Without `restore`, the
+  admin's own skip is stored under their phone's singer, or an empty `singerId` when no phone of theirs is in the
+  room (until D-45 gives the admin a PersonRef).
+- **The details are the admin's.** `details` is the technical line: the device, a worker's own note, the http
+  detail. `forGuest()` strips it from every guest's copy. Every socket gets the guest copy, since no socket is an
+  admin's until D-45; the admin reads the details from `GET /api/room/checks`. No check carries a path, a token or a
+  worker id. A note's `detail` is the worker's error class (`lrcmux: DNS`).
+- **Lines are composed here.** `name` is the copy key `room.check.<id>.name`. `line` is H-04 §8's sentence from
+  `copy/en.ts`, with its facts filled in (the TV's name, the minutes, the free space), so the phone, the TV and
+  Admin say the same thing.
+- **Where each check comes from.**
+  - `tv`: the seat's screen (`app.screens.list()`). Its fix, "Pair the TV", is the recheck.
+  - `sound`: in memory. It is untested until the chime plays, then needs you until someone answers. A seat whose
+    last `tv:audio` is `locked` adds the tap hint to the details. shortcut: it does not yet reset when
+    `settings.audioOutput` changes, because D-43 (ENC-API-143) adds that setting.
+  - `join`: ready when the box has an address phones can reach (the saved join address, `ENCORE_PUBLIC_ORIGIN`,
+    or a home-network address; `startupAddress()`). Plain http never turns it red; it adds a detail (DL-BLD-55).
+  - `make`: the connected workers, `WorkerHub.canMake`, a YouTube downloader with no `youtube-gap` note, and the
+    speed page's typical pick-to-ready over 30 days (3 songs at least). It is `checking` until a lyrics check
+    answers, at most 2 s after a recheck. A lyrics service out of reach, or a check that never answered, is a
+    detail, never red: songs are still made, with heard words.
+  - `space`: free space on the media volume (under `ENCORE_MEDIA_MAX_GB` when set) ÷ the library's median song.
+    Under 10 songs is not ready, and it is `checking` if the volume cannot be read in 2 s.
+  - `test`: shortcut: no short test song ships yet (D-37 plays one). Until then it is ready once a song with
+    lyrics played tonight, and its recheck reads that again.
+  - `screens`: shortcut: always ready with one TV, until D-41 (ENC-API-141).
+- **Schema.** `room_check_state (room_id, check_id, hidden_by, hidden_at, asked_by, asked_at)`, keyed by room and
+  check; `*_by` is a JSON PersonRef. `rooms.started_at` comes with D-13 and is written by D-39's Start the party;
+  until then `room.started` stays `true`.
+- **The old page.** `/settings/ready` reads these routes through `legacyReadyRows()` and the fetch helpers in
+  `ws/legacy-adapter.ts` (`// shim: legacy-adapter`), one row per check, until H-04's switch PR.
 - **Worker notes.** `worker:hello` carries `warnings: [{ code, text, detail? }]`, the lines the worker prints at
   boot: `youtube-gap`, `auto-lyrics-off`, `diarize-off`, `no-capabilities`, and `faster-setup`, which names the
   `dev.sh` command that fixes one of two boxes. On Apple Silicon without `demucs-mlx` it is silenced by a hand-set
@@ -1571,8 +1610,8 @@ and `cratesRev` are D-42's (ENC-API-142).
 
 ### Signed tokens
 
-`src/lib/server/signed-token.ts` is the one signer for short-lived server tokens: the playlist restore (D-08) now,
-and the line's Undo (D-04, ENC-API-021) must reuse it rather than sign its own.
+`src/lib/server/signed-token.ts` is the one signer for short-lived server tokens: the playlist restore (D-08) and the
+admin's box-warning restore (D-13) now, and the line's Undo (D-04, ENC-API-021) must reuse it rather than sign its own.
 
 - **Shape.** A token is a base64url JSON envelope (`use`, a random `jti`, `exp`, `data`) and its HMAC-SHA256,
   checked in constant time. `use` names the purpose, so one kind can never be spent as another.

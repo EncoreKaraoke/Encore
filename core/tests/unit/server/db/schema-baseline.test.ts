@@ -127,6 +127,18 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'global_settings.sync_mode',
 			'room_settings.max_quality_rank'
 		]
+	},
+	{
+		d: 'D-13',
+		columns: {
+			'rooms.started_at': 'integer, null, -',
+			'room_check_state.room_id': 'text, not null, -',
+			'room_check_state.check_id': 'text, not null, -',
+			'room_check_state.hidden_by': 'text, null, -',
+			'room_check_state.hidden_at': 'integer, null, -',
+			'room_check_state.asked_by': 'text, null, -',
+			'room_check_state.asked_at': 'integer, null, -'
+		}
 	}
 ];
 

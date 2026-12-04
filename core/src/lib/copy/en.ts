@@ -488,8 +488,51 @@ export const en = {
 			saved: 'Saved',
 			saveFailed: "Couldn't save"
 		},
-		// C12 CheckRow: the words every check row shares (H-04 §8). Each check's own name and line stay in H-04.
+		// C12 CheckRow: the words every check row shares, then each check's own (H-04 §8). The server composes a check's
+		// `line` from these (D-13), so the phone, the TV and the admin read one sentence.
 		check: {
+			tv: {
+				name: 'The TV is connected',
+				ok: (screen: string) => `${screen} is showing the party.`,
+				not: (address: string) =>
+					`The TV isn't showing the party yet. Open ${address}/tv on the TV, then pair it from Screens.`,
+				down: 'The TV lost its connection. The line still works; reload the TV from Screens.',
+				fix: 'Pair the TV'
+			},
+			sound: {
+				name: 'Sound plays on the TV',
+				ok: 'You heard the test sound.',
+				not: 'Did you hear the test sound on the TV?',
+				fix: 'Play it again'
+			},
+			join: {
+				name: 'Phones can join',
+				ok: 'Phones on this wifi can open the party.',
+				not: "Phones can't open the party yet. The box's admin can switch it to the safe address.",
+				// DL-BLD-55: plain http never turns the check red; the admin reads this under Details.
+				detail: 'Phones join over plain http. Some phone features (like buzzing) may not work.'
+			},
+			make: {
+				name: 'Making new songs',
+				// shortcut: H-04 has no line for a box with too few songs made to know the pace; this one until it does.
+				ok: (min: number | null) =>
+					min === null
+						? 'New songs from online can be made here.'
+						: `New songs from online take about ${min} min to get ready.`,
+				not: "Can't make new songs right now. Ready songs still play.",
+				detail: "The box isn't making songs: nothing is splitting voices or timing lyrics on it."
+			},
+			space: {
+				name: 'Room for new songs',
+				ok: (gb: string, n: number) => `${gb} GB free: room for about ${n} more songs.`,
+				not: (gb: string) => `Only ${gb} GB free. New songs can’t be saved soon.`
+			},
+			test: {
+				name: 'A test song plays',
+				ok: (title: string) => `${title} played on the TV with lyrics.`,
+				not: 'Play one short song to check lyrics and sound.',
+				fix: 'Play a test song'
+			},
 			pill: {
 				ready: 'Ready',
 				notReady: 'Not ready',

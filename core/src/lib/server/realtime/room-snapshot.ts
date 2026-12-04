@@ -6,6 +6,7 @@
 import { isPlayable, type Media, type PlaybackState, type QueueEntry, type ServerEvent } from '../../contract';
 import { ROOM_CONTROLS, canRoom, type HostState, type RoomControl } from '../../contract/roles';
 import type {
+	Check,
 	Cheers,
 	MeView,
 	Now,
@@ -45,6 +46,9 @@ export interface RoomFacts {
 	phase?: PhaseView;
 	/** The featured crate (D-09); absent is none. */
 	featuredCrateId?: string | null;
+	/** The setup checks as this viewer may see them (D-13), and the box problems among them. */
+	checks?: Check[];
+	boxWarnings?: RoomView['boxWarnings'];
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -111,8 +115,8 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		settings: settingsOf(sync.settings),
 		host: facts.host ?? null,
 		cap: facts.cap ?? 20,
-		boxWarnings: [],
-		checks: [],
+		boxWarnings: facts.boxWarnings ?? [],
+		checks: facts.checks ?? [],
 		featuredCrateId: facts.featuredCrateId ?? null,
 		cratesRev: 0,
 		screens: [],

@@ -36,9 +36,26 @@ export const rooms = sqliteTable(
 		// hand; null with a crate set means the night's phase featured it (DL-BLD-56).
 		featuredCrateId: text('featured_crate_id'),
 		featuredBy: text('featured_by'),
-		featuredAt: integer('featured_at')
+		featuredAt: integer('featured_at'),
+		// D-13/D-39: when Start the party was pressed; null = not started. Written by D-39 (ENC-API-139).
+		startedAt: integer('started_at')
 	},
 	(t) => ({ codeIdx: uniqueIndex('rooms_code_idx').on(t.code) })
+);
+
+// D-13/D-14: who hid a check for the room tonight ("Skip for tonight"), and who asked the admin about it. `*_by` is a
+// JSON PersonRef. A row goes when its check reports ready, so a problem that clears and comes back shows again.
+export const roomCheckState = sqliteTable(
+	'room_check_state',
+	{
+		roomId: text('room_id').notNull(),
+		checkId: text('check_id').notNull(),
+		hiddenBy: text('hidden_by'),
+		hiddenAt: integer('hidden_at'),
+		askedBy: text('asked_by'),
+		askedAt: integer('asked_at')
+	},
+	(t) => ({ pk: primaryKey({ columns: [t.roomId, t.checkId] }) })
 );
 
 // D-02 (the table D-40's hand-over uses): an invite to take over as host. status: pending|accepted|declined|expired|cancelled.

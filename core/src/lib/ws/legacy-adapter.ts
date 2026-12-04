@@ -8,12 +8,14 @@ import {
 	PALETTE_STOPS,
 	nearestPaletteStop,
 	paletteStopAt,
+	type Check,
 	type ProcessSettings,
 	type ProfilePatch,
 	type ReactionKind,
 	type ServerEvent,
 	type Slot
 } from '../contract';
+import { en } from '../copy/en';
 import { singerSlots as SINGER_SLOTS } from '../design/tokens';
 import type { ClientFrame, ServerFrame } from '$lib/contract/socket';
 import type { LegacyFrame } from './legacy-frame';
@@ -159,4 +161,76 @@ export function legacyProfilePatch(body: Partial<ProcessSettings>): ProfilePatch
 		...(Object.keys(align).length ? { align } : {}),
 		...(body.defaultFetcher !== undefined ? { fetch: { source: body.defaultFetcher } } : {})
 	};
+}
+
+// shim: legacy-adapter — D-13 (ENC-API-050) replaced /api/host/ready* with /api/room/checks*. The old Ready for
+// tonight page keeps its rows, now one per check (the phone's six, never `screens`), until H-04's switch PR.
+export type LegacyReadyState = 'green' | 'amber' | 'red' | 'wait';
+export interface LegacyReadyRow {
+	id: Check['id'];
+	label: string;
+	state: LegacyReadyState;
+	status: string;
+	fix?: string;
+	/** Never set: D-13 has no advice-only state; the page's badge branch stays until its switch PR. */
+	badge?: string;
+	detail?: string;
+	action?: 'tv-link' | 'test-sound' | 'heard' | 'library';
+}
+/** A check asked again has answered by then. */
+export const LEGACY_READY_TIMEOUT_MS = 2_000;
+
+const LEGACY_STATE: Record<Check['state'], LegacyReadyState> = {
+	ready: 'green',
+	'not-ready': 'red',
+	'needs-you': 'amber',
+	checking: 'wait'
+};
+const LEGACY_ACTION: Partial<Record<NonNullable<Check['fix']>['action'], LegacyReadyRow['action']>> = {
+	'tv.pair': 'tv-link',
+	'sound.test': 'test-sound',
+	'sound.heard': 'heard'
+};
+
+export function legacyReadyRows(checks: Check[]): LegacyReadyRow[] {
+	return checks
+		.filter((c) => c.id !== 'screens')
+		.map((c) => {
+			const action = c.id === 'space' && c.state !== 'ready' ? 'library' : c.fix && LEGACY_ACTION[c.fix.action];
+			return {
+				id: c.id,
+				label: en.room.check[c.id as Exclude<Check['id'], 'screens'>].name,
+				state: LEGACY_STATE[c.state],
+				status: c.line,
+				// The heard answer is its own button, so it is not also a fix line.
+				...(c.fix && c.state !== 'ready' && action !== 'heard' && { fix: c.fix.label }),
+				...(c.details && { detail: c.details }),
+				...(action && { action })
+			};
+		});
+}
+
+export async function legacyReadyRead(): Promise<LegacyReadyRow[] | null> {
+	const r = await fetch('/api/room/checks').catch(() => null);
+	if (!r?.ok) return null;
+	return legacyReadyRows(((await r.json()) as { data: Check[] }).data);
+}
+
+/** The old page's Check again: the karaoke maker looks again; every other check rebuilds from live state. */
+export async function legacyRecheck(): Promise<void> {
+	await fetch('/api/room/checks/make/recheck', { method: 'POST' }).catch(() => null);
+}
+
+export async function legacyChime(): Promise<'ok' | 'mid-song' | 'no-tv' | 'failed'> {
+	const r = await fetch('/api/room/checks/sound/test', { method: 'POST' }).catch(() => null);
+	if (r?.ok) return 'ok';
+	return r?.status === 409 ? 'no-tv' : r?.status === 429 ? 'mid-song' : 'failed';
+}
+
+export async function legacyHeard(): Promise<void> {
+	await fetch('/api/room/checks/sound/heard', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ heard: true })
+	}).catch(() => null);
 }

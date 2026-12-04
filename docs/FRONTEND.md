@@ -1862,7 +1862,7 @@ inside the old card. Each scope has at most one lit surface, in the idle Spotlig
 `Ready for tonight` and the guest's host-only box. The You scope has none since Keep became a switch (#1468).
 
 **Badges, not sentences (#1468).** Ready for tonight is a checklist mark and a `green/total` count badge (red when a
-row is red, amber until every row is green), read from the same `readyRows` that page shows. **The room scope is
+row is red, amber until every row is green), read from the same `legacyReadyRows` that page shows. **The room scope is
 the Party** (proposal 30 v2's settings split): anyone joined changes it. Its one Server control, Quality, is a
 disabled select with a lock before its label for anyone but the host, and the machine scope's door wears the lock
 in place of its gear. The machine scope keeps the guest's host-only box: a lock badge ("Host only"), an (i) that
@@ -2876,20 +2876,20 @@ ten-foot floor this roots.
 
 ### Ready for tonight
 
-`/settings/ready` is a Party page, anyone joined (`docs/SERVER.md#ready-for-tonight`). A guest reads the same rows
-without the machine facts: no device on the karaoke maker's row and no **Details** line. Its door, **Ready for
-tonight**, is the first row of the room scope.
+`/settings/ready` is a Party page, anyone joined. Since D-13 (ENC-API-050) it reads the room's setup checks
+(`docs/SERVER.md#setup-checks`) through `ws/legacy-adapter.ts` (`// shim: legacy-adapter`), until H-04's switch PR
+replaces it. A guest reads the same rows without the admin's technical **Details**. Its door, **Ready for tonight**,
+is the first row of the room scope.
 
-- **One screen.** Six rows and **Check again**; the dots say what a line used to (#1468). Each row has a dot
-  (green, amber, red, or hollow while it waits) and its status: on green, a check and a short label ("Plays",
-  "Works", "Ready · cpu · ~3 min a song", "~140 songs", "1,000+ songs" past a thousand, never a raw count or
-  "unknown", #1650). Only when it is not green, one fix line in the danger ink; a fix that is advice rather than a
-  step (a slow maker, heard words) is instead an amber badge (**Slow**, **Heard words**) whose disclosure holds the
-  fix, and whose name is the badge and the fix. A red row with a technical cause has a **Details** disclosure.
-- **The rows come with the page**, so it paints whole (CLS 0). Opening it runs Check again, and the page reads
-  `/api/host/ready` every 400 ms until no row is waiting, for at most 3 s, so it never hangs.
+- **One screen.** One row per check the phone lists (the TV, sound, phones can join, making new songs, room for new
+  songs, a test song) and **Check again**. Each row has a dot (green; amber while it needs you; red; hollow while it
+  checks), the check's name and its one line. Only when it is not ready, its fix in the danger ink. A red row with a
+  technical cause has a **Details** disclosure, for the admin.
+- **The rows come with the page**, so it paints whole (CLS 0). Opening it runs Check again (the karaoke maker looks
+  again), and the page reads `/api/room/checks` every 400 ms until no row is checking, for at most 3 s, so it never
+  hangs.
 - **Every red row has a next move.** TV: **Show the TV link**, which then names the join address with `/tv`.
-  TV sound: **Play a test sound on the TV**. Room for songs: **Open Library**.
+  Sound: **Play a test sound on the TV**, then **Yes, I heard it**. Room for new songs: **Open Songs**.
 - **The test sound** is `$lib/tv/chime.ts`, which the TV imports only when it is sent one, so `/tv` loads none of
   it. It draws its own tap hint, in the TV's words, so the page's own state and bytes are unchanged.
 - **Guest words.** "Karaoke maker", never "worker"; "lyrics service", never the provider's name, except in

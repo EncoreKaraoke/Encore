@@ -31,6 +31,7 @@ import { NightLog } from '$lib/server/nights/repository';
 import { Playlists } from '$lib/server/playlists/repository';
 import { Crates } from '$lib/server/crates/repository';
 import { createSigner } from '$lib/server/signed-token';
+import { RoomChecks } from '$lib/server/checks/service';
 import { SurpriseHolds } from '$lib/server/realtime/surprise';
 import { createPhases } from '$lib/server/realtime/phases';
 
@@ -62,6 +63,7 @@ function appHarness(): { app: EncoreApp; published: ServerEvent[]; rooms: RoomRe
 		playlists: new Playlists(db),
 		crates: new Crates(db),
 		signer: createSigner(),
+		checks: new RoomChecks(db),
 		settings: new SettingsRepository(db),
 		reaper: new JobReaper(jobs),
 		workers,
