@@ -334,6 +334,17 @@ describe('client and admin overrides and states', () => {
 		expect(buildFixture(req({ at: 'theo' }), T).holdLoads).toBe(false);
 	});
 
+	test('S-08: ?state=removed names the host, else Alex, with the room code; the room is as it is', () => {
+		const theo = buildFixture(req({ at: 'theo', states: ['removed'] }), T);
+		expect(theo.removed).toEqual({ name: 'Alex', code: 'PINE42' });
+		expect(theo.snapshot).toEqual(buildFixture(req({ at: 'theo' }), T).snapshot);
+		const host = buildFixture(req({ at: 'theo', states: ['removed'], overrides: { host: 'me' } }), T);
+		expect(host.removed?.name).toBe(
+			host.snapshot.people.find((p) => p.singerId === host.snapshot.me!.singerId)!.firstName
+		);
+		expect(buildFixture(req({ at: 'theo' }), T).removed).toBeUndefined();
+	});
+
 	test('paused and idle', () => {
 		const paused = buildFixture(req({ at: 'theo', states: ['paused'] }), T).snapshot;
 		expect(paused.now).toMatchObject({ state: 'paused', pausedBy: { singerId: 'alex' } });

@@ -13,11 +13,13 @@ const VIEWPORTS: Record<Surface, Pair['viewports']> = {
 	tv: ['tv1080']
 };
 const MODE: Record<Surface, Pair['mode']> = { client: 'visual', admin: 'visual', tv: 'behaviour' };
-/** Client prototype hashes for the error page, which has no route of its own: where each renders on the app (S-02
- *  §10, S-03 §10). S-02 is a fixture `state` that fails `/`'s load; S-03 is any unmatched path. */
-const ERROR_PAGE_ROUTES: Record<string, { path: string; state?: string }> = {
+/** Client prototype hashes whose app URL is not the route alone: where each renders on the app. The error page has
+ *  no route of its own (S-02 §10, S-03 §10): S-02 is a fixture `state` that fails `/`'s load, S-03 any unmatched
+ *  path. S-08 names who removed you only through its fixture `state`, on a moment (`at`, Theo's when none). */
+const STATE_ROUTES: Record<string, { path: string; state?: string; at?: string }> = {
 	error: { path: '/', state: 'error' },
-	notfound: { path: '/no-such-page' }
+	notfound: { path: '/no-such-page' },
+	removed: { path: '/removed', state: 'removed', at: 'theo' }
 };
 
 /** A prototype reference: optional `index.html`, then a query and/or a hash; nothing elided (`…`). */
@@ -102,10 +104,11 @@ function appUrl(surface: Surface, ref: { query: string; hash: string }, routes: 
 		return '/tv' + (keep.length ? '?' + keep.join('&') : '');
 	}
 	const [head, ...rest] = hash.split('/');
-	const errorPage = ERROR_PAGE_ROUTES[hash];
-	if (errorPage) {
-		const q = [...keep, ...(errorPage.state ? [`state=${errorPage.state}`] : [])];
-		return errorPage.path + (q.length ? '?' + q.join('&') : '');
+	const stateRoute = STATE_ROUTES[hash];
+	if (stateRoute) {
+		const at = stateRoute.at && !q.has('at') ? [`at=${stateRoute.at}`] : [];
+		const s = [...at, ...keep, ...(stateRoute.state ? [`state=${stateRoute.state}`] : [])];
+		return stateRoute.path + (s.length ? '?' + s.join('&') : '');
 	}
 	let path: string | null = null;
 	const exact = routes.get(ref.hash || ref.query);

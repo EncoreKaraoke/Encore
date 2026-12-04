@@ -1,0 +1,80 @@
+// S-08 Removed from the room on a real build (S-08 §10 (c), QA-11): `room.removed-you` takes the phone to /removed
+// from wherever it is, replacing that entry; the remover's Undo brings it back home. Through the (client) and
+// (moment) groups, previewed (DL-BLD-58).
+import { test, expect } from '../../world/fixtures';
+import { withTurn } from '../../world/turns';
+import { en } from '$lib/copy/en';
+import type { Page } from '@playwright/test';
+
+test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+const S08 = '[data-screen="S-08"]';
+
+async function idOf(by: Page, name: string): Promise<string> {
+	const people = (await (await by.request.get('/api/people')).json()) as {
+		here: { id: string; displayName: string }[];
+	};
+	const id = people.here.find((p) => p.displayName === name)?.id;
+	expect(id, `${name} is in the room`).toBeTruthy();
+	return id!;
+}
+
+/** Alex takes `name` out of the room; the restore token comes back. */
+async function remove(alex: Page, name: string): Promise<{ id: string; undo: string }> {
+	const id = await idOf(alex, name);
+	const res = await alex.request.post(`/api/room/people/${id}/remove`);
+	expect(res.status()).toBe(200);
+	return { id, undo: ((await res.json()) as { data: { undo: string } }).data.undo };
+}
+
+test('S-08-AT-03 (QA-11): removed on /search, the phone is on /removed in its place; Back finds no room page', async ({
+	world
+}) => {
+	const sam = await world.openPhone('Sam');
+	const alex = await world.openPhone('Alex');
+	await sam.goto('/');
+	await sam.goto('/search');
+	await expect(sam.locator('[data-stand-in="search"]')).toBeVisible();
+	const before = await sam.evaluate(() => history.length);
+	await remove(alex, 'Sam');
+	await expect(sam).toHaveURL(/\/removed$/);
+	await expect(sam.locator(`${S08} h2`)).toHaveText(en.state.removed.title('Alex'));
+	expect(await sam.evaluate(() => history.length), '/search was replaced, not pushed over').toBe(before);
+	await sam.goBack();
+	// shortcut: `/` is the old home, which is also the join until G-02's switch PR (route-guard.ts JOIN_NOW).
+	await expect(sam).toHaveURL(/\/$/);
+	await expect(sam.locator('[data-stand-in], [data-screen="S-08"]')).toHaveCount(0);
+	expect((await sam.request.get('/api/me')).status(), 'no longer in the room').toBe(401);
+});
+
+test('S-08-AT-04: the remover’s Undo within 10 s brings the phone back home with “You’re back in the room.”', async ({
+	world
+}) => {
+	const sam = await world.openPhone('Sam');
+	const alex = await world.openPhone('Alex');
+	await sam.goto('/search');
+	await expect(sam.locator('[data-stand-in="search"]')).toBeVisible();
+	const { id, undo } = await remove(alex, 'Sam');
+	await expect(sam.locator(S08)).toBeVisible();
+	expect((await alex.request.post(`/api/room/people/${id}/restore`, { data: { undo } })).status()).toBe(200);
+	await expect(sam).toHaveURL(/\/$/, { timeout: 5_000 });
+	await expect(sam.getByText(en.toast.restored)).toBeVisible();
+	expect((await sam.request.get('/api/me')).status()).toBe(200);
+});
+
+// The song on stage skipped before the removal is D-24's, in tests/unit/server/singers/remove.test.ts.
+test('S-08-AT-09: removed while on /turn, the phone goes to /removed from there too', async ({ world }) => {
+	test.setTimeout(120_000);
+	const { page: bo, worker } = await withTurn(world, 'Bo');
+	try {
+		const alex = await world.openPhone('Alex');
+		await bo.goto('/turn');
+		await expect(bo.locator('[data-stand-in="turn"]')).toBeVisible();
+		await remove(alex, 'Bo');
+		await expect(bo).toHaveURL(/\/removed$/);
+		await expect(bo.locator(`${S08} h2`)).toHaveText(en.state.removed.title('Alex'));
+		await expect(bo.locator('[data-stand-in="turn"]')).toHaveCount(0);
+	} finally {
+		await worker.stop();
+	}
+});

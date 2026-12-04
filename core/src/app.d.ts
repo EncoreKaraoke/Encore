@@ -15,6 +15,8 @@ declare global {
 			sheet?: string;
 			/** The drawer is open at this part (01 §6.2, AR-33): a shallow `/now` or `/line` entry. */
 			drawer?: 'song' | 'line';
+			/** S-08: who took you out of the room and its code, read as `room.removed-you` arrived (D-24). */
+			removed?: { name?: string; code?: string };
 		}
 		// interface Platform {}
 	}
