@@ -4,6 +4,8 @@ import { getContext, setContext } from 'svelte';
 
 export const ENC_UI = Symbol('enc-ui');
 
+/** @knipignore Called by the gallery's `.devsvelte` layout, which knip does not parse; the first real root layout to
+ *  call it is the group 1 switch PR, #2000. */
 export function useEncUi(): void {
 	setContext(ENC_UI, true);
 }

@@ -35,8 +35,7 @@ export type TvBackgroundStyle = (typeof TV_BACKGROUND_STYLES)[number]['id'];
 
 const tvBackgroundRegistry = makeRegistry(TV_BACKGROUND_STYLES);
 
-/** @knipignore The registry's `get` half, shipped with its registry rather than when a caller appears;
- *  pinned as public surface by `tests/unit/contract/barrel-surface.test.ts`. */
+/** The registry's `get` half; pinned as public surface by `tests/unit/contract/barrel-surface.test.ts`. */
 export function getTvBackgroundStyle(id: string): (typeof TV_BACKGROUND_STYLES)[number] | undefined {
 	return tvBackgroundRegistry.get(id);
 }

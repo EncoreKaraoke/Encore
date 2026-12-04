@@ -29,12 +29,6 @@ export function admitted<V>(isValid: (v: unknown) => v is V): FieldRule<V> {
 	return (input, base) => (isValid(input) ? input : base);
 }
 
-/** The registry guards that take a `string` rather than an `unknown`: a non-string must read as "not
- *  admitted" instead of reaching a guard typed for strings. */
-export function stringId<V extends string>(isValid: (v: string) => v is V): (v: unknown) => v is V {
-	return (v): v is V => typeof v === 'string' && isValid(v);
-}
-
 /** A bounded integer is CLAMPED rather than rejected, so a junk value still leaves a usable room. */
 export function clampedInt(lo: number, hi: number): FieldRule<number> {
 	return (input, base) =>

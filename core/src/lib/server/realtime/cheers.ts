@@ -105,5 +105,3 @@ export function createCheers(now: () => number = Date.now) {
 		}
 	};
 }
-
-export type CheerTally = ReturnType<typeof createCheers>;
