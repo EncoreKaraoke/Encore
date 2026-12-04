@@ -48,11 +48,16 @@
 			notice = `Could not delete ${person.displayName}.`;
 			return;
 		}
+		// shim: legacy-adapter. D-46: the delete answers a signed `undo` that its Undo sends back; A-17's switch PR
+		// replaces this screen.
+		const undo = ((await res.json().catch(() => null)) as { data?: { undo?: string } } | null)?.data?.undo;
 		accounts = accounts.filter((a) => a.id !== person.id);
 		offerUndo(`Deleted ${person.displayName}.`, async () => {
-			const back = await fetch(`/api/admin/accounts/${encodeURIComponent(person.id)}/undo`, { method: 'POST' }).catch(
-				() => null
-			);
+			const back = await fetch(`/api/admin/accounts/${encodeURIComponent(person.id)}/undo`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ undo })
+			}).catch(() => null);
 			if (back?.ok) accounts = [...accounts.slice(0, index), person, ...accounts.slice(index)];
 			return !!back?.ok;
 		});
@@ -105,8 +110,9 @@
 		const res = await fetch(`/api/admin/accounts/${encodeURIComponent(person.id)}/reset-code`, {
 			method: 'POST'
 		}).catch(() => null);
-		const body = res?.ok ? await res.json().catch(() => null) : null;
-		if (body?.code) resetCode = { name: person.displayName, code: body.code };
+		// shim: legacy-adapter. D-46 answers ApiOk<{ code, expiresAt }>.
+		const body = res?.ok ? ((await res.json().catch(() => null)) as { data?: { code?: string } } | null) : null;
+		if (body?.data?.code) resetCode = { name: person.displayName, code: body.data.code };
 		else notice = `Could not make a reset code for ${person.displayName}.`;
 	}
 

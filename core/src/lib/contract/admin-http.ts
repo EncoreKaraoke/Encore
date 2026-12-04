@@ -166,3 +166,24 @@ export interface SongLog {
 	attempts: AttemptRow[];
 	failure?: { job: JobType; worker: string; reason: string; by?: PersonRef & { name: string } };
 }
+
+/** D-46 `GET /api/admin/accounts` (A-17): one kept person. `lastSeen` is their newest phone's, else when they were
+ *  kept. */
+export interface AccountRow {
+	personId: string;
+	name: string;
+	slot: Slot;
+	phones: number;
+	hasPassword: boolean;
+	nightsKept: number;
+	lastSeen: string;
+	admin: boolean;
+	isHostNow: boolean;
+}
+
+/** D-46 `GET /api/admin/accounts/{personId}` (A-18). `lastAdminLogin`: theirs is the box's only admin login. */
+export interface AccountDetail extends AccountRow {
+	username?: string;
+	isMe: boolean;
+	lastAdminLogin: boolean;
+}

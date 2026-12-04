@@ -181,6 +181,22 @@ export const adminSessions = sqliteTable('admin_sessions', {
 	expiresAt: integer('expires_at').notNull()
 });
 
+// D-46: an account merge waiting out its 10 s Undo window (A-18). `payload` is what the merge needs to run
+// (`{ into }`); `status` goes pending -> applied, or undone. A pending row a restart left is applied at boot.
+export const accountMerges = sqliteTable(
+	'account_merges',
+	{
+		id: text('id').primaryKey(),
+		personId: text('person_id').notNull(),
+		intoPersonId: text('into_person_id').notNull(),
+		payload: text('payload').notNull(),
+		createdAt: integer('created_at').notNull(),
+		appliesAt: integer('applies_at').notNull(),
+		status: text('status').notNull().default('pending')
+	},
+	(t) => ({ personIdx: index('account_merges_person_idx').on(t.personId, t.status) })
+);
+
 export const media = sqliteTable('media', {
 	id: text('id').primaryKey(),
 	// Plain TEXT with no SQL CHECK, so widening this enum needs no migration.

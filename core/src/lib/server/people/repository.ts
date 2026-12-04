@@ -173,6 +173,11 @@ export class PeopleRepository {
 			.all();
 	}
 
+	/** When the person was first kept, or 0 for none. */
+	createdAt(personId: string): number {
+		return this.#db.select({ at: people.createdAt }).from(people).where(eq(people.id, personId)).get()?.at ?? 0;
+	}
+
 	exists(personId: string): boolean {
 		return this.#db.select({ id: people.id }).from(people).where(eq(people.id, personId)).all().length > 0;
 	}
@@ -265,6 +270,12 @@ export class PeopleRepository {
 			.limit(1)
 			.all()[0];
 		return row?.name ?? null;
+	}
+
+	/** How many logins carry the admin flag (A-18's "the last admin login"). */
+	adminLoginCount(): number {
+		return this.#db.select({ id: personLogins.personId }).from(personLogins).where(eq(personLogins.admin, true)).all()
+			.length;
 	}
 
 	loginOf(personId: string): Login | null {

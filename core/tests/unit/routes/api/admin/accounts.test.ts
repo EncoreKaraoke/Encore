@@ -4,7 +4,9 @@ import { eq } from 'drizzle-orm';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { PeopleRepository } from '$lib/server/people/repository';
-import { accountDeletes } from '$lib/server/people/admin';
+import { accountDeletes, accountMerges, settleMerges } from '$lib/server/people/admin';
+import { createSigner } from '$lib/server/signed-token';
+import { accountMerges as mergeRows } from '$lib/server/db/schema';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { NightLog } from '$lib/server/nights/repository';
@@ -25,13 +27,23 @@ import {
 import { DELETE as deleteAccount } from '$routes/api/admin/accounts/[personId]/+server';
 import { POST as undoDelete } from '$routes/api/admin/accounts/[personId]/undo/+server';
 import { POST as mergePost } from '$routes/api/admin/accounts/[personId]/merge/+server';
+import { GET as listAccounts } from '$routes/api/admin/accounts/+server';
+import { GET as getAccount } from '$routes/api/admin/accounts/[personId]/+server';
+import { PUT as setAdmin } from '$routes/api/admin/accounts/[personId]/admin/+server';
+import { POST as signOutPhones } from '$routes/api/admin/accounts/[personId]/sign-out-phones/+server';
+import { GET as sessionsCount } from '$routes/api/admin/sessions/count/+server';
+import { DEVICE_COOKIE } from '$lib/server/people/repository';
+import type { AccountDetail, AccountRow } from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
 const KEY = 'correct-horse-battery-staple-admin';
 const ORIGIN = 'http://192.168.1.20:3000';
 const T0 = 1_700_000_000_000;
 
+const clock = { now: T0 };
+
 function installApp() {
+	clock.now = T0;
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
 	const room = rooms.ensureActive(T0);
@@ -50,7 +62,8 @@ function installApp() {
 		presence: new PresenceTracker(),
 		publish: () => {},
 		releaseSinger: () => {},
-		now: () => T0
+		signer: createSigner(undefined, () => clock.now),
+		now: () => clock.now
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	const host = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
@@ -112,6 +125,22 @@ function person(app: App, name: string, song: string, login?: string) {
 const merge = (cookies: ReturnType<typeof jar>, from: string, into: string) =>
 	mergePost(event('/x', cookies, { personId: from }, { into }));
 
+/** A merge that ran: posted, then its Undo window waited out (D-46). */
+async function merged(app: App, cookies: ReturnType<typeof jar>, from: string, into: string) {
+	const res = await merge(cookies, from, into);
+	await accountMerges(app as never).flush();
+	return res;
+}
+
+const mergeStatuses = (app: App) =>
+	app.db
+		.select()
+		.from(mergeRows)
+		.all()
+		.map((r) => r.status);
+
+const undoOf = async (res: Response) => ((await res.json()) as { data: { undo: string } }).data.undo;
+
 const guest = jar();
 const fakeHost = jar({ [ADMIN_COOKIE]: 'not-a-host-session-token-at-all-0000000000' });
 
@@ -133,7 +162,8 @@ test('a delete waits out the Undo window, then forgets the person and everything
 	const theo = person(app, 'Theo', 'a', 'theo');
 	const res = await deleteAccount(event('/x', host, { personId: theo.id }));
 	expect(res.status).toBe(200);
-	expect(await res.json()).toEqual({ pending: true, undoMs: 10_000 });
+	const body = (await res.json()) as { ok: true; data: { undo: string; undoMs: number } };
+	expect([body.ok, typeof body.data.undo, body.data.undoMs]).toEqual([true, 'string', 10_000]);
 	// Still there inside the window.
 	expect(app.people.exists(theo.id)).toBe(true);
 	await accountDeletes(app as never).flush();
@@ -147,11 +177,17 @@ test('a delete waits out the Undo window, then forgets the person and everything
 test('Undo inside the window keeps the account; after it, Undo is refused', async () => {
 	const { app, host } = installApp();
 	const theo = person(app, 'Theo', 'a');
-	await deleteAccount(event('/x', host, { personId: theo.id }));
-	expect((await undoDelete(event('/x', host, { personId: theo.id }))).status).toBe(200);
+	const maya = person(app, 'Maya', 'b');
+	const undo = await undoOf(await deleteAccount(event('/x', host, { personId: theo.id })));
+	// D-46: the Undo takes the delete's signed token, for this person only.
+	expect((await undoDelete(event('/x', host, { personId: theo.id }, {}))).status).toBe(400);
+	expect((await undoDelete(event('/x', host, { personId: maya.id }, { undo }))).status).toBe(410);
+	expect((await undoDelete(event('/x', host, { personId: theo.id }, { undo }))).status).toBe(200);
 	await accountDeletes(app as never).flush();
 	expect(app.people.exists(theo.id)).toBe(true);
-	const late = await undoDelete(event('/x', host, { personId: theo.id }));
+	const again = await undoOf(await deleteAccount(event('/x', host, { personId: theo.id })));
+	await accountDeletes(app as never).flush();
+	const late = await undoDelete(event('/x', host, { personId: theo.id }, { undo: again }));
 	expect(late.status).toBe(410);
 	expect(await late.json()).toEqual({ ok: false, code: 'undo_expired', retryable: false });
 });
@@ -170,7 +206,16 @@ test('a merge moves phones, nights, history, playlists and the login onto the pe
 	const dup = person(app, 'Theo 2', 'shared');
 	const res = await merge(host, dup.id, theo.id);
 	expect(res.status).toBe(200);
+	const { undoMs, into } = ((await res.json()) as { data: { undoMs: number; into: string } }).data;
+	expect([undoMs, into]).toEqual([10_000, theo.id]);
+	// D-46: a pending operation; both people stay until its window is over, but the one merged away is off the list.
+	expect(app.people.exists(dup.id)).toBe(true);
+	const listed = await data<{ items: AccountRow[] }>(await listAccounts(event('/x', host)));
+	expect(listed.items.map((r) => r.personId)).toEqual([theo.id]);
+	expect((await getAccount(event('/x', host, { personId: dup.id }))).status).toBe(404);
+	await accountMerges(app as never).flush();
 	expect(app.people.exists(dup.id)).toBe(false);
+	expect(mergeStatuses(app)).toEqual(['applied']);
 	const devices = app.db.select().from(personDevices).all();
 	const nights = app.db.select().from(singers).all();
 	const history = app.db.select().from(performances).all();
@@ -191,7 +236,7 @@ test("a merge into a person with no login takes the other's login", async () => 
 	const { app, host } = installApp();
 	const keep = person(app, 'Theo', 'a');
 	const other = person(app, 'Theo 2', 'b', 'theo');
-	await merge(host, other.id, keep.id);
+	await merged(app, host, other.id, keep.id);
 	const logins = app.db.select().from(personLogins).all();
 	expect(logins.map((l) => [l.personId, l.username])).toEqual([[keep.id, 'theo']]);
 });
@@ -203,7 +248,7 @@ test("a merge keeps the stricter night choice: either one's opt-out ends up on t
 		const other = person(app, 'Theo 2', 'b');
 		const ids = { from: [other.id], into: [keep.id], both: [other.id, keep.id], neither: [] }[optedOut];
 		for (const subjectId of ids) app.db.insert(nightOptOuts).values({ subjectId, createdAt: T0 }).run();
-		expect((await merge(host, other.id, keep.id)).status).toBe(200);
+		expect((await merged(app, host, other.id, keep.id)).status).toBe(200);
 		const rows = app.db
 			.select()
 			.from(nightOptOuts)
@@ -213,16 +258,50 @@ test("a merge keeps the stricter night choice: either one's opt-out ends up on t
 	}
 });
 
-test('a merge is refused for one person, or for one waiting to be deleted', async () => {
+test('a merge is refused for one person (409 duplicate), or while either side has a delete or merge waiting', async () => {
 	const { app, host } = installApp();
 	const theo = person(app, 'Theo', 'a');
 	const maya = person(app, 'Maya', 'b');
-	expect((await merge(host, theo.id, theo.id)).status).toBe(400);
+	const ana = person(app, 'Ana', 'c');
+	const same = await merge(host, theo.id, theo.id);
+	expect([same.status, ((await same.json()) as { code: string }).code]).toEqual([409, 'duplicate']);
 	expect((await mergePost(event('/x', host, { personId: theo.id }, {}))).status).toBe(400);
 	await deleteAccount(event('/x', host, { personId: maya.id }));
 	expect((await merge(host, theo.id, maya.id)).status).toBe(409);
-	expect(app.people.list()).toHaveLength(2);
 	accountDeletes(app as never).undo(maya.id);
+	// A pending merge holds both of its people: no second merge, no delete, until it ran or was undone.
+	expect((await merge(host, theo.id, maya.id)).status).toBe(200);
+	expect((await merge(host, ana.id, maya.id)).status).toBe(409);
+	expect((await merge(host, theo.id, ana.id)).status).toBe(409);
+	expect((await deleteAccount(event('/x', host, { personId: maya.id }))).status).toBe(409);
+	expect(app.people.list()).toHaveLength(3);
+});
+
+test('D-46 a merge’s Undo inside the window keeps both people; after it, 410', async () => {
+	const { app, host } = installApp();
+	const theo = person(app, 'Theo', 'a');
+	const dup = person(app, 'Theo 2', 'b');
+	const undo = await undoOf(await merge(host, dup.id, theo.id));
+	expect((await undoDelete(event('/x', host, { personId: dup.id }, { undo }))).status).toBe(200);
+	await accountMerges(app as never).flush();
+	expect([app.people.exists(dup.id), app.people.exists(theo.id)]).toEqual([true, true]);
+	expect(mergeStatuses(app)).toEqual(['undone']);
+	const again = await undoOf(await merge(host, dup.id, theo.id));
+	await accountMerges(app as never).flush();
+	expect((await undoDelete(event('/x', host, { personId: dup.id }, { undo: again }))).status).toBe(410);
+	expect(app.people.exists(dup.id)).toBe(false);
+});
+
+test('D-46 a merge a restart caught inside its window is applied at boot', async () => {
+	const { app, host } = installApp();
+	const theo = person(app, 'Theo', 'a');
+	const dup = person(app, 'Theo 2', 'b');
+	await merge(host, dup.id, theo.id);
+	// The timer died with the old process; the next boot reads the pending row.
+	accountMerges(app as never).undo(dup.id);
+	settleMerges(app.db, app.people);
+	expect(app.people.exists(dup.id)).toBe(false);
+	expect(mergeStatuses(app)).toEqual(['applied']);
 });
 
 test('a merge that fails partway changes nothing (one transaction)', async () => {
@@ -237,4 +316,104 @@ test('a merge that fails partway changes nothing (one transaction)', async () =>
 	expect(app.db.select().from(personDevices).where(eq(personDevices.personId, dup.id)).all()).toHaveLength(1);
 	expect(app.db.select().from(playlists).where(eq(playlists.ownerId, dup.id)).all()).toHaveLength(1);
 	expect(app.db.select().from(people).all()).toHaveLength(2);
+});
+
+const data = async <T>(res: Response) => ((await res.json()) as { data: T }).data;
+
+/** A phone kept by `personId`'s admin login: an admin session `via: 'login'`. */
+function loginAdmin(app: App, personId: string) {
+	app.people.setAdmin(personId, true, T0);
+	return jar({ [DEVICE_COOKIE]: app.people.addDevice(personId, T0) });
+}
+
+test('D-46 GET /accounts: every kept person as an AccountRow, last seen newest first, 50 a page', async () => {
+	const { app, host } = installApp();
+	const theo = person(app, 'Theo', 'a', 'theo');
+	clock.now = T0 + 1_000;
+	const maya = person(app, 'Maya', 'b');
+	app.people.touch(
+		app.db.select().from(personDevices).where(eq(personDevices.personId, maya.id)).get()!.id,
+		T0 + 5_000
+	);
+	const { items, next } = await data<{ items: AccountRow[]; next?: string }>(await listAccounts(event('/x', host)));
+	expect(next).toBeUndefined();
+	expect(items.map((r) => r.name)).toEqual(['Maya', 'Theo']);
+	expect(items[1]).toEqual({
+		personId: theo.id,
+		name: 'Theo',
+		slot: 1,
+		phones: 1,
+		hasPassword: true,
+		nightsKept: 1,
+		lastSeen: new Date(T0).toISOString(),
+		admin: false,
+		isHostNow: false
+	});
+	for (let i = 0; i < 50; i++) app.people.create(`P${i}`, 1, T0 - 1_000);
+	const first = await data<{ items: AccountRow[]; next?: string }>(await listAccounts(event('/x', host)));
+	expect([first.items.length, typeof first.next]).toEqual([50, 'string']);
+	const second = await data<{ items: AccountRow[]; next?: string }>(
+		await listAccounts(event(`/x?cursor=${first.next}`, host))
+	);
+	expect([second.items.length, second.next]).toEqual([2, undefined]);
+	expect((await listAccounts(event('/x?cursor=nope', host))).status).toBe(400);
+});
+
+test('D-46 GET /accounts/{id}: AccountDetail with username, isMe and the last admin login; 404 for nobody', async () => {
+	const { app, host } = installApp();
+	const theo = person(app, 'Theo', 'a', 'theo');
+	const maya = person(app, 'Maya', 'b');
+	const asTheo = loginAdmin(app, theo.id);
+	const d = await data<AccountDetail>(await getAccount(event('/x', asTheo, { personId: theo.id })));
+	expect([d.username, d.isMe, d.admin, d.lastAdminLogin, d.phones]).toEqual(['theo', true, true, true, 2]);
+	const m = await data<AccountDetail>(await getAccount(event('/x', host, { personId: maya.id })));
+	expect([m.username, m.isMe, m.admin, m.lastAdminLogin]).toEqual([undefined, false, false, false]);
+	expect((await getAccount(event('/x', host, { personId: 'nobody' }))).status).toBe(404);
+});
+
+test('D-46 admin power: on needs the key (a login gets 403 forbidden, need key) and signs their phones out', async () => {
+	const { app, host } = installApp();
+	const theo = person(app, 'Theo', 'a', 'theo');
+	const ruth = person(app, 'Ruth', 'b', 'ruth');
+	const noLogin = person(app, 'Maya', 'c');
+	const asRuth = loginAdmin(app, ruth.id);
+	const put = (cookies: ReturnType<typeof jar>, personId: string, body: unknown) =>
+		setAdmin(event('/x', cookies, { personId }, body));
+
+	const login = await put(asRuth, theo.id, { on: true });
+	expect(login.status).toBe(403);
+	expect(await login.json()).toMatchObject({ code: 'forbidden', detail: { need: 'key' } });
+	expect(await data(await put(host, theo.id, { on: true }))).toEqual({ admin: true, signedOutPhones: 1 });
+	expect(app.people.devicesOf(theo.id)).toEqual([]);
+	// Taking it away needs no key.
+	expect(await data(await put(asRuth, theo.id, { on: false }))).toEqual({ admin: false, signedOutPhones: 0 });
+	expect((await put(host, theo.id, {})).status).toBe(400);
+	expect((await put(host, 'nobody', { on: true })).status).toBe(404);
+	expect((await put(host, noLogin.id, { on: true })).status).toBe(409);
+});
+
+test('D-46 sign-out-phones answers how many; sessions/count is a count, the caller included', async () => {
+	const { app, host } = installApp();
+	const theo = person(app, 'Theo', 'a', 'theo');
+	app.people.addDevice(theo.id, T0);
+	expect(await data(await signOutPhones(event('/x', host, { personId: theo.id })))).toEqual({ signedOut: 2 });
+	expect((await signOutPhones(event('/x', host, { personId: theo.id }))).status).toBe(404);
+
+	expect(await data(await sessionsCount(event('/x', host)))).toEqual({ open: 1 });
+	app.hostKey.open(T0);
+	expect(await data(await sessionsCount(event('/x', host)))).toEqual({ open: 2 });
+	// A login session has no row of its own: it counts itself.
+	const ruth = person(app, 'Ruth', 'b', 'ruth');
+	expect(await data(await sessionsCount(event('/x', loginAdmin(app, ruth.id))))).toEqual({ open: 3 });
+});
+
+test('D-46 every new accounts route is admin only', async () => {
+	const { app } = installApp();
+	const theo = person(app, 'Theo', 'a', 'theo');
+	for (const cookies of [guest, fakeHost]) {
+		expect((await listAccounts(event('/x', cookies))).status).toBe(401);
+		expect((await getAccount(event('/x', cookies, { personId: theo.id }))).status).toBe(401);
+		expect((await setAdmin(event('/x', cookies, { personId: theo.id }, { on: false }))).status).toBe(401);
+		expect((await sessionsCount(event('/x', cookies))).status).toBe(401);
+	}
 });

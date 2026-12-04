@@ -1,6 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { getApp } from '$lib/server/app';
 import { requireHost } from '$lib/server/host-gate';
+import { listedPeople } from '$lib/server/people/admin';
 
 // Host only: the kept people, with a saved account's username, for Accounts. Never a hash, a code or a device.
 export const load: PageServerLoad = async (event) => {
@@ -9,7 +10,8 @@ export const load: PageServerLoad = async (event) => {
 	await event.parent();
 	requireHost(event);
 	const app = getApp();
+	// D-46: a person being merged away is gone at once, though the merge waits out its Undo window.
 	return {
-		accounts: app.people.list().map((p) => ({ ...p, username: app.people.loginOf(p.id)?.username ?? null }))
+		accounts: listedPeople(app).map((p) => ({ ...p, username: app.people.loginOf(p.id)?.username ?? null }))
 	};
 };

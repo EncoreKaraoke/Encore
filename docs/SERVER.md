@@ -1514,17 +1514,34 @@ rules and `PeopleRepository` the rows.
     stays bounded by the bucket (about 150 tries per address in a code's 15 minutes, against 31^8).
   - A good code works once: in one transaction the password is set, the code spent, the lock cleared and every
     phone of the person signed out (their nights end too); this phone is then kept as a login keeps it.
-- **Deleting and merging accounts** (proposal 30 v2, PR 5b), on `/admin`, host only (`people:reset`; 403 otherwise):
-  - `DELETE /api/admin/accounts/:personId` holds the delete for the library's Undo window (`PendingDeletes`, kept
-    per app in `people/admin.ts`), then runs `forgetPerson`, as Reset phones does; `POST .../undo` cancels it inside
-    the window (`410 undo_expired` after). An unknown id is 404. A delete still waiting when core stops is dropped, so nothing is
-    deleted.
-  - `POST /api/admin/accounts/{from}/merge { into }` moves `from`'s phones, nights (`singers.person_id`), history
-    (`performances.person_id`) and playlists onto `into`, in ONE transaction (`PeopleRepository.merge`), then
-    deletes `from`. A song both saved keeps `into`'s row; `into`'s login wins, or takes `from`'s when it has none;
-    the stricter night choice wins, so if either had opted out of kept nights, `into` ends up opted out. Refused
-    for one person (400), an unknown id (404), or one waiting to be deleted (409).
-  - The ids come from the host's own list and are checked to exist; the routes read and change nothing else.
+- **The admin's accounts (D-46, A-17 to A-20)**, admin only (`401 not_joined` without an admin session), in
+  `people/admin.ts`. Every answer is `ApiOk<T>`:
+  - `GET /api/admin/accounts?cursor=` lists every kept person as an `AccountRow`, last seen newest first, 50 a page,
+    with an opaque `next`. `lastSeen` is their newest phone's, else when they were kept; `nightsKept` counts their
+    nights; `isHostNow` is the room's host right now. `GET /api/admin/accounts/{personId}` adds `username`, `isMe`
+    (the caller's own kept person) and `lastAdminLogin` (theirs is the box's only admin login); `404` for nobody.
+  - `POST …/sign-out-phones` answers `{ signedOut }`, the phones it signed out (Reset phones above).
+    `POST …/reset-code` answers `{ code, expiresAt }`, the time as ISO.
+  - `PUT …/admin { on }` gives or takes a login's admin power. Giving it needs the key's own session (`via: 'key'`):
+    a login session gets `403 forbidden` with `detail.need: 'key'`. It then signs out every phone the person is kept
+    on, so only a phone they log in on again holds it, and answers `{ admin, signedOutPhones }`. Taking it away needs
+    no key. A person with no login is `409 stale` (`detail.login: 'none'`).
+  - `GET /api/admin/sessions/count` answers `{ open }`: the open key sessions, plus the caller's own when it is a
+    login session, which has no row. A count only, never which browser.
+- **Deleting and merging accounts** are D-46 pending operations: each answers a signed `{ undo, undoMs: 10000 }`, and
+  `POST /api/admin/accounts/{personId}/undo { undo }` is the one inverse of both inside the window (`410
+  undo_expired` after, or for a token that isn't this person's). While either side of a delete or merge waits, a
+  second merge or a delete of either is `409 stale`.
+  - `DELETE /api/admin/accounts/:personId` holds the delete for the library's Undo window (`PendingDeletes`), then
+    runs `forgetPerson`, as Reset phones does. An unknown id is 404. A delete still waiting when core stops is
+    dropped, so nothing is deleted.
+  - `POST /api/admin/accounts/{from}/merge { into }` waits out the same window, recorded in `account_merges`
+    (pending, then applied or undone; a row a restart left pending is applied at boot, `settleMerges`). Then it
+    moves `from`'s phones, nights (`singers.person_id`), history (`performances.person_id`) and playlists onto
+    `into`, in ONE transaction (`PeopleRepository.merge`), and deletes `from`. A song both saved keeps `into`'s row;
+    `into`'s login wins, or takes `from`'s when it has none; the stricter night choice wins, so if either had opted
+    out of kept nights, `into` ends up opted out. One person is `409 duplicate`, an unknown id `404`.
+  - The ids come from the admin's own list and are checked to exist; the routes read and change nothing else.
 - **Plain HTTP.** On `http://` the password, and a reset code, cross the Wi-Fi in clear when used, as every cookie
   does; see the README's Security section. A reset code is short-lived and single use. Nothing about the listener
   changes.
