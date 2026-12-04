@@ -6,13 +6,15 @@
 	import Browse from '$lib/components/enc/icons/Browse.svelte';
 	import { durations } from '$lib/design/tokens';
 	import { t } from '$lib/copy';
-	import { dismiss, replace, toast, type ToastContent } from './toast';
+	import { dismiss, replace, type ToastContent } from './toast';
 	import { sendUndo } from './undo';
 
 	let { id, content }: { id: string; content: ToastContent } = $props();
 
 	let pending = $state(false);
-	const Icon = $derived(content.opts.icon ?? (content.kind === 'fail' ? Alert : undefined));
+	// The Undo didn't go through (no sender, or it threw): the toast stays, says so, and Undo works again.
+	let failed = $state(false);
+	const Icon = $derived(failed ? Alert : (content.opts.icon ?? (content.kind === 'fail' ? Alert : undefined)));
 	const button = $derived(
 		content.kind === 'undo'
 			? t.toast.undo
@@ -28,8 +30,10 @@
 		if (content.kind === 'action') return void (content.onaction?.(), dismiss(id));
 		if (content.kind === 'fail') return void (content.onretry?.(), dismiss(id));
 		pending = true;
-		const result = await sendUndo(content.op!);
-		if (result === null) return void toast.fail(t.state.couldntSave);
+		const result = await sendUndo(content.op!).catch(() => null);
+		pending = false;
+		failed = result === null;
+		if (result === null) return;
 		if (result.ok) return dismiss(id);
 		replace(
 			id,
@@ -49,7 +53,7 @@
 >
 	<p class="msg">
 		{#if Icon}<Icon aria-hidden="true" class="icon" />{/if}
-		<span>{content.message}</span>
+		<span>{failed ? t.state.couldntSave : content.message}</span>
 		{#if content.opts.tv}
 			<span class="tv"><Browse aria-hidden="true" class="icon-xs" />{t.toast.onTv(content.opts.tv)}</span>
 		{/if}

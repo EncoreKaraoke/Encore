@@ -37,8 +37,9 @@
 		onOpenAutoFocus,
 		onclose,
 		children,
+		style: callerStyle,
 		...rest
-	}: Props = $props();
+	}: Props & { style?: string } = $props();
 
 	const drag = new SheetDrag(() => !busy && onclose(), {
 		snaps: () => snaps ?? [],
@@ -46,15 +47,17 @@
 		onsettle: (i) => (snap = i)
 	});
 	const behavior = $derived(busy ? 'ignore' : 'close');
-	const style = $derived(
+	const dragStyle = $derived(
 		reveal !== null
 			? `height: ${reveal}px`
 			: snaps
 				? `height: calc(${snaps[snap]} * 100dvh - ${drag.offset}px)`
 				: drag.offset
 					? `transform: translateY(${drag.offset}px)`
-					: undefined
+					: ''
 	);
+	// A caller's style is kept, and the drag's wins over it (the #2298 order).
+	const style = $derived([callerStyle, dragStyle].filter(Boolean).join('; ') || undefined);
 </script>
 
 {#snippet grab()}

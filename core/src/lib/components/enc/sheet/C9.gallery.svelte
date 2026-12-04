@@ -74,7 +74,8 @@
 		'toast-tv': () => toast.undo(t.toast.skipped(NAME, SONG), { kind: 'host', undo: 'u2' }, { tv: t.toast.endNight }),
 		'toast-action': () => toast.action(t.toast.add.dup, { label: t.toast.seeLine, onaction: () => {} }),
 		'toast-fail': () => toast.fail(t.state.couldntSave, { onretry: () => {} }),
-		'toast-late': () => toast.undo(t.toast.lineMoved, { kind: 'night', undo: 'u3' })
+		'toast-late': () => toast.undo(t.toast.lineMoved, { kind: 'night', undo: 'u3' }),
+		'toast-throws': () => toast.undo(t.toast.mineRemoved(SONG), { kind: 'crate', id: 'cr1', undo: 'u4' })
 	};
 
 	let open = $state<string | null>(null);
@@ -93,9 +94,10 @@
 	};
 
 	onMount(() => {
-		// The night's Undo is past its minute: the too-late state. Everything else undoes after a beat.
+		// The night's Undo is past its minute (too late); the crate's send fails (throws). The rest undo after a beat.
 		setUndoSender(async (op) => {
 			await done();
+			if (op.kind === 'crate') throw new Error('network');
 			return op.kind === 'night' ? { ok: false, why: t.toast.why.songChanged } : { ok: true };
 		});
 		const want = page.url.searchParams.get('c9');
