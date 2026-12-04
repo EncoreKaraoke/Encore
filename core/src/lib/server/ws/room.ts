@@ -329,7 +329,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const previousCode = fixture
 			? fixture.previousCode
 			: previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now());
-		const hold = fixture ? null : holdNow(room, !!featuredCrate);
+		// A fixture room brings its own card (T-09's states); a real one asks the hub's.
+		const hold = fixture ? (fixture.hold ?? null) : holdNow(room, !!featuredCrate);
 		return buildTvSnapshot(room, {
 			now: app.now(),
 			...(previousCode && { previousCode }),

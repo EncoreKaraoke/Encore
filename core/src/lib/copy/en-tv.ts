@@ -140,6 +140,14 @@ export const t = {
 			}
 		},
 
+		// -- T-09 phase change (T-09 section 9); the peak word is tv.phase.peak.word --
+		t09: {
+			warmup: { word: 'Come on in', sub: 'Easy ones first' },
+			peak: { sub: 'Turn it up' },
+			late: { word: 'One more?', sub: 'Something slow' },
+			upNext: 'Up next'
+		},
+
 		// -- T-02 lobby / between songs (T-02 section 9) --
 		t02: {
 			joinAt: (addr: string) => `Join at ${addr}`,

@@ -36,6 +36,18 @@ export const TV_SCREENS: TvScreen[] = [
 			{ name: 'full', state: 'T-01,T-01/full' }
 		],
 		budget: { maxDom: 120, maxLayers: 3, maxAnimations: 3 }
+	},
+	// T-09 Phase change (#2119): each `T-09/*` state is the room just changed to that phase, between songs, at any
+	// crowd. The veil's fade is the change itself, which T-09.spec.ts drives.
+	{
+		id: 'T-09',
+		path: '/tv?ui=next',
+		states: [
+			{ name: 'warmup', state: 'T-09/warmup' },
+			{ name: 'peak', state: 'T-09/peak' },
+			{ name: 'late', state: 'T-09/late' }
+		],
+		budget: { maxDom: 150, maxLayers: 3, maxAnimations: 2 }
 	}
 ];
 

@@ -16,7 +16,9 @@ const PARTS = [
 	'src/lib/tv/signs/SignPlate.svelte',
 	'src/lib/tv/signs/NeonWord.svelte',
 	'src/lib/tv/notices/HostChip.svelte',
-	'src/lib/tv/screens/T01Attract.svelte'
+	'src/lib/tv/screens/T01Attract.svelte',
+	'src/lib/tv/screens/T09Phase.svelte',
+	'src/lib/tv/PhaseVeil.svelte'
 ];
 let dir = '';
 beforeAll(() => void (dir = mkdtempSync(join(tmpdir(), 'tv-parts-'))));

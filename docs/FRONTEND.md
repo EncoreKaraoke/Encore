@@ -3486,6 +3486,23 @@ The rules are pure, in `src/lib/tv/notices/queue.ts`, and the screens read them 
 - **Notices:** a live room notice takes the live row's place (`RoomNotice`, row mode).
 - shortcut: the `glow-flicker` extra's flicker on the plate and chip comes with that extra (at base both simply show).
 
+### T-09 Phase change (ENC-TVL-609)
+
+`src/lib/tv/screens/T09Phase.svelte` on `/tv?ui=next` for scene `phase`, the server's 8 s card between songs (D-22);
+its words are `screens/phase.ts`, pure.
+
+- **Layout:** one centred column, 16 apart: the sign, the phase word (96 px, a static halo in orange, pink or lilac),
+  the sub-line and Up next (the singer's chip and the turn's own `song.title`, 2 lines then "…"; a live room notice
+  takes its place); the corner QR top-right, the host chip bottom-right.
+- **Signs (R4C-10):** OPEN at warm-up and LAST CALL late at last call, each lit and catching once (`SignPlate
+  catching`, 1.2 s of opacity steps, painted over its neighbours so nothing is promoted with it); none at peak.
+- **The change, at base (TVS-07, TV-26):** the backdrop is the root's own solid phase colour, so it repaints at once
+  with the accents (`data-phase` on the root). `PhaseVeil`, over the scene, fades the old phase's colour out over
+  320 ms and unmounts on a timeout: one promoted layer for a third of a second, none on the first paint.
+- **Fixtures:** `T-09/warmup`, `T-09/peak`, `T-09/late` (E2E.md "Fixture moments").
+- shortcut: the `phase-crossfade` extra's 8 s two-layer fade and its trace come with that extra (ENC-TVX); the room-glow atlas cell waits for
+  ENC-TVF-012.
+
 ### The stage and its stacking order
 
 `src/routes/tv/+page.svelte` owns one monotonic z-scale, higher = closer to the viewer. Two unrelated

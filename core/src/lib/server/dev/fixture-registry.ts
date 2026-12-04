@@ -104,6 +104,10 @@ export const STATES = {
 	'T-02/open': 'T-02/open',
 	'T-02/join': 'T-02/join',
 	'T-02/held': 'T-02/held',
+	/** T-09 (#2119): the night just changed to that phase, between songs, so the TV shows its 8 s card (D-22). */
+	'T-09/warmup': 'T-09/warmup',
+	'T-09/peak': 'T-09/peak',
+	'T-09/late': 'T-09/late',
 	// 00-shell §7 (GAP-A10): the admin block. The admin page builds these itself ($lib/admin/fixtures); here they are
 	// only accepted, so `?at=theo&state=first` loads the room and leaves it as it is.
 	...(Object.fromEntries(ADMIN_STATES.map((s) => [s, s])) as { [S in AdminState]: S })

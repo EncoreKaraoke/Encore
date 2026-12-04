@@ -26,6 +26,8 @@ import {
 	type Overrides
 } from './fixture-registry';
 import type { FixtureTvFacts } from '$lib/server/fixture-tv';
+import { TV_TIMINGS } from '$lib/server/tv/tv-snapshot';
+import type { Phase } from '$lib/contract';
 import type { EndedPage } from '$lib/server/fixture-fault';
 import type { EndedState } from '$lib/contract/night';
 
@@ -274,7 +276,19 @@ function applyTvState(room: FixtureRoom, name: (typeof STATES)[keyof typeof STAT
 		for (const p of s.people) p.here = true;
 	}
 	if (typeof name === 'string' && name.startsWith('T-02')) betweenSongs(room, name, nowMs);
+	const phase = PHASE_STATES[name as keyof typeof PHASE_STATES];
+	if (phase) {
+		// Between songs in a started room, the phase just switched: the server's card holds for its 8 s (D-21, D-22).
+		const from = s.room.phase as Phase;
+		s.room.phase = phase;
+		s.room.started = true;
+		s.now = null;
+		if (!s.people.some((p) => p.here)) setPeople(s, 1);
+		room.tv.hold = { kind: 'phase', endsAt: nowMs + TV_TIMINGS.phaseMs, from, to: phase };
+	}
 }
+
+const PHASE_STATES = { 'T-09/warmup': 'warmup', 'T-09/peak': 'peak', 'T-09/late': 'late' } as const;
 
 /** T-02's states (ENC-TVL-602): the song on stage has just ended, so the room is between songs. `T-02/open` asks
  *  anyone to sing the next waiting turn with them, `T-02/join` brings a newcomer in, `T-02/held` holds the next song. */
