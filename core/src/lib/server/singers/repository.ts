@@ -4,7 +4,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { singers } from '../db/schema';
-import { capText, ulid, type Singer } from '../../contract';
+import { capText, ulid, type Singer, type Slot } from '../../contract';
+import { legacySlotColor } from '../../ws/legacy-adapter';
 
 /** A singer AS STORED: the wire {@link Singer} plus the `room_id` scoping key, surfaced because the server scopes the roster and in-room name-uniqueness by it. A phone DOES learn its own room id — `/api/join` returns it in the response body deliberately. What strips `room_id` is the ROSTER: {@link SingerRepository.listPublic} (and any other wire projection, e.g. /api/me) drops it, since a roster entry of someone else has no use for it and the public shape is the wire `Singer`. */
 export type StoredSinger = Singer & { roomId: string; personId: string | null };
@@ -13,6 +14,12 @@ export type StoredSinger = Singer & { roomId: string; personId: string | null };
 export function publicSinger(s: Singer | StoredSinger): Omit<Singer, 'sessionToken'> {
 	const { sessionToken: _t, roomId: _r, personId: _p, ...rest } = s as Partial<StoredSinger> & Singer;
 	return rest;
+}
+
+/** A stored row as a singer: the slot, plus the old screens' colour drawn from it. */
+function asSinger(row: typeof singers.$inferSelect): StoredSinger {
+	const slot = row.slot as Slot;
+	return { ...row, slot, color: legacySlotColor(slot) };
 }
 
 export const SESSION_COOKIE = 'encore_singer';
@@ -40,17 +47,19 @@ export class SingerRepository {
 	}
 
 	/** Create a singer IN a room, minting id + session token. `roomId` is the party this singer belongs to — the room `/api/join` resolved (an explicit code or the active room) — scoping the roster, `least-recently-sung` ordering, and presence sweep to one party. The wire `Singer` carries no room field (unchanged contract); the joining phone still learns its own room, since /api/join returns `roomId` beside the singer. The returned `sessionToken` is the only copy of the plain token: the row stores its hash. */
-	create(displayName: string, color: string, now: number, roomId: string, personId: string | null = null): Singer {
+	create(displayName: string, slot: Slot, now: number, roomId: string, personId: string | null = null): Singer {
 		const singer: Singer = {
 			id: ulid(now),
 			displayName: storedDisplayName(displayName) || 'Guest',
-			color,
+			slot,
+			color: legacySlotColor(slot),
 			sessionToken: mintSessionToken(),
 			joinedAt: now
 		};
+		const { color: _c, ...row } = singer;
 		this.#db
 			.insert(singers)
-			.values({ ...singer, sessionToken: hashToken(singer.sessionToken), roomId, personId })
+			.values({ ...row, sessionToken: hashToken(singer.sessionToken), roomId, personId })
 			.run();
 		return singer;
 	}
@@ -68,7 +77,7 @@ export class SingerRepository {
 	}
 
 	byPerson(personId: string): StoredSinger[] {
-		return this.#db.select().from(singers).where(eq(singers.personId, personId)).all();
+		return this.#db.select().from(singers).where(eq(singers.personId, personId)).all().map(asSinger);
 	}
 
 	unlinkPerson(id: string): void {
@@ -87,7 +96,7 @@ export class SingerRepository {
 			.from(singers)
 			.where(eq(singers.sessionToken, hashToken(token)))
 			.all()[0];
-		return row ?? null;
+		return row ? asSinger(row) : null;
 	}
 
 	/** One-time, idempotent boot step: hash any token stored before hashing, so the cookies phones already hold keep working. */
@@ -108,14 +117,15 @@ export class SingerRepository {
 	}
 
 	byId(id: string): StoredSinger | null {
-		return this.#db.select().from(singers).where(eq(singers.id, id)).all()[0] ?? null;
+		const row = this.#db.select().from(singers).where(eq(singers.id, id)).all()[0];
+		return row ? asSinger(row) : null;
 	}
 
-	/** Change a singer's name and colour. The session token is deliberately untouched — renaming is not re-joining, so the phone keeps its cookie and its place in the rotation. */
-	updateProfile(id: string, displayName: string, color: string): StoredSinger | null {
+	/** Change a singer's name and colour slot. The session token is deliberately untouched — renaming is not re-joining, so the phone keeps its cookie and its place in the rotation. */
+	updateProfile(id: string, displayName: string, slot: Slot): StoredSinger | null {
 		const next = storedDisplayName(displayName);
 		if (!next) return null;
-		this.#db.update(singers).set({ displayName: next, color }).where(eq(singers.id, id)).run();
+		this.#db.update(singers).set({ displayName: next, slot }).where(eq(singers.id, id)).run();
 		return this.byId(id);
 	}
 
@@ -136,7 +146,12 @@ export class SingerRepository {
 
 	/** A ROOM's singers, without session tokens (safe to broadcast). Scoped by `room_id` — feeds the roster, the ordering input, and the in-room name-uniqueness check, none of which may see another party's singers. `room_id` is a server-side key, stripped alongside `sessionToken`. */
 	listPublic(roomId: string): Omit<Singer, 'sessionToken'>[] {
-		return this.#db.select().from(singers).where(eq(singers.roomId, roomId)).all().map(publicSinger);
+		return this.#db
+			.select()
+			.from(singers)
+			.where(eq(singers.roomId, roomId))
+			.all()
+			.map((row) => publicSinger(asSinger(row)));
 	}
 }
 

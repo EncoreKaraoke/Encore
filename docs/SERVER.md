@@ -928,13 +928,28 @@ exposure to the internet. What each attack gets:
 **A lost key.** Restart core and open the new link (a signed-in admin can also make a new key); or set `ENCORE_ADMIN_TOKEN` and open
 `<address>/admin#k=<that value>`. Existing admin sessions survive a restart.
 
+### Singer colour slots
+
+A singer's colour is one of 10 slots, `singers.slot` and `people.slot`, each an integer from 1 to 10 (D-27, OD-04).
+
+- **Choosing a slot.** Any slot may be chosen, even one someone already holds (R9), because a name always shows beside
+  the colour. `POST /api/join {slot}` and `PATCH /api/me {slot}` keep the slot asked for. `PATCH` refuses a slot
+  outside 1–10 with a 400.
+- **The server's pick.** With no slot sent, the server picks one. It takes the lowest free slot, and once all ten are
+  held it takes the least-used one (`suggestSlot` in `src/lib/server/singers/join.ts`).
+- **The join preview.** `GET /api/room-preview` returns `taken` (each held slot with the name of whoever took it first)
+  and `suggestedSlot`.
+- **The old screens.** They still draw a hex colour from the 48-hue wheel. As a marked shim (`legacySlotColor` and
+  `slotOfLegacyColor` in `src/lib/ws/legacy-adapter.ts`), the server derives `color` from the slot, and a `color` the
+  old ring sends is mapped back to a slot. Each screen's switch PR deletes this.
+
 ### Kept people
 
 Proposal 30, PR 2 (#1109). A guest is a `singers` row for one night and stays the default. After their first
 song, a guest can tap Keep me on the You tab; next time the QR opens on "Welcome back" and one tap joins them
 as the same person. There is no email, no password and no signup screen.
 
-- **Tables.** `people` (name, colour) and `person_devices` (one row per phone, keyed by the SHA-256 of its
+- **Tables.** `people` (name, [colour slot](#singer-colour-slots)) and `person_devices` (one row per phone, keyed by the SHA-256 of its
   cookie, with `last_seen_at`). `singers.person_id` links a night to its person and is NULL for a guest.
   `src/lib/server/people/` owns both.
 - **Keep me** (`POST /api/me/person`) needs tonight's singer cookie and a first song (`last_sung_at`), and is
@@ -975,7 +990,7 @@ as the same person. There is no email, no password and no signup screen.
   was lost), so it does not hold the kept name against the retry. A grace use does not by itself end the owner's
   live night. But it is handed the current token, so a copy used inside the grace is the owner's equal from then
   on: its next return rotates and ends the owner's nights, as in the copied-cookie row below.
-- **The returning phone.** `GET /api/room-preview` adds `returning: { displayName, color }` only when the
+- **The returning phone.** `GET /api/room-preview` adds `returning: { displayName, slot, color }` only when the
   request carries a live device cookie, with `cache-control: private, no-store`. `POST /api/join` with
   `returning: true` reads the person from the device cookie alone (401 when it is not live), and may carry a
   `displayName` when someone in the room holds the kept name (409 first). The name is never a credential: a

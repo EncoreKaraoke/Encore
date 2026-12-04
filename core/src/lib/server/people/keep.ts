@@ -74,7 +74,7 @@ export function keepSinger(
 	app: EncoreApp,
 	singer: StoredSinger
 ): { person: Person; deviceToken: string; singerToken: string } {
-	const { person, token } = app.people.create(singer.displayName, singer.color, app.now());
+	const { person, token } = app.people.create(singer.displayName, singer.slot, app.now());
 	const singerToken = app.singers.linkPerson(singer.id, person.id);
 	app.nights.linkPerson(singer.id, person.id, app.now());
 	app.savedSongs.linkPerson(singer.id, person.id);

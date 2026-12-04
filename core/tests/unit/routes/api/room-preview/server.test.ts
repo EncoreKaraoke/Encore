@@ -60,11 +60,11 @@ function call(code: string) {
 test('present = online AND a singer of THIS room — not online alone, not listed alone', async () => {
 	const { room, other, singers, presence } = installApp();
 	// Two connected (here), one never connected (gone).
-	const maya = singers.create('Maya', '#7c5cff', 1, room.id);
-	const dana = singers.create('Dana', '#22c55e', 1, room.id);
-	singers.create('Gone', '#f59e0b', 1, room.id); // in the room, but no live socket
+	const maya = singers.create('Maya', 1, 1, room.id);
+	const dana = singers.create('Dana', 2, 1, room.id);
+	const gone = singers.create('Gone', 3, 1, room.id); // in the room, but no live socket
 	// Connected in a DIFFERENT room: online, but not here.
-	const elsewhere = singers.create('Elsewhere', '#ef4444', 1, other.id);
+	const elsewhere = singers.create('Elsewhere', 4, 1, other.id);
 
 	presence.connect(maya.id);
 	presence.connect(dana.id);
@@ -80,8 +80,11 @@ test('present = online AND a singer of THIS room — not online alone, not liste
 	// The COLOURS come from the same intersection in the same order, because the join ring pips them: a set
 	// built from a different filter shows the wrong colour as taken. Order-matched to `names`.
 	expect(body.colors).toEqual(body.names.map((n: string) => (n === 'Maya' ? maya.color : dana.color)));
-	expect(body.colors).not.toContain('#f59e0b'); // the away singer's
-	expect(body.colors).not.toContain('#ef4444'); // the other room's
+	expect(body.colors).not.toContain(gone.color); // the away singer's
+	expect(body.colors).not.toContain(elsewhere.color); // the other room's
+	// The slots ride the same intersection: only Maya's and Dana's are taken, so the lowest free one is suggested.
+	expect(body.taken).toEqual({ 1: 'Maya', 2: 'Dana' });
+	expect(body.suggestedSlot).toBe(3);
 	expect(body.names).not.toContain('Gone');
 	expect(body.names).not.toContain('Elsewhere');
 	// The normalised code is echoed, though it is never the confirmation itself.
@@ -93,7 +96,7 @@ test('present = online AND a singer of THIS room — not online alone, not liste
 // halves are asserted together, because the property is their AGREEMENT.
 test('an away singer is counted, named and pipped — the room is not "empty" while they hold a name', async () => {
 	const { room, singers, presence, app } = installApp();
-	const maya = singers.create('Maya', '#7c5cff', 1, room.id);
+	const maya = singers.create('Maya', 1, 1, room.id);
 	// Connected, then the phone locked: inside the grace window this is `away`, not `gone`.
 	presence.connect(maya.id);
 	presence.disconnect(maya.id, NOW);
@@ -111,8 +114,8 @@ test('an away singer is counted, named and pipped — the room is not "empty" wh
 
 test('reachable and away members are counted together, with awayCount naming the split', async () => {
 	const { room, singers, presence } = installApp();
-	singers.create('Here', '#7c5cff', 1, room.id);
-	const away = singers.create('Away', '#22c55e', 1, room.id);
+	singers.create('Here', 1, 1, room.id);
+	const away = singers.create('Away', 2, 1, room.id);
 	const here = singers.listPublic(room.id).find((s) => s.displayName === 'Here')!;
 	presence.connect(here.id);
 	presence.connect(away.id);
@@ -127,7 +130,7 @@ test('reachable and away members are counted together, with awayCount naming the
 
 test('a singer past the grace window is gone from both the count and the name pool', async () => {
 	const { room, singers, presence, clock, app } = installApp();
-	const maya = singers.create('Maya', '#7c5cff', 1, room.id);
+	const maya = singers.create('Maya', 1, 1, room.id);
 	presence.connect(maya.id);
 	presence.disconnect(maya.id, NOW);
 	// `evaluate` is the only thing that starts a grace clock or moves anyone to `gone`, and a zero window

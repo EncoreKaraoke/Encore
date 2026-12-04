@@ -307,7 +307,7 @@ test('buildHubDeps: a socket from a phone kept by an admin login is the host, as
 		seenOp: () => false,
 		hasOp: () => false
 	};
-	const { person, token } = people.create('Dana', '#a796ff', now);
+	const { person, token } = people.create('Dana', 1, now);
 	people.setLogin(person.id, 'dana', '$argon2id$stub', now);
 	const asHost = () => buildHubDeps(app, { ...perFrame, actorDeviceToken: token }).actorIsHost?.();
 	// A login without the flag is a guest, as any kept phone is.

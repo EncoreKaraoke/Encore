@@ -5,7 +5,8 @@ import { and, eq, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { DB } from '../db/index';
 import { nightOptOuts, people, performances, personDevices, personLogins, savedSongs, singers } from '../db/schema';
 import { hashToken } from '../singers/repository';
-import { ulid } from '../../contract';
+import { ulid, type Slot } from '../../contract';
+import { legacySlotColor } from '../../ws/legacy-adapter';
 
 export const DEVICE_COOKIE = 'encore_device';
 /** Over HTTPS the cookie takes the `__Host-` prefix, so a plain-HTTP sibling on this host cannot plant one. */
@@ -19,8 +20,17 @@ const mintDeviceToken = () => randomBytes(32).toString('base64url');
 export interface Person {
 	id: string;
 	displayName: string;
+	slot: Slot;
+	// shim: legacy-adapter. Drawn from `slot` for the old screens.
 	color: string;
 }
+
+const asPerson = (row: { id: string; displayName: string; slot: number }): Person => ({
+	id: row.id,
+	displayName: row.displayName,
+	slot: row.slot as Slot,
+	color: legacySlotColor(row.slot as Slot)
+});
 
 export type Login = typeof personLogins.$inferSelect;
 
@@ -47,13 +57,11 @@ export class PeopleRepository {
 	}
 
 	/** A new person on a new device. The returned token is the cookie value; only its hash is stored. */
-	create(displayName: string, color: string, now: number): { person: Person; token: string } {
-		const person: Person = { id: ulid(now), displayName, color };
+	create(displayName: string, slot: Slot, now: number): { person: Person; token: string } {
+		const person = asPerson({ id: ulid(now), displayName, slot });
 		const token = mintDeviceToken();
 		this.#db.transaction((tx) => {
-			tx.insert(people)
-				.values({ ...person, createdAt: now })
-				.run();
+			tx.insert(people).values({ id: person.id, displayName, slot, createdAt: now }).run();
 			tx.insert(personDevices)
 				.values({ id: ulid(now), personId: person.id, tokenHash: hashToken(token), createdAt: now, lastSeenAt: now })
 				.run();
@@ -76,14 +84,14 @@ export class PeopleRepository {
 				rotationSalt: personDevices.rotationSalt,
 				id: people.id,
 				displayName: people.displayName,
-				color: people.color
+				slot: people.slot
 			})
 			.from(personDevices)
 			.innerJoin(people, eq(people.id, personDevices.personId))
 			.where(or(eq(personDevices.tokenHash, hash), eq(personDevices.prevTokenHash, hash)))
 			.all()[0];
 		if (!row || now - row.lastSeenAt >= DEVICE_IDLE_MS) return null;
-		const person = { id: row.id, displayName: row.displayName, color: row.color };
+		const person = asPerson(row);
 		if (row.tokenHash === hash) {
 			if (row.prevTokenHash) this.#endGrace(row.deviceId);
 			return { deviceId: row.deviceId, person, token, viaGrace: false };
@@ -148,13 +156,12 @@ export class PeopleRepository {
 	}
 
 	byId(personId: string): Person | null {
-		return (
-			this.#db
-				.select({ id: people.id, displayName: people.displayName, color: people.color })
-				.from(people)
-				.where(eq(people.id, personId))
-				.all()[0] ?? null
-		);
+		const row = this.#db
+			.select({ id: people.id, displayName: people.displayName, slot: people.slot })
+			.from(people)
+			.where(eq(people.id, personId))
+			.all()[0];
+		return row ? asPerson(row) : null;
 	}
 
 	/** When each phone was kept and last used, for the export. Never the token or its hash. */
@@ -170,8 +177,8 @@ export class PeopleRepository {
 		return this.#db.select({ id: people.id }).from(people).where(eq(people.id, personId)).all().length > 0;
 	}
 
-	update(personId: string, displayName: string, color: string): void {
-		this.#db.update(people).set({ displayName, color }).where(eq(people.id, personId)).run();
+	update(personId: string, displayName: string, slot: Slot): void {
+		this.#db.update(people).set({ displayName, slot }).where(eq(people.id, personId)).run();
 	}
 
 	otherDeviceCount(personId: string, deviceId: string): number {
@@ -195,7 +202,7 @@ export class PeopleRepository {
 			.select({
 				id: people.id,
 				displayName: people.displayName,
-				color: people.color,
+				slot: people.slot,
 				phones: sql<number>`count(${personDevices.id})`,
 				hasLogin: sql<boolean>`exists(select 1 from ${personLogins} where ${personLogins.personId} = ${people.id})`
 			})
@@ -203,7 +210,8 @@ export class PeopleRepository {
 			.leftJoin(personDevices, eq(personDevices.personId, people.id))
 			.groupBy(people.id)
 			.orderBy(people.displayName)
-			.all();
+			.all()
+			.map((row) => ({ ...asPerson(row), phones: row.phones, hasLogin: row.hasLogin }));
 	}
 
 	/** The person, every device and their login. Their nights are the caller's: see `forgetPerson`. */

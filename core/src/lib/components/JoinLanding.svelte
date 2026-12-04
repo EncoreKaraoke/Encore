@@ -6,6 +6,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { SINGER_COLORS, freeSingerColor, nearestPaletteStop } from '$lib/contract';
 	import { normalizeRoomCodeInput, CODE_LENGTH } from '$lib/contract';
+	import { legacySlotColor } from '$lib/ws/legacy-adapter';
 	import ColourRing from '$lib/components/ColourRing.svelte';
 	import CodeEntry from '$lib/components/CodeEntry.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
@@ -118,7 +119,11 @@
 			} else {
 				preview = body as RoomPreview;
 				previewCode = code;
-				if (!colorPicked) color = freeSingerColor(preview.colors ?? []);
+				// shim: legacy-adapter. Start on the server's pick, so an untouched ring and a guest who skips it agree.
+				if (!colorPicked)
+					color = preview.suggestedSlot
+						? legacySlotColor(preview.suggestedSlot)
+						: freeSingerColor(preview.colors ?? []);
 			}
 		} catch {
 			previewError = 'Network error — try again.';

@@ -169,7 +169,7 @@ test('D-03 DELETE /api/admin/session signs out this browser only; DELETE /api/ad
 
 test('D-03 an admin login is via "login": it passes the guard, and has no session row to sign out here', async () => {
 	const app = installApp();
-	const { person, token } = app.people.create('Owner', '#a796ff', T0);
+	const { person, token } = app.people.create('Owner', 1, T0);
 	app.people.setLogin(person.id, 'owner', '$argon2id$stub', T0);
 	app.people.setAdmin(person.id, true, T0);
 	const cookies = jar({ [DEVICE_COOKIE]: token });
@@ -184,7 +184,7 @@ test('D-03 an admin login is via "login": it passes the guard, and has no sessio
 
 /** An admin login (no key session) on its own phone. */
 function adminLogin(app: ReturnType<typeof installApp>) {
-	const { person, token } = app.people.create('Owner', '#a796ff', T0);
+	const { person, token } = app.people.create('Owner', 1, T0);
 	app.people.setLogin(person.id, 'owner', '$argon2id$stub', T0);
 	app.people.setAdmin(person.id, true, T0);
 	return jar({ [DEVICE_COOKIE]: token });

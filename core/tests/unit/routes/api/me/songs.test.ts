@@ -107,7 +107,7 @@ function event(path: string, method: string, p: Phone, params: Record<string, st
 }
 
 function guest(app: App, name: string) {
-	const s = app.singers.create(name, '#a796ff', app.now(), app.activeRoomId);
+	const s = app.singers.create(name, 1, app.now(), app.activeRoomId);
 	return { singer: s, p: phone({ [SESSION_COOKIE]: s.sessionToken }) };
 }
 
@@ -229,7 +229,7 @@ test('Keep me takes the saves to the person, every phone of theirs sees them, an
 	]);
 
 	// Another night on the same phone: a new singer row for the person.
-	const later = app.singers.create('Theo', '#a796ff', app.now(), app.activeRoomId, personId);
+	const later = app.singers.create('Theo', 1, app.now(), app.activeRoomId, personId);
 	const laterPhone = phone({ [SESSION_COOKIE]: later.sessionToken, [DEVICE_COOKIE]: p.values.get(DEVICE_COOKIE)! });
 	expect((await list(laterPhone)).map((s: { mediaId: string }) => s.mediaId).sort()).toEqual(['m1', 'm2']);
 	// The singer cookie alone, with no device cookie, does not reach the person's songs.
@@ -254,7 +254,7 @@ test('Keep me takes the saves to the person, every phone of theirs sees them, an
 test('a save on a kept singer row made without the device cookie survives the sweep', () => {
 	// The reviewer's repro (#1232): a singer-kind save on a linked singer row, as an older client could leave one.
 	const { app } = installApp();
-	const s = app.singers.create('K', '#ff0000', T0, app.activeRoomId, null);
+	const s = app.singers.create('K', 2, T0, app.activeRoomId, null);
 	app.singers.linkPerson(s.id, 'person-1');
 	app.savedSongs.save({ singerId: s.id, personId: null }, app.mediaById.get('m1')!, T0);
 	expect(app.savedSongs.sweepGuests(T0 + GUEST_NIGHTS_RETENTION_MS + 1)).toBe(0);

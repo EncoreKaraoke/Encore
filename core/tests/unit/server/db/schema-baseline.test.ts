@@ -59,6 +59,11 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 			'workers.last_hello': 'text, not null, -',
 			'workers.settings': "text, not null, '{}'"
 		}
+	},
+	{
+		d: 'D-27',
+		columns: { 'singers.slot': 'integer, not null, -', 'people.slot': 'integer, not null, -' },
+		deleted: ['singers.color', 'people.color']
 	}
 ];
 

@@ -2,6 +2,7 @@
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, readSessionToken, mintSessionToken, SESSION_COOKIE } from '$lib/server/singers/repository';
+import { legacySlotColor } from '$lib/ws/legacy-adapter';
 
 // A singer is created IN a room now. These tests exercise a single room, and the FK is not
 // enforced on this bun:sqlite DB, so a fixed literal room id is enough — no `rooms` row required.
@@ -14,16 +15,19 @@ function repo() {
 
 test('create mints id + session token and persists', () => {
 	const r = repo();
-	const s = r.create('Maya', '#ff5cae', 1_700_000_000_000, ROOM);
+	const s = r.create('Maya', 3, 1_700_000_000_000, ROOM);
 	expect(s.id).toBeTruthy();
 	expect(s.sessionToken).toBeTruthy();
 	expect(s.displayName).toBe('Maya');
-	expect(s.color).toBe('#ff5cae');
+	expect(s.slot).toBe(3);
+	expect(r.byId(s.id)?.slot).toBe(3);
+	// The old screens' colour is drawn from the slot, not stored.
+	expect(s.color).toBe(legacySlotColor(3));
 });
 
 test('resolve singer from session token (the cookie round-trip)', () => {
 	const r = repo();
-	const s = r.create('Sam', '#33d6a6', 1, ROOM);
+	const s = r.create('Sam', 2, 1, ROOM);
 	const resolved = r.bySessionToken(s.sessionToken);
 	expect(resolved?.id).toBe(s.id);
 	expect(resolved?.displayName).toBe('Sam');
@@ -38,8 +42,8 @@ test('unknown / missing token resolves to null', () => {
 
 test('blank display name falls back to Guest; long names truncated', () => {
 	const r = repo();
-	expect(r.create('   ', '#fff', 1, ROOM).displayName).toBe('Guest');
-	expect(r.create('x'.repeat(50), '#fff', 2, ROOM).displayName).toHaveLength(32);
+	expect(r.create('   ', 1, 1, ROOM).displayName).toBe('Guest');
+	expect(r.create('x'.repeat(50), 1, 2, ROOM).displayName).toHaveLength(32);
 });
 
 test('the name cap never splits a character: emoji, ZWJ sequence and flag across the cap (#1777)', () => {
@@ -53,10 +57,10 @@ test('the name cap never splits a character: emoji, ZWJ sequence and flag across
 		['x'.repeat(30) + '\u{1F1FA}\u{1F1F8}', 'x'.repeat(30)]
 	];
 	for (const [raw, want] of cases) {
-		const joined = r.create(raw, '#fff', 3, ROOM);
+		const joined = r.create(raw, 1, 3, ROOM);
 		expect(joined.displayName).toBe(want);
 		expect(joined.displayName.isWellFormed()).toBe(true);
-		expect(r.updateProfile(joined.id, `  ${raw}  `, '#fff')?.displayName).toBe(want);
+		expect(r.updateProfile(joined.id, `  ${raw}  `, 1)?.displayName).toBe(want);
 	}
 });
 
@@ -79,8 +83,8 @@ test('readSessionToken parses our token out of a Cookie header', () => {
 // server-side room_id key alongside the session token so the public shape is unchanged.
 test('listPublic is scoped by room and strips the room key', () => {
 	const r = repo();
-	const a = r.create('Ana', '#f00', 1, 'roomA');
-	r.create('Ben', '#0f0', 2, 'roomB');
+	const a = r.create('Ana', 1, 1, 'roomA');
+	r.create('Ben', 2, 2, 'roomB');
 	const rosterA = r.listPublic('roomA');
 	expect(rosterA.map((x) => x.id)).toEqual([a.id]); // Ben (roomB) is not in roomA's roster
 	// room_id is a server-side scoping key, never broadcast: the public shape carries neither it nor the token

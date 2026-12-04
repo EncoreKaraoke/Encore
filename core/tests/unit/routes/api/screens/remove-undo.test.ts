@@ -99,7 +99,7 @@ test("the room's TV and an unknown screen are refused at once", async () => {
 
 test('a joined guest may rename a screen but not make it the TV, remove it or undo; nobody unjoined may', async () => {
 	const { app, removed, madeTv, cookies } = installApp();
-	const token = app.singers.create('Ana', '#ff0000', T0, 'room-1').sessionToken;
+	const token = app.singers.create('Ana', 1, T0, 'room-1').sessionToken;
 	const guest = { get: (n: string) => (n === SESSION_COOKIE ? token : undefined), set: () => {}, delete: () => {} };
 	const nobody = { get: () => undefined, set: () => {}, delete: () => {} };
 	expect((await post(guest, { action: 'rename', id: 'kitchen', name: 'Den' })).status).toBe(200);

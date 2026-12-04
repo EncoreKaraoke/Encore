@@ -118,7 +118,7 @@ async function unlock(): Promise<ReturnType<typeof jar>> {
 
 test('a joined guest, the TV and a cookieless caller are refused on every host-only write', async () => {
 	const app = installApp();
-	const guest = app.singers.create('Ana', '#ff0000', 0, 'room-1');
+	const guest = app.singers.create('Ana', 1, 0, 'room-1');
 	const callers = {
 		guest: jar({ [SESSION_COOKIE]: guest.sessionToken }),
 		// The TV carries only its seat cookie, which grants nothing.
@@ -167,7 +167,7 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 
 test('the Party writes are any joined singer’s; the TV and a cookieless caller are still refused', async () => {
 	const app = installApp();
-	const guest = jar({ [SESSION_COOKIE]: app.singers.create('Ana', '#ff0000', 0, 'room-1').sessionToken });
+	const guest = jar({ [SESSION_COOKIE]: app.singers.create('Ana', 1, 0, 'room-1').sessionToken });
 	for (const cookies of [jar({ encore_tv: 'some-screen' }), jar()]) {
 		const results = [
 			await putRoom(event('/api/settings/room', 'PUT', cookies, { queueOrder: 'fcfs' })),
@@ -185,7 +185,7 @@ test('the Party writes are any joined singer’s; the TV and a cookieless caller
 
 test('a guest presenting the guest session as the host cookie is not the host', async () => {
 	const app = installApp();
-	const guest = app.singers.create('Ana', '#ff0000', 0, 'room-1');
+	const guest = app.singers.create('Ana', 1, 0, 'room-1');
 	const res = await putGlobal(
 		event('/api/admin/network', 'PUT', jar({ [ADMIN_COOKIE]: guest.sessionToken }), { joinOrigin: 'http://x' })
 	);
@@ -218,7 +218,7 @@ test('signing out every host phone ends the session it was sent from too', async
 
 test('Leave revokes the token on the server, so a copied cookie stops resolving', async () => {
 	const app = installApp();
-	const ana = app.singers.create('Ana', '#ff0000', 0, 'room-1');
+	const ana = app.singers.create('Ana', 1, 0, 'room-1');
 	const copy = ana.sessionToken;
 	expect((await leave(event('/api/leave', 'POST', jar({ [SESSION_COOKIE]: copy })))).status).toBe(200);
 	expect(app.singers.bySessionToken(copy)).toBeNull();

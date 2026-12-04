@@ -158,8 +158,9 @@ CREATE INDEX `nights_room_idx` ON `nights` (`room_id`,`ended_at`);--> statement-
 CREATE TABLE `people` (
 	`id` text PRIMARY KEY NOT NULL,
 	`display_name` text NOT NULL,
-	`color` text NOT NULL,
-	`created_at` integer NOT NULL
+	`slot` integer NOT NULL,
+	`created_at` integer NOT NULL,
+	CONSTRAINT "people_slot_range" CHECK("people"."slot" BETWEEN 1 AND 10)
 );
 --> statement-breakpoint
 CREATE TABLE `performances` (
@@ -302,12 +303,13 @@ CREATE UNIQUE INDEX `saved_songs_owner_song_idx` ON `saved_songs` (`owner_kind`,
 CREATE TABLE `singers` (
 	`id` text PRIMARY KEY NOT NULL,
 	`display_name` text NOT NULL,
-	`color` text NOT NULL,
+	`slot` integer NOT NULL,
 	`session_token` text NOT NULL,
 	`joined_at` integer NOT NULL,
 	`last_sung_at` integer,
 	`room_id` text NOT NULL,
-	`person_id` text
+	`person_id` text,
+	CONSTRAINT "singers_slot_range" CHECK("singers"."slot" BETWEEN 1 AND 10)
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `singers_session_token_idx` ON `singers` (`session_token`);--> statement-breakpoint

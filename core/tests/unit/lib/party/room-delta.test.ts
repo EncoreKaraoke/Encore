@@ -32,6 +32,7 @@ const MEDIA: Media[] = Array.from({ length: 8 }, (_, i) => ({
 const SINGERS: PublicSinger[] = ['Ana', 'Ben Ode', 'Cy', 'Dee'].map((n, i) => ({
 	id: `s${i}`,
 	displayName: n,
+	slot: 1,
 	color: '#e5484d',
 	joinedAt: 1_000 + i
 }));

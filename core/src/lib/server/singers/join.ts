@@ -1,6 +1,8 @@
 // A pure-ish handler so it unit-tests without HTTP; the route is a thin wrapper around it.
 
-import { canonicalHex, freeSingerColor, isLegibleSingerColor, graceMsOf, type Singer } from '../../contract';
+import { canonicalHex, graceMsOf, type Singer, type Slot } from '../../contract';
+import { singerSlots } from '../../design/tokens';
+import { slotOfLegacyColor } from '../../ws/legacy-adapter';
 import type { EncoreApp } from '../app';
 import type { Room } from '../rooms/repository';
 import { publicSinger, storedDisplayName } from './repository';
@@ -8,7 +10,9 @@ import { endOtherSessions } from '../people/keep';
 
 export interface JoinInput {
 	displayName: string;
-	/** Absent = the guest never touched the ring, so the room picks a free colour at join time. */
+	/** The chosen colour slot (D-27). Absent = the room suggests one at join time. */
+	slot?: Slot;
+	// shim: legacy-adapter. The old ring's hex, mapped to a slot.
 	color?: string;
 	/** Room join code (TV QR or typed). Absent = the core's single active room ({@link EncoreApp.activeRoomId}); present = that room specifically — an unknown code is refused, never silently defaulted, so a mistyped code can't drop a guest into the wrong party. */
 	code?: string;
@@ -131,17 +135,40 @@ function resolveJoinRoom(app: EncoreApp, rawCode: string): Room {
 	return room;
 }
 
+const SLOTS = Array.from({ length: singerSlots }, (_, i) => (i + 1) as Slot);
+
+export const isSlot = (v: unknown): v is Slot =>
+	Number.isInteger(v) && (v as number) >= 1 && (v as number) <= singerSlots;
+
+/** The server's pick (D-27, R9): the lowest free slot, else the least-used one, the lower on a tie. */
+export function suggestSlot(held: readonly Slot[]): Slot {
+	const uses = new Map(SLOTS.map((s) => [s, 0]));
+	for (const s of held) uses.set(s, (uses.get(s) ?? 0) + 1);
+	return SLOTS.reduce((best, s) => (uses.get(s)! < uses.get(best)! ? s : best));
+}
+
+/** Who holds each slot in the room, the first to take it (R4A-19: one name), for the join preview. */
+export function takenSlots(members: readonly Pick<Member, 'slot' | 'displayName' | 'joinedAt'>[]) {
+	const taken: Partial<Record<Slot, string>> = {};
+	for (const m of [...members].sort((a, b) => a.joinedAt - b.joinedAt)) taken[m.slot] ??= m.displayName;
+	return taken;
+}
+
 /**
- * The colour a singer gets for a requested one, at join AND on a profile edit, so the two cannot disagree. A legible
- * colour is kept as asked, even if someone holds it. Anything else (none sent, unparseable, illegible) gets the free
- * stop farthest from every colour held in the room, never the first preset, which could be someone else's.
- * `exceptId` leaves the editing singer's own colour out of what is held.
+ * The slot a singer gets, at join AND on a profile edit, so the two cannot disagree. A requested slot is kept even
+ * when someone holds it (R9). With none, the server suggests one. `exceptId` leaves the editing singer's own slot out.
+ * shim: legacy-adapter. A hex `color` (the old join ring and Settings) maps to its slot.
  */
-export function resolveSingerColor(app: EncoreApp, roomId: string, requested: unknown, exceptId?: string): string {
-	const picked = typeof requested === 'string' ? canonicalHex(requested) : null;
-	if (picked && isLegibleSingerColor(picked)) return picked;
-	const { here, away } = roomMembership(app, roomId);
-	return freeSingerColor([...here, ...away].filter((s) => s.id !== exceptId).map((s) => s.color));
+export function resolveSingerSlot(
+	app: EncoreApp,
+	roomId: string,
+	requested: { slot?: unknown; color?: unknown },
+	exceptId?: string
+): Slot {
+	if (isSlot(requested.slot)) return requested.slot;
+	if (typeof requested.color === 'string' && canonicalHex(requested.color)) return slotOfLegacyColor(requested.color);
+	const members = roomMembership(app, roomId);
+	return suggestSlot([...members.here, ...members.away].filter((s) => s.id !== exceptId).map((s) => s.slot));
 }
 
 /** Validate + create a singer, then broadcast singer:joined. Throws on invalid input. */
@@ -167,10 +194,10 @@ export function doJoin(app: EncoreApp, input: JoinInput): JoinResult {
 	// In-room uniqueness: a name is free if no one still in THIS room holds it, the returning person's own nights aside.
 	assertNameFree(app, room.id, name, takeover);
 	// Resolved HERE, inside one synchronous handler, so phones that read the same room preview still get distinct
-	// colours: each join sees every join before it.
-	const color = resolveSingerColor(app, room.id, input.color);
+	// slots: each join sees every join before it.
+	const slot = resolveSingerSlot(app, room.id, input);
 
-	const singer = app.singers.create(name, color, app.now(), room.id, input.personId ?? null);
+	const singer = app.singers.create(name, slot, app.now(), room.id, input.personId ?? null);
 	if (takeover.size && app.state.handOverQueued(takeover, singer.id)) app.syncRoom?.();
 
 	// Registered RIGHT NOW (connect then disconnect, an away-ish state), so the name is held across the gap

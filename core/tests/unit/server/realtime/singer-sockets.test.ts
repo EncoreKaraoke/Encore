@@ -70,7 +70,7 @@ function upgradedAs(singers: SingerRepository, token: string): Fake {
 
 test('a Leave that lands between the upgrade and the open: the socket opens as nobody, and is not tracked', () => {
 	const singers = new SingerRepository(migratedDb());
-	const maya = singers.create('Maya', '#a78bfa', 1, 'room');
+	const maya = singers.create('Maya', 1, 1, 'room');
 	const reg = new SingerSockets<Fake>();
 	const ws = upgradedAs(singers, maya.sessionToken);
 	expect(ws.data.singerId).toBe(maya.id);
@@ -82,7 +82,7 @@ test('a Leave that lands between the upgrade and the open: the socket opens as n
 
 test('a socket that opens with a live token stays bound, and a later Leave reaches it', () => {
 	const singers = new SingerRepository(migratedDb());
-	const maya = singers.create('maya', '#a78bfa', 1, 'room');
+	const maya = singers.create('maya', 1, 1, 'room');
 	const reg = new SingerSockets<Fake>();
 	const ws = upgradedAs(singers, maya.sessionToken);
 	reg.bindAtOpen(ws, (t) => singers.bySessionToken(t));

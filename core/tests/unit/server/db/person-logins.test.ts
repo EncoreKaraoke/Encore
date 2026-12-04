@@ -8,7 +8,7 @@ test('a kept person has no login until one is set', () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
 	const people = new PeopleRepository(db);
-	const { person, token } = people.create('Theo', '#a796ff', 1);
+	const { person, token } = people.create('Theo', 1, 1);
 	expect(people.byDevice(token, 2)?.person.id).toBe(person.id);
 	expect(people.loginOf(person.id)).toBeNull();
 	people.setLogin(person.id, 'theo', '$argon2id$stub', 3);
@@ -19,8 +19,8 @@ test('a username is held by one person only', () => {
 	const { db } = openDb(':memory:');
 	runMigrations(db);
 	const people = new PeopleRepository(db);
-	const a = people.create('Theo', '#a796ff', 1).person;
-	const b = people.create('Maya', '#ff5cae', 1).person;
+	const a = people.create('Theo', 1, 1).person;
+	const b = people.create('Maya', 2, 1).person;
 	people.setLogin(a.id, 'theo', '$argon2id$stub', 2);
 	expect(() => people.setLogin(b.id, 'theo', '$argon2id$stub', 2)).toThrow();
 });

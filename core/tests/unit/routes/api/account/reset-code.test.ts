@@ -3,6 +3,7 @@
 import { test, expect, afterEach, spyOn } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { migratedDb } from '$lib/server/db/test-db';
+import { legacySlotColor } from '$lib/ws/legacy-adapter';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { DEVICE_COOKIE, PeopleRepository } from '$lib/server/people/repository';
 import { ARGON2, BUCKET_SIZE, RESET_CODE_MS, WRONG_CODE } from '$lib/server/people/accounts';
@@ -47,7 +48,7 @@ async function installApp() {
 		now: () => app.clock
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
-	const { person } = app.people.create('Theo', '#a796ff', T0);
+	const { person } = app.people.create('Theo', 1, T0);
 	app.people.setLogin(person.id, 'theo', await Bun.password.hash(OLD, ARGON2), T0);
 	const host = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
 	return { app, person, host };
@@ -100,7 +101,7 @@ test('only an admin can issue a code (401 otherwise), and only for a person with
 	}
 	expect(row(app).resetCodeHash).toBeNull();
 	expect((await issuePost(event('/api/admin/accounts/p/reset-code', host, { personId: 'nobody' }))).status).toBe(404);
-	const noLogin = app.people.create('Maya', '#ff5cae', T0).person;
+	const noLogin = app.people.create('Maya', 2, T0).person;
 	expect((await issuePost(event('/api/admin/accounts/p/reset-code', host, { personId: noLogin.id }))).status).toBe(409);
 });
 
@@ -132,7 +133,7 @@ test('a good code sets the password, signs out every phone, keeps this one, and 
 	const phone = jar();
 	const res = await redeem({ username: 'Theo', code: code.toLowerCase(), password: NEW }, phone);
 	expect(res.status).toBe(200);
-	expect(await res.json()).toEqual({ person: { displayName: 'Theo', color: '#a796ff' } });
+	expect(await res.json()).toEqual({ person: { displayName: 'Theo', color: legacySlotColor(1) } });
 	const devices = app.db.select().from(personDevices).all();
 	expect(devices).toHaveLength(1);
 	expect(phone.values.get(DEVICE_COOKIE)).toBeTruthy();
