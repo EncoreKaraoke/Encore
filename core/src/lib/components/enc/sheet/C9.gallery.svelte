@@ -67,6 +67,11 @@
 	const never = () => new Promise<void>(() => {});
 	const done = () => new Promise<void>((r) => setTimeout(r, 300));
 	const fails = () => Promise.reject(new Error('500'));
+	const lockedReject = () => Promise.reject({ ok: false, code: 'locked' });
+	// S-06 §5: offline, and the C-24 the confirm hands a locked action to (a marker here; C-24 is the screens').
+	let offline = $state(false);
+	let lockedShown = $state(false);
+	let opCount = $state(0);
 
 	const toasts: Record<string, () => void> = {
 		'toast-info': () => toast.info(t.toast.ready),
@@ -81,8 +86,10 @@
 	let open = $state<string | null>(null);
 	let confirmOp = $state<() => Promise<void>>(done);
 
-	function openConfirm(id: string, op: () => Promise<void> = done): void {
-		confirmOp = op;
+	function openConfirm(id: string, op: () => Promise<void> = done, off = false): void {
+		confirmOp = () => (opCount++, op());
+		offline = off;
+		lockedShown = false;
 		open = id;
 	}
 	const states: Record<string, () => void> = {
@@ -90,6 +97,8 @@
 		...Object.fromEntries(Object.keys(confirms).map((k) => [`confirm-${k}`, () => openConfirm(k)])),
 		'confirm-working': () => openConfirm('leave', never),
 		'confirm-failed': () => openConfirm('leave', fails),
+		'confirm-offline': () => openConfirm('endnight', done, true),
+		'confirm-locked': () => openConfirm('endnight', lockedReject),
 		...toasts
 	};
 
@@ -148,8 +157,12 @@
 		alt={k.alt ? { label: c.endNight.alt, icon: Mic, onselect: confirmOp } : undefined}
 		onconfirm={confirmOp}
 		oncancel={() => (open = null)}
+		offline={offline}
+		onlocked={() => (lockedShown = true)}
 	/>
 {/each}
+{#if lockedShown}<p data-c24-opened>C-24</p>{/if}
+<output data-ops hidden>{opCount}</output>
 
 <style>
 	.c9 {
