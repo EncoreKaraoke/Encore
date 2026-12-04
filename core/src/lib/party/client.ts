@@ -135,7 +135,7 @@ export class PartyClient {
 			if (this.#o.role === 'admin') (this.#o.store as AdminChannelStore).applyDeltas(batch as AdminDelta[]);
 			else {
 				this.#rememberMine();
-				for (const d of batch as Delta[]) this.#applyOne(d);
+				this.#applyBatch(batch as Delta[]);
 			}
 			this.#o.store.rev = this.#rev;
 		});
@@ -189,11 +189,18 @@ export class PartyClient {
 		}
 	}
 
-	#applyOne(d: Delta): void {
-		if (d.type === 'turn.you-up') this.#o.onYouUp?.(d.turnId);
-		else if (d.type === 'room.removed-you') this.#o.onRemovedYou?.(d.by);
-		if (this.#o.role === 'tv' && this.#o.tv) return this.#o.tv.delta(d);
-		this.#party.applyDelta(d);
+	#applyBatch(batch: Delta[]): void {
+		for (const d of batch) {
+			if (d.type === 'turn.you-up') this.#o.onYouUp?.(d.turnId);
+			else if (d.type === 'room.removed-you') this.#o.onRemovedYou?.(d.by);
+		}
+		if (this.#o.role === 'tv' && this.#o.tv) {
+			for (const d of batch) this.#o.tv.delta(d);
+			return;
+		}
+		// One batch, one prune: a delta at a time would drop a song the batch's next turn.upsert names (a swap's Undo
+		// sends the old song, then its turn back on it).
+		this.#party.applyDeltas(batch);
 	}
 
 	#dial(): void {

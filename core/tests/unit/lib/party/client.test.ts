@@ -374,6 +374,32 @@ test('01 §4.4: on a gap, deltas queued under the old rev are cleared and never 
 	expect(store.rev).toBe(5);
 });
 
+test("DL-BLD-27: a batch prunes once, so a song and the turn that names it again in one frame both stay (a swap's Undo)", () => {
+	const h = holdingCoalescer();
+	const { client, last, store } = setup({ coalesce: h.coalesce });
+	client.open();
+	last().open();
+	last().frame({ t: 'snapshot', epoch: EPOCH, rev: 1, room: S });
+	const uses = (id: string) => S.turns.filter((t) => t.songId === id).length;
+	const turn = S.turns.find((t) => uses(t.songId) === 1 && !t.out)!;
+	const old = S.songs.find((s) => s.id === turn.songId)!;
+	const other = S.turns.find((t) => t.songId !== old.id)!.songId;
+	// The swap: the turn takes another song, and the old one goes from the store.
+	last().frame(delta(2, 2, [{ type: 'turn.upsert', turn: { ...turn, songId: other } }]));
+	h.flush();
+	expect(store.songs.has(old.id)).toBe(false);
+	// The Undo: the old song, then the turn back on it, in one frame and one batch.
+	last().frame(
+		delta(3, 3, [
+			{ type: 'song.upsert', song: old },
+			{ type: 'turn.upsert', turn }
+		])
+	);
+	h.flush();
+	expect(store.songs.has(old.id)).toBe(true);
+	expect(store.turnView(turn.id)?.song.id).toBe(old.id);
+});
+
 test('a delta queued when a snapshot lands is dropped, and the ones after it still apply', () => {
 	const h = holdingCoalescer();
 	const { client, last, store } = setup({ coalesce: h.coalesce });
