@@ -1,0 +1,49 @@
+<script lang="ts">
+	// S-04: a shelf that is loading, in the shape of what's coming: a heading and a rail (or one row) of song tiles.
+	import { t } from '$lib/copy';
+
+	interface SkeletonGroupProps {
+		count?: number;
+		layout?: 'rail' | 'grid-one-row';
+		sub?: boolean;
+		/** The screen's loading words, read out once. */
+		label?: string;
+	}
+
+	let { count = 4, layout = 'rail', sub = true, label = t.state.loading.generic }: SkeletonGroupProps = $props();
+</script>
+
+<div class="group">
+	<p class="vh" role="status">{label}</p>
+	<div aria-hidden="true">
+		<span class="sk sk-h"></span>
+		<div class="rail" data-layout={layout}>
+			{#each { length: count }, i (i)}
+				<span class="tile">
+					<span class="sk sk-art"></span>
+					<span class="sk sk-t"></span>
+					{#if sub}<span class="sk sk-s"></span>{/if}
+				</span>
+			{/each}
+		</div>
+	</div>
+</div>
+
+<style>
+	.rail {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: var(--enc-size-tile-rail);
+		gap: var(--enc-space-sm);
+		margin-top: var(--enc-space-sm);
+		overflow: hidden;
+		/* A rail is as wide as its column, never as wide as its tiles. */
+		contain: inline-size;
+	}
+	.rail[data-layout='grid-one-row'] {
+		grid-auto-flow: row;
+		grid-template-columns: repeat(auto-fill, minmax(var(--enc-size-tile-rail), 1fr));
+		grid-template-rows: auto;
+		grid-auto-rows: 0;
+	}
+</style>

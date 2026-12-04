@@ -1,0 +1,67 @@
+import '../party/svelte-module';
+import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
+
+// ENC-DS-120 (02 C16, 01 AR-25): S-01's banner timing and S-09's retry schedule.
+
+const { ConnectionBannerTimer, SHOW_AFTER_MS, CONNECTED_MS } =
+	await import('$lib/client/state/useConnectionBanner.svelte');
+const { retryDelayMs } = await import('$lib/client/state/useRetry.svelte');
+
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+
+describe('S-01 banner timing (AR-25)', () => {
+	test('shows after 3 s of trouble, then "Connected" for 2 s on return', () => {
+		const b = new ConnectionBannerTimer();
+		b.set(true);
+		jest.advanceTimersByTime(SHOW_AFTER_MS - 1);
+		expect(b.showFor).toBe('none');
+		jest.advanceTimersByTime(1);
+		expect(b.showFor).toBe('offline');
+		b.set(false);
+		expect(b.showFor).toBe('back');
+		jest.advanceTimersByTime(CONNECTED_MS - 1);
+		expect(b.showFor).toBe('back');
+		jest.advanceTimersByTime(1);
+		expect(b.showFor).toBe('none');
+		b.stop();
+	});
+
+	test('a blip shorter than 3 s shows nothing, not even "Connected"', () => {
+		const b = new ConnectionBannerTimer();
+		b.set(true);
+		jest.advanceTimersByTime(2_000);
+		b.set(false);
+		jest.runAllTimers();
+		expect(b.showFor).toBe('none');
+		b.stop();
+	});
+
+	test('trouble again while "Connected" shows drops it and waits the 3 s again', () => {
+		const b = new ConnectionBannerTimer();
+		b.set(true);
+		jest.advanceTimersByTime(SHOW_AFTER_MS);
+		b.set(false);
+		b.set(true);
+		expect(b.showFor).toBe('none');
+		jest.advanceTimersByTime(SHOW_AFTER_MS);
+		expect(b.showFor).toBe('offline');
+		b.stop();
+	});
+});
+
+describe('S-09 retry schedule (AR-25)', () => {
+	test('0.5 s, 1 s, 2 s, 4 s, then every 8 s', () => {
+		const mid = () => 0.5;
+		expect([0, 1, 2, 3, 4, 5, 20].map((a) => retryDelayMs(a, mid))).toEqual([
+			500, 1_000, 2_000, 4_000, 8_000, 8_000, 8_000
+		]);
+	});
+
+	test('±20 % jitter at the extremes', () => {
+		expect(retryDelayMs(0, () => 0)).toBe(400);
+		expect(retryDelayMs(0, () => 1)).toBe(600);
+		expect(retryDelayMs(9, () => 0)).toBe(6_400);
+		expect(retryDelayMs(9, () => 1)).toBe(9_600);
+	});
+});
