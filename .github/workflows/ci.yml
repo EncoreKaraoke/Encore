@@ -4,9 +4,9 @@
 #
 # Actions are pinned by commit SHA (the tag is the comment beside it). No secrets: the token is read-only.
 #
-# A PR runs only the fast jobs: core (unit, typecheck, format, build), core-lint, css-baseline and core-component
-# (the gallery's QA-08 / QA-09 checks, about 2 minutes, which 05 §4.8 requires on PRs). gate:measured,
-# the parity specs, core-fuzz and tv-bundle run on every push to main (nightly.yml re-checks main each night).
+# A PR runs only the fast jobs: core (unit, typecheck, format, build), core-lint, css-baseline, tv-bundle and
+# core-component (the gallery's QA-08 / QA-09 checks, about 2 minutes, which 05 §4.8 requires on PRs). gate:measured,
+# the parity specs and core-fuzz run on every push to main (nightly.yml re-checks main each night).
 #
 # `core-gate` runs on every PR and passes when its jobs passed or were skipped, so a skipped PR never waits on
 # "Expected".
@@ -92,9 +92,10 @@ jobs:
       # Not on a PR: main only.
       - if: github.event_name != 'pull_request'
         run: bun run gate:measured
-      # The parity specs except pairs.spec.ts, which runs in its own core-parity job below.
+      # The parity specs except pairs.spec.ts, which runs in its own core-parity job below. song-card.spec.ts is C2's
+      # pixel-faithful bar (≤ 0.1 %).
       - if: github.event_name != 'pull_request'
-        run: bun x playwright test --project=parity tests/parity/harness.spec.ts tests/parity/quality.spec.ts
+        run: bun x playwright test --project=parity tests/parity/harness.spec.ts tests/parity/quality.spec.ts tests/parity/song-card.spec.ts
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -266,10 +267,10 @@ jobs:
       # The `gates` leg (ENC-QA-030): a CSS-111 finding fails the job. The TV denylist is printed, not failed, until phase 8.
       - run: bun run css:baseline --css111
 
-  # Each of the four passes, or was skipped (by the path filter, or core-fuzz on a PR).
+  # Each of the five passes, or was skipped (by the path filter, or core-fuzz on a PR).
   core-gate:
     name: core-gate
-    needs: [changes, core, core-lint, core-fuzz, css-baseline]
+    needs: [changes, core, core-lint, core-fuzz, css-baseline, tv-bundle]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -280,17 +281,17 @@ jobs:
           LINT: ${{ needs.core-lint.result }}
           FUZZ: ${{ needs.core-fuzz.result }}
           CSS111: ${{ needs.css-baseline.result }}
+          TV: ${{ needs.tv-bundle.result }}
         run: |
-          echo "changes=$CHANGES core=$CORE lint=$LINT fuzz=$FUZZ css111=$CSS111"
+          echo "changes=$CHANGES core=$CORE lint=$LINT fuzz=$FUZZ css111=$CSS111 tv=$TV"
           ok() { [ "$1" = success ] || [ "$1" = skipped ]; }
-          [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ" && ok "$CSS111"
+          [ "$CHANGES" = success ] && ok "$CORE" && ok "$LINT" && ok "$FUZZ" && ok "$CSS111" && ok "$TV"
 
-  # Advisory, so not in core-gate: the /tv bundle budgets and phone-only denylist (ENC-FND-009). The table is in the
-  # run's summary. Main only.
+  # In core-gate: the /tv bundle budgets and phone-only denylist (ENC-FND-009, 04 §9). The table is in the run's summary.
   tv-bundle:
-    name: tv-bundle (advisory)
+    name: tv-bundle
     needs: changes
-    if: github.event_name != 'pull_request' && needs.changes.outputs.core == 'true'
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

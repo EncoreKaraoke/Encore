@@ -505,8 +505,8 @@ jobs when no path they cover changed. Core's checks run as three jobs side by si
 typecheck, format, build, deadcode, `gate:measured`), `core-lint` and `core-fuzz` (the flow fuzz). The
 `core-gate` and `worker-gate` checks pass when every job behind them passed or was skipped, and they are the
 required checks on `main`, alongside the local gate run above.
-The advisory `tv-bundle` job builds core and runs `core/scripts/tv-bundle.mjs`: the `/tv` route's gzipped JS
-and CSS against the TV budgets, and no phone-only module on the TV.
+The `tv-bundle` job, also behind `core-gate`, builds core and runs `core/scripts/tv-bundle.mjs`: the `/tv` route's
+gzipped JS and CSS against the TV budgets, and no phone-only module on the TV.
 
 ## License
 
