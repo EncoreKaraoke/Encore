@@ -256,6 +256,15 @@
 	.panel :global(.door > :nth-child(2)) {
 		flex: 1;
 	}
+	/* A door with a value: when the name and value don't fit (200% text at 320, p15), the value and chevron wrap under
+	   the name at the right edge, as a picker's do. */
+	.panel :global(.door:has(.value)) {
+		flex-wrap: wrap;
+		row-gap: 0;
+	}
+	.panel :global(.door .value) {
+		margin-inline-start: auto;
+	}
 	/* ADVISORY ONLY — a cost, a no-op, a heads-up. A REFUSAL takes a scope's own `.err`, in `--danger-ink`. */
 	.panel :global(.warn) {
 		margin: var(--space-xs) 0 0;
