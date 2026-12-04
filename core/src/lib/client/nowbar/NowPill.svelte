@@ -478,6 +478,14 @@
 			display: flex;
 			flex: none;
 		}
+		/* The side panel open (ENC-WIDE-002, "say it once"): the strip keeps the singer and the song; your place, next,
+		   time left, Clap and Line and controls are the panel's. */
+		:global([data-region='nowbar'][data-sided]) .l2,
+		:global([data-region='nowbar'][data-sided]) .mid,
+		:global([data-region='nowbar'][data-sided]) .clap,
+		:global([data-region='nowbar'][data-sided]) .side {
+			display: none;
+		}
 	}
 	/* 64–80em: the icon rail has no brand, so the strip names the party. */
 	@media (width >= 64em) and (width < 80em) {

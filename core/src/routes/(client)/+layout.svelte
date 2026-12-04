@@ -1,7 +1,7 @@
 <!-- (client) (01 §3, AR-09): the shell, the shared PartyClient, the banner slot, the Toaster, the Now bar (G-18) with
   the app navigation (G-19), and the drawer it opens with the song card and its reactions (G-27) over The line (G-20).
   The room controls (H-05) are the card's playback row and the Room row and sheet. Wide, the bar is the rail and the
-  docked strip (ENC-WIDE-001); shortcut: the side panel is still phase 5. -->
+  docked strip (ENC-WIDE-001), and the drawer is the side panel beside the page (ENC-WIDE-002). -->
 <script lang="ts">
 	import '../../phone.css';
 	import { page } from '$app/state';
@@ -14,7 +14,9 @@
 	import PartyBecomeHost from '$lib/client/host/PartyBecomeHost.svelte';
 	import PartyTakeHost from '$lib/client/host/PartyTakeHost.svelte';
 	import { afterNavigate } from '$app/navigation';
-	import { closeOverlay, openSheetCold } from '$lib/client/shell/history.svelte';
+	import { closeOverlay, closePanel, openDrawer, openSheetCold } from '$lib/client/shell/history.svelte';
+	import SidePanel from '$lib/client/drawer/SidePanel.svelte';
+	import { layout } from '$lib/client/layout.svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { currentPlace } from '$lib/client/nav/place';
 	import WakingRoom from '$lib/client/moment/WakingRoom.svelte';
@@ -53,7 +55,24 @@
 			overlay: !!(page.state.drawer || page.state.sheet)
 		})
 	);
+
+	// ENC-WIDE-002: wide, the drawer is the side panel, open from layout state (no entry) or from a drawer entry that
+	// was already there (a cold `/now`, a resize with the drawer up), at the same part.
+	const wide = $derived(layout.size === 'wide');
+	const panelAt = $derived(page.state.drawer ?? layout.drawerAt);
+	const sided = $derived(wide && (layout.panelOpen || !!page.state.drawer));
+	// WIDE decision 9: narrowing with the panel open keeps it open as the drawer, on an entry of its own.
+	$effect(() => {
+		if (!wide && layout.panelOpen) {
+			layout.panelOpen = false;
+			openDrawer(layout.drawerAt);
+		}
+	});
 </script>
+
+{#snippet card()}<div data-region="song-card"><PartyNowCard /></div>{/snippet}
+{#snippet line()}<PartyLine />{/snippet}
+{#snippet room()}<PartyRoom />{/snippet}
 
 <EncShell toaster="dock">
 	<!-- S-09: while the box is starting, the waiting screen in the page's place, with no Now bar or drawer. -->
@@ -61,13 +80,22 @@
 		<WakingRoom />
 	{:else}
 		<!-- S-10 covers the page, so the page leaves the tab order while it shows. -->
-		<div class="page" inert={cantMakeOpen}>{@render children()}</div>
-		<div class="dock" data-region="nowbar"><PartyNowBar tab={current} /></div>
-		<NowDrawer open={!!page.state.drawer} at={page.state.drawer ?? 'song'} onclose={closeOverlay}>
-			{#snippet card()}<div data-region="song-card"><PartyNowCard /></div>{/snippet}
-			{#snippet line()}<PartyLine />{/snippet}
-			{#snippet room()}<PartyRoom />{/snippet}
-		</NowDrawer>
+		<div class="page" class:sided={sided} inert={cantMakeOpen}>{@render children()}</div>
+		<div class="dock" class:sided={sided} data-region="nowbar" data-sided={sided || undefined}>
+			<PartyNowBar tab={current} />
+		</div>
+		{#if wide}
+			<SidePanel open={sided} at={panelAt} onclose={closePanel} card={card} line={line} room={room} />
+		{:else}
+			<NowDrawer
+				open={!!page.state.drawer}
+				at={page.state.drawer ?? 'song'}
+				onclose={closeOverlay}
+				card={card}
+				line={line}
+				room={room}
+			/>
+		{/if}
 		{#if songSheet.component && songId}
 			{#key songId}<songSheet.component id={songId} onclose={closeOverlay} />{/key}
 		{/if}
@@ -104,6 +132,13 @@
 		}
 		.dock:has(:global([data-region='nav'])) {
 			left: var(--enc-rail-w);
+		}
+		/* The side panel open: the page column and the strip end at its edge. */
+		.page.sided {
+			padding-right: var(--enc-size-panel);
+		}
+		.dock.sided {
+			right: var(--enc-size-panel);
 		}
 	}
 	@media (width >= 64em) and (width < 80em) {
