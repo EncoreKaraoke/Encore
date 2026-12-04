@@ -128,6 +128,8 @@ export type ServerEvent =
 	| { type: 'singer:presence'; online: string[]; away: string[] }
 	| { type: 'settings:changed'; settings: EffectiveSettings }
 	| { type: 'op:reject'; clientOpId: string; reason: string }
+	// shim: legacy-adapter. The join code rotated (D-19); the old TV reloads its server-rendered QR. Carries no code.
+	| { type: 'room:code' }
 	// The old TV's float, in a `cheers` delta's `legacy` and never a phone's (ws/room.ts). `color` rides along so the
 	// TV draws the disc without a directory lookup.
 	| { type: 'room:reacted'; singerId: string; kind: ReactionKind; color: string }

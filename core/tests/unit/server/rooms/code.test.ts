@@ -1,0 +1,135 @@
+// ENC-API-057 (D-19, OD-15): a join code rotates on the admin's ask and after 12 h with nobody here. Phones already in
+// stay in, and an old code is told it expired, never what replaced it.
+import { test, expect, afterEach } from 'bun:test';
+import { POST as join } from '$routes/api/join/+server';
+import { GET as me } from '$routes/api/me/+server';
+import { GET as preview } from '$routes/api/room-preview/+server';
+import { POST as rotate } from '$routes/api/admin/rooms/[roomId]/code/+server';
+import { RoomRepository, CODE_IDLE_MS, PREVIOUS_CODE_MS } from '$lib/server/rooms/repository';
+import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
+import { PeopleRepository } from '$lib/server/people/repository';
+import { PresenceTracker } from '$lib/server/realtime/presence';
+import { SettingsRepository } from '$lib/server/state/settings-repository';
+import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
+import { rotateRoomCode, sweepRoomCode } from '$lib/server/rooms/code';
+import { migratedDb } from '$lib/server/db/test-db';
+import type { ApiError, ApiOk, ServerEvent } from '$lib/contract';
+
+const APP_KEY = Symbol.for('encore.app');
+const T0 = 1_700_000_000_000;
+const ORIGIN = 'http://192.168.1.20:3000';
+
+afterEach(() => {
+	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+});
+
+function installApp() {
+	const db = migratedDb();
+	const rooms = new RoomRepository(db);
+	const room = rooms.ensureActive(T0);
+	const clock = { now: T0 };
+	const published: ServerEvent[] = [];
+	const app = {
+		db,
+		rooms,
+		activeRoomId: room.id,
+		singers: new SingerRepository(db),
+		people: new PeopleRepository(db),
+		presence: new PresenceTracker(),
+		settings: new SettingsRepository(db),
+		hostKey: new HostKey(db, 'correct-horse-battery-staple-admin'),
+		state: { entries: [] as unknown[] },
+		publish: (e: ServerEvent) => void published.push(e),
+		now: () => clock.now
+	};
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
+	return { app, room, clock, published, admin: jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) }) };
+}
+
+function jar(initial: Record<string, string> = {}) {
+	const values = new Map(Object.entries(initial));
+	return {
+		get: (n: string) => values.get(n),
+		set: (n: string, v: string) => void values.set(n, v),
+		delete: (n: string) => void values.delete(n)
+	};
+}
+
+function event(cookies: ReturnType<typeof jar>, path: string, body?: unknown, params: Record<string, string> = {}) {
+	const url = new URL(path, ORIGIN);
+	const request = new Request(url, {
+		method: body === undefined ? 'GET' : 'POST',
+		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
+		body: body === undefined ? undefined : JSON.stringify(body)
+	});
+	return { request, url, cookies, params, route: { id: path } } as never;
+}
+
+test('joining with an old code returns 410 code_expired and no detail, never the new code', async () => {
+	const { app, room } = installApp();
+	const fresh = rotateRoomCode(app as never, room.id)!;
+	expect(fresh.code).not.toBe(room.code);
+
+	const res = await join(event(jar(), '/api/join', { displayName: 'Jo', code: room.code }));
+	expect(res.status).toBe(410);
+	const body = (await res.json()) as ApiError & { error: string };
+	expect(body).toMatchObject({ ok: false, code: 'code_expired', retryable: false });
+	expect(body.detail).toBeUndefined();
+	expect(JSON.stringify(body)).not.toContain(fresh.code);
+
+	const peek = await preview(event(jar(), `/api/room-preview?code=${room.code}`));
+	expect(peek.status).toBe(410);
+	expect(JSON.stringify(await peek.json())).not.toContain(fresh.code);
+
+	// A code nobody ever used is still a plain 404, and the new code joins.
+	expect((await join(event(jar(), '/api/join', { displayName: 'Jo', code: 'ZZZZ99' }))).status).toBe(404);
+	expect((await join(event(jar(), '/api/join', { displayName: 'Jo', code: fresh.code }))).status).toBe(200);
+});
+
+test('phones in the room keep their session after rotation', async () => {
+	const { app, room, published } = installApp();
+	const phone = jar();
+	await join(event(phone, '/api/join', { displayName: 'Sam', code: room.code }));
+	const before = ((await (await me(event(phone, '/api/me'))).json()) as { singer: { id: string } }).singer.id;
+	rotateRoomCode(app as never, room.id);
+	expect(phone.get(SESSION_COOKIE)).toBeDefined();
+	const after = await me(event(phone, '/api/me'));
+	expect(after.status).toBe(200);
+	expect(((await after.json()) as { singer: { id: string } }).singer.id).toBe(before);
+	// The old TV is told to reload its QR; the event carries no code.
+	expect(published.filter((e) => e.type === 'room:code')).toEqual([{ type: 'room:code' }]);
+});
+
+test('the admin rotates the code; the old one is kept as previousCode for 10 min; guests and unknown rooms are refused', async () => {
+	const { room, clock, admin } = installApp();
+	clock.now = T0 + 5_000;
+	const res = await rotate(event(admin, `/api/admin/rooms/${room.id}/code`, {}, { roomId: room.id }));
+	expect(res.status).toBe(200);
+	const { data } = (await res.json()) as ApiOk<{ code: string; previousCode: string; previousCodeUntil: string }>;
+	expect(data.previousCode).toBe(room.code);
+	expect(data.code).not.toBe(room.code);
+	expect(Date.parse(data.previousCodeUntil)).toBe(clock.now + PREVIOUS_CODE_MS);
+
+	expect((await rotate(event(jar(), `/api/admin/rooms/${room.id}/code`, {}, { roomId: room.id }))).status).toBe(401);
+	expect((await rotate(event(admin, '/api/admin/rooms/nope/code', {}, { roomId: 'nope' }))).status).toBe(404);
+});
+
+test('the code expires after 12 h with nobody here, and anyone here keeps it (OD-15)', () => {
+	const { app, room, clock, published } = installApp();
+	const codeOf = () => app.rooms.byId(room.id)!.code;
+	expect(app.rooms.codeState(room.id).codeExpiresAt).toBe(T0 + CODE_IDLE_MS);
+
+	clock.now = T0 + 11 * 3_600_000;
+	sweepRoomCode(app as never, room.id, true);
+	expect(app.rooms.codeState(room.id).codeExpiresAt).toBe(clock.now + CODE_IDLE_MS);
+
+	clock.now += CODE_IDLE_MS - 1;
+	sweepRoomCode(app as never, room.id, false);
+	expect(codeOf()).toBe(room.code);
+
+	clock.now += 1;
+	sweepRoomCode(app as never, room.id, false);
+	expect(codeOf()).not.toBe(room.code);
+	expect(app.rooms.codeState(room.id).previousCode).toBe(room.code);
+	expect(published.some((e) => e.type === 'room:code')).toBe(true);
+});

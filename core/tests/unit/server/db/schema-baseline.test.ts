@@ -65,6 +65,14 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 		d: 'D-27',
 		columns: { 'singers.slot': 'integer, not null, -', 'people.slot': 'integer, not null, -' },
 		deleted: ['singers.color', 'people.color']
+	},
+	{
+		d: 'D-19',
+		columns: {
+			'rooms.code_expires_at': 'integer, null, -',
+			'rooms.previous_code': 'text, null, -',
+			'rooms.previous_code_until': 'integer, null, -'
+		}
 	}
 ];
 

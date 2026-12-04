@@ -167,6 +167,8 @@
 			const nextOrigin = e.settings.global.joinOrigin || data.joinFallbackOrigin;
 			if (nextOrigin !== data.joinOrigin) invalidateAll();
 		}
+		// shim: legacy-adapter. A rotated join code (D-19): reload the server-rendered QR and code.
+		if (e.type === 'room:code') invalidateAll();
 		if (e.type === 'nowplaying:changed') applyNowPlaying(e.current, e.upNext);
 		// A terminal process never becomes playable and `enterWaiting()` sets no timer, so the party would stare at
 		// "Making the karaoke" forever.

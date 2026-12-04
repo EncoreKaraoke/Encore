@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8d2554d8-6891-4dce-8b56-52421000357c",
+  "id": "7d0d0df9-deda-4e01-9f89-49b0d1127b86",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "admin_sessions": {
@@ -1941,6 +1941,27 @@
         "tv_seat": {
           "name": "tv_seat",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "code_expires_at": {
+          "name": "code_expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "previous_code": {
+          "name": "previous_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "previous_code_until": {
+          "name": "previous_code_until",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

@@ -42,7 +42,10 @@ export class RoomRepository {
 		for (let i = 0; i < attempts; i++) {
 			const room: Room = { id: ulid(now), code: mint(), createdAt: now };
 			try {
-				this.#db.insert(rooms).values(room).run();
+				this.#db
+					.insert(rooms)
+					.values({ ...room, codeExpiresAt: now + CODE_IDLE_MS })
+					.run();
 				return room;
 			} catch (err) {
 				// A UNIQUE violation on the code means we drew a code already in use: draw again. Anything else is a real error and should surface immediately.
@@ -80,7 +83,71 @@ export class RoomRepository {
 	setTvSeat(id: string, tvSeat: string | null): void {
 		this.#db.update(rooms).set({ tvSeat }).where(eq(rooms.id, id)).run();
 	}
+
+	/** D-19: a new code for the room. The old one is kept as `previousCode` (a join with it is told it expired, and the
+	 *  TV shows it struck for 10 min); sessions are untouched, so phones already in stay in. Retries a code collision. */
+	rotateCode(id: string, now: number, mintCode: () => string = mintRoomCode): Room | null {
+		const room = this.byId(id);
+		if (!room) return null;
+		for (let i = 0; i < 5; i++) {
+			const code = mintCode();
+			if (code === room.code) continue;
+			try {
+				this.#db
+					.update(rooms)
+					.set({
+						code,
+						previousCode: room.code,
+						previousCodeUntil: now + PREVIOUS_CODE_MS,
+						codeExpiresAt: now + CODE_IDLE_MS
+					})
+					.where(eq(rooms.id, id))
+					.run();
+				return { ...room, code };
+			} catch (err) {
+				if (!isUniqueViolation(err)) throw err;
+			}
+		}
+		throw new Error('could not mint a free room code for the rotation');
+	}
+
+	/** The room an expired code used to name, or null. Never the room's current code. */
+	byPreviousCode(code: string): Room | null {
+		if (!code) return null;
+		return this.#db.select(ROOM).from(rooms).where(eq(rooms.previousCode, code)).all()[0] ?? null;
+	}
+
+	/** Someone is here: the code lives another 12 h from now. */
+	keepCodeAlive(id: string, now: number): void {
+		this.#db
+			.update(rooms)
+			.set({ codeExpiresAt: now + CODE_IDLE_MS })
+			.where(eq(rooms.id, id))
+			.run();
+	}
+
+	codeState(id: string): {
+		codeExpiresAt: number | null;
+		previousCode: string | null;
+		previousCodeUntil: number | null;
+	} {
+		const row = this.#db
+			.select({
+				codeExpiresAt: rooms.codeExpiresAt,
+				previousCode: rooms.previousCode,
+				previousCodeUntil: rooms.previousCodeUntil
+			})
+			.from(rooms)
+			.where(eq(rooms.id, id))
+			.all()[0];
+		return row ?? { codeExpiresAt: null, previousCode: null, previousCodeUntil: null };
+	}
 }
+
+/** D-19, OD-15: a code expires after this long with nobody here. */
+export const CODE_IDLE_MS = 12 * 3_600_000;
+/** How long the TV shows the struck old code after a rotation. */
+export const PREVIOUS_CODE_MS = 10 * 60_000;
 
 /** True when the error is a SQLite UNIQUE constraint violation (bun:sqlite surfaces it in the message). */
 function isUniqueViolation(err: unknown): boolean {
