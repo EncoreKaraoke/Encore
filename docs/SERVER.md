@@ -1733,14 +1733,15 @@ gone, and no "Saved songs" playlist is made, so a playlist exists only once some
   playlist and key for 10 min and replayed, so a queued edit sent again applies once. Kept in this process only.
 - **Add all (`add-all.ts`, G-16).** `POST …/{id}/add-all/preview` sorts every item into the five counts: `ready`,
   `needPrep`, `cantMake` (a song gone from the library, or one no source can fetch), `already` (a waiting turn of yours)
-  and `dontFit`. A song already being made always fits; one that needs a new process takes a slot of the singer's
-  `max_processes_per_singer`, and what is left over is `dontFit`. While the room has no maker (D-12), a song still to
-  be made is held, so it counts as `ready` and takes no slot, as the line add books it (see Held songs). `POST …/{id}/add-all { confirm: true }` counts again
+  and `dontFit`. Every song that fits takes one of the room's `songsPerGuest` (D-43), counted from your waiting turns
+  as the line add counts them. A song already being made takes nothing more; one that needs a new process also takes
+  a slot of the singer's `max_processes_per_singer`; what is left over is `dontFit`. While the room has no maker
+  (D-12), a song still to be made is held, so it counts as `ready` and takes no process slot, as the line add books it
+  (see Held songs). `POST …/{id}/add-all { confirm: true }` counts again
   and adds what fits, in list order, each through the line's own gate (`handleQueueCommand`), so the line's deltas go
   out and fair order decides when each plays; a song the line refuses then counts as `dontFit`, and `added` lists the
-  new turns. Both are the owner's only: anyone else's playlist is `404 not_found` (DL-OWN-07). shortcut: the line has
-  no per-singer limit for ready songs yet (D-43 `songsPerGuest`), and "failed tonight" counts as `cantMake` once
-  ENC-API-035 marks it.
+  new turns. Both are the owner's only: anyone else's playlist is `404 not_found` (DL-OWN-07). shortcut: "failed
+  tonight" counts as `cantMake` once ENC-API-035 marks it.
 - **Limits.** Writes share 03's cap, 10 a minute per singer with one back every 6 s; past it, `429 rate_limited`
   with `Retry-After`. A failure inside is `500 internal` with no detail; the log names only the error's kind.
 - **An add counts as use.** The derived-eviction pass takes a song's recency as the later of its last play (else
@@ -2622,8 +2623,14 @@ and its `fetch` job dying 120 s later for want of a connected worker.
   it stands then, not as it stood when the jobs were filed. With a maker present nothing is held: a job whose
   capability is missing still fails at the TTL, as before. While no maker is in the room, an add of a song still to
   be made (a phone's, or Add all's) is booked held even past the singer's `max_processes_per_singer`: its job is
-  filed for them and waits, and once a maker is back dispatch takes all of them in line order. shortcut: whether
-  the cap applies when held songs are dispatched is open with design.
+  filed for them and waits, and once a maker is back dispatch takes all of them in line order. The room's
+  `songsPerGuest` still bounds them, as it bounds every add (Songs per guest). shortcut: whether the cap applies when
+  held songs are dispatched is open with design.
+- **Songs per guest (D-43).** A `line.add` whose singer already has the room's `songsPerGuest` waiting turns
+  (queued or picking; ready, being made or held alike) is refused before the song's process is started, so no job is
+  filed for it: on the old wire `op:reject` with the `pick_limit` copy, on the D-01 wire `reject` with
+  `pick_limit`. `null` is no limit. A swap keeps its turn and is not counted, and neither is a re-add of a turn
+  already in the line (a resend after a restart, whose op the ledger no longer knows): it books nothing new.
 - **Dispatch follows the line.** Every pass, a queued job whose song has a waiting turn takes that turn's current
   place as its priority (the first waiting turn on the song), so jobs run in line order even after moves. That
   includes a lyrics backfill (`BACKFILL_PRIORITY`) on a song someone has queued: it runs at the turn's place
