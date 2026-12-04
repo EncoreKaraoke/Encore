@@ -6,7 +6,7 @@
 	import type { TvShow } from '$lib/contract';
 
 	const CHOICES: { id: TvShow; label: string }[] = [
-		{ id: 'everything', label: 'Everything' },
+		{ id: 'all', label: 'Everything' },
 		{ id: 'words', label: 'Words only' },
 		{ id: 'board', label: 'Up next' }
 	];

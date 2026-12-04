@@ -1,7 +1,13 @@
 // role=tv sockets: the room's TV seat, every /tv screen, and the TV-only frames (tv:telemetry, tv:ping, tv:drift,
 // tv:audio, tv:claim). See src/lib/server/rooms/tv-seat.ts and docs/SERVER.md#the-tv-seat.
 
-import { roomTvTopic, TV_RESCREEN_CLOSE_CODE, type ClientEvent, type ServerEvent } from '../../contract';
+import {
+	DELETE_UNDO_MS,
+	roomTvTopic,
+	TV_RESCREEN_CLOSE_CODE,
+	type ClientEvent,
+	type ServerEvent
+} from '../../contract';
 import type { ServerFrame } from '../../contract/socket';
 import type { TvReload, TvScreenState } from '../../contract/state';
 import type { EncoreApp } from '../app';
@@ -9,13 +15,20 @@ import { hostNow, tapNamesTv } from '../rooms/room-gate';
 import type { HubDeps } from '../realtime/hub';
 import { handleTelemetry, onTvHello } from '../realtime/player';
 import { clockFrame, pongFrame, serverNow } from '../realtime/tv-clock';
-import { TvScreens } from '../rooms/tv-screens';
+import { RECONNECTING_MS, TvScreens } from '../rooms/tv-screens';
 import { TV_RECONNECTING_MS, TvSeats, type SeatNotice } from '../rooms/tv-seat';
+import type { PersonRef } from '../../contract/roles';
+
+/** D-41: a resync reads `syncing` this long, then the screen's drift decides again. */
+const RESYNC_MS = 2_000;
+/** A removed screen's own sockets are shut out after the toast's Undo window and its grace (#1468). */
+const SHUT_OUT_AFTER_MS = DELETE_UNDO_MS + 2_000;
 import type { Ws } from './socket-data';
 
 type TvEvent = Extract<ClientEvent, { type: `tv:${string}` }>;
 
-export function createTvChannel(app: EncoreApp) {
+/** `shutOutAfterMs`: for tests, which do not wait out the Undo window. */
+export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTER_MS } = {}) {
 	const state = app.state;
 	// One TV per room: only the seat's socket may end the song or move the playhead. See src/lib/server/rooms/tv-seat.ts.
 	const tvSeats = new TvSeats({
@@ -31,7 +44,8 @@ export function createTvChannel(app: EncoreApp) {
 	});
 	const tvSockets = new Map<number, Ws>();
 	let nextTvKey = 0;
-	// The room channel's hook: the seat moved, or its screen's gone window ran out, so phones' `tv.status` may have.
+	// The room channel's hook: the seat moved, a screen changed, or a gone window ran out, so phones' `tv.status` or
+	// `room.patch { screens }` (D-41) may have. The room broadcasts only when one did.
 	let statusMayHaveMoved = () => {};
 	// The room channel's hook: send a shut-out screen its snapshot (T-15), which says why.
 	let tellShutOut = (_ws: Ws) => {};
@@ -48,12 +62,15 @@ export function createTvChannel(app: EncoreApp) {
 			if (ws && n.mine) showEverythingOnSeat(ws.data.roomId!, n.key);
 		}
 	}
-	/** A screen that takes the seat shows the whole stage from then on: the room's TV shows the whole night. */
+	/** A screen that takes the seat shows the whole stage from then on: the room's TV shows the whole night.
+	 *  shortcut: D-41 lets a new seat keep its own `shows`; the old /tv draws a seat on Up next as the board alone, so
+	 *  this stays until the new TV's switch PR. */
 	function showEverythingOnSeat(roomId: string, key: number): void {
 		const screenId = tvScreens.screenOf(roomId, key);
-		if (!screenId || tvScreens.show(roomId, screenId) === 'everything') return;
-		tvScreens.setShow(roomId, screenId, 'everything');
+		if (!screenId || tvScreens.show(roomId, screenId) === 'all') return;
+		tvScreens.setShow(roomId, screenId, 'all');
 		announceShow(roomId, screenId);
+		statusMayHaveMoved();
 	}
 	/** Tells every socket of a screen what it shows (`tv:show`). */
 	function announceShow(roomId: string, screenId: string): void {
@@ -62,6 +79,25 @@ export function createTvChannel(app: EncoreApp) {
 	}
 	// Every /tv open in a room, for the host's Screens page (src/lib/server/rooms/tv-screens.ts).
 	const tvScreens = new TvScreens(() => app.now());
+	/** D-41's rows for the served room: main is the screen whose socket holds the seat. */
+	function screensNow() {
+		const room = app.activeRoomId;
+		const key = tvSeats.holderKey(room);
+		const seat = key === null ? null : (tvScreens.screenOf(room, key) ?? null);
+		return tvScreens.screens(room, key, seat, tvSeats.replaced(room));
+	}
+	/** A change the phones' screens list may show. */
+	function changed(ok: boolean): boolean {
+		if (ok) statusMayHaveMoved();
+		return ok;
+	}
+	/** D-47: the socket stays open and its snapshot says `removed`, naming who (T-15). It hears no room deltas from
+	 *  here, only its own `tv.status`, and it leaves the seat as if it had closed, so the seat moves on. */
+	function shutOut(ws: Ws, by?: PersonRef): void {
+		ws.data.shutOut = { status: 'removed', ...(by ? { by } : {}) };
+		announceSeat(tvSeats.disconnect(ws.data.roomId!, ws.data.tvKey!));
+		tellShutOut(ws);
+	}
 	// The seat's last `tv:audio`, kept with the socket it came from so a new TV reads as unknown until it says.
 	let seatAudio: { key: number; audio: 'ok' | 'locked' } | null = null;
 	// The seat's last `tv:caps` (D-37), kept the same way.
@@ -86,27 +122,59 @@ export function createTvChannel(app: EncoreApp) {
 			return tvScreens.list(r, tvSeats.holderKey(r), tvSeats.roomTv(r), tvSeats.replaced(r));
 		},
 		midSong: () => state.playback.currentEntryId !== null,
-		rename: (id, name) => tvScreens.rename(app.activeRoomId, id, name),
+		rename: (id, name) => changed(tvScreens.rename(app.activeRoomId, id, name)),
 		remove: (id, by) => {
-			const keys = tvScreens.socketsOf(app.activeRoomId, id);
-			if (!keys.length) return 'unknown';
-			if (id === tvSeats.roomTv(app.activeRoomId)) return 'is-tv';
-			// A screen standing in for the room's TV: the seat waits for that TV again before it closes.
-			announceSeat(tvSeats.release(app.activeRoomId, id));
+			const room = app.activeRoomId;
+			if (!tvScreens.known(room, id)) return 'unknown';
+			// The room's TV only: a screen standing in for it can go (#1249), and the seat waits for the TV again.
+			if (id === tvSeats.roomTv(room)) return 'is-tv';
+			// D-41: the row stays, naming who, so "Taken out tonight" lists it, and a reconnect is shut out again.
+			tvScreens.markRemoved(room, id, by);
+			statusMayHaveMoved();
+			// The screen itself is told once the toast's Undo has passed, so an Undo leaves it untouched, seat included
+			// (the old /tv closes itself on that snapshot). A reconnect in the meantime is shut out at once (`open`).
+			setTimeout(() => {
+				if (!tvScreens.isRemoved(room, id)) return;
+				// A screen standing in for the room's TV: the seat waits for that TV again before it closes.
+				announceSeat(tvSeats.release(room, id));
+				for (const k of tvScreens.socketsOf(room, id)) {
+					const ws = tvSockets.get(k);
+					if (ws && !ws.data.shutOut) shutOut(ws, tvScreens.removedBy(room, id));
+				}
+			}, shutOutAfterMs).unref?.();
+			return 'ok';
+		},
+		restore: (id) => {
+			const room = app.activeRoomId;
+			if (!tvScreens.known(room, id)) return 'unknown';
+			if (!tvScreens.restore(room, id)) return 'not-removed';
+			statusMayHaveMoved();
+			return 'ok';
+		},
+		resync: (id) => {
+			const room = app.activeRoomId;
+			if (!tvScreens.known(room, id)) return 'unknown';
+			const keys = tvScreens.socketsOf(room, id);
+			if (!keys.length || tvScreens.isRemoved(room, id)) return 'down';
+			const row = tvScreens.screens(room, null, null).find((s) => s.id === id);
+			if (row?.sync === 'syncing') return 'ok';
+			tvScreens.startSync(room, id, app.now() + RESYNC_MS);
+			// Its scene again, whole (one snapshot, as a shut-out screen gets), and the clock to seek to; it settles to ok
+			// or behind on its next drift report. shortcut: the position is the seat's last report, not extrapolated.
+			const { positionSec, currentEntryId } = state.playback;
+			const tick = { status: 'playing', positionSec, entryId: currentEntryId ?? undefined };
+			const clock = clockFrame(tick, state.playback, serverNow());
 			for (const k of keys) {
 				const ws = tvSockets.get(k);
 				if (!ws) continue;
-				// D-47: the socket stays open and its snapshot says `removed`, naming who (T-15). It hears no room deltas
-				// from here, only its own `tv.status`, and it leaves the list and frees its slot now.
-				ws.data.shutOut = { status: 'removed', ...(by ? { by } : {}) };
-				// Out of the seat and the list as if it had closed, so the seat moves on and the slot is free.
-				announceSeat(tvSeats.disconnect(app.activeRoomId, k));
-				tvScreens.disconnect(app.activeRoomId, k);
 				tellShutOut(ws);
+				if (clock) ws.send(JSON.stringify(clock));
 			}
-			tvScreens.forget(app.activeRoomId, id);
+			statusMayHaveMoved();
+			setTimeout(() => statusMayHaveMoved(), RESYNC_MS + 50).unref?.();
 			return 'ok';
 		},
+		screens: () => screensNow(),
 		reload: (id, by) => {
 			const room = app.activeRoomId;
 			const reload: TvReload = { id: crypto.randomUUID(), at: new Date(app.now()).toISOString(), by };
@@ -131,11 +199,12 @@ export function createTvChannel(app: EncoreApp) {
 			return 'ok';
 		},
 		setShow: (id, show) => {
-			const keys = tvScreens.socketsOf(app.activeRoomId, id);
-			if (!keys.length) return 'unknown';
-			if (keys.includes(tvSeats.holderKey(app.activeRoomId) ?? -1)) return 'is-tv';
-			tvScreens.setShow(app.activeRoomId, id, show);
-			announceShow(app.activeRoomId, id);
+			const room = app.activeRoomId;
+			if (!tvScreens.known(room, id)) return 'unknown';
+			if (tvScreens.socketsOf(room, id).includes(tvSeats.holderKey(room) ?? -1)) return 'is-tv';
+			tvScreens.setShow(room, id, show);
+			announceShow(room, id);
+			statusMayHaveMoved();
 			return 'ok';
 		}
 	};
@@ -176,10 +245,10 @@ export function createTvChannel(app: EncoreApp) {
 		screenState(ws: Ws): TvScreenState {
 			const roomId = ws.data.roomId ?? app.activeRoomId;
 			const screenId = (ws.data.tvKey !== undefined && tvScreens.screenOf(roomId, ws.data.tvKey)) || ws.data.tvId || '';
-			const show = screenId ? tvScreens.show(roomId, screenId) : 'everything';
+			const show = screenId ? tvScreens.show(roomId, screenId) : 'all';
 			return {
 				id: screenId,
-				// shortcut: D-41 (ENC-API-141) owns the role; until then it follows what the screen shows (D-28).
+				// D-41's mapping: `all` is the main stage, whichever screen shows it.
 				role: show === 'board' ? 'board' : show === 'words' ? 'words' : 'main',
 				status: ws.data.shutOut?.status ?? 'ok',
 				name: screenId ? tvScreens.nameOf(roomId, screenId) : null,
@@ -215,6 +284,9 @@ export function createTvChannel(app: EncoreApp) {
 			if (reload) ws.send(reloadFrame(reload));
 			const shown = { type: 'tv:show', show: tvScreens.show(ws.data.roomId, screenId) } satisfies ServerEvent;
 			ws.send(JSON.stringify(shown));
+			// D-41: a screen taken out tonight stays out across reconnects until a restore.
+			if (tvScreens.isRemoved(ws.data.roomId, screenId)) shutOut(ws, tvScreens.removedBy(ws.data.roomId, screenId));
+			statusMayHaveMoved();
 		},
 
 		/** A reload's old page never talks again; another device that shares its storage id does. */
@@ -267,7 +339,11 @@ export function createTvChannel(app: EncoreApp) {
 				}
 				case 'tv:drift':
 					// A copy's report for the host page, and only that: it moves nothing, and the seat has no drift to report.
-					if (ws.data.tvKey !== undefined && !seated(ws)) tvScreens.drift(ws.data.roomId!, ws.data.tvKey, evt.ms);
+					// The phones hear it only when a card changes (ok, behind, or behind by another tenth).
+					if (ws.data.tvKey !== undefined && !seated(ws)) {
+						tvScreens.drift(ws.data.roomId!, ws.data.tvKey, evt.ms);
+						statusMayHaveMoved();
+					}
 					break;
 				case 'tv:audio': {
 					// D-47: a hand-written guard, as every inbound frame has (API-02).
@@ -308,8 +384,10 @@ export function createTvChannel(app: EncoreApp) {
 			tvSockets.delete(ws.data.tvKey);
 			announceSeat(tvSeats.disconnect(ws.data.roomId!, ws.data.tvKey));
 			tvScreens.disconnect(ws.data.roomId!, ws.data.tvKey);
-			// No socket edge marks the gone window's end, so look again just after it.
+			statusMayHaveMoved();
+			// No socket edge marks the gone windows' end (`tv.status`, a screen's `reconnecting`), so look again after each.
 			setTimeout(() => statusMayHaveMoved(), TV_RECONNECTING_MS + 50).unref?.();
+			setTimeout(() => statusMayHaveMoved(), RECONNECTING_MS + 50).unref?.();
 		},
 
 		/** Called on every room broadcast: at a song boundary, a room's TV that came back mid-song takes its seat. */

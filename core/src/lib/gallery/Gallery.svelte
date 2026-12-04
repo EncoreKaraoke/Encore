@@ -227,7 +227,7 @@
 		<Input placeholder="Input" aria-label="Gallery input" />
 		<NativeSelect.Root bind:value={galSelect} aria-label="Gallery select">
 			<NativeSelect.Option value="music">Music</NativeSelect.Option>
-			<NativeSelect.Option value="everything">Everything</NativeSelect.Option>
+			<NativeSelect.Option value="all">Everything</NativeSelect.Option>
 		</NativeSelect.Root>
 		<Textarea placeholder="Textarea" aria-label="Gallery textarea" />
 		<label class="gal-inline"><Switch bind:checked={galSwitch} /> Switch</label>

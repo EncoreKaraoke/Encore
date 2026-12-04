@@ -1179,7 +1179,8 @@ function tvLayout(show: 'words' | 'board'): Make {
 				await expect(page.locator('.lower-third')).toContainText(/Ana/, { timeout: 30_000 });
 				await expect(page.locator('.copy-slot.asleep')).toBeAttached({ timeout: 30_000 });
 				const rows = await screenRows(host);
-				copyId = rows.findLast((r) => r.isNew)?.id;
+				// The copy that joined last.
+				copyId = rows.filter((r) => !r.isTv).at(-1)?.id;
 				await page.evaluate(() => document.fonts.ready.then(() => true));
 				if (show === 'words') {
 					// The fixture's lines run 7 s, so start the song over: the switch lands while a line and the next are up.

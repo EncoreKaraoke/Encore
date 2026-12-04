@@ -2,7 +2,6 @@
 import { redirect, type Cookies } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
 import { ADMIN_COOKIE, OLD_HOST_COOKIE } from '$lib/server/host-key';
-import type { Actor } from '$lib/server/capabilities';
 import type { ApiError, ErrorCode } from '$lib/contract';
 import { DEVICE_COOKIE, DEVICE_COOKIE_SECURE } from '$lib/server/people/repository';
 import { SESSION_COOKIE } from '$lib/server/singers/repository';
@@ -21,11 +20,6 @@ export function holdsHostKey(cookies: Pick<Cookies, 'get'>): boolean {
 export function isHost(cookies: Pick<Cookies, 'get'>): boolean {
 	const device = cookies.get(DEVICE_COOKIE_SECURE) ?? cookies.get(DEVICE_COOKIE);
 	return hostByTokens(getApp(), cookies.get(ADMIN_COOKIE), device);
-}
-
-/** Who is asking, for `can()`: the host, and the singer joined on this phone. */
-export function actorOf(cookies: Pick<Cookies, 'get'>): Actor {
-	return { host: isHost(cookies), singerId: getApp().singers.bySessionToken(cookies.get(SESSION_COOKIE))?.id };
 }
 
 /** The singer this phone is joined as in the served room, or undefined. The room's opt-in host and its locks (D-02)

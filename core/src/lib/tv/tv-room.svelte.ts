@@ -67,7 +67,7 @@ export function tvRoom(ctl: Pick<GaplessController, 'isBehind' | 'isCatchingUp'>
 		seatNext: false,
 		// What this screen shows (`tv:show`), set by the host or a `?show=words` bookmark: the whole stage, or the words
 		// alone, a singer's monitor. Only a copy mid-song shows words only. docs/FRONTEND.md#words-only.
-		show: 'everything' as TvShow,
+		show: 'all' as TvShow,
 		// A copy's view of the TV's clock: its last `tv:clock`, and its offset to core from `tv:ping`. See copy-clock.ts.
 		tvClock: null as TvClock | null,
 		offsetMs: null as number | null,

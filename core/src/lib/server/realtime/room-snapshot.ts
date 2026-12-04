@@ -43,6 +43,7 @@ import type {
 	Turn
 } from '../../contract/state';
 import { effectiveSongIntroMs } from '../../contract/core/settings';
+import type { Screen } from '../../contract/screens';
 import { etaOf, recapOf } from '../../party/derive';
 import type { PhaseView } from './phases';
 
@@ -55,6 +56,8 @@ export interface RoomFacts {
 	nightId?: string;
 	/** The socket's singer; undefined for a TV or a spectator. */
 	viewer: string | undefined;
+	/** D-41: the room's screens. */
+	screens?: Screen[];
 	/** The room's TV seat, as phones read it (`TvSeats.status`). */
 	tvStatus: TvStatus;
 	/** Wall clock, ms: the anchor for `Now.positionSec`. */
@@ -139,7 +142,7 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		checks: facts.checks ?? [],
 		featuredCrateId: facts.featuredCrateId ?? null,
 		cratesRev: facts.cratesRev ?? 0,
-		screens: [],
+		screens: facts.screens ?? [],
 		// shortcut: Start the party is D-39 (ENC-API-139); a room plays as soon as it has a song today.
 		started: true,
 		phasePending: facts.phase?.pending ?? null,

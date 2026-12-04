@@ -26,6 +26,8 @@ import type { YourSong } from '$lib/your-songs';
 import type { JoinPreview, JoinRequest, JoinResult } from '$lib/contract/join';
 import type { RoomPreview } from '$lib/phrasing/room-presence-sentence';
 import type { ApiOk } from '../contract/errors';
+import type { Screen } from '../contract/screens';
+import type { ScreenRow } from '../screens';
 import type { MeNights, NightRecap, TonightRecap } from '../contract/nights';
 import type { LeaveCost } from '$lib/phrasing/leave-cost-sentence';
 import type { LegacyEntry } from './legacy-entry';
@@ -117,6 +119,28 @@ export function legacyPlaybackRefusal(cmd: PlayerCommand['cmd'], code: string): 
 	return null;
 }
 
+// shim: legacy-adapter — the old Screens page reads D-41's `Screen[]` as its old rows: the screens open now, less those
+// taken out tonight. `prev` is what it last had (the server's own rows on the first paint), for what a `Screen` lacks:
+// the "Screen N" name, whether it is new, and whether it can hold the seat.
+export function legacyScreenRows(screens: readonly Screen[], prev: readonly ScreenRow[]): ScreenRow[] {
+	return screens
+		.filter((s) => s.status === 'ok')
+		.map((s) => {
+			const was = prev.find((p) => p.id === s.id);
+			return {
+				id: s.id,
+				name: s.name ?? was?.name ?? 'Screen',
+				isTv: s.main,
+				driftMs: s.main ? null : s.sync === 'behind' ? -(s.behindSec ?? 0) * 1000 : (was?.driftMs ?? null),
+				isNew: was?.isNew ?? false,
+				canBeTv: was?.canBeTv ?? !/^s\d+$/.test(s.id),
+				// A stand-in holding the seat can go; only the room's own TV cannot (#1249).
+				canRemove: was?.canRemove ?? !s.main,
+				show: s.shows
+			};
+		});
+}
+
 // shim: legacy-adapter — the old Screens page's actions as D-28's `/api/room/screens/{id}…` routes (its
 // `POST /api/screens { action }` is gone). The Room switch PR calls them from the new page instead.
 export type LegacyScreenAction = 'rename' | 'remove' | 'undo-remove' | 'tv' | 'show';
@@ -136,7 +160,7 @@ export function legacyScreenRequest(
 		case 'rename':
 			return { url: at, init: json('PATCH', { name }) };
 		case 'show':
-			return { url: at, init: json('PATCH', { shows: show === 'everything' ? 'all' : show }) };
+			return { url: at, init: json('PATCH', { shows: show }) };
 		case 'remove':
 			return { url: at, init: json('DELETE') };
 		case 'undo-remove':

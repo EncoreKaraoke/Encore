@@ -5,7 +5,8 @@ import { test, expect } from 'bun:test';
 import { read } from '$test';
 import { can, type Capability } from '$lib/server/capabilities';
 
-const PARTY: Capability[] = ['screens:manage'];
+// D-41: seeing the room's screens is anyone joined (the room's own snapshot); acting on one is canRoom('screens').
+const PARTY: Capability[] = [];
 const HOST: Capability[] = [
 	'settings:write-processing',
 	'settings:write-global',
