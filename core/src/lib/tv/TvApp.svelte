@@ -1,7 +1,7 @@
 <!-- ENC-TVF-001: the new TV's root (TV-41, TV-46, TV-47). It paints the server load's TvSnapshot at once, then opens
   the page's one socket (PartyClient, `role=tv`) at `location.origin`, whose snapshot and coalesced deltas keep that
-  snapshot current. The scene is on the root for the screens and their tests.
-  shortcut: the T- screens render inside as their tasks land; until then the root carries the scene and the code. -->
+  snapshot current. ENC-TVF-002: the 960 × 540 rem root, the safe frame and the SHARED §2 structure; `screenOf` picks
+  the T- screen, on the scene as `data-screen` for the screens and their tests. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { party } from '$lib/party/store.svelte';
@@ -10,6 +10,7 @@
 	import { tvScreenId } from './screen-id';
 	import { tvEnv, type TvShell } from './env';
 	import { TvStore, type TvFirstPaint } from './tv-store.svelte';
+	import { OFFLINE_SCREEN_MS, screenOf } from './screen-of';
 
 	let { first }: { first: TvFirstPaint | null } = $props();
 
@@ -18,6 +19,17 @@
 	const store = new TvStore(first);
 	const tv = $derived(store.tv);
 	let shell = $state<TvShell | undefined>(undefined);
+
+	// TVS-06: how long the socket has been off, set once past T-16's threshold (a timeout, never a fast interval).
+	let offlineMs = $state(0);
+	$effect(() => {
+		if (party.connection === 'online' || party.connection === 'connecting') return void (offlineMs = 0);
+		const since = Date.now();
+		const t = setTimeout(() => (offlineMs = Date.now() - since), OFFLINE_SCREEN_MS + 1);
+		return () => clearTimeout(t);
+	});
+	// shortcut: the page's sound is 'unknown' until the audio clock (ENC-TVF-004) reports it.
+	const screen = $derived(tv ? screenOf(tv, { offlineMs, audio: 'unknown' }) : null);
 
 	onMount(() => {
 		shell = tvEnv().shell;
@@ -35,7 +47,52 @@
 </script>
 
 {#if tv}
-	<main data-ui="enc-tv" data-scene={tv.scene} data-shell={shell} data-connection={party.connection}>
-		<p data-tv-code>{tv.room.code}</p>
-	</main>
+	<!-- SHARED §2 (TVS-05): the backdrop, then the one scene inside the safe frame. -->
+	<div class="frame" data-tv-root data-phase={tv.room.phase}>
+		<div class="backdrop" aria-hidden="true"></div>
+		<main
+			class="scene"
+			data-ui="enc-tv"
+			data-screen={screen}
+			data-scene={tv.scene}
+			data-shell={shell}
+			data-connection={party.connection}
+		>
+			<!-- shortcut: each T- screen mounts here, chosen by `screen`, as its task lands (ENC-TVL/TVS/TVR/TVC). -->
+			<p class="code" data-tv-code>{tv.room.code}</p>
+		</main>
+		<!-- shortcut: the band (T-06, ENC-TVF-009), cheer lane (T-04) and host chip (§7) slots come with their tasks. -->
+	</div>
 {/if}
+
+<style>
+	/* 04 TV-02: 1rem is 16 px at 960 × 540 and every length is rem, so the layout is real CSS px with no stage scale
+	   (TV-01). Only while the new TV is on the page. */
+	:global(html:has([data-tv-root])) {
+		font-size: min(calc(100vw / 60), calc(100vh / 33.75));
+		overscroll-behavior: none;
+	}
+	.frame {
+		position: fixed;
+		inset: 0;
+		overflow: hidden;
+		color: var(--enc-color-text-primary);
+		font-size: var(--enc-font-size-tv960-body);
+	}
+	/* TVS-07: opaque, the root's own background, never a promoted layer. shortcut: the phase's solid colour until
+	   the glow atlas's room cell lands (ENC-TVF-012). */
+	.backdrop {
+		position: absolute;
+		inset: 0;
+		background: var(--enc-phase-bg);
+	}
+	/* TV-05: every text box and control inside 48 / 27 px of the edge; backgrounds may bleed. */
+	.scene {
+		position: absolute;
+		inset: var(--enc-size-tv-safe-y) var(--enc-size-tv-safe-x);
+	}
+	.code {
+		margin: 0;
+		font-size: var(--enc-font-size-tv960-secondary);
+	}
+</style>

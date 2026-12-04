@@ -36,7 +36,8 @@ export const caseName = (c: TvCase): string => `${c.crowd} host=${c.host} ×${c.
 /** TVS-35: Android font scale reaches the page as a larger root size (04 TV-02, TV-04). */
 export async function setTvScale(page: Page, scale: number): Promise<void> {
 	if (scale === 1) return;
-	await page.addStyleTag({ content: `html{font-size:calc(min(100vw / 60, 100vh / 33.75) * ${scale})}` });
+	// Important: the user's font scale wins over the page's own root rule, as Android's does.
+	await page.addStyleTag({ content: `html{font-size:calc(min(100vw / 60, 100vh / 33.75) * ${scale}) !important}` });
 }
 
 const expectNone = (what: string, failures: string[]) =>
@@ -112,16 +113,25 @@ export interface ScreenBudget {
 }
 
 /** Promoted layers now: layers with a compositing reason other than being the root (CDP LayerTree). */
-async function promotedLayers(cdp: CDPSession, layers: { layerId: string; parentLayerId?: string }[]): Promise<number> {
-	let n = 0;
+/** The document's own layers, which every page has: the root and Chrome's viewport and root scroller. They are the
+ *  page root in 04 §8's count, never one of its 4 (seen on the bare TV frame). */
+const ROOT_REASONS = new Set(['root', 'Root', 'Viewport', 'RootScroller', 'OverflowScrolling']);
+
+/** Promoted layers now, each as its size and compositing reasons, for a message that says why. */
+async function promotedLayers(
+	cdp: CDPSession,
+	layers: { layerId: string; parentLayerId?: string; width: number; height: number }[]
+): Promise<string[]> {
+	const out: string[] = [];
 	for (const l of layers) {
 		if (!l.parentLayerId) continue;
 		const { compositingReasonIds = [] } = (await cdp
 			.send('LayerTree.compositingReasons', { layerId: l.layerId })
 			.catch(() => ({ compositingReasonIds: [] }))) as { compositingReasonIds?: string[] };
-		if (compositingReasonIds.some((r) => r !== 'root')) n++;
+		const why = compositingReasonIds.filter((r) => !ROOT_REASONS.has(r));
+		if (why.length) out.push(`${Math.round(l.width)}×${Math.round(l.height)} (${why.join(', ')})`);
 	}
-	return n;
+	return out;
 }
 
 /** TVS-37: DOM < 800 and ≤ the screen's row; promoted layers ≤ 4 and ≤ the row at every layer-tree change while it
@@ -134,11 +144,11 @@ export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<s
 	if (dom > maxDom) out.push(`DOM: ${dom} nodes, over ${maxDom}`);
 
 	const cdp = await page.context().newCDPSession(page);
-	let peak = 0;
+	let peak: string[] = [];
 	const counts: Promise<void>[] = [];
 	cdp.on('LayerTree.layerTreeDidChange', ({ layers }) => {
 		if (!layers) return;
-		counts.push(promotedLayers(cdp, layers).then((n) => void (peak = Math.max(peak, n))));
+		counts.push(promotedLayers(cdp, layers).then((p) => void (p.length > peak.length && (peak = p))));
 	});
 	await cdp.send('LayerTree.enable');
 	// One forced change so a still page reports its tree too.
@@ -147,7 +157,8 @@ export async function tvBudget(page: Page, budget: ScreenBudget = {}): Promise<s
 	await Promise.all(counts);
 	await cdp.send('LayerTree.disable').catch(() => {});
 	await cdp.detach().catch(() => {});
-	if (peak > maxLayers) out.push(`layers: ${peak} promoted layers at once, over ${maxLayers}`);
+	if (peak.length > maxLayers)
+		out.push(`layers: ${peak.length} promoted layers at once, over ${maxLayers}: ${peak.join('; ')}`);
 
 	const anims = await page.evaluate(() =>
 		document.getAnimations().map((a) => {

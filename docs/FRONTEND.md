@@ -2739,8 +2739,16 @@ chunk and the old `/tv` page's bundle doesn't grow; that route sends anyone not 
 - **The socket** is the page's one PartyClient with `role: 'tv'` and the store as its `tv` sink, dialled at
   `location.origin` (TV-46).
 - **The shell (TV-47):** `?shell=android` is read once into `tvEnv().shell` (`env.ts`).
-- shortcut: the T- screens render inside the root as their tasks land; `?ui=next` goes with the TV switch PR, which
-  deletes the old page.
+- **The frame (ENC-TVF-002):** while the new TV is up, `html` is `font-size: min(100vw / 60, 100vh / 33.75)`, so
+  `1rem` is 16 px at 960 × 540 and every length is rem (TV-01, TV-02). The root holds the phase backdrop (opaque,
+  never a promoted layer) and the one scene, inset by `size.tv-safe-x/y` (48 / 27 px, TV-05). Type uses the
+  `font.size.tv960.*` tokens, never under 20 px (24 px for sentences, TV-06).
+- **Which screen (TVS-06):** `screenOf(snapshot, local)` in `screen-of.ts`, in the table's order: offline over 3 s and
+  not mid-song is T-16, then shut out (T-15), blocked sound on the main screen (T-07), a copy's board or words role
+  (T-13, T-14), then the scene. It is on the scene as `data-screen`.
+- shortcut: the T- screens, the band, the cheer lane and the host chip mount in the frame as their tasks land; the
+  page's sound is unknown until the audio clock (ENC-TVF-004); `?ui=next` goes with the TV switch PR, which deletes
+  the old page.
 
 ### The stage and its stacking order
 

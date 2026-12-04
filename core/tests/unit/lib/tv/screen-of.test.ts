@@ -1,0 +1,67 @@
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { RoomSnapshot, TvSnapshot } from '$lib/contract';
+import { MOMENTS } from '$lib/server/dev/fixture-registry';
+import { buildTvSnapshot } from '$lib/server/tv/tv-snapshot';
+import { OFFLINE_SCREEN_MS, screenOf, type TvLocal, type TvScreenId } from '$lib/tv/screen-of';
+import { at } from '$test';
+
+// ENC-TVF-002 (SHARED TVS-06, QA-15): which T- screen the new TV shows, at every fixture moment and in the table's
+// order: offline (not mid-song), shut out, blocked sound, a copy's role, then the scene.
+
+const tv = (moment: string): TvSnapshot =>
+	buildTvSnapshot(
+		JSON.parse(readFileSync(join(at('tests/fixtures/party'), `${moment}.json`), 'utf8')).snapshot as RoomSnapshot,
+		{
+			now: Date.parse('2026-12-05T22:41:00Z'),
+			screen: { id: 'tv-1', role: 'main', status: 'ok', name: null, limit: 4, audioBlocked: false },
+			joinOrigin: 'http://192.168.1.20:3000',
+			typed: (o) => o,
+			stage: (songId) => ({ stemsUrl: `/media/${songId}.flac`, lyricsUrl: `/media/${songId}.json` })
+		}
+	);
+const ok: TvLocal = { offlineMs: 0, audio: 'ok' };
+const SCENES: Record<TvSnapshot['scene'], TvScreenId> = {
+	attract: 'T-01',
+	waiting: 'T-01',
+	lobby: 'T-02',
+	intro: 'T-03',
+	singing: 'T-04',
+	making: 'T-05',
+	'tap-for-sound': 'T-07',
+	test: 'T-08',
+	phase: 'T-09',
+	featured: 'T-10',
+	'so-far': 'T-11',
+	finale: 'T-12'
+};
+
+test('TVS-06: at every fixture moment the screen is its scene’s', () => {
+	for (const m of MOMENTS) {
+		const s = tv(m);
+		expect(screenOf(s, ok), `${m} (${s.scene})`).toBe(SCENES[s.scene]);
+	}
+	// The moments reach more than one screen, so the table is really read.
+	expect(new Set(MOMENTS.map((m) => screenOf(tv(m), ok))).size).toBeGreaterThan(2);
+});
+
+test('TVS-06: offline past 3 s is T-16 unless a song plays; then shut out, blocked sound, board, words', () => {
+	const lobby = { ...tv('arrive'), scene: 'lobby' as const, now: null };
+	const off = { offlineMs: OFFLINE_SCREEN_MS + 1, audio: 'ok' as const };
+	expect(screenOf(lobby, { ...off, offlineMs: OFFLINE_SCREEN_MS })).toBe('T-02');
+	expect(screenOf(lobby, off)).toBe('T-16');
+	const singing = tv('theo');
+	expect(singing.now?.state).toBe('playing');
+	expect(screenOf(singing, off)).toBe(SCENES[singing.scene]);
+	// Order: offline beats shut out, which beats blocked sound, which beats a copy's role.
+	const removed = { ...lobby, screen: { ...lobby.screen, status: 'removed' as const } };
+	expect(screenOf(removed, off)).toBe('T-16');
+	expect(screenOf(removed, { offlineMs: 0, audio: 'blocked' })).toBe('T-15');
+	expect(screenOf({ ...lobby, screen: { ...lobby.screen, status: 'too-many' } }, ok)).toBe('T-15');
+	expect(screenOf(lobby, { offlineMs: 0, audio: 'blocked' })).toBe('T-07');
+	const board = { ...lobby, screen: { ...lobby.screen, role: 'board' as const } };
+	// A copy has no sound of its own to unblock.
+	expect(screenOf(board, { offlineMs: 0, audio: 'blocked' })).toBe('T-13');
+	expect(screenOf({ ...lobby, screen: { ...lobby.screen, role: 'words' } }, ok)).toBe('T-14');
+});
