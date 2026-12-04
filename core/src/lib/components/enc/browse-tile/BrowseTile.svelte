@@ -44,7 +44,7 @@
 		type="button"
 		class="tile"
 		style={tube}
-		aria-pressed={pressed}
+		aria-pressed={pressed ?? false}
 		aria-disabled={disabled || undefined}
 		onclick={choose}
 	>
