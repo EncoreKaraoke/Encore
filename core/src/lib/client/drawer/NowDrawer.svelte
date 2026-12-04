@@ -1,0 +1,86 @@
+<!-- C1b the drawer (02 C1b, C-DRW-01/02/04/06) on phone and tablet: BottomSheet (C9) snapping to 50 % and 88 % of the
+  screen, dragged by the handle, never by the line, which scrolls. Its parts are the song card (C1c), The line and
+  the room row (C1f), passed in by the screen. A PullUp from the Now bar's pill shows it under the finger (C-SHT-05).
+  shortcut: on wide it is still the sheet; the side panel <aside> is ENC-WIDE-002. -->
+<script lang="ts">
+	import { tick, type Snippet } from 'svelte';
+	import { SNAPS, snapFor } from './snaps';
+	import BottomSheet from '$lib/components/enc/sheet/BottomSheet.svelte';
+	import type { PullUp } from '$lib/components/enc/sheet/useSheetDrag.svelte';
+	import { t } from '$lib/copy';
+
+	interface Props {
+		open: boolean;
+		at: 'song' | 'line';
+		onclose: () => void;
+		/** The Now bar's pull-up, when the screen has one. */
+		pull?: PullUp;
+		card: Snippet;
+		line: Snippet;
+		room?: Snippet;
+	}
+	let { open = $bindable(), at, onclose, pull, card, line, room }: Props = $props();
+
+	let snap = $state(0);
+	let heading = $state<HTMLElement | null>(null);
+	let linePart = $state<HTMLElement | null>(null);
+	const pulling = $derived(!open && (pull?.active ?? false));
+
+	$effect.pre(() => {
+		if (open) snap = snapFor(at);
+	});
+
+	async function onOpenAutoFocus(e: Event): Promise<void> {
+		e.preventDefault();
+		heading?.focus();
+		if (at !== 'line') return;
+		await tick();
+		linePart?.scrollIntoView({ block: 'start' });
+	}
+	function close(): void {
+		open = false;
+		onclose();
+	}
+</script>
+
+<BottomSheet
+	open={open || pulling}
+	size="auto"
+	snaps={SNAPS}
+	bind:snap={snap}
+	reveal={pulling ? pull!.revealed : null}
+	grabLabel={t.drawer.closeHandle}
+	busy={false}
+	onOpenAutoFocus={onOpenAutoFocus}
+	onclose={close}
+	aria-label={t.drawer.label}
+	data-drawer={at}
+>
+	<h2 class="vh" tabindex="-1" bind:this={heading}>{t.drawer.nowPlayingVh}</h2>
+	<div class="body">
+		{@render card()}
+		<div bind:this={linePart} data-part="line">{@render line()}</div>
+		{#if room}{@render room()}{/if}
+	</div>
+</BottomSheet>
+
+<style>
+	.vh {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.body {
+		display: grid;
+		align-content: start;
+		gap: var(--enc-space-md);
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding: 0 var(--enc-space-base) var(--enc-space-base);
+	}
+</style>
