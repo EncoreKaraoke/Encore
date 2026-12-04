@@ -39,6 +39,9 @@ export interface PartyClientOptions {
 	onRemovedYou?: (by: PersonRef) => void;
 	/** Frames this client does not consume itself: ack, reject, error, and events other than notices. */
 	onFrame?: (frame: ServerFrame) => void;
+	/** Each room notice, with the turns that were yours as this client last saw them (turn id → song id): a notice can
+	 *  outrun the delta that removed the turn it names (D-38's owner toast). */
+	onNotice?: (notice: RoomNotice, mine: ReadonlyMap<string, string>) => void;
 	/** After a snapshot is applied: the offline queue replays here (AR-23). */
 	onSnapshot?: () => void;
 	/** TV channel: the page's screen id, sent as `screen=`; `fresh` mints a new one. The TV page passes
@@ -76,9 +79,10 @@ const TERMINAL: Record<PartyClientOptions['role'], Partial<Record<number, Connec
 	tv: { [TV_REMOVED_CLOSE_CODE]: 'removed', [TV_FULL_CLOSE_CODE]: 'full' }
 };
 
+type OptionalHook = 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onNotice' | 'onSnapshot' | 'screenId';
+
 export class PartyClient {
-	#o: Required<Omit<PartyClientOptions, 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onSnapshot' | 'screenId'>> &
-		Pick<PartyClientOptions, 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onSnapshot' | 'screenId'>;
+	#o: Required<Omit<PartyClientOptions, OptionalHook>> & Pick<PartyClientOptions, OptionalHook>;
 	#sock: PartySocket | null = null;
 	#epoch: string | null = null;
 	#rev = 0;
@@ -89,6 +93,8 @@ export class PartyClient {
 	#awaitingHb = false;
 	#timers = { retry: null as unknown, hb: null as unknown, live: null as unknown };
 	#bound = false;
+	/** Every turn that has been yours this session, turn id → song id. Ids are never reused, so it only grows. */
+	#mine = new Map<string, string>();
 
 	constructor(o: PartyClientOptions) {
 		this.#o = {
@@ -106,6 +112,7 @@ export class PartyClient {
 			coalesce: o.coalesce ?? passThrough
 		};
 		this.#coalescer = this.#o.coalesce((batch) => {
+			this.#rememberMine();
 			for (const d of batch) this.#applyOne(d);
 			this.#o.store.rev = this.#rev;
 		});
@@ -218,7 +225,11 @@ export class PartyClient {
 		this.#resyncing = false;
 		// Deltas still queued were sent before this snapshot, which already holds them.
 		this.#coalescer.clear();
-		if (this.#o.role === 'phone') this.#o.store.applySnapshot(f.room as RoomSnapshot);
+		if (this.#o.role === 'phone') {
+			this.#rememberMine();
+			this.#o.store.applySnapshot(f.room as RoomSnapshot);
+			this.#rememberMine();
+		}
 		// shortcut: the rest of TvSnapshot belongs to the TV screens' own store; this client keeps the extras only.
 		else this.#o.store.tvExtras = (f.room as TvSnapshot).extras ?? {};
 		this.#o.store.rev = f.rev;
@@ -238,7 +249,18 @@ export class PartyClient {
 		for (const d of f.d) this.#coalescer.push(d);
 	}
 
+	/** Adds the turns that are yours right now, the one on stage included, to `#mine`. */
+	#rememberMine(): void {
+		const { me, turns, now } = this.#o.store;
+		if (!me) return;
+		for (const t of turns.values()) if (t.mine) this.#mine.set(t.id, t.songId);
+		if (now && (now.singer.singerId === me.singerId || now.partner?.singerId === me.singerId))
+			this.#mine.set(now.turnId, now.songId);
+	}
+
 	#notice(n: RoomNotice): void {
+		this.#rememberMine();
+		this.#o.onNotice?.(n, this.#mine);
 		const store = this.#o.store;
 		store.notices = [n, ...store.notices];
 		// Every notice lives the same 5 s and the list is newest first, so the one expiring is always the last.

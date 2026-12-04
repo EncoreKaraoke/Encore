@@ -101,7 +101,7 @@ test('insertEntry places one entry and renumbers contiguously', () => {
 // ── ops on the stored list ──────────────────────────────────────────────────
 test('a move permutes the singer’s own slots and leaves other singers put', () => {
 	let q = build([e('a1', 'a', 1), e('b1', 'b', 2), e('a2', 'a', 3)], 'fair'); // a1, b1, a2
-	q = applyAndReseq(q, { op: 'move', id: 'a2', toSeq: 0 });
+	q = applyAndReseq(q, { op: 'line.move-mine', id: 'a2', toSeq: 0 });
 	expect(ids(q)).toEqual(['a2', 'b1', 'a1']); // a's two songs swapped slots; b1 never moved
 	expect(q.map((x) => x.rotationSeq)).toEqual([0, 1, 2]);
 });
@@ -119,7 +119,7 @@ test('a move clamps out-of-range targets instead of throwing or dropping a row',
 
 test('an unknown id is an idempotent no-op', () => {
 	const q = build([e('a1', 'a', 1)], 'fcfs');
-	expect(ids(applyAndReseq(q, { op: 'move', id: 'nope', toSeq: 0 }))).toEqual(['a1']);
+	expect(ids(applyAndReseq(q, { op: 'line.move-mine', id: 'nope', toSeq: 0 }))).toEqual(['a1']);
 	expect(ids(applyAndReseq(q, { op: 'line.remove', id: 'nope' }))).toEqual(['a1']);
 });
 

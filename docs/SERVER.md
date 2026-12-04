@@ -175,7 +175,7 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   queue is a no-op and switching the room's algorithm re-sorts nothing already queued.
 - **The queued rows are permuted among the slots they already occupy.** A playing or terminal entry keeps its
   slot and never occupies a queued index, so an insert can never displace the song on stage.
-- **`move` counts the singer's OWN queued picks; `line.move` counts every waiting entry.** `move` permutes
+- **`line.move-mine` counts the singer's OWN waiting picks; `line.move` counts every waiting entry.** `line.move-mine` permutes
   one singer's songs among slots that singer already holds, so it can never jump another singer — a
   cross-singer move must be `line.move`, gated on the `line` room control. `line.play-next` is a `line.move` to
   index 0, first after the song on stage. Counting a playing entry in either index space makes every index one short.
@@ -568,10 +568,12 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
 - **Who may change the line (03 D-04, `ENTRY_OP_GATE`).** `line.move` and `line.play-next` ask the `line` room
   control for EVERY turn, your own included: reordering the line is the line's to lock. `line.remove` and
   `line.swap` of your own turn ask nothing; of someone else's they ask `line`, and removing the one playing is
-  `skip`. `move` (your own picks among your own slots) asks nothing and can never cross singers by construction.
+  `skip`. `line.move-mine` (your own picks among your own slots, D-38) is yours alone (`not_yours` for anyone else),
+  asks no room control, and can never cross singers by construction. A failed (`picking`) turn has no grip:
+  `bad_request` with `detail.reason: 'failed_turn'`. Its own current index is an ack with nothing applied and no token.
   When a `line.move`, `line.remove` or `line.play-next` touches someone else's turn, the hub emits one
   `notice.line` (`HubDeps.notice`, wired to `app.roomChanged`); your own turns emit nothing.
-- **The new socket's line `cmd`s** (`line.add`, `line.move`, `line.remove`, `line.play-next`,
+- **The new socket's line `cmd`s** (`line.add`, `line.move`, `line.move-mine`, `line.remove`, `line.play-next`,
   `line.let-others-first`, `line.swap`, `turn.prefs`, `turn.retry`, `turn.for-room`, `turn.surprise`, and the five
   `duet.*` ops) are
   translated in `realtime/line-cmd.ts` onto the same `handleQueueCommand` path and answered `ack` or `reject`
@@ -580,7 +582,7 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
 - **On deck is held (proposal 14).** While its On deck card shows — someone else sings and it plays next — the
   room's next playable entry keeps its turn. Which entry that is has ONE rule, `heldEntryId`
   (contract/queue/on-deck-hold.ts), read by the server, the phone's pinned row and both sides' add placement:
-  - a `move`, `line.move` or `line.play-next` by anyone but ITS owner that would move it, or put a row in front of it, is
+  - a `line.move-mine`, `line.move` or `line.play-next` by anyone but ITS owner that would move it, or put a row in front of it, is
     refused with `on deck is held: <id>` — the moved row's owner included (last check in `entryOpRefusal`);
   - an `add` lands no higher than just after it under every queue order: `insertEntry` clamps the policy's index
     through `Ordering.heldId`, which the hub supplies and the phone predicts from the same rule;
@@ -590,7 +592,7 @@ broadcasts never wait on a DB read. The reconciliation model is in `docs/ARCHITE
     host remove (`remove` is never held), and when they leave (`doLeave` removes their queued songs).
     Changing the room's queue order mid-song re-places only future adds, never existing rows, so it cannot reorder
     past the hold; a later "re-sort on change" would have to respect it.
-- **A lock never takes your own song from you.** Removing your own turn, swapping its song and `move` among your
+- **A lock never takes your own song from you.** Removing your own turn, swapping its song and `line.move-mine` among your
   own picks ask no room control, so a host's `line` lock cannot take a guest's song away; only moving a turn in the
   whole line (`line.move`, `line.play-next`) is the line's.
 - **The actor identity is resolved from the session cookie at WS upgrade and is never client-supplied.** A
@@ -705,6 +707,11 @@ queue and playback state was actually lost.
   spent or past 10 min, when the turn on stage changed, or when the turn played, was removed or (for a remove) is back
   already. The one who made the change may always undo it; anyone else needs `canRoom('line')` (`locked`). A restart
   voids every token.
+  - **`move-mine` and `swap` (D-38)** are the actor's alone, while the turn is still theirs (`not_yours` otherwise).
+    A `move-mine` token's neighbours are among your own turns, and its inverse is a `line.move-mine` back among them.
+    A `swap` token is minted only for your own turn. Its inverse puts the old song back with the key and guide it
+    had. It is `undo_expired` when the old song left the library, or when the turn was a failed one (`picking`),
+    since that song failed tonight.
 - <a id="playback-ops"></a>**Playback ops (D-05, `realtime/playback-cmd.ts`).** The `play.*` cmds replace the old
   `player:command` frame, which is gone. Each runs through the old engine, `handlePlayerCommand`, and its refusals
   become reject codes:

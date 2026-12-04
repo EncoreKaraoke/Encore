@@ -16,7 +16,16 @@ import { OpLedger } from '../realtime/op-ledger';
 import { AWAY_AFTER_MS } from '../realtime/presence';
 import { syncEvent, type HubDeps } from '../realtime/hub';
 import { isLineOp, runLineCmd, type LineOp } from '../realtime/line-cmd';
-import { createLineUndo } from '../realtime/line-undo';
+import { createLineUndo, type UndoableOp } from '../realtime/line-undo';
+
+/** The line ops whose ack carries an Undo (D-04, D-38). */
+const UNDOABLE: ReadonlySet<string> = new Set<UndoableOp>([
+	'line.move',
+	'line.remove',
+	'line.play-next',
+	'line.move-mine',
+	'line.swap'
+]);
 import { createPlayback } from '../realtime/playback-cmd';
 import { nowPlayingEvent, reconcileOnReady } from '../realtime/player';
 import { DeltaRing, SnapshotPacer } from '../realtime/ring';
@@ -181,11 +190,18 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const fresh = !deps.hasOp?.(opId);
 		const was = { entries: [...state.entries], nowTurnId: state.playback.currentEntryId };
 		const result = runLineCmd(opId, op, deps, { now: app.now(), rememberedKey });
-		if (!result.ok) return void send(ws, { t: 'reject', opId, code: result.code });
+		if (!result.ok)
+			return void send(ws, {
+				t: 'reject',
+				opId,
+				code: result.code,
+				...(result.detail ? { detail: result.detail } : {})
+			});
 		reconcileOnReady(deps);
 		refreshMembership();
-		const undoable = op.op === 'line.move' || op.op === 'line.remove' || op.op === 'line.play-next';
-		const undo = fresh && undoable ? lineUndo.tokenFor(op.op, op.turnId, was, ws.data.singerId!) : undefined;
+		const undoable = UNDOABLE.has(op.op) && result.moved !== false;
+		const undo =
+			fresh && undoable ? lineUndo.tokenFor(op.op as UndoableOp, op.turnId, was, ws.data.singerId!) : undefined;
 		send(ws, { t: 'ack', opId, rev: ring.rev, ...(undo ? { undo } : {}) });
 	}
 	/** `line.undo` (D-04): the inverse against the line as it is now, once. */

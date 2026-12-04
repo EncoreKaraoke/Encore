@@ -45,7 +45,7 @@ export function applyAndReseq(entries: QueueEntry[], op: QueueOp, ordering: Orde
 		return insertEntry(entries, op.entry, ordering).filter((e) => !isTerminal(e));
 	}
 	const applied =
-		op.op === 'move'
+		op.op === 'line.move-mine'
 			? reorderWithinSinger(entries, op.id, op.toSeq)
 			: op.op === 'line.move'
 				? moveToIndex(entries, op.id, op.toIdx)

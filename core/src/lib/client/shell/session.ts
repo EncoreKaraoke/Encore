@@ -8,6 +8,9 @@ import { OpQueue } from '$lib/party/ops';
 import { party } from '$lib/party/store.svelte';
 import { buzzYouUp } from '$lib/client/turn/buzz.svelte';
 import { setUndoSender, toast } from '$lib/components/enc/toast/toast';
+import { ownerToastOf } from '$lib/client/notices/ownerToast';
+import { t } from '$lib/copy';
+import type { RoomNotice } from '$lib/contract/socket';
 
 /** The coalescer's window (01 §4.4). */
 const COALESCE_MS = 250;
@@ -23,7 +26,8 @@ export function connectParty(holdOffline = false): PartyClient {
 		coalesce: (apply) => createCoalescer(COALESCE_MS, apply),
 		onYouUp: buzzYouUp,
 		onFrame: (f) => void queue?.onFrame(f),
-		onSnapshot: () => party.connection === 'online' && queue?.replay()
+		onSnapshot: () => party.connection === 'online' && queue?.replay(),
+		onNotice: ownerToast
 	});
 	queue ??= new OpQueue({
 		client,
@@ -42,6 +46,16 @@ export function connectParty(holdOffline = false): PartyClient {
 		return queue!.undo(op.token);
 	});
 	return client;
+}
+
+/** D-38: someone else took out or skipped your turn, so this phone, and only this one, says so once, without Undo. */
+function ownerToast(n: RoomNotice, mine: ReadonlyMap<string, string>): void {
+	const me = party.me?.singerId;
+	const kind = me ? ownerToastOf(n, new Set(mine.keys()), me) : null;
+	if (!kind) return;
+	const by = party.people.get(n.by.singerId)?.firstName ?? t.state.someone;
+	const title = party.songs.get(mine.get(n.turnId!) ?? '')?.title ?? '';
+	toast.info(kind === 'removedYours' ? t.notice.phone.removedYours(by, title) : t.notice.phone.skippedYours(by));
 }
 
 /** The page's ops queue, once connectParty() has run. */

@@ -73,7 +73,7 @@ test('remove of unknown entry -> reject, no state change, no broadcast', () => {
 
 test('rev does NOT advance on a rejected command', () => {
 	const { state, deps, toOrigin } = harness();
-	handleQueueCommand(cmd({ op: 'move', id: 'nope', toSeq: 0 }), deps, (e) => toOrigin.push(e));
+	handleQueueCommand(cmd({ op: 'line.move-mine', id: 'nope', toSeq: 0 }), deps, (e) => toOrigin.push(e));
 	expect(state.rev).toBe(0);
 });
 

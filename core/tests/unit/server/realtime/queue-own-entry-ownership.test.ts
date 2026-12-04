@@ -56,15 +56,18 @@ test('with the current policy a singer may remove SOMEONE ELSE\u2019S entry (sti
 	expect(validateCommand(cmd({ op: 'line.remove', id: 'other1' }), harness())).toBeNull();
 });
 
-test('with the current policy a singer may reorder their OWN entry', () => {
-	expect(validateCommand(cmd({ op: 'move', id: 'own1', toSeq: 0 }), harness())).toBeNull();
+test('a singer may reorder their OWN picks among themselves', () => {
+	expect(validateCommand(cmd({ op: 'line.move-mine', id: 'own1', toSeq: 0 }), harness())).toBeNull();
 });
 
-test('with the current policy a singer may reorder SOMEONE ELSE\u2019S entry (still reachable)', () => {
-	expect(validateCommand(cmd({ op: 'move', id: 'other1', toSeq: 0 }), harness())).toBeNull();
+// D-38: `line.move-mine` is your own picks only; someone else's turn is moved with `line.move` under canRoom('line').
+test('nobody may reorder SOMEONE ELSE\u2019S picks among themselves', () => {
+	expect(validateCommand(cmd({ op: 'line.move-mine', id: 'other1', toSeq: 0 }), harness())).toBe(
+		'only the singer can change this entry'
+	);
 });
 
-// line.move is the CROSS-SINGER reorder, with the same ownership scope as `move`.
+// line.move is the CROSS-SINGER reorder, gated by canRoom('line') for every turn.
 test('with the current policy a singer may line.move their OWN entry', () => {
 	expect(validateCommand(cmd({ op: 'line.move', id: 'own1', toIdx: 0 }), harness())).toBeNull();
 });

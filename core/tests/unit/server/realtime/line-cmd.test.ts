@@ -236,7 +236,7 @@ test('with `line` locked: line.move and line.play-next of any turn, your own inc
 test('with `line` locked: removing your own turn and `move` of your own picks succeed; someone else’s remove is locked', () => {
 	const { state, deps } = room({ lineLocked: true });
 	// `move` has no RoomOp yet (D-38's `line.move-mine`), so it goes in as the old QueueOp it is.
-	const move: QueueOp = { op: 'move', id: 'theo2', toSeq: 0 };
+	const move: QueueOp = { op: 'line.move-mine', id: 'theo2', toSeq: 0 };
 	expect(validateCommand({ clientOpId: 'mv', op: move }, deps)).toBeNull();
 	expect(run({ op: 'line.remove', turnId: 'theo2' }, deps)).toEqual({ ok: true });
 	expect(run({ op: 'line.remove', turnId: 'ana' }, deps)).toEqual({ ok: false, code: 'locked' });

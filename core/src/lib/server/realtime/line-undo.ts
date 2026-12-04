@@ -13,9 +13,17 @@ export const LINE_UNDO_USE = 'line-undo';
 /** The server's cap; the phone offers Undo only while its 5 s toast is up. */
 export const LINE_UNDO_MS = 10 * 60_000;
 
-export type UndoableOp = 'line.move' | 'line.remove' | 'line.play-next';
-const KIND = { 'line.move': 'move', 'line.remove': 'remove', 'line.play-next': 'play-next' } as const;
+export type UndoableOp = 'line.move' | 'line.remove' | 'line.play-next' | 'line.move-mine' | 'line.swap';
+const KIND = {
+	'line.move': 'move',
+	'line.remove': 'remove',
+	'line.play-next': 'play-next',
+	'line.move-mine': 'move-mine',
+	'line.swap': 'swap'
+} as const;
 type Kind = (typeof KIND)[UndoableOp];
+/** The kinds only the one who made the change may undo (D-38): your picks, and your turn's song. */
+const OWN_KINDS: readonly Kind[] = ['move-mine', 'swap'];
 
 /** What the signature covers: ids only. */
 interface Signed {
@@ -24,6 +32,12 @@ interface Signed {
 	before: { prevId: string | null; nextId: string | null };
 	epochNowTurnId: string | null;
 	by: string;
+	/** kind 'swap': the song the turn had with its key and guide, and whether it had just failed (D-11), which makes
+	 *  it `cant` tonight. */
+	prevSongId?: string;
+	prevKeyShift?: number;
+	prevGuideLevel?: number | null;
+	prevFailed?: boolean;
 }
 
 /** The line and the turn on stage just before an op. */
@@ -37,9 +51,19 @@ const waitingIds = (entries: readonly QueueEntry[]) =>
 		.filter(isWaiting)
 		.map((e) => e.id);
 
-/** The turn's neighbours in the waiting line, read before the op. */
-export function neighboursOf(entries: readonly QueueEntry[], turnId: string): Signed['before'] {
-	const ids = waitingIds(entries);
+/** Your waiting turns in line order: `line.move-mine`'s index space. */
+const mineOf = (entries: readonly QueueEntry[], singerId: string) =>
+	storedOrder(entries as QueueEntry[])
+		.filter((e) => isWaiting(e) && e.singerId === singerId)
+		.map((e) => e.id);
+
+/** The turn's neighbours in the waiting line, or among `ids` when given (your turns, for 'move-mine'), read before
+ *  the op. */
+export function neighboursOf(
+	entries: readonly QueueEntry[],
+	turnId: string,
+	ids: readonly string[] = waitingIds(entries)
+): Signed['before'] {
 	const i = ids.indexOf(turnId);
 	return { prevId: ids[i - 1] ?? null, nextId: i >= 0 ? (ids[i + 1] ?? null) : null };
 }
@@ -53,6 +77,26 @@ export function undoIndex(others: readonly string[], before: Signed['before']): 
 	return next >= 0 ? next : others.length;
 }
 
+/** The op that takes a change back against the line as it is now. */
+function inverseOf(data: Signed, actor: string, deps: HubDeps): QueueOp {
+	const entries = deps.state.entries;
+	if (data.kind === 'swap')
+		// The song back with the key and guide it had, so the turn is as it was (D-38, the inverse `line.swap`).
+		return {
+			op: 'line.swap',
+			id: data.turnId,
+			mediaId: data.prevSongId!,
+			keyShift: data.prevKeyShift ?? 0,
+			guideLevel: data.prevGuideLevel ?? null
+		};
+	if (data.kind === 'move-mine') {
+		const others = mineOf(entries, actor).filter((id) => id !== data.turnId);
+		return { op: 'line.move-mine', id: data.turnId, toSeq: undoIndex(others, data.before) };
+	}
+	const others = waitingIds(entries).filter((id) => id !== data.turnId);
+	return { op: 'line.move', id: data.turnId, toIdx: undoIndex(others, data.before) };
+}
+
 export function createLineUndo(signer: Signer, now: () => number) {
 	// A removed turn's row, kept server-side for as long as its token lives, so the token itself carries only ids.
 	const removed = new Map<string, { entry: QueueEntry; until: number }>();
@@ -61,20 +105,40 @@ export function createLineUndo(signer: Signer, now: () => number) {
 	};
 
 	return {
-		/** The token for a move/remove/play-next that just applied, from the line and stage `was` before it. None for a
-		 *  turn that was not waiting: removing the one on stage is a skip (D-05). */
+		/** The token for a line op that just applied, from the line and stage `was` before it. None for a turn that was
+		 *  not waiting (removing the one on stage is a skip, D-05), and none for a swap of someone else's turn: only your
+		 *  own song change is yours to take back (D-38). */
 		tokenFor(op: UndoableOp, turnId: string, was: Was, by: string): UndoToken | undefined {
 			sweep();
 			const entry = was.entries.find((e) => e.id === turnId);
 			if (!entry || !isWaiting(entry)) return undefined;
-			const before = neighboursOf(was.entries, turnId);
-			const data: Signed = { kind: KIND[op], turnId, before, epochNowTurnId: was.nowTurnId, by };
+			if (op === 'line.swap' && entry.singerId !== by) return undefined;
+			const before =
+				op === 'line.move-mine'
+					? neighboursOf(was.entries, turnId, mineOf(was.entries, entry.singerId))
+					: neighboursOf(was.entries, turnId);
+			const data: Signed = {
+				kind: KIND[op],
+				turnId,
+				before,
+				epochNowTurnId: was.nowTurnId,
+				by,
+				...(op === 'line.swap'
+					? {
+							prevSongId: entry.mediaId,
+							prevKeyShift: entry.keyShift ?? 0,
+							prevGuideLevel: entry.guideLevel ?? null,
+							prevFailed: entry.status === 'picking'
+						}
+					: {})
+			};
 			if (op === 'line.remove') removed.set(turnId, { entry, until: now() + LINE_UNDO_MS });
 			return {
 				id: signer.sign(LINE_UNDO_USE, data, LINE_UNDO_MS),
 				kind: data.kind,
 				turnId,
 				before,
+				...(data.prevSongId ? { prevSongId: data.prevSongId } : {}),
 				epochNowTurnId: was.nowTurnId,
 				expiresAt: new Date(now() + LINE_UNDO_MS).toISOString()
 			};
@@ -91,6 +155,17 @@ export function createLineUndo(signer: Signer, now: () => number) {
 				if (d.epochNowTurnId !== deps.state.playback.currentEntryId) return false;
 				const here = deps.state.entries.find((e) => e.id === d.turnId);
 				if (d.kind === 'remove' ? here || !removed.has(d.turnId) : !here || !isWaiting(here)) return false;
+				if (OWN_KINDS.includes(d.kind)) {
+					// Your picks and your turn's song (D-38): only the one who made the change, while the turn is still theirs.
+					if (d.by !== actor || here!.singerId !== actor) {
+						refused = 'not_yours';
+						return false;
+					}
+					// A song that failed tonight, or left the library, can't go back in (D-11 `cant`).
+					if (d.kind === 'swap')
+						return !d.prevFailed && deps.mediaById.has(d.prevSongId!) && !deps.isDeleting?.(d.prevSongId!);
+					return true;
+				}
 				// The one who made the change, or anyone who may change the room's line.
 				if (d.by !== actor && roomRefusal(deps, 'line')) {
 					refused = roomRefusal(deps, 'line') === 'join the room first' ? 'not_joined' : 'locked';
@@ -111,12 +186,11 @@ export function createLineUndo(signer: Signer, now: () => number) {
 			const back = data.kind === 'remove' ? removed.get(data.turnId)!.entry : null;
 			removed.delete(data.turnId);
 			const added = back ? deps.state.applyQueueOp({ op: 'line.add', entry: back }, { heldId: null }) : null;
-			const others = waitingIds(deps.state.entries).filter((id) => id !== data.turnId);
-			const move: QueueOp = { op: 'line.move', id: data.turnId, toIdx: undoIndex(others, data.before) };
-			const { rev, canonicalOps, entries } = deps.state.applyQueueOp(move, { heldId: null });
+			const { rev, canonicalOps, entries } = deps.state.applyQueueOp(inverseOf(data, actor, deps), { heldId: null });
 			deps.seenOp?.(opId);
 			// The remove gave up the song's claim on the worker (hub.ts `onEntryRemoved`); the turn takes it back.
 			if (back) deps.onEntryAdded?.(back.mediaId, entries);
+			if (data.kind === 'swap') deps.onEntryAdded?.(data.prevSongId!, entries);
 			const ops = [...(added?.canonicalOps ?? []), ...canonicalOps];
 			const patch: Extract<ServerEvent, { type: 'queue:patch' }> = {
 				type: 'queue:patch',

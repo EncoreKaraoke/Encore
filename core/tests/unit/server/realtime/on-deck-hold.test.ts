@@ -2,6 +2,7 @@
 // against everyone but its owner (hub.ts `entryOpRefusal`, rotation.ts `heldOnDeck`/`stealsHeld`).
 import { test, expect } from 'bun:test';
 import { handleQueueCommand, validateCommand, type HubDeps } from '$lib/server/realtime/hub';
+import { NOT_YOURS } from '$lib/server/realtime/on-deck-ops';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { handlePlayerCommand } from '$lib/server/realtime/player';
 import { heldOnDeck } from '$lib/server/rotation';
@@ -71,7 +72,8 @@ test('the repro: Maya cannot drag Ana`s second song in front of Theo`s On deck',
 test('nobody else may move the held entry itself, down or anywhere', () => {
 	const { deps } = room();
 	expect(validateCommand(cmd({ op: 'line.move', id: 'believin', toIdx: 2 }), deps)).toBe('on deck is held: believin');
-	expect(validateCommand(cmd({ op: 'move', id: 'believin', toSeq: 0 }), deps)).toBe('on deck is held: believin');
+	// `line.move-mine` is your own picks only (D-38), so someone else's held entry is not theirs to move at all.
+	expect(validateCommand(cmd({ op: 'line.move-mine', id: 'believin', toSeq: 0 }), deps)).toBe(NOT_YOURS);
 });
 
 test('its owner keeps every move: Theo may move his own song down', () => {
@@ -83,7 +85,7 @@ test('owning the MOVED row is no exemption: Ana`s drag of her own song in front 
 	const { deps } = room({ actor: 'ana' });
 	expect(validateCommand(cmd({ op: 'line.move', id: 'brightside', toIdx: 0 }), deps)).toBe('on deck is held: believin');
 	// ...and her own reorder within her picks, behind Theo, still passes.
-	expect(validateCommand(cmd({ op: 'move', id: 'brightside', toSeq: 0 }), deps)).toBeNull();
+	expect(validateCommand(cmd({ op: 'line.move-mine', id: 'brightside', toSeq: 0 }), deps)).toBeNull();
 });
 
 test('moves among the rows behind it pass', () => {
@@ -153,9 +155,12 @@ test('a cooking song in front of the held one is skipped by the hold, and may mo
 });
 
 test('a swap that keeps the count ahead still steals: Ana`s ready song trading slots with her cooking one', () => {
-	// `move` permutes Ana's picks among her own slots: `brightside` (ready) takes the cooking song's slot ahead of Theo.
-	const { deps } = room({ cookingFirst: true });
-	expect(validateCommand(cmd({ op: 'move', id: 'brightside', toSeq: 0 }), deps)).toBe('on deck is held: believin');
+	// `line.move-mine` permutes Ana's picks among her own slots: `brightside` (ready) takes the cooking song's slot ahead
+	// of Theo.
+	const { deps } = room({ cookingFirst: true, actor: 'ana' });
+	expect(validateCommand(cmd({ op: 'line.move-mine', id: 'brightside', toSeq: 0 }), deps)).toBe(
+		'on deck is held: believin'
+	);
 });
 
 test('removing someone else`s held entry is not a reorder and is not held', () => {
