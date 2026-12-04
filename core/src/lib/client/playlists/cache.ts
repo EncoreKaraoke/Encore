@@ -41,7 +41,8 @@ export function writeCache(storage: Store, owner: string | null, lists: Playlist
 }
 
 /** Every playlist copy on this phone (`enc.playlist…`: these lists, and G-13's lists and waiting edits) that isn't
- *  `owner`'s goes: after I'm someone else, Sign out phones, Delete me or a removal (`owner` null: all of them). */
+ *  `owner`'s goes, at the next snapshot after I'm someone else, Sign out phones or Delete me, and at once on a removal
+ *  (`owner` null: all of them). Any future `enc.playlist*` key must carry an `owner`, or this removes it as no one's. */
 export function forgetPlaylists(storage: Storage | undefined, owner: string | null): void {
 	if (!storage) return;
 	try {

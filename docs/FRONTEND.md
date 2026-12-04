@@ -2819,8 +2819,8 @@ and the countdown and answers are `become-host.ts`.
   (AR-42). It reads `GET /api/me/playlists` (D-08) and mirrors the answer on the phone (`cache.ts`, a versioned
   localStorage key), so offline, or after a failed read, the page shows the lists saved on this phone. The copy names
   its owner (the person, else the singer): someone else on the phone never sees it. Every snapshot, and a removal,
-  clear the copies that aren't the current guest's (`forgetPlaylists`, from `session.ts`), so I'm someone else, Sign
-  out phones and Delete me leave nothing behind. No push
+  clear the copies that aren't the current guest's (`forgetPlaylists`, from `session.ts`), so after I'm someone else,
+  Sign out phones or Delete me they are gone at the next snapshot, not at that moment. No push
   channel: it reads again when the page shows, after a reconnect, and when this phone becomes someone else.
 - **The page:** "Your playlists"; one `PlaylistLine` per list (the first three songs' art overlapped, one at 320 and
   130 %; the name and count; a chevron), named "Road trip, 6 songs"; New playlist; then the footnote (kept with your
