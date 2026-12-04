@@ -2436,7 +2436,9 @@ ENC-DISC-105). The pure parts are `discover.ts`.
   names your place ("Added Valerie. You're 3rd, about 10 min."), the prep sentence, or "Added … to your songs", with
   Undo removing that turn. Tapping a song that's already yours says "Already in your songs" and sends nothing.
   Offline, the Add waits on the phone and goes once on reconnect.
-- shortcut: no song sheet (G-10), Surprise me (G-11), crate menu (H-10) or swap plates (G-21, G-25); See all and the
+- **Surprise me** sits in the heading row once the lists say enough songs qualify (D-36's 404 hides it), and opens
+  G-11's sheet.
+- shortcut: no song sheet (G-10), crate menu (H-10) or swap plates (G-21, G-25); See all and the
   crate tiles link to G-07 and G-08's routes; playlist cards show the name and count until G-12's card; the lead
   crate shelf comes when the server sends it; no `?phase=` yet; the wide layout is phase 5.
 
@@ -2485,6 +2487,22 @@ See all on Discover's crate group. The pure parts are `all-crates.ts`.
 - **A tile** pushes G-08 (`/crates/[crateId]`); Back from it returns here.
 - shortcut: Back with no in-app entry lands on `/discover` until G-05's switch PR; the tablet and wide layouts are
   phase 5.
+
+### Surprise me (G-11)
+
+`src/lib/client/surprise/SurpriseSheet.svelte`, C9's sheet over Discover at the shallow `/surprise` (ENC-DISC-111);
+the pure parts are `surprise.ts`, the card is the local `SurpriseCard.svelte`.
+
+- **Opening:** Discover's Surprise me loads the sheet's module and pushes `/surprise` (`lazySheet`, AR-08, AR-32); Back,
+  ×, the scrim or Escape close it. A cold load of `/surprise` renders Discover (its own load) and opens the sheet in
+  place (`openSheetCold`), so closing it replaces the entry with Discover.
+- **The pick** is D-36's (`GET /api/room/surprise?not=`); its 404 is the empty line, anything else the error line with
+  Try again. Another asks again, never for the song showing, and a newer ask aborts an older one. Offline, Another
+  picks from Discover's cached Ready tonight shelf under the same rules (`pickOffline`).
+- **Add** stays in the sheet (`songAdder`, `discover/add.svelte.ts`); once the song is yours (or on stage as yours)
+  the footer is "Added · see the line", which hands the sheet's entry to the drawer at The line (`sheetToDrawer`).
+- shortcut: the card opens G-10 once it exists; Discover, G-07 and G-08 move onto `songAdder` in a follow-up; the wide
+  dialog polish is phase 5.
 
 ### C8 buttons on new screens
 

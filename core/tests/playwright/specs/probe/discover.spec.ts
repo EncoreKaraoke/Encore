@@ -113,7 +113,7 @@ test.describe('previewed', () => {
 		await worker.stop();
 	});
 
-	test('G-05-AT-14, AT-15: Tab goes door, You, then the shelf; no animation runs under reduced motion', async ({
+	test('G-05-AT-14, AT-15: Tab goes door, You, Surprise me, then the shelf; no animation runs under reduced motion', async ({
 		world
 	}) => {
 		test.setTimeout(180_000);
@@ -124,6 +124,8 @@ test.describe('previewed', () => {
 		await expect(page.locator('[data-region="discover-pin"] .door :focus')).toHaveCount(1);
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('link', { name: /^You: Ana\./ })).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('button', { name: 'No idea? Surprise me' })).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(page.locator(`${SHELF} :focus`)).toHaveCount(1);
 		await page.waitForTimeout(100);
