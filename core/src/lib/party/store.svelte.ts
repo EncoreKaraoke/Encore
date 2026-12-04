@@ -30,7 +30,7 @@ type SongRow = Song & Partial<Pick<SongView, 'signColour' | 'tags'>>;
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /** Writes only the fields that changed, so a row's other readers don't rerun. True when anything changed. */
-function patch<T extends object>(row: T, next: Partial<T>, drop = false): boolean {
+export function patch<T extends object>(row: T, next: Partial<T>, drop = false): boolean {
 	const r = row as Record<string, unknown>;
 	let changed = false;
 	for (const [k, v] of Object.entries(next))

@@ -297,6 +297,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		});
 	}
 
+	// TV-41: `/tv`'s first paint is the snapshot this screen's socket would be sent, built the same way with no socket
+	// (no key, so not the seat, and no shut-out), with the ring's epoch and rev for the store's newer-only rule.
+	app.tvPageSnapshot = ({ tvId, joinOrigin }) => {
+		const screen = { data: { role: 'tv', roomId: app.activeRoomId, tvId, joinOrigin } } as unknown as Ws;
+		return { epoch: ring.epoch, rev: ring.rev, tv: tvSnapshotOf(screen, viewOf(undefined, syncNow())) };
+	};
+
 	// `here` holds a socket; `away` is in the room but unreachable, and is still counted.
 	let membership = { here: [] as string[], away: [] as string[] };
 

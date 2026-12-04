@@ -49,6 +49,9 @@ export interface PartyClientOptions {
 	/** TV channel: the page's screen id, sent as `screen=`; `fresh` mints a new one. The TV page passes
 	 *  `(fresh) => tvScreenId(undefined, fresh)` ($lib/party may not import $lib/tv). */
 	screenId?: (fresh: boolean) => string;
+	/** TV channel: the screen's own store (ENC-TVF-001, `$lib/tv/tv-store`). Its snapshot and every delta go there
+	 *  rather than to `store`, which keeps the connection, rev and extras. */
+	tv?: { snapshot(s: TvSnapshot, epoch: string, rev: number): void; delta(d: Delta): void };
 	/** Dev fixtures' `?offline=1` (01 §7.1): the socket still runs, so the fixture's snapshot lands, but the page
 	 *  reads `offline` throughout. Terminal closes still win. */
 	holdOffline?: boolean;
@@ -81,7 +84,7 @@ const TERMINAL: Record<PartyClientOptions['role'], Partial<Record<number, Connec
 	tv: { [TV_REMOVED_CLOSE_CODE]: 'removed' }
 };
 
-type OptionalHook = 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onNotice' | 'onSnapshot' | 'onOpen' | 'screenId';
+type OptionalHook = 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onNotice' | 'onSnapshot' | 'onOpen' | 'screenId' | 'tv';
 
 export class PartyClient {
 	#o: Required<Omit<PartyClientOptions, OptionalHook>> & Pick<PartyClientOptions, OptionalHook>;
@@ -166,6 +169,7 @@ export class PartyClient {
 	#applyOne(d: Delta): void {
 		if (d.type === 'turn.you-up') this.#o.onYouUp?.(d.turnId);
 		else if (d.type === 'room.removed-you') this.#o.onRemovedYou?.(d.by);
+		if (this.#o.role === 'tv' && this.#o.tv) return this.#o.tv.delta(d);
 		this.#o.store.applyDelta(d);
 	}
 
@@ -230,6 +234,8 @@ export class PartyClient {
 		this.#coalescer.clear();
 		// One screen too many is told so in its snapshot (D-28, T-15), not by a close: stop, and let the screen say why.
 		if (this.#o.role === 'tv' && (f.room as TvSnapshot).screen?.status === 'too-many') {
+			// The screen's store still takes it, so T-15 reads the limit that refused it.
+			this.#o.tv?.snapshot(f.room as TvSnapshot, f.epoch, f.rev);
 			this.close();
 			return this.#setConnection('full');
 		}
@@ -238,8 +244,11 @@ export class PartyClient {
 			this.#o.store.applySnapshot(f.room as RoomSnapshot);
 			this.#rememberMine();
 		}
-		// shortcut: the rest of TvSnapshot belongs to the TV screens' own store; this client keeps the extras only.
-		else this.#o.store.tvExtras = (f.room as TvSnapshot).extras ?? {};
+		// The rest of TvSnapshot is the TV screen's own store's; this store keeps the extras only.
+		else {
+			this.#o.store.tvExtras = (f.room as TvSnapshot).extras ?? {};
+			this.#o.tv?.snapshot(f.room as TvSnapshot, f.epoch, f.rev);
+		}
 		this.#o.store.rev = f.rev;
 		this.#o.onSnapshot?.();
 	}

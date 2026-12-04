@@ -1,8 +1,19 @@
 // Live updates land in batches at most every `flushMs` (motion.coalesce, 250 ms: at most 4 UI updates a second);
-// playback and the you're-up / removed / ended moments never wait (01 §4.4, AR-16, AR-17).
+// playback and the you're-up / removed / ended moments never wait (01 §4.4, AR-16, AR-17). The TV's `tv.now` is its
+// playback (SHARED TVS-21).
 import type { Delta } from './types';
 
-const IMMEDIATE: ReadonlySet<Delta['type']> = new Set(['playback', 'turn.you-up', 'room.removed-you', 'room.ended']);
+const IMMEDIATE: ReadonlySet<Delta['type']> = new Set([
+	'playback',
+	'tv.now',
+	'turn.you-up',
+	'room.removed-you',
+	'room.ended'
+]);
+
+/** Keys whose merged delta keeps the first one's place in the batch: `tv.patch` goes first, so the people a later
+ *  `tv.line` names are there (D-21). */
+const KEEPS_PLACE: ReadonlySet<Delta['type']> = new Set(['tv.patch']);
 
 /** The most reaction floats one batch carries (03 D-06: `recent` is oldest first, at most 8 bursts). */
 export const MAX_FLOATS = 8;
@@ -29,6 +40,14 @@ function merge(prev: Delta | undefined, d: Delta): Delta {
 	if (prev?.type === 'room.patch' && d.type === 'room.patch') return { ...d, patch: { ...prev.patch, ...d.patch } };
 	if (prev?.type === 'me.patch' && d.type === 'me.patch') return { ...d, patch: { ...prev.patch, ...d.patch } };
 	if (d.type === 'cheers') return { ...d, recent: d.recent.slice(-MAX_FLOATS) };
+	// The TV's partial deltas: each writes only what it carries, so two in a batch are one with both.
+	if (prev?.type === 'tv.ideas' && d.type === 'tv.ideas') return { ...prev, ...d };
+	if (prev?.type === 'tv.patch' && d.type === 'tv.patch') {
+		const patch = { ...prev.patch, ...d.patch };
+		for (const k of d.drop ?? []) delete patch[k];
+		const drop = [...new Set([...(prev.drop ?? []).filter((k) => !(k in d.patch)), ...(d.drop ?? [])])];
+		return { type: 'tv.patch', patch, ...(drop.length ? { drop } : {}) };
+	}
 	return d;
 }
 
@@ -55,7 +74,7 @@ export function createCoalescer(flushMs: number, apply: (batch: Delta[]) => void
 			}
 			const key = keyOf(d);
 			const next = merge(queue.get(key), d);
-			queue.delete(key);
+			if (!KEEPS_PLACE.has(d.type)) queue.delete(key);
 			queue.set(key, next);
 			timer ??= setTimeout(flush, flushMs);
 		},
