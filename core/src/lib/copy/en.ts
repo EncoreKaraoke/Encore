@@ -692,6 +692,20 @@ export const en = {
 		},
 		error: "This list didn't load."
 	},
+	// ── G-09 All crates (§8). The tile caption is `discover.crateReady`, Back is `browse.back`. ──
+	crates: {
+		title: 'All crates',
+		sub: (name: string) => `Hand-picked by ${name} for tonight.`,
+		subFeatured: (name: string) => `Hand-picked by ${name} for tonight. The featured one is first.`,
+		subNone: 'Hand-picked for tonight.',
+		featuredSuffix: '· Featured',
+		empty: {
+			title: 'No crates yet',
+			body: 'Nobody has made one yet. Search finds every song.',
+			action: 'Search'
+		},
+		error: "The crates didn't load."
+	},
 
 	// ── G-08 Crate (§8); its top row, chips and lines are G-07's `browse` and `chips.filter` ──
 	crate: {

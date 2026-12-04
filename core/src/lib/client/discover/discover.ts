@@ -70,10 +70,15 @@ export function leadCrateOf(shelf: Shelf, crates: CrateSummary[], phase: Phase):
 	return crate?.name === shelf.title ? crate : undefined;
 }
 
-/** "More crates from Alex" when one person made every listed crate, else "More crates" (DL-00-32). */
-export function moreCratesTitle(crates: CrateSummary[], nameOf: (id: string) => string | undefined): string {
+/** The first name of the one person who made every listed crate; undefined when several did, or none is known. */
+export function onlyMaker(crates: CrateSummary[], nameOf: (id: string) => string | undefined): string | undefined {
 	const makers = new Set(crates.map((c) => c.by?.singerId));
 	const [only] = makers;
-	const name = makers.size === 1 && only ? nameOf(only) : undefined;
+	return makers.size === 1 && only ? nameOf(only) : undefined;
+}
+
+/** "More crates from Alex" when one person made every listed crate, else "More crates" (DL-00-32). */
+export function moreCratesTitle(crates: CrateSummary[], nameOf: (id: string) => string | undefined): string {
+	const name = onlyMaker(crates, nameOf);
 	return name ? t.discover.moreCrates(name) : t.discover.moreCratesNone;
 }

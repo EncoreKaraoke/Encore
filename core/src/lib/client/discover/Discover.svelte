@@ -2,8 +2,8 @@
   status line, the last-call line, then the server's shelves in its order, the host's crates and your playlists, or a
   first-time hint. The lists stream in under S-04's Loading. Add is one `line.add` through the ops queue (D-04), so it
   queues offline (AR-23) and its toast names your place once the server has it.
-  shortcut: no song sheet (G-10), Surprise me (G-11), crate menu (H-10) or swap plates (G-21, G-25) yet; See all and
-  crate tiles link to G-07 and G-08's routes; playlist cards are the name and count until G-12's card; the wide layout
+  shortcut: no song sheet (G-10), Surprise me (G-11), crate menu (H-10) or swap plates (G-21, G-25) yet; See all links
+  to G-07 and G-09, crate tiles to G-08's route; playlist cards are the name and count until G-12's card; the wide layout
   is phase 5. -->
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
@@ -108,7 +108,10 @@
 
 {#snippet crateTiles(crates: CrateSummary[])}
 	<section class="crates" data-region="crate-tiles">
-		<h3>{moreCratesTitle(crates, (id) => party.people.get(id)?.firstName)}</h3>
+		<div class="lbl">
+			<h3>{moreCratesTitle(crates, (id) => party.people.get(id)?.firstName)}</h3>
+			<a href={resolve('/crates')}>{d.seeAll}</a>
+		</div>
 		<ul>
 			{#each crates as crate, i (crate.id)}
 				<li>
@@ -330,6 +333,22 @@
 	h3 {
 		margin: 0 0 var(--enc-space-sm);
 		font-size: var(--enc-font-size-phone-title);
+	}
+	/* The group's label row: the heading, then See all to G-09, as a shelf's (C3). */
+	.lbl {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--enc-space-sm);
+	}
+	.lbl a {
+		min-height: var(--enc-size-tap-min);
+		display: inline-flex;
+		align-items: center;
+		color: var(--enc-color-accent-add);
+		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-semibold);
+		text-underline-offset: 0.2em;
 	}
 	.crates ul,
 	.playlists ul {

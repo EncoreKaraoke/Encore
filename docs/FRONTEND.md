@@ -2438,7 +2438,6 @@ ENC-DISC-105). The pure parts are `discover.ts`.
   crate tiles link to G-07 and G-08's routes; playlist cards show the name and count until G-12's card; the lead
   crate shelf comes when the server sends it; no `?phase=` yet; the wide layout is phase 5.
 
-<<<<<<< HEAD
 ### See all (G-07)
 
 `src/lib/client/discover/SeeAll.svelte` at `/browse/[shelf]` (`room`, `tonight`, `last`, `ready`), behind the same
@@ -2469,6 +2468,21 @@ preview guard (ENC-DISC-107). The pure parts are `see-all.ts`.
   edits aren't pushed). Add is G-05's.
 - shortcut: the locked button opens the locked toast until C-24's sheet exists; a row's body opens G-10 once it
   exists; the tablet and wide layouts are phase 5.
+
+### All crates (G-09)
+
+`src/lib/client/discover/AllCrates.svelte` at `/crates`, behind the same preview guard (ENC-DISC-109), reached from
+See all on Discover's crate group. The pure parts are `all-crates.ts`.
+
+- **The load** awaits the layout's gate and streams `GET /api/room/crates` (guests: visible with 3+ ready) under
+  S-04's `Loading` (4 skeleton tiles).
+- **Order:** the featured crate first, then the room's phase crate, then the server's order. The room's
+  `featuredCrateId` and `phase` reorder the tiles in place; there is no crate-list delta (D-09), so the list is
+  fetched again when the page comes back into view a minute or more after its last fetch.
+- **Sub line:** the one maker's first name when one person made every crate, else "Hand-picked for tonight."
+- **A tile** pushes G-08 (`/crates/[crateId]`); Back from it returns here.
+- shortcut: Back with no in-app entry lands on `/discover` until G-05's switch PR; the tablet and wide layouts are
+  phase 5.
 
 ### C8 buttons on new screens
 
