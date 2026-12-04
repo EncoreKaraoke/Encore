@@ -103,6 +103,7 @@ test('C-SHELF-02: on a phone only the rail scrolls sideways, snapping, with the 
 	expect(peeking).toHaveLength(1);
 	// Phones keep their repeats (C-SHELF-03): the room-loves shelf shows every card.
 	expect((await cards(page, 'neutral-caption')).every((c) => !c.hidden)).toBe(true);
+	await expect(page.locator('[data-state="all-repeats"] section[data-shelf]')).toHaveCount(1);
 });
 
 test('C-SHELF-03, R2-11: on wide a shelf shows one row, and a song shown higher on the page is hidden', async ({
@@ -118,6 +119,8 @@ test('C-SHELF-03, R2-11: on wide a shelf shows one row, and a song shown higher 
 	const loves = await cards(page, 'neutral-caption');
 	expect(loves.filter((c) => c.dup)).toHaveLength(3);
 	expect(loves.filter((c) => !c.hidden)).toHaveLength(1);
+	// A shelf whose songs are all repeats leaves no heading over nothing; the phone keeps it.
+	await expect(page.locator('[data-state="all-repeats"] section[data-shelf]')).toHaveCount(0);
 	// The caption is a plain meta line on wide.
 	const cap = page.locator('[data-state="lead-crate"] .cap .tag');
 	expect(await cap.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');

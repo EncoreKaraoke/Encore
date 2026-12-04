@@ -20,7 +20,7 @@
 	import { seenAbove } from './seen';
 	import ShelfError from './ShelfError.svelte';
 
-	const TITLE = { lead: 'Belters', loves: 'The room loves', tonight: 'Sung tonight' };
+	const TITLE = { lead: 'Belters', loves: 'The room loves', tonight: 'Sung tonight', last: 'You sang last time' };
 	const CAPTION = 'Most sung and cheered';
 	const COLOURS = ['pink', 'orange', 'cyan', 'lilac'] as const;
 	const song = (id: string, title: string, artist: string, i: number): SongView => ({
@@ -97,6 +97,16 @@
 		captionIcon={Clap}
 		songs={loves}
 		seeAllHref="#C3"
+		layout="rail"
+		seen={seen[1]}
+		card={card}
+	/>
+</div>
+<div data-state="all-repeats">
+	<Shelf
+		id="you-sang-last-time"
+		title={TITLE.last}
+		songs={crate.slice(0, 2)}
 		layout="rail"
 		seen={seen[1]}
 		card={card}
