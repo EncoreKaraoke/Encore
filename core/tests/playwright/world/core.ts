@@ -76,9 +76,11 @@ const OFFLINE_ENV = {
  * cannot answer the question must be loud. A thrown fixture is an ERROR in the report, not a pass.
  */
 export async function startCore({ mediaDir, env = {}, dataDir: ownDir, internet = false }: CoreOptions): Promise<Core> {
-	const port = await freePort();
+	// Core binds port 0 and says which port it got: a port probed free here could be taken by another session's core
+	// before this one bound it (EADDRINUSE, #2411). A restart asks for that same port back.
+	let port = 0;
 	const dataDir = ownDir ?? mkdtempSync(join(tmpdir(), 'enc-data-'));
-	const baseURL = `http://127.0.0.1:${port}`;
+	let baseURL = '';
 	// Inside DATA_DIR, so it goes with it; core's default (beside DATA_DIR) would be shared by every test core.
 	const tokenFile = env.ENCORE_WORKER_TOKEN_FILE ?? join(dataDir, 'worker-token');
 	const workerToken = (): string | null => {
@@ -154,6 +156,14 @@ export async function startCore({ mediaDir, env = {}, dataDir: ownDir, internet 
 		while (Date.now() < deadline) {
 			if (proc.exitCode !== null) {
 				throw new Error(`core exited with ${proc.exitCode} before answering /health.\n\n${output}`);
+			}
+			if (!port) {
+				port = Number(/Encore on \S*:(\d+)/.exec(output)?.[1] ?? 0);
+				if (!port) {
+					await new Promise((r) => setTimeout(r, 100));
+					continue;
+				}
+				baseURL = `http://127.0.0.1:${port}`;
 			}
 			const ok = await fetch(`${baseURL}/health`)
 				.then((r) => r.ok)

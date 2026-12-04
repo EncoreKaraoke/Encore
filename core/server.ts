@@ -46,7 +46,7 @@ import pkg from './package.json';
  *  disagree with the banner about whether they are mounted. */
 const DEV_HARNESS = process.env.ENCORE_DEV_HARNESS === '1';
 
-const PORT = Number(process.env.PORT ?? 3000);
+const ASKED_PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? '0.0.0.0';
 
 // A role=worker upgrade must present a matching `token` query param or get 401 — otherwise any LAN device
@@ -95,7 +95,7 @@ try {
 }
 
 const server = Bun.serve<SocketData>({
-	port: PORT,
+	port: ASKED_PORT,
 	hostname: HOST,
 	idleTimeout: 30,
 
@@ -203,6 +203,10 @@ const server = Bun.serve<SocketData>({
 		}
 	}
 });
+
+// `PORT=0` asks the OS for a free port (test cores, #2411); from here on PORT is the one bound, for every address built.
+const PORT = server.port ?? ASKED_PORT;
+process.env.PORT = String(PORT);
 
 room.bind(server);
 
