@@ -20,6 +20,17 @@ export const openSheet = (path: string, sheet: string): void => pushState(path, 
  *  @knipignore Built ahead (ENC-SHELL-002): the first caller is G-10's Report sheet. */
 export const swapSheet = (path: string, sheet: string): void => replaceState(path, { sheet });
 
+/** G-10: a song's sheet at its shallow `/song/[mediaId]`, from a card (push), or in the place of the sheet already
+ *  open (`replace`: an alternative inside the song sheet, the Surprise me card), so Back returns to the page beneath.
+ *  A cold sheet's `cold` mark carries over, so closing still lands on home.
+ *  shortcut: a cold load of `/song/…` is still the old phone's song page until G-05's switch PR deletes it (DL-BLD-58). */
+export function openSongSheet(id: string, replace = false): void {
+	const path = `/song/${encodeURIComponent(id)}`;
+	const state = { sheet: 'song', song: id, ...(replace && page.state.cold ? { cold: true } : {}) };
+	if (replace) replaceState(path, state);
+	else pushState(path, state);
+}
+
 /** AR-33: the drawer at its part, on phone and tablet; its URL is `/now` or `/line`, and Back closes it. */
 export function openDrawer(at: 'song' | 'line'): void {
 	pushState(at === 'line' ? '/line' : '/now', { drawer: at });

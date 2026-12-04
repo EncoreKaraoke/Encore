@@ -12,9 +12,17 @@
 	import PartyNowCard from '$lib/client/drawer/PartyNowCard.svelte';
 	import PartyRoom from '$lib/client/drawer/PartyRoom.svelte';
 	import { closeOverlay } from '$lib/client/shell/history.svelte';
+	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
 	import { currentPlace } from '$lib/client/nav/place';
 
 	let { children } = $props();
+
+	// G-10: the song sheet opens over whichever page a card was tapped on, loaded the first time it's needed (AR-08).
+	const songSheet = lazySheet('song', () => import('$lib/client/song/SongSheet.svelte'));
+	const songId = $derived(page.state.sheet === 'song' ? page.state.song : undefined);
+	$effect(() => {
+		if (songId) void songSheet.load();
+	});
 
 	const current = $derived(
 		currentPlace({
@@ -33,6 +41,9 @@
 		{#snippet line()}<h3 id="ds-line" tabindex="-1">{t.line.title}</h3>{/snippet}
 		{#snippet room()}<PartyRoom />{/snippet}
 	</NowDrawer>
+	{#if songSheet.component && songId}
+		{#key songId}<songSheet.component id={songId} onclose={closeOverlay} />{/key}
+	{/if}
 </EncShell>
 
 <style>

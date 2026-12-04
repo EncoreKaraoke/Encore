@@ -2,8 +2,8 @@
   status line, the last-call line, then the server's shelves in its order, the host's crates and your playlists, or a
   first-time hint. The lists stream in under S-04's Loading. Add is one `line.add` through the ops queue (D-04), so it
   queues offline (AR-23) and its toast names your place once the server has it.
-  Surprise me in the heading row opens G-11's sheet.
-  shortcut: no song sheet (G-10), crate menu (H-10) or swap plates (G-21, G-25) yet; See all links
+  Surprise me in the heading row opens G-11's sheet; a card's body opens G-10's.
+  shortcut: no crate menu (H-10) or swap plates (G-21, G-25) yet; See all links
   to G-07 and G-09, crate tiles to G-08's route; playlist cards are the name and count until G-12's card; the wide layout
   is phase 5. -->
 <script lang="ts">
@@ -12,7 +12,7 @@
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
 	import { lazySheet } from '$lib/client/shell/lazy-sheet.svelte';
-	import { closeOverlay, openSheetCold } from '$lib/client/shell/history.svelte';
+	import { closeOverlay, openSheetCold, openSongSheet } from '$lib/client/shell/history.svelte';
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
 	import type { CrateSummary, ShelfId } from '$lib/contract';
@@ -237,13 +237,12 @@
 							layout="rail"
 						>
 							{#snippet card(song)}
-								<!-- shortcut: the card's body opens G-10's sheet once it exists. -->
 								<SongCard
 									song={song}
 									layout="tile"
 									added={songs.added.has(song.id)}
 									mine={songs.mine.has(song.id)}
-									onopen={() => {}}
+									onopen={(id) => openSongSheet(id)}
 									onadd={() => songs.add(song)}
 									onmine={() => songs.dup()}
 								/>

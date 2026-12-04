@@ -1,8 +1,8 @@
 <!-- G-11 Surprise me: one random ready song for a guest with no idea, with Add and Another, in C9's sheet over Discover.
   The pick is the server's (D-36); offline, Another picks from Discover's cached Ready tonight shelf under the same
   rules. Add stays in the sheet, which then offers "Added · see the line". Another keeps focus and the card announces
-  the new title. Loaded only when it opens (AR-08).
-  shortcut: the card opens G-10's sheet once it exists; the wide dialog is C9's own (phase 5 polish). -->
+  the new title. The card opens G-10's sheet in this one's place. Loaded only when it opens (AR-08).
+  shortcut: the wide dialog is C9's own (phase 5 polish). -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import { party } from '$lib/party/store.svelte';
@@ -15,7 +15,7 @@
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import { rowViewOf } from '$lib/client/discover/see-all';
 	import { songAdder } from '$lib/client/discover/add.svelte';
-	import { sheetToDrawer } from '$lib/client/shell/history.svelte';
+	import { openSongSheet, sheetToDrawer } from '$lib/client/shell/history.svelte';
 	import SurpriseCard from './SurpriseCard.svelte';
 	import { afterAnother, fetchPick, pickOffline, type SurprisePick } from './surprise';
 
@@ -85,8 +85,7 @@
 		{:else if pick && 'error' in pick}
 			<p class="line" role="alert">{t.surprise.error}</p>
 		{:else if view}
-			<!-- shortcut: the card opens G-10's song sheet once it exists. -->
-			<SurpriseCard song={view} onopen={() => {}} />
+			<SurpriseCard song={view} onopen={() => openSongSheet(view.id, true)} />
 		{/if}
 	</Loading>
 	{#snippet footer()}

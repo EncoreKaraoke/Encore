@@ -650,7 +650,31 @@ export const en = {
 			held: 'On hold',
 			duet: 'Duet',
 			sung: (n: number) => `Sung ${n}× here`
-		}
+		},
+		// ── G-10 Song sheet (§8) ──
+		sheetLabel: (title: string, artist: string) => `${title}, ${artist}`,
+		sub: (artist: string, year: number | undefined, len: string) => [artist, year, len].filter(Boolean).join(' · '),
+		when: {
+			youdBe: (place: number, min: number) => `You'd be ${ord(place)} · about ${min} min`,
+			next: (place: number, min: number) => `Your next turn · ${ord(place)} · about ${min} min`,
+			later: 'In your songs · a later round',
+			laterRound: 'Goes in your songs, a later round',
+			lastCallFits: (n: number) => `Last call: about ${plural(n, 'song', 'songs')} left tonight · you'd be last`,
+			lastCallLead: (n: number) => `Last call: about ${plural(n, 'song', 'songs')} left tonight · `,
+			lastCallLate: 'might not make it tonight'
+		},
+		addLabel: 'Add',
+		adding: 'Adding…',
+		seeLine: 'See it in the line',
+		addAnyway: 'Add anyway',
+		cant: {
+			title: "This one can't be made tonight",
+			body: (kind: 'crate' | 'shelf') =>
+				`The box can't make it right now. Here are 3 ready songs from the same ${kind}.`
+		},
+		cantAdd: "Can't add tonight",
+		cantReason: "The box can't make songs right now, and its admin knows. You can still save it for another night.",
+		error: "This song didn't load."
 	},
 
 	// ── C3 · Shelf (G-05 §8 keys the shelf renders) ──
