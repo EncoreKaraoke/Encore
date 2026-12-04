@@ -15,6 +15,8 @@
 	import { OFFLINE_SCREEN_MS, screenOf } from './screen-of';
 	import T01Attract from './screens/T01Attract.svelte';
 	import T02Lobby from './lobby/T02Lobby.svelte';
+	import T09Phase from './screens/T09Phase.svelte';
+	import PhaseVeil from './PhaseVeil.svelte';
 	import { focusPlanOf, mountFocus } from './focus';
 
 	let { first }: { first: TvFirstPaint | null } = $props();
@@ -79,11 +81,15 @@
 				<T01Attract tv={tv} />
 			{:else if screen === 'T-02'}
 				<T02Lobby tv={tv} />
+			{:else if screen === 'T-09'}
+				<T09Phase tv={tv} />
 			{:else}
 				<!-- shortcut: each other T- screen mounts here, chosen by `screen`, as its task lands (ENC-TVL/TVS/TVR/TVC). -->
 				<p class="code" data-tv-code={tv.room.code}>{tv.room.code}</p>
 			{/if}
 		</main>
+		<!-- Over the scene, so nothing paints above the one fading layer and none is promoted with it (TV-71). -->
+		<PhaseVeil phase={tv.room.phase} />
 		<!-- shortcut: the band (T-06, ENC-TVF-009), cheer lane (T-04) and host chip (§7) slots come with their tasks. -->
 	</div>
 {/if}

@@ -1,14 +1,16 @@
 <!-- A neon sign word on its plate (SHARED §3): lit is the Ring in the sign's colour, unlit is the sign's dim border
-  and secondary text (the Three-States Rule). shortcut: `catching` (one `flicker-tv`) waits for T-09's task. -->
+  and secondary text (the Three-States Rule). `catching` flickers it on once as it mounts (`flicker-tv`, 1.2 s of
+  opacity steps, then held lit with nothing left on the layer, TV-73); reduced motion just shows it. -->
 <script lang="ts">
 	import { t } from '$lib/copy/en-tv';
 
 	interface SignPlateProps {
 		word: 'open' | 'up-next' | 'last-call' | 'full';
 		lit: boolean;
+		catching?: boolean;
 	}
 
-	let { word, lit }: SignPlateProps = $props();
+	let { word, lit, catching = false }: SignPlateProps = $props();
 
 	const SIGN = {
 		open: { text: t.tv.sign.open, colour: 'orange' },
@@ -23,6 +25,7 @@
 	class="sign"
 	data-word={word}
 	data-lit={lit ? '' : undefined}
+	data-catching={catching && lit ? '' : undefined}
 	style:--tube="var(--enc-color-sign-{sign.colour}-tube)"
 	style:--dim="var(--enc-color-sign-{sign.colour}-dim)">{sign.text}</span
 >
@@ -48,5 +51,35 @@
 			color-mix(in srgb, var(--tube) calc(40% * var(--enc-phase-glow-strength, 1)), transparent);
 		outline-offset: var(--enc-border-tv-tube);
 		color: var(--enc-color-text-primary);
+	}
+	/* Two false starts, then it holds: opacity steps only, and no fill once it ends. */
+	@media (prefers-reduced-motion: no-preference) {
+		/* Painted over its neighbours, so a halo that overlaps it isn't promoted with it (the layer cap, TV-71). */
+		.sign[data-catching] {
+			position: relative;
+			z-index: 1;
+			animation: catch var(--enc-motion-duration-flicker-tv) steps(1, end) 1;
+		}
+	}
+	@keyframes catch {
+		0% {
+			opacity: 0;
+		}
+		12% {
+			opacity: 1;
+		}
+		20% {
+			opacity: 0.2;
+		}
+		36% {
+			opacity: 1;
+		}
+		44% {
+			opacity: 0.35;
+		}
+		60%,
+		100% {
+			opacity: 1;
+		}
 	}
 </style>
