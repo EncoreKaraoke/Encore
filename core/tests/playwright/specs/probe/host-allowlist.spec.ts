@@ -100,7 +100,7 @@ test('a foreign Host reaches nothing; every name a real setup uses still works',
 	const saved = await send(
 		world.baseURL,
 		'PUT',
-		'/api/settings',
+		'/api/admin/network',
 		{ host: `127.0.0.1:${port}`, cookie: unlock.setCookie.split(';')[0]!, 'content-type': 'application/json' },
 		JSON.stringify({ joinOrigin: `http://${declared}` })
 	);

@@ -49,14 +49,15 @@
 	async function post(path: string, body: Record<string, unknown>): Promise<boolean> {
 		busy = true;
 		try {
-			const res = await fetch(`/api/library/manage/${path}`, {
+			// shim: legacy-adapter. D-03 moved these to /api/admin/library/*; the error text is in `detail.message`.
+			const res = await fetch(`/api/admin/library/${path}`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify(body)
 			});
 			if (res.ok) return true;
-			const out = (await res.json().catch(() => ({}))) as { error?: string };
-			toast.error(out.error ?? "Couldn't change those songs", { duration: 4000 });
+			const out = (await res.json().catch(() => ({}))) as { detail?: { message?: string } };
+			toast.error(out.detail?.message ?? "Couldn't change those songs", { duration: 4000 });
 			return false;
 		} catch {
 			toast.error("Couldn't reach the server", { duration: 4000 });

@@ -127,8 +127,9 @@ async function putRoom(page: Page, body: Record<string, unknown>): Promise<void>
 	if (!res.ok()) throw new Error(`PUT /api/settings/room ${JSON.stringify(body)} -> ${res.status()}`);
 }
 async function putGlobal(page: Page, body: Record<string, unknown>): Promise<void> {
-	const res = await page.request.put('/api/settings', { data: body });
-	if (!res.ok()) throw new Error(`PUT /api/settings ${JSON.stringify(body)} -> ${res.status()}`);
+	// Only syncMode is written here: a profile field (D-03).
+	const res = await page.request.put('/api/admin/profile', { data: body });
+	if (!res.ok()) throw new Error(`PUT /api/admin/profile ${JSON.stringify(body)} -> ${res.status()}`);
 }
 
 /** The overlay's live presentation state. `null` for the whole reading when no reel is on stage, so a caller

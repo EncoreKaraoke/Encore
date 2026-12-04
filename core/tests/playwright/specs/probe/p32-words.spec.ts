@@ -103,10 +103,11 @@ test('P32 · the host edits a line in place, Save re-times it, and a refusal kee
 	// A refusal keeps the box open with the edits in it.
 	const fixed = ['fixed first line', ...auto.slice(1)];
 	await box.fill(fixed.join('\n'));
-	await host.route('**/api/lyrics-edit', (r) => r.fulfill({ status: 409, json: { error: 'stale', reason: 'stale' } }));
+	const stale = { ok: false, code: 'stale', retryable: false, detail: { reason: 'stale', message: 'stale' } };
+	await host.route('**/api/admin/library/lyrics-edit', (r) => r.fulfill({ status: 409, json: stale }));
 	await host.getByRole('button', { name: 'Save' }).click();
 	await expect(box).toHaveValue(fixed.join('\n'));
-	await host.unroute('**/api/lyrics-edit');
+	await host.unroute('**/api/admin/library/lyrics-edit');
 
 	// Saved: the box closes, the rev moves, and the re-timed document carries the fixed line.
 	await host.getByRole('button', { name: 'Save' }).click();

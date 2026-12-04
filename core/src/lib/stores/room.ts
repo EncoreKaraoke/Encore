@@ -519,14 +519,15 @@ export class RoomLink {
 	 * after a 200 and release its own pending flag after anything else. */
 	async reselectLyrics(mediaId: string, choice: { ref?: string; text?: string; rev?: number }): Promise<boolean> {
 		try {
-			const res = await fetch('/api/lyrics-reselect', {
+			// shim: legacy-adapter. D-03 moved the lyrics fixes to /api/admin/library/*; the error text is in `detail.message`.
+			const res = await fetch('/api/admin/library/lyrics-reselect', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ mediaId, ...choice })
 			});
 			const body = await res.json().catch(() => ({}));
 			if (!res.ok) {
-				this.#fail(body.error ?? 'Could not re-time the lyrics');
+				this.#fail(body.detail?.message ?? 'Could not re-time the lyrics');
 				return false;
 			}
 			return true;
@@ -543,7 +544,7 @@ export class RoomLink {
 		action: 'edit' | 'undo' | 'auto',
 		body: { mediaId: string; rev: number; lines?: { text: string }[] }
 	): Promise<boolean> {
-		const path = action === 'edit' ? '/api/lyrics-edit' : `/api/lyrics-edit/${action}`;
+		const path = action === 'edit' ? '/api/admin/library/lyrics-edit' : `/api/admin/library/lyrics-edit/${action}`;
 		try {
 			const res = await fetch(path, {
 				method: 'POST',
@@ -552,7 +553,7 @@ export class RoomLink {
 			});
 			const reply = await res.json().catch(() => ({}));
 			if (!res.ok) {
-				this.#fail(reply.error ?? 'Could not change the lyrics');
+				this.#fail(reply.detail?.message ?? 'Could not change the lyrics');
 				return false;
 			}
 			return true;
@@ -566,14 +567,14 @@ export class RoomLink {
 	 *  when it did not land. */
 	async nudgeLyrics(mediaId: string, offsetMs: number): Promise<number | null> {
 		try {
-			const res = await fetch('/api/lyrics-edit/offset', {
+			const res = await fetch('/api/admin/library/lyrics-edit/offset', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ mediaId, offsetMs })
 			});
 			const reply = await res.json().catch(() => ({}));
 			if (!res.ok || typeof reply.offsetMs !== 'number') {
-				this.#fail(reply.error ?? 'Could not move the words');
+				this.#fail(reply.detail?.message ?? 'Could not move the words');
 				return null;
 			}
 			return reply.offsetMs;

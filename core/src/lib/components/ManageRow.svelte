@@ -60,14 +60,16 @@
 	async function post(path: string, body: Record<string, unknown>): Promise<Record<string, unknown> | null> {
 		busy = true;
 		try {
-			const res = await fetch(`/api/library/manage/${path}`, {
+			// shim: legacy-adapter. D-03 moved these to /api/admin/library/*; the error text is in `detail.message`.
+			const res = await fetch(`/api/admin/library/${path}`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ mediaId: media.id, ...body })
 			});
 			const out = (await res.json().catch(() => ({}))) as Record<string, unknown>;
 			if (!res.ok) {
-				toast.error(typeof out.error === 'string' ? out.error : "Couldn't change that song", { duration: 4000 });
+				const message = (out.detail as { message?: unknown } | undefined)?.message;
+				toast.error(typeof message === 'string' ? message : "Couldn't change that song", { duration: 4000 });
 				return null;
 			}
 			return out;

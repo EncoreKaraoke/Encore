@@ -3,7 +3,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { requireAdmin } from '$lib/server/host-gate';
+import { apiError, requireAdmin } from '$lib/server/host-gate';
 import { accountDeletes } from '$lib/server/people/admin';
 import { DELETE_UNDO_MS } from '$lib/contract';
 
@@ -12,7 +12,7 @@ export const DELETE: RequestHandler = async ({ cookies, params }) => {
 	if (refused) return refused;
 	const app = getApp();
 	const personId = params.personId ?? '';
-	if (!app.people.exists(personId)) return json({ error: 'unknown person' }, { status: 404 });
+	if (!app.people.exists(personId)) return apiError(404, 'not_found');
 	accountDeletes(app).schedule(personId);
 	return json({ pending: true, undoMs: DELETE_UNDO_MS });
 };

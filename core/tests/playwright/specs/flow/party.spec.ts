@@ -105,7 +105,7 @@ async function declareRoutableJoinOrigin(baseURL: string, origin: string): Promi
 	expect(host.ok, `could not unlock the host key: ${host.status} ${await host.text()}`).toBe(true);
 	const cookie = (host.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
 
-	const put = await fetch(`${baseURL}/api/settings`, {
+	const put = await fetch(`${baseURL}/api/admin/network`, {
 		method: 'PUT',
 		headers: { 'content-type': 'application/json', cookie },
 		body: JSON.stringify({ joinOrigin: origin })

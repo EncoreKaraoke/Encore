@@ -40,7 +40,7 @@ interface AuditBody {
 	[k: string]: unknown;
 }
 
-/** The server's verbatim refusal for a song with no vocals stem (src/routes/api/lyrics-reselect/+server.ts). */
+/** The server's verbatim refusal for a song with no vocals stem (src/routes/api/admin/library/lyrics-reselect/+server.ts). */
 const NOT_PROCESSED = 'that song is not processed yet — there is nothing to re-time';
 
 /** One indexed local song, with no processing of any kind. `awaitDemoTrack` first, because the library scan is a
@@ -132,7 +132,7 @@ test('an ACCEPTED pick is re-read, without collapsing the disclosure', async ({ 
 		if (audits > 1) cands.push(candidate('derived/lyrics/p18-manual-word.json'));
 		await route.fulfill({ json: { ...body, media: { ...body.media, lyricsCandidates: cands } } });
 	});
-	await phone.route('**/api/lyrics-reselect', (route) =>
+	await phone.route('**/api/admin/library/lyrics-reselect', (route) =>
 		route.fulfill({ json: { job: { id: 'p18' }, ref: 'derived/lyrics/p18-manual-word.json' } })
 	);
 

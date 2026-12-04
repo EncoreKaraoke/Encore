@@ -8,6 +8,16 @@
  * response.
  */
 import type { EffectiveSettings, GlobalSettings, RoomSettings } from '$lib/contract';
+import { GLOBAL_SETTINGS_GROUPS, type GlobalSettingsGroup } from '$lib/settings-groups';
+
+/** shim: legacy-adapter. D-03 split the global write into PUT /api/admin/{group}; every control sends fields of one
+ *  group, so the first field picks it. The Admin switch PRs (A-09, A-14, A-16) replace this. */
+function globalPath(body: Record<string, unknown>): string {
+	const field = Object.keys(body)[0] ?? '';
+	const groups = Object.keys(GLOBAL_SETTINGS_GROUPS) as GlobalSettingsGroup[];
+	const group = groups.find((g) => (GLOBAL_SETTINGS_GROUPS[g] as readonly string[]).includes(field)) ?? 'profile';
+	return `/api/admin/${group}`;
+}
 
 export interface SettingsWrites {
 	/** The live settings: the server's last word, plus any optimistic write and any drag frame. */
@@ -47,7 +57,7 @@ export function createSettingsWrites(read: () => EffectiveSettings): SettingsWri
 				: { ...settings, room: { ...settings.room, ...body } };
 		failed = false;
 		try {
-			const res = await fetch(scope === 'global' ? '/api/settings' : '/api/settings/room', {
+			const res = await fetch(scope === 'global' ? globalPath(body) : '/api/settings/room', {
 				method: 'PUT',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify(body)

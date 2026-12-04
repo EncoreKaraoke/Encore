@@ -42,7 +42,9 @@ async function stage(world: World, reducedMotion: 'reduce' | 'no-preference') {
 	await expect.poll(async () => (await audit(phone, track.id))?.lyricsRef ?? null, { timeout: 60_000 }).not.toBeNull();
 	const auto = (await audit(phone, track.id)).lyricsRef;
 	const rev = (await audit(phone, track.id)).lyricsEditRev ?? 0;
-	const pasted = await phone.request.post('/api/lyrics-edit', { data: { mediaId: track.id, rev, lines: LINES } });
+	const pasted = await phone.request.post('/api/admin/library/lyrics-edit', {
+		data: { mediaId: track.id, rev, lines: LINES }
+	});
 	expect(pasted.status(), await pasted.text()).toBe(200);
 	await expect.poll(async () => (await audit(phone, track.id)).lyricsRef, { timeout: 30_000 }).not.toBe(auto);
 	await phone.request.put('/api/settings/room', { data: { lyricsHighlight: 'word', lyricsLeadMs: 0 } });

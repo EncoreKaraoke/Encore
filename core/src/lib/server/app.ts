@@ -775,7 +775,7 @@ export function roomSyncOf(app: EncoreApp, emptied = false): Extract<ServerEvent
 	});
 }
 
-/** The hard delete behind /api/delete-media and the library's Undo window. */
+/** The hard delete behind /api/admin/library/delete-media and the library's Undo window. */
 /** For a server-side change that drives applyQueueOp directly, not handleQueueCommand, so a no-op idempotency
  *  ledger is correct. */
 function serverHub(app: EncoreApp, actorSingerId?: string): HubDeps {

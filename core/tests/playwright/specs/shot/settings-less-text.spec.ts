@@ -71,7 +71,7 @@ test('Settings › Ready and › Server with less text', async ({ world }, testI
 	const after = !process.env.BEFORE;
 	const host = await world.openPhone('Host');
 	await world.becomeHost(host);
-	const put = await host.request.put('/api/settings', {
+	const put = await host.request.put('/api/admin/profile', {
 		data: {
 			defaultEngine: 'roformer',
 			defaultModel: 'bs-roformer-1297',

@@ -63,7 +63,7 @@ test.describe('while the browse index sync yields', () => {
 		while (!synced.test(world.core.log()) && Date.now() < deadline) {
 			const id = `01MADE${String((sent * 37) % 3000).padStart(8, '0')}`;
 			const title = `Renamed ${id} #${sent++}`;
-			const res = await phone.request.post('/api/library/manage/rename', {
+			const res = await phone.request.post('/api/admin/library/rename', {
 				data: { mediaId: id, title, artist: 'Host' }
 			});
 			expect(res.ok(), `rename ${id}`).toBe(true);

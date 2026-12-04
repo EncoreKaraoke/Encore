@@ -46,7 +46,9 @@ test('lyrics fix: the host song page and the TV', async ({ world }, testInfo) =>
 		const rev = async () => (await (await ana.request.get(`/api/audit/${id}`)).json()).media?.lyricsEditRev ?? 0;
 		const text = (i: number) => (i % 4 === 2 ? 'no escape from reality' : `line ${i}`);
 		const lines = Array.from({ length: 40 }, (_, i) => ({ text: text(i) }));
-		const saved = await ana.request.post('/api/lyrics-edit', { data: { mediaId: id, rev: await rev(), lines } });
+		const saved = await ana.request.post('/api/admin/library/lyrics-edit', {
+			data: { mediaId: id, rev: await rev(), lines }
+		});
 		expect(saved.ok()).toBe(true);
 		await expect
 			.poll(async () => (await (await ana.request.get(`/api/audit/${id}`)).json()).media?.lyricsRef ?? '')

@@ -186,8 +186,8 @@ test('the machine scope and the quality ceiling refuse a guest; the party scope 
 		['anonymous', null],
 		['a joined guest', guest]
 	] as const) {
-		const global = await api(world.baseURL, 'PUT', '/api/settings', { cookie, body: { syncMode: 'lines' } });
-		expect(global.status, `${who} PUT /api/settings must be refused — routes/api/settings/+server.ts`).toBe(403);
+		const global = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, body: { syncMode: 'lines' } });
+		expect(global.status, `${who} PUT /api/admin/profile must be refused (D-03 401)`).toBe(401);
 		const ceiling = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie, body: { maxQualityRank: 1 } });
 		expect(ceiling.status, `${who} may not set the quality ceiling — routes/api/settings/room/+server.ts`).toBe(403);
 	}
@@ -252,14 +252,14 @@ test('every settings control round-trips, and a follow-up GET proves SQLite rath
 	const cookie = await hostCookie(world.baseURL);
 
 	const joinOrigin = 'http://phones.example:8080';
-	const patch1 = await api(world.baseURL, 'PUT', '/api/settings', { cookie, body: { joinOrigin } });
+	const patch1 = await api(world.baseURL, 'PUT', '/api/admin/network', { cookie, body: { joinOrigin } });
 	expect(
 		patch1.body?.global?.joinOrigin,
-		'#join-origin must persist via PUT /api/settings — contract/core/settings.ts:normalizeJoinOrigin'
+		'#join-origin must persist via PUT /api/admin/network — contract/core/settings.ts:normalizeJoinOrigin'
 	).toBe(joinOrigin);
 
-	const patch2 = await api(world.baseURL, 'PUT', '/api/settings', { cookie, body: { syncMode: 'lines' } });
-	expect(patch2.body?.global?.syncMode, '#sync-mode must persist via PUT /api/settings').toBe('lines');
+	const patch2 = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, body: { syncMode: 'lines' } });
+	expect(patch2.body?.global?.syncMode, '#sync-mode must persist via PUT /api/admin/profile').toBe('lines');
 
 	const written = await api(world.baseURL, 'PUT', '/api/settings/room', { cookie, body: ROOM_WRITE });
 	const room = (written.body?.room ?? {}) as Partial<RoomSettings>;
@@ -324,7 +324,9 @@ test('garbage in a settings write degrades to the current value, per field', asy
 	];
 
 	for (const c of cases) {
-		const path = c.scope === 'global' ? '/api/settings' : '/api/settings/room';
+		// D-03: a global field is written through its own group's route.
+		const group = c.field === 'joinOrigin' ? 'network' : 'profile';
+		const path = c.scope === 'global' ? `/api/admin/${group}` : '/api/settings/room';
 		const r = await api(world.baseURL, 'PUT', path, { cookie, body: c.body });
 		const bucket = (c.scope === 'global' ? r.body?.global : r.body?.room) as Record<string, unknown> | undefined;
 		expect(
@@ -338,15 +340,14 @@ test('garbage in a settings write degrades to the current value, per field', asy
 test('a malformed or exotic JSON body is refused without a 500', async ({ world }) => {
 	const cookie = await hostCookie(world.baseURL);
 
-	const malformed = await api(world.baseURL, 'PUT', '/api/settings', { cookie, raw: 'not-json' });
-	expect(malformed.status, 'a malformed JSON body must 400 rather than 500 — routes/api/settings/+server.ts').toBe(400);
+	const malformed = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, raw: 'not-json' });
+	expect(malformed.status, 'a malformed JSON body must 400 rather than 500 — lib/server/admin-settings.ts').toBe(400);
 	// The handler reads request.json(), so null, an array and a top-level string all parse. Watch for a crash.
-	const nullBody = await api(world.baseURL, 'PUT', '/api/settings', { cookie, body: null });
-	expect(
-		nullBody.status,
-		'a top-level JSON `null` body must be handled — settings-repository.ts:setGlobal(null|undefined)'
-	).toBeLessThan(500);
-	const arrayBody = await api(world.baseURL, 'PUT', '/api/settings', { cookie, body: [1, 2, 3] });
+	const nullBody = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, body: null });
+	expect(nullBody.status, 'a top-level JSON `null` body must be handled — lib/server/admin-settings.ts').toBeLessThan(
+		500
+	);
+	const arrayBody = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, body: [1, 2, 3] });
 	expect(arrayBody.status, 'a top-level JSON array body must be handled').toBeLessThan(500);
 });
 
@@ -368,7 +369,7 @@ function extractJoinUrl(html: string): string | null {
 test('a runtime joinOrigin write moves the address /tv serves, with no restart', async ({ world }) => {
 	const cookie = await hostCookie(world.baseURL);
 	const target = 'http://runtime-fix.example:1234';
-	await api(world.baseURL, 'PUT', '/api/settings', { cookie, body: { joinOrigin: target } });
+	await api(world.baseURL, 'PUT', '/api/admin/network', { cookie, body: { joinOrigin: target } });
 
 	const html = await (await fetch(`${world.baseURL}/tv`)).text();
 	const joinUrl = extractJoinUrl(html);
@@ -411,7 +412,7 @@ test('a global-scope write also fans out via settings:changed', async ({ world }
 	const bob = await openPhoneWs(world.baseURL, bobCookie);
 	try {
 		const host = await hostCookie(world.baseURL);
-		await api(world.baseURL, 'PUT', '/api/settings', { cookie: host, body: { asrModel: 'small' } });
+		await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie: host, body: { asrModel: 'small' } });
 
 		const aliceFrame = await awaitFrame(alice, 'settings:changed', 'alice (the writer)');
 		const bobFrame = await awaitFrame(bob, 'settings:changed', 'bob (the other phone)');
@@ -464,7 +465,10 @@ test('the lyrics-engine settings reach job:assign live, and a change between pro
 	const observer = await startObservingWorker(world);
 	try {
 		const host = await hostCookie(world.baseURL);
-		await api(world.baseURL, 'PUT', '/api/settings', { cookie: host, body: { asrModel: 'medium', syncMode: 'lines' } });
+		await api(world.baseURL, 'PUT', '/api/admin/profile', {
+			cookie: host,
+			body: { asrModel: 'medium', syncMode: 'lines' }
+		});
 		const startA = await api(world.baseURL, 'POST', '/api/process', { cookie, body: { mediaId: songA.id } });
 		expect(startA.status, `/api/process refused "${songA.title}": ${startA.text}`).toBe(200);
 
@@ -476,7 +480,10 @@ test('the lyrics-engine settings reach job:assign live, and a change between pro
 		).toEqual({ asrModel: 'medium', syncMode: 'lines' });
 
 		// A SECOND process with CHANGED settings proves the read is LIVE rather than captured at boot.
-		await api(world.baseURL, 'PUT', '/api/settings', { cookie: host, body: { asrModel: 'tiny', syncMode: 'forced' } });
+		await api(world.baseURL, 'PUT', '/api/admin/profile', {
+			cookie: host,
+			body: { asrModel: 'tiny', syncMode: 'forced' }
+		});
 		const startB = await api(world.baseURL, 'POST', '/api/process', { cookie, body: { mediaId: songB.id } });
 		expect(startB.status, `/api/process refused "${songB.title}": ${startB.text}`).toBe(200);
 
@@ -498,21 +505,24 @@ test('a joined guest holds no operator authority over either settings scope', as
 	const guest = await joinAs(world.baseURL, 'CarolProbe');
 
 	// p9's finding was "ANY joined singer can PUT global settings — sets the fleet's Whisper checkpoint". Closed.
-	const model = await api(world.baseURL, 'PUT', '/api/settings', { cookie: guest, body: { asrModel: 'large-v3' } });
-	expect(model.status, 'a guest cookie cannot set the ASR checkpoint — server/capabilities.ts:can()').toBe(403);
+	const model = await api(world.baseURL, 'PUT', '/api/admin/profile', {
+		cookie: guest,
+		body: { asrModel: 'large-v3' }
+	});
+	expect(model.status, 'a guest cookie cannot set the ASR checkpoint — D-03 requireAdmin').toBe(401);
 
 	// And "ANY joined singer can retarget the join QR to an attacker origin". Closed: the QR keeps its address.
-	const origin = await api(world.baseURL, 'PUT', '/api/settings', {
+	const origin = await api(world.baseURL, 'PUT', '/api/admin/network', {
 		cookie: guest,
 		body: { joinOrigin: 'http://evil.example:80' }
 	});
-	expect(origin.status, 'a guest cookie cannot retarget the join QR').toBe(403);
+	expect(origin.status, 'a guest cookie cannot retarget the join QR').toBe(401);
 	expect((await getSettings(world.baseURL)).global.joinOrigin).toBe('');
 });
 
 test('a page on another site can neither write with the host cookie nor open a socket', async ({ world }) => {
 	const host = await hostCookie(world.baseURL);
-	const csrf = await api(world.baseURL, 'PUT', '/api/settings', {
+	const csrf = await api(world.baseURL, 'PUT', '/api/admin/network', {
 		cookie: host,
 		origin: 'http://evil.example',
 		body: { joinOrigin: 'http://evil.example' }
@@ -639,12 +649,12 @@ const METRICS_SPELLINGS = [
 const CSV_SPELLINGS = ['/api/metrics?format=csv', '/api/%6Detrics?format=csv', '/api/metrics/?format=csv'];
 const PAGE_SPELLINGS = ['/metrics/m1', '/%6Detrics/m1', '/%61dmin', '/admin/', '/x/../admin', '/metrics/%2E%2E/admin'];
 const SIZES_SPELLINGS = [
-	'/api/library/sizes',
-	'/api/library/%73izes',
-	'/%61pi/library/sizes',
-	'/API/library/sizes',
-	'/api/library/sizes/',
-	'/api/x/../library/sizes'
+	'/api/admin/library/sizes',
+	'/api/admin/library/%73izes',
+	'/%61pi/admin/library/sizes',
+	'/API/admin/library/sizes',
+	'/api/admin/library/sizes/',
+	'/api/x/../admin/library/sizes'
 ];
 
 test('no spelling of a gated path reaches it without the host key', async ({ world }) => {
@@ -677,7 +687,7 @@ test('no spelling of a gated path reaches it without the host key', async ({ wor
 	// The host still gets the real thing, so the refusals above are the gate and not a broken route.
 	expect((await rawRequest(world.baseURL, 'GET', '/api/%6Detrics', { cookie: host })).text).toContain('"host":true');
 	expect((await rawRequest(world.baseURL, 'GET', '/api/metrics?format=csv', { cookie: host })).status).toBe(200);
-	expect((await rawRequest(world.baseURL, 'GET', '/api/library/%73izes', { cookie: host })).text).toContain(
+	expect((await rawRequest(world.baseURL, 'GET', '/api/admin/library/%73izes', { cookie: host })).text).toContain(
 		'totalBytes'
 	);
 });
@@ -690,22 +700,22 @@ test('no spelling of a mutating path lets another site, or a no-cors post, act w
 	const ours = world.baseURL;
 	const routes: [string, string, string][] = [
 		['POST', '/api/leave', '{}'],
-		['POST', '/api/delete-media', '{"mediaId":"nope"}'],
-		['POST', '/api/lyrics-reselect', '{"mediaId":"nope","text":"x"}'],
-		['POST', '/api/lyrics-edit', '{"mediaId":"nope","rev":0,"lines":[{"text":"x"}]}'],
-		['POST', '/api/lyrics-edit/undo', '{"mediaId":"nope","rev":0}'],
-		['POST', '/api/lyrics-edit/auto', '{"mediaId":"nope","rev":0}'],
-		['POST', '/api/library/manage/rename', '{"mediaId":"nope","title":"x","artist":""}'],
-		['POST', '/api/library/manage/keep', '{"mediaId":"nope","keep":true}'],
-		['POST', '/api/library/manage/delete', '{"mediaId":"nope"}'],
-		['POST', '/api/library/manage/undo', '{"mediaId":"nope"}'],
-		['POST', '/api/library/manage/bulk', '{"action":"delete","mediaIds":["nope"]}'],
-		['POST', '/api/library/manage/remake', '{"mediaId":"nope"}'],
-		['POST', '/api/library/manage/rescan', '{}'],
-		['POST', '/api/library/manage/merge', '{"keepId":"nope","dropId":"nope2"}'],
-		['POST', '/api/library/manage/different', '{"mediaIds":["nope","nope2"]}'],
+		['POST', '/api/admin/library/delete-media', '{"mediaId":"nope"}'],
+		['POST', '/api/admin/library/lyrics-reselect', '{"mediaId":"nope","text":"x"}'],
+		['POST', '/api/admin/library/lyrics-edit', '{"mediaId":"nope","rev":0,"lines":[{"text":"x"}]}'],
+		['POST', '/api/admin/library/lyrics-edit/undo', '{"mediaId":"nope","rev":0}'],
+		['POST', '/api/admin/library/lyrics-edit/auto', '{"mediaId":"nope","rev":0}'],
+		['POST', '/api/admin/library/rename', '{"mediaId":"nope","title":"x","artist":""}'],
+		['POST', '/api/admin/library/keep', '{"mediaId":"nope","keep":true}'],
+		['POST', '/api/admin/library/delete', '{"mediaId":"nope"}'],
+		['POST', '/api/admin/library/undo', '{"mediaId":"nope"}'],
+		['POST', '/api/admin/library/bulk', '{"action":"delete","mediaIds":["nope"]}'],
+		['POST', '/api/admin/library/remake', '{"mediaId":"nope"}'],
+		['POST', '/api/admin/library/rescan', '{}'],
+		['POST', '/api/admin/library/merge', '{"keepId":"nope","dropId":"nope2"}'],
+		['POST', '/api/admin/library/different', '{"mediaIds":["nope","nope2"]}'],
 		['POST', '/api/join', '{"displayName":"Evil","color":"#ff0000"}'],
-		['PUT', '/api/settings', '{"joinOrigin":"http://evil.example"}'],
+		['PUT', '/api/admin/network', '{"joinOrigin":"http://evil.example"}'],
 		['PUT', '/api/settings/room', '{"queueOrder":"fcfs"}'],
 		['DELETE', '/api/admin/sessions', ''],
 		['PATCH', '/api/me', '{"displayName":"Evil"}']
@@ -742,24 +752,27 @@ test('no spelling of a mutating path lets another site, or a no-cors post, act w
 
 /** Every write that changes the machine or a library song for every room. A guest runs the party, not these. */
 const HOST_ONLY_WRITES: [string, string, (mediaId: string) => string][] = [
-	['PUT', '/api/settings', () => '{"joinOrigin":"http://evil.example"}'],
+	['PUT', '/api/admin/network', () => '{"joinOrigin":"http://evil.example"}'],
 	// The room's one Server setting; its Party settings are any joined singer's.
 	['PUT', '/api/settings/room', () => '{"maxQualityRank":1}'],
-	['POST', '/api/delete-media', (id) => JSON.stringify({ mediaId: id })],
-	['POST', '/api/lyrics-reselect', (id) => JSON.stringify({ mediaId: id, text: 'not the words' })],
-	['POST', '/api/lyrics-edit', (id) => JSON.stringify({ mediaId: id, rev: 0, lines: [{ text: 'not the words' }] })],
-	['POST', '/api/lyrics-edit/undo', (id) => JSON.stringify({ mediaId: id, rev: 0 })],
-	['POST', '/api/lyrics-edit/auto', (id) => JSON.stringify({ mediaId: id, rev: 0 })],
-	['POST', '/api/library/manage/rename', (id) => JSON.stringify({ mediaId: id, title: 'Hijacked', artist: '' })],
-	['POST', '/api/library/manage/keep', (id) => JSON.stringify({ mediaId: id, keep: true })],
-	['POST', '/api/library/manage/delete', (id) => JSON.stringify({ mediaId: id })],
-	['POST', '/api/library/manage/undo', (id) => JSON.stringify({ mediaId: id })],
-	['POST', '/api/library/manage/remake', (id) => JSON.stringify({ mediaId: id })],
-	['POST', '/api/library/manage/merge', (id) => JSON.stringify({ keepId: id, dropId: id })],
-	['POST', '/api/library/manage/different', (id) => JSON.stringify({ mediaIds: [id, 'other'] })],
-	['POST', '/api/host/people/reset', () => '{"personId":"anyone"}'],
-	['POST', '/api/library/manage/bulk', (id) => JSON.stringify({ action: 'delete', mediaIds: [id] })],
-	['POST', '/api/library/manage/bulk', (id) => JSON.stringify({ action: 'keep', mediaIds: [id] })]
+	['POST', '/api/admin/library/delete-media', (id) => JSON.stringify({ mediaId: id })],
+	['POST', '/api/admin/library/lyrics-reselect', (id) => JSON.stringify({ mediaId: id, text: 'not the words' })],
+	[
+		'POST',
+		'/api/admin/library/lyrics-edit',
+		(id) => JSON.stringify({ mediaId: id, rev: 0, lines: [{ text: 'not the words' }] })
+	],
+	['POST', '/api/admin/library/lyrics-edit/undo', (id) => JSON.stringify({ mediaId: id, rev: 0 })],
+	['POST', '/api/admin/library/lyrics-edit/auto', (id) => JSON.stringify({ mediaId: id, rev: 0 })],
+	['POST', '/api/admin/library/rename', (id) => JSON.stringify({ mediaId: id, title: 'Hijacked', artist: '' })],
+	['POST', '/api/admin/library/keep', (id) => JSON.stringify({ mediaId: id, keep: true })],
+	['POST', '/api/admin/library/delete', (id) => JSON.stringify({ mediaId: id })],
+	['POST', '/api/admin/library/undo', (id) => JSON.stringify({ mediaId: id })],
+	['POST', '/api/admin/library/remake', (id) => JSON.stringify({ mediaId: id })],
+	['POST', '/api/admin/library/merge', (id) => JSON.stringify({ keepId: id, dropId: id })],
+	['POST', '/api/admin/library/different', (id) => JSON.stringify({ mediaIds: [id, 'other'] })],
+	['POST', '/api/admin/library/bulk', (id) => JSON.stringify({ action: 'delete', mediaIds: [id] })],
+	['POST', '/api/admin/library/bulk', (id) => JSON.stringify({ action: 'keep', mediaIds: [id] })]
 ];
 
 // D-03: `/api/admin/*` answers 401 (not 403) without an admin session, and the router's decoding is what matches.
@@ -770,7 +783,9 @@ test('every /api/admin/* write refuses a guest and a cookieless caller with 401,
 	for (const [method, path, body] of [
 		['DELETE', '/api/admin/sessions', undefined],
 		['DELETE', '/api/admin/session', undefined],
-		['POST', '/api/admin/accounts/merge', '{"from":"a","into":"b"}']
+		['POST', '/api/admin/accounts/a/merge', '{"into":"b"}'],
+		['POST', '/api/admin/accounts/anyone/sign-out-phones', '{}'],
+		['POST', '/api/admin/accounts/anyone/reset-code', '{}']
 	] as const) {
 		for (const p of [path, path.replace('/api/', '/%61pi/'), `/x/..${path}`]) {
 			for (const [who, cookie] of [
@@ -786,6 +801,32 @@ test('every /api/admin/* write refuses a guest and a cookieless caller with 401,
 	}
 });
 
+// D-03: the old admin paths are gone, with no redirect or alias, even for the admin.
+test('every old admin path answers 404', async ({ world }) => {
+	const host = await hostCookie(world.baseURL);
+	const headers = { cookie: host, origin: world.baseURL, 'content-type': 'application/json' };
+	for (const [method, path] of [
+		['POST', '/api/host'],
+		['POST', '/api/host/people/reset'],
+		['POST', '/api/host/people/reset-code'],
+		['POST', '/api/admin/accounts/merge'],
+		['PUT', '/api/account/admin'],
+		['POST', '/api/delete-media'],
+		['POST', '/api/lyrics-reselect'],
+		['POST', '/api/lyrics-edit'],
+		['POST', '/api/library/manage/rename'],
+		['GET', '/api/library/sizes'],
+		['GET', '/api/library/same-song']
+	] as const) {
+		const r = await rawRequest(world.baseURL, method, path, headers, method === 'GET' ? undefined : '{}');
+		// `/api/admin/accounts/merge` now matches `[personId]` with no POST there, and SvelteKit answers 405.
+		expect([404, 405], `${method} ${path} — ${r.text.slice(0, 80)}`).toContain(r.status);
+	}
+	// GET /api/settings stays for every phone; its write moved to /api/admin/{network,rules,profile}.
+	const put = await rawRequest(world.baseURL, 'PUT', '/api/settings', headers, '{"joinOrigin":"http://x"}');
+	expect(put.status).toBe(405);
+});
+
 test('every host-only write refuses a guest and a cookieless caller, in every spelling', async ({ world }) => {
 	const guest = await joinAs(world.baseURL, 'HostOnlyProbe');
 	const song = await world.awaitDemoTrack('caroline');
@@ -798,7 +839,9 @@ test('every host-only write refuses a guest and a cookieless caller, in every sp
 				const headers: Record<string, string> = { origin: world.baseURL, 'content-type': 'application/json' };
 				if (cookie) headers.cookie = cookie;
 				const r = await rawRequest(world.baseURL, method, p, headers, body(song.id) || undefined);
-				expect(r.status, `${who} ${method} ${p} — ${r.text.slice(0, 80)}`).toBe(403);
+				// D-03: an /api/admin/* route is a 401 without an admin session; the room's ceiling stays a 403.
+				const refusal = path.startsWith('/api/admin/') ? 401 : 403;
+				expect(r.status, `${who} ${method} ${p} — ${r.text.slice(0, 80)}`).toBe(refusal);
 			}
 		}
 	}

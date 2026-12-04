@@ -9,27 +9,27 @@ import { PresenceTracker } from '$lib/server/realtime/presence';
 import { handle } from '$routes/../hooks.server';
 import { POST as hostPost } from '$routes/api/admin/session/+server';
 import { DELETE as hostDelete } from '$routes/api/admin/sessions/+server';
-import { PUT as putGlobal } from '$routes/api/settings/+server';
+import { PUT as putGlobal } from '$routes/api/admin/network/+server';
 import { PUT as putRoom } from '$routes/api/settings/room/+server';
-import { POST as deleteMedia } from '$routes/api/delete-media/+server';
+import { POST as deleteMedia } from '$routes/api/admin/library/delete-media/+server';
 import { POST as leave } from '$routes/api/leave/+server';
 import { GET as getAudit } from '$routes/api/audit/[mediaId]/+server';
 import { GET as getMetrics } from '$routes/api/metrics/+server';
-import { POST as reselect } from '$routes/api/lyrics-reselect/+server';
-import { POST as lyricsEdit } from '$routes/api/lyrics-edit/+server';
-import { POST as lyricsUndo } from '$routes/api/lyrics-edit/undo/+server';
-import { POST as lyricsAuto } from '$routes/api/lyrics-edit/auto/+server';
-import { POST as lyricsOffset } from '$routes/api/lyrics-edit/offset/+server';
-import { POST as rename } from '$routes/api/library/manage/rename/+server';
-import { POST as keep } from '$routes/api/library/manage/keep/+server';
-import { POST as libraryDelete } from '$routes/api/library/manage/delete/+server';
-import { POST as undoDelete } from '$routes/api/library/manage/undo/+server';
-import { POST as bulk } from '$routes/api/library/manage/bulk/+server';
-import { GET as getSizes } from '$routes/api/library/sizes/+server';
-import { GET as getSameSong } from '$routes/api/library/same-song/+server';
-import { POST as merge } from '$routes/api/library/manage/merge/+server';
-import { POST as different } from '$routes/api/library/manage/different/+server';
-import { POST as rescan } from '$routes/api/library/manage/rescan/+server';
+import { POST as reselect } from '$routes/api/admin/library/lyrics-reselect/+server';
+import { POST as lyricsEdit } from '$routes/api/admin/library/lyrics-edit/+server';
+import { POST as lyricsUndo } from '$routes/api/admin/library/lyrics-edit/undo/+server';
+import { POST as lyricsAuto } from '$routes/api/admin/library/lyrics-edit/auto/+server';
+import { POST as lyricsOffset } from '$routes/api/admin/library/lyrics-edit/offset/+server';
+import { POST as rename } from '$routes/api/admin/library/rename/+server';
+import { POST as keep } from '$routes/api/admin/library/keep/+server';
+import { POST as libraryDelete } from '$routes/api/admin/library/delete/+server';
+import { POST as undoDelete } from '$routes/api/admin/library/undo/+server';
+import { POST as bulk } from '$routes/api/admin/library/bulk/+server';
+import { GET as getSizes } from '$routes/api/admin/library/sizes/+server';
+import { GET as getSameSong } from '$routes/api/admin/library/same-song/+server';
+import { POST as merge } from '$routes/api/admin/library/merge/+server';
+import { POST as different } from '$routes/api/admin/library/different/+server';
+import { POST as rescan } from '$routes/api/admin/library/rescan/+server';
 import { POST as showNight } from '$routes/api/host/tonight/+server';
 import { GET as getReady } from '$routes/api/host/ready/+server';
 import { POST as recheckReady } from '$routes/api/host/ready/recheck/+server';
@@ -126,35 +126,40 @@ test('a joined guest, the TV and a cookieless caller are refused on every host-o
 		cookieless: jar()
 	};
 	for (const [who, cookies] of Object.entries(callers)) {
+		// The room's one Server setting, the quality ceiling, is still a room route's 403.
+		expect((await putRoom(event('/api/settings/room', 'PUT', cookies, { maxQualityRank: 1 }))).status, who).toBe(403);
+		// Every /api/admin/* route (D-03): 401 without an admin session.
 		const results = [
-			await putGlobal(event('/api/settings', 'PUT', cookies, { joinOrigin: 'http://evil.example' })),
-			// The room's one Server setting: the quality ceiling.
-			await putRoom(event('/api/settings/room', 'PUT', cookies, { maxQualityRank: 1 })),
-			await deleteMedia(event('/api/delete-media', 'POST', cookies, { mediaId: 'm1' })),
-			await reselect(event('/api/lyrics-reselect', 'POST', cookies, { mediaId: 'm1', text: 'x' })),
-			await lyricsEdit(event('/api/lyrics-edit', 'POST', cookies, { mediaId: 'm1', rev: 0, lines: [{ text: 'x' }] })),
-			await lyricsUndo(event('/api/lyrics-edit/undo', 'POST', cookies, { mediaId: 'm1', rev: 0 })),
-			await lyricsAuto(event('/api/lyrics-edit/auto', 'POST', cookies, { mediaId: 'm1', rev: 0 })),
-			await lyricsOffset(event('/api/lyrics-edit/offset', 'POST', cookies, { mediaId: 'm1', offsetMs: 50 })),
-			await rename(event('/api/library/manage/rename', 'POST', cookies, { mediaId: 'm1', title: 'x', artist: '' })),
-			await keep(event('/api/library/manage/keep', 'POST', cookies, { mediaId: 'm1', keep: true })),
-			await libraryDelete(event('/api/library/manage/delete', 'POST', cookies, { mediaId: 'm1' })),
-			await undoDelete(event('/api/library/manage/undo', 'POST', cookies, { mediaId: 'm1' })),
+			await putGlobal(event('/api/admin/network', 'PUT', cookies, { joinOrigin: 'http://evil.example' })),
+			await deleteMedia(event('/api/admin/library/delete-media', 'POST', cookies, { mediaId: 'm1' })),
+			await reselect(event('/api/admin/library/lyrics-reselect', 'POST', cookies, { mediaId: 'm1', text: 'x' })),
+			await lyricsEdit(
+				event('/api/admin/library/lyrics-edit', 'POST', cookies, { mediaId: 'm1', rev: 0, lines: [{ text: 'x' }] })
+			),
+			await lyricsUndo(event('/api/admin/library/lyrics-edit/undo', 'POST', cookies, { mediaId: 'm1', rev: 0 })),
+			await lyricsAuto(event('/api/admin/library/lyrics-edit/auto', 'POST', cookies, { mediaId: 'm1', rev: 0 })),
+			await lyricsOffset(
+				event('/api/admin/library/lyrics-edit/offset', 'POST', cookies, { mediaId: 'm1', offsetMs: 50 })
+			),
+			await rename(event('/api/admin/library/rename', 'POST', cookies, { mediaId: 'm1', title: 'x', artist: '' })),
+			await keep(event('/api/admin/library/keep', 'POST', cookies, { mediaId: 'm1', keep: true })),
+			await libraryDelete(event('/api/admin/library/delete', 'POST', cookies, { mediaId: 'm1' })),
+			await undoDelete(event('/api/admin/library/undo', 'POST', cookies, { mediaId: 'm1' })),
 			...(await Promise.all(
 				(['keep', 'unkeep', 'delete', 'undo', 'bogus'] as const).map((action) =>
-					bulk(event('/api/library/manage/bulk', 'POST', cookies, { action, mediaIds: ['m1'] }))
+					bulk(event('/api/admin/library/bulk', 'POST', cookies, { action, mediaIds: ['m1'] }))
 				)
 			)),
-			await getSizes(event('/api/library/sizes', 'GET', cookies)),
-			await getSameSong(event('/api/library/same-song', 'GET', cookies)),
-			await merge(event('/api/library/manage/merge', 'POST', cookies, { keepId: 'm1', dropId: 'm2' })),
-			await different(event('/api/library/manage/different', 'POST', cookies, { mediaIds: ['m1', 'm2'] })),
-			await rescan(event('/api/library/manage/rescan', 'POST', cookies, {}))
+			await getSizes(event('/api/admin/library/sizes', 'GET', cookies)),
+			await getSameSong(event('/api/admin/library/same-song', 'GET', cookies)),
+			await merge(event('/api/admin/library/merge', 'POST', cookies, { keepId: 'm1', dropId: 'm2' })),
+			await different(event('/api/admin/library/different', 'POST', cookies, { mediaIds: ['m1', 'm2'] })),
+			await rescan(event('/api/admin/library/rescan', 'POST', cookies, {}))
 		];
 		expect(
 			results.map((r) => r.status),
 			who
-		).toEqual(results.map(() => 403));
+		).toEqual(results.map(() => 401));
 	}
 	expect(app.settings.getGlobal().joinOrigin).toBe('');
 	expect(app.settings.getRoom('room-1').maxQualityRank).toBeNull();
@@ -182,9 +187,9 @@ test('a guest presenting the guest session as the host cookie is not the host', 
 	const app = installApp();
 	const guest = app.singers.create('Ana', '#ff0000', 0, 'room-1');
 	const res = await putGlobal(
-		event('/api/settings', 'PUT', jar({ [ADMIN_COOKIE]: guest.sessionToken }), { joinOrigin: 'http://x' })
+		event('/api/admin/network', 'PUT', jar({ [ADMIN_COOKIE]: guest.sessionToken }), { joinOrigin: 'http://x' })
 	);
-	expect(res.status).toBe(403);
+	expect(res.status).toBe(401);
 });
 
 test('the wrong key is refused and sets nothing; the right one sets a strict HttpOnly host cookie that then writes', async () => {
@@ -199,7 +204,7 @@ test('the wrong key is refused and sets nothing; the right one sets a strict Htt
 	expect(host.set[0]!.value).not.toBe(KEY);
 	expect(host.set[0]!.opts).toMatchObject({ httpOnly: true, sameSite: 'strict', path: '/' });
 
-	const res = await putGlobal(event('/api/settings', 'PUT', host, { joinOrigin: 'http://192.168.1.20:3000' }));
+	const res = await putGlobal(event('/api/admin/network', 'PUT', host, { joinOrigin: 'http://192.168.1.20:3000' }));
 	expect(res.status).toBe(200);
 });
 
@@ -247,22 +252,26 @@ test('a stale rev is refused on every lyrics write, bad lines are a 400, and unk
 		stemStatus: 'ready'
 	});
 	const host = await unlock();
-	const auto = (rev: number) => lyricsAuto(event('/api/lyrics-edit/auto', 'POST', host, { mediaId: 'm1', rev }));
+	const auto = (rev: number) =>
+		lyricsAuto(event('/api/admin/library/lyrics-edit/auto', 'POST', host, { mediaId: 'm1', rev }));
 	const ok = await auto(0);
 	expect(ok.status).toBe(200);
 	expect(await ok.json()).toEqual({ rev: 1 });
 	expect(app.mediaById.get('m1')).toMatchObject({ lyricsEditRev: 1 });
 	// A second host still on rev 0 cannot silently overwrite the first, on any of the four writes.
 	expect((await auto(0)).status).toBe(409);
-	const edit = (body: object) => lyricsEdit(event('/api/lyrics-edit', 'POST', host, body));
+	const edit = (body: object) => lyricsEdit(event('/api/admin/library/lyrics-edit', 'POST', host, body));
 	expect((await edit({ mediaId: 'm1', rev: 0, lines: [{ text: 'x' }] })).status).toBe(409);
 	expect(
-		(await reselect(event('/api/lyrics-reselect', 'POST', host, { mediaId: 'm1', text: 'x', rev: 0 }))).status
+		(await reselect(event('/api/admin/library/lyrics-reselect', 'POST', host, { mediaId: 'm1', text: 'x', rev: 0 })))
+			.status
 	).toBe(409);
 	expect((await edit({ mediaId: 'm1', rev: 1, lines: 'not a list' })).status).toBe(400);
 	expect((await edit({ mediaId: 'nope', rev: 0, lines: [{ text: 'x' }] })).status).toBe(404);
 	// Nothing kept yet, so Undo has nothing to put back.
-	expect((await lyricsUndo(event('/api/lyrics-edit/undo', 'POST', host, { mediaId: 'm1', rev: 1 }))).status).toBe(409);
+	expect(
+		(await lyricsUndo(event('/api/admin/library/lyrics-edit/undo', 'POST', host, { mediaId: 'm1', rev: 1 }))).status
+	).toBe(409);
 });
 
 test('the nudge is stored on the step grid and in range, in the index, and leaves the words alone', async () => {
@@ -281,9 +290,15 @@ test('the nudge is stored on the step grid and in range, in the index, and leave
 	// A song with no timed words has nothing for a nudge to move.
 	app.mediaById.set('m2', { ...song, id: 'm2' });
 	const host = await unlock();
-	const nudge = (body: object) => lyricsOffset(event('/api/lyrics-edit/offset', 'POST', host, body));
+	const nudge = (body: object) => lyricsOffset(event('/api/admin/library/lyrics-edit/offset', 'POST', host, body));
 	const bare = await nudge({ mediaId: 'm2', offsetMs: 50 });
-	expect([bare.status, (await bare.json()).reason]).toEqual([409, 'no-lyrics']);
+	expect(await bare.json()).toEqual({
+		ok: false,
+		code: 'stale',
+		retryable: false,
+		detail: { reason: 'no-lyrics', message: 'that song has no timed lyrics to move yet' }
+	});
+	expect(bare.status).toBe(409);
 	expect(app.mediaById.get('m2')).not.toHaveProperty('lyricsOffsetMs');
 
 	const res = await nudge({ mediaId: 'm1', offsetMs: -230 });
@@ -300,27 +315,33 @@ test('the lyrics-fix routes take JSON only, even without the hook', async () => 
 	installApp();
 	const host = await unlock();
 	for (const [route, path] of [
-		[lyricsEdit, '/api/lyrics-edit'],
-		[lyricsUndo, '/api/lyrics-edit/undo'],
-		[lyricsAuto, '/api/lyrics-edit/auto'],
-		[lyricsOffset, '/api/lyrics-edit/offset']
+		[lyricsEdit, '/api/admin/library/lyrics-edit'],
+		[lyricsUndo, '/api/admin/library/lyrics-edit/undo'],
+		[lyricsAuto, '/api/admin/library/lyrics-edit/auto'],
+		[lyricsOffset, '/api/admin/library/lyrics-edit/offset']
 	] as const) {
 		const req = event(path, 'POST', host, '{"mediaId":"m1","rev":0}', { 'content-type': 'text/plain' });
 		await expect(route(req)).rejects.toMatchObject({ status: 415 });
 	}
 });
 
-test('the hook gates a host-only ROUTE however its path is spelled', async () => {
+test('the hook gates an /api/admin/* ROUTE however its path is spelled', async () => {
 	installApp();
 	const resolve = async () => new Response('route ran');
 	const run = (e: never) => handle({ event: e, resolve } as never);
 	const host = await unlock();
-	// SvelteKit matches every one of these to /api/library/sizes; the hook keys on that match, not the raw path.
-	for (const path of ['/api/library/sizes', '/api/%6Cibrary/sizes', '/%61pi/library/sizes', '/api/library/sizes/']) {
-		expect((await run(event(path, 'GET', jar(), undefined, {}, '/api/library/sizes'))).status, path).toBe(403);
-		expect(await (await run(event(path, 'GET', host, undefined, {}, '/api/library/sizes'))).text(), path).toBe(
-			'route ran'
-		);
+	const id = '/api/admin/library/sizes';
+	// SvelteKit matches every one of these to that route; the hook keys on that match, not the raw path.
+	const spellings = [
+		id,
+		'/api/%61dmin/library/sizes',
+		'/%61pi/admin/library/sizes',
+		`${id}/`,
+		'/api/x/../admin/library/sizes'
+	];
+	for (const path of spellings) {
+		expect((await run(event(path, 'GET', jar(), undefined, {}, id))).status, path).toBe(401);
+		expect(await (await run(event(path, 'GET', host, undefined, {}, id))).text(), path).toBe('route ran');
 	}
 });
 
@@ -371,11 +392,11 @@ test('every unsafe method on every path is checked, so an encoded or unmatched p
 test('a route refuses a body that is not application/json even without the hook', async () => {
 	installApp();
 	const host = await unlock();
-	const req = event('/api/delete-media', 'POST', host, '{"mediaId":"m1"}');
+	const req = event('/api/admin/library/delete-media', 'POST', host, '{"mediaId":"m1"}');
 	(req as unknown as { request: Request }).request.headers.delete('content-type');
 	await expect(deleteMedia(req)).rejects.toMatchObject({ status: 415 });
 	await expect(
-		putGlobal(event('/api/settings', 'PUT', host, '{}', { 'content-type': 'text/plain' }))
+		putGlobal(event('/api/admin/network', 'PUT', host, '{}', { 'content-type': 'text/plain' }))
 	).rejects.toMatchObject({ status: 415 });
 });
 
@@ -401,7 +422,7 @@ test('the host bulk route answers a malformed body with 400, not a 500', async (
 		{ action: 'keep', mediaIds: Array.from({ length: 5001 }, (_, i) => `m${i}`) }
 	])
 		expect(
-			(await bulk(event('/api/library/manage/bulk', 'POST', host, body))).status,
+			(await bulk(event('/api/admin/library/bulk', 'POST', host, body))).status,
 			JSON.stringify(body).slice(0, 60)
 		).toBe(400);
 });
@@ -412,17 +433,17 @@ test('the hook refuses another site and a non-JSON body', async () => {
 	const run = (e: never) => handle({ event: e, resolve } as never);
 	const host = await unlock();
 
-	const csrf = await run(event('/api/settings', 'PUT', host, {}, { origin: 'http://192.168.1.99' }));
+	const csrf = await run(event('/api/admin/network', 'PUT', host, {}, { origin: 'http://192.168.1.99' }));
 	expect(csrf.status).toBe(403);
 	const form = await run(
-		event('/api/settings', 'PUT', host, undefined, {
+		event('/api/admin/network', 'PUT', host, undefined, {
 			origin: ORIGIN,
 			'content-type': 'text/plain',
 			'content-length': '2'
 		})
 	);
 	expect(form.status).toBe(415);
-	expect(await (await run(event('/api/settings', 'PUT', host, {}, { origin: ORIGIN }))).text()).toBe('route ran');
+	expect(await (await run(event('/api/admin/network', 'PUT', host, {}, { origin: ORIGIN }))).text()).toBe('route ran');
 	// Reads stay open: the phones render the settings they cannot change.
 	expect(await (await run(event('/api/settings', 'GET', jar()))).text()).toBe('route ran');
 });

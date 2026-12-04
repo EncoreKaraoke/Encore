@@ -55,8 +55,8 @@ async function serve(page: Page, n: number): Promise<void> {
 	await page.route('**/api/library', (r) =>
 		r.fulfill({ json: { library: Array.from({ length: n }, (_, i) => song(i)), tags: {}, processing: [] } })
 	);
-	await page.unroute('**/api/library/sizes');
-	await page.route('**/api/library/sizes', (r) => r.fulfill({ json: SIZES_BODY }));
+	await page.unroute('**/api/admin/library/sizes');
+	await page.route('**/api/admin/library/sizes', (r) => r.fulfill({ json: SIZES_BODY }));
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {

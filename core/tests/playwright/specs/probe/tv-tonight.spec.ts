@@ -29,7 +29,7 @@ async function ready(world: World, phone: Page, query: string): Promise<void> {
 /** The demo files are named like `sweet-caroline`; the frames show a song's real title. */
 async function retitle(world: World, host: Page, query: string, title: string, artist: string) {
 	const track = await world.awaitDemoTrack(query);
-	const res = await host.request.post('/api/library/manage/rename', { data: { mediaId: track.id, title, artist } });
+	const res = await host.request.post('/api/admin/library/rename', { data: { mediaId: track.id, title, artist } });
 	expect(res.status(), `rename "${query}"`).toBe(200);
 }
 
