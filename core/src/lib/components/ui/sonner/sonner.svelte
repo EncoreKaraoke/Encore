@@ -35,14 +35,15 @@
 <style>
 	/* The Undo control's tap floor, and it lives here because `touch-targets.test.ts`'s generic scan cannot see it — a
 	   vendored component renders no bare `button` tag for that scan to find, so a route-level guard holds it instead.
-	   `:global` on sonner's own `[data-button]`, because scoped CSS cannot reach an element another component renders. */
-	:global([data-sonner-toast] [data-button]) {
+	   `:global` on sonner's own `[data-button]`, because scoped CSS cannot reach an element another component renders.
+	   Under this toaster's own `.toaster` only: the new screens' Toaster loads in the same chunk and styles its own. */
+	:global([data-sonner-toaster].toaster [data-sonner-toast] [data-button]) {
 		min-height: var(--tap);
 		padding-inline: var(--space-md);
 		cursor: pointer;
 	}
 	/* The toast sits on the app's card surface with its own ink, like every other floating surface. */
-	:global([data-sonner-toast]) {
+	:global([data-sonner-toaster].toaster [data-sonner-toast]) {
 		font-size: var(--ph-text-base);
 	}
 </style>

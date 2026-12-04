@@ -1,11 +1,12 @@
 <!-- The new screens' Toaster (02 C9, C-TST-01, S-05 §3): one at a time, 5 s. In (client) it sits above the dock, or
-  above the drawer's top edge while the drawer is open; in (moment) at the top, clear of the thumb zone. It loads its
-  own toaster chunk (./toaster.ts, not the old sonner wrapper) only when $lib/ui/toast says a toast is wanted, by URL
-  as the phone layout does, so no first load ships svelte-sonner (toast-lazy.test.ts). Never on /tv (AR-06). -->
+  above the drawer's top edge while the drawer is open; in (moment) at the top, clear of the thumb zone. It loads the
+  one toaster chunk (sonner's own Toaster, `SonnerToaster`, not the old wrapper in it) only when $lib/ui/toast says a
+  toast is wanted, by URL as the phone layout does, so no first load ships svelte-sonner (toast-lazy.test.ts). Never on
+  /tv (AR-06). -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import type { Toaster as ToasterComponent } from './toaster';
+	import type { SonnerToaster as ToasterComponent } from '$lib/components/ui/sonner';
 	import { durations } from '$lib/design/tokens';
 	import { whenToastNeeded } from '$lib/ui/toast';
 	import toasterUrl from 'virtual:enc-toaster-url';
@@ -25,7 +26,7 @@
 			loading = true;
 			const url = attempt++ ? `${toasterUrl}?retry=${attempt}` : toasterUrl;
 			import(/* @vite-ignore */ url).then(
-				(m: { Toaster: typeof ToasterComponent }) => void (Toaster = m.Toaster),
+				(m: { SonnerToaster: typeof ToasterComponent }) => void (Toaster = m.SonnerToaster),
 				() => void (loading = false)
 			);
 		};

@@ -72,6 +72,8 @@ test('cold load: the first toast shows at once, lasts, and Undo works', async ({
 		const undo = host.getByRole('button', { name: 'Undo' });
 		await expect(undo).toBeVisible({ timeout: 3000 });
 		console.log('first toast visible after', Date.now() - t0, 'ms');
+		// The wrapper's tap floor, now scoped to its own `.toaster` (the new screens' Toaster shares the chunk).
+		expect((await undo.boundingBox())!.height, 'Undo tap floor').toBeGreaterThanOrEqual(43.9);
 		for (const width of [390, 320]) {
 			await host.setViewportSize({ width, height: 844 });
 			await host.waitForTimeout(400);

@@ -884,7 +884,9 @@ mounting it, so a phone that goes offline on its first visit, before the service
 chunk, still shows its failure toast at once (#1446). If the chunk fails to load (a first visit, before the service
 worker has precached it), the next toast or the phone coming back online fetches it again under
 `?retry=N`, because a browser keeps a failed `import()` of one URL failed for the page's life. The chunk's URL
-comes from `config/chunk-url-plugin.ts` (`probe/toast-lazy.spec.ts`).
+comes from `config/chunk-url-plugin.ts` (`probe/toast-lazy.spec.ts`). The new screens' `EncToaster` loads the same
+chunk (`ui/sonner/index.ts`, sonner's own `SonnerToaster` beside the old wrapper): with two, sonner's code sat in a
+chunk both shared, which a retry of either could never fetch again. Phase 9 deletes the wrapper from it.
 
 The root layout holds only the head and imports no stylesheet. The phone layout imports `phone.css` (`app.css`
 plus the phone glows), so it and the dock ship as one sheet; `/tv` imports `tv.css` (`app.css`, the TV tokens

@@ -32,16 +32,19 @@ test('nothing imports the toaster eagerly; the phone layout loads it by URL, onc
 	expect(layout).toContain('`${toasterUrl}?retry=${attempt}`');
 });
 
-test('#2305: the new screens load their own toaster chunk, never the old sonner wrapper', () => {
+// Supersedes #2305's own chunk for the new screens: a retry must re-fetch sonner's code, and two entries put it in a
+// chunk both shared, which a failed fetch left failed for the page's life. Phase 9 deletes the old wrapper from it.
+test('the old phone and the new screens load ONE toaster chunk by URL, which holds sonner itself', () => {
 	const enc = read('lib/components/enc/toast/EncToaster.svelte');
 	expect(enc).toContain("import toasterUrl from 'virtual:enc-toaster-url';");
-	expect(enc).not.toContain('components/ui/sonner');
-	expect(enc).not.toContain('virtual:toaster-url');
+	expect(enc).toContain("import type { SonnerToaster as ToasterComponent } from '$lib/components/ui/sonner';");
 	expect(enc).toContain('return whenToastNeeded(load);');
-	// The chunk re-exports sonner's Toaster and is reached only by URL.
-	expect(read('lib/components/enc/toast/toaster.ts')).toContain("export { Toaster } from 'svelte-sonner';");
-	const eager = sources.filter((p) => /import\s+(?!type\b)[^;]*from\s*['"][^'"]*enc\/toast\/toaster['"]/.test(read(p)));
-	expect(eager).toEqual([]);
+	// The new screens mount sonner's own Toaster from it, never the old wrapper.
+	expect(enc).toContain('Toaster = m.SonnerToaster');
+	expect(read('lib/components/ui/sonner/index.ts')).toContain(
+		"export { Toaster as SonnerToaster } from 'svelte-sonner';"
+	);
 	const plugin = readFileSync(join(SRC, '../config/chunk-url-plugin.ts'), 'utf8');
-	expect(plugin).toContain("'virtual:enc-toaster-url': 'lib/components/enc/toast/toaster.ts'");
+	expect(plugin).toContain("'virtual:toaster-url': 'lib/components/ui/sonner/index.ts'");
+	expect(plugin).toContain("'virtual:enc-toaster-url': 'lib/components/ui/sonner/index.ts'");
 });
