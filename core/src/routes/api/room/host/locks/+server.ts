@@ -22,15 +22,11 @@ export const PUT: RequestHandler = async ({ cookies, request }) => {
 	const locks = ROOM_CONTROLS.filter((c) => (body.locks as RoomControl[]).includes(c));
 	app.rooms.setHostLocks(app.activeRoomId, locks);
 	const host = app.rooms.host(app.activeRoomId)!;
-	// One notice per change: what newly locked, or what opened.
+	// One `notice.lock` per newly locked control, `what` naming it; opening a control tells nobody, only the deltas.
 	const added = locks.filter((c) => !was.locks.includes(c));
 	const removed = was.locks.filter((c) => !locks.includes(c));
+	const at = new Date(app.now()).toISOString();
 	if (added.length || removed.length)
-		app.roomChanged?.({
-			key: 'notice.lock',
-			by: host.by,
-			what: added.length ? `locked:${added.join(',')}` : `open:${removed.join(',')}`,
-			at: new Date(app.now()).toISOString()
-		});
+		app.roomChanged?.(...added.map((what) => ({ key: 'notice.lock' as const, by: host.by, what, at })));
 	return json({ ok: true, data: { host } });
 };

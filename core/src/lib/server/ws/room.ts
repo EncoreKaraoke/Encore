@@ -204,13 +204,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		}
 		tv.boundary();
 	}
-	/** A room change only the D-01 wire carries (the opt-in host, D-02): its deltas, and a notice for every phone and the
-	 *  TV when there is one. The notice is an `event` frame, which bumps no rev. */
-	function roomChanged(notice?: RoomNotice): void {
+	/** A room change only the D-01 wire carries (the opt-in host, D-02): its deltas once, then each notice to every phone
+	 *  and the TV. A notice is an `event` frame, which bumps no rev. */
+	function roomChanged(...notices: RoomNotice[]): void {
 		broadcast(null);
-		if (!notice) return;
 		const topic = broadcastTopicFor(app.activeRoomId);
-		for (const ws of roomSockets) if (ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
+		for (const notice of notices)
+			for (const ws of roomSockets) if (ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
 	}
 	app.roomChanged = roomChanged;
 

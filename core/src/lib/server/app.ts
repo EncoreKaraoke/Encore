@@ -156,9 +156,9 @@ export interface EncoreApp {
 	/** Delete me mid-song: the song on now's cheers stop naming these person keys at once (D-06,
 	 *  `realtime/cheers.ts`). Assigned by server.ts, which owns the tally; OPTIONAL as above. */
 	forgetCheerer?: (keys: string[]) => void;
-	/** The room changed in a way only the D-01 wire carries (the opt-in host, D-02): send the deltas, and the notice
-	 *  when there is one. Assigned by server.ts; OPTIONAL for the same reason as {@link refreshMembership}. */
-	roomChanged?: (notice?: RoomNotice) => void;
+	/** The room changed in a way only the D-01 wire carries (the opt-in host, D-02): send the deltas once, then each
+	 *  notice. Assigned by server.ts; OPTIONAL for the same reason as {@link refreshMembership}. */
+	roomChanged?: (...notices: RoomNotice[]) => void;
 	/** A room-wide `queue:sync`, so every screen re-reads a song row a route just changed. OPTIONAL as above. */
 	syncRoom?: () => void;
 	/** Up for grabs for the TV lobby (`media/up-for-grabs.ts`); `emptied` picks afresh. OPTIONAL as above. */

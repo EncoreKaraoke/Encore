@@ -909,10 +909,10 @@ locks nothing by itself; the host then locks room controls one by one. The machi
   shortcut: Lock everything (`all`), the Undo of Stop being host (`restore`) and Pass hosting are D-40
   (ENC-API-140).
 - **Hosting ends with the host.** When the host leaves or is removed (`doLeave`), the room is open again.
-- **What every phone hears.** Each change runs `app.roomChanged(notice)`: the room's snapshot is diffed, so phones get
-  a `room.patch` with the new `host` and a `me.patch` with their `capabilities` and `isHost`, and an `event` frame
-  with the notice (`notice.host`, `notice.lock` with `what: 'locked:<controls>' | 'open:<controls>'`, or
-  `notice.release`).
+- **What every phone hears.** Each change runs `app.roomChanged(...notices)`: the room's snapshot is diffed once, so
+  phones get a `room.patch` with the new `host` and a `me.patch` with their `capabilities` and `isHost`, then one
+  `event` frame per notice: `notice.host`, `notice.release`, or one `notice.lock` per newly locked control with `what`
+  naming it (`all` once D-40 lands). Opening a control sends the deltas and no notice.
 - **The TV seat follows it.** With `screens` open, a tap on any `/tv` names the room's TV, so a guest can seat their
   own tab, and the seat can end songs; a room that wants "Who can skip: The singer" kept from every guest locks
   `screens` too.

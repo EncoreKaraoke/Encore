@@ -17,7 +17,9 @@ const T0 = 1_700_000_000_000;
 function installApp() {
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
-	const notices: (RoomNotice | undefined)[] = [];
+	const notices: RoomNotice[] = [];
+	// One entry per roomChanged call: the deltas go once, with these notices.
+	const changes: RoomNotice[][] = [];
 	const app = {
 		db,
 		rooms,
@@ -25,11 +27,14 @@ function installApp() {
 		singers: new SingerRepository(db),
 		people: new PeopleRepository(db),
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-host'),
-		roomChanged: (n?: RoomNotice) => notices.push(n),
+		roomChanged: (...n: RoomNotice[]) => {
+			changes.push(n);
+			notices.push(...n);
+		},
 		now: () => T0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
-	return { app, notices };
+	return { app, notices, changes };
 }
 type App = ReturnType<typeof installApp>['app'];
 
@@ -109,13 +114,34 @@ test('locking `skip` makes a guest 403 locked on skip only; the host and other c
 	const res = await locks(maya.cookies, { locks: ['skip'] });
 	expect(res.status).toBe(200);
 	expect(((await res.json()) as { data: { host: { locks: string[] } } }).data.host.locks).toEqual(['skip']);
-	expect(notices.at(-1)).toMatchObject({ key: 'notice.lock', by: { singerId: maya.id }, what: 'locked:skip' });
+	expect(notices.at(-1)).toMatchObject({ key: 'notice.lock', by: { singerId: maya.id }, what: 'skip' });
 	expect(roomGate(app as never, ana.id, 'skip')).toMatchObject({ ok: false, code: 'locked' });
 	expect(roomGate(app as never, ana.id, 'line')).toEqual({ ok: true });
 	expect(roomGate(app as never, maya.id, 'skip')).toEqual({ ok: true });
 	await locks(maya.cookies, { locks: [] });
-	expect(notices.at(-1)).toMatchObject({ key: 'notice.lock', what: 'open:skip' });
 	expect(roomGate(app as never, ana.id, 'skip')).toEqual({ ok: true });
+});
+
+test('one notice.lock per newly locked control, `what` naming it; opening one sends deltas and no notice', async () => {
+	const { app, changes } = installApp();
+	const maya = joined(app, 'Maya');
+	await take(ev(maya.cookies, 'POST'));
+	changes.length = 0;
+	await locks(maya.cookies, { locks: ['line', 'skip'] });
+	expect(changes).toHaveLength(1);
+	expect(changes[0]!.map((n) => [n.key, n.what, n.by])).toEqual([
+		['notice.lock', 'skip', { singerId: maya.id }],
+		['notice.lock', 'line', { singerId: maya.id }]
+	]);
+	// Adding one more locks only that one; the two already locked are not told again.
+	await locks(maya.cookies, { locks: ['line', 'skip', 'night'] });
+	expect(changes[1]!.map((n) => n.what)).toEqual(['night']);
+	// Opening controls: the room still hears the deltas, with no notice.
+	await locks(maya.cookies, { locks: ['night'] });
+	expect(changes[2]).toEqual([]);
+	// Nothing changed: no deltas at all.
+	await locks(maya.cookies, { locks: ['night'] });
+	expect(changes).toHaveLength(3);
 });
 
 test('another phone of the host’s own kept person is not host and gets locked (DL-OWN-05)', async () => {
