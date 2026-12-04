@@ -47,14 +47,16 @@ export function energyPerSecond(v: SongVisual): number[] {
 	return out;
 }
 
-export function beatOf(v: SongVisual, bpm: number | null, positionSec: number): BeatData {
-	return { bpm, onsetsMs: onsetsAfter(v.onsetsMs, positionSec * 1000), energy: energyPerSecond(v) };
-}
+/** Which minute's onset window a position is in. */
+const minuteOf = (positionSec: number) => Math.floor(Math.max(0, positionSec * 1000) / BEAT_REFRESH_MS);
 
 /** The song on stage's beat. `load` reads its record once when the stage moves to it, and `ready` broadcasts it. */
 export class StageBeat {
 	#mediaId: string | null = null;
-	#beat: { visual: SongVisual; bpm: number | null } | null = null;
+	/** Read once per song: the onsets, the 1 Hz energy (worked out here, not per broadcast) and the tempo. */
+	#beat: { onsetsMs: number[]; energy: number[]; bpm: number | null } | null = null;
+	/** The minute whose onset window last went out, so the minute tick broadcasts only when it moves. */
+	#sentMinute: number | null = null;
 	readonly o: {
 		read: (mediaId: string) => Promise<unknown>;
 		/** The song's profile gained the tempo core worked out: write it down. */
@@ -71,6 +73,7 @@ export class StageBeat {
 		if (id === this.#mediaId) return;
 		this.#mediaId = id;
 		this.#beat = null;
+		this.#sentMinute = null;
 		if (!media) return;
 		void this.o
 			.read(media.id)
@@ -85,10 +88,10 @@ export class StageBeat {
 						this.o.persist(media);
 					}
 				}
-				this.#beat = { visual, bpm };
+				this.#beat = { onsetsMs: visual.onsetsMs, energy: energyPerSecond(visual), bpm };
 				this.o.ready();
 			})
-			// A song with no record has no beat: the phones and the TV fall back to the room's hue.
+			// A song with no record, or a broken one, has no beat: the phones and the TV fall back to the room's hue.
 			.catch(() => {});
 	}
 
@@ -96,7 +99,15 @@ export class StageBeat {
 		return this.#beat !== null;
 	}
 
+	/** True when `positionSec` is in a minute whose onset window hasn't gone out yet: the minute tick's question. */
+	moved(positionSec: number): boolean {
+		return this.#beat !== null && minuteOf(positionSec) !== this.#sentMinute;
+	}
+
 	of(mediaId: string, positionSec: number): BeatData | undefined {
-		return mediaId === this.#mediaId && this.#beat ? beatOf(this.#beat.visual, this.#beat.bpm, positionSec) : undefined;
+		if (mediaId !== this.#mediaId || !this.#beat) return undefined;
+		this.#sentMinute = minuteOf(positionSec);
+		const { onsetsMs, energy, bpm } = this.#beat;
+		return { bpm, onsetsMs: onsetsAfter(onsetsMs, positionSec * 1000), energy };
 	}
 }

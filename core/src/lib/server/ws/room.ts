@@ -422,10 +422,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			const checkNow = () => void app.checks.refresh(app).catch(() => {});
 			checkNow();
 			setInterval(checkNow, CHECKS_EVERY_MS).unref?.();
-			// D-26: the onset window moves on each minute while a song plays.
+			// D-26: the onset window moves on each minute while a song plays, broadcast only when it has moved. Asked
+			// every few seconds, so a new minute goes out soon after it starts, not up to a minute late.
 			setInterval(() => {
-				if (state.playback.isPlaying && stageBeat.loaded) broadcast(null);
-			}, BEAT_REFRESH_MS).unref?.();
+				if (state.playback.isPlaying && stageBeat.moved(state.playback.positionSec)) broadcast(null);
+			}, BEAT_REFRESH_MS / 12).unref?.();
 		},
 
 		open(ws: Ws): void {

@@ -7,7 +7,6 @@ import {
 	BEAT_REFRESH_MS,
 	ONSET_WINDOW,
 	StageBeat,
-	beatOf,
 	bpmFromOnsets,
 	energyPerSecond,
 	onsetsAfter
@@ -113,6 +112,67 @@ test("StageBeat: a worker's tempo wins and nothing is written; a song with no re
 	expect(none.of('m1', 0)).toBeUndefined();
 });
 
+test('a broken beat file is no beat: nothing is written, nothing goes out, and the next song still loads', async () => {
+	const persisted: string[] = [];
+	let ready = 0;
+	const files: Record<string, () => Promise<unknown>> = {
+		// Not JSON: the store's read rejects.
+		m1: () => Promise.reject(new SyntaxError('Unexpected token')),
+		// JSON, but not a beat record.
+		m2: async () => ({ binMs: 0, energy: 'loud', onsetsMs: [1, 'x'] }),
+		m3: async () => visual
+	};
+	const beat = new StageBeat({
+		read: (id) => files[id]!(),
+		persist: (m) => persisted.push(m.id),
+		ready: () => ready++
+	});
+	for (const id of ['m1', 'm2']) {
+		beat.load({ ...song(), id } as Media);
+		await tick();
+		expect(beat.loaded).toBe(false);
+		expect(beat.of(id, 0)).toBeUndefined();
+		expect(beat.moved(0)).toBe(false);
+	}
+	expect(persisted).toEqual([]);
+	expect(ready).toBe(0);
+	beat.load({ ...song(), id: 'm3' } as Media);
+	await tick();
+	expect(beat.loaded).toBe(true);
+	expect(ready).toBe(1);
+});
+
+test('the minute tick broadcasts only when the onset window moved since the last one sent', async () => {
+	const beat = new StageBeat({ read: async () => visual, persist: () => {}, ready: () => {} });
+	beat.load(song());
+	await tick();
+	// Loaded and never sent: the first tick goes out.
+	expect(beat.moved(5)).toBe(true);
+	beat.of('m1', 5);
+	// The rest of that minute sends nothing new.
+	for (const at of [5, 30, 59.9]) expect(beat.moved(at)).toBe(false);
+	// A new minute does, once.
+	expect(beat.moved(60)).toBe(true);
+	beat.of('m1', 60);
+	expect(beat.moved(90)).toBe(false);
+	// A seek back to an earlier minute is a move too.
+	expect(beat.moved(10)).toBe(true);
+	// A new song starts over.
+	beat.load({ ...song(), id: 'm2' } as Media);
+	expect(beat.moved(60)).toBe(false);
+});
+
+test('the 1 Hz energy is worked out once, when the file is read, not per broadcast', async () => {
+	const beat = new StageBeat({ read: async () => visual, persist: () => {}, ready: () => {} });
+	beat.load(song());
+	await tick();
+	const a = beat.of('m1', 5)!.energy;
+	const b = beat.of('m1', 70)!.energy;
+	expect(a).toEqual(energyPerSecond(visual));
+	// The same array, not a fresh one per call.
+	expect(b).toBe(a);
+});
+
 test('the snapshot carries it as now.beat once it is in, and leaves it out before', () => {
 	const playing: PlaybackState = {
 		currentEntryId: 'e1',
@@ -141,7 +201,7 @@ test('the snapshot carries it as now.beat once it is in, and leaves it out befor
 		cheers: EMPTY_CHEERS
 	};
 	expect(buildRoomSnapshot(sync, playing, facts).now).not.toHaveProperty('beat');
-	const beat = beatOf(visual, 150, 65);
+	const beat = { bpm: 150, onsetsMs: onsetsAfter(visual.onsetsMs, 65_000), energy: energyPerSecond(visual) };
 	const now = buildRoomSnapshot(sync, playing, {
 		...facts,
 		beat: (id, at) => (id === 'm1' && at === 65 ? beat : undefined)
