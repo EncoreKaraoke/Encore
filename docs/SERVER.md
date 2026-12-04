@@ -530,6 +530,11 @@ socket), `away` (no socket, still counted, shown greyed), `gone` (grace expired,
   default, since 0 LUFS reads as a deafening master and attenuates the song into inaudibility. Loudness is
   validated against a measurable window rather than finiteness, because an out-of-window number is a bad
   reading and trusting one attenuates by a gain derived from noise.
+- **`bpm` (D-26)** is the tempo, folded into 70–180. It is the worker's when it sends one. Otherwise core works
+  it out from the song's onsets (`derived/visual/{id}.json`, the median gap between them) the first time the
+  song is on stage, and stores it here. The profile has no `bpm` until then. `Now.beat` carries it to phones
+  and the TV with the next 64 onsets from the start of the current minute, refreshed each minute while the song
+  plays, and the energy envelope at 1 Hz (`realtime/beat.ts`).
 - **`rangeOctaves` must span the same pair `rangeLabel` prints.** Both are rendered adjacent as one value,
   so measuring one over the percentiles and the other over the extremes shows a reader two numbers they
   cannot reconcile.

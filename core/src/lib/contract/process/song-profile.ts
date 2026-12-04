@@ -36,6 +36,22 @@ export interface SongProfile {
 	/** LUFS of the INSTRUMENTAL, because that is what plays in the room. `null` means NOT NORMALIZABLE:
 	 *  leave the level alone and never substitute a default. */
 	loudnessLufs: number | null;
+	/** D-26: the tempo, folded into 70–180 (`foldBpm`). The worker's when it sends one, else core's from the song's
+	 *  onsets (`realtime/beat.ts`). Absent on a profile written before D-26. */
+	bpm?: number | null;
+}
+
+/** D-26: the tempo range a beat is shown in; a reading outside it is halved or doubled until it fits. */
+export const MIN_BPM = 70;
+export const MAX_BPM = 180;
+
+/** A tempo folded into 70–180, to one decimal; null for no reading. */
+export function foldBpm(bpm: number): number | null {
+	if (!Number.isFinite(bpm) || bpm <= 0) return null;
+	let b = bpm;
+	while (b < MIN_BPM) b *= 2;
+	while (b > MAX_BPM) b /= 2;
+	return Math.round(b * 10) / 10;
 }
 
 /** Outside this window a value is a BAD READING, not a quiet or loud song. The floor is the standard's own
@@ -238,8 +254,11 @@ export function normalizeSongProfile(input: unknown): SongProfile {
 	// Against the measurable WINDOW, not finiteness: a trusted bad reading attenuates on noise.
 	const lufs = num(o.loudnessLufs);
 	const lufsOk = lufs !== null && lufs >= MIN_MEASURABLE_LUFS && lufs <= MAX_MEASURABLE_LUFS;
+	// Kept only when there is one, so a profile without a tempo keeps its shape.
+	const bpm = foldBpm(num(o.bpm) ?? NaN);
 
 	return {
+		...(bpm !== null && { bpm }),
 		keyTonic: keyOk ? Math.trunc(tonic!) : null,
 		keyMode: keyOk ? mode : null,
 		keyConfidence: keyOk && conf !== null ? Math.max(0, Math.min(1, conf)) : null,

@@ -24,6 +24,7 @@ import {
 } from '../../contract/roles';
 import { turnRole } from './duet-op';
 import type {
+	BeatData,
 	Check,
 	Cheers,
 	MeView,
@@ -72,6 +73,8 @@ export interface RoomFacts {
 	phase?: PhaseView;
 	/** The featured crate (D-09); absent is none. */
 	featuredCrateId?: string | null;
+	/** D-26: the song on stage's beat at this position (`realtime/beat.ts`); absent until its record is read. */
+	beat?: (songId: string, positionSec: number) => BeatData | undefined;
 	/** The setup checks as this viewer may see them (D-13), and the box problems among them. */
 	checks?: Check[];
 	boxWarnings?: RoomView['boxWarnings'];
@@ -231,7 +234,9 @@ function turnOf(e: QueueEntry, place: number, viewer: string | undefined, song: 
 function nowOf(sync: Sync, playback: PlaybackState, songs: Map<string, Song>, facts: RoomFacts): Now | null {
 	const entry = sync.entries.find((e) => e.id === playback.currentEntryId);
 	if (!entry) return null;
+	const beat = facts.beat?.(entry.mediaId, playback.positionSec);
 	return {
+		...(beat && { beat }),
 		turnId: entry.id,
 		singer: { singerId: entry.singerId },
 		partner: partnerOf(entry),
