@@ -41,7 +41,7 @@ import { featureForPhase } from '../crates/featured';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { typedOrigin } from '../public-origin';
 import { buildTvSnapshot, previousCodeOf, stageMediaOf } from '../tv/tv-snapshot';
-import type { FixtureTvFacts } from '../fixture-tv';
+import type { FixtureTv, FixtureTvFacts } from '../fixture-tv';
 import { tvFeaturedCrate } from '../tv/featured';
 import { diffTv } from '../tv/tv-diff';
 import { createTvNotices } from '../tv/tv-notices';
@@ -293,6 +293,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		ws.data.view = room;
 		// A TV is sent the D-21 TvSnapshot, built with no viewer (#2320): a TV socket carries no singer.
 		if (ws.data.role === 'tv') ws.data.tv = tvSnapshotOf(ws, room);
+		// D-32: once the fixture door has loaded a room, a TV that asks again (its hello, a resync after the real room's
+		// next delta) is sent that room, so a T- screen stays on its fixture. Its deltas still count from the real one.
+		if (ws.data.role === 'tv' && fixture) {
+			const room = tvSnapshotOf(ws, fixture.room, fixture.facts);
+			send(ws, { t: 'snapshot', epoch: fixture.epoch, rev: fixture.rev, room, legacy });
+			return;
+		}
 		send(ws, { t: 'snapshot', epoch: ring.epoch, rev: ring.rev, room: ws.data.tv ?? room, legacy });
 	}
 
@@ -331,8 +338,12 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	};
 
 	// D-32: the fixture door's room to every socket of the served room, a phone its RoomSnapshot and a TV its own
-	// TvSnapshot. Neither socket's view moves: its next real frame is of another epoch, so the client resyncs.
-	app.publishFixture = ({ epoch, rev, room, facts }) => {
+	// TvSnapshot. Neither socket's view moves: its next real frame is of another epoch, so the client resyncs, and a
+	// phone then holds the real room again; a TV is sent this one (`snapshotTo`). Only a fixture build loads one.
+	let fixture: FixtureTv | null = null;
+	app.publishFixture = (f) => {
+		fixture = f;
+		const { epoch, rev, room, facts } = f;
 		const topic = broadcastTopicFor(app.activeRoomId);
 		for (const ws of roomSockets)
 			if (ws.isSubscribed(topic))

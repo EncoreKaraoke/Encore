@@ -226,6 +226,26 @@ describe("#2587: T-01's fixture states, as the TV is sent them", () => {
 		expect(tv.here.count).toBe(20);
 		expect(tv.scene).toBe('attract');
 	});
+
+	test('a TV that resyncs (the real room moved on) is sent the fixture again; a phone, the real room', async () => {
+		await doors('T-01/waiting');
+		const fixtureEpoch = clients.tv.frames.findLast((f) => f.t === 'snapshot')!.epoch;
+		const from = { ana: clients.ana.frames.length, tv: clients.tv.frames.length };
+		for (const c of [clients.ana, clients.tv]) c.ws.send(JSON.stringify({ t: 'resync' }));
+		const next = async (c: Client, i: number) => {
+			const deadline = Date.now() + 5_000;
+			for (;;) {
+				const f = c.frames.slice(i).find((x) => x.t === 'snapshot');
+				if (f) return f;
+				if (Date.now() > deadline) throw new Error('no snapshot after resync');
+				await Bun.sleep(10);
+			}
+		};
+		const [ana, tv] = await Promise.all([next(clients.ana, from.ana), next(clients.tv, from.tv)]);
+		expect(tv.epoch).toBe(fixtureEpoch);
+		expect((tv.room as unknown as TvSnapshot).scene).toBe('waiting');
+		expect(ana.epoch).not.toBe(fixtureEpoch);
+	});
 });
 
 describe('one protocol, one API surface (05 phase 3)', () => {

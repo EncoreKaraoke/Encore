@@ -501,7 +501,8 @@ answers 404, or 403 from another address or host name. The default build doesn't
 
 Each socket hears the moment as its channel reads it: a phone the `RoomSnapshot`, a TV the `TvSnapshot` the hub builds
 from it (`app.publishFixture`, `ws/room.ts`). `/tv?ui=next&at=...` paints that `TvSnapshot` first, with the fixture's
-epoch and rev. T-01's states are `T-01/joined` (Theo comes in, the newest here), `T-01/waiting` (the box still starting,
+epoch and rev. The real room's next delta makes every socket resync: a phone then holds the real room again, and a TV
+is sent the loaded fixture again, so a T- screen stays on it. T-01's states are `T-01/joined` (Theo comes in, the newest here), `T-01/waiting` (the box still starting,
 scene `waiting`), `T-01/expired` (a new code, the old one as `previousCode`) and `T-01/full` (the room at its cap).
 
 Never run a fixtures build behind a reverse proxy or with `ADDRESS_HEADER` set: there every caller can look like
