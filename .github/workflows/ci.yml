@@ -143,8 +143,7 @@ jobs:
           URL: ${{ steps.parity-report.outputs.artifact-url }}
         run: echo "[Parity report]($URL) (download, then open index.html)" >> "$GITHUB_STEP_SUMMARY"
 
-  # The /components/enc gallery under quality(page) and axe-core (05 §4.2, QA-08, QA-09). Its own check, made
-  # required on PRs in branch protection rather than through core-gate.
+  # The /components/enc gallery under quality(page) and axe-core (05 §4.2, QA-08, QA-09), as its own check.
   core-component:
     name: core-component
     needs: changes
