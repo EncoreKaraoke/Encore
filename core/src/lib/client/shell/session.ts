@@ -62,11 +62,12 @@ function ownerToast(n: RoomNotice, mine: ReadonlyMap<string, string>): void {
 	toast.info(kind === 'removedYours' ? t.notice.phone.removedYours(by, title) : t.notice.phone.skippedYours(by));
 }
 
-/** D-24, S-08: someone took you out of the room, from wherever you are, `/turn` included. Who and the room's code are
- *  read now, while the store still has them; the moment replaces this entry (AR-30). */
+/** D-24, S-08: someone took you out of the room, from wherever you are, `/turn` included. Who, the room's code and
+ *  who you were are read now, while the store still has them; the moment replaces this entry (AR-30). */
 function removedYou(by: PersonRef): void {
 	const name = party.people.get(by.singerId)?.firstName;
-	void goto(resolve('/removed'), { replaceState: true, state: { removed: { name, code: party.room?.code } } });
+	const removed = { name, code: party.room?.code, singerId: party.me?.singerId };
+	void goto(resolve('/removed'), { replaceState: true, state: { removed } });
 }
 
 /** The page's ops queue, once connectParty() has run. */
