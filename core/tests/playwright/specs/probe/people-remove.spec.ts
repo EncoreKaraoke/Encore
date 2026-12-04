@@ -138,7 +138,8 @@ test('with people locked by the room host, a guest is refused and the host still
 	const maya = await world.openPhone('Maya');
 	await world.openPhone('Ana');
 	expect((await hana.request.post('/api/room/host')).status()).toBe(200);
-	expect((await hana.request.put('/api/room/host/locks', { data: { locks: ['people'] } })).status()).toBe(200);
+	const locked = await hana.request.put('/api/room/host/locks', { data: { locks: ['people'], all: false } });
+	expect(locked.status()).toBe(200);
 	const people = (await (await maya.request.get('/api/people')).json()) as {
 		here: { id: string; displayName: string; canRemove: boolean }[];
 	};

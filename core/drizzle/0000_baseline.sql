@@ -41,6 +41,14 @@ CREATE TABLE `held_completions` (
 	`held_at` integer NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE `host_asks` (
+	`room_id` text NOT NULL,
+	`singer_id` text NOT NULL,
+	`control` text NOT NULL,
+	`at` integer NOT NULL,
+	PRIMARY KEY(`room_id`, `singer_id`, `control`)
+);
+--> statement-breakpoint
 CREATE TABLE `host_invites` (
 	`id` text PRIMARY KEY NOT NULL,
 	`room_id` text NOT NULL,
@@ -362,6 +370,7 @@ CREATE TABLE `rooms` (
 	`host_singer_id` text,
 	`host_since` integer,
 	`host_locks` text DEFAULT '[]' NOT NULL,
+	`host_lock_all` integer DEFAULT false NOT NULL,
 	`phase` text DEFAULT 'peak' NOT NULL,
 	`phase_mode` text DEFAULT 'auto' NOT NULL,
 	`last_call` integer DEFAULT false NOT NULL,

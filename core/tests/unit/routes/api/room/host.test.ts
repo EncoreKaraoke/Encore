@@ -56,7 +56,10 @@ const req = (method: string, body?: unknown) =>
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
 const ev = (cookies: unknown, method: string, body?: unknown) => ({ cookies, request: req(method, body) }) as never;
-const locks = (cookies: unknown, body: unknown) => putLocks(ev(cookies, 'PUT', body));
+// D-40 requires `all`; these D-02 cases are about the single locks, so they send `all: false` unless they set it.
+const locks = (cookies: unknown, body: unknown) =>
+	putLocks(ev(cookies, 'PUT', body && typeof body === 'object' && 'locks' in body ? { all: false, ...body } : body));
+const rawLocks = (cookies: unknown, body: unknown) => putLocks(ev(cookies, 'PUT', body));
 
 test('two Take host at once: the first wins, the second gets 409 host_taken with detail.host', async () => {
 	const { app } = installApp();
@@ -157,7 +160,7 @@ test('another phone of the host’s own kept person is not host and gets locked 
 	expect(app.rooms.host(app.activeRoomId)?.locks).toEqual(['skip']);
 });
 
-test('locks are the host’s only, take only real controls, keep canonical order, and refuse `all` until D-40', async () => {
+test('locks are the host’s only, take only real controls, keep canonical order, and require `all` (D-40)', async () => {
 	const { app } = installApp();
 	const maya = joined(app, 'Maya');
 	const ana = joined(app, 'Ana');
@@ -170,9 +173,9 @@ test('locks are the host’s only, take only real controls, keep canonical order
 		expect(res.status).toBe(400);
 		expect(await res.json()).toMatchObject({ ok: false, code: 'bad_request' });
 	}
-	const all = await locks(maya.cookies, { locks: [], all: true });
-	expect(all.status).toBe(400);
-	expect(await all.json()).toMatchObject({ code: 'bad_request', detail: { all: 'D-40' } });
+	// A body without `all` is refused, so no client turns Lock everything on or off by omission.
+	for (const bad of [{ locks: [] }, { locks: [], all: 'yes' }])
+		expect((await rawLocks(maya.cookies, bad)).status).toBe(400);
 	await locks(maya.cookies, { locks: ['night', 'skip', 'skip', 'playback'], all: false });
 	expect(app.rooms.host(app.activeRoomId)?.locks).toEqual(['playback', 'skip', 'night']);
 });

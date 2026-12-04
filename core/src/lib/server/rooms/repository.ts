@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import type { DB } from '../db/index';
-import { hostInvites, rooms } from '../db/schema';
+import { hostAsks, hostInvites, rooms } from '../db/schema';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
 import { ROOM_CONTROLS, type HostState, type RoomControl } from '../../contract/roles';
 import type { Phase } from '../../contract/state';
@@ -146,10 +146,10 @@ export class RoomRepository {
 	}
 
 	/** The room's stored opt-in host (D-02), or null when the room has none. `away` is not stored: `hostNow()`
-	 *  (room-gate.ts) adds it from presence. shortcut: `all` lands with D-40. */
+	 *  (room-gate.ts) adds it from presence, and `invite` is added per socket from {@link pendingInvite}. */
 	host(id: string): HostState | null {
 		const row = this.#db
-			.select({ singerId: rooms.hostSingerId, since: rooms.hostSince, locks: rooms.hostLocks })
+			.select({ singerId: rooms.hostSingerId, since: rooms.hostSince, locks: rooms.hostLocks, all: rooms.hostLockAll })
 			.from(rooms)
 			.where(eq(rooms.id, id))
 			.all()[0];
@@ -158,8 +158,24 @@ export class RoomRepository {
 			by: { singerId: row.singerId },
 			since: new Date(row.since ?? 0).toISOString(),
 			locks: locksOf(row.locks),
-			all: false
+			all: row.all
 		};
+	}
+
+	/** Make `singerId` host again with the state they stopped with (D-40 Undo), `since` unchanged. Only into a room with
+	 *  no host, like {@link takeHost}. */
+	restoreHost(
+		id: string,
+		singerId: string,
+		r: { locks: readonly RoomControl[]; all: boolean; since: number }
+	): boolean {
+		const rows = this.#db
+			.update(rooms)
+			.set({ hostSingerId: singerId, hostSince: r.since, hostLocks: JSON.stringify(r.locks), hostLockAll: r.all })
+			.where(and(eq(rooms.id, id), isNull(rooms.hostSingerId)))
+			.returning({ id: rooms.id })
+			.all();
+		return rows.length > 0;
 	}
 
 	/** Take host for `singerId`. One host per room: the UPDATE only lands on a room with none, so two at once can't both
@@ -167,25 +183,29 @@ export class RoomRepository {
 	takeHost(id: string, singerId: string, now: number): { host: HostState; taken: boolean } {
 		this.#db
 			.update(rooms)
-			.set({ hostSingerId: singerId, hostSince: now, hostLocks: '[]' })
+			.set({ hostSingerId: singerId, hostSince: now, hostLocks: '[]', hostLockAll: false })
 			.where(and(eq(rooms.id, id), isNull(rooms.hostSingerId)))
 			.run();
 		const host = this.host(id)!;
 		return { host, taken: host.by.singerId !== singerId };
 	}
 
-	/** Lock exactly these controls; taking host locked none. */
-	setHostLocks(id: string, locks: readonly RoomControl[]): void {
+	/** Lock exactly these controls, and Lock everything on or off (it keeps the single locks); taking host locked none. */
+	setHostLocks(id: string, locks: readonly RoomControl[], all = false): void {
 		this.#db
 			.update(rooms)
-			.set({ hostLocks: JSON.stringify(locks) })
+			.set({ hostLocks: JSON.stringify(locks), hostLockAll: all })
 			.where(eq(rooms.id, id))
 			.run();
 	}
 
 	/** No host, and its locks go with it. */
 	releaseHost(id: string): void {
-		this.#db.update(rooms).set({ hostSingerId: null, hostSince: null, hostLocks: '[]' }).where(eq(rooms.id, id)).run();
+		this.#db
+			.update(rooms)
+			.set({ hostSingerId: null, hostSince: null, hostLocks: '[]', hostLockAll: false })
+			.where(eq(rooms.id, id))
+			.run();
 		// Every pending hand-over goes with the host (D-02).
 		this.endInvites(id, 'cancelled');
 	}
@@ -242,6 +262,29 @@ export class RoomRepository {
 		};
 		this.#db.insert(hostInvites).values(row).run();
 		return row;
+	}
+
+	/** The room's pending, unexpired invite (one per room), which both phones' state is rebuilt from (D-40, AR-04). */
+	pendingInvite(roomId: string, now: number): InviteRow | null {
+		const row = this.#db
+			.select()
+			.from(hostInvites)
+			.where(and(eq(hostInvites.roomId, roomId), eq(hostInvites.status, 'pending')))
+			.all()[0] as InviteRow | undefined;
+		return row && now < row.expiresAt ? row : null;
+	}
+
+	/** Record an ask about `control` unless this person asked about it within `windowMs`. @returns whether it counts. */
+	ask(roomId: string, singerId: string, control: string, now: number, windowMs: number): boolean {
+		const key = and(eq(hostAsks.roomId, roomId), eq(hostAsks.singerId, singerId), eq(hostAsks.control, control));
+		const last = this.#db.select({ at: hostAsks.at }).from(hostAsks).where(key).all()[0];
+		if (last && now - last.at < windowMs) return false;
+		this.#db
+			.insert(hostAsks)
+			.values({ roomId, singerId, control, at: now })
+			.onConflictDoUpdate({ target: [hostAsks.roomId, hostAsks.singerId, hostAsks.control], set: { at: now } })
+			.run();
+		return true;
 	}
 
 	inviteById(id: string): InviteRow | null {

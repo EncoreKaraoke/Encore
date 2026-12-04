@@ -1,11 +1,11 @@
-// D-02 hand-over: the host (or anyone, while the room has none) invites one person to be host; the invitee accepts
-// or declines within 2 minutes. The invite is a `host_invites` row, decided by the server's clock. See
-// docs/SERVER.md#the-room-host. shortcut: the invite on the snapshot, Cancel, and the answer event back to the
-// inviter are D-40 (ENC-API-140).
+// D-02/D-40 hand-over: the host (or anyone, while the room has none) invites one person to be host; the invitee accepts
+// or declines within 2 minutes, or the host cancels. The invite is a `host_invites` row, decided by the server's clock;
+// both phones' state (`HostState.invite`, `MeView.hostInvite`) is rebuilt from it. See docs/SERVER.md#the-room-host.
 
-import type { HostInvite, HostState } from '../../contract/roles';
+import type { HostInvite, HostState, MyHostInvite } from '../../contract/roles';
 import type { ErrorCode } from '../../contract';
 import type { EncoreApp } from '../app';
+import type { InviteRow } from './repository';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -16,23 +16,78 @@ const fail = (status: number, code: ErrorCode): { ok: false; status: number; cod
 	code
 });
 
-/** `POST /api/room/host/handover { to }`. Replaces a pending invite; tells only the invitee (`host.invite`). */
+/** The pending invite as the host's phone (`invite`) and the invitee's (`mine`, for `to`) see it; empty when none. */
+export function inviteViews(app: EncoreApp): { invite?: HostInvite; to?: string; mine?: MyHostInvite } {
+	const row = app.rooms.pendingInvite(app.activeRoomId, app.now());
+	if (!row) return {};
+	const expiresAt = iso(row.expiresAt);
+	const from = row.fromSingerId ?? app.rooms.host(app.activeRoomId)?.by.singerId ?? row.toSingerId;
+	return {
+		invite: { id: row.id, to: { singerId: row.toSingerId }, expiresAt },
+		to: row.toSingerId,
+		mine: { id: row.id, from: { singerId: from }, expiresAt }
+	};
+}
+
+/** Tell the inviter how it ended (C-23's toasts). A hostless room's invite has no inviter to tell. */
+function tellInviter(app: EncoreApp, row: InviteRow, answer: 'declined' | 'expired'): void {
+	if (!row.fromSingerId) return;
+	app.toSinger?.(row.fromSingerId, {
+		t: 'event',
+		e: { kind: 'host.invite-answer', id: row.id, answer, by: { singerId: row.toSingerId } }
+	});
+}
+
+/** The invite ran out: settle it, tell the inviter, and clear both phones' state. A no-op once it was answered. */
+export function expireInvite(app: EncoreApp, id: string): boolean {
+	const row = app.rooms.inviteById(id);
+	if (!row || !app.rooms.settleInvite(id, 'expired')) return false;
+	tellInviter(app, row, 'expired');
+	app.roomChanged?.();
+	return true;
+}
+
+/** `POST /api/room/host/handover { to }`. Replaces a pending invite (its invitee hears `host.invite-cancelled`); tells
+ *  the new invitee (`host.invite`); both phones' state carries it until it is answered, cancelled or expires. */
 export function sendInvite(app: EncoreApp, fromId: string, to: unknown): HandoverResult<{ invite: HostInvite }> {
 	if (typeof to !== 'string' || !to) return fail(400, 'bad_request');
 	if (to === fromId) return fail(400, 'bad_request');
 	const host = app.rooms.host(app.activeRoomId);
 	if (host && host.by.singerId !== fromId) return fail(403, 'forbidden');
 	if (app.singers.byId(to)?.roomId !== app.activeRoomId) return fail(404, 'not_found');
+	const replaced = app.rooms.pendingInvite(app.activeRoomId, app.now());
 	const row = app.rooms.invite(app.activeRoomId, host ? fromId : null, to, app.now());
+	if (replaced)
+		app.toSinger?.(replaced.toSingerId, { t: 'event', e: { kind: 'host.invite-cancelled', id: replaced.id } });
 	app.toSinger?.(to, {
 		t: 'event',
 		e: { kind: 'host.invite', id: row.id, from: { singerId: fromId }, expiresAt: iso(row.expiresAt) }
 	});
+	// The server decides expiry; the phones' countdown is display only.
+	setTimeout(() => expireInvite(app, row.id), row.expiresAt - app.now()).unref?.();
+	app.roomChanged?.();
 	return { ok: true, data: { invite: { id: row.id, to: { singerId: to }, expiresAt: iso(row.expiresAt) } } };
 }
 
+/** `DELETE /api/room/host/handover/{id}`: the host who sent it takes it back; the invitee's sheet closes. */
+export function cancelInvite(app: EncoreApp, singerId: string, id: string): HandoverResult<Record<string, never>> {
+	const row = app.rooms.inviteById(id);
+	if (!row || row.roomId !== app.activeRoomId) return fail(404, 'not_found');
+	if (row.fromSingerId !== singerId || app.rooms.host(app.activeRoomId)?.by.singerId !== singerId)
+		return fail(403, 'forbidden');
+	if (row.status !== 'pending' || app.now() >= row.expiresAt) {
+		expireInvite(app, id);
+		return fail(410, 'invite_expired');
+	}
+	if (!app.rooms.settleInvite(id, 'cancelled')) return fail(410, 'invite_expired');
+	app.toSinger?.(row.toSingerId, { t: 'event', e: { kind: 'host.invite-cancelled', id } });
+	app.roomChanged?.();
+	return { ok: true, data: {} };
+}
+
 /** `POST …/handover/{id}/accept|decline`. Only the invitee answers; an answer past `expires_at`, or to an invite
- *  already settled, is `410 invite_expired`; one whose inviter is no longer the host is `409 stale`. */
+ *  already settled, is `410 invite_expired`; one whose inviter is no longer the host is `409 stale`. A decline tells
+ *  the inviter (`host.invite-answer`); an accept is told by `room.patch { host }` and `notice.hostNow`. */
 export function answerInvite(
 	app: EncoreApp,
 	singerId: string,
@@ -45,17 +100,20 @@ export function answerInvite(
 	const now = app.now();
 	if (row.status !== 'pending') return fail(410, 'invite_expired');
 	if (now >= row.expiresAt) {
-		app.rooms.settleInvite(id, 'expired');
+		expireInvite(app, id);
 		return fail(410, 'invite_expired');
 	}
 	if (answer === 'decline') {
 		app.rooms.settleInvite(id, 'declined');
+		tellInviter(app, row, 'declined');
+		app.roomChanged?.();
 		return { ok: true, data: {} };
 	}
 	// The hand-over is the inviter's: if hosting moved since (or someone took a hostless room), it is void.
 	const host = app.rooms.host(app.activeRoomId);
 	if ((host?.by.singerId ?? null) !== row.fromSingerId) {
 		app.rooms.settleInvite(id, 'expired');
+		app.roomChanged?.();
 		return fail(409, 'stale');
 	}
 	if (!app.rooms.settleInvite(id, 'accepted')) return fail(410, 'invite_expired');

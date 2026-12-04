@@ -91,6 +91,16 @@ const SPEC: { d: string; columns?: Record<string, string>; deleted?: string[] }[
 		}
 	},
 	{
+		d: 'D-40',
+		columns: {
+			'rooms.host_lock_all': 'integer, not null, false',
+			'host_asks.room_id': 'text, not null, -',
+			'host_asks.singer_id': 'text, not null, -',
+			'host_asks.control': 'text, not null, -',
+			'host_asks.at': 'integer, not null, -'
+		}
+	},
+	{
 		d: 'D-09',
 		columns: {
 			'crates.id': 'text, not null, -',

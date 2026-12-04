@@ -421,7 +421,8 @@ test("a script's claim names the room's TV until the host locks screens; then it
 
 	// The room's host locks screens: a script's claim only stands in now.
 	expect((await host.request.post('/api/room/host')).status()).toBe(200);
-	expect((await host.request.put('/api/room/host/locks', { data: { locks: ['screens'] } })).status()).toBe(200);
+	const lock = await host.request.put('/api/room/host/locks', { data: { locks: ['screens'], all: false } });
+	expect(lock.status()).toBe(200);
 	const script = rawTv(world, true);
 	expect(await script.outcome).toBe('open');
 	script.ws.send(JSON.stringify({ type: 'tv:claim' }));
