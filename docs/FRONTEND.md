@@ -2235,6 +2235,17 @@ fixture removed from it takes a guard's subject with it. Frames that exist to be
 (`playing={false}`, an explicit position) because a running demo clock makes two frames incomparable, and
 colour props in it are fixture DATA — a person's chosen accent — never theme tokens.
 
+### The /components/enc gallery (A-03)
+
+The redesign's gallery (DS-25), beside the old one and dev-only the same way. Each component has one section
+file, `<Name>.gallery.svelte`, next to the component anywhere under `src/lib/`; it exports a module `meta`
+(`id`, `title`, `surfaces`) and renders the component's states. `Frame.svelte` finds the files with
+`import.meta.glob`, so adding one adds its section with no other edit. `src/lib/gallery/enc/registry.ts` lists
+the parts due at GATE-2 (DL-BLD-05); one with no file yet shows as Pending. `/components/enc/frame` renders the
+sections for one frame (`?frame=phone|wide|tv&text=100|130&phase=…&motion=reduce&section=<id>`): app parts at
+390 / 1280, TV parts only at 960 × 540 (DL-BLD-08). `/components/enc` puts that page in an iframe of the
+frame's size, with toggles.
+
 ## The television surface
 
 The TV is a ten-foot, gesture-poor, unattended surface. It is not a wide phone, and the rules below are

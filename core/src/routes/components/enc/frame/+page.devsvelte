@@ -1,0 +1,5 @@
+<script>
+	import Frame from '$lib/gallery/enc/Frame.svelte';
+</script>
+
+<Frame />
