@@ -13,6 +13,18 @@ export function failOnFixtureFault(locals: object): void {
 	if ((locals as FaultLocals).fixtureFault) error(500, 'internal');
 }
 
+type WakingLocals = { fixtureWaking?: boolean };
+
+/** S-09: `?state=waking` answers the client layouts as a box still starting (01 §7.1), until the state is cleared. */
+export function markFixtureWaking(locals: object): void {
+	(locals as WakingLocals).fixtureWaking = true;
+}
+
+/** Is the box still starting, for a client layout's `load`? shortcut: only the fixture says so today. The server
+ *  boots its room synchronously before it answers anything (app.ts `ensureActive`), so it has no starting window to
+ *  report; that changes when the boot does slow work first. */
+export const roomStarting = (locals: object): boolean => !!(locals as WakingLocals).fixtureWaking;
+
 /** S-04: the served fixture room holds loads (`?state=loading`), on this request and every later one. */
 export function markFixtureHold(locals: object): void {
 	(locals as FaultLocals).fixtureHold = true;

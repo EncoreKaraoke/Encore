@@ -64,7 +64,9 @@ export const en = {
 		},
 		waking: {
 			title: 'The box is starting',
-			body: 'The party opens in a moment. This page tries again by itself.',
+			// Less text (owner's rule): the spinner says it keeps trying, so S-09 §8's "This page tries again by itself."
+			// is cut, pending EncoreUI's answer.
+			body: 'The party opens in a moment.',
 			sr: 'Waiting for the box'
 		},
 		// S-07 Party's over (E4)

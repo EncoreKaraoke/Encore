@@ -8,7 +8,7 @@ import { broadcastTopicFor } from '$lib/server/realtime/room-scope';
 import { getApp } from '$lib/server/app';
 import { buildFixture, parseFixtureRequest, reactionBursts, type FixtureRoom } from './fixtures';
 import { isOverrideKey } from './fixture-registry';
-import { markFixtureFault, markFixtureHold } from '$lib/server/fixture-fault';
+import { markFixtureFault, markFixtureHold, markFixtureWaking } from '$lib/server/fixture-fault';
 import { markFixtureRemoved } from '$lib/server/fixture-removed';
 import { markFixtureReturning } from '$lib/server/fixture-returning';
 
@@ -65,6 +65,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		const states = q.getAll('state').flatMap((s) => s.split(','));
 		if (states.includes('error')) markFixtureFault(event.locals);
 		if (states.includes('loading')) markFixtureHold(event.locals);
+		if (states.includes('waking')) markFixtureWaking(event.locals);
 		return null;
 	}
 
@@ -82,6 +83,7 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 	if (!parsed.ok) return refuse(400, 'bad_request', { field: parsed.field });
 	if (!endpoint && parsed.value.states.includes('error')) markFixtureFault(event.locals);
 	if (!endpoint && parsed.value.states.includes('returning')) markFixtureReturning(event.locals);
+	if (!endpoint && parsed.value.states.includes('waking')) markFixtureWaking(event.locals);
 
 	const room = buildFixture(parsed.value, Date.now());
 	if (!endpoint && room.removed) markFixtureRemoved(event.locals, room.removed);
