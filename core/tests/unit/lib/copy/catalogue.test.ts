@@ -83,8 +83,9 @@ test('AR-39 / DL-BLD-25: every wire notice key has a sentence on the phone and t
 	expect(renderTvNotice('notice.nope', { by: 'Sam' })).toBeNull();
 });
 
-// Every `what` the server sends (03 D-01, D-02, D-05, D-09, D-28), rendered the same way on both surfaces.
-const WIRE_CASES: [string, { by: string; what?: string; name?: string }, string][] = [
+// Every `what` the server sends (03 D-01, D-02, D-05, D-09, D-28), on both surfaces; a 4th entry is the TV's own wording.
+const WIRE_CASES: [string, { by: string; what?: string; name?: string }, string, string?][] = [
+	['notice.join', { by: 'Sam' }, 'Sam joined', 'Sam joined the party'],
 	['notice.line', { by: 'Sam', what: 'move' }, 'Sam changed the order'],
 	['notice.line', { by: 'Sam', what: 'remove', name: 'Priya' }, "Sam took Priya's song out"],
 	['notice.line', { by: 'Sam', what: 'play-next', name: 'Priya' }, "Sam moved Priya's song up"],
@@ -102,14 +103,14 @@ const WIRE_CASES: [string, { by: string; what?: string; name?: string }, string]
 	['notice.crate', { by: 'Sam', what: 'unfeature' }, 'Sam stopped featuring a crate'],
 	['notice.crate', { by: 'Sam', what: 'delete', name: 'Duets' }, 'Sam deleted the Duets crate'],
 	['notice.open', { by: 'Sam' }, 'Room controls are open again'],
-	['notice.duetSolo', { by: 'Sam' }, 'Sam is singing solo now'],
+	['notice.duetSolo', { by: 'Sam' }, 'Sam is singing solo now', 'Sam is singing this one solo'],
 	['notice.endNight', { by: 'Alex' }, 'Alex ended the night']
 ];
 
 test('AR-39: every wire `what` value renders its own sentence on the phone and the TV', () => {
-	for (const [key, args, sentence] of WIRE_CASES) {
+	for (const [key, args, sentence, tv = sentence] of WIRE_CASES) {
 		expect(renderNotice(key, args), `${key} ${args.what}`).toBe(sentence);
-		expect(renderTvNotice(key, args), `tv ${key} ${args.what}`).toBe(sentence);
+		expect(renderTvNotice(key, args), `tv ${key} ${args.what}`).toBe(tv);
 	}
 });
 

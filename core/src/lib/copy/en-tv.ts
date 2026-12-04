@@ -35,7 +35,7 @@ export const t = {
 		},
 		// DL-BLD-25: one entry per 03 D-01 wire key. Skip and pause render as bands (tv.band), never as notices.
 		notice: {
-			join: (n: NoticeArgs) => `${n.by} joined`,
+			join: (n: NoticeArgs) => `${n.by} joined the party`,
 			skip: (n: NoticeArgs) => `${n.by} skipped the song`,
 			pause: (n: NoticeArgs) => `Paused by ${n.by}`,
 			play: (n: NoticeArgs) => `${n.by} pressed play`,
@@ -55,7 +55,7 @@ export const t = {
 					: `${n.by} locked ${CONTROL[n.what as RoomControl] ?? '1 room control'}`,
 			open: () => 'Room controls are open again',
 			'box-hidden': (n: NoticeArgs) => `${n.by} hid the box notice for the room`,
-			duetSolo: (n: NoticeArgs) => `${n.by} is singing solo now`,
+			duetSolo: (n: NoticeArgs) => `${n.by} is singing this one solo`,
 			phase: (n: NoticeArgs) => `${n.by} switched to ${PHASE[n.what as Phase] ?? n.what}`,
 			screen: (n: NoticeArgs) =>
 				n.what === 'restore' ? `${n.by} let ${n.name} back in` : `${n.by} took ${n.name} out`,
