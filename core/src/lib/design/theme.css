@@ -162,6 +162,8 @@
 @utility duration-flicker-tv { --tw-duration: var(--enc-motion-duration-flicker-tv); transition-duration: var(--enc-motion-duration-flicker-tv); animation-duration: var(--enc-motion-duration-flicker-tv); }
 @utility duration-flicker { --tw-duration: var(--enc-motion-duration-flicker); transition-duration: var(--enc-motion-duration-flicker); animation-duration: var(--enc-motion-duration-flicker); }
 @utility duration-hum { --tw-duration: var(--enc-motion-duration-hum); transition-duration: var(--enc-motion-duration-hum); animation-duration: var(--enc-motion-duration-hum); }
+@utility duration-shimmer { --tw-duration: var(--enc-motion-duration-shimmer); transition-duration: var(--enc-motion-duration-shimmer); animation-duration: var(--enc-motion-duration-shimmer); }
+@utility duration-spin { --tw-duration: var(--enc-motion-duration-spin); transition-duration: var(--enc-motion-duration-spin); animation-duration: var(--enc-motion-duration-spin); }
 @utility duration-phase { --tw-duration: var(--enc-motion-duration-phase); transition-duration: var(--enc-motion-duration-phase); animation-duration: var(--enc-motion-duration-phase); }
 @utility duration-done { --tw-duration: var(--enc-motion-duration-done); transition-duration: var(--enc-motion-duration-done); animation-duration: var(--enc-motion-duration-done); }
 @utility duration-toast { --tw-duration: var(--enc-motion-duration-toast); transition-duration: var(--enc-motion-duration-toast); animation-duration: var(--enc-motion-duration-toast); }

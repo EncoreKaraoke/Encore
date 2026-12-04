@@ -59,6 +59,9 @@ const ADDED_2_5 = [
 	'motion.duration.toast-expired',
 	'motion.duration.tv-max',
 	'motion.duration.phone-max',
+	// 02 names these loops; C14 and C16 used literals until they landed.
+	'motion.duration.shimmer',
+	'motion.duration.spin',
 	'motion.coalesce'
 ];
 

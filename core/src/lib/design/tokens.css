@@ -399,6 +399,8 @@
   --enc-motion-duration-flicker-tv: 1200ms; /* TV scene flickering on. */
   --enc-motion-duration-flicker: 1600ms; /* A sign catching: two false starts, then it holds. */
   --enc-motion-duration-hum: 3200ms; /* Idle hum at rest (phases override it). */
+  --enc-motion-duration-shimmer: 1400ms; /* One sweep of a loading skeleton's shimmer (loops). */
+  --enc-motion-duration-spin: 800ms; /* One turn of a spinner (loops). */
   --enc-motion-duration-phase: 8000ms; /* Crossfade when the night changes phase. */
   --enc-motion-duration-done: 2000ms; /* How long Added or Nice! stays. */
   --enc-motion-duration-toast: 5000ms; /* How long a toast with Undo stays. */
