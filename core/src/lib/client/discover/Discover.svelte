@@ -68,7 +68,10 @@
 	// snapshot keeps the link's href across the history entry.
 	let lastLink: string | null = null;
 	let returnTo = $state<string | null>(null);
+	// The route's snapshot calls these through `bind:this`, which knip does not see.
+	/** @knipignore */
 	export const capture = (): string | null => lastLink;
+	/** @knipignore */
 	export function restore(href: string | null): void {
 		returnTo = href;
 	}
