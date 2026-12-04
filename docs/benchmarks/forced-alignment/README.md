@@ -115,7 +115,7 @@ code and the library versions, so a cached run is byte-identical to a fresh one.
 | path | what |
 | --- | --- |
 | `scripts/` | the harness (`e2e.py`, `e2e_lib.py`, `e2e_gates.py`), the truth builders, calibration scripts (`*_gate.py`) and helpers (`bench.py`, `tv_parity.py`, `word_provenance.py`) |
-| `results/` | committed sweeps: `<name>.json` is the summary `--compare` reads, `<name>.cases.jsonl` one line per case |
+| `results/` | committed sweeps: `<name>.json` is the summary `--compare` reads. The per-case digests (`<name>.cases.jsonl`) are not committed: `python3 docs/benchmarks/fetch.py --cases` restores them from the `bench-data-v1` release (`scripts/lift_gate.py` reads w1's) |
 | `gates/` | reject-if gate files, one per wave of work, named for it (`w8.yaml` is the English gate the last sweep passed) |
 | `corpus-truth.json` | each song's measured truth displacement, and which songs leave scoring |
 | `LOG.md` | the archived measurement log |

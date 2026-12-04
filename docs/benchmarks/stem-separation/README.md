@@ -109,8 +109,10 @@ tfr-chosen    229.79s @ 44100 Hz  gain 0.3836
 1.11e-16 is float64 rounding — `(a+b)*g` versus `a*g + b*g`. The bound that matters is one PCM_24 step
 (2^-23 ~ 1.2e-7), nine orders of magnitude larger.
 
-The audio is **not committed**; both scripts rebuild it deterministically and it is gitignored. The
-artist's stems are committed.
+No audio is committed. The artist's stems are assets of the `bench-data-v1` release: run
+`python3 docs/benchmarks/fetch.py` once before `prepare.py`, and it downloads them into
+`benchmark-songs/<song>/` and checks each against the sha256 in `docs/benchmarks/bench-data.json`. The
+derived mixes above are rebuilt from them deterministically.
 
 ### Synthetic (retained as a regression control)
 

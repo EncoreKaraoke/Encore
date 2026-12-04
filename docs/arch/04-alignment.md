@@ -1301,7 +1301,7 @@ between jobs, and within one report `selectable` decides, so no attempt is stamp
 than the job's choice.
 
 **What `selectable` is worth, replayed rather than argued.** Over the original `run_align` baseline's ladders
-(`docs/benchmarks/forced-alignment/results/baseline-v2-run_align.cases.jsonl`, **768** song-modes, one
+(`results/baseline-v2-run_align.cases.jsonl`, fetched by `docs/benchmarks/fetch.py --cases`, **768** song-modes, one
 candidate per attempt as knob-bearing refs make it), core's ranking overrode the worker's own choice in
 **319**: **236** of the **320** wrong texts the worker declined would have been shown anyway — its rejected
 word document, or the line document of an ungated line-sync — **65** right texts it published nothing for

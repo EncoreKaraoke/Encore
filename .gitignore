@@ -91,14 +91,14 @@ parity-report/
 core/data/
 core/media/
 
-# Benchmark audio that a SCRIPT REBUILDS, so it is not committed:
-#   youtube-mix.wav    re-downloaded by docs/benchmarks/stem-separation/scripts/prepare.py
-#   reference-*.wav    re-derived from the artist's stems by the same script, deterministically
-# The STEMS themselves are the irreplaceable input and are committed — they are TheFatRat's royalty-free
-# release, and re-deriving the reference from them is exact, so keeping ~190 MB of derived WAV in history
-# would buy nothing.
-docs/benchmarks/benchmark-songs/*/youtube-mix.wav
-docs/benchmarks/benchmark-songs/*/reference-*.wav
+# Benchmark audio is never committed:
+#   the artist's stems  fetched from the bench-data-v1 release and sha256-checked by docs/benchmarks/fetch.py
+#   youtube-mix.wav     re-downloaded by docs/benchmarks/stem-separation/scripts/prepare.py
+#   reference-*.wav     re-derived from the stems by the same script, deterministically
+docs/benchmarks/benchmark-songs/*/*.wav
+# Per-case digests: the committed results/<name>.json summaries are what --compare reads; the digests live
+# in the same release (`fetch.py --cases`).
+docs/benchmarks/forced-alignment/results/*.cases.jsonl
 
 # The raw caption download is an intermediate; `truth.py` re-fetches it.
 docs/benchmarks/benchmark-songs/*/*.authored*.json3

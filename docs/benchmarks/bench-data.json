@@ -1,0 +1,89 @@
+{
+	"release": "https://github.com/EncoreKaraoke/Encore/releases/download/bench-data-v1",
+	"songs": [
+		{
+			"path": "benchmark-songs/tfr-chosen/01 Chosen Vox.wav",
+			"asset": "tfr-chosen--01-Chosen-Vox.wav",
+			"bytes": 40534808,
+			"sha256": "f6bef1a28bd88110bdd1d10a7f2b2c1f3c801dba81797f886ce4745334b7e010"
+		},
+		{
+			"path": "benchmark-songs/tfr-chosen/02 Chosen Drums.wav",
+			"asset": "tfr-chosen--02-Chosen-Drums.wav",
+			"bytes": 40534808,
+			"sha256": "9821eb8c2b2aae742a314e4e98c9ad93dd33bce1ff5a4bea03155b84a6e393ba"
+		},
+		{
+			"path": "benchmark-songs/tfr-chosen/03 Chosen Backing Instruments.wav",
+			"asset": "tfr-chosen--03-Chosen-Backing-Instruments.wav",
+			"bytes": 40534808,
+			"sha256": "c3686b663bfdd43ac9bd3726352834f4ff73a7ee37322bdf59758e660efa42d6"
+		},
+		{
+			"path": "benchmark-songs/tfr-chosen/04 Chosen Melody Instruments.wav",
+			"asset": "tfr-chosen--04-Chosen-Melody-Instruments.wav",
+			"bytes": 40534808,
+			"sha256": "30e23386efa02b26c2eb0f40b8e810f07fc54f37bd21b5084f87e5e5f0ef1b47"
+		},
+		{
+			"path": "benchmark-songs/tfr-flyaway/Fly Away - Stems 01 Melodies and Brass.wav",
+			"asset": "tfr-flyaway--Fly-Away-Stems-01-Melodies-and-Brass.wav",
+			"bytes": 51349658,
+			"sha256": "20e45b0d59bdf5a8ff2d56383973bb8dc2353833bba879401e98fd10afbfebe2"
+		},
+		{
+			"path": "benchmark-songs/tfr-flyaway/Fly Away - Stems 02 Pads and Bass.wav",
+			"asset": "tfr-flyaway--Fly-Away-Stems-02-Pads-and-Bass.wav",
+			"bytes": 51349658,
+			"sha256": "d56809e3cf1221199b071337872ab59dc29e8646c27ef563c82fe3dfed1ca11d"
+		},
+		{
+			"path": "benchmark-songs/tfr-flyaway/Fly Away - Stems 03 Drums.wav",
+			"asset": "tfr-flyaway--Fly-Away-Stems-03-Drums.wav",
+			"bytes": 51349658,
+			"sha256": "d6d322ff9dd6e2a4397af8b39356fe84a7419cc99691a2bd3472cb7fd5c78633"
+		},
+		{
+			"path": "benchmark-songs/tfr-flyaway/Fly Away - Stems 04 FX.wav",
+			"asset": "tfr-flyaway--Fly-Away-Stems-04-FX.wav",
+			"bytes": 51349658,
+			"sha256": "91de5a63b44857d4f44bdf91b743a1a1fb67946db17648147ef0b7513f78c4a7"
+		},
+		{
+			"path": "benchmark-songs/tfr-flyaway/Fly Away - Stems 05 Vocals Dry.wav",
+			"asset": "tfr-flyaway--Fly-Away-Stems-05-Vocals-Dry.wav",
+			"bytes": 51349658,
+			"sha256": "05022c40eaf24474acf33eae0309808170dee39b12e6eadb7ce895aea9b63b24"
+		},
+		{
+			"path": "benchmark-songs/tfr-flyaway/Fly Away - Stems 06 Vocals Wet.wav",
+			"asset": "tfr-flyaway--Fly-Away-Stems-06-Vocals-Wet.wav",
+			"bytes": 51349658,
+			"sha256": "44b1046646030e1244f6315384c0071710c5e9d3b1fb5cb12982e9e8bf637883"
+		},
+		{
+			"path": "benchmark-songs/tfr-mayday/MAYDAY - ACCAPELLA REFERENCE.wav",
+			"asset": "tfr-mayday--MAYDAY-ACCAPELLA-REFERENCE.wav",
+			"bytes": 65969842,
+			"sha256": "62f2cb41f32b32cebf8583eaa04a9f830eed27d8f4f0acdbd1ec007a61e8f134"
+		},
+		{
+			"path": "benchmark-songs/tfr-mayday/MAYDAY - INSTRUMENTAL REFERENCE.wav",
+			"asset": "tfr-mayday--MAYDAY-INSTRUMENTAL-REFERENCE.wav",
+			"bytes": 65969842,
+			"sha256": "467fc47e34d369fc4cd31e6dfec80cffceb5e0f90648d5fa8fc685bf77f5843d"
+		},
+		{
+			"path": "benchmark-songs/tfr-mayday/MAYDAY - TV TRACK WITHOUT HOOK LEADS REFERENCE.wav",
+			"asset": "tfr-mayday--MAYDAY-TV-TRACK-WITHOUT-HOOK-LEADS-REFERENCE.wav",
+			"bytes": 65969842,
+			"sha256": "4130d71da786eda9f5a4024109988b235e1bde24005df890bc810dce3e01367f"
+		}
+	],
+	"cases": {
+		"path": "forced-alignment/results",
+		"asset": "forced-alignment-cases-v1.tar.gz",
+		"bytes": 4808665,
+		"sha256": "cbb572689b64e6f566f6cdeacc2ea234d0c83a45549ed766e80fb275f5236bfc"
+	}
+}
