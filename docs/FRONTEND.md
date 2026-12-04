@@ -2727,6 +2727,24 @@ and the countdown and answers are `become-host.ts`.
 - shortcut: the countdown uses the phone's clock (no server time offset yet); the dot's drawer row that reopens the
   sheet is G-20's, and the toast's Host controls is C-23's `/room/host` (#2066).
 
+### My playlists (G-12)
+
+`src/lib/client/playlists/MyPlaylists.svelte` at `/playlists` (ENC-PL-112), replacing the stand-in.
+
+- **The lists** live in their own client module (`playlists.svelte.ts`), not the party store: they are not room state
+  (AR-42). It reads `GET /api/me/playlists` (D-08) and mirrors the answer on the phone (`cache.ts`, a versioned
+  localStorage key), so offline, or after a failed read, the page shows the lists saved on this phone. The copy names
+  its owner (the person, else the singer): someone else on the phone never sees it, and it is removed. No push
+  channel: it reads again when the page shows, after a reconnect, and when this phone becomes someone else.
+- **The page:** "Your playlists"; one `PlaylistLine` per list (the first three songs' art overlapped, one at 320 and
+  130 %; the name and count; a chevron), named "Road trip, 6 songs"; New playlist; then the footnote (kept with your
+  account, tonight only, or offline) with Keep them for next time when they don't last. A first-time guest gets the
+  empty box with the one primary, New playlist. Loading is S-04's rows; a failed read with nothing saved is one line
+  and Try again.
+- **Offline**, New playlist waits with its reason (a list needs a server id, AR-23c).
+- shortcut: New playlist opens G-14's sheet once #2015 builds it; a line opens G-13's `/playlists/{id}` once #2014
+  builds it; Keep them goes to `/you` until G-31's `/you/account`; the tablet and wide layouts are phase 5.
+
 ### C8 buttons on new screens
 
 A new screen's root calls `useEncUi()` (`src/lib/design/ui.ts`), and `ui/button` then renders its Encore set

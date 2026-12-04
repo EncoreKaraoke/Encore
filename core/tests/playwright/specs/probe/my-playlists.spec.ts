@@ -1,0 +1,133 @@
+// ENC-PL-112 (G-12; D-08, AR-04, AR-23c): My playlists on a real build, previewed (DL-BLD-58).
+// shortcut: no fixtures run in this build, so the `?at=theo` lists and states (AT-02, AT-05, AT-06's fixtures) land
+// with the fixture-backed probes and parity; G-13 (AT-03, AT-04) and G-14 (New playlist's sheet) aren't built yet.
+import type { Page } from '@playwright/test';
+import { test, expect } from '../../world/fixtures';
+
+const LIST = '[data-region="playlists"]';
+const make = async (page: Page, name: string) =>
+	expect((await page.request.post('/api/me/playlists', { data: { name } })).ok()).toBe(true);
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('G-12-AT-06, AT-01: a first-time guest gets the empty box with New playlist in view at 320 and 130 %', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Sam');
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.goto('/playlists');
+		await page.evaluate(() => (document.documentElement.dataset.text = '130'));
+		await expect(page.locator(LIST)).toContainText('Save songs you love for next time');
+		await expect(page.locator(LIST).getByRole('button', { name: 'New playlist' })).toBeInViewport({ ratio: 1 });
+		await expect(page.locator('[data-region="footnote"]')).toContainText('These last for tonight.');
+		await expect(
+			page.locator('[data-region="footnote"]').getByRole('link', { name: 'Keep them for next time' })
+		).toBeVisible();
+	});
+
+	test('G-12-AT-10, AT-07: each line is named by name and count, art hidden; Tab goes the lines, New playlist, Keep', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Bo');
+		await make(page, 'Road trip');
+		await make(page, 'Shower songs');
+		await page.goto('/playlists');
+		const lines = page.locator(`${LIST} a`);
+		await expect(lines).toHaveCount(2);
+		// Newest change first (D-08).
+		await expect(lines.nth(0)).toHaveAccessibleName('Shower songs, 0 songs');
+		await expect(lines.nth(1)).toHaveAccessibleName('Road trip, 0 songs');
+		await expect(lines.nth(0)).toHaveAttribute('href', /\/playlists\/.+/);
+		await expect(lines.nth(0).locator('.stack')).toHaveAttribute('aria-hidden', 'true');
+		await page.getByRole('heading', { level: 1, name: 'Your playlists' }).focus();
+		await page.keyboard.press('Tab');
+		await expect(lines.nth(0)).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(lines.nth(1)).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('button', { name: 'New playlist' })).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('link', { name: 'Keep them for next time' })).toBeFocused();
+	});
+
+	test('G-12-AT-09, AT-08: offline, the lists saved on this phone still show and New playlist waits; nothing animates', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Cy');
+		await make(page, 'Road trip');
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto('/playlists');
+		await expect(page.locator(`${LIST} a`)).toHaveCount(1);
+		const running = await page.evaluate(
+			() =>
+				document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getTiming().duration) > 1)
+					.length
+		);
+		expect(running).toBe(0);
+		await page.context().setOffline(true);
+		const add = page.getByRole('button', { name: 'New playlist' });
+		await expect(add).toBeDisabled({ timeout: 6_000 });
+		const reason = await add.getAttribute('aria-describedby');
+		expect(reason).toBeTruthy();
+		await expect(page.locator(`[id="${reason}"]`)).toHaveText("Changes wait until you're back.");
+		await expect(page.locator('[data-region="footnote"]')).toContainText('Showing the lists saved on this phone.');
+		await expect(page.locator(`${LIST} a`)).toHaveCount(1);
+		// The phone kept a copy (AR-04).
+		expect(await page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toContain('Road trip');
+		await page.context().setOffline(false);
+		await expect(add).toBeEnabled({ timeout: 15_000 });
+	});
+
+	test("G-12 §7 (#2579 review): another person's copy on this phone never shows, even when the read fails", async ({
+		world
+	}) => {
+		const page = await world.openPhone('Di');
+		await page.goto('/playlists');
+		await expect(page.locator(LIST)).toContainText('Save songs you love for next time');
+		// The last person on this phone left their lists here.
+		await page.evaluate(() =>
+			localStorage.setItem(
+				'enc.playlists.v1',
+				JSON.stringify({
+					owner: 'someone-else',
+					lists: [{ id: 'x', name: 'Not yours', count: 1, readyCount: 1, updatedAt: '', preview: [] }]
+				})
+			)
+		);
+		await page.route('**/api/me/playlists', (r) => r.abort());
+		await page.reload();
+		await expect(page.locator(LIST)).toContainText("Your playlists didn't load");
+		await expect(page.getByText('Not yours')).toHaveCount(0);
+		expect(await page.evaluate(() => localStorage.getItem('enc.playlists.v1'))).toBeNull();
+	});
+
+	test('G-12 §7: the lists are read again when the page shows again', async ({ world }) => {
+		const page = await world.openPhone('Eve');
+		await page.goto('/playlists');
+		await expect(page.locator(LIST)).toContainText('Save songs you love for next time');
+		await make(page, 'Made elsewhere');
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+		await expect(page.locator(`${LIST} a`)).toHaveAccessibleName('Made elsewhere, 0 songs');
+	});
+
+	// The PR's frames: PLAYLIST_SHOTS=<dir> writes them; any other run skips this.
+	test('frames: the lists and the empty box at 390 and 320', async ({ world }) => {
+		const dir = process.env.PLAYLIST_SHOTS;
+		test.skip(!dir, 'PLAYLIST_SHOTS not set');
+		const page = await world.openPhone('Sam');
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto('/playlists');
+		await expect(page.locator(LIST)).toContainText('Save songs you love for next time');
+		await page.evaluate(() => document.fonts.load('700 30px "Encore Sign"').then(() => undefined));
+		await page.screenshot({ path: `${dir}/empty-390.png` });
+		for (const n of ['Road trip', 'Shower songs', "Bartholomew's belters ok"]) await make(page, n);
+		await page.reload();
+		await expect(page.locator(`${LIST} a`)).toHaveCount(3);
+		await page.waitForTimeout(300);
+		await page.screenshot({ path: `${dir}/lists-390.png` });
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.waitForTimeout(300);
+		await page.screenshot({ path: `${dir}/lists-320.png` });
+	});
+});
