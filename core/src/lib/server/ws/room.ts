@@ -234,6 +234,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			const d = diffSnapshots(ws.data.view, next);
 			ws.data.view = next;
 			ws.data.frames.push(entry.rev, d, legacyFor(ws, e));
+			// The old TV plays, pauses and seeks on `playback:state`, and a seek moves no delta (positions are not
+			// compared), so it must not wait out the window or share a frame with the next command.
+			if (e?.type === 'playback:state') ws.data.frames.flush();
 		}
 		tv.boundary();
 		if (state.playback.currentEntryId !== stageSeen) {
