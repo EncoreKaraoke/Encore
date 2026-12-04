@@ -18,6 +18,7 @@
 	import { Reorder } from './useReorder.svelte';
 	import { Swipe } from './useSwipe.svelte';
 	import { REMOVE_PX } from '../gesture';
+	import { focusGrip } from '$lib/queue-drag';
 
 	interface Props {
 		turn: TurnView | ListItemView;
@@ -116,8 +117,8 @@
 
 	let menuOpen = $state(false);
 	let moreBtn = $state<HTMLButtonElement>();
-	let gripBtn = $state<HTMLButtonElement>();
-	// ⋯'s Move up and Move down hand focus to the row's grip, where the row now is (G-13 §6), not back to ⋯.
+	// ⋯'s Move up and Move down hand focus to the row's grip, where the row now is (G-13 §6), not back to ⋯. Found again
+	// by `data-grip` after the redraw, since a captured element may be detached by the move (as queue-drag's focusGrip).
 	let backToGrip = false;
 	const reorder = new Reorder(
 		() => ({ index, count, title: turn.song.title }),
@@ -223,7 +224,7 @@
 					<button
 						type="button"
 						class="grip"
-						bind:this={gripBtn}
+						data-grip={turn.id}
 						aria-pressed={reorder.held !== null}
 						aria-label={t.line.gripAria(label)}
 						onkeydown={reorder.key}
@@ -267,7 +268,7 @@
 				if (!backToGrip) return moreBtn?.focus();
 				backToGrip = false;
 				// After the list has redrawn, so the row's move doesn't take the focus with it.
-				void tick().then(() => (gripBtn ?? moreBtn)?.focus());
+				void tick().then(() => focusGrip(turn.id, moreBtn));
 			}}
 		/>
 	{/if}
