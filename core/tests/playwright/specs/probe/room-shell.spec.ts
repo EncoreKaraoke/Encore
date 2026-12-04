@@ -74,6 +74,52 @@ test.describe('previewed', () => {
 		await expect(page).toHaveURL(/\/you$/);
 	});
 
+	test('C-04 §3.1: the page title takes focus on arrival, going in and coming Back (after SvelteKit’s focus reset)', async ({
+		world
+	}) => {
+		const page = await world.openPhone('Di');
+		await page.setViewportSize({ width: 390, height: 800 });
+		const h1 = page.locator('[data-region="room-head"] h1');
+		// Focused, and still focused once the navigation has settled (SvelteKit resets focus at its end).
+		const titled = async (url: RegExp) => {
+			await expect(page).toHaveURL(url);
+			await page.waitForTimeout(400);
+			expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('H1');
+		};
+		await page.goto('/room');
+		await titled(/\/room$/);
+		// In: the hub's Turns row by keyboard, a client navigation.
+		await page
+			.locator('[data-region="room-hub-areas"]')
+			.getByRole('link', { name: /^Turns/ })
+			.focus();
+		await page.keyboard.press('Enter');
+		await titled(/\/room\/turns$/);
+		// Back with the page's own Back by keyboard (history.back()), then the browser's.
+		await back(page).focus();
+		await page.keyboard.press('Enter');
+		await titled(/\/room$/);
+		await page.goForward();
+		await titled(/\/room\/turns$/);
+		await page.goBack();
+		await titled(/\/room$/);
+		// Out to another place by its tab, and Back into the hub.
+		await page.getByRole('link', { name: 'Discover' }).first().click();
+		await expect(page).not.toHaveURL(/\/room/);
+		await page.goBack();
+		await titled(/\/room$/);
+		// Wide: the split nav's own rows.
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page
+			.locator(NAV)
+			.getByRole('link', { name: /^Turns/ })
+			.click();
+		await titled(/\/room\/turns$/);
+		await page.goBack();
+		await titled(/\/room$/);
+		await expect(h1).toBeFocused();
+	});
+
 	// The PR's frames: ROOM_SHOTS=<dir> writes them; any other run skips this.
 	test('frames: the shell at 390, 1000 and 1280', async ({ world }) => {
 		const dir = process.env.ROOM_SHOTS;
