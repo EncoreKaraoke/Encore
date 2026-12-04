@@ -40,7 +40,8 @@ import { phoneCap } from '../singers/join';
 import { featureForPhase } from '../crates/featured';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { typedOrigin } from '../public-origin';
-import { buildTvSnapshot, previousCodeOf, stageMediaOf } from '../tv/tv-snapshot';
+import { buildTvSnapshot, previousCodeOf, stageMediaOf, TV_TIMINGS } from '../tv/tv-snapshot';
+import { phaseAsk, TvHolds } from '../tv/holds';
 import type { FixtureTv, FixtureTvFacts } from '../fixture-tv';
 import { tvFeaturedCrate } from '../tv/featured';
 import { diffTv } from '../tv/tv-diff';
@@ -303,6 +304,24 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		send(ws, { t: 'snapshot', epoch: ring.epoch, rev: ring.rev, room: ws.data.tv ?? room, legacy });
 	}
 
+	// D-21: the between-songs cards (T-09, T-10, T-11) and the one timer that ends each, so the TV leaves it on time.
+	const holds = new TvHolds(TV_TIMINGS);
+	let holdTimer: ReturnType<typeof setTimeout> | undefined;
+	/** The card on show now: none over a song; a featured card ends with its crate (D-09). */
+	function holdNow(room: RoomSnapshot, featured: boolean) {
+		if (!featured) holds.drop('featured');
+		return holds.at(app.now(), room.now === null);
+	}
+	/** After each broadcast: one more when the card on show ends, which shows the next or returns to the lobby. */
+	function armHold(): void {
+		clearTimeout(holdTimer);
+		const end = holds.endsAt();
+		if (end === null) return;
+		holdTimer = setTimeout(() => broadcast(null), Math.max(0, end - app.now()) + 1);
+		holdTimer.unref?.();
+	}
+	app.tvHold = (card) => holds.ask(card);
+
 	/** `fixture`: a D-32 fixture room's own TV facts, which stand in for the box's (its code rotation, its start-up). */
 	function tvSnapshotOf(ws: Ws, room: RoomSnapshot, fixture?: FixtureTvFacts): TvSnapshot {
 		const screen = tv.screenState(ws);
@@ -310,6 +329,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		const previousCode = fixture
 			? fixture.previousCode
 			: previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now());
+		const hold = fixture ? null : holdNow(room, !!featuredCrate);
 		return buildTvSnapshot(room, {
 			now: app.now(),
 			...(previousCode && { previousCode }),
@@ -319,7 +339,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// D-47: the T-07 scene mirrors a blocked sound on the room's TV only; a copy is muted anyway.
 			scene: {
 				audioBlocked: tv.seated(ws) && screen.audioBlocked,
-				...(fixture?.boxReady === false && { boxReady: false })
+				...(fixture?.boxReady === false && { boxReady: false }),
+				...(hold && { hold })
 			},
 			...(fixture?.last && { payload: { last: fixture.last } }),
 			joinOrigin: ws.data.joinOrigin ?? '',
@@ -458,6 +479,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			}
 		}
 		tv.boundary();
+		armHold();
 		if (state.playback.currentEntryId !== stageSeen) {
 			stageSeen = state.playback.currentEntryId;
 			queueMicrotask(phaseTick);
@@ -491,8 +513,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	 *  as an `event`, to the one person it asks. */
 	function phaseChanged(step: PhaseStep, by?: PersonRef): void {
 		if (!step.changed) return;
-		// A phase start features its linked crate (D-09), in the same room.patch, unless one is featured by hand.
-		if (step.switched) featureForPhase(app, step.switched);
+		if (step.switched) {
+			// D-21: the room's TV shows the change between songs for `phaseMs` (T-09), then any crate it featured (T-10).
+			holds.ask(phaseAsk(tvView?.room.phase, step.switched));
+			// A phase start features its linked crate (D-09), in the same room.patch, unless one is featured by hand.
+			if (featureForPhase(app, step.switched) && app.rooms.featured(app.activeRoomId).crateId)
+				holds.ask({ kind: 'featured' });
+		}
 		const at = new Date(app.now()).toISOString();
 		roomChanged(...(step.switched && by ? [{ key: 'notice.phase' as const, by, what: step.switched, at }] : []));
 		const ask = step.prompt;

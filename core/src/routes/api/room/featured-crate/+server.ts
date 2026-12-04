@@ -21,6 +21,8 @@ export const PUT: RequestHandler = (event) =>
 		const was = app.rooms.featured(room).crateId;
 		const wasName = was ? app.crates.get(room, was)?.name : undefined;
 		featureByHand(app, crate?.id ?? null, singerId);
+		// D-21: a newly featured crate gets its T-10 card on the TV, between songs.
+		if (crate && crate.id !== was) app.tvHold?.({ kind: 'featured' });
 		const at = new Date(app.now()).toISOString();
 		const by = byOf(app, singerId)!;
 		if (crate) app.roomChanged?.({ key: 'notice.crate', by, what: 'feature', name: crate.name, at });
