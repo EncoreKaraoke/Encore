@@ -84,11 +84,8 @@ test('a guest removes someone away: the sheet, the toast, then their turns leave
 	await maya.waitForTimeout(600);
 	await frame(maya, testInfo, 'phone-320-toast');
 
-	// The name is held through the Undo window, then free: Theo's turns have left the queue.
-	expect(await joinStatus(browser, world, 'Theo')).toBe(409);
-	await expect
-		.poll(() => joinStatus(browser, world, 'Theo'), { timeout: HOLD_MS + 10_000, intervals: [1_000] })
-		.toBe(200);
+	// The removal is at once (D-24): Theo's turns have left the queue and the name is free.
+	await expect.poll(() => joinStatus(browser, world, 'Theo'), { timeout: 10_000, intervals: [500] }).toBe(200);
 	// The Theo on the list now is the new guest who took the name, with no turns.
 	await maya.reload();
 	await expect(away(maya).getByText('Theo', { exact: true })).toHaveCount(1);
@@ -106,6 +103,7 @@ test('Undo inside the window keeps them, their turns and their name', async ({ w
 	await maya.getByRole('button', { name: 'Undo' }).click();
 	await expect(away(maya).getByText('Theo')).toBeVisible();
 
+	// Restored in place (D-24): the name is Theo's again, past the Undo window too.
 	await maya.waitForTimeout(HOLD_MS);
 	expect(await joinStatus(browser, world, 'Theo')).toBe(409);
 	await maya.reload();
@@ -120,15 +118,15 @@ test('a guest removes someone here, and their phone is let go; never themselves'
 		here: { id: string; displayName: string }[];
 	};
 	const self = people.here.find((p) => p.displayName === 'Maya')!.id;
-	expect((await maya.request.post(`/api/people/${self}/remove`)).status()).toBe(409);
+	expect((await maya.request.post(`/api/room/people/${self}/remove`)).status()).toBe(409);
 
 	await maya.goto('/settings/people');
 	await askRemove(maya, 'Ana');
 	await maya.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
 	await expect(maya.getByText('Ana removed')).toBeVisible();
-	// Ana's session ends with the window: her phone is back on the join screen.
+	// Ana's session ends at once (D-24): her phone is let go.
 	await expect
-		.poll(async () => (await ana.request.get('/api/me')).status(), { timeout: HOLD_MS + 10_000, intervals: [1_000] })
+		.poll(async () => (await ana.request.get('/api/me')).status(), { timeout: 10_000, intervals: [500] })
 		.not.toBe(200);
 });
 
@@ -146,20 +144,25 @@ test('with people locked by the room host, a guest is refused and the host still
 	};
 	expect(people.here.every((p) => !p.canRemove)).toBe(true);
 	const anaId = people.here.find((p) => p.displayName === 'Ana')!.id;
-	const refused = await maya.request.post(`/api/people/${anaId}/remove`);
+	const refused = await maya.request.post(`/api/room/people/${anaId}/remove`);
 	expect(refused.status()).toBe(403);
 	expect(await refused.json()).toMatchObject({ ok: false, code: 'locked' });
 	await maya.goto('/settings/people');
 	await expect(here(maya).getByText('Ana', { exact: true })).toBeVisible();
 	await expect(maya.getByRole('button', { name: 'Remove Ana', exact: true })).toHaveCount(0);
-	expect((await hana.request.post(`/api/people/${anaId}/remove`)).status()).toBe(200);
-	expect((await hana.request.delete(`/api/people/${anaId}/remove`)).status()).toBe(200);
+	const removed = await hana.request.post(`/api/room/people/${anaId}/remove`);
+	expect(removed.status()).toBe(200);
+	const { data } = (await removed.json()) as { data: { undo: string } };
+	const restore = (as: Page) => as.request.post(`/api/room/people/${anaId}/restore`, { data: { undo: data.undo } });
+	expect((await restore(maya)).status(), 'a guest under the lock may not restore').toBe(403);
+	expect((await restore(hana)).status()).toBe(200);
+	expect((await restore(hana)).status(), 'single use').toBe(410);
 });
 
 test('the People routes answer no one who has not joined', async ({ world, browser }) => {
 	const ctx = await browser.newContext({ baseURL: world.baseURL });
 	expect((await ctx.request.get('/api/people')).status()).toBe(401);
-	expect((await ctx.request.post('/api/people/x/remove')).status()).toBe(401);
-	expect((await ctx.request.delete('/api/people/x/remove')).status()).toBe(401);
+	expect((await ctx.request.post('/api/room/people/x/remove')).status()).toBe(401);
+	expect((await ctx.request.post('/api/room/people/x/restore', { data: { undo: 'x' } })).status()).toBe(401);
 	await ctx.close();
 });

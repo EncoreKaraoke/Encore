@@ -40,13 +40,15 @@
 	});
 
 	const songs = (n: number) => (n === 1 ? '1 song' : `${n} songs`);
-	const path = (p: RoomPerson) => `/api/people/${encodeURIComponent(p.id)}/remove`;
+	// shim: legacy-adapter. D-24's endpoints; the new People screen replaces this page in its switch PR.
+	const path = (p: RoomPerson, what: 'remove' | 'restore') => `/api/room/people/${encodeURIComponent(p.id)}/${what}`;
 
 	async function remove() {
 		const p = asking;
 		if (!p || busy) return;
 		busy = true;
-		const r = await fetch(path(p), { method: 'POST' }).catch(() => null);
+		const r = await fetch(path(p, 'remove'), { method: 'POST' }).catch(() => null);
+		const undo = r?.ok ? ((await r.json().catch(() => null)) as { data?: { undo?: string } } | null)?.data?.undo : null;
 		busy = false;
 		asking = null;
 		if (!r?.ok) {
@@ -65,7 +67,11 @@
 				label: 'Undo',
 				onClick: async () => {
 					delete undoToasts[p.id];
-					const u = await fetch(path(p), { method: 'DELETE' }).catch(() => null);
+					const u = await fetch(path(p, 'restore'), {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ undo })
+					}).catch(() => null);
 					if (!u?.ok) toast.error('Too late to undo', { duration: 4000 });
 					await refresh();
 				}

@@ -1,38 +1,59 @@
-// Removing someone on the People page (proposal 50): who may, what waits out the Undo window, and what a removal frees.
+// ENC-API-067 (D-24): removing someone, at once, and its 10 s restore. Who may (the `people` room control, D-02), what a
+// removal does (their turns, the stage, the host, their phone told first) and what a restore puts back.
 import { test, expect } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
-import { assertNameFree, doJoin, NameTakenError } from '$lib/server/singers/join';
-import { listPeople, requestRemove, undoRemove } from '$lib/server/singers/remove';
+import { assertNameFree, doJoin } from '$lib/server/singers/join';
+import { listPeople, removePerson, restorePerson } from '$lib/server/singers/remove';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SettingsRepository } from '$lib/server/state/settings-repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { PlayTracker } from '$lib/server/media/plays';
-import { EMPTY_SONG_PROFILE, SINGER_COLORS, type Media, type QueueEntry, type ServerEvent } from '$lib/contract';
+import { createSigner } from '$lib/server/signed-token';
+import { handlePlayerCommand } from '$lib/server/realtime/player';
+import { serverHub } from '$lib/server/app';
+import {
+	REMOVE_UNDO_MS,
+	EMPTY_SONG_PROFILE,
+	SINGER_COLORS,
+	isWaiting,
+	type Media,
+	type QueueEntry
+} from '$lib/contract';
+import type { RoomNotice } from '$lib/contract/socket';
 import type { EncoreApp } from '$lib/server/app';
 
-const NOW = 1_700_000_000_000;
+const T0 = 1_700_000_000_000;
 
 function harness() {
 	const db = migratedDb();
 	const rooms = new RoomRepository(db);
-	const published: ServerEvent[] = [];
-	const released: string[] = [];
+	let now = T0;
+	/** Every side effect, in the order it happened: the removed phone must hear first. */
+	const log: string[] = [];
+	const notices: RoomNotice[] = [];
 	const app = {
 		state: new AuthoritativeState(),
 		singers: new SingerRepository(db),
 		rooms,
-		activeRoomId: rooms.ensureActive(NOW).id,
+		activeRoomId: rooms.ensureActive(T0).id,
 		presence: new PresenceTracker(),
 		plays: new PlayTracker(() => {}),
 		settings: new SettingsRepository(db),
 		mediaById: new Map<string, Media>(),
-		publish: (e: ServerEvent) => published.push(e),
-		releaseSinger: (id: string) => released.push(id),
-		now: () => NOW
+		signer: createSigner(undefined, () => now),
+		workerHub: { canMake: () => true, canFetch: () => true, dispatch: () => {} },
+		// The night log and the job queue are not what this tests: every call answers nothing.
+		nights: new Proxy({}, { get: () => () => undefined }),
+		jobs: new Proxy({}, { get: () => () => [] }),
+		publish: (e: { type: string }) => log.push(`publish ${e.type}`),
+		releaseSinger: (id: string) => log.push(`release ${id}`),
+		removedYou: (id: string, by: { singerId: string }) => log.push(`removed-you ${id} by ${by.singerId}`),
+		roomChanged: (...n: RoomNotice[]) => notices.push(...n),
+		now: () => now
 	} as unknown as EncoreApp;
-	const join = (name: string, online: boolean) => {
+	const join = (name: string, online = true) => {
 		const s = doJoin(app, { displayName: name, color: SINGER_COLORS[0] }).singer;
 		if (online) app.presence.connect(s.id);
 		return s;
@@ -54,112 +75,137 @@ function harness() {
 			entry: { id, mediaId: id, singerId, status: 'queued', rotationSeq: -1, addedAt: 1 } as QueueEntry
 		});
 	};
-	return { app, published, released, join, queue, room: app.activeRoomId };
+	const line = () =>
+		app.state.entries
+			.filter(isWaiting)
+			.sort((a, b) => a.rotationSeq - b.rotationSeq)
+			.map((e) => e.id);
+	const advance = (ms: number) => (now += ms);
+	return { app, log, notices, join, queue, line, advance, room: app.activeRoomId };
 }
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-test('a guest removes someone away: their songs leave, the night ends, the name is free', async () => {
-	const { app, published, released, join, queue, room } = harness();
-	const maya = join('Maya', true);
+test('a removal is at once: their phone hears first, then their turns go, the name is free, the room is told', () => {
+	const { app, log, notices, join, queue, line, room } = harness();
+	const maya = join('Maya');
 	const theo = join('Theo', false);
 	queue('t1', theo.id);
-	queue('t2', theo.id);
 	queue('m1', maya.id);
+	queue('t2', theo.id);
+	expect(listPeople(app, room, { singerId: maya.id }).away).toMatchObject([{ id: theo.id, songs: 2, canRemove: true }]);
 
-	const people = listPeople(app, room, { singerId: maya.id });
-	expect(people.away).toMatchObject([{ id: theo.id, songs: 2, canRemove: true }]);
-	expect(people.here).toMatchObject([{ id: maya.id, canRemove: false }]);
-
-	expect(requestRemove(app, room, { singerId: maya.id }, theo.id, 5)).toEqual({ held: true });
-	// Held: still in the queue and the room, but off the list.
-	expect(app.state.entries).toHaveLength(3);
-	expect(listPeople(app, room, { singerId: maya.id }).away).toEqual([]);
-
-	await wait(20);
-	expect(app.state.entries.map((e) => e.id)).toEqual(['m1']);
-	expect(released).toEqual([theo.id]);
-	expect(published).toContainEqual({ type: 'singer:left', singerId: theo.id });
-	expect(app.singers.byId(theo.id)?.sessionToken).not.toBe(theo.sessionToken);
+	log.length = 0;
+	const r = removePerson(app, room, { singerId: maya.id }, theo.id);
+	expect(r).toMatchObject({ undo: expect.any(String) });
+	expect(log[0], 'room.removed-you before any other delta').toBe(`removed-you ${theo.id} by ${maya.id}`);
+	expect(log).toContain(`release ${theo.id}`);
+	expect(line()).toEqual(['m1']);
+	expect(app.singers.bySessionToken(theo.sessionToken)).toBeNull();
 	expect(() => assertNameFree(app, room, 'Theo')).not.toThrow();
+	expect(notices).toMatchObject([{ key: 'notice.person', by: { singerId: maya.id }, name: 'Theo' }]);
 });
 
-test('Undo inside the window keeps everything', async () => {
-	const { app, join, queue, room } = harness();
-	const maya = join('Maya', true);
+test('restore within 10 s puts the person and their turns back in place, with the same phone', () => {
+	const { app, join, queue, line, advance, room } = harness();
+	const maya = join('Maya');
 	const theo = join('Theo', false);
 	queue('t1', theo.id);
-	requestRemove(app, room, { singerId: maya.id }, theo.id, 5);
-	expect(undoRemove(app, { singerId: maya.id }, theo.id)).toBe('undone');
-	await wait(20);
-	expect(app.state.entries.map((e) => e.id)).toEqual(['t1']);
-	expect(() => assertNameFree(app, room, 'Theo')).toThrow(NameTakenError);
-	expect(undoRemove(app, { singerId: maya.id }, theo.id)).toBe('gone');
+	queue('m1', maya.id);
+	queue('t2', theo.id);
+	queue('m2', maya.id);
+	const before = line();
+	const r = removePerson(app, room, { singerId: maya.id }, theo.id) as { undo: string };
+	advance(REMOVE_UNDO_MS - 1);
+	expect(restorePerson(app, { singerId: maya.id }, r.undo, theo.id)).toBe('restored');
+	expect(line()).toEqual(before);
+	expect(app.singers.bySessionToken(theo.sessionToken)?.id).toBe(theo.id);
+	// Single use.
+	expect(restorePerson(app, { singerId: maya.id }, r.undo, theo.id)).toBe('expired');
 });
 
-test('with no host, anyone joined may undo; with `people` locked, only the asker or the host may', () => {
-	const { app, join, room } = harness();
-	const maya = join('Maya', true);
-	const ana = join('Ana', true);
+test('restore is refused once the window is gone, for a forged token, or for another person', () => {
+	const { app, join, queue, line, advance, room } = harness();
+	const maya = join('Maya');
 	const theo = join('Theo', false);
-	requestRemove(app, room, { singerId: maya.id }, theo.id, 60_000);
-	expect(undoRemove(app, { singerId: ana.id }, theo.id)).toBe('undone');
+	const ana = join('Ana', false);
+	queue('t1', theo.id);
+	const r = removePerson(app, room, { singerId: maya.id }, theo.id) as { undo: string };
+	expect(
+		restorePerson(
+			app,
+			{ singerId: maya.id },
+			createSigner().sign('person-restore', { singerId: theo.id, by: maya.id }, 9_000),
+			theo.id
+		)
+	).toBe('expired');
+	expect(restorePerson(app, { singerId: maya.id }, r.undo, ana.id)).toBe('expired');
+	advance(REMOVE_UNDO_MS + 2_001);
+	expect(restorePerson(app, { singerId: maya.id }, r.undo, theo.id)).toBe('expired');
+	expect(line()).toEqual([]);
+});
 
-	app.rooms.takeHost(room, maya.id, NOW);
-	requestRemove(app, room, { singerId: maya.id }, theo.id, 60_000);
+test('with no host anyone joined may restore; with `people` locked only the remover or the host', () => {
+	const { app, join, room } = harness();
+	const maya = join('Maya');
+	const ana = join('Ana');
+	const theo = join('Theo', false);
+	const r1 = removePerson(app, room, { singerId: maya.id }, theo.id) as { undo: string };
+	expect(restorePerson(app, { singerId: ana.id }, r1.undo, theo.id)).toBe('restored');
+
+	app.rooms.takeHost(room, maya.id, T0);
 	app.rooms.setHostLocks(room, ['people']);
-	expect(undoRemove(app, { singerId: ana.id }, theo.id)).toBe('forbidden');
+	const r2 = removePerson(app, room, { singerId: maya.id }, theo.id) as { undo: string };
+	expect(restorePerson(app, { singerId: ana.id }, r2.undo, theo.id)).toBe('forbidden');
 	// An admin session alone grants nothing in room controls (API-07).
-	expect(undoRemove(app, { host: true }, theo.id)).toBe('forbidden');
-	expect(undoRemove(app, { singerId: maya.id }, theo.id)).toBe('undone');
+	expect(restorePerson(app, { host: true }, r2.undo, theo.id)).toBe('forbidden');
+	expect(restorePerson(app, { singerId: maya.id }, r2.undo, theo.id)).toBe('restored');
 });
 
-test('anyone joined removes someone here or away, never themselves; an admin session alone may not (API-07)', async () => {
-	const { app, released, join, room } = harness();
-	const maya = join('Maya', true);
-	const ana = join('Ana', true);
-	expect(requestRemove(app, room, { singerId: maya.id }, maya.id)).toEqual({ refused: 'self' });
-	expect(requestRemove(app, room, { singerId: maya.id }, 'nobody')).toEqual({ refused: 'unknown' });
-	expect(requestRemove(app, room, { host: true }, ana.id)).toEqual({ refused: 'locked' });
-	expect(listPeople(app, room, { host: true }).here.some((p) => p.canRemove)).toBe(false);
-	expect(listPeople(app, room, { singerId: maya.id }).here.map((p) => [p.id, p.canRemove])).toEqual([
-		[maya.id, false],
-		[ana.id, true]
-	]);
-
-	expect(requestRemove(app, room, { singerId: maya.id }, ana.id, 5)).toEqual({ held: true });
-	await wait(20);
-	expect(released).toEqual([ana.id]);
-});
-
-test('with `people` locked a guest is refused `locked` and sees no Remove; the host still removes', async () => {
-	const { app, released, join, room } = harness();
-	const maya = join('Maya', true);
-	const ana = join('Ana', true);
-	const theo = join('Theo', false);
-	app.rooms.takeHost(room, maya.id, NOW);
-	app.rooms.setHostLocks(room, ['people']);
-	expect(requestRemove(app, room, { singerId: ana.id }, theo.id)).toEqual({ refused: 'locked' });
-	expect(listPeople(app, room, { singerId: ana.id }).away).toMatchObject([{ id: theo.id, canRemove: false }]);
-	expect(requestRemove(app, room, { singerId: maya.id }, theo.id, 5)).toEqual({ held: true });
-	await wait(20);
-	expect(released).toEqual([theo.id]);
-});
-
-test('removing the host ends the hosting: its locks go with it', async () => {
+test('who may remove: never yourself, nobody unknown, no admin session alone, nobody under a locked `people`', () => {
 	const { app, join, room } = harness();
-	const maya = join('Maya', true);
-	const ana = join('Ana', true);
-	app.rooms.takeHost(room, ana.id, NOW);
-	expect(requestRemove(app, room, { singerId: maya.id }, ana.id, 5)).toEqual({ held: true });
-	await wait(20);
+	const maya = join('Maya');
+	const ana = join('Ana');
+	const theo = join('Theo', false);
+	expect(removePerson(app, room, { singerId: maya.id }, maya.id)).toEqual({ refused: 'self' });
+	expect(removePerson(app, room, { singerId: maya.id }, 'nobody')).toEqual({ refused: 'unknown' });
+	expect(removePerson(app, room, { host: true }, ana.id)).toEqual({ refused: 'locked' });
+	app.rooms.takeHost(room, maya.id, T0);
+	app.rooms.setHostLocks(room, ['people']);
+	expect(removePerson(app, room, { singerId: ana.id }, theo.id)).toEqual({ refused: 'locked' });
+	expect(listPeople(app, room, { singerId: ana.id }).away).toMatchObject([{ id: theo.id, canRemove: false }]);
+	expect(removePerson(app, room, { singerId: maya.id }, theo.id)).toMatchObject({ undo: expect.any(String) });
+});
+
+test('removing the host clears the host', () => {
+	const { app, join, room } = harness();
+	const maya = join('Maya');
+	const ana = join('Ana');
+	app.rooms.takeHost(room, ana.id, T0);
+	expect(removePerson(app, room, { singerId: maya.id }, ana.id)).toMatchObject({ undo: expect.any(String) });
 	expect(app.rooms.host(room)).toBeNull();
+});
+
+test('removing the singer on stage skips the song first, under the skip rules', () => {
+	const { app, join, queue, room } = harness();
+	const maya = join('Maya');
+	const theo = join('Theo');
+	queue('t1', theo.id);
+	queue('m1', maya.id);
+	handlePlayerCommand({ cmd: 'play' }, serverHub(app, theo.id));
+	expect(app.state.playback.currentEntryId).toBe('t1');
+
+	app.settings.setRoom({ whoCanSkip: 'singer' }, room);
+	expect(removePerson(app, room, { singerId: maya.id }, theo.id)).toEqual({ refused: 'not_yours' });
+	expect(app.state.playback.currentEntryId).toBe('t1');
+
+	app.settings.setRoom({ whoCanSkip: 'everyone' }, room);
+	expect(removePerson(app, room, { singerId: maya.id }, theo.id)).toMatchObject({ undo: expect.any(String) });
+	expect(app.state.playback.currentEntryId).toBe('m1');
 });
 
 test('someone in another room is unknown here', () => {
 	const { app, join, room } = harness();
-	const maya = join('Maya', true);
-	const other = app.rooms.create(NOW);
-	const away = app.singers.create('Far', 2, NOW, other.id);
-	expect(requestRemove(app, room, { singerId: maya.id }, away.id)).toEqual({ refused: 'unknown' });
+	const maya = join('Maya');
+	const other = app.rooms.create(T0);
+	const far = app.singers.create('Far', 2, T0, other.id);
+	expect(removePerson(app, room, { singerId: maya.id }, far.id)).toEqual({ refused: 'unknown' });
 });

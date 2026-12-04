@@ -854,7 +854,7 @@ A singer's cookie runs the party; the host's runs the machine ([The host key](#t
   guests get no metrics (D-16). HOST-ONLY (403): the `/metrics/[mediaId]` and `/admin` pages; the song page offers the
   lyrics re-pick to the host alone. ROOM CONTROLS (D-02, [The room host](#the-room-host)): every field of
   `PUT /api/room/settings` (`settings`), `POST /api/screens` (`screens`), `POST /api/room/night/show` (`night`) and
-  `POST|DELETE /api/people/:id/remove` (`people`) are any joined singer's, `401 not_joined` without a session in
+  `POST /api/room/people/{id}/remove` and `…/restore` (`people`) are any joined singer's, `401 not_joined` without a session in
   the active room and `403 locked` when the room's host locked that control; an admin session alone is not joined.
   `POST|DELETE /api/room/host` and `PUT /api/room/host/locks` are the room host's own. Everything that mutates a caller's own record or queues work is
   session-gated: `POST /api/process` stays a singer's, because picking a song to sing is the party.
@@ -1418,18 +1418,22 @@ room on Settings → People, so their name is free and their turns stop waiting.
 - **`GET /api/people`** answers `{ here, away }`, each row `{ id, displayName, color, songs, canRemove }`, for the
   asker's room only. `songs` counts the turns a removal would take off the queue. 401 for anyone not joined and
   not the host.
-- **`POST /api/people/:singerId/remove`** starts a hold of 10 seconds (`REMOVE_UNDO_MS`, the toast's length) plus
-  2 seconds of grace, and answers `{ pending, undoMs }`. The person leaves the list at once and keeps everything
-  until the hold ends. Refused: 404 when the id is not a member of the asker's room, 409 for yourself, `403 locked`
-  (or `401 not_joined`) from the room gate. A second request for someone already held is a no-op.
-- **`DELETE /api/people/:singerId/remove`** cancels a hold: by whoever asked for it, or anyone the `people` control
-  lets in (the room gate's refusal otherwise), and 409 once the hold has ended.
-- **When the hold ends**, the night ends as a Leave does: `doLeave` takes their queued turns off the queue (a
-  playing one is left to finish) and forgets their presence, `endSession` replaces the token, their sockets are
-  released and `singer:left` is broadcast. The name is free at once. A kept person's devices and history are
-  untouched, so they can come back with Welcome back. Reconnecting during the hold no longer drops it (#1614's
-  rule is gone with D-02: being here is no longer what keeps a guest's removal from you); an Undo is the way back.
-- **In memory.** A hold does not survive a restart; a restart cancels it.
+- **`POST /api/room/people/{singerId}/remove`** (D-24) removes them at once and answers `ApiOk<{ undo }>`. Refused:
+  `404 not_found` when the id is not a member of the asker's room, `409` for yourself, `403 locked` (or
+  `401 not_joined`) from the room gate. The singer on stage is skipped first, under the skip rules (D-05): a skip
+  the room refuses refuses the removal (`403 not_yours` under "Who can skip: the singer", `403 locked`).
+- **What a removal does, in order.** Their phones hear `room.removed-you {by}` in a frame of its own, sent at once
+  and ahead of every delta of the removal. Then the night ends as a Leave does: `doLeave` takes their waiting turns
+  off the queue, forgets their presence and ends the hosting if they hosted; `endSession` replaces the token, their
+  sockets are released and `singer:left` is broadcast. The room hears `notice.person {by, name}`. The name is free
+  at once. A kept person's devices and history are untouched, so they can come back with Welcome back.
+- **`POST /api/room/people/{singerId}/restore { undo }`** within 10 seconds (`REMOVE_UNDO_MS`) plus 2 seconds of
+  grace puts back their session (the same phone is in again once it reconnects; away until then) and each waiting
+  turn beside its old neighbour, as a line Undo does. `undo` is signed by the app's signer over ids only and is
+  single use; a forged, spent or late one is `410 undo_expired`. By whoever removed them, or anyone the `people`
+  control lets in (the room gate's refusal otherwise). A turn whose song was deleted since is not booked again.
+  shortcut: a host the removal cleared stays cleared, and a skipped song stays skipped.
+- **In memory.** What a restore puts back does not survive a restart; a restart voids the token.
 
 | Attack                                                                 | Outcome                                                                                                                                       |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
