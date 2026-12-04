@@ -744,7 +744,8 @@
 	<!-- In the lobby the chip stands in the QR's place, in the lobby's own flow, so it covers none of its lines. Mid-song
 	     it stands where "Up next" does, top-right; in attract (nobody here yet), in attract's free band. -->
 	{#snippet copyChip()}
-		<TvCopyChip tvOnline={room.tvOnline} next={room.seatNext} onclaim={claimUnlessJustWoken} />
+		<!-- shim: legacy-adapter. `canTap`: DL-BLD-65's "Make this the TV" rule, from `tv:tap`. -->
+		<TvCopyChip tvOnline={room.tvOnline} next={room.seatNext} canTap={room.canTap} onclaim={claimUnlessJustWoken} />
 	{/snippet}
 	{#if isCopy && screen !== 'lobby'}
 		<div class={['copy-slot', { 'on-attract': screen === 'attract', asleep: chipAsleep }]} bind:this={copySlotEl}>

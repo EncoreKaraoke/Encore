@@ -303,16 +303,20 @@ it('/api/room/screens is read by anyone joined, every change is the `screens` ro
 	);
 });
 
-// D-02: naming the room's TV is the `screens` room control, and a tap also asks `skip`. Pinned at the two claim
-// sites; no admin cookie is read.
-it('the Screens page names the TV; a tap on a /tv names it unless the room host locked screens or skip', () => {
+// D-02, DL-BLD-65: naming the room's TV is the `screens` room control; a tap also asks `skip` and `whoCanSkip`, and
+// otherwise takes nothing. Pinned at the two claim sites; no admin cookie is read.
+it('the Screens page names the TV; a tap on a /tv takes the seat only when tapNamesTv allows it', () => {
 	const server = socketSource();
 	expect(server.split('makeTv: (id) => {')[1]!.split("return 'ok';")[0]).toContain(
 		'tvSeats.claim(app.activeRoomId, key, true)'
 	);
 	const tap = server.split("case 'tv:claim':")[1]!.split('break;')[0]!;
-	expect(tap).toContain('const names = tapNamesTv(hostNow(app, ws.data.roomId!), app.now());');
-	expect(tap).toContain('tvSeats.claim(ws.data.roomId!, ws.data.tvKey, names)');
+	expect(tap).toContain('tapTakes(ws.data.roomId!)');
+	expect(tap).toContain('announceSeat(tvSeats.claim(ws.data.roomId!, ws.data.tvKey, true));');
+	// The one rule, read by the claim and by the old /tv's `tv:tap` alike.
+	expect(server.split('function tapTakes(')[1]!.split('}')[0]).toContain(
+		'tapNamesTv(hostNow(app, roomId), app.now(), whoCanSkip)'
+	);
 	// API-07: an admin session grants nothing in room controls, so the socket never reads one.
 	expect(server.match(/hostByTokens\(|readAdminToken\(|hostToken/g)).toBeNull();
 	expect(server.match(/tvSeats\.claim\(/g)?.length).toBe(2);

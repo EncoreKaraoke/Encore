@@ -139,6 +139,9 @@ export type ServerEvent =
 	// ignores; `tvOnline: false` means the seat's screen has no live socket right now; `next`: this copy is the room's
 	// TV, back mid-song, and takes the seat at the next song. See server/rooms/tv-seat.ts.
 	| { type: 'tv:seat'; mine: boolean; tvOnline: boolean; next: boolean }
+	// To ONE TV socket on connect, and to every TV socket when it moves: would a tap of "Make this the TV" take the seat
+	// (DL-BLD-65, `tapNamesTv`)? The old /tv's copy hides its button while it would not.
+	| { type: 'tv:tap'; canTap: boolean }
 	// To ONE TV socket, on connect and whenever the host changes it: what this screen shows. See docs/SERVER.md#screens.
 	| { type: 'tv:show'; show: TvShow }
 	// TV-ONLY, ~4 Hz: the seat's playhead as core received it (`serverAt`, core's ms clock), for copies to follow.

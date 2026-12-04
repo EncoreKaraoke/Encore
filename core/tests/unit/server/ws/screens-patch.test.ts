@@ -156,28 +156,62 @@ describe("the room's screens on the phone socket (D-41)", () => {
 		back.ws.close();
 	});
 
-	// The #2532 review: a removed stand-in keeps the seat through the Undo window, so an Undo leaves it holding it, and
-	// it gives the seat up only once the window closes with it still removed.
-	test('a removed stand-in keeps the TV seat until the Undo window closes, and an Undo keeps it there', async () => {
+	// DL-BLD-65: a tap takes the seat only with `screens` and `skip` open and anyone allowed to skip; otherwise the tab
+	// stays a copy that can end nothing. (A stand-in now comes only from the seat's grace running out; `release` on one
+	// is tv-seat.test's, and its place after the Undo window is pinned in tv-screens.test.)
+	test('a tap on a /tv under a lock, or with only the singer able to skip, takes nothing; open, it takes the seat', async () => {
 		const room = app.activeRoomId;
-		// With `screens` locked, a tap's claim makes a stand-in, not the room's TV (D-02, #1249).
+		const seat = (c: Client) => c.frames.filter((f) => f.type === 'tv:seat').at(-1)?.mine;
+		const tab = await connect('tv=tvTab');
+		await Bun.sleep(100);
+		const before = seat(tab);
+
 		app.rooms.takeHost(room, maya.id, app.now());
 		app.rooms.setHostLocks(room, ['screens']);
-		const seat = (c: Client) => c.frames.filter((f) => f.type === 'tv:seat').at(-1)?.mine;
-		const stand = await connect('tv=tvStand');
-		stand.ws.send(JSON.stringify({ type: 'tv:claim' }));
-		await until(() => seat(stand) === true);
-
-		expect(app.screens!.remove('tvStand', { singerId: maya.id })).toBe('ok');
-		expect(app.screens!.restore('tvStand')).toBe('ok');
+		tab.ws.send(JSON.stringify({ type: 'tv:claim' }));
 		await Bun.sleep(200);
-		expect(seat(stand), 'an Undo inside the window leaves the stand-in on the seat').toBe(true);
-
-		expect(app.screens!.remove('tvStand', { singerId: maya.id })).toBe('ok');
-		expect(seat(stand), 'still the seat during the window').toBe(true);
-		await until(() => seat(stand) === false);
-		stand.ws.close();
+		expect(seat(tab), 'screens locked: the tap moves nothing').toBe(before);
+		app.rooms.setHostLocks(room, ['skip']);
+		tab.ws.send(JSON.stringify({ type: 'tv:claim' }));
+		await Bun.sleep(200);
+		expect(seat(tab), 'skip locked: the tap moves nothing').toBe(before);
 		app.rooms.releaseHost(room);
+
+		const was = app.settings.getRoom(room).whoCanSkip;
+		app.settings.setRoom({ whoCanSkip: 'singer' }, room);
+		tab.ws.send(JSON.stringify({ type: 'tv:claim' }));
+		await Bun.sleep(200);
+		expect(seat(tab), 'only the singer may skip: the tap moves nothing').toBe(before);
+		app.settings.setRoom({ whoCanSkip: was }, room);
+
+		tab.ws.send(JSON.stringify({ type: 'tv:claim' }));
+		await until(() => seat(tab) === true);
+		tab.ws.close();
+	});
+
+	// The old /tv hides "Make this the TV" while a tap would be refused: `tv:tap` on connect, and again when it moves.
+	test('tv:tap tells a screen whether its tap would take the seat, on connect and when a lock moves it', async () => {
+		const room = app.activeRoomId;
+		const taps = (c: Client) => c.frames.filter((f) => f.type === 'tv:tap').map((f) => f.canTap);
+		const tab = await connect('tv=tvTap');
+		expect(taps(tab)).toEqual([true]);
+		app.rooms.takeHost(room, maya.id, app.now());
+		app.rooms.setHostLocks(room, ['skip']);
+		app.roomChanged!();
+		await until(() => taps(tab).length === 2);
+		expect(taps(tab)).toEqual([true, false]);
+		// A broadcast that changes nothing tells nothing.
+		app.roomChanged!();
+		await Bun.sleep(100);
+		expect(taps(tab)).toEqual([true, false]);
+		const late = await connect('tv=tvTapLate');
+		expect(taps(late)).toEqual([false]);
+		app.rooms.releaseHost(room);
+		app.roomChanged!();
+		await until(() => taps(tab).length === 3 && taps(late).length === 2);
+		expect([taps(tab).at(-1), taps(late).at(-1)]).toEqual([true, true]);
+		tab.ws.close();
+		late.ws.close();
 	});
 
 	test("a copy's drift reaches the phone only when its card changes", async () => {
