@@ -15,8 +15,8 @@ import { songOf } from '../realtime/room-snapshot';
 export const ROOM_LOVES_WINDOW_MS = 90 * 86_400_000;
 /** A Discover shelf shows at most this many; See all has the rest. */
 export const SHELF_MAX = 20;
-/** Sung tonight shows once three songs are sung (the prototype's `st.sungTonight.length >= 3`). */
-export const SUNG_TONIGHT_MIN = 3;
+/** A shelf is sent only from this many songs: one or two read as broken in a row (DL-BLD-54). */
+export const SHELF_MIN = 3;
 
 export interface ShelfSource {
 	/** Media ids, in each shelf's order. */
@@ -55,20 +55,18 @@ const shelf = (id: SeeAllShelfId, songs: Song[], caption = false): Shelf => ({
 	seeAll: true
 });
 
-/** Discover's shelves in the order it renders them. An empty shelf is not sent; Ready tonight only stands in when
- *  there is no other song shelf. */
+/** Discover's shelves in the order it renders them. A shelf under SHELF_MIN songs is not sent; Ready tonight only
+ *  stands in when there is no other song shelf. */
 export function shelvesFor(src: ShelfSource): Shelf[] {
 	const out: Shelf[] = [];
-	const loves = listFor(src, 'room-loves');
-	if (loves.length) out.push(shelf('room-loves', loves, true));
-	const tonight = listFor(src, 'sung-tonight');
-	if (tonight.length >= SUNG_TONIGHT_MIN) out.push(shelf('sung-tonight', tonight));
-	const last = listFor(src, 'you-sang-last-time');
-	if (last.length) out.push(shelf('you-sang-last-time', last));
-	if (out.length === 0) {
-		const ready = listFor(src, 'ready-tonight');
-		if (ready.length) out.push(shelf('ready-tonight', ready));
-	}
+	const add = (id: SeeAllShelfId, caption = false) => {
+		const songs = listFor(src, id);
+		if (songs.length >= SHELF_MIN) out.push(shelf(id, songs, caption));
+	};
+	add('room-loves', true);
+	add('sung-tonight');
+	add('you-sang-last-time');
+	if (out.length === 0) add('ready-tonight');
 	return out;
 }
 

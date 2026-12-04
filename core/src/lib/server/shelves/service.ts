@@ -1,11 +1,21 @@
 // D-10: the shelves' lists from the room's history, for one caller.
+import type { Cookies } from '@sveltejs/kit';
 import type { EncoreApp } from '../app';
+import { historyOwner } from '../nights/service';
 import { ROOM_LOVES_WINDOW_MS, type ShelfSource } from './shelves';
 
-/** `personId` is the caller's kept person when their device proves it (historyOwner), else null. */
-export function shelfSource(app: EncoreApp, personId: string | null): ShelfSource {
+/** The caller's shelves, or null when they are not joined to the room on now: a live session from an earlier room
+ *  sees nothing. The last-time shelf is theirs only when the device proves their kept person (historyOwner). */
+export function shelfSourceFor(
+	app: EncoreApp,
+	cookies: Pick<Cookies, 'get' | 'set'>,
+	req: { request: Request; url: URL }
+): ShelfSource | null {
+	const caller = historyOwner(app, cookies, req);
+	if (!caller || caller.me.roomId !== app.activeRoomId) return null;
+	const personId = caller.owner.personId;
 	const now = app.now();
-	const roomId = app.activeRoomId;
+	const roomId = caller.me.roomId;
 	const tonight = app.nights.currentNight(roomId, now);
 	return {
 		roomLoves: () => app.nights.roomFavourites(roomId, now - ROOM_LOVES_WINDOW_MS),

@@ -16,7 +16,7 @@ export interface Shelf {
 	id: ShelfId;
 	title: string;
 	caption?: string;
-	songs: Song[];
+	songs: Song[] /* 3–20; shelf omitted below 3 (DL-BLD-54) */;
 	seeAll: boolean;
 }
 

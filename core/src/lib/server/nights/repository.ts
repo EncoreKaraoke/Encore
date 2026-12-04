@@ -10,6 +10,8 @@ export const NIGHT_GAP_MS = 6 * 3_600_000;
 /** A guest's turns go after this; a kept person's stay until Delete me. */
 export const GUEST_NIGHTS_RETENTION_MS = 90 * 86_400_000;
 export const NIGHT_SWEEP_EVERY_MS = 86_400_000;
+/** DL-BLD-59: a skipped turn counts as sung after this much playback; under it, it was a wrong pick or false start. */
+export const SUNG_MIN_PLAY_MS = 30_000;
 
 export type TurnEnd = 'finished' | 'skipped' | 'failed';
 
@@ -300,13 +302,24 @@ export class NightLog {
 		return last && now - last.endedAt < NIGHT_GAP_MS ? last.id : null;
 	}
 
-	/** D-10 room loves: songs sung in the room since `since`, most sung, then most cheered, then latest. A turn that
-	 *  would not play was not sung. */
+	/** DL-BLD-59: finished, or skipped (End song included) after SUNG_MIN_PLAY_MS. A failed turn never counts.
+	 *  shortcut: playback is end minus start, so a pause counts as played; store played time if that matters. */
+	#sung() {
+		return or(
+			eq(performances.end, 'finished'),
+			and(
+				eq(performances.end, 'skipped'),
+				gte(sql`${performances.endedAt} - ${performances.startedAt}`, SUNG_MIN_PLAY_MS)
+			)
+		);
+	}
+
+	/** D-10 room loves: songs sung in the room since `since`, most sung, then most cheered, then latest. */
 	roomFavourites(roomId: string, since: number): string[] {
 		return this.#db
 			.select({ mediaId: performances.mediaId })
 			.from(performances)
-			.where(and(eq(performances.roomId, roomId), gte(performances.endedAt, since), ne(performances.end, 'failed')))
+			.where(and(eq(performances.roomId, roomId), gte(performances.endedAt, since), this.#sung()))
 			.groupBy(performances.mediaId)
 			.orderBy(desc(sql`count(*)`), desc(sql`sum(${performances.cheers})`), desc(sql`max(${performances.endedAt})`))
 			.all()
@@ -318,7 +331,7 @@ export class NightLog {
 		return this.#db
 			.select({ mediaId: performances.mediaId })
 			.from(performances)
-			.where(and(eq(performances.nightId, nightId), ne(performances.end, 'failed')))
+			.where(and(eq(performances.nightId, nightId), this.#sung()))
 			.groupBy(performances.mediaId)
 			.orderBy(desc(sql`max(${performances.endedAt})`))
 			.all()
@@ -327,7 +340,7 @@ export class NightLog {
 
 	/** D-10 you sang last time: a kept person's songs from their latest night other than `tonight`, in the order sung. */
 	lastNightSongs(personId: string, tonight: string | null): string[] {
-		const mine = and(eq(performances.personId, personId), ne(performances.end, 'failed'));
+		const mine = and(eq(performances.personId, personId), this.#sung());
 		const last = this.#db
 			.select({ nightId: performances.nightId })
 			.from(performances)
