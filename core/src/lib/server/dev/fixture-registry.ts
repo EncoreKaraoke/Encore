@@ -87,6 +87,8 @@ export const STATES = {
 	'youre-up': 'youre-up',
 	'youre-up-duet': 'youre-up-duet',
 	'partner-missing': 'partner-missing',
+	/** G-24: the phone's next turn on stage, a minute in (Singing). */
+	singing: 'singing',
 	/** S-10: any `(client)` page with Can't make songs open over it; the layout opens it on load (with `maker=off`). */
 	cantmake: 'cantmake',
 	/** T-01 at any moment: the party not started and nothing on stage, so the TV shows Attract (T-01 §2's crowds). */

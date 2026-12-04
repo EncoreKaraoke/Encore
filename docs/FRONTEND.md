@@ -3200,11 +3200,24 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 - **Motion:** the ignition (bloom, chip, sign flicker-on, Start rising) runs under the one `youre-up` motion
   exception, once per turn per phone (`sessionStorage` `enc-ignited:<turnId>`), never on a return, a reload or
   with reduced motion. At 64em and up Start never rises.
+- **Singing** (`Singing.svelte`, the pure parts in `singing.ts`): your chip and "You're singing" (or "Paused by
+  …"), the song, then End song and Restart above the lyric card, so they're in view at 320 × 130 %.
+  - **End song** opens the shared confirm with no history entry (AR-34); End my song sends `play.end-mine`.
+  - **Restart** asks in place ("Start Valerie again from the top?"), sends `play.restart`, and toasts.
+  - **The lyric card** follows the server's playhead (`positionSec` at `positionAt`, read four times a second). It
+    reads the turn's `LyricDoc` from `/api/tv/turns/{turnId}/lyrics`, the lines the TV shows, and only when the song
+    has lyrics. It shows the line being sung, with its pink fill, and the next one (hidden at 320 or 130 %). With no
+    lyrics it says so; an instrumental says how long is left.
+  - **Then:** the progress bar and times, who's cheering (`cheer.ripple`), and Report a lyrics problem. The report
+    is G-10's sheet as a shallow state of `/turn` (`openReportHere`), with no URL of its own.
+  - Nothing is optimistic: the screen moves on the `playback` delta. Beat data is never read here (AR-41).
 - **Dev fixtures:** `?state=youre-up`, `youre-up-duet` and `partner-missing` put the phone's next turn on stage in
-  its intro (the last with Priya's phone away). The fixture door also tells the guard the phone has a turn
-  (`server/fixture-turn.ts`). `tests/playwright/specs/flow/youre-up.spec.ts` runs them on a fixture build.
-- shortcut: Singing and the after-song (G-24's next two slices), Waiting, On deck and Song didn't play (G-22, G-23,
-  G-25) are still the stand-in; the Key and guide sheet is G-26's.
+  its intro (the last with Priya's phone away); `singing` puts it on stage a minute in. The fixture door also tells
+  the guard the phone has a turn (`server/fixture-turn.ts`). `tests/playwright/specs/flow/youre-up.spec.ts` and
+  `singing.spec.ts` run them on a fixture build.
+- shortcut: the after-song (G-24's last slice), Waiting, On deck and Song didn't play (G-22, G-23, G-25) are still
+  the stand-in. Key and guide isn't shown until G-26 (#2025) builds its sheet. Singing has no Now bar pill yet,
+  because the `(moment)` layout has no drawer to open, and no duet part labels on the lyric lines.
 
 ### Removed from the room (S-08)
 
