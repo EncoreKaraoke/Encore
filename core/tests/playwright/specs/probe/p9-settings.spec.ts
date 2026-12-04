@@ -586,13 +586,19 @@ test('a page on another site can neither write with the host cookie nor open a s
 test('the operator JSON is the host only, and the worker socket is open by design without a token', async ({
 	world
 }) => {
-	// (a) /api/metrics answers anyone (#1586), but worker ids, machine facts, error strings and the CSV are the host's.
-	const metrics = await api(world.baseURL, 'GET', '/api/metrics');
-	expect(metrics.status, 'a cookieless caller reads the guest view — routes/api/metrics/+server.ts').toBe(200);
-	const guestView = metrics.body as { host: boolean; workers: { host: unknown; profile: unknown }[] };
-	expect(guestView.host).toBe(false);
-	expect(guestView.workers.every((w) => w.host === null && w.profile === null)).toBe(true);
-	expect((await api(world.baseURL, 'GET', '/api/metrics?format=csv')).status, 'the CSV is the host’s').toBe(403);
+	// (a) Metrics are the admin's (D-16): a cookieless caller and a joined guest get 401, CSV and admin routes included;
+	// the admin reads them.
+	const guestCookie = await joinAs(world.baseURL, 'MetricsGuest');
+	const adminCookie = await hostCookie(world.baseURL);
+	for (const path of ['/api/metrics', '/api/metrics?format=csv', '/api/admin/metrics', '/api/admin/metrics/failures']) {
+		expect((await api(world.baseURL, 'GET', path)).status, `${path}, no cookie`).toBe(401);
+		expect((await api(world.baseURL, 'GET', path, { cookie: guestCookie })).status, `${path}, a guest`).toBe(401);
+		expect((await api(world.baseURL, 'GET', path, { cookie: adminCookie })).status, `${path}, the admin`).toBe(200);
+	}
+	const adminView = (await api(world.baseURL, 'GET', '/api/metrics', { cookie: adminCookie })).body as {
+		host: boolean;
+	};
+	expect(adminView.host, 'routes/api/metrics/+server.ts').toBe(true);
 
 	// (b) /api/audit/[mediaId]: the attempt history and its errors are the host's; anyone gets the catalog row.
 	const someone = await world.awaitDemoTrack('caroline');
