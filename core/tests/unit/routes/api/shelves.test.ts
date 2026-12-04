@@ -2,12 +2,13 @@
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
-import { PeopleRepository } from '$lib/server/people/repository';
+import { DEVICE_COOKIE, PeopleRepository } from '$lib/server/people/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { PlayLog } from '$lib/server/media/play-log';
 import { NIGHT_GAP_MS, NightLog, type TurnEnd } from '$lib/server/nights/repository';
 import { GET as shelves } from '$routes/api/room/shelves/+server';
 import { GET as seeAll } from '$routes/api/room/shelves/[id]/+server';
+import { shelvesFor, type ShelfSource } from '$lib/server/shelves/shelves';
 import { EMPTY_SONG_PROFILE, type ApiError, type ApiOk, type Media, type Shelf, type ShelfPage } from '$lib/contract';
 
 const APP_KEY = Symbol.for('encore.app');
@@ -67,8 +68,13 @@ function event(cookies: ReturnType<typeof jar>, path: string, params: Record<str
 }
 
 let seq = 0;
-/** One turn ended at `at`, with `cheers` people cheering. */
-function sang(app: App, mediaId: string, at: number, o: { cheers?: number; end?: TurnEnd; personId?: string } = {}) {
+/** One turn ended at `at` after `playedMs` of playback, with `cheers` people cheering. */
+function sang(
+	app: App,
+	mediaId: string,
+	at: number,
+	o: { cheers?: number; end?: TurnEnd; personId?: string; playedMs?: number } = {}
+) {
 	const entryId = `e${++seq}`;
 	app.nights.record(
 		{
@@ -77,7 +83,7 @@ function sang(app: App, mediaId: string, at: number, o: { cheers?: number; end?:
 			personId: o.personId ?? null,
 			mediaId,
 			entryId,
-			startedAt: at - 200_000,
+			startedAt: at - (o.playedMs ?? 200_000),
 			endedAt: at,
 			end: o.end ?? 'finished',
 			keyShift: 0,
@@ -132,7 +138,8 @@ test('D-10: sung tonight shows from three songs, newest first, and a song may si
 	sang(app, 'a', T0);
 	sang(app, 'b', T0 + 60_000);
 	app.clock = T0 + 120_000;
-	expect((await discover(app)).map((s) => s.id)).toEqual(['room-loves']);
+	// Two songs sung: neither history shelf reaches the floor of 3, so Ready tonight stands in.
+	expect((await discover(app)).map((s) => s.id)).toEqual(['ready-tonight']);
 	sang(app, 'c', T0 + 120_000);
 	sang(app, 'gone', T0 + 130_000);
 	app.pendingDeletes.add('gone');
@@ -146,18 +153,83 @@ test('D-10: sung tonight shows from three songs, newest first, and a song may si
 	expect((await discover(app)).map((s) => s.id)).toEqual(['room-loves']);
 });
 
-test('D-10: you sang last time is a kept person’s previous night only; a guest never gets one', async () => {
-	const app = installApp(['a', 'b', 'c']);
-	const { person } = app.people.create('Jo', 1, T0);
+test('DL-BLD-59: a skip under 30 s was not sung; a skip at 45 s and End song at 60 s were; a failed turn never is', async () => {
+	const app = installApp(['done', 'skip10', 'skip45', 'end60', 'failed']);
+	const { person, token } = app.people.create('Jo', 1, T0);
+	const turns: [string, TurnEnd, number][] = [
+		['done', 'finished', 200_000],
+		['skip10', 'skipped', 10_000],
+		['skip45', 'skipped', 45_000],
+		// End song ends the turn as a skip.
+		['end60', 'skipped', 60_000],
+		['failed', 'failed', 200_000]
+	];
+	turns.forEach(([id, end, playedMs], i) => sang(app, id, T0 + i * 300_000, { end, playedMs, personId: person.id }));
+	const sung = ['done', 'skip45', 'end60'];
+	const tonight = app.nights.currentNight(app.activeRoomId, T0 + 2_000_000);
+	expect(app.nights.roomFavourites(app.activeRoomId, 0).sort()).toEqual([...sung].sort());
+	expect(app.nights.nightSongs(tonight!).sort()).toEqual([...sung].sort());
+	// The same night, read as a kept person's last time from the next night.
+	app.clock = T0 + NIGHT_GAP_MS + DAY;
+	expect(app.nights.lastNightSongs(person.id, null)).toEqual(sung);
+	const kept = await discover(
+		app,
+		jar({
+			[SESSION_COOKIE]: app.singers.create('Jo', 1, app.clock, app.activeRoomId, person.id).sessionToken,
+			[DEVICE_COOKIE]: token
+		})
+	);
+	expect(ids(kept.find((s) => s.id === 'you-sang-last-time'))).toEqual(sung);
+});
+
+test('DL-BLD-54: every shelf needs 3 songs; one with 2 is omitted and one with 3 is sent', () => {
+	const lib = ['a', 'b', 'c'].map((id) => media(id));
+	const src = (n: number, ready = lib.slice(0, n)): ShelfSource => ({
+		roomLoves: () => lib.slice(0, n).map((m) => m.id),
+		sungTonight: () => lib.slice(0, n).map((m) => m.id),
+		lastTime: () => lib.slice(0, n).map((m) => m.id),
+		library: () => ready,
+		plays: () => new Map()
+	});
+	expect(shelvesFor(src(2))).toEqual([]);
+	expect(shelvesFor(src(3)).map((s) => s.id)).toEqual(['room-loves', 'sung-tonight', 'you-sang-last-time']);
+	// Ready tonight, standing in with no history, takes the same floor.
+	const readyOnly = (n: number) => src(0, lib.slice(0, n));
+	expect(shelvesFor(readyOnly(2))).toEqual([]);
+	expect(shelvesFor(readyOnly(3)).map((s) => s.id)).toEqual(['ready-tonight']);
+});
+
+test('D-10: you sang last time is a kept person’s previous night, for the phone that proves it; a guest never gets one', async () => {
+	const app = installApp(['a', 'b', 'c', 'd']);
+	const { person, token } = app.people.create('Jo', 1, T0);
 	sang(app, 'b', T0, { personId: person.id });
 	sang(app, 'a', T0 + 60_000, { personId: person.id });
+	sang(app, 'd', T0 + 120_000, { personId: person.id });
 	const tonight = T0 + NIGHT_GAP_MS + DAY;
 	sang(app, 'c', tonight, { personId: person.id });
 	app.clock = tonight + 1000;
-	const tonightId = app.nights.currentNight(app.activeRoomId, app.clock);
-	expect(app.nights.lastNightSongs(person.id, tonightId)).toEqual(['b', 'a']);
-	// Without a device proving the person, the caller is tonight's guest: no last time.
-	expect((await discover(app, guest(app, person.id))).map((s) => s.id)).toEqual(['room-loves']);
+	// The real handler, with tonight's session and this phone's device cookie naming the same person.
+	const session = app.singers.create('Jo', 1, app.clock, app.activeRoomId, person.id).sessionToken;
+	const kept = await discover(app, jar({ [SESSION_COOKIE]: session, [DEVICE_COOKIE]: token }));
+	expect(kept.map((s) => s.id)).toEqual(['room-loves', 'you-sang-last-time']);
+	expect(ids(kept[1])).toEqual(['b', 'a', 'd']);
+	// The same session without the device cookie is tonight's guest: no last time.
+	expect((await discover(app, jar({ [SESSION_COOKIE]: session }))).map((s) => s.id)).toEqual(['room-loves']);
+});
+
+test('D-10: a live session from another room sees no shelves', async () => {
+	const app = installApp(['a', 'b', 'c']);
+	['a', 'b', 'c'].forEach((id, i) => sang(app, id, T0 + i * 1000));
+	app.clock = T0 + 10_000;
+	const old = jar({ [SESSION_COOKIE]: app.singers.create('Theo', 1, T0, 'an-earlier-room').sessionToken });
+	expect((await answer(await shelves(event(old, '/api/room/shelves')))).body).toEqual({
+		ok: false,
+		code: 'not_joined',
+		retryable: false
+	});
+	expect((await seeAll(event(old, '/x', { id: 'room-loves' }))).status).toBe(401);
+	// A session in the room on now gets them.
+	expect((await discover(app)).map((s) => s.id)).toEqual(['room-loves', 'sung-tonight']);
 });
 
 test('D-10: Discover needs a joined caller and a known phase', async () => {
