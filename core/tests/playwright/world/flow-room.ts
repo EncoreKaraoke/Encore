@@ -10,6 +10,7 @@ import { SEL } from './selectors';
 /** One surface: its page, and the fixture room its socket holds. */
 export interface Surface {
 	page: Page;
+	/** A TV's is its own `TvSnapshot` of the room (#2587). */
 	room(): RoomSnapshot | null;
 }
 

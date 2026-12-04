@@ -31,7 +31,8 @@ export const OVERRIDES = {
 	names: ['short1', 'long63', 'emoji', 'rtl', 'combining'],
 	reactions: ['0', '30'],
 	// D-47 `TvOverrides`: what the screen is (T-13, T-15).
-	// shortcut: validated and kept with the request; the TV snapshot reads them once the TV channel serves fixtures.
+	// shortcut: validated and kept with the request; the fixture's TV snapshot (#2587) reads them with T-13's and
+	// T-15's tasks.
 	role: ['board', 'words'],
 	screen: ['removed', 'too-many']
 } as const;
@@ -74,6 +75,11 @@ export const STATES = {
 	waking: 'waking',
 	/** S-10: any `(client)` page with Can't make songs open over it; the layout opens it on load (with `maker=off`). */
 	cantmake: 'cantmake',
+	/** T-01 (#2587): a newcomer just in; the box still starting; a new code with the old one struck; the room at its cap. */
+	'T-01/joined': 'T-01/joined',
+	'T-01/waiting': 'T-01/waiting',
+	'T-01/expired': 'T-01/expired',
+	'T-01/full': 'T-01/full',
 	// 00-shell §7 (GAP-A10): the admin block. The admin page builds these itself ($lib/admin/fixtures); here they are
 	// only accepted, so `?at=theo&state=first` loads the room and leaves it as it is.
 	...(Object.fromEntries(ADMIN_STATES.map((s) => [s, s])) as { [S in AdminState]: S })

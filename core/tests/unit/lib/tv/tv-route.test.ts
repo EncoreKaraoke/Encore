@@ -183,7 +183,9 @@ test('TV-41: /tv?ui=next is its own route, previewed only, painted from the snap
 	for (const u of ['/tv', '/tv?ui=old', '/tv?show=words', '/next?ui=next']) expect(at(u), u).toBeUndefined();
 	const load = read('src/routes/tv/next/+page.server.ts');
 	expect(load).toContain("if (!previewUi()) redirect(307, '/tv');");
-	expect(load).toContain('getApp().tvPageSnapshot?.({ tvId, joinOrigin: joinOrigin(request, url) })');
+	expect(load).toContain('getApp().tvPageSnapshot?.({ tvId, joinOrigin: joinOrigin(request, url), fixture })');
+	// #2587: the fixture is only ever the one a fixture build's `?at=` marked on this request.
+	expect(load).toContain('const fixture = fixtureTv(locals);');
 	// The old page's route files don't import the new TV, so its bundle is its own.
 	for (const f of ['src/routes/tv/+layout.svelte', 'src/routes/tv/+page.svelte'])
 		expect(read(f), f).not.toContain('TvApp');
@@ -191,4 +193,5 @@ test('TV-41: /tv?ui=next is its own route, previewed only, painted from the snap
 	const room = read('src/lib/server/ws/room.ts').split('app.tvPageSnapshot = ')[1]!.split('\n\t};')[0]!;
 	expect(room).toContain('tvSnapshotOf(screen, viewOf(undefined, syncNow()))');
 	expect(room).toContain('epoch: ring.epoch, rev: ring.rev');
+	expect(room).toContain('tvSnapshotOf(screen, fixture.room, fixture.facts)');
 });
