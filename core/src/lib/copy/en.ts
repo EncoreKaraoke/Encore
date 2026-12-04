@@ -754,7 +754,8 @@ export const en = {
 	// ── C13 · Settings row ──
 	settings: {
 		less: (label: string) => `Less ${label}`,
-		more: (label: string) => `More ${label}`
+		more: (label: string) => `More ${label}`,
+		lockAway: (host: string, n: number) => `${host}'s phone is away, controls open in ${n} min`
 	},
 
 	// ── C14 · QR block (phone) ──
