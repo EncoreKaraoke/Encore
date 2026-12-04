@@ -2281,6 +2281,28 @@ sections for one frame (`?frame=phone|wide|tv&text=100|130&phase=…&motion=redu
 390 / 1280, TV parts only at 960 × 540 (DL-BLD-08). `/components/enc` puts that page in an iframe of the
 frame's size, with toggles.
 
+### The ops queue
+
+`src/lib/party/ops.ts` (`OpQueue`, ENC-ST-005) is how a new screen changes the line (01 §5.3). It is UI-free: the
+`(client)` and `(moment)` shell builds one in `connectParty()` and hands it C9's toasts.
+
+- **Online** (AR-21, AR-22): `run(op, { apply, message })` applies at once, sends `{ t: 'cmd', opId, op }` and is
+  done on its `ack`. An ack with an `undo` token shows the Undo toast with `message`. A `reject` rolls back and toasts
+  the code in its own words: `locked` is C-24's sentence, naming the host, and an unknown code is "Couldn't save · Try
+  again". A send with no open socket rolls back at once.
+- **Offline** (AR-23, AR-23c): only your own ops are kept: your Add, removing your own pick, and your playlist edits
+  (`write(method, path, body)`, sent with `Idempotency-Key: <opId>`). They go in `localStorage` (`enc-ops`) with
+  "Saved on this phone. Changes wait until you're back." Anything else returns null, since its control is disabled
+  offline. Each op is kept with the room it was made in, and ops from another room are dropped unsent, so an Add left
+  from an earlier night never lands in the next one.
+- **Replay:** after the reconnect's snapshot (`PartyClient`'s `onSnapshot`), one pass at a time, one op at a time, in
+  order, each with its original `opId`, which the server dedupes; a snapshot during a pass starts no second one. A
+  network failure stops the pass and keeps the rest for the next snapshot. A refused replay is dropped with its own
+  copy, and quietly when the turn is already gone (`not_found`, `room_ended`, `not_joined`).
+- **Undo** (AR-24): `undo(token)` sends `{ op: 'line.undo', undo: token }` for C9's `UndoSender`. `undo_expired`
+  resolves with the reason alone ("the song has changed"; the toast adds "Too late to undo:"); any other failure
+  rejects, so the toast shows its failed state. The server side of the token is ENC-API-021.
+
 ### C8 buttons on new screens
 
 A new screen's root calls `useEncUi()` (`src/lib/design/ui.ts`), and `ui/button` then renders its Encore set
