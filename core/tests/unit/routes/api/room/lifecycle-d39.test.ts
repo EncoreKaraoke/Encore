@@ -17,7 +17,7 @@ import { createPlayback } from '$lib/server/realtime/playback-cmd';
 import { createSigner } from '$lib/server/signed-token';
 import {
 	END_UNDO_MS,
-	HOLD_UNTIL_STARTED,
+	holdUntilStarted,
 	endAfterView,
 	endedView,
 	partyStarted,
@@ -28,6 +28,7 @@ import {
 import { ENDED_FOR_MS } from '$lib/server/nights/ended-view';
 import { routeFacts } from '$lib/server/route-guard';
 import { POST as start } from '$routes/api/room/start/+server';
+import { read } from '$test';
 import { DELETE as undo, POST as end } from '$routes/api/room/night/end/+server';
 import { GET as ended } from '$routes/api/room/ended/+server';
 import { EMPTY_SONG_PROFILE, type ApiError, type ApiOk, type Media, type QueueEntry } from '$lib/contract';
@@ -175,11 +176,15 @@ test('the start gate: before Start the party nothing goes on stage and every pla
 	expect(app.rooms.startedAt(room.id)).toBe(T0);
 	expect(app.state.playback).toMatchObject({ currentEntryId: 'e-0', isPlaying: true });
 	expect(playback.run({ op: 'play.pause' }, { ...held, actorSingerId: maya!.id })).toMatchObject({ ok: true });
-	// Until H-03 turns the hold on, every room counts as started, as before D-39.
+	// The hold is on only on a box running the new screens (the preview flag, which the unit tests don't set): a box
+	// on the old phone screens, which have no Start, counts every room as started, as before D-39.
 	app.rooms.clearStarted(room.id);
-	expect(HOLD_UNTIL_STARTED).toBe(false);
+	expect(holdUntilStarted()).toBe(false);
 	expect(partyStarted(app as never)).toBe(true);
+	expect(stageHeld(app as never)).toBe(false);
 	expect(partyStarted(app as never, true)).toBe(false);
+	expect(stageHeld(app as never, true)).toBe(true);
+	expect(read('src/lib/server/nights/night-end.ts')).toContain('holdUntilStarted = (): boolean => previewUi()');
 });
 
 test('One more song: endAfter is the first waiting turn, never the one on stage; nothing waiting is 409 stale', async () => {
