@@ -2,6 +2,7 @@
 // Relative imports only: the server loads this file too (00 §6.3).
 import type {
 	MyPerformanceTonight,
+	MyStatus,
 	Now,
 	PersonId,
 	PersonRef,
@@ -150,4 +151,40 @@ export function etaOf(
 		if (song) sec += song.durationSec + songIntroMs / 1000;
 	}
 	return Math.max(1, Math.ceil(sec / 60));
+}
+
+/**
+ * Where you stand tonight, for the Now bar (G-18 §7): singing (lead or partner) beats next (1st in the line) beats
+ * in line beats out (every turn stepped out, songs kept) beats browsing. Your place and eta
+ * are the server's (D-25), never computed here; a later round's turn has no place, so its index stands in.
+ */
+export function myStatusOf(
+	p: {
+		me: { singerId: PersonId } | null;
+		now: Pick<Now, 'singer' | 'partner' | 'state' | 'durationSec' | 'positionSec' | 'positionAt'> | null;
+		turns: ReadonlyMap<TurnId, Pick<Turn, 'mine' | 'out' | 'place' | 'etaMin'>>;
+		lineOrder: readonly TurnId[];
+	},
+	nowMs: number
+): MyStatus {
+	const me = p.me?.singerId;
+	if (!me) return { kind: 'browsing' };
+	const now = p.now;
+	if (now && now.state !== 'failed' && (now.singer.singerId === me || now.partner?.singerId === me)) {
+		const moving = now.state !== 'paused';
+		const at = now.positionSec + (moving ? Math.max(0, nowMs - Date.parse(now.positionAt)) / 1000 : 0);
+		return { kind: 'singing', leftSec: Math.max(0, Math.round(now.durationSec - at)) };
+	}
+	const i = p.lineOrder.findIndex((id) => {
+		const t = p.turns.get(id);
+		return t?.mine && !t.out;
+	});
+	if (i >= 0) {
+		const t = p.turns.get(p.lineOrder[i]!)!;
+		const place = t.place ?? i + 1;
+		const etaMin = t.etaMin ?? undefined;
+		return { kind: place === 1 ? 'next' : 'in-line', place, etaMin };
+	}
+	for (const t of p.turns.values()) if (t.mine && t.out) return { kind: 'out' };
+	return { kind: 'browsing' };
 }

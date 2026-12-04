@@ -82,6 +82,12 @@
 			class="handle"
 			aria-label={n.handleAria + (dot && newReason ? n.newReason(newReason) : '')}
 			onclick={() => onopen(p.opens)}
+			onkeydown={(e) => {
+				// G-18 §6: ↑ on the handle pulls the drawer up, as the drag does.
+				if (e.key !== 'ArrowUp') return;
+				e.preventDefault();
+				onopen(p.opens);
+			}}
 		>
 			<span class="grab" aria-hidden="true"></span>
 			{#if dot}<span class="dot" aria-hidden="true"></span>{/if}

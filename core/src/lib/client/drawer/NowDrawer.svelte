@@ -32,9 +32,11 @@
 
 	async function onOpenAutoFocus(e: Event): Promise<void> {
 		e.preventDefault();
-		heading?.focus();
-		if (at !== 'line') return;
+		if (at !== 'line') return heading?.focus();
 		await tick();
+		// G-18 §6: opened at the line, focus lands on the line's own heading (`#ds-line`), else the drawer's.
+		const lineHeading = linePart?.querySelector<HTMLElement>('h2, h3');
+		(lineHeading ?? heading)?.focus({ preventScroll: true });
 		linePart?.scrollIntoView({ block: 'start' });
 	}
 	function close(): void {
