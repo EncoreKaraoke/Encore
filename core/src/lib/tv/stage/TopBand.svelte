@@ -21,16 +21,20 @@
 		notices?: TvNoticeView[];
 	} = $props();
 
-	// The clock moves only at the next notice's `expiresAt`, so an expired notice leaves on time (#2411).
-	let clock = $state(Date.now());
+	// A wake at the next notice's `expiresAt`, so an expired notice leaves on time (#2411). `clock` is only the wake's
+	// signal: both the wake and what shows read the real time, so a notice that arrives after an idle stretch, or
+	// already expired, is judged by now, not by the last wake.
+	let clock = $state(0);
 	$effect(() => {
-		const ms = nextExpiryIn(notices, clock);
+		void clock;
+		const ms = nextExpiryIn(notices, Date.now());
 		if (ms === null) return;
 		const timer = setTimeout(() => (clock = Date.now()), Math.min(ms, MAX_TIMER_MS));
 		return () => clearTimeout(timer);
 	});
 	const notice = $derived.by(() => {
-		const n = liveNotices(notices, clock)[0];
+		void clock;
+		const n = liveNotices(notices, Date.now())[0];
 		return n ? renderTvNotice(n.key, { by: n.by?.firstName ?? '', what: n.what }) : null;
 	});
 	const more = $derived(Math.max(0, cheers.people - cheers.recent.length));
