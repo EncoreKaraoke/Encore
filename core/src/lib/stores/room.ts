@@ -31,6 +31,7 @@ import { nextPlayableEntryId, waitingTurns, type MakerVerdicts } from '$lib/read
 import { activeScars, clearScar, recordScar } from '$lib/stores/process-scars';
 import { RECONNECT_BACKOFF_MS, WsClient } from '$lib/ws/client';
 import { legacyReact } from '$lib/ws/legacy-adapter';
+import { phoneZone } from '$lib/phone-zone';
 
 /** The channel this browser's tabs tell each other on when a join or a leave lands. */
 const SESSION_CHANNEL = 'encore-session';
@@ -294,7 +295,7 @@ export class RoomLink {
 		});
 
 		this.#ws = new WsClient({
-			url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone`,
+			url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone&tz=${encodeURIComponent(phoneZone())}`,
 			getLastRev: () => this.queue?.rev ?? 0,
 			onConnectionChange: (c, closeCode) => {
 				// The server closed it because this singer left from another tab: not a dropped link, so no

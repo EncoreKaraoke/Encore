@@ -50,6 +50,23 @@ export function clockPhase(minutes: number, peakAt = PEAK_AT, lateAt = LATE_AT):
 	return m >= lateAt ? 'late' : m >= peakAt ? 'peak' : 'warmup';
 }
 
+/** The zone the phase clock reads (#2346): an explicit `TZ` wins (the core's own local time, undefined here);
+ *  without one, the zone the latest phone reported; else the core's own, which is UTC in a container. */
+export function phaseZone(envTz: string | undefined, phoneZone: string | null | undefined): string | undefined {
+	return envTz ? undefined : (phoneZone ?? undefined);
+}
+
+/** Minutes after midnight at `ms` in `zone`, or in the core's local time when no zone is given. */
+export function minutesIn(ms: number, zone?: string): number {
+	if (!zone) {
+		const d = new Date(ms);
+		return d.getHours() * 60 + d.getMinutes();
+	}
+	const f = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', hour: 'numeric', minute: 'numeric' });
+	const get = (type: string) => Number(f.formatToParts(ms).find((p) => p.type === type)?.value ?? 0);
+	return get('hour') * 60 + get('minute');
+}
+
 export function createPhases(deps: PhaseDeps) {
 	let pending: PhasePending | null = null;
 	let heldUntil: number | null = null;
