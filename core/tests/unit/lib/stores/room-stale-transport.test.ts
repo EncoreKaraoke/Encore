@@ -67,8 +67,10 @@ test('a player:stale frame reaches the onStaleTransport handler', async () => {
 	expect(await Promise.race([heard, timeout])).toEqual(['stale:guide:false', 'stale:key:true']);
 });
 
-test('server.ts hands the player-command path its origin, so only the sender hears a stale tap', () => {
-	// The wiring is one argument in the transport switch; `transport-target.test.ts` proves what the handler does with it.
-	const serverTs = socketSource();
-	expect(serverTs).toContain('handlePlayerCommand(evt.command, deps, sendToOrigin);');
+test('a playback op is answered to its sender alone, and the old player:command frame has no path left (D-05)', () => {
+	// The reject goes on the sending socket; playback-cmd.test.ts proves which code each refusal is.
+	const src = socketSource();
+	expect(src).toContain("send(ws, { t: 'reject', opId, code: result.code })");
+	expect(src).toContain('playbackCmd(ws, frame.opId');
+	expect(src).not.toContain("case 'player:command'");
 });

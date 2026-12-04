@@ -4,8 +4,6 @@
 // its locks (D-02, src/lib/server/rooms/room-gate.ts), and an admin session grants nothing there (API-07).
 
 export type Capability =
-	/** Send a player command at all: being IN the room. Which ones land is the room gate's (realtime/player.ts). */
-	| 'player:control'
 	/** Change this room's quality ceiling, a processing setting. */
 	| 'settings:write-processing'
 	/** Change deployment-wide separator and process policy, and the join address. */

@@ -20,6 +20,13 @@ export class LegacyAdapter {
 	/** Hello sent, its `hb` answer not yet heard. A delta that reaches a new socket before the hello is handled (its
 	 *  own presence edge) is covered by the hello's replay or snapshot, so a gap then is no reason to resync. */
 	#greeting = false;
+	/** A sent `cmd`'s reject as the old event its sender reads (`legacyPlaybackRefusal`), until its answer comes. */
+	#rejects = new Map<string, (code: string) => ServerEvent | null>();
+
+	/** Read `opId`'s reject, when it comes, as `asEvent` says. */
+	onReject(opId: string, asEvent: (code: string) => ServerEvent | null): void {
+		this.#rejects.set(opId, asEvent);
+	}
 
 	/** The connection's first frame. No epoch even on a reconnect, so the answer is a snapshot: the old stores rebuild
 	 *  on a reconnect's `queue:sync` (it resends their offline ops and is a fresh baseline). Replay is PartyClient's
@@ -27,6 +34,8 @@ export class LegacyAdapter {
 	hello(): ClientFrame {
 		this.#waiting = false;
 		this.#greeting = true;
+		// A new connection answers nothing sent on the old one.
+		this.#rejects.clear();
 		return { t: 'hello' };
 	}
 
@@ -41,6 +50,12 @@ export class LegacyAdapter {
 			return { events: 'legacy' in f ? (f.legacy ?? []) : [] };
 		}
 		if (f.t === 'hb') this.#greeting = false;
+		if (f.t === 'ack' || f.t === 'reject') {
+			const asEvent = this.#rejects.get(f.opId);
+			this.#rejects.delete(f.opId);
+			const e = f.t === 'reject' && asEvent ? asEvent(f.code) : null;
+			return { events: e ? [e] : [] };
+		}
 		if (f.t !== 'delta') return { events: [] };
 		// Before the first snapshot there is nothing to apply a delta to; the snapshot covers it.
 		if (this.#epoch === undefined || this.#waiting) return { events: [] };

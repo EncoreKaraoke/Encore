@@ -232,6 +232,25 @@ function advance(deps: HubDeps, outcome: TurnEnd): QueueEntry | null {
 	return next ?? null;
 }
 
+/** Undo of a skip (D-38, R3-01): the skipped turn, from the row kept when it was skipped, back on stage, and the turn
+ *  that started after it back at the front of the waiting line with its singer and prefs. shortcut: the night log keeps
+ *  the skip, and the successor keeps the `lastSungAt` stamp its start wrote. */
+export function unskip(deps: HubDeps, skipped: QueueEntry, successorId: string | null): void {
+	const { state } = deps;
+	heldForNotice.delete(state);
+	fallbackDue.delete(state);
+	state.applyQueueOp({ op: 'line.add', entry: { ...skipped, status: 'queued' } }, { heldId: null });
+	if (successorId && state.entries.some((e) => e.id === successorId)) {
+		state.applyQueueOp({ op: 'status', id: successorId, status: 'queued' });
+		state.applyQueueOp({ op: 'line.move', id: successorId, toIdx: 0 }, { heldId: null });
+	}
+	state.applyQueueOp({ op: 'status', id: skipped.id, status: 'playing' });
+	state.setPlayback({ ...songStart(skipped), currentEntryId: skipped.id, isPlaying: true });
+	publishQueue(deps);
+	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
+	emitNowPlaying(deps);
+}
+
 /** The transport on the song on stage: the `playback` room control when it is someone else's (D-02). */
 const TRANSPORT = new Set<string>(['play', 'pause', 'restart', 'seek']);
 

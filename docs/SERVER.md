@@ -700,6 +700,26 @@ queue and playback state was actually lost.
   spent or past 10 min, when the turn on stage changed, or when the turn played, was removed or (for a remove) is back
   already. The one who made the change may always undo it; anyone else needs `canRoom('line')` (`locked`). A restart
   voids every token.
+- <a id="playback-ops"></a>**Playback ops (D-05, `realtime/playback-cmd.ts`).** The `play.*` cmds replace the old
+  `player:command` frame, which is gone. Each runs through the old engine, `handlePlayerCommand`, and its refusals
+  become reject codes:
+  - **`stale`:** an op naming a turn (`skip`, `end-mine`, `seek`, `key`, `guide`) that is not the one on stage, so a
+    late tap never takes the next song.
+  - **`not_yours`:** `end-mine`, `key` and `guide` on someone else's song, and a skip of it under "Who can skip: the
+    singer". A joined duet partner's song is theirs too.
+  - **`locked`:** `pause`, `resume`, `restart` or `seek` on someone else's song when the host locked `playback`, or
+    a skip when they locked `skip`.
+  - **`not_joined`:** no singer on the socket.
+
+  Pause, resume, restart and skip each send a `notice.pause` / `notice.play` / `notice.restart` / `notice.skip` to the
+  room and the TV, naming who and the turn touched. Their Undo is the inverse op, so the `ack` carries no token,
+  except a skip of someone else's song, which carries an `UndoToken` of kind `skip`. The server keeps one `lastSkip`
+  per room, the skipped turn's row and the turn that started after it, for 10 min. `line.undo` of that token puts the
+  skipped turn back on stage and the next turn back at the front of the line (R3-01). It is `undo_expired` once the
+  song on stage is no longer that next turn, and it is its maker's, or anyone's who may skip.
+  - **Shortcuts:** the night log keeps the skip after an Undo; the `starting` refusal before the party starts
+    (D-13) waits for a party-started flag on the server; and the old phone's TV `background` command has no op and
+    is dropped.
 - **Reactions (D-06, `realtime/cheers.ts`).** A `react` cmd names the turn on stage and one of the five kinds
   (`clap`, `love`, `fire`, `star`, `again`); any other kind is `bad_request` at the guard. It is refused `not_joined`
   without a singer, `forbidden` when nothing is on (a paused song is on: the old phone cheers through a pause), the
@@ -735,9 +755,10 @@ queue and playback state was actually lost.
   | `settings:changed`                                                  | phone `stores/room.ts` (Settings, layout); TV `routes/tv/+page.svelte` (look, join address)                                            |
   | `room:reacted` (TV sockets only)                                    | TV `routes/tv/+page.svelte` (`tv/Reactions.svelte`, the cheer lane)                                                                    |
 
-  Client→server frames other than `hello` keep today's shape until their D-items: `queue:command` (ENC-API-020),
-  `player:command` (025) and the `tv:*` frames (061). The old phone sends its cheer as the `react` cmd
-  (`legacyReact` in `legacy-adapter.ts`).
+  Client→server frames other than `hello` keep today's shape until their D-items: `queue:command` (ENC-API-020)
+  and the `tv:*` frames (061). The old phone sends its cheer as the `react` cmd (`legacyReact` in
+  `legacy-adapter.ts`) and its transport as the playback ops (`legacyPlayback`). A reject of one comes back to it as
+  the old `player:stale` or `player:locked` (`LegacyAdapter.onReject`).
 
 ### Sessions and cookies
 

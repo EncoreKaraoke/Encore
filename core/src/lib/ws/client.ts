@@ -109,6 +109,11 @@ export class WsClient {
 		return sent;
 	}
 
+	/** shim: legacy-adapter. A sent `cmd`'s reject reaches `onEvent` as the old event `asEvent` names. */
+	onReject(opId: string, asEvent: (code: string) => ServerEvent | null): void {
+		this.#adapter.onReject(opId, asEvent);
+	}
+
 	/** Re-verify the connection after the page was frozen or the network came back. A socket frozen with its page is
 	 * INDISTINGUISHABLE from a live one — `connected` stays true and no close fires until the OS gets round to it,
 	 * which on mobile can be never — so a wake beats immediately and lets the liveness watchdog settle the question. */

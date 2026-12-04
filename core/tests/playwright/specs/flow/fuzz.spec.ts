@@ -78,6 +78,7 @@ import type { World } from '../../world/fixtures';
 import { DEFAULT_LYRICS_LEAD_MS } from '$lib/contract';
 import { KNOWN_SEEDS, type InvariantId, type KnownSeed } from './fuzz-seeds';
 import { joinData } from '../../world/join';
+import { playbackOpFor } from '../probe/audio-probe-support';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Seed and knobs.
@@ -709,13 +710,15 @@ async function openWire(page: Page): Promise<void> {
    reopens it first, or each one reported `closed` and never reached the server. */
 async function wirePlayer(page: Page, command: Record<string, unknown>): Promise<string> {
 	await openWire(page);
-	return page.evaluate((cmd) => {
+	const op = playbackOpFor(command);
+	if (!op) return 'no op';
+	return page.evaluate((op) => {
 		const w = window as unknown as FuzzWindow;
 		if (!w.__fz || w.__fz.readyState !== 1) return 'closed';
-		const frame = ['seek', 'key', 'guide'].includes(String(cmd.cmd)) ? { ...cmd, entryId: w.__fzCurrent } : cmd;
-		w.__fz.send(JSON.stringify({ type: 'player:command', command: frame }));
+		const named = op.turnId === '@current' ? { ...op, turnId: w.__fzCurrent } : op;
+		w.__fz.send(JSON.stringify({ t: 'cmd', opId: crypto.randomUUID(), op: named }));
 		return 'sent';
-	}, command);
+	}, op);
 }
 
 async function wireQueueOp(page: Page, op: Record<string, unknown>, opId: string): Promise<string> {

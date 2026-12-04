@@ -210,7 +210,6 @@ export const SKIP_NOTICE_MS = 4000;
 
 export type ClientEvent =
 	| { type: 'queue:command'; command: ClientCommand }
-	| { type: 'player:command'; command: PlayerCommand }
 	| { type: 'tv:telemetry'; positionSec: number; status: string; entryId?: string }
 	// "Make this the TV": the sending screen takes the room's seat.
 	| { type: 'tv:claim' }

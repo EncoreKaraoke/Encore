@@ -3,7 +3,7 @@
 
 import type { Server } from 'bun';
 import { graceMsOf, isWaiting, roomTvTopic, type ServerEvent } from '../../contract';
-import type { ReactOp, UndoToken } from '../../contract/ops';
+import type { PlaybackOp, ReactOp, UndoToken } from '../../contract/ops';
 import { parseClientFrame, type RoomNotice, type ServerFrame } from '../../contract/socket';
 import type { Cheers, Delta, RoomSnapshot, TvSnapshot } from '../../contract/state';
 import type { LegacyFrame } from '../../ws/legacy-frame';
@@ -17,6 +17,7 @@ import { AWAY_AFTER_MS } from '../realtime/presence';
 import { syncEvent, type HubDeps } from '../realtime/hub';
 import { isLineOp, runLineCmd, type LineOp } from '../realtime/line-cmd';
 import { createLineUndo } from '../realtime/line-undo';
+import { createPlayback } from '../realtime/playback-cmd';
 import { nowPlayingEvent, reconcileOnReady } from '../realtime/player';
 import { DeltaRing, SnapshotPacer } from '../realtime/ring';
 import { deltasFor, diffSnapshots } from '../realtime/room-diff';
@@ -59,6 +60,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	// Dedupes resent client ops across reconnects for 10 min, so a retry never double-applies (D-20).
 	const ops = new OpLedger(() => app.now());
 	const lineUndo = createLineUndo(app.signer, () => app.now());
+	const playback = createPlayback(app.signer, () => app.now());
 
 	// Every room broadcast, logged under one room-global rev for replay (D-01).
 	const ring = new DeltaRing<Logged>();
@@ -164,11 +166,25 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** `line.undo` (D-04): the inverse against the line as it is now, once. */
 	function undoCmd(ws: Ws, opId: string, undo: UndoToken, deps: HubDeps): void {
 		if (deps.hasOp?.(opId)) return void send(ws, { t: 'ack', opId, rev: ring.rev });
-		const result = lineUndo.undo(undo, opId, deps);
+		const result = undo.kind === 'skip' ? playback.undo(undo, opId, deps) : lineUndo.undo(undo, opId, deps);
 		if (!result.ok) return void send(ws, { t: 'reject', opId, code: result.code });
 		reconcileOnReady(deps);
 		refreshMembership();
 		send(ws, { t: 'ack', opId, rev: ring.rev });
+	}
+	/** One playback op (D-05): applied once per `opId`, its notice to the room and the TV naming the turn it touched, and
+	 *  a skip of someone else's song acked with its Undo. */
+	function playbackCmd(ws: Ws, opId: string, op: PlaybackOp, deps: HubDeps): void {
+		if (deps.hasOp?.(opId)) return void send(ws, { t: 'ack', opId, rev: ring.rev });
+		const result = playback.run(op, deps);
+		if (!result.ok) return void send(ws, { t: 'reject', opId, code: result.code });
+		deps.seenOp?.(opId);
+		const by = app.singers.byId(ws.data.singerId!);
+		if (result.notice && by) {
+			const who: PersonRef = by.personId ? { singerId: by.id, personId: by.personId } : { singerId: by.id };
+			roomChanged({ ...result.notice, by: who, at: new Date(app.now()).toISOString() });
+		}
+		send(ws, { t: 'ack', opId, rev: ring.rev, ...(result.undo ? { undo: result.undo } : {}) });
 	}
 	/** The key the singer last finished this song in, as the old phone's Your songs row has it. */
 	function rememberedKey(singerId: string, songId: string): number {
@@ -459,7 +475,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 					if (frame.op.op === 'react') react(ws, frame.opId, frame.op);
 					else if (isLineOp(frame.op)) lineCmd(ws, frame.opId, frame.op, deps);
 					else if (frame.op.op === 'line.undo') undoCmd(ws, frame.opId, frame.op.undo, deps);
-					// shortcut: the other RoomOps land with their D-items (ENC-API-025, 037, 038).
+					else if (frame.op.op.startsWith('play.')) playbackCmd(ws, frame.opId, frame.op as PlaybackOp, deps);
+					// shortcut: the other RoomOps land with their D-items (ENC-API-037, 038).
 					else send(ws, { t: 'reject', opId: frame.opId, code: 'bad_request' });
 					return true;
 			}
