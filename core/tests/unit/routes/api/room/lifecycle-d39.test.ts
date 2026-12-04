@@ -335,3 +335,37 @@ test('GET /api/room/ended: inside the window with undoUntil, then from the night
 	(after as { now: () => number }).now = () => T0 + ENDED_FOR_MS + 1;
 	expect(await refusal(await ended(event(theo.cookies, 'GET', '/api/room/ended')))).toEqual([404, 'not_found']);
 });
+
+test('GET /api/room/ended: a guest of an earlier party, cookie still held, reads no night they were not in', async () => {
+	const { app, room, clock } = installApp();
+	// Gus and Ana joined three days ago. Gus never came back; Ana came back tonight and cheered Theo's song.
+	const days = T0 - 3 * 24 * 3_600_000;
+	const gus = app.singers.create('Gus', 5, days, room.id);
+	const ana = app.singers.create('Ana', 3, days, room.id);
+	const theo = joined(app, 'Theo', 2);
+	app.nights.record(
+		{
+			roomId: room.id,
+			singerId: theo.id,
+			personId: null,
+			mediaId: 'm1',
+			entryId: 'tonight',
+			startedAt: T0 - 600_000,
+			endedAt: T0 - 400_000,
+			end: 'finished',
+			keyShift: 0,
+			guideLevel: null
+		},
+		{ keyChanges: 0, cheerers: new Map([[ana.id, T0 - 500_000]]) }
+	);
+	await ok(await end(event(theo.cookies, 'POST', ending)));
+	const status = async (token: string) => (await ended(event(jar(token), 'GET', '/api/room/ended'))).status;
+
+	// Inside the window, then after the close: Gus never; Theo (sang) and Ana (cheered) always.
+	for (const at of [T0, T0 + END_UNDO_MS + 1]) {
+		clock.now = at;
+		settleNightEnd(app as never);
+		expect([await status(gus.sessionToken), await status(ana.sessionToken)], iso(at)).toEqual([404, 200]);
+		expect(await status(theo.cookies.get(SESSION_COOKIE)!), iso(at)).toBe(200);
+	}
+});

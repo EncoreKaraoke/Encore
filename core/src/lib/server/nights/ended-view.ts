@@ -7,6 +7,7 @@ import type { PersonRef } from '../../contract/roles';
 import type { EncoreApp } from '../app';
 import { endedView, settleNightEnd } from './night-end';
 import { recapNow, recapPass, recapSongOf } from './recap';
+import { NIGHT_GAP_MS } from './repository';
 
 /** S-07 answers for this long after the night ended; after that /ended is S-03. */
 export const ENDED_FOR_MS = 12 * 60 * 60 * 1000;
@@ -26,6 +27,19 @@ const firstNameOf = (app: EncoreApp, by: PersonRef) => {
 const isMe = (by: PersonRef, c: EndedCaller) =>
 	(!!c.singer && by.singerId === c.singer.id) || (!!c.personId && by.personId === c.personId);
 
+/** Was the caller in the room's night that ran up to `to`? They sang or cheered in it (kept or not, D-17), or their
+ *  singer joined the room for it: after the night before was closed, and no more than NIGHT_GAP_MS before this
+ *  one's first song. A cookie from an earlier party passes none of these, so it never reads tonight's numbers. */
+function wasIn(app: EncoreApp, c: EndedCaller, night: { startedAt: number | null }, to: number): boolean {
+	const room = app.activeRoomId;
+	const start = night.startedAt ?? to;
+	const ids = [c.singer?.id, c.singer?.personId, c.personId].filter((x): x is string => !!x);
+	if (app.nights.tookPart(room, ids, start, to)) return true;
+	if (c.singer?.roomId !== room) return false;
+	const from = Math.max(start - NIGHT_GAP_MS, app.nights.closedBefore(room, start) ?? -Infinity);
+	return c.singer.joinedAt >= from && c.singer.joinedAt <= to;
+}
+
 /** The view, or null for a caller who was in no night that ended in the last 12 h (404). */
 export function endedViewFor(app: EncoreApp, c: EndedCaller): EndedView | null {
 	settleNightEnd(app);
@@ -34,29 +48,24 @@ export function endedViewFor(app: EncoreApp, c: EndedCaller): EndedView | null {
 	const kept = c.personId !== null;
 	const live = endedView(app);
 	// Inside the window: the night is not closed yet, and the room's live recap is the night's.
-	if (live && c.singer?.roomId === room) {
+	if (live) {
+		const nightId = app.nights.nightOf(room, now);
+		if (!wasIn(app, c, { startedAt: app.nights.startedAtOf(nightId) }, now)) return null;
 		const pass = recapNow(app);
 		return {
-			nightId: app.nights.nightOf(room, now),
+			nightId,
 			at: live.at,
 			by: live.by,
 			byMe: isMe(live.by, c),
 			byFirstName: firstNameOf(app, live.by),
 			undoUntil: live.undoUntil,
 			recap: pass.recap,
-			tonight: pass.mine(c.singer.id),
+			tonight: c.singer ? pass.mine(c.singer.id) : [],
 			kept
 		};
 	}
 	const night = app.nights.lastClosed(room, now - ENDED_FOR_MS);
-	if (!night) return null;
-	const owners = [
-		...(c.singer ? [{ singerId: c.singer.id, personId: c.singer.personId }] : []),
-		...(c.personId ? [{ singerId: '', personId: c.personId }] : [])
-	];
-	const sang = owners.flatMap((o) => app.nights.historyOf(o, now, night.id));
-	const wasIn = c.singer?.roomId === room && c.singer.joinedAt <= night.closedAt;
-	if (!wasIn && !sang.length) return null;
+	if (!night || !wasIn(app, c, night, night.closedAt)) return null;
 	const pass = recapPass({
 		turns: app.nights.recapTurns(room, night.startedAt).filter((t) => t.startedAt < night.closedAt),
 		// shortcut: who was here is gone with the live room, so the people count is the night's singers.
@@ -66,7 +75,11 @@ export function endedViewFor(app: EncoreApp, c: EndedCaller): EndedView | null {
 		song: (id) => recapSongOf(id, app.mediaById.get(id)),
 		sangBefore: (o, before) => app.nights.sangBefore(o, before)
 	});
-	const singerId = c.singer?.id ?? sang[0]?.p.singerId ?? '';
+	const owners = [
+		...(c.singer ? [{ singerId: c.singer.id, personId: c.singer.personId }] : []),
+		...(c.personId ? [{ singerId: '', personId: c.personId }] : [])
+	];
+	const singerId = c.singer?.id ?? owners.flatMap((o) => app.nights.historyOf(o, now, night.id))[0]?.p.singerId ?? '';
 	// A night closed before D-39 names nobody: S-07 falls back to "Someone ended the night".
 	const by = night.by ?? { singerId: '' };
 	return {

@@ -696,6 +696,46 @@ export class NightLog {
 		return { id: r.id, startedAt: r.startedAt, closedAt: r.closedAt, by };
 	}
 
+	/** D-39: when the room's night `id` started, or null when it has no row yet (nothing sung). */
+	startedAtOf(id: string): number | null {
+		return this.#db.select({ at: nights.startedAt }).from(nights).where(eq(nights.id, id)).all()[0]?.at ?? null;
+	}
+
+	/** D-39: the room's last End the night before `at`, or null. */
+	closedBefore(roomId: string, at: number): number | null {
+		const r = this.#db
+			.select({ at: sql<number | null>`max(${nights.closedAt})` })
+			.from(nights)
+			.where(and(eq(nights.roomId, roomId), lt(nights.closedAt, at)))
+			.get();
+		return r?.at ?? null;
+	}
+
+	/** D-39 cold /ended: did any of these ids (a singer's, a person's) sing in the room over [from, to), as lead or
+	 *  partner, a kept turn or one held unkept (D-17 scope), or cheer a turn there? */
+	tookPart(roomId: string, ids: string[], from: number, to: number): boolean {
+		const mine = (id: string | null) => !!id && ids.includes(id);
+		const sang = this.recapTurns(roomId, from).some(
+			(t) =>
+				t.startedAt < to && (mine(t.singerId) || mine(t.personId) || mine(t.partnerSingerId) || mine(t.partnerPersonId))
+		);
+		if (sang || !ids.length) return sang;
+		return !!this.#db
+			.select({ id: performances.id })
+			.from(performanceCheers)
+			.innerJoin(performances, eq(performances.id, performanceCheers.performanceId))
+			.where(
+				and(
+					eq(performances.roomId, roomId),
+					gte(performances.startedAt, from),
+					lt(performances.startedAt, to),
+					inArray(performanceCheers.personKey, ids)
+				)
+			)
+			.limit(1)
+			.all()[0];
+	}
+
 	/** When End the night last closed this room's night (D-23), or null. */
 	closedAt(roomId: string): number | null {
 		return this.#closedAt.get(roomId) ?? null;

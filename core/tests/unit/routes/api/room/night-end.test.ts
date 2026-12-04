@@ -149,7 +149,7 @@ test('a second POST while the Undo is open is 410 room_ended (the first won) and
 	expect(endedView(app as never)?.by).toEqual({ singerId: ana.id });
 });
 
-test('refused with the night locked (POST 403 locked naming the host, DELETE 403 forbidden) and not joined (401)', async () => {
+test('night locked: POST 403 locked naming the host, DELETE of the host’s end 403 forbidden; not joined 401', async () => {
 	const { app, room } = installApp();
 	const host = joined(app, 'Hana');
 	app.rooms.takeHost(room.id, host.id, T0);
@@ -158,12 +158,16 @@ test('refused with the night locked (POST 403 locked naming the host, DELETE 403
 	const post = await end(event(guest.cookies, 'POST'));
 	expect(post.status).toBe(403);
 	expect((await post.json()) as ApiError).toMatchObject({ ok: false, code: 'locked', detail: { host: host.id } });
-	const del = await undo(event(guest.cookies, 'DELETE'));
-	expect([del.status, ((await del.json()) as ApiError).code]).toEqual([403, 'forbidden']);
+	// Nothing to undo yet reads as that, whoever asks.
+	const none = await undo(event(guest.cookies, 'DELETE'));
+	expect([none.status, ((await none.json()) as ApiError).code]).toEqual([410, 'undo_expired']);
 	for (const method of ['POST', 'DELETE'])
 		expect((await (method === 'POST' ? end : undo)(event(jar(), method))).status).toBe(401);
 	expect(app.rooms.endedAt(room.id)).toBeNull();
 	await ok(await end(event(host.cookies, 'POST')));
+	// The host's end: the guest, who didn't end it and is locked out of `night`, may not take it back.
+	const del = await undo(event(guest.cookies, 'DELETE'));
+	expect([del.status, ((await del.json()) as ApiError).code]).toEqual([403, 'forbidden']);
 	await ok(await undo(event(host.cookies, 'DELETE')));
 });
 

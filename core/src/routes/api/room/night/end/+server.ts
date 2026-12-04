@@ -8,7 +8,7 @@ import { apiError, joinedSingerId } from '$lib/server/host-gate';
 import { apiOk } from '$lib/server/http/api';
 import { readOptionalJson } from '$lib/server/http/json-body';
 import { callerOf } from '$lib/server/checks/http';
-import { endNight, undoEnd, undoerOf } from '$lib/server/nights/night-end';
+import { endNight, settleNightEnd, undoEnd, undoerOf } from '$lib/server/nights/night-end';
 import { roomGate, roomGateRefusal } from '$lib/server/rooms/room-gate';
 
 export const POST: RequestHandler = async ({ cookies, request }) => {
@@ -30,7 +30,11 @@ export const DELETE: RequestHandler = async ({ cookies, request }) => {
 	if (!body || Object.keys(body).length) return apiError(400, 'bad_request');
 	const singerId = joinedSingerId(cookies);
 	if (!singerId) return apiError(401, 'not_joined');
-	if (undoerOf(app) !== singerId && !roomGate(app, singerId, 'night').ok) return apiError(403, 'forbidden');
+	// A window that ran out closes first, so nothing left to undo reads as that, whoever asks.
+	settleNightEnd(app);
+	const maker = undoerOf(app);
+	if (maker === null) return apiError(410, 'undo_expired');
+	if (maker !== singerId && !roomGate(app, singerId, 'night').ok) return apiError(403, 'forbidden');
 	if (!undoEnd(app)) return apiError(410, 'undo_expired');
 	return apiOk({});
 };
