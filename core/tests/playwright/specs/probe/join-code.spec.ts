@@ -1,9 +1,7 @@
 // ENC-JOIN-102 (G-02; D-19, D-33): Join with the room code, on a real build, previewed (DL-BLD-58).
 // shortcut: no fixtures run in this build, so the `?at=arrive` parity pairs (AT-04) and quality at every size (AT-02)
-// land with the fixture-backed probes; the plates' `?state=` copy is read by the page and checked here.
-// shortcut: the boxes take codes as D-19 shapes them (4 letters, 2 digits), but the server still mints 6 characters
-// from a mixed alphabet (contract/core/room-code.ts), so this room's own code can't be typed yet; these cases use
-// spec-shaped codes, which the server answers 404, until the minting follows D-19.
+// land with the fixture-backed probes; the plates' `?state=` copy is read by the page and checked here. The room's own
+// code (D-19's 4 letters and 2 digits since #2502) is typed off the TV as a guest would.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
@@ -34,7 +32,7 @@ test.describe('previewed', () => {
 		await page.context().close();
 	});
 
-	test('G-02-AT-06, AT-09, AT-01: focus starts in the boxes, a short code says why Find waits, Enter asks the server', async ({
+	test('G-02-AT-06, AT-09, AT-01: focus starts in the boxes, a short code says why Find waits, Enter finds the party', async ({
 		world,
 		browser
 	}) => {
@@ -44,22 +42,23 @@ test.describe('previewed', () => {
 		await expect(box(page)).toBeFocused();
 
 		const find = page.getByRole('button', { name: FIND });
-		await page.keyboard.type('man');
+		const code = world.code;
+		await page.keyboard.type(code.slice(0, 3).toLowerCase());
 		await expect(find).toBeDisabled();
 		const reason = await find.getAttribute('aria-describedby');
 		expect(reason).toBeTruthy();
 		await expect(page.locator(`[id="${reason!.split(' ').pop()}"]`)).toHaveText('Type the whole code');
 
-		// Lower case and a space, as people type it off the TV.
-		await page.keyboard.type('e 42');
-		await expect(box(page)).toHaveValue('MANE42');
+		// The room's own code off the TV, in lower case and with the TV's space ("MANE 42").
+		await page.keyboard.type(`${code.slice(3, 4).toLowerCase()} ${code.slice(4)}`);
+		await expect(box(page)).toHaveValue(code);
 		await expect(find).toBeEnabled();
 		await expect(find).toBeInViewport({ ratio: 1 });
-		// Enter is Find: the server answers, here with no such party (a code in the server's own alphabet).
-		const asked = page.waitForResponse((r) => r.url().endsWith('/api/join/MANE42'));
+		// Enter is Find: the party answers, and its page opens.
+		const asked = page.waitForResponse((r) => r.url().endsWith(`/api/join/${code}`));
 		await page.keyboard.press('Enter');
-		expect((await asked).status()).toBe(404);
-		await expect(page.getByRole('alert')).toContainText('No party with that code');
+		expect((await asked).status()).toBe(200);
+		await expect(page).toHaveURL(new RegExp(`/join/${code}$`));
 		await page.context().close();
 	});
 
@@ -69,7 +68,8 @@ test.describe('previewed', () => {
 	}) => {
 		const page = await (await browser.newContext({ baseURL: world.baseURL })).newPage();
 		await openJoin(page);
-		await page.keyboard.type('ZZZZ99');
+		// D-19's shape, and not this room's.
+		await page.keyboard.type(world.code === 'ZZZZ99' ? 'ZZZZ98' : 'ZZZZ99');
 		await page.getByRole('button', { name: FIND }).click();
 		const plate = page.getByRole('alert');
 		await expect(plate).toContainText('No party with that code');
@@ -99,8 +99,8 @@ test.describe('previewed', () => {
 			const data = new DataTransfer();
 			data.setData('text/plain', text);
 			el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-		}, 'http://encore.local/join/PINE42');
-		await expect(box(page)).toHaveValue('PINE42');
+		}, `http://encore.local/join/${world.code}`);
+		await expect(box(page)).toHaveValue(world.code);
 		await expect(page.getByRole('button', { name: FIND })).toBeEnabled();
 		await page.context().close();
 	});
