@@ -281,7 +281,7 @@ test('every settings control round-trips, and a follow-up GET proves SQLite rath
 	const joinOrigin = 'http://phones.example:8080';
 	const patch1 = await api(world.baseURL, 'PUT', '/api/admin/network', { cookie, body: { joinOrigin } });
 	expect(
-		patch1.body?.global?.joinOrigin,
+		patch1.body?.data?.joinOrigin,
 		'#join-origin must persist via PUT /api/admin/network — contract/core/settings.ts:normalizeJoinOrigin'
 	).toBe(joinOrigin);
 
@@ -365,9 +365,11 @@ test('garbage in a settings write degrades to the current value, per field', asy
 			cookie: global ? cookie : joined,
 			body: global ? c.body : { patch: c.body }
 		});
-		// Today's room fields read back from GET /api/settings; the PUT answers D-43's RoomSettings.
-		const bucket = (global ? r.body?.global : (await getSettings(world.baseURL)).room) as
-			Record<string, unknown> | undefined;
+		// D-46: a global junk origin is refused outright (400), so the stored one stands. Today's room fields read
+		// back from GET /api/settings; the PUT answers D-43's RoomSettings.
+		if (global) expect(r.status, `${c.scope}.${c.field}: junk is refused`).toBe(400);
+		const after = await getSettings(world.baseURL);
+		const bucket = (global ? after.global : after.room) as unknown as Record<string, unknown> | undefined;
 		expect(
 			bucket?.[c.field],
 			`${c.scope}.${c.field}: garbage ${JSON.stringify(c.body[c.field])} must degrade to ` +
@@ -380,12 +382,10 @@ test('a malformed or exotic JSON body is refused without a 500', async ({ world 
 	const cookie = await hostCookie(world.baseURL);
 
 	const malformed = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, raw: 'not-json' });
-	expect(malformed.status, 'a malformed JSON body must 400 rather than 500 — lib/server/admin-settings.ts').toBe(400);
+	expect(malformed.status, 'a malformed JSON body must 400 rather than 500 — routes/api/admin/profile').toBe(400);
 	// The handler reads request.json(), so null, an array and a top-level string all parse. Watch for a crash.
 	const nullBody = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, body: null });
-	expect(nullBody.status, 'a top-level JSON `null` body must be handled — lib/server/admin-settings.ts').toBeLessThan(
-		500
-	);
+	expect(nullBody.status, 'a top-level JSON `null` body must be handled — routes/api/admin/profile').toBeLessThan(500);
 	const arrayBody = await api(world.baseURL, 'PUT', '/api/admin/profile', { cookie, body: [1, 2, 3] });
 	expect(arrayBody.status, 'a top-level JSON array body must be handled').toBeLessThan(500);
 });

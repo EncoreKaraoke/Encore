@@ -63,10 +63,36 @@ change, answering `ApiOk<RoomSettings>`:
 - **The old screens** (`shim: legacy-adapter`) still write today's TV and lyrics fields here, held by the old
   normalizer, until D-44 (ENC-API-144) moves the TV look onto `RoomSettings`.
 
-The global
-scope is written by group, admin only (D-03, `GLOBAL_SETTINGS_GROUPS` in `src/lib/settings-groups.ts`): `PUT /api/admin/network { joinOrigin }`
-and `PUT /api/admin/rules { maxProcessesPerSinger, maxPhones }`. A field of another group is a `400`, and each
-answers the effective settings. The model settings are the profile's own route, `PUT /api/admin/profile`.
+The global scope is the box settings below, admin only. The model settings are the profile's own route,
+`PUT /api/admin/profile`.
+
+### Box settings
+
+D-46 (`src/lib/server/admin/box-settings.ts`, `storage.ts`): each admin page reads and writes its own shape, and
+every route answers `401 not_joined` without the admin session (D-03; the spec's `403 admin_only` for a guest is
+not split out yet). A body with a key the route doesn't take, or a value out of range, is a `400` and writes nothing.
+
+- **Rules** (A-16). `GET /api/admin/rules` -> `Rules`: `perSinger` (0 = no cap, up to 20), `maxPhones` (0 or 4–40,
+  the env cap while `maxPhonesFromEnv`), `upgrade` (the profile's `stems.autoUpgrade`) and `upgradeModel`. `PUT`
+  takes any of `perSinger`, `maxPhones`, `upgrade` and answers `Rules`; `upgrade` saves through the profile.
+- **Network** (A-14). `GET /api/admin/network` -> `NetworkInfo`: the join address, the addresses on offer (a saved
+  one that is neither `ENCORE_PUBLIC_ORIGIN` nor the box's own reads as `proxy`), and the last check.
+  `PUT { joinOrigin }` saves it (`''` is the default) and answers `NetworkInfo`; Undo is a second `PUT`.
+  `POST /network/check` fetches `<joinOrigin>/health` (5 s, no redirects) and keeps the result as `lastCheck`.
+  Any well-formed origin is taken for now, since the old Server page types its own; A-14's switch PR narrows it
+  to the offered ones.
+- **Sources** (A-15). `GET /api/admin/sources` -> `SourcesInfo`: YouTube is ok while a connected worker can fetch
+  (named in `by`, with a worker's yt-dlp warning and the newest rate-limited fetch of the last day), lyrics while
+  one can align. Each `env` row's `perWorker` is `null` until workers report those settings.
+- **Storage** (A-13). `GET /api/admin/storage` -> `StorageInfo`: the parts of the media volume and `clearPreview`.
+  `POST /storage/clear { expectBytes }` removes the made files of songs nobody used in 90 days, never a kept song
+  or one in the line, through the retention pass's own eviction, plus the thumbnail cache. A local song's original
+  and `meta/` stay; a fetched song's cached download goes with its made files, as eviction does. `expectBytes`
+  more than 10 % off the server's figure is `409 stale` with the fresh `{ gb, songs, bytes }` in `detail`.
+  `stopGb` reads 0 until the fetch path has a floor.
+
+The old Server page (`shim: legacy-adapter`, `src/lib/settings-writes.svelte.ts`) writes `network` and `rules`
+through these routes until its switch PR.
 
 The sentinels are where an innocent edit does damage:
 

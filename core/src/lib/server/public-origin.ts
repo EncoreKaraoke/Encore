@@ -22,7 +22,7 @@ const PROTO_HEADERS = ['x-forwarded-proto', 'x-forwarded-protocol'] as const;
  * that drops X-Forwarded-Host has the same effect — so a deployment must be able to DECLARE its address.
  * Read per call, not cached, so a restart picks up a changed env var.
  */
-function configuredOrigin(): string | null {
+export function configuredOrigin(): string | null {
 	const raw = (typeof process !== 'undefined' ? process.env?.ENCORE_PUBLIC_ORIGIN : undefined)?.trim();
 	if (!raw) return null;
 	// The same coercion the stored setting goes through, so the two cannot accept different spellings.

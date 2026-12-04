@@ -1,0 +1,237 @@
+// ENC-API-346 (D-46; A-13 storage, A-14 network, A-15 sources, A-16 rules): the box settings routes, admin only, each
+// answering its own shape. Storage runs on real files under a temporary MEDIA_DIR, with real sidecars, so the clear
+// is the retention pass's own eviction.
+import { test, expect, beforeEach, afterEach } from 'bun:test';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { migratedDb } from '$lib/server/db/test-db';
+import { ADMIN_COOKIE, HostKey } from '$lib/server/host-key';
+import { SettingsRepository } from '$lib/server/state/settings-repository';
+import { SavedWorkers } from '$lib/server/jobs/saved-workers';
+import { LocalMediaStore } from '$lib/server/media/store';
+import { sidecarFromMedia, writeSidecar } from '$lib/server/media/sidecar';
+import { checkNetwork, networkOf } from '$lib/server/admin/box-settings';
+import { CLEAR_AFTER_MS } from '$lib/server/admin/storage';
+import { EMPTY_SONG_PROFILE, type Media } from '$lib/contract';
+import type { EncoreApp } from '$lib/server/app';
+import * as rules from '$routes/api/admin/rules/+server';
+import * as network from '$routes/api/admin/network/+server';
+import { POST as checkRoute } from '$routes/api/admin/network/check/+server';
+import { GET as sourcesRoute } from '$routes/api/admin/sources/+server';
+import { GET as storageRoute } from '$routes/api/admin/storage/+server';
+import { POST as clearRoute } from '$routes/api/admin/storage/clear/+server';
+
+const APP_KEY = Symbol.for('encore.app');
+const ORIGIN = 'http://192.168.1.20:3000';
+const T0 = 1_700_000_000_000;
+const NOW = T0 + CLEAR_AFTER_MS + 86_400_000;
+
+let root: string;
+let savedMediaDir: string | undefined;
+beforeEach(() => {
+	savedMediaDir = process.env.MEDIA_DIR;
+	root = mkdtempSync(join(tmpdir(), 'enc-box-'));
+	process.env.MEDIA_DIR = root;
+});
+afterEach(() => {
+	delete (globalThis as Record<PropertyKey, unknown>)[APP_KEY];
+	if (savedMediaDir === undefined) delete process.env.MEDIA_DIR;
+	else process.env.MEDIA_DIR = savedMediaDir;
+	rmSync(root, { recursive: true, force: true });
+});
+
+const file = (rel: string, bytes: number) => {
+	mkdirSync(join(root, rel, '..'), { recursive: true });
+	writeFileSync(join(root, rel), Buffer.alloc(bytes, 1));
+};
+const song = (id: string): Media => ({
+	id,
+	source: 'local',
+	sourceRef: `library/${id}.flac`,
+	title: id,
+	durationSec: 200,
+	stemStatus: 'ready',
+	lyricsStatus: 'ready',
+	instrumentalRef: `derived/stems/${id}-instrumental.flac`,
+	songProfile: EMPTY_SONG_PROFILE
+});
+
+function install(songs: Media[] = []) {
+	const db = migratedDb();
+	const published: { type: string }[] = [];
+	const entries: { id: string; mediaId: string; status: string }[] = [];
+	const online: { workerId: string; capabilities: string[]; warnings?: { code: string; text: string }[] }[] = [];
+	const savedWorkers = new SavedWorkers(db);
+	const app = {
+		db,
+		hostKey: new HostKey(db, 'correct-horse-battery-staple-box'),
+		settings: new SettingsRepository(db),
+		people: { byDevice: () => null, adminName: () => null },
+		savedWorkers,
+		workers: { get: () => null, list: () => [] },
+		workerHub: { workers: () => online, configure: async () => ({ ok: true }) },
+		attempts: { finishedSince: () => [] },
+		mediaById: new Map(songs.map((m) => [m.id, m])),
+		media: { listReady: () => songs.filter((m) => m.stemStatus === 'ready'), upsert: () => {} },
+		mediaStore: new LocalMediaStore(),
+		pendingDeletes: { has: () => false },
+		playlists: { lastAddedByOrigin: () => new Map() },
+		state: { entries },
+		jobs: { supersedeForRerun: () => {} },
+		checks: { list: () => [] },
+		activeRoomId: 'room-1',
+		publish: (e: { type: string }) => void published.push(e),
+		now: () => NOW
+	};
+	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
+	const admin = { [ADMIN_COOKIE]: app.hostKey.open(NOW) };
+	return { app, published, entries, online, admin };
+}
+
+const jar = (values: Record<string, string>) => ({ get: (n: string) => values[n], set() {}, delete() {} });
+function event(path: string, values: Record<string, string>, method = 'GET', body?: unknown) {
+	const url = new URL(path, ORIGIN);
+	const request = new Request(url, {
+		method,
+		headers: { host: '192.168.1.20:3000', 'content-type': 'application/json' },
+		...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) })
+	});
+	return { request, url, cookies: jar(values), params: {}, route: { id: path } } as never;
+}
+const data = async <T>(r: Response) => ((await r.json()) as { data: T }).data;
+
+test('every box route is the admin’s only: 401 not_joined without a session, a forged one included', async () => {
+	install();
+	const sessions: Record<string, string>[] = [{}, { [ADMIN_COOKIE]: 'forged' }];
+	for (const values of sessions) {
+		const res = [
+			await rules.GET(event('/api/admin/rules', values)),
+			await rules.PUT(event('/api/admin/rules', values, 'PUT', { perSinger: 2 })),
+			await network.GET(event('/api/admin/network', values)),
+			await network.PUT(event('/api/admin/network', values, 'PUT', { joinOrigin: ORIGIN })),
+			await checkRoute(event('/api/admin/network/check', values, 'POST')),
+			await sourcesRoute(event('/api/admin/sources', values)),
+			await storageRoute(event('/api/admin/storage', values)),
+			await clearRoute(event('/api/admin/storage/clear', values, 'POST', { expectBytes: 0 }))
+		];
+		for (const r of res) expect([r.status, ((await r.json()) as { code: string }).code]).toEqual([401, 'not_joined']);
+	}
+});
+
+test('rules: GET is Rules; `upgrade` is the profile’s stems.autoUpgrade, saved through the profile', async () => {
+	const { app, admin } = install();
+	expect(await data(await rules.GET(event('/api/admin/rules', admin)))).toMatchObject({
+		perSinger: 3,
+		maxPhones: 20,
+		maxPhonesFromEnv: false,
+		upgrade: false,
+		upgradeModel: { id: 'bs-roformer-1297', downloaded: false }
+	});
+	const res = await rules.PUT(event('/api/admin/rules', admin, 'PUT', { upgrade: true, perSinger: 0 }));
+	expect(await data(res)).toMatchObject({ upgrade: true, perSinger: 0 });
+	expect(app.settings.getProfile().stems.autoUpgrade).toBe(true);
+	expect(app.settings.getGlobal().maxProcessesPerSinger).toBe(0);
+});
+
+test('network: the saved address is offered as the proxy one; PUT answers NetworkInfo; the check is kept as lastCheck', async () => {
+	const { app, admin } = install();
+	const put = await network.PUT(event('/api/admin/network', admin, 'PUT', { joinOrigin: 'https://karaoke.example' }));
+	const info = await data<{ joinOrigin: string; https: boolean; options: { origin: string; kind: string }[] }>(put);
+	expect(info.joinOrigin).toBe('https://karaoke.example');
+	expect(info.https).toBe(true);
+	expect(info.options[0]).toEqual({ origin: 'https://karaoke.example', kind: 'proxy' });
+	// Undo is a second PUT with the old address: '' goes back to the default.
+	expect((await network.PUT(event('/api/admin/network', admin, 'PUT', { joinOrigin: '' }))).status).toBe(200);
+	expect(app.settings.getGlobal().joinOrigin).toBe('');
+
+	app.settings.setGlobal({ joinOrigin: 'https://karaoke.example' });
+	const seen: string[] = [];
+	const ok = await checkNetwork(app as unknown as EncoreApp, async (url) => {
+		seen.push(url);
+		return new Response('{}', { status: 200 });
+	});
+	expect(seen).toEqual(['https://karaoke.example/health']);
+	expect(ok).toEqual({ ok: true, at: new Date(NOW).toISOString() });
+	const down = await checkNetwork(app as unknown as EncoreApp, async () => {
+		throw new TypeError('fetch failed');
+	});
+	expect(down).toMatchObject({ ok: false, error: 'could not connect' });
+	expect(networkOf(app as unknown as EncoreApp).lastCheck).toMatchObject({ ok: false, serverOk: false });
+});
+
+test('sources: YouTube is ok while a connected worker fetches, named by that worker, with its warning', async () => {
+	const { app, admin, online } = install();
+	let s = await data<{ checks: { youtube: { ok: boolean }; lyrics: { ok: boolean } }; env: { key: string }[] }>(
+		await sourcesRoute(event('/api/admin/sources', admin))
+	);
+	expect([s.checks.youtube.ok, s.checks.lyrics.ok]).toEqual([false, false]);
+	expect(s.env.map((e) => e.key)).toEqual([
+		'ENCORE_ANNOTATE',
+		'ENCORE_OFFLINE',
+		'ENCORE_LRCMUX_URL',
+		'ENCORE_LRCLIB_URL'
+	]);
+	app.savedWorkers.seen({ workerId: 'w1', capabilities: [] } as never, NOW);
+	online.push({
+		workerId: 'w1',
+		capabilities: ['fetch:ytdlp', 'align'],
+		warnings: [{ code: 'ytdlp-old', text: 'yt-dlp is out of date' }]
+	});
+	s = await data(await sourcesRoute(event('/api/admin/sources', admin)));
+	expect(s.checks).toMatchObject({
+		youtube: { ok: true, by: ['w1'], warning: { worker: 'w1', line: 'yt-dlp is out of date' } },
+		lyrics: { ok: true }
+	});
+});
+
+test('storage: the parts, and Clear space takes only the made files of songs nobody used in 90 days, plus thumbnails', async () => {
+	const songs = ['old', 'kept', 'queued', 'recent'].map(song);
+	const { admin, entries } = install(songs);
+	for (const m of songs) file(m.instrumentalRef!, 1_000);
+	file('audio/library/old.flac', 5_000);
+	file('derived/thumbs/0123456789abcdef0123456789abcdef.jpg', 200);
+	for (const m of songs) {
+		const side = sidecarFromMedia(m, T0);
+		if (m.id === 'kept') side.library.keep = true;
+		if (m.id === 'recent') side.library.lastPlayedAt = NOW - 86_400_000;
+		await writeSidecar(side);
+	}
+	entries.push({ id: 't1', mediaId: 'queued', status: 'queued' });
+
+	const info = await data<{
+		parts: { id: string; gb: number; keep: boolean }[];
+		clearPreview: { songs: number; bytes: number };
+	}>(await storageRoute(event('/api/admin/storage', admin)));
+	expect(info.parts.map((p) => [p.id, p.keep])).toEqual([
+		['audio', true],
+		['derived', false],
+		['meta', true],
+		['thumbs', false]
+	]);
+	// Only `old`: `kept` is kept, `queued` is in the line, `recent` was sung yesterday. And the one thumbnail.
+	expect(info.clearPreview).toMatchObject({ songs: 1, bytes: 1_200 });
+
+	// Off by more than 10 %: stale, with the fresh figures, and nothing goes.
+	const stale = await clearRoute(event('/api/admin/storage/clear', admin, 'POST', { expectBytes: 2_000 }));
+	expect([stale.status, await stale.json()]).toEqual([
+		409,
+		{ ok: false, code: 'stale', retryable: false, detail: { gb: '0', songs: '1', bytes: '1200' } }
+	]);
+	expect(existsSync(join(root, 'derived/stems/old-instrumental.flac'))).toBe(true);
+
+	const done = await clearRoute(event('/api/admin/storage/clear', admin, 'POST', { expectBytes: 1_200 }));
+	expect(await data(done)).toEqual({ clearedBytes: 1_200, skipped: 0 });
+	expect(existsSync(join(root, 'derived/stems/old-instrumental.flac'))).toBe(false);
+	for (const id of ['kept', 'queued', 'recent'])
+		expect(existsSync(join(root, `derived/stems/${id}-instrumental.flac`)), id).toBe(true);
+	// The song's own audio and its sidecar stay.
+	expect(existsSync(join(root, 'audio/library/old.flac'))).toBe(true);
+	expect(existsSync(join(root, 'meta'))).toBe(true);
+
+	const bad = [{}, { expectBytes: -1 }, { expectBytes: 1.5 }, { expectBytes: '1' }, { expectBytes: 1, x: 1 }, 'null'];
+	for (const body of bad) {
+		const res = await clearRoute(event('/api/admin/storage/clear', admin, 'POST', body));
+		expect(res.status, JSON.stringify(body)).toBe(400);
+	}
+});

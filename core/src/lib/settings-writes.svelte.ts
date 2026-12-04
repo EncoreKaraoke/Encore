@@ -9,12 +9,14 @@
  */
 import {
 	mergeProfile,
+	normalizeJoinOrigin,
 	type ApiOk,
 	type EffectiveSettings,
 	type GlobalSettings,
 	type ModelProfile,
 	type ProfilePatch,
-	type RoomSettings
+	type RoomSettings,
+	type Rules
 } from '$lib/contract';
 import { GLOBAL_SETTINGS_GROUPS, type GlobalSettingsGroup } from '$lib/settings-groups';
 
@@ -51,12 +53,24 @@ const PATHS: Record<Scope, (body: Record<string, unknown>) => string> = {
 	profile: () => '/api/admin/profile'
 };
 
-/** The scope's half of the server's answer: the effective settings, the room route's `ApiOk<RoomSettings>`, or the
- *  profile route's `ApiOk<{ profile }>`. */
-async function confirmedOf(scope: Scope, res: Response): Promise<object> {
+/** shim: legacy-adapter. D-46 gives rules its own field names: the old page's global fields, as `PUT /rules` takes them. */
+function bodyOf(scope: Scope, body: Record<string, unknown>): object {
+	if (scope === 'room') return { patch: body };
+	if (scope !== 'global' || !('maxProcessesPerSinger' in body)) return body;
+	const { maxProcessesPerSinger, ...rest } = body;
+	return { ...rest, perSinger: maxProcessesPerSinger };
+}
+
+/** The scope's half of the server's answer: the room route's `ApiOk<RoomSettings>`, the profile route's
+ *  `ApiOk<{ profile }>`, or, for a global field, D-46's `Rules` read back as the old page's fields. shim: the network
+ *  route answers the effective address, not the saved one (`''` is "use the default"), so its saved value is the one
+ *  sent, normalized as the server does. */
+async function confirmedOf(scope: Scope, res: Response, body: Record<string, unknown>): Promise<object> {
 	if (scope === 'profile') return ((await res.json()) as { data: { profile: ModelProfile } }).data.profile;
 	if (scope === 'room') return ((await res.json()) as ApiOk<RoomSettings>).data;
-	return ((await res.json()) as EffectiveSettings).global;
+	if ('joinOrigin' in body) return { joinOrigin: normalizeJoinOrigin(body.joinOrigin) ?? '' };
+	const rules = ((await res.json()) as ApiOk<Rules>).data;
+	return { maxProcessesPerSinger: rules.perSinger, maxPhones: rules.maxPhones };
 }
 
 export interface SettingsWrites {
@@ -99,7 +113,7 @@ export function createSettingsWrites(read: () => EffectiveSettings): SettingsWri
 			const res = await fetch(PATHS[scope](body), {
 				method: 'PUT',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(scope === 'room' ? { patch: body } : body)
+				body: JSON.stringify(bodyOf(scope, body))
 			});
 			if (!res.ok) throw new Error('rejected');
 			/* PER-FIELD ON SUCCESS TOO, and the reason is the one written on the failure path below — this path had
@@ -112,7 +126,7 @@ export function createSettingsWrites(read: () => EffectiveSettings): SettingsWri
 			   screen while the server still holds the new Y — the UI and the server now disagree and nothing says so.
 			   A per-field merge cannot do that: only the fields this write SENT are adopted, so a concurrent write's
 			   confirmed value is never a casualty of someone else's round trip. */
-			const confirmed = await confirmedOf(scope, res);
+			const confirmed = await confirmedOf(scope, res, body);
 			settings = withFields(settings, scope, body, confirmed);
 			/* `committed` TRACKS THE SAME SUBSET. It is the rollback target, so adopting the whole response here
 			   would reintroduce the clobber on the next refusal: a field another write had moved would roll back to

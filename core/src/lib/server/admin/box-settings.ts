@@ -1,0 +1,157 @@
+// D-46: the box settings the admin reads and writes (A-14 network, A-15 sources, A-16 rules), each as its own shape,
+// and the hand-written guards for their bodies (API-02). Storage is `storage.ts`. See docs/SERVER.md#box-settings.
+import {
+	MAX_PHONES_CEILING,
+	MAX_PROCESSES_PER_SINGER_CEILING,
+	SEPARATOR_ENGINES,
+	normalizeJoinOrigin,
+	qualityRank,
+	type ModelInfo,
+	type NetworkInfo,
+	type Rules,
+	type SourcesInfo
+} from '../../contract';
+import type { EncoreApp } from '../app';
+import { requiredCapability } from '../jobs/dispatch';
+import { classifyError } from '../jobs/metrics';
+import { configuredOrigin, joinCandidates, startupAddress } from '../public-origin';
+import { maxPhonesFromEnv } from '../singers/join';
+
+// ── Rules (A-16) ──
+
+/** The upgrade model as the rules row names it: its label, whether a connected worker has it, its rank. */
+function upgradeModelOf(app: EncoreApp): ModelInfo {
+	const { upgradeEngine, upgradeModel } = app.settings.getProfile().stems;
+	const label = SEPARATOR_ENGINES.flatMap((e) => e.models).find((m) => m.id === upgradeModel)?.label ?? upgradeModel;
+	const downloaded = app.workerHub
+		.workers()
+		.some((w) => w.catalogue?.stems.some((m) => m.id === upgradeModel && m.downloaded));
+	return { id: upgradeModel, label, downloaded, rank: qualityRank(upgradeEngine, upgradeModel) };
+}
+
+export function rulesOf(app: EncoreApp): Rules {
+	const g = app.settings.getGlobal();
+	const env = maxPhonesFromEnv();
+	return {
+		perSinger: g.maxProcessesPerSinger,
+		maxPhones: env ?? g.maxPhones,
+		maxPhonesFromEnv: env !== null,
+		upgrade: app.settings.getProfile().stems.autoUpgrade,
+		upgradeModel: upgradeModelOf(app)
+	};
+}
+
+export type RulesPatch = Partial<Pick<Rules, 'perSinger' | 'maxPhones' | 'upgrade'>>;
+
+const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+
+/** `PUT /rules`'s body, or null when it is not one: only these keys, each in its range. */
+export function parseRulesPatch(body: unknown): RulesPatch | null {
+	if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
+	const b = body as Record<string, unknown>;
+	const keys = Object.keys(b);
+	if (!keys.length || keys.some((k) => k !== 'perSinger' && k !== 'maxPhones' && k !== 'upgrade')) return null;
+	if ('perSinger' in b && !(isInt(b.perSinger) && b.perSinger >= 0 && b.perSinger <= MAX_PROCESSES_PER_SINGER_CEILING))
+		return null;
+	if (
+		'maxPhones' in b &&
+		!(isInt(b.maxPhones) && (b.maxPhones === 0 || (b.maxPhones >= 4 && b.maxPhones <= MAX_PHONES_CEILING)))
+	)
+		return null;
+	if ('upgrade' in b && typeof b.upgrade !== 'boolean') return null;
+	return b as RulesPatch;
+}
+
+// ── Network (A-14) ──
+
+/** The box's last check of its own join address, per app. */
+const lastChecks = new WeakMap<EncoreApp, NonNullable<NetworkInfo['lastCheck']>>();
+
+export function networkOf(app: EncoreApp): NetworkInfo {
+	const env = configuredOrigin();
+	const stored = app.settings.getGlobal().joinOrigin;
+	const lan = joinCandidates();
+	const options: NetworkInfo['options'] = [];
+	const add = (origin: string, kind: NetworkInfo['options'][number]['kind']) => {
+		if (origin && !options.some((o) => o.origin === origin)) options.push({ origin, kind });
+	};
+	// A saved address that is neither the box's own nor ENCORE_PUBLIC_ORIGIN is one typed for an https proxy.
+	if (stored && stored !== env && !lan.includes(stored)) add(stored, 'proxy');
+	if (env) add(env, 'env');
+	for (const o of lan) add(o, 'lan');
+	const joinOrigin = startupAddress() ?? '';
+	const check = lastChecks.get(app);
+	return { joinOrigin, options, https: joinOrigin.startsWith('https:'), ...(check ? { lastCheck: check } : {}) };
+}
+
+/** `PUT /network`'s origin, normalized, or null when it is not one. `''` clears the saved address (the default). */
+export function parseJoinOrigin(body: unknown): string | null {
+	if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
+	const b = body as Record<string, unknown>;
+	if (Object.keys(b).some((k) => k !== 'joinOrigin') || typeof b.joinOrigin !== 'string') return null;
+	return normalizeJoinOrigin(b.joinOrigin);
+}
+
+const CHECK_TIMEOUT_MS = 5_000;
+
+/** The box fetches its own join address (5 s, no redirects): can it reach what it puts on the QR? Kept for `lastCheck`. */
+export async function checkNetwork(
+	app: EncoreApp,
+	get: (url: string, init: RequestInit) => Promise<Response> = fetch
+): Promise<{ ok: boolean; at: string; error?: string }> {
+	const origin = networkOf(app).joinOrigin;
+	let ok = false;
+	let error: string | undefined;
+	if (!origin) error = 'no join address';
+	else
+		try {
+			const res = await get(`${origin}/health`, { redirect: 'manual', signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
+			ok = res.ok;
+			if (!ok) error = `answered ${res.status}`;
+		} catch (err) {
+			error = err instanceof Error && err.name === 'TimeoutError' ? 'no answer in 5 s' : 'could not connect';
+		}
+	const result = { ok, at: new Date(app.now()).toISOString(), ...(error ? { error } : {}) };
+	lastChecks.set(app, { ...result, serverOk: ok });
+	return result;
+}
+
+// ── Sources (A-15) ──
+
+const ENV_KEYS = ['ENCORE_ANNOTATE', 'ENCORE_OFFLINE', 'ENCORE_LRCMUX_URL', 'ENCORE_LRCLIB_URL'] as const;
+const REFUSAL_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export function sourcesOf(app: EncoreApp): SourcesInfo {
+	const settings = app.settings.getJobSettings();
+	const online = app.workerHub.workers();
+	const nameOf = (id: string) => app.savedWorkers.get(id)?.name ?? id;
+	const fetchCap = requiredCapability('fetch', settings);
+	const fetchers = online.filter((w) => w.capabilities.includes(fetchCap));
+	// The newest fetch YouTube refused (rate limited) in the last day.
+	const refusals = app.attempts
+		.finishedSince(app.now() - REFUSAL_WINDOW_MS)
+		.filter((a) => a.jobType === 'fetch' && a.outcome === 'failed' && classifyError(a.error) === 'rate-limited');
+	const lastRefusal = refusals.reduce((n, a) => Math.max(n, a.finishedAt ?? 0), 0);
+	const warned = online.flatMap((w) =>
+		(w.warnings ?? [])
+			.filter((n) => /youtube|yt-dlp|ytdlp/i.test(`${n.code} ${n.text}`))
+			.map((n) => ({ worker: nameOf(w.workerId), line: n.text }))
+	)[0];
+	const aligners = online.filter((w) => w.capabilities.includes(requiredCapability('align', settings)));
+	const saved = app.savedWorkers.all();
+	return {
+		audio: [{ id: 'ytdlp', label: 'YouTube (yt-dlp)' }],
+		checks: {
+			youtube: {
+				ok: fetchers.length > 0,
+				by: fetchers.map((w) => nameOf(w.workerId)),
+				...(lastRefusal ? { lastRefusalAt: new Date(lastRefusal).toISOString() } : {}),
+				...(warned ? { warning: warned } : {})
+			},
+			// shortcut: synced lyrics come from LRCLIB through the aligner; a worker reports no provider list yet.
+			lyrics: { ok: aligners.length > 0, providers: aligners.length ? ['LRCLIB'] : [] }
+		},
+		// shortcut: a worker reports none of these settings yet, so each reads null (unknown) until it does.
+		env: ENV_KEYS.map((key) => ({ key, perWorker: Object.fromEntries(saved.map((w) => [w.id, null])) }))
+	};
+}

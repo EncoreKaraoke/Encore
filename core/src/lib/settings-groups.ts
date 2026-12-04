@@ -1,7 +1,6 @@
-// D-03: which `PUT /api/admin/{group}` writes each global field (today's `PUT /api/settings`, split in place). Shared
-// by the server routes ($lib/server/admin-settings) and the old Server page's write (settings-writes.svelte.ts). The
-// model settings are the model profile's own route, `/api/admin/profile` (D-15).
-// shortcut: today's flat field names; D-46 gives each group its own shape and retires this map.
+// shim: legacy-adapter. Which `PUT /api/admin/{group}` (D-46) the old Server page's write (settings-writes.svelte.ts)
+// sends each of its global fields to; that write translates the field names. The model settings are the profile's own
+// route, `/api/admin/profile` (D-15). The Admin switch PRs (A-14, A-16) delete it with the old page.
 import type { GlobalSettings } from '$lib/contract';
 
 export const GLOBAL_SETTINGS_GROUPS = {
