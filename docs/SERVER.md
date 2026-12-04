@@ -1543,8 +1543,12 @@ room on Settings → People, so their name is free and their turns stop waiting.
 - **`POST /api/room/people/{singerId}/restore { undo }`** within 10 seconds (`REMOVE_UNDO_MS`) plus 2 seconds of
   grace puts back their session (the same phone is in again once it reconnects; away until then) and each waiting
   turn beside its old neighbour, as a line Undo does. `undo` is signed by the app's signer over ids only and is
-  single use; a forged, spent or late one is `410 undo_expired`. By whoever removed them, or anyone the `people`
-  control lets in (the room gate's refusal otherwise). A turn whose song was deleted since is not booked again.
+  single use; a forged, spent or late one is `410 undo_expired`. From inside the removed person's room only
+  (`404 not_found` otherwise), by whoever removed them, or anyone the `people` control lets in (the room gate's
+  refusal otherwise). Their name was free at once, so while someone who joined in the window holds it, the restore
+  is `409 duplicate`, as a join under that name is: never two people of one name. A refused restore does not spend
+  the token, so it lands once the name is free again inside the window. A turn whose song was deleted since is not
+  booked again.
   shortcut: a host the removal cleared stays cleared, and a skipped song stays skipped.
 - **In memory.** What a restore puts back does not survive a restart; a restart voids the token.
 
