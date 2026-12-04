@@ -14,6 +14,7 @@
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import { toast } from '$lib/ui/toast';
 	import { DELETE_UNDO_MS, type TvShow } from '$lib/contract';
+	import { legacyScreenRequest, type LegacyScreenAction } from '$lib/ws/legacy-adapter';
 
 	let { data }: { data: { canAct: boolean; screens: ScreenRow[]; midSong: boolean; tvAddress: string; tvQr: string } } =
 		$props();
@@ -38,9 +39,10 @@
 	// seconds old at best anyway.
 	const POLL_MS = 2_000;
 	async function refresh() {
-		const r = await fetch('/api/screens').catch(() => null);
+		// shim: legacy-adapter. D-28's route, its answer in `data`.
+		const r = await fetch('/api/room/screens').catch(() => null);
 		if (!r?.ok) return;
-		const body = (await r.json()) as { screens: ScreenRow[]; midSong: boolean };
+		const body = ((await r.json()) as { data: { screens: ScreenRow[]; midSong: boolean } }).data;
 		screens = body.screens;
 		midSong = body.midSong;
 	}
@@ -49,26 +51,21 @@
 		return () => clearInterval(timer);
 	});
 
-	async function act(
-		action: 'rename' | 'remove' | 'undo-remove' | 'tv' | 'show',
-		screen: ScreenRow,
-		name?: string,
-		show?: TvShow
-	) {
+	async function act(action: LegacyScreenAction, screen: ScreenRow, name?: string, show?: TvShow) {
 		if (busy) return;
 		busy = screen.id;
 		note = '';
 		// A layout pick shows at once; the refresh below puts back what the server kept.
 		if (show) screens = screens.map((s) => (s.id === screen.id ? { ...s, show } : s));
-		const r = await fetch('/api/screens', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ action, id: screen.id, name, show })
-		}).catch(() => null);
+		// shim: legacy-adapter. D-28's routes; a refusal's reason is in `detail`.
+		const { url, init } = legacyScreenRequest(action, screen.id, name, show);
+		const r = await fetch(url, init).catch(() => null);
 		// A remove that finds the screen gone has still done what was asked.
 		const done = r?.ok || (action === 'remove' && r?.status === 404);
 		if (!done) {
-			const reason = r ? ((await r.json().catch(() => ({}))) as { reason?: string }).reason : undefined;
+			const reason = r
+				? ((await r.json().catch(() => ({}))) as { detail?: { reason?: string } }).detail?.reason
+				: undefined;
 			note =
 				reason === 'mid-song'
 					? `A song is on. To make ${screen.name} the TV now, tap Make this the TV on that screen.`

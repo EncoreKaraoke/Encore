@@ -35,6 +35,21 @@ async function open(role = 'phone'): Promise<{ ws: WebSocket; frames: ServerFram
 	return { ws, frames, closed };
 }
 
+test('ENC-API-070 AC2: a 5th cookieless screen receives a snapshot with status too-many, and is not closed', async () => {
+	const first = await Promise.all([0, 1, 2, 3].map(() => open('tv')));
+	await settle();
+	const fifth = await open('tv');
+	await settle();
+	const snap = fifth.frames.find((f) => f.t === 'snapshot');
+	expect(snap && 'screen' in snap.room ? snap.room.screen.status : null).toBe('too-many');
+	expect(fifth.ws.readyState).toBe(WebSocket.OPEN);
+	// It joined nothing: what it sends is dropped, so a hello gets no second snapshot.
+	fifth.ws.send(JSON.stringify({ t: 'hello' }));
+	await settle();
+	expect(fifth.frames.filter((f) => f.t === 'snapshot')).toHaveLength(1);
+	for (const s of [...first, fifth]) s.ws.close();
+});
+
 async function hello(frame: object) {
 	const s = await open();
 	s.ws.send(JSON.stringify(frame));

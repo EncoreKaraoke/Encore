@@ -1,7 +1,7 @@
 // The Screens page's row shape and its drift chip. See docs/FRONTEND.md#the-screens-page.
 import type { TvShow } from '$lib/contract';
 
-/** One row of GET /api/screens (server/rooms/tv-screens.ts `ScreenView`). */
+/** One row of GET /api/room/screens (server/rooms/tv-screens.ts `ScreenView`). */
 export interface ScreenRow {
 	/** The screen's `tvId` (its cookie's hash), or `s<socket key>` for a cookieless one, which lives as long as it. */
 	id: string;

@@ -4,6 +4,7 @@
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
 import { readySong, queueReady } from '../../world/actors';
+import { screenAct, screenRows } from '../../world/screens';
 import type { Browser, Page } from '@playwright/test';
 import type { World } from '../../world/fixtures';
 
@@ -18,8 +19,7 @@ async function openScreen(browser: Browser, world: World, real = false, w = 1920
 const shot = async (page: Page, name: string) => {
 	if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` });
 };
-type Row = { id: string; name: string; isTv: boolean; show: string };
-const rows = async (host: Page): Promise<Row[]> => (await (await host.request.get('/api/screens')).json()).screens;
+const rows = screenRows;
 
 test('Up next: the host sets it, and the copy shows who sings, the next turns and the QR, never the words', async ({
 	browser,
@@ -43,7 +43,7 @@ test('Up next: the host sets it, and the copy shows who sings, the next turns an
 		await expect(copy.locator('.lower-third')).toContainText(/Ana/, { timeout: 30_000 });
 		// With nobody after Ana, the board says so in one line.
 		const early = (await rows(host)).find((r) => !r.isTv && r.name === 'Screen 3')!;
-		await host.request.post('/api/screens', { data: { action: 'show', id: early.id, show: 'board' } });
+		await screenAct(host, 'show', early.id, { shows: 'board' });
 		await expect(phoneCopy.locator('.board li')).toHaveText(["Nobody's next yet"], { timeout: 5_000 });
 		if (process.env.SHOT_DIR) {
 			// The song-change card from the copy's opening fades out first.
@@ -83,7 +83,7 @@ test('Up next: the host sets it, and the copy shows who sings, the next turns an
 		await shot(copy, 'board-1920');
 
 		// A phone-shaped copy stacks the QR under the turns.
-		await host.request.post('/api/screens', { data: { action: 'show', id: phoneRow.id, show: 'board' } });
+		await screenAct(host, 'show', phoneRow.id, { shows: 'board' });
 		await expect(phoneCopy.locator('.board')).toBeVisible({ timeout: 5_000 });
 		const qr = (await phoneCopy.locator('img.qr').boundingBox())!;
 		const list = (await phoneCopy.locator('.board ol').boundingBox())!;
@@ -127,7 +127,7 @@ test('Up next: the host sets it, and the copy shows who sings, the next turns an
 
 		// The TV refuses it.
 		const tvId = all.find((r) => r.isTv)!.id;
-		const onTv = await host.request.post('/api/screens', { data: { action: 'show', id: tvId, show: 'board' } });
+		const onTv = await screenAct(host, 'show', tvId, { shows: 'board' });
 		expect(onTv.status()).toBe(409);
 		// A bookmarked `/tv?show=board` opens as the board.
 		const bookmarked = await openScreen(browser, world, false, 1920, 1080, '&show=board');

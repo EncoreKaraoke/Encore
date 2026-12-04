@@ -1,5 +1,5 @@
 // The Screens page: a Party page, anyone joined; acting on a screen is the `screens` room control (D-02). The first
-// list comes with the page, so it paints whole; the page polls /api/screens for changes after that.
+// list comes with the page, so it paints whole; the page polls /api/room/screens for changes after that.
 import type { PageServerLoad } from './$types';
 import QRCode from 'qrcode';
 import { getApp } from '$lib/server/app';

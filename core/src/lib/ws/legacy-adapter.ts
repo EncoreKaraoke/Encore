@@ -14,7 +14,8 @@ import {
 	type ReactionKind,
 	type ServerEvent,
 	type Slot,
-	type TargetedCommand
+	type TargetedCommand,
+	type TvShow
 } from '../contract';
 import type { PlaybackOp } from '../contract/ops';
 import { en } from '../copy/en';
@@ -96,6 +97,35 @@ export function legacyPlaybackRefusal(cmd: PlayerCommand['cmd'], code: string): 
 	if (code === 'stale') return { type: 'player:stale', cmd };
 	if (code === 'not_yours') return { type: 'player:stale', cmd, singerOnly: true };
 	return null;
+}
+
+// shim: legacy-adapter — the old Screens page's actions as D-28's `/api/room/screens/{id}…` routes (its
+// `POST /api/screens { action }` is gone). The Room switch PR calls them from the new page instead.
+export type LegacyScreenAction = 'rename' | 'remove' | 'undo-remove' | 'tv' | 'show';
+export function legacyScreenRequest(
+	action: LegacyScreenAction,
+	id: string,
+	name?: string,
+	show?: TvShow
+): { url: string; init: RequestInit } {
+	const at = `/api/room/screens/${encodeURIComponent(id)}`;
+	const json = (method: string, body?: unknown) => ({
+		method,
+		headers: { 'content-type': 'application/json' },
+		...(body === undefined ? {} : { body: JSON.stringify(body) })
+	});
+	switch (action) {
+		case 'rename':
+			return { url: at, init: json('PATCH', { name }) };
+		case 'show':
+			return { url: at, init: json('PATCH', { shows: show === 'everything' ? 'all' : show }) };
+		case 'remove':
+			return { url: at, init: json('DELETE') };
+		case 'undo-remove':
+			return { url: `${at}/restore`, init: json('POST', {}) };
+		case 'tv':
+			return { url: `${at}/make-tv`, init: json('POST', {}) };
+	}
 }
 
 interface NightTurn {

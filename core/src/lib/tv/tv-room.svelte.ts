@@ -2,7 +2,6 @@
 // a copy's clock and the server's playback commands. The page reads `room` and decides what the stage does. Call it
 // while the page sets up: it registers a copy's ping.
 import {
-	TV_FULL_CLOSE_CODE,
 	TV_REMOVED_CLOSE_CODE,
 	TV_RESCREEN_CLOSE_CODE,
 	type ClientEvent,
@@ -164,10 +163,21 @@ export function tvRoom(ctl: Pick<GaplessController, 'isBehind' | 'isCatchingUp'>
 				// wholesale. -1, not 0, so EVERY patch reads as a gap and fetches a sync: with 0 the room's rev-1 patch was
 				// the one it let through unread, so the first song queued after a boot never reached the TV lobby.
 				getLastRev: () => -1,
+				// shim: legacy-adapter. One screen too many hears a snapshot saying so (D-28, T-15), and Room > Screens can
+				// reload a screen (`tv.reload`); neither rides in the `legacy` events.
+				onFrame: (f) => {
+					const frame = f as { t?: string; room?: { screen?: { status?: string } }; e?: { kind?: string } };
+					if (frame.t === 'snapshot' && frame.room?.screen?.status === 'too-many' && !room.shutOut) {
+						room.shutOut = 'full';
+						onShutOut();
+						ws?.close();
+					}
+					if (frame.t === 'event' && frame.e?.kind === 'tv.reload') location.reload();
+				},
 				onConnectionChange: (c, closeCode) => {
-					// Removed by the host, or one screen too many: stop redialling and say so.
-					if (closeCode === TV_REMOVED_CLOSE_CODE || closeCode === TV_FULL_CLOSE_CODE) {
-						room.shutOut = closeCode === TV_REMOVED_CLOSE_CODE ? 'removed' : 'full';
+					// Removed by someone in the room: stop redialling and say so.
+					if (closeCode === TV_REMOVED_CLOSE_CODE) {
+						room.shutOut = 'removed';
 						onShutOut();
 						ws?.close();
 					}

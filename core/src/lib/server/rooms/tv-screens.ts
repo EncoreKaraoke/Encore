@@ -2,6 +2,7 @@
 // the TV, and how far a copy runs from the TV's clock. See docs/SERVER.md#screens.
 
 import { capText, TV_SHOWS, type TvShow } from '../../contract';
+import type { PersonRef } from '../../contract/roles';
 import type { ScreenRow as ScreenView } from '../../screens';
 
 export const SCREEN_NAME_MAX = 32;
@@ -206,8 +207,11 @@ export interface ScreensControl {
 	/** Whether a song is current: a screen becomes the TV mid-song only when tapped (owner ruling, proposal 34). */
 	midSong(): boolean;
 	rename(screenId: string, name: string): boolean;
-	/** 'is-tv': the room's TV. A screen standing in for it can be removed, and the seat waits for the TV again. */
-	remove(screenId: string): 'ok' | 'unknown' | 'is-tv';
+	/** 'is-tv': the room's TV. A screen standing in for it can be removed, and the seat waits for the TV again. `by` is
+	 *  who took it out, which the screen is told (T-15). */
+	remove(screenId: string, by?: PersonRef): 'ok' | 'unknown' | 'is-tv';
+	/** Tells that screen to reload its page (T-16); false for one not open. */
+	reload(screenId: string): boolean;
 	makeTv(screenId: string): 'ok' | 'unknown' | 'mid-song' | 'no-cookie';
 	/** The room's TV's sound, as it last said (`tv:audio`); null until it has. */
 	audio(): 'ok' | 'locked' | null;

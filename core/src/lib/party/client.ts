@@ -3,7 +3,6 @@
 // visible. It is the only writer of the store's connection, rev and notices. The old UI keeps `$lib/ws/client`.
 import {
 	LEFT_CLOSE_CODE,
-	TV_FULL_CLOSE_CODE,
 	TV_REMOVED_CLOSE_CODE,
 	TV_RESCREEN_CLOSE_CODE,
 	type RoomSnapshot,
@@ -76,7 +75,7 @@ const hasDocument = () => typeof document !== 'undefined';
  *  reconnects. */
 const TERMINAL: Record<PartyClientOptions['role'], Partial<Record<number, Connection>>> = {
 	phone: { [LEFT_CLOSE_CODE]: 'left' },
-	tv: { [TV_REMOVED_CLOSE_CODE]: 'removed', [TV_FULL_CLOSE_CODE]: 'full' }
+	tv: { [TV_REMOVED_CLOSE_CODE]: 'removed' }
 };
 
 type OptionalHook = 'onYouUp' | 'onRemovedYou' | 'onFrame' | 'onNotice' | 'onSnapshot' | 'screenId';
@@ -225,6 +224,11 @@ export class PartyClient {
 		this.#resyncing = false;
 		// Deltas still queued were sent before this snapshot, which already holds them.
 		this.#coalescer.clear();
+		// One screen too many is told so in its snapshot (D-28, T-15), not by a close: stop, and let the screen say why.
+		if (this.#o.role === 'tv' && (f.room as TvSnapshot).screen?.status === 'too-many') {
+			this.close();
+			return this.#setConnection('full');
+		}
 		if (this.#o.role === 'phone') {
 			this.#rememberMine();
 			this.#o.store.applySnapshot(f.room as RoomSnapshot);

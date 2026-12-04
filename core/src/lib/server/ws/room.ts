@@ -263,8 +263,14 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		return buildTvSnapshot(room, {
 			now: app.now(),
 			notices: tvNotices.live(),
-			// shortcut: a screen's role and status are D-41 (ENC-API-141); every seated screen is the main one until then.
-			screen: { id: ws.data.tvId ?? '', role: 'main', status: 'ok' },
+			// shortcut: a screen's role is D-41 (ENC-API-141); every screen is the main one until then. Its status is `ok`
+			// unless it is shut out (D-28, T-15).
+			screen: {
+				id: ws.data.tvId ?? '',
+				role: 'main',
+				status: ws.data.shutOut?.status ?? 'ok',
+				...(ws.data.shutOut?.by ? { removedBy: ws.data.shutOut.by } : {})
+			},
 			joinOrigin: ws.data.joinOrigin ?? '',
 			typed: typedOrigin,
 			stage: (songId) => stageMediaOf(app.mediaById.get(songId))
@@ -450,6 +456,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			tv.onStatus(() => {
 				if (tvView && tvView.tv.status !== tv.status()) broadcast(null);
 			});
+			// A shut-out screen (T-15) is told why in one snapshot of its own.
+			tv.onShutOut((ws) => snapshotTo(ws, depsOf(ws)));
 			setInterval(refreshMembership, MEMBERSHIP_SWEEP_MS).unref?.();
 			setInterval(phaseTick, PHASE_TICK_MS).unref?.();
 			// The checks keep running all night (D-13); each rebuild pushes only what changed.
