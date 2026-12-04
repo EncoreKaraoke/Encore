@@ -1,11 +1,12 @@
 // ENC-NOW-119 (G-19; C-NOW-03, C-NOW-05, AR-33): the phone's app navigation on a real build, previewed (DL-BLD-58).
 // shortcut: /search, /playlists and /you are stand-ins (G-06, G-12, G-29) and Discover's own `/` is still the old
-// phone until G-05's switch PR, so Discover is tested from /search. The pill (G-18) and the wide rail (phase 5) are
-// not here: AT-04's parity pairs, AT-06's rail, AT-08 and AT-09 land with them.
+// phone until G-05's switch PR, so Discover is tested from /search. The wide rail is phase 5: AT-06's rail, AT-08 and
+// AT-09 land with it. AT-04's parity pairs (pairs.ts) run once the switch PRs serve these routes unpreviewed.
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../world/fixtures';
 
 const NAV = 'nav[aria-label="Main"]';
+const BAR = '[data-region="nowbar"]';
 const tab = (page: Page, name: string) => page.locator(NAV).getByRole('link', { name, exact: true });
 
 /** 130 % text, as the phone's text size setting: every rem and em scales. */
@@ -128,6 +129,27 @@ test.describe('previewed', () => {
 		await page.keyboard.press('Enter');
 		await expect(page).toHaveURL(/\/playlists$/);
 		await expect(page.getByRole('heading', { level: 1, name: 'Playlists' })).toBeFocused();
+	});
+
+	test('G-19-AT-07: from the pill, Tab reaches Discover, Playlists, You in order', async ({ world }) => {
+		const page = await world.openPhone('Cy');
+		await page.setViewportSize({ width: 390, height: 760 });
+		await page.goto('/playlists');
+		await expect(page.locator(`${BAR} .open`)).toBeVisible();
+		// The pill's last control, whichever it offers now (G-18): the next stop is the first place.
+		await page.evaluate((bar) => {
+			const nav = document.querySelector('nav[aria-label="Main"]');
+			const inPill = [...document.querySelectorAll<HTMLElement>(`${bar} a[href], ${bar} button`)].filter(
+				(el) => !nav?.contains(el) && el.offsetParent !== null
+			);
+			inPill.at(-1)?.focus();
+		}, BAR);
+		await page.keyboard.press('Tab');
+		await expect(tab(page, 'Discover')).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(tab(page, 'Playlists')).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(tab(page, 'You')).toBeFocused();
 	});
 
 	test('G-19-AT-06: no Main nav on a (moment) page', async ({ world, browser }) => {
