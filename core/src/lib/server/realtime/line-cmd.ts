@@ -162,7 +162,7 @@ export function runLineCmd(
 	op: LineOp,
 	deps: HubDeps,
 	facts: LineCmdFacts
-): { ok: true; moved?: false } | Refused {
+): { ok: true; moved?: false; letThrough?: string } | Refused {
 	// D-37 "Move us later": Not yet on the turn in its intro, from its singer or joined partner. D-04's Not yet is for a
 	// waiting turn; this one is on stage, so it goes through the player.
 	if (op.op === 'line.let-others-first' && inIntro(deps, op.turnId)) {
@@ -170,9 +170,10 @@ export function runLineCmd(
 		const turn = deps.state.entries.find((e) => e.id === op.turnId)!;
 		if (!turnRight('start', turnRole(turn, deps.actorSingerId))) return { ok: false, code: 'not_yours' };
 		if (deps.hasOp?.(opId)) return { ok: true };
-		if (introLater(deps, op.turnId) !== 'ok') return { ok: false, code: 'stale' };
+		const letThrough = introLater(deps, op.turnId);
+		if (!letThrough) return { ok: false, code: 'stale' };
 		deps.seenOp?.(opId);
-		return { ok: true };
+		return { ok: true, letThrough };
 	}
 	const translated = toQueueOp(op, deps, facts);
 	if (!translated.ok) return translated;

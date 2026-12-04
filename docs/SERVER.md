@@ -235,7 +235,12 @@ Rotation lives in `src/lib/contract/queue/rotation.ts`, the policies in
   it (D-37 has only the phone send Start). Every other song starts at once, as before, so the old TV and phones see no
   change. A failure's notice hold is its own wait and gets no intro. "Move us later" is `line.let-others-first` on the
   turn in its intro, from its singer or partner: the turn goes back behind the next playable turn, whose intro begins;
-  `stale` with nobody to let through, and once the song plays.
+  `stale` with nobody to let through, and once the song plays. Its ack carries an Undo (kind `move`) that puts the
+  turn back on stage in its intro, and the one let through back at the front, while that turn is still in its intro;
+  after that, or from anyone but its sender, `undo_expired`. `play.resume` of a song already playing is `stale` for a
+  caller who may send it (the second of two Starts), and before the party has started it is `starting`
+  (`partyStarted`; nothing sets it until D-39). While the night is ending (`stageHeld`, D-23) the countdown starts
+  nothing; it looks again each second, so an Undo of End the night still lets the song start.
 - **Remembered per song (D-37).** A D-01 `line.add` with no `keyShift`/`guideLevel` gets the ones from this person's
   newest finished performance of the song (`performances`, `performances_song_person_idx`); none leaves 0 and the room's
   guide default. A swap by the singer brings back their guide the same way.

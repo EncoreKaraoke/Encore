@@ -218,13 +218,19 @@ function beginIntro(deps: HubDeps, entry: QueueEntry): void {
 	const n = ++introCount;
 	introFor.set(state, { id: entry.id, n });
 	state.setPlayback({ isPlaying: false, introUntil: nowMs(deps) + ms });
-	setTimeout(() => {
+	const countdownEnds = (): void => {
 		if (introFor.get(state)?.n !== n || !inIntro(deps, entry.id)) return;
+		// The night is ending (D-23): the countdown starts nothing. The song waits in its intro, looked at again each
+		// second, so an Undo of End the night still lets it start, and a closed night (no intro left) ends the wait.
+		if (deps.stageHeld?.()) return void setTimeout(countdownEnds, INTRO_RECHECK_MS);
 		leaveIntro(deps);
 		deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 		emitNowPlaying(deps);
-	}, ms);
+	};
+	setTimeout(countdownEnds, ms);
 }
+/** How often an intro held by an ending night looks again. */
+const INTRO_RECHECK_MS = 1000;
 
 /** The intro ends: the song plays from now. */
 function leaveIntro(deps: HubDeps): void {
@@ -247,12 +253,13 @@ function dropIntro(deps: HubDeps): void {
 }
 
 /** D-37 "Move us later": the turn in its intro goes back one place, behind the next waiting turn that can play, and
- *  that turn's intro begins. `stale` with nobody to let through; the caller has checked who may send it. */
-export function introLater(deps: HubDeps, id: string): 'ok' | 'stale' {
+ *  that turn's intro begins. Returns the turn let through, or null (stale) with nobody to let through; the caller has
+ *  checked who may send it. */
+export function introLater(deps: HubDeps, id: string): string | null {
 	const { state } = deps;
-	if (!inIntro(deps, id)) return 'stale';
+	if (!inIntro(deps, id)) return null;
 	const { next } = nextPlayable(state.entries, deps.mediaById, orderingOf(deps));
-	if (!next) return 'stale';
+	if (!next) return null;
 	introFor.delete(state);
 	state.applyQueueOp({ op: 'status', id, status: 'queued' });
 	const line = (state.entries as QueueEntry[]).filter(inLine).sort((a, b) => a.rotationSeq - b.rotationSeq);
@@ -263,7 +270,26 @@ export function introLater(deps: HubDeps, id: string): 'ok' | 'stale' {
 	publishQueue(deps);
 	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
 	emitNowPlaying(deps);
-	return 'ok';
+	return next.id;
+}
+
+/** The Undo of "Move us later": while the turn let through is still in its intro, it goes back to the front of the
+ *  line and the moved turn back on stage, in its intro again. False when that moment has passed. shortcut: the let-
+ *  through singer keeps the `lastSungAt` stamp its intro wrote, as `advance` notes. */
+export function introBack(deps: HubDeps, movedId: string, letThroughId: string): boolean {
+	const { state } = deps;
+	const moved = state.entries.find((e) => e.id === movedId);
+	if (!inIntro(deps, letThroughId) || !moved || !inLine(moved)) return false;
+	introFor.delete(state);
+	state.applyQueueOp({ op: 'status', id: letThroughId, status: 'queued' });
+	state.applyQueueOp({ op: 'line.move', id: letThroughId, toIdx: 0 }, { heldId: null });
+	beginSinging(deps, moved);
+	state.setPlayback({ ...songStart(moved), currentEntryId: moved.id, isPlaying: true });
+	beginIntro(deps, moved);
+	publishQueue(deps);
+	deps.publish({ type: 'playback:state', state: state.playback, rev: state.rev });
+	emitNowPlaying(deps);
+	return true;
 }
 
 /** A TV said hello. If the hold outlived its fallback with no TV to play it, this TV is the one: start it now. */
