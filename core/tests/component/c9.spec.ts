@@ -182,15 +182,29 @@ test('C-TST-01/02, S-05-AT-07: Undo is reachable by keyboard, the toast holds 5 
 	page
 }) => {
 	await openC9(page);
+	// The hold is timed in the page, from the toast's own first frame: the toaster chunk loads on the first toast
+	// (#2303), and an assertion that notices the toast late on its backed-off poll must not shorten the window.
+	await page.evaluate(() => {
+		const w = window as unknown as { __toast: { shown?: number; gone?: number } };
+		w.__toast = {};
+		new MutationObserver(() => {
+			const on = !!document.querySelector('[data-region="toast"]');
+			if (on && w.__toast.shown === undefined) w.__toast.shown = performance.now();
+			if (!on && w.__toast.shown !== undefined && w.__toast.gone === undefined) w.__toast.gone = performance.now();
+		}).observe(document.body, { childList: true, subtree: true });
+	});
 	const opener = page.locator('[data-open="toast-undo"]');
 	await opener.click();
 	const toast = page.locator('[data-region="toast"]');
 	await expect(toast).toContainText(en.toast.mineRemoved('Valerie'));
 	await expect(opener).toBeFocused(); // a toast never takes focus
-	await page.waitForTimeout(4_500);
-	await expect(toast).toBeVisible();
-	await page.waitForTimeout(1_500);
-	await expect(toast).toHaveCount(0);
+	await expect(toast).toHaveCount(0, { timeout: 10_000 });
+	const { shown, gone } = await page.evaluate(
+		() => (window as unknown as { __toast: { shown: number; gone: number } }).__toast
+	);
+	// 5 s on screen, plus sonner's exit before the node leaves the DOM.
+	expect(gone - shown, 'how long the toast stayed').toBeGreaterThanOrEqual(5_000);
+	expect(gone - shown, 'how long the toast stayed').toBeLessThan(6_000);
 
 	await opener.click();
 	await expect(toast).toBeVisible();
