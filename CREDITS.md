@@ -42,7 +42,8 @@ licences ask for attribution, so they are credited here.
 ## Music: TheFatRat
 
 The stem-separation and forced-alignment benchmarks use three songs by **TheFatRat**. The stems are
-committed under `docs/benchmarks/benchmark-songs/`; each song's `truth-lines.json` holds its timed lyric
+assets of the [`bench-data-v1` release](https://github.com/EncoreKaraoke/Encore/releases/tag/bench-data-v1),
+fetched into `docs/benchmarks/benchmark-songs/` by `docs/benchmarks/fetch.py`; each song's `truth-lines.json` holds its timed lyric
 lines, taken from the official video's caption track.
 
 | Song | Artist | Source | In this repo |
