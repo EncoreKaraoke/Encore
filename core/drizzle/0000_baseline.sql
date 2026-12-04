@@ -293,7 +293,10 @@ CREATE TABLE `rooms` (
 	`id` text PRIMARY KEY NOT NULL,
 	`code` text NOT NULL,
 	`created_at` integer NOT NULL,
-	`tv_seat` text
+	`tv_seat` text,
+	`code_expires_at` integer,
+	`previous_code` text,
+	`previous_code_until` integer
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `rooms_code_idx` ON `rooms` (`code`);--> statement-breakpoint

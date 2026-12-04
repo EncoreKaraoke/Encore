@@ -4,7 +4,15 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { doJoin, isSlot, NameTakenError, RoomFullError, RoomNotFoundError } from '$lib/server/singers/join';
+import {
+	codeExpired,
+	CodeExpiredError,
+	doJoin,
+	isSlot,
+	NameTakenError,
+	RoomFullError,
+	RoomNotFoundError
+} from '$lib/server/singers/join';
 import { publicSinger } from '$lib/server/singers/repository';
 import { setSessionCookie } from '$lib/server/singers/session-cookie';
 import { readDevice, rotateDevice } from '$lib/server/people/keep';
@@ -31,6 +39,7 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
 			rotating: device ? !device.viaGrace : false
 		});
 	} catch (e) {
+		if (e instanceof CodeExpiredError) return codeExpired(e);
 		// D-18: 409 room_full with the cap. `error` keeps the old join screen's sentence. shim: legacy-adapter
 		if (e instanceof RoomFullError)
 			return json(

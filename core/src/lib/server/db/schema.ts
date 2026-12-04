@@ -11,7 +11,12 @@ export const rooms = sqliteTable(
 		code: text('code').notNull(),
 		createdAt: integer('created_at').notNull(),
 		// The screen holding the room's TV seat: a hash of its `encore_tv` cookie, so a restart hands the seat back.
-		tvSeat: text('tv_seat')
+		tvSeat: text('tv_seat'),
+		// D-19: the code expires after 12 h with nobody here (OD-15); every sweep with someone here pushes this on.
+		codeExpiresAt: integer('code_expires_at'),
+		// The code a rotation replaced: a join with it is `410 code_expired`, and the TV shows it struck until `_until`.
+		previousCode: text('previous_code'),
+		previousCodeUntil: integer('previous_code_until')
 	},
 	(t) => ({ codeIdx: uniqueIndex('rooms_code_idx').on(t.code) })
 );

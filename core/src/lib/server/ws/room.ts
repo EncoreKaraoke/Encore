@@ -22,6 +22,7 @@ import { SingerSockets } from '../realtime/singer-sockets';
 import { hiddenFrom, redactFor } from '../realtime/surprise';
 import { typedOrigin } from '../public-origin';
 import { buildTvSnapshot, stageMediaOf } from '../tv/tv-snapshot';
+import { sweepRoomCode } from '../rooms/code';
 import type { SocketData, Ws } from './socket-data';
 import type { TvChannel } from './tv';
 
@@ -160,6 +161,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 		});
 		const same = next.here.join() === membership.here.join() && next.away.join() === membership.away.join();
 		membership = { here: next.here, away: next.away };
+		sweepRoomCode(app, app.activeRoomId, next.here.length + next.away.length > 0);
 		// Published only to the served room's topic, so another party never sees this roster. The new client reads
 		// the `person.upsert` deltas; the event rides along for the old stores. shim: legacy-adapter
 		if (!same) broadcast({ type: 'singer:presence', online: next.here, away: next.away });

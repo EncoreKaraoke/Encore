@@ -1,6 +1,6 @@
 // A pure-ish handler so it unit-tests without HTTP; the route is a thin wrapper around it.
 
-import { canonicalHex, graceMsOf, type Singer, type Slot } from '../../contract';
+import { canonicalHex, graceMsOf, type ApiError, type Singer, type Slot } from '../../contract';
 import { singerSlots } from '../../design/tokens';
 import { slotOfLegacyColor } from '../../ws/legacy-adapter';
 import type { EncoreApp } from '../app';
@@ -36,6 +36,22 @@ export class NameTakenError extends Error {
 		super('That name is taken — try another.');
 		this.takenName = takenName;
 	}
+}
+
+/** D-19: the code named a room that has since rotated it. The message never names the new code; it is the old
+ *  screens' copy (shim: legacy-adapter), and new clients read the `code_expired` error code. */
+export class CodeExpiredError extends Error {
+	constructor() {
+		super('That code has changed. Scan the TV again, or type the code it shows now.');
+	}
+}
+
+/** D-19's `410 code_expired`, with no `detail`, so the new code never leaks; `error` is the old screens' line. */
+export function codeExpired(e: CodeExpiredError): Response {
+	const body = { ok: false, code: 'code_expired', retryable: false, error: e.message } satisfies ApiError & {
+		error: string;
+	};
+	return Response.json(body, { status: 410 });
 }
 
 /** Thrown when a join names a room code that resolves to no room. Same wording as `/api/room-preview`'s 404 (both shown verbatim to a guest on the same screen) so there's one sentence for one failure, not two spellings of it. */
@@ -141,9 +157,11 @@ function hasPendingSongs(app: EncoreApp, singerId: string): boolean {
  *  in the active room. Resolved before anything is created, so a bad code leaves no orphaned singer row. */
 function resolveJoinRoom(app: EncoreApp, rawCode: string): Room {
 	if (rawCode) {
-		const room = app.rooms.byCode(normalizeRoomCode(rawCode));
-		if (!room) throw new RoomNotFoundError(rawCode);
-		return room;
+		const code = normalizeRoomCode(rawCode);
+		const room = app.rooms.byCode(code);
+		if (room) return room;
+		if (app.rooms.byPreviousCode(code)) throw new CodeExpiredError();
+		throw new RoomNotFoundError(rawCode);
 	}
 	const room = app.rooms.byId(app.activeRoomId);
 	// The active room is minted at boot, so this is a guard rather than a path.

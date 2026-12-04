@@ -954,6 +954,20 @@ exposure to the internet. What each attack gets:
 **A lost key.** Restart core and open the new link (a signed-in admin can also make a new key); or set `ENCORE_ADMIN_TOKEN` and open
 `<address>/admin#k=<that value>`. Existing admin sessions survive a restart.
 
+### Join codes
+
+A room's join code rotates; the people already in the room stay in, since sessions are keyed by their own cookie,
+never by the code (D-19, `src/lib/server/rooms/code.ts`).
+
+- **When it rotates.** On the admin's `POST /api/admin/rooms/<roomId>/code` (A-14, admin only, no Undo), and after
+  12 h with nobody in the room (OD-15): the membership sweep pushes `rooms.code_expires_at` on while anyone is here
+  and rotates the code once it passes. End the night (D-23) calls the same `rotateRoomCode` after its Undo.
+- **The old code.** It is kept as `rooms.previous_code`. A join or a room preview with it answers `410 code_expired`
+  with no `detail`, so the new code never leaks; any other unknown code is still a 404. The TV may show it struck
+  until `previous_code_until`, 10 minutes after the rotation.
+- **The old TV.** It renders its QR server-side, so a rotation publishes `room:code` (no payload) and the TV reloads
+  its page data (a marked shim until its switch PR).
+
 ### Singer colour slots
 
 A singer's colour is one of 10 slots, `singers.slot` and `people.slot`, each an integer from 1 to 10 (D-27, OD-04).

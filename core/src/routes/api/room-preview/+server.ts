@@ -8,7 +8,7 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
 import { getApp } from '$lib/server/app';
-import { roomMembership, suggestSlot, takenSlots } from '$lib/server/singers/join';
+import { codeExpired, CodeExpiredError, roomMembership, suggestSlot, takenSlots } from '$lib/server/singers/join';
 import { readDevice } from '$lib/server/people/keep';
 import { normalizeRoomCodeInput, CODE_LENGTH } from '$lib/contract';
 
@@ -23,6 +23,8 @@ export const GET: RequestHandler = async ({ url, cookies, request }) => {
 
 	const room = app.rooms.byCode(code);
 	if (!room) {
+		// D-19: a rotated-away code says so, and never which code replaced it.
+		if (app.rooms.byPreviousCode(code)) return codeExpired(new CodeExpiredError());
 		return json({ error: `No room is using the code ${code}.` }, { status: 404 });
 	}
 
