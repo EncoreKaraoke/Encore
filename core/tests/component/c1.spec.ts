@@ -200,6 +200,33 @@ test('C-NOW-02, C-NOW-03 (gate claim 3): --dock-h is the bar height, and 0rem wh
 	await expect.poll(dockH).toBe(`${Number(heightRem.toFixed(3))}rem`);
 });
 
+test('C-NOW-03: on a touch phone a keyboard-sized height loss hides the bar, but rotating does not', async ({
+	browser
+}) => {
+	const ctx = await browser.newContext({ viewport: SIZES.phone, isMobile: true, hasTouch: true });
+	const page = await ctx.newPage();
+	const q = frameQuery({ frame: 'phone', text: 100, phase: 'peak', reduceMotion: false, section: 'C1' });
+	await page.goto(`${gallery.baseURL}/components/enc/frame?${q}`, { waitUntil: 'networkidle' });
+	const bar = state(page, 'keyboard').locator('[data-dock]');
+	const dockH = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--dock-h'));
+	await expect(bar).toBeVisible();
+
+	// The visual viewport loses 244 px with the width kept: a keyboard.
+	await page.setViewportSize({ width: SIZES.phone.width, height: 600 });
+	await expect(bar).toHaveAttribute('data-keyboard', 'true');
+	await expect.poll(dockH).toBe('0rem');
+	await page.setViewportSize(SIZES.phone);
+	await expect(bar).not.toHaveAttribute('data-keyboard');
+
+	// Turned to landscape: the height drops 454 px, but the width changed, so it is no keyboard (#2356 review).
+	await page.setViewportSize({ width: SIZES.phone.height, height: SIZES.phone.width });
+	await page.waitForTimeout(300);
+	await expect(bar).not.toHaveAttribute('data-keyboard');
+	await expect(bar).toBeVisible();
+	await expect.poll(dockH).not.toBe('0rem');
+	await ctx.close();
+});
+
 test('C-NOW-03: a mouse on a wide screen hides nothing', async ({ page }) => {
 	await openC1(page, { frame: 'wide' });
 	const bar = state(page, 'keyboard').locator('[data-dock]');

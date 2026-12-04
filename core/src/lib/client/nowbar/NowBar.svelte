@@ -35,8 +35,11 @@
 		document.addEventListener('focusout', onOut);
 		const vv = window.visualViewport;
 		let full = vv?.height ?? 0;
+		let width = vv?.width ?? 0;
 		const onResize = () => {
 			if (!vv) return;
+			// A rotation changes the width; a keyboard only takes height. Rotating starts the remembered height over.
+			if (vv.width !== width) [width, full] = [vv.width, vv.height];
 			full = Math.max(full, vv.height);
 			squeezed = full - vv.height > 120;
 		};
