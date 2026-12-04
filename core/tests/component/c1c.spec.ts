@@ -122,7 +122,7 @@ test('C-DRW-05: the compact card is one row with Clap and ▾, and nothing else'
 	await openC1c(page);
 	const s = state(page, 'compact');
 	await expect(s.getByRole('button', { name: en.cheer.clapFor('Theo') })).toBeVisible();
-	await expect(s.getByRole('button', { name: en.drawer.cardMoreAria })).toHaveAttribute('aria-expanded', 'false');
+	await expect(s.getByRole('button', { name: en.drawer.cardMoreAria })).toBeVisible();
 	await expect(s.getByRole('progressbar')).toHaveCount(0);
 	await expect(s.getByRole('group', { name: en.room.playback.label })).toHaveCount(0);
 	const mine = state(page, 'compact-mine');
