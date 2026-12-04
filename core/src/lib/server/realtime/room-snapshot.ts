@@ -89,7 +89,7 @@ export function songOf(m: Media): Song {
 		title: m.title,
 		artist: m.artist ?? '',
 		durationSec: m.durationSec,
-		// shortcut: `cant` and `held` are D-11/D-12 (ENC-API-035/036); a song is ready or still being made until then.
+		// shortcut: `cant` is D-11 (ENC-API-035); a song is ready or still being made until then. `held` is the room's (D-12).
 		state: isPlayable(m) ? 'ready' : 'prep',
 		// shortcut: duets are D-07 (ENC-API-031); no song is a duet song until then.
 		duet: false,
@@ -197,7 +197,14 @@ function turnOf(e: QueueEntry, place: number, viewer: string | undefined, song: 
 		partner: null,
 		duet: null,
 		songId: e.mediaId,
-		status: e.status === 'picking' ? 'picking' : song && song.state !== 'ready' ? 'preparing' : 'queued',
+		status:
+			e.status === 'picking'
+				? 'picking'
+				: song?.state === 'held'
+					? 'held'
+					: song && song.state !== 'ready'
+						? 'preparing'
+						: 'queued',
 		place,
 		// shortcut: place and time estimates are D-25 (ENC-API-027).
 		etaMin: null,
@@ -234,7 +241,9 @@ function nowOf(sync: Sync, playback: PlaybackState, songs: Map<string, Song>, fa
 
 /** The whole room as one viewer sees it. `sync` must already be redacted for `facts.viewer`. */
 export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: RoomFacts): RoomSnapshot {
-	const songs = new Map((sync.media ?? []).map((m) => [m.id, songOf(m)]));
+	// D-12: with no maker in the room, a song still to be made is held, and so is every turn on it.
+	const held = (s: Song): Song => (sync.canMake === false && s.state === 'prep' ? { ...s, state: 'held' } : s);
+	const songs = new Map((sync.media ?? []).map((m) => [m.id, held(songOf(m))]));
 	const settings = settingsOf(sync.settings);
 	const queued = sync.entries.filter(isWaiting).sort((a, b) => a.rotationSeq - b.rotationSeq);
 	const turns = queued.map((e, i) => turnOf(e, i + 1, facts.viewer, songs.get(e.mediaId), settings.guideLevelDefault));

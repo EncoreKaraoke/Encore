@@ -665,8 +665,12 @@ export function getApp(): EncoreApp {
 				onSang: (singerId) => app.singers.markSang(singerId, app.now())
 			});
 		},
-		// The maker verdict moved (a worker joined, or the last one has been gone the grace): every screen re-reads it.
-		onMakerChange: () => app.publish(roomSync()),
+		// The maker verdict moved (a worker joined, or the last one has been gone the grace): every screen re-reads it,
+		// held turns with it (D-12), and the `maker` box warning moves now rather than at the next timed check.
+		onMakerChange: () => {
+			app.publish(roomSync());
+			void app.checks.refresh(app).catch(() => {});
+		},
 		now: () => app.now()
 	});
 
