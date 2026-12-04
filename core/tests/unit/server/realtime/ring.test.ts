@@ -42,6 +42,16 @@ describe('DeltaRing (D-01)', () => {
 		expect(filled(0).answer('e1', 0)).toEqual({ kind: 'none' });
 	});
 
+	test('a replay that would cross a delta logged while a surprise was hidden is a snapshot', () => {
+		const ring = filled(3);
+		ring.append('surprise add', true);
+		ring.append('surprise removed');
+		// Rev 3 would replay the add, now redacted against a queue that no longer hides it: a snapshot instead.
+		expect(ring.answer('e1', 3)).toEqual({ kind: 'snapshot' });
+		// Past it, the replay is safe again.
+		expect(ring.answer('e1', 4)).toEqual({ kind: 'replay', missed: [{ rev: 5, d: 'surprise removed' }] });
+	});
+
 	test('each start mints its own epoch', () => {
 		expect(new DeltaRing().epoch).not.toBe(new DeltaRing().epoch);
 	});
@@ -70,5 +80,22 @@ describe('SnapshotPacer', () => {
 		now = 2500;
 		pacer.request(() => sent++);
 		expect(sent).toBe(3);
+	});
+
+	test('the trailing answer is to the latest ask inside the window', () => {
+		let now = 0;
+		const timers: Array<() => void> = [];
+		const pacer = new SnapshotPacer(
+			() => now,
+			(_ms, run) => timers.push(run)
+		);
+		const answered: string[] = [];
+		pacer.request(() => answered.push('hello'));
+		now = 100;
+		pacer.request(() => answered.push('hello again'));
+		pacer.request(() => answered.push('resync'));
+		now = 1000;
+		timers[0]!();
+		expect(answered).toEqual(['hello', 'resync']);
 	});
 });

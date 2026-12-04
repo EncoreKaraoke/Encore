@@ -76,6 +76,16 @@ test('a resync is answered with a snapshot, and back-to-back asks are paced to o
 	expect(s.frames.map((f) => f.t)).toEqual(['snapshot', 'snapshot']);
 });
 
+test('repeated hellos on one socket are paced too: one answer, then one trailing answer a second later', async () => {
+	const s = await open();
+	for (let i = 0; i < 5; i++) s.ws.send(JSON.stringify({ t: 'hello' }));
+	await settle();
+	expect(s.frames.map((f) => f.t)).toEqual(['snapshot']);
+	await new Promise((r) => setTimeout(r, 1000));
+	s.ws.close();
+	expect(s.frames.map((f) => f.t)).toEqual(['snapshot', 'snapshot']);
+});
+
 test('a malformed envelope frame is refused; a cmd with an opId gets its reject', async () => {
 	const frames = await hello({ t: 'hello', epoch: 7 });
 	expect(frames).toEqual([]);

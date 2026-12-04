@@ -7,6 +7,9 @@ import { RING_SIZE } from '../../contract/socket';
 export interface Logged<T> {
 	rev: number;
 	d: T;
+	/** Logged while a surprise was hidden or held. Redacting it later against the room's current state could name a
+	 *  song that is no longer hidden from anyone because its turn is gone, so a replay that crosses it is a snapshot. */
+	secret?: true;
 }
 
 /** What a `hello {epoch, rev}` gets: nothing (up to date), the missed deltas in order, or a whole snapshot. */
@@ -28,8 +31,8 @@ export class DeltaRing<T> {
 	}
 
 	/** Logs one broadcast delta, unredacted: each socket's copy is redacted when it is sent or replayed. */
-	append(d: T): Logged<T> {
-		const entry = { rev: ++this.#rev, d };
+	append(d: T, secret = false): Logged<T> {
+		const entry: Logged<T> = secret ? { rev: ++this.#rev, d, secret } : { rev: ++this.#rev, d };
 		this.#ring.push(entry);
 		if (this.#ring.length > this.#size) this.#ring.shift();
 		return entry;
@@ -40,15 +43,16 @@ export class DeltaRing<T> {
 		if (rev === this.#rev) return { kind: 'none' };
 		const oldest = this.#ring[0]?.rev ?? this.#rev + 1;
 		if (rev + 1 < oldest) return { kind: 'snapshot' };
-		return { kind: 'replay', missed: this.#ring.filter((e) => e.rev > rev) };
+		const missed = this.#ring.filter((e) => e.rev > rev);
+		return missed.some((e) => e.secret) ? { kind: 'snapshot' } : { kind: 'replay', missed };
 	}
 }
 
-/** A snapshot per socket at most once per `windowMs`: `hello` and `resync` each build a whole room, so a client that
- *  asks faster gets one trailing snapshot at the end of the window, not one per ask. */
+/** One answer per socket per `windowMs`: a `hello` (up to RING_SIZE deltas, or a snapshot) and a `resync` each cost a
+ *  whole room, so a client that asks faster gets one trailing answer at the end of the window, to its latest ask. */
 export class SnapshotPacer {
 	#last = -Infinity;
-	#pending = false;
+	#pending: (() => void) | null = null;
 	readonly #now: () => number;
 	readonly #schedule: (ms: number, run: () => void) => void;
 	readonly #windowMs: number;
@@ -60,18 +64,22 @@ export class SnapshotPacer {
 	}
 
 	request(send: () => void): void {
-		if (this.#pending) return;
+		if (this.#pending) {
+			this.#pending = send;
+			return;
+		}
 		const wait = this.#last + this.#windowMs - this.#now();
 		if (wait <= 0) {
 			this.#last = this.#now();
 			send();
 			return;
 		}
-		this.#pending = true;
+		this.#pending = send;
 		this.#schedule(wait, () => {
-			this.#pending = false;
+			const run = this.#pending!;
+			this.#pending = null;
 			this.#last = this.#now();
-			send();
+			run();
 		});
 	}
 }

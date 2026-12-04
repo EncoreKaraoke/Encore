@@ -475,17 +475,19 @@ const server = Bun.serve<SocketData>({
 					return;
 				}
 				const frame = parsed.frame;
-				const snapshot = () => ws.data.pacer!.request(() => snapshotTo(ws, deps));
+				// Every answer that costs a room goes through the pacer, and is worked out when it is sent.
+				const pace = (answer: () => void) => ws.data.pacer!.request(answer);
 				switch (frame.t) {
-					case 'hello': {
-						const answer = ring.answer(frame.epoch, frame.rev);
-						if (answer.kind === 'snapshot') snapshot();
-						if (answer.kind === 'replay')
-							for (const entry of answer.missed) send(ws, deltaFrame(entry, redactedFor(ws, entry.d)));
+					case 'hello':
+						pace(() => {
+							const answer = ring.answer(frame.epoch, frame.rev);
+							if (answer.kind === 'snapshot') snapshotTo(ws, deps);
+							if (answer.kind === 'replay')
+								for (const entry of answer.missed) send(ws, deltaFrame(entry, redactedFor(ws, entry.d)));
+						});
 						break;
-					}
 					case 'resync':
-						snapshot();
+						pace(() => snapshotTo(ws, deps));
 						break;
 					case 'hb':
 						send(ws, { t: 'hb' });
@@ -613,11 +615,11 @@ const server = Bun.serve<SocketData>({
 let seatEntryId: string | null = null;
 const broadcast = (e: ServerEvent) => {
 	const topic = broadcastTopicFor(app.activeRoomId);
-	const entry = ring.append(e);
 	// One frame for the room while nothing is hidden; with a surprise waiting, each socket gets its own view of it.
 	const holds = app.surpriseHolds.live(app.now());
-	if (!hiddenFrom(state.entries, undefined).length && !holds.size)
-		server.publish(topic, JSON.stringify(deltaFrame(entry, [e])));
+	const secret = hiddenFrom(state.entries, undefined).length > 0 || holds.size > 0;
+	const entry = ring.append(e, secret);
+	if (!secret) server.publish(topic, JSON.stringify(deltaFrame(entry, [e])));
 	else
 		fanOut(
 			e,
