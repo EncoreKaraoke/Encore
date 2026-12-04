@@ -23,11 +23,15 @@
 	});
 
 	export type AlertVariant = VariantProps<typeof alertVariants>['variant'];
+	/** The Encore plates (02 C12): the only three on new screens, drawn by enc-alert.svelte under useEncUi(). */
+	export type EncAlertVariant = 'error' | 'warn' | 'ok';
 </script>
 
 <script lang="ts">
 	import { cn, type WithElementRef } from '$lib/utils.js';
+	import { isEncUi } from '$lib/design/ui';
 	import type { HTMLAttributes } from 'svelte/elements';
+	import EncAlert from './enc-alert.svelte';
 
 	let {
 		ref = $bindable(null),
@@ -37,18 +41,26 @@
 		children,
 		...restProps
 	}: WithElementRef<HTMLAttributes<HTMLDivElement>> & {
-		variant?: AlertVariant;
+		variant?: AlertVariant | EncAlertVariant;
 		/* Overridable, unlike the registry's hardcoded `alert`: `phone-inventory.test.ts` requires every live region to be POLITE. */
 		role?: 'alert' | 'status' | null;
 	} = $props();
+
+	const enc = isEncUi();
 </script>
 
-<div
-	bind:this={ref}
-	data-slot="alert"
-	role={role ?? undefined}
-	class={cn(alertVariants({ variant }), className)}
-	{...restProps}
->
-	{@render children?.()}
-</div>
+{#if enc}
+	<EncAlert bind:ref={ref} class={className} variant={variant} role={role} {...restProps}
+		>{@render children?.()}</EncAlert
+	>
+{:else}
+	<div
+		bind:this={ref}
+		data-slot="alert"
+		role={role ?? undefined}
+		class={cn(alertVariants({ variant: variant as AlertVariant }), className)}
+		{...restProps}
+	>
+		{@render children?.()}
+	</div>
+{/if}
