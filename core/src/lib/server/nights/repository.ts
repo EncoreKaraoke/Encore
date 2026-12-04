@@ -54,6 +54,27 @@ export interface NightSummary {
 
 export type Performance = typeof performances.$inferSelect;
 
+/** A turn as the room's recap reads it (D-17): a kept row, or one held in memory for someone who opted out. */
+export interface RecapTurn {
+	roomId: string;
+	entryId: string;
+	singerId: string;
+	personId: string | null;
+	partnerSingerId: string | null;
+	partnerPersonId: string | null;
+	mediaId: string;
+	startedAt: number;
+	endedAt: number;
+	end: TurnEnd;
+	/** People who cheered. */
+	cheers: number;
+	/** The singer said "Don't keep my nights": never written, counted in the recap, never named. */
+	unkept?: true;
+}
+
+/** How long an unkept turn is held for the recap: as far back as "Tonight" looks. */
+export const UNKEPT_HOLD_MS = 48 * 3_600_000;
+
 export interface YearSummary {
 	nights: number;
 	songs: number;
@@ -70,9 +91,18 @@ export class NightLog {
 	/** Per room, the id its next night takes when that night's first turn is recorded (`nightOf`).
 	 *  shortcut: in memory, so a restart before that turn ends mints another; persist it if that ever matters. */
 	#next = new Map<string, string>();
+	/** Tonight's turns of people who opted out, so the recap counts them (OD-12). In memory only, never written:
+	 *  a restart forgets them, which under-counts rather than keeps what they asked not to be kept. */
+	#unkept: RecapTurn[] = [];
+	#version = 0;
 
 	constructor(db: DB) {
 		this.#db = db;
+	}
+
+	/** Bumped by every write, so a cached recap knows to rebuild. */
+	get version(): number {
+		return this.#version;
 	}
 
 	#counts(entryId: string) {
@@ -104,6 +134,7 @@ export class NightLog {
 
 	/** One row per entry. A failed turn sung again on Try again keeps its row and takes the later outcome. */
 	record(turn: Turn, counts: TurnCounts): void {
+		this.#version++;
 		this.#finished.delete(turn.singerId);
 		this.#db.transaction((tx) => {
 			const last = tx
@@ -270,6 +301,65 @@ export class NightLog {
 		return this.#db.select().from(performances).where(inArray(performances.entryId, entryIds)).all();
 	}
 
+	/** The turn of someone who opted out, held for the recap instead of written. Try again replaces it, as a row. */
+	holdUnkept(turn: Turn, counts: TurnCounts): void {
+		this.#version++;
+		const kept = this.#unkept.filter((t) => t.entryId !== turn.entryId && t.endedAt > turn.endedAt - UNKEPT_HOLD_MS);
+		this.#unkept = [
+			...kept,
+			{
+				roomId: turn.roomId,
+				entryId: turn.entryId,
+				singerId: turn.singerId,
+				personId: turn.personId,
+				partnerSingerId: turn.partnerSingerId ?? null,
+				partnerPersonId: turn.partnerPersonId ?? null,
+				mediaId: turn.mediaId,
+				startedAt: turn.startedAt,
+				endedAt: turn.endedAt,
+				end: turn.end,
+				cheers: counts.cheerers.size,
+				unkept: true
+			}
+		];
+	}
+
+	/** The room's turns that started at or after `since`, kept and unkept, oldest first: what the recap reads. */
+	recapTurns(roomId: string, since: number): RecapTurn[] {
+		const rows = this.#db
+			.select()
+			.from(performances)
+			.where(and(eq(performances.roomId, roomId), gte(performances.startedAt, since)))
+			.all()
+			.map((p): RecapTurn => ({
+				roomId: p.roomId,
+				entryId: p.entryId,
+				singerId: p.singerId,
+				personId: p.personId,
+				partnerSingerId: p.partnerSingerId,
+				partnerPersonId: p.partnerPersonId,
+				mediaId: p.mediaId,
+				startedAt: p.startedAt,
+				endedAt: p.endedAt,
+				end: p.end,
+				cheers: p.cheers
+			}));
+		const held = this.#unkept.filter((t) => t.roomId === roomId && t.startedAt >= since);
+		return [...rows, ...held].sort((a, b) => a.startedAt - b.startedAt);
+	}
+
+	/** Whether this singer, or the person they are kept as, sang a song (DL-BLD-59) that started before `before`. */
+	sangBefore(owner: HistoryOwner, before: number): boolean {
+		return (
+			this.#db
+				.select({ id: performances.id })
+				.from(performances)
+				.where(and(this.#owns(owner), lt(performances.startedAt, before), this.#sung()))
+				.limit(1)
+				.all().length > 0
+		);
+	}
+
 	/** Tonight's singer's songs sung to the end (D-20 `sungTonight`): a failed or skipped turn is not one. A singer
 	 *  is one night, so their rows are tonight's. Someone who doesn't keep their nights is not counted, as on "Tonight". */
 	finishedBy(singerId: string, personOf: () => string | null): number {
@@ -289,6 +379,7 @@ export class NightLog {
 
 	/** Deletes the performances `where` picks and who cheered them. Returns how many performances went. */
 	#drop(tx: Pick<DB, 'delete'>, where: SQL | undefined): number {
+		this.#version++;
 		this.#finished.clear();
 		const ids = tx
 			.delete(performances)
@@ -381,11 +472,19 @@ export class NightLog {
 
 	/** Delete my history: every row the owner can read. Returns how many went. */
 	deleteFor(owner: HistoryOwner): number {
+		this.#unkept = this.#unkept.filter(
+			(t) => t.singerId !== owner.singerId && !(owner.personId && t.personId === owner.personId)
+		);
 		return this.#db.transaction((tx) => this.#drop(tx, this.#owns(owner)));
 	}
 
 	/** Keep me: tonight's turns so far become the person's, and so does "Don't keep my nights". */
 	linkPerson(singerId: string, personId: string, now: number): void {
+		this.#version++;
+		for (const t of this.#unkept) {
+			if (t.singerId === singerId) t.personId = personId;
+			if (t.partnerSingerId === singerId) t.partnerPersonId = personId;
+		}
 		this.#finished.delete(singerId);
 		this.#db.transaction((tx) => {
 			tx.update(performances).set({ personId }).where(eq(performances.singerId, singerId)).run();
@@ -400,6 +499,11 @@ export class NightLog {
 		const keys = [personId, ...singerIds];
 		// The song on now's cheer too, or recording that turn would write it back.
 		for (const t of this.#tally.values()) for (const k of keys) t.cheerers.delete(k);
+		const theirs = (singer: string | null, person: string | null) =>
+			person === personId || (!!singer && singerIds.includes(singer));
+		this.#unkept = this.#unkept.filter((t) => !theirs(t.singerId, t.personId));
+		for (const t of this.#unkept)
+			if (theirs(t.partnerSingerId, t.partnerPersonId)) t.partnerSingerId = t.partnerPersonId = null;
 		this.#db.transaction((tx) => {
 			tx.delete(performanceCheers).where(inArray(performanceCheers.personKey, keys)).run();
 			this.#drop(
@@ -424,6 +528,7 @@ export class NightLog {
 	}
 
 	setRecording(subjects: string[], on: boolean, now: number): void {
+		this.#version++;
 		this.#finished.clear();
 		if (on) {
 			this.#db.delete(nightOptOuts).where(inArray(nightOptOuts.subjectId, subjects)).run();

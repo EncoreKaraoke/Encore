@@ -27,6 +27,7 @@ import type {
 	Check,
 	Cheers,
 	MeView,
+	MyPerformanceTonight,
 	Now,
 	Person,
 	RecapTotals,
@@ -39,7 +40,7 @@ import type {
 	Turn
 } from '../../contract/state';
 import { effectiveSongIntroMs } from '../../contract/core/settings';
-import { etaOf } from '../../party/derive';
+import { etaOf, recapOf } from '../../party/derive';
 import type { PhaseView } from './phases';
 
 export type Sync = Extract<ServerEvent, { type: 'queue:sync' }>;
@@ -74,20 +75,13 @@ export interface RoomFacts {
 	/** The setup checks as this viewer may see them (D-13), and the box problems among them. */
 	checks?: Check[];
 	boxWarnings?: RoomView['boxWarnings'];
+	/** Tonight's recap (D-17, `nights/recap.ts`); absent is nothing sung yet. */
+	recap?: RecapTotals;
+	/** This singer's own songs tonight, from the same pass as `recap`; absent is none. */
+	tonight?: (singerId: string) => MyPerformanceTonight[];
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
-
-export const EMPTY_RECAP: RecapTotals = {
-	songs: 0,
-	singers: 0,
-	people: 0,
-	cheers: 0,
-	loud: null,
-	duets: [],
-	firsts: [],
-	privateCount: 0
-};
 
 export function songOf(m: Media): Song {
 	const song: Song = {
@@ -145,7 +139,8 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 function meOf(sync: Sync, facts: RoomFacts): MeView {
 	const viewer = facts.viewer;
 	const singer = viewer ? sync.singers?.find((s) => s.id === viewer) : undefined;
-	return meViewOf(singer, facts.host ?? null, facts.now, facts.handover);
+	const tonight = singer ? (facts.tonight?.(singer.id) ?? []) : [];
+	return meViewOf(singer, facts.host ?? null, facts.now, facts.handover, tonight);
 }
 
 /** One singer's `me`, as the snapshot and `POST /api/join` both hand it out. No singer is a TV or spectator's. */
@@ -153,7 +148,8 @@ export function meViewOf(
 	singer: { id: string; displayName: string; slot: Slot } | undefined,
 	host: HostState | null,
 	now: number,
-	handover: RoomFacts['handover']
+	handover: RoomFacts['handover'],
+	tonight: MyPerformanceTonight[] = []
 ): MeView {
 	const room = { host };
 	// The same canRoom() the server decides with (D-02), so a locked control reads as locked before it is tried.
@@ -170,7 +166,7 @@ export function meViewOf(
 		capabilities,
 		kept: false,
 		hasLogin: false,
-		tonight: [],
+		tonight,
 		// D-40: a reload rebuilds C-25's sheet from this (AR-04).
 		...(singer && handover?.to === singer.id && handover.mine && { hostInvite: handover.mine })
 	};
@@ -306,7 +302,6 @@ export function buildRoomSnapshot(sync: Sync, playback: PlaybackState, facts: Ro
 		songs: [...songs.values()].filter((s) => named.has(s.id)),
 		cheers: facts.cheers,
 		tv: { status: facts.tvStatus },
-		// shortcut: the recap is D-17 (ENC-API-055).
-		recap: EMPTY_RECAP
+		recap: facts.recap ?? recapOf([], people.length, () => [])
 	};
 }

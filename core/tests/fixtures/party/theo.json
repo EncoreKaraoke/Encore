@@ -357,6 +357,12 @@
 			"loud": {
 				"turnId": "turn-mina-take-on-me",
 				"songId": "take-on-me",
+				"song": {
+					"id": "take-on-me",
+					"title": "Take On Me",
+					"artist": "a-ha",
+					"signColour": "orange"
+				},
 				"singer": {
 					"singerId": "mina"
 				},
@@ -379,6 +385,12 @@
 			},
 			"partner": null,
 			"songId": "girls-fun",
+			"song": {
+				"id": "girls-fun",
+				"title": "Girls Just Want to Have Fun",
+				"artist": "Cyndi Lauper",
+				"signColour": "lilac"
+			},
 			"cheers": 4
 		},
 		{
@@ -388,6 +400,12 @@
 			},
 			"partner": null,
 			"songId": "wannabe",
+			"song": {
+				"id": "wannabe",
+				"title": "Wannabe",
+				"artist": "Spice Girls",
+				"signColour": "cyan"
+			},
 			"cheers": 5
 		},
 		{
@@ -397,6 +415,12 @@
 			},
 			"partner": null,
 			"songId": "take-on-me",
+			"song": {
+				"id": "take-on-me",
+				"title": "Take On Me",
+				"artist": "a-ha",
+				"signColour": "orange"
+			},
 			"cheers": 6
 		},
 		{
@@ -406,6 +430,12 @@
 			},
 			"partner": null,
 			"songId": "sweet-child",
+			"song": {
+				"id": "sweet-child",
+				"title": "Sweet Child O' Mine",
+				"artist": "Guns N' Roses",
+				"signColour": "pink"
+			},
 			"cheers": 5
 		},
 		{
@@ -415,6 +445,12 @@
 			},
 			"partner": null,
 			"songId": "jolene",
+			"song": {
+				"id": "jolene",
+				"title": "Jolene",
+				"artist": "Dolly Parton",
+				"signColour": "cyan"
+			},
 			"cheers": 6
 		}
 	],

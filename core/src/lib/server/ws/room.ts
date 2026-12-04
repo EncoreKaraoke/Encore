@@ -34,6 +34,7 @@ import { sweepRoomCode } from '../rooms/code';
 import { hostLocksOpen, hostNow } from '../rooms/room-gate';
 import { inviteViews } from '../rooms/handover';
 import { boxWarnings, forGuest } from '../checks/build';
+import { recapNow } from '../nights/recap';
 import { CHECKS_EVERY_MS } from '../checks/service';
 import type { SocketData, Ws } from './socket-data';
 import type { TvChannel } from './tv';
@@ -88,6 +89,9 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	function viewOf(viewer: string | undefined, sync: Sync): RoomSnapshot {
 		const holds = app.surpriseHolds.live(app.now());
 		const seen = redactFor(sync, state.entries, viewer, app.mediaById, holds)[0] as Sync;
+		// One pass per broadcast, shared by every socket: the totals and each phone's own songs (D-17). Away people are
+		// still in the room, so going away moves no recap (one delta per here/away move, D-20).
+		const recap = recapNow(app, membership.here.length + membership.away.length);
 		return buildRoomSnapshot(seen, state.playback, {
 			roomId: app.activeRoomId,
 			nightId: app.nights.nightOf(app.activeRoomId, app.now()),
@@ -97,8 +101,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			now: app.now(),
 			cheers: cheersNow(),
 			awaySince: (id) => app.presence.awaySinceOf(id, app.now()),
-			// shortcut: a turn's row is written just after its handoff frame, so the count shows on the next broadcast.
+			// A turn's row is written just after its handoff frame; recordTurn broadcasts again once it is.
 			sungTonight: (id) => app.nights.finishedBy(id, () => app.singers.byId(id)?.personId ?? null),
+			recap: recap.recap,
+			tonight: recap.mine,
 			cap: phoneCap(app),
 			host: hostNow(app),
 			phase: app.phases.view(),

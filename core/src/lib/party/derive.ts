@@ -1,10 +1,24 @@
 // The party.js derivations as pure functions the server and every client share (01 §4.1, AR-07, AR-12).
 // Relative imports only: the server loads this file too (00 §6.3).
-import type { Now, PersonId, PersonRef, RecapTotals, Song, SongId, SongState, Turn, TurnId } from './types';
+import type {
+	MyPerformanceTonight,
+	Now,
+	PersonId,
+	PersonRef,
+	RecapTotals,
+	Song,
+	SongId,
+	SongState,
+	Turn,
+	TurnId
+} from './types';
 
-type SungEntry = Pick<NonNullable<RecapTotals['loud']>, 'turnId' | 'songId' | 'singer' | 'cheers'> & {
+/** One song sung tonight, oldest first, with its song inline. Only turns that count as sung (DL-BLD-59) go in. */
+export type SungEntry = Pick<NonNullable<RecapTotals['loud']>, 'turnId' | 'songId' | 'song' | 'singer' | 'cheers'> & {
 	partner?: PersonRef | null;
 };
+
+const NOBODY: ReadonlySet<PersonId> = new Set();
 
 /** Cheers are counted in people: never more than the people here minus the song's singers. */
 export function cap(entry: { cheers?: number; partner?: PersonRef | null }, here: number): number {
@@ -12,17 +26,23 @@ export function cap(entry: { cheers?: number; partner?: PersonRef | null }, here
 	return Math.max(0, Math.min(entry.cheers ?? 0, free));
 }
 
+const singersOf = (e: SungEntry): PersonId[] => [e.singer.singerId, ...(e.partner ? [e.partner.singerId] : [])];
+
 /**
  * The recap totals over the songs sung so far. `firstsOf` gets everyone who sang, in the order they first
- * sang, and returns those on their first night, in the order to show them.
+ * sang, and returns those on their first night, in the order to show them. `hidden` are the people who opted out
+ * (OD-12): counted in every total and in `privateCount`, never named, so a song with one of them on it is never
+ * `loud` (the loudest song naming nobody hidden is) nor a duet.
  */
 export function recapOf(
 	sung: readonly SungEntry[],
 	here: number,
-	firstsOf: (singerIds: PersonId[]) => PersonId[]
+	firstsOf: (singerIds: PersonId[]) => PersonId[],
+	hidden: ReadonlySet<PersonId> = NOBODY
 ): RecapTotals {
-	const singers = [...new Set(sung.flatMap((e) => [e.singer.singerId, ...(e.partner ? [e.partner.singerId] : [])]))];
-	const loud = sung.reduce<SungEntry | null>((b, e) => (!b || e.cheers > b.cheers ? e : b), null);
+	const singers = [...new Set(sung.flatMap(singersOf))];
+	const named = sung.filter((e) => !singersOf(e).some((id) => hidden.has(id)));
+	const loud = named.reduce<SungEntry | null>((b, e) => (!b || e.cheers > b.cheers ? e : b), null);
 	return {
 		songs: sung.length,
 		singers: singers.length,
@@ -31,17 +51,40 @@ export function recapOf(
 		loud: loud && {
 			turnId: loud.turnId,
 			songId: loud.songId,
+			song: loud.song,
 			singer: loud.singer,
 			...(loud.partner ? { partner: loud.partner } : {}),
 			cheers: loud.cheers
 		},
-		duets: sung.flatMap((e) =>
-			e.partner ? [{ songId: e.songId, singer: e.singer, partner: e.partner, cheers: e.cheers }] : []
+		duets: named.flatMap((e) =>
+			e.partner ? [{ songId: e.songId, song: e.song, singer: e.singer, partner: e.partner, cheers: e.cheers }] : []
 		),
-		firsts: firstsOf(singers).map((singerId) => ({ singerId })),
-		// shortcut: nobody opts out of the recap yet; API-055 counts them.
-		privateCount: 0
+		firsts: firstsOf(singers.filter((id) => !hidden.has(id))).map((singerId) => ({ singerId })),
+		privateCount: singers.filter((id) => hidden.has(id)).length
 	};
+}
+
+/**
+ * `MeView.tonight` from the same sung entries: the songs `me` sang or joined, newest first. Yours only, so it lists
+ * an opted-out person's own songs; a partner who opted out is left off it.
+ */
+export function myTonightOf(
+	sung: readonly SungEntry[],
+	me: PersonId,
+	hidden: ReadonlySet<PersonId> = NOBODY
+): MyPerformanceTonight[] {
+	return sung
+		.filter((e) => e.singer.singerId === me || e.partner?.singerId === me)
+		.reverse()
+		.map((e) => {
+			const other = e.singer.singerId === me ? e.partner : e.singer;
+			return {
+				songId: e.songId,
+				song: e.song,
+				cheers: e.cheers,
+				...(other && !hidden.has(other.singerId) ? { partner: other } : {})
+			};
+		});
 }
 
 /** party.js's duet pattern, used when the lyrics carry no part per line. */

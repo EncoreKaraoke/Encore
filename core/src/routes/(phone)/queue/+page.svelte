@@ -26,7 +26,11 @@
 		type UpForGrabsSong
 	} from '$lib/contract';
 	// shim: legacy-adapter
-	import { legacyCanRetry as canRetryPlay, type LegacyEntry as QueueEntry } from '$lib/ws/legacy-adapter';
+	import {
+		legacyCanRetry as canRetryPlay,
+		legacyShowNight,
+		type LegacyEntry as QueueEntry
+	} from '$lib/ws/legacy-adapter';
 	import { room } from '$lib/stores/room';
 	import { PENDING_GRACE_MS } from '$lib/stores/room';
 	import type { RoomStatus } from '$lib/stores/room';
@@ -121,13 +125,11 @@
 	async function showNight() {
 		showingNight = true;
 		try {
-			const res = await fetch('/api/host/tonight', { method: 'POST' });
+			// shim: legacy-adapter
+			const failed = await legacyShowNight();
 			// Sent, not shown: the TV doesn't answer, and it may still be loading the night (a retry is the next tap).
-			if (res.ok) toast.success('Sent to the TV.');
-			else
-				toast.error(
-					((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't show the night"
-				);
+			if (failed === null) toast.success('Sent to the TV.');
+			else toast.error(failed);
 		} catch {
 			toast.error("Couldn't reach Encore. Try again.");
 		} finally {

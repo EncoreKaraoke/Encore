@@ -174,8 +174,19 @@ export interface RoomView {
 	endAfter?: EndAfterState | null;
 }
 
+/** A song as a recap names it, inline (DL-BLD-39): a recap renders after the line and the song map are empty. */
+export interface RecapSong {
+	id: string;
+	title: string;
+	artist: string;
+	signColour: 'pink' | 'cyan' | 'orange' | 'lilac';
+	artId?: string;
+}
+
+/** One of your own songs tonight, newest first (D-17): `cheers` in people, `partner` the other singer of a duet. */
 export interface MyPerformanceTonight {
 	songId: string;
+	song: RecapSong;
 	cheers: number;
 	partner?: PersonRef;
 }
@@ -200,8 +211,15 @@ export interface RecapTotals {
 	people: number;
 	/** People, summed per song. */
 	cheers: number;
-	loud: { turnId: string; songId: string; singer: PersonRef; partner?: PersonRef; cheers: number } | null;
-	duets: { songId: string; singer: PersonRef; partner: PersonRef; cheers: number }[];
+	loud: {
+		turnId: string;
+		songId: string;
+		song: RecapSong;
+		singer: PersonRef;
+		partner?: PersonRef;
+		cheers: number;
+	} | null;
+	duets: { songId: string; song: RecapSong; singer: PersonRef; partner: PersonRef; cheers: number }[];
 	firsts: PersonRef[];
 	/** People who opted out are counted, never named. */
 	privateCount: number;

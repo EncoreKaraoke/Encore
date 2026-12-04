@@ -3,7 +3,7 @@
 // the type floor, and tap to first slide <= 300 ms. See docs/FRONTEND.md#tonight-on-the-tv.
 import { test, expect } from '../../world/fixtures';
 import { startFakeWorker } from '../../world/workers';
-import { queueReady, transportTap } from '../../world/actors';
+import { queueReady } from '../../world/actors';
 import { rawReact } from '../../world/reactions';
 import { serverPlayback } from './audio-probe-support';
 import type { Page, TestInfo } from '@playwright/test';
@@ -38,13 +38,13 @@ const current = async (world: World) => (await serverPlayback(world.baseURL)).st
 
 const cheer = (page: Page) => rawReact(page);
 
-/** One turn, start to skip, with `cheers` claps from `fan` while it plays. */
+/** One turn, start to finish, with `cheers` claps from `fan` while it plays. It plays out (the fixture songs are 8 s):
+ *  a skip under 30 s is a false start, which the recap never counts (DL-BLD-59). */
 async function turn(world: World, singer: Page, query: string, fan?: Page, cheers = 0) {
 	await queueReady(singer, query);
 	await expect.poll(() => current(world), { timeout: 30_000 }).not.toBeNull();
 	for (let i = 0; i < cheers; i++) await cheer(fan!);
-	await transportTap(singer, 'skip');
-	await expect.poll(() => current(world), { timeout: 15_000 }).toBeNull();
+	await expect.poll(() => current(world), { timeout: 30_000 }).toBeNull();
 }
 
 async function settled(page: Page) {
@@ -328,7 +328,7 @@ test('the night loads on demand, a chunk that will not load leaves the lobby up,
 			asked.push(r.request().url());
 			return r.abort();
 		});
-		expect((await host.request.post('/api/host/tonight')).status()).toBe(200);
+		expect((await host.request.post('/api/room/night/show')).status()).toBe(200);
 		await expect.poll(() => asked.length, { message: 'the TV never asked for the night' }).toBeGreaterThan(0);
 		await tv.waitForTimeout(1_000);
 		await expect(tv.getByTestId('tv-tonight')).toHaveCount(0);
@@ -337,7 +337,7 @@ test('the night loads on demand, a chunk that will not load leaves the lobby up,
 		// The network is back: the host's next tap loads the night under a new URL and shows it.
 		await tv.unroute(chunk);
 		const retried = tv.waitForRequest((r) => /[?&]retry=\d+/.test(r.url()));
-		expect((await host.request.post('/api/host/tonight')).status()).toBe(200);
+		expect((await host.request.post('/api/room/night/show')).status()).toBe(200);
 		expect(new URL((await retried).url()).pathname).toBe(new URL(asked[0]!).pathname);
 		await expect(tv.getByTestId('tv-tonight')).toHaveCount(1, { timeout: 5_000 });
 

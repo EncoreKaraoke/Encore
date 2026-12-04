@@ -10,10 +10,12 @@ import {
 	type MeView,
 	type Person,
 	type ReactionBurst,
+	type RecapSong,
 	type RecapTotals,
 	type RoomSnapshot,
 	type Turn
 } from '$lib/contract';
+import { recapOf, type SungEntry } from '$lib/party/derive';
 import {
 	isMoment,
 	isOverrideKey,
@@ -69,38 +71,43 @@ export function parseFixtureRequest(at: unknown, state: unknown, overrides: unkn
 export function readMoment(at: Moment): FixtureSnapshot {
 	const file = JSON.parse(readFileSync(join(process.cwd(), FIXTURE_DIR, `${at}.json`), 'utf8')) as {
 		snapshot: FixtureSnapshot;
-		sung: { singer: { singerId: string }; partner: { singerId: string } | null }[];
+		sung: SungEntry[];
 	};
 	const snapshot = file.snapshot;
 	// The join screens at `arrive` (G-01 to G-04) are seen before joining, so nobody is "me" yet.
 	if (at === 'arrive') snapshot.me = null;
 	// T-11, T-12, G-24 and S-07 read the night's end totals, after Valerie (01 §7.1; the fixture holds the 9 so far).
-	if (at === 'finale' && snapshot.now) snapshot.recap = withLastSong(snapshot.recap, file.sung, snapshot.now);
+	if (at === 'finale' && snapshot.now) {
+		const here = snapshot.people.filter((p) => p.here).length;
+		snapshot.recap = withLastSong(file.sung, snapshot.songs as FixtureSong[], here, snapshot.now);
+	}
 	return snapshot;
 }
 
 /** How many people cheered Valerie by its end: party.js `finale.now.cheers`. */
 const FINALE_LAST_SONG_CHEERS = 7;
 
-/** party.js `recap('finale', now)`: the moment's recap with the song on stage added, by `recapOf()`'s rules. */
+/** The fixture's songs carry party.js's sign colour, which the wire Song does not have yet (D-36). */
+type FixtureSong = RoomSnapshot['songs'][number] & { signColour: RecapSong['signColour'] };
+
+/** party.js `recap('finale', now)`: the moment's recap with the song on stage added, by the one `recapOf()`. */
 function withLastSong(
-	before: RecapTotals,
-	sung: { singer: { singerId: string }; partner: { singerId: string } | null }[],
+	sung: SungEntry[],
+	songs: FixtureSong[],
+	here: number,
 	now: NonNullable<FixtureSnapshot['now']>
 ): RecapTotals {
-	const cheers = FINALE_LAST_SONG_CHEERS;
-	const who = new Set([...sung, now].flatMap((e) => [e.singer.singerId, ...(e.partner ? [e.partner.singerId] : [])]));
-	const last = { turnId: now.turnId, songId: now.songId, singer: now.singer, cheers };
-	return {
-		...before,
-		songs: before.songs + 1,
-		singers: who.size,
-		cheers: before.cheers + cheers,
-		loud: !before.loud || cheers > before.loud.cheers ? last : before.loud,
-		duets: now.partner ? [...before.duets, { ...last, partner: now.partner }] : before.duets,
-		// party.js: Sam and Ruth are new this time.
-		firsts: ['sam', 'ruth'].filter((x) => who.has(x)).map((singerId) => ({ singerId }))
+	const s = songs.find((x) => x.id === now.songId)!;
+	const last: SungEntry = {
+		turnId: now.turnId,
+		songId: now.songId,
+		song: { id: s.id, title: s.title, artist: s.artist, signColour: s.signColour },
+		singer: now.singer,
+		partner: now.partner,
+		cheers: FINALE_LAST_SONG_CHEERS
 	};
+	// party.js: Sam and Ruth are new this time.
+	return recapOf([...sung, last], here, (ids) => ['sam', 'ruth'].filter((x) => ids.includes(x)));
 }
 
 export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
