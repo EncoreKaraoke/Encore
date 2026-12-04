@@ -2356,7 +2356,10 @@ C9's `toast` (`src/lib/components/enc/toast/`) on the new screens. The old `(pho
 - **Where it sits** (`place.ts`): in `(client)` just above the dock (`--dock-h` + `space.xs`), or above the drawer's
   top edge while it's open; in `(moment)` at the top (`size.tap`), clear of Start and I'm in. Both `offset` and
   `mobileOffset` are passed, because under 600 px sonner reads only `mobileOffset`. On a tablet it is centred, at most
-  1.3 phone columns wide. Not done yet: the keyboard's (visual viewport) and the wide ones (phase 5).
+  1.3 phone columns wide. Wide (≥ 64em, ENC-WIDE-003) puts it bottom-left of the page column, above the strip, at
+  `--enc-rail-w` + `space.sm` from the left; the `(client)` layout sets the rail's width on the toaster as on the page
+  (0 where no layout sets it). The drawer is a side panel there, so it moves nothing.
+  Not done yet: the keyboard's (visual viewport).
 - **Undo** (`client/shell/undo-sender.ts`): a line Undo goes through the ops queue's `line.undo`. If the song on
   stage changed since the toast was made, it reads "Too late to undo: the song has changed." and sends nothing
   (R3-01). A playlist, crate, person or screen Undo posts its token to that thing's `…/restore`; a `410` is too late,

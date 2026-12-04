@@ -94,9 +94,11 @@
 	}
 	/* Wide (ENC-WIDE-001): the rail on the left, and the strip along the bottom of the page column only, so the rail
 	   keeps its full height. No rail (while you sing), no room for one. 130 % text: the icon rail grows with its labels. */
+	/* The toaster too (EncShell's, outside .page): a wide toast starts at the rail's edge (ENC-WIDE-003). */
 	@media (width >= 64em) {
 		.page,
-		.dock {
+		.dock,
+		:global(.enc-toaster) {
 			--enc-rail-w: var(--enc-size-rail);
 		}
 		.page:has(~ .dock :global([data-region='nav'])) {
@@ -108,11 +110,13 @@
 	}
 	@media (width >= 64em) and (width < 80em) {
 		.page,
-		.dock {
+		.dock,
+		:global(.enc-toaster) {
 			--enc-rail-w: var(--enc-size-rail-icon);
 		}
 		:global(html[data-text='130']) .page,
-		:global(html[data-text='130']) .dock {
+		:global(html[data-text='130']) .dock,
+		:global(html[data-text='130'] .enc-toaster) {
 			--enc-rail-w: calc(var(--enc-size-rail-icon) * 1.3);
 		}
 	}

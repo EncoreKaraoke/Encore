@@ -76,6 +76,56 @@ for (const frame of ['phone', 'wide'] as const)
 			expect(found, found.join('\n')).toEqual([]);
 		});
 
+test('ENC-WIDE-003, C-SHT-03: every sheet and confirm is a centred dialog at 1280 and a bottom sheet at 390', async ({
+	page
+}) => {
+	test.setTimeout(300_000);
+	const off: string[] = [];
+	for (const state of [...SHEETS, ...CONFIRMS]) {
+		await openC9(page, { frame: 'wide', state });
+		const d = dialog(page);
+		await expect(d, state).toHaveAttribute('data-enc-sheet', 'wide');
+		const box = (await d.boundingBox())!;
+		const { width, height } = SIZES.wide;
+		// Centred both ways (to the pixel, as the dialog sits on a translate), and 546 px: 1.4 phone columns.
+		if (Math.abs(box.x + box.width / 2 - width / 2) > 1) off.push(`${state}: not centred across (${box.x})`);
+		if (Math.abs(box.y + box.height / 2 - height / 2) > 1) off.push(`${state}: not centred down (${box.y})`);
+		if (Math.abs(box.width - 546) > 1) off.push(`${state}: ${box.width} px wide`);
+		if (state.startsWith('confirm-')) await expect(d, state).toHaveAttribute('role', 'alertdialog');
+		await expect(d.locator('.grab'), `${state}: no drag handle`).toHaveCount(0);
+
+		await openC9(page, { frame: 'phone', state });
+		await expect(dialog(page), state).not.toHaveAttribute('data-enc-sheet', 'wide');
+		const sheet = (await dialog(page).boundingBox())!;
+		if (Math.abs(sheet.y + sheet.height - SIZES.phone.height) > 1) off.push(`${state}: phone sheet off the bottom`);
+		if (Math.abs(sheet.width - SIZES.phone.width) > 1) off.push(`${state}: phone sheet ${sheet.width} px wide`);
+	}
+	expect(off, off.join('\n')).toEqual([]);
+});
+
+test('ENC-WIDE-003, C-TST-01: at 1024 and wider the toast sits bottom-left; on a phone it is centred', async ({
+	page
+}) => {
+	// Reduced motion, so the box is measured where the toast rests, not on its way in.
+	for (const width of [1024, 1280]) {
+		await openC9(page, { frame: 'wide', reduceMotion: true });
+		await page.setViewportSize({ width, height: 800 });
+		await page.locator('[data-open="toast-undo"]').click();
+		const toast = page.locator('[data-region="toast"]');
+		await expect(toast).toBeVisible();
+		const box = (await toast.boundingBox())!;
+		// The gallery has no rail, so the page column starts at the window's edge: one `space.sm` in.
+		expect(box.x, `left at ${width}`).toBeLessThanOrEqual(16);
+		expect(box.x + box.width, `left half at ${width}`).toBeLessThan(width / 2);
+		expect(800 - (box.y + box.height), `near the bottom at ${width}`).toBeLessThan(48);
+	}
+	await openC9(page, { reduceMotion: true });
+	await page.locator('[data-open="toast-undo"]').click();
+	await expect(page.locator('[data-region="toast"]')).toBeVisible();
+	const phone = (await page.locator('[data-region="toast"]').boundingBox())!;
+	expect(Math.abs(phone.x + phone.width / 2 - SIZES.phone.width / 2)).toBeLessThanOrEqual(1);
+});
+
 test('QA-08: the leave confirm passes in every phase with reduced motion on and off', async ({ page }) => {
 	const found: string[] = [];
 	for (const phase of PHASES)
