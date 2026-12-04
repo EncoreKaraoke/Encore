@@ -1340,7 +1340,9 @@ export class WorkerHub {
 			this.#unservableSince.set(job.id, now);
 			console.warn(
 				`[hub] job ${job.id} (${job.jobType}) needs capability '${cap}' and NO connected worker ` +
-					`advertises it — it will stay queued until one does or ${ttlSec}s elapse. ` +
+					(this.#verdict.canMake
+						? `advertises it — it will stay queued until one does or ${ttlSec}s elapse. `
+						: `advertises it — the room has no maker, so it is held until one connects. `) +
 					`Connected: ${workers.length === 0 ? 'none' : workers.map((w) => `${w.workerId}[${WorkerHub.summariseCapabilities(w.capabilities)}]`).join(' ')}`
 			);
 			// Only tell the ROOM when the stall blocks singing: broadcasting 'queued' for an unservable

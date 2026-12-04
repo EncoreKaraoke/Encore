@@ -2491,7 +2491,12 @@ and its `fetch` job dying 120 s later for want of a connected worker.
   made as `held` (`Song.state`) and every turn on one as `held` (`Turn.status`), in its place; ready songs still
   play. A capable worker joining flips `canMake` at once, the room re-reads its turns as `preparing`, the checks
   are rebuilt so the `maker` box warning clears, and dispatch orders jobs by their turns' places in the line as
-  it stands then, not as it stood when the jobs were filed.
+  it stands then, not as it stood when the jobs were filed. With a maker present nothing is held: a job whose
+  capability is missing still fails at the TTL, as before.
+- **Dispatch follows the line.** Every pass, a queued job whose song has a waiting turn takes that turn's current
+  place as its priority (the first waiting turn on the song), so jobs run in line order even after moves. That
+  includes a lyrics backfill (`BACKFILL_PRIORITY`) on a song someone has queued: it runs at the turn's place
+  rather than last. A job with no waiting turn keeps the priority it was filed with.
 
 ### Saved workers
 

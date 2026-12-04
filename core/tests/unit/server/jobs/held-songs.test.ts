@@ -76,6 +76,34 @@ test('with no maker, a held job outlives the unservable TTL, and a maker joining
 		expect(assigned).toEqual(['m2']);
 	}));
 
+test('with a maker connected nothing is held: a job whose capability is missing still fails at the 120 s TTL', () =>
+	withFakeTimers(() => {
+		const jobs = new JobRepository(migratedDb());
+		let clock = T0;
+		const hub = new WorkerHub({
+			jobs,
+			registry: new WorkerRegistry(),
+			mediaById: new Map([['m1', media('m1')]]),
+			toWorker: () => {},
+			broadcast: () => {},
+			now: () => clock,
+			queueEntries: () => [entry('t1', 'm1', 0)]
+		});
+		// A maker, but no fetcher: the room can make songs, and this search result's download has nowhere to run.
+		hub.handle({ type: 'worker:hello', workerId: 'w1', capabilities: MAKER, concurrency: 1, version: '1' });
+		jest.advanceTimersByTime(MAKER_GRACE_MS);
+		expect([hub.canMake(), hub.canFetch()]).toEqual([true, false]);
+		const job = jobs.enqueue('m1', 'fetch', 0, T0);
+
+		hub.dispatch();
+		clock = T0 + 119_000;
+		hub.dispatch();
+		expect(jobs.byId(job.id)!.status).toBe('queued');
+		clock = T0 + 121_000;
+		hub.dispatch();
+		expect(jobs.byId(job.id)!.status).toBe('failed');
+	}));
+
 const IDLE: PlaybackState = {
 	currentEntryId: null,
 	positionSec: 0,
