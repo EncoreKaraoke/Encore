@@ -41,6 +41,7 @@ export * from './notices';
 export * from './roles';
 export * from './ops';
 export * from './state';
+export * from './me';
 export * from './shelves';
 export * from './checks';
 export * from './socket';

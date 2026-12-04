@@ -636,8 +636,6 @@ export class RoomLink {
 			this.roomGuideDefault = e.settings.room.guideLevelDefault;
 		}
 		if (e.type === 'singer:joined') this.singers = new Map(this.singers).set(e.singer.id, e.singer);
-		// A rename must land on every OTHER phone too, or their queue rows keep naming someone who no longer goes by that.
-		if (e.type === 'singer:updated') this.singers = new Map(this.singers).set(e.singer.id, e.singer);
 		// Someone left on purpose. Their entries arrive as ordinary remove patches; this takes them out of the away set.
 		if (e.type === 'singer:left') {
 			const nextAway = new Set(this.awaySingers);

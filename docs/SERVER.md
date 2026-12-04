@@ -746,14 +746,14 @@ queue and playback state was actually lost.
   before that snapshot lands asks for no `resync`. Each switch PR stops the events only its screens read; phase 9
   deletes the field, the emitter and the adapter (ENC-CLN-001).
 
-  | `legacy` event                                                      | Read by (old screens)                                                                                                                  |
-  | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-  | `queue:sync`, `queue:patch`                                         | phone `stores/queue.ts` and `stores/room.ts` (Home, Queue tab, Now playing strip, Song page); TV `tv/tv-room.svelte.ts` (lobby, stage) |
-  | `playback:state`, `nowplaying:changed`                              | phone `stores/room.ts` (Queue tab, Now playing strip, On deck); TV `tv/tv-room.svelte.ts`, `routes/tv/+page.svelte`                    |
-  | `media:status`                                                      | phone `stores/room.ts` (making cards, failure notices); TV `routes/tv/+page.svelte` (lobby "being made", won't play)                   |
-  | `singer:joined`, `singer:updated`, `singer:left`, `singer:presence` | phone `stores/room.ts` (people, away); TV `tv/tv-room.svelte.ts` (roster)                                                              |
-  | `settings:changed`                                                  | phone `stores/room.ts` (Settings, layout); TV `routes/tv/+page.svelte` (look, join address)                                            |
-  | `room:reacted` (TV sockets only)                                    | TV `routes/tv/+page.svelte` (`tv/Reactions.svelte`, the cheer lane)                                                                    |
+  | `legacy` event                                                                            | Read by (old screens)                                                                                                                  |
+  | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+  | `queue:sync`, `queue:patch`                                                               | phone `stores/queue.ts` and `stores/room.ts` (Home, Queue tab, Now playing strip, Song page); TV `tv/tv-room.svelte.ts` (lobby, stage) |
+  | `playback:state`, `nowplaying:changed`                                                    | phone `stores/room.ts` (Queue tab, Now playing strip, On deck); TV `tv/tv-room.svelte.ts`, `routes/tv/+page.svelte`                    |
+  | `media:status`                                                                            | phone `stores/room.ts` (making cards, failure notices); TV `routes/tv/+page.svelte` (lobby "being made", won't play)                   |
+  | `singer:joined`, `singer:left`, `singer:presence` (a rename is a room `queue:sync`, D-34) | phone `stores/room.ts` (people, away); TV `tv/tv-room.svelte.ts` (roster)                                                              |
+  | `settings:changed`                                                                        | phone `stores/room.ts` (Settings, layout); TV `routes/tv/+page.svelte` (look, join address)                                            |
+  | `room:reacted` (TV sockets only)                                                          | TV `routes/tv/+page.svelte` (`tv/Reactions.svelte`, the cheer lane)                                                                    |
 
   Client→server frames other than `hello` keep today's shape until their D-items: `queue:command` (ENC-API-020)
   and the `tv:*` frames (061). The old phone sends its cheer as the `react` cmd (`legacyReact` in

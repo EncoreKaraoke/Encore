@@ -1,13 +1,19 @@
 // GET   /api/me — resolve the current singer from the session cookie (for the phone remote to know
 //                 "who am I"). 401 if not joined.
-// PATCH /api/me — change your own name and colour slot ({ slot }, or the old screens' { color }), reusing the
-//                 join-time validators so a rename cannot reach a name or a slot that joining could not.
+// PATCH /api/me — D-34 (G-30): `MePatch` → ApiOk<MeView>. Your own name and colour slot, nobody else's.
 import type { RequestHandler } from '@sveltejs/kit';
 import { json } from '@sveltejs/kit';
-import { getApp } from '$lib/server/app';
+import { NAME_MAX, type Slot } from '$lib/contract';
+import { getApp, roomSyncOf } from '$lib/server/app';
+import { apiFail, apiOk } from '$lib/server/http/api';
+import { readJsonBody } from '$lib/server/http/json-body';
+import { BUCKET_REFILL_MS, LoginGuard } from '$lib/server/people/accounts';
+import { assertNameFree, isSlot, NameTakenError } from '$lib/server/singers/join';
+import { meFor } from '$lib/server/singers/me';
 import { publicSinger, SESSION_COOKIE } from '$lib/server/singers/repository';
-import { assertNameFree, isSlot, NameTakenError, resolveSingerSlot } from '$lib/server/singers/join';
-import { optionalString, readJsonBody } from '$lib/server/http/json-body';
+
+// 03's write cap: 10 a minute per singer, one back every 6 s.
+const writes = new LoginGuard();
 
 export const GET: RequestHandler = async ({ cookies }) => {
 	const token = cookies.get(SESSION_COOKIE);
@@ -16,37 +22,38 @@ export const GET: RequestHandler = async ({ cookies }) => {
 	return json({ singer: publicSinger(singer) });
 };
 
-export const PATCH: RequestHandler = async ({ request, cookies }) => {
+export const PATCH: RequestHandler = async ({ request, cookies, url }) => {
 	const app = getApp();
 	const me = app.singers.bySessionToken(cookies.get(SESSION_COOKIE));
-	// No capability check: this is your OWN profile, which is the one thing a guest needs no standing beyond being themselves to change.
-	if (!me) return json({ error: 'join first' }, { status: 401 });
+	// No capability check: your OWN profile needs no standing beyond being yourself (§1.5 "own things").
+	if (!me) return apiFail(401, 'not_joined');
+	if (!writes.take(me.id, app.now()))
+		return apiFail(429, 'rate_limited', true, { 'Retry-After': String(BUCKET_REFILL_MS / 1000) });
 
 	const body = await readJsonBody(request);
-	// A patch: an omitted field keeps its current value rather than resetting it, matching every other settings write in the app.
-	const requestedName = optionalString(body, 'displayName');
-	const displayName = requestedName === undefined ? me.displayName : requestedName.trim();
-	if (!displayName) return json({ error: 'display name required' }, { status: 400 });
-	// The join's own resolver, so a held slot is never refused (R9). Neither `slot` nor the old `color` keeps yours.
-	if (body.slot !== undefined && !isSlot(body.slot)) return json({ error: 'slot must be 1 to 10' }, { status: 400 });
-	const changing = body.slot !== undefined || typeof body.color === 'string';
-	const slot = changing ? resolveSingerSlot(app, me.roomId, { slot: body.slot, color: body.color }, me.id) : me.slot;
+	if (body.name !== undefined && typeof body.name !== 'string') return apiFail(400, 'bad_request');
+	if (body.slot !== undefined && !isSlot(body.slot)) return apiFail(400, 'bad_request');
+	// UTF-16 code units, as the input's maxlength counts: `.length`, never `[...name].length` (G-30).
+	const name = body.name === undefined ? me.displayName : body.name.trim();
+	if (name.length < 1 || name.length > NAME_MAX) return apiFail(400, 'bad_request');
+	const slot = (body.slot as Slot | undefined) ?? me.slot;
+	const reply = () => apiOk(meFor(app, app.singers.byId(me.id) ?? me, cookies, { request, url }));
+	if (name === me.displayName && slot === me.slot) return reply();
 
 	try {
-		// Scope to `me.roomId` (uniqueness is per-party) and except `me.id`, or changing your own capitalisation would collide with yourself.
-		assertNameFree(app, me.roomId, displayName, me.id);
+		// Per room, over people here or away tonight, and never against yourself. Display names only: the login's
+		// username is its own field, so a rename can never reveal that a login exists (DL-OWN-10).
+		assertNameFree(app, me.roomId, name, me.id);
 	} catch (e) {
-		const status = e instanceof NameTakenError ? 409 : 400;
-		return json({ error: (e as Error).message }, { status });
+		if (e instanceof NameTakenError) return apiFail(409, 'duplicate', false, undefined, { field: 'name', name });
+		throw e;
 	}
-
-	const updated = app.singers.updateProfile(me.id, displayName, slot);
-	if (!updated) return json({ error: 'could not update profile' }, { status: 400 });
-
+	const updated = app.singers.updateProfile(me.id, name, slot);
+	if (!updated) return apiFail(500, 'internal', true);
 	// A kept person carries the new name and colour to the next night.
 	if (updated.personId) app.people.update(updated.personId, updated.displayName, updated.slot);
-	// Broadcast, or the TV's roster chip and "Now singing" lower-third keep the old name until the next full sync.
-	const safe = publicSinger(updated);
-	app.publish({ type: 'singer:updated', singer: safe });
-	return json({ singer: safe });
+	// One room re-read: the snapshot diff sends `person.upsert` to the room and the TV and `me.patch` to your own
+	// phones, and the old stores rebuild their roster from the sync. shim: legacy-adapter
+	app.publish(roomSyncOf(app));
+	return reply();
 };

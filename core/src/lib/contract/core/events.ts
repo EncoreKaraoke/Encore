@@ -122,7 +122,6 @@ export type ServerEvent =
 			restated?: boolean;
 	  }
 	| { type: 'singer:joined'; singer: PublicSinger }
-	| { type: 'singer:updated'; singer: PublicSinger }
 	| { type: 'singer:left'; singerId: string }
 	// FULL SNAPSHOTS, never deltas: an idempotent snapshot cannot drift after a dropped frame.
 	| { type: 'singer:presence'; online: string[]; away: string[] }

@@ -12,7 +12,7 @@
 //
 // BASE-RED: on origin/main every key-set assertion below reports an extra `roomId`.
 import { test, expect, afterEach } from 'bun:test';
-import { GET, PATCH } from '$routes/api/me/+server';
+import { GET } from '$routes/api/me/+server';
 import { RoomRepository } from '$lib/server/rooms/repository';
 import { SingerRepository } from '$lib/server/singers/repository';
 import { PresenceTracker } from '$lib/server/realtime/presence';
@@ -61,16 +61,6 @@ function jarFor(token: string) {
 	return { get: () => token, set: () => {}, delete: () => {} };
 }
 
-function patch(body: unknown, token: string) {
-	const url = new URL('http://x/api/me');
-	const request = new Request(url, {
-		method: 'PATCH',
-		headers: { 'content-type': 'application/json', host: 'x' },
-		body: JSON.stringify(body)
-	});
-	return PATCH({ request, cookies: jarFor(token), url } as never);
-}
-
 test('F2 non-vacuous: the STORED row really carries roomId, so there is something to strip', () => {
 	// Without this the three assertions below would also pass on a repository that had stopped storing
 	// the column at all, which is a different (and worse) tree than the one being pinned.
@@ -96,32 +86,4 @@ test('F2 GET /api/me returns the wire shape — no roomId, no sessionToken', asy
 	expect(Object.keys(singer).sort()).toEqual([...PUBLIC_SINGER_KEYS]);
 });
 
-test('F2 PATCH /api/me returns the wire shape — no roomId, no sessionToken', async () => {
-	const db = migratedDb();
-	const { room, singers } = installApp(db);
-	const created = singers.create('Maya', 1, 1_700_000_000_000, room.id);
-
-	const res = await patch({ displayName: 'Maya B' }, created.sessionToken);
-	expect(res.status).toBe(200);
-	const { singer } = (await res.json()) as { singer: Record<string, unknown> };
-	expect(singer.displayName).toBe('Maya B'); // the rename really happened
-	expect(Object.keys(singer).sort()).toEqual([...PUBLIC_SINGER_KEYS]);
-});
-
-test('F2 the broadcast singer:updated frame matches PublicSinger', async () => {
-	// The frame is the reason this is guarded rather than only corrected in prose: it goes to every
-	// device in the room, its declared type has no room field, and nothing in the compiler was ever
-	// going to notice the widening.
-	const db = migratedDb();
-	const { room, singers, published } = installApp(db);
-	const created = singers.create('Maya', 1, 1_700_000_000_000, room.id);
-
-	const res = await patch({ slot: 4 }, created.sessionToken);
-	expect(res.status).toBe(200);
-
-	const frames = published.filter((e) => e.type === 'singer:updated');
-	expect(frames.length).toBe(1); // it really broadcast — an empty filter would pass the loop below
-	const frame = frames[0] as { singer: Record<string, unknown> };
-	expect(Object.keys(frame.singer)).not.toContain('roomId');
-	expect(Object.keys(frame.singer).sort()).toEqual([...PUBLIC_SINGER_KEYS]);
-});
+// PATCH /api/me answers a MeView since D-34 and publishes no `singer:updated`: me-patch.test.ts covers it.
