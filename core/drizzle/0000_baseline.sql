@@ -229,10 +229,13 @@ CREATE TABLE `nights` (
 	`ended_at` integer NOT NULL,
 	`cheers_unit` text DEFAULT 'people' NOT NULL,
 	`place` text,
-	`closed_at` integer
+	`closed_at` integer,
+	`ended_by_singer_id` text,
+	`ended_by_person_id` text
 );
 --> statement-breakpoint
 CREATE INDEX `nights_room_idx` ON `nights` (`room_id`,`ended_at`);--> statement-breakpoint
+CREATE INDEX `nights_ended_idx` ON `nights` (`ended_at`);--> statement-breakpoint
 CREATE TABLE `people` (
 	`id` text PRIMARY KEY NOT NULL,
 	`display_name` text NOT NULL,
@@ -433,7 +436,12 @@ CREATE TABLE `rooms` (
 	`featured_by` text,
 	`featured_at` integer,
 	`started_at` integer,
-	`ended_at` integer
+	`ended_at` integer,
+	`ended_by_singer_id` text,
+	`ended_by_person_id` text,
+	`end_after_turn_id` text,
+	`end_after_by_singer_id` text,
+	`end_after_at` integer
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `rooms_code_idx` ON `rooms` (`code`);--> statement-breakpoint

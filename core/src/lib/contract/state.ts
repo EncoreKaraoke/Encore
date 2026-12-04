@@ -9,6 +9,7 @@ import type { RoomSettings } from './settings';
 import type { BanShame } from './banned';
 import type { Screen } from './screens';
 import type { TvExtraDef, TvExtraKey, TvExtraState } from './tv-extras';
+import type { EndAfterState, EndedState } from './night';
 
 export type { RoomSettings, TvLyricsSettings, TvOnScreenSettings } from './settings';
 
@@ -130,18 +131,6 @@ export interface PhaseState {
 	lastCall: boolean;
 	heldUntil?: string;
 	pending?: PhasePending;
-}
-
-export interface EndAfterState {
-	turnId: string;
-	by: PersonRef;
-	at: string;
-}
-
-export interface EndedState {
-	at: string;
-	undoUntil: string;
-	by: PersonRef;
 }
 
 export interface RoomView {

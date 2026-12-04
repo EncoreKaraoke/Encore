@@ -50,6 +50,7 @@ export type * from './playlists-http';
 export type * from './crates';
 export type * from './songs';
 export type * from './nights';
+export type * from './night';
 export * from './banned';
 export * from './tv-extras';
 export { REACTIONS } from './core/events';

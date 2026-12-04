@@ -23,12 +23,12 @@ import {
 	type PersonRef,
 	type RoomControl
 } from '../../contract/roles';
+import type { EndAfterState, EndedState } from '../../contract/night';
 import { turnRole } from './duet-op';
 import type {
 	BeatData,
 	Check,
 	Cheers,
-	EndedState,
 	MeView,
 	MyPerformanceTonight,
 	Now,
@@ -95,6 +95,10 @@ export interface RoomFacts {
 	ended?: EndedState | null;
 	/** D-34: the viewer's account fields for `me`; absent leaves them unkept and with no login. */
 	account?: (singerId: string) => Pick<MeView, 'kept' | 'hasLogin' | 'personId' | 'username'> | undefined;
+	/** D-39: has the party started (`nights/night-end.ts`)? Absent reads as started. */
+	started?: boolean;
+	/** D-39 "One more song, then end"; absent or null is none. */
+	endAfter?: EndAfterState | null;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -145,11 +149,10 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		featuredCrateId: facts.featuredCrateId ?? null,
 		cratesRev: facts.cratesRev ?? 0,
 		screens: facts.screens ?? [],
-		// shortcut: Start the party is D-39 (ENC-API-139); a room plays as soon as it has a song today.
-		started: true,
+		started: facts.started ?? true,
 		phasePending: facts.phase?.pending ?? null,
 		ended: facts.ended ?? null,
-		endAfter: null
+		endAfter: facts.endAfter ?? null
 	};
 }
 

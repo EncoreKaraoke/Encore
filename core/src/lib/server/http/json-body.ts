@@ -30,6 +30,21 @@ export async function readJsonPatch(request: Request): Promise<Record<string, un
 	return body !== null && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
 }
 
+/** A body that may be left out (read as `{}`): null for one sent that is not a JSON object, so the route can 400 it.
+ *  A body that is sent must be `application/json`. */
+export async function readOptionalJson(request: Request): Promise<Record<string, unknown> | null> {
+	const text = await request.text();
+	if (!text.trim()) return {};
+	requireJsonType(request);
+	let body: unknown;
+	try {
+		body = JSON.parse(text);
+	} catch {
+		return null;
+	}
+	return body !== null && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+}
+
 /** A string field, or `''` when absent or of another type — the shape a required-field 400 check wants. */
 export function requiredString(body: Record<string, unknown>, field: string): string {
 	const value = body[field];

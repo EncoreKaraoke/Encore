@@ -1,10 +1,13 @@
-// D-23 End the night (H-09) and Party's over (S-07): the end, its 1-minute Undo, and the close after it. Inside the
-// window nothing new starts and the line and code stay; the close ends the night, expires the code (D-19) and clears
-// the line. See docs/SERVER.md#end-the-night. Relative imports only: ws/room.ts reaches this.
+// D-39 party lifecycle on D-23 End the night (H-03, H-09, S-07): Start the party, End now with its 1-minute Undo and
+// the close after it, and One more song then end. Inside the window nothing new starts and the line and code stay;
+// the close ends the night, expires the code (D-19) and clears the line. Who ended it, and the turn the night ends
+// after, are on the room's row, so a restart keeps them. See docs/SERVER.md#party-lifecycle. Relative imports only:
+// ws/room.ts reaches this.
 
 import { isWaiting, type ServerEvent } from '../../contract';
 import type { PersonRef } from '../../contract/roles';
-import type { EndedState } from '../../contract/state';
+import type { EndAfterState, EndedState, EndNightResult, EndWhen } from '../../contract/night';
+import type { ErrorCode } from '../../contract/errors';
 import { serverHub, type EncoreApp } from '../app';
 import { endStage, reconcileOnReady } from '../realtime/player';
 import { rotateRoomCode } from '../rooms/code';
@@ -17,47 +20,117 @@ export const FINISHES_UNDER_SEC = 30;
 export type SetTimer = (ms: number, run: () => void) => void;
 const defaultTimer: SetTimer = (ms, run) => void setTimeout(run, ms).unref?.();
 
+type App = Pick<EncoreApp, 'rooms' | 'activeRoomId' | 'now'>;
+
 interface Pending {
 	/** `rooms.ended_at`, read once; null while the night goes on. */
 	at: number | null;
-	/** shortcut: in memory until D-39's `ended_by_*` columns; a restart mid-window names nobody. */
-	by: PersonRef;
 	/** End the night paused the song on stage, so an Undo plays it again. */
 	paused: boolean;
 	/** Bumped by every end, Undo and close, so a timer only closes the end that armed it. */
 	gen: number;
+	/** The turns that reached the stage since One more song was asked, so its turn leaving the line reads as sung.
+	 *  shortcut: in memory; after a restart a turn that left reads as removed, and the night ends after the next one. */
+	staged: Set<string>;
 }
 
 const pendingOf = new WeakMap<object, Pending>();
 
-function pending(app: Pick<EncoreApp, 'rooms' | 'activeRoomId'>): Pending {
+function pending(app: App): Pending {
 	let p = pendingOf.get(app);
 	if (!p)
-		pendingOf.set(app, (p = { at: app.rooms.endedAt(app.activeRoomId), by: { singerId: '' }, paused: false, gen: 0 }));
+		pendingOf.set(app, (p = { at: app.rooms.endedAt(app.activeRoomId), paused: false, gen: 0, staged: new Set() }));
 	return p;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
-/** `RoomView.ended` while the Undo is open, else null. Pure: a window that ran out reads as closed already. */
-export function endedView(app: Pick<EncoreApp, 'rooms' | 'activeRoomId' | 'now'>): EndedState | null {
-	const p = pending(app);
-	if (p.at === null || app.now() >= p.at + END_UNDO_MS) return null;
-	return { at: iso(p.at), undoUntil: iso(p.at + END_UNDO_MS), by: p.by };
+/** Is the hold before Start the party on? shortcut: off until H-03, the setup checklist whose button calls
+ *  `POST /api/room/start`. No screen can start a party before then (G-18's Start the party opens H-03), so with
+ *  the hold on nothing would ever play; H-03 turns this on. */
+export const HOLD_UNTIL_STARTED = false;
+
+/** D-39: has the party started? `rooms.started_at !== null`, while the hold is on. */
+export function partyStarted(app: App, hold = HOLD_UNTIL_STARTED): boolean {
+	return !hold || app.rooms.startedAt(app.activeRoomId) !== null;
 }
 
-/** `POST /api/room/night/end`. A second end while one is open is `409 stale`: the first one's Undo still holds. */
+/** `POST /api/room/start`: `started_at` once, then the first turn starts under the normal rules. */
+export function startParty(app: EncoreApp): { ok: true; startedAt: string } | { ok: false; code: ErrorCode } {
+	settleNightEnd(app);
+	if (pending(app).at !== null) return { ok: false, code: 'room_ended' };
+	const now = app.now();
+	if (!app.rooms.start(app.activeRoomId, now)) return { ok: false, code: 'stale' };
+	reconcileOnReady(serverHub(app));
+	app.roomChanged?.();
+	return { ok: true, startedAt: iso(now) };
+}
+
+/** The ender as the room's row keeps it; a row from before D-39 names nobody (`singerId: ''`). */
+const endedBy = (app: App): PersonRef => app.rooms.endedBy(app.activeRoomId) ?? { singerId: '' };
+
+/** `RoomView.ended` while the Undo is open, else null. Pure: a window that ran out reads as closed already. */
+export function endedView(app: App): EndedState | null {
+	const p = pending(app);
+	if (p.at === null || app.now() >= p.at + END_UNDO_MS) return null;
+	return { at: iso(p.at), undoUntil: iso(p.at + END_UNDO_MS), by: endedBy(app) };
+}
+
+/** `RoomView.endAfter`: One more song, then end, while it waits. */
+export function endAfterView(app: EncoreApp): EndAfterState | null {
+	const e = app.rooms.endAfter(app.activeRoomId);
+	if (!e) return null;
+	const personId = app.singers.byId(e.bySingerId)?.personId;
+	return {
+		turnId: e.turnId,
+		by: personId ? { singerId: e.bySingerId, personId } : { singerId: e.bySingerId },
+		at: iso(e.at)
+	};
+}
+
+/** Nothing new starts: before the party does (D-39), inside End the night's window (D-23), and once One more song's
+ *  turn has been sung (its End now runs as the turn ends). */
+export function stageHeld(app: EncoreApp, hold = HOLD_UNTIL_STARTED): boolean {
+	if (!partyStarted(app, hold) || app.rooms.endedAt(app.activeRoomId) !== null) return true;
+	const e = app.rooms.endAfter(app.activeRoomId);
+	return !!e && pending(app).staged.has(e.turnId) && !onLine(app, e.turnId);
+}
+
+/** Is the turn still to be sung or on stage? */
+function onLine(app: EncoreApp, turnId: string): boolean {
+	const entry = app.state.entries.find((e) => e.id === turnId);
+	return !!entry && (isWaiting(entry) || app.state.playback.currentEntryId === turnId);
+}
+
+/** The first waiting turn in line order, never the one on stage ("one more song" means the next one). */
+const firstWaiting = (app: EncoreApp) =>
+	app.state.entries.find((e) => isWaiting(e) && e.id !== app.state.playback.currentEntryId) ?? null;
+
+export type EndRefusal = { ok: false; code: Extract<ErrorCode, 'stale' | 'room_ended'> };
+
+/** `POST /api/room/night/end`. A second end while one is open is `410 room_ended` (the first won); a second One more
+ *  song, or one with nothing waiting, is `409 stale`. End now clears a pending One more song. */
 export function endNight(
 	app: EncoreApp,
 	by: PersonRef,
+	when: EndWhen = 'now',
 	setTimer: SetTimer = defaultTimer
-): { ok: true; undoUntil: string } | { ok: false } {
+): ({ ok: true } & EndNightResult) | EndRefusal {
 	settleNightEnd(app);
 	const p = pending(app);
-	if (p.at !== null) return { ok: false };
+	if (p.at !== null) return { ok: false, code: 'room_ended' };
+	if (when === 'after-next') {
+		const next = firstWaiting(app);
+		if (app.rooms.endAfter(app.activeRoomId) || !next) return { ok: false, code: 'stale' };
+		p.staged.clear();
+		app.rooms.setEndAfter(app.activeRoomId, { turnId: next.id, bySingerId: by.singerId, at: app.now() });
+		app.roomChanged?.();
+		return { ok: true, when, endAfter: endAfterView(app)! };
+	}
 	const now = app.now();
-	app.rooms.setEndedAt(app.activeRoomId, now);
-	Object.assign(p, { at: now, by, paused: false, gen: p.gen + 1 });
+	app.rooms.setEndAfter(app.activeRoomId, null);
+	app.rooms.setEndedAt(app.activeRoomId, now, by);
+	Object.assign(p, { at: now, paused: false, gen: p.gen + 1 });
 	const { currentEntryId, positionSec, isPlaying } = app.state.playback;
 	const onStage = app.state.entries.find((e) => e.id === currentEntryId);
 	if (onStage) {
@@ -71,14 +144,28 @@ export function endNight(
 	}
 	arm(app, setTimer);
 	app.roomChanged?.();
-	return { ok: true, undoUntil: iso(now + END_UNDO_MS) };
+	return { ok: true, when: 'now', at: iso(now), undoUntil: iso(now + END_UNDO_MS), by };
 }
 
-/** `DELETE /api/room/night/end` inside the window: the line, the song and the code are as they were. */
+/** May `singerId` take back this end, or cancel this One more song? Its maker always may; anyone else needs `night`. */
+export function undoerOf(app: EncoreApp): string | null {
+	if (pending(app).at !== null) return endedBy(app).singerId || null;
+	return app.rooms.endAfter(app.activeRoomId)?.bySingerId ?? null;
+}
+
+/** `DELETE /api/room/night/end`: inside the window the line, the song and the code are as they were; with One more
+ *  song pending it is cancelled and the night goes on. False when there is neither (`410 undo_expired`). */
 export function undoEnd(app: EncoreApp): boolean {
 	settleNightEnd(app);
 	const p = pending(app);
-	if (p.at === null) return false;
+	if (p.at === null) {
+		if (!app.rooms.endAfter(app.activeRoomId)) return false;
+		app.rooms.setEndAfter(app.activeRoomId, null);
+		p.staged.clear();
+		reconcileOnReady(serverHub(app));
+		app.roomChanged?.();
+		return true;
+	}
 	app.rooms.setEndedAt(app.activeRoomId, null);
 	const paused = p.paused;
 	Object.assign(p, { at: null, paused: false, gen: p.gen + 1 });
@@ -91,6 +178,27 @@ export function undoEnd(app: EncoreApp): boolean {
 	reconcileOnReady(hub);
 	app.roomChanged?.();
 	return true;
+}
+
+/** A turn reached the stage (`onNowPlaying`): One more song's turn, once there, ends the night when it leaves. */
+export function onStaged(app: EncoreApp, turnId: string | null): void {
+	if (turnId && app.rooms.endAfter(app.activeRoomId)) pending(app).staged.add(turnId);
+}
+
+/** After a turn ends or leaves the line: One more song's turn sung runs End now as its asker; that turn removed before
+ *  it played moves to the next waiting one; nothing waiting ends the night at once. */
+export function settleEndAfter(app: EncoreApp, setTimer: SetTimer = defaultTimer): void {
+	const e = app.rooms.endAfter(app.activeRoomId);
+	if (!e || pending(app).at !== null || onLine(app, e.turnId)) return;
+	const sung = pending(app).staged.has(e.turnId);
+	const next = sung ? null : firstWaiting(app);
+	if (next) {
+		app.rooms.setEndAfter(app.activeRoomId, { ...e, turnId: next.id });
+		app.roomChanged?.();
+		return;
+	}
+	const personId = app.singers.byId(e.bySingerId)?.personId;
+	endNight(app, personId ? { singerId: e.bySingerId, personId } : { singerId: e.bySingerId }, 'now', setTimer);
 }
 
 /** The check on read and the timer's: a window that ran out closes now, once. */
@@ -114,10 +222,12 @@ function arm(app: EncoreApp, setTimer: SetTimer): void {
 	});
 }
 
-/** The close: every waiting turn removed, the song on stage done, the night closed, the code rotated (D-19). The
- *  recap reads tonight's turns, not the open night, so the finale still has it (D-17). */
+/** The close: every waiting turn removed, the song on stage done, the night closed with who ended it, the code
+ *  rotated (D-19), and the next party waits for its own Start. The recap reads tonight's turns, not the open night,
+ *  so the finale still has it (D-17). */
 function closeNight(app: EncoreApp, at: number): void {
 	const p = pending(app);
+	const by = endedBy(app);
 	app.rooms.setEndedAt(app.activeRoomId, null);
 	Object.assign(p, { at: null, paused: false, gen: p.gen + 1 });
 	// The waiting turns go first, so the stage's end below finds nothing to start.
@@ -126,7 +236,8 @@ function closeNight(app: EncoreApp, at: number): void {
 		app.publish({ type: 'queue:patch', patch: { rev, ops: canonicalOps, entries } } satisfies ServerEvent);
 	}
 	endStage(serverHub(app));
-	app.nights.close(app.activeRoomId, at);
+	app.nights.close(app.activeRoomId, at, by.singerId ? by : null);
+	app.rooms.clearStarted(app.activeRoomId);
 	rotateRoomCode(app, app.activeRoomId);
 	app.roomChanged?.();
 }
