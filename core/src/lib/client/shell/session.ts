@@ -3,10 +3,16 @@
 import { openParty, type PartyClient } from '$lib/party/client';
 import { createCoalescer } from '$lib/party/coalesce';
 import { party } from '$lib/party/store.svelte';
+import { buzzYouUp } from '$lib/client/turn/buzz.svelte';
 
 /** The coalescer's window (01 §4.4). */
 const COALESCE_MS = 250;
 
 export function connectParty(): PartyClient {
-	return openParty({ role: 'phone', store: party, coalesce: (apply) => createCoalescer(COALESCE_MS, apply) });
+	return openParty({
+		role: 'phone',
+		store: party,
+		coalesce: (apply) => createCoalescer(COALESCE_MS, apply),
+		onYouUp: buzzYouUp
+	});
 }

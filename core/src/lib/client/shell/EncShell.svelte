@@ -11,10 +11,13 @@
 	import { useConnectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { party } from '$lib/party/store.svelte';
 	import { connectParty } from './session';
+	import { useBuzz } from '$lib/client/turn/buzz.svelte';
 
 	let { toaster = false, children }: { toaster?: boolean; children: Snippet } = $props();
 
 	useEncUi();
+	// The buzz lives outside the page, so it fires wherever you are (01 §6.3, OD-10).
+	useBuzz();
 	// Not closed on unmount: the other group's layout takes the same client over (AR-09).
 	let client = $state<PartyClient | null>(null);
 	onMount(() => {
