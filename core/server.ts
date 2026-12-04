@@ -317,7 +317,7 @@ const server = Bun.serve<SocketData>({
 			// CORS does not cover a WebSocket, so a page on another site could otherwise open one with this phone's cookie.
 			if (!fromOurOrigin(req, url)) return new Response('websocket from another site refused', { status: 403 });
 			// role=worker carries dispatch authority: refuse with 401 rather than upgrading it.
-			if (role === 'worker' && WORKER_TOKEN && !workerTokenMatches(url.searchParams.get('token'), WORKER_TOKEN)) {
+			if (role === 'worker' && !workerTokenMatches(url.searchParams.get('token'), WORKER_TOKEN)) {
 				return new Response('unauthorized worker', { status: 401 });
 			}
 			// Resolved from the session cookie at upgrade, NEVER a client claim; no singerId is an anonymous
@@ -718,12 +718,10 @@ console.log(
 		: `[core] Host link: ${hostLink}<your ENCORE_ADMIN_TOKEN>`
 );
 
-if (workerToken.note) console.log(`[core] ${workerToken.note}`);
-// Loud, so an open box is not silently exposed.
-if (!WORKER_TOKEN) {
-	console.warn(
-		'[core] No worker token — role=worker WS upgrades are UNAUTHENTICATED. Any device that can reach this ' +
-			'port can register as a worker and receive job assignments. Set ENCORE_WORKER_TOKEN, or make ' +
-			"core's worker token file writable (its path is in the worker token line)."
+// One line either way. With no token every role=worker upgrade gets 401 until the next boot.
+if (!WORKER_TOKEN)
+	console.error(
+		`[core] ${workerToken.note}; every role=worker socket is refused. Set ENCORE_WORKER_TOKEN, or make that file ` +
+			'readable and writable by core, then restart.'
 	);
-}
+else if (workerToken.note) console.log(`[core] ${workerToken.note}`);
