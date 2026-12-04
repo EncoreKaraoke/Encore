@@ -2413,6 +2413,21 @@ ENC-DISC-105). The pure parts are `discover.ts`.
   crate tiles link to G-07 and G-08's routes; playlist cards show the name and count until G-12's card; the lead
   crate shelf comes when the server sends it; no `?phase=` yet; the wide layout is phase 5.
 
+### See all (G-07)
+
+`src/lib/client/discover/SeeAll.svelte` at `/browse/[shelf]` (`room`, `tonight`, `last`, `ready`), behind the same
+preview guard (ENC-DISC-107). The pure parts are `see-all.ts`.
+
+- **The load** awaits the layout's gate, maps the slug to its shelf (anything else is S-03), drops an `f` other than
+  `ready` with a redirect before any request (AT-14), and streams the first page (D-10) under S-04's `Loading`.
+- **The chips** count the full list (`total`, `readyCount`), never the loaded rows. A chip replaces the URL entry
+  (`goto` with `replaceState`), so one Back after it still leaves the screen.
+- **Paging:** a sentinel near the end asks for the next page with the response's `next` cursor; pages are joined by
+  song id, so no row shows twice (AR-13). A `song.upsert` re-renders its row: the list holds its songs in the store.
+- **Add** is G-05's. Back goes to the entry before when the app made it, else to Discover in place.
+- shortcut: no song sheet (G-10); Back with no in-app entry lands on `/discover` until G-05's switch PR; the tablet
+  and wide layouts are phase 5.
+
 ### C8 buttons on new screens
 
 A new screen's root calls `useEncUi()` (`src/lib/design/ui.ts`), and `ui/button` then renders its Encore set

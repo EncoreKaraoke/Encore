@@ -671,6 +671,27 @@ export const en = {
 		'you-sang-last-time': { title: 'You sang last time' },
 		'ready-tonight': { title: 'Ready tonight' }
 	},
+	// ── G-07 See all (§8). The titles are `shelf.<id>.title`; the chips are `chips.filter`. ──
+	browse: {
+		back: 'Back to Discover',
+		search: 'Search',
+		sub: {
+			'room-loves': 'Most sung and cheered here, tonight and on past nights',
+			'sung-tonight': 'Newest first'
+		} as Partial<Record<string, string>>,
+		noneReady: {
+			title: 'None of these are ready now',
+			body: 'Songs that need prep take about 2 minutes. Show them all to pick one anyway.',
+			action: 'Show all'
+		},
+		empty: {
+			title: 'Nothing here yet',
+			body: 'Search also looks online, so try there.',
+			search: 'Search for a song',
+			back: 'Back to Discover'
+		},
+		error: "This list didn't load."
+	},
 
 	// ── C5 · Search field and its result groups (G-06 §8) ──
 	search: {

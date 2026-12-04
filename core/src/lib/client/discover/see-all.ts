@@ -1,0 +1,43 @@
+// G-07 See all: the pure parts (the slug map, the `f` filter, a song's tags, the pages joined), so each rule is
+// unit-tested once. The page and its load hand these their inputs.
+import { t } from '$lib/copy';
+import type { SeeAllShelfId, Song } from '$lib/contract';
+import type { SongView, TagView } from '$lib/party/types';
+import { songViewOf } from './discover';
+
+/** G-07 §1: the route's slug → the shelf (D-10). Anything else is S-03. */
+export const SHELF_OF_SLUG: Record<string, SeeAllShelfId> = {
+	room: 'room-loves',
+	tonight: 'sung-tonight',
+	last: 'you-sang-last-time',
+	ready: 'ready-tonight'
+};
+export const shelfOfSlug = (slug: string): SeeAllShelfId | null =>
+	Object.hasOwn(SHELF_OF_SLUG, slug) ? SHELF_OF_SLUG[slug]! : null;
+
+/** The chip the URL names: `?f=ready` is the only filter (D-10); no `f` is All. */
+export type SeeAllFilter = 'all' | 'ready';
+export const filterOf = (f: string | null): SeeAllFilter => (f === 'ready' ? 'ready' : 'all');
+/** G-07 §7, AT-14: an `f` the server doesn't take is dropped before any request is sent. */
+export const badFilter = (f: string | null): boolean => f !== null && f !== 'ready';
+
+/** C2's tags for a row: why it can't be sung at once, then Duet (up to two show). */
+export function tagsOf(s: Pick<Song, 'state' | 'duet'>): TagView[] {
+	const tag = t.song.tag;
+	const out: TagView[] = [];
+	if (s.state === 'prep') out.push({ label: tag.prep, variant: 'warn', icon: 'cloud' });
+	else if (s.state === 'cant') out.push({ label: tag.cant, variant: 'no', icon: 'alert' });
+	else if (s.state === 'held') out.push({ label: tag.held, variant: 'info', icon: 'pause' });
+	if (s.duet) out.push({ label: tag.duet, variant: 'neutral', icon: 'duet' });
+	return out;
+}
+
+/** The server's song as a row (C2, with its tags), its sign colour turning along the list. */
+export const rowViewOf = (s: Song, i: number): SongView => ({ ...songViewOf(s, i), tags: tagsOf(s) });
+
+/** The next page joined to the rows so far, in the server's order. A song already shown is not shown twice: keys are
+ *  song ids (AR-13), so a song that moved between two page reads keeps its first place. */
+export function joinPages(shown: Song[], next: Song[]): Song[] {
+	const seen = new Set(shown.map((s) => s.id));
+	return [...shown, ...next.filter((s) => !seen.has(s.id))];
+}

@@ -1,0 +1,140 @@
+// ENC-DISC-107 (G-07; D-10, AR-13, AR-31): See all on a real build, previewed (DL-BLD-58), in a real room with three
+// made songs, so `/browse/ready` (Ready tonight) has rows and `/browse/tonight` none yet.
+// shortcut: no fixtures run in this build, so the `?at=` / `?state=` cases (AT-04, AT-05 parity pairs, AT-07's
+// none-ready, AT-08's skeletons, AT-12 offline) land with the fixture-backed probes, as G-05's do; AT-13's paging and
+// AT-06's full-list counts are unit-tested against the server's own pages (see-all.test.ts). Back lands on /discover
+// until G-05's switch PR (#2010) moves Discover to /.
+import type { Page } from '@playwright/test';
+import { test, expect, type World } from '../../world/fixtures';
+import { readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
+
+const CHIP = (name: RegExp) => ({ name });
+
+/** Sam joined and three songs made; every shelf request the page sends is recorded. */
+async function room(world: World) {
+	const worker = await startFakeWorker(world);
+	const page = await world.openPhone('Sam');
+	for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, page, q);
+	const asked: string[] = [];
+	page.on('request', (r) => {
+		if (r.url().includes('/api/room/shelves/')) asked.push(new URL(r.url()).search);
+	});
+	await page.setViewportSize({ width: 390, height: 844 });
+	return { worker, page, asked };
+}
+const chips = (page: Page) => page.locator('[data-region="browse-filters"]');
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('G-07-AT-06, AT-03, AT-11: the chips count the list, Ready now presses and adds no history, nothing animates', async ({
+		world
+	}, testInfo) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await room(world);
+		try {
+			await page.goto('/discover');
+			// In-app, as a See all tap is: a link the app's router takes.
+			await page.evaluate(() => {
+				const a = Object.assign(document.createElement('a'), { href: '/browse/ready' });
+				document.body.append(a);
+				a.click();
+				a.remove();
+			});
+			await expect(page.getByRole('heading', { level: 2, name: 'Ready tonight' })).toBeVisible();
+			const all = chips(page)
+				.getByRole('radio', CHIP(/^All 3$/))
+				.or(chips(page).getByRole('button', CHIP(/All 3$/)));
+			const ready = chips(page)
+				.getByRole('radio', CHIP(/Ready now 3$/))
+				.or(chips(page).getByRole('button', CHIP(/Ready now 3$/)));
+			await expect(all).toBeVisible();
+			await expect(page.locator('[data-song-card="row"]')).toHaveCount(3);
+			await page.screenshot({ path: testInfo.outputPath('g07-ready-390.png') });
+
+			await ready.click();
+			await expect(page).toHaveURL(/\/browse\/ready\?f=ready$/);
+			await expect(ready).toHaveAttribute('aria-checked', 'true');
+			await expect(page.locator('[data-region="browse-list"]')).not.toContainText(
+				/Needs ~2 min prep|Can't make tonight/
+			);
+			// AT-11: once loaded, with reduced motion, nothing runs.
+			await page.emulateMedia({ reducedMotion: 'reduce' });
+			await expect
+				.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length))
+				.toBe(0);
+			// AT-03: the chip replaced the entry, so one Back is Discover.
+			await page.getByRole('button', { name: 'Back to Discover' }).click();
+			await expect(page).toHaveURL(/\/discover$/);
+		} finally {
+			await worker.stop();
+		}
+	});
+
+	test('G-07-AT-14, AT-09, AT-10, AT-01: a foreign `f` is dropped before any request; an unknown shelf is S-03; keys; 320 at 130 %', async ({
+		world
+	}, testInfo) => {
+		test.setTimeout(180_000);
+		const { worker, page, asked } = await room(world);
+		try {
+			await page.goto('/browse/ready?f=duets');
+			await expect(page).toHaveURL(/\/browse\/ready$/);
+			await expect(page.locator('[data-song-card="row"]')).toHaveCount(3);
+			expect(asked.filter((q) => q.includes('duets'))).toEqual([]);
+			await expect(chips(page).getByText(/^All 3$/)).toBeVisible();
+			await expect(chips(page).getByText(/^Ready now 3$/)).toBeVisible();
+
+			// AT-10: Back → Search → the chip group; arrows move between chips, Space picks, focus stays on the chip.
+			await page.getByRole('heading', { level: 2 }).focus();
+			await page.keyboard.press('Shift+Tab');
+			await expect(page.getByRole('button', { name: 'Back to Discover' })).toBeFocused();
+			// The title is the arrival focus target (tabindex -1), not a tab stop.
+			await page.keyboard.press('Tab');
+			await expect(
+				page.getByRole('link', { name: 'Search' }).or(page.getByRole('button', { name: 'Search' }))
+			).toBeFocused();
+			await page.keyboard.press('Tab');
+			const focusedChip = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? '');
+			expect(await focusedChip()).toMatch(/All 3/);
+			await page.keyboard.press('ArrowRight');
+			expect(await focusedChip()).toMatch(/Ready now 3/);
+			await page.keyboard.press('Space');
+			await expect(page).toHaveURL(/\?f=ready$/);
+			expect(await focusedChip()).toMatch(/Ready now 3/);
+
+			// AT-01: at 320 with 130 % text, Ready now and the first row's Add are in view without scrolling.
+			await page.setViewportSize({ width: 320, height: 568 });
+			await page.evaluate(() => (document.documentElement.style.fontSize = '130%'));
+			const inView = async (sel: ReturnType<Page['locator']>) => {
+				const b = (await sel.boundingBox())!;
+				return b.y >= 0 && b.y + b.height <= 568;
+			};
+			expect(await inView(chips(page).getByText(/Ready now 3/))).toBe(true);
+			expect(await inView(page.locator('[data-song-card="row"]').first().getByRole('button', { name: /^Add / }))).toBe(
+				true
+			);
+			await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+			await page.screenshot({ path: testInfo.outputPath('g07-ready-320.png') });
+
+			// An empty shelf by link: the empty card with its two ways out.
+			await page.setViewportSize({ width: 390, height: 844 });
+			await page.goto('/browse/tonight');
+			await expect(page.getByText('Nothing here yet')).toBeVisible();
+			await expect(page.getByRole('link', { name: 'Search for a song' })).toBeVisible();
+			await page.screenshot({ path: testInfo.outputPath('g07-empty-390.png') });
+
+			// AT-09: an unknown shelf is S-03.
+			await page.goto('/browse/nope');
+			await expect(page.getByText("That doesn't exist")).toBeVisible();
+		} finally {
+			await worker.stop();
+		}
+	});
+});
+
+test('unpreviewed, /browse/ready is a 404 (DL-BLD-58)', async ({ world }) => {
+	const page = await world.openPhone('Sam');
+	const res = await page.goto('/browse/ready');
+	expect(res?.status()).toBe(404);
+});
