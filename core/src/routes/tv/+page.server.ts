@@ -13,7 +13,9 @@ export const load: PageServerLoad = async ({ url, request, cookies }) => {
 	// ONE TV PER ROOM: the screen's identity for the room's TV seat (see $lib/server/rooms/tv-seat). Minted once and
 	// re-set on every load, so a reload, a core restart or a month of nightly use finds the same screen. The singer
 	// cookie's flags: `path: '/'` so the /ws upgrade carries it, httpOnly so page script never sees it.
-	cookies.set(TV_COOKIE, readTvCookie(request.headers.get('cookie')) ?? mintSessionToken(), {
+	// shim: legacy-adapter. `?fresh=1` is the old page's Open again after a removal (D-41): a new screen, new cookie.
+	const kept = url.searchParams.has('fresh') ? null : readTvCookie(request.headers.get('cookie'));
+	cookies.set(TV_COOKIE, kept ?? mintSessionToken(), {
 		path: '/',
 		httpOnly: true,
 		sameSite: 'lax',

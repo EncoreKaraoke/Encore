@@ -7,6 +7,7 @@ import type { ReactionKind } from './ops';
 import type { HostState, MyHostInvite, PersonRef, RoomControl } from './roles';
 import type { RoomSettings } from './settings';
 import type { BanShame } from './banned';
+import type { Screen } from './screens';
 
 export type { RoomSettings, TvLyricsSettings, TvOnScreenSettings } from './settings';
 
@@ -112,17 +113,7 @@ export interface Check {
 	lastChecked: string;
 }
 
-export interface Screen {
-	id: string;
-	name: string | null;
-	main: boolean;
-	shows: 'all' | 'board' | 'words';
-	sync: 'ok' | 'behind' | 'syncing';
-	behindSec?: number;
-	status: 'ok' | 'reconnecting' | 'not-connected' | 'removed';
-	removedBy?: PersonRef;
-	joinedAt: string;
-}
+export type { Screen } from './screens';
 
 export interface PhasePending {
 	to: Phase;

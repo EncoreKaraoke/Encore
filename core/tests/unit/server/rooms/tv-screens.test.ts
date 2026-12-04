@@ -4,10 +4,12 @@ import {
 	DRIFT_FRESH_MS,
 	MAX_COOKIELESS_SCREENS,
 	NEW_SCREEN_MS,
+	RECONNECTING_MS,
 	REMEMBER_MAX,
 	REMEMBER_MS,
 	TvScreens,
 	cleanScreenName,
+	screenNameTooLong,
 	maxScreens,
 	parseTvShow
 } from '$lib/server/rooms/tv-screens';
@@ -17,6 +19,62 @@ const clock = () => {
 	const c = { t: 1_000_000, now: () => c.t };
 	return c;
 };
+
+// D-41: one `Screen` per card. Status from the sockets, removal kept across reconnects, sync from the drift.
+it('D-41 rows: main first, then by joinedAt; ok, reconnecting for 30 s, then not-connected', () => {
+	const c = clock();
+	const s = new TvScreens(c.now);
+	s.connect(R, 1, 'tvA');
+	c.t += 1_000;
+	s.connect(R, 2, 'tvB');
+	s.rename(R, 'tvB', 'Kitchen');
+	expect(s.screens(R, 2, 'tvB').map((x) => [x.id, x.main, x.name, x.status])).toEqual([
+		['tvB', true, 'Kitchen', 'ok'],
+		['tvA', false, null, 'ok']
+	]);
+	expect(s.screens(R, 2, 'tvB')[1]!.joinedAt).toBe(new Date(1_000_000).toISOString());
+	s.disconnect(R, 1);
+	c.t += RECONNECTING_MS - 1;
+	expect(s.screens(R, null, null).find((x) => x.id === 'tvA')!.status).toBe('reconnecting');
+	c.t += 1;
+	expect(s.screens(R, null, null).find((x) => x.id === 'tvA')!.status).toBe('not-connected');
+	s.connect(R, 3, 'tvA');
+	expect(s.screens(R, null, null).find((x) => x.id === 'tvA')!.status).toBe('ok');
+});
+
+it('D-41 rows: a removed screen names who, stays removed across a reconnect, and restore lets it back', () => {
+	const s = new TvScreens(clock().now);
+	s.connect(R, 1, 'tvA');
+	s.markRemoved(R, 'tvA', { singerId: 'maya' });
+	const removed = () => s.screens(R, null, null)[0]!;
+	expect(removed()).toMatchObject({ status: 'removed', removedBy: { singerId: 'maya' } });
+	s.disconnect(R, 1);
+	s.connect(R, 2, 'tvA');
+	expect(removed().status).toBe('removed');
+	expect(s.restore(R, 'tvA')).toBe(true);
+	expect(removed()).not.toHaveProperty('removedBy');
+	expect(removed().status).toBe('ok');
+	expect(s.restore(R, 'tvA')).toBe(false);
+});
+
+it('D-41 rows: behind past 300 ms with behindSec to a tenth; syncing during a resync; the main TV is always ok', () => {
+	const c = clock();
+	const s = new TvScreens(c.now);
+	s.connect(R, 1, 'tvA');
+	s.connect(R, 2, 'tvB');
+	const b = () => s.screens(R, 1, 'tvA').find((x) => x.id === 'tvB')!;
+	s.drift(R, 2, 300);
+	expect(b()).toMatchObject({ sync: 'ok' });
+	expect(b()).not.toHaveProperty('behindSec');
+	s.drift(R, 2, -1_260);
+	expect(b()).toMatchObject({ sync: 'behind', behindSec: 1.3 });
+	s.startSync(R, 'tvB', c.t + 2_000);
+	expect(b().sync).toBe('syncing');
+	c.t += 2_000;
+	expect(b().sync).toBe('behind');
+	s.drift(R, 1, 5_000);
+	expect(s.screens(R, 1, 'tvA')[0]).toMatchObject({ id: 'tvA', main: true, sync: 'ok' });
+});
 
 it('numbers screens in the order they first open, and lists the TV first', () => {
 	const c = clock();
@@ -168,11 +226,15 @@ it('closed screens are remembered for a day and at most REMEMBER_MAX of them; nu
 	expect(t.list(R, null, null).map((v) => v.name)).toEqual(['Screen 1', 'Screen 2']);
 });
 
-it('cleanScreenName trims, folds space, drops control characters and caps the length', () => {
+it('cleanScreenName trims, folds space, drops control characters, NFC-normalises and caps the length (D-41)', () => {
 	expect(cleanScreenName('  Living \n room  TV ')).toBe('Living room TV');
 	expect(cleanScreenName('a\u0000b\u007f')).toBe('ab');
-	expect(cleanScreenName('x'.repeat(40))).toHaveLength(32);
-	expect(cleanScreenName('x'.repeat(31) + '\u{1F4FA}')).toBe('x'.repeat(31));
+	expect(cleanScreenName('x'.repeat(40))).toHaveLength(24);
+	expect(cleanScreenName('x'.repeat(23) + '\u{1F4FA}')).toBe('x'.repeat(23));
+	expect(cleanScreenName('Café')).toBe('Café');
+	expect(screenNameTooLong('x'.repeat(24))).toBe(false);
+	expect(screenNameTooLong(`  ${'x'.repeat(24)}  `)).toBe(false);
+	expect(screenNameTooLong('x'.repeat(25))).toBe(true);
 	for (const bad of ['', '   ', '\u0001', 42, null, undefined]) expect(cleanScreenName(bad)).toBeNull();
 });
 
@@ -190,12 +252,14 @@ it('server.ts turns a screen too many away at open and takes drift from copies o
 	const drift = src.split("case 'tv:drift':")[1]!.split('break;')[0]!;
 	expect(drift).toContain('!seated(ws)');
 	expect(src).toContain('if (ws.data.refused) return;');
-	// Remove refuses only the room's TV, and hands the seat of a screen standing in for it back first; the screen is
-	// told it was removed, and by whom, and its socket stays open (D-28, D-47, T-15).
+	// Remove refuses the main TV, and hands the seat of a screen standing in for it back first; the row stays, the
+	// screen is told it was removed, and by whom, and its socket stays open (D-28, D-41, D-47, T-15).
 	const remove = src.split('remove: (id, by) => {')[1]!.split("return 'ok';")[0]!;
-	expect(remove).toContain("if (id === tvSeats.roomTv(app.activeRoomId)) return 'is-tv';");
-	expect(remove.indexOf('tvSeats.release(')).toBeLessThan(remove.indexOf('tellShutOut(ws)'));
+	expect(remove).toContain("if (id === tvSeats.roomTv(room)) return 'is-tv';");
+	expect(remove.indexOf('tvSeats.release(')).toBeLessThan(remove.indexOf('shutOut(ws,'));
+	expect(remove).toContain('tvScreens.markRemoved(room, id, by);');
 	expect(remove).not.toContain('.close(');
+	expect(remove).not.toContain('forget(');
 	// D-28, DL-BLD-32: one screen too many is told `too-many` in a snapshot, never closed with 4003.
 	const refuse = src.split('refuseAtOpen(ws: Ws): boolean {')[1]!.split('open(ws')[0]!;
 	expect(refuse).toContain("ws.data.shutOut = { status: 'too-many' };");
@@ -211,14 +275,18 @@ it('server.ts turns a screen too many away at open and takes drift from copies o
 });
 
 it('/api/room/screens is read by anyone joined, every change is the `screens` room control, and a mid-song "make this the TV" is refused', () => {
-	expect(read('src/routes/api/room/screens/+server.ts')).toContain("can(actorOf(cookies), 'screens:manage')");
+	expect(read('src/routes/api/room/screens/+server.ts')).toContain(
+		"if (!joinedSingerId(cookies)) return apiFail(401, 'not_joined');"
+	);
 	// D-02, D-28: one gate first in every change, so rename, show, remove, restore, make-the-TV and reload are all lockable.
 	expect(read('src/lib/server/rooms/screens-http.ts')).toContain("roomGate(app, singerId, 'screens')");
 	for (const path of [
 		'[id]/+server.ts',
 		'[id]/restore/+server.ts',
+		'[id]/resync/+server.ts',
 		'[id]/make-tv/+server.ts',
-		'[id]/reload/+server.ts'
+		'[id]/reload/+server.ts',
+		'invite/+server.ts'
 	]) {
 		const route = read(`src/routes/api/room/screens/${path}`);
 		for (const handler of route.split(/export const (?:PATCH|DELETE|POST)/).slice(1))
@@ -249,17 +317,17 @@ it('the Screens page names the TV; a tap on a /tv names it unless the room host 
 it('a screen shows everything until set; a ?show= seeds only a screen with no layout yet', () => {
 	const s = new TvScreens(clock().now);
 	s.connect(R, 1, 'tvA');
-	expect(s.show(R, 'tvA')).toBe('everything');
+	expect(s.show(R, 'tvA')).toBe('all');
 	s.connect(R, 2, 'tvB', 'words');
 	expect(s.show(R, 'tvB')).toBe('words');
 	// The host's later choice outlives a reload of the bookmarked URL.
-	expect(s.setShow(R, 'tvB', 'everything')).toBe(true);
+	expect(s.setShow(R, 'tvB', 'all')).toBe(true);
 	s.disconnect(R, 2);
 	s.connect(R, 3, 'tvB', 'words');
-	expect(s.show(R, 'tvB')).toBe('everything');
+	expect(s.show(R, 'tvB')).toBe('all');
 	expect(s.list(R, 1, 'tvA').map((v) => [v.id, v.show])).toEqual([
-		['tvA', 'everything'],
-		['tvB', 'everything']
+		['tvA', 'all'],
+		['tvB', 'all']
 	]);
 });
 
@@ -269,13 +337,13 @@ it('only an open screen takes a layout, and a removed screen forgets it', () => 
 	s.connect(R, 1, 'tvA');
 	s.setShow(R, 'tvA', 'words');
 	s.forget(R, 'tvA');
-	expect(s.show(R, 'tvA')).toBe('everything');
+	expect(s.show(R, 'tvA')).toBe('all');
 	expect(s.screenOf(R, 1)).toBe('tvA');
 	expect(s.screenOf(R, 99)).toBeUndefined();
 });
 
 it('parseTvShow takes the three layouts and nothing else', () => {
-	expect(parseTvShow('everything')).toBe('everything');
+	expect(parseTvShow('all')).toBe('all');
 	expect(parseTvShow('words')).toBe('words');
 	expect(parseTvShow('board')).toBe('board');
 	for (const bad of ['lyrics', 'Words', 'BOARD', '', null, undefined, 1, {}]) expect(parseTvShow(bad)).toBeNull();
@@ -283,21 +351,19 @@ it('parseTvShow takes the three layouts and nothing else', () => {
 
 it('server.ts tells a screen its layout, keeps the TV on everything, and the API takes only a valid layout', () => {
 	const server = socketSource();
-	// A screen that takes the seat shows the whole stage, from every seat move.
+	// A screen that takes the seat shows the whole stage, from every seat move (D-41's "keeps its own" waits for the
+	// new TV: the old /tv draws a seat on Up next as the board alone).
 	const seat = server.split('function announceSeat(')[1]!.split('\n\t}')[0]!;
 	expect(seat).toContain('if (ws && n.mine) showEverythingOnSeat(ws.data.roomId!, n.key);');
 	// The host cannot set the seat's screen to words only.
 	const set = server.split('setShow: (id, show) => {')[1]!.split("return 'ok';")[0]!;
-	expect(set).toContain("if (keys.includes(tvSeats.holderKey(app.activeRoomId) ?? -1)) return 'is-tv';");
+	expect(set).toContain("if (tvScreens.socketsOf(room, id).includes(tvSeats.holderKey(room) ?? -1)) return 'is-tv';");
 	// The URL's layout is parsed, never passed through, and every connect is told its layout.
 	expect(server).toContain("const show = role === 'tv' ? parseTvShow(url.searchParams.get('show')) : null;");
 	const open = read('src/lib/server/ws/tv.ts').split('\t\topen(ws: Ws): void {')[1]!.split('heard(ws')[0]!;
 	expect(open).toContain('tvScreens.connect(ws.data.roomId, ws.data.tvKey, ws.data.tvId, ws.data.show);');
 	expect(open).toContain("type: 'tv:show'");
-	// D-28's `shows` is mapped through a fixed table, never passed through (screens.test.ts drives the 400).
+	// D-41's `shows` is matched against the contract's list, never passed through (screens.test.ts drives the 400).
 	const route = read('src/routes/api/room/screens/[id]/+server.ts');
-	expect(route).toContain(
-		"const SHOWS: Record<string, TvShow> = { all: 'everything', board: 'board', words: 'words' };"
-	);
-	expect(route).toContain('SHOWS[String(body.shows)]');
+	expect(route).toContain('SCREEN_SHOWS.find((s) => s === body.shows)');
 });

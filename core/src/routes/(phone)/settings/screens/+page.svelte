@@ -14,6 +14,7 @@
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import { toast } from '$lib/ui/toast';
 	import { DELETE_UNDO_MS, type TvShow } from '$lib/contract';
+	import { invalidateAll } from '$app/navigation';
 	import { legacyScreenRequest, type LegacyScreenAction } from '$lib/ws/legacy-adapter';
 
 	let { data }: { data: { canAct: boolean; screens: ScreenRow[]; midSong: boolean; tvAddress: string; tvQr: string } } =
@@ -39,12 +40,11 @@
 	// seconds old at best anyway.
 	const POLL_MS = 2_000;
 	async function refresh() {
-		// shim: legacy-adapter. D-28's route, its answer in `data`.
-		const r = await fetch('/api/room/screens').catch(() => null);
-		if (!r?.ok) return;
-		const body = ((await r.json()) as { data: { screens: ScreenRow[]; midSong: boolean } }).data;
-		screens = body.screens;
-		midSong = body.midSong;
+		// shim: legacy-adapter. D-41's GET answers `Screen[]`, which has no "Screen N" or new-arrival; the page's own
+		// load keeps the old rows, so a poll re-runs it.
+		await invalidateAll().catch(() => {});
+		screens = data.screens;
+		midSong = data.midSong;
 	}
 	onMount(() => {
 		const timer = setInterval(() => document.visibilityState === 'visible' && void refresh(), POLL_MS);

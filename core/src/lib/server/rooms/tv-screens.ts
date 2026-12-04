@@ -3,10 +3,15 @@
 
 import { capText, TV_SHOWS, type TvShow } from '../../contract';
 import type { PersonRef } from '../../contract/roles';
+import { SCREEN_NAME_MAX, type Screen } from '../../contract/screens';
 import type { TvReload } from '../../contract/state';
 import type { ScreenRow as ScreenView } from '../../screens';
 
-export const SCREEN_NAME_MAX = 32;
+export { SCREEN_NAME_MAX };
+/** D-41: a screen whose socket dropped reads `reconnecting` this long, then `not-connected`. */
+export const RECONNECTING_MS = 30_000;
+/** D-41: past this drift a screen is `behind` and its card offers Fix. */
+export const BEHIND_MS = 300;
 /** A copy's drift report older than this is not shown: it has stopped following (its TV dropped, or it paused). */
 export const DRIFT_FRESH_MS = 10_000;
 /** A screen opened this recently that nobody has named yet is the page's new arrival. */
@@ -35,6 +40,14 @@ type Room = {
 	blocked: Set<string>;
 	/** D-47: one reload asked for while the screen was away, newest wins. */
 	reloads: Map<string, TvReload>;
+	/** D-41: when each remembered screen first joined tonight. */
+	joined: Map<string, number>;
+	/** D-41: screens taken out tonight, and who took them out; they stay out across reconnects until a restore. */
+	removed: Map<string, PersonRef | undefined>;
+	/** D-41: when a screen's last socket dropped. */
+	dropped: Map<string, number>;
+	/** D-41: a resync's window, until this time. */
+	syncing: Map<string, number>;
 };
 
 /** D-47: a reload queued for a screen that is away longer than this is dropped; it has almost certainly reloaded. */
@@ -48,15 +61,24 @@ export function maxScreens(env: string | undefined = process.env.ENCORE_MAX_SCRE
 /** Trim, fold whitespace and drop control characters; null when nothing is left. */
 export function cleanScreenName(raw: unknown): string | null {
 	if (typeof raw !== 'string') return null;
-	const name = capText(
+	const name = capText(fold(raw), SCREEN_NAME_MAX).trim();
+	return name || null;
+}
+
+/** D-41: whether a requested name is longer than a screen name may be, once folded the way it is stored. */
+export function screenNameTooLong(raw: string): boolean {
+	return fold(raw).length > SCREEN_NAME_MAX;
+}
+
+function fold(raw: string): string {
+	return (
 		raw
 			// eslint-disable-next-line no-control-regex -- stripping control characters is the point
 			.replace(/[\u0000-\u001f\u007f]/g, '')
 			.replace(/\s+/g, ' ')
-			.trim(),
-		SCREEN_NAME_MAX
-	).trim();
-	return name || null;
+			.trim()
+			.normalize('NFC')
+	);
 }
 
 /** A layout from a URL or a request body, or null when it is not one. */
@@ -86,7 +108,11 @@ export class TvScreens {
 					shows: new Map(),
 					seen: new Map(),
 					blocked: new Set(),
-					reloads: new Map()
+					reloads: new Map(),
+					joined: new Map(),
+					removed: new Map(),
+					dropped: new Map(),
+					syncing: new Map()
 				})
 			);
 		return r;
@@ -108,17 +134,19 @@ export class TvScreens {
 		if (!r.numbers.has(screenId)) r.numbers.set(screenId, this.#lowestFree(r));
 		if (urlShow && !r.shows.has(screenId)) r.shows.set(screenId, urlShow);
 		r.seen.set(screenId, this.#now());
+		if (!r.joined.has(screenId)) r.joined.set(screenId, this.#now());
+		r.dropped.delete(screenId);
 	}
 
 	/** What the screen shows (the whole stage unless set). */
 	show(roomId: string, screenId: string): TvShow {
-		return this.#rooms.get(roomId)?.shows.get(screenId) ?? 'everything';
+		return this.#rooms.get(roomId)?.shows.get(screenId) ?? 'all';
 	}
 
-	/** False when no such screen is open. */
+	/** False when the room has no such screen tonight. */
 	setShow(roomId: string, screenId: string, show: TvShow): boolean {
 		const r = this.#rooms.get(roomId);
-		if (!r?.sockets.some((s) => s.screenId === screenId)) return false;
+		if (!r?.numbers.has(screenId)) return false;
 		r.shows.set(screenId, show);
 		return true;
 	}
@@ -137,6 +165,7 @@ export class TvScreens {
 		// A cookieless screen is its socket: nothing can bring it back, so its number goes with it.
 		if (!gone.tvId) this.#drop(r, gone.screenId);
 		else if (r.numbers.has(gone.screenId)) r.seen.set(gone.screenId, this.#now());
+		if (gone.tvId && !r.sockets.some((s) => s.screenId === gone.screenId)) r.dropped.set(gone.screenId, this.#now());
 	}
 
 	/** The smallest number no remembered screen has, so numbers stay small however many screens come and go. */
@@ -154,6 +183,10 @@ export class TvScreens {
 		r.seen.delete(screenId);
 		r.blocked.delete(screenId);
 		r.reloads.delete(screenId);
+		r.joined.delete(screenId);
+		r.removed.delete(screenId);
+		r.dropped.delete(screenId);
+		r.syncing.delete(screenId);
 	}
 
 	/** The host-given name, or null (D-47 `TvScreenState.name`). */
@@ -212,10 +245,10 @@ export class TvScreens {
 		s.driftAt = this.#now();
 	}
 
-	/** False when no such screen is open. */
+	/** False when the room has no such screen tonight. */
 	rename(roomId: string, screenId: string, name: string): boolean {
 		const r = this.#rooms.get(roomId);
-		if (!r?.sockets.some((s) => s.screenId === screenId)) return false;
+		if (!r?.numbers.has(screenId)) return false;
 		r.names.set(screenId, name);
 		return true;
 	}
@@ -224,6 +257,69 @@ export class TvScreens {
 	forget(roomId: string, screenId: string): void {
 		const r = this.#rooms.get(roomId);
 		if (r) this.#drop(r, screenId);
+	}
+
+	/** D-41: taken out tonight. The row stays, naming who, and the screen stays out across reconnects. */
+	markRemoved(roomId: string, screenId: string, by?: PersonRef): void {
+		this.#room(roomId).removed.set(screenId, by);
+	}
+
+	isRemoved(roomId: string, screenId: string): boolean {
+		return this.#rooms.get(roomId)?.removed.has(screenId) ?? false;
+	}
+
+	removedBy(roomId: string, screenId: string): PersonRef | undefined {
+		return this.#rooms.get(roomId)?.removed.get(screenId);
+	}
+
+	/** D-41 "Let it back in": false when the screen is not removed. */
+	restore(roomId: string, screenId: string): boolean {
+		return this.#rooms.get(roomId)?.removed.delete(screenId) ?? false;
+	}
+
+	/** D-41 resync: `syncing` until `until`, then the drift decides again. */
+	startSync(roomId: string, screenId: string, until: number): void {
+		this.#room(roomId).syncing.set(screenId, until);
+	}
+
+	/** D-41's `Screen` rows: every screen open or remembered tonight, removed ones included. The main TV first, then
+	 *  by when each joined. `tvKey` is the seat's live socket; `seat` the screen holding the seat. */
+	screens(roomId: string, tvKey: number | null, seat: string | null, replaced: number[] = []): Screen[] {
+		const r = this.#rooms.get(roomId);
+		if (!r) return [];
+		const now = this.#now();
+		const live = r.sockets.filter((s) => !replaced.includes(s.key));
+		const rows: Screen[] = [];
+		for (const id of r.numbers.keys()) {
+			const sockets = live.filter((s) => s.screenId === id);
+			const main = id === seat || sockets.some((s) => s.key === tvKey);
+			const removed = r.removed.has(id);
+			const dropped = r.dropped.get(id);
+			const status: Screen['status'] = removed
+				? 'removed'
+				: sockets.length
+					? 'ok'
+					: dropped !== undefined && now - dropped < RECONNECTING_MS
+						? 'reconnecting'
+						: 'not-connected';
+			const fresh = sockets.findLast((s) => s.driftAt !== undefined && now - s.driftAt < DRIFT_FRESH_MS);
+			const drift = main || !fresh ? 0 : Math.abs(fresh.driftMs ?? 0);
+			const syncing = (r.syncing.get(id) ?? 0) > now;
+			const sync: Screen['sync'] = syncing ? 'syncing' : drift > BEHIND_MS ? 'behind' : 'ok';
+			const by = r.removed.get(id);
+			rows.push({
+				id,
+				name: r.names.get(id) ?? null,
+				main,
+				shows: r.shows.get(id) ?? 'all',
+				sync,
+				...(sync === 'behind' ? { behindSec: Math.round(drift / 100) / 10 } : {}),
+				status,
+				...(removed && by ? { removedBy: by } : {}),
+				joinedAt: new Date(r.joined.get(id) ?? now).toISOString()
+			});
+		}
+		return rows.sort((a, b) => Number(b.main) - Number(a.main) || a.joinedAt.localeCompare(b.joinedAt));
 	}
 
 	/** The screen's live sockets, oldest first. */
@@ -249,7 +345,7 @@ export class TvScreens {
 				isNew: !r.names.has(s.screenId),
 				canBeTv: !!s.tvId,
 				canRemove: s.screenId !== roomTv,
-				show: r.shows.get(s.screenId) ?? 'everything',
+				show: r.shows.get(s.screenId) ?? 'all',
 				n: r.numbers.get(s.screenId) ?? Infinity
 			};
 			if (s.key === tvKey) v.isTv = true;
@@ -274,6 +370,12 @@ export interface ScreensControl {
 	/** 'is-tv': the room's TV. A screen standing in for it can be removed, and the seat waits for the TV again. `by` is
 	 *  who took it out, which the screen is told (T-15). */
 	remove(screenId: string, by?: PersonRef): 'ok' | 'unknown' | 'is-tv';
+	/** D-41 "Let it back in", all night. */
+	restore(screenId: string): 'ok' | 'unknown' | 'not-removed';
+	/** D-41 Fix: `syncing` now, its scene and clock re-sent. 'down': its socket is not up. */
+	resync(screenId: string): 'ok' | 'unknown' | 'down';
+	/** D-41's rows: what `RoomView.screens` and the HTTP list carry. */
+	screens(): Screen[];
 	/** Tells that screen to reload its page (T-16): at once when it is open, else queued for its next connect (D-47). */
 	reload(screenId: string, by: PersonRef): 'sent' | 'queued' | 'unknown';
 	makeTv(screenId: string): 'ok' | 'unknown' | 'mid-song' | 'no-cookie';

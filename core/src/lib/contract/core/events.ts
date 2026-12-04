@@ -65,7 +65,7 @@ export const TV_REMOVED_CLOSE_CODE = 4002;
 export const TV_RESCREEN_CLOSE_CODE = 4004;
 /** What a `/tv` shows: the whole stage, only the words (a singer's monitor), or the Up next board (who is singing,
  *  the next turns and the QR, for a kitchen or a hallway). The room's TV always shows everything. */
-export const TV_SHOWS = ['everything', 'words', 'board'] as const;
+export const TV_SHOWS = ['all', 'words', 'board'] as const;
 export type TvShow = (typeof TV_SHOWS)[number];
 
 // core -> all clients (broadcasts)

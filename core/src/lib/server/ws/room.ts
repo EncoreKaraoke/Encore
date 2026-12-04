@@ -135,6 +135,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			code: app.rooms.byId(app.activeRoomId)?.code ?? '',
 			viewer,
 			tvStatus: tv.status(),
+			screens: app.screens?.screens() ?? [],
 			canKey: tv.canKey(),
 			now: app.now(),
 			cheers: cheersNow(),
@@ -503,9 +504,13 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			resumeNightEnd(app);
 			// A Delete history or Keep off whose night ended while the server was down drops its rows now (#2481).
 			app.nights.settlePending(app.now());
-			// Phones' `tv.status` (D-21): one broadcast when the seat's answer moved, none for a seat edge that moved nothing.
+			// Phones' `tv.status` (D-21) and `room.patch { screens }` (D-41): one broadcast when either moved, none for an
+			// edge that moved nothing (a drift report inside the same tenth).
 			tv.onStatus(() => {
-				if (tvView && tvView.tv.status !== tv.status()) broadcast(null);
+				if (!tvView) return;
+				const screens = app.screens?.screens() ?? [];
+				if (tvView.tv.status !== tv.status() || JSON.stringify(tvView.room.screens) !== JSON.stringify(screens))
+					broadcast(null);
 			});
 			// A shut-out screen (T-15) is told why in one snapshot of its own.
 			tv.onShutOut((ws) => snapshotTo(ws, depsOf(ws)));

@@ -159,8 +159,13 @@ test('the host sees, names, swaps and removes the screens; a guest sees them but
 		expect((await rows(host)).length).toBe(2);
 		expect(await status.textContent()).toBe('This screen was removed');
 		await shot(b, 'removed-1920');
+		// D-41 keeps the removed row ("Taken out tonight"); Open again is a new screen beside it.
+		const kept = (await rows(host, { all: true })).map((r) => r.id);
 		await b.getByRole('button', { name: 'Open again' }).click();
-		await expect.poll(async () => (await rows(host)).filter((r) => r.isNew).map((r) => r.name)).toContain('Screen 3');
+		await expect
+			.poll(async () => (await rows(host)).filter((r) => !kept.includes(r.id)).length, { timeout: 15_000 })
+			.toBe(1);
+		await expect(b.locator('.shut-line')).toHaveCount(0);
 		await expect(tv.locator('.lower-third')).toContainText(/Ana/);
 
 		// The TV reloading mid-song is the TV again at once.
@@ -418,7 +423,7 @@ test("a script's claim names the room's TV until the host locks screens; then it
 	first.ws.send(JSON.stringify({ type: 'tv:claim' }));
 	await expect.poll(async () => (await tvRow(host))?.id).not.toBe(roomTv);
 	const named = (await tvRow(host))!;
-	expect(named.canRemove, 'with screens open, the tap names the room TV').toBe(false);
+	// With screens open, the tap names the room's TV, which cannot be removed.
 	expect((await screenAct(host, 'remove', named.id)).status()).toBe(409);
 	// A tap on the old TV, now a copy, names it again.
 	await tv.locator('.copy-claim').click();
@@ -433,8 +438,8 @@ test("a script's claim names the room's TV until the host locks screens; then it
 	expect(await script.outcome).toBe('open');
 	script.ws.send(JSON.stringify({ type: 'tv:claim' }));
 	await expect.poll(async () => (await tvRow(host))?.id).not.toBe(roomTv);
+	// A claim past the lock is a stand-in, which the host removes below.
 	const grabbed = (await tvRow(host))!;
-	expect(grabbed.canRemove, 'a claim past the lock is a stand-in').toBe(true);
 	await expect(tv.locator('.copy-chip')).toBeAttached();
 	const locked = await screenAct(guest, 'remove', grabbed.id);
 	expect(locked.status()).toBe(403);

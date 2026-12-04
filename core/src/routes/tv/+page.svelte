@@ -28,6 +28,7 @@
 	import { joinAddressLabel } from '$lib/tv/join-address';
 	import { toggleFullscreen, useChipWake, useCornerControls, useScreenAwake } from '$lib/tv/tv-chrome.svelte';
 	import { tvRoom } from '$lib/tv/tv-room.svelte';
+	import { tvScreenId } from '$lib/tv/screen-id';
 	import { cssTimeMs, tvHandoff } from '$lib/tv/tv-handoff.svelte';
 	import { stuckTurnsLines } from '$lib/phrasing/process-phrasing';
 	import { NOW_SINGING, UP_NEXT } from '$lib/phrasing/turn-phrasing';
@@ -459,7 +460,21 @@
 	const phraseSeed = $derived(seedFromString(data.roomCode || 'encore-attract'));
 	let attractPhrase = $state<string>(ATTRACT_PHRASES[0]);
 
+	// shim: legacy-adapter (D-41). Open again: a new screen, never the removed one back.
+	function openAsNewScreen() {
+		tvScreenId(undefined, true);
+		const next = new URL(location.href);
+		next.searchParams.set('fresh', '1');
+		location.replace(next);
+	}
+
 	onMount(() => {
+		// The fresh cookie is minted once: later reloads keep it.
+		if (new URL(location.href).searchParams.has('fresh')) {
+			const clean = new URL(location.href);
+			clean.searchParams.delete('fresh');
+			history.replaceState(history.state, '', clean);
+		}
 		const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 		prefersReducedMotion = mq?.matches ?? false;
 
@@ -745,7 +760,9 @@
 					? 'The host took it off the Screens page. It can come back.'
 					: 'Close one of them, then open this one again.'}
 			</p>
-			<button type="button" class="shut-again" onclick={() => location.reload()}>Open again</button>
+			<!-- shim: legacy-adapter. A removed screen stays removed across reloads now (D-41), so Open again opens a
+			     new screen, as it did: a fresh storage id and a fresh cookie (`?fresh=1`). -->
+			<button type="button" class="shut-again" onclick={openAsNewScreen}>Open again</button>
 		</div>
 	{/if}
 

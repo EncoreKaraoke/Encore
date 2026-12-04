@@ -15,9 +15,7 @@ export type Capability =
 	/** Change a library song for every room, such as re-picking its lyrics, renaming it or keeping it. */
 	| 'media:edit'
 	/** Reset a kept person's phones: sign out every one and forget the person (docs/SERVER.md#kept-people). */
-	| 'people:reset'
-	/** See the room's screens on the Screens page. Acting on one is the `screens` room control. */
-	| 'screens:manage';
+	| 'people:reset';
 
 /** The Server side of the settings split (proposal 30 v2): processing, the library, accounts and the network.
  *  Everything else is the Party's, open to anyone joined. */

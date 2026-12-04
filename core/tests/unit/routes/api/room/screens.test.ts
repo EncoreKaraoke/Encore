@@ -1,57 +1,85 @@
-// ENC-API-070 (D-28): /api/room/screens/{id}… — every change the `screens` room control; a removal waits out the Undo
-// window (#1468), held, left off the list, restorable, then removed naming who; reload reaches that screen.
+// ENC-API-141 (D-41) over ENC-API-070 (D-28): /api/room/screens… — the list anyone joined reads, every change the
+// `screens` room control; a removal keeps the row and its restore works all night; resync and the invite.
 import { test, expect, afterEach } from 'bun:test';
 import { migratedDb } from '$lib/server/db/test-db';
 import { HostKey, ADMIN_COOKIE } from '$lib/server/host-key';
 import { SingerRepository, SESSION_COOKIE } from '$lib/server/singers/repository';
 import { RoomRepository } from '$lib/server/rooms/repository';
-import { screenRemovals } from '$lib/server/rooms/screen-removals';
+import { createSigner } from '$lib/server/signed-token';
 import type { ScreensControl } from '$lib/server/rooms/tv-screens';
-import type { ScreenRow as ScreenView } from '$lib/screens';
-import type { PersonRef } from '$lib/contract/roles';
+import type { Screen } from '$lib/contract/screens';
+import type { RoomNotice } from '$lib/contract/socket';
 import { GET } from '$routes/api/room/screens/+server';
 import { DELETE, PATCH } from '$routes/api/room/screens/[id]/+server';
 import { POST as restore } from '$routes/api/room/screens/[id]/restore/+server';
+import { POST as resync } from '$routes/api/room/screens/[id]/resync/+server';
+import { POST as invite } from '$routes/api/room/screens/invite/+server';
 import { POST as makeTv } from '$routes/api/room/screens/[id]/make-tv/+server';
 import { POST as reload } from '$routes/api/room/screens/[id]/reload/+server';
 
 const APP_KEY = Symbol.for('encore.app');
 const T0 = 1_700_000_000_000;
 
-const view = (id: string, over: Partial<ScreenView> = {}): ScreenView => ({
+const row = (id: string, over: Partial<Screen> = {}): Screen => ({
 	id,
-	name: id,
-	isTv: false,
-	driftMs: null,
-	isNew: false,
-	canBeTv: true,
-	canRemove: true,
-	show: 'everything',
+	name: null,
+	main: false,
+	shows: 'all',
+	sync: 'ok',
+	status: 'ok',
+	joinedAt: new Date(T0).toISOString(),
 	...over
 });
 
+/** A fake of the TV channel's control, over D-41 rows: `tv` holds the seat, `kitchen` is a copy, `hall` is down. */
 function installApp() {
 	const db = migratedDb();
-	let list = [view('tv', { isTv: true, canRemove: false }), view('kitchen')];
+	const rows = new Map<string, Screen>([
+		['tv', row('tv', { main: true })],
+		['kitchen', row('kitchen')],
+		['hall', row('hall', { status: 'not-connected' })]
+	]);
 	const log: string[] = [];
-	const removedBy: (PersonRef | undefined)[] = [];
+	const set = (id: string, over: Partial<Screen>) => rows.set(id, { ...rows.get(id)!, ...over });
 	const screens: ScreensControl = {
-		list: () => list,
+		list: () => [],
+		screens: () => [...rows.values()],
 		midSong: () => false,
-		rename: (id, name) => (log.push(`rename ${id} ${name}`), list.some((s) => s.id === id)),
+		rename: (id, name) => (log.push(`rename ${id} ${name}`), rows.has(id) && (set(id, { name }), true)),
 		remove: (id, by) => {
+			if (!rows.has(id)) return 'unknown';
+			if (rows.get(id)!.main) return 'is-tv';
 			log.push(`remove ${id}`);
-			removedBy.push(by);
-			list = list.filter((s) => s.id !== id);
+			set(id, { status: 'removed', ...(by ? { removedBy: by } : {}) });
 			return 'ok';
 		},
-		reload: (id) => (log.push(`reload ${id}`), list.some((s) => s.id === id) ? 'sent' : 'unknown'),
+		restore: (id) => {
+			if (!rows.has(id)) return 'unknown';
+			if (rows.get(id)!.status !== 'removed') return 'not-removed';
+			log.push(`restore ${id}`);
+			const { removedBy: _by, ...rest } = rows.get(id)!;
+			void _by;
+			rows.set(id, { ...rest, status: 'ok' });
+			return 'ok';
+		},
+		resync: (id) => {
+			if (!rows.has(id)) return 'unknown';
+			if (rows.get(id)!.status !== 'ok') return 'down';
+			log.push(`resync ${id}`);
+			set(id, { sync: 'syncing' });
+			return 'ok';
+		},
+		reload: (id) => (log.push(`reload ${id}`), rows.has(id) ? 'sent' : 'unknown'),
 		makeTv: (id) => (log.push(`tv ${id}`), 'ok'),
-		setShow: (id, show) => (log.push(`show ${id} ${show}`), 'ok'),
+		setShow: (id, show) => (
+			log.push(`show ${id} ${show}`),
+			rows.has(id) ? (set(id, { shows: show }), 'ok') : 'unknown'
+		),
 		audio: () => null,
 		chime: () => 'no-tv'
 	};
 	const rooms = new RoomRepository(db);
+	const notices: RoomNotice[] = [];
 	const app = {
 		db,
 		hostKey: new HostKey(db, 'correct-horse-battery-staple-screens'),
@@ -59,12 +87,14 @@ function installApp() {
 		rooms,
 		activeRoomId: rooms.create(T0).id,
 		screens,
+		signer: createSigner(undefined, () => T0),
+		roomChanged: (...n: RoomNotice[]) => notices.push(...n),
 		now: () => T0
 	};
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	// A phone joined to the room, which has no opt-in host: every screen change is theirs (D-02).
 	const maya = joined(app, 'Maya');
-	return { app, screens, log, removedBy, cookies: maya.cookies, mayaId: maya.id };
+	return { app, rows, log, notices, cookies: maya.cookies, mayaId: maya.id };
 }
 
 function joined(app: { singers: SingerRepository; activeRoomId: string }, name: string) {
@@ -89,71 +119,122 @@ const call = (handler: Handler, cookies: unknown, id: string, body?: unknown) =>
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify(body ?? {})
 		}),
+		url: new URL(`http://192.168.1.20:3000/api/room/screens/${id}`),
 		cookies,
 		params: { id }
 	} as never) as Promise<Response>;
-const names = async (cookies: unknown) =>
-	((await (await GET({ cookies } as never)).json()) as { data: { screens: ScreenView[] } }).data.screens.map(
-		(s) => s.id
-	);
+const json = async (res: Response) => (await res.json()) as { ok: boolean; data?: unknown; code?: string };
 
-test('a removed screen is held and off the list, restore brings it back, and nothing was removed', async () => {
-	const { cookies, log } = installApp();
+test('GET is the D-41 rows, for anyone joined', async () => {
+	const { cookies } = installApp();
+	const res = await GET({ cookies } as never);
+	expect(res.status).toBe(200);
+	const body = (await res.json()) as { ok: true; data: Screen[] };
+	expect(body.data.map((s) => [s.id, s.main, s.status])).toEqual([
+		['tv', true, 'ok'],
+		['kitchen', false, 'ok'],
+		['hall', false, 'not-connected']
+	]);
+});
+
+test('DELETE takes a screen out: the row stays as removed naming who, an undo comes back, the room hears it', async () => {
+	const { cookies, rows, notices, mayaId } = installApp();
+	rows.set('kitchen', { ...rows.get('kitchen')!, name: 'Kitchen' });
 	const res = await call(DELETE, cookies, 'kitchen');
 	expect(res.status).toBe(200);
-	expect(await res.json()).toEqual({ ok: true, data: { pending: true, undoMs: 10_000 } });
-	expect(await names(cookies)).toEqual(['tv']);
-	expect((await call(restore, cookies, 'kitchen')).status).toBe(200);
-	expect(await names(cookies)).toEqual(['tv', 'kitchen']);
-	expect(log).toEqual([]);
+	expect((await json(res)).data).toEqual({ undo: expect.any(String) });
+	expect(rows.get('kitchen')).toMatchObject({ status: 'removed', removedBy: { singerId: mayaId } });
+	expect(notices).toMatchObject([{ key: 'notice.screen', by: { singerId: mayaId }, what: 'remove', name: 'Kitchen' }]);
 });
 
-test('once the window passes the screen is removed naming who, and restore is too late (410)', async () => {
-	const { cookies, log, removedBy, screens, mayaId } = installApp();
+test('restore lets a removed screen back in, with or without the undo, all night; a live screen is 409 stale', async () => {
+	const { cookies, rows, notices } = installApp();
+	const { data } = (await json(await call(DELETE, cookies, 'kitchen'))) as { data: { undo: string } };
+	const back = await call(restore, cookies, 'kitchen', { undo: data.undo });
+	expect(back.status).toBe(200);
+	expect((await json(back)).data).toMatchObject({ id: 'kitchen', status: 'ok' });
+	expect(rows.get('kitchen')).not.toHaveProperty('removedBy');
+	// With no undo at all, hours later: restore has no expiry (D-41).
 	await call(DELETE, cookies, 'kitchen');
-	await screenRemovals(screens).flush();
-	expect(log).toEqual(['remove kitchen']);
-	expect(removedBy).toEqual([{ singerId: mayaId }]);
-	const late = await call(restore, cookies, 'kitchen');
-	expect(late.status).toBe(410);
-	expect(await late.json()).toMatchObject({ ok: false, code: 'undo_expired' });
+	expect((await call(restore, cookies, 'kitchen')).status).toBe(200);
+	expect(notices.map((n) => n.what)).toEqual(['remove', 'restore', 'remove', 'restore']);
+	const live = await call(restore, cookies, 'kitchen');
+	expect(live.status).toBe(409);
+	expect((await json(live)).code).toBe('stale');
+	expect((await call(restore, cookies, 'kitchen', { undo: 7 })).status).toBe(400);
+	expect((await call(restore, cookies, 'nope')).status).toBe(404);
 });
 
-test("the room's TV and an unknown screen are refused at once", async () => {
+test('the main TV cannot be removed (409 stale), and an unknown screen is 404', async () => {
 	const { cookies, log } = installApp();
 	const tv = await call(DELETE, cookies, 'tv');
 	expect(tv.status).toBe(409);
-	expect(await tv.json()).toMatchObject({ code: 'stale', detail: { reason: 'is-tv' } });
+	expect((await json(tv)).code).toBe('stale');
 	expect((await call(DELETE, cookies, 'nope')).status).toBe(404);
 	expect(log).toEqual([]);
 });
 
-test('PATCH renames and sets what a copy shows; the TV shows everything; a bad body is a 400', async () => {
+test('PATCH renames (trimmed, at most 24) and sets what a screen shows, answering the Screen; bad bodies are 400', async () => {
 	const { cookies, log } = installApp();
 	const both = await call(PATCH, cookies, 'kitchen', { name: ' Den ', shows: 'words' });
-	expect(await both.json()).toEqual({ ok: true, data: { name: 'Den', shows: 'words' } });
-	expect((await call(PATCH, cookies, 'kitchen', { shows: 'all' })).status).toBe(200);
-	expect(log).toEqual(['rename kitchen Den', 'show kitchen words', 'show kitchen everything']);
-	expect((await call(PATCH, cookies, 'tv', { shows: 'board' })).status).toBe(409);
-	for (const body of [{}, { name: '' }, { shows: 'lyrics' }])
+	expect(both.status).toBe(200);
+	expect((await json(both)).data).toMatchObject({ id: 'kitchen', name: 'Den', shows: 'words' });
+	expect((await call(PATCH, cookies, 'kitchen', { name: 'x'.repeat(24) })).status).toBe(200);
+	expect(log).toEqual(['rename kitchen Den', 'show kitchen words', `rename kitchen ${'x'.repeat(24)}`]);
+	// The main TV shows everything.
+	const tv = await call(PATCH, cookies, 'tv', { shows: 'board' });
+	expect(tv.status).toBe(409);
+	for (const body of [
+		{},
+		{ name: '' },
+		{ name: 'x'.repeat(25) },
+		{ name: 3 },
+		{ shows: 'lyrics' },
+		{ shows: 'everything' }
+	])
 		expect((await call(PATCH, cookies, 'kitchen', body)).status, JSON.stringify(body)).toBe(400);
 	expect((await call(PATCH, cookies, 'nope', { name: 'Den' })).status).toBe(404);
 	expect(log).toHaveLength(3);
 });
 
-test('reload reaches the screen named; one not open is 404', async () => {
+test('resync sets syncing and answers the Screen; a screen whose socket is down is 409 stale', async () => {
+	const { cookies } = installApp();
+	const res = await call(resync, cookies, 'kitchen');
+	expect(res.status).toBe(200);
+	expect((await json(res)).data).toMatchObject({ id: 'kitchen', sync: 'syncing' });
+	const down = await call(resync, cookies, 'hall');
+	expect(down.status).toBe(409);
+	expect((await json(down)).code).toBe('stale');
+	expect((await call(resync, cookies, 'nope')).status).toBe(404);
+});
+
+test("invite answers the room's screen-join URL, a TV-n caption and a 10-minute expiry", async () => {
+	const { cookies, app } = installApp();
+	const code = app.rooms.byId(app.activeRoomId)!.code;
+	const res = await call(invite, cookies, 'invite');
+	expect(res.status).toBe(200);
+	expect((await json(res)).data).toEqual({
+		code: 'TV-4',
+		url: `http://192.168.1.20:3000/tv?room=${encodeURIComponent(code)}`,
+		expiresAt: new Date(T0 + 10 * 60_000).toISOString()
+	});
+});
+
+test('reload reaches the screen named; one the room has not seen is 404', async () => {
 	const { cookies, log } = installApp();
 	expect((await call(reload, cookies, 'kitchen')).status).toBe(200);
 	expect((await call(reload, cookies, 'gone')).status).toBe(404);
 	expect(log).toEqual(['reload kitchen', 'reload gone']);
 });
 
-test('nobody unjoined may act on a screen, and an admin session alone is not joined (API-07)', async () => {
+test('nobody unjoined may read or act on a screen, and an admin session alone is not joined (API-07)', async () => {
 	const { app, log } = installApp();
 	const nobody = { get: () => undefined, set: () => {}, delete: () => {} };
-	const res = await call(PATCH, nobody, 'kitchen', { name: 'Den' });
-	expect(res.status).toBe(401);
-	expect(await res.json()).toMatchObject({ ok: false, code: 'not_joined' });
+	for (const handler of [PATCH, DELETE, restore, resync, invite] as Handler[]) {
+		const res = await call(handler, nobody, 'kitchen', { name: 'Den' });
+		expect(res.status).toBe(401);
+		expect(await res.json()).toMatchObject({ ok: false, code: 'not_joined' });
+	}
 	expect((await GET({ cookies: nobody } as never)).status).toBe(401);
 	const admin = {
 		get: (n: string) => (n === ADMIN_COOKIE ? app.hostKey.open(T0) : undefined),
@@ -161,10 +242,11 @@ test('nobody unjoined may act on a screen, and an admin session alone is not joi
 		delete: () => {}
 	};
 	expect((await call(DELETE, admin, 'kitchen')).status).toBe(401);
+	expect((await GET({ cookies: admin } as never)).status).toBe(401);
 	expect(log).toEqual([]);
 });
 
-test('acceptance: with `screens` locked, a guest rename returns locked, and so does every other change', async () => {
+test('with `screens` locked, a guest gets 403 locked naming the host on every change; reading still works', async () => {
 	const { app, log, cookies, mayaId } = installApp();
 	app.rooms.takeHost(app.activeRoomId, mayaId, T0);
 	app.rooms.setHostLocks(app.activeRoomId, ['screens']);
@@ -174,6 +256,8 @@ test('acceptance: with `screens` locked, a guest rename returns locked, and so d
 		[PATCH, { shows: 'words' }],
 		[DELETE, undefined],
 		[restore, undefined],
+		[resync, undefined],
+		[invite, undefined],
 		[makeTv, undefined],
 		[reload, undefined]
 	] as [Handler, unknown][]) {
@@ -182,8 +266,7 @@ test('acceptance: with `screens` locked, a guest rename returns locked, and so d
 		expect(await res.json()).toEqual({ ok: false, code: 'locked', retryable: false, detail: { host: mayaId } });
 	}
 	expect(log).toEqual([]);
-	// Still readable, and the host is not locked out.
-	expect(await names(guest)).toEqual(['tv', 'kitchen']);
+	expect((await GET({ cookies: guest } as never)).status).toBe(200);
 	expect((await call(makeTv, cookies, 'kitchen')).status).toBe(200);
 	expect(log).toEqual(['tv kitchen']);
 });

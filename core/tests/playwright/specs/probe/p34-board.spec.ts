@@ -139,7 +139,7 @@ test('Up next: the host sets it, and the copy shows who sings, the next turns an
 		await copy.locator('.copy-claim').click();
 		await expect(copy.locator('.lower-third')).toBeVisible({ timeout: 5_000 });
 		await expect(copy.locator('.board')).toHaveCount(0);
-		await expect.poll(async () => (await rows(host)).find((r) => r.id === copyRow.id)?.show).toBe('everything');
+		await expect.poll(async () => (await rows(host)).find((r) => r.id === copyRow.id)?.show).toBe('all');
 	} finally {
 		await worker.stop();
 	}

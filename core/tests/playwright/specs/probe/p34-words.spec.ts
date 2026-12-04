@@ -97,7 +97,7 @@ test('Words only: the host sets it, the copy shows the words alone and who is ne
 		await copy.waitForTimeout(700);
 		await copy.locator('.copy-claim').click();
 		await expect(copy.locator('.lower-third')).toBeVisible({ timeout: 5_000 });
-		await expect.poll(async () => (await rows(host)).find((r) => r.id === copyRow!.id)?.show).toBe('everything');
+		await expect.poll(async () => (await rows(host)).find((r) => r.id === copyRow!.id)?.show).toBe('all');
 		await expect(copy.locator('.words-next')).toHaveCount(0);
 	} finally {
 		await worker.stop();

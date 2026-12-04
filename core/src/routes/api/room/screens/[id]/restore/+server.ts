@@ -1,13 +1,20 @@
-// D-28: POST /api/room/screens/{id}/restore takes back a removal still inside its Undo window; `410 undo_expired`
-// once the screen is gone. The `screens` room control. See docs/SERVER.md#screens.
+// D-41: POST /api/room/screens/{id}/restore { undo? } -> ApiOk<Screen> lets a screen taken out tonight back in, all
+// night, with or without the toast's `undo` (C-08 "Let it back in"). `409 stale` for a screen that is not removed. The
+// `screens` room control. See docs/SERVER.md#screens.
 import type { RequestHandler } from '@sveltejs/kit';
-import { adminError } from '$lib/server/host-gate';
-import { apiOk } from '$lib/server/http/api';
-import { screenRemovals } from '$lib/server/rooms/screen-removals';
-import { screensControl } from '$lib/server/rooms/screens-http';
+import { apiFail, apiOk } from '$lib/server/http/api';
+import { readJsonBody } from '$lib/server/http/json-body';
+import { screenNamed, screenNotice, screensControl } from '$lib/server/rooms/screens-http';
 
-export const POST: RequestHandler = async ({ cookies, params }) => {
+export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const c = screensControl(cookies);
 	if (c instanceof Response) return c;
-	return screenRemovals(c.screens).undo(params.id ?? '') ? apiOk({}) : adminError(410, 'too late; that screen is gone');
+	const { undo } = await readJsonBody(request);
+	if (undo !== undefined && typeof undo !== 'string') return apiFail(400, 'bad_request');
+	const r = c.screens.restore(params.id ?? '');
+	if (r === 'unknown') return apiFail(404, 'not_found');
+	if (r === 'not-removed') return apiFail(409, 'stale');
+	const screen = screenNamed(c.screens, params.id)!;
+	screenNotice(c.by, 'restore', screen);
+	return apiOk(screen);
 };

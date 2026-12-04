@@ -33,7 +33,7 @@ const app = getApp();
 let server: Server<SocketData>;
 
 function serve() {
-	const tv = createTvChannel(app);
+	const tv = createTvChannel(app, { shutOutAfterMs: 50 });
 	const room = createRoomChannel(app, tv);
 	const phones = createPhoneChannel(app, room);
 	const s = Bun.serve<SocketData>({
@@ -189,14 +189,15 @@ describe('the TV feed (D-47)', () => {
 		expect(PENDING_RELOAD_MS).toBe(600_000);
 	});
 
-	test('a removed screen keeps its socket, is told removed and by whom, leaves the list, and hears no room deltas', async () => {
+	test('a removed screen keeps its socket, is told removed and by whom, stays on the list as removed, and hears no room deltas', async () => {
 		const copy = await connect('tv147e');
 		expect(app.screens?.remove('tv147e', alex)).toBe('ok');
 		await until(() => copy.frames.filter((f) => f.t === 'snapshot').length === 2);
 		const told = copy.frames.findLast((f) => f.t === 'snapshot')!.room as TvSnapshot;
 		expect(told.screen).toMatchObject({ id: 'tv147e', status: 'removed', removedBy: alex, limit: 4 });
 		expect(copy.ws.readyState).toBe(WebSocket.OPEN);
-		expect(app.screens!.list().some((s) => s.id === 'tv147e')).toBe(false);
+		// D-41: the row stays for "Taken out tonight", naming who.
+		expect(app.screens!.screens().find((s) => s.id === 'tv147e')).toMatchObject({ status: 'removed', removedBy: alex });
 
 		const before = copy.frames.length;
 		app.roomChanged?.({ key: 'notice.host', by: alex, at: new Date(app.now()).toISOString() });

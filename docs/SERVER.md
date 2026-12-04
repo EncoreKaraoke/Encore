@@ -1042,21 +1042,28 @@ skipped first is never confirmed, and its fallback cannot confirm the next one. 
 
 ### Screens
 
-The Screens page (`docs/FRONTEND.md#the-screens-page`) lists every `/tv` open in the served room. D-28's routes,
-each answering `ApiOk` / `ApiError`:
+The room's screens are room state (D-41): `RoomView.screens` is one `Screen` (`contract/screens.ts`) per screen
+open or remembered tonight, removed ones included, the main TV first and then by `joinedAt`. Phones get it in the
+snapshot and in `room.patch { screens }`, sent only when a row changed (a drift report inside the same tenth sends
+nothing). D-28 and D-41's routes, each answering `ApiOk` / `ApiError`:
 
-| Route                                 | Body                                         | Does                                                     |
-| ------------------------------------- | -------------------------------------------- | -------------------------------------------------------- |
-| `GET /api/room/screens`               |                                              | `{ screens, midSong }`; anyone joined (`screens:manage`) |
-| `PATCH /api/room/screens/{id}`        | `{ name?, shows?: 'all'\|'board'\|'words' }` | Renames it, or sets what a copy shows                    |
-| `DELETE /api/room/screens/{id}`       |                                              | Removes it after the Undo window                         |
-| `POST /api/room/screens/{id}/restore` |                                              | Takes a removal back inside the window (`410` after)     |
-| `POST /api/room/screens/{id}/make-tv` |                                              | Makes it the room's TV                                   |
-| `POST /api/room/screens/{id}/reload`  |                                              | Sends it `event tv.reload { id, at, by }`; it reloads (T-16) |
+| Route                                  | Body                                         | Does                                                          |
+| -------------------------------------- | -------------------------------------------- | ------------------------------------------------------------- |
+| `GET /api/room/screens`                |                                              | `Screen[]`, for a cold HTTP load; anyone joined               |
+| `PATCH /api/room/screens/{id}`         | `{ name?, shows?: 'all'\|'board'\|'words' }` | Renames it or sets what it shows; answers the `Screen`        |
+| `DELETE /api/room/screens/{id}`        |                                              | Takes it out tonight; answers `{ undo }`                      |
+| `POST /api/room/screens/{id}/restore`  | `{ undo? }`                                  | Lets a removed screen back in, all night; answers the `Screen`|
+| `POST /api/room/screens/{id}/resync`   |                                              | Fix: `syncing`, its scene and clock re-sent; the `Screen`     |
+| `POST /api/room/screens/invite`        |                                              | `ScreenInvite { code, url, expiresAt }`                       |
+| `POST /api/room/screens/{id}/make-tv`  |                                              | Makes it the room's TV                                        |
+| `POST /api/room/screens/{id}/reload`   |                                              | Sends it `event tv.reload { id, at, by }`; it reloads (T-16)  |
 
 Every change is the `screens` room control ([The room host](#the-room-host)), checked first in each handler
-(`rooms/screens-http.ts`), so a room's host who locks `screens` locks all of them together. The old page calls them
-through `legacyScreenRequest` (`// shim: legacy-adapter`). `src/lib/server/rooms/tv-screens.ts` keeps the list.
+(`rooms/screens-http.ts`), so a room's host who locks `screens` locks all of them together (`403 locked`, naming
+the host). Errors: `400 bad_request` (a name over 24 or empty, an unknown `shows`), `401 not_joined`, `404
+not_found`, `409 stale` (removing the main TV, restoring a screen that is not removed, a resync of one whose socket
+is down). The old page calls them through `legacyScreenRequest` and reads the list through `legacyScreenRows`
+(`// shim: legacy-adapter`). `src/lib/server/rooms/tv-screens.ts` keeps the list.
 `server.ts` feeds it socket edges and wires the changes to the sockets and the seat (`app.screens`).
 A reload for a screen away tonight is queued: one per screen, the newest, delivered first thing at its next connect
 and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen never seen is `404`.
@@ -1074,23 +1081,33 @@ and then cleared, and dropped after 10 min (`PENDING_RELOAD_MS`, D-47). A screen
 - **Make this the TV** moves the seat at once, as a `tv:claim` would, and makes that screen the room's TV. A screen becomes the TV mid-song only when it
   is tapped there (owner ruling, proposal 34), so the action is refused with `409 mid-song` while a song is current.
   A cookieless screen gets `409 no-cookie`.
-- **Remove waits out the Undo window** (#1468): `DELETE` checks the screen now (`404` unknown, `409 is-tv`), answers
-  `{ pending: true, undoMs }`, and holds the removal in a `PendingDeletes` with the library's window
-  (`rooms/screen-removals.ts`), with who asked; `…/restore` cancels it inside the window (`410 undo_expired` after).
-  Meanwhile the screen is left off `GET /api/room/screens` and the page's load, so the poll does not bring it back. A
-  removal still waiting when core stops is dropped, and the screen stays.
-- **Remove** sends every socket of a copy one snapshot with `screen.status: 'removed'` and `removedBy` (T-15 names
-  who), takes it out of the seat and the list as if it had closed, and forgets its name and number. The socket stays
-  open (D-47): it hears no room deltas from then on, only its own `tv.status`, and nothing it sends is read. The old
-  page closes itself on that snapshot and says "This screen was removed" with **Open again**; opened again, it is a
-  new screen. `TV_REMOVED_CLOSE_CODE` (4002) is no longer sent.
-  It is not a ban. The [room's TV](#the-tv-seat) cannot be removed (`409 is-tv`). A screen standing in for it can:
+- **A screen's row** (D-41): `status` is `ok` while a socket is up, `reconnecting` for 30 s after the last one drops
+  (`RECONNECTING_MS`), then `not-connected`, and `removed` after a `DELETE`. `sync` is `behind` past 300 ms of
+  drift, with `behindSec` to a tenth, else `ok`; `syncing` for the 2 s after a resync. `name` is null until named,
+  trimmed, NFC, at most 24. `id` is the screen's own id, also for the main TV.
+- **Remove** keeps the row (D-41) with `removedBy`, so C-08's "Taken out tonight" lists it, and answers an `undo` the
+  5 s toast spends on `…/restore`. The room hears `notice.screen { by, what: 'remove', name }`. Every socket of the
+  screen gets one snapshot with `screen.status: 'removed'` and `removedBy` (T-15 names who) and leaves the seat as if
+  it had closed. The socket stays open (D-47): it hears no room deltas from then on, only its own `tv.status`, and
+  nothing it sends is read. Reconnecting, it is shut out again, until **restore** lets it back in, with or without the
+  `undo`, any time tonight (`notice.screen { what: 'restore' }`). The old page closes itself on that snapshot and
+  says "This screen was removed" with **Open again**. `TV_REMOVED_CLOSE_CODE` (4002) is no longer sent.
+  The [room's TV](#the-tv-seat) cannot be removed (`409 stale`). A screen standing in for it can:
   the room's TV takes the seat at once if it is open; otherwise the seat waits the 15 s grace for it, and then the
   next screen stands in.
-- **What a screen shows** (`TV_SHOWS`: `everything`, `words` or `board`, see FRONTEND.md#words-only and #up-next) is
-  set with `{ action: 'show', show }`, which must be one of the three (`400` otherwise). Core keeps it per screen with its name,
-  and tells every socket of that screen `tv:show { show }` on connect and on each change. The seat's screen always
-  shows everything: setting it gets `409 is-tv`, and a screen that takes the seat is switched to everything.
+- **What a screen shows** (`TV_SHOWS`: `all`, `words` or `board`, see FRONTEND.md#words-only and #up-next) is
+  set with `PATCH { shows }`, which must be one of the three (`400` otherwise). Core keeps it per screen with its name,
+  and tells every socket of that screen `tv:show { show }` on connect and on each change. The seat's screen shows
+  everything: setting it otherwise gets `409 stale`, and a screen that takes the seat is switched to everything.
+  shortcut: D-41 lets a new seat keep its own `shows`; that waits for the new TV, since the old /tv draws a seat on
+  Up next as the board alone.
+- **Resync** (Fix) sets the screen `syncing`, sends it its snapshot and the clock again, and settles to `ok` or
+  `behind` on its next drift report. A second one while `syncing` answers the screen as it is.
+  shortcut: the clock re-sent is the seat's last report, not extrapolated.
+- **Invite** answers `ScreenInvite`: a `TV-n` caption (one more than the screens not removed), the URL by the typed
+  address rule (#1791) with the room's join code, and a 10-minute `expiresAt`. The code is a label, not a secret.
+  shortcut: the URL is `{address}/tv?room={code}`, since the TV page takes the room as `?room=`; D-41's
+  `{address}/{code}/tv` needs a route of its own.
   `/tv?show=words` (or `board`) sends it on the socket, which core parses and keeps only for a screen with no layout
   yet, so a bookmark opens as that layout and a later choice of the host's survives its reloads.
   shortcut: layouts live in core's memory, like names, so a core restart puts every screen back on Everything until
