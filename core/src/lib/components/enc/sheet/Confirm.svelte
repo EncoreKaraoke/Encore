@@ -1,5 +1,6 @@
 <!-- S-06 Confirm on ResponsiveSheet (02 C9): a question, one sentence of what happens, confirm, the optional alt,
-  Cancel. No default button. While working, Cancel, ×, Escape and the scrim do nothing, and a second tap sends nothing. -->
+  Cancel. No default button. While working, Cancel, ×, Escape and the scrim do nothing, and a second tap sends nothing.
+  Offline, confirm and alt wait; a locked action (or a `locked` reject) closes it and opens C-24 (S-06 §5). -->
 <script lang="ts">
 	import type { Component } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -20,6 +21,12 @@
 		oncancel: () => void;
 		icon?: Component;
 		alt?: { label: string; icon?: Component; onselect: () => Promise<void> };
+		/** S-06 §5: the phone is offline; confirm and alt wait, saying why. */
+		offline?: boolean;
+		/** S-06 §5: the action is locked by the room's host now. Opening, or turning locked while open, closes the confirm
+		 *  and calls `onlocked` (C-24), as a `locked` reject does: never a silent failure. */
+		locked?: boolean;
+		onlocked?: () => void;
 	}
 	let {
 		open = $bindable(),
@@ -32,11 +39,25 @@
 		onconfirm,
 		oncancel,
 		icon: Icon,
-		alt
+		alt,
+		offline = false,
+		locked = false,
+		onlocked
 	}: Props = $props();
 
 	// The screen underneath already shows these outcomes, so the sheet just closes (S-06 §5).
 	const CLOSE_ON = new Set(['locked', 'stale', 'not_found']);
+	const waitReason = $derived(offline ? t.state.conn.wait : undefined);
+
+	/** Closed by the room's host: the confirm goes, and C-24 says who locked it. */
+	function lockedOut(): void {
+		open = false;
+		oncancel();
+		onlocked?.();
+	}
+	$effect(() => {
+		if (open && locked && !busy) lockedOut();
+	});
 	const bodyId = $props.id();
 	let busy = $state<'confirm' | 'alt' | null>(null);
 	let failed = $state(false);
@@ -53,7 +74,8 @@
 	});
 
 	async function run(which: 'confirm' | 'alt', op: () => Promise<void>): Promise<void> {
-		if (busy) return;
+		// Offline: the confirm's reason says why once, and the alt waits with it (aria-disabled, no second reason).
+		if (busy || offline) return;
 		busy = which;
 		failed = false;
 		try {
@@ -61,7 +83,8 @@
 			open = false;
 		} catch (err) {
 			const code = (err as { code?: unknown } | null)?.code;
-			if (typeof code === 'string' && CLOSE_ON.has(code)) {
+			if (code === 'locked') lockedOut();
+			else if (typeof code === 'string' && CLOSE_ON.has(code)) {
 				open = false;
 				oncancel();
 			} else failed = true;
@@ -97,7 +120,9 @@
 			block
 			loading={busy === 'confirm'}
 			loadingLabel={confirmLabel}
-			aria-disabled={busy !== null && busy !== 'confirm'}
+			disabled={offline}
+			disabledReason={waitReason}
+			aria-disabled={offline || (busy !== null && busy !== 'confirm')}
 			onclick={() => run('confirm', onconfirm)}
 			data-confirm
 		>
@@ -110,7 +135,7 @@
 				block
 				loading={busy === 'alt'}
 				loadingLabel={alt.label}
-				aria-disabled={busy !== null && busy !== 'alt'}
+				aria-disabled={offline || (busy !== null && busy !== 'alt')}
 				onclick={() => run('alt', alt.onselect)}
 				data-alt
 			>

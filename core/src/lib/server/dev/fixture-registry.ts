@@ -45,7 +45,9 @@ export const STATES = {
 	/** S-04: every page's HTTP-loaded data stays on the way (01 §7.1), so its skeleton and, after 5 s, the slow line show. */
 	loading: 'loading',
 	/** S-08: `/removed` as the removed phone sees it, with the host (else Alex) as who did it. */
-	removed: 'removed'
+	removed: 'removed',
+	/** S-06: `/you` with the Leave confirm open; the page opens it on load, so the room is unchanged. */
+	'confirm-leave': 'confirm-leave'
 } as const;
 
 export const isMoment = (v: unknown): v is Moment =>

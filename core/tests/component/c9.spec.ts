@@ -10,7 +10,7 @@ import { en } from '$lib/copy/en';
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SHEETS = ['sheet-auto', 'sheet-half', 'sheet-tall', 'sheet-lead', 'sheet-long'];
 const CONFIRMS = ['leave', 'logout', 'delhist', 'delpl', 'endsong', 'endnight', 'delcrate', 'rmperson', 'rmguest']
-	.concat(['signout', 'stophost', 'working', 'failed'])
+	.concat(['signout', 'stophost', 'working', 'failed', 'offline'])
 	.map((k) => `confirm-${k}`);
 const SIZES = { phone: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } } as const;
 
@@ -207,6 +207,32 @@ test('S-06 §1: the end-the-night confirm stacks confirm, alt, Cancel in view at
 	await page.setViewportSize({ width: 320, height: 640 });
 	for (const sel of ['[data-confirm]', '[data-alt]', '[data-cancel]'])
 		await expect(dialog(page).locator(sel)).toBeInViewport({ ratio: 1 });
+});
+
+test('S-06 §5: offline, confirm and alt wait and say why; Cancel still closes', async ({ page }) => {
+	await openC9(page, { state: 'confirm-offline' });
+	const d = dialog(page);
+	await expect(d.locator('[data-confirm]')).toBeDisabled();
+	await expect(d.locator('[data-alt]')).toHaveAttribute('aria-disabled', 'true');
+	await expect(d.getByText(en.state.conn.wait)).toBeVisible();
+	await d.locator('[data-alt]').click({ force: true });
+	await expect(page.locator('[data-ops]')).toHaveText('0');
+	await d.locator('[data-cancel]').click();
+	await expect(d).toHaveCount(0);
+});
+
+test('S-06-AT-05: a locked reject closes the confirm and opens C-24', async ({ page }) => {
+	await openC9(page, { state: 'confirm-locked' });
+	await dialog(page).locator('[data-confirm]').click();
+	await expect(dialog(page)).toHaveCount(0);
+	await expect(page.locator('[data-c24-opened]')).toBeVisible();
+});
+
+test('S-06-AT-09: a double tap on confirm sends one op', async ({ page }) => {
+	await openC9(page, { state: 'confirm-working' });
+	await dialog(page).locator('[data-confirm]').dblclick();
+	await expect(dialog(page).locator('[data-confirm]')).toHaveAttribute('aria-busy', 'true');
+	await expect(page.locator('[data-ops]')).toHaveText('1');
 });
 
 test('C-TST-01/02, S-05-AT-07: Undo is reachable by keyboard, the toast holds 5 s, and Enter undoes', async ({
