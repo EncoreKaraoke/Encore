@@ -176,7 +176,8 @@ test('--line is unchanged and still fails 3:1, so the fix cannot have been a glo
 				.replace(/\/\*[\s\S]*?\*\//g, '')
 				.replace(/^[ \t]*\/\/.*$/gm, '')
 				.replace(/<!--[\s\S]*?-->/g, '');
-			return /[\w:-]*border-(?:border|input|\[var\(--line\)\])/.test(code);
+			// The lookahead lets the new system's `border-border-strong`/`-subtle` tokens through: not the --line family.
+			return /[\w:-]*border-(?:border|input|\[var\(--line\)\])(?![\w-])/.test(code);
 		});
 	expect(utilityHits.filter((p) => !LINE_UTILITY_OK.includes(p))).toEqual([]);
 
