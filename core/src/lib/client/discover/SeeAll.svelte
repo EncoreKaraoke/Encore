@@ -105,6 +105,8 @@
 		ops()?.run(
 			{ op: 'line.add', turnId, songId: song.id },
 			{
+				// A banned song's reject opens G-06 §12's popup, which names it (D-49).
+				title: song.title,
 				apply: () => () => {
 					clearTimeout(untick);
 					added.delete(song.id);

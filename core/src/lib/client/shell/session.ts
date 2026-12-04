@@ -11,6 +11,7 @@ import { setUndoSender, toast } from '$lib/components/enc/toast/toast';
 import { ownerToastOf } from '$lib/client/notices/ownerToast';
 import { undoSender } from './undo-sender';
 import { keepRemoved } from '$lib/client/moment/restored';
+import { shamePopup } from '$lib/client/shame/shame.svelte';
 import { t } from '$lib/copy';
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
@@ -48,7 +49,10 @@ export function connectParty(holdOffline = false): PartyClient {
 			undo: (message, token, o) => toast.undo(message, { kind: 'line', token, onStage: party.now?.turnId ?? null }, o),
 			fail: (message) => toast.fail(message),
 			saved: (message, o) => toast.info(message, o),
-			inverse: (message, run, o) => toast.undo(message, { kind: 'local', run }, o)
+			inverse: (message, run, o) => toast.undo(message, { kind: 'local', run }, o),
+			// D-49: the popup, never a toast. The title comes with the Add, a replayed one included; else the store's copy.
+			banned: (shame, songId, title) =>
+				void shamePopup.show({ shame, title: title || party.songs.get(songId)?.title || '' })
 		}
 	});
 	setUndoSender(

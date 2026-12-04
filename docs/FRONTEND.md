@@ -2724,6 +2724,37 @@ replaces the stand-in; the real join is still the old one at `/` until switch gr
   refused opens G-04 once #1991 builds it; a starting box is S-09's (#1998); no Finding / Still looking view, no
   `?state=` fixtures, no sign flicker-on; home is `/discover` until G-05's switch PR.
 
+### The banned-song popup (G-06 §12)
+
+A banned song (D-49) gets a light-hearted popup on the phone that tried, and nowhere else.
+`src/lib/client/shame/ShamePopup.svelte` is bits-ui's alert variant of the design system's Dialog, with the patched
+scrim. The shell (`EncShell`) mounts it only while `shamePopup` (`shame.svelte.ts`) has something to show.
+
+- **Two ways in.**
+  - **A refused Add:** a `line.add` or `line.swap` rejected `song_banned`. The ops queue rolls the tick back and calls
+    its sink's `banned` instead of any toast, an offline-queued Add included. The title comes from the op's
+    `RunOptions.title`, else the store's copy of the song.
+  - **A settled search:** a search whose top row is banned calls `shamePopup.show` itself. `QueryShame` keeps that to
+    once per query.
+  - **Not covered:** without a `banned` sink, the old phone, `song_banned` is the plain "Couldn't save" toast.
+- **Headline:**
+  - **Built in:** `shame.builtin.headline` and the struck-through "BA BA BAA".
+  - **Custom:** a random line from `GET /api/songs/shame-phrases`, fetched on the first custom popup of the session,
+    never the line shown last (kept in `sessionStorage` `enc.shame.last`). A failed fetch is `shame.custom.fallback`
+    and tries again next time. The body is `shame.body`, with the title in `<i>`.
+- **Closing:**
+  - **Pick something else:** runs the asker's `onPick`; a search clears `q` and focuses its field.
+  - **Fine..., Esc or a scrim tap:** close, and focus goes back to what had it when the popup opened, the Add.
+  - Focus opens on Pick something else and stays inside until then.
+- **Look:**
+  - **Size and edge:** centred, at most 320 wide, a cheer-orange tube edge with its glow, a flat scrim.
+  - **Motion:** a 360 ms flicker while it scales from 0.96; with reduced motion a plain fade.
+- **Wired:** the Adds of G-05 Discover, G-07 See all and the G-08 crate pass `title`, so a banned song's reject opens
+  the popup there (`tests/playwright/specs/probe/shame-crate.spec.ts`); the crate keeps listing the song.
+- shortcut: G-06 search and the G-10 sheet aren't built, so the gallery's ShamePopup section stands in for them
+  (`tests/component/shame.spec.ts`). The sheet passes `title` with its Add, and G-06 calls `QueryShame`, when each
+  ships.
+
 ### Removed from the room (S-08)
 
 `/removed` (`(moment)`) says who took you out of the room, that your songs left the line and your playlists stayed,

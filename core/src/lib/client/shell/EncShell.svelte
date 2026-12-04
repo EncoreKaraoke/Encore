@@ -15,6 +15,8 @@
 	import FontPreload from '$lib/design/FontPreload.svelte';
 	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
 	import ConnectionBanner from '$lib/client/state/ConnectionBanner.svelte';
+	import ShamePopup from '$lib/client/shame/ShamePopup.svelte';
+	import { shamePopup } from '$lib/client/shame/shame.svelte';
 	import { isTrouble, useConnectionBanner } from '$lib/client/state/useConnectionBanner.svelte';
 	import { page } from '$app/state';
 	import { party } from '$lib/party/store.svelte';
@@ -77,6 +79,8 @@
 	</div>
 	{@render children()}
 	<EncToaster at={toaster} />
+	<!-- G-06 §12: a refused Add opens it from any screen, so it lives with the shell, mounted only while open. -->
+	{#if shamePopup.open}<ShamePopup />{/if}
 </div>
 
 <style>

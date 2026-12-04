@@ -348,3 +348,72 @@ test('the queue is the night’s: an op queued on night A is dropped unsent afte
 	expect(await h.q.write('PUT', '/api/me/playlists/p1/items', { op: 'add', songId: 'm2' })).toBe(false);
 	expect(h.queued()).toEqual([]);
 });
+
+test('D-49, G-06 §12: a song_banned reject rolls back and opens the popup, never a toast, a replayed Add too', async () => {
+	const h = harness();
+	const popups: unknown[] = [];
+	const q = new OpQueue({
+		client: { send: (f: object) => (h.sent.push(f as never), true) },
+		store: h.store,
+		sink: {
+			undo: () => {},
+			fail: (m) => void h.toasts.push(`fail:${m}`),
+			saved: (m) => void h.toasts.push(`saved:${m}`),
+			banned: (shame, songId, title) => void popups.push({ shame, songId, title })
+		},
+		storage: { getItem: () => null, setItem: () => {} },
+		newId: () => `b-${h.sent.length}`
+	});
+	let applied = false;
+	const opId = q.run(
+		{ op: 'line.add', turnId: 't-new', songId: 'caroline' },
+		{ apply: () => ((applied = true), () => (applied = false)), title: 'Sweet Caroline' }
+	)!;
+	const banned = (id: string, shame: string): ServerFrame =>
+		({ t: 'reject', opId: id, code: 'song_banned', detail: { shame } }) as ServerFrame;
+	expect(q.onFrame(banned(opId, 'builtin'))).toBe(true);
+	expect(applied).toBe(false);
+	expect(popups).toEqual([{ shame: 'builtin', songId: 'caroline', title: 'Sweet Caroline' }]);
+	expect(h.toasts).toEqual([]);
+	// A swap to a banned song is the same popup.
+	const swap = q.run({ op: 'line.swap', turnId: 't-mine', songId: 'wonderwall' })!;
+	q.onFrame(banned(swap, 'custom'));
+	expect(popups.at(-1)).toEqual({ shame: 'custom', songId: 'wonderwall', title: undefined });
+	expect(h.toasts).toEqual([]);
+
+	// An Add queued offline lands banned once the phone is back, after a reload: the popup names the song, once, and
+	// the queue is empty. The title survives in the queued record, since the store may not hold the song by then.
+	const off = harness('reconnecting');
+	const shown: unknown[] = [];
+	const kept = new Map<string, string>();
+	const queueOn = () =>
+		new OpQueue({
+			client: { send: (f: object) => (off.sent.push(f as never), true) },
+			store: off.store,
+			sink: {
+				undo: () => {},
+				fail: (m) => void off.toasts.push(`fail:${m}`),
+				saved: (m) => void off.toasts.push(`saved:${m}`),
+				banned: (shame, songId, title) => void shown.push({ shame, songId, title })
+			},
+			storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) },
+			newId: () => 'queued-1'
+		});
+	queueOn().run({ op: 'line.add', turnId: 't-q', songId: 'wonderwall' }, { title: 'Wonderwall' });
+	off.toasts.length = 0;
+	off.store.connection = 'online';
+	const oq = queueOn();
+	await oq.replay();
+	expect(oq.onFrame(banned('queued-1', 'custom'))).toBe(true);
+	expect(shown).toEqual([{ shame: 'custom', songId: 'wonderwall', title: 'Wonderwall' }]);
+	expect(off.toasts).toEqual([]);
+	expect(JSON.parse(kept.get(QUEUE_KEY) ?? '[]')).toEqual([]);
+});
+
+test('without a popup to open (the old phone), song_banned is the plain toast', () => {
+	const h = harness();
+	const opId = h.q.run({ op: 'line.add', turnId: 't-new', songId: 'caroline' })!;
+	h.q.onFrame({ t: 'reject', opId, code: 'song_banned', detail: { shame: 'builtin' } } as ServerFrame);
+	expect(h.toasts).toHaveLength(1);
+	expect(h.toasts[0]).toMatch(/^fail:/);
+});
