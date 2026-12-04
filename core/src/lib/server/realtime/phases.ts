@@ -1,0 +1,157 @@
+// Night phases (03 D-22, OPEN-P1): the phase on now, auto or manual, the prompt to the host, Not yet, and never a
+// switch mid-song. Pure: the clock, the stage and the store come in as deps. See docs/SERVER.md#night-phases.
+// Relative imports only: server.ts reaches this.
+
+import type { PersonRef } from '../../contract/roles';
+import type { Phase, PhasePending, PhaseState } from '../../contract/state';
+import type { StoredPhase } from '../rooms/repository';
+
+/** With no answer, a prompt switches after this. */
+export const PROMPT_MS = 60_000;
+/** "Not yet" holds the prompt this long (D-22: 20 min). */
+export const HOLD_MS = 20 * 60_000;
+/** The room's default phase times (R27, OD-05), minutes after local midnight; past midnight runs over 1440. */
+export const PEAK_AT = 1320;
+export const LATE_AT = 1470;
+/** Before this, local time counts as the night before (02:00 is 1560, not 120). */
+const DAY_TURNS_AT = 6 * 60;
+const ORDER: Phase[] = ['warmup', 'peak', 'late'];
+
+export interface PhaseDeps {
+	now: () => number;
+	/** Minutes after local midnight at `ms`. */
+	localMinutes: (ms: number) => number;
+	/** A song on stage (paused counts) and when it ends, ms; a switch waits for it. */
+	stage: () => { on: boolean; endsAt: number };
+	/** Who a prompt goes to first: the room's host. */
+	host: () => PersonRef | null;
+	load: () => StoredPhase;
+	save: (patch: Partial<StoredPhase>) => void;
+	/** Times from the room's settings (D-43). */
+	times?: () => { peakAt: number; lateAt: number };
+}
+
+export interface PhaseView extends StoredPhase {
+	pending: PhasePending | null;
+	heldUntil: number | null;
+}
+
+/** What one step did: the room changed (broadcast it), and who to prompt, if anyone. */
+export interface PhaseStep {
+	changed: boolean;
+	prompt?: PhasePending;
+	switched?: Phase;
+}
+
+/** The phase the clock says, forward only: a night never runs back to warm-up (shortcut: clock only; D-22's energy
+ *  signal, singers in the last 30 min and cheers per minute, can only move it sooner, add it with the recap work). */
+export function clockPhase(minutes: number, peakAt = PEAK_AT, lateAt = LATE_AT): Phase {
+	const m = minutes < DAY_TURNS_AT ? minutes + 1440 : minutes;
+	return m >= lateAt ? 'late' : m >= peakAt ? 'peak' : 'warmup';
+}
+
+export function createPhases(deps: PhaseDeps) {
+	let pending: PhasePending | null = null;
+	let heldUntil: number | null = null;
+	// Whoever last turned auto on: the prompt's second choice after the host.
+	let autoBy: PersonRef | null = null;
+	// A switch due with nobody to ask (or an answer of `switch`), waiting for the song to end.
+	let due: Phase | null = null;
+	const iso = (ms: number) => new Date(ms).toISOString();
+
+	function apply(to: Phase): PhaseStep {
+		pending = null;
+		due = null;
+		if (deps.load().phase === to) return { changed: true };
+		deps.save({ phase: to, since: deps.now() });
+		return { changed: true, switched: to };
+	}
+
+	return {
+		view(): PhaseView {
+			return { ...deps.load(), pending, heldUntil: heldUntil !== null && heldUntil > deps.now() ? heldUntil : null };
+		},
+
+		/** A pick by hand (C-07): auto turns off now; the phase changes now, or when the song on stage ends. */
+		pick(to: Phase, by: PersonRef): PhaseStep {
+			deps.save({ mode: 'manual' });
+			const stage = deps.stage();
+			if (!stage.on) return apply(to);
+			due = null;
+			pending = { to, askedAt: iso(deps.now()), switchesAt: iso(Math.max(stage.endsAt, deps.now())), askedOf: by };
+			return { changed: true };
+		},
+
+		setMode(mode: 'auto' | 'manual', by: PersonRef): PhaseStep {
+			if (mode === 'auto') autoBy = by;
+			const was = deps.load().mode;
+			if (was === mode) return { changed: false };
+			deps.save({ mode });
+			// Turning auto off drops a prompt it made; a held pick stays.
+			if (mode === 'manual' && pending && pending.askedOf.singerId !== by.singerId) pending = null;
+			return { changed: true };
+		},
+
+		setLastCall(on: boolean): PhaseStep {
+			if (deps.load().lastCall === on) return { changed: false };
+			deps.save({ lastCall: on });
+			return { changed: true };
+		},
+
+		/** H-08's answer. `not-yet` holds the prompt 20 min; `switch` switches as soon as no song is on. */
+		answer(answer: 'switch' | 'not-yet'): PhaseStep {
+			if (!pending) return { changed: false };
+			if (answer === 'not-yet') {
+				pending = null;
+				heldUntil = deps.now() + HOLD_MS;
+				return { changed: true };
+			}
+			const to = pending.to;
+			if (!deps.stage().on) return apply(to);
+			pending = null;
+			due = to;
+			return { changed: true };
+		},
+
+		/** Who may answer the pending prompt besides `canRoom('phases')`: the person it was asked of. */
+		askedOf(): PersonRef | null {
+			return pending?.askedOf ?? null;
+		},
+
+		/** The clock's turn: a due switch once no song is on, a suggestion when auto, nothing mid-song. */
+		tick(): PhaseStep {
+			const now = deps.now();
+			const stage = deps.stage();
+			if (heldUntil !== null && heldUntil <= now) heldUntil = null;
+			if (due && !stage.on) return apply(due);
+			if (pending && now >= Date.parse(pending.switchesAt) && !stage.on) return apply(pending.to);
+			const stored = deps.load();
+			if (stored.mode !== 'auto' || pending || due || heldUntil !== null) return { changed: false };
+			const times = deps.times?.() ?? { peakAt: PEAK_AT, lateAt: LATE_AT };
+			const to = clockPhase(deps.localMinutes(now), times.peakAt, times.lateAt);
+			if (ORDER.indexOf(to) <= ORDER.indexOf(stored.phase)) return { changed: false };
+			const askedOf = deps.host() ?? autoBy;
+			if (!askedOf) {
+				// Nobody to ask: it just switches, after the song if one is on.
+				if (!stage.on) return apply(to);
+				due = to;
+				return { changed: false };
+			}
+			pending = { to, askedAt: iso(now), switchesAt: iso(now + PROMPT_MS), askedOf };
+			return { changed: true, prompt: pending };
+		}
+	};
+}
+
+export type Phases = ReturnType<typeof createPhases>;
+
+/** D-22's `PhaseState` on the wire, as the endpoints answer it. */
+export function phaseState(v: PhaseView): PhaseState {
+	return {
+		phase: v.phase,
+		mode: v.mode,
+		lastCall: v.lastCall,
+		...(v.heldUntil !== null && { heldUntil: new Date(v.heldUntil).toISOString() }),
+		...(v.pending && { pending: v.pending })
+	};
+}

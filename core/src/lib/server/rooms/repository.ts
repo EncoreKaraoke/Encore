@@ -6,6 +6,7 @@ import type { DB } from '../db/index';
 import { rooms } from '../db/schema';
 import { ulid, CODE_ALPHABET, CODE_LENGTH } from '../../contract';
 import { ROOM_CONTROLS, type HostState, type RoomControl } from '../../contract/roles';
+import type { Phase } from '../../contract/state';
 
 // The join-code vocabulary lives in $lib/contract/room-code, so the phone's six-segment entry rejects exactly the characters this server rejects, with no second copy to drift.
 
@@ -185,6 +186,44 @@ export class RoomRepository {
 	releaseHost(id: string): void {
 		this.#db.update(rooms).set({ hostSingerId: null, hostSince: null, hostLocks: '[]' }).where(eq(rooms.id, id)).run();
 	}
+
+	/** The room's stored phase (D-22). `since` is ms; a room that never switched reads its creation. */
+	phase(id: string): StoredPhase {
+		const row = this.#db
+			.select({
+				phase: rooms.phase,
+				mode: rooms.phaseMode,
+				lastCall: rooms.lastCall,
+				since: rooms.phaseSince,
+				createdAt: rooms.createdAt
+			})
+			.from(rooms)
+			.where(eq(rooms.id, id))
+			.all()[0];
+		if (!row) return { phase: 'peak', mode: 'auto', lastCall: false, since: 0 };
+		return { phase: row.phase, mode: row.mode, lastCall: row.lastCall, since: row.since ?? row.createdAt };
+	}
+
+	setPhase(id: string, patch: Partial<StoredPhase>): void {
+		const { phase, mode, lastCall, since } = patch;
+		this.#db
+			.update(rooms)
+			.set({
+				...(phase && { phase }),
+				...(mode && { phaseMode: mode }),
+				...(lastCall !== undefined && { lastCall }),
+				...(since !== undefined && { phaseSince: since })
+			})
+			.where(eq(rooms.id, id))
+			.run();
+	}
+}
+
+export interface StoredPhase {
+	phase: Phase;
+	mode: 'auto' | 'manual';
+	lastCall: boolean;
+	since: number;
 }
 
 /** A stored lock list, keeping only real controls, so a hand-edited row can't lock something that doesn't exist. */

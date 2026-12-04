@@ -156,6 +156,15 @@ export interface PhasePending {
 	askedOf: PersonRef;
 }
 
+/** D-22: what `PUT /api/room/phase` and the pending answers return. */
+export interface PhaseState {
+	phase: Phase;
+	mode: 'auto' | 'manual';
+	lastCall: boolean;
+	heldUntil?: string;
+	pending?: PhasePending;
+}
+
 export interface EndAfterState {
 	turnId: string;
 	by: PersonRef;
@@ -174,6 +183,8 @@ export interface RoomView {
 	name: string;
 	phase: Phase;
 	phaseSince: string;
+	/** D-22 `PhaseState.mode`: `manual` once a phase is picked by hand, so C-07 shows "Auto paused". */
+	phaseMode: 'auto' | 'manual';
 	lastCall: boolean;
 	settings: RoomSettings;
 	host: HostState | null;

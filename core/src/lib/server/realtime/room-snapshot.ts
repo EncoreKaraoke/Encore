@@ -18,6 +18,7 @@ import type {
 	TvStatus,
 	Turn
 } from '../../contract/state';
+import { LATE_AT, PEAK_AT, type PhaseView } from './phases';
 
 export type Sync = Extract<ServerEvent, { type: 'queue:sync' }>;
 
@@ -40,6 +41,8 @@ export interface RoomFacts {
 	cap?: number;
 	/** The room's opt-in host (D-02); absent or null is no host. */
 	host?: HostState | null;
+	/** The night phase (D-22, `realtime/phases.ts`); absent reads as a cold room's default. */
+	phase?: PhaseView;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -82,8 +85,9 @@ function settingsOf(room: Sync['settings']): RoomSettings {
 		audioOutput: 'tv',
 		guideLevelDefault: r?.guideLevelDefault ?? 0.35,
 		songIntro: 'short',
-		phasePeakAt: 22,
-		phaseLateAt: 24,
+		// D-22's defaults, minutes after local midnight; C-07 edits them with D-43.
+		phasePeakAt: PEAK_AT,
+		phaseLateAt: LATE_AT,
 		autoStartSec: 0,
 		tvLyrics: { style: 'fill', size: 'big', font: 'sign', caps: 'as', lines: '1', nudge: 0 },
 		tvBehind: 'beat',
@@ -98,10 +102,10 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		code: facts.code,
 		// shortcut: rooms have no name yet (ENC-API-133/135 add `rooms.name`).
 		name: '',
-		// shortcut: night phases are D-22 (ENC-API-065).
-		phase: 'warmup',
-		phaseSince: iso(0),
-		lastCall: false,
+		phase: facts.phase?.phase ?? 'peak',
+		phaseSince: iso(facts.phase?.since ?? 0),
+		phaseMode: facts.phase?.mode ?? 'auto',
+		lastCall: facts.phase?.lastCall ?? false,
 		settings: settingsOf(sync.settings),
 		host: facts.host ?? null,
 		cap: facts.cap ?? 20,
@@ -112,7 +116,7 @@ function roomOf(sync: Sync, facts: RoomFacts): RoomView {
 		screens: [],
 		// shortcut: Start the party is D-39 (ENC-API-139); a room plays as soon as it has a song today.
 		started: true,
-		phasePending: null,
+		phasePending: facts.phase?.pending ?? null,
 		endAfter: null
 	};
 }

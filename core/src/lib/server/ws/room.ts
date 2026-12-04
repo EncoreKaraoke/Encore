@@ -10,6 +10,8 @@ import type { LegacyFrame } from '../../ws/legacy-frame';
 import { buildHubDeps, setPublish, type EncoreApp } from '../app';
 import { createCheers, reactRefusal, type Cheerer } from '../realtime/cheers';
 import { createFrameCoalescer } from '../realtime/frame-coalescer';
+import type { PhaseStep } from '../realtime/phases';
+import type { PersonRef } from '../../contract/roles';
 import { OpLedger } from '../realtime/op-ledger';
 import { AWAY_AFTER_MS } from '../realtime/presence';
 import { syncEvent, type HubDeps } from '../realtime/hub';
@@ -30,6 +32,8 @@ import type { TvChannel } from './tv';
 // The grace clock starts when a singer's last pending song leaves the queue, so a queue change moves
 // membership as surely as a socket closing. 20s balances timeliness against a per-tick scan.
 const MEMBERSHIP_SWEEP_MS = 20_000;
+// D-22's clock: a prompt's 1 min and a phase time land within this of their moment.
+const PHASE_TICK_MS = 10_000;
 
 /** One logged broadcast: the room-wide deltas (as a TV sees them, `me` left out) and the event it was. A change the
  *  old wire has no event for (the opt-in host, D-02) logs none. */
@@ -79,7 +83,8 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			// shortcut: a turn's row is written just after its handoff frame, so the count shows on the next broadcast.
 			sungTonight: (id) => app.nights.finishedBy(id, () => app.singers.byId(id)?.personId ?? null),
 			cap: phoneCap(app),
-			host: app.rooms.host(app.activeRoomId)
+			host: app.rooms.host(app.activeRoomId),
+			phase: app.phases.view()
 		});
 	}
 
@@ -203,6 +208,10 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			ws.data.frames.push(entry.rev, d, legacyFor(ws, e));
 		}
 		tv.boundary();
+		if (state.playback.currentEntryId !== stageSeen) {
+			stageSeen = state.playback.currentEntryId;
+			queueMicrotask(phaseTick);
+		}
 	}
 	/** A room change only the D-01 wire carries (the opt-in host, D-02): its deltas once, then each notice to every phone
 	 *  and the TV. A notice is an `event` frame, which bumps no rev. */
@@ -213,6 +222,23 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			for (const ws of roomSockets) if (ws.isSubscribed(topic)) send(ws, { t: 'event', e: { kind: 'notice', notice } });
 	}
 	app.roomChanged = roomChanged;
+
+	/** A phase step (D-22): its `room.patch` once, a `notice.phase` when someone switched it by hand, and the prompt,
+	 *  as an `event`, to the one person it asks. */
+	function phaseChanged(step: PhaseStep, by?: PersonRef): void {
+		if (!step.changed) return;
+		const at = new Date(app.now()).toISOString();
+		roomChanged(...(step.switched && by ? [{ key: 'notice.phase' as const, by, what: step.switched, at }] : []));
+		const ask = step.prompt;
+		if (ask)
+			for (const ws of roomSockets)
+				if (ws.data.singerId === ask.askedOf.singerId)
+					send(ws, { t: 'event', e: { kind: 'phase.prompt', to: ask.to, switchesAt: ask.switchesAt } });
+	}
+	app.phaseChanged = phaseChanged;
+	// The clock's turn every 10 s, and at once when the stage changes: a due switch waits for the song to end.
+	const phaseTick = () => phaseChanged(app.phases.tick());
+	let stageSeen = state.playback.currentEntryId;
 
 	/** The TV topic, NEVER `broadcast`: phones are not subscribed to it. */
 	const publishToTv = (e: ServerEvent) => server?.publish(roomTvTopic(app.activeRoomId), JSON.stringify(e));
@@ -258,6 +284,7 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 			tvView = viewOf(undefined, syncNow());
 			setPublish(broadcast, publishToTv);
 			setInterval(refreshMembership, MEMBERSHIP_SWEEP_MS).unref?.();
+			setInterval(phaseTick, PHASE_TICK_MS).unref?.();
 		},
 
 		open(ws: Ws): void {
