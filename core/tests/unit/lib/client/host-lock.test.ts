@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { ROOM_CONTROLS, type RoomOp } from '$lib/contract';
 import type { PersonView } from '$lib/party/types';
 import { controlOfOp, lockViewOf } from '$lib/client/host/lock';
+import { en } from '$lib/copy/en';
 
 const NOW = Date.parse('2026-12-04T22:40:00Z');
 const alex = { id: 'p-alex', firstName: 'Alex' } as PersonView;
@@ -23,6 +24,14 @@ describe('lockViewOf', () => {
 		const past = { since: '2026-12-04T22:30:00Z', opensAt: new Date(NOW - 1).toISOString() };
 		expect(lockViewOf({ by: { singerId: 's-alex' }, away: past }, people, NOW)?.away).toEqual({ opensInMin: 1 });
 	});
+});
+
+test('the page plate names what is locked as it reads mid-sentence, keeping "TV" (C-02: "Alex locked turns.")', () => {
+	const l = en.host.locked;
+	expect(l.plateBody('Alex', 'turns')).toBe('Alex locked turns. You can look, not change. Ask Alex.');
+	expect(l.plateBody('Alex', en.room.hostCard.what('settings'))).toBe(
+		'Alex locked turns, TV look and sound. You can look, not change. Ask Alex.'
+	);
 });
 
 describe('controlOfOp', () => {

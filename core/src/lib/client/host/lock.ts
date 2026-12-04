@@ -27,6 +27,8 @@ export function controlOfOp(op: RoomOp): RoomControl | null {
 		case 'play.restart':
 		case 'play.seek':
 			return 'playback';
+		// `line.remove` of someone else's *playing* entry is gated on `skip` on the server (hub.ts `ends`); no phone UI
+		// sends that, so it reads as the line here.
 		case 'line.move':
 		case 'line.remove':
 		case 'line.play-next':
