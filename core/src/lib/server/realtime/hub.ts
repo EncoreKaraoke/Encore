@@ -447,6 +447,14 @@ function duetNotice(op: QueueOp, target: QueueEntry, deps: HubDeps): void {
 		});
 	if (op.op === 'duet.leave' && target.singerId !== deps.actorSingerId)
 		deps.notice?.({ key: 'notice.duetSolo', by: { singerId: target.singerId }, turnId: target.id, at });
+	// "Sing it solo" over a partner who said yes: the dropped partner is told, or their phone just loses the turn.
+	else if (op.op === 'duet.leave' && target.duet?.state === 'joined' && target.partnerId)
+		deps.noticeTo?.(target.partnerId, {
+			key: 'notice.duetSolo',
+			by: { singerId: target.singerId },
+			turnId: target.id,
+			at
+		});
 }
 
 /** Media records referenced by the given entries (so observers can render titles for others' adds). */

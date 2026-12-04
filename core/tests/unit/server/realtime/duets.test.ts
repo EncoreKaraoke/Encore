@@ -187,6 +187,18 @@ test('duet.leave as “I drop out”: the joined partner; the turn goes solo and
 	]);
 });
 
+test('“Sing it solo” over a joined partner: the turn goes solo and the dropped partner alone is told', () => {
+	const { state, theo, as, notices, told } = room();
+	run({ op: 'duet.open', turnId: 'theo2' }, theo);
+	run({ op: 'duet.accept', turnId: 'theo2' }, as('ana'));
+	expect(run({ op: 'duet.leave', turnId: 'theo2' }, theo)).toEqual(OK);
+	expect(byId(state, 'theo2')).toMatchObject({ duet: null, partnerId: null });
+	expect(told).toEqual([
+		{ to: 'ana', notice: expect.objectContaining({ key: 'notice.duetSolo', by: { singerId: 'theo' } }) }
+	]);
+	expect(notices).toEqual([]);
+});
+
 test('two accepts on an open duet: the first wins, the second gets stale; the singer’s own is not_yours', () => {
 	const { state, theo, as } = room();
 	run({ op: 'duet.open', turnId: 'theo2' }, theo);
@@ -285,7 +297,40 @@ test('an invite nobody answers in 2 minutes expires on its timer (fake clock), a
 	expect(run({ op: 'duet.accept', turnId: 'theo2' }, as('ana'))).toEqual(STALE);
 });
 
-test('a turn that starts with its invite unanswered (an idle room) plays solo, and the inviter is told', () => {
+test('an invite made on a turn that lands On deck stays live, and its start drops the ask with no notice (#2395)', () => {
+	const { state, clock, as, theo, told } = room();
+	// One song in the room: Maya sings, nobody waits.
+	state.hydrate([entry('maya', 'maya')], null);
+	handlePlayerCommand({ cmd: 'play' }, as('maya'));
+	expect(run({ op: 'line.add', turnId: 'next', songId: 'm1', partner: { kind: 'invite', to: 'ana' } }, theo)).toEqual(
+		OK
+	);
+	// It is On deck at once, and the invite is still Ana's to answer: nobody was told she declined.
+	expect(byId(state, 'next').duet).toMatchObject({ state: 'invited', to: 'ana' });
+	clock.t = T0 + DUET_INVITE_MS - 1;
+	emitNowPlaying(theo);
+	expect(byId(state, 'next').duet?.state).toBe('invited');
+	expect(told).toEqual([]);
+	// Maya ends before Ana answers: Theo sings solo, and still nobody is told "said not this time".
+	handleTelemetry({ entryId: 'maya', positionSec: 100, ended: true }, theo);
+	expect(byId(state, 'next')).toMatchObject({ status: 'playing', duet: null, partnerId: null });
+	expect(told).toEqual([]);
+});
+
+test('an invite On deck from the start still ends at its 2 minutes, with the one sentence', () => {
+	const { state, clock, as, theo, told, timers } = room();
+	state.hydrate([entry('maya', 'maya')], null);
+	handlePlayerCommand({ cmd: 'play' }, as('maya'));
+	run({ op: 'line.add', turnId: 'next', songId: 'm1', partner: { kind: 'invite', to: 'ana' } }, theo);
+	clock.t = T0 + DUET_INVITE_MS + 1;
+	timers.at(-1)!.run();
+	expect(byId(state, 'next').duet).toBeNull();
+	expect(told).toEqual([
+		{ to: 'theo', notice: expect.objectContaining({ key: 'notice.duetDeclined', by: { singerId: 'ana' } }) }
+	]);
+});
+
+test('a turn that starts at once (an idle room) drops its unanswered invite silently', () => {
 	const { state, theo, told } = room();
 	state.hydrate([], null);
 	expect(run({ op: 'line.add', turnId: 'solo', songId: 'm1', partner: { kind: 'invite', to: 'ana' } }, theo)).toEqual(
@@ -294,9 +339,15 @@ test('a turn that starts with its invite unanswered (an idle room) plays solo, a
 	// The idle room starts the ready song at once (what the server runs after an add).
 	reconcileOnReady(theo);
 	expect(byId(state, 'solo')).toMatchObject({ status: 'playing', duet: null, partnerId: null });
-	expect(told).toEqual([
-		{ to: 'theo', notice: expect.objectContaining({ key: 'notice.duetDeclined', by: { singerId: 'ana' } }) }
-	]);
+	expect(told).toEqual([]);
+});
+
+test('expireDuets: On deck ends only an invite that waited off it first', () => {
+	const inv = entry('i', 'ana', { duet: { state: 'invited', to: 'bo', expiresAt: new Date(T0 + 1).toISOString() } });
+	expect(expireDuets([inv], T0, 'i')).toEqual([]);
+	expect(expireDuets([inv], T0, 'i', new Set([`i|${inv.duet!.expiresAt}`]))).toEqual([{ op: 'duet.expire', id: 'i' }]);
+	// A later invite on the same turn (a new expiry) is a new one: the old sighting does not count for it.
+	expect(expireDuets([inv], T0, 'i', new Set(['i|earlier']))).toEqual([]);
 });
 
 test('expireDuets: only an invite expires; an open call stays open until the turn starts, then it is solo', () => {

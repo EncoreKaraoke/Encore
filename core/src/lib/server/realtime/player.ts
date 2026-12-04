@@ -15,7 +15,7 @@ import { nextPlayable, upNextAfter, isEntryReady } from '../rotation';
 import { entryResolves } from '../state/store';
 import { mediaFor, orderingOf, roomRefusal, type HubDeps } from './hub';
 import type { TurnEnd } from '../nights/repository';
-import { endInviteOnStart, sweepDuets } from './duet-expiry';
+import { sweepDuets } from './duet-expiry';
 
 /**
  * Fields a NEW song clears. PlaybackState is a long-lived singleton and setPlayback takes a Partial, so
@@ -100,7 +100,6 @@ function confirmStart(deps: HubDeps, id: string): void {
  *  stamp as an input, so stamping after the reseq leaves the starting singer at their own front.
  *  Callers still publish — each of the three sites publishes a different combination. */
 function beginSinging(deps: HubDeps, entry: QueueEntry): void {
-	endInviteOnStart(deps, deps.state.entries.find((e) => e.id === entry.id) ?? entry);
 	deps.state.applyQueueOp({ op: 'status', id: entry.id, status: 'playing' });
 	deps.onSang?.(entry.singerId);
 	deps.state.reorder();
