@@ -1,0 +1,196 @@
+// SHARED §5 (TV-10, TVS-14, TVS-15, TVS-15a): the measured fit. A row shows every item it can and hides whole items
+// from the oldest end, writing "+ n more"; text is never shrunk. Each pass reads first and writes after, so it forces
+// no layout between them, and it runs once per change through `frame.ts`'s one rAF chain, never per frame.
+// It hides with the `hidden` attribute, so a fitted row's CSS needs `> :global([hidden]) { display: none }`: an item's
+// own `display` beats the browser's rule for `[hidden]`.
+import { t } from '$lib/copy/en-tv';
+import { onFrame } from './frame';
+
+let passes = 0;
+/** How many fit passes have run (the "never per frame" counter, TVS-41). */
+export const fitPasses = (): number => passes;
+
+/** An item's width or height as last measured while it was shown, and in which measuring generation: a hidden item
+ *  keeps its size here until the font scale or the faces change it. */
+const sizes = new WeakMap<Element, { w: number; h: number; gen: number }>();
+let gen = 0;
+function sizeOf(el: HTMLElement): { w: number; h: number } {
+	if (!el.hidden) {
+		const r = el.getBoundingClientRect();
+		const s = { w: r.width, h: r.height, gen };
+		sizes.set(el, s);
+		return s;
+	}
+	return sizes.get(el) ?? { w: 0, h: 0 };
+}
+/** Before a pass reads: a hidden item measured in an older generation (or never) is shown again so it is measured
+ *  now. One layout, only after a remeasure; otherwise nothing is written here. */
+function unhideStale(els: HTMLElement[]): void {
+	for (const el of els) if (el.hidden && sizes.get(el)?.gen !== gen) el.hidden = false;
+}
+const gapOf = (el: HTMLElement, axis: 'column' | 'row') =>
+	parseFloat(getComputedStyle(el)[axis === 'column' ? 'columnGap' : 'rowGap']) || 0;
+
+export interface FitRowOptions {
+	/** Newest first: the oldest are hidden first. */
+	items: HTMLElement[];
+	more: HTMLElement;
+	/** How many there are in all, shown or not (the server may send fewer than it counts). */
+	total: number;
+	/** Never hidden, and last in the row (the host chip). */
+	keep?: HTMLElement;
+	/** The "+ n more" words. */
+	label?: (n: number) => string;
+}
+
+/** TVS-14: shows as many `items` as fit `row`'s width (at least 1), hides the rest whole, and returns how many show. */
+export function fitRow(row: HTMLElement, o: FitRowOptions): number {
+	passes++;
+	const label = o.label ?? t.tv.t02.more;
+	unhideStale(o.items);
+	// Reads.
+	const avail = row.clientWidth;
+	const gap = gapOf(row, 'column');
+	const ws = o.items.map((el) => sizeOf(el).w);
+	const keepW = o.keep ? sizeOf(o.keep).w + gap : 0;
+	const moreW = (n: number) => textWidth(label(n), fontOf(o.more)) + gap;
+	// Fit: the most items, at least one, whose widths, gaps and the "+ n more" (when any are hidden) fit.
+	const fits = (k: number) => {
+		const used = ws.slice(0, k).reduce((a, w) => a + w, 0) + Math.max(0, k - 1) * gap + keepW;
+		return used + (o.total > k ? moreW(o.total - k) : 0) <= avail + 0.5;
+	};
+	let shown = o.items.length;
+	while (shown > 1 && !fits(shown)) shown--;
+	// Writes.
+	o.items.forEach((el, i) => (el.hidden = i >= shown));
+	const rest = o.total - shown;
+	o.more.textContent = rest > 0 ? label(rest) : '';
+	o.more.hidden = rest <= 0;
+	return shown;
+}
+
+export interface FitColOptions {
+	items: HTMLElement[];
+	more?: HTMLElement;
+	total?: number;
+	/** Hide these in this order instead of the items from the end. */
+	dropOrder?: HTMLElement[];
+	label?: (n: number) => string;
+}
+
+/** TVS-14: the same by height. With `dropOrder` it hides those in order until the column fits. */
+export function fitCol(col: HTMLElement, o: FitColOptions): number {
+	passes++;
+	const label = o.label ?? t.tv.t02.more;
+	const avail = col.clientHeight;
+	const gap = gapOf(col, 'row');
+	const all = [...new Set([...o.items, ...(o.dropOrder ?? [])])];
+	unhideStale(all);
+	const hs = new Map(all.map((el) => [el, sizeOf(el).h]));
+	const moreH = o.more ? sizeOf(o.more).h || textHeight(fontOf(o.more)) : 0;
+	const total = o.total ?? o.items.length;
+	const visible = new Set(all);
+	const count = () => o.items.filter((el) => visible.has(el)).length;
+	const used = () =>
+		[...visible].reduce((a, el) => a + hs.get(el)!, 0) +
+		Math.max(0, visible.size - 1) * gap +
+		(o.more && total > count() ? moreH + gap : 0);
+	// Drop in order until it fits, never the last item.
+	for (const el of o.dropOrder ?? [...o.items].reverse()) {
+		if (used() <= avail + 0.5) break;
+		if (o.items.includes(el) && count() <= 1) break;
+		visible.delete(el);
+	}
+	for (const el of all) el.hidden = !visible.has(el);
+	if (o.more) {
+		const rest = total - count();
+		o.more.textContent = rest > 0 ? label(rest) : '';
+		o.more.hidden = rest <= 0;
+	}
+	return count();
+}
+
+// -- TVS-15a: text measured once and cached ---------------------------------------------------------------------
+
+const MAX_CACHED = 500;
+const widths = new Map<string, number>();
+let ctx: Pick<CanvasRenderingContext2D, 'font' | 'measureText'> | null = null;
+
+/** For tests: a measuring context other than the page's offscreen canvas. */
+export function setMeasureContext(c: Pick<CanvasRenderingContext2D, 'font' | 'measureText'> | null): void {
+	ctx = c;
+	widths.clear();
+}
+
+/** The width of `text` in a CSS `font`, measured once on an offscreen canvas and kept (≤ 500 entries, oldest out). */
+export function textWidth(text: string, font: string): number {
+	// A CSS font string never holds a "|".
+	const key = `${font}|${text}`;
+	const hit = widths.get(key);
+	if (hit !== undefined) return hit;
+	ctx ??= document.createElement('canvas').getContext('2d');
+	if (!ctx) return 0;
+	ctx.font = font;
+	const w = ctx.measureText(text).width;
+	if (widths.size >= MAX_CACHED) widths.delete(widths.keys().next().value!);
+	widths.set(key, w);
+	return w;
+}
+/** For tests and the fit: how many widths are kept. */
+export const measuredCount = (): number => widths.size;
+
+/** The two things that can change a measured width: the faces loading, and the font scale. Element sizes go stale
+ *  too, so the next pass measures every item again. */
+export function clearMeasured(): void {
+	widths.clear();
+	gen++;
+}
+
+const fontOf = (el: HTMLElement) => {
+	const s = getComputedStyle(el);
+	return `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+};
+const textHeight = (font: string) => parseFloat(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? '0') * 1.2;
+
+// -- TVS-15: once per change ------------------------------------------------------------------------------------
+
+/**
+ * Runs `pass` on the next frame, once, now and on every change that can alter what fits `row`: its parent's size, the
+ * visual viewport (a font-scale change), and the faces loading. Membership and name changes call the returned
+ * `refit`. Returns the cleanup.
+ */
+export function watchFit(row: HTMLElement, pass: () => void): { refit: () => void; stop: () => void } {
+	let off: (() => void) | null = null;
+	const refit = () => {
+		off ??= onFrame(
+			() => {
+				off = null;
+				pass();
+			},
+			{ once: true }
+		);
+	};
+	const remeasure = () => {
+		clearMeasured();
+		refit();
+	};
+	const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(remeasure);
+	if (row.parentElement) ro?.observe(row.parentElement);
+	globalThis.visualViewport?.addEventListener('resize', remeasure);
+	void document.fonts?.ready.then(remeasure);
+	refit();
+	return {
+		refit,
+		stop: () => {
+			off?.();
+			ro?.disconnect();
+			globalThis.visualViewport?.removeEventListener('resize', remeasure);
+		}
+	};
+}
+
+// -- 04 §3: Who's here tiers ------------------------------------------------------------------------------------
+
+/** 04 §3 at 960 × 540: 1–4 full chips, 5–8 the measured fit with "+ n more", 9 and up 8 bubbles and "n here". */
+export const hereTier = (count: number): 'full' | 'fit' | 'bubbles' =>
+	count <= 4 ? 'full' : count <= 8 ? 'fit' : 'bubbles';

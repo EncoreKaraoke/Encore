@@ -2968,6 +2968,25 @@ catalogue) and no `qrcode`. They are shown together in the gallery's `TV-parts` 
 - shortcut: the arriving and catching flickers are the `glow-flicker` extra's; NeonWord's halo and hum wait for the
   glow atlas (ENC-TVF-012), so they are data attributes and request no image yet.
 
+### The measured fit (ENC-TVF-005)
+
+`src/lib/tv/fit.ts` (TV-10, SHARED §5); the gallery's `TV-fit` section shows a Who's here row of 20.
+
+- **`fitRow` / `fitCol`** show every item that fits and hide whole items from the oldest end, at least one and never
+  the `keep` (the host chip, last), writing "+ n more" into `more`. Text is never shrunk. A pass reads every size
+  first and writes after, so it forces no layout between them. A hidden item keeps the size it was last shown at.
+- **Once per change (TVS-15):** `watchFit(row, pass)` runs `pass` on the next frame through `frame.ts` (`once`), and
+  again when the row's parent resizes, the visual viewport resizes (font scale) or the faces load; membership and
+  name changes call its `refit`. Nothing runs while nothing changes.
+- **Text measured once (TVS-15a):** `textWidth(text, font)` measures on one offscreen canvas and keeps up to 500
+  widths. `clearMeasured()` (faces, font scale) also marks element sizes stale, so the next pass shows and measures
+  the hidden items again: one layout then, never on an ordinary pass.
+- **Tiers (04 §3):** `hereTier(count)`: 1–4 full chips, 5–8 the fit, 9 and up the bubbles.
+- A fitted row's CSS needs `> :global([hidden]) { display: none }`, since an item's own `display` beats the browser's
+  `[hidden]` rule.
+- shortcut: `fitLys` (the lyric stack's fold) comes with the lyric engine (ENC-TVF-010); the screens wire their rows
+  as they land.
+
 ### The stage and its stacking order
 
 `src/routes/tv/+page.svelte` owns one monotonic z-scale, higher = closer to the viewer. Two unrelated
