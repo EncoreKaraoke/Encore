@@ -136,6 +136,8 @@ export const test = base.extend<{
 			`could not read the room code off ${core.baseURL}/tv. The attract panel renders it only while the ` +
 				`room is EMPTY, so something joined before this fixture did.\n\n${core.log()}`
 		).toMatch(/^[A-Z0-9]{6}$/);
+		// #2502: the old TV shows the code in D-19's shape, as the server mints it.
+		expect(code, 'the room code on /tv, 4 letters then 2 digits (D-19)').toMatch(/^[A-Z]{4}[0-9]{2}$/);
 
 		let hostCookie = '';
 		const joinAs: World['joinAs'] = async (page, name, { stop } = {}) => {

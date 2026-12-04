@@ -27,7 +27,8 @@ export async function joinOverHttp(baseURL: string, name: string, slot = 1): Pro
 /** The active room's join code, read from the QR address `/tv` serves (`…/?room=CODE`). */
 export async function activeRoomCode(baseURL: string): Promise<string> {
 	const html = await (await fetch(`${baseURL}/tv`)).text();
-	const code = html.match(/[?&]room=([A-Z0-9]{6})/)?.[1];
+	// D-19's shape (#2502): 4 letters then 2 digits.
+	const code = html.match(/[?&]room=([A-Z]{4}[0-9]{2})/)?.[1];
 	if (!code) throw new Error(`no room code in ${baseURL}/tv`);
 	return code;
 }
