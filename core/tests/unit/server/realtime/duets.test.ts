@@ -563,3 +563,25 @@ test('#2434: opting out clears the partner from rows already written, and Delete
 	log.forgetPerson('p-ana', ['ana']);
 	expect(log.recapTurns('r1', T0)[0]).toMatchObject({ partnerSingerId: null, partnerPersonId: null });
 });
+
+test('#2434: Keep me gives the held partner their person, still never on the row', () => {
+	const db = migratedDb();
+	const log = new NightLog(db);
+	// Ana, a guest with no person yet, opted out; Theo keeps his nights.
+	log.setRecording(['ana'], false, T0);
+	log.record({ ...keptTurn('e1', T0), partnerPersonId: null }, { keyChanges: 0, cheerers: new Map() });
+	expect(log.recapTurns('r1', T0)[0]).toMatchObject({ partnerSingerId: 'ana', partnerPersonId: null });
+	log.linkPerson('ana', 'p-ana', T0 + 120_000);
+	expect(log.recapTurns('r1', T0)[0]).toMatchObject({ partnerSingerId: 'ana', partnerPersonId: 'p-ana' });
+	expect(partnerCols(db)).toEqual([['e1', null, null]]);
+});
+
+test('#2434: Delete my history drops your held part in someone else’s duet', () => {
+	const db = migratedDb();
+	const log = new NightLog(db);
+	log.setRecording(['ana', 'p-ana'], false, T0);
+	log.record(keptTurn('e1', T0), { keyChanges: 0, cheerers: new Map() });
+	expect(log.recapTurns('r1', T0)[0]).toMatchObject({ partnerSingerId: 'ana' });
+	log.deleteFor({ singerId: 'ana', personId: 'p-ana' });
+	expect(log.recapTurns('r1', T0)[0]).toMatchObject({ singerId: 'theo', partnerSingerId: null, partnerPersonId: null });
+});

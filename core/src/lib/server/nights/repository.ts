@@ -486,9 +486,12 @@ export class NightLog {
 
 	/** Delete my history: every row the owner can read. Returns how many went. */
 	deleteFor(owner: HistoryOwner): number {
-		this.#unkept = this.#unkept.filter(
-			(t) => t.singerId !== owner.singerId && !(owner.personId && t.personId === owner.personId)
-		);
+		const mine = (singer: string | null, person: string | null) =>
+			singer === owner.singerId || (!!owner.personId && person === owner.personId);
+		this.#unkept = this.#unkept.filter((t) => !mine(t.singerId, t.personId));
+		// Your part in someone else's duet, held in memory for tonight's recap (#2434), goes with your history.
+		for (const [id, p] of this.#unkeptPartners)
+			if (mine(p.partnerSingerId, p.partnerPersonId)) this.#unkeptPartners.delete(id);
 		return this.#db.transaction((tx) => this.#drop(tx, this.#owns(owner)));
 	}
 
