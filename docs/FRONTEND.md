@@ -2479,9 +2479,17 @@ ENC-DISC-105). The pure parts are `discover.ts`.
   Offline, the Add waits on the phone and goes once on reconnect.
 - **Surprise me** sits in the heading row once the lists say enough songs qualify (D-36's 404 hides it), and opens
   G-11's sheet.
+- **Refetch:** a `room.patch` that moves the phase or the featured crate re-runs the load (`depends`, `DISCOVER_LISTS`),
+  so the lead crate swaps. The shelves stay on screen until the new lists arrive, so the page never blanks or jumps.
+  The load sends no `?phase=`: the server reads the room's phase, the one the page shows.
+- **The first-timer card** (no playlists, no last night) is the heart and "Keep songs you love", with no instruction
+  line: the owner's less-text default while the design answer is pending.
+- **320 and 130 % fold the same:** the name leaves the heading, the status line and the shelves' caption tags go,
+  your chip keeps its initial, and Surprise me is icon-only. 130 % sets the heading at `phone.label`, and at 320 with
+  130 % the last-call line drops " tonight".
 - shortcut: no song sheet (G-10), crate menu (H-10) or swap plates (G-21, G-25); See all and the
-  crate tiles link to G-07 and G-08's routes; playlist cards show the name and count until G-12's card; the lead
-  crate shelf comes when the server sends it; no `?phase=` yet; the wide layout is phase 5.
+  crate tiles link to G-07 and G-08's routes; playlist cards show the name and count until G-12's card; the wide
+  layout is phase 5.
 - **Add is shared.** `src/lib/client/songs/add.svelte.ts` (`AddSong`) holds the tick, the toast and the duplicate
   line, so Discover and Search add a song the same way.
 

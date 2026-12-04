@@ -78,7 +78,7 @@ test.describe('previewed', () => {
 		await expect(page.locator('[data-region="discover-head"] .live')).toHaveText(/^\d+ here · (Zed|Yan) is singing$/);
 		await expect(page.locator(SHELF).getByRole('heading', { name: 'Ready tonight' })).toBeVisible();
 		// AT-09: no playlists and no last night: the hint, no rails.
-		await expect(page.locator('[data-region="discover-hint"]')).toContainText('Keep songs you love for next time');
+		await expect(page.locator('[data-region="discover-hint"]')).toHaveText('Keep songs you love');
 		await expect(page.getByRole('heading', { name: 'Your playlists' })).toHaveCount(0);
 
 		// AT-12: one tap, one line.add; the tick; after the ack the toast with Undo, which removes that turn.
@@ -183,6 +183,68 @@ test.describe('previewed', () => {
 			await page.waitForTimeout(300);
 			// The viewport, not the full page: a full-page shot draws the fixed dock where the 640 px viewport ended.
 			await page.screenshot({ path: `${dir}/discover-crate-320.png` });
+		}
+		await worker.stop();
+	});
+
+	test('G-05 §11 (D-09): featuring a crate while Discover is open refetches the lists in place', async ({ world }) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await discover(world, 'Sam');
+		const id = await makeCrate(world, page, 'Bangers');
+		// Notes any moment from here on with no shelf at all: the refetch must not blank the page.
+		await page.evaluate(() => {
+			const w = window as unknown as { blank: boolean };
+			w.blank = false;
+			new MutationObserver(() => {
+				if (!document.querySelector('[data-region="discover"] [data-shelf]')) w.blank = true;
+			}).observe(document.body, { subtree: true, childList: true });
+		});
+		const featured = await page.request.put('/api/room/featured-crate', { data: { crateId: id } });
+		expect(featured.ok(), `PUT /api/room/featured-crate -> ${featured.status()}`).toBe(true);
+		// No reload: the room.patch { featuredCrateId } refetches, and the lead shelf takes its place.
+		await expect(page.locator('[data-shelf="featured-crate"]').getByRole('heading', { name: 'Bangers' })).toBeVisible({
+			timeout: 10_000
+		});
+		expect(await page.evaluate(() => (window as unknown as { blank: boolean }).blank)).toBe(false);
+		await worker.stop();
+	});
+
+	test('G-05 §3: at 320, and at 130 % text, the heading, status, chip and Surprise me fold', async ({ world }) => {
+		test.setTimeout(180_000);
+		const { worker, page } = await discover(world, 'Sam');
+		const head = page.locator('[data-region="discover-head"]');
+		const chipName = page.locator('[data-region="discover-pin"] .you .name');
+		const folded = async () => {
+			await expect(head.locator('.nm')).toBeHidden();
+			await expect(head.locator('.status')).toBeHidden();
+			await expect(chipName).toBeHidden();
+			await expect(page.getByRole('link', { name: /^You: Sam\./ })).toBeVisible();
+			await expect(page.getByRole('button', { name: 'No idea? Surprise me' })).toBeVisible();
+			await expect(head.locator('.surp-word')).toBeHidden();
+		};
+		await expect(chipName).toBeVisible();
+		await page.setViewportSize({ width: 320, height: 640 });
+		await folded();
+		await page.setViewportSize({ width: 390, height: 844 });
+		await expect(chipName).toBeVisible();
+		await page.evaluate(() => document.documentElement.setAttribute('data-text', '130'));
+		await folded();
+		// 130 % sets the heading at phone.label.
+		const size = await head.locator('h2').evaluate((h) => {
+			const probe = document.createElement('span');
+			probe.style.fontSize = 'var(--enc-font-size-phone-label)';
+			h.parentElement!.append(probe);
+			const want = getComputedStyle(probe).fontSize;
+			probe.remove();
+			return { got: getComputedStyle(h).fontSize, want };
+		});
+		expect(size.got).toBe(size.want);
+		const dir = process.env.DISCOVER_SHOTS;
+		if (dir) {
+			await page.screenshot({ path: `${dir}/discover-390-t130.png` });
+			await page.setViewportSize({ width: 320, height: 640 });
+			await page.waitForTimeout(300);
+			await page.screenshot({ path: `${dir}/discover-320-t130.png` });
 		}
 		await worker.stop();
 	});

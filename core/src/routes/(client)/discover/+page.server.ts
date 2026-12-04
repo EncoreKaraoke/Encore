@@ -4,10 +4,11 @@
 // phone root and moves it to `/` (DL-BLD-58).
 import type { PageServerLoad } from './$types';
 import type { ApiError, ApiOk, CrateSummary, PlaylistSummary, Shelf } from '$lib/contract';
-import type { DiscoverLists } from '$lib/client/discover/discover';
+import { DISCOVER_LISTS, type DiscoverLists } from '$lib/client/discover/discover';
 import { heldUnlessFixture } from '$lib/server/fixture-fault';
 
-export const load: PageServerLoad = async ({ fetch, locals, parent }) => {
+export const load: PageServerLoad = async ({ fetch, locals, parent, depends }) => {
+	depends(DISCOVER_LISTS);
 	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31): a page load runs beside its layout's, so
 	// without this a guarded page streamed a 200 and its API fetches ran anyway (#2475 review).
 	await parent();
@@ -20,7 +21,7 @@ export const load: PageServerLoad = async ({ fetch, locals, parent }) => {
 			return null;
 		}
 	};
-	// shortcut: no `?phase=` yet, so the lead crate is the server's default until a phase change refetches it (D-09).
+	// No `?phase=`: the server reads the room's phase, the one the page shows, and Discover refetches when it moves.
 	const lists = heldUnlessFixture(locals, async (): Promise<DiscoverLists> => {
 		const [shelves, crates, playlists, surprise] = await Promise.all([
 			get<Shelf[]>('/api/room/shelves'),
