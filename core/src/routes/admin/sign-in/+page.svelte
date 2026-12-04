@@ -1,18 +1,28 @@
-<!-- A-04, the admin door. shortcut: the minimum page the gate and the sign-in sequence need (ENC-ADMA-001, 00-shell
-  §3.2): the link's "Signing you in…", the expired banner and a plain key form. A-04's own PR (#2076) replaces it. -->
+<!-- A-04 Admin sign-in: the only door into Admin. The key form (with the expired banner), "Signing you in…" while the
+  log link's key is tried, and the guest panel (`?guest`) for someone who wandered in. Under the admin top bar only
+  (AdminShell `door`). Nothing about the box shows here but the admin's name on the guest panel. -->
 <script lang="ts">
-	import { getContext, onMount } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { getContext, onMount, tick } from 'svelte';
+	import { goto, replaceState } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { useEncUi } from '$lib/design/ui';
 	import { t } from '$lib/copy/en-admin';
+	import { t as shared } from '$lib/copy';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
+	import { Spinner } from '$lib/components/ui/spinner';
+	import { toast } from '$lib/components/enc/toast/toast';
+	import AlertIcon from '$lib/components/enc/icons/Alert.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
 	import Clock from '$lib/components/enc/icons/Clock.svelte';
+	import Key from '$lib/components/enc/icons/Key.svelte';
 	import { LINK_KEY, type TakeLinkKey } from '$lib/admin/link-key';
 	import { safeAdminNext } from '$lib/admin/next';
 	import { signInWithKey } from '$lib/admin/sign-in';
+
+	let { data } = $props();
 
 	useEncUi();
 	const takeLinkKey = getContext<TakeLinkKey | undefined>(LINK_KEY);
@@ -20,23 +30,56 @@
 	const s = t.admin.signIn;
 	const next = $derived(safeAdminNext(page.url.searchParams.get('next')));
 	const expired = $derived(page.url.searchParams.has('expired'));
+	// §6.4: shown first whenever `?guest` is there, signed in or not; "I have the admin key" leaves it for the form.
+	let guest = $state(page.url.searchParams.has('guest'));
 	let key = $state('');
+	let shown = $state(false);
 	let busy = $state(false);
 	let fromLink = $state(false);
-	let error = $state<string | null>(null);
+	let error = $state<'wrong' | 'locked' | 'unreachable' | null>(null);
+	let field = $state<HTMLInputElement | null>(null);
+
+	const message = $derived(
+		error === 'wrong' ? s.wrongKey : error === 'locked' ? shared.errors.rate_limited : error ? s.unreachable : null
+	);
 
 	async function signIn(presented: string): Promise<void> {
 		busy = true;
 		error = null;
 		const result = await signInWithKey(presented);
-		// The key leaves memory either way (ADM-SH-14).
-		key = '';
 		busy = false;
 		fromLink = false;
-		// AR-30: sign-in is a moment, so A-06 (or `next`) replaces it in history. `next` is a runtime path, safeAdminNext'd.
+		if (typeof result === 'object') {
+			// The key leaves memory once it has done its job (ADM-SH-14).
+			key = '';
+			const until = new Date(result.until).toLocaleDateString(undefined, { dateStyle: 'medium' });
+			toast.info(s.toastSignedIn(until));
+			// AR-30: sign-in is a moment, so A-06 (or `next`) replaces it in history. `next` is safeAdminNext'd.
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			return void goto(next, { replaceState: true, invalidateAll: true });
+		}
+		error = result;
+		// §5: focus goes back to the field with its text selected, so a paste replaces it.
+		await tick();
+		field?.focus();
+		field?.select();
+	}
+
+	function submit(e: SubmitEvent): void {
+		e.preventDefault();
+		if (busy) return;
+		// §6.1: empty asks nothing; it only puts the cursor in the field.
+		if (!key.trim()) return void field?.focus();
+		void signIn(key);
+	}
+
+	function haveKey(): void {
+		guest = false;
+		const url = new URL(page.url);
+		url.searchParams.delete('guest');
+		// This page's own URL with only `?guest` gone, so there is no route to resolve.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		if (result === 'ok') return goto(next, { replaceState: true, invalidateAll: true });
-		error = result === 'wrong' ? s.wrongKey : s.unreachable;
+		replaceState(url, page.state);
 	}
 
 	onMount(() => {
@@ -49,14 +92,28 @@
 
 <svelte:head><title>{s.docTitle}</title></svelte:head>
 
-<main data-ui="enc" class="door">
-	{#if fromLink}
-		<section aria-busy="true">
-			<h1>{s.linkTitle}</h1>
-			<p>{s.linkLine}</p>
-		</section>
+<section class="card" data-ui="enc" data-region="admin-sign-in" aria-labelledby="door-title" aria-busy={fromLink}>
+	{#if guest}
+		<h1 id="door-title">{s.guest.title}</h1>
+		<p>{s.guest.p1}</p>
+		<p>{s.guest.p2}</p>
+		<p class="note">{s.guest.note(data.adminName ?? s.guest.someone)}</p>
+		<div class="btns">
+			<Button variant="primary" href={resolve('/')}><Back aria-hidden="true" />{s.guest.back}</Button>
+			{#if data.admin.signedIn}
+				<Button variant="quiet" href={resolve('/admin')}>{s.guest.openSignedIn}</Button>
+			{:else}
+				<Button variant="quiet" onclick={haveKey}>{s.guest.haveKey}</Button>
+			{/if}
+		</div>
+	{:else if fromLink}
+		<h1 id="door-title">{s.linkTitle}</h1>
+		<p class="inrow"><Spinner aria-hidden="true" role="presentation" />{s.linkLine}</p>
 	{:else}
-		<h1>{s.title}</h1>
+		<header>
+			<h1 id="door-title">{s.title}</h1>
+			<p class="intro">{s.sub}</p>
+		</header>
 		{#if expired}
 			<Alert variant="warn" role="status">
 				<Clock aria-hidden="true" />
@@ -64,48 +121,118 @@
 				<AlertDescription>{s.expiredLine}</AlertDescription>
 			</Alert>
 		{/if}
-		<form
-			onsubmit={(e) => {
-				e.preventDefault();
-				if (key.trim()) void signIn(key);
-			}}
-		>
+		<!-- `post`: a submit before the page hydrates sends the key in a body the server refuses, never in a URL. -->
+		<form method="post" novalidate onsubmit={submit}>
 			<label for="admin-key">{s.keyLabel}</label>
-			<Input
-				id="admin-key"
-				type="password"
-				autocomplete="off"
-				spellcheck="false"
-				readonly={busy}
-				aria-invalid={error === s.wrongKey}
-				aria-describedby={error ? 'kerr' : undefined}
-				bind:value={key}
-			/>
-			{#if error}<p id="kerr" role="alert">{error}</p>{/if}
-			<Button type="submit" variant="primary" block loading={busy} loadingLabel={s.submitting}>{s.submit}</Button>
+			<div class="inrow">
+				<Input
+					id="admin-key"
+					class="key"
+					type={shown ? 'text' : 'password'}
+					autocomplete="off"
+					spellcheck="false"
+					placeholder={s.keyPlaceholder}
+					readonly={busy}
+					aria-invalid={error === 'wrong' || undefined}
+					aria-describedby={message ? 'kerr' : undefined}
+					bind:ref={field}
+					bind:value={key}
+				/>
+				<Button type="button" variant="quiet" size="tap" aria-pressed={shown} onclick={() => (shown = !shown)}
+					>{shown ? s.hide : s.show}</Button
+				>
+			</div>
+			{#if message}<p class="ferr" id="kerr" role="alert">
+					<AlertIcon aria-hidden="true" /><span>{message}</span>
+				</p>{/if}
+			<Button type="submit" variant="primary" block loading={busy} loadingLabel={s.submitting}
+				><Key aria-hidden="true" />{s.submit}</Button
+			>
 		</form>
+		<p><a class="help" href={resolve('/admin/key')}>{s.help}</a></p>
+		<p class="note">{s.note}</p>
 	{/if}
-</main>
+</section>
 
 <style>
-	/* A-04 §3: one centred column, the page padding space.2xl / space.base. */
-	.door {
+	/* A-04 §3: one card, ≈ 488 px at most, centred by the door under the top bar. */
+	.card {
 		box-sizing: border-box;
-		width: min(100%, calc(var(--enc-size-phone) * 1.25));
-		margin: 0 auto;
-		padding: var(--enc-space-2xl) var(--enc-space-base);
 		display: grid;
 		gap: var(--enc-space-lg);
+		width: min(100%, calc(var(--enc-size-phone) * 1.25));
+		min-width: 0;
+		padding: var(--enc-space-xl);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-base);
+	}
+	header,
+	form {
+		display: grid;
+		gap: var(--enc-space-sm);
 	}
 	h1 {
 		margin: 0;
+		font-family: var(--enc-font-family-sign);
 		font-size: var(--enc-font-size-phone-heading);
 	}
 	p {
 		margin: 0;
 	}
-	form {
-		display: grid;
-		gap: var(--enc-space-sm);
+	.intro,
+	.note {
+		color: var(--enc-color-text-secondary);
+	}
+	@media (width < 60em) {
+		.card {
+			width: 100%;
+			padding: var(--enc-space-base);
+		}
+	}
+	.note {
+		font-size: var(--enc-font-size-phone-small);
+	}
+	label {
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	/* The field and Show share a row; below 18em Show drops under the field. */
+	.inrow {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-xs);
+	}
+	.inrow :global(.key) {
+		flex: 1 1 calc(18em - var(--enc-size-tap) - var(--enc-space-xs));
+		min-width: 0;
+	}
+	.inrow :global(svg) {
+		flex: none;
+	}
+	.ferr {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--enc-space-2xs);
+		color: var(--enc-color-status-error-text);
+		font-size: var(--enc-font-size-phone-small);
+		font-weight: var(--enc-font-weight-semibold);
+	}
+	.ferr :global(svg) {
+		flex: none;
+		width: var(--enc-size-icon-sm);
+		height: var(--enc-size-icon-sm);
+	}
+	.help {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--enc-size-tap-min);
+		color: var(--enc-color-text-primary);
+	}
+	.btns {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-xs);
 	}
 </style>

@@ -1,7 +1,7 @@
 <!-- 00-shell §2: the admin's two shells on one URL set, switched by CSS at 60em, so crossing it keeps the route, the
   scroll and an open sheet (ADM-SH-03). ≥ 60em: top bar, left nav, detail pane. < 60em: top bar, page, and the dock
-  (status pill over four tabs) that publishes --dock-h and hides while a field has focus (ADM-SH-08). Signed in only;
-  A-04 and a signed-out A-05 render without it. -->
+  (status pill over four tabs) that publishes --dock-h and hides while a field has focus (ADM-SH-08). The doors (A-04,
+  A-05) are `door`: the top bar only. It hosts the admin's toasts (ADM-SH-23). -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { afterNavigate, pushState } from '$app/navigation';
@@ -17,8 +17,10 @@
 	import AdminTabBar from './AdminTabBar.svelte';
 	import StatusPill from './StatusPill.svelte';
 	import BoxDrawer from './BoxDrawer.svelte';
+	import EncToaster from '$lib/components/enc/toast/EncToaster.svelte';
 
-	let { children }: { children: Snippet } = $props();
+	/** `door`: A-04 and A-05, the top bar (no "Signed in until") over the page; no nav, no dock (ADM-SH-08). */
+	let { door = false, children }: { door?: boolean; children: Snippet } = $props();
 	const s = t.admin.shell;
 
 	const input = $derived(inputOf(adminStore));
@@ -90,23 +92,28 @@
 				>{s.admin}</span
 			>
 		</a>
-		{#if until}<span class="who lap"><Lock aria-hidden="true" />{s.signedInUntil(until)}</span>{/if}
+		{#if until && !door}<span class="who lap"><Lock aria-hidden="true" />{s.signedInUntil(until)}</span>{/if}
 		<a class="party" href={resolve('/')} aria-label={s.backToParty}>
 			<Back aria-hidden="true" /><span class="lap">{s.backToParty}</span><span class="phx">{s.party}</span>
 		</a>
 	</header>
 
-	<div class="layout">
-		<div class="side"><AdminNav current={rowOf(page.url.pathname)} badges={badgesOf(input, p)} /></div>
-		<main class="main" data-region="admin-main">{@render children()}</main>
-	</div>
+	{#if door}
+		<main class="door" data-region="admin-main">{@render children()}</main>
+	{:else}
+		<div class="layout">
+			<div class="side"><AdminNav current={rowOf(page.url.pathname)} badges={badgesOf(input, p)} /></div>
+			<main class="main" data-region="admin-main">{@render children()}</main>
+		</div>
 
-	<div class="dock" class:kb={typing} bind:this={dock} data-region="admin-dock" data-keyboard={typing || undefined}>
-		<StatusPill pulse={p} compact={tab === 'status'} onopen={openDrawer} />
-		<AdminTabBar current={tab} dots={dotsOf(input, p)} />
-	</div>
+		<div class="dock" class:kb={typing} bind:this={dock} data-region="admin-dock" data-keyboard={typing || undefined}>
+			<StatusPill pulse={p} compact={tab === 'status'} onopen={openDrawer} />
+			<AdminTabBar current={tab} dots={dotsOf(input, p)} />
+		</div>
 
-	<BoxDrawer open={drawerOpen} pulse={p} onclose={closeDrawer} />
+		<BoxDrawer open={drawerOpen} pulse={p} onclose={closeDrawer} />
+	{/if}
+	<EncToaster />
 </div>
 
 <style>
@@ -167,6 +174,20 @@
 	}
 	.who + .party {
 		margin-left: 0;
+	}
+	/* A-04 §3: a door's card is centred both ways under the top bar. */
+	.door {
+		display: grid;
+		place-items: center;
+		min-height: calc(100dvh - var(--enc-size-row));
+		padding: var(--enc-space-2xl) var(--enc-space-base);
+	}
+	/* A-04 §3: on a phone the card fills the width minus space.base each side, from the top, so Sign in stays in view. */
+	@media (width < 60em) {
+		.door {
+			place-items: start stretch;
+			padding: var(--enc-space-base);
+		}
 	}
 	.layout {
 		display: grid;

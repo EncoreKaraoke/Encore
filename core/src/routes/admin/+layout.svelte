@@ -9,6 +9,7 @@
 	import { closeAdmin, openAdmin } from '$lib/admin/channel';
 	import ConnectionBanner from '$lib/admin/parts/ConnectionBanner.svelte';
 	import AdminShell from '$lib/admin/shell/AdminShell.svelte';
+	import { isAdminDoor } from '$lib/admin/next';
 
 	let { data, children } = $props();
 
@@ -19,7 +20,9 @@
 
 	// ADM-SH-07/18: the admin channel, signed in only (a refused socket would read as "offline" on sign-in), and on a
 	// previewed box only until the switch PRs. A 4401 close goes back through sign-in (ADM-SH-13).
-	const live = $derived(data.admin.preview && data.admin.signedIn);
+	// A-04 §7 / A-05: the doors open no socket, signed in or not (the guest panel shows signed in).
+	const door = $derived(isAdminDoor(page.url.pathname));
+	const live = $derived(data.admin.preview && data.admin.signedIn && !door);
 	$effect(() => {
 		if (!live) return;
 		const here = () => `${page.url.pathname}${page.url.search}`;
@@ -33,10 +36,11 @@
 	});
 </script>
 
-{#if live}
-	<!-- 00-shell §2: the two shells around every signed-in admin page of a previewed box, full width. -->
-	<AdminShell>
-		<ConnectionBanner />
+{#if live || (data.admin.preview && door)}
+	<!-- 00-shell §2: the two shells around every signed-in admin page of a previewed box, full width; the doors get
+		 the top bar only. -->
+	<AdminShell door={door}>
+		{#if live}<ConnectionBanner />{/if}
 		{@render children()}
 	</AdminShell>
 {:else}

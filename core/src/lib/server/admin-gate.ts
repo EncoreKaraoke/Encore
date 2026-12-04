@@ -9,9 +9,10 @@ export function adminGate(signedIn: boolean, url: URL, preview = previewUi()): v
 	if (preview && !signedIn && !isAdminDoor(url.pathname)) redirect(303, signInHref(url.pathname, url.search));
 }
 
-/** A-04 §1 on a previewed box: signed in, sign-in has nothing to ask, so it goes straight on to `next` (or A-06).
- *  Not previewed, the new door is a 404 and /host stays the way in. */
+/** A-04 §1 on a previewed box: signed in, sign-in has nothing to ask, so it goes straight on to `next` (or A-06),
+ *  except the guest panel (`?guest`), which shows signed in too (§6.4). Not previewed, the new door is a 404 and
+ *  /host stays the way in. */
 export function signInOnward(signedIn: boolean, url: URL, preview = previewUi()): void {
 	requirePreviewUi(preview);
-	if (signedIn) redirect(303, safeAdminNext(url.searchParams.get('next')));
+	if (signedIn && !url.searchParams.has('guest')) redirect(303, safeAdminNext(url.searchParams.get('next')));
 }
