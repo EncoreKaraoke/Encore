@@ -12,15 +12,19 @@ export function createPhoneChannel(_app: EncoreApp, room: RoomChannel) {
 	return {
 		message(ws: Ws, evt: ClientEvent, deps: HubDeps): void {
 			const sendToOrigin = (e: ServerEvent) => room.sendTo(ws, e);
-			if (evt.type !== 'queue:command') return;
-			const applied = handleQueueCommand(evt.command, deps, sendToOrigin);
-			// D-11: a failed turn's new song plays at once while its failure still holds the stage.
-			if (applied && evt.command.op.op === 'line.swap') playSwapped(deps, evt.command.op.id);
-			// reconcileOnReady owns the decision. Its tail emitNowPlaying fires exactly once per
-			// command, so this call site must never also emit one.
-			reconcileOnReady(deps);
-			// A queue change can move membership exactly as a socket can (see AWAY_GRACE).
-			room.refreshMembership();
+			switch (evt.type) {
+				case 'queue:command': {
+					const applied = handleQueueCommand(evt.command, deps, sendToOrigin);
+					// D-11: a failed turn's new song plays at once while its failure still holds the stage.
+					if (applied && evt.command.op.op === 'line.swap') playSwapped(deps, evt.command.op.id);
+					// reconcileOnReady owns the decision. Its tail emitNowPlaying fires exactly once per
+					// command, so this call site must never also emit one.
+					reconcileOnReady(deps);
+					// A queue change can move membership exactly as a socket can (see AWAY_GRACE).
+					room.refreshMembership();
+					break;
+				}
+			}
 		}
 	};
 }

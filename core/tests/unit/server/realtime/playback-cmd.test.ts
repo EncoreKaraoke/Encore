@@ -6,7 +6,8 @@ import { createPlayback, SKIP_UNDO_MS } from '$lib/server/realtime/playback-cmd'
 import { createSigner } from '$lib/server/signed-token';
 import { AuthoritativeState } from '$lib/server/state/store';
 import { createPhoneChannel } from '$lib/server/ws/phone';
-import type { RoomControl, RoomGate } from '$lib/server/rooms/room-gate';
+import type { RoomGate } from '$lib/server/rooms/room-gate';
+import type { RoomControl } from '$lib/contract/roles';
 import type { PlaybackOp } from '$lib/contract/ops';
 import { EMPTY_SONG_PROFILE, isWaiting, type Media, type QueueEntry } from '$lib/contract';
 

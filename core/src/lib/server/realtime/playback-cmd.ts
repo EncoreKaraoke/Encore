@@ -15,8 +15,7 @@ export const SKIP_UNDO_USE = 'skip-undo';
 export const SKIP_UNDO_MS = 10 * 60_000;
 
 export type PlaybackResult =
-	| { ok: true; notice?: { key: NoticeWireKey; turnId: string }; undo?: UndoToken }
-	| { ok: false; code: ErrorCode };
+	{ ok: true; notice?: { key: NoticeWireKey; turnId: string }; undo?: UndoToken } | { ok: false; code: ErrorCode };
 
 const NOTICE: Partial<Record<PlaybackOp['op'], NoticeWireKey>> = {
 	'play.pause': 'notice.pause',
@@ -77,7 +76,12 @@ export function createPlayback(signer: Signer, now: () => number) {
 			const at = now();
 			const data = { turnId: turn.id, by: actor };
 			const id = signer.sign(SKIP_UNDO_USE, data, SKIP_UNDO_MS);
-			lastSkip = { undoId: id, skipped: turn, successorId: deps.state.playback.currentEntryId, until: at + SKIP_UNDO_MS };
+			lastSkip = {
+				undoId: id,
+				skipped: turn,
+				successorId: deps.state.playback.currentEntryId,
+				until: at + SKIP_UNDO_MS
+			};
 			const undo: UndoToken = {
 				id,
 				kind: 'skip',

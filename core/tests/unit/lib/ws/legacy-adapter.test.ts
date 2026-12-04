@@ -127,7 +127,9 @@ test('ENC-API-025: the old transport goes out as playback ops, and their rejects
 	expect(a.read({ t: 'reject', opId: 'op-2', code: 'not_yours' }).events).toEqual([
 		{ type: 'player:stale', cmd: 'key', singerOnly: true }
 	]);
-	expect(a.read({ t: 'reject', opId: 'op-3', code: 'locked' }).events).toEqual([{ type: 'player:locked', cmd: 'pause' }]);
+	expect(a.read({ t: 'reject', opId: 'op-3', code: 'locked' }).events).toEqual([
+		{ type: 'player:locked', cmd: 'pause' }
+	]);
 	// Answered once: a second reject for the same op, or one nobody asked about, reaches no store.
 	expect(a.read({ t: 'reject', opId: 'op-1', code: 'stale' }).events).toEqual([]);
 	expect(a.read({ t: 'ack', opId: 'op-9', rev: 1 }).events).toEqual([]);
