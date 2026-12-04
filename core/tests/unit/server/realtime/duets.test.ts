@@ -518,3 +518,48 @@ test('a joined duet’s performance row names its partner', () => {
 	const partners = db.select({ p: performances.partnerSingerId }).from(performances).all();
 	expect(partners.map((r) => r.p)).toEqual([null, null]);
 });
+
+const keptTurn = (entryId: string, startedAt: number) => ({
+	roomId: 'r1',
+	singerId: 'theo',
+	personId: 'p-theo',
+	mediaId: 'm1',
+	entryId,
+	startedAt,
+	endedAt: startedAt + 60_000,
+	end: 'finished' as const,
+	keyShift: 0,
+	guideLevel: null,
+	partnerSingerId: 'ana',
+	partnerPersonId: 'p-ana'
+});
+const partnerCols = (db: ReturnType<typeof migratedDb>) =>
+	db
+		.select()
+		.from(performances)
+		.all()
+		.map((r) => [r.entryId, r.partnerSingerId, r.partnerPersonId]);
+
+test('#2434: a kept lead’s duet row never stores a partner who opted out; tonight’s recap still counts them', () => {
+	const db = migratedDb();
+	const log = new NightLog(db);
+	log.setRecording(['p-ana'], false, T0);
+	log.record(keptTurn('e1', T0), { keyChanges: 0, cheerers: new Map() });
+	expect(partnerCols(db)).toEqual([['e1', null, null]]);
+	// Counted (never named: the recap hides an opted-out partner) from memory only.
+	expect(log.recapTurns('r1', T0)[0]).toMatchObject({ partnerSingerId: 'ana', partnerPersonId: 'p-ana' });
+	// A restart forgets the hold: under-counted, never stored.
+	expect(new NightLog(db).recapTurns('r1', T0)[0]).toMatchObject({ partnerSingerId: null });
+});
+
+test('#2434: opting out clears the partner from rows already written, and Delete me drops the hold', () => {
+	const db = migratedDb();
+	const log = new NightLog(db);
+	log.record(keptTurn('e1', T0), { keyChanges: 0, cheerers: new Map() });
+	expect(partnerCols(db)).toEqual([['e1', 'ana', 'p-ana']]);
+	log.setRecording(['ana', 'p-ana'], false, T0 + 120_000);
+	expect(partnerCols(db)).toEqual([['e1', null, null]]);
+	expect(log.recapTurns('r1', T0)[0]).toMatchObject({ partnerSingerId: 'ana' });
+	log.forgetPerson('p-ana', ['ana']);
+	expect(log.recapTurns('r1', T0)[0]).toMatchObject({ partnerSingerId: null, partnerPersonId: null });
+});
