@@ -141,4 +141,3 @@ export function createAdminChannel(
 		tick
 	};
 }
-export type AdminChannel = ReturnType<typeof createAdminChannel>;
