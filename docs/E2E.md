@@ -9,15 +9,15 @@
 
 Four kinds of artifact; the gate's timing half runs as its own project:
 
-| Project      | Must it fail a build?                                    | What it holds                                                                                                                  |
-| ------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `gate`       | **Yes** — leg 9 of `bun run gates`, and a step in CI     | CLAIM 1-8 and 15 on real resolved geometry, plus the register's own shape                                                      |
-| `gate-speed` | **Yes** — the rest of `gate:measured`                    | the speed budget, CLAIM 9-14 (`measured-speed-*`): one worker, after `gate`, so the timings do not race the gate's own workers |
-| `flow`       | **Yes** for `fuzz.spec.ts` and the behaviour suites      | long multi-client scenarios: party, playback, lobby, fuzz, the behaviour suites (see below)                                    |
-| `probe`      | no — advisory `probes` check on every PR; nightly in CI  | one subject per spec                                                                                                           |
-| `shot`       | **cannot** — a screenshot cannot fail a build            | frames, each driven INTO its state                                                                                             |
-| `parity`     | **Yes** — `--project=parity`, the `core-parity` job      | prototype-vs-app parity (`core/tests/parity/`): the pinned prototypes, served on loopback; see below                           |
-| `component`  | **Yes** — its own `core-component` job                   | /components/enc in every frame and toggle, under `quality(page)` and axe-core WCAG 2.2 AA (QA-08, QA-09)                       |
+| Project      | Must it fail a build?                                   | What it holds                                                                                                                  |
+| ------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `gate`       | **Yes** — leg 9 of `bun run gates`, and a step in CI    | CLAIM 1-8 and 15 on real resolved geometry, plus the register's own shape                                                      |
+| `gate-speed` | **Yes** — the rest of `gate:measured`                   | the speed budget, CLAIM 9-14 (`measured-speed-*`): one worker, after `gate`, so the timings do not race the gate's own workers |
+| `flow`       | **Yes** for `fuzz.spec.ts` and the behaviour suites     | long multi-client scenarios: party, playback, lobby, fuzz, the behaviour suites (see below)                                    |
+| `probe`      | no — advisory `probes` check on every PR; nightly in CI | one subject per spec                                                                                                           |
+| `shot`       | **cannot** — a screenshot cannot fail a build           | frames, each driven INTO its state                                                                                             |
+| `parity`     | **Yes** — `--project=parity`, the `core-parity` job     | prototype-vs-app parity (`core/tests/parity/`): the pinned prototypes, served on loopback; see below                           |
+| `component`  | **Yes** — its own `core-component` job                  | /components/enc in every frame and toggle, under `quality(page)` and axe-core WCAG 2.2 AA (QA-08, QA-09)                       |
 
 CI is `.github/workflows/ci.yml` (`gate:measured` in the `core` job; `fuzz.spec.ts` on its known seeds and the
 behaviour suites in its own `core-fuzz` job beside it, on an `ENCORE_FIXTURES=1` build) on every pull request
@@ -109,15 +109,15 @@ CLAIM 9-15 hold the [speed budget](UI-TENETS.md#speed-budget) and the TV safe ar
 `specs/gate/measured-speed-{load,taps,waits}.spec.ts` (`gate-speed`) and `measured-tv-safe-area.spec.ts` (`gate`);
 the measurer is `specs/gate/speed-measure.ts`.
 
-| Claim | What                                                                               | Budget                                  |
-| ----- | ---------------------------------------------------------------------------------- | --------------------------------------- |
-| 9     | a cold load paints its primary control                                             | the budget table's row, at 1×           |
-| 10    | tap to first visible change: Sing (+), dock tab, On deck key, Try again            | 100 ms at 1×                            |
-| 11    | layout shift on cold loads and the phone session                                   | CLS 0                                   |
-| 12    | no indicator on screen for under 300 ms; a lost party called lost after 3 s, by 4 s | 300 ms grace; 3-4 s from the first ask  |
-| 13    | CSS and JS each route ships, gzipped                                               | a ceiling per route, ratchets down      |
-| 14    | phone motion, declared duration plus delay                                         | 400 ms (`--motion-slow`)                |
-| 15    | TV chrome inside `--tv-safe-x` / `--tv-safe-y` at 1920×1080, empty room and a song | 0 elements outside                      |
+| Claim | What                                                                                | Budget                                 |
+| ----- | ----------------------------------------------------------------------------------- | -------------------------------------- |
+| 9     | a cold load paints its primary control                                              | the budget table's row, at 1×          |
+| 10    | tap to first visible change: Sing (+), dock tab, On deck key, Try again             | 100 ms at 1×                           |
+| 11    | layout shift on cold loads and the phone session                                    | CLS 0                                  |
+| 12    | no indicator on screen for under 300 ms; a lost party called lost after 3 s, by 4 s | 300 ms grace; 3-4 s from the first ask |
+| 13    | CSS and JS each route ships, gzipped                                                | a ceiling per route, ratchets down     |
+| 14    | phone motion, declared duration plus delay                                          | 400 ms (`--motion-slow`)               |
+| 15    | TV chrome inside `--tv-safe-x` / `--tv-safe-y` at 1920×1080, empty room and a song  | 0 elements outside                     |
 
 **Times are taken in the page, never in Node.** A tap is `performance.timeOrigin + event.timeStamp` of the real
 `pointerdown`; the change is the first DOM mutation inside the control's own region, stamped at the next frame (rAF,

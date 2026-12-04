@@ -4,7 +4,9 @@ import type { JobType, Slot } from './state';
 import type { ModelOverrides, ModelProfile } from './core/model-profile';
 import type { WorkerCatalogue } from './core/events';
 
-/** How a remake runs (D-15 B9): the profile's, the best model a worker reported, only one worker, or one stems pair. */
+/** How a remake runs (D-15 B9): the profile's, the best model a worker reported, only one worker, or one stems pair.
+ *  @knipignore The request's contract shape: the server reads `using` as unknown (jobs/remake-using.ts), and the
+ *  admin library screen that sends it is the first importer. */
 export type RemakeUsing = 'default' | 'best' | { workerId: string } | { engine: string; model: string };
 
 /** `POST /api/admin/library/{mediaId}/remake`'s answer; `held` = no connected worker can take it yet. */
