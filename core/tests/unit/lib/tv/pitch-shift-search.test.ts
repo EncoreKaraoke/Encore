@@ -7,7 +7,6 @@ import { PITCH_WORKLET_SOURCE, semitonesToRatio } from '$lib/tv/pitch-shift';
 const RATE = 48000;
 const BLOCK = 128;
 const HIST = 4096;
-const SEARCH = 256;
 
 interface Chan {
 	hist: Float32Array;
@@ -21,7 +20,7 @@ interface Proc {
 	outHead: number;
 	chan: Chan[];
 	port: { onmessage: ((e: { data: unknown }) => void) | null };
-	align(stride: number, around?: number): number;
+	align(lo: number, hi: number, stride: number): number;
 	process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean;
 }
 
@@ -89,11 +88,11 @@ function lerp(p: Proc, s: Chan, rp: number): number {
 	return at(idx) * (1 - frac) + at(idx + 1) * frac;
 }
 
-/** The exhaustive reference: every offset, a 200-sample window every other sample, correlated per channel. */
-function referenceScores(p: Proc): Map<number, number> {
+/** The exhaustive reference: every offset the grain may take, a 200-sample window every other sample, per channel. */
+function referenceScores(p: Proc, lo: number, hi: number): Map<number, number> {
 	const scores = new Map<number, number>();
 	const accLen = p.chan[0].outAcc.length;
-	for (let off = -SEARCH; off <= SEARCH; off++) {
+	for (let off = lo; off <= hi; off++) {
 		let dot = 0;
 		let energy = 0;
 		for (let k = 0; k < 200; k += 2) {
@@ -119,10 +118,10 @@ function decisions(semitones: number, input: Float32Array[]) {
 	const align = Proc.prototype.align;
 	const rows: { chosen: number; best: number; chosenScore: number; bestScore: number }[] = [];
 	let ref: Map<number, number> | null = null;
-	p.align = function (this: Proc, stride: number, around?: number) {
-		if (around === undefined) ref = referenceScores(this);
-		const r = align.call(this, stride, around);
-		if (around !== undefined && ref) {
+	p.align = function (this: Proc, lo: number, hi: number, stride: number) {
+		if (stride !== 1) ref = referenceScores(this, lo, hi);
+		const r = align.call(this, lo, hi, stride);
+		if (stride === 1 && ref) {
 			let best = 0;
 			let bestScore = -Infinity;
 			for (const [off, s] of ref) if (s > bestScore) [best, bestScore] = [off, s];
@@ -136,12 +135,14 @@ function decisions(semitones: number, input: Float32Array[]) {
 
 test('the cheap search picks the offset an exhaustive per-channel search would, at every key', () => {
 	// Scored on the exhaustive search's own measure: the chosen offset must reach nearly the best score it finds, on
-	// average, and land within 2 samples of its winner on most grains.
+	// average, and on most grains land within 2 samples of its winner or tie it. The drift bound often clips the window
+	// to a side where two peaks score alike, so a tie is as good a splice as the winner.
 	const input = signal(1, 7);
 	for (const semis of [-7, -2, 2, 7]) {
 		const rows = decisions(semis, input).slice(8); // before the 8th grain the accumulator is still filling
 		expect(rows.length).toBeGreaterThan(100);
-		const near = rows.filter((r) => Math.abs(r.chosen - r.best) <= 2).length / rows.length;
+		const near =
+			rows.filter((r) => Math.abs(r.chosen - r.best) <= 2 || r.chosenScore >= 0.98 * r.bestScore).length / rows.length;
 		const mean = rows.reduce((a, r) => a + (r.bestScore > 0 ? r.chosenScore / r.bestScore : 1), 0) / rows.length;
 		expect(near, `key ${semis}: share of grains within 2 samples`).toBeGreaterThan(0.9);
 		expect(mean, `key ${semis}: mean score against the best`).toBeGreaterThan(0.99);
