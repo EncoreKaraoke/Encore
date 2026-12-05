@@ -4524,10 +4524,18 @@ second screen with just the lyrics, e.g. a tablet facing the singer.
 - **States:** instrumental and no lyrics as T-04; paused holds the lines (no band on copies). Between songs, "Next up"
   and the next singer's names, else "The mic is free".
 - **Muted:** it never makes an AudioContext (`TvApp` makes one only on the main screen).
-- **Fixtures:** `role=words` at any moment (`fixture-tv.ts`).
-- shortcut: the words follow the server's `positionAt`, as T-04 does. The copy clock (`tv:clock` from the main TV, the
-  300 ms drift check on one fps-10 frame user and the "Catching up with the song..." chip) comes when the new TV's
-  main screen relays its clock; until then the `drift=` override has nothing to drive.
+- **The copy clock** (`src/lib/tv/stage/followClock.ts`, D-21): the seated TV's `tv:telemetry` comes back to this
+  screen as `tv:clock` ([the relay](SERVER.md#the-tv-clock-relay)), timed on core's monotonic clock (`serverClock.core`,
+  from each `tv:pong`'s `serverAt`). The words follow it over the room's playhead, jumping when they are more than
+  100 ms off and staying put under that (no audio to trim); a new jump re-anchors the wipes. With no clock for 5 s
+  (the main TV went) the line holds and the drift is unknown.
+- **Catching up with the song...:** at the top right, beside the copy chip, while the room's playhead and the TV's
+  clock stay more than 300 ms apart: on after 800 ms over, off after 600 ms under (shorter than §4's "1 s", so §11's
+  1.2 s and 1 s budgets hold with a relayed frame and a check on top), gone at once when the drift is unknown. One
+  read-only fps-10 check drives both, and writes only the chip's state.
+- **Fixtures:** `role=words` at any moment (`fixture-tv.ts`); `drift=<ms>` (client-only) stands in for a main TV that
+  far behind the room, since a fixture turn is never the room's current entry and so is never relayed.
+- shortcut: no `tv:drift` report to the server (the old TV's copies send one); up when a screen's sync row reads it.
 
 ### T-12 Finale (ENC-TVR-612)
 

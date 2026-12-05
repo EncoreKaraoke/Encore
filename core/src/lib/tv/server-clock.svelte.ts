@@ -23,6 +23,7 @@ const browser: ServerClockDeps = {
 
 export function createServerClock(deps: ServerClockDeps = browser) {
 	const samples = new ClockOffset();
+	const coreSamples = new ClockOffset();
 	// Reactive, so a screen timed off the server re-reads once the first pong lands.
 	let offset = $state<number | null>(null);
 	let timer: unknown = null;
@@ -51,10 +52,16 @@ export function createServerClock(deps: ServerClockDeps = browser) {
 				timer = null;
 			};
 		},
+		/** Core's monotonic clock now, ms: the one `tv:clock`'s `serverAt` is on (T-14's copy clock). */
+		core(): number {
+			return deps.now() + (coreSamples.offsetMs ?? offset ?? 0);
+		},
 		/** A `tv:pong`'s `t0` and `wallAt` (core's wall clock, the one its deadlines are on): one more sample; the
-		 *  least-queued of the last 8 sets the offset. */
-		pong(t0: number, wallAt: number): void {
-			samples.add(t0, wallAt, deps.now());
+		 *  least-queued of the last 8 sets the offset. `serverAt` (its monotonic clock) keeps `core()`'s. */
+		pong(t0: number, wallAt: number, serverAt?: number): void {
+			const t1 = deps.now();
+			samples.add(t0, wallAt, t1);
+			if (serverAt !== undefined) coreSamples.add(t0, serverAt, t1);
 			offset = samples.offsetMs;
 		}
 	};

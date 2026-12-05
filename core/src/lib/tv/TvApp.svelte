@@ -37,6 +37,9 @@
 	import PhaseVeil from './PhaseVeil.svelte';
 	import T13Board from './screens/T13Board.svelte';
 	import T14Words from './screens/T14Words.svelte';
+	import type { Relayed } from './stage/followClock';
+	import type { TvClock } from './copy-clock';
+	import { roomSec } from './stage/stageAudio';
 	import T04Stage from './screens/T04Stage.svelte';
 	import { focusPlanOf, mountFocus } from './focus';
 	import NoticeBand from './notices/NoticeBand.svelte';
@@ -177,6 +180,20 @@
 	});
 	// T-04's player reports the playhead on this page's one socket (the server keeps only the seated TV's).
 	const send = (frame: object) => void client?.send(frame);
+	// T-14: the main TV's last relayed clock. A fixture's `drift=<ms>` stands in for a main TV that far behind the room.
+	let lastClock: Relayed | null = null;
+	let fixtureDrift: number | null = null;
+	const relayed = (): Relayed | null =>
+		fixtureDrift !== null && tv?.now
+			? {
+					clock: {
+						entryId: tv.now.turnId,
+						positionSec: roomSec(tv.now) - fixtureDrift / 1000,
+						serverAt: serverClock.core()
+					},
+					at: Date.now()
+				}
+			: lastClock;
 
 	onMount(() => {
 		shell = tvEnv().shell;
@@ -185,6 +202,10 @@
 			__ENCORE_FIXTURES__ &&
 			new URLSearchParams(location.search).getAll('state').some((s) => s.split(',').includes('T-07'));
 		if (held) audio = 'blocked';
+		if (typeof __ENCORE_FIXTURES__ !== 'undefined' && __ENCORE_FIXTURES__) {
+			const d = Number(new URLSearchParams(location.search).get('drift'));
+			fixtureDrift = Number.isFinite(d) && d !== 0 ? d : null;
+		}
 		let stopPing: (() => void) | undefined;
 		client = openParty({
 			role: 'tv',
@@ -197,11 +218,18 @@
 			// #2771: each open times this page against core's clock again (a burst, then every 30 s).
 			onOpen: () => (stopPing = serverClock.start((e) => client?.send(e))),
 			onFrame: (f) => {
-				const e = f as { type?: string; t0?: number; wallAt?: number };
+				const e = f as { type?: string; t0?: number; wallAt?: number; serverAt?: number } & Partial<TvClock>;
 				// The server's `tv:chime` comes before the scene: the first test plays on entry, a second one here.
 				if (e.type === 'tv:chime' && screen === 'T-08') void ring();
-				// Core's wall clock, the one its deadlines are on (not `serverAt`, its monotonic clock).
-				if (e.type === 'tv:pong' && e.t0 !== undefined && e.wallAt !== undefined) serverClock.pong(e.t0, e.wallAt);
+				// Core's wall clock, the one its deadlines are on; `serverAt`, its monotonic one, times `tv:clock`.
+				if (e.type === 'tv:pong' && e.t0 !== undefined && e.wallAt !== undefined)
+					serverClock.pong(e.t0, e.wallAt, e.serverAt);
+				// The seated TV's playhead, relayed to this copy (T-14). Not state: only T-14's check reads it.
+				if (e.type === 'tv:clock' && e.entryId && e.positionSec !== undefined && e.serverAt !== undefined)
+					lastClock = {
+						clock: { entryId: e.entryId, positionSec: e.positionSec, serverAt: e.serverAt },
+						at: Date.now()
+					};
 			}
 		});
 		// TV-43: back from hidden, the room is asked for whole again (TVS-34).
@@ -254,7 +282,7 @@
 			{:else if screen === 'T-13'}
 				<T13Board tv={tv} />
 			{:else if screen === 'T-14'}
-				<T14Words tv={tv} />
+				<T14Words tv={tv} relayed={relayed} />
 			{:else if screen === 'T-04'}
 				<T04Stage tv={tv} send={send} />
 			{:else if screen === 'T-07'}
