@@ -16,6 +16,7 @@ import {
 	type Pair
 } from './harness';
 import { PAIRS } from './pairs';
+import { isOverrideKey } from '../../src/lib/server/dev/fixture-registry';
 import { seedPrototypeLibrary } from './admin-library';
 import { attachSemantic, attachShots, labelPair } from './report/attach';
 import { matchShot } from './match';
@@ -135,7 +136,13 @@ async function holdMoment(
 	const res = await fetch(`${baseURL}/api/dev/fixture`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json', origin: baseURL },
-		body: JSON.stringify({ at, state: url.searchParams.get('state') ?? undefined })
+		// The pair's overrides too (`host=me`, `role=`, `screen=`), as the page's own `?at=` load reads them: without them
+		// the held room is the moment's default (C-23 read "Alex is the host").
+		body: JSON.stringify({
+			at,
+			state: url.searchParams.get('state') ?? undefined,
+			overrides: Object.fromEntries([...url.searchParams].filter(([k]) => isOverrideKey(k)))
+		})
 	});
 	expect(res.status, `POST /api/dev/fixture ${at}: build with ENCORE_FIXTURES=1`).toBe(200);
 	const { rev, data } = (await res.json()) as { rev: number; data: { epoch: string } };
