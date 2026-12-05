@@ -19,8 +19,19 @@ export function requirePreviewUi(preview = PREVIEW): void {
 /** The (client) and (moment) paths that have switched (PH-01): live for everyone, previewed or not. A switch PR adds its
  *  group's paths here. Each entry is that path and everything under it ('/line' is /line and /line/…; '/' is only the
  *  root). Group 1, the join (ENC-JOIN-090): G-02 at /join, G-01/G-03/G-04 under it. Groups 2–6 switch together
- *  (#2007, EncoreUI-Assets #4): group 2's The line at /line and the drawer's cold /now. */
-export const SWITCHED: readonly string[] = ['/join', '/line', '/now'];
+ *  (#2007, EncoreUI-Assets #4): group 2's The line at /line and the drawer's cold /now; group 3's Discover at /,
+ *  Search, Browse, Crates (and each crate), Surprise and the cold song sheet at /song. */
+export const SWITCHED: readonly string[] = [
+	'/join',
+	'/line',
+	'/now',
+	'/',
+	'/search',
+	'/browse',
+	'/crates',
+	'/surprise',
+	'/song'
+];
 
 export function isSwitched(path: string, switched: readonly string[] = SWITCHED): boolean {
 	return switched.some((s) => path === s || (s !== '/' && path.startsWith(`${s}/`)));
