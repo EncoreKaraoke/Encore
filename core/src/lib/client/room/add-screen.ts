@@ -18,6 +18,15 @@ export function plateState(o: {
 	return o.joinBad ? 'error' : 'default';
 }
 
+/** §11's comparison set: the screens there when the sheet opened, taken again when a whole snapshot replaces the room
+ *  (`snapshots` moved on: a resync, another room), since a screen that joins comes as a room update (#3031). */
+export interface Baseline {
+	snapshots: number;
+	ids: ReadonlySet<string>;
+}
+export const baselineOf = (prev: Baseline | null, snapshots: number, screens: readonly Screen[]): Baseline =>
+	prev && prev.snapshots === snapshots ? prev : { snapshots, ids: new Set(screens.map((s) => s.id)) };
+
 /** §7 Live and §11: any screen that wasn't there when the sheet opened, whoever's code it scanned. A screen taken out
  *  (or a fifth one turned away, T-15) never counts. */
 export function newScreenOf(before: ReadonlySet<string>, screens: readonly Screen[]): Screen | null {

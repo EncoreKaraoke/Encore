@@ -2,7 +2,7 @@
 // and when the code is fetched again.
 import { describe, expect, test } from 'bun:test';
 import type { Check, Screen } from '$lib/contract';
-import { joinBad, newScreenOf, plateState, refetchInMs, shownAddress } from '$lib/client/room/add-screen';
+import { baselineOf, joinBad, newScreenOf, plateState, refetchInMs, shownAddress } from '$lib/client/room/add-screen';
 
 const screen = (id: string, over: Partial<Screen> = {}): Screen => ({
 	id,
@@ -33,6 +33,18 @@ describe('newScreenOf', () => {
 		expect(newScreenOf(before, [screen('tv', { main: true })])).toBeNull();
 		expect(newScreenOf(before, [screen('tv'), screen('s9', { status: 'removed' })])).toBeNull();
 		expect(newScreenOf(before, [screen('tv'), screen('s2', { name: 'Kitchen tablet' })])?.name).toBe('Kitchen tablet');
+	});
+
+	test('#3031: a screen a room update adds counts; a whole new snapshot is the new baseline, not a join', () => {
+		const opened = baselineOf(null, 1, []);
+		// A room update (`room.patch { screens }`) leaves the snapshot count alone: the new screen is the one that joined.
+		const patched = baselineOf(opened, 1, [screen('kit')]);
+		expect(patched).toBe(opened);
+		expect(newScreenOf(patched.ids, [screen('kit')])?.id).toBe('kit');
+		// A whole snapshot (a resync, another room) brings its screens with it: none of them just joined.
+		const resynced = baselineOf(opened, 2, [screen('tv'), screen('kit')]);
+		expect(newScreenOf(resynced.ids, [screen('tv'), screen('kit')])).toBeNull();
+		expect(newScreenOf(resynced.ids, [screen('tv'), screen('kit'), screen('s3')])?.id).toBe('s3');
 	});
 });
 
