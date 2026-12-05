@@ -220,6 +220,50 @@ test('C6: a touch swipe left opens Remove past 44 px; a mostly vertical drag is 
 	await ctx.close();
 });
 
+// ENC-WIDE-006 (C-ROW-05, R3-13): wide with a mouse, a drag never swipes, ⋯ is always there, and the grip waits
+// for hover or keyboard focus, its 44 px box kept the whole time.
+test('WIDE-006: with a mouse at 1280 a drag does not swipe and ⋯ shows; the grip shows on hover and on focus', async ({
+	browser
+}) => {
+	const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+	const page = await ctx.newPage();
+	await page.goto(url('wide', 100, 'peak', true), { waitUntil: 'networkidle' });
+	expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(true);
+	const row = page.locator('[data-state-name="mine"] [data-line-row]').first();
+	const more = row.locator('.more');
+	const grip = row.locator('.grip');
+	await row.scrollIntoViewIfNeeded();
+	const opacity = (l: typeof grip) => l.evaluate((el) => Number(getComputedStyle(el).opacity));
+	// Park the mouse off the row first, so nothing hovers it.
+	await page.mouse.move(2, 2);
+	await expect(more).toBeVisible();
+	expect(await opacity(more)).toBe(1);
+	expect(await opacity(grip)).toBe(0);
+	const size = (await grip.boundingBox())!;
+	expect([Math.round(size.width), Math.round(size.height)]).toEqual([44, 44]);
+
+	// A left drag across the row with the mouse is not a swipe.
+	const box = (await row.boundingBox())!;
+	const y = box.y + box.height / 2;
+	await page.mouse.move(box.x + box.width / 2, y);
+	await page.mouse.down();
+	await page.mouse.move(box.x + box.width / 2 - 120, y + 2, { steps: 8 });
+	await page.mouse.up();
+	await expect(row).not.toHaveAttribute('style', /translateX/);
+
+	// Hover: the mouse is over the row, so the grip shows (at once: reduced motion).
+	await expect.poll(() => opacity(grip)).toBe(1);
+	await page.mouse.move(2, 2);
+	await expect.poll(() => opacity(grip)).toBe(0);
+	// Keyboard focus anywhere in the row shows it too.
+	await more.focus();
+	await expect.poll(() => opacity(grip)).toBe(1);
+	await grip.focus();
+	expect(await opacity(grip)).toBe(1);
+	expect(await grip.evaluate((el) => el === document.activeElement)).toBe(true);
+	await ctx.close();
+});
+
 // H-06's frame of the picking row: H06_SHOTS=<dir> writes it; any other run skips this.
 test('frame: a picking row with its ⋯ open, 390', async ({ page }) => {
 	const dir = process.env.H06_SHOTS;
