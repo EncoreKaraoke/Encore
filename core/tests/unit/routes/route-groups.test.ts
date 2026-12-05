@@ -97,12 +97,12 @@ test('DL-BLD-58: the groups answer 404 unless the box is a dev build or started 
 
 test('PH-01 (#2007): a switched path is live for everyone, its children too; every other path still 404s', () => {
 	// Group 1 has switched (ENC-JOIN-090): the join, G-02 at /join and G-01/G-03/G-04 under it.
-	expect(SWITCHED).toEqual(['/join']);
-	for (const path of ['/join', '/join/ABCD12', '/join/ABCD12/login'])
+	// Group 2 with it (#2007): The line and the drawer's cold /now. Groups 3–6 add theirs in the same switch.
+	expect(SWITCHED).toEqual(['/join', '/line', '/now']);
+	for (const path of ['/join', '/join/ABCD12', '/join/ABCD12/login', '/line', '/now'])
 		expect(() => requirePreviewUiFor(path, false), path).not.toThrow();
-	for (const path of ['/turn', '/ended', '/removed', '/joinx', '/line'])
+	for (const path of ['/turn', '/ended', '/removed', '/joinx', '/lineup', '/nowhere'])
 		expect(() => requirePreviewUiFor(path, false), path).toThrow();
-	expect(() => requirePreviewUiFor('/line', false)).toThrow();
 	expect(() => requirePreviewUiFor('/line', true)).not.toThrow();
 
 	const switched = ['/line', '/discover', '/'];
