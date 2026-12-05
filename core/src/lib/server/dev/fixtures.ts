@@ -703,15 +703,9 @@ function bandOverLobby(room: FixtureRoom, failed: boolean, nowMs: number): void 
 
 const PHASE_STATES = { 'T-09/warmup': 'warmup', 'T-09/peak': 'peak', 'T-09/late': 'late' } as const;
 
-/** The song stage's states (T-04, its paused and soon frames, no lyrics, a key move, a room notice). */
-const T04_STATES: ReadonlySet<string> = new Set([
-	'T-04',
-	'paused',
-	'T-04/soon',
-	'T-04/nolyrics',
-	'T-04/key-up',
-	'T-04/notice'
-]);
+/** The song stage's states (T-04, its paused frame, no lyrics, a key move, a room notice). `T-04/soon` keeps the
+ *  default: its last 20 s show Next up under "near the end" too, so it checks that mode. */
+const T04_STATES: ReadonlySet<string> = new Set(['T-04', 'paused', 'T-04/nolyrics', 'T-04/key-up', 'T-04/notice']);
 
 /** T-10's states (#2120): between songs, a crate was just featured, picked by Alex when Alex is here (party.js
  *  `crates`), so its card holds for the server's 10 s (D-09, D-21). `long` names it at the 24-character cap. */

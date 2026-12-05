@@ -4178,7 +4178,9 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   The room's `now` drives it: the file (the guide mix when the guide level is up, else the stems), play, pause, a
   real jump, the key and the guide level. A new file seeks to the room's playhead once its metadata is in. The old
   TV's player is untouched.
-- **The clock:** the lyrics and the progress read the audio clock, so they follow what the room hears. The server
+- **The clock:** the lyrics and the progress read the audio clock, so they follow what the room hears. A new song's
+  clock holds at the room's playhead until the room hears it, so a TV loaded mid-song with no sound yet shows that
+  moment (its progress, and Get ready in the last 20 s, #2890). The server
   render has no Audio and reads the server's playhead (`playheadClock`). Both anchor on core's time, the page's
   `serverClock` (`positionAt` is stamped on core's clock), and when its offset moves the player goes back to the
   room's playhead if the song is off it, so a TV whose own clock is off still plays in place.
