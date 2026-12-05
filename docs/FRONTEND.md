@@ -4324,6 +4324,18 @@ its words are `screens/phase.ts`, pure.
   which sets those four late tokens to peak's, so late night keeps its colours but not its dim. Set on the tokens
   themselves, so PhaseVeil's fade out of late night agrees. From `room.settings` (snapshot and `room.patch`),
   applied at once. Test: `tests/playwright/specs/probe/tv-dim-late.spec.ts` (a phone's save, in a real room).
+- **Behind the lyrics (D-44 `tvBehind`, #2558):** `src/lib/tv/behind.ts`, applied at once from `room.settings`.
+  - `one`: the night's colour alone, the backdrop as it is.
+  - `beat` (Song colours, the default): while T-04 is up and the song has a picture, the backdrop's image is
+    `songWash` of `Now.beat.palette`, three soft gradients scaled by the phase's glow strength, so Dim at late night
+    dims it too. A song with no picture shows the night's colour. No animation is added: the beat dots already
+    pulse in the stage's flourish slot.
+  - `viz` (Visualizer): T-04's band behind the lyrics (`stage/StageViz.svelte`; T-14 has none). With the box's
+    `beat-visualizer` extra on (D-48) it is a canvas of the song's level on one `{ fps: 30 }` frame user; off (the
+    default), the still fallback: 24 bars painted once at the song's mean level, no canvas, no frame user, no layer.
+    shortcut: `TvSnapshot.extras` stays empty until ENC-TVX-005, so no TV draws the live band yet.
+  - Tests: `tests/playwright/specs/probe/tv-behind.spec.ts` (a phone's save, in a real room) and
+    `tests/unit/lib/tv/behind.test.ts`.
 - **Fixtures:** `T-09/warmup`, `T-09/peak`, `T-09/late` (E2E.md "Fixture moments").
 - shortcut: the `phase-crossfade` extra's 8 s two-layer fade and its trace come with that extra (ENC-TVX); the room-glow atlas cell waits for
   ENC-TVF-012.

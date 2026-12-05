@@ -170,6 +170,13 @@
 			engine = null;
 		};
 	});
+	// D-44 `tvBehind: 'viz'`: T-04's band behind the lyrics, live only with the box's `beat-visualizer` extra (D-48);
+	// T-14's copy never has one.
+	const viz = $derived(
+		tv.room.settings.tvBehind === 'viz' && variant !== 'words'
+			? { live: !!tv.extras['beat-visualizer'], energy: tv.now?.beat?.energy ?? [] }
+			: null
+	);
 	// A seek or a resume re-anchors the clock; the engine puts every pair back on it at once (TV-22).
 	$effect(() => {
 		void segment;
@@ -197,6 +204,7 @@
 			onScreen={tv.room.settings.tvOnScreen}
 			cheers={cheers}
 			look={look}
+			viz={viz}
 		/>
 	</div>
 {/if}

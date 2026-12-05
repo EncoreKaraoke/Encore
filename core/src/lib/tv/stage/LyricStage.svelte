@@ -14,6 +14,7 @@
 	import CheerLayer from './CheerLayer.svelte';
 	import { ON_SCREEN_DEFAULT } from '../on-screen';
 	import { LYRICS_DEFAULT, lookStyle, shownLines } from './lyric-look';
+	import StageViz from './StageViz.svelte';
 
 	let {
 		now,
@@ -34,7 +35,8 @@
 		segment = '',
 		onScreen = ON_SCREEN_DEFAULT,
 		cheers,
-		look = LYRICS_DEFAULT
+		look = LYRICS_DEFAULT,
+		viz = null
 	}: {
 		now: NowView;
 		/** null: the song has no lyrics. */
@@ -62,6 +64,8 @@
 		cheers?: { recent: readonly ReactionBurst[]; names: Readonly<Record<string, { firstName: string }>> };
 		/** D-44's `tvLyrics` as the screen applies it: T04Stage hands a change on from the next lyric line. */
 		look?: TvLyricsSettings;
+		/** D-44 `tvBehind: 'viz'`: the band behind the lyrics, live with the box's `beat-visualizer` extra (D-48). */
+		viz?: { live: boolean; energy: readonly number[] } | null;
 	} = $props();
 
 	const words = $derived(variant === 'words');
@@ -120,6 +124,7 @@
 		<TopBand singer={now.singer} partner={now.partner} song={now.song} notices={notices} />
 	{/if}
 	<div class="middle">
+		{#if viz && !words}<StageViz live={viz.live} energy={viz.energy} clock={clock} />{/if}
 		<div class="lyrics" bind:this={region}>
 			{#if !lines}
 				<div class="none">
