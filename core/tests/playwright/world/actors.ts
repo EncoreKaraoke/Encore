@@ -36,25 +36,22 @@ async function presentWithin(locator: Locator, timeout = ABSENCE_GRACE_MS): Prom
 const leftForQueue = new WeakSet<Page>();
 
 /**
- * From the JOINED home screen, reach the search box. Idempotent: called when the box is already up it returns
- * as soon as the locators resolve.
+ * From the JOINED phone, reach G-06's song search at `/search`, as a guest does from Discover's field. Idempotent:
+ * called on `/search` it returns as soon as the field resolves. A phone a helper left on the old `/queue` goes home
+ * first, by its header's arrow.
  */
 export async function openBrowseFromHome(page: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
-	// The dock is chrome on every phone surface, so it is a stabler readiness signal than anything one route
-	// renders. NOT the strip inside it, which renders only when the room has something to play. There is then
-	// nothing to CLICK — the field is the first element in the home column, so the rest of this WAITS. Three
-	// distinct waits, so a failure says which half is missing.
-	await page.locator(SEL.dock).first().waitFor({ state: 'attached', timeout });
-	// A phone left on /queue (`transportTap` leaves it there) goes back to Songs, as a guest would: the sheet is
-	// closed first, then the header's back arrow.
-	const path = new URL(page.url()).pathname;
-	if (path !== '/') {
-		// Only a phone a helper took to /queue: anywhere else, a product step that should land on Songs did not.
-		if (!(leftForQueue.has(page) && path === '/queue')) throw new Error(`openBrowseFromHome: not on Songs but ${path}`);
+	const path = () => new URL(page.url()).pathname;
+	if (path() === '/queue' && leftForQueue.has(page)) {
 		leftForQueue.delete(page);
 		await backToSongs(page, { timeout });
 	}
-	await page.locator(SEL.findBox).first().waitFor({ state: 'attached', timeout });
+	if (path() !== '/search') {
+		// Discover's field is a door, a link to `/search`. From any other page, the same trip by URL.
+		if (path() === '/') await page.locator(SEL.searchDoor).first().click({ timeout });
+		else await page.goto('/search');
+		await page.waitForURL((url) => url.pathname === '/search', { timeout });
+	}
 	await page.locator(SEL.search).first().waitFor({ state: 'attached', timeout });
 }
 
@@ -107,11 +104,6 @@ export async function backToSongs(page: Page, { timeout = DEFAULT_TIMEOUT }: Ste
 	await page.waitForURL((url) => url.pathname === '/', { timeout });
 }
 
-/** Pick one of Songs' chips with an empty box: Ready (the shelf), All or Your songs. */
-export async function pickShelf(page: Page, name: 'Ready' | 'All' | 'Your songs'): Promise<void> {
-	await page.locator(SEL.shelfChip).filter({ hasText: name }).first().click();
-}
-
 /** Open the Queue sheet from the dock's grab handle, on whatever page the phone is on (#1475). */
 export async function openSheet(page: Page): Promise<void> {
 	const key = page.locator(SEL.sheetKey);
@@ -143,27 +135,16 @@ export async function transportTap(page: Page, key: 'skip' | 'restart' | 'playPa
 }
 
 /**
- * From a search showing RESULTS back to the QUEUE. The rotation is NOT rendered in the results view, and the
- * query is the one switch between them, so the way back is to CLEAR the box rather than to navigate. A spec on
- * a PUSHED surface (a song page, settings) clicks the header's back link instead; both are handled, in that
- * order.
+ * From `/search` (or any page) back HOME, Discover at `/`. From `/search` by its own Back, which goes back when the
+ * phone came from Discover and replaces the entry with home otherwise (G-06 §6); from anywhere else, by URL.
  */
 export async function returnHomeFromBrowse(page: Page, { timeout = DEFAULT_TIMEOUT }: StepOptions = {}): Promise<void> {
-	// Asked of the ROUTE: every structural anchor here is on the other phone surfaces too, so the pathname is
-	// the only thing that distinguishes them. And `/` alone is not enough — the query decides whether the
-	// rotation is rendered, so results still have to be cleared.
-	const onHome = () => new URL(page.url()).pathname === '/';
-	if (!onHome()) {
-		// A real `<a href="/">`, so this exercises the same route change the phone's back gesture performs.
-		await page.locator(SEL.backToQueue).first().click({ timeout });
-		await page.waitForURL((url) => url.pathname === '/', { timeout });
-	}
-	// The clear control renders ONLY while a query is up, so its presence IS "are results showing".
-	if (await presentWithin(page.locator(SEL.clearSearch))) {
-		await page.locator(SEL.clearSearch).first().click({ timeout });
-	}
-	// …then the column, so a spec that continues counts rows rather than racing the paint.
-	await page.locator(SEL.mainColumn).first().waitFor({ state: 'attached', timeout });
+	const path = new URL(page.url()).pathname;
+	if (path === '/search') await page.locator(SEL.searchBack).first().click({ timeout });
+	else if (path !== '/') await page.goto('/');
+	await page.waitForURL((url) => url.pathname === '/', { timeout });
+	// …then Discover itself, so a spec that continues reads the page rather than racing the paint.
+	await page.locator(SEL.discover).first().waitFor({ state: 'attached', timeout });
 }
 
 /**
@@ -179,9 +160,9 @@ export async function returnHomeFromBrowse(page: Page, { timeout = DEFAULT_TIMEO
  */
 export async function isJoined(page: Page): Promise<boolean> {
 	try {
-		// The dock is chrome on every phone surface, so the pathname is what makes this "joined AND on home".
+		// Home is Discover, which only a joined phone is served (AR-31 sends anyone else to `/join`).
 		if (new URL(page.url()).pathname !== '/') return false;
-		return (await page.locator(SEL.dock).count()) > 0;
+		return (await page.locator(SEL.discover).count()) > 0;
 	} catch {
 		return false;
 	}
@@ -207,27 +188,22 @@ export async function readySong(world: Pick<World, 'awaitDemoTrack'>, phone: Pag
 }
 
 /**
- * From the joined home screen, take a turn on a READY song through the real row action, then wait for the phone's
- * own acknowledgement rather than returning on the click.
+ * From the joined phone, take a turn on a READY song through G-06's search and the card's Add (C2), then wait for
+ * the phone's own acknowledgement rather than returning on the click: the Add turns to its "Added" pill (`done`,
+ * then `mine` once the song is in your songs).
  *
- * EITHER signal counts, because which one arrives depends on whether the room was idle: `inQueue` is
- * `queued.some(...)` and a turn that starts PLAYING immediately leaves `queued`, so the row's button
- * re-enables and the strip names the song instead.
- *
- * THE ROW IS THE ONE MATCHING THE QUERY, never `.first()` of the list: on a second call the previous answer is
- * still on screen when the box is filled, so the first row was the LAST song again — and its disabled button then
+ * THE CARD IS THE ONE MATCHING THE QUERY, never `.first()` of the results: on a second call the previous answer is
+ * still on screen when the box is filled, so the first card was the LAST song again — and its "Added" pill then
  * passed the acknowledgement below for a turn nobody asked for.
  */
 export async function queueReady(phone: Page, query: string): Promise<void> {
 	await openBrowseFromHome(phone);
 	await phone.locator(SEL.search).fill(query);
-	const add = phone.locator(SEL.songRow, { hasText: query }).locator(SEL.addAction).first();
-	const acknowledged = async () => {
-		if (await add.isDisabled()) return true;
-		// Not `textContent()`, which waits for a strip an idle room never draws.
-		const strip = await phone.locator(SEL.npStripTitle).allTextContents();
-		return strip.some((s) => s.toLowerCase().includes(query));
-	};
+	const add = phone
+		.locator(`[data-region="search-results"] ${SEL.songCard}`, { hasText: new RegExp(query, 'i') })
+		.locator('> button[data-kind]')
+		.first();
+	const acknowledged = async () => ['done', 'mine'].includes((await add.getAttribute('data-kind')) ?? '');
 	// A press that took focus but never clicked (#1697) is pressed again. The add is optimistic, so a press that did land
 	// acknowledges at once and is never repeated: the retry cannot add a second turn.
 	let pressed = false;
@@ -235,7 +211,7 @@ export async function queueReady(phone: Page, query: string): Promise<void> {
 		if (!pressed || !(await acknowledged())) await add.click();
 		pressed = true;
 		await expect.poll(acknowledged, { timeout: 2_000 }).toBe(true);
-	}, `the phone never acknowledged the turn on "${query}": no queued row and the strip never named it`).toPass({
+	}, `the phone never acknowledged the turn on "${query}": its card's Add never said Added`).toPass({
 		timeout: 15_000
 	});
 }
