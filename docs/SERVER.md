@@ -1091,8 +1091,11 @@ and a steady ~340 ms behind at 4x (proposal 34). Core relays the seat's clock so
   with `ws.publish`, which skips the sender, so the seat never hears its own clock. Phones are not subscribed.
   The frame has no `rate` field (the proposal's had one): the seat always plays at rate 1, which
   `p34-copy-drift` asserts. A later PR that changes the seat's rate must add it.
-- **`tv:ping { t0 }` -> `tv:pong { t0, serverAt }`.** It is answered only on a `role=tv` socket, and only to that
-  socket. `t0` must be a finite number and is echoed back. It moves nothing in the room.
+- **`tv:ping { t0 }` -> `tv:pong { t0, serverAt, wallAt }`.** It is answered only on a `role=tv` socket, and only to
+  that socket. `t0` must be a finite number and is echoed back. It moves nothing in the room. `serverAt` is core's
+  monotonic clock (`serverNow`, what a copy's `tv:clock` is on); `wallAt` is `app.now()`, the wall clock every TV
+  deadline is set on (the reel's start, an intro's end, a notice's expiry). A clock sync after boot moves the wall
+  clock and not the monotonic one, so the new TV's `serverClock` reads `wallAt`.
 
 **A copy can only receive the clock.** Nothing a copy, a guest phone or a cookieless `role=tv` socket sends feeds
 `tv:clock`: the relay sits behind `seated(ws)`, so a copy's telemetry is still dropped before it gets there. The

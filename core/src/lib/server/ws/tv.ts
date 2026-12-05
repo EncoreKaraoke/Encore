@@ -347,7 +347,8 @@ export function createTvChannel(app: EncoreApp, { shutOutAfterMs = SHUT_OUT_AFTE
 				case 'tv:ping': {
 					// Any TV screen may time its offset; the answer goes to it alone and moves nothing.
 					if (ws.data.role !== 'tv') break;
-					const pong = pongFrame(evt.t0, serverNow());
+					// `app.now()` is the wall clock every TV deadline is set on (the new TV's serverClock reads it).
+					const pong = pongFrame(evt.t0, serverNow(), app.now());
 					if (pong) ws.send(JSON.stringify(pong));
 					break;
 				}

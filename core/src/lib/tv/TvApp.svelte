@@ -32,6 +32,7 @@
 	import T12Finale from './screens/T12Finale.svelte';
 	import { audioClock } from './clock';
 	import { playTestTone } from './tone';
+	import { serverClock } from './server-clock.svelte';
 	import PhaseVeil from './PhaseVeil.svelte';
 	import T13Board from './screens/T13Board.svelte';
 	import T04Stage from './screens/T04Stage.svelte';
@@ -107,6 +108,7 @@
 		const unwatch = watchSound(ctx(), (a) => {
 			if (!held) audio = a;
 		});
+		let stopPing: (() => void) | undefined;
 		client = openParty({
 			role: 'tv',
 			store: party,
@@ -115,9 +117,14 @@
 			connect: (path) => new WebSocket(`${location.origin.replace(/^http/, 'ws')}${path}`) as unknown as PartySocket,
 			coalesce: (apply) => createCoalescer(250, apply),
 			screenId: (fresh) => tvScreenId(undefined, fresh),
-			// The server's `tv:chime` comes before the scene: the first test plays on entry, a second one here.
+			// #2771: each open times this page against core's clock again (a burst, then every 30 s).
+			onOpen: () => (stopPing = serverClock.start((e) => client?.send(e))),
 			onFrame: (f) => {
-				if ((f as { type?: string }).type === 'tv:chime' && screen === 'T-08') void ring();
+				const e = f as { type?: string; t0?: number; wallAt?: number };
+				// The server's `tv:chime` comes before the scene: the first test plays on entry, a second one here.
+				if (e.type === 'tv:chime' && screen === 'T-08') void ring();
+				// Core's wall clock, the one its deadlines are on (not `serverAt`, its monotonic clock).
+				if (e.type === 'tv:pong' && e.t0 !== undefined && e.wallAt !== undefined) serverClock.pong(e.t0, e.wallAt);
 			}
 		});
 		// TV-43: back from hidden, the room is asked for whole again (TVS-34).
@@ -125,6 +132,7 @@
 		return () => {
 			unwatch();
 			unwire();
+			stopPing?.();
 			clearTimeout(toneEnd);
 			client?.close();
 		};

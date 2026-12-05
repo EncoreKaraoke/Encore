@@ -11,6 +11,7 @@
 	import FinaleCard from '../recap/FinaleCard.svelte';
 	import { noticeViews } from '../notices/queue';
 	import { cardOf, nextCardAt, reelIndex } from './finale';
+	import { serverClock } from '../server-clock.svelte';
 
 	let { tv }: { tv: TvSnapshot } = $props();
 
@@ -19,14 +20,16 @@
 	const startedAt = $derived(payload ? Date.parse(payload.reelStartedAt) : 0);
 	const notices = $derived(noticeViews(tv.notices, tv.people));
 
+	// On core's clock (#2771), so two TVs show the same card; it re-reads once the first pong sets the offset.
 	let index = $state(0);
 	$effect(() => {
 		const [n, start, ms] = [cards.length, startedAt, tv.timings.reelCardMs];
+		void serverClock.offsetMs;
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const tick = () => {
-			index = reelIndex(Date.now(), start, ms, n);
+			index = reelIndex(serverClock.now(), start, ms, n);
 			const due = nextCardAt(index, start, ms, n);
-			if (due !== null) timer = setTimeout(tick, Math.max(0, due - Date.now()) + 1);
+			if (due !== null) timer = setTimeout(tick, Math.max(0, due - serverClock.now()) + 1);
 		};
 		tick();
 		return () => clearTimeout(timer);

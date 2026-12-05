@@ -25,8 +25,18 @@ it('clockFrame relays nothing a copy should not follow', () => {
 });
 
 it('pongFrame echoes a finite t0 and refuses anything else', () => {
-	expect(pongFrame(42.5, 1000)).toEqual({ type: 'tv:pong', t0: 42.5, serverAt: 1000 });
-	for (const bad of [undefined, null, 'x', Number.NaN, {}]) expect(pongFrame(bad, 1000)).toBeNull();
+	expect(pongFrame(42.5, 1000, 2000)).toEqual({ type: 'tv:pong', t0: 42.5, serverAt: 1000, wallAt: 2000 });
+	for (const bad of [undefined, null, 'x', Number.NaN, {}]) expect(pongFrame(bad, 1000, 2000)).toBeNull();
+});
+
+// #2777: a Pi whose clock syncs after boot moves the wall clock and not the monotonic one. TV deadlines are wall time,
+// so the pong carries both, apart, and the ping is answered with the app's own clock (`app.now()`).
+it('a pong carries core monotonic and wall clocks apart, the wall one from app.now()', () => {
+	const bootedAt = 1_000;
+	const synced = Date.parse('2026-12-05T21:00:00Z');
+	expect(pongFrame(7, bootedAt + 50, synced)).toMatchObject({ serverAt: bootedAt + 50, wallAt: synced });
+	const ping = socketSource().split("case 'tv:ping': {")[1]!.split('case ')[0]!;
+	expect(ping).toContain('pongFrame(evt.t0, serverNow(), app.now())');
 });
 
 // A copy may only RECEIVE the clock: it is fed by the seat's telemetry alone, and a ping is answered to its sender only.

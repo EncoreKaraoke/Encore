@@ -146,8 +146,10 @@ export type ServerEvent =
 	| { type: 'tv:show'; show: TvShow }
 	// TV-ONLY, ~4 Hz: the seat's playhead as core received it (`serverAt`, core's ms clock), for copies to follow.
 	| { type: 'tv:clock'; entryId: string; positionSec: number; serverAt: number }
-	// To the ORIGIN only: the answer to its `tv:ping`, so a copy can learn its offset to core's clock.
-	| { type: 'tv:pong'; t0: number; serverAt: number }
+	// To the ORIGIN only: the answer to its `tv:ping`, so a copy can learn its offset to core's clock. `serverAt` is
+	// core's monotonic clock (a copy following `tv:clock`); `wallAt` is core's wall clock, the one every TV deadline is
+	// set on (reel start, intro end, notice expiry), which a clock sync after boot moves and the monotonic one doesn't.
+	| { type: 'tv:pong'; t0: number; serverAt: number; wallAt: number }
 	// TV-ONLY, on the host's "Show the night": the room's recap, built from what the room saw. See docs/SERVER.md#tonight.
 	| { type: 'tv:tonight'; tonight: Tonight }
 	// To the room's TV seat only: the host's test sound on Ready for tonight (proposal 39). The TV answers `tv:audio`.

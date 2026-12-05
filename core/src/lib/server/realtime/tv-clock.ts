@@ -19,7 +19,11 @@ export function clockFrame(
 }
 
 /** The answer to a `tv:ping`, or null for a malformed one. */
-export function pongFrame(t0: unknown, serverAt: number): Extract<ServerEvent, { type: 'tv:pong' }> | null {
+export function pongFrame(
+	t0: unknown,
+	serverAt: number,
+	wallAt: number
+): Extract<ServerEvent, { type: 'tv:pong' }> | null {
 	if (typeof t0 !== 'number' || !Number.isFinite(t0)) return null;
-	return { type: 'tv:pong', t0, serverAt };
+	return { type: 'tv:pong', t0, serverAt, wallAt };
 }
