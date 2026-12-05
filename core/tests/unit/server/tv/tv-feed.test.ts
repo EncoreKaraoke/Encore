@@ -255,6 +255,15 @@ describe('the featured crate on the TV (D-47)', () => {
 		raw.rooms.setFeatured(raw.activeRoomId, null, null, T0);
 		expect(tvFeaturedCrate(app)).toBeUndefined();
 	});
+
+	test('a crate with nothing ready to grab is not on the TV, so T-10 never shows it (T-10 §5)', () => {
+		const { app, raw } = appWith(['m1']);
+		const maker = raw.singers.create('Ruth', 2, T0, raw.activeRoomId);
+		const crate = raw.crates.create(raw.activeRoomId, 'Slow ones', null, maker.id, T0);
+		for (const id of ['m1', 'm2']) raw.crates.addItem(crate.id, id, T0);
+		raw.rooms.setFeatured(raw.activeRoomId, crate.id, null, T0);
+		expect(tvFeaturedCrate(app)).toBeUndefined();
+	});
 });
 
 describe('the lyric document for a turn (D-47)', () => {

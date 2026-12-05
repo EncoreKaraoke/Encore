@@ -3489,8 +3489,9 @@ doesn't grow; that route sends anyone not previewing back to `/tv`. Its page ren
   `location.origin` (TV-46).
 - **The shell (TV-47):** `?shell=android` is read once into `tvEnv().shell` (`env.ts`).
 - **The frame (ENC-TVF-002):** while the new TV is up, `html` is `font-size: min(100vw / 60, 100vh / 33.75)`, so
-  `1rem` is 16 px at 960 × 540 and every length is rem (TV-01, TV-02). The root holds the phase backdrop (opaque,
-  never a promoted layer) and the one scene, inset by `size.tv-safe-x/y` (48 / 27 px, TV-05). Type uses the
+  `1rem` is 16 px at 960 × 540 and every length is rem (TV-01, TV-02). The root is `position: absolute`, not fixed: a
+  fixed root is promoted itself as soon as anything inside it is (a hum), one layer more on every screen (TV-71). It
+  holds the phase backdrop (opaque, never a promoted layer) and the one scene, inset by `size.tv-safe-x/y` (48 / 27 px, TV-05). Type uses the
   `font.size.tv960.*` tokens, never under 20 px (24 px for sentences, TV-06).
 - **Which screen (TVS-06):** `screenOf(snapshot, local)` in `screen-of.ts`, in the table's order: offline over 3 s and
   not mid-song is T-16, then shut out (T-15), blocked sound on the main screen (T-07), a copy's board or words role
@@ -3711,6 +3712,24 @@ line while its song is being made, or for 3 s after it failed (SERVER.md, D-47 `
   schedules frames and nothing is focusable.
 - **Fixtures:** `?state=T-05` makes the song on stage at any moment still being made (stems working), and
   `T-05/error` has its vocals step failed, so both run at every crowd (`TV_SCREENS`).
+
+### T-10 Featured crate (ENC-TVL-610)
+
+`src/lib/tv/screens/T10Featured.svelte` on `/tv?ui=next` for scene `featured`, the server's 10 s card between songs
+when a crate becomes featured (D-09). It shows `featuredCrate` as the server sends it: at most 3 songs, each ready and
+not sung tonight; a crate with none ready is not sent, so the card never shows (`server/tv/featured.ts`).
+
+- **Layout:** the left column (616 at 960 × 540): the kicker ("Tonight's crate, picked by Alex"; who featured it, else
+  the maker, else none), the crate's name (96 px, orange, `NeonWord lines={2}` so it clamps at 2 lines inside its
+  halo), 3 `IdeaCard variant="row" ready` rows (56 tall, the flame in the song's colour, the Ready tag at the end) and
+  the footer, whose place a live room notice takes. The right column (a 200 px frame box): the QR plate at 160, "Join
+  at …" and the code. The host chip bottom-right. Nothing takes focus.
+- **Fit:** once per change on `frame.ts`, the column drops the footer first, then songs from the end, one always kept.
+- **Motion:** the name's halo hums (the screen's one loop, opacity on `::before`); under reduced motion it is still.
+  The name paints over its neighbours, so only the hum and the word over it are promoted (2 layers).
+- **Fixtures:** `T-10`, `T-10/long` (E2E.md "Fixture moments").
+- shortcut: the `glow-flicker` extra's flicker and trace come with that extra (ENC-TVX); the halo is unpainted until the
+  glow atlas (ENC-TVF-012).
 
 ### The stage and its stacking order
 

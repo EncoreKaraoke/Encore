@@ -329,11 +329,11 @@ export function createRoomChannel(app: EncoreApp, tv: TvChannel) {
 	/** `fixture`: a D-32 fixture room's own TV facts, which stand in for the box's (its code rotation, its start-up). */
 	function tvSnapshotOf(ws: Ws, room: RoomSnapshot, fixture?: FixtureTvFacts): TvSnapshot {
 		const screen = tv.screenState(ws);
-		const featuredCrate = tvFeaturedCrate(app);
+		const featuredCrate = fixture ? fixture.featuredCrate : tvFeaturedCrate(app);
 		const previousCode = fixture
 			? fixture.previousCode
 			: previousCodeOf(app.rooms.codeState(app.activeRoomId), app.now());
-		// A fixture room brings its own card (T-09's states); a real one asks the hub's.
+		// A fixture room brings its own card and crate (T-09's and T-10's states); a real one asks the hub's.
 		const hold = fixture ? (fixture.hold ?? null) : holdNow(room, !!featuredCrate);
 		return buildTvSnapshot(room, {
 			now: app.now(),

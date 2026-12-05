@@ -18,6 +18,8 @@ const PARTS = [
 	'src/lib/tv/notices/HostChip.svelte',
 	'src/lib/tv/screens/T01Attract.svelte',
 	'src/lib/tv/screens/T09Phase.svelte',
+	'src/lib/tv/screens/T10Featured.svelte',
+	'src/lib/tv/lobby/IdeaCard.svelte',
 	'src/lib/tv/PhaseVeil.svelte'
 ];
 let dir = '';
