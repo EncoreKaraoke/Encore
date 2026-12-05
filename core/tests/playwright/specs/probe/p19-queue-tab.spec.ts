@@ -23,7 +23,7 @@
 import { test, expect, type World } from '../../world/fixtures';
 import { SEL } from '../../world/selectors';
 import { startFakeWorker } from '../../world/workers';
-import { openBrowseFromHome, openQueue, openSheet } from '../../world/actors';
+import { openBrowseFromHome, openQueue, openSheet, queueReady } from '../../world/actors';
 import type { Page } from '@playwright/test';
 
 /** Two distinct local fixtures, matched by the substring their FILENAMES carry — search matches on title, so
@@ -218,20 +218,20 @@ test('with no player reporting, the clock never goes backwards and never passes 
 			)
 			.toBe(true);
 
-		await openBrowseFromHome(phone);
-		await phone.locator(SEL.search).fill(QUERY_A);
-		await phone.locator(SEL.addTurn).first().click();
-		await expect(phone.locator(SEL.npStripTitle)).toContainText(track.title);
-		await openQueue(phone);
-		await openSheet(phone);
-		await expect(phone.locator(SEL.queueNowCard).first()).toBeAttached();
+		await queueReady(phone, QUERY_A, track.id);
+		// The singer's own phone goes to /turn for their song, so another phone in the room reads the clock: the new
+		// Now bar's drawer card (C1c NowCard) at /now, its elapsed readout (#2007).
+		const watcher = await world.openPhone('P19Watch');
+		await watcher.goto('/now');
+		const elapsed = watcher.locator('[data-now-card="playing"] .time span').first();
+		await expect(elapsed).toBeVisible({ timeout: 30_000 });
 
 		// Past the 15s heartbeat by a clear margin, sampled every second because the readout is a whole number of
 		// seconds and the defect was a 14-second step.
 		const SAMPLES = 22;
 		const series: number[] = [];
 		for (let i = 0; i < SAMPLES; i += 1) {
-			const text = ((await phone.locator(SEL.queueElapsed).first().textContent()) ?? '').trim();
+			const text = ((await elapsed.textContent()) ?? '').trim();
 			const m = /^(\d+):(\d\d)$/.exec(text);
 			if (!m) throw new Error(`the elapsed readout is unreadable (${JSON.stringify(text)}), so no series exists`);
 			series.push(parseInt(m[1], 10) * 60 + parseInt(m[2], 10));
