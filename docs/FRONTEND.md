@@ -2344,8 +2344,19 @@ from the admin store; its job types, overrides and last 10 jobs come from `GET �
 - **Test this worker** is disabled offline, with its reason linked (`aria-describedby`); it opens A-10, still to
   come.
 - **Preview only (PH-01):** as A-07.
-- shortcut: the model pickers, the quality sliders and the steppers are part 2; until then the job cards show only
-  the on/off rows.
+- **The job cards' rows** save on change and roll back on a refusal (C-SET-01):
+  - Download: the audio source and Downloads at once.
+  - Stems: the Faster ↔ Better `QualitySlider`, the Stem model picker, Songs split at once and the device.
+  - Lyrics: Lyric timing, and the aligner and Whisper pickers.
+  - Each overridable row says "Default" or "Changed from default · Reset"; Reset is one `DELETE`, and its Undo puts
+    the override back.
+- **Pickers:** C13's select row opens a sheet of choices. A model whose weights aren't on the worker is listed but
+  disabled, "Not on this worker" (`stemOptions`; a select option can be `disabled`).
+- **Stems pairs:** only the profile's built-in, live-selectable ones. A refused save (`422 model_missing`) rolls the
+  row back and says "{worker} couldn't load {model}".
+- **The slider:** its thumb's `aria-valuetext` reads the visible output ("Balanced · HT-Demucs FT", or "Custom · …").
+- shortcut: the too-big-for-the-GPU confirm, the Slow on CPU tag, the model-missing helper, the Whisper quality
+  slider, the sheet's own Reset to the default and the laptop's native select aren't built yet.
 
 ### The /components gallery
 

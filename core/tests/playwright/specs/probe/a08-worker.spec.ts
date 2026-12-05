@@ -1,7 +1,8 @@
-// A-08 Worker detail (#2083, part 1) on a real build, previewed (DL-BLD-58), with fake workers on a real core: a job
-// turned off (and the last online worker's confirm), Forget with Undo, Rename, the offline state, the unknown id, and
-// who may reach it. shortcut: stems carries the toggles' cases; the model pickers, sliders and steppers (AT-01, 02, 07,
-// 10) are part 2, and AT-11's parity runs in the parity project.
+// A-08 Worker detail (#2083) on a real build, previewed (DL-BLD-58), with fake workers on a real core: a job turned off
+// (and the last online worker's confirm), Forget with Undo, Rename, the offline state, the unknown id and who may reach
+// it; then the models: a pick, its Reset and Undo, the phone's picker sheet, a refused model, and the slider's words.
+// shortcut: the fake worker lists no stems in its catalogue, so "Not on this worker" is pinned by worker-models.test.ts;
+// AT-11's parity runs in the parity project.
 import type { Browser, Page } from '@playwright/test';
 import { join } from 'node:path';
 import { test, expect, type World } from '../../world/fixtures';
@@ -159,6 +160,71 @@ test('A-08: an unknown id says so, and only an admin reaches the page or its wri
 	await expect(guest.getByText(w.notFound)).toHaveCount(0);
 	expect((await guest.request.put('/api/admin/workers/nope/settings', put)).status()).toBe(403);
 	expect((await guest.request.delete('/api/admin/workers/nope')).status()).toBe(403);
+});
+
+const stemRow = (page: Page) => page.getByRole('button', { name: new RegExp(`^${j.stemModel.label}`) });
+async function pickStem(page: Page, label: string) {
+	await stemRow(page).click();
+	await page.getByRole('radio', { name: label }).click();
+}
+
+test('A-08-AT-01, AT-02: a stem model picked in the phone sheet saves, its Reset goes back, and Undo picks it again', async ({
+	world,
+	browser
+}) => {
+	const up = await startFakeWorker(world, { workerId: 'a08-model', capabilities: ['fetch:ytdlp', 'stems', 'align'] });
+	try {
+		const page = await admin(world, browser);
+		await open(page, 'a08-model');
+		await expect(page.getByText(j.line.changed)).toHaveCount(0);
+		await pickStem(page, 'HT-Demucs 6-stem');
+		await expect(page.getByText(w.toast.saved('a08-model', 'HT-Demucs 6-stem'))).toBeVisible();
+		await expect(stemRow(page)).toContainText('HT-Demucs 6-stem');
+		await expect(page.getByText(j.line.changed)).toBeVisible();
+		if (SHOTS) await page.screenshot({ path: join(SHOTS, 'a08-changed-p390.png'), fullPage: true });
+		await page.getByRole('button', { name: j.line.reset, exact: true }).click();
+		await expect(page.getByText(j.line.changed)).toHaveCount(0);
+		await page.getByRole('button', { name: t.admin.library.undo }).click();
+		await expect(page.getByText(j.line.changed)).toBeVisible();
+		await expect(page.getByRole('button', { name: w.resetAll(1) })).toBeVisible();
+	} finally {
+		await up.stop();
+	}
+});
+
+test('A-08-AT-07: a model the worker can’t run is refused (422): the row rolls back and says why', async ({
+	world,
+	browser
+}) => {
+	const up = await startFakeWorker(world, { workerId: 'a08-norof', capabilities: ['fetch:ytdlp', 'stems', 'align'] });
+	try {
+		const page = await admin(world, browser);
+		await open(page, 'a08-norof');
+		await pickStem(page, 'BS-RoFormer');
+		await expect(page.getByText(w.toast.loadFailed('a08-norof', 'BS-RoFormer'))).toBeVisible();
+		await expect(stemRow(page)).not.toContainText('BS-RoFormer');
+		await expect(page.getByText(j.line.changed)).toHaveCount(0);
+	} finally {
+		await up.stop();
+	}
+});
+
+test('A-08-AT-10: the quality slider’s aria-valuetext is its visible output', async ({ world, browser }) => {
+	const up = await startFakeWorker(world, { workerId: 'a08-slide', capabilities: ['fetch:ytdlp', 'stems', 'align'] });
+	try {
+		const page = await admin(world, browser);
+		await open(page, 'a08-slide');
+		const thumb = page.getByRole('slider', { name: j.quality.label });
+		const output = page.locator('output.out');
+		await expect(output).toHaveText(j.quality.output(j.quality.faster, 'HT-Demucs'));
+		expect(await thumb.getAttribute('aria-valuetext')).toBe(await output.textContent());
+		await thumb.focus();
+		await page.keyboard.press('ArrowRight');
+		await expect(output).toHaveText(j.quality.output(j.quality.balanced, 'HT-Demucs FT'));
+		await expect(thumb).toHaveAttribute('aria-valuetext', j.quality.output(j.quality.balanced, 'HT-Demucs FT'));
+	} finally {
+		await up.stop();
+	}
 });
 
 test.describe('on a box without the preview (PH-01: A-08 switches with ENC-ADMA-090)', () => {
