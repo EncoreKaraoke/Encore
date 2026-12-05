@@ -65,6 +65,14 @@
 		max-width: calc(var(--enc-size-phone) * 2.3);
 		min-width: 0;
 	}
+	/* Signed out on a laptop the door centres its child; the prototype draws A-05 in its page column instead, from the
+	   top left at the main column's inset (xl, 2xl). */
+	@media (width >= 60em) {
+		:global(.door) > .page {
+			place-self: start;
+			margin: calc(var(--enc-space-xl) - var(--enc-space-2xl)) var(--enc-space-base) 0;
+		}
+	}
 	header {
 		display: grid;
 		gap: var(--enc-space-2xs);

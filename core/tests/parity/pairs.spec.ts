@@ -16,6 +16,7 @@ import {
 	type Pair
 } from './harness';
 import { PAIRS } from './pairs';
+import { seedPrototypeLibrary } from './admin-library';
 import { attachSemantic, attachShots, labelPair } from './report/attach';
 import { matchShot } from './match';
 import {
@@ -34,14 +35,16 @@ import { soundOn } from '../playwright/world/tv-room';
 
 const PROTO = `http://127.0.0.1:${process.env.ENCORE_PARITY_PORT}`;
 
-/** A core on a fresh media dir, stopped and cleaned with the worker. */
+/** A core on a fresh media dir, `seed` written into it before boot, stopped and cleaned with the worker. */
 const coreFixture = (
-	env?: Record<string, string>
+	env?: Record<string, string>,
+	seed?: (mediaDir: string) => void
 ): [(args: object, use: (c: Core) => Promise<void>) => Promise<void>, { scope: 'worker' }] => [
 	// Playwright requires a destructured first argument, even when the fixture takes none.
 	// eslint-disable-next-line no-empty-pattern
 	async ({}, use) => {
 		const mediaDir = mkdtempSync(join(tmpdir(), 'enc-parity-media-'));
+		seed?.(mediaDir);
 		const core = await startCore({ mediaDir, env });
 		await use(core);
 		await core.stop();
@@ -52,11 +55,13 @@ const coreFixture = (
 
 /** One core per worker, booted only when a test reaches the app side, with the fixture door and the preview UI on
  *  (QA-02, #2810): a pair's `?at=` loads its moment, and the new screens draw rather than the old ones (DL-BLD-58).
- *  The TV's pairs get a core of their own. The build needs ENCORE_FIXTURES=1 too (docs/E2E.md "Parity harness"). */
+ *  The TV's pairs get a core of their own, and so do the admin's, its library the prototype's songs (admin-library.ts).
+ *  The build needs ENCORE_FIXTURES=1 too (docs/E2E.md "Parity harness"). */
 const PARITY_ENV = { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' };
-const test = base.extend<object, { core: Core; tvCore: Core; phone: string }>({
+const test = base.extend<object, { core: Core; tvCore: Core; adminCore: Core; phone: string }>({
 	core: coreFixture(PARITY_ENV),
 	tvCore: coreFixture(PARITY_ENV),
+	adminCore: coreFixture(PARITY_ENV, (dir) => void seedPrototypeLibrary(dir)),
 	// One joined phone per worker: its `encore_singer` cookie, so a phone pair's route opens past the join page. It
 	// joins as Sam, the `me` of every moment in tests/fixtures/party that has one.
 	phone: [async ({ core }, use) => use((await joinOverHttp(core.baseURL, 'Sam')).cookie), { scope: 'worker' }]
@@ -328,6 +333,6 @@ for (const pair of PAIRS) {
 		};
 		if (tv) test(`app ${title}`, ({ page, tvCore }, info) => appSide(page, tvCore, info));
 		else if (phoneSide) test(`app ${title}`, ({ page, core, phone }, info) => appSide(page, core, info, phone));
-		else test(`app ${title}`, ({ page, core }, info) => appSide(page, core, info));
+		else test(`app ${title}`, ({ page, adminCore }, info) => appSide(page, adminCore, info));
 	}
 }

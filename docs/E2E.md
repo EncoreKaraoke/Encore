@@ -87,6 +87,9 @@ The phone and admin pairs (#2810):
   worker, as Sam, the `me` of every moment.
 - **A signed-in admin.** An admin pair past the doors (every `A-` but A-04 sign-in and A-05 key help) signs in on both
   sides: the app page with the test core's key, the prototype tab with its own sign-in (`sessionStorage` `enc-admin`).
+- **The admin's library.** The admin pairs get a core of their own whose library is the prototype's songs
+  (`tests/parity/admin-library.ts`, from its `party.js` and `admin-data.js`): titles, artists, durations, sizes, plays
+  and which are made. Keep, reports and failed jobs live in the database and aren't seeded.
 - **The moment, held.** The page's first paint is the fixture, but its socket's hello is answered with the real room,
   so the pair's `?at=` moment is posted to the fixture door again and its snapshot waited for. A page that opens no
   socket keeps its first paint, and so does an admin pair.
