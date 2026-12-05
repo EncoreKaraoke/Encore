@@ -34,7 +34,7 @@ export const PAIRS: Pair[] = [
 	{"screen":"C-10","name":"Packed","proto":"prototypes/app/client/index.html?at=packed#people","app":"/room/people?at=packed","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"C-11","name":"Someone else, no host","proto":"prototypes/app/client/index.html?at=theo#person/priya","app":"/room/people/priya?at=theo","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"C-11","name":"Away person","proto":"prototypes/app/client/index.html#person/ruth","app":"/room/people/ruth?at=arrive&state=joined","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
-	{"screen":"C-11","name":"You","proto":"prototypes/app/client/index.html#person/me","app":"/room/people/me?at=arrive&state=joined","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
+	{"screen":"C-11","name":"You","proto":"prototypes/app/client/index.html#person/me","app":"/room/people/sam?at=arrive&state=joined","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"C-11","name":"Confirm","proto":"prototypes/app/client/index.html#confirm/rmguest:priya","app":null,"viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"C-11","name":"Unknown","proto":"prototypes/app/client/index.html#person/nobody","app":"/room/people/nobody?at=arrive&state=joined","viewports":["p390","p320","t768","w1280"],"mode":"visual"},
 	{"screen":"C-12","name":"Default: Belters, Duets, Warm-up, Last call","proto":"prototypes/app/client/index.html?at=theo#host-crates","app":"/room/crates?at=theo","viewports":["p390","p320","t768","w1280"],"mode":"visual"},

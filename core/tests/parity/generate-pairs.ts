@@ -119,11 +119,13 @@ function routeMap(arch: string): { map: Map<string, string>; byScreen: Map<strin
 
 /** Params the prototype hash never carries, from the fixture room (01 §7; tests/fixtures/party, every moment). */
 const FIXTURE_PARAMS: Record<string, string> = { code: 'PINE42' };
+/** The prototype's "me" is this phone; the fixture room's own singer for it is Sam (`sam`). */
+const ME = 'sam';
 
 /** Fills `[param]` segments from the hash's later segments, then the fixture room; null when neither has one. */
 function fill(template: string, rest: string[]): string | null {
 	const params = (template.match(/\[[^\]]+\]/g) ?? []).map((p) => p.slice(1, -1));
-	const values = params.map((p, i) => rest[i] ?? FIXTURE_PARAMS[p]);
+	const values = params.map((p, i) => (p === 'personId' && rest[i] === 'me' ? ME : (rest[i] ?? FIXTURE_PARAMS[p])));
 	if (values.some((v) => v === undefined)) return null;
 	let i = 0;
 	return template.replace(/\[[^\]]+\]/g, () => encodeURIComponent(values[i++]));
