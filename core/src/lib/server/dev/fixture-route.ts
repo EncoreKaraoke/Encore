@@ -24,11 +24,19 @@ import { markFixtureRemoved } from '$lib/server/fixture-removed';
 import { markFixtureReturning } from '$lib/server/fixture-returning';
 import { markFixtureTv, type FixtureTv } from '$lib/server/fixture-tv';
 import type { RoomSnapshot } from '$lib/contract/state';
+import type { ScreenInvite } from '$lib/contract/screens';
 import { joinedSingerId } from '$lib/server/host-gate';
 import { answerLibrary } from './fixture-library';
 
 export const FIXTURE_PATH = '/api/dev/fixture';
 const SETTINGS_PATH = '/api/room/settings';
+const INVITE_PATH = '/api/room/screens/invite';
+
+/** C-09 (app.js): the prototype's screen code and typed address, for the next screen of the room `code`. */
+export const fixtureInvite = (code: string, now: number): ApiOk<ScreenInvite> => ({
+	ok: true,
+	data: { code: 'TV-2', url: `http://encore.local/${code}/tv`, expiresAt: new Date(now + 10 * 60_000).toISOString() }
+});
 
 type Publisher = { publish(topic: string, data: string): unknown };
 
@@ -77,6 +85,16 @@ export async function handleFixture(event: RequestEvent): Promise<Response | nul
 		const answer = answerLibrary(current, url);
 		if (answer && joinedSingerId(event.cookies)) return answer;
 	}
+	// C-09: a served room's Add a screen shows the prototype's invite, not the box's own.
+	if (
+		current &&
+		request.method === 'POST' &&
+		url.pathname === INVITE_PATH &&
+		fixturesOn() &&
+		localCaller(event) &&
+		joinedSingerId(event.cookies)
+	)
+		return json(fixtureInvite(String(current.snapshot.room.code), getApp().now()));
 	// C-02 §2 `savefail=1`: the room's settings saves fail while this room is served, as a refused save would.
 	if (
 		current?.saveFails &&
