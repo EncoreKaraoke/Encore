@@ -1,5 +1,5 @@
 {
-	"about": "The TV's budgets: every 04 §8 row and the §8.1 table (EncoreUI-Assets implementation/04-tv-guidelines.md, tightened 2026-12-03), each a MUST. Every leg reads its numbers from here (ENC-TVP-012); a row with `pending` names the issue that builds its leg. Changing a number needs the owner's review (CODEOWNERS). Bytes are 1000-based, as the bundle table prints KB.",
+	"about": "The TV's budgets: every 04 §8 row and the §8.1 table (EncoreUI-Assets implementation/04-tv-guidelines.md, tightened 2026-12-03), each a MUST. Every leg reads its numbers from here (ENC-TVP-012); a row with `pending` names the issue that builds its leg. Changing a number needs the owner's review (CODEOWNERS). Bytes are 1000-based, as the bundle table prints KB. perf (the ruling on #3012): a frame gap is over `frameGapMs` to the whole ms, so a gap of exactly 50 passes; a long task whose traced work (script, style, layout, paint) totals under `hostPauseWorkMs` is a host pause, reported and not failed, as is a frame gap inside it. A lyric row's clip-and-mirror wipe pair is one layer and one animation (TVS-28a).",
 	"bundle": {
 		"gate": "core-gate",
 		"jsGzBytes": 100000,
@@ -15,6 +15,7 @@
 		"framesOverGap": 0,
 		"longTaskMs": 50,
 		"longTasks": 0,
+		"hostPauseWorkMs": 5,
 		"dom": 800,
 		"layers": 4
 	},

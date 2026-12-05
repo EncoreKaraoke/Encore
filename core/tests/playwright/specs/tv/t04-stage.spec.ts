@@ -476,7 +476,7 @@ test('T-04-AT-08: no focusable control; the D-pad leaves focus on body and Back 
 
 // T-04 §8: nothing is promoted for overlap with the running wipe or progress (it was the track and the middle, as one
 // 864×373 layer, while the track's z-index painted it after the middle).
-test('T-04-AT-09: mid-song with motion on, no layer is promoted for overlap', async ({ browser, world }) => {
+test('T-04 §8: mid-song with motion on, no layer is promoted for overlap', async ({ browser, world }) => {
 	const { ctx, page } = await open(browser, world.baseURL, 'at=theo');
 	try {
 		await page.emulateMedia({ reducedMotion: 'no-preference' });

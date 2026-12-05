@@ -6,6 +6,7 @@
 import { expect, type CDPSession, type Page, type TestInfo } from '@playwright/test';
 import { formatFailures, quality, type Failure } from '../../parity/quality';
 import { TV_BUDGETS } from './tv-budgets';
+import { slowGaps, splitLongTasks } from './tv-perf-rules';
 
 /** 04 TV-01: the set's viewport, and its DPR. */
 export const TV_VIEWPORT = { width: 960, height: 540 } as const;
@@ -294,7 +295,8 @@ export interface PerfOptions {
 }
 
 /** TVS-38: over `seconds` at `rate`× CPU, 0 long tasks, 0 frame gaps over 50 ms, median ≥ 60 fps and p5 ≥ 55 fps,
- *  and no Layout or style recalc inside a FireAnimationFrame. On failure, `trace.json` and `frames.json` are
+ *  and no Layout or style recalc inside a FireAnimationFrame. A gap is over 50 to the whole ms, and a host pause (a
+ *  long task with under 5 ms of traced work) is noted, not failed (tv-perf-rules.ts). On failure, `trace.json` and `frames.json` are
  *  attached. shortcut: frame times come from a harness rAF tap until `$lib/tv/frame.ts` (TV-29) exposes its own. */
 export async function tvPerf(page: Page, o: PerfOptions): Promise<string[]> {
 	await page.evaluate(() => {
@@ -315,13 +317,17 @@ export async function tvPerf(page: Page, o: PerfOptions): Promise<string[]> {
 		};
 		requestAnimationFrame(tap);
 	});
+	let anchorMs = 0;
 	const events = await traced(page, o.rate, ['devtools.timeline'], async () => {
 		// Starting the trace and the throttle costs the page a task or two: count from after they settle.
 		await page.waitForTimeout(SETTLE_MS);
-		await page.evaluate(() => {
+		// The reset also stamps the trace (`TimeStamp`), so a long task's page time maps onto the trace's clock.
+		anchorMs = await page.evaluate(() => {
 			const w = window as unknown as { __tvFrames: number[]; __tvLong: unknown[] };
 			w.__tvFrames.length = 0;
 			w.__tvLong.length = 0;
+			console.timeStamp('tv:perf');
+			return performance.now();
 		});
 		await page.waitForTimeout(o.seconds * 1000);
 	});
@@ -335,9 +341,25 @@ export async function tvPerf(page: Page, o: PerfOptions): Promise<string[]> {
 	const p5 = quantile(fps, 0.05);
 	const out: string[] = [];
 	const at = `${o.state} at ${o.rate}× CPU`;
-	for (const t of long.filter((x) => x.ms > TV_BUDGET.longTaskMs))
+	const main = mainThread(events);
+	// The ruling on #3012 (tv-perf-rules.ts): a long task with under `hostPauseWorkMs` of traced work is the host
+	// pausing the page. It is reported (a note on the test, and the log) and does not fail, nor does a gap inside it.
+	const stamp = main.find((e) => e.name === 'TimeStamp' && e.args?.data?.message === 'tv:perf');
+	const { real, pauses } = splitLongTasks(
+		long,
+		main,
+		stamp ? { ts: stamp.ts, ms: anchorMs } : null,
+		TV_BUDGET.longTaskMs,
+		TV_BUDGET.hostPauseWorkMs
+	);
+	for (const t of real)
 		out.push(`long task: ${Math.round(t.ms)} ms at ${Math.round(t.start)} ms${t.who ? ` (${t.who})` : ''}, ${at}`);
-	const slow = gaps.filter((g) => g > TV_BUDGET.frameGapMs);
+	for (const p of pauses) {
+		const note = `host pause: ${Math.round(p.ms)} ms at ${Math.round(p.start)} ms, ${p.workMs.toFixed(1)} ms of traced work, ${at}`;
+		console.log(`tvPerf: ${note}`);
+		o.testInfo?.annotations.push({ type: 'tv-perf host pause', description: note });
+	}
+	const slow = slowGaps(frames, TV_BUDGET.frameGapMs, pauses).gaps;
 	if (slow.length)
 		out.push(
 			`frames: ${slow.length} gaps over ${TV_BUDGET.frameGapMs} ms (worst ${Math.round(Math.max(...slow))} ms), ${at}`
@@ -350,7 +372,6 @@ export async function tvPerf(page: Page, o: PerfOptions): Promise<string[]> {
 	if (o.frameMsP95 !== undefined && !(p95 <= o.frameMsP95 + 1))
 		out.push(`frames: p95 ${p95.toFixed(1)} ms, over the extra's ${o.frameMsP95} ms, ${at}`);
 	// Layout in rAF: a Layout or UpdateLayoutTree that starts inside a FireAnimationFrame on the same thread.
-	const main = mainThread(events);
 	const fires = main.filter((e) => e.name === 'FireAnimationFrame' && e.dur);
 	const nested = main.filter(
 		(e) =>

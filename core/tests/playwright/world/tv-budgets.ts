@@ -19,6 +19,8 @@ export interface TvBudgets {
 		framesOverGap: number;
 		longTaskMs: number;
 		longTasks: number;
+		/** A long task with less traced work than this is a host pause: noted, not failed (#3012). */
+		hostPauseWorkMs: number;
 		dom: number;
 		layers: number;
 	};
