@@ -2,9 +2,8 @@
   room loves, then Sung tonight) without the crate's songs; typing searches the library. Tick songs, by id, so ticks
   survive a new query; the pinned footer adds them in one `add-many` with one Undo. A failed save keeps the sheet and
   its ticks; `locked` or a crate gone closes it, and the page under it says why (`onfail`). Offline the ticks still
-  work and Add waits.
-  shortcut: the search is the library part only; the online part ("From online", needs prep) joins with the route
-  (part 2, over C-13). -->
+  work and Add waits. From 3 characters, online, the search's online part adds songs the box would fetch (needs prep).
+  -->
 <script lang="ts">
 	import { t } from '$lib/copy';
 	import type { SearchLibraryResult, Song } from '$lib/contract';
@@ -15,6 +14,7 @@
 	import Plus from '$lib/components/enc/icons/Plus.svelte';
 	import { toast } from '$lib/components/enc/toast/toast';
 	import { songViewOf } from '$lib/client/discover/discover';
+	import { ONLINE_MIN } from '$lib/client/search/query.svelte';
 	import PickRow from './PickRow.svelte';
 	import { historyOf, matchesOf, serverApi, toggled, type AddSongsApi } from './add-songs';
 
@@ -51,28 +51,38 @@
 
 	let q = $state('');
 	let found = $state<SearchLibraryResult | null>(null);
+	let online = $state<Song[]>([]);
+	let onlineFailed = $state(false);
 	let searching = $state(false);
 	let searchFailed = $state(false);
 	let ctl: AbortController | null = null;
+	/** The library part answers on its own; the online part, from 3 characters and only online, joins when it lands. */
 	async function search(raw: string): Promise<void> {
 		q = raw;
 		ctl?.abort();
 		found = null;
+		online = [];
+		onlineFailed = false;
 		searchFailed = false;
 		const query = raw.trim();
 		if (!query) return void (searching = false);
 		const mine = new AbortController();
 		ctl = mine;
 		searching = true;
+		const onl = query.length >= ONLINE_MIN && !offline ? api.online(query, mine.signal) : null;
 		const r = await api.search(query, mine.signal);
 		if (ctl !== mine) return;
 		searching = false;
 		if (r) found = r;
 		else searchFailed = true;
+		const o = await onl;
+		if (ctl !== mine || onl === null) return;
+		if (o) online = o;
+		else onlineFailed = true;
 	}
 
 	const typing = $derived(q.trim() !== '');
-	const rows = $derived(typing ? (found ? matchesOf(found, inCrate) : []) : (history ?? []));
+	const rows = $derived(typing ? (found ? matchesOf(found, inCrate, online) : []) : (history ?? []));
 	const pending = $derived(typing ? searching : history === null && !historyFailed);
 
 	// By id, in the order ticked: a tick survives a new query (§11).
@@ -115,8 +125,14 @@
 	<div class="body">
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div data-region="crate-search" onkeydown={onkeydown}>
-			<!-- No visible label: the field's name is its placeholder, "Song or artist", as on G-06. -->
-			<SearchField value={q} mode="field" oninput={(v) => void search(v)} onclear={() => void search('')} />
+			<!-- No visible label: the placeholder is G-06's "Song or artist", the name "Search songs to add". -->
+			<SearchField
+				value={q}
+				mode="field"
+				ariaLabel={a.searchLabel}
+				oninput={(v) => void search(v)}
+				onclear={() => void search('')}
+			/>
 		</div>
 		<div class="picks" data-region="crate-picks">
 			<p class="heading">{typing ? a.matches : a.history}</p>
@@ -144,6 +160,7 @@
 				{:else}
 					<p class="none">{a.none}</p>
 				{/if}
+				{#if typing && onlineFailed && !searchFailed}<p class="none" role="status">{t.search.onlineError}</p>{/if}
 			</Loading>
 		</div>
 	</div>

@@ -48,6 +48,8 @@
 		song('rolling', 'Rolling in the Deep', 'Adele'),
 		song('wannabe', 'Wannabe', 'Spice Girls')
 	];
+	// The online part's: songs the box would fetch, so they need prep.
+	const ONLINE: Song[] = [song('on-dancing-own', 'Dancing On My Own', 'Robyn', 'prep')];
 	// Belters holds 7, three of them on tonight's shelves, so the list leaves them out.
 	const BELTERS = {
 		id: 'belters',
@@ -55,6 +57,7 @@
 		songIds: ['bohemian', 'hey-jude', 'wannabe', 'valerie', 'jolene', 'rolling', 'sweet-caroline']
 	};
 	const shelf = (id: Shelf['id'], songs: Song[]): Shelf => ({ id, title: `shelf.${id}.title`, songs, seeAll: true });
+	const has = (s: Song, q: string) => `${s.title} ${s.artist}`.toLowerCase().includes(q.toLowerCase());
 	const SHELVES: Shelf[] = [shelf('room-loves', SONGS.slice(0, 10)), shelf('sung-tonight', SONGS.slice(5, 20))];
 
 	type View = { add?: 'failed' | 'locked'; offline?: boolean; empty?: boolean; searchFails?: boolean };
@@ -77,15 +80,15 @@
 	function apiFor(v: View): AddSongsApi {
 		return {
 			shelves: async () => (v.empty ? [] : SHELVES),
+			online: async (q) => (v.searchFails ? null : ONLINE.filter((s) => has(s, q))),
 			search: async (q) => {
 				if (v.searchFails) return null;
-				const has = (s: Song) => `${s.title} ${s.artist}`.toLowerCase().includes(q.toLowerCase());
 				return {
 					part: 'library' as const,
 					q,
-					ready: SONGS.filter((s) => s.state !== 'cant' && has(s)),
-					cant: SONGS.filter((s) => s.state === 'cant' && has(s)),
-					total: SONGS.filter(has).length
+					ready: SONGS.filter((s) => s.state !== 'cant' && has(s, q)),
+					cant: SONGS.filter((s) => s.state === 'cant' && has(s, q)),
+					total: SONGS.filter((s) => has(s, q)).length
 				};
 			},
 			add: async (_id, ids) => {

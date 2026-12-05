@@ -2826,7 +2826,7 @@ the name rule, unit-tested.
   empty, too long or unchanged goes back to the name and sends nothing. "Saved" under it for 2 s; the title follows.
 - **Fewer than 3 ready** (`readyCount`, items whose song isn't `cant`): the warn plate, and Feature it waits with
   "Needs 3 ready songs".
-- **Add songs:** the one primary, a link to C-14 (`/room/crates/{id}/add`).
+- **Add songs:** the one primary; it opens C-14's sheet at `/room/crates/{id}/add`.
 - **Songs:** C6 rows (`context: 'crate'`), one per item with its song, numbered, with ≤ 1 tag (can't / prep / on hold).
   Move by grip, keyboard or ⋯, remove by swipe or ⋯: each shows at once (the playlist's `applyOp`), takes the server's
   order after, rolls back on a refusal, and toasts with Undo, which spends the op's token (D-42). Songs the library
@@ -3272,22 +3272,28 @@ default) in RoomShell with the `people` control and Back to C-10. It reads the p
 
 ### C-14 Add songs to a crate
 
-`src/lib/client/room/crates/AddSongsSheet.svelte`, a tall `ResponsiveSheet` (part 1 of #2064; the
-`/room/crates/[crateId]/add` route over C-13 is part 2). Its lists and server calls are `add-songs.ts`; the row is
-`PickRow.svelte`.
+`src/lib/client/room/crates/AddSongsSheet.svelte`, a tall `ResponsiveSheet` over C-13. Its lists and server calls are
+`add-songs.ts` (on `$lib/party/api`); the row is `PickRow.svelte`.
 
+- **Route:** C-13's Add songs opens it at the shallow `/room/crates/{id}/add` (a `lazySheet`, AR-08); a cold load of
+  that URL (`[crateId]/add/`, C-13's own load) opens it in place. Closing it, and an add, go Back to C-13's entry
+  (`closeSheetTo`), so Back from there is C-12, never the sheet. With `crates` locked the URL shows C-24 instead.
 - **Lists:** empty, the room's history: The room loves, then Sung tonight, deduped, without the crate's songs, at most 12
-  (`GET /api/room/shelves`). Typing searches the library (`GET /api/songs/search?part=library`, the field's 150 ms):
-  "Matches", the ready ones then the ones it can't make, at most 12, the matched letters in `<mark>`. A row says
-  " · needs prep", " · can't make tonight" or " · on hold" after the artist; all are tickable.
-- **Ticks** are by song id in the order made, so they survive a new query. The pinned footer reads "Tick songs to
+  (`GET /api/room/shelves`). Typing searches (`GET /api/songs/search`, the field's 150 ms): "Matches", the library's
+  ready ones, then from 3 characters and online the online part's (they need prep), then the ones it can't make, at
+  most 12, the matched letters in `<mark>`. An online part that fails says so under the rows. A row says " · needs
+  prep", " · can't make tonight" or " · on hold" after the artist; all are tickable. The field's name is "Search songs
+  to add", never shown; its placeholder is G-06's.
+- **Ticks** are by song id in the order made, so they survive a new query, at most one add-many's 50, so the toast
+  counts what was sent. The pinned footer reads "Tick songs to
   add" (disabled) or "Add {n} songs"; Add sends one `PUT /api/room/crates/{id}/items { op: 'add-many' }` (D-42), closes
   and toasts "Added {n} songs to {crate}" with an Undo that spends the call's token. A failed save toasts "Couldn't
   save · Try again" and keeps the sheet and its ticks; `locked` or `not_found` closes it for the page to explain
   (`onfail`). Offline: the S-01 line, ticks still work, Add waits. Esc clears a typed query before it closes.
 - **Gallery:** section `C-14`, on a held API (`?c14=default|save-fails|locked|offline|first-night|search-fails`);
-  `tests/component/c14.spec.ts`.
-- shortcut: the search is the library part only; the online part comes with the route (part 2).
+  `tests/component/c14.spec.ts`; the route is `tests/playwright/specs/probe/room-add-songs.spec.ts`.
+- shortcut: the parity project skips every `(client)` pair until its harness joins a phone, so C-14-AT-04 is compared
+  from the probe's frames.
 
 ### C-22 Take host
 
