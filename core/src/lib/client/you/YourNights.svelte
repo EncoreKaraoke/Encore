@@ -1,0 +1,183 @@
+<!-- G-33 Your nights (/you/nights): Keep my nights, then the nights this person kept, newest first, each opening its
+  recap. One fetch (D-35 `GET /api/me/nights`, which also refreshes You's count); the switch saves through C13 with
+  `PUT /api/me/nights/keep`, optimistic and never queued offline. Switched off, the list hides behind the empty block.
+  shortcut: a row opens the old phone's night page until G-34 (#2031) builds `/you/nights/[id]`. -->
+<script lang="ts">
+	import { onMount, untrack } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { t } from '$lib/copy';
+	import type { MeNights } from '$lib/contract/nights';
+	import { api } from '$lib/party/api';
+	import { party } from '$lib/party/store.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import Loading from '$lib/components/enc/loading/Loading.svelte';
+	import SettingsGroup from '$lib/components/enc/settings/SettingsGroup.svelte';
+	import SettingsRow from '$lib/components/enc/settings/SettingsRow.svelte';
+	import Back from '$lib/components/enc/icons/Back.svelte';
+	import Moon from '$lib/components/enc/icons/Moon.svelte';
+	import { focusPageHeading } from '$lib/client/shell/focus';
+	import { loadNights } from './nights';
+	import NightRow from './NightRow.svelte';
+
+	const n = t.you.nights;
+	const YOU = '/you';
+
+	/** `undefined` while on the way, `null` when it failed. */
+	let data = $state<MeNights | null | undefined>(undefined);
+	async function load(): Promise<void> {
+		data = undefined;
+		data = await loadNights(party.me?.singerId);
+	}
+	// Once the phone knows who it is (a cold load waits for the snapshot); refetched on each arrival (§7).
+	$effect(() => {
+		if (party.me?.singerId) untrack(() => void load());
+	});
+
+	const online = $derived(party.connection === 'online');
+
+	async function setKeep(keep: boolean): Promise<void> {
+		const res = await api.put<{ keep: boolean }>('/api/me/nights/keep', { keep });
+		if (!res.ok) throw res;
+		if (data) data = { ...data, keep: res.data.keep };
+	}
+
+	// Back (AR-42): the entry before when it is /you, else /you in this one's place.
+	let fromYou = false;
+	afterNavigate((nav) => {
+		fromYou = nav.type !== 'enter' && nav.from?.url.pathname === YOU;
+	});
+	function back(): void {
+		if (fromYou) history.back();
+		else void goto(resolve(YOU), { replaceState: true });
+	}
+	onMount(() => focusPageHeading());
+</script>
+
+<main data-screen="G-33" class="g33">
+	<div class="top" data-region="page-head">
+		<Button variant="secondary" size="icon" aria-label={t.nav.back} onclick={back}><Back aria-hidden="true" /></Button>
+		<h1 tabindex="-1">{n.title}</h1>
+	</div>
+
+	<div class="body" data-region="page-body">
+		<Loading pending={data === undefined} label={t.state.loading.nights} shape="rows" count={3} sub={false}>
+			{#if data === null}
+				<div class="error" role="alert">
+					<p>{t.state.someDidntLoad}</p>
+					<span><Button variant="secondary" size="tap" onclick={() => void load()}>{t.state.tryAgain}</Button></span>
+				</div>
+			{:else if data}
+				<SettingsGroup title={n.groupHistory}>
+					<SettingsRow
+						label={n.keepLabel}
+						helper={n.keepHint}
+						disabledReason={online ? undefined : t.state.conn.wait}
+						control={{ kind: 'toggle', checked: data.keep, onchange: setKeep }}
+					/>
+				</SettingsGroup>
+				{#if data.keep && data.nights.length}
+					<ul class="rows" data-region="nights-list">
+						{#each data.nights as night, i (night.id)}
+							<li><NightRow night={night} index={i} /></li>
+						{/each}
+					</ul>
+				{:else}
+					<div class="empty" data-region="nights-empty">
+						<Moon aria-hidden="true" />
+						<h2>{n.emptyTitle}</h2>
+						<p>{data.keep ? n.emptyOn : n.emptyOff}</p>
+					</div>
+				{/if}
+			{/if}
+		</Loading>
+	</div>
+</main>
+
+<style>
+	.g33,
+	.body {
+		display: flex;
+		flex-direction: column;
+		gap: var(--enc-space-lg);
+		min-width: 0;
+	}
+	.g33 {
+		padding: var(--enc-space-xs) var(--enc-space-base) var(--enc-space-xl);
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--enc-space-sm);
+		min-height: var(--enc-size-tap);
+	}
+	h1 {
+		margin: 0;
+		min-width: 0;
+		font-family: var(--enc-font-family-sign);
+		font-weight: var(--enc-font-weight-bold);
+		font-stretch: condensed;
+		font-size: calc(var(--enc-font-size-phone-title) * 1.25);
+		line-height: var(--enc-font-line-height-tight);
+		outline: none;
+	}
+	.rows {
+		display: grid;
+		gap: var(--enc-space-2xs);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	/* §3 row 5: the empty block, the moon in the add colour. */
+	.empty {
+		display: grid;
+		gap: var(--enc-space-md);
+		justify-items: start;
+		padding: var(--enc-space-xl);
+		border: var(--enc-border-hairline) solid var(--enc-color-border-subtle);
+		border-radius: var(--enc-radius-md);
+		background: var(--enc-color-surface-sunken);
+	}
+	.empty :global(svg) {
+		width: var(--enc-size-avatar-lg);
+		height: var(--enc-size-avatar-lg);
+		color: var(--enc-color-accent-add);
+	}
+	.empty h2 {
+		margin: 0;
+		font-size: var(--enc-font-size-phone-title);
+	}
+	.empty p,
+	.error p {
+		margin: 0;
+		color: var(--enc-color-text-secondary);
+	}
+	.error {
+		display: grid;
+		gap: var(--enc-space-sm);
+		justify-items: start;
+	}
+	/* Tablet: one centred column of 1.8 phones, the rows two-up. Wide: at the content column's left edge, the title
+	   one step up. */
+	@media (width > 37.5em) {
+		.g33 {
+			width: 100%;
+			max-width: calc(var(--enc-size-phone) * 1.8);
+			margin-inline: auto;
+			padding-inline: var(--enc-space-xl);
+		}
+		.rows {
+			grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--enc-size-phone) * 0.9)), 1fr));
+			gap: var(--enc-space-2xs) var(--enc-space-md);
+		}
+	}
+	@media (width >= 64em) {
+		.g33 {
+			margin-inline: 0;
+		}
+		h1 {
+			font-size: var(--enc-font-size-phone-display);
+		}
+	}
+</style>

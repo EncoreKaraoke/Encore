@@ -2,8 +2,7 @@
   line and the setup checks to fix), About you (name, account, nights, playlists), This phone (Bigger text, phone
   settings, help) and Leave (G-37's three confirms). Renders from the party store; the one fetch is the nights count
   (D-35), "–" until it answers. Bigger text is the phone's own (01 §4.5); nothing else here writes.
-  shortcut: Your nights and Help link to G-33 and G-36, which are not built yet; the confirms' toasts (`toast.you.*`)
-  come with G-37. See docs/FRONTEND.md#g-29-you. -->
+  shortcut: Help links to G-36, which is not built yet; the confirms' toasts (`toast.you.*`) come with G-37. See docs/FRONTEND.md#g-29-you. -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';

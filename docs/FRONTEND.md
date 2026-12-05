@@ -3246,6 +3246,21 @@ renders Discover and opens it on that entry (`openSaveSheetCold`), and × goes h
 - shortcut: AT-04's parity pair runs once G-29's switch PR serves `/you` unpreviewed; tablet and wide follow You's
   column for now, and their polish is phase 5.
 
+### Your nights (G-33)
+
+`src/lib/client/you/YourNights.svelte` at `/you/nights` (ENC-RECAP-133), with `NightRow.svelte`.
+
+- **The page:** Back and "Your nights" (focused on arrival), the History group's Keep my nights switch, then the
+  nights this person kept, newest first: each row the best song's art, the date (the server's, in the phone's zone),
+  and "{place} · {n} songs · {cheers} cheers" ("a party" when the room is gone). No nights, or Keep off, is the empty
+  block, which says which. Tablet puts the rows two-up.
+- **One fetch:** `loadNights` (`GET /api/me/nights`, D-35), which also refreshes You's count; a failure shows "Some of
+  this didn't load" and Try again. Keep my nights saves through C13 with `PUT /api/me/nights/keep`, optimistic, rolled
+  back with Couldn't save, and disabled offline with "Changes wait until you're back." (never queued).
+- **Back** (AR-42): the `/you` entry it came from, else `/you` in its place.
+- shortcut: a row opens the old phone's night page (`/settings/you/nights/[id]`) until G-34 (#2031) builds
+  `/you/nights/[id]`; AT-04's parity pair runs once G-29's switch PR serves `/you` unpreviewed.
+
 ### C8 buttons on new screens
 
 A new screen's root calls `useEncUi()` (`src/lib/design/ui.ts`), and `ui/button` then renders its Encore set

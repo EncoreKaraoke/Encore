@@ -1657,7 +1657,19 @@ export const en = {
 			doneSet: (name: string) => `Password set. Log in as ${name} on any phone.`,
 			doneChange: 'Password changed. Other phones signed out.'
 		},
-		nights: { placeUnknown: 'a party' },
+		// G-33 Your nights.
+		nights: {
+			placeUnknown: 'a party',
+			title: 'Your nights',
+			groupHistory: 'History',
+			keepLabel: 'Keep my nights',
+			keepHint: 'Save a recap after each party',
+			rowMeta: (place: string, n: number, cheers: number) =>
+				`${place} · ${plural(n, 'song', 'songs')} · ${cheers} cheers`,
+			emptyTitle: 'Your nights show here after a party',
+			emptyOn: 'When the night ends, your recap lands here.',
+			emptyOff: 'Turn on Keep my nights to save a recap after each party.'
+		},
 		night: { saving: 'Saving…', savedPic: 'Saved' }
 	},
 
