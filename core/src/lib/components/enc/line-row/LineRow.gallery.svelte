@@ -134,6 +134,7 @@
 			onmove={noop}
 			onremove={noop}
 			onswap={noop}
+			onretry={noop}
 		/>
 	</div>
 

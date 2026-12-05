@@ -112,7 +112,8 @@ type Stage = Pick<Now, 'turnId' | 'singer' | 'partner' | 'songId'>;
 /**
  * The turn the TV names as next: never the turn or song on stage, and never anyone singing now (R4C-19).
  * When only such turns are left, the first of them comes back with `again`. A `picking` turn is never named: its
- * song failed and it keeps its place until its singer picks another (D-11).
+ * song failed and it keeps its place until its singer picks another (D-11). Nor is a `failed` one: its song can't be
+ * made, so it can't start.
  */
 export function nextUpOf(
 	lineOrder: readonly TurnId[],
@@ -122,7 +123,7 @@ export function nextUpOf(
 	const onStage = new Set(now ? [now.singer.singerId, now.partner?.singerId] : []);
 	const rest = lineOrder.filter((id) => {
 		const t = turns.get(id);
-		return t && t.status !== 'picking' && id !== now?.turnId && t.songId !== now?.songId;
+		return t && t.status !== 'picking' && t.status !== 'failed' && id !== now?.turnId && t.songId !== now?.songId;
 	});
 	const free = rest.find((id) => {
 		const t = turns.get(id)!;
@@ -163,7 +164,7 @@ export function myStatusOf(
 	p: {
 		me: { singerId: PersonId } | null;
 		now: Pick<Now, 'singer' | 'partner' | 'state' | 'durationSec' | 'positionSec' | 'positionAt'> | null;
-		turns: ReadonlyMap<TurnId, Pick<Turn, 'mine' | 'out' | 'place' | 'etaMin'>>;
+		turns: ReadonlyMap<TurnId, Pick<Turn, 'mine' | 'out' | 'place' | 'etaMin'> & Partial<Pick<Turn, 'status'>>>;
 		lineOrder: readonly TurnId[];
 	},
 	nowMs: number
@@ -184,7 +185,8 @@ export function myStatusOf(
 		const t = p.turns.get(p.lineOrder[i]!)!;
 		const place = t.place ?? i + 1;
 		const etaMin = t.etaMin ?? undefined;
-		return { kind: place === 1 ? 'next' : 'in-line', place, etaMin };
+		const problem = t.status === 'failed' || t.status === 'held' ? t.status : undefined;
+		return { kind: place === 1 ? 'next' : 'in-line', place, etaMin, ...(problem && { problem }) };
 	}
 	for (const t of p.turns.values()) if (t.mine && t.out) return { kind: 'out' };
 	return { kind: 'browsing' };

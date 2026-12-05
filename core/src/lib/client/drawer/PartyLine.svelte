@@ -19,6 +19,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import Loading from '$lib/components/enc/loading/Loading.svelte';
 	import LineRow from '$lib/components/enc/line-row/LineRow.svelte';
+	import { remake } from '$lib/client/song/remake';
 	import { openLocked } from '$lib/client/host/locked.svelte';
 	import type { RowMenuItem } from '$lib/components/enc/line-row/RowMenu.svelte';
 	import People from '$lib/components/enc/icons/People.svelte';
@@ -319,6 +320,8 @@
 								onremove={(id) => remove(id, 'everyone')}
 								onplaynext={playNext}
 								onmenu={personMenu}
+								onswap={(id) => void startSwap(id, turn.song.title)}
+								onretry={() => void remake(turn.song.id)}
 							/>
 						</li>
 					{/each}
@@ -356,6 +359,7 @@
 							onremove={(id) => remove(id, 'mine')}
 							onmenu={mineMenu(i)}
 							onswap={(id) => void startSwap(id, turn.song.title)}
+							onretry={() => void remake(turn.song.id)}
 						/>
 					</li>
 				{/each}

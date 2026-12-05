@@ -62,6 +62,14 @@ test('myStatusOf: in line with the server’s place and eta; 1st is next; a late
 	expect(myStatusOf({ me, now: now(), turns: later, lineOrder: ['a', 'c'] }, T0)).toMatchObject({ place: 2 });
 });
 
+test("myStatusOf: your next turn's song can't be made (failed) or waits for a maker (held), and says which", () => {
+	for (const status of ['failed', 'held', 'preparing'] as const) {
+		const turns = new Map([['c', { ...turn({ mine: true, place: 1 }), status }]]);
+		const s = myStatusOf({ me, now: now(), turns, lineOrder: ['c'] }, T0);
+		expect(s.problem).toBe(status === 'preparing' ? undefined : status);
+	}
+});
+
 test('myStatusOf: singing as lead or partner, with time left; out when every turn stepped out; else browsing', () => {
 	const none = new Map<string, ReturnType<typeof turn>>();
 	const lead = myStatusOf({ me, now: now({ singer: me }), turns: none, lineOrder: [] }, T0 + 10_000);

@@ -50,7 +50,8 @@ const library = (app: EncoreApp): Media[] => [...app.mediaById.values()].filter(
 /** A song as the room sees it now: still to be made is `held` while nothing can make it (D-12), and a banned one says
  *  so (D-49), in its place: only the phone decides what to draw. */
 function songIn(app: EncoreApp, m: Media): Song {
-	const s = songOf(m);
+	// A song whose making failed can't be made (D-11): Search lists it apart, and its Add says so.
+	const s = songOf(m, () => app.jobs.songFailed(m.id, app.now()));
 	const song: Song = s.state === 'prep' && !app.workerHub.canMake() ? { ...s, state: 'held' } : s;
 	const shame = app.bans?.shameOf(m);
 	return shame ? { ...song, banned: true, shame } : song;

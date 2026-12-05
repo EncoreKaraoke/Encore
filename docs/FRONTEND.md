@@ -4015,6 +4015,14 @@ the after-song, a yielded turn, On deck, Waiting, else none.
 - Offline, the swap and the retry wait, the reason said once; Pick another song still works (navigation only).
 - **Dev fixtures:** `?state=failed`, `failed-has-next` (Jolene in the line) and `failed-yielded`.
   `tests/playwright/specs/flow/failed.spec.ts` runs them on a fixture build.
+- **Your next song can't be made** (No dead ends, D-11/D-12): when the turn at the front of the line is yours and
+  `failed` (its song `cant`) or `held`, `/turn` shows this screen in On deck's place (`cant`, `cantTurnOf`), with
+  `cause` setting the plate: "**Can’t make your song.** You keep your spot." (held: "Can’t make songs right now.").
+  Sing … instead or Pick another song (`startSwap`), and for `cant` **Try again**, which makes it again
+  (`client/song/remake.ts`, `POST /api/process`). The same turn reads "Can't make your song" (or "Held · can't make
+  songs now") on the Now bar, with no I'm ready, and its line row (C-ROW-08) has Try again · Pick another, Remove in
+  ⋯; a held row has Pick another. Search lists a `cant` song apart with its Add off, and an add of a held song says
+  "held for now". `cant-make-new-screens.spec.ts` drives it with a worker that fails the stems.
 
 ### Removed from the room (S-08)
 

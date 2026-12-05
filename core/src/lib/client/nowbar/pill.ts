@@ -57,6 +57,7 @@ export function pill(p: PillInput): Pill {
 	const paused = !!now && p.paused;
 	// G-18 §5 (prototype F12): before the party nothing plays, and the bar says what setup still needs.
 	const pre = !p.room.started;
+	const problem = me.kind === 'next' ? me.problem : undefined;
 
 	const who = now ? whoSings(now, me) : '';
 	const song = now ? now.song.title + (paused ? n.paused : '') : '';
@@ -69,6 +70,8 @@ export function pill(p: PillInput): Pill {
 	else if (tvDown) line2 = split(n.tvReconnecting);
 	else if (pre) line2 = { strong: p.room.toFix ? n.setupToFix(p.room.toFix) : n.readyToStart, rest: '' };
 	else if (me.kind === 'singing') line2 = plain(n.singingLeft(formatClock(me.leftSec ?? 0)));
+	// No dead ends (D-11, D-12): a next turn whose song can't be made says so, never "You're next".
+	else if (problem) line2 = { strong: problem === 'failed' ? n.cantMake : n.held, rest: '' };
 	else if (me.kind === 'next') {
 		line2 = { strong: n.youreNext, rest: '' };
 		signLine2 = true;
@@ -83,7 +86,9 @@ export function pill(p: PillInput): Pill {
 		blocked || pre || me.kind === 'singing'
 			? null
 			: me.kind === 'next'
-				? 'ready'
+				? problem
+					? null
+					: 'ready'
 				: now && now.state !== 'failed' && p.reactions !== false
 					? 'clap'
 					: null;
@@ -93,7 +98,7 @@ export function pill(p: PillInput): Pill {
 		line2,
 		signLine2,
 		// G-18 §5: next with nobody on stage isn't pink: there's no song to be next after.
-		tone: offline ? 'offline' : me.kind === 'next' && !tvDown && !pre && !!now ? 'next' : null,
+		tone: offline ? 'offline' : me.kind === 'next' && !problem && !tvDown && !pre && !!now ? 'next' : null,
 		action,
 		singer: now?.singer.firstName ?? '',
 		aria: pre ? n.pillAriaPre(status) : now ? n.pillAria(who, song, status) : n.pillAriaNobody(status),

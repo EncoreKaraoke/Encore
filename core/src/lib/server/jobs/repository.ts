@@ -27,6 +27,8 @@ export interface JobPin {
 // A (mediaId, jobType) is "taken" by any job NOT failed/canceled — the same set the partial unique index
 // `jobs_live_media_type_idx` enforces. A `ready` job STILL occupies the slot; only failed/canceled frees it.
 const SLOT_FREEING_STATUSES: JobStatus[] = ['failed', 'canceled'];
+/** How long a failed making reads as "can't be made tonight" (D-11, `songFailed`). */
+export const FAILED_TONIGHT_MS = 12 * 60 * 60 * 1000;
 
 // The steps that can still close one of a song's readiness gates, in pipeline order. `stems-upgrade` is
 // deliberately absent: it runs on an ALREADY singable song, so it is never what the room is waiting on.
@@ -200,6 +202,14 @@ export class JobRepository {
 				.limit(1)
 				.all()[0] ?? null
 		);
+	}
+
+	/** Making this song failed tonight: the readiness step touched last failed, and nothing was queued after it (a Try
+	 *  again is a newer job). The snapshot's `cant` (D-11), the same rule the TV's T-05 reads.
+	 *  shortcut: "tonight" is the last FAILED_TONIGHT_MS, not the night's own start; read the night once D-20 keeps one. */
+	songFailed(mediaId: string, now: number): boolean {
+		const last = this.lastChainJob(mediaId);
+		return last?.status === 'failed' && now - last.updatedAt < FAILED_TONIGHT_MS;
 	}
 
 	/** The first not-yet-finished job in pipeline order — checked across all three steps, so a song

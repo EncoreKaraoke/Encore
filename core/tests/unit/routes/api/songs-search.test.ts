@@ -62,6 +62,9 @@ function installApp(songs: Media[] = []) {
 		state: { entries },
 		canMake: true,
 		workerHub: { canMake: () => app.canMake },
+		// Songs whose making failed tonight (D-11): Search lists them as `cant`.
+		failed: new Set<string>(),
+		jobs: { songFailed: (id: string) => app.failed.has(id) },
 		media: { upsert: (m: Media) => void upserted.push(m.id) },
 		ytmusic: source('youtube') as MediaResolver | undefined,
 		youtube: undefined as MediaResolver | undefined,
@@ -136,6 +139,10 @@ test('D-36: part=library matches title or artist, ready first by plays, held whi
 	expect(((await json(await find(me, 'halo', '&limit=1'))).data as SearchLibraryResult).ready).toHaveLength(1);
 	app.canMake = false;
 	expect(((await json(await find(me, 'live'))).data as SearchLibraryResult).ready[0]?.state).toBe('held');
+	// D-11: its making failed, so it can't be made tonight: listed apart, never held or offered as an Add.
+	app.failed.add('m4');
+	const cant = (await json(await find(me, 'live'))).data as SearchLibraryResult;
+	expect([cant.ready, cant.cant.map((s) => [s.id, s.state])]).toEqual([[], [['m4', 'cant']]]);
 });
 
 test('D-36: a malformed search is 400 bad_request', async () => {

@@ -308,6 +308,9 @@ export const en = {
 		notInLine: 'Not in line',
 		you3rd: (n: number, min: number) => `You're ${ord(n)} · ${min} min`,
 		youreNext: "You're next",
+		// Your next song can't be made (D-11) or waits for a maker (D-12): said where "You're next" would be.
+		cantMake: "Can't make your song",
+		held: "Held · can't make songs now",
 		afterSong: (name: string) => `After ${name}'s song`,
 		readySuffix: ' · ready',
 		singingLeft: (time: string) => `You're singing · ${time} left`,
@@ -399,10 +402,15 @@ export const en = {
 		minePrep: 'Getting ready… about 2 min',
 		mineHeld: "Held: songs can't be made right now",
 		mineWaitingFor: (names: string) => `Waiting for ${names} to answer`,
-		mineFailed: "Couldn't get this one ready",
+		// The same words as the Now bar and /turn (D-11).
+		mineFailed: "Can't make your song",
 		problemAria: 'Problem',
-		mineSwap: 'Swap',
-		mineRemove: 'Remove',
+		// C-ROW-08's two (D-11): make it again, or swap in another; Remove is in ⋯.
+		mineRetry: 'Try again',
+		minePick: 'Pick another',
+		// Try again refused: the singer's cap on songs being made at once (429), else anything else.
+		retryCap: 'Your other songs are still being made. Try again when one is ready.',
+		retryFailed: "Couldn't try again",
 		picking: 'Picking another song',
 		removed: (who: string, title: string) => `Removed ${who}'s ${title}`,
 		removedYours: (title: string) => `Removed your ${title}`,
@@ -1541,6 +1549,9 @@ export const en = {
 			// The plate's bold line, then the plain one (the #2768 review: the buttons say "pick another").
 			plateLead: 'Your song couldn’t play.',
 			plateBody: 'You keep your spot.',
+			// The same plate On deck, when your next song can't be made (D-11) or waits for a maker (D-12).
+			cantLead: 'Can’t make your song.',
+			heldLead: 'Can’t make songs right now.',
 			singInstead: (title: string) => `Sing ${title} instead`,
 			pickAnother: 'Pick another song',
 			retry: 'Try this one again'
@@ -1621,6 +1632,7 @@ export const en = {
 		add: {
 			placed: (title: string, n: number, min: number) => `Added ${title}. You're ${ord(n)}, about ${min} min.`,
 			prep: (title: string) => `Added. Getting ${title} ready, about 2 min.`,
+			held: (title: string) => `Added ${title} · held for now`,
 			later: (title: string) => `Added ${title} to your songs.`,
 			dup: 'Already in your songs'
 		},

@@ -41,7 +41,7 @@ export function listFor(src: ShelfSource, id: SeeAllShelfId): Song[] {
 		return library
 			.filter(isPlayable)
 			.sort((a, b) => (plays.get(b.id) ?? 0) - (plays.get(a.id) ?? 0) || a.title.localeCompare(b.title))
-			.map(songOf);
+			.map((m) => songOf(m));
 	}
 	const byId = new Map(library.map((m) => [m.id, m]));
 	const ids = id === 'room-loves' ? src.roomLoves() : id === 'sung-tonight' ? src.sungTonight() : src.lastTime();

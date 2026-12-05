@@ -177,12 +177,15 @@ test('C6: locked, offline and failed rows lose what they cannot do', async ({ pa
 	await expect(state('offline').locator('[data-line-row]').nth(0).getByRole('button')).toHaveCount(0);
 	await expect(state('offline')).toContainText("Saved on this phone. Changes wait until you're back.");
 
-	// Failed: one ⚠ named Problem, no grip, no ⋯, and Swap and Remove on the row.
+	// Failed: one ⚠ named Problem, no grip or swipe, Try again and Pick another on the row, and Remove in ⋯ (D-11).
 	const bad = state('mine').locator('[data-line-row].err');
 	await expect(bad.getByRole('img', { name: 'Problem' })).toBeVisible();
-	await expect(bad.locator('.grip, .more, .swx')).toHaveCount(0);
-	await expect(bad.getByRole('button')).toHaveText(['Swap', 'Remove']);
-	await expect(bad).toContainText("Couldn't get this one ready");
+	await expect(bad.locator('.grip, .swx')).toHaveCount(0);
+	await expect(bad.locator('.fixbtn')).toHaveText(['Try again', 'Pick another']);
+	await expect(bad).toContainText("Can't make your song");
+	await bad.getByRole('button', { name: /^More for/ }).click();
+	await expect(state('mine').getByRole('menuitem')).toHaveText(['Remove']);
+	await page.keyboard.press('Escape');
 
 	// H-06 §5: a turn picking another song yields its place: it says so, no grip, and ⋯ has Remove but no Play next.
 	const picking = state('picking').locator('[data-line-row]');
