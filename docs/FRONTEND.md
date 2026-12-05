@@ -3017,7 +3017,12 @@ line (`notice.crate`) and an Undo that puts the crate before back.
   loaded when it opens) reads `GET /api/room/crates?for=feature` on each open: tiles in the room's order, the featured
   one pressed, one under 3 ready songs disabled. A tile features its crate and the sheet stays; Stop featuring clears
   it. With crates locked, the row reads Locked and opens C-24 instead. Offline the tiles and Stop featuring are disabled.
-- shortcut: Discover's crate shelf ⋯ (§3 (a)) is part 2; no Edit crates / Make a crate until C-12's `/room/crates`.
+- **Discover's ⋯** on the lead crate shelf (after See all; the menu under its heading and tag, through C3's `panel`)
+  and on the More crates row: `ShelfMenu` (`src/lib/client/discover/ShelfMenu.svelte`) on C6's `RowMenu`, one item per
+  crate shown. The featured one is "Stop featuring {name}"; with crates locked an item shows the lock and opens C-24;
+  else "Feature {name} on every phone", disabled under 3 ready songs and offline. Discover refetches on the change, so
+  the crate leads it. Esc or a choice gives focus back to ⋯; nothing adds a history entry.
+- shortcut: no Edit crates / Make a crate until C-12's `/room/crates`; offline items are disabled without a reason line.
 
 ### Surprise me (G-11)
 

@@ -1,0 +1,123 @@
+// ENC-ROOM-310 (H-10 §3 (a); D-09, AR-22): Discover's crate ⋯ on a real build, previewed (DL-BLD-58), in a room where
+// Sam made Belters and Duets (three ready songs each). Nothing is featured and no crate is a phase's, so Discover has
+// no lead crate shelf until one is featured; both crates show in More crates.
+// shortcut: no fixtures run in this build, so the locked (AT-08) and `?state=` parity (AT-04) cases land with the
+// fixture-backed probes. The sheet over /room is feature-crate.spec.ts's.
+import type { Page } from '@playwright/test';
+import { test, expect, type World } from '../../world/fixtures';
+import { readySong } from '../../world/actors';
+import { startFakeWorker } from '../../world/workers';
+import { en } from '$lib/copy/en';
+
+const m = en.crate.menu;
+const LEAD = '[data-shelf="featured-crate"]';
+const MORE = '[data-region="crate-tiles"]';
+
+async function room(world: World) {
+	const worker = await startFakeWorker(world);
+	const sam = await world.openPhone('Sam');
+	for (const q of ['caroline', 'prayer', 'bohemian']) await readySong(world, sam, q);
+	const lib = (await sam.request.get('/api/library').then((r) => r.json())) as { library: { id: string }[] };
+	const songIds = lib.library.map((x) => x.id);
+	const ids: Record<string, string> = {};
+	for (const name of ['Belters', 'Duets']) {
+		const made = await sam.request.post('/api/room/crates', { data: { name } });
+		expect(made.ok(), name).toBe(true);
+		const id = ((await made.json()) as { data: { id: string } }).data.id;
+		const add = { op: 'add-many', songIds };
+		expect((await sam.request.put(`/api/room/crates/${id}/items`, { data: add })).ok(), name).toBe(true);
+		ids[name] = id;
+	}
+	await sam.setViewportSize({ width: 390, height: 844 });
+	return { worker, sam, ids };
+}
+
+async function discover(page: Page) {
+	await page.goto('/discover');
+	await expect(page.locator(MORE)).toBeVisible({ timeout: 15_000 });
+}
+const moreButton = (page: Page, scope: string) => page.locator(`${scope} button[aria-haspopup="menu"]`);
+const menu = (page: Page) => page.locator('[data-region="shelf-menu"] [role="menu"]');
+
+test.describe('previewed', () => {
+	test.use({ coreEnv: { ENCORE_PREVIEW_UI: '1' } });
+
+	test('H-10-AT-05, AT-03: More crates ⋯ → Feature Duets: it leads every phone’s Discover; Undo puts it back', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam, ids } = await room(world);
+		const bo = await world.openPhone('Bo');
+		await discover(sam);
+		await discover(bo);
+		await expect(sam.locator(LEAD)).toHaveCount(0);
+		const depth = await sam.evaluate(() => history.length);
+		await moreButton(sam, MORE).click();
+		await expect(menu(sam).getByRole('menuitem')).toHaveText([m.feature('Belters'), m.feature('Duets')]);
+		const puts: unknown[] = [];
+		sam.on(
+			'request',
+			(r) => r.method() === 'PUT' && r.url().endsWith('/featured-crate') && puts.push(r.postDataJSON())
+		);
+		await menu(sam)
+			.getByRole('menuitem', { name: m.feature('Duets') })
+			.click();
+		await expect(sam.getByText(en.toast.crateFeatured('Duets'))).toBeVisible({ timeout: 10_000 });
+		expect(puts).toEqual([{ crateId: ids.Duets }]);
+		await expect(menu(sam)).toHaveCount(0);
+		await expect(sam.locator(LEAD)).toBeVisible({ timeout: 10_000 });
+		await expect(bo.locator(LEAD)).toBeVisible({ timeout: 10_000 });
+		expect(await sam.evaluate(() => history.length), 'featuring adds no entry').toBe(depth);
+		await sam.getByRole('button', { name: 'Undo' }).click();
+		await expect.poll(() => puts.at(-1)).toEqual({ crateId: null });
+		await expect(sam.locator(LEAD)).toHaveCount(0, { timeout: 10_000 });
+		await worker.stop();
+	});
+
+	test('H-10-AT-06, AT-10: the lead shelf’s ⋯ says Stop featuring Belters; keys open it, Esc gives focus back', async ({
+		world
+	}) => {
+		test.setTimeout(240_000);
+		const { worker, sam, ids } = await room(world);
+		expect((await sam.request.put('/api/room/featured-crate', { data: { crateId: ids.Belters } })).ok()).toBe(true);
+		await discover(sam);
+		const more = moreButton(sam, LEAD);
+		await more.focus();
+		await sam.keyboard.press('Enter');
+		await expect(menu(sam).getByRole('menuitem')).toHaveText([m.stop('Belters')]);
+		await expect(menu(sam).getByRole('menuitem').first()).toBeFocused();
+		await sam.keyboard.press('Escape');
+		await expect(menu(sam)).toHaveCount(0);
+		await expect(more).toBeFocused();
+		await more.click();
+		await menu(sam)
+			.getByRole('menuitem', { name: m.stop('Belters') })
+			.click();
+		await expect(sam.getByText(en.toast.crateStopped)).toBeVisible({ timeout: 10_000 });
+		await expect(sam.locator(LEAD)).toHaveCount(0, { timeout: 10_000 });
+		await worker.stop();
+	});
+
+	// The PR's frames: H10_SHOTS=<dir> writes them; any other run skips this.
+	test('frames: the More crates menu at 390 and 320, and the lead shelf’s', async ({ world }) => {
+		const dir = process.env.H10_SHOTS;
+		test.skip(!dir, 'H10_SHOTS not set');
+		test.setTimeout(240_000);
+		const { worker, sam, ids } = await room(world);
+		for (const width of [390, 320]) {
+			await sam.setViewportSize({ width, height: 844 });
+			await discover(sam);
+			await moreButton(sam, MORE).click();
+			await menu(sam).scrollIntoViewIfNeeded();
+			await sam.waitForTimeout(400);
+			await sam.screenshot({ path: `${dir}/more-${width}.png` });
+		}
+		expect((await sam.request.put('/api/room/featured-crate', { data: { crateId: ids.Belters } })).ok()).toBe(true);
+		await sam.setViewportSize({ width: 390, height: 844 });
+		await discover(sam);
+		await moreButton(sam, LEAD).click();
+		await sam.waitForTimeout(400);
+		await sam.screenshot({ path: `${dir}/lead-390.png` });
+		await worker.stop();
+	});
+});

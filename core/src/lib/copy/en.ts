@@ -1165,6 +1165,13 @@ export const en = {
 			stop: 'Stop featuring',
 			loadFailed: "Some crates didn't load",
 			gone: 'That crate is gone.'
+		},
+		// H-10 §3 (a): Discover's crate shelf ⋯.
+		menu: {
+			label: 'Crate options',
+			more: (title: string) => `More for ${title}`,
+			feature: (name: string) => `Feature ${name} on every phone`,
+			stop: (name: string) => `Stop featuring ${name}`
 		}
 	},
 
