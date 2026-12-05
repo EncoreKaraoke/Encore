@@ -196,7 +196,7 @@ async function stageASound(world: World): Promise<Stage> {
 	await phone
 		.locator(SEL.songRow)
 		.filter({ hasText: song.title })
-		.getByRole('button', { name: /^Add a turn/ })
+		.getByRole('button', { name: /^Add / })
 		.first()
 		.click();
 	// ONTO THE QUEUE TAB, because that is where the rotation is. Going back to `/` instead left the `.qrow` term of

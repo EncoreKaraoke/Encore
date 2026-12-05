@@ -23,6 +23,8 @@ test('CLAIM 8 the strip waiting line wraps whole, inside the strip, before the t
 	await openBrowse(page);
 	await fill(page, SEL.search, track.title);
 	await page.locator(SEL.songRow).first().locator(SEL.singAction).click({ timeout: 20_000 });
+	// The old strip is on /queue alone since the switch (#2007), until #2821 deletes it.
+	await page.goto('/queue');
 	await expect(page.locator(SEL.npStripStatus)).toHaveText("Can't make new karaoke right now", { timeout: 10_000 });
 
 	for (const width of [320, 390]) {

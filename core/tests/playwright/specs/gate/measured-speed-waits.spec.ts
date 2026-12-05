@@ -11,6 +11,9 @@ const TIMER_SLACK_MS = 200;
 
 test('CLAIM 12 a lost party is called lost after 3 s of asking, and by 4 s (#1093)', async ({ world }) => {
 	const phone = await world.openPhone('Maya');
+	// The old dock and its `/api/me` ask are on /queue alone since the switch (#2007), until #2821; the new pages'
+	// S-01 banner has its own 3 s (conn-banner.spec.ts).
+	await phone.goto('/queue');
 	await instrument(phone);
 	// Both stamped in the page: when expect's poll finds the words is up to a second after they came (#1093).
 	await phone.addInitScript((cue) => {
@@ -47,6 +50,8 @@ test('CLAIM 12 a lost party is called lost after 3 s of asking, and by 4 s (#109
 
 test('CLAIM 12 a short wait shows nothing: no indicator, no words', async ({ world }) => {
 	const phone = await world.openPhone('Ben');
+	// As above: the old phone's `/api/me` wait, on /queue until #2821.
+	await phone.goto('/queue');
 	await instrument(phone);
 	// Well inside the 300 ms grace, with room for a loaded box to be late.
 	await phone.route('**/api/me', async (route) => {
@@ -55,7 +60,7 @@ test('CLAIM 12 a short wait shows nothing: no indicator, no words', async ({ wor
 	});
 	for (let i = 0; i < 3; i++) {
 		await phone.reload({ waitUntil: 'commit' });
-		await expect(phone.locator(SEL.search)).toBeVisible({ timeout: 10_000 });
+		await expect(phone.locator(SEL.dock)).toBeVisible({ timeout: 10_000 });
 		await phone.waitForTimeout(400);
 		const s = await readState(phone);
 		expect.soft(flashes(s.indicators), 'CLAIM 12 an indicator flashed during a 100 ms wait').toEqual([]);
