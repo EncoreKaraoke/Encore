@@ -30,8 +30,7 @@ export const OVERRIDES = {
 	line: ['0', '1', '10', '200'],
 	names: ['short1', 'long63', 'emoji', 'rtl', 'combining'],
 	reactions: ['0', '30'],
-	// D-47 `TvOverrides`: what the screen is (T-13, T-15). `role` reaches the fixture's TV snapshot.
-	// shortcut: `screen` is validated and kept with the request; T-15's task reads it.
+	// D-47 `TvOverrides`: what the screen is (T-13, T-15). Both reach the fixture's TV snapshot.
 	role: ['board', 'words'],
 	screen: ['removed', 'too-many']
 } as const;

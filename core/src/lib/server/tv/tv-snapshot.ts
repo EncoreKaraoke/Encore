@@ -183,8 +183,10 @@ export function buildTvSnapshot(room: RoomSnapshot, facts: TvFacts): TvSnapshot 
 	});
 
 	// Only the people the TV shows: who's here (newest), the stage, the line, next up, whom the recap names (never
-	// anyone who opted out: recapOf() leaves them unnamed), and who did each live notice (its chip, SHARED TVS-18).
+	// anyone who opted out: recapOf() leaves them unnamed), who did each live notice (its chip, SHARED TVS-18), and
+	// who took this screen out (T-15 names them).
 	const refs: (PersonRef | null | undefined)[] = [
+		facts.screen.removedBy,
 		...(facts.notices ?? []).map((n) => n.by),
 		...(recap
 			? [recap.loud?.singer, recap.loud?.partner, ...recap.duets.flatMap((d) => [d.singer, d.partner]), ...recap.firsts]
