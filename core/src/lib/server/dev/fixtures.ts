@@ -272,9 +272,9 @@ export function fixtureLyricDoc(now: { songId: string; durationSec: number; part
 	return { songId: now.songId, version: 1, lines };
 }
 
-/** C-10 People's room at Theo's, as the prototype draws it: its own Room settings data (`crFresh().ppl`, app.js
+/** C-10 People's room, as the prototype draws it at every moment: its own Room settings data (`crFresh().ppl`, app.js
  *  1409-1410), not party.js, which knows no join times or song counts. Ruth's phone has been quiet 12 min (#2839). */
-const THEO_PEOPLE: Record<string, { joined: string; sung: number; awayMin?: number }> = {
+const C10_PEOPLE: Record<string, { joined: string; sung: number; awayMin?: number }> = {
 	alex: { joined: '20:41', sung: 3 },
 	sam: { joined: '22:02', sung: 0 },
 	theo: { joined: '20:55', sung: 2 },
@@ -285,14 +285,20 @@ const THEO_PEOPLE: Record<string, { joined: string; sung: number; awayMin?: numb
 	ruth: { joined: '20:58', sung: 1, awayMin: 12 }
 };
 
-function peopleAtTheo(s: FixtureSnapshot, nowMs: number): void {
+/** At Packed, Ruth has a turn in the line, which party.js draws as here everywhere else, so she stays here; the
+ *  prototype's C-10 doesn't list Packed's newcomers, so they join after its eight and list below them. */
+function peopleAsC10(s: FixtureSnapshot, nowMs: number, away: boolean): void {
+	let late = 0;
 	for (const p of s.people) {
-		const c = THEO_PEOPLE[p.singerId];
-		if (!c) continue;
+		const c = C10_PEOPLE[p.singerId];
+		if (!c) {
+			p.joinedAt = `2026-12-05T21:5${late++}:00.000Z`; // Packed's six: 21:50-21:55
+			continue;
+		}
 		p.joinedAt = `2026-12-05T${c.joined}:00.000Z`;
 		p.sungTonight = c.sung;
 		// Half a minute more, so the whole minutes a screen floors to still read `awayMin` after the load.
-		if (c.awayMin)
+		if (away && c.awayMin)
 			Object.assign(p, { away: true, awaySince: new Date(nowMs - c.awayMin * 60_000 - 30_000).toISOString() });
 	}
 }
@@ -307,7 +313,7 @@ export function buildFixture(req: FixtureRequest, nowMs: number): FixtureRoom {
 		tv: {}
 	};
 	const s = room.snapshot;
-	if (req.at === 'theo') peopleAtTheo(s, nowMs);
+	if (req.at === 'theo' || req.at === 'packed') peopleAsC10(s, nowMs, req.at === 'theo');
 	// T-04: the song on stage plays on from now on the TV.
 	if (s.now) room.tv.loadedAt = nowMs;
 	for (const name of req.states) applyState(s, STATES[name], nowMs);
