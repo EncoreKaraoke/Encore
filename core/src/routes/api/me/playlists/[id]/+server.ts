@@ -7,8 +7,10 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { asCaller } from '$lib/server/playlists/http';
 import { deletePlaylist, playlistName, playlistOf, summaries } from '$lib/server/playlists/service';
+import { heldRead } from '$lib/server/fixture-fault';
 
 export const GET: RequestHandler = (event) =>
+	heldRead(event.locals) ??
 	asCaller(event, 'read', (app, owner) => {
 		const row = app.playlists.get(owner, event.params.id ?? '');
 		return row ? apiOk(playlistOf(app, row)) : apiFail(404, 'not_found');

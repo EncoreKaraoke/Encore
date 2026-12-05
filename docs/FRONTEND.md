@@ -3635,8 +3635,9 @@ are `night.ts` (unit-tested).
   then shares or downloads the PNG and toasts "Saved to your photos."; no server call, so it works offline.
 - **Back** (AR-42): the parent entry it came from (`/you/nights`, or `/you` for tonight), else the parent in its
   place.
-- shortcut: no S-04 skeleton (the page waits on its load); `tonight` after the night ended isn't redirected to its
-  saved id yet; AT-04's parity pairs run once G-29's switch PR serves `/you` unpreviewed.
+- shortcut: the page waits on its load (for S-03's 404), so S-04's story card shows only while a fixture room holds
+  loads; `tonight` after the night ended isn't redirected to its saved id yet; AT-04's parity pairs run once G-29's
+  switch PR serves `/you` unpreviewed.
 
 ### Leave, log out, delete history (G-37)
 
@@ -3697,7 +3698,9 @@ shows nothing for the first 300 ms, then the blocks, and after 5 s the slow line
 line while the phone isn't online, because the S-01 banner already says why. Party data never waits this way: it is
 there after the snapshot. Each skeleton group carries `data-skeleton`, has the real component's box so the swap
 doesn't shift, and is `aria-hidden`; one `role=status` line reads the words. `?state=loading` (fixtures) holds every
-page load open. The gallery's Skeletons section times the wait with `?delay=<ms>`.
+page load open, and the lists the phone reads itself (`GET /api/me/playlists`, `…/playlists/{id}`, `/api/me/nights`,
+`…/nights/{id}`, `…/nights/tonight`, through `heldRead`) never answer, so G-12, G-13, G-33 and G-34 show theirs too
+(`flow/s04-loading.spec.ts`). The gallery's Skeletons section times the wait with `?delay=<ms>`.
 
 ### Join: room code (G-02)
 

@@ -7,23 +7,26 @@ import type { ApiError, ApiOk } from '$lib/contract';
 import type { NightRecap, TonightRecap } from '$lib/contract/nights';
 import type { NightLoad } from '$lib/client/you/night';
 
-export const load: PageLoad = async ({ fetch, params, parent }) => {
+export const load: PageLoad = async ({ data, fetch, params, parent }) => {
 	// The layout's gate first (DL-BLD-58's 404 unless previewed, then AR-31), before anything is fetched.
 	await parent();
+	// A fixture room's `?state=loading` (S-04): the story card, and no fetch, whose answer would never come.
+	if (data.held) return { night: null as NightLoad, held: true };
 	const tonight = params.id === 'tonight';
 	let res: Response;
 	try {
 		res = await fetch(tonight ? '/api/me/nights/tonight' : `/api/me/nights/${encodeURIComponent(params.id)}`);
 	} catch {
-		return { night: null as NightLoad };
+		return { night: null as NightLoad, held: false };
 	}
 	// Awaited, so the 404 is this page's own status (S-03), not a streamed 200.
 	if (res.status === 404) error(404, 'not_found');
 	const body = (await res.json().catch(() => null)) as ApiOk<NightRecap | TonightRecap> | ApiError | null;
-	if (!body?.ok) return { night: null as NightLoad };
+	if (!body?.ok) return { night: null as NightLoad, held: false };
 	return {
 		night: (tonight
 			? { kind: 'tonight', recap: body.data as TonightRecap }
-			: { kind: 'past', recap: body.data as NightRecap }) as NightLoad
+			: { kind: 'past', recap: body.data as NightRecap }) as NightLoad,
+		held: false
 	};
 };

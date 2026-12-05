@@ -5,8 +5,10 @@ import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { asCaller } from '$lib/server/playlists/http';
 import { playlistName, summaries } from '$lib/server/playlists/service';
+import { heldRead } from '$lib/server/fixture-fault';
 
 export const GET: RequestHandler = (event) =>
+	heldRead(event.locals) ??
 	asCaller(event, 'read', (app, owner) =>
 		apiOk(summaries(app, app.playlists.listFor(owner), event.url.searchParams.get('songId') ?? undefined))
 	);

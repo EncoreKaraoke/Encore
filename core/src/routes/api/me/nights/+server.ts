@@ -6,8 +6,10 @@ import { asHistoryCaller } from '$lib/server/nights/http';
 import { meNights } from '$lib/server/nights/history';
 import { knownZone, ZONE_COOKIE } from '$lib/server/nights/year';
 import { publicOriginIsHttps } from '$lib/server/public-origin';
+import { heldRead } from '$lib/server/fixture-fault';
 
 export const GET: RequestHandler = (event) =>
+	heldRead(event.locals) ??
 	asHistoryCaller(event, 'read', (app, { me, owner }) => {
 		const { cookies, request, url } = event;
 		const asked = knownZone(url.searchParams.get('tz'));
