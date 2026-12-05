@@ -148,7 +148,6 @@
 		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-sign);
 		line-height: var(--enc-font-line-height-tight);
-		letter-spacing: var(--enc-font-tracking-display);
 		overflow-wrap: anywhere;
 		color: var(--enc-color-accent-late);
 		--enc-glow-color: var(--enc-color-accent-late);

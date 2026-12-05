@@ -519,7 +519,6 @@
 		font-weight: var(--enc-font-weight-black);
 		font-stretch: condensed;
 		font-size: var(--enc-font-size-phone-display);
-		letter-spacing: var(--enc-font-tracking-display);
 		line-height: var(--enc-font-line-height-tight);
 		text-wrap: balance;
 		--enc-glow-color: var(--enc-phase-accent, var(--enc-color-accent-primary));
