@@ -2349,6 +2349,18 @@ section (`AdminParts.gallery.svelte`; spec `tests/component/admin-parts.spec.ts`
 - shortcut: the Whisper quality slider waits on #3002's `ASR_STEPS`. The room's Quality row moves here in the A-09
   switch PR.
 
+#### A-13 Storage
+
+`/admin/storage` (#2091) is how much room is left for new songs, what is using it, and one action, Clear space.
+- **The sub, the meter and the low banner:** they read the snapshot's `storage`, the same numbers the phones' "Room for
+  new songs" check uses (`subText`, `meterPct`, `src/lib/admin/storage.ts`). With no cap the sub drops the cap and
+  there's no meter; a disk that fills before the cap says so. The low banner names who hid it from the phones.
+- **What's using space:** `GET /api/admin/storage`'s parts, each tagged Back up or Can be made again, with four
+  skeleton rows until it answers.
+- **Clear space:** C13's destructive row and confirm, with the server's own figures. A `409 stale` closes the
+  confirm (Confirm's rule), so the page reopens it with the fresh figures. A partial clear says some files were in use.
+- **Preview only (PH-01):** as A-07.
+
 #### A-08 Worker detail
 
 `/admin/workers/[workerId]` (#2083) is one worker. Its head (name, id, status, machine) and the offline banner come

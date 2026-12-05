@@ -1,0 +1,25 @@
+// A-13 Storage's pure parts: the sub line, sizes as the prototype writes them, and the meter. The numbers are the
+// snapshot's `storage`, the same the phones' "Room for new songs" check reads (AR-12, R4B-04).
+import { t } from '$lib/copy/en-admin';
+import type { AdminSnapshot } from '$lib/contract/state';
+
+const st = t.admin.storage;
+type Storage = AdminSnapshot['storage'];
+
+/** "52.2 GB", or "320 MB" under a gigabyte (admin.js). */
+export const sizeText = (gb: number): string => (gb < 1 ? `${Math.round(gb * 1000)} MB` : `${gb.toFixed(1)} GB`);
+
+/** §5's sub line; with no cap it drops "of the {cap} GB cap", and a disk that fills first says so (§11). */
+export function subText(s: Storage): string {
+	const [free, used, disk] = [s.freeGb, s.usedGb, s.diskFreeGb].map((n) => n.toFixed(1)) as [string, string, string];
+	if (s.capGb == null) return st.subNoCap(free, s.songsRoom, used, disk);
+	const line = st.sub(free, s.songsRoom, used, s.capGb, disk);
+	return s.diskFreeGb < s.capGb - s.usedGb ? `${line} ${st.diskFirst}` : line;
+}
+
+/** How much of the cap is used, 0-100; null with no cap (no meter). */
+export const meterPct = (s: Storage): number | null =>
+	s.capGb ? Math.min(100, Math.round((s.usedGb / s.capGb) * 100)) : null;
+
+/** Bytes as the GB the toasts show, one decimal, rounded as the server rounds its own figures (storage.ts `gb`). */
+export const gbOf = (bytes: number): string => (Math.round((bytes / 1e9) * 10) / 10).toFixed(1);
