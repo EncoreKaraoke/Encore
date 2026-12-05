@@ -164,10 +164,11 @@
 		line-height: var(--enc-font-line-height-tight);
 		outline: none;
 	}
+	/* The rail and its "Swipe for more cards." one `lg` apart, as the page's own gaps (the prototype's). */
 	.body {
 		display: flex;
 		flex-direction: column;
-		gap: var(--enc-space-sm);
+		gap: var(--enc-space-lg);
 		min-width: 0;
 	}
 	/* §3: the rail bleeds to the screen's edge and snaps a card to the centre; only it scrolls sideways. */
@@ -199,15 +200,17 @@
 		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
 	}
+	/* The column is the prototype's 1.8 phones wide inside its gutters, so the max adds them. */
 	@media (width > 37.5em) {
 		.g34 {
 			width: 100%;
-			max-width: calc(var(--enc-size-phone) * 1.8);
+			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-base) * 2);
 			margin-inline: auto;
 		}
 	}
 	@media (width >= 64em) {
 		.g34 {
+			max-width: calc(var(--enc-size-phone) * 1.8 + var(--enc-space-xl) * 2);
 			margin-inline: 0;
 			padding-inline: var(--enc-space-xl);
 		}
