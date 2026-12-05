@@ -146,6 +146,22 @@ test.describe('previewed', () => {
 		await shot(page, 'tonight');
 	});
 
+	test.describe('on a served fixture room', () => {
+		test.use({ coreEnv: { ENCORE_FIXTURES: '1', ENCORE_PREVIEW_UI: '1' } });
+		test("G-34 Tonight is that room's own night: Not this time at theo, your songs at the finale", async ({
+			world
+		}) => {
+			const page = await world.openPhone('Sam');
+			const card = page.locator(`${G34} [data-card="1"]`);
+			await page.goto('/you/nights/tonight?at=theo');
+			await expect(card).toContainText(n.card.notThisTime);
+			await page.goto('/you/nights/tonight?at=finale');
+			await expect(card).not.toContainText(n.card.notThisTime);
+			await expect(card).toContainText('Valerie');
+			await shot(page, 'tonight-finale');
+		});
+	});
+
 	test('G-34-AT-07, AT-08, AT-09: Tab to the rail, → to card 2, Save picture toasts; a jump under reduced motion; offline still works', async ({
 		world
 	}) => {

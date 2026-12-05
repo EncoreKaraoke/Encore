@@ -1,8 +1,9 @@
 // G-33 / G-34 (#2960): a fixture room's kept nights, the prototype's own (client/data.js `nights`, their songs from
 // shared/party.js). Only the fixture door (fixture-route.ts, a fixture build's module alone) answers with these, and
 // only for its own loopback traffic while a room is served; every other request reads the database as before.
-import type { MeNights, NightRecap, NightSummary } from '$lib/contract/nights';
+import type { MeNights, NightRecap, NightSummary, TonightRecap } from '$lib/contract/nights';
 import type { Song } from '$lib/contract/state';
+import type { FixtureSnapshot } from './fixtures';
 
 const song = (id: string, title: string, artist: string, year: number, durationSec: number, duet = false): Song => ({
 	id,
@@ -106,14 +107,21 @@ export function fixtureNightRecap(id: string): NightRecap | null {
 	};
 }
 
-/** The two reads this answers: the list, and one night by id. `keep`, `tonight` and every write go to the routes. */
+/** G-34 Tonight for the served room: its own recap and `me`'s songs, the same D-17 pass the moment made, oldest first
+ *  as the route sends them (`me.tonight` is newest first). */
+export function fixtureTonight(s: Pick<FixtureSnapshot, 'recap' | 'me'>): TonightRecap {
+	return { room: s.recap, mine: [...(s.me?.tonight ?? [])].reverse() };
+}
+
+/** The three reads this answers: the list, tonight, and one night by id. `keep` and every write go to the routes. */
 const NIGHT_PATH = /^\/api\/me\/nights(?:\/([^/]+))?$/;
 
-export function fixtureNightsPath(pathname: string): { list: true } | { id: string } | null {
+export function fixtureNightsPath(pathname: string): { list: true } | { tonight: true } | { id: string } | null {
 	const m = NIGHT_PATH.exec(pathname);
 	if (!m) return null;
 	if (m[1] === undefined) return { list: true };
-	if (m[1] === 'keep' || m[1] === 'tonight') return null;
+	if (m[1] === 'tonight') return { tonight: true };
+	if (m[1] === 'keep') return null;
 	// A malformed escape is just an id that isn't one of these (a 404), never a thrown error.
 	try {
 		return { id: decodeURIComponent(m[1]) };
