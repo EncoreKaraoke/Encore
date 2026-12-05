@@ -4185,8 +4185,8 @@ The views it reads off the TV snapshot, the LyricDoc conversion and the song clo
   and `tests/unit/lib/tv/lyric-look.test.ts`.
 - **Paused:** "Paused by [Sam]" is T-06's band over the scene only, over the top band; the stage draws no line of its
   own and keeps no row for one. The Paused band wins over room notices: the top band shows none while paused, and a
-  notice live then waits and shows on resume for its whole window from then (`LyricStage`), so none is lost under the
-  band. Paused, the lines sit a little closer, and if current and next still overflow (a two-row current line over a
+  notice live then waits and shows on resume for its whole window from then (`stage/pausedNotices.ts`), so none is lost
+  under the band; the re-timed copy replaces the server's own, and a later pause holds it again. Paused, the lines sit a little closer, and if current and next still overflow (a two-row current line over a
   two-row next one at ×1.3) the current line steps down to the dim size; current and next always stay.
 - **The player (TV-32, `stage/stageAudio.ts`):** the page has one `<audio>` element and one TVF-004 clock, made on
   the first song and kept for every song after it (`<script module>`). The graph is built once: element source,

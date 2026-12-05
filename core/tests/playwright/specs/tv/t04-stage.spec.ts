@@ -403,6 +403,23 @@ test('T-04 paused: the Paused band wins; a notice that came meanwhile waits, the
 	}
 });
 
+test('T-04 at ×1.3: a TV that loads paused fits again when the song resumes', async ({ browser, world }) => {
+	test.setTimeout(60_000);
+	const tv = await openTvRoom(browser, world.baseURL, { at: 'theo', scale: 1.3 });
+	await tv.page.route('**/media/fixture/stage.wav', (r) => serveAudio(r, WAV));
+	await watchQuality(tv.page);
+	try {
+		await tv.load('crowd3', 'T-04/paused', { host: 'none' });
+		await expect(tv.root).toHaveAttribute('data-screen', 'T-04');
+		await tv.load('crowd3', undefined, { host: 'none' });
+		await expect(tv.page.locator('[role="status"][data-band="paused"]')).toHaveCount(0);
+		const cut = (await tvQuality(tv.page)).filter((f) => f.includes('clipped-text') || f.includes('overlap'));
+		expect(cut, cut.join('\n')).toEqual([]);
+	} finally {
+		await tv.close();
+	}
+});
+
 test('T-04-AT-08: no focusable control; the D-pad leaves focus on body and Back is never handled', async ({
 	browser,
 	world
