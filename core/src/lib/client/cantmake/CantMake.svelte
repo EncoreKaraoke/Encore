@@ -115,7 +115,7 @@
 		min-width: 0;
 		margin: 0;
 		font-family: var(--enc-font-family-sign);
-		font-size: calc(var(--enc-font-size-phone-title) * 1.25);
+		font-size: var(--enc-font-size-page-title);
 		line-height: var(--enc-font-line-height-tight);
 		outline: none;
 	}

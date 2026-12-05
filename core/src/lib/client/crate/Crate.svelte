@@ -230,7 +230,7 @@
 		min-width: 0;
 		margin: 0;
 		font-family: var(--enc-font-family-sign);
-		font-size: calc(var(--enc-font-size-phone-title) * 1.25);
+		font-size: var(--enc-font-size-page-title);
 		line-height: var(--enc-font-line-height-tight);
 		text-wrap: balance;
 		outline: none;
@@ -303,11 +303,5 @@
 	}
 	.error p {
 		margin: 0 0 var(--enc-space-2xs);
-	}
-	/* 320 and 130 %: the title at phone.title; C2 hides the year (G-07 §3). */
-	@media (width <= 22.5em) {
-		.big {
-			font-size: var(--enc-font-size-phone-title);
-		}
 	}
 </style>

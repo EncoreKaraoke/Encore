@@ -10,3 +10,17 @@
 		letter-spacing: var(--enc-font-tracking-display);
 	}
 }
+
+/* A page's big title (each page's h1 or h2 reads it): phone.title × 1.25, a size down at 22.5em (360 px) and narrower
+   and at 130 %, as the prototype's `.top h2.big` does. */
+:root {
+	--enc-font-size-page-title: calc(var(--enc-font-size-phone-title) * 1.25);
+}
+@media (width <= 22.5em) {
+	:root {
+		--enc-font-size-page-title: var(--enc-font-size-phone-title);
+	}
+}
+html[data-text='130'] {
+	--enc-font-size-page-title: var(--enc-font-size-phone-title);
+}
