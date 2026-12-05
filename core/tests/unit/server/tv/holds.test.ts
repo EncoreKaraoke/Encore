@@ -71,6 +71,31 @@ describe('TvHolds', () => {
 		expect(h.at(T + 1 + phaseMs + featuredMs, true)).toBeNull();
 	});
 
+	test('a phase start features its crate right after the phase card, ahead of a waiting so-far (the #2686 review)', () => {
+		// Show the night was asked mid-song; then the phase changes and features its crate.
+		const h = new TvHolds(TV_TIMINGS);
+		h.ask({ kind: 'so-far' });
+		h.ask(phaseAsk('warmup', 'peak'));
+		h.ask({ kind: 'featured' });
+		expect(h.at(T, true)?.kind).toBe('phase');
+		expect(h.at(T + phaseMs, true)?.kind).toBe('featured');
+		expect(h.at(T + phaseMs + featuredMs, true)?.kind).toBe('so-far');
+		// The phase card already on show: the crate still comes next.
+		const g = new TvHolds(TV_TIMINGS);
+		g.ask(phaseAsk('peak', 'late'));
+		expect(g.at(T, true)?.kind).toBe('phase');
+		g.ask({ kind: 'so-far' });
+		g.ask({ kind: 'featured' });
+		expect(g.at(T + phaseMs, true)?.kind).toBe('featured');
+		expect(g.at(T + phaseMs + featuredMs, true)?.kind).toBe('so-far');
+		// With no phase card, a crate featured by hand waits its turn.
+		const k = new TvHolds(TV_TIMINGS);
+		k.ask({ kind: 'so-far' });
+		k.ask({ kind: 'featured' });
+		expect(k.at(T, true)?.kind).toBe('so-far');
+		expect(k.at(T + soFarMs, true)?.kind).toBe('featured');
+	});
+
 	test('the night closing clears the card on show and every waiting one', () => {
 		const h = new TvHolds(TV_TIMINGS);
 		h.ask(phaseAsk('peak', 'late'));

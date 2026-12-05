@@ -34,8 +34,11 @@
 			const songs = [...col.querySelectorAll<HTMLElement>('[data-song-row]')];
 			if (footer) footer.hidden = false;
 			for (const s of songs) s.hidden = false;
-			if (footer && overflows(col)) footer.hidden = true;
+			// A live notice in the footer's place outlasts the songs (TVS-17): songs fold first, the notice last.
+			const notice = !!footer?.querySelector('[data-region="notice"]');
+			if (footer && !notice && overflows(col)) footer.hidden = true;
 			for (let k = songs.length - 1; k > 0 && overflows(col); k--) songs[k]!.hidden = true;
+			if (footer && overflows(col)) footer.hidden = true;
 		});
 		refit = w.refit;
 		return w.stop;

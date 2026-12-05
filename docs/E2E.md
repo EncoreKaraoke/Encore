@@ -504,6 +504,8 @@ from it (`app.publishFixture`, `ws/room.ts`). `/tv?ui=next&at=...` paints that `
 epoch and rev. The real room's next delta makes every socket resync: a phone then holds the real room again, and a TV
 is sent the loaded fixture again, so a T- screen stays on it. T-01's states are `T-01/joined` (Theo comes in, the newest here), `T-01/waiting` (the box still starting,
 scene `waiting`), `T-01/expired` (a new code, the old one as `previousCode`) and `T-01/full` (the room at its cap).
+T-11's is `T-11`: the night so far was just asked for between songs (started, nothing on stage), so the scene is
+`so-far` for the server's 10 s over the moment's own recap (at `doors`, nothing sung yet).
 T-09's are `T-09/warmup`, `T-09/peak` and `T-09/late`: the room just changed to that phase between songs (started,
 nothing on stage), so the scene is `phase` for the server's 8 s from the load.
 T-10's are `T-10` and `T-10/long`: a crate was just featured between songs (Belters, or a 24-character name), with
