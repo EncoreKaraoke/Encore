@@ -57,7 +57,7 @@
 <style>
 	.line {
 		display: grid;
-		gap: var(--enc-space-2xs);
+		gap: var(--enc-space-sm);
 		min-width: 0;
 	}
 	/* Sticks to the drawer's top while the line scrolls (C-DRW-04, R3-11). */
@@ -70,6 +70,8 @@
 		align-items: center;
 		gap: var(--enc-space-xs) var(--enc-space-sm);
 		padding-block: var(--enc-space-3xs);
+		/* As the prototype's `.dline .lhd`: the padding backs the sticky head; it adds no space above or below it. */
+		margin-block: calc(var(--enc-space-3xs) * -1);
 		background: var(--enc-color-surface-base);
 	}
 	h3 {
