@@ -66,7 +66,12 @@
 	const notices = $derived(noticeViews(tv.notices, tv.people));
 	const room = $derived(stageRoomOf(tv.room));
 	// D-06 on the TV feed: the lane floats the song's new bursts, named from the snapshot's people.
-	const cheers = $derived({ recent: tv.cheers?.recent ?? [], names: tv.people });
+	const cheers = $derived({
+		recent: tv.cheers?.recent ?? [],
+		names: tv.people,
+		// D-48: the lane's meter and flare, while the box has `hype-meter` on for this screen.
+		hype: extraOn(tv.extras, 'hype-meter')
+	});
 	let slow = $state(false);
 	// The page's player, in the browser only (the server render has no Audio): made on the first song, kept after.
 	// The audio clock starts and stops: a progress segment of its own (TV-69).

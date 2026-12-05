@@ -1,8 +1,9 @@
 <!-- C11 CheerLayer (DL-BLD-51, T-04 §3): the cheer lane right of the lyrics, always present so the layout never jumps.
   Empty, it is one faint static cheer icon at its foot. A cheer rises up it as one chip, reaction icon and first name,
   over 1.44 s (`cheer` × 1.6): one in flight at base, the ones that came meanwhile waiting in the 8-slot buffer and
-  riding on the next chip as "+N" (TVS-24). Late at night, no chips. shortcut: `dense-cheers` (the fountain) and
-  `hype-meter` are D-48 extras not built yet; each lands under `tv/extras/<key>/` (`tv/extras-load.ts`). -->
+  riding on the next chip as "+N" (TVS-24). Late at night, no chips. With the box's `hype-meter` extra on (D-48) the
+  lane also carries its meter and flare (`tv/extras/hype-meter/`, loaded only then). shortcut: `dense-cheers` (the
+  fountain) is not built yet; it lands under `tv/extras/dense-cheers/` (`tv/extras-load.ts`). -->
 <script lang="ts">
 	import { untrack, type Component } from 'svelte';
 	import type { Phase, ReactionBurst } from '$lib/contract';
@@ -13,6 +14,7 @@
 	import Heart from '$lib/components/enc/icons/Heart.svelte';
 	import Restart from '$lib/components/enc/icons/Restart.svelte';
 	import Star from '$lib/components/enc/icons/Star.svelte';
+	import { loadExtra } from '../extras-load';
 	import { flourish } from '../frame';
 	import { createCheerQueue, type CheerChip } from './cheerQueue';
 
@@ -26,9 +28,23 @@
 		on?: boolean;
 		/** The turn on stage: a new song drops the cheers still waiting from the last one. */
 		turnId?: string | null;
+		/** D-48 `hype-meter` is on for this screen (`extraOn(tv.extras, 'hype-meter')`). */
+		hype?: boolean;
 	}
 
-	let { recent = [], names = {}, phase = 'peak', on = true, turnId = null }: CheerLayerProps = $props();
+	let { recent = [], names = {}, phase = 'peak', on = true, turnId = null, hype = false }: CheerLayerProps = $props();
+
+	// The extra's render path, imported only while it is on (TV-65); off, or while it loads, the lane alone.
+	type Meter = Component<{ recent: readonly ReactionBurst[] }>;
+	let HypeMeter = $state.raw<Meter | null>(null);
+	$effect(() => {
+		if (!hype || !on) return void (HypeMeter = null);
+		let gone = false;
+		void loadExtra<Meter>('hype-meter').then((c) => {
+			if (!gone) HypeMeter = c;
+		});
+		return () => (gone = true);
+	});
 
 	const ICON: Record<ReactionBurst['kind'], Component> = {
 		clap: Clap,
@@ -105,6 +121,7 @@
 <aside class="lane" aria-hidden="true" data-damage-exempt="cheer-lane" data-off={on ? undefined : ''}>
 	<!-- The foot first: painted before the chip, so a chip in flight promotes nothing after it. -->
 	{#if on}<span class="foot"><Clap /></span>{/if}
+	{#if HypeMeter}<HypeMeter recent={recent} />{/if}
 	{#if chip && on}
 		{@const Icon = ICON[chip.kind]}
 		{#key chip.key}
