@@ -199,6 +199,12 @@
 		padding: var(--enc-space-lg) 0 var(--enc-space-xl);
 		background: linear-gradient(to bottom, transparent, var(--enc-phase-bg) var(--enc-space-lg));
 	}
+	/* 320: the title a size down, as the prototype's page titles at that width (`.top h2.big`). */
+	@media (width <= 22.5em) {
+		h1 {
+			font-size: var(--enc-font-size-phone-title);
+		}
+	}
 	@media (width > 37.5em) {
 		.g34 {
 			width: 100%;
