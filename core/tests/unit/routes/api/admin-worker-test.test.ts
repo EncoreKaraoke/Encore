@@ -61,7 +61,7 @@ function boot(answer: Answer = (a) => done(a)) {
 	const app = { db, workerHub: hub, hostKey: new HostKey(db, KEY), now: () => T0 };
 	(globalThis as Record<PropertyKey, unknown>)[APP_KEY] = app;
 	const admin = jar({ [ADMIN_COOKIE]: app.hostKey.open(T0) });
-	const join = (workerId: string, capabilities = ['fetch', 'stems', 'align']) =>
+	const join = (workerId: string, capabilities = ['fetch:ytdlp', 'stems', 'align']) =>
 		hub.handle({ type: 'worker:hello', workerId, capabilities, concurrency: 1, version: '1' } as WorkerMessage);
 	return { hub, registry, jobs, savedWorkers, mediaById, sent, written, deleted, admin, join };
 }
@@ -143,7 +143,7 @@ test('B8: no step carries an artist or title, so the fetch asks MusicBrainz noth
 
 test('B8: a job type turned off, or one it cannot do, is not a step', async () => {
 	const h = boot();
-	h.join('w1', ['fetch', 'stems']);
+	h.join('w1', ['fetch:ytdlp', 'stems']);
 	h.savedWorkers.setSettings('w1', { overrides: {}, off: ['fetch'] });
 	expect((await run(h)).view.result.steps.map((s) => s.job)).toEqual(['stems']);
 });

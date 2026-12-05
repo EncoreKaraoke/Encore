@@ -1,7 +1,14 @@
 // ENC-API-092 (D-45): the admin channel. A snapshot on hello, the parts that changed each 250 ms window, nothing
 // when nothing did, 4401 when the session ends; and Needs you in A-06's order, from the room's own check facts.
 import { test, expect } from 'bun:test';
-import type { AdminDelta, AdminFrame, AdminSnapshot, Check, NeedsYouItem } from '$lib/contract';
+import {
+	DEFAULT_MODEL_PROFILE,
+	type AdminDelta,
+	type AdminFrame,
+	type AdminSnapshot,
+	type Check,
+	type NeedsYouItem
+} from '$lib/contract';
 import type { EncoreApp } from '$lib/server/app';
 import { needsYouOf } from '$lib/server/admin/snapshot';
 import { ADMIN_WINDOW_MS, adminDeltas, createAdminChannel, seenOf } from '$lib/server/ws/admin';
@@ -28,6 +35,7 @@ function harness() {
 		workerHub: { workers: () => [], held: () => false },
 		settings: {
 			getJobSettings: () => ({}),
+			getProfile: () => DEFAULT_MODEL_PROFILE,
 			getGlobal: () => ({ maxPhones: 20 }),
 			getRoom: () => ({ presenceGraceMinutes: 10 })
 		},

@@ -6,6 +6,7 @@ import { requireAdmin } from '$lib/server/host-gate';
 import { apiFail, apiOk } from '$lib/server/http/api';
 import { readJsonBody } from '$lib/server/http/json-body';
 import { FORGET_USE, listWorkers, type ForgetUndo } from '$lib/server/jobs/saved-workers';
+import { routedSettings } from '$lib/server/admin/snapshot';
 
 export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const notAdmin = requireAdmin(cookies);
@@ -17,6 +18,6 @@ export const POST: RequestHandler = async ({ request, cookies, params }) => {
 	const ok = app.signer.take<ForgetUndo>(undo, FORGET_USE, (d) => d.id === id);
 	if (!ok || !app.savedWorkers.restore(id)) return apiFail(410, 'undo_expired');
 	const busy = new Set(app.jobs.listByStatus('assigned', 'running').map((j) => j.workerId ?? ''));
-	const worker = listWorkers(app.savedWorkers, app.workers, busy).find((w) => w.id === id)!;
+	const worker = listWorkers(app.savedWorkers, app.workers, busy, routedSettings(app)).find((w) => w.id === id)!;
 	return apiOk({ worker });
 };

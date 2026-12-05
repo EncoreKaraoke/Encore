@@ -1,10 +1,20 @@
 // D-45: the admin channel's `AdminSnapshot`, derived from live state on every read (nothing here is stored), and its
 // Needs you list, computed from the same facts the room's checks use so Admin and the phones never disagree (AR-12).
 // See docs/SERVER.md#the-admin-channel.
-import type { AdminSnapshot, Check, Job, JobBrief, JobKind, NeedsYouItem, WaitingJob, Worker } from '../../contract';
+import type {
+	AdminSnapshot,
+	Check,
+	Job,
+	JobBrief,
+	JobKind,
+	NeedsYouItem,
+	ProcessSettings,
+	WaitingJob,
+	Worker
+} from '../../contract';
 import type { EncoreApp } from '../app';
 import { ADMIN_SESSION_MS } from '../host-key';
-import { requiredCapability } from '../jobs/dispatch';
+import { dispatchSettings, requiredCapability } from '../jobs/dispatch';
 import { listWorkers } from '../jobs/saved-workers';
 import { workerTokenTail } from '../jobs/worker-token';
 import { seenIds } from './needs-you-seen';
@@ -24,12 +34,17 @@ type JobType = AdminSnapshot['blocked'][number];
 const JOB_TYPES: JobType[] = ['fetch', 'stems', 'align'];
 const iso = (ms: number) => new Date(ms).toISOString();
 
+/** The settings dispatch routes by (`dispatchSettings`: the quality ceiling resolved into the stem pairing), from the
+ *  app's profile. Every admin reader of a job's capability takes these. Undefined for a hand-built app with none. */
+export const routedSettings = (app: Pick<EncoreApp, 'settings'>): ProcessSettings | undefined =>
+	app.settings ? dispatchSettings({ profile: app.settings.getProfile() }) : undefined;
+
 /** Job types no online worker takes (R4B-02), by the same capability dispatch routes by, and leaving out a worker the
  *  admin turned that type off for (D-15 B3), as routing does. With no worker online it is every type, which Needs you
  *  reports once as `no-worker`. */
 export function blockedTypes(app: EncoreApp): JobType[] {
 	const online = app.workerHub.workers();
-	const settings = app.settings.getJobSettings();
+	const settings = routedSettings(app);
 	const off = (id: string): readonly string[] => app.savedWorkers?.settings(id)?.off ?? [];
 	return JOB_TYPES.filter(
 		(t) => !online.some((w) => w.capabilities.includes(requiredCapability(t, settings)) && !off(w.workerId).includes(t))
@@ -141,7 +156,8 @@ function stamped(app: EncoreApp, build: (since: (id: string) => string) => Needs
 export function adminSnapshot(app: EncoreApp, session: AdminSession): AdminSnapshot {
 	const now = app.now();
 	const busy = new Set(app.jobs.listByStatus('assigned', 'running').map((j) => j.workerId ?? ''));
-	const workers = listWorkers(app.savedWorkers, app.workers, busy);
+	// The same job settings blockedTypes reads, so a row's "off" and the banner never disagree (#2971).
+	const workers = listWorkers(app.savedWorkers, app.workers, busy, routedSettings(app));
 	const blocked = blockedTypes(app);
 	const checks = app.checks.list();
 	const join = startupAddress();

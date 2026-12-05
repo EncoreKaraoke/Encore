@@ -496,7 +496,7 @@ test('the lyrics-engine settings reach job:assign live, and a change between pro
 
 	// fetch+stems only on the CLAIMING worker: align is left to the observer, which is what reads the assign.
 	// A local library file needs no fetch, but advertising it costs nothing and matches the old pair.
-	const chain = await startFakeWorker(world, { capabilities: ['fetch', 'stems'] });
+	const chain = await startFakeWorker(world, { capabilities: ['fetch:ytdlp', 'stems'] });
 	const observer = await startObservingWorker(world);
 	try {
 		const host = await hostCookie(world.baseURL);

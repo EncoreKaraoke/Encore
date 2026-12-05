@@ -953,7 +953,7 @@ test('/metrics corrects its worker claim in both directions without being touche
 	const afterMount = served;
 
 	// Direction A — says dead while alive.
-	workers = [{ workerId: 'probe-fake-1', capabilities: ['fetch', 'stems', 'align'], slotsFree: 1, host: null }];
+	workers = [{ workerId: 'probe-fake-1', capabilities: ['fetch:ytdlp', 'stems', 'align'], slotsFree: 1, host: null }];
 	await expect(
 		banner,
 		'a worker connected and the page still claimed none was — the reading never refreshed'

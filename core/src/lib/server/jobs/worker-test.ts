@@ -71,6 +71,8 @@ export interface WorkerTestDeps {
 	capabilities: (workerId: string) => readonly string[] | null;
 	/** The job types the admin turned off on it (D-15 B3). */
 	off: (workerId: string) => Parameters<typeof workerDoes>[1];
+	/** The job settings dispatch routes by, which name each job's capability; the defaults when absent. */
+	settings?: () => Parameters<typeof workerDoes>[2];
 	/** True while the worker has a party job assigned or running: a test waits for the room's songs. */
 	busy: (workerId: string) => boolean;
 	params: (jobType: JobType, media: Media, jobId: string) => JobParams;
@@ -135,7 +137,7 @@ export class WorkerTests {
 	jobsFor(workerId: string): JobType[] | null {
 		const caps = this.#d.capabilities(workerId);
 		if (!caps) return null;
-		const does = workerDoes(caps, this.#d.off(workerId));
+		const does = workerDoes(caps, this.#d.off(workerId), this.#d.settings?.());
 		return TEST_JOBS.filter((j) => does[j]);
 	}
 

@@ -79,7 +79,7 @@ const hello = (workerId: string, extraHost: Record<string, unknown> = {}): Worke
 	({
 		type: 'worker:hello',
 		workerId,
-		capabilities: ['fetch', 'stems'],
+		capabilities: ['fetch:ytdlp', 'stems'],
 		concurrency: 2,
 		version: '1.2.3',
 		host: {
